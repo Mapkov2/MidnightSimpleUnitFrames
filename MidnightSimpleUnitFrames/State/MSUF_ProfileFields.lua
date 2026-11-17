@@ -60,7 +60,7 @@ DeclareGeneral("profile", [[
     flashFullW flashFullH flashFullPoint flashFullRelPoint flashFullX flashFullY flashFullXpx flashFullYpx
     msuf2WindowW msuf2WindowH dropdownStyleMode pendingDropdownStyleMode tipCycleIndex
     unitPreviewGuidesEnabled classPowerPreviewGuidesEnabled previewDragHintAnimationEnabled
-    showNavigationIcons reduceMotion hpPowerTextSelectedKey
+    showNavigationIcons reduceMotion muteMenuSounds hpPowerTextSelectedKey
 ]])
 -- MSUF Edit Mode preferences: grid, snapping, popup and the Blizzard Edit Mode link.
 DeclareGeneral("profile", [[
@@ -72,6 +72,7 @@ DeclareGeneral("auraColors", "aurasOwnBuffHighlightColor aurasOwnDebuffHighlight
 -- The Colors page also owns the player castbar colour override switches and
 -- the custom channels the colour API (Runtime/MSUF_Colors.lua) stores.
 DeclareGeneral("castbarColors", [[
+    castbarLatencyR castbarLatencyG castbarLatencyB castbarLatencyA
     focusCastbarOverrideEnabled focusCastbarOverrideColor
     castbarInterruptColor castbarInterruptibleColor castbarNonInterruptibleColor empowerColorStages
     playerCastbarOverrideEnabled playerCastbarOverrideMode playerCastbarOverrideR playerCastbarOverrideG

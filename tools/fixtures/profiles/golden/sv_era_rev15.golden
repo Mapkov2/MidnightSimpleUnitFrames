@@ -5,6 +5,12 @@
 # otherwise be compared with (a fresh install's Default).
 # [common] holds what every client of the entry shares, [<client>] the rest.
 [common]
+profile["Profile01"].gf_mythicraid.petsHoTsEnabled = false
+profile["Profile01"].gf_mythicraid.petsHoTsOnlyMine = false
+profile["Profile01"].gf_party.petsHoTsEnabled = false
+profile["Profile01"].gf_party.petsHoTsOnlyMine = false
+profile["Profile01"].gf_raid.petsHoTsEnabled = false
+profile["Profile01"].gf_raid.petsHoTsOnlyMine = false
 login.activeProfile = "Profile01"
 login.boundDBIsActiveProfile = true
 login.character = "Char03-Realm01"
@@ -18,6 +24,7 @@ exists.account[5] = "unitFrameScreenCache"
 exists.archive = {}
 exists.profiles[1] = "Profile01"
 global._msufRetiredAssistantDataCleared_v1 = true
+global.profileCheck70.status = "pending"
 char["Char01-Realm02"].specProfileMapVersion = 1
 char["Char02-Realm02"].specProfileMapVersion = 1
 char["Char03-Realm01"].specProfileMapVersion = 1

@@ -12,6 +12,9 @@ MSUF.UFModuleFactories.StatusIndicatorArt = function(
 )
 local ApplyRoleTexture = StatusApplyRoleTexture
 local ApplyStatusIconPackTexture = StatusApplyStatusIconPackTexture
+local IS_FOREVER = MSUF.Client.IsForever == true
+-- A skull level on Forever can also mean a high-level normal NPC.
+local EliteFallbackUnitLevel = not IS_FOREVER and UnitLevel
 
 local function SymbolPath(symbol, useMidnight)
   if type(symbol) ~= "string" or symbol == "" or symbol == "DEFAULT" then
@@ -70,15 +73,18 @@ local function PVPFallbackTextureForAtlas(atlas)
   return Media.PVP_TEXTURE_BY_ATLAS[atlas]
 end
 
-local function ResolvePVPAtlas(frame, unit, unitState)
+local function ResolvePVPAtlas(frame, unit, unitState, showFaction)
   if not (unit and UnitExistsRuntime(unit, unitState, frame)) then
     return nil
   end
   if UnitIsPVPFreeForAll and BoolTrue(UnitIsPVPFreeForAll(unit)) then
     return Media.PVP_FFA_ATLAS
   end
-  if not (UnitIsPVP and UnitFactionGroup and BoolTrue(UnitIsPVP(unit))) then
-    return nil
+  if not (UnitIsPVP and UnitFactionGroup) then return nil end
+  local flagged = UnitIsPVP(unit)
+  if issecretvalue(flagged) == true then return nil end
+  if flagged ~= true and flagged ~= 1 then
+    if not (showFaction and flagged == false and UnitIsPlayerRuntime(unit, unitState, frame)) then return nil end
   end
   local factionGroup = UnitFactionGroup(unit)
   if issecretvalue(factionGroup) == true or not factionGroup or factionGroup == "Neutral" then
@@ -288,6 +294,8 @@ local function EliteAtlas(state)
   return "nameplates-icon-elite-gold"
 end
 
+local ELITE_STATE_BY_CLASSIFICATION = { worldboss = "BOSS", rareelite = "RAREELITE", rare = "RARE", elite = "ELITE" }
+
 local function EliteState(frame, unit, unitState)
   local exists = UnitExistsRuntime(unit, unitState, frame)
   if not (UnitClassification and exists) then
@@ -297,20 +305,10 @@ local function EliteState(frame, unit, unitState)
   if issecretvalue(class) == true then
     return nil
   end
-  if class == "worldboss" then
+  local state = ELITE_STATE_BY_CLASSIFICATION[class]
+  if state then return state end
+  if EliteFallbackUnitLevel and SafeNumber(EliteFallbackUnitLevel(unit)) == -1 then
     return "BOSS"
-  elseif class == "rareelite" then
-    return "RAREELITE"
-  elseif class == "rare" then
-    return "RARE"
-  elseif class == "elite" then
-    return "ELITE"
-  end
-  if UnitLevel then
-    local level = UnitLevel(unit)
-    if SafeNumber(level) == -1 then
-      return "BOSS"
-    end
   end
   return nil
 end
@@ -322,11 +320,10 @@ function Runtime.UpdateElite(frame, status)
     SetShown(tex, false)
     return
   end
-  -- Opposite gate: only NPCs are elite/rare/boss classifications, so a PLAYER
-  -- target can never show this. Skip the classification query for players.
   local unit = frame.MSUFUnitKey
   local unitState = FreshUnitState(frame, unit)
-  if status.testMode ~= true and UnitIsPlayerRuntime(unit, unitState, frame) == true then
+  -- On Forever, require a known NPC before showing an automatic badge.
+  if status.testMode ~= true and UnitIsPlayerRuntime(unit, unitState, frame, IS_FOREVER) == true then
     SetShown(tex, false)
     return
   end
@@ -352,6 +349,71 @@ local function SeedHealthDeadOverride(seedHP)
     return nil
   end
   return seedHP <= 0
+end
+
+local GetConsumptionText
+if IS_FOREVER and C_UnitAuras and C_UnitAuras.GetUnitAuras then
+  local GetUnitAuras = C_UnitAuras.GetUnitAuras
+  local ReadConsumptionAuras = GetUnitAuras
+  local ShouldAurasBeSecret = C_Secrets and C_Secrets.ShouldAurasBeSecret
+  local function SkipConsumptionAuras() end
+
+  -- The global secrecy predicate can be false while the client refuses a
+  -- unit's bulk read. World combat can create a group frame during that window.
+  function Runtime.SuspendConsumptionAuraScan(suspended)
+    ReadConsumptionAuras = suspended and SkipConsumptionAuras or GetUnitAuras
+  end
+
+  -- Forever 1.60.1.70862 SpellEffect and SpellInterrupts data. These are the
+  -- seated regeneration auras, including food and drink combined.
+  local DRINK_AURAS = {
+    [430] = true, [431] = true, [432] = true, [833] = true, [1133] = true, [1135] = true,
+    [1137] = true, [2639] = true, [10250] = true, [18140] = true, [22734] = true, [23698] = true,
+    [24355] = true, [24707] = true, [25696] = true, [25990] = true, [26261] = true, [26263] = true,
+    [26402] = true, [26473] = true, [26475] = true, [29007] = true, [29055] = true, [446714] = true,
+    [461632] = true, [468767] = true, [1226808] = true, [1269354] = true, [1291782] = true, [1312719] = true,
+  }
+  local FOOD_AURAS = {
+    [433] = true, [434] = true, [435] = true, [1127] = true, [1129] = true, [1131] = true,
+    [5004] = true, [5005] = true, [5006] = true, [5007] = true, [6410] = true, [7737] = true,
+    [10256] = true, [10257] = true, [18124] = true, [18229] = true, [18230] = true, [18231] = true,
+    [18232] = true, [18233] = true, [18234] = true, [21149] = true, [22731] = true, [24005] = true,
+    [24800] = true, [24869] = true, [25660] = true, [25695] = true, [25700] = true, [25702] = true,
+    [25886] = true, [25888] = true, [26030] = true, [26260] = true, [26401] = true, [26472] = true,
+    [26474] = true, [28616] = true, [29008] = true, [29073] = true, [446713] = true, [470362] = true,
+    [470369] = true, [1225769] = true, [1225771] = true, [1225772] = true, [1225774] = true,
+  }
+
+  local function ClassifyConsumption(auras)
+    if issecretvalue(auras) or type(auras) ~= "table" then return nil end
+    local eating
+    for i = 1, #auras do
+      local aura = auras[i]
+      if not issecretvalue(aura) and type(aura) == "table" then
+        local spellID = aura.spellId
+        if not issecretvalue(spellID) and type(spellID) == "number" then
+          if DRINK_AURAS[spellID] then return "DRINKING" end
+          if FOOD_AURAS[spellID] then eating = "EATING" end
+        end
+      end
+    end
+    return eating
+  end
+
+  GetConsumptionText = function(unit, previous, update)
+    if not ShouldAurasBeSecret or ShouldAurasBeSecret() ~= false then return nil end
+    -- When no consumption aura was visible, a pure addition/removal only
+    -- needs the new auras. Refresh on updates because visibility can change.
+    if not previous and not issecretvalue(update) and type(update) == "table" then
+      local full = update.isFullUpdate
+      local updated = update.updatedAuraInstanceIDs
+      if not issecretvalue(full) and full == false and not issecretvalue(updated)
+        and (updated == nil or #updated == 0) then
+        return ClassifyConsumption(update.addedAuras)
+      end
+    end
+    return ClassifyConsumption(ReadConsumptionAuras(unit, "HELPFUL"))
+  end
 end
 
 local function StatusText(frame, cfg, unitState, seedHP)
@@ -392,6 +454,9 @@ local function StatusText(frame, cfg, unitState, seedHP)
       return "DND", "dnd"
     end
   end
+  if cfg and cfg.showConsumption then
+    return frame._msufConsumptionText, "consumption"
+  end
   return nil
 end
 
@@ -399,7 +464,7 @@ local function StatusTextIsGone(value)
   return value == "DEAD" or value == "GHOST" or value == "OFFLINE"
 end
 
-local function HideAFKTimerText(frame)
+local function HideAFKTimerText(frame, waitingGUID)
   if not frame then return end
   local fs = frame.statusAFKTimerText
   if fs then
@@ -408,7 +473,7 @@ local function HideAFKTimerText(frame)
   end
   frame._msufAFKTimerLayout = nil
   local afkTimer = MSUF.UFAFKTimer
-  if afkTimer and afkTimer.Detach then afkTimer.Detach(frame) end
+  if afkTimer and afkTimer.Detach then afkTimer.Detach(frame, waitingGUID) end
 end
 
 --- Companion region to the AFK status text: shows how long the unit has been
@@ -423,14 +488,14 @@ local function UpdateAFKTimerText(frame, status, cfg, state)
   end
   local afkTimer = MSUF.UFAFKTimer
   if not afkTimer then return end
-  local text
+  local text, waitingGUID
   if status.testMode == true then
     text = afkTimer.SampleText()
   else
-    text = afkTimer.ResolveText(frame.MSUFUnitKey)
+    text, waitingGUID = afkTimer.ResolveText(frame.MSUFUnitKey)
   end
   if type(text) ~= "string" or text == "" then
-    HideAFKTimerText(frame)
+    HideAFKTimerText(frame, waitingGUID)
     return
   end
   local fs = EnsureText(frame, "statusAFKTimerText", tcfg.layer)
@@ -471,6 +536,7 @@ function Runtime.UpdateStatusText(frame, status, event, seedHP)
   local fs = frame.statusIndicatorText
   local unit = frame.MSUFUnitKey
   if not (cfg and cfg.enabled and fs) then
+    frame._msufConsumptionText = nil
     ClearStatusText(frame, fs)
     return
   end
@@ -493,9 +559,19 @@ function Runtime.UpdateStatusText(frame, status, event, seedHP)
     return
   end
   if not UnitExistsRuntime(unit, unitState, frame) then
+    frame._msufConsumptionText = nil
     ClearStatusText(frame, fs)
     return
   end
+  if event ~= "UNIT_HEALTH" and event ~= "MSUF_AFK_TIMER_TICK" then
+    if cfg.showConsumption and GetConsumptionText and not status.testMode then
+      local update = event == "UNIT_AURA" and seedHP
+      frame._msufConsumptionText = GetConsumptionText(unit, frame._msufConsumptionText, update)
+    else
+      frame._msufConsumptionText = nil
+    end
+  end
+  if event == "UNIT_AURA" then seedHP = nil end
   local text, state
   if status.testMode then
     if cfg.showDead then
@@ -506,6 +582,8 @@ function Runtime.UpdateStatusText(frame, status, event, seedHP)
       text, state = "AFK", "afk"
     elseif cfg.showDND then
       text, state = "DND", "dnd"
+    elseif cfg.showConsumption then
+      text, state = "DRINKING", "consumption"
     end
   end
   if not text then
@@ -519,6 +597,8 @@ function Runtime.UpdateStatusText(frame, status, event, seedHP)
       layout = cfg.afk
     elseif state == "dnd" and cfg.dnd then
       layout = cfg.dnd
+    elseif state == "consumption" and cfg.consumption then
+      layout = cfg.consumption
     elseif cfg.dead then
       layout = cfg.dead
     end
@@ -542,7 +622,7 @@ function Runtime.UpdateStatusText(frame, status, event, seedHP)
       AdoptRegion(frame, fs, layout.layer)
     end
     LayoutRegion(fs, frame, frame.MSUFSpec, layout, true)
-    -- text stays the state token (DEAD, GHOST, OFFLINE, AFK, DND) that the
+    -- text stays the state token that the
     -- health element compares; only the font string gets the translation.
     SetText(fs, MSUF.Translate(text))
     SetShown(fs, true)
@@ -638,37 +718,124 @@ local function PVPVariantForAtlas(atlas)
   return "Alliance"
 end
 
-function Runtime.UpdatePVP(frame, status)
+local function PaintPVP(frame, status)
+  -- Paints the icon; returns its atlas while it is shown.
   local cfg = status and status.pvp
   local tex = frame and frame.pvpIndicatorIcon
   local unit = frame and frame.MSUFUnitKey
   if not (cfg and cfg.enabled and tex and unit) then
     SetShown(tex, false)
-    return
+    return nil
   end
-  -- Classic compiles the indicator whenever it is configured (contextGated, see
-  -- MSUF_UF_Config.lua): the player's PvP context flips in combat, where no
-  -- recompile can run, so it is read here from the cached context instead.
-  if cfg.contextGated == true and status.testMode ~= true
-    and not (UF.PVPIndicatorContextActive and UF.PVPIndicatorContextActive()) then
-    SetShown(tex, false)
-    return
+  local showFaction
+  if status.testMode ~= true then
+    if cfg.followsTarget then
+      local allowed, openWorld = UF.TargetPVPScope()
+      if not allowed then
+        SetShown(tex, false)
+        return nil
+      end
+      showFaction = cfg.showOpenWorldFaction and openWorld
+    elseif cfg.contextGated == true and not (UF.PVPIndicatorContextActive and UF.PVPIndicatorContextActive()) then
+      SetShown(tex, false)
+      return nil
+    end
   end
   local unitState = FreshUnitState(frame, unit)
-  local atlas = status.testMode and ResolvePVPTestAtlas(unit) or ResolvePVPAtlas(frame, unit, unitState)
+  local atlas = status.testMode and ResolvePVPTestAtlas(unit) or ResolvePVPAtlas(frame, unit, unitState, showFaction)
   if atlas and ApplyStatusIconPackTexture(tex, cfg, status, "pvp", PVPVariantForAtlas(atlas)) then
     SetShown(tex, true)
+    return atlas
   elseif ApplyPVPTexture(tex, atlas) then
     SetShown(tex, true)
-  else
-    SetShown(tex, false)
+    return atlas
+  end
+  SetShown(tex, false)
+  return nil
+end
+
+local PVPCountdown = { attached = {}, count = 0 }
+local IsPVPTimerRunning, GetPVPTimer = IS_FOREVER and IsPVPTimerRunning, IS_FOREVER and GetPVPTimer
+
+function Runtime.HidePVPCountdown(frame)
+  local fs = frame and frame.pvpIndicatorTimerText
+  if fs then SetShown(fs, false) end
+  local attached = PVPCountdown.attached
+  if not (frame and attached[frame]) then return end
+  attached[frame] = nil
+  PVPCountdown.count = PVPCountdown.count - 1
+  local ticker = PVPCountdown.ticker
+  if PVPCountdown.count <= 0 and ticker then
+    PVPCountdown.count, PVPCountdown.ticker = 0, nil
+    ticker:Cancel()
   end
 end
 
-local SAMPLE_ELITE_STATE = { worldboss = "BOSS", rareelite = "RAREELITE", rare = "RARE", elite = "ELITE" }
+local function PaintPVPCountdownText(fs, seconds)
+  if seconds then
+    seconds = math.ceil(seconds)
+    if fs._msufPVPCountdownSeconds ~= seconds then
+      SetText(fs, string.format("%d:%02d", math.floor(seconds / 60), seconds % 60))
+      fs._msufPVPCountdownSeconds = seconds
+    end
+  end
+  SetShown(fs, seconds ~= nil)
+end
+
+local function PaintSamplePVPCountdown(frame, cfg, visible, elapsed)
+  local fs = frame.pvpIndicatorTimerText
+  if not fs then return end
+  local seconds = cfg and cfg.countdownEnabled and visible and (75 - math.floor(elapsed or 0) % 75) or nil
+  PaintPVPCountdownText(fs, seconds)
+end
+
+function PVPCountdown.Paint(frame)
+  local expiresAt, icon = PVPCountdown.expiresAt, frame.pvpIndicatorIcon
+  local left = expiresAt and expiresAt - GetTime()
+  if not (left and left > 0 and frame:IsVisible() and icon and icon:IsShown()) then return false end
+  PaintPVPCountdownText(frame.pvpIndicatorTimerText, left)
+  return true
+end
+
+function PVPCountdown.Tick()
+  for frame in pairs(PVPCountdown.attached) do
+    if not PVPCountdown.Paint(frame) then Runtime.HidePVPCountdown(frame) end
+  end
+end
+
+function PVPCountdown.Sync(frame, status, atlas)
+  -- Blizzard's Forever player frame supplies the remaining milliseconds on
+  -- world entry and PVP_TIMER_UPDATE and hides its countdown in free-for-all.
+  if atlas and atlas ~= Media.PVP_FFA_ATLAS and status.pvp.countdownEnabled then
+    local ms = BoolTrue(IsPVPTimerRunning()) and SafeNumber(GetPVPTimer()) or nil
+    PVPCountdown.expiresAt = ms and ms > 0 and GetTime() + ms / 1000 or nil
+    if PVPCountdown.Paint(frame) then
+      local attached = PVPCountdown.attached
+      if not attached[frame] then
+        attached[frame] = true
+        PVPCountdown.count = PVPCountdown.count + 1
+      end
+      PVPCountdown.ticker = PVPCountdown.ticker or C_Timer.NewTicker(1, PVPCountdown.Tick)
+      return
+    end
+  end
+  Runtime.HidePVPCountdown(frame)
+end
+
+function Runtime.UpdatePVP(frame, status)
+  local atlas = PaintPVP(frame, status)
+  if not (frame and frame.pvpIndicatorTimerText) or frame._msufPreviewScope then return end
+  if status and status.testMode then
+    Runtime.HidePVPCountdown(frame)
+    PaintSamplePVPCountdown(frame, status.pvp, atlas ~= nil)
+  else
+    PVPCountdown.Sync(frame, status, atlas)
+  end
+end
+
 
 --- Scene form of the indicator updates: the sample's flags into the regions StatusIndicators laid out, behind the live gates.
-function Runtime.PaintSampleIndicators(frame, status, sample)
+function Runtime.PaintSampleIndicators(frame, status, sample, elapsed)
   if not status then return end
   local cfg, tex = status.raidMarker, frame.raidTargetIcon
   if tex then
@@ -699,8 +866,8 @@ function Runtime.PaintSampleIndicators(frame, status, sample)
   end
   cfg, tex = status.elite, frame.eliteIcon
   if tex then
-    local state = cfg and cfg.enabled and (sample.player ~= true or all) and SAMPLE_ELITE_STATE[sample.classification or ""] or nil
-    if state == nil and cfg and cfg.enabled and sample.player ~= true and sample.level == -1 then state = "BOSS" end
+    local state = cfg and cfg.enabled and (sample.player ~= true or all) and ELITE_STATE_BY_CLASSIFICATION[sample.classification] or nil
+    if not IS_FOREVER and state == nil and cfg and cfg.enabled and sample.player ~= true and sample.level == -1 then state = "BOSS" end
     if state then
       if not ApplyStatusIconPackTexture(tex, cfg, status, "elite", state) then
         if tex.SetAtlas then
@@ -743,6 +910,9 @@ function Runtime.PaintSampleIndicators(frame, status, sample)
       shown = ApplyStatusIconPackTexture(tex, cfg, status, "pvp", PVPVariantForAtlas(atlas)) or ApplyPVPTexture(tex, atlas)
     end
     SetShown(tex, shown and true or false)
+    local selection = sample.statusSelection
+    PaintSamplePVPCountdown(frame, cfg, shown and faction ~= "FFA"
+      and (selection == nil or selection == "all" or selection == "statusPvp"), elapsed)
   end
   cfg, tex = status.raidGroup, frame.raidGroupNameText
   if tex then
@@ -758,6 +928,9 @@ local SCENE_STATUS_TEXTS = {
   { "statusText", "dead", "showDead", "DEAD" }, { "statusGhostText", "ghost", "showGhost", "GHOST" },
   { "statusAFKText", "afk", "showAFK", "AFK" }, { "statusDNDText", "dnd", "showDND", "DND" },
 }
+if IS_FOREVER then
+  SCENE_STATUS_TEXTS[#SCENE_STATUS_TEXTS + 1] = { "statusConsumptionText", "consumption", "showConsumption", "DRINKING" }
+end
 local SCENE_STATUS_FIELDS = {
   { "raidmarker", "raidTargetIcon" },
   { "leader", "leaderIcon" },

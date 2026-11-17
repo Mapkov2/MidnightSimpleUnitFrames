@@ -987,6 +987,7 @@ end
 local CASTBAR_HISTORY_UNITS = { "player", "target", "focus", "boss", "arena" }
 local function BarHistoryFlag(key)
     if type(key) ~= "string" then return end
+    if key == "aggroOutlineMode" then return "aggroBorder" end
     local lower = key:lower()
     if lower:find("baroutline", 1, true) then return "barOutline" end
     if lower:find("rounded", 1, true) then return "roundedBars" end
@@ -1039,6 +1040,7 @@ local function CaptureSetterOnlySettings()
     if type(g) ~= "table" then return values end
     for key in pairs(SETTER_ONLY_SETTINGS) do values[key] = g[key] end
     values.menu = UI("CaptureMenuSettings", g)
+    if MSUF.SwingTimer then values.swingTimers = DeepCopy(db.swingTimers) end
     CaptureRuntimeSettings(db, values)
     return values
 end
@@ -1047,6 +1049,9 @@ local function ResyncSetterOnlySettings(before)
     local g = db and db.general
     if type(g) ~= "table" or type(before) ~= "table" then return end
     UI("ResyncMenuSettings", before.menu, g)
+    if MSUF.SwingTimer and not DeepEqual(db.swingTimers, before.swingTimers) then
+        MSUF.SwingTimer.RefreshSettings()
+    end
     if before.castbarBackends then ResyncRuntimeSettings(db, before) end
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do
         local value = g[key]

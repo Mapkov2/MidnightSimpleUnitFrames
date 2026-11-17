@@ -19,6 +19,7 @@ local UI_DEFAULTS = {
         meleeSpellPerClass = false, meleeSpellPerSpec = false, combatStateEnterText = "+Combat", combatStateLeaveText = "-Combat",
     },
     unit = {
+        fadeInOnShow = false,
         hpBarAlpha = 1, hpBgAlpha = 0.85, powerBarAlpha = 1, powerBarBgAlpha = 0.85,
         alphaExcludeTextPortrait = false, alphaExcludePredictionBars = false, oocFadeEnabled = false, oocFadeAlpha = 0.5,
         rangeFadeEnabled = true, rangeFadeAlpha = 0.4, rangeFadeUpdateRate = 0, rangeFadeLayerMode = "frame",
@@ -51,6 +52,7 @@ local UNIT_DOMAINS = {
     range = { preview = true },
     arenaTrinket = { preview = true },
     layout = { preview = true },
+    auras = { auras = true, preview = true },
 }
 function Schema.SetUnit(domain, unit, key, value, reason, kind)
     local flags = assert(UNIT_DOMAINS[domain], "unknown pilot unit apply domain")
@@ -371,6 +373,12 @@ local function StatusResetTargets(group, scope)
     local names = group and { "levelTextDifficultyColor", "threatTextColorCurve", "threatTextBackground" }
         or { "raidGroupNameStyle", "levelIndicatorDifficultyColor", "levelIndicatorForeverBadge",
             "threatIndicatorColorCurve", "threatIndicatorBackground" }
+    if not group and MSUF.UF.Config.Status.SupportsPVPFactionBadge(roots[1]) then
+        names[#names + 1] = "pvpIndicatorShowOpenWorldFaction"
+    end
+    if not group and MSUF.UF.Config.Status.SupportsPVPCountdown(roots[1]) then
+        names[#names + 1] = "pvpIndicatorCountdownEnabled"
+    end
     for _, selected in ipairs(specs) do
         for _, field in ipairs(fields) do
             if selected[field] then names[#names + 1] = selected[field] end
@@ -761,7 +769,7 @@ function Schema.Owned(widget, scope, domain)
             return (widget._msuf2CommandAction or record.command).set(...)
         end,
         values = widget.GetValues and function() return widget:GetValues() end,
-        action = widget.GetScript and widget:GetScript("OnClick") and Schema.ButtonAction(widget), owner = widget,
+        action = widget.Click and widget.GetScript and widget:GetScript("OnClick") and Schema.ButtonAction(widget), owner = widget,
     }
     if command and command.write then
         Declare(spec)

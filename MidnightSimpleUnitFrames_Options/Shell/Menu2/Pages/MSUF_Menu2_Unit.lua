@@ -91,7 +91,6 @@ end
 -- place where unit pages translate a unit key into the correct castbar field names.
 -- Player, Target and Focus castbars share one key pattern ("castbarTargetBarWidth"), Boss
 -- and Arena another ("bossCastbarWidth"); $U is the capitalized unit, $u the unit key.
--- The Player castbar has no target-name key.
 local CASTBAR_FIELDS = (function()
     local patterns = {
         { units = "player target focus", stylePrefix = "castbar$U", enable = "enable$UCastbar",
@@ -114,7 +113,6 @@ local CASTBAR_FIELDS = (function()
             for field, template in pairs(pattern) do
                 if field ~= "units" then entry[field] = template:gsub("%$U", capitalized):gsub("%$u", unit) end
             end
-            if unit == "player" then entry.targetName = nil end
             fields[unit] = entry
         end
     end
@@ -256,6 +254,14 @@ local STATUS_CONTROLS = {
         or unit == "pettarget" end, statusRuntime = true, iconStyle = "pvpIndicatorIconStyle", defaultIconStyle = "BLIZZARD",
         customIcon = "pvpIndicatorCustomIcon" }),
 }
+if MSUF.Client.IsForever == true then
+    STATUS_CONTROLS[#STATUS_CONTROLS + 1] = StatusControl("statusConsumptionText", "Eating / Drinking Text",
+        "statusConsumptionTextEnabled", false, "statusConsumptionText", 16, "CENTER", STATUS_CORNER_ANCHORS, 0, 0, 7,
+        "MSUF_RequestStatusTextRefresh", {
+            allowed = function(unit) return unit == "player" or unit == "target" or unit == "focus" end,
+            statusRuntime = true, statusTextState = "DRINKING", colorPrefix = "statusConsumptionText",
+        })
+end
 -- Hunter pet happiness exists again on WoW Forever, Classic Era and TBC, which
 -- all load this page. Midnight and Mists have none, so the control is only
 -- added where the client supports it.
@@ -353,7 +359,7 @@ end
 
 local DeepCopy = M.DeepCopy
 local COPY_POWER_BAR_FIELDS = WL [[
-    showPowerBar powerBarHeight embedPowerBarIntoHealth powerBarBorderEnabled powerBarBorderThickness
+    showPowerBar powerBarHeight embedPowerBarIntoHealth powerHideMissingResource powerBarBorderEnabled powerBarBorderThickness
     powerBarBorderColorR powerBarBorderColorG powerBarBorderColorB powerSmoothFill powerChunkedFill
     powerBarDetached detachedPowerBarShape detachedPowerOrbSize detachedPowerBarWidth detachedPowerBarHeight
     detachedPowerBarOffsetX detachedPowerBarOffsetY detachedPowerBarAnchorMode detachedPowerBarFrameLevelOffset
@@ -418,7 +424,7 @@ local COPY_INDICATOR_FIELDS = M.CopyFieldsFromSpecs(STATUS_CONTROLS, "leader ass
     "show iconStyle customIcon x y anchor size layer symbol")
 local COPY_STATUSICON_FIELDS = M.CopyFieldsFromSpecs(STATUS_CONTROLS,
     "level raceText classText statusText statusGhostText statusAFKText statusAFKTimer statusDNDText statusCombat "
-        .. "statusResting statusIncomingRes statusPvp statusPetHappiness statusThreat stance",
+        .. "statusResting statusIncomingRes statusPvp statusPetHappiness statusThreat statusConsumptionText stance",
     "stateIconsTestMode statusIconsTestMode stateIconsAlpha statusIconsAlpha statusTextEnabled "
         .. "levelIndicatorDifficultyColor levelIndicatorForeverBadge threatIndicatorColorCurve threatIndicatorBackground",
     "show iconStyle customIcon x y anchor size layer symbol")
@@ -451,7 +457,7 @@ local COPY_FRAME_BASIC_FIELDS = WL [[
 ]]
 local COPY_TRANSPARENCY_FIELDS = WL [[
     hpBarAlpha powerBarAlpha hpBgAlpha powerBarBgAlpha alphaExcludeTextPortrait alphaExcludePredictionBars
-    oocFadeEnabled oocFadeAlpha rangeFadeEnabled rangeFadeAlpha rangeFadeLayerMode]]
+    fadeInOnShow oocFadeEnabled oocFadeAlpha rangeFadeEnabled rangeFadeAlpha rangeFadeLayerMode]]
 -- Keep this as a WL literal (even though the shared prefix list is empty) so
 -- unit_copy_coverage_smoke.lua can audit the dynamically-prefixed suffix set.
 local COPY_TEXLAYER_FIELDS = WL [[]]
@@ -831,6 +837,7 @@ local function CompleteUnitCopy(callback, applied, result)
     if type(callback) == "function" then callback(applied == true, result) end
     return applied == true, result
 end
+local SupportsPVPFactionBadge = MSUF.UF.Config.Status.SupportsPVPFactionBadge
 function UnitPage.CopyUnitSettings(unit, target, scopes, onComplete, allConfirmed)
     local profileDB = M.EnsureDB()
     profileDB.general = profileDB.general or {}
@@ -898,6 +905,9 @@ function UnitPage.CopyUnitSettings(unit, target, scopes, onComplete, allConfirme
         if scopes.status then
             CopyFields(dst, src, COPY_INDICATOR_FIELDS)
             CopyFields(dst, src, COPY_STATUSICON_FIELDS)
+            if SupportsPVPFactionBadge(srcKey) and SupportsPVPFactionBadge(dstKey) then
+                dst.pvpIndicatorShowOpenWorldFaction = src.pvpIndicatorShowOpenWorldFaction
+            end
         end
         if result.castbarRequested and result.castbarSupported then
             dst.showInterrupt = src.showInterrupt

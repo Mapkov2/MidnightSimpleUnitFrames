@@ -226,13 +226,20 @@ for _, scope in ipairs({ "party", "raid" }) do
     -- Freeze that visible input; preview-only PvP is covered separately.
     local conf = mw.core.GF.GetConf(scope)
     local pvp = conf.pvpIcon
-    conf.pvpIcon = mw.core.GF.CompileSpec(scope).status.pvp.enabled == true
+    local pvpSpec = mw.core.GF.CompileSpec(scope).status.pvp
+    conf.pvpIcon = pvpSpec.enabled == true
+        and (flavor ~= "Forever" or mw.core.UF.PVPIndicatorContextActive())
     mw.core.GF.InvalidateCompiledSpecs(scope)
     local box = M.GroupPreview.CreateNative(mw.env.UIParent, { width = 760, key = "gf_layout" })
     box:Show()
     box._stage:SetSize(600, 220)
     box._animationEnabled, box._animationElapsed = true, 0.25
     for _ = 1, 3 do box:Refresh("SETTINGS") end
+    local roleLabel = box._handles.status_roleIcon._label
+    assert(roleLabel:GetText() == "Role", "role handle lost its creation label")
+    local layerHandle = box._handles.status_layerStatusText
+    assert((layerHandle ~= nil) == (flavor == "Forever"), "unexpected layer status handle availability")
+    if layerHandle then assert(layerHandle._label:GetText() == "Layer Status Text", "layer status handle lost its creation label") end
     active = true
     box:Refresh("SETTINGS")
     assert(box:RefreshAnimation(), "group preview did not animate")
@@ -251,10 +258,11 @@ if observe then print("GROUP_DRAWING " .. flavor .. " " .. #drawing .. " " .. st
 -- Both positional and named owners now delegate to the same runtime painter.
 -- Compared with the original G1 receipt: 84 aura levels keep the +403 band,
 -- 12 repeated health/power SetValue calls are cached, and six bar colors pass
--- RGB with the default alpha of 1. All other drawing calls remain identical.
+-- RGB with the default alpha of 1. Warm passes no longer rewrite the
+-- creation-time status labels. Forever also binds its layer status handle.
 local drawingPins = {
-    Mainline = { 1875, 1291751023 }, Vanilla = { 1915, 3837208654 }, TBC = { 1915, 3837208654 },
-    Mists = { 1899, 400976151 }, Forever = { 1891, 64773348 },
+    Mainline = { 1811, 3044966710 }, Vanilla = { 1847, 3246844198 }, TBC = { 1847, 3246844198 },
+    Mists = { 1835, 3672595422 }, Forever = { 1847, 3076733034 },
 }
 if not observe then
     local pin = assert(drawingPins[flavor], "missing positional drawing receipt")

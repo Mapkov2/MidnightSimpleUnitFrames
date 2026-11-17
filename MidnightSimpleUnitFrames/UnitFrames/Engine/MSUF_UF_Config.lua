@@ -226,6 +226,10 @@ end
 
 local OutlineModeEnabled = MSUF.Require("MSUF_UF_OutlineModeEnabled", CONFIG_FILE)
 
+function Config.AggroBorderEnabled(general, mode)
+  return OutlineModeEnabled(mode, AggroBorderDefault(general))
+end
+
 local function CopyColor(dst, r, g, b, a)
   dst.r = Number(r, dst.r or 1)
   dst.g = Number(g, dst.g or 1)
@@ -1226,6 +1230,10 @@ local function AdaptScreenPosition(conf, anchorFrameName, anchorToUnitframe)
   local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
   if type(height) ~= "number" or height < 400 or height > 10000 then return end
   local previous = tonumber(conf.screenPositionHeight)
+  if not (previous and previous >= 400 and previous <= 10000) then
+    local settled = Config.ScreenPositionScaleSettled
+    if settled == nil or not settled() then return end
+  end
   if previous and previous >= 400 and previous <= 10000 and math.abs(previous - height) > 0.01 then
     local factor = height / previous
     for _, field in ipairs({ "offsetX", "offsetY", "x", "y" }) do
@@ -1235,6 +1243,34 @@ local function AdaptScreenPosition(conf, anchorFrameName, anchorToUnitframe)
   conf.screenPositionHeight = height
 end
 Config.AdaptScreenPosition = AdaptScreenPosition
+
+-- Adopt a local upgrade's reference only after its effective UI scale settles.
+-- Nil already means no previous reference; no offsets or anchor choices change.
+local function ClearUpgradeReference(owner)
+  local height = type(owner) == "table" and tonumber(owner.screenPositionHeight)
+  if height and height >= 400 and height <= 10000 then owner.screenPositionHeight = nil end
+end
+
+function Config.PreserveUpgradePositions(profile)
+  for key in pairs(DEFAULTS) do ClearUpgradeReference(profile[key]) end
+  for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do ClearUpgradeReference(profile[key]) end
+  local variants = type(profile.profileVariants) == "table" and profile.profileVariants.entries
+  for _, entry in ipairs(type(variants) == "table" and variants or {}) do
+    local patch = type(entry) == "table" and entry.patch
+    if type(patch) == "table" and MSUF.ProfileFields.ValidatePatch(patch) then
+      for _, field in ipairs(patch) do
+        local path = field.path
+        local scope = path[1]
+        if DEFAULTS[scope] or scope == "gf_party" or scope == "gf_raid" or scope == "gf_mythicraid" then
+          if #path == 2 and path[2] == "screenPositionHeight" and field.remove ~= true then
+            local height = tonumber(field.value)
+            if height and height >= 400 and height <= 10000 then field.value, field.remove = nil, true end
+          end
+        end
+      end
+    end
+  end
+end
 
 local function CompileUnitBase(out, unit, key, def, conf, general, bars, bossIndex)
   out.unit = unit
@@ -1504,6 +1540,7 @@ local function CompileUnitPower(out, unit, key, conf, general, bars, health, glo
   local power = out.power or {}
   out.power = power
   power.enabled = PowerEnabled(unit, key, conf, bars)
+  power.hideMissingResource = conf.powerHideMissingResource == true
   power.height = Number(conf.powerBarHeight or bars.powerBarHeight, 3)
   power.texture = PowerTextureFromScope(conf, bars, out.texture)
   power.backgroundTexture = PowerBackgroundTextureFromScope(conf, bars, out.backgroundTexture)
@@ -1733,8 +1770,7 @@ local function CompileUnitBorder(out, conf, general, bars)
   if general.dispelBorderEnabled == nil and general.hlDispelBorderEnabled == nil then
     legacyDispelBorder = true
   end
-  border.aggro = OutlineModeEnabled(ScopedValue(conf, general, "aggroOutlineMode", nil),
-    AggroBorderDefault(general))
+  border.aggro = Config.AggroBorderEnabled(general, ScopedValue(conf, general, "aggroOutlineMode", nil))
   border.dispel = OutlineModeEnabled(ScopedValue(conf, general, "dispelOutlineMode", nil),
     legacyDispelBorder)
   border.dispelTrigger = NormalizeDispelDetectTrigger(ScopedValue(conf, general, "dispelBorderTrigger", "DISPEL_TYPE"))
@@ -1820,11 +1856,13 @@ function Config.ResolveSharedFont(out, scope)
   local db = EnsureDB()
   local general = db.general or {}
   local conf = scope == "nameplates" and db.nameplates or nil
-  out.font, out.fontFlags = FontFromGlobal(), ResolveFontFlags(general, conf)
+  out.font = conf and conf.fontOverride == true and conf.fontKey
+    and MSUF.MSUF_GetFontPathForKey(conf.fontKey) or FontFromGlobal()
+  out.fontFlags = ResolveFontFlags(general, conf)
   out.characterNameParts = general.characterNameParts
   out.fontBaselineOffset = Number(conf and conf.fontOverride and conf.fontBaselineOffset, Number(general.fontBaselineOffset, 0))
-  out.fontSize = Number(general.fontSize, 12)
-  out.nameFontSize = Number(general.nameFontSize, out.fontSize)
+  out.fontSize = Number(conf and conf.fontOverride == true and conf.fontSize, Number(general.fontSize, 12))
+  out.nameFontSize = Number(conf and conf.fontOverride == true and conf.nameFontSize, Number(general.nameFontSize, out.fontSize))
   out.fontTextAlpha = ResolveFontTextAlpha(general, conf)
   out.fontShadow, out.fontShadowAlpha, out.fontShadowX, out.fontShadowY = ResolveFontShadow(general, conf, out.fontFlags)
   ResolveNameShortening(db, general, conf, "nameplates", out)
@@ -1833,6 +1871,9 @@ function Config.ResolveSharedFont(out, scope)
     MSUF.UFText.DescribeNameFormat(mode, out.nameShortenMax, out.nameShortenDots, out.nameShortenSide)
   out.textColor = out.textColor or {}
   ResolveTextColor(general, out.textColor)
+  if conf and conf.fontOverride == true and conf.fontColorR ~= nil then
+    CopyColor(out.textColor, Number(conf.fontColorR, 1), Number(conf.fontColorG, 1), Number(conf.fontColorB, 1), 1)
+  end
   out.textColor.a = out.fontTextAlpha
   out.text = out.text or {}
   local text = out.text

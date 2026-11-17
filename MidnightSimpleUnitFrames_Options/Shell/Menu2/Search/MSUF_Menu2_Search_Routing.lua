@@ -394,7 +394,7 @@ local function SearchTermRows(text)
 end
 
 local GROUP_SCOPE_TERMS = SearchTermRows [[
-party=mythic plus|myhtic plus|keystone|schluesselstein|schlÃ¼sselstein|dungeon
+party=mythic plus|myhtic plus|keystone|schluesselstein|schlÃƒÂ¼sselstein|dungeon
 mythicraid=mythic raid|mythicraid|mythic
 raid=raid|raids
 party=party|group|groups
@@ -454,6 +454,7 @@ statusGhostText=ghost|ghost text
 statusAFKText=afk|afk text
 statusAFKTimer=afk timer|afk duration|afk time
 statusDNDText=dnd|dnd text|do not disturb
+statusConsumptionText=eating|drinking|food|drink
 statusPetHappiness=pet happiness|happiness
 stance=stance|stance text|stance indicator|shapeshift form|warrior stance|druid form|paladin aura
 eliteicon=elite|rare|elite icon|rare icon
@@ -474,6 +475,7 @@ readyCheckIcon=ready check
 summonIcon=summon|summoning
 resurrectIcon=resurrect|resurrection|rez|ress
 pvpIcon=pvp|pvp flag|pvp icon|pvp indicator|pvp status|war mode|flagged
+layerStatusText=layer status|different layer|different phase|layerstatus|anderer layer|andere phase
 phaseIcon=phase|phased
 statusGhostText=ghost
 leaderIcon=leader
@@ -483,6 +485,7 @@ statusText=dead|offline
 statusAFKText=afk
 statusAFKTimer=afk timer|afk duration
 statusDNDText=dnd|do not disturb
+statusConsumptionText=eating|drinking|food|drink
 roleIcon=role icon|tank|healer|dps
 ]]
 
@@ -1127,6 +1130,9 @@ local function ApplyRouteSectionsInPlace(pageKey, route)
             local section = entry.sections[key:sub(#prefix + 1)]
             local collapsible = section and section._msuf2CollapsibleEntry
             local wanted = value and true or false
+            if wanted and pageKey == "opt_bars" and collapsible and collapsible._msuf2EnsureVisible then
+                collapsible._msuf2EnsureVisible(collapsible)
+            end
             if collapsible and collapsible.SetOpenImmediate and (collapsible.open == true) ~= wanted then
                 collapsible.SetOpenImmediate(wanted)
             end
@@ -1198,6 +1204,10 @@ local function SearchRouteExactView(route, pageKey, exactTarget)
     elseif kind == "auraStyleContainer" then
         route = type(route) == "table" and route or {}
         if pageKey == "auras3_styling" and value == "buff" then SearchRouteSetState(route, "auraAppearanceContainer", value) end
+        return route
+    elseif kind == "fontScope" then
+        route = type(route) == "table" and route or {}
+        if pageKey == "opt_fonts" and value == "nameplates" then SearchRouteSetGeneral(route, "_fontScopeKey", value) end
         return route
     elseif kind == "barsScope" then
         route = type(route) == "table" and route or {}

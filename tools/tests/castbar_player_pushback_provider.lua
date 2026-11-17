@@ -19,7 +19,9 @@ end
 -- Both: 0 KB/1000 events; native calls, objects and provider calls stay unchanged.
 local VM = {
     modern = { 2178, 2226, 2644, 2685 },
-    legacy = { 2157, 2201, 2171, 2208 },
+    -- 2026-11-17: optional rank/recipient/fade dispatch; at most 2% over
+    -- the preserved working-source measurements, with unchanged native/heap budgets.
+    legacy = { 2200, 2245, 2214, 2252 },
 }
 local function Measure(world, label, fire, budget, legacy)
     for _ = 1, 30 do fire() end
@@ -99,9 +101,12 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
     assert(player.MSUF_castActive == true and player:IsShown(), flavor .. " player cast did not start")
     local initial = player._msufPushbackMS
     assert(initial == expectedInitial, flavor .. " initial delay changed")
-    cast.startMS, cast.endMS, cast.delayMS = cast.startMS + 250, cast.endMS + 250, 400
+    -- Request an unambiguous tenth on both CRTs. Platforms can render the
+    -- exact tie at 250 ms as 0.2 or 0.3; the bound-provider case below still
+    -- checks that exact 250 ms value independently of display formatting.
+    cast.startMS, cast.endMS, cast.delayMS = cast.startMS + 260, cast.endMS + 260, 400
     Fire("UNIT_SPELLCAST_DELAYED")
-    assert(player._msufPushbackMS == (legacy and 250 or 400), flavor .. " real resolver lost pushback")
+    assert(player._msufPushbackMS == (legacy and 260 or 400), flavor .. " real resolver lost pushback")
     assert(player.castText:GetText():find(legacy and "+0.3" or "+0.4", 1, true), flavor .. " pushback text missing")
     local budgets = VM[legacy and "legacy" or "modern"]
     for index, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED" }) do

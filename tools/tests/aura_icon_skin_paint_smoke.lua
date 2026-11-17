@@ -260,25 +260,31 @@ do
         end
     end
     handle:close()
-    for i = 2, #ids do
-        local def = Skins.Get(ids[i])
+    local function CheckMedia(def)
         for _, layer in ipairs(def.layers) do
             if layer.file then
                 local entry = manifest[layer.file]
-                Check(entry, ids[i] .. ": the generator does not build " .. layer.file)
+                Check(entry, def.id .. ": the generator does not build " .. layer.file)
                 used[layer.file] = true
                 if layer.kind == "band" then
                     Check(entry.kind == "band" and entry.outer == layer.outer and entry.inner == layer.inner,
-                        ("%s: %s spans %s/%s in the catalog"):format(ids[i], layer.file, layer.outer, layer.inner))
+                        ("%s: %s spans %s/%s in the catalog"):format(def.id, layer.file, layer.outer, layer.inner))
                 else
                     Check(entry.kind == "quad" and entry.extent == layer.extent,
-                        ("%s: %s extent %s in the catalog"):format(ids[i], layer.file, tostring(layer.extent)))
+                        ("%s: %s extent %s in the catalog"):format(def.id, layer.file, tostring(layer.extent)))
                 end
             end
         end
         if def.gloss and def.gloss.file then
-            Check(manifest[def.gloss.file], ids[i] .. ": missing gloss texture " .. def.gloss.file)
+            Check(manifest[def.gloss.file], def.id .. ": missing gloss texture " .. def.gloss.file)
             used[def.gloss.file] = true
+        end
+    end
+    for i = 2, #ids do
+        local def = Skins.Get(ids[i])
+        CheckMedia(def)
+        if def.variants then
+            for _, variant in pairs(def.variants) do CheckMedia(variant) end
         end
     end
     for name in pairs(manifest) do Check(used[name], "no skin uses the generated texture " .. name) end

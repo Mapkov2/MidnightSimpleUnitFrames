@@ -2,6 +2,23 @@
 
 Detailed contracts retained from the core painter. The runtime keeps concise references to this document.
 
+## Artwork and profile compatibility
+
+MSUF renders its built-in presets from the skin catalog. The shadow and vignette presets
+were inspired by Masque's Shadow and DarkShadow packs. The bundled files in `Media/Skins`
+come from the mathematical profiles in `tools/generate_aura_icon_skins.py`.
+[Masque: Shadow](https://www.curseforge.com/wow/addons/masque-shadow) ·
+[Masque: DarkShadow](https://www.curseforge.com/wow/addons/masque-darkshadow)
+
+Blizzard Retail Button and Blizzard Classic Button use the WoW client's action-button art.
+Blizzard Cooldown Frame uses the client's cooldown icon overlay.
+[Retail action buttons](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ActionBar/Mainline/ActionButtonTemplate.xml) ·
+[Classic action buttons](https://github.com/Gethe/wow-ui-source/blob/classic_era/Interface/AddOns/Blizzard_ActionBar/Classic/ActionButtonTemplate.xml) ·
+[Cooldown Viewer](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_CooldownViewer/CooldownViewer.xml)
+
+Preset names in the gallery, dropdowns and search are localized. Profiles and host API
+callers keep using the catalog IDs, so existing preset selections carry across label changes.
+
 ## Contract 1
 
 ```lua
@@ -92,7 +109,7 @@ The adjacent query capability rows continue to cover the unit Threat % Color by 
 -- MSUF's skins on its cooldown manager and action bar icons with it; the
 -- contract is the 2026-10-17 icon skin addendum of HOST_API_SPEC.md.
 --
---   Compile(choice, shape) -> look | nil
+--   Compile(choice, shape, allowVariant) -> look | nil
 --       choice: "DEFAULT" (or nil) for the default skin of the Icon Skins page,
 --       "CUSTOM" for no skin, or a skin id. shape: the icon shape the caller
 --       draws ("RECTANGLE" when nil, or "CIRCLE" for an icon it masks round).
@@ -100,7 +117,9 @@ The adjacent query capability rows continue to cover the unit Threat % Color by 
 --       (Skins.CommittedDefault): a default edited in combat reaches these
 --       icons when it reaches MSUF's auras, at combat end. nil when no skin
 --       draws: CUSTOM, an unknown or unavailable id, or a skin made for
---       another icon shape. look.signature is a string; two looks with the
+--       another icon shape. A fixed-shape surface can pass allowVariant=true
+--       to use alternate art for that shape under the same skin ID. Cache
+--       those results separately. look.signature is a string; two looks with the
 --       same signature paint the same pixels at the same size.
 --   WithGlossStrength(look, strength) -> look | nil
 --       Optional additive capability: a new immutable look with reflected RGB

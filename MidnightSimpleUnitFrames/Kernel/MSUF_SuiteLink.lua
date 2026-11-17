@@ -73,7 +73,7 @@ end
 
 function Link.GetChangelog()
     local current = API()
-    if current then return current.GetChangelog() end
+    if current and current.GetChangelog then return current.GetChangelog() end
     local suite = Suite()
     return suite and suite.Changelog or nil
 end
@@ -144,6 +144,12 @@ function Link.ApplyFonts(force)
     local apply = OptionalFunction(current and current.ApplyFontsFromMSUF)
         or OptionalFunction(rawget(_G, "MSUFSuite_ApplyFontsFromMSUF"))
     if apply then apply(force) end
+end
+
+function Link.ApplyNameplateHighlights()
+    local current = API()
+    local apply = OptionalFunction(current and current.ApplyNameplateHighlightsFromMSUF)
+    if apply then apply() end
 end
 
 ------------------------------------------------------------------ cooldown anchor

@@ -36,6 +36,11 @@ independent UF state/lifecycle/event owner, before the ClassPower controller.
 Extra Health retains every option and its ResourceVisibility parent/scale
 rules; Player unit-frame enablement or detachment does not own this resource.
 
+On Forever, Party and Raid Status Icons include an optional Layer Status Text.
+It uses the client's phase reason outside instances, shares the status event
+dispatcher and preview painter, and displays only a reported layer/phase mismatch.
+It does not infer another player's layer ID from the local map observation.
+
 The group XML manifests load the shared `GroupFrames/MSUF_GroupFrames_Additional`
 Lua/XML pair after the group runtime, for optional target, pet, friendly-boss and
 healer-mana views. These additive modules remain in the shared group subsystem;
@@ -97,6 +102,11 @@ exports changed their alias groups, and the Forever catalog was regenerated
 from them. The curated aura IDs retain their expected names. See
 [the validation notes](../../CLASSIC_PROTOTYPE.md#forever-data-validation-160170009)
 and `.github/forever-client-data-validation.json` for scope and source hashes.
+
+MSUF Highlights for Party and Raid uses a separate exact spell list on Forever.
+Its ranks and triggered effects are verified against 1.60.1.70938; the native
+aura renderer and saved filter token are shared with Mainline. See
+[the Highlights catalog notes](../../CLASSIC_PROTOTYPE.md#forever-group-highlights-160170938).
 
 Class-resource UI follows `Client.SupportsClassResource` and
 `Client.SupportsClassResourceSetting`, matching the active `CPClient` provider.
@@ -172,8 +182,8 @@ PLAYER_SWING and weapon/combat events follow upstream/forever
 Blizzard_SwingTimer/Blizzard_SwingTimer.lua. StatusBar:SetTimerDuration and duration
 text bindings follow Blizzard_AuraContainer/Blizzard_CustomAuraButton.lua. Vertical
 status bars follow Blizzard_UIWidgets/Blizzard_UIWidgetTemplateFillUpFrames.xml
-and Blizzard_OverrideActionBar/OverrideActionBar.xml on the same branch. No Lua
-OnUpdate, polling or Combat Log parser is used. The dedicated Swing Timer smoke
+and Blizzard_OverrideActionBar/OverrideActionBar.xml on the same branch. Swing
+progress runs natively, with no Lua OnUpdate or Combat Log parser. The dedicated Swing Timer smoke
 checks ownership, concurrent hands, duration delivery, equipment, profile changes,
 real media-choice paths, preview isolation, number-only display and fill direction.
 Offline tests do not establish live visuals, taint safety or measured performance.
@@ -188,7 +198,11 @@ Settings saved under the former extras names move to the current ones once.
 C_SwingTimer.EnableRangeCheck
 is one switch per hand shared with Blizzard's bars, which drop it when their
 CVar turns off, so the module re-asserts it after that CVar changes and on every
-apply. A target change only re-reads the range of checked hands, a haste proc
+apply. If the native Ranged result is unavailable, a visible Ranged bar with
+range fading enabled checks the equipped weapon attack every 0.2 seconds while
+the target is alive and attackable. The spell selection follows Forever\x27s
+Blizzard_GamepadActionBars/TargetActionBars/HostileTargetingActionBar.lua.
+A target change only re-reads the range of checked hands, a haste proc
 does nothing unless a weapon was equipped or removed, and spell-state events are
 registered only for classes with next-swing attacks.
 
@@ -236,3 +250,7 @@ slot/full colour resolvers, health background geometry and castbar detail rules.
 Client-specific portrait dressing remains a core decision; Options passes plain
 sample identity and scaled geometry without registering live unit consumers.
 See [shared runtime rules](../../docs/PREVIEW_RUNTIME_RULES.md).
+
+## Optional timer bars
+
+All supported clients share optional Breath, Fatigue, Feign Death, Battle Start and Group Countdown bars. The Castbar page includes independent timer samples; enabled bars can be dragged individually in Edit Mode. See [timer bars](../../docs/TIMER_BARS.md) for the native source snapshots, runtime ownership and validation boundary.

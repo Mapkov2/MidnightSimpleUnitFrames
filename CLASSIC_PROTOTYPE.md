@@ -11,6 +11,11 @@ channel resolver selects alpha, and release tags keep the
 codebase got here (the Retail mirror era, the 2026-10-13 cutover and the 7.0
 split) is recorded in `docs/HISTORY.md`; nothing there is an instruction.
 
+Forever Party and Raid frames offer optional Layer Status Text under Status Icons.
+The native phase reason supplies the mismatch; the text is hidden inside
+instances and when no public mismatch is known. Runtime and preview use one
+painter. The local world-map GUID observation is not a per-member layer ID.
+
 In file and test names, "Retail" means the Midnight (Mainline) client or code
 that was first written for it. It does not name a second repository.
 
@@ -1011,6 +1016,15 @@ scale, sample identity and chrome stay local. See
 remaining scene boundaries and validation limits. No TOC/XML load order changes
 are needed: each provider already loads in core before the Options addon.
 
+### Optional Nameplates scope on Bars
+
+Menu2 accepts a Bars scope from a loaded settings provider through
+`RegisterBarsScope(key, label, provider)`. Suite registers its native health
+textures there when supported. Bars keeps the extra tab last and owns its
+layout, search reveal and reset dispatch. The provider owns its controls and
+profile values. Selecting the extra tab leaves the last unit-frame scope
+intact. Without the provider, Bars shows only its native scopes.
+
 ## Regenerating the Menu2 search index
 
 The nightly gate also runs the generator with `--check` for both client-family
@@ -1180,6 +1194,22 @@ Export hashes and per-locale source builds are recorded in
 `.github/auras3-alias-catalog-forever.json`; the table and UI source comparison
 is in `.github/forever-client-data-validation.json`. These are offline checks;
 combat, taint, SavedVariables and appearance still need a live beta client.
+
+## Forever Group Highlights: 1.60.1.70938
+
+Party and Raid use the same MSUF Highlights setting as Mainline. Forever
+supplies its own exact aura IDs for the major defensive, offensive, healing
+and support cooldowns of its nine classes. The catalog includes each verified
+rank and distinct recipient aura, such as the Last Stand health buff and the
+Contingency Plan absorb. It does not expand by spell name, which would also
+admit unrelated NPC spells and hidden controllers. Custom aura lists still
+use the Forever alias catalog.
+
+The catalog was checked against the 1.60.1.70938 SpellName, SpellEffect and
+SkillLineAbility exports and the active talent trees and class updates.
+Blizzard's Forever AuraContainer implementation at `bebcb6bf309c` accepts
+exact IDs for helpful auras on group members. The existing Buff lane owns
+display, blacklist precedence and duration handling on both clients.
 
 ## Class resource availability
 
@@ -1402,3 +1432,7 @@ refresh functions retain their identities across preview lifecycle changes;
 the Options addon no longer scans or replaces them. The existing refresh
 delays and combat predicate remain in the preview API. Explicit requests still
 defer to combat exit, while settings notifications remain suppressed in combat.
+
+## Timer bars in 7.0
+
+Optional mirror timers and countdowns use the shared Player castbar painter on all five clients. Native mirror and TimerTracker events own their timing; enabled, unpaused timers alone run the bounded updater. The independent Castbar menu sample does not enable a live timer. Edit Mode moves each enabled bar and stores positions with the castbar profile settings. [Timer-bar ownership and client evidence](docs/TIMER_BARS.md) includes the inspected Blizzard branches and remaining live acceptance.

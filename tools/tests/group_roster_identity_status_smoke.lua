@@ -13,12 +13,60 @@ local colors = { MAGE = { r = .1, g = .6, b = 1 }, WARRIOR = { r = .8, g = .5, b
 local guidReads, nameReads = 0, 0
 local rosterGuidReads, elementGuidReads = 0, 0
 local secret = false
+local helpfulAuras, consumptionReads = {}, 0
+local auraAccessRestricted = false
+local coverageAuras, hiddenCoverageUnit, coverageInstanceReads = {}, nil, 0
+local blockedCoverageInstance
+local rejectCombatConsumption = false
+local EMPTY_AURAS = {}
 -- members[unit][3] == false marks that occupant offline; transientOffline models
 -- UnitIsConnected answering false for every token while the roster is in flux.
 local transientOffline = false
+local instanceType, runtimeZoneReads = "raid", 0
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     h.env.type, h.env.issecretvalue = type, issecretvalue
     h.env.GetNumClasses = function() return 13 end
+    h.env.C_Secrets = setmetatable({
+        ShouldAurasBeSecret = function() return auraAccessRestricted end,
+        GetSpellAuraSecrecy = function(id) return id == 1459 and 0 or 1 end,
+    }, { __index = h.env.C_Secrets })
+    local enum = h.env.Enum
+    h.env.Enum = setmetatable({ SecrecyLevel = { NeverSecret = 0 }, AddOnRestrictionType = { Combat = 1 },
+        AddOnRestrictionState = { Inactive = 0, Active = 1 } }, { __index = enum })
+    h.env.C_RestrictedActions = { IsAddOnRestrictionActive = function() return auraAccessRestricted end }
+    h.env.UnitIsVisible = function(unit) return unit ~= hiddenCoverageUnit end
+    h.env.C_UnitAuras.GetUnitAuraBySpellID = function(unit, id)
+        assert(auraAccessRestricted and id == 1459, "unexpected single-spell aura lookup")
+        return helpfulAuras[unit] and helpfulAuras[unit][1]
+    end
+    h.env.C_Secrets.ShouldUnitAuraInstanceBeSecret = function(_, id) return id == blockedCoverageInstance end
+    h.env.C_UnitAuras.GetAuraDataByAuraInstanceID = function(unit, id)
+        assert(not auraAccessRestricted, "instance lookup during restricted aura access")
+        assert(unit ~= hiddenCoverageUnit, "instance lookup for unavailable unit")
+        assert(id ~= blockedCoverageInstance, "instance lookup for restricted aura")
+        coverageInstanceReads = coverageInstanceReads + 1
+        for _, aura in ipairs(coverageAuras[unit] or EMPTY_AURAS) do
+            if aura.auraInstanceID == id then return aura end
+        end
+    end
+    h.env.C_UnitAuras.GetUnitAuras = function(unit, filter)
+        local source = debug.getinfo(2, "S").source
+        assert(not auraAccessRestricted, "GetUnitAuras blocked while aura access is restricted")
+        if source:find("MSUF_UF_Status_Indicators.lua", 1, true) then
+            assert(not (rejectCombatConsumption and h.env.InCombatLockdown()), "combat blocked consumption aura access")
+            assert(filter == "HELPFUL", "unexpected consumption aura filter")
+            consumptionReads = consumptionReads + 1
+            return helpfulAuras[unit] or EMPTY_AURAS
+        end
+        return coverageAuras[unit] or EMPTY_AURAS
+    end
+    h.env.IsInInstance = function()
+        local caller = debug.getinfo(2, "S")
+        if caller and caller.source:find("MSUF_UF_Group_Runtime.lua", 1, true) then
+            runtimeZoneReads = runtimeZoneReads + 1
+        end
+        return instanceType ~= "none", instanceType
+    end
     h.env.GetRaidDifficultyID = function() return kind == "mythicraid" and 16 or 14 end
     h.env.UnitName = function(unit)
         nameReads = nameReads + 1
@@ -101,6 +149,221 @@ local function Swap()
     members.raid1, members.raid2 = members.raid2, members.raid1
 end
 Check("initial")
+
+if flavor == "Forever" and kind == "raid" then
+    local spellAPI = h.env.C_Spell
+    h.env.C_Spell = setmetatable({ GetSpellTexture = function() return nil end }, { __index = spellAPI })
+    local preview = h.env.CreateFrame("Frame")
+    local previewCoverage = { buffCoverageEnabled = true }
+    for _, buff in ipairs(GF.BUFF_COVERAGE_BUFFS) do previewCoverage[buff.setting] = true end
+    GF.RenderBuffCoveragePreview(preview, previewCoverage, 1)
+    local icons = assert(preview._msufBuffCoverage).icons
+    for slot, texture in ipairs({ 136078, 136104, 135932, 135906, 135987, 135898 }) do
+        assert(icons[slot]:GetTexture() == texture, "missing buff coverage artwork at slot " .. slot)
+    end
+    for family, texture in ipairs({ 135906, 135970, 135995, 135967, 135943, 136051 }) do
+        assert(GF.BlessingPriorities.Texture(family) == texture, "missing artwork for blessing priority " .. family)
+    end
+    h.env.C_Spell = spellAPI
+    local mage = assert(GF.FrameForUnit("raid1"))
+    conf.buffCoverageEnabled, conf.buffCoverageCombat, conf.buffCoverageIntellect = true, true, true
+    for _, buff in ipairs(GF.BUFF_COVERAGE_BUFFS) do
+        conf[buff.setting] = buff.key == "Intellect"
+    end
+    GF.RefreshBuffCoverage()
+    h:RunTimers()
+    local holder = assert(mage._msufBuffCoverage, "missing Intellect did not get a coverage icon")
+    assert(holder:IsShown(), "missing Intellect was hidden")
+    auraAccessRestricted = true
+    h:EnterCombat()
+    h:Event("ADDON_RESTRICTION_STATE_CHANGED", 1, 1)
+    helpfulAuras.raid1 = { { spellId = 1459 } }
+    h:Event("UNIT_AURA", "raid1", { isFullUpdate = true })
+    h:RunTimers()
+    assert(not holder:IsShown(), "readable Intellect gain in combat did not clear the reminder")
+    helpfulAuras.raid1 = nil
+    auraAccessRestricted = false
+    h:LeaveCombat()
+    h:Event("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+    h:RunTimers()
+    assert(holder:IsShown(), "unrestricted rescan did not restore the missing Intellect reminder")
+    conf.buffCoverageEnabled = false
+    GF.RefreshBuffCoverage()
+    h:RunTimers()
+
+    local oldPriest, oldRogue = members.raid1, members.raid2
+    local oldPriestColor, oldRogueColor = colors.PRIEST, colors.ROGUE
+    colors.PRIEST, colors.ROGUE = colors.MAGE, colors.WARRIOR
+    members.raid1, members.raid2 = { "Priest", "PRIEST" }, { "Rogue", "ROGUE" }
+    conf.buffCoverageEnabled = true
+    conf.buffCoverageCombat = false
+    conf.buffCoverageIntellect = false
+    conf.buffCoverageStamina = true
+    Roster()
+    local rogue = assert(GF.FrameForUnit("raid2"))
+    local reminders = assert(rogue._msufBuffCoverage, "missing Fortitude did not get a reminder")
+    assert(reminders:IsShown(), "missing Fortitude reminder is hidden")
+    local fortitude = { spellId = 1244, auraInstanceID = 9144, isHelpful = true }
+    local coverageSource = root .. "/MidnightSimpleUnitFrames/Game/Forever/GroupFrames/MSUF_GroupFrames_BuffCoverage.lua"
+    local stopWatch = Secrets.Watch(coverageSource, { strict = true })
+    blockedCoverageInstance = 9144
+    h:Event("UNIT_AURA", "raid2", { isFullUpdate = false, updatedAuraInstanceIDs = { 9144 } })
+    assert(reminders:IsShown(), "restricted instance changed the reminder")
+    blockedCoverageInstance = nil
+    hiddenCoverageUnit = "raid2"
+    h:Event("UNIT_AURA", "raid2", { isFullUpdate = false, updatedAuraInstanceIDs = { 9144 } })
+    h:Event("PARTY_MEMBER_DISABLE", "raid2")
+    h:RunTimers()
+    assert(not reminders:IsShown(), "unavailable member kept a stale Fortitude reminder")
+    coverageAuras.raid2 = { fortitude }
+    hiddenCoverageUnit = nil
+    h:Event("PARTY_MEMBER_ENABLE", "raid2")
+    h:RunTimers()
+    assert(not reminders:IsShown(), "returning member is already buffed")
+    coverageAuras.raid2 = nil
+    h:Event("UNIT_AURA", "raid2", { isFullUpdate = false, removedAuraInstanceIDs = { 9144 } })
+    h:RunTimers()
+    assert(reminders:IsShown(), "removal after a presence change did not show the reminder")
+
+    h:SetRaid(1)
+    Roster()
+    coverageAuras.raid2 = { fortitude }
+    h:SetRaid(2)
+    Roster()
+    rogue = assert(GF.FrameForUnit("raid2"))
+    reminders = rogue._msufBuffCoverage
+    assert(not reminders or not reminders:IsShown(), "reused roster token kept the old missing Fortitude result")
+
+    coverageAuras.raid2 = nil
+    h:Event("UNIT_AURA", "raid2", { isFullUpdate = true })
+    h:RunTimers()
+    reminders = assert(rogue._msufBuffCoverage)
+    assert(reminders:IsShown(), "missing Fortitude reminder did not return")
+    coverageAuras.raid2 = { { spellId = 1244, auraInstanceID = 9145, isHelpful = false } }
+    h:Event("UNIT_AURA", "raid2", { isFullUpdate = false, updatedAuraInstanceIDs = { 9145 } })
+    h:RunTimers()
+    assert(reminders:IsShown(), "harmful update was mistaken for helpful Fortitude")
+    local previousLookups = coverageInstanceReads
+    h:Event("UNIT_AURA", "raid2", { isFullUpdate = false, updatedAuraInstanceIDs = { 9145 } })
+    h:RunTimers()
+    assert(coverageInstanceReads == previousLookups, "known unrelated aura was queried again")
+    coverageAuras.raid2 = { fortitude }
+    h:Event("UNIT_AURA", "raid2", { isFullUpdate = false, updatedAuraInstanceIDs = { 9144 } })
+    h:RunTimers()
+    assert(not reminders:IsShown(), "refresh of an untracked Fortitude did not clear the reminder")
+    previousLookups = coverageInstanceReads
+    h:Event("UNIT_AURA", "raid2", { isFullUpdate = false, updatedAuraInstanceIDs = { 9144 } })
+    h:RunTimers()
+    assert(coverageInstanceReads == previousLookups, "known Fortitude was queried again")
+    h:Event("UNIT_AURA", "raid2", { isFullUpdate = false, updatedAuraInstanceIDs = { Secrets.New("number") } })
+    h:RunTimers()
+    assert(not reminders:IsShown(), "secret aura instance update resurrected the reminder")
+    local violations = stopWatch()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    conf.buffCoverageEnabled = false
+    coverageAuras.raid2 = nil
+    members.raid1, members.raid2 = oldPriest, oldRogue
+    colors.PRIEST, colors.ROGUE = oldPriestColor, oldRogueColor
+    Roster()
+end
+
+local function CheckConsumption(scope, unit)
+    local frame = assert(GF.FrameForUnit(unit))
+    local settings = GF.GetConf(scope)
+    local oldToggle = settings.statusConsumptionText
+    local fullUpdate = { isFullUpdate = true }
+    local function Apply(enabled)
+        settings.statusConsumptionText = enabled
+        GF.InvalidateCompiledSpecs(scope)
+        assert(GF.ApplyButton(frame, scope, "MSUF_GF_APPLY_CONSUMPTION_TEST"))
+    end
+    local function HasAuraRoute()
+        for _, event in ipairs(frame.MSUFSpec.status.groupRuntimeEvents or {}) do
+            if event == "UNIT_AURA" then return true end
+        end
+        return false
+    end
+    local function CheckText(expected)
+        assert(frame._msufStatusTextValue == expected,
+            unit .. " must render " .. tostring(expected) .. ", got " .. tostring(frame._msufStatusTextValue))
+        local text = frame.statusIndicatorText
+        assert(text and text:IsShown() == (expected ~= nil), unit .. " consumption text visibility")
+        if expected then
+            assert(text:GetText() == h.core.Translate(expected), unit .. " translation did not reach the font string")
+        end
+    end
+
+    local before = consumptionReads
+    helpfulAuras[unit] = { { spellId = 433 } }
+    Apply(nil)
+    assert(not HasAuraRoute(), unit .. " consumption event is registered by default")
+    h:Event("UNIT_AURA", unit, fullUpdate)
+    CheckText(nil)
+    assert(consumptionReads == before, unit .. " default-off consumption read helpful auras")
+
+    Apply(true)
+    local forever = flavor == "Forever"
+    assert(HasAuraRoute() == forever, unit .. " must gate its consumption aura route on Forever")
+    if forever then
+        CheckText("EATING")
+        helpfulAuras[unit] = { { spellId = 430 } }
+        h:Event("UNIT_AURA", unit, fullUpdate)
+        CheckText("DRINKING")
+        before = consumptionReads
+        h.UF.elements.GroupStatusRuntime.UpdateState(frame, "UNIT_HEALTH", unit, 100)
+        assert(consumptionReads == before, unit .. " health event read helpful auras")
+        CheckText("DRINKING")
+
+        -- Restrictions can be active independently of the protected-frame
+        -- combat lock. A structural apply must still complete.
+        auraAccessRestricted = true
+        Apply(true)
+        CheckText(nil)
+        assert(consumptionReads == before, unit .. " restricted apply queried helpful auras")
+        h:Event("UNIT_AURA", unit, { isFullUpdate = false, addedAuras = helpfulAuras[unit] })
+        CheckText(nil)
+        assert(consumptionReads == before, unit .. " restricted aura event queried helpful auras")
+        auraAccessRestricted = false
+        h:Event("UNIT_AURA", unit, fullUpdate)
+        CheckText("DRINKING")
+
+        h:EnterCombat()
+        local protectedWrites = #h.violations
+        helpfulAuras[unit] = { { spellId = Secrets.New("number") } }
+        local renderer = root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Status_Indicators.lua"
+        local stopWatch = Secrets.Watch(renderer, { strict = true })
+        h:Event("UNIT_AURA", unit, fullUpdate)
+        local violations = stopWatch()
+        assert(#violations == 0, unit .. " touched restricted aura data: " .. table.concat(violations, ", "))
+        CheckText(nil)
+        assert(#h.violations == protectedWrites, unit .. " consumption aura update touched protected state")
+        h:LeaveCombat()
+        h:RunTimers()
+
+        before = consumptionReads
+        local otherAura = { spellId = 6673, auraInstanceID = 12 }
+        helpfulAuras[unit] = { otherAura }
+        h:Event("UNIT_AURA", unit, { isFullUpdate = false, addedAuras = { otherAura } })
+        CheckText(nil)
+        assert(consumptionReads == before, unit .. " unrelated aura delta read the aura list")
+
+        local drink = { spellId = 430, auraInstanceID = 13 }
+        helpfulAuras[unit] = { drink }
+        h:Event("UNIT_AURA", unit, { isFullUpdate = false, addedAuras = { drink } })
+        CheckText("DRINKING")
+        assert(consumptionReads == before, unit .. " new drink delta read the aura list")
+        Apply(false)
+        assert(not HasAuraRoute(), unit .. " disabling consumption did not remove its event")
+        CheckText(nil)
+    else
+        CheckText(nil)
+        assert(consumptionReads == before, unit .. " non-Forever consumption read helpful auras")
+    end
+    helpfulAuras[unit] = nil
+    Apply(oldToggle)
+end
+
+CheckConsumption(kind, "raid1")
 secret = true
 -- Moving subgroup rows can rewrite different tokens; this existing path is green.
 h.units[1], h.units[2] = h.units[2], h.units[1]
@@ -296,4 +559,246 @@ h:Event("GROUP_ROSTER_UPDATE")
 transientOffline = false
 h:RunTimers()
 CheckStatus("disconnected read during the roster update")
+-- A new slot must be born in the same native dispatch in the open world.
+-- The addon must still defer its protected layout pass until regen.
+local liveOpenWorld = flavor == "Mainline" or flavor == "Forever"
+local function EnterZone(location, event)
+    instanceType = location
+    h:Event(event or "ZONE_CHANGED_NEW_AREA")
+    h:RunTimers()
+end
+-- Reproduce the visible native button whose cached OnShow state is still false
+-- when the cold live structure attaches in combat.
+local attach = h.UF.AttachFrame
+h.UF.AttachFrame = function(frame, options)
+    local result = attach(frame, options)
+    if instanceType == "none" and h.env.InCombatLockdown() and frame.MSUFUnitKey and options and options.scope == "group" then
+        frame._msufCoreVisible = false
+        frame._msufCoreEventsSuspended = true
+    end
+    return result
+end
+local function AssertCombatPaint(unit, memberName)
+    local child = assert(GF.FrameForUnit(unit), "combat join was not bound")
+    assert(child:GetAttribute("unit") == unit and child.MSUFUnitKey == unit, "visual/click unit mismatch")
+    assert(child:IsVisible() and child._msufCoreVisible == true and not child._msufCoreEventsSuspended,
+        "visible combat slot kept stale show state")
+    assert(child.hpBar, "new combat slot has no health bar")
+    assert(child.nameText and child.nameText:GetText() == memberName,
+        flavor .. ": new combat slot has no painted name")
+    if memberName ~= "Joiner" then
+        local hp = child.hpTextLeft or child.hpTextCenter or child.hpTextRight
+        assert(hp and type(hp:GetText()) == "string" and hp:GetText() ~= "", "new Party slot has no painted HP text")
+    end
+    assert(h.env.InCombatLockdown() == true and #h.violations == 0, "combat join wrote protected state")
+    return child
+end
+members.raid3 = { "Joiner", "MAGE", false }
+conf.sortMode, conf.showPlayer = "INDEX", true
+for _, location in ipairs({ "none", "raid", "party", "pvp", "arena", "scenario", "none" }) do
+    EnterZone(location, location == "raid" and "PLAYER_ENTERING_WORLD" or nil)
+    h:SetRaid(2)
+    Roster()
+    local beforePull = runtimeZoneReads
+    h:EnterCombat(function()
+        assert(GF._raidRosterCombatActive, "pre-lockdown layout guard was not armed")
+    end)
+    local immediate = liveOpenWorld and location == "none"
+    assert(runtimeZoneReads == beforePull + (immediate and 1 or 0), flavor .. "/" .. location .. ": wrong zone reads at pull")
+    local reused = assert(GF.FrameForUnit("raid1"))
+    if immediate then
+        reused._msufCoreVisible = false
+        reused._msufCoreEventsSuspended = true
+    end
+    local beforeZoneReads = runtimeZoneReads
+    h:SetRaid(3)
+    h:Event("GROUP_ROSTER_UPDATE")
+    local child = GF.headers.raid:GetAttribute("child3")
+    assert((child ~= nil and child:GetAttribute("unit") == "raid3") == immediate,
+        flavor .. "/" .. location .. ": wrong secure Raid join timing")
+    h:RunTimers()
+    if immediate then
+        local frame = AssertCombatPaint("raid3", "Joiner")
+        assert(frame._msufStatusTextValue == "OFFLINE", "combat join did not paint status text")
+        assert(reused._msufCoreVisible == true and not reused._msufCoreEventsSuspended,
+            "already bound slot did not recover after native show")
+    else
+        assert(runtimeZoneReads == beforeZoneReads, "instance or Classic roster polled the zone")
+        assert(GF.FrameForUnit("raid3") == nil, "instance or Classic raid updated before regen")
+    end
+    assert(#h.violations == 0, "join wrote protected state: " .. tostring(h.violations[1]))
+    h:LeaveCombat()
+    h:RunTimers()
+    assert(GF.FrameForUnit("raid3"), "regen failed to catch up the raid roster")
+end
+
+-- Raid-wide roles can assign a player from subgroup 2 to block 1. Switching
+-- to native subgroup membership here would remove an existing member.
+instanceType = "none"
+conf.preserveRaidGroups, conf.sortRolesAcrossRaid, conf.maxColumns = true, true, 1
+conf.sortMode = "ROLE"
+h:SetRaid(2)
+Roster()
+local roleBlock = assert(GF.headers.raid)
+local roleList = assert(roleBlock:GetAttribute("nameList"), "raid-wide roles need a name list")
+h:EnterCombat()
+assert(roleBlock:GetAttribute("nameList") == roleList, "combat changed raid-wide role block membership")
+h:LeaveCombat()
+h:RunTimers()
+
+-- Party normally has no secure header while solo. Prepare one before
+-- lockdown only outdoors, and keep the existing instance behavior.
+local party = GF.GetConf("party")
+party.enabled, party.showSolo, party.showPlayer = true, false, false
+party.sortMode = "INDEX"
+members.party1, members.party2 = { "PartyOne", "MAGE" }, { "PartyTwo", "WARRIOR" }
+for _, location in ipairs({ "none", "party" }) do
+    EnterZone(location)
+    h:SetRoster({ "player" })
+    Roster()
+    assert(GF.headers.party == nil, "solo should not start with a Party header")
+    local checkConsumption = liveOpenWorld and location == "none" and flavor == "Forever"
+    if checkConsumption then party.statusConsumptionText = true end
+    h:EnterCombat()
+    local immediate = liveOpenWorld and location == "none"
+    assert((GF.headers.party ~= nil) == immediate, "wrong Party standby scope")
+    assert(GF.FrameForUnit("player") == nil, "standby displayed the solo player")
+    if immediate then
+        h:LeaveCombat()
+        h:RunTimers()
+        assert(GF.headers.party == nil, "unused Party standby survived combat")
+        h:EnterCombat()
+    end
+    -- With Show Player off, the first join fills the header's hidden standby slot.
+    local standby = immediate and GF.headers.party:GetAttribute("child1")
+    if immediate then assert(standby and not standby:IsShown(), "standby slot should begin hidden") end
+    rejectCombatConsumption = checkConsumption
+    h:SetRoster({ "player", "party1" })
+    h:Event("GROUP_ROSTER_UPDATE")
+    if immediate then
+        h:SetRoster({ "player" })
+        h:Event("GROUP_ROSTER_UPDATE")
+        h:RunTimers()
+        assert(not GF.FrameForUnit("party1"), "left member was bound from a pending slot")
+        h:SetRoster({ "player", "party1" })
+        h:Event("GROUP_ROSTER_UPDATE")
+    end
+    h:RunTimers()
+    if immediate then
+        assert(AssertCombatPaint("party1", "PartyOne") == standby, "first join did not reuse the hidden standby slot")
+    else
+        assert(GF.FrameForUnit("party1") == nil, "wrong first Party join timing")
+    end
+    rejectCombatConsumption = false
+    if checkConsumption then helpfulAuras.party1 = { { spellId = 433 } } end
+    h:LeaveCombat()
+    h:RunTimers()
+    local joined = assert(GF.FrameForUnit("party1"), "regen failed to catch up the Party roster")
+    if checkConsumption then
+        assert(joined._msufStatusTextValue == "EATING", "regen failed to restore consumption scans")
+        party.statusConsumptionText, helpfulAuras.party1 = nil, nil
+        GF.InvalidateCompiledSpecs("party")
+    end
+end
+
+CheckConsumption("party", "party1")
+
+-- The ordinary Party event already works with a native sort. A custom order
+-- using a static name filter needs a live sort in combat and restoration
+-- after regen, including a fight with no roster changes.
+EnterZone("none")
+party.sortMode, party.playerFirstInRole = "ROLE", true
+Roster()
+local partyHeader = assert(GF.headers.party)
+assert(partyHeader:GetAttribute("nameList"), "Party name-list fixture missing")
+h:EnterCombat()
+assert((partyHeader:GetAttribute("nameList") == nil) == liveOpenWorld, "wrong Party live sort scope")
+h:LeaveCombat()
+h:RunTimers()
+assert(partyHeader:GetAttribute("nameList"), "regen did not restore Party sort")
+h:EnterCombat()
+h:SetRoster({ "player", "party1", "party2" })
+h:Event("GROUP_ROSTER_UPDATE")
+h:RunTimers()
+if liveOpenWorld then
+    AssertCombatPaint("party2", "PartyTwo")
+else
+    assert(GF.FrameForUnit("party2") == nil, "wrong custom Party join timing")
+end
+h:LeaveCombat()
+h:RunTimers()
+assert(GF.FrameForUnit("party2") and partyHeader:GetAttribute("nameList"), "Party sort or roster not restored")
+assert(#h.violations == 0, "join wrote protected state: " .. tostring(h.violations[1]))
+
+if liveOpenWorld then
+    -- Retiring a Party header detaches its slots but leaves their compiled
+    -- specs behind. Both the first invite and a later join must reattach them.
+    party.sortMode, party.playerFirstInRole = "INDEX", false
+    Roster()
+    local first = assert(GF.FrameForUnit("party1"))
+    local spare = assert(GF.FrameForUnit("party2"))
+    h:SetRoster({ "player" })
+    Roster()
+    assert(not GF.headers.party and first.MSUFSpec and not h.UF.attachedFrames[first], "retired Party fixture")
+    assert(spare.MSUFSpec and not h.UF.attachedFrames[spare], "retired spare fixture")
+    h:EnterCombat()
+    members.party1, members.party2 = { "Rejoin", "WARRIOR" }, { "LateTwo", "MAGE" }
+    h:SetRoster({ "player", "party1" })
+    Roster()
+    assert(h.UF.attachedFrames[first], "first pooled Party slot stayed detached")
+    assert(AssertCombatPaint("party1", "Rejoin") == first, "first join did not reuse the pooled slot")
+    h:SetRoster({ "player", "party1", "party2" })
+    Roster()
+    assert(h.UF.attachedFrames[spare], "second pooled Party slot stayed detached")
+    assert(AssertCombatPaint("party2", "LateTwo") == spare, "later join did not reuse the pooled slot")
+    h:LeaveCombat()
+    h:RunTimers()
+
+    -- An already active instance Party keeps its existing roster route.
+    EnterZone("party")
+    party.sortMode, party.playerFirstInRole = "INDEX", false
+    Roster()
+    h:EnterCombat()
+    local instanced = assert(GF.FrameForUnit("party1"))
+    instanced._msufCoreVisible = false
+    local before = runtimeZoneReads
+    Roster()
+    assert(instanced._msufCoreVisible == false, "open-world reconciliation ran in an instance")
+    assert(runtimeZoneReads == before, "instance Party polled the zone")
+    h:LeaveCombat()
+    h:RunTimers()
+
+    -- A loading screen invalidates the open-world selection before entry.
+    EnterZone("none")
+    h:Event("PLAYER_LEAVING_WORLD")
+    instanceType = "party"
+    local beforePull = runtimeZoneReads
+    h:EnterCombat()
+    assert(runtimeZoneReads == beforePull and not GF._openWorldCombatRoster, "loading transition retained the world handler")
+    h:LeaveCombat()
+    h:RunTimers()
+
+    -- A stale world selection may check the location, but must freeze as usual.
+    EnterZone("none")
+    instanceType = "party"
+    beforePull = runtimeZoneReads
+    h:EnterCombat()
+    assert(runtimeZoneReads == beforePull + 1 and not GF._openWorldCombatRoster, "stale world handler did not fall back")
+    h:LeaveCombat()
+    h:RunTimers()
+
+    -- A queued world binding cannot drain after an instance transition.
+    EnterZone("none")
+    members.party3 = { "LateJoin", "MAGE" }
+    h:EnterCombat()
+    h:SetRoster({ "player", "party1", "party2", "party3" })
+    h:Event("GROUP_ROSTER_UPDATE")
+    assert(not GF.FrameForUnit("party3"), "new unit should still be queued before settle")
+    instanceType = "party"
+    h:RunTimers()
+    assert(not GF.FrameForUnit("party3") and not GF._openWorldCombatRoster, "world queue leaked into an instance")
+    h:LeaveCombat()
+    h:RunTimers()
+end
+
 print("group_roster_identity_status_smoke: PASS (" .. flavor .. "/" .. kind .. ": names/bar/background colors, OFFLINE status, roster ordering, coalesced bursts, combat, GUID-free roster path, hidden/preview, recycle)")

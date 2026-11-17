@@ -197,7 +197,7 @@
           1665
         ]
       ],
-      "source_sha256": "74b2a6e4893542665d1e9fb6179018e7764917045986003c8aab6ff3e7fbd280",
+      "source_sha256": "9de7612b76b014c913ca3727fa2ccad2f6777988fd8a02a17a38a54de3995314",
       "adapter_exclusions": [
         {
           "name": "HideMeterText",
@@ -330,7 +330,7 @@
           1355
         ]
       ],
-      "source_sha256": "05743a01ee8ec6f953d6f63aebb5e615c1d176960a43c34090651ad598f6718e",
+      "source_sha256": "446ffc2027061a342dbc4a068fe2aac15373d1d97be6c461dcd59d22ecc30377",
       "adapter_exclusions": [
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Spells.lua",
@@ -350,7 +350,7 @@
       "support_sources": [
         {
           "file": "MSUF_Menu2_Preview_Scenes.lua",
-          "source_sha256": "df47254302976c4728bc576ba9d2a90d5a0e8ca4ffad8f83bbb078c6ae684524"
+          "source_sha256": "a3e704d319f6105f7dfa1603ac600565145790b8e4f86200527d5dd29d33ba02"
         },
         {
           "file": "MSUF_Menu2_Preview_Rendering.lua",
@@ -358,11 +358,11 @@
         },
         {
           "file": "MSUF_Menu2_PageLifecycle.lua",
-          "source_sha256": "bb7cde008bf5f1779cb4fe88dec4d18e730ee28587d1bc09acf725ae13b450a7"
+          "source_sha256": "a8ef093065334c70b782a317a289354b7b4934ce5924c0b3ee27848fffd768c6"
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalFonts.lua",
-          "source_sha256": "7eb01d1a6d2af5ca16c10ebffdaaf45b9ee4b14a66257e33ba67179f60f18a20"
+          "source_sha256": "24d8bd13031e05f2e9f53e6ca9500a109707b27452873db29978c2738bd526d8"
         },
         {
           "file": "Pages/MSUF_Menu2_UnitText.lua",
@@ -386,7 +386,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Frame.lua",
-          "source_sha256": "8106a0728f8276e3c2d62cbe89fb2e83565c4c9da63bd16019b9cd82f9eae785"
+          "source_sha256": "7ad590be836118492685f48e8071bf6c0c80447aa4adaa182104a0fef0b95058"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Spells.lua",
@@ -410,11 +410,11 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Model.lua",
-          "source_sha256": "c4f5d8abaa128277633997f7a991ddf35721967a4b4f3ad3a082beca4e8ef775"
+          "source_sha256": "b7c7dccb1c15fbb81199a5e051143eea38924385f16c9d05366d1e26dfd46a9e"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Chrome.lua",
-          "source_sha256": "47ea0e8d166fb5f7e5686e534528e1eadd6a64001050726fcd928263bc18ab04"
+          "source_sha256": "06c32c98d081999f81812e56fceba75cf81d333a6c361a83e2bac3598d587190"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Selection.lua",
@@ -422,7 +422,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Layers.lua",
-          "source_sha256": "50eda754f863ac8ddbe4d4b7931a7935d31afb2dbc7548d606c0bc8a2fcc90b2"
+          "source_sha256": "998b05a59539c96b62771758422e90cfd6a7ca6f63131876ad25e84382b711d2"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_View.lua",
@@ -442,14 +442,14 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleView.lua",
-          "source_sha256": "6040f484410e0dcf10b1cb7215e95208633f71431d86a484f7227d8060a61c07"
+          "source_sha256": "32fedb418cf6f8619e5de4c30ab4ffd4a8e3aa261f9af14348efd04d14852770"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Handles.lua",
           "source_sha256": "bfef09fcc6e5879e69ea073acae0a9f6297160c449ede71f6ed31802bb7a9b55"
         }
       ],
-      "review_note": "2026-10-25 K5: reviewed unchanged aura, spell and frame-owner extraction; new support sources pinned; historical counts retained. 2026-11-01: reviewed GroupPreview_Frame forwarding of active animation state to runtime Power.PaintSample; no separate painter added. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged. 2026-11-01: host, model, interaction and layer owners split with explicit required interfaces; renderer remains runtime-owned."
+      "review_note": "2026-10-25 K5: reviewed unchanged aura, spell and frame-owner extraction; new support sources pinned; historical counts retained. 2026-11-01: reviewed GroupPreview_Frame forwarding of active animation state to runtime Power.PaintSample; no separate painter added. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged. 2026-11-01: host, model, interaction and layer owners split with explicit required interfaces; renderer remains runtime-owned. 2026-11-13: status handles retain creation-time labels and reuse the sample rows for region and anchor binding."
     },
     {
       "file": "Pages/MSUF_Menu2_Auras_Preview.lua",
@@ -531,7 +531,7 @@
           252
         ]
       ],
-      "source_sha256": "40931a081fc3140c0380f37a4cb6fe87f70445eec144b3327198268be0d5a226",
+      "source_sha256": "0570e9244f3d94a659a92ead4bc8e3a22792f50949c9a9d92c7e290ea50a7332",
       "adapter_exclusions": [
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Castbar.lua",
@@ -549,15 +549,15 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Castbar.lua",
-          "source_sha256": "94c68c3a9831cbe90e8428304e1d98be8c3a5cf9a72d8f94b4e6ef6874f552bc"
+          "source_sha256": "cf0768bfe19494ed4119c6d45c180dca275287efcb2571b20cc72701f60799ac"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View.lua",
-          "source_sha256": "fe55ff335b72c34ae84b855ad5d0aeecef1c2064166fb64df4945295a47b3d2f"
+          "source_sha256": "313dc5e378dadbbf886dc79b5c2ffaf550a7e454247407c75f7e0d14c5da8679"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Specs.lua",
-          "source_sha256": "bdee11b0ee1c21048f5cfa6224eb4d424650b67d4c9a9ec229e43cc230a56f58"
+          "source_sha256": "0cc21a1078f9142ccf4d92ddf326e0dbaa6d0d0af36ba98dc1f541763f565d03"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Runtime.lua",
@@ -569,7 +569,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View_Chrome.lua",
-          "source_sha256": "d7884b92d2b72f79b3d00119a62062f0fbe05e68271b16e4b5db631fbfa39416"
+          "source_sha256": "5079fe283f8c359cd3fc81623ab6068cdaee8fe5f2e2fe8346ad92083fc22c81"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View_Handles.lua",
@@ -577,11 +577,11 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_UnitScene.lua",
-          "source_sha256": "8c5e435cee5267c4a368e861c9f7278e9394759c02afb96d79d0dfdf391ab25d"
+          "source_sha256": "2b23f30c2f8b4b74ba8cdcada087a1e599d9b993b82a4961d19278570c0b6cb8"
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Preview_Samples.lua",
-          "source_sha256": "de8aedfdaaf41751d4013bdec85fe38971e80d34e505eeb66d837a93eee711b5"
+          "source_sha256": "8bba53e418ef62e2190eb69c59533621e94fd677fb35ec348d2ade3205a78f12"
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_MockAuraPainter.lua",
@@ -696,7 +696,7 @@
           1934
         ]
       ],
-      "source_sha256": "8e99b0b950a650b6d371502e25e6cd87fb5910d75aa9105fb1d43cefccfd363a",
+      "source_sha256": "77dc7adaa34ba53754df19a0ccab2032ed9bfc3892606fe5de1df92c1268d8fd",
       "adapter_exclusions": [
         {
           "name": "CreateRoundedTexturePreview",
@@ -715,7 +715,7 @@
       "support_sources": [
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Textures.lua",
-          "source_sha256": "3cd2650bbd52e76370695461c36460b9f2bb4b30c8d9dad72d7be6068131ac3c"
+          "source_sha256": "bebda175141e03c6b14a4c9628701c502ae4a47e8281fef84776f9b007eebbd1"
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Shapes.lua",
@@ -723,7 +723,7 @@
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Highlights.lua",
-          "source_sha256": "2620b59f121caaa9711295ef6f0f3d7135c82c74d563dbc2b9c9b86dad9b17e2"
+          "source_sha256": "f3ca8f420988f86629d34d8f38539da24c1a5025c69768904afc0a251b7bfaad"
         }
       ],
       "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned."
@@ -781,7 +781,7 @@
         },
         {
           "file": "Pages/MSUF_Menu2_AdvancedColors_Frames.lua",
-          "source_sha256": "0d92e8290b0281435fbb97650b9bc70328da3e726b6af0cec43019103c1a9a9f"
+          "source_sha256": "3f10c21df1f686718dfbb95ad999d75943cf22c0d98a6ab6adb7c34086fbc4cc"
         },
         {
           "file": "Pages/MSUF_Menu2_AdvancedColors_Host.lua",
@@ -884,7 +884,7 @@
           800
         ]
       ],
-      "source_sha256": "8cab7694a93045a51bdb346b7158189e02116e53513c7d7b0d66caab7abda14f",
+      "source_sha256": "002a88e9d9e9eca6e1ad15565c990e8aa847d2d14606252c280cb6c57a156ce4",
       "adapter_exclusions": [
         {
           "name": "AddDropdownBarPreviewLane",

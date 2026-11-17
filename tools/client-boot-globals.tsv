@@ -26,6 +26,7 @@ C_IncomingSummon	*	namespace	Blizzard C_* namespace the harness does not model
 C_NamePlate	*	namespace	Blizzard C_* namespace the harness does not model
 C_PetInfo	Vanilla,TBC,Forever	namespace	Blizzard C_* namespace the harness does not model
 C_PlayerInteractionManager	*	namespace	Blizzard C_* namespace the harness does not model
+C_Secrets	Forever	namespace	Checks whether the Forever client restricts aura reads before rendering Eating / Drinking Text
 C_Spell	*	namespace	Blizzard C_* namespace the harness does not model
 C_SpellBook	*	namespace	Blizzard C_* namespace the harness does not model
 C_StringUtil	*	namespace	Blizzard C_* namespace the harness does not model
@@ -82,7 +83,7 @@ IsAltKeyDown	*	api	Blizzard client API the harness does not model
 IsControlKeyDown	*	api	Blizzard client API the harness does not model
 IsInGuild	*	api	Blizzard client API the harness does not model
 IsMouseButtonDown	*	api	Blizzard client API the harness does not model
-IsPVPTimerRunning	Vanilla,Mists,TBC	api	Blizzard client API the harness does not model
+IsPVPTimerRunning	Vanilla,Mists,TBC,Forever	api	Blizzard client API the harness does not model
 IsPlayerSpell	*	api	Blizzard client API the harness does not model
 IsResting	*	api	Blizzard client API the harness does not model
 IsShiftKeyDown	*	api	Blizzard client API the harness does not model
@@ -183,3 +184,5 @@ issecure	*	secret	12.x secret-value API the harness does not model
 secureexecuterange	*	api	Blizzard client API the harness does not model; the EventBus and the Scheduler isolate every callback with it
 GetInternalFontPathByKey	*	namespace	Optional existing legacy font alias, preferred before publishing the real MSUF_GetInternalFontPathByKey provider
 canaccessvalue	*	secret	Optional access check cached by Theme; guarded by type before use, with issecretvalue fallback
+GetMirrorTimerInfo	*	api	MirrorTimer source: verified loaded native call sites on live, forever, classic_era, classic_anniversary and classic (2026-11-10)
+GetMirrorTimerProgress	*	api	MirrorTimer source: verified loaded native call sites on all five client branches (2026-11-10)

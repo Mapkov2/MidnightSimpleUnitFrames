@@ -25,7 +25,6 @@ local UnitHasIncomingResurrection = UnitHasIncomingResurrection
 local UnitLevel = UnitLevel
 local UnitRace = UnitRace
 local UnitClassification = UnitClassification or GetUnitClassification
-local UnitIsPlayer = UnitIsPlayer
 local UnitIsPVP = UnitIsPVP
 local UnitIsPVPFreeForAll = UnitIsPVPFreeForAll
 local UnitFactionGroup = UnitFactionGroup
@@ -86,13 +85,13 @@ local function UnitExistsRuntime(unit, state, frame)
   local exists = ReadUnitExistsCached(frame, unit)
   return exists == true
 end
-local function UnitIsPlayerRuntime(unit, state, frame)
+local function UnitIsPlayerRuntime(unit, state, frame, unknownFallback)
   if state and state.isPlayerKnown == true then
     return state.isPlayer == true
   end
   local isPlayer, known = ReadUnitIsPlayerCached(frame, unit)
   if known == true then return isPlayer == true end
-  return UnitIsPlayer and false or nil
+  return unknownFallback
 end
 local Apply = MSUF.Apply or {}
 local ApplyTexture = Apply.Texture
@@ -552,6 +551,7 @@ local CONFIGURED_REGION_DEFS = {
   { "readyCheck", "readyCheckIcon" },
   { "summon", "summonIcon", nil, nil, nil, nil, nil, nil, true },
   { "phase", "phaseIcon", nil, nil, nil, Media.PHASE_TEXTURE, nil, nil, nil, true },
+  { "layerStatus", "layerStatusText", nil, nil, nil, nil, true },
 }
 
 local NAME_FONT_STATUS = {
@@ -611,6 +611,68 @@ local function ApplyConfiguredRegion(frame, spec, status, def)
   if key == "level" then Runtime.ApplyForeverLevelBadge(frame, spec, cfg) end
 end
 
+--- WoW Forever: the player's PvP flag countdown sits beside the icon, as in
+--- Blizzard's Camelot player frame. Laid out on the cold apply only; the timer
+--- events and the ticker just write its text (Runtime.UpdatePVP).
+local function ApplyPVPCountdownText(frame, spec, status, cfg, icon)
+  local fs = EnsureText(frame, "pvpIndicatorTimerText", cfg.layer)
+  local size = floor((tonumber(cfg.size) or 18) * 0.6 + 0.5)
+  SetFont(fs, spec, size < 8 and 8 or size)
+  ApplyTextColor(fs, spec, nil)
+  local alpha = status.alpha or 1
+  if fs._msufStatusAlpha ~= alpha then
+    fs:SetAlpha(alpha)
+    fs._msufStatusAlpha = alpha
+  end
+  -- Grow away from the frame edge the icon is anchored to.
+  local anchor = cfg.anchor
+  local right = anchor == "NAMERIGHT" or (anchor ~= "NAMELEFT" and type(anchor) == "string" and find(anchor, "LEFT", 1, true) ~= nil)
+  local key = right and "PVPICON_RIGHT" or "PVPICON_LEFT"
+  -- AdoptRegion clears both fields when a layer change reparents the text.
+  if fs._msufStatusAnchor ~= key or fs._msufStatusTarget ~= icon then
+    fs:ClearAllPoints()
+    if right then
+      fs:SetPoint("LEFT", icon, "RIGHT", 0, 0)
+    else
+      fs:SetPoint("RIGHT", icon, "LEFT", 0, 0)
+    end
+    fs:SetJustifyH(right and "LEFT" or "RIGHT")
+    fs._msufStatusAnchor, fs._msufStatusTarget = key, icon
+  end
+end
+
+local function ApplyConfiguredPVP(frame, spec, status)
+  local cfg = status.pvp
+  if not (cfg and cfg.enabled) then
+    HideField(frame, "pvpIcon")
+    HideField(frame, "pvpIndicatorIcon")
+    Runtime.HidePVPCountdown(frame)
+    return
+  end
+  local field = status.group and "pvpIcon" or "pvpIndicatorIcon"
+  -- Live group specs are stable between color refreshes. Preview scenes can
+  -- reuse mutable overlay records, so layout those every time.
+  local cacheLayout = status.group and not frame._msufGFIsPreviewFrame
+  local icon, levelBase = frame[field], frame._msufPreviewLevelBase
+  if cacheLayout and icon and icon._msufGroupPVPConfig == cfg and icon._msufGroupPVPLevelBase == levelBase then return end
+  icon = EnsureTexture(frame, field, cfg.layer)
+  frame.pvpIcon, frame.pvpIndicatorIcon = icon, icon
+  LayoutRegion(icon, frame, spec, cfg, false)
+  if cfg.countdownEnabled then
+    ApplyPVPCountdownText(frame, spec, status, cfg, icon)
+  elseif frame.pvpIndicatorTimerText then
+    Runtime.HidePVPCountdown(frame)
+  end
+  if cacheLayout and cfg.anchor ~= "NAMELEFT" and cfg.anchor ~= "NAMERIGHT" then
+    icon._msufGroupPVPConfig, icon._msufGroupPVPLevelBase = cfg, levelBase
+  end
+end
+
+local APPLY_CONFIGURED_REGION = {}
+for i = 1, #CONFIGURED_REGION_DEFS do
+  APPLY_CONFIGURED_REGION[i] = CONFIGURED_REGION_DEFS[i][1] == "pvp" and ApplyConfiguredPVP or ApplyConfiguredRegion
+end
+
 local function ApplyConfiguredRegions(frame, spec)
   local status = spec and spec.status
   if not status then
@@ -639,7 +701,7 @@ local function ApplyConfiguredRegions(frame, spec)
     end
   end
   for i = 1, #CONFIGURED_REGION_DEFS do
-    ApplyConfiguredRegion(frame, spec, status, CONFIGURED_REGION_DEFS[i])
+    APPLY_CONFIGURED_REGION[i](frame, spec, status, CONFIGURED_REGION_DEFS[i])
   end
 end
 
@@ -812,6 +874,7 @@ function Status.Disable(frame)
   for i = 1, #CONFIGURED_REGION_DEFS do
     HideConfiguredRegion(frame, CONFIGURED_REGION_DEFS[i])
   end
+  Runtime.HidePVPCountdown(frame)
   frame._msufStatusTextValue = nil
   frame._msufStatusTextLayout = nil
   frame._msufNameRelativeStatus = nil
@@ -827,7 +890,7 @@ Runtime.IDENTITY_COLOR_EVENTS = { "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTIO
 Runtime.IDENTITY_NAME_EVENTS = { "UNIT_NAME_UPDATE" }
 Runtime.IDENTITY_EVENTS = { "UNIT_NAME_UPDATE", "UNIT_LEVEL" }
 Runtime.RAID_GROUP_EVENTS = { "GROUP_ROSTER_UPDATE" }
-Runtime.ELITE_EVENTS = { "UNIT_CLASSIFICATION_CHANGED", "UNIT_LEVEL" }
+Runtime.ELITE_EVENTS = MSUF.Client.IsForever and { "UNIT_CLASSIFICATION_CHANGED" } or { "UNIT_CLASSIFICATION_CHANGED", "UNIT_LEVEL" }
 Runtime.STATUS_TEXT_EVENTS = { "UNIT_CONNECTION", "UNIT_FLAGS" }
 Runtime.STATUS_TEXT_CONNECTION_EVENTS = { "UNIT_CONNECTION" }
 Runtime.STATUS_TEXT_FLAGS_EVENTS = { "UNIT_FLAGS" }
@@ -847,15 +910,23 @@ Runtime.PVP_EVENTS = { "UNIT_FACTION" }
 do
   local client = MSUF.Client
   local events = { "UNIT_FACTION" }
-  if client.SupportsEvent("PVP_TIMER_UPDATE") then events[#events + 1] = "PVP_TIMER_UPDATE" end
+  local timerEvent = client.SupportsEvent("PVP_TIMER_UPDATE")
+  if timerEvent and not client.IsForever then events[#events + 1] = "PVP_TIMER_UPDATE" end
   if client.IsRetail and not client.IsForever and client.SupportsEvent("PLAYER_FLAGS_CHANGED") then
     -- Retail's War Mode button uses this event to reconcile its predicted toggle.
     events[#events + 1] = "PLAYER_FLAGS_CHANGED"
   end
   Runtime.PVP_PLAYER_EVENTS = events
+  local unitless
   if client.IsRetail and client.SupportsEvent("PLAYER_PVP_FLAG_CHANGED") then
-    Runtime.PVP_PLAYER_UNITLESS_EVENTS = { "PLAYER_PVP_FLAG_CHANGED" }
+    unitless = { "PLAYER_PVP_FLAG_CHANGED" }
   end
+  if timerEvent and client.IsForever then
+    -- Like Blizzard's player frame, refresh the local timer regardless of the event payload.
+    unitless = unitless or {}
+    unitless[#unitless + 1] = "PVP_TIMER_UPDATE"
+  end
+  Runtime.PVP_PLAYER_UNITLESS_EVENTS = unitless
 end
 
 local function StatusEnabled(spec, key)
@@ -903,12 +974,7 @@ function Runtime.IdentityTextUnitlessEvents(spec, frame)
   return EMPTY_EVENTS
 end
 
-function Runtime.StatusTextEvents(spec, frame)
-  if not StatusEnabled(spec, "statusText") then
-    return EMPTY_EVENTS
-  end
-  local cfg = spec.status.statusText
-  local player = frame and frame.MSUFUnitKey == "player"
+local function BaseStatusTextEvents(cfg, player)
   local needsConnection = cfg.showDead == true and player ~= true
   local needsFlags = cfg.showDead == true or cfg.showGhost == true or cfg.showAFK == true or cfg.showDND == true
     or (cfg.afkTimer and cfg.afkTimer.enabled == true)
@@ -926,6 +992,21 @@ function Runtime.StatusTextEvents(spec, frame)
     return Runtime.STATUS_TEXT_FLAGS_AFK_EVENTS
   end
   return needsFlags and Runtime.STATUS_TEXT_FLAGS_EVENTS or EMPTY_EVENTS
+end
+
+local statusConsumptionEventLists = {}
+function Runtime.StatusTextEvents(spec, frame)
+  if not StatusEnabled(spec, "statusText") then return EMPTY_EVENTS end
+  local cfg = spec.status.statusText
+  local base = BaseStatusTextEvents(cfg, frame and frame.MSUFUnitKey == "player")
+  if not cfg.showConsumption then return base end
+  local events = statusConsumptionEventLists[base]
+  if not events then
+    events = { "UNIT_AURA" }
+    for i = 1, #base do events[i + 1] = base[i] end
+    statusConsumptionEventLists[base] = events
+  end
+  return events
 end
 
 function Runtime.StatusTextUnitlessEvents(spec, frame)
@@ -1045,6 +1126,7 @@ local function RegisterStatusIndicator(def)
 
   function element.Disable(frame)
     if key == "resting" then StopRestingFlipbook(frame and frame.restingIndicatorIcon) end
+    if key == "pvp" then Runtime.HidePVPCountdown(frame) end
     HideField(frame, hide)
   end
 

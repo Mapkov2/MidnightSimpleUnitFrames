@@ -43,7 +43,7 @@ local UnitPower, UnitPowerMax = UnitPower, UnitPowerMax
 local UnitPowerDisplayMod = UnitPowerDisplayMod
 local UnitHasVehicleUI = UnitHasVehicleUI
 local InCombatLockdown = InCombatLockdown
-local UnitAffectingCombat = UnitAffectingCombat
+local InCombat = MSUF.Util.InCombat
 local GetTime = GetTime
 local C_Timer = C_Timer
 local GetBarTexture = MSUF.Require("MSUF_GetBarTexture", FILE)
@@ -125,7 +125,8 @@ local CPFeatureBuilders = CPConst.BuilderRegistry("MSUF_CP_FEATURE_BUILDERS")
 -- instance on first enabled refresh, preserving the default-off frame budget.
 local CP_BuilderContracts = {
     CONTROLLER_CONFIG = "_cpDB:table RefreshConfig ClassPowerEnabled PlayerHPBarEnabled PlayerManaOverrideEnabled "
-        .. "AnyFeatureEnabled EnsureDefaults GetClassPowerType GetModeEventProfile ComputeStructuralSignature ResolveTexture ResolveClassPowerHeight",
+        .. "AnyFeatureEnabled EnsureDefaults GetClassPowerType GetModeEventProfile ComputeStructuralSignature "
+        .. "ResolveTexture ResolveClassPowerHeight DruidFormVisibility",
     CONTROLLER_COLORS = "ResolveMWAbove5Color ResolveClassPowerColor ResolveClassPowerBgColor InvalidateCaches ResetTokens "
         .. "ResolveChargedColor ResolveSlotColorMode ResolveSlotColor ResolveFullResourceColor",
     CONTROLLER_AURAS = "Get Rebuild ProcessUnitAuraUpdate RefreshActive bySpell:table",
@@ -371,6 +372,7 @@ do
     local build = CP_CallBuilder(CPCoreBuilders, "BUILD", {
             CP = CP,
             _cpDB = _cpDB,
+            PLAYER_CLASS = PLAYER_CLASS,
             CreateFrame = CreateFrame,
             CP_ResolveTexture = CPConfig.ResolveTexture,
         })
@@ -401,6 +403,20 @@ local function CP_SyncPlayerPowerOOC(hidden)
     sync(frame, hidden)
 end
 
+-- Form rules compose with the container's normal Auto-Hide rules. Their
+-- two owned child layers never need a power event or an OnUpdate.
+function CP.RefreshDruidFormVisibility(editMode)
+    if not CP.druidVisual then return end
+    if editMode == nil then editMode = MSUF_UnitEditModeActive == true end
+    local mode = (editMode or CP.isVehicle == true) and 1 or CPConfig.DruidFormVisibility()
+    if CP.druidVisibilityMode == mode then return end
+    CP.druidVisibilityMode = mode
+    local barAlpha = (mode == 2 or mode == 4) and 0 or 1
+    CP.druidVisual:SetAlpha(barAlpha)
+    if CP.druidMarkVisual then CP.druidMarkVisual:SetAlpha(barAlpha) end
+    if CP.textFrame then CP.textFrame:SetAlpha((mode == 3 or mode == 4) and 0 or 1) end
+end
+
 local function CP_CheckAutoHide(cur, maxP)
     if not CP.visible or not CP.container then return end
     if not CP.autoHideActive then
@@ -416,11 +432,9 @@ local function CP_CheckAutoHide(cur, maxP)
 
     local b = _cpDB.bars or {}
 
-    --- OOC: hide when out of combat. PLAYER_REGEN_DISABLED is delivered before
-    --- InCombatLockdown() turns true, so the combat-entry re-check also reads
-    --- UnitAffectingCombat("player"). Modes with no later power event, such as
-    --- the Warrior Whirlwind bar, never get a second chance to show.
-    if b.classPowerHideOOC and not (InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player"))) then
+    --- The combat event can arrive before lockdown. Aura-only resources such
+    --- as Whirlwind may have no later power event to correct their visibility.
+    if b.classPowerHideOOC and not InCombat() then
         if b.classPowerSyncPlayerPowerOOC then CP_SyncPlayerPowerOOC(true)
         elseif CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
         CP.container:SetAlpha(0)
@@ -1082,6 +1096,7 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
 
     --- Reset container alpha before update (auto-hide in updateFn may override)
     CP.container:SetAlpha(1)
+    CP.RefreshDruidFormVisibility()
 
     if CP.ironfur and CP.ironfur.SetActive then
         CP.ironfur.SetActive(powerType == "IRONFUR")
@@ -1459,6 +1474,7 @@ local function ClassPowerOnRareEvent(event, arg1)
 
     --- Combat state change: re-evaluate auto-hide (OOC toggle)
     if event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then
+        InCombat(event)
         if event == "PLAYER_REGEN_ENABLED" then
             if CP.nativeAuraPending then CP.SyncNativeAuras() end
             if CP.augLifecycleDisablePending == true and CP.DisableNow then
@@ -1507,6 +1523,7 @@ local function ClassPowerOnRareEvent(event, arg1)
     or event == "UPDATE_SHAPESHIFT_FORM"
     then
         if event == "PLAYER_SPECIALIZATION_CHANGED" and arg1 ~= "player" then return end
+        if event == "UPDATE_SHAPESHIFT_FORM" then CP.RefreshDruidFormVisibility() end
         CP_HandleRareStructuralEvent(true)
         return
     end
@@ -1963,6 +1980,7 @@ do
             if playerFrame then Refresh.ApplyAltMana(playerFrame, true, false) end
         end
         if not (CP.visible and CP.container) then return end
+        CP.RefreshDruidFormVisibility(active == true)
         if active == true then
             CP.container:SetAlpha(1)
             if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end

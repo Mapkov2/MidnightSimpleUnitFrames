@@ -161,6 +161,7 @@ NormalizeCastbarWidthSourceKey("arenaCastbarMatchWidth", "castbarArenaMatchUnitW
         if g[prefix .. "TargetNameOffsetX"] == nil then g[prefix .. "TargetNameOffsetX"] = 0 end
         if g[prefix .. "TargetNameOffsetY"] == nil then g[prefix .. "TargetNameOffsetY"] = 1 end
     end
+    InitCastTargetTextDefaults("castbarPlayer")
     InitCastTargetTextDefaults("castbarTarget")
     InitCastTargetTextDefaults("castbarFocus")
     InitCastTargetTextDefaults("bossCast")

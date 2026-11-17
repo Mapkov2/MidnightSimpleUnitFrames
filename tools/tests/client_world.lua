@@ -307,8 +307,13 @@ local Methods = {}
 Methods.__index = Methods
 
 -- Load a chunk into this world's namespace. Returns ok, message.
-function Methods:LoadFile(path, addonName, namespace)
-    local chunk, compileError = loadfile(path)
+function Methods:LoadFile(path, addonName, namespace, source)
+    local chunk, compileError
+    if source then
+        chunk, compileError = loadstring(source, "@" .. path)
+    else
+        chunk, compileError = loadfile(path)
+    end
     if chunk == nil then return false, "does not compile: " .. tostring(compileError) end
     setfenv(chunk, self.env)
     self.loading = path
@@ -403,6 +408,12 @@ function World.New(root, flavor, options)
             nativeWidgetMethods["Get" .. state .. "Texture"] = function(self) return self["nativeButtonTexture" .. state] end
         end
     end
+    -- Keyboard input of MSUF-owned prompts (Shell/UI/MSUF_Widgets.lua), e.g. the
+    -- first 7.0 login profile check.
+    nativeWidgetMethods.EnableKeyboard = nativeWidgetMethods.EnableKeyboard
+        or function(self, enabled) self.keyboardEnabled = enabled end
+    nativeWidgetMethods.SetPropagateKeyboardInput = nativeWidgetMethods.SetPropagateKeyboardInput
+        or function(self, propagate) self.propagateKeyboardInput = propagate end
 
     local world = setmetatable({
         root = root,

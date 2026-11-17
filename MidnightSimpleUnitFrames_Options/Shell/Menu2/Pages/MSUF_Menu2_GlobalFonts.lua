@@ -98,7 +98,7 @@ local function Meta(path, classification, exact)
         for key, value in pairs(exact) do resolved[key] = value end
     end
     if path == "font.family" then
-        resolved.settingKey = resolved.settingKey or "general.fontKey"
+        resolved.settingKey = resolved.settingKey or (CurrentFontScope() == "nameplates" and "nameplates.fontKey" or "general.fontKey")
     elseif path == "name_shortening.character_name_parts" then
         resolved.settingKey = resolved.settingKey or "general.characterNameParts"
     elseif path == "scope.overrides.reset" then
@@ -116,7 +116,9 @@ local function Meta(path, classification, exact)
     if (classification or "setting") == "setting" then
         local storage = FONT_STORAGE_FIELDS[path]
         if storage then resolved.setting = Schema.ScopedFields(storage[1], storage[2], storage[3], storage[4], FONT_EXTRA_SCOPES)
-        elseif path == "font.family" then resolved.setting = Schema.ScopedFields({ "fontKey" }, "general", nil, nil, FONT_EXTRA_SCOPES)
+        elseif path == "font.family" then
+            local flag = CurrentFontScope() == "nameplates" and "fontOverride" or nil
+            resolved.setting = Schema.ScopedFields({ "fontKey" }, "general", flag, nil, FONT_EXTRA_SCOPES)
         elseif FONT_DYNAMIC_SETTING_SUFFIXES_BY_PATH[path] then
             resolved.setting = Schema.ScopedFields(FONT_DYNAMIC_SETTING_SUFFIXES_BY_PATH[path], "general", "fontOverride", nil, FONT_EXTRA_SCOPES)
         end
@@ -332,7 +334,7 @@ end
 GP.FontTextColorValuesFor = FontTextColorValuesFor
 local function PreviewFontKey()
     local key = FontKeyGet()
-    if key == nil or key == "" then key = NormalizeFontKey(G().fontKey or "FRIZQT") end
+    if key == nil or key == "" then key = NormalizeFontKey(FontKeyGet() or "FRIZQT") end
     return key
 end
 local function PreviewFontFlags()
@@ -718,12 +720,18 @@ local function BuildFontsScope(ctx, b)
     })
     if M.AddTooltip and scopeUI then
         M.AddTooltip(scopeUI.override, "Use custom settings for this scope",
-            "Gives this scope its own text style, colors and name shortening, so Shared changes stop reaching it. The font family always stays shared.",
+            CurrentFontScope() == "nameplates"
+                and "This scope is using custom font settings. Shared changes will not affect it until the override is reset."
+                or "Gives this scope its own text style, colors and name shortening, so Shared changes stop reaching it. The font family always stays shared.",
             { hook = true, labelHit = true })
         M.AddTooltip(scopeUI.reset, "Reset",
             "Turns off custom font settings on every unit and group scope at once, so they all follow Shared again.", { hook = true })
     end
     return ActiveFontOverrideLabels
+end
+
+local function NameplateFontEditable()
+    return CurrentFontScope() == "nameplates" and ScopeHasOverride("nameplates", "fontOverride")
 end
 
 local function BuildGlobalFont(ctx, b)
@@ -742,12 +750,19 @@ local function BuildGlobalFont(ctx, b)
         beforeBind = function(fontDrop)
             if M.AddTooltip then
                 M.AddTooltip(fontDrop, "Font (SharedMedia)",
-                    "The typeface for all unit and group frame text; every scope shares it. Fonts other addons register through SharedMedia also appear here.",
+                    CurrentFontScope() == "nameplates"
+                        and "This scope is using custom font settings. Shared changes will not affect it until the override is reset."
+                        or "The typeface for all unit and group frame text; every scope shares it. " ..
+                            "Fonts other addons register through SharedMedia also appear here.",
                     { hook = true })
             end
             if W.SetControlDisabledReason then
                 W.SetControlDisabledReason(fontDrop, function()
-                    if CurrentFontScope() == "shared" then return nil end
+                    if CurrentFontScope() == "shared" or NameplateFontEditable() then return nil end
+                    if CurrentFontScope() == "nameplates" then
+                        return M.Tr("This scope follows Shared font settings. " ..
+                            "Turn on custom settings here only when this scope needs different fonts.")
+                    end
                     return M.Tr("Font family is global and can be changed in Shared scope.")
                 end)
             end
@@ -757,16 +772,16 @@ local function BuildGlobalFont(ctx, b)
         { "text", "menu2.opt_fonts.font.fontScopeInfo", nil, { "Font family is global and can be changed in Shared scope.",
             374, -42, ctx.width - 402, T.colors.muted } },
     })["menu2.opt_fonts.font.fontScopeInfo"]
-    if fontScopeInfo.SetShown then fontScopeInfo:SetShown(CurrentFontScope() ~= "shared") end
+    if fontScopeInfo.SetShown then fontScopeInfo:SetShown(CurrentFontScope() ~= "shared" and CurrentFontScope() ~= "nameplates") end
     local preview = Schema.Custom(W.Text(font, "AaBbCc 12345 - Midnight Simple Unit Frames", 14, -82, ctx.width - 56,
         T.colors.text), { id = "menu2.opt_fonts.font.preview", kind = "preview", scope = ctx.key, applyDomain = "preview" })
     if preview.SetHeight then preview:SetHeight(28) end
     if preview.SetJustifyV then preview:SetJustifyV("MIDDLE") end
     RefreshFontPreview = function()
         local sharedScope = CurrentFontScope() == "shared"
-        SetControlEnabled(fontDrop, sharedScope)
+        SetControlEnabled(fontDrop, sharedScope or NameplateFontEditable())
         if preview and preview.SetWidth then preview:SetWidth(ctx.width - 56) end
-        if fontScopeInfo and fontScopeInfo.SetShown then fontScopeInfo:SetShown(CurrentFontScope() ~= "shared") end
+        if fontScopeInfo and fontScopeInfo.SetShown then fontScopeInfo:SetShown(CurrentFontScope() ~= "shared" and CurrentFontScope() ~= "nameplates") end
         if fontScopeInfo and fontScopeInfo.SetWidth then fontScopeInfo:SetWidth(ctx.width - 402) end
         ApplyPreviewFont(preview)
     end
@@ -1001,6 +1016,59 @@ local function FontNameControls(ctx, parent, label, minChars, noticeFallbackY, g
     return controls
 end
 
+local function BuildFontTextColors(ctx, b)
+    local function BindFontColorModeDropdown(parent, label, values, kind, path)
+        return Schema.Build(ctx, parent, {
+            { "dropdown", path, nil, { label, values, 280 },
+            get = function() return FontTextColorModeGetFor(CurrentFontScope(), kind) end,
+            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
+                set = function(v)
+                    FontTextColorModeSetFor(CurrentFontScope(), kind, v)
+                    M.RequestRefresh(ctx, "health-text-color-mode")
+                end,
+            meta = Meta(path), domain = "global" },
+        }, ROW_OPTIONS)[path]
+    end
+    local colors = Schema.Section(b:CollapsibleSection("fonts_name_power_colors", "Text Colors", 320, true), ctx.key)
+    local nameColor = BindFontColorModeDropdown(colors, "Player Name Color", NameColorValues, "name", "colors.player_name")
+    local npcColor = BindFontColorModeDropdown(colors, "NPC / Boss Name Color", NPCColorValues, "npc", "colors.npc_name")
+    local healthColor, powerColor
+    if CurrentFontScope() ~= "nameplates" then
+        healthColor = BindFontColorModeDropdown(colors, "HP Text Color", HealthColorValues, "hp", "colors.colorHealthTextByHealth")
+        powerColor = BindFontColorModeDropdown(colors, "Power Text Color", PowerColorValues, "power", "colors.colorPowerTextByType")
+    end
+    if W.AttachContextColorReferences then
+        W.AttachContextColorReferences(colors, { "font.default.current" }, {
+            title = "Default Font Color",
+            note = "Uses this Fonts scope's effective Default font color.",
+            historySource = "menu:fonts-global-font-color",
+            context = function() return { scope = CurrentFontScope() } end,
+        })
+    end
+    local gradientColors
+    if healthColor then
+        gradientColors = Schema.Build(ctx, colors, {
+            { "topButton", "gradientColors", nil, { "Health gradient stops", 280, 26 },
+                anchor = { "BOTTOMLEFT", colors, "BOTTOMLEFT", 14, 16 },
+                meta = Meta("colors.health_gradient_stops", "ephemeral"), domain = "contextColors",
+                action = function()
+                    if M.BlockCombatAction() then return end
+                    local targets = M.ResolveContextColorReferences({
+                        "health.gradient.low", "health.gradient.mid", "health.gradient.high",
+                    }, { scope = CurrentFontScope() })
+                    targets[1].label, targets[2].label, targets[3].label = "Low", "Mid", "High"
+                    W.OpenContextColors(colors, { title = "Health gradient stops",
+                        historySource = "menu:fonts-health-gradient-stops" }, targets)
+                end },
+        }).gradientColors
+        GP.RegisterControl(gradientColors, Meta("colors.health_gradient_stops", "ephemeral"), "Health gradient stops", "button")
+        M.TrackRefresh(ctx, function()
+            SetControlEnabled(gradientColors, FontTextColorModeGetFor(CurrentFontScope(), "hp") == "HEALTH")
+        end)
+    end
+    return nameColor, npcColor, healthColor, powerColor
+end
+
 local function BuildFonts(ctx)
     local b = W.PageBuilder(ctx)
     b:GlobalStyleHeader("Fonts", "Shared font, text style, name and power colors.", 72)
@@ -1058,34 +1126,7 @@ local function BuildFonts(ctx)
         function(v) SetFontAndApply("fontTextAlpha", NormalizeTextAlpha(v), "MSUF2_FONT_TEXT_ALPHA") end,
         "text_style.opacity")
     local baseline = BuildFontBaseline(ctx, text)
-    local function BindFontColorModeDropdown(parent, label, values, kind, path)
-        return Schema.Build(ctx, parent, {
-            { "dropdown", path, nil, { label, values, 280 },
-            get = function() return FontTextColorModeGetFor(CurrentFontScope(), kind) end,
-            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
-                set = function(v) FontTextColorModeSetFor(CurrentFontScope(), kind, v) end,
-            meta = Meta(path), domain = "global" },
-        }, ROW_OPTIONS)[path]
-    end
-    local function BuildNameShorteningControls(...)
-        return FontNameControls(ctx, ...)
-    end
-    local colors = Schema.Section(b:CollapsibleSection("fonts_name_power_colors", "Text Colors", 280, true), ctx.key)
-    local nameColor = BindFontColorModeDropdown(colors, "Player Name Color", NameColorValues, "name", "colors.player_name")
-    local npcColor = BindFontColorModeDropdown(colors, "NPC / Boss Name Color", NPCColorValues, "npc", "colors.npc_name")
-    local healthColor, powerColor
-    if CurrentFontScope() ~= "nameplates" then
-        healthColor = BindFontColorModeDropdown(colors, "HP Text Color", HealthColorValues, "hp", "colors.colorHealthTextByHealth")
-        powerColor = BindFontColorModeDropdown(colors, "Power Text Color", PowerColorValues, "power", "colors.colorPowerTextByType")
-    end
-    if W.AttachContextColorReferences then
-        W.AttachContextColorReferences(colors, { "font.default.current" }, {
-            title = "Default Font Color",
-            note = "Uses this Fonts scope's effective Default font color.",
-            historySource = "menu:fonts-global-font-color",
-            context = function() return { scope = CurrentFontScope() } end,
-        })
-    end
+    local nameColor, npcColor, healthColor, powerColor = BuildFontTextColors(ctx, b)
     local scopedFontControls = { outline, rendering, shadow, shadowOpacity, shadowDistance, opacity, baseline, nameColor }
     if healthColor then scopedFontControls[#scopedFontControls + 1] = healthColor end
     if powerColor then scopedFontControls[#scopedFontControls + 1] = powerColor end
@@ -1131,6 +1172,9 @@ local function BuildFonts(ctx)
         SetControlEnabled(npcColor, canEdit and not gfScope)
     end)
     M.TrackRefresh(ctx, RefreshScopedFontControls)
+    local function BuildNameShorteningControls(...)
+        return FontNameControls(ctx, ...)
+    end
     BuildFontsNameShortening(ctx, b, BuildNameShorteningControls, fontScopeReason, ActiveFontOverrideLabels)
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end

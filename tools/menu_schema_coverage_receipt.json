@@ -1,46 +1,46 @@
 {
   "clients": {
     "Forever": {
-      "declarations": 7105,
-      "initialDeclarations": 4779,
-      "profileControls": 3735,
-      "proven": 3735
+      "declarations": 7280,
+      "initialDeclarations": 4946,
+      "profileControls": 3878,
+      "proven": 3878
     },
     "Mainline": {
-      "declarations": 7649,
-      "initialDeclarations": 5013,
-      "profileControls": 4053,
-      "proven": 4053
+      "declarations": 7798,
+      "initialDeclarations": 5163,
+      "profileControls": 4196,
+      "proven": 4196
     },
     "Mists": {
-      "declarations": 7294,
-      "initialDeclarations": 4986,
-      "profileControls": 3773,
-      "proven": 3773
+      "declarations": 7442,
+      "initialDeclarations": 5134,
+      "profileControls": 3914,
+      "proven": 3914
     },
     "TBC": {
-      "declarations": 6680,
-      "initialDeclarations": 4590,
-      "profileControls": 3394,
-      "proven": 3394
+      "declarations": 6826,
+      "initialDeclarations": 4737,
+      "profileControls": 3534,
+      "proven": 3534
     },
     "Vanilla": {
-      "declarations": 5122,
-      "initialDeclarations": 3500,
-      "profileControls": 2455,
-      "proven": 2455
+      "declarations": 5262,
+      "initialDeclarations": 3641,
+      "profileControls": 2589,
+      "proven": 2589
     }
   },
-  "generatorVersion": "menu-schema-coverage/3",
+  "generatorVersion": "menu-schema-coverage/4",
   "issueCount": 0,
-  "projectionSha256": "70b646736799853e29502b2c182c7b5467572373e65b8f0b28de91d1af7aec55",
+  "projectionSha256": "27dab6c6bd5661eddba411b5f86435f4ef7de135b1d37fcd76e8fe8086d9ef60",
   "projectionVersion": 2,
-  "sourceSha256": "C6058263C5F5099585C4AEAFDB49272E1A2939C18E6EE12271F849242BE35C08",
+  "sourceSha256": "86AE9B3ACDA3DB87D54F53764701F5E240C31388AD6995A625D0ADA475E8FFC8",
   "totals": {
-    "declarations": 33850,
-    "initialDeclarations": 22868,
-    "profileControls": 17410,
-    "proven": 17410
+    "declarations": 34608,
+    "initialDeclarations": 23621,
+    "profileControls": 18111,
+    "proven": 18111
   },
   "version": 1
 }

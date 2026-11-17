@@ -30,19 +30,29 @@ local DEFAULTS = {
     reachCheck = false, reachOpacity = 70, reachColor = { 0.55, 0.55, 0.6 },
 }
 local LIMITS = {
-    width = { 40, 1200 }, height = { 4, 100 }, scale = { 50, 200 }, opacity = { 0, 100 },
+    width = { 4, 1200 }, height = { 4, 400 }, scale = { 50, 200 }, opacity = { 0, 100 },
     x = { -2000, 2000 }, y = { -1200, 1200 }, backgroundOpacity = { 0, 100 },
     borderSize = { 0, 8 }, fontSize = { 6, 72 }, textX = { -300, 300 }, textY = { -200, 200 },
     reachOpacity = { 0, 100 },
 }
 local frames, byType = {}, {}
 local active, preview, manualPreview, editPreview, driver, nativeEnabled, formatter
+local rangedSpellID, rangeTicker
+local RANGE_INTERVAL = 0.2
+-- Duel interaction distance is a short-range fallback when auto-attack range is unavailable.
+local DUEL_DISTANCE = 3
+local CheckInteractDistance = CheckInteractDistance
+local NewTicker = C_Timer and C_Timer.NewTicker
+local meleeRangeUnavailable
+-- Same equipped-weapon shots as Blizzard's Forever hostile targeting bar.
+local AUTO_SHOT = 75
+local WEAPON_SHOTS = { Bows = 2480, Guns = 7918, Thrown = 2764, Crossbow = 7919, Wand = 5019 }
 -- Attacks that replace the next melee swing, by class. The client answers by
 -- spell name, so every rank matches.
 local NEXT_SWING = { WARRIOR = { 78, 845 }, DRUID = { 6807 }, HUNTER = { 2973 } }
 -- Every next-swing attack in menu order, for the per-attack cue texts.
 local NEXT_SWING_ORDER = { 78, 845, 6807, 2973 }
-local CUE_LABEL_LIMIT = 40
+local CUE_LABEL_LIMIT, MAX_CUE_SIZE = 40, 100
 local cueNames, cueIcons, cueLabelKeys, cueSpell, cueTitled = {}, {}, {}, nil, false
 local cueEventsBound, reachEventsBound, equippedOff, equippedRanged = false, false, nil, nil
 local function Public(value)
@@ -318,9 +328,30 @@ local function SuppressNative()
         end
     end
 end
+local function ResolveRangedSpell()
+    local cfg = frames.ranged.config
+    if not (equippedRanged and cfg.enabled and cfg.reachCheck) then return end
+    local book, spell, item = C_SpellBook, C_Spell, C_Item
+    if not (book and book.IsSpellKnown and spell and spell.IsSpellInRange and item and item.GetItemInfoInstant
+        and NewTicker and GetInventoryItemID and INVSLOT_RANGED) then return end
+    local weapon = GetInventoryItemID("player", INVSLOT_RANGED)
+    if not (Public(weapon) and weapon) then return end
+    local _, class = UnitClass("player")
+    if class == "HUNTER" then
+        if book.IsSpellKnown(AUTO_SHOT) then return AUTO_SHOT end
+        return
+    end
+    local _, _, _, _, _, itemClass, subclass = item.GetItemInfoInstant(weapon)
+    if itemClass ~= Enum.ItemClass.Weapon or not subclass then return end
+    for weaponType, spellID in pairs(WEAPON_SHOTS) do
+        if subclass == Enum.ItemWeaponSubclass[weaponType] and book.IsSpellKnown(spellID) then return spellID end
+    end
+end
+
 local function RefreshVisibility()
     local main, off, ranged = UnitAttackSpeed("player")
     equippedOff, equippedRanged = Equipped(off), Equipped(ranged)
+    rangedSpellID = ResolveRangedSpell()
     local listen = false
     for i = 1, #HANDS do
         local frame = frames[HANDS[i]]
@@ -335,9 +366,9 @@ local function RefreshVisibility()
         -- The off-hand lane draws the off-hand timer inside the main-hand bar.
         local lane = frame.hand == "off" and frames.main.config.offhandLane == true
             and frames.main.config.display == "bar" and frames.main.handlesSwings == true
+        if frame.Lane then frame.Lane:SetShown(lane and shown and frame.handlesSwings and frames.main:IsShown() or false) end
         if lane then shown = false end
         frame:SetShown(shown == true)
-        if frame.Lane then frame.Lane:SetShown(lane and frame.handlesSwings and frames.main:IsShown() or false) end
         frame:EnableMouse(preview == true and cfg.enabled)
         if not cfg.enabled or not equipped then Stop(frame) end
         local barShown = cfg.display == "bar"
@@ -369,7 +400,7 @@ local function RefreshVisibility()
 end
 
 -- Out of reach: the bar fades to the chosen opacity and takes the reach
--- colour. Written only when the state flips; the lane inherits main's alpha.
+-- colour. Written only when the state flips.
 local function StyleReach(frame, outside)
     local c = frame.config
     frame:SetAlpha(c.opacity / 100 * (outside and c.reachOpacity / 100 or 1))
@@ -382,24 +413,130 @@ local function PaintReach(frame)
     if frame.reachShown == outside then return end
     frame.reachShown = outside
     StyleReach(frame, outside)
+    local main, off = frames.main, frames.off
+    if frame.Lane then frame.Lane:SetStatusBarColor(unpack(outside and c.reachColor or c.color)) end
+    if off.Lane and frame ~= frames.ranged then
+        -- The lane already inherits the main-hand fade. Apply its own opacity only
+        -- if the main hand is not faded, so the two range settings never stack.
+        local fadeLane = off.reachShown and not main.reachShown
+        off.Lane:SetAlpha(fadeLane and off.config.reachOpacity / 100 or 1)
+    end
 end
+local function StopRangeTicker()
+    if not rangeTicker then return end
+    rangeTicker:Cancel()
+    rangeTicker = nil
+end
+
+local function CanSampleTarget()
+    local attackable = UnitCanAttack("player", "target")
+    if not (Public(attackable) and attackable) then return false end
+    local dead = UnitIsDeadOrGhost("target")
+    return Public(dead) and not dead
+end
+
+local function SetReach(frame, outside)
+    frame.outside = outside
+    PaintReach(frame)
+end
+
+local function UpdateNativeReach(frame, range)
+    if not frame.rangeEnabled or not Public(range) then
+        frame.rangeFallback = false
+        SetReach(frame, false)
+        return
+    end
+    local fallback
+    if frame.hand == "ranged" then
+        fallback = rangedSpellID ~= nil
+    else
+        fallback = CheckInteractDistance ~= nil and NewTicker ~= nil and not meleeRangeUnavailable
+    end
+    frame.rangeFallback = range == nil and fallback
+    if not frame.rangeFallback then SetReach(frame, range == false) end
+end
+
+local PollRanges
+local function SampleFallbackRanges()
+    local main, off, ranged = frames.main, frames.off, frames.ranged
+    local melee = main.rangeFallback or off.rangeFallback
+    if not (melee or ranged.rangeFallback) then
+        StopRangeTicker()
+        return
+    end
+
+    local target = CanSampleTarget()
+    local poll = false
+    if melee then
+        local outside = false
+        if target then
+            local range = CheckInteractDistance("target", DUEL_DISTANCE)
+            if Public(range) then
+                poll = range ~= nil
+                outside = range == false
+            end
+        end
+        if main.rangeFallback then SetReach(main, outside) end
+        if off.rangeFallback then SetReach(off, outside) end
+        if target and not poll then
+            -- No answer for this target. A target or state event can retry it.
+            meleeRangeUnavailable = true
+            main.rangeFallback, off.rangeFallback = false, false
+        end
+    end
+    if ranged.rangeFallback then
+        local outside = false
+        if target then
+            local range = C_Spell.IsSpellInRange(rangedSpellID)
+            outside = Public(range) and range == false
+            poll = true
+        end
+        SetReach(ranged, outside)
+    end
+    if poll then
+        if not rangeTicker then rangeTicker = NewTicker(RANGE_INTERVAL, PollRanges) end
+    else
+        StopRangeTicker()
+    end
+end
+
+PollRanges = function()
+    for i = 1, #HANDS do
+        local frame = frames[HANDS[i]]
+        if frame.rangeFallback then
+            UpdateNativeReach(frame, C_SwingTimer.IsTargetWithinSwingRange(Enum.PlayerSwingType[NAMES[frame.hand]]))
+        end
+    end
+    SampleFallbackRanges()
+end
+
 -- C_SwingTimer.EnableRangeCheck is one switch per hand shared with Blizzard's
 -- bars, which turn it off when their CVar drops: force re-asserts it.
 local function SyncRanges(force)
+    meleeRangeUnavailable = nil
     for i = 1, #HANDS do
         local frame = frames[HANDS[i]]
-        local enabled = (active and frame.handlesSwings and frame.config.reachCheck and not preview) and true or false
+        local shown = frame:IsShown() or (frame.Lane and frame.Lane:IsShown())
+        local enabled = (active and shown and frame.config.reachCheck and not preview) and true or false
         local swingType = Enum.PlayerSwingType[NAMES[frame.hand]]
         if force or enabled ~= frame.rangeEnabled then
             frame.rangeEnabled = enabled
             C_SwingTimer.EnableRangeCheck(swingType, enabled)
         end
         local range = enabled and C_SwingTimer.IsTargetWithinSwingRange(swingType)
-        frame.outside = enabled and Public(range) and range == false or false
-        PaintReach(frame)
+        UpdateNativeReach(frame, range)
     end
+    SampleFallbackRanges()
 end
 local function SyncReachEvents()
+    local ranged = frames.ranged.config
+    if ranged.enabled and ranged.reachCheck then
+        driver:RegisterEvent("SPELLS_CHANGED")
+        driver:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    else
+        driver:UnregisterEvent("SPELLS_CHANGED")
+        driver:UnregisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    end
     local want = false
     for i = 1, #HANDS do
         local frame = frames[HANDS[i]]
@@ -410,9 +547,13 @@ local function SyncReachEvents()
     if want then
         driver:RegisterEvent("PLAYER_TARGET_CHANGED")
         driver:RegisterEvent("PLAYER_SWING_RANGE_UPDATE")
+        driver:RegisterUnitEvent("UNIT_FACTION", "target")
+        driver:RegisterUnitEvent("UNIT_FLAGS", "target")
     else
         driver:UnregisterEvent("PLAYER_TARGET_CHANGED")
         driver:UnregisterEvent("PLAYER_SWING_RANGE_UPDATE")
+        driver:UnregisterEvent("UNIT_FACTION")
+        driver:UnregisterEvent("UNIT_FLAGS")
     end
 end
 -- Spell names and icons are static: read once per apply, never per event.
@@ -497,7 +638,8 @@ local function StyleLane(main, off)
     if not off.Lane then off.Lane = CreateSurface(main) end
     local lane, inset = off.Lane, main.inset
     local vertical = cfg.direction == "UP" or cfg.direction == "DOWN"
-    local thickness = math.max(2, math.floor(((vertical and cfg.width or cfg.height) - 2 * inset) / 3 + 0.5))
+    local innerSize = (vertical and cfg.width or cfg.height) - 2 * inset
+    local thickness = math.min(innerSize / 2, math.max(2, math.floor(innerSize / 3 + 0.5)))
     lane:ClearAllPoints()
     if vertical then
         lane:SetPoint("TOPRIGHT", main, "TOPRIGHT", -inset, -inset)
@@ -581,7 +723,8 @@ local function Style(frame, cfg, sample)
             frame.Cue = PixelLayoutRegion(frame.Text:CreateTexture(nil, "OVERLAY"))
             frame.Cue:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         end
-        frame.Cue:SetSize(cfg.height, cfg.height)
+        local cueSize = math.min(cfg.height, MAX_CUE_SIZE)
+        frame.Cue:SetSize(cueSize, cueSize)
         frame.Cue:ClearAllPoints()
         frame.Cue:SetPoint("RIGHT", frame, "LEFT", -2, 0)
         frame.Cue:Hide()
@@ -640,6 +783,7 @@ local function OnEvent(_, event, a, b, c)
         local frame = byType[b]
         if frame and frame.handlesSwings then Start(frame, a) end
     elseif event == "PLAYER_LOGOUT" then
+        StopRangeTicker()
         -- Restore the account CVar before a reload as well as when disabling.
         active = false
         SetCVar("showSwingTimer", nativeEnabled and "1" or "0")
@@ -649,14 +793,28 @@ local function OnEvent(_, event, a, b, c)
             SyncRanges(true)
         end
     elseif event == "ADDON_LOADED" then
-        if a == "Blizzard_SwingTimer" then SuppressNative() end
-    elseif event == "PLAYER_SWING_RANGE_UPDATE" then
-        local frame = byType[a]
-        if frame then
-            frame.outside = frame.rangeEnabled == true and Public(c) and c == true and Public(b) and b == false or false
-            PaintReach(frame)
+        if a == "Blizzard_SwingTimer" then
+            SuppressNative()
+            SyncRanges(true)
         end
-    elseif event == "PLAYER_TARGET_CHANGED" then
+    elseif event == "PLAYER_SWING_RANGE_UPDATE" then
+        local frame = Public(a) and byType[a]
+        if frame and frame.rangeEnabled then
+            local wasFallback = frame.rangeFallback
+            if not Public(c) then
+                UpdateNativeReach(frame, c)
+            elseif c then
+                UpdateNativeReach(frame, b)
+            else
+                UpdateNativeReach(frame, nil)
+            end
+            if wasFallback ~= frame.rangeFallback then SampleFallbackRanges() end
+        end
+    elseif event == "SPELLS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
+        if event == "PLAYER_EQUIPMENT_CHANGED" and a ~= INVSLOT_RANGED then return end
+        rangedSpellID = ResolveRangedSpell()
+        SyncRanges()
+    elseif event == "UNIT_FACTION" or event == "UNIT_FLAGS" or event == "PLAYER_TARGET_CHANGED" then
         SyncRanges()
     elseif event == "CURRENT_SPELL_CAST_CHANGED" or event == "ACTIONBAR_UPDATE_STATE" then
         UpdateCue()
@@ -726,6 +884,7 @@ end
 local function Disable()
     if not active then return end
     active, preview, manualPreview = false, false, false
+    StopRangeTicker()
     driver:UnregisterAllEvents()
     driver.listening, cueEventsBound, reachEventsBound = nil, false, false
     for i = 1, #HANDS do
@@ -735,7 +894,7 @@ local function Disable()
         frame:Hide()
         frame:EnableMouse(false)
         if frame.rangeEnabled then C_SwingTimer.EnableRangeCheck(Enum.PlayerSwingType[NAMES[frame.hand]], false) end
-        frame.rangeEnabled, frame.outside, frame.reachShown = false, false, nil
+        frame.rangeEnabled, frame.rangeFallback, frame.outside, frame.reachShown = false, false, false, nil
         if frame.Lane then frame.Lane:Hide() end
     end
     if frames.main and frames.main.Cue then frames.main.Cue:Hide() end

@@ -754,6 +754,20 @@ local function SceneAlphaLane(frame, spec, ignoreOocFade)
   own.oocFade = false
 end
 
+-- Shape swatches fit one frame, including its power bar, inside the card.
+local function EmbeddedBarPreviewSpec(frame, spec)
+  local preview = frame._msufGFBarPreviewSpec
+  if not preview then
+    local power = setmetatable({ detached = false, embed = true }, {})
+    preview = setmetatable({ power = power }, {})
+    frame._msufGFBarPreviewSpec = preview
+  end
+  getmetatable(preview).__index = spec
+  getmetatable(preview.power).__index = spec.power
+  preview.power.height = math.max(1, math.min(spec.power.height, spec.height - 1))
+  return preview
+end
+
 --- A preview scene frame is a paint target that holds no unit: it compiles for its sample role, applies the
 --- element layout and never subscribes to, registers with or queries the live roster (see GF.NewPreviewScene).
 --- ignoreOocFade: the owner's window is always open out of combat, so the scene shows no out-of-combat fade.
@@ -762,6 +776,8 @@ function GF.ApplySceneButton(frame, kind, dirtyMask, ignoreOocFade)
   local spec = GF.CompileSpec(kind, frame, GF.PreviewSampleRole(frame))
   if not spec then return false end
   SceneAlphaLane(frame, spec, ignoreOocFade)
+  local owner = frame._msufPreviewScene
+  if owner and owner.barOnly then spec = EmbeddedBarPreviewSpec(frame, spec) end
   frame._msufIsGroupFrame = true
   frame._msufGFKind = kind
   UF.SetFrameSpec(frame, spec)
@@ -852,6 +868,25 @@ local function RunChildUnitRebind(self, visual, rawUnit, oldUnit, kind)
   TrackFrame(visual, rawUnit)
 end
 
+local function RunOpenWorldChildUnitRebind(self, visual, rawUnit, oldUnit, kind)
+  -- Retired children still carry a spec, but DetachFrame removed their live
+  -- elements and routing. A first apply that failed also has no applied serial.
+  if rawUnit ~= NO_UNIT and appliedSerial[visual] == nil and not IsPriorityFrame(visual) then
+    GF.QueueCombatRosterBinding(self, kind or "party")
+    return
+  end
+  return RunChildUnitRebind(self, visual, rawUnit, oldUnit, kind)
+end
+
+local rebindChild = RunChildUnitRebind
+local suspendConsumptionAuraScan = MSUF.UFStatusRuntime and MSUF.UFStatusRuntime.SuspendConsumptionAuraScan
+
+function GF.SetOpenWorldCombatRoster(enabled)
+  GF._openWorldCombatRoster = enabled or nil
+  rebindChild = enabled and RunOpenWorldChildUnitRebind or RunChildUnitRebind
+  if suspendConsumptionAuraScan then suspendConsumptionAuraScan(enabled) end
+end
+
 local function FinishChildUnitRebind(_, self, visual, rawUnit, oldUnit, kind, previousDepth)
   unitIndexRebindDepth = previousDepth
 end
@@ -871,7 +906,7 @@ local function OnChildAttributeChanged(self, name, value)
   unitIndexRebindDepth = previousDepth + 1
   -- A cold rebind can fail after changing the visual but before indexing it.
   -- Keep the exact route locked only for this scope, including nested children.
-  MSUF.RunUnitFrameApply(RunChildUnitRebind, FinishChildUnitRebind, self, visual, rawUnit, oldUnit, kind, previousDepth)
+  MSUF.RunUnitFrameApply(rebindChild, FinishChildUnitRebind, self, visual, rawUnit, oldUnit, kind, previousDepth)
 end
 
 local function InstallChildAttrHook(child, kind)

@@ -163,6 +163,8 @@ local PARTY_DEFAULTS = {
     targetsY = 150,
     targetsTextSize = 11,
     petsEnabled = false,
+    petsHoTsEnabled = false,
+    petsHoTsOnlyMine = false,
     petsMaxCount = 40,
     petsWidth = 100,
     petsHeight = 24,
@@ -227,6 +229,7 @@ local PARTY_DEFAULTS = {
     hpBgAlpha         = 0.85,
     --- Out-of-combat fade: whole-member-frame alpha while out of combat.
     --- Composed min() with range/offline fade in GroupRangeFade; off by default.
+    fadeInOnShow     = false,
     oocFadeEnabled    = false,
     oocFadeAlpha      = 0.5,
     --- Border
@@ -605,6 +608,14 @@ local PARTY_DEFAULTS = {
     sortRolesAcrossRaid = false,
     sortAlphabeticalWithinRole = false,
 }
+if MSUF.Client.IsForever == true then
+    PARTY_DEFAULTS.layerStatusText = false
+    PARTY_DEFAULTS.layerStatusTextSize = 10
+    PARTY_DEFAULTS.layerStatusTextAnchor = "TOP"
+    PARTY_DEFAULTS.layerStatusTextX = 0
+    PARTY_DEFAULTS.layerStatusTextY = -2
+    PARTY_DEFAULTS.layerStatusTextLayer = 7
+end
 MSUF.StateHelpers.SeedTextOffsets(PARTY_DEFAULTS)
 
 local RAID_DEFAULTS = {}

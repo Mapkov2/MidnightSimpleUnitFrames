@@ -2,6 +2,154 @@
   "version": 1,
   "runs": [
     {
+      "test": "tools/tests/unitframe_appearance_menu_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/unitframe_appearance_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/castbar_options_menu_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/castbar_player_options_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/taint_report_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/group_rezz_class_color_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/pet_hots_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/group_aggro_recovery_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/group_aggro_recovery_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "missing-visual-events"
+      ]
+    },
+    {
+      "test": "tools/tests/profile_menu_beta_ux_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/classpower_combat_visibility_smoke.lua",
+      "phase": "runtime"
+    },
+    {
+      "test": "tools/tests/afk_timer_event_order_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/group_layer_status_smoke.lua",
+      "phase": "apply",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/classpower_druid_form_outline_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/classpower_auxiliary_preview_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -96,6 +244,20 @@
       ]
     },
     {
+      "test": ".github/quality/forever_swing_timer_settings_smoke.lua",
+      "phase": "runtime",
+      "arguments": [
+        "{root}"
+      ]
+    },
+    {
+      "test": ".github/quality/forever_pad_poll_smoke.lua",
+      "phase": "runtime",
+      "arguments": [
+        "{root}"
+      ]
+    },
+    {
       "test": "tools/tests/forever_profile_identity_smoke.lua",
       "phase": "runtime",
       "arguments": [
@@ -134,6 +296,21 @@
         "TBC",
         "Mists",
         "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/bars_material_preview_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
       ]
     },
     {
@@ -386,6 +563,35 @@
       ]
     },
     {
+      "test": "tools/tests/profile_65_upgrade_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/forever_surname_upgrade_binding_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/profile_65_position_upgrade_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/profile_recovery_account_budget_smoke.lua",
       "phase": "profiles",
       "clients": [
@@ -442,7 +648,19 @@
     },
     {
       "test": "tools/tests/portrait_model_refresh_smoke.lua",
-      "phase": "runtime"
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/portrait_identity_lifecycle_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
     },
     {
       "test": "tools/tests/castbar_interrupt_ready_geometry.lua",
@@ -454,6 +672,18 @@
     },
     {
       "test": "tools/tests/auras3_identity_alpha_world_smoke.lua",
+      "phase": "runtime"
+    },
+    {
+      "test": "tools/tests/forever_weakened_soul_spell_icons_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/group_highlights_forever_smoke.lua",
       "phase": "runtime"
     },
     {
@@ -1012,6 +1242,14 @@
     },
     {
       "test": "tools/tests/uf_prediction_native_budget.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla"
+      ]
+    },
+    {
+      "test": "tools/tests/uf_prediction_hostile_glow_budget.lua",
       "phase": "runtime",
       "clients": [
         "Mainline",
@@ -2037,6 +2275,17 @@
       ]
     },
     {
+      "test": "tools/tests/profile_upgrade_prompt_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_navigation_cost_smoke.lua",
       "phase": "menu",
       "arguments": [
@@ -2094,6 +2343,17 @@
     {
       "test": "tools/tests/instance_scale_reanchor_smoke.lua",
       "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/profile_import_progress_smoke.lua",
+      "phase": "menu",
       "clients": [
         "Mainline",
         "Vanilla",
@@ -2646,6 +2906,17 @@
       ]
     },
     {
+      "test": "tools/tests/unit_power_presence_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/detached_power_geometry_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -2681,6 +2952,39 @@
     {
       "test": "tools/tests/pet_target_health_smoke.lua",
       "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/profile_unit_override_roundtrip_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/profile_import_job_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/profile_aura_roundtrip_smoke.lua",
+      "phase": "profiles",
       "clients": [
         "Mainline",
         "Vanilla",
@@ -2778,10 +3082,115 @@
         "Mists",
         "Forever"
       ]
+    },
+    {
+      "test": "tools/tests/menu_dark_tone_slider_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": ".github/quality/timer_bars_smoke.lua",
+      "phase": "runtime",
+      "arguments": [
+        "{root}"
+      ]
+    },
+    {
+      "test": ".github/quality/timer_bars_menu_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
+      "phase": "profiles",
+      "test": "tools/tests/nameplate_settings_smoke.lua"
+    },
+    {
+      "phase": "menu",
+      "test": "tools/tests/nameplate_font_scope_smoke.lua",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/nameplate_native_consumer_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_health_text_gradient_colors_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "fonts"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_health_text_gradient_colors_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "quick"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_health_text_gradient_colors_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "fonts",
+        "deDE"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_health_text_gradient_colors_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "quick",
+        "deDE"
+      ]
     }
   ],
   "excluded": {
-    ".github/quality/forever_swing_timer_settings_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. local root = assert(arg[1], \"repository root required\")",
     ".github/quality/menu_search_skin_lifecycle_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. The navigation search input acquires rounded chrome after its first skin paint.",
     ".github/scripts/arena_postbase_integration_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. arena_postbase_integration_smoke.lua",
     ".github/scripts/arena_restoration_gaps_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. Focused Arena restoration coverage for profile payloads, UI scale, and rounded castbars.",

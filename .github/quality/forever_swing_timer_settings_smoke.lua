@@ -1,6 +1,9 @@
 local root = assert(arg[1], "repository root required")
 local path = root .. "/MidnightSimpleUnitFrames/Game/Forever/SwingTimer.lua"
 local chunk = assert(loadfile(path))
+local Secrets = assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))()
+Secrets.Install()
+Secrets.GUARD_NAMES.falsy.Public = true
 local ns = { Client = { IsForever = false } }
 chunk("MidnightSimpleUnitFrames", ns)
 assert(ns.SwingTimer == nil, "other clients must have no module or events")
@@ -14,9 +17,9 @@ local function noop() end
 local methods = {}
 for _, name in ipairs({
     "SetMovable", "SetClampedToScreen", "RegisterForDrag", "SetAllPoints",
-    "SetJustifyH", "SetBackdropBorderColor", "ClearAllPoints", "SetTextColor", "SetWidth",
+    "SetJustifyH", "SetBackdropBorderColor", "ClearAllPoints", "SetTextColor",
     "StopMovingOrSizing", "StartMoving", "SetUpdateInterval", "SetExpiredText", "SetZeroDurationText",
-    "SetTexCoord", "SetHeight", "SetClipsChildren", "RegisterForClicks",
+    "SetTexCoord", "SetClipsChildren", "RegisterForClicks",
     "SetColorTexture", "SetBackdropColor",
 }) do methods[name] = noop end
 function methods:SetMinMaxValues(a,b) self.minimum,self.maximum=a,b end
@@ -31,6 +34,8 @@ function methods:IsVisible() return self:IsShown() and (not self.parent or self.
 function methods:GetParent() return self.parent end
 function methods:GetWidth() return self.width or 1 end
 function methods:SetSize(w,h) self.width, self.height = w,h end
+function methods:SetWidth(w) self.width = w end
+function methods:SetHeight(h) self.height = h end
 function methods:SetScale(v) self.scale = v end
 function methods:GetScale() return self.scale or 1 end
 function methods:SetAlpha(v) self.alpha = v end
@@ -82,7 +87,7 @@ function methods:Hide() self.shown = false end
 function methods:SetShown(v) if v then self:Show() else self:Hide() end end
 function methods:IsShown() return self.shown == true end
 function methods:RegisterEvent(e) self.events[e] = true end
-function methods:RegisterUnitEvent(e,u) assert(u == "player"); self.events[e] = true end
+function methods:RegisterUnitEvent(e,u) assert(u == "player" or u == "target"); self.events[e] = true end
 function methods:UnregisterEvent(e) self.events[e] = nil end
 function methods:UnregisterAllEvents() self.events = {} end
 function methods:SetTimerDuration(d, interpolation, direction)
@@ -134,12 +139,57 @@ _G.C_DurationUtil = {
 }
 _G.C_StringUtil = { CreateNumericRuleFormatter=function() return {SetBreakpoints=noop} end }
 -- Native Forever surfaces used by the range/queued-attack presentation.
+local attackable, targetDead, knowsShoot = true, false, true
+local nativeMain, nativeOff, nativeRanged
+local nativeMeleeCalls = 0
+local spellRange, spellRangeCalls = false, 0
+local meleeRange, meleeRangeCalls = false, 0
+local equippedRangedItem, rangedSubclass, playerClass = 1000, 19, "WARRIOR"
+local rangeTicker
+_G.INVSLOT_RANGED = 18
+_G.Enum.ItemClass = { Weapon = 2 }
+_G.Enum.ItemWeaponSubclass = { Bows = 2, Guns = 3, Thrown = 16, Crossbow = 18, Wand = 19 }
+_G.GetInventoryItemID = function(unit, slot)
+    assert(unit == "player" and slot == INVSLOT_RANGED)
+    return equippedRangedItem
+end
+_G.C_Item = { GetItemInfoInstant = function(id)
+    assert(id == equippedRangedItem)
+    return nil, nil, nil, nil, nil, 2, rangedSubclass
+end }
+_G.C_SpellBook = { IsSpellKnown = function() return knowsShoot end }
+_G.CheckInteractDistance = function(target, interaction)
+    assert(target == "target" and interaction == 3)
+    meleeRangeCalls = meleeRangeCalls + 1
+    return meleeRange
+end
+_G.UnitCanAttack = function() return attackable end
+_G.UnitIsDeadOrGhost = function() return targetDead end
+_G.UnitClass = function() return playerClass, playerClass end
+_G.C_Timer = { NewTicker = function(interval, callback)
+    assert(interval >= 0.2 and (not rangeTicker or rangeTicker.cancelled), "at most one bounded range ticker")
+    rangeTicker = { Tick = callback, Cancel = function(self) self.cancelled = true end }
+    return rangeTicker
+end }
 local nativeRangeChecks={}
 _G.C_SwingTimer={
     EnableRangeCheck=function(hand,enabled) nativeRangeChecks[hand]=enabled end,
-    IsTargetWithinSwingRange=function() return nil end,
+    IsTargetWithinSwingRange=function(hand)
+        if hand < 2 then
+            nativeMeleeCalls = nativeMeleeCalls + 1
+            if hand == 0 then return nativeMain end
+            return nativeOff
+        end
+        if hand == 2 then return nativeRanged end
+    end,
 }
 _G.C_Spell={
+    IsSpellInRange=function(id)
+        local expected = playerClass == "HUNTER" and 75 or (rangedSubclass == 19 and 5019 or 7918)
+        assert(id == expected, "range fallback must use the attack for the equipped ranged weapon")
+        spellRangeCalls = spellRangeCalls + 1
+        return spellRange
+    end,
     GetSpellName=function(id) return ({[78]="Heroic Strike",[845]="Cleave",[6807]="Maul"})[id] end,
     IsCurrentSpell=function() return false end,
 }
@@ -237,6 +287,238 @@ event("PLAYER_IN_COMBAT_CHANGED")
 assert(not main:IsShown())
 assert(swing.Set("ranged","enabled",true))
 assert(ranged:IsShown())
+-- Native Forever range can be unavailable with a valid idle target.
+assert(swing.Set("ranged","reachOpacity",25))
+assert(swing.Set("ranged","reachCheck",true))
+assert(nativeRangeChecks[2] and ranged.alpha == 0.25 and ranged.Time.text == "0.0",
+    "an idle ranged bar fades when the equipped Shoot spell is out of range")
+assert(rangeTicker and not rangeTicker.cancelled, "track movement with an unknown native swing range")
+local ticker = rangeTicker
+spellRange = true
+rangeTicker:Tick()
+assert(ranged.alpha == 1 and rangeTicker == ticker, "walking into range restores opacity without a target change")
+spellRange = false
+rangeTicker:Tick()
+assert(ranged.alpha == 0.25, "walking out of range fades the whole bar again")
+nativeRanged = true
+event("PLAYER_SWING_RANGE_UPDATE",2,true,true)
+assert(ranged.alpha == 1 and ticker.cancelled, "a valid swing range takes precedence and stops fallback polling")
+nativeRanged = nil
+event("PLAYER_SWING_RANGE_UPDATE",2,false,false)
+assert(ranged.alpha == 0.25 and not rangeTicker.cancelled, "invalid swing events fall back to the equipped spell")
+attackable = false
+local lastCalls = spellRangeCalls
+event("PLAYER_TARGET_CHANGED")
+assert(ranged.alpha == 1 and rangeTicker.cancelled and spellRangeCalls == lastCalls, "skip friendly or cleared targets")
+attackable, targetDead = true, true
+event("PLAYER_TARGET_CHANGED")
+assert(ranged.alpha == 1 and rangeTicker.cancelled and spellRangeCalls == lastCalls, "skip dead targets")
+targetDead = false
+event("UNIT_FLAGS","target")
+assert(ranged.alpha == 0.25 and not rangeTicker.cancelled, "the same target reviving restarts fallback")
+attackable = false
+event("UNIT_FACTION","target")
+assert(ranged.alpha == 1 and rangeTicker.cancelled, "the same target becoming friendly stops fallback")
+attackable = true
+event("UNIT_FACTION","target")
+assert(ranged.alpha == 0.25 and not rangeTicker.cancelled, "the same target becoming hostile restarts fallback")
+spellRange = nil
+rangeTicker:Tick()
+assert(ranged.alpha == 1, "an unknown spell range is neutral")
+spellRange = false
+local secret = Secrets.New("boolean")
+local stopWatching = Secrets.Watch(path, { strict = true })
+spellRange = secret
+rangeTicker:Tick()
+assert(ranged.alpha == 1, "a secret spell range is neutral")
+spellRange = false
+attackable = secret
+event("UNIT_FACTION","target")
+assert(ranged.alpha == 1 and rangeTicker.cancelled, "a secret reaction does not drive the fade")
+attackable = true
+targetDead = secret
+event("UNIT_FLAGS","target")
+assert(ranged.alpha == 1 and rangeTicker.cancelled, "a secret death state does not drive the fade")
+targetDead = false
+nativeRanged = secret
+event("PLAYER_SWING_RANGE_UPDATE",2,secret,true)
+assert(ranged.alpha == 1 and rangeTicker.cancelled, "a secret native range is neutral")
+nativeRanged = nil
+local violations = stopWatching()
+assert(#violations == 0, table.concat(violations, "\n"))
+knowsShoot = false
+event("SPELLS_CHANGED")
+assert(ranged.alpha == 1 and rangeTicker.cancelled, "skip an unlearned ranged attack")
+knowsShoot = true
+event("SPELLS_CHANGED")
+assert(ranged.alpha == 0.25 and not rangeTicker.cancelled, "recheck when the shot becomes known")
+rangedSubclass = 3
+event("PLAYER_EQUIPMENT_CHANGED",INVSLOT_RANGED,true)
+assert(ranged.alpha == 0.25, "a weapon change uses its own shot")
+playerClass = "HUNTER"
+event("WEAPON_SLOT_CHANGED")
+assert(ranged.alpha == 0.25, "Hunter uses Auto Shot for a gun")
+rangedSpeed, equippedRangedItem = nil, nil
+event("WEAPON_SLOT_CHANGED")
+assert(not ranged:IsShown() and rangeTicker.cancelled and not nativeRangeChecks[2], "unequipping stops fallback")
+rangedSpeed, equippedRangedItem = 2.8, 1000
+event("WEAPON_SLOT_CHANGED")
+assert(ranged:IsShown() and ranged.alpha == 0.25 and not rangeTicker.cancelled, "equipping reseeds fallback")
+assert(swing.SetPreview(true))
+assert(rangeTicker.cancelled and ranged.alpha == 1, "in-world preview suspends live range checks")
+assert(swing.SetPreview(false))
+assert(ranged.alpha == 0.25 and not rangeTicker.cancelled, "exiting preview restores live range checks")
+assert(swing.Set("ranged","visibility","combat"))
+assert(rangeTicker.cancelled and not ranged:IsShown(), "combat-only bar does no fallback work while hidden")
+combat = true
+event("PLAYER_IN_COMBAT_CHANGED")
+assert(ranged:IsShown() and ranged.alpha == 0.25, "combat-only bar seeds range on show")
+combat = false
+event("PLAYER_IN_COMBAT_CHANGED")
+assert(swing.Set("ranged","visibility","always"))
+assert(swing.Set("ranged","reachCheck",false))
+assert(rangeTicker.cancelled and not nativeRangeChecks[2] and ranged.alpha == 1, "disabling fade stops both checks")
+-- A staff-wielding Priest needs a melee check without a class melee spell.
+playerClass, rangedSubclass, offSpeed = "PRIEST", 19, nil
+event("WEAPON_SLOT_CHANGED")
+assert(swing.Set("main","visibility","always"))
+assert(swing.Set("main","reachOpacity",25))
+assert(swing.Set("main","reachCheck",true))
+assert(main.alpha == 0.25 and not off:IsShown() and not rangeTicker.cancelled,
+    "an idle Priest with a staff fades against a target outside melee range")
+local meleeTicker = rangeTicker
+meleeRange = true
+meleeTicker:Tick()
+assert(main.alpha == 1 and rangeTicker == meleeTicker, "entering melee range restores the staff bar")
+meleeRange = false
+
+-- Dual-wield and a ranged weapon share a timer and have separate range probes.
+playerClass, rangedSubclass, offSpeed = "WARRIOR", 3, 2.5
+event("WEAPON_SLOT_CHANGED")
+assert(swing.Set("off","reachOpacity",40))
+assert(swing.Set("off","reachCheck",true))
+assert(swing.Set("ranged","reachCheck",true))
+local previousMeleeCalls, previousSpellCalls = meleeRangeCalls, spellRangeCalls
+rangeTicker:Tick()
+assert(main.alpha == 0.25 and off.alpha == 0.4 and ranged.alpha == 0.25
+    and meleeRangeCalls == previousMeleeCalls + 1 and spellRangeCalls == previousSpellCalls + 1
+    and rangeTicker == meleeTicker, "both melee bars share one target probe and the ranged ticker")
+previousMeleeCalls, previousSpellCalls = meleeRangeCalls, spellRangeCalls
+event("PLAYER_SWING_RANGE_UPDATE",0,false,false)
+event("PLAYER_SWING_RANGE_UPDATE",1,false,false)
+assert(meleeRangeCalls == previousMeleeCalls and spellRangeCalls == previousSpellCalls,
+    "repeat invalid native events do not resample an already pending range")
+do
+    collectgarbage("collect")
+    collectgarbage("stop")
+    local before = collectgarbage("count")
+    for _ = 1, 10000 do meleeTicker:Tick() end
+    local growth = collectgarbage("count") - before
+    collectgarbage("restart")
+    assert(growth < 1, "stable fallback polls allocated " .. growth .. " KiB")
+    assert(meleeRangeCalls == previousMeleeCalls + 10000 and spellRangeCalls == previousSpellCalls + 10000,
+        "each stable tick issues only one melee probe and one ranged probe")
+    print("Swing range fallback allocation smoke: 10000 ticks, " .. growth .. " KiB growth (offline stubs)")
+end
+nativeMain = true
+event("PLAYER_SWING_RANGE_UPDATE",0,true,true)
+assert(main.alpha == 1 and off.alpha == 0.4 and not rangeTicker.cancelled,
+    "a readable main-hand result wins while the off-hand still needs fallback")
+nativeOff = false
+event("PLAYER_SWING_RANGE_UPDATE",1,false,true)
+previousMeleeCalls = meleeRangeCalls
+rangeTicker:Tick()
+assert(off.alpha == 0.4 and meleeRangeCalls == previousMeleeCalls,
+    "the ranged timer must not sample melee when both native results are readable")
+assert(swing.Set("ranged","reachCheck",false))
+assert(rangeTicker.cancelled, "readable native results stop the last fallback ticker")
+
+nativeMain, nativeOff = nil, nil
+event("PLAYER_TARGET_CHANGED")
+assert(main.alpha == 0.25 and off.alpha == 0.4 and not rangeTicker.cancelled)
+previousMeleeCalls = meleeRangeCalls
+attackable = false
+event("UNIT_FACTION","target")
+assert(main.alpha == 1 and off.alpha == 1 and rangeTicker.cancelled and meleeRangeCalls == previousMeleeCalls,
+    "the same target becoming friendly stops both melee fallbacks")
+attackable, targetDead = true, true
+event("UNIT_FLAGS","target")
+assert(main.alpha == 1 and off.alpha == 1 and meleeRangeCalls == previousMeleeCalls, "skip dead targets")
+targetDead = false
+event("UNIT_FLAGS","target")
+assert(main.alpha == 0.25 and off.alpha == 0.4 and not rangeTicker.cancelled, "reviving resumes melee fallback")
+
+meleeRange = nil
+rangeTicker:Tick()
+assert(main.alpha == 1 and off.alpha == 1 and rangeTicker.cancelled,
+    "a missing melee result is neutral and stops the fallback ticker")
+meleeRange = false
+event("PLAYER_TARGET_CHANGED")
+assert(not rangeTicker.cancelled, "recheck melee range after changing targets")
+stopWatching = Secrets.Watch(path, { strict = true })
+meleeRange = secret
+rangeTicker:Tick()
+assert(main.alpha == 1 and off.alpha == 1 and rangeTicker.cancelled,
+    "a secret melee result is neutral and stops the fallback ticker")
+meleeRange, nativeMain, nativeOff = false, secret, secret
+previousMeleeCalls = meleeRangeCalls
+event("PLAYER_TARGET_CHANGED")
+assert(main.alpha == 1 and off.alpha == 1 and rangeTicker.cancelled and meleeRangeCalls == previousMeleeCalls,
+    "secret native melee results must not fall back")
+violations = stopWatching()
+assert(#violations == 0, table.concat(violations, "\n"))
+nativeMain, nativeOff = nil, nil
+assert(swing.Set("main","visibility","combat"))
+assert(swing.Set("off","visibility","combat"))
+previousMeleeCalls = meleeRangeCalls
+local previousNativeMeleeCalls = nativeMeleeCalls
+event("PLAYER_TARGET_CHANGED")
+assert(not main:IsShown() and not off:IsShown() and rangeTicker.cancelled
+    and meleeRangeCalls == previousMeleeCalls and nativeMeleeCalls == previousNativeMeleeCalls,
+    "hidden melee bars do neither native nor fallback polling")
+combat = true
+event("PLAYER_IN_COMBAT_CHANGED")
+assert(main.alpha == 0.25 and off.alpha == 0.4 and not rangeTicker.cancelled,
+    "combat-only melee bars seed their range when shown")
+combat = false
+event("PLAYER_IN_COMBAT_CHANGED")
+assert(swing.Set("main","reachCheck",false))
+assert(swing.Set("off","reachCheck",false))
+assert(swing.Set("off","visibility","always"))
+assert(rangeTicker.cancelled and not nativeRangeChecks[0] and not nativeRangeChecks[1],
+    "disabled melee checks leave no polling")
+
+assert(swing.Set("main","visibility","always"))
+assert(swing.Set("main","offhandLane",true))
+assert(swing.Set("off","reachColor",{0.1,0.2,0.3}))
+assert(swing.Set("off","reachCheck",true))
+assert(not off:IsShown() and off.Lane:IsShown() and nativeRangeChecks[1]
+    and main.alpha == 1 and off.Lane:GetAlpha() == 0.4 and off.Lane.color[1] == 0.1,
+    "the visible off-hand lane warns independently of the main hand")
+assert(swing.Set("off","visibility","combat"))
+assert(not combat and main:IsShown() and not off:IsShown() and not off.Lane:IsShown(),
+    "an embedded combat-only off-hand timer must stay hidden out of combat")
+assert(not nativeRangeChecks[1] and rangeTicker.cancelled, "a hidden combat-only lane must stop its range checks")
+combat = true
+event("PLAYER_IN_COMBAT_CHANGED")
+assert(off.Lane:IsShown() and not off:IsShown() and nativeRangeChecks[1] and not rangeTicker.cancelled,
+    "combat starts the selected off-hand lane and its range checks")
+combat = false
+event("PLAYER_IN_COMBAT_CHANGED")
+assert(not off.Lane:IsShown() and not nativeRangeChecks[1], "leaving combat must hide just the off-hand lane")
+assert(swing.Set("off","visibility","always"))
+assert(off.Lane:IsShown() and nativeRangeChecks[1] and not rangeTicker.cancelled,
+    "changing the off-hand timer back to always restores the lane and its range checks")
+meleeRange = true
+rangeTicker:Tick()
+assert(off.Lane:GetAlpha() == 1 and off.Lane.color[1] == off.config.color[1],
+    "the off-hand lane restores its normal opacity and color when in range")
+meleeRange = false
+assert(swing.Set("off","reachCheck",false))
+assert(swing.Set("main","offhandLane",false))
+assert(off:IsShown() and not off.Lane:IsShown() and rangeTicker.cancelled)
+
+playerClass, rangedSubclass = "WARRIOR", 19
 event("PLAYER_SWING",4,2)
 assert(ranged.endsAt==104)
 assert(swing.Set("main","visibility","always"))
@@ -367,7 +649,7 @@ assert(swing.SetEnabled(true))
 event("PLAYER_LOGOUT")
 assert(native, "reload restores the original account CVar")
 local source=assert(io.open(path,"rb")):read("*a")
-assert(not source:find('OnUpdate',1,true) and not source:find('C_Timer',1,true), "native duration animation only")
+assert(not source:find('OnUpdate',1,true), "native duration animation only")
 local profile=assert(io.open(root.."/MidnightSimpleUnitFrames/State/MSUF_ProfileRuntime.lua","rb")):read("*a")
 assert(profile:find("MSUF.SwingTimer.Apply()",1,true), "profile fanout includes enabled modules")
 print("PASS Forever Swing Timer module: simultaneous hands, native ownership, equipment, native timers, appearance and profile lifecycle")
@@ -394,7 +676,11 @@ function W.Toggle() return object() end
 W.SectionSwitch=W.Toggle
 function W.Segment() local widget=object();widget._msuf2Title=object();return widget end
 function W.FixedPreviewSection() return object(), object() end
-function W.Slider() return object() end
+function W.Slider(_, _, min, max, step)
+    local widget = object()
+    widget.min, widget.max, widget.step = min, max, step
+    return widget
+end
 function W.Dropdown(_,_,values) local widget=object(); widget.values=values; return widget end
 function W.TextInput(parent,label,width)
     local widget=object(nil,parent)
@@ -422,7 +708,8 @@ ns.Require=function(name,...)
     return function(region) return region end
 end
 ns.MSUF2={
-    Widgets=W, Theme={colors={accent={0.2,0.5,1}}, Button=function() return object() end},
+    Widgets=W, Theme={colors={accent={0.2,0.5,1}}, Button=function() return object() end,
+        Font=function(parent) return parent:CreateFontString() end},
     Tr=function(label) return label end,
     AlphaLabel=function(label) return label end,
     PreviewHelpers={
@@ -431,6 +718,7 @@ ns.MSUF2={
         CreateLayerButton=function() local chip=object(); chip.Refresh=noop; return chip end,
         FlowLayerChips=function() return 24 end,
         ApplyPreviewChrome=noop,
+        ApplyPreviewLayerRail=noop,
         StylePreviewPillButton=function(button) button.MSUF2RefreshPreviewPill=noop end,
     },
     UnitSectionsShared={MakeScopeCopyPopup=function() return {Show=noop,Hide=noop} end},
@@ -472,7 +760,46 @@ assert(loadstring("local M=...\n"..Slice.Function(supportSource,"function M.Bind
 assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlSchema.lua"))("MSUF",ns)
 assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_SwingTimersPreview.lua"))("MSUF",ns)
 assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_SwingTimers.lua"))("MSUF",ns)
-page.build({SetContentHeight=noop})
+local swingContext = { SetContentHeight = noop }
+page.build(swingContext)
+local swingPreview = assert(swingContext._msuf2SwingTimerPreview)
+for _, hand in ipairs({ "main", "off", "ranged" }) do
+    local width, height = controls[hand .. ".width"], controls[hand .. ".height"]
+    assert(width.min == 4 and width.max == 1200 and width.step == 1, hand .. " width slider range")
+    assert(height.min == 4 and height.max == 400 and height.step == 1, hand .. " height slider range")
+
+    local oldWidth, oldHeight = width.get(), height.get()
+    local oldDirection = swing.Get(hand, "direction")
+    assert(swingPreview.SelectHand(hand))
+    assert(swing.Set(hand, "direction", "UP"))
+    width.set(width.min)
+    height.set(height.max)
+    local live, sample = named["MSUF_SwingTimer_" .. hand], swingPreview.samples[hand]
+    assert(width.get() == 4 and height.get() == 400, hand .. " saves a tall, narrow bar")
+    assert(live.width == 4 and live.height == 400 and live.Bar.orientation == "VERTICAL")
+    assert(sample.width == 4 and sample.height == 400 and sample.Bar.orientation == "VERTICAL")
+    assert(sample:GetScale() > 0 and sample.height * sample:GetScale() <= swingPreview.canvasHeight,
+        hand .. " preview fits a tall bar")
+    assert(not swing.Set(hand, "width", 3) and not swing.Set(hand, "height", 401))
+    assert(width.get() == 4 and height.get() == 400, "out-of-range settings preserve saved dimensions")
+
+    if hand == "main" then
+        local oldBorder = swing.Get(hand, "borderSize")
+        assert(live.Cue.height == 100, "a tall bar keeps the cue icon bounded")
+        assert(swing.Set(hand, "borderSize", 8) and swing.Set(hand, "offhandLane", true))
+        assert(off.Lane.width > 0 and off.Lane.width < live.width - 2 * live.inset,
+            "a vertical off-hand strip leaves room for the main-hand fill")
+        assert(swing.Set(hand, "direction", "RIGHT"))
+        height.set(height.min)
+        assert(off.Lane.height > 0 and off.Lane.height < live.height - 2 * live.inset,
+            "a horizontal off-hand strip leaves room for the main-hand fill")
+        assert(swing.Set(hand, "offhandLane", false) and swing.Set(hand, "borderSize", oldBorder))
+    end
+    width.set(oldWidth)
+    height.set(oldHeight)
+    assert(swing.Set(hand, "direction", oldDirection))
+end
+swingPreview.SelectHand("main")
 local copyButton
 for _, widget in ipairs(objects) do
     local spec = widget._msuf2ControlSchema
@@ -528,6 +855,54 @@ for id,name in pairs({[78]="Heroic Strike",[845]="Cleave",[6807]="Maul",[2973]="
 end
 assert(#shortcuts[sections.swing_next].getTargets()==1, "main-hand cue context owns its color")
 print("PASS Swing menu: scoped appearance, text, reach and main-hand cue color menus, real shared media paths, number-only/direction, off-hand lane, reach, next-swing and per-attack cue text controls")
+
+local function CheckSizeHistory()
+    local statePath = root .. "/MidnightSimpleUnitFrames/State/"
+    assert(loadfile(statePath .. "MSUF_ProfileFields.lua"))("MSUF", ns)
+    ns.Util = { DeepCopy = ns.ProfileFields.CopySnapshot }
+    ns.ApplyService = { UnitKeys = {} }
+    ns.Public.IsConfigCombatLocked = InCombatLockdown
+    ns.PublicGlobals.MSUF_GetCharKey = noop
+    ns.PublicGlobals.MSUF_EM_RefreshHistoryControls = noop
+    ns.PublicGlobals.MSUF_EM_RefreshAfterHistoryRestore = noop
+    ns.PublicGlobals.MSUF_ApplySpecProfileIfEnabled = noop
+    ns.Castbars = { Backend = { Resolve = noop }, Config = { Invalidate = noop } }
+    _G.MSUF_DB.general = {}
+    _G.MSUF_ActiveProfile = "Swing test"
+    _G.MSUF_GlobalDB = { profiles = { [_G.MSUF_ActiveProfile] = _G.MSUF_DB } }
+    assert(loadfile(statePath .. "MSUF_HistoryProviders.lua"))("MSUF", ns)
+    assert(loadfile(statePath .. "MSUF_History.lua"))("MSUF", ns)
+    local history = ns.History
+    history.AttachUI(function(action)
+        if action == "RepaintActivePage" then
+            swingPreview.Paint()
+            return true
+        end
+    end)
+    assert(history.StartHistorySession("menu"))
+    for _, hand in ipairs({ "main", "off", "ranged" }) do
+        assert(swingPreview.SelectHand(hand))
+        local live = named["MSUF_SwingTimer_" .. hand]
+        local sample = swingPreview.samples[hand]
+        for _, key in ipairs({ "width", "height" }) do
+            local control = controls[hand .. "." .. key]
+            local original, changed = control.get(), control.min
+            history.CaptureHistory(key, "swingtimers:slider:" .. key, function()
+                return control.set(changed)
+            end, "swingTimers." .. hand .. "." .. key)
+            assert(live[key] == changed and sample[key] == changed, hand .. " menu resize: " .. key)
+            assert(history.Undo() and control.get() == original and sample[key] == original,
+                hand .. " saved setting and preview undo: " .. key)
+            assert(live[key] == original, hand .. " runtime undo: " .. key)
+            assert(history.Redo() and control.get() == changed and sample[key] == changed,
+                hand .. " saved setting and preview redo: " .. key)
+            assert(live[key] == changed, hand .. " runtime redo: " .. key)
+        end
+    end
+    assert(history.EndHistorySession("menu"))
+end
+CheckSizeHistory()
+print("PASS Swing history: width and height follow undo and redo in the live bars and menu preview")
 
 -- A fresh login with the feature disabled must leave no subscriber behind.
 assert(swing.SetEnabled(false))

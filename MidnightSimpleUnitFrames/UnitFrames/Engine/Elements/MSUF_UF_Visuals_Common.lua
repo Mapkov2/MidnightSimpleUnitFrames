@@ -2,6 +2,8 @@ local addonName, MSUF = ...
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "MSUF_UF_Visuals_Common.lua")
 
 local UF = MSUF.UF
+local Appearance = {}
+UF.Appearance = Appearance
 local CreateFrame = CreateFrame
 
 -- Shared visual constants/helpers for unitframe elements.
@@ -9,6 +11,7 @@ local CreateFrame = CreateFrame
 -- border, alpha, and visual element files so they stay behaviorally aligned.
 local UnitExists = UnitExists
 local UnitThreatSituation = UnitThreatSituation
+local UnitAffectingCombat = UnitAffectingCombat
 local UnitGroupRolesAssigned = UnitGroupRolesAssigned
 local UnitClass = UnitClass
 local UnitReaction = UnitReaction
@@ -84,6 +87,10 @@ local function SetFrameAlpha(frame, alpha)
     return
   end
   alpha = Clamp01(alpha, 1)
+  if frame._msufAppearance then
+    Appearance.WriteNumber(frame, alpha, "_msufLastAlpha", true)
+    return
+  end
   if frame._msufLastAlpha == alpha then
     local current = frame.GetAlpha and frame:GetAlpha()
     if not NotSecretValue(current) or current == nil or not AlphaDiffers(current, alpha) then
@@ -165,7 +172,11 @@ local function ReadGroupAggroThreat(unit)
   local status = UnitThreatSituation(unit)
   if IsNil(status) or not NotSecretValue(status) then return false end
   status = tonumber(status)
-  return status ~= nil and status >= 1
+  if status == nil or status < 1 then return false end
+  -- Threat can lag behind the member's combat flag at the end of a fight.
+  -- Only a known out-of-combat result overrides a positive threat state.
+  local active = UnitAffectingCombat and UnitAffectingCombat(unit)
+  return not NotSecretValue(active) or (active ~= false and active ~= 0)
 end
 
 -- Flat group hotpath: read threat once, read role at most once, and derive
@@ -183,41 +194,27 @@ local function ResolveGroupAggroPair(frame, unit, borderMode, cornerMode)
   return border, corner
 end
 
--- Borders run before corner indicators in the compiled event path. Resolve
--- their common group-aggro predicate once per dispatch; corners retain their
--- stricter combat gate and reuse this result when both visuals are enabled.
+-- Mixed event routes share the raw result even when border and corner modes differ.
 local function ResolveGroupAggroThreat(frame, unit, mode)
   if not (frame and unit and UnitThreatSituation) then return false end
   local token = frame._msufDispatchActive == true and frame._msufDispatchToken or nil
+  local active
   if token
     and frame._msufGroupAggroDispatchToken == token
-    and frame._msufGroupAggroDispatchUnit == unit
-    and frame._msufGroupAggroDispatchMode == mode then
-    return frame._msufGroupAggroDispatchValue == true
+    and frame._msufGroupAggroDispatchUnit == unit then
+    active = frame._msufGroupAggroDispatchValue
+  else
+    -- Apply and identity refresh can run before the unit is present.
+    local exists = UnitExists and UnitExists(unit)
+    active = not (NotSecretValue(exists) and (exists == false or exists == 0))
+      and ReadGroupAggroThreat(unit)
+    if token then
+      frame._msufGroupAggroDispatchToken = token
+      frame._msufGroupAggroDispatchUnit = unit
+      frame._msufGroupAggroDispatchValue = active
+    end
   end
-
-  -- This resolver is also used by cold/apply and UNIT_FLAGS fallback paths,
-  -- where no exact RegisterUnitEvent delivery proves that the token exists.
-  -- Keep their explicit existence guard; only ResolveGroupAggroPair is the
-  -- exact group-threat hotpath and can safely omit the duplicate native read.
-  local active = true
-  local exists = UnitExists and UnitExists(unit)
-  if not IsNil(exists) and NotSecretValue(exists)
-    and (exists == false or exists == 0) then
-    active = false
-  end
-  if active then
-    active = ReadGroupAggroThreat(unit)
-      and GroupAggroModeAllows(frame, unit, mode)
-  end
-
-  if token then
-    frame._msufGroupAggroDispatchToken = token
-    frame._msufGroupAggroDispatchUnit = unit
-    frame._msufGroupAggroDispatchMode = mode
-    frame._msufGroupAggroDispatchValue = active
-  end
-  return active
+  return active and GroupAggroModeAllows(frame, unit, mode)
 end
 
 MSUF.UFVisuals = {
@@ -256,3 +253,131 @@ MSUF.UFVisuals = {
   ResolveGroupAggroPair = ResolveGroupAggroPair,
   ResolveGroupAggroThreat = ResolveGroupAggroThreat,
 }
+
+-- One finite spring driver for appearance only. Root writers retain their
+-- pre-animation inputs; slider, range and combat updates never reuse a painted
+-- (possibly secret) alpha as the next target.
+do
+  local Motion = Appearance
+  local StepSpring, SpringDecay = MSUF.Util.StepSpring, MSUF.Util.SpringDecay
+  local GeneralDB = MSUF.Require("MSUF_GetGeneralDB", "MSUF_UF_Visuals_Common.lua")
+  local PublicGlobals = MSUF.PublicGlobals
+  local active, driver, reduced = {}, nil, false
+
+  local function Paint(state)
+    local frame, progress = state.frame, state.value
+    if state.mode == 1 then
+      local alpha = state.alpha * progress
+      if state.painted ~= alpha then frame:SetAlpha(alpha) state.painted = alpha end
+    elseif state.mode == 2 then
+      frame:SetAlphaFromBoolean(state.boolean, state.inAlpha * progress, state.outAlpha * progress)
+      state.painted = nil
+    else
+      local selected = Motion.EvaluateBoolean(state.boolean, state.inAlpha * progress, state.outAlpha * progress)
+      frame:SetAlphaFromBoolean(state.checked, selected, state.fallback * progress)
+      state.painted = nil
+    end
+  end
+
+  local function Remove(state)
+    local index = state.index
+    if not index then return end
+    local last, tail = #active, active[#active]
+    active[last] = nil
+    if index ~= last then active[index], tail.index = tail, index end
+    state.index = nil
+    if last == 1 then driver:SetScript("OnUpdate", nil) end
+  end
+
+  local function Finish(state)
+    Remove(state)
+    state.value, state.velocity, state.age = 1, 0, 0
+    Paint(state)
+  end
+
+  local function Update(_, elapsed)
+    local decay = SpringDecay(50, elapsed)
+    for index = #active, 1, -1 do
+      local state = active[index]
+      state.age = state.age + elapsed
+      state.value, state.velocity = StepSpring(state.value, state.velocity, 1, 50, elapsed, decay)
+      if state.age >= 0.25 or (abs(1 - state.value) < 0.002 and abs(state.velocity) < 0.02) then
+        Finish(state)
+      else
+        Paint(state)
+      end
+    end
+  end
+
+  function Motion.UpdateSettings()
+    local general = GeneralDB()
+    reduced = general ~= nil and (general.reduceMotion == true or general.reducedMotion == true)
+    if reduced then
+      for index = #active, 1, -1 do Finish(active[index]) end
+    end
+  end
+
+  function Motion.Cancel(frame)
+    local state = frame._msufAppearance
+    if state then Finish(state) end
+  end
+
+  function Motion.Begin(frame)
+    local state = frame._msufAppearance
+    if not state or state.index or reduced or PublicGlobals.MSUF_UnitEditModeActive == true then return false end
+    if frame._msufDisabledByConfig == true or not frame:IsVisible() then return false end
+    if frame._msufIsGroupFrame and MSUF.GF.IsHeaderLayoutRebindActive(frame) then return false end
+    if not driver then driver = CreateFrame("Frame") end
+    state.value, state.velocity, state.age, state.painted = 0, 0, 0, nil
+    Paint(state)
+    state.index = #active + 1
+    active[state.index] = state
+    if #active == 1 then driver:SetScript("OnUpdate", Update) end
+    return true
+  end
+
+  function Motion.Configure(frame, cfg)
+    Motion.UpdateSettings()
+    local state = frame._msufAppearance
+    if not (cfg and (cfg.fadeIn == true or cfg.fadeInOnShow == true)) then
+      if state then Finish(state) frame._msufAppearance = nil end
+      return
+    end
+    if state then return end
+    state = frame._msufAppearanceCache
+    if not state then
+      state = { frame = frame, mode = 1, alpha = 1, value = 1, velocity = 0, age = 0 }
+      frame._msufAppearanceCache = state
+      frame:HookScript("OnShow", Motion.Begin)
+      frame:HookScript("OnHide", Motion.Cancel)
+    end
+    state.mode = 1
+    state.alpha = (frame._msufIsGroupFrame and frame._msufGFRangeFrameAlpha) or frame._msufLastAlpha or 1
+    state.boolean, state.checked, state.fallback, state.painted = nil, nil, nil, nil
+    frame._msufAppearance = state
+    if frame._msufIsPreview or frame._msufPreviewScope or frame._msufGFIsPreviewFrame then Motion.Begin(frame) end
+  end
+
+  function Motion.WriteNumber(frame, alpha, field, verifyCurrent)
+    local state = frame._msufAppearance
+    if verifyCurrent then
+      if state.index then state.painted = nil
+      elseif state.painted == alpha then
+        local current = frame:GetAlpha()
+        if NotSecretValue(current) and current ~= nil and AlphaDiffers(current, alpha) then state.painted = nil end
+      end
+    end
+    state.mode, state.alpha = 1, alpha
+    frame[field] = alpha
+    Paint(state)
+  end
+
+  function Motion.WriteBoolean(frame, value, inAlpha, outAlpha, checked, fallback, checkedSecret)
+    local state = frame._msufAppearance
+    state.mode = checkedSecret == true and 3 or 2
+    state.boolean, state.inAlpha, state.outAlpha = value, inAlpha, outAlpha
+    state.checked, state.fallback = checked, fallback
+    Paint(state)
+  end
+
+end
