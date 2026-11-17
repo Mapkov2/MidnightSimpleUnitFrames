@@ -1050,7 +1050,7 @@ local function BuildFontTextColors(ctx, b)
         gradientColors = Schema.Build(ctx, colors, {
             { "topButton", "gradientColors", nil, { "Health gradient stops", 280, 26 },
                 anchor = { "BOTTOMLEFT", colors, "BOTTOMLEFT", 14, 16 },
-                meta = Meta("colors.health_gradient_stops", "ephemeral"), domain = "contextColors",
+                meta = Meta("colors.health_gradient_stops", "ephemeral", { searchIndexed = true }), domain = "contextColors",
                 action = function()
                     if M.BlockCombatAction() then return end
                     local targets = M.ResolveContextColorReferences({
@@ -1061,7 +1061,7 @@ local function BuildFontTextColors(ctx, b)
                         historySource = "menu:fonts-health-gradient-stops" }, targets)
                 end },
         }).gradientColors
-        GP.RegisterControl(gradientColors, Meta("colors.health_gradient_stops", "ephemeral"), "Health gradient stops", "button")
+        GP.RegisterControl(gradientColors, Meta("colors.health_gradient_stops", "ephemeral", { searchIndexed = true }), "Health gradient stops", "button")
         M.TrackRefresh(ctx, function()
             SetControlEnabled(gradientColors, FontTextColorModeGetFor(CurrentFontScope(), "hp") == "HEALTH")
         end)

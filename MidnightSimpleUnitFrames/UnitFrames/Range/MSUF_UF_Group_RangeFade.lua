@@ -1060,8 +1060,9 @@ local function ApplyFrameAlphaFromBoolean(frame, value, inAlpha, outAlpha, value
   if valueSecret == nil then
     valueSecret = issecretvalue(value) == true
   end
-  if not valueSecret
-    and frame._msufGFRangeFrameBool == value
+  if valueSecret then
+    ClearFrameRangeBool(frame)
+  elseif frame._msufGFRangeFrameBool == value
     and frame._msufGFRangeFrameBoolIn == inAlpha
     and frame._msufGFRangeFrameBoolOut == outAlpha then
     return true
@@ -1069,9 +1070,7 @@ local function ApplyFrameAlphaFromBoolean(frame, value, inAlpha, outAlpha, value
   if frame._msufAppearance then Appearance.WriteBoolean(frame, value, inAlpha, outAlpha)
   else frame:SetAlphaFromBoolean(value, inAlpha, outAlpha) end
   frame._msufGFRangeFrameAlpha = nil
-  if valueSecret then
-    ClearFrameRangeBool(frame)
-  else
+  if not valueSecret then
     frame._msufGFRangeFrameBool = value
     frame._msufGFRangeFrameBoolIn = inAlpha
     frame._msufGFRangeFrameBoolOut = outAlpha
@@ -1330,7 +1329,8 @@ function GroupRangeFade.Update(frame, event, unit, inRange)
   local rangeSecret
   if event == "UNIT_IN_RANGE_UPDATE" then
     if UnitEventMatchesFrame(frame, unit) then
-      local value = FrameIsPlayerUnit(frame) and true or inRange
+      local value = inRange
+      if FrameIsPlayerUnit(frame) then value = true end
       if PresenceForcesOutOfRange(frame) then
         -- The ordinary range hotpath stays unchanged. Only a currently
         -- not-present frame spends one plain visibility read to let the first

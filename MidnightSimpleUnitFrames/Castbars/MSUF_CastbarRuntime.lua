@@ -922,7 +922,7 @@ function Runtime:ApplyActive(frame, state, options)
     SetText(frame, "castText", state.text or spellName or "")
 
     local reverseFill = ResolveReverseFill(frame, state, isChanneled)
-    frame._msufStripeReverseFill = reverseFill and true or false
+    frame._msufStripeReverseFill = reverseFill
     -- The anchor is direction-only, so every value-writing path has to read the
     -- count direction from the cast type instead of inferring it from the anchor.
     local countsDown = CountsDown(frame, isChanneled)
@@ -1062,7 +1062,6 @@ end
 
 --- Stop cleanup must be centralized because casts can end through normal stop,
 --- fail, interrupt, hard hide, unit death, backend disable, or preview teardown.
--- hot path: kept whole (perf rule)
 local function ClearRetainedContent(frame)
     frame._msufRetainedCast = nil
     frame._msufPlayerCastRank, frame._msufBaseCastText = nil, nil
@@ -1079,6 +1078,7 @@ local function ClearRetainedContent(frame)
     if hideTicks then hideTicks(frame) end
 end
 
+-- hot path: kept whole (perf rule)
 function Runtime:Stop(frame, reasonOrOptions)
     if not frame then
         return

@@ -966,6 +966,12 @@ local values = {
         portraitWidth = 0, portraitZoom = 100,
     },
 }
+values.BarsCastbarFeatureFlags = {
+    castbarFadeEnabled = stages.bars_12.castbarFadeEnabled,
+    castbarPlayerShowSpellRank = stages.bars_13.castbarPlayerShowSpellRank,
+    castbarPlayerShowTargetName = stages.bars_13.castbarPlayerShowTargetName,
+}
+values.BarsCastTargetText = { Position = "BELOW", FontSize = 10, Align = "RIGHT", OffsetX = 0, OffsetY = 1 }
 Schema.Values = values
 
 -- Read metadata only: absent optional fields remain absent in saved profiles.
@@ -1003,6 +1009,15 @@ function Schema.Fill(owner, defaults, overwrite)
         elseif owner[key] == nil or overwrite then
             owner[key] = value
         end
+    end
+    return owner
+end
+
+function Schema.FillCastTargetText(owner, prefix)
+    if type(owner) ~= "table" then return owner end
+    for suffix, value in pairs(values.BarsCastTargetText) do
+        local key = prefix .. "TargetName" .. suffix
+        if owner[key] == nil then owner[key] = value end
     end
     return owner
 end

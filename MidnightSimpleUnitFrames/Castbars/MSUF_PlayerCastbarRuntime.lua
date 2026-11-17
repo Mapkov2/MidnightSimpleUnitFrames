@@ -610,7 +610,7 @@ local function ApplyActiveCast(
         end
     end
 
-    frame._msufStripeReverseFill = reverseFill and true or false
+    frame._msufStripeReverseFill = reverseFill
     if isChannel then
         frame.MSUF_channelDirect = nil
     else

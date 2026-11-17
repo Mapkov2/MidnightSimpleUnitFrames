@@ -262,8 +262,8 @@ local queuedSlash
 local RunQueuedSlash
 
 local function QueueSlashFrame()
-    local timer = _G.C_Timer
-    if not (timer and type(timer.After) == "function") then return false end
+    local timer = C_Timer
+    if not (timer and timer.After) then return false end
     timer.After(0, RunQueuedSlash)
     return true
 end

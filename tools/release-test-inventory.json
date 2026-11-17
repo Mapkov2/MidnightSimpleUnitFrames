@@ -2,6 +2,10 @@
   "version": 1,
   "runs": [
     {
+      "test": "tools/tests/version_patch_order_smoke.lua",
+      "phase": "runtime"
+    },
+    {
       "test": "tools/tests/unitframe_appearance_menu_smoke.lua",
       "phase": "runtime",
       "clients": [
