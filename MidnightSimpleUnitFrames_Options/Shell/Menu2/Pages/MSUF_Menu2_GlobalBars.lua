@@ -868,7 +868,6 @@ local function CollectFrameOutlines(rows)
     }
     for _, item in ipairs(scopes) do
         local scope, label = item[1], item[2]
-        local page = scope == "gf_party" and "group_party" or scope == "gf_raid" and "group_raid" or "uf_" .. scope
         if scope == "shared" or M.SupportsFrameScope(scope) then
             rows[#rows + 1] = {
                 id = "core.frame." .. scope, group = "Unit Frames", label = label, min = 0, max = 8,
@@ -877,7 +876,8 @@ local function CollectFrameOutlines(rows)
                     return GP.ScopeRead(scope, "hlOverride", Bars(), "barOutlineThickness", G().useBarBorder == false and 0 or 1)
                 end,
                 setWidth = function(width)
-                    if GP.ScopeRead(scope, "hlOverride", Bars(), "barOutlineThickness", 1) == width then return true end
+                    local fallback = G().useBarBorder == false and 0 or 1
+                    if GP.ScopeRead(scope, "hlOverride", Bars(), "barOutlineThickness", fallback) == width then return true end
                     GP.ScopeWrite(scope, "hlOverride", Bars(), "barOutlineThickness", width)
                     RequestApply("RequestBarOutline", "MSUF2_BAR_OUTLINE", scope)
                     return true

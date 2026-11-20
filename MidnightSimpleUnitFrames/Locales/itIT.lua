@@ -11,6 +11,14 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("itIT")) or (MSUF.L or {})
+L["Outline settings"] = "Impostazioni dei contorni"
+L["Match tooltip border"] = "Usa il bordo del riquadro informativo"
+L["All outlines"] = "Tutti i contorni"
+L["All pixel borders"] = "Tutti i bordi in pixel"
+L["Screen pixels"] = "Pixel dello schermo"
+L["Scaled UI units"] = "Unità dell’interfaccia scalate"
+L["The same value may render at different widths."] = "Lo stesso valore può produrre spessori diversi."
+L["Unavailable with the current settings."] = "Non disponibile con le impostazioni attuali."
 L["Choose a unitframe preset or import a community profile from Wago."] = "Scegli un preset per i riquadri delle unità o importa un profilo della community da Wago."
 L["Presets are saved as new profiles."] = "I preset vengono salvati come nuovi profili."
 L["Continue to Suite"] = "Continua alla Suite"

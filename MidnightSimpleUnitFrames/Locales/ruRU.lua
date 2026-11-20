@@ -11,6 +11,14 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("ruRU")) or (MSUF.L or {})
+L["Outline settings"] = "Настройки контуров"
+L["Match tooltip border"] = "Использовать рамку подсказки"
+L["All outlines"] = "Все контуры"
+L["All pixel borders"] = "Все рамки в пикселях"
+L["Screen pixels"] = "Пиксели экрана"
+L["Scaled UI units"] = "Масштабированные единицы интерфейса"
+L["The same value may render at different widths."] = "Одинаковое значение может давать разную толщину."
+L["Unavailable with the current settings."] = "Недоступно при текущих настройках."
 L["Choose a unitframe preset or import a community profile from Wago."] = "Выберите пресет рамок юнитов или импортируйте профиль сообщества с Wago."
 L["Presets are saved as new profiles."] = "Пресеты сохраняются как новые профили."
 L["Continue to Suite"] = "Перейти к Suite"

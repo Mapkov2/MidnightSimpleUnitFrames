@@ -8,6 +8,14 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("enGB")) or (MSUF.L or {})
+L["Outline settings"] = "Outline settings"
+L["Match tooltip border"] = "Match tooltip border"
+L["All outlines"] = "All outlines"
+L["All pixel borders"] = "All pixel borders"
+L["Screen pixels"] = "Screen pixels"
+L["Scaled UI units"] = "Scaled UI units"
+L["The same value may render at different widths."] = "The same value may render at different widths."
+L["Unavailable with the current settings."] = "Unavailable with the current settings."
 L["Choose a unitframe preset or import a community profile from Wago."] = "Choose a unitframe preset or import a community profile from Wago."
 L["Presets are saved as new profiles."] = "Presets are saved as new profiles."
 L["Continue to Suite"] = "Continue to Suite"
