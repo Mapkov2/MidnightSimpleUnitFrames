@@ -11,6 +11,7 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("frFR")) or (MSUF.L or {})
+L["%s / %s"] = "%s / %s"
 L["Outline settings"] = "Réglages des contours"
 L["Match tooltip border"] = "Reprendre la bordure de l’infobulle"
 L["All outlines"] = "Tous les contours"

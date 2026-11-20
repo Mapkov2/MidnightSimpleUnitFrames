@@ -19,7 +19,7 @@ local function CollectCastbarOutline(rows)
         getWidth = function() return GP.ReadG("castbarOutlineThickness", 1) end,
         setWidth = function(value)
             if GP.ReadG("castbarOutlineThickness", 1) == value then return true end
-            GP.SetG("castbarOutlineThickness", value, "MSUF2_CASTBAR_OUTLINE", { preview = true, castbars = true })
+            GP.SetG("castbarOutlineThickness", value, "MSUF2_CASTBAR_OUTLINE", { preview = true, castbar = true })
             return true
         end,
         getColor = colors.GetCastbarBorderColor,
@@ -236,7 +236,9 @@ local function Show(anchor, focus)
     local all, pixels = Batch(rows, false), Batch(rows, true)
     if all then Add("@all", all, M.Tr(all.label)) end
     if pixels then Add("@pixels", pixels, M.Tr(pixels.label)) end
-    for _, row in ipairs(rows) do Add(row.id, row, M.Tr(row.group) .. " / " .. (row.localizedLabel and row.label or M.Tr(row.label))) end
+    for _, row in ipairs(rows) do
+        Add(row.id, row, M.Format("%s / %s", M.Tr(row.group), row.localizedLabel and row.label or M.Tr(row.label)))
+    end
     if #rows == 0 then return end
     popup = popup or BuildPopup()
     popup.anchor, popup.rows = anchor, byID

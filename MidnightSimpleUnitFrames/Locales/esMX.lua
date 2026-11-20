@@ -7,6 +7,7 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("esMX")) or (MSUF.L or {})
+L["%s / %s"] = "%s / %s"
 L["Outline settings"] = "Ajustes de contorno"
 L["Match tooltip border"] = "Usar el borde de la descripción"
 L["All outlines"] = "Todos los contornos"

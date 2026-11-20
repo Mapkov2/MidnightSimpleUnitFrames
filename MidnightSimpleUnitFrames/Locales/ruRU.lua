@@ -11,6 +11,7 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("ruRU")) or (MSUF.L or {})
+L["%s / %s"] = "%s / %s"
 L["Outline settings"] = "Настройки контуров"
 L["Match tooltip border"] = "Использовать рамку подсказки"
 L["All outlines"] = "Все контуры"

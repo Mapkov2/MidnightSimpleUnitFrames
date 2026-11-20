@@ -51,6 +51,12 @@ assert(button._msuf2Active and badge:IsShown() and button._msuf2NewBadge == badg
 data.currentVersion = version
 mw.win:RefreshStatus()
 assert(not button._msuf2Active and not badge:IsShown(), "restoring the read version kept the unread style")
+local scroll = assert(M.scrollFrame)
+scroll:SetVerticalScroll(120)
+assert(scroll:GetVerticalScroll() > 0, "changelog fixture did not scroll")
+button:Click()
+mw:RunTimers()
+assert(scroll:GetVerticalScroll() == 0, "toolbar did not return to the latest notes at the top of the changelog")
 local frames, entry = mw:Frames(), M.cache.changelog
 local counts = {}
 for i = 1, 3 do
@@ -132,3 +138,69 @@ assert(text == countdown.text and (link ~= nil) == isForever, "countdown link vi
 if isForever then
     assert(M.OpenChangelogMenuLink(link), "countdown link did not open the Forever setting")
 end
+
+local function FindButton(entry, matches)
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        if frame:GetParent() == entry.wrapper and frame:GetScript("OnClick") and matches(frame) then return frame end
+    end
+end
+
+button:Click()
+mw:RunTimers()
+local current = assert(M.cache.changelog)
+local olderVersion = data.entries[2].version
+local function IsVersion(header, expected)
+    local headerLabel = header._msuf2Label
+    return headerLabel and headerLabel:GetText():find(expected .. "  -  ", 1, true) == 1
+end
+local function Older(header) return IsVersion(header, olderVersion) end
+local older = assert(FindButton(current, Older), "older release button is missing")
+local _, _, _, _, oldY = older:GetPoint()
+scroll:SetVerticalScroll(-oldY - 8)
+older:Click()
+mw:RunTimers()
+local selected = assert(FindButton(M.cache.changelog, Older), "older release disappeared after selection")
+local _, _, _, _, selectedY = selected:GetPoint()
+assert(M.changelogSelectedVersion == olderVersion and scroll:GetVerticalScroll() == -selectedY - 8,
+    "selecting older notes scrolled past their heading")
+button:Click()
+assert(M.cache.changelog == current and scroll:GetVerticalScroll() == 0, "toolbar did not restore the latest cached release")
+
+local function HasCastbarLink(frame)
+    for _, region in ipairs({ frame:GetRegions() }) do
+        if region.GetText and (region:GetText() or ""):find("Player castbar Force Off", 1, true) then return true end
+    end
+end
+if version ~= "7.0.4" then
+    local release = assert(FindButton(current, function(header) return IsVersion(header, "7.0.4") end))
+    release:Click()
+end
+local castbarLink = assert(FindButton(M.cache.changelog, HasCastbarLink), "7.0.4 has no clickable castbar highlight")
+castbarLink:Click()
+assert(M.activeKey == "uf_player" and M.cache.uf_player.sections.castbar._msuf2CollapsibleEntry.open,
+    "rendered castbar highlight did not open its real settings section")
+
+local arenaLink = { pageKey = "uf_arena", sectionId = "arena", controlId = "test.arena" }
+local _, visibleArenaLink = M.GetChangelogBullet({ text = "Arena", link = arenaLink })
+assert((visibleArenaLink ~= nil) == mw.core.Client.SupportsUnit("arena"), "unavailable arena highlight stayed clickable")
+
+mw.core.SuiteLink.GetChangelog = function()
+    return { entries = { { version = "Suite latest" }, { version = "Suite older" } } }
+end
+M.changelogSource = nil
+M.InvalidatePage("changelog")
+assert(M.SelectPage("changelog"))
+local function SourceTab(label)
+    return assert(FindButton(M.cache.changelog, function(frame)
+        return frame._msuf2Label and frame._msuf2Label:GetText() == label
+    end))
+end
+local coreEntry = M.cache.changelog
+SourceTab("MSUF"):Click()
+assert(M.cache.changelog == coreEntry, "clicking the active source discarded its cached entries")
+SourceTab("MSUF Suite"):Click()
+assert(M.suiteChangelogSelectedVersion == "Suite latest" and not M.HasUnseenChangelog(), "Suite notes did not open and clear their badge")
+M.suiteChangelogSelectedVersion = "Suite older"
+assert(M.SelectPage("changelog"))
+button:Click()
+assert(M.suiteChangelogSelectedVersion == "Suite latest", "toolbar did not reopen the newest Suite notes without currentVersion")

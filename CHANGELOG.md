@@ -1,5 +1,107 @@
 # Midnight Simple Unit Frames Changelog
 
+## 7.0.4 - 2026-11-20
+
+### Highlights
+
+- **Player castbar Force Off.** Hide the Blizzard player castbar even when the MSUF Player frame is disabled. Choose Force Off under Castbar Provider when another addon, such as Quartz, supplies your castbar.
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"castbar","controlId":"menu2.uf_player.unit.castbar.provider","settingKey":"general.castbarPlayerBackend","prepareKind":"unitCastbarTab","prepareValue":"general","query":"castbar provider","label":"Castbar provider"} -->
+- **Party frames in raids.** Keep your own subgroup visible alongside the raid frames, including in small raids. Enable the option in Party/Raid Frames > Layout > Advanced.
+<!-- msuf-menu-link: {"pageKey":"gf_layout","sectionId":"layout_advanced","controlId":"menu2.gf_layout.group.field.showpartyinraid","settingKey":"gf_party.showPartyInRaid","prepareKind":"groupScope","prepareValue":"party","query":"Show Party Frames in Raid","label":"Show Party Frames in Raid"} -->
+- **Aura bar layouts on Retail and WoW Forever.** Choose the direction new bars grow, combine buff and debuff bars, and customize fill colors and outlines. Find these controls in the Buffs or Debuffs workspace under Bars.
+<!-- msuf-menu-link: none -->
+- **Frame and castbar outlines.** Use the gear next to Bar outline thickness under Appearance > Bars > Frame Outline. Edit thickness and colors for individual frames or castbars, or apply a common thickness to all outlines.
+<!-- msuf-menu-link: none -->
+
+### Fixes and improvements
+
+- **See New Features.** Unread notes are highlighted in the toolbar. Clicking the button takes you to the top of the latest notes, with links to highlighted settings.
+- **Player channels.** Penance and other casts that transition to channels keep their recipient names and spell ranks where ranks are supported.
+- **WoW Forever range fading.** Hostile targets recover when the initial range check has no result. Warlocks use the highest known Shadow Bolt rank, with Drain Life as a fallback.
+- **Combined aura bars.** Dragging joined buff and debuff bars in Edit Mode keeps the preview under the cursor until you release it.
+- **Party and raid class colors.** Health bars recover their class color after resurrection in instances, including when a frame reaches full health before combat ends.
+- **Profiles.** Inactive profiles stay compact, and restore points share identical settings to use less memory. Existing profiles retain supported aura-bar appearance options.
+- **Options.** Settings search uses less memory. Options and Edit Mode previews reflect the selected aura-bar layout and appearance. Choice popups and themed color fields render correctly.
+- **Textures.** The Blizzard-style unit frame texture is included in MSUF Core.
+
+## 7.0.4-beta5 - 2026-11-20
+
+**7.0.4 Beta 5**
+
+### Highlights
+
+- **Player castbar Force Off.** Open Unit Frames > Player > Castbar and select Force Off under Castbar Provider to hide the standard Blizzard player castbar, even when the MSUF Player frame is disabled. The section header turns red and shows FORCE OFF. Use this option if Quartz or another addon supplies your player castbar.
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"castbar","controlId":"menu2.uf_player.unit.castbar.provider","settingKey":"general.castbarPlayerBackend","prepareKind":"unitCastbarTab","prepareValue":"general","query":"castbar provider","label":"Castbar provider"} -->
+
+## 7.0.4-beta4 - 2026-11-20
+
+**7.0.4 Beta 4**
+
+### Fixes
+
+- **Settings search.** The search index uses less memory across all languages, including Russian. Search results and setting links retain their existing behavior.
+- **Player castbar.** Fixed missing recipient names for Penance and other casts that transition to channels. Channel spells keep the correct rank where ranks are supported.
+- **Target range fade.** On WoW Forever, hostile targets recover when the first range check has no result. Warlocks use the highest known rank of Shadow Bolt, with Drain Life as a fallback.
+- **Edit Mode.** Fixed labels and an error in some addon-provided choice popups.
+- **Suite settings.** Reset page can confirm the specific HUD feature being reset with a compatible Suite version.
+
+## 7.0.4-beta3 - 2026-11-20
+
+**7.0.4 Beta 3**
+
+### Fixes
+
+- **Player castbar.** Fixed missing recipient names for Penance and other casts that transition to channels. On clients that show spell ranks, channel spells keep the correct rank.
+- **Target range fade.** On WoW Forever, hostile targets recover when the first range check has no result. Warlocks use the highest known rank of Shadow Bolt for the target check, with Drain Life as a fallback.
+- **Edit Mode.** Fixed the labels and an error when opening some addon-provided choice popups.
+- **Suite settings.** The Reset page button can now show and confirm the specific HUD feature being reset when supported by the installed Suite version.
+
+## 7.0.4-beta2 - 2026-11-20
+
+**7.0.4 Beta 2**
+
+### Highlights
+
+- **Aura bar growth.** Choose whether new bars appear above, below, to the left, or to the right. The duration fill direction is independent.
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"auras","controlId":"menu2.uf_player.auras.unit-workspace.lane.buff.bars.bar-growth","settingKey":"","prepareKind":"unitAuraWorkspace","prepareValue":"buff_bars","query":"growth direction","label":"Growth Direction"} -->
+- **Combined buff and debuff bars.** Optionally show buffs first and debuffs next in one list. Enable bars for both aura types. The combined list uses the buff anchor and growth direction while each type keeps its own filters, sorting and limits.
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"auras","controlId":"menu2.uf_player.auras.unit-workspace.lane.buff.bars.combine-debuff-bars","settingKey":"","prepareKind":"unitAuraWorkspace","prepareValue":"buff_bars","query":"combine buff and debuff bars","label":"Combine Buff and Debuff Bars"} -->
+- **Aura bar fill colors.** Use the global timer color, pick a custom fill color, or choose normal or dark colors based on aura type.
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"auras","controlId":"menu2.uf_player.auras.unit-workspace.lane.buff.bars.fill-color-mode","settingKey":"","prepareKind":"unitAuraWorkspace","prepareValue":"buff_bars","query":"fill color mode","label":"Fill Color Mode"} -->
+- **Aura bar outlines.** Set the outline style and thickness and choose a default, custom or aura-type outline color.
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"auras","controlId":"menu2.uf_player.auras.unit-workspace.lane.buff.bars.outline-color-mode","settingKey":"","prepareKind":"unitAuraWorkspace","prepareValue":"buff_bars","query":"outline color mode","label":"Outline Color Mode"} -->
+
+### Aura bar details
+
+- The new bar controls are available on Retail and WoW Forever. Open Auras, choose Buffs or Debuffs, and select Bars.
+- Aura-type colors use your configured dispel colors when available. Other auras use green for buffs and red for debuffs.
+- Combined bars are off by default. Group layouts keep their lanes separate when their visibility rules require it.
+- The Bars workspace also exposes icon, spacing and opacity options for the bar presentation.
+
+### Fixes and polish
+
+- Options and Edit Mode previews show the configured aura-bar layout and appearance, including combined lanes.
+- Aura-bar appearance settings are preserved when normalizing older unit-frame and group-frame profiles.
+- Options labels retain their inherited font style when resized. The color picker draws its themed input fields again.
+
+## 7.0.4-beta1 - 2026-11-19
+
+### Highlights
+
+- **Party frames in raids.** Keep your own subgroup visible alongside the raid frames, including small raids. The option is off by default.
+<!-- msuf-menu-link: {"pageKey":"gf_layout","sectionId":"layout_advanced","controlId":"menu2.gf_layout.group.field.showpartyinraid","settingKey":"gf_party.showPartyInRaid","prepareKind":"groupScope","prepareValue":"party","query":"Show Party Frames in Raid","label":"Show Party Frames in Raid"} -->
+- **Aura layouts on Retail.** Choose icons or bars for buff and debuff lanes. Icon layouts can show a duration timer over the icon.
+<!-- msuf-menu-link: none -->
+- **Blizzard frame texture.** The Blizzard-style unit-frame texture now ships with MSUF Core.
+<!-- msuf-menu-link: none -->
+- **Profiles and restore points.** Keep inactive profiles compact and share matching settings between restore points to reduce memory use.
+<!-- msuf-menu-link: none -->
+
+### Fixes
+
+- Changelog links open their settings without waiting for section badges to update.
+- Profile operations can read settings from compact profiles.
+
 ## 7.0.3 - 2026-11-18
 
 ### Highlights

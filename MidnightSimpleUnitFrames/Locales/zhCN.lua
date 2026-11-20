@@ -14,6 +14,7 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("zhCN")) or (MSUF.L or {})
+L["%s / %s"] = "%s / %s"
 L["Outline settings"] = "描边设置"
 L["Match tooltip border"] = "使用鼠标提示边框"
 L["All outlines"] = "所有描边"
