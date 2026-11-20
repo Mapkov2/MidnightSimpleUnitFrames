@@ -157,9 +157,11 @@ MSUF.ProfileMigrations = (function()
             end
         end
     end
-    function Migrations.ApplyStoredProfiles(profiles)
+    function Migrations.ApplyStoredProfiles(profiles, dormant)
         -- Inactive/donor media names retain their stored value until activation.
-        for _, profile in pairs(profiles) do Migrations.Apply(profile, true) end
+        for _, profile in pairs(profiles) do
+            if not dormant or not dormant[profile] then Migrations.Apply(profile, true) end
+        end
     end
     return Migrations
 end)()

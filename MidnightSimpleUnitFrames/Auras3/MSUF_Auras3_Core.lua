@@ -320,6 +320,9 @@ local function LaneKeySchemaRows()
         { "durationBarDisplayKey", "DurationBarDisplay", "styleLayoutShared", "durationBarDisplay", nil, S },
         { "durationBarPositionKey", "DurationBarPosition", "styleLayoutShared", "durationBarPosition", nil, S },
         { "durationBarDirectionKey", "DurationBarDirection", "styleLayoutShared", "durationBarDirection", nil, S },
+        { "showAuraBarsKey", "ShowAuraBars", "layoutShared" },
+        { "auraBarFillKey", "AuraBarFill", "layoutShared" },
+        { "auraBarStyleKey", "AuraBarStyle", "layoutShared" },
         { "tooltipKey", "ShowTooltip", "styleLayoutShared", "showTooltip", nil, SF },
         { "showStackKey", "ShowStackCount", "styleLayoutShared", "showStackCount", nil, S },
         { "stackAnchorKey", "StackCountAnchor", "styleLayoutShared", "stackCountAnchor", nil, S },
@@ -580,6 +583,24 @@ function A3.GetDurationBarColor()
     return DurationColorComponent(r), DurationColorComponent(g), DurationColorComponent(b)
 end
 
+local function MigrateAuraBarOwner(owner)
+    if type(owner) ~= "table" then return end
+    for _, spec in pairs(A3.LaneKeySchema.LANE_SPECS) do
+        if owner[spec.showAuraBarsKey] == nil and owner[spec.showDurationBarKey] == true
+            and owner[spec.durationBarDisplayKey] ~= "OVERLAY" then
+            owner[spec.showAuraBarsKey] = true
+        end
+    end
+end
+
+local function MigrateUnitAuraBars(auras)
+    MigrateAuraBarOwner(auras.shared)
+    if type(auras.perUnit) ~= "table" then return end
+    for _, unit in pairs(auras.perUnit) do
+        if type(unit) == "table" then MigrateAuraBarOwner(unit.layoutShared) end
+    end
+end
+
 function A3.NormalizeProfileDB(db)
     if type(db.auras2) == "table" then
         --- Every caller passes a stored profile: the live MSUF_DB, a profile being
@@ -598,6 +619,7 @@ function A3.NormalizeProfileDB(db)
     db.auras2 = nil
     current._msufAurasRuntime = nil
     MSUF.MSUF_MaterializeUnitAuraLaneOwners(current)
+    if MSUF.Client.IsRetail then MigrateUnitAuraBars(current) end
     if tonumber(current.profileModelRevision) and tonumber(current.profileModelRevision) >= 1 then
         current._msufA3FrameOwnedLists_v1 = nil
     else

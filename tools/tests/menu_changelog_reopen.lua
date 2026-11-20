@@ -1,8 +1,56 @@
 local root = assert(arg[1])
-local mw = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))().Open(root, arg[2] or "Mainline", { page = "home" })
+local badgeTemplate
+local mw = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))().Open(root, arg[2] or "Mainline", {
+    page = "home",
+    beforeOptions = function(world)
+        world.env.NewFeatureLabelMixin = {}
+        local CreateFrame = world.env.CreateFrame
+        world.env.CreateFrame = function(kind, name, parent, template, ...)
+            local frame = CreateFrame(kind, name, parent, template, ...)
+            if template == "NewFeatureLabelTemplate" or template == "NewFeatureLabelNoAnimateTemplate" then
+                badgeTemplate = template
+                frame.Glow = frame:CreateTexture()
+                function frame:GetTextWidth() return 30 end
+            end
+            return frame
+        end
+    end,
+})
 local M = mw.M
-assert(M.OpenSeeNewFeatures())
+local button = assert(mw.win.status.seeNewFeaturesButton)
+local badge = assert(button._msuf2NewBadge)
+local label = button._msuf2Label
+local unreadWidth = button:GetWidth()
+assert(M.HasUnseenChangelog() and button._msuf2Active, "unread release does not emphasize the whole toolbar button")
+assert(badge:IsShown() and badgeTemplate == "NewFeatureLabelNoAnimateTemplate", "unread release badge is missing or pulsing")
+assert(not badge.Glow:IsShown(), "badge glow spills past the button")
+local point, relative, relativePoint, x, y = badge:GetPoint()
+assert(point == "CENTER" and relative == label and relativePoint == "RIGHT" and x > 15 and y == 0,
+    "NEW badge should follow the label on the same line")
+local labelPoint, labelRelative, labelRelativePoint, labelX = label:GetPoint()
+assert(labelPoint == "CENTER" and labelRelative == button and labelRelativePoint == "CENTER", "label is not anchored to button center")
+local labelHalfWidth = label:GetStringWidth() * 0.5
+local left = labelX - labelHalfWidth
+local right = labelX + labelHalfWidth + x + badge:GetTextWidth() * 0.5
+assert(math.abs(left + right) < 0.01, "label and NEW badge are not centered as a group")
+assert(right <= unreadWidth * 0.5 - 12, "label and NEW badge do not fit inside the button")
+button:Click()
 mw:RunTimers()
+assert(M.activeKey == "changelog" and not M.HasUnseenChangelog(), "toolbar click did not acknowledge the open release")
+assert(not button._msuf2Active and not badge:IsShown(), "read release kept the unread style")
+assert(button:GetWidth() == unreadWidth, "click moved the toolbar hit targets")
+local _, _, _, centeredX = label:GetPoint()
+assert(centeredX == 0, "read button label did not return to center")
+mw.win:RefreshStatus()
+assert(not button._msuf2Active and not badge:IsShown(), "refresh resurrected a read release")
+local data = mw.world.options.MSUF_FullChangelog
+local version = data.currentVersion
+data.currentVersion = "next-test-update"
+mw.win:RefreshStatus()
+assert(button._msuf2Active and badge:IsShown() and button._msuf2NewBadge == badge, "next release did not reuse the unread style")
+data.currentVersion = version
+mw.win:RefreshStatus()
+assert(not button._msuf2Active and not badge:IsShown(), "restoring the read version kept the unread style")
 local frames, entry = mw:Frames(), M.cache.changelog
 local counts = {}
 for i = 1, 3 do
@@ -13,3 +61,74 @@ for i = 1, 3 do
 end
 print("changelog reopen frames: " .. table.concat(counts, ","))
 assert(mw:Frames() == frames and M.cache.changelog == entry, "unchanged changelog rebuilt its frame tree")
+
+do
+    local shared = M.UnitSectionsShared
+    local conf = assert(mw.env.MSUF_DB.player)
+    local factory = { player = M.DeepCopy(conf) }
+    factory.player.smoothFill = false
+    conf.smoothFill = true
+    factory.player.unitDispelSymbolSize = 16
+    conf.unitDispelSymbolSize = 18
+    local reads, scans = 0, 0
+    local getFactory, fieldKeys = shared.FactoryProfile, shared.SectionFieldKeys
+    shared.FactoryProfile = function()
+        reads = reads + 1
+        return factory
+    end
+    shared.SectionFieldKeys = function(spec, source, defaults)
+        if source == conf or defaults == conf then scans = scans + 1 end
+        return fieldKeys(spec, source, defaults)
+    end
+    local link = {
+        pageKey = "uf_player", sectionId = "text", controlId = "menu2.uf_player.unit.text.power.full_value_short",
+        settingKey = "player.powerFullValueShort", prepareKind = "menuTab", prepareValue = "power",
+        query = "power text short numbers", label = "Short numbers",
+    }
+    assert(not M.cache.uf_player, "cold changelog test prebuilt Player")
+    assert(M.OpenChangelogMenuLink(link), "cold changelog link did not focus the exact Power Text control")
+    assert(reads == 0 and scans == 0, "cold changelog navigation walked profile fields for section badges")
+    local playerPage = assert(M.cache.uf_player)
+    local basics = playerPage.sections.frame_basics._msuf2CollapsibleEntry
+    M.SelectPage("changelog")
+    mw:RunTimers()
+    assert(reads == 0 and not basics._msuf2CustomBadgeWanted, "a deferred badge ran for a page the reader left")
+    assert(M.OpenChangelogMenuLink(link), "cached changelog link did not focus the exact Power Text control")
+    mw:RunTimers()
+    assert(reads == 1 and scans == 0, "section badges did not reuse factory keys after navigation")
+    assert(basics._msuf2CustomBadgeWanted, "deferred badge missed the changed Player setting")
+    local symbol = playerPage.sections.unit_dispel_symbol._msuf2CollapsibleEntry
+    assert(symbol._msuf2CustomBadgeWanted, "deferred badge missed the changed prefixed setting")
+    conf.smoothFill = false
+    conf.unitDispelSymbolSize = 16
+    M.RunEntryRefreshers(playerPage, { force = true })
+    assert(basics._msuf2CustomBadgeWanted == false, "warm refresh kept a badge after restoring the default setting")
+    assert(symbol._msuf2CustomBadgeWanted == false, "warm refresh kept a badge after restoring a prefixed default")
+    shared.FactoryProfile, shared.SectionFieldKeys = getFactory, fieldKeys
+end
+
+local countdown = {
+    text = "PvP countdown",
+    link = {
+        pageKey = "uf_player", sectionId = "status_icons", controlId = "menu2.uf_player.unit.status.pvp.countdown",
+        settingKey = "player.pvpIndicatorCountdownEnabled", prepareKind = "unitStatus", prepareValue = "statusPvp",
+        query = "show pvp countdown", label = "Show PvP countdown",
+    },
+}
+local isForever = mw.core.Client.IsForever == true
+if not isForever then
+    local bridge = M.SearchBridge
+    local original = bridge.OpenSearchTarget
+    local attempted = false
+    bridge.OpenSearchTarget = function()
+        attempted = true
+        return false
+    end
+    assert(not M.OpenChangelogMenuLink(countdown.link) and not attempted, "changelog routed an unavailable countdown control")
+    bridge.OpenSearchTarget = original
+end
+local text, link = M.GetChangelogBullet(countdown)
+assert(text == countdown.text and (link ~= nil) == isForever, "countdown link visibility differs from its menu control")
+if isForever then
+    assert(M.OpenChangelogMenuLink(link), "countdown link did not open the Forever setting")
+end

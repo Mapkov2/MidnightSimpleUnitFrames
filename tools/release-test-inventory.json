@@ -6,6 +6,14 @@
       "phase": "runtime"
     },
     {
+      "test": "tools/tests/target_range_fade_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/unitframe_appearance_menu_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -1302,6 +1310,15 @@
       "phase": "menu"
     },
     {
+      "test": "tools/tests/aura_bar_presentation_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla"
+      ]
+    },
+    {
       "test": "tools/tests/preview_group_sample_contract_smoke.lua",
       "phase": "group preview",
       "clients": [
@@ -1446,6 +1463,17 @@
     },
     {
       "test": "tools/tests/menu_font_scope_reuse_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_font_flags_colorfield_smoke.lua",
       "phase": "menu",
       "clients": [
         "Mainline",
@@ -2756,6 +2784,18 @@
         "{root}",
         "{client}",
         "deDE"
+      ]
+    },
+    {
+      "test": "tools/tests/search_semantic_context_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "--other-locales"
       ]
     },
     {

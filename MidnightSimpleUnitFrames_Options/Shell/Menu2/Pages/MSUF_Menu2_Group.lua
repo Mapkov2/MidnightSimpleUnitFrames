@@ -392,7 +392,7 @@ local GF_COPY_CATEGORIES = {
             barBackgroundTexture barBgTexture hpBarAlpha hpBgAlpha alphaExcludeTextPortrait alphaExcludePredictionBars
             powerBarEnabled powerHeight showPower showPowerText powerTextLeft powerTextCenter powerTextRight
             powerTextLeftHidePercentSymbol powerTextCenterHidePercentSymbol powerTextRightHidePercentSymbol
-            powerTextDelimiter powerFontSize powerOffsetX powerOffsetY powerTextLayer powerSmoothFill powerChunkedFill
+            powerTextDelimiter powerFullValueShort powerFontSize powerOffsetX powerOffsetY powerTextLayer powerSmoothFill powerChunkedFill
             powerShowTank powerShowHealer powerShowDamager powerBarDetached powerBarBorderEnabled
             powerBarBorderThickness embedPowerBarIntoHealth barOutlineTexture fadeInOnShow oocFadeEnabled oocFadeAlpha
             healthFadeEnabled healthFadeThreshold healthFadeAlpha deadBgEnabled deadBgOffline deadBgR deadBgG deadBgB
@@ -482,6 +482,10 @@ local function CaptureGroupAuraStyle(kind)
         for i = 1, #GROUP_AURA_STYLE_LANE_KEYS do
             local key = GROUP_AURA_STYLE_LANE_KEYS[i]
             values[key] = DeepCopy(source[key])
+        end
+        if MSUF.Client.IsRetail and (lane == "buff" or lane == "debuff")
+            and values.showDurationBar == true and values.durationBarDisplay ~= "OVERLAY" then
+            values.showDurationBar = false
         end
     end
     return snapshot
@@ -708,7 +712,7 @@ local function AttachGroupSectionUX(ctx)
         dispelSymbol = { prefixes = "dispelSymbol" },
         dstripe = { prefixes = "debuffStripe" },
         layout_advanced = { fields = "growth unitsPerColumn maxColumns preserveRaidGroups collapseEmptyGroups " ..
-            "hideMythicGroupsFiveToEight centerSolo smallRaidAsParty" },
+            "hideMythicGroupsFiveToEight centerSolo smallRaidAsParty showPartyInRaid" },
         party_targets = { prefixes = "targets" },
         group_pets = { prefixes = "pets" },
         friendly_bosses = { prefixes = "friendlyBoss" },
