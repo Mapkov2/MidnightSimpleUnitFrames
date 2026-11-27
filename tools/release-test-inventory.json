@@ -792,6 +792,13 @@
       ]
     },
     {
+      "test": "tools/tests/forever_riptide_spell_indicator_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/group_highlights_forever_smoke.lua",
       "phase": "runtime"
     },
