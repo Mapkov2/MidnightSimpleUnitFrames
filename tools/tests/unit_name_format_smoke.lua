@@ -175,6 +175,41 @@ assert(db.general.nameFormat == "MEDIUM", "menu did not save the format")
 assert(M.Undo(), "format change was not undoable")
 assert(db.general.nameFormat == "ABBREV", "undo lost the old format")
 assert(M.Redo() and db.general.nameFormat == "MEDIUM", "redo lost the format")
+
+if flavor == "Mainline" or flavor == "Forever" then
+    local plateMenu = World.Open(root, flavor, { beforeCore = World.InstallNativeUnitInputs })
+    local menus, plateDB = plateMenu.M, plateMenu.M.EnsureDB()
+    plateMenu.core.SuiteLink.HasNameplateFonts = function() return true end
+    plateDB.general._fontScopeKey, plateDB.general.nameFormat = "nameplates", "MEDIUM"
+    plateDB.nameplates = { fontOverride = true, nameFormat = "ABBREV_SHORT", shortenNameMaxChars = 6 }
+    assert(plateMenu:Select("opt_fonts"))
+    local plates = assert(menus.cache.opt_fonts)
+    local names = assert(plates.sections.fonts_name_shortening)
+    local toggle = assert(names._msuf2CollapsibleEntry)
+    if toggle._msuf2EnsureContent then toggle._msuf2EnsureContent() end
+    toggle.SetOpenImmediate(true)
+    menus.Refresh()
+    local format, length
+    for _, widget in ipairs(plates.searchWidgets) do
+        local record = widget._msuf2RuntimeControlRecord
+        local id = record and record.controlId or ""
+        if id:match("name.shortening.format$") then format = widget end
+        if id:match("name.shortening.max.length$") then length = widget end
+        assert(not id:match("name.shortening.style$") and not id:match("name.shortening.no.ellipsis$"),
+            "nameplates expose controls that require a readable name")
+    end
+    assert(format and length and length._msuf2DesiredEnabled == true, "protected name controls missing or disabled")
+    assert(not names._msufNameFormatPreview, "the example promises an exact character cut")
+    format._msuf2CommandAction.set(false)
+    assert(plateDB.nameplates.nameFormat == "FULL" and plateDB.nameplates.shortenNameMaxChars == 10
+        and length._msuf2DesiredEnabled == false, "switch did not disable shortening or retain the legacy length")
+    format._msuf2CommandAction.set(true)
+    assert(plateDB.nameplates.nameFormat == "CUT" and length._msuf2DesiredEnabled == true,
+        "switch did not immediately enable protected shortening")
+    length._msuf2CommandAction.set(8)
+    assert(plateDB.nameplates.shortenNameMaxChars == 8 and plateDB.general.nameFormat == "MEDIUM",
+        "nameplate length edit either failed or modified Shared")
+end
 local C = dofile(root .. "/tools/profile_corpus_golden.lua")
 local H = dofile(root .. "/tools/tests/profile_state_harness.lua")
 local stored = C.Copy(db)
@@ -229,6 +264,25 @@ conf.nameFormat = "FULL"
 GF.RefreshCompiledSpecDomains("raid", GF.DIRTY_FONT)
 GF.RefreshVisuals("raid", GF.DIRTY_FONT)
 assert(live.nameText:GetText() == currentName, "full format retained legacy truncation")
+conf.nameAnchor, conf.nameOffsetX, conf.nameRightInset = "TOPLEFT", 3, 36
+conf.showHPText, conf.textRight = true, "PERCENT"
+GF.RefreshCompiledSpecDomains("raid", GF.DIRTY_FONT)
+GF.RefreshVisuals("raid", GF.DIRTY_FONT)
+assert(live.nameText._msufRightX == -39, "group name did not reserve the configured right margin")
+for _, name in ipairs({ "Captain Garrick", "Crenna Earth-Daughter", "Austin Huxworth" }) do
+    currentName = name
+    h:Event("UNIT_NAME_UPDATE", live.MSUFUnitKey)
+    h:RunTimers()
+    assert(live.nameText:GetText() == name, "width fit shortened the saved full name")
+end
+conf.showHPText = false
+GF.RefreshCompiledSpecDomains("raid", GF.DIRTY_FONT)
+GF.RefreshVisuals("raid", GF.DIRTY_FONT)
+assert(live.nameText._msufRightX == -3, "hidden HP text still reserved name space")
+conf.nameRightInset, conf.textRight = nil, "NONE"
+currentName = "Ancient Forest Guardian"
+h:Event("UNIT_NAME_UPDATE", live.MSUFUnitKey)
+h:RunTimers()
 conf.fontOverride = false
 local general = h.env.MSUF_DB.general
 general.nameFormat, general.shortenNames = "CUT", false
@@ -263,13 +317,17 @@ local groupSection = groupEntry.sections.fonts_name_shortening
 local groupDisclosure = groupSection._msuf2CollapsibleEntry
 if groupDisclosure._msuf2EnsureContent then groupDisclosure._msuf2EnsureContent() end
 groupDisclosure.SetOpenImmediate(true)
+local colorDisclosure = groupEntry.sections.fonts_name_power_colors._msuf2CollapsibleEntry
+if colorDisclosure._msuf2EnsureContent then colorDisclosure._msuf2EnsureContent() end
+colorDisclosure.SetOpenImmediate(true)
 gm.Refresh()
-local groupFormat, groupLength
+local groupFormat, groupLength, groupNpcColor
 for _, widget in ipairs(groupEntry.searchWidgets) do
     local record = widget._msuf2RuntimeControlRecord
     local id = record and record.controlId or ""
     if id:match("name.shortening.format$") then groupFormat = widget end
     if id:match("name.shortening.max.length$") then groupLength = widget end
+    if id:match("colors.npc.name$") then groupNpcColor = widget end
 end
 assert(groupConf.nameMaxChars == 0, "opening the old group profile wrote its length")
 assert(groupLength._msuf2DesiredEnabled == false and groupLength._msuf2DisabledReason(groupLength),
@@ -278,4 +336,21 @@ groupFormat._msuf2OnValueChanged("CUT")
 assert(groupConf.nameFormat == "CUT" and groupConf.nameMaxChars == 6,
     "zero legacy group limit was not seeded from the effective displayed limit")
 assert(groupLength._msuf2DesiredEnabled == true, "group limit did not activate on native format pick")
+local function GroupText()
+    groupMenu.core.GF.InvalidateCompiledSpecs("party")
+    return groupMenu.core.GF.CompileSpec("party").text
+end
+assert(groupNpcColor and groupNpcColor._msuf2DesiredEnabled == true, "party NPC name color is disabled")
+groupDB.general.npcNameRed = true
+assert(GroupText().nameNpcColor, "party did not inherit shared NPC name color")
+groupNpcColor._msuf2OnValueChanged("CLASS")
+local classStyle = GroupText()
+assert(classStyle.nameNpcClassColor and not classStyle.nameNpcColor, "party NPC class color did not override reaction")
+groupNpcColor._msuf2OnValueChanged("DEFAULT")
+local defaultStyle = GroupText()
+assert(not defaultStyle.nameNpcClassColor and not defaultStyle.nameNpcColor, "explicit party default did not suppress shared color")
+groupConf.nameColorMode, groupConf.npcNameRed, groupConf.nameNpcClassColor = "CUSTOM", true, true
+local customStyle = GroupText()
+assert(customStyle.nameColor and not customStyle.nameNpcColor and not customStyle.nameNpcClassColor,
+    "custom party name color did not replace NPC color")
 print("unit_name_format_smoke: PASS " .. flavor .. " (UTF-8, secrets, cache, scopes, legacy, menu/history)")

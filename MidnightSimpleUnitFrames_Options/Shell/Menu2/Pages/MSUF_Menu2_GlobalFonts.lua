@@ -206,6 +206,10 @@ local function ConfiguredFontColorPreview(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
     local getFor = GP.FontScopeGetFor
     local overrideFor = GP.FontOverrideGetFor
+    if scope == "nameplates" then
+        local color = MSUF.UF.Config.ResolveNameplateFont({}).textColor
+        return RGB(color.r, color.g, color.b)
+    end
     if IsGFScope(scope) and type(overrideFor) == "function" and overrideFor(scope)
         and type(getFor) == "function" and getFor(scope, "useGlobalFontColor", true) == false
     then
@@ -566,13 +570,67 @@ local function BuildGroupNameShortening(ctx, b, BuildNameShorteningControls, fon
     M.TrackRefresh(ctx, RefreshGFNameShorteningControls)
 end
 
+local function BuildNameplateNameShortening(ctx, b, fontScopeReason)
+    local names = Schema.Section(b:CollapsibleSection("fonts_name_shortening", "Name Shortening", 144, true), ctx.key)
+    local controls
+    local function Enabled()
+        local mode = MSUF.UF.Config.ResolveNameplateFont({}).nameDisplayFormat
+        return mode == "CUT" or mode == "ABBREV_CUT"
+    end
+    local function Length()
+        local spec = MSUF.UF.Config.ResolveNameplateFont({})
+        return spec.nameDisplayMax > 0 and spec.nameDisplayMax or spec.nameShortenMax
+    end
+    local function Refresh()
+        local editable = CurrentFontScopeCanEdit()
+        SetControlEnabled(controls["name_shortening.format"], editable)
+        SetControlEnabled(controls["name_shortening.max_length"], editable and Enabled())
+    end
+    local function Commit(enabled, length)
+        if not CurrentFontScopeCanEdit() then return end
+        local general = G()
+        ScopeWrite("nameplates", "fontOverride", general, "nameFormat", enabled and "CUT" or "FULL")
+        ScopeWrite("nameplates", "fontOverride", general, "shortenNameMaxChars", length)
+        ApplyNameShortening("MSUF2_NAME_FORMAT")
+        Refresh()
+    end
+    controls = Schema.Build(ctx, names, {
+        { "flowToggle", "name_shortening.format", nil, { "Shorten protected names" },
+            get = Enabled, set = function(value) Commit(value, Length()) end,
+            customSetReason = "Updates the prefix format and saves its effective length.",
+            meta = Meta("name_shortening.format"), domain = "global" },
+        { "slider", "name_shortening.max_length", 6, { "Approx. name length", 4, 40, 1, 300 },
+            get = Length, set = function(value) if Enabled() then Commit(true, value) end end,
+            customSetReason = "Updates the prefix length for the nameplate scope.",
+            meta = Meta("name_shortening.max_length", "setting", { step = 1, roundStep = true }), domain = "global" },
+    }, ROW_OPTIONS)
+    local shorten, length = controls["name_shortening.format"], controls["name_shortening.max_length"]
+    M.TrackRefresh(ctx, Refresh)
+    if fontScopeReason and W.SetControlsDisabledReason then
+        W.SetControlsDisabledReason({ shorten }, fontScopeReason)
+        local enableReason = W.TurnOnReason("Shorten protected names", Enabled)
+        W.SetControlsDisabledReason({ length }, function(control)
+            return fontScopeReason(control) or enableReason(control)
+        end)
+    end
+    if M.AddControlTooltip then
+        M.AddControlTooltip(length, "Approx. name length",
+            "About how many letters of a name stay visible before it is cut. Names with wide letters may show a little less.", { hook = true })
+    end
+end
+
 local function BuildFontsNameShortening(ctx, b, BuildNameShorteningControls, fontScopeReason, ActiveFontOverrideLabels)
     local nameScope = CurrentFontScope()
+    if nameScope == "nameplates" then
+        return BuildNameplateNameShortening(ctx, b, fontScopeReason)
+    end
     if IsGFScope(nameScope) then
         BuildGroupNameShortening(ctx, b, BuildNameShorteningControls, fontScopeReason)
     else
+        local hasNameParts = nameScope == "shared" and CharacterNameParts
+        local height = nameScope == "nameplates" and 382 or 426
         local names = Schema.Section(b:CollapsibleSection("fonts_name_shortening", "Name Shortening",
-            426 + (CharacterNameParts and CharacterNameParts.rowHeight or 0), true), ctx.key)
+            height + (hasNameParts and CharacterNameParts.rowHeight or 0), true), ctx.key)
         local shorten, side, chars, noEllipsis, scopeNotice, nameShorteningControls
         local function CanEditNameShortening()
             return CurrentFontScopeCanEdit() and not IsGFScope(CurrentFontScope())
@@ -976,7 +1034,7 @@ local function FontNameControls(ctx, parent, label, minChars, noticeFallbackY, g
             get = editor.GetNoEllipsis, customSetReason = "Updates per-scope font overrides and their matching legacy alias fields.",
                 set = editor.SetNoEllipsis, meta = Meta("name_shortening.no_ellipsis"), domain = "global" },
     }
-    if CharacterNameParts then
+    if CharacterNameParts and CurrentFontScope() == "shared" then
         rows[#rows + 1] = { "segment", "name_shortening.character_name_parts", nil,
             { "Character names (all frames)", CharacterNameParts.values, 430 },
             get = CharacterNameParts.Get, customSetReason = "Updates per-scope font overrides and their matching legacy alias fields.",
@@ -999,12 +1057,14 @@ local function FontNameControls(ctx, parent, label, minChars, noticeFallbackY, g
             "Choose a method, then use Max name length for limited names. Abbreviated words keep the last word. The preview follows every change.",
             { hook = true })
     end
-    local scopeNoticeY = (parent._msuf2CursorY or noticeFallbackY or -194) - 8
-    controls.scopeNotice = Schema.Build(ctx, parent, {
-        { "text", "menu2.opt_fonts.name_shortening.scopeNotice", nil, { "", 14, scopeNoticeY, ctx.width - 28, T.colors.muted } },
-    })["menu2.opt_fonts.name_shortening.scopeNotice"]
-    if controls.scopeNotice.SetWordWrap then controls.scopeNotice:SetWordWrap(true) end
-    if controls.scopeNotice.SetHeight then controls.scopeNotice:SetHeight(44) end
+    if CurrentFontScope() ~= "nameplates" then
+        local scopeNoticeY = (parent._msuf2CursorY or noticeFallbackY or -194) - 8
+        controls.scopeNotice = Schema.Build(ctx, parent, {
+            { "text", "menu2.opt_fonts.name_shortening.scopeNotice", nil, { "", 14, scopeNoticeY, ctx.width - 28, T.colors.muted } },
+        })["menu2.opt_fonts.name_shortening.scopeNotice"]
+        if controls.scopeNotice.SetWordWrap then controls.scopeNotice:SetWordWrap(true) end
+        if controls.scopeNotice.SetHeight then controls.scopeNotice:SetHeight(44) end
+    end
     if M.AddControlTooltip then
         M.AddControlTooltip(controls.side, "Truncation style",
             "Chooses which side of a long name is cut. Keep end drops the front, which helps when many names start the same way.", { hook = true })
@@ -1038,12 +1098,18 @@ local function BuildFontTextColors(ctx, b)
         powerColor = BindFontColorModeDropdown(colors, "Power Text Color", PowerColorValues, "power", "colors.colorPowerTextByType")
     end
     if W.AttachContextColorReferences then
-        W.AttachContextColorReferences(colors, { "font.default.current" }, {
+        local defaultColor = W.AttachContextColorReferences(colors, { "font.default.current" }, {
             title = "Default Font Color",
             note = "Uses this Fonts scope's effective Default font color.",
             historySource = "menu:fonts-global-font-color",
             context = function() return { scope = CurrentFontScope() } end,
         })
+        if defaultColor and CurrentFontScope() == "nameplates" then
+            M.TrackRefresh(ctx, function() SetControlEnabled(defaultColor, CurrentFontScopeCanEdit()) end)
+            if W.SetControlDisabledReason and W.TurnOnReason then
+                W.SetControlDisabledReason(defaultColor, W.TurnOnReason("Use custom settings for this scope", CurrentFontScopeCanEdit))
+            end
+        end
     end
     local gradientColors
     if healthColor then
@@ -1127,7 +1193,7 @@ local function BuildFonts(ctx)
         "text_style.opacity")
     local baseline = BuildFontBaseline(ctx, text)
     local nameColor, npcColor, healthColor, powerColor = BuildFontTextColors(ctx, b)
-    local scopedFontControls = { outline, rendering, shadow, shadowOpacity, shadowDistance, opacity, baseline, nameColor }
+    local scopedFontControls = { outline, rendering, shadow, shadowOpacity, shadowDistance, opacity, baseline, nameColor, npcColor }
     if healthColor then scopedFontControls[#scopedFontControls + 1] = healthColor end
     if powerColor then scopedFontControls[#scopedFontControls + 1] = powerColor end
     if M.AddControlTooltip then
@@ -1153,23 +1219,19 @@ local function BuildFonts(ctx)
     local fontScopeReason = W.TurnOnReason and W.TurnOnReason("Use custom settings for this scope", CurrentFontScopeCanEdit)
     if fontScopeReason and W.SetControlsDisabledReason then
         W.SetControlsDisabledReason(scopedFontControls, fontScopeReason)
-        W.SetControlDisabledReason(npcColor, fontScopeReason)
         local shadowReason = W.TurnOnReason("Text shadow", function() return FontScopeGet("textBackdrop", true) == true end)
         W.SetControlsDisabledReason({ shadowOpacity, shadowDistance }, function(control)
             return fontScopeReason(control) or (FontRenderingMode() ~= "SLUG" and shadowReason(control)) or nil
         end)
     end
     RefreshScopedFontControls = RefreshScopedFontControls(function()
-        local scopeKey = CurrentFontScope()
         local canEdit = CurrentFontScopeCanEdit()
-        local gfScope = IsGFScope(scopeKey)
         SetControlsEnabled(scopedFontControls, canEdit)
         local slug = FontRenderingMode() == "SLUG"
         SetControlEnabled(shadow, canEdit and not slug)
         local shadowEnabled = canEdit and not slug and FontScopeGet("textBackdrop", true) == true
         SetControlEnabled(shadowOpacity, shadowEnabled)
         SetControlEnabled(shadowDistance, shadowEnabled)
-        SetControlEnabled(npcColor, canEdit and not gfScope)
     end)
     M.TrackRefresh(ctx, RefreshScopedFontControls)
     local function BuildNameShorteningControls(...)

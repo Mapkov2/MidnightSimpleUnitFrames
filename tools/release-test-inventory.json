@@ -239,6 +239,17 @@
       ]
     },
     {
+      "test": "tools/tests/unit_inline_target_position_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/group_raid_manager_visibility_smoke.lua",
       "phase": "runtime",
       "clients": [

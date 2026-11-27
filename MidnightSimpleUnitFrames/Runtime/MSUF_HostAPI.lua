@@ -273,11 +273,19 @@ local function NameplateDisplayName(value, unit)
     if names then return names.Compose(unit, value) end
     return value
 end
+local function NameColorRevision()
+    local config = MSUF.UF.Config
+    local cache = config.settingsCache
+    if not config.settingsCacheDirty and cache.dbRef == MSUF_DB and cache.settingsSerial == (config.serial or 0) then
+        return cache.nameColorRevision
+    end
+end
+
 local function GetNameFormatter()
     if not nameFormatter then
         nameFormatter = { version = 1, Resolve = MSUF.UFText.ResolveNameFormat,
             Format = MSUF.UFText.FormatName, Shared = MSUF.UF.Config.ResolveSharedFont, Nameplates = MSUF.UF.Config.ResolveNameplateFont,
-            NameColor = MSUF.UFText.NameTextColor,
+            NameColor = MSUF.UFText.NameTextColor, NameColorRevision = NameColorRevision,
             SampleColor = SampleNameColor, DisplayName = NameplateDisplayName, ApplyScale = MSUF.Require("MSUF_ApplyFontScaleAnimationMode", HOST_API_FILE) }
     end
     return nameFormatter
