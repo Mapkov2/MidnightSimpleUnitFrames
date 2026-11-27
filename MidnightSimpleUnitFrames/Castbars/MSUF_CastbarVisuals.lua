@@ -536,6 +536,8 @@ local function ApplyIconLayout(frame, g, unit, prefix)
     local y = DetailNum(g, prefix, "IconOffsetY", "castbarIconOffsetY", 0)
     local position = NormalizeIconPosition(DetailString(g, prefix, "IconPosition", "castbarIconPosition", "LEFT"))
     local frameInset = CastbarFrameInset(frame, g)
+    -- Shaped outlines extend out from the fill and need their own clearance.
+    local fillExtension = frame._msufRoundedCastbarActive ~= true and frameInset or 0
     local shape = Visuals.IconShape(g, prefix)
     local layoutKey = KeyPart(unit) .. "|" .. shape .. "|"
         .. BoolKey(icon ~= nil) .. "|"
@@ -549,6 +551,7 @@ local function ApplyIconLayout(frame, g, unit, prefix)
         .. KeyPart(y) .. "|"
         .. position .. "|"
         .. KeyPart(frameInset) .. "|"
+        .. KeyPart(fillExtension) .. "|"
         .. KeyPart(DetailString(g, prefix, "IconBorderStyle", nil, "NONE")) .. "|"
         .. KeyPart(DetailNum(g, prefix, "IconBorderThickness", nil, 0)) .. "|"
         .. KeyPart(g.castbarBorderR) .. "|"
@@ -603,8 +606,13 @@ local function ApplyIconLayout(frame, g, unit, prefix)
             rightInset = size + spacing
         end
     end
+    -- Extend the adjacent fill within the reserved slot. Keep the icon's original anchor.
     if leftInset + rightInset > barW - 8 then
         leftInset, rightInset = 0, 0
+    elseif leftInset > 0 then
+        leftInset = Clamp(leftInset + x - fillExtension, 0, leftInset)
+    elseif rightInset > 0 then
+        rightInset = Clamp(rightInset - x - fillExtension, 0, rightInset)
     end
     statusBar:ClearAllPoints()
     statusBar:SetPoint("TOPLEFT", frame, "TOPLEFT", leftInset + frameInset, -frameInset)
@@ -616,6 +624,12 @@ local function ApplyIconLayout(frame, g, unit, prefix)
         frame.backgroundBar:ClearAllPoints()
         frame.backgroundBar:SetAllPoints(statusBar)
     end
+end
+
+-- Rounded transitions can change the clearance beside an outside icon.
+function Visuals.RefreshIconLayout(frame)
+    local unit = frame._msufCastbarDetailLayoutUnit
+    if unit then ApplyIconLayout(frame, GeneralDB(), unit, PrefixForUnit(unit)) end
 end
 
 local function SetTextIfChanged(fontString, text)
@@ -692,6 +706,48 @@ local function ApproxTimeTextReserve(frame, g, prefix, statusW)
     return math.max(44, reserve)
 end
 
+local function TimeTextAnchor(g, unit, prefix)
+    local pool = POOL_SHOW_KEYS[unit] ~= nil
+    local x = DetailNum(g, prefix, "TimeOffsetX", not pool and "castbarPlayerTimeOffsetX" or nil, pool and 0 or -2)
+    local position = NormalizeTextPosition(DetailString(g, prefix, "TimePosition", nil, "RIGHT"), "RIGHT")
+    return position, pool and x - 2 or x
+end
+
+local function TextBand(position)
+    return (position == "ABOVE" or position == "BELOW") and position or "INSIDE"
+end
+
+local function SpellTextSpace(frame, g, unit, prefix, statusW, position, x)
+    local left, right = 0, statusW
+    if frame.timeText and ShowTimeForUnit(g, unit) then
+        local timePosition, timeX = TimeTextAnchor(g, unit, prefix)
+        if TextBand(position) == TextBand(timePosition) then
+            local timeW = RegionNumber(frame.timeText, "GetStringWidth", nil)
+            local reserve = math.max(timeW and timeW + 10 or 0, ApproxTimeTextReserve(frame, g, prefix, statusW))
+            if timePosition == "LEFT" then
+                left = Clamp(2 + timeX + reserve, 0, statusW - 1)
+            elseif timePosition == "RIGHT" then
+                right = Clamp(statusW + timeX - reserve, 1, statusW)
+            else
+                local timerLeft = Clamp(statusW / 2 + timeX - reserve / 2, 0, statusW)
+                local timerRight = Clamp(statusW / 2 + timeX + reserve / 2, 0, statusW)
+                local preferRight = position == "RIGHT" or (position ~= "LEFT" and statusW - timerRight > timerLeft)
+                if preferRight then left = math.min(statusW - 1, timerRight)
+                else right = math.max(1, timerLeft) end
+            end
+        end
+    end
+    if position == "LEFT" then
+        local edge = Clamp(left + 2 + x, left, right - 1)
+        return edge - 2, right - edge
+    elseif position == "RIGHT" then
+        local edge = Clamp(right + x, left + 1, right)
+        return edge - statusW, edge - left
+    end
+    local center = Clamp((left + right) / 2 + x, left + .5, right - .5)
+    return center - statusW / 2, 2 * math.min(center - left, right - center)
+end
+
 --- Spell text width is derived from remaining statusbar space after reserving
 --- time text. This prevents the two font strings from fighting over the same
 --- pixels when users increase font size.
@@ -720,42 +776,26 @@ local function ApplySpellTextLayout(frame, g, unit, prefix)
     local x = DetailNum(g, prefix, "TextOffsetX", nil, 0)
     local y = DetailNum(g, prefix, "TextOffsetY", nil, 0)
     local position = NormalizeTextPosition(DetailString(g, prefix, "SpellNamePosition", nil, "LEFT"), "LEFT")
-    AnchorFontString(fs, statusBar, position, x, y, JustifyForTextPosition(position))
 
-    local statusW = RegionNumber(statusBar, "GetWidth", nil) or RegionNumber(frame, "GetWidth", 250)
+    local statusW = math.max(1, RegionNumber(statusBar, "GetWidth", nil) or RegionNumber(frame, "GetWidth", 250))
     local maxWidth = DetailNum(g, prefix, "SpellNameMaxWidth", nil, 0)
     local truncate = NormalizeSpellNameTruncate(DetailString(g, prefix, "SpellNameTruncate", nil, "AUTO"))
     local shortening, shorteningMaxLen, shorteningReserved = GetSpellNameShorteningConfig(frame)
-    --- Returns the comfortable auto width plus the hard edge the spell text may
-    --- never cross. Both keep the time text's own pixels and the user's
-    --- "Reserved space"; only the fixed 8px edge padding separates them, so a
-    --- character budget that needs those last pixels can reclaim them without
-    --- eating either the timer or a configured gap.
-    local function AutoWidth()
-        local timeReserve = 0
-        -- Time text is always Shown() with alpha 0 when the user turns it off,
-        -- so its widget state cannot answer this - ask the profile instead, or
-        -- disabling the timer never gives its pixels back to the name.
-        if frame.timeText and ShowTimeForUnit(g, unit) then
-            local timeW = RegionNumber(frame.timeText, "GetStringWidth", nil)
-            timeReserve = timeW and math.max(44, timeW + 10) or ApproxTimeTextReserve(frame, g, prefix, statusW)
-        end
-        local reserved = shortening and (tonumber(shorteningReserved) or 0) or 0
-        local hardMax = math.max(20, statusW - timeReserve - reserved)
-        return math.max(20, hardMax - 8), hardMax
-    end
     local width, autoHardMax
     if truncate == "NONE" then
         width = math.max(statusW, 1000)
-    elseif truncate == "CLIP" then
-        if maxWidth and maxWidth > 0 then
-            width = maxWidth
-        else
-            width, autoHardMax = AutoWidth()
-        end
     else
-        width, autoHardMax = AutoWidth()
+        local room
+        x, room = SpellTextSpace(frame, g, unit, prefix, statusW, position, x)
+        local reserved = shortening and (tonumber(shorteningReserved) or 0) or 0
+        local hardMax = math.max(1, room - reserved)
+        if truncate == "CLIP" and maxWidth and maxWidth > 0 then
+            width = math.min(maxWidth, hardMax)
+        else
+            width, autoHardMax = math.max(math.min(20, hardMax), hardMax - 8), hardMax
+        end
     end
+    AnchorFontString(fs, statusBar, position, x, y, JustifyForTextPosition(position))
     if shortening then
         -- "Max name length" is a character budget, but restricted unit cast
         -- names can be secret in combat and therefore cannot legally pass
@@ -805,15 +845,8 @@ local function ApplyTimeTextLayout(frame, g, unit, prefix)
 
     if fs.SetMaxLines then fs:SetMaxLines(1) end
     if fs.SetWordWrap then fs:SetWordWrap(false) end
-    -- Boss and arena time offsets are stored relative to a -2 base, without
-    -- the player-offset fallback; the Unit preview and its drag handle
-    -- (bossBaseX) read and write them the same way.
-    local poolUnit = POOL_SHOW_KEYS[unit] ~= nil
-    local fallbackX = poolUnit and 0 or -2
-    local x = DetailNum(g, prefix, "TimeOffsetX", not poolUnit and "castbarPlayerTimeOffsetX" or nil, fallbackX)
-    local y = DetailNum(g, prefix, "TimeOffsetY", not poolUnit and "castbarPlayerTimeOffsetY" or nil, 0)
-    if poolUnit then x = -2 + (tonumber(x) or 0) end
-    local position = NormalizeTextPosition(DetailString(g, prefix, "TimePosition", nil, "RIGHT"), "RIGHT")
+    local position, x = TimeTextAnchor(g, unit, prefix)
+    local y = DetailNum(g, prefix, "TimeOffsetY", not POOL_SHOW_KEYS[unit] and "castbarPlayerTimeOffsetY" or nil, 0)
     AnchorFontString(fs, statusBar, position, x, y, JustifyForTextPosition(position))
     return fontReady
 end

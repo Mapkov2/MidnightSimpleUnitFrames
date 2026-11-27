@@ -313,6 +313,12 @@ local API = {
     GetNameplateSettings = function() return MSUF.NameplateSettings end,
     GetIconSkins = GetIconSkins,
     GetNameFormatter = GetNameFormatter,
+    TargetHealthAnchor = TargetHealthAnchor,
+    PartyCastAnchor = PartyCastAnchor,
+    SetPlayerSpellCastColors = SetPlayerSpellCastColors,
+    GetUnitFrameTooltipSetting = GetUnitFrameTooltipSetting,
+    SetUnitFrameTooltipSetting = SetUnitFrameTooltipSetting,
+    SetUnitFrameTooltipPanelStyler = function(styler) return MSUF.Tooltips.SetPanelStyler(styler) end,
     -- Optional v1 diagnostic shared by the slash command and Suite Dev Mode.
     GetTaintReport = function() return MSUF.TaintReport end,
     GetProfileWorkbench = function() return MSUF.ProfileWorkbench end,
