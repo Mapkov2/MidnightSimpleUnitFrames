@@ -68,10 +68,12 @@ end
 
 function Link.GetOverview()
     local current = API()
-    if current then return current.GetOverview() end
-    local suite = Suite()
-    local getOverview = suite and suite.GetOverview
-    if type(getOverview) == "function" then return getOverview() end
+    local getOverview = OptionalFunction(current and current.GetOverview)
+    if not getOverview then
+        local suite = Suite()
+        getOverview = OptionalFunction(suite and suite.GetOverview)
+    end
+    if getOverview then return getOverview() end
     return nil
 end
 

@@ -521,12 +521,14 @@ local function BuildWindowChrome(state)
         historyMode = "none", help = "Opens the next page from the menu page history.",
     })
     M.RefreshPageHistoryNav()
-    local sbProfile = StatusText("LEFT", status, "LEFT", 24, 15)
-    local sbEdit = StatusText("LEFT", sbProfile, "RIGHT", 16, 0)
-    local sbCombat = StatusText("LEFT", sbProfile, "RIGHT", 16, 0)
     local sbVersion = StatusText("RIGHT", status, "RIGHT", -16, 15, "RIGHT", 0.50)
+    local sbCombat = StatusText("RIGHT", sbVersion, "LEFT", -16, 0, "RIGHT")
+    local sbProfile = StatusText("LEFT", status, "LEFT", 24, 15)
+    sbProfile:SetPoint("RIGHT", sbCombat, "LEFT", -16, 0)
+    if sbProfile.SetMaxLines then sbProfile:SetMaxLines(1) end
+    local sbEdit = StatusText("LEFT", sbProfile, "RIGHT", 16, 0)
     local sbFeedback = StatusText("RIGHT", sbVersion, "LEFT", -16, 15, "RIGHT", 0)
-    sbFeedback:SetPoint("LEFT", sbCombat, "RIGHT", 16, 15)
+    sbFeedback:SetPoint("LEFT", status, "LEFT", 24, 30)
     status.profileText = sbProfile
     status.editText = sbEdit
     status.combatText = sbCombat
@@ -700,6 +702,7 @@ local function InstallWindowStatusRuntime(state)
     local sbCombat, sbVersion = status.combatText, status.versionText
     local RefreshToolbarPageReset = M.RefreshToolbarPageReset
     local RefreshSeeNewFeaturesBadge = M.RefreshSeeNewFeaturesBadge
+    local suiteVersionText
     function f:RefreshStatus()
         local profile = tostring(MSUF_ActiveProfile or "Default")
         local profileText = M.Format("Profile: %s", profile)
@@ -712,6 +715,18 @@ local function InstallWindowStatusRuntime(state)
         local version = GetAddonVersion()
         local versionText = type(version) == "string" and version ~= ""
             and (version:match("^%d") and ("v" .. version) or version) or ""
+        if suiteVersionText == nil then
+            -- The TOC version is fixed once the Suite starts. Avoid recounting its modules on status events.
+            local overview = M.GetSuiteOverview()
+            if overview then
+                local suiteVersion = overview.version
+                suiteVersionText = type(suiteVersion) == "string" and suiteVersion ~= ""
+                    and M.FormatSuiteTitle(overview) or ""
+            end
+        end
+        if suiteVersionText and suiteVersionText ~= "" then
+            versionText = versionText ~= "" and (versionText .. "  ·  " .. suiteVersionText) or suiteVersionText
+        end
         SetCachedText(status, "_msuf2VersionText", sbVersion, versionText)
         RefreshDashboardEditModeButton()
         RefreshToolbarPageReset()
