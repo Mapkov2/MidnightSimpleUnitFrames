@@ -638,7 +638,7 @@ local function BuildWindowToolbar(state)
         local badgeWidth = badge and badge.GetTextWidth and badge:GetTextWidth() or 0
         local badgeRoom = badgeWidth > 0 and (FEATURES_BADGE_GAP + badgeWidth) or 0
         -- Keep the hit area stable when the badge goes away on click.
-        toolbarFeatures:SetWidth(max(132, math.ceil(label:GetStringWidth() + 24 + badgeRoom)))
+        toolbarFeatures:SetWidth(max(132, T.MeasureButtonWidth(toolbarFeatures, 0) + badgeRoom))
         label:ClearAllPoints()
         label:SetPoint("CENTER", toolbarFeatures, "CENTER", unseen and -badgeRoom * 0.5 or 0, 0)
         if badge then
@@ -655,6 +655,7 @@ local function BuildWindowToolbar(state)
     local toolbarReset = T.Button(status, "Reset page", 88, 24)
     toolbarReset:SetPoint("RIGHT", toolbarFeatures, "LEFT", -12, 0)
     T.CenterButtonLabel(toolbarReset)
+    T.FitButtonWidth(toolbarReset, 88)
     M.AddTooltip(toolbarReset, "Reset page", function()
         local key = M.activeKey
         local scoped = key and M.BuildScopedPageResetWarning and M.BuildScopedPageResetWarning(key)

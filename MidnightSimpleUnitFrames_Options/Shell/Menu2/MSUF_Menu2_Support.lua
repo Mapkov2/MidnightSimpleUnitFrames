@@ -1227,7 +1227,7 @@ M.Noop = M.Noop or M.Fallbacks.Noop
 function M.OnOffBadge(enabled, onText, offText)
     return {
         text = enabled and (onText or "Shown") or (offText or "Hidden"),
-        kind = enabled and "ok" or "muted",
+        kind = enabled and "ok" or "disabled",
     }
 end
 function M.BadgeNumber(value)
