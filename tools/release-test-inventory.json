@@ -3027,6 +3027,31 @@
       ]
     },
     {
+      "test": "tools/tests/health_background_fill_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/health_background_fill_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "absolute"
+      ]
+    },
+    {
       "test": "tools/tests/pet_target_health_smoke.lua",
       "phase": "runtime",
       "clients": [
