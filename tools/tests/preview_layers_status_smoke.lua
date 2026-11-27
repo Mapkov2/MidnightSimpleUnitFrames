@@ -11,6 +11,13 @@ local mw = MenuWorld.Open(root, flavor, { page = 'uf_player', clientScriptBindin
         world.env.IsShiftKeyDown = function() return false end
         world.env.IsControlKeyDown = function() return false end
         world.env.GetCurrentKeyBoardFocus = function() return nil end
+        if arg[4] then
+            local load = world.LoadFile
+            function world:LoadFile(path, addon, ns)
+                if path:match('/MSUF_Menu2_Preview_Dock%.lua$') then path = arg[4] end
+                return load(self, path, addon, ns)
+            end
+        end
     end })
 local M, U = mw.M, mw.core.UFPreview
 local failures, checks = {}, 0
@@ -19,6 +26,47 @@ local function check(condition, label)
     if not condition then failures[#failures + 1] = label; print('FAIL ' .. label) end
 end
 local function settle() mw:RunTimers(20000); M.Theme.StopAllMenuAnimations() end
+local function gray(color) return color and color[1] == color[2] and color[2] == color[3] end
+local function exerciseDisabledPaint()
+    local H, T = M.PreviewHelpers, M.Theme
+    local parent = mw.env.CreateFrame('Frame', nil, mw.env.UIParent)
+    local owner = { layerAvailable = { clock = false }, layerVisibility = { clock = true } }
+    local opened = 0
+    local opts = H.LayerChipButtonOpts(M.Tr, T.colors, H.PreviewChromePalette(T), {
+        IsOn = function() return owner.layerVisibility.clock end,
+        OnEnter = function() end,
+        OnClick = function()
+            if not owner.layerAvailable.clock then opened = opened + 1 end
+        end,
+    })
+    local button = H.CreateLayerButton(parent, owner, { key = 'clock', label = 'Clock', color = { .2, .6, 1 } }, 1, 95, opts)
+    owner.layerButtons = { button }
+    local function checkGray(label)
+        check(gray(button.bg.vertexColor) and gray(button.bar.vertexColor) and gray(button.fs.textColor), label)
+    end
+    checkGray('disabled preview layer removes all accent colors even with a visible sample')
+    button:GetScript('OnEnter')(button)
+    H.RefreshSelectedLayerButtons(owner, { _previewLayerKey = 'clock' })
+    checkGray('hover on a disabled layer does not restore the accent')
+    button:Click('LeftButton')
+    check(opened == 1, 'disabled preview layer keeps its settings action')
+    owner.layerAvailable.clock, owner.layerVisibility.clock = true, false
+    button:Refresh(); settle()
+    checkGray('a preview-only hidden layer remains gray while hovered')
+    owner.layerVisibility.clock = true
+    button:Refresh(); settle()
+    check(not gray(button.bar.vertexColor), 'enabled preview layer restores its accent')
+    local action = T.Button(parent, 'Open settings', 120, 24)
+    action:SetActive(true)
+    action:SetEnabled(false)
+    check(gray(action._msuf2Label.textColor), 'disabled action uses the neutral label color')
+    local switch = M.Widgets.SwitchAt(parent, 'Enable', 16, -40, 100)
+    switch:SetChecked(true)
+    M.Widgets.SetControlEnabled(switch, false)
+    check(switch:GetChecked() and gray(switch._msuf2SwitchFill.vertexColor) and gray(switch._msuf2SwitchEdge.vertexColor),
+        'a disabled checked switch keeps its value and loses the accent')
+    check(M.OnOffBadge(false).kind == 'disabled' and M.OnOffBadge(true).kind == 'ok', 'off status uses the disabled badge style')
+end
 local function shown(region)
     if not region or region:IsShown() ~= true then return false end
     if region.GetAlpha and region:GetAlpha() <= 0 then return false end
@@ -127,6 +175,7 @@ local function exerciseLayers(box, buttons, visible, available, keyOf, refresh, 
 end
 settle()
 if mode == 'unit_layers' then
+    exerciseDisabledPaint()
     local box = unitSetup()
     U.SetStatusPreviewMode('all'); settle()
     exerciseLayers(box, box.layerButtons, box.layerVisibility, box.layerAvailable,

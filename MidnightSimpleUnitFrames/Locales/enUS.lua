@@ -7,6 +7,7 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("enUS")) or (MSUF.L or {})
+L["Hold Alt to place freely."] = "Hold Alt to place freely."
 L["%s / %s"] = "%s / %s"
 L["Outline settings"] = "Outline settings"
 L["Match tooltip border"] = "Match tooltip border"
