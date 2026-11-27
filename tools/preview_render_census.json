@@ -362,12 +362,12 @@
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalFonts.lua",
-          "source_sha256": "e39ea044deec22f807abf113a5e8ca0cd2ec559d18f17ee4f46b783cc3e55a50",
+          "source_sha256": "e51c79c040d364b018fdeb1ce251a91a11cb657ab300ee6c429466458d33445e",
           "review_note": "2026-11-17: independently reviewed searchIndexed metadata on the existing ephemeral gradient opener; renderer unchanged."
         },
         {
           "file": "Pages/MSUF_Menu2_UnitText.lua",
-          "source_sha256": "653e0aa954889ae2f985415d7ef965e8357ec6e0b30588d83cfc47d96cba9c47"
+          "source_sha256": "0924ffbaa6db975df13eeb30c662969f21fc56cdb6c43f51a223a054d6635d21"
         },
         {
           "file": "Pages/MSUF_Menu2_GroupBars.lua",
@@ -375,11 +375,11 @@
         },
         {
           "file": "Pages/MSUF_Menu2_UnitSectionShared.lua",
-          "source_sha256": "030b273d4b8a93d0ba7a144cb8277806c9a3241e9d00eadfc5dd0ab462d15f6a"
+          "source_sha256": "d38b8d3fba1391be612f89877f3ed7d497c9c091f2cc081414795c30f61643ac"
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",
-          "source_sha256": "6d8c1e029c2ad2247d7577f45ca5ed7afc9e69ce003203aecf529530ba56e4d4"
+          "source_sha256": "211636c1791b00ef8710557c62ef226e3b4326f6e5e5c99bd68a8c9b28f13b89"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Auras.lua",
@@ -387,7 +387,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Frame.lua",
-          "source_sha256": "d51b1e3cdeeca02106d5b82f6f26d2b11a084bff52389997d13fbcbb12ac6c33"
+          "source_sha256": "028330615b65c15dbd9b4a19f55d9d355045d293c3d6a7d9242e9e176b51dfb6"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Spells.lua",
@@ -419,7 +419,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Selection.lua",
-          "source_sha256": "da592d0e4a21ebb496728a293ec2c88452004f82de2628eb44923f1d81c0244d"
+          "source_sha256": "697fe41052e10db8a7582271e64658caf31e434b1e80936bed44cd929a5a8484"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Layers.lua",
@@ -431,19 +431,19 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Native.lua",
-          "source_sha256": "54ae90fa40b223b404724e70b99bd484b4c2421ecfb34ce3e5ec51c4d33bdc46"
+          "source_sha256": "a01b7f480a0e7e4e02743225b601003f37b67243425bddded34a6e7a227d2428"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleStorage.lua",
-          "source_sha256": "2f2e3b371f13b70d61d483431e308209cd4a04f2753bd09b7dcf7d1d04c7a4f5"
+          "source_sha256": "a622b1f4dff81aa75851e1e3f3de386456ecddcc81e1bf817e4e77a1d6f8c3b4"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleDrag.lua",
-          "source_sha256": "3ef18f817ba645a2a2479958b506c851fc47fe2787080835afa04151e7f20ed3"
+          "source_sha256": "f05a550e9627ed219b3fa306e3901c3d9689e8315c0ab4fb95c28da68815b074"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleView.lua",
-          "source_sha256": "32fedb418cf6f8619e5de4c30ab4ffd4a8e3aa261f9af14348efd04d14852770"
+          "source_sha256": "6a555f5d4fd0be62db104443c5a2c83acd80724373b8413ba836eca007f42a16"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Handles.lua",
@@ -489,7 +489,7 @@
           607
         ]
       ],
-      "source_sha256": "8a8967a86ea521cf35a63395e25ba7df53990bc16b2ab37398833f5782ee4fc8",
+      "source_sha256": "09a2cc941cca20d521ead218fa398d3e3c7cdbe6d79a182dc36f727e25a50763",
       "adapter_exclusions": [
         {
           "name": "WorkbenchRefresh",
@@ -546,15 +546,15 @@
       "support_sources": [
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Model.lua",
-          "source_sha256": "7c9877719b853a259bf1b295e7620488efc0d674f7f1a2ef5a5106b5689a03bb"
+          "source_sha256": "5a21969aa5cee7707b688606efdf9282a6e1964374eab36f902281fd50e395d4"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Castbar.lua",
-          "source_sha256": "cf0768bfe19494ed4119c6d45c180dca275287efcb2571b20cc72701f60799ac"
+          "source_sha256": "20f95b9780513ba61e933f96be8bc72022e268f9647a61c4cdfb91cb756ce2fa"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View.lua",
-          "source_sha256": "313dc5e378dadbbf886dc79b5c2ffaf550a7e454247407c75f7e0d14c5da8679"
+          "source_sha256": "fb64bc05e7e2bd7b94f0ee0c9e4a361b2593f072f37f2089566f04b091f1d192"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Specs.lua",
@@ -583,11 +583,11 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Preview_Samples.lua",
-          "source_sha256": "8bba53e418ef62e2190eb69c59533621e94fd677fb35ec348d2ade3205a78f12"
+          "source_sha256": "0dd3fe0f90a1f109942917ad99e7566b8871d1bcb8aea92bc50eaa587ed10c0c"
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_MockAuraPainter.lua",
-          "source_sha256": "d7b51452a25656ac9e5ea2ada0f659396ea6323a4fdb21b6c7edbad73ce59f30"
+          "source_sha256": "51202c8cd6c6f4aa64272d3b9cb536772461c00ce1a8829701f6d9f03b2972cd"
         },
         {
           "file": "MSUF_Menu2_PreviewContracts.lua",
@@ -607,7 +607,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Input.lua",
-          "source_sha256": "56aa1bbfb19fe208e17cbf9d15bb2c5b209014b78b9b7f28f27b95ee0e14fdcd"
+          "source_sha256": "da35c3ce925a97ba6d55e5214b23363b8cc5fff737bcddd042252e283cf45852"
         }
       ],
       "review_note": "2026-11-01: removed unused pre-scene colour/model graph; moved unchanged castbar composition to its existing owner; bound animation readers to the runtime namespace with forward-load handling. Historical render counts retained. 2026-11-01: target-name visibility getter shared with the footprint pass through the Castbar namespace. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged.",
@@ -698,7 +698,7 @@
           1934
         ]
       ],
-      "source_sha256": "82a16aba6a7894a18abc0eadbc31a2fe14ecec380919fa2d4d81b714b27e771b",
+      "source_sha256": "e2d06b7e7e1748680923c29350eb57334627cd9fe6e9296f48751200051fc477",
       "adapter_exclusions": [
         {
           "name": "CreateRoundedTexturePreview",
@@ -717,18 +717,19 @@
       "support_sources": [
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Textures.lua",
-          "source_sha256": "bebda175141e03c6b14a4c9628701c502ae4a47e8281fef84776f9b007eebbd1"
+          "source_sha256": "f8a39c4261528f4aade7b2b2ed7492752586a812ab318f55c1f672a3d1e3d3af",
+          "review_note": "2026-11-24: material samples still use NewRuntimeUnitSurface."
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Shapes.lua",
-          "source_sha256": "57770896699855e179f8453b297b42278305b68d9a05decda7c0f74c002c2e8e"
+          "source_sha256": "f0cf0f640bb1b38798e4c99b2e831c4e06813373fa54e69998f051734d37c26b"
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Highlights.lua",
-          "source_sha256": "f3ca8f420988f86629d34d8f38539da24c1a5025c69768904afc0a251b7bfaad"
+          "source_sha256": "04bb3705bf43586fbb48b3f24098703a8d77747f83c1e13293a6323fcf6e84f4"
         }
       ],
-      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned."
+      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-24: the shape sample still uses NewRuntimeUnitSurface; counts unchanged."
     },
     {
       "file": "Pages/MSUF_Menu2_AdvancedColors.lua",
@@ -845,7 +846,7 @@
           1115
         ]
       ],
-      "source_sha256": "468365b6502db7ee082e5f68cbe0f5b88a80123bc6fbf69f28372c40e2755bc6",
+      "source_sha256": "743fb4cc9880cfc2e6f3a6ec46913aae4496e5c4d27b16afe4c6bad08e7f2e75",
       "adapter_exclusions": [
         {
           "name": "PainterBuild.ResourcesStrip",
@@ -886,7 +887,7 @@
           800
         ]
       ],
-      "source_sha256": "002a88e9d9e9eca6e1ad15565c990e8aa847d2d14606252c280cb6c57a156ce4",
+      "source_sha256": "3b1127aaf297c40b669dc479a528eaeed204e6855e1b0879336e642bf91fe4fb",
       "adapter_exclusions": [
         {
           "name": "AddDropdownBarPreviewLane",
@@ -907,7 +908,8 @@
           "reason": "reviewed runtime adapter / editor chrome"
         }
       ],
-      "declaration_exclusions": []
+      "declaration_exclusions": [],
+      "review_note": "2026-11-24: bar preview lanes still use NewRuntimeUnitSurface; counts unchanged."
     }
   ],
   "before_physical": 2303,

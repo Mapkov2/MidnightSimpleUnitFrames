@@ -193,7 +193,7 @@ if flavor == "Mainline" or flavor == "Forever" then
     for _, widget in ipairs(plates.searchWidgets) do
         local record = widget._msuf2RuntimeControlRecord
         local id = record and record.controlId or ""
-        if id:match("name.shortening.format$") then format = widget end
+        if id:match("name.shortening.protected.format$") then format = widget end
         if id:match("name.shortening.max.length$") then length = widget end
         assert(not id:match("name.shortening.style$") and not id:match("name.shortening.no.ellipsis$"),
             "nameplates expose controls that require a readable name")

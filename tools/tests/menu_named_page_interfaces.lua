@@ -112,16 +112,13 @@ end
 -- Replayed both the positional owners at 13ac6bd6a and named owners with
 -- the current client graph: every row matches. Dropdown search metadata now
 -- retains semantic labels instead of the selected value and its stale anchor.
--- 2026-11-24: the portrait Render list gained "3D portrait"; nothing else moved.
--- 2026-11-24 (later): rebased on the current widget layer; the portrait cards
--- gained 3D rotation, background colour mode and background opacity (same
--- receipt counts, positions below them moved down).
+-- 7.0.5 adds 3D Render, rotation and portrait background settings.
 local expectedReceipts = {
-    Mainline = { 54, 1933807585 },
-    Vanilla = { 30, 2955415786 },
-    TBC = { 48, 951879892 },
-    Mists = { 54, 3647689667 },
-    Forever = { 48, 2117986231 },
+    Mainline = { 54, 3420032951 },
+    Vanilla = { 30, 479858721 },
+    TBC = { 48, 3959261312 },
+    Mists = { 54, 630543257 },
+    Forever = { 48, 2231166673 },
 }
 local M, builds, receipts = mw.M, 0, {}
 local function InSection(widget, entry)
@@ -278,11 +275,11 @@ if observe then print("GROUP_DRAWING " .. flavor .. " " .. #drawing .. " " .. st
 -- 12 repeated health/power SetValue calls are cached, and six bar colors pass
 -- RGB with the default alpha of 1. Warm passes no longer rewrite the
 -- creation-time status labels. Forever also binds its layer status handle.
--- 2026-11-24: rebased on the current widget layer, 28 fewer calls per client;
--- identical with and without the portrait background and rotation changes.
+-- Beta 3: six first-in-lane sample timers display the actual countdown
+-- to the preview expiry. Drawing order, counts and other arguments are unchanged.
 local drawingPins = {
-    Mainline = { 1783, 555157581 }, Vanilla = { 1819, 1954115645 }, TBC = { 1819, 1954115645 },
-    Mists = { 1807, 4232635110 }, Forever = { 1819, 2696171651 },
+    Mainline = { 1811, 3746005356 }, Vanilla = { 1847, 1429793116 }, TBC = { 1847, 1429793116 },
+    Mists = { 1835, 2674351124 }, Forever = { 1847, 3299883168 },
 }
 if not observe then
     local pin = assert(drawingPins[flavor], "missing positional drawing receipt")

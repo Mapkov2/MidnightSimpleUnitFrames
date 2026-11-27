@@ -1113,6 +1113,7 @@ function M.EnsureFixedPreviewExpansionRoom(expander, animate)
     return applied == true
 end
 ApplyMenuFrameScale = function(frame)
+    local previousScale = frame:GetScale()
     if not (frame and frame.SetScale) then return end
     local g = M.GetGeneralDB()
     local previousW = frame.GetWidth and frame:GetWidth() or WINDOW_W

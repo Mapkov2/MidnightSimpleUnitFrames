@@ -583,7 +583,7 @@ local function BuildNameplateNameShortening(ctx, b, fontScopeReason)
     end
     local function Refresh()
         local editable = CurrentFontScopeCanEdit()
-        SetControlEnabled(controls["name_shortening.format"], editable)
+        SetControlEnabled(controls["name_shortening.protected_format"], editable)
         SetControlEnabled(controls["name_shortening.max_length"], editable and Enabled())
     end
     local function Commit(enabled, length)
@@ -595,16 +595,19 @@ local function BuildNameplateNameShortening(ctx, b, fontScopeReason)
         Refresh()
     end
     controls = Schema.Build(ctx, names, {
-        { "flowToggle", "name_shortening.format", nil, { "Shorten protected names" },
+        { "flowToggle", "name_shortening.protected_format", nil, { "Shorten protected names" },
             get = Enabled, set = function(value) Commit(value, Length()) end,
             customSetReason = "Updates the prefix format and saves its effective length.",
-            meta = Meta("name_shortening.format"), domain = "global" },
+            meta = Meta("name_shortening.protected_format", "setting", {
+                settingKey = "nameplates.nameFormat",
+                setting = { keys = { "nameplates.nameFormat", "nameplates.shortenNameMaxChars", "nameplates.fontOverride" } },
+            }), domain = "global" },
         { "slider", "name_shortening.max_length", 6, { "Approx. name length", 4, 40, 1, 300 },
             get = Length, set = function(value) if Enabled() then Commit(true, value) end end,
             customSetReason = "Updates the prefix length for the nameplate scope.",
             meta = Meta("name_shortening.max_length", "setting", { step = 1, roundStep = true }), domain = "global" },
     }, ROW_OPTIONS)
-    local shorten, length = controls["name_shortening.format"], controls["name_shortening.max_length"]
+    local shorten, length = controls["name_shortening.protected_format"], controls["name_shortening.max_length"]
     M.TrackRefresh(ctx, Refresh)
     if fontScopeReason and W.SetControlsDisabledReason then
         W.SetControlsDisabledReason({ shorten }, fontScopeReason)

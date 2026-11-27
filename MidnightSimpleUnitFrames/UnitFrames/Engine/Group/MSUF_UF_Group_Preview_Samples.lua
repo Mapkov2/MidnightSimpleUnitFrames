@@ -11,6 +11,8 @@ local Layout = assert(GF.PreviewLayout, "Group preview requires PreviewLayout")
 local NormalizeKind = Layout.NormalizeKind
 local Animation = assert(MSUF.PreviewAnimation, "Group preview requires PreviewAnimation")
 local GetPreviewAnimationFrameState = Animation.FrameState
+local AuraPainter = MSUF.Require("MSUF_Auras3", "GroupFrames/Preview").MockAuraPainter
+local PREVIEW_REFLOW_EXPIRY = AuraPainter.PREVIEW_REFLOW_EXPIRY
 local UnitName = UnitName
 local issecretvalue = issecretvalue
 local RAID_CLASS_COLORS = RAID_CLASS_COLORS
@@ -389,6 +391,26 @@ local function SetPreviewClass(frame, class, sample)
   return classPinned
 end
 
+local function SetPreviewClass(frame, class, sample)
+  local classPinned = sample and sample.class and frame._msufPortraitSampleClass ~= class
+  if classPinned then frame._msufPortraitSampleClass = class end
+  if frame._msufGFPreviewClass ~= class then
+    frame._msufGFPreviewClass = class
+    if frame._msufBorderRuntimeClassColor then MSUF.UF.elements.Borders.RefreshClassColor(frame) end
+  end
+  return classPinned
+end
+
+local function PaintSampleAuras(frame, kind, index, scene, sample, animation)
+  if not GF.PreviewFrameAuras then return end
+  GF.PreviewFrameAuras(frame, kind, index, nil, nil, scene, sample)
+  -- Until the first expiry, the initial aura paint already has the correct layout.
+  local elapsed = animation and animation.elapsed
+  if elapsed and elapsed >= PREVIEW_REFLOW_EXPIRY and GF.AnimateUnitFrameAuras then
+    GF.AnimateUnitFrameAuras(frame, elapsed)
+  end
+end
+
 local function ApplyPreviewData(frame, slot, kind, scene)
   if InCombat() then return false end
   if not frame then return false end
@@ -529,12 +551,7 @@ local function ApplyPreviewData(frame, slot, kind, scene)
     frame.combatStateIndicatorIcon:Show()
   end
   if GF.PreviewSpellIndicators then GF.PreviewSpellIndicators(frame, kind, nil, nil, scene, sample) end
-  if GF.PreviewFrameAuras then
-    GF.PreviewFrameAuras(frame, kind, index, nil, nil, scene, sample)
-    if animState and GF.AnimateUnitFrameAuras then
-      GF.AnimateUnitFrameAuras(frame, animState.elapsed)
-    end
-  end
+  PaintSampleAuras(frame, kind, index, scene, sample, animState)
   frame:Show()
   return true
 end
