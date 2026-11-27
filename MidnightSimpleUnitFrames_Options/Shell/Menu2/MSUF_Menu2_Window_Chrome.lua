@@ -598,9 +598,10 @@ local function BuildWindowToolbar(state)
             return
         end
         local active = IsEditModeActive and IsEditModeActive()
-        MSUF.Require("MSUF_SetMSUFEditModeDirect", FILE)(not active)
+        MSUF.Require("MSUF_SetMSUFEditModeDirect", FILE)(not active, not active and M.ActiveEditUnitKey() or nil)
         RefreshDashboardEditModeButton()
         if f.RefreshStatus then f:RefreshStatus() end
+        if not active then M.ParkMenuForEditMode() end
     end
     local toolbarEdit = T.Button(status, "Edit Mode: Off", 152, 24)
     toolbarEdit:SetPoint("BOTTOMRIGHT", status, "BOTTOMRIGHT", -24, 12)

@@ -726,11 +726,12 @@ local function ToggleEditMode()
         RefreshDashboardFrameStatus()
         return
     end
-    MSUF.Require("MSUF_SetMSUFEditModeDirect", FILE)(not active)
+    MSUF.Require("MSUF_SetMSUFEditModeDirect", FILE)(not active, not active and M.ActiveEditUnitKey() or nil)
     RefreshMenuFramePrioritySafe()
     C_Timer.After(0, RefreshMenuFramePrioritySafe)
     RefreshDashboardEditModeButtonSafe()
     RefreshDashboardFrameStatus()
+    if not active then M.ParkMenuForEditMode() end
 end
 local function SetSliderValueSafe(slider, value)
     if not (slider and slider.SetValue) then return end
