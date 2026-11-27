@@ -239,6 +239,14 @@
       ]
     },
     {
+      "test": "tools/tests/group_raid_manager_visibility_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_group_color_independence_smoke.lua",
       "phase": "menu",
       "clients": [
