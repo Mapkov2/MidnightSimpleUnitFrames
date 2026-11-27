@@ -303,6 +303,53 @@ local function OpenUnitFrameSetup(freshOnly)
     return opened ~= false
 end
 
+local TOOLTIP_KEYS = {
+    unitTooltipProvider = { GAME = true, MSUF = true },
+    unitTooltipAnchor = { EXTERNAL = true, FIXED = true, CURSOR = true },
+    unitTooltipMode = { ALWAYS = true, OOC = true, MODIFIER = true, NEVER = true },
+    unitTooltipModifier = { ALT = true, CTRL = true, SHIFT = true },
+}
+
+local function GetUnitFrameTooltipSetting(key)
+    if MSUF.Util.IsSecret(key) or type(key) ~= "string" or not TOOLTIP_KEYS[key] then return end
+    return MSUF.Tooltips.GetGeneral()[key]
+end
+
+local function SetUnitFrameTooltipSetting(key, value)
+    if PlayerInCombat() or MSUF.Util.IsSecret(key) or MSUF.Util.IsSecret(value) then return false end
+    if type(key) ~= "string" or type(value) ~= "string" then return false end
+    local allowed = TOOLTIP_KEYS[key]
+    if not allowed or not allowed[value] then return false end
+    local tooltips = MSUF.Tooltips
+    local general = tooltips.GetGeneral()
+    general[key] = value
+    tooltips.Normalize(general)
+    tooltips.Refresh()
+    if key == "unitTooltipProvider" or key == "unitTooltipAnchor" then
+        local auras = MSUF.MSUF_Auras3
+        if auras and auras.RequestApply then auras.RequestApply("shared", "SUITE_UNIT_TOOLTIP") end
+    end
+    return true
+end
+
+local function PartyCastAnchor(unit)
+    if MSUF.Util.IsSecret(unit) or type(unit) ~= "string" or not unit:match("^party[1-4]$") then return end
+    local group = MSUF.GF
+    local frame = group and group.FrameForUnit and group.FrameForUnit(unit)
+    if frame and frame._msufGFKind == "party" then return frame end
+end
+
+local function SetPlayerSpellCastColors(text)
+    local player = MSUF.Castbars and MSUF.Castbars.Player
+    if player and player.SetSpellColors then return player.SetSpellColors(text) end
+    return false
+end
+
+local function TargetHealthAnchor()
+    local frame = MSUF.UF.GetFrame("target")
+    return frame and frame.Health
+end
+
 local API = {
     version = 1,
     OpenUnitFrameSetup = OpenUnitFrameSetup,

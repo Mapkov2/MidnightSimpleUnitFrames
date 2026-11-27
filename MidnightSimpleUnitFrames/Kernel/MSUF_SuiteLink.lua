@@ -246,6 +246,26 @@ function Link.HasNameplateKickReady()
     return false
 end
 
+-- Misc links to the Suite's Tooltips page when the Suite can open it.
+local function UnitFrameTooltipSettingsOpener()
+    local current = API()
+    local open = OptionalFunction(current and current.OpenUnitFrameTooltipSettings)
+    if not open then return nil end
+    local has = OptionalFunction(current.HasUnitFrameTooltipSettings)
+    if has and has() == true then return open end
+    return nil
+end
+
+function Link.HasUnitFrameTooltipSettings()
+    return UnitFrameTooltipSettingsOpener() ~= nil
+end
+
+function Link.OpenUnitFrameTooltipSettings()
+    local open = UnitFrameTooltipSettingsOpener()
+    if open then return open() end
+    return false
+end
+
 function Link.SkinAddOnEnabled()
     local current = API()
     if current then return current.IsSkinAddOnEnabled() == true end
