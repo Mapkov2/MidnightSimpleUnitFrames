@@ -1047,6 +1047,7 @@ local MSUF2_HELPER_ruRU = {
     ["classpower"] = "классовая власть",
     ["click casting"] = "нажмите кастинг",
     ["click through"] = "нажмите через",
+    ["Show timer in brackets"] = "Показывать таймер в квадратных скобках",
     ["Click-through (ALT to drag when unlocked)"] = "Переход по клику (ALT для перетаскивания при разблокировке)",
     ["clickcast"] = "кликкаст",
     ["clickthrough"] = "кликабельность",

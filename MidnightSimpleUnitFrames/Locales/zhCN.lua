@@ -1120,6 +1120,7 @@ local T = {
     ["Selected: (none)"]   = "已选择: (无)",
     ["Used by: Crosshair color"]   = "用于: 十字准星颜色",
     ["Timer position (offset)"] = "计时器位置 (偏移)",
+    ["Show timer in brackets"] = "在方括号内显示计时器",
     ["Click-through (ALT to drag when unlocked)"]   = "点击穿透 (解锁时ALT拖动)",
 
     ["Optional helper. Shows a 6s timer after leaving combat."] = "可选助手. 在离开战斗后显示6秒计时器.",

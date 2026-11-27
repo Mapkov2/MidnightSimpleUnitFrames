@@ -1398,6 +1398,7 @@ L["Show mana bar (dual resource)"] = "Show mana bar for dual-resource specializa
 L["Friendly NPC class colors on HP bars (Class Color mode only)"] = "Use class colors for friendly NPCs in Class Color mode"
 L["Color HP bar (Class Color mode only)"] = "Color HP bars in Class Color mode"
 L["Interrupt color (all castbars)"] = "Global interrupt color"
+L["Show timer in brackets"] = "Show timer in brackets"
 L["Click-through (ALT to drag when unlocked)"] = "Click through · Alt-drag when unlocked"
 L["Timer position (offset)"] = "Timer offset"
 L["Duration (s)"] = "Duration (seconds)"

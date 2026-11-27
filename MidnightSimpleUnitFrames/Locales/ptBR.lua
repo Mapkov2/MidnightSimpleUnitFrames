@@ -925,6 +925,7 @@ local MSUF2_HELPER_ptBR = {
     ["classpower"] = "poder de classe",
     ["click casting"] = "clique em fundição",
     ["click through"] = "clique",
+    ["Show timer in brackets"] = "Mostrar o cronômetro entre colchetes",
     ["Click-through (ALT to drag when unlocked)"] = "Clique (ALT para arrastar quando desbloqueado)",
     ["clickcast"] = "cliques",
     ["clickthrough"] = "cliques",

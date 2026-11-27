@@ -720,6 +720,7 @@ local T = {
     ["Selected: (none)"] = "Sélectionné : (aucun)",
     ["Used by: Crosshair color"] = "Utilisé par : Couleur du réticule",
     ["Timer position (offset)"] = "Position de la minuterie (décalage)",
+    ["Show timer in brackets"] = "Afficher le chrono entre crochets",
     ["Click-through (ALT to drag when unlocked)"] = "Cliquer au travers (ALT pour glisser si déverrouillé)",
     ["Optional helper. Shows a 6s timer after leaving combat."] = "Aide optionnelle. Affiche un compteur de 6s après la sortie de combat.",
     ["Combat crosshair"] = "Réticule de combat",

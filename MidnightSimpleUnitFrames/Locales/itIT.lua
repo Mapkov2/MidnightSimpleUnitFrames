@@ -920,6 +920,7 @@ local MSUF2_HELPER_itIT = {
     ["classpower"] = "potere di classe",
     ["click casting"] = "lancio assegnato al clic",
     ["click through"] = "fare clic",
+    ["Show timer in brackets"] = "Mostra il timer tra parentesi quadre",
     ["Click-through (ALT to drag when unlocked)"] = "Click-through (ALT per trascinare quando sbloccato)",
     ["clickcast"] = "clickcast",
     ["clickthrough"] = "clic",

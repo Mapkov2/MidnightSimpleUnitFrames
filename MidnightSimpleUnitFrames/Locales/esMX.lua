@@ -1164,6 +1164,7 @@ local MSUF2_HELPER_esMX = {
     ["classpower"] = "poder de clase",
     ["click casting"] = "lanzamiento con clic",
     ["click through"] = "ignorar clics",
+    ["Show timer in brackets"] = "Mostrar el temporizador entre corchetes",
     ["Click-through (ALT to drag when unlocked)"] = "Ignorar clics (ALT para arrastrar cuando esté desbloqueado)",
     ["clickcast"] = "lanzamiento con clic",
     ["clickthrough"] = "ignorar clics",

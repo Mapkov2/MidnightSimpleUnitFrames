@@ -2979,6 +2979,7 @@ L["Show mana bar (dual resource)"] = "Manaleiste für Spezialisierungen mit zwei
 L["Friendly NPC class colors on HP bars (Class Color mode only)"] = "Klassenfarben für freundliche NPCs im Klassenfarbenmodus verwenden"
 L["Color HP bar (Class Color mode only)"] = "HP-Leisten im Klassenfarbenmodus färben"
 L["Interrupt color (all castbars)"] = "Globale Unterbrechungsfarbe"
+L["Show timer in brackets"] = "Timer in eckigen Klammern anzeigen"
 L["Click-through (ALT to drag when unlocked)"] = "Durchklicken · Alt-Ziehen im entsperrten Zustand"
 L["Timer position (offset)"] = "Timer-Versatz"
 L["Duration (s)"] = "Dauer (Sekunden)"

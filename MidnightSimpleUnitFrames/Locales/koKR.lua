@@ -979,6 +979,7 @@ local MSUF2_HELPER_koKR = {
     ["classpower"] = "계급 권력",
     ["click casting"] = "클릭 캐스팅",
     ["click through"] = "클릭연결",
+    ["Show timer in brackets"] = "타이머를 대괄호로 표시",
     ["Click-through (ALT to drag when unlocked)"] = "클릭연결(잠금 해제 시 Alt 키로 드래그)",
     ["clickcast"] = "클릭캐스트",
     ["clickthrough"] = "클릭연결",

@@ -1029,6 +1029,7 @@ local MSUF2_HELPER_zhTW = {
     ["classpower"] = "職業資源",
     ["click casting"] = "點擊施法",
     ["click through"] = "點擊穿透",
+    ["Show timer in brackets"] = "在方括號內顯示計時器",
     ["Click-through (ALT to drag when unlocked)"] = "點擊穿透（解鎖時按 ALT 拖曳）",
     ["clickcast"] = "點擊施法",
     ["clickthrough"] = "點擊穿透",
