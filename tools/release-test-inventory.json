@@ -400,6 +400,21 @@
       ]
     },
     {
+      "test": "tools/tests/frame_outline_class_color_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_colors_preview_regressions_smoke.lua",
       "phase": "menu",
       "clients": [

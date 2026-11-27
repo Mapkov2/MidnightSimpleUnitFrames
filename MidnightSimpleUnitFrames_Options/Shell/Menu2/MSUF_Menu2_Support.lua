@@ -608,6 +608,7 @@ local COMMON_FALLBACKS = {
 }
 M.Fallbacks = M.Fallbacks or COMMON_FALLBACKS
 function M.SetMenuStateValue(field, value)
+    local previous = M[field]
     local result
     if type(M.PersistMenuStateValue) == "function" then
         result = M.PersistMenuStateValue(field, value)
@@ -618,6 +619,7 @@ function M.SetMenuStateValue(field, value)
     if (field == "gfScope" or field == "auraScope") and type(M.RefreshLayerOverviewContext) == "function" then
         M.RefreshLayerOverviewContext()
     end
+    if previous ~= M[field] and M.CloseOutlineOverview then M.CloseOutlineOverview() end
     return result
 end
 -- The slot key prefix is resolved inline in both lookups: text-handle drags and
