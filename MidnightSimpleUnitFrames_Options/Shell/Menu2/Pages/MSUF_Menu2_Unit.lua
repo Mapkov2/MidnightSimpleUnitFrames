@@ -342,7 +342,7 @@ local SEPARATORS = VTR [[
 ~=~
 :=:
 ]]
-local PORTRAIT_RENDER = VTP "2D=2D portrait|CLASS=Class portrait"
+local PORTRAIT_RENDER = VTP "2D=2D portrait|3D=3D portrait|CLASS=Class portrait"
 local PORTRAIT_SHAPES = VTP "SQUARE=Square|CIRCLE=Circle|ROUNDED=Rounded|DIAMOND=Diamond|BLIZZARD=Blizzard ring"
 local PORTRAIT_BORDERS = VTP "NONE=No border|SOLID=Solid|CLASS_COLOR=Class color|REACTION=Reaction color|CUSTOM=Custom color"
 local function GetConf(unit)
@@ -374,9 +374,10 @@ local COPY_PORTRAIT_FIELDS = WL [[
     portraitMode portraitRender portraitClassStyle portraitCastSpellIcon portraitClickable portraitBlizzardElite
     portraitBlizzardCorner portraitBlizzardDirection portraitBlizzardStandaloneRing portraitShape
     portraitSizeMode portraitSizeOverride portraitWidth portraitHeight portraitOffsetX portraitOffsetY
-    portraitZoom portraitPanX portraitPanY portraitPlacement portraitDetachedPoint portraitDetachedTo
+    portraitZoom portraitPanX portraitPanY portraitModelRotation portraitPlacement portraitDetachedPoint portraitDetachedTo
     portraitOverlayAlign portraitLevelOffset portraitAlpha portraitBorderStyle portraitEdgeSoftness
-    portraitBorderArt portraitBorderDirection portraitBorderThickness portraitBgEnabled portraitFillBorder
+    portraitBorderArt portraitBorderDirection portraitBorderThickness portraitBgEnabled portraitBgColorMode
+    portraitBgAlpha portraitFillBorder
     portraitDecoOverride portraitFlip portraitInnerShadow portraitDragonArtwork portraitDragonScale
     portraitDragonX portraitDragonY portraitDragonFlip portraitDragonInInstances portraitDragonLayer
     portraitDragonLevel]]
@@ -436,7 +437,8 @@ local COPY_STATUSICON_FIELDS = M.CopyFieldsFromSpecs(STATUS_CONTROLS,
 local COPY_FRAME_BASIC_FIELDS = WL [[
     enabled showName showHP showPower reverseFillBars verticalFillBars smoothFill chunkedFill healthColorMode frameBarShape slantedBarDirection
     hlOverride barTexture barBackgroundTexture barBgTexture
-    barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineColorR barOutlineColorG barOutlineColorB barOutlineColorA
+    barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor
+    barOutlineColorR barOutlineColorG barOutlineColorB barOutlineColorA
     highlightBorderThickness hlAggroSize aggroOutlineMode dispelOutlineMode purgeOutlineMode dispelBorderTrigger dispelBorderShowOn
     unitDispelOverlayEnabled unitDispelOverlayStyle unitDispelOverlayOnHealth unitDispelOverlayAlpha unitDispelOverlayTrigger
     unitDispelSymbolEnabled unitDispelSymbolStyle unitDispelSymbolMode unitDispelSymbolTrigger
@@ -1255,10 +1257,33 @@ function UnitPage.ReadText(unit, key, default)
     if g[key] ~= nil then return g[key] end
     return default
 end
+local DIRECT_NAME_POINTS = {
+    TOPLEFT = "TOPLEFT", TOP = "TOP", TOPRIGHT = "TOPRIGHT",
+    FRAMELEFT = "LEFT", FRAMECENTER = "CENTER", FRAMERIGHT = "RIGHT",
+}
+local NAME_ANCHORS_FROM_DIRECT = {}
+for anchor, point in pairs(DIRECT_NAME_POINTS) do NAME_ANCHORS_FROM_DIRECT[point] = anchor end
+
+function UnitPage.ReadNameAnchor(unit)
+    local conf = GetConf(unit)
+    if conf.directTextLayout == true then
+        local point = type(conf.directNamePoint) == "string" and conf.directNamePoint:upper() or "CENTER"
+        local anchor = NAME_ANCHORS_FROM_DIRECT[point]
+        if anchor then return anchor end
+    end
+    return UnitPage.ReadText(unit, "nameTextAnchor", "TOPLEFT")
+end
+
 function UnitPage.SetText(unit, key, value, reason)
     local conf = GetConf(unit)
-    if conf[key] == value then return end
+    local directPoint = key == "nameTextAnchor" and conf.directTextLayout == true and DIRECT_NAME_POINTS[value]
+    local directChanged = directPoint and (conf.directNamePoint ~= directPoint or conf.directNameRelativePoint ~= directPoint)
+    if conf[key] == value and not directChanged then return end
     conf[key] = value
+    if directChanged then
+        conf.directNamePoint = directPoint
+        conf.directNameRelativePoint = directPoint
+    end
     conf.hpPowerTextOverride = nil
     M.RequestUnitDomains(unit, reason or "MSUF2_TEXT", { text = true, preview = true })
 end

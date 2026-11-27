@@ -7779,6 +7779,7 @@ L["Fade castbars in and out"] = "Apparition et disparition progressives des barr
 L["Latency zone color"] = "Couleur de la zone de latence"
 L["Rank 4"] = "Rang 4"
 L["Disabled while Reduce menu motion is enabled."] = "Désactivé lorsque la réduction des animations du menu est activée."
+L["Animate new icons"] = "Animer les nouvelles icônes"
 L["Fade in when shown"] = "Apparition progressive à l’affichage"
 L["Edit positions"] = "Modifier les positions"
 L["Continue to keep your current positions."] = "Cliquez sur Continuer pour garder vos positions actuelles."

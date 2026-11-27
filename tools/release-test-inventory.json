@@ -780,6 +780,10 @@
       "phase": "runtime"
     },
     {
+      "test": "tools/tests/aura_externals_appearance_smoke.lua",
+      "phase": "runtime"
+    },
+    {
       "test": "tools/tests/forever_weakened_soul_spell_icons_smoke.lua",
       "phase": "runtime",
       "clients": [
