@@ -112,12 +112,16 @@ end
 -- Replayed both the positional owners at 13ac6bd6a and named owners with
 -- the current client graph: every row matches. Dropdown search metadata now
 -- retains semantic labels instead of the selected value and its stale anchor.
+-- 2026-11-24: the portrait Render list gained "3D portrait"; nothing else moved.
+-- 2026-11-24 (later): rebased on the current widget layer; the portrait cards
+-- gained 3D rotation, background colour mode and background opacity (same
+-- receipt counts, positions below them moved down).
 local expectedReceipts = {
-    Mainline = { 54, 2360905105 },
-    Vanilla = { 30, 3256422159 },
-    TBC = { 48, 154764997 },
-    Mists = { 54, 1889948019 },
-    Forever = { 48, 1126950026 },
+    Mainline = { 54, 1933807585 },
+    Vanilla = { 30, 2955415786 },
+    TBC = { 48, 951879892 },
+    Mists = { 54, 3647689667 },
+    Forever = { 48, 2117986231 },
 }
 local M, builds, receipts = mw.M, 0, {}
 local function InSection(widget, entry)
@@ -274,9 +278,11 @@ if observe then print("GROUP_DRAWING " .. flavor .. " " .. #drawing .. " " .. st
 -- 12 repeated health/power SetValue calls are cached, and six bar colors pass
 -- RGB with the default alpha of 1. Warm passes no longer rewrite the
 -- creation-time status labels. Forever also binds its layer status handle.
+-- 2026-11-24: rebased on the current widget layer, 28 fewer calls per client;
+-- identical with and without the portrait background and rotation changes.
 local drawingPins = {
-    Mainline = { 1811, 3044966710 }, Vanilla = { 1847, 3246844198 }, TBC = { 1847, 3246844198 },
-    Mists = { 1835, 3672595422 }, Forever = { 1847, 3076733034 },
+    Mainline = { 1783, 555157581 }, Vanilla = { 1819, 1954115645 }, TBC = { 1819, 1954115645 },
+    Mists = { 1807, 4232635110 }, Forever = { 1819, 2696171651 },
 }
 if not observe then
     local pin = assert(drawingPins[flavor], "missing positional drawing receipt")

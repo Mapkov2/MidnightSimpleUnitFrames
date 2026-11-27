@@ -49,6 +49,11 @@ local PORTRAIT_CAST_EVENTS = {
   "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
   "UNIT_SPELLCAST_EMPOWER_START", "UNIT_SPELLCAST_EMPOWER_STOP",
 }
+local PORTRAIT_CAST_EVENT = (function()
+  local set = {}
+  for i = 1, #PORTRAIT_CAST_EVENTS do set[PORTRAIT_CAST_EVENTS[i]] = true end
+  return set
+end)()
 local function WithPortraitCastEvents(events)
   local combined = {}
   for i = 1, #events do combined[#combined + 1] = events[i] end
@@ -207,6 +212,8 @@ local issecretvalue = issecretvalue
 
 local Portrait = {}
 local Details = MSUF.PortraitDetails
+-- Optional 3D render (MSUF_UF_PortraitModel.lua); without it "3D" draws as 2D.
+local Model = MSUF.PortraitModel
 local ApplyUnitPortrait
 local ApplyClassPortrait
 local UpdateCastPortrait
@@ -609,6 +616,33 @@ local function PortraitMouseLeave(button)
   if callback then callback(button._msufUnitFrameOwner) end
 end
 
+-- Group visuals and their secure click targets use the same anchor recipe.
+-- Anchoring the button to the holder would protect a recycled portrait's Show.
+local function SetPortraitBounds(region, anchor, point, relPoint, x, y, width, height, locked)
+  -- FULL overlay derives its size from its two anchors.
+  local resize = point ~= "FULL" and (region._msufWidth ~= width or region._msufHeight ~= height)
+  local reanchor = region._msufPoint ~= point or region._msufRelPoint ~= relPoint
+    or region._msufX ~= x or region._msufY ~= y or region._msufAnchor ~= anchor
+  if locked and (resize or reanchor) then return false end
+  if resize then
+    region:SetSize(width, height)
+    region._msufWidth, region._msufHeight = width, height
+  end
+  if reanchor then
+    region:ClearAllPoints()
+    if point == "FULL" then
+      region:SetPoint("TOPLEFT", anchor, "TOPLEFT", x, -y)
+      region:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -x, y)
+      region._msufWidth, region._msufHeight = nil, nil
+    else
+      region:SetPoint(point, anchor, relPoint, x, y)
+    end
+    region._msufPoint, region._msufRelPoint = point, relPoint
+    region._msufX, region._msufY, region._msufAnchor = x, y, anchor
+  end
+  return true
+end
+
 local pendingPortraitClicks = setmetatable({}, { __mode = "k" })
 local portraitClickReplay
 local function ApplyPortraitClickTarget(frame, p)
@@ -630,11 +664,18 @@ local function ApplyPortraitClickTarget(frame, p)
     portraitClickReplay:RegisterEvent("PLAYER_REGEN_ENABLED")
     return
   end
-  local button = frame.MSUFPortraitClickTarget
-  local enabled = p and p.enabled == true and p.clickable == true
-    and frame._msufGFIsPreviewFrame ~= true
+  local button, holder = frame.MSUFPortraitClickTarget, frame.MSUFPortraitHolder
+  local group = frame._msufIsGroupFrame
+  local enabled = p and p.enabled == true and p.clickable == true and holder
+    and (not group or holder._msufPoint) and frame._msufGFIsPreviewFrame ~= true
   if not enabled then
-    if button then button:Hide() end
+    if button then
+      button:Hide()
+      if button._msufAnchor then
+        button:ClearAllPoints()
+        button._msufAnchor = nil
+      end
+    end
     pendingPortraitClicks[frame] = nil
     return
   end
@@ -645,7 +686,7 @@ local function ApplyPortraitClickTarget(frame, p)
     button:SetAttribute("useparent-unit", true)
     button:RegisterForClicks("AnyUp")
     button:EnableMouse(true)
-    button:SetAllPoints(frame.MSUFPortraitHolder)
+    if not group then button:SetAllPoints(holder) end
     local hoverOwner = frame._msufIsGroupFrame and MSUF.GF or UF
     button._msufPortraitEnter = hoverOwner and hoverOwner.PortraitMouseEnter
     button._msufPortraitLeave = hoverOwner and hoverOwner.PortraitMouseLeave
@@ -661,7 +702,11 @@ local function ApplyPortraitClickTarget(frame, p)
   elseif clickOwner and clickOwner.RegisterClickCastFrame then
     clickOwner.RegisterClickCastFrame(button)
   end
-  button:SetFrameLevel(frame.MSUFPortraitHolder:GetFrameLevel() + 1)
+  if group then
+    SetPortraitBounds(button, holder._msufAnchor, holder._msufPoint, holder._msufRelPoint,
+      holder._msufX, holder._msufY, holder._msufWidth, holder._msufHeight)
+  end
+  button:SetFrameLevel(holder:GetFrameLevel() + 1)
   button:Show()
   pendingPortraitClicks[frame] = nil
 end
@@ -831,28 +876,31 @@ local function LayoutPortrait(frame, p)
     holder._msufHolderAlpha = alpha
   end
 
-  -- FULL overlay derives its size from the two anchors, so skip SetSize there.
-  if point ~= "FULL" and (holder._msufWidth ~= width or holder._msufHeight ~= height) then
-    holder:SetSize(width, height)
-    holder._msufWidth, holder._msufHeight = width, height
-  end
-  if holder._msufPoint ~= point or holder._msufRelPoint ~= relPoint
-    or holder._msufX ~= x or holder._msufY ~= y or holder._msufAnchor ~= anchor then
-    holder:ClearAllPoints()
-    if point == "FULL" then
-      holder:SetPoint("TOPLEFT", anchor, "TOPLEFT", x, -y)
-      holder:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -x, y)
-      holder._msufWidth, holder._msufHeight = nil, nil
-    else
-      holder:SetPoint(point, anchor, relPoint, x, y)
-    end
-    holder._msufPoint, holder._msufRelPoint = point, relPoint
-    holder._msufX, holder._msufY, holder._msufAnchor = x, y, anchor
+  -- An armed group hit target cannot move during combat. Keep the art aligned
+  -- with it and let the normal group refresh apply the current spec on regen.
+  local button = frame._msufGFKind and frame.MSUFPortraitClickTarget
+  local locked = button and button._msufAnchor and InCombatLockdown()
+  if not SetPortraitBounds(holder, anchor, point, relPoint, x, y, width, height, locked) then
+    MSUF.GF.DeferGroupRuntime("refresh", frame._msufGFKind, MSUF.GF.DIRTY_GEOMETRY)
+    return
   end
   CachePortraitLayoutExtents(holder, anchor, frame, point, p, width, height, x, y)
   if UF.Shared and UF.Shared.LayoutPortraitImage then
     UF.Shared.LayoutPortraitImage(frame.portrait, holder, p and p.render ~= "CLASS" and p or nil,
       holder._msufLayoutWidth or width, holder._msufLayoutHeight or height)
+  end
+  if Model and holder.model3D then
+    local modelWidth, modelHeight = holder._msufLayoutWidth or width, holder._msufLayoutHeight or height
+    if point == "FULL" and holder._msufLayoutWidth == nil then
+      -- A fill-the-bar portrait takes its size from the bar; read it here once
+      -- so the model inset and pan use the real extent, not the size slider.
+      local barWidth = anchor and anchor.GetWidth and tonumber(anchor:GetWidth()) or 0
+      local barHeight = anchor and anchor.GetHeight and tonumber(anchor:GetHeight()) or 0
+      if barWidth > 2 * x then modelWidth = barWidth - (2 * x) end
+      if barHeight > 2 * y then modelHeight = barHeight - (2 * y) end
+    end
+    holder._msufModelWidth, holder._msufModelHeight = modelWidth, modelHeight
+    Model.Layout(holder, p, modelWidth, modelHeight)
   end
 end
 
@@ -976,6 +1024,55 @@ local function BindUnitPortraitTexture(texture, unit, p)
   SetTexCoordCached(texture, Get2DPortraitTexCoords(p))
 end
 
+-- 3D render helpers; one table keeps the main chunk under its local budget.
+local ModelPath = {}
+
+-- The base image hides under an active cast icon and for the invisible anchor.
+function ModelPath.ImageVisible(frame)
+  return frame._msufPortraitCastIconActive ~= true and frame._msufPortraitPositionAnchorOnly ~= true
+end
+
+--- Hands the portrait back from the 3D model to the 2D image. The texture
+--- still holds whatever it showed before the model took over, so its key is
+--- cleared and the next 2D bind resolves the native portrait again.
+function ModelPath.Drop(frame)
+  if frame._msufPortraitModelActive ~= true then return false end
+  frame._msufPortraitModelActive = nil
+  if Model then Model.Hide(frame.MSUFPortraitHolder) end
+  local texture = frame.portrait
+  if texture then
+    texture._msufPortraitKey = nil
+    texture._msufPortraitGUID = nil
+    SetShown(texture, ModelPath.ImageVisible(frame))
+  end
+  return true
+end
+
+--- 3D half of ApplyUnitPortrait; false (instanced combat only) keeps the 2D
+--- path. A visible frame without its unit is either a preview (Edit Mode,
+--- boss/arena test), where the player model stands in, or a live frame about to
+--- be hidden by its unit watch, which simply keeps the model it shows.
+function ModelPath.Apply(texture, unit, frame, p, force, guid, exists)
+  local holder = frame.MSUFPortraitHolder
+  if not (holder and unit) then return false end
+  if exists == nil then exists = UnitExistsPlain(unit) end
+  local bindUnit = unit
+  if not exists then
+    if frame._msufPortraitModelActive == true and holder.model3D and holder.model3D._msufUnit ~= nil then
+      SetShown(texture, false)
+      return true
+    end
+    bindUnit, guid = "player", nil
+  end
+  if not Model.Bind(frame, holder, bindUnit, p, guid, force, ModelPath.ImageVisible(frame),
+    portraitUnitGeneration[bindUnit]) then
+    return false
+  end
+  frame._msufPortraitModelActive = true
+  SetShown(texture, false)
+  return true
+end
+
 ApplyUnitPortrait = function(texture, unit, frame, p, force,
     keyPrepared, preparedKey, preparedGuid, preparedExists)
   if frame then
@@ -983,6 +1080,21 @@ ApplyUnitPortrait = function(texture, unit, frame, p, force,
     frame._msufPortraitAppliedRevision = frame._msufPortraitModelRevision
   end
   ClearClassPortraitCache(texture)
+  local key, guid, exists
+  if keyPrepared == true then
+    key, guid, exists = preparedKey, preparedGuid, preparedExists
+  end
+  if Model and frame and p and p.render == "3D" then
+    if ModelPath.Apply(texture, unit, frame, p, force, guid, exists) then
+      -- The prepared key lets the next unchanged identity event stop early.
+      texture._msufPortraitKey = key
+      texture._msufPortraitGUID = nil
+      return
+    end
+  end
+  if frame and ModelPath.Drop(frame) then
+    force = true
+  end
   if BossPreviewActive(unit, frame) then
     SetTextureCached(texture, BOSS_PREVIEW_PORTRAIT)
     SetTexCoordCached(texture, Get2DPortraitTexCoords(p))
@@ -990,10 +1102,7 @@ ApplyUnitPortrait = function(texture, unit, frame, p, force,
     texture._msufPortraitKey = "BOSS_PREVIEW|" .. PortraitKeyPart(unit)
     return
   end
-  local key, guid, exists
-  if keyPrepared == true then
-    key, guid, exists = preparedKey, preparedGuid, preparedExists
-  else
+  if keyPrepared ~= true then
     if unit then
       guid = UnitGUID(unit)
       if issecretvalue(guid) == true then
@@ -1064,6 +1173,10 @@ local function ApplyCastPortraitIcon(frame, icon)
   SetTexCoordCached(texture, 0.08, 0.92, 0.08, 0.92)
   SetVertexColorCached(texture, 1, 1, 1, 1)
   SetShown(frame.portrait, false)
+  -- The model is a child frame and would draw over this holder texture.
+  if Model and frame._msufPortraitModelActive == true then
+    Model.SetVisible(frame.MSUFPortraitHolder, false)
+  end
   -- The native defensive AuraButton lives on the next absolute frame level.
   -- Keep normal cast state independent underneath it; Blizzard's secret
   -- button visibility reveals this texture automatically when no defensive is
@@ -1083,7 +1196,12 @@ local function RestoreCastPortraitIcon(frame, forceHideIcon)
   frame._msufPortraitCastIconActive = nil
   if active then
     SetShown(texture, false)
-    SetShown(frame.portrait, frame._msufPortraitPositionAnchorOnly ~= true)
+    local imageVisible = frame._msufPortraitPositionAnchorOnly ~= true
+    if Model and frame._msufPortraitModelActive == true then
+      Model.SetVisible(frame.MSUFPortraitHolder, imageVisible)
+      imageVisible = false
+    end
+    SetShown(frame.portrait, imageVisible)
   elseif forceHideIcon == true and texture then
     -- The active flag and the cached shown state can both go stale when the
     -- option is switched off while a cast overlay is up (deferred applies,
@@ -1199,12 +1317,20 @@ local function EnsurePortraitRing(holder)
   return ring
 end
 
-local function LayoutPortraitRing(holder, shape, thick, r, g, b, a)
+local function LayoutPortraitRing(holder, shape, thick, r, g, b, a, p)
   local ring = EnsurePortraitRing(holder)
   if not ring then
     return
   end
-  local key = shape .. "|" .. thick
+  -- A 3D portrait cuts its shape out of the ring (MSUF_UF_PortraitModel.lua).
+  local holeTexture = Model and p and p.render == "3D" and Model.RingHoleTexture(shape) or nil
+  local holeWidth, holeHeight = 0, 0
+  if holeTexture then
+    -- LayoutPortrait already resolved the model extents (including fill-the-bar).
+    holeWidth = tonumber(holder._msufModelWidth) or tonumber(holder._msufLayoutWidth) or tonumber(p.width) or tonumber(p.size) or 36
+    holeHeight = tonumber(holder._msufModelHeight) or tonumber(holder._msufLayoutHeight) or tonumber(p.height) or tonumber(p.size) or 36
+  end
+  local key = shape .. "|" .. thick .. (holeTexture and ("|" .. holeWidth .. "x" .. holeHeight) or "")
   if holder._msufRingKey ~= key then
     local mask = holder.ringMask
     ring:ClearAllPoints()
@@ -1216,6 +1342,7 @@ local function LayoutPortraitRing(holder, shape, thick, r, g, b, a)
       mask:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", thick, -thick)
       SetTextureCached(mask, PORTRAIT_MASKS[shape] or WHITE)
     end
+    if Model then Model.LayoutRingHole(holder, ring, holeTexture, holeWidth, holeHeight) end
     holder._msufRingKey = key
   end
   SetVertexColorCached(ring, r, g, b, a)
@@ -1479,7 +1606,7 @@ LayoutPortraitBorder = function(holder, p, r, g, b, a)
     for i = 1, 4 do
       SetShown(edges[i], false)
     end
-    LayoutPortraitRing(holder, shape, thick, r, g, b, a)
+    LayoutPortraitRing(holder, shape, thick, r, g, b, a, p)
     return
   end
   if holder.ring then
@@ -1532,7 +1659,11 @@ Portrait.PaintBlizzardBorder = LayoutBlizzardPortraitRing
 Portrait.PaintMask = ApplyPortraitMask
 Portrait.RingInflation = PortraitRingInflation
 
-local function ApplyPortraitBackground(holder, p)
+--- The backdrop behind the portrait image; a 3D model draws over it. CLASS
+--- tints players in their class colour and REACTION any unit in its reaction
+--- colour; an NPC in CLASS, an unknown class or a secret reaction keeps the
+--- configured colour. Cached setters make an unchanged repaint free.
+local function PaintPortraitBackground(holder, p, class, reaction)
   local bg = holder and holder.bg
   local cfg = p and p.bg
   if not bg then
@@ -1542,8 +1673,41 @@ local function ApplyPortraitBackground(holder, p)
     SetShown(bg, false)
     return
   end
-  SetVertexColorCached(bg, cfg.r or 0.05, cfg.g or 0.05, cfg.b or 0.05, cfg.a or 0.85)
+  local r, g, b = cfg.r or 0.05, cfg.g or 0.05, cfg.b or 0.05
+  if cfg.mode == "CLASS" then
+    local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if color then r, g, b = color.r or r, color.g or g, color.b or b end
+  elseif cfg.mode == "REACTION" then
+    if issecretvalue(reaction) == true then reaction = nil else reaction = tonumber(reaction) end
+    if reaction then
+      if reaction <= 2 then
+        r, g, b = 1, 0, 0
+      elseif reaction <= 4 then
+        r, g, b = 1, 0.6, 0
+      else
+        r, g, b = 0, 1, 0
+      end
+    end
+  end
+  SetVertexColorCached(bg, r, g, b, cfg.a or 0.85)
   SetShown(bg, true)
+end
+Portrait.BackgroundColor = PaintPortraitBackground
+
+--- Live frames: reads the class or reaction only when the tint needs it.
+local function ApplyPortraitBackground(frame, p)
+  local cfg = p and p.bg
+  local class, reaction
+  if cfg and cfg.enabled == true then
+    local unit = frame.MSUFUnitKey
+    if cfg.mode == "CLASS" then
+      class = BossPreviewClassToken(unit, frame) or ArenaPreviewClassToken(unit, frame)
+      if not class and PlainUnitBool(UnitIsPlayer, unit, false) then class = UnitClassToken(unit) end
+    elseif cfg.mode == "REACTION" and unit and UnitReaction then
+      reaction = UnitReaction(unit, "player")
+    end
+  end
+  PaintPortraitBackground(frame.MSUFPortraitHolder, p, class, reaction)
 end
 
 -- Blizzard separates its dragon from the base ring. Geometry follows
@@ -1696,10 +1860,14 @@ function Portrait.GetEvents(frame, spec)
     else
       events = castSpellIcon and PORTRAIT_2D_CAST_EVENTS or PORTRAIT_2D_EVENTS
     end
+    -- A reaction border or reaction background follows UNIT_FACTION.
+    if (p.border and p.border.style == "REACTION")
+      or (p.bg and p.bg.enabled == true and p.bg.mode == "REACTION") then
+      events = WithPortraitReactionEvent(events)
+    end
     if p.dragonArtwork ~= true and p.shape == "BLIZZARD" and p.blizzardElite == true then
       return WithPortraitClassificationEvent(events)
     end
-    if p.border and p.border.style == "REACTION" then return WithPortraitReactionEvent(events) end
     return events
   end
   return EMPTY_EVENTS
@@ -1752,6 +1920,8 @@ function Portrait.AcquirePositionAnchor(frame, p)
   LayoutPortrait(frame, p)
   ApplyPortraitMask(holder, p)
   frame._msufPortraitPositionAnchorOnly = true
+  ModelPath.Drop(frame)
+  if Model then Model.Untrack(frame) end
   if holder.innerShadow then holder.innerShadow:Hide() end
   SetShown(frame.portrait, false)
   if frame.MSUFPortraitCastIcon then SetShown(frame.MSUFPortraitCastIcon, false) end
@@ -1795,9 +1965,17 @@ function Portrait.Apply(frame, spec)
   else
     RestoreCastPortraitIcon(frame, true)
   end
+  -- The model exists before layout so LayoutPortrait sizes and frames it.
+  if Model and p.render == "3D" then
+    Model.Ensure(holder)
+    Model.Track(frame)
+  else
+    ModelPath.Drop(frame)
+    if Model then Model.Untrack(frame) end
+  end
   LayoutPortrait(frame, p)
   ApplyPortraitMask(holder, p)
-  ApplyPortraitBackground(holder, p)
+  ApplyPortraitBackground(frame, p)
   Details.ApplyShadow(holder, p)
   LayoutPortraitBorder(holder, p, ResolvePortraitBorderColor(frame, p))
   UpdatePortraitClassification(frame, p)
@@ -1806,7 +1984,7 @@ function Portrait.Apply(frame, spec)
   -- Base portrait and optional cast texture remain normal background regions.
   -- A visible native defensive AuraButton covers both from the next frame
   -- level; when Blizzard hides it, no MSUF visibility transition is required.
-  SetShown(frame.portrait, true)
+  SetShown(frame.portrait, frame._msufPortraitModelActive ~= true)
   if frame.portrait then
     if PortraitFrameVisible(frame) then
       local force = frame._msufPortraitForceRefresh == true
@@ -1846,15 +2024,30 @@ function Portrait.SceneApply(frame, spec)
   frame._msufPortraitNeedsVisibleRefresh = nil
   frame._msufPortraitForceRefresh = nil
   RestoreCastPortraitIcon(frame, true)
+  if Model and p.render == "3D" then
+    Model.Ensure(holder)
+  else
+    ModelPath.Drop(frame)
+  end
   LayoutPortrait(frame, p)
   ApplyPortraitMask(holder, p)
-  ApplyPortraitBackground(holder, p)
-  Details.ApplyShadow(holder, p)
   local class = frame._msufPortraitSampleClass
+  PaintPortraitBackground(holder, p, class, frame._msufSampleReaction or 5)
+  Details.ApplyShadow(holder, p)
   LayoutPortraitBorder(holder, p, BorderStyleColor(p.border, class, frame._msufSampleReaction or 5))
   UpdatePortraitClassification(frame, p)
   SetShown(holder, true)
   local texture = frame.portrait
+  -- Live preview: the sample's live unit, otherwise the player stands in. The
+  -- model is bound again only when that unit or its GUID changes, so slider
+  -- drags replay the camera without reloading the model.
+  if Model and p.render == "3D" and Model.BindScene(holder, frame._msufSamplePortraitUnit, p) then
+    frame._msufPortraitModelActive = true
+    ClearClassPortraitCache(texture)
+    SetShown(texture, false)
+    return
+  end
+  ModelPath.Drop(frame)
   SetShown(texture, true)
   local unit = SetPortraitTexture and frame._msufSamplePortraitUnit
   local art = frame._msufSamplePortraitArt
@@ -1889,6 +2082,8 @@ function Portrait.Disable(frame)
   frame._msufPortraitQueuedRevision = nil
   ApplyPortraitClickTarget(frame, nil)
   SyncPlayerPortraitWorldEvent(frame, frame and frame.MSUFSpec, nil)
+  ModelPath.Drop(frame)
+  if Model then Model.Untrack(frame) end
   local holder = frame.MSUFPortraitHolder
   frame._msufPortraitNeedsVisibleRefresh = nil
   frame._msufPortraitForceRefresh = nil
@@ -1932,6 +2127,7 @@ function Portrait.UpdateConnectionState(frame, event, unit)
   if PortraitBorderNeedsUpdate(event, p) then
     LayoutPortraitBorder(frame.MSUFPortraitHolder, p, ResolvePortraitBorderColor(frame, p))
   end
+  if p.bg and p.bg.dynamic == true then ApplyPortraitBackground(frame, p) end
 end
 
 function Portrait.Update(frame, event, unit)
@@ -1963,8 +2159,11 @@ function Portrait.Update(frame, event, unit)
     UpdatePortraitClassification(frame, p)
   end
   if event == "UNIT_CLASSIFICATION_CHANGED" then return end
+  -- A cast never changes the unit, so it never changes a class or reaction tint.
+  local dynamicBg = p.bg and p.bg.dynamic == true and PORTRAIT_CAST_EVENT[event] ~= true
   if event == "UNIT_FACTION" then
     LayoutPortraitBorder(frame.MSUFPortraitHolder, p, ResolvePortraitBorderColor(frame, p))
+    if dynamicBg then ApplyPortraitBackground(frame, p) end
     return
   end
 
@@ -1973,6 +2172,7 @@ function Portrait.Update(frame, event, unit)
     if PortraitBorderNeedsUpdate(event, p) then
       LayoutPortraitBorder(frame.MSUFPortraitHolder, p, ResolvePortraitBorderColor(frame, p))
     end
+    if dynamicBg then ApplyPortraitBackground(frame, p) end
     return
   end
 
@@ -2028,12 +2228,61 @@ function Portrait.Update(frame, event, unit)
   if PortraitBorderNeedsUpdate(event, p) then
     LayoutPortraitBorder(frame.MSUFPortraitHolder, p, ResolvePortraitBorderColor(frame, p, class))
   end
+  if dynamicBg then ApplyPortraitBackground(frame, p) end
 end
 
 --- Exposed because it is a load-bearing performance contract, not an internal
 --- detail: a portrait whose border colour is static must answer false here for
 --- every gameplay event, which is what keeps an art border free in combat.
 Portrait.BorderNeedsUpdate = function(event, p) return PortraitBorderNeedsUpdate(event, p) end
+
+--- The 3D model's instanced-combat rule asks for a re-decision here: no forced
+--- SetUnit, the same GUID simply shows its kept model again.
+if Model then
+  Model.SetRefreshHandler(function(frame)
+    local p = frame._msufPortraitRuntimeCfg
+    if not (p and p.enabled == true and p.render == "3D" and frame.portrait and frame.MSUFPortraitHolder) then
+      return
+    end
+    if PortraitFrameVisible(frame) then
+      ApplyPortraitUpdate(frame)
+    else
+      frame._msufPortraitNeedsVisibleRefresh = true
+    end
+  end)
+end
+
+-- Target of target, focus target and pet target never receive unit events of
+-- their own, so the core registers their two model events for every unit and
+-- hands the frame's own token to the update. Without a filter each model or
+-- portrait change of any unit (party, raid, nameplates) re-resolved all three
+-- portraits; a 3D one reloaded its model. This route drops a payload that is
+-- plainly another unit. A secret or unreadable answer still refreshes.
+(function()
+  if not (UF.RegisterRoute and UF.RouteCompiler and UF.dependentUnitParents) then return end
+  local Compiler = UF.RouteCompiler
+  local BeginFrameEvent, EndFrameEvent = Compiler.BeginFrameEvent, Compiler.EndFrameEvent
+  local UnitIsUnit = UnitIsUnit
+  local function CompileDependentModelRoute(_, _, list, target)
+    if not (target and UF.dependentUnitParents[target] and UnitIsUnit and BeginFrameEvent and EndFrameEvent) then
+      return nil
+    end
+    local count = #list
+    return function(self, ev, payload, ...)
+      if type(payload) == "string" and issecretvalue(payload) ~= true then
+        local same = UnitIsUnit(payload, target)
+        if issecretvalue(same) ~= true and same == false then return end
+      end
+      BeginFrameEvent(self, ev)
+      for i = 1, count, 2 do
+        list[i](self, ev, list[i + 1] == true and self.MSUFUnitKey or target, ...)
+      end
+      EndFrameEvent(self)
+    end
+  end
+  UF.RegisterRoute("portrait-dependent-model", CompileDependentModelRoute, 15,
+    { UNIT_PORTRAIT_UPDATE = true, UNIT_MODEL_CHANGED = true })
+end)()
 
 Portrait.Routes = { events = true, identity = true }
 UF.RegisterElement("Portrait", Portrait)

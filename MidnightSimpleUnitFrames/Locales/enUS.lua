@@ -8,6 +8,14 @@ if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("enUS")) or (MSUF.L or {})
 L["Hold Alt to place freely."] = "Hold Alt to place freely."
+L["3D portrait"] = "3D portrait"
+L["3D portraits can severely reduce performance."] = "3D portraits can severely reduce performance."
+L["During instanced combat, 3D portraits can render unreliably. MSUF automatically uses 2D portraits there."] = "During instanced combat, 3D portraits can render unreliably. MSUF automatically uses 2D portraits there."
+L["Keep 3D in instanced combat"] = "Keep 3D in instanced combat"
+L["WoW Classic shows 3D portraits in every fight."] = "WoW Classic shows 3D portraits in every fight."
+L["Choose the 3D portrait render to change this."] = "Choose the 3D portrait render to change this."
+L["3D rotation"] = "3D rotation"
+L["Custom uses the Portrait Background Color. Class color tints players; NPCs keep the custom color."] = "Custom uses the Portrait Background Color. Class color tints players; NPCs keep the custom color."
 L["%s / %s"] = "%s / %s"
 L["Outline settings"] = "Outline settings"
 L["Match tooltip border"] = "Match tooltip border"
