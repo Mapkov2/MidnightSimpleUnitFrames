@@ -3044,7 +3044,7 @@ L["EM_HELP_CDM"] = "Abklingzeit schaltet den Cooldown-Manager-Anker um. Mit Anhe
 L["EM_HELP_COPYTO"] = "Kopieren nach kopiert Frame-Einstellungen und behält Position und Anker des Ziels."
 L["EM_HELP_EXIT"] = "Verlassen behält deine Änderungen. Kampf beendet den Bearbeitungsmodus ebenfalls; Escape schließt nur das aktive Popup."
 L["EM_HINT_NONE"] = "Mover auswählen. Ziehen verschiebt; Klicken öffnet Schnelleinstellungen."
-L["EM_HINT_SELECTED"] = "Ziehen oder Pfeiltasten nutzen. Umschalt: 5 px · Strg: 10 px · Alt: Rasterabstand."
+L["EM_HINT_SELECTED"] = "Ziehen oder Pfeiltasten nutzen. Umschalt: 5 px, Strg: 10 px, Alt: Rasterabstand."
 L["EM_HINT_POPUP"] = "Werte direkt anpassen. +/- ändert einen Schritt; Escape verlässt das Feld oder schließt das Popup."
 
 L["|cffff6060CTRL required:|r |cffffffffhold |r|cff55ff55CTRL + Left-Click|r|cffffffff to confirm the anchor target.|r"] = "|cffff6060STRG halten|r und zum Bestätigen linksklicken."
