@@ -1,6 +1,6 @@
 -- 3D portrait render: the real portrait element and model module with a
--- counting PlayerModel stub. Checks the SetUnit budget, that open world never
--- falls back to 2D (secret GUID, refused SetUnit, offline, unit swaps), the
+-- counting PlayerModel stub. Checks the SetUnit budget, the 2D fallback for
+-- restricted identities and refused model bindings, the
 -- instanced-combat fallback per unit (player and pet keep 3D), the party
 -- opt-out, Classic without the combat rule, previews, the cast icon, render
 -- switches, camera/inset layout, the ring hole, the background tint and the dependent units' model-event filter. Native rendering, real restriction behaviour,
@@ -61,10 +61,13 @@ local Model3D = setmetatable({}, { __index = Widget })
 -- full-body camera, and a portrait camera set on a hidden model does not stick.
 function Model3D:SetUnit(unit)
   state.setUnits = state.setUnits + 1
+  if state.setUnitResult == false or Secrets.IsSecret(state.setUnitResult) then
+    return state.setUnitResult
+  end
   self.unit = unit
   self.portraitZoom = 0
   if self.scripts.OnModelLoaded then self.scripts.OnModelLoaded(self) end
-  return state.setUnitResult ~= false
+  return true
 end
 -- nil answers "allowed" (a client without a verdict), false refuses.
 function Model3D:CanSetUnit() state.canSetCalls = state.canSetCalls + 1 return state.canSet end
@@ -113,7 +116,7 @@ env.IsInInstance = function() return state.inInstance end
 env.InCombatLockdown = function() return state.inCombat end
 env.SetPortraitTexture = function(texture, unit)
   state.nativeCalls = state.nativeCalls + 1
-  texture.image = "RTPortrait:" .. tostring(unit)
+  texture.image = "RTPortrait:" .. (state.identity or tostring(unit))
 end
 
 local events, dependencies = {}, {}
@@ -227,26 +230,42 @@ Check(state.setUnits == before, "model refresh must wait for the next frame")
 Flush()
 Check(state.setUnits == before + 1 and state.nativeCalls == 0, "model burst must cost one SetUnit and no 2D work")
 
--- Open world never falls back: a secret GUID keeps the bound model, and a new
--- unit behind a secret GUID binds through the identity generation.
-state.guid = Secrets.New("string")
-before = state.setUnits
-for _ = 1, 5 do Fire(target, "MSUF_UNIT_IDENTITY_SOFT") end
-Check(state.setUnits == before and state.nativeCalls == 0 and model.shown == true and target.portrait._msufShown == false,
-  "a secret GUID dropped or rebound the already bound model")
--- OnShow may follow a consumed target event, so it rebinds once, still in 3D.
-Fire(target, "MSUF_UF_ONSHOW")
-Check(state.setUnits == before + 1 and state.nativeCalls == 0 and model.shown == true, "OnShow left 3D")
-before = state.setUnits
-Fire(target, "PLAYER_TARGET_CHANGED")
-Check(state.setUnits == before + 1 and model.shown == true and state.nativeCalls == 0,
-  "secret target change did not bind the new unit in 3D")
--- A refused or slow SetUnit keeps the model frame; the next unit binds again.
-state.setUnitResult = false
-Fire(target, "PLAYER_TARGET_CHANGED")
-Check(state.setUnits == before + 2 and model.shown == true and state.nativeCalls == 0,
-  "a refused SetUnit fell back to 2D in the open world")
-state.setUnitResult, state.guid = nil, "C"
+if retail then
+  -- In the open world the same target token goes from self to an NPC whose
+  -- GUID is secret. Native 2D must paint the new unit without binding a model.
+  before = state.setUnits
+  state.guid, state.identity = Secrets.New("string"), "restricted NPC"
+  Fire(target, "PLAYER_TARGET_CHANGED")
+  Check(state.setUnits == before and not model.shown and target.portrait._msufShown == true
+    and target.portrait.image == "RTPortrait:restricted NPC",
+    "open-world NPC displayed the previous target's model")
+  state.identity = "another restricted NPC"
+  Fire(target, "PLAYER_TARGET_CHANGED")
+  Check(state.setUnits == before and target.portrait.image == "RTPortrait:another restricted NPC",
+    "swapping restricted targets kept the previous portrait")
+  state.guid, state.identity = "B", nil
+  Fire(target, "PLAYER_TARGET_CHANGED")
+  Check(state.setUnits == before and model.shown and not target.portrait._msufShown,
+    "return to the prior readable target failed to reuse its model")
+
+  for _, result in ipairs({ false, Secrets.New("boolean") }) do
+    state.guid, state.setUnitResult = "REFUSED", result
+    Fire(target, "PLAYER_TARGET_CHANGED")
+    Check(not model.shown and target.portrait._msufShown and model._msufGUID == nil,
+      "a rejected native bind left the old model visible or cached the new GUID")
+    state.guid, state.setUnitResult = "B", nil
+    Fire(target, "PLAYER_TARGET_CHANGED")
+    Check(model.shown and not target.portrait._msufShown, "an accepted model did not take over from 2D")
+  end
+  state.nativeCalls = 0
+else
+  state.guid, state.setUnitResult = Secrets.New("string"), false
+  Fire(target, "PLAYER_TARGET_CHANGED")
+  Check(model.shown and not target.portrait._msufShown,
+    "Classic fallback policy changed for a refused model bind")
+  state.setUnitResult = nil
+end
+state.guid = "C"
 CheckCameras("open-world target swaps")
 
 -- Offline and out-of-range units keep their model (a connection change
@@ -375,6 +394,14 @@ Check(state.nativeCalls == calls + 1 and ModelOf(target).shown == false and targ
 target.MSUFSpec.portrait.render = "3D"
 Portrait.Apply(target, target.MSUFSpec)
 Check(ModelOf(target).shown == true and state.setUnits == before, "switch back to 3D rebound an unchanged model")
+
+local plainPortrait = NewFrame("target", { render = "2D" })
+local classPortrait = NewFrame("target", { render = "CLASS" })
+before = state.setUnits
+Fire(plainPortrait, "PLAYER_TARGET_CHANGED")
+Fire(classPortrait, "PLAYER_TARGET_CHANGED")
+Check(state.setUnits == before and not ModelOf(plainPortrait) and not ModelOf(classPortrait),
+  "2D or class portraits reached the 3D model or its new policy")
 
 -- Layout: shape inset, camera and pan come from the compiled spec.
 local shaped = NewFrame("targettarget", { shape = "CIRCLE", modelInset = 0.70, modelCamScale = 0.75,
