@@ -2600,6 +2600,17 @@
       ]
     },
     {
+      "test": "tools/tests/bars_group_preview_position_smoke.lua",
+      "phase": "group preview",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/menu_preview_close_smoke.lua",
       "phase": "menu",
       "clients": [

@@ -228,11 +228,14 @@ local function ShowScene(scene, count, opts)
   local kind, t = scene.kind, scene.t
   count = floor((tonumber(count) or DefaultPreviewCount(kind)) + 0.5)
   if count < 1 then count = DefaultPreviewCount(kind) end
-  local visibleCount = VisiblePreviewCount(kind, count)
   opts = type(opts) == "table" and opts or nil
+  scene.singleSample = scene.default and opts and opts.singleSample == true or nil
+  -- Place the sample in the full grid while building only its first frame.
+  local sampleCount = scene.singleSample and 1 or count
+  local visibleCount = VisiblePreviewCount(kind, sampleCount)
 
   t.active[kind] = true
-  if scene.default and GF.ShowAdditionalGroupPreview then GF.ShowAdditionalGroupPreview(kind, count) end
+  if scene.default and GF.ShowAdditionalGroupPreview then GF.ShowAdditionalGroupPreview(kind, sampleCount) end
   t.count[kind] = count
   local serial = BumpSceneSerial(scene)
 
@@ -289,6 +292,7 @@ local function HideScene(scene)
   serial[kind] = (serial[kind] or 0) + 1
   t.active[kind] = nil
   t.count[kind] = nil
+  scene.singleSample = nil
   if frames then
     for i = #frames, 1, -1 do
       ReleasePreviewFrame(scene, frames, i)
@@ -343,6 +347,7 @@ function GF.RefreshPreviewLayout(kind, opts)
     reason = opts and opts.reason or "MSUF_GF_PREVIEW_REFRESH",
     dirtyMask = opts and opts.dirtyMask or nil,
     immediate = opts and opts.immediate == true or nil,
+    singleSample = defaultScenes[kind].singleSample,
   })
 end
 
@@ -355,9 +360,9 @@ function GF.RefreshPreviewAnimation()
     local kind = PREVIEW_KINDS[i]
     if GF._previewActive and GF._previewActive[kind] then
       local count = GF._previewShownCounts[kind] or DefaultPreviewCount(kind)
-      local visibleCount = VisiblePreviewCount(kind, count)
       local frames = GF._previewFrames[kind]
       if frames then
+        local visibleCount = min(#frames, VisiblePreviewCount(kind, count))
         for i = 1, visibleCount do
           local frame = frames[i]
           if frame and frame.IsShown and frame:IsShown() then

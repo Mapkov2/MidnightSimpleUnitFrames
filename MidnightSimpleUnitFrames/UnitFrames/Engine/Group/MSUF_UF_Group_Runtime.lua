@@ -382,6 +382,13 @@ local function WantRaid()
   return ConfEnabled(kind)
 end
 
+-- The Bars sample shares the same Party/Raid headers as the live layouts.
+-- Ask whether runtime needs that header even while a preview is borrowing it.
+function GF.WantsLiveGroupHeader(kind)
+  if kind == "party" then return WantParty() end
+  return WantRaid()
+end
+
 local function PreviewSuppressesHeader(key)
   if MSUF_UnitEditModeActive == true then return false end
   local active = GF._previewActive

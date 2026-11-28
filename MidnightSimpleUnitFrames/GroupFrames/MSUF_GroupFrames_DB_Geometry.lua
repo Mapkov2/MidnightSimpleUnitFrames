@@ -388,16 +388,39 @@ end
 --- Mode alike: the conf keys holding its offsets (offsetX/offsetY, or a size
 --- tier's own pair when that tier positions itself) and whether the block is
 --- pinned to the screen centre instead (Party "Center party frames while solo";
---- never while Edit Mode arranges the groups, so a drag moves what it shows).
-function GF.ResolveGroupPositionKeys(kind, conf, count)
+--- never while arranging the saved layout or previewing its position).
+function GF.ResolveGroupPositionKeys(kind, conf, count, useSavedPosition)
     conf = conf or GF.GetConf(kind)
-    if kind == "party" and conf.centerSolo == true and GF._groupEditActive ~= true
+    if kind == "party" and conf.centerSolo == true and not useSavedPosition and GF._groupEditActive ~= true
         and not (IsInGroup and IsInGroup()) then
         return nil, nil, true
     end
     local tier = GF.GetLayoutTier(kind, count)
     if tier and conf[tier .. "Position"] == true then return tier .. "X", tier .. "Y", false end
     return "offsetX", "offsetY", false
+end
+
+--- Resolve the runtime's screen adaptation without writing preview offsets to the profile.
+function GF.ResolvePreviewPositionOffsets(kind, conf, xKey, yKey, owner, parent)
+    local x, y = tonumber(conf.offsetX), tonumber(conf.offsetY)
+    local adaptive = parent == UIParent and conf.screenPositionMode == "relativeHeight"
+    if adaptive then
+        local position = {
+            offsetX = x, offsetY = y, screenPositionMode = conf.screenPositionMode,
+            screenPositionHeight = conf.screenPositionHeight,
+        }
+        MSUF.UF.Config.AdaptScreenPosition(position)
+        x, y = position.offsetX, position.offsetY
+    end
+    if xKey ~= "offsetX" then
+        x, y = tonumber(conf[xKey]) or x, tonumber(conf[yKey]) or y
+    end
+    x, y = x or (kind == "party" and -400 or -500), y or 0
+    if adaptive then
+        local snap = MSUF.Require("MSUF_Snap", "GroupFrames/MSUF_GroupFrames_DB_Geometry.lua")
+        return snap(owner, x), snap(owner, y)
+    end
+    return x, y
 end
 
 --- The conf keys the active layout's frame size comes from: a size tier's own

@@ -10,7 +10,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local Search = M.Search or {}
 M.Search = Search
-Search.StaticIndexSourceSha256 = "CB170C703B201F86FC7F0880C6CDA75ECDE5656D0AE51F02E33F059202254C04"
+Search.StaticIndexSourceSha256 = "D3AB136EE418AFE7102486A100AA6A08CDA3D8BBE79D921A8C91C717127F6D00"
 Search.StaticIndexRecordCount = 4948
 Search.StaticIndexContextBlob = [==[auras3_buffs
 Animate new icons
