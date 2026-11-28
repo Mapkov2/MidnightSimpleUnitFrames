@@ -8,12 +8,24 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "82E3AFB47B369CA8641D25A3ABF1BC4C17E305BAA280FD6DF0AD0424E583D5CC",
-    currentVersion = "7.0.5",
+    sourceSha256 = "ED6372804ECE3BEE06E0AA10F9A61BF69E93691A72E9CD7B5BEA3E3C3BBA0614",
+    currentVersion = "7.0.51",
     historyFromVersion = "6.02",
     previousVersion = "6.02",
-    rangeLabel = "6.02 -> 7.0.5",
+    rangeLabel = "6.02 -> 7.0.51",
     entries = {
+        {
+            version = "7.0.51",
+            date = "2026-11-28",
+            sections = {
+                {
+                    title = "Fixes",
+                    bullets = {
+                        "Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.",
+                    },
+                },
+            },
+        },
         {
             version = "7.0.5",
             date = "2026-11-28",

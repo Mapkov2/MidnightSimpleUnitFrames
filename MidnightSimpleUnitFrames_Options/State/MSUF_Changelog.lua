@@ -8,12 +8,24 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "82E3AFB47B369CA8641D25A3ABF1BC4C17E305BAA280FD6DF0AD0424E583D5CC",
-    currentVersion = "7.0.5",
-    historyFromVersion = "7.021",
-    previousVersion = "7.021",
-    rangeLabel = "7.021 -> 7.0.5",
+    sourceSha256 = "ED6372804ECE3BEE06E0AA10F9A61BF69E93691A72E9CD7B5BEA3E3C3BBA0614",
+    currentVersion = "7.0.51",
+    historyFromVersion = "7.0.3",
+    previousVersion = "7.0.3",
+    rangeLabel = "7.0.3 -> 7.0.51",
     entries = {
+        {
+            version = "7.0.51",
+            date = "2026-11-28",
+            sections = {
+                {
+                    title = "Fixes",
+                    bullets = {
+                        "Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.",
+                    },
+                },
+            },
+        },
         {
             version = "7.0.5",
             date = "2026-11-28",
@@ -250,19 +262,6 @@ local data = {
                         "Fixed Blizzard player castbar handoff and late channel-stop events.",
                         "Fixed the AFK timer and corrected Penance tick markers on WoW Forever.",
                         "Includes the 7.021 fix for Castbars settings and Timer Bar tabs on Classic.",
-                    },
-                },
-            },
-        },
-        {
-            version = "7.021",
-            date = "2026-11-15",
-            title = "Classic Menu Hotfix",
-            sections = {
-                {
-                    title = "Fixes",
-                    bullets = {
-                        "Fixed a Lua error that could prevent the Castbars settings from opening. Timer bar tabs now open and can be selected on all three Classic clients.",
                     },
                 },
             },

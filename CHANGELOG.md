@@ -1,5 +1,11 @@
 # Midnight Simple Unit Frames Changelog
 
+## 7.0.51 - 2026-11-28
+
+### Fixes
+
+- Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.
+
 ## 7.0.5 - 2026-11-28
 
 ### Highlights
