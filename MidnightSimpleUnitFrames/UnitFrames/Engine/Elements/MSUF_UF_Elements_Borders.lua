@@ -530,7 +530,7 @@ local function RememberScreenFallback(frame, left, bottom, width, height, step, 
   frame._msufFallbackOutlineDisabled = disabled
 end
 
-function Borders.RefreshPixelGeometry(frame, disabled, viewportPixel, fallbackScale)
+function Borders.RefreshPixelGeometry(frame, disabled, viewportPixel, fallbackScale, deferBarLayout)
   local overlay = frame.MSUFBorderOverlay
   if not MODERN_OUTLINE or not (overlay or frame.MSUFNormalOutlineBounds) or InCombat() then return end
   local scale, step
@@ -554,13 +554,14 @@ function Borders.RefreshPixelGeometry(frame, disabled, viewportPixel, fallbackSc
   if overlay then UpdateBandSizes(frame, overlay, step) end
   if not step or not left then
     frame._msufFallbackOutlineX = nil
-    SyncBarLayout(frame)
+    if not deferBarLayout then SyncBarLayout(frame) end
     SyncNormalBounds(frame)
     if overlay and overlay._msufBorderLeft ~= nil then
       overlay:ClearAllPoints()
       overlay:SetAllPoints(frame)
       overlay._msufBorderLeft = nil
     end
+    if deferBarLayout then return false end
     return
   end
   local right, top = left + width, bottom + height
@@ -599,12 +600,13 @@ function Borders.RefreshPixelGeometry(frame, disabled, viewportPixel, fallbackSc
     overlay._msufBorderLeft, overlay._msufBorderBottom = x, y
     overlay._msufBorderRight, overlay._msufBorderTop = dx, dy
   end
-  if overlay then SyncBarLayout(frame, disabled ~= true and overlay or nil) end
+  if overlay and not deferBarLayout then SyncBarLayout(frame, disabled ~= true and overlay or nil) end
   if frame._msufLoadedFromScreenCache then
     RememberScreenFallback(frame, left, bottom, width, height, step, disabled)
   else
     frame._msufFallbackOutlineX = nil
   end
+  if deferBarLayout then return (disabled ~= true and overlay) or false end
 end
 
 -- Moving a parent can move Target of Target (or another user-anchored unit)
@@ -1234,7 +1236,9 @@ function Borders.Apply(frame, spec)
   end
   ApplyBossPhysicalBarGeometry(frame)
   local wasSuppressed = frame._msufRUFModernBorderSuppressed
-  if MODERN_OUTLINE then Borders.RefreshPixelGeometry(frame) end
+  local barLayout
+  -- Size the outline before painting. Seat the bars once the shape resolves.
+  if MODERN_OUTLINE then barLayout = Borders.RefreshPixelGeometry(frame, nil, nil, nil, true) end
   local cfg = spec and spec.border
   if frame then
     local customPriority = cfg and cfg.prioEnabled == true and type(cfg.prioOrder) == "table"
@@ -1284,6 +1288,8 @@ function Borders.Apply(frame, spec)
   end
   if MODERN_OUTLINE and wasSuppressed ~= frame._msufRUFModernBorderSuppressed then
     Borders.RefreshPixelGeometry(frame)
+  elseif barLayout ~= nil then
+    SyncBarLayout(frame, barLayout or nil)
   end
   NotifyCastbarOutline(frame)
 end
