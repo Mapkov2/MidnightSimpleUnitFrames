@@ -787,7 +787,9 @@ function GF.ApplySceneButton(frame, kind, dirtyMask, ignoreOocFade)
     return false
   end
   GF.RebindGroupHotRuntime(frame, spec)
-  local rounded = MSUF.Optional("MSUF_RoundedUF_OnGroupFrameApplied")
+  -- The Rounded owner applies the active shape or releases a reused frame's leftover shape.
+  local decorator = UF.Decorators and UF.Decorators.RoundedFrames
+  local rounded = decorator and decorator.ApplyGroupScene
   if rounded then rounded(frame, kind) end
   return true
 end

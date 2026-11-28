@@ -226,7 +226,7 @@ local function ApplyHealthBackgroundFillMode(frame, health)
   local missing = (health and health.backgroundFillMode) == "missing"
   frame._msufHealthBackgroundFillMissing = missing
   frame._msufHealthBackgroundNeedsValue = missing
-  LayoutBackgroundFill(backgroundBar, bar, frame, missing,
+  LayoutBackgroundFill(backgroundBar, bar, frame._msufBarLayoutAnchor or frame, missing,
     bar._msufOrientation or "HORIZONTAL", bar._msufReverseFill == true)
 
   if missing then
@@ -278,7 +278,8 @@ function Health.Layout(frame, spec, powerEnabled)
   local topInset = tonumber(spec and spec.health and spec.health.topInset) or 0
   if not IsFiniteNumber(topInset) or topInset < 0 then topInset = 0 end
   if spec and type(spec.height) == "number" then topInset = math.max(0, math.min(topInset, spec.height - powerInset - 1)) end
-  if bar._msufHealthPowerInset == powerInset and bar._msufHealthTopInset == topInset and bar._msufHealthLayoutFrame == frame then return end
+  local anchor = frame._msufBarLayoutAnchor or frame
+  if bar._msufHealthPowerInset == powerInset and bar._msufHealthTopInset == topInset and bar._msufHealthLayoutFrame == anchor then return end
   -- A secure click target can protect an otherwise ordinary status bar.
   -- Keep the last committed anchors while the current unit and its art bind.
   if InCombatLockdown and InCombatLockdown() and HealthAnchorsLocked(bar) then
@@ -291,11 +292,23 @@ function Health.Layout(frame, spec, powerEnabled)
     return
   end
   bar:ClearAllPoints()
-  bar:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -topInset)
-  bar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, powerInset)
+  bar:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, -topInset)
+  bar:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 0, powerInset)
   bar._msufHealthTopInset = topInset
   bar._msufHealthPowerInset = powerInset
-  bar._msufHealthLayoutFrame = frame
+  bar._msufHealthLayoutFrame = anchor
+end
+
+function Health.SetLayoutAnchor(frame, anchor)
+  if not frame.hpBar or frame._msufBarLayoutAnchor == anchor then return false end
+  frame._msufBarLayoutAnchor = anchor
+  Health.Layout(frame)
+  local background = frame.healthBackgroundBar
+  if background and not frame._msufHealthBackgroundFillMissing then
+    background:ClearAllPoints()
+    background:SetAllPoints(anchor or frame)
+  end
+  return true
 end
 
 function Health.Create(frame, spec)

@@ -134,6 +134,11 @@ if h.core.Client.IsRetail then
             assert(Near(v, math.floor(v + .5)), "outline boundary between physical pixels")
         end
         assert(Near(left, math.floor(rawLeft + .5)) and Near(right, math.floor(rawRight + .5)))
+        local _, hpLeft = target.hpBar:GetPoint(1)
+        local _, hpRight = target.hpBar:GetPoint(2)
+        assert(hpLeft == owner and hpRight == owner, "HP fill does not share the outline's physical rectangle")
+        assert(target.healthBackgroundBar.allPoints == (target._msufHealthBackgroundNeedsValue and target.hpBar or owner),
+            "health background does not share the painted HP rectangle")
         local _, _, _, leftOut = target.MSUFBorderEdges.left:GetPoint(1)
         local _, _, _, rightOut = target.MSUFBorderEdges.right:GetPoint(2)
         local n = math.max(1, math.floor(target.MSUFSpec.border.thickness / pixel + .5))
@@ -194,6 +199,29 @@ if h.core.Client.IsRetail then
     physicalHeight, logicalHeight = 1440, 768
     pixel = 768 / 1440 / target:GetEffectiveScale()
     borders.RefreshPixelGeometry(target)
+    -- The stable screen-cache path may reuse the cold correction. A move
+    -- changes the shared rectangle without rebuilding the HP anchors.
+    target._msufLoadedFromScreenCache = true
+    local function RefreshFallback(disabled)
+        borders.RefreshPixelGeometry(target, disabled, 768 / 1440, target:GetEffectiveScale())
+    end
+    RefreshFallback()
+    CheckScreenRect()
+    local hp, hpMoves = target.hpBar, 0
+    local priorSetter, setPoint = rawget(hp, "SetPoint"), hp.SetPoint
+    hp.SetPoint = function(...) hpMoves = hpMoves + 1; return setPoint(...) end
+    RefreshFallback()
+    CheckScreenRect()
+    rawRight = rawRight + .63
+    RefreshFallback()
+    CheckScreenRect()
+    hp.SetPoint = priorSetter
+    assert(hpMoves == 0, "cached or moved screen fallback rebuilt HP anchors")
+    RefreshFallback(true)
+    assert(select(2, hp:GetPoint(2)) == target, "disabled screen fallback retained the outline anchor")
+    RefreshFallback()
+    CheckScreenRect()
+    target._msufLoadedFromScreenCache = nil
     local reads = geometryReads
     h:EnterCombat()
     for i = 1, 64 do
@@ -264,6 +292,21 @@ UF.RefreshBorders("target")
 assert(target.MSUFSpec.border.classColor == false, "explicit off did not override shared class outlines")
 Check(target, .2, .3, .4, "normal")
 
+-- HP, its full background and inline Power paint on one owner rectangle.
+local function CheckBarOwner(frame, owner, label)
+    local _, first, _, x = frame.hpBar:GetPoint(1)
+    local _, second, _, dx = frame.hpBar:GetPoint(2)
+    assert(first == owner and second == owner and x == 0 and dx == 0, label .. " HP fill left its outline owner")
+    local background = frame.healthBackgroundBar
+    local expected = frame._msufHealthBackgroundNeedsValue and frame.hpBar or owner
+    assert((background.allPoints or select(2, background:GetPoint(1))) == expected,
+        label .. " health background left the painted HP rectangle")
+    local power = frame.MSUFSpec.power
+    if frame.targetPowerBar and power and not power.detached then
+        assert(select(2, frame.targetPowerBar:GetPoint(1)) == owner, label .. " inline power left its outline owner")
+    end
+end
+
 local function CheckSecureChildGeometry(member)
     if not h.core.Client.IsRetail then return end
     local borders = UF.elements.Borders
@@ -289,6 +332,8 @@ local function CheckSecureChildGeometry(member)
         assert(bounds.leftOffset == -outset and bounds.rightOffset == outset
             and bounds.bottomOffset == -outset and bounds.topOffset == outset,
             "docked group aura bounds did not follow the secure child")
+        -- Zero offsets already align the outline; reflow keeps one native parent.
+        CheckBarOwner(member, member, "secure " .. tostring(member.MSUFUnitKey))
     end
     h.widgets:SetCombat(true)
     local before = reads
@@ -358,10 +403,54 @@ if h.core.Client.IsRetail then
             local width = GF.GetConf(kind).barOutlineThickness
             local pixels = math.max(1, math.floor(math.floor(width * 1.64 + .5) * zoom + .5))
             assert(math.abs(overlay._msufBorderBands[width] / step - pixels) < .00001, kind .. " zoom changed the live band")
+            -- The bars must share the snapped inner edge, not the fractional cell rect.
+            CheckBarOwner(sample, overlay, kind .. " preview")
             first = first + .35
         end
+        local bar, moves = sample.hpBar, 0
+        local setPoint = rawget(bar, "SetPoint")
+        local place = bar.SetPoint
+        bar.SetPoint = function(...) moves = moves + 1; return place(...) end
+        cell:Show(1, { immediate = true })
+        bar.SetPoint = setPoint
+        assert(moves == 0, kind .. " unchanged preview rebuild re-anchored HP")
+        CheckBarOwner(sample, sample.MSUFBorderOverlay, kind .. " preview")
     end
     scene:Deactivate()
+
+    -- The master switch retires the last slanted surface without a reload. The
+    -- bulk pass never sees a pooled isolated preview, so its reuse must release
+    -- the old masks and square-edge suppression and re-seat HP/Power.
+    local applyRounded = h.core.PublicGlobals.MSUF_ApplyRoundedUnitframes
+    local shapeRoot = GF.NewPreviewScene(host)
+    shapeRoot:Activate()
+    local shapeCell = shapeRoot:Group("party")
+    local function ShowShape(slanted)
+        db.bars.slantedBarsEnabled = slanted
+        GF.InvalidateCompiledSpecs("party")
+        applyRounded()
+        shapeCell:Show(1, { immediate = true })
+        return assert(shapeCell:Frames()[1], "shape preview missing")
+    end
+    local shaped = ShowShape(true)
+    assert(not shaped._msufRGF_MaskedTextures and not shaped._msufRUFModernBorderSuppressed, "square preview took a shape")
+    local squareEdgeShown = shaped.MSUFBorderEdges.top:IsShown()
+    party.frameBarShape = "SLANTED"
+    assert(ShowShape(true) == shaped, "shape preview was not reused")
+    assert(shaped._msufRGF_MaskedTextures and shaped._msufRUFModernBorderSuppressed == true,
+        "slanted preview did not adopt the shape")
+    shapeCell:Hide()
+    assert(shaped._msufGFPreviewPooled == true, "hidden shape preview was not pooled")
+    assert(ShowShape(false) == shaped, "pooled shape preview was not reacquired")
+    assert(h.core.Optional("MSUF_RoundedUF_OnGroupFrameApplied") == nil, "rounded group hook did not retire")
+    assert(shaped._msufRGF_MaskedTextures == nil, "reused preview kept slanted masks")
+    assert(shaped._msufRUFModernBorderSuppressed == nil and shaped.MSUFBorderEdges.top:IsShown() == squareEdgeShown,
+        "reused preview kept its square outline suppressed")
+    CheckBarOwner(shaped, shaped.MSUFBorderOverlay, "released shape preview")
+    shapeRoot:Deactivate()
+    party.frameBarShape, db.bars.slantedBarsEnabled = nil, nil
+    GF.InvalidateCompiledSpecs("party")
+    applyRounded()
 
     local boss = h.env.CreateFrame("Button", nil, h.env.UIParent)
     boss.MSUFUnitKey = "boss1"

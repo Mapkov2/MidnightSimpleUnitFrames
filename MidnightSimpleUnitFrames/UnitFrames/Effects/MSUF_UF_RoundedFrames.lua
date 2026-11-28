@@ -1478,6 +1478,17 @@ local function ForEachGroupFrame(fn)
   end
 end
 
+-- One cold shape apply. When it flips the square-edge suppression, the
+-- standard bars re-seat on the outline in the same pass.
+local function ApplyFrameShape(f, group, kind)
+  local wasSuppressed = f._msufRUFModernBorderSuppressed
+  if group then ApplyToGroupFrame(f, kind) else ApplyToUnitFrame(f) end
+  if wasSuppressed == f._msufRUFModernBorderSuppressed then return end
+  if f.MSUFNormalOutlineBounds or f.MSUFBorderOverlay then MSUF.UF.elements.Borders.RefreshPixelGeometry(f) end
+  local anchors = not group and MSUF.Client.IsRetail and MSUF.Castbars and MSUF.Castbars.Anchors
+  if anchors and anchors.OnUnitframeOutlineChanged then anchors.OnUnitframeOutlineChanged(f) end
+end
+
 local function UpdateMouseoverHotState(enabled)
   local mouseoverEnabled = enabled == true and RoundedMouseoverEnabled()
   unitMouseoverHotEnabled = mouseoverEnabled and RoundedUnitFramesEnabled() or false
@@ -1530,16 +1541,6 @@ local function ApplyAll()
   end
   local restoreKinds = bulkGF and type(bulkGF.RefreshVisuals) == "function" and {} or nil
   roundedBulkRestoreKinds = restoreKinds
-  local anchors = MSUF.Client.IsRetail and MSUF.Castbars and MSUF.Castbars.Anchors
-  local outlineChanged = anchors and anchors.OnUnitframeOutlineChanged
-  local function ApplyFrameShape(f, group, kind)
-    local wasSuppressed = f._msufRUFModernBorderSuppressed
-    if group then ApplyToGroupFrame(f, kind) else ApplyToUnitFrame(f) end
-    if wasSuppressed ~= f._msufRUFModernBorderSuppressed then
-      if f.MSUFNormalOutlineBounds then MSUF.UF.elements.Borders.RefreshPixelGeometry(f) end
-      if outlineChanged and not group then outlineChanged(f) end
-    end
-  end
   ForEachUnitFrame(function(f) ApplyFrameShape(f, IsGroupFrame(f)) end)
   ForEachGroupFrame(function(f, kind) ApplyFrameShape(f, true, kind) end)
   RefreshGroupBlockRoundedBorders(groupIndicatorHotEnabled)
@@ -1843,6 +1844,22 @@ RoundedDecorator.Visuals.barGloss = function(frame)
   if IsCombatLocked() then DeferApply() return end
   if IsGroupFrame(frame) then return ApplyToGroupFrame(frame) end
   return ApplyToUnitFrame(frame)
+end
+-- The bulk apply never reaches a pooled isolated scene frame. Once the group
+-- hook retires, its next structural apply releases leftover masks and
+-- suppressed square edges; a clean frame costs two field reads.
+-- Synthetic preview frames only: apply the active shape, or release a reused frame's leftover shape.
+RoundedDecorator.ApplyGroupScene = function(frame, kind)
+  if not frame then return end
+  if roundedSurfaceActive then
+    if IsCombatLocked() then
+      DeferApply()
+      return
+    end
+  elseif not (frame._msufRGF_MaskedTextures or frame._msufRUFModernBorderSuppressed) then
+    return
+  end
+  ApplyFrameShape(frame, true, kind)
 end
 RoundedDecorator.OwnsMask = function(frame, texture)
   if roundedSurfaceActive or (RoundedDecorator.active and IsEnabled()) then return true end

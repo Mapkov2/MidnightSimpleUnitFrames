@@ -504,6 +504,22 @@ local function SyncNormalBounds(frame, step, width, height, left, bottom, right,
   if auras and auras.RefreshOutlineLaneAnchors then auras.RefreshOutlineLaneAnchors(frame) end
 end
 
+-- Reuse the outline's snapped inner rectangle for ordinary unit bars and
+-- group previews. Live secure group children paint on their own native rect.
+local function SyncBarLayout(frame, overlay)
+  if UF.Factory.IsBossFrame(frame) then return end
+  local spec = frame.MSUFSpec
+  if overlay and (not spec or (spec.scope == "group" or frame._msufIsGroupFrameShell) and not frame._msufGFPreviewScene
+    or frame._msufRUFModernBorderSuppressed or not Borders.IsEnabled(frame, spec)) then
+    overlay = nil
+  end
+  if not UF.elements.Health.SetLayoutAnchor(frame, overlay) then return end
+  local power = spec and spec.power
+  if frame.targetPowerBar and power and not power.detached then
+    UF.elements.Power.LayoutInline(frame, frame.targetPowerBar, power, tonumber(power.height) or 3)
+  end
+end
+
 local function RememberScreenFallback(frame, left, bottom, width, height, step, disabled)
   frame._msufFallbackOutlineX, frame._msufFallbackOutlineY = left, bottom
   frame._msufFallbackOutlineW, frame._msufFallbackOutlineH = width, height
@@ -538,6 +554,7 @@ function Borders.RefreshPixelGeometry(frame, disabled, viewportPixel, fallbackSc
   if overlay then UpdateBandSizes(frame, overlay, step) end
   if not step or not left then
     frame._msufFallbackOutlineX = nil
+    SyncBarLayout(frame)
     SyncNormalBounds(frame)
     if overlay and overlay._msufBorderLeft ~= nil then
       overlay:ClearAllPoints()
@@ -582,6 +599,7 @@ function Borders.RefreshPixelGeometry(frame, disabled, viewportPixel, fallbackSc
     overlay._msufBorderLeft, overlay._msufBorderBottom = x, y
     overlay._msufBorderRight, overlay._msufBorderTop = dx, dy
   end
+  if overlay then SyncBarLayout(frame, disabled ~= true and overlay or nil) end
   if frame._msufLoadedFromScreenCache then
     RememberScreenFallback(frame, left, bottom, width, height, step, disabled)
   else
@@ -1264,7 +1282,7 @@ function Borders.Apply(frame, spec)
     NotifyRoundedBorder(frame, frame._msufBorderShown == true, frame._msufBorderVisualSource,
       frame._msufBorderVisualThickness, r, g, b, a, true)
   end
-  if frame.MSUFNormalOutlineBounds and wasSuppressed ~= frame._msufRUFModernBorderSuppressed then
+  if MODERN_OUTLINE and wasSuppressed ~= frame._msufRUFModernBorderSuppressed then
     Borders.RefreshPixelGeometry(frame)
   end
   NotifyCastbarOutline(frame)
@@ -1347,7 +1365,9 @@ function Borders.Disable(frame)
   end
   SetBorder(frame, false)
   NotifyRoundedBorder(frame, false, "hidden", 0, 0, 0, 0, 0)
-  if frame and frame.MSUFNormalOutlineBounds then Borders.RefreshPixelGeometry(frame, true) end
+  if frame and (frame.MSUFNormalOutlineBounds or frame._msufBarLayoutAnchor) then
+    Borders.RefreshPixelGeometry(frame, true)
+  end
   NotifyCastbarOutline(frame)
 end
 

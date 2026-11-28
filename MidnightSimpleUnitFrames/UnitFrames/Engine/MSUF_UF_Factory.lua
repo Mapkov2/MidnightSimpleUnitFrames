@@ -534,6 +534,7 @@ local function RefreshBossPhysicalGeometry()
   return changed
 end
 
+Factory.IsBossFrame = IsBossFrame
 Factory.ApplyBossPhysicalBarGeometry = ApplyBossPhysicalBarGeometry
 Factory.RefreshBossPhysicalGeometry = RefreshBossPhysicalGeometry
 ExportPublic("MSUF_ApplyBossPhysicalBarGeometry", ApplyBossPhysicalBarGeometry, false)

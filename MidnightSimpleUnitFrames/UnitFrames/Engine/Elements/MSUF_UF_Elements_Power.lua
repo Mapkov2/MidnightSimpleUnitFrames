@@ -957,6 +957,19 @@ local function ApplyPowerMedia(frame, bar, power, spec, detached)
   return trail
 end
 
+function Power.LayoutInline(frame, bar, power, height)
+  local anchor = frame._msufBarLayoutAnchor or frame
+  bar:ClearAllPoints()
+  if power.embed == false then
+    bar:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -1)
+    bar:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -1)
+  else
+    bar:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 0, 0)
+    bar:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 0, 0)
+  end
+  bar:SetHeight(height)
+end
+
 function Power.Apply(frame, spec, sample)
   if not frame.targetPowerBar then Power.Create(frame, spec) end
   local bar = frame.targetPowerBar
@@ -980,16 +993,7 @@ function Power.Apply(frame, spec, sample)
     bar._msufDetachedWidth = nil
     local inlineLevel = frame.GetFrameLevel and ((frame:GetFrameLevel() or 1) + 1) or nil
     if inlineLevel then SetPowerFrameLevel(bar, inlineLevel) end
-    bar:ClearAllPoints()
-    if power.embed == false then
-      bar:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -1)
-      bar:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, -1)
-      bar:SetHeight(h)
-    else
-      bar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-      bar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-      bar:SetHeight(h)
-    end
+    Power.LayoutInline(frame, bar, power, h)
   end
   local trail = ApplyPowerMedia(frame, bar, power, spec, detached)
   -- Native fill axis for the inline/embedded bar. ApplyShapeMedia owns
