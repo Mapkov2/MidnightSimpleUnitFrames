@@ -8,31 +8,62 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "9D622578374135B7505935CECB33AA65968012B74ED75A012506F0B73718772B",
-    currentVersion = "7.0.5-beta5",
+    sourceSha256 = "82E3AFB47B369CA8641D25A3ABF1BC4C17E305BAA280FD6DF0AD0424E583D5CC",
+    currentVersion = "7.0.5",
     historyFromVersion = "6.02",
-    previousVersion = "7.0.4",
-    rangeLabel = "7.0.4 -> 7.0.5-beta5",
+    previousVersion = "6.02",
+    rangeLabel = "6.02 -> 7.0.5",
     entries = {
         {
-            version = "7.0.5-beta5",
+            version = "7.0.5",
             date = "2026-11-28",
             sections = {
                 {
-                    title = "Unit frames and auras",
+                    title = "Highlights",
                     bullets = {
-                        "Missing-health backgrounds now use the native bar fill on all supported clients. Flat party and raid backgrounds keep clean edges, and Retail health bars keep their first visible pixel beside the frame outline.",
-                        "Rectangular outlines and attached auras align to the physical pixel grid. Aura previews now follow the in-game spacing and keep the final countdown visible before fading expired icons.",
-                        "On Forever, dependent unit frames use direct health and power events when available and keep their fallback for other targets. Riptide ranks are recognized by the group spell indicator.",
+                        {
+                            text = "3D portraits. Open Unit Frames > Player > Portrait to try them. They're also available on other supported unit frames and party frames. On Retail and WoW Forever, affected portraits switch to 2D automatically during instanced combat. Player and pet portraits can stay in 3D.",
+                            link = {
+                                pageKey = "uf_player",
+                                query = "3D portrait",
+                                label = "Player Portrait Render",
+                                sectionId = "portrait",
+                                controlId = "menu2.uf_player.unit.portrait.portraitrender",
+                                settingKey = "player.portraitRender",
+                                prepareKind = "menuTab",
+                                prepareValue = "general",
+                            },
+                        },
+                        {
+                            text = "Pixel-perfect alignment. Frame outlines, attached auras, castbars, castbar icons, and class resource pips line up on the physical pixel grid. Options and Edit Mode previews follow the same placement rules.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Cast timer. Long casts show >30 while more than 30 seconds remain on supported timer displays, then switch to the countdown.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Combat timer. Anchor it to the top-right corner of the chat window and choose plain text or square, round, curly, or angle brackets.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Edit Mode pop-ups. When editable elements overlap, click to choose which settings pop-up opens. Hover a choice to highlight its element.",
+                            linkless = true,
+                        },
                     },
                 },
                 {
-                    title = "Castbars and options",
+                    title = "Fixes and improvements",
                     bullets = {
-                        "Castbars and icons align with painted frame outlines. The Options and Edit Mode previews use the same placement rules, and Boss castbars retain their existing profile positioning.",
-                        "Spell names and timer text use the available space on the selected text line. Centered spell names retain their offset beside a side-aligned timer.",
-                        "Updated the Modern Dark preset and improved the layout of narrow Options windows.",
-                        "Added an on-demand stutter monitor. Use /msuf stutter to start or stop it and /msuf stutter report to view a copyable report.",
+                        "Fixed missing-health backgrounds at full opacity and cleaned up the first visible pixel along the frame outline. Class resource pips realign after UI scale changes.",
+                        "Fixed rare party layout and portrait issues when joining in combat, and party sorting when names arrive late in a dungeon.",
+                        "Fixed 3D portraits showing the previous target when Blizzard withholds the current target identity. That unit uses its own 2D portrait until the client can display a 3D model.",
+                        "Player castbars attached to the Utility cooldown row match its width and position. Boss castbars retain their saved positions.",
+                        "Aura previews follow in-game spacing and expiry. External defensive auras can use their own icon style and shape.",
+                        "On WoW Forever, improved health and power updates for dependent unit frames and added Riptide ranks to group spell indicators.",
+                        "The Bars page places its Party and Raid samples in the same position as the first live group frame and keeps visible groups in place.",
+                        "Fixed unreadable separators in the Edit Mode movement hint.",
+                        "Updated the Modern Dark preset.",
                     },
                 },
             },

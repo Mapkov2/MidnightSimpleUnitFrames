@@ -1,5 +1,34 @@
 # Midnight Simple Unit Frames Changelog
 
+## 7.0.5 - 2026-11-28
+
+### Highlights
+
+- **3D portraits.** Open Unit Frames > Player > Portrait to try them. They're also available on other supported unit frames and party frames. On Retail and WoW Forever, affected portraits switch to 2D automatically during instanced combat. Player and pet portraits can stay in 3D.
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"portrait","controlId":"menu2.uf_player.unit.portrait.portraitrender","settingKey":"player.portraitRender","prepareKind":"menuTab","prepareValue":"general","query":"3D portrait","label":"Player Portrait Render"} -->
+- **Pixel-perfect alignment.** Frame outlines, attached auras, castbars, castbar icons, and class resource pips line up on the physical pixel grid. Options and Edit Mode previews follow the same placement rules.
+<!-- msuf-menu-link: none -->
+- **Cast timer.** Long casts show **>30** while more than 30 seconds remain on supported timer displays, then switch to the countdown.
+<!-- msuf-menu-link: none -->
+- **Combat timer.** Anchor it to the top-right corner of the chat window and choose plain text or square, round, curly, or angle brackets.
+<!-- msuf-menu-link: none -->
+- **Edit Mode pop-ups.** When editable elements overlap, click to choose which settings pop-up opens. Hover a choice to highlight its element.
+<!-- msuf-menu-link: none -->
+
+### Fixes and improvements
+
+Most fixes address edge cases in specific layouts, combat transitions, or imported profiles.
+
+- Fixed missing-health backgrounds at full opacity and cleaned up the first visible pixel along the frame outline. Class resource pips realign after UI scale changes.
+- Fixed rare party layout and portrait issues when joining in combat, and party sorting when names arrive late in a dungeon.
+- Fixed 3D portraits showing the previous target when Blizzard withholds the current target identity. That unit uses its own 2D portrait until the client can display a 3D model.
+- Player castbars attached to the Utility cooldown row match its width and position. Boss castbars retain their saved positions.
+- Aura previews follow in-game spacing and expiry. External defensive auras can use their own icon style and shape.
+- On WoW Forever, improved health and power updates for dependent unit frames and added Riptide ranks to group spell indicators.
+- The Bars page places its Party and Raid samples in the same position as the first live group frame and keeps visible groups in place.
+- Fixed unreadable separators in the Edit Mode movement hint.
+- Updated the Modern Dark preset.
+
 ## 7.0.5-beta5 - 2026-11-28
 
 ### Unit frames and auras
@@ -19,7 +48,7 @@
 
 ### Castbars
 
-- Centered spell names keep their configured position when the cast timer is on either side. The timer still limits the available name width in Auto fit and Manual width modes.
+- Fixed a Beta 3 regression where centered spell names shifted when the cast timer was on either side. Centered spell names now keep their configured position. The timer still limits the available name width in Auto fit and Manual width modes.
 - Player and Target castbars preserve these settings when you copy a profile or rebuild it from an export.
 
 ## 7.0.5-beta3 - 2026-11-27
