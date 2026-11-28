@@ -760,6 +760,16 @@ local function StopPendingGroupDrag(frame)
   end
 end
 
+local function OpenGroupFramePopup(frame, kind, key, source)
+  if EM2.State then EM2.State.SetUnitKey(key) end
+  if EM2.Focus and EM2.Focus.SetSelection then
+    EM2.Focus.SetSelection(key, kind == "priority" and "placement" or nil, nil, { source = source or "group-preview" })
+  end
+  if EM2.Popups and EM2.Popups.Open then
+    EM2.Popups.Open(key, frame)
+  end
+end
+
 local function ClickGroupFrame(frame, kind, button, source)
   if button ~= "LeftButton" and button ~= "RightButton" then return end
   if frame and frame._msufGFEM2Dragging then return end
@@ -768,13 +778,11 @@ local function ClickGroupFrame(frame, kind, button, source)
   kind = NormalizeKind(kind)
   local key = kind and KIND_TO_KEY[kind]
   if not key then return end
-  if EM2.State then EM2.State.SetUnitKey(key) end
-  if EM2.Focus and EM2.Focus.SetSelection then
-    EM2.Focus.SetSelection(key, kind == "priority" and "placement" or nil, nil, { source = source or "group-preview" })
-  end
-  if EM2.Popups and EM2.Popups.Open then
-    EM2.Popups.Open(key, frame)
-  end
+  local picker, movers = EM2.OverlapPicker, EM2.Movers
+  if picker and movers and picker.TryOpen(movers.Get(key), frame, function(anchor)
+    OpenGroupFramePopup(anchor, kind, key, source)
+  end) then return end
+  OpenGroupFramePopup(frame, kind, key, source)
 end
 
 local function WireDragFrame(frame, kind, source)

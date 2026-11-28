@@ -54,6 +54,7 @@ local function NotifyGuidedPopupOpened(key)
 end
 
 function Popups.CloseAll()
+    if EM2.OverlapPicker then EM2.OverlapPicker.Close() end
     if EM2.PositionPopup then EM2.PositionPopup.Close() end
     if EM2.ExternalPopup then EM2.ExternalPopup.Close() end
     if EM2.ResourcePopup then EM2.ResourcePopup.Close() end

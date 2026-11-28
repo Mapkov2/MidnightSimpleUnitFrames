@@ -194,6 +194,7 @@ local pendingAuraDragStartX
 local pendingAuraDragStartY
 local auraDragCaptureFrame
 local BeginAuraGroupDrag
+local pressedGroup, pressedButton, pressX, pressY
 
 local function OpenAuraGroupPopup(group)
     if not (group and IsEditModeActive() and not IsConfigBlocked()) then return false end
@@ -338,6 +339,7 @@ BeginAuraGroupDrag = function(self, fromMotion)
     self._dragMoved = false
     self._dragStartedByMotion = fromMotion == true
     self._dragging = true
+    if pressedGroup == self then pressedGroup = nil end
     self._lastDragX = nil
     self._lastDragY = nil
     self._dragRuntimeElapsed = AURA_DRAG_RUNTIME_INTERVAL
@@ -374,7 +376,7 @@ local function EndAuraGroupDrag(self, button, suppressClick)
             self._suppressNextAuraClick = nil
             return false
         end
-        if not suppressClick and button == "LeftButton" then OpenAuraGroupPopup(self) end
+        if suppressClick and pressedGroup == self then pressedGroup = nil end
         return false
     end
 
@@ -419,6 +421,32 @@ local function EndAuraGroupDrag(self, button, suppressClick)
     return false
 end
 
+
+local function AuraGroupMouseDown(group, button)
+    if button ~= "LeftButton" and button ~= "RightButton" then return end
+    pressedGroup = nil
+    if not IsEditModeActive() or IsConfigBlocked() or group._dragging then return end
+    pressedGroup, pressedButton = group, button
+    group._suppressNextAuraClick = nil
+    pressX, pressY = GetCursorPosition()
+    if button == "RightButton" then
+        StopAuraPendingDrag(group)
+    else
+        QueueAuraPendingDrag(group, button)
+    end
+end
+
+local function AuraGroupMouseUp(group, button)
+    local pressed = pressedGroup == group and pressedButton == button
+    if pressed then pressedGroup = nil end
+    local click = pressed and not group._dragging and not group._suppressNextAuraClick
+    EndAuraGroupDrag(group, button)
+    if not (click and pressX and pressY and IsEditModeActive() and not IsConfigBlocked()) then return end
+    local x, y = GetCursorPosition()
+    if not (x and y) or math_max(math_abs(x - pressX), math_abs(y - pressY)) > 4 then return end
+    local picker = EM2 and EM2.OverlapPicker
+    if not (picker and picker.TryOpen(group)) then OpenAuraGroupPopup(group) end
+end
 
 local function IsSecretValue(value)
     -- issecretvalue is the sanctioned never-throwing probe.
@@ -681,8 +709,8 @@ end
 return {
     PromoteRuntimeLayout = PromoteRuntimeLayout,
     OpenAuraGroupPopup = OpenAuraGroupPopup,
-    StopAuraPendingDrag = StopAuraPendingDrag,
-    QueueAuraPendingDrag = QueueAuraPendingDrag,
+    AuraGroupMouseDown = AuraGroupMouseDown,
+    AuraGroupMouseUp = AuraGroupMouseUp,
     EndAuraGroupDrag = EndAuraGroupDrag,
     SetRuntimeAuraHidden = SetRuntimeAuraHidden,
     BeginAuraGroupDrag = BeginAuraGroupDrag,

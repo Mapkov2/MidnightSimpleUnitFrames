@@ -71,6 +71,14 @@ function Methods:IsShown() return self.shown end
 function Methods:IsVisible() return self.shown end
 function Methods:SetAlpha(alpha) self.alpha = alpha end
 function Methods:GetAlpha() return self.alpha end
+function Methods:GetEffectiveAlpha()
+    local alpha, frame = self.alpha, self
+    while frame.parent and not frame.ignoreParentAlpha do
+        frame = frame.parent
+        alpha = alpha * (frame.alpha or 1)
+    end
+    return alpha
+end
 function Methods:SetIgnoreParentAlpha(ignore) self.ignoreParentAlpha = ignore end
 function Methods:IsIgnoringParentAlpha() return self.ignoreParentAlpha end
 function Methods:SetIgnoreParentScale(ignore) self.ignoreParentScale = ignore end

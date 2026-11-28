@@ -1,0 +1,232 @@
+-- Exercise the real Core, Suite API and Auras3 click routes with a Blizzard menu double.
+local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
+local flavor = arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
+local world = World.New(root, flavor)
+local env, core = world.env, world.core
+local cursorX, cursorY = 100, 100
+local modified, locked = false, false
+env.GetCursorPosition = function() return cursorX, cursorY end
+env.IsModifierKeyDown = function() return modified end
+env.InCombatLockdown = function() return locked end
+env.UnitAffectingCombat = function() return false end
+env.UnitExists = function() return true end
+env.UnitClass = function() return "Hunter", "HUNTER", 3 end
+
+local menu, created = nil, 0
+local function CloseMenu(expected)
+    assert(menu and menu == expected, "invalid menu close")
+    menu = nil
+    expected.onClose()
+end
+env.Menu = { GetManager = function()
+    return { CloseMenu = function(_, expected) CloseMenu(expected) end }
+end }
+env.MenuUtil = { CreateContextMenu = function(owner, generator, data)
+    assert(not menu, "two overlap menus open")
+    local result = { owner = owner, rows = {} }
+    local description = {
+        SetScrollMode = function(_, height) assert(height > 0) end,
+        CreateButton = function(_, label, select, row)
+            local button = { label = label, select = select, row = row,
+                SetOnEnter = function(self, action) self.enter = action end,
+                SetOnLeave = function(self, action) self.leave = action end }
+            result.rows[#result.rows + 1] = button
+            return button
+        end,
+    }
+    result.SetClosedCallback = function(self, action) self.onClose = action end
+    generator(owner, description, data)
+    menu, created = result, created + 1
+    return result
+end }
+
+world:Boot()
+local failure = world:FirstFailure()
+assert(not failure, failure and failure.message)
+local em, api = core.EditModeController, core.EditModeAPI
+local ui = env.UIParent
+ui:SetScale(0.8)
+ui:SetSize(1200, 800)
+core.PublicGlobals.MSUF_InitProfiles()
+local active = true
+em.State.IsActive = function() return active end
+em.Util.IsConfigCombatLocked = function() return locked end
+em.State.SetUnitKey = function() end
+
+local opened, popupAnchor
+em.UnitPopup.Open = function(key, anchor) opened, popupAnchor = key, anchor end
+em.ExternalPopup.Open = function(key, anchor) opened, popupAnchor = key, anchor end
+em.AuraPopup.Open = function(unit, group)
+    opened, popupAnchor = unit .. ":" .. core.PublicGlobals.MSUF_EM2_ActiveAuraGroup, group
+end
+
+local function Bounds(frame, left, bottom, width, height)
+    frame.left, frame.bottom = left, bottom
+    frame:SetSize(width, height)
+    return frame
+end
+local player = Bounds(env.CreateFrame("Frame", nil, ui), 100, 100, 100, 40)
+local external = Bounds(env.CreateFrame("Frame", nil, ui), 100, 100, 100, 40)
+em.Registry.Register({
+    key = "player", label = "Player", popupType = "unit", getFrame = function() return player end,
+    getSupplementalMoverBounds = function() return { { l = 101, r = 150, b = 101, t = 140 } } end,
+})
+local function Position() return 0, 0 end
+local function RegisterSuite()
+    assert(api.RegisterElement("MSUFSuite.cooldownmanager", {
+        id = "essential", label = "Essential cooldowns", getFrame = function() return external end,
+        getPosition = Position, setPosition = Position,
+    }))
+end
+RegisterSuite()
+local suiteKey = "external:msufsuite.cooldownmanager:essential"
+em.Movers.Show()
+local unitMover = Bounds(assert(em.Movers.Get("player")), 100, 100, 100, 40)
+local suiteMover = Bounds(assert(em.Movers.Get(suiteKey)), 400, 100, 100, 40)
+local extra = Bounds(assert(unitMover._msufSupplementalRegions[1]), 101, 101, 49, 39)
+
+local function Fire(frame, script, button)
+    return assert(frame:GetScript(script), script)(frame, button)
+end
+local function Click(frame, button)
+    Fire(frame, "OnClick", button or "LeftButton")
+end
+local function Select(label)
+    local current = assert(menu)
+    for _, entry in ipairs(current.rows) do
+        if entry.label == label then
+            entry.enter()
+            entry.leave()
+            entry.select(entry.row)
+            CloseMenu(current)
+            return
+        end
+    end
+    error("missing candidate " .. label)
+end
+
+Click(extra)
+assert(opened == "player" and popupAnchor == player and not menu, "supplemental and main counted twice")
+suiteMover:SetScale(0.5)
+Bounds(suiteMover, 200, 200, 100, 80)
+opened = nil
+Click(unitMover, "RightButton")
+assert(menu and menu.owner == unitMover and #menu.rows == 2 and not opened, "scaled overlap did not defer popup")
+assert(menu.rows[1].label == "Player Name Position", "clicked frame is not first")
+Click(suiteMover)
+assert(created == 1, "same propagated click reopened chooser")
+Select("Essential cooldowns")
+assert(opened == suiteKey and popupAnchor == suiteMover, "Suite popup lost its key or anchor")
+
+modified = true
+Click(suiteMover)
+assert(not menu and opened == suiteKey, "modifier click changed its direct route")
+modified = false
+unitMover._suppressNextClick = true
+Click(unitMover)
+assert(not menu and opened == suiteKey, "drag release opened a popup")
+
+Click(unitMover)
+assert(menu, "overlap picker did not reopen")
+suiteMover:EnableMouse(false)
+opened = nil
+Select("Essential cooldowns")
+assert(not opened, "disabled target was still selectable")
+Click(unitMover)
+assert(not menu and opened == "player", "disabled target counted as a hit")
+suiteMover:EnableMouse(true)
+suiteMover:SetAlpha(0)
+Click(unitMover)
+assert(not menu and opened == "player", "transparent target counted as a hit")
+suiteMover:SetAlpha(1)
+suiteMover._label:SetText(nil)
+Click(unitMover)
+assert(menu and menu.rows[2].label == "Essential cooldowns", "empty label lost the registered name")
+em.Popups.CloseAll()
+suiteMover._label:SetText("Essential cooldowns")
+assert(not menu, "popup teardown did not close the chooser")
+
+em.Movers.Hide()
+em.Movers.Show()
+Bounds(unitMover, 100, 100, 100, 40)
+Bounds(extra, 101, 101, 49, 39)
+Bounds(suiteMover, 200, 200, 100, 80)
+Click(unitMover)
+assert(menu and #menu.rows == 2, "reused movers lost their overlap registration")
+em.Popups.CloseAll()
+Bounds(unitMover, 400, 100, 100, 40)
+Click(suiteMover)
+assert(menu and #menu.rows == 2, "reused supplemental region was missed by another mover's click")
+Select("Player Name Position")
+assert(opened == "player" and popupAnchor == player, "supplemental hit used the wrong popup anchor")
+Bounds(unitMover, 100, 100, 100, 40)
+assert(api.UnregisterElement("MSUFSuite.cooldownmanager", "essential"))
+RegisterSuite()
+em.Movers.Show()
+local replacement = Bounds(assert(em.Movers.Get(suiteKey)), 100, 100, 100, 40)
+assert(replacement ~= suiteMover, "expected a new Suite mover after unregister")
+suiteMover = replacement
+Click(unitMover)
+assert(menu and #menu.rows == 2, "removed mover leaked or replacement missing")
+locked, opened = true, nil
+Select("Essential cooldowns")
+assert(not opened and not menu, "stale selection opened in combat")
+locked = false
+
+local a3 = core.MSUF_Auras3
+a3._runtimeFrames = { player = player }
+local conf = a3.EnsureDB()
+conf.enabled, conf.showPlayer = true, true
+core.ExportPublic("MSUF_UnitEditModeActive", true)
+core.ExportPublic("MSUF_UnitPreviewActive", true)
+a3.EditMode.RefreshUnit("player")
+local aura = assert(a3.EditMode.groups.player.buff, "player aura mover missing")
+Bounds(aura, 100, 100, 100, 40)
+Bounds(aura.Hitbox, 100, 100, 100, 40)
+for _, group in pairs(a3.EditMode.groups.player) do
+    if group ~= aura then group:Hide() end
+end
+
+opened = nil
+Fire(aura.Hitbox, "OnMouseDown", "RightButton")
+assert(not menu and not opened, "pressed aura opened prematurely")
+Fire(aura.Hitbox, "OnMouseUp", "RightButton")
+assert(menu and #menu.rows == 3 and not opened, "aura click omitted another owner or duplicated hitbox")
+Click(unitMover, "RightButton")
+assert(menu.owner == aura and #menu.rows == 3, "forwarded aura click replaced the chooser")
+Select(aura.Label:GetText())
+assert(opened == "player:buff" and popupAnchor == aura, "aura popup lost its lane or anchor")
+Bounds(aura, 400, 100, 100, 40)
+Click(unitMover)
+assert(menu and #menu.rows == 3, "aura input region was omitted from a Core click")
+em.Popups.CloseAll()
+Bounds(aura, 100, 100, 100, 40)
+
+unitMover:Hide()
+extra:Hide()
+suiteMover:Hide()
+opened = nil
+Fire(aura.Hitbox, "OnMouseDown", "LeftButton")
+Fire(aura.Hitbox, "OnMouseUp", "LeftButton")
+assert(opened == "player:buff" and not menu, "single aura did not open directly")
+
+opened = nil
+Fire(aura.Hitbox, "OnMouseDown", "LeftButton")
+aura._suppressNextAuraClick = true
+Fire(aura.Hitbox, "OnMouseUp", "LeftButton")
+assert(not opened and not menu, "suppressed aura release opened a popup")
+
+unitMover:Show()
+opened = nil
+Fire(aura.Hitbox, "OnMouseDown", "LeftButton")
+Fire(aura.Hitbox, "OnDragStart", "LeftButton")
+Fire(aura.Hitbox, "OnDragStop", "LeftButton")
+Fire(aura.Hitbox, "OnMouseUp", "LeftButton")
+assert(not menu and not opened, "aura drag release opened a popup")
+
+locked = true
+Fire(aura.Hitbox, "OnMouseDown", "LeftButton")
+Fire(aura.Hitbox, "OnMouseUp", "LeftButton")
+assert(not menu and not opened, "aura popup opened in combat")
+print("PASS click-only Core, Auras3 and Suite overlap selection on " .. flavor)

@@ -427,6 +427,17 @@
       ]
     },
     {
+      "test": "tools/tests/editmode_overlap_picker_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/unitframe_clamped_drag_smoke.lua",
       "phase": "runtime",
       "arguments": [

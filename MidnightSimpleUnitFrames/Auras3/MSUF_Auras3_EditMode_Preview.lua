@@ -48,8 +48,8 @@ local LaneIconStyle = layout.LaneIconStyle
 local PositionPreviewGroup = layout.PositionPreviewGroup
 local FallbackMetrics = layout.FallbackMetrics
 local OpenAuraGroupPopup = drag.OpenAuraGroupPopup
-local StopAuraPendingDrag = drag.StopAuraPendingDrag
-local QueueAuraPendingDrag = drag.QueueAuraPendingDrag
+local AuraGroupMouseDown = drag.AuraGroupMouseDown
+local AuraGroupMouseUp = drag.AuraGroupMouseUp
 local EndAuraGroupDrag = drag.EndAuraGroupDrag
 local SetRuntimeAuraHidden = drag.SetRuntimeAuraHidden
 local BeginAuraGroupDrag = drag.BeginAuraGroupDrag
@@ -282,18 +282,8 @@ local function CreateGroup(unit, kind)
     group._msufA3SnapName = snapName
     group:Hide()
 
-    group:SetScript("OnMouseDown", function(self, button)
-        if button == "RightButton" then
-            StopAuraPendingDrag(self)
-            OpenAuraGroupPopup(self)
-            return
-        end
-        QueueAuraPendingDrag(self, button)
-    end)
-
-    group:SetScript("OnMouseUp", function(self, button)
-        EndAuraGroupDrag(self, button)
-    end)
+    group:SetScript("OnMouseDown", AuraGroupMouseDown)
+    group:SetScript("OnMouseUp", AuraGroupMouseUp)
     group:SetScript("OnDragStart", function(self)
         BeginAuraGroupDrag(self, true)
     end)
@@ -314,16 +304,11 @@ local function CreateGroup(unit, kind)
     hitbox._msufA3HitboxOwner = group
     hitbox:SetScript("OnMouseDown", function(self, button)
         local owner = self._msufA3HitboxOwner or self:GetParent()
-        if button == "RightButton" then
-            StopAuraPendingDrag(owner)
-            OpenAuraGroupPopup(owner)
-        else
-            QueueAuraPendingDrag(owner, button)
-        end
+        AuraGroupMouseDown(owner, button)
     end)
     hitbox:SetScript("OnMouseUp", function(self, button)
         local owner = self._msufA3HitboxOwner or self:GetParent()
-        EndAuraGroupDrag(owner, button)
+        AuraGroupMouseUp(owner, button)
     end)
     hitbox:SetScript("OnDragStart", function(self)
         local owner = self._msufA3HitboxOwner or self:GetParent()
@@ -335,6 +320,11 @@ local function CreateGroup(unit, kind)
     end)
     group.Hitbox = hitbox
 
+    local controller = MSUF.EditModeController
+    if controller and controller.OverlapPicker then
+        controller.OverlapPicker.Register(group, label, OpenAuraGroupPopup)
+        controller.OverlapPicker.AddRegion(group, hitbox)
+    end
     byUnit[kind] = group
     return group
 end
