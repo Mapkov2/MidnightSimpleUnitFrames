@@ -8,12 +8,35 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "ED6372804ECE3BEE06E0AA10F9A61BF69E93691A72E9CD7B5BEA3E3C3BBA0614",
-    currentVersion = "7.0.51",
+    sourceSha256 = "F7F6E34BDEA4E2AAC1E25181718D95D14D7D94E0261464AE0C9F729A78A43E44",
+    currentVersion = "7.0.52-beta1",
     historyFromVersion = "6.02",
-    previousVersion = "6.02",
-    rangeLabel = "6.02 -> 7.0.51",
+    previousVersion = "7.0.51",
+    rangeLabel = "7.0.51 -> 7.0.52-beta1",
     entries = {
+        {
+            version = "7.0.52-beta1",
+            date = "2026-11-29",
+            sections = {
+                {
+                    title = "Highlights",
+                    bullets = {
+                        {
+                            text = "Health and power animations. Choose new damage, healing, and fill-edge effects for health bars and preview them in the dropdowns. Power bars support smooth and chunked fills.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Alternative Mana power text. Show your current mana, maximum mana, or percentage on the Alternative Mana bar, with adjustable size and position.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Frame Outline. Enable Keep outline on frame under Bars > Frame Outline to draw True Outline artwork inside the frame edge.",
+                            linkless = true,
+                        },
+                    },
+                },
+            },
+        },
         {
             version = "7.0.51",
             date = "2026-11-28",

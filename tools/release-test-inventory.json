@@ -328,6 +328,17 @@
       ]
     },
     {
+      "test": "tools/tests/classpower_altmana_text_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/dashboard_setup_resize_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -3274,6 +3285,28 @@
     {
       "test": "tools/tests/group_health_background_edge_smoke.lua",
       "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/health_change_effects_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/health_change_menu_smoke.lua",
+      "phase": "menu",
       "clients": [
         "Mainline",
         "Vanilla",

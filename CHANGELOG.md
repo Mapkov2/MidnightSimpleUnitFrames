@@ -1,5 +1,16 @@
 # Midnight Simple Unit Frames Changelog
 
+## 7.0.52-beta1 - 2026-11-29
+
+### Highlights
+
+- **Health and power animations.** Choose new damage, healing, and fill-edge effects for health bars and preview them in the dropdowns. Power bars support smooth and chunked fills.
+<!-- msuf-menu-link: none -->
+- **Alternative Mana power text.** Show your current mana, maximum mana, or percentage on the Alternative Mana bar, with adjustable size and position.
+<!-- msuf-menu-link: none -->
+- **Frame Outline.** Enable **Keep outline on frame** under Bars > Frame Outline to draw True Outline artwork inside the frame edge.
+<!-- msuf-menu-link: none -->
+
 ## 7.0.51 - 2026-11-28
 
 ### Fixes
