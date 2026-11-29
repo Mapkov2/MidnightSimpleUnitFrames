@@ -438,7 +438,7 @@ local COPY_FRAME_BASIC_FIELDS = WL [[
     healthLossStyle healthGainStyle healthEdgeStyle emberFill healFlash
     enabled showName showHP showPower reverseFillBars verticalFillBars smoothFill chunkedFill healthColorMode frameBarShape slantedBarDirection
     hlOverride barTexture barBackgroundTexture barBgTexture
-    barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor
+    barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor barOutlineInside
     barOutlineColorR barOutlineColorG barOutlineColorB barOutlineColorA
     highlightBorderThickness hlAggroSize aggroOutlineMode dispelOutlineMode purgeOutlineMode dispelBorderTrigger dispelBorderShowOn
     unitDispelOverlayEnabled unitDispelOverlayStyle unitDispelOverlayOnHealth unitDispelOverlayAlpha unitDispelOverlayTrigger

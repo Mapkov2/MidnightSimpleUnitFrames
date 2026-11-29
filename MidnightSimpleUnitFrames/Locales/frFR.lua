@@ -7836,6 +7836,8 @@ L["The fill edge bulges and settles like liquid on every health change."] = "Le 
 L["Alternative Mana text"] = "Texte du mana alternatif"
 L["Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary."] = "Affiche le mana propre à la barre de mana alternatif, même lorsque l'énergie, la rage ou une autre ressource est la ressource principale."
 L["Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared font and number style."] = "Désactivé par défaut. Se déplace, s'estompe et se masque avec la barre de mana alternatif et utilise la police et le format des nombres partagés."
+L["Keep outline on frame"] = "Placer le contour sur le cadre"
+L["Moves True Outline artwork inside the frame edge."] = "Déplace la texture du contour à l’intérieur du cadre."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("frFR", LoadLocale)
 elseif MSUF.LOCALE == "frFR" then LoadLocale() end

@@ -386,12 +386,12 @@ local function UpdateBandSizes(frame, overlay, step)
   local highlight = math.max(1, tonumber(cfg and cfg.highlightThickness) or 3)
   local zoom = frame._msufBorderPreviewZoom or 1
   local textureKey = cfg and cfg.textureMode == BorderStyles.FRAME_BORDER and cfg.textureKey
+  local inside = cfg and cfg.textureInside == true
   if overlay._msufBorderPixel == step and overlay._msufBorderNormal == normal and overlay._msufBorderZoom == zoom
-    and overlay._msufBorderHighlight == highlight and overlay._msufBorderMedia == textureKey then return end
+    and overlay._msufBorderHighlight == highlight and overlay._msufBorderMedia == textureKey
+    and overlay._msufBorderInside == inside then return end
   local bands = overlay._msufBorderBands or {}
   local oldOutset = overlay._msufNormalOutset
-  local thickness = frame._msufBorderThickness
-  local oldBand = thickness and (bands[thickness] or thickness)
   local normalOutset = normal
   wipe(bands)
   bands[1], bands[normal], bands[highlight] = PixelBand(1, step, zoom), PixelBand(normal, step, zoom), PixelBand(highlight, step, zoom)
@@ -399,29 +399,31 @@ local function UpdateBandSizes(frame, overlay, step)
     local normalEdge = BorderStyles.EdgeSize(textureKey, normal)
     local highlightEdge = BorderStyles.EdgeSize(textureKey, highlight)
     bands[normalEdge], bands[highlightEdge] = PixelBand(normalEdge, step, zoom), PixelBand(highlightEdge, step, zoom)
-    normalOutset = normalEdge * 0.5
-    bands[normalOutset] = PixelBand(normalOutset, step, zoom)
-    bands[highlightEdge * 0.5] = PixelBand(highlightEdge * 0.5, step, zoom)
+    normalOutset = inside and 0 or normalEdge * 0.5
+    if not inside then
+      bands[normalOutset] = PixelBand(normalOutset, step, zoom)
+      bands[highlightEdge * 0.5] = PixelBand(highlightEdge * 0.5, step, zoom)
+    end
   end
-  overlay._msufBorderZoom, overlay._msufBorderMedia = zoom, textureKey
+  overlay._msufBorderZoom, overlay._msufBorderMedia, overlay._msufBorderInside = zoom, textureKey, inside
   overlay._msufBorderBands = bands
-  overlay._msufNormalOutset = bands[normalOutset]
-  overlay._msufRuntimeNormalOutset = step and zoom ~= 1 and PixelBand(normalOutset, step * zoom, 1)
+  overlay._msufNormalOutset = normalOutset == 0 and 0 or bands[normalOutset]
+  overlay._msufRuntimeNormalOutset = normalOutset > 0 and step and zoom ~= 1 and PixelBand(normalOutset, step * zoom, 1)
     or overlay._msufNormalOutset
   if oldOutset and oldOutset ~= overlay._msufNormalOutset then NotifyCastbarOutline(frame) end
   overlay._msufBorderPixel, overlay._msufBorderNormal, overlay._msufBorderHighlight = step, normal, highlight
-  if thickness and (bands[thickness] or thickness) ~= oldBand then
-    frame._msufBorderLayoutReady = nil
-    LayoutBorder(frame, thickness)
-  end
-  if textureKey and frame._msufBorderTextureThickness and frame.MSUFBorderTexturePieces then
-    local edge = BorderStyles.EdgeSize(textureKey, frame._msufBorderTextureThickness)
-    BorderStyles.AnchorFramePieces(frame.MSUFBorderTexturePieces, overlay, edge, edge * 0.5)
+  frame._msufBorderLayoutReady = nil
+  if frame._msufBorderThickness then LayoutBorder(frame, frame._msufBorderThickness) end
+  if textureKey and frame._msufBorderAppliedEdge and frame.MSUFBorderTexturePieces then
+    local edge = frame._msufBorderAppliedEdge
+    local out = frame._msufBorderAppliedInside and 0 or edge * 0.5
+    local snappedEdge = frame._msufBorderAppliedInside and PixelBand(edge, step, zoom) or nil
+    BorderStyles.AnchorFramePieces(frame.MSUFBorderTexturePieces, overlay, edge, out, snappedEdge)
   end
 end
 
 local function PixelOffset(coord, step)
-  return floor(coord / step + 0.5) * step - coord
+  return math.floor(coord / step + 0.5) * step - coord
 end
 
 local function PublicRect(region)
@@ -840,6 +842,7 @@ local function SetBorder(frame, show, r, g, b, a)
   local textureThickness = frame._msufBorderVisualThickness or frame._msufBorderRuntimeNormalThickness or 1
   local trueOutline = texture and textureMode == BorderStyles.FRAME_BORDER
   local stretchedTexture = textureMode == BorderStyles.FRAME_TEXTURE
+  local inside = frame._msufBorderRuntimeCfg and frame._msufBorderRuntimeCfg.textureInside == true or false
   local outlineWidth, outlineHeight
   if trueOutline then
     outlineWidth = frame.GetWidth and frame:GetWidth() or 0
@@ -850,6 +853,7 @@ local function SetBorder(frame, show, r, g, b, a)
   local texturedLayoutChanged = texture and trueOutline
     and (textureKeyChanged
       or frame._msufBorderTextureThickness ~= textureThickness
+      or frame._msufBorderAppliedInside ~= inside
       or frame._msufBorderTrueOutlineWidth ~= outlineWidth
       or frame._msufBorderTrueOutlineHeight ~= outlineHeight)
   local secretColor = IsSecretValue(r) or IsSecretValue(g) or IsSecretValue(b) or IsSecretValue(a)
@@ -892,7 +896,14 @@ local function SetBorder(frame, show, r, g, b, a)
     if pieces then
       local edgeSize = BorderStyles.EdgeSize(textureKey, textureThickness) or textureThickness
       local anchor = MODERN_OUTLINE and frame.MSUFBorderOverlay or frame
-      BorderStyles.Apply(pieces, anchor, edgeSize, outlineWidth, outlineHeight, r, g, b, a, nil, MODERN_OUTLINE)
+      local inset, snappedEdge
+      if inside then
+        edgeSize = BorderStyles.FitFrameEdge(edgeSize, outlineWidth, outlineHeight)
+        inset = edgeSize * 0.5
+        if MODERN_OUTLINE then snappedEdge = PixelBand(edgeSize, anchor._msufBorderPixel, anchor._msufBorderZoom or 1) end
+      end
+      BorderStyles.Apply(pieces, anchor, edgeSize, outlineWidth, outlineHeight, r, g, b, a, inset, MODERN_OUTLINE, snappedEdge)
+      frame._msufBorderAppliedEdge, frame._msufBorderAppliedInside = edgeSize, inside
       frame._msufBorderTextureThickness = textureThickness
       frame._msufBorderTrueOutlineWidth = outlineWidth
       frame._msufBorderTrueOutlineHeight = outlineHeight
@@ -901,7 +912,8 @@ local function SetBorder(frame, show, r, g, b, a)
     if frame.MSUFBorderTexturePieces then
       BorderStyles.Hide(frame.MSUFBorderTexturePieces)
     end
-    frame._msufBorderTextureThickness = nil
+    frame._msufBorderTextureThickness, frame._msufBorderAppliedEdge = nil, nil
+    frame._msufBorderAppliedInside = nil
     frame._msufBorderTrueOutlineWidth = nil
     frame._msufBorderTrueOutlineHeight = nil
   end

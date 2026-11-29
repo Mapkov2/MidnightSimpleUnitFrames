@@ -850,8 +850,9 @@ local function ApplyModernRoundedBorderVisual(f, shown, thickness, source, r, g,
   -- stack, and failing that the square renderer, instead of going blank.
   -- Every style uses the resolved outline or highlight colour.
   local styleMode = f._msufBorderRuntimeTextureMode
+  local cfg = f._msufBorderRuntimeCfg
   if styleMode and ApplyStyledEdgeRings(f, parent, anchor, STYLED_BORDER_POOL_KEY, thickness, styleMode,
-      f._msufBorderRuntimeTexture, f._msufBorderRuntimeTextureKey, nil, layer, subLevel, r, g, b, a) then
+      f._msufBorderRuntimeTexture, f._msufBorderRuntimeTextureKey, nil, layer, subLevel, r, g, b, a, cfg and cfg.textureInside) then
     HideRoundedEdgeStack(f, edge, stackKey)
     SetModernBorderEdgesSuppressed(f, true)
     return true

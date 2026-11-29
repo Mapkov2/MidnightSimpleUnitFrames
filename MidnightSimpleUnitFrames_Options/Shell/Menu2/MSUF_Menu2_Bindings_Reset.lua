@@ -109,7 +109,7 @@ local BARS_SCOPE_KEYS = KSW [[
     absorbBarHeight absorbBarOffsetY healAbsorbEnabled healAbsorbAnchorMode healAbsorbBarHeight healAbsorbBarOffsetY
     healPredEnabled healPredAllHealers healPredAnchorMode healPredictionBarHeight healPredictionBarOffsetY healPredictionBarOpacity healPredictionBarTexture
     overAbsorbOverlay fullHealthAbsorbStripe absorbBarOpacity healAbsorbBarOpacity barOutlineThickness barOutlineLayer barOutlineStrata
-    barOutlineTexture highlightBorderThickness hlAggroSize
+    barOutlineTexture barOutlineInside highlightBorderThickness hlAggroSize
     aggroOutlineMode dispelOutlineMode dispelBorderTrigger dispelBorderShowOn
     purgeOutlineMode hlPrioEnabled hlPrioOrder enableGradient enablePowerGradient gradientStrength powerGradientStrength
     gradientDirection gradientDirRight gradientDirLeft gradientDirUp gradientDirDown powerSmoothFill powerChunkedFill
@@ -121,7 +121,7 @@ local BARS_SCOPE_KEYS = KSW [[
 -- Custom settings flag (hlOverride) gates travel with the flag.
 M.BarsScopeKeys = BARS_SCOPE_KEYS
 local BARS_TABLE_KEYS = KSW [[
-    barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor
+    barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor barOutlineInside
     smoothPowerBar chunkedPowerBar realtimePowerText roundedFramesEnabled
     roundedUnitFrames
     roundedGroupFrames roundedPowerBars roundedCastbars roundedClassResources roundedMouseover roundedCornerStrength powerBarTexture

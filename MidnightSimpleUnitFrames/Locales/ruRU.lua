@@ -7765,6 +7765,8 @@ L["The fill edge bulges and settles like liquid on every health change."] = "К�
 L["Alternative Mana text"] = "Текст альтернативной маны"
 L["Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary."] = "Показывает ману полосы альтернативной маны, даже когда основной ресурс — энергия, ярость или другой ресурс."
 L["Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared font and number style."] = "По умолчанию выключено. Перемещается, затухает и скрывается вместе с полосой альтернативной маны и использует общий шрифт и формат чисел."
+L["Keep outline on frame"] = "Поместить контур поверх рамки"
+L["Moves True Outline artwork inside the frame edge."] = "Сдвигает текстуру контура внутрь рамки."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale)
 elseif MSUF.LOCALE == "ruRU" then LoadLocale() end

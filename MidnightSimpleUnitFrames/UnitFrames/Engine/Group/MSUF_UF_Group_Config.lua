@@ -1621,6 +1621,7 @@ local function CompileBorderSpec(kind, conf, general)
     textureKey = borderTextureKeyResolved,
     texture = borderTexture,
     textureMode = borderTextureMode,
+    textureInside = borderTextureMode == styles.FRAME_BORDER and ScopedValue(conf, bars, "barOutlineInside", false) == true,
     layer = borderLayer,
     strata = borderStrata,
     r = Num(ScopedValue(conf, general, "barOutlineColorR", conf.borderR or general and general.barBorderR), 0),

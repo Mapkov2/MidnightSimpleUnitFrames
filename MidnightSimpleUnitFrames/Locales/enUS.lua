@@ -5551,6 +5551,8 @@ L["Splash"] = "Splash"
 L["The fill edge stays plain."] = "The fill edge stays plain."
 L["The fill edge flares briefly on every health change."] = "The fill edge flares briefly on every health change."
 L["The fill edge bulges and settles like liquid on every health change."] = "The fill edge bulges and settles like liquid on every health change."
+L["Keep outline on frame"] = "Keep outline on frame"
+L["Moves True Outline artwork inside the frame edge."] = "Moves True Outline artwork inside the frame edge."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("enUS", LoadLocale)
 elseif MSUF.LOCALE == "enUS" then LoadLocale() end

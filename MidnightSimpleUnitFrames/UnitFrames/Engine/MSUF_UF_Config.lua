@@ -1760,6 +1760,7 @@ local function CompileUnitBorder(out, conf, general, bars)
   if type(outlineTextureKey) == "string" and outlineTextureKey ~= "" then
     border.textureMode, border.textureKey, border.texture = styles.ResolveFrame(outlineTextureKey)
   end
+  border.textureInside = border.textureMode == styles.FRAME_BORDER and ScopedValue(conf, bars, "barOutlineInside", false) == true
   border.r = Number(ScopedValue(conf, general, "barOutlineColorR", general.barBorderR), 0)
   border.g = Number(ScopedValue(conf, general, "barOutlineColorG", general.barBorderG), 0)
   border.b = Number(ScopedValue(conf, general, "barOutlineColorB", general.barBorderB), 0)

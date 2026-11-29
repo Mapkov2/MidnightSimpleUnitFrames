@@ -353,6 +353,7 @@ local function UnitframeSpanOutset(frame)
     local border = spec.border
     local thickness = border and tonumber(border.thickness)
     if not (border and border.enabled and thickness and thickness > 0) then return 0 end
+    if border.textureInside == true then return 0 end
     local overlay = frame.MSUFBorderOverlay
     if overlay and overlay._msufNormalOutset then return overlay._msufNormalOutset end
     local styles = MSUF.BorderStyles

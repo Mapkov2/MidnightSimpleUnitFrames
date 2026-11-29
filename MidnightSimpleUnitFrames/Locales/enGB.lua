@@ -5495,6 +5495,8 @@ L["The fill edge bulges and settles like liquid on every health change."] = "The
 L["Alternative Mana text"] = "Alternative Mana text"
 L["Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary."] = "Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary."
 L["Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared font and number style."] = "Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared font and number style."
+L["Keep outline on frame"] = "Keep outline on frame"
+L["Moves True Outline artwork inside the frame edge."] = "Moves True Outline artwork inside the frame edge."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("enGB", LoadLocale)
 elseif MSUF.LOCALE == "enGB" then LoadLocale() end

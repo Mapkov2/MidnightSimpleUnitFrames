@@ -7901,6 +7901,8 @@ L["The fill edge bulges and settles like liquid on every health change."] = "每
 L["Alternative Mana text"] = "备用法力值文字"
 L["Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary."] = "显示备用法力值条自身的法力，即使能量、怒气或其他资源为主要资源时也是如此。"
 L["Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared font and number style."] = "默认关闭。随备用法力值条一起移动、淡出和隐藏，并使用共享字体和数字格式。"
+L["Keep outline on frame"] = "将边框贴合单位框体"
+L["Moves True Outline artwork inside the frame edge."] = "将边框材质移到单位框体边缘内侧。"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhCN", LoadLocale)
 elseif MSUF.LOCALE == "zhCN" then LoadLocale() end
