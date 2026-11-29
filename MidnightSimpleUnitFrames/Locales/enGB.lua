@@ -5492,6 +5492,9 @@ L["Splash"] = "Splash"
 L["The fill edge stays plain."] = "The fill edge stays plain."
 L["The fill edge flares briefly on every health change."] = "The fill edge flares briefly on every health change."
 L["The fill edge bulges and settles like liquid on every health change."] = "The fill edge bulges and settles like liquid on every health change."
+L["Alternative Mana text"] = "Alternative Mana text"
+L["Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary."] = "Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary."
+L["Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared font and number style."] = "Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared font and number style."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("enGB", LoadLocale)
 elseif MSUF.LOCALE == "enGB" then LoadLocale() end

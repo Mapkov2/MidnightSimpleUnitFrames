@@ -66,6 +66,14 @@ local CLASSPOWER_SETTING_KEY_BY_PATH = {
     ["alternative_mana.layout.x"] = "bars.altManaOffsetX",
     ["alternative_mana.layout.y"] = "bars.altManaOffsetY",
     ["alternative_mana.smooth_fill"] = "bars.altManaSmoothFill",
+    ["alternative_mana.text.enabled"] = "bars.altManaTextEnabled",
+    ["alternative_mana.text.mode"] = "bars.altManaTextMode",
+    ["alternative_mana.text.sep"] = "bars.altManaTextSeparator",
+    ["alternative_mana.text.altManaTextHidePercentSymbol"] = "bars.altManaTextHidePercentSymbol",
+    ["alternative_mana.text.anchor"] = "bars.altManaTextAnchor",
+    ["alternative_mana.text.size"] = "bars.altManaTextSize",
+    ["alternative_mana.text.x"] = "bars.altManaTextOffsetX",
+    ["alternative_mana.text.y"] = "bars.altManaTextOffsetY",
     ["behavior.anchor"] = "bars.classPowerAnchorToCooldown",
     ["behavior.charged"] = "bars.showChargedComboPoints",
     ["behavior.ebon"] = "bars.showEbonMight",
@@ -926,3 +934,51 @@ M.ClassPowerPageParts = {
     DetachedTextOffsetKeys = DetachedTextOffsetKeys,
     ShowQuickSetupTooltip = ShowQuickSetupTooltip,
 }
+-- Alternative Mana Power Text (ClassPower/MSUF_CP_AltMana.lua): opt-in, one
+-- text with the bar's own Mana. Built here; the layout module is at its budget.
+Page.ALT_MANA_TEXT_VALUES = VTP("PERCENT=Percent|CURRENT=Current|CURMAX=Current / Max|CURPERCENT=Current / Percent|"
+    .. "CURMAXPERCENT=Current / Max / Percent")
+Page.ALT_MANA_TEXT_JOINED = M.KeySetFromWords "CURMAX CURPERCENT CURMAXPERCENT"
+function Page.AltManaTextHeight(page) return page.width < 680 and 600 or 430 end
+
+function Page:BuildAlternativeManaText()
+    local text, controlW, rightX, twoColumns, cardW = self:BarArea("classpower_alt_mana_text", "Text", Page.AltManaTextHeight(self))
+    Card(text, "Power text", "Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary.",
+        14, -38, cardW, twoColumns and 360 or 530)
+    local refresh = self:WithRefresh(ApplyClassPower)
+    local controls = self:Controls(text, Bars, ApplyClassPower, "alternative_mana.text", {
+        { "flowToggle", "enabled", false, { "Show power text" }, field = "altManaTextEnabled", apply = refresh, group = "altMana" },
+        { "dropdown", "mode", "PERCENT", { "Format", Page.ALT_MANA_TEXT_VALUES, 300 }, field = "altManaTextMode", apply = refresh,
+            group = "altManaText" },
+        { "dropdown", "sep", "/", { "Delimiter", DETACHED_POWER_SEPARATORS, 180 }, field = "altManaTextSeparator" },
+        { "dropdown", "anchor", "center", { "Position", TEXT_SLOT_VALUES, 300 }, field = "altManaTextAnchor", group = "altManaText" },
+        { "slider", "size", 12, { "Text size", 6, 48, 1, 300 }, field = "altManaTextSize", group = "altManaText" },
+        { "slider", "x", 0, { "Text X", -300, 300, 1, 300 }, field = "altManaTextOffsetX", group = "altManaText" },
+        { "slider", "y", 0, { "Text Y", -300, 300, 1, 300 }, field = "altManaTextOffsetY", group = "altManaText" },
+    })
+    local hide = self:SourceToggle(text, "Hide % sign", Bars, "altManaTextHidePercentSymbol", ApplyClassPower, "alternative_mana.text")
+    self.altManaText, self.altManaTextHide = controls, hide
+    MoveWidget(controls.enabled, text, 32, -104, controlW)
+    PlaceColumn(text, 32, -160, 54, controlW, "LEFT", controls.mode, controls.sep, hide)
+    PlaceColumn(text, rightX, twoColumns and -160 or -322, 54, controlW, "LEFT", controls.anchor, controls.size, controls.x, controls.y)
+    AddTooltip(controls.enabled, "Power text", "Off by default. Moves, fades and hides with the Alternative Mana bar and uses the "
+        .. "shared font and number style.")
+end
+
+function Page:RefreshAlternativeManaText(bars, altManaOn)
+    local on = altManaOn and BoolValue(bars, "altManaTextEnabled", false)
+    local mode = tostring(bars.altManaTextMode or "PERCENT"):upper()
+    SetControlsEnabled(self.groups.altManaText, on)
+    if not self.altManaText then return end
+    SetControlEnabled(self.altManaText.sep, on and Page.ALT_MANA_TEXT_JOINED[mode] == true)
+    SetControlEnabled(self.altManaTextHide, on and HasPercent(mode))
+    local reasons = self._msuf2DisabledReasons
+    if not (reasons and W.SetControlsDisabledReason) then return end
+    if not reasons.altManaText then
+        local textOff = W.TurnOnReason("Show power text", function() return BoolValue(Bars(), "altManaTextEnabled", false) end)
+        reasons.altManaText = function(control) return reasons.altMana(control) or textOff(control) end
+    end
+    W.SetControlsDisabledReason(self.groups.altManaText, reasons.altManaText)
+    W.SetControlDisabledReason(self.altManaText.sep, reasons.altManaText)
+    W.SetControlDisabledReason(self.altManaTextHide, reasons.altManaText)
+end

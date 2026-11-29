@@ -20,6 +20,8 @@ local roots = Fields.RootModules
 local RESOURCE_BAR_KEYS = {}
 for key in ([[
 altManaHeight altManaHideOOC altManaHideWhenEmpty altManaHideWhenFull altManaIndependentVisibility
+altManaTextAnchor altManaTextEnabled altManaTextHidePercentSymbol altManaTextMode
+altManaTextOffsetX altManaTextOffsetY altManaTextSeparator altManaTextSize
 altManaOffsetX altManaOffsetY altManaSmoothFill altManaWidth altManaWidthMode arcaneWindowColor
 arcaneWindowSoulColor arcaneWindowText arcaneWindowTextFrom arcaneWindowWarnColor arcaneWindowWarnLastGCD
 arcaneWindowWarnSeconds classPowerAnchorToCooldown classPowerBgAlpha classPowerBgTexture classPowerColorByType

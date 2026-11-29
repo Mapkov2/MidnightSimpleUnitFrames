@@ -12,7 +12,7 @@ local SECTIONS = {
     classpower_alt_mana_visibility = "mana", classpower_resource_visibility = "extras",
     classpower_detached_power = "power", classpower_detached_power_textures = "power",
     classpower_detached_power_text = "power", classpower_player_hp = "hp", classpower_player_hp_textures = "hp",
-    classpower_player_hp_text = "hp", classpower_alt_mana = "mana", classpower_alt_mana_behavior = "mana",
+    classpower_player_hp_text = "hp", classpower_alt_mana = "mana", classpower_alt_mana_text = "mana", classpower_alt_mana_behavior = "mana",
     classpower_resource_extras = "extras", classpower_resource_marks = "extras",
     classpower_resource_pain = "extras", classpower_resource_arcane = "extras", classpower_resource_layout = "extras" }
 local COPY = {
@@ -30,14 +30,14 @@ local FIELDS = {
     hp = { width = "bars.playerHPBarWidth", height = "bars.playerHPBarHeight", orb = "bars.playerHPBarOrbSize",
         texture = "bars.playerHPBarTexture", background = "bars.playerHPBarBgTexture", alpha = "bars.playerHPBarBgAlpha",
         outline = "bars.playerHPBarOutline", fontSize = "bars.playerHPBarTextSize", smooth = "bars.playerHPBarSmoothFill" },
-    mana = { width = "bars.altManaWidth", height = "bars.altManaHeight", smooth = "bars.altManaSmoothFill" },
+    mana = { width = "bars.altManaWidth", height = "bars.altManaHeight", fontSize = "bars.altManaTextSize", smooth = "bars.altManaSmoothFill" },
 }
 local PREVIEW_FIELDS = { class = "classPower", power = "detachedPower", hp = "playerHP", mana = "altMana" }
 local LIMITS = {
     class = { width = { 30, 800 }, height = { 1, 40 }, fontSize = { 6, 32 }, outline = { 0, 8 }, alpha = { 0, 1 } },
     power = { width = { 20, 800 }, height = { 2, 80 }, fontSize = { 6, 48 }, orb = { 20, 160 }, outline = { 0, 8 } },
     hp = { width = { 20, 1200 }, height = { 2, 80 }, fontSize = { 6, 48 }, orb = { 20, 160 }, outline = { 0, 8 }, alpha = { 0, 1 } },
-    mana = { width = { 20, 1200 }, height = { 2, 30 } },
+    mana = { width = { 20, 1200 }, height = { 2, 30 }, fontSize = { 6, 48 } },
 }
 local function Read(db, path)
     local scope, key = path:match("^(%w+)%.(.+)$")

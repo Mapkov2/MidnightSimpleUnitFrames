@@ -136,7 +136,7 @@ local CP_BuilderContracts = {
     CONTROLLER_SURFACE = "ClearAugCompositeState ApplyRuneSortOrder ResolveEbonHost GetEbonStyle EnsureHiddenAnchorGeometry",
     EBON_MIGHT = "ApplyTextStyle RefreshStyle SetActive",
     CONTROLLER_TICKER = "Stop SyncRuntimeOnUpdates IsActive",
-    ALT_MANA = "NeedsAltManaBar AM_Create AM_Layout AM_ApplyColor AM_UpdateValue AM_RefreshTexture",
+    ALT_MANA = "NeedsAltManaBar AM_Create AM_Layout AM_ApplyColor AM_UpdateValue AM_RefreshTexture AM_ApplyText",
     PLAYER_HP = "PHP:table Refresh ApplyFont RefreshTextures Hide",
     PLAYER_HP_REQUIRE = "",
     CONTROLLER_EVENTS = "SetStructuralEventsBound RefreshEventBindings ShouldUseFrequentPowerEvents ShouldUseLiteBindings StructuralEventsBound",
@@ -772,6 +772,7 @@ local AM_Layout
 local AM_ApplyColor
 local AM_UpdateValue
 local AM_RefreshTexture
+local AM_ApplyText
 
 do
     local altMana = CP_CallBuilder(CPCoreBuilders, "ALT_MANA", {
@@ -798,6 +799,7 @@ do
     AM_ApplyColor = altMana.AM_ApplyColor
     AM_UpdateValue = altMana.AM_UpdateValue
     AM_RefreshTexture = altMana.AM_RefreshTexture
+    AM_ApplyText = altMana.AM_ApplyText
 end
 
 --- Master show/hide + layout integration
@@ -1883,6 +1885,8 @@ CP.ApplyFontsPublic = function()
     if PHP.visible then
         CP_PlayerHPApplyFont()
     end
+    --- Alternative Mana Power Text follows the shared font face and outline.
+    if AM.visible then AM_ApplyText() end
     if CP.resourceExtras then CP.resourceExtras.Refresh() end
 end
 ExportPublic("MSUF_ClassPower_ApplyFonts", CP.ApplyFontsPublic)

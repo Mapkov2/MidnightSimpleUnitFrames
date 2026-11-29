@@ -7810,6 +7810,9 @@ L["Splash"] = "Salpicadura"
 L["The fill edge stays plain."] = "El borde de relleno queda simple."
 L["The fill edge flares briefly on every health change."] = "El borde de relleno destella brevemente en cada cambio de salud."
 L["The fill edge bulges and settles like liquid on every health change."] = "El borde de relleno se abomba y se asienta como un líquido en cada cambio de salud."
+L["Alternative Mana text"] = "Texto del maná alternativo"
+L["Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary."] = "Muestra el maná propio de la barra de maná alternativo, también mientras energía, ira u otro recurso es el principal."
+L["Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared font and number style."] = "Desactivado por defecto. Se mueve, se atenúa y se oculta con la barra de maná alternativo y usa la fuente y el formato de números compartidos."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("esES", LoadLocale)
 elseif MSUF.LOCALE == "esES" then LoadLocale() end

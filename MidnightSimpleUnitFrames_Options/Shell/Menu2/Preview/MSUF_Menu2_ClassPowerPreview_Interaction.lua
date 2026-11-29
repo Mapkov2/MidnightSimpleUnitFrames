@@ -32,8 +32,8 @@ local function ClassPowerRouteForHandle(handle)
         section, workspace = kind == "power" and "classpower_detached_power" or "classpower_detached_power_text", "power"
     elseif kind == "hp" or kind == "hpText" then
         section, workspace = kind == "hp" and "classpower_player_hp" or "classpower_player_hp_text", "hp"
-    elseif kind == "mana" then
-        section, workspace = "classpower_alt_mana", "mana"
+    elseif kind == "mana" or kind == "manaText" then
+        section, workspace = kind == "mana" and "classpower_alt_mana" or "classpower_alt_mana_text", "mana"
     end
     M.ClassPowerWorkspace.Select(workspace)
     return section

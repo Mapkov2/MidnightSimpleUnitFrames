@@ -7762,6 +7762,9 @@ L["Splash"] = "Всплеск"
 L["The fill edge stays plain."] = "Край заполнения остаётся простым."
 L["The fill edge flares briefly on every health change."] = "Край заполнения коротко вспыхивает при каждом изменении здоровья."
 L["The fill edge bulges and settles like liquid on every health change."] = "Край заполнения выгибается и успокаивается, как жидкость, при каждом изменении здоровья."
+L["Alternative Mana text"] = "Текст альтернативной маны"
+L["Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary."] = "Показывает ману полосы альтернативной маны, даже когда основной ресурс — энергия, ярость или другой ресурс."
+L["Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared font and number style."] = "По умолчанию выключено. Перемещается, затухает и скрывается вместе с полосой альтернативной маны и использует общий шрифт и формат чисел."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale)
 elseif MSUF.LOCALE == "ruRU" then LoadLocale() end

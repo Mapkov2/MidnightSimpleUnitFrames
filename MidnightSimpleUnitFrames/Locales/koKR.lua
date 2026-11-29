@@ -7735,6 +7735,9 @@ L["Splash"] = "출렁임"
 L["The fill edge stays plain."] = "채움 가장자리를 그대로 둡니다."
 L["The fill edge flares briefly on every health change."] = "생명력이 변할 때마다 채움 가장자리가 잠깐 타오릅니다."
 L["The fill edge bulges and settles like liquid on every health change."] = "생명력이 변할 때마다 채움 가장자리가 액체처럼 부풀었다가 가라앉습니다."
+L["Alternative Mana text"] = "대체 마나 텍스트"
+L["Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary."] = "기력, 분노 또는 다른 자원이 주 자원일 때도 대체 마나 바의 마나를 표시합니다."
+L["Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared font and number style."] = "기본값은 꺼짐입니다. 대체 마나 바와 함께 이동하고 흐려지고 숨겨지며 공용 글꼴과 숫자 형식을 사용합니다."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale)
 elseif MSUF.LOCALE == "koKR" then LoadLocale() end

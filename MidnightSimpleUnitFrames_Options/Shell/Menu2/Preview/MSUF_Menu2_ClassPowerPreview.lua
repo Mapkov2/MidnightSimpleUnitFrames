@@ -111,6 +111,7 @@ local CP_PREVIEW_LAYERS = {
     { key = "powerText", label = "Power Txt", color = { 0.95, 0.72, 0.18 }, tooltip = "Detached player power text." },
     { key = "hp", label = "HP Bar", color = { 0.25, 0.90, 0.42 }, tooltip = "Extra player HP bar in Class Resources." },
     { key = "mana", label = "Alternative Mana", color = { 0.45, 0.70, 1.00 }, tooltip = "Additional mana bar for dual-resource specializations." },
+    { key = "manaText", label = "Mana Text", color = { 0.45, 0.70, 1.00 }, tooltip = "Alternative Mana power text." },
     { key = "hpText", label = "HP Text", color = { 0.25, 0.90, 0.42 }, tooltip = "Extra player HP text." },
     { key = "bounds", label = "Bounds", color = { 1.00, 0.22, 0.12 }, tooltip = "Preview-only bounds around visible elements." },
 }
@@ -179,6 +180,12 @@ local function LayerOn(preview, key)
     local visible = preview.layerVisibility
     if visible and visible[key] == false then return false end
     return true
+end
+-- A handle follows its layer; the Mana text handle also its bar's layer,
+-- since that text is drawn inside the Alternative Mana bar.
+local function HandleLayerOn(preview, handle)
+    local key = handle._layerKey or handle._key
+    return LayerOn(preview, key) and (key ~= "manaText" or LayerOn(preview, "mana"))
 end
 local function GuidesOn(preview)
     return LayerOn(preview, "guides")
@@ -272,7 +279,7 @@ local function RefreshHandleVisuals(preview)
         if h and h._msufPlaced ~= true then
             h:Hide()
         elseif h then
-            SetShownSafe(h, LayerOn(preview, h._layerKey or h._key))
+            SetShownSafe(h, HandleLayerOn(preview, h))
         end
         local active = h == preview.selectedHandle or h._hovering == true
         local c = h._color or { 1, 1, 1 }
@@ -365,6 +372,8 @@ local HANDLE_DEFS = {
         label = "Second player HP text", layer = "hpText", priority = 2 },
     mana = { field = "handleMana", key = "alternativeMana", store = "bars", xKey = "altManaOffsetX", yKey = "altManaOffsetY",
         defaultY = -2, label = "Alternative Mana", layer = "mana" },
+    manaText = { field = "handleManaText", key = "alternativeManaText", store = "bars", xKey = "altManaTextOffsetX",
+        yKey = "altManaTextOffsetY", label = "Alternative Mana text", layer = "manaText", priority = 2 },
 }
 --- Selection handles open settings without changing saved resource positions.
 local function MakeHandle(preview, def)
@@ -792,12 +801,18 @@ function Preview.RenderAlternativeMana(preview)
     local auxiliary = preview.auxiliary
     local frame = auxiliary and auxiliary:PaintMana(AnimatedMeterFraction(preview, .68, .36, .15, .96))
     preview.altMana = frame
+    -- The painter's own Power Text: drawn only while its saved switch is on.
+    local AM = auxiliary and auxiliary.AM
+    local text = frame and AM._textMode ~= nil and AM.text or nil
+    if text and not preview.handleManaText then preview.handleManaText = MakeHandle(preview, HANDLE_DEFS.manaText) end
+    if text then PlaceTextHandle(preview.handleManaText, PreviewParent(preview), { text })
+    else PlaceHandle(preview.handleManaText) end
     if not frame then
         PlaceHandle(preview.handleMana)
-        return false
+        return false, false
     end
     if not preview.handleMana then preview.handleMana = MakeHandle(preview, HANDLE_DEFS.mana) end
-    return PlaceHandle(preview.handleMana, frame, 5)
+    return PlaceHandle(preview.handleMana, frame, 5), text ~= nil
 end
 
 local function EnsureBound(preview, key, label, color)
@@ -877,7 +892,7 @@ local function AddPreviewRegionBounds(preview, region, bounds)
 end
 
 -- Text handles fit with the layer of the element they label.
-local TEXT_HANDLE_PARENT = { classText = "class", powerText = "power", hpText = "hp" }
+local TEXT_HANDLE_PARENT = { classText = "class", powerText = "power", hpText = "hp", manaText = "mana" }
 local function ResolvePreviewFit(preview, classFrame, ebonFrame, powerFrame, hpFrame)
     local bounds = { minX = math.huge, maxX = -math.huge, minY = math.huge, maxY = -math.huge }
     -- layerAvailable still describes the preceding refresh at this point.  Fit
@@ -943,7 +958,11 @@ ApplyLayerVisibility = function(preview)
     for _, frame in pairs(preview.resourceSamples or {}) do
         SetShownSafe(frame, frame._sampleActive == true and LayerOn(preview, frame._sampleLayer))
     end
-    SetShownSafe(preview.altMana, LayerOn(preview, "mana") and preview.auxiliary and preview.auxiliary.AM.visible == true)
+    local manaAM = preview.auxiliary and preview.auxiliary.AM
+    SetShownSafe(preview.altMana, LayerOn(preview, "mana") and manaAM and manaAM.visible == true)
+    if manaAM then
+        SetShownSafe(manaAM.textFrame, manaAM._textMode ~= nil and LayerOn(preview, "mana") and LayerOn(preview, "manaText"))
+    end
     local ebonTimer = preview.ebonTimer
     local ebonActive = ebonTimer and ebonTimer._msufCPPreviewActive == true
     SetShownSafe(ebonTimer, classOn and ebonActive)
@@ -967,7 +986,7 @@ ApplyLayerVisibility = function(preview)
     end
     for i = 1, #(preview.handles or {}) do
         local handle = preview.handles[i]
-        SetShownSafe(handle, handle._msufPlaced == true and LayerOn(preview, handle._layerKey or handle._key))
+        SetShownSafe(handle, handle._msufPlaced == true and HandleLayerOn(preview, handle))
     end
     if preview.selectedHandle and not preview.selectedHandle:IsShown() then
         preview.selectedHandle = nil
@@ -978,6 +997,7 @@ local LAYER_SETTINGS = {
     class = "bars.showClassPower", classText = "bars.classPowerShowText",
     power = "player.powerBarDetached", powerText = "player.detachedPowerBarTextOnBar",
     hp = "bars.playerHPBarEnabled", hpText = "bars.playerHPBarTextEnabled", mana = "bars.showAltMana",
+    manaText = "bars.altManaTextEnabled",
 }
 
 local function DisabledLayerSetting(key)
@@ -998,8 +1018,9 @@ local function DisabledLayerSetting(key)
     elseif key == "hp" or key == "hpText" then
         if bars.playerHPBarEnabled ~= true then return LAYER_SETTINGS.hp end
         if key == "hpText" and bars.playerHPBarTextEnabled == false then return LAYER_SETTINGS.hpText end
-    elseif key == "mana" and bars.showAltMana ~= true then
-        return LAYER_SETTINGS.mana
+    elseif key == "mana" or key == "manaText" then
+        if bars.showAltMana ~= true then return LAYER_SETTINGS.mana end
+        if key == "manaText" and bars.altManaTextEnabled ~= true then return LAYER_SETTINGS.manaText end
     end
 end
 
@@ -1320,7 +1341,7 @@ function Box.Refresh(box)
         box.noResource:Show()
     end
     local powerFrame = RenderDetachedPower(box, bars, player, classFrame, spec)
-    local manaAvailable = Preview.RenderAlternativeMana(box)
+    local manaAvailable, manaTextAvailable = Preview.RenderAlternativeMana(box)
     local hpFrame = RenderPlayerHP(box, bars, player, classFrame, powerFrame, spec, ebonFrame)
     RenderExtraSamples(box, bars, player, spec, classFrame, powerFrame)
     box._msufCPPreviewAnim = {
@@ -1338,6 +1359,7 @@ function Box.Refresh(box)
         guides = true,
         border = true,
         mana = manaAvailable,
+        manaText = manaTextAvailable,
         class = classFrame ~= nil,
         classText = classFrame ~= nil and (bars.classPowerShowText == true
             or (spec and spec.secondaryTimer and spec.secondaryTimer.nativeDurationText == true) == true),

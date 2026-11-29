@@ -7898,6 +7898,9 @@ L["Splash"] = "波动"
 L["The fill edge stays plain."] = "填充边缘保持朴素。"
 L["The fill edge flares briefly on every health change."] = "每次生命值变化时填充边缘短暂闪耀。"
 L["The fill edge bulges and settles like liquid on every health change."] = "每次生命值变化时填充边缘像液体一样鼓起再平复。"
+L["Alternative Mana text"] = "备用法力值文字"
+L["Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary."] = "显示备用法力值条自身的法力，即使能量、怒气或其他资源为主要资源时也是如此。"
+L["Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared font and number style."] = "默认关闭。随备用法力值条一起移动、淡出和隐藏，并使用共享字体和数字格式。"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhCN", LoadLocale)
 elseif MSUF.LOCALE == "zhCN" then LoadLocale() end

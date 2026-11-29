@@ -79,7 +79,7 @@ local ShowQuickSetupTooltip = Parts.ShowQuickSetupTooltip
 function Page.New(ctx)
     local groups = {}
     for _, key in ipairs({ "cp", "cpText", "detached", "detachedPlayer", "detachedText", "detachedSlot", "hp", "hpText", "hpCustomText", "hpTextPosition",
-        "hpManual", "hpOrb", "hpTexture", "altMana" }) do groups[key] = {} end
+        "hpManual", "hpOrb", "hpTexture", "altMana", "altManaText" }) do groups[key] = {} end
     local self = setmetatable({ ctx = ctx, b = W.PageBuilder(ctx), width = ctx.width or 900, groups = groups, refresh = M.RefreshProxy() }, Page)
     ctx.resizeWidthOwner = self
     self.workspace = M.ClassPowerWorkspace.Attach(self, CLASSPOWER_SETTING_KEY_BY_PATH)
@@ -1089,6 +1089,7 @@ function Page:RefreshControlState()
         W.SetControlsDisabledReason(self.groups.hp, reasons.hp)
         W.SetControlsDisabledReason(self.groups.altMana, reasons.altMana)
     end
+    self:RefreshAlternativeManaText(bars, altManaOn)
 end
 
 -- Collapsed sections build only their shell on the visible cold path; content
@@ -1144,6 +1145,7 @@ function Page:Build()
     self:LazySection("classpower_player_hp_textures", "Appearance", 440, Page.BuildPlayerHPTextures)
     self:LazySection("classpower_player_hp_text", "Text", function() return self.width < 680 and 800 or 620 end, Page.BuildPlayerHPText)
     self:LazySection("classpower_alt_mana", "Layout", 402, Page.BuildAlternativeMana)
+    self:LazySection("classpower_alt_mana_text", "Text", function() return Page.AltManaTextHeight(self) end, Page.BuildAlternativeManaText)
     self:LazySection("classpower_alt_mana_behavior", "Behavior", 96, Page.BuildAlternativeManaBehavior)
     -- section id, meta path, saved-key prefix, control group, apply, combat-only rules
     for _, spec in ipairs({
