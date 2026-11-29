@@ -1756,7 +1756,8 @@ local function CompileSpecUncached(kind, frame, unit, conf)
     showName = conf.showName ~= false,
     showHealthText = conf.showHPText ~= false,
     showPowerText = IsPowerTextEnabled(kind, conf),
-    health = CompileBarMaterials({
+    -- Loss, heal and edge style with the legacy fill switches as fallback (MSUF_UF_Elements_LossFx.lua).
+    health = MSUF.UFBarTextCommon.ResolveHealthChange(conf, CompileBarMaterials({
       topInset = group.nameBarEnabled and group.nameBarHeight or 0,
       mode = healthVisual.mode,
       r = healthVisual.r,
@@ -1783,9 +1784,7 @@ local function CompileSpecUncached(kind, frame, unit, conf)
       backgroundClassColor = healthVisual.backgroundClassColor == true,
       npcClassColorBar = healthVisual.npcClassColorBar == true,
       reverse = conf.reverseFill == true,
-      chunked = conf.chunkedFill == true,
-      smooth = conf.smoothFill == true and conf.chunkedFill ~= true,
-    }, conf, general, "health"),
+    }, conf, general, "health")),
     power = FillPowerGeometry(FillPowerVisualDomain({
       enabled = powerHeight > 0,
       height = powerHeight,

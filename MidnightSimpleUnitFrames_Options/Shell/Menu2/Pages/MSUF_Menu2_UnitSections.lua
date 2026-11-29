@@ -140,7 +140,9 @@ local function UnitSectionUX(unit)
     local sections = {
         -- frameBarShape has no Basics control any more, but the rounded surface still
         -- honours a stored ROUNDED/SQUARE; Reset section is the way to clear it.
-        frame_basics = { fields = "smoothFill chunkedFill reverseFillBars verticalFillBars healthColorMode frameBarShape", summary = function(c)
+        frame_basics = { fields = "healthLossStyle healthGainStyle healthEdgeStyle smoothFill chunkedFill emberFill healFlash " ..
+            "reverseFillBars verticalFillBars healthColorMode frameBarShape",
+            summary = function(c)
             return SectionNumber(c.width, 220) .. " x " .. SectionNumber(c.height, 40) .. " px"
         end },
         portrait = { fields = fields.portrait, copy = "portrait" },
@@ -243,7 +245,7 @@ local function BuildBasicsColorRows(ctx, sec, unit, colW, gap, x1, x2, x3, label
     local rows = {
         { "dropdown", "healthColorMode", HEALTH_COLOR_GLOBAL, { "Health Color Scheme", HealthColorModeOptions, colorW },
             beforeBind = function(widget)
-                UnitSectionShared.PlaceDropdown(sec, widget, x1, -116, colorW)
+                UnitSectionShared.PlaceDropdown(sec, widget, x1, -134, colorW)
             end,
             get = function()
                 return NormalizeHealthColorMode(GetConf(unit).healthColorMode) or HEALTH_COLOR_GLOBAL
@@ -262,7 +264,7 @@ local function BuildBasicsColorRows(ctx, sec, unit, colW, gap, x1, x2, x3, label
         },
         { "dropdown", "verticalFillBars", "lr", { "Fill Direction", FILL_DIRECTION_OPTIONS, fillDirW },
             beforeBind = function(widget)
-                UnitSectionShared.PlaceDropdown(sec, widget, fillDirX, -116, fillDirW)
+                UnitSectionShared.PlaceDropdown(sec, widget, fillDirX, -134, fillDirW)
             end,
             get = function()
                 return FillDirectionValue(ReadBool(unit, "reverseFillBars", false), ReadBool(unit, "verticalFillBars", false))
@@ -286,7 +288,7 @@ local function BuildBasicsColorRows(ctx, sec, unit, colW, gap, x1, x2, x3, label
         },
     }
     if unit == "pet" then
-        rows[#rows + 1] = { "toggle", "petFrameUsePlayerClassColor", false, { "Player Class Color", x3, -116, labelW },
+        rows[#rows + 1] = { "toggle", "petFrameUsePlayerClassColor", false, { "Player Class Color", x3, -134, labelW },
             get = function() return GetGeneral().petFrameUsePlayerClassColor == true end,
             write = { source = GetGeneral, boolean = true, after = function()
                     M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
@@ -354,13 +356,36 @@ local function BuildCombatRightClickFocus(ctx, sec, unit, x, y, width)
     if W.AttachUnitEditFocus then W.AttachUnitEditFocus(toggle, unit, "frame") end
 end
 
+-- Basics row 1: how health shows damage, healing and any change. Writes stay
+-- schema-derived; an unset style reads through the legacy fill switches.
+local HEALTH_CHANGE_ROWS = {
+    { "loss", "Health loss", "basics.health_loss_style", "instant",
+        "How health shows damage. The lost part uses the Health loss glow color. Open the list to watch each style." },
+    { "gain", "Heal", "basics.health_gain_style", "none", "How health shows healing. Works with every loss style." },
+    { "edge", "Fill edge", "basics.health_edge_style", "none",
+        "A short accent on the fill edge whenever health changes, for damage and heals alike." },
+}
+local function HealthChangeRows(ctx, sec, unit, xs, y, width)
+    local rows = {}
+    for i, info in ipairs(HEALTH_CHANGE_ROWS) do
+        local kind, key = info[1], UnitSectionShared.HealthChangeKey(info[1])
+        rows[i] = { "dropdown", key, info[4], { info[2], UnitSectionShared.HealthChangeChoices(kind), width },
+            beforeBind = function(widget) UnitSectionShared.PlaceDropdown(sec, widget, xs[i], y, width) end,
+            get = function() return UnitSectionShared.HealthChangeStyle(GetConf(unit), kind) end,
+            tip = { info[2], info[5], TIP_OPTS },
+            meta = SettingMeta(ctx, info[3], unit, key), scope = unit,
+            reason = "MSUF2_HEALTH_CHANGE_STYLE", unit = unit, domain = "background" }
+    end
+    return rows
+end
+
 local function BuildBasics(ctx, builder, unit, label)
     -- Default-open so the page greets users with real settings instead of a
     -- stack of closed headers; saved accordion state still wins afterwards.
     -- Leave a full footer gutter below the disabled-frame notice. The next
     -- accordion header is created later and can otherwise cover the notice's
     -- lower edge at some UI scales.
-    local sec = Schema.Section(builder:CollapsibleSection("frame_basics", "Basics", 272, true), unit)
+    local sec = Schema.Section(builder:CollapsibleSection("frame_basics", "Basics", 290, true), unit)
     AttachBasicsColorReferences(sec, unit)
     local sectionW = (sec and sec._msuf2Width) or (ctx and ctx.width) or 720
     local gap = 24
@@ -370,32 +395,11 @@ local function BuildBasics(ctx, builder, unit, label)
     local x2 = x1 + colW + gap
     local x3 = x2 + colW + gap
     local labelW = math.max(104, colW - 34)
-    local row1 = -42
     local enable = PrepareBasicsSwitch(ctx, sec, unit)
     -- Fill Direction (axis + in-axis direction) is a 4-way dropdown placed on
-    -- its own row below Health Color Scheme; Smooth takes the freed x2 slot.
-    local basics = Schema.Build(ctx, sec, {
-        { "toggle", "smoothFill", false, { "Smooth fill", x1, row1, labelW },
-            get = function() return ReadBool(unit, "smoothFill", false) end,
-            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
-            companionWrites = { unit .. ".chunkedFill" },
-            set = function(v)
-                UnitSectionShared.SetFillMode(ctx, unit, "health", "smoothFill", "chunkedFill", v, "MSUF2_SMOOTH_FILL",
-                    "Smooth health fill", { preview = true })
-            end,
-            meta = SettingMeta(ctx, "basics.smooth_fill", unit, "smoothFill"), scope = unit,
-        },
-        { "toggle", "chunkedFill", false, { "Chunked health loss", x2, row1, labelW },
-            get = function() return ReadBool(unit, "chunkedFill", false) end,
-            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
-            companionWrites = { unit .. ".smoothFill" },
-            set = function(v)
-                UnitSectionShared.SetFillMode(ctx, unit, "health", "chunkedFill", "smoothFill", v, "MSUF2_CHUNKED_FILL",
-                    "Chunked health loss", { preview = true })
-            end,
-            meta = SettingMeta(ctx, "basics.chunked_fill", unit, "chunkedFill"), scope = unit,
-        },
-        { "switch", "useBlizzardFrame", false, { "Force Blizzard frame on", x1, -76, math.max(196, colW + 24) },
+    -- its own row below Health Color Scheme.
+    local rows = HealthChangeRows(ctx, sec, unit, { x1, x2, x3 }, -38, colW)
+    rows[#rows + 1] = { "switch", "useBlizzardFrame", false, { "Force Blizzard frame on", x1, -100, math.max(196, colW + 24) },
             beforeBind = function(widget)
                 widget._msuf2UnitFrameGateAlwaysEnabled = true
             end,
@@ -411,8 +415,13 @@ local function BuildBasics(ctx, builder, unit, label)
             } --[[schema setter: H4.UnitSections.5]],
             meta = SettingMeta(ctx, "basics.force_blizzard_frame", unit, "useBlizzardFrame"), scope = unit,
         }
-    }, ROW_OPTIONS)
-    local smooth, chunked, blizzard = basics.smoothFill, basics.chunkedFill, basics.useBlizzardFrame
+    local basics = Schema.Build(ctx, sec, rows, ROW_OPTIONS)
+    local loss, gain, edge = basics.healthLossStyle, basics.healthGainStyle, basics.healthEdgeStyle
+    for i, control in ipairs({ loss, gain, edge }) do
+        if control.SetOnOptionSelected then control:SetOnOptionSelected(UnitSectionShared.PlayHealthChangeDemo) end
+        UnitSectionShared.RegisterHealthChangeSearch(control, HEALTH_CHANGE_ROWS[i][1])
+    end
+    local blizzard = basics.useBlizzardFrame
     local blizzardHint = "Independent from MSUF Enable; /reload required."
     if unit == "pettarget" then
         blizzardHint = "Blizzard has no native Pet Target frame."
@@ -421,7 +430,7 @@ local function BuildBasics(ctx, builder, unit, label)
     elseif unit == "focustarget" then
         blizzardHint = "Also keeps Blizzard Focus visible; /reload required."
     end
-    Schema.Build(ctx, sec, { { "text", "unit.note.1", nil, { blizzardHint, x2, -80, math.max(190, sectionW - x2 - 14), T.colors.muted } } })
+    Schema.Build(ctx, sec, { { "text", "unit.note.1", nil, { blizzardHint, x2, -104, math.max(190, sectionW - x2 - 14), T.colors.muted } } })
     if M.AddTooltip then
         local tooltip = M.Format("Keeps Blizzard's native frame active independently of the MSUF frame. Leave MSUF Enable on to show both, or turn " ..
             "MSUF Enable off to use only Blizzard. A UI reload is required.")
@@ -435,16 +444,16 @@ local function BuildBasics(ctx, builder, unit, label)
     end
     local colorMode, fillDir, petPlayerClassColor = BuildBasicsColorRows(ctx, sec, unit, colW, gap, x1, x2, x3, labelW)
     if W.AttachUnitEditFocus then
-        for _, control in ipairs({ enable, smooth, chunked, blizzard, colorMode, fillDir, petPlayerClassColor }) do
+        for _, control in ipairs({ enable, loss, gain, edge, blizzard, colorMode, fillDir, petPlayerClassColor }) do
             W.AttachUnitEditFocus(control, unit, "frame")
         end
     end
-    BuildCombatRightClickFocus(ctx, sec, unit, x3, row1, labelW)
+    BuildCombatRightClickFocus(ctx, sec, unit, x3, -134, labelW)
     local sectionEntry = sec and sec._msuf2CollapsibleEntry
     local RefreshBasicsState = AttachBasicsHeaderStatus(sec, unit)
     if sectionEntry then sectionEntry._msuf2RefreshState = RefreshBasicsState end
     local unitLabel = label or UnitTopLabel(unit)
-    local notice, _, enableNow = UnitSectionShared.CreateSectionNotice(sec, -180, "Enable", 92)
+    local notice, _, enableNow = UnitSectionShared.CreateSectionNotice(sec, -198, "Enable", 92)
     local enableShortcutMeta
     if unit ~= "focustarget" then
         enableShortcutMeta = {
@@ -476,7 +485,7 @@ local function BuildBasics(ctx, builder, unit, label)
     end)
     Schema.Owned(enableNow, unit, "unit")
     notice:Hide()
-    local basicsDependentControls = { smooth, chunked, colorMode, fillDir }
+    local basicsDependentControls = { loss, gain, edge, colorMode, fillDir }
     if W.SetControlsDisabledReason then
         W.SetControlsDisabledReason(basicsDependentControls, function() return UP.FrameDisabledReason(unit) end)
     end
@@ -550,7 +559,7 @@ local function BuildUnitPage(info)
         BuildPreview(ctx, builder, unit)
         LazySection(ctx, builder, unit, function(lazyCtx, lazyBuilder, lazyUnit)
             return BuildBasics(lazyCtx, lazyBuilder, lazyUnit, info.label)
-        end, "frame_basics", "Basics", 216, PrepareBasicsShell)
+        end, "frame_basics", "Basics", 234, PrepareBasicsShell)
         LazySection(ctx, builder, unit, BuildLayout, "anchoring", "Anchor", UNIT_ANCHOR_SECTION_HEIGHT)
         if unit == "pet" then LazySection(ctx, builder, unit, BuildPetHoTs, "pet_frames", "Pet frames", 103) end
         if UNIT_AURAS_MENU_UNITS[unit] and type(M.BuildAuras3UnitSection) == "function" then

@@ -435,6 +435,7 @@ local COPY_STATUSICON_FIELDS = M.CopyFieldsFromSpecs(STATUS_CONTROLS,
 --- the source/destination units regardless of the Bars override. powerSmoothFill is
 --- owned by the Power Bar category, hpPowerTextOverride by Text.
 local COPY_FRAME_BASIC_FIELDS = WL [[
+    healthLossStyle healthGainStyle healthEdgeStyle emberFill healFlash
     enabled showName showHP showPower reverseFillBars verticalFillBars smoothFill chunkedFill healthColorMode frameBarShape slantedBarDirection
     hlOverride barTexture barBackgroundTexture barBgTexture
     barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor

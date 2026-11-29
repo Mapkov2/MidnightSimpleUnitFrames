@@ -1,6 +1,7 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
   <Script file="..\..\..\UnitFrames\Engine\Elements\MSUF_UF_Visuals_Common.lua"/>
   <Script file="..\..\..\UnitFrames\Engine\Elements\MSUF_UF_Elements_BarsCommon.lua"/>
+  <Script file="..\..\..\UnitFrames\Engine\Elements\MSUF_UF_Elements_LossFx.lua"/>
   <Script file="..\..\..\UnitFrames\Engine\Elements\MSUF_UF_Elements_BarGloss.lua"/>
   <Script file="..\..\..\UnitFrames\Engine\Elements\MSUF_UF_Elements_Health.lua"/>
   <Script file="..\..\..\UnitFrames\Engine\Elements\MSUF_UF_Elements_TempMaxHealth.lua"/>

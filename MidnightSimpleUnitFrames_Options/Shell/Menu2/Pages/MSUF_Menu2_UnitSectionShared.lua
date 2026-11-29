@@ -382,11 +382,6 @@ local function RegisterSharedControl(widget, opts, suffix, label, kind, classifi
     M.RegisterSearchWidget(widget, meta)
     return true
 end
-local function NotifyGuidedInteraction(widget)
-    if type(M.NotifyGuidedTourControlInteraction) == "function" then
-        M.NotifyGuidedTourControlInteraction(widget)
-    end
-end
 local function IsNameRelativeAnchor(value)
     return value == "NAMERIGHT" or value == "NAMELEFT"
 end
@@ -574,7 +569,6 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
         local btn = CopyPopupButton(popup, label, TargetWidth(key), "target")
         btn._msuf2CopyTarget = key
         btn:SetScript("OnClick", function()
-            NotifyGuidedInteraction(btn)
             if opts.onTargetClick then opts.onTargetClick(key, api, popup) end
             RefreshTargets()
         end)
@@ -596,7 +590,6 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
                 bind = function(widget)
                     widget:SetChecked(scopes[cat.key] == true)
                     widget:SetScript("OnClick", function(self)
-                        NotifyGuidedInteraction(self)
                         scopes[cat.key] = self:GetChecked() and true or false
                     end)
                     RegisterOwnedControl(widget, opts, "category." .. tostring(cat.key), cat.label, "toggle", "ephemeral")
@@ -608,14 +601,12 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
     local allBtn = CopyPopupButton(popup, "All", 48, "normal")
     allBtn:SetPoint("BOTTOMLEFT", popup, "BOTTOMLEFT", 16, 12)
     allBtn:SetScript("OnClick", function()
-        NotifyGuidedInteraction(allBtn)
         SetAll(true, opts.allFeedback or "All copy categories selected")
     end)
     RegisterOwnedControl(allBtn, opts, "categories.all", "All copy categories", "button", "ephemeral")
     local noneBtn = CopyPopupButton(popup, "None", 58, "normal")
     noneBtn:SetPoint("LEFT", allBtn, "RIGHT", 8, 0)
     noneBtn:SetScript("OnClick", function()
-        NotifyGuidedInteraction(noneBtn)
         SetAll(false, opts.noneFeedback or "Copy categories cleared")
     end)
     RegisterOwnedControl(noneBtn, opts, "categories.none", "No copy categories", "button", "ephemeral")
@@ -623,7 +614,6 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
         local runBtn = CopyPopupButton(popup, opts.runLabel, opts.runWidth or 128, "action")
         runBtn:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -16, 12)
         runBtn:SetScript("OnClick", function()
-            NotifyGuidedInteraction(runBtn)
             if opts.onRun then opts.onRun(api, popup) end
         end)
         RegisterOwnedControl(runBtn, opts, "run", opts.runLabel, "button", "action")
@@ -719,6 +709,104 @@ function Shared.MakeScopeCopyPopup(anchorButton, opts)
         popup:Show()
     end
     return api
+end
+-- Health change styles for the Basics dropdowns (Unit and Group): value, label,
+-- tooltip. Each list row plays its style on a small sample bar while the list
+-- is open (MSUF_Menu2_Dropdowns.lua); the core names the same styles
+-- (MSUF_UF_Elements_LossFx.lua).
+local HEALTH_CHANGE_CHOICES = {
+    loss = {
+        { "instant", "Instant", "Health jumps to its new value." },
+        { "smooth", "Smooth", "Health glides to its new value." },
+        { "chunked", "Chunked", "Health drops at once; the lost part stays lit for a moment, then fades." },
+        { "smoothtrail", "Smooth with trail", "Health glides down; the lost part stays lit behind it, then fades." },
+        { "slide", "Trailing", "Health drops at once; the lost part waits half a second, then slides after it." },
+        { "ember", "Ember", "Health glides down; the lost part glows like embers, slides after it and burns out." },
+        { "drop", "Falling", "Health drops at once; the lost part sinks out of the bar." },
+        { "flash", "Flash", "Health drops at once; the lost part flashes bright and fades quickly." },
+        { "sparks", "Sparks", "Health drops at once; sparks rise in the lost part while it fades." },
+    },
+    gain = {
+        { "none", "None", "Heals move the fill without an extra effect." },
+        { "glow", "Golden glow", "The healed part lights up gold for a moment." },
+        { "flash", "Green flash", "The healed part flashes green briefly." },
+        { "sweep", "Light sweep", "A band of light runs through the healed part." },
+        { "ghost", "Heal preview",
+            "The new health shows pale at once and the fill glides into it. The fill always glides with this style." },
+    },
+    edge = {
+        { "none", "None", "The fill edge stays plain." },
+        { "flare", "Flare", "The fill edge flares briefly on every health change." },
+        { "splash", "Splash", "The fill edge bulges and settles like liquid on every health change." },
+    },
+}
+local HEALTH_CHANGE_KEYS = { loss = "healthLossStyle", gain = "healthGainStyle", edge = "healthEdgeStyle" }
+local healthChangeLists, healthChangeValid = {}, {}
+for kind, rows in pairs(HEALTH_CHANGE_CHOICES) do
+    local valid = {}
+    for _, row in ipairs(rows) do valid[row[1]] = true end
+    healthChangeValid[kind] = valid
+end
+function Shared.HealthChangeChoices(kind)
+    local items = healthChangeLists[kind]
+    if items then return items end
+    items = {}
+    for i, row in ipairs(HEALTH_CHANGE_CHOICES[kind]) do
+        -- The heal and edge rows play on a gliding fill, the way most players pair them.
+        local style = { loss = kind == "loss" and row[1] or "smooth", gain = kind == "gain" and row[1] or "none",
+            edge = kind == "edge" and row[1] or "none" }
+        items[i] = { value = row[1], text = row[2], tooltip = row[3], previewKind = "barOverlay",
+            barPreview = { healthChange = style } }
+    end
+    healthChangeLists[kind] = items
+    return items
+end
+-- After a pick the page preview plays one hit and one heal with the new style,
+-- then repaints its sample. Menu only, skipped while Animate combat runs; the
+-- first step waits for the preview apply the pick queued.
+local HEALTH_DEMO_STEPS = { { .2, .45 }, { 1.3, .85 }, { 2.5, false } }
+local healthDemoToken = 0
+function Shared.PlayHealthChangeDemo()
+    local preview = MSUF.UFPreview
+    local box = preview and preview.active
+    local scene = box and box._unitScene
+    if not (scene and scene.StepHealth and C_Timer and C_Timer.After) or (scene.root and scene.root.animating) then return end
+    healthDemoToken = healthDemoToken + 1
+    local token = healthDemoToken
+    for _, step in ipairs(HEALTH_DEMO_STEPS) do
+        C_Timer.After(step[1], function()
+            if token ~= healthDemoToken or (scene.root and scene.root.animating) then return end
+            if step[2] then scene:StepHealth(step[2]) else scene:RefreshData(false) end
+        end)
+    end
+end
+-- Search finds the dropdowns by the names of the toggles they replaced, too.
+local HEALTH_CHANGE_KEYWORDS = {
+    loss = "smooth fill chunked health loss ember trail damage animation falling flash sparks",
+    gain = "heal highlight heal flash healing animation golden glow light sweep heal preview",
+    edge = "fill edge flare splash health change animation",
+}
+function Shared.RegisterHealthChangeSearch(control, kind)
+    local meta = control and control._msuf2SearchMeta
+    if not (meta and M.RegisterSearchWidget) then return end
+    meta.keywords = HEALTH_CHANGE_KEYWORDS[kind]
+    M.RegisterSearchWidget(control, meta)
+end
+--- The saved key of a health change dropdown ("loss", "gain" or "edge").
+function Shared.HealthChangeKey(kind) return HEALTH_CHANGE_KEYS[kind] end
+--- The style a frame uses now; an unset style follows the legacy fill switches the
+--- same way the core compile does (MSUF_UF_Elements_LossFx.lua). Menu builds that run
+--- without the unit frame engine (search index projection) read it too.
+function Shared.HealthChangeStyle(conf, kind)
+    conf = conf or {}
+    local value = conf[HEALTH_CHANGE_KEYS[kind]]
+    if healthChangeValid[kind][value] then return value end
+    if kind == "loss" then
+        if conf.emberFill == true then return "ember" end
+        if conf.chunkedFill == true then return "chunked" end
+        return conf.smoothFill == true and "smooth" or "instant"
+    end
+    return kind == "gain" and conf.healFlash == true and "glow" or "none"
 end
 -- Smooth and chunked fill exclude each other: switching one on switches its peer off.
 -- family ("health" or "power") names the refresh reason and the history source.

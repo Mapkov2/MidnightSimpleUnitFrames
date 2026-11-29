@@ -317,9 +317,21 @@ local function SetPortraitLayerAlpha(frame, alpha, force)
   SetAlphaCached(frame and frame.portrait, 1, "_msufAlphaPortraitTexture", force)
 end
 
+-- Every health loss copy (the Player keeps a pool) and every health change
+-- style part (MSUF_UF_Elements_LossFx.lua lists them) follow the fill opacity.
+local function SetHealthChangeFxAlpha(frame, alpha, force)
+  local trail = frame.healthLossTrail
+  local pool = trail and trail._msufLossTrailPool
+  for i = 1, pool and #pool or 1 do
+    SetStatusBarFillAlpha(pool and pool[i] or trail, alpha, "_msufAlphaHealthLoss", force)
+  end
+  local parts = frame._msufHealthFxRegions
+  for i = 1, parts and #parts or 0 do SetAlphaCached(parts[i], alpha, "_msufAlphaHealthFx", force) end
+end
+
 local function ApplyCoreHealthFillAlpha(frame, alpha, force)
   SetStatusBarFillAlpha(frame.hpBar or frame.Health, alpha, "_msufAlphaHealth", force)
-  SetStatusBarFillAlpha(frame.healthLossTrail, alpha, "_msufAlphaHealthLoss", force)
+  SetHealthChangeFxAlpha(frame, alpha, force)
   local gloss = frame.hpGloss
   if gloss then
     SetAlphaCached(gloss.upper, alpha, "_msufGlossAlpha", force)
@@ -391,6 +403,19 @@ local function SetStatusBarFillRangeBoolean(bar, frame, alpha, field)
     alpha * frame._msufRangeBooleanOutAlpha, field)
 end
 
+local function SetHealthChangeFxRangeBoolean(frame, alpha)
+  local trail = frame.healthLossTrail
+  local pool = trail and trail._msufLossTrailPool
+  local outAlpha = alpha * frame._msufRangeBooleanOutAlpha
+  for i = 1, pool and #pool or 1 do
+    SetStatusBarFillRangeBoolean(pool and pool[i] or trail, frame, alpha, "_msufAlphaHealthLoss")
+  end
+  local parts = frame._msufHealthFxRegions
+  for i = 1, parts and #parts or 0 do
+    SetRangeBooleanAlpha(parts[i], frame, alpha, outAlpha, "_msufAlphaHealthFx")
+  end
+end
+
 local function ApplyPredictionFillRangeBoolean(frame, alpha)
   SetStatusBarFillRangeBoolean(frame.incomingHealBar, frame, alpha, "_msufAlphaPrediction")
   SetStatusBarFillRangeBoolean(frame.absorbBar, frame, alpha, "_msufAlphaPrediction")
@@ -438,7 +463,7 @@ local function ApplyRangeBooleanAlpha(frame, cfg, force)
   else
     SetFrameAlpha(frame, oocMul)
     SetStatusBarFillRangeBoolean(frame.hpBar or frame.Health, frame, hp, "_msufAlphaHealth")
-    SetStatusBarFillRangeBoolean(frame.healthLossTrail, frame, hp, "_msufAlphaHealthLoss")
+    SetHealthChangeFxRangeBoolean(frame, hp)
     local gloss = frame.hpGloss
     if gloss then
       SetRangeBooleanAlpha(gloss.upper, frame, hp, hp * outAlpha, "_msufGlossAlpha")

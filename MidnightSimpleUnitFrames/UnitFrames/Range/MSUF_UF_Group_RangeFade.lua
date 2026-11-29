@@ -910,6 +910,9 @@ local function ApplyDirectHealthRangeAlpha(frame, alpha)
   SetStatusAlpha(frame.hpBar or frame.Health, alpha, "_msufGFRangeHealth", "_msufGFRangeHealthTex")
   SetTextureAlpha(frame.bg, alpha, "_msufGFRangeHealthBg")
   SetTextureAlpha(frame.hpBarBG, alpha, "_msufGFRangeHealthBg")
+  -- Health change style parts (MSUF_UF_Elements_LossFx.lua) sit beside the bar.
+  local parts = frame._msufHealthFxRegions
+  for i = 1, parts and #parts or 0 do SetTextureAlpha(parts[i], alpha, "_msufGFRangeHealthFx") end
 end
 
 local function PredictionBaseAlpha(frame)
@@ -966,6 +969,10 @@ local function ApplyHealthRangeAlphaFromBoolean(frame, value, inAlpha, outAlpha,
   end
   applied = SetTextureAlphaFromBoolean(frame.bg, value, inAlpha, outAlpha) or applied
   applied = SetTextureAlphaFromBoolean(frame.hpBarBG, value, inAlpha, outAlpha) or applied
+  local parts = frame._msufHealthFxRegions
+  for i = 1, parts and #parts or 0 do
+    applied = SetTextureAlphaFromBoolean(parts[i], value, inAlpha, outAlpha) or applied
+  end
   local predictionAlpha = PredictionBaseAlpha(frame)
   local predictionIn = predictionAlpha * inAlpha
   local predictionOut = predictionAlpha * outAlpha

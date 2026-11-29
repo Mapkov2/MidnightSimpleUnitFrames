@@ -683,15 +683,80 @@ local function SetDropdownIconTexture(texture, icon)
     texture:SetVertexColor(1, 1, 1, 1)
     texture:Show()
 end
+-- Health change lanes the preview driver steps (rows of an open list only).
+local healthPreviewLanes = {}
 local function HideDropdownBarPreview(frame)
     local preview = frame and frame._msuf2BarPreview
     if not preview then return end
-    for i = 1, #preview do preview[i].host:Hide() end
+    for i = 1, #preview do
+        preview[i].host:Hide()
+        healthPreviewLanes[preview[i]] = nil
+    end
 end
 
 local DEFAULT_OVERLAY_COLOR = { 1, 1, 1, .82 }
+-- Health change style previews (Unit and Group Basics): a taller sample bar
+-- that a hit, a second hit and two heals move while the list is open.
+local HEALTH_PREVIEW_H = 12
+local HEALTH_PREVIEW_STEPS = { .9, .55, .38, .72, .9 }
+local HEALTH_PREVIEW_PERIOD = .85
+local healthPreviewDriver
+local function ConfigureHealthChangePreview(spec, lane)
+    local style = lane.config.healthChange
+    spec.width, spec.height = lane.width, HEALTH_PREVIEW_H
+    local health = spec.health
+    health.reverse, health.vertical, health.topInset = false, false, 0
+    -- The core resolver sets the same flags a saved style would.
+    local common = MSUF.UFBarTextCommon
+    local conf = lane.styleConf or {}
+    lane.styleConf = conf
+    conf.healthLossStyle, conf.healthGainStyle, conf.healthEdgeStyle = style.loss, style.gain, style.edge
+    if common and common.ResolveHealthChange then common.ResolveHealthChange(conf, health) end
+    spec.power.enabled = false
+    spec.border = nil
+    if spec.prediction then spec.prediction.enabled = false end
+end
+-- A closed list forgets its lanes: pooled rows show other lists next.
+local function StopHealthPreviewLanes()
+    for lane in pairs(healthPreviewLanes) do healthPreviewLanes[lane] = nil end
+    if healthPreviewDriver then healthPreviewDriver:Stop() end
+end
+local function StepHealthPreviewLanes(driver)
+    if not (dropdownFrame and dropdownFrame:IsShown()) then return StopHealthPreviewLanes() end
+    for lane in pairs(healthPreviewLanes) do
+        local scene = lane.surface and lane.surface.scene
+        if lane.host:IsVisible() and scene and scene.StepHealth then
+            lane.healthStep = (lane.healthStep or 1) % #HEALTH_PREVIEW_STEPS + 1
+            scene:StepHealth(HEALTH_PREVIEW_STEPS[lane.healthStep])
+        else
+            healthPreviewLanes[lane] = nil
+        end
+    end
+    if not next(healthPreviewLanes) then driver:Stop() end
+end
+-- One looping native group on a child of the list steps every visible lane;
+-- it stops with the last lane and never runs while the list is closed.
+local function WatchHealthPreviewLane(lane)
+    healthPreviewLanes[lane] = true
+    local driver = healthPreviewDriver
+    if not driver then
+        local host = CreateFrame("Frame", nil, dropdownFrame)
+        host:SetSize(1, 1)
+        host:SetScript("OnHide", StopHealthPreviewLanes)
+        driver = host:CreateAnimationGroup()
+        driver:SetLooping("REPEAT")
+        local tick = driver:CreateAnimation("Alpha")
+        tick:SetFromAlpha(1)
+        tick:SetToAlpha(1)
+        tick:SetDuration(HEALTH_PREVIEW_PERIOD)
+        driver:SetScript("OnLoop", StepHealthPreviewLanes)
+        healthPreviewDriver = driver
+    end
+    if not driver:IsPlaying() then driver:Play() end
+end
 local function ConfigureBarPreview(spec, lane)
     local config = lane.config
+    if config.healthChange then return ConfigureHealthChangePreview(spec, lane) end
     spec.width, spec.height = lane.width, DROPDOWN_BAR_PREVIEW_H
     spec.health.reverse, spec.health.vertical, spec.health.topInset = lane.reverse, false, 0
     spec.health.texture, spec.health.backgroundTexture = config.healthTexture, config.backgroundTexture
@@ -728,9 +793,10 @@ local function PaintDropdownBarPreviewLane(frame, index, config, sample, width, 
         host:ClearAllPoints()
         host:SetPoint("RIGHT", frame, "RIGHT", -DROPDOWN_BAR_PREVIEW_RIGHT, y)
     end
-    if lane.width ~= width then
-        lane.width = width
-        host:SetSize(width, DROPDOWN_BAR_PREVIEW_H)
+    local height = config.healthChange and HEALTH_PREVIEW_H or DROPDOWN_BAR_PREVIEW_H
+    if lane.width ~= width or lane.height ~= height then
+        lane.width, lane.height = width, height
+        host:SetSize(width, height)
     end
     lane.config, lane.reverse, lane.surface.sample = config, reverse, sample
     if host:IsShown() then
@@ -742,6 +808,17 @@ end
 
 local function PaintDropdownBarPreview(frame, config, width)
     if not frame._msuf2BarPreview then frame._msuf2BarPreview = {} end
+    if config.healthChange then
+        local sample = config.sample or { hp = HEALTH_PREVIEW_STEPS[1], reducedMax = 0, incoming = 0, absorb = 0, healAbsorb = 0 }
+        config.sample = sample
+        PaintDropdownBarPreviewLane(frame, 1, config, sample, width, false, 0)
+        if frame._msuf2BarPreview[2] then frame._msuf2BarPreview[2].host:Hide() end
+        -- List rows play the style; the closed field keeps a still bar.
+        if frame._msuf2Index then WatchHealthPreviewLane(frame._msuf2BarPreview[1]) end
+        return
+    end
+    -- A pooled row that played a health change style now shows another kind of bar.
+    for i = 1, #frame._msuf2BarPreview do healthPreviewLanes[frame._msuf2BarPreview[i]] = nil end
     local amount = tonumber(config.overlayFraction) or .2
     local sample = { hp = tonumber(config.healthFraction) or .68, reducedMax = 0,
         incoming = config.category == "heal" and amount or 0,

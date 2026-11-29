@@ -382,6 +382,11 @@ local function CreateLossTrail(parent, texture, initialValue)
     fade:SetDuration(0.2)
     fade:SetOrder(2)
     animation:SetScript("OnFinished", function()
+      -- Style groups riding on this timeline (rising sparks) end with it.
+      local groups = trail._msufFxGroups
+      if groups then
+        for i = 1, #groups do groups[i]:Stop() end
+      end
       trail._msufLossAnimating = nil
       trail:Hide()
       trail:SetAlpha(1)
@@ -411,6 +416,17 @@ local function StopSingleLossTrailAnimation(trail)
   if not trail then return end
   local animation = trail._msufLossAnimation
   if animation and animation.Stop then animation:Stop() end
+  -- Health change styles (MSUF_UF_Elements_LossFx.lua) add native groups.
+  local emberHold = trail._msufEmberHold
+  if emberHold then
+    emberHold:Stop()
+    trail._msufEmberFade:Stop()
+    trail._msufEmberPhase = nil
+  end
+  local groups = trail._msufFxGroups
+  if groups then
+    for i = 1, #groups do groups[i]:Stop() end
+  end
   trail._msufLossAnimating = nil
   trail:SetAlpha(1)
   trail:Hide()
@@ -451,6 +467,29 @@ local function SetLossTrailValue(trail, value)
   SetSingleLossTrailValue(trail, value)
 end
 
+-- Anchor a mask over the part of the bar past a fill texture's growing edge.
+-- The edge is native StatusBar geometry, so no opaque value is read in Lua.
+local function AnchorMaskPastFill(mask, bar, fill)
+  mask:ClearAllPoints()
+  local orientation = bar._msufPowerOrientation or bar._msufOrientation or "HORIZONTAL"
+  local reverse = bar._msufReverseFill == true
+  if orientation == "VERTICAL" then
+    if reverse then
+      mask:SetPoint("TOPRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+      mask:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
+    else
+      mask:SetPoint("BOTTOMLEFT", fill, "TOPLEFT", 0, 0)
+      mask:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
+    end
+  elseif reverse then
+    mask:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+    mask:SetPoint("BOTTOMRIGHT", fill, "BOTTOMLEFT", 0, 0)
+  else
+    mask:SetPoint("TOPLEFT", fill, "TOPRIGHT", 0, 0)
+    mask:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+  end
+end
+
 -- Clip the old-value StatusBar at the live fill edge. The mask follows the
 -- native StatusBar texture geometry, so the visible region is exactly the
 -- old/new delta without reading or doing arithmetic on opaque combat values.
@@ -475,25 +514,7 @@ local function AnchorSingleLossTrailMask(bar, trail)
     trailFill:AddMaskTexture(mask)
     trail._msufLossMaskedFill = trailFill
   end
-
-  mask:ClearAllPoints()
-  local orientation = bar._msufPowerOrientation or bar._msufOrientation or "HORIZONTAL"
-  local reverse = bar._msufReverseFill == true
-  if orientation == "VERTICAL" then
-    if reverse then
-      mask:SetPoint("TOPRIGHT", liveFill, "BOTTOMRIGHT", 0, 0)
-      mask:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
-    else
-      mask:SetPoint("BOTTOMLEFT", liveFill, "TOPLEFT", 0, 0)
-      mask:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
-    end
-  elseif reverse then
-    mask:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
-    mask:SetPoint("BOTTOMRIGHT", liveFill, "BOTTOMLEFT", 0, 0)
-  else
-    mask:SetPoint("TOPLEFT", liveFill, "TOPRIGHT", 0, 0)
-    mask:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
-  end
+  AnchorMaskPastFill(mask, bar, liveFill)
 end
 
 local function AnchorLossTrailMask(bar, trail)
@@ -581,19 +602,29 @@ local function RestoreNativeBarMethods(bar)
   end
 end
 
-local function SetBarSmoothing(bar, enabled, chunked, lossTrail)
+-- fx (optional, health only): the frame's reusable health change style table
+-- (loss, gain and edge style). MSUF_UF_Elements_LossFx.lua publishes its writer;
+-- plain instant, smooth and chunked keep the writers below. Any style change
+-- releases every part and rebinds from scratch.
+local function SetBarSmoothing(bar, enabled, chunked, lossTrail, fx)
   if not bar then
     return
   end
+  local fxSetValue, fxActive = Common.LossFxSetValue, Common.LossFxActive
+  local effects = fx and fxSetValue and fxActive and SMOOTH_INTERP ~= nil and fxActive(fx) and fx or nil
   local useChunked = chunked == true and lossTrail ~= nil and SMOOTH_INTERP ~= nil
-  local interp = (enabled == true or useChunked) and SMOOTH_INTERP or nil
+  local interp = (enabled == true or useChunked or effects ~= nil) and SMOOTH_INTERP or nil
+  local fxLoss, fxGain, fxEdge = effects and effects.loss, effects and effects.gain, effects and effects.edge
   if useChunked then AnchorLossTrailMask(bar, lossTrail) end
   if bar._msufSmoothInterp ~= interp
     or bar._msufChunkedLoss ~= useChunked
+    or bar._msufLossFx ~= effects
+    or bar._msufFxLoss ~= fxLoss or bar._msufFxGain ~= fxGain or bar._msufFxEdge ~= fxEdge
     or (useChunked and bar._msufLossTrail ~= lossTrail) then
     SnapBarInterpolation(bar)
     local oldTrail = bar._msufLossTrail
     StopLossTrailAnimation(oldTrail)
+    if bar._msufLossFx then Common.LossFxRelease(bar) end
     RestoreNativeBarMethods(bar)
     if oldTrail and oldTrail ~= lossTrail then oldTrail:Hide() end
     bar._msufLossTrail = useChunked and lossTrail or nil
@@ -606,12 +637,24 @@ local function SetBarSmoothing(bar, enabled, chunked, lossTrail)
         snapshot:SetMinMaxValues(bar:GetMinMaxValues())
       end
       SetLossTrailValue(lossTrail, bar:GetValue())
+    end
+    if useChunked or effects then
+      local pool = useChunked and lossTrail._msufLossTrailPool
       bar._msufNativeSetValue = bar.SetValue
       bar._msufNativeSetMinMaxValues = bar.SetMinMaxValues
-      bar.SetValue = ChunkedSetValue
-      bar.SetMinMaxValues = pool and ChunkedSetPooledMinMaxValues or ChunkedSetMinMaxValues
+      bar.SetValue = effects and fxSetValue or ChunkedSetValue
+      bar.SetMinMaxValues = effects and Common.LossFxSetMinMaxValues
+        or (pool and ChunkedSetPooledMinMaxValues or ChunkedSetMinMaxValues)
     end
   end
+  -- Whether the live fill really glides: Smooth fill, or a style that glides.
+  -- Chunked snaps the fill, so a missing-health background and the effects
+  -- follow this rather than the animate signal above.
+  local glide
+  if effects then glide = effects.glide == true else glide = enabled == true and not useChunked end
+  bar._msufLiveGlide = glide and SMOOTH_INTERP or nil
+  bar._msufQuietSetValue = effects and Common.LossFxQuietSetValue or nil
+  if effects then Common.LossFxBind(bar, useChunked and lossTrail or nil, effects) end
   if lossTrail and not useChunked then StopLossTrailAnimation(lossTrail) end
 end
 
@@ -2080,6 +2123,12 @@ Common.SnapBarInterpolation = SnapBarInterpolation
 Common.StopLossTrailAnimation = StopLossTrailAnimation
 Common.CreateLossTrail = CreateLossTrail
 Common.CreateLossTrailPool = CreateLossTrailPool
+-- Loss and heal effects (MSUF_UF_Elements_LossFx.lua) build on the trail parts.
+Common.StopSingleLossTrailAnimation = StopSingleLossTrailAnimation
+Common.AcquireLossTrailSnapshot = AcquireLossTrailSnapshot
+Common.SetLossTrailValue = SetLossTrailValue
+Common.AnchorMaskPastFill = AnchorMaskPastFill
+Common.ChunkedSetValue = ChunkedSetValue
 Common.SetBarSmoothing = SetBarSmoothing
 Common.ApplyTextureColor = ApplyTextureColor
 Common.SetShownCached = SetShownCached

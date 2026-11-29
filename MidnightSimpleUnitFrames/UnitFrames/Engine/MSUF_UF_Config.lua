@@ -1487,8 +1487,9 @@ local function CompileUnitHealth(out, db, conf, general, bars, gloss)
   health.backgroundTexture = out.backgroundTexture
   health.reverse = conf.reverseFillBars == true
   health.vertical = conf.verticalFillBars == true
-  health.chunked = conf.chunkedFill == true
-  health.smooth = conf.smoothFill == true and health.chunked ~= true
+  -- Loss, heal and edge style with the legacy fill switches as fallback
+  -- (MSUF_UF_Elements_LossFx.lua); sets health.smooth and health.chunked too.
+  MSUF.UFBarTextCommon.ResolveHealthChange(conf, health)
   health.lossR = Clamp01(general.healthLossColorR, 1)
   health.lossG = Clamp01(general.healthLossColorG, 0.55)
   health.lossB = Clamp01(general.healthLossColorB, 0.08)

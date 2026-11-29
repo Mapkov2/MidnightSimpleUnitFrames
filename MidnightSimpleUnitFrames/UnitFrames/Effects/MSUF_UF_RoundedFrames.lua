@@ -1060,11 +1060,17 @@ end
 local function MaskLossTrailPool(f, trail, group, anchor)
   if not trail then return end
   local pool = trail._msufLossTrailPool
-  if pool then
-    for i = 1, #pool do MaskStatusBarFill(f, pool[i], group, anchor) end
-    return
+  for i = 1, pool and #pool or 1 do MaskStatusBarFill(f, pool and pool[i] or trail, group, anchor) end
+end
+
+-- Health change style parts (MSUF_UF_Elements_LossFx.lua lists every texture it
+-- creates) share the health fill's shape: glows, sparks, heal light and band,
+-- the heal ghost and the edge flare or crest.
+local function MaskHealthFx(f, group, anchor)
+  local parts = f._msufHealthFxRegions
+  for i = 1, parts and #parts or 0 do
+    if group then MaskGroupTexture(f, parts[i], anchor) else MaskTexture(f, parts[i], anchor) end
   end
-  MaskStatusBarFill(f, trail, group, anchor)
 end
 
 local GRADIENT_KEYS = { "left", "right", "up", "down" }
@@ -1311,6 +1317,7 @@ local function ApplyToUnitFrame(f)
     if hbFill then MaskTexture(f, hbFill, healthMaskAnchor) end
   end
   MaskLossTrailPool(f, f.healthLossTrail, false, healthMaskAnchor)
+  MaskHealthFx(f, false, healthMaskAnchor)
   if f.hpBarBG then
     MaskTexture(f, f.hpBarBG, sharedFrameMaskAnchor or f.hpBar or f.hpBarBG)
   end
@@ -1429,6 +1436,7 @@ ApplyToGroupFrame = function(f, kind)
 
   MaskStatusBarFill(f, f.health, true, sharedFrameMaskAnchor)
   MaskLossTrailPool(f, f.healthLossTrail, true, sharedFrameMaskAnchor)
+  MaskHealthFx(f, true, sharedFrameMaskAnchor or f.health)
   if roundPower then MaskStatusBarFill(f, f.power, true, sharedFrameMaskAnchor) end
   if roundPower then MaskLossTrailPool(f, f.powerLossTrail, true, sharedFrameMaskAnchor) end
   if f.tempMaxHealthBackground then
@@ -1845,6 +1853,8 @@ RoundedDecorator.Visuals.barGloss = function(frame)
   if IsGroupFrame(frame) then return ApplyToGroupFrame(frame) end
   return ApplyToUnitFrame(frame)
 end
+-- A health change style created its parts after the last mask pass.
+RoundedDecorator.Visuals.healthFx = RoundedDecorator.Visuals.barGloss
 -- The bulk apply never reaches a pooled isolated scene frame. Once the group
 -- hook retires, its next structural apply releases leftover masks and
 -- suppressed square edges; a clean frame costs two field reads.
