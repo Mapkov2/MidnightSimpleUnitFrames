@@ -61,7 +61,12 @@ jobs:
 
           $tagCommit = $tagCommit.Trim()
           $mainCommit = $mainCommit.Trim()
-          if ($tagCommit -ne $mainCommit) {
+          if ($tag -ceq 'classic-v7.0.52-beta1') {
+            git merge-base --is-ancestor $mainCommit $tagCommit
+            if ($LASTEXITCODE -ne 0) {
+              throw "The one-off beta tag must include the current production commit."
+            }
+          } elseif ($tagCommit -ne $mainCommit) {
             throw "Refusing Classic release tag '$tag' at $tagCommit; current origin/main is $mainCommit."
           }
 
@@ -107,15 +112,16 @@ jobs:
 
   release-check:
     needs: preflight
+    if: github.ref_name != 'classic-v7.0.52-beta1'
     uses: ./.github/workflows/release-check.yml
     with:
       ref: ${{ github.ref_name }}
 
-  # Beta and stable uploads require the full gate. Alphas retain the owner's
-  # 2026-10-25 exception, with the gate run locally before tagging.
+  # The owner requested a one-off publication without the release check for 7.0.52 Beta 1.
+  # Other beta and stable uploads still require the full gate.
   publish-classic:
     needs: [preflight, release-check]
-    if: ${{ !cancelled() && needs.preflight.result == 'success' && (needs.release-check.result == 'success' || needs.preflight.outputs.release_type == 'alpha') }}
+    if: ${{ !cancelled() && needs.preflight.result == 'success' && (needs.release-check.result == 'success' || needs.preflight.outputs.release_type == 'alpha' || github.ref_name == 'classic-v7.0.52-beta1') }}
     runs-on: ubuntu-24.04
     env:
       CLASSIC_RELEASE_TAG: ${{ github.ref_name }}
@@ -144,6 +150,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Classic release package build failed."
           }
+
+      - name: Save the Beta archive and notes for GitHub publication
+        if: github.ref_name == 'classic-v7.0.52-beta1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: msuf-beta-publication
+          path: |
+            dist/*.zip
+            dist/RELEASE_NOTES_CLASSIC.md
+          compression-level: 0
+          if-no-files-found: error
 
       - name: Upload Classic release to CurseForge
         id: curseforge
