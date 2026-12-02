@@ -99,6 +99,10 @@ local function HandleGroupAssistEvent(frame, event, unit, arg2)
             Presence.UpdateGroupAuraPresenceState(unit, false, false)
         end
     end
+    if unit == "player" and (event == "UNIT_PHASE" or event == "UNIT_CTR_OPTIONS") then
+        -- The player's own phase edge moves the target's and focus's phase reason too.
+        Presence.UpdateAllUnitAuraPresence()
+    end
 
     if refreshNonGroup and (unit == "player" or not Identity.IsGroupUnitToken(unit)) then
         IdentityRefresh.ScheduleDirectIdentityEventRefresh(unit, unit == "player")
@@ -144,6 +148,8 @@ local function OnEvent(frame, event, unit, arg2)
             Presence.ScheduleGroupAuraPresenceRefreshAll(true, true)
             return
         end
+        -- A kept focus (or target) can end up in another zone or phase.
+        Presence.UpdateAllUnitAuraPresence()
         WorldTransition.HandleEvent(event, unit, arg2)
         return
     end
@@ -169,6 +175,11 @@ local function OnEvent(frame, event, unit, arg2)
     if groupAssistEvent then return HandleGroupAssistEvent(frame, event, unit, arg2) end
     local units = A3._directIdentityEventUnits[event]
     if not units then return end
+    if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" then
+        -- The new unit can already be out of view; gate its owners before the
+        -- identity refresh below reparses them.
+        Presence.UpdateUnitAuraPresence(units[1])
+    end
     local deferBossBurst = event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT"
     if event == "ARENA_OPPONENT_UPDATE" then
         -- Opponent updates flap in bursts at gate-open (stealth

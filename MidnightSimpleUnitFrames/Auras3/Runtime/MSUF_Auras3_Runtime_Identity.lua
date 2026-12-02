@@ -7,6 +7,8 @@ MSUF.Auras3RuntimeFactories = MSUF.Auras3RuntimeFactories or {}
 MSUF.Auras3RuntimeFactories.Identity = function(addonName, MSUF, A3, UF, ExportPublic, dependencies)
 local Runtime = A3.Runtime
 local Identity = Runtime.Identity
+-- Filled by the Presence factory, which runs after this one; read at call time.
+local Presence = Runtime.Presence
 local SpellIndicatorsRuntime = A3.SpellIndicators
 local next = next
 local pairs = pairs
@@ -355,8 +357,10 @@ Identity.SetUnitAuraIdentityOwnerReady = function(container, canAssist, ready)
     -- the registration, SetEnabled(true) is Blizzard's full reparse, and the
     -- reveal above still owns the visible alpha. Only live registered owners
     -- take this path; creation keeps enabling inside RegisterNativeContainer.
+    -- A target/focus that is out of view or phased keeps its owners off
+    -- whatever the polarity (Presence.UnitAuraOwnerPresent).
     if container._msufA3NativeRegistered == true and type(container.SetEnabled) == "function" then
-        container:SetEnabled(polarityVisible == true)
+        container:SetEnabled(polarityVisible == true and Presence.UnitAuraOwnerPresent(container))
     end
     if container._msufA3SpellIndicatorRoot == true then
         any = SpellIndicatorsRuntime.ApplyUnitIdentityGate(

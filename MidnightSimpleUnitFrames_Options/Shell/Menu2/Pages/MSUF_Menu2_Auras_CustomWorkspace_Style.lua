@@ -581,6 +581,7 @@ local function BuildCustomAppearanceTool(C)
         local frameBasics = BuildCustomStyleBasics(C, harmfulContainer)
         AurasPage.BuildAnimationStyle(C.ctx, C.b, CustomStyleSectionId(C.index, "animation"),
             "custom-container.appearance.animate-new-icons", nil, {
+                setting = "auras3.customContainers.perUnit." .. C.unit .. ".items." .. C.index .. ".placed.animateNewIcons",
                 read = function()
                     local placed = C.item.placed
                     if placed.animateNewIcons ~= nil then return placed.animateNewIcons == true end

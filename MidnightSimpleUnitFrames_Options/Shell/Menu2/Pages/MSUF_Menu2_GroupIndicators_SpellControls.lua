@@ -279,7 +279,7 @@ local function TrackedSpecCommand(state)
         if IsAllSpecsSpellSpec(specKey) then return true end
         return cfg.spec == "multi" and specKey ~= "" and cfg.multiSpecs and cfg.multiSpecs[specKey] == true
     end,
-    companionWrites = { "gf_{scope}.spellIndicators.multiSpecs" },
+    companionWrites = { "gf_{scope}.spellIndicators.multiSpecs", "gf_{scope}.spellIndicators.specs.{spec}" },
     write = { source = function()
         local cfg = SpellIndicators(CurrentScope())
         cfg.multiSpecs = cfg.multiSpecs or {}
@@ -467,7 +467,19 @@ function SpellSection.BuildSelectedSpell(state, ctx)
                 return cfg.onlyOwn ~= false
             end,
             customSetReason = "Resolves the currently selected record or text slot at input time.",
-            companionWrites = { "gf_{scope}.spellIndicators.specs.{spec}.{spell}._msufCustomOnlyOwnExplicit" },
+            -- The first edit materializes this spell's stock placement and frame effect.
+            companionWrites = {
+                "gf_{scope}.spellIndicators.specs.{spec}.{spell}._msufCustomOnlyOwnExplicit",
+                "gf_{scope}.spellIndicators.specs.{spec}.{spell}.enabled",
+                "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.type",
+                "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.anchor",
+                "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.x",
+                "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.y",
+                "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.size",
+                "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.type",
+                "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.color",
+                "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.priority",
+            },
             set = function(value)
                 local cfg = CurrentSpellConfig(CurrentScope(), true)
                 if cfg then

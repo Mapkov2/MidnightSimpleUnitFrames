@@ -259,6 +259,7 @@ local function SyncDirectIdentityRefreshEvents(frame)
             end
         end
     end
+    Presence.SyncUnitAuraPresenceEvents(hasTarget, hasFocus)
     if not hasAny then return false end
 
     SetDirectIdentityRefreshEvent(frame, "PLAYER_ENTERING_WORLD", true)
@@ -659,6 +660,7 @@ IdentityTopology.UnregisterDirectIdentityRefreshContainer = function(container)
         IdentityRefresh.SyncUnitAuraIdentityRefreshRoute()
         local frame = A3._directIdentityAuraFrame
         if frame then frame:UnregisterAllEvents() end
+        Presence.SyncUnitAuraPresenceEvents(false, false)
         IdentityTopology.ClearGroupAuraAssistFlagShards()
         directIdentityRefreshRegisteredEvents = {}
         directIdentityRefreshEventFrame = nil

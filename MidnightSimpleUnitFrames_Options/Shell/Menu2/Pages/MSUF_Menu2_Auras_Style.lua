@@ -856,7 +856,8 @@ end
 function AurasPage.BindAuraAnimation(ctx, section, x, y, width, path, refresh, override)
     if MSUF.Client.Family ~= "Mainline" then return end
     local sharedKey = "auras3.shared.animateNewIcons"
-    local contract = not override and { settingKey = sharedKey, setting = sharedKey } or nil
+    local setting = override and override.setting or (not override and sharedKey)
+    local contract = setting and { settingKey = setting, setting = setting } or nil
     local control = BindSwitch(ctx, section, "Animate new icons", x, y, width,
         function()
             if override then return override.read() end
