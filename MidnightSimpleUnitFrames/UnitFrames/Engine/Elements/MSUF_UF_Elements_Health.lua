@@ -846,9 +846,6 @@ local function UpdateSingleCurrent(frame, event, unit)
   end
   return hp, nil, false
 end
-local UpdateSingleAbsolute = BuildNumericHealthUpdater(false)
-local UpdateSingleCurrent = BuildNumericHealthUpdater(true)
-
 local function UpdateGroup(frame, event, unit)
   -- Cold/explicit group updates share the generic immediate text handoff.
   -- UNIT_HEALTH selects one of the folded lanes below at route compilation.
