@@ -125,7 +125,7 @@ local function BuildBehaviorSection(PageState, secBuilder)
 end
 local function BuildFilterSection(PageState, secBuilder)
     local ApplyAndRefresh = PageState.ApplyAndRefresh
-    local filters = Schema.Section(secBuilder:CollapsibleSection("castbar_filters", "Filtering & Feedback", 110, false), PageState.ctx.key)
+    local filters = Schema.Section(secBuilder:CollapsibleSection("castbar_filters", "Filtering & Feedback", 136, false), PageState.ctx.key)
     local filterLeftX = 14
     PageState.BuildCastControlSpecs(filters, {
         Flow("castbarHideTradeSkills", false, "Hide profession casts", filterLeftX, -46, 320, "MSUF2_CASTBAR_HIDE_TRADESKILLS", ApplyAndRefresh,
@@ -134,6 +134,9 @@ local function BuildFilterSection(PageState, secBuilder)
         Flow("castbarShowPushback", false, "Show cast pushback", filterLeftX, -72, 320, "MSUF2_CASTBAR_PUSHBACK", ApplyAndRefresh,
             "Appends the delay a cast has accumulated to the spell name, for example \"Fireball +0.4\".\n\nThe delay is read once per cast from the " ..
                 "same event that starts the bar."),
+        Flow("castbarHideLongCasts", true, "Hide casts longer than 5 minutes", filterLeftX, -98, 320,
+            "MSUF2_CASTBAR_HIDE_LONG_CASTS", ApplyAndRefresh,
+            "Hides casts and channels with a known total duration longer than 5 minutes."),
     }, "filters")
 end
 local function BuildGCDSection(PageState, secBuilder)
@@ -665,7 +668,7 @@ local function BuildCastbars(ctx)
     local LazyCastbarSection = PageState.LazyCastbarSection
     LazyCastbarSection({ sectionId = "castbar_behavior", title = "Shake & Fill Direction", height = 224, defaultOpen = true,
         build = function(_, secBuilder) return BuildBehaviorSection(PageState, secBuilder) end })
-    LazyCastbarSection({ sectionId = "castbar_filters", title = "Filtering & Feedback", height = 110,
+    LazyCastbarSection({ sectionId = "castbar_filters", title = "Filtering & Feedback", height = 136,
         build = function(_, secBuilder) return BuildFilterSection(PageState, secBuilder) end })
     if GCDBarSupported() then
         LazyCastbarSection({ sectionId = "castbar_gcd", title = "GCD Bar", height = 346,

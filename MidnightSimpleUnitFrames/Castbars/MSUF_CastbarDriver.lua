@@ -630,7 +630,7 @@ local function ClearStartRetry(frame)
     CancelDelayed(frame._msufStartRetryCB)
 end
 
-local function StopDriverFrame(frame, reason)
+local function StopDriverFrame(frame, reason, deferPublish)
     if not frame then return end
 
     ClearStopExpectation(frame)
@@ -640,7 +640,7 @@ local function StopDriverFrame(frame, reason)
         frame.castTargetText:Hide()
     end
     Runtime.CB_ResetStateOnStop(frame, reason)
-    PublishState(frame, nil, reason)
+    if not deferPublish then PublishState(frame, nil, reason) end
 end
 
 -- Stop-confirmation timing (seconds). A UNIT_SPELLCAST_*_STOP can arrive a few
@@ -1117,7 +1117,7 @@ local function OnCastStart(frame, event)
     frame.MSUF_kickInterruptibleConfirmed = nil
     local state = RefreshFromEngine(frame, event)
 
-    if not CastStateHasSpell(state) then
+    if not CastStateHasSpell(state) and not (state and state.longCastFiltered) then
         EnsureDriverCallbacks(frame)
         frame._msufStartRetryToken = token
         if not frame._msufStartRetryPending then
@@ -1484,6 +1484,9 @@ local function InstallDriverCastMethods(frame)
 
         if spellName and (durationObj or ApplyFallbackActiveDuration(self, state, isChannel)) then
             ShowActiveCast(self, state, durationObj, isChannel, spellName, label, icon)
+        elseif state and state.longCastFiltered then
+            if self.kickReadyBox then self.kickReadyBox:Hide() end
+            StopDriverFrame(self, "HARDHIDE", true)
         else
             ShowNoCast(self)
         end

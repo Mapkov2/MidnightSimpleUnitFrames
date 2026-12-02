@@ -39,6 +39,17 @@ Settle()
 -- A closed timer editor must not build the controls for every timer on a normal
 -- visit. An exact result still opens its section, selects the tab and reveals
 -- the bound widget before any timer editor has been visited.
+local filterSection = assert(M.cache.opt_castbar.sections.castbar_filters)
+M.Widgets.EnsureSectionContent(filterSection)
+local longCasts = assert(Find("general.castbarHideLongCasts"), "long-cast filter missing from global castbars")
+assert(g.castbarHideLongCasts == true, "global long-cast filter default was not enabled")
+MW.FireScript(longCasts, "OnClick", "LeftButton")
+Settle()
+assert(g.castbarHideLongCasts == false, "global long-cast filter could not be disabled")
+MW.FireScript(longCasts, "OnClick", "LeftButton")
+Settle()
+assert(g.castbarHideLongCasts == true, "global long-cast filter could not be re-enabled")
+
 local timerSection = assert(M.cache.opt_castbar.sections.timer_bars)
 local timerKey = "general.castbarTimers.fatigue.width"
 local originalWidth = core.TimerBars.Get("fatigue", "width")

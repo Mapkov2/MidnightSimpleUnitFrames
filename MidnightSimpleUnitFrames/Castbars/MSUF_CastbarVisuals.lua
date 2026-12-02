@@ -32,6 +32,7 @@ local SetTextIfChangedFn = Require("MSUF_SetTextIfChanged", FILE)
 local GetCastbarTextColor = Require("MSUF_GetCastbarTextColor", FILE)
 local GetCastbarBackgroundColor = Require("MSUF_GetCastbarBackgroundColor", FILE)
 local PixelLayoutRegion = Require("MSUF_PixelLayoutRegion", FILE)
+local SnapToPixel = Require("MSUF_Snap", FILE)
 local ResolveFontShadowMetrics = Require("MSUF_ResolveFontShadowMetrics", FILE)
 local ApplyResolvedFont = Require("MSUF_ApplyResolvedFont", FILE)
 local ResolveFontKeyPath = Require("MSUF_ResolveFontKeyPath", FILE)
@@ -539,6 +540,12 @@ local function ApplyIconLayout(frame, g, unit, prefix)
     -- Shaped outlines extend out from the fill and need their own clearance.
     local fillExtension = frame._msufRoundedCastbarActive ~= true and frameInset or 0
     local shape = Visuals.IconShape(g, prefix)
+    local flatPixelLayout = frame._msufPixelLayoutEnabled and frame._msufRoundedCastbarActive ~= true
+    if flatPixelLayout then
+        barW, barH = SnapToPixel(frame, barW), SnapToPixel(frame, barH)
+        size, spacing = SnapToPixel(frame, size), SnapToPixel(frame, spacing)
+        x, y = SnapToPixel(frame, x), SnapToPixel(frame, y)
+    end
     local layoutKey = KeyPart(unit) .. "|" .. shape .. "|"
         .. BoolKey(icon ~= nil) .. "|"
         .. BoolKey(showIcon) .. "|"
@@ -552,6 +559,7 @@ local function ApplyIconLayout(frame, g, unit, prefix)
         .. position .. "|"
         .. KeyPart(frameInset) .. "|"
         .. KeyPart(fillExtension) .. "|"
+        .. BoolKey(flatPixelLayout) .. "|"
         .. KeyPart(DetailString(g, prefix, "IconBorderStyle", nil, "NONE")) .. "|"
         .. KeyPart(DetailNum(g, prefix, "IconBorderThickness", nil, 0)) .. "|"
         .. KeyPart(g.castbarBorderR) .. "|"
@@ -568,7 +576,11 @@ local function ApplyIconLayout(frame, g, unit, prefix)
             local host = EnsureIconHost(frame)
             host:SetSize(size, size)
             host:ClearAllPoints()
-            if position == "RIGHT" then
+            if flatPixelLayout then
+                local edge = (position == "RIGHT" or position == "INSIDE_RIGHT") and "BOTTOMRIGHT" or "BOTTOMLEFT"
+                local inset = position == "INSIDE_LEFT" and spacing or position == "INSIDE_RIGHT" and -spacing or 0
+                host:SetPoint(edge, frame, edge, x + inset, SnapToPixel(frame, (barH - size) * 0.5) + y)
+            elseif position == "RIGHT" then
                 host:SetPoint("RIGHT", frame, "RIGHT", x, y)
             elseif position == "INSIDE_RIGHT" then
                 host:SetPoint("RIGHT", frame, "RIGHT", x - spacing, y)
@@ -719,6 +731,7 @@ end
 
 local function SpellTextSpace(frame, g, unit, prefix, statusW, position, x)
     local left, right = 0, statusW
+    local timerCentered = false
     if frame.timeText and ShowTimeForUnit(g, unit) then
         local timePosition, timeX = TimeTextAnchor(g, unit, prefix)
         if TextBand(position) == TextBand(timePosition) then
@@ -729,6 +742,7 @@ local function SpellTextSpace(frame, g, unit, prefix, statusW, position, x)
             elseif timePosition == "RIGHT" then
                 right = Clamp(statusW + timeX - reserve, 1, statusW)
             else
+                timerCentered = true
                 local timerLeft = Clamp(statusW / 2 + timeX - reserve / 2, 0, statusW)
                 local timerRight = Clamp(statusW / 2 + timeX + reserve / 2, 0, statusW)
                 local preferRight = position == "RIGHT" or (position ~= "LEFT" and statusW - timerRight > timerLeft)
@@ -744,8 +758,13 @@ local function SpellTextSpace(frame, g, unit, prefix, statusW, position, x)
         local edge = Clamp(right + x, left + 1, right)
         return edge - statusW, edge - left
     end
-    local center = Clamp((left + right) / 2 + x, left + .5, right - .5)
-    return center - statusW / 2, 2 * math.min(center - left, right - center)
+    -- Center on the bar unless the timer takes the middle slot in this band.
+    local center = statusW / 2 + x
+    if position ~= "CENTER" or timerCentered then
+        center = Clamp((left + right) / 2 + x, left + .5, right - .5)
+        x = center - statusW / 2
+    end
+    return x, math.max(0, 2 * math.min(center - left, right - center))
 end
 
 --- Spell text width is derived from remaining statusbar space after reserving

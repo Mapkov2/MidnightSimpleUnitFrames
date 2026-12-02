@@ -26,6 +26,8 @@ ns.Castbars.Engine = Engine
 local buildStateCacheTime = {}
 local INACTIVE_STATE = { active = false }
 local GetTime = GetTime
+local IsSecretValue = issecretvalue or ns.Util.IsSecret
+local LONG_CAST_LIMIT_MS = ns.MSUF_Util.CastbarRemainingTimeLimit * 1000
 local UnitCastingInfo = UnitCastingInfo
 local UnitChannelInfo = UnitChannelInfo
 local UnitCastingDuration = UnitCastingDuration
@@ -176,11 +178,19 @@ end
 -- included); harnesses that load this file standalone load Utils first.
 local EnsureDBLazy = Utils.EnsureDBLazy
 
---- Profession casts are filtered out before any frame work happens. The flag is
---- NeverSecret in 12.x, so the filter also holds for PvP-restricted units.
-local function HideTradeSkillCasts()
-    local general = (Config.Read().general) or {}
-    return general.castbarHideTradeSkills == true
+-- Filter before creating a duration object or preparing a visible bar.
+local function CastFilter(isTradeSkill, startMS, endMS)
+    local general = Config.Geometry().general
+    if isTradeSkill == true and general and general.castbarHideTradeSkills == true then
+        return "PROFESSION"
+    end
+    -- The cast APIs return millisecond timestamps. Restricted timestamps stay
+    -- on the existing display path.
+    if (not general or general.castbarHideLongCasts ~= false)
+        and not IsSecretValue(startMS) and not IsSecretValue(endMS)
+        and startMS and endMS and endMS - startMS > LONG_CAST_LIMIT_MS then
+        return "DURATION"
+    end
 end
 
 --- UNIT_SPELLCAST_INTERRUPTIBLE/NOT_INTERRUPTIBLE can arrive separately from
@@ -220,6 +230,7 @@ local function ResetState(state, unit)
     state.spellSequenceID = nil
     state.delayTimeMS = nil
     state.isTradeskill = nil
+    state.longCastFiltered = nil
     state.isEmpowered = nil
     state.numEmpowerStages = nil
     state.startTimeMS = nil
@@ -234,6 +245,14 @@ local function ResetState(state, unit)
     state.targetName = nil
     state.targetClass = nil
     state._msufInactiveNormalized = true
+end
+
+local function BuildInactiveState(state, unit, longCastFiltered)
+    -- Idle units already have a normalized state.
+    if state._msufInactiveNormalized ~= true then ResetState(state, unit) end
+    state.longCastFiltered = longCastFiltered
+    ApplyIdentity(state)
+    return state
 end
 
 --- Main API: return a reusable state table for the unit. The same-frame cache
@@ -261,12 +280,8 @@ function Engine:BuildState(unit, previousState)
     -- below; declare them here so that poll never writes globals.
     local isEmpowered, numEmpowerStages
     local name, text, icon, startTimeMS, endTimeMS, isTradeskill, castID, apiNotInterruptible, spellId, castBarID, delayTimeMS = UnitCastingInfo(unit)
-    if name and HideTradeSkillCasts() and isTradeskill == true then
-        -- isTradeskill is NeverSecret, so this comparison also holds for
-        -- PvP-restricted units. Drop the cast before any frame work happens.
-        name = nil
-    end
-    if name then
+    local filter = name and CastFilter(isTradeskill, startTimeMS, endTimeMS)
+    if name and not filter then
         ResetState(state, unit)
         state._msufInactiveNormalized = nil
         local isEmpower = UnitIsEmpowering(unit)
@@ -295,13 +310,13 @@ function Engine:BuildState(unit, previousState)
         state.reverseFill = Utils.GetCastbarReverseFillForFrame(state)
         ApplyIdentity(state)
         return state
+    elseif filter == "DURATION" then
+        return BuildInactiveState(state, unit, true)
     end
 
     name, text, icon, startTimeMS, endTimeMS, isTradeskill, apiNotInterruptible, spellId, isEmpowered, numEmpowerStages, castBarID = UnitChannelInfo(unit)
-    if name and HideTradeSkillCasts() and isTradeskill == true then
-        name = nil
-    end
-    if name then
+    filter = name and CastFilter(isTradeskill, startTimeMS, endTimeMS)
+    if name and not filter then
         ResetState(state, unit)
         state._msufInactiveNormalized = nil
         state.castType = "CHANNEL"
@@ -329,14 +344,7 @@ function Engine:BuildState(unit, previousState)
         return state
     end
 
-    -- A target/focus that remains idle is the dominant identity-switch case.
-    -- Its reusable state is already fully nil-normalized, so avoid rewriting
-    -- the same fields until an active cast has populated them again.
-    if state._msufInactiveNormalized ~= true then
-        ResetState(state, unit)
-    end
-    ApplyIdentity(state)
-    return state
+    return BuildInactiveState(state, unit, filter == "DURATION" or nil)
 end
 
 -- Canonical resolver: gates on state.active and caches on the state.

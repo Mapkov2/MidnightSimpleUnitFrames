@@ -330,6 +330,10 @@ local function PreviewMouseUp(unit)
             and MSUF_UnitEditModeActive
             and not InCombat()
         then
+            local picker, movers = EM2 and EM2.OverlapPicker, EM2 and EM2.Movers
+            if picker and movers and picker.TryOpen(movers.Get("castbar_" .. unit), self, function(anchor)
+                OpenCastbarPositionPopup(unit, anchor)
+            end) then return end
             OpenCastbarPositionPopup(unit, self)
         end
     end

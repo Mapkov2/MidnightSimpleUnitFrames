@@ -736,6 +736,39 @@ Core.UpdateCastbarVisuals_Immediate = UpdateCastbarVisuals
 Publish("MSUF_UpdateCastbarVisuals_Immediate", Core.UpdateCastbarVisuals_Immediate)
 
 local CASTBAR_SYNC_UNITS = { "player", "target", "focus", "boss", "arena" }
+local appliedHideLongCasts
+
+local function RefreshFilteredCastbar(frame)
+    if not (frame and frame._msufDriverBackendEnabled) then return end
+    local state = Castbars.Engine:GetState(frame.unit)
+    if frame.MSUF_castActive or (state and state.longCastFiltered) then
+        Castbars.Driver.ShowState(frame)
+    end
+end
+
+local function ApplyLongCastFilter(general, pools)
+    local enabled = general.castbarHideLongCasts ~= false
+    if enabled == appliedHideLongCasts then return end
+    appliedHideLongCasts = enabled
+    Castbars.Engine:Invalidate()
+    local player = Frames.player
+    if player and player._msufPlayerEventsRegistered then
+        local playerState = Castbars.Engine:GetState("player")
+        local vehicleState = Castbars.Engine:GetState("vehicle")
+        if player.MSUF_castActive or (playerState and playerState.longCastFiltered)
+            or (vehicleState and vehicleState.longCastFiltered) then
+            Castbars.Player.PlayerCastbar_Cast(player)
+        end
+    end
+    RefreshFilteredCastbar(Frames.target)
+    RefreshFilteredCastbar(Frames.focus)
+    for poolIndex = 1, #pools do
+        local frames = pools[poolIndex].Castbars()
+        for index = 1, frames and #frames or 0 do
+            RefreshFilteredCastbar(frames[index])
+        end
+    end
+end
 
 local function ApplyAllCastbarsAndSync(current)
     if not current then Config.Invalidate() end
@@ -750,6 +783,7 @@ local function ApplyAllCastbarsAndSync(current)
 
     BumpCastbarVisualRevisions()
     ApplyAllCastbarVisuals(general)
+    ApplyLongCastFilter(general, pools)
 
     for index = 1, #CASTBAR_SYNC_UNITS do
         local unitKey = CASTBAR_SYNC_UNITS[index]

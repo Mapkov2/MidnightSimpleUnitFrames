@@ -232,8 +232,8 @@ local function BuildNativeTextFormats(allowRetry)
     remainingTimeFormatter = createFormatter()
     remainingTimeFormatter:SetBreakpoints({
         plainRule,
-        -- Breakpoints are inclusive. Keep exactly 30 seconds in the countdown.
-        { threshold = time.CastbarRemainingTimeLimit + 0.000001, format = time.CastbarLongRemainingText },
+        -- Breakpoints are inclusive. Offset by less than one millisecond so the boundary still counts down.
+        { threshold = time.CastbarRemainingTimeLimit + 0.0001, format = time.CastbarLongRemainingText },
     })
 
     local remaining = { property = durationProperties.RemainingDuration, formatter = remainingTimeFormatter }

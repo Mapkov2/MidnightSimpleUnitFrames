@@ -596,7 +596,7 @@ local function GetEffectiveUnit(frame)
         and type(UnitExists) == "function"
         and UnitExists("vehicle") then
         local vehicleState = BuildCastState("vehicle", frame)
-        if vehicleState and vehicleState.active == true then
+        if vehicleState and (vehicleState.active == true or vehicleState.longCastFiltered) then
             return "vehicle", vehicleState
         end
     end
@@ -1078,7 +1078,7 @@ local CHANNEL_START_EVENTS = {
     UNIT_SPELLCAST_CHANNEL_START = true,
 }
 
-local function StopPlayerCastbar(frame)
+local function StopPlayerCastbar(frame, hardHide)
     -- Some player terminal sequences deliver STOP before INTERRUPTED. Preserve
     -- the real displayed cast's identity for that short event burst before the
     -- normal stop cleanup clears it. Instant/GCD casts and channels never
@@ -1116,7 +1116,7 @@ local function StopPlayerCastbar(frame)
     if not Config.fadeEnabled then HideChannelHasteMarkers(frame) end
 
     if Runtime.CB_ResetStateOnStop then
-        Runtime.CB_ResetStateOnStop(frame, "STOPPED")
+        Runtime.CB_ResetStateOnStop(frame, hardHide and "HARDHIDE" or "STOPPED")
     else
         DisableFrameOnUpdate(frame)
         if Manager.UnregisterCastbar then Manager.UnregisterCastbar(frame) end
@@ -1142,6 +1142,11 @@ local function UnhaltedUpdate(frame, event, eventUnit, guid, eventSpellID, castB
     elseif event == "UNIT_SPELLCAST_START"
         or event == "UNIT_SPELLCAST_CHANNEL_START" then
         frame.isNotInterruptible = false
+    end
+
+    if state and state.longCastFiltered and (CAST_START_EVENTS[event] or CHANNEL_START_EVENTS[event]) then
+        if frame.MSUF_castActive or frame:IsShown() then StopPlayerCastbar(frame, true) end
+        return
     end
 
     if CAST_START_EVENTS[event] then
@@ -1193,7 +1198,11 @@ local function CastPlayerCastbar(frame)
     if ApplyCastState(frame, state) then
         return
     end
-    UnhaltedUpdate(frame, "UNIT_SPELLCAST_STOP")
+    if state and state.longCastFiltered then
+        if frame.MSUF_castActive or frame:IsShown() then StopPlayerCastbar(frame, true) end
+    else
+        UnhaltedUpdate(frame, "UNIT_SPELLCAST_STOP")
+    end
 end
 
 local function ScheduleSoftResync(frame)

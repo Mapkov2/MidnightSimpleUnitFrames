@@ -132,7 +132,7 @@ local function SetCastTimeTextIfChanged(frame, remaining, total)
         and (format == "CURRENT" or (format == "CURRENT_MAX" or format == "MAX_CURRENT")
             and (not total or total <= 0 or total > CASTBAR_REMAINING_TIME_LIMIT))
     then
-        -- All capped values share one cache key. 30.0 still needs its own paint.
+        -- All capped values share one cache key. The exact cutoff still needs its own paint.
         remainingDecimal = CASTBAR_LONG_REMAINING_TEXT
     end
     if remainingDecimal == frame._msufLastTimeDecimal
