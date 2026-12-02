@@ -73,10 +73,10 @@ end
 -- Both current generated indexes retain all 8 relocated action identities below.
 -- 7.0.3: 28 Mainline and 27 Classic additions; all 7.021 identities retained.
 -- 2026-11-24: one earlier row per family plus 30 for 3D portrait background color, opacity and rotation; all identities retained.
--- 7.0.52 Beta 2 indexes the health-loss dropdown and expanded aura controls.
+-- 7.0.52 Beta 3 adds the group target highlight thickness and layer controls.
 local indexes = {
-    { "", 4986, 1702502714 },
-    { "_Classic", 4316, 2143747418 },
+    { "", 4988, 1002691153 },
+    { "_Classic", 4318, 3889935994 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },

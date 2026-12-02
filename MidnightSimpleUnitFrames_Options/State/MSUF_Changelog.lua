@@ -8,29 +8,21 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "8312B3D92918A096C63864F4B04249A2097829E623EA1D50526DAA03A9835B63",
-    currentVersion = "7.0.52-beta2",
+    sourceSha256 = "3BAC9AFD3B0B9E4B969A7CC118FD9C81BC7367E8100DAFF56B2DC1081A315532",
+    currentVersion = "7.0.52-beta3",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 7.0.52-beta2",
+    rangeLabel = "7.0.51 -> 7.0.52-beta3",
     entries = {
         {
-            version = "7.0.52-beta2",
+            version = "7.0.52-beta3",
             date = "2026-12-02",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Search. Reopen recent searches and jump directly to the setting highlighted in the results.",
-                            linkless = true,
-                        },
-                        {
-                            text = "Druid resources. Choose how Player Power, Class Resource, and Alternative Mana stack by form when Player Power is detached.",
-                            linkless = true,
-                        },
-                        {
-                            text = "Edit Mode. Choose between overlapping elements before opening a settings panel. Hover a choice to see which element it controls.",
+                            text = "Group target highlight. Set the selected unit's border thickness and layer separately for party, raid, and Mythic Raid frames under Group Frames > Frame Indicators. A warning appears when the frame outline can cover the highlight.",
                             linkless = true,
                         },
                     },
@@ -38,10 +30,8 @@ local data = {
                 {
                     title = "Fixes",
                     bullets = {
-                        "Refined castbar spell text, timer spacing, and preview placement. Profile transfers preserve castbar layout settings.",
-                        "Improved aura spacing, previews, and visibility as unit frames appear or disappear.",
-                        "Refined frame outline placement and health change previews. Party and raid samples follow the live frame layout more closely.",
-                        "Updated the Options window controls and improved menu previews and navigation at different window sizes.",
+                        "The target highlight now draws above the normal frame outline at the same layer. Aggro and dispel borders retain priority at the same layer.",
+                        "Group frame setup skips redundant border alpha updates. Preview frames create a target border only where they display one.",
                     },
                 },
             },

@@ -1,5 +1,17 @@
 # Midnight Simple Unit Frames Changelog
 
+## 7.0.52-beta3 - 2026-12-02
+
+### Highlights
+
+- **Group target highlight.** Set the selected unit's border thickness and layer separately for party, raid, and Mythic Raid frames under Group Frames > Frame Indicators. A warning appears when the frame outline can cover the highlight.
+<!-- msuf-menu-link: none -->
+
+### Fixes
+
+- The target highlight now draws above the normal frame outline at the same layer. Aggro and dispel borders retain priority at the same layer.
+- Group frame setup skips redundant border alpha updates. Preview frames create a target border only where they display one.
+
 ## 7.0.52-beta2 - 2026-12-02
 
 ### Highlights
