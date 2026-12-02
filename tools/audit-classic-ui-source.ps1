@@ -259,8 +259,16 @@ if ($LASTEXITCODE -eq 0) {
         git -C $MirrorPath rev-parse --verify $ref 2>$null | Out-Null
         if ($LASTEXITCODE -ne 0) { continue }
         $markerHits = @(git -C $MirrorPath grep -l "RegisterCamelotEvents" $ref -- "Interface/AddOns")
-        if ($markerHits.Count -gt 0) {
-            throw "$ref defines the WoW Forever marker GameEvent.RegisterCamelotEvents; Client.IsForever would turn on outside Forever"
+        if ($markerHits.Count -eq 0) { continue }
+        $routing = "Interface/AddOns/Blizzard_Game/Camelot/EventRouting.lua"
+        $gameToc = Read-BranchFile $ref "Interface/AddOns/Blizzard_Game/Blizzard_Game.toc"
+        $directLoads = @(git -C $MirrorPath grep -i -l -F -e 'Camelot\EventRouting.lua' -e 'Camelot/EventRouting.lua' $ref -- '*.toc' '*.xml')
+        # Shared source snapshots may contain Camelot files. The client must
+        # only reach the marker via the Camelot-only [Game] TOC entry.
+        if ($markerHits.Count -ne 1 -or $markerHits[0] -cne "$($ref):$routing" -or
+            $gameToc -notmatch '(?m)^\[Game\]\\EventRouting\.lua\s+\[AllowLoadGameType camelot\]\s*$' -or
+            $directLoads.Count -gt 0) {
+            throw "$ref may load the WoW Forever marker GameEvent.RegisterCamelotEvents outside Forever"
         }
     }
     Write-Host "Blizzard WoW Forever marker contract passed: upstream/forever"
