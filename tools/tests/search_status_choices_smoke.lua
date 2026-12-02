@@ -76,7 +76,7 @@ Check(not M.cache.uf_player and not M.cache.gf_indicators, "cold label search co
 -- Detached snapshots and complete deltas check the same profile values without
 -- sorting and formatting every leaf into a second serialized string.
 local Capture, _, _, Snapshot = assert(loadfile(root .. "/tools/tests/menu_schema_setter_parity_compare.lua"))()
-local warmed = {}
+local warmed, lastProfile = {}, nil
 -- Cold routes build their destination once; cached view changes must preserve
 -- the complete profile and reuse that tree while changing only menu selection.
 for _, case in ipairs(cases) do
@@ -90,7 +90,10 @@ for _, case in ipairs(cases) do
         M.gfScope, M.gfStatusIconSelection, M.gfStatusIconTabSelection[case.scope] = "party", "roleIcon", "advanced"
     end
     local viewKey = row.key .. ":" .. (case.scope or "")
-    local before = warmed[viewKey] and Snapshot(nil, mw.env.MSUF_DB)
+    -- Each snapshot still visits all live keys. Reuse unchanged immutable
+    -- branches across successive choices, including changes made by cold pages.
+    local before = warmed[viewKey] and Snapshot(lastProfile, mw.env.MSUF_DB)
+    if before then lastProfile = before end
     local wrapper = warmed[viewKey] and M.cache[row.key].wrapper
     local opened, anchor, matched = api.OpenSearchTarget(row.key, case.query, row.label, nil, nil, exact)
     DrainTimers()

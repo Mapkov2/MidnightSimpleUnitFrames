@@ -72,10 +72,14 @@ end
 -- RC3 includes the Druid form, castbar timer, nameplate and group status controls.
 -- Both current generated indexes retain all 8 relocated action identities below.
 -- 7.0.3: 28 Mainline and 27 Classic additions; all 7.021 identities retained.
+-- 2026-11-24: one earlier row per family plus 30 for 3D portrait background color, opacity and rotation; all identities retained.
+-- The incoming responsive menu replaces the old setup and health controls.
+-- All 4,313 Classic and 4,983 Mainline-family identities were preserved;
+-- the six custom-aura animation controls resolve to their actual scope.
 local indexes = {
-    -- Beta 3 adds appearance motion and combat timer controls. Existing identities are retained.
-    { "", 4948, 567043437 },
-    { "_Classic", 4288, 3666908998 },
+    -- Beta 2 expands the Mainline and Forever aura bar catalog.
+    { "", 4983, 790828727 },
+    { "_Classic", 4313, 243462880 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },

@@ -144,6 +144,14 @@ local COLOR_DYNAMIC_SETTING_KEYS_BY_PATH = {
     ["prediction.heal_color"] = PrefixedSettingKeys("general.healPredictionColor", "R G B"),
     ["bar.health_loss_color"] = PrefixedSettingKeys("general.healthLossColor", "R G B"),
     ["bar.power_loss_color"] = PrefixedSettingKeys("general.powerLossColor", "R G B"),
+    ["health_fx.ember_color"] = PrefixedSettingKeys("general.healthFxEmberColor", "R G B"),
+    ["health_fx.spark_color"] = PrefixedSettingKeys("general.healthFxSparkColor", "R G B"),
+    ["health_fx.flare_color"] = PrefixedSettingKeys("general.healthFxFlareColor", "R G B"),
+    ["health_fx.splash_color"] = PrefixedSettingKeys("general.healthFxSplashColor", "R G B"),
+    ["health_fx.glow_color"] = PrefixedSettingKeys("general.healthFxGlowColor", "R G B"),
+    ["health_fx.flash_color"] = PrefixedSettingKeys("general.healthFxFlashColor", "R G B"),
+    ["health_fx.sweep_color"] = PrefixedSettingKeys("general.healthFxSweepColor", "R G B"),
+    ["health_fx.ghost_color"] = PrefixedSettingKeys("general.healthFxGhostColor", "R G B"),
     ["level_difficulty.impossible"] = PrefixedSettingKeys("general.levelColorImpossible", "R G B"),
     ["level_difficulty.very_difficult"] = PrefixedSettingKeys("general.levelColorVeryDifficult", "R G B"),
     ["level_difficulty.standard"] = PrefixedSettingKeys("general.levelColorStandard", "R G B"),
@@ -207,7 +215,9 @@ local COLOR_CHANNEL_PATHS = M.KeySetFromWords [[font.name_custom.color predictio
     bar.power_loss_color level_difficulty.impossible level_difficulty.very_difficult level_difficulty.standard
     level_difficulty.easy level_difficulty.trivial threat.curve.low threat.curve.mid threat.curve.high
     texture_layer.color texture_layer.gradient_color texture_layer2.color texture_layer2.gradient_color
-    texture_layer3.color texture_layer3.gradient_color]]
+    texture_layer3.color texture_layer3.gradient_color health_fx.ember_color health_fx.spark_color
+    health_fx.flare_color health_fx.splash_color health_fx.glow_color health_fx.flash_color
+    health_fx.sweep_color health_fx.ghost_color]]
 -- Search aliases keep their public routing contract. Schema targets describe
 -- the actual scalar channels or records used by these existing color owners.
 local COLOR_STORAGE_PREFIXES = {

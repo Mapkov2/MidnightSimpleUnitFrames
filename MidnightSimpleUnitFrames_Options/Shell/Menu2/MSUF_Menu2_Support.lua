@@ -1568,13 +1568,3 @@ function M.PageKeyForWidget(widget)
     local entry = M.FindPageEntry(widget)
     return entry and entry.key
 end
-
-function M.CreateGuidedCopyOpener(copyPopup, copy)
-    return function()
-        local popup = copyPopup and copyPopup.GetPopup and copyPopup.GetPopup()
-        if popup and popup.IsShown and popup:IsShown() then return true end
-        if copyPopup then copyPopup.Show(copy) end
-        popup = copyPopup and copyPopup.GetPopup and copyPopup.GetPopup()
-        return popup and popup.IsShown and popup:IsShown() or false
-    end
-end

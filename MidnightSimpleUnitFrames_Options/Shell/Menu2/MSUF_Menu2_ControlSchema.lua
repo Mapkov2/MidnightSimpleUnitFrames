@@ -261,7 +261,10 @@ local ACTION_TARGETS = {
     reset_bar_colors = ColorTargets({ "general.absorbBarColor", "general.healAbsorbBarColor", "general.powerBarBgColor",
         "general.aggroBorder", "general.purgeBorderColor", "general.barOutlineColor" }, "RGBA",
         ColorTargets({ "general.healPredictionColor", "general.healthLossColor", "general.powerLossColor",
-            "general.hlAggroColor", "general.hlPurgeColor", "general.aggroBorderColor" }, "RGB",
+            "general.hlAggroColor", "general.hlPurgeColor", "general.aggroBorderColor",
+            "general.healthFxEmberColor", "general.healthFxSparkColor", "general.healthFxFlareColor",
+            "general.healthFxSplashColor", "general.healthFxGlowColor", "general.healthFxFlashColor",
+            "general.healthFxSweepColor", "general.healthFxGhostColor" }, "RGB",
             { "general.barOutlineColorMode", "general.powerBarBgMatchBarColor" })),
     reset_castbar_colors = ColorTargets({ "general.castbarFont", "general.castbarTargetName", "general.castbarInterruptible",
         "general.castbarNonInterruptible", "general.castbarInterruptFeedback", "general.castbarInterruptUnavailable",
@@ -670,7 +673,8 @@ local function UnitAccessors(spec)
         return owner.GetConf(unit)[key] or spec.defaultSource()
     end
     spec.write = { unitDomain = spec.applyDomain, reason = spec.reason, after = spec.after } --[[schema setter: Schema.Unit]]
-    return Get, Schema.Setter(spec)
+    -- A row may read through a fallback (a newer key over legacy ones); the write stays derived.
+    return spec.get or Get, Schema.Setter(spec)
 end
 local function Accessors(spec)
     if spec.write then return assert(spec.get, "schema writer getter missing"), Schema.Setter(spec) end

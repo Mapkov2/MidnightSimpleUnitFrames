@@ -128,6 +128,12 @@ local function EnsureSearchLexicon(deadline)
     end
     table.sort(compounds, function(a, b) return #a[1] == #b[1] and a[1] < b[1] or #a[1] > #b[1] end)
     SEARCH_STATE.queryCompounds = compounds
+    local equivalents = {}
+    for source, target in pairs(SearchData.QUERY_EQUIVALENTS or EMPTY_SEARCH_RECORDS) do
+        source, target = NormalizeSearchText(source), NormalizeSearchText(target)
+        if source ~= "" and target ~= "" and source ~= target then equivalents[source] = target end
+    end
+    SEARCH_STATE.queryEquivalents = equivalents
     compactQueryKeys = nil
     SEARCH_STATE.aliasTypoKeys, SEARCH_STATE.aliasTypoKeyLengths = nil, nil
     SEARCH_STATE.aliasTypoCache, SEARCH_STATE.aliasTypoCount = {}, 0
@@ -570,6 +576,20 @@ local function SearchCanonicalWords(raw)
     return words, phrases
 end
 
+-- The typed words with each word the menu abbreviates replaced by that
+-- abbreviation ("health text" -> "hp text"); nil when no word has one.
+local function EquivalentPhrase(literal)
+    local map = SEARCH_STATE.queryEquivalents
+    if not (map and next(map)) then return nil end
+    local changed = false
+    local phrase = literal:gsub("%S+", function(word)
+        local target = map[word]
+        if target then changed = true end
+        return target
+    end)
+    return changed and phrase or nil
+end
+
 local function BuildSearchQueryClauses(query)
     EnsureSearchLexicon()
     local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(tostring(query or ""), 256))
@@ -587,6 +607,8 @@ local function BuildSearchQueryClauses(query)
             local terms, seen = {}, {}
             AddSearchTermUnique(terms, seen, word, allowSoftStop)
             if phrases and phrases[i] then AddSearchTermUnique(terms, seen, phrases[i], allowSoftStop) end
+            local equivalent = EquivalentPhrase(phrases and phrases[i] or word)
+            if equivalent then AddSearchTermUnique(terms, seen, equivalent, allowSoftStop) end
             local aliases = SEARCH_QUERY_ALIASES[word]
             if not aliases then
                 local typoKeys = SearchAliasKeysForTypo(word)
@@ -607,7 +629,8 @@ local function BuildSearchQueryClauses(query)
                 for _, term in ipairs(terms) do
                     if term ~= word and term:gsub(" ", "") == word then literal = term break end
                 end
-                clauses[#clauses + 1] = { word = word, literal = literal, terms = terms }
+                clauses[#clauses + 1] = { word = word, literal = literal, terms = terms,
+                    equivalent = equivalent and seen[equivalent] and equivalent or nil }
             end
         end
         return clauses
@@ -631,6 +654,44 @@ local function BuildSearchQueryClauses(query)
     SEARCH_STATE.queryClauseCacheNorm = normalized
     SEARCH_STATE.queryClauseCacheClauses = clauses
     return normalized, clauses
+end
+
+-- A word typed without its space ("leveltarget", "Zielstufe") as the known
+-- words it joins: the longest known first word, then a known rest, the rest
+-- after a German linking s ("Lebens|text"), or the rest split once more.
+local function KnownCompoundPart(part)
+    return #part >= 2 and SEARCH_QUERY_ALIASES[part] ~= nil and not SearchIgnoreQueryWord(part)
+end
+local function SplitCompoundWord(word, nested)
+    for cut = #word - 2, 2, -1 do
+        local nextByte = byte(word, cut + 1)
+        if nextByte < 128 or nextByte > 191 then
+            local head, tail = word:sub(1, cut), word:sub(cut + 1)
+            if KnownCompoundPart(head) then
+                if KnownCompoundPart(tail) then return head .. " " .. tail end
+                if byte(tail, 1) == 115 and KnownCompoundPart(tail:sub(2)) then return head .. " " .. tail:sub(2) end
+                local rest = not nested and SplitCompoundWord(tail, true)
+                if rest then return head .. " " .. rest end
+            end
+        end
+    end
+end
+--- The query with each unknown compound word split, and the list of those
+--- words; nil when no word splits. CJK runs have their own compact split.
+local function SearchCompoundQuery(normalized)
+    EnsureSearchLexicon()
+    local words, compounds = {}, nil
+    for word in tostring(normalized or ""):gmatch("%S+") do
+        local parts = #word >= 5 and not SEARCH_QUERY_ALIASES[word] and not SearchIgnoreQueryWord(word)
+            and not word:find("[^%l\128-\255]") and not word:find("[\227-\237][\128-\191][\128-\191]")
+            and SplitCompoundWord(word)
+        words[#words + 1] = parts or word
+        if parts then
+            compounds = compounds or {}
+            compounds[#compounds + 1] = word
+        end
+    end
+    if compounds then return table.concat(words, " "), compounds end
 end
 
 local searchTokenScratch = {}
@@ -763,8 +824,10 @@ local function SearchClauseScore(rec, clause, fuzzyDistanceCache)
             if hint and hint:find(term, 1, true) then score = score + 45 end
             if rec.groupNorm:find(term, 1, true) then score = score + 35 end
             score = score + 10
-            if term == clause.word or term == clause.literal then
-                score = score + 120
+            -- An abbreviation counts like the typed word where a label shows it.
+            local literal = term == clause.word or term == clause.literal
+            if literal or (term == clause.equivalent and (labelAt or sourceAt or titleAt)) then
+                score = score + (literal and 120 or 100)
                 -- For short searches, a complete keyword such as "erz" is
                 -- stronger than an incidental substring such as "fuerzas".
                 if term == clause.shortWord then
@@ -777,8 +840,8 @@ local function SearchClauseScore(rec, clause, fuzzyDistanceCache)
                         at = haystack:find(term, at + #term, true)
                     end
                 end
-                -- Aliases cap at 40. With one literal, no later term can win.
-                if clause.word == clause.literal then return true, score end
+                -- Aliases cap at 40. With one literal and no abbreviation, no later term can win.
+                if clause.word == clause.literal and not clause.equivalent then return true, score end
             else
                 score = math.min(score, 40)
             end
@@ -901,7 +964,7 @@ local function SearchDirectSubjectMatches(rec, clauses)
         if type(terms) == "table" then
             for k = 1, #terms do
                 local term = terms[k]
-                if term == clauses[i].word or term == clauses[i].literal then
+                if term == clauses[i].word or term == clauses[i].literal or term == clauses[i].equivalent then
                     if labelText:find(term, 1, true) then inLabel = true end
                     if contextText:find(term, 1, true) then inContext = true end
                     if haystack:find(term, 1, true) then inHaystack = true end
@@ -978,7 +1041,7 @@ local function SearchResultSpecificityBoost(rec, clauses)
         if type(terms) == "table" then
             for k = 1, #terms do
                 local term = terms[k]
-                if (term == clause.word or term == clause.literal)
+                if (term == clause.word or term == clause.literal or term == clause.equivalent)
                     and (label:find(term, 1, true) or source:find(term, 1, true) or title:find(term, 1, true)) then
                     matched = true
                     break
@@ -1024,6 +1087,8 @@ Parts.DASHBOARD_ROUTE_SCALING = DASHBOARD_ROUTE_SCALING
 Parts.EnsureSearchLexicon = EnsureSearchLexicon
 Parts.SearchCharCount = SearchCharCount
 Parts.SearchClauseScore = SearchClauseScore
+Parts.SearchCompoundQuery = SearchCompoundQuery
+Parts.SearchEquivalentPhrase = EquivalentPhrase
 Parts.SearchEditDistanceWithin = SearchEditDistanceWithin
 Parts.SearchGenericLocationBoost = SearchGenericLocationBoost
 Parts.SearchGenericLocationSubjectClauses = SearchGenericLocationSubjectClauses

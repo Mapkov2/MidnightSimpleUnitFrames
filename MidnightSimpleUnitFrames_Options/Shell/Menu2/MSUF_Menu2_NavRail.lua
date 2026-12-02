@@ -821,7 +821,7 @@ local function InstallNavSearchScripts(search, searchPalette, HideSearchIntro, S
         UpdateSearchPlaceholder(self)
         local query = TrimText(self:GetText() or "")
         if query == "" then
-            ShowSearchIntro()
+            if not (searchPalette and searchPalette:ShowRecent()) then ShowSearchIntro() end
         elseif searchPalette then
             SchedulePaletteQuery(self, query)
         end
@@ -829,6 +829,11 @@ local function InstallNavSearchScripts(search, searchPalette, HideSearchIntro, S
     search:HookScript("OnEditFocusLost", function(self)
         if self.HighlightText then self:HighlightText(0, 0) end
         UpdateSearchPlaceholder(self)
+        -- Leaving the field with matches on screen finishes that search too.
+        local query = TrimText(self:GetText() or "")
+        if query ~= "" and M.searchResultsQuery == query and #(M.searchResults or {}) > 0 then
+            SearchBridge.RememberSearchQuery(query)
+        end
     end)
     search:SetScript("OnTextChanged", function(self)
         UpdateSearchPlaceholder(self)
@@ -836,6 +841,7 @@ local function InstallNavSearchScripts(search, searchPalette, HideSearchIntro, S
         local query = TrimText(self:GetText() or "")
         if query ~= "" then HideSearchIntro() end
         SchedulePaletteQuery(self, query)
+        if query == "" and searchPalette and self:HasFocus() then searchPalette:ShowRecent() end
     end)
     search:SetScript("OnArrowPressed", function(_, key)
         if not searchPalette then return end
@@ -846,11 +852,15 @@ local function InstallNavSearchScripts(search, searchPalette, HideSearchIntro, S
         HideSearchIntro()
         local query = TrimText(self:GetText() or "")
         if query == "" then
+            if searchPalette and searchPalette:SubmitRecent() then return end
             self:ClearFocus()
             return
         end
         if searchPalette then searchPalette:Submit(query)
-        else RunSearchInputQuery(query, true) end
+        else
+            SearchBridge.RememberSearchQuery(query)
+            RunSearchInputQuery(query, true)
+        end
     end)
     search:SetScript("OnEscapePressed", function(self)
         HideSearchIntro()

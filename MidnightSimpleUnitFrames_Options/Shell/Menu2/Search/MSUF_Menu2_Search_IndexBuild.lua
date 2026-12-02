@@ -41,6 +41,8 @@ local Search = Parts.Search
 local SearchBoxHasText = Parts.SearchBoxHasText
 local SearchCharCount = Parts.SearchCharCount
 local SearchClauseScore = Parts.SearchClauseScore
+local SearchCompoundQuery = Parts.SearchCompoundQuery
+local SearchEquivalentPhrase = Parts.SearchEquivalentPhrase
 local SearchCombatLocked = Parts.SearchCombatLocked
 local SearchData = Parts.SearchData
 local SearchEditDistanceWithin = Parts.SearchEditDistanceWithin
@@ -392,8 +394,22 @@ local function HasChoiceLabel(rec, normalized)
     return false
 end
 
+-- Equal scores mostly come from one control that every unit frame repeats
+-- ("Level Text" exists on ten of them). Those ties follow the frames' menu
+-- order, so Player and Target lead in the six suggestion slots, instead of
+-- the alphabetical order of their translated paths. Every other page keeps
+-- rank 0 and its earlier order.
+local SCOPE_TIE_ORDER = {
+    uf_player = 1, uf_target = 2, uf_focus = 3, uf_targettarget = 4, uf_pet = 5,
+    gf_party = 6, gf_raid = 6, gf_mythicraid = 6, gf_layout = 6, gf_bars = 6, gf_auras = 6,
+    gf_indicators = 6, gf_priority = 6,
+    uf_boss = 7, uf_arena = 8, uf_focustarget = 9, uf_pettarget = 10,
+}
+
 local function BetterSearchResult(a, b)
     if a.score ~= b.score then return a.score > b.score end
+    local aScope, bScope = SCOPE_TIE_ORDER[a.key] or 0, SCOPE_TIE_ORDER[b.key] or 0
+    if aScope ~= bScope then return aScope < bScope end
     if (a.hint or "") ~= (b.hint or "") then return tostring(a.hint or "") < tostring(b.hint or "") end
     if (a.order or 0) ~= (b.order or 0) then return (a.order or 0) < (b.order or 0) end
     return tostring(a.label) < tostring(b.label)
@@ -403,6 +419,38 @@ local function ResultFloor(top, support)
     if top >= 600 then return math.max(SEARCH_MIN_RESULT_SCORE, top * (support and 0.70 or 0.42)) end
     if top >= 300 then return math.max(SEARCH_MIN_RESULT_SCORE, top * 0.30) end
     return SEARCH_MIN_RESULT_SCORE
+end
+
+-- The floor follows how well the best row matched. A fixed priority lifts its
+-- own row over the floor, but must not raise the floor for every other row.
+local function MatchScore(rec)
+    return rec.matchScore or rec.score
+end
+
+local function NamesWholeWord(text, term)
+    local at = text and term ~= "" and text:find(term, 1, true)
+    while at do
+        local tail = text:match("^%S*", at + #term)
+        if (at == 1 or text:byte(at - 1) == 32) and (tail == "" or tail == "s" or tail == "es") then return true end
+        at = text:find(term, at + 1, true)
+    end
+    return false
+end
+
+-- A FAQ's priority lifts it only when its question names a searched word as
+-- a whole word ("bar texture" in "change bar textures"). A word that starts a
+-- longer one ("text" in "textures") or reaches it through an alias ("font")
+-- leaves the FAQ ranked by its match.
+local function RecordPriority(rec, clauses)
+    local priority = rec.priority or 0
+    if priority == 0 or not rec.faq then return priority end
+    for i = 1, #clauses do
+        local word, literal = clauses[i].word, clauses[i].literal
+        for _, text in ipairs({ rec.labelNorm, rec.sourceLabelNorm }) do
+            if NamesWholeWord(text, word) or NamesWholeWord(text, literal) then return priority end
+        end
+    end
+    return 0
 end
 
 local function EligibleResult(rec, floor)
@@ -435,7 +483,7 @@ local function CurateSearchResults(results, support, normalized, job, deadline)
         if not selection.floor then
             for i = selection.index, #results do
                 local rec = results[i]
-                if not rec.exactQueryHit and rec.score > top then top = rec.score end
+                if not rec.exactQueryHit and MatchScore(rec) > top then top = MatchScore(rec) end
                 if deadline and i % 32 == 0 and SearchIndexBuild.Due(deadline) then
                     selection.index, selection.top = i + 1, top
                     return nil
@@ -465,7 +513,7 @@ local function CurateSearchResults(results, support, normalized, job, deadline)
     table.sort(results, BetterSearchResult)
     if not selection then
         for i = 1, #results do
-            if not results[i].exactQueryHit then top = results[i].score break end
+            if not results[i].exactQueryHit and MatchScore(results[i]) > top then top = MatchScore(results[i]) end
         end
     end
     local floor, curated = selection and selection.floor or ResultFloor(top, support), {}
@@ -681,6 +729,7 @@ function SearchIndexBuild.QueryContext(query, caption)
         requiredMatches = math.max(2, math.ceil(#clauses * 0.55))
     end
     return { normalized = normalized, clauses = clauses, exactQueryTarget = exactQueryTarget,
+        equivalentQuery = SearchEquivalentPhrase(normalized),
         supportQuestion = supportQuestion, genericLocationClauses = genericLocationClauses,
         genericLocationQuestion = genericLocationQuestion, controlQuestion = controlQuestion,
         profileTransferQuestion = profileTransferQuestion, wagoBrowseQuestion = wagoBrowseQuestion,
@@ -765,6 +814,42 @@ function SearchIndexBuild.RememberResults(query, page, results)
     recent[RECENT_QUERY_LIMIT] = nil
     table.insert(recent, 1, entry)
     SEARCH_STATE.recentQueries = recent
+end
+
+-- The typed phrase anywhere in a row, or its abbreviated form ("hp text" for
+-- "health text") where the row's label shows it.
+local function QueryPhraseShown(rec, normalized, equivalent)
+    if rec.haystack and rec.haystack:find(normalized, 1, true) then return true end
+    return equivalent ~= nil and (rec.labelNorm:find(equivalent, 1, true) ~= nil
+        or (rec.sourceLabelNorm or ""):find(equivalent, 1, true) ~= nil)
+end
+
+local function ShownInResults(results, word)
+    for i = 1, #results do
+        local rec = results[i]
+        if rec.labelNorm:find(word, 1, true) or (rec.sourceLabelNorm or ""):find(word, 1, true)
+            or rec.titleNorm:find(word, 1, true) then return true end
+    end
+    return false
+end
+
+-- A word typed without its space ("leveltarget", "Zielstufe") that no result
+-- shows by name: search once more for the known words it joins. A row that
+-- shows the typed word keeps the query as typed. The same job continues with
+-- the split query; it keeps the first results in case the split finds none.
+function SearchIndexBuild.CompoundRetry(context, curated, job, sourcePage)
+    if job and job.compound then return nil end
+    local split, compounds = SearchCompoundQuery(context.normalized)
+    if not split then return nil end
+    for i = 1, #compounds do
+        if ShownInResults(curated, compounds[i]) then return nil end
+    end
+    local retry = SearchIndexBuild.QueryContext(split)
+    if retry.empty then return nil end
+    job = job or { fuzzy = {}, sourcePage = sourcePage }
+    job.context, job.index, job.results, job.selection = retry, 1, {}, nil
+    job.compound, job.fallback = split, curated
+    return job
 end
 
 function SearchPages(query, job, deadline)
@@ -856,7 +941,7 @@ function SearchPages(query, job, deadline)
             if rec.labelNorm:find(normalized, 1, true) == 1 then score = score + 130 end
             local labelNamed = rec.labelNorm == normalized or rec.sourceLabelNorm == normalized or SearchNaming.Label(rec, normalized)
             if labelNamed and rec.labelNorm ~= normalized then score = score + 260 + 120 * #clauses end
-            if rec.haystack and rec.haystack:find(normalized, 1, true) then score = score + 80 end
+            if QueryPhraseShown(rec, normalized, context.equivalentQuery) then score = score + 80 end
             if rec.kind == "section" then score = score + 70 end
             if rec.kind == "faq" then score = score + 55 end
             if supportQuestion and not genericLocationQuestion then score = score + SearchSupportQuestionBoost(rec, clauses) end
@@ -877,7 +962,8 @@ function SearchPages(query, job, deadline)
                 and #clauses >= 2 and missedClauses == 0 and matchedClauses == #clauses)) then
                 score = score + 1300
             end
-            if rec.priority then score = score + rec.priority end
+            local priority = RecordPriority(rec, clauses)
+            score = score + priority
             if profileTransferQuestion then
                 if rec.key == "profiles" then score = score + 520 end
                 if rec.key == "home" and rec.labelNorm == "wago profile hub" then score = score - 520 end
@@ -885,7 +971,7 @@ function SearchPages(query, job, deadline)
                 if rec.key == "home" and rec.labelNorm == "wago profile hub" then score = score + 720 end
                 if rec.key == "profiles" and rec.kind == "page" then score = score - 180 end
             end
-            rec.score = score
+            rec.score, rec.matchScore = score, score - priority
             rec.exactQueryHit = exactQueryHit
             rec.matchedClauses = matchedClauses
             rec.missedClauses = missedClauses
@@ -900,6 +986,9 @@ function SearchPages(query, job, deadline)
     end
     local curated = CurateSearchResults(results, supportQuestion and not genericLocationQuestion, normalized, job, deadline)
     if not curated then return nil end
+    local retry = SearchIndexBuild.CompoundRetry(context, curated, job, currentPageKey)
+    if retry then return SearchPages(input, retry, deadline) end
+    if #curated == 0 and job and job.fallback then curated = job.fallback end
     if job and job.serial then
         RefreshProviderContexts()
         if job.serial ~= SEARCH_STATE.dirtySerial then return nil end

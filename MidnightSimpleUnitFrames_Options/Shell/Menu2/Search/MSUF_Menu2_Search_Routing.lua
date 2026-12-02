@@ -207,18 +207,17 @@ local function SearchAnchorOffset(wrapper, region, topInset)
     return ClampScrollOffset((wrapperTop - regionTop) - (tonumber(topInset) or SEARCH_ANCHOR_TOP_INSET))
 end
 
-local function HighlightSearchAnchor(wrapper, region, fixedRoot)
+local function HighlightSearchAnchor(wrapper, region, fixedRoot, exactControl)
     local owner = fixedRoot or wrapper
     if not (owner and region and owner.GetTop and region.GetTop) then return end
     local ownerTop = owner:GetTop()
     local regionTop = region:GetTop()
     if not (ownerTop and regionTop) then return end
 
-    local offset = math.max(0, ownerTop - regionTop)
     local highlight = owner._msuf2SearchHighlight
     if not highlight then
         highlight = PixelLayoutRegion(CreateFrame("Frame", nil, owner))
-        highlight:SetFrameLevel((owner.GetFrameLevel and owner:GetFrameLevel() or 1) + 40)
+        highlight:EnableMouse(false)
         local fill = PixelLayoutRegion(highlight:CreateTexture(nil, "BACKGROUND"))
         fill:SetAllPoints()
         fill:SetColorTexture(0.20, 0.58, 1.00, 0.16)
@@ -245,9 +244,20 @@ local function HighlightSearchAnchor(wrapper, region, fixedRoot)
         owner._msuf2SearchHighlight = highlight
     end
     if highlight._msuf2Anim and highlight._msuf2Anim.Stop then highlight._msuf2Anim:Stop() end
+    -- A control can live in a scaled scroll child or a narrow inspector. Native
+    -- anchors follow its rendered rectangle and inherit clipping from that parent.
+    local parent = exactControl and region:GetParent() or owner
+    if highlight:GetParent() ~= parent then highlight:SetParent(parent) end
+    local levelOwner = exactControl and region.GetFrameLevel and region or parent
+    highlight:SetFrameLevel((levelOwner:GetFrameLevel() or 1) + 40)
     highlight:ClearAllPoints()
-    highlight:SetPoint("TOPLEFT", owner, "TOPLEFT", 8, -math.max(0, offset - 8))
-    highlight:SetSize(math.max(220, (owner.GetWidth and owner:GetWidth() or ContentWidth()) - 28), 32)
+    if exactControl then
+        highlight:SetAllPoints(region)
+    else
+        local offset = math.max(0, ownerTop - regionTop)
+        highlight:SetPoint("TOPLEFT", owner, "TOPLEFT", 8, -math.max(0, offset - 8))
+        highlight:SetSize(math.max(220, (owner.GetWidth and owner:GetWidth() or ContentWidth()) - 28), 32)
+    end
     highlight:SetAlpha(1)
     highlight:Show()
     if highlight._msuf2Anim and highlight._msuf2Anim.Play then highlight._msuf2Anim:Play() end
@@ -1175,7 +1185,8 @@ local function ScrollToSearchAnchor(pageKey, query, fallback, preferredAnchor, e
                 M.scrollFrame:SetVerticalScroll(offset)
             end
         end
-        HighlightSearchAnchor(wrapper, region, fixedRoot)
+        local exactControl = exactTarget and (tostring(exactTarget.controlId or "") ~= "" or tostring(exactTarget.settingKey or "") ~= "")
+        HighlightSearchAnchor(wrapper, region, fixedRoot, exactControl)
     end
     if opened then RunSoon(finish) else finish() end
     -- Recheck on the existing bounded 0/0.05-second cycle so accordion growth

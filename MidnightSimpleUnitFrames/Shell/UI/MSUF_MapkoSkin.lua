@@ -7,6 +7,7 @@ local events
 local loginReached = false
 local appearance = {}
 local records = setmetatable({}, { __mode = "k" })
+local windowGrips = setmetatable({}, { __mode = "k" })
 local texts = setmetatable({}, { __mode = "k" })
 local palettes = setmetatable({}, { __mode = "k" })
 local groups = setmetatable({}, { __mode = "k" })
@@ -197,6 +198,15 @@ end
 function Skin.TrackPaint(target, paint, a, b)
     Record(target, "native", paint, a, b)
 end
+function Skin.TrackWindowGrip(button)
+    windowGrips[button] = true
+    MSUF.SuiteLink.BindWindowGrip(button)
+end
+
+local function BindWindowGrips()
+    for button in pairs(windowGrips) do MSUF.SuiteLink.BindWindowGrip(button) end
+end
+
 function Skin.TrackText(fs, color)
     if not api or not fs or not palettes[color] then return end
     texts[fs] = color
@@ -295,9 +305,12 @@ events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", function(_, event, name)
     if event == "PLAYER_LOGIN" then
         loginReached = true
+        BindWindowGrips()
         events:UnregisterEvent(event)
         Connect()
         if api then events:UnregisterEvent("ADDON_LOADED") end
+    elseif event == "ADDON_LOADED" and name == "MSUF_Suite" then
+        BindWindowGrips()
     elseif event == "ADDON_LOADED" and (name == "MapkoSkin" or name == "MSUF_Suite_Skin") then
         Connect()
         if api then events:UnregisterEvent("ADDON_LOADED") end

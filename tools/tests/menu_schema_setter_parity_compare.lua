@@ -4,10 +4,9 @@
 local type, next = type, next
 local removed = function() end
 local empty = {}
-local currentRoot, sizes = nil, { [empty] = 0 }
-local function UseBaseline(root)
-    if root ~= currentRoot then currentRoot, sizes = root, { [empty] = 0 } end
-end
+-- Snapshot() shares immutable subtrees across successive baselines. Their
+-- cardinality stays valid until the last baseline releases the record.
+local sizes = setmetatable({ [empty] = 0 }, { __mode = "k" })
 local function Size(record)
     local count = sizes[record]
     if count then return count end
@@ -51,7 +50,6 @@ local function CaptureValue(before, after)
     return changes
 end
 local function Capture(before, after)
-    UseBaseline(before)
     return CaptureValue(before, after)
 end
 -- Materialize only changed ancestors. Everything shared with the old snapshot
@@ -113,7 +111,6 @@ local function MatchValue(baseline, changes, actual)
     return count == expectedCount, " missing key"
 end
 local function Matches(baseline, changes, actual)
-    UseBaseline(baseline)
     return MatchValue(baseline, changes, actual)
 end
 local function VisitLeaves(record, visit, path, depth)

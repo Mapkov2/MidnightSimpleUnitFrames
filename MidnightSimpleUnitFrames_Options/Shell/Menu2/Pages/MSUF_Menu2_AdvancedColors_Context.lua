@@ -588,6 +588,15 @@ local GENERAL_CONTEXT_COLORS = {
     { "bar.heal_prediction", "Heal prediction", "healPredictionColor", 0, 1, 0, ApplyColors },
     { "bar.health_loss", "Health loss glow", "healthLossColor", 1, 0.55, 0.08, ApplyColors },
     { "bar.power_loss", "Power loss glow", "powerLossColor", 0.70, 0.90, 1, ApplyColors },
+    -- Health change style colours (MSUF_UF_Elements_LossFx.lua, Bar & Prediction Colors).
+    { "health_fx.ember", "Ember", "healthFxEmberColor", 1, 0.55, 0.08, ApplyColors },
+    { "health_fx.spark", "Sparks", "healthFxSparkColor", 1, 0.78, 0.38, ApplyColors },
+    { "health_fx.glow", "Golden glow", "healthFxGlowColor", 1, 0.86, 0.45, ApplyColors },
+    { "health_fx.flash", "Green flash", "healthFxFlashColor", 0.55, 1, 0.55, ApplyColors },
+    { "health_fx.sweep", "Light sweep", "healthFxSweepColor", 1, 1, 0.85, ApplyColors },
+    { "health_fx.ghost", "Heal preview", "healthFxGhostColor", 0.8, 1, 0.8, ApplyColors },
+    { "health_fx.flare", "Flare", "healthFxFlareColor", 1, 0.95, 0.8, ApplyColors },
+    { "health_fx.splash", "Splash", "healthFxSplashColor", 1, 0.96, 0.9, ApplyColors },
     { "bar.outline", "Bar outline", "barOutlineColor", 0, 0, 0, ApplyGlobalOutlineColor },
     { "health.unified", "Unified health bar", "unifiedBar", 0.10, 0.60, 0.90, ApplyUnitframeColorWithReload },
     { "health.gradient.low", "Health gradient - low", "healthGradientLow", 1, 0, 0, ApplyUnitframeColorWithReload },
@@ -1107,7 +1116,10 @@ local function RegisterPowerContextFactories()
         local spec = type(M.GetClassPowerPreviewSpec) == "function" and M.GetClassPowerPreviewSpec() or nil
         local slot = max(1, min(ClassPowerSlotCount(token), tonumber(ContextValue(context and context.slot, context)) or tonumber(spec and spec.value) or 1))
         local generalState = ContextStoredState(G, { "classPowerColorOverrides", "classPowerBgColorOverrides" }, false)
-        local barsState = ContextStoredState(Bars, { "classPowerSlotColorModes", "classPowerComboPointColorMode", "classPowerFullColorEnabled" }, false)
+        -- chargedComboPointBgMode: choosing the Empowered / Charged background
+        -- selects the custom empowered background, so cancel/undo restores both.
+        local barsState = ContextStoredState(Bars, { "classPowerSlotColorModes", "classPowerComboPointColorMode", "classPowerFullColorEnabled",
+            "chargedComboPointBgMode" }, false)
         local function CaptureClassPowerState()
             return { generalState.captureState(), barsState.captureState() }
         end

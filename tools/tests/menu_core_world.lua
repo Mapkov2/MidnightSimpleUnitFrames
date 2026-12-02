@@ -211,11 +211,11 @@ end
 -- it answers the framework's own TOC field (a field the world already answers keeps its value). Other
 -- X-MSUF-* fields (the version) stay unanswered: answering them would change unrelated menu paths.
 local FRAMEWORK_TOC_FIELDS = { ["X-MSUF-UnitFrames-Prefix"] = true }
-function MenuWorld.ApplyCoreTocMetadata(world)
+function MenuWorld.ApplyCoreTocMetadata(world, sourceRoot)
     local env = world.env
     local fields = {}
     local suffix = world.client.tocSuffix or world.flavor
-    local handle = io.open(world.root .. "/MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_" .. suffix .. ".toc", "rb")
+    local handle = io.open((sourceRoot or world.root) .. "/MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_" .. suffix .. ".toc", "rb")
     if handle then
         for line in handle:lines() do
             local key, value = line:match("^##%s*(X%-MSUF%-[%w%-]+):%s*(.-)%s*$")

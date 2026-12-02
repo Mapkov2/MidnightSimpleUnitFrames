@@ -58,13 +58,6 @@ local max = math.max
 local min = math.min
 local IsEditModeActive
 local RebuildActivePageForResize
---- One shared accessor, MSUF.GetAddonVersion from Game/Shared/Initialize.lua:
---- the core resolves it once from the TOC this client loaded, so the Options
---- package never reports its own "## Version" here.
-local function GetAddonVersion()
-    local getVersion = MSUF.GetAddonVersion
-    return type(getVersion) == "function" and getVersion() or nil
-end
 -- The status line shows composed text that is translated already.
 local function SetCachedText(owner, cacheKey, region, text)
     if owner[cacheKey] == text then return end
@@ -1076,6 +1069,7 @@ local function InstallWindowInteractions(state)
         FinishResizeProxy(false)
     end)
     f.resizeGrip = grip
+    if MSUF.MenuSkin and MSUF.MenuSkin.TrackWindowGrip then MSUF.MenuSkin.TrackWindowGrip(grip) end
     Parts.InstallMenuScaleControl(f)
     CreateMinimizedBar(f)
     M.RefreshWindowControls(f)
@@ -1153,7 +1147,6 @@ Parts.EnsurePersistentMenuState = EnsurePersistentMenuState
 Parts.ExportPublic = ExportPublic
 Parts.FEEDBACK_COLOR_KEYS = FEEDBACK_COLOR_KEYS
 Parts.FILE = FILE
-Parts.GetAddonVersion = GetAddonVersion
 Parts.HideSlashMenuAndMinibar = HideSlashMenuAndMinibar
 Parts.IS_FOREVER = IS_FOREVER
 Parts.InstallWindowInteractions = InstallWindowInteractions

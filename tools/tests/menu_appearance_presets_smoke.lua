@@ -132,12 +132,14 @@ opacity.set(89)
 assert(opacity.get() == 89 and general.menuBackgroundOpacity == 89)
 print('PASS ' .. flavor .. ': menu-only materials and accents, renderer ownership, custom color preservation, opacity')
 
--- Classic Glass uses one contained hit rectangle per caption glyph.
+-- Classic Glass uses the thin caption artwork without a Suite renderer.
 do
     local source = arg[3] or root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_WindowControls.lua"
     local ok, err = world:LoadFile(source, "MidnightSimpleUnitFrames_Options", world.core)
     assert(ok, err)
     local theme = M.Theme
+    local captionIcons = assert(theme.media.captionControlIcons, "Classic Glass has no dedicated caption artwork")
+    assert(captionIcons ~= theme.media.windowControlIcons, "Classic Glass reused the thicker segmented artwork")
     theme.classicAtlas = true
     world.core.MenuSkin = nil
     local parent = world.env.CreateFrame("Frame", nil, world.env.UIParent)
@@ -145,55 +147,55 @@ do
     local minimize = M.CreateWindowControlButton(group, "minimize", nil, nil, 1)
     local maximize = M.CreateWindowControlButton(group, "maximize", nil, nil, 2)
     local close = M.CreateWindowControlButton(group, "close", nil, nil, 3)
-    assert(not group._msuf2ControlGroupBase and not close._msuf2ControlIcon, "caption still uses the overscanning bitmap")
-    local dash = assert(minimize._msuf2CaptionGlyphs, "minimize still uses the failing Line path")
-    local square = assert(maximize._msuf2CaptionGlyphs, "maximize still uses the failing Line path")
-    local cross = assert(close._msuf2CaptionGlyphs, "close still uses the failing Line path")
-    assert(#dash == 1 and #square == 4 and #cross == 1)
+    assert(not group._msuf2ControlGroupBase, "Classic Glass gained a bitmap background")
     assert(group:GetWidth() == minimize:GetWidth() + maximize:GetWidth() + close:GetWidth(),
         "caption hit rectangles do not fill the strip")
-    local pixel = world.core.Require("MSUF_GetPhysicalPixelSize")(maximize, 1)
-    assert(dash[1]:GetWidth() > pixel and dash[1]:GetHeight() == pixel, "minimize bar is not one physical pixel high")
-    assert(square[1]:GetHeight() == pixel and square[3]:GetHeight() == pixel,
-        "maximize needs two visible horizontal bars")
-    assert(square[2]:GetWidth() == pixel and square[4]:GetWidth() == pixel,
-        "maximize needs two visible vertical bars")
-    assert(cross[1]:GetWidth() >= pixel and cross[1]:GetHeight() >= pixel, "close icon has an empty rectangle")
+
+    local function CheckGlyph(button, kind, cell)
+        for _, region in ipairs({button:GetRegions()}) do
+            if region:GetTexture() == captionIcons then
+                local l, r, t, b = region:GetTexCoord()
+                assert(l == cell / 4 and r == (cell + 1) / 4 and t == 0 and b == 1,
+                    kind .. " uses the wrong atlas cell")
+                assert(region:IsShown() and region:GetWidth() == 16 and region:GetHeight() == 16,
+                    kind .. " needs a visible 16-unit square texture")
+                assert(region.snapToPixelGrid == false and region.texelSnappingBias == 0,
+                    kind .. " needs smooth texture sampling")
+                local point, owner, anchor, x, y = region:GetPoint(1)
+                assert(owner == button and point == "CENTER" and anchor == "CENTER" and x == 0 and y == 0,
+                    kind .. " is not centered in its hit rectangle")
+                assert(region:GetWidth() < button:GetWidth() and region:GetHeight() < button:GetHeight(),
+                    kind .. " spills out of its hit rectangle")
+                return region
+            end
+        end
+        error(kind .. " still draws without a filtered atlas glyph")
+    end
+
+    local dash = CheckGlyph(minimize, "minimize", 0)
+    local square = CheckGlyph(maximize, "maximize", 1)
+    local cross = CheckGlyph(close, "close", 3)
+    close:GetScript("OnEnter")(close)
+    local r, g, b, a = unpack(close._msuf2CaptionFill.colorTexture)
+    assert(r == 0.769 and g == 0.169 and b == 0.11 and a == 0.9, "close hover did not use the Suite caption color")
+    r, g, b = cross:GetVertexColor()
+    assert(r == 1 and g == 1 and b == 1, "hovered close glyph is not white")
+    close:GetScript("OnLeave")(close)
     maximize:SetWindowControlIcon("restore")
-    assert(square[8]:IsShown(), "maximized window has no overlapping restore glyph")
+    assert(CheckGlyph(maximize, "restore", 2) == square, "restore allocated a second glyph")
     maximize:SetWindowControlIcon("maximize")
-    assert(not square[8]:IsShown(), "restore glyph leaked into maximize state")
+    assert(CheckGlyph(maximize, "maximize", 1) == square, "maximize discarded its glyph")
 
-    -- A UIParent scale change (Global UI Scale, Blizzard's UI scale, profile
-    -- switch) bypasses the menu-scale path. Bars sized for the old scale drop
-    -- below one device pixel and the rounded layout erases some of them.
-    local UIParent = world.env.UIParent
-    local oldScale = UIParent:GetScale()
-    UIParent:SetScale((oldScale or 1) * 0.6)
-    local shrunk = world.core.Require("MSUF_GetPhysicalPixelSize")(maximize, 1)
-    assert(shrunk ~= pixel and square[1]:GetHeight() == pixel, "fixture did not change the effective scale")
-    local probe = assert(group._msuf2CaptionScaleProbe, "caption glyphs never relayout on a UI scale change")
-    probe:GetScript("OnSizeChanged")(probe)
-    assert(dash[1]:GetHeight() == shrunk and square[1]:GetHeight() == shrunk and square[3]:GetHeight() == shrunk,
-        "horizontal caption bars kept the stale pixel after a UI scale change")
-    assert(square[2]:GetWidth() == shrunk and square[4]:GetWidth() == shrunk,
-        "vertical caption bars kept the stale pixel after a UI scale change")
-    UIParent:SetScale(oldScale)
-    assert(probe:IsEventRegistered("DISPLAY_SIZE_CHANGED"), "caption has no display-size listener")
-    probe:GetScript("OnEvent")(probe, "DISPLAY_SIZE_CHANGED")
-    assert(dash[1]:GetHeight() == pixel and square[1]:GetHeight() == pixel,
-        "caption bars kept the stale pixel after a display size change")
-
-    parent:Hide()
-    -- The offline widgets do not propagate visibility callbacks from parents.
-    if probe:GetScript("OnHide") then probe:GetScript("OnHide")(probe) end
-    assert(not probe:IsEventRegistered("DISPLAY_SIZE_CHANGED") and not probe:GetScript("OnSizeChanged"),
-        "closed caption kept its display and scale callbacks")
-    UIParent:SetScale((oldScale or 1) * 0.6)
-    assert(dash[1]:GetHeight() == pixel, "hidden caption relaid out")
-    parent:Show()
-    probe:GetScript("OnShow")(probe)
-    assert(probe:IsEventRegistered("DISPLAY_SIZE_CHANGED") and dash[1]:GetHeight() == shrunk,
-        "reopened caption did not resubscribe and catch up to the new scale")
-    UIParent:SetScale(oldScale)
+    -- The glyphs follow both parent scales without a relayout callback.
+    local oldScale = world.env.UIParent:GetScale()
+    local previousScale = dash:GetEffectiveScale()
+    world.env.UIParent:SetScale((oldScale or 1) * 0.6)
+    parent:SetScale(0.8)
+    assert(math.abs(dash:GetEffectiveScale() - previousScale * 0.48) < 0.000001,
+        "caption did not inherit the parent scales")
+    assert(CheckGlyph(minimize, "minimize", 0) == dash)
+    assert(CheckGlyph(maximize, "maximize", 1) == square)
+    assert(CheckGlyph(close, "close", 3) == cross)
+    world.env.UIParent:SetScale(oldScale)
 end
+print("PASS " .. flavor .. ": filtered caption glyphs, restore state and inherited UI scale")

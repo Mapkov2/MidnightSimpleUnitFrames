@@ -33,16 +33,19 @@ local LAYER_SHORTCUT_DOTS = {
     { 1, 1, 1 },
 }
 
-local function AddThreeDotShortcutTextures(shortcut, colors)
-    if not (shortcut and shortcut.CreateTexture and type(colors) == "table") then return end
+-- The symbol is textures from here on; the button's own text label is
+-- decoration that must never come back. SetControlShown re-shows _msuf2Label
+-- for ordinary controls, which would paint it on top of the textures.
+local function RetireShortcutLabel(shortcut)
     if shortcut._msuf2Label and shortcut._msuf2Label.Hide then
         shortcut._msuf2Label:Hide()
-        -- The dots are textures from here on; the button's own bullet label is
-        -- decoration that must never come back. SetControlShown re-shows
-        -- _msuf2Label for ordinary controls, which would paint the coloured
-        -- bullets on top of - and offset from - the textures.
         shortcut._msuf2Label._msuf2AlwaysHidden = true
     end
+end
+
+local function AddThreeDotShortcutTextures(shortcut, colors)
+    if not (shortcut and shortcut.CreateTexture and type(colors) == "table") then return end
+    RetireShortcutLabel(shortcut)
     local dots = {}
     for i = 1, 3 do
         local color = colors[i] or LAYER_SHORTCUT_DOTS[i]
@@ -57,6 +60,14 @@ local function AddThreeDotShortcutTextures(shortcut, colors)
         dots[i] = dot
     end
     shortcut._msuf2ThreeDotTextures = dots
+end
+
+-- MSUF's layer symbol (MSUF.UI.AddLayerSymbol, shared with Edit Mode) in place
+-- of the button's text label.
+local function AddLayerSquaresTextures(shortcut)
+    if not (shortcut and shortcut.CreateTexture) then return end
+    RetireShortcutLabel(shortcut)
+    MSUF.UI.AddLayerSymbol(shortcut)
 end
 
 W.StyleSectionActionButton = function(button) AddThreeDotShortcutTextures(button, LAYER_SHORTCUT_DOTS) end
@@ -442,4 +453,5 @@ end
 W.ResolveContextColorOption = ResolveContextColorOption
 Shared.LAYER_SHORTCUT_DOTS = LAYER_SHORTCUT_DOTS
 Shared.AddThreeDotShortcutTextures = AddThreeDotShortcutTextures
+Shared.AddLayerSquaresTextures = AddLayerSquaresTextures
 Shared.AttachBoundColorToContextCard = AttachBoundColorToContextCard

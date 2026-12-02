@@ -1523,6 +1523,14 @@ Data.QUERY_COMPOUNDS = {
     ["隐藏小队框体"] = "隐藏 小队 框体", ["隱藏小隊框架"] = "隱藏 隊伍 框架",
 }
 
+-- Words the menu shows only as an abbreviation. Typed, a word counts like its
+-- abbreviation where a label shows it ("health text" finds "Show HP Text"),
+-- not like a weaker alias. The lexicon folds both sides like typed text.
+Data.QUERY_EQUIVALENTS = {
+    health = "hp", gesundheit = "hp", leben = "hp", vie = "pv", salud = "hp", salute = "hp",
+    ["saúde"] = "hp", ["здоровье"] = "hp", ["생명력"] = "hp",
+}
+
 AddLocalizedAlias("调大", "target size|width|height|scale")
 AddLocalizedAlias("放大", "target size|width|height|scale")
 

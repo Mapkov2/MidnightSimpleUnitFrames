@@ -1,6 +1,6 @@
 --- Menu2 window control buttons.
 ---
---- Classic Glass uses pixel-rounded caption art at the current menu scale.
+--- Classic Glass uses thin Windows-style caption glyphs.
 --- The other looks retain the authored segmented control and glyph atlas.
 local _, MSUF = ...
 MSUF = MSUF or {}
@@ -12,6 +12,7 @@ local max = math.max
 local min = math.min
 local CONTROL_HEIGHT = 24
 local SEGMENT_WIDTH = 30
+local CAPTION_ICON_SIZE = 16
 -- Window chrome only needs to sit above its own shell/header. Keeping this
 -- relative offset below the normal popup level prevents the cached main-menu
 -- controls from punching through modal Menu2 surfaces such as the color picker.
@@ -127,73 +128,24 @@ local function PaintStandaloneSurface(btn, hover, down, close, alpha)
     end
 end
 
--- Each bar is a filled, pixel-rounded rectangle. The diagonals of the
--- close glyph use the existing antialiased icon cell.
-local CAPTION_BARS = {
-    minimize = { { -4, -2, 4, -2 } },
-    maximize = { { -4, -4, 4, -4 }, { 4, -4, 4, 4 }, { 4, 4, -4, 4 }, { -4, 4, -4, -4 } },
-    restore = { { -5, -5, 2, -5 }, { 2, -5, 2, 2 }, { 2, 2, -5, 2 }, { -5, 2, -5, -5 },
-        { -2, 2, -2, 5 }, { -2, 5, 5, 5 }, { 5, 5, 5, -2 }, { 5, -2, 2, -2 } },
-}
-local PhysicalPixel, CaptionPixelLayout
-
 local function PaintCaptionControl(button, hover, down)
     local enabled = not button.IsEnabled or button:IsEnabled()
     local active = enabled and (hover or down)
     local fill = button._msuf2CaptionFill
+    local glyph = button._msuf2CaptionGlyph
     if active and button._msuf2ControlKind == "close" then
-        fill:SetColorTexture(down and 0.69 or 0.77, 0.17, 0.24, 1)
+        fill:SetColorTexture(0.769, 0.169, 0.11, down and 1 or 0.9)
+        glyph:SetVertexColor(1, 1, 1, 1)
     else
         fill:SetColorTexture(1, 1, 1, active and (down and 0.17 or 0.10) or 0)
+        local color = T.colors.text
+        glyph:SetVertexColor(color[1], color[2], color[3], enabled and 1 or 0.42)
     end
-    local color = T.colors.text
-    local alpha = enabled and 1 or 0.42
-    for _, glyph in ipairs(button._msuf2CaptionGlyphs) do
-        glyph:SetVertexColor(color[1], color[2], color[3], alpha)
-    end
-end
-
-local function LayoutCaptionGlyph(button)
-    local kind = button._msuf2ControlKind
-    local glyphs = button._msuf2CaptionGlyphs
-    local pixel = PhysicalPixel(button, 1)
-    if kind == "close" then
-        local icon = glyphs[1]
-        if not icon then
-            icon = CaptionPixelLayout(button:CreateTexture(nil, "OVERLAY"))
-            icon:SetTexture(T.media.windowControlIcons)
-            SetIconAtlasCell(icon, "close")
-            icon:SetPoint("CENTER", button, "CENTER", 0, 0)
-            glyphs[1] = icon
-        end
-        local size = max(1, math.floor(12 / pixel + 0.5)) * pixel
-        icon:SetSize(size, size)
-        return
-    end
-
-    local bars = CAPTION_BARS[kind]
-    local unit = max(1, math.floor(1 / pixel + 0.5)) * pixel
-    unit = min(unit, (min(button:GetWidth(), button:GetHeight()) - pixel) / 10)
-    for index, bar in ipairs(bars) do
-        local texture = glyphs[index]
-        if not texture then
-            texture = CaptionPixelLayout(button:CreateTexture(nil, "OVERLAY"))
-            texture:SetColorTexture(1, 1, 1, 1)
-            glyphs[index] = texture
-        end
-        local left, right = min(bar[1], bar[3]) * unit, max(bar[1], bar[3]) * unit
-        local bottom, top = min(bar[2], bar[4]) * unit, max(bar[2], bar[4]) * unit
-        texture:ClearAllPoints()
-        texture:SetPoint("TOPLEFT", button, "CENTER", left - pixel / 2, top + pixel / 2)
-        texture:SetSize(right - left + pixel, top - bottom + pixel)
-        texture:Show()
-    end
-    for index = #bars + 1, #glyphs do glyphs[index]:Hide() end
 end
 
 local function PaintWindowControlButton(btn, hover, down)
     if not btn then return end
-    if btn._msuf2CaptionGlyphs then return PaintCaptionControl(btn, hover, down) end
+    if btn._msuf2CaptionGlyph then return PaintCaptionControl(btn, hover, down) end
     if MSUF.MenuSkin and MSUF.MenuSkin.WindowAction(btn, btn._msuf2ControlKind,
         PaintWindowControlButton, hover, down) then return end
     local alpha = (btn.IsEnabled and not btn:IsEnabled()) and 0.42 or 1
@@ -228,8 +180,8 @@ end
 local function SetWindowControlIcon(btn, kind)
     if not btn then return end
     btn._msuf2ControlKind = kind
-    if btn._msuf2CaptionGlyphs then
-        LayoutCaptionGlyph(btn)
+    if btn._msuf2CaptionGlyph then
+        SetIconAtlasCell(btn._msuf2CaptionGlyph, kind)
         return PaintCaptionControl(btn, btn._msuf2ControlHover, btn._msuf2ControlDown)
     end
     if not btn._msuf2ControlIcon then
@@ -250,43 +202,6 @@ local function SetWindowControlIcon(btn, kind)
     PaintWindowControlButton(btn, btn._msuf2ControlHover, btn._msuf2ControlDown)
 end
 
-local function RelayoutCaptionGroup(group)
-    for _, button in ipairs(group._msuf2CaptionButtons) do LayoutCaptionGlyph(button) end
-end
-
-local function OnCaptionScaleProbeChanged(probe)
-    local group = probe._msuf2CaptionGroupOwner
-    if group:IsVisible() then RelayoutCaptionGroup(group) end
-end
-
-local function EnableCaptionScaleProbe(probe)
-    probe:SetScript("OnSizeChanged", OnCaptionScaleProbeChanged)
-    probe:RegisterEvent("DISPLAY_SIZE_CHANGED")
-    OnCaptionScaleProbeChanged(probe)
-end
-
-local function DisableCaptionScaleProbe(probe)
-    probe:UnregisterEvent("DISPLAY_SIZE_CHANGED")
-    probe:SetScript("OnSizeChanged", nil)
-end
-
--- Caption bars are one physical pixel at the effective scale of their last
--- layout. UIParent scale changes (Global UI Scale, Blizzard's UI scale, a
--- profile switch) bypass the menu-scale path; the stale pixel then falls below
--- one device pixel and the rounded layout erases some bars. A probe spanning
--- UIParent changes its local size exactly when the effective scale changes,
--- and DISPLAY_SIZE_CHANGED covers a new physical pixel at an unchanged scale.
-local function CreateCaptionScaleProbe(group)
-    local probe = CreateFrame("Frame", nil, group)
-    probe:SetAllPoints(UIParent)
-    probe._msuf2CaptionGroupOwner = group
-    probe:SetScript("OnEvent", OnCaptionScaleProbeChanged)
-    probe:SetScript("OnShow", EnableCaptionScaleProbe)
-    probe:SetScript("OnHide", DisableCaptionScaleProbe)
-    if probe:IsVisible() then EnableCaptionScaleProbe(probe) end
-    group._msuf2CaptionScaleProbe = probe
-end
-
 local function CreateWindowControlGroup(parent, segmentCount)
     segmentCount = max(1, tonumber(segmentCount) or 3)
     local group = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
@@ -294,12 +209,7 @@ local function CreateWindowControlGroup(parent, segmentCount)
     group._msuf2WindowControlGroup = true
     group._msuf2ControlSegmentCount = segmentCount
     if T.classicAtlas then
-        PhysicalPixel = PhysicalPixel or MSUF.Require("MSUF_GetPhysicalPixelSize", "Menu2 window controls")
-        CaptionPixelLayout = CaptionPixelLayout or MSUF.Require("MSUF_PixelLayoutRegion", "Menu2 window controls")
-        CaptionPixelLayout(group)
         group._msuf2CaptionGroup = true
-        group._msuf2CaptionButtons = {}
-        CreateCaptionScaleProbe(group)
         return group
     end
     local base = PixelLayoutRegion(group:CreateTexture(nil, "BACKGROUND", nil, 0))
@@ -329,13 +239,15 @@ local function CreateWindowControlButton(parent, kind, tooltipTitle, tooltipText
         btn._msuf2ControlGroup = parent
         btn._msuf2ControlSegmentIndex = min(count, max(1, tonumber(segmentIndex) or 1))
         if parent._msuf2CaptionGroup then
-            CaptionPixelLayout(btn)
-            local fill = CaptionPixelLayout(btn:CreateTexture(nil, "BACKGROUND"))
+            local fill = PixelLayoutRegion(btn:CreateTexture(nil, "BACKGROUND"))
             fill:SetAllPoints(btn)
             btn._msuf2CaptionFill = fill
-            btn._msuf2CaptionGlyphs = {}
-            local buttons = parent._msuf2CaptionButtons
-            buttons[#buttons + 1] = btn
+
+            local icon = btn:CreateTexture(nil, "OVERLAY")
+            PrepareAtlasTexture(icon, T.media.captionControlIcons)
+            icon:SetPoint("CENTER", btn, "CENTER", 0, 0)
+            icon:SetSize(CAPTION_ICON_SIZE, CAPTION_ICON_SIZE)
+            btn._msuf2CaptionGlyph = icon
         end
     else
         local fill, edge = T.CreateSuperellipseLayers(btn, "_msuf2Control", 2, "BACKGROUND", "BORDER")
@@ -380,10 +292,6 @@ local function RefreshWindowControls(frame)
     if frame.closeButton and frame.closeButton.SetFrameLevel then frame.closeButton:SetFrameLevel(buttonLevel) end
     if frame.maximizeButton and frame.maximizeButton.SetFrameLevel then frame.maximizeButton:SetFrameLevel(buttonLevel) end
     if frame.minimizeButton and frame.minimizeButton.SetFrameLevel then frame.minimizeButton:SetFrameLevel(buttonLevel) end
-    if frame.windowControls and frame.windowControls._msuf2CaptionGroup then
-        if frame.minimizeButton then LayoutCaptionGlyph(frame.minimizeButton) end
-        if frame.closeButton then LayoutCaptionGlyph(frame.closeButton) end
-    end
     if frame.maximizeButton and frame.maximizeButton.SetWindowControlIcon then
         frame.maximizeButton:SetWindowControlIcon(frame._msuf2WindowState == "maximized" and "restore" or "maximize")
     end

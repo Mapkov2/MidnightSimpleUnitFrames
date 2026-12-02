@@ -335,7 +335,7 @@ local function GFPreviewCount(kind)
     if kind == "raid" then return 30 end
     return 5
 end
-local BARS_MENU_PREVIEW_COUNT = 1
+local BARS_MENU_PREVIEW_OPTIONS = { singleSample = true }
 local function LiveRaidKind(gf)
     local kind = gf and type(gf.GetLiveRaidKind) == "function" and gf.GetLiveRaidKind() or nil
     if kind == "mythicraid" then return "mythicraid" end
@@ -375,9 +375,15 @@ local function RestoreGFHeaders(gf)
     if InCombatLockdown and InCombatLockdown() then return end
     if gf and type(gf.UpdateGroupVisibility) == "function" then gf.UpdateGroupVisibility() end
 end
-local function ShowGFPreviewWhenNoLiveFrames(gf, kind, count)
+local function ShowGFPreviewWhenNoLiveFrames(gf, kind, count, opts)
     if not (gf and type(gf.ShowPreview) == "function" and type(gf.HidePreview) == "function") then return false end
-    if LiveGroupFramesCoverKind(gf, kind) then
+    local useLive
+    if opts == BARS_MENU_PREVIEW_OPTIONS then
+        useLive = gf.WantsLiveGroupHeader(kind)
+    else
+        useLive = LiveGroupFramesCoverKind(gf, kind)
+    end
+    if useLive then
         ApplyGFScalingBreakpointTransform(gf, kind)
         gf.HidePreview(kind)
         -- The preview itself suppresses the matching secure header. Hand live
@@ -386,7 +392,7 @@ local function ShowGFPreviewWhenNoLiveFrames(gf, kind, count)
         RestoreGFHeaders(gf)
         return false
     end
-    local shown = gf.ShowPreview(kind, count or GFPreviewCount(kind)) == true
+    local shown = gf.ShowPreview(kind, count, opts) == true
     ApplyGFScalingBreakpointTransform(gf, kind)
     return shown
 end
@@ -396,9 +402,9 @@ end
 -- needlessly applies unit specs, auras, and spell indicators when the page opens.
 local function ShowGFBarMenuPreviews(gf)
     if not gf then return end
-    ShowGFPreviewWhenNoLiveFrames(gf, "party", BARS_MENU_PREVIEW_COUNT)
-    ShowGFPreviewWhenNoLiveFrames(gf, "raid", BARS_MENU_PREVIEW_COUNT)
     gf.HidePreview("mythicraid")
+    ShowGFPreviewWhenNoLiveFrames(gf, "party", nil, BARS_MENU_PREVIEW_OPTIONS)
+    ShowGFPreviewWhenNoLiveFrames(gf, "raid", nil, BARS_MENU_PREVIEW_OPTIONS)
 end
 local function SetGFPagePreviewFlag(active)
     MSUF.ExportPublic("MSUF2_GFPagePreviewActive", active and true or nil)
@@ -479,7 +485,7 @@ local function SyncGroupPagePreviewForKey(key, force)
     for i = 1, #GF_KINDS do
         if kind ~= GF_KINDS[i] then gf.HidePreview(GF_KINDS[i]) end
     end
-    ShowGFPreviewWhenNoLiveFrames(gf, kind)
+    ShowGFPreviewWhenNoLiveFrames(gf, kind, GFPreviewCount(kind))
 end
 local function RequestGroupPagePreviewForKey(key, force)
     RequestPagePreviewSync("group", 0.09, SyncGroupPagePreviewForKey, key, force,

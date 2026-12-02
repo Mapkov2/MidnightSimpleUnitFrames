@@ -113,12 +113,14 @@ end
 -- the current client graph: every row matches. Dropdown search metadata now
 -- retains semantic labels instead of the selected value and its stale anchor.
 -- 7.0.5 adds 3D Render, rotation and portrait background settings.
+-- Responsive controls use narrower slider widths and 26 px selectors; all
+-- portrait/power rows were compared with the historical positional receipt.
 local expectedReceipts = {
-    Mainline = { 54, 3420032951 },
-    Vanilla = { 30, 479858721 },
-    TBC = { 48, 3959261312 },
-    Mists = { 54, 630543257 },
-    Forever = { 48, 2231166673 },
+    Mainline = { 54, 1933807585 },
+    Vanilla = { 30, 2955415786 },
+    TBC = { 48, 951879892 },
+    Mists = { 54, 3647689667 },
+    Forever = { 48, 2117986231 },
 }
 local M, builds, receipts = mw.M, 0, {}
 local function InSection(widget, entry)
@@ -277,9 +279,11 @@ if observe then print("GROUP_DRAWING " .. flavor .. " " .. #drawing .. " " .. st
 -- creation-time status labels. Forever also binds its layer status handle.
 -- Beta 3: six first-in-lane sample timers display the actual countdown
 -- to the preview expiry. Drawing order, counts and other arguments are unchanged.
+-- The responsive theme changed label colors and drag-handle placement. Warm
+-- lane hosts keep the same native anchors and sizes across repeated paints.
 local drawingPins = {
-    Mainline = { 1811, 3746005356 }, Vanilla = { 1847, 1429793116 }, TBC = { 1847, 1429793116 },
-    Mists = { 1835, 2674351124 }, Forever = { 1847, 3299883168 },
+    Mainline = { 1747, 758577627 }, Vanilla = { 1783, 3216794074 }, TBC = { 1783, 3216794074 },
+    Mists = { 1771, 1137824899 }, Forever = { 1783, 4091494944 },
 }
 if not observe then
     local pin = assert(drawingPins[flavor], "missing positional drawing receipt")

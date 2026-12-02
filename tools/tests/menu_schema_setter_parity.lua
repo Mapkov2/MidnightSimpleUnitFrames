@@ -502,7 +502,7 @@ local function ReplayCustomContracts()
         "split aura page lost its concrete catalog identity")
     local cases, schemas, issues, ordered = 0, {}, {}, {}
     local branches, sinceCollect = {}, 0
-    local previousOriginal
+    local previousOriginal, cleanHistoryBaseline
     local menuState = Copy(M._persistentMenuState or {})
     for _, widget in ipairs(mw.world.widgets.frames) do
         local spec = widget._msuf2ControlSchema
@@ -564,7 +564,15 @@ local function ReplayCustomContracts()
                 assert(M.ControlSchema.MatchesWrite(spec, path), spec.id .. ": undeclared profile write " .. path)
             end
             for _, value in ipairs(values) do
-                M.ClearHistory()
+                -- Retain a clean native session only for the same immutable
+                -- fixture profile. Checkpoint also compares external providers.
+                local state = M.GetHistoryState()
+                local clean = cleanHistoryBaseline == before and state.activeSurfaces > 0
+                    and not state.canUndo and not state.canRedo and not state.canResetAll and not M.IsHistoryCapturing()
+                if not clean or M.CheckpointHistory("Current fixture baseline", "menu:fixture") then
+                    assert(M.ClearHistory())
+                    cleanHistoryBaseline = before
+                end
                 local ok, why = pcall(function()
                     assert(spec.writes and (spec.writes.menuState or #spec.writes.keys > 0 or #spec.writes.patterns > 0),
                         spec.id .. ": command has no concrete write contract (" .. spec.kind .. ", " .. tostring(spec.labelKey)

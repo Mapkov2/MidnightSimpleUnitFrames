@@ -33,6 +33,7 @@ T.media = T.media or {
     navPillActive = ADDON_PATH .. "Media\\Menu2\\msuf2_nav_active.png",
     windowControls = ADDON_PATH .. "Media\\Menu2\\msuf2_window_controls.png",
     windowControlIcons = ADDON_PATH .. "Media\\Menu2\\msuf2_window_control_icons.png",
+    captionControlIcons = ADDON_PATH .. "Media\\Menu2\\msuf2_caption_icons.png",
     panelShell = ADDON_PATH .. "Media\\Menu2\\msuf2_panel_shell.png",
     panelRail = ADDON_PATH .. "Media\\Menu2\\msuf2_panel_rail.png",
     panelHost = ADDON_PATH .. "Media\\Menu2\\msuf2_panel_host.png",

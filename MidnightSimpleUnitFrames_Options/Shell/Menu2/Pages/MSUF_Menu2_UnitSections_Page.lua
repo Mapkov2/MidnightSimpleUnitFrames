@@ -546,9 +546,6 @@ local function BuildTopActions(ctx, builder, unit, label)
         if copyPopup then copyPopup.Show(self) end
     end)
     Schema.Owned(copy, unit, "copy")
-    if type(M.RegisterGuidedCopyPopup) == "function" then
-        M.RegisterGuidedCopyPopup("unit", ctx.key, M.CreateGuidedCopyOpener(copyPopup, copy))
-    end
     sec:SetScript("OnHide", function()
         if copyPopup then copyPopup.Hide() end
     end)

@@ -15,7 +15,10 @@ local EnsurePersistentMenuState = Parts.EnsurePersistentMenuState
 local ExportPublic = Parts.ExportPublic
 local FEEDBACK_COLOR_KEYS = Parts.FEEDBACK_COLOR_KEYS
 local FILE = Parts.FILE
-local GetAddonVersion = Parts.GetAddonVersion
+--- One shared accessor, MSUF.GetAddonVersion from Game/Shared/Initialize.lua:
+--- the core resolves it once from the TOC this client loaded, so the Options
+--- package never reports its own "## Version" here.
+local GetAddonVersion = MSUF.Require("GetAddonVersion", FILE, MSUF)
 local IsEditModeActive = Parts.IsEditModeActive
 local IsEditModeCombatLocked = Parts.IsEditModeCombatLocked
 local MENU_SCALE_MAX_PERCENT = Parts.MENU_SCALE_MAX_PERCENT
@@ -101,10 +104,12 @@ local function BuildWindowShell()
     subtitle:Hide()
     f.subtitle = subtitle
     local windowControls = M.CreateWindowControlGroup(f, 3)
-    -- The authored texture extends three pixels beyond the clickable group on
-    -- the horizontal axis. Offset the anchor by 11 so the visible right edge,
-    -- like the visible top edge, observes the rail's 8px outer spacing.
-    windowControls:SetPoint("TOPRIGHT", f, "TOPRIGHT", -11, -7)
+    if windowControls._msuf2CaptionGroup then
+        windowControls:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -3)
+    else
+        -- The segmented strip extends 3 units past the hit area. Leave 8 units of outer spacing.
+        windowControls:SetPoint("TOPRIGHT", f, "TOPRIGHT", -11, -7)
+    end
     f.windowControls = windowControls
     local function AddControl(anchor, anchorPoint, kind, tooltipTitle, tooltipText, segment, onClick, path, label, meta)
         local btn = M.CreateWindowControlButton(windowControls, kind, tooltipTitle, tooltipText, segment)

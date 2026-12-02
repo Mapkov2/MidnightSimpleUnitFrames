@@ -315,7 +315,7 @@ SearchProviders.QUERY_PHRASE_LIMIT, SearchProviders.QUERY_PHRASE_MIN_LEN, Search
 --- outright, unlike keywords, which only add haystack text. A phrase needs two
 --- words, or CJK text. The same phrase on different settings promotes neither;
 --- the false entry keeps a third repeat ambiguous as well.
-function SearchProviders.QueryPhrases(cache, phrases, settingKey)
+function SearchProviders.QueryPhrases(cache, phrases, settingKey, allowSingleWord)
     if type(phrases) ~= "table" or not settingKey then return end
     local target
     for i = 1, math.min(#phrases, SearchProviders.QUERY_PHRASE_LIMIT) do
@@ -323,7 +323,7 @@ function SearchProviders.QueryPhrases(cache, phrases, settingKey)
         local normalized = type(phrase) == "string" and #phrase <= SearchProviders.QUERY_PHRASE_MAX_LEN
             and NormalizeSearchText(phrase)
         if normalized and #normalized >= SearchProviders.QUERY_PHRASE_MIN_LEN
-            and (normalized:find(" ", 1, true) or normalized:find("[\227-\237]")) then
+            and (allowSingleWord or normalized:find(" ", 1, true) or normalized:find("[\227-\237]")) then
             local targets = cache.queryTargets
             if not targets then
                 targets = {}
@@ -414,6 +414,11 @@ function SearchProviders.AddRow(cache, row, pageInfoByKey)
         cache.pageKeys[pageKey] = true
         if row.queryPhrases and rec.exactTarget then
             SearchProviders.QueryPhrases(cache, row.queryPhrases, rec.exactTarget.settingKey)
+        end
+        -- Explicit feature aliases share the bounded, collision-checked dictionary.
+        -- Keywords and natural phrases retain their ordinary ranking rules.
+        if row.queryAliases and rec.exactTarget then
+            SearchProviders.QueryPhrases(cache, row.queryAliases, rec.exactTarget.settingKey, true)
         end
         if row.queryConcepts and rec.exactTarget and rec.exactTarget.settingKey and cache.compact ~= false then
             local rules = cache.compact or {}

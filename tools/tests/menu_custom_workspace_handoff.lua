@@ -11,10 +11,12 @@ local mw = MW.Open(root, flavor, { page = "home", beforeOptions = function(world
     end
 end })
 local M = mw.M
-local motionControl
+local motionControl, motionWidget, probingDefensives
 local bind = M.ControlSchema.Bind
 M.ControlSchema.Bind = function(ctx, widget, spec)
-    if spec.id:find("animate-appearance", 1, true) then motionControl = spec end
+    if probingDefensives and spec.id:find("animate-new-icons", 1, true) then
+        motionControl, motionWidget = spec, widget
+    end
     return bind(ctx, widget, spec)
 end
 for _, unit in ipairs({ "player", "target" }) do
@@ -23,22 +25,23 @@ for _, unit in ipairs({ "player", "target" }) do
     local entry = M.cache[key]
     local ctx = M.CreateContext(key, entry.wrapper, entry)
     for index = 1, 4 do
+        probingDefensives = unit == "player" and index == 4
         for _, tool in ipairs({ "filters", "layout", "appearance", "effect", "behavior", "setup", "whitelist" }) do
             M.BuildAuras3CompactCustomWorkspace(ctx, M.Widgets.PageBuilder(ctx), unit, index, tool)
         end
     end
 end
 if flavor == "Mainline" or flavor == "Forever" then
-    local spec = assert(motionControl, "Defensive Buffs Setup is missing its animation switch")
-    assert(M.ControlSchema.ResolvePath(spec) == "auras3.customContainers.perUnit.player.items.4.placed.animateAppearance")
-    local set = M.ControlSchema.Setter(spec)
+    local spec = assert(motionControl, "the player container is missing its new-icon animation switch")
+    assert(M.ControlSchema.ResolvePath(spec) == "auras3.customContainers.perUnit.player.items.4.placed.animateNewIcons")
+    local click = assert(motionWidget:GetScript("OnClick"))
     local function enabled()
-        return M.EnsureDB().auras3.customContainers.perUnit.player.items[4].placed.animateAppearance
+        return M.EnsureDB().auras3.customContainers.perUnit.player.items[4].placed.animateNewIcons
     end
     assert(enabled() ~= true)
-    set(true)
+    click(motionWidget, "LeftButton")
     assert(enabled() == true)
-    set(false)
+    click(motionWidget, "LeftButton")
     assert(enabled() == false)
 else
     assert(not motionControl, "Native appearance animation switch leaked to a Classic client")
