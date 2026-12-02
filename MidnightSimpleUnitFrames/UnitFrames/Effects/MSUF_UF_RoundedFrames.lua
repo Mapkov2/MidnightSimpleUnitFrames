@@ -538,7 +538,12 @@ local function ApplyGroupRoundedIndicator(f, kind, enabled, shown, thickness, r,
     return true
   end
 
-  local parent = f.barGroup or f
+  local anchor = f.barGroup or f
+  local parent = anchor
+  if kind == "target" then
+    parent = f._msufGFTargetHighlightHost
+    if not parent then return false end
+  end
   if not edge then
     if not CanCreateRoundedRegion(edge) then return false end
     edge = PreparePixelLayoutLeaf((parent._msufHealthVisualRoot or parent):CreateTexture(nil, "OVERLAY", nil, kind == "target" and 7 or 6), true)
@@ -546,7 +551,7 @@ local function ApplyGroupRoundedIndicator(f, kind, enabled, shown, thickness, r,
     f[edgeKey] = edge
   end
   local size = state.thickness or 2
-  if not ApplyRoundedEdgeStack(f, parent, edge, parent, size, stackKey,
+  if not ApplyRoundedEdgeStack(f, parent, edge, anchor, size, stackKey,
       "_msufRGF_MaskedTextures", "OVERLAY", kind == "target" and 7 or 6) then
     return false
   end
@@ -575,7 +580,7 @@ local function PrepareCurrentGroupRoundedIndicators(f)
   local cfg = f and f.MSUFSpec and f.MSUFSpec.group
   if not cfg then return end
   local targetHandled = ApplyGroupRoundedIndicator(f, "target", cfg.targetIndicator == true,
-    f._msufGFTargetVisualShown == true, 2, cfg.targetR or 1, cfg.targetG or 1, cfg.targetB or 1, 1)
+    f._msufGFTargetVisualShown == true, cfg.targetIndicatorSize or 2, cfg.targetR or 1, cfg.targetG or 1, cfg.targetB or 1, 1)
   if targetHandled then HideGroupIndicatorSquareEdges(f.MSUFGFTargetEdges) end
 
   local focusSize = math.max(1, math.floor((tonumber(cfg.focusSize) or 2) + 0.5))

@@ -3591,6 +3591,7 @@ L["Switch to Party scope to edit this feature."] = "Переключитесь �
 L["TOOLTIP"] = "ПОДСКАЗКА"
 L["Tank, DPS, Healer"] = "Танк, ДПС, Целитель"
 L["Tank, Healer, DPS"] = "Танк, Целитель, ДПС"
+L["The frame outline can cover the target highlight. Set the target highlight layer to %d or higher."] = "Контур рамки может скрывать выделение цели. Установите для выделения слой %d или выше."
 L["Target Highlight"] = "Целевое выделение"
 L["Target highlight"] = "Целевое выделение"
 L["Test prediction bars"] = "Тестовые панели прогнозов"

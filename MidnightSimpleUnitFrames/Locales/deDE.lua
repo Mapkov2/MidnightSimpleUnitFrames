@@ -3717,6 +3717,7 @@ L["Switch to Party scope to edit this feature."] = "Wechseln Sie zum Gruppenbere
 L["TOOLTIP"] = "TOOLTIP"
 L["Tank, DPS, Healer"] = "Tank, DPS, Heiler"
 L["Tank, Healer, DPS"] = "Tank, Heiler, DPS"
+L["The frame outline can cover the target highlight. Set the target highlight layer to %d or higher."] = "Die Rahmenkontur kann das Ziel-Highlight verdecken. Stelle die Ebene des Ziel-Highlights auf %d oder höher."
 L["Target Highlight"] = "Ziel-Highlight"
 L["Target highlight"] = "Ziel-Highlight"
 L["Test prediction bars"] = "Testen Sie Vorhersagebalken"

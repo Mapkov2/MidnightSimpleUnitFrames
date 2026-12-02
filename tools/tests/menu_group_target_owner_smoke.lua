@@ -114,4 +114,75 @@ for _, query in ipairs({ "group targets", "gruppenziel", "target highlight" }) d
     Check(#TargetControls("gf_indicators") == 1, "search navigation duplicated the selected target switch")
 end
 Check(M.ALIASES.target == "uf_target", "group target search replaced the existing Target frame shortcut")
+local function HasOutlineWarning(toggle, layer)
+    local card = toggle:GetParent()
+    while card and not card._msuf2ControlCard do card = card:GetParent() end
+    Check(card ~= nil, "missing Target Highlight card")
+    local message = M.Format("The frame outline can cover the target highlight. Set the target highlight layer to %d or higher.", layer)
+    for _, region in ipairs({ card:GetRegions() }) do
+        if region:GetObjectType() == "FontString" and region:IsShown() and region:GetText() == message then return true end
+    end
+    return false
+end
+
+local function Reopen(scope)
+    core.GF.InvalidateCompiledSpecs(scope)
+    M.InvalidatePage("gf_indicators")
+    return Select(scope)
+end
+
+local party, raid = core.GF.GetConf("party"), core.GF.GetConf("raid")
+local db = M.EnsureDB()
+db.bars.barOutlineThickness, db.general.barOutlineColorA = 2, 1
+party.enabled, party.borderEnabled, party.targetIndicator, party.hlOverride = true, true, true, true
+party.barOutlineThickness, party.barOutlineColorA = 2, 1
+raid.enabled, raid.borderEnabled, raid.targetIndicator, raid.hlOverride = true, true, true, false
+local toggle = Reopen("party")
+Check(not HasOutlineWarning(toggle, 0), "the default target highlight should sit above an equal-layer normal outline")
+party.barOutlineLayer = 3
+toggle = Reopen("party")
+Check(HasOutlineWarning(toggle, 3), "an outline on a higher layer can cover the target highlight")
+party.targetIndicatorSize = 2.4
+toggle = Reopen("party")
+Check(HasOutlineWarning(toggle, 3), "the warning must use the runtime thickness of imported profiles")
+party.targetIndicatorSize = nil
+toggle:Click()
+Settle()
+Check(not HasOutlineWarning(toggle, 3), "turning off Target Highlight should clear the warning")
+toggle:Click()
+Settle()
+Check(HasOutlineWarning(toggle, 3), "turning on Target Highlight should restore the warning")
+
+local function TargetSlider(scope, key)
+    for _, widget in ipairs(M.cache.gf_indicators.searchWidgets) do
+        local spec = widget._msuf2ControlSchema
+        if spec and spec.kind == "slider" and spec.setting and M.ControlSchema.ResolvePath(spec) == "gf_" .. scope .. "." .. key then
+            return widget
+        end
+    end
+    error("missing target slider " .. key)
+end
+local FireScript = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))().FireScript
+local sizeSlider = TargetSlider("party", "targetIndicatorSize")
+local layerSlider = TargetSlider("party", "targetIndicatorLayer")
+Check(sizeSlider:GetValue() == 2 and layerSlider:GetValue() == 0, "old profiles need the default size and layer")
+Check(layerSlider._msuf2LayerShortcutButton, "target layer does not link to the Layer Overview")
+FireScript(sizeSlider, "OnValueChanged", 5)
+FireScript(layerSlider, "OnValueChanged", 3)
+Settle()
+Check(party.targetIndicatorSize == 5 and party.targetIndicatorLayer == 3, "target sliders did not write the party settings")
+Check(not raid.targetIndicatorSize and not raid.targetIndicatorLayer, "party target sliders changed another scope")
+Check(not HasOutlineWarning(toggle, 3), "moving the target highlight in front must immediately clear the warning")
+Check(M.GroupPage.CopyGroupSettings("party", "raid", { highlight = true }), "could not copy the target highlight settings")
+Check(raid.targetIndicatorSize == 5 and raid.targetIndicatorLayer == 3, "copied highlight lost the party values")
+party.targetIndicatorSize, party.targetIndicatorLayer = nil, nil
+Check(M.GroupPage.CopyGroupSettings("party", "raid", { highlight = true }), "could not copy defaults from a sparse group profile")
+Check(not raid.targetIndicatorSize and not raid.targetIndicatorLayer, "copying defaults did not clear the destination values")
+raid.hlOverride, raid.borderEnabled, raid.targetIndicator = false, true, true
+db.bars.barOutlineLayer = 4
+Check(HasOutlineWarning(Reopen("raid"), 4), "raid warning should use the inherited layer")
+raid.borderEnabled = false
+Check(not HasOutlineWarning(Reopen("raid"), 4), "disabled outline should not warn")
+raid.borderEnabled, db.general.barOutlineColorA = true, 0
+Check(not HasOutlineWarning(Reopen("raid"), 4), "transparent outline should not warn")
 print("menu_group_target_owner_smoke: " .. flavor .. " passed (" .. checks .. " checks)")

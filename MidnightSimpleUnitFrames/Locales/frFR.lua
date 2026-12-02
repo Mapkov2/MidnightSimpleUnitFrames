@@ -3962,6 +3962,7 @@ L["Switch to Party scope to edit this feature."] = "Basculez vers la portée Gro
 L["TOOLTIP"] = "INFOBULLE"
 L["Tank, DPS, Healer"] = "Tank, DPS, Soigneur"
 L["Tank, Healer, DPS"] = "Tank, Soigneur, DPS"
+L["The frame outline can cover the target highlight. Set the target highlight layer to %d or higher."] = "La bordure du cadre peut masquer la surbrillance de la cible. Réglez la couche de la surbrillance sur %d ou plus."
 L["Target Highlight"] = "Surbrillance de la cible"
 L["Target highlight"] = "Surbrillance de la cible"
 L["Test prediction bars"] = "Tester les barres de prédiction"

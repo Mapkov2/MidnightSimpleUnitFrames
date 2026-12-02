@@ -628,7 +628,11 @@ local function CopyGroupSettings(srcKind, dstKind, scopes)
             for key in pairs(policy.Defaults) do dstConf[key] = srcConf[key] end
         end
     end
-    if scopes.highlight then CopyGroupBarsGatedValues(srcConf, dstConf) end
+    if scopes.highlight then
+        dstConf.targetIndicatorSize = srcConf.targetIndicatorSize
+        dstConf.targetIndicatorLayer = srcConf.targetIndicatorLayer
+        CopyGroupBarsGatedValues(srcConf, dstConf)
+    end
     if scopes.health then
         -- Texture ownership as GF.ResolveBarTexture reads it: an explicit flag travels as is,
         -- a texture the source shows through Custom settings becomes explicit, and no flag

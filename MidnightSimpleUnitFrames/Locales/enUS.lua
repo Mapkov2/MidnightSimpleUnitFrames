@@ -2041,6 +2041,7 @@ L["Switch to Party scope to edit this feature."] = "Switch to Party scope to edi
 L["TOOLTIP"] = "TOOLTIP"
 L["Tank, DPS, Healer"] = "Tank, DPS, Healer"
 L["Tank, Healer, DPS"] = "Tank, Healer, DPS"
+L["The frame outline can cover the target highlight. Set the target highlight layer to %d or higher."] = "The frame outline can cover the target highlight. Set the target highlight layer to %d or higher."
 L["Target Highlight"] = "Target Highlight"
 L["Target highlight"] = "Target highlight"
 L["Test prediction bars"] = "Test prediction bars"

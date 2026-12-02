@@ -3532,6 +3532,7 @@ L["Switch to Party scope to edit this feature."] = "이 기능을 수정하려�
 L["TOOLTIP"] = "툴팁"
 L["Tank, DPS, Healer"] = "탱커, DPS, 힐러"
 L["Tank, Healer, DPS"] = "탱커, 힐러, DPS"
+L["The frame outline can cover the target highlight. Set the target highlight layer to %d or higher."] = "프레임 테두리가 대상 강조를 가릴 수 있습니다. 대상 강조 레이어를 %d 이상으로 설정하세요."
 L["Target Highlight"] = "타겟 하이라이트"
 L["Target highlight"] = "타겟 하이라이트"
 L["Test prediction bars"] = "예측 막대 테스트"

@@ -269,7 +269,7 @@ local function CollectGroupOutline(rows, name, label, sizeKey, enabledKey, defau
             id = "core.group." .. name .. "." .. scope, group = label, label = item.text, min = 1, max = limit,
             getWidth = function() return Num(scope, sizeKey, defaultSize) end,
             setWidth = function(value) return Set(scope, sizeKey, value, "visual") end,
-            widthEnabled = function() return Bool(scope, enabledKey, name == "focus") end,
+            widthEnabled = function() return Bool(scope, enabledKey, name ~= "border") end,
             getColor = colors and colors.getRGB,
             setColor = colors and function(r, g, b)
                 local _, _, _, a = colors.getRGB()
@@ -281,21 +281,47 @@ end
 
 M.RegisterOutlineOverviewProvider("core.group", function(rows)
     CollectGroupOutline(rows, "border", "Group Border", "groupBorderSize", "groupBorderEnabled", 1, 12)
+    CollectGroupOutline(rows, "target", "Target Highlight", "targetIndicatorSize", "targetIndicator", 2, 8)
     CollectGroupOutline(rows, "focus", "Focus Highlight", "hlFocusSize", "hlFocusEnabled", 2, 6)
 end)
 
 local function BuildIndicatorsSection(ctx, b)
-    local indicators = b:CollapsibleSection("indicators", "Frame Indicators", 710, true)
+    local indicators = b:CollapsibleSection("indicators", "Frame Indicators", 778, true)
     local leftX, leftW, rightX, rightW, innerW = Schema.Columns(indicators, ctx.width, 20, 16, 0.48)
     local highlightCard = W.ControlCard(indicators, "Target Highlight",
         "Shows a border around the current target in group frames. Aggro and dispel borders are controlled in Bars.",
-        leftX, -38, innerW, 92)
+        leftX, -38, innerW, 168)
+    local outlineWarning = T.Font(highlightCard, "GameFontHighlightSmall", "", T.colors.warning, "supporting")
+    outlineWarning:SetPoint("TOPLEFT", 16, -130)
+    outlineWarning:SetWidth(innerW - 32)
+    outlineWarning:SetJustifyH("LEFT")
+    outlineWarning:SetWordWrap(true)
+    outlineWarning:Hide()
+    local function RefreshOutlineWarning()
+        local scope = CurrentScope()
+        local enabled = Bool(scope, "targetIndicator", true) and Bool(scope, "enabled", false)
+        local border = enabled and GF().GetCompiledSpec(scope).border
+        local warn = border and border.enabled and border.a > 0 and not border.textureInside
+            and border.layer > MSUF.UF.Layers.ClampLayer(Val(scope, "targetIndicatorLayer"), 0)
+            and border.thickness >= max(1, min(8, floor(Num(scope, "targetIndicatorSize", 2) + 0.5)))
+        outlineWarning:SetShown(warn)
+        if warn then
+            T.SetTranslatedText(outlineWarning, M.Format(
+                "The frame outline can cover the target highlight. Set the target highlight layer to %d or higher.", border.layer))
+        end
+    end
     SharedColors(highlightCard, "group.target", "Target Highlight Color", "menu:group-target-highlight-color")
-    local targetToggle = Schema.Build(ctx, highlightCard, {
+    local targetControls = Schema.Build(ctx, highlightCard, {
         { "switch", "targetIndicator", true, { "Target Highlight", innerW - 62, -24, 0, "HIDDEN" },
             flagsAfter = { _msuf2GroupFrameGateAlwaysEnabled = true } },
-    }, ROW_OPTIONS).targetIndicator
-    local groupNumberCard = W.ControlCard(indicators, "Group Number", nil, leftX, -148, leftW, 320)
+        { "slider", "targetIndicatorSize", 2, { "Border Thickness", 1, 8, 1, leftW }, { 16, -72, leftW - 44, "CENTER" },
+            binding = "scopeValue", afterSet = RefreshOutlineWarning },
+        { "slider", "targetIndicatorLayer", 0, { "Layer", 0, 30, 1, rightW },
+            { rightX - leftX + 16, -72, rightW - 44, "CENTER" }, binding = "scopeValue", afterSet = RefreshOutlineWarning },
+    }, ROW_OPTIONS)
+    M.AttachOutlineOverview(targetControls.targetIndicatorSize, function() return "core.group.target." .. CurrentScope() end)
+    local targetSliders = { targetControls.targetIndicatorSize, targetControls.targetIndicatorLayer }
+    local groupNumberCard = W.ControlCard(indicators, "Group Number", nil, leftX, -216, leftW, 320)
     Schema.Colors(groupNumberCard, nil, {
         title = "Group Number Text Settings", historyLabel = "Group number text color",
         historySource = "menu:group-number-text-color", offsetX = -76,
@@ -324,7 +350,7 @@ local function BuildIndicatorsSection(ctx, b)
     local groupNumberScopeHint = W.Text(groupNumberCard, "", 16, -268, leftW - 32, T.colors.muted)
     if groupNumberScopeHint.SetWordWrap then groupNumberScopeHint:SetWordWrap(true) end
     local focusCard = W.ControlCard(indicators, "Focus Highlight", "Shows a colored border around your Focus target. " ..
-        "Priority: Dispel > Aggro > Target > Focus.", rightX, -148, rightW, 190)
+        "Priority: Dispel > Aggro > Target > Focus.", rightX, -216, rightW, 190)
     SharedColors(focusCard, "group.focus", "Focus Highlight Color", "menu:group-focus-highlight-color")
     local focusToggle = Schema.Build(ctx, focusCard, {
         { "switch", "hlFocusEnabled", true, { "Focus Highlight", rightW - 62, -24, 0, "HIDDEN" },
@@ -339,7 +365,7 @@ local function BuildIndicatorsSection(ctx, b)
     local focusColorHint = W.Text(focusCard, M.Format("Focus color is in %s.",
         M.NavPath("opt_colors", "Party & Raid Frames")), 16, -142, rightW - 32, T.colors.muted)
     if focusColorHint.SetWordWrap then focusColorHint:SetWordWrap(true) end
-    local groupBorderCard = W.ControlCard(indicators, "Group Border", nil, leftX, -486, leftW, 202)
+    local groupBorderCard = W.ControlCard(indicators, "Group Border", nil, leftX, -554, leftW, 202)
     SharedColors(groupBorderCard, "group.border", "Group Border Color", "menu:group-border-color")
     local groupBorder = Schema.Build(ctx, groupBorderCard, {
         { "switch", "groupBorderEnabled", false, { "Group Border", leftW - 62, -24, 0, "HIDDEN" },
@@ -365,8 +391,11 @@ local function BuildIndicatorsSection(ctx, b)
         groupNumberScopeHint:SetText(CurrentScope() == "party"
             and "Shows the raid subgroup number in a raid. Move it in Preview."
             or "Shows the raid subgroup number from the raid roster. Move it in Preview.")
-        local targetEnabled = Bool(CurrentScope(), "targetIndicator", true)
-        SetOptionEnabled(targetToggle, true)
+        local scope = CurrentScope()
+        local targetEnabled = Bool(scope, "targetIndicator", true)
+        SetOptionEnabled(targetControls.targetIndicator, true)
+        SetOptionsEnabled(targetSliders, targetEnabled)
+        RefreshOutlineWarning()
         local focusEnabled = Bool(CurrentScope(), "hlFocusEnabled", true)
         SetOptionsEnabled(focusControls, focusEnabled)
         SetOptionEnabled(focusToggle, true)

@@ -4145,6 +4145,7 @@ L["Switch to Party scope to edit this feature."] = "切换到小队范围以编�
 L["TOOLTIP"] = "工具提示"
 L["Tank, DPS, Healer"] = "坦克、DPS、治疗者"
 L["Tank, Healer, DPS"] = "坦克、治疗者、DPS"
+L["The frame outline can cover the target highlight. Set the target highlight layer to %d or higher."] = "框体轮廓可能会遮住目标高亮。请将目标高亮层级设为 %d 或更高。"
 L["Target Highlight"] = "目标高亮"
 L["Target highlight"] = "目标高亮"
 L["Test prediction bars"] = "测试预测条"

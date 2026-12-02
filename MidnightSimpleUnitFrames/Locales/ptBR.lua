@@ -3508,6 +3508,7 @@ L["Switch to Party scope to edit this feature."] = "Mude para o escopo Grupo par
 L["TOOLTIP"] = "DICA"
 L["Tank, DPS, Healer"] = "Tanque, DPS, Curador"
 L["Tank, Healer, DPS"] = "Tanque, Curador, DPS"
+L["The frame outline can cover the target highlight. Set the target highlight layer to %d or higher."] = "A borda do quadro pode ocultar o destaque do alvo. Defina a camada do destaque como %d ou mais."
 L["Target Highlight"] = "Destaque alvo"
 L["Target highlight"] = "Destaque alvo"
 L["Test prediction bars"] = "Testar barras de previsão"

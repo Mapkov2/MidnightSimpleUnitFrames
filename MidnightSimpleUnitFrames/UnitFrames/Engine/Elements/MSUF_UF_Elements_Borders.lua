@@ -1143,6 +1143,10 @@ end
 local function ApplyResolvedBorder(frame, cfg, source, level, thickness, r, g, b, a)
   r, g, b, a = r or 0, g or 0, b or 0, a or 1
   thickness = thickness or 1
+  -- At the same user layer, the target indicator sits between the normal and aggro outlines.
+  if frame._msufBorderRuntimeGroup and source == "aggro" and level == BORDER_LEVEL_NORMAL then
+    level = Layers.FRAME_BORDER_GROUP_HIGHLIGHT_OFFSET
+  end
   local layer = cfg and cfg.layer or 0
   local offset = BorderLevelOffset(frame, level or BORDER_LEVEL_DEFAULT, layer)
   local strata = cfg and cfg.strata or nil

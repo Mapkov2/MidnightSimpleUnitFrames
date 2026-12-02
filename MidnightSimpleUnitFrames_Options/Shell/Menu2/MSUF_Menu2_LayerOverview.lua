@@ -441,6 +441,7 @@ local function CornerEnabled(conf) return BoolValue(conf.ciEnabled, true) end
 local function OverlayEnabled(conf) return conf.dispelOverlayEnabled == true end
 --- Group rows read straight from the group profile: { kind, area, key, label, default, enabled(conf) }.
 local GROUP_PROFILE_ROWS = {
+    { "Layer", "Group Status", "targetIndicatorLayer", "Target Highlight", 0, function(conf) return conf.targetIndicator ~= false end },
     { "Layer", "Group Status", "groupNumberLayer", "Group Number", 7, function(conf) return conf.showGroupNumber == true end },
     { "Layer", "Group Frames", "detachedPowerBarFrameLevelOffset", "Detached Power Bar", 6,
         function(conf) return conf.powerBarEnabled == true and conf.powerBarDetached == true end },

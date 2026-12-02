@@ -7,6 +7,7 @@ local colors = { MAGE = { r = .1, g = .6, b = 1 }, WARRIOR = { r = .8, g = .5, b
 local classes = { target = "MAGE", raid1 = "MAGE", raid2 = "WARRIOR" }
 local classReads, threat = 0, 0
 local targetIsPlayer = true
+local selectedPartyTarget
 local physicalHeight, logicalHeight = 1440, 768
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     local env = h.env
@@ -17,8 +18,13 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     env.UnitExists = function(unit) return unit == "target" or rosterExists(unit) end
     local rosterGUID = env.UnitGUID
     env.UnitGUID = function(unit)
+        if unit == "target" and selectedPartyTarget then return rosterGUID(selectedPartyTarget) end
         if unit == "raid1" then return "Player-raid1-" .. classes.raid1 end
         return rosterGUID(unit)
+    end
+    local rosterConnected = env.UnitIsConnected
+    env.UnitIsConnected = function(unit)
+        return rosterConnected(unit == "target" and selectedPartyTarget or unit)
     end
     env.UnitIsPlayer = function(unit)
         if unit == "target" then return targetIsPlayer end
@@ -343,15 +349,50 @@ CheckOutlineAnchors(member, 2)
 CheckSecureChildGeometry(member)
 
 local party = GF.GetConf("party")
-party.enabled, party.hlOverride, party.barOutlineThickness = true, true, 1
+party.enabled, party.hlOverride, party.barOutlineThickness = true, true, 2
+party.targetIndicator, party.hlAggroEnabled, party.hlDispelEnabled = true, 1, true
 GF.InvalidateCompiledSpecs("party")
 h:SetRoster({ "player", "party1" })
 GF.RefreshHeaderLayout()
 h:Event("GROUP_ROSTER_UPDATE")
 h:RunTimers()
 local partyMember = assert(GF.FrameForUnit("party1"), "party member missing")
-CheckOutlineAnchors(partyMember, 1)
+CheckOutlineAnchors(partyMember, 2)
 CheckSecureChildGeometry(partyMember)
+selectedPartyTarget = "party1"
+h:Event("PLAYER_TARGET_CHANGED")
+local highlight = assert(partyMember.MSUFGFTargetEdges.top)
+local highlightHost = highlight:GetParent()
+assert(highlight:IsShown(), "selected party member did not show a target highlight")
+assert(highlightHost:GetFrameLevel() > partyMember.MSUFBorderOverlay:GetFrameLevel(),
+    "default target highlight must clear a two-pixel normal outline")
+assert(highlight:GetHeight() == 2, "unnamed old-profile target highlight must default to two pixels")
+local renderThreat = UF.elements.Borders.UpdateGroupThreat
+renderThreat(partyMember, "UNIT_THREAT_SITUATION_UPDATE", "party1", true)
+assert(partyMember._msufBorderVisualSource == "aggro" and partyMember.MSUFBorderOverlay:GetFrameLevel() > highlightHost:GetFrameLevel(),
+    "aggro must draw above the target highlight at the same layer")
+partyMember._msufA3DispelActive = true
+renderThreat(partyMember, "UNIT_THREAT_SITUATION_UPDATE", "party1", true)
+assert(partyMember._msufBorderVisualSource == "dispel" and partyMember.MSUFBorderOverlay:GetFrameLevel() > highlightHost:GetFrameLevel(),
+    "dispel must draw above the target highlight at the same layer")
+partyMember._msufA3DispelActive = nil
+renderThreat(partyMember, "UNIT_THREAT_SITUATION_UPDATE", "party1", false)
+assert(partyMember.MSUFBorderOverlay:GetFrameLevel() < highlightHost:GetFrameLevel(), "normal outline did not return below target")
+party.targetIndicatorSize, party.targetIndicatorLayer = 5, 4
+GF.InvalidateCompiledSpecs("party")
+GF.RefreshVisuals("party", GF.DIRTY_VISUAL)
+h:RunTimers()
+assert(highlight:IsShown() and highlight:GetHeight() == 5, "saved target thickness did not update the selected member")
+assert(highlightHost:GetFrameLevel() == UF.Layers.FrameElementLevel(partyMember, 4, 0, UF.Layers.GROUP_TARGET_HIGHLIGHT_DETAIL),
+    "saved target layer did not update the selected member")
+renderThreat(partyMember, "UNIT_THREAT_SITUATION_UPDATE", "party1", true)
+assert(partyMember.MSUFBorderOverlay:GetFrameLevel() < highlightHost:GetFrameLevel(),
+    "an explicitly higher target layer must win over the lower aggro layer")
+renderThreat(partyMember, "UNIT_THREAT_SITUATION_UPDATE", "party1", false)
+selectedPartyTarget = "none"
+h:Event("PLAYER_TARGET_CHANGED")
+selectedPartyTarget = nil
+assert(not highlight:IsShown(), "clearing the target left the highlight visible")
 if h.core.Client.IsRetail then
     local host = h.env.CreateFrame("Frame", nil, h.env.UIParent)
     local scene = GF.NewPreviewScene(host)
@@ -360,6 +401,12 @@ if h.core.Client.IsRetail then
         local cell = scene:Group(kind)
         cell:Show(1, { immediate = true })
         local sample = assert(cell:Frames()[1])
+        local sampleHighlight = assert(sample.MSUFGFTargetEdges.top)
+        local sampleLayer = kind == "party" and 4 or 0
+        local sampleSize = kind == "party" and 5 or 2
+        assert(sampleHighlight:IsShown() and sampleHighlight:GetHeight() == sampleSize, "preview target highlight thickness mismatch")
+        assert(sampleHighlight:GetParent():GetFrameLevel() == UF.Layers.FrameElementLevel(sample, sampleLayer, 0,
+            UF.Layers.GROUP_TARGET_HIGHLIGHT_DETAIL), "preview target highlight layer mismatch")
         local first = 1595.49990177
         local scale = 1.64 * 768 / 1440
         local zoom = 1
@@ -416,6 +463,9 @@ if h.core.Client.IsRetail then
     assert(ShowShape(true) == shaped, "shape preview was not reused")
     assert(shaped._msufRGF_MaskedTextures and shaped._msufRUFModernBorderSuppressed == true,
         "slanted preview did not adopt the shape")
+    local slantedHighlight = assert(shaped._msufRGFTargetEdge, "slanted preview lost target highlight")
+    assert(slantedHighlight:IsShown() and shaped._msufRGFTargetEdgeStack._msufCount == 5, "slanted highlight thickness mismatch")
+    assert(slantedHighlight:GetParent() == shaped._msufGFTargetHighlightHost, "slanted highlight bypassed the configured layer")
     shapeCell:Hide()
     assert(shaped._msufGFPreviewPooled == true, "hidden shape preview was not pooled")
     assert(ShowShape(false) == shaped, "pooled shape preview was not reacquired")

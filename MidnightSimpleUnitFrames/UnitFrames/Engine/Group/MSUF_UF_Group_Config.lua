@@ -829,6 +829,8 @@ local function CompileGroupVisuals(kind, conf)
     healthFadeAlpha = Clamp01(conf.healthFadeAlpha, 0.45),
     hoverHighlightSize = Num(hoverSize, 1),
     targetIndicator = conf.targetIndicator ~= false,
+    targetIndicatorSize = math.max(1, math.min(8, floor(Num(conf.targetIndicatorSize, 2) + 0.5))),
+    targetIndicatorLayer = Layer(conf.targetIndicatorLayer, 0),
     focusIndicator = conf.hlFocusEnabled ~= false,
     focusSize = Num(conf.hlFocusSize, 2),
     focusOffset = Num(conf.hlFocusOffset, 0),
