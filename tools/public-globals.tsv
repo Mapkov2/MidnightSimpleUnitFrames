@@ -43,6 +43,7 @@ MSUF2.CancelHistoryTransaction	nsfield	MidnightSimpleUnitFrames_Options/Shell/Me
 MSUF2.ColorsSetPainterCategory	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua:2175	MSUF_Suite_Options:Pages/HUD.lua:24	1	1	suite	static	
 MSUF2.CommitHistoryTransaction	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:1160	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:187	1	1	suite	all	Suite Menu2 reader
 MSUF2.ControlMeta	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlCatalog.lua:996	MSUF_Suite_Options:Menu/Bridge.lua:533	1	1	suite	all	Suite Menu2 reader
+MSUF2.CreateLayerShortcut	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Widgets_Controls.lua:1003	MSUF_Suite:Core/HostBridgeLayer.lua:17	1	1	suite	all	Suite Menu2 layer bridge
 MSUF2.CreateMenuPopupPanel	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua:1174	MSUF_Suite_Options:Menu/SectionActions.lua:98	1	1	suite	all	Suite Menu2 reader
 MSUF2.GetControlLabel	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:86	MSUF_Suite:Core/HostBridgeMenu.lua:215	1	1	suite	all	Suite Menu2 reader
 MSUF2.GetControlSearchMeta	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:90	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
@@ -103,6 +104,7 @@ MSUF2.SetSectionPopupGetter	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2
 MSUF2.SetSectionRefreshState	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:149	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
 MSUF2.SetSectionWidth	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:115	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
 MSUF2.ShouldExpandFixedPreview	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Widgets_PreviewDock.lua:235	MSUF_Suite_Options:Pages/NameplatesPreviewLayout.lua:81	1	1	suite	all	Suite Menu2 reader
+MSUF2.ShowLayerOverview	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_LayerOverview.lua:1597	MSUF_Suite:Core/HostBridgeLayer.lua:17	1	1	suite	all	Suite Menu2 layer bridge
 MSUF2.ShowPageResetConfirm	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_Reset.lua:746	MSUF_Suite:Core/HostBridge.lua:367	1	1	suite	all	Suite Menu2 reader
 MSUF2.ShowStatusFeedback	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua:1641	MSUF_Suite_Options:Menu/Bridge.lua:438	1	1	suite	static	Suite Menu2 reader
 MSUF2.SkipHistoryCheckpoint	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:57	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader

@@ -445,9 +445,7 @@ function MSUF.MSUF_ExportPublic(name, value, publishGlobal)
     if key then
         MSUF.Public[key] = value
         MSUF.PublicGlobals[name] = value
-    end
-    if publishGlobal ~= false and type(name) == "string" and name ~= "" then
-        if GlobalExports[name] then
+        if publishGlobal ~= false and GlobalExports[name] then
             _G[name] = value
             MSUF.Compat.LegacyGlobals[name] = true
         end

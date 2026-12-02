@@ -197,7 +197,7 @@
           1665
         ]
       ],
-      "source_sha256": "4bedef5d61ed48986725882484c13b75fa3292cc52765d7591b3b29bef6902fa",
+      "source_sha256": "e3305ce330197b7d1d8345a39e0d87bfc19d9fbaed942b4170537f63410aea46",
       "adapter_exclusions": [
         {
           "name": "HideMeterText",
@@ -283,7 +283,7 @@
           "reason": "sample metadata / shared provider / editor chrome"
         }
       ],
-      "review_note": "2026-11-17: independently reviewed disabled layer-chip navigation to exact owning controls; no duplicate preview painter added."
+      "review_note": "2026-11-17: independently reviewed disabled layer-chip navigation to exact owning controls; no duplicate preview painter added. 2026-12-02: Mana text joins the handle list and follows its bar visibility. RenderAlternativeMana still paints the sample."
     },
     {
       "file": "Preview/MSUF_Menu2_GroupPreview_Render.lua",
@@ -550,7 +550,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Castbar.lua",
-          "source_sha256": "20f95b9780513ba61e933f96be8bc72022e268f9647a61c4cdfb91cb756ce2fa"
+          "source_sha256": "8001f1af113395fbe5370e34ba47682a316d302c2365aff78bf56d51079447b2",
+          "review_note": "2026-12-02: Preview placement uses the shared Castbars.Anchors and pixel sizing providers. The pooling adapter positions the host sample."
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View.lua",
@@ -578,16 +579,18 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_UnitScene.lua",
-          "source_sha256": "199c9db6c43457d346f1e0b986945234f7d0a1585d8acfbcced36bcf5cd1e061",
-          "review_note": "2026-11-17: independently reviewed PvP elapsed input and timer layer region; existing runtime painter retained."
+          "source_sha256": "5c0e761be53429049c1154804071f36fb7ded2ea2a7d6d9f63b9f4120c983309",
+          "review_note": "2026-11-17: independently reviewed PvP elapsed input and timer layer region; existing runtime painter retained. 2026-12-02: StepHealth paints the scene health through the runtime Health element, and the health region list includes loss and gain layers."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Preview_Samples.lua",
-          "source_sha256": "0dd3fe0f90a1f109942917ad99e7566b8871d1bcb8aea92bc50eaa587ed10c0c"
+          "source_sha256": "bdd019fe60d83294359cd8ca9bfdc7b769a0ffbefab787753794b6e158c6d825",
+          "review_note": "2026-12-02: The runtime sample routes stepped health and chunked power into its existing shared group painters. The duplicate class helper is consolidated."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_MockAuraPainter.lua",
-          "source_sha256": "51202c8cd6c6f4aa64272d3b9cb536772461c00ce1a8829701f6d9f03b2972cd"
+          "source_sha256": "c92c2fa062931010006bd83fab153771f06ed9dfe0f95fd3835de96d40912bda",
+          "review_note": "2026-12-02: The owned aura painter advances sample expiry and icon reflow in its existing preview animation."
         },
         {
           "file": "MSUF_Menu2_PreviewContracts.lua",
@@ -595,7 +598,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Layout.lua",
-          "source_sha256": "a46cda2a14fecc52efd19d3140d9deff3d09a630b06f577536f0fbf26b75c8ad"
+          "source_sha256": "1c30ccb0daba28fa308c5c56116d08712cd60c1cc905c0794ad65909f065c187",
+          "review_note": "2026-12-02: Castbar preview geometry reads the outline origin from the shared pool, preserving its fallback offsets."
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Presentation.lua",
@@ -698,7 +702,7 @@
           1934
         ]
       ],
-      "source_sha256": "e2d06b7e7e1748680923c29350eb57334627cd9fe6e9296f48751200051fc477",
+      "source_sha256": "465be3b20691606c21f7b4df2d29466c54931e4ea90a33e30b030ec2e8c26652",
       "adapter_exclusions": [
         {
           "name": "CreateRoundedTexturePreview",
@@ -722,14 +726,16 @@
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Shapes.lua",
-          "source_sha256": "f0cf0f640bb1b38798e4c99b2e831c4e06813373fa54e69998f051734d37c26b"
+          "source_sha256": "80530f6beda364951ff48d69f999d14fad845b075638f3534bc72a8b9c1d8035",
+          "review_note": "2026-12-02: The outline section builds controls and refreshes the normal preview through its existing adapter."
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Highlights.lua",
-          "source_sha256": "04bb3705bf43586fbb48b3f24098703a8d77747f83c1e13293a6323fcf6e84f4"
+          "source_sha256": "f4ed74eb25e722a8fd1a9acc578bee270387cb1e91be3a9ee721e91451f93c9f",
+          "review_note": "2026-12-02: The highlight controls configure the existing target, boss and unit highlight preview owners."
         }
       ],
-      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-24: the shape sample still uses NewRuntimeUnitSurface; counts unchanged."
+      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-24: the shape sample still uses NewRuntimeUnitSurface; counts unchanged. 2026-12-02: The bar-outline interior setting is routed through the existing control map."
     },
     {
       "file": "Pages/MSUF_Menu2_AdvancedColors.lua",
@@ -784,7 +790,8 @@
         },
         {
           "file": "Pages/MSUF_Menu2_AdvancedColors_Frames.lua",
-          "source_sha256": "3f10c21df1f686718dfbb95ad999d75943cf22c0d98a6ab6adb7c34086fbc4cc"
+          "source_sha256": "3b0620ceaeadae6aaac8b7b088c069b7a99a9d28e04c14c9941ece04f844e327",
+          "review_note": "2026-12-02: Health effect color descriptors route to the existing general color fields and runtime owners."
         },
         {
           "file": "Pages/MSUF_Menu2_AdvancedColors_Host.lua",
@@ -846,7 +853,7 @@
           1115
         ]
       ],
-      "source_sha256": "743fb4cc9880cfc2e6f3a6ec46913aae4496e5c4d27b16afe4c6bad08e7f2e75",
+      "source_sha256": "85d77d6e0a36bd59bfee8299343d92a4dc7721bb39ad0140da3232c2d7523d75",
       "adapter_exclusions": [
         {
           "name": "PainterBuild.ResourcesStrip",
@@ -856,7 +863,7 @@
         }
       ],
       "declaration_exclusions": [],
-      "review_note": " 2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained."
+      "review_note": "2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained. 2026-12-02: Focus changes request the existing unit scene. Temporary apply suppression prevents a second refresh on the same focus."
     },
     {
       "file": "MSUF_Menu2_Dropdowns.lua",
@@ -887,7 +894,7 @@
           800
         ]
       ],
-      "source_sha256": "3b1127aaf297c40b669dc479a528eaeed204e6855e1b0879336e642bf91fe4fb",
+      "source_sha256": "97b1d3c5872eac8bb8cf53a23748e1056d5281d7a4c403470592a36f9bea9e57",
       "adapter_exclusions": [
         {
           "name": "AddDropdownBarPreviewLane",
@@ -909,7 +916,7 @@
         }
       ],
       "declaration_exclusions": [],
-      "review_note": "2026-11-24: bar preview lanes still use NewRuntimeUnitSurface; counts unchanged."
+      "review_note": "2026-11-24: bar preview lanes still use NewRuntimeUnitSurface; counts unchanged. 2026-12-02: The dropdown manages tooltip anchoring and lifetime of row-provided samples. The row painter supplies health animations."
     }
   ],
   "before_physical": 2303,

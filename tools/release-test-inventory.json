@@ -180,6 +180,17 @@
       ]
     },
     {
+      "test": "tools/tests/stutter_monitor_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/group_combat_roster_layout_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -317,6 +328,17 @@
       ]
     },
     {
+      "test": "tools/tests/classpower_altmana_text_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/dashboard_setup_resize_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -413,6 +435,17 @@
       "phase": "runtime",
       "arguments": [
         "{root}"
+      ]
+    },
+    {
+      "test": "tools/tests/editmode_overlap_picker_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
       ]
     },
     {
@@ -884,6 +917,10 @@
     },
     {
       "test": "tools/tests/auras3_identity_alpha_world_smoke.lua",
+      "phase": "runtime"
+    },
+    {
+      "test": "tools/tests/auras3_unit_presence_smoke.lua",
       "phase": "runtime"
     },
     {
@@ -1493,6 +1530,14 @@
     {
       "test": "tools/tests/castbar_gcd_spell_attribution.lua",
       "phase": "runtime"
+    },
+    {
+      "test": "tools/tests/aura_physical_grid_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
     },
     {
       "test": "tools/tests/preview_aura_geometry_smoke.lua",
@@ -2570,6 +2615,17 @@
       ]
     },
     {
+      "test": "tools/tests/bars_group_preview_position_smoke.lua",
+      "phase": "group preview",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/menu_preview_close_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -2752,6 +2808,70 @@
     },
     {
       "test": "tools/tests/search_status_findability_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "deDE"
+      ]
+    },
+    {
+      "test": "tools/tests/search_recent_history_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "enUS"
+      ]
+    },
+    {
+      "test": "tools/tests/search_recent_history_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "deDE"
+      ]
+    },
+    {
+      "test": "tools/tests/search_query_meaning_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "enUS"
+      ]
+    },
+    {
+      "test": "tools/tests/search_query_meaning_smoke.lua",
       "phase": "menu",
       "clients": [
         "Mainline",
@@ -3101,6 +3221,28 @@
       ]
     },
     {
+      "test": "tools/tests/preview_selection_bar_contract_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/layer_shortcut_contract_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/preview_layers_status_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -3231,6 +3373,39 @@
       ]
     },
     {
+      "test": "tools/tests/group_health_background_edge_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/health_change_effects_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/health_change_menu_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/health_background_fill_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -3300,6 +3475,17 @@
       ]
     },
     {
+      "test": "tools/tests/profile_castbar_layout_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/profile_decompression_smoke.lua",
       "phase": "profiles",
       "clients": [
@@ -3312,6 +3498,17 @@
     },
     {
       "test": "tools/tests/castbar_artwork_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/castbar_spell_text_layout_smoke.lua",
       "phase": "runtime",
       "clients": [
         "Mainline",

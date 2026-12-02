@@ -130,6 +130,20 @@ try {
     foreach ($entry in $workers) { $entry.Job | Remove-Job -Force }
     Remove-Item -LiteralPath $queue -Force
 }
+if (Get-Command Start-ThreadJob -ErrorAction SilentlyContinue) {
+    $shared = [Collections.Concurrent.ConcurrentQueue[int]]::new()
+    foreach ($i in 0..2) { $shared.Enqueue($i) }
+    $workers = @()
+    try {
+        $workers += (Start-ContractWorker 'atomic-a' $runs '' 0 $shared)
+        $workers += (Start-ContractWorker 'atomic-b' $runs '' 0 $shared)
+        $jobs = @($workers | ForEach-Object { $_.Job })
+        $items = @($jobs | Wait-Job | Receive-Job | ForEach-Object { $_.Receipts } | Sort-Object Id)
+        if (($items.Id -join ',') -ne '0,1,2' -or -not $items[0].Ok -or $items[1].Ok -or $items[2].Code -ne 3) {
+            throw 'atomic queue lost an independent run or its failure receipt'
+        }
+    } finally { foreach ($entry in $workers) { $entry.Job | Remove-Job -Force } }
+}
 '''
 with tempfile.TemporaryDirectory() as tmp:
     probe = Path(tmp) / 'worker-probe.ps1'
@@ -143,7 +157,10 @@ print('PASS bounded contract worker preserves all runs and rejects incomplete/fa
 # all freshness work must remain between the clock start and this check.
 runner = (root / 'tools/release-check.ps1').read_text(encoding='utf-8-sig')
 assert runner.index('$wall = [Diagnostics.Stopwatch]::StartNew()') < runner.index('Initialize-CheckTools')
-assert runner.index("Contract 'final freshness'") < runner.index('FAIL complete time budget:')
+final_start = runner.index('    Invoke-FinalChecks $finalChecks')
+assert runner.index("Args = @('tools/menu_schema_coverage.py', '--check')") < final_start
+assert runner.rindex("Args = @('tools/menu_schema_coverage.py', '--check-receipt')") < final_start
+assert final_start < runner.index('FAIL complete time budget:')
 script = r'''param($runner)
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($runner, [ref]$null, [ref]$null)
 $guard = $ast.Find({ param($node)
@@ -151,15 +168,15 @@ $guard = $ast.Find({ param($node)
     $node.Extent.Text -match 'FAIL complete time budget:'
 }, $true)
 if (-not $guard) { throw 'Complete elapsed-time guard missing' }
-foreach ($seconds in @(299.999, 300, 300.001)) {
+foreach ($seconds in @(299.999, 300, 300.001, 315, 329.999, 330, 330.001)) {
     $failed, $Reproducible = 0, $false
     $wall = @{ Elapsed = @{ TotalSeconds = $seconds } }
     Invoke-Expression $guard.Extent.Text | Out-Null
-    if ($failed -ne [int]($seconds -ge 300)) { throw "Complete elapsed boundary accepted $seconds" }
+    if ($failed -ne [int]($seconds -ge 330)) { throw "Complete elapsed boundary accepted $seconds" }
 }
 '''
 with tempfile.TemporaryDirectory(prefix='release-elapsed-') as directory:
     probe = Path(directory) / 'probe.ps1'
     probe.write_text(script, encoding='utf-8')
     run_powershell(['-NoProfile', '-File', str(probe), str(root / 'tools/release-check.ps1')], check=True)
-print('PASS complete elapsed budget includes preparation and fails at 300 seconds')
+print('PASS complete elapsed budget includes preparation, accepts 300 through 329.999 seconds and fails at 330 seconds')

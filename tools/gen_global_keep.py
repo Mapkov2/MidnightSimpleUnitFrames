@@ -187,6 +187,10 @@ def consumer_contract(path):
         if (not isinstance(values, list) or values != sorted(set(values))
                 or any(not isinstance(name, str) or not re.fullmatch(ledger.NAME, name) for name in values)):
             raise ValueError("invalid Suite consumer " + key)
+    fields = contract.get("namespaceFields", {})
+    if not isinstance(fields, dict) or any("." not in name or name.split(".", 1)[0] not in contract["names"]
+                                           or not isinstance(reader, str) or not reader for name, reader in fields.items()):
+        raise ValueError("invalid Suite namespace field readers")
     return contract
 
 
@@ -246,6 +250,10 @@ def keep_inventory(root=ROOT, contract_path=None):
         keep(row["name"], "reviewed " + ",".join(row["evidence"]))
 
     contract = consumer_contract(contract_path or root / "tools/global_keep_consumers.json")
+    fields = {row["name"]: row for row in rows if row["kind"] == "nsfield"}
+    for name, reader in contract.get("namespaceFields", {}).items():
+        if name not in fields or reader not in fields[name]["consumers"] or "suite" not in fields[name]["evidence"]:
+            raise ValueError("unreviewed Suite namespace reader: " + name)
     for name in contract["names"]:
         if name in exports:
             keep(name, "Suite reader")

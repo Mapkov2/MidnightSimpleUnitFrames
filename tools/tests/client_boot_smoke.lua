@@ -90,5 +90,9 @@ Check(#stale == 0, flavor .. ": tools/client-boot-globals.tsv lists " .. #stale
     .. " global(s) nothing reads at load any more; drop the row or narrow its Flavors:\n    "
     .. table.concat(stale, "\n    "))
 
+if flavor == "Mainline" then
+    assert(loadfile(root .. "/tools/tests/runtime_media_fixture.lua"))().CheckRegistrations(root)
+end
+
 print(string.format("client_boot_smoke: ok (%s, %d core + %d Options Lua files, 0 chunk failures, %d reviewed unknown globals)",
     flavor, #world.corePaths, #world.optionsPaths, #world:UnknownGlobals()))

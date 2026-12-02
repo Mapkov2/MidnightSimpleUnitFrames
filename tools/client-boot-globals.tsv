@@ -65,6 +65,7 @@ GetRaidRosterInfo	*	api	Blizzard client API the harness does not model
 GetRaidTargetIndex	*	api	Blizzard client API the harness does not model
 GetReadyCheckStatus	*	api	Blizzard client API the harness does not model
 GetRuneCooldown	*	api	Blizzard client API the harness does not model
+GetScreenHeight	*	api	Blizzard logical screen height used with GetRect to scale the selection border
 GetShapeshiftForm	*	api	Blizzard client API the harness does not model
 GetShapeshiftFormID	*	api	Blizzard client API the harness does not model
 GetShapeshiftFormInfo	*	api	Blizzard client API the harness does not model

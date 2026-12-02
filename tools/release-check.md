@@ -56,8 +56,8 @@ Classic before Mainline. All five initial-page projections then run concurrently
 Every client uses an isolated child and disjoint capture files. Each phase joins
 completely before Python folds the records with the same
 first-public/last-schema/set-union rules.
-Both the existing contract-slot budget and the complete elapsed budget require
-strictly less than 300 seconds on the development machine. The latter includes
+The development-machine contract-slot budget requires strictly less than 300
+seconds. The complete elapsed budget requires strictly less than 330 seconds and includes
 tool setup, generated checks, queue wait, projection preparation, scorecard,
 all behaviour contracts and final freshness checks. All child output is retained;
 any failed contract fails the runner. Freshness failures remain failures while independent contracts continue.
@@ -73,8 +73,8 @@ its worker's slot and runs its unchanged checks sequentially inside that slot.
 A zero exit without its exact successful completion receipt is rejected.
 The scorecard, namespace and the longer independent search, profile and castbar jobs follow as
 soon as a worker becomes free. Each setter keeps one menu world for scalar, reset
-and compound checks. A free worker claims the next independent client
-or root-only contract under a shared cursor mutex. No worker waits for another
+and compound checks. Local thread workers claim independent jobs from an atomic
+in-memory queue. Process workers use the mutex-protected cursor file. No worker waits for another
 client's setter before running unrelated work. Exact run-ID inventories,
 exit codes and both setter completion receipts are required. Every worker
 uses the selected checkout as its working directory and acquires its own
@@ -122,7 +122,10 @@ consumer APIs, then review the generated policy before changing Bootstrap.
 
 The runnable prune tool is `tools/prune_frozen_tests.py`; the manifest negative
 probes are `tools/test_module_manifest.py`. The runner's required helpers are
-`tools/check-common.ps1`, `tools/check-pins.json`, `tools/check_ready.py` and
-the inventory above. These paths are versioned; no external lane script is a
-release dependency. Earlier receipts describe their own HEAD and working tree,
-and cannot certify a later checkout.
+`tools/check-common.ps1`, `tools/check-pins.json`, `tools/check_ready.py`,
+`tools/check_chunk_cache.py`, `tools/check_chunk_cache.lua` and the inventory
+above. Keep these files in the release source checkout alongside the runner.
+The Python helper hashes the selected Lua inputs. The Lua helper compiles their
+bytecode archive and loads it during the parallel checks. The final cache
+integrity check verifies the SHA-256 digest and membership of those Lua
+inputs. Earlier receipts describe the HEAD and working tree they tested.

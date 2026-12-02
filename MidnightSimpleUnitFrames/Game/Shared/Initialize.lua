@@ -220,6 +220,8 @@ function Client.SupportsClassResource(resource)
 end
 local classResourceSettings = {
     ["bars.showChargedComboPoints"] = "CHARGED",
+    ["bars.chargedComboPointBgMode"] = "CHARGED",
+    ["bars.chargedComboPointBgAlpha"] = "CHARGED",
     ["bars.runeShowTime"] = "RUNES",
     ["bars.showSweepingStrikes"] = "SWEEPING_STRIKES",
     ["bars.showEleMaelstrom"] = "MAELSTROM_POWER",

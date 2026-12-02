@@ -79,13 +79,13 @@ def source_hash(root, include_indexes=True):
     for path in (root / 'tools').rglob('*.lua'):
         helpers.setdefault(path.name, []).append(path)
     pending = list(paths)
-    seen = set()
+    contents = {}
     while pending:
         path = pending.pop()
-        if path in seen:
+        if path in contents:
             continue
-        seen.add(path)
         text = read(path)
+        contents[path] = text
         names = lua_references(text)
         names += [name + '.lua' for name in re.findall(r'require\(["\']([\w_]+)["\']\)', text)]
         for name in names:
@@ -97,7 +97,7 @@ def source_hash(root, include_indexes=True):
     for path in sorted(paths, key=lambda item: item.relative_to(root).as_posix()):
         if not include_indexes and path.as_posix().endswith(tuple(INDEXES)):
             continue
-        digest.update(path.relative_to(root).as_posix().encode() + b"\0" + read(path).encode() + b"\0")
+        digest.update(path.relative_to(root).as_posix().encode() + b"\0" + contents[path].encode() + b"\0")
     return digest.hexdigest().upper()
 
 
@@ -224,6 +224,11 @@ def make_receipt(evidence, root):
     proven, total, issues = audit(evidence, root)
     if issues:
         raise ValueError("cannot receipt invalid schema projection: " + "; ".join(issues[:8]))
+    return receipt_from_audit(evidence, root)
+
+
+def receipt_from_audit(evidence, root):
+    """Summarize the same in-memory declaration graph that just passed audit."""
     clients = {}
     for flavor, client in evidence["clients"].items():
         count = sum(profile_control(row) for row in client["controls"])
@@ -394,14 +399,17 @@ def main():
     path = ROOT / "tools/menu_schema_coverage.json"
     evidence = json.loads(read(path)) if path.exists() and not args.write else {}
     regenerate = args.write
+    checked = None
     if args.ensure:
         try:
-            regenerate = bool(audit(evidence, ROOT)[2])
+            checked = audit(evidence, ROOT)
+            regenerate = bool(checked[2])
         except (ValueError, KeyError, OSError):
             regenerate = True
     if regenerate:
         evidence = generate(ROOT, args.lua, refresh_indexes=args.refresh_indexes)
-    proven, total, issues = audit(evidence, ROOT)
+        checked = None
+    proven, total, issues = checked if checked is not None else audit(evidence, ROOT)
     if regenerate:
         path.write_bytes((json.dumps(evidence, ensure_ascii=False, indent=2) + "\n").replace("\n", "\r\n").encode())
         counts = {flavor: len(client["initialControlIds"]) for flavor, client in evidence["clients"].items()}
@@ -409,10 +417,10 @@ def main():
     if not issues and args.ensure:
         committed = ROOT / RECEIPT
         receipt = json.loads(read(committed)) if committed.exists() else {}
-        if receipt != make_receipt(evidence, ROOT):
+        if receipt != receipt_from_audit(evidence, ROOT):
             issues.append("committed coverage receipt differs from the full projection")
     if not issues and (args.write or args.write_receipt):
-        receipt = make_receipt(evidence, ROOT)
+        receipt = receipt_from_audit(evidence, ROOT)
         (ROOT / RECEIPT).write_bytes((json.dumps(receipt, indent=2, sort_keys=True) + "\n").replace("\n", "\r\n").encode())
     for issue in issues:
         print(issue)

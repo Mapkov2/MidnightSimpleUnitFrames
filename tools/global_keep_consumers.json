@@ -60,5 +60,9 @@
     "MSUFSuiteBar",
     "MSUF_Suite_",
     "MSUF_Suite_Locale_"
-  ]
+  ],
+  "namespaceFields": {
+    "MSUF2.CreateLayerShortcut": "MSUF_Suite:Core/HostBridgeLayer.lua:17",
+    "MSUF2.ShowLayerOverview": "MSUF_Suite:Core/HostBridgeLayer.lua:17"
+  }
 }

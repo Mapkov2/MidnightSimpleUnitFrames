@@ -221,8 +221,7 @@ end
 UF.Clamp01 = Clamp01
 
 local function NumberWithFallback(value, fallback)
-  value = tonumber(value)
-  return value == nil and fallback or value
+  return tonumber(value) or fallback or nil
 end
 UF.NumberWithFallback = NumberWithFallback
 
