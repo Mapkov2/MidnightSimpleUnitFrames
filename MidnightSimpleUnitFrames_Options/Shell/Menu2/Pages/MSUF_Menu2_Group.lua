@@ -365,7 +365,8 @@ local GF_COPY_CATEGORIES = {
     { key = "general", label = "Basics", keys = WL [[showPlayer showSolo clickCastEnabled width height spacing growth
             groupFilter sortMode sortByRole roleOrder playerFirstInRole sortRolesAcrossRaid sortAlphabeticalWithinRole
             sortClassPriority classOrder unitsPerColumn maxColumns maxFrames autoTanks preserveRaidGroups reverseFill
-            smoothFill chunkedFill frameBarShape slantedBarDirection hideInClientScene hideInHousing
+            smoothFill chunkedFill emberFill healFlash healthLossStyle healthGainStyle healthEdgeStyle
+            frameBarShape slantedBarDirection hideInClientScene hideInHousing
             hideOfflineEnabled hideOfflineInCombat hideOfflineDelay frameScaleEnabled frameScaleMode frameScaleManual
             scaleAt10 scaleAt20 scaleAt25 scaleOver25 layoutTiersEnabled excludeHiddenGroups collapseEmptyGroups
             hideMythicGroupsFiveToEight centerSolo tier10Width tier10Height tier10Position tier10X tier10Y
@@ -394,7 +395,7 @@ local GF_COPY_CATEGORIES = {
             powerTextLeftHidePercentSymbol powerTextCenterHidePercentSymbol powerTextRightHidePercentSymbol
             powerTextDelimiter powerFullValueShort powerFontSize powerOffsetX powerOffsetY powerTextLayer powerSmoothFill powerChunkedFill
             powerShowTank powerShowHealer powerShowDamager powerBarDetached powerBarBorderEnabled
-            powerBarBorderThickness embedPowerBarIntoHealth barOutlineTexture barOutlineClassColor fadeInOnShow oocFadeEnabled oocFadeAlpha
+            powerBarBorderThickness embedPowerBarIntoHealth barOutlineTexture barOutlineClassColor barOutlineInside fadeInOnShow oocFadeEnabled oocFadeAlpha
             healthFadeEnabled healthFadeThreshold healthFadeAlpha deadBgEnabled deadBgOffline deadBgR deadBgG deadBgB
             deadBgA powerTextLeftFontSize powerTextCenterFontSize powerTextRightFontSize powerTextLeftOffsetX
             powerTextLeftOffsetY powerTextCenterOffsetX powerTextCenterOffsetY powerTextRightOffsetX
@@ -698,7 +699,7 @@ local function AttachGroupSectionUX(ctx)
     end
     local sections = {
         general = { fields = "showPlayer showSolo clickCastEnabled reverseFill smoothFill chunkedFill frameBarShape slantedBarDirection hideInHousing " ..
-            "hideInClientScene hideOfflineEnabled hideOfflineInCombat hideOfflineDelay",
+            "emberFill healFlash healthLossStyle healthGainStyle healthEdgeStyle hideInClientScene hideOfflineEnabled hideOfflineInCombat hideOfflineDelay",
             summary = function(c) return Number(c.width, 120) .. " x " .. Number(c.height, 40) .. " px" end },
         portrait = { prefixes = "portrait", noCopy = true },
         text = { },
@@ -974,9 +975,6 @@ local function ScopeSection(ctx, builder, opts)
     M.gfCopyScopes = (type(M.gfCopyScopes) == "table") and M.gfCopyScopes or NewGFCopyScopes()
     copyPopup = Shared.MakeScopeCopyPopup and NewScopeCopyPopup(ctx, copy)
     RegisterGroupControl(copy, ctx, "copy.open", "Copy To", "button", "ephemeral", { searchIndexed = true }) -- searchable opener
-    if type(M.RegisterGuidedCopyPopup) == "function" then
-        M.RegisterGuidedCopyPopup("group", ctx.key, M.CreateGuidedCopyOpener(copyPopup, copy))
-    end
     sec:SetScript("OnHide", function() if copyPopup then copyPopup.Hide() end end)
     AttachStickyScopeHeader(ctx, builder, sec)
     local function RefreshTop()

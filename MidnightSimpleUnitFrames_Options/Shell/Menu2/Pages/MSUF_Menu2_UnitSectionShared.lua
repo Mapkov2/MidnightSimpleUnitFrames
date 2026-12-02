@@ -720,6 +720,152 @@ function Shared.MakeScopeCopyPopup(anchorButton, opts)
     end
     return api
 end
+-- Health change styles for the Basics dropdowns (Unit and Group): value, label,
+-- tooltip. Each list row plays its style on a small sample bar while the list
+-- is open (MSUF_Menu2_Dropdowns.lua); the core names the same styles
+-- (MSUF_UF_Elements_LossFx.lua).
+local HEALTH_CHANGE_CHOICES = {
+    loss = {
+        { "instant", "Instant", "Health jumps to its new value." },
+        { "smooth", "Smooth", "Health glides to its new value." },
+        { "chunked", "Chunked", "Health drops at once; the lost part stays lit for a moment, then fades." },
+        { "smoothtrail", "Smooth with trail", "Health glides down; the lost part stays lit behind it, then fades." },
+        { "slide", "Trailing", "Health drops at once; the lost part waits half a second, then slides after it." },
+        { "ember", "Ember", "Health glides down; the lost part glows like embers, slides after it and burns out." },
+        { "liquid", "Liquid", "Health glides down; the lost part drains after it like liquid, its surface rolling." },
+        { "drop", "Falling", "Health drops at once; the lost part breaks off and falls out of the bar." },
+        { "flash", "Flash", "Health drops at once; the lost part flashes bright and fades quickly." },
+        { "sparks", "Sparks", "Health drops at once; sparks fly out of the lost part while it fades." },
+    },
+    gain = {
+        { "none", "None", "Heals move the fill without an extra effect." },
+        { "glow", "Golden glow", "The healed part lights up gold for a moment." },
+        { "flash", "Green flash", "The healed part flashes green briefly." },
+        { "sweep", "Light sweep", "A band of light runs through the healed part." },
+        { "ghost", "Heal preview",
+            "The new health shows pale at once and the fill glides into it. The fill always glides with this style." },
+    },
+    edge = {
+        { "none", "None", "The fill edge stays plain." },
+        { "flare", "Flare", "The fill edge flares briefly on every health change." },
+        { "splash", "Splash", "A liquid wave runs along the fill edge on every health change." },
+    },
+}
+local HEALTH_CHANGE_KEYS = { loss = "healthLossStyle", gain = "healthGainStyle", edge = "healthEdgeStyle" }
+local healthChangeLists, healthChangeValid = {}, {}
+for kind, rows in pairs(HEALTH_CHANGE_CHOICES) do
+    local valid = {}
+    for _, row in ipairs(rows) do valid[row[1]] = true end
+    healthChangeValid[kind] = valid
+end
+--- The dropdown rows of one kind. currentConf (optional) returns the settings
+--- table the dropdown edits: each row then plays its style together with the
+--- frame's current picks of the other two kinds. Without it the heal and edge
+--- rows play on a gliding fill.
+function Shared.HealthChangeChoices(kind, currentConf)
+    local items = not currentConf and healthChangeLists[kind]
+    if items then return items end
+    items = {}
+    local others
+    if currentConf then
+        others = function()
+            local conf = currentConf()
+            return Shared.HealthChangeStyle(conf, "loss"), Shared.HealthChangeStyle(conf, "gain"),
+                Shared.HealthChangeStyle(conf, "edge")
+        end
+    end
+    for i, row in ipairs(HEALTH_CHANGE_CHOICES[kind]) do
+        local style = { loss = kind == "loss" and row[1] or nil, gain = kind == "gain" and row[1] or nil,
+            edge = kind == "edge" and row[1] or nil, others = others }
+        items[i] = { value = row[1], text = row[2], tooltip = row[3], previewKind = "barOverlay",
+            barPreview = { healthChange = style } }
+    end
+    if not currentConf then healthChangeLists[kind] = items end
+    return items
+end
+
+-- Style colours (MSUF_UF_Elements_LossFx.lua keeps the same list): context color
+-- id, label, general key prefix, default. The style a frame uses names its own.
+local HEALTH_FX_COLORS = {
+    { "health_fx.ember", "Ember", "healthFxEmberColor", 1, 0.55, 0.08 },
+    { "health_fx.spark", "Sparks", "healthFxSparkColor", 1, 0.78, 0.38 },
+    { "health_fx.glow", "Golden glow", "healthFxGlowColor", 1, 0.86, 0.45 },
+    { "health_fx.flash", "Green flash", "healthFxFlashColor", 0.55, 1, 0.55 },
+    { "health_fx.sweep", "Light sweep", "healthFxSweepColor", 1, 1, 0.85 },
+    { "health_fx.ghost", "Heal preview", "healthFxGhostColor", 0.8, 1, 0.8 },
+    { "health_fx.flare", "Flare", "healthFxFlareColor", 1, 0.95, 0.8 },
+    { "health_fx.splash", "Splash", "healthFxSplashColor", 1, 0.96, 0.9 },
+}
+Shared.HEALTH_FX_COLORS = HEALTH_FX_COLORS
+local HEALTH_FX_COLOR_OF = {
+    loss = { ember = "health_fx.ember", sparks = "health_fx.spark", liquid = "health_fx.splash" },
+    gain = { glow = "health_fx.glow", flash = "health_fx.flash", sweep = "health_fx.sweep", ghost = "health_fx.ghost" },
+    edge = { flare = "health_fx.flare", splash = "health_fx.splash" },
+}
+-- Loss styles that paint the lost part in Health loss glow.
+local HEALTH_LOSS_GLOW_STYLES = { chunked = true, smoothtrail = true, slide = true, liquid = true, drop = true,
+    flash = true, sparks = true }
+--- Appends the context color ids the frame's health change styles paint with.
+function Shared.AppendHealthChangeColorRefs(conf, refs)
+    local loss = Shared.HealthChangeStyle(conf, "loss")
+    if HEALTH_LOSS_GLOW_STYLES[loss] then refs[#refs + 1] = "bar.health_loss" end
+    local seen = {}
+    for _, kind in ipairs({ "loss", "gain", "edge" }) do
+        local id = HEALTH_FX_COLOR_OF[kind][Shared.HealthChangeStyle(conf, kind)]
+        if id and not seen[id] then
+            seen[id] = true
+            refs[#refs + 1] = id
+        end
+    end
+    return refs
+end
+-- After a pick the page preview plays one hit and one heal with the new style,
+-- then repaints its sample. Menu only, skipped while Animate combat runs; the
+-- first step waits for the preview apply the pick queued.
+local HEALTH_DEMO_STEPS = { { .2, .45 }, { 1.3, .85 }, { 2.5, false } }
+local healthDemoToken = 0
+function Shared.PlayHealthChangeDemo()
+    local preview = MSUF.UFPreview
+    local box = preview and preview.active
+    local scene = box and box._unitScene
+    if not (scene and scene.StepHealth and C_Timer and C_Timer.After) or (scene.root and scene.root.animating) then return end
+    healthDemoToken = healthDemoToken + 1
+    local token = healthDemoToken
+    for _, step in ipairs(HEALTH_DEMO_STEPS) do
+        C_Timer.After(step[1], function()
+            if token ~= healthDemoToken or (scene.root and scene.root.animating) then return end
+            if step[2] then scene:StepHealth(step[2]) else scene:RefreshData(false) end
+        end)
+    end
+end
+-- Search finds the dropdowns by the names of the toggles they replaced, too.
+local HEALTH_CHANGE_KEYWORDS = {
+    loss = "smooth fill chunked health loss ember trail damage animation falling flash sparks liquid magma lava",
+    gain = "heal highlight heal flash healing animation golden glow light sweep heal preview",
+    edge = "fill edge flare splash health change animation",
+}
+function Shared.RegisterHealthChangeSearch(control, kind)
+    local meta = control and control._msuf2SearchMeta
+    if not (meta and M.RegisterSearchWidget) then return end
+    meta.keywords = HEALTH_CHANGE_KEYWORDS[kind]
+    M.RegisterSearchWidget(control, meta)
+end
+--- The saved key of a health change dropdown ("loss", "gain" or "edge").
+function Shared.HealthChangeKey(kind) return HEALTH_CHANGE_KEYS[kind] end
+--- The style a frame uses now; an unset style follows the legacy fill switches the
+--- same way the core compile does (MSUF_UF_Elements_LossFx.lua). Menu builds that run
+--- without the unit frame engine (search index projection) read it too.
+function Shared.HealthChangeStyle(conf, kind)
+    conf = conf or {}
+    local value = conf[HEALTH_CHANGE_KEYS[kind]]
+    if healthChangeValid[kind][value] then return value end
+    if kind == "loss" then
+        if conf.emberFill == true then return "ember" end
+        if conf.chunkedFill == true then return "chunked" end
+        return conf.smoothFill == true and "smooth" or "instant"
+    end
+    return kind == "gain" and conf.healFlash == true and "glow" or "none"
+end
 -- Smooth and chunked fill exclude each other: switching one on switches its peer off.
 -- family ("health" or "power") names the refresh reason and the history source.
 function Shared.SetFillMode(ctx, unit, family, key, peerKey, value, reason, historyLabel, opts)

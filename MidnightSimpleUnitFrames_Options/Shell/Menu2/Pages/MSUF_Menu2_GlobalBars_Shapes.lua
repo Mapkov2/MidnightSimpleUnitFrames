@@ -41,12 +41,13 @@ local max = Parts.max
 local min = Parts.min
 
 local function BuildOutlineSection(ctx, b)
-    local outline = Rows.Schema.Section(b:CollapsibleSection("bars_outline", "Frame Outline", 258, false), "bars")
+    local outline = Rows.Schema.Section(b:CollapsibleSection("bars_outline", "Frame Outline", 292, false), "bars")
     local options = Rows.Options(BarScopeGetBars, BarScopeSetBars, RequestOutlineRuntime, nil, true)
     local BorderStyles = MSUF.BorderStyles or MSUF.Require("MSUF_BorderStyles", FILE)
     local function OutlineTextureValues()
         return BorderStyles.FrameList("None (solid color)")
     end
+    local RefreshOutlineControls
     local controls = Rows.Build(ctx, outline, {
         { "slider", "barOutlineThickness", 1, { "Bar outline thickness", 0, 8, 1, 300 },
             path = "outline.thickness", reason = "MSUF2_BAR_OUTLINE", exact = { step = 1, roundStep = true },
@@ -62,8 +63,14 @@ local function BuildOutlineSection(ctx, b)
                 local scope = CurrentBarsScope()
                 return (scope == "shared" and "bars" or scope) .. ".barOutlineTexture"
             end,
-            args = { "MSUF2_BAR_OUTLINE_TEXTURE", true }, after = RequestOutlineRuntime
+            args = { "MSUF2_BAR_OUTLINE_TEXTURE", true }, after = function()
+                RequestOutlineRuntime()
+                RefreshOutlineControls()
+            end
         } --[[schema setter: J5.GlobalBars.OutlineTexture]] },
+        { "flowToggle", "barOutlineInside", false, { "Keep outline on frame" },
+            path = "outline.inside", reason = "MSUF2_BAR_OUTLINE_INSIDE",
+            tip = "Moves True Outline artwork inside the frame edge." },
         { "flowToggle", "barOutlineClassColor", false, { "Class Color Outline" },
             path = "outline.class_color", reason = "MSUF2_BAR_OUTLINE_CLASS_COLOR",
             tip = "Uses each player character's class color when available. All other units use the selected outline color." },
@@ -96,9 +103,12 @@ local function BuildOutlineSection(ctx, b)
     local turnOn = W.TurnOnReason
     local scopeReason = turnOn and turnOn("Use custom settings for this scope", ScopedControls)
     -- Rounded and slanted frames draw the selected style along their shape.
-    M.BindGateGroup(ctx, nil, {
+    RefreshOutlineControls = M.BindGateGroup(ctx, nil, {
         { controls = { outlineSlider, outlineLayer, outlineTexture, controls.barOutlineClassColor },
             on = ScopedControls, reason = scopeReason },
+        { controls = controls.barOutlineInside, on = function()
+            return ScopedControls() and BorderStyles.ResolveFrame(BarScopeGetBars("barOutlineTexture", "")) == BorderStyles.FRAME_BORDER
+        end },
     })
 end
 

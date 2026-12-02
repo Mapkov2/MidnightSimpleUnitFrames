@@ -55,11 +55,6 @@ local function ResolveAnchorFrame(conf, owner)
   return UIParent
 end
 
-local function DefaultCenter(kind)
-  if IsRaidLikeKind(kind) then return -500, 0 end
-  return -400, 0
-end
-
 local function DefaultPreviewCount(kind)
   if kind == "mythicraid" then return 20 end
   if kind == "raid" then return 30 end
@@ -173,16 +168,15 @@ local function PositionContainer(scene, count)
     -- Resolving can retire a legacy relativePoint into the offsets, so read
     -- those afterwards.
     point, relativePoint = ResolveAnchorPoint(kind, conf, relative)
-    -- Tier positions and the solo centring resolve for the shown sample count.
+    -- Tier positions follow the layout count, including a single-frame sample.
     local xKey, yKey, centered = "offsetX", "offsetY", false
-    if GF.ResolveGroupPositionKeys then xKey, yKey, centered = GF.ResolveGroupPositionKeys(kind, conf, count) end
+    if GF.ResolveGroupPositionKeys then
+      xKey, yKey, centered = GF.ResolveGroupPositionKeys(kind, conf, count, scene.singleSample)
+    end
     if centered then
       relative, point, relativePoint, x, y = UIParent, "CENTER", "CENTER", 0, 0
     else
-      local cx, cy = tonumber(conf[xKey]), tonumber(conf[yKey])
-      if cx == nil or cy == nil then cx, cy = tonumber(conf.offsetX), tonumber(conf.offsetY) end
-      if cx == nil or cy == nil then cx, cy = DefaultCenter(kind) end
-      x, y = floor(cx + 0.5), floor(cy + 0.5)
+      x, y = GF.ResolvePreviewPositionOffsets(kind, conf, xKey, yKey, container, relative)
     end
   end
   if isolated then

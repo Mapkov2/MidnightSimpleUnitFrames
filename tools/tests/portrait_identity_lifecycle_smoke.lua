@@ -8,6 +8,19 @@ local w = World.New(root, flavor, { beforeFile = function(_, env)
   if installed then return end
   installed = true
   local guid, isPlayer = env.UnitGUID, env.UnitIsPlayer
+  local create = env.CreateFrame
+  env.CreateFrame = function(kind, ...)
+    local widget = create(kind, ...)
+    if kind == "PlayerModel" then
+      function widget:SetUnit(unit)
+        self.binds = (self.binds or 0) + 1
+        if unit == "target" and env.issecretvalue(state.guid) then return false end
+        self.identity = state.identity
+        return true
+      end
+    end
+    return widget
+  end
   env.UnitGUID = function(unit)
     if unit == "target" then return state.guid end
     return guid(unit)
@@ -23,6 +36,7 @@ local w = World.New(root, flavor, { beforeFile = function(_, env)
     texture.nativePortrait = state.identity
   end
 end })
+w.env.TotemFrame = false
 local UF, frame = w.UF, w.single
 local db = UF.Config.GetDB()
 db.target.showPortrait, db.target.portraitMode, db.target.portraitRender = true, "LEFT", "2D"
@@ -59,4 +73,27 @@ for _, guidKind in ipairs({ "plain", "secret", "missing" }) do
   assert(frame.portrait.nativePortrait == guidKind)
   assert(not dragon:IsShown())
 end
-print("portrait_identity_lifecycle_smoke: ok (" .. flavor .. ", actual loaded core OnShow and target follower)")
+if flavor == "Mainline" or flavor == "Forever" then
+  -- Actual core dispatch, out of combat and outside an instance. A native
+  -- refusal would retain the old model. No model/portrait event follows.
+  state.identity, state.guid = "self", "self-guid"
+  db.target.portraitRender = "3D"
+  UF.Config.Refresh()
+  UF.ApplySpec(frame, UF.Config.GetSpec("target"), "MSUF_APPLY", true)
+  local model = assert(frame.MSUFPortraitHolder.model3D)
+  assert(model:IsShown() and model.identity == "self")
+  local before = model.binds
+  for _, unit in ipairs({ "npc A", "npc B" }) do
+    state.identity, state.guid = unit, w.Secrets.New("string")
+    w.h.widgets:AdvanceTime(0.016)
+    frame:GetScript("OnEvent")(frame, "PLAYER_TARGET_CHANGED")
+    assert(not model:IsShown() and model.binds == before and frame.portrait:IsShown()
+      and frame.portrait.nativePortrait == unit, "the restricted NPC did not get its current portrait")
+  end
+  state.identity, state.guid = "another player", "other-guid"
+  w.h.widgets:AdvanceTime(0.016)
+  frame:GetScript("OnEvent")(frame, "PLAYER_TARGET_CHANGED")
+  assert(model:IsShown() and model.identity == "another player" and model.binds == before + 1
+    and not frame.portrait:IsShown(), "a readable target did not resume 3D")
+end
+print("portrait_identity_lifecycle_smoke: ok (" .. flavor .. ", actual loaded core OnShow and target swaps)")

@@ -168,6 +168,37 @@ end
 CheckEditModeUnitPreview()
 CheckEditModeGroupPreview()
 
+-- A live opacity change during animation belongs to Alpha after the preview too.
+local function CheckEditModePlayerForeground()
+    db.player.hpBarAlpha = 0.85
+    local frame = world.env.CreateFrame("Button", nil, world.env.UIParent)
+    frame.unit, frame.MSUFUnitKey = "player", "player"
+    frame._msufVisibilityManaged = true
+    UF.AttachFrame(frame, { scope = "single" })
+    UF.Config.Refresh()
+    assert(UF.ApplySpec(frame, UF.Config.GetSpec("player"), "MSUF_APPLY", true))
+    world.S.pct = 1
+    world:Prime(frame, "player")
+    frame:Show()
+    local fill = frame.hpBar:GetStatusBarTexture()
+    Near(fill:GetAlpha(), 0.85, "initial Player foreground")
+
+    local animation = world.core.PreviewAnimation
+    animation.enabled, animation.source, animation.elapsed = true, "edit_mode", 2.5
+    assert(animation.ApplyUnitFrame(frame, 1, "player"), "Edit Mode Player preview did not paint")
+    db.player.hpBarAlpha = 1
+    UF.Config.Refresh()
+    assert(UF.ApplySpec(frame, UF.Config.GetSpec("player"), "MSUF_ALPHA", { Alpha = true }))
+    Near(fill:GetAlpha(), 1, "Player foreground from the updated spec")
+    assert(animation.SetEnabled(false), "Edit Mode Player preview did not stop")
+    world:Fire(frame, "player", "UNIT_HEALTH")
+    Near(frame.healthBackgroundBar:GetValue(), 0, "full-health Player background after Edit Mode")
+    Near(fill:GetAlpha(), 1, "Player foreground after Edit Mode")
+end
+
+CheckEditModePlayerForeground()
+
+
 if restrictedHealth then
     local frame, animation = world.single, world.core.PreviewAnimation
     local background = frame.healthBackgroundBar
@@ -190,5 +221,43 @@ for _, frame in ipairs({ world.single, world.group }) do
     Near(frame.healthBackgroundBar:GetValue(), 100, flavor .. " full background value")
     assert(not frame._msufHealthBackgroundNeedsValue, flavor .. " full background still follows health")
 end
+
+-- Healing and absorb overlays may be clipped at the health bounds. Clipping the
+-- native health StatusBar itself can discard the first foreground pixel.
+local function CheckPredictionClip(frame, spec)
+    local cfg = spec.prediction
+    local mode = UF.Shared.ABSORB_ANCHOR
+    cfg.enabled, cfg.heal, cfg.absorb, cfg.healAbsorb = true, true, true, true
+    cfg.healAnchorMode, cfg.healAbsorbAnchorMode = mode.FOLLOW_HP, mode.FOLLOW_HP
+    cfg.absorbAnchorMode = mode.FOLLOW_HP_OVERFLOW
+    assert(UF.ApplySpec(frame, spec, "MSUF_APPLY", { Health = true, Prediction = true }))
+    local hp = frame.hpBar
+    local bounded = assert(frame.incomingHealBar):GetParent()
+    local overflow = assert(frame.absorbBar):GetParent()
+    if restrictedHealth then
+        assert(not hp:DoesClipChildren(), "prediction clipping cuts into the health foreground")
+        assert(bounded ~= hp and bounded:GetParent() == hp and bounded:DoesClipChildren() and bounded.allPoints == hp,
+            "bounded predictions must clip to the health rect")
+    else
+        assert(bounded == hp and hp:DoesClipChildren(), "Classic prediction clipping changed")
+    end
+    assert(frame.healAbsorbBar:GetParent() == bounded and overflow ~= bounded and overflow:DoesClipChildren(),
+        "bounded and overflow predictions lost their separate clipping")
+    assert(UF.ApplySpec(frame, spec, "MSUF_APPLY", { Prediction = true }))
+    assert(frame.incomingHealBar:GetParent() == bounded and frame.absorbBar:GetParent() == overflow,
+        "prediction reapply replaced the clipping parents")
+end
+CheckPredictionClip(world.single, world.single.MSUFSpec)
+CheckPredictionClip(world.group, world.group.MSUFSpec)
+local targetTarget = world.env.CreateFrame("Button", nil, world.env.UIParent)
+targetTarget.MSUFUnitKey = "targettarget"
+local targetSpec = UF.Config.RefreshUnit("targettarget")
+local cfg, mode = targetSpec.prediction, UF.Shared.ABSORB_ANCHOR
+cfg.enabled, cfg.heal, cfg.absorb, cfg.healAbsorb = true, true, true, true
+cfg.healAnchorMode, cfg.absorbAnchorMode, cfg.healAbsorbAnchorMode = mode.LEFT, mode.RIGHT, mode.RIGHT
+assert(UF.ApplySpec(targetTarget, targetSpec, "MSUF_APPLY", { Health = true, Prediction = true }))
+assert(not targetTarget.hpBar:DoesClipChildren() and targetTarget.incomingHealBar:GetParent() == targetTarget.hpBar,
+    "a fixed-position prediction acquired clipping")
+CheckPredictionClip(targetTarget, targetSpec)
 
 print(flavor .. (absoluteOnly and " absolute" or "") .. " single and group missing-health background render paths passed")

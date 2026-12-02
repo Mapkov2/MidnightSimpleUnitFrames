@@ -1487,8 +1487,10 @@ local function CompileUnitHealth(out, db, conf, general, bars, gloss)
   health.backgroundTexture = out.backgroundTexture
   health.reverse = conf.reverseFillBars == true
   health.vertical = conf.verticalFillBars == true
-  health.chunked = conf.chunkedFill == true
-  health.smooth = conf.smoothFill == true and health.chunked ~= true
+  -- Loss, heal and edge style with the legacy fill switches as fallback, and
+  -- the style colours (MSUF_UF_Elements_LossFx.lua); sets health.smooth and
+  -- health.chunked too.
+  MSUF.UFBarTextCommon.ResolveHealthChange(conf, health, general)
   health.lossR = Clamp01(general.healthLossColorR, 1)
   health.lossG = Clamp01(general.healthLossColorG, 0.55)
   health.lossB = Clamp01(general.healthLossColorB, 0.08)
@@ -1759,6 +1761,7 @@ local function CompileUnitBorder(out, conf, general, bars)
   if type(outlineTextureKey) == "string" and outlineTextureKey ~= "" then
     border.textureMode, border.textureKey, border.texture = styles.ResolveFrame(outlineTextureKey)
   end
+  border.textureInside = border.textureMode == styles.FRAME_BORDER and ScopedValue(conf, bars, "barOutlineInside", false) == true
   border.r = Number(ScopedValue(conf, general, "barOutlineColorR", general.barBorderR), 0)
   border.g = Number(ScopedValue(conf, general, "barOutlineColorG", general.barBorderG), 0)
   border.b = Number(ScopedValue(conf, general, "barOutlineColorB", general.barBorderB), 0)

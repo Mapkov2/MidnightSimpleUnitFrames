@@ -495,8 +495,20 @@ local function MarkSharedColor(control)
     tag:SetPoint("LEFT", control, "RIGHT", 8, 0)
     control._msuf2SharedColorTag = tag
 end
+-- Health change style colours (MSUF_UF_Elements_LossFx.lua): label, general key
+-- prefix, default, column, row and meta path (MSUF_Menu2_AdvancedColors_Meta.lua).
+local HEALTH_FX_COLOR_ROWS = {
+    { "Ember", "healthFxEmberColor", { 1, 0.55, 0.08 }, 1, 1, "health_fx.ember_color" },
+    { "Sparks", "healthFxSparkColor", { 1, 0.78, 0.38 }, 1, 2, "health_fx.spark_color" },
+    { "Flare", "healthFxFlareColor", { 1, 0.95, 0.8 }, 1, 3, "health_fx.flare_color" },
+    { "Splash", "healthFxSplashColor", { 1, 0.96, 0.9 }, 1, 4, "health_fx.splash_color" },
+    { "Golden glow", "healthFxGlowColor", { 1, 0.86, 0.45 }, 2, 1, "health_fx.glow_color" },
+    { "Green flash", "healthFxFlashColor", { 0.55, 1, 0.55 }, 2, 2, "health_fx.flash_color" },
+    { "Light sweep", "healthFxSweepColor", { 1, 1, 0.85 }, 2, 3, "health_fx.sweep_color" },
+    { "Heal preview", "healthFxGhostColor", { 0.8, 1, 0.8 }, 2, 4, "health_fx.ghost_color" },
+}
 function Build.BarColors(ctx, b)
-    local barColors = ColorsSection(b, "colors_bar_colors", "Bar & Prediction Colors", 280, false)
+    local barColors = ColorsSection(b, "colors_bar_colors", "Bar & Prediction Colors", 460, false)
     local barLeftX = 30
     local barRightX = max(430, floor((barColors._msuf2Width or ctx.width or 720) * 0.50))
     LabelAt(barColors, "Bar overlays", barLeftX, -8, 180, "GameFontNormalSmall", T.colors.text)
@@ -549,12 +561,18 @@ function Build.BarColors(ctx, b)
         } --[[schema setter: J5.Colors.PowerBackground]] },
         Meta("bar.power_background_match_health"))
     GeneralBarColor("Power loss glow", barRightX, -182, "powerLossColor", { 0.70, 0.90, 1 }, "bar.power_loss_color")
-    Owned(ButtonAt(barColors, "Reset Bar Colors", barLeftX, -234, 160, function()
+    -- The colors the health loss, heal and fill edge styles paint with.
+    LabelAt(barColors, "Health change effects", barLeftX, -222, 220, "GameFontNormalSmall", T.colors.text)
+    for _, row in ipairs(HEALTH_FX_COLOR_ROWS) do
+        GeneralBarColor(row[1], row[4] == 1 and barLeftX or barRightX, -252 - (row[5] - 1) * 36, row[2], row[3], row[6])
+    end
+    Owned(ButtonAt(barColors, "Reset Bar Colors", barLeftX, -414, 160, function()
         local g = G()
         ClearRGBAs(g, "absorbBarColor", "healAbsorbBarColor", "powerBarBgColor", "aggroBorder", "purgeBorderColor", "barOutlineColor")
         ClearRGB(g, "healPredictionColor")
         ClearRGB(g, "healthLossColor")
         ClearRGB(g, "powerLossColor")
+        for _, row in ipairs(HEALTH_FX_COLOR_ROWS) do ClearRGB(g, row[2]) end
         g.barOutlineColorMode = nil
         ClearRGBs(g, "hlAggroColor", "hlPurgeColor", "aggroBorderColor")
         g.powerBarBgMatchBarColor = nil

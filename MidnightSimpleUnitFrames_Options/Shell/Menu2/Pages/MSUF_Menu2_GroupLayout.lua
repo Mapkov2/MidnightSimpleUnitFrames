@@ -58,19 +58,6 @@ local function AttachGroupFocus(widget, component)
     W.AttachGroupEditFocus(widget, CurrentEditFocusKey, component or "layout")
     return widget
 end
-local function BindExclusiveFillToggle(ctx, parent, label, x, y, width, key, peerKey, historyLabel)
-    return Schema.Build(ctx, parent, {
-        { "toggle", key, false, { label, x, y, width }, domain = "visual",
-            setting = Schema.Record({ "gf_{scope}." .. key, "gf_{scope}." .. peerKey }),
-            beforeBind = function(widget) AttachGroupFocus(widget, "bars") end,
-            bind = function(widget)
-                GP.BindExclusiveScopeToggle(ctx, widget, key, peerKey, historyLabel, "healthFillMode", function()
-                    if M.RequestRefresh then M.RequestRefresh(ctx, "group-health-fill-mode") end
-                end)
-                Schema.Owned(widget, "group", "visual")
-            end, scope = "group" },
-    }, CUSTOM_OPTIONS)[key]
-end
 local function CurrentGroupHealthMode()
     return tostring(Val(CurrentScope(), "gfBarMode", "GLOBAL") or "GLOBAL"):upper()
 end
@@ -205,8 +192,37 @@ local function BuildProviderControls(ctx, general, generalLeftX, generalLeftW, g
     if providerHelp and providerHelp.SetWordWrap then providerHelp:SetWordWrap(true) end
 end
 
+-- How health shows damage, healing and any change: three dropdowns stacked in
+-- the right column. Each list row plays its style (MSUF_Menu2_Dropdowns.lua).
+local GF_HEALTH_CHANGE_ROWS = {
+    { "loss", "Health loss", "How health shows damage. Open the list to watch each style. The ::: button on this card sets the colors the styles use." },
+    { "gain", "Heal", "How health shows healing. In large raids heals land constantly, so a heal style costs a little more there." },
+    { "edge", "Fill edge", "A short accent on the fill edge whenever health changes, for damage and heals alike." },
+}
+local function BuildGFHealthChangeDropdowns(ctx, general, x, width, msufControls)
+    local rows = {}
+    for i, info in ipairs(GF_HEALTH_CHANGE_ROWS) do
+        local kind, y = info[1], -124 - (i - 1) * 50
+        local choices = Shared.HealthChangeChoices(kind, function() return Conf(CurrentScope()) end)
+        rows[i] = { "dropdown", Shared.HealthChangeKey(kind), kind == "loss" and "instant" or "none",
+            { info[2], choices, width }, domain = "visual", scope = "group",
+            get = function() return Shared.HealthChangeStyle(Conf(CurrentScope()), kind) end,
+            beforeBind = function(widget)
+                AttachGroupFocus(widget, "bars")
+                W.MoveWidget(widget, general, x, y, width, "LEFT")
+            end }
+    end
+    local controls = Schema.Build(ctx, general, rows, ROW_OPTIONS)
+    for i, info in ipairs(GF_HEALTH_CHANGE_ROWS) do
+        local control = controls[rows[i][2]]
+        msufControls[#msufControls + 1] = control
+        if M.AddTooltip then M.AddTooltip(control, info[2], info[3], { hook = true, owner = "ANCHOR_RIGHT" }) end
+        Shared.RegisterHealthChangeSearch(control, info[1])
+    end
+end
+
 local function BuildGFGeneralSection(ctx, b)
-    local general = b:CollapsibleSection("general", "Basics", 520, false)
+    local general = b:CollapsibleSection("general", "Basics", 568, false)
     if general._msuf2CollapsibleEntry then Schema.Section(general, "group") end
     PrepareFrameEnable(ctx, general)
     local generalW = general._msuf2Width or b.width or 720
@@ -223,8 +239,8 @@ local function BuildGFGeneralSection(ctx, b)
             if Bool(CurrentScope(), "deadBgEnabled", false) and CurrentGroupEffectiveHealthMode() ~= "GRADIENT" then
                 references[#references + 1] = "group.dead"
             end
-            references[#references + 1] = "bar.health_loss"
-            return references
+            -- The colors of the health loss, heal and fill edge styles the scope uses.
+            return Shared.AppendHealthChangeColorRefs(Conf(CurrentScope()), references)
         end, {
             title = "Group Frame Colors",
             note = function() return GroupHealthColorNote("Shared by Party, Raid and Mythic Raid.") end,
@@ -236,18 +252,15 @@ local function BuildGFGeneralSection(ctx, b)
     end
     BuildProviderControls(ctx, general, generalLeftX, generalLeftW, generalRightX, generalRightW)
     local msufControls = {}
-    msufControls[#msufControls + 1] = BindExclusiveFillToggle(ctx, general, "Smooth health fill",
-        generalRightX, -124, generalRightToggleW, "smoothFill", "chunkedFill", "Smooth group health fill")
-    msufControls[#msufControls + 1] = BindExclusiveFillToggle(ctx, general, "Chunked health loss",
-        generalRightX, -154, generalRightToggleW, "chunkedFill", "smoothFill", "Chunked group health loss")
+    BuildGFHealthChangeDropdowns(ctx, general, generalRightX, min(300, generalRightW), msufControls)
     local rows = {
         { "toggle", "showPlayer", true, { "Show player", generalLeftX, -124, generalLeftToggleW }, domain = "rebuild", scope = "group" },
         { "toggle", "showSolo", false, { "Show while solo", generalLeftX, -154, generalLeftToggleW }, domain = "rebuild", scope = "group" },
         { "toggle", "hideInHousing", false, { "Hide in Housing", generalLeftX, -184, generalLeftToggleW }, domain = "visual", scope = "group" },
-        { "toggle", "reverseFill", false, { "Reverse fill direction", generalRightX, -184, generalRightToggleW }, domain = "visual",
+        { "toggle", "reverseFill", false, { "Reverse fill direction", generalRightX, -280, generalRightToggleW }, domain = "visual",
             beforeBind = function(widget) AttachGroupFocus(widget, "bars") end, scope = "group" },
-        { "toggle", "hideInClientScene", true, { "Hide during client scene", generalRightX, -214, generalRightToggleW }, domain = "visual", scope = "group" },
-        { "toggle", "clickCastEnabled", true, { "Click casting / Clique", generalRightX, -244, generalRightToggleW }, domain = "rebuild", scope = "group" },
+        { "toggle", "hideInClientScene", true, { "Hide during client scene", generalRightX, -310, generalRightToggleW }, domain = "visual", scope = "group" },
+        { "toggle", "clickCastEnabled", true, { "Click casting / Clique", generalRightX, -340, generalRightToggleW }, domain = "rebuild", scope = "group" },
     }
     for _, row in ipairs(rows) do
         row.beforeBind = row.beforeBind or function(widget) AttachGroupFocus(widget, "layout") end
@@ -271,7 +284,7 @@ local function BuildGFGeneralSection(ctx, b)
             end, scope = "group" },
         { "text", "menu2.gf_layout.basics.raidManagerHelp", nil,
             { "Shared by Party, Raid, and Mythic Raid. Automatic keeps the tab hidden while MSUF provides the group frames.", generalLeftX,
-            -278, generalW - generalLeftX - 32, T.colors.muted }, scope = "group" },
+            -278, generalLeftW, T.colors.muted }, scope = "group" },
     }, CUSTOM_OPTIONS)
     local raidManager = managerControls["raidManager"]
     if M.AddTooltip then
@@ -285,19 +298,19 @@ local function BuildGFGeneralSection(ctx, b)
     end
     local raidManagerHelp = managerControls["menu2.gf_layout.basics.raidManagerHelp"]
     if raidManagerHelp and raidManagerHelp.SetWordWrap then raidManagerHelp:SetWordWrap(true) end
-    W.DividerAt(general, -326, generalLeftX, 32)
-    local heading = W.LabelAt(general, "Offline Members", generalLeftX, -344, generalLeftW, "GameFontNormalSmall", T.colors.accent)
+    W.DividerAt(general, -374, generalLeftX, 32)
+    local heading = W.LabelAt(general, "Offline Members", generalLeftX, -392, generalLeftW, "GameFontNormalSmall", T.colors.accent)
     Schema.Custom(heading, {
         id = "menu2.gf_layout.basics.offline_title", kind = "font", scope = "group", applyDomain = "presentation", owner = heading })
     local offlineControls = Schema.Build(ctx, general, {
         { "switch", "hideOfflineEnabled", false, { "Offline Members", generalLeftX,
-        -370, generalLeftW }, domain = "visual",
+        -418, generalLeftW }, domain = "visual",
         beforeBind = function(widget) AttachGroupFocus(widget, "layout") end, scope = "group" },
-        { "toggle", "hideOfflineInCombat", false, { "Hide offline in combat", generalRightX, -370, generalRightToggleW }, domain = "visual",
+        { "toggle", "hideOfflineInCombat", false, { "Hide offline in combat", generalRightX, -418, generalRightToggleW }, domain = "visual",
             beforeBind = function(widget) AttachGroupFocus(widget, "layout") end, scope = "group" },
         { "slider", "hideOfflineDelay", 0, { "Hide offline after", 0, 120, 1,
         offlineSliderW }, { generalLeftX,
-        -404, offlineSliderW, "LEFT" }, domain = "visual", scope = "group" },
+        -452, offlineSliderW, "LEFT" }, domain = "visual", scope = "group" },
     }, ROW_OPTIONS)
     local hideOfflineEnabled = offlineControls["hideOfflineEnabled"]
     local hideOfflineCombat = offlineControls["hideOfflineInCombat"]
@@ -306,7 +319,7 @@ local function BuildGFGeneralSection(ctx, b)
     local generalNotice, generalNoticeButton
     if type(CreateSectionNotice) == "function" then
         local _
-        generalNotice, _, generalNoticeButton = CreateSectionNotice(general, -464, "Use MSUF", 104)
+        generalNotice, _, generalNoticeButton = CreateSectionNotice(general, -512, "Use MSUF", 104)
     end
     if generalNoticeButton then
         RegisterControl(generalNoticeButton, ctx, "scope.use_msuf_now", "Use MSUF", "button", "setting", {
@@ -1036,7 +1049,7 @@ local AdditionalSections = M.GroupFrameAdditionalSections
 
 local GROUP_LAYOUT_SECTION_SPECS = {
     {
-        sectionId = "general", title = "Basics", height = 520, build = BuildGFGeneralSection,
+        sectionId = "general", title = "Basics", height = 568, build = BuildGFGeneralSection,
         prepareShell = function(ctx, section)
             PrepareFrameEnable(ctx, section)
             local function RefreshProviderHeader() RefreshFrameBasicsProviderHeader(section) end

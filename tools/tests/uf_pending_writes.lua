@@ -100,6 +100,9 @@ Case("castbar-source-timer-regen", function()
         cb.Backend.Set(unit, "MSUF", db.general)
         local key = unit == "target" and "castbarTargetMatchWidth" or "castbarFocusMatchWidth"
         db.general[key] = "unitframe"
+        -- A detached castbar still follows the unit frame's width. This exercises the
+        -- numeric native writer. Attached modern bars follow their two anchors directly.
+        db.general[cb.UNIT_CASTBAR[unit].detached] = true
         local bar = h.env.CreateFrame("Frame")
         bar:SetSize(200, 18)
         cb.Frames[unit], bars[unit] = bar, bar

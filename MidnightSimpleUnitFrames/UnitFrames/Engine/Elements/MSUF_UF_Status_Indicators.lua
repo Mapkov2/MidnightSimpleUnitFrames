@@ -351,8 +351,7 @@ local function SeedHealthDeadOverride(seedHP)
   return seedHP <= 0
 end
 
-local GetConsumptionText
-if IS_FOREVER and C_UnitAuras and C_UnitAuras.GetUnitAuras then
+local function CreateConsumptionReader()
   local GetUnitAuras = C_UnitAuras.GetUnitAuras
   local ReadConsumptionAuras = GetUnitAuras
   local ShouldAurasBeSecret = C_Secrets and C_Secrets.ShouldAurasBeSecret
@@ -440,7 +439,7 @@ if IS_FOREVER and C_UnitAuras and C_UnitAuras.GetUnitAuras then
     unrelated.unit, unrelated.epoch = unit, scanEpoch
   end
 
-  GetConsumptionText = function(frame, unit, update)
+  return function(frame, unit, update)
     if not ShouldAurasBeSecret or ShouldAurasBeSecret() ~= false then
       frame._msufConsumptionAuras = nil
       return nil
@@ -474,6 +473,11 @@ if IS_FOREVER and C_UnitAuras and C_UnitAuras.GetUnitAuras then
     unrelated.seeded = true
     return ClassifyConsumption(auras, unrelated)
   end
+end
+
+local GetConsumptionText
+if IS_FOREVER and C_UnitAuras and C_UnitAuras.GetUnitAuras then
+  GetConsumptionText = CreateConsumptionReader()
 end
 
 local function StatusText(frame, cfg, unitState, seedHP)

@@ -196,7 +196,12 @@ end
 
 function PA.FrameState(frame, index, kind, scratch)
   if PA.enabled ~= true then return nil end
-  return PA.BuildFrameState(frame, index, kind, scratch, PA.Elapsed())
+  -- Health change styles and chunked power show each change whole: stepped
+  -- values, as the menu previews use, instead of a change every tick.
+  local spec = frame and frame.MSUFSpec
+  local health, power = spec and spec.health, spec and spec.power
+  return PA.BuildFrameState(frame, index, kind, scratch, PA.Elapsed(),
+    health and health.stepped == true, power and power.chunked == true)
 end
 
 function PA.BuildAuraState(kind, index, scratch, options, elapsed)
@@ -349,15 +354,13 @@ local function RestoreRegionState(state)
   if state.shown ~= nil then SetRegionShown(region, state.shown == true) end
 end
 
+-- Unit preview samples change values and visibility. The live bars own their opacity.
 local function StoreStatusBarState(bar)
   if not bar then return nil end
   local state = { bar = bar }
   if bar.GetMinMaxValues then state.minValue, state.maxValue = bar:GetMinMaxValues() end
   if bar.GetValue then state.value = bar:GetValue() end
   if bar.IsShown then state.shown = bar:IsShown() end
-  if bar.GetAlpha then state.alpha = bar:GetAlpha() end
-  local tex = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
-  if tex and tex.GetAlpha then state.fillAlpha = tex:GetAlpha() end
   return state
 end
 
@@ -398,9 +401,6 @@ local function RestoreStatusBarState(state, frame, role)
     bar:SetMinMaxValues(state.minValue, maxValue)
   end
   if bar.SetValue and value ~= nil then bar:SetValue(value) end
-  if bar.SetAlpha and state.alpha ~= nil then bar:SetAlpha(state.alpha) end
-  local tex = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
-  if tex and tex.SetAlpha and state.fillAlpha ~= nil then tex:SetAlpha(state.fillAlpha) end
   if state.shown ~= nil then SetRegionShown(bar, state.shown == true) end
 end
 

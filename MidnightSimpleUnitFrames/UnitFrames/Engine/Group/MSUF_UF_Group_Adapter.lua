@@ -13,7 +13,7 @@ local next = next
 local InCombatLockdown = InCombatLockdown
 local issecretvalue = issecretvalue
 -- Kernel/MSUF_Util.lua export; the Kernel loads before every group file.
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "UnitFrames/Engine/Group/MSUF_UF_Group_Adapter.lua")
+local PixelLayoutRegion = MSUF.Client.IsRetail and MSUF.Require("MSUF_PixelLayoutRegion", "UnitFrames/Engine/Group/MSUF_UF_Group_Adapter.lua")
 -- The rounded frames module publishes its group callbacks only while it is
 -- enabled; Public mirrors each export, so a read sees the live toggle.
 local Public = MSUF.Public
@@ -787,7 +787,9 @@ function GF.ApplySceneButton(frame, kind, dirtyMask, ignoreOocFade)
     return false
   end
   GF.RebindGroupHotRuntime(frame, spec)
-  local rounded = MSUF.Optional("MSUF_RoundedUF_OnGroupFrameApplied")
+  -- The Rounded owner applies the active shape or releases a reused frame's leftover shape.
+  local decorator = UF.Decorators and UF.Decorators.RoundedFrames
+  local rounded = decorator and decorator.ApplyGroupScene
   if rounded then rounded(frame, kind) end
   return true
 end
@@ -966,13 +968,13 @@ local function ScanOneChild(child, kind)
   -- refused and the regen rescan finds it applied. This scan is the "next normal
   -- configuration pass" the Kernel pixel-layout policy retries on; a done child
   -- returns after two field reads, and the Classic clients return at once.
-  PixelLayoutRegion(child)
+  if PixelLayoutRegion and child._msufPixelLayoutTemplateVisited ~= "ready" then PixelLayoutRegion(child) end
   local unit = child:GetAttribute("unit")
   if not IsUnitToken(unit) then
     SuspendUnitBinding(child)
     return false
   end
-  return GF.ApplyButton(child, kind, "MSUF_GF_SCAN"), true
+  return ApplyUnitFrame(child, kind or child._msufGFKind or "party", unit, "MSUF_GF_SCAN"), true
 end
 
 --- One GetChildren() expansion per header: re-running it per child was

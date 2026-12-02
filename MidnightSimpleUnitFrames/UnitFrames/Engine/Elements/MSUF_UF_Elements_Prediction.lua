@@ -1069,6 +1069,8 @@ function Prediction.Apply(frame, spec)
   local healMode = frame._msufPredictionHealMode or NormalizeAnchorMode(cfg.healAnchorMode, FOLLOW_HP)
   local absorbMode = frame._msufPredictionAbsorbMode or NormalizeAnchorMode(cfg.absorbAnchorMode, ABSORB_ANCHOR.RIGHT)
 
+  Layout.PreparePredictionClip(frame, healMode, absorbMode, MSUF.Client.IsRetail)
+
   ApplyPredictionBar(frame, cfg, spec, frame.incomingHealBar, cfg.heal,
     1, healMode, frame._msufPredictionHealReverse,
     "texture", "healR", "healG", "healB", "healA", nil,

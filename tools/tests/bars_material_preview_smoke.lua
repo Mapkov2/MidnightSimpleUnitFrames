@@ -123,6 +123,32 @@ db.general.hpPowerTextSelectedKey = "shared"
 classOutline.set(false)
 panel:RefreshIfStale()
 Settle()
+local inside = Control("barOutlineInside")
+local insideToggle = assert(Find(function(frame) return frame._msuf2ControlSchema == inside end))
+local style = assert(Find(function(frame)
+    local schema = frame._msuf2ControlSchema
+    return schema and schema.id == "menu2.opt.bars.global.outline.texture"
+end))
+assert(inside.get() == false and not insideToggle:IsEnabled(), "solid outline shows an active placement toggle")
+style._msuf2OnValueChanged("BORDER:DIALOG")
+Settle()
+assert(insideToggle:IsEnabled(), "true outline did not unlock the placement toggle")
+insideToggle:Click()
+Settle()
+assert(db.bars.barOutlineInside == true and health.MSUFSpec.border.textureInside == true,
+    "placement toggle did not write the shared value and repaint the preview")
+style._msuf2OnValueChanged("")
+Settle()
+assert(not insideToggle:IsEnabled() and db.bars.barOutlineInside == true and not health.MSUFSpec.border.textureInside,
+    "solid outline failed to suspend the stored textured placement")
+style._msuf2OnValueChanged("BORDER:DIALOG")
+Settle()
+assert(insideToggle:IsEnabled() and health.MSUFSpec.border.textureInside == true,
+    "switching back to a true outline discarded the stored placement")
+insideToggle:Click()
+style._msuf2OnValueChanged("")
+Settle()
+
 local thickness = assert(Find(function(frame)
     local schema = frame._msuf2ControlSchema
     return schema and schema.key == "barOutlineThickness" and frame._msuf2Title ~= nil

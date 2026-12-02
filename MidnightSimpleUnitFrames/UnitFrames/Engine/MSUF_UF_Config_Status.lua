@@ -40,16 +40,13 @@ end
 --- same pair on general. StatusBool and StatusNumber apply their fallback.
 local function StatusRawValue(conf, general, key, legacyKey)
   local value = conf and conf[key]
-  if value == nil and legacyKey then
-    value = conf and conf[legacyKey]
-  end
-  if value == nil then
-    value = general and general[key]
-    if value == nil and legacyKey then
-      value = general and general[legacyKey]
-    end
-  end
-  return value
+  if value ~= nil then return value end
+  if not legacyKey then return general and general[key] end
+  value = conf and conf[legacyKey]
+  if value ~= nil then return value end
+  value = general and general[key]
+  if value ~= nil then return value end
+  return general and general[legacyKey]
 end
 
 local function StatusBool(conf, general, key, fallback, legacyKey)

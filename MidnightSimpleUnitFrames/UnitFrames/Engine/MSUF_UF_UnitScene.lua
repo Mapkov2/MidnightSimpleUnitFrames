@@ -265,7 +265,7 @@ local function PaintSample(frame, unit, sample, layout, animate, barOnly, elapse
 end
 
 local LAYER_REGIONS = {
-  health = { "hpBar", "healthBackgroundBar", "healthLossTrail" },
+  health = { "hpBar", "healthBackgroundBar", "healthLossTrail", "healthGainFlash", "healthGhostBar", "healthEdgeFx" },
   border = { "border" },
   power = { "targetPowerBar", "powerBarBG", "powerLossTrail" },
   nameText = { "nameText", "totInlineSep", "totInlineText", "_msufNameDotsFS", "_msufInlineDotsFS" },
@@ -482,6 +482,22 @@ function Scene:Refresh()
   return ok and applied
 end
 
+--- Move only the sample health to fraction, animated with the frame's health change style
+--- (menu dropdown previews step it on a timer of their own). Other layers keep their paint.
+function Scene:StepHealth(fraction)
+  local frame, health = self.frame, UF.elements.Health
+  if InCombat() or self.shown ~= true or not (frame and health and health.PaintSample) then return false end
+  -- A hidden Health layer stays hidden: its style parts would show over nothing.
+  local visible = self.layerVisible
+  if visible and visible.health == false then return false end
+  local sample = self.sample or {}
+  local hpMax = sample.hpMax or UnitScene.HEALTH_MAX
+  OpenWindow(frame, self.unit, sample)
+  health.PaintSample(frame, self.unit, floor(hpMax * min(1, max(0, fraction)) + 0.5), hpMax, true)
+  CloseWindow(frame)
+  return true
+end
+
 --- Paint the sample again; no spec and no layout.
 function Scene:RefreshData(layout)
   if InCombat() or self.shown ~= true or not self.frame then return false end
@@ -495,8 +511,10 @@ function Scene:RefreshData(layout)
     for key in pairs(animated) do animated[key] = nil end
     for key, value in pairs(sample) do animated[key] = value end
     -- UnitScene loads before the animation provider; resolve its namespace at use.
+    -- Stepped health shows each health change style whole.
+    local stepped = spec.health and spec.health.stepped == true
     local state = MSUF.PreviewAnimation.BuildFrameState(frame, 1, unit, self.animationState or {},
-      self.root.elapsed, spec.health and spec.health.chunked == true, spec.power and spec.power.chunked == true)
+      self.root.elapsed, stepped, spec.power and spec.power.chunked == true)
     self.animationState = state
     animated.hp, animated.power = state.hpPct, state.powerPct
     animated.hpCur, animated.powerCur = nil, nil

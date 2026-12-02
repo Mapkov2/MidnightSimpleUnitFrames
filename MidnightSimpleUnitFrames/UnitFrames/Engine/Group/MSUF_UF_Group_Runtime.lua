@@ -382,6 +382,13 @@ local function WantRaid()
   return ConfEnabled(kind)
 end
 
+-- The Bars sample shares the same Party/Raid headers as the live layouts.
+-- Ask whether runtime needs that header even while a preview is borrowing it.
+function GF.WantsLiveGroupHeader(kind)
+  if kind == "party" then return WantParty() end
+  return WantRaid()
+end
+
 local function PreviewSuppressesHeader(key)
   if MSUF_UnitEditModeActive == true then return false end
   local active = GF._previewActive
@@ -459,7 +466,7 @@ local function FinishOwnershipHandoff()
   return true
 end
 
-local function SetupWantedHeaders(kind)
+local function SetupWantedHeaders(kind, enteringCombat)
   local scope = HeaderScope(kind)
   local raidKind = LiveRaidKind()
   -- "Hide in Housing" retires a block the way a preview does. Remember what this
@@ -518,6 +525,12 @@ local function SetupWantedHeaders(kind)
   local _, prioritySuccess = SetupWantedPriority()
   if prioritySuccess == false then success = false end
   FinishOwnershipHandoff()
+  -- The secure header has finished placing its existing and recycled slots.
+  if IS_MAINLINE and not enteringCombat then
+    local borders = UF.elements.Borders
+    GF.ForEachFrame(borders.RefreshMovedGroup, false, borders.ScreenPixelSize())
+    UF.elements.Borders.RefreshAttachedUnits()
+  end
   return true, success
 end
 
@@ -1114,7 +1127,7 @@ local function RuntimeOnEvent(self, event, unit)
     -- REGEN_DISABLED fires before InCombatLockdown() is true, and once lockdown
     -- begins the header could not come back before regen.
     if GF.HidePreviewsForCombat() == true then
-      SetupWantedHeaders()
+      SetupWantedHeaders(nil, true)
     end
     StartGroupRosterCombat()
     -- Frozen headers already have a one-shot name observer. Priority pins keep their own interest.

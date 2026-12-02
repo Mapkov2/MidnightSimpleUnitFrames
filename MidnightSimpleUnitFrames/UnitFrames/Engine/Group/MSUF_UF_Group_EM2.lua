@@ -304,7 +304,6 @@ local function ResolveAnchorPoint(kind, conf, parent)
   return GF().ResolveAnchorPoint(kind, conf, parent)
 end
 
-local ClampAnchorOffsetOnScreen = MSUF.Require("MSUF_UF_ClampAnchorOffsetOnScreen", EM2_FILE)
 
 local function IsPreviewActive(kind)
   if not (_em2Active and _previewShownByEM2 and ShouldShowPreviewKind(kind)) then
@@ -532,19 +531,21 @@ local function PositionLogicalPreviewAnchor(kind, conf, totalW, totalH)
   -- Resolving can retire a legacy relativePoint into the offsets, so read those
   -- afterwards.
   local point, relativePoint = ResolveAnchorPoint(kind, conf, parent)
-  local defX, defY = GetDefaultCenter(kind)
   local xKey, yKey = PositionKeys(kind, conf)
-  local cx = tonumber(conf and conf[xKey])
-  local cy = tonumber(conf and conf[yKey])
-  if cx == nil then cx = defX end
-  if cy == nil then cy = defY end
   local gf = GF()
-  if gf then
-    gf.ConfigureAnchorPointScreenClamp(anchor, point, totalW, totalH)
+  local cx, cy
+  if kind == "priority" then
+    local defX, defY = GetDefaultCenter(kind)
+    cx, cy = floor((tonumber(conf[xKey]) or defX) + 0.5), floor((tonumber(conf[yKey]) or defY) + 0.5)
   else
-    cx, cy = ClampAnchorOffsetOnScreen(point, relativePoint, parent, floor(cx + 0.5), floor(cy + 0.5), totalW, totalH)
+    if parent == UIParent and conf.screenPositionMode == "relativeHeight" and EM2.State.IsActive() then
+      -- Use the same current-height reference for placement and subsequent Edit Mode writes.
+      MSUF.UF.Config.AdaptScreenPosition(conf)
+    end
+    cx, cy = gf.ResolvePreviewPositionOffsets(kind, conf, xKey, yKey, anchor, parent)
   end
-  anchor:SetPoint(point, parent, relativePoint, floor(cx + 0.5), floor(cy + 0.5))
+  gf.ConfigureAnchorPointScreenClamp(anchor, point, totalW, totalH)
+  anchor:SetPoint(point, parent, relativePoint, cx, cy)
   anchor:Show()
   return anchor
 end
@@ -760,6 +761,16 @@ local function StopPendingGroupDrag(frame)
   end
 end
 
+local function OpenGroupFramePopup(frame, kind, key, source)
+  if EM2.State then EM2.State.SetUnitKey(key) end
+  if EM2.Focus and EM2.Focus.SetSelection then
+    EM2.Focus.SetSelection(key, kind == "priority" and "placement" or nil, nil, { source = source or "group-preview" })
+  end
+  if EM2.Popups and EM2.Popups.Open then
+    EM2.Popups.Open(key, frame)
+  end
+end
+
 local function ClickGroupFrame(frame, kind, button, source)
   if button ~= "LeftButton" and button ~= "RightButton" then return end
   if frame and frame._msufGFEM2Dragging then return end
@@ -768,13 +779,11 @@ local function ClickGroupFrame(frame, kind, button, source)
   kind = NormalizeKind(kind)
   local key = kind and KIND_TO_KEY[kind]
   if not key then return end
-  if EM2.State then EM2.State.SetUnitKey(key) end
-  if EM2.Focus and EM2.Focus.SetSelection then
-    EM2.Focus.SetSelection(key, kind == "priority" and "placement" or nil, nil, { source = source or "group-preview" })
-  end
-  if EM2.Popups and EM2.Popups.Open then
-    EM2.Popups.Open(key, frame)
-  end
+  local picker, movers = EM2.OverlapPicker, EM2.Movers
+  if picker and movers and picker.TryOpen(movers.Get(key), frame, function(anchor)
+    OpenGroupFramePopup(anchor, kind, key, source)
+  end) then return end
+  OpenGroupFramePopup(frame, kind, key, source)
 end
 
 local function WireDragFrame(frame, kind, source)
