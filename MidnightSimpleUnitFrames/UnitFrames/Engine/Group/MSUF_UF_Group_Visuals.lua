@@ -219,10 +219,8 @@ local function ResetEdgesAlpha(edges)
   end
 end
 
---- Secret-state field per shown key, built once. UpdateUnitEdges runs for every
---- group frame on each target and focus change; concatenating the key there
---- hashed a string per frame per change.
-local SECRET_SHOWN_KEYS = {
+--- Track secret alpha on rectangular edges until those edges are reset.
+local SECRET_ALPHA_KEYS = {
   _msufGFTargetVisualShown = "_msufGFTargetVisualShownSecret",
   _msufGFFocusVisualShown = "_msufGFFocusVisualShownSecret",
 }
@@ -238,7 +236,6 @@ local function PrepareUnitEdges(frame, enabled, edgesKey, shownKey, layer, size,
     HideEdges(frame and frame[edgesKey])
     if frame then
       frame[shownKey] = false
-      frame[SECRET_SHOWN_KEYS[shownKey]] = nil
     end
     return
   end
@@ -256,9 +253,12 @@ local function PrepareUnitEdges(frame, enabled, edgesKey, shownKey, layer, size,
     SetColorTextureCached(edge, r, g, b, 1)
     SetShown(edge, false)
   end
-  ResetEdgesAlpha(edges)
+  local secretKey = SECRET_ALPHA_KEYS[shownKey]
+  if frame[secretKey] then
+    ResetEdgesAlpha(edges)
+    frame[secretKey] = nil
+  end
   frame[shownKey] = false
-  frame[SECRET_SHOWN_KEYS[shownKey]] = nil
 end
 
 local function UpdateUnitEdges(frame, cfg, enabled, unit, edgesKey, shownKey, showOverride, indicatorKind)
@@ -295,19 +295,17 @@ local function UpdateUnitEdges(frame, cfg, enabled, unit, edgesKey, shownKey, sh
     local connected, connectedKnown = ReadConnectedCached(frame, frame.MSUFUnitKey)
     if connectedKnown == true and connected == false then show, secretShow = false, false end
   end
-  local secretKey = SECRET_SHOWN_KEYS[shownKey]
   local rounded = Public.RoundedUF_OnGroupIndicatorChanged
   if rounded and rounded(frame, indicatorKind, show) then
     if secretShow then
       frame[shownKey] = nil
-      frame[secretKey] = true
     else
       frame[shownKey] = show
-      frame[secretKey] = nil
     end
     HideEdges(frame[edgesKey])
     return
   end
+  local secretKey = SECRET_ALPHA_KEYS[shownKey]
   if secretShow then
     if SetEdgesAlphaFromBoolean(frame[edgesKey], show) then
       frame[shownKey] = nil
@@ -1205,9 +1203,9 @@ local function RuntimeOnRangeAlpha(frame, cfg)
   end
 end
 
-local function PrepareVisuals(frame, cfg)
+local function PrepareVisuals(frame, cfg, suppressTarget)
   if not (frame and cfg) then return end
-  PrepareTarget(frame, cfg)
+  PrepareTarget(frame, not suppressTarget and cfg or nil)
   PrepareFocus(frame, cfg)
 end
 
@@ -1439,9 +1437,10 @@ function GroupVisuals.SceneApply(frame)
   frame._msufGFVisualRuntimeGone = goneFn
   frame._msufGFVisualHealthBackgroundTexture = frame.MSUFSpec and frame.MSUFSpec.health and frame.MSUFSpec.health.backgroundTexture or false
   frame._msufUpdateGroupVisualsGoneState = goneFn and UpdateGoneStateFromHealth or nil
-  PrepareVisuals(frame, cfg)
   local scene = frame._msufGFPreviewScene
-  if cfg and scene and not scene.default and not scene.bodyOnly and frame._msufGFPreviewIndex == 1 then
+  local targetSample = scene and not scene.default and not scene.bodyOnly and frame._msufGFPreviewIndex == 1
+  PrepareVisuals(frame, cfg, not targetSample)
+  if cfg and targetSample then
     UpdateTarget(frame, cfg, true)
   end
   ApplyNameBar(frame, cfg)
@@ -1461,8 +1460,6 @@ function GroupVisuals.Disable(frame)
   SetShown(frame.MSUFGFDebuffStripe, false)
   frame._msufGFTargetVisualShown = false
   frame._msufGFFocusVisualShown = false
-  frame._msufGFTargetVisualShownSecret = nil
-  frame._msufGFFocusVisualShownSecret = nil
   if frame._msufGFDeadBgState == true then
     RestoreHealthBackground(frame)
   end

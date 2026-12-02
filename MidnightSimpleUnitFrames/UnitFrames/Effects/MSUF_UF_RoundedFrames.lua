@@ -579,9 +579,11 @@ end
 local function PrepareCurrentGroupRoundedIndicators(f)
   local cfg = f and f.MSUFSpec and f.MSUFSpec.group
   if not cfg then return end
-  local targetHandled = ApplyGroupRoundedIndicator(f, "target", cfg.targetIndicator == true,
-    f._msufGFTargetVisualShown == true, cfg.targetIndicatorSize or 2, cfg.targetR or 1, cfg.targetG or 1, cfg.targetB or 1, 1)
-  if targetHandled then HideGroupIndicatorSquareEdges(f.MSUFGFTargetEdges) end
+  if f._msufGFTargetHighlightHost then
+    local targetHandled = ApplyGroupRoundedIndicator(f, "target", cfg.targetIndicator == true,
+      f._msufGFTargetVisualShown == true, cfg.targetIndicatorSize or 2, cfg.targetR or 1, cfg.targetG or 1, cfg.targetB or 1, 1)
+    if targetHandled then HideGroupIndicatorSquareEdges(f.MSUFGFTargetEdges) end
+  end
 
   local focusSize = math.max(1, math.floor((tonumber(cfg.focusSize) or 2) + 0.5))
     + (tonumber(cfg.focusOffset) or 0)

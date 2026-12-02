@@ -367,6 +367,45 @@ assert(highlight:IsShown(), "selected party member did not show a target highlig
 assert(highlightHost:GetFrameLevel() > partyMember.MSUFBorderOverlay:GetFrameLevel(),
     "default target highlight must clear a two-pixel normal outline")
 assert(highlight:GetHeight() == 2, "unnamed old-profile target highlight must default to two pixels")
+do
+    local visuals = UF.elements.GroupVisuals
+    local cfg = partyMember.MSUFSpec.group
+    local secret = Secrets.New("boolean")
+    local alphaWrites = 0
+    for _, edge in pairs(partyMember.MSUFGFTargetEdges) do
+        local setAlpha = edge.SetAlpha
+        edge.SetAlpha = function(self, alpha)
+            alphaWrites = alphaWrites + 1
+            setAlpha(self, alpha)
+        end
+        edge.SetAlphaFromBoolean = function(self, value, _, alphaIfFalse)
+            assert(issecretvalue(value), "expected secret target state")
+            setAlpha(self, alphaIfFalse)
+        end
+    end
+    visuals.Apply(partyMember)
+    assert(alphaWrites == 0 and highlight:IsShown(), "unchanged target layout rewrote rectangle alpha")
+    cfg.runtimeOnTarget(partyMember, cfg, secret)
+    assert(highlight:GetAlpha() == 0, "secret did not reach rectangle edges")
+    visuals.Disable(partyMember)
+    visuals.Apply(partyMember)
+    assert(alphaWrites == 4 and highlight:IsShown() and highlight:GetAlpha() == 1, "reused frame kept secret rectangle alpha")
+
+    cfg.runtimeOnTarget(partyMember, cfg, secret)
+    local public = h.core.Public
+    local prepared, changed = public.RoundedUF_OnGroupIndicatorPrepared, public.RoundedUF_OnGroupIndicatorChanged
+    public.RoundedUF_OnGroupIndicatorPrepared = function() return true end
+    public.RoundedUF_OnGroupIndicatorChanged = public.RoundedUF_OnGroupIndicatorPrepared
+    visuals.Apply(partyMember)
+    assert(alphaWrites == 4 and not highlight:IsShown(), "rounded painter touched hidden rectangle alpha")
+    public.RoundedUF_OnGroupIndicatorPrepared, public.RoundedUF_OnGroupIndicatorChanged = prepared, changed
+    visuals.SceneApply(partyMember)
+    assert(alphaWrites == 4 and not highlight:IsShown(), "an unselected scene applied the target highlight")
+    visuals.Apply(partyMember)
+    assert(alphaWrites == 8 and highlight:IsShown() and highlight:GetAlpha() == 1, "returning target retained stale rectangle alpha")
+    visuals.Apply(partyMember)
+    assert(alphaWrites == 8 and highlight:IsShown(), "clean rectangle paid for secret reset again")
+end
 local renderThreat = UF.elements.Borders.UpdateGroupThreat
 renderThreat(partyMember, "UNIT_THREAT_SITUATION_UPDATE", "party1", true)
 assert(partyMember._msufBorderVisualSource == "aggro" and partyMember.MSUFBorderOverlay:GetFrameLevel() > highlightHost:GetFrameLevel(),
@@ -399,8 +438,11 @@ if h.core.Client.IsRetail then
     scene:Activate()
     for _, kind in ipairs({ "party", "raid" }) do
         local cell = scene:Group(kind)
-        cell:Show(1, { immediate = true })
+        cell:Show(2, { immediate = true })
         local sample = assert(cell:Frames()[1])
+        local other = assert(cell:Frames()[2])
+        assert(not other._msufGFTargetHighlightHost and not other.MSUFGFTargetEdges,
+            "non-target sample allocated a target highlight")
         local sampleHighlight = assert(sample.MSUFGFTargetEdges.top)
         local sampleLayer = kind == "party" and 4 or 0
         local sampleSize = kind == "party" and 5 or 2
