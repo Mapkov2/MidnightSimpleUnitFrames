@@ -294,6 +294,26 @@ def load_stream(path):
     return rows
 
 
+def lost_search_identities(previous, current):
+    current = set(current)
+    lost = []
+    for identity in sorted(set(previous) - current):
+        # The Health loss dropdown contains both former fill choices on each page.
+        replacement = re.sub(
+            r"^(id\x1fuf_[a-z]+\x1fmenu2%2Euf_[a-z]+%2Eunit%2Ebasics)%2E(?:smooth_fill|chunked_fill)$",
+            r"\1%2Ehealth_loss_style",
+            identity,
+        )
+        replacement = re.sub(
+            r"^(id\x1fgf_layout\x1fmenu2%2Egf_layout%2Egroup%2Efield)%2E(?:smoothfill|chunkedfill)$",
+            r"\1%2Ehealthlossstyle",
+            replacement,
+        )
+        if replacement not in current:
+            lost.append(identity)
+    return lost
+
+
 def generate(root, lua, refresh_indexes=False):
     before = source_hash(root, include_indexes=False)
     matrix = list(csv.DictReader(read(root / "tools/classic-client-matrix.tsv").splitlines(), delimiter="\t"))
@@ -322,7 +342,7 @@ def generate(root, lua, refresh_indexes=False):
             print(" ".join(command), flush=True)
             subprocess.run(command, cwd=root, env=env, check=True)
             current, _ = index_data(root, name)
-            lost = sorted(set(baseline[name]["identities"]) - set(current["identities"]))
+            lost = lost_search_identities(baseline[name]["identities"], current["identities"])
             print("%s: %d -> %d rows; %d lost" % (name, baseline[name]["rowCount"], current["rowCount"], len(lost)), flush=True)
             if lost:
                 raise ValueError("search rows lost: " + repr(lost))

@@ -633,17 +633,17 @@ function Borders.RefreshMovedGroup(frame, _, _, pixel)
     local scale = frame:GetEffectiveScale()
     if not IsSecretValue(scale) and overlay._msufGroupScale == scale and overlay._msufGroupPixel == pixel then return end
   end
-  Borders.RefreshPixelGeometry(frame)
+  Borders.RefreshPixelGeometry(frame, nil, pixel)
 end
 
 -- Moving a parent can move Target of Target (or another user-anchored unit)
 -- without applying its spec. Read the final rectangles after the layout batch.
 function Borders.RefreshAttachedUnits(viewportPixel)
   if not MODERN_OUTLINE then return end
-  viewportPixel = viewportPixel or ScreenPixelSize()
   for i = 1, #UF.unitOrder do
     local frame = UF.frames[UF.unitOrder[i]]
     if frame and (frame.MSUFBorderOverlay or frame.MSUFNormalOutlineBounds) and frame._msufAnchor and frame._msufAnchor ~= UIParent then
+      viewportPixel = viewportPixel or ScreenPixelSize()
       Borders.RefreshPixelGeometry(frame, nil, viewportPixel)
     end
   end
@@ -1264,14 +1264,14 @@ function Borders.Create(frame)
   EnsureTexturedBorderPieces(frame)
 end
 
-local ApplyBossPhysicalBarGeometry
 function Borders.Apply(frame, spec)
   -- UnitFrames/Engine/MSUF_UF_Factory.lua owns the boss bar geometry and loads
   -- after the elements; a spec applies only once the core has loaded.
   local group = spec and spec.scope == "group"
   if not group then UF.Factory.ApplyBossPhysicalBarGeometry(frame) end
   local wasSuppressed = frame._msufRUFModernBorderSuppressed
-  if MODERN_OUTLINE then Borders.RefreshPixelGeometry(frame) end
+  local barLayout
+  if MODERN_OUTLINE then barLayout = Borders.RefreshPixelGeometry(frame, nil, nil, nil, true) end
   local cfg = spec and spec.border
   if frame then
     local customPriority = cfg and cfg.prioEnabled == true and type(cfg.prioOrder) == "table"
@@ -1321,6 +1321,8 @@ function Borders.Apply(frame, spec)
   end
   if MODERN_OUTLINE and wasSuppressed ~= frame._msufRUFModernBorderSuppressed then
     Borders.RefreshPixelGeometry(frame)
+  elseif barLayout ~= nil then
+    SyncBarLayout(frame, barLayout or nil)
   end
   if not group then NotifyCastbarOutline(frame) end
 end
