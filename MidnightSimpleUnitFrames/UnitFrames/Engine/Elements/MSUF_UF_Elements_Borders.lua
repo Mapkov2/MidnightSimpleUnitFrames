@@ -26,6 +26,7 @@ local type = Visuals.type or type
 local IsNil = Visuals.IsNil
 local NotSecretValue = Visuals.NotSecretValue
 local IsSecretValue = issecretvalue
+local floor, max = math.floor, math.max
 local EMPTY_EVENTS = Visuals.EMPTY_EVENTS or {}
 local BORDER_THREAT_EVENTS = Visuals.BORDER_THREAT_EVENTS or { "UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE" }
 local GROUP_THREAT_EVENTS = UF.Metadata.GroupThreatEvents
@@ -518,20 +519,35 @@ local function SyncBarLayout(frame, overlay)
   end
 end
 
-function Borders.RefreshPixelGeometry(frame, disabled, screenPixel)
+local function RememberScreenFallback(frame, left, bottom, width, height, step, disabled)
+  frame._msufFallbackOutlineX, frame._msufFallbackOutlineY = left, bottom
+  frame._msufFallbackOutlineW, frame._msufFallbackOutlineH = width, height
+  frame._msufFallbackOutlineStep = step
+  frame._msufFallbackOutlineSpec = frame.MSUFSpec
+  frame._msufFallbackOutlineSuppressed = frame._msufRUFModernBorderSuppressed
+  frame._msufFallbackOutlinePowerMissing = frame._msufPowerResourceMissing
+  frame._msufFallbackOutlineDisabled = disabled
+end
+
+function Borders.RefreshPixelGeometry(frame, disabled, viewportPixel, fallbackScale, deferBarLayout)
   local overlay = frame.MSUFBorderOverlay
   if not MODERN_OUTLINE or not (overlay or frame.MSUFNormalOutlineBounds) or InCombat() then return end
-  local scale = frame:GetEffectiveScale()
-  local step, pixel
-  if not IsSecretValue(scale) and type(scale) == "number" and scale > 0 and GetPhysicalScreenSize then
-    pixel = screenPixel or ScreenPixelSize()
-    if pixel then step = pixel / scale end
+  local scale, step, pixel
+  if fallbackScale and viewportPixel then
+    scale, step, pixel = fallbackScale, viewportPixel / fallbackScale, viewportPixel
+  else
+    scale = fallbackScale or frame:GetEffectiveScale()
+    if not IsSecretValue(scale) and type(scale) == "number" and scale > 0 and GetPhysicalScreenSize then
+      pixel = viewportPixel or ScreenPixelSize()
+      if pixel then step = pixel / scale end
+    end
   end
-  if overlay then UpdateBandSizes(frame, overlay, step) end
+  local liveGroup = frame._msufIsGroupFrameShell and not frame._msufGFPreviewScene
   -- Secure group children always paint on their native rectangle. Read it only
   -- when a docked aura or castbar actually consumes the physical bounds.
-  if frame._msufIsGroupFrameShell and not frame._msufGFPreviewScene and not frame.MSUFNormalOutlineBounds then
+  if liveGroup and not frame.MSUFNormalOutlineBounds then
     if overlay then
+      UpdateBandSizes(frame, overlay, step)
       overlay._msufGroupPixel = pixel
       overlay._msufGroupScale = not IsSecretValue(scale) and scale or nil
       if overlay._msufBorderLeft ~= nil then
@@ -543,24 +559,35 @@ function Borders.RefreshPixelGeometry(frame, disabled, screenPixel)
     return
   end
   local left, bottom, width, height = PublicRect(frame)
+  if fallbackScale and step and left and frame._msufFallbackOutlineStep == step
+    and frame._msufFallbackOutlineX == left and frame._msufFallbackOutlineY == bottom
+    and frame._msufFallbackOutlineW == width and frame._msufFallbackOutlineH == height
+    and frame._msufFallbackOutlineSpec == frame.MSUFSpec
+    and frame._msufFallbackOutlineSuppressed == frame._msufRUFModernBorderSuppressed
+    and frame._msufFallbackOutlinePowerMissing == frame._msufPowerResourceMissing
+    and frame._msufFallbackOutlineDisabled == disabled then return end
+  if overlay then UpdateBandSizes(frame, overlay, step) end
   if not step or not left then
-    SyncBarLayout(frame)
+    frame._msufFallbackOutlineX = nil
+    if not deferBarLayout then SyncBarLayout(frame) end
     SyncNormalBounds(frame)
     if overlay and overlay._msufBorderLeft ~= nil then
       overlay:ClearAllPoints()
       overlay:SetAllPoints(frame)
       overlay._msufBorderLeft = nil
     end
+    if deferBarLayout then return false end
     return
   end
   local right, top = left + width, bottom + height
-  local x, y = PixelOffset(left, step), PixelOffset(bottom, step)
-  local dx, dy = PixelOffset(right, step), PixelOffset(top, step)
-  -- The secure header can recenter or reflow a live child in lockdown.
-  -- Its painted bar and whole-pixel bands must follow the same native anchors.
-  if frame._msufIsGroupFrameShell and not frame._msufGFPreviewScene then
-    x, y, dx, dy = 0, 0, 0, 0
-  elseif frame._msufBossPhysicalGeometryApplied then
+  -- A live secure header can recenter or reflow its child in lockdown.
+  -- Keep the painted bar and whole-pixel bands on the same native anchors.
+  local x, y, dx, dy = 0, 0, 0, 0
+  if not liveGroup then
+    x, y = PixelOffset(left, step), PixelOffset(bottom, step)
+    dx, dy = PixelOffset(right, step), PixelOffset(top, step)
+  end
+  if not liveGroup and frame._msufBossPhysicalGeometryApplied then
     local l, b, r, t = BossPaintedRect(frame, scale)
     if l then
       x, y = l - left + PixelOffset(l, step), b - bottom + PixelOffset(b, step)
@@ -579,15 +606,21 @@ function Borders.RefreshPixelGeometry(frame, disabled, screenPixel)
     end
     SyncNormalBounds(frame, step, width, height, x - band, y - band, dx + band, dy + band, runtimeBand, scale)
   end
-  if not overlay then return end
-  SyncBarLayout(frame, disabled ~= true and overlay or nil)
-  if overlay._msufBorderLeft == x and overlay._msufBorderBottom == y
-    and overlay._msufBorderRight == dx and overlay._msufBorderTop == dy then return end
-  overlay:ClearAllPoints()
-  overlay:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, y)
-  overlay:SetPoint("TOPRIGHT", frame, "TOPRIGHT", dx, dy)
-  overlay._msufBorderLeft, overlay._msufBorderBottom = x, y
-  overlay._msufBorderRight, overlay._msufBorderTop = dx, dy
+  if overlay and (overlay._msufBorderLeft ~= x or overlay._msufBorderBottom ~= y
+    or overlay._msufBorderRight ~= dx or overlay._msufBorderTop ~= dy) then
+    overlay:ClearAllPoints()
+    overlay:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, y)
+    overlay:SetPoint("TOPRIGHT", frame, "TOPRIGHT", dx, dy)
+    overlay._msufBorderLeft, overlay._msufBorderBottom = x, y
+    overlay._msufBorderRight, overlay._msufBorderTop = dx, dy
+  end
+  if overlay and not deferBarLayout then SyncBarLayout(frame, disabled ~= true and overlay or nil) end
+  if frame._msufLoadedFromScreenCache then
+    RememberScreenFallback(frame, left, bottom, width, height, step, disabled)
+  else
+    frame._msufFallbackOutlineX = nil
+  end
+  if deferBarLayout then return (disabled ~= true and overlay) or false end
 end
 
 -- Live group outlines follow the secure header through native anchors. A roster
@@ -605,14 +638,13 @@ end
 
 -- Moving a parent can move Target of Target (or another user-anchored unit)
 -- without applying its spec. Read the final rectangles after the layout batch.
-function Borders.RefreshAttachedUnits()
+function Borders.RefreshAttachedUnits(viewportPixel)
   if not MODERN_OUTLINE then return end
-  local pixel
+  viewportPixel = viewportPixel or ScreenPixelSize()
   for i = 1, #UF.unitOrder do
     local frame = UF.frames[UF.unitOrder[i]]
     if frame and (frame.MSUFBorderOverlay or frame.MSUFNormalOutlineBounds) and frame._msufAnchor and frame._msufAnchor ~= UIParent then
-      pixel = pixel or ScreenPixelSize()
-      Borders.RefreshPixelGeometry(frame, false, pixel)
+      Borders.RefreshPixelGeometry(frame, nil, viewportPixel)
     end
   end
 end
@@ -1232,6 +1264,7 @@ function Borders.Create(frame)
   EnsureTexturedBorderPieces(frame)
 end
 
+local ApplyBossPhysicalBarGeometry
 function Borders.Apply(frame, spec)
   -- UnitFrames/Engine/MSUF_UF_Factory.lua owns the boss bar geometry and loads
   -- after the elements; a spec applies only once the core has loaded.

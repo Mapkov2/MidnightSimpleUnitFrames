@@ -13,20 +13,20 @@
       "proven": 4456
     },
     "Mists": {
-      "declarations": 7484,
-      "initialDeclarations": 5086,
+      "declarations": 7485,
+      "initialDeclarations": 5087,
       "profileControls": 3963,
       "proven": 3963
     },
     "TBC": {
-      "declarations": 6868,
-      "initialDeclarations": 4689,
+      "declarations": 6869,
+      "initialDeclarations": 4690,
       "profileControls": 3579,
       "proven": 3579
     },
     "Vanilla": {
-      "declarations": 5292,
-      "initialDeclarations": 3581,
+      "declarations": 5293,
+      "initialDeclarations": 3582,
       "profileControls": 2622,
       "proven": 2622
     }

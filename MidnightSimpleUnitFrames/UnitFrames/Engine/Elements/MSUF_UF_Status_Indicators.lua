@@ -474,6 +474,7 @@ local function CreateConsumptionReader()
     return ClassifyConsumption(auras, unrelated)
   end
 end
+local GetConsumptionText = BuildConsumptionStatus()
 
 local GetConsumptionText
 if IS_FOREVER and C_UnitAuras and C_UnitAuras.GetUnitAuras then

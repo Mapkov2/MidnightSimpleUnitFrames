@@ -27,7 +27,9 @@ for _, unit in ipairs({ "player", "target" }) do
     for index = 1, 4 do
         probingDefensives = unit == "player" and index == 4
         for _, tool in ipairs({ "filters", "layout", "appearance", "effect", "behavior", "setup", "whitelist" }) do
+            capturingMotion = unit == "player" and index == 4 and tool == "appearance"
             M.BuildAuras3CompactCustomWorkspace(ctx, M.Widgets.PageBuilder(ctx), unit, index, tool)
+            capturingMotion = false
         end
     end
 end

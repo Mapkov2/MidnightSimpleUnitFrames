@@ -595,6 +595,12 @@ function W.DropdownOverflowText(owner)
     if not (owner and owner._msuf2ControlKind == "dropdown") then return nil, nil end
     return TruncatedText(owner._msuf2Title), TruncatedText(owner._msuf2Label)
 end
+--- Full title and selected-value text of a dropdown field whose label had to be
+--- cut short (nil when it fits). Page tooltips on the field append the value.
+function W.DropdownOverflowText(owner)
+    if not (owner and owner._msuf2ControlKind == "dropdown") then return nil, nil end
+    return TruncatedText(owner._msuf2Title), TruncatedText(owner._msuf2Label)
+end
 local function DropdownItemIcon(item)
     if type(item) ~= "table" then return nil end
     if item.previewKind == "statusbar" or item.statusbarPreview == true then return nil end

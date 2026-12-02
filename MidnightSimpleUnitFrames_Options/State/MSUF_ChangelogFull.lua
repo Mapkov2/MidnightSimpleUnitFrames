@@ -8,43 +8,74 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "9308434E62350FD828FC88B355403D139749D0749A4B7E154CDA199C6F10D372",
-    currentVersion = "7.0.5-beta3",
+    sourceSha256 = "ED6372804ECE3BEE06E0AA10F9A61BF69E93691A72E9CD7B5BEA3E3C3BBA0614",
+    currentVersion = "7.0.51",
     historyFromVersion = "6.02",
-    previousVersion = "7.0.4",
-    rangeLabel = "7.0.4 -> 7.0.5-beta3",
+    previousVersion = "6.02",
+    rangeLabel = "6.02 -> 7.0.51",
     entries = {
         {
-            version = "7.0.5-beta3",
-            date = "2026-11-27",
+            version = "7.0.51",
+            date = "2026-11-28",
             sections = {
                 {
-                    title = "Unit frames and resources",
+                    title = "Fixes",
                     bullets = {
-                        "Fixed the missing-health background on Retail unit, party and raid frames. It now stays opaque at full opacity, including while health animates.",
-                        "Class resource pips now use physical pixel spacing and realign after UI scale changes. Combo points clear stale charged colors when resource data becomes restricted and restore the correct colors when it becomes readable.",
-                        "Fixed inline Target of Target positioning when using direct text layouts. The name anchor selector now updates those layouts too.",
-                        "Group frames use their configured NPC name colors, and long names leave room for visible health text.",
-                        "Fixed Blizzard Raid Manager visibility when opened from a shortcut or gamepad in automatic mode.",
-                        "The 3D portrait performance warning now appears whenever 3D is selected from the render dropdown.",
+                        "Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.",
+                    },
+                },
+            },
+        },
+        {
+            version = "7.0.5",
+            date = "2026-11-28",
+            sections = {
+                {
+                    title = "Highlights",
+                    bullets = {
+                        {
+                            text = "3D portraits. Open Unit Frames > Player > Portrait to try them. They're also available on other supported unit frames and party frames. On Retail and WoW Forever, affected portraits switch to 2D automatically during instanced combat. Player and pet portraits can stay in 3D.",
+                            link = {
+                                pageKey = "uf_player",
+                                query = "3D portrait",
+                                label = "Player Portrait Render",
+                                sectionId = "portrait",
+                                controlId = "menu2.uf_player.unit.portrait.portraitrender",
+                                settingKey = "player.portraitRender",
+                                prepareKind = "menuTab",
+                                prepareValue = "general",
+                            },
+                        },
+                        {
+                            text = "Pixel-perfect alignment. Frame outlines, attached auras, castbars, castbar icons, and class resource pips line up on the physical pixel grid. Options and Edit Mode previews follow the same placement rules.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Cast timer. Long casts show >30 while more than 30 seconds remain on supported timer displays, then switch to the countdown.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Combat timer. Anchor it to the top-right corner of the chat window and choose plain text or square, round, curly, or angle brackets.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Edit Mode pop-ups. When editable elements overlap, click to choose which settings pop-up opens. Hover a choice to highlight its element.",
+                            linkless = true,
+                        },
                     },
                 },
                 {
-                    title = "Castbars and combat timer",
+                    title = "Fixes and improvements",
                     bullets = {
-                        "Fixed player castbar placement and width when attached to the Utility cooldown row. Options and Edit Mode show the same anchor, and the castbar keeps the row's width when space is tight.",
-                        "Cast timers show >30 while more than 30 seconds remain on supported timer displays.",
-                        "The combat timer can anchor to the top-right of the chat window. Its timer format can also display brackets.",
-                    },
-                },
-                {
-                    title = "Auras and options",
-                    bullets = {
-                        "Aura previews now fade expired icons and slide the remaining icons into place. Aura Style exposes the shared new-icon animation option, and custom auras can override it. Reduce menu motion affects the preview, while Aura Style controls animation in the game.",
-                        "Fixed custom aura icon dimensions in previews and kept the Resources color preview clear of aura icons.",
-                        "Fixed clipped tab labels at different menu zoom levels and fixed the Icon Skins preview so captions and icons stay within their section.",
-                        "The menu can inherit the global font and refreshes when that font changes.",
-                        "Reduce menu motion leaves in-game unit-frame and castbar fades under their own settings.",
+                        "Fixed missing-health backgrounds at full opacity and cleaned up the first visible pixel along the frame outline. Class resource pips realign after UI scale changes.",
+                        "Fixed rare party layout and portrait issues when joining in combat, and party sorting when names arrive late in a dungeon.",
+                        "Fixed 3D portraits showing the previous target when Blizzard withholds the current target identity. That unit uses its own 2D portrait until the client can display a 3D model.",
+                        "Player castbars attached to the Utility cooldown row match its width and position. Boss castbars retain their saved positions.",
+                        "Aura previews follow in-game spacing and expiry. External defensive auras can use their own icon style and shape.",
+                        "On WoW Forever, improved health and power updates for dependent unit frames and added Riptide ranks to group spell indicators.",
+                        "The Bars page places its Party and Raid samples in the same position as the first live group frame and keeps visible groups in place.",
+                        "Fixed unreadable separators in the Edit Mode movement hint.",
+                        "Updated the Modern Dark preset.",
                     },
                 },
             },

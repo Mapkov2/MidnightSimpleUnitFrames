@@ -362,7 +362,7 @@
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalFonts.lua",
-          "source_sha256": "e51c79c040d364b018fdeb1ce251a91a11cb657ab300ee6c429466458d33445e",
+          "source_sha256": "0ebe68bce1e32aea612befd81818904d2eec7bdcf62908fd8d8f3384221e59a7",
           "review_note": "2026-11-17: independently reviewed searchIndexed metadata on the existing ephemeral gradient opener; renderer unchanged."
         },
         {
@@ -375,7 +375,7 @@
         },
         {
           "file": "Pages/MSUF_Menu2_UnitSectionShared.lua",
-          "source_sha256": "d38b8d3fba1391be612f89877f3ed7d497c9c091f2cc081414795c30f61643ac"
+          "source_sha256": "4ba82fd7b010190020fbf390da6278ffe48412cbca735b6794fe0741f1d0b692"
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",

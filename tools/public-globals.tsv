@@ -120,7 +120,7 @@ MSUF2.activeKey	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_
 MSUF2.cache	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_PageLifecycle.lua:17	MSUF_Suite_Options:Pages/HUD.lua:25	1	1	suite	all	Suite Menu2 reader
 MSUF2.frame	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua:2099	MSUF_Suite_Options:Menu/Bridge.lua:732	1	1	suite	static	Suite Menu2 reader
 MSUF2.navItems	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Navigation.lua:43	MSUF_Suite_Options:Menu/Register.lua:128	1	1	suite	all	Suite Menu2 reader
-MSUF2.navPrimaryForKey	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour.lua:3423	MSUF_Suite_Options:Menu/Register.lua:152	1	1	suite	all	Suite Menu2 reader
+MSUF2.navPrimaryForKey	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Navigation.lua:73	MSUF_Suite_Options:Menu/Register.lua:152	1	1	suite	all	Suite Menu2 reader
 MSUF2NativeDropdownList	frame	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Dropdowns.lua:383	MSUF_Suite_Options:Pages/CooldownManagerWidgets.lua:77	1	1	suite	static	
 MSUF2_Open	function	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_API.lua:17	MSUF_Suite:Core/Menu.lua:53|MapkoSkin:Core/Suite.lua:274|MSUF_Suite_Skin:Adapters/OwnedMicroBarEditMode.lua:198	3	3	suite,external	all	
 MSUF2_Window	frame	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua:827	blizzard:UISpecialFrames:827	0	0	blizzard-contract	static	
