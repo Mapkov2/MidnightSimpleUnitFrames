@@ -1,46 +1,46 @@
 {
   "clients": {
     "Forever": {
-      "declarations": 7546,
-      "initialDeclarations": 4897,
-      "profileControls": 4100,
-      "proven": 4100
+      "declarations": 7589,
+      "initialDeclarations": 4930,
+      "profileControls": 4135,
+      "proven": 4135
     },
     "Mainline": {
-      "declarations": 8113,
-      "initialDeclarations": 5123,
-      "profileControls": 4456,
-      "proven": 4456
+      "declarations": 8150,
+      "initialDeclarations": 5150,
+      "profileControls": 4486,
+      "proven": 4486
     },
     "Mists": {
-      "declarations": 7485,
-      "initialDeclarations": 5087,
-      "profileControls": 3963,
-      "proven": 3963
+      "declarations": 7519,
+      "initialDeclarations": 5111,
+      "profileControls": 3991,
+      "proven": 3991
     },
     "TBC": {
-      "declarations": 6869,
-      "initialDeclarations": 4690,
-      "profileControls": 3579,
-      "proven": 3579
+      "declarations": 6902,
+      "initialDeclarations": 4713,
+      "profileControls": 3606,
+      "proven": 3606
     },
     "Vanilla": {
-      "declarations": 5293,
-      "initialDeclarations": 3582,
-      "profileControls": 2622,
-      "proven": 2622
+      "declarations": 5323,
+      "initialDeclarations": 3602,
+      "profileControls": 2646,
+      "proven": 2646
     }
   },
   "generatorVersion": "menu-schema-coverage/4",
   "issueCount": 0,
-  "projectionSha256": "ddfef7118a9780ccab706008ae7fe153901c97a1a24cb75623d516e9be41e893",
+  "projectionSha256": "d8aa3cdce153d0478d5c940a67a37c614401cd12dc92086d0b25bb2fa559b6ac",
   "projectionVersion": 2,
-  "sourceSha256": "6AF06E0DF667E02431F59BDABB78E8B7CE19FEE317A2F51DCA64CD8518B38061",
+  "sourceSha256": "110A8526A09028B528F1065613B81B5178AF8C5AAA0DEF991C8F537C51005FCF",
   "totals": {
-    "declarations": 35303,
-    "initialDeclarations": 23376,
-    "profileControls": 18720,
-    "proven": 18720
+    "declarations": 35483,
+    "initialDeclarations": 23506,
+    "profileControls": 18864,
+    "proven": 18864
   },
   "version": 1
 }
