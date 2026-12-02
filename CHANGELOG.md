@@ -1,5 +1,34 @@
 # Midnight Simple Unit Frames Changelog
 
+## 7.0.52-beta2 - 2026-12-02
+
+### Highlights
+
+- **Search.** Reopen recent searches and jump directly to the setting highlighted in the results.
+<!-- msuf-menu-link: none -->
+- **Druid resources.** Choose how Player Power, Class Resource, and Alternative Mana stack by form when Player Power is detached.
+<!-- msuf-menu-link: none -->
+- **Edit Mode.** Choose between overlapping elements before opening a settings panel. Hover a choice to see which element it controls.
+<!-- msuf-menu-link: none -->
+
+### Fixes
+
+- Refined castbar spell text, timer spacing, and preview placement. Profile transfers preserve castbar layout settings.
+- Improved aura spacing, previews, and visibility as unit frames appear or disappear.
+- Refined frame outline placement and health change previews. Party and raid samples follow the live frame layout more closely.
+- Updated the Options window controls and improved menu previews and navigation at different window sizes.
+
+## 7.0.52-beta1 - 2026-11-29
+
+### Highlights
+
+- **Health and power animations.** Choose new damage, healing, and fill-edge effects for health bars and preview them in the dropdowns. Power bars support smooth and chunked fills.
+<!-- msuf-menu-link: none -->
+- **Alternative Mana power text.** Show your current mana, maximum mana, or percentage on the Alternative Mana bar, with adjustable size and position.
+<!-- msuf-menu-link: none -->
+- **Frame Outline.** Enable **Keep outline on frame** under Bars > Frame Outline to draw True Outline artwork inside the frame edge.
+<!-- msuf-menu-link: none -->
+
 ## 7.0.51 - 2026-11-28
 
 ### Fixes

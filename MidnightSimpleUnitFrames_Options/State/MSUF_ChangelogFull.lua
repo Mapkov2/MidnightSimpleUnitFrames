@@ -8,12 +8,44 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "ED6372804ECE3BEE06E0AA10F9A61BF69E93691A72E9CD7B5BEA3E3C3BBA0614",
-    currentVersion = "7.0.51",
+    sourceSha256 = "8312B3D92918A096C63864F4B04249A2097829E623EA1D50526DAA03A9835B63",
+    currentVersion = "7.0.52-beta2",
     historyFromVersion = "6.02",
-    previousVersion = "6.02",
-    rangeLabel = "6.02 -> 7.0.51",
+    previousVersion = "7.0.51",
+    rangeLabel = "7.0.51 -> 7.0.52-beta2",
     entries = {
+        {
+            version = "7.0.52-beta2",
+            date = "2026-12-02",
+            sections = {
+                {
+                    title = "Highlights",
+                    bullets = {
+                        {
+                            text = "Search. Reopen recent searches and jump directly to the setting highlighted in the results.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Druid resources. Choose how Player Power, Class Resource, and Alternative Mana stack by form when Player Power is detached.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Edit Mode. Choose between overlapping elements before opening a settings panel. Hover a choice to see which element it controls.",
+                            linkless = true,
+                        },
+                    },
+                },
+                {
+                    title = "Fixes",
+                    bullets = {
+                        "Refined castbar spell text, timer spacing, and preview placement. Profile transfers preserve castbar layout settings.",
+                        "Improved aura spacing, previews, and visibility as unit frames appear or disappear.",
+                        "Refined frame outline placement and health change previews. Party and raid samples follow the live frame layout more closely.",
+                        "Updated the Options window controls and improved menu previews and navigation at different window sizes.",
+                    },
+                },
+            },
+        },
         {
             version = "7.0.51",
             date = "2026-11-28",
