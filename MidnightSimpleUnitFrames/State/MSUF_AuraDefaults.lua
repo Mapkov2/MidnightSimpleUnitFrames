@@ -5,16 +5,17 @@ MSUF.AuraConfig = AuraConfig
 
 function AuraConfig.CreateAliasAdder(A3)
     return function(out, spellID)
-    spellID = tonumber(spellID)
-    if not (out and spellID and spellID > 0) then return end
-    spellID = math.floor(spellID + 0.5)
-    out[spellID] = true
-    local aliases = A3.AuraSpellIDAliases[spellID]
-    for i = 1, type(aliases) == "table" and #aliases or 0 do
-        local auraSpellID = tonumber(aliases[i])
-        if auraSpellID and auraSpellID > 0 then out[math.floor(auraSpellID + 0.5)] = true end
+        spellID = tonumber(spellID)
+        if not (out and spellID and spellID > 0) then return end
+        spellID = math.floor(spellID + 0.5)
+        out[spellID] = true
+        local aliases = A3.AuraSpellIDAliases[spellID]
+        if type(aliases) ~= "table" then return end
+        for i = 1, #aliases do
+            local auraSpellID = tonumber(aliases[i])
+            if auraSpellID and auraSpellID > 0 then out[math.floor(auraSpellID + 0.5)] = true end
+        end
     end
-end
 end
 
 function AuraConfig.ClampNumber(value, defaultValue, minValue, maxValue)

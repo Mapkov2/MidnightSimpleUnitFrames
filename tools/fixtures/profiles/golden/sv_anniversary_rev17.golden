@@ -23,6 +23,7 @@ resolve["Char02-Realm01"] = "Default <- Profile01"
 resolve["NewChar-NewRealm"] = "Default <- Profile01"
 profile["Profile01"]._msufStateSchema = 700
 profile["Profile01"].arena.fadeInOnShow = false
+profile["Profile01"].auras3.customContainers.perUnit.player.items[4].placed.animateAppearance = false
 profile["Profile01"].bars.manaRegenSparkAlpha = 0.35
 profile["Profile01"].bars.manaRegenSparkWidth = 2
 profile["Profile01"].bars.manaRegenStyle = "spark"
@@ -95,6 +96,7 @@ roundtrip.Profile01.excepted[".general.blizzardEditModeSnapshot.minimap.settings
 roundtrip.Profile01.excepted[".general.blizzardEditModeSnapshot.minimap.settings[2]"] = "editModeOptIn dropped: 5 -> nil"
 roundtrip.Profile01.excepted[".general.blizzardEditModeSnapshot.minimap.x"] = "editModeOptIn dropped: 0 -> nil"
 roundtrip.Profile01.excepted[".general.blizzardEditModeSnapshot.minimap.y"] = "editModeOptIn dropped: 0 -> nil"
+roundtrip.Profile01.excepted[".general.castbarHideLongCasts"] = "filledOnImport added: nil -> true"
 roundtrip.Profile01.excepted[".gf_mythicraid.screenPositionHeight"] = "screenReference added: nil -> 1080"
 roundtrip.Profile01.excepted[".gf_mythicraid.screenPositionMode"] = "screenReference added: nil -> \"relativeHeight\""
 roundtrip.Profile01.excepted[".gf_party.screenPositionHeight"] = "screenReference added: nil -> 1080"

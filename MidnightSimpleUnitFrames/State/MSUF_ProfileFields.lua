@@ -107,6 +107,11 @@ DeclareGeneral("colors", [[
     healthGradientHighR healthGradientHighG healthGradientHighB healthGradientLowR
     healthGradientLowG healthGradientLowB healthGradientMidR healthGradientMidG healthGradientMidB
     healthLossColorR healthLossColorG healthLossColorB highlightColor kickNotReadyColor kickReadyColor
+    healthFxEmberColorR healthFxEmberColorG healthFxEmberColorB healthFxSparkColorR healthFxSparkColorG
+    healthFxSparkColorB healthFxFlareColorR healthFxFlareColorG healthFxFlareColorB healthFxSplashColorR
+    healthFxSplashColorG healthFxSplashColorB healthFxGlowColorR healthFxGlowColorG healthFxGlowColorB
+    healthFxFlashColorR healthFxFlashColorG healthFxFlashColorB healthFxSweepColorR healthFxSweepColorG
+    healthFxSweepColorB healthFxGhostColorR healthFxGhostColorG healthFxGhostColorB
     nameClassColor nameNpcClassColor npcClassColorBar npcColorMode npcNameRed npcTypeColorBar
     npcTypeColorText portraitBgColorR portraitBgColorG portraitBgColorB portraitBgColorA
     portraitBorderColorR portraitBorderColorG portraitBorderColorB portraitBorderColorA

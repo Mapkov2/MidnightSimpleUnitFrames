@@ -123,6 +123,38 @@ assert(variants.MatchSignature(db) == (flavor == "Forever" and 2 or 0))
 mode = true
 assert(variants.MatchSignature(db) == (flavor == "Forever" and 1 or 0))
 db.profileVariants, mw.env.InputUtil = original, input
+do
+    local base = db.player.width
+    local partyX = db.gf_party.offsetX or 0
+    local activeSpec = variants.Context(db).spec
+    local otherTankSpec = tostring(activeSpec == 66 and 73 or 66)
+    db.profileVariants = assert(variants.Validate({ version = 1, entries = {
+        { name = "Healer", conditions = { manual = true }, patch = {
+            { path = { "player", "width" }, value = base + 20 },
+            { path = { "gf_party", "offsetX" }, value = partyX + 180 },
+        } },
+        { name = "Tank", conditions = { specs = { [otherTankSpec] = true } }, patch = {
+            { path = { "gf_party", "offsetX" }, value = partyX - 120 },
+        } },
+        { name = "DPS", patch = {
+            { path = { "player", "width" }, value = base + 10 },
+            { path = { "gf_party", "offsetX" }, value = partyX + 40 },
+        } },
+    } }))
+    assert(variants.ApplyEquipmentVariant("Healer"))
+    assert(db.player.width == base + 20 and db.gf_party.offsetX == partyX + 180,
+        "the assigned equipment variant must win an automatic layout")
+    assert(variants.ApplyEquipmentVariant("Healer") and db.player.width == base + 20,
+        "re-equipping the set toggled its variant off")
+    assert(variants.ApplyEquipmentVariant("Tank") and db.gf_party.offsetX == partyX - 120,
+        "the Tank equipment variant could not override a different native specialization")
+    assert(variants.Context(db).spec == activeSpec, "an equipment variant changed the native specialization")
+    assert(variants.ApplyEquipmentVariant(nil) and db.player.width == base + 10 and db.gf_party.offsetX == partyX + 40,
+        "clearing the equipment override did not resume the normal variant conditions")
+    variants.Restore()
+    db.profileVariants = original
+    variants.ResolveCurrent()
+end
 local saved = W.Points()[1]
 mw.world:LoadFile(root .. "/MidnightSimpleUnitFrames/State/MSUF_ProfileWorkbench.lua", "MidnightSimpleUnitFrames", mw.core)
 assert(mw.core.ProfileWorkbench.Points()[1] == saved, "restore points survive module reload through SavedVariables")

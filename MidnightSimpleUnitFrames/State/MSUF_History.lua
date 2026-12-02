@@ -1167,6 +1167,7 @@ end
 local function ApplyHistorySnapshot(snapshot, reason, source, trustProfile)
     return RunHistoryRestore(snapshot, reason, source, RestoreHistorySnapshot, trustProfile)
 end
+-- Earlier clients and external editors use this snapshot pair independently of the tour UI.
 function M.CaptureGuidedTourRestorePoint()
     if IsConfigCombatLocked() then return nil end
     local snapshot = SnapshotDB()

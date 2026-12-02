@@ -115,6 +115,7 @@ local stages = {
         castbarFadeEnabled = false,
     },
     ["bars_13"] = {
+        castbarHideLongCasts = true,
         castbarFocusShowIcon = true,
         castbarFocusShowSpellName = true,
         castbarFocusShowTargetName = false,

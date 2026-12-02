@@ -4842,7 +4842,7 @@ profile["Profile01"].pet.petHappinessIndicatorOffsetY = nil
 profile["Profile01"].pet.petHappinessIndicatorSize = nil
 profile["Profile01"].pet.showPetHappinessIndicator = nil
 [Forever]
-login.rebindChangedPaths = 151
+login.rebindChangedPaths = 190
 profile["Profile01"].arena.hpBarAlpha = 1
 profile["Profile01"].arena.powerBarHeight = 3
 profile["Profile01"].arena.screenPositionHeight = nil
@@ -4859,6 +4859,7 @@ profile["Profile01"].auras3.perUnit.player.layoutShared.debuffTypeBorderMode = "
 profile["Profile01"].auras3.perUnit.player.layoutShared.useDebuffTypeBorders = false
 profile["Profile01"].auras3.perUnit.target.layoutShared.debuffTypeBorderMode = "OFF"
 profile["Profile01"].auras3.perUnit.target.layoutShared.useDebuffTypeBorders = false
+profile["Profile01"].auras3.shared.animateNewIcons = false
 profile["Profile01"].boss.screenPositionHeight = nil
 profile["Profile01"].boss.screenPositionMode = nil
 profile["Profile01"].focus.screenPositionHeight = nil

@@ -82,7 +82,7 @@ roundtrip.Default.excepted[".target.screenPositionMode"] = "screenReference adde
 roundtrip.Default.excepted[".targettarget.screenPositionHeight"] = "screenReference added: nil -> 1080"
 roundtrip.Default.excepted[".targettarget.screenPositionMode"] = "screenReference added: nil -> \"relativeHeight\""
 [Forever]
-login.rebindChangedPaths = 151
+login.rebindChangedPaths = 190
 roundtrip.Default.excepted[".arena.screenPositionHeight"] = "screenReference changed: 1440 -> 1080"
 roundtrip.Default.excepted[".gf_mythicraid.screenPositionHeight"] = "screenReference changed: 1440 -> 1080"
 roundtrip.Default.excepted[".gf_party.screenPositionHeight"] = "screenReference changed: 1440 -> 1080"

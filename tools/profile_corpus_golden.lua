@@ -123,47 +123,15 @@ Corpus.ROUNDTRIP_EXCEPTIONS = {
     { "filledOnImport", "^%.general%._msufForeverMutedHealth_v1$", "added" },
     { "filledOnImport", "^%.general%.gcdBar[%w_]+$", "added" },
     { "filledOnImport", "^%.general%.kickReadyTimeMarker$", "added" },
+    -- Both castbar consumers read nil as enabled. Current-revision sparse profiles may
+    -- acquire the explicit true on import. An authored false or any other change fails.
+    { "filledOnImport", "^%.general%.castbarHideLongCasts$", "added", "nil -> true" },
     { "filledOnImport", "^%.gf_[%w_]+%.auras%.buff%.trackedStrata$", "added" },
 }
 
--- Errors a run may catch: frame code of the fake client failing where the
--- harness answers a frame size, scale or count read with a stub table (it
--- models no real frames). Each row is { context, file, message, clients }:
--- where the error was caught (an event, "timer", or the frame step of
--- FRAME_STEPS), the file it was raised in, its message without the line, and
--- the clients it occurs on ("*" for all five). Any other error fails the
--- corpus, a profile operation's error or refusal always does, and so does a
--- row that no longer occurs on a client it names (a full run of the client).
+-- Every corpus entry must complete with zero caught errors on each client.
 local ALL_CLIENTS = "*"
-local MIDNIGHT = { Mainline = true }
-local MAINLINE_FAMILY = { Mainline = true, Forever = true }
-local CLASSIC_CLIENTS = { Vanilla = true, TBC = true, Mists = true }
-local NUMBER_WITH_TABLE = "attempt to compare number with table"
-local TABLE_WITH_NUMBER = "attempt to compare table with number"
-Corpus.HARNESS_ERRORS = {
-    -- Generic frame fields are callable-table stubs: the text runtime has no
-    -- numeric healthSlotCount, and rounded art pools have no numeric pad bounds.
-    { "unit-frame apply", "MSUF_UF_Text_Runtime.lua", NUMBER_WITH_TABLE, ALL_CLIENTS },
-    { "module roundedUnitframes", "MSUF_UF_RoundedSurface.lua", "'for' initial value must be a number", ALL_CLIENTS },
-    -- A native frame reached from the screen cache is an unknown-frame stub;
-    -- its GetEffectiveScale result is a table instead of a native number.
-    { "unit-frame apply", "MSUF_UF_Runtime.lua", TABLE_WITH_NUMBER, MAINLINE_FAMILY },
-    -- Mainline's UnitPowerMax is not modelled, so the class-power module's
-    -- maximum-slot floor sees the generic native-API stub table.
-    { "module ClassPower", "MSUF_CP_Controller.lua", "bad argument #1 to 'math_floor' (number expected, got table)", MIDNIGHT },
-    { "timer", "MSUF_UF_RoundedSurface.lua", "'for' initial value must be a number", ALL_CLIENTS },
-    { "Highlight.Refresh", "MSUF_UF_Highlight.lua", NUMBER_WITH_TABLE, ALL_CLIENTS },
-    { "MSUF_ApplyModules", "MSUF_UF_RoundedSurface.lua", "'for' initial value must be a number", ALL_CLIENTS },
-    { "MSUF_ClassPower_Apply", "MSUF_CP_Controller.lua", "bad argument #1 to 'math_floor' (number expected, got table)",
-        MIDNIGHT },
-    -- Classic profiles authored on Era can resolve an unmodelled native unit
-    -- frame in Driver.ApplyAnchor (GetWidth is the generic fixture stub).
-    { "MSUF_Castbars_OnSettingsChanged", "MSUF_CastbarDriver.lua", NUMBER_WITH_TABLE, { TBC = true, Mists = true } },
-    { "MSUF_ApplyAllCastbarsAndSync", "MSUF_CastbarDriver.lua", NUMBER_WITH_TABLE, { Mists = true } },
-    { "MSUF_Castbars_OnSettingsChanged", "MSUF_CastbarAnchors.lua", NUMBER_WITH_TABLE, ALL_CLIENTS },
-    { "MSUF_ApplyAllCastbarsAndSync", "MSUF_CastbarAnchors.lua", NUMBER_WITH_TABLE, ALL_CLIENTS },
-    { "MSUF_Auras3.RefreshAll", "MSUF_UF_Text_Runtime.lua", NUMBER_WITH_TABLE, CLASSIC_CLIENTS },
-}
+Corpus.HARNESS_ERRORS = {}
 
 local function ErrorText(caught)
     return caught.context .. " | " .. caught.file .. " | " .. caught.message
@@ -421,7 +389,7 @@ end
 ---------------------------------------------------------------------------
 
 local chunkCache, graphCache = {}, {}
-local World, Emulator
+local World, Emulator, MenuWorld
 
 local function LoadCachedFile(world, path, addonName, namespace)
     local chunk = chunkCache[path]
@@ -512,6 +480,8 @@ function Corpus.NewWorld(root, flavor, character, beforeLoad, sourceRoot, gameTy
     World = World or assert(loadfile(root .. "/tools/tests/client_world.lua"))()
     Emulator = Emulator or assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
     local world = World.New(root, flavor)
+    MenuWorld = MenuWorld or assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+    MenuWorld.ApplyCoreTocMetadata(world, sourceRoot)
     world.isolated = {}
     world.LoadFile = LoadCachedFile
     -- A frame parented to a global the harness does not model has the
@@ -541,6 +511,28 @@ function Corpus.NewWorld(root, flavor, character, beforeLoad, sourceRoot, gameTy
     local name, realm = character:match("^(.-)%-(.*)$")
     env.UnitName = function() return name, nil end
     env.GetRealmName = function() return realm end
+    MenuWorld.InstallNativeUnitInputs(world)
+    if not world.client.isClassic then
+        local isLoaded, create = env.C_AddOns.IsAddOnLoaded, env.CreateFrame
+        env.C_AddOns.IsAddOnLoaded = function(addon)
+            return addon == "Blizzard_AuraContainer" or isLoaded(addon)
+        end
+        local function Noop() end
+        local settings = { "SetAuraGroupFilterString", "SetAuraGroupLayout", "SetAuraGroupMaxFrameCount",
+            "SetAuraGroupCandidateFilters", "SetAuraGroupSortMethod", "AddAuraGroup", "AddAuraSlot",
+            "SetAuraSlotFilterString", "SetAuraSlotCandidateFilters", "SetAuraSlotSortMethod", "AddItemEnchantment",
+            "SetFlowLayoutAnchorPoint", "SetFlowLayoutGrowthDirection", "SetFlowLayoutMaximumLineSize" }
+        env.CreateFrame = function(kind, ...)
+            local frame = create(kind, ...)
+            if kind == "AuraContainer" then
+                for _, key in ipairs(settings) do frame[key] = Noop end
+                function frame:SetEnabled(value) self.nativeEnabled = value end
+                function frame:SetUnit(unit) self.nativeUnit = unit end
+                function frame:GetUnit() return self.nativeUnit end
+            end
+            return frame
+        end
+    end
     if beforeLoad then beforeLoad(world) end
     local suffix = world.client.tocSuffix or flavor
     sourceRoot = (sourceRoot or world.root):gsub("\\", "/"):gsub("/$", "")
@@ -734,7 +726,8 @@ local function RoundTrip(world, run, name)
         for path, difference in pairs(differences) do
             local rule
             for _, candidate in ipairs(Corpus.ROUNDTRIP_EXCEPTIONS) do
-                if not rule and path:find(candidate[2]) and (candidate[3] == "any" or candidate[3] == difference.kind) then
+                if not rule and path:find(candidate[2]) and (candidate[3] == "any" or candidate[3] == difference.kind)
+                    and (not candidate[4] or candidate[4] == difference.text) then
                     rule = candidate[1]
                 end
             end

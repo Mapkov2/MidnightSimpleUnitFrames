@@ -698,6 +698,7 @@ roundtrip.Profile01.excepted[".targettarget.screenPositionHeight"] = "screenRefe
 roundtrip.Profile01.excepted[".targettarget.screenPositionMode"] = "screenReference added: nil -> \"relativeHeight\""
 [Mainline]
 login.rebindChangedPaths = 0
+profile["Profile01"].auras3.shared.animateNewIcons = nil
 profile["Profile01"].gf_mythicraid.threatText = nil
 profile["Profile01"].gf_mythicraid.threatTextAnchor = nil
 profile["Profile01"].gf_mythicraid.threatTextBackground = nil
@@ -729,7 +730,7 @@ profile["Profile01"].pet.petHappinessIndicatorOffsetY = nil
 profile["Profile01"].pet.petHappinessIndicatorSize = nil
 profile["Profile01"].pet.showPetHappinessIndicator = nil
 [Forever]
-login.rebindChangedPaths = 151
+login.rebindChangedPaths = 190
 profile["Profile01"].arena.screenPositionHeight = nil
 profile["Profile01"].arena.screenPositionMode = nil
 profile["Profile01"].auras3.perUnit.pet.layout.buffGroupOffsetX = nil
