@@ -289,6 +289,7 @@ local function CDMWidthSyncLayouts(force)
     if cpChanged and CP.visible and CP._pf and CP.currentMax and CP.currentMax > 0 and CP_Layout then
         local b = _cpDB.bars or {}
         CP_Layout(CP._pf, CP.currentMax, CP._layoutH or (b.classPowerHeight or 4), CP.powerType)
+        if CP.RefreshDruidFormStack then CP.RefreshDruidFormStack("class") end
         if CP.ironfur and CP.ironfur.InvalidateLayout then
             CP.ironfur.InvalidateLayout()
         end

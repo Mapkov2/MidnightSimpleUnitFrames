@@ -58,10 +58,25 @@ do
     box.layerAvailable.classText = true
     MenuWorld.FireScript(layer, "OnClick", "LeftButton")
     mw:RunTimers()
-    local _, widget = M.RuntimeControlCatalog.ResolveExactTarget("classpower", M.ClassPowerPageParts.Meta("behavior.text"))
+    local target = M.ClassPowerPageParts.Meta("behavior.text")
+    local record, widget = M.RuntimeControlCatalog.ResolveExactTarget("classpower", target)
     local highlight = M.cache.classpower.wrapper._msuf2SearchHighlight
     Check(widget and widget:IsVisible() and highlight and highlight:IsShown() and bars.classPowerShowText == false,
         "disabled resource text did not open its exact Show resource text control")
+    local exact = record.anchor or widget
+    Check(highlight:GetParent() == exact:GetParent() and highlight.allPoints == exact,
+        "an exact control must own both highlight edges inside its clipping and scale hierarchy")
+    local wrapper = M.cache.classpower.wrapper
+    local route = M.Search._RoutingAPI.ScrollToSearchAnchor
+    Check(route("classpower", nil, nil, nil, { sectionId = "classpower_behavior" }), "section route failed")
+    mw:RunTimers()
+    local _, relative = highlight:GetPoint(1)
+    Check(highlight:GetParent() == wrapper and relative == wrapper and highlight:GetHeight() == 32,
+        "a section must restore the full-width page band")
+    Check(route("classpower", nil, nil, nil, target), "control route after section failed")
+    mw:RunTimers()
+    Check(highlight:GetParent() == exact:GetParent() and highlight.allPoints == exact,
+        "returning from a section reused the full-width highlight")
     bars.classPowerShowText = old
 end
 
@@ -157,5 +172,68 @@ Check(M.ResourceExtrasPreview.Select("cost"), "Mana cost example unavailable")
 M.ResourceExtrasPreview.UpdateHeader(ui.page.ctx, "extras")
 box:Refresh()
 Check(Shown(box.detachedPower), "disabled live Power hides the example Power bar")
+
+-- Power Text on the real Mana painter: off by default, then sample Mana (Feral's
+-- primary is Energy), driven through the real menu controls with undo. Runs last.
+ui:Select("mana")
+bars.showAltMana, player.playerPowerSource = true, "AUTO"
+Select("druid_feral")
+box:Refresh()
+do
+    local AM, Text = box.auxiliary.AM, mw.core.UFText
+    local liveContainer = mw.env.MSUF_AltManaContainer
+    local liveChildren = liveContainer and #{ liveContainer:GetChildren() }
+    Check(bars.altManaTextEnabled == nil and AM.textFrame == nil and not box.layerAvailable.manaText
+        and not Shown(box.handleManaText), "Power Text is previewed without its setting")
+    for _, section in pairs(M.cache.classpower.sections or {}) do
+        local entry = section._msuf2CollapsibleEntry
+        if entry and entry.SetOpenImmediate then entry.SetOpenImmediate(true) end
+    end
+    mw:RunTimers()
+    local function Control(key)
+        for _, widget in ipairs(M.cache.classpower.searchWidgets or {}) do
+            local spec = widget._msuf2ControlSchema
+            if spec and spec.key == key then return M.ControlSchema.Setter(spec) end
+        end
+        error(flavor .. ": no menu control for " .. key)
+    end
+    -- Options-only: the live Class Resources apply these setters queue is dropped
+    -- (this menu world does not model a live player); the preview repaints itself.
+    local function Refresh() mw.world.widgets:ClearTimers() box:Refresh() end
+    Control("altManaTextEnabled")(true)
+    Refresh()
+    Check(bars.altManaTextEnabled == true, "the menu switch did not enable Power Text")
+    Check(Shown(AM.textFrame) and Shown(box.handleManaText) and box.layerAvailable.manaText,
+        "enabled Power Text is not previewed")
+    Check(AM.text:GetText() == "68%", "preview does not show the sample Mana percent: " .. tostring(AM.text:GetText()))
+    Control("altManaTextMode")("CURMAX")
+    Refresh()
+    local curmax = Text.FormatValue(163200, true) .. " / " .. Text.FormatValue(240000, true)
+    Check(AM.text:GetText() == curmax, "preview Current / Max is " .. tostring(AM.text:GetText()) .. ", expected " .. curmax)
+    Control("altManaTextSize")(18)
+    Refresh()
+    Check(select(2, AM.text:GetFont()) == 18, "preview text size does not follow the menu")
+    Check(M.Undo(), "Power Text size cannot be undone")
+    Refresh()
+    Check(bars.altManaTextSize ~= 18 and select(2, AM.text:GetFont()) == 12, "undo did not restore the preview text size")
+    -- Layers: the text and its handle follow the Mana bar layer and their own.
+    box.layerVisibility.manaText = false
+    box:Refresh()
+    Check(not Shown(AM.textFrame) and not Shown(box.handleManaText) and Shown(box.altMana), "Mana Text layer off left text")
+    box.layerVisibility.manaText, box.layerVisibility.mana = nil, false
+    box:Refresh()
+    Check(not Shown(AM.textFrame) and not Shown(box.handleManaText), "Mana bar layer off left its text or handle")
+    box.layerVisibility.mana = nil
+    box:Refresh()
+    Check(Shown(AM.textFrame) and Shown(box.handleManaText), "text and handle do not return with the Mana layer")
+    -- Sample values never reach the live bar.
+    if liveContainer then Check(#{ liveContainer:GetChildren() } == liveChildren, "the preview drew on the live Mana bar") end
+    Check(AM ~= nil and AM.container ~= liveContainer, "preview shares the live Mana state")
+    Control("altManaTextEnabled")(false)
+    Refresh()
+    Check(not Shown(AM.textFrame) and not Shown(box.handleManaText) and not box.layerAvailable.manaText,
+        "disabled Power Text is still previewed")
+    for _, key in ipairs({ "altManaTextEnabled", "altManaTextMode", "altManaTextSize" }) do bars[key] = nil end
+end
 
 print("PASS Class Resources auxiliary previews: " .. flavor)

@@ -174,20 +174,49 @@ local function BuildHand(ctx, b, hand, ui, layout)
         Schema.Build(ctx, section, rows, ROW_OPTIONS)
     end
 end
+-- The common cue color first, then one color per queued attack. The attack
+-- colors apply only while "nextSwingAttackColors" is on.
+local function AttachCueColors(section, attacks, ui)
+    local function Target(key, label)
+        return {
+            label = label,
+            getRGB = function() return unpack(Swing.Get("main", key)) end,
+            setRGB = function(r, g, blue)
+                Swing.Set("main", key, { r, g, blue })
+                ui.Paint()
+            end,
+        }
+    end
+    W.AttachContextColorShortcut(section, {
+        title = "Swing Timer colors", historySource = "menu:swing-colors-main", maxTargets = 1 + #attacks,
+        getTargets = function()
+            local targets = { Target("nextSwingColor", COLORS[6][2]) }
+            for i = 1, #attacks do
+                local attack = attacks[i]
+                targets[i + 1] = Target(attack.colorKey, M.Format("Cue color for %s", attack.name or tostring(attack.id)))
+            end
+            return targets
+        end,
+    })
+end
 local function BuildCue(ctx, b, ui, width)
     local attacks = Swing.CueAttacks()
-    local cue = AddHandSection(ctx, b, "main", "swing_next", "Next-swing attacks", 90 + #attacks * 58, false, ui)
+    local cue = AddHandSection(ctx, b, "main", "swing_next", "Next-swing attacks", 126 + #attacks * 58, false, ui)
     BindHeader(ctx, cue, "main", "nextSwingCue", "Show the queued next-swing attack", ui)
-    AttachColors(cue, "main", { 6 }, ui)
+    AttachCueColors(cue, attacks, ui)
     local text = HandRow("main", "nextSwingText", "flowToggle",
         { "Name the queued attack on the main-hand bar" }, ui, { 28, -42 })
     text.tip = { "Name the queued attack on the main-hand bar",
         "While an attack waits for your next swing, the main-hand bar's title shows its name in the cue color, or the text you set for that attack below." }
-    local rows = { text }
+    local colors = HandRow("main", "nextSwingAttackColors", "flowToggle",
+        { "Use a separate cue color for each attack" }, ui, { 28, -78 })
+    colors.tip = { "Use a separate cue color for each attack",
+        "Off: every queued attack uses the next-swing cue color. On: each attack uses its own color from this section's color menu." }
+    local rows = { text, colors }
     for i, attack in ipairs(attacks) do
         local label = M.Format("Text for %s (empty: spell name)", attack.name or tostring(attack.id))
         local row = HandRow("main", attack.key, "textinput", { label, math.min(400, width - 80), true },
-            ui, { 28, -82 - (i - 1) * 58 })
+            ui, { 28, -118 - (i - 1) * 58 })
         row.commitOnBlur = true
         -- Keep the Support text adapter's empty-string policy in the row's own accessors.
         local get = row.get

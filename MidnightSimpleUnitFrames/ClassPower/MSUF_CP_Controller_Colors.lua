@@ -183,6 +183,30 @@ local function ResolveChargedColor()
     return 0.60, 0.20, 0.80
 end
 
+--- The background of an empty empowered pip. Automatic (every profile without
+--- the custom mode) darkens the empowered fill color; custom uses the
+--- Background color chosen for Empowered / Charged, with its own opacity.
+local function DarkenChargedChannel(value)
+    value = value * 0.45
+    if value < 0.05 then return 0.05 end
+    return value
+end
+
+local function ResolveChargedBgColor(chargedR, chargedG, chargedB, config)
+    config = config or _cpDB
+    local bars = config.bars
+    if type(bars) == "table" and bars.chargedComboPointBgMode == "custom" then
+        local alpha = tonumber(bars.chargedComboPointBgAlpha)
+        if not alpha or alpha ~= alpha then alpha = 1
+        elseif alpha < 0 then alpha = 0
+        elseif alpha > 1 then alpha = 1 end
+        local r, g, b = OverrideRGB(config.bgColorOverrides, "CHARGED")
+        if r then return r, g, b, alpha end
+        return DarkenChargedChannel(chargedR), DarkenChargedChannel(chargedG), DarkenChargedChannel(chargedB), alpha
+    end
+    return DarkenChargedChannel(chargedR), DarkenChargedChannel(chargedG), DarkenChargedChannel(chargedB), 1
+end
+
 local COMBO_POINT_SLOT_TOKENS = {
     "COMBO_POINTS_1", "COMBO_POINTS_2", "COMBO_POINTS_3", "COMBO_POINTS_4",
     "COMBO_POINTS_5", "COMBO_POINTS_6", "COMBO_POINTS_7",
@@ -240,6 +264,7 @@ local shared = {
     ResolveSlotColorMode = ResolveSlotColorMode,
     ResolveSlotColor = ResolveSlotColor,
     ResolveFullColor = ResolveFullResourceColor,
+    ResolveChargedBgColor = ResolveChargedBgColor,
     COMBO_POINT_SLOT_TOKENS = COMBO_POINT_SLOT_TOKENS,
     COMBO_POINT_RAMP_R = COMBO_POINT_RAMP_R,
     COMBO_POINT_RAMP_G = COMBO_POINT_RAMP_G,
@@ -274,6 +299,7 @@ return function(E)
         InvalidateCaches = CP_InvalidateColorCaches,
         ResetTokens = CP_ResetColorTokens,
         ResolveChargedColor = ResolveChargedColor,
+        ResolveChargedBgColor = ResolveChargedBgColor,
         ResolveSlotColorMode = ResolveSlotColorMode,
         ResolveSlotColor = ResolveSlotColor,
         ResolveFullResourceColor = ResolveFullResourceColor,

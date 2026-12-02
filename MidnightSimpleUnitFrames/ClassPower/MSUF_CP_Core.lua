@@ -236,6 +236,7 @@ do
                 CP_EnsureBars(pf, maxP)
                 CP_Layout(pf, maxP, CP._layoutH or ((runtimeEnv._cpDB.bars and runtimeEnv._cpDB.bars.classPowerHeight) or 4),
                     CP.powerType)
+                if CP.RefreshDruidFormStack then CP.RefreshDruidFormStack("class") end
             else
                 CP.currentMax = maxP
             end

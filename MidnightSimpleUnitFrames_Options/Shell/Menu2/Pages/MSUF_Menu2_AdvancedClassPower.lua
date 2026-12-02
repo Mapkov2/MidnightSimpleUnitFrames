@@ -45,6 +45,13 @@ local CLASSPOWER_SETTING_KEY_BY_PATH = {
     ["druid_forms.cat"] = "bars.classPowerCatVisibility",
     ["druid_forms.bear"] = "bars.classPowerBearVisibility",
     ["druid_forms.moonkin"] = "bars.classPowerMoonkinVisibility",
+    ["druid_forms.arrangement.enabled"] = "bars.druidFormResourceLayout",
+    ["druid_forms.arrangement.cat1"] = "bars.druidCatResourceOrder1",
+    ["druid_forms.arrangement.cat2"] = "bars.druidCatResourceOrder2",
+    ["druid_forms.arrangement.cat3"] = "bars.druidCatResourceOrder3",
+    ["druid_forms.arrangement.bear1"] = "bars.druidBearResourceOrder1",
+    ["druid_forms.arrangement.bear2"] = "bars.druidBearResourceOrder2",
+    ["druid_forms.arrangement.gap"] = "bars.druidFormResourceGap",
     ["detached_power.visibility.independent"] = "bars.playerPowerIndependentVisibility",
     ["detached_power.visibility.out_of_combat"] = "bars.playerPowerHideOOC",
     ["detached_power.visibility.when_full"] = "bars.playerPowerHideWhenFull",
@@ -66,6 +73,14 @@ local CLASSPOWER_SETTING_KEY_BY_PATH = {
     ["alternative_mana.layout.x"] = "bars.altManaOffsetX",
     ["alternative_mana.layout.y"] = "bars.altManaOffsetY",
     ["alternative_mana.smooth_fill"] = "bars.altManaSmoothFill",
+    ["alternative_mana.text.enabled"] = "bars.altManaTextEnabled",
+    ["alternative_mana.text.mode"] = "bars.altManaTextMode",
+    ["alternative_mana.text.sep"] = "bars.altManaTextSeparator",
+    ["alternative_mana.text.altManaTextHidePercentSymbol"] = "bars.altManaTextHidePercentSymbol",
+    ["alternative_mana.text.anchor"] = "bars.altManaTextAnchor",
+    ["alternative_mana.text.size"] = "bars.altManaTextSize",
+    ["alternative_mana.text.x"] = "bars.altManaTextOffsetX",
+    ["alternative_mana.text.y"] = "bars.altManaTextOffsetY",
     ["behavior.anchor"] = "bars.classPowerAnchorToCooldown",
     ["behavior.charged"] = "bars.showChargedComboPoints",
     ["behavior.ebon"] = "bars.showEbonMight",
@@ -143,12 +158,14 @@ local CLASSPOWER_SETTING_KEY_BY_PATH = {
     ["player_hp.textures.fg"] = "bars.playerHPBarTexture",
     ["player_hp.textures.outline"] = "bars.playerHPBarOutline",
     ["style.opacity.bg"] = "bars.classPowerBgAlpha",
+    ["style.opacity.chargedBgAlpha"] = "bars.chargedComboPointBgAlpha",
     ["style.opacity.empty"] = "bars.classPowerEmptyAlpha",
     ["style.opacity.filled"] = "bars.classPowerFilledAlpha",
     ["style.pips.gap"] = "bars.classPowerGap",
     ["style.pips.outline"] = "bars.classPowerOutline",
     ["style.pips.separator"] = "bars.classPowerTickWidth",
     ["style.resources.bgTex"] = "bars.classPowerBgTexture",
+    ["style.resources.chargedBg"] = "bars.chargedComboPointBgMode",
     ["style.resources.color"] = "bars.classPowerColorByType",
     ["style.resources.comboColor"] = "bars.classPowerComboPointColorMode",
     ["style.resources.fgTex"] = "bars.classPowerTexture",
@@ -926,3 +943,81 @@ M.ClassPowerPageParts = {
     DetachedTextOffsetKeys = DetachedTextOffsetKeys,
     ShowQuickSetupTooltip = ShowQuickSetupTooltip,
 }
+-- WoW Forever: the optional per-form arrangement of the existing resource
+-- surfaces (Game/Forever/ClassPower.lua). Other clients keep the section as is.
+Page.DruidFormArrangement = MSUF.Client.IsForever == true
+Page.DruidFormsHeight = Page.DruidFormArrangement and 708 or 328
+
+function Page:BuildDruidFormArrangement(section, width)
+    local top = -320
+    Card(section, "Form arrangement",
+        "Assigns the Player Power, Class Resource and Alternative Mana bars to slots per form. Slots stack in order at the "
+            .. "detached Player Power bar's own position; a bar that is not shown is hidden in that form.", 14, top, width, 366)
+    local cat = VT("power", "Energy (Player Power)", "class", "Combo points (Class Resource)", "mana", "Mana (Alternative Mana)",
+        "none", "Not shown")
+    local bear = VT("power", "Rage (Player Power)", "mana", "Mana (Alternative Mana)", "none", "Not shown")
+    local controls = self:Controls(section, Bars, ApplyClassPower, "druid_forms.arrangement", {
+        { "flowToggle", "enabled", false, { "Arrange resources per form" }, field = "druidFormResourceLayout",
+            help = "Off keeps every bar at its own position in every form. The order needs a detached Player Power bar that is not "
+                .. "anchored to the Class Resource; otherwise only the shown/hidden choice applies." },
+        { "dropdown", "cat1", "power", { "Cat Form: first", cat, width - 48 }, field = "druidCatResourceOrder1" },
+        { "dropdown", "cat2", "class", { "Cat Form: second", cat, width - 48 }, field = "druidCatResourceOrder2" },
+        { "dropdown", "cat3", "mana", { "Cat Form: third", cat, width - 48 }, field = "druidCatResourceOrder3" },
+        { "dropdown", "bear1", "power", { "Bear Form: first", bear, width - 48 }, field = "druidBearResourceOrder1" },
+        { "dropdown", "bear2", "mana", { "Bear Form: second", bear, width - 48 }, field = "druidBearResourceOrder2" },
+        { "slider", "gap", 2, { "Gap between bars", 0, 20, 1, width - 48 }, field = "druidFormResourceGap" },
+    })
+    MoveWidget(controls.enabled, section, 32, top - 66, width - 48)
+    PlaceColumn(section, 32, top - 112, 45, width - 48, "LEFT", controls.cat1, controls.cat2, controls.cat3,
+        controls.bear1, controls.bear2)
+    MoveWidget(controls.gap, section, 32, top - 112 - 5 * 45 - 8, width - 48, "LEFT")
+end
+
+-- Alternative Mana Power Text (ClassPower/MSUF_CP_AltMana.lua): opt-in, one
+-- text with the bar's own Mana. Built here; the layout module is at its budget.
+Page.ALT_MANA_TEXT_VALUES = VTP("PERCENT=Percent|CURRENT=Current|CURMAX=Current / Max|CURPERCENT=Current / Percent|"
+    .. "CURMAXPERCENT=Current / Max / Percent")
+Page.ALT_MANA_TEXT_JOINED = M.KeySetFromWords "CURMAX CURPERCENT CURMAXPERCENT"
+function Page.AltManaTextHeight(page) return page.width < 680 and 600 or 430 end
+
+function Page:BuildAlternativeManaText()
+    local text, controlW, rightX, twoColumns, cardW = self:BarArea("classpower_alt_mana_text", "Text", Page.AltManaTextHeight(self))
+    Card(text, "Power text", "Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary.",
+        14, -38, cardW, twoColumns and 360 or 530)
+    local refresh = self:WithRefresh(ApplyClassPower)
+    local controls = self:Controls(text, Bars, ApplyClassPower, "alternative_mana.text", {
+        { "flowToggle", "enabled", false, { "Show power text" }, field = "altManaTextEnabled", apply = refresh, group = "altMana" },
+        { "dropdown", "mode", "PERCENT", { "Format", Page.ALT_MANA_TEXT_VALUES, 300 }, field = "altManaTextMode", apply = refresh,
+            group = "altManaText" },
+        { "dropdown", "sep", "/", { "Delimiter", DETACHED_POWER_SEPARATORS, 180 }, field = "altManaTextSeparator" },
+        { "dropdown", "anchor", "center", { "Position", TEXT_SLOT_VALUES, 300 }, field = "altManaTextAnchor", group = "altManaText" },
+        { "slider", "size", 12, { "Text size", 6, 48, 1, 300 }, field = "altManaTextSize", group = "altManaText" },
+        { "slider", "x", 0, { "Text X", -300, 300, 1, 300 }, field = "altManaTextOffsetX", group = "altManaText" },
+        { "slider", "y", 0, { "Text Y", -300, 300, 1, 300 }, field = "altManaTextOffsetY", group = "altManaText" },
+    })
+    local hide = self:SourceToggle(text, "Hide % sign", Bars, "altManaTextHidePercentSymbol", ApplyClassPower, "alternative_mana.text")
+    self.altManaText, self.altManaTextHide = controls, hide
+    MoveWidget(controls.enabled, text, 32, -104, controlW)
+    PlaceColumn(text, 32, -160, 54, controlW, "LEFT", controls.mode, controls.sep, hide)
+    PlaceColumn(text, rightX, twoColumns and -160 or -322, 54, controlW, "LEFT", controls.anchor, controls.size, controls.x, controls.y)
+    AddTooltip(controls.enabled, "Power text", "Off by default. Moves, fades and hides with the Alternative Mana bar and uses the "
+        .. "shared font and number style.")
+end
+
+function Page:RefreshAlternativeManaText(bars, altManaOn)
+    local on = altManaOn and BoolValue(bars, "altManaTextEnabled", false)
+    local mode = tostring(bars.altManaTextMode or "PERCENT"):upper()
+    SetControlsEnabled(self.groups.altManaText, on)
+    if not self.altManaText then return end
+    SetControlEnabled(self.altManaText.sep, on and Page.ALT_MANA_TEXT_JOINED[mode] == true)
+    SetControlEnabled(self.altManaTextHide, on and HasPercent(mode))
+    local reasons = self._msuf2DisabledReasons
+    if not (reasons and W.SetControlsDisabledReason) then return end
+    if not reasons.altManaText then
+        local textOff = W.TurnOnReason("Show power text", function() return BoolValue(Bars(), "altManaTextEnabled", false) end)
+        reasons.altManaText = function(control) return reasons.altMana(control) or textOff(control) end
+    end
+    W.SetControlsDisabledReason(self.groups.altManaText, reasons.altManaText)
+    W.SetControlDisabledReason(self.altManaText.sep, reasons.altManaText)
+    W.SetControlDisabledReason(self.altManaTextHide, reasons.altManaText)
+end

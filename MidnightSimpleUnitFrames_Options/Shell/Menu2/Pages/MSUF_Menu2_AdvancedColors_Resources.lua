@@ -131,8 +131,23 @@ local function SetClassPowerRGB(token, r, g, b)
     EnsureClassPowerOverrides().classPowerColorOverrides[token] = { r, g, b }
     ApplyClassPowerColors()
 end
+-- Empowered / Charged: the empty-pip background defaults to the darkened fill.
+-- The stored color applies only while Class Resources > Appearance selects the
+-- custom empowered background; these writers change the color alone, so color
+-- cancel/undo never changes that mode.
+local CHARGED_BG_DEFAULTS = { bars = {} }
+local function ClassPowerBgDefaultRGB(token)
+    local shared = MSUF.ClassPowerColors
+    if token == "CHARGED" and shared and shared.ResolveChargedBgColor then
+        local r, g, b = GetClassPowerRGB(token)
+        r, g, b = shared.ResolveChargedBgColor(r, g, b, CHARGED_BG_DEFAULTS)
+        return r, g, b
+    end
+    return 0, 0, 0
+end
 local function GetClassPowerBgRGB(token)
-    return TableRGB(G().classPowerBgColorOverrides, token, 0, 0, 0)
+    local dr, dg, db = ClassPowerBgDefaultRGB(token)
+    return TableRGB(G().classPowerBgColorOverrides, token, dr, dg, db)
 end
 local function SetClassPowerBgRGB(token, r, g, b)
     EnsureClassPowerOverrides().classPowerBgColorOverrides[token] = { r, g, b }

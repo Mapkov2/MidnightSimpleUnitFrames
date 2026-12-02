@@ -79,7 +79,7 @@ local ShowQuickSetupTooltip = Parts.ShowQuickSetupTooltip
 function Page.New(ctx)
     local groups = {}
     for _, key in ipairs({ "cp", "cpText", "detached", "detachedPlayer", "detachedText", "detachedSlot", "hp", "hpText", "hpCustomText", "hpTextPosition",
-        "hpManual", "hpOrb", "hpTexture", "altMana" }) do groups[key] = {} end
+        "hpManual", "hpOrb", "hpTexture", "altMana", "altManaText" }) do groups[key] = {} end
     local self = setmetatable({ ctx = ctx, b = W.PageBuilder(ctx), width = ctx.width or 900, groups = groups, refresh = M.RefreshProxy() }, Page)
     ctx.resizeWidthOwner = self
     self.workspace = M.ClassPowerWorkspace.Attach(self, CLASSPOWER_SETTING_KEY_BY_PATH)
@@ -423,6 +423,21 @@ function Page:BuildClassStyle()
         { "dropdown", "bgTex", "", { "Background texture", function() return TextureValues("Use foreground texture") end, 300 },
             field = "classPowerBgTexture", group = "cp" },
     }))
+    -- Empowered combo points (Midnight Rogue): the fill keeps the Empowered /
+    -- Charged color, the empty background is styled separately.
+    local charged = not MSUF.Client.SupportsClassResource or MSUF.Client.SupportsClassResource("CHARGED")
+    if charged then
+        M.Assign(self.cp, self:Controls(resources, Bars, ApplyClassPowerVisuals, "style.resources", {
+            { "dropdown", "chargedBg", "auto", { "Empowered point background", VT("auto", "Darkened fill color", "custom",
+                "Custom color"), 300 }, field = "chargedComboPointBgMode", group = "cp",
+                help = "The fill of an empowered combo point uses the Empowered / Charged color. Custom uses the Background color "
+                    .. "chosen for Empowered / Charged in Colors > Class Power Colors, with its own opacity." },
+        }))
+        M.Assign(self.cp, self:Controls(opacity, Bars, ApplyClassPowerVisuals, "style.opacity", {
+            { "slider", "chargedBgAlpha", 1, { "Empowered BG opacity", 0, 100, 5, 300 }, field = "chargedComboPointBgAlpha",
+                policy = "alpha", group = "cp" },
+        }))
+    end
     M.Assign(self.cp, self:Controls(text, Bars, ApplyClassPowerText, "style.text", {
         { "dropdown", "mode", "AUTO", { "Resource text", CLASS_POWER_TEXT_MODE_VALUES, 300 }, field = "classPowerTextMode", group = "cpText" },
         { "slider", "font", 16, { "Font size", 6, 32, 1, 300 }, field = "classPowerFontSize", group = "cpText" },
@@ -446,7 +461,8 @@ function Page:BuildClassStyle()
         { "slider", "gap", 0, { "Pip gap", 0, 8, 1, 300 }, field = "classPowerGap", group = "cp" },
     }))
     local resourcesCard, textCard, pipsCard
-    for _, card in ipairs({ { resources, "Resource & Textures", 252 }, { text, "Text", 318 }, { opacity, "Opacity", 214 }, { pips, "Pips & Border", 230 } }) do
+    for _, card in ipairs({ { resources, "Resource & Textures", charged and 310 or 252 }, { text, "Text", 318 },
+        { opacity, "Opacity", charged and 266 or 214 }, { pips, "Pips & Border", 230 } }) do
         local controlCard = Card(card[1], card[2], nil, 18, -38, cardW, card[3], "group")
         if card[1] == resources then resourcesCard = controlCard end
         if card[1] == text then textCard = controlCard end
@@ -495,6 +511,8 @@ function Page:BuildClassStyle()
     MoveWidget(self.cp.mode, text, 32, -84, controlW, "LEFT")
     PlaceColumn(text, 32, -136, 52, controlW, nil, self.cp.font, self.cp.layer, self.cp.textX, self.cp.textY)
     PlaceColumn(opacity, 32, -84, 52, controlW, nil, self.cp.bg, self.cp.filled, self.cp.empty)
+    if self.cp.chargedBg then MoveWidget(self.cp.chargedBg, resources, 32, -286, controlW, "LEFT") end
+    if self.cp.chargedBgAlpha then MoveWidget(self.cp.chargedBgAlpha, opacity, 32, -240, controlW, "LEFT") end
     PlaceColumn(pips, 32, -84, 52, controlW, nil, self.cp.separator, self.cp.outline, self.cp.gap)
 end
 
@@ -524,8 +542,10 @@ function Page:BuildClassVisibility()
         applyRefresh, Meta("visibility.independent")))
 end
 
+local DRUID_FORM_ARRANGEMENT, DRUID_FORMS_HEIGHT = Page.DruidFormArrangement, Page.DruidFormsHeight
+
 function Page:BuildDruidFormVisibility()
-    local section = self:Section("classpower_druid_forms", "Druid Forms", 328, false)
+    local section = self:Section("classpower_druid_forms", "Druid Forms", DRUID_FORMS_HEIGHT, false)
     local width = min(560, (section._msuf2Width or self.width) - 28)
     Card(section, "Druid Forms",
         "Applies to the Class Resource in each form when that form has a Class Resource.", 14, -54, width, 250)
@@ -537,6 +557,7 @@ function Page:BuildDruidFormVisibility()
         { "dropdown", "moonkin", 1, { "Moonkin Form", choices, width - 48 }, field = "classPowerMoonkinVisibility" },
     })
     PlaceColumn(section, 32, -119, 45, width - 48, "LEFT", controls.caster, controls.cat, controls.bear, controls.moonkin)
+    if DRUID_FORM_ARRANGEMENT then self:BuildDruidFormArrangement(section, width) end
 end
 
 function Page:BuildResourceVisibility(id, path, prefix, group, apply, combatOnly)
@@ -1089,6 +1110,7 @@ function Page:RefreshControlState()
         W.SetControlsDisabledReason(self.groups.hp, reasons.hp)
         W.SetControlsDisabledReason(self.groups.altMana, reasons.altMana)
     end
+    self:RefreshAlternativeManaText(bars, altManaOn)
 end
 
 -- Collapsed sections build only their shell on the visible cold path; content
@@ -1136,7 +1158,7 @@ function Page:Build()
     self:LazySection("classpower_behavior", "Behavior", 282, Page.BuildClassBehavior)
     self:LazySection("classpower_visuals", "Appearance", 482, Page.BuildClassStyle)
     self:LazySection("classpower_visibility", "Auto-Hide", 280, Page.BuildClassVisibility)
-    self:LazySection("classpower_druid_forms", "Druid Forms", 328, Page.BuildDruidFormVisibility)
+    self:LazySection("classpower_druid_forms", "Druid Forms", DRUID_FORMS_HEIGHT, Page.BuildDruidFormVisibility)
     self:LazySection("classpower_detached_power", "Layout", function() return self.width < 680 and 932 or 600 end, Page.BuildDetachedPower)
     self:LazySection("classpower_detached_power_textures", "Appearance", 240, Page.BuildDetachedPowerTextures)
     self:LazySection("classpower_detached_power_text", "Text", function() return self.width < 680 and 1020 or 700 end, Page.BuildDetachedPowerText)
@@ -1144,6 +1166,7 @@ function Page:Build()
     self:LazySection("classpower_player_hp_textures", "Appearance", 440, Page.BuildPlayerHPTextures)
     self:LazySection("classpower_player_hp_text", "Text", function() return self.width < 680 and 800 or 620 end, Page.BuildPlayerHPText)
     self:LazySection("classpower_alt_mana", "Layout", 402, Page.BuildAlternativeMana)
+    self:LazySection("classpower_alt_mana_text", "Text", function() return Page.AltManaTextHeight(self) end, Page.BuildAlternativeManaText)
     self:LazySection("classpower_alt_mana_behavior", "Behavior", 96, Page.BuildAlternativeManaBehavior)
     -- section id, meta path, saved-key prefix, control group, apply, combat-only rules
     for _, spec in ipairs({

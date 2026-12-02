@@ -352,8 +352,11 @@ modeBuilders.SEGMENTED = function(E)
         local baseR, baseG, baseB = visual and visual.baseR or 1, visual and visual.baseG or 1, visual and visual.baseB or 1
         local chargedMap = CP.chargedAny and CP.chargedMap or nil
         local showCharged = visual and visual.showCharged == true and comboPoints
-        local chargedR, chargedG, chargedB
-        if showCharged and chargedMap then chargedR, chargedG, chargedB = visual.chargedR, visual.chargedG, visual.chargedB end
+        local chargedR, chargedG, chargedB, chargedBgR, chargedBgG, chargedBgB, chargedBgA
+        if showCharged and chargedMap then
+            chargedR, chargedG, chargedB = visual.chargedR, visual.chargedG, visual.chargedB
+            chargedBgR, chargedBgG, chargedBgB, chargedBgA = visual.chargedBgR, visual.chargedBgG, visual.chargedBgB, visual.chargedBgA
+        end
         local useSlotColors = visual and visual.useSlotColors == true
         local isFull = visual and visual.useFullColor == true and cur >= maxPower
         local bgA = visual and visual.bgAlpha or 0.3
@@ -375,13 +378,9 @@ modeBuilders.SEGMENTED = function(E)
                     if isFilled then
                         CP_StampVertexColor(bar._bg, bgR, bgG, bgB, bgA)
                     else
-                        local dR = chargedR * 0.45
-                        if dR < 0.05 then dR = 0.05 end
-                        local dG = chargedG * 0.45
-                        if dG < 0.05 then dG = 0.05 end
-                        local dB = chargedB * 0.45
-                        if dB < 0.05 then dB = 0.05 end
-                        CP_StampVertexColor(bar._bg, dR, dG, dB, 1)
+                        --- Compiled once per visual: darkened fill by default,
+                        --- or the custom empowered background and opacity.
+                        CP_StampVertexColor(bar._bg, chargedBgR, chargedBgG, chargedBgB, chargedBgA)
                     end
                 elseif useSlotColors then
                     local slotR, slotG, slotB = visual.slotR and visual.slotR[i], visual.slotG and visual.slotG[i], visual.slotB and visual.slotB[i]
