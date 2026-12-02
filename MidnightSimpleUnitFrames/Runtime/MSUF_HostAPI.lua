@@ -27,6 +27,11 @@
 --       Auras3/MSUF_Auras3_IconSkins_Host.lua, with its own version (1).
 --       Added 2026-10-17 without a version change, so callers test for the
 --       function. nil on Classic clients and on a build without icon skins.
+--   MSUF_HostAPI.GetStutterMonitor(load)      -> table | nil
+--       The stutter monitor (MSUF_Menu2_StutterMonitor.lua in the Options
+--       addon, its own version 1): Start(), Stop(), IsRunning(), ShowReport()
+--       and GetReport(). load = true loads the Options addon first. Added
+--       2026-11-28 without a version change, so callers test for the function.
 --
 -- The same table is MSUF.HostAPI, and its functions are on the addon
 -- namespace too. Every owner below loads before this file; they are resolved
@@ -345,6 +350,16 @@ local function SetPlayerSpellCastColors(text)
     return false
 end
 
+-- The monitor lives in the load-on-demand Options addon; load loads it
+-- (outside combat, through the normal Options loader) when it is absent.
+local function GetStutterMonitor(load)
+    if load == true and not MSUF.StutterMonitor then
+        local ensure = MSUF.PublicGlobals.MSUF_EnsureOptionsLoaded
+        if ensure then ensure("stutter monitor") end
+    end
+    return MSUF.StutterMonitor
+end
+
 local function TargetHealthAnchor()
     local frame = MSUF.UF.GetFrame("target")
     return frame and frame.Health
@@ -368,6 +383,7 @@ local API = {
     SetUnitFrameTooltipPanelStyler = function(styler) return MSUF.Tooltips.SetPanelStyler(styler) end,
     -- Optional v1 diagnostic shared by the slash command and Suite Dev Mode.
     GetTaintReport = function() return MSUF.TaintReport end,
+    GetStutterMonitor = GetStutterMonitor,
     GetProfileWorkbench = function() return MSUF.ProfileWorkbench end,
     Profiles_BeginImport = function(text, name, legacyRetail)
         return MSUF.ProfileImportReview.BeginImport(text, name, legacyRetail)

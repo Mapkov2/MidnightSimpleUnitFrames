@@ -45,15 +45,8 @@ local SizeBounds = MSUF.Require("MSUF_UnitFrameSizeBounds", CALLER)
 local Popups = {}
 EM2.Popups = Popups
 
-local function NotifyGuidedPopupOpened(key)
-    local menu = MSUF.MSUF2
-    if menu and type(menu.NotifyGuidedEditModePopupOpened) == "function" then
-        return menu.NotifyGuidedEditModePopupOpened(key)
-    end
-    return false
-end
-
 function Popups.CloseAll()
+    if EM2.OverlapPicker then EM2.OverlapPicker.Close() end
     if EM2.PositionPopup then EM2.PositionPopup.Close() end
     if EM2.ExternalPopup then EM2.ExternalPopup.Close() end
     if EM2.ResourcePopup then EM2.ResourcePopup.Close() end
@@ -149,7 +142,6 @@ function Popups.Open(key, anchorFrame)
         end
         if EM2.State then EM2.State.SetPopupOpen(true) end
         if EM2.Focus and EM2.Focus.SetPopupFocus then EM2.Focus.SetPopupFocus(key, anchorFrame) end
-        NotifyGuidedPopupOpened(key)
     end
     return opened
 end
@@ -817,23 +809,26 @@ local function Build()
     do
         local ui = MSUF.UI
         local info
+        -- The layer overview opens with this unit's detached power bar selected.
+        local focus = { resolve = function()
+            return pf.unit and ("unit." .. CK(pf.unit) .. ".detachedPowerBarFrameLevelOffset") or nil
+        end }
+        local function ShowLayers(self)
+            local show = MSUF.Optional("MSUF_ShowLayerOverview")
+            if type(show) == "function" then show(self, focus) end
+        end
         if ui and type(ui.Button) == "function" then
-            info = ui.Button(pf.dpbLayerRow, "I", 20, 20, {
+            info = ui.Button(pf.dpbLayerRow, "", 20, 20, {
                 variant = "success",
                 skipHistory = true,
                 align = "CENTER",
-                onClick = function(self)
-                    local show = MSUF.Optional("MSUF_ShowLayerOverview")
-                    if type(show) == "function" then show(self) end
-                end,
+                onClick = ShowLayers,
             })
         elseif type(Quick.Button) == "function" then
-            info = Quick.Button(pf.dpbLayerRow, "I", 20, 20, function(self)
-                local show = MSUF.Optional("MSUF_ShowLayerOverview")
-                if type(show) == "function" then show(self) end
-            end)
+            info = Quick.Button(pf.dpbLayerRow, "", 20, 20, ShowLayers)
         end
         if info then
+            if ui and ui.AddLayerSymbol then ui.AddLayerSymbol(info) end
             info:SetPoint("RIGHT", pf.dpbLayerRow, "RIGHT", 0, 0)
             info._msuf2SkipHistoryCheckpoint = true
             info._msuf2LayerOverviewButton = true

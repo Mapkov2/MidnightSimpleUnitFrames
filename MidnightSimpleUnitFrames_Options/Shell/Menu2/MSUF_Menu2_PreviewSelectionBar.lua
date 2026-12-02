@@ -92,6 +92,22 @@ local function SelectedHandle(box)
     if not IsPlaced(box, handle) then return nil end
     return handle
 end
+--- X/Y belong to a placed handle the surface lets move. deps.IsMovable(box,
+--- handle) is optional: false keeps X/Y off for an element without offsets,
+--- while its name, reset and size row still follow the selection.
+local function Movable(box, handle)
+    if not handle then return false end
+    local fn = DepFn(box, "IsMovable")
+    return not fn or fn(box, handle) ~= false
+end
+--- The selection the bar names: the placed one, or on a bar set by
+--- MSUF2SetNamesAnySelection also a shown one the surface does not place (a
+--- whole window, a feed). That one has no position, so X/Y and reset stay off.
+local function NamedHandle(box, bar, placed)
+    if placed or not bar._msuf2NamesAnySelection then return placed end
+    local handle = box._selectedHandle
+    if handle and not (handle.IsShown and not handle:IsShown()) then return handle end
+end
 local function HandleLabel(box, handle)
     if not handle then return Tr(box, "No element selected") end
     local fn = DepFn(box, "HandleLabel")
@@ -240,37 +256,36 @@ function SB.Refresh(box)
     local bar = box and box._msuf2SelectionBar
     if not bar then return end
     local handle = SelectedHandle(box)
+    local named, movable = NamedHandle(box, bar, handle), Movable(box, handle)
     local editing = bar.editX._msuf2Focused == true or bar.editY._msuf2Focused == true
-    bar.label:SetText(HandleLabel(box, handle))
-    if handle then
-        local c = handle._color or { 0.70, 0.80, 1.00 }
+    bar.label:SetText(HandleLabel(box, named))
+    if named then
+        local c = named._color or { 0.70, 0.80, 1.00 }
         bar.swatch:SetColorTexture(c[1], c[2], c[3], 1)
         bar.label:SetTextColor(0.90, 0.94, 1.00, 1)
-        if not editing then
-            local x, y = ReadOffsets(box, handle)
-            bar.editX:SetText(tostring(Round(box, x)))
-            bar.editY:SetText(tostring(Round(box, y)))
-        end
     else
         bar.swatch:SetColorTexture(0.30, 0.36, 0.46, 0.55)
         bar.label:SetTextColor(0.55, 0.62, 0.74, 0.90)
-        if not editing then
-            bar.editX:SetText("")
-            bar.editY:SetText("")
-        end
+    end
+    if not editing then
+        local x, y
+        if movable then x, y = ReadOffsets(box, handle) end
+        bar.editX:SetText(movable and tostring(Round(box, x)) or "")
+        bar.editY:SetText(movable and tostring(Round(box, y)) or "")
     end
     bar:MSUF2SetEnabled(handle ~= nil and not ConfigLocked())
+    if handle and not movable then bar:MSUF2SetAxesEnabled(false) end
     RefreshQuick(box, bar.quick, handle)
-    bar:MSUF2SetSelected(handle ~= nil)
-    if handle and handle ~= bar._msuf2AttentionHandle then bar:MSUF2PulseAxes() end
-    bar._msuf2AttentionHandle = handle
+    bar:MSUF2SetSelected(movable)
+    if movable and handle ~= bar._msuf2AttentionHandle then bar:MSUF2PulseAxes() end
+    bar._msuf2AttentionHandle = movable and handle or nil
     if box._msuf2ElementPicker then box._msuf2ElementPicker:MSUF2Refresh() end
 end
 
 local function CommitAxis(box, axis, raw)
     local handle = SelectedHandle(box)
     local value = tonumber(raw)
-    if not handle or ConfigLocked() or value == nil then
+    if not Movable(box, handle) or ConfigLocked() or value == nil then
         SB.Refresh(box)
         return false
     end
@@ -284,7 +299,7 @@ end
 
 local function StepAxis(box, axis, delta)
     local handle = SelectedHandle(box)
-    if not handle or ConfigLocked() then return false end
+    if not Movable(box, handle) or ConfigLocked() then return false end
     local ok = Call(box, "NudgeDelta", box, axis == "x" and delta or 0, axis == "y" and delta or 0)
     Call(box, "UpdateHint", box, box._selectedHandle)
     SB.Refresh(box)
@@ -618,19 +633,32 @@ function SB.Create(box, deps)
             "Edits the selected child element's local Y offset. Positive values move up. Arrow keys and dragging update the same offset.", { hook = true })
     end
 
-    function bar:MSUF2SetEnabled(enabled)
+    local function Shade(widget, enabled)
+        if widget.SetEnabled then widget:SetEnabled(enabled) end
+        if widget.SetAlpha then widget:SetAlpha(enabled and 1 or 0.45) end
+    end
+    function bar:MSUF2SetAxesEnabled(enabled)
         enabled = enabled == true
-        local widgets = { self.editX, self.editY, self.openButton, self.resetButton }
-        for index = 1, #widgets do
-            local widget = widgets[index]
-            if widget.SetEnabled then widget:SetEnabled(enabled) end
-            if widget.SetAlpha then widget:SetAlpha(enabled and 1 or 0.45) end
-        end
         for _, controls in ipairs({ stepX, stepY }) do
+            Shade(controls.edit, enabled)
             controls:SetAlpha(enabled and 1 or 0.45)
             controls.minusButton:SetEnabled(enabled)
             controls.plusButton:SetEnabled(enabled)
         end
+    end
+
+    function bar:MSUF2SetEnabled(enabled)
+        enabled = enabled == true
+        Shade(self.openButton, enabled)
+        Shade(self.resetButton, enabled)
+        self:MSUF2SetAxesEnabled(enabled)
+    end
+
+    --- Off by default, so the unit and group previews keep "No element
+    --- selected" for a locked handle; editor surfaces name every selection.
+    function bar:MSUF2SetNamesAnySelection(enabled)
+        self._msuf2NamesAnySelection = enabled == true
+        SB.Refresh(box)
     end
 
     function bar:MSUF2SetSelected(selected)

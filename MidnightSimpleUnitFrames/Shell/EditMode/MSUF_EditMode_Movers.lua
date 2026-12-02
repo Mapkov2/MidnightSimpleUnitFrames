@@ -251,6 +251,7 @@ local function SyncSupplementalMoverRegions(mover, cfg)
             region:SetScript("OnDragStop", function() Forward("OnDragStop", "LeftButton") end)
             region:SetScript("OnClick", function(_, button) Forward("OnClick", button) end)
             regions[index] = region
+            if EM2.OverlapPicker then EM2.OverlapPicker.AddRegion(mover, region) end
         end
 
         local rect = bounds[index]
@@ -441,6 +442,7 @@ local function CreateMover(key, cfg)
         StopPendingDrag(self)
         if self._dragging then return true end
         if BlockConfigCombatLocked() then return end
+        if cfg.canMove and not cfg.canMove() then return end
         EM2.QuickPopup.CommitFocusedEdits()
         ClearPreviewNudgeTarget()
         local externalHistoryStarted = false
@@ -535,14 +537,7 @@ local function CreateMover(key, cfg)
         for _, region in ipairs(self._msufSupplementalRegions or {}) do region:Hide() end
     end)
 
-    --- Click keeps the legacy edit-mode behavior: select the item and open
-    --- its popup. Focus visuals are handled separately by the popup veil.
-    mover:SetScript("OnClick", function(self, button)
-        if self._suppressNextClick then
-            self._suppressNextClick = nil
-            return
-        end
-        if button ~= "LeftButton" and button ~= "RightButton" then return end
+    local function OpenMoverPopup(self)
         ClearPreviewNudgeTarget()
         if EM2.State then EM2.State.SetUnitKey(key) end
         if EM2.HUD then EM2.HUD.RefreshUnitSelector() end
@@ -552,6 +547,18 @@ local function CreateMover(key, cfg)
         elseif EM2.Focus and EM2.Focus.NotifyPositionChanged then
             EM2.Focus.NotifyPositionChanged(key)
         end
+    end
+
+    local picker = EM2.OverlapPicker
+    if picker then picker.Register(mover, mover._label, OpenMoverPopup) end
+    mover:SetScript("OnClick", function(self, button)
+        if self._suppressNextClick then
+            self._suppressNextClick = nil
+            return
+        end
+        if button ~= "LeftButton" and button ~= "RightButton" then return end
+        if picker and picker.TryOpen(self) then return end
+        OpenMoverPopup(self)
     end)
 
     movers[key] = mover
@@ -614,6 +621,7 @@ function Movers.Remove(key)
     if mover._dragging and type(mover._msufEM2EndDrag) == "function" then
         mover:_msufEM2EndDrag("LeftButton")
     end
+    if EM2.OverlapPicker then EM2.OverlapPicker.Unregister(mover) end
     mover:Hide()
     mover:EnableMouse(false)
     for _, region in ipairs(mover._msufSupplementalRegions or {}) do

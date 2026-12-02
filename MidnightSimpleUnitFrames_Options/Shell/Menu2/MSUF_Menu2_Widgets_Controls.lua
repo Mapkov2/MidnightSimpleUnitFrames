@@ -18,8 +18,7 @@ local SetSearchText = Shared.SetSearchText
 local SetSearchTitle = Shared.SetSearchTitle
 local RegisterSearchObject = W.RegisterSearchObject
 local NextRow = W.NextRow
-local LAYER_SHORTCUT_DOTS = Shared.LAYER_SHORTCUT_DOTS
-local AddThreeDotShortcutTextures = Shared.AddThreeDotShortcutTextures
+local AddLayerSquaresTextures = Shared.AddLayerSquaresTextures
 
 -- A visual part of a control is no catalog record of its own.
 local function MarkControlPart(part, owner)
@@ -980,34 +979,64 @@ local function IsNumericLayerControl(label, minValue, maxValue)
         or (frameLayer ~= "" and text == frameLayer)
 end
 
-local LAYER_OVERVIEW_SHORTCUT_TEXT = "|cffffffff•|r|cffffffff•|r|cffffffff•|r"
-local function AttachLayerOverviewButton(section, slider, title, label, minValue, maxValue)
-    if not (section and slider and title and IsNumericLayerControl(label, minValue, maxValue)) then return nil end
-    local shortcut = T.Button(section, LAYER_OVERVIEW_SHORTCUT_TEXT, 34, 20, { noSearch = true })
-    shortcut:SetPoint("TOPRIGHT", title, "TOPRIGHT", 0, 2)
+--- The one layer shortcut of the menu: MSUF's layer symbol (two stacked
+--- squares) on a quiet button that opens the addon-wide 0-30 layer overview
+--- (M.ShowLayerOverview) with `focus` selected. focus is what Overview.Show
+--- takes: a row id, a row descriptor (its value, setter, label and related
+--- rows), { settingKeys = {...} }, or { resolve = function } returning one.
+function W.LayerShortcut(parent, focus, opts)
+    opts = opts or {}
+    local shortcut = T.Button(parent, "", opts.width or 34, opts.height or 20, { noSearch = true })
     shortcut:SetAlpha(0.58)
     shortcut._msuf2SkipHistoryCheckpoint = true
     shortcut._msuf2LayerOverviewButton = true
-    AddThreeDotShortcutTextures(shortcut, LAYER_SHORTCUT_DOTS)
+    shortcut._msuf2LayerFocus = focus
+    AddLayerSquaresTextures(shortcut)
+    shortcut:HookScript("OnEnter", function(self) self:SetAlpha(0.96) end)
+    shortcut:HookScript("OnLeave", function(self) self:SetAlpha(0.58) end)
+    shortcut:SetScript("OnClick", function(self) M.ShowLayerOverview(self, self._msuf2LayerFocus) end)
+    shortcut:HookScript("OnHide", function(self) M.HideLayerOverviewForAnchor(self) end)
+    M.AddTooltip(shortcut, opts.title or "Layer overview",
+        opts.tooltip or "Shows every configurable MSUF layer on the unified 0-30 scale.", { hook = true, owner = "ANCHOR_RIGHT" })
+    return shortcut
+end
+M.CreateLayerShortcut = W.LayerShortcut
+
+--- The setting paths a layer slider edits right now, for the overview to find
+--- its row: the one its schema resolves (selected record, resolver, custom
+--- container), else every declared path ({scope} is the current group scope).
+local function SchemaLayerPaths(schema)
+    local write, setting = schema.write or {}, schema.setting
+    local list = type(setting) == "table" and (setting.keys or setting.recordPaths) or {}
+    local selected = write.selected
+    local record = selected and selected.get()
+    if record and record[selected.key] then return { schema.scope .. "." .. record[selected.key] } end
+    local resolve = write.resolve or (type(setting) == "table" and setting.resolve)
+    local resolved = resolve and resolve()
+    if resolved then return { resolved } end
+    local keys, container = {}, write.container
+    local prefix = container and ("auras3.customContainers.perUnit." .. container.unit .. ".items." .. container.index .. ".")
+    if schema.meta and schema.meta.settingKey then keys[#keys + 1] = schema.meta.settingKey end
+    if type(setting) == "string" then keys[#keys + 1] = setting end
+    local scope = "gf_" .. tostring(M.gfScope or "party")
+    for _, path in ipairs(list) do
+        if not prefix or path:sub(1, #prefix) == prefix then keys[#keys + 1] = path:gsub("gf_{scope}", scope) end
+    end
+    return keys
+end
+local function SliderLayerFocus(slider)
+    return { resolve = function()
+        local schema = slider._msuf2ControlSchema
+        return schema and { settingKeys = SchemaLayerPaths(schema) }
+    end }
+end
+
+local function AttachLayerOverviewButton(section, slider, title, label, minValue, maxValue)
+    if not (section and slider and title and IsNumericLayerControl(label, minValue, maxValue)) then return nil end
+    local shortcut = W.LayerShortcut(section, SliderLayerFocus(slider))
+    shortcut:SetPoint("TOPRIGHT", title, "TOPRIGHT", 0, 2)
     if shortcut.SetFrameLevel and slider.GetFrameLevel then shortcut:SetFrameLevel(slider:GetFrameLevel() + 4) end
     MarkControlPart(shortcut, slider)
-    if shortcut.HookScript then
-        shortcut:HookScript("OnEnter", function(self) self:SetAlpha(0.96) end)
-        shortcut:HookScript("OnLeave", function(self) self:SetAlpha(0.58) end)
-    end
-    shortcut:SetScript("OnClick", function(self)
-        local show = M.ShowLayerOverview
-        if type(show) == "function" then show(self) end
-    end)
-    if shortcut.HookScript then
-        shortcut:HookScript("OnHide", function(self)
-            local hide = M.HideLayerOverviewForAnchor
-            if type(hide) == "function" then hide(self) end
-        end)
-    end
-    if type(M.AddTooltip) == "function" then
-        M.AddTooltip(shortcut, "Layer overview", "Shows every configurable MSUF layer on the unified 0-30 scale.", { hook = true, owner = "ANCHOR_RIGHT" })
-    end
     slider._msuf2LayerShortcutButton = shortcut
     return shortcut
 end

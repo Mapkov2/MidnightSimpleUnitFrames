@@ -213,3 +213,140 @@ end
 function HUD.CloseFramePicker()
     if DockUI.framePicker then DockUI.framePicker:Hide() end
 end
+
+-- Popup targets share one click-time hit test. The registered frames are
+-- addon-owned input overlays, including the overlays made for Suite elements.
+local Overlap = {}
+EM2.OverlapPicker = Overlap
+local targets = {}
+local activeMenu, activeX, activeY
+local outline
+local nextTargetOrder = 0
+
+function Overlap.Register(frame, label, openPopup)
+    nextTargetOrder = nextTargetOrder + 1
+    local name = label:GetText()
+    targets[frame] = {
+        label = label, name = name ~= "" and name or HelpText("Frame"),
+        open = openPopup, order = nextTargetOrder,
+    }
+end
+
+function Overlap.AddRegion(frame, region)
+    local target = targets[frame]
+    if not target then return end
+    target.regions = target.regions or {}
+    target.regions[#target.regions + 1] = region
+end
+
+function Overlap.Unregister(frame)
+    targets[frame] = nil
+end
+
+local function Interactive(frame)
+    return frame:IsVisible() and frame:IsMouseEnabled() and frame:GetEffectiveAlpha() > 0
+end
+
+local function Contains(frame, x, y)
+    if not Interactive(frame) then return false end
+    local l, r, t, b = MSUF.Geometry.EditRect(frame)
+    return l and l < r and b < t and x >= l and x <= r and y >= b and y <= t
+end
+
+local function HitRegion(frame, target, x, y)
+    if Contains(frame, x, y) then return frame end
+    if target.regions then
+        for _, region in ipairs(target.regions) do
+            if Contains(region, x, y) then return region end
+        end
+    end
+end
+
+local function ClearOverlapOutline()
+    if outline then outline:Hide() end
+end
+
+local function ShowOverlapOutline(region)
+    if not Interactive(region) then return end
+    if not outline then
+        outline = DockUI.PixelLayoutRegion(CreateFrame("Frame", nil, UIParent, "BackdropTemplate"))
+        outline:SetFrameStrata("FULLSCREEN_DIALOG")
+        DockUI.PixelLayoutRegion(outline, "SetBackdrop", { edgeFile = W8, edgeSize = 2 })
+        outline:SetBackdropBorderColor(TH.onR, TH.onG, TH.onB, 1)
+    end
+    outline:ClearAllPoints()
+    outline:SetAllPoints(region)
+    outline:Show()
+end
+
+function Overlap.Close()
+    if activeMenu then Menu.GetManager():CloseMenu(activeMenu) end
+end
+
+local function PickOverlap(row)
+    ClearOverlapOutline()
+    -- The native menu closes after dispatch. Opening the quick popup may
+    -- close other Edit Mode popups from inside this callback.
+    activeMenu = nil
+    if EM2.State.IsActive() and not EM2.Util.IsConfigCombatLocked()
+        and targets[row.frame] == row.target and Interactive(row.region)
+    then
+        row.open(row.anchor)
+    end
+end
+
+local function BuildOverlapMenu(_, root, rows)
+    root:SetScrollMode(math.min(292, UIParent:GetHeight() * 0.7))
+    for _, row in ipairs(rows) do
+        local entry = root:CreateButton(row.label, PickOverlap, row)
+        entry:SetOnEnter(function() ShowOverlapOutline(row.region) end)
+        entry:SetOnLeave(ClearOverlapOutline)
+    end
+end
+
+local function OrderOverlap(a, b)
+    if a.clicked ~= b.clicked then return a.clicked end
+    if a.label ~= b.label then return a.label < b.label end
+    return a.order < b.order
+end
+
+function Overlap.TryOpen(frame, anchor, openPopup)
+    local clicked = targets[frame]
+    anchor = anchor or frame
+    if not (clicked and EM2.State.IsActive() and Interactive(anchor)) then return false end
+    if EM2.Util.IsConfigCombatLocked() or IsModifierKeyDown() then return false end
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then return false end
+
+    local cursorX, cursorY = GetCursorPosition()
+    if not (cursorX and cursorY) then return false end
+    -- A native aura click can also propagate to the mover underneath it.
+    if activeMenu and cursorX == activeX and cursorY == activeY then return true end
+    local scale = UIParent:GetEffectiveScale()
+    local x, y = cursorX / scale, cursorY / scale
+    local rows = {}
+    for other, target in pairs(targets) do
+        local isClicked = other == frame
+        local region = HitRegion(other, target, x, y) or (isClicked and anchor)
+        if region then
+            local name = target.label:GetText()
+            rows[#rows + 1] = {
+                frame = other, target = target, region = region,
+                anchor = isClicked and anchor or other,
+                open = (isClicked and openPopup) or target.open,
+                label = name ~= "" and name or target.name, clicked = isClicked, order = target.order,
+            }
+        end
+    end
+    if #rows < 2 then return false end
+    table.sort(rows, OrderOverlap)
+    HUD.CloseFramePicker()
+    EM2.Popups.CloseAll()
+    local menu = MenuUtil.CreateContextMenu(anchor, BuildOverlapMenu, rows)
+    if not menu then return false end
+    activeMenu, activeX, activeY = menu, cursorX, cursorY
+    menu:SetClosedCallback(function()
+        if activeMenu == menu then activeMenu = nil end
+        ClearOverlapOutline()
+    end)
+    return true
+end
