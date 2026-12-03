@@ -207,6 +207,7 @@ end
 M.QueueMenuRefresh = QueueMenuRefresh
 M.CancelQueuedMenuRefresh = CancelQueuedMenuRefresh
 local function WidgetHistoryLabel(ctx, widget, fallback)
+    if widget and widget._msuf2EditorHistoryWidget then widget = widget._msuf2EditorHistoryWidget end
     local fs = widget and (widget._msuf2Title or widget._msuf2Label)
     if fs and fs.GetText then
         local text = fs.GetText(fs)
@@ -225,7 +226,10 @@ local function WidgetHistorySource(ctx, widget, suffix)
     local key = (ctx and ctx.key) or "page"
     local kind = widget and (widget._msuf2ControlKind or widget.GetObjectType and widget:GetObjectType()) or "control"
     local tail = tostring(key) .. ":" .. tostring(kind) .. ":" .. tostring(suffix or WidgetHistoryLabel(ctx, widget))
-    if tostring(key):match("^gf_") then return "group:" .. tostring(M.gfScope or "party") .. ":" .. tail end
+    if tostring(key):match("^gf_") then
+        local scope = M.GroupPage and M.GroupPage.CurrentScope and M.GroupPage.CurrentScope() or M.gfScope or "party"
+        return "group:" .. tostring(scope) .. ":" .. tail
+    end
     if tostring(key):match("^auras3") then return "auras:" .. tostring(M.auraScope or "shared") .. ":" .. tail end
     return tail
 end
@@ -240,6 +244,7 @@ local function WidgetHistoryScope(widget)
     return type(key) == "string" and key ~= "" and key or nil
 end
 local function CaptureWidgetChange(ctx, widget, label, fn)
+    if ctx and ctx.prepareNativeHistory then ctx.prepareNativeHistory() end
     label = label or WidgetHistoryLabel(ctx, widget)
     return M.CaptureHistory(label, WidgetHistorySource(ctx, widget, label), fn, WidgetHistoryScope(widget))
 end
@@ -353,11 +358,13 @@ local function AttachCommandAction(ctx, widget, kind, getValue, setValue, opts)
         classification = opts.classification,
         get = getValue,
         set = setValue,
+        bindingOptions = opts,
         sourceFn = function(label)
             return WidgetHistorySource(ctx, widget, label)
         end,
     }
     widget._msuf2CommandAction = command
+    if M.EditorRows and M.EditorRows.Owns(widget) then return end
     if M.ConsiderOutlineOverview and kind ~= "textinput" then
         M.ConsiderOutlineOverview(widget, opts)
     end
@@ -462,12 +469,14 @@ end
 function M.BindSlider(ctx, slider, getValue, setValue, metadata)
     if not slider then return end
     AttachCommandAction(ctx, slider, "slider", getValue, setValue, metadata)
+    if slider._msuf2PreviewRange then return end
     local function BeginSliderHistory(self)
         if BlockCombatAndRefresh(ctx) then return end
         if self._msuf2Refreshing or self._msuf2HistoryTransaction then return end
         -- The drag's history transaction opens here and is marked on the slider
         -- until the interaction ends; inline, as every slider press runs it.
         if not M.BeginHistoryTransaction then return end
+        if ctx and ctx.prepareNativeHistory then ctx.prepareNativeHistory() end
         local label = WidgetHistoryLabel(ctx, self)
         if M.BeginHistoryTransaction(label, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self)) then
             self._msuf2HistoryTransaction = true

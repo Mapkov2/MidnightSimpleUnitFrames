@@ -38,7 +38,7 @@ end
 
 local db = M.EnsureDB()
 db.general.hpPowerTextSelectedKey = "shared"
-assert(M.Open("opt_bars")); Settle()
+assert(mw:OpenNativePage("opt_bars")); Settle()
 local panel = assert(Find(function(frame) return frame._msuf2BarMaterialPreview ~= nil end),
     "Textures & Gradient has no live preview")
 local lanes = panel._msuf2BarMaterialPreview

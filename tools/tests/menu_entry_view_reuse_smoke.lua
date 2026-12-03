@@ -108,7 +108,7 @@ assert(afterFrames == frames and afterRegions == regions,
 assert(retained, route .. ": discarded retained views")
 M.HideSlashMenuAndMinibar(mw.win)
 Settle()
-assert(M.Open(pageKey) ~= false)
+assert(mw:OpenNativePage(pageKey) ~= false)
 Settle()
 local reopenedFrames, reopenedRegions = Count()
 assert(reopenedFrames == frames and reopenedRegions == regions, route .. ": close/reopen grew widgets")

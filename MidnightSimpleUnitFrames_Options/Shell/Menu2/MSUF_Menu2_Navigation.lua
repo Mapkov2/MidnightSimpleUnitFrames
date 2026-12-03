@@ -16,8 +16,6 @@ local function NavRows(rows)
     for _, cols in ipairs(PipeRows(rows)) do
         if cols[1] == "T" then
             nav[#nav + 1] = { title = cols[2], id = cols[3] }
-        elseif cols[1] == "H" then
-            nav[#nav + 1] = { header = cols[2], id = cols[3], defaultOpen = cols[4] ~= "0" }
         elseif cols[1] == "P" then
             local item = { key = cols[2], label = cols[3] }
             if cols[4] and cols[4] ~= "" then item.group = cols[4] end
@@ -34,16 +32,12 @@ P|home|Dashboard
 T|Frames|frames
 P|uf_player|Unitframes|frames
 P|gf_layout|Party/Raid Frames|frames
-P|opt_bars|Bars|frames
-P|opt_castbar|Cast Bars|frames
-P|auras3_styling|Auras|frames
-P|classpower|Class Resources|frames
 T|Combat|combat
 T|Interface|interface
 T|Style|style
 P|icon_skins|Icon Skins|style
 P|opt_colors|Colors|style
-P|opt_fonts|Fonts|style
+P|opt_fonts|Global Font|style
 T|General|general
 P|gameplay|Gameplay|general
 P|opt_misc|Miscellaneous|general
@@ -72,16 +66,13 @@ local function AliasRows(rows)
 end
 M.navPrimaryForKey = AliasRows [[
 home=home
-uf_player=uf_player|uf_target|uf_boss|uf_arena|uf_focus|uf_pet|uf_pettarget|uf_targettarget|uf_focustarget
-gf_layout=gf_layout|gf_bars|gf_indicators|gf_auras|gf_priority
-auras3_styling=auras3_styling|auras3_filters|auras3_buffs|auras3_debuffs|auras3_custom
-opt_bars=opt_bars
-opt_castbar=opt_castbar
+uf_player=uf_player|opt_bars|opt_castbar|classpower|uf_editor|uf_target|uf_boss|uf_arena|uf_focus|uf_pet|uf_pettarget|uf_targettarget|uf_focustarget
+gf_layout=gf_layout|gf_editor|gf_bars|gf_indicators|gf_auras|gf_priority
+uf_player=auras3_styling|auras3_filters|auras3_buffs|auras3_debuffs|auras3_custom
 icon_skins=icon_skins
 opt_colors=opt_colors
 opt_fonts=opt_fonts
 opt_misc=opt_misc
-classpower=classpower
 gameplay=gameplay
 profiles=profiles|modules|profile_tools
 ]]
@@ -91,6 +82,7 @@ profiles=profiles|modules|profile_tools
 -- model so menu moves do not require a second companion-addon breadcrumb map.
 M.navSubpageLabels = {
     uf_player = "Player",
+    uf_editor = "Unitframes",
     uf_target = "Target",
     uf_targettarget = "Target of Target",
     uf_focustarget = "Focus Target",
@@ -99,6 +91,10 @@ M.navSubpageLabels = {
     uf_pettarget = "Pet Target",
     uf_boss = "Boss",
     uf_arena = "Arena",
+    opt_bars = "Bars",
+    opt_castbar = "Castbar",
+    classpower = "Class Resources",
+    gf_editor = "Party & Raid Frames",
     gf_layout = "Layout",
     gf_bars = "Dispel Overlay",
     gf_indicators = "Status & Indicators",
@@ -199,7 +195,7 @@ uf_arena=arena|arenaframes|arena_frames
 uf_pet=pet
 uf_pettarget=pettarget|pet_target
 opt_bars=bars|appearance|appearances|look|looks|style|globalstyle|global_style
-opt_fonts=fonts
+opt_fonts=fonts|font|globalfont|global_font
 auras3_styling=aura|auras|aura_style|aurastyle|aura_styling|aurastyling|aura_appearance|auraappearance
 opt_castbar=castbar
 opt_colors=colors|colours

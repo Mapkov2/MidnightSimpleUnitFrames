@@ -642,13 +642,13 @@ local function ConfigureShapePreview(spec)
     power.height = max(1, min(power.height, spec.height - 1))
 end
 
-local function ShapePreviewSurface(card, width, height)
+local function ShapePreviewSurface(card, width, height, scope)
     local host = PixelLayoutRegion(CreateFrame("Frame", nil, card))
     host:SetPoint("TOPLEFT", card, "TOPLEFT", 20, -36)
     host:SetSize(width, height)
     local sample = { hp = .78, power = .66, hpPct = .78, powerPct = .66,
         incoming = 0, absorb = 0, healAbsorb = 0, reducedMax = 0 }
-    local surface = M.PreviewHelpers.NewRuntimeUnitSurface(host, ShapePreviewScope, sample, ConfigureShapePreview, true)
+    local surface = M.PreviewHelpers.NewRuntimeUnitSurface(host, scope or ShapePreviewScope, sample, ConfigureShapePreview, true)
     card._msuf2RoundedPreviewSample = surface
     return surface
 end

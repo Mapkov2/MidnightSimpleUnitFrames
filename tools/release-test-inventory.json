@@ -920,6 +920,10 @@
       "phase": "runtime"
     },
     {
+      "test": "tools/tests/auras3_world_transition_rebind_smoke.lua",
+      "phase": "runtime"
+    },
+    {
       "test": "tools/tests/auras3_unit_presence_smoke.lua",
       "phase": "runtime"
     },
@@ -1308,6 +1312,213 @@
         "TBC",
         "Mists",
         "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_seams_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_shell_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_unit_editor_pilot_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_native_handoff_cold_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_reset_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_fresh_browse_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_aura_rows_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_health_color_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_override_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_all_units_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_classpower_reach_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_shared_sample_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_group_scopes_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_settings_workspace_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
       ]
     },
     {
@@ -3726,6 +3937,7 @@
     "tools/tests/aura_mock_painter_fixture.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. Partial UI/math fixtures use the same mock painter owners as the TOCs.",
     "tools/tests/castbar_cast_path_budget_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. castbar_cast_path_budget_smoke.lua <repoRoot> [print]",
     "tools/tests/castbar_namespace_fixture.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. Partial castbar worlds bind their old fixture handles to the real namespace.",
+    "tools/tests/castbar_timer_placement_cases.lua": "Exercises native timer drag, keyboard, history, and profile isolation inside castbar_options_menu_smoke.lua on every client.",
     "tools/tests/castbar_pool_preview_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. castbar_pool_preview_smoke.lua <repoRoot>",
     "tools/tests/castbar_secret_world.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. castbar_secret_world.lua -- the real Mainline core with every secret-capable",
     "tools/tests/castbar_world.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. castbar_world.lua -- a fake client for castbar smokes.",
@@ -3807,6 +4019,9 @@
     "tools/tests/unresolved_global_reads_smoke.py": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. Lua 5.1 makes an undefined name a silent nil read: `CoreFrame(unit)` compiles,",
     "tools/tests/profile_workbench_suite_smoke.lua": "Cross-repository integration contract requires the separately installed Suite source as argument 2; run explicitly with the matching Suite checkout during integration.",
     "tools/tests/menu_feature_suite_ownership_smoke.lua": "Cross-repository integration uses the separately installed Suite source as argument 2 and Mainline/Forever as argument 3; run with matching Suite during integration. Covers saved search-target relocation and cold/warm disabled-styling search.",
-    "tools/tests/search_static_rows.lua": "Shared source inventory decoder for context-dictionary and legacy inline rows; exercised by profile sync, page structure and the context roundtrip smoke."
+    "tools/tests/search_static_rows.lua": "Shared source inventory decoder for context-dictionary and legacy inline rows; exercised by profile sync, page structure and the context roundtrip smoke.",
+    "tools/tests/menu_editor_parity_adapter.lua": "Helper driven by the local P0 parity runner, not executable on its own.",
+    "tools/tests/menu_editor_scope_palette_cases.lua": "Exercises native header palettes, advanced color swatches, and per-group writes inside menu_editor_group_scopes_smoke.lua on every client.",
+    "tools/tests/menu_editor_visible_parity_adapter.lua": "Visible editor adapter driven by the two-checkout write parity runner."
   }
 }

@@ -1,0 +1,906 @@
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local W, T, Tr = M.Widgets, M.Theme, M.TranslateText
+local Pixel = MSUF.Require("MSUF_PixelLayoutRegion", "MSUF_Menu2_EditorShellPanels.lua")
+local List, Inspector = {}, {}
+local Panels = { List = List, Inspector = Inspector }
+M.EditorShellPanels = Panels
+
+function Panels.Button(parent, label, click, width)
+    local button = T.StyleTabButton(T.Button(parent, label, width or 68, 24, { history = false, noSearch = true }))
+    button:SetScript("OnClick", click)
+    return button
+end
+local function Title(parent, text)
+    local label = T.Font(parent, "GameFontNormal", text, T.colors.text, "body")
+    label:SetJustifyH("LEFT")
+    label:SetWordWrap(false)
+    return label
+end
+local function NewPanel(body)
+    local panel = Pixel(CreateFrame("Frame", nil, body, "BackdropTemplate"))
+    panel:SetClipsChildren(true)
+    M.PreviewHelpers.ApplyPreviewChrome(panel, "sidebar", T)
+    -- Match the Nameplates rails even when the host skin uses a translucent sidebar.
+    local fill = panel:CreateTexture(nil, "BACKGROUND", nil, -8)
+    local color = T.colors.coreShadow
+    fill:SetAllPoints(panel)
+    fill:SetColorTexture(color[1], color[2], color[3], 1)
+    return panel
+end
+local function ScrollPanel(parent, top)
+    local scroll = Pixel(CreateFrame("ScrollFrame", nil, parent))
+    scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 6, -top)
+    scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 6)
+    local child = Pixel(CreateFrame("Frame", nil, scroll))
+    child:SetSize(1, 1)
+    scroll:SetScrollChild(child)
+    T.StyleScrollFrame(scroll, scroll)
+    scroll:HookScript("OnSizeChanged", function(self, width) child:SetWidth(math.max(1, width)) end)
+    return scroll, child
+end
+local function PartLabel(ui, part)
+    local label = ui.mod.adapter.PartLabel
+    return (label and label(part, ui.scope)) or part.label or part.key
+end
+-- Use the sidebar's locale normalization, synonyms and spelling matcher on this scope's records only.
+local function Match(ui, label, query, clauses, fuzzy, localized)
+    local engine = M.Search.Text
+    local record = ui.searchRecords[label]
+    if not record then
+        local norm = engine.NormalizeSearchText(localized and label or Tr(label))
+        local source = engine.NormalizeSearchText(label)
+        record = { labelNorm = norm, sourceLabelNorm = source, titleNorm = "", groupNorm = "", haystack = norm .. " " .. source }
+        ui.searchRecords[label] = record
+    end
+    if record.labelNorm == query or record.sourceLabelNorm == query then return 10000 end
+    if record.haystack:find(query, 1, true) then return 5000 end
+    if #clauses == 0 then return end
+    local score = 0
+    for _, clause in ipairs(clauses) do
+        local found, clauseScore = engine.ClauseScore(record, clause, fuzzy)
+        if not found then return end
+        score = score + clauseScore
+    end
+    return score
+end
+local function SettingLabel(setting)
+    local label = setting.label or setting.key
+    return setting.localizedLabel and label or Tr(label)
+end
+local function AddHit(hits, part, setting, score, switch)
+    hits[#hits + 1] = { part = part, setting = setting, switch = switch, score = score, order = #hits + 1 }
+end
+local function BestMatch(a, b)
+    if a.score == b.score then return a.order < b.order end
+    return a.score > b.score
+end
+local function PartOrder(a, b)
+    if a.rank == b.rank then return a.order < b.order end
+    return a.rank < b.rank
+end
+local function FoldedGroups(ui, create)
+    local state = M.EnsurePersistentMenuState()
+    local closed = state.editorClosedGroups
+    if create and not closed then closed = M.GetPersistentMenuStateTable("editorClosedGroups") end
+    if not closed then return end
+    local key = ui.ctx.key .. "/" .. ui.scope
+    if create and not closed[key] then closed[key] = {} end
+    return closed[key]
+end
+local function PartState(ui, part)
+    local adapter = ui.mod.adapter
+    local on = adapter.Presence and adapter.Presence(part, ui.scope)
+    local known, enabled = on ~= nil and 1 or 0, on and 1 or 0
+    local children, switchState = {}, {}
+    if part.presence then switchState[part.presence] = on end
+    for _, switch in ipairs(part.switches or {}) do
+        if not adapter.IsAvailable or adapter.IsAvailable(switch, ui.scope) then
+            local shown = adapter.Presence(part, ui.scope, switch)
+            if shown ~= nil then
+                known = known + 1
+                if shown then enabled = enabled + 1 end
+            end
+            switchState[switch] = shown == true
+            if not ui.onOnly or shown then
+                children[#children + 1] = { part = part, setting = switch, switch = switch }
+            end
+        end
+    end
+    local main = not ui.onOnly or part.alwaysOn or part.key == ui.mod.spec.global
+        or on == true or on == nil and (known == 0 or enabled > 0)
+    return { main = main, known = known, enabled = enabled, children = children, switchState = switchState }
+end
+local function CanInspect(state, setting)
+    return (state.main or #state.children > 0) and not (setting and state.switchState[setting] == false)
+end
+function List.AllowsPart(ui, part, setting)
+    if part.sidebarParent then part, setting = ui.partByKey[part.sidebarParent], nil end
+    return not ui.onOnly or part.utility or CanInspect(PartState(ui, part), setting)
+end
+local function GroupParts(ui, hits, states)
+    local adapter = ui.mod.adapter
+    if not adapter.PartGroup or ui.query and ui.query ~= "" then return hits end
+    local output, groups, order = {}, {}, {}
+    local function Group(key)
+        if not groups[key] then
+            local bucket = { heading = key, enabled = 0, known = 0 }
+            groups[key], order[#order + 1] = bucket, bucket
+        end
+        return groups[key]
+    end
+    if adapter.GroupOrder then
+        local keys = type(adapter.GroupOrder) == "function" and adapter.GroupOrder(ui.scope) or adapter.GroupOrder
+        for _, key in ipairs(keys) do Group(key) end
+    end
+    for _, hit in ipairs(hits) do
+        if hit.part.key == ui.mod.spec.global then output[1] = hit
+        else
+            local key = adapter.PartGroup(hit.part, ui.scope)
+            local group = Group(key or "")
+            if adapter.PartRank then hit.rank = adapter.PartRank(hit.part, ui.scope) or 99 end
+            group[#group + 1] = hit
+            local state = states[hit.part]
+            group.known = group.known + state.known
+            group.enabled = group.enabled + state.enabled
+            group.hasRows = group.hasRows or CanInspect(state)
+        end
+    end
+    local folded = FoldedGroups(ui)
+    for _, group in ipairs(order) do
+        if group.hasRows then
+            local stored = folded and folded[group.heading]
+            if stored == nil and ui.mod.adapter.DefaultFolded then stored = ui.mod.adapter.DefaultFolded(group.heading, ui.scope) end
+            group.folded = stored == true
+            if group.heading ~= "" then output[#output + 1] = group end
+            if adapter.PartRank then table.sort(group, PartOrder) end
+            if not group.folded then
+                for _, hit in ipairs(group) do
+                    local state = states[hit.part]
+                    if state.main then output[#output + 1] = hit end
+                    for _, child in ipairs(state.children) do output[#output + 1] = child end
+                end
+            end
+        end
+    end
+    return output
+end
+local function Search(ui)
+    local query, hits, states = ui.query or "", {}, {}
+    local adapter = ui.mod.adapter
+    local clauses, fuzzy
+    if query ~= "" then
+        query, clauses = M.Search.Text.BuildQueryClauses(query)
+        fuzzy = {}
+    end
+    for _, part in ipairs(ui.parts) do
+        if not part.utility and (query ~= "" or not part.sidebarParent) then
+            local state = PartState(ui, part)
+            states[part] = state
+            if state.main or query == "" and adapter.PartGroup then
+                local score = query == "" and 0 or Match(ui, PartLabel(ui, part), query, clauses, fuzzy)
+                if score then AddHit(hits, part, nil, score) end
+            end
+            if query ~= "" and CanInspect(state) then
+                for _, setting in ipairs(part.settings or {}) do
+                    local available = not adapter.IsAvailable or adapter.IsAvailable(setting, ui.scope)
+                    if available and (not ui.onOnly or CanInspect(state, setting)) then
+                        local switch = setting ~= part.presence and state.switchState[setting] ~= nil and setting
+                        local score = Match(ui, switch and setting.switchLabel or setting.label or setting.key,
+                            query, clauses, fuzzy, not (switch and setting.switchLabel) and setting.localizedLabel)
+                        if score then AddHit(hits, part, setting, score, switch) end
+                    end
+                end
+            end
+        end
+    end
+    if query ~= "" then
+        table.sort(hits, BestMatch)
+        ui.cursor = math.min(ui.cursor or 1, math.max(1, #hits))
+    end
+    ui.matches, ui.listEntries, ui.matchesDirty = hits, GroupParts(ui, hits, states), false
+    return states
+end
+
+local function OpenHit(row)
+    local hit, ui = row.hit, row.ui
+    if not hit or hit.heading then return end
+    if hit.setting then ui:Reveal(ui.scope, hit.part.key, hit.setting)
+    else ui:SelectPart(hit.part.key) end
+end
+local function ToggleHit(button)
+    local row = button:GetParent()
+    local ui = row.ui
+    if M.IsConfigCombatLocked() or not row.hit or (row.hit.setting and not row.hit.switch) or not button:IsVisible() then return end
+    local part, switch = row.hit.part, row.hit.switch
+    local on = ui.mod.adapter.Presence(part, ui.scope, switch)
+    if on == nil then return end
+    ui.mod.adapter.SetPresence(part, ui.scope, not on, switch)
+    ui.matchesDirty = ui.onOnly or ui.mod.adapter.PartGroup ~= nil
+    if (part.unitSection or part.sharedSection) and List.AllowsPart(ui, part) then
+        ui.controlRevision = (ui.controlRevision or 0) + 1
+        ui.refreshEditorControls = true
+        ui:SelectPart(part.key, true, nil, "basics")
+    else ui:Paint() end
+end
+local function ListSwitch(row)
+    local switch = Pixel(CreateFrame("CheckButton", nil, row))
+    switch:SetSize(26, 14)
+    switch:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    switch.track = switch:CreateTexture(nil, "BACKGROUND")
+    switch.track:SetAllPoints(switch)
+    switch.knob = switch:CreateTexture(nil, "ARTWORK")
+    switch.knob:SetSize(10, 10)
+    switch.knob:SetColorTexture(1, 1, 1, 1)
+    switch:SetScript("OnClick", ToggleHit)
+    row.presence = switch
+    return switch
+end
+local LIST_ROW, LIST_TOP = 24, 60
+local function MakeRow(ui, parent)
+    local row = Pixel(CreateFrame("Button", nil, parent))
+    row:SetHeight(LIST_ROW)
+    row.ui = ui
+    row._msuf2Label = Title(row, "")
+    row:SetScript("OnClick", OpenHit)
+    row.selected = row:CreateTexture(nil, "BACKGROUND")
+    row.selected:SetAllPoints(row)
+    local hover = row:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints(row)
+    hover:SetColorTexture(1, 1, 1, 0.06)
+    return row
+end
+local function ReleasePresence(row)
+    local check = row and row.presence
+    if not check or not check._msuf2ControlSchema then return end
+    local widgets = row.ui.unitEditorWidgets
+    local setting = row.hit and row.hit.part and row.hit.part.presence
+    if widgets and setting then
+        if widgets[setting.key] == check then widgets[setting.key] = nil end
+        if widgets[setting.control] == check then widgets[setting.control] = nil end
+        for _, alias in ipairs(setting.aliases or {}) do if widgets[alias] == check then widgets[alias] = nil end end
+    end
+    check._msuf2ControlSchema, check._msuf2CommandAction = nil, nil
+end
+local function PaintListRow(ui, row, hit, active)
+    if row.hit and (row.hit.part ~= hit.part or row.scope ~= ui.scope or hit.setting) then ReleasePresence(row) end
+    row.hit, row.scope = hit, ui.scope
+    local label = row._msuf2Label
+    T.SetTranslatedText(label, hit.switch and hit.switch.switchLabel and Tr(hit.switch.switchLabel)
+        or hit.setting and SettingLabel(hit.setting) or Tr(PartLabel(ui, hit.part)))
+    if row.active ~= active then
+        local c = T.colors.accent
+        row.selected:SetColorTexture(c[1], c[2], c[3], active and 0.28 or 0)
+        row.active = active
+    end
+    local adapter, on = ui.mod.adapter, nil
+    if (hit.switch or not hit.setting) and adapter.Presence and adapter.SetPresence then on = adapter.Presence(hit.part, ui.scope, hit.switch) end
+    if on ~= nil then
+        local check = row.presence or ListSwitch(row)
+        local enabled = not adapter.CanToggle or adapter.CanToggle(hit.part, ui.scope, hit.switch)
+        check:SetEnabled(enabled and true or false)
+        check:SetAlpha(enabled and 1 or 0.45)
+        check:SetChecked(on)
+        if check.on ~= on then
+            local c = on and T.colors.accent or T.colors.checkInactiveEdge
+            check.track:SetColorTexture(c[1], c[2], c[3], 0.90)
+            check.knob:ClearAllPoints()
+            check.knob:SetPoint(on and "RIGHT" or "LEFT", check, on and "RIGHT" or "LEFT", on and -2 or 2, 0)
+            check.on = on
+        end
+        check:Show()
+    elseif row.presence then row.presence:Hide() end
+    local gap = on ~= nil and -36 or -6
+    if row.labelGap ~= gap then
+        label:ClearAllPoints()
+        label:SetPoint("LEFT", row, "LEFT", 8, 0)
+        label:SetPoint("RIGHT", row, "RIGHT", gap, 0)
+        row.labelGap = gap
+    end
+    row:Show()
+end
+local function SetPin(ui, pin)
+    if ui.hasPin == pin then return end
+    ui.hasPin = pin
+    ui.listScroll:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", 6, -LIST_TOP - (pin and LIST_ROW or 0))
+    if pin and not ui.pinned then
+        ui.pinned = MakeRow(ui, ui.elementPanel)
+        ui.pinned:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", 6, -LIST_TOP)
+        ui.pinned:SetPoint("TOPRIGHT", ui.elementPanel, "TOPRIGHT", -12, -LIST_TOP)
+    end
+    if ui.pinned then
+        if not pin then ReleasePresence(ui.pinned) end
+        ui.pinned:SetShown(pin)
+    end
+end
+local function PaintHeading(ui, slot, group)
+    local header = ui.listHeaders[slot]
+    if not header then
+        header = Pixel(CreateFrame("Button", nil, ui.listChild))
+        header:SetHeight(LIST_ROW - 2)
+        local c = T.colors.borderSoft
+        local band = header:CreateTexture(nil, "BACKGROUND")
+        band:SetAllPoints(header)
+        band:SetColorTexture(c[1], c[2], c[3], 0.18)
+        local rule = header:CreateTexture(nil, "BORDER")
+        rule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 1, 0)
+        rule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -1, 0)
+        rule:SetHeight(1)
+        rule:SetColorTexture(c[1], c[2], c[3], 0.65)
+        local title = T.Font(header, "GameFontNormalSmall", "", T.colors.title, "accordion")
+        title:SetPoint("LEFT", header, "LEFT", 5, 0)
+        title:SetPoint("RIGHT", header, "RIGHT", -52, 0)
+        title:SetJustifyH("LEFT")
+        title:SetWordWrap(false)
+        header.title = title
+        header.count = T.Font(header, "GameFontHighlightSmall", "", T.colors.muted, "control")
+        header.arrow = Pixel(header:CreateTexture(nil, "OVERLAY"))
+        header.arrow:SetSize(10, 10)
+        header.arrow:SetPoint("RIGHT", header, "RIGHT", -6, 0)
+        header.arrow:SetTexture(T.media.collapseArrow)
+        header.count:SetPoint("RIGHT", header.arrow, "LEFT", -5, 0)
+        local hover = header:CreateTexture(nil, "HIGHLIGHT")
+        hover:SetAllPoints(header)
+        hover:SetColorTexture(1, 1, 1, 0.06)
+        header:SetScript("OnClick", function(self)
+            local folded = FoldedGroups(ui, true)
+            folded[self.heading] = not self.folded
+            ui.matchesDirty = true
+            List.Layout(ui.elementPanel)
+        end)
+        ui.listHeaders[slot] = header
+    end
+    T.SetTranslatedText(header.title, Tr(group.heading))
+    header.heading, header.folded = group.heading, group.folded
+    T.ApplyCollapseVisual(header.arrow, nil, not group.folded, true)
+    T.SetTranslatedText(header.count, group.known > 0 and ("%d/%d"):format(group.enabled, group.known) or "")
+    header:Show()
+    return header
+end
+local function RenderList(ui)
+    if not ui.listScroll then return end
+    local hits = ui.listEntries or {}
+    local top = math.max(0, ui.listScroll:GetVerticalScroll())
+    local skip = ui.hasPin and 1 or 0
+    local first = math.floor(top / LIST_ROW) + 1 + skip
+    local count = math.ceil(ui.listScroll:GetHeight() / LIST_ROW) + 2
+    local used, headers = 0, 0
+    local searched = ui.query and ui.query ~= ""
+    local selected = ui.partByKey[ui.inspectedKey]
+    local selectedKey = selected and (selected.sidebarParent or selected.key)
+    if ui.hasPin and hits[1] then PaintListRow(ui, ui.pinned, hits[1], ui.inspectedKey == hits[1].part.key) end
+    for index = first, math.min(#hits, first + count - 1) do
+        local hit, row = hits[index]
+        if hit.heading then
+            headers = headers + 1
+            row = PaintHeading(ui, headers, hit)
+        else
+            used = used + 1
+            row = ui.listRows[used] or MakeRow(ui, ui.listChild)
+            ui.listRows[used] = row
+            local active = (searched and ui.cursor == index) or (not searched and not hit.setting and selectedKey == hit.part.key)
+            PaintListRow(ui, row, hit, active == true)
+        end
+        local indent, y = hit.setting and 10 or 0, -(index - skip - 1) * LIST_ROW
+        if row.indent ~= indent or row.rowY ~= y then
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", ui.listChild, "TOPLEFT", indent, y)
+            row:SetPoint("TOPRIGHT", ui.listChild, "TOPRIGHT", 0, y)
+            row.indent, row.rowY = indent, y
+        end
+    end
+    for i = headers + 1, #ui.listHeaders do ui.listHeaders[i]:Hide() end
+    for i = used + 1, #ui.listRows do
+        ReleasePresence(ui.listRows[i])
+        ui.listRows[i]:Hide()
+    end
+end
+local function RestoreInspection(ui, states)
+    local part = ui.partByKey[ui.inspectedKey]
+    local state = states[part]
+    if part and (not ui.onOnly or not state or CanInspect(state, ui.inspectedSetting)) then return end
+    if part and state and CanInspect(state) then return ui:SelectPart(part.key) end
+    local fallback = ui.partByKey[ui.mod.spec.global]
+    if not fallback then
+        for _, candidate in ipairs(ui.parts) do
+            if states[candidate] and CanInspect(states[candidate]) then
+                fallback = candidate
+                break
+            end
+        end
+    end
+    if fallback then return ui:SelectPart(fallback.key) end
+    if part then
+        M.EditorPilot.CloseTool(ui)
+        ui.inspectedKey, ui.inspectedSetting, ui.revealSetting = nil, nil, nil
+        Inspector.Refresh(ui)
+    end
+end
+function List.Layout(panel)
+    local ui = panel.ui
+    if ui.matchesDirty and RestoreInspection(ui, Search(ui)) then return end
+    local n = #ui.listEntries
+    local first = ui.listEntries[1]
+    local pin = (not ui.query or ui.query == "") and first and first.part and first.part.key == ui.mod.spec.global or false
+    SetPin(ui, pin)
+    ui.empty:SetShown(n == 0)
+    ui.listChild:SetHeight(math.max(1, (n - (pin and 1 or 0)) * LIST_ROW))
+    local limit = math.max(0, ui.listChild:GetHeight() - ui.listScroll:GetHeight())
+    if ui.listScroll:GetVerticalScroll() > limit then ui.listScroll:SetVerticalScroll(limit) end
+    ui.allFilter:SetActive(not ui.onOnly)
+    ui.onFilter:SetActive(ui.onOnly)
+    RenderList(ui)
+end
+local function Arrow(ui, key)
+    if (key ~= "UP" and key ~= "DOWN") or not ui.query or ui.query == "" or #ui.matches == 0 then return end
+    local i = math.min(#ui.matches, math.max(1, (ui.cursor or 1) + (key == "UP" and -1 or 1)))
+    ui.cursor = i
+    local y = math.max(0, (i - 1 - (ui.hasPin and 1 or 0)) * LIST_ROW)
+    local offset, height = ui.listScroll:GetVerticalScroll(), ui.listScroll:GetHeight()
+    if y < offset then ui.listScroll:SetVerticalScroll(y)
+    elseif y + LIST_ROW > offset + height then ui.listScroll:SetVerticalScroll(math.max(0, y + LIST_ROW - height)) end
+    RenderList(ui)
+end
+function List.OpenGroup(ui, part)
+    if part.key == ui.mod.spec.global then return end
+    local closed, adapter = FoldedGroups(ui), ui.mod.adapter
+    local group = adapter.PartGroup and adapter.PartGroup(part, ui.scope)
+    if not group then return end
+    local folded = closed and closed[group]
+    if folded == nil and adapter.DefaultFolded then folded = adapter.DefaultFolded(group, ui.scope) end
+    if folded then FoldedGroups(ui, true)[group], ui.matchesDirty = false, true end
+end
+function List.ShowPart(ui, part)
+    if part.sidebarParent then part = ui.partByKey[part.sidebarParent] end
+    List.OpenGroup(ui, part)
+    if ui.search:GetText() ~= "" then ui.search:SetText("") end
+    ui.query, ui.cursor, ui.matchesDirty = "", 1, true
+    if not List.AllowsPart(ui, part) then ui.onOnly = false end
+    List.Layout(ui.elementPanel)
+    local row = ui.hasPin and ui.pinned.hit.part == part and ui.pinned
+    if not row then
+        for index, hit in ipairs(ui.listEntries) do
+            if hit.part == part and not hit.setting then
+                local y = math.max(0, (index - (ui.hasPin and 2 or 1)) * LIST_ROW)
+                local offset, height = ui.listScroll:GetVerticalScroll(), ui.listScroll:GetHeight()
+                if y < offset or y + LIST_ROW > offset + height then
+                    -- A direct jump can arrive before WoW delivers the new scroll range.
+                    ui.listScroll:_msuf2RefreshScrollBar()
+                    ui.listScroll:SetVerticalScroll(math.min(y, math.max(0, ui.listChild:GetHeight() - height)))
+                    RenderList(ui)
+                end
+                break
+            end
+        end
+        for _, button in ipairs(ui.listRows) do
+            if button:IsShown() and button.hit.part == part and not button.hit.setting then row = button break end
+        end
+    end
+    return row
+end
+function List.RevealPresence(ui, part)
+    local row = List.ShowPart(ui, part)
+    if not row or not row.presence then return false end
+    if ui.mod.adapter.BindPresence then ui.mod.adapter.BindPresence(ui, part, row.presence) end
+    return true
+end
+local function Filter(ui, value)
+    ui.onOnly, ui.matchesDirty, ui.cursor = value, true, 1
+    ui.listScroll:SetVerticalScroll(0)
+    List.Layout(ui.elementPanel)
+end
+local function FindKey(self, key)
+    if M.IsConfigCombatLocked() then return end
+    local find = key == "F" and IsControlKeyDown()
+    self:SetPropagateKeyboardInput(not find)
+    if find then
+        self.ui.search:SetFocus()
+        self.ui.search:HighlightText()
+        M.MenuTimer.After(0, function() if not M.IsConfigCombatLocked() then self:SetPropagateKeyboardInput(true) end end)
+    end
+end
+function List.Build(body, ui)
+    local panel = NewPanel(body)
+    ui.elementPanel, panel.ui = panel, ui
+    Title(panel, "Parts"):SetPoint("TOPLEFT", 8, -8)
+    local search = W.PickerInput(panel, 140)
+    search:SetMaxLetters(120)
+    search:SetJustifyH("LEFT")
+    search:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -32)
+    search:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -10, -32)
+    local hint = Title(search, "")
+    T.SetTranslatedText(hint, Tr("Search this page"))
+    hint:SetPoint("LEFT", search, "LEFT", 22, 0)
+    hint:SetPoint("RIGHT", search, "RIGHT", -3, 0)
+    M.AddTooltip(search, "Search parts and settings", "Ctrl+F", { hook = true })
+    search:SetTextInsets(22, 20, 0, 0)
+    local icon = search:CreateTexture(nil, "OVERLAY")
+    icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+    icon:SetSize(12, 12)
+    icon:SetPoint("LEFT", search, "LEFT", 5, 0)
+    local clear = T.Button(search, "×", 16, 16, { noSearch = true, history = false })
+    clear:SetPoint("RIGHT", search, "RIGHT", -2, 0)
+    clear:SetScript("OnClick", function() search:SetText("") search:SetFocus() end)
+    clear:Hide()
+    ui.search = search
+    ui.allFilter = Panels.Button(panel, "All", function() Filter(ui, false) end, 42)
+    ui.onFilter = Panels.Button(panel, "On", function() Filter(ui, true) end, 42)
+    ui.onFilter:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -3)
+    ui.allFilter:SetPoint("RIGHT", ui.onFilter, "LEFT", -2, 0)
+    ui.listScroll, ui.listChild = ScrollPanel(panel, LIST_TOP)
+    ui.listRows, ui.listHeaders = {}, {}
+    ui.empty = Title(panel, "No results")
+    ui.empty:SetPoint("TOPLEFT", ui.listScroll, "TOPLEFT", 4, -4)
+    ui.empty:Hide()
+    local keys = T.Font(panel, "GameFontHighlightSmall", "Up/Down choose · Enter open · Esc clear", T.colors.muted, "control")
+    keys:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 8, 5)
+    keys:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 5)
+    keys:SetWordWrap(false)
+    keys:SetJustifyH("LEFT")
+    keys:Hide()
+    search:SetScript("OnTextChanged", function(self)
+        local text = self:GetText() or ""
+        hint:SetShown(text == "")
+        clear:SetShown(text ~= "")
+        keys:SetShown(text ~= "")
+        ui.listScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, text == "" and 6 or 24)
+        ui.query, ui.matchesDirty, ui.cursor = text:lower():match("^%s*(.-)%s*$"), true, 1
+        ui.listScroll:SetVerticalScroll(0)
+        List.Layout(panel)
+    end)
+    search:SetScript("OnArrowPressed", function(_, key) Arrow(ui, key) end)
+    search:SetScript("OnEnterPressed", function(self)
+        local hit = ui.matches and ui.matches[ui.cursor or 1]
+        if hit then OpenHit({ ui = ui, hit = hit }) end
+        self:ClearFocus()
+    end)
+    search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+    panel:EnableKeyboard(true)
+    panel:SetPropagateKeyboardInput(true)
+    panel:SetScript("OnKeyDown", FindKey)
+    ui.listScroll:HookScript("OnVerticalScroll", function() RenderList(ui) end)
+end
+
+local function Mode(ui, mode)
+    ui.modeByScope[ui.scope][ui.inspectedKey] = mode
+    ui.inspectorMode = mode
+    ui.inspectorPanel:SetVerticalScroll(0)
+    Inspector.Refresh(ui)
+end
+local function ModeButton(ui, mode, label, prev, width)
+    local button = Panels.Button(ui.inspector, label, function() Mode(ui, mode) end, width)
+    if prev then button:SetPoint("LEFT", prev, "RIGHT", 4, 0)
+    else button:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 8, -61) end
+    return button
+end
+function Inspector.Build(ui)
+    local panel = NewPanel(ui.body)
+    ui.inspector = panel
+    ui.partTitle = Title(panel, "")
+    ui.partTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", 9, -9)
+    ui.partTitle:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -9)
+    local badge = Pixel(CreateFrame("Frame", nil, panel))
+    badge:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -33)
+    badge:SetHeight(20)
+    local fill = badge:CreateTexture(nil, "BACKGROUND")
+    fill:SetAllPoints(badge)
+    local c = T.colors.accent
+    fill:SetColorTexture(c[1], c[2], c[3], 0.18)
+    badge.label = T.Font(badge, "GameFontHighlightSmall", "", T.colors.text, "control")
+    badge.label:SetPoint("LEFT", badge, "LEFT", 5, 0)
+    badge.label:SetPoint("RIGHT", badge, "RIGHT", -5, 0)
+    badge.label:SetJustifyH("LEFT")
+    badge.label:SetWordWrap(false)
+    ui.scopeBadge = badge
+    ui.basicButton = ModeButton(ui, "basics", "Basics", nil, 68)
+    ui.allButton = ModeButton(ui, "all", "Advanced settings", ui.basicButton, 108)
+    ui.inspectorPanel, ui.inspectorChild = ScrollPanel(panel, 92)
+    ui.rowCaches = {}
+    ui.inspectorPanel:HookScript("OnVerticalScroll", function() Inspector.PaintRows(ui) end)
+end
+local function LayerButton(ui)
+    ui.layerButton = ModeButton(ui, "layer", "", nil, 28)
+    ui.layerButton:ClearAllPoints()
+    ui.layerButton:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -8, -31)
+    MSUF.UI.AddLayerSymbol(ui.layerButton)
+    ui.layerButton:HookScript("OnClick", function(self)
+        local setting = ui.inspectedSetting
+        if not (setting and setting.layer) then
+            local part = ui.partByKey[ui.inspectedKey]
+            for _, item in ipairs(part.settings or {}) do
+                if item.layer and (not ui.mod.adapter.IsAvailable or ui.mod.adapter.IsAvailable(item, ui.scope)) then
+                    setting = item
+                    break
+                end
+            end
+        end
+        local path = setting and setting.layer and setting.savedKey
+        M.ShowLayerOverview(self, path and { settingKeys = { path } })
+    end)
+    ui.layerButton:HookScript("OnHide", function(self) M.HideLayerOverviewForAnchor(self) end)
+    M.AddTooltip(ui.layerButton, "Layer overview")
+end
+
+local function RowsForPart(ui, part, width)
+    local byScope = ui.rowCaches[ui.scope] or {}
+    ui.rowCaches[ui.scope] = byScope
+    local byPart = byScope[part.key] or {}
+    byScope[part.key] = byPart
+    if not byPart[width] then
+        byPart[width] = { widgets = {}, headers = {}, heights = {}, visible = {} }
+    end
+    return byPart[width]
+end
+local GROUP_TITLES = { look = "Appearance", shown = "Visibility", colors = "Colors", size = "Size", text = "Text", layer = "Layer" }
+local function BuildEntries(ui, part, mode)
+    if part.unitSection then return M.UnitEditorSections.Entries(ui, part, mode) end
+    local entries, lastGroup, basics = {}, nil, 0
+    local eligible, ordinary, previewFields = {}, {}, {}
+    local explicit, layers, count = false, false, 0
+    local adapter = ui.mod.adapter
+    for _, setting in ipairs(part.settings or {}) do
+        if not adapter.IsAvailable or adapter.IsAvailable(setting, ui.scope) then
+            eligible[#eligible + 1] = setting
+            local inPreview = setting.previewPlacement or setting.previewSize
+                or setting.geometry and ui.preview and adapter.PreviewField and adapter.PreviewField(ui, part, setting)
+            previewFields[setting] = inPreview or nil
+            if setting ~= part.presence and not (setting.layer or inPreview) then
+                ordinary[setting], count = true, count + 1
+                explicit = explicit or setting.basics
+            end
+            layers = layers or setting.layer
+        end
+    end
+    local compact = #eligible <= 5
+    local showModes = count > 5
+    ui.basicButton:SetShown(showModes)
+    ui.allButton:SetShown(showModes)
+    if not part.sharedSection and not showModes and (mode == "basics" or compact) then mode = "all" end
+    if compact then layers = false end
+    if layers and not ui.layerButton then LayerButton(ui) end
+    if ui.layerButton then ui.layerButton:SetShown(layers == true) end
+    if mode == "layer" and not layers then mode = "all" end
+    if part.sharedSection then return M.UnitEditorSections.Entries(ui, part, mode, eligible, previewFields) end
+    ui.inspectorMode = mode
+    for _, s in ipairs(eligible) do
+        local inList = ordinary[s] or compact and not previewFields[s]
+        local basic = ordinary[s] and (s.basics or not explicit) and basics < 8
+        if basic then basics = basics + 1 end
+        local chip = mode == "layer" and s.layer
+        if (mode == "all" and inList) or (mode == "basics" and basic) or chip then
+            if s.group and s.group ~= lastGroup then
+                entries[#entries + 1] = { heading = GROUP_TITLES[s.group] or s.group }
+                lastGroup = s.group
+            end
+            entries[#entries + 1] = { setting = s }
+        end
+    end
+    local label = Tr("Advanced settings")
+    T.SetTranslatedText(ui.allButton._msuf2Label, label)
+    T.FitButtonWidth(ui.allButton, 96, ui.inspectWidth - 80)
+    return entries
+end
+local function HideVisible(cache)
+    if cache then
+        for frame in pairs(cache.visible) do frame:Hide() cache.visible[frame] = nil end
+    end
+end
+local function PaintEntry(ui, entry, top, cache)
+    local child, frame = ui.inspectorChild
+    if entry.setting then
+        local s = entry.setting
+        frame = cache.widgets[s.key]
+        if frame and frame.EditorSourceValid and not frame:EditorSourceValid() then
+            frame:Hide()
+            frame = nil
+        end
+        if frame == nil then
+            local widget, holder = ui.mod.adapter.BuildRow(child, s, ui, ui.inspectWidth)
+            frame = holder or widget or false
+            cache.widgets[s.key] = frame
+        end
+    elseif entry.disclosure then
+        cache.disclosures = cache.disclosures or {}
+        frame = cache.disclosures[entry.heading]
+        if not frame then
+            frame = Panels.Button(child, "", function(button)
+                cache.openDetails[button.category] = not cache.openDetails[button.category]
+                ui:RefreshSelection()
+            end)
+            frame.category = entry.heading
+            cache.disclosures[entry.heading] = frame
+        end
+        T.SetTranslatedText(frame._msuf2Label, (entry.expanded and "−  " or "+  ") .. Tr(entry.heading))
+        local shortcut = ui.headingActions and ui.headingActions[entry.heading]
+        frame:SetWidth(ui.inspectWidth - 8 - (shortcut and shortcut:GetWidth() + 4 or 0))
+    else
+        frame = cache.headers[entry.heading]
+        if not frame then frame = Title(child, entry.heading) cache.headers[entry.heading] = frame end
+    end
+    if not frame then return 0 end
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", child, "TOPLEFT", 4, -top)
+    frame:Show()
+    if frame.RefreshEditorRow and frame.editorControlRevision ~= ui.controlRevision then
+        frame:RefreshEditorRow()
+        frame.editorControlRevision = ui.controlRevision
+    end
+    local shortcut = entry.heading and ui.headingActions and ui.headingActions[entry.heading]
+    if shortcut then
+        shortcut:ClearAllPoints()
+        shortcut:SetPoint("TOPRIGHT", child, "TOPRIGHT", -4, -top)
+        shortcut:Show()
+        cache.visible[shortcut] = true
+    end
+    cache.visible[frame] = true
+    return math.max(1, (frame:GetHeight() or 0) + 4)
+end
+function Inspector.PaintRows(ui, settling)
+    local cache = ui.currentRows
+    if not cache or ui.paintingRows then return end
+    ui.paintingRows = true
+    local scroll = ui.inspectorPanel
+    local y = ui.actionsHeight or 0
+    local offset, height = scroll:GetVerticalScroll(), scroll:GetHeight()
+    local oldVisible = cache.visible
+    cache.visible = cache.spare or {}
+    cache.spare = oldVisible
+    local revealAt
+    for _, entry in ipairs(ui.entries) do
+        local s = entry.setting
+        local size = s and (cache.heights[s.key] or s.height or 48) or 24
+        local reveal = s and s.key == ui.revealSetting
+        if reveal then revealAt = y end
+        if reveal or (y + size >= offset - 64 and y <= offset + height + 64) then
+            local actual = PaintEntry(ui, entry, y, cache)
+            if s then cache.heights[s.key], size = actual, actual end
+        end
+        y = y + size
+    end
+    for frame in pairs(oldVisible) do
+        if not cache.visible[frame] then frame:Hide() end
+        oldVisible[frame] = nil
+    end
+    ui.inspectorChild:SetHeight(math.max(1, y + 6))
+    if revealAt then
+        local desired = math.max(0, math.min(revealAt, y + 6 - height))
+        if math.abs(desired - offset) < 1 then
+            ui.revealSetting = nil
+        elseif not settling then
+            -- A programmatic scroll can deliver its OnVerticalScroll after the navigation call returns.
+            scroll:SetVerticalScroll(desired)
+            ui.paintingRows = nil
+            Inspector.PaintRows(ui, true)
+            return
+        end
+    end
+    ui.paintingRows = nil
+end
+local function ActionClick(button) if button.action then button.action.click(button) end end
+local function Actions(ui, part)
+    local hook = ui.mod.adapter.Actions
+    local actions = hook and hook(part, ui.scope, ui)
+    local buttons = ui.actionButtons or {}
+    ui.actionButtons, ui.headingActions, ui.headerPalette = buttons, nil, nil
+    local hasPalette
+    for _, action in ipairs(actions or {}) do
+        if action.palette then hasPalette = true break end
+    end
+    if not hasPalette then
+        local palette = M.EditorRows.PartPalette(ui, part)
+        if palette then
+            actions = actions or {}
+            actions[#actions + 1] = palette
+        end
+    end
+    local x, y, toolbar = 4, 2, false
+    if actions and actions.note then
+        local note = ui.actionsNote or Title(ui.inspectorChild, "")
+        ui.actionsNote = note
+        note:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4, -2)
+        note:SetWidth(ui.inspectWidth - 8)
+        note:SetWordWrap(true)
+        T.SetTranslatedText(note, Tr(actions.note))
+        note:Show()
+        y = math.max(22, (note:GetStringHeight() or 0) + 6)
+    elseif ui.actionsNote then ui.actionsNote:Hide() end
+    for i, action in ipairs(actions or {}) do
+        local b = buttons[i] or Panels.Button(ui.inspectorChild, "", ActionClick)
+        buttons[i] = b
+        b.action = action
+        b:SetParent(action.header and ui.inspector or ui.inspectorChild)
+        b:SetActive(action.active and action.active() or false)
+        T.SetTranslatedText(b._msuf2Label, Tr(action.label))
+        if action.palette and not b._msuf2ThreeDotTextures then
+            M.Widgets.StyleColorActionButton(b)
+            M.AddTooltip(b, function(self) return self.action.label end, nil, {
+                hook = true, enabled = function(self) return self.action and self.action.palette end })
+        end
+        if b._msuf2ThreeDotTextures then
+            for _, dot in ipairs(b._msuf2ThreeDotTextures) do dot:SetShown(action.palette == true) end
+            b._msuf2Label._msuf2AlwaysHidden = action.palette
+            b._msuf2Label:SetShown(not action.palette)
+        end
+        local width = action.palette and 36 or T.MeasureButtonWidth(b, 44, ui.inspectWidth)
+        b:SetWidth(width)
+        b:SetEnabled(action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()))
+        if action.advancedOnly and ui.inspectorMode == "basics" and ui.basicButton:IsShown() then
+            b:Hide()
+        elseif action.header then
+            b:ClearAllPoints()
+            if ui.layerButton and ui.layerButton:IsShown() then b:SetPoint("RIGHT", ui.layerButton, "LEFT", -3, 0)
+            else b:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -8, -31) end
+            b:Show()
+            ui.headerPalette = b
+        elseif action.heading then
+            ui.headingActions = ui.headingActions or {}
+            ui.headingActions[action.heading] = b
+            b:Hide()
+        else
+            if x > 4 and x + width > ui.inspectWidth then x, y = 4, y + 28 end
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", x, -y)
+            b:Show()
+            x, toolbar = x + width + 4, true
+        end
+    end
+    for i = #(actions or {}) + 1, #buttons do buttons[i]:Hide() end
+    ui.actionsHeight = toolbar and y + 30 or actions and actions.note and y or 0
+end
+function Inspector.RefreshReset(ui)
+    local api, part = ui.mod.adapter.ResetPart, ui.partByKey[ui.inspectedKey]
+    local changed = api and part and api.Count(ui, part) or 0
+    if changed == 0 then
+        if ui.resetPart then ui.resetPart:Hide() end
+        return
+    end
+    if not ui.resetPart then
+        local button = Panels.Button(ui.inspector, "", function() api.Prompt(ui, ui.partByKey[ui.inspectedKey]) end)
+        button:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -8, -61)
+        M.AddTooltip(button, "Reset to defaults")
+        ui.resetPart = button
+    end
+    local button = ui.resetPart
+    if button.count ~= changed then
+        T.SetTranslatedText(button._msuf2Label, M.Format("Reset %d", changed))
+        T.FitButtonWidth(button, 60, 120)
+        button.count = changed
+    end
+    button:Show()
+end
+function Inspector.Refresh(ui)
+    if not (ui.columns and ui.inspectorPanel) then return end
+    local part = ui.partByKey[ui.inspectedKey]
+    local column = ui.columns.inspector
+    local width = column >= 432 and 402 or column >= 400 and 370 or column >= 360 and 330 or 290
+    ui.inspector:SetShown(part ~= nil)
+    if not part then HideVisible(ui.currentRows) return end
+    local scopeLabels = ui.mod.spec.scopeLabels
+    local scope = type(scopeLabels) == "function" and scopeLabels(ui.scope) or scopeLabels and scopeLabels[ui.scope] or ui.scope
+    local path = Tr(PartLabel(ui, part))
+    if part.sidebarParent then path = Tr(PartLabel(ui, ui.partByKey[part.sidebarParent])) .. "  ›  " .. path end
+    T.SetTranslatedText(ui.partTitle, Tr(scope) .. "  ›  " .. path)
+    local applies = ui.mod.adapter.AppliesTo and ui.mod.adapter.AppliesTo(part, ui.scope, ui.inspectedSetting) or scope
+    local badgeText = Tr("Applies to: %s"):format(Tr(applies))
+    if ui.scopeBadge.text ~= badgeText or ui.scopeBadge.column ~= column then
+        T.SetTranslatedText(ui.scopeBadge.label, badgeText)
+        ui.scopeBadge:SetWidth(math.min(column - 85, T.MeasureTabWidth(badgeText, 72, ui.scopeBadge.label)))
+        ui.scopeBadge.text, ui.scopeBadge.column = badgeText, column
+    end
+    if ui.refreshEditorControls or ui.shownPart ~= part or ui.inspectWidth ~= width or ui.shownMode ~= ui.inspectorMode then
+        ui.refreshEditorControls = nil
+        local cache = RowsForPart(ui, part, width)
+        if ui.currentRows ~= cache then HideVisible(ui.currentRows) end
+        ui.shownPart, ui.inspectWidth, ui.currentRows = part, width, cache
+        ui.entries = BuildEntries(ui, part, ui.inspectorMode)
+        ui.shownMode = ui.inspectorMode
+        Actions(ui, part)
+        Inspector.RefreshReset(ui)
+        local top = (ui.basicButton:IsShown() or ui.resetPart and ui.resetPart:IsShown()) and 92 or 60
+        ui.inspectorPanel:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 6, -top)
+    end
+    ui.basicButton:SetActive(ui.inspectorMode == "basics")
+    ui.allButton:SetActive(ui.inspectorMode == "all")
+    if ui.layerButton then ui.layerButton:SetActive(ui.inspectorMode == "layer") end
+    Inspector.PaintRows(ui)
+end

@@ -227,6 +227,7 @@ function GP.BuildGradientDirectionPads(textures, padX, hpY, powerY, SyncGradient
     end
     BuildDirectionPad("health", hpY - 2)
     BuildDirectionPad("power", powerY - 2)
+    textures._msuf2GradientDirectionButtons = directionButtons
     return directionButtons, pads
 end
 

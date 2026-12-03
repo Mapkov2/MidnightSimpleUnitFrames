@@ -90,10 +90,12 @@ local TEXT_SCOPE_KEYS = M.KeySetFromWords [[
     powerTextSeparator
 ]]
 local POWER_BAR_SCOPE_UNITS = M.KeySetFromWords "player target focus boss arena"
+local groupEditorBars = { gf_party = { "gf_party" }, gf_raid = { "gf_raid" }, gf_mythicraid = { "gf_mythicraid" } }
 local function NormalizeScopeKey(scope)
     scope = tostring(scope or "shared"):lower()
     scope = scope:gsub("%s+", "")
     scope = scope:gsub("%-", "_")
+    if scope == M.editorBarsScope and groupEditorBars[scope] then return scope end
     if scope == "party" or scope == "groupparty" or scope == "group_party" or scope == "gfparty" then return "gf_party" end
     if scope == "focus_target" or scope == "focustargettarget" then return "focustarget" end
     if scope == "raid" or scope == "mythic" or scope == "mythicraid"
@@ -104,6 +106,7 @@ local function NormalizeScopeKey(scope)
     return scope
 end
 local function ScopeDBKeys(scope)
+    if scope == M.editorBarsScope and groupEditorBars[scope] then return groupEditorBars[scope] end
     scope = NormalizeScopeKey(scope)
     if scope == "gf_party" then return { "gf_party" } end
     if scope == "gf_raid" then return { "gf_raid", "gf_mythicraid" } end
@@ -220,6 +223,7 @@ local function GradientScopeSet(key, value)
     end
 end
 local function CurrentFontScope()
+    if M.editorFontScope then return M.editorFontScope end
     local g = G()
     local raw = g._fontScopeKey
     local scope = NormalizeScopeKey(raw or "shared")
@@ -228,6 +232,7 @@ local function CurrentFontScope()
     return scope
 end
 CurrentBarsScope = function()
+    if M.editorBarsScope then return M.editorBarsScope end
     local g = G()
     local raw = g.hpPowerTextSelectedKey
     local scope = NormalizeScopeKey(raw or "shared")
@@ -236,7 +241,7 @@ CurrentBarsScope = function()
 end
 local function IsGFScope(scope)
     scope = NormalizeScopeKey(scope)
-    return scope == "gf_party" or scope == "gf_raid"
+    return scope == "gf_party" or scope == "gf_raid" or scope == "gf_mythicraid"
 end
 local function IsTextScopeKey(key)
     return TEXT_SCOPE_KEYS[key] == true
@@ -254,6 +259,7 @@ local GROUP_TEXTURE_KEYS = M.KeySetFromWords "barTexture barBackgroundTexture ba
 -- and the selector and current-scope values are already canonical.
 local GROUP_TEXTURE_SCOPES = { gf_party = { "gf_party" }, gf_raid = { "gf_raid", "gf_mythicraid" } }
 local function GroupTextureScopeKeys(scope)
+    if scope == M.editorBarsScope and groupEditorBars[scope] then return groupEditorBars[scope] end
     local keys = GROUP_TEXTURE_SCOPES[scope]
     if keys or scope == "shared" or UNIT_SCOPE_KEYS[scope] then return keys end
     return GROUP_TEXTURE_SCOPES[NormalizeScopeKey(scope)]

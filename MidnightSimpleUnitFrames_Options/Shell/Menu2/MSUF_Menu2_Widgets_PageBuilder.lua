@@ -943,6 +943,7 @@ function LazySection.ParentHidden(entry)
 end
 function LazySection.Wanted(lazy)
     local entry = lazy.entry
+    if lazy.ctx.entry and lazy.ctx.entry.editorSource then return false end
     return entry.open and not (lazy.deferWhileHidden and LazySection.ParentHidden(entry)) and true or false
 end
 function LazySection.RunContent(lazy)
@@ -1063,7 +1064,7 @@ function PageBuilderStages.InstallLazySection(b, ctx)
         -- A body this call did not create belongs to a build already running.
         local created = entry and (entry.guidedOrder == nil or entry.guidedOrder > before)
         if eager or not created or M.EagerSections or ctx.hiddenBuild or (page and page.hiddenBuild)
-            or (entry.open and not (opts.deferWhileHidden and LazySection.ParentHidden(entry)))
+            or (entry.open and not (page and page.editorSource) and not (opts.deferWhileHidden and LazySection.ParentHidden(entry)))
         then
             build(body, entry)
             if opts.onBuilt then opts.onBuilt(body) end

@@ -24,7 +24,7 @@ world.env.CreateFrame = function(kind, ...)
     return frame
 end
 local bound = {}
-for _, name in ipairs({'BindDropdown', 'BindSlider'}) do
+for _, name in ipairs({'BindDropdown', 'BindSlider', 'BindColor'}) do
     local original = M[name]
     M[name] = function(ctx, widget, get, set, meta)
         if meta and meta.settingKey then bound[meta.settingKey] = {widget=widget, get=get, set=set} end
@@ -36,6 +36,9 @@ M.GetContentMetrics = function() return 900, 800 end
 M.BuildPageEntry('opt_misc', true)
 local style = assert(bound['general.menuAppearancePreset'], 'appearance dropdown missing')
 local accent = assert(bound['general.menuAccent'], 'accent dropdown missing')
+local swatch = assert(bound['general.menuAccentColor'], 'custom accent swatch missing').widget
+assert(swatch:IsShown() and not swatch._msuf2ContextColorSearchAnchor,
+    'custom accent swatch has a second launcher on the same section')
 local opacity = assert(bound['general.menuBackgroundOpacity'], 'background slider missing')
 local choices = type(style.widget.values) == 'function' and style.widget.values() or style.widget.values
 local expected = {'classicGlass','midnight','midnightDark','class','ember','jade','violet','custom'}

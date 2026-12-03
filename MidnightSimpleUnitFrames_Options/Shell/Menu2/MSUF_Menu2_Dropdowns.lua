@@ -1346,6 +1346,9 @@ local function OpenDropdown(owner, valuesTable)
         if not (IS_FOREVER and MSUF.PadNavigation and MSUF.PadNavigation.IsGamepadUI()) then search:SetFocus() end
     end
 end
+function W.IsDropdownOpen()
+    return dropdownOwner ~= nil
+end
 function W.OpenDropdown(owner, values, currentValue, onSelect)
     if not owner or CloseIfCombatBlocked() then return false end
     if dropdownOwner == owner and dropdownFrame and dropdownFrame:IsShown() then

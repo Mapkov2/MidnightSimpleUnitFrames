@@ -865,7 +865,7 @@ local ROW_CREATORS = {
     sectionSwitch = "SectionSwitch", segment = "Segment", flowToggle = "Toggle",
     text = "Text", topButton = "TopButton", roleButton = "RoleButton",
 }
-local ROW_KINDS = { switch = "toggle", toggle = "toggle",
+local ROW_KINDS = { previewSize = "slider", switch = "toggle", toggle = "toggle",
     slider = "slider", dropdown = "dropdown", textinput = "textinput", color = "color",
     sectionSwitch = "toggle", flowToggle = "toggle", segment = "segment" }
 local ROW_CHROME = { text = "text", font = "font", card = "card",
@@ -949,7 +949,14 @@ function Schema.Build(ctx, parent, rows, opts, refs)
     opts, refs = opts or {}, refs or {}
     for _, row in ipairs(rows) do
         local widget, args, rowParent = nil, row[4], row.parent or parent
-        if row[1] == "button" then widget = M.Theme.Button(rowParent, unpack(args))
+        if row[1] == "previewSize" then
+            -- Search and profile commands keep their numeric contract. The editable field lives on the preview.
+            widget = CreateFrame("Button", nil, rowParent)
+            widget._msuf2PreviewRange = { args[2], args[3], args[4] }
+            widget._msuf2ControlKind = "slider"
+            W.RegisterSearchObject(widget, args[1], "slider")
+            widget:Hide()
+        elseif row[1] == "button" then widget = M.Theme.Button(rowParent, unpack(args))
         elseif ROW_CREATORS[row[1]] then widget = W[ROW_CREATORS[row[1]]](rowParent, unpack(args))
         else widget = CreateCompositeRow(ctx, rowParent, row) end
         refs[row[2]] = widget

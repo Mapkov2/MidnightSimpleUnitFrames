@@ -36,7 +36,15 @@ preview.SetBoss(nil)
 for _, family in ipairs({ "boss", "arena" }) do
     if core.Client.SupportsUnit(family) then
         assert(M.Open("uf_" .. family)); Settle()
+        assert(M.activeKey == "uf_editor" and M.cache.uf_editor.editorUI.scope == family, "family route missed editor tab")
         assert(preview.State[family .. "Page"] == true, family .. " page did not acquire its preview")
+        local auraFlag = family == "arena" and "MSUF2_ArenaPageAuraPreviewActive" or "MSUF2_BossPageAuraPreviewActive"
+        assert(core.PublicGlobals[auraFlag] == true, family .. " page did not acquire its aura preview")
+        local ui = M.cache.uf_editor.editorUI
+        ui:SetScope("all frames"); Settle()
+        assert(preview.State[family .. "Page"] ~= true and not core.PublicGlobals[auraFlag], family .. " survived tab switch")
+        ui:SetScope(family); Settle()
+        assert(preview.State[family .. "Page"] == true, family .. " tab did not reacquire its preview")
         Close()
         assert(preview.State[family .. "Page"] ~= true, family .. " page survived close")
         assert(M.Open("uf_" .. family))
@@ -49,6 +57,16 @@ for _, family in ipairs({ "boss", "arena" }) do
         assert(preview.State[family .. "Page"] ~= true, family .. " page reactivated after combat")
     end
 end
+if core.Client.SupportsUnit("boss") and core.Client.SupportsUnit("arena") then
+    assert(M.Open("uf_boss")); Settle()
+    local ui = M.cache.uf_editor.editorUI
+    ui:SetScope("arena"); Settle()
+    assert(preview.State.arenaPage and not preview.State.bossPage, "stacked family ownership crossed tabs")
+    ui:SetScope("boss")
+    ui:SetScope("all frames"); Settle()
+    assert(not preview.State.bossPage and not preview.State.arenaPage, "queued family reappeared on All frames")
+    Close()
+end
 -- A borrowed castbar preview has to stop even though the window is now hidden.
 local apply = core.PublicGlobals.MSUF_ApplyCastbarPagePreviewState
 local lastUnit, castCalls
@@ -56,12 +74,12 @@ core.ExportPublic("MSUF_ApplyCastbarPagePreviewState", function(unit)
     lastUnit, castCalls = unit, (castCalls or 0) + 1
     return unit
 end)
-assert(M.Open("opt_castbar")); Settle()
+assert(mw:OpenNativePage("opt_castbar")); Settle()
 assert(lastUnit == "player", "castbar page did not acquire its preview")
 castCalls = 0
 Close()
 assert(castCalls == 1 and lastUnit == nil, "closing leaked/repeated the castbar preview")
-assert(M.Open("opt_castbar")); Settle()
+assert(mw:OpenNativePage("opt_castbar")); Settle()
 mw.world:EnterCombat(); Settle()
 assert(not mw.win:IsShown() and lastUnit == nil, "combat close leaked the castbar preview")
 mw.world:LeaveCombat(); Settle()
@@ -82,7 +100,7 @@ function Methods.Show(self, ...)
     methodShow(self, ...)
     if not wasShown and self:IsVisible() then MW.FireScript(self, "OnShow") end
 end
-assert(M.Open("opt_bars"))
+assert(mw:OpenNativePage("opt_bars"))
 Settle()
 Methods.Show = methodShow
 local choices = {}

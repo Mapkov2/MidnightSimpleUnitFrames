@@ -16,10 +16,10 @@ local function Visit()
         core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "custom1")
         assert(em.AuraPopup.Open("player"))
         assert(env.MSUF_EM2_AuraPopup).unitAurasBtn:Click()
-        assert(M.unitAuraTabSelection.player == "custom1", "popup lost selected custom lane")
+        assert(M.cache.uf_editor.editorUI.inspectedKey == "Custom container 1", "popup lost selected custom lane")
     end
     Settle()
-    assert(M.activeKey == "uf_player", "entry opened wrong page")
+    assert(M.activeKey == "uf_editor" and M.cache.uf_editor.editorUI.scope == "player", "entry opened wrong page")
 end
 Visit()
 -- Warm the native disabled-reason overlay as well as the page before measuring.
@@ -29,15 +29,11 @@ Visit()
 M.EnsureDB().player.enabled = true
 M.MarkMenuDataDirty()
 Visit()
-local entry, frames = M.cache.uf_player, mw:Frames()
-local control
-for _, widget in ipairs(entry.searchWidgets) do
-    if widget._msuf2RuntimeControlRecord and widget._msuf2RuntimeControlRecord.settingKey == "player.enabled" then
-        control = widget
-        if widget._msuf2CommandAction and widget.SetChecked then break end
-    end
-end
-assert(control and control._msuf2CommandAction, "real Basics control missing")
+local entry, frames = M.cache.uf_editor, mw:Frames()
+local ui = assert(entry.editorUI)
+local part = assert(ui.partByKey["Whole frame"])
+local control = assert(ui.pinned.presence)
+assert(control:IsVisible() and ui.mod.adapter.BindPresence(ui, part, control), "real Enable switch missing")
 for cycle = 1, 4 do
     -- Replace the profile root, as a profile switch does; do not call a menu refresher here.
     local db = M.DeepCopy(M.EnsureDB())
@@ -45,7 +41,7 @@ for cycle = 1, 4 do
     env.MSUF_GlobalDB.profiles[env.MSUF_ActiveProfile] = db
     env.MSUF_DB = db
     Visit()
-    assert(M.cache.uf_player == entry, "Edit Mode entry discarded the warmed page")
+    assert(M.cache.uf_editor == entry, "Edit Mode entry discarded the warmed page")
     assert(control._msuf2CommandAction.get() == db.player.enabled, "entry getter retained old profile")
     assert(control:GetChecked() == db.player.enabled, "entry displayed old profile value")
 end

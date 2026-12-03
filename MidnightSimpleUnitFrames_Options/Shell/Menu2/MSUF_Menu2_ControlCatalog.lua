@@ -547,6 +547,7 @@ end
 function Catalog.Register(widget, meta, registrationSource)
     if not widget or type(meta) ~= "table" then return nil, "widget and metadata are required" end
     if widget._msuf2ControlPartOf ~= nil then return nil, "component controls are owned by their logical parent" end
+    if M.EditorRows and M.EditorRows.Owns(widget) then return nil, "editor controls use the editor registry" end
 
     local command = type(meta.command) == "table" and meta.command or nil
     local pageKey = CleanText(meta.pageKey or (command and command.ctxKey) or M.PageKeyForWidget(widget) or M.activeKey)

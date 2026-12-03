@@ -252,12 +252,42 @@ local function RefreshQuick(box, quick, handle)
     end
 end
 
+local function MatchesSelectedTarget(box, handle, scope, spec, spell)
+    if not handle or handle ~= SelectedHandle(box) then return false end
+    local newScope, newSpec, newSpell = Call(box, "QuickIdentity", box, handle)
+    return scope == newScope and spec == newSpec and spell == newSpell
+end
+
+local function SizeHandle(box)
+    local bar = box._msuf2SelectionBar
+    return box._selectedHandle or bar and bar.inspectedStatus
+end
+
+local function MatchesAxisTarget(box, edit)
+    return edit.profile == MSUF_DB and edit.unit == box.key and box:IsVisible()
+        and (edit.isSize and edit.handle == SizeHandle(box) and edit.scope == Call(box, "QuickIdentity", box, edit.handle)
+            or not edit.isSize and MatchesSelectedTarget(box, edit.handle, edit.scope, edit.spec, edit.spell))
+end
+
 function SB.Refresh(box)
     local bar = box and box._msuf2SelectionBar
     if not bar then return end
     local handle = SelectedHandle(box)
     local named, movable = NamedHandle(box, bar, handle), Movable(box, handle)
-    local editing = bar.editX._msuf2Focused == true or bar.editY._msuf2Focused == true
+    local sizeHandle = bar.editSize and SizeHandle(box)
+    local size, sizeEnabled
+    if sizeHandle then
+        local value, _, _, enabled = Call(box, "ReadStatusSize", box, sizeHandle)
+        size, sizeEnabled = value, enabled
+    end
+    if size and not named then named = sizeHandle end
+    local editing = bar.editX._msuf2Focused and bar.editX or bar.editY._msuf2Focused and bar.editY
+        or bar.editSize and bar.editSize._msuf2Focused and bar.editSize
+    if editing and not MatchesAxisTarget(box, editing) then
+        editing._msuf2Focused, editing.profile, editing.handle = nil, nil, nil
+        editing:ClearFocus()
+        editing = nil
+    end
     bar.label:SetText(HandleLabel(box, named))
     if named then
         local c = named._color or { 0.70, 0.80, 1.00 }
@@ -267,7 +297,7 @@ function SB.Refresh(box)
         bar.swatch:SetColorTexture(0.30, 0.36, 0.46, 0.55)
         bar.label:SetTextColor(0.55, 0.62, 0.74, 0.90)
     end
-    if not editing then
+    if not editing or editing.isSize then
         local x, y
         if movable then x, y = ReadOffsets(box, handle) end
         bar.editX:SetText(movable and tostring(Round(box, x)) or "")
@@ -275,6 +305,19 @@ function SB.Refresh(box)
     end
     bar:MSUF2SetEnabled(handle ~= nil and not ConfigLocked())
     if handle and not movable then bar:MSUF2SetAxesEnabled(false) end
+    if bar.editSize then
+        local shown = size ~= nil
+        local step = bar.axisSize
+        if step:IsShown() ~= shown then step:SetShown(shown) bar:LayoutFields() end
+        if shown then
+            if editing ~= bar.editSize then bar.editSize:SetText(tostring(size)) end
+            local enabled = sizeEnabled and not ConfigLocked()
+            bar.editSize:SetEnabled(enabled)
+            step.minusButton:SetEnabled(enabled)
+            step.plusButton:SetEnabled(enabled)
+            step:SetAlpha(enabled and 1 or 0.45)
+        end
+    end
     RefreshQuick(box, bar.quick, handle)
     bar:MSUF2SetSelected(movable)
     if movable and handle ~= bar._msuf2AttentionHandle then bar:MSUF2PulseAxes() end
@@ -285,6 +328,16 @@ end
 local function CommitAxis(box, axis, raw)
     local handle = SelectedHandle(box)
     local value = tonumber(raw)
+    if axis == "size" then
+        handle = SizeHandle(box)
+        local current, lo, hi, enabled = Call(box, "ReadStatusSize", box, handle)
+        if enabled and current and value and not ConfigLocked() and box:IsVisible() then
+            value = math.max(lo, math.min(hi, Round(box, value)))
+            if current ~= value then Call(box, "WriteStatusSize", box, handle, value) end
+        end
+        SB.Refresh(box)
+        return
+    end
     if not Movable(box, handle) or ConfigLocked() or value == nil then
         SB.Refresh(box)
         return false
@@ -298,6 +351,11 @@ local function CommitAxis(box, axis, raw)
 end
 
 local function StepAxis(box, axis, delta)
+    if axis == "size" then
+        local size = Call(box, "ReadStatusSize", box, SizeHandle(box))
+        if size then CommitAxis(box, axis, size + delta) end
+        return
+    end
     local handle = SelectedHandle(box)
     if not Movable(box, handle) or ConfigLocked() then return false end
     local ok = Call(box, "NudgeDelta", box, axis == "x" and delta or 0, axis == "y" and delta or 0)
@@ -363,31 +421,34 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
     edit:SetSize(44, 18)
     edit:SetAutoFocus(false)
     edit:SetJustifyH("RIGHT")
-    edit:SetMaxLetters(6)
+    edit.isSize = axis == "size"
+    if edit.isSize then edit:SetNumeric(true) end
+    edit:SetMaxLetters(edit.isSize and 3 or 6)
     -- Slim insets keep a signed/fractional offset ("-123.5") inside the 44 box.
     if edit.SetTextInsets then edit:SetTextInsets(2, 3, 0, 0) end
     if T and T.SkinEditBox then T.SkinEditBox(edit) end
     -- Compact 18/22 axis keeps its height; the value uses the checkbox role.
     if T and T.ApplyMenuFont then T.ApplyMenuFont(edit, 0, "control") end
-    edit:SetScript("OnEditFocusGained", function(self) self._msuf2Focused = true end)
+    edit:SetScript("OnEditFocusGained", function(self)
+        self.handle, self.profile, self.unit = self.isSize and SizeHandle(box) or SelectedHandle(box), MSUF_DB, box.key
+        if self.handle then self.scope, self.spec, self.spell = Call(box, "QuickIdentity", box, self.handle) end
+        self._msuf2Focused = true
+    end)
+    local function FinishAxis(self, submit)
+        if not self._msuf2Focused then return end
+        local valid = submit and MatchesAxisTarget(box, self)
+        self._msuf2Focused, self.profile, self.handle = nil, nil, nil
+        if valid then CommitAxis(box, axis, self:GetText()) else SB.Refresh(box) end
+    end
     edit:SetScript("OnEscapePressed", function(self)
-        self._msuf2Focused = nil
-        self._msuf2SkipBlurCommit = true
+        FinishAxis(self, false)
         self:ClearFocus()
-        self._msuf2SkipBlurCommit = nil
-        SB.Refresh(box)
     end)
     edit:SetScript("OnEnterPressed", function(self)
-        self._msuf2Focused = nil
-        CommitAxis(box, axis, self:GetText())
-        self._msuf2SkipBlurCommit = true
+        FinishAxis(self, true)
         self:ClearFocus()
-        self._msuf2SkipBlurCommit = nil
     end)
-    edit:SetScript("OnEditFocusLost", function(self)
-        self._msuf2Focused = nil
-        if not self._msuf2SkipBlurCommit then CommitAxis(box, axis, self:GetText()) end
-    end)
+    edit:SetScript("OnEditFocusLost", function(self) FinishAxis(self, true) end)
     local plus = StepButton(1, "+")
     plus:SetPoint("LEFT", edit, "RIGHT", 3, 0)
     controls.minusButton, controls.plusButton = minus, plus
@@ -468,12 +529,6 @@ local function StepQuickSize(box, step)
     SB.Refresh(box)
 end
 
-local function MatchesQuickTarget(box, handle, scope, spec, spell)
-    if not handle or handle ~= SelectedHandle(box) then return false end
-    local newScope, newSpec, newSpell = Call(box, "QuickIdentity", box, handle)
-    return scope == newScope and spec == newSpec and spell == newSpell
-end
-
 local function BindQuickSize(box, edit)
     edit:SetScript("OnEditFocusGained", function(self)
         local handle = SelectedHandle(box)
@@ -489,7 +544,7 @@ local function BindQuickSize(box, edit)
         local handle = self.handle
         self.handle = nil
         self:GetParent().shownSize = nil
-        if MatchesQuickTarget(box, handle, self.scope, self.spec, self.spell) then
+        if MatchesSelectedTarget(box, handle, self.scope, self.spec, self.spell) then
             local row, size = Call(box, "ReadQuick", box, handle)
             WriteQuickSize(box, handle, row, size, self:GetText())
         end
@@ -504,7 +559,7 @@ local function OpenQuickAnchor(box, button)
     if not (row and values) then return end
     local scope, spec, spell = Call(box, "QuickIdentity", box, handle)
     M.Widgets.OpenDropdown(button, values, anchor, function(value)
-        if ConfigLocked() or not MatchesQuickTarget(box, handle, scope, spec, spell) then return end
+        if ConfigLocked() or not MatchesSelectedTarget(box, handle, scope, spec, spell) then return end
         local currentRow, _, currentAnchor = Call(box, "ReadQuick", box, handle)
         if row == currentRow and value ~= currentAnchor then
             Call(box, "WriteQuick", box, handle, row, row.anchor, value)
@@ -595,6 +650,38 @@ function SB.Create(box, deps)
     local editY, stepY = BuildAxis(box, bar, "y", "Y", stepX, 12)
     bar.editX, bar.editY = editX, editY
     bar.axisX, bar.axisY = stepX, stepY
+    if DepFn(box, "ReadStatusSize") then
+        local caption = Tr(box, "Size")
+        bar.editSize, bar.axisSize = BuildAxis(box, bar, "size", caption, stepY, 8)
+        local size = bar.axisSize
+        local titleWidth = math.max(24, math.ceil(size.title:GetStringWidth()) + 2)
+        size.titleHolder:SetWidth(titleWidth)
+        size:SetWidth(90 + titleWidth)
+        size:Hide()
+    end
+    function bar:LayoutFields()
+        local width = self:GetWidth()
+        local sizeShown = self.axisSize and self.axisSize:IsShown()
+        local sizeWidth = sizeShown and self.axisSize:GetWidth() + 8 or 0
+        local wrap = self.editorNarrow or width < 580 + sizeWidth
+        local wrapSize = sizeShown and wrap and width < 250 + sizeWidth
+        local rows = (wrap and 1 or 0) + (wrapSize and 1 or 0)
+        self:SetHeight((withQuick and 48 or 24) + 26 * rows)
+        self.label:SetWidth(wrap and math.max(35, math.min(132, width - 210)) or 132)
+        self.axisX:ClearAllPoints()
+        if wrap then self.axisX:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -26)
+        else self.axisX:SetPoint("LEFT", self.label, "RIGHT", 6, 0) end
+        if sizeShown then
+            self.axisSize:ClearAllPoints()
+            if wrapSize then self.axisSize:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -52)
+            else self.axisSize:SetPoint("LEFT", self.axisY, "RIGHT", 8, 0) end
+        end
+    end
+    if bar.editSize then
+        bar:HookScript("OnSizeChanged", function(self, width)
+            if self.fieldWidth ~= width then self.fieldWidth = width self:LayoutFields() end
+        end)
+    end
 
     local function BarButton(text, width, opts)
         local btn = (T and T.Button and T.Button(bar, text, width, 18, opts))
@@ -684,12 +771,31 @@ end
 -- Element picker
 --------------------------------------------------------------------------
 
-local function SelectHandle(box, handle)
+local function SelectHandle(box, handle, source)
+    local bar = box._msuf2SelectionBar
+    if bar then bar.inspectedStatus = nil end
     local ok = Call(box, "SelectHandle", box, handle)
     if ok == false then return false end
     Call(box, "UpdateHint", box, handle)
     SB.Refresh(box)
+    if source and M.EditorPreview then M.EditorPreview.Open(box, handle, source) end
     return true
+end
+
+-- A hidden marker can still be configured without enabling its layer or binding movement keys.
+function SB.InspectStatus(box, handle, focus)
+    local bar = box and box._msuf2SelectionBar
+    if not (bar and bar.editSize and handle and box:IsVisible()) or ConfigLocked()
+        or not Call(box, "ReadStatusSize", box, handle) then return false end
+    if IsPlaced(box, handle) then
+        SelectHandle(box, handle)
+    else
+        if box._selectedHandle then Call(box, "SelectHandle", box, nil) end
+        bar.inspectedStatus = handle
+        SB.Refresh(box)
+    end
+    if focus and bar.editSize:IsVisible() and bar.editSize:IsEnabled() then bar.editSize:SetFocus() end
+    return bar.editSize:IsVisible()
 end
 
 --- Tab moves to the next placed handle, Shift+Tab to the previous one. Dense
@@ -715,7 +821,7 @@ function SB.CycleHandle(box, backwards)
     else
         nextIndex = (index >= count) and 1 or (index + 1)
     end
-    return SelectHandle(box, placed[nextIndex])
+    return SelectHandle(box, placed[nextIndex], "keyboard")
 end
 
 local function EnsurePickerPopup(box, picker)
@@ -781,7 +887,7 @@ local function RefreshPickerPopup(box, popup)
         row.bg:SetColorTexture(0.08, 0.22, 0.34, row._msuf2Selected and 0.62 or 0)
         row:SetScript("OnClick", function()
             popup:Hide()
-            SelectHandle(box, handle)
+            SelectHandle(box, handle, "picker")
         end)
         row:Show()
     end

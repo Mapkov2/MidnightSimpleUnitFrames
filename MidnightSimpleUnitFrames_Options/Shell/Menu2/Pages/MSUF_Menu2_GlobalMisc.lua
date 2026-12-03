@@ -283,6 +283,8 @@ function MiscSection.MenuBehavior(s)
     local ctx, b, BindMiscToggle, BindMiscDropdown = s.ctx, s.b, s.BindMiscToggle, s.BindMiscDropdown
     local hasAppearancePresets = type(T.GetMenuAppearancePreset) == "function"
     local menuBehavior = Schema.Section(b:CollapsibleSection("misc_menu_behavior", "Menu behavior", hasAppearancePresets and 542 or 414, true), ctx.key)
+    -- This section's only color already has a visible, searchable swatch.
+    menuBehavior._msuf2SuppressContextColorShortcuts = true
     local menuBehaviorW = menuBehavior._msuf2Width or ctx.width or 720
     BindMiscToggle(menuBehavior, "Enable Windows-style edge snap for this menu", "slashMenuSnapEnabled", true, "MSUF2_MENU_SNAP", nil,
         nil, nil, MENU_WRITE_OPTS)

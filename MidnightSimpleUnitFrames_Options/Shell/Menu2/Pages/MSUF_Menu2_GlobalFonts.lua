@@ -707,25 +707,15 @@ local function BuildFontsNameShortening(ctx, b, BuildNameShorteningControls, fon
         M.TrackRefresh(ctx, RefreshNameShorteningControls)
     end
 end
-local function BuildFontsScope(ctx, b)
+local function FontScopeValues()
     local scopeValues = {}
     for i, item in ipairs(GP.SCOPE_VALUES) do scopeValues[i] = item end
     if MSUF.SuiteLink.HasNameplateFonts() then
         scopeValues[#scopeValues + 1] = { value = "nameplates", text = "Nameplates" }
     end
-    local function ActiveFontOverrideLabels(filter)
-        local active = {}
-        for i = 1, #scopeValues do
-            local item = scopeValues[i]
-            if item.value ~= "shared"
-                and ScopeHasOverride(item.value, "fontOverride")
-                and (not filter or filter(item.value))
-            then
-                active[#active + 1] = M.Tr(item.text or "")
-            end
-        end
-        return active
-    end
+    return scopeValues
+end
+local function BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
     local function RefreshFontsPage(reason)
         M.RequestRefresh(ctx, reason)
     end
@@ -788,7 +778,6 @@ local function BuildFontsScope(ctx, b)
         M.AddTooltip(scopeUI.reset, "Reset",
             "Turns off custom font settings on every unit and group scope at once, so they all follow Shared again.", { hook = true })
     end
-    return ActiveFontOverrideLabels
 end
 
 local function NameplateFontEditable()
@@ -1138,11 +1127,7 @@ local function BuildFontTextColors(ctx, b)
     return nameColor, npcColor, healthColor, powerColor
 end
 
-local function BuildFonts(ctx)
-    local b = W.PageBuilder(ctx)
-    b:GlobalStyleHeader("Fonts", "Shared font, text style, name and power colors.", 72)
-    local ActiveFontOverrideLabels = BuildFontsScope(ctx, b)
-    local RefreshFontPreview, RefreshShadowPreview = BuildGlobalFont(ctx, b)
+local function BuildFontStyle(ctx, b, RefreshFontPreview, RefreshShadowPreview, fontScopeReason)
     local RefreshScopedFontControls = M.RefreshProxy()
     local text = Schema.Section(b:CollapsibleSection("fonts_text_style", "Text Style", 430, true), ctx.key)
     local function BindTextSegment(label, values, width, getValue, setValue, path, afterSet)
@@ -1219,7 +1204,6 @@ local function BuildFonts(ctx)
     end
     -- Hover reasons: a scope without its own settings locks this page; the
     -- shadow sliders also wait for Text shadow (Slug is explained on hover).
-    local fontScopeReason = W.TurnOnReason and W.TurnOnReason("Use custom settings for this scope", CurrentFontScopeCanEdit)
     if fontScopeReason and W.SetControlsDisabledReason then
         W.SetControlsDisabledReason(scopedFontControls, fontScopeReason)
         local shadowReason = W.TurnOnReason("Text shadow", function() return FontScopeGet("textBackdrop", true) == true end)
@@ -1237,10 +1221,58 @@ local function BuildFonts(ctx)
         SetControlEnabled(shadowDistance, shadowEnabled)
     end)
     M.TrackRefresh(ctx, RefreshScopedFontControls)
+end
+
+local function BuildFonts(ctx)
+    local b = W.PageBuilder(ctx)
+    local scopeValues = FontScopeValues()
+    local function ActiveFontOverrideLabels(filter)
+        local active = {}
+        for i = 1, #scopeValues do
+            local item = scopeValues[i]
+            if item.value ~= "shared"
+                and ScopeHasOverride(item.value, "fontOverride")
+                and (not filter or filter(item.value))
+            then
+                active[#active + 1] = M.Tr(item.text or "")
+            end
+        end
+        return active
+    end
+    local fontScopeReason = W.TurnOnReason and W.TurnOnReason("Use custom settings for this scope", CurrentFontScopeCanEdit)
     local function BuildNameShorteningControls(...)
         return FontNameControls(ctx, ...)
     end
-    BuildFontsNameShortening(ctx, b, BuildNameShorteningControls, fontScopeReason, ActiveFontOverrideLabels)
+    local function Names()
+        BuildFontsNameShortening(ctx, b, BuildNameShorteningControls, fontScopeReason, ActiveFontOverrideLabels)
+    end
+    if ctx.entry.editorSource then
+        local sections = {}
+        ctx.entry.editorSections = sections
+        function ctx.entry.editorScopePanel()
+            BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
+            ctx.entry.editorScopePanel = nil
+        end
+        function sections.fonts_global_font()
+            BuildGlobalFont(ctx, b)
+            sections.fonts_global_font = nil
+        end
+        function sections.fonts_text_style()
+            BuildFontStyle(ctx, b, M.Noop, M.Noop, fontScopeReason)
+            sections.fonts_text_style, sections.fonts_name_power_colors = nil, nil
+        end
+        sections.fonts_name_power_colors = sections.fonts_text_style
+        function sections.fonts_name_shortening()
+            Names()
+            sections.fonts_name_shortening = nil
+        end
+        return
+    end
+    b:GlobalStyleHeader("Global Font", "Shared font, text style, name and power colors.", 72)
+    BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
+    local refreshFont, refreshShadow = BuildGlobalFont(ctx, b)
+    BuildFontStyle(ctx, b, refreshFont, refreshShadow, fontScopeReason)
+    Names()
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
 M.RegisterPage("opt_fonts", { title = "MSUF Fonts", build = BuildFonts, version = 6, variantKey = CurrentFontScope,

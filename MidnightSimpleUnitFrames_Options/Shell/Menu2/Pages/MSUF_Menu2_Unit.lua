@@ -1191,6 +1191,7 @@ local function FindStatusSpec(unit, value)
     return nil
 end
 function UnitPage.CurrentStatusSpec(unit)
+    if M.editorUnitStatus and M.editorUnitStatus.unit == unit then return FindStatusSpec(unit, M.editorUnitStatus.value) end
     M.unitStatusSelection = M.unitStatusSelection or {}
     local spec = FindStatusSpec(unit, M.unitStatusSelection[unit])
     if spec then M.unitStatusSelection[unit] = spec.value end

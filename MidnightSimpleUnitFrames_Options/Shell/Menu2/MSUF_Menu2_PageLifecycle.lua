@@ -248,8 +248,22 @@ end
 ---   rebuildsItself  true when the page's frame structure follows its saved data
 ---                   from the first build on (see M.PageRebuildsItself).
 ---   refreshInPlace  true when pooled rows handle keep-scroll editor refreshes.
+M.editorSources = {}
+-- The supported Suite host reads the Castbars descriptor to append its Nameplates controls.
+-- Registration updates the editor source without advertising a separate navigation page.
+setmetatable(M.pages, { __index = function(_, key)
+    if key == "opt_castbar" then return M.editorSources[key] end
+end })
+function M.RegisterEditorSource(key, spec)
+    UnitTexturePageView(key, spec)
+    M.editorSources[key] = spec
+end
+function M.PageDescriptor(key)
+    return M.pages[key] or M.editorSources[key]
+end
 function M.RegisterPage(key, spec)
     if type(key) ~= "string" or type(spec) ~= "table" then return end
+    if M.editorSources[key] then M.editorSources[key] = spec return end
     UnitTexturePageView(key, spec)
     if not M.pages[key] then M.pageOrder[#M.pageOrder + 1] = key end
     M.pages[key] = spec
@@ -299,25 +313,27 @@ local function BuildPageEntry(key, hidden)
     local CONTENT_W, CONTENT_H = M.GetContentMetrics()
     if not M.scrollChild then return nil end
     key = ALIASES[key or ""] or key or "home"
-    local spec = M.pages[key]
+    local spec = M.PageDescriptor(key)
+    if M.editorSources[key] and not hidden then return nil end
     local specVersion = spec and spec.version
     local layoutVersion = M._msuf2LayoutVersion or 0
     local layoutSlot = M.CurrentPageLayoutSlot(key)
-    local storageSlot = M.PageStorageSlot(key, layoutSlot)
+    local editorSource = hidden == "editor"
+    local storageSlot = M.PageStorageSlot(key, layoutSlot, editorSource)
     local cached = M.cache and M.cache[key]
     if cached and (cached._msuf2BuildIncomplete or (specVersion and cached.version ~= specVersion)) then
         InvalidatePageEntries(key)
         cached = nil
     end
     local registryCleared = false
-    if cached and not M.PageEntryMatchesLayout(cached, layoutSlot) then
+    if cached and not M.PageEntryMatchesLayout(cached, layoutSlot, editorSource) then
         if cached.wrapper and cached.wrapper.Hide then cached.wrapper:Hide() end
         ClearSearchRegistryPage(key)
         registryCleared = true
         M.cache[key] = nil
         local variants = M._msuf2PageLayoutVariants[key]
         local variant = type(variants) == "table" and variants[storageSlot] or nil
-        if M.PageEntryMatchesLayout(variant, layoutSlot)
+        if M.PageEntryMatchesLayout(variant, layoutSlot, editorSource)
             and (not specVersion or variant.version == specVersion)
             and variant._msuf2Invalidated ~= true
         then
@@ -334,13 +350,13 @@ local function BuildPageEntry(key, hidden)
             cached = nil
         end
     end
-    if cached and cached.hiddenBuild == true and not hidden then
+    if cached and ((cached.hiddenBuild and not hidden) or (cached.editorSource and hidden ~= "editor")) then
         M.DisposePageHeader(cached)
         if cached.wrapper and cached.wrapper.Hide then cached.wrapper:Hide() end
         if cached.wrapper and cached.wrapper.SetParent then cached.wrapper:SetParent(nil) end
         local variants = M._msuf2PageLayoutVariants[key]
-        if type(variants) == "table" and variants[M.PageStorageSlot(key, cached.layoutSlot)] == cached then
-            variants[M.PageStorageSlot(key, cached.layoutSlot)] = nil
+        if type(variants) == "table" and variants[M.PageStorageSlot(key, cached.layoutSlot, cached.editorSource)] == cached then
+            variants[M.PageStorageSlot(key, cached.layoutSlot, cached.editorSource)] = nil
         end
         M.cache[key] = nil
         cached = nil
@@ -372,12 +388,12 @@ local function BuildPageEntry(key, hidden)
         layoutSlot = layoutSlot,
         layoutWidth = CONTENT_W,
         layoutHeight = CONTENT_H,
-        hiddenBuild = hidden and true or false,
+        hiddenBuild = hidden == true,
+        editorSource = editorSource,
     }
     M.cache[key] = entry
     M.RememberPageLayoutVariant(key, entry)
     local ctx = M.CreateContext(key, wrapper, entry)
-    M.BuildSecondaryPageNav(ctx, key)
     entry._msuf2PendingContentHeight = nil
     ctx._msuf2DeferContentHeight = true
     local result
@@ -385,6 +401,7 @@ local function BuildPageEntry(key, hidden)
         entry._msuf2Building = true
         ctx._msuf2Building = true
         result = spec.build(ctx)
+        if M.editorSources[key] then M.EditorPilot.RegisterCopyLink(key) end
         ctx._msuf2Building = nil
         entry._msuf2Building = nil
         RelayoutBuiltPageBuilders(ctx)
@@ -429,7 +446,10 @@ function M.SelectPage(key)
     -- Unknown slash/deep-link targets must never hide the current page and
     -- leave an empty content area. Removed legacy pages and typos safely land
     -- on the Dashboard instead.
-    if not (M.pages and M.pages[key]) then key = "home" end
+    if M.editorSources[key] or key == "auras3_custom" or key == "auras3_filters" then
+        return M.EditorPilot.Navigate(key)
+    end
+    if not M.pages[key] then key = "home" end
     if key ~= "profiles" then M.resumeUnitFrameSetupOnImport = nil end
     local restoreExpandedFixedPreview = M.ConsumeFixedPreviewExpansionForSelection(key)
     if M.activeKey and key ~= M.activeKey then M.ClearPendingFixedPreviewExpansion() end
@@ -455,7 +475,7 @@ function M.SelectPage(key)
     end
     -- A cancelled window animation can leave new metrics on the same page.
     -- Reuse the fast path only after its retained layout has caught up.
-    if key == M.activeKey and cached and cached.layoutWidth == CONTENT_W and cached.layoutHeight == CONTENT_H
+    if key == M.activeKey and cached and not cached.editorSource and cached.layoutWidth == CONTENT_W and cached.layoutHeight == CONTENT_H
         and EntryShowsCurrentView(cached, key, spec) then
         M.sessionLastPage = key
         M.RememberPrimaryNavPage(key)

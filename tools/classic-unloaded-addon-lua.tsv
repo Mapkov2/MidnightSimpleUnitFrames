@@ -1,2 +1,3 @@
 Path	Kind	Reason
 MidnightSimpleUnitFrames/Features/Diagnostics/MSUF_Feature_DebugPosition.lua	diagnostic	Position-drift debugger (/msufdbgpos) that no TOC loads; kept for manual use
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorRegistryData.lua	editor-data	P1a offline setting projection, loaded when the editor shell consumes it.

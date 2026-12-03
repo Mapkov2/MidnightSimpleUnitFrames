@@ -14,7 +14,13 @@ local Fmt = M.Format
 local ExportPublic = MSUF.ExportPublic
 
 local function OpenPageKey(pageKey) M.Open(pageKey) end
-local function SelectPageKey(pageKey) return M.SelectPage(pageKey or "home") end
+local function SelectPageKey(pageKey)
+    pageKey = pageKey or "home"
+    if M.OpenEditModeEditor and M.OpenEditModeEditor(pageKey) then return true end
+    local focus = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
+    if not (focus and not focus.consumed and focus.pageKey == pageKey) and M.EditorPilot.Navigate(pageKey) then return true end
+    return M.SelectPage(pageKey)
+end
 ExportPublic("MSUF2_Open", OpenPageKey)
 ExportPublic("MSUF2_Toggle", function(pageKey) M.Toggle(pageKey) end)
 ExportPublic("MSUF_OpenStandaloneOptionsWindow", OpenPageKey)
@@ -30,7 +36,7 @@ ExportPublic("MSUF_GetMirrorPages", function() return M.pages end)
 -- public navigation entry point. It never invokes the setting's action.
 local function OpenExactSettingControl(settingKey, label, pageKey)
     if type(settingKey) ~= "string" or settingKey == ""
-        or type(pageKey) ~= "string" or not M.pages[pageKey] then return false end
+        or type(pageKey) ~= "string" or not M.PageDescriptor(pageKey) then return false end
     if M.BlockCombatAction and M.BlockCombatAction() then return false end
     local bridge = M.SearchBridge
     if not (bridge and type(bridge.OpenSearchTarget) == "function") then return false end
@@ -351,7 +357,7 @@ Commands.SetFallback(function(msg)
     local aliases = M.ALIASES or {}
     local word = msg:lower()
     local pageKey = aliases[word] or word
-    if type(M.pages) == "table" and M.pages[pageKey] then return M.Open(pageKey) end
+    if M.PageDescriptor(pageKey) then return M.Open(pageKey) end
     return SlashOpenSearch(msg)
 end)
 end

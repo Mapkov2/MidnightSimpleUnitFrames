@@ -414,8 +414,8 @@ local function BuildGameplayTotems(env, controls)
 end
 
 local CROSS_ROWS = {
-    { "crosshairThickness", 2, -560, -334 },
-    { "crosshairSize", 2, -630, -418 },
+    { "crosshairThickness", 2, -560, -378 },
+    { "crosshairSize", 2, -630, -448 },
 }
 local function BuildGameplayCrosshair(env, controls, meleeControls)
     local ctx = env.ctx
@@ -430,6 +430,7 @@ local function BuildGameplayCrosshair(env, controls, meleeControls)
     end
     local geo = SectionGeometry(ctx, cross, 300)
     local x1, x2, w = Columns(stacked, geo)
+    local controlX = x2
     local spellInputW = min(260, w)
     local function MeleeScopeApply(key, scope)
         return function()
@@ -437,23 +438,28 @@ local function BuildGameplayCrosshair(env, controls, meleeControls)
             env.apply()
         end
     end
-    AddCards(cross, geo.cardW, stacked and { -38, 332, -390, 346 } or { -38, 242, -312, 214 })
-    local enable = SwitchAt(ctx, cross, "Combat Crosshair", x1, -40, min(390, w), "enableCombatCrosshair", env.apply, Meta("crosshair.enabled"))
-    AddRow(env, controls, cross, "enableCombatCrosshairMeleeRangeColor", x1, -74)
-    local noteX = stacked and 54 or x1 + 24
+    if stacked then
+        AddCards(cross, geo.cardW, { -38, 332, -390, 346 })
+    else
+        W.ControlCardBackdrop(cross, x1 - 14, -38, w + 28, 158)
+        W.ControlCardBackdrop(cross, controlX - 14, -38, w + 28, 500)
+    end
+    local enable = SwitchAt(ctx, cross, "Combat Crosshair", controlX, -40, min(390, w), "enableCombatCrosshair", env.apply, Meta("crosshair.enabled"))
+    AddRow(env, controls, cross, "enableCombatCrosshairMeleeRangeColor", controlX, -74)
+    local noteX = controlX + 24
     LabelAt(cross, "Uses the spell selected below.", noteX, -104, min(420, stacked and geo.width - 82 or w), "GameFontDisableSmall", T.colors.muted)
     local noSpellWarn = LabelAt(cross, "No melee range spell selected - Crosshair will not work.", noteX, -126,
-        min(520, stacked and geo.width - 82 or geo.cardW - 56), "GameFontNormalSmall", { 1, 0.55, 0.1, 1 })
-    local spellInput = MoveWidget(W.TextInput(cross, "Choose spell ID or name", spellInputW), cross, x1, stacked and -178 or -170)
+        min(520, stacked and geo.width - 82 or w - 24), "GameFontNormalSmall", { 1, 0.55, 0.1, 1 })
+    local spellInput = MoveWidget(W.TextInput(cross, "Choose spell ID or name", spellInputW), cross, controlX, -178)
     local infoX, infoW = stacked and 30 or x2, min(360, stacked and geo.width - 60 or w)
-    local selectedSpellText = LabelAt(cross, "", infoX, stacked and -242 or -192, infoW, "GameFontDisableSmall", T.colors.muted)
-    LabelAt(cross, "Used by: Crosshair melee-range color.", infoX, stacked and -264 or -214, infoW, "GameFontDisableSmall", T.colors.muted)
-    AddRow(env, controls, cross, "meleeSpellPerClass", x2, stacked and -298 or -244, nil, MeleeScopeApply("meleeSpellPerClass", "class"))
-    AddRow(env, controls, cross, "meleeSpellPerSpec", stacked and 30 or x2 + min(180, w * 0.52), stacked and -332 or -244, nil,
+    local selectedSpellText = LabelAt(cross, "", infoX, -242, infoW, "GameFontDisableSmall", T.colors.muted)
+    LabelAt(cross, "Used by: Crosshair melee-range color.", infoX, -264, infoW, "GameFontDisableSmall", T.colors.muted)
+    AddRow(env, controls, cross, "meleeSpellPerClass", controlX, -298, nil, MeleeScopeApply("meleeSpellPerClass", "class"))
+    AddRow(env, controls, cross, "meleeSpellPerSpec", controlX, -332, nil,
         MeleeScopeApply("meleeSpellPerSpec", "spec"))
     local classSpellToggle, specSpellToggle = controls[#controls - 1], controls[#controls]
     local preview = T.Panel(cross, nil, { 0, 0, 0, 0.92 }, T.colors.borderSoft)
-    preview:SetPoint("TOPLEFT", cross, "TOPLEFT", stacked and 32 or x1, stacked and -412 or -312)
+    preview:SetPoint("TOPLEFT", cross, "TOPLEFT", stacked and 32 or x1, stacked and -412 or -50)
     preview:SetSize(stacked and min(260, max(160, geo.cardW - 28)) or spellInputW, 120)
     PlaceRows(env, controls, cross, stacked, geo, CROSS_ROWS)
     LabelAt(cross, "Colors are configured in Colors > Gameplay.", infoX, stacked and -734 or -514, infoW, "GameFontDisableSmall", T.colors.muted)

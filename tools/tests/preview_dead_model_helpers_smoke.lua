@@ -22,7 +22,7 @@ for _, key in ipairs({ "fr", "fg", "fb", "pr", "pg", "pb", "displayPowerToken" }
     assert(state[key] == nil, "unused colour state remains: " .. key)
 end
 mw.M.HideSlashMenuAndMinibar(mw.win)
-assert(mw.M.Open("uf_player") ~= false)
+assert(mw:OpenNativePage("uf_player") ~= false)
 mw:RunTimers()
 assert(preview.active._msufPreviewScene.complete, "real scene did not resume")
 print("PASS dead model helpers " .. flavor .. ": absent, scene renders and resumes")

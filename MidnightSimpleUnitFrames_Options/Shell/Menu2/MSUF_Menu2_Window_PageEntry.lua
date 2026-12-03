@@ -1,6 +1,6 @@
 --- Menu2/MSUF_Menu2_Window_PageEntry.lua
 --- Cold-path page entry construction support: the page context object, the
---- secondary tab/rail navigation, the placeholder page and the normal/maximized
+--- placeholder page and the normal/maximized
 --- layout-variant cache (window slot plus the page's declared view state) used
 --- while a page is built.
 ---
@@ -27,7 +27,7 @@ local function ApplyContextContentHeight(entry, wrapper, height)
     height = math.max(CONTENT_H, tonumber(height) or CONTENT_H)
     entry.height = height
     SetFrameHeightIfChanged(wrapper, height)
-    if not entry.hiddenBuild and M.scrollChild then
+    if not entry.hiddenBuild and not entry.editorSource and not entry.editorMeasuringSection and M.scrollChild then
         SetFrameHeightIfChanged(M.scrollChild, height)
         if M.scrollFrame then
             M.scrollFrame._msuf2MaxScroll = nil
@@ -68,106 +68,6 @@ local function CreateContext(key, wrapper, entry)
         entry.resizeCallbacks[#entry.resizeCallbacks + 1] = fn
     end
     return ctx
-end
---- Secondary page navigation (a tab strip, or a side rail on wide windows) is
---- wired up but parked: this table is the only source of groups and it is
---- empty, so BuildSecondaryPageNav below returns immediately for every page and
---- the builders under it never run. Populating this table is all that is needed
---- to bring the feature back; leave the builders in place until that decision
---- is made either way.
-local SECONDARY_NAV_GROUPS = {
-}
-local SECONDARY_NAV_BY_KEY = {}
-for _, group in pairs(SECONDARY_NAV_GROUPS) do
-    for i = 1, #(group.tabs or {}) do
-        local tab = group.tabs[i]
-        if tab and tab.key then SECONDARY_NAV_BY_KEY[tab.key] = group end
-    end
-end
-local SECONDARY_NAV_RAIL_W = 132
-local SECONDARY_NAV_GAP = 12
-local SECONDARY_NAV_MIN_RAIL_WIDTH = 680
-local SECONDARY_NAV_TAB_PAD_X = 16
-local SECONDARY_NAV_TAB_PAD_Y = 4
-local function SecondaryNavButton(parent, label, width, value)
-    local c = T.colors
-    local style = { bg = c.pillBase, border = c.pillEdge, textColor = c.pillText,
-        hoverBg = c.pillHover, hoverBorder = c.pillEdgeHover, activeBg = c.pillActive,
-        activeBorder = c.pillEdgeActive, activeTextColor = c.pillTextActive }
-    local button = W.TopButton(parent, M.Tr(label), width, 24, style)
-    button._msuf2Value = value
-    return button
-end
-local function SecondaryNavClick(button)
-    W.BeginSelectionMotion(button, button._msuf2Value)
-    M.SelectPage(button._msuf2Value)
-end
-local function FinishSecondaryMotion(owner, buttons, key, vertical)
-    owner.buttons = buttons
-    W.AttachSelectionMotion(owner, buttons, vertical, "secondary-navigation")
-    for i = 1, #buttons do buttons[i]:SetActive(buttons[i]._msuf2Value == key) end
-end
-local function AddSecondaryNavButton(owner, buttons, tab, width, y, x)
-    local btn = SecondaryNavButton(owner, tab.label, width, tab.key)
-    btn._msuf2SkipHistoryCheckpoint = true
-    btn:SetPoint("TOPLEFT", owner, "TOPLEFT", x, y)
-    btn:SetScript("OnClick", SecondaryNavClick)
-    buttons[#buttons + 1] = btn
-    if M.RegisterMenuChromeControl then
-        M.RegisterMenuChromeControl(btn, "secondary-navigation." .. tostring(tab.key), tab.label, "navigation",
-            { navigationKey = tab.key })
-    end
-end
-local function BuildSecondaryTabs(ctx, key, group)
-    if not (ctx and ctx.wrapper and group and group.tabs) then return end
-    ctx._msuf2TopInset = 44
-    local bar = PixelLayoutRegion(CreateFrame("Frame", nil, ctx.wrapper))
-    bar:SetPoint("TOPLEFT", ctx.wrapper, "TOPLEFT", 12, -12)
-    bar:SetSize(ctx.width or 720, 36)
-    local x, buttons = SECONDARY_NAV_TAB_PAD_X, {}
-    for i = 1, #group.tabs do
-        local tab = group.tabs[i]
-        local w = tonumber(tab.width) or 72
-        AddSecondaryNavButton(bar, buttons, tab, w, -SECONDARY_NAV_TAB_PAD_Y, x)
-        x = x + w + 8
-    end
-    FinishSecondaryMotion(bar, buttons, key, false)
-    ctx._msuf2SecondaryNav = bar
-end
-local function BuildSecondaryRail(ctx, key, group)
-    if not (ctx and ctx.wrapper and group and group.tabs) then return end
-    local fullW = tonumber(ctx.fullWidth or ctx.width) or 720
-    if fullW < SECONDARY_NAV_MIN_RAIL_WIDTH then
-        BuildSecondaryTabs(ctx, key, group)
-        return
-    end
-    local _, CONTENT_H = M.GetContentMetrics()
-    ctx._msuf2ContentX = 12 + SECONDARY_NAV_RAIL_W + SECONDARY_NAV_GAP
-    ctx.width = math.max(360, fullW - SECONDARY_NAV_RAIL_W - SECONDARY_NAV_GAP)
-    local rail = T.Panel(ctx.wrapper, nil, T.colors.panel2, T.colors.borderSoft or T.colors.border)
-    T.ApplySurface(rail, "rail")
-    rail:SetPoint("TOPLEFT", ctx.wrapper, "TOPLEFT", 12, -12)
-    rail:SetSize(SECONDARY_NAV_RAIL_W, math.max(260, math.min(CONTENT_H - 24, 520)))
-    local title = T.Font(rail, "GameFontNormalSmall", group.title or "", T.colors.accent)
-    title:SetPoint("TOPLEFT", rail, "TOPLEFT", 12, -12)
-    title:SetPoint("TOPRIGHT", rail, "TOPRIGHT", -12, -12)
-    title:SetJustifyH("LEFT")
-    local y, buttons = -40, {}
-    for i = 1, #group.tabs do
-        AddSecondaryNavButton(rail, buttons, group.tabs[i], SECONDARY_NAV_RAIL_W - 24, y, 12)
-        y = y - 32
-    end
-    FinishSecondaryMotion(rail, buttons, key, true)
-    ctx._msuf2SecondaryNav = rail
-end
-local function BuildSecondaryPageNav(ctx, key)
-    local group = SECONDARY_NAV_BY_KEY[key]
-    if not group then return end
-    if group.mode == "rail" then
-        BuildSecondaryRail(ctx, key, group)
-    else
-        BuildSecondaryTabs(ctx, key, group)
-    end
 end
 local function BuildPlaceholderPage(ctx, requestedKey)
     local b = W.PageBuilder(ctx)
@@ -211,7 +111,7 @@ local function CurrentPageLayoutSlot(key)
     local slot = M.frame and M.frame._msuf2WindowState == "maximized" and "maximized" or "normal"
     slot = slot .. ":" .. ResponsiveLayoutClass(key or "")
     if not VARIANT_SLOTS[slot] then VARIANT_SLOTS[slot] = {} end
-    local spec = key and M.pages and M.pages[key]
+    local spec = key and M.PageDescriptor(key)
     local variantKey = spec and spec.variantKey
     if not variantKey then return slot end
     local variant = variantKey(key)
@@ -368,13 +268,15 @@ local function ResizePageEntry(entry, width, height)
     entry.layoutWidth, entry.layoutHeight = width, height
     ApplyContextContentHeight(entry, entry.wrapper, entry.contentHeight or entry.height)
 end
-local function PageStorageSlot(key, slot)
+local function PageStorageSlot(key, slot, editorSource)
+    -- Public pages can also provide private controls with a different layout.
+    if editorSource and not M.editorSources[key] then return "editor|" .. slot end
     if key:match("^uf_") or key == "gf_auras" then return slot:match("^[^|]+") end
     return slot
 end
-local function PageEntryMatchesLayout(entry, slot)
+local function PageEntryMatchesLayout(entry, slot, editorSource)
     if type(entry) ~= "table" then return false end
-    if PageStorageSlot(entry.key, entry.layoutSlot) ~= PageStorageSlot(entry.key, slot) then return false end
+    if PageStorageSlot(entry.key, entry.layoutSlot, entry.editorSource) ~= PageStorageSlot(entry.key, slot, editorSource) then return false end
     local width, height = M.GetContentMetrics()
     if entry.layoutWidth ~= width or entry.layoutHeight ~= height then ResizePageEntry(entry, width, height) end
     return true
@@ -484,8 +386,8 @@ local function RefreshPageAreaGuides(area)
     for i = 1, #guides do guides[i].guidedOrder = area.guidedBase + i / (#guides + 1) end
     entry._msuf2GuidedSortedSections = nil
 end
-local function SelectPageArea(area)
-    local selected = area.select(area.unit)
+local function SelectPageArea(area, selected)
+    selected = selected or area.select(area.unit)
     if not area.values[selected] then selected = area.declaration.values[1] end
     if area.selected == selected then return false end
     ParkPageArea(area)
@@ -564,6 +466,37 @@ local function SelectPageArea(area)
     view.host:Show()
     return true
 end
+-- Measure one native aura view while the editor is open. The unit page keeps
+-- its own selection and registration set when the measurement completes.
+function M.WithEditorAuraArea(entry, key, auraType, read)
+    local area = entry.pageAreas and entry.pageAreas.auras
+    if not area or not area.values[key] then return end
+    if auraType then
+        local typed = key .. ":" .. auraType
+        area.values[typed] = area.values[key]
+        key = typed
+    end
+    local previous, changed = area.selected, area.selected ~= key
+    local oldMeasure = entry.editorMeasuringSection
+    local function Select(id)
+        M.SearchBridge.ClearSearchRegistryPage(entry.key)
+        SelectPageArea(area, id)
+        RestorePageEntryRegistrations(entry)
+    end
+    local function Measure()
+        entry.editorMeasuringSection = true
+        if changed then Select(key) end
+        local section = entry.sections and entry.sections.auras
+        if section then M.Widgets.EnsureSectionContent(section) end
+        read(area.active)
+    end
+    local function Restore()
+        entry.editorMeasuringSection = oldMeasure
+        if changed and area.selected ~= previous then Select(previous) end
+    end
+    return MSUF.RunLabeledStep("editor native aura view", Measure, Restore)
+end
+
 function M.BuildPageArea(ctx, builder, unit, declaration)
     local anchor = PixelLayoutRegion(CreateFrame("Frame", nil, builder.parent))
     anchor:SetSize(builder.width, 1)
@@ -654,7 +587,7 @@ local function RememberPageLayoutVariant(key, entry)
         variants = {}
         M._msuf2PageLayoutVariants[key] = variants
     end
-    local storageSlot = PageStorageSlot(key, entry.layoutSlot)
+    local storageSlot = PageStorageSlot(key, entry.layoutSlot, entry.editorSource)
     local previous = variants[storageSlot]
     if previous and previous ~= entry and previous.wrapper then
         previous._msuf2Invalidated = true
@@ -667,7 +600,7 @@ end
 M.Assign(M, {
     SetFrameHeightIfChanged = SetFrameHeightIfChanged, CreateContext = CreateContext,
     ResizePageSurface = ResizePageSurface,
-    BuildSecondaryPageNav = BuildSecondaryPageNav, BuildPlaceholderPage = BuildPlaceholderPage,
+    BuildPlaceholderPage = BuildPlaceholderPage,
     PageStorageSlot = PageStorageSlot,
     CurrentPageLayoutSlot = CurrentPageLayoutSlot, PageEntryMatchesLayout = PageEntryMatchesLayout,
     RehydratePageAccordion = RehydratePageAccordion,

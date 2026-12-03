@@ -121,9 +121,18 @@ end
 --- preview globals so the same Window call sites drive both stacks.
 local lastArenaPreviewActive
 local lastArenaPreviewFn
+local function UnitFamilyPage(key)
+    if key == "uf_boss" then return "boss" end
+    if key == "uf_arena" then return "arena" end
+    if key == "uf_editor" and M.activeKey == key then
+        local entry = M.cache[key]
+        local scope = entry and entry.editorUI and entry.editorUI.scope
+        if scope == "boss" or scope == "arena" then return scope end
+    end
+end
 local function SyncArenaPagePreviewForKey(key, force)
     local frameShown = M.frame and M.frame.IsShown and M.frame:IsShown()
-    local active = (key == "uf_arena") and frameShown
+    local active = UnitFamilyPage(key) == "arena" and frameShown
     if BossPagePreviewInCombat() then
         ClearPagePreviewForCombat(ARENA_FAMILY)
         SetArenaPage(nil)
@@ -155,7 +164,7 @@ local function SyncArenaPagePreviewForKey(key, force)
 end
 local function SyncBossPagePreviewForKey(key, force)
     local frameShown = M.frame and M.frame.IsShown and M.frame:IsShown()
-    local active = (key == "uf_boss") and frameShown
+    local active = UnitFamilyPage(key) == "boss" and frameShown
     -- Keep the arena preview in step for every Window-driven page change.
     SyncArenaPagePreviewForKey(key, force)
     if BossPagePreviewInCombat() then
@@ -206,7 +215,7 @@ local function RequestPagePreviewSync(which, delay, sync, key, force, immediate)
     end)
 end
 local function RequestBossPagePreviewForKey(key, force)
-    RequestPagePreviewSync("boss", 0.05, SyncBossPagePreviewForKey, key, force, key ~= "uf_boss" and key ~= "uf_arena")
+    RequestPagePreviewSync("boss", 0.05, SyncBossPagePreviewForKey, key, force, not UnitFamilyPage(key))
 end
 local function RequestArenaPagePreviewForKey(key, force)
     return RequestBossPagePreviewForKey(key, force)

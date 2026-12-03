@@ -226,10 +226,16 @@ end
 env.InCombatLockdown = function() return combat end
 env.UnitAffectingCombat = function() return combat end
 local pages = {}
-for key in pairs(M.pages) do pages[#pages + 1] = key end
+for _, registry in ipairs({ M.pages, M.editorSources }) do
+    for key in pairs(registry) do pages[#pages + 1] = key end
+end
 table.sort(pages)
 for _, key in ipairs(pages) do
-    assert(mw:Select(key), key .. ": selection refused")
+    if M.editorSources[key] then
+        assert(M.BuildPageEntry(key, true), key .. ": source refused")
+    else
+        assert(mw:Select(key), key .. ": selection refused")
+    end
     local entry = assert(M.cache[key])
     -- Use the real section policy before expanding lazy bodies. Test both the
     -- existing record and an absent key against the exact former raw-key loop.
@@ -297,7 +303,7 @@ end
 M.gfScope = "party"
 M.gfAuraLaneSelection.party = "externals"
 M.gfAuraToolSelection.party.externals = "layout"
-assert(mw:Select("gf_auras"))
+assert(M.BuildPageEntry("gf_auras", true))
 assert(not M.cache.gf_auras._msuf2BuildIncomplete, "external filter view incomplete")
 -- These exported factories currently have no page consumer. Exercise their real
 -- declaration/binding seam so their conversion cannot escape the differential.

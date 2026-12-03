@@ -95,6 +95,7 @@ local function HasDisableGate(control)
     end
     return false
 end
+W.HasDisableGate = HasDisableGate
 -- An input part (value box, step button, segment button) follows its control:
 -- same enabled state, and a slightly faded look while disabled.
 local function ApplyPartEnabled(part, enabled)
@@ -137,7 +138,7 @@ local function ApplyControlEnabled(control)
     local enabled = (control._msuf2DesiredEnabled ~= false) and not HasDisableGate(control)
     if control._msuf2AppliedEnabled == enabled then return end
     control._msuf2AppliedEnabled = enabled
-    if control._msuf2ControlKind == "slider" then
+    if control._msuf2ControlKind == "slider" and not control._msuf2PreviewRange then
         HideSliderTemplateParts(control)
         if T.StyleSlider then T.StyleSlider(control) end
         if control._msuf2UpdateFill then control:_msuf2UpdateFill() end

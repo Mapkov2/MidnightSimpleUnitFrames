@@ -86,44 +86,8 @@ local function ResolveNavClickTarget(key)
     end
     return key
 end
-local function NormalizeNavToken(text)
-    text = tostring(text or ""):lower()
-    text = text:gsub("&", " and ")
-    text = text:gsub("[^%w]+", "")
-    return text
-end
-local NAV_HEADER_SPECS = {
-    unitframes = { label = "Frames", aliases = { "frames", "frame", "unit frame", "unit frames", "unitframes", "unitframe" } },
-    groupframes = { label = "Group Frames", aliases = { "group", "groups", "group frame", "group frames", "groupframes", "raid frames", "party frames" } },
-    auras = { label = "Auras", aliases = { "aura", "auras", "buffs", "debuffs" } },
-    globalstyle = { label = "Appearance", aliases = { "appearance", "global style", "globalstyle", "style", "global", "look" } },
-    modules = { label = "Advanced", aliases = { "advanced", "module", "modules", "advanced menu" } },
-}
-local NAV_HEADER_ALIASES = {}
-for id, spec in pairs(NAV_HEADER_SPECS) do
-    NAV_HEADER_ALIASES[NormalizeNavToken(id)] = id
-    NAV_HEADER_ALIASES[NormalizeNavToken(spec.label)] = id
-    for i = 1, #(spec.aliases or {}) do
-        NAV_HEADER_ALIASES[NormalizeNavToken(spec.aliases[i])] = id
-    end
-end
 local function CurrentNavItems()
     return type(M.navItems) == "table" and M.navItems or NAV or {}
-end
-local function ResolveNavHeader(section)
-    local token = NormalizeNavToken(section)
-    if token == "" then return nil end
-    local aliasId = NAV_HEADER_ALIASES[token]
-    local nav = CurrentNavItems()
-    for i = 1, #nav do
-        local item = nav[i]
-        if item and item.header then
-            local id = tostring(item.id or item.header)
-            if token == NormalizeNavToken(id) or token == NormalizeNavToken(item.header) or aliasId == id then return id, item.header, item end
-        end
-    end
-    if aliasId and NAV_HEADER_SPECS[aliasId] then return aliasId, NAV_HEADER_SPECS[aliasId].label, nil end
-    return nil
 end
 local function ReflowNavRail(animate)
     local nav = M.nav
@@ -138,26 +102,6 @@ local function ReflowNavRail(animate)
         return true
     end
     return false
-end
-function M.ResolveNavHeader(section)
-    return ResolveNavHeader(section)
-end
-function M.SetNavHeaderOpen(section, open)
-    local id, label, item = ResolveNavHeader(section)
-    if not id then return false, "I do not know that navigation section." end
-    M.EnsurePersistentMenuState()
-    M.navHeaderState = type(M.navHeaderState) == "table" and M.navHeaderState or {}
-    if M.navHeaderState[id] == nil then M.navHeaderState[id] = not (item and item.defaultOpen == false) end
-    if open == nil then
-        open = not M.navHeaderState[id]
-    else
-        open = open and true or false
-    end
-    M.navHeaderState[id] = open
-    ReflowNavRail(true)
-    local sectionName = tostring(label or id)
-    return true, (open and M.Format("Opened %s navigation section.", sectionName)
-        or M.Format("Closed %s navigation section.", sectionName)), open, id, label
 end
 -- Group titles fold the pages below them. The state rides the persisted
 -- navHeaderState table (MSUF_Menu2_State.lua) under the group id; unset is open.
@@ -299,7 +243,13 @@ local function CreateNavButton(parent, key, label, indent, availability)
     T.StyleFontString(btn._msuf2Label, T.colors.text, 0, "navigation")
     btn:SetScript("OnClick", function()
         local previousKey = M.activeKey
-        if M.SelectPage(ResolveNavClickTarget(key)) and M.activeKey ~= previousKey then
+        local opened
+        if key == "uf_player" then
+            opened = M.EditorPilot.Open()
+        else
+            opened = M.EditorPilot.Navigate(key) or M.SelectPage(ResolveNavClickTarget(key))
+        end
+        if opened and M.activeKey ~= previousKey then
             M.Widgets.PlayMenuClickSound()
         end
     end)
@@ -406,11 +356,6 @@ local function NavTitleOnEnter(row) NavTitleHover(row, true) end
 local function NavTitleOnLeave(row) NavTitleHover(row, false) end
 local function NavTitleOnClick(row)
     if M.SetNavGroupOpen(row._msuf2NavTitleId, nil) then
-        M.Widgets.PlayMenuClickSound()
-    end
-end
-local function NavHeaderOnClick(row)
-    if M.SetNavHeaderOpen(row._msuf2NavHeaderId, nil) then
         M.Widgets.PlayMenuClickSound()
     end
 end
@@ -937,12 +882,6 @@ local function InstallNavReflow(parent, listScroll, list, created)
                 frame:SetPoint("TOPLEFT", list, "TOPLEFT", NAV_ITEM_X + 2, y)
                 ApplyNavHeaderVisual(frame, M.navHeaderState[item.id] ~= false)
                 y = y - 20
-            elseif item.kind == "header" then
-                btn:Show()
-                btn:ClearAllPoints()
-                btn:SetPoint("TOPLEFT", list, "TOPLEFT", NAV_ITEM_X, y)
-                ApplyNavHeaderVisual(btn, M.navHeaderState[item.id])
-                y = y - NAV_BUTTON_STEP
             elseif item.kind == "history" then
                 local frame = item.frame
                 frame:Show()
@@ -1010,45 +949,6 @@ local function CreateNavList(parent)
             ApplyNavHeaderVisual(row, M.navHeaderState[id] ~= false)
             M.navTitles[id] = title
             created[#created + 1] = { kind = "title", id = id, frame = row }
-        elseif item.header then
-            local id = item.id or item.header
-            if M.navHeaderState[id] == nil then M.navHeaderState[id] = item.defaultOpen ~= false end
-            local btn = T.Button(list, item.header, NavItemWidth(0), NAV_BUTTON_H, NAV_HEADER_BUTTON)
-            btn._msuf2NavHeaderId = id
-            btn._msuf2RawLabel = item.header
-            if btn._msuf2Label and btn._msuf2Label.SetFontObject and GameFontNormal then
-                btn._msuf2Label:SetFontObject(GameFontNormal)
-            end
-            T.StyleFontString(btn._msuf2Label, T.colors.navHeaderText or T.colors.muted, NAV_TEXT_BUMP)
-            btn._msuf2Label:ClearAllPoints()
-            btn._msuf2Label:SetPoint("LEFT", 24, 0)
-            btn._msuf2Label:SetPoint("RIGHT", -8, 0)
-            btn._msuf2Label:SetJustifyH("LEFT")
-            local arrow = PixelLayoutRegion(btn:CreateTexture(nil, "OVERLAY"))
-            arrow:SetSize(10, 10)
-            arrow:SetPoint("LEFT", btn, "LEFT", 5, 0)
-            arrow:SetTexture(T.media.collapseArrow)
-            btn._msuf2NavArrow = arrow
-            btn:SetScript("OnClick", NavHeaderOnClick)
-            if M.RegisterMenuChromeControl then
-                M.RegisterMenuChromeControl(btn, "navigation.group." .. tostring(id), item.header, "ephemeral", {
-                    kind = "toggle", historyMode = "none", help = "Expands or collapses this navigation group.",
-                    command = {
-                        kind = "toggle",
-                        historyMode = "none",
-                        get = function() return M.navHeaderState[id] == true end,
-                        set = function(value)
-                            local changed, _, open = M.SetNavHeaderOpen(id, value == true)
-                            return changed and open == (value == true)
-                        end,
-                    },
-                })
-            end
-            btn._msuf2SkipHistoryCheckpoint = true
-            AttachNavMotion(btn)
-            ApplyNavHeaderVisual(btn, M.navHeaderState[id])
-            M.navHeaders[id] = btn
-            created[#created + 1] = { kind = "header", id = id, button = btn }
         elseif item.key then
             local indent = item.group and NAV_ITEM_INDENT or 0
             local btn = CreateNavButton(list, item.key, item.label, indent, item.availability)
@@ -1064,7 +964,6 @@ local function BuildNavRail(parent)
     M.EnsurePersistentMenuState()
     M.nav = parent
     M.navButtons = {}
-    M.navHeaders = {}
     M.navTitles = {}
     M.navGroupForKey = {}
     M.navHeaderState = M.navHeaderState or {}

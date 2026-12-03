@@ -143,7 +143,7 @@ assert(Select() == entry, "cached return rebuilt the page")
 Check(entry, "cached return at new width")
 M.HideSlashMenuAndMinibar(mw.win)
 Settle()
-assert(M.Open("uf_player"))
+assert(mw:OpenNativePage("uf_player"))
 Settle()
 Check(entry, "closed/reopened")
 -- Closing partway through a shrink cancels its geometry commit. Reopening
@@ -162,7 +162,7 @@ M.HideSlashMenuAndMinibar(mw.win)
 assert(not mw.win._msuf2WindowLayoutAnim, "closing must cancel the pending layout commit")
 assert(entry.layoutWidth == oldWidth, "cancelled animation unexpectedly committed the page metrics")
 M.Theme.ReducedMotionEnabled = function() return true end
-assert(M.Open("uf_player"))
+assert(mw:OpenNativePage("uf_player"))
 Settle()
 Check(entry, "reopen after interrupted shrink")
 -- Exercise the actual titlebar commands; geometry metrics stand in for native

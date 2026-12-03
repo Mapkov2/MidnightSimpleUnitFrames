@@ -172,52 +172,82 @@ function GP.BuildHighlightPriority(ctx, priorityCard, priorityCardW, HighlightPr
             tip = "When several highlight borders show at once, the highest one in the list wins. Turn this on to reorder the list by dragging.",
             tipOpts = "plain" },
     }, Rows.Commands).priority
-    local rowMax = 4
-    local prioContainer, prioRows, prioCount
-    local function SavePriorityRows()
-        local function WritePriorityRows()
-            local sorted = {}
-            for i = 1, prioCount do sorted[i] = prioRows[i] end
-            table.sort(sorted, function(a, b) return a.slotIndex < b.slotIndex end)
-            local order = {}
-            for i = 1, prioCount do order[i] = sorted[i].key end
-            BarScopeSet("hlPrioOrder", order, "MSUF2_HIGHLIGHT_PRIORITY_ORDER", true)
-            if CurrentBarsScope() == "shared" then
-                G().hlPrioOrder = order
-                G().highlightPrioOrder = order
+    local function BuildOrder(parent, x, y, width, invoke, active)
+        local rowMax = 4
+        local prioContainer, prioRows, prioCount
+        local function SavePriorityRows()
+            local function WritePriorityRows()
+                local sorted = {}
+                for i = 1, prioCount do sorted[i] = prioRows[i] end
+                table.sort(sorted, function(a, b) return a.slotIndex < b.slotIndex end)
+                local order = {}
+                for i = 1, prioCount do order[i] = sorted[i].key end
+                BarScopeSet("hlPrioOrder", order, "MSUF2_HIGHLIGHT_PRIORITY_ORDER", true)
+                if CurrentBarsScope() == "shared" then
+                    G().hlPrioOrder = order
+                    G().highlightPrioOrder = order
+                end
+                RequestHighlightPriorityRuntime()
             end
-            RequestHighlightPriorityRuntime()
+            M.RunWithHistory("Highlight Priority Order", "global:highlightPriorityOrder", WritePriorityRows)
         end
-        M.RunWithHistory("Highlight Priority Order", "global:highlightPriorityOrder", WritePriorityRows)
+        local function CanOrder() return HighlightControls() and HighlightPriorityEnabled() end
+        local function Allowed()
+            if active and (not active() or M.IsConfigCombatLocked()) then return false end
+            if invoke then return invoke(CanOrder) end
+            return CanOrder()
+        end
+        prioContainer = M.UnitSectionsShared.MakeDragSortRows(parent, nil, {
+            x = x, y = y, width = width, rowHeight = 22, gap = 4, maxRows = rowMax,
+            bg = { 0.12, 0.12, 0.12, 0.85 },
+            border = { 0.30, 0.30, 0.30, 0.60 },
+            disabledAlpha = 0.4,
+            dragAllowed = Allowed,
+            onReorder = function()
+                if not active then return SavePriorityRows() end
+                if Allowed() then return invoke(SavePriorityRows) end
+            end,
+        })
+        prioRows = prioContainer.rows
+        local function RefreshOrder()
+            local order = PriorityOrder()
+            prioCount = math.min(#order, rowMax)
+            for i = 1, prioCount do
+                local key = order[i]
+                local r, g, bcol = PriorityColor(key)
+                local row = prioRows[i]
+                row.key = key
+                row.slotIndex = i
+                row.frame._stripe:SetColorTexture(r, g, bcol, 1)
+                row.frame._label:SetText(PRIORITY_LABELS[key] or key)
+                row.frame._numText:SetText(tostring(i))
+            end
+            prioContainer:SetActiveCount(prioCount)
+            prioContainer:SetRowsEnabled(CanOrder())
+        end
+        return prioContainer, function()
+            if invoke then return invoke(RefreshOrder) end
+            return RefreshOrder()
+        end
     end
-    local function SetPriorityRowsEnabled(enabled)
-        prioContainer:SetRowsEnabled(enabled)
+    local container, refresh = BuildOrder(priorityCard, 16, -82, min(220, priorityCardW - 32))
+    RegisterDragRows(container, "highlight.priority.order")
+    local source = container.rows[1].frame
+    source._msuf2BuildEditorRow = function(rowCtx, parent, width, active, invoke, canWrite)
+        local function Allowed() return active() and (not canWrite or canWrite()) end
+        local editor, sync = BuildOrder(parent, 0, -2, min(220, width), invoke, Allowed)
+        M.TrackRefresh(rowCtx, sync)
+        parent:SetHeight(editor:GetHeight() + 6)
+        local owner, declaration = editor.rows[1].frame, {}
+        for key, value in pairs(source._msuf2ControlSchema) do declaration[key] = value end
+        declaration.owner = owner
+        declaration.dragStart, declaration.dragStop = owner:GetScript("OnDragStart"), owner:GetScript("OnDragStop")
+        owner._msuf2ControlSchema = declaration
+        return owner
     end
-    prioContainer = RegisterDragRows(M.UnitSectionsShared.MakeDragSortRows(priorityCard, nil, {
-        x = 16, y = -82, width = min(220, priorityCardW - 32), rowHeight = 22, gap = 4, maxRows = rowMax,
-        bg = { 0.12, 0.12, 0.12, 0.85 },
-        border = { 0.30, 0.30, 0.30, 0.60 },
-        disabledAlpha = 0.4,
-        dragAllowed = function() return HighlightControls() and HighlightPriorityEnabled() end,
-        onReorder = SavePriorityRows,
-    }), "highlight.priority.order")
-    prioRows = prioContainer.rows
     RefreshPriorityRows = function()
         SetControlEnabled(prio, HighlightControls())
-        local order = PriorityOrder()
-        prioCount = math.min(#order, rowMax)
-        for i = 1, prioCount do
-            local key = order[i]
-            local r, g, bcol = PriorityColor(key)
-            local row = prioRows[i]
-            row.key = key
-            row.slotIndex = i
-            row.frame._stripe:SetColorTexture(r, g, bcol, 1)
-            row.frame._label:SetText(PRIORITY_LABELS[key] or key)
-            row.frame._numText:SetText(tostring(i))
-        end
-        prioContainer:SetActiveCount(prioCount)
-        SetPriorityRowsEnabled(HighlightControls() and HighlightPriorityEnabled())
+        refresh()
     end
     if ctx.entry then ctx.entry.refreshHighlightPriorityColors = RefreshPriorityRows end
     M.TrackRefresh(ctx, RefreshPriorityRows)
@@ -435,7 +465,7 @@ end
 
 -- Optional sibling of the native scopes. The selection is menu state only;
 -- unit-frame settings and runtime continue to use CurrentBarsScope.
-local barsExtension, selectedExtension, selectBarsView
+local barsExtension, selectedExtension
 
 function M.BarsSlantedProvider()
     return barsExtension and barsExtension.provider.slanted
@@ -447,7 +477,7 @@ end
 
 function M.SelectBarsExtension(key)
     if key and (not barsExtension or key ~= barsExtension.key) then return false end
-    if selectBarsView then selectBarsView(key) else selectedExtension = key end
+    selectedExtension = key
     return true
 end
 
@@ -458,92 +488,43 @@ function M.RegisterBarsScope(key, label, provider)
     for _, item in ipairs(GP.SCOPE_VALUES) do
         if item.value == key then return false end
     end
-    local page = M.pages.opt_bars
+    local page = M.PageDescriptor("opt_bars")
     if not page then return false end
     if barsExtension and barsExtension.provider == provider and barsExtension.label == label then return true end
     barsExtension = { key = key, label = label, provider = provider }
     page.version = page.version + 1
     if M.SearchBridge then M.SearchBridge.MarkSearchIndexDirty() end
-    if M.activeKey == "opt_bars" and not M.BlockCombatAction() then
-        M.RebuildPageKeepingScroll("opt_bars")
-    end
     return true
 end
 
-function M.SelectedBarsExtension() return selectedExtension end
+function M.SelectedBarsExtension()
+    if not M.editorBarsScope then return selectedExtension end
+end
 
 function M.BarsScopeResetProvider(pageKey)
     if pageKey == "opt_bars" and selectedExtension then return barsExtension.provider end
 end
 
-local function BuildBarsScopeView(ctx, b, extension)
-    local native, external, shown
-    local shared = {}
-    local function Apply()
-        local showExternal = selectedExtension == extension.key
-        if not external or shown == showExternal then return end
-        shown = showExternal
-        for _, entry in ipairs(native) do (entry.outer or entry.frame):SetShown(shared[entry] or not showExternal) end
-        for _, entry in ipairs(external) do
-            if not shared[entry] then (entry.outer or entry.frame):SetShown(showExternal) end
-        end
-        b.layoutEntries = showExternal and external or native
-        b:RequestRelayoutCollapsibles()
-    end
-    local function Select(key)
-        if selectedExtension == key then return end
-        selectedExtension = key
-        Apply()
-        M.RequestRefresh(ctx, "bars-scope-change")
-        if M.RefreshToolbarPageReset then M.RefreshToolbarPageReset() end
-    end
-    local function Install()
-        native = b.layoutEntries
-        b.layoutEntries = {}
-        MSUF.RunHostAPIStep("bars scope build", extension.provider.build, ctx, b)
-        external = b.layoutEntries
-        local provider = extension.provider
-        local sharedSections = { bars_rounded = provider.rounded, bars_slanted = provider.slanted }
-        local insertAt = math.min(3, #external + 1)
-        for _, entry in ipairs(native) do
-            if sharedSections[entry.sectionId] then
-                shared[entry] = true
-                table.insert(external, insertAt, entry)
-                insertAt = insertAt + 1
-            end
-        end
-        local function Attach(entries, key)
-            for _, entry in ipairs(entries) do
-                if entry.outer and not shared[entry] then
-                    local old = entry._msuf2EnsureVisible
-                    entry._msuf2EnsureVisible = function()
-                        Select(key)
-                        if old then old(entry) end
-                    end
-                end
-            end
-        end
-        Attach(native)
-        Attach(external, extension.key)
-        M.TrackRefresh(ctx, Apply)
-        Apply()
-    end
-    selectBarsView = Select
-    return Select, Install
-end
-
 local function BuildBars(ctx)
     local b = W.PageBuilder(ctx)
-    b:GlobalStyleHeader("Bars", "Textures, gradients, outlines and highlight borders.", 72)
-    local selectView, install
-    if barsExtension then selectView, install = BuildBarsScopeView(ctx, b, barsExtension) end
-    BuildScopeSection(ctx, b, barsExtension, selectView)
+    if barsExtension then
+        local function BuildExtension()
+            ctx.entry.BuildBarsExtension = nil
+            MSUF.RunHostAPIStep("bars scope build", barsExtension.provider.build, ctx, b)
+        end
+        if ctx.entry.hiddenBuild then BuildExtension() else ctx.entry.BuildBarsExtension = BuildExtension end
+    end
+    if ctx.entry.editorSource then
+        ctx.entry.editorScopePanel = function()
+            BuildScopeSection(ctx, b)
+            ctx.entry.editorScopePanel = nil
+        end
+    else BuildScopeSection(ctx, b) end
     for i = 1, #GLOBAL_BARS_LAZY_SECTION_SPECS do
         BuildGlobalBarsSectionLazy(ctx, b, GLOBAL_BARS_LAZY_SECTION_SPECS[i])
     end
-    if install then install() end
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
-M.RegisterPage("opt_bars", { title = "MSUF Bars", build = BuildBars, version = 19 })
+M.RegisterEditorSource("opt_bars", { title = "MSUF Bars", build = BuildBars, version = 19 })
 
 -- Explicit load-time exports for the following responsibility modules.

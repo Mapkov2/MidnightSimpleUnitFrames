@@ -80,11 +80,6 @@ local function UpdateNav(key)
     end
     if M.RefreshNavAvailability then M.RefreshNavAvailability() end
     M._msuf2NavActiveKey = activeNavKey
-    if labelsDirty and M.navHeaders then
-        for _, btn in pairs(M.navHeaders) do
-            if btn._msuf2RawLabel and btn.SetText then btn:SetText(string.upper(M.Tr(btn._msuf2RawLabel)), true) end
-        end
-    end
     if labelsDirty and M.navTitles then
         for _, title in pairs(M.navTitles) do
             if title._msuf2RawLabel and title.SetText then SetTranslatedText(title, string.upper(M.Tr(title._msuf2RawLabel))) end

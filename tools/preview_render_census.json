@@ -358,24 +358,24 @@
         },
         {
           "file": "MSUF_Menu2_PageLifecycle.lua",
-          "source_sha256": "dc6c8223b0423bf65fe1127efc07612a21e2c8b3359a506ec8bf1948de0e558f"
+          "source_sha256": "6b6f793973333bcc185c9f271886a56376504aa6709c06278bb4822663636b5a"
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalFonts.lua",
-          "source_sha256": "0ebe68bce1e32aea612befd81818904d2eec7bdcf62908fd8d8f3384221e59a7",
+          "source_sha256": "a89c2d96446e58ad4255fd65e0735cf7c6a69cbd7acbb0d61d34cc856627c292",
           "review_note": "2026-11-17: independently reviewed searchIndexed metadata on the existing ephemeral gradient opener; renderer unchanged."
         },
         {
           "file": "Pages/MSUF_Menu2_UnitText.lua",
-          "source_sha256": "0924ffbaa6db975df13eeb30c662969f21fc56cdb6c43f51a223a054d6635d21"
+          "source_sha256": "f90602b45f14afbcc93cffe721e19c0ed103308405cd15ca217f06eb8d4b7fc0"
         },
         {
           "file": "Pages/MSUF_Menu2_GroupBars.lua",
-          "source_sha256": "8741c930400edaa482e800852fad43db7693d7c25eae4c01e3ffb7ec7c5f6cb1"
+          "source_sha256": "9a9b4a0aa0981c3ed785b02c9ea1c55017f929a0bbc3671eedbb21160d8ef6ae"
         },
         {
           "file": "Pages/MSUF_Menu2_UnitSectionShared.lua",
-          "source_sha256": "5809b0071e34afe555f2d8fdeb0692d11c731e2ce2338b4ac997c49db981cf8f"
+          "source_sha256": "87922cecbd75b7c8ecec699778e43af7ed83faee0e9f65382b063aa6ab1c2334"
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",
@@ -387,7 +387,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Frame.lua",
-          "source_sha256": "028330615b65c15dbd9b4a19f55d9d355045d293c3d6a7d9242e9e176b51dfb6"
+          "source_sha256": "d4f43f73fb87c0a66d12c3d123b64e703ade08cfaa8b0d593bde7b4d2f88353f"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Spells.lua",
@@ -415,15 +415,15 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Chrome.lua",
-          "source_sha256": "06c32c98d081999f81812e56fceba75cf81d333a6c361a83e2bac3598d587190"
+          "source_sha256": "852eca45d077e1147f11ec4d9a462c770e14d1455bcf58d3c455cbbaf3894b5e"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Selection.lua",
-          "source_sha256": "697fe41052e10db8a7582271e64658caf31e434b1e80936bed44cd929a5a8484"
+          "source_sha256": "9d473bdd3310e13bec7527625c3fb292baf5a30c5dfcf8f670f5bb9e6927aaab"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Layers.lua",
-          "source_sha256": "998b05a59539c96b62771758422e90cfd6a7ca6f63131876ad25e84382b711d2"
+          "source_sha256": "e5ab7249ed1c78cdccef8ad49acb5d0a498d2d10f98aa99451e64cda1bab3fcb"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_View.lua",
@@ -431,15 +431,15 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Native.lua",
-          "source_sha256": "a01b7f480a0e7e4e02743225b601003f37b67243425bddded34a6e7a227d2428"
+          "source_sha256": "fbc9181dec6dc4e0a687fcead3fb2644998ce2eaaa21bf03675d04f4afd19c1c"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleStorage.lua",
-          "source_sha256": "a622b1f4dff81aa75851e1e3f3de386456ecddcc81e1bf817e4e77a1d6f8c3b4"
+          "source_sha256": "2f38b24f1b2a9960e5bb3c67e1304c8b93b5c0ab70b3ec1f16b734cadc8454ee"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleDrag.lua",
-          "source_sha256": "f05a550e9627ed219b3fa306e3901c3d9689e8315c0ab4fb95c28da68815b074"
+          "source_sha256": "ad85e6efb7d63b764ab7c081515afead301297a16b993f54d4bf016c5e88f899"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleView.lua",
@@ -450,7 +450,7 @@
           "source_sha256": "bfef09fcc6e5879e69ea073acae0a9f6297160c449ede71f6ed31802bb7a9b55"
         }
       ],
-      "review_note": "2026-10-25 K5: reviewed unchanged aura, spell and frame-owner extraction; new support sources pinned; historical counts retained. 2026-11-01: reviewed GroupPreview_Frame forwarding of active animation state to runtime Power.PaintSample; no separate painter added. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged. 2026-11-01: host, model, interaction and layer owners split with explicit required interfaces; renderer remains runtime-owned. 2026-11-13: status handles retain creation-time labels and reuse the sample rows for region and anchor binding."
+      "review_note": "2026-10-25 K5: reviewed unchanged aura, spell and frame-owner extraction; new support sources pinned; historical counts retained. 2026-11-01: reviewed GroupPreview_Frame forwarding of active animation state to runtime Power.PaintSample; no separate painter added. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged. 2026-11-01: host, model, interaction and layer owners split with explicit required interfaces; renderer remains runtime-owned. 2026-11-13: status handles retain creation-time labels and reuse the sample rows for region and anchor binding. 2026-12-03: verified the shared power-text default, native layer-button reuse and editor selection routing. The X/Y fields follow the selected handle; Party portrait search keeps its original owner. Group drawing is unchanged."
     },
     {
       "file": "Pages/MSUF_Menu2_Auras_Preview.lua",
@@ -489,7 +489,7 @@
           607
         ]
       ],
-      "source_sha256": "09a2cc941cca20d521ead218fa398d3e3c7cdbe6d79a182dc36f727e25a50763",
+      "source_sha256": "d2919b577c3c1cd0cee6bce470f139be00f1e126a224fb1e0fb1b845ae415e00",
       "adapter_exclusions": [
         {
           "name": "WorkbenchRefresh",
@@ -509,7 +509,8 @@
           "text": "local debuffTex = { 136118, 136139, 136197, 135817, 132851, 136188, 136170 }",
           "reason": "sample metadata / shared provider / editor chrome"
         }
-      ]
+      ],
+      "review_note": "2026-12-03: the shared dummy passes the existing shared icon configuration into MockAuraPainter.Workbench. Appearance-only reads leave per-unit spell lists untouched."
     },
     {
       "file": "Preview/MSUF_Menu2_UnitPreview_Render.lua",
@@ -532,7 +533,7 @@
           252
         ]
       ],
-      "source_sha256": "7490cba6a8ff0b2ba35b875c81cd609aa33ca7b52cee057d86401553695ccd15",
+      "source_sha256": "36a891d88117813c39678f6160c328db70ca08f4906832965289c2c698081d75",
       "adapter_exclusions": [
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Castbar.lua",
@@ -555,7 +556,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View.lua",
-          "source_sha256": "fb64bc05e7e2bd7b94f0ee0c9e4a361b2593f072f37f2089566f04b091f1d192"
+          "source_sha256": "3c83008bd7b098cd80a6ea52c53a72433266eadc723e7102a7db7f3b35d74feb"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Specs.lua",
@@ -575,11 +576,11 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View_Handles.lua",
-          "source_sha256": "9a2fa4b030cbd61d0bd0b30817bd826a0fe5742e1e701321e3f4415a8e8dd717"
+          "source_sha256": "9303dcbfdfc1f4ccf70b65972802a70a2a58df226c8e1f118cf3b23d2942771e"
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_UnitScene.lua",
-          "source_sha256": "5c0e761be53429049c1154804071f36fb7ded2ea2a7d6d9f63b9f4120c983309",
+          "source_sha256": "7c4afccf25c9f597219afd8ef7608b00a88f4a4e6319c20376d151aaade4bf12",
           "review_note": "2026-11-17: independently reviewed PvP elapsed input and timer layer region; existing runtime painter retained. 2026-12-02: StepHealth paints the scene health through the runtime Health element, and the health region list includes loss and gain layers."
         },
         {
@@ -607,14 +608,14 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Selection.lua",
-          "source_sha256": "fee603b23b67de256c82eb5252d890e291fb28d20c298360cac33f1f39b3b021"
+          "source_sha256": "0e6fb23a6c0a52e7f7dfba151d23ade46e43c53f8dd5ffeeb37d0d68a68db533"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Input.lua",
           "source_sha256": "da35c3ce925a97ba6d55e5214b23363b8cc5fff737bcddd042252e283cf45852"
         }
       ],
-      "review_note": "2026-11-01: removed unused pre-scene colour/model graph; moved unchanged castbar composition to its existing owner; bound animation readers to the runtime namespace with forward-load handling. Historical render counts retained. 2026-11-01: target-name visibility getter shared with the footprint pass through the Castbar namespace. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged.",
+      "review_note": "2026-11-01: removed unused pre-scene colour/model graph; moved unchanged castbar composition to its existing owner; bound animation readers to the runtime namespace with forward-load handling. Historical render counts retained. 2026-11-01: target-name visibility getter shared with the footprint pass through the Castbar namespace. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged. 2026-12-03: the editor supplies a private aura configuration to the existing unit scene. The shared sample uses the native aura workbench; bar-only scenes skip aura setup. Existing unit-frame painting remains runtime-owned.",
       "retired_painters": {
         "baseline": "ce4767d344bdafc01685ef5299bca2e26735539d",
         "ranges": [
@@ -702,7 +703,7 @@
           1934
         ]
       ],
-      "source_sha256": "465be3b20691606c21f7b4df2d29466c54931e4ea90a33e30b030ec2e8c26652",
+      "source_sha256": "3056fca4fcb43d3ea74a63d67c050d4d7824e0f9f7e2149cc172061871ccc556",
       "adapter_exclusions": [
         {
           "name": "CreateRoundedTexturePreview",
@@ -721,7 +722,7 @@
       "support_sources": [
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Textures.lua",
-          "source_sha256": "f8a39c4261528f4aade7b2b2ed7492752586a812ab318f55c1f672a3d1e3d3af",
+          "source_sha256": "480201f1c261b826efa2f35e3a9b2049ecf3ae3e4a4603031c180759dc60303d",
           "review_note": "2026-11-24: material samples still use NewRuntimeUnitSurface."
         },
         {
@@ -731,7 +732,7 @@
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Highlights.lua",
-          "source_sha256": "f4ed74eb25e722a8fd1a9acc578bee270387cb1e91be3a9ee721e91451f93c9f",
+          "source_sha256": "2304bdf9e95470923854c44d6f90b16458f911a65e6ebe821fa6758c8a9a120e",
           "review_note": "2026-12-02: The highlight controls configure the existing target, boss and unit highlight preview owners."
         }
       ],
@@ -790,12 +791,12 @@
         },
         {
           "file": "Pages/MSUF_Menu2_AdvancedColors_Frames.lua",
-          "source_sha256": "3b0620ceaeadae6aaac8b7b088c069b7a99a9d28e04c14c9941ece04f844e327",
-          "review_note": "2026-12-02: Health effect color descriptors route to the existing general color fields and runtime owners."
+          "source_sha256": "e923b0668b7d1747f8b9e5ca76bd25278428d4ac4c78fbab998e347b16bd5a2f",
+          "review_note": "2026-12-03: Bar mode and gradient controls refresh the editor and preserve individual modes. The background preview still uses its reviewed runtime owner."
         },
         {
           "file": "Pages/MSUF_Menu2_AdvancedColors_Host.lua",
-          "source_sha256": "0da2900f46c1b09575cb1212e9927c92ba343cbd4620711bf1db24d613f39db6"
+          "source_sha256": "3bf3dd967eb14772b41f04d501693d82a6312a7b483ae79726ac21c3bf22ce3a"
         }
       ],
       "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-01: reviewed selector search metadata and shared host lifecycle; Background adapter lives in Frames, with runtime painting unchanged. 2026-11-05: reviewed explicit global color-mode setter and reapply metadata; Background adapter and runtime painting unchanged."
@@ -894,7 +895,7 @@
           800
         ]
       ],
-      "source_sha256": "97b1d3c5872eac8bb8cf53a23748e1056d5281d7a4c403470592a36f9bea9e57",
+      "source_sha256": "0c45784164c4ed48875ce8cb663a528fb1b7069369829f463e2d73441439e84c",
       "adapter_exclusions": [
         {
           "name": "AddDropdownBarPreviewLane",

@@ -1465,7 +1465,7 @@ function W.Segment(section, label, values, width, opts)
     function holder:GetValue()
         return self.value
     end
-    if not (opts and opts.multiSelect) then W.AttachSelectionMotion(holder, holder.buttons, false, label) end
+    if not (opts and (opts.multiSelect or opts.staticSelection)) then W.AttachSelectionMotion(holder, holder.buttons, false, label) end
     return holder
 end
 

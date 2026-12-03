@@ -294,6 +294,25 @@ function Handle:Fire(event, ...)
     return fired
 end
 
+-- A named fixture page exercises the original control or renderer hosting that tool.
+-- Tests for public routes call M.Open or click the navigation rail themselves.
+function Handle:OpenNativePage(key)
+    local M = self.M
+    if key == "home" then return M.Open(key) end
+    if not M.frame or not M.frame:IsShown() then assert(M.Open("home")) end
+    return M.SelectPage(key)
+end
+
+function Handle:OpenCastbarPreview()
+    local ui = assert(self.M.EditorPilot.Open("all frames", "Castbar"))
+    -- The widget fixture does not calculate anchor-driven viewport dimensions.
+    ui.body:SetSize(1250, 540)
+    ui:Layout()
+    ui:RefreshSelection()
+    self:RunTimers()
+    return assert(self.M.GlobalPage.ActiveCastbarPreview())
+end
+
 function Handle:Select(key)
     local ok = self.M.SelectPage(key)
     self.world.widgets:RunTimers()
@@ -388,7 +407,7 @@ function MenuWorld.Open(root, flavor, options)
     if options.keepFlush ~= true then M.ApplyService.Flush = function() return true end end
     local handle = setmetatable({ world = world, env = env, core = core, M = M }, Handle)
     if options.open == false then return handle end
-    assert(M.Open(options.page or "home") ~= false, "menu_core_world: the menu did not open")
+    assert(handle:OpenNativePage(options.page or "home") ~= false, "menu_core_world: the menu did not open")
     world.widgets:RunTimers()
     local win = assert(M.frame, "menu_core_world: the menu window was not built")
     FireVisibilityScripts(win)
@@ -396,7 +415,7 @@ function MenuWorld.Open(root, flavor, options)
     -- Reopen through the real show path so the window's OnShow lifecycle runs.
     M.HideSlashMenuAndMinibar(win)
     world.widgets:RunTimers()
-    assert(M.Open(options.page or "home") ~= false, "menu_core_world: the menu did not reopen")
+    assert(handle:OpenNativePage(options.page or "home") ~= false, "menu_core_world: the menu did not reopen")
     world.widgets:RunTimers()
     handle.win = win
     return handle
