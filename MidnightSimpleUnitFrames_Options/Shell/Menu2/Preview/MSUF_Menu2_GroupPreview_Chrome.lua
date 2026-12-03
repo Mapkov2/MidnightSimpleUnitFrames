@@ -296,6 +296,7 @@ M.GroupPreviewChrome = {
     ApplyGroupPreviewFlatBackdrop = ApplyGroupPreviewFlatBackdrop,
     ApplyGroupChrome = ApplyGroupChrome,
     ShowExpandedHeader = ShowExpandedHeader,
+    EnsureLayersButton = EnsureGroupLayersButton,
     ApplyGroupCompactPresentation = ApplyGroupCompactPresentation,
     TrText = TrText,
 }

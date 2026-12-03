@@ -60,6 +60,7 @@ function Stage.BindSelection(st)
     -- Resolved once here, never per drag frame: only used when the GF table has no SpellIndicators registry.
     local spellRegistryFallback = MSUF.Require("MSUF_GF_SpellIndicators", FILE)
     local function SelectHandle(handle)
+        if box._msuf2SelectionBar then box._msuf2SelectionBar.inspectedStatus = nil end
         box._selectedHandle = handle
         if box.SetFocus then box:SetFocus() end
         if handle then
@@ -138,10 +139,11 @@ function Stage.BindSelection(st)
         if not create and type(rendered) == "table" then return rendered end
         return nil
     end
-    local function OpenHandleSettings(handle)
+    local function OpenHandleSettings(handle, editorOnly)
+        editorOnly = editorOnly == true
         if handle and handle._sectionKey and type(OpenSection) == "function" then
-            OpenSection(handle._sectionKey)
-            return true
+            local opened = OpenSection(handle._sectionKey, box, handle, editorOnly)
+            return not editorOnly or opened == true
         end
         return false
     end

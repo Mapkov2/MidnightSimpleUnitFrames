@@ -13,7 +13,11 @@
     <Script file="Pages\MSUF_Menu2_GroupIndicators.lua"/>
     <Script file="Pages\MSUF_Menu2_GroupIndicators_Spells.lua"/>
     <Script file="Pages\MSUF_Menu2_GroupIndicators_SpellControls.lua"/>
+    <Script file="Pages\MSUF_Menu2_GroupPriorityAppearance.lua"/>
     <Script file="Pages\MSUF_Menu2_GroupPriority.lua"/>
+    <Script file="MSUF_Menu2_GroupEditorSections.lua"/>
+    <Script file="MSUF_Menu2_GroupEditor.lua"/>
+    <Script file="MSUF_Menu2_SettingsWorkspace.lua"/>
     <Script file="Pages\MSUF_Menu2_Advanced.lua"/>
     <Script file="MSUF_Menu2_ContextColorPicker.lua"/>
     <Script file="MSUF_Menu2_TextQuickSettings.lua"/>

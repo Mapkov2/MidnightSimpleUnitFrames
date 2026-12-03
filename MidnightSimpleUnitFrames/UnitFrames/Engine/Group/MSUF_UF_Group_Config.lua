@@ -773,6 +773,10 @@ local function NameBarHeight(kind, conf)
   return math.max(1, math.min(Num(conf.nameBarHeight, 14), math.max(1, height - 5)))
 end
 
+local function GroupBackgroundAlpha(conf)
+  return conf.opacityEnabled == false and 1 or Clamp01(conf.hpBgAlpha, 0.85)
+end
+
 local function FillGroupColors(group, conf, general)
   local hoverR, hoverG, hoverB = ResolveHighlightRGB()
   local frameHighlightEnabled = not (general and general.highlightEnabled == false)
@@ -785,8 +789,12 @@ local function FillGroupColors(group, conf, general)
   group.deadBgG = Num(conf.deadBgG, 0.05)
   group.deadBgB = Num(conf.deadBgB, 0.05)
   group.deadBgA = Clamp01(conf.deadBgA, 0.90)
-  group.hpBarAlpha = Clamp01(conf.hpBarAlpha, 1)
-  group.hpBgAlpha = Clamp01(conf.hpBgAlpha, 0.85)
+  local opacityEnabled = conf.opacityEnabled ~= false
+  group.hpBarAlpha = opacityEnabled and Clamp01(conf.hpBarAlpha, 1) or 1
+  group.hpBgAlpha = GroupBackgroundAlpha(conf)
+  group.offlineAlpha = opacityEnabled and Clamp01(conf.offlineAlpha, 0.5) or 1
+  group.offlineFadeEnabled = opacityEnabled and conf.offlineFadeEnabled == true
+  group.healthFadeEnabled = opacityEnabled and conf.healthFadeEnabled == true
   group.hoverHighlightEnabled = frameHighlightEnabled
   group.hoverHighlightR = hoverR
   group.hoverHighlightG = hoverG
@@ -819,12 +827,9 @@ local function CompileGroupVisuals(kind, conf)
     rangeFadeEnabled = conf.rangeFadeEnabled == true,
     rangeFadeAlpha = Clamp01(conf.rangeFadeAlpha, 0.4),
     rangeFadeLayerMode = NormalizeRangeFadeLayerMode(conf.rangeFadeLayerMode),
-    offlineAlpha = Clamp01(conf.offlineAlpha, 0.5),
-    offlineFadeEnabled = conf.offlineFadeEnabled == true,
     hideOfflineEnabled = conf.hideOfflineEnabled == true,
     hideOfflineInCombat = conf.hideOfflineInCombat == true,
     hideOfflineDelay = Num(conf.hideOfflineDelay, 0),
-    healthFadeEnabled = conf.healthFadeEnabled == true,
     healthFadeThreshold = Num(conf.healthFadeThreshold, 95),
     healthFadeAlpha = Clamp01(conf.healthFadeAlpha, 0.45),
     hoverHighlightSize = Num(hoverSize, 1),
@@ -1318,7 +1323,7 @@ local function CompileBarBackground(conf)
     r = Num(conf.bgR, 0.1),
     g = Num(conf.bgG, 0.1),
     b = Num(conf.bgB, 0.1),
-    a = Num(conf.hpBgAlpha, 0.85),
+    a = GroupBackgroundAlpha(conf),
   }
 end
 
@@ -1429,8 +1434,12 @@ local function FillPowerVisualDomain(power, conf, general, texture, bgTexture)
   -- spec; an empty/invalid key preserves the scope's effective Health texture.
   -- Runtime power events therefore only consume a finished path.
   local bars = ProfileSection("bars")
-  power.texture = ResolveStatusbarTextureKey(bars and bars.powerBarTexture, texture)
-  power.backgroundTexture = ResolveStatusbarTextureKey(bars and bars.powerBarBgTexture, bgTexture)
+  local powerTexture = conf.powerBarTexture
+  local powerBackground = conf.powerBarBgTexture
+  if powerTexture == nil then powerTexture = bars and bars.powerBarTexture end
+  if powerBackground == nil then powerBackground = bars and bars.powerBarBgTexture end
+  power.texture = ResolveStatusbarTextureKey(powerTexture, texture)
+  power.backgroundTexture = ResolveStatusbarTextureKey(powerBackground, bgTexture)
   power.background = CompileBarBackground(conf)
   power.backgroundMatchHealth = visual.backgroundMatchHealth
   power.mode = visual.mode
@@ -1744,7 +1753,7 @@ local function CompileSpecUncached(kind, frame, unit, conf)
     height = h,
     texture = texture,
     backgroundTexture = bgTexture,
-    backgroundAlpha = Num(conf.hpBgAlpha, 0.85),
+    backgroundAlpha = GroupBackgroundAlpha(conf),
     font = font,
     fontFlags = fontFlags,
     fontSize = nameFontSize,
@@ -1866,7 +1875,7 @@ local function RefreshColorDomain(kind, base, conf)
   local backgroundTexture = ResolveTexture(GF.ResolveBarBgTexture, kind)
   base.texture = texture
   base.backgroundTexture = backgroundTexture
-  base.backgroundAlpha = Num(conf.hpBgAlpha, 0.85)
+  base.backgroundAlpha = GroupBackgroundAlpha(conf)
   local health = ResolveHealthVisual(conf, base.health)
   base.health = health
   health.topInset = conf.nameBarEnabled == true and math.min(Num(conf.nameBarHeight, 14), math.max(1, base.height - 5)) or 0
@@ -2058,10 +2067,20 @@ local function PatchFrameSpec(base, kind, frame, unit, conf)
   metrics.base, metrics.conf = base, conf
   metrics.preview = frame._msufPreviewScope == true
   local shell = frame._msufSecureShell or frame
-  local header = shell.GetParent and shell:GetParent()
   local previewCount = (frame._msufGFIsPreviewFrame or shell._msufGFIsPreviewFrame) and GF.GetActivePreviewCount
     and GF.GetActivePreviewCount(kind, frame) or nil
-  if (shell._msufGFPriorityFrame or (header and header._msufGFPriorityHeader)) and GF.GetPriorityFrameMetrics then
+  local priority = shell._msufGFPriorityFrame
+  if not priority then
+    local scene = frame._msufPreviewScene
+    if scene then
+      priority = scene.priorityAppearance
+    else
+      local header = shell.GetParent and shell:GetParent()
+      priority = header and header._msufGFPriorityHeader
+    end
+  end
+  metrics.priority = priority and GF.GetPriorityConf() or nil
+  if metrics.priority and GF.GetPriorityFrameMetrics then
     metrics.width, metrics.height = GF.GetPriorityFrameMetrics(kind)
   elseif previewCount and GF.GetLayoutTier and GF.GetLayoutTier(kind, previewCount) then
     metrics.width, metrics.height = GF.GetScaledFrameMetrics(kind, previewCount)

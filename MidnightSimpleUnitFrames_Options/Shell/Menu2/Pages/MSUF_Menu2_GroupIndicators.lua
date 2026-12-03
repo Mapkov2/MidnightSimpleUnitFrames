@@ -339,7 +339,7 @@ local function BuildIndicatorsSection(ctx, b)
             flagsAfter = { _msuf2GroupFrameGateAlwaysEnabled = true } },
         -- The styles and all nine anchors match the runtime formatter and preview drag handle.
         { "dropdown", "groupNumberStyle", "PAREN", { "Style", GROUP_NUMBER_STYLES, leftW }, { 16, -66, leftW - 32, "LEFT" } },
-        { "slider", "groupNumberSize", 10, { "Size", 6, 24, 1, leftW }, { 16, -116, leftW - 58, "CENTER" }, domain = "font" },
+        { "previewSize", "groupNumberSize", 10, { "Size", 6, 24, 1 }, domain = "font" },
         { "dropdown", "groupNumberAnchor", "BOTTOMRIGHT", { "Anchor", STATUS_ICON_ANCHORS, leftW },
             { 16, -166, leftW - 32, "LEFT" }, domain = "geometry" },
         { "slider", "groupNumberLayer", 7, { "Layer", 0, 30, 1, leftW }, { 16, -216, leftW - 58, "CENTER" } },
@@ -482,6 +482,14 @@ function StatusIcons.IconPackValues()
     end
     if #out == 0 then out[1] = { value = "BLIZZARD", text = "Blizzard (Default)" } end
     return out
+end
+function M.GroupPage.StatusIconStyleAvailable(spec, scope)
+    if not (spec.iconStyle and StatusIcons.IsRoleSpec(spec)) then return false end
+    local previousStatus, previousScope = M.editorGroupStatus, M.editorGroupScope
+    M.editorGroupStatus, M.editorGroupScope = spec, scope
+    local available = #StatusIcons.IconPackValues() > 1
+    M.editorGroupStatus, M.editorGroupScope = previousStatus, previousScope
+    return available
 end
 function StatusIcons.IconAssetValues()
     return M.UnitPage.StatusIconAssetValues(StatusIcons.PreviewEntries(CurrentGFStatusSpec()))
@@ -822,6 +830,7 @@ function StatusIcons.BuildPreviewCard(state, ctx)
     RegisterControl(statusReset, ctx, "status.selected.reset", "Reset selected", "button", "action", {
         actionKey = "reset_selected_group_status_icon",
     })
+    Schema.Owned(statusReset, CurrentScope(), "groupStatus")
     statusReset:ClearAllPoints()
     statusReset:SetPoint("TOPLEFT", previewCard, "TOPLEFT", 16, -86)
     statusReset:SetSize(min(160, previewInnerW), 24)
@@ -856,8 +865,7 @@ function StatusIcons.BuildPlacement(state, ctx)
     local siconLeftX, siconLeftW, siconRightX, siconRightW = state.siconLeftX, state.siconLeftW, state.siconRightX, state.siconRightW
     local PreviewActionButton, statusReset, previewCurrent, previewAll = state.PreviewActionButton, state.statusReset, state.previewCurrent, state.previewAll
     state.statusControls = Schema.Build(ctx, state.placementCard, {
-        { "slider", "size", function(spec) return spec.defaultSize end, { "Size", 6, 40, 1, siconRightW },
-            { 16, -58, siconRightW - 58, "LEFT" }, domain = "visual" },
+        { "previewSize", "size", function(spec) return spec.defaultSize end, { "Size", 6, 40, 1 }, domain = "visual" },
         { "dropdown", "anchor", function(spec) return spec.defaultAnchor end, { "Anchor", STATUS_ICON_ANCHORS, siconRightW },
             { 16, -108, siconRightW - 32, "LEFT" }, domain = "geometry" },
     }, STATUS_ROW_OPTIONS)
@@ -971,6 +979,7 @@ function StatusIcons.Build(ctx, b, RefreshPage)
     StatusIcons.BuildPreviewCard(state, ctx)
     StatusIcons.BuildPlacement(state, ctx)
     function state.Refresh() StatusIcons.Refresh(state) end
+    state.sicons.RefreshEditorStatus = state.Refresh
     TrackSectionRefresh(ctx, state.sicons, state.Refresh)
 end
 

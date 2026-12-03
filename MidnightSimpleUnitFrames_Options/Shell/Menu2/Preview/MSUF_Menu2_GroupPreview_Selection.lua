@@ -39,7 +39,9 @@ end
 -- The aura lane each aura section drives; the EM2 focus request names the same lane.
 local SECTION_AURA_LANE = { buffs = "buff", debuffs = "debuff", externals = "externals" }
 local SCOPE_PAGE_KEY = { raid = "gf_raid", mythicraid = "gf_mythicraid" }
-local function OpenGFSection(sectionKey)
+local function OpenGFSection(sectionKey, box, handle, editorOnly)
+    if M.EditorPreview and M.EditorPreview.Open(box, handle, "group-preview") then return true end
+    if editorOnly then return false end
     M.gfPreviewFocus = sectionKey
     local pageKey = PageForGFSection(sectionKey)
     if not (pageKey and M.SelectPage) then return false end
@@ -349,10 +351,10 @@ end
 function GroupSelection.DefaultOffsets(_, handle)
     return DefaultHandleOffsets(handle)
 end
-function GroupSelection.OpenSettings(_, handle)
+function GroupSelection.OpenSettings(owner, handle)
     local open = M.GroupPreview and M.GroupPreview.OpenSection
     if not (handle._sectionKey and open) then return false end
-    open(handle._sectionKey)
+    open(handle._sectionKey, owner, handle)
     return true
 end
 -- Selection bar edit field, its axis, Search path, label, route note and setting key: the shared X/Y
@@ -413,7 +415,7 @@ local function WriteQuick(handles, handle, row, key, value)
     end)
 end
 
-function GroupSelection.Create(box, stage, handles)
+function GroupSelection.Create(box, stage, handles, pageKey)
     local selectionAPI = M.PreviewSelectionBar
     selectionAPI.Create(box, {
         Tr = Tr,
@@ -423,6 +425,21 @@ function GroupSelection.Create(box, stage, handles)
         HandleList = GroupSelection.HandleList,
         HandleLabel = HandleText,
         IsPlaced = GroupSelection.IsPlaced,
+        ReadStatusSize = function(_, handle)
+            local spec = handle and handle._statusSpec
+            if spec and spec.size then
+                local scope, gp = CurrentScope(), M.GroupPage
+                return gp.Num(scope, spec.size, spec.defaultSize), 6, spec.previewOnly and 24 or 40,
+                    gp.Bool(scope, "enabled", false) and gp.Bool(scope, spec.enabled, false)
+            end
+        end,
+        WriteStatusSize = function(_, handle, value)
+            local spec = handle._statusSpec
+            local scope, label = CurrentScope(), Tr("Size")
+            M.CaptureHistory(label, "group:" .. scope .. ":gf_indicators:slider:" .. label, function()
+                M.GroupPage.Set(scope, spec.size, value, spec.previewOnly and "font" or "visual")
+            end, "gf_" .. scope .. "." .. spec.size)
+        end,
         ReadOffsets = GroupSelection.Read,
         WriteOffsets = GroupSelection.Write,
         ResetOffsets = GroupSelection.Reset,
@@ -441,22 +458,25 @@ function GroupSelection.Create(box, stage, handles)
     registerControl(box._msuf2ElementPicker, "element_picker", "Group Preview Element Picker", "button", "ephemeral")
     local selectionBar = box._msuf2SelectionBar
     if not selectionBar then return end
-    -- Exact offset rows belong to the Group Frames pages; a preview inside
-    -- another page (each Colors category) keeps its fields ephemeral.
-    local offsetClass = tostring(M.activeKey or ""):match("^gf_") and "setting" or "ephemeral"
-    local rows = GroupSelection.OffsetRows
-    for i = 1, #rows do
-        local row = rows[i]
-        local edit = selectionBar[row[1]]
-        selectionAPI.BindExactOffsetSearchTarget(edit, box, "portrait")
-        registerControl(edit, row[3], row[4], "textinput", offsetClass, {
-            searchRouteDisposition = "dynamic",
-            searchRouteDispositionReason = row[5],
-            searchSettingKeys = { row[6] },
-            command = selectionAPI.BuildExactOffsetCommand(box, "portrait", row[2], {
-                previewSurface = "group", previewScope = "party",
-            }),
-        })
+    -- In the multi-scope editor X/Y follow the selected handle. Party portrait search keeps its native page IDs.
+    if pageKey ~= "gf_editor" then
+        -- Exact offset rows belong to the Group Frames pages; a preview inside
+        -- another page (each Colors category) keeps its fields ephemeral.
+        local offsetClass = tostring(pageKey or M.activeKey or ""):match("^gf_") and "setting" or "ephemeral"
+        local rows = GroupSelection.OffsetRows
+        for i = 1, #rows do
+            local row = rows[i]
+            local edit = selectionBar[row[1]]
+            selectionAPI.BindExactOffsetSearchTarget(edit, box, "portrait")
+            registerControl(edit, row[3], row[4], "textinput", offsetClass, {
+                searchRouteDisposition = "dynamic",
+                searchRouteDispositionReason = row[5],
+                searchSettingKeys = { row[6] },
+                command = selectionAPI.BuildExactOffsetCommand(box, "portrait", row[2], {
+                    previewSurface = "group", previewScope = "party",
+                }),
+            })
+        end
     end
     registerControl(selectionBar.resetButton, "selection.reset", "Reset selected preview element offset", "button", "ephemeral")
     registerControl(selectionBar.openButton, "selection.open_settings", "Open selected preview element settings", "button", "ephemeral")

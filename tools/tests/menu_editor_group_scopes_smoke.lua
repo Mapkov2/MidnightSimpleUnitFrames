@@ -1,0 +1,509 @@
+local root, client = ...
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local w = World.Open(root, client, {
+    beforeCore = function(fixture)
+        World.InstallNativeUnitInputs(fixture)
+        local env = fixture.env
+        env.GetCurrentKeyBoardFocus = function() end
+        env.GetCursorPosition = function() return 360, 240 end
+        env.IsControlKeyDown = function() return false end
+        env.IsShiftKeyDown = function() return false end
+    end,
+    clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+})
+local M, core, db = w.M, w.core, w.env.MSUF_DB
+local function Click(widget) World.FireScript(widget, "OnClick", "LeftButton") end
+assert(M.Open("home") ~= false)
+w:RunTimers()
+local scopes = { "party", "raid" }
+if client == "Mainline" then scopes[#scopes + 1] = "mythicraid" end
+scopes[#scopes + 1] = "priority"
+
+-- A customized old profile and saved pins from two characters must survive merely browsing the editor.
+for i, scope in ipairs(scopes) do
+    local conf = db["gf_" .. scope]
+    conf.width = 131 + 3 * i
+    if scope ~= "priority" then
+        conf.borderEnabled = scope ~= "party"
+        conf.hpBarAlpha, conf.hpBgAlpha = .67, .42
+        conf.oocFadeEnabled, conf.oocFadeAlpha, conf.fadeInOnShow = true, .39, true
+        conf.healthFadeEnabled, conf.offlineFadeEnabled, conf.offlineAlpha = true, true, .54
+        conf.rangeFadeEnabled = true
+        conf.petsEnabled, conf.friendlyBossEnabled = i % 2 == 0, i == 1
+        conf.petsWidth, conf.friendlyBossWidth = 72 + 3*i, 92 + 3*i
+        conf.hlOverride, conf.enableGradient, conf.enablePowerGradient = true, true, true
+        conf.gradientDirUp, conf.gradientDirRight = true, true
+        conf.powerGradientDirUp, conf.powerGradientDirRight = true, true
+    end
+end
+-- The native import path repairs the activated per-group Bars records before the options page opens.
+core.GF.InvalidateConfCache()
+core.GF.EnsureDB()
+core.GF.InvalidateCompiledSpecs()
+local char = assert(core.Require("MSUF_GetCharKey", "group editor smoke")())
+local global = w.env.MSUF_GlobalDB
+global.char = global.char or {}
+global.char[char] = global.char[char] or {}
+local pins = { { name = "Alpha-Realm", guid = "Player-1" }, { name = "Bravo-Realm", guid = "Player-2" } }
+global.char[char].priorityFrames = { pins = pins }
+global.char.OtherCharacter = { priorityFrames = { pins = { { name = "Separate-Realm" } } } }
+local fields = core.ProfileFields
+local before = fields.CopySnapshot(db)
+assert(M.Open("raid"))
+local ui = assert(M.cache.gf_editor.editorUI)
+assert(ui.scope == "raid" and ui:SetScope("pets") and M.GroupEditor.CurrentScope() == "raid", "cold Raid lost its companion owner")
+assert(not M.GroupEditor.Open("priority", "Pet frames") and ui.scope == "pets" and ui.inspectedKey == "raid")
+if client ~= "Mainline" then assert(not M.GroupEditor.Open("mythicraid", "Pet frames")) end
+assert(ui:SetScope("party"))
+w:RunTimers()
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+ui:RefreshSelection()
+local function Scope(scope)
+    assert(ui:SetScope(scope))
+    w:RunTimers()
+    assert(M.activeKey == "gf_editor" and ui.scope == scope and ui.partByKey["Whole group"])
+    assert(ui.groupBox:IsVisible() == (scope ~= "priority"), "native preview scope " .. scope)
+end
+for _, scope in ipairs(scopes) do Scope(scope) end
+local function Sample(ui)
+    for _, holder in ipairs({ ui.companionHost:GetChildren() }) do
+        if holder.buttons and holder:IsVisible() then return assert(holder.buttons[1]) end
+    end
+    error("missing visible companion sample for " .. ui.scope)
+end
+local companionTabs = { "pets" }
+if core.Client.SupportsUnit("boss1") then companionTabs[#companionTabs+1] = "friendlyBoss"
+else assert(not ui:SetScope("friendlyBoss")) end
+for _, tab in ipairs(companionTabs) do
+    for _, owner in ipairs(scopes) do
+        if owner ~= "priority" then
+            Scope(owner)
+            assert(not ui.partByKey["Pet frames"] and not ui.partByKey["Allied boss frames"])
+            assert(ui:SetScope(tab))
+            assert(ui:SelectPart(owner))
+            local part = assert(ui.partByKey[owner])
+            assert(ui.mod.adapter.AppliesTo(part, tab) == part.label)
+            assert(ui.scope == tab and M.GroupEditor.CurrentScope() == owner and ui.inspectedKey == owner)
+            assert(ui.companionHost:IsVisible() and not ui.groupBox:IsVisible() and (not ui.priorityTools or not ui.priorityTools:IsVisible()))
+            assert(Sample(ui):GetWidth() == db["gf_" .. owner][tab .. "Width"], "preview used another owner's size")
+            assert(ui.basicButton:IsVisible() and ui.allButton:IsVisible())
+            local expected = tab == "pets" and 5 or 4
+            local basics = 0
+            for _, e in ipairs(ui.entries) do
+                if e.setting then
+                    assert(e.setting.basicRank and e.setting.groupOwner == owner and e.setting ~= part.presence)
+                    assert(not ui.unitEditorWidgets[e.setting.key]._msuf2EditorTool, "missing native control")
+                    basics = basics + 1
+                end
+            end
+            assert(basics == expected, "unrelated companion Basics")
+            local old = tab == "pets" and "Pet frames" or "Allied boss frames"
+            assert(M.GroupEditor.Open(owner, old) == ui and ui.scope == tab and ui.inspectedKey == owner)
+            assert(M.GroupEditor.ResolveCompanion(owner, "gf_layout", { sectionId = part.presence.section }) == tab)
+            Scope("party")
+            assert(M.EditorPilot.RevealResult("gf_layout", { sectionId = part.presence.section, editorScope = owner }))
+            assert(ui.scope == tab and ui.inspectedKey == owner, "section-only search opened a different owner")
+        end
+    end
+end
+assert(fields.Equal(db, before), "browsing groups changed the imported profile")
+assert(#pins == 2 and pins[1].name == "Alpha-Realm")
+if client ~= "Mainline" then assert(not ui:SetScope("mythicraid"), "unavailable Mythic scope") end
+
+local function Width(scope)
+    local part = assert(ui.partByKey["Member frame"])
+    for _, row in ipairs(part.settings) do
+        if row.savedKey == "gf_" .. scope .. ".width" then
+            assert(ui:Reveal(scope, part.key, row))
+            local slider = assert(ui.unitEditorWidgets[row.key])
+            assert(slider:IsVisible() and slider._msuf2CommandAction.kind == "slider")
+            return slider
+        end
+    end
+    error("missing width " .. scope)
+end
+local previous, previousScope
+for _, scope in ipairs(scopes) do
+    Scope(scope)
+    local master = assert(ui.partByKey["Whole group"].presence)
+    assert(ui:Reveal(scope, "Whole group", master))
+    local enabled = ui.mod.adapter.Presence(ui.partByKey["Whole group"], scope)
+    -- Native group layout and its dependent controls use the real group's enabled state.
+    if scope ~= "priority" then
+        if enabled then assert(ui.mod.adapter.SetPresence(ui.partByKey["Whole group"], scope, false)) end
+        local auras = assert(ui.partByKey.Auras)
+        local value = ui.mod.adapter.Presence(auras, scope)
+        assert(not ui.mod.adapter.SetPresence(auras, scope, not value) and ui.mod.adapter.Presence(auras, scope) == value,
+            "disabled scope accepted an aura write " .. scope)
+        local switch = assert(ui.unitEditorWidgets[master.key])
+        Click(switch)
+        assert(db["gf_" .. scope].enabled == true)
+        local step = assert(M.historyUndo[#M.historyUndo])
+        assert(step.source == "group:" .. scope .. ":gf_layout:toggle:" .. step.label, "wrong Undo scope: " .. tostring(step.source))
+    elseif not enabled then assert(ui.mod.adapter.SetPresence(ui.partByKey["Whole group"], scope, true)) end
+    if scope ~= "priority" then
+        local conf = db["gf_" .. scope]
+        local part = assert(ui.partByKey.Opacity)
+        local function CheckOpacity(on)
+            local spec = core.GF.GetCompiledSpec(scope)
+            assert(spec.alpha.hpAlpha == (on and .67 or 1) and spec.group.hpBarAlpha == spec.alpha.hpAlpha, "group foreground " .. scope)
+            assert(spec.backgroundAlpha == (on and .42 or 1) and spec.health.background.a == spec.backgroundAlpha, "group background " .. scope)
+            assert(spec.alpha.oocFade == on and spec.alpha.fadeIn == on, "group out-of-combat or fade-in " .. scope)
+            assert(spec.group.healthFadeEnabled == on and spec.group.offlineFadeEnabled == on and spec.group.offlineAlpha == (on and .54 or 1))
+            assert(spec.group.rangeFadeEnabled and conf.offlineFadeEnabled and conf.oocFadeEnabled and conf.healthFadeEnabled)
+            assert(conf.hpBarAlpha == .67 and conf.hpBgAlpha == .42 and conf.oocFadeAlpha == .39 and conf.offlineAlpha == .54)
+        end
+        assert(conf.opacityEnabled == nil and ui.mod.adapter.Presence(part, scope))
+        CheckOpacity(true)
+        assert(M.EditorPilot.RevealResult("gf_layout", { controlId = part.presence.control, settingKey = part.presence.savedKey }))
+        local check = assert(ui.unitEditorWidgets[part.presence.key])
+        check:Click("LeftButton")
+        w:RunTimers()
+        assert(ui.inspectedKey == "Opacity" and conf.opacityEnabled == false)
+        assert(M.historyUndo[#M.historyUndo].source:find("group:" .. scope, 1, true))
+        CheckOpacity(false)
+        for _, entry in ipairs(ui.entries) do
+            if entry.setting and entry.setting.savedKey == "gf_" .. scope .. ".hpBarAlpha" then
+                local foreground = assert(ui.unitEditorWidgets[entry.setting.key])
+                assert(not foreground:IsEnabled(), "disabled group opacity accepted an edit")
+                World.FireScript(foreground, "OnValueChanged", .12)
+                assert(conf.hpBarAlpha == .67)
+            end
+        end
+        check:Click("LeftButton")
+        w:RunTimers()
+        assert(conf.opacityEnabled == true)
+        CheckOpacity(true)
+    end
+    if scope == "raid" then
+        local border = assert(ui.partByKey["Show power bar border"])
+        assert(ui:SelectPart(border.key))
+        assert(not ui.basicButton:IsShown() and not ui.allButton:IsShown(), "one-setting inspector still has modes")
+        assert(ui:Reveal(scope, border.key, border.presence))
+        local control = assert(ui.unitEditorWidgets[border.presence.key])
+        assert(control:IsVisible() and control._msuf2CommandAction.kind == "toggle", "Raid border toggle is missing")
+        local initial = db.gf_raid.powerBarBorderEnabled == true
+        Click(control)
+        assert((db.gf_raid.powerBarBorderEnabled == true) ~= initial, "Raid border did not write its own setting")
+        Click(control)
+        assert((db.gf_raid.powerBarBorderEnabled == true) == initial)
+    end
+    for _, key in ipairs(scope == "priority" and {} or { "Name", "Health text", "Power text", "Auras", "Buffs", "Debuffs", "Externals",
+        "Corner indicators", "Raid Marker", "Target Highlight", "Group Number" }) do
+        local part = assert(ui.partByKey[key], key)
+        local state = ui.mod.adapter.Presence(part, scope)
+        assert(type(state) == "boolean" and ui.mod.adapter.SetPresence(part, scope, not state), key)
+        assert(ui.mod.adapter.Presence(part, scope) ~= state and ui.mod.adapter.SetPresence(part, scope, state))
+        if key == "Power text" then
+            assert(db["gf_" .. scope].showPower == state and db["gf_" .. scope].showPowerText == state, "old/new power text keys diverged")
+        end
+    end
+    if scope ~= "priority" then
+        local count = 0
+        local conf = db["gf_" .. scope]
+        for _, fill in ipairs({ "smooth", "chunked" }) do
+            local field = fill == "smooth" and "powerSmoothFill" or "powerChunkedFill"
+            local key = "gf_" .. scope .. "." .. field
+            local native = "menu2.gf_layout.group.field." .. field:lower()
+            assert(M.EditorPilot.RevealResult("gf_layout", { controlId = native, settingKey = key }))
+            assert(M.EditorPilot.RevealResult("opt_bars", { controlId = "menu2.opt.bars.global.power." .. fill .. ".fill", settingKey = key }))
+            local control = assert(ui.unitEditorWidgets[native])
+            assert(control:IsEnabled() and control:IsVisible())
+            if control._msuf2CommandAction.get() then Click(control) end
+            Click(control)
+            assert(conf[field] == true and not conf[fill == "smooth" and "powerChunkedFill" or "powerSmoothFill"])
+        end
+        assert(M.EditorPilot.RevealResult("opt_bars", { controlId = "menu2.opt.bars.global.gradient.health.strength",
+            settingKey = "gf_" .. scope .. ".gradientStrength" }))
+        for _, name in ipairs({ "Health", "Power" }) do
+            for _, row in ipairs(ui.partByKey[name].settings) do
+                if row.page == "opt_bars" and row.control:find("%.global%.gradient%.[^.]+%.direction%.") then
+                    assert(ui:Reveal(scope, name, row))
+                    local action = assert(ui.unitEditorWidgets[row.key])
+                    assert(action:IsVisible() and action:IsEnabled() and not action._msuf2EditorTool, row.control)
+                    local field = row.savedKey:match("^gf_[^.]+%.(.+)")
+                    local before, shared = conf[field] == true, db.general[field]
+                    Click(action)
+                    assert(conf[field] == not before and db.general[field] == shared, "gradient wrote wrong owner: " .. row.control)
+                    Click(action)
+                    assert(conf[field] == before)
+                    count = count + 1
+                end
+            end
+        end
+        assert(count == 8, "missing a scoped health or power gradient arrow")
+    end
+    local slider = Width(scope)
+    local value = db["gf_" .. scope].width
+    if previous then
+        World.FireScript(previous, "OnValueChanged", 193)
+        assert(db["gf_" .. previousScope].width ~= 193 and db["gf_" .. scope].width == value, "recycled slider wrote")
+    end
+    World.FireScript(slider, "OnValueChanged", value + 1)
+    assert(db["gf_" .. scope].width == value + 1, "wrong width destination " .. scope)
+    previous, previousScope = slider, scope
+end
+
+local pane = assert(ui.priorityTools)
+World.FireVisibilityScripts(pane)
+assert(pane:IsVisible() and pane.binding:IsVisible() and pane.pins.rows[1].name:GetText() == "Alpha-Realm")
+Click(pane.pins.rows[1].down)
+w:RunTimers()
+assert(pins[1].name == "Bravo-Realm" and pane.pins.rows[1].name:GetText() == "Bravo-Realm")
+assert(global.char.OtherCharacter.priorityFrames.pins[1].name == "Separate-Realm")
+Click(pane.binding)
+assert(pane.binding:GetText() == M.Tr("Press a key..."))
+Scope("party")
+assert(not pane:IsVisible())
+-- WoW dispatches a child's visibility scripts when its parent is hidden.
+World.FireScript(pane.binding, "OnHide")
+Scope("priority")
+assert(pane.binding:GetText() ~= M.Tr("Press a key..."), "hidden binding capture stayed active")
+Scope("party")
+local box = ui.groupBox
+box:SetSize(420, 540)
+World.FireScript(box, "OnSizeChanged", 420, 540)
+assert(box._msuf2LayersButton:IsVisible() and not box._hint:IsVisible() and not box._layers:IsVisible())
+Click(box._msuf2LayersButton)
+assert(box._layers:IsVisible() and box._msuf2SelectionBar:IsVisible() and box._previewRoleButton:IsVisible())
+assert(box._zoomBar:IsVisible() and box._previewAnimationButton:IsVisible() and box._msuf2ElementPicker:IsVisible())
+Click(box._msuf2LayersButton)
+assert(not box._layers:IsVisible())
+local offsets = box._msuf2SelectionBar
+assert(not offsets.editX._msuf2PrepareExactSearchTarget and not offsets.editY._msuf2PrepareExactSearchTarget,
+    "editor offsets must follow the selected handle on every tab")
+Scope("raid")
+assert(ui:SelectPart("Name", true))
+local selected = assert(box._selectedHandle, "missing raid name handle")
+assert(selected._cfgTextKind == "name")
+local partyX = db.gf_party.nameOffsetX
+local portraitX = db.gf_party.portraitOffsetX
+local targetX = (tonumber(db.gf_raid.nameOffsetX) or 0) + 7
+World.FireScript(offsets.editX, "OnEditFocusGained")
+offsets.editX:SetText(tostring(targetX))
+World.FireScript(offsets.editX, "OnEnterPressed")
+assert(db.gf_raid.nameOffsetX == targetX and db.gf_party.nameOffsetX == partyX and db.gf_party.portraitOffsetX == portraitX,
+    "editor X field changed a different owner or handle")
+Scope("party")
+assert(ui:SelectPart("Name", true))
+World.FireScript(offsets.editX, "OnEditFocusGained")
+offsets.editX:SetText(tostring(targetX + 15))
+Scope("raid")
+assert(ui:SelectPart("Name", true))
+World.FireScript(offsets.editX, "OnEditFocusLost")
+assert(db.gf_raid.nameOffsetX == targetX and db.gf_party.nameOffsetX == partyX, "pending Party X wrote into Raid")
+assert(tonumber(offsets.editX:GetText()) == targetX, "old edit still displayed on the new tab")
+Scope("party")
+local marker = assert(box._handles.status_roleIcon)
+assert(M.EditorPreview.Open(box, marker, "contract") and ui.inspectedKey == marker._statusSpec.text)
+if marker:IsVisible() and marker._msufPlaced ~= false then
+    assert(ui:SelectPart(marker._statusSpec.text, true) and box._selectedHandle == marker, "wrong marker in native preview")
+end
+-- Switch a second owner's feature directly from the list while Raid's controls are on screen.
+do
+    assert(db.gf_raid.petsEnabled and not db.gf_party.petsEnabled)
+    assert(ui:SetScope("pets") and ui:SelectPart("raid"))
+    ui.listScroll:SetVerticalScroll(0)
+    World.FireScript(ui.listScroll, "OnVerticalScroll", 0)
+    local function PartySwitch()
+        if ui.pinned:IsVisible() and ui.pinned.hit.part == ui.partByKey.party then return assert(ui.pinned.presence) end
+        for _, row in ipairs(ui.listRows) do
+            if row:IsVisible() and row.hit.part == ui.partByKey.party and not row.hit.setting then return assert(row.presence) end
+        end
+        error("Party pet switch missing from the sidebar")
+    end
+    local function PartyWidth()
+        for _, row in ipairs(ui.entries) do
+            if row.setting and row.setting.savedKey == "gf_party.petsWidth" then return assert(ui.unitEditorWidgets[row.setting.key]) end
+        end
+        error("Party pet width missing from Basics")
+    end
+    local raidWidth, partyWidth = db.gf_raid.petsWidth, db.gf_party.petsWidth
+    PartySwitch():Click("LeftButton")
+    assert(ui.inspectedKey == "party" and db.gf_party.petsEnabled and db.gf_raid.petsEnabled)
+    local slider = PartyWidth()
+    assert(slider:IsVisible() and slider:IsEnabled(), "sidebar enable did not immediately unlock Party pet width")
+    World.FireScript(slider, "OnValueChanged", partyWidth + 3)
+    assert(db.gf_party.petsWidth == partyWidth + 3 and Sample(ui):GetWidth() == partyWidth + 3)
+    assert(db.gf_raid.petsWidth == raidWidth, "Party pet settings leaked into Raid")
+    PartySwitch():Click("LeftButton")
+    assert(not db.gf_party.petsEnabled and db.gf_raid.petsEnabled and not PartyWidth():IsEnabled(),
+        "sidebar disable did not immediately lock Party pet width")
+end
+for _, tab in ipairs(companionTabs) do
+    assert(ui:SetScope(tab))
+    local lastSlider, lastValue, lastOwner
+    for _, owner in ipairs(scopes) do
+        if owner ~= "priority" then
+            assert(ui:SelectPart(owner))
+            local part, conf = ui.partByKey[owner], db["gf_" .. owner]
+            assert(ui:Reveal(tab, owner, part.presence))
+            local check = assert(ui.unitEditorWidgets[part.presence.key])
+            local other = owner == "party" and db.gf_raid or db.gf_party
+            local otherEnabled, otherWidth = other[tab .. "Enabled"], other[tab .. "Width"]
+            if not conf[tab .. "Enabled"] then Click(check) end
+            assert(conf[tab .. "Enabled"] and other[tab .. "Enabled"] == otherEnabled)
+            if lastSlider then
+                World.FireScript(lastSlider, "OnValueChanged", 192)
+                assert(db["gf_" .. lastOwner][tab .. "Width"] == lastValue, "hidden companion owner accepted a write")
+            end
+            local field = tab .. "Width"
+            for _, row in ipairs(part.settings) do
+                if row.savedKey == "gf_" .. owner .. "." .. field then
+                    assert(M.GroupEditor.ResolveCompanion(owner, row.page, { controlId = row.control, settingKey = row.savedKey }) == tab)
+                    assert(M.EditorPilot.RevealResult(row.page, { controlId = row.control, settingKey = row.savedKey }))
+                    assert(ui.scope == tab and ui.inspectedKey == owner)
+                    local slider = assert(ui.unitEditorWidgets[row.key])
+                    local value = conf[field] + 1
+                    assert(slider:IsVisible() and slider:IsEnabled(), "unavailable native " .. row.savedKey .. " visible=" .. tostring(slider:IsVisible()))
+                    World.FireScript(slider, "OnValueChanged", value)
+                    w:RunTimers()
+                    assert(conf[field] == value and other[field] == otherWidth, "wrong companion write destination")
+                    assert(Sample(ui):GetWidth() == value, "sample did not follow edited companion")
+                    lastSlider, lastValue, lastOwner = slider, value, owner
+                    break
+                end
+            end
+            assert(lastOwner == owner)
+        end
+    end
+end
+-- Group appearance writes use the selected saved scope. A Priority overlay inherits every
+-- unset channel from its current layout, even when a group member shares its unit token.
+local function AppearanceField(scope, partKey, field)
+    assert(ui:SetScope(scope))
+    local part = assert(ui.partByKey[partKey])
+    for _, row in ipairs(part.settings) do
+        if row.savedKey == "gf_" .. scope .. "." .. field then
+            assert(M.EditorPilot.RevealResult(row.page, { controlId = row.control, settingKey = row.savedKey }))
+            local widget = assert(ui.unitEditorWidgets[row.key])
+            assert(ui.scope == scope and ui.inspectedKey == partKey and widget:IsVisible() and widget:IsEnabled(), row.savedKey)
+            assert(not widget._msuf2EditorTool, row.savedKey)
+            return widget._msuf2CommandAction
+        end
+    end
+    error(scope .. " missing appearance field " .. field)
+end
+do
+    local old = fields.CopySnapshot(db)
+    for _, scope in ipairs(scopes) do
+        assert(ui:SetScope(scope))
+        assert(ui:SelectPart("Textures") and ui:SelectPart("Frame Outline"))
+    end
+    assert(fields.Equal(db, old), "browsing appearance materialized an override")
+    local inherit = AppearanceField("priority", "Textures", "barTexture").get()
+    local priority = db.gf_priority
+    local fake, member = { _msufGFPriorityFrame = true }, {}
+    for _, scope in ipairs(scopes) do
+        if scope ~= "priority" then
+            local spec = core.GF.GetCompiledSpec(scope, fake, "player")
+            local ordinary = core.GF.GetCompiledSpec(scope, member, "player")
+            assert(spec.texture == ordinary.texture and spec.border.thickness == ordinary.border.thickness)
+            local other = scope == "party" and db.gf_raid or db.gf_party
+            local sibling = other.powerBarTexture
+            local media = AppearanceField(scope, "Textures", "powerBarTexture")
+            media.set("Blizzard")
+            w:RunTimers()
+            assert(db["gf_" .. scope].powerBarTexture == "Blizzard" and other.powerBarTexture == sibling)
+            spec = core.GF.GetCompiledSpec(scope, fake, "player")
+            assert(spec.power.texture == core.UF.Shared.ResolveStatusbarTextureKey("Blizzard", "wrong"))
+            media.set(inherit)
+            w:RunTimers()
+            assert(db["gf_" .. scope].powerBarTexture == nil)
+        end
+    end
+    AppearanceField("priority", "Textures", "barTexture").set("Blizzard")
+    local thickness = AppearanceField("priority", "Frame Outline", "barOutlineThickness")
+    thickness.set(3)
+    local positive = core.GF.GetCompiledSpec("party", fake, "player")
+    assert(not core.GF.GetCompiledSpec("party", member, "player").border.enabled)
+    assert(positive.border.enabled and positive.border.thickness == 3)
+    local painted = assert(ui.prioritySample:Refresh())
+    assert(painted._msufBorderRuntimeNormal, "positive Priority outline did not reach the rendered sample")
+    thickness.set(0)
+    assert(not core.GF.GetCompiledSpec("party", fake, "player").border.enabled)
+    AppearanceField("priority", "Frame Outline", "barOutlineClassColor").set("OFF")
+    AppearanceField("priority", "Frame Outline", "barOutlineColor").set(.2,.3,.4)
+    for _, scope in ipairs(scopes) do
+        if scope ~= "priority" then
+            local spec = core.GF.GetCompiledSpec(scope, fake, "player")
+            local base = core.GF.GetCompiledSpec(scope, member, "player")
+            assert(spec.border.thickness == 0 and not spec.border.classColor and spec.border.r == .2)
+            assert(spec.border.a == base.border.a and spec.border.layer == base.border.layer)
+            assert(spec.power.texture == base.power.texture and spec.backgroundTexture == base.backgroundTexture)
+            assert(spec.texture == core.UF.Shared.ResolveStatusbarTextureKey("Blizzard", "wrong"))
+            assert(spec.health.texture == spec.texture and base.texture ~= spec.texture)
+        end
+    end
+    local preview = assert(ui.prioritySample:Refresh())
+    assert(preview._msufGFSpec.border.thickness == 0 and preview._msufGFSpec.border.b == .4)
+    local swatch = assert(ui.actionButtons[1])
+    assert(swatch.action.label == "Reset color")
+    swatch:Click("LeftButton")
+    assert(priority.barOutlineColor == nil and priority.barOutlineThickness == 0 and priority.barOutlineClassColor == false)
+    local alpha = AppearanceField("priority", "Frame Outline", "barOutlineColorA")
+    alpha.set(0)
+    assert(priority.barOutlineColorA == 0 and ui.prioritySample:Refresh()._msufGFSpec.border.a == 0)
+    alpha.set(inherit)
+    assert(priority.barOutlineColorA == nil)
+    local width = AppearanceField("priority", "Frame Outline", "barOutlineThickness")
+    width.set(inherit)
+    assert(priority.barOutlineThickness == nil and priority.barTexture == "Blizzard")
+    assert(not core.GF.GetCompiledSpec("party", fake, "player").border.enabled)
+    assert(core.GF.GetCompiledSpec("raid", fake, "player").border.enabled)
+    assert(M.Undo())
+    w:RunTimers()
+    assert(w.env.MSUF_DB.gf_priority.barOutlineThickness == 0 and M.Redo())
+    w:RunTimers()
+    db = w.env.MSUF_DB
+    assert(db.gf_priority.barOutlineThickness == nil and db.gf_priority.barOutlineClassColor == false)
+end
+assert(not db.gf_pets and not db.gf_friendlyBoss)
+Scope("raid")
+local opacity = assert(ui.partByKey.Opacity)
+assert(ui:Reveal("raid", "Opacity", opacity.presence) and db.gf_raid.opacityEnabled == true)
+assert(ui.unitEditorWidgets[opacity.presence.key]):Click("LeftButton")
+assert(db.gf_raid.opacityEnabled == false and M.Undo())
+w:RunTimers()
+assert(w.env.MSUF_DB.gf_raid.opacityEnabled == true and M.Redo())
+w:RunTimers()
+db = w.env.MSUF_DB
+assert(db.gf_raid.opacityEnabled == false and db.gf_party.opacityEnabled == true)
+db.gf_party.opacityEnabled = nil
+assert(M.GroupPage.CopyGroupSettings("party", "raid", { health = true }) and db.gf_raid.opacityEnabled == nil)
+db.gf_raid.opacityEnabled = false
+assert(M.GroupPage.CopyGroupSettings("raid", "party", { health = true }) and db.gf_party.opacityEnabled == false)
+assert(M.SelectPage("home"))
+assert(not M.editorGroupScope, "group scope leaked after closing")
+assert(#w.world.reported == 0, table.concat(w.world.reported, "\n"))
+-- Use the real codec in isolated login graphs. Reload with fresh tables so source
+-- and destination cannot appear equal through shared references in the fixture.
+do
+    local corpus = assert(loadfile(root .. "/tools/profile_corpus_golden.lua"))()
+    local state = assert(loadfile(root .. "/tools/tests/profile_state_harness.lua"))()
+    local function Login(saved)
+        local fixture = corpus.NewWorld(root, client, "Portable-Realm")
+        corpus.Login(fixture, saved or {})
+        return fixture
+    end
+    local sender = Login()
+    local cfg = sender.env.MSUF_DB
+    cfg.gf_party.powerBarTexture, cfg.gf_raid.powerBarBgTexture = "Blizzard", "Solid"
+    cfg.gf_priority.barOutlineThickness, cfg.gf_priority.barOutlineClassColor, cfg.gf_priority.barOutlineColorA = 0, false, 0
+    cfg.gf_priority.barOutlineColor, cfg.gf_priority.powerBarTexture = { .2, .4, .6 }, "Blizzard"
+    local encoded = assert(sender.core.PublicGlobals.MSUF_ExportSelectionToString("groupframes"))
+    local receiver = Login()
+    assert(receiver.core.PublicGlobals.MSUF_ImportFromString(encoded))
+    receiver:FireEvent("PLAYER_LOGOUT")
+    local saved = { MSUF_GlobalDB=receiver.env.MSUF_GlobalDB, MSUF_DB=receiver.env.MSUF_DB }
+    local restored = Login(assert(loadstring("return " .. state.Literal(saved)))()).env.MSUF_DB
+    assert(restored.gf_party.powerBarTexture == "Blizzard" and restored.gf_raid.powerBarBgTexture == "Solid")
+    local data = restored.gf_priority
+    assert(data.barOutlineThickness == 0 and data.barOutlineColorA == 0 and data.barOutlineClassColor == false)
+    assert(data.powerBarTexture == "Blizzard" and data.barOutlineColor[3] == .6)
+    assert(data.barTexture == nil and data.barOutlineTexture == nil and data.barBackgroundTexture == nil)
+end
+dofile(root .. "/tools/tests/menu_editor_scope_palette_cases.lua")(World, w)
+print("Group editor settings, scoped palettes, native preview and character pins passed (" .. client .. ")")

@@ -111,6 +111,7 @@ local function AuraToolScopeState(scope)
     return scopeState
 end
 local function CurrentAuraWorkspaceTool(scope, lane)
+    if M.editorGroupAuraTool then return M.editorGroupAuraTool end
     local scopeState = AuraToolScopeState(scope)
     local tool = scopeState[lane]
     if not AuraWorkspaceToolAllowed(lane, tool) then
@@ -124,6 +125,7 @@ local function SetAuraWorkspaceTool(scope, lane, tool)
     AuraToolScopeState(scope)[lane] = AuraWorkspaceToolAllowed(lane, tool) and tool or "layout"
 end
 local function CurrentAuraWorkspaceLane(scope)
+    if M.editorGroupAuraLane then return M.editorGroupAuraLane end
     M.gfAuraLaneSelection = M.gfAuraLaneSelection or {}
     local lane = M.gfAuraLaneSelection[scope]
     if lane ~= "buff" and lane ~= "debuff" and lane ~= "externals" then
@@ -306,6 +308,7 @@ local function LaneBackendEnabled(scope, groupKey)
     if not root then return group.enabled ~= false end
     return root.enabled ~= false and group.enabled ~= false
 end
+GP.AuraLaneEnabled = LaneBackendEnabled
 -- These controls keep their live preview/release setters. The shared binder
 -- owns their typed declarations, native input, history and combat refusal.
 local function AuraWriteTargets(meta)
@@ -681,15 +684,13 @@ local function BuildGFAuras(ctx)
         end
     end)
     local b = W.PageBuilder(ctx)
-    ScopeSection(ctx, b)
-    M.GroupPreview.Add(ctx, b)
     M.BuildPageArea(ctx, b, nil, {
         id = "auras", selector = GroupAuraWorkspaceView, values = GroupAuraWorkspaceValues(),
         build = BuildGroupAuraArea, sectionUX = GROUP_AURA_SECTION_UX,
     })
-    local function RefreshPage() M.SelectPage(ctx.key) end
+    local function RefreshPage() M.RequestRefresh(ctx, "group-editor-tools") end
     if GP.BuildSpellIndicatorsSection then GP.BuildSpellIndicatorsSection(ctx, b, RefreshPage) end
     FinalizeScopePage(ctx, b)
 end
-M.RegisterPage("gf_auras", { title = "MSUF Group Auras", build = BuildGFAuras, version = 33,
+M.RegisterEditorSource("gf_auras", { title = "MSUF Group Auras", build = BuildGFAuras, version = 33,
     variantKey = GroupAuraWorkspaceView, viewStateKeys = GROUP_AURA_VIEW_STATE })

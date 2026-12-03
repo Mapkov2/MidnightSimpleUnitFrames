@@ -127,6 +127,8 @@ local function SetPriorityOption(ctx, key, value, label)
     return changed
 end
 
+M.GroupFrameAppearance.SetPriorityOption = SetPriorityOption
+
 local function Feedback(text, kind, seconds)
     if type(M.ShowStatusFeedback) == "function" then M.ShowStatusFeedback(text, kind, seconds) end
 end
@@ -205,7 +207,7 @@ local function SetKeyCapture(button, on)
     if button.EnableMouseWheel then button:EnableMouseWheel(on) end
     if button.SetPropagateKeyboardInput then button:SetPropagateKeyboardInput(not on) end
 end
-local function BuildBindingCapture(ctx, parent, x, y, width)
+local function BuildBindingCapture(ctx, parent, x, y, width, compact)
     local heading = W.LabelAt(parent, "Hover hotkey", x, y, width, "GameFontNormalSmall", T.colors.accent)
     Schema.Custom(heading, {
         id = "menu2.gf_priority.binding.title", kind = "font", scope = "profile", applyDomain = "presentation", owner = heading })
@@ -218,7 +220,8 @@ local function BuildBindingCapture(ctx, parent, x, y, width)
 
     TextRow(ctx, parent, "menu2.gf_priority.bindingcapture.hint",
         "Hover an MSUF Party, Raid, or Priority frame and press this key to pin or unpin that player.",
-        x + min(250, width) + 14, y - 22, max(180, width - min(250, width) - 14), T.colors.muted, true)
+        compact and x or x + min(250, width) + 14, compact and y - 57 or y - 22,
+        compact and width or max(180, width - min(250, width) - 14), T.colors.muted, true)
 
     local listening = false
     -- CurrentKey runs on every page refresh (RefreshLabel): resolve the provider exactly once.
@@ -496,11 +499,12 @@ local function BuildPriorityOverview(ctx, b, snap)
 end
 
 -- One pooled row of the manual pin list: the labels, the Up / Down / Remove buttons and their declarations.
-local function BuildPinRow(ctx, pinsCard, pinsCardW, i)
+local function BuildPinRow(ctx, pinsCard, pinsCardW, i, compact)
     local row = T.Panel(pinsCard, nil, { 0.018, 0.032, 0.064, 0.78 }, T.colors.borderSoft)
-    row:SetPoint("TOPLEFT", pinsCard, "TOPLEFT", 16, -66 - ((i - 1) * 30))
-    row:SetPoint("TOPRIGHT", pinsCard, "TOPRIGHT", -16, -66 - ((i - 1) * 30))
-    row:SetHeight(26)
+    local y = -66 - (i - 1) * (compact and 46 or 30)
+    row:SetPoint("TOPLEFT", pinsCard, "TOPLEFT", 16, y)
+    row:SetPoint("TOPRIGHT", pinsCard, "TOPRIGHT", -16, y)
+    row:SetHeight(compact and 42 or 26)
     local labels = Schema.Build(ctx, row, {
         { "font", "menu2.gf_priority.pins.number." .. i, nil, { "GameFontNormalSmall", tostring(i), T.colors.dim }, scope = "profile" },
         { "font", "menu2.gf_priority.pins.name." .. i, nil, { "GameFontHighlightSmall", "", T.colors.text }, scope = "profile" },
@@ -508,18 +512,19 @@ local function BuildPinRow(ctx, pinsCard, pinsCardW, i)
     })
     local number, name, status = labels["menu2.gf_priority.pins.number." .. i],
         labels["menu2.gf_priority.pins.name." .. i], labels["menu2.gf_priority.pins.status." .. i]
-    number:SetPoint("LEFT", row, "LEFT", 8, 0)
+    number:SetPoint("LEFT", row, "LEFT", 8, compact and 9 or 0)
     number:SetWidth(22)
     name:SetPoint("LEFT", number, "RIGHT", 4, 0)
-    name:SetWidth(max(150, pinsCardW - 330))
+    name:SetWidth(max(150, pinsCardW - (compact and 100 or 330)))
     name:SetJustifyH("LEFT")
-    status:SetPoint("RIGHT", row, "RIGHT", -176, 0)
-    status:SetWidth(130)
-    status:SetJustifyH("RIGHT")
+    if compact then status:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 8, 6)
+    else status:SetPoint("RIGHT", row, "RIGHT", -176, 0) end
+    status:SetWidth(compact and pinsCardW - 226 or 130)
+    status:SetJustifyH(compact and "LEFT" or "RIGHT")
     local up = T.Button(row, "Up", 42, 20)
     local down = T.Button(row, "Down", 48, 20)
     local remove = T.Button(row, "Remove", 68, 20)
-    remove:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    remove:SetPoint("RIGHT", row, "RIGHT", -4, compact and -9 or 0)
     down:SetPoint("RIGHT", remove, "LEFT", -4, 0)
     up:SetPoint("RIGHT", down, "LEFT", -4, 0)
     CenterLabels(up, down, remove)
@@ -532,9 +537,10 @@ local function BuildPinRow(ctx, pinsCard, pinsCardW, i)
 end
 
 -- The "Manual pins" card: header, paging, empty note, the pooled rows and the clear-all button.
-local function BuildPinsCard(ctx, who, whoW)
-    local pinsCard = Schema.Build(ctx, who, { { "card", "menu2.gf_priority.prioritypage.pinsCard", nil, { "Manual pins", nil, 20, -232,
-        whoW - 40, 246 }, domain = "layout", scope = "profile" }, })["menu2.gf_priority.prioritypage.pinsCard"]
+local function BuildPinsCard(ctx, who, whoW, compact)
+    local y, height = compact and -118 or -232, compact and 302 or 246
+    local pinsCard = Schema.Build(ctx, who, { { "card", "menu2.gf_priority.prioritypage.pinsCard", nil, { "Manual pins", nil, 20, y,
+        whoW - 40, height }, domain = "layout", scope = "profile" }, })["menu2.gf_priority.prioritypage.pinsCard"]
     local pinsCardW = whoW - 40
     local pinsStatus = TextRow(ctx, pinsCard, "menu2.gf_priority.prioritypage.pinsStatus", "", 16, -42,
         pinsCardW - 260, T.colors.muted)
@@ -552,14 +558,14 @@ local function BuildPinsCard(ctx, who, whoW)
         "No manual pins yet. While grouped, hover an MSUF Party, Raid, or Priority frame, then press your hotkey.", 18, -104,
         pinsCardW - 36, T.colors.muted, true)
     local pinRows = {}
-    for i = 1, PIN_ROWS_PER_PAGE do pinRows[i] = BuildPinRow(ctx, pinsCard, pinsCardW, i) end
+    for i = 1, PIN_ROWS_PER_PAGE do pinRows[i] = BuildPinRow(ctx, pinsCard, pinsCardW, i, compact) end
 
     local clearPins = W.RoleButton(who, "Clear all", "danger", 92, 24)
-    clearPins:SetPoint("TOPLEFT", who, "TOPLEFT", 24, -500)
+    clearPins:SetPoint("TOPLEFT", who, "TOPLEFT", 24, y - height - 22)
     CenterLabels(clearPins)
     RegisterAction(clearPins, ctx, "pins.clear_all", "Clear all Priority Frame pins")
     TextRow(ctx, who, "menu2.gf_priority.prioritypage.hotkeyHint", "Use the hover hotkey above to add or remove players.",
-        124, -503, whoW - 164, T.colors.muted, true)
+        124, y - height - 25, whoW - 164, T.colors.muted, true)
     return { status = pinsStatus, prevPage = prevPage, nextPage = nextPage, pageText = pageText, emptyPins = emptyPins,
         rows = pinRows, clearPins = clearPins }
 end
@@ -727,17 +733,42 @@ local function RegisterPriorityListener(ctx)
     end
 end
 
+-- Priority has no group preview. Its centre column hosts the same binding capture, pooled character
+-- pin rows and Edit Mode action as its native page, with a visibility-scoped roster subscription.
+function GP.BuildEditorPriorityTools(pageCtx, parent)
+    local host = CreateFrame("Frame", nil, parent)
+    local width, height = 420, 522
+    host:SetSize(width, height)
+    host:SetPoint("TOP", parent, "TOP", 0, 0)
+    local ctx = setmetatable({ wrapper = host, refreshers = {} }, { __index = pageCtx })
+    local snap = { state = {}, pins = {} }
+    M.TrackRefresh(ctx, SnapshotRefresher(snap))
+    host.binding = BuildBindingCapture(ctx, host, 24, -15, width - 48, true)
+    host.pins = BuildPinsCard(ctx, host, width, true)
+    BindPriorityPins(ctx, host, snap, host.pins)
+    host.editMode = EditModeButton(ctx, host, "Open Edit Mode", 146, "BOTTOMLEFT", 24, 10,
+        "overview.open_edit_mode", "Open Priority Frames in Edit Mode")
+    function host:RefreshTools()
+        if not self:IsVisible() then return end
+        for _, fn in ipairs(ctx.refreshers) do fn() end
+    end
+    RegisterPriorityListener(ctx)
+    host:HookScript("OnShow", host.RefreshTools)
+    M.TrackRefresh(pageCtx, function() host:RefreshTools() end)
+    return host, width, height
+end
+
 local function BuildPriorityPage(ctx)
     local b = W.PageBuilder(ctx)
-    ScopeSection(ctx, b, { priorityMode = true })
     local snap = { state = {}, pins = {} }
     M.TrackRefresh(ctx, SnapshotRefresher(snap))
     BuildPriorityOverview(ctx, b, snap)
     BuildPriorityWho(ctx, b, snap)
     BuildPriorityPlacement(ctx, b)
+    M.GroupFrameAppearance.Build(ctx, b, true, SetPriorityOption)
     RegisterPriorityListener(ctx)
 
     if ctx and ctx.SetContentHeight then ctx:SetContentHeight(math.abs(b.y) + 42) end
 end
 
-M.RegisterPage("gf_priority", { title = "MSUF Priority Frames", build = BuildPriorityPage, version = 1 })
+M.RegisterEditorSource("gf_priority", { title = "MSUF Priority Frames", build = BuildPriorityPage, version = 1 })

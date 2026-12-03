@@ -842,6 +842,10 @@ local function ValueTabSlots(ctx, s, kind, tab, cfg)
             end
         } --[[schema setter: H4.GroupBars.10]] }
     Schema.Build(ctx, content, rows, ROW_OPTIONS, controls)
+    controls.hidePercent._msuf2EditorEnabled = function() return TextEnabled() and TextModeHasPercent(CurrentMode()) end
+    if controls.absorb then
+        controls.absorb._msuf2EditorEnabled = function() return TextEnabled() and M.UnitSectionsShared.HealthModeSupportsAbsorb(CurrentMode()) end
+    end
     function controls.RefreshPercentToggles(enabled)
         SetOptionEnabled(controls.hidePercent, enabled == true and TextModeHasPercent(CurrentMode()))
     end
@@ -1181,11 +1185,9 @@ M.GroupFrameLayoutSections.BuildRangeFade = BuildGFRangeFadeSection
 
 local function BuildGFBars(ctx)
     local b = W.PageBuilder(ctx)
-    ScopeSection(ctx, b)
-    M.GroupPreview.Add(ctx, b)
     BuildDispelOverlaySection(ctx, b)
     BuildGFDispelSymbolSection(ctx, b)
     BuildGFDebuffStripeSection(ctx, b)
     FinalizeScopePage(ctx, b)
 end
-M.RegisterPage("gf_bars", { title = "MSUF Group Dispel Overlay", build = BuildGFBars, version = 22 })
+M.RegisterEditorSource("gf_bars", { title = "MSUF Group Dispel Overlay", build = BuildGFBars, version = 22 })

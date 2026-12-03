@@ -62,9 +62,11 @@ end
 -- The header master stays outside the body and other disable gates still apply.
 local function BindAdditionalGate(ctx, section, key)
     local gateKey = "group-feature:" .. key
-    M.TrackCollapsibleRefresh(ctx, section, function()
+    local function RefreshFeature()
         M.ControlGates.Apply(section, gateKey, MSUF.GF.GetConf(GP.CurrentScope())[key])
-    end)
+    end
+    section.RefreshEditorFeature = RefreshFeature
+    M.TrackCollapsibleRefresh(ctx, section, RefreshFeature)
 end
 local SECTION_BY_ID = {}
 -- Shared shell of every master-switch section: the collapsible, its group scope and its master

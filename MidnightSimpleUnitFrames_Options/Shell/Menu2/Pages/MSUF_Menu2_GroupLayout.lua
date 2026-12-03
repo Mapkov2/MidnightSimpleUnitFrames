@@ -432,6 +432,7 @@ local function BuildGFTransparencySection(ctx, b)
     AddAlphaSlider(healthOpacityCard, transparencyCardW, { label = "Foreground", key = "hpBarAlpha", default = 1, y = -54 })
     AddAlphaSlider(healthOpacityCard, transparencyCardW, { label = "Background", key = "hpBgAlpha", default = 0.85, y = -112 })
     local opacityControls = Schema.Build(ctx, opacityOptionsCard, {
+        { "toggle", "opacityEnabled", true, { "Opacity", 16, -24, transparencyRightW - 32 }, domain = "visual", scope = "group" },
         { "toggle", "fadeInOnShow", false, { "Fade in when shown", 16, -154, transparencyRightW - 32 },
             domain = "visual", beforeBind = function(widget) AttachGroupFocus(widget, "bars") end, scope = "group" },
         { "toggle", "alphaExcludeTextPortrait", false, { "Keep text + portrait visible", 16, -62, transparencyRightW - 32 },
@@ -1106,8 +1107,6 @@ end
 
 local function BuildGFLayout(ctx)
     local b = W.PageBuilder(ctx)
-    ScopeSection(ctx, b)
-    M.GroupPreview.Add(ctx, b)
     local buildLazy = M.UnitPage and M.UnitPage.BuildSectionLazy
     local client = MSUF.Client
     for i = 1, #GROUP_LAYOUT_SECTION_SPECS do
@@ -1120,7 +1119,8 @@ local function BuildGFLayout(ctx)
         else spec.build(ctx, b) end
         end
     end
+    M.GroupFrameAppearance.Build(ctx, b, false)
     FinalizeScopePage(ctx, b)
 end
-M.RegisterPage("gf_layout", { title = "MSUF Group Layout", build = BuildGFLayout, version = 31,
+M.RegisterEditorSource("gf_layout", { title = "MSUF Group Layout", build = BuildGFLayout, version = 31,
     variantKey = CurrentScope, viewStateKeys = { gfScope = true } })

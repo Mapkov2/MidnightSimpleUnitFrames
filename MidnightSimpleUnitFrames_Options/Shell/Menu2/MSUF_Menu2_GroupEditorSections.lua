@@ -1,0 +1,145 @@
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local Sections = {}
+M.GroupEditorSections = Sections
+
+local companionKeys = { ["Pet frames"] = "pets", ["Allied boss frames"] = "friendlyBoss" }
+Sections.CompanionKeys = companionKeys
+Sections.Titles = { pets = "Pet Frames", friendlyBoss = "Friendly Boss Frames" }
+local owners = {}
+for _, entry in ipairs(M.GroupSpecs.SCOPE_VALUES) do owners[entry.value] = entry.text end
+local companions = { pets = {}, friendlyBoss = {} }
+
+function Sections.TakeCompanion(part, owner)
+    local tab = companionKeys[part.key]
+    if not tab then return end
+    part.key, part.owner, part.companion = owner, owner, tab
+    part.label, part.category = owners[owner], ""
+    for _, row in ipairs(part.settings) do row.groupOwner = owner end
+    companions[tab][owner] = part
+    return true
+end
+
+function Sections.Companions(tab, build)
+    local parts = {}
+    for _, scope in ipairs(M.GroupSpecs.SCOPE_VALUES) do
+        if not companions[tab][scope.value] then build(scope.value) end
+        local part = companions[tab][scope.value]
+        if part then parts[#parts+1] = part end
+    end
+    return parts
+end
+
+function Sections.Resolve(owner, page, exact, build)
+    if page ~= "gf_layout" or not owners[owner] or not exact then return end
+    build(owner)
+    for tab, groups in pairs(companions) do
+        local part = groups[owner]
+        if part then
+            for _, row in ipairs(part.settings) do
+                if row.page == page and (not exact.controlId or exact.controlId == row.control)
+                    and (not exact.settingKey or exact.settingKey == row.savedKey)
+                    and (not exact.sectionId or exact.sectionId == row.section)
+                    and (exact.controlId or exact.settingKey or exact.sectionId) then return tab end
+            end
+        end
+    end
+end
+
+local visibility = { showSolo=true, showPlayer=true, showPartyInRaid=true, hideInClientScene=true, hideInHousing=true,
+    hideMythicGroupsFiveToEight=true, hideOfflineDelay=true, hideOfflineInCombat=true, hideOfflineEnabled=true }
+function Sections.Destination(scope, key, field, row)
+    if row.section == "bars_outline" then return "Frame Outline" end
+    if (row.control == "menu2.opt.bars.global.textures.foreground" or row.control == "menu2.opt.bars.global.textures.background") then return "Textures" end
+    if scope == "priority" then return row.section == "who_appears" and "Whole group" or key end
+    if row.section == "transparency" or field == "oocFadeEnabled" or field == "offlineAlpha" or field == "offlineFadeEnabled" then return "Opacity" end
+    if visibility[field] then return "Visibility" end
+    if field == "width" or field == "height" then return "Member frame" end
+    if field == "spacing" then return "Whole group" end
+    if row.section == "sorting" or row.section == "scaling" then return row.section == "sorting" and "Sorting" or "Scaling" end
+    if row.section == "anchoring" or field == "anchorPoint" or field == "anchorToFrame" then return "Anchor" end
+    if row.section == "fonts_global_font" or row.section == "fonts_text_style" then return "Text settings" end
+    if field == "textLeft" or field == "textCenter" or field == "textRight" or field == "textDelimiter"
+        or field == "textLayer" or field == "hpFullValueShort" or field == "healthTextDecimals" then return "Health text" end
+    if field == "powerFullValueShort" then return "Power text" end
+    if row.section == "name_bar" then return "Name bar" end
+    if key == "Highlights" and field:find("^portrait") then return "Portrait" end
+    if key == "Auras" and row.control:find(".auras.spell.style.",1,true) then return "Spell indicators" end
+    return key
+end
+
+local common = {
+    ["Whole group"] = "showPlayer showSolo growth unitsPerColumn spacing blizzardFallbackMode",
+    ["Member frame"] = "width height frameScaleMode frameScaleManual frameBarShape",
+    Visibility = "showPlayer showSolo showPartyInRaid hideOfflineEnabled hideInHousing",
+    Opacity = "hpBarAlpha oocFadeEnabled oocFadeAlpha offlineFadeEnabled offlineAlpha",
+    Anchor = "anchorToFrame anchorPoint",
+    Sorting = "sortMode sortByRole playerFirstInRole sortAlphabeticalWithinRole",
+    Scaling = "frameScaleMode frameScaleManual layoutTiersEnabled",
+    Health = "healthColorMode barTexture enableGradient healthLossStyle",
+    Power = "powerBarDetached powerHeight powerShowHealer powerShowTank powerShowDamager",
+    Name = "nameFontSize nameAnchor nameMaxChars nameColorMode hideNameOnDeadOffline",
+    ["Name bar"] = "nameBarHeight nameBarAlpha",
+    ["Health text"] = "textLeft hpTextLeftFontSize textCenter hpTextCenterFontSize textRight hpTextRightFontSize",
+    ["Power text"] = "powerTextLeft powerTextLeftFontSize powerTextCenter powerTextCenterFontSize powerTextRight powerTextRightFontSize",
+    ["Text settings"] = "fontKey fontOutline fontMonochrome textBackdrop",
+    Portrait = "portraitRender portraitPlacement portraitShape portraitSizeMode portraitSizeOverride",
+    Highlights = "aggroOutlineMode",
+    Textures = "barTexture barBackgroundTexture powerBarTexture powerBarBgTexture",
+    ["Frame Outline"] = "barOutlineThickness barOutlineTexture barOutlineColor barOutlineColorA barOutlineClassColor",
+    ["Dispel Symbol"] = "dispelSymbolTrigger dispelSymbolStyle dispelSymbolAnchor dispelSymbolMode",
+    ["Dispel Overlay"] = "dispelOverlayTrigger dispelOverlayMode dispelOverlayAlpha",
+    ["Healer mana bars"] = "healerManaWidth healerManaHeight healerManaShowValue healerManaTextSize",
+    ["Member targets"] = "targetsIncludePlayer targetsWidth targetsHeight targetsColumns",
+    ["Spell indicators"] = "selected_aura selected.enabled spell_ids size anchor",
+    ["Corner indicators"] = "ciSize ciSlotTL ciSlotTR ciSlotBL ciSlotBR",
+    ["Absorb (positive)"] = "absorbBarTexture absorbAnchorMode absorbBarOpacity",
+    ["Absorb (negative)"] = "healAbsorbBarTexture healAbsorbAnchorMode healAbsorbBarOpacity",
+    ["Heal Prediction"] = "healPredAllHealers healPredAnchorMode healPredictionBarOpacity",
+    Auras = "renderer dynamicScale",
+    Lane = "size max perRow anchor growth",
+    pets = "petsWidth petsHeight petsMaxCount petsColumns petsHoTsEnabled",
+    friendlyBoss = "friendlyBossHealerOnly friendlyBossWidth friendlyBossHeight friendlyBossColumns",
+    Priority = "maxFrames autoTanks growth unitsPerColumn spacing",
+}
+for key, list in pairs(common) do
+    local rank, values = 0, {}
+    for name in list:gmatch("%S+") do rank = rank + 1 values[name] = rank end
+    common[key] = values
+end
+local groupTitles = { shown = "Visibility", look = "Appearance", colors = "Colors", size = "Size", text = "Text", layer = "Layer" }
+local categories = {
+    ["Whole group"]="Frame", ["Member frame"]="Frame", Visibility="Frame", Anchor="Frame", Opacity="Frame", Sorting="Frame", Scaling="Frame",
+    Textures="Bars", ["Frame Outline"]="Bars", Power="Bars", Health="Bars",
+    ["Healer mana bars"]="Bars", ["Show power bar border"]="Bars", ["Range fade"]="Frame",
+    ["Absorb (positive)"]="Absorb and heal prediction", ["Absorb (negative)"]="Absorb and heal prediction", ["Heal Prediction"]="Absorb and heal prediction",
+    Name="Text", ["Name bar"]="Text", ["Health text"]="Text", ["Power text"]="Text", ["Text settings"]="Text",
+    Auras="Auras", Buffs="Auras", Debuffs="Auras", Externals="Auras", ["Spell indicators"]="Auras", ["Buff coverage"]="Auras",
+    Dispel="Auras", ["Dispel Overlay"]="Auras", ["Dispel Symbol"]="Auras", ["Debuff Stripe"]="Auras",
+    Highlights="Highlights", ["Member targets"]="Extra frames", ["Group Number"]="Status icons",
+}
+Sections.Order = { "Frame", "Bars", "Text", "Portrait", "Auras", "Absorb and heal prediction", "Status icons", "Highlights", "Extra frames" }
+function Sections.Prepare(part, scope)
+    part.sharedSection = true
+    if not part.companion then part.category = categories[part.key] or part.category or part.key end
+    local ranks = common[part.companion or part.lane and "Lane" or scope == "priority" and part.key == "Whole group" and "Priority" or part.key]
+    for _, s in ipairs(part.settings) do
+        if scope == "priority" and s.control:match("%.group%.pins%.") then s.editorTwin = true end
+        local field = s.savedKey:match("([^.]+)$")
+        local suffix = s.control:match("([^.]+%.[^.]+)$")
+        local key = s.control:match("([^.]+)$")
+        if s.status then
+            s.basicRank = key == "anchor" and 1 or key == "iconstyle" and 2 or nil
+        elseif ranks and not s.layer then
+            s.basicRank = ranks[field] or ranks[suffix] or ranks[key]
+            if field == "renderer" and not s.control:match("%.renderer$") then s.basicRank = nil end
+        end
+        local tool = part.lane and (s.prepareValue or ""):match("_([^_]+)$")
+        if s.textSlot then s.detailGroup = s.textSlot == "left" and "Left" or s.textSlot == "right" and "Right" or "Center"
+        elseif s.status and s.layer then s.detailGroup = "Layer"
+        elseif tool == "layout" then s.detailGroup = "Layout"
+        elseif tool == "filters" then s.detailGroup = "Filters"
+        elseif tool == "ordering" then s.detailGroup = "Ordering"
+        else s.detailGroup = groupTitles[s.group] or s.group end
+    end
+end

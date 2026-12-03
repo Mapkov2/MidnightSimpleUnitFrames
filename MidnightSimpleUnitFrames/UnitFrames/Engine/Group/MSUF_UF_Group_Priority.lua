@@ -612,9 +612,45 @@ function GF.RequestPriorityApply(_, reason)
   return RequestRefresh(reason or "menu")
 end
 
+local appearance = {
+  barTexture = "media", barBackgroundTexture = "media", powerBarTexture = "media", powerBarBgTexture = "media",
+  barOutlineTexture = "media", barOutlineThickness = 8, barOutlineLayer = 30, barOutlineStrata = "strata",
+  barOutlineClassColor = "boolean", barOutlineInside = "boolean", barOutlineColor = "color", barOutlineColorA = "alpha",
+}
+function GF.HasPriorityAppearance(conf)
+  for key in pairs(appearance) do if conf[key] ~= nil then return true end end
+  return false
+end
+
 function GF.SetPriorityOption(key, value)
   local conf = PriorityConf()
   if not conf then return false end
+  if appearance[key] then
+    local kind = appearance[key]
+    if value ~= nil then
+      if type(kind) == "number" then
+        if not tonumber(value) then return false end
+        value = math.max(0, math.min(kind, floor(tonumber(value) + .5)))
+      elseif kind == "boolean" then
+        if type(value) ~= "boolean" then return false end
+      elseif kind == "alpha" then
+        if type(value) ~= "number" or value < 0 or value > 1 then return false end
+      elseif kind == "strata" then
+        value = MSUF.UF.Shared.NormalizeFrameOutlineStrata(value)
+      elseif kind == "color" then
+        if type(value) ~= "table" or #value ~= 3 then return false end
+        for i = 1, 3 do
+          if type(value[i]) ~= "number" or value[i] < 0 or value[i] > 1 then return false end
+        end
+      elseif type(value) ~= "string" then return false end
+    end
+    if conf[key] == value then return true end
+    conf[key] = value
+    GF.priorityAppearanceRevision = (GF.priorityAppearanceRevision or 0) + 1
+    local base = GF.GetPriorityBaseKind() or "party"
+    GF.RefreshVisuals(base, GF.DIRTY_COLOR + GF.DIRTY_BORDER)
+    return true
+  end
   if key == "enabled" or key == "autoTanks" then
     value = value == true
   elseif key == "maxFrames" then

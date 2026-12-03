@@ -217,9 +217,8 @@ function Stage.BindDrag(st)
         end
         if openSettingsOnRelease then
             local selection = st.M.PreviewSelectionBar
-            if not (selection and selection.HasQuickControls and selection.HasQuickControls(box, handle)) then
-                st.OpenHandleSettings(handle)
-            end
+            local hasQuickControls = selection and selection.HasQuickControls and selection.HasQuickControls(box, handle)
+            st.OpenHandleSettings(handle, hasQuickControls)
         end
     end
     box._dragFrame:SetScript("OnMouseUp", function(_, button)

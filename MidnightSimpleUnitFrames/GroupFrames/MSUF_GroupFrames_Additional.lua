@@ -334,7 +334,7 @@ function GF.RenderAdditionalPreview(parent, kind, prefix, count, options)
     if not parent then return nil end
     local spec = GF.GetAdditionalPreviewSpec(kind, prefix, count, options)
     if not spec then return nil end
-    if InCombat() or not spec.enabled then
+    if InCombat() or not spec.enabled and not (options and options.showDisabled) then
         GF.HideAdditionalPreview(parent, prefix)
         return nil, spec
     end

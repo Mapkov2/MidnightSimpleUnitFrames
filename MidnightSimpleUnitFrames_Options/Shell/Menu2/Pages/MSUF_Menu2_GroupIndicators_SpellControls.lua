@@ -825,6 +825,42 @@ local function CurrentCornerField()
     local slot = CurrentCISlot()
     return "ciSlot" .. slot, CI_SLOT_DEFAULTS[slot] or "none"
 end
+local function AttachCornerColor(customColor, cornerEditorCard)
+    function customColor:_msuf2CaptureColorState()
+        local scope, slot = CurrentScope(), CurrentCISlot()
+        local conf, key = GP.Conf(scope), "ciCustom" .. slot
+        local record = rawget(conf, key)
+        local state = { scope = scope, conf = conf, key = key, record = record }
+        if type(record) == "table" then state.r, state.g, state.b = rawget(record, "r"), rawget(record, "g"), rawget(record, "b") end
+        return state
+    end
+    customColor._msuf2ColorContextKey = CurrentCISlot
+    function customColor:_msuf2RestoreColorState(state)
+        if GP.Conf(state.scope) ~= state.conf then return end
+        local record = state.record
+        if type(record) == "table" then record.r, record.g, record.b = state.r, state.g, state.b end
+        state.conf[state.key] = record
+        QueueGF(state.scope, "visual")
+        self:SetRGB(self._msuf2CommandAction.get())
+    end
+    if W.AttachContextColorShortcut then
+        return W.AttachContextColorShortcut(cornerEditorCard, {
+            title = "Corner Indicator Color",
+            getTargets = function()
+                local slot = CurrentCISlot()
+                local category = Val(CurrentScope(), "ciSlot" .. slot, CI_SLOT_DEFAULTS[slot] or "none")
+                if category == "custom" then return { customColor } end
+                if category == "aggro" and type(M.ResolveContextColorReferences) == "function" then
+                    return M.ResolveContextColorReferences({ "group.aggro" }, {})
+                end
+                return {}
+            end,
+            note = "Uses the selected slot's Custom Spell color or the shared Corner Aggro color.",
+            historySource = "menu:group-corner-indicator-color",
+        })
+    end
+end
+
 local function BuildCornerIndicatorsSection(ctx, b, RefreshPage)
     local corners = b:CollapsibleSection("ci", "Corner Indicators", 674, false)
     local leftX, leftW, rightX, rightW = Schema.Columns(corners, ctx.width, 30, 28, 0.46, 240, 360, 260, 440)
@@ -913,27 +949,11 @@ local function BuildCornerIndicatorsSection(ctx, b, RefreshPage)
             { rightX, -404 - CORNER_MISSING_NOTE_GAP, rightW, "LEFT" } },
     }, customRows).filter
     local customColor = Schema.Build(ctx, corners, {
-        { "color", "color", { 0.40, 1.00, 0.40 }, { "Custom Color" }, { rightX, -458 - CORNER_MISSING_NOTE_GAP, rightW },
+        { "color", "color", { 0.40, 1.00, 0.40 }, { "Custom spell color" }, { rightX, -458 - CORNER_MISSING_NOTE_GAP, rightW },
             channels = { "r", "g", "b" }, flagsBefore = {
                 _msuf2ColorLabel = "Custom spell color", _msuf2ContextColorCardOverride = cornerEditorCard } },
     }, customRows).color
-    local cornerColorShortcut
-    if W.AttachContextColorShortcut then
-        cornerColorShortcut = W.AttachContextColorShortcut(cornerEditorCard, {
-            title = "Corner Indicator Color",
-            getTargets = function()
-                local slot = CurrentCISlot()
-                local category = Val(CurrentScope(), "ciSlot" .. slot, CI_SLOT_DEFAULTS[slot] or "none")
-                if category == "custom" then return { customColor } end
-                if category == "aggro" and type(M.ResolveContextColorReferences) == "function" then
-                    return M.ResolveContextColorReferences({ "group.aggro" }, {})
-                end
-                return {}
-            end,
-            note = "Uses the selected slot's Custom Spell color or the shared Corner Aggro color.",
-            historySource = "menu:group-corner-indicator-color",
-        })
-    end
+    local cornerColorShortcut = AttachCornerColor(customColor, cornerEditorCard)
     local customHelp = W.Text(corners, "Tip: HELPFUL|PLAYER and HARMFUL|PLAYER are the safest filters because WoW exposes your own spell IDs reliably.",
         rightX, -506 - CORNER_MISSING_NOTE_GAP, rightW, T.colors.dim)
     if customHelp.SetWordWrap then customHelp:SetWordWrap(true) end
@@ -971,19 +991,19 @@ local function BuildCornerIndicatorsSection(ctx, b, RefreshPage)
             customStatus:SetTextColor(T.colors.dim[1], T.colors.dim[2], T.colors.dim[3], 0.90)
         end
     end
+    corners.RefreshEditorFeature = RefreshCornerIndicatorState
+    customColor._msuf2RefreshEditorGate = RefreshCornerIndicatorState
     TrackSectionRefresh(ctx, corners, RefreshCornerIndicatorState)
 end
 
 local function BuildGFIndicators(ctx)
     local b = W.PageBuilder(ctx)
-    ScopeSection(ctx, b)
-    M.GroupPreview.Add(ctx, b)
-    local function RefreshPage() M.SelectPage(ctx.key) end
+    local function RefreshPage() M.RequestRefresh(ctx, "group-editor-tools") end
     BuildIndicatorsSection(ctx, b)
     StatusIcons.Build(ctx, b, RefreshPage)
     BuildCornerIndicatorsSection(ctx, b, RefreshPage)
     FinalizeScopePage(ctx, b)
 end
-M.RegisterPage("gf_indicators", { title = "MSUF Group Status & Indicators", build = BuildGFIndicators, version = 20 })
+M.RegisterEditorSource("gf_indicators", { title = "MSUF Group Status & Indicators", build = BuildGFIndicators, version = 20 })
 
 -- Explicit load-time exports for the following responsibility modules.

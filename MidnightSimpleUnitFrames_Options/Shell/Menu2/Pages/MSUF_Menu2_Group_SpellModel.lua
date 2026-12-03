@@ -122,6 +122,7 @@ local function IconStyleValues()
         "SHAPES", "Shapes", "DIAMONDS", "Diamonds", "SQUARES", "Squares")
 end
 local function CurrentGFStatusSpec()
+    if M.editorGroupStatus then return M.editorGroupStatus end
     if not M.gfStatusIconSelection then M.SetMenuStateValue("gfStatusIconSelection", "roleIcon") end
     for i = 1, #GF_STATUS_ICON_SPECS do
         local spec = GF_STATUS_ICON_SPECS[i]
@@ -313,7 +314,10 @@ local function CurrentSpellConfig(kind, create)
     local auraName = CurrentSpellAura(kind)
     if not (specKey and auraName and auraName ~= "") then return nil end
     local cfg = SpellIndicators(kind)
-    cfg.specs[specKey] = cfg.specs[specKey] or {}
+    if not cfg.specs[specKey] then
+        if not create then return nil, specKey, auraName end
+        cfg.specs[specKey] = {}
+    end
     if create and type(cfg.specs[specKey][auraName]) ~= "table" then
         -- Copy the SpecDefaults shape when materializing so the first write to
         -- a defaults-only spell keeps its square/bar/frame layout instead of

@@ -225,7 +225,9 @@ local function Num(kind, key, default)
     return tonumber(Val(kind, key, default)) or default or 0
 end
 local function CurrentScope()
-    local scope = M.gfScope or "party"
+    local listScope = M.activeKey == "aura_lists" and M.AuraLists and M.AuraLists.CurrentGroupScope and M.AuraLists.CurrentGroupScope()
+    local groupScope = M.activeKey == "gf_editor" and M.GroupEditor and M.GroupEditor.CurrentScope()
+    local scope = M.editorGroupScope or groupScope or listScope or M.gfScope or "party"
     return M.NormalizeGroupScope and M.NormalizeGroupScope(scope) or scope
 end
 local function ScopeLabel(kind)
@@ -390,7 +392,8 @@ local GF_COPY_CATEGORIES = {
             buffCoverageX buffCoverageY buffCoverageLayer]] },
     { key = "health", label = "Health & Bars", keys = WL [[gfBarMode healthColorMode healthCustomR healthCustomG
             healthCustomB gfDarkR gfDarkG gfDarkB gfUnifiedR gfUnifiedG gfUnifiedB barTextureOverride barTexture
-            barBackgroundTexture barBgTexture hpBarAlpha hpBgAlpha alphaExcludeTextPortrait alphaExcludePredictionBars
+            barBackgroundTexture barBgTexture powerBarTexture powerBarBgTexture opacityEnabled hpBarAlpha hpBgAlpha
+            alphaExcludeTextPortrait alphaExcludePredictionBars
             powerBarEnabled powerHeight showPower showPowerText powerTextLeft powerTextCenter powerTextRight
             powerTextLeftHidePercentSymbol powerTextCenterHidePercentSymbol powerTextRightHidePercentSymbol
             powerTextDelimiter powerFullValueShort powerFontSize powerOffsetX powerOffsetY powerTextLayer powerSmoothFill powerChunkedFill
@@ -634,6 +637,8 @@ local function CopyGroupSettings(srcKind, dstKind, scopes)
         CopyGroupBarsGatedValues(srcConf, dstConf)
     end
     if scopes.health then
+        dstConf.opacityEnabled = srcConf.opacityEnabled
+        dstConf.powerBarTexture, dstConf.powerBarBgTexture = srcConf.powerBarTexture, srcConf.powerBarBgTexture
         -- Texture ownership as GF.ResolveBarTexture reads it: an explicit flag travels as is,
         -- a texture the source shows through Custom settings becomes explicit, and no flag
         -- stays no flag, so the destination's Bars page switch keeps governing its textures.
@@ -711,7 +716,8 @@ local function AttachGroupSectionUX(ctx)
             "powerBarDetached powerBarBorderEnabled powerBarBorderThickness embedPowerBarIntoHealth", prefixes = "detachedPower" },
         range = { fields = "rangeFadeEnabled rangeFadeAlpha rangeFadeLayerMode offlineFadeEnabled offlineAlpha", summary = function(c) return c.rangeFadeEnabled
             and (Number((c.rangeFadeAlpha or 0.4) * 100) .. "%") or "" end },
-        transparency = { fields = "hpBarAlpha hpBgAlpha fadeInOnShow oocFadeEnabled oocFadeAlpha healthFadeEnabled healthFadeThreshold healthFadeAlpha " ..
+        transparency = {
+            fields = "opacityEnabled hpBarAlpha hpBgAlpha fadeInOnShow oocFadeEnabled oocFadeAlpha healthFadeEnabled healthFadeThreshold healthFadeAlpha " ..
             "alphaExcludeTextPortrait alphaExcludePredictionBars", summary = function(c) return Number((c.hpBarAlpha or 1) * 100) .. "%" end },
         dispel = { prefixes = "dispelOverlay" },
         dispelSymbol = { prefixes = "dispelSymbol" },
@@ -797,112 +803,6 @@ local OnOffBadge, BadgeNumber, OptionText = M.OnOffBadge, M.BadgeNumber, M.Optio
 local function CreateSectionNotice(sec, topY, buttonLabel, buttonWidth)
     return Shared.CreateSectionNotice(sec, topY, buttonLabel, buttonWidth, "_msuf2GroupFrameGateAlwaysEnabled")
 end
-local NAV_SUBPAGE_LABELS = M.navSubpageLabels or {}
-local GROUP_PAGE_TABS = {
-    { key = "gf_layout", label = NAV_SUBPAGE_LABELS.gf_layout or "Layout", width = 64 },
-    { key = "gf_bars", label = NAV_SUBPAGE_LABELS.gf_bars or "Dispel Overlay", width = 108 },
-    { key = "gf_indicators", label = NAV_SUBPAGE_LABELS.gf_indicators or "Status & Indicators", width = 138 },
-    { key = "gf_auras", label = NAV_SUBPAGE_LABELS.gf_auras or "Auras", width = 58 },
-    { key = "gf_priority", label = NAV_SUBPAGE_LABELS.gf_priority or "Priority", width = 72 },
-}
-
-
-local function RefreshScopeContext(ctx, previousScope)
-    if previousScope ~= M.gfScope and ctx.key == "gf_layout" then
-        M.RebuildPageKeepingScroll(ctx.key)
-    else
-        RefreshContext(ctx)
-    end
-end
-local function AttachStickyScopeHeader(ctx, builder, sec)
-    Shared.AttachStickyHeader(ctx, builder, sec)
-end
-local function PriorityScopeNote(ctx, builder, sec, layout)
-    local note = Schema.Build(ctx, sec, {
-        { "text", "note", nil, { "Profile-wide · follows the active Party, Raid, or Mythic Raid frame appearance",
-            16, layout.noteY, layout.pageW - 32, T.colors.muted },
-            meta = GroupControlMeta(ctx, "scope.priority_note"), scope = "group", domain = "layout" },
-    }).note
-    if note and note.SetJustifyH then note:SetJustifyH("LEFT") end
-    AttachStickyScopeHeader(ctx, builder, sec)
-end
--- Measures the Page bar and the scope bar; the panel height, the note row and both bars derive from it.
-local function ScopeHeaderLayout(builder, priorityMode)
-    local pageW = tonumber(builder.width) or 720
-    local pageValues = {}
-    for i = 1, #GROUP_PAGE_TABS do
-        local tab = GROUP_PAGE_TABS[i]
-        pageValues[i] = { value = tab.key, text = tab.label, width = tonumber(tab.width) or 72 }
-    end
-    local pageOpts = {
-        values = pageValues,
-        width = pageW,
-        maxRight = priorityMode and (pageW - 16) or (pageW - 112),
-        label = "Page:",
-        labelWidth = 64,
-        centerY = priorityMode and -24 or -28,
-    }
-    local pageMetrics = W.MeasureScopeOverrideBar and W.MeasureScopeOverrideBar(pageValues, pageOpts)
-    local pageBottomY = (pageMetrics and pageMetrics.bottomY) or -40
-    local scopeCenterY = min(-60, pageBottomY - 20)
-    local scopeValues = {}
-    if not priorityMode then
-        for i = 1, #SCOPE_VALUES do
-            local info = SCOPE_VALUES[i]
-            scopeValues[i] = {
-                value = info.value,
-                text = ScopeShortKey(info.value),
-                width = (info.value == "mythicraid") and 86 or 64,
-            }
-        end
-    end
-    local scopeMetrics = not priorityMode and W.MeasureScopeOverrideBar and W.MeasureScopeOverrideBar(scopeValues, {
-        width = pageW,
-        label = "",
-        labelWidth = 0,
-        startX = 16,
-        centerY = scopeCenterY,
-    })
-    local noteY = min(-50, pageBottomY - 10)
-    local scopeBottomY = (scopeMetrics and scopeMetrics.bottomY) or -72
-    return {
-        pageW = pageW, pageOpts = pageOpts, scopeValues = scopeValues, scopeCenterY = scopeCenterY, noteY = noteY,
-        height = priorityMode and max(70, math.abs(noteY) + 20) or max(92, math.abs(scopeBottomY) + 14),
-    }
-end
--- The status panel holding the Page bar, the scope bar and Copy To; it takes its slot in the page flow.
-local function NewScopePanel(ctx, builder, layout, priorityMode)
-    local sec = T.Panel(builder.parent, nil, T.colors.glassStatus or T.colors.header, T.colors.borderSoft)
-    T.ApplySurface(sec, "status")
-    sec:SetPoint("TOPLEFT", builder.parent, "TOPLEFT", builder.x, builder.y)
-    sec:SetSize(layout.pageW, layout.height)
-    sec._msuf2Width = layout.pageW
-    if W.RegisterGuidedRegion then
-        W.RegisterGuidedRegion(ctx, sec, priorityMode and "Priority Frames workspace" or "Party frame and Copy To", "group_scope")
-    end
-    builder.y = builder.y - layout.height - 8
-    if ctx.SetContentHeight then ctx:SetContentHeight(math.abs(builder.y) + 28) end
-    return sec
-end
-local function NewScopeSelector(ctx)
-    return function(kind)
-        if M.NormalizeGroupScope then kind = M.NormalizeGroupScope(kind) end
-        local previousScope = M.gfScope
-        M.SetMenuStateValue("gfScope", kind or "party")
-        if previousScope ~= M.gfScope and W.CloseTextQuickSettings then W.CloseTextQuickSettings() end
-        if previousScope ~= M.gfScope then ShowScopeFeedback() end
-        local gf = GF()
-        SetActivePreviewKind(M.gfScope)
-        RequestGFPagePreview()
-        if gf and type(gf.PreviewScopeChanged) == "function" then
-            gf.PreviewScopeChanged()
-        else
-            RefreshGFPreview()
-        end
-        RefreshScopeContext(ctx, previousScope)
-    end
-end
--- The Copy To popup; its target click copies the selected scope's settings to that scope, in one history step.
 local function NewScopeCopyPopup(ctx, copy)
     return Shared.MakeScopeCopyPopup(copy, {
         controlDomain = "group",
@@ -938,59 +838,6 @@ local function NewScopeCopyPopup(ctx, copy)
         end,
     })
 end
-local function ScopeSection(ctx, builder, opts)
-    opts = opts or {}
-    local priorityMode = opts.priorityMode == true
-    local layout = ScopeHeaderLayout(builder, priorityMode)
-    local sec = NewScopePanel(ctx, builder, layout, priorityMode)
-    local SelectScope = NewScopeSelector(ctx)
-    sec._msuf2GuidedSelectScope = SelectScope
-
-    local command = sec
-    local pageOpts = layout.pageOpts
-    pageOpts.getValue = function() return ctx and ctx.key end
-    pageOpts.setValue = function(pageKey) if pageKey and pageKey ~= ctx.key then M.SelectPage(pageKey) end end
-    Schema.Build(ctx, command, {
-        { "scopebar", "page", nil, { pageOpts }, scope = "group", domain = "navigation",
-            beforeBind = function(widget) RegisterGroupControl(widget, ctx, "navigation.section.selector", "Page", "segment", "ephemeral") end },
-    })
-
-    if priorityMode then
-        PriorityScopeNote(ctx, builder, sec, layout)
-        return sec
-    end
-
-    local copyPopup
-    local copy = Schema.Build(ctx, sec, {
-        { W.RoleButton and "roleButton" or "topButton", "copy", nil,
-            W.RoleButton and { "Copy To", "success", 86, 24 } or { "Copy To", 86, 24, {} },
-            anchor = { "TOPRIGHT", sec, "TOPRIGHT", -16, -16 },
-            action = function(self) if copyPopup then copyPopup.Show(self) end end,
-            meta = GroupControlMeta(ctx, "copy.open", "ephemeral"), scope = "group", domain = "copy" },
-    }).copy
-    local scopeBtns = {}
-    local scopeBar = Schema.Build(ctx, command, {
-        { "scopebar", "scope", nil, { { values = layout.scopeValues, width = layout.pageW, label = "", labelWidth = 0,
-            startX = 16, centerY = layout.scopeCenterY, getValue = CurrentScope, setValue = SelectScope } },
-            scope = "group", domain = "scope",
-            beforeBind = function(widget) RegisterGroupControl(widget, ctx, "scope.selector", "Editing", "segment", "ephemeral") end },
-    }).scope
-    for i = 1, #SCOPE_VALUES do scopeBtns[SCOPE_VALUES[i].value] = scopeBar and scopeBar.buttons and scopeBar.buttons[i] end
-    M.gfCopyScopes = (type(M.gfCopyScopes) == "table") and M.gfCopyScopes or NewGFCopyScopes()
-    copyPopup = Shared.MakeScopeCopyPopup and NewScopeCopyPopup(ctx, copy)
-    RegisterGroupControl(copy, ctx, "copy.open", "Copy To", "button", "ephemeral", { searchIndexed = true }) -- searchable opener
-    sec:SetScript("OnHide", function() if copyPopup then copyPopup.Hide() end end)
-    AttachStickyScopeHeader(ctx, builder, sec)
-    local function RefreshTop()
-        local current = CurrentScope()
-        for i = 1, #SCOPE_VALUES do
-            local info = SCOPE_VALUES[i]
-            if scopeBtns[info.value] and scopeBtns[info.value].SetActive then scopeBtns[info.value]:SetActive(current == info.value) end
-        end
-
-    end
-    M.TrackRefresh(ctx, RefreshTop)
-end
 local GroupPage = M.GroupPage or {}
 M.GroupPage = GroupPage
 M.Assign(GroupPage, {
@@ -1002,6 +849,7 @@ M.Assign(GroupPage, {
     SyncedVal = SyncedVal, SetSyncedValue = SetSyncedValue,
     RaidManagerMode = RaidManagerMode, SetRaidManagerMode = SetRaidManagerMode,
     GF_COPY_CATEGORIES = GF_COPY_CATEGORIES, NewGFCopyScopes = NewGFCopyScopes, CopyGroupSettings = CopyGroupSettings,
+    NewScopeCopyPopup = NewScopeCopyPopup,
     ResolveControlMeta = ResolveGroupControlMeta,
 })
 local function BindScopeToggle(ctx, widget, key, default, mode, semanticPath)
@@ -1142,7 +990,6 @@ M.Assign(GroupPage, {
     QueueGF = QueueGF,
     QueueGFDirtyMask = QueueGFDirtyMask,
     RefreshContext = RefreshContext,
-    ScopeSection = ScopeSection,
     BindScopeToggle = BindScopeToggle,
     BindExclusiveScopeToggle = BindExclusiveScopeToggle,
     BindScopeSlider = BindScopeSlider,

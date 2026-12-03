@@ -178,7 +178,7 @@ function Stage.LayoutMockFrame(st, env)
         self._additionalPreviewRoots = self._additionalPreviewRoots or {}
         Stage.RenderAdditionalSamples(st, additional, mock, previewScale)
         PixelLayoutRegion(mock, "SetBackdrop", Render.MockBackdrop(WHITE8X8))
-        local bgAlpha = conf.hpBgAlpha or 0.85
+        local bgAlpha = conf.opacityEnabled == false and 1 or conf.hpBgAlpha or 0.85
         if runtimeSpec and runtimeSpec.backgroundAlpha ~= nil then bgAlpha = runtimeSpec.backgroundAlpha end
         mock:SetBackdropColor(conf.bgR or 0.08, conf.bgG or 0.08, conf.bgB or 0.09,
             (runtimeHealth.backgroundFillMode == "missing"
