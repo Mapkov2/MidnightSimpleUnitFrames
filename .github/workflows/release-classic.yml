@@ -44,25 +44,26 @@ jobs:
           $release = & "./.github/scripts/resolve_classic_release_channel.ps1" -Tag $tag
           $version = $release.Version
 
-          # Stable and prerelease tags must point to the current production branch.
-          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+          # The 8.0 alpha has its own public release branch.
+          $branch = if ($tag -cmatch '^classic-v8\.0\.0-alpha[1-9][0-9]*$') { "8.0" } else { "main" }
+          git fetch --no-tags origin "+refs/heads/${branch}:refs/remotes/origin/$branch"
           if ($LASTEXITCODE -ne 0) {
-            throw "Could not fetch origin/main for release freshness validation."
+            throw "Could not fetch origin/$branch for release freshness validation."
           }
 
           $tagCommit = (git rev-list -n 1 "refs/tags/$tag" 2>$null)
           if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($tagCommit)) {
             throw "Could not resolve Classic release tag '$tag' to a commit."
           }
-          $mainCommit = (git rev-parse "refs/remotes/origin/main" 2>$null)
-          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($mainCommit)) {
-            throw "Could not resolve origin/main to a commit."
+          $branchCommit = (git rev-parse "refs/remotes/origin/$branch" 2>$null)
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($branchCommit)) {
+            throw "Could not resolve origin/$branch to a commit."
           }
 
           $tagCommit = $tagCommit.Trim()
-          $mainCommit = $mainCommit.Trim()
-          if ($tagCommit -ne $mainCommit) {
-            throw "Refusing Classic release tag '$tag' at $tagCommit; current origin/main is $mainCommit."
+          $branchCommit = $branchCommit.Trim()
+          if ($tagCommit -ne $branchCommit) {
+            throw "Refusing Classic release tag '$tag' at $tagCommit; current origin/$branch is $branchCommit."
           }
 
           $releaseName = $release.DisplayName
@@ -87,7 +88,7 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "release_name=$releaseName" >> $env:GITHUB_OUTPUT
           "release_type=$releaseType" >> $env:GITHUB_OUTPUT
-          Write-Host "Classic tag '$tag' is current at origin/main $mainCommit."
+          Write-Host "Classic tag '$tag' is current at origin/$branch $branchCommit."
 
       - name: Validate store publishing configuration
         shell: pwsh
@@ -144,6 +145,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Classic release package build failed."
           }
+
+      - name: Retain the 8.0 alpha ZIP for the GitHub prerelease
+        if: startsWith(github.ref_name, 'classic-v8.0.0-alpha')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: msuf-alpha-installable
+          path: dist/MSUF-*.zip
+          if-no-files-found: error
+          compression-level: 0
 
       - name: Upload Classic release to CurseForge
         id: curseforge
