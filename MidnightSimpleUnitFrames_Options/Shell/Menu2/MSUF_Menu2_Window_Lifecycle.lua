@@ -313,6 +313,10 @@ function M.Open(pageKey)
     if pageKey == nil then
         local guided = MSUF and MSUF.GuidedTour6
         if guided and type(guided.IsActive) == "function" and guided:IsActive() then
+            if M.ResumeGuidedTour() then
+                RaiseForeverPadCursor()
+                return true
+            end
             local current = type(M.GetGuidedTourCurrentPage) == "function" and M.GetGuidedTourCurrentPage() or nil
             pageKey = current or "guided_setup"
         else
@@ -322,7 +326,13 @@ function M.Open(pageKey)
             end
         end
     end
-    M.SelectPage(pageKey or M.sessionLastPage or "home")
+    local page = pageKey or M.sessionLastPage or "home"
+    local opened = M.OpenEditModeEditor and M.OpenEditModeEditor(page)
+    if not opened then
+        local focus = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
+        local exact = focus and not focus.consumed and focus.pageKey == page
+        if exact or not M.EditorPilot.Navigate(page) then M.SelectPage(page) end
+    end
     RaiseForeverPadCursor()
     return true
 end

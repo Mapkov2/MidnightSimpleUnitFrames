@@ -20,7 +20,6 @@ local IsQuickPlacement = Parts.IsQuickPlacement
 local EditModeStatus = Parts.EditModeStatus
 local EmphasizeControl = Parts.EmphasizeControl
 local EmphasizeSection = Parts.EmphasizeSection
-local ExpectedPage = Parts.ExpectedPage
 local FocusCurrentSection = Parts.FocusCurrentSection
 local FocusGuidedWidget = Parts.FocusGuidedWidget
 local Gfx = Parts.Gfx
@@ -459,12 +458,12 @@ function M.RefreshGuidedTourChrome(reason)
         Runtime.warning = nil
         Runtime.manualAway = nil
     end
-    local expected = ExpectedPage(stage)
     local position = CurrentPosition(stage)
     local touched = CurrentControlTouched(stage, position)
     local currentPage = M.activeKey
-    if currentPage and currentPage ~= expected then Runtime.manualAway = true end
-    local manualAway = Runtime.manualAway == true and currentPage ~= expected
+    local onStage = Parts.OnExpectedPage(stage, currentPage)
+    Runtime.manualAway = currentPage and not onStage or nil
+    local manualAway = Runtime.manualAway
     local warning = Runtime.warning
     if position.cursorNormalized and not profileMismatch and not manualAway then
         FocusCurrentSection(stage)
@@ -729,8 +728,7 @@ function M.GuidedTourOnPageSelected(pageKey)
     end
     EnsureGuidedTourChrome()
     local stage = CurrentStage()
-    local expected = ExpectedPage(stage)
-    if tostring(pageKey or "") ~= expected then
+    if not Parts.OnExpectedPage(stage, pageKey) then
         Runtime.manualAway = true
         Runtime.warning = nil
         ClearSectionEmphasis()

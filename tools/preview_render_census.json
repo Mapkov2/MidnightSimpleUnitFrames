@@ -358,7 +358,7 @@
         },
         {
           "file": "MSUF_Menu2_PageLifecycle.lua",
-          "source_sha256": "6b6f793973333bcc185c9f271886a56376504aa6709c06278bb4822663636b5a"
+          "source_sha256": "eb8e1bbd21b5f042613d1736835e7c9530124e224016f5008c3f784662a6c432"
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalFonts.lua",
@@ -375,7 +375,7 @@
         },
         {
           "file": "Pages/MSUF_Menu2_UnitSectionShared.lua",
-          "source_sha256": "87922cecbd75b7c8ecec699778e43af7ed83faee0e9f65382b063aa6ab1c2334"
+          "source_sha256": "423b46692651b44c8a91074e03845032bb5df10b021d60f6af17604d18c0c758"
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",

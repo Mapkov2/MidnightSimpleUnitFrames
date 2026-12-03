@@ -157,9 +157,54 @@ local function OpenGuidedEditModePopup(key, stage)
     return true
 end
 
+-- Saved tour cursors retain their original stage IDs across the editor upgrade.
+local editorParts = {
+    uf_player = "Whole frame", uf_player_auras = "Buffs", uf_player_name = "Name and texts",
+    uf_player_hp_text = "HP Text", uf_player_power_text = "Power Text", uf_player_portrait = "Portrait",
+    uf_player_power = "Power", uf_player_castbar = "Castbar", uf_player_status = "status:raidmarker",
+    unit_copy_open = "Whole frame", unit_copy_all = "Whole frame", unit_copy_apply = "Whole frame",
+    gf_layout = "Whole group", gf_party_name = "Name", gf_party_hp_text = "Health text",
+    gf_party_power_text = "Power text", gf_party_resource = "Power", gf_party_range = "Range fade",
+    gf_party_dispel = "Dispel Overlay", gf_party_stripe = "Debuff Stripe", gf_party_indicators = "Target Highlight",
+    gf_party_status = "Raid Marker", gf_party_corner_icons = "Corner indicators", gf_party_auras = "Buffs",
+    gf_spell_icons = "Spell indicators", group_copy_open = "Whole group", group_copy_all = "Whole group",
+    group_copy_apply = "Whole group", classpower = "Class resource", opt_bars = "Health",
+}
+local function EditorRoute(stage)
+    local part = editorParts[stage.id]
+    if not part then return end
+    if stage.area == "groupframes" then return "gf_editor", "party", part end
+    return "uf_editor", stage.id == "opt_bars" and "all frames" or "player", part
+end
+
+local function EditorUI(stage)
+    local page, scope, part = EditorRoute(stage)
+    local entry = page and M.activeKey == page and M.cache[page]
+    local ui = entry and entry.editorUI
+    if ui and ui.scope == scope and ui.inspectedKey == part then return ui end
+end
+
+function Parts.OpenEditorStage(stage)
+    local page, scope, part = EditorRoute(stage)
+    if not page then return end
+    if not (M.frame and M.frame:IsShown()) then M.Open(stage.pageKey) end
+    local editor = page == "gf_editor" and M.GroupEditor or M.EditorPilot
+    local ui = editor.Open(scope, part)
+    if not ui or not EditorUI(stage) then return false end
+    ui:SelectPart(part, true, nil, "basics")
+    if stage.ensureCopyPopup then
+        local api = ui.groupCopy or ui.copyPopup
+        local popup = api and api.GetPopup()
+        if not (popup and popup:IsVisible()) then ui.headerAction:Click("LeftButton") end
+    end
+    local selected = ui.partByKey[part]
+    if selected and selected.presence then M.EditorShellPanels.List.RevealPresence(ui, selected) end
+    return M.GuidedTourOnPageSelected(page)
+end
+
 local function ExpectedPage(stage)
     stage = stage or CurrentStage()
-    return stage.special and "guided_setup" or stage.pageKey
+    return stage.special and "guided_setup" or EditorRoute(stage) or stage.pageKey
 end
 
 local function SafeText(fontString)
@@ -207,6 +252,10 @@ local function AppendSection(sections, orders, section)
     if order == nil or orders[order] then return false end
     orders[order] = true
     return true
+end
+
+function Parts.OnExpectedPage(stage, key)
+    return key == ExpectedPage(stage) and (not editorParts[stage.id] or EditorUI(stage) ~= nil)
 end
 
 local function SortedSections(pageKey)
@@ -344,6 +393,13 @@ local function EnsureStageSurface(stage)
 end
 
 local function StageSections(stage)
+    if stage and editorParts[stage.id] then
+        local ui = EditorUI(stage)
+        if not ui then return {} end
+        local part = ui.partByKey[ui.inspectedKey]
+        return { { id = part.key, label = Tr(part.label or part.key), body = ui.body,
+            outer = ui.inspector, editor = ui, part = part } }
+    end
     EnsureStageSurface(stage)
     local sections = SortedSections(stage and stage.pageKey)
     if type(stage) ~= "table" then return sections end
@@ -423,6 +479,7 @@ local function ClearSectionEmphasis(pageKey)
 end
 
 local function EmphasizeSection(pageKey, current, currentControl)
+    if current and current.editor then return end
     local T = M.Theme
     local sections = SortedSections(pageKey)
     local signature = tostring(pageKey or "") .. "\031" .. tostring(current and current.id or "")
@@ -637,7 +694,40 @@ local function SectionControls(pageKey, section, sections, records, includeEphem
 end
 
 -- SectionControls with the control filters the stage declares.
+local function EditorControls(stage, section)
+    local ui, controls, seen = section.editor, {}, {}
+    local limit = EffectiveStageControlLimit(stage)
+    local function Add(widget, id, label, kind)
+        if not widget or not widget:IsVisible() or seen[widget] or seen[id] or (limit > 0 and #controls >= limit) then return end
+        seen[widget], seen[id] = true, true
+        controls[#controls + 1] = { id = id, label = Tr(label), kind = kind, widget = widget,
+            actionable = GuidedWidgetIsActionable(widget), classification = kind == "button" and "action" or "setting" }
+    end
+    if stage.ensureCopyPopup then
+        local api = ui.groupCopy or ui.copyPopup
+        local popup = api and api.GetPopup()
+        if popup and popup:IsVisible() then
+            local suffix = stage.id:match("_all$") and ".copy.categories.all"
+                or stage.ensureCopyPopup == "group" and ".copy.target.raid" or ".copy.run"
+            for _, button in ipairs({popup:GetChildren()}) do
+                local id = button._msuf2ControlSchema and button._msuf2ControlSchema.id
+                if id and id:sub(-#suffix) == suffix then Add(button, id, button._msuf2SearchText or stage.title, "button") end
+            end
+        end
+    elseif stage.id:match("_copy_open$") then
+        Add(ui.headerAction, stage.id, stage.title, "button")
+    else
+        local function AddRow(row)
+            if row then Add(ui.unitEditorWidgets and ui.unitEditorWidgets[row.key], row.control, row.label, row.kind) end
+        end
+        AddRow(section.part.presence)
+        for _, row in ipairs(section.part.settings) do AddRow(row) end
+    end
+    return controls
+end
+
 local function StageSectionControls(stage, section, sections, records)
+    if section.editor then return EditorControls(stage, section) end
     return SectionControls(stage.pageKey, section, sections, records, stage.includeEphemeralControls, stage.includeLockedControls,
         EffectiveStageControlLimit(stage), stage.controlPaths)
 end

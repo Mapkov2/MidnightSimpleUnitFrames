@@ -177,6 +177,11 @@ local function FocusGuidedWidget(widget, fallback, flash)
     local outer = widget or fallback
     local scroll = M.scrollFrame
     local child = M.scrollChild
+    local entry = M.cache[M.activeKey]
+    local ui = entry and entry.editorUI
+    if ui and IsWidgetInside(outer, ui.inspectorChild) then
+        scroll, child = ui.inspectorPanel, ui.inspectorChild
+    end
     Runtime.focusRequest = (tonumber(Runtime.focusRequest) or 0) + 1
     local request = Runtime.focusRequest
     local function OwnsFloatingGuidedSurface(frame)
@@ -294,6 +299,8 @@ local function SelectExpectedPage(stage)
     Runtime.manualAway = nil
     Runtime.warning = nil
     M.MarkMenuDataDirty("guided-stage")
+    local opened = Parts.OpenEditorStage(stage)
+    if opened ~= nil then return opened end
     if M.frame and type(M.frame.IsShown) == "function" and M.frame:IsShown() then
         -- Special stages share a page key, but declare separate bounded views.
         -- SelectPage restores that view's controls and click-target ownership.
