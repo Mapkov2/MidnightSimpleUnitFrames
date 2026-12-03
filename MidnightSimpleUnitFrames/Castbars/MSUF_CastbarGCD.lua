@@ -641,6 +641,7 @@ GCD.CreateSurface = function(parent, detached)
     return frame
 end
 GCD.LayoutSurface = LayoutDetached
+GCD.SetDetachedPosition = SetDetachedPosition
 GCD.PaintSample = function(frame, g)
     if not frame._msufDetachedGCD then
         Castbars.Visuals.RefreshCastbarFrame(frame, "player", g)

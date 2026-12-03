@@ -70,8 +70,8 @@ local function CheckLayout(name, draft)
         assert(general[prefix .. "SpellNamePosition"] == "CENTER" and general[prefix .. "SpellNameTruncate"] == spec.widthMode,
             name .. " changed the spell-name settings")
         CheckAnchor(assert(castbars.Frames[spec.unit]), spec, x, draft, name .. " live")
+        local preview = mw:OpenCastbarPreview()
         menu.SetCastbarPreviewUnit(spec.unit)
-        local preview = assert(menu._msuf2CastbarPreview)
         preview:Refresh()
         CheckAnchor(assert(preview.frame), spec, x, draft, name .. " preview")
     end

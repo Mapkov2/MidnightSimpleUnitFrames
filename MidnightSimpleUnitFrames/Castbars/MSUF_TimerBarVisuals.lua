@@ -118,6 +118,13 @@ function Bars.RefreshMenuPreview(state, id)
     Bars.ApplyStyle(state)
     state.frame:Show()
 end
+-- Reuse the live text anchor and truncation rules during a menu drag without
+-- applying a profile, refreshing live bars, or resetting the running sample.
+function Bars.RefreshMenuPreviewText(state)
+    local source = Castbars.Config.Source(false)
+    Castbars.Visuals.ApplyCastbarDetailLayout(state.frame, "player", TextSource(state, source and source.general or {}))
+    state.lastLabel, state.lastSecond = nil, nil
+end
 function Bars.Paint(state, now, preview)
     local frame = state.frame
     local fraction = preview and 0.65 or math.max(0, math.min(1, state.value / state.maximum))

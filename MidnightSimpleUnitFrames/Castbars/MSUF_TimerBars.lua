@@ -389,12 +389,28 @@ function Bars.SetColor(id, r, g, b)
     Apply()
     return true
 end
-function Bars.SavePosition(id, x, y)
+function Bars.SavePosition(id, x, y, preserveFraction)
     if MSUF.Util.InCombat() or not Number(x) or not Number(y) or not Bars.States[id] then return false end
     local cfg = Saved(id, true)
     if not cfg then return false end
-    cfg.x = math.max(-2000, math.min(2000, math.floor(x + 0.5)))
-    cfg.y = math.max(-1200, math.min(1200, math.floor(y + 0.5)))
+    -- Edit Mode snaps screen coordinates. The menu instead snaps the delta
+    -- from the saved coordinates so an older fractional baseline is retained.
+    if not preserveFraction then x, y = math.floor(x + 0.5), math.floor(y + 0.5) end
+    cfg.x = math.max(-2000, math.min(2000, x))
+    cfg.y = math.max(-1200, math.min(1200, y))
+    Apply()
+    return true
+end
+-- Moving an inherited label freezes its current Player anchor only on release.
+-- Commit both axes and the anchor together so the live timer gets one apply.
+function Bars.SaveTextPosition(id, part, position, x, y)
+    if MSUF.Util.InCombat() or not Bars.States[id] or (part ~= "label" and part ~= "time") then return false end
+    if not POSITIONS[position] or position == "" or not Number(x) or not Number(y) then return false end
+    local cfg = Saved(id, true)
+    if not cfg then return false end
+    cfg[part .. "Position"] = position
+    cfg[part .. "X"] = math.max(-300, math.min(300, x))
+    cfg[part .. "Y"] = math.max(-300, math.min(300, y))
     Apply()
     return true
 end

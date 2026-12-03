@@ -73,6 +73,18 @@ end
 local function PlayerFrameDisabled(unit)
     return unit == "player" and not ReadBool(unit, "enabled", true)
 end
+local function EditorCastbarNotice(unit)
+    if not CASTBAR_FIELDS[unit] then return end
+    local general = GetGeneral()
+    if unit == "player" and CastbarBackend.IsForceOff(unit, general) then return M.Tr(FORCE_OFF_WARNING), false end
+    local disabled = PlayerFrameDisabled(unit)
+    local backend = CastbarBackend.Resolve(unit, general, disabled)
+    if disabled or backend == "MSUF" then return end
+    if backend == "HIDE" then return M.Format("%s castbar is off. Turn it on to use the MSUF castbar.", UnitTopLabel(unit)), true end
+    return M.Format("%s castbar uses Blizzard. Select MSUF to adjust castbar layout and text behavior.", UnitTopLabel(unit)), true
+end
+M.UnitPage.EditorCastbarNotice = EditorCastbarNotice
+
 local function OrdinaryPlayerCastbarHidden()
     local general = GetGeneral()
     return not CastbarBackend.IsForceOff("player", general)
@@ -298,7 +310,8 @@ function CastbarSection.Binders(s)
     -- so this page never grows a second swatch for a key it already edits.
     local function BuildDetailControls(parent, list, rows)
         local options = Schema.UnitOptions()
-        options.beforeBind = function(widget)
+        options.beforeBind = function(widget, row)
+            if row.reason == "MSUF2_CASTBAR_ICON_BORDER_STYLE" then widget._msuf2RefreshEditorDependents = true end
             AddControl(list, widget)
             W.AttachUnitEditFocus(widget, unit, "castbar")
         end
@@ -433,6 +446,13 @@ function CastbarSection.Cards(s)
             historySource = "menu:unit-castbar-advanced-icon-border-color",
         })
     end
+    if ctx.entry and ctx.entry.editorSource then
+        sec._msuf2EditorCastbarShortcuts = {
+            general = generalCard._msuf2ContextColorShortcut, surface = providerCard._msuf2ContextColorShortcut,
+            icon = iconCard._msuf2ContextColorShortcut, spell = spellCard._msuf2ContextColorShortcut,
+            target = targetNameCard and targetNameCard._msuf2ContextColorShortcut, time = timeCard._msuf2ContextColorShortcut,
+        }
+    end
     s.ReadCastbarBackend, s.SetCastbarBackend = ReadCastbarBackend, SetCastbarBackend
     s.ReadCastbarProvider, s.SetCastbarProvider = ReadCastbarProvider, SetCastbarProvider
     s.SetCastbarEnabled, s.controlWLeft, s.controlWRight = SetCastbarEnabled, controlWLeft, controlWRight
@@ -480,6 +500,7 @@ function CastbarSection.General(s)
                     set = function(value) SetCastbarEnabled(value == true) end,
             },
         })
+        castbarNoticeButton._msuf2RefreshEditorDependents = true
         castbarNoticeButton:SetScript("OnClick", function()
             SetCastbarBackend("MSUF")
         end)
@@ -501,6 +522,7 @@ function CastbarSection.General(s)
                 W.AttachUnitEditFocus(widget, unit, "castbar")
             end,
         })
+        provider._msuf2RefreshEditorDependents = true
         BindExactCastbarTabTarget(provider, "general", "general." .. fields.backend)
         local notice, warningText = CreateSectionNotice(providerCard, -106)
         notice:SetHeight(52)
@@ -542,6 +564,7 @@ function CastbarSection.General(s)
         scope = unit, meta = SettingMeta(ctx, "castbar.width_mode", "general", CastbarWidthSourceKey()),
         beforeBind = s.PrepareControl, castbarControl = true,
     })
+    widthMode._msuf2RefreshEditorDependents = true
     if unit == "player" and MSUF.Client.Family == "Mainline" then
         local key = "castbarPlayerAnchorToUtility"
         local label = M.Format("%s · %s", M.Tr("Below"), M.Tr("Utility cooldown viewer"))
@@ -725,6 +748,7 @@ function CastbarSection.Advanced(s)
             W.AttachUnitEditFocus(widget, unit, "castbar")
         end,
     })
+    spellTextWidthMode._msuf2RefreshEditorDependents = true
     local spellTextManualWidth = ControlRow(ctx, textAdvancedCard, { "slider", "spellTextManualWidth", 0, { "Manual text width", 20, 500, 1,
         controlWLeft }, { 16, -106, controlWLeft },
         get = function() return ReadGeneralNumber(DetailKey("SpellNameMaxWidth"), 0) end,
@@ -800,13 +824,7 @@ local function BuildCastbar(ctx, builder, unit)
     local function MsufOn() return ReadCastbarBackend() == "MSUF" end
     local IsForceOff, forceOffNotice, RefreshForceOffHeader = s.IsForceOff, s.forceOffNotice, s.RefreshForceOffHeader
     -- Hover reason for the locked castbar controls: the section notice wording.
-    local function BackendReason()
-        if IsForceOff() then return M.Tr(FORCE_OFF_WARNING) end
-        local backend = ReadCastbarBackend()
-        if backend == "MSUF" then return nil end
-        if backend == "HIDE" then return M.Format("%s castbar is off. Turn it on to use the MSUF castbar.", UnitTopLabel(unit)) end
-        return M.Format("%s castbar uses Blizzard. Select MSUF to adjust castbar layout and text behavior.", UnitTopLabel(unit))
-    end
+    local function BackendReason() return EditorCastbarNotice(unit) end
     RefreshCastbarEnabled = RefreshCastbarEnabled(M.BindGateGroup(ctx, nil, {
         { enable = { enabled }, controls = castbarFeatureToggles, on = MsufOn, reason = BackendReason },
         { controls = allCastbarControls, on = MsufOn, reason = BackendReason },
@@ -822,18 +840,9 @@ local function BuildCastbar(ctx, builder, unit)
         also = function()
             local forceOff = IsForceOff()
             if forceOffNotice then forceOffNotice:SetShown(forceOff) end
-            local backend = ReadCastbarBackend()
-            if not forceOff and backend ~= "MSUF" and not PlayerFrameDisabled(unit) then
-                if backend == "HIDE" then
-                    castbarNotice:SetMessage(M.Format("%s castbar is off. Turn it on to use the MSUF castbar.", UnitTopLabel(unit)), "warning")
-                else
-                    castbarNotice:SetMessage(M.Format("%s castbar uses Blizzard. Select MSUF to adjust castbar layout and text behavior.",
-                        UnitTopLabel(unit)), "warning")
-                end
-                castbarNotice:Show()
-            else
-                castbarNotice:Hide()
-            end
+            local message, restore = EditorCastbarNotice(unit)
+            if restore then castbarNotice:SetMessage(message, "warning") end
+            castbarNotice:SetShown(restore == true)
             if RefreshForceOffHeader then RefreshForceOffHeader(forceOff) else SetSectionHeaderStatus(sec, nil) end
         end,
         track = function(c, r) return M.TrackCollapsibleRefresh(c, sec, r) end,

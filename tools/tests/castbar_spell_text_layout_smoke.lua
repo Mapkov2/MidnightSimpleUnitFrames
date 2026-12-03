@@ -68,28 +68,26 @@ for _, unit in ipairs({ "player", "target" }) do
     assert(textWidth > barWidth - 92, unit .. " hidden timer still consumes spell-name width")
 
     Paint(frame, "LEFT", "AUTO", 0)
-    assert(mw:Select("opt_castbar") ~= false)
+    local globalPreview = mw:OpenCastbarPreview()
     M.SetCastbarPreviewUnit(unit)
     M.SetCastbarPreviewType("normal")
-    local globalPreview = assert(M._msuf2CastbarPreview)
     globalPreview:Refresh()
     CheckAnchor(assert(globalPreview.frame), 0, unit .. " global Cast Bars preview")
 
     assert(mw:Select("uf_" .. unit) ~= false)
-    M.Refresh(M.cache["uf_" .. unit].ctx)
     mw:RunTimers()
-    local unitPreview
-    for _, box in ipairs(mw.world.widgets.frames) do
-        if box.key == unit and box._castScene and not box._castScene.retired then
-            unitPreview = box._castScene:Frame()
-            assert(box._castScene.opts.matchParent == core.Client.IsRetail, "cast preview ignored its layout slot")
-            local slot = box.mock.cast
-            local width, height = slot:GetWidth(), slot:GetHeight()
-            local pixel = core.Require("MSUF_GetPhysicalPixelSize", "castbar layout test")(slot)
-            assert(math.abs(width / pixel - math.floor(width / pixel + 0.5)) < 1e-6, "cast slot width is off grid")
-            assert(math.abs(height / pixel - math.floor(height / pixel + 0.5)) < 1e-6, "cast slot height is off grid")
-        end
-    end
+    local box = assert(M.cache.uf_editor.editorUI.unitBox)
+    assert(box.key == unit and box:IsVisible())
+    box.canvas:SetSize(400, 200)
+    core.UFPreview.Refresh(box, "CASTBAR_LAYOUT_TEST")
+    local scene = assert(box._castScene)
+    assert(not scene.retired and scene.opts.matchParent == core.Client.IsRetail, "cast preview ignored its layout slot")
+    local unitPreview = scene:Frame()
+    local slot = box.mock.cast
+    local width, height = slot:GetWidth(), slot:GetHeight()
+    local pixel = core.Require("MSUF_GetPhysicalPixelSize", "castbar layout test")(slot)
+    assert(math.abs(width / pixel - math.floor(width / pixel + 0.5)) < 1e-6, "cast slot width is off grid")
+    assert(math.abs(height / pixel - math.floor(height / pixel + 0.5)) < 1e-6, "cast slot height is off grid")
     CheckAnchor(assert(unitPreview, unit .. " preview missing"), 0, unit .. " unit preview")
     assert(g[prefix .. "TextOffsetX"] == 0 and g[prefix .. "SpellNamePosition"] == "CENTER",
         unit .. " preview rewrote profile settings")

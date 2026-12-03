@@ -17,55 +17,57 @@ local function UseClassicFrameScripts(world)
     end
 end
 local strictScripts = flavor == "Vanilla" or flavor == "TBC" or flavor == "Mists"
-local mw = World.Open(root, flavor, { page = "home", beforeCore = strictScripts and UseClassicFrameScripts })
+local mw = World.Open(root, flavor, { page = "home", clientScriptBindings = true, tocMetadata = true, beforeCore = function(world)
+    World.InstallNativeUnitInputs(world)
+    world.env.GetCurrentKeyBoardFocus = function() return nil end
+    world.env.ColorPickerFrame = world.env.CreateFrame("Frame", nil, world.env.UIParent)
+    world.env.ColorPickerFrame:Hide()
+    world.env.IsShiftKeyDown, world.env.IsControlKeyDown = function() return false end, function() return false end
+    if strictScripts then UseClassicFrameScripts(world) end
+end })
 assert(mw:Select("opt_castbar"), "opens Castbars from the menu")
 local core, M, env = mw.core, mw.M, mw.env
 local Bars = assert(core.TimerBars)
 assert(core.ProfileFields.GeneralKeyInKind("castbarTimers", "castbar"), "timer settings travel with castbar profiles")
 local g = env.MSUF_DB.general
-local preview = assert(M._msuf2CastbarPreview)
+local ui = assert(M.EditorPilot.Open("all frames", "timer:breath"))
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+local preview = assert(ui.castPreview)
+preview.timerCanvas:SetSize(570, 370)
 local function Select(id)
-    assert(M.SetCastbarPreviewUnit("timers"))
-    assert(preview.timerButtons[id], "timer preview offers " .. id):Click()
-    mw:RunTimers()
+    assert(preview:SelectExample("timer:" .. id))
     return assert(preview.timerSample)
 end
 assert(not Bars.GetEnabled(), "all live timer bars default off")
 local sample = Select("breath")
 assert(sample.frame:IsShown(), "independent preview works while the feature is disabled")
-assert(sample.frame:GetFrameStrata() == preview.castRow:GetFrameStrata(), "timer preview must render above the menu background")
+assert(sample.frame:GetFrameStrata() == preview.timerCanvas:GetFrameStrata(), "timer preview must render above the menu background")
 assert(sample.frame.backgroundBar:GetAlpha() == 1, "timer background uses the configured castbar alpha without preview dimming")
 assert(not sample.frame:IsMouseEnabled(), "menu sample cannot drag a live bar")
 assert(Bars.States.breath.frame == nil, "menu preview does not create the live timer")
-local function Find(setting)
-    local found
-    local function Walk(frame)
-        local command = frame._msuf2CommandAction
-        if command and command.settingKey == setting then found = frame end
-        for _, child in ipairs(frame.children or {}) do if child.parent == frame then Walk(child) end end
+local function Find(key)
+    local part = ui.partByKey["timer:breath"]
+    for _, row in ipairs(part.settings) do
+        if row.savedKey == key then
+            assert(ui:Reveal("all frames", part.key, row))
+            return assert(ui.unitEditorWidgets[row.key])
+        end
     end
-    Walk(assert(M.cache.opt_castbar).wrapper)
-    return assert(found, "missing timer setting: " .. setting)
+    error("missing editor setting: " .. key)
 end
-local section = assert(M.cache.opt_castbar.sections.timer_bars)
-local entry = assert(section._msuf2CollapsibleEntry)
-assert(not entry.open, "timer settings start collapsed")
-assert(entry.header._msuf2ControlSchema.action)(nil, "LeftButton")
-mw:RunTimers()
-assert(entry.open, "registered button action opens the timer settings")
-local enable = Find("general.castbarTimers.breath.enabled")
-enable:SetChecked(true)
-enable:Click()
+local part = assert(ui.partByKey["timer:breath"])
+assert(ui.mod.adapter.SetPresence(part, "all frames", true))
 assert(Bars.Get("breath", "enabled") and Bars.States.breath.frame, "real menu switch enables its timer")
 assert(Bars.States.breath.frame ~= sample.frame, "sample and live timer have separate state")
 local ownSize = Find("general.castbarTimers.breath.ownSize")
-ownSize:SetChecked(true)
-ownSize:Click()
+World.FireScript(ownSize, "OnClick", "LeftButton")
 Find("general.castbarTimers.breath.width")._msuf2CommandAction.set(333)
 Find("general.castbarTimers.breath.height")._msuf2CommandAction.set(28)
 assert(sample.frame:GetWidth() == 333 and sample.frame:GetHeight() == 28, "controls repaint the independent sample immediately")
 Find("general.castbarTimers.breath.height")._msuf2CommandAction.set(100)
-assert(sample.frame:GetHeight() * sample.frame:GetScale() <= preview.castRow:GetHeight(), "tall samples fit inside the preview")
+assert(sample.frame:GetHeight() * sample.frame:GetScale() <= preview.timerCanvas:GetHeight(), "tall samples fit inside the preview")
 Find("general.castbarTimers.breath.height")._msuf2CommandAction.set(28)
 sample = Select("breath")
 assert(sample.frame:GetWidth() == 333 and sample.frame:GetHeight() == 28, "menu sample uses the runtime geometry")
@@ -82,7 +84,7 @@ sample = Select("fatigue")
 assert(sample.frame.timeText:GetFont() == castbarFont, "a time font stays on its own timer")
 sample = Select("breath")
 assert(sample.frame.timeText:GetFont() == OWN_FONT, "the shared sample takes the selected timer's font back")
-timeFont._msuf2CommandAction.set("")
+Find("general.castbarTimers.breath.timeFont")._msuf2CommandAction.set("")
 assert(g.castbarTimers.breath.timeFont == nil, "following the castbar stores no font override")
 assert(sample.frame.timeText:GetFont() == castbarFont and Bars.States.breath.frame.timeText:GetFont() == castbarFont,
     "an empty choice follows the castbar font again")
@@ -93,7 +95,9 @@ local live = Bars.States.breath.frame
 local labelPoint, timePoint = Point(sample.frame.castText).point, Point(sample.frame.timeText).point
 local _, labelSize = sample.frame.castText:GetFont()
 assert(labelPoint == "LEFT" and timePoint == "RIGHT", "the sample starts on the castbar's text layout")
-Set("labelX", 12)
+-- An imported offset only takes effect when the user gives the label its own anchor.
+Bars.Set("breath", "labelX", 12)
+preview:Refresh()
 assert(Point(sample.frame.castText).point == "LEFT" and Point(sample.frame.castText).x == 2,
     "own label offsets wait for an own label position")
 Set("labelPosition", "CENTER")
@@ -101,7 +105,9 @@ assert(Point(sample.frame.castText).point == "CENTER" and Point(sample.frame.cas
     "the label moves to its own position and offset")
 assert(Point(live.castText).point == "CENTER" and Point(live.castText).x == 12, "the live bar follows the same label layout")
 Set("timePosition", "LEFT")
-Set("timeY", 4)
+local timeHandle = assert(M.TimerBarPreview.EditorHandle(preview, "general.castbarTimers.breath.timeY"))
+M.TimerBarPreview.FocusPlacement(timeHandle)
+for _ = 1, 4 do World.FireScript(preview.timerCanvas, "OnKeyDown", "UP") end
 assert(Point(sample.frame.timeText).point == "LEFT" and Point(sample.frame.timeText).y == 4, "the time text moves to its own position")
 Set("labelSize", 21)
 Set("timeSize", 9)
@@ -137,26 +143,12 @@ for _, id in ipairs(Bars.Order) do
         assert(sample.id == id and sample.frame.castText:GetText() == core.Translate(Bars.Labels[id]), "timer chooser displays its own sample")
     end
 end
-local tabs
-for _, child in ipairs(section.children) do
-    local schema = child._msuf2ControlSchema
-    if schema and schema.id == "menu2.opt.castbar.global.timers.selected" then tabs = child end
-end
-assert(tabs and not tabs._msuf2ControlSchema.action, "the tab container has no button action")
-assert(M.TimerBarPreview.Select("breath"))
-for _, button in ipairs(tabs.buttons) do
-    if button._msuf2Value == "fatigue" then button:Click() end
-end
-assert(tabs:GetValue() == "fatigue" and preview.timerKind == "fatigue", "the timer button selects its preview")
-assert(Bars.IsPreview(), "selecting a timer shows the enabled bars for positioning")
-Bars.SetPreview(false)
-assert(M.SetCastbarPreviewUnit("player"))
-mw:RunTimers()
-assert(not sample.frame:IsShown() and preview.scene:Frame():IsShown(), "normal castbar preview is restored")
-local live = Bars.States.breath.frame
+assert(Select("fatigue").id == "fatigue" and ui.inspectedKey == "timer:fatigue")
+assert(not Bars.IsPreview(), "editor selection stays inside the menu")
+assert(preview:SelectExample("Castbar"))
+assert(not sample.frame:IsVisible() and preview.frame:IsVisible(), "normal castbar preview is restored")
 assert(not live:IsShown(), "menu selection never creates an active game timer")
-enable:SetChecked(false)
-enable:Click()
+assert(ui.mod.adapter.SetPresence(part, "all frames", false))
 assert(not Bars.GetEnabled())
 mw.win:Hide()
 assert(not Bars.IsPreview(), "closing the menu releases the on-screen sample")

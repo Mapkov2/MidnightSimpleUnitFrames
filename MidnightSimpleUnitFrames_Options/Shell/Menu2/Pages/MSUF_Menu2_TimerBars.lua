@@ -16,7 +16,7 @@ local function Selected()
 end
 local function SetSelection(id)
     M.castbarTimerSelection = id
-    local preview = M._msuf2CastbarPreview
+    local preview = M.GlobalPage.ActiveCastbarPreview()
     if preview and preview.timerKind ~= id then
         preview.timerKind, preview.progress = id, 0
         if preview.layoutUnit == "timers" then preview:Refresh() end
@@ -36,32 +36,9 @@ M.RegisterSearchTargetResolver("castbar-timers", function(pageKey, target)
     if not id and type(target.settingKey) == "string" then id = target.settingKey:match("^general%.castbarTimers%.([^.]+)%.") end
     if id then Select(id) end
 end)
-function Preview.Build(preview, toolbar, makeButtons)
-    -- A rebuilt page has its own timer section, which can still be collapsed.
-    page, Preview.frames = nil, nil
-    local values = {}
-    for _, id in ipairs(Bars.Order) do
-        if Bars.IsAvailable(id) then values[#values + 1] = { key = id, text = Bars.Labels[id] } end
-    end
-    preview.timerKind = Selected()
-    preview.timerButtons, preview.timerHolder = makeButtons(toolbar, values, 70, 4, function(id)
-        preview.timerKind, preview.progress = id, 0
-        Select(id)
-        preview:Refresh()
-    end, "preview.timer")
-    preview.timerHolder:SetPoint("TOPLEFT", toolbar, "BOTTOMLEFT", 16, -10)
-    preview.timerHolder:Hide()
-end
-local function SetTimerMode(preview, active)
-    preview.timerHolder:SetShown(active)
-    preview.typeHolder:SetShown(not active)
-    preview.interruptButton:SetShown(not active)
-    preview.box:ClearAllPoints()
-    preview.box:SetPoint("TOPLEFT", preview.section, "TOPLEFT", 14, (active or preview.compactControls) and -82 or -52)
-end
 function Preview.Refresh(preview)
     local active = preview.layoutUnit == "timers"
-    SetTimerMode(preview, active)
+    if preview.timerCanvas then Preview.RefreshPlacement(preview) end
     if not active then
         if preview.timerSample then preview.timerSample.frame:Hide() end
         return false
@@ -69,13 +46,16 @@ function Preview.Refresh(preview)
     if preview.scene then preview.scene:Hide() end
     local id = preview.timerKind
     local sample = preview.timerSample
-    if not sample then sample = Bars.CreateMenuPreview(preview.castRow, id) preview.timerSample = sample end
+    if not sample then sample = Bars.CreateMenuPreview(preview.timerCanvas or preview.castRow, id) preview.timerSample = sample end
     Bars.RefreshMenuPreview(sample, id)
-    sample.frame:SetScale(math.min(1, (preview.castRow:GetWidth() - 8) / math.max(1, sample.frame:GetWidth()),
-        (preview.castRow:GetHeight() - 8) / math.max(1, sample.frame:GetHeight())))
+    if not preview.timerCanvas then
+        sample.frame:SetScale(math.min(1, (preview.castRow:GetWidth() - 8) / math.max(1, sample.frame:GetWidth()),
+            (preview.castRow:GetHeight() - 8) / math.max(1, sample.frame:GetHeight())))
+    end
     for key, button in pairs(preview.timerButtons) do button:SetActive(key == id) end
     for key, button in pairs(preview.unitButtons) do button:SetActive(key == "timers") end
     Preview.Animate(preview)
+    if preview.timerCanvas then Preview.LayoutEditorTimer(preview) end
     return true
 end
 function Preview.Animate(preview)
@@ -87,6 +67,8 @@ end
 local function Refresh()
     local entry = M.cache and M.cache.opt_castbar
     if entry then M.Refresh(entry.ctx) end
+    local preview = M.GlobalPage.ActiveCastbarPreview()
+    if preview and preview.layoutUnit == "timers" then preview:Refresh() end
 end
 -- A click on a timer tab shows that timer: the menu preview switches to it and
 -- the enabled bars appear at their saved screen positions, ready to drag.
@@ -121,16 +103,23 @@ local function TimeFontItems()
     table.insert(items, 1, { value = "", text = "Use castbar font" })
     return items
 end
-local function Color(ctx, frame, id)
-    Schema.ContextColors(frame, Meta("timers." .. id .. ".colors", "ephemeral").controlId, ctx.key)
-    M.Widgets.AttachContextColorShortcut(frame, {
+local function ColorOptions(id)
+    return {
         title = "Timer bar color", historySource = "menu:timer-color:" .. id, maxTargets = 1,
+        historyLabel = M.TranslatedHistoryLabel(M.Format("%s: %s", M.Tr(Bars.Labels[id]), M.Tr("Bar color"))),
         getTargets = function()
             return { { label = "Bar color", getRGB = function()
                 return Bars.Get(id, "r"), Bars.Get(id, "g"), Bars.Get(id, "b")
             end, setRGB = function(r, g, b) Bars.SetColor(id, r, g, b) Refresh() end } }
         end,
-    })
+    }
+end
+local function Color(ctx, frame, id)
+    Schema.ContextColors(frame, Meta("timers." .. id .. ".colors", "ephemeral").controlId, ctx.key)
+    M.Widgets.AttachContextColorShortcut(frame, ColorOptions(id))
+end
+function Preview.OpenColor(button, id)
+    if Bars.IsAvailable(id) then return M.Widgets.OpenContextColors(button, ColorOptions(id)) end
 end
 local function BuildTimer(ctx, frame, id)
     local rows = {
@@ -164,7 +153,7 @@ local function BuildTimer(ctx, frame, id)
         M.RegisterControlMetadata(widget, row.meta, row[4][1], widget._msuf2ControlSchema.kind)
     end
     local controls = Schema.Build(ctx, frame, rows, options)
-    M.TrackRefresh(ctx, function()
+    local function RefreshGates()
         M.Widgets.SetControlEnabled(controls.width, Bars.Get(id, "ownSize"))
         M.Widgets.SetControlEnabled(controls.height, Bars.Get(id, "ownSize"))
         M.Widgets.SetControlEnabled(controls.warningPercent, Bars.Get(id, "lowWarning"))
@@ -173,7 +162,11 @@ local function BuildTimer(ctx, frame, id)
         M.Widgets.SetControlEnabled(controls.labelY, ownLabel)
         M.Widgets.SetControlEnabled(controls.timeX, ownTime)
         M.Widgets.SetControlEnabled(controls.timeY, ownTime)
-    end)
+    end
+    M.TrackRefresh(ctx, RefreshGates)
+    for _, key in ipairs({ "width", "height", "warningPercent", "labelX", "labelY", "timeX", "timeY" }) do
+        controls[key]._msuf2RefreshEditorGate = RefreshGates
+    end
     Color(ctx, frame, id)
 end
 -- The tabs exist before any timer control: a control registered on a tab
@@ -191,6 +184,11 @@ local function BuildTabs(ctx, section, width)
         if not frame or frame.timerControlsBuilt then return end
         frame.timerControlsBuilt = true
         BuildTimer(ctx, frame, id)
+    end
+    section._msuf2BuildEditorTimer = function(id)
+        local first = #ctx.refreshers
+        BuildTab(id)
+        for i = first + 1, #ctx.refreshers do ctx.refreshers[i]() end
     end
     local function BuildSelected()
         if section._msuf2CollapsibleEntry.open then BuildTab(Selected()) end
@@ -227,7 +225,7 @@ function M.BuildTimerBarSections(ctx, builder)
     }, Schema.UnitOptions())
     section:HookScript("OnHide", function() Bars.SetPreview(false) end)
     local frames, refreshTabs = BuildTabs(ctx, section, width)
-    if not ctx.hiddenBuild then
+    if not ctx.hiddenBuild and not ctx.entry.editorSource then
         page = { refreshTabs = refreshTabs }
         Preview.frames = frames
     end

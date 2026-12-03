@@ -16,7 +16,7 @@ local style = assert(core.MSUF_CastbarStyle)
 assert(type(style.ApplyCastbarArtwork) == "function", "native castbar artwork is missing")
 assert(g.castbarArtworkEnabled ~= true, "artwork must be opt-in")
 assert(g.castbarArtworkNamePanel ~= false, "name panel default lost")
-local preview = assert(M._msuf2CastbarPreview)
+local preview = mw:OpenCastbarPreview()
 local function Paint()
     if core.Castbars.Config then core.Castbars.Config.Compile("style") end
     preview:Refresh()
