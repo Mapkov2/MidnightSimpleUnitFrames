@@ -1,46 +1,46 @@
 {
   "clients": {
     "Forever": {
-      "declarations": 7591,
-      "initialDeclarations": 4932,
-      "profileControls": 4137,
-      "proven": 4137
+      "declarations": 7395,
+      "initialDeclarations": 4948,
+      "profileControls": 4162,
+      "proven": 4162
     },
     "Mainline": {
-      "declarations": 8152,
-      "initialDeclarations": 5152,
-      "profileControls": 4488,
-      "proven": 4488
+      "declarations": 7957,
+      "initialDeclarations": 5179,
+      "profileControls": 4516,
+      "proven": 4516
     },
     "Mists": {
-      "declarations": 7521,
-      "initialDeclarations": 5113,
-      "profileControls": 3993,
-      "proven": 3993
+      "declarations": 7323,
+      "initialDeclarations": 5126,
+      "profileControls": 4019,
+      "proven": 4019
     },
     "TBC": {
-      "declarations": 6904,
-      "initialDeclarations": 4715,
-      "profileControls": 3608,
-      "proven": 3608
+      "declarations": 6707,
+      "initialDeclarations": 4729,
+      "profileControls": 3633,
+      "proven": 3633
     },
     "Vanilla": {
-      "declarations": 5325,
-      "initialDeclarations": 3604,
-      "profileControls": 2648,
-      "proven": 2648
+      "declarations": 5139,
+      "initialDeclarations": 3629,
+      "profileControls": 2670,
+      "proven": 2670
     }
   },
   "generatorVersion": "menu-schema-coverage/4",
   "issueCount": 0,
-  "projectionSha256": "83002ce2b13464640f3f90fec29d60ca6a00b0aa502aeae6e925ab134c5d6a6f",
+  "projectionSha256": "62b906b1cc78ef1e6b5f328d3f646bc25d688e4bdfdc488560b967c4763fe3f2",
   "projectionVersion": 2,
-  "sourceSha256": "BD8D57813DD974BD5D48E0D4ADC7A382FAB220A7B94FF46841EB5461EFCFDF3D",
+  "sourceSha256": "423E95949AEFCCCF851A578EBC25091DBEB50640D8BB7491C560A84CC58559F2",
   "totals": {
-    "declarations": 35493,
-    "initialDeclarations": 23516,
-    "profileControls": 18874,
-    "proven": 18874
+    "declarations": 34521,
+    "initialDeclarations": 23611,
+    "profileControls": 19000,
+    "proven": 19000
   },
   "version": 1
 }
