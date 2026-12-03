@@ -46,17 +46,9 @@ local function HSV(h, s, v)
     return v, p, q
 end
 
-local function Store()
-    local db = M.EnsureDB() or MSUF_DB
-    if type(db) ~= "table" then return nil end
-    db.menu2ColorPicker = type(db.menu2ColorPicker) == "table" and db.menu2ColorPicker or {}
-    local store = db.menu2ColorPicker
-    store.recent = type(store.recent) == "table" and store.recent or {}
-    store.saved = type(store.saved) == "table" and store.saved or {}
-    return store
-end
+local Store = W.ColorPickerStore
 local function AddRecent(hex)
-    local store = Store()
+    local store = Store(true)
     if not (store and hex) then return end
     for i = #store.recent, 1, -1 do if store.recent[i] == hex then table.remove(store.recent, i) end end
     table.insert(store.recent, 1, hex)
@@ -777,7 +769,7 @@ function Picker.BuildAdvancedCard(panel)
     panel.save = save
     save:SetScript("OnClick", function()
         if not panel.owner then return end
-        local store = Store()
+        local store = Store(true)
         if not store then return end
         local r, g, b = panel.owner:GetRGB()
         local value = ToHex(r, g, b)
@@ -790,7 +782,7 @@ function Picker.BuildAdvancedCard(panel)
     panel.savedHint = Font(advancedCard, "GameFontDisableSmall", "Right-click a saved color to remove it.", T.colors.dim)
     panel.saved = SwatchList(advancedCard, 27, function(self, button)
         local store = Store()
-        if button == "RightButton" and store then
+        if button == "RightButton" and store and type(store.saved) == "table" then
             table.remove(store.saved, self.index)
             panel:RefreshPalettes()
             return
@@ -848,7 +840,7 @@ end
 
 function Picker.DefinePositioning(panel, parent)
     function panel:SavePosition()
-        local store = Store()
+        local store = Store(true)
         if not store then return end
         local cx, cy = self:GetCenter()
         local px, py = parent:GetCenter()
@@ -879,7 +871,7 @@ function Picker.DefinePositioning(panel, parent)
         if abs(x - currentX) < 0.01 and abs(y - currentY) < 0.01 then return end
         Anchor(self, "CENTER", parent, "CENTER", x, y)
         local store = Store()
-        if store then store.x, store.y = floor(x + 0.5), floor(y + 0.5) end
+        if store and (store.x or store.y) then store.x, store.y = floor(x + 0.5), floor(y + 0.5) end
     end
 end
 
@@ -1035,6 +1027,8 @@ function Picker.DefinePaletteRefresh(panel)
     end
     function panel:RefreshPalettes()
         local store = Store() or {}
+        local recent = type(store.recent) == "table" and store.recent or {}
+        local saved = type(store.saved) == "table" and store.saved or {}
         local tab = self.paletteTab or "quick"
         local lookups = self.paletteLookups
         local function ClearLookup(lookup) for key in pairs(lookup) do lookup[key] = nil end end
@@ -1061,10 +1055,10 @@ function Picker.DefinePaletteRefresh(panel)
             button:SetShown(tab == "class")
             if color then lookups.class[ToHex(color.r, color.g, color.b)] = button end
         end
-        Fill(self.recent, store.recent, tab == "recent", lookups.recent)
-        Fill(self.saved, store.saved, tab == "saved", lookups.saved)
-        self.savedHint:SetShown(tab == "saved" and #store.saved > 0)
-        local empty = (tab == "recent" and #store.recent == 0) or (tab == "saved" and #store.saved == 0)
+        Fill(self.recent, recent, tab == "recent", lookups.recent)
+        Fill(self.saved, saved, tab == "saved", lookups.saved)
+        self.savedHint:SetShown(tab == "saved" and #saved > 0)
+        local empty = (tab == "recent" and #recent == 0) or (tab == "saved" and #saved == 0)
         self.emptyHint:SetShown(empty)
         for i = 1, #self.paletteTabs do
             local button = self.paletteTabs[i]
@@ -1337,6 +1331,9 @@ function Picker.Ensure()
     return panel
 end
 
+function W.IsColorContextPickerOpen()
+    return picker and picker:IsShown()
+end
 function W.OpenColorContextPicker(contextTitle, owners, contextNote, initialOwner, onFinish, scopeTag, onLiveChange)
     local panel = Picker.Ensure()
     if panel then panel:Open(contextTitle, owners, contextNote, initialOwner, onFinish, scopeTag, onLiveChange) end

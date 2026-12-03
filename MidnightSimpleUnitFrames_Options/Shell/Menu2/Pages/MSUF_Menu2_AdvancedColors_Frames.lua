@@ -186,7 +186,9 @@ function Build.Background(ctx, b)
     previewTrack:SetPoint("TOPRIGHT", previewPanel, "TOPRIGHT", -12, -28)
     previewTrack:SetHeight(22)
     local previewState = { mode = previewMode, healthFraction = .62 }
-    previewState.surface = M.PreviewHelpers.NewRuntimeUnitSurface(previewTrack, "player", { hp = .62 })
+    if not ctx.entry.editorSource then
+        previewState.surface = M.PreviewHelpers.NewRuntimeUnitSurface(previewTrack, "player", { hp = .62 })
+    end
 
     local opacityWarning = LabelAt(background,
         "Background opacity is set to 0%.\nColor changes are invisible. Increase Opacity under More Options in the tint color picker.",
@@ -284,12 +286,13 @@ local function SetDarkTone(v)
 end
 -- An explicit global choice supersedes the individual modes carried by presets.
 -- Individual frame controls can opt out again after this user action.
-local function SetGlobalBarMode(mode)
+local function SetGlobalBarMode(mode, keepFrameOverrides)
     local db = DB()
     local g = db.general
     g.barMode = mode
     g.darkMode = (mode == "dark")
     g.useClassColors = (mode == "class")
+    if keepFrameOverrides then return end
     for unit in pairs(M.UNIT_KEYS) do
         local conf = db[unit]
         if conf then conf.healthColorMode = nil end
@@ -306,7 +309,7 @@ function Build.Appearance(ctx, b)
         return mode
     end
     local function SetBarMode(mode)
-        SetGlobalBarMode(mode)
+        SetGlobalBarMode(mode, ctx.entry and ctx.entry.editorSource)
         ApplyUnitframeColorWithReload()
         if refreshBarModeControls then refreshBarModeControls() end
         if M.RequestRefresh then M.RequestRefresh(ctx, "colors-bar-mode") end
@@ -345,6 +348,8 @@ function Build.Appearance(ctx, b)
         ApplyUnitframeColorWithReload()
         if refreshBarModeControls then refreshBarModeControls() end
     end, Meta("appearance.gradient.enabled"))
+    modeRow._msuf2RefreshEditorDependents = true
+    healthGradient._msuf2RefreshEditorDependents = true
     local gradientStopsLabel = LabelAt(appearance, "Health gradient stops", 12, -190, 220, "GameFontNormalSmall", T.colors.muted)
     local gradientLow = GeneralColorAt(ctx, appearance, "Low", 12, -220, "healthGradientLow", 1, 0, 0, ApplyUnitframeColorWithReload, 58, 34)
     local gradientMid = GeneralColorAt(ctx, appearance, "Mid", 170, -220, "healthGradientMid", 1, 1, 0, ApplyUnitframeColorWithReload, 58, 34)
@@ -369,7 +374,15 @@ function Build.Appearance(ctx, b)
         local gradientMode = mode == "gradient"
         local gradientEnabled = gradientMode and G().enableHealthGradient ~= false
         SetControlEnabled(unifiedColor, mode == "unified")
-        SetControlEnabled(darkColor, mode == "dark")
+        local darkUsed = mode == "dark"
+        if not darkUsed and ctx.entry and ctx.entry.editorSource then
+            local db = DB()
+            for unit in pairs(M.UNIT_KEYS) do
+                local own = db[unit] and db[unit].healthColorMode
+                if type(own) == "string" and own:lower() == "dark" then darkUsed = true break end
+            end
+        end
+        SetControlEnabled(darkColor, darkUsed)
         SetControlEnabled(healthGradient, gradientMode)
         SetControlsEnabled(gradientEditControls, gradientEnabled)
         if modeRow and modeRow.SetValue then modeRow:SetValue(mode) end
@@ -379,6 +392,7 @@ function Build.Appearance(ctx, b)
             end
         end
     end
+    darkColor._msuf2RefreshEditorGate = refreshBarModeControls
     M.TrackRefresh(ctx, refreshBarModeControls)
     refreshBarModeControls()
 end

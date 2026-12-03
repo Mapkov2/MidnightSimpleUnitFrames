@@ -70,6 +70,7 @@ local function AddLayerSquaresTextures(shortcut)
     MSUF.UI.AddLayerSymbol(shortcut)
 end
 
+function W.StyleColorActionButton(button) AddThreeDotShortcutTextures(button, COLOR_SHORTCUT_DOTS) end
 W.StyleSectionActionButton = function(button) AddThreeDotShortcutTextures(button, LAYER_SHORTCUT_DOTS) end
 
 local function ResolveContextColorOption(value, fallback)
@@ -150,7 +151,11 @@ local function ContextColorVirtualOwner(spec, opts)
     end
     function owner:_msuf2BeginColorInteraction()
         if type(M.BeginHistoryTransaction) ~= "function" then return end
-        local label = spec.historyLabel or opts.historyLabel or ((spec.label or "Color") .. " color")
+        local label = spec.historyLabel or opts.historyLabel
+        if not label then
+            label = spec.label or "Color"
+            if not label:lower():find("color", 1, true) then label = label .. " color" end
+        end
         local source = opts.historySource or "menu:context-color-shortcut"
         self._msuf2ContextColorHistoryActive = M.BeginHistoryTransaction(label, source) == true
     end
@@ -160,6 +165,26 @@ local function ContextColorVirtualOwner(spec, opts)
         if type(M.CommitHistoryTransaction) == "function" then M.CommitHistoryTransaction() end
     end
     return owner
+end
+
+-- Whole parts combine the existing color owners. Resolve on click so profile and per-unit overrides stay current.
+function W.OpenEditorPalette(button, title, sources, scopeTag, historySource)
+    local targets, seen = {}, {}
+    local function Add(items)
+        for _, target in ipairs(items or {}) do
+            local id = target._msuf2ContextColorId or target
+            if not seen[id] then targets[#targets + 1], seen[id] = target, true end
+        end
+    end
+    for _, source in ipairs(sources) do
+        if source.getTargets then Add(source.getTargets()) end
+        local text = ResolveContextColorOption(source.textSettings)
+        if type(text) == "table" and text.colorReferences then
+            Add(M.ResolveContextColorReferences(text.colorReferences, { unit = text.unit, scope = text.scope }))
+        end
+    end
+    return W.OpenContextColors(button, { title = title, scopeTag = scopeTag, historySource = historySource,
+        maxTargets = #targets, getTargets = function() return targets end }, targets)
 end
 
 function W.OpenContextColors(card, opts, resolvedTargets, onFinish)
@@ -426,6 +451,9 @@ end
 --- This is cold Menu2 construction only; it adds no gameplay/combat work.
 function W.AttachBoundColorToCollapsible(ctx, colorControl)
     if not colorControl then return false end
+    -- Virtual inspector rows have their own per-part palette. Walking up
+    -- from a row would bind a recycled swatch to the entire editor page.
+    if M.EditorRows and M.EditorRows.Owns(colorControl) then return false end
     colorControl._msuf2ContextColorBound = true
     local contextAttached = AttachBoundColorToContextCard(colorControl)
     if colorControl._msuf2CollapsibleColorContextAttached then return contextAttached end

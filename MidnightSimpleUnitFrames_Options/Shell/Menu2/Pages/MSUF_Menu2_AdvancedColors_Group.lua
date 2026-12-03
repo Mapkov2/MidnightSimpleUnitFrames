@@ -19,6 +19,8 @@ local CP = M.ColorsPage or {}
 M.ColorsPage = CP
 local CurrentApplyService, Meta, Opt = CP.CurrentApplyService, CP.Meta, CP.Opt
 local GROUP_COLOR_DB_KEYS = { "gf_party", "gf_raid", "gf_mythicraid" }
+local EDITOR_KEYS = { gf_party = { "gf_party" }, gf_raid = { "gf_raid" }, gf_mythicraid = { "gf_mythicraid" } }
+local function ColorRoots() return EDITOR_KEYS[M.editorGroupColorScope] or GROUP_COLOR_DB_KEYS end
 local GROUP_COLOR_KINDS = { "party", "raid", "mythicraid" }
 local GROUP_BAR_MODES = (M.GroupSpecs and M.GroupSpecs.GF_BAR_MODES)
     or ValueTextPairs "GLOBAL=Follow Global Style|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|CUSTOM=Custom Color"
@@ -31,8 +33,8 @@ local function GroupDBConf(dbKey)
 end
 local function GroupRead(key, defaultValue)
     local db = DB()
-    for i = 1, #GROUP_COLOR_DB_KEYS do
-        local conf = db[GROUP_COLOR_DB_KEYS[i]]
+    for _, keyRoot in ipairs(ColorRoots()) do
+        local conf = db[keyRoot]
         if conf and conf[key] ~= nil then return conf[key] end
     end
     return defaultValue
@@ -58,8 +60,8 @@ local function RequestGroupColorApply(reason, mode)
 end
 local function SetGroupValue(key, value, reason, mode)
     local changed = false
-    for i = 1, #GROUP_COLOR_DB_KEYS do
-        local conf = GroupDBConf(GROUP_COLOR_DB_KEYS[i])
+    for _, keyRoot in ipairs(ColorRoots()) do
+        local conf = GroupDBConf(keyRoot)
         if conf[key] ~= value then
             conf[key] = value
             changed = true
@@ -70,8 +72,8 @@ local function SetGroupValue(key, value, reason, mode)
 end
 local function SetGroupRGB(prefix, r, g, b, reason, mode)
     local changed = false
-    for i = 1, #GROUP_COLOR_DB_KEYS do
-        local conf = GroupDBConf(GROUP_COLOR_DB_KEYS[i])
+    for _, keyRoot in ipairs(ColorRoots()) do
+        local conf = GroupDBConf(keyRoot)
         if conf[prefix .. "R"] ~= r or conf[prefix .. "G"] ~= g or conf[prefix .. "B"] ~= b then
             conf[prefix .. "R"], conf[prefix .. "G"], conf[prefix .. "B"] = r, g, b
             changed = true
@@ -81,8 +83,8 @@ local function SetGroupRGB(prefix, r, g, b, reason, mode)
 end
 local function SetGroupRGBA(prefix, alphaKey, r, g, b, a, reason, mode)
     local changed = false
-    for i = 1, #GROUP_COLOR_DB_KEYS do
-        local conf = GroupDBConf(GROUP_COLOR_DB_KEYS[i])
+    for _, keyRoot in ipairs(ColorRoots()) do
+        local conf = GroupDBConf(keyRoot)
         if conf[prefix .. "R"] ~= r or conf[prefix .. "G"] ~= g or conf[prefix .. "B"] ~= b
             or (a ~= nil and conf[alphaKey] ~= a)
         then
@@ -295,6 +297,9 @@ local function BuildGroupFrameColors(ctx, b)
         end },
         { controls = { controls.deadBg, controls.deadBgA, controls.deadBgOffline }, on = function() return GroupBool("deadBgEnabled", false) end },
     }))
+    for _, widget in ipairs({ controls.health, controls.deadBg, controls.deadBgA, controls.deadBgOffline }) do
+        widget._msuf2RefreshEditorGate = RefreshStateTintControls
+    end
 end
 -- Published for the context-color registry sibling and the page's lazy
 -- category builders.

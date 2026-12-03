@@ -53,18 +53,24 @@ local function HexColor(value)
            (tonumber(hex:sub(3, 4), 16) or 255) / 255,
            (tonumber(hex:sub(5, 6), 16) or 255) / 255
 end
-local function ColorPickerPlusStore()
-    local db = M.EnsureDB() or MSUF_DB
-    if type(db) ~= "table" then return nil end
-    db.menu2ColorPicker = type(db.menu2ColorPicker) == "table" and db.menu2ColorPicker or {}
+function W.ColorPickerStore(create)
+    local db = MSUF_DB or (create and M.EnsureDB())
+    if type(db) ~= "table" then return end
     local store = db.menu2ColorPicker
-    store.saved = type(store.saved) == "table" and store.saved or {}
+    if type(store) ~= "table" then
+        if not create then return end
+        store = {}
+        db.menu2ColorPicker = store
+    end
+    if create then
+        if type(store.saved) ~= "table" then store.saved = {} end
+        if type(store.recent) ~= "table" then store.recent = {} end
+    end
     return store
 end
 local function AddRecentColor(hex)
-    local store = ColorPickerPlusStore()
+    local store = W.ColorPickerStore(true)
     if not store or not hex then return end
-    store.recent = type(store.recent) == "table" and store.recent or {}
     for i = #store.recent, 1, -1 do
         if store.recent[i] == hex then table.remove(store.recent, i) end
     end
@@ -173,7 +179,7 @@ local function BuildPickerPlusInputs(panel)
     local save = T.Button(panel, "Save", 68, 22, { history = true })
     save:SetPoint("LEFT", copy, "RIGHT", 6, 0)
     save:SetScript("OnClick", function()
-        local store = ColorPickerPlusStore()
+        local store = W.ColorPickerStore(true)
         local pickerFrame = ColorPickerFrame
         if not (store and pickerFrame) then return end
         local r, g, b = pickerFrame:GetColorRGB()
@@ -246,8 +252,8 @@ local function EnsureColorPickerPlus()
         PickerPlusApplyHex(self._msuf2Hex)
     end)
     BuildSwatchGrid(panel, panel._msuf2SavedButtons, 27, 9, 24, 16, -250, 34, 31, function(self, button)
-        local store = ColorPickerPlusStore()
-        if button == "RightButton" and store then
+        local store = W.ColorPickerStore()
+        if button == "RightButton" and store and type(store.saved) == "table" then
             table.remove(store.saved, self._msuf2Index)
             panel:RefreshPalettes()
             return
@@ -267,7 +273,7 @@ local function EnsureColorPickerPlus()
         "BOTTOMLEFT", 16, 14):SetWidth(312)
 
     function panel:RefreshPalettes()
-        local store = ColorPickerPlusStore() or {}
+        local store = W.ColorPickerStore() or {}
         PaintSwatchButtons(self._msuf2RecentButtons, store.recent)
         PaintSwatchButtons(self._msuf2SavedButtons, store.saved)
         for i = 1, #self._msuf2ClassButtons do

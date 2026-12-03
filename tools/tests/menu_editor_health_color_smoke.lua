@@ -1,0 +1,248 @@
+-- Read the painted health bar after native inspector edits on an upgraded profile.
+local root, client = assert(arg[1]), assert(arg[2])
+local corpus = assert(loadfile(root .. "/tools/profile_corpus_golden.lua"))()
+local clientWorld = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
+local menuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local fixture = client == "Forever" and "sv_forever_beta_rev17" or "sv_retail_rev16_17"
+local character = client == "Forever" and "Char01-Realm01" or "Char16-Realm03"
+local world = corpus.NewWorld(root, client, character)
+corpus.Login(world, corpus.LoadSavedVariablesFixture(root, "tools/fixtures/profiles/sv/" .. fixture .. ".lua"))
+local gameType = world.client.isForever and "camelot" or nil
+local paths = clientWorld.Graph(root, clientWorld.OptionsTOC(world.client.tocSuffix or client), "enUS", gameType)
+world:LoadGraph("MidnightSimpleUnitFrames_Options", paths, world.options)
+local menu = menuWorld.Open(root, client, { world = world, clientScriptBindings = true, nativeButtonLifecycle = true })
+local M, db = menu.M, menu.env.MSUF_DB
+local ui = assert(M.EditorPilot.Open("player", "Health"))
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+
+-- A disabled frame retains its stored mode when people only browse its settings.
+assert(ui:SetScope("targettarget"))
+local whole = assert(M.EditorShellPanels.List.ShowPart(ui, ui.partByKey["Whole frame"]))
+if M.UnitPage.FrameEnabled("targettarget") then whole.presence:Click("LeftButton") end
+assert(not M.UnitPage.FrameEnabled("targettarget"))
+local previous = world.core.ProfileFields.CopySnapshot(db.targettarget)
+assert(ui:SelectPart("Health", true, nil, "basics"))
+menu:RunTimers()
+local disabled = assert(ui.unitEditorWidgets["menu2.uf_targettarget.unit.basics.health_color_mode"])
+assert(disabled:IsVisible() and not disabled:IsEnabled())
+disabled._msuf2CommandAction.set("CLASS")
+assert(world.core.ProfileFields.Equal(previous, db.targettarget), "disabled Target of Target lost its stored settings")
+
+local function Select(scope)
+    assert(ui:SetScope(scope))
+    if scope ~= "all frames" and not M.UnitPage.FrameEnabled(scope) then
+        local whole = ui.partByKey["Whole frame"]
+        local row = assert(M.EditorShellPanels.List.ShowPart(ui, whole))
+        row.presence:Click("LeftButton")
+        assert(M.UnitPage.FrameEnabled(scope))
+    end
+    assert(ui:SelectPart("Health", true, nil, "basics"))
+    menu:RunTimers()
+    local id = scope == "all frames" and "menu2.opt.colors.advanced.appearance.bar.mode"
+        or "menu2.uf_" .. scope .. ".unit.basics.health_color_mode"
+    local widget = assert(ui.unitEditorWidgets[id], scope .. " missing health color on Basics")
+    assert(widget:IsVisible() and widget:IsEnabled() and not widget._msuf2EditorTool, id)
+    return widget
+end
+
+local function CheckPaint(scope, mode)
+    local scene = scope == "all frames" and ui.sharedSample.unit or ui.unitBox._unitScene
+    local frame = scene:Frame()
+    local bar = assert(frame.hpBar)
+    assert(frame:IsVisible() and bar:IsVisible() and bar:GetStatusBarTexture():IsVisible(), scope .. " hidden fill")
+    assert(frame.MSUFSpec.health.mode == mode, scope .. " " .. mode)
+    local r, g, b = bar:GetStatusBarColor()
+    local wantR, wantG, wantB
+    if mode == "class" then
+        assert(scene.sample.player, scope .. " must have a player-class sample")
+        wantR, wantG, wantB = world.core.UFBarTextCommon.ClassColorForToken(scene.sample.class)
+    elseif mode == "dark" then
+        local color = {}
+        world.core.UF.Config.ResolveDarkColor(db.general, color)
+        wantR, wantG, wantB = color.r, color.g, color.b
+    else
+        wantR, wantG, wantB = db.general.unifiedBarR or .1, db.general.unifiedBarG or .6, db.general.unifiedBarB or .9
+    end
+    assert(wantR and math.abs(r - wantR) + math.abs(g - wantG) + math.abs(b - wantB) < .001,
+        ("%s %s painted %.3f %.3f %.3f, expected %s %s %s"):format(scope, mode, r, g, b, tostring(wantR), tostring(wantG), tostring(wantB)))
+end
+
+local function PickDropdown(widget, value)
+    local function FindRow(parent, depth)
+        for _, child in ipairs({ parent:GetChildren() }) do
+            if child._msuf2Item and child._msuf2Index and child:IsVisible()
+                and tostring(child._msuf2Value):lower() == value:lower() then return child end
+            if depth < 6 then
+                local row = FindRow(child, depth + 1)
+                if row then return row end
+            end
+        end
+    end
+    M.Widgets.CloseDropdown(true)
+    widget:Click("LeftButton")
+    local row = assert(FindRow(menu.env.UIParent, 0), "missing dropdown choice " .. value)
+    row:Click("LeftButton")
+    menu:RunTimers()
+end
+
+local function ChooseUnit(scope, value)
+    local widget = Select(scope)
+    PickDropdown(widget, value)
+    if value == "GLOBAL" then assert(db[scope].healthColorMode == nil)
+    else assert(db[scope].healthColorMode == value:lower()) end
+    CheckPaint(scope, value == "GLOBAL" and db.general.barMode or value:lower())
+end
+
+local function ChooseShared(value)
+    local widget = Select("all frames")
+    for _, button in ipairs(widget.buttons) do
+        if button._msuf2Value == value then
+            assert(button:IsVisible() and button:IsEnabled())
+            button:Click("LeftButton")
+            menu:RunTimers()
+            assert(db.general.barMode == value)
+            CheckPaint("all frames", value)
+            return
+        end
+    end
+    error("missing shared color mode " .. value)
+end
+
+ChooseUnit("player", "DARK")
+ChooseUnit("target", "DARK")
+ChooseUnit("targettarget", "CLASS")
+ChooseShared("unified")
+assert(db.player.healthColorMode == "dark" and db.target.healthColorMode == "dark" and db.targettarget.healthColorMode == "class")
+for _, scope in ipairs({ "player", "target", "targettarget" }) do
+    Select(scope)
+    CheckPaint(scope, db[scope].healthColorMode)
+end
+ChooseUnit("target", "GLOBAL")
+ChooseShared("dark")
+Select("target")
+CheckPaint("target", "dark")
+ChooseUnit("target", "UNIFIED")
+Select("all frames")
+CheckPaint("all frames", "dark")
+Select("targettarget")
+CheckPaint("targettarget", "class")
+-- Picking an effect plays the native loss and heal on the selected frame.
+Select("player")
+local effect
+for _, setting in ipairs(ui.partByKey.Health.settings) do
+    if setting.savedKey == "player.healthLossStyle" then effect = setting break end
+end
+assert(effect and ui:Reveal("player", "Health", effect))
+local dropdown = assert(ui.unitEditorWidgets[effect.key])
+local scene = assert(ui.unitBox._unitScene)
+menuWorld.FireVisibilityScripts(ui.unitBox)
+menuWorld.FireVisibilityScripts(scene:Frame())
+assert(scene:Frame().hpBar:IsVisible() and world.core.UFPreview.active == ui.unitBox)
+local steps, step = {}, scene.StepHealth
+local emberR, emberG, emberB
+function scene:StepHealth(fraction)
+    local painted = step(self, fraction)
+    if painted then
+        steps[#steps + 1] = fraction
+        local trail = self:Frame().healthLossTrail
+        if fraction == .45 and trail and trail:IsVisible() then
+            emberR, emberG, emberB = trail:GetStatusBarColor()
+        end
+    end
+    return painted
+end
+-- The widget harness normally drains its timers in insertion order. Hold the
+-- demo callbacks while the options apply and the first scene paint settle.
+local function DeferredPick(widget)
+    local timer, pending = menu.env.C_Timer, {}
+    local after = timer.After
+    timer.After = function(delay, callback)
+        if debug.getinfo(callback, "S").source:find("MSUF_Menu2_UnitSectionShared.lua", 1, true) then
+            pending[#pending + 1] = callback
+        else
+            return after(delay, callback)
+        end
+    end
+    PickDropdown(widget, "ember")
+    timer.After = after
+    assert(#pending == 3, "missing loss, heal, or final sample restore")
+    return pending
+end
+for _, run in ipairs(DeferredPick(dropdown)) do run() end
+assert(db.player.healthLossStyle == "ember")
+assert(#steps == 2 and steps[1] == .45 and steps[2] == .85, "inspector pick did not play the native health-change preview")
+assert(emberR == (db.general.healthFxEmberColorR or 1) and emberG == (db.general.healthFxEmberColorG or .55)
+    and emberB == (db.general.healthFxEmberColorB or .08), "visible damage trail used the wrong Ember color")
+CheckPaint("player", "dark")
+Select("target")
+local target = assert(ui.unitBox._unitScene)
+local targetSteps, targetStep = 0, target.StepHealth
+function target:StepHealth(...)
+    targetSteps = targetSteps + 1
+    return targetStep(self, ...)
+end
+dropdown._msuf2OnOptionSelected("ember")
+menu:RunTimers()
+assert(#steps == 2 and targetSteps == 0, "a hidden Player control replayed its effect after changing scope")
+for _, nextScope in ipairs({ "target", "all frames" }) do
+    for _, returnToPlayer in ipairs({ false, true }) do
+        Select("player")
+        assert(ui:Reveal("player", "Health", effect))
+        local pending = DeferredPick(assert(ui.unitEditorWidgets[effect.key]))
+        Select(nextScope)
+        if returnToPlayer then Select("player") end
+        local snap, original = 0, scene.RefreshData
+        function scene:RefreshData(...)
+            snap = snap + 1
+            return original(self, ...)
+        end
+        for _, run in ipairs(pending) do run() end
+        scene.RefreshData = original
+        assert(#steps == 2 and targetSteps == 0 and snap == 0, "stale demo ran after leaving Player for " .. nextScope)
+    end
+end
+-- The Health shortcut uses the native palette; its shared Ember swatch paints
+-- the next local Player hit while the underlying per-unit fill stays Dark.
+Select("player")
+local paletteButton
+for _, button in ipairs(ui.actionButtons) do
+    if button:IsVisible() and button.action.label == "Shared health colors" then paletteButton = button end
+end
+local picker, ember = M.Widgets.OpenColorContextPicker
+M.Widgets.OpenColorContextPicker = function(_, owners)
+    for _, owner in ipairs(owners) do
+        if owner._msuf2ColorLabel:lower():find("ember", 1, true) then ember = owner end
+    end
+end
+assert(paletteButton):Click("LeftButton")
+M.Widgets.OpenColorContextPicker = picker
+assert(ui.scope == "all frames" and ember, "shared palette lost the selected unit's Ember swatch")
+ember._msuf2OnColorChanged(.27, .61, .83)
+menu:RunTimers()
+assert(db.general.healthFxEmberColorR == .27 and db.general.healthFxEmberColorG == .61 and db.general.healthFxEmberColorB == .83)
+Select("player")
+assert(ui:Reveal("player", "Health", effect))
+for _, run in ipairs(DeferredPick(assert(ui.unitEditorWidgets[effect.key]))) do run() end
+assert(emberR == .27 and emberG == .61 and emberB == .83, "the native shared color pick did not reach the visible Ember trail")
+CheckPaint("player", "dark")
+-- An upgraded profile may color its text independently of the visible bars.
+db.player.fontOverride, db.player.nameColorMode, db.player.colorHealthTextByHealth = true, "CUSTOM", "HEALTH"
+db.player.nameColorR, db.player.nameColorG, db.player.nameColorB = .31, .27, .66
+local otherName = db.target.nameColorR
+assert(ui:SelectPart("Whole frame", true, nil, "basics"))
+local original, textColors = M.Widgets.OpenContextColors, {}
+M.Widgets.OpenContextColors = function(_, _, targets)
+    for _, target in ipairs(targets) do textColors[target._msuf2ContextColorId or target.label] = target end
+end
+menuWorld.FireScript(ui.headerPalette, "OnClick", "LeftButton")
+M.Widgets.OpenContextColors = original
+for _, id in ipairs({ "health.gradient.low", "health.gradient.mid", "health.gradient.high" }) do assert(textColors[id], id) end
+local name = assert(textColors["Custom name color"])
+local saved = name.captureState()
+name.setRGB(.62, .54, .12)
+assert(db.player.nameColorR == .62 and db.target.nameColorR == otherName)
+name.restoreState(saved)
+assert(db.player.nameColorR == .31 and db.player.nameColorG == .27 and db.player.nameColorMode == "CUSTOM")
+print("PASS " .. client .. " " .. fixture .. ": painted HP colors follow global choices and individual overrides")

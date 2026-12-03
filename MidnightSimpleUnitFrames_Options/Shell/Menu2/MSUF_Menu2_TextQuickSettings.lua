@@ -436,6 +436,30 @@ local function ScopedRGBTarget(scope, label, rKey, gKey, bKey, opts)
     }
 end
 
+local function CustomNameTarget(scope)
+    return ScopedRGBTarget(scope, "Custom name color", "nameColorR", "nameColorG", "nameColorB",
+        { modeKey = "nameColorMode", modeValue = "CUSTOM" })
+end
+
+function W.UnitFrameTextColorTargets(scope)
+    local mode = GlobalPage().FontTextColorModeGetFor
+    local _, data = PreviewUnitData({ unit = scope })
+    local name = mode(scope, data.isPlayer and "player_name" or "npc_name")
+    local hp = mode(scope, "hp")
+    local refs = { "font.default.current" }
+    if hp == "CLASS" or name == "CLASS" then refs[#refs + 1] = "unit.class.current" end
+    if name == "NPC" then refs[#refs + 1] = "unit.npc.current" end
+    if mode(scope, "power") == "RESOURCE" then refs[#refs + 1] = "power.current" end
+    if hp == "HEALTH" then
+        refs[#refs + 1] = "health.gradient.low"
+        refs[#refs + 1] = "health.gradient.mid"
+        refs[#refs + 1] = "health.gradient.high"
+    end
+    local targets = M.ResolveContextColorReferences(refs, { unit = scope, scope = scope })
+    if name == "CUSTOM" then targets[#targets + 1] = CustomNameTarget(scope) end
+    return targets
+end
+
 local function DefaultFontTarget(scope, group)
     local GP = GlobalPage()
     if group and type(GP.FontOverrideGetFor) == "function" and GP.FontOverrideGetFor(scope)
@@ -502,8 +526,7 @@ local function ResolveTextColorTargets()
         -- Offering the swatch only in that mode keeps the picker from listing a
         -- color the frame is not currently using.
         if mode == "CUSTOM" then
-            targets[#targets + 1] = ScopedRGBTarget(scope, "Custom name color", "nameColorR", "nameColorG", "nameColorB",
-                { modeKey = "nameColorMode", modeValue = "CUSTOM" })
+            targets[#targets + 1] = CustomNameTarget(scope)
         end
         if CurrentModeKind() == "npc_name" then
             targets[#targets + 1] = NPCColorTarget(ResolveNPCPreviewKind(unit, data))

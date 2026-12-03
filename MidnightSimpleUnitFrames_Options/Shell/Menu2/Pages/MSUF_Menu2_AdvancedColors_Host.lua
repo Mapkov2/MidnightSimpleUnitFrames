@@ -287,6 +287,14 @@ local function BuildColors(ctx)
     Host.RegisterSuite()
     if ctx and ctx.wrapper then ctx.wrapper._msuf2SuppressContextColorShortcuts = true end
     local b = W.PageBuilder(ctx)
+    if ctx.entry.editorSource then
+        local host = Host.New(ctx, b)
+        function ctx.entry.PrepareEditorColors(setting)
+            local category = setting.prepareValue or COLOR_SECTION_CATEGORY[setting.section]
+            if category then Host.Ensure(host, category, true) end
+        end
+        return
+    end
     -- Painter callbacks from a previous build of this page must never fire
     -- into stale closures while this build is in progress.
     M.ColorsOnPainterCategory = nil

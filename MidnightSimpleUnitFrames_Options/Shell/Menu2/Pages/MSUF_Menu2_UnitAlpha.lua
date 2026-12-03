@@ -74,13 +74,18 @@ local function AttachAlphaColors(unit, healthCard, resourceCard)
             elseif mode == "unified" then
                 refs = { "health.unified" }
             elseif mode == "class" then
-                refs = { unit == "pet" and "unit.pet" or "health.current" }
+                local petClass = unit == "pet" and GetGeneral().petFrameUsePlayerClassColor == true
+                refs = { petClass and "unit.class.current" or unit == "pet" and "unit.pet" or "health.current" }
             end
             refs[#refs + 1] = "health.background.current"
             return refs
         end
         local function HealthColorContext()
-            return { unit = unit, healthMode = EffectiveHealthMode() }
+            local context = { unit = unit, healthMode = EffectiveHealthMode() }
+            if unit == "pet" and GetGeneral().petFrameUsePlayerClassColor == true and UnitClass then
+                context.classToken = select(2, UnitClass("player"))
+            end
+            return context
         end
         local function HealthColorShortcutRelevant()
             local resolver = M.ResolveContextColorReferences
@@ -149,8 +154,15 @@ local function BuildAlpha(ctx, builder, unit)
         Schema.ContextColors(cards[key], "menu2." .. ctx.key .. ".section.transparency.colors." .. key, unit)
     end
     AttachAlphaColors(unit, healthCard, resourceCard)
+    sec._msuf2EditorAlphaShortcuts = { health = healthCard._msuf2ContextColorShortcut, resource = resourceCard._msuf2ContextColorShortcut }
     local widths = { health = cardW, resource = cardW, options = optionsW, ooc = cardW }
     local controls = {}
+    Schema.Build(ctx, optionsCard, {
+        { "flowToggle", "opacityEnabled", true, { "Opacity" }, { 16, -24 },
+            scope = unit, domain = "alpha", meta = SettingMeta(ctx, "transparency.enabled", unit, "opacityEnabled"),
+            get = function() return ReadBool(unit, "opacityEnabled", true) end,
+            write = { call = UP.SetBool, args = { "MSUF2_UNIT_OPACITY", { alpha = true, power = true, preview = true } } } },
+    }, Schema.UnitOptions(), controls)
     for _, row in ipairs(ALPHA_ROWS) do
         local meta = AlphaMeta(ctx, row.path, unit, row.key, tabState)
         local function Default() return Schema.Default(unit, row.key) end
@@ -172,6 +184,7 @@ local function BuildAlpha(ctx, builder, unit)
                     end } --[[schema setter: UnitAlpha.1]] },
         }, Schema.UnitOptions(), controls)
     end
+    controls.oocFadeEnabled._msuf2RefreshEditorDependents = true
     UP.SetControlEnabled(controls.oocFadeAlpha, ReadBool(unit, "oocFadeEnabled", Schema.Default(unit, "oocFadeEnabled")))
 
     -- Tab switch: show either the base opacity cards or the OOC fade card.
