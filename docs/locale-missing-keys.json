@@ -123,10 +123,6 @@
         "stub": "L[\"HP threshold is configured under General.\"] = \"HP threshold is configured under General.\""
       },
       {
-        "key": "Health",
-        "stub": "L[\"Health\"] = \"Health\""
-      },
-      {
         "key": "Low HP opacity",
         "stub": "L[\"Low HP opacity\"] = \"Low HP opacity\""
       },

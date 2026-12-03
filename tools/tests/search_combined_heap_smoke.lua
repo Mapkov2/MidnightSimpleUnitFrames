@@ -112,6 +112,7 @@ local baseline
 local mw = MenuWorld.Open(root, flavor, {
     locale = locale,
     beforeCore = function(world)
+        MenuWorld.InstallNativeUnitInputs(world)
         if wide then UseCompactDrawableStorage(world.widgets) end
     end,
     beforeOptions = function()
@@ -141,6 +142,26 @@ for _, key in ipairs(pages) do
         Drain()
     end
     assert(not entry._msuf2BuildIncomplete, "combined heap: incomplete page " .. key)
+end
+collectgarbage("collect")
+local editorScopes = 0
+for _, page in ipairs({ "uf_editor", "gf_editor" }) do
+    local ui = assert(page == "uf_editor" and M.EditorPilot.Open("all frames") or M.GroupEditor.Open("party"))
+    for _, tab in ipairs(ui.mod.adapter.ScopeTabs()) do
+        assert(ui:SetScope(tab.value) and ui.scope == tab.value)
+        if page == "gf_editor" and (tab.value == "pets" or tab.value == "friendlyBoss") then
+            for _, group in ipairs(M.GroupSpecs.SCOPE_VALUES) do
+                assert(ui:SelectPart(group.value) and M.GroupEditor.CurrentScope() == group.value,
+                    "missing companion owner: " .. tab.value .. "/" .. group.value)
+                Drain()
+            end
+        else
+            local part = page == "uf_editor" and "Health" or tab.value == "priority" and "Whole group" or "Absorb (positive)"
+            assert(ui:SelectPart(part), "missing editor component: " .. tab.value .. "/" .. part)
+            Drain()
+        end
+        editorScopes = editorScopes + 1
+    end
 end
 collectgarbage("collect")
 local built = collectgarbage("count") - baseline
@@ -182,7 +203,7 @@ end
 local records = assert(M.Search._RenderContext.SEARCH_STATE.records)
 local tokens = 0
 for _, row in ipairs(records) do if row.tokens and #row.tokens > 0 then tokens = tokens + 1 end end
-assert(#pages > 20 and #records > 3000 and tokens > 3000, "combined heap did not warm pages/index/fuzzy together")
+assert(#pages >= 11 and editorScopes >= (flavor == "Mainline" and 14 or 9) and #records > 3000 and tokens > 3000, "combined heap did not warm pages/index/fuzzy together")
 do
     local warm = M.Search._RenderContext.SEARCH_STATE.indexQueue
     assert(not warm or (not warm.seenRecords and not warm.covered and not warm.registryPageInfos),

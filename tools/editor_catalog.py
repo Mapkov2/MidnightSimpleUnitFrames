@@ -1,0 +1,600 @@
+"""Build the small on-demand UI catalog from native controls in the audited keymap."""
+from collections import defaultdict
+import csv
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from urllib.parse import unquote
+
+CLIENTS = ("Mainline", "Forever", "Vanilla", "TBC", "Mists")
+UNIT_SCOPES = ("player", "target", "focus", "pet", "targettarget", "focustarget", "pettarget", "boss", "arena")
+GROUP_SCOPES = ("party", "raid", "mythicraid")
+ENABLED_SCOPES = {"Unit frames": ("all frames", *UNIT_SCOPES), "Party/Raid": (*GROUP_SCOPES, "priority"),
+                  "Aura lists": (*UNIT_SCOPES, *GROUP_SCOPES)}
+
+
+# Per-frame castbar detail cards each have an independent presence switch and preview handle.
+CASTBAR_PARTS = {"icon": "Castbar icon", "text": "Castbar text", "target": "Cast target text", "time": "Castbar time"}
+
+
+def castbar_part(control):
+    if ".unit.castbar." not in control:
+        return None
+    suffix = control.split(".unit.castbar.", 1)[1]
+    if suffix == "portrait_cast_icon" or suffix.startswith(("feature.msuf2_castbar_icon", "detail.msuf2_castbar_icon_")):
+        return CASTBAR_PARTS["icon"]
+    if suffix == "show_target_name" or suffix.startswith("detail.msuf2_castbar_target_name_"):
+        return CASTBAR_PARTS["target"]
+    if suffix.startswith(("feature.msuf2_castbar_text", "spell_text_", "show_spell_rank", "detail.msuf2_castbar_spell_")):
+        return CASTBAR_PARTS["text"]
+    if suffix.startswith(("feature.msuf2_castbar_time", "detail.msuf2_castbar_time_")):
+        return CASTBAR_PARTS["time"]
+
+
+# These scoped controls live in lazily built Colors sections and have no indexed exact target.
+COLOR_CONTROL_SECTIONS = {
+    "menu2.opt.colors.advanced.font.text.mode.hp.text": "colors_font",
+    "menu2.opt.colors.advanced.font.text.mode.power.text": "colors_font",
+    "menu2.opt.colors.advanced.bar.gradient.scope.selector": "colors_bar_gradients",
+}
+
+
+def native_targets(indexes):
+    result = {}
+    for classic, rows in indexes:
+        for page, _, _, setting, _, _, _, identity, section, _, contracts, _ in rows:
+            kind, _, control = (identity.split("\x1f", 2) + ["", ""])[:3]
+            if kind == "id" and control:
+                result[classic, page, unquote(control)] = (setting, section, contracts)
+    return result
+
+
+def preparation(contracts, key):
+    # Same specificity as Search.ResolveExactPreparation: exact key, wildcard,
+    # then a single unambiguous keyless view.
+    ranks = defaultdict(set)
+    for contract in contracts.split("|"):
+        if contract:
+            kind, value, setting = contract.split("=", 2)
+            rank = 3 if key and setting == key else 2 if setting == "*" else 0 if key else 1
+            if rank:
+                ranks[rank].add((kind, value))
+    best = ranks[max(ranks)] if ranks else set()
+    return next(iter(best)) if len(best) == 1 else ("", "")
+
+
+def binding_facts(keymap):
+    """Only exactly declared single-key writers can alias a visible widget."""
+    signatures, owners = {}, {}
+    with keymap.with_name("control-map.tsv").open(encoding="utf-8-sig", newline="") as stream:
+        for record in csv.DictReader(stream, delimiter="\t"):
+            keys = json.loads(record["saved_keys"])
+            flag = {"opt_fonts": "fontOverride", "opt_bars": "hlOverride"}.get(record["page"])
+            if flag and not record["control_id"].endswith(".scope.overrides.reset"):
+                for key in keys:
+                    if key.endswith("." + flag):
+                        owners[record["client"], record["control_id"], key.split(".", 1)[0]] = key
+            if len(keys) == 1 and not keys[0].startswith("^") and json.loads(record["setters"]) and record["kind"] not in ("button", "dragrow"):
+                signatures[record["client"], record["control_id"]] = (keys[0], record["writes"], record["setters"])
+    return signatures, owners
+
+
+def native_slot_views(reference):
+    root = Path(__file__).resolve().parents[1]
+    lua = os.environ.get("MSUF_LUA") or shutil.which("lua5.1") or shutil.which("lua")
+    if not lua:
+        raise RuntimeError("The editor aura projection requires Lua 5.1 (MSUF_LUA).")
+    slots, types, textures = {}, defaultdict(set), {}
+    for client in CLIENTS:
+        command = [lua, str(root / "tools/editor_aura_slot_views.lua"), str(reference or root), client]
+        result = subprocess.run(command, capture_output=True, check=True, text=True, encoding="utf-8")
+        if not result.stdout.strip():
+            raise ValueError(f"No native aura views for {client}. Supply --reference with the audited native menu checkout.")
+        for line in result.stdout.splitlines():
+            control, slot, tool, section, aura_type = line.split("\t")
+            view = slot + "_" + tool
+            identity = client, control, slot
+            assert slots.setdefault(identity, (view, section)) == (view, section), line
+            types[client, control, view].add(aura_type)
+        command = [lua, str(root / "tools/editor_texture_slot_views.lua"), str(root), client, str(reference or root)]
+        result = subprocess.run(command, capture_output=True, check=True, text=True, encoding="utf-8")
+        if not result.stdout.strip():
+            raise ValueError(f"No native texture views for {client}. Supply --reference with the audited native menu checkout.")
+        for line in result.stdout.splitlines():
+            control, key, view = line.split("\t")
+            assert textures.setdefault((client, control, key), view) == view, line
+    return slots, types, textures
+
+
+def read_controls(keymap, targets, slots, textures):
+    """Retain distinct actions on the same saved value; e.g. a color and its alpha slider."""
+    controls = defaultdict(dict)
+    with keymap.open(encoding="utf-8-sig", newline="") as stream:
+        for row in csv.DictReader(stream, delimiter="\t"):
+            key = row["saved_key"]
+            editor, tab, part, group = (row[field] for field in ("editor", "editor_tab", "part", "group"))
+            if (editor, tab) == ("Party/Raid", "character / priority"):
+                tab = "priority"
+            if editor == "Unit frames" and key == tab + ".barTexture":
+                continue  # The single-frame renderer reads only the shared texture.
+            for binding in json.loads(row["bindings_json"]):
+                client, control, page = (binding[field] for field in ("client", "controlId", "pageKey"))
+                # Editable unit/group fill modes have native Power rows. The legacy
+                # Bars page repeats them and disables both on Shared.
+                if control in ("menu2.opt.bars.global.power.chunked.fill", "menu2.opt.bars.global.power.smooth.fill"):
+                    continue
+                classic = client not in ("Mainline", "Forever")
+                exact, section, contracts = targets.get((classic, page, control), ("", "", ""))
+                if not section and page == "opt_colors":
+                    section = COLOR_CONTROL_SECTIONS.get(control, "")
+                prepare, value = preparation(contracts, key)
+                if not prepare and key != exact:
+                    prepare, value = preparation(contracts, exact)
+                if page.startswith("uf_") and ".unit.texture_layer." in control and key.startswith(page[3:] + ".texLayer"):
+                    value = textures.get((client, control, key))
+                    if not value:
+                        continue
+                    prepare, section = "unitTextureLayer", "texture_layer"
+                    exact = key
+                # The same native widget factory serves Custom 1, 2 and 3. The
+                # search index keeps one representative; the audit records each
+                # physical container written by that widget.
+                container = re.fullmatch(r"auras3\.customContainers\.perUnit\.([a-z]+)\.items\.([1-4])\..+", key)
+                if container and page == "uf_" + container[1] and ".auras.custom-container." in control:
+                    native = slots.get((client, control, "custom" + container[2]))
+                    if not native:
+                        continue
+                    prepare, (value, section) = "unitAuraWorkspace", native
+                elif (prepare == "unitAuraWorkspace" and value.startswith("custom1_") and container and container[2] != "4"
+                        and page == "uf_" + container[1] and ".custom-container.custom1." not in control):
+                    value = "custom" + container[2] + value[len("custom1"):]
+                    section = section.replace("custom_1_", f"custom_{container[2]}_")
+
+                primary = row["primary_control"] == control
+                kind, scope = binding["kind"], binding["scope"]
+                label = binding["label"]
+                label = label if label and label != "nil" else control
+                # The scope-enable flag written alongside a value is a companion.
+                # Place a lane texture under its lane and use its real setting key.
+                leaf = key.rsplit(".", 1)[-1].lower()
+                companion = "override" in leaf and "override" not in control.lower()
+                tail = control.rsplit(".", 1)[-1].replace("-", "")
+                direction = re.search(r"\.gradient\.(health|power)\.direction\.(\w+)$", control)
+                if direction:
+                    tail = ("power" if direction[1] == "power" else "") + "gradientdir" + direction[2]
+                if control.endswith(".highlight.priority.order.order"):
+                    tail = "hlprioorder"
+                # Lane visibility also enables the aura sensor. Its visible row belongs to the lane.
+                lane = re.search(r"\.lane\.(buff|debuff)\.layout\.visible$", control)
+                lane_field = "showBuffs" if lane and lane[1] == "buff" else "showDebuffs"
+                score = ((bool(lane and not key.endswith("." + lane_field)), exact != key), companion or ((direction or tail == "hlprioorder") and leaf != tail) or False,
+                         not primary, leaf != tail, key.startswith("^"), key.count("."), key)
+                desc = (key, control, page, section, prepare, value, kind, scope, label)
+                by_place = controls[client, control, prepare, value]
+                place = (editor, tab)
+                if control.endswith(".global.gradient.health.strength"):
+                    # Moving the health shade freezes inherited power directions;
+                    # those companion writes are never the value of the slider.
+                    if leaf != "gradientstrength":
+                        continue
+                    if key == "general.gradientStrength":
+                        place = ("Unit frames", "all frames")
+                        by_place[place] = (score, "Health", "look", desc)
+                        continue
+                if place not in by_place or score < by_place[place][0]:
+                    by_place[place] = (score, part, group, desc)
+    return controls
+
+
+# Names are the existing 7.0 section titles. "All frames" also exposes the
+# full appearance pages, with unit-specific trackers and independent timers
+# visibly identified by their native groups.
+GLOBAL_SECTIONS = {
+    "bars_textures": "Textures", "bars_temp_max_health": "Maximum Health Loss",
+    "bars_slanted": "Slanted Bars", "bars_rounded": "Rounded Texture",
+    "bars_highlight": "Highlight Borders", "bars_outline": "Frame Outline",
+    "bars_power": "Bar Animation + Text Accuracy", "bars_absorb": "Absorb",
+    "castbar_textures": "Textures & Outline", "castbar_behavior": "Shake & Fill Direction",
+    "castbar_filters": "Filtering & Feedback", "castbar_empowered": "Empowered Casts",
+    "castbar_gcd": "Player", "castbar_focus_kick": "Focus Kick",
+    "castbar_interrupt_ready": "Interrupt Ready", "castbar_name_shortening": "Name Shortening",
+    "fonts_global_font": "Global Font", "fonts_text_style": "Text Style",
+    "fonts_name_shortening": "Name Shortening", "fonts_name_power_colors": "Text Colors",
+}
+TIMER_LABELS = {"breath": "Breath", "fatigue": "Fatigue", "feign": "Feign Death", "battle": "Battleground", "countdown": "Countdown"}
+
+
+def appearance_row(places):
+    origin = min(places.values(), key=lambda entry: entry[0])
+    page = origin[3][2]
+    control = origin[3][1]
+    if page == "opt_colors" and origin[3][3] == "colors_appearance":
+        return "Health", "Bar Colors", origin[3], origin[2]
+    if page not in ("opt_bars", "opt_castbar", "opt_fonts") or control.endswith(".scope.override.enabled"):
+        return None  # Turning an override on or off needs a particular unit/group.
+    if control.endswith(".scope.overrides.reset"):
+        # Both native Reset buttons clear every scope, whatever scope was selected.
+        key, control, page, section, prepare, value, kind, scope, label = origin[3]
+        fonts = page == "opt_fonts"
+        label = "Reset all font overrides" if fonts else "Reset all bar overrides"
+        return ("Name and texts" if fonts else "Health"), "Overrides", (key, control, page, section, prepare, value, kind, scope, label), "Overrides"
+    native = places.get(("Unit frames", "all frames"))
+    if not native:
+        # A class-resource option, Focus Kick or a timer can be a named area of
+        # a global appearance page. Never bind a unit-selected Bars/Fonts key
+        # to a widget whose editor selector is set to the shared scope.
+        options = [entry for entry in places.values() if page == "opt_castbar" or entry[3][0].startswith(("general.", "bars."))]
+        if not options:
+            return None
+        native = min(options, key=lambda entry: entry[0])
+    _, _, old_group, desc = native
+    key, control, page, section, prepare, value, kind, scope, label = desc
+    if not section and ".global.gradient." in control:
+        section = "bars_textures"
+    group = GLOBAL_SECTIONS.get(section, old_group)
+    if page == "opt_fonts":
+        part = "Name and texts"
+        if section == "fonts_global_font" and key == "general.fontKey":
+            label = "Global Font"
+    elif page == "opt_bars":
+        part = "Absorb and heal prediction" if section == "bars_absorb" else "Health"
+        if section in ("bars_rounded", "bars_slanted"):
+            part = "Frame shape"
+        if section == "bars_absorb":
+            group = {"negative": "Heal absorb", "positive": "Absorb", "heal": "Heal prediction"}.get(value, group)
+        if ".gradient." in control and ".direction." in control:
+            group = "Power gradient" if ".power." in control else "Health gradient"
+            label = control.rsplit(".", 1)[-1].title()
+    elif section == "timer_bars":
+        part, group = "Timer bars", TIMER_LABELS.get(value, value or "Other timer bars")
+    elif section == "castbar_gcd":
+        part = "GCD bar"
+    elif section in ("castbar_focus_kick", "castbar_interrupt_ready") or any(token in key.lower() for token in ("latency", "interrupt")):
+        part = "Interrupt and latency"
+    elif "tick" in key.lower():
+        part = "Channel ticks"
+    else:
+        part = "Castbar"
+    return part, group, (key, control, page, section, prepare, value, kind, scope, label), old_group
+
+
+def collect_scopes(controls, flags):
+    scopes = defaultdict(dict)
+    for (client, identity, prepare, value), places in sorted(controls.items()):
+        # A custom sort dropdown owns the frame's ordering rule and may also
+        # initialize its priority spell list. Keep the actual unit control on
+        # its native page when both settings appear in the audited write set.
+        local_page = re.match(r"menu2\.uf_([a-z]+)\.", identity)
+        if local_page and prepare == "unitAuraWorkspace" and value.startswith("custom"):
+            home = ("Unit frames", local_page[1])
+            if home in places:
+                places = {home: places[home]}
+        best = min(places.values(), key=lambda entry: entry[0])
+        key, _, page, _, _, _, kind, _, _ = best[3]
+        # Multiple physical destinations are aliases of one action. Only legacy
+        # selectors can change the active scope on one native settings widget.
+        scoped = page in ("opt_bars", "opt_fonts") or page.startswith("gf_") and page != "gf_priority"
+        if page.startswith("gf_") and scoped:
+            # Group aura widgets can also change the selected group's renderer.
+            # Their compound action belongs to the group, even when a shared
+            # option happens to be the first declared physical write.
+            group_homes = {p: v for p, v in places.items() if p[0] == "Party/Raid"}
+            places = group_homes or places
+        scoped_action = page == "opt_bars" and (".gradient." in identity and ".direction." in identity
+                                                or identity.endswith(".highlight.priority.order.order"))
+        if scoped and (kind not in ("button", "dragrow") or scoped_action):
+            direct = {p: v for p, v in places.items() if not v[0][2]}
+            # Prefer concrete selectors over their generic declaration/pattern.
+            chosen = direct or places
+            # This one native scope toggle writes a different physical flag for
+            # each unit and group. The audit's primary witness can be another
+            # setter that also turns the flag on as a side effect.
+            if scoped_action or identity.endswith((".scope.override.enabled", ".global.gradient.health.strength")):
+                chosen = places
+            concrete = {p: v for p, v in chosen.items() if p[1] != "selected group kind"}
+            chosen = concrete or chosen
+        else:
+            place = min(places, key=lambda p: (places[p][0], p))
+            chosen = {place: places[place]}
+        for editor in ("Party/Raid", "Aura lists"):
+            symbolic = places.get((editor, "selected group kind"))
+            if symbolic:
+                # These native setters resolve the selected group only when invoked.
+                # Preserve the pattern when no concrete per-kind witness was recorded.
+                chosen = dict(chosen)
+                chosen.pop((editor, "selected group kind"), None)
+                for tab in GROUP_SCOPES:
+                    if tab != "mythicraid" or client == "Mainline":
+                        chosen.setdefault((editor, tab), places.get((editor, tab), symbolic))
+        fixed_group = re.search(r"\.group-workspace\.scope\.(party|raid|mythicraid)\.", identity)
+        if fixed_group:
+            home = ("Party/Raid", fixed_group[1])
+            own = places.get(home) or places.get(("Party/Raid", "selected group kind"))
+            chosen = {home: own} if own and (prepare != "groupAuraWorkspace" or value.startswith(fixed_group[1] + "_")) else {}
+        if page in ("opt_bars", "opt_fonts") and identity.endswith(".scope.overrides.reset"):
+            chosen = {}  # One global action, added below under its proper scope.
+        for place, (_, part, group, desc) in chosen.items():
+            if desc[3] == "party_targets" and place[0] == "Party/Raid" and place[1] != "party":
+                continue
+            # Shape masters and their presets can write every frame as a side effect.
+            # Only Cut direction actually reads and writes the selected profile scope.
+            if (page == "opt_bars" and desc[3] in ("bars_rounded", "bars_slanted")
+                    and not identity.endswith(".slanted.direction") and place != ("Unit frames", "all frames")):
+                continue
+            key = desc[0]
+            if part == "Castbar" and place[0] == "Unit frames" and place[1] != "all frames":
+                part = castbar_part(identity) or part
+                if part in CASTBAR_PARTS.values() and desc[8] == "Enable":
+                    desc = (*desc[:8], part)
+            if place[0] == "Party/Raid" and identity in ("menu2.gf_layout.group.field.powersmoothfill", "menu2.gf_layout.group.field.powerchunkedfill"):
+                field = "powerSmoothFill" if identity.endswith(".powersmoothfill") else "powerChunkedFill"
+                key = "gf_" + place[1] + "." + field
+                desc = (key, *desc[1:])
+            if scoped_action and page == "opt_bars" and ".direction." in identity:
+                # The arrow schema declares the entire pad's write set.
+                lane, direction = identity.split(".gradient.", 1)[1].split(".direction.")
+                group = "Power gradient" if lane == "power" else "Health gradient"
+                part = "Power" if lane == "power" else "Health"
+                desc = (key, desc[1], page, desc[3] or "bars_textures", *desc[4:8], direction.title())
+            mode = flags(key, group)
+            geometry = mode.split('"')[1] if mode else ""
+            if prepare == "unitTextureLayer":
+                group = "Texture " + value.split("_", 1)[0]
+                if ".gradient_direction." in identity:
+                    desc = (*desc[:8], identity.rsplit(".", 1)[1].title())
+            scopes[place][client, identity, prepare, value] = (part, group, desc + (geometry,))
+        appearance = appearance_row(places)
+        if appearance:
+            part, group, desc, original_group = appearance
+            mode = flags(desc[0], original_group)
+            geometry = mode.split('"')[1] if mode else ""
+            scopes["Unit frames", "all frames"][client, identity, prepare, value] = (part, group, desc + (geometry,))
+    return scopes
+
+
+def visible_rows(place, rows, signatures, owners):
+    families = defaultdict(list)
+    for variant, entry in rows.items():
+        client, control, prepare, value = variant
+        part, group, desc = entry
+        key, _, page, _, _, _, kind, _, label, _ = desc
+        signature = signatures.get((client, control))
+        if signature and signature[0] == key:
+            # Require the same actual setter and write contract, e.g. the shared
+            # aura animation switch repeated on each unit and container page.
+            family = (client, key, kind, label, signature[1], signature[2])
+        else:
+            family = variant
+        preferred = page == "uf_" + place[1] if place[1] != "all frames" else not page.startswith("uf_")
+        rank = (not preferred, page != "auras3_styling", control, prepare, value)
+        families[family].append((rank, variant, part, group, desc))
+    result = {}
+    for family in families.values():
+        _, variant, part, group, desc = min(family)
+        aliases = sorted({item[1][1] for item in family} - {variant[1]})
+        assert all("|" not in identity for identity in aliases)
+        flag = owners.get((*variant[:2], place[1]), "")
+        if place[0] != "Unit frames" or not desc[0].startswith(place[1] + ".") or desc[0] == flag:
+            flag = ""
+        signature = signatures.get(variant[:2])
+        simple = desc[6] in ("toggle", "slider", "dropdown", "segment", "textinput")
+        exact = bool(simple and signature and signature[0] == desc[0] and json.loads(signature[1])
+                     and all(not writes["menuState"] and not writes["patterns"] and writes["keys"] == [desc[0]]
+                             for writes in json.loads(signature[1])))
+        result[variant] = part, group, desc + ("|".join(aliases), flag, "1" if exact else "")
+    return result
+
+
+def add_factory_defaults(scopes):
+    """Project exact native defaults into cold row data; native Reset rechecks them when clicked."""
+    root = Path(__file__).resolve().parents[1]
+    lua = os.environ.get("MSUF_LUA") or shutil.which("lua5.1") or shutil.which("lua")
+    if not lua:
+        raise RuntimeError("The editor factory projection requires Lua 5.1 (MSUF_LUA).")
+    for client in CLIENTS:
+        keys = set()
+        for (_, tab), entries in scopes.items():
+            for (flavor, *_), (_, _, desc) in entries.items():
+                key = desc[0]
+                root_matches = key.startswith(("general.", "bars.", "auras3.shared.")) if tab == "all frames" else key.startswith(tab + ".")
+                # The two locale-dependent font defaults are intentionally resolved only by their native menus.
+                if (flavor == client and desc[-1] and root_matches and not desc[9]
+                        and key not in ("general.fontKey", "general.menuFontKey")):
+                    keys.add(key)
+        result = subprocess.run([lua, str(root / "tools/editor_factory_defaults.lua"), str(root), client],
+                                input="\n".join(sorted(keys)) + "\n", capture_output=True, check=True, text=True, encoding="utf-8")
+        defaults = dict(line.split("\t", 1) for line in result.stdout.splitlines())
+        for entries in scopes.values():
+            for variant, (part, group, desc) in list(entries.items()):
+                if variant[0] == client and desc[-1] and desc[0] in defaults:
+                    entries[variant] = part, group, (*desc[:-1], defaults[desc[0]])
+
+
+def scope_blocks(scopes, slot_types):
+    # Share identical native rows across clients and across unit tabs. Keep the
+    # bytes in blocks: a closed editor allocates no per-setting Lua tables.
+    memberships = defaultdict(set)
+    for (editor, tab), entries in sorted(scopes.items()):
+        variants = defaultdict(int)
+        for (client, _, _, _), (part, group, fields) in entries.items():
+            key, control, _, _, prepare, view = fields[:6]
+            if prepare == "unitAuraWorkspace" and view.startswith("custom") and ".items." in key:
+                slot = re.search(r"\.items\.([1-4])(?:\.|$)", key)
+                assert slot and view.startswith("custom" + slot[1] + "_"), (key, control, view)
+                allowed = slot_types.get((client, control, view), set())
+                if len(allowed) == 1:
+                    fields = (*fields[:5], view + "|" + next(iter(allowed)), *fields[6:])
+            variants[part, group, fields] |= 1 << CLIENTS.index(client)
+        for (part, group, fields), mask in variants.items():
+            fields = list(fields)
+            for i in (0, 1, 2, 7):
+                assert "~" not in fields[i]
+                fields[i] = fields[i].replace(tab, "~")
+            fields = (str(mask), part, group, *fields)
+            assert all("\t" not in s and "\n" not in s and "\r" not in s and "]=]" not in s for s in fields), fields
+            memberships["\t".join(fields)].add((editor, tab))
+    blocks = defaultdict(list)
+    for line, places in sorted(memberships.items()):
+        blocks[tuple(sorted(places))].append(line)
+    return blocks
+
+
+READER = r"""
+local Catalog = {}
+MSUF.MSUF2.EditorCatalog = Catalog
+
+function Catalog.Scopes(editor)
+    return scopeNames[editor]
+end
+
+local function FirstName(a, b)
+    local pinnedA = a.id == "Whole frame" or a.id == "Whole group"
+    local pinnedB = b.id == "Whole frame" or b.id == "Whole group"
+    if pinnedA ~= pinnedB then return pinnedA end
+    return a.id < b.id
+end
+
+local groupOrder = { ["Bar Colors"] = 0, shown = 1, look = 2 }
+local function ByGroup(a, b)
+    local x, y = groupOrder[a.id] or 3, groupOrder[b.id] or 3
+    return x < y or (x == y and a.id < b.id)
+end
+
+local function ByControl(a, b)
+    return a.label < b.label or (a.label == b.label and a.control < b.control)
+end
+
+local function Restore(value, scope)
+    return (value:gsub("~", scope))
+end
+
+local function Named(list, lookup, id, children)
+    local item = lookup[id]
+    if not item then
+        item = { id = id, [children] = {} }
+        lookup[id] = item
+        list[#list + 1] = item
+    end
+    return item
+end
+
+local function Aliases(value)
+    if value == "" then return nil end
+    local ids = {}
+    for id in value:gmatch("[^|]+") do ids[#ids + 1] = id end
+    return ids
+end
+
+local function ScalarDefault(encoded)
+    if encoded == "t" then return true end
+    if encoded == "f" then return false end
+    local tag = encoded:sub(1, 1)
+    if tag == "n" then return tonumber(encoded:sub(2)) end
+    if tag == "s" then return encoded:sub(2) end
+end
+local fields = "^(%d+)\t([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$"
+local clientBits = { Mainline = 1, Forever = 2, Vanilla = 4, TBC = 8, Mists = 16 }
+local pilotBasics = {
+    target = {
+        ["Whole frame"] = { ["target.enabled"] = true, ["target.fadeInOnShow"] = true },
+        Health = { ["target.healthColorMode"] = true, ["target.healthEdgeStyle"] = true,
+            ["target.healthGlossEnabled"] = true, ["target.healthGlossStrength"] = true },
+    },
+    ["all frames"] = {
+        Health = { ["general.barMode"] = true, ["general.enableHealthGradient"] = true,
+            ["general.enableGradient"] = true, ["general.enablePowerGradient"] = true,
+            ["general.barTexture"] = true, ["bars.barOutlineThickness"] = true, ["bars.realtimePowerText"] = true },
+        Castbar = { ["general.castbarTexture"] = true, ["general.castbarBackgroundTexture"] = true,
+            ["general.castbarFillDirection"] = true, ["general.castbarOutlineThickness"] = true },
+    },
+}
+function Catalog.Scope(editor, tab, client)
+    local indexes = scopeBlocks[editor] and scopeBlocks[editor][tab]
+    local bit = clientBits[client or (MSUF.Client.IsForever and "Forever" or MSUF.Client.Flavor)]
+    local parts, partLookup, groupLookup = {}, {}, {}
+    if not indexes or not bit then return parts end
+    for _, index in ipairs(indexes) do
+        for line in blocks[index]:gmatch("[^\n]+") do
+            local mask, partId, groupId, key, control, page, section, prepare, value,
+                kind, nativeScope, label, geometry, aliases, flag, reset = line:match(fields)
+            if math.floor(mask / bit) % 2 == 1 then
+                local part = Named(parts, partLookup, partId, "groups")
+                groupLookup[partId] = groupLookup[partId] or {}
+                local group = Named(part.groups, groupLookup[partId], groupId, "rows")
+                local view, auraType = value:match("^(custom%d+_[%w]+)|(%u+)$")
+                group.rows[#group.rows + 1] = {
+                    key = Restore(key, tab), control = Restore(control, tab), page = Restore(page, tab),
+                    section = section ~= "" and section or nil, kind = kind, scope = Restore(nativeScope, tab), label = label,
+                    prepareKind = prepare ~= "" and prepare or nil, prepareValue = view or value ~= "" and value or nil, auraType = auraType,
+                    geometry = geometry ~= "" and geometry or nil, aliases = Aliases(aliases), ownerFlag = flag ~= "" and flag or nil,
+                    scalarReset = reset ~= "" or nil, factoryValue = ScalarDefault(reset),
+                }
+            end
+        end
+    end
+    table.sort(parts, FirstName)
+    for _, part in ipairs(parts) do
+        table.sort(part.groups, ByGroup)
+        local basics = 0
+        for _, group in ipairs(part.groups) do
+            table.sort(group.rows, ByControl)
+            for _, row in ipairs(group.rows) do
+                local curated = pilotBasics[tab] and pilotBasics[tab][part.id]
+                local basic = (not curated or curated[row.key]) and not row.geometry
+                if tab ~= "all frames" and part.id == "Castbar" then
+                    local field = row.control:match("%.unit%.castbar%.([^%.]+)$")
+                    basic = field == "provider" or field == "width_mode" or field == "manual_width" or field == "height"
+                        or field == "show_interrupt" or field == "show_interrupt_source" or field == "use_msuf"
+                end
+                if basic and basics < 8 and row.kind ~= "button" and row.kind ~= "dragrow" then
+                    row.basics = true
+                    basics = basics + 1
+                end
+            end
+        end
+    end
+    return parts
+end
+"""
+
+
+def render_catalog(keymap, indexes, flags, order_tabs, lua, reference=None):
+    slots, slot_types, textures = native_slot_views(reference)
+    controls = read_controls(keymap, native_targets(indexes), slots, textures)
+    scopes = collect_scopes(controls, flags)
+    enabled = {place: entries for place, entries in scopes.items() if place[1] in ENABLED_SCOPES.get(place[0], ())}
+    signatures, owners = binding_facts(keymap)
+    visible = {place: visible_rows(place, entries, signatures, owners) for place, entries in enabled.items()}
+    for place, entries in sorted(enabled.items()):
+        for client in CLIENTS:
+            raw = sum(v[0] == client for v in entries)
+            shown = sum(v[0] == client for v in visible[place])
+            print(f"{place[0]}/{place[1]} {client}: {raw} native views, {shown} visible rows")
+    add_factory_defaults(visible)
+    blocks = scope_blocks(visible, slot_types)
+    by_editor = defaultdict(lambda: defaultdict(list))
+    yield "-- Generated by tools/generate_editor_registry.py from the audited native menu."
+    yield "local _, MSUF = ..."
+    yield "local blocks = {"
+    for index, (places, rows) in enumerate(sorted(blocks.items()), 1):
+        for editor, tab in places:
+            by_editor[editor][tab].append(index)
+        yield "    [=["
+        yield from rows
+        yield "]=],"
+    yield "}"
+    yield "local scopeBlocks = {"
+    for editor, tabs in sorted(by_editor.items()):
+        yield f"    [{lua(editor)}] = {{"
+        for tab in order_tabs(editor, tabs):
+            yield f"        [{lua(tab)}] = {lua(tabs[tab])},"
+        yield "    },"
+    yield "}"
+    yield "local scopeNames = {"
+    for editor, tabs in sorted(by_editor.items()):
+        yield f"    [{lua(editor)}] = {lua(order_tabs(editor, tabs))},"
+    yield "}"
+    yield READER.strip()

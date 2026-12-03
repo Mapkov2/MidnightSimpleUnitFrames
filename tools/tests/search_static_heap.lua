@@ -3,6 +3,7 @@ local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local measure = arg[3] == "--measure"
 local M = { Search = {}, pages = {}, navItems = {}, Tr = function(s) return s end }
+function M.PageDescriptor(key) return M.pages[key] end
 local ns = { MSUF2 = M, Translate = function(s) return s end }
 local locale = arg[4] or "enUS"
 if locale ~= "enUS" then

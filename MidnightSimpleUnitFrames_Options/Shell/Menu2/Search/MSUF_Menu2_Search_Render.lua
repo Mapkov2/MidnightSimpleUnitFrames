@@ -90,7 +90,8 @@ local function OpenResultRow(row)
         if M.nav and M.nav.searchBox then M.nav.searchBox:ClearFocus() end
         return
     end
-    OpenSearchTarget(row.pageKey, row.query, row.fallback, row.anchor, row.route, row.rec and row.rec.exactTarget)
+    local exact = row.rec and row.rec.exactTarget
+    OpenSearchTarget(row.pageKey, row.query, row.fallback, row.anchor, row.route, exact)
 end
 local function EnsureResultRow(view, index)
     local row = view.rows[index]

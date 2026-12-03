@@ -352,9 +352,9 @@ local function CreatePaletteController(parent, searchBox, standalone)
         if rec.noOpen then return true end
         local bridge = SearchBridge()
         if type(bridge.OpenSearchTarget) ~= "function" then return false end
-        bridge.OpenSearchTarget(rec.key, query, rec.anchorFallback or rec.label or rec.title,
+        local called, opened = bridge.OpenSearchTarget(rec.key, query, rec.anchorFallback or rec.label or rec.title,
             rec.anchor, rec.route, rec.exactTarget)
-        return true
+        return called and opened ~= false
     end
 
     function controller:Submit(query)

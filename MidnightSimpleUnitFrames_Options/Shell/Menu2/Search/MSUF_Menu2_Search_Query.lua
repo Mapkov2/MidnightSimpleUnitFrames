@@ -1078,6 +1078,9 @@ function SearchText.ReleaseQueryCaches()
     utfTokens, utfTokenCount = {}, 0
 end
 
+SearchText.BuildQueryClauses = BuildSearchQueryClauses
+SearchText.ClauseScore = SearchClauseScore
+
 Parts.AddPageLocalizedSearchKeywords = AddPageLocalizedSearchKeywords
 Parts.BuildSearchQueryClauses = BuildSearchQueryClauses
 Parts.BuildSearchTokenList = BuildSearchTokenList

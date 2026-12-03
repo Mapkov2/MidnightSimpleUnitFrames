@@ -19,12 +19,17 @@ local mw = MenuWorld.Open(root, flavor, { clientScriptBindings = true,
     end })
 local M = mw.M
 local pages = {}
-for key in pairs(M.pages) do pages[#pages + 1] = key end
+for _, registry in ipairs({ M.pages, M.editorSources }) do
+    for key in pairs(registry) do pages[#pages + 1] = key end
+end
 table.sort(pages)
 local failures = {}
 for _, key in ipairs(pages) do
     local ok, err = pcall(function()
-        assert(mw:Select(key), "selection refused")
+        if M.editorSources[key] then
+            if not M.scrollChild then assert(mw:Select("home")) end
+            assert(M.BuildPageEntry(key, true), "source refused")
+        else assert(mw:Select(key), "selection refused") end
         local entry = assert(M.cache[key], "selected page built no entry")
         -- Expanding one section may create more nested lazy sections.
         for _ = 1, 3 do

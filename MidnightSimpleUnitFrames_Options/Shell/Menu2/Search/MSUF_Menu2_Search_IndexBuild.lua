@@ -647,6 +647,8 @@ local function ExactQueryTarget(normalized)
     end
     -- A provider conflict is false and must not fall through to another guess.
     if target ~= nil then return target end
+    target = M.UnitEditor and M.UnitEditor.StatusQueryTarget(normalized, NormalizeSearchText)
+    if target then return target end
     target = SearchData.NaturalQueryTarget(normalized)
     if target == nil then target = SearchProviders.CompactTarget(SEARCH_STATE.providerCache, normalized) end
     if target ~= nil then return target end
@@ -663,9 +665,16 @@ local function QueryScope(rec, target)
 end
 
 local function ScopedQueryResult(rec, target)
-    if not target or not target.querySettingKey then return rec end
-    local kind, value, setting = QueryScope(rec, target)
-    if not kind or setting ~= target.querySettingKey then return rec end
+    if not target then return rec end
+    local kind, value, setting
+    if target.indicator then
+        kind, value, setting = "unitStatus", target.indicator, target.statusKey
+    elseif target.querySettingKey then
+        kind, value, setting = QueryScope(rec, target)
+        if not kind or setting ~= target.querySettingKey then return rec end
+    else
+        return rec
+    end
     local result, exact = {}, {}
     for k, v in pairs(rec) do result[k] = v end
     setmetatable(result, getmetatable(rec))

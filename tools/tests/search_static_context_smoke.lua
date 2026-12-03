@@ -3,9 +3,10 @@ local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local Rows = assert(loadfile(root .. "/tools/tests/search_static_rows.lua"))()
 local suffix = flavor == "Mainline" and "" or "_Classic"
 local base = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/"
-local _, inline, data = Rows.Load(root, base .. "MSUF_Menu2_Search_StaticIndex_Data" .. suffix .. ".lua")
+local sourceRows, inline, data = Rows.Load(root, base .. "MSUF_Menu2_Search_StaticIndex_Data" .. suffix .. ".lua")
 assert(data.StaticIndexContextBlob, "context dictionary missing")
 local M = { Search = data, pages = {}, navItems = {}, Tr = function(s) return s end }
+function M.PageDescriptor(key) return M.pages[key] end
 local ns = { MSUF2 = M, Translate = function(s) return s end }
 M.Search.Text = { NormalizeSearchText = function(s) return s:lower():gsub("%s+", " ") end,
     SearchEffectiveLocale = function() return "enUS" end }
@@ -31,6 +32,7 @@ end
 local first, expected = Decode(), {}
 for i, row in ipairs(first.GetRecords()) do
     assert(row[1] == i, "static row ID changed at " .. i)
+    assert(row.searchIdentity == sourceRows[i][8], "original search identity changed at " .. i)
     expected[i] = Signature(first, row)
 end
 local encoded, dictionary = data.StaticIndexBlob, data.StaticIndexContextBlob

@@ -36,7 +36,7 @@ for _, target in ipairs({
 end
 local legacy = { statusPetHappiness = "pet_happiness", statusPetXP = "pet_xp", statusThreat = "threat" }
 local cases = {}
-for page in pairs(M.pages) do
+for page in pairs(M.editorSources) do
     local unit = page:match("^uf_(.+)$")
     if unit and M.SupportsUnitPage(page) then
         for _, choice in ipairs(M.UnitPage.StatusValues(unit)) do
@@ -81,33 +81,26 @@ local warmed, lastProfile = {}, nil
 -- the complete profile and reuse that tree while changing only menu selection.
 for _, case in ipairs(cases) do
     local row, exact = case.row, case.row.exactTarget
-    M.unitStatusSelection = M.unitStatusSelection or {}
-    M.unitStatusTabSelection = M.unitStatusTabSelection or {}
-    M.gfStatusIconTabSelection = M.gfStatusIconTabSelection or {}
-    if case.unit then
-        M.unitStatusSelection[case.unit], M.unitStatusTabSelection[case.unit] = "leader", "advanced"
-    else
-        M.gfScope, M.gfStatusIconSelection, M.gfStatusIconTabSelection[case.scope] = "party", "roleIcon", "advanced"
-    end
+    local editorPage = case.unit and "uf_editor" or "gf_editor"
     local viewKey = row.key .. ":" .. (case.scope or "")
     -- Each snapshot still visits all live keys. Reuse unchanged immutable
     -- branches across successive choices, including changes made by cold pages.
     local before = warmed[viewKey] and Snapshot(lastProfile, mw.env.MSUF_DB)
     if before then lastProfile = before end
-    local wrapper = warmed[viewKey] and M.cache[row.key].wrapper
+    local wrapper = warmed[viewKey] and M.cache[editorPage].wrapper
     local opened, anchor, matched = api.OpenSearchTarget(row.key, case.query, row.label, nil, nil, exact)
     DrainTimers()
     Check(opened and anchor and matched, "exact route failed " .. exact.controlId)
-    if case.unit then
-        Check(M.unitStatusSelection[case.unit] == case.value and M.unitStatusTabSelection[case.unit] == "basic",
-            "unit selection/tab wrong " .. exact.controlId)
-    else
-        Check(M.gfScope == case.scope and M.gfStatusIconSelection == case.value
-            and M.gfStatusIconTabSelection[case.scope] == "basic", "group selection/tab wrong " .. exact.controlId)
-    end
+    local entry = M.cache[editorPage]
+    local ui = entry and entry.editorUI
+    local selected = ui and ui.inspectedSetting
+    local status = selected and selected.status
+    Check(selected and selected.control:match("%.status%.selected%.enabled$"), "did not select the native status toggle " .. exact.controlId)
+    Check(M.activeKey == editorPage and ui and ui.scope == (case.unit or case.scope), "wrong frame " .. exact.controlId)
+    Check((type(status) == "table" and status.value or status) == case.value, "wrong marker " .. exact.controlId)
     if before then
         Check(Capture(before, mw.env.MSUF_DB) == nil, "navigation changed profile " .. exact.controlId)
-        Check(M.cache[row.key].wrapper == wrapper, "navigation rebuilt cached page " .. exact.controlId)
+        Check(entry and entry.wrapper == wrapper, "navigation rebuilt cached page " .. exact.controlId)
     end
     warmed[viewKey] = true
     count = count + 1

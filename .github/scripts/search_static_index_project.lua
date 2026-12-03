@@ -621,7 +621,7 @@ local function VisitWorkspaceStates(M, capture)
     if type(M.InvalidatePage) ~= "function" or type(M.BuildPageEntry) ~= "function" then
         Fail("the Menu2 page lifecycle API did not load")
     end
-    local pages, visited = M.pages or {}, 0
+    local pages, visited = setmetatable({}, { __index = function(_, k) return M.PageDescriptor(k) end }), 0
     local laneTools = WORKSPACE_LANE_TOOLS
     if namespace.Client.IsRetail == true then
         laneTools = { unpack(WORKSPACE_LANE_TOOLS) }

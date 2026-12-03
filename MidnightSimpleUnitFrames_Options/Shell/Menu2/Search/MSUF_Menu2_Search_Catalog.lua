@@ -403,7 +403,7 @@ function SearchProviders.AddRow(cache, row, pageInfoByKey)
     if type(row) ~= "table" then return false end
     local pageKey = row.pageKey
     if type(pageKey) ~= "string" or pageKey == "" or pageKey == "search"
-        or not (M.pages and M.pages[pageKey])
+        or not M.PageDescriptor(pageKey)
         or (M.SupportsUnitPage and M.SupportsUnitPage(pageKey) == false) then
         return false
     end
@@ -616,7 +616,7 @@ function SearchProviders.FilterAvailable(records, job, deadline)
     for _, isAvailable in pairs(SEARCH_STATE.availability) do predicates[#predicates + 1] = isAvailable end
     for read = job and job.index or 1, #records do
         local rec = records[read]
-        local available = rec.easterEgg or (M.pages and M.pages[rec.key]) ~= nil
+        local available = rec.easterEgg or M.PageDescriptor(rec.key) ~= nil
         if available and not rec.easterEgg then
             local settingKey = Search.StaticIndex.TargetField(rec, "settingKey")
             for p = 1, #predicates do
@@ -645,7 +645,7 @@ end
 --- predicates get the page key and a page-shaped record, as for page records.
 local pageAvailabilityProbe = { kind = "page" }
 local function IsSearchPageAvailable(pageKey)
-    if type(pageKey) ~= "string" or not (M.pages and M.pages[pageKey]) then return false end
+    if type(pageKey) ~= "string" or not M.PageDescriptor(pageKey) then return false end
     if M.SupportsUnitPage and not M.SupportsUnitPage(pageKey) then return false end
     pageAvailabilityProbe.key = pageKey
     for _, isAvailable in pairs(SEARCH_STATE.availability) do

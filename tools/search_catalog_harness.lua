@@ -419,9 +419,9 @@ M.scrollFrame = nil
 
 local pageBuildFailures = {}
 local pageKeys = {}
-for key, spec in pairs(M.pages or {}) do
-    if type(key) == "string" and type(spec) == "table" and type(spec.build) == "function" then
-        pageKeys[#pageKeys + 1] = key
+for _, registry in ipairs({ M.pages, M.editorSources }) do
+    for key, spec in pairs(registry) do
+        if type(spec.build) == "function" then pageKeys[#pageKeys + 1] = key end
     end
 end
 table.sort(pageKeys)

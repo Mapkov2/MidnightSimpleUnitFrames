@@ -5,6 +5,12 @@ local mw = MenuWorld.Open(root, flavor, { page = "home", locale = locale })
 local M, failures, checked = mw.M, {}, 0
 assert(mw.core.FinalizeLocale() == locale)
 local api, index = M.Search._CoreAPI, M.Search.StaticIndex
+local methods, illegalSizeHook = mw.world.widgets.Methods, false
+local hook = methods.HookScript
+function methods:HookScript(name, ...)
+    if self._msuf2PreviewRange and name == "OnValueChanged" then illegalSizeHook = true end
+    return hook(self, name, ...)
+end
 local function Check(ok, message)
     checked = checked + 1
     if not ok then failures[#failures + 1] = message end
@@ -90,12 +96,37 @@ for _, case in ipairs(routes) do
             local opened, anchor, exact = api.OpenSearchTarget(row.key, case[1], row.label, nil, row.route, row.exactTarget)
             Ready()
             Check(opened and anchor and exact, "exact navigation " .. case[1] .. " pass " .. pass)
-            Check(M.unitStatusSelection[case[3]] == case[4], "wrong selection " .. case[1] .. ": " ..
-                tostring(M.unitStatusSelection[case[3]]))
+            local ui = M.activeKey == "uf_editor" and M.cache.uf_editor.editorUI
+            local selected = ui and ui.inspectedSetting
+            Check(ui and ui.scope == case[3] and selected and selected.status == case[4],
+                "wrong selection " .. case[1] .. ": " .. tostring(selected and selected.status))
         end
     end
     end
 end
+local colorRow = assert(Find("target race text color", "uf_target"))
+local ui = assert(M.cache.uf_editor.editorUI)
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+local _, _, exact = api.OpenSearchTarget(colorRow.key, "target race text color", colorRow.label, nil, colorRow.route, colorRow.exactTarget)
+Check(exact, "laid out target color action did not receive focus")
+local colorButton
+for _, button in ipairs(ui.actionButtons or {}) do
+    if button:IsVisible() and button.action and button.action.control == index.TargetField(colorRow, "controlId") then colorButton = button end
+end
+assert(colorButton, "missing Race Text color button")
+local picker, owners = M.Widgets.OpenColorContextPicker
+M.Widgets.OpenColorContextPicker = function(_, items) owners = items end
+colorButton:Click("LeftButton")
+M.Widgets.OpenColorContextPicker = picker
+assert(owners and #owners == 1, "missing native color owner")
+local f = assert(M.UnitPage.FindStatusSpec("target", "raceText").colorPrefix)
+local db = mw.env.MSUF_DB
+local other = db.player[f .. "ColorR"]
+owners[1]._msuf2OnColorChanged(.21, .43, .65)
+Check(db.target[f .. "ColorR"] == .21 and db.target[f .. "ColorG"] == .43 and db.target[f .. "ColorB"] == .65
+    and db.player[f .. "ColorR"] == other, "native text dialog wrote another indicator")
 local hasLayerStatus = false
 for _, spec in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
     if spec.value == "layerStatusText" then hasLayerStatus = true end
@@ -111,10 +142,13 @@ if flavor == "Forever" then
             local opened, anchor, exact = api.OpenSearchTarget(row.key, query, row.label, nil, row.route, row.exactTarget)
             Ready()
             Check(opened and anchor and exact, "layer status navigation: " .. query)
-            Check(M.gfStatusIconSelection == "layerStatusText", "layer status selection: " .. query)
+            local ui = M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI
+            local selected = ui and ui.inspectedSetting
+            Check(selected and selected.status and selected.status.value == "layerStatusText", "layer status selection: " .. query)
         end
     end
 end
+Check(not illegalSizeHook, "the preview size command was skinned as a native slider")
 for _, failure in ipairs(failures) do print("FAIL: " .. failure) end
 assert(#failures == 0, #failures .. " search regressions")
 print("search_status_findability_smoke " .. flavor .. " " .. locale .. ": " .. checked .. " checks")
