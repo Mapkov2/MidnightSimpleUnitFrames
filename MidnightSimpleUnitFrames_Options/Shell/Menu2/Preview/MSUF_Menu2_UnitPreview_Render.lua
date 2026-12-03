@@ -204,6 +204,9 @@ function Stage.ResolveInputs(st)
     root:Activate()
     local scene = root:Unit(key)
     if not scene then return false end
+    local auraReader = box._msuf2PinnedPreviewPageKey == "uf_editor" and MSUF.MSUF2.UnitEditorAuraRows
+    scene.editorAuraProfile = auraReader and auraReader.PreviewProfile() or nil
+    scene.paintPreviewAuras = auraReader and auraReader.PaintPreviewAuras or nil
     if box._unitScene and box._unitScene ~= scene then box._unitScene:Hide() end
     box._unitScene = scene
     local sample = box._unitSample or {}

@@ -824,17 +824,34 @@ end
 -- first step waits for the preview apply the pick queued.
 local HEALTH_DEMO_STEPS = { { .2, .45 }, { 1.3, .85 }, { 2.5, false } }
 local healthDemoToken = 0
+local healthDemoFrame
+local function StopHiddenHealthDemo(frame)
+    if healthDemoFrame == frame then healthDemoFrame = nil end
+end
 function Shared.PlayHealthChangeDemo()
     local preview = MSUF.UFPreview
     local box = preview and preview.active
     local scene = box and box._unitScene
     if not (scene and scene.StepHealth and C_Timer and C_Timer.After) or (scene.root and scene.root.animating) then return end
+    local frame = scene:Frame()
+    if not frame or not frame:IsVisible() then return end
+    if not frame._msuf2HealthDemoHooked then
+        frame:HookScript("OnHide", StopHiddenHealthDemo)
+        frame._msuf2HealthDemoHooked = true
+    end
+    healthDemoFrame = frame
     healthDemoToken = healthDemoToken + 1
     local token = healthDemoToken
     for _, step in ipairs(HEALTH_DEMO_STEPS) do
         C_Timer.After(step[1], function()
-            if token ~= healthDemoToken or (scene.root and scene.root.animating) then return end
-            if step[2] then scene:StepHealth(step[2]) else scene:RefreshData(false) end
+            if token ~= healthDemoToken or healthDemoFrame ~= frame or preview.active ~= box
+                or box._unitScene ~= scene or (scene.root and scene.root.animating) then return end
+            if step[2] then
+                scene:StepHealth(step[2])
+            else
+                healthDemoFrame = nil
+                scene:RefreshData(false)
+            end
         end)
     end
 end
@@ -1052,6 +1069,7 @@ function Shared.MakeTextSlotState(owner, scopeKeyFn, slotTableName, moveTableNam
     end
     local state = {}
     function state.CurrentSlot(kind)
+        if M.editorTextSlot then return M.editorTextSlot end
         local byScope = owner[slotTableName][ScopeKey()]
         local slot = byScope and byScope[kind] or "center"
         return (slot == "left" or slot == "center" or slot == "right") and slot or "center"
@@ -1157,6 +1175,7 @@ function Shared.CustomAnchorEditor(ctx, parent, opts)
         M.RunWithHistory(type(title) == "function" and title() or title, type(key) == "function" and key() or key, fn)
     end
     box:SetScript("OnEnterPressed", function(self)
+        if opts.canWrite and not opts.canWrite() then return end
         local value = self:GetText() or ""
         WithHistory(opts.commitTitle or "Set Anchor", opts.commitKey, function() if opts.setValue then opts.setValue(value, "commit") end end)
         self:ClearFocus()
@@ -1183,10 +1202,12 @@ function Shared.CustomAnchorEditor(ctx, parent, opts)
     end
     local pick = SmallButton(box, opts.pickLabel or "Pick", opts.pickWidth or 50, 6)
     pick:SetScript("OnClick", function()
+        if opts.canWrite and not opts.canWrite() then return end
         local overlay = MSUF.Require("MSUF_EnsureAnchorPicker", SELF)()
         if not overlay then return end
         overlay._isCandidateAllowed = opts.isCandidateAllowed
         overlay._onPick = function(frameName)
+            if opts.canWrite and not opts.canWrite() then return end
             WithHistory(opts.pickTitle or opts.commitTitle or "Pick Anchor", opts.pickKey or opts.commitKey,
                 function()
                     if opts.setValue then opts.setValue(frameName or "", "pick") end
@@ -1196,21 +1217,34 @@ function Shared.CustomAnchorEditor(ctx, parent, opts)
         overlay:Show()
     end)
     RegisterOwnedControl(pick, opts, "pick", opts.pickLabel or "Pick", "button", "action")
-    M.ControlSchema.SetSetting(pick, opts.valueSetting or opts.valueSettingKey)
-    pick._msuf2ControlSchema.ephemeralReason = nil
+    if pick._msuf2ControlSchema then Schema.SetSetting(pick, opts.valueSetting or opts.valueSettingKey) end
     local clear = SmallButton(pick, opts.clearLabel or "Clear", opts.clearWidth or 50, 4, true)
     clear:SetScript("OnClick", function()
+        if opts.canWrite and not opts.canWrite() then return end
         if opts.clearValue then opts.clearValue() elseif opts.setValue then opts.setValue("", "clear") end
         box:SetText("")
     end)
     RegisterOwnedControl(clear, opts, "clear", opts.clearLabel or "Clear", "button", "action")
-    M.ControlSchema.SetSetting(clear, opts.valueSetting or opts.valueSettingKey)
-    clear._msuf2ControlSchema.ephemeralReason = nil
+    if clear._msuf2ControlSchema then Schema.SetSetting(clear, opts.valueSetting or opts.valueSettingKey) end
     M.TrackRefresh(ctx, Refresh)
     Schema.Custom(box, { id = (box._msuf2RuntimeControlRecord or {}).controlId or "shared.customAnchor",
         kind = "textinput", setting = opts.valueSetting or opts.valueSettingKey,
         labelKey = opts.label or "Custom Anchor Frame", scope = opts.controlDomain or "shared",
         applyDomain = "anchoring", owner = box, get = opts.getValue })
+    if M.EditorRows and not M.EditorRows.Owns(box) then
+        box._msuf2BuildEditorRow = function(rowCtx, rowParent, width, isActive)
+            local rowOpts = {}
+            for key, value in pairs(opts) do rowOpts[key] = value end
+            rowOpts.x, rowOpts.y, rowOpts.width = 0, 0, width - (opts.pickWidth or 50) - (opts.clearWidth or 50) - 10
+            rowOpts.getValue = function() if isActive() and opts.getValue then return opts.getValue() end end
+            rowOpts.canWrite = function()
+                return isActive() and box._msuf2AppliedEnabled ~= false and box:IsEnabled() and not M.IsConfigCombatLocked()
+            end
+            local row = Shared.CustomAnchorEditor(rowCtx, rowParent, rowOpts)
+            row.box._msuf2ControlSchema.id = box._msuf2ControlSchema.id
+            return row.box
+        end
+    end
     return { label = label, box = box, pick = pick, clear = clear, Refresh = Refresh }
 end
 function Shared.MakeDragSortRows(parent, defs, opts)

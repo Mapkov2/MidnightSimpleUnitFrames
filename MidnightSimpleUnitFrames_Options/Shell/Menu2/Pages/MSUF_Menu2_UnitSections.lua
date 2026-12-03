@@ -117,7 +117,7 @@ end
 local UnitSectionShared = M.UnitSectionsShared or {}
 local SetSectionHeaderStatus = UnitSectionShared.SetSectionHeaderStatus
 
-local BuildPreview, BuildTopActions, ApplyUnitFrameEnabledGate, Preview, UNIT_TAB_ORDER, UNIT_PAGE_FOR_UNIT, UnitFrameEnabled,
+local ApplyUnitFrameEnabledGate, UNIT_TAB_ORDER, UNIT_PAGE_FOR_UNIT, UnitFrameEnabled,
     SectionNumber = M.UnitSectionFactories.Page(
     MSUF, M, FILE, PixelLayoutRegion, Core, C_Timer, W, T, ControlGates, UP, floor, max, UNIT_PAGES, UF_COPY_CATEGORIES,
     DefaultCopyTarget, UnitTopLabel, UnitTopLabelKey, UnitTopPillWidth, NewCopyScopeDefaults, ConfirmCopyToAll, CopyUnitSettings,
@@ -135,6 +135,10 @@ local BuildLayout, BuildInlineText, BuildStatus, BuildLoadConditions, BuildBossL
     { Core = Core, RequestUnitApply = RequestUnitRuntimeApply }
 )
 
+function UP.FrameSizeSummary(c)
+    return SectionNumber(c.width, 220) .. " x " .. SectionNumber(c.height, 40) .. " px"
+end
+
 local function UnitSectionUX(unit)
     local fields = UP.SectionFields or {}
     local sections = {
@@ -142,9 +146,7 @@ local function UnitSectionUX(unit)
         -- honours a stored ROUNDED/SQUARE; Reset section is the way to clear it.
         frame_basics = { fields = "healthLossStyle healthGainStyle healthEdgeStyle smoothFill chunkedFill emberFill healFlash " ..
             "reverseFillBars verticalFillBars healthColorMode frameBarShape",
-            summary = function(c)
-            return SectionNumber(c.width, 220) .. " x " .. SectionNumber(c.height, 40) .. " px"
-        end },
+            summary = UP.FrameSizeSummary },
         portrait = { fields = fields.portrait, copy = "portrait" },
         power_bar = { fields = fields.power_bar, copy = "power" },
         text = { fields = fields.text, copy = "text" },
@@ -258,7 +260,7 @@ local function BuildBasicsColorRows(ctx, sec, unit, colW, gap, x1, x2, x3, label
                 end
             } --[[schema setter: H4.UnitSections.1]],
             tip = { "Health Color Scheme",
-                "Use Global follows the Unitframe Global Coloring mode from Colors. Other choices override only this frame.",
+                "Choose All frames to follow the shared health color scheme, or pick a scheme for this frame.",
                 TIP_OPTS },
             meta = SettingMeta(ctx, "basics.health_color_mode", unit, "healthColorMode"), scope = unit,
         },
@@ -544,20 +546,12 @@ local function PrepareBasicsShell(ctx, sec, unit)
     end
     return refresh
 end
--- Boss and Arena keep their stacked-frame page preview alive only while the page is showing.
-Preview.pages = {
-    boss = { key = "uf_boss", request = "RequestBossPagePreviewForKey", set = "SetBossPagePreviewActive" },
-    arena = { key = "uf_arena", request = "RequestArenaPagePreviewForKey", set = "SetArenaPagePreviewActive" },
-}
 local function BuildUnitPage(info)
     return function(ctx)
         local unit = info.unit
         local sectionUX = UnitSectionUX(unit)
-        local pagePreview = Preview.pages[unit]
-        if pagePreview and ctx and ctx.wrapper then Preview.TrackPage(ctx, pagePreview) end
+        local editorSource = ctx.entry.editorSource
         local builder = W.PageBuilder(ctx)
-        BuildTopActions(ctx, builder, unit, info.label)
-        BuildPreview(ctx, builder, unit)
         LazySection(ctx, builder, unit, function(lazyCtx, lazyBuilder, lazyUnit)
             return BuildBasics(lazyCtx, lazyBuilder, lazyUnit, info.label)
         end, "frame_basics", "Basics", 234, PrepareBasicsShell)
@@ -566,7 +560,13 @@ local function BuildUnitPage(info)
         if UNIT_AURAS_MENU_UNITS[unit] and type(M.BuildAuras3UnitSection) == "function" then
             -- This workspace owns nested Buff/Debuff/Custom sections and previews;
             -- the lazy one-section proxy would stack those sections into one body.
-            M.BuildAuras3UnitSection(ctx, builder, unit, sectionUX)
+            if editorSource then
+                ctx.entry.BuildEditorAuraArea = function()
+                    M.BuildAuras3UnitSection(ctx, builder, unit, sectionUX)
+                end
+            else
+                M.BuildAuras3UnitSection(ctx, builder, unit, sectionUX)
+            end
         end
         if UP.BuildRegisteredSections then UP.BuildRegisteredSections(ctx, builder, unit, "after_auras", sectionUX) end
         if unit == "target" then
@@ -584,9 +584,14 @@ local function BuildUnitPage(info)
         LazySection(ctx, builder, unit, BuildLoadConditions, "load_conditions", "Visibility", 210)
         if UP.BuildRegisteredSections then UP.BuildRegisteredSections(ctx, builder, unit, "after_load_conditions", sectionUX) end
         UnitSectionShared.AttachSectionUX(ctx, sectionUX)
-        M.TrackRefresh(ctx, function()
-            ApplyUnitFrameEnabledGate(ctx, unit)
-        end)
+        local function RefreshUnitGate() ApplyUnitFrameEnabledGate(ctx, unit) end
+        if editorSource then
+            function ctx.entry.RefreshEditorUnitGate()
+                local gate = ctx.entry._msuf2FrameGate
+                if not gate or gate.enabled ~= UnitFrameEnabled(unit) then RefreshUnitGate() end
+            end
+        end
+        M.TrackRefresh(ctx, RefreshUnitGate)
         if builder.RelayoutCollapsibles then builder:RelayoutCollapsibles() end
         ctx:SetContentHeight(math.abs(builder.y) + 42)
     end
@@ -603,7 +608,7 @@ local function UnitAuraViewKey(unit)
 end
 for key, info in pairs(UNIT_PAGES) do
     local variantKey = UnitAuraViewKey(info.unit)
-    M.RegisterPage(key, {
+    M.RegisterEditorSource(key, {
         title = info.title,
         build = BuildUnitPage(info),
         version = 29,

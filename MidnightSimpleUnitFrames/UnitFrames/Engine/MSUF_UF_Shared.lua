@@ -152,6 +152,7 @@ end
 --- element must leave their frame lane untouched. Unit specs never set the
 --- flag and the key stays absent for them.
 function Shared.CompileAlpha(alpha, conf, externalOoc)
+  if conf and conf.opacityEnabled == false then conf = nil end
   local hpAlpha = Clamp01(conf and conf.hpBarAlpha, 1)
   local oocAlpha = Clamp01(conf and conf.oocFadeAlpha, 0.5)
   alpha.active = hpAlpha < 1

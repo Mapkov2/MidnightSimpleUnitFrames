@@ -96,7 +96,7 @@ DeclareGeneral("castbars", [[
 DeclareGeneral("unitframes", [[
     healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength
     useBarBorder portraitFillBorder dispelBorderTrigger fontSlug fontTextAlpha
-    hpBarAlpha powerBarAlpha hpBgAlpha powerBarBgAlpha alphaExcludeTextPortrait alphaExcludePredictionBars
+    opacityEnabled hpBarAlpha powerBarAlpha hpBgAlpha powerBarBgAlpha alphaExcludeTextPortrait alphaExcludePredictionBars
 ]])
 DeclareGeneral("colors", [[
     absorbBarColorMigrationV2 barBgClassColor barBgColorMode barBgMatchHPColor barMode

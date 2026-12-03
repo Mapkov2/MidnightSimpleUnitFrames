@@ -297,6 +297,17 @@ function BoxBuild.LayerRail(box, s)
         return PreviewHelpers.LayoutLayerRail(self, self.sidebar, self.layerButtons, railWidth)
     end
 end
+local function StatusSizeSpec(box, handle)
+    if not handle or not box.statusHandles or box.statusHandles[handle._key] ~= handle then return end
+    if box._msuf2PinnedPreviewPageKey == "uf_editor" and box._msufPanel._msufLastApplyKey ~= box.key then return end
+    if handle._sizeUnit ~= box.key then
+        local id = handle._key == "elite" and "eliteicon" or handle._key
+        local spec = M2.UnitPage.FindStatusSpec(box.key, id)
+        handle._sizeUnit, handle._sizeSpec = box.key, spec and spec.value == id and spec
+    end
+    return handle._sizeSpec
+end
+
 function BoxBuild.Selection(box, s)
     local canvas = s.canvas
     if M2.PreviewSelectionBar then
@@ -308,6 +319,22 @@ function BoxBuild.Selection(box, s)
             Snap = true,
             HandleList = function(owner) return owner.handles end,
             HandleLabel = function(handle) return handle._label or handle._key end,
+            ReadStatusSize = function(owner, handle)
+                local spec = StatusSizeSpec(owner, handle)
+                if spec then
+                    return M2.UnitPage.ReadStatusSize(owner.key, spec), 8, 64,
+                        M2.UnitPage.FrameEnabled(owner.key) and M2.UnitPage.StatusEnabled(owner.key, spec)
+                end
+            end,
+            WriteStatusSize = function(owner, handle, value)
+                local spec = StatusSizeSpec(owner, handle)
+                if not spec then return end
+                local unit, label = owner.key, TR("Size")
+                M2.CaptureHistory(label, "uf_" .. unit .. ":slider:" .. label, function()
+                    M2.UnitPage.SetNumber(unit, spec.size, value, "MSUF2_STATUS_SIZE", { preview = true })
+                    M2.UnitPage.RefreshStatusRuntime(unit, spec)
+                end, unit .. "." .. spec.size)
+            end,
             ReadOffsets = Preview.ReadSelectionCoordinates,
             WriteOffsets = Preview.WriteSelectionCoordinates,
             ResetOffsets = Preview.ResetSelectionOffsets,

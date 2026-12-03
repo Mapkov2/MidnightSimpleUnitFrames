@@ -236,6 +236,29 @@ function StatusSection.PrepareSearch(state, ctx, unit)
 end
 -- Native status rows keep their original input metadata and binding lifecycle.
 -- The physical family is declared before binding and follows the selected icon.
+function UP.ReadStatusSize(unit, spec)
+    local fallback = spec.defaultSize
+    if spec.textIndicator or spec.inlineName then fallback = ReadStatusNumber(unit, "nameFontSize", fallback or 14) end
+    return ReadStatusNumber(unit, spec.size, fallback, spec.legacySize)
+end
+
+function UP.StatusEnabled(unit, spec)
+    if not spec then return false end
+    local conf = GetConf(unit)
+    local g = GetGeneral()
+    local value = conf and conf[spec.show]
+    if value == nil then value = g and g[spec.show] end
+    if value ~= nil then return value and true or false end
+    if spec.legacyShow and spec.legacyState then
+        local master = ReadStatusBool(unit, spec.legacyShow, true)
+        local states = g and type(g.statusIndicators) == "table" and g.statusIndicators or nil
+        local state = states and states[spec.legacyState]
+        if state == nil then state = spec.defaultShow end
+        return master and state and true or false
+    end
+    return spec.defaultShow and true or false
+end
+
 local function BindScalar(ctx, widget, unit, path, kind, get, declaration, fallback, nativeMetadata)
     local setting = declaration.setting or (declaration.key and unit .. "." .. declaration.key)
     local field, policy = declaration.field, declaration.write
@@ -259,7 +282,9 @@ local function BindScalar(ctx, widget, unit, path, kind, get, declaration, fallb
     local spec = { id = meta.controlId, kind = kind, scope = unit, applyDomain = "unitStatus", meta = meta,
         setting = setting, get = get, write = policy, nativeMetadata = { nativeMetadata },
         defaultSource = function() return fallback end }
-    if kind == "slider" then
+    if widget._msuf2PreviewRange then
+        spec.range = widget._msuf2PreviewRange
+    elseif kind == "slider" then
         local low, high = widget:GetMinMaxValues()
         spec.range = { low, high, 1 }
     end
@@ -276,22 +301,7 @@ function StatusSection.PrepareBinders(state, ctx, unit)
             M.SelectPage(ctx.key)
         end
     end
-    local function ReadStatusEnabled(spec)
-        if not spec then return false end
-        local conf = GetConf(unit)
-        local g = GetGeneral()
-        local value = conf and conf[spec.show]
-        if value == nil then value = g and g[spec.show] end
-        if value ~= nil then return value and true or false end
-        if spec.legacyShow and spec.legacyState then
-            local master = ReadStatusBool(unit, spec.legacyShow, true)
-            local states = g and type(g.statusIndicators) == "table" and g.statusIndicators or nil
-            local state = states and states[spec.legacyState]
-            if state == nil then state = spec.defaultShow end
-            return master and state and true or false
-        end
-        return spec.defaultShow and true or false
-    end
+    local function ReadStatusEnabled(spec) return UP.StatusEnabled(unit, spec) end
     local RegisterStatusSearch, selectedStatusContract = state.RegisterStatusSearch, state.selectedStatusContract
     local function BindStatusPlacementSlider(parent, label, minValue, maxValue, xPos, yPos, width, specKey, defaultKey,
         fallback, reason, searchLabel, keywords, normalize)
@@ -515,6 +525,12 @@ local VIRTUAL_INDICATORS = {
     { "statusPetXP", "status.indicator.pet_xp", { "pet xp", "pet experience", "pet experience bar" } },
     { "statusThreat", "status.indicator.threat", { "threat", "threat percent", "aggro", "aggro percent" } },
 }
+function UP.StatusIndicatorPath(value)
+    for _, item in ipairs(VIRTUAL_INDICATORS) do
+        if item[1] == value then return item[2], item end
+    end
+    return "status.indicator." .. value:lower()
+end
 function StatusSection.RegisterVirtualIndicators(state, ctx, unit, selector)
     if type(M.RegisterVirtualRuntimeControl) ~= "function" then return end
     local Refresh = state.RefreshStatusSectionState
@@ -527,10 +543,8 @@ function StatusSection.RegisterVirtualIndicators(state, ctx, unit, selector)
     M.RegisterVirtualRuntimeControl(section, "unit-status-section")
     for _, choice in ipairs(StatusValues(unit)) do
         local spec = FindStatusSpec(unit, choice.value)
-        local item
-        for _, legacy in ipairs(VIRTUAL_INDICATORS) do if legacy[1] == choice.value then item = legacy break end end
         if spec and spec.value == choice.value then
-            local path = item and item[2] or ("status.indicator." .. choice.value:lower())
+            local path, item = UP.StatusIndicatorPath(choice.value)
             local meta = StatusSection.VirtualIndicatorMeta(ctx, unit, path, spec, selector, state.SelectStatusExact)
             meta.sectionId = "status_icons"
             meta.keywords = STATUS_SEARCH_TERMS[choice.value] or (item and item[3]) or { "status icons", "status indicator" }
@@ -750,47 +764,50 @@ function StatusSection.BuildIconStyleControls(state, ctx, unit)
     }, IconAssetValuesForCurrentStatus, function() if RefreshStatusSectionState then RefreshStatusSectionState() end end)
     local selectedTextShortcut
     if W.AttachContextColorShortcut then
-        selectedTextShortcut = W.AttachContextColorShortcut(selectedCard, {
-            title = "Selected Status Text Settings",
-            historyLabel = "Status text color",
-            historySource = "menu:unit-status-text-color",
-            offsetX = -76,
-            textSettings = {
-                scope = unit,
-                unit = unit,
-                kind = "status",
-                subtitle = "Font style follows the Fonts menu for this frame; the color can be set per indicator.",
-                colorTitle = "Status text color",
-                -- Resolves to the selected indicator's own color, falling back to
-                -- the frame font color while that indicator has none.
-                -- A difficulty-graded Level Text ignores its own static color, so
-                -- the picker lists the five global level bands it is painted with
-                -- instead of a color the frame is not currently using.
-                colorReferences = function()
-                    local spec = CurrentStatusSpec(unit)
-                    if spec and spec.value == "level" and state.LevelDifficultyColorEnabled()
-                        and M._levelDifficultyColorReferences then
-                        return M._levelDifficultyColorReferences
-                    end
-                    if spec and spec.value == "statusThreat" and state.ThreatColorCurveEnabled
-                        and state.ThreatColorCurveEnabled() and M._threatCurveColorReferences
-                        and #M._threatCurveColorReferences > 0 then
-                        return M._threatCurveColorReferences
-                    end
-                    return STATUS_TEXT_COLOR_REFERENCES
-                end,
-                maxColorTargets = 5,
-                colorContext = function()
-                    local spec = CurrentStatusSpec(unit)
-                    return {
-                        unit = unit,
-                        colorPrefix = spec and spec.colorPrefix or nil,
-                        colorLabel = spec and spec.text or nil,
-                    }
-                end,
-                capabilities = { baseline = false },
-            },
-        })
+        function state.sec.EditorStatusTextOptions(indicator)
+            return {
+                title = "Selected Status Text Settings",
+                historyLabel = "Status text color",
+                historySource = "menu:unit-status-text-color",
+                offsetX = -76,
+                textSettings = {
+                    scope = unit,
+                    unit = unit,
+                    kind = "status",
+                    subtitle = "Font style follows the Fonts menu for this frame; the color can be set per indicator.",
+                    colorTitle = "Status text color",
+                    -- Resolves to the selected indicator's own color, falling back to
+                    -- the frame font color while that indicator has none.
+                    -- A difficulty-graded Level Text ignores its own static color, so
+                    -- the picker lists the five global level bands it is painted with
+                    -- instead of a color the frame is not currently using.
+                    colorReferences = function()
+                        local spec = indicator or CurrentStatusSpec(unit)
+                        if spec and spec.value == "level" and state.LevelDifficultyColorEnabled()
+                            and M._levelDifficultyColorReferences then
+                            return M._levelDifficultyColorReferences
+                        end
+                        if spec and spec.value == "statusThreat" and state.ThreatColorCurveEnabled
+                            and state.ThreatColorCurveEnabled() and M._threatCurveColorReferences
+                            and #M._threatCurveColorReferences > 0 then
+                            return M._threatCurveColorReferences
+                        end
+                        return STATUS_TEXT_COLOR_REFERENCES
+                    end,
+                    maxColorTargets = 5,
+                    colorContext = function()
+                        local spec = indicator or CurrentStatusSpec(unit)
+                        return {
+                            unit = unit,
+                            colorPrefix = spec and spec.colorPrefix or nil,
+                            colorLabel = spec and spec.text or nil,
+                        }
+                    end,
+                    capabilities = { baseline = false },
+                },
+            }
+        end
+        selectedTextShortcut = W.AttachContextColorShortcut(selectedCard, state.sec.EditorStatusTextOptions())
         local current = CurrentStatusSpec(unit)
         selectedTextShortcut:SetShown(current and (current.textIndicator == true
             or current.inlineName == true or current.statusTextState ~= nil))
@@ -838,20 +855,13 @@ function StatusSection.BuildPlacementCard(state, ctx, unit)
         "raid group style", "parentheses", "brackets", "no brackets", "group number style",
     }, RAID_GROUP_NAME_STYLES, nil, "status.raid_group.style", nil,
         { settingKey = tostring(unit) .. ".raidGroupNameStyle" })
-    local size = Schema.Build(ctx, placementCard, {{ "slider", "status.selected.size", 14, { "Size", 8, 64, 1, 300 },
-        scope = unit, beforeBind = function(size)
-            Shared.PlaceSlider(placementCard, size, placeLeftX, -54, placeLeftW)
-        end, bind = function(size)
+    local size = Schema.Build(ctx, placementCard, {{ "previewSize", "status.selected.size", 14, { "Size", 8, 64, 1 },
+        scope = unit, bind = function(size)
             BindScalar(ctx, size, unit, "status.selected.size", "slider",
                 function()
                     local spec = CurrentStatusSpec(unit)
                     if not spec then return 14 end
-                    local fallback = spec.defaultSize
-                    -- Text indicators and the inline group number inherit the frame's name
-                    -- font size until their own size key is written, so the slider has to
-                    -- open on the size the player actually sees.
-                    if spec.textIndicator or spec.inlineName then fallback = ReadStatusNumber(unit, "nameFontSize", fallback or 14) end
-                    return ReadStatusNumber(unit, spec.size, fallback, spec.legacySize)
+                    return UP.ReadStatusSize(unit, spec)
                 end,
                 { field = "size", write = { call = SetNumber, args = { "MSUF2_STATUS_SIZE", { preview = true } },
                     after = function() RefreshStatusRuntime(unit, CurrentStatusSpec(unit)) end
@@ -863,6 +873,7 @@ function StatusSection.BuildPlacementCard(state, ctx, unit)
         "raid group size", "raid group name size", "group number size",
     }, nil, nil, "status.selected.size", nil, selectedStatusContract)
     AttachStatusExactTarget(size, "size")
+    size._msuf2EditorEnabled = function() return state.ReadStatusEnabled(CurrentStatusSpec(unit)) end
     local function CurrentStatusAnchorValues()
         local spec = CurrentStatusSpec(unit)
         local values = (spec and spec.anchors) or STATUS_ANCHORS
@@ -1070,7 +1081,6 @@ function StatusSection.BindRefreshState(state, ctx, unit)
     end
     local function LayoutStatusControls(inlineName)
         Shared.PlaceDropdown(placementCard, raidGroupStyle, placeRightX, -54, min(180, placeRightW))
-        Shared.PlaceSlider(placementCard, size, placeLeftX, -54, placeLeftW)
         if petXPWidth then Shared.PlaceSlider(placementCard, petXPWidth, placeRightX, -116, placeRightW) end
         Shared.PlaceDropdown(placementCard, anchor, placeLeftX, -116, placeLeftW)
         Shared.PlaceSlider(placementCard, layer, placeLeftX, -178, placeLeftW)
@@ -1135,7 +1145,7 @@ function StatusSection.BindRefreshState(state, ctx, unit)
         ShowControl(raidGroupStyle, inlineName)
         if petXPWidth then ShowControl(petXPWidth, spec and spec.value == "statusPetXP") end
         ShowControl(test, showTestMode)
-        ShowControls(true, size, anchor, layer, advanced.layer)
+        ShowControls(true, anchor, layer, advanced.layer)
         ShowControls(not inlineName, previewLabel, current, all, previewCard, advanced.current, advanced.all)
         ShowControls(spec ~= nil, reset, advanced.reset)
         ShowControl(advanced.test, showTestMode and not inlineName)
@@ -1154,6 +1164,7 @@ function StatusSection.BindRefreshState(state, ctx, unit)
         RefreshIconPreviewStrip(spec, isEnabled)
         SetSectionHeaderStatus(sec, nil)
     end)
+    sec.RefreshEditorStatus = RefreshStatusSectionState
     M.TrackCollapsibleRefresh(ctx, sec, RefreshStatusSectionState)
 end
 function StatusSection.Build(ctx, builder, unit)

@@ -1,0 +1,342 @@
+local root, client = ...
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local mw = World.Open(root, client, {
+    beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        local env = world.env
+        env.GetCurrentKeyBoardFocus = function() return nil end
+        env.IsControlKeyDown = function() return false end
+        env.IsShiftKeyDown = function() return false end
+        env.GetCursorPosition = function() return 360, 240 end
+        local meta, units = getmetatable(env), { target=true, player=true }
+        local index = meta.__index
+        meta.__index = function(t, key)
+            if units[key:match("^MSUF_(.+)$")] then return nil end
+            return index(t, key)
+        end
+    end,
+    clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+})
+local M, core, db = mw.M, mw.core, mw.env.MSUF_DB
+local function ShowSetting(ui, scope, id, key)
+    if ui.scope ~= scope then assert(ui:SetScope(scope)) end
+    for _, part in ipairs(ui.parts) do
+        for _, row in ipairs(part.settings) do
+            if row.control == id and (not key or row.savedKey == key) then
+                assert(ui:Reveal(scope, part.key, row))
+                mw:RunTimers()
+                local widget = row.previewSize and ui.unitBox._msuf2SelectionBar.editSize or ui.unitEditorWidgets and ui.unitEditorWidgets[row.key]
+                assert(widget and widget:IsVisible(), "inspector did not display " .. id)
+                assert(not widget._msuf2EditorTool, "expected a native editor binding for " .. id)
+                return widget
+            end
+        end
+    end
+    error("pilot catalog dropped " .. id)
+end
+
+local function Click(widget) World.FireScript(widget, "OnClick", "LeftButton") end
+local function CheckAuraAppearanceGates(ui)
+    for _, page in ipairs({ "auras3_buffs", "auras3_debuffs", "auras3_styling" }) do
+        local prefix = "menu2." .. page .. ".auras.style.appearance.icon-style."
+        local function Show(suffix)
+            assert(M.EditorPilot.RevealResult(page, { controlId = prefix .. suffix }))
+            local control = assert(ui.unitEditorWidgets[ui.inspectedSetting.key])
+            World.FireVisibilityScripts(control:GetParent())
+            return control
+        end
+        for _, group in ipairs({
+            { "styleborderenabled", "styleborderthickness", "border-style", "stylebordercolor-alpha" },
+            { "styleshadowenabled", "styleshadowsize", "styleshadowcolor-alpha" },
+        }) do
+            local toggle = Show(group[1])
+            if toggle._msuf2CommandAction.get() then Click(toggle) end
+            for i = 2, #group do assert(not Show(group[i]):IsEnabled(), prefix .. group[i]) end
+            local slider = Show(group[2])
+            local value = slider._msuf2CommandAction.get()
+            local nextValue = value == 2 and 3 or 2
+            World.FireScript(slider, "OnValueChanged", nextValue)
+            assert(slider._msuf2CommandAction.get() == value, "disabled aura detail wrote its setting")
+            Click(Show(group[1]))
+            for i = 2, #group do assert(Show(group[i]):IsEnabled(), prefix .. group[i]) end
+            slider = Show(group[2])
+            World.FireScript(slider, "OnValueChanged", nextValue)
+            assert(slider._msuf2CommandAction.get() == nextValue, "enabled aura detail lost its native writer")
+            Click(Show(group[1]))
+            World.FireScript(slider, "OnValueChanged", value)
+            slider = Show(group[2])
+            assert(not slider:IsEnabled() and slider._msuf2CommandAction.get() == nextValue, "stale aura detail wrote")
+        end
+    end
+end
+local function CheckBarLook(ui)
+    local prefix = "menu2.opt.colors.advanced."
+    local modeId, enabledId = prefix .. "appearance.bar.mode", prefix .. "appearance.gradient.enabled"
+    local g, target = db.general, db.target
+    local previous = { g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient, target.healthColorMode }
+    g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient = "dark", true, false, false
+    target.healthColorMode = "UNIFIED"
+    assert(ui:SelectPart("Health", true, nil, "basics"))
+    mw:RunTimers()
+    local mode, toggle = ui.unitEditorWidgets[modeId], ui.unitEditorWidgets[enabledId]
+    assert(mode and mode:IsVisible() and toggle and toggle:IsVisible(), "Bar look Basics lost its mode or gradient switch")
+    assert(not toggle:IsEnabled() and target.healthColorMode == "UNIFIED", "browsing Bar look changed a frame override")
+    local function Choose(value)
+        for _, button in ipairs(mode.buttons) do
+            if button._msuf2Value == value then Click(button) return end
+        end
+        error("missing Bar mode choice " .. value)
+    end
+    Choose("gradient")
+    assert(g.barMode == "gradient" and toggle:IsEnabled(), "choosing Gradient did not unlock the switch immediately")
+    assert(mode.buttons[4]._msuf2Active and mode.buttons[4]._msuf2Label:GetText() == M.Tr("Gradient")
+        and not mode._msuf2SelectionMotions, "the inspector selection obscures its caption")
+    assert(target.healthColorMode == "UNIFIED" and not g.darkMode and not g.useClassColors)
+    Click(toggle)
+    assert(g.enableHealthGradient and target.healthColorMode == "UNIFIED")
+    local function Control(suffix)
+        local widget = ShowSetting(ui, "all frames", prefix .. suffix)
+        local holder = widget:GetParent()
+        if not holder._menuCoreWorldVisibility then
+            World.FireVisibilityScripts(holder)
+            World.FireScript(holder, "OnShow")
+        end
+        return widget
+    end
+    for _, stop in ipairs({ "low", "mid", "high" }) do assert(Control("general.health.gradient." .. stop):IsEnabled()) end
+    assert(Control("appearance.gradient.strength"):IsEnabled())
+    toggle = Control("appearance.gradient.enabled")
+    Click(toggle)
+    assert(not Control("appearance.gradient.strength"):IsEnabled(), "disabled gradient left its strength editable")
+    assert(not Control("general.health.gradient.low"):IsEnabled())
+    mode = Control("appearance.bar.mode")
+    Choose("unified")
+    assert(g.barMode == "unified", "Unified click left bar mode " .. tostring(g.barMode))
+    local unified = Control("general.unified.bar")
+    assert(unified:IsEnabled(), "Unified bar color did not enable")
+    assert(not Control("appearance.dark.mode.tone"):IsEnabled(), "Dark tone stayed enabled in Unified mode")
+    mode = Control("appearance.bar.mode")
+    Choose("dark")
+    assert(Control("appearance.dark.mode.tone"):IsEnabled() and not Control("general.unified.bar"):IsEnabled())
+    assert(not Control("appearance.gradient.enabled"):IsEnabled() and target.healthColorMode == "UNIFIED")
+    local power = "menu2.opt.bars.global.power."
+    local shared = {}
+    for _, part in ipairs(ui.parts) do for _, row in ipairs(part.settings) do shared[row.control] = true end end
+    assert(shared[power .. "realtime.text"] and not shared[power .. "smooth.fill"] and not shared[power .. "chunked.fill"])
+    local previousSmooth, previousChunked = db.player.powerSmoothFill, db.player.powerChunkedFill
+    for _, fill in ipairs({ "smooth", "chunked" }) do
+        local field = fill == "smooth" and "powerSmoothFill" or "powerChunkedFill"
+        assert(M.EditorPilot.RevealResult("opt_bars", { controlId = power .. fill .. ".fill", settingKey = "player." .. field }))
+        local control = ShowSetting(ui, "player", "menu2.uf_player.unit.power." .. field:lower())
+        assert(control:IsEnabled(), "Player lost its editable power-fill switch")
+        if control._msuf2CommandAction.get() then Click(control) end
+        Click(control)
+    end
+    assert(db.player.powerChunkedFill and db.player.powerSmoothFill == false)
+    db.player.powerSmoothFill, db.player.powerChunkedFill = previousSmooth, previousChunked
+    g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient, target.healthColorMode = unpack(previous, 1, 5)
+    assert(M.EditorPilot.RevealResult("opt_bars", { controlId = "menu2.opt.bars.global.gradient.health.strength",
+        settingKey = "general.gradientStrength" }))
+    assert(ui.scope == "all frames")
+end
+
+local function CheckPilot()
+    local gradient = "menu2.opt.bars.global.gradient.enable.gradient"
+    local name = "menu2.uf_target.unit.text.name.show"
+    db.general.hpPowerTextSelectedKey, db.general._fontScopeKey = "pet", "focus"
+    db.general.enableGradient = false
+    db.target.showName = true
+    local ui = assert(M.EditorPilot.Open("all frames"))
+    mw:RunTimers()
+    -- The offline frame harness does not compute anchor-driven dimensions.
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout()
+    ui:RefreshSelection()
+    CheckBarLook(ui)
+    local blizzardFrames = "menu2.auras3_styling.auras.style.appearance.blizzard-aura-frames.hide-"
+    for _, lane in ipairs({ "buff", "debuff" }) do
+        local switch = ShowSetting(ui, "all frames", blizzardFrames .. lane .. "s")
+        local field = lane == "buff" and "hideBlizzardBuffFrame" or "hideBlizzardDebuffFrame"
+        local before = not not db.auras3.shared[field]
+        assert(switch._msuf2CommandAction.get() == before, "global aura row lost its source during deferred layout")
+        Click(switch)
+        mw:RunTimers()
+        assert(db.auras3.shared[field] == not before)
+        Click(switch)
+        mw:RunTimers()
+        assert(db.auras3.shared[field] == before)
+    end
+    local snapshot = core.ProfileFields.CopySnapshot(db)
+    local dispel = assert(ui.partByKey.Dispel)
+    for _, row in ipairs(dispel.settings) do
+        if row.page == "opt_colors" then
+            assert(ui:Reveal("all frames", dispel.key, row))
+            mw:RunTimers()
+            local source = M.cache.opt_colors
+            assert(M.activeKey == "uf_editor" and (not source or source.editorSource and not source.wrapper:IsVisible()),
+                "inspecting a shared color opened the native color painter")
+            break
+        end
+    end
+    assert(core.ProfileFields.Equal(snapshot, db), "browsing shared Dispel settings changed the profile")
+    local function Shape(kind)
+        return ShowSetting(ui, "all frames", "menu2.auras3_styling.auras.style.lane." .. kind .. ".auras3-icon-shape")
+    end
+    local previousAppearance = M.auraAppearanceContainer
+    local buff = Shape("buff")
+    local debuff = Shape("debuff")
+    assert(buff ~= debuff and Shape("buff"):IsVisible() and Shape("debuff"):IsVisible())
+    assert(M.auraAppearanceContainer == previousAppearance, "inspecting shape changed native aura selection")
+    local originalBuff = db.auras3.shared.appearanceIconShapes and db.auras3.shared.appearanceIconShapes.buff
+    local shape = Shape("debuff")
+    shape._msuf2CommandAction.set("CIRCLE")
+    assert(db.auras3.shared.appearanceIconShapes.debuff == "CIRCLE" and db.auras3.shared.appearanceIconShapes.buff == originalBuff)
+    local adapter = ui.mod.adapter
+    local offset = { savedKey = "target.nameOffsetX", geometry = "x" }
+    assert(not adapter.PreviewField(ui, dispel, offset))
+    local shared = ShowSetting(ui, "all frames", gradient)
+    assert(db.general.hpPowerTextSelectedKey == "pet" and db.general._fontScopeKey == "focus")
+    Click(shared)
+    assert(db.general.enableGradient == true, "shared editor did not write the shared setter")
+    assert(db.general.hpPowerTextSelectedKey == "pet")
+    db.general.gradientDirDown, db.general.gradientDirRight = false, true
+    local arrow = ShowSetting(ui, "all frames", "schema:opt_bars:menu2.opt.bars.global.gradient.health.direction.down")
+    Click(arrow)
+    assert(db.general.gradientDirDown and not db.target.gradientDirDown and db.general.hpPowerTextSelectedKey == "pet")
+    local hideTrade = ShowSetting(ui, "all frames", "menu2.opt.castbar.global.filters.castbar.hide.trade.skills")
+    local from = not not db.general.castbarHideTradeSkills
+    Click(hideTrade)
+    assert(db.general.castbarHideTradeSkills ~= from)
+    assert(ui.castPreview and ui.castPreview.editorHost:IsVisible() and ui.castPreview.scene)
+    M.castbarTimerSelection = "fatigue"
+    local ownTimer = ShowSetting(ui, "all frames", "menu2.opt.castbar.global.timers.breath.own.size")
+    local before = core.TimerBars.Get("breath", "ownSize")
+    Click(ownTimer)
+    assert(core.TimerBars.Get("breath", "ownSize") ~= before and M.castbarTimerSelection == "breath")
+    assert(ui.inspectedKey == "timer:breath" and ui.castPreview.timerSample.id == "breath")
+    assert(ui.castPreview.layoutUnit == "timers" and ui.castPreview.timerSample)
+    local outline = ShowSetting(ui, "all frames", "menu2.opt.bars.global.outline.color")
+    assert(not ui.castPreview.editorHost:IsVisible() and ui.sharedHost:IsVisible())
+    local nativePicker, pickerTarget = M.Widgets.OpenContextColors, nil
+    M.Widgets.OpenContextColors = function(_, _, targets) pickerTarget = targets[1] end
+    Click(outline)
+    M.Widgets.OpenContextColors = nativePicker
+    assert(pickerTarget and pickerTarget.captureState and pickerTarget.restoreState)
+    pickerTarget.setRGB(.2, .4, .6, .7)
+    assert(db.general.barOutlineColorG == .4 and db.general.hpPowerTextSelectedKey == "pet")
+    local priority = ShowSetting(ui, "all frames", "menu2.opt.bars.global.highlight.priority.enabled")
+    if not priority._msuf2CommandAction.get() then Click(priority) end
+    local first = ShowSetting(ui, "all frames", "menu2.opt.bars.global.highlight.priority.order.order")
+    local dragList = first:GetParent()
+    local oldFirst, oldSecond = dragList.rows[1].key, dragList.rows[2].key
+    dragList.GetTop = function() return 100 end
+    first.GetCenter = function() return 0, 63 end
+    World.FireScript(first, "OnDragStop")
+    assert(db.general.hlPrioOrder[1] == oldSecond and db.general.hlPrioOrder[2] == oldFirst)
+    pickerTarget.setRGB(.3, .5, .7, .8)
+    assert(db.general.barOutlineColorG == .4, "a closed shared color picker wrote another edit")
+    db.target.fontOverride, db.target.hlOverride, db.target.hlPrioEnabled = true, true, true
+    local resetBars = ShowSetting(ui, "all frames", "menu2.opt.bars.global.scope.overrides.reset")
+    Click(resetBars)
+    assert(db.target.hlOverride ~= true and db.target.fontOverride and db.target.hlPrioEnabled)
+    local resetFonts = ShowSetting(ui, "all frames", "menu2.opt.fonts.global.scope.overrides.reset")
+    Click(resetFonts)
+    assert(db.target.fontOverride ~= true and db.general._fontScopeKey == "focus")
+    local target = ShowSetting(ui, "target", name)
+    assert(ui.unitBox and ui.unitBox:IsVisible() and core.UFPreview.active == ui.unitBox)
+    db.general.fontTextAlpha, db.target.fontTextAlpha = .9, .8
+    local opacityId, ownFontId = "menu2.opt.fonts.global.text.style.opacity", "menu2.opt.fonts.global.scope.override.enabled"
+    local opacity = ShowSetting(ui, "target", opacityId)
+    assert(not opacity:IsEnabled())
+    Click(ShowSetting(ui, "target", ownFontId))
+    opacity = ShowSetting(ui, "target", opacityId)
+    assert(opacity:IsEnabled())
+    for _, button in ipairs(opacity.buttons) do if button._msuf2Value == .70 then Click(button) end end
+    assert(db.target.fontTextAlpha == .70 and db.general.fontTextAlpha == .9 and db.general._fontScopeKey == "focus")
+    Click(ShowSetting(ui, "target", ownFontId))
+    assert(not ShowSetting(ui, "target", opacityId):IsEnabled())
+    target = ShowSetting(ui, "target", name)
+    local power = assert(ui.partByKey.Power)
+    local initialPower = adapter.Presence(power, "target")
+    assert(type(initialPower) == "boolean")
+    assert(adapter.SetPresence(power, "target", not initialPower))
+    assert(adapter.Presence(power, "target") ~= initialPower)
+    assert(adapter.SetPresence(power, "target", initialPower))
+    local handle = assert(ui.unitBox.handleName)
+    assert(adapter.PreviewField(ui, nil, offset) == handle, "native name offset did not resolve")
+    assert(adapter.FocusSetting(ui, nil, offset), "native name offset did not select")
+    Click(target)
+    assert(db.target.showName == false, "target editor did not write the native target name setting")
+    Click(shared)
+    assert(db.general.enableGradient == true, "hidden shared inspector wrote a setting")
+    M.unitStatusSelection = { target = "level" }
+    db.target.showRaidMarker, db.target.showLeaderIcon = false, false
+    local marker = ShowSetting(ui, "target", "menu2.uf_target.unit.status.selected.enabled", "target.showRaidMarker")
+    Click(marker)
+    assert(db.target.showRaidMarker and not db.target.showLeaderIcon and M.unitStatusSelection.target == "level")
+    local levelSize = db.target.levelIndicatorSize
+    local size = ShowSetting(ui, "target", "menu2.uf_target.unit.status.selected.size", "target.raidMarkerSize")
+    World.FireScript(size, "OnEditFocusGained")
+    size:SetText("31")
+    World.FireScript(size, "OnEnterPressed")
+    assert(db.target.raidMarkerSize == 31 and db.target.levelIndicatorSize == levelSize)
+    local disabled = ShowSetting(ui, "target", "menu2.uf_target.unit.status.selected.size", "target.leaderIconSize")
+    local leaderSize = db.target.leaderIconSize
+    assert(not disabled:IsEnabled())
+    World.FireScript(disabled, "OnEditFocusGained")
+    disabled:SetText("27")
+    World.FireScript(disabled, "OnEnterPressed")
+    assert(db.target.leaderIconSize == leaderSize and M.unitStatusSelection.target == "level")
+    assert(mw:Select("home") and not M.cache.uf_editor.wrapper:IsShown())
+    -- This fixture dispatches explicit Hide only, not the inherited child OnHide event.
+    World.FireVisibilityScripts(ui.unitBox)
+    World.FireScript(ui.body, "OnHide")
+    mw:RunTimers()
+    Click(target)
+    assert(db.target.showName == false and core.UFPreview.active ~= ui.unitBox)
+    assert(M.EditorPilot.Open("target") == ui)
+    mw:RunTimers()
+    assert(ui.unitBox:IsVisible() and core.UFPreview.active == ui.unitBox)
+    assert(db.general.hpPowerTextSelectedKey == "pet" and db.general._fontScopeKey == "focus")
+    local function Reopen()
+        assert(mw:Select("home"))
+        assert(M.EditorPilot.Open("target") == ui)
+        mw:RunTimers()
+        return #mw.world.widgets.frames
+    end
+    local warm = Reopen()
+    assert(Reopen() == warm, "cached pilot return allocated frames")
+    local function CheckCaption(id, scope)
+        local widget = ShowSetting(ui, scope, id)
+        local original = assert(M.RuntimeControlCatalog.Get(id)).widget
+        local caption = original._msuf2Title or original._msuf2Label
+        assert((widget._msuf2Title or widget._msuf2Label):GetText() == caption:GetText())
+        assert(widget._msuf2EditorHistoryWidget == original)
+    end
+    CheckCaption("menu2.uf_target.unit.portrait.portraitbgenabled", "target")
+    CheckCaption("menu2.uf_target.unit.basics.fill_direction", "target")
+    CheckAuraAppearanceGates(ui)
+    if not M.CLASSIC_AURA_FILTERS_REDUCED then
+        local lane = db.auras3.perUnit.target
+        lane.blacklist, lane.overrideBlacklist = nil, nil
+        lane.filters = core.ProfileFields.CopySnapshot(lane.filters)
+        lane.filters.debuffs.nonPlayer, lane.filters.buffs.onlyMine = nil, false
+        M.ClearHistory()
+        local filter = ShowSetting(ui, "target", "menu2.uf_target.auras.unit-workspace.lane.buff.filters.enabled")
+        local enabled = filter._msuf2CommandAction.get()
+        assert(not lane.blacklist and lane.overrideBlacklist == nil and lane.filters.debuffs.nonPlayer == nil)
+        -- Another writer has a pending change in the same profile subtree.
+        lane.filters.buffs.onlyMine = true
+        Click(filter)
+        mw:RunTimers()
+        assert(db.auras3.perUnit.target.filters.buffs.enabled == not enabled)
+        assert(M.Undo())
+        lane = db.auras3.perUnit.target
+        assert(not lane.filters.buffs.onlyMine and lane.filters.buffs.enabled == enabled)
+        assert(lane.blacklist and lane.overrideBlacklist and lane.filters.debuffs.nonPlayer == false)
+        assert(M.Redo() and db.auras3.perUnit.target.filters.buffs.onlyMine)
+    end
+end
+CheckPilot()
+print("unit editor native bindings, scope isolation and owner restoration passed: " .. client)

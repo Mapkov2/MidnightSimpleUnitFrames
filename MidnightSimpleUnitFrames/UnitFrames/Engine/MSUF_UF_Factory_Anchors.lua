@@ -66,8 +66,15 @@ local function SnapshotFrameToUIParent(frame, preserveSize)
   if not (frame and frame.GetCenter and UIParent and UIParent.GetCenter) or InCombat() then return false end
   local frameX, frameY = frame:GetCenter()
   local parentX, parentY = UIParent:GetCenter()
-  local width = preserveSize == true and frame.GetWidth and frame:GetWidth() or nil
-  local height = preserveSize == true and frame.GetHeight and frame:GetHeight() or nil
+  local width, height
+  if preserveSize == true then
+    if frame.GetSize then
+      width, height = frame:GetSize()
+    else
+      width = frame.GetWidth and frame:GetWidth()
+      height = frame.GetHeight and frame:GetHeight()
+    end
+  end
   local frameScale = frame.GetEffectiveScale and frame:GetEffectiveScale() or 1
   local parentScale = UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
   if issecretvalue and (issecretvalue(frameX) or issecretvalue(frameY)

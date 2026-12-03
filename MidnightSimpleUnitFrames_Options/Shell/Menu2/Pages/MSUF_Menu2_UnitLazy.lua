@@ -125,10 +125,19 @@ local function QueueHiddenSectionBuild(job)
     PumpHiddenSectionQueue()
 end
 UnitPage.PumpBackgroundSections = function() PumpHiddenSectionQueue() end
-local function BuildRegisteredSectionLazy(ctx, builder, unit, spec)
+local function BuildRegisteredSectionLazy(ctx, builder, unit, spec, materialize)
     local hidden = ctx and ctx.entry and ctx.entry.hiddenBuild and true or false
     local sectionId, title, height, defaultOpen = ResolveLazyMeta(ctx, builder, unit, spec)
     if not sectionId then return spec.build(ctx, builder, unit, spec) end
+    if ctx.entry.editorSource and not materialize then
+        local sources = ctx.entry.editorSections or {}
+        ctx.entry.editorSections = sources
+        sources[sectionId] = function()
+            BuildRegisteredSectionLazy(ctx, builder, unit, spec, true)
+            sources[sectionId] = nil
+        end
+        return true
+    end
     local shellBody = builder:CollapsibleSection(sectionId, title, height, defaultOpen)
     local shellEntry = shellBody and shellBody._msuf2CollapsibleEntry
     if shellEntry then Schema.Section(shellBody, unit or ctx.key) end
@@ -140,10 +149,8 @@ local function BuildRegisteredSectionLazy(ctx, builder, unit, spec)
         searchRouteOpen = true
         pendingSearchSections[shellEntry.stateKey] = nil
     end
-    local shellRefresh
     local built = false
     local building = false
-    local LazyRefresh
     local function RefreshNewControls(fromIndex)
         local refreshers = ctx and ctx.refreshers
         if type(refreshers) ~= "table" then return end
@@ -172,7 +179,7 @@ local function BuildRegisteredSectionLazy(ctx, builder, unit, spec)
         if shellEntry then
             RefreshNewControls(refreshStart)
             local refresh = shellEntry._msuf2RefreshState
-            if type(refresh) == "function" and refresh ~= LazyRefresh then refresh(shellEntry) end
+            if type(refresh) == "function" then refresh(shellEntry) end
             local gate = ctx and ctx.entry and ctx.entry._msuf2FrameGate
             if gate and M.ControlGates and M.ControlGates.ApplySections then
                 M.ControlGates.ApplySections(ctx, gate.key, gate.enabled, gate.opts)
@@ -188,16 +195,6 @@ local function BuildRegisteredSectionLazy(ctx, builder, unit, spec)
                 end
             end
         end
-    end
-    LazyRefresh = function(entryArg)
-        local builtNow = false
-        if shellEntry and shellEntry.open and not built then
-            BuildContent()
-            builtNow = true
-        end
-        local current = shellEntry and shellEntry._msuf2RefreshState
-        if current and current ~= LazyRefresh and not builtNow then return current(entryArg or shellEntry) end
-        if shellRefresh and not builtNow then return shellRefresh(entryArg or shellEntry) end
     end
     if hidden then
         -- Search-index builds need every section's controls, but not inside
@@ -217,41 +214,12 @@ local function BuildRegisteredSectionLazy(ctx, builder, unit, spec)
         return true
     end
     if shellEntry and type(spec.prepareShell) == "function" then
-        local refresh = spec.prepareShell(ctx, shellBody, unit, spec)
-        if type(refresh) == "function" then shellRefresh = refresh end
+        spec.prepareShell(ctx, shellBody, unit, spec)
     end
     -- Exact search builds the declared section's content before it resolves
     -- the control (W.EnsureSectionContent), as for b:LazyCollapsibleSection.
     if shellEntry then shellEntry._msuf2EnsureContent = function() BuildContent() return built end end
-    if not shellEntry then
-        BuildContent()
-    elseif shellEntry.open then
-        -- The shell already reserves the declared height, so an open section's
-        -- content can build one frame later without moving layout — this keeps
-        -- the section-heavy cold page builds out of a single frame. LazyRefresh
-        -- stays installed as the correctness valve: any state refresh that
-        -- fires earlier (search navigation, assistant flows, toggle handlers)
-        -- still builds the content immediately, and environments without a
-        -- timer keep building inline.
-        shellEntry._msuf2RefreshState = LazyRefresh
-        if searchRouteOpen then
-            BuildContent()
-        elseif C_Timer and C_Timer.After then
-            C_Timer.After(0, function()
-                if built or building then return end
-                if shellBody and shellBody.IsShown and not shellBody:IsShown() then return end
-                BuildContent()
-            end)
-        else
-            BuildContent()
-        end
-    else
-        -- A closed section builds on its first open (LazyRefresh) or when
-        -- exact search resolves a control in it (_msuf2EnsureContent). Search
-        -- never builds UI in the background (search_navigation_only_smoke),
-        -- so nothing is queued that no one would run.
-        shellEntry._msuf2RefreshState = LazyRefresh
-    end
+    if not shellEntry then BuildContent() end
     return true
 end
 function UnitPage.BuildSectionLazy(ctx, builder, unit, spec)
@@ -276,7 +244,7 @@ function UnitPage.BuildRegisteredSections(ctx, builder, unit, placement, section
             and spec.placement == placement
             and UnitSectionSupportsUnit(spec, unit)
         then
-            if spec.area then
+            if spec.area and not ctx.entry.editorSource then
                 BuildRegisteredArea(ctx, builder, unit, spec, sectionUX)
             elseif spec.lazy ~= false then
                 BuildRegisteredSectionLazy(ctx, builder, unit, spec)

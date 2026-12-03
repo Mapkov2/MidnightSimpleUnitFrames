@@ -254,7 +254,6 @@ local function BuildGroup(page,group,Bars,Apply)
     Schema.Build(page.ctx,section,rows,ROW_OPTIONS)
 end
 function ResourceExtras.BuildSections(page,Bars,Apply)
-    Schema.Section(page.ctx.entry.sections.classpower_resource_visibility,"bars")
     local lazySection=page.LazySection
     function page:LazySection(id,title,height,method,prepareShell)
         if id~="classpower_resource_marks" then return lazySection(self,id,title,height,method,prepareShell) end

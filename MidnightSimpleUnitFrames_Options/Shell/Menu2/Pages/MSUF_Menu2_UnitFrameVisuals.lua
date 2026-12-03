@@ -59,10 +59,8 @@ local function NormalizeTabKey(heights, key)
 end
 local function CurrentTab(stateKey, heights, unit)
     if unit == nil then return "general" end
-    M[stateKey] = M[stateKey] or {}
-    local key = NormalizeTabKey(heights, M[stateKey][unit])
-    M[stateKey][unit] = key
-    return key
+    local selection = M[stateKey]
+    return NormalizeTabKey(heights, selection and selection[unit])
 end
 -- Resizes a collapsible section's body to the selected tab's height and relays the page out when it changed.
 local function SetSectionBodyHeight(sec, height, fallback)

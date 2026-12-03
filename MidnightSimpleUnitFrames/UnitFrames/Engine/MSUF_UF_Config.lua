@@ -417,6 +417,7 @@ local function ResolveTextColor(general, dst)
 end
 
 local function ResolveBgAlpha(general, bars, conf)
+  if conf and conf.opacityEnabled == false then return 1 end
   local perUnit = conf and conf.hpBgAlpha
   if type(perUnit) == "number" then
     return Clamp01(perUnit, 0.85)
@@ -429,6 +430,7 @@ local function ResolveBgAlpha(general, bars, conf)
 end
 
 local function ResolvePowerBgAlpha(general, bars, conf)
+  if conf and conf.opacityEnabled == false then return 1 end
   local perUnit = conf and conf.powerBarBgAlpha
   if type(perUnit) == "number" then
     return Clamp01(perUnit, 0.85)
@@ -1568,7 +1570,7 @@ local function CompileUnitPower(out, unit, key, conf, general, bars, health, glo
       or PowerTextModeNeedsValueTicks(text.powerCenter)
       or PowerTextModeNeedsValueTicks(text.powerRight))
     or false
-  power.alpha = Clamp01(conf.powerBarAlpha, 1)
+  power.alpha = conf.opacityEnabled == false and 1 or Clamp01(conf.powerBarAlpha, 1)
   power.mode = ResolvePowerMode(general)
   power.colors = power.colors or {}
   wipe(power.colors)
@@ -1806,7 +1808,7 @@ local function CompileUnitBorder(out, conf, general, bars)
   border.bossTargetY = Number(conf.bossTargetIndicatorOffsetY, 0)
 end
 
-local function CompileUnitTail(out, unit, key, conf, general, bars)
+local function CompileUnitTail(out, unit, key, conf, general, bars, barOnly)
   CompileUnitPortrait(out, conf, general)
   if key == "boss" and out.border and MSUF.BossTargetIndicator then
     out.border.bossTargetLeftExtent, out.border.bossTargetRightExtent = MSUF.BossTargetIndicator.PortraitExtents(out)
@@ -1815,7 +1817,7 @@ local function CompileUnitTail(out, unit, key, conf, general, bars)
 
   out.auras = out.auras or {}
   local A3 = MSUF.MSUF_Auras3
-  out.auras.enabled = (A3 and A3.UnitFrameAuraEnabled and A3.UnitFrameAuraEnabled(unit) == true)
+  out.auras.enabled = (not barOnly and A3 and A3.UnitFrameAuraEnabled and A3.UnitFrameAuraEnabled(unit) == true)
     or (out.border and out.border.dispel == true)
     or (out.border and out.border.purge == true and (unit == "target" or unit == "focus"))
     or (out.dispelOverlay and out.dispelOverlay.enabled == true)
@@ -1832,7 +1834,7 @@ end
 --- ResolveUnit is the main DB-to-runtime-spec compiler for one unit token.
 --- Keep it deterministic and side-effect-light: frame creation, region updates,
 --- and event registration happen in Factory/Core after this spec exists.
-local function ResolveUnit(db, unit, out)
+local function ResolveUnit(db, unit, out, barOnly)
   out = out or {}
   local healthGloss = out.health and out.health.barGloss
   local powerGloss = out.power and out.power.barGloss
@@ -1855,7 +1857,7 @@ local function ResolveUnit(db, unit, out)
   CompileLoadConditions(out, conf)
   CompileUnitDispel(out, conf, general)
   CompileUnitBorder(out, conf, general, bars)
-  CompileUnitTail(out, unit, key, conf, general, bars)
+  CompileUnitTail(out, unit, key, conf, general, bars, barOnly)
 
   return out
 end
@@ -1994,9 +1996,15 @@ function Config.RefreshUnit(unit)
 end
 
 --- The saved settings of one unit resolved now into the caller's own table (a preview scene's private spec).
-function Config.CompileSpec(unit, out)
+function Config.CompileSpec(unit, out, barOnly, profile, editorAuraProfile)
   if not (unit and UF.IsManagedUnit and UF.IsManagedUnit(unit)) then return nil end
-  return ResolveUnit(EnsureDB(), unit, out)
+  local spec = ResolveUnit(profile or EnsureDB(), unit, out, barOnly or editorAuraProfile ~= nil)
+  if editorAuraProfile then
+    spec._msufEditorAuraProfile = editorAuraProfile
+    local cfg = MSUF.MSUF_Auras3.ResolveUnitFrameConfig(unit, spec)
+    spec.auras.enabled = spec.auras.enabled or (cfg and cfg.enabled == true) or false
+  end
+  return spec
 end
 
 function Config.GetSpec(unit)

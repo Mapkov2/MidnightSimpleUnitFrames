@@ -399,15 +399,15 @@ function Scene:Compile()
   inputs.unit = UF.Config.GetUnitDB(self.unit)
   inputs.general, inputs.bars = db.general, db.bars
   inputs.classColors, inputs.powerColors = db.classColors, db.powerColors
-  inputs.auras = db.auras3
+  inputs.auras = not self.barOnly and db.auras3 or nil
   inputs.shortenNames = db.shortenNames
   inputs.inlineTarget = self.unit == "target" and db.targettarget or nil
   local saved = self.savedInputs or {}
   self.savedInputs = saved
   local changed = SettingsChanged(inputs, saved)
-  if not self.spec or changed or self.serial ~= UF.Config.serial then
+  if not self.spec or changed or self.serial ~= UF.Config.serial or self.spec._msufEditorAuraProfile ~= self.editorAuraProfile then
     self.serial = UF.Config.serial
-    self.spec = UF.Config.CompileSpec(self.unit, self.spec)
+    self.spec = UF.Config.CompileSpec(self.unit, self.spec, self.barOnly, nil, self.editorAuraProfile)
     -- The private scene previews configured icons even outside their live context.
     local status = self.spec and self.spec.status
     if status and status.pvp then
@@ -521,10 +521,14 @@ function Scene:RefreshData(layout)
     sample = animated
   end
   local auraEnabled = spec.auras and spec.auras.enabled == true or false
-  if not self.barOnly and (layout == true or (layout ~= false and self.auraEnabled ~= auraEnabled)) then
+  local paintUnitAuras = not self.barOnly and not sample.omitUnitAuras
+  if paintUnitAuras and (layout == true or (layout ~= false and self.auraEnabled ~= auraEnabled)) then
     self.auraEnabled = auraEnabled
     local gf = MSUF.GF
-    if gf and gf.PreviewUnitFrameAuras then gf.PreviewUnitFrameAuras(frame, unit, spec, 1) end
+    if gf and gf.PreviewUnitFrameAuras then
+      if self.paintPreviewAuras then self.paintPreviewAuras(self.editorAuraProfile, gf.PreviewUnitFrameAuras, frame, unit, spec, 1)
+      else gf.PreviewUnitFrameAuras(frame, unit, spec, 1) end
+    end
     local auras = MSUF.MSUF_Auras3
     if auras and auras.PaintSceneEffects then
       local cfg = auras.ResolveAuraPreviewConfig(frame, unit, spec)
@@ -565,7 +569,7 @@ function Scene:RefreshData(layout)
   local elapsed = self.root.animating and self.root.elapsed or nil
   PaintSample(frame, unit, sample, layout, layout == false and self.root.animating == true, self.barOnly, elapsed)
   local gf = MSUF.GF
-  if not self.barOnly and gf and gf.AnimateUnitFrameAuras then gf.AnimateUnitFrameAuras(frame, self.root.animating and self.root.elapsed or nil) end
+  if paintUnitAuras and gf and gf.AnimateUnitFrameAuras then gf.AnimateUnitFrameAuras(frame, self.root.animating and self.root.elapsed or nil) end
   CloseWindow(frame)
   if not self.barOnly and MSUF.TextureLayer and MSUF.TextureLayer.PaintSample then
     MSUF.TextureLayer.PaintSample(frame, unit, sample.hpCur or (sample.hp or 1) * (sample.hpMax or UnitScene.HEALTH_MAX),

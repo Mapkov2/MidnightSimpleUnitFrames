@@ -299,6 +299,23 @@ M.TextureLayerPackItems = TEXLAYER_PACK_ITEMS
 
 -- Resolved on the first layer write: every slider step refreshes the layers through it.
 local RefreshUnitTextureLayers
+local function RefreshTextureLayer(unit)
+    RefreshUnitTextureLayers = RefreshUnitTextureLayers
+        or MSUF.Require("MSUF_RefreshUnitTextureLayers", "Shell/Menu2/Pages/MSUF_Menu2_UnitTextureLayer.lua")
+    RefreshUnitTextureLayers(unit)
+end
+
+-- The list shows all three masters simultaneously. Use the same slot keys, unit writer and refresh as the native cards.
+function UP.SetTextureLayerShown(unit, slot, enabled, ctx)
+    if M.BlockCombatAction() or not SLOT_PREFIXES[slot] or not UP.FrameEnabled(unit) then return false end
+    local field = SLOT_PREFIXES[slot] .. "Enabled"
+    if UP.ReadBool(unit, field, false) ~= enabled then
+        UP.SetBool(unit, field, enabled, "MSUF2_TEXLAYER", { preview = true })
+        RefreshTextureLayer(unit)
+        M.RequestRefresh(ctx, "MSUF2_TEXLAYER_ENABLE")
+    end
+    return UP.ReadBool(unit, field, false) == enabled
+end
 -- Whole-number readout shared by the layer size sliders.
 local function WholeNumber(control)
     if control.SetValueFormatter then
@@ -316,7 +333,7 @@ local function TextureLayerActions(ctx, unit, s)
     M.unitTexLayerSlot = M.unitTexLayerSlot or {}
     M.unitTexLayerTab = M.unitTexLayerTab or {}
     local function CurrentSlot()
-        return NormalizeSlot(M.unitTexLayerSlot[unit])
+        return s.editorSlot or NormalizeSlot(M.unitTexLayerSlot[unit])
     end
     -- Every control created by this page build belongs to exactly one texture
     -- slot. Never resolve the prefix from mutable menu state inside a later
@@ -327,11 +344,7 @@ local function TextureLayerActions(ctx, unit, s)
     local function Key(base)
         return boundPrefix .. base
     end
-    local function RefreshLayer()
-        RefreshUnitTextureLayers = RefreshUnitTextureLayers
-            or MSUF.Require("MSUF_RefreshUnitTextureLayers", "Shell/Menu2/Pages/MSUF_Menu2_UnitTextureLayer.lua")
-        RefreshUnitTextureLayers(unit)
-    end
+    local function RefreshLayer() RefreshTextureLayer(unit) end
     local function FinishPreset(changed, reason)
         if not changed then return false end
         if M.RequestUnitDomains then
@@ -473,6 +486,7 @@ local function TextureLayerBinders(ctx, s)
                 return true
             end)
     end
+    s.ExactSlot = ExactSlot
     -- Row factories shared by the cards. Each returns one replacing row sized to the card
     -- columns; `extra` carries the row's own fields and becomes the row itself.
     local R = { Meta = LayerMeta }
@@ -598,6 +612,7 @@ local function TextureLayerSetupCard(ctx, s)
             ApplyPreset(LOW_HEALTH_PRESET, "MSUF2_TEXLAYER_LOW_HEALTH_PRESET")
         end)
     end
+    s.presetButtons = presetButtons
     LayoutQuickPresets(setupCard, presetButtons)
     ctx:AddResizeCallback(function() LayoutQuickPresets(setupCard, presetButtons) end)
     if UP.RegisterControl then
@@ -647,6 +662,7 @@ local function TextureLayerAdvancedCard(ctx, s)
     -- Directional overlay gradient with a Bars-style D-pad, blend, mirroring,
     -- and a four-edge feather mask.
     local padButtons = {}
+    s.padButtons = padButtons
     local pad
     local function DirectionActive(value)
         return ReadBool(unit, Key(PAD_DIRECTION_SUFFIXES[value]), value == "RIGHT")
@@ -686,7 +702,7 @@ local function TextureLayerAdvancedCard(ctx, s)
     local padCenterColor = (T.colors and T.colors.coreRim) or { 0.043, 0.096, 0.150 }
     padCenter:SetColorTexture(padCenterColor[1], padCenterColor[2], padCenterColor[3], 0.95)
     local function PadButton(text, value, x, buttonY)
-        local btn = T.Button(pad, text, padButtonW, padButtonH)
+        local btn = T.Button(pad, text, padButtonW, padButtonH, s.editorSlot and { noSearch = true } or nil)
         btn:SetPoint("TOPLEFT", pad, "TOPLEFT", x, buttonY)
         if T.CenterButtonLabel then T.CenterButtonLabel(btn) end
         btn:SetScript("OnClick", function()
@@ -700,16 +716,20 @@ local function TextureLayerAdvancedCard(ctx, s)
             RefreshLayer()
             RefreshGradientControls()
         end)
-        if UP.RegisterControl then
-            -- It writes the layer's gradient edges, like the Bars page pad: an action,
-            -- found once by its first arrow (the others would be identical rows).
+        local base = PAD_DIRECTION_SUFFIXES[value]
+        if s.editorSlot then
+            local field = unit .. "." .. Key(base)
+            Schema.Custom(btn, { id = "menu2." .. field, kind = "button", scope = unit, applyDomain = "textureLayer",
+                owner = btn, setting = field, action = Schema.ButtonAction(btn) })
+        else
             UP.RegisterControl(btn, ctx, "texture_layer.gradient_direction." .. value, "Gradient direction", "button",
                 value == "UP" and "action" or "ephemeral")
+            Schema.Owned(btn, unit, "textureLayer")
+            local keys = {}
+            for _, prefix in ipairs(SLOT_PREFIXES) do keys[#keys + 1] = unit .. "." .. prefix .. base end
+            Schema.SetSetting(btn, Schema.Family(keys, function() return unit .. "." .. Key(base) end))
+            s.ExactSlot(btn, advancedCard, base)
         end
-        Schema.Owned(btn, unit, "textureLayer")
-        local keys = {}
-        for _, prefix in ipairs(SLOT_PREFIXES) do keys[#keys + 1] = unit .. "." .. prefix .. PAD_DIRECTION_SUFFIXES[value] end
-        Schema.SetSetting(btn, Schema.Family(keys))
         padButtons[value] = btn
         return btn
     end
@@ -937,10 +957,11 @@ local function TextureLayerRefresh(ctx, s)
         RefreshConditionalControls()
     end
     RefreshLayerControls()
+    s.RefreshControls = RefreshLayerControls
     M.TrackRefresh(ctx, RefreshLayerControls)
 end
 
-local function BuildTextureLayer(ctx, builder, unit)
+local function BuildTextureLayer(ctx, builder, unit, editorSlot)
     local ReadBool = UP.ReadBool
     local SetBool = UP.SetBool
     local ReadNumber = UP.ReadNumber
@@ -952,7 +973,7 @@ local function BuildTextureLayer(ctx, builder, unit)
     assert(ReadBool and SetBool and ReadNumber and SetNumber and SetString and SetControlEnabled and GetConf and ReviewedMeta,
         "Texture Layer requires the UnitPage settings API")
     local s = {
-        unit = unit,
+        unit = unit, editorSlot = type(editorSlot) == "number" and editorSlot,
         ReadBool = ReadBool, SetBool = SetBool, ReadNumber = ReadNumber, SetNumber = SetNumber, SetString = SetString,
         SetControlEnabled = SetControlEnabled, GetConf = GetConf, ReviewedMeta = ReviewedMeta,
     }
@@ -963,8 +984,75 @@ local function BuildTextureLayer(ctx, builder, unit)
     TextureLayerAdvancedCard(ctx, s)
     TextureLayerRulesCard(ctx, s)
     TextureLayerRefreshConditional(s)
-    TextureLayerSelectors(ctx, s)
+    if not s.editorSlot then TextureLayerSelectors(ctx, s) end
     TextureLayerRefresh(ctx, s)
+    return s
+end
+
+local function EditorSlotView(entry, unit, slot)
+    local page = entry.context.key
+    entry.editorTextureSlots = entry.editorTextureSlots or {}
+    local view = entry.editorTextureSlots[slot]
+    if not view then
+        local host = CreateFrame("Frame", nil, entry.wrapper)
+        host:Hide()
+        host:SetWidth(entry.context.width)
+        local child = { key = page, wrapper = host, refreshers = {}, fontStrings = {}, searchWidgets = {}, editorSource = true }
+        local ctx = M.CreateContext(page, host, child)
+        local s = BuildTextureLayer(ctx, W.PageBuilder(ctx), unit, slot)
+        local controls = {}
+        local function Collect(parent)
+            local schema = parent._msuf2ControlSchema
+            local meta = schema and schema.meta or parent._msuf2SearchMeta
+            local id = meta and meta.controlId or parent._msuf2RuntimeControlId
+            if id then controls[id] = parent end
+            if parent.GetChildren then
+                for _, w in ipairs({parent:GetChildren()}) do Collect(w) end
+            end
+        end
+        Collect(host)
+        for direction, button in pairs(s.padButtons) do
+            controls["menu2.uf_" .. unit .. ".unit.texture_layer.gradient_direction." .. direction:lower()] = button
+        end
+        view = { controls = controls, refresh = s.RefreshControls, state = s }
+        entry.editorTextureSlots[slot] = view
+    end
+    return view
+end
+
+function UP.OpenEditorTexturePresets(ui, slot, button)
+    local unit = ui.scope
+    local function Active()
+        return M.activeKey == "uf_editor" and ui.scope == unit and ui.partByKey[ui.inspectedKey] and ui.partByKey[ui.inspectedKey].textureSlot == slot
+            and button:IsVisible() and UP.FrameEnabled(unit) and not M.IsConfigCombatLocked()
+    end
+    if not Active() then return end
+    local entry = M.BuildPageEntry("uf_" .. unit, "editor")
+    local state = EditorSlotView(entry, unit, slot).state
+    local items = {}
+    for i, preset in ipairs(state.presetButtons) do items[i] = { value = i, text = M.Tr(preset[3]) } end
+    W.OpenDropdown(button, items, nil, function(i)
+        local preset = state.presetButtons[i]
+        if not (Active() and preset) then return end
+        if preset[2] == "texture_layer.preset.msuf_texture" then
+            W.OpenDropdown(button, TEXLAYER_PACK_ITEMS, state.CurrentPackValue(), function(value)
+                if Active() then state.ApplyPackTexture(value) ui:RefreshSelection() end
+            end)
+        else
+            preset[1]:Click("LeftButton")
+            ui:RefreshSelection()
+        end
+    end)
+end
+
+function UP.EditorTextureControl(entry, setting, unit)
+    local slot = tonumber(setting.prepareValue:match("^([123])_"))
+    if not slot then return end
+    local view = EditorSlotView(entry, unit, slot)
+    local old = view.controls[setting.control]
+    if not old or not old._msuf2ControlSchema or not M.ControlSchema.MatchesWrite(old._msuf2ControlSchema, setting.savedKey) then return end
+    if not M.EditorRows.CanBuild(old) and not (setting.kind == "button" and old._msuf2ControlSchema.action) then return end
+    return old, entry, nil, view.refresh
 end
 if type(UP.RegisterSection) == "function" then
     UP.RegisterSection({

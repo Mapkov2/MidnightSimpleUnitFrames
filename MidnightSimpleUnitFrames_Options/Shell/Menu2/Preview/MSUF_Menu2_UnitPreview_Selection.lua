@@ -483,6 +483,7 @@ SelectPreviewHandle = function(handle, skipSectionOpen)
         local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
         if focus and focus.IsObjectType and focus:IsObjectType("EditBox") and focus.ClearFocus then focus:ClearFocus() end
     end
+    if box._msuf2SelectionBar then box._msuf2SelectionBar.inspectedStatus = nil end
     box._selectedHandle = handle
     FocusPreviewKeyboardTarget(box, handle, false)
     Preview.SetArrowBindings(box, handle ~= nil)
@@ -631,6 +632,7 @@ end)
 -- Captured once by View and Input; no per-event wrapper or provider lookup.
 MSUF.UFPreviewSelection = {
     SelectHandle = SelectPreviewHandle,
+    FindHandle = FindUnitPreviewHandle,
     RefreshVisuals = RefreshHandleSelectionVisuals,
     ReadOffsets = ReadHandleOffsets,
     WriteOffsets = WriteHandleOffsets,

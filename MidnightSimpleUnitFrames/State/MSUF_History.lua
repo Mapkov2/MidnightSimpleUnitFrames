@@ -578,6 +578,43 @@ local function RevertChanges(target, changes, replaced, field)
         WriteHistoryPath(target, changes[i].path, old)
     end
 end
+-- An editor may defer the original menu's read-time defaults until the first
+-- input. Advance only the paths that initialization actually changed. Pending
+-- edits in this subtree and other profile roots still belong to their writers.
+function M.MaterializeHistoryDefaults(path, initialize)
+    local cursor = historySessionActive and historySessionSnapshot
+    local db = M.EnsureDB()
+    if not (cursor and cursor.profileDB and cursor.profileDB[path[1]]) or HistoryBusy() or IsForeignProfileSnapshot(cursor) then
+        return initialize()
+    end
+    local variants = MSUF.ProfileVariants
+    local function ProfileView()
+        if variants and variants.IsMaterialized and variants.IsMaterialized(db) then
+            return BaseProfileView(db, cursor._msuf2HistoryOwners)
+        end
+        return db
+    end
+    local beforeView = ProfileView()
+    if not beforeView then return initialize() end
+    local before = { value = DeepCopy(ReadHistoryPath(beforeView, path)) }
+    initialize()
+    local afterView = ProfileView()
+    if not afterView then return end
+    local changes = ProfileDiff(before, { value = ReadHistoryPath(afterView, path) })
+    local sync = {}
+    for _, change in ipairs(changes or {}) do
+        local full = { "profileDB", unpack(path) }
+        for i = 2, #change.path do full[#full + 1] = change.path[i] end
+        local key = table.remove(full)
+        local parent = ReadHistoryPath(cursor, full)
+        full[#full + 1] = key
+        if type(parent) == "table" and DeepEqual(parent[key], change.before) then
+            change.path = full
+            sync[#sync + 1] = change
+        end
+    end
+    ApplyChanges(cursor, sync, "after")
+end
 SyncHistoryCursor = function()
     local cursor = historySessionSnapshot
     if type(cursor) ~= "table" then

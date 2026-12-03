@@ -98,7 +98,7 @@ local function HealthColorModeLabel(mode)
     return HEALTH_COLOR_LABELS[mode] or HEALTH_COLOR_LABELS.dark
 end
 local function HealthColorModeOptions()
-    HEALTH_COLOR_OPTIONS[1].text = M.Format("Use Global (%s)", HealthColorModeLabel(GlobalHealthColorMode()))
+    HEALTH_COLOR_OPTIONS[1].text = M.Format("All frames (%s)", M.Tr(HealthColorModeLabel(GlobalHealthColorMode())))
     return HEALTH_COLOR_OPTIONS
 end
 local function ToTInlineNPCColorAvailable()

@@ -1130,7 +1130,9 @@ function Page:LazySection(id, title, height, method, prepareShell)
             prepareShell = function(...)
                 local refresh = prepareShell and prepareShell(...)
                 local section = select(2, ...)
-                if section and section._msuf2CollapsibleEntry then Schema.Section(section, "classpower") end
+                if section and section._msuf2CollapsibleEntry then
+                    Schema.Section(section, id == "classpower_resource_visibility" and "bars" or "classpower")
+                end
                 return refresh
             end,
             build = function(_, proxyBuilder)
@@ -1152,6 +1154,7 @@ end
 function Page:Build()
     self:BuildHeader()
     local preview = BuildInlineClassPowerPreview(self.ctx, self.b)
+    self.ctx.entry.resourcePreview = preview
     Schema.Custom(preview, { id = "menu2.classpower.preview", kind = "preview",
         scope = "classpower", applyDomain = "preview", owner = preview })
     self:BuildClassLayout()
@@ -1189,9 +1192,9 @@ function Page:Build()
     M.RefreshClassPowerDetachedState = self.refresh
     M.TrackRefresh(self.ctx, self.refresh)
     self.workspace:Select(self.workspace.selected, false, true)
-    MaybeOfferQuickSetup()
+    if not self.ctx.entry.editorSource then MaybeOfferQuickSetup() end
     self.ctx:SetContentHeight(math.abs(self.b.y) + 42)
 end
 
 local function BuildClassPower(ctx) Page.New(ctx):Build() end
-M.RegisterPage("classpower", { title = "MSUF Class Resources", build = BuildClassPower, version = 23 })
+M.RegisterEditorSource("classpower", { title = "MSUF Class Resources", build = BuildClassPower, version = 23 })

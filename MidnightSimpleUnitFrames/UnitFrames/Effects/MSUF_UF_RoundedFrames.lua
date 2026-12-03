@@ -990,7 +990,9 @@ ResolveGroupOutlineThickness = function(f)
   local kind = ResolveGroupKind(f)
   local thickness
   if GF then
-    thickness = GF.ScaleFrameValue(kind, GF.GetBarOutlineThickness(kind) or 0, 0)
+    local border = f and f._msufGFSpec and f._msufGFSpec.border
+    local source = border and border.thickness or GF.GetBarOutlineThickness(kind)
+    thickness = GF.ScaleFrameValue(kind, source or 0, 0)
   end
   return ClampEdgeSize(thickness, 0, 8)
 end
@@ -1000,8 +1002,7 @@ local function ResolveGroupBackdropColor(f, kind)
   kind = ResolveGroupKind(f, kind)
   local conf = GF and GF.GetConf and GF.GetConf(kind) or nil
   if not conf then return 0.1, 0.1, 0.1, 0.85 end
-  local a = tonumber(conf.hpBgAlpha)
-  if a == nil then a = 0.85 end
+  local a = conf.opacityEnabled == false and 1 or tonumber(conf.hpBgAlpha) or 0.85
   return conf.bgR or 0.1, conf.bgG or 0.1, conf.bgB or 0.1, a
 end
 

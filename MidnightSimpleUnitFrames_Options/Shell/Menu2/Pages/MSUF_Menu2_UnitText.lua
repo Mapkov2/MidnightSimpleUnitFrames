@@ -303,6 +303,9 @@ function TextSection.PrepareCardHelpers(state, ctx, unit)
     state.OptionText, state.TextModeHasPercent, state.ReversePreviewHealthMode =
         OptionText, TextModeHasPercent, ReversePreviewHealthMode
 end
+function UP.PowerTextDefault(unit)
+    return ReadBool(unit, "showPower", unit ~= "pet" and unit ~= "targettarget" and unit ~= "focustarget" and unit ~= "pettarget")
+end
 function TextSection.BuildHeaderBadges(state, unit)
     local sec, CurrentTextTab, RefreshTextControlState, ReadSlot = state.sec, state.CurrentTextTab, state.RefreshTextControlState, state.ReadSlot
     local OptionText, RaidGroupNameAllowed = state.OptionText, state.RaidGroupNameAllowed
@@ -317,12 +320,11 @@ function TextSection.BuildHeaderBadges(state, unit)
             CurrentTextTab(),
             ReadBool(unit, "showName", true),
             ReadBool(unit, "showHP", true),
-            ReadBool(unit, "showPowerText", ReadBool(unit, "showPower", unit ~= "pet" and unit ~= "targettarget" and unit ~= "focustarget"
-                and unit ~= "pettarget"))
+            ReadBool(unit, "showPowerText", UP.PowerTextDefault(unit))
         )
     end
     local function PowerTextDefault()
-        return ReadBool(unit, "showPower", unit ~= "pet" and unit ~= "targettarget" and unit ~= "focustarget" and unit ~= "pettarget")
+        return UP.PowerTextDefault(unit)
     end
     local function PowerTextShown()
         return ReadBool(unit, "showPowerText", PowerTextDefault())
@@ -616,6 +618,10 @@ function TextSection.BuildValueTextContent(state, ctx, unit, kind, tab, cfg, con
         tip = { "Hide % sign", "Shows the percent as a bare number (63 instead of 63%) in the selected slot only. Available when that slot's value " ..
             "includes a percent.",
             TIP_TOGGLE } })
+    controls.hidePercent._msuf2EditorEnabled = function() return TextEnabled() and TextModeHasPercent(CurrentMode()) end
+    if controls.absorb then
+        controls.absorb._msuf2EditorEnabled = function() return TextEnabled() and UnitSectionShared.HealthModeSupportsAbsorb(CurrentMode()) end
+    end
     function controls.RefreshPercentToggles(enabled)
         SetControlEnabled(controls.hidePercent, enabled == true and TextModeHasPercent(CurrentMode()))
     end

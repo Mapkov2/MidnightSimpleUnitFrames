@@ -430,6 +430,7 @@ end
 local function OpenPreviewHandleSettings(handle, source)
     if not handle then return false end
     local box = handle._preview or Preview.active
+    if M2.EditorPreview and M2.EditorPreview.Open(box, handle, source) then return true end
     local fields = handle._fields or {}
     local unit = box and box.key or "player"
     local section = Preview.ResolveUnitHandleSection(handle, unit)
