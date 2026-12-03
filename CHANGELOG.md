@@ -1,5 +1,22 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-alpha1 - 2026-12-03
+
+### Highlights
+
+- **Unit frame editor.** Select a frame, switch its parts on or off on the left, and edit the selected part beside the preview. Basics shows common controls. Advanced opens placement, layers and detailed styling.
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"portrait","controlId":"menu2.uf_player.unit.portrait.portraitrender","settingKey":"player.portraitRender","prepareKind":"menuTab","prepareValue":"general","query":"3D portrait","label":"Player Portrait Render"} -->
+- **All frames.** Set shared bar and castbar styles in one place. Individual frames can override supported settings. Select a cast or timer to see it on the preview and drag the timer, label or countdown into position.
+<!-- msuf-menu-link: none -->
+- **Group frames.** Party, Raid, Mythic Raid, Priority, Pet Frames and Friendly Boss Frames have dedicated editor tabs where supported. Aura lists, absorb and heal prediction controls are available on the frame that owns them.
+<!-- msuf-menu-link: none -->
+- **Contextual colors.** The three-dot palette opens the colors used by the selected frame or element. The opacity section links separately to health and resource colors.
+<!-- msuf-menu-link: none -->
+
+### Testing this alpha
+
+- Existing profiles continue to use their saved settings. The editor was tested offline on Retail, Forever, Era, Anniversary/TBC and Mists. In-game verification is still open.
+
 ## 7.0.52-beta3 - 2026-12-02
 
 ### Highlights

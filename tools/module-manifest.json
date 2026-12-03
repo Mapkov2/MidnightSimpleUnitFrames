@@ -295,15 +295,15 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3 [AllowLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha1 [AllowLoadGameType standard]\n"
         ],
         [
           7,
-          "## Version: 7.0.52-beta3 [ExcludeLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha1 [ExcludeLoadGameType standard]\n"
         ],
         [
           8,
-          "## X-MSUF-Version-Forever: 7.0.52-beta3\n"
+          "## X-MSUF-Version-Forever: 8.0.0-alpha1\n"
         ],
         [
           9,
@@ -613,7 +613,7 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3\n"
+          "## Version: 8.0.0-alpha1\n"
         ],
         [
           7,
@@ -923,7 +923,7 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3\n"
+          "## Version: 8.0.0-alpha1\n"
         ],
         [
           7,
@@ -1233,7 +1233,7 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3\n"
+          "## Version: 8.0.0-alpha1\n"
         ],
         [
           7,
@@ -1623,11 +1623,11 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3 [AllowLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha1 [AllowLoadGameType standard]\n"
         ],
         [
           7,
-          "## Version: 7.0.52-beta3 [ExcludeLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha1 [ExcludeLoadGameType standard]\n"
         ],
         [
           8,
@@ -1677,7 +1677,7 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3\n"
+          "## Version: 8.0.0-alpha1\n"
         ],
         [
           7,
@@ -1731,7 +1731,7 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3\n"
+          "## Version: 8.0.0-alpha1\n"
         ],
         [
           7,
@@ -1785,7 +1785,7 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3\n"
+          "## Version: 8.0.0-alpha1\n"
         ],
         [
           7,
@@ -1959,11 +1959,11 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3 [AllowLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha1 [AllowLoadGameType standard]\n"
         ],
         [
           7,
-          "## Version: 7.0.52-beta3 [ExcludeLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha1 [ExcludeLoadGameType standard]\n"
         ],
         [
           8,
@@ -2013,7 +2013,7 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3\n"
+          "## Version: 8.0.0-alpha1\n"
         ],
         [
           7,
@@ -2067,7 +2067,7 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3\n"
+          "## Version: 8.0.0-alpha1\n"
         ],
         [
           7,
@@ -2121,7 +2121,7 @@
         ],
         [
           6,
-          "## Version: 7.0.52-beta3\n"
+          "## Version: 8.0.0-alpha1\n"
         ],
         [
           7,
@@ -10988,38 +10988,6 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames/State/MSUF_GuidedTour.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "loads": [
-        {
-          "document": "MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_Mainline.toc",
-          "order": 44,
-          "line": "{file}\n"
-        },
-        {
-          "document": "MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_Mists.toc",
-          "order": 45,
-          "line": "{file}\n"
-        },
-        {
-          "document": "MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_TBC.toc",
-          "order": 45,
-          "line": "{file}\n"
-        },
-        {
-          "document": "MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_Vanilla.toc",
-          "order": 44,
-          "line": "{file}\n"
-        }
-      ]
-    },
-    {
       "path": "MidnightSimpleUnitFrames/State/MSUF_History.lua",
       "clients": [
         "Mainline",
@@ -14010,67 +13978,6 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "loads": [
-        {
-          "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterGroupPreview.xml",
-          "order": 55,
-          "line": "    <Script file=\"{file}\"/>\n"
-        }
-      ]
-    },
-    {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Chrome.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Navigation.lua"
-    },
-    {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Navigation.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Surface.lua"
-    },
-    {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Pages.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Chrome.lua"
-    },
-    {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Surface.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour.lua"
-    },
-    {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua",
       "clients": [
         "Mainline",
@@ -15553,7 +15460,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriorityAppearance.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15568,6 +15475,50 @@
           "line": "    <Script file=\"{file}\"/>\n"
         }
       ]
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriorityAppearance.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditor.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SettingsWorkspace.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditor.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupSpecs.lua",
@@ -17414,6 +17365,17 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalCastbars_Preview.lua"
     },
     {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_TimerBarPlacement.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_TimerBars.lua"
+    },
+    {
       "path": "MidnightSimpleUnitFrames/Runtime/MSUF_NameplateSettings.lua",
       "clients": [
         "Mainline",
@@ -17423,6 +17385,272 @@
         "TBC"
       ],
       "after": "MidnightSimpleUnitFrames/Runtime/MSUF_UIScaleRuntime.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorPreview.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorPreviewData.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorPreviewData.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorRows.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorRegistryData.lua",
+      "clients": [],
+      "retained": {
+        "kind": "editor-data",
+        "reason": "P1a offline setting projection, loaded when the editor shell consumes it."
+      }
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorRows.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlSchema.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorCatalog.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorPreview.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorShell.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorCatalog.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorShellPanels.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorShell.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorShellHost.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorShellPanels.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorRows.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorAuraRows.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SharedFrameSample.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorReset.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorSections.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SharedFrameSample.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditor.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorSections.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorPilot.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditor.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorOverrides.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorShellHost.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorAuraRows.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorOverrides.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorReset.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorRows.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames/State/MSUF_GuidedTour.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "loads": [
+        {
+          "document": "MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_Mainline.toc",
+          "order": 44,
+          "line": "{file}\n"
+        },
+        {
+          "document": "MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_Mists.toc",
+          "order": 45,
+          "line": "{file}\n"
+        },
+        {
+          "document": "MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_TBC.toc",
+          "order": 45,
+          "line": "{file}\n"
+        },
+        {
+          "document": "MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_Vanilla.toc",
+          "order": 44,
+          "line": "{file}\n"
+        }
+      ]
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "loads": [
+        {
+          "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterGroupPreview.xml",
+          "order": 55,
+          "line": "    <Script file=\"{file}\"/>\n"
+        }
+      ]
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Chrome.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Navigation.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Navigation.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Surface.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Pages.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Chrome.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour_Surface.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GuidedTour.lua"
     }
   ],
   "reviewed_lists": {

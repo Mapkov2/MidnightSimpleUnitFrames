@@ -14,11 +14,17 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-7.0.4-38C7F0?style=flat-square" alt="MSUF stable version 7.0.4">
+    <img src="https://img.shields.io/badge/Version-8.0.0%20Alpha%201-38C7F0?style=flat-square" alt="MSUF 8.0.0 Alpha 1">
     <img src="https://img.shields.io/badge/WoW-Midnight%20%7C%20Forever%20%7C%20Classic-148EFF?style=flat-square&logo=worldofwarcraft&logoColor=white" alt="World of Warcraft Midnight, WoW Forever and Classic">
     <img src="https://img.shields.io/github/last-commit/Mapkov2/MidnightSimpleUnitFrames?style=flat-square&logo=github" alt="Latest GitHub commit">
   </p>
 </div>
+
+## MSUF 8.0.0 Alpha 1
+
+This branch contains the new unit and group frame editors. Select a frame, choose a part on the left, and use the preview to see or move it. Shared unit-frame settings are under All frames. Existing profiles carry over from 7.0.
+
+Download the installable ZIP from the [GitHub prerelease](https://github.com/Mapkov2/MidnightSimpleUnitFrames/releases/tag/classic-v8.0.0-alpha1), or select the Alpha channel for MSUF in the CurseForge app.
 
 ## MSUF 7.0 releases
 

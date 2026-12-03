@@ -8,30 +8,50 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "3BAC9AFD3B0B9E4B969A7CC118FD9C81BC7367E8100DAFF56B2DC1081A315532",
-    currentVersion = "7.0.52-beta3",
+    sourceSha256 = "E412AF67121DF0C874DCE95BE02A85BDC1E75246AAA940CCB90F10804B717EC6",
+    currentVersion = "8.0.0-alpha1",
     historyFromVersion = "7.0.4",
-    previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 7.0.52-beta3",
+    previousVersion = "7.0.52-beta3",
+    rangeLabel = "7.0.52-beta3 -> 8.0.0-alpha1",
     entries = {
         {
-            version = "7.0.52-beta3",
-            date = "2026-12-02",
+            version = "8.0.0-alpha1",
+            date = "2026-12-03",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Group target highlight. Set the selected unit's border thickness and layer separately for party, raid, and Mythic Raid frames under Group Frames > Frame Indicators. A warning appears when the frame outline can cover the highlight.",
+                            text = "Unit frame editor. Select a frame, switch its parts on or off on the left, and edit the selected part beside the preview. Basics shows common controls. Advanced opens placement, layers and detailed styling.",
+                            link = {
+                                pageKey = "uf_player",
+                                query = "3D portrait",
+                                label = "Player Portrait Render",
+                                sectionId = "portrait",
+                                controlId = "menu2.uf_player.unit.portrait.portraitrender",
+                                settingKey = "player.portraitRender",
+                                prepareKind = "menuTab",
+                                prepareValue = "general",
+                            },
+                        },
+                        {
+                            text = "All frames. Set shared bar and castbar styles in one place. Individual frames can override supported settings. Select a cast or timer to see it on the preview and drag the timer, label or countdown into position.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Group frames. Party, Raid, Mythic Raid, Priority, Pet Frames and Friendly Boss Frames have dedicated editor tabs where supported. Aura lists, absorb and heal prediction controls are available on the frame that owns them.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Contextual colors. The three-dot palette opens the colors used by the selected frame or element. The opacity section links separately to health and resource colors.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Fixes",
+                    title = "Testing this alpha",
                     bullets = {
-                        "The target highlight now draws above the normal frame outline at the same layer. Aggro and dispel borders retain priority at the same layer.",
-                        "Group frame setup skips redundant border alpha updates. Preview frames create a target border only where they display one.",
+                        "Existing profiles continue to use their saved settings. The editor was tested offline on Retail, Forever, Era, Anniversary/TBC and Mists. In-game verification is still open.",
                     },
                 },
             },
