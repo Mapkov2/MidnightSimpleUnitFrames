@@ -238,6 +238,14 @@ M.CustomAuraWorkspaceParts = {
     RowPriorityDrag = RowPriorityDrag,
 }
 
+function M.CustomAuraWorkspaceParts.EnsureItemFields(item)
+    item.filters = type(item.filters) == "table" and item.filters or {}
+    item.placed = type(item.placed) == "table" and item.placed or {}
+    item.frame = type(item.frame) == "table" and item.frame or { type = "none", color = { 0.69, 0.50, 0.88, 0.8 }, priority = 5, thickness = 2, layer = 0,
+        strata = "AUTO" }
+    if type(item.frame.color) ~= "table" then item.frame.color = { 0.69, 0.50, 0.88, 0.8 } end
+end
+
 --- Compact, task-focused Custom Aura editor used inside UnitFrame > Auras.
 --- Only one tool is rendered at a time; all values still write to the same
 --- native Custom Container record consumed by runtime and previews.
@@ -251,13 +259,9 @@ function M.BuildAuras3CompactCustomWorkspace(ctx, b, unit, index, tool)
     local isTargetDots = unit ~= "player" and index == 4
     local containerLabel = isPlayerDefensives and "Defensive Buffs"
         or (isTargetDots and "Dots on target" or ("Custom " .. tostring(index)))
-    local item = Model.CustomContainer(unit, index, true)
+    local item = M.editorAuraView and M.UnitEditorAuraRows.Item(unit, index) or Model.CustomContainer(unit, index, true)
     if not item then return end
-    item.filters = type(item.filters) == "table" and item.filters or {}
-    item.placed = type(item.placed) == "table" and item.placed or {}
-    item.frame = type(item.frame) == "table" and item.frame or { type = "none", color = { 0.69, 0.50, 0.88, 0.8 }, priority = 5, thickness = 2, layer = 0,
-        strata = "AUTO" }
-    if type(item.frame.color) ~= "table" then item.frame.color = { 0.69, 0.50, 0.88, 0.8 } end
+    if not M.editorAuraView then M.CustomAuraWorkspaceParts.EnsureItemFields(item) end
     local styleItem = item
     local function Apply(reason, rebuild)
         ApplyUnit(ctx, unit, reason or "AURAS3_CUSTOM_CONTAINER", rebuild == true)

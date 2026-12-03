@@ -428,6 +428,7 @@ function AurasPage.AttachDurationBarColor(section, lane)
 end
 
 local function CurrentAuraStyleContainer(scope)
+    if scope == "appearance" and M.editorAuraView and M.editorAuraView.appearance then return M.editorAuraView.appearance end
     local container = scope == "appearance"
         and (M.auraAppearanceContainer or CurrentLane("auraStyleGFLane", "debuff"))
         or (M.auraStyleContainer or CurrentLane("auraStyleGFLane", "debuff"))

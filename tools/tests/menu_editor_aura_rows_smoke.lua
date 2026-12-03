@@ -1,0 +1,210 @@
+local root, client = ...
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local options = {
+    beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        local env = world.env
+        env.GetCurrentKeyBoardFocus = function() return nil end
+        env.IsControlKeyDown = function() return false end
+        env.IsShiftKeyDown = function() return false end
+        env.GetCursorPosition = function() return 360, 240 end
+        local meta, units = getmetatable(env), { target=true, player=true }
+        local index = meta.__index
+        meta.__index = function(t, key)
+            if units[key:match("^MSUF_(.+)$")] then return nil end
+            return index(t, key)
+        end
+    end,
+    clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+}
+local mw = World.Open(root, client, options)
+local M, core, db = mw.M, mw.core, mw.env.MSUF_DB
+local Aura = assert(M.UnitEditorAuraRows)
+local H = dofile(root .. "/tools/tests/profile_state_harness.lua")
+local function Snapshot(value) return H.Literal(value) end
+local function Same(a, b, where) assert(Snapshot(a) == Snapshot(b), where) end
+
+local initialTabs = { target = "custom3" }
+local initialTools = { target = { custom3 = "whitelist" } }
+M.unitAuraTabSelection, M.unitAuraToolSelection = initialTabs, initialTools
+M.SetMenuStateValue("auraStyleGFLane", "debuff")
+M.SetMenuStateValue("auraFilterLane", "debuff")
+local ui = assert(M.EditorPilot.Open("target"))
+mw:RunTimers()
+local profile, accounts = core.ProfileFields.CopySnapshot(db), core.ProfileFields.CopySnapshot(mw.env.MSUF_GlobalDB.char)
+local function Find(suffix, value, scope)
+    if scope and scope ~= ui.scope then ui:SetScope(scope) end
+    for _, part in ipairs(ui.parts) do
+        for _, row in ipairs(part.settings) do
+            if row.prepareValue == value and row.control:sub(-#suffix) == suffix then return row, part.key end
+        end
+    end
+    error("missing " .. suffix .. " in " .. value)
+end
+
+local function Binding(row)
+    local invoke = assert(Aura.Invoker(row, ui.scope))
+    local native, _, valid = invoke(Aura.Source, row, ui.scope)
+    assert(native and valid and valid(), row.control .. " " .. row.prepareValue)
+    local action = assert(native._msuf2CommandAction)
+    return function() return invoke(action.get) end, function(...) return invoke(action.set, ...) end, valid
+end
+
+local buff = Find("unit-workspace.lane.buff.layout.max-icons", "buff_layout")
+local debuff = Find("unit-workspace.lane.debuff.layout.max-icons", "debuff_layout")
+local custom1 = Find("custom-container.setup.enabled", "custom1_setup")
+local custom2 = Find("custom-container.setup.enabled", "custom2_setup")
+local auraType = Find("custom-container.setup.aura-type", "custom1_setup")
+local harmful = Find("custom-container.filters.crowdcontrol", "custom1_filters")
+local helpful = Find("custom-container.filters.cancelable", "custom1_filters")
+local buffGet, buffSet = Binding(buff)
+local debuffGet = Binding(debuff)
+local oneGet, oneSet = Binding(custom1)
+local twoGet, twoSet = Binding(custom2)
+local typeGet, typeSet = Binding(auraType)
+assert(type(buffGet()) == "number" and type(debuffGet()) == "number")
+assert(oneGet() == false and twoGet() == false and typeGet() == "BUFF")
+assert(not Aura.IsAvailable(harmful) and Aura.IsAvailable(helpful))
+local helpGet, _, validHelpful = Binding(helpful)
+assert(type(helpGet()) == "boolean")
+Same(profile, db, "inspecting native variants changed profile")
+Same(accounts, mw.env.MSUF_GlobalDB.char, "inspecting native variants changed character state")
+Same(initialTabs, { target = "custom3" }, "browsing changed native aura tab")
+Same(initialTools, { target = { custom3 = "whitelist" } }, "browsing changed native aura tool")
+
+local priorDebuff = debuffGet()
+local nextAmount = buffGet() == 6 and 7 or 6
+buffSet(nextAmount)
+assert(buffGet() == nextAmount and debuffGet() == priorDebuff, "buff slider wrote another lane")
+twoSet(true)
+assert(twoGet() == true and oneGet() == false, "Custom 2 wrote Custom 1")
+oneSet(true)
+assert(oneGet() == true)
+typeSet("DEBUFF")
+assert(typeGet() == "DEBUFF" and Aura.IsAvailable(harmful) and not Aura.IsAvailable(helpful))
+assert(not validHelpful(), "parked BUFF row can write a DEBUFF")
+local crowdGet, crowdSet, validCrowd = Binding(harmful)
+crowdSet(true)
+assert(crowdGet() == true and db.auras3.customContainers.perUnit.target.items[1].filters.crowdControl == true)
+typeSet("BUFF")
+assert(typeGet() == "BUFF" and not validCrowd() and not Aura.IsAvailable(harmful) and Aura.IsAvailable(helpful))
+assert(type(Binding(helpful)()) == "boolean")
+-- Replay the same values through the retained native source with its own UI state,
+-- then compare the persisted lane and independent custom containers.
+local legacy = World.Open(root, client, options)
+local N = legacy.M
+local entry = assert(N.BuildPageEntry("uf_target", true))
+local function ClassicSet(row, value)
+    local tab, tool = row.prepareValue:match("^(%w+)_(%w+)$")
+    N.unitAuraTabSelection.target = tab
+    N.AurasParts.SetUnitAuraTool("target", tab, tool)
+    N.RefreshPageAreas(entry)
+    N.Widgets.EnsureSectionContent(assert(entry.sections.auras))
+    local source = assert(N.RuntimeControlCatalog.Get(row.control), row.control)
+    local action = assert(source.widget._msuf2CommandAction, row.control)
+    action.set(value)
+    assert(action.get() == value, row.control)
+end
+ClassicSet(buff, nextAmount)
+ClassicSet(custom2, true)
+ClassicSet(custom1, true)
+ClassicSet(auraType, "DEBUFF")
+ClassicSet(harmful, true)
+ClassicSet(auraType, "BUFF")
+local original = legacy.env.MSUF_DB.auras3
+Same(original.customContainers.perUnit.target.items, db.auras3.customContainers.perUnit.target.items, "classic/custom container mismatch")
+Same(original.perUnit.target, db.auras3.perUnit.target, "classic/unit aura lane mismatch")
+if client == "Mainline" or client == "Forever" then
+    local motion = Find(".animate-new-icons", "buff", "all frames")
+    local get, set = Binding(motion)
+    local nextValue = not get()
+    set(nextValue)
+    assert(get() == nextValue and db.auras3.shared.animateNewIcons == nextValue, "shared appearance write")
+end
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+ui:RefreshSelection()
+for index = 1, 3 do
+    local row, part = Find("custom-container.setup.aura-type", "custom" .. index .. "_setup", "target")
+    assert(ui:Reveal("target", part, row))
+    mw:RunTimers()
+    local widget = assert(ui.unitEditorWidgets[row.key])
+    local originalType = widget._msuf2CommandAction.get()
+    local otherType = originalType == "BUFF" and "DEBUFF" or "BUFF"
+    for _, value in ipairs({ otherType, originalType }) do
+        assert(widget:IsVisible() and widget._msuf2OnValueChanged)
+        widget._msuf2OnValueChanged(value)
+        mw:RunTimers()
+        assert(M.activeKey == "uf_editor" and ui.inspectedKey == part, "container edit left the visible editor")
+        widget = assert(ui.unitEditorWidgets[row.key])
+        assert(widget._msuf2CommandAction.get() == value, "wrong container type after structural edit")
+    end
+end
+Same(initialTabs, { target = "custom3" }, "a native edit replaced the user's tab")
+assert(M.auraStyleGFLane == "debuff" and M.auraFilterLane == "debuff")
+local fresh = World.Open(root, client, options)
+local freshUI = assert(fresh.M.EditorPilot.Open("target"))
+freshUI.body:SetSize(1250, 540)
+freshUI.inspectorPanel:SetSize(380, 470)
+freshUI:Layout()
+local function Items()
+    local containers = fresh.env.MSUF_DB.auras3.customContainers
+    local target = containers and containers.perUnit and containers.perUnit.target
+    return target and target.items or {}
+end
+local reminder
+for _, part in ipairs(freshUI.parts) do
+    for _, row in ipairs(part.settings) do
+        if row.savedKey == "auras3.customContainers.perUnit.target.items.1.placed.reminderEnabled" and row.kind == "dropdown" then
+            assert(freshUI:Reveal("target", part.key, row))
+            reminder = freshUI.unitEditorWidgets[row.key]
+        end
+    end
+end
+assert(reminder and reminder:IsVisible() and not Items()[4])
+local canEditReminder = reminder:IsEnabled()
+reminder._msuf2OnValueChanged("reminder")
+fresh:RunTimers()
+assert(not Items()[4], "refreshing Custom 1 created the separate Target dots container")
+if canEditReminder then
+    assert(Items()[1].placed.reminderEnabled, "Custom 1 did not apply its reminder")
+else
+    assert(not Items()[1], "disabled reminder created a container")
+end
+print(("PASS %s: native buff, debuff, shared appearance and Custom 1/2 writes; sparse browsing and aura-type visibility"):format(client))
+
+ui:SetScope("target")
+local items = db.auras3.customContainers.perUnit.target.items
+for slot = 1, 4 do
+    local tab = "custom" .. slot
+    local border, part = Find("appearance.dispel-type-border", tab .. "_style")
+    assert(part == (slot == 4 and "Dots on target" or "Custom container " .. slot))
+    assert(border.savedKey == "auras3.customContainers.perUnit.target.items." .. slot .. ".placed.debuffTypeBorderMode")
+    if slot < 4 then
+        local _, setType = Binding(Find("custom-container.setup.aura-type", tab .. "_setup"))
+        setType("BUFF")
+        assert(not Aura.IsAvailable(border))
+        setType("DEBUFF")
+        assert(Aura.IsAvailable(border))
+    end
+    local get, set, valid = Binding(border)
+    local old = get()
+    set(old == "OFF" and "SYMBOL" or "OFF")
+    assert(items[slot].placed.debuffTypeBorderMode == get() and get() ~= old, border.savedKey)
+    if slot < 4 then
+        local _, setType = Binding(Find("custom-container.setup.aura-type", tab .. "_setup"))
+        setType("BUFF")
+        assert(not valid() and not Aura.IsAvailable(border))
+    end
+end
+for _, part in ipairs(ui.parts) do
+    for _, row in ipairs(part.settings) do
+        local index = row.savedKey:match("^auras3%.customContainers%.perUnit%.target%.items%.([1-4])")
+        local selected = (row.prepareValue or ""):match("^custom([1-4])_")
+        if index and selected then assert(index == selected, row.control .. " " .. row.savedKey) end
+        if row.control:find("pandemic", 1, true) and row.prepareKind == "unitAuraWorkspace" and index then
+            assert(part.key == "Dots on target" and selected == "4", row.control)
+        end
+    end
+end

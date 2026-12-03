@@ -27,14 +27,12 @@ local issecretvalue = dependencies.Platform.issecretvalue
 -- A result the region already shows costs no native call: the last result is
 -- cached on the region (2026-10-26 raid trace: 1,710 writes, 29 ms, in refresh
 -- passes that mostly re-asserted a settled state). Hide and reveal transitions
--- still write whenever the shown alpha changes. A hidden result is cached only
--- on owners whose alpha nothing but these gates writes. ButtonVisuals'
--- SyncContainerGeometry restores lane.alpha on plain lane containers behind
--- this cache; that equals every visible gate value, so a cached visible result
--- stays true there and a cached hidden one would not.
+-- still write whenever the shown alpha changes. Managed unit lanes also
+-- cache zero. Their geometry writer invalidates it when restoring opacity.
 local function GatesOwnAlpha(region)
     local config = region._msufA3NativeLaneConfig
     return region._msufA3GroupSlotsRoot == true or region._msufA3SpellIndicatorRoot == true
+        or region._msufA3DirectIdentityUnitGated == true
         or config ~= nil and config.sensorRoot == true
 end
 

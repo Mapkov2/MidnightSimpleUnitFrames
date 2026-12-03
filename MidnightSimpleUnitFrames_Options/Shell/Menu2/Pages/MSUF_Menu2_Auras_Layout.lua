@@ -162,6 +162,8 @@ local UNIT_AURA_TARGET_DOT_TOOL_OK = { setup = true, layout = true, behavior = t
 M._unitAuraPlayerDefensiveToolOK = { setup = true, layout = true, behavior = true, filters = true, defensives = true, style = true }
 
 local function CurrentUnitAuraTool(unit, container)
+    local view = M.editorAuraView
+    if view and view.unit == unit and view.tab == container then return view.tool end
     M.unitAuraToolSelection = M.unitAuraToolSelection or {}
     local unitState = M.unitAuraToolSelection[unit]
     if type(unitState) ~= "table" then
@@ -193,6 +195,8 @@ end
 
 local UNIT_AURA_TABS = { buff = true, debuff = true, custom1 = true, custom2 = true, custom3 = true, custom4 = true }
 local function CurrentUnitAuraTab(unit)
+    local view = M.editorAuraView
+    if view and view.unit == unit then return view.tab end
     local tabs = M.unitAuraTabSelection
     local tab = tabs and tabs[unit] or "buff"
     if not UNIT_AURA_TABS[tab] or (unit == "pet" and tab == "custom4") then tab = "buff" end
@@ -202,6 +206,7 @@ end
 --- follow. The workspace sets it when it builds the tab and when a selector
 --- shows that tab again, so a cached view leaves the same state as a build.
 local function SelectUnitWorkspaceLanes(tab)
+    if M.editorAuraView then return end
     if tab ~= "buff" and tab ~= "debuff" then return end
     SetCurrentLane("auraStyleGFLane", tab)
     SetCurrentLane("auraFilterLane", tab)

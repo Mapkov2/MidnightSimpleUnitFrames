@@ -1555,7 +1555,9 @@ local function BuildUnitFrameConfig(unit, frameSpec)
     unit = NormalizeRuntimeUnit(unit)
     if not unit then return nil end
 
-    local auras, shared = EnsureRootDB()
+    local previewProfile = frameSpec and frameSpec._msufEditorAuraProfile
+    local auras = previewProfile and previewProfile.auras3 or EnsureRootDB()
+    local shared = auras.shared
     local flag = UNIT_FLAG[unit]
     local visual = CompileFrameAuraVisual(frameSpec)
     local cfg = { unit = unit, enabled = false, lanes = {}, laneOrder = {}, visual = visual,
@@ -1615,13 +1617,13 @@ function A3.ResolveUnitFrameConfig(unit, frameSpec)
         local ufConfig = MSUF.UF and MSUF.UF.Config
         local specSerial = ufConfig and ufConfig.serial or 0
         local cached = frameSpecConfigCache[frameSpec]
-        if cached and cached.gen == gen and cached.unit == unit and cached.root == root
+        if cached and cached.gen == gen and cached.unit == unit and cached.root == root and cached.previewProfile == frameSpec._msufEditorAuraProfile
             and cached.specSerial == specSerial then
             return cached.config
         end
         local cfg = BuildUnitFrameConfig(unit, frameSpec)
         frameSpecConfigCache[frameSpec] = {
-            gen = gen, unit = unit, root = ConfigRoot(), specSerial = specSerial, config = cfg,
+            gen = gen, unit = unit, root = ConfigRoot(), specSerial = specSerial, config = cfg, previewProfile = frameSpec._msufEditorAuraProfile,
         }
         return cfg
     end

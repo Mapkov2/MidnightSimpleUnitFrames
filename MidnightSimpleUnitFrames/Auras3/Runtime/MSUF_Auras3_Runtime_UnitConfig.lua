@@ -64,7 +64,8 @@ end
 local function BuildUnitFrameConfig(unit, frameSpec)
     unit = NormalizeRuntimeUnit(unit)
     if not unit then return nil end
-    local auras = EnsureDB()
+    local previewProfile = frameSpec and frameSpec._msufEditorAuraProfile
+    local auras = previewProfile and previewProfile.auras3 or EnsureDB()
     local iconsEnabled = UnitAuraIconsEnabled(auras, unit)
     local customLanes, customEffects, targetDotEffects = CompileUnitCustomContainers(auras, unit, frameSpec)
     local petSettings = unit == "pet" and A3.GetOwnPetHoTSettings()

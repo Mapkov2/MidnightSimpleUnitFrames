@@ -237,42 +237,14 @@ function M.BuildAuras3UnitSection(ctx, builder, unit, sectionUX)
         build = BuildUnitAuraWorkspace, sectionUX = sectionUX,
     })
 end
-local function BuildMovedAuraPage(ctx)
-    local b = W.PageBuilder(ctx)
-    b:GlobalStyleHeader("Aura Controls moved to Frames",
-        "Layout, filters, lists and every container-specific Style live in each frame. Frames > Auras owns only the global icon theme.", 96)
-    local section = b:Section("Open a Frame", 190)
-    local w = section._msuf2Width or b.width or 720
-    local pages = {
-        { "Player", "uf_player" }, { "Pet", "uf_pet" }, { "Target", "uf_target" }, { "Focus", "uf_focus" },
-        { "Boss", "uf_boss" }, { "Group Frames", "gf_auras" },
-    }
-    local x = 24
-    for i = 1, #pages do
-        local page = pages[i]
-        local button = ActionButton(section, page[1], i == #pages and 132 or 92)
-        button:SetPoint("TOPLEFT", section, "TOPLEFT", x, -60)
-        button:SetScript("OnClick", function() if M.SelectPage then M.SelectPage(page[2]) end end)
-        RegisterAuraControl(ctx, button, page[1], "button", "moved-page.open." .. AuraCatalogToken(page[2]), "navigation", page[2])
-        x = x + (i == #pages and 144 or 104)
-    end
-    W.Text(section, "Open the frame and expand Auras. Buffs and Debuffs contain their own layout, filters, blacklists and Style; Custom 1-3, Defensive Buffs "
-        .. "and Dots on target expose controls appropriate to their content.", 24, -118, w - 48, T.colors.muted)
-    FinishPage(ctx, b)
-end
-
--- Old content/filter routes remain as compatibility landings. The Buff/Debuff
--- aliases open the matching global Appearance preview; individual Style stays on the
--- selected UnitFrame or GroupFrame page.
-M.RegisterPage("auras3_buffs", { title = "Global Aura Appearance: Buffs", build = function(ctx) BuildAuraStyleLanePage(ctx, "buff") end, version = 25 })
-M.RegisterPage("auras3_debuffs", { title = "Global Aura Appearance: Debuffs", build = function(ctx) BuildAuraStyleLanePage(ctx, "debuff") end, version = 25 })
-M.RegisterPage("auras3_custom", { title = "MSUF Auras", build = BuildMovedAuraPage, version = 2 })
+M.RegisterEditorSource("auras3_buffs", { title = "Global Aura Appearance: Buffs", build = function(ctx) BuildAuraStyleLanePage(ctx, "buff") end, version = 25 })
+M.RegisterEditorSource("auras3_debuffs", { title = "Global Aura Appearance: Debuffs",
+    build = function(ctx) BuildAuraStyleLanePage(ctx, "debuff") end, version = 25 })
 -- Each container is a declared view: the Aura type selector shows its cached
 -- entry or builds it once (spec.variantKey).
-M.RegisterPage("auras3_styling", { title = "Aura Style", build = BuildAuraStylePage, version = 53,
+M.RegisterEditorSource("auras3_styling", { title = "Aura Style", build = BuildAuraStylePage, version = 53,
     variantKey = function() return CurrentAuraStyleContainer("appearance") end,
     viewStateKeys = { auraStyleContainer = true, auraAppearanceContainer = true, auraStyleGFLane = true } })
-M.RegisterPage("auras3_filters", { title = "MSUF Auras", build = BuildMovedAuraPage, version = 31 })
 
 M.AurasPage = AurasPage
 

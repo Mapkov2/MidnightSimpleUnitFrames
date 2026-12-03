@@ -44,6 +44,28 @@ local REMINDERS_AVAILABLE = Parts.REMINDERS_AVAILABLE
 local TRANSLATED_TITLE = Parts.TRANSLATED_TITLE
 local ContainerTitle = Parts.ContainerTitle
 
+local harmfulFilters = {
+    { "Only mine", "onlyMine" }, { "Raid", "raid" }, { "Raid combat", "raidInCombat" }, { "Nameplate-only", "includeNameplateOnly" },
+    { "Removable by group", "includeDispellable" }, { "Any removable type", "dispellableAny" },
+    { "Important", "onlyImportant" }, { "Crowd control", "crowdControl" },
+}
+local helpfulFilters = {
+    { "Only mine", "onlyMine" }, { "Important", "onlyImportant" }, { "Raid", "raid" }, { "Raid combat", "raidInCombat" }, { "Nameplate-only",
+        "includeNameplateOnly" },
+    { "Removable by group", "includeDispellable" }, { "Any removable type", "dispellableAny" },
+    { "Cancelable", "cancelable", { "notCancelable" } }, { "Not cancelable", "notCancelable", { "cancelable" } },
+    { "External defensive", "externalDefensive" }, { "Big defensive", "bigDefensive" },
+}
+
+function Parts.EditorFilterAvailable(key, auraType)
+    local function Contains(rows)
+        for _, spec in ipairs(rows) do if AuraCatalogToken(spec[2]) == key then return true end end
+        return false
+    end
+    if Contains(auraType == "DEBUFF" and harmfulFilters or helpfulFilters) then return true end
+    return not Contains(auraType == "DEBUFF" and helpfulFilters or harmfulFilters)
+end
+
 local function BuildCustomFiltersTool(C)
     local ctx, b, tool, isPlayerDefensives, isTargetDots, item, Apply, Grid = C.ctx, C.b, C.tool, C.isPlayerDefensives, C.isTargetDots, C.item, C.Apply, C.Grid
     local WriteMaxDuration = { write = { container = C, source = function() return item end,
@@ -75,17 +97,7 @@ local function BuildCustomFiltersTool(C)
             end)
             return true
         end
-        local specs = item.auraType == "DEBUFF" and {
-            { "Only mine", "onlyMine" }, { "Raid", "raid" }, { "Raid combat", "raidInCombat" }, { "Nameplate-only", "includeNameplateOnly" },
-            { "Removable by group", "includeDispellable" }, { "Any removable type", "dispellableAny" },
-            { "Important", "onlyImportant" }, { "Crowd control", "crowdControl" },
-        } or {
-            { "Only mine", "onlyMine" }, { "Important", "onlyImportant" }, { "Raid", "raid" }, { "Raid combat", "raidInCombat" }, { "Nameplate-only",
-                "includeNameplateOnly" },
-            { "Removable by group", "includeDispellable" }, { "Any removable type", "dispellableAny" },
-            { "Cancelable", "cancelable", { "notCancelable" } }, { "Not cancelable", "notCancelable", { "cancelable" } },
-            { "External defensive", "externalDefensive" }, { "Big defensive", "bigDefensive" },
-        }
+        local specs = item.auraType == "DEBUFF" and harmfulFilters or helpfulFilters
         local optionRows = max(1, ceil(#specs / 4))
         local section = b:Section(M.Format("%s Filters", ContainerTitle(C)), 160 + optionRows * 32, TRANSLATED_TITLE)
         local w = section._msuf2Width or b.width or 720
@@ -615,7 +627,7 @@ local function BuildCustomEffectTool(C)
                 fallback = "none", after = function() Apply("AURAS3_CUSTOM_EFFECT") end
             } --[[schema setter: J5.CustomStyle.23]] },
             AuraControlMeta(ctx, "custom-container.effect.type"))
-        local color = W.Color(section, "Color")
+        local color = W.Color(section, "Full-frame effect color")
         AurasPage.BindColor(ctx, color,
             function()
                 local c = item.frame.color

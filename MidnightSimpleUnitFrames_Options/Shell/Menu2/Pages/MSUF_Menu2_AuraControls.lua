@@ -621,7 +621,14 @@ end
 
 local Card = W.ThemedControlCard
 
+-- A native aura control displayed in the inspector must repaint its visible owner.
+local function RefreshContext(ctx)
+    if M.editorAuraView and M.activeKey == "uf_editor" then return M.cache.uf_editor.editorUI.ctx end
+    return ctx
+end
+
 local function RefreshFallback(ctx)
+    ctx = RefreshContext(ctx)
     if M.RequestRefresh then
         M.RequestRefresh(ctx, "auras-rebuild-fallback")
     elseif M.Refresh then
@@ -636,6 +643,9 @@ end
 --- and pinned previews settle their final height after the page is selected;
 --- the shared helper reapplies the viewport for us.
 local function Rebuild(ctx)
+    if M.AuraLists and M.AuraLists.RefreshEmbedded(ctx) then return end
+    -- The inspector refreshes its current container after the native write.
+    if RefreshContext(ctx) ~= ctx then return end
     local key = (ctx and ctx.key) or M.activeKey or "auras3"
     if M.RebuildPageKeepingScroll and M.RebuildPageKeepingScroll(key) then return end
     RefreshFallback(ctx)
@@ -647,6 +657,7 @@ end
 --- frees a frame.
 local REPAINT_IN_PLACE = { inPlace = true }
 local function Repaint(ctx)
+    if M.AuraLists and M.AuraLists.RefreshEmbedded(ctx) then return end
     local key = (ctx and ctx.key) or M.activeKey or "auras3"
     if M.RepaintPageAfterDataChange and M.RepaintPageAfterDataChange(key, "auras-list", REPAINT_IN_PLACE) then return end
     RefreshFallback(ctx)
@@ -718,6 +729,7 @@ local function ConfigureAuraSpellPriorityDrag(row, handle, listChild, rowHeight,
 end
 
 local function QueueAurasPageRefresh(ctx, reason)
+    ctx = RefreshContext(ctx)
     if AurasMenuCombatLocked() then return false end
     if M.RequestRefresh then
         M.RequestRefresh(ctx, reason or "auras-refresh")
@@ -733,7 +745,7 @@ local pendingAuraPageRefreshCtx
 local pendingAuraPageRefreshReason
 
 local function QueueAuraPageControlRefresh(ctx, reason)
-    pendingAuraPageRefreshCtx = ctx or pendingAuraPageRefreshCtx
+    pendingAuraPageRefreshCtx = RefreshContext(ctx) or pendingAuraPageRefreshCtx
     pendingAuraPageRefreshReason = reason or pendingAuraPageRefreshReason
     if auraPageRefreshQueued then return end
     auraPageRefreshQueued = true
@@ -748,6 +760,7 @@ end
 
 local function ApplyUnit(ctx, unit, reason, refresh)
     reason = reason or "AURAS3_MENU2"
+    if M.UnitEditorAuraRows then M.UnitEditorAuraRows.Release() end
     RequestAuraRuntime(unit or "shared", reason)
     if refresh == true then QueueAuraPageControlRefresh(ctx, reason) end
 end

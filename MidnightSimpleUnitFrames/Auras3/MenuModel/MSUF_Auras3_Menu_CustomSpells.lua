@@ -135,6 +135,10 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         return set
     end
 
+    function Model.CustomContainerSpellCount(unit, index)
+        return Common.CountBlacklistSpells(CustomContainerSpellSet(Model.CustomContainer(unit, index, false)))
+    end
+
     local function WriteCustomContainerSpellSet(item, set)
         local ids = {}
         for spellID, enabled in pairs(set or {}) do

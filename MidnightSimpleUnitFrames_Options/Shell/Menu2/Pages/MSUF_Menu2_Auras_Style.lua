@@ -437,10 +437,12 @@ local function BuildUnitStyleIconStyle(StyleState)
         return slider
     end
     local function IconStyleSwitch(label, y, key, reason)
-        return AddStyleControl(BindSwitch(ctx, iconStyle, label, 24, y, styleCol,
+        local control = AddStyleControl(BindSwitch(ctx, iconStyle, label, 24, y, styleCol,
             function() return ReadScopeBool(key, false) == true end,
             function(v) IconStyleWrite(key, v == true, reason) end,
             AuraControlMeta(ctx, "style.appearance.icon-style." .. AuraCatalogToken(key))))
+        control._msuf2RefreshEditorDependents = true
+        return control
     end
     local function IconStyleSlider(label, col, y, minVal, maxVal, key, defaultValue, reason)
         local slider
@@ -519,6 +521,11 @@ local function BuildUnitStyleIconStyle(StyleState)
     iconStyleGates.shadow[1] = IconStyleSlider("Shadow Size", 0, -210, 1, 16, "styleShadowSize", 4, "AURAS3_ICON_STYLE_SHADOW")
     iconStyleGates.shadow[2] = IconStyleAlphaSlider("Shadow Alpha (%)", 1, -210, "styleShadowColor", ICON_STYLE_SHADOW_DEFAULT,
         "AURAS3_ICON_STYLE_SHADOW_COLOR")
+    -- The inspector can reveal a single declaration without showing this page.
+    -- Resolve the final gate, including the active icon skin, at the point of use.
+    local function RefreshDetailGate() iconStyleGates.Apply(true) end
+    for _, control in ipairs(iconStyleGates.border) do control._msuf2RefreshEditorGate = RefreshDetailGate end
+    for _, control in ipairs(iconStyleGates.shadow) do control._msuf2RefreshEditorGate = RefreshDetailGate end
     end
     StyleState.iconStyleGates = iconStyleGates
 end

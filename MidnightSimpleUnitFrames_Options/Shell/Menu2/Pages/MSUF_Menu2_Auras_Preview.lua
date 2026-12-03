@@ -273,7 +273,7 @@ local function ReadMiniAuraPreviewConfig(scope, lane, width, height)
     end
     return FitMiniAuraPreview(cfg, width, height)
 end
-local function ReadSharedSpecialAuraPreviewConfig(container, width, height)
+local function ReadSharedSpecialAuraPreviewConfig(container, width, height, appearanceOnly)
     local playerDefensives = container == "playerDefensives"
     local targetDots = container == "targetDots"
     local cfg = ReadMiniAuraPreviewConfig("shared", targetDots and "debuff" or "buff", width, height)
@@ -286,7 +286,8 @@ local function ReadSharedSpecialAuraPreviewConfig(container, width, height)
     ApplySharedAppearanceStyleToPreview(cfg, container)
     cfg.pandemicEnabled = false
     -- External Defensives show the ordinary helpful samples.
-    if not (playerDefensives or targetDots) then return cfg end
+    -- The All frames dummy shows shared style without initializing a unit's spell list.
+    if appearanceOnly or not (playerDefensives or targetDots) then return cfg end
     cfg.previewTextures = {}
     local entries = {}
     if playerDefensives then
@@ -339,6 +340,17 @@ local function ProductIconStyle(kind)
     local cfg = {}
     ApplySharedAppearanceStyleToPreview(cfg, kind)
     return PreviewIconStyle(cfg, false)
+end
+-- One native icon in the All frames dummy, painted from the same shared appearance as the full workbench.
+function AurasPage.PaintSharedSample(workbench, kind, size)
+    local harmful = kind == "debuff" or kind == "targetDots"
+    local lane = harmful and "debuff" or "buff"
+    local cfg
+    if kind == lane then cfg = ReadMiniAuraPreviewConfig("shared", lane, size, size)
+    else cfg = ReadSharedSpecialAuraPreviewConfig(kind, size, size, true) end
+    local width, height = workbench:Paint(cfg, 1, lane, PreviewIconStyle(cfg, cfg.showDurationBar and cfg.durationBarDisplay == "BAR_ONLY"),
+        cfg.previewTextures or (harmful and debuffTex or buffTex))
+    workbench:Fit(min(1, size / width, size / height))
 end
 local function WorkbenchRefresh(P)
     return function()

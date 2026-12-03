@@ -142,12 +142,14 @@ local function ScopeLabel(scope)
 end
 
 local function CurrentLane(stateKey, defaultValue)
-    local lane = M[stateKey] or defaultValue or "debuff"
+    local view = M.editorAuraView
+    local lane = view and view.lane or M[stateKey] or defaultValue or "debuff"
     if lane ~= "buff" and lane ~= "debuff" then lane = defaultValue or "debuff" end
     return lane
 end
 
 local function SetCurrentLane(stateKey, lane)
+    if M.editorAuraView then return end
     lane = lane == "buff" and "buff" or "debuff"
     M.SetMenuStateValue(stateKey, lane)
     if stateKey ~= "auraStyleGFLane" then M.SetMenuStateValue("auraStyleGFLane", lane) end

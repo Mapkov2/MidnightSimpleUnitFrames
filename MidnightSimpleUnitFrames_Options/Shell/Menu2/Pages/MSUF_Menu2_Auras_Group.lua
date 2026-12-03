@@ -1185,6 +1185,8 @@ local function BuildCompactGroupAuraBlacklist(ctx, b, scope, lane)
     end
 end
 
+M.AurasParts.BuildCompactGroupAuraBlacklist = BuildCompactGroupAuraBlacklist
+
 function M.BuildAuras3GroupLaneWorkspace(ctx, b, scope, lane, opts)
     lane = lane == "externals" and "externals" or (lane == "debuff" and "debuff" or "buff")
     if lane ~= "externals" then

@@ -368,6 +368,11 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
         return changed
     end
 
+    function Model.BlacklistCount(scope, kind)
+        local list = EnsureBlacklist(scope, false, kind)
+        return CountBlacklistSpells(list and list.spells)
+    end
+
     function Model.BlacklistEntries(scope, kind)
         local list = EnsureBlacklist(scope, false, kind)
         local spells = type(list) == "table" and list.spells

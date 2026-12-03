@@ -17,7 +17,7 @@ assert(handles.OpenPreviewHandleSettings(assert(box.handleAuraBuffs), "click"))
 mw:RunTimers()
 assert(preview._restoreHandleKey == nil, "same-view route left a stale handle restore request")
 M.HideSlashMenuAndMinibar(mw.win)
-assert(M.Open("uf_player") ~= false)
+assert(mw:OpenNativePage("uf_player") ~= false)
 mw:RunTimers()
 assert(preview._restoreHandleKey == nil, "reopen retained a stale handle restore request")
 if arg[3] == "selection" then

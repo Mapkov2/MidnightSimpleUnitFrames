@@ -14,6 +14,8 @@ local IsLiveGroupAuraFrame = dependencies.Identity.IsLiveGroupAuraFrame
 local ContainerOwnsHelpfulAuras = dependencies.Identity.ContainerOwnsHelpfulAuras
 local SyncCuratedBigDefensiveContainer = dependencies.Presence.SyncCuratedBigDefensiveContainer
 local ApplyLane, RecreateGroupSlots
+-- Retail 12.1.5+ resets native slot and group frame assignments during UpdateAllAuras.
+local nativeRefreshRebindsDurations = MSUF.Client.IsRetail and (MSUF.Client.Interface or 0) >= 120105
 function WorldTransition.RefreshUnit(unit, containers, recreateHelpfulAuras, skipLiveGroup, seedGroupAssist)
     local any, spellRecreates, helpfulRecreates = false, nil, nil
     for container in pairs(containers) do
@@ -28,11 +30,14 @@ function WorldTransition.RefreshUnit(unit, containers, recreateHelpfulAuras, ski
             local recreateHelpfulContainer = recreateHelpfulAuras == true
                 and not deferSpellRecreate
                 and ContainerOwnsHelpfulAuras(container, lane)
+            local updateAuras = container and container.UpdateAllAuras
+            local canUpdateAuras = type(updateAuras) == "function"
+            local rebindHelpfulContainer = recreateHelpfulContainer and nativeRefreshRebindsDurations and canUpdateAuras
             if deferSpellRecreate then
                 spellRecreates = spellRecreates or {}
                 spellRecreates[#spellRecreates + 1] = container
                 any = true
-            elseif recreateHelpfulContainer then
+            elseif recreateHelpfulContainer and not rebindHelpfulContainer then
                 helpfulRecreates = helpfulRecreates or {}
                 helpfulRecreates[#helpfulRecreates + 1] = container
                 any = true
@@ -48,9 +53,9 @@ function WorldTransition.RefreshUnit(unit, containers, recreateHelpfulAuras, ski
                         container._msufA3ForceManagedAuraGeometry = true
                     end
                 end
-                if container and type(container.UpdateAllAuras) == "function" then
-                    if not filterChanged and Containers.NativeContainerVisible(container) then
-                        container:UpdateAllAuras()
+                if canUpdateAuras then
+                    if rebindHelpfulContainer or (not filterChanged and Containers.NativeContainerVisible(container)) then
+                        updateAuras(container)
                     end
                     -- Zone/world transitions can desync a reused container while cache looks current.
                     -- Keep the normal cached fast path by applying geometry repair only once here.
@@ -63,15 +68,8 @@ function WorldTransition.RefreshUnit(unit, containers, recreateHelpfulAuras, ski
             end
         end
     end
-    -- A full UpdateAllAuras parse can retain the existing frame for the same
-    -- aura instance without reassigning its stable duration object. If that
-    -- object captured the early-login near-zero state, long-lived buffs keep
-    -- rendering 0.1 even though their tooltip already has the correct expiry.
-    -- Recreate every registered owner that contains a HELPFUL lane on
-    -- PLAYER_ENTERING_WORLD so pre-existing buffs on player, target, focus,
-    -- boss and group units all receive fresh duration assignments. Mixed
-    -- group owners are recreated as one native container; harmful-only owners
-    -- are left alone. This stays entirely off UNIT_AURA and identity hotpaths.
+    -- Older clients can retain a stale early-login duration for the same aura
+    -- instance on a full parse. Recreate only where a native rebind is unavailable.
     if helpfulRecreates then
         for i = 1, #helpfulRecreates do
             local container = helpfulRecreates[i]
