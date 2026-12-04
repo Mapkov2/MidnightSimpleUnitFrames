@@ -147,6 +147,7 @@ local function HiddenParent()
 end
 
 local function FlushLooseFrames()
+    if InCombatLockdown and InCombatLockdown() then return end
     -- Protected Blizzard frames cannot always be hidden or reparented while
     -- combat is active. Queue the intended changes and replay them on regen.
     for frame in next, pendingHide do
