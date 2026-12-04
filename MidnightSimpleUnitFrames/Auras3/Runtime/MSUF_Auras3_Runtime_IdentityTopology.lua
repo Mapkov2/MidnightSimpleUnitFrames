@@ -477,6 +477,7 @@ IdentityTopology.RegisterDirectIdentityRefreshContainer = function(container)
     set[container] = true
     container._msufA3DirectIdentityUnit = unit
     if oldUnitIdentityGated and (oldUnit ~= unit or not unitIdentityGated) then
+        if container._msufA3GateAlpha == 0 then container._msufA3GateAlpha = nil end
         IdentityTopology.UnregisterUnitAuraIdentityOwner(container, oldUnit)
     end
     if unitIdentityGated and (not oldUnitIdentityGated or oldUnit ~= unit) then
@@ -591,7 +592,10 @@ IdentityTopology.UnregisterDirectIdentityRefreshContainer = function(container)
     container._msufA3DirectIdentityAssistGated = nil
     container._msufA3DirectIdentityGroupOwner = nil
     container._msufA3DirectIdentityUnitGated = nil
-    if wasUnitIdentityGated then IdentityTopology.UnregisterUnitAuraIdentityOwner(container, unit) end
+    if wasUnitIdentityGated then
+        if container._msufA3GateAlpha == 0 then container._msufA3GateAlpha = nil end
+        IdentityTopology.UnregisterUnitAuraIdentityOwner(container, unit)
+    end
     if wasAssistGated then
         local ownerCounts = A3._groupAuraAssistOwnerCounts
         if ownerCounts then

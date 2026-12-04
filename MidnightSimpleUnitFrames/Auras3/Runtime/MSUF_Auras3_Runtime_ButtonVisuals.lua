@@ -387,7 +387,13 @@ local function SyncContainerGeometry(container, lane, parentFrame, forceGeometry
         container:ClearAllPoints()
         container:SetPoint(lane.anchor, parentFrame, lane.anchor, lane.x, lane.y)
     end
-    if preserveAlpha ~= true then container:SetAlpha(lane.alpha or 1) end
+    if preserveAlpha ~= true then
+        local alpha = lane.alpha or 1
+        if alpha ~= 0 and container._msufA3GateAlpha == 0 then
+            container._msufA3GateAlpha = nil
+        end
+        container:SetAlpha(alpha)
+    end
     if parentFrame then
         local level = ManagedLaneFrameLevel(parentFrame, lane)
         if layoutHost and layoutHost.SetFrameLevel then
