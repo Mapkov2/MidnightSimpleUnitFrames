@@ -1,5 +1,12 @@
 # Midnight Simple Unit Frames Changelog
 
+## 7.0.52-beta4 - 2026-12-04
+
+### Fixes
+
+- Blizzard frames that MSUF hides stay queued until combat ends when a new fight starts right after the previous one.
+- Fewer redundant updates for hidden auras, overshield glows, and castbars.
+
 ## 7.0.52-beta3 - 2026-12-02
 
 ### Highlights

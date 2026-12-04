@@ -8,30 +8,21 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "3BAC9AFD3B0B9E4B969A7CC118FD9C81BC7367E8100DAFF56B2DC1081A315532",
-    currentVersion = "7.0.52-beta3",
+    sourceSha256 = "F07B15F5F9AB7E795A03D115EA03338202CA85858E76B1E258F1266B451A6E7C",
+    currentVersion = "7.0.52-beta4",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 7.0.52-beta3",
+    rangeLabel = "7.0.51 -> 7.0.52-beta4",
     entries = {
         {
-            version = "7.0.52-beta3",
-            date = "2026-12-02",
+            version = "7.0.52-beta4",
+            date = "2026-12-04",
             sections = {
-                {
-                    title = "Highlights",
-                    bullets = {
-                        {
-                            text = "Group target highlight. Set the selected unit's border thickness and layer separately for party, raid, and Mythic Raid frames under Group Frames > Frame Indicators. A warning appears when the frame outline can cover the highlight.",
-                            linkless = true,
-                        },
-                    },
-                },
                 {
                     title = "Fixes",
                     bullets = {
-                        "The target highlight now draws above the normal frame outline at the same layer. Aggro and dispel borders retain priority at the same layer.",
-                        "Group frame setup skips redundant border alpha updates. Preview frames create a target border only where they display one.",
+                        "Blizzard frames that MSUF hides stay queued until combat ends when a new fight starts right after the previous one.",
+                        "Fewer redundant updates for hidden auras, overshield glows, and castbars.",
                     },
                 },
             },
