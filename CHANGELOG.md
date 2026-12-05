@@ -1,9 +1,62 @@
 # Midnight Simple Unit Frames Changelog
 
-## 7.0.52-beta4 - 2026-12-04
+## 7.06 - 2026-12-05
+
+### Highlights
+
+- **Health and power animations.** Choose new damage, healing, and fill-edge effects for health bars and preview them in the dropdowns. Power bars support smooth and chunked fills.
+<!-- msuf-menu-link: none -->
+- **Alternative Mana power text.** Show your current mana, maximum mana, or percentage on the Alternative Mana bar, with adjustable size and position.
+<!-- msuf-menu-link: none -->
+- **Frame Outline.** Enable **Keep outline on frame** under Bars > Frame Outline to draw True Outline artwork inside the frame edge.
+<!-- msuf-menu-link: none -->
+- **Search.** Reopen recent searches and jump directly to the setting highlighted in the results.
+<!-- msuf-menu-link: none -->
+- **Druid resources.** Choose how Player Power, Class Resource, and Alternative Mana stack by form when Player Power is detached.
+<!-- msuf-menu-link: none -->
+- **Edit Mode.** Choose between overlapping elements before opening a settings panel. Hover a choice to see which element it controls.
+<!-- msuf-menu-link: none -->
+- **Group target highlight.** Set the selected unit's border thickness and layer separately for party, raid, and Mythic Raid frames under Group Frames > Frame Indicators. A warning appears when the frame outline can cover the highlight.
+<!-- msuf-menu-link: none -->
 
 ### Fixes
 
+- Refined castbar spell text, timer spacing, and preview placement. Profile transfers preserve castbar layout settings.
+- Improved aura spacing, previews, and visibility as unit frames appear or disappear.
+- Refined frame outline placement and health change previews. Party and raid samples follow the live frame layout more closely.
+- Updated the Options window controls and improved menu previews and navigation at different window sizes.
+- The target highlight now draws above the normal frame outline at the same layer. Aggro and dispel borders retain priority at the same layer.
+- Group frame setup skips redundant border alpha updates. Preview frames create a target border only where they display one.
+- Blizzard frames that MSUF hides stay queued until combat ends when a new fight starts right after the previous one.
+- Fewer redundant updates for hidden auras, overshield glows, and castbars.
+
+## 7.0.52-beta4 - 2026-12-04
+
+### Highlights
+
+- **Health and power animations.** Choose new damage, healing, and fill-edge effects for health bars and preview them in the dropdowns. Power bars support smooth and chunked fills.
+<!-- msuf-menu-link: none -->
+- **Alternative Mana power text.** Show your current mana, maximum mana, or percentage on the Alternative Mana bar, with adjustable size and position.
+<!-- msuf-menu-link: none -->
+- **Frame Outline.** Enable **Keep outline on frame** under Bars > Frame Outline to draw True Outline artwork inside the frame edge.
+<!-- msuf-menu-link: none -->
+- **Search.** Reopen recent searches and jump directly to the setting highlighted in the results.
+<!-- msuf-menu-link: none -->
+- **Druid resources.** Choose how Player Power, Class Resource, and Alternative Mana stack by form when Player Power is detached.
+<!-- msuf-menu-link: none -->
+- **Edit Mode.** Choose between overlapping elements before opening a settings panel. Hover a choice to see which element it controls.
+<!-- msuf-menu-link: none -->
+- **Group target highlight.** Set the selected unit's border thickness and layer separately for party, raid, and Mythic Raid frames under Group Frames > Frame Indicators. A warning appears when the frame outline can cover the highlight.
+<!-- msuf-menu-link: none -->
+
+### Fixes
+
+- Refined castbar spell text, timer spacing, and preview placement. Profile transfers preserve castbar layout settings.
+- Improved aura spacing, previews, and visibility as unit frames appear or disappear.
+- Refined frame outline placement and health change previews. Party and raid samples follow the live frame layout more closely.
+- Updated the Options window controls and improved menu previews and navigation at different window sizes.
+- The target highlight now draws above the normal frame outline at the same layer. Aggro and dispel borders retain priority at the same layer.
+- Group frame setup skips redundant border alpha updates. Preview frames create a target border only where they display one.
 - Blizzard frames that MSUF hides stay queued until combat ends when a new fight starts right after the previous one.
 - Fewer redundant updates for hidden auras, overshield glows, and castbars.
 

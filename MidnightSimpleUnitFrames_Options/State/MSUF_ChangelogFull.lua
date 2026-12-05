@@ -8,19 +8,58 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "F07B15F5F9AB7E795A03D115EA03338202CA85858E76B1E258F1266B451A6E7C",
-    currentVersion = "7.0.52-beta4",
+    sourceSha256 = "F7C5AC1EBEE3806E316CAB140B1A909D3B3E9B1D5B8608D7F0B807C717C81D16",
+    currentVersion = "7.06",
     historyFromVersion = "6.02",
-    previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 7.0.52-beta4",
+    previousVersion = "6.02",
+    rangeLabel = "6.02 -> 7.06",
     entries = {
         {
-            version = "7.0.52-beta4",
-            date = "2026-12-04",
+            version = "7.06",
+            date = "2026-12-05",
             sections = {
+                {
+                    title = "Highlights",
+                    bullets = {
+                        {
+                            text = "Health and power animations. Choose new damage, healing, and fill-edge effects for health bars and preview them in the dropdowns. Power bars support smooth and chunked fills.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Alternative Mana power text. Show your current mana, maximum mana, or percentage on the Alternative Mana bar, with adjustable size and position.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Frame Outline. Enable Keep outline on frame under Bars > Frame Outline to draw True Outline artwork inside the frame edge.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Search. Reopen recent searches and jump directly to the setting highlighted in the results.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Druid resources. Choose how Player Power, Class Resource, and Alternative Mana stack by form when Player Power is detached.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Edit Mode. Choose between overlapping elements before opening a settings panel. Hover a choice to see which element it controls.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Group target highlight. Set the selected unit's border thickness and layer separately for party, raid, and Mythic Raid frames under Group Frames > Frame Indicators. A warning appears when the frame outline can cover the highlight.",
+                            linkless = true,
+                        },
+                    },
+                },
                 {
                     title = "Fixes",
                     bullets = {
+                        "Refined castbar spell text, timer spacing, and preview placement. Profile transfers preserve castbar layout settings.",
+                        "Improved aura spacing, previews, and visibility as unit frames appear or disappear.",
+                        "Refined frame outline placement and health change previews. Party and raid samples follow the live frame layout more closely.",
+                        "Updated the Options window controls and improved menu previews and navigation at different window sizes.",
+                        "The target highlight now draws above the normal frame outline at the same layer. Aggro and dispel borders retain priority at the same layer.",
+                        "Group frame setup skips redundant border alpha updates. Preview frames create a target border only where they display one.",
                         "Blizzard frames that MSUF hides stay queued until combat ends when a new fight starts right after the previous one.",
                         "Fewer redundant updates for hidden auras, overshield glows, and castbars.",
                     },
