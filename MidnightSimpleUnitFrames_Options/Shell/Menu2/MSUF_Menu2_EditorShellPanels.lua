@@ -1095,6 +1095,21 @@ function Inspector.PaintRows(ui, settling)
     ui.paintingRows = nil
 end
 local function ActionClick(button) if button.action then button.action.click(button) end end
+-- Both states are made together, so the first switch to a part in the other state does not pay for a button.
+local function NewTurnOn(ui, canToggle)
+    local buttons = {}
+    for _, enabled in ipairs({ true, false }) do
+        local button = Panels.Button(ui.inspectorChild, "", function(self)
+            if not M.BlockCombatAction() then SetPart(ui, self.part, nil, true, ui.inspectorMode) end
+        end)
+        T.SetTranslatedText(button._msuf2Label, Tr("Turn on"))
+        button:SetEnabled(enabled)
+        button:Hide()
+        buttons[enabled] = button
+    end
+    ui.turnOnButtons = buttons
+    return buttons[canToggle]
+end
 local function Actions(ui, part)
     local hook = ui.mod.adapter.Actions
     local actions = hook and hook(part, ui.scope, ui)
@@ -1112,28 +1127,46 @@ local function Actions(ui, part)
         end
     end
     -- A part whose own list switch is off says so once, in place of a reason line on every greyed row (Rows.NeedsText).
-    local adapter = ui.mod.adapter
-    if part.presence and M.UnitEditorRows.PartOff(ui, part) and not (actions and actions.note) then
-        actions = actions or {}
-        actions.note = M.Format("%s is off.", Tr(PartLabel(ui, part)))
-        actions[#actions + 1] = { label = "Turn on", enabled = adapter.CanToggle(part, ui.scope) and true or false, click = function()
-            if not M.BlockCombatAction() then SetPart(ui, part, nil, true, ui.inspectorMode) end
-        end }
+    local off = part.presence and not (actions and actions.note) and M.UnitEditorRows.PartOff(ui, part)
+    if off then
+        -- The words depend on the part and its scope only (the locale is fixed for the session).
+        if part.offNoteScope ~= ui.scope then
+            part.offNote, part.offNoteScope = M.Format("%s is off.", Tr(PartLabel(ui, part))), ui.scope
+        end
+        -- Nothing else is set on the shared table, so it is reused rather than rebuilt on every paint.
+        if not actions then
+            actions = ui.offActions or {}
+            ui.offActions = actions
+        end
+        actions.note, actions.noteKey = part.offNote, part
     end
     local x, y, toolbar = 4, 2, false
     local bar = ui.actionsBar
     if actions and actions.note then
-        local note = ui.actionsNote or Title(ui.inspectorChild, "")
+        -- An off part keeps its own line (noteKey), so a switch between two of them only shows one and hides the other.
+        local lines, key = ui.noteLines, actions.noteKey or "shared"
+        if not lines then lines = {} ui.noteLines = lines end
+        local note = lines[key]
+        if not note then
+            note = Title(ui.inspectorChild, "")
+            lines[key] = note
+        end
+        if ui.actionsNote and ui.actionsNote ~= note then ui.actionsNote:Hide() end
         ui.actionsNote = note
-        -- A toned note (a warning) carries a bar at its left, so it does not read as one more link line.
-        local indent = actions.tone and 8 or 0
-        note:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4 + indent, -2)
-        note:SetWidth(ui.inspectWidth - 8 - indent)
-        note:SetWordWrap(true)
-        T.SetTranslatedText(note, Tr(actions.note))
-        TintLabel(note, nil, actions.tone)
+        -- Laid out once per text, width and tone.
+        if note.laidText ~= actions.note or note.laidWidth ~= ui.inspectWidth or note.laidTone ~= actions.tone then
+            -- A toned note (a warning) carries a bar at its left, so it does not read as one more link line.
+            local indent = actions.tone and 8 or 0
+            note:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4 + indent, -2)
+            note:SetWidth(ui.inspectWidth - 8 - indent)
+            note:SetWordWrap(true)
+            T.SetTranslatedText(note, Tr(actions.note))
+            TintLabel(note, nil, actions.tone)
+            note.laidText, note.laidWidth, note.laidTone = actions.note, ui.inspectWidth, actions.tone
+            note.laidHeight = math.ceil(note:GetStringHeight() or 0)
+        end
         note:Show()
-        local height = math.ceil(note:GetStringHeight() or 0)
+        local height = note.laidHeight
         y = math.max(22, height + 6)
         if actions.tone then
             if not bar then
@@ -1191,6 +1224,30 @@ local function Actions(ui, part)
         end
     end
     for i = #(actions or {}) + 1, #buttons do buttons[i]:Hide() end
+    -- "Turn on" is not an action slot, and one button per enabled state: a button whose state flips between two parts repaints its
+    -- gradient on every flip, so a part switch only shows one and hides the other.
+    if off or ui.turnOnButton then
+        local canToggle = off and M.UnitEditorRows.CanTurnOn(ui, part)
+        local turnOn = off and (ui.turnOnButtons and ui.turnOnButtons[canToggle] or NewTurnOn(ui, canToggle)) or nil
+        if ui.turnOnButton and ui.turnOnButton ~= turnOn then ui.turnOnButton:Hide() end
+        ui.turnOnButton = turnOn
+        if turnOn then
+            turnOn.part = part
+            if turnOn.fitWidth ~= ui.inspectWidth then
+                turnOn.fitWidth = ui.inspectWidth
+                turnOn:SetWidth(T.MeasureButtonWidth(turnOn, 44, ui.inspectWidth))
+            end
+            local width = turnOn:GetWidth()
+            if x > 4 and x + width > ui.inspectWidth then x, y = 4, y + 28 end
+            if turnOn.atX ~= x or turnOn.atY ~= y then
+                turnOn.atX, turnOn.atY = x, y
+                turnOn:ClearAllPoints()
+                turnOn:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", x, -y)
+            end
+            turnOn:Show()
+            toolbar = true
+        end
+    end
     ui.actionsHeight = toolbar and y + 30 or actions and actions.note and y or 0
 end
 function Inspector.RefreshReset(ui)

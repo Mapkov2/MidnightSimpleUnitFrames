@@ -72,14 +72,23 @@ function Rows.CanWrite(setting, scope)
     end
     return setting.ownerFlag and function() return M.UnitEditorOverrides and M.UnitEditorOverrides.CanEdit(scope, setting) end
 end
--- Whether the part's own switch reads off, read once per control revision and scope: a write bumps the revision (RefreshSelection,
--- SetPart), so the greyed rows of a refresh and the actions note do not each read it again.
+-- Whether the part's own switch reads off, and whether its click could turn it on (Rows.CanTurnOn), read once per control revision
+-- and scope: a write bumps the revision (RefreshSelection, SetPart), so the greyed rows of a refresh and the actions note do not
+-- each read it again.
 function Rows.PartOff(ui, part)
     if part.offScope ~= ui.scope or part.offRevision ~= ui.controlRevision then
         local read = part.presence and ui.mod.adapter.Presence
-        part.off, part.offScope, part.offRevision = read and read(part, ui.scope) == false or false, ui.scope, ui.controlRevision
+        part.off, part.canToggle = read and read(part, ui.scope) == false or false, nil
+        part.offScope, part.offRevision = ui.scope, ui.controlRevision
     end
     return part.off
+end
+function Rows.CanTurnOn(ui, part)
+    if part.canToggle == nil then
+        local adapter = ui.mod.adapter
+        part.canToggle = (not adapter.CanToggle or adapter.CanToggle(part, ui.scope)) and true or false
+    end
+    return part.canToggle
 end
 -- A row no page reason speaks for waits for its part's own switch (the list checkbox) while that switch is off.
 local partSwitchReasons = setmetatable({}, { __mode = "k" })

@@ -296,17 +296,25 @@ function adapter.BindPresence(ui, part, check)
     for _, alias in ipairs(setting.aliases or {}) do ui.unitEditorWidgets[alias] = check end
     return check
 end
+local paletteParts = { "Whole group", "Health", "Frame Outline" }
+-- Painted again with every control write, so the action is made once per scope.
+local moveActions = {}
 function adapter.Actions(part, scope, ui)
     if part.key == "Whole group" then
         local colors = {}
-        for _, name in ipairs({ "Whole group", "Health", "Frame Outline" }) do
+        for _, name in ipairs(paletteParts) do
             for _, row in ipairs(ui.partByKey[name] and ui.partByKey[name].settings or {}) do
                 if row.color and (name == "Whole group" or row.control == "menu2.opt.colors.advanced.group.frame.health.color"
                     or name == "Frame Outline") then colors[#colors + 1] = row end
             end
         end
         local actions = { M.EditorRows.PartPalette(ui, part, colors) }
-        actions[#actions + 1] = { label = "Move on screen", click = function() M.SetMSUFEditModeActive(true, "gf_" .. scope) end }
+        local move = moveActions[scope]
+        if not move then
+            move = { label = "Move on screen", click = function() M.SetMSUFEditModeActive(true, "gf_" .. scope) end }
+            moveActions[scope] = move
+        end
+        actions[#actions + 1] = move
         return actions
     end
     if scope == "priority" and part.key == "Frame Outline" and MSUF.GF.GetPriorityConf().barOutlineColor ~= nil then
