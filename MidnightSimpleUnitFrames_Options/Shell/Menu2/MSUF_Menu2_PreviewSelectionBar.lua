@@ -876,17 +876,6 @@ function SB.CycleHandle(box, backwards)
     return SelectHandle(box, placed[nextIndex], "keyboard")
 end
 
--- shortcut: the unit and group previews and the group editor's FitGroupTools still call CreatePicker and place
--- its frame; this hidden button keeps them working until those files drop the picker lines.
-function SB.CreatePicker(box, parent)
-    if box and parent and not box._msuf2ElementPicker then
-        local picker = CreateFrame("Button", nil, parent)
-        picker:Hide()
-        box._msuf2ElementPicker = picker
-    end
-    return box and box._msuf2ElementPicker
-end
-
 --- Compact previews are a reference strip, not an editing surface; the
 --- selection chrome only belongs to the full canvas and the floating window.
 function SB.SetShown(box, shown)
@@ -896,6 +885,25 @@ function SB.SetShown(box, shown)
     shown = shown == true and not (box and box._msuf2ColorPainterHideSelectionChrome == true)
     local bar = box and box._msuf2SelectionBar
     if bar then bar:SetShown(shown) end
+end
+
+--- The editors show the frame only: the host's compact presentation (no title, zoom bar, Animate, hints or layer
+--- rail; "Preview Layers" stays as one button), then the bar on the bottom edge with the canvas above it.
+function SB.ShowFrameOnly(box, canvas)
+    box:ApplyCompactPreviewPresentation(true)
+    -- Fit, not the compact 150%: the editor column sizes the frame. This is SetZoom's state without its refresh; the caller renders once.
+    box._manualZoom, box._zoomPanX, box._zoomPanY = nil, 0, 0
+    box._msuf2ZoomLockDefaultPending, box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil, nil
+    -- The group stage is a sibling frame over the box: lift the Preview Layers button above the canvas it sits on.
+    box._msuf2LayersButton:SetFrameLevel(canvas:GetFrameLevel() + 90)
+    local bar = box._msuf2SelectionBar
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 8, 8)
+    bar:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -8, 8)
+    canvas:ClearAllPoints()
+    canvas:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -8)
+    canvas:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 6)
+    SB.SetShown(box, true)
 end
 
 SB.PlacedHandles = PlacedHandles

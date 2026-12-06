@@ -359,59 +359,17 @@ local function FitPriority(ui)
     ui.priorityTools:SetScale(scale)
     M.EditorShell.PreviewHeight(ui, math.ceil(ui.priorityHeight * scale))
 end
--- The native group page owns a full-width toolbar. In the editor its original buttons share a
--- column with two neighbouring panels. Reflow those buttons while leaving the scene and input handlers intact.
+-- The preview is the frame only (ShowFrameOnly): what follows the column width is the layer popover and the bar's wrap.
 local function FitGroupTools(box)
     local width = math.floor((box:GetWidth() or 0) + 0.5)
     if width < 100 or width == box._editorChromeWidth then return end
     box._editorChromeWidth = width
-    local narrow = width < 650
-    local bar, stage, layers = box._msuf2SelectionBar, box._stage, box._layers
-    local button = M.GroupPreviewChrome.EnsureLayersButton(box)
-    local wasOpen = box._msuf2LayerPopoverWidth and layers:IsShown()
-    box._hint:SetWordWrap(false)
-    box._hint:SetPoint("RIGHT", box, "RIGHT", -12, 0)
-    box._hint:SetShown(not narrow)
-    box._title:SetWidth(narrow and math.max(60, width - button:GetWidth() - 34) or 205)
-    box._title:SetJustifyH("LEFT")
-    box._title:SetWordWrap(false)
-    button:SetShown(narrow)
-    if narrow then
-        button:ClearAllPoints()
-        button:SetPoint("TOPRIGHT", box, "TOPRIGHT", -10, -5)
-        layers:ClearAllPoints()
-        layers:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -4)
-        layers:SetFrameLevel(stage:GetFrameLevel() + 100)
-        box._msuf2LayerRailHeader:Hide()
-        box._msuf2LayerPopoverWidth = math.min(268, width - 24)
-        box:LayoutLayerRail(box._msuf2LayerPopoverWidth)
-        layers:SetShown(wasOpen == true)
-        bar:ClearAllPoints()
-        bar:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 12, 12)
-        bar:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -12, 12)
-        stage:ClearAllPoints()
-        stage:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -32)
-        stage:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 6)
-    else
-        box._msuf2LayerPopoverWidth = nil
-        box:ApplyDockedPreviewLayout(12)
-    end
-    bar.editorNarrow = narrow
+    local bar = box._msuf2SelectionBar
+    box._msuf2LayerPopoverWidth = math.min(268, width - 24)
+    box:LayoutLayerRail(box._msuf2LayerPopoverWidth)
+    bar.editorNarrow = width < 650
     bar:LayoutFields()
-    if bar.quick then bar.quick.label:SetWidth(narrow and math.max(36, math.min(132, width - 315)) or 132) end
-    local role, animation, zoom, picker = box._previewRoleButton, box._previewAnimationButton, box._zoomBar, box._msuf2ElementPicker
-    local wrapTools = width < role:GetWidth() + animation:GetWidth() + zoom:GetWidth() + 56
-    animation:ClearAllPoints()
-    role:ClearAllPoints()
-    if wrapTools then
-        role:SetPoint("TOPLEFT", stage, "TOPLEFT", 8, -38)
-        animation:SetPoint("LEFT", role, "RIGHT", 6, 0)
-    else
-        animation:SetPoint("RIGHT", zoom, "LEFT", -6, 0)
-        role:SetPoint("RIGHT", animation, "LEFT", -6, 0)
-    end
-    picker:ClearAllPoints()
-    picker:SetPoint("TOPLEFT", stage, "TOPLEFT", 8, wrapTools and -66 or -38)
+    if bar.quick then bar.quick.label:SetWidth(bar.editorNarrow and math.max(36, math.min(132, width - 315)) or 132) end
 end
 local function HideCompanion(ui)
     if ui.companionHost then
@@ -420,14 +378,16 @@ local function HideCompanion(ui)
     end
 end
 local companionPreview = { position = false, sampleCount = 8, showDisabled = true }
+local COMPANION_MAX_SCALE = 2.5 -- the All frames sample's cap
 local function ShowCompanion(ui, scope, owner)
     if not ui.groupHost then return end
     if ui.groupBox then M.EditorPreview.Detach(ui.groupBox) ui.groupBox:Hide() end
     if ui.priorityTools then ui.priorityTools:Hide() M.EditorShell.PreviewHeight(ui, 0) end
     if not ui.companionHost then
-        local host = CreateFrame("Frame", nil, ui.groupHost)
+        local host = CreateFrame("Frame", nil, ui.groupHost, "BackdropTemplate")
         host:SetAllPoints(ui.groupHost)
         host:SetClipsChildren(true)
+        M.PreviewHelpers.ApplyPreviewChrome(host, "canvas", M.Theme)
         host:HookScript("OnSizeChanged", function()
             if host:IsVisible() and Sections.Titles[ui.scope] then ShowCompanion(ui, ui.scope, Editor.CurrentScope()) end
         end)
@@ -440,7 +400,7 @@ local function ShowCompanion(ui, scope, owner)
     local sample, spec = gf.RenderAdditionalPreview(host, owner, scope, owner == "party" and 5 or 10, companionPreview)
     if sample then
         local fit = math.min((host:GetWidth()-20) / spec.totalWidth, (host:GetHeight()-20) / spec.totalHeight)
-        sample:SetScale(math.max(.1, math.min(1, fit)))
+        sample:SetScale(math.max(.1, math.min(COMPANION_MAX_SCALE, fit)))
         sample:ClearAllPoints()
         sample:SetPoint("CENTER", host, "CENTER")
     end
@@ -472,6 +432,7 @@ local function ShowPreview(ui)
         ui.groupBox = M.GroupPreview.CreateNative(ui.groupHost, ui.ctx)
         ui.groupBox:SetAllPoints(ui.groupHost)
         ui.groupBox:SetClipsChildren(true)
+        M.PreviewSelectionBar.ShowFrameOnly(ui.groupBox, ui.groupBox._stage)
         ui.groupBox:HookScript("OnSizeChanged", FitGroupTools)
         local box = ui.groupBox
         local function ReflowOpenLayers()

@@ -47,8 +47,30 @@ local editorBox = assert(ui.unitBox)
 local editorBar = editorBox._msuf2SelectionBar
 -- W/H are the X/Y axes relabelled while no element is selected: no widget of their own.
 local function FrameAxes(b) return b.axisX.title:GetText() == "W" and b.axisY.title:GetText() == "H" end
-Check(editorBar.openButton == nil and not editorBox._msuf2ElementPicker:GetScript("OnClick"),
-    "the editor-hosted unit preview kept Open settings or the element picker")
+-- The editors show the frame only: the host's compact presentation, the selection bar back on the bottom edge.
+local function ChromeShown(box, fields)
+    local shown = {}
+    for _, field in ipairs(fields) do
+        if box[field] and box[field]:IsShown() then shown[#shown + 1] = field end
+    end
+    return table.concat(shown, ",")
+end
+local function FrameOnly(box, fields, what)
+    Check(ChromeShown(box, fields) == "", what .. " kept chrome: " .. ChromeShown(box, fields))
+    Check(box._msuf2SelectionBar:IsShown() and box._msuf2SelectionBar.openButton == nil and box._msuf2ElementPicker == nil,
+        what .. " lost its selection bar or kept Open settings or the element picker")
+    Check(box._msuf2LayersButton and box._msuf2LayersButton:IsShown(), what .. " lost its Preview Layers button")
+    -- The bar sits on the bottom edge and the canvas ends above it.
+    local canvas, bar, onBar = box.canvas or box._stage, box._msuf2SelectionBar, 0
+    Check(box._msuf2LayersButton:GetFrameLevel() > canvas:GetFrameLevel(), what .. " hid its Preview Layers button behind the canvas")
+    for i = 1, canvas:GetNumPoints() do
+        local _, relative = canvas:GetPoint(i)
+        if relative == bar then onBar = onBar + 1 end
+    end
+    Check(onBar == 1 and canvas:GetNumPoints() == 2 and bar:GetNumPoints() == 2 and select(2, bar:GetPoint(1)) == box,
+        what .. " canvas is not stacked above the selection bar")
+end
+FrameOnly(editorBox, { "title", "hint", "zoomBar", "animateCombatButton", "_msuf2PreviewControlsHint", "sidebar" }, "the unit editor")
 for _, key in ipairs({ "Health", "Anchor", "Opacity", "Visibility", "Name and texts" }) do
     assert(ui:SelectPart(key) ~= false)
     Settle()
@@ -320,8 +342,7 @@ local unitBar = unit._msuf2SelectionBar
 Check(unit._selectedHandle == name and unitBar.label:GetText() ~= NONE and unitBar.editX:IsEnabled()
     and unitBar.editX:GetText() ~= "", "the unit preview lost its named, editable selection")
 
-Check(unitBar.openButton == nil and not unit._msuf2ElementPicker:GetScript("OnClick"),
-    "the unit preview kept Open settings or the element picker")
+Check(unitBar.openButton == nil and unit._msuf2ElementPicker == nil, "the unit preview kept Open settings or the element picker")
 
 assert(mw:Select("gf_layout") ~= false)
 Settle()
@@ -345,8 +366,13 @@ local groupBar = group._msuf2SelectionBar
 Check(group._selectedHandle == locked, "a click did not select the locked group handle")
 Check(groupBar.label:GetText() == NONE and not groupBar.editX:IsEnabled() and not groupBar.resetButton:IsEnabled(),
     "the group preview's locked handle changed its selection bar")
-Check(groupBar.openButton == nil and not group._msuf2ElementPicker:GetScript("OnClick"),
-    "the group preview kept Open settings or the element picker")
+Check(groupBar.openButton == nil and group._msuf2ElementPicker == nil, "the group preview kept Open settings or the element picker")
+-- The group editor's box, which the page open above never built.
+assert(M.Open("party") ~= false)
+Settle()
+local groupEditor = assert(M.cache.gf_editor.editorUI.groupBox, "the group editor has no preview")
+FrameOnly(groupEditor, { "_title", "_hint", "_zoomBar", "_previewAnimationButton", "_previewRoleButton",
+    "_msuf2PreviewControlsHint", "_layers" }, "the group editor")
 group:Hide()
 mw.M.HideSlashMenuAndMinibar(mw.win)
 print(("PASS preview selection bar %s: %d checks (IsMovable, naming any selection, frame size, host previews)")

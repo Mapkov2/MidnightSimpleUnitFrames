@@ -309,7 +309,6 @@ local function StatusSizeSpec(box, handle)
 end
 
 function BoxBuild.Selection(box, s)
-    local canvas = s.canvas
     if M2.PreviewSelectionBar then
         M2.PreviewSelectionBar.Create(box, {
             Tr = TR,
@@ -340,11 +339,9 @@ function BoxBuild.Selection(box, s)
             ResetOffsets = Preview.ResetSelectionOffsets,
             NudgeDelta = NudgeSelectedHandleDelta,
             DefaultOffsets = Preview.DefaultSelectionOffsets,
-            OpenSettings = function(_, handle, source) return OpenPreviewHandleSettings(handle, source) end,
             SelectHandle = function(_, handle) return SelectPreviewHandle(handle, true) end,
             UpdateHint = UpdateHandleHint,
         })
-        M2.PreviewSelectionBar.CreatePicker(box, canvas)
     end
     -- One layout path for the docked (inline expanded) and floating states: the
     -- rail sits on the bottom edge, the selection bar rides above it, and the

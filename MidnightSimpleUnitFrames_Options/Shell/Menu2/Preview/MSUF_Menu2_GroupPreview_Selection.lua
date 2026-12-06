@@ -445,7 +445,6 @@ function GroupSelection.Create(box, stage, handles, pageKey)
         ResetOffsets = GroupSelection.Reset,
         NudgeDelta = GroupSelection.NudgeDelta,
         DefaultOffsets = GroupSelection.DefaultOffsets,
-        OpenSettings = GroupSelection.OpenSettings,
         SelectHandle = function(_, handle) return handles.SelectHandle(handle) end,
         Snap = true,
         QuickIdentity = QuickIdentity,
@@ -453,9 +452,7 @@ function GroupSelection.Create(box, stage, handles, pageKey)
         WriteQuick = function(_, handle, row, key, value) return WriteQuick(handles, handle, row, key, value) end,
         UpdateHint = UpdateHint,
     })
-    selectionAPI.CreatePicker(box, stage)
     local registerControl = box._msuf2RegisterGroupPreviewControl or RegisterGroupPreviewControl
-    registerControl(box._msuf2ElementPicker, "element_picker", "Group Preview Element Picker", "button", "ephemeral")
     local selectionBar = box._msuf2SelectionBar
     if not selectionBar then return end
     -- In the multi-scope editor X/Y follow the selected handle. Party portrait search keeps its native page IDs.
@@ -479,7 +476,6 @@ function GroupSelection.Create(box, stage, handles, pageKey)
         end
     end
     registerControl(selectionBar.resetButton, "selection.reset", "Reset selected preview element offset", "button", "ephemeral")
-    registerControl(selectionBar.openButton, "selection.open_settings", "Open selected preview element settings", "button", "ephemeral")
 end
 
 M.GroupPreviewSelection = {

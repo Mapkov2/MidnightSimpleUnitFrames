@@ -526,4 +526,14 @@ assert(not Result("gf_layout", invalidGroup) and groupUI.scope == "raid")
 bars.prepareValue = "gf_party"
 assert(not Result("opt_bars", bars), "conflicting exact search result opened a setting")
 assert(M.activeKey == "gf_editor" and groupUI.scope == "raid" and groupUI.inspectedSetting.savedKey == "gf_raid.width")
+-- R4-F: a cold editor opened onto a part selects that part's preview handle at once; the first render must not trail the select.
+M.InvalidatePage()
+assert(M.Open("uf_player"))
+local coldUI = assert(M.cache.uf_editor.editorUI)
+for _, pair in ipairs({ { "HP Text", "hp" }, { "Class resource", "classPower" }, { "Portrait", "portrait" }, { "Castbar", "castbar" } }) do
+    local part, handle = pair[1], pair[2]
+    assert(coldUI:SelectPart(part, true))
+    local selected = coldUI.unitBox._selectedHandle
+    assert(selected and selected._key == handle, "cold open of " .. part .. " selected " .. tostring(selected and selected._key))
+end
 print("PASS native frame tabs, left switches, scope isolation, copy, texture undo and exact search: " .. client)

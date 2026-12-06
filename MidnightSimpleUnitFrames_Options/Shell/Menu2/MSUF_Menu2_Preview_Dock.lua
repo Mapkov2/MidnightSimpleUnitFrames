@@ -496,7 +496,6 @@ function H.ApplyDockedPreviewLayout(box, rail, surface, bottomInset, raiseRail)
     else
         surface:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -12, bottomInset)
     end
-    if box._msuf2ElementPicker then box._msuf2ElementPicker:Show() end
 end
 
 --- Flows measured layer chips into `rail`, wrapping when a row is full.

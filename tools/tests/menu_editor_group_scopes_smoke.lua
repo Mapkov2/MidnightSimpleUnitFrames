@@ -104,6 +104,16 @@ for _, tab in ipairs(companionTabs) do
             assert(ui.scope == tab and M.GroupEditor.CurrentScope() == owner and ui.inspectedKey == owner)
             assert(ui.companionHost:IsVisible() and not ui.groupBox:IsVisible() and (not ui.priorityTools or not ui.priorityTools:IsVisible()))
             assert(Sample(ui):GetWidth() == db["gf_" .. owner][tab .. "Width"], "preview used another owner's size")
+            -- R4-F: the sample scales up to 2.5 in a wide column and sits on the scene background.
+            local host = ui.companionHost
+            assert(host._msuf2PreviewCanvasGradient, "the " .. tab .. " sample has no scene background")
+            local width, height = host:GetSize()
+            host:SetSize(2400, 1400)
+            World.FireScript(host, "OnSizeChanged", 2400, 1400)
+            assert(Sample(ui):GetParent():GetScale() == 2.5, tab .. "/" .. owner .. " sample did not grow to the 2.5 cap")
+            host:SetSize(width, height)
+            World.FireScript(host, "OnSizeChanged", width, height)
+            assert(Sample(ui):GetParent():GetScale() < 1, tab .. "/" .. owner .. " sample left the narrow column")
             assert(ui.basicButton:IsVisible() and ui.allButton:IsVisible())
             local expected = tab == "pets" and 5 or 4
             local basics = 0
@@ -330,9 +340,10 @@ box:SetSize(420, 540)
 World.FireScript(box, "OnSizeChanged", 420, 540)
 assert(box._msuf2LayersButton:IsVisible() and not box._hint:IsVisible() and not box._layers:IsVisible())
 Click(box._msuf2LayersButton)
-assert(box._layers:IsVisible() and box._msuf2SelectionBar:IsVisible() and box._previewRoleButton:IsVisible())
-assert(box._zoomBar:IsVisible() and box._previewAnimationButton:IsVisible())
-assert(box._msuf2SelectionBar.openButton == nil and not box._msuf2ElementPicker:GetScript("OnClick"),
+assert(box._layers:IsVisible() and box._msuf2SelectionBar:IsVisible())
+assert(not (box._zoomBar:IsVisible() or box._previewAnimationButton:IsVisible() or box._previewRoleButton:IsVisible()),
+    "the group editor kept the preview tools")
+assert(box._msuf2SelectionBar.openButton == nil and box._msuf2ElementPicker == nil,
     "the group editor kept Open settings or the element picker")
 Click(box._msuf2LayersButton)
 assert(not box._layers:IsVisible())

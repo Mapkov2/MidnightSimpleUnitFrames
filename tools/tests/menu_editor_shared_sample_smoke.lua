@@ -228,6 +228,7 @@ sample:Refresh()
 assert(sample.unit:Frame().MSUFSpec.fontSize == 21 and db.player.fontSize == 39, "shared font edit did not reach sample")
 local sampleCast = sample.cast:Frame().castText:GetText()
 ui:SetScope("target")
+mw:RunTimers() -- R4-F: the unit preview renders once, on its requested refresh, not also while it is built
 assert(not sample.host:IsVisible() and not sample.root:IsActive(), "hidden sample retained its scene")
 assert(ui.unitBox._castScene and sampleCast == ui.unitBox._castScene:Frame().castText:GetText(),
     "the dummy's cast does not carry the unit preview's sample name")

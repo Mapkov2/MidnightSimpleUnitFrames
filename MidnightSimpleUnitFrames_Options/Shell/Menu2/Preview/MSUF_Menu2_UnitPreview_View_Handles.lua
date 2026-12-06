@@ -168,7 +168,6 @@ local function RegisterUnitPreviewRuntimeControls(box, pageKey)
     -- Selection chrome. Most X/Y edits remain ephemeral because they follow the
     -- current handle. The Player Dispel Symbol has no duplicate scalar sliders,
     -- so its two exact fields are reviewed dynamic setting surfaces.
-    Register(box._msuf2ElementPicker, "element_picker", "Unit Preview Element Picker", "button", "ephemeral")
     local selectionBar = box._msuf2SelectionBar
     if selectionBar then
         if previewUnitKey == "player" and M2.PreviewSelectionBar then
@@ -198,9 +197,6 @@ local function RegisterUnitPreviewRuntimeControls(box, pageKey)
                 })
         end
         Register(selectionBar.resetButton, "selection.reset", "Reset selected preview element offset", "button", "ephemeral")
-        Register(selectionBar.openButton, "selection.open_settings", "Open selected preview element settings", "button", "navigation", {
-            navigationKey = UnitPreviewHandleNavigationKey(box._selectedHandle, pageKey),
-        })
     end
     box._msuf2RuntimeControlsPageKey = pageKey
     return count

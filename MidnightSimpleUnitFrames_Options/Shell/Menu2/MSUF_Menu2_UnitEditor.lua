@@ -183,15 +183,7 @@ local function BuildUnit(parent, ui)
     box._msuf2PinnedPreviewPageKey = "uf_editor"
     box:SetAllPoints(parent)
     box:SetClipsChildren(true)
-    local function FitHeader()
-        box.hint:SetShown(box:GetWidth() >= 640)
-    end
-    box.hint:SetWordWrap(false)
-    box.hint:SetJustifyH("LEFT")
-    box.hint:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -8)
-    box:HookScript("OnSizeChanged", FitHeader)
-    FitHeader()
-    MSUF.UFPreviewZoomPan.SetZoom(box, "fit", "MSUF2_UNIT_EDITOR")
+    M.PreviewSelectionBar.ShowFrameOnly(box, box.canvas)
     panel.unitPreviewBox = box
     function ui.previewSelected(tab, part, handle, source)
         if ui.scope ~= tab then return false end
@@ -219,7 +211,8 @@ local function ShowPreview(ui)
     end
     M.EditorPreview.Attach(box, ui.scope, ui.previewSelected)
     box:Show()
-    box:RequestRefresh(box.key ~= ui.scope and "MSUF2_UNIT_EDITOR_SCOPE" or "MSUF2_UNIT_EDITOR")
+    -- A box that never rendered renders now: the part select that follows needs its handles (BuildUnit's zoom refresh used to do this).
+    box:RequestRefresh((box.key ~= ui.scope or not box._mockScale) and "MSUF2_UNIT_EDITOR_SCOPE" or "MSUF2_UNIT_EDITOR")
 end
 
 local function Preview(ui, parent)
