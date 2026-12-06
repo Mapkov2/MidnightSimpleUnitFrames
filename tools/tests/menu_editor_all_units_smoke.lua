@@ -316,6 +316,48 @@ local function CheckAccordion(unit)
     for _, item in ipairs(ui.listEntries) do assert(not item.part or item.part.key ~= "Aura lists") end
 end
 for _, tab in ipairs(ui.selector.values) do if tab.value ~= "all frames" then CheckAccordion(tab.value) end end
+-- R4-F U14: Status icons lists one test switch (the advanced twin stays hidden for search), and a status handle opens its own part.
+local function CheckStatusRouting(unit)
+    assert(ui:SetScope(unit))
+    local box = assert(ui.unitBox, unit .. ": no unit preview")
+    local icons = ui.partByKey["Status icons"]
+    if icons then
+        local shown, twins = 0, 0
+        for _, s in ipairs(icons.settings) do
+            if s.savedKey == unit .. ".stateIconsTestMode" then
+                if s.editorTwin then twins = twins + 1 else shown = shown + 1 end
+            end
+        end
+        assert(shown == 1 and twins >= 1, unit .. ": Status icons shows " .. shown .. " test rows, " .. twins .. " hidden twins")
+    end
+    local clicked = 0
+    for key, handle in pairs(box.statusHandles) do
+        local id = mw.core.UFPreview.Model.NormalizeStatusPreviewId(key)
+        local wanted = id == "elite" and "eliteicon" or id
+        local spec = M.UnitPage.FindStatusSpec(unit, wanted) -- falls back to the first status when this unit has none
+        if spec and spec.value == wanted and ui.partByKey["status:" .. wanted] then
+            ui:SelectPart("Whole frame", false)
+            assert(M.EditorPreview.Open(box, handle, "click"), unit .. "/" .. key .. ": the handle opened nothing")
+            assert(ui.inspectedKey == "status:" .. spec.value, unit .. "/" .. key .. " opened " .. tostring(ui.inspectedKey))
+            clicked = clicked + 1
+            if key == "elite" then assert(ui.inspectedKey == "status:eliteicon", unit .. ": Elite handle skipped its part") end
+        end
+    end
+    return clicked
+end
+local eliteUnits = 0
+for _, tab in ipairs(ui.selector.values) do
+    if tab.value ~= "all frames" then
+        local count = CheckStatusRouting(tab.value)
+        if tab.value == "target" or tab.value == "focus" or tab.value == "boss" then
+            assert(count > 0 and ui.partByKey["status:eliteicon"], tab.value .. ": no routed status handles")
+            eliteUnits = eliteUnits + 1
+        end
+    end
+end
+-- Vanilla has no focus frame and Vanilla and TBC have no boss frames: the units this client has must all be checked.
+local eliteWanted = (client == "Vanilla" and 1) or (client == "TBC" and 2) or 3
+assert(eliteUnits == eliteWanted, "Elite routing checked " .. eliteUnits .. " of target, focus and boss")
 assert(not M.navButtons.auras3_styling, "duplicate Auras rail item")
 assert(ui:SetScope("all frames"))
 assert(ui:SelectPart("Health", true, nil, "basics"))

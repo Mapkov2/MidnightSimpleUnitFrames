@@ -69,8 +69,9 @@ function Sections.Sentence(label)
 end
 
 -- The up arrow builds a gradient's cross pad; the left, right and down rows only keep their ids for search and stay hidden
--- like any twin row until a reveal asks for them.
+-- like any twin row until a reveal asks for them. The advanced status test switch writes the basic one's key and hides the same way.
 function Sections.PadStub(control)
+    if control:find(".status.preview.msuf2_status_adv_test", 1, true) then return true end
     local edge = control:match("gradient%.%a+%.direction%.(%a+)$") or control:match("texture_layer%.gradient_direction%.(%a+)$")
     return edge ~= nil and edge ~= "up"
 end
@@ -90,6 +91,7 @@ function Sections.HandlePart(scope, part, section, key)
     if section == "dispel_symbol" then return "Dispel Symbol" end
     if section == "status" then
         local id = MSUF.UFPreview.Model.NormalizeStatusPreviewId(key)
+        if id == "elite" then id = "eliteicon" end
         local spec = M.UnitPage.FindStatusSpec(scope, id)
         if spec and spec.value == id then return "status:" .. id end
     end
