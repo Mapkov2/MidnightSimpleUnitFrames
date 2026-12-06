@@ -51,6 +51,9 @@ local function IsMarkerControl(control)
     return suffix == "advanced.reset"
 end
 local cachedParts = {}
+-- The rows the preview moves or sizes (width, height, offsets): a part reset leaves them alone. A table beside the rows, as one more field
+-- would double the size of every row.
+local geometry = {}
 local function Parts(scope)
     if cachedParts[scope] then return cachedParts[scope] end
     if Sections.Titles[scope] then
@@ -87,6 +90,7 @@ local function Parts(scope)
             previewSize = status and status.size and row.key == prefix .. status.size or row.key == prefix .. "groupNumberSize",
             layer = row.geometry == "layer" or row.group == "layer", aliases = row.aliases }
         setting.plainLabel = setting.label ~= row.label or nil
+        if row.geometry then geometry[setting] = true end
         part.settings[#part.settings + 1] = setting
         M.UnitEditorRows.AddTextSlots(part, setting)
         if row.kind == "toggle" and (row.key == prefix .. (masters[part.key] or "") or status and row.key == prefix .. status.enabled
@@ -213,6 +217,46 @@ local function BuildRow(parent, setting, ui, width)
 end
 
 local adapter = { Parts = Parts, BuildRow = BuildRow, SpecScope = SpecScope, AfterWrite = AfterWrite }
+-- The part reset. The catalog flags no group row for it and bakes no factory value, so a part brings its own rows (plain value rows of its
+-- own group that the preview does not move or size) and its spec scope, and the count reads the factory profile, as the unit editor's
+-- prompt does. A session that cannot decode it (no codec) offers no part reset: the shell stops asking.
+local Reset = M.UnitEditorReset
+local PLAIN = { toggle = true, slider = true, dropdown = true, segment = true, textinput = true }
+local function ResetRows(ui, part)
+    local scope = "gf_" .. (part.owner or ui.scope)
+    local rows, seen, prefix = {}, {}, scope .. "."
+    for _, s in ipairs(part.settings) do
+        local key = s.savedKey
+        if PLAIN[s.kind] and not (geometry[s] or s.layer or s.previewSize or s.overrideSwitch or s == part.presence) and not seen[key]
+            and key:sub(1, #prefix) == prefix then
+            rows[#rows + 1], seen[key] = s, true
+        end
+    end
+    part.resetScope, part.resetCandidates, part.resetAccess = scope, rows, {}
+end
+adapter.ResetPart = {
+    Count = function(ui, part)
+        local factory = M.UnitSectionsShared.FactoryProfile()
+        if not factory then
+            ui.mod.adapter.ResetPart = nil
+            return 0
+        end
+        if not part.resetCandidates then ResetRows(ui, part) end
+        return Reset.Count(ui, part, nil, factory)
+    end,
+    Prompt = function(ui, part)
+        if not part.resetCandidates then ResetRows(ui, part) end
+        return Reset.Prompt(ui, part)
+    end,
+}
+function adapter.ResetCanEdit(scope, s)
+    local canWrite = M.UnitEditorRows.CanWrite(s, scope)
+    if canWrite and not canWrite() then return false end
+    -- A row whose setter converts what it is given (the opacity rows take percent and store a fraction) cannot take the stored value back.
+    local access = M.EditorSpecs.RowAccess(s, scope)
+    local write = access and access.decl.row and access.decl.row.write
+    return not (write and write.convert)
+end
 function adapter.ScopeTabs() return tabs end
 -- "Uses All frames ›" on the Own look row opens the shared part that holds the same setting.
 function adapter.OpenShared(_, part)

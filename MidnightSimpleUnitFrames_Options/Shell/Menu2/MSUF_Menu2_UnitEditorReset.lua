@@ -1,4 +1,6 @@
--- Reset only scalar inspector fields through one audited setter call each: to the factory value, or to an absent key.
+-- Reset only scalar inspector fields through one audited setter call each: to the factory value, or to an absent key. The unit and the
+-- group editor share it. A group part brings its own resetCandidates, resetAccess and resetScope (the unit editor's is the open scope);
+-- its rows carry no baked factory value, so the group's count passes the factory profile in. The adapter says who may edit (ResetCanEdit).
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local Reset = {}
@@ -51,13 +53,23 @@ local function Candidates(part, scope)
     part.resetAccess = {}
     return candidates
 end
+-- One spec serves every group scope: it declares a group row's field in each of them and writes the open scope's. A declaration with any
+-- other key (another field, a unit or a shared record) is a write a part reset must not make.
+local function OwnField(keys, savedKey)
+    local field, own = savedKey:match("^gf_[^.]+%.(.+)$"), false
+    for _, key in ipairs(keys) do
+        if key == savedKey then own = true
+        elseif not field or key:match("^gf_[^.]+%.(.+)$") ~= field then return false end
+    end
+    return own
+end
 -- A setting answers from its editor spec (its declaration, read, write and gate), so the reset builds no row widget.
 local function Binding(change, scope, access)
     access = access or M.EditorSpecs.RowAccess(change.setting, scope)
     if not access then return end
     local writes = access.declaration.writes
-    if not writes or writes.menuState or #writes.keys ~= 1 or writes.keys[1] ~= change.setting.savedKey or #writes.patterns > 0
-        or access.kind ~= change.setting.kind then return end
+    if not writes or writes.menuState or #writes.patterns > 0 or access.kind ~= change.setting.kind then return end
+    if (#writes.keys ~= 1 or writes.keys[1] ~= change.setting.savedKey) and not OwnField(writes.keys, change.setting.savedKey) then return end
     if not access.enabled() then return end
     local gate = access.declaration.gate
     if gate and not M.EditorSpecs.Run(access.decl, gate) then return end
@@ -88,7 +100,7 @@ local function ReadAbsent(record, field, value, read, path)
     return MSUF.RunLabeledStep("editor part reset read", ReadCleared, PutBack, record, field, value, read, path)
 end
 local function Changes(ui, part, collect, factory)
-    local count, scope, profile = 0, ui.scope, M.EnsureDB()
+    local count, scope, profile, adapter = 0, part.resetScope or ui.scope, M.EnsureDB(), ui.mod.adapter
     for _, s in ipairs(Candidates(part, scope)) do
         local record, field = Parent(profile, s.savedKey)
         local value, default = record and rawget(record, field), s.factoryValue
@@ -108,9 +120,10 @@ local function Changes(ui, part, collect, factory)
                 differs = ok and absent ~= value
             end
         end
-        if differs and M.UnitEditorOverrides.CanEdit(scope, s) and ui.mod.adapter.IsAvailable(s, scope) then
+        if differs and adapter.ResetCanEdit(scope, s) and (not adapter.IsAvailable or adapter.IsAvailable(s, scope)) then
             local change = { setting = s, value = value, default = default }
-            if default ~= nil or Binding(change, scope, access) then
+            -- A catalog row (scalarReset true) was checked by the generator; a row the group editor flags is checked here.
+            if default ~= nil and s.scalarReset == true or Binding(change, scope, access) then
                 count = count + 1
                 if collect then collect[#collect + 1] = change end
             end
@@ -118,17 +131,17 @@ local function Changes(ui, part, collect, factory)
     end
     return count
 end
-function Reset.Count(ui, part) return Changes(ui, part) end
+Reset.Count = Changes
 
 local function Active(ui, part, scope, db)
-    return M.activeKey == "uf_editor" and ui.scope == scope and ui.partByKey[ui.inspectedKey] == part
+    return M.activeKey == ui.ctx.key and ui.scope == scope and ui.partByKey[ui.inspectedKey] == part
         and ui.body:IsVisible() and M.EnsureDB() == db and not M.IsConfigCombatLocked()
 end
 local function Apply(changes, ui, part, scope, db, label)
     if not Active(ui, part, scope, db) then return false end
     for _, change in ipairs(changes) do
         if Read(db, change.setting.savedKey) ~= change.value then return false end
-        local binding = Binding(change, scope)
+        local binding = Binding(change, part.resetScope or scope)
         if not binding then return false end
         change.binding = binding
     end
@@ -172,7 +185,7 @@ function Reset.Prompt(ui, part)
     local candidates, changes, names = {}, {}, {}
     Changes(ui, part, candidates, factory)
     for _, change in ipairs(candidates) do
-        if Binding(change, scope) then
+        if Binding(change, part.resetScope or scope) then
             changes[#changes + 1] = change
             local s = change.setting
             if #names < 7 then names[#names + 1] = s.localizedLabel and s.label or M.Tr(s.label) end

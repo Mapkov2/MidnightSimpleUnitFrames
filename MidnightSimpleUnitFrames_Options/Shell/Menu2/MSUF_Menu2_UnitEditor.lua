@@ -225,6 +225,7 @@ end
 
 local adapter = { Parts = Parts, BuildRow = M.UnitEditorRows.BuildRow, BindPresence = M.UnitEditorRows.BindPresence }
 adapter.ResetPart = M.UnitEditorReset
+adapter.ResetCanEdit = M.UnitEditorOverrides.CanEdit
 local scopeTabs
 function adapter.ScopeTabs()
     if scopeTabs then return scopeTabs end

@@ -92,10 +92,19 @@ Check(ui and M.activeKey == "gf_editor", "Group Frames editor did not open")
 Fit(ui)
 local button = M.frame.status.resetPageButton
 Check(M.PageHasReset("gf_editor") and button:IsShown(), "the group editor offers no Reset page")
+-- The toolbar tooltip says what the page reset covers; the breadcrumb would only name the page.
+local shown, tooltip = {}, env.GameTooltip
+function tooltip:SetOwner() end
+function tooltip:SetText(text) shown[#shown + 1] = text end
+function tooltip:AddLine(text) shown[#shown + 1] = text end
+function tooltip:Show() end
+World.FireScript(button, "OnEnter")
+Check(shown[2] == "Resets every group scope (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins.",
+    "the Reset page tooltip does not say what the group reset covers: " .. table.concat(shown, " | "))
 -- The reset belongs to the whole of Group Frames: another scope's tab and a part of the priority frames keep the button.
 Check(ui:SetScope("priority") and button:IsShown(), "the Priority frames lost the Reset page")
 Check(ui:SetScope("raid") and button:IsShown(), "the Raid scope lost the Reset page")
-Check(not ui.resetPart or not ui.resetPart:IsShown(), "the group editor offers a per-part reset")
+Check(not ui.resetPart or not ui.resetPart:IsShown(), "a part that holds no changed value offers a per-part reset")
 local prompt
 M.ShowPrompt = function(name, notice) prompt = { name = name, notice = notice } return true end
 World.FireScript(button, "OnClick", "LeftButton")

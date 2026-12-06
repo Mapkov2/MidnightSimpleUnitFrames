@@ -641,6 +641,10 @@ local function BuildWindowToolbar(state)
         local key = M.activeKey
         local scoped = key and M.BuildScopedPageResetWarning and M.BuildScopedPageResetWarning(key)
         if scoped then return scoped end
+        -- The breadcrumb only names the page; the group editor's reset reaches every group scope.
+        if key == "gf_editor" then
+            return M.Tr("Resets every group scope (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins.")
+        end
         local route = key and M.GetMenuBreadcrumb(key) or ""
         if route == "" then return nil end
         return M.Format("Resets all settings on %s to their defaults. Asks for confirmation first.", route)

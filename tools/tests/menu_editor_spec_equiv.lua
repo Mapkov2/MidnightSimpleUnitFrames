@@ -58,6 +58,9 @@ end
 -- A group scope (party, raid, mythicraid, the pets and friendlyBoss tabs, priority) opens the group editor, every other scope the
 -- unit editor. All frames edits the shared records; a group scope edits "gf_<group>".
 local GROUPS = { party = true, raid = true, mythicraid = true, priority = true, pets = true, friendlyBoss = true }
+-- The group editor counts its part resets against the factory profile as it opens, and the test world has no profile codec: the profile
+-- it starts with stands in as the factory profile (the first read keeps it).
+if GROUPS[SCOPE] then mw.core.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(env.MSUF_DB) end end
 local ui = assert(GROUPS[SCOPE] and M.GroupEditor.Open(SCOPE) or not GROUPS[SCOPE] and M.EditorPilot.Open(SCOPE))
 mw:RunTimers()
 -- A client without a group scope (Forever has no Mythic Raid tab) opens the editor on its first one: nothing to compare.
@@ -1390,20 +1393,26 @@ local function PathValue(root, path, set, value)
     return root[keys[#keys]]
 end
 local function CheckPartReset(scope)
-    -- A group has no part reset (the group editor adapter has no ResetPart).
-    if GROUPS[scope] then return end
     -- The test world has no profile codec: the profile it started with stands in as the factory profile (the first read keeps it).
     local base = Copy(DB)
     mw.core.MSUF_CreateFactoryDefaultProfile = function() return Copy(base) end
-    local Reset, factory = M.UnitEditorReset, M.UnitSectionsShared.FactoryProfile()
+    local Reset, factory = ui.mod.adapter.ResetPart, M.UnitSectionsShared.FactoryProfile()
+    assert(Reset, "the " .. scope .. " editor offers no part reset")
     local inspected, active, prompt = ui.inspectedKey, M.activeKey, M.ShowPrompt
-    M.activeKey = "uf_editor"
+    M.activeKey = ui.ctx.key
+    -- A group's rows are greyed while its frame or the part's own switch is off, and then a part reset leaves them alone.
+    local frame = GROUPS[scope] and Conf(scope)
+    local frameWas = frame and frame.enabled
+    if frame then frame.enabled = true end
     for _, part in ipairs(ui.parts) do
         ui:SelectPart(part.key, false)
+        local master = frame and part.presence and part.presence.kind == "toggle" and part.presence.savedKey
+        local masterWas = master and PathValue(DB, master)
+        if master then PathValue(DB, master, true, true) end
         Reset.Count(ui, part)
         local moved, before = {}, Copy(DB)
         for _, setting in ipairs(part.resetCandidates or {}) do
-            local access = Specs.RowAccess(setting, scope)
+            local access = Specs.RowAccess(setting, SpecScope(setting))
             local default = PathValue(factory, setting.savedKey)
             local clear = default == nil
             if default == "" then default, clear = nil, false end
@@ -1419,7 +1428,8 @@ local function CheckPartReset(scope)
                 end
             end
         end
-        if #moved > 0 and Reset.Count(ui, part) > 0 then
+        local counted = Reset.Count(ui, part)
+        if #moved > 0 and counted > 0 then
             local opts
             M.ShowPrompt = function(_, spec) opts = spec end
             local shown = Reset.Prompt(ui, part)
@@ -1427,6 +1437,11 @@ local function CheckPartReset(scope)
             -- A part whose every moved setting is gated off at this moment lists nothing to reset.
             if shown then
                 M.ClearHistory()
+                -- A part reset touches the open group alone: no other group's record, no shared or unit record changes.
+                local outside = {}
+                for root, record in pairs(DB) do
+                    if root ~= part.resetScope then outside[root] = Canon(record) end
+                end
                 assert(opts.onAccept() == true, "the part reset refused: " .. part.key)
                 mw:RunTimers()
                 local _, steps = History()
@@ -1441,13 +1456,22 @@ local function CheckPartReset(scope)
                     end
                 end
                 assert(back > 0, "the part reset put nothing back: " .. part.key)
+                -- The count is what the prompt resets: a group row is counted only when its own reset is allowed.
+                assert(not GROUPS[scope] or back == counted, ("%s counted %d and reset %d"):format(part.key, counted, back))
+                if GROUPS[scope] then
+                    for root, record in pairs(DB) do
+                        assert(root == part.resetScope or outside[root] == Canon(record), "the part reset of " .. part.key .. " changed " .. tostring(root))
+                    end
+                end
                 resets, resetsLive = resets + 1, resetsLive + back
             end
         end
         Restore(DB, before)
+        if master then PathValue(DB, master, true, masterWas) end
         M.ClearHistory()
         M.UnitEditorAuraRows.Release()
     end
+    if frame then frame.enabled = frameWas end
     M.activeKey = active
     ui:SelectPart(inspected, false)
 end
