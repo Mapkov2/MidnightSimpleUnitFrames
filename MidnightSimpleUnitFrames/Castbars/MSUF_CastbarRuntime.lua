@@ -1086,7 +1086,6 @@ local function ClearRetainedContent(frame)
     if hideTicks then hideTicks(frame) end
 end
 
--- hot path: kept whole (perf rule)
 local function FreezeFadeFill(bar)
     local value = bar:GetValue()
     if not taggedBarValues or not issecretvalue(value) then
@@ -1109,6 +1108,7 @@ local function FreezeFadeFill(bar)
     bar:SetTimerDuration(frozen, INTERPOLATION_IMMEDIATE, bar._msufTimerDirection)
 end
 
+-- hot path: kept whole (perf rule)
 function Runtime:Stop(frame, reasonOrOptions)
     if not frame then
         return
