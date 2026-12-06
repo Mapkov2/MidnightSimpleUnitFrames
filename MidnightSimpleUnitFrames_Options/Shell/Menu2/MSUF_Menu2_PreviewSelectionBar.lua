@@ -1,11 +1,9 @@
 --- Shell/Menu2/MSUF_Menu2_PreviewSelectionBar.lua
 --- Cold-path selection chrome shared by the Unit and Group frame previews.
 ---
---- Owns the two surfaces that answer "what is selected and where is it":
---- the selection bar (element name, exact X/Y inputs, reset, jump to settings)
---- and the element picker (a list of every placed handle, plus Tab cycling).
---- Both used to be carried by a single hint FontString that doubled as the
---- tutorial line, and dense frames had no way to reach an overlapped handle.
+--- Owns the surface that answers "what is selected and where is it": the
+--- selection bar (element name, exact X/Y inputs, reset) and Tab cycling, which
+--- reaches an overlapped handle that a click cannot.
 ---
 --- Each preview owns its handles, offsets and section routing, so the surface
 --- registers those as dependencies on its own box instead of this file reaching
@@ -269,6 +267,33 @@ local function MatchesAxisTarget(box, edit)
             or not edit.isSize and MatchesSelectedTarget(box, edit.handle, edit.scope, edit.spec, edit.spell))
 end
 
+--- The frame-size provider (SB.SetFrameSize) answers only while no element is selected.
+local function FrameProvider(box)
+    local bar = box._msuf2SelectionBar
+    if bar and not SelectedHandle(box) then return bar.frameSize end
+end
+
+local function ShowValue(controls, value, enabled, editing)
+    if editing ~= controls.edit then controls.edit:SetText(tostring(value)) end
+    enabled = enabled and not ConfigLocked()
+    controls.edit:SetEnabled(enabled)
+    controls.minusButton:SetEnabled(enabled)
+    controls.plusButton:SetEnabled(enabled)
+    controls:SetAlpha(enabled and 1 or 0.45)
+end
+
+-- While a frame provider answers, X/Y carry the frame's W/H: no element is selected, so they are idle.
+local function SetFrameMode(bar, on)
+    bar.frameMode = on
+    bar.axisX.title:SetText(on and "W" or "X")
+    bar.axisY.title:SetText(on and "H" or "Y")
+    for _, edit in ipairs({ bar.editX, bar.editY }) do
+        edit.isSize = on
+        edit:SetNumeric(on)
+        edit:SetMaxLetters(on and 3 or 6)
+    end
+end
+
 function SB.Refresh(box)
     local bar = box and box._msuf2SelectionBar
     if not bar then return end
@@ -281,6 +306,13 @@ function SB.Refresh(box)
         size, sizeEnabled = value, enabled
     end
     if size and not named then named = sizeHandle end
+    local frame = not handle and bar.frameSize or nil
+    local width, height, frameEnabled
+    if frame then
+        width, height, frameEnabled = frame.Read(box)
+        if not (width and height) then frame = nil end
+    end
+    if (bar.frameMode == true) ~= (frame ~= nil) then SetFrameMode(bar, frame ~= nil) end
     local editing = bar.editX._msuf2Focused and bar.editX or bar.editY._msuf2Focused and bar.editY
         or bar.editSize and bar.editSize._msuf2Focused and bar.editSize
     if editing and not MatchesAxisTarget(box, editing) then
@@ -288,52 +320,65 @@ function SB.Refresh(box)
         editing:ClearFocus()
         editing = nil
     end
-    bar.label:SetText(HandleLabel(box, named))
-    if named then
-        local c = named._color or { 0.70, 0.80, 1.00 }
+    bar.label:SetText(named and HandleLabel(box, named) or frame and Tr(box, frame.label) or HandleLabel(box, nil))
+    if named or frame then
+        local c = named and named._color or { 0.70, 0.80, 1.00 }
         bar.swatch:SetColorTexture(c[1], c[2], c[3], 1)
         bar.label:SetTextColor(0.90, 0.94, 1.00, 1)
     else
         bar.swatch:SetColorTexture(0.30, 0.36, 0.46, 0.55)
         bar.label:SetTextColor(0.55, 0.62, 0.74, 0.90)
     end
-    if not editing or editing.isSize then
+    if not frame and (not editing or editing.isSize) then
         local x, y
         if movable then x, y = ReadOffsets(box, handle) end
         bar.editX:SetText(movable and tostring(Round(box, x)) or "")
         bar.editY:SetText(movable and tostring(Round(box, y)) or "")
     end
-    bar:MSUF2SetEnabled(handle ~= nil and not ConfigLocked())
+    bar:MSUF2SetEnabled(handle ~= nil and not ConfigLocked(), frame ~= nil)
     if handle and not movable then bar:MSUF2SetAxesEnabled(false) end
+    if frame then
+        ShowValue(bar.axisX, width, frameEnabled, editing)
+        ShowValue(bar.axisY, height, frameEnabled, editing)
+    end
     if bar.editSize then
         local shown = size ~= nil
         local step = bar.axisSize
         if step:IsShown() ~= shown then step:SetShown(shown) bar:LayoutFields() end
-        if shown then
-            if editing ~= bar.editSize then bar.editSize:SetText(tostring(size)) end
-            local enabled = sizeEnabled and not ConfigLocked()
-            bar.editSize:SetEnabled(enabled)
-            step.minusButton:SetEnabled(enabled)
-            step.plusButton:SetEnabled(enabled)
-            step:SetAlpha(enabled and 1 or 0.45)
-        end
+        if shown then ShowValue(step, size, sizeEnabled, editing) end
     end
     RefreshQuick(box, bar.quick, handle)
     bar:MSUF2SetSelected(movable)
     if movable and handle ~= bar._msuf2AttentionHandle then bar:MSUF2PulseAxes() end
     bar._msuf2AttentionHandle = movable and handle or nil
-    if box._msuf2ElementPicker then box._msuf2ElementPicker:MSUF2Refresh() end
 end
 
+local function ReadAxis(box, axis)
+    if axis == "size" then return Call(box, "ReadStatusSize", box, SizeHandle(box)) end
+    local frame = FrameProvider(box)
+    if frame then
+        local width, height, enabled = frame.Read(box)
+        local lo, hi = frame.Limits(axis)
+        return axis == "w" and width or height, lo, hi, enabled
+    end
+end
+
+local function WriteAxis(box, axis, value)
+    if axis == "size" then return Call(box, "WriteStatusSize", box, SizeHandle(box), value) end
+    FrameProvider(box).Write(box, axis, value)
+end
+
+local FRAME_AXIS = { x = "w", y = "h" }
+
 local function CommitAxis(box, axis, raw)
+    if FrameProvider(box) then axis = FRAME_AXIS[axis] or axis end
     local handle = SelectedHandle(box)
     local value = tonumber(raw)
-    if axis == "size" then
-        handle = SizeHandle(box)
-        local current, lo, hi, enabled = Call(box, "ReadStatusSize", box, handle)
+    if axis ~= "x" and axis ~= "y" then
+        local current, lo, hi, enabled = ReadAxis(box, axis)
         if enabled and current and value and not ConfigLocked() and box:IsVisible() then
             value = math.max(lo, math.min(hi, Round(box, value)))
-            if current ~= value then Call(box, "WriteStatusSize", box, handle, value) end
+            if current ~= value then WriteAxis(box, axis, value) end
         end
         SB.Refresh(box)
         return
@@ -351,8 +396,9 @@ local function CommitAxis(box, axis, raw)
 end
 
 local function StepAxis(box, axis, delta)
-    if axis == "size" then
-        local size = Call(box, "ReadStatusSize", box, SizeHandle(box))
+    if FrameProvider(box) then axis = FRAME_AXIS[axis] or axis end
+    if axis ~= "x" and axis ~= "y" then
+        local size = ReadAxis(box, axis)
         if size then CommitAxis(box, axis, size + delta) end
         return
     end
@@ -421,7 +467,7 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
     edit:SetSize(44, 18)
     edit:SetAutoFocus(false)
     edit:SetJustifyH("RIGHT")
-    edit.isSize = axis == "size"
+    edit.isSize = axis ~= "x" and axis ~= "y"
     if edit.isSize then edit:SetNumeric(true) end
     edit:SetMaxLetters(edit.isSize and 3 or 6)
     -- Slim insets keep a signed/fractional offset ("-123.5") inside the 44 box.
@@ -650,6 +696,7 @@ function SB.Create(box, deps)
     local editY, stepY = BuildAxis(box, bar, "y", "Y", stepX, 12)
     bar.editX, bar.editY = editX, editY
     bar.axisX, bar.axisY = stepX, stepY
+    bar.frameMode = false
     if DepFn(box, "ReadStatusSize") then
         local caption = Tr(box, "Size")
         bar.editSize, bar.axisSize = BuildAxis(box, bar, "size", caption, stepY, 8)
@@ -689,14 +736,8 @@ function SB.Create(box, deps)
         if T and T.CenterButtonLabel then T.CenterButtonLabel(btn) end
         return btn
     end
-    local openBtn = BarButton("Open settings", 110)
-    openBtn:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -8, -3)
-    openBtn:SetScript("OnClick", function()
-        local handle = SelectedHandle(box)
-        if handle then Call(box, "OpenSettings", box, handle, "selectionbar") end
-    end)
     local resetBtn = BarButton("Reset", 60, { history = true })
-    resetBtn:SetPoint("RIGHT", openBtn, "LEFT", -6, 0)
+    resetBtn:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -8, -3)
     resetBtn:SetScript("OnClick", function()
         local handle = SelectedHandle(box)
         if not handle or ConfigLocked() then return end
@@ -709,15 +750,18 @@ function SB.Create(box, deps)
         Call(box, "UpdateHint", box, handle)
         SB.Refresh(box)
     end)
-    bar.openButton, bar.resetButton = openBtn, resetBtn
+    bar.resetButton = resetBtn
 
     if M.AddTooltip then
-        M.AddTooltip(openBtn, "Open settings", "Jumps to the options section that owns the selected preview element.", { hook = true })
         M.AddTooltip(resetBtn, "Reset offset", "Puts the selected element back to its default X/Y offset.", { hook = true })
-        M.AddTooltip(editX, "Exact X offset",
-            "Edits the selected child element's local X offset. Positive values move right. Arrow keys and dragging update the same offset.", { hook = true })
-        M.AddTooltip(editY, "Exact Y offset",
-            "Edits the selected child element's local Y offset. Positive values move up. Arrow keys and dragging update the same offset.", { hook = true })
+        -- While the frame provider answers, X/Y read as the frame's W/H.
+        local function Tip(offset, frame) return function() return bar.frameMode and frame or offset end end
+        M.AddTooltip(editX, Tip("Exact X offset", "Frame width"), Tip(
+            "Edits the selected child element's local X offset. Positive values move right. Arrow keys and dragging update the same offset.",
+            "Sets the width of this unit frame, the same value as Edit Mode's size field."), { hook = true })
+        M.AddTooltip(editY, Tip("Exact Y offset", "Frame height"), Tip(
+            "Edits the selected child element's local Y offset. Positive values move up. Arrow keys and dragging update the same offset.",
+            "Sets the height of this unit frame, the same value as Edit Mode's size field."), { hook = true })
     end
 
     local function Shade(widget, enabled)
@@ -734,11 +778,11 @@ function SB.Create(box, deps)
         end
     end
 
-    function bar:MSUF2SetEnabled(enabled)
+    -- keepAxes: the caller sets X/Y itself (the frame provider's W/H).
+    function bar:MSUF2SetEnabled(enabled, keepAxes)
         enabled = enabled == true
-        Shade(self.openButton, enabled)
         Shade(self.resetButton, enabled)
-        self:MSUF2SetAxesEnabled(enabled)
+        if not keepAxes then self:MSUF2SetAxesEnabled(enabled) end
     end
 
     --- Off by default, so the unit and group previews keep "No element
@@ -767,8 +811,16 @@ function SB.Create(box, deps)
     return bar
 end
 
+--- Gives the bar frame W/H in place of X/Y while no element is selected. The provider is
+--- { label, Read(box) -> width, height, enabled; Limits(axis) -> min, max; Write(box, axis, value) } for axis "w" or "h";
+--- nil takes the axes back. The caller refreshes the bar.
+function SB.SetFrameSize(box, provider)
+    local bar = box and box._msuf2SelectionBar
+    if bar then bar.frameSize = provider end
+end
+
 --------------------------------------------------------------------------
--- Element picker
+-- Selection
 --------------------------------------------------------------------------
 
 local function SelectHandle(box, handle, source)
@@ -824,126 +876,15 @@ function SB.CycleHandle(box, backwards)
     return SelectHandle(box, placed[nextIndex], "keyboard")
 end
 
-local function EnsurePickerPopup(box, picker)
-    local popup = box._msuf2ElementPickerPopup
-    if popup then return popup end
-    if type(M.CreateMenuPopupPanel) == "function" then
-        popup = M.CreateMenuPopupPanel(UIParent, { name = nil, glass = "popup" })
-    else
-        popup = PixelLayoutRegion(CreateFrame("Frame", nil, UIParent, "BackdropTemplate"))
-        ApplyBackdrop(box, popup, { 0.014, 0.024, 0.050, 0.985 }, { 0.10, 0.22, 0.44, 0.80 })
-    end
-    popup:SetFrameStrata("FULLSCREEN_DIALOG")
-    popup:EnableMouse(true)
-    popup:Hide()
-    popup._rows = {}
-    popup._anchor = picker
-    box._msuf2ElementPickerPopup = popup
-    return popup
-end
-
---- The color dot and the single-line label both the picker button and its rows carry.
-local function AddDotLabel(owner, rightInset)
-    owner.dot = PixelLayoutRegion(owner:CreateTexture(nil, "ARTWORK"))
-    owner.dot:SetSize(7, 7)
-    owner.dot:SetPoint("LEFT", owner, "LEFT", 7, 0)
-    owner.fs = PixelLayoutRegion(owner:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
-    owner.fs:SetPoint("LEFT", owner.dot, "RIGHT", 7, 0)
-    owner.fs:SetPoint("RIGHT", owner, "RIGHT", rightInset, 0)
-    owner.fs:SetJustifyH("LEFT")
-end
-
-local function PickerRow(box, popup, index)
-    local row = popup._rows[index]
-    if row then return row end
-    local T = Theme(box)
-    row = PixelLayoutRegion(CreateFrame("Button", nil, popup))
-    row:SetSize(190, 18)
-    row:SetPoint("TOPLEFT", popup, "TOPLEFT", 6, -(6 + (index - 1) * 18))
-    row.bg = PixelLayoutRegion(row:CreateTexture(nil, "BACKGROUND"))
-    row.bg:SetAllPoints()
-    row.bg:SetColorTexture(0, 0, 0, 0)
-    AddDotLabel(row, -6)
-    if T and T.StyleFontString then T.StyleFontString(row.fs, { 0.82, 0.88, 1.00, 1 }, 0) end
-    row:SetScript("OnEnter", function(self) self.bg:SetColorTexture(0.10, 0.28, 0.42, 0.55) end)
-    row:SetScript("OnLeave", function(self)
-        self.bg:SetColorTexture(0.08, 0.22, 0.34, self._msuf2Selected and 0.62 or 0)
-    end)
-    popup._rows[index] = row
-    return row
-end
-
-local function RefreshPickerPopup(box, popup)
-    local placed = PlacedHandles(box, popup._placed)
-    popup._placed = placed
-    local count = #placed
-    for index = 1, count do
-        local handle = placed[index]
-        local row = PickerRow(box, popup, index)
-        local c = handle._color or { 0.70, 0.80, 1.00 }
-        row.dot:SetColorTexture(c[1], c[2], c[3], 1)
-        row.fs:SetText(HandleLabel(box, handle))
-        row._msuf2Selected = handle == box._selectedHandle
-        row.bg:SetColorTexture(0.08, 0.22, 0.34, row._msuf2Selected and 0.62 or 0)
-        row:SetScript("OnClick", function()
-            popup:Hide()
-            SelectHandle(box, handle, "picker")
-        end)
-        row:Show()
-    end
-    for index = count + 1, #popup._rows do popup._rows[index]:Hide() end
-    popup:SetSize(202, math.max(24, 12 + count * 18))
-    return count
-end
-
+-- shortcut: the unit and group previews and the group editor's FitGroupTools still call CreatePicker and place
+-- its frame; this hidden button keeps them working until those files drop the picker lines.
 function SB.CreatePicker(box, parent)
-    if not (box and parent) then return nil end
-    if box._msuf2ElementPicker then return box._msuf2ElementPicker end
-    local T = Theme(box)
-    local picker = PixelLayoutRegion(CreateFrame("Button", nil, parent, "BackdropTemplate"))
-    picker:SetSize(158, 20)
-    PixelLayoutRegion(picker, "SetBackdrop", { bgFile = TEX_W8, edgeFile = TEX_W8, edgeSize = 1 })
-    if picker.SetFrameLevel and parent.GetFrameLevel then
-        picker:SetFrameLevel((parent:GetFrameLevel() or 0) + 82)
+    if box and parent and not box._msuf2ElementPicker then
+        local picker = CreateFrame("Button", nil, parent)
+        picker:Hide()
+        box._msuf2ElementPicker = picker
     end
-    AddDotLabel(picker, -16)
-    picker.caret = PixelLayoutRegion(picker:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
-    picker.caret:SetPoint("RIGHT", picker, "RIGHT", -6, 0)
-    picker.caret:SetText("v")
-    local helpers = M.PreviewHelpers or {}
-    if helpers.StylePreviewPillButton then helpers.StylePreviewPillButton(picker, T, { fontField = "fs" }) end
-
-    function picker:MSUF2Refresh()
-        local handle = SelectedHandle(box)
-        local c = handle and (handle._color or { 0.70, 0.80, 1.00 }) or { 0.30, 0.36, 0.46 }
-        self.dot:SetColorTexture(c[1], c[2], c[3], handle and 1 or 0.55)
-        self.fs:SetText(HandleLabel(box, handle))
-    end
-
-    picker:SetScript("OnClick", function(self)
-        local popup = EnsurePickerPopup(box, self)
-        if popup:IsShown() then
-            popup:Hide()
-            return
-        end
-        if RefreshPickerPopup(box, popup) == 0 then return end
-        if type(M.ApplyPopupFramePriority) == "function" then M.ApplyPopupFramePriority(popup) end
-        popup:ClearAllPoints()
-        popup:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -3)
-        popup:Show()
-    end)
-    picker:SetScript("OnHide", function()
-        local popup = box._msuf2ElementPickerPopup
-        if popup and popup.Hide then popup:Hide() end
-    end)
-    if M.AddTooltip then
-        M.AddTooltip(picker, "Preview element",
-            "Lists every element the preview placed, including those hidden behind another handle. Tab and Shift+Tab step through the same list.",
-            { hook = true })
-    end
-    picker:MSUF2Refresh()
-    box._msuf2ElementPicker = picker
-    return picker
+    return box and box._msuf2ElementPicker
 end
 
 --- Compact previews are a reference strip, not an editing surface; the
@@ -955,12 +896,6 @@ function SB.SetShown(box, shown)
     shown = shown == true and not (box and box._msuf2ColorPainterHideSelectionChrome == true)
     local bar = box and box._msuf2SelectionBar
     if bar then bar:SetShown(shown) end
-    local picker = box and box._msuf2ElementPicker
-    if picker then picker:SetShown(shown) end
-    if not shown then
-        local popup = box and box._msuf2ElementPickerPopup
-        if popup and popup.Hide then popup:Hide() end
-    end
 end
 
 SB.PlacedHandles = PlacedHandles

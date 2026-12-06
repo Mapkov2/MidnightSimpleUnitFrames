@@ -331,7 +331,9 @@ World.FireScript(box, "OnSizeChanged", 420, 540)
 assert(box._msuf2LayersButton:IsVisible() and not box._hint:IsVisible() and not box._layers:IsVisible())
 Click(box._msuf2LayersButton)
 assert(box._layers:IsVisible() and box._msuf2SelectionBar:IsVisible() and box._previewRoleButton:IsVisible())
-assert(box._zoomBar:IsVisible() and box._previewAnimationButton:IsVisible() and box._msuf2ElementPicker:IsVisible())
+assert(box._zoomBar:IsVisible() and box._previewAnimationButton:IsVisible())
+assert(box._msuf2SelectionBar.openButton == nil and not box._msuf2ElementPicker:GetScript("OnClick"),
+    "the group editor kept Open settings or the element picker")
 Click(box._msuf2LayersButton)
 assert(not box._layers:IsVisible())
 local offsets = box._msuf2SelectionBar

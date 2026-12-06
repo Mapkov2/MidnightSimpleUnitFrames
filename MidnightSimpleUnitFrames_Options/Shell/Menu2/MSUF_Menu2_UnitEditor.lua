@@ -394,14 +394,16 @@ function adapter.Select(ui, part)
     if ui.scope ~= "all frames" and ui.unitBox and ui.unitBox:IsVisible() then
         local box, setting = ui.unitBox, ui.inspectedSetting
         box._msuf2SelectionBar.inspectedStatus = nil
+        M.PreviewSelectionBar.SetFrameSize(box, part.key == "Whole frame" and M.UnitFrameSize or nil)
         local status = part.status or setting and setting.status
         local handle = status and box.statusHandles[MSUF.UFPreview.Model.NormalizeStatusPreviewId(status)]
         if handle and M.PreviewSelectionBar.InspectStatus(box, handle) then return end
-        if not M.EditorPreview.SelectPart(ui.scope, part.key, setting) and box._selectedHandle and box._msuf2SelectionBar.axisSize:IsShown() then
-            M.PreviewSelectionBar.SelectHandle(box, nil)
-        end
+        -- SelectPart answers nil in combat as well, so a part without a route clears the selection only out of combat.
+        local cleared = not M.EditorPreview.SelectPart(ui.scope, part.key, setting) and box._selectedHandle
+            and not M.IsConfigCombatLocked() and M.PreviewSelectionBar.SelectHandle(box, nil)
         M.ResourceExtrasPreview.PartChanged(ui, part)
-        M.PreviewSelectionBar.Refresh(box)
+        -- Clearing the selection already refreshed the bar.
+        if not cleared then M.PreviewSelectionBar.Refresh(box) end
     end
 end
 local inspectorTools = {

@@ -9,7 +9,17 @@
 --     and edits its handles.
 local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), assert(arg[2])
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor, { page = "uf_player" })
+-- The world answers every unknown global with an opaque stub; the unit frames' global names stay empty so a unit
+-- apply finds no frame (the W/H section answers its own through UF.GetFrame).
+local mw = MenuWorld.Open(root, flavor, { page = "uf_player", beforeCore = function(world)
+    MenuWorld.InstallNativeUnitInputs(world)
+    local meta, unitFrames = getmetatable(world.env), { player = true, boss1 = true, boss2 = true, boss3 = true, boss4 = true, boss5 = true }
+    local index = meta.__index
+    meta.__index = function(t, key)
+        if unitFrames[key:match("^MSUF_(.+)$")] then return nil end
+        return index(t, key)
+    end
+end, tocMetadata = true })
 local M, env = mw.M, mw.env
 local SB = assert(M.PreviewSelectionBar, "Menu2 has no preview selection bar")
 local NONE = "No element selected"
@@ -26,6 +36,114 @@ local function Click(widget)
     assert(widget and widget:GetScript("OnClick"), "clickable control missing")(widget, "LeftButton")
     Settle()
 end
+
+------------------------------------------------------------------ unit editor: Whole frame
+-- The W/H commit writes what Edit Mode's size popup writes. Both run on one fake frame that grows around its center.
+local core = mw.core
+local EM2 = core.EditModeController
+local Bounds = core.PublicGlobals.MSUF_UnitFrameSizeBounds
+local ui = assert(M.cache.uf_editor.editorUI, "the unit editor is not open")
+local editorBox = assert(ui.unitBox)
+local editorBar = editorBox._msuf2SelectionBar
+-- W/H are the X/Y axes relabelled while no element is selected: no widget of their own.
+local function FrameAxes(b) return b.axisX.title:GetText() == "W" and b.axisY.title:GetText() == "H" end
+Check(editorBar.openButton == nil and not editorBox._msuf2ElementPicker:GetScript("OnClick"),
+    "the editor-hosted unit preview kept Open settings or the element picker")
+for _, key in ipairs({ "Health", "Anchor", "Opacity", "Visibility", "Name and texts" }) do
+    assert(ui:SelectPart(key) ~= false)
+    Settle()
+    Check(not FrameAxes(editorBar) and editorBar.axisW == nil, "W/H showed on " .. key)
+end
+
+local function FindFrame(name)
+    for _, candidate in ipairs(mw.world.widgets.frames) do
+        if candidate.frameName == name then return candidate end
+    end
+end
+local function FakeFrame(conf)
+    local fake = { w = 0, h = 0 }
+    local screen = env.UIParent
+    function fake:GetLeft() return screen:GetWidth() / 2 + (conf.offsetX or 0) - self.w / 2 end
+    function fake:GetRight() return screen:GetWidth() / 2 + (conf.offsetX or 0) + self.w / 2 end
+    function fake:GetTop() return screen:GetHeight() / 2 + (conf.offsetY or 0) + self.h / 2 end
+    function fake:GetBottom() return screen:GetHeight() / 2 + (conf.offsetY or 0) - self.h / 2 end
+    function fake:GetEffectiveScale() return 1 end
+    function fake:GetWidth() return self.w end
+    function fake:GetHeight() return self.h end
+    function fake:SetSize(w, h) self.w, self.h = w, h end
+    function fake:IsShown() return true end
+    return fake
+end
+
+local moved = false
+for _, pair in ipairs({ { "player", "player" }, { "boss", "boss1" } }) do
+    local scope, token = pair[1], pair[2]
+    if M.SupportsFrameScope(scope) then
+        local conf = env.MSUF_DB[scope]
+        local fake = FakeFrame(conf)
+        assert(ui:SetScope(scope))
+        assert(ui:SelectPart("Whole frame") ~= false)
+        Settle()
+        Check(FrameAxes(editorBar) and editorBar.axisX:IsShown() and editorBar.axisY:IsShown() and editorBar.axisW == nil
+            and editorBar.label:GetText() == "Whole frame", scope .. ": Whole frame lost its W/H axes")
+        -- UF.GetFrame answers the fake only while a size is typed; the runtime's own frame table never sees it.
+        local function Type(edit, text)
+            local getFrame = core.UF.GetFrame
+            core.UF.GetFrame = function(unit) return (unit == scope or unit == token) and fake or getFrame(unit) end
+            edit:SetText(text)
+            edit:GetScript("OnEditFocusGained")(edit)
+            edit:GetScript("OnEnterPressed")(edit)
+            core.UF.GetFrame = getFrame
+            Settle()
+        end
+        local function Reset(x, w, h)
+            conf.offsetX, conf.offsetY, conf.width, conf.height = x, -80, w, h
+            fake.w, fake.h = w, h
+            SB.Refresh(editorBox)
+        end
+        for _, case in ipairs({ { -300, 200, 40, "w", "300" }, { 300, 200, 40, "w", "260" }, { -300, 200, 40, "h", "60" },
+            { 0, 200, 40, "w", "320" }, { -300, 200, 40, "w", "999" }, { 300, 200, 40, "w", "1" },
+            { -300, 200, 40, "h", "999" }, { 300, 200, 60, "h", "1" } }) do
+            local x, w, h, axis, text = case[1], case[2], case[3], case[4], case[5]
+            Reset(x, w, h)
+            EM2.UnitPopup.Open(scope, fake)
+            local popup = assert(FindFrame("MSUF_EM2_UnitPopup"))
+            Type(axis == "w" and popup.wBox or popup.hBox, text)
+            EM2.UnitPopup.Close()
+            local expectW, expectH, expectX = conf.width, conf.height, conf.offsetX
+            Reset(x, w, h)
+            Type(axis == "w" and editorBar.editX or editorBar.editY, text)
+            Check(conf.width == expectW and conf.height == expectH and conf.offsetX == expectX,
+                ("%s %s %s: the bar wrote %s x %s at %s, Edit Mode wrote %s x %s at %s"):format(scope, axis, text,
+                    tostring(conf.width), tostring(conf.height), tostring(conf.offsetX), tostring(expectW),
+                    tostring(expectH), tostring(expectX)))
+            Check(conf.width >= Bounds.minW and conf.width <= Bounds.maxW and conf.height >= Bounds.minH
+                and conf.height <= Bounds.maxH, scope .. ": the size left the Edit Mode bounds")
+            moved = moved or conf.offsetX ~= x
+        end
+
+        Reset(-300, 200, 40)
+        M.CheckpointHistory("fixture", "test:frame_size_fixture")
+        local steps = #M.historyUndo
+        Type(editorBar.editX, "300")
+        Check(#M.historyUndo == steps + 1 and conf.width == 300, scope .. ": a W commit is not one undo step")
+        Check(M.Undo() and conf.width == 200 and conf.offsetX == -300, scope .. ": one undo did not restore width and offset")
+        Settle()
+        Reset(-300, 200, 40)
+        M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED")
+        SB.Refresh(editorBox)
+        steps = #M.historyUndo
+        Type(editorBar.editX, "300")
+        Check(conf.width == 200 and #M.historyUndo == steps and not editorBar.editX:IsEnabled(), scope .. ": W was written in combat")
+        M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED")
+    end
+end
+Check(moved, "no W/H case moved the anchored edge, so the comparison with Edit Mode proves nothing")
+assert(ui:SetScope("all frames"))
+Settle()
+Check(not editorBox:IsVisible(), "All frames shows a single frame's preview")
+assert(ui:SetScope("player"))
+Settle()
 
 ------------------------------------------------------------------ a surface
 local box = env.CreateFrame("Frame", nil, env.UIParent)
@@ -96,7 +214,7 @@ Select(ring)
 Check(bar.label:GetText() == "Ring", "an element without offsets lost its name")
 Check(bar.editX:GetText() == "" and bar.editY:GetText() == "", "an element without offsets shows X/Y values")
 Check(Axes(false), "an element without offsets offers X/Y")
-Check(bar.resetButton:IsEnabled() and bar.openButton:IsEnabled(), "an element without offsets lost Reset or Open settings")
+Check(bar.resetButton:IsEnabled(), "an element without offsets lost Reset")
 Commit(bar.editX, "12")
 Click(bar.axisY.plusButton)
 Check(#writes == 0 and nudges == 0, "X/Y wrote or nudged an element without offsets")
@@ -132,6 +250,55 @@ bar:MSUF2SetNamesAnySelection(false)
 Select(window)
 Check(bar.label:GetText() == NONE, "the bar kept naming after the option was cleared")
 
+-- Frame size: a provider trades X/Y for W/H while nothing is selected (the unit editor's Whole frame part).
+local frame = { label = "Whole frame", w = 200, h = 40, enabled = true, writes = {} }
+function frame.Read() return frame.w, frame.h, frame.enabled end
+function frame.Limits(axis) return axis == "w" and 40 or 8, axis == "w" and 800 or 200 end
+function frame.Write(_, axis, value)
+    frame.writes[#frame.writes + 1] = axis .. value
+    frame[axis] = value
+end
+Check(bar.axisW == nil and bar.editW == nil and not FrameAxes(bar), "W/H exist before a surface asks for them")
+SB.SetFrameSize(box, frame)
+Select(nil)
+Check(FrameAxes(bar) and bar.axisX:IsShown() and bar.axisY:IsShown() and bar.axisW == nil and bar.editX.isSize,
+    "a frame-size provider did not relabel X/Y as W/H")
+Check(bar.label:GetText() == "Whole frame" and bar.editX:GetText() == "200" and bar.editY:GetText() == "40",
+    "W/H do not show the provider's label and values")
+Commit(bar.editX, "300")
+Check(frame.w == 300 and bar.editX:GetText() == "300" and #frame.writes == 1, "W did not write through the provider")
+Commit(bar.editY, "999")
+Check(frame.h == 200, "H was not clamped to the provider's maximum")
+Commit(bar.editY, "1")
+Check(frame.h == 8, "H was not clamped to the provider's minimum")
+Commit(bar.editX, "300")
+Check(#frame.writes == 3, "an unchanged W was written again")
+Click(bar.axisX.plusButton)
+Check(frame.w == 301 and bar.editX:GetText() == "301", "the W step did not write one more")
+frame.enabled = false
+SB.Refresh(box)
+Check(not bar.editX:IsEnabled() and not bar.axisY.plusButton:IsEnabled(), "a disabled frame left W/H editable")
+Commit(bar.editX, "400")
+Check(frame.w == 301, "a disabled frame accepted W")
+frame.enabled = true
+M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED")
+SB.Refresh(box)
+Commit(bar.editX, "400")
+Check(frame.w == 301 and not bar.editX:IsEnabled(), "W was written in combat")
+M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED")
+SB.Refresh(box)
+Select(map)
+Check(not FrameAxes(bar) and bar.axisX.title:GetText() == "X" and bar.axisY.title:GetText() == "Y" and not bar.editX.isSize
+    and bar.label:GetText() == "Map", "a selected element did not take X/Y back from W/H")
+local before = #writes
+Commit(bar.editX, "5")
+Check(#writes == before + 1, "X did not write an offset again after W/H")
+Select(nil)
+Check(FrameAxes(bar), "W/H did not return with the selection cleared")
+SB.SetFrameSize(box, nil)
+Select(nil)
+Check(not FrameAxes(bar) and bar.label:GetText() == NONE, "removing the provider left W/H")
+
 -- Without IsMovable every placed element keeps its X/Y (the previous behaviour).
 local plain = env.CreateFrame("Frame", nil, env.UIParent)
 local plainDeps = {}
@@ -152,6 +319,9 @@ Click(name)
 local unitBar = unit._msuf2SelectionBar
 Check(unit._selectedHandle == name and unitBar.label:GetText() ~= NONE and unitBar.editX:IsEnabled()
     and unitBar.editX:GetText() ~= "", "the unit preview lost its named, editable selection")
+
+Check(unitBar.openButton == nil and not unit._msuf2ElementPicker:GetScript("OnClick"),
+    "the unit preview kept Open settings or the element picker")
 
 assert(mw:Select("gf_layout") ~= false)
 Settle()
@@ -175,7 +345,9 @@ local groupBar = group._msuf2SelectionBar
 Check(group._selectedHandle == locked, "a click did not select the locked group handle")
 Check(groupBar.label:GetText() == NONE and not groupBar.editX:IsEnabled() and not groupBar.resetButton:IsEnabled(),
     "the group preview's locked handle changed its selection bar")
+Check(groupBar.openButton == nil and not group._msuf2ElementPicker:GetScript("OnClick"),
+    "the group preview kept Open settings or the element picker")
 group:Hide()
 mw.M.HideSlashMenuAndMinibar(mw.win)
-print(("PASS preview selection bar %s: %d checks (IsMovable, naming any selection, host previews unchanged)")
+print(("PASS preview selection bar %s: %d checks (IsMovable, naming any selection, frame size, host previews)")
     :format(flavor, checks))

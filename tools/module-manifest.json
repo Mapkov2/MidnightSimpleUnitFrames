@@ -17618,7 +17618,7 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorReset.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitFrameSize.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorSections.lua",
@@ -17685,6 +17685,17 @@
         "TBC"
       ],
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorRows.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitFrameSize.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorReset.lua"
     }
   ],
   "reviewed_lists": {

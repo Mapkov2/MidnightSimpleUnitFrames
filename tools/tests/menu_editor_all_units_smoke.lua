@@ -70,6 +70,40 @@ for _, tab in ipairs(ui.selector.values) do
                     end
                 end
             end
+            -- A part with no preview route clears the selection instead of keeping the last element.
+            local left = assert(mw.core.UFPreviewSelection.FindHandle(ui.unitBox, "hpLeft"))
+            local bar = ui.unitBox._msuf2SelectionBar
+            left:Show()
+            for _, key in ipairs({ "Whole frame", "Anchor", "Opacity", "Visibility", "Health" }) do
+                assert(M.PreviewSelectionBar.SelectHandle(ui.unitBox, left) and ui.unitBox._selectedHandle == left)
+                assert(ui:SelectPart(key) ~= false)
+                assert(ui.unitBox._selectedHandle == nil, "the preview kept HP left text on " .. key)
+                assert(bar.label:GetText() == M.Tr(key == "Whole frame" and "Whole frame" or "No element selected"),
+                    "wrong selection bar name on " .. key)
+                assert((bar.axisX.title:GetText() == "W") == (key == "Whole frame"), "W/H outside Whole frame: " .. key)
+            end
+            -- Combat refuses the selection change; SelectPart's nil there is not an answer about the route.
+            assert(M.PreviewSelectionBar.SelectHandle(ui.unitBox, left))
+            M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED")
+            ui:SelectPart("Anchor")
+            M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED")
+            assert(ui.unitBox._selectedHandle == left, "a part change in combat cleared the selection")
+        end
+        if scope == "targettarget" or scope == "focustarget" or scope == "pettarget" then
+            -- These frames have no aura parts: a click on an aura handle neither posts a request nor re-opens the scope.
+            local request, inspected, found = mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest, ui.inspectedKey, 0
+            for _, key in ipairs({ "auraBuffs", "auraDebuffs", "auraCustom1" }) do
+                local handle = mw.core.UFPreviewSelection.FindHandle(ui.unitBox, key)
+                if handle then
+                    found = found + 1
+                    assert(mw.core.UFPreviewViewHandles.OpenPreviewHandleSettings(handle, "click") == false,
+                        scope .. ": an aura handle click opened settings")
+                    assert(mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest == request and ui.inspectedKey == inspected
+                        and M.activeKey == "uf_editor" and not (M.unitAuraTabSelection and M.unitAuraTabSelection[scope]),
+                        scope .. ": an aura handle click posted a request or moved the editor")
+                end
+            end
+            assert(found > 0, scope .. ": no aura handle to click")
         end
         local part = assert(ui.partByKey["Whole frame"])
         assert(part.presence.savedKey == scope .. ".enabled")

@@ -53,6 +53,7 @@
     <Script file="MSUF_Menu2_UnitEditorAuraRows.lua"/>
     <Script file="MSUF_Menu2_UnitEditorRows.lua"/>
     <Script file="MSUF_Menu2_UnitEditorReset.lua"/>
+    <Script file="MSUF_Menu2_UnitFrameSize.lua"/>
     <Script file="MSUF_Menu2_SharedFrameSample.lua"/>
     <Script file="MSUF_Menu2_UnitEditorSections.lua"/>
     <Script file="MSUF_Menu2_UnitEditor.lua"/>

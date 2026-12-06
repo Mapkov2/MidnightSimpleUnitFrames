@@ -370,6 +370,7 @@ local function PostMenuFocusRequest(request, source)
     ExportPublic("MSUF_EM2_MenuFocusRequest", request)
 end
 local function OpenAuraHandleSettings(handle, box, unit, fields, source)
+    if box and box._msuf2PinnedPreviewPageKey == "uf_editor" then return false end
     local lane = fields.auraPreviewKind
     if not AURA_PREVIEW_LANES[lane] then lane = "buff" end
     local laneSelection = SubTable(M2, "unitAuraTabSelection")

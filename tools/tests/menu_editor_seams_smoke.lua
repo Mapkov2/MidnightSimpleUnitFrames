@@ -146,11 +146,10 @@ local function UnitRoundtrip(unit, tab)
         World.FireScript(box, "OnKeyDown", "TAB")
         assert(calls == 3 and routedHandle == box._selectedHandle and routedSource == "keyboard",
             "Tab selection did not notify the editor")
-        World.FireScript(box._msuf2ElementPicker, "OnClick", "LeftButton")
-        local popup = assert(box._msuf2ElementPickerPopup)
-        World.FireScript(assert(popup._rows[1]), "OnClick", "LeftButton")
-        assert(calls == 4 and routedHandle == box._selectedHandle and routedSource == "picker",
-            "element-picker selection did not notify the editor")
+        assert(box._msuf2SelectionBar.openButton == nil and not box._msuf2ElementPicker:GetScript("OnClick")
+            and box._msuf2ElementPickerPopup == nil, "the editor-hosted preview kept Open settings or the element picker")
+        -- The picker row click used to leave "name" selected for the next roundtrip, which expects SelectPart to pick it.
+        assert(M.PreviewSelectionBar.SelectHandle(box, name) and box._selectedHandle == name)
     end
     assert(Preview.OpenUnavailableLayerSettings(box, "missing-layer") == false)
     assert(M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED"))
