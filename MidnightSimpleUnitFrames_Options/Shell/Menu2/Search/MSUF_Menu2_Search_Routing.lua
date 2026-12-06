@@ -829,7 +829,9 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
             return opened and true or false, false, false
         end
         local matched, reason = M.EditorPilot.RevealResult(pageKey, exactTarget)
-        return matched == true or reason == "layout", matched == true, matched == true
+        -- A cold editor has no width until its first layout, which paints and flashes the row it already selected.
+        local revealed = matched == true or reason == "layout"
+        return revealed, revealed, revealed
     end
     local routingFallback = fallback
     if type(exactTarget) == "table" and type(exactTarget.settingKey) == "string" then

@@ -83,11 +83,38 @@ do
         query = "power text short numbers", label = "Short numbers",
     }
     assert(not M.cache.uf_editor, "cold changelog test prebuilt the unit editor")
-    -- The fixture body has no width yet, so the first reveal waits for the editor's first layout and the link reports false.
-    M.OpenChangelogMenuLink(link)
+    -- A rendered link of the shown release is clicked cold. The fixture body has no width yet, so the first reveal waits for the
+    -- editor's first layout: the click counts as done (no "Menu link unavailable") and the layout paints the row.
+    local bullets
+    for _, release in ipairs(data.entries) do
+        if release.version == M.changelogSelectedVersion then bullets = release.sections[1].bullets end
+    end
+    bullets[#bullets + 1] = { text = "Cold changelog link", link = link }
+    M.InvalidatePage("changelog")
+    assert(M.SelectPage("changelog"))
+    mw:RunTimers()
+    local rendered
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        if frame:GetParent() == M.cache.changelog.wrapper and frame:GetScript("OnClick") then
+            for _, region in ipairs({ frame:GetRegions() }) do
+                if region.GetText and (region:GetText() or ""):find("Cold changelog link", 1, true) == 1 then rendered = frame end
+            end
+        end
+    end
+    assert(rendered, "the shown release did not render the cold changelog link")
+    local feedback, showFeedback = {}, M.ShowStatusFeedback
+    M.ShowStatusFeedback = function(text) feedback[#feedback + 1] = text end
+    rendered:Click()
+    M.ShowStatusFeedback = showFeedback
+    assert(#feedback == 0, "a cold changelog link click reported: " .. tostring(feedback[1]))
+    bullets[#bullets] = nil
+    M.InvalidatePage("changelog")
     assert(M.activeKey == "uf_editor", "cold changelog link did not open the unit editor")
     local ui = Rows.Open(mw, "player")
     assert(ui.inspectedSetting and ui.inspectedSetting.savedKey == link.settingKey, "cold changelog link lost the Power Text setting")
+    mw:RunTimers()
+    local cold = ui.unitEditorWidgets[ui.inspectedSetting.key]
+    assert(cold and cold:IsVisible(), "the first layout did not reveal the Power Text row of a cold changelog link")
     M.SelectPage("changelog")
     mw:RunTimers()
     assert(M.OpenChangelogMenuLink(link), "cached changelog link did not focus the exact Power Text control")
