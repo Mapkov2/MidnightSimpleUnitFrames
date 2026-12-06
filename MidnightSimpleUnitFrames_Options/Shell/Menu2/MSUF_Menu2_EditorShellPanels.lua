@@ -122,7 +122,7 @@ function List.AllowsPart(ui, part, setting)
 end
 local function GroupParts(ui, hits, states)
     local adapter = ui.mod.adapter
-    if not adapter.PartGroup or ui.query and ui.query ~= "" then return hits end
+    if not adapter.PartGroup then return hits end
     local output, groups, order = {}, {}, {}
     local function Group(key)
         if not groups[key] then
@@ -175,6 +175,42 @@ local function GroupParts(ui, hits, states)
     end
     return output
 end
+-- Scores from LITERAL up are label matches (a part-and-label context match caps there); a synonym or typo scores far below.
+local LITERAL, SYNONYM_CAP = 4500, 3
+-- A search lists its hits under the part that holds them: a heading names the part, its literal matches come first (the hits
+-- arrive best first) and its synonym-only matches stop at SYNONYM_CAP. A part that matched alone stays a plain row.
+-- Returns the hits in list order (the arrow keys walk these, so a heading is never picked) and the list entries.
+local function GroupHits(ui, hits)
+    local groups, byPart = {}, {}
+    for _, hit in ipairs(hits) do
+        local group = byPart[hit.part]
+        if not group then
+            group = { part = hit.part, synonyms = 0 }
+            byPart[hit.part], groups[#groups + 1] = group, group
+        end
+        if not hit.setting then table.insert(group, 1, hit)
+        elseif hit.score >= LITERAL then group[#group + 1] = hit
+        elseif group.synonyms < SYNONYM_CAP then
+            group.synonyms = group.synonyms + 1
+            group[#group + 1] = hit
+        end
+    end
+    -- Every hit was handed to a group above, so `hits` itself takes the list order.
+    local entries, count = {}, 0
+    for _, group in ipairs(groups) do
+        if group[1].setting or group[2] then
+            entries[#entries + 1] = { heading = PartLabel(ui, group.part), partKey = group.part.key }
+        end
+        for _, hit in ipairs(group) do
+            entries[#entries + 1] = hit
+            count = count + 1
+            hits[count] = hit
+            hit.row = #entries
+        end
+    end
+    for i = #hits, count + 1, -1 do hits[i] = nil end
+    return hits, entries
+end
 local function Search(ui)
     local query, hits, states = ui.query or "", {}, {}
     local adapter = ui.mod.adapter
@@ -210,11 +246,13 @@ local function Search(ui)
             end
         end
     end
-    if query ~= "" then
+    local entries
+    if ui.query and ui.query ~= "" then
         table.sort(hits, BestMatch)
+        hits, entries = GroupHits(ui, hits)
         ui.cursor = math.min(ui.cursor or 1, math.max(1, #hits))
-    end
-    ui.matches, ui.listEntries, ui.matchesDirty = hits, GroupParts(ui, hits, states), false
+    else entries = GroupParts(ui, hits, states) end
+    ui.matches, ui.listEntries, ui.matchesDirty = hits, entries, false
     return states
 end
 
@@ -447,6 +485,8 @@ local function PaintHeading(ui, slot, group)
         hover:SetAllPoints(header)
         hover:SetColorTexture(1, 1, 1, 0.06)
         header:SetScript("OnClick", function(self)
+            -- A search heading names a part and opens it; it never folds the list's own groups.
+            if self.partKey then return ui:SelectPart(self.partKey) end
             local folded = FoldedGroups(ui, true)
             folded[self.heading] = not self.folded
             ui.matchesDirty = true
@@ -460,8 +500,14 @@ local function PaintHeading(ui, slot, group)
         header.titleRoom = room
     end
     T.SetTranslatedText(header.title, Tr(group.heading))
-    header.heading, header.folded = group.heading, group.folded
-    T.ApplyCollapseVisual(header.arrow, nil, not group.folded, true)
+    header.heading, header.folded, header.partKey = group.heading, group.folded, group.partKey
+    -- A pooled heading flips between a group's fold arrow and a search heading's none: the arrow changes only on the flip.
+    local search = group.partKey ~= nil
+    if header.search ~= search then
+        header.search = search
+        header.arrow:SetShown(not search)
+    end
+    if not search then T.ApplyCollapseVisual(header.arrow, nil, not group.folded, true) end
     header:Show()
     return header
 end
@@ -490,7 +536,7 @@ local function RenderList(ui)
             used = used + 1
             row = ui.listRows[used] or MakeRow(ui, ui.listChild)
             ui.listRows[used] = row
-            local active = (searched and ui.cursor == index) or (not searched and not hit.setting and selectedKey == hit.part.key)
+            local active = (searched and ui.matches[ui.cursor or 1] == hit) or (not searched and not hit.setting and selectedKey == hit.part.key)
             PaintListRow(ui, row, hit, active == true)
         end
         local indent, y = hit.setting and 10 or 0, -offsets[index]
@@ -599,7 +645,10 @@ local function Arrow(ui, key)
     if (key ~= "UP" and key ~= "DOWN") or not ui.query or ui.query == "" or #ui.matches == 0 then return end
     local i = math.min(#ui.matches, math.max(1, (ui.cursor or 1) + (key == "UP" and -1 or 1)))
     ui.cursor = i
-    local y, rowBottom = ui.listY[i], ui.listY[i + 1]
+    -- The hit's own entry, plus the heading right above it so the part's name scrolls into view with its first hit.
+    local row = ui.matches[i].row
+    local above = ui.listEntries[row - 1]
+    local y, rowBottom = ui.listY[above and above.heading and row - 1 or row], ui.listY[row + 1]
     local offset, height = ui.listScroll:GetVerticalScroll(), ui.listScroll:GetHeight()
     if y < offset then ui.listScroll:SetVerticalScroll(y)
     elseif rowBottom > offset + height then ui.listScroll:SetVerticalScroll(math.max(0, rowBottom - height)) end
@@ -716,7 +765,7 @@ function List.Build(body, ui)
     T.FitButtonWidth(everywhere, 84, 138)
     everywhere:Hide()
     ui.searchEverywhere = everywhere
-    local keys = T.Font(panel, "GameFontHighlightSmall", "Up/Down choose · Enter open · Esc clear", T.colors.muted, "control")
+    local keys = T.Font(panel, "GameFontHighlightSmall", "Up/Down, Enter, Esc", T.colors.muted, "control")
     -- List.Layout gives it the list's width and ends the rows above its lines.
     keys:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 8, 5)
     keys:SetJustifyH("LEFT")

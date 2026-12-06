@@ -237,6 +237,100 @@ assert(ui:SelectPart("Health", false, nil, "basics"))
 assert(ui.onOnly and ui.inspectedKey == "Health" and ui.inspector:IsVisible(), "off gloss hid the active Health part")
 World.FireScript(ui.allFilter, "OnClick", "LeftButton")
 
+-- R5 U18: the parts list filter reads "On" (the saved key is onOnly, which the word does not touch).
+assert(ui.onFilter._msuf2Label:GetText() == M.Tr("On") and ui.allFilter._msuf2Label:GetText() == M.Tr("All"))
+-- R5 U7: the editor's search lists the hits under their part's heading; a part's literal label matches come before its
+-- synonym-only ones, which stop at three; Up, Down and Enter walk the hits and never stop on a heading.
+do
+    local LITERAL = 4500
+    local function Search(text)
+        ui.search:SetText(text)
+        World.FireScript(ui.search, "OnTextChanged", true)
+    end
+    local function Walk(query)
+        Search(query)
+        local current, synonyms, seen, literals, headings = nil, {}, {}, {}, 0
+        for index, entry in ipairs(ui.listEntries) do
+            if entry.heading then
+                headings = headings + 1
+                local lead = ui.listEntries[index + 1]
+                assert(entry.partKey and ui.partByKey[entry.partKey] and lead and not lead.heading and lead.part.key == entry.partKey,
+                    query .. ": a heading does not lead its part's hits")
+                current = entry.partKey
+            else
+                assert(entry.row == index, query .. ": a hit does not know its list row")
+                if entry.setting then
+                    assert(entry.part.key == current, query .. ": a hit sits outside its part's heading")
+                    if entry.score >= LITERAL then
+                        assert(not seen[current], query .. ": a literal hit follows a synonym-only hit in " .. current)
+                        literals[current] = (literals[current] or 0) + 1
+                    else
+                        seen[current], synonyms[current] = true, (synonyms[current] or 0) + 1
+                        assert(synonyms[current] <= 3, query .. ": more than three synonym-only hits in " .. current)
+                    end
+                end
+            end
+        end
+        for index, hit in ipairs(ui.matches) do
+            assert(not hit.heading and ui.listEntries[hit.row] == hit and (index == 1 or ui.matches[index - 1].row < hit.row))
+        end
+        return headings, synonyms, literals
+    end
+    local headings, _, literals = Walk("font size")
+    assert(headings > 3 and literals["HP Text"] == 3 and literals["Power Text"] == 3, "font size is not grouped under its parts")
+    assert(ui.searchKeys:GetText() == M.Tr("Up/Down, Enter, Esc"), "key hint: " .. tostring(ui.searchKeys:GetText()))
+    local _, synonyms = Walk("font")
+    local capped
+    for _, count in pairs(synonyms) do capped = capped or count == 3 end
+    assert(capped, "no part reached the three synonym-only hits")
+
+    Search("font size")
+    local hits, crossed = ui.matches, 0
+    assert(ui.cursor == 1 and #hits > 4)
+    local function Current(i)
+        assert(ui.cursor == i and ui.matches[i] == hits[i], "the arrow keys left the hit list")
+        local lit = 0
+        for _, row in ipairs(ui.listRows) do
+            if row:IsShown() and row.active then
+                lit = lit + 1
+                assert(row.hit == hits[i], "the highlight sits on another row")
+            end
+        end
+        assert(lit == 1, "the highlight is not on exactly one row")
+    end
+    for i = 2, #hits do
+        World.FireScript(ui.search, "OnArrowPressed", "DOWN")
+        Current(i)
+        if hits[i].row - hits[i - 1].row > 1 then crossed = crossed + 1 end
+    end
+    World.FireScript(ui.search, "OnArrowPressed", "DOWN")
+    assert(crossed > 3 and ui.cursor == #hits, "Down stopped short of the last hit or never crossed a heading: " .. crossed)
+    for i = #hits - 1, 1, -1 do
+        World.FireScript(ui.search, "OnArrowPressed", "UP")
+        Current(i)
+    end
+    -- Enter opens the hit's part on its row.
+    local wanted
+    for index, hit in ipairs(hits) do if hit.part.key == "Power Text" and hit.setting and not wanted then wanted = index end end
+    for _ = 2, assert(wanted) do World.FireScript(ui.search, "OnArrowPressed", "DOWN") end
+    World.FireScript(ui.search, "OnEnterPressed")
+    assert(ui.inspectedKey == "Power Text" and ui.inspectedSetting == hits[wanted].setting, "Enter opened another part or row")
+    -- A search heading opens its part and shows no fold arrow; the list's own group headings keep theirs.
+    Search("font size")
+    local header
+    for _, candidate in ipairs(ui.listHeaders) do
+        if candidate:IsShown() and candidate.partKey == "HP Text" then header = candidate end
+    end
+    assert(header and not header.arrow:IsShown(), "the search heading is missing or folds")
+    World.FireScript(header, "OnClick", "LeftButton")
+    assert(ui.inspectedKey == "HP Text", "a search heading did not open its part")
+    Search("")
+    for _, candidate in ipairs(ui.listHeaders) do
+        if candidate:IsShown() then assert(not candidate.partKey and candidate.arrow:IsShown(), "a group heading lost its fold arrow") end
+    end
+    assert(ui:SelectPart("Whole frame", false))
+end
+
 local function CheckAccordion(unit)
     assert(ui:SetScope(unit))
     local parts = ui.partByKey
