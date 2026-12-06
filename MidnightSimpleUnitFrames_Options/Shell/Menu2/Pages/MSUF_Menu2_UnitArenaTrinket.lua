@@ -12,10 +12,6 @@ local UP, Schema = M.UnitPage, M.ControlSchema
 
 local SECTION_ID = "pvp_trinket"
 
---- Section fields for Reset section (Unit page section actions); the trinket is
---- arena-only, so the section has nothing to copy to another frame.
-UP.ARENA_TRINKET_FIELDS = "showTrinket trinketSize trinketAnchor trinketOffsetX trinketOffsetY trinketLayer"
-
 --- The arena unit preview's trinket: the mock icon follows the runtime layout,
 --- scaled with the mock, and a static dark band stands in for the cooldown swipe.
 --- It is a preview element like the others: its handle selects, drags, nudges

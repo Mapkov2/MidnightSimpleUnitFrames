@@ -500,7 +500,6 @@ function PainterBuild.Selector(state)
     selector._msuf2Width = pageW
     builder.y = builder.y - selectorH - 8
     if ctx.SetContentHeight then ctx:SetContentHeight(math.abs(builder.y) + 28) end
-    if W.RegisterGuidedRegion then W.RegisterGuidedRegion(ctx, selector, "Color editing category", "colors_scope") end
     local categoryBar = W.ScopeOverrideBar and W.ScopeOverrideBar(ctx, selector, selectorOpts)
     RegisterControl(categoryBar,
         ControlMeta("opt_colors", "advanced", "preview.scope.selector", "ephemeral"),

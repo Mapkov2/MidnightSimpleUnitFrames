@@ -38,7 +38,6 @@ end
 local UpdateSearchPlaceholder = SearchBridge.UpdateSearchPlaceholder
 local ScheduleSearchInputQuery = SearchBridge.ScheduleSearchInputQuery
 local RunSearchInputQuery = SearchBridge.RunSearchInputQuery
-local OpenSearchTarget = SearchBridge.OpenSearchTarget
 local BumpSearchInputSerial = SearchBridge.BumpSearchInputSerial
 local function IsAdvancedNavHidden()
     local g = M.GetGeneralDB and M.GetGeneralDB()

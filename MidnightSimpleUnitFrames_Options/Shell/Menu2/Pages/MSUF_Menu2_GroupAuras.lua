@@ -55,9 +55,6 @@ local function CurrentAuraWorkspaceTool(scope, lane)
     end
     return tool
 end
-local function SetAuraWorkspaceTool(scope, lane, tool)
-    AuraToolScopeState(scope)[lane] = AuraWorkspaceToolAllowed(lane, tool) and tool or "layout"
-end
 local function CurrentAuraWorkspaceLane(scope)
     M.gfAuraLaneSelection = M.gfAuraLaneSelection or {}
     local lane = M.gfAuraLaneSelection[scope]
@@ -66,21 +63,6 @@ local function CurrentAuraWorkspaceLane(scope)
         M.gfAuraLaneSelection[scope] = lane
     end
     return lane
-end
-local function SetAuraWorkspaceLane(scope, lane)
-    M.gfAuraLaneSelection = M.gfAuraLaneSelection or {}
-    M.gfAuraLaneSelection[scope] = (lane == "debuff" and "debuff") or (lane == "externals" and "externals") or "buff"
-end
---- Only the aura area varies with scope, lane and tool. The scope header,
---- preview and spell indicators keep their existing native trees.
-local function RebuildGroupAuraPage(ctx)
-    M.RebuildPageKeepingScroll((ctx and ctx.key) or M.activeKey or "gf_auras")
-end
-function GP.OpenAuraBarWorkspace(ctx, lane)
-    local scope = CurrentScope()
-    SetAuraWorkspaceLane(scope, lane)
-    SetAuraWorkspaceTool(scope, lane, "bars")
-    RebuildGroupAuraPage(ctx)
 end
 local GROUP_AURA_VIEWS = {}
 local GROUP_AURA_VIEW_STATE = { gfScope = true, gfAuraLaneSelection = true, gfAuraToolSelection = true }

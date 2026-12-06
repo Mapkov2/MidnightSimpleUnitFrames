@@ -694,7 +694,6 @@ function ProfilesPage.Hero(state)
     hero:SetPoint("TOPLEFT", b.parent, "TOPLEFT", b.x, b.y)
     hero:SetSize(contentW, heroH)
     hero._msuf2Width = contentW
-    if W.RegisterGuidedRegion then W.RegisterGuidedRegion(ctx, hero, "Active profile overview", "profiles_overview") end
     b.y = b.y - heroH - 10
     if ctx.SetContentHeight then ctx:SetContentHeight(math.abs(b.y) + 28) end
 

@@ -710,7 +710,6 @@ local function NewScopeCopyPopup(ctx, copy)
         categoryWidth = 150,
         onPopupCreated = function(popup)
             popup._msuf2GuidedNoScroll = true
-            if W.RegisterGuidedRegion then W.RegisterGuidedRegion(ctx, popup, "Copy Party settings", "group_copy_popup") end
         end,
         onTargetClick = function(kind, api, popup)
             local function RunCopy()

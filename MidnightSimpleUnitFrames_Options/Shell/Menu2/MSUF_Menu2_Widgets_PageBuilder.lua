@@ -268,53 +268,6 @@ local function NextGuidedTourOrder(ctx)
     return entry._msuf2GuidedTourOrder
 end
 
-local function RegisterGuidedTourRegion(ctx, frame, title, stableId)
-    local pageEntry = ctx and ctx.entry
-    if type(pageEntry) ~= "table" or not frame then return nil end
-    local order = NextGuidedTourOrder(ctx)
-    if not order then return nil end
-    local region = {
-        id = tostring(stableId or "") ~= "" and tostring(stableId) or ("region_" .. tostring(order)),
-        pageKey = tostring(ctx.key or ""),
-        label = tostring(title or "") ~= "" and tostring(title) or "Scope and overrides",
-        body = frame,
-        outer = frame,
-        guidedOrder = order,
-        kind = "region",
-    }
-    pageEntry.guidedRegions = pageEntry.guidedRegions or {}
-    pageEntry.guidedRegions[region.id] = region
-    pageEntry._msuf2GuidedSortedSections = nil
-    frame._msuf2GuidedRegion = region
-    return region
-end
-
-function W.RegisterGuidedRegion(ctx, frame, title, stableId)
-    if frame and frame._msuf2GuidedRegion then
-        local region = frame._msuf2GuidedRegion
-        local changed = false
-        if tostring(title or "") ~= "" and region.label ~= tostring(title) then
-            region.label = tostring(title)
-            changed = true
-        end
-        stableId = tostring(stableId or "")
-        if stableId ~= "" and region.id ~= stableId then
-            local regions = ctx and ctx.entry and ctx.entry.guidedRegions
-            if type(regions) == "table" then
-                for key, value in pairs(regions) do
-                    if value == region then regions[key] = nil end
-                end
-                region.id = stableId
-                regions[stableId] = region
-                changed = true
-            end
-        end
-        if changed and ctx and ctx.entry then ctx.entry._msuf2GuidedSortedSections = nil end
-        return region
-    end
-    return RegisterGuidedTourRegion(ctx, frame, title, stableId)
-end
-
 local function WatchSectionActionHover(frame, refresh)
     if not frame or frame._msuf2RefreshSectionAction == refresh then return end
     frame._msuf2RefreshSectionAction = refresh
@@ -663,7 +616,6 @@ function PageBuilderStages.InstallLayoutMethods(b, ctx, UpdateContentHeight)
         self.y = self.y - (height or 120) - SECTION_FLOW_GAP
         UpdateContentHeight(math.abs(self.y) + 28)
         AddSectionLayoutEntry(self, section, height or 120)
-        W.RegisterGuidedRegion(ctx, section, title)
         return section
     end
 end
@@ -904,7 +856,6 @@ function PageBuilderStages.InstallCollapsibleSection(b, ctx)
         if ctx.entry then
             ctx.entry.sections = ctx.entry.sections or {}
             ctx.entry.sections[sectionId] = body
-            ctx.entry._msuf2GuidedSortedSections = nil
         end
         self.collapsibles[#self.collapsibles + 1] = entry
         local RefreshHeaderTone = PageBuilderStages.InstallHeaderTone(entry)
@@ -1373,32 +1324,3 @@ function W.SettingsRows(ctx, parent, spec)
     if col > 0 then y = y - rowH - rowGap end
     return { controls = controls, list = list, resets = resets, bottomY = y }
 end
-
--- Nested aura sections share height ownership and deferred parent relayout.
-local function CreateNestedAuraBuilder(ctx, parentBuilder, body)
-    local entry = body and body._msuf2CollapsibleEntry
-    if not (entry and W.PageBuilder) then return parentBuilder end
-    local bodyWidth = body._msuf2Width or parentBuilder.width or 720
-    local nestedCtx = setmetatable({
-        wrapper = body,
-        width = max(320, bodyWidth - 24),
-        key = ctx and ctx.key,
-        entry = ctx and ctx.entry,
-        _msuf2ContentX = 12,
-        _msuf2TopInset = 0,
-    }, { __index = ctx })
-    function nestedCtx:SetContentHeight(height, layoutOpts)
-        height = max(80, math.ceil(tonumber(height) or 80))
-        if entry.contentHeight == height then return end
-        entry.contentHeight = height
-        body:SetHeight(height)
-        if parentBuilder.RequestRelayoutCollapsibles then parentBuilder:RequestRelayoutCollapsibles(layoutOpts) end
-    end
-    local nestedBuilder = W.PageBuilder(nestedCtx)
-    entry._msuf2SettleContentLayout = function()
-        if nestedBuilder.RelayoutCollapsibles then nestedBuilder:RelayoutCollapsibles() end
-        nestedCtx:SetContentHeight(math.abs(nestedBuilder.y) + 42)
-    end
-    return nestedBuilder
-end
-W.CreateNestedAuraBuilder = CreateNestedAuraBuilder

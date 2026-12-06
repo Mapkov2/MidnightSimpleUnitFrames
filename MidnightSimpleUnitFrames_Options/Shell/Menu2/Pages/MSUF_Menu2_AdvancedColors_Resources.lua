@@ -2,7 +2,6 @@ local addonName, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Resources.lua"
 -- Core functions this page calls by their global names: required here at
 -- load, resolved at use time so a hook installed on one later still applies.
 M.RequireGlobals("Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Resources.lua", {

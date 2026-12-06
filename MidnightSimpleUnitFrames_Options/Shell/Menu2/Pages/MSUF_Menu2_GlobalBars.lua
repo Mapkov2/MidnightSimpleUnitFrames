@@ -348,17 +348,6 @@ function Rows.Build(ctx, parent, rows, opts, refs)
     end
     return Rows.Schema.Build(ctx, parent, rows, opts, refs)
 end
-local function RegisterSegment(segment, path, values)
-    RegisterControl(segment, Meta(path, "ephemeral"), nil, "segment", values)
-    if segment and type(segment.buttons) == "table" then
-        for i = 1, #segment.buttons do
-            local item = values and values[i] or {}
-            RegisterControl(segment.buttons[i], Meta(path .. ".option." .. tostring(item.value), "ephemeral"),
-                item.text or item.label or item.value or "", "button")
-        end
-    end
-    return Rows.Schema.Owned(segment, "bars", "sectionNavigation")
-end
 local HIGHLIGHT_ORDER_KEYS = { "dispel", "aggro", "purge", "bossTarget" }
 local HIGHLIGHT_ORDER_ALLOWED = { dispel = true, aggro = true, purge = true, bossTarget = true }
 local HIGHLIGHT_ORDER_VALUES = {}
@@ -573,12 +562,6 @@ local function SetRoundedBool(key, value, requireReload)
     ApplyRoundedRuntime()
     if switchStyle and M.RequestRefresh then M.RequestRefresh(nil, "rounded-style-selected") end
     if requireReload then ShowRoundedReloadRequiredPopup() end
-end
-local function ShapePreviewScope()
-    local scope = CurrentBarsScope()
-    if scope == "gf_party" then return "party" end
-    if scope == "gf_raid" then return "raid" end
-    return scope
 end
 
 local NormalizeDispelTrigger = MSUF.Require("MSUF_NormalizeDispelBorderTrigger", FILE)
@@ -939,7 +922,6 @@ Parts.ReadG = ReadG
 Parts.ReadGBool = ReadGBool
 Parts.RefreshTempMaxHealth = RefreshTempMaxHealth
 Parts.RegisterControl = RegisterControl
-Parts.RegisterSegment = RegisterSegment
 Parts.RequestAggroBorderRuntime = RequestAggroBorderRuntime
 Parts.RequestAllHighlightBorderRuntime = RequestAllHighlightBorderRuntime
 Parts.RequestApply = RequestApply
@@ -963,7 +945,6 @@ Parts.SetBarTextureForScope = SetBarTextureForScope
 Parts.SetControlEnabled = SetControlEnabled
 Parts.SetControlsEnabled = SetControlsEnabled
 Parts.SetRoundedBool = SetRoundedBool
-Parts.ShapePreviewScope = ShapePreviewScope
 Parts.SharedScope = SharedScope
 Parts.ShowDispelBorderReloadRequiredPopup = ShowDispelBorderReloadRequiredPopup
 Parts.T = T

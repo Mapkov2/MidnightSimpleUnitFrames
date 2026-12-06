@@ -34,10 +34,6 @@ assert(ui.inspectedKey == rolePart.key, "Role Icon did not open as the inspected
 M.SetMenuStateValue("gfStatusIconSelection", "roleIcon")
 assert(selected and selected.write, "selected style is not a derived scalar")
 assert(selected.write.targetAvailable or arg[3] == "--without-optional-guard", "selected style lost its optional-field guard")
-local path = schema.ResolvePath(selected)
-local owner, field = path:match("^([^.]+)%.([^.]+)$")
-assert(owner and field, "style target is not a scope field")
-local stale = { _msuf2SchemaResetTargets = { { spec = selected, root = owner, key = field } } }
 -- Threat text exists only where the client supports it; Mainline must not offer it.
 assert((StatusPart(ui, "threatText") ~= nil) == (core.Client.SupportsThreatText == true), "threat text part does not follow the client")
 local reopened = 0
@@ -47,7 +43,6 @@ for _, status in ipairs({ "levelText", "threatText" }) do
         M.SetMenuStateValue("gfStatusIconSelection", status)
         ui = Open(part.key)
         assert(ui.inspectedKey == part.key, "text status did not open as the inspected part: " .. status)
-        schema.ResetSection(stale, { field }, M.EnsureDB()[owner], {}, {}, false)
         M.InvalidatePage("gf_editor")
         ui = Open(part.key)
         assert(M.cache.gf_editor and not M.cache.gf_editor._msuf2BuildIncomplete, "text status prevented editor build: " .. status)
@@ -60,4 +55,4 @@ for _, status in ipairs({ "levelText", "threatText" }) do
     end
 end
 assert(reopened == (core.Client.SupportsThreatText == true and 2 or 1), "not every text status was reopened")
-print("PASS selected optional targets " .. flavor .. ": icon to text, stale reset and reopen")
+print("PASS selected optional targets " .. flavor .. ": icon to text and reopen")

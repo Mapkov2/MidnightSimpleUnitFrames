@@ -262,10 +262,6 @@ end })
 local M, env = mw.M, mw.env
 if mw.core.Client.IsForever then assert(env.GetSpecialization == nil, "Forever legacy specialization fixture drift") end
 M.ShowHistoryFeedback, M.ShowStatusFeedback = function() end, function() end
--- Match the section-parity harness: the codec-free world uses its normalized
--- initial profile as a deterministic factory, shared by both reset branches.
-local resetFixture = Copy(M.EnsureDB())
-mw.core.MSUF_CreateFactoryDefaultProfile = function() return Copy(resetFixture) end
 -- The shared headless scene does not supply the optional bar override record.
 -- Isolate setter parity from that unrelated scene composition boundary.
 local sceneStatic = M.ClassPowerPreview.SceneStatic
@@ -876,7 +872,7 @@ for _, control in ipairs(controls) do
 end
 controls = expanded
 local previousBaseline
-local resets, scopeChecks = 0, 0
+local scopeChecks = 0
 for _, control in ipairs(controls) do
     local spec = control.spec
     local scopes = { "party" }
@@ -911,7 +907,7 @@ for _, control in ipairs(controls) do
     end
     local candidates = Candidates(control)
     for candidateIndex, value in ipairs(candidates) do
-        local frozenOutcome, frozenReset, derivedResetObserved
+        local frozenOutcome
         for _, old in ipairs({ true, false }) do
             legacy = old
             local profile = M.EnsureDB()
@@ -935,57 +931,7 @@ for _, control in ipairs(controls) do
                 else restoreDelta = Capture(baseline, profile) end
                 restoreKnown = true
             end
-            -- Drive the same section-reset operation the popup calls. The
-            -- frozen branch is its former raw-key copy; the new branch uses
-            -- the production declaration routing, inside identical history.
-            local available = not spec.write.targetAvailable or spec.write.targetAvailable()
-            local path = available and M.ControlSchema.ResolvePath(spec) or ""
-            local targetRoot, field = path:match("^([^.]+)%.([^.]+)$")
-            -- A virtual search command has no native section to reset.
-            if candidateIndex == 1 and targetRoot and scope == "party" and not control.widget._msuf2VirtualRuntimeControl then
-                local parent, entry = control.widget:GetParent()
-                while parent do
-                    entry = parent._msuf2CollapsibleEntry
-                    if entry then break end
-                    parent = parent:GetParent()
-                end
-                if entry then
-                    local shared = M.UnitSectionsShared
-                    local factory = shared.FactoryProfile()
-                    local conf, defaults = M.EnsureDB()[targetRoot], factory[targetRoot] or {}
-                    local resetKeys = { field }
-                    M.ClearHistory()
-                    M.RunWithHistory("Reset section", "section:setter-parity", function()
-                        if old then
-                            for _, key in ipairs(resetKeys) do conf[key] = Copy(defaults[key]) end
-                        else
-                            local Schema = M.ControlSchema
-                            local claimed = Schema.ResetSection(entry, resetKeys, conf, defaults, factory)
-                            for _, key in ipairs(resetKeys) do
-                                if not claimed[key] then conf[key] = M.DeepCopy(defaults[key]) end
-                            end
-                            Schema.ResetSection(entry, resetKeys, conf, defaults, factory, true)
-                        end
-                    end)
-                    if not old then derivedResetObserved = true end
-                    if old then
-                        frozenReset = { profile = Capture(baseline, M.EnsureDB()), history = History() }
-                        restoreDelta = frozenReset.profile
-                    else
-                        local outcome = { profile = M.EnsureDB(), history = History() }
-                        local same, difference = EqualOutcome(baseline, frozenReset, outcome)
-                        Check(same, control.frozen.id .. " / " .. spec.id .. ": reset " .. tostring(difference))
-                        if same then restoreDelta = frozenReset.profile
-                        else restoreDelta = Capture(baseline, outcome.profile) end
-                    end
-                    -- History() only copies undo records. Equality proves that
-                    -- the frozen delta also completely describes this branch.
-                    restoreKnown = true
-                    resets = resets + 1
-                end
-            end
         end
-        Check((frozenReset ~= nil) == (derivedResetObserved == true), spec.id .. ": reset presence changed")
         checks = checks + 1
     end
     local frozenCombat, reuseCombatHistory
@@ -1105,6 +1051,6 @@ local receipt = assert(io.open(reportDirectory .. "/F3-controls-" .. flavor .. "
 receipt:write("Page\tControl\tPolicy\n")
 for _, control in ipairs(controls) do receipt:write(control.page, "\t", control.spec.id, "\t", control.frozen.id, "\n") end
 receipt:close()
-print(("PASS schema setters %s: %d controls, %d scope contexts, %d cases, %d reset replays, %d policies")
-    :format(flavor, #controls, scopeChecks, checks, resets, fixtureCount))
+print(("PASS schema setters %s: %d controls, %d scope contexts, %d cases, %d policies")
+    :format(flavor, #controls, scopeChecks, checks, fixtureCount))
 if not flags["--j5-only"] then ReplayCustomContracts() end

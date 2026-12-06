@@ -14,7 +14,6 @@ local max = Parts.max
 local min = Parts.min
 local tonumber = Parts.tonumber
 local tostring = Parts.tostring
-local type = Parts.type
 local BindSwitch = Parts.BindSwitch
 local BindSlider = Parts.BindSlider
 local BindDropdown = Parts.BindDropdown

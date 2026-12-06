@@ -2,7 +2,6 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.CustomAuraWorkspaceParts
-local HideInlineSwatch = Parts.HideInlineSwatch
 local PixelLayoutRegion = Parts.PixelLayoutRegion
 local W = Parts.W
 local T = Parts.T
@@ -14,7 +13,6 @@ local max = Parts.max
 local min = Parts.min
 local tonumber = Parts.tonumber
 local tostring = Parts.tostring
-local type = Parts.type
 local BindSwitch = Parts.BindSwitch
 local BindSlider = Parts.BindSlider
 local BindDropdown = Parts.BindDropdown
@@ -25,7 +23,6 @@ local AuraControlMeta = Parts.AuraControlMeta
 local FilterSpellEntries = Parts.FilterSpellEntries
 local MatchSuffix = Parts.MatchSuffix
 local NATIVE_EXACT_AURA_FILTERS_TEXT = Parts.NATIVE_EXACT_AURA_FILTERS_TEXT
-local Rebuild = Parts.Rebuild
 local Repaint = Parts.Repaint
 local RegisterAuraControl = Parts.RegisterAuraControl
 local RegisterAuraTextAction = Parts.RegisterAuraTextAction
@@ -530,7 +527,6 @@ local function BuildCustomWhitelistTool(C)
         local w = section._msuf2Width or b.width or 720
         local inner = w - 48
         local auraType = item.auraType == "DEBUFF" and "DEBUFF" or "BUFF"
-        local auraNoun = auraType == "DEBUFF" and "debuff" or "buff"
         -- Whole sentences per lane: inserting the noun with %s breaks declension in
         -- German and Russian. `auraNoun` itself stays raw - it feeds Search action ids.
         local isDebuff = auraType == "DEBUFF"

@@ -619,11 +619,8 @@ local function BuildCompactUnitAuraBlacklist(ctx, b, unit, lane)
     BuildUnitBlacklistPresetsAndList(B)
 end
 
-local CreateNestedAuraBuilder = W.CreateNestedAuraBuilder
-
 -- Search patterns that route every Custom container setting of this unit to the
 -- container selector.
 
 -- Explicit load-time exports for the following responsibility modules.
 Parts.BuildCompactUnitAuraBlacklist = BuildCompactUnitAuraBlacklist
-Parts.CreateNestedAuraBuilder = CreateNestedAuraBuilder

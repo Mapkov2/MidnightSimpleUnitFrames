@@ -16,36 +16,11 @@ local function ClampNumber(value, defaultValue, minValue, maxValue)
     if maxValue ~= nil and value > maxValue then value = maxValue end
     return value
 end
-local function PlaceMinimumHitHandle(handle, parent, left, bottom, visualWidth, visualHeight, pad, minimum)
-    if not (handle and parent) then return false end
-    left, bottom = tonumber(left), tonumber(bottom)
-    visualWidth, visualHeight = tonumber(visualWidth), tonumber(visualHeight)
-    if not (left and bottom and visualWidth and visualHeight) then return false end
-    pad, minimum = tonumber(pad) or 0, tonumber(minimum) or 18
-    local naturalWidth = max(0, visualWidth) + pad * 2
-    local naturalHeight = max(0, visualHeight) + pad * 2
-    local handleWidth = max(minimum, naturalWidth)
-    local handleHeight = max(minimum, naturalHeight)
-    handle:ClearAllPoints()
-    handle:SetSize(handleWidth, handleHeight)
-    handle:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT",
-        left - pad - ((handleWidth - naturalWidth) * 0.5),
-        bottom - pad - ((handleHeight - naturalHeight) * 0.5))
-    return true
-end
-local function PlaceHandleAroundShownRegions(handle, parent, regions, pad)
-    local helpers = M.PreviewHelpers
-    local place = helpers and helpers.PlaceHandleAroundRegions
-    if type(place) ~= "function" then return false end
-    return place(handle, parent, regions, pad) == true
-end
 local function RuntimeRound(value)
     return floor((tonumber(value) or 0) + 0.5)
 end
 local Auras = MSUF.UFPreviewAuras or {}
 MSUF.UFPreviewAuras = Auras
-Auras.PlaceMinimumHitHandle = PlaceMinimumHitHandle
-Auras.PlaceHandleAroundShownRegions = PlaceHandleAroundShownRegions
 local AURA_HANDLE_FIELDS = {
     buff = { x = "buffGroupOffsetX", y = "buffGroupOffsetY", defaultX = 0, defaultY = 36, label = "Buffs", color = { 0.20, 0.74, 0.42 } },
     debuff = { x = "debuffGroupOffsetX", y = "debuffGroupOffsetY", defaultX = 0, defaultY = 6, label = "Debuffs", color = { 0.84, 0.26, 0.28 } },

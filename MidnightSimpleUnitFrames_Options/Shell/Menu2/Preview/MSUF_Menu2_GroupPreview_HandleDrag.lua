@@ -346,4 +346,3 @@ end
 --- Handle factory: the preview handle button (scripts, tooltip, quick actions,
 --- control registration).
 M.GroupPreviewHandleDrag = Stage
-Stage.ResolveTextDragPixelDelta = ResolveTextDragPixelDelta

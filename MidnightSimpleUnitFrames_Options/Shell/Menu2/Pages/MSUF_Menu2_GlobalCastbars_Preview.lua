@@ -427,7 +427,6 @@ local function InstallCastbarPreview(preview)
     end
 end
 GP.CastbarControlMeta = Meta
-GP.ScheduleCastbarPageWork = ScheduleCastbarPageWork
 GP.CASTBAR_PAGE_WORK_DELAY = CASTBAR_PAGE_WORK_DELAY
 function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     local host = PixelLayoutRegion(CreateFrame("Frame", nil, parent))

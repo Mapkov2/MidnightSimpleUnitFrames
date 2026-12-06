@@ -39,7 +39,7 @@ if arg[4] == "budget" then
         flavor, baseline and "before" or "after", vm / 100, calls / 100, kb))
     return
 end
--- The unit status card is gone; the runtime sample API it called stays (the group strip below still uses it).
+-- The unit status card and the group strip are gone; the runtime sample API they called stays and is pinned here.
 local sampleConfig, sampleStatus = {}, {}
 local function PaintSample(tex, entry)
     runtime.ResolveUnitIconSampleConfig(sampleConfig, sampleStatus, mw.M.UnitPage.GetConf("player"), mw.M.UnitPage.GetGeneral(), entry[1])
@@ -104,16 +104,5 @@ for _, entry in ipairs({ { "leader" }, { "assist" }, { "raidMarker", 8 }, { "eli
     assert(sample.texture == cfg.customIcon, entry[1] .. " lost its custom icon")
     assert(runtime.ResolveIconSample(entry[1]) == paint, "sample resolver did not return a stable runtime painter")
 end
--- Real group page refresh invokes the same owner, with read-only scalar sample inputs.
-local icons = mw.M.GroupIndicatorsParts.StatusIcons
-local holders = { mw.env.CreateFrame("Frame", nil, mw.env.UIParent) }
-holders[1].tex = Texture()
-local groupState = { iconPreviewStrip = mw.env.CreateFrame("Frame", nil, mw.env.UIParent),
-    iconPreviewLabel = mw.env.CreateFrame("Frame", nil, mw.env.UIParent), iconPreviewTextures = holders }
-local calls, paint = 0, runtime.PaintIconSample
-runtime.PaintIconSample = function(...) calls = calls + 1; return paint(...) end
-icons.RefreshIconPreviewStrip(groupState, { value = "leaderIcon", customIcon = "leaderIconCustomIcon" }, true)
-runtime.PaintIconSample = paint
-assert(calls == 1, "group strip bypasses runtime sample output")
 assert(general == mw.M.UnitPage.GetGeneral(), "sample replaced the profile")
-print("PASS status samples " .. flavor .. ": compiled sparse/legacy parity; read-only projection; real group strip")
+print("PASS status samples " .. flavor .. ": compiled sparse/legacy parity; read-only projection")

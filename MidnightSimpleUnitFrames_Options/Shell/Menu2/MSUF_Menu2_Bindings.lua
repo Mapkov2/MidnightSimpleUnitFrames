@@ -272,10 +272,6 @@ function M.AddRefresher(ctx, fn, key)
     refreshers[#refreshers + 1] = fn
     return fn
 end
-function M.AddRefresherOnce(ctx, key, fn)
-    if type(fn) ~= "function" then return end
-    return M.AddRefresher(ctx, fn, key or fn)
-end
 local function ResolveRefreshEntry(ctx)
     if ctx and ctx.entry then return ctx.entry end
     return M.activeKey and M.cache and M.cache[M.activeKey] or nil

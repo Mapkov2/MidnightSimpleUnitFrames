@@ -608,10 +608,10 @@ local function PrepareDirectContracts(source, namespace)
             end
             assert(compileSource("local M = ...\n" .. body))(M)
         end
-        if Uses("W.ThemedControlCard") or Uses("W.ToggleBadge") or Uses("W.SetTileVisual") then
+        if Uses("W.ThemedControlCard") or Uses("W.ToggleBadge") then
             M.Widgets = M.Widgets or {}
             local owner = "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Widgets.lua"
-            for _, name in ipairs({ "ThemedControlCard", "ToggleBadge", "SetTileVisual" }) do
+            for _, name in ipairs({ "ThemedControlCard", "ToggleBadge" }) do
                 if not M.Widgets[name] then M.Widgets[name] = Bind(owner, name, "local W, T = ...\n", M.Widgets, M.Theme) end
             end
         end
@@ -641,7 +641,7 @@ local function NeedsDirectContracts(source)
     if (source:match("= MSUF%.ExportPublic[ \t]*[\r\n]") or source:match("= ns%.ExportPublic[ \t]*[\r\n]")) then return true end
     for _, key in ipairs({ "CreateAnimationStarter", "_G.MSUF_EM2.ExternalProviders.Create", "ExternalProviders.CreateElementRegistrar", "MSUF_IsGroupUnitToken", "Text.ApplyNameTextColor", "Text.ApplyInlineTextColor", "MSUF.Secrets", "Layers.BorderOffset", "= Apply.ColorTexture", "_G.issecretvalue", "_G.wipe", "M.Lines", "M.KeySetFromWords", "M.FindPageEntry", "M.PageKeyForWidget", "MSUF_NormalizeFontKey", "A3.NormalizeProfileDB", "M.TranslateText", "M.Tr", "= MSUF.Translate", "= MSUF.UF.GetFrame", "MSUF.Secrets.PlainBool",
         "MSUF.MSUF_Auras3.GetDurationBarColor", "Layers.BaseFrameLevel", "= Apply.Text", "= Apply.Shown", "= Apply.Texture", "MSUF.UF.Clamp01", "MSUF.UFBarTextCommon.HealthModeNeedsIdentity", "UF.IsBossUnit", "GF.GetLiveGroupKind", "GF.GetAnchorPoint", "_G.MSUF_UF_ScheduleApplyCommit", "_G.MSUF_GetSharedMedia", "_G.MSUF_EnsureCastbarGeneralDB", "M.AuraCatalogToken", "M.GroupAuraSettingKeys", "M.TrimText", "PreviewHelpers.ReadPreviewBarsBool", "M.Widgets.SetTextLayout", "M.Widgets.ResolveContextColorOption", "M.NormalizeControlPath", "M.PortableControlToken", "M.AccessibleNumber",
-        "M.ApplyService.CallGlobal", "= M.Format", "W.ThemedControlCard", "W.ToggleBadge", "W.SetTileVisual", "PreviewHelpers.ExactPreviewDelta",
+        "M.ApplyService.CallGlobal", "= M.Format", "W.ThemedControlCard", "W.ToggleBadge", "PreviewHelpers.ExactPreviewDelta",
         "MSUF.Optional(", "MSUF.MSUF_GetGlobalFontSettings()", "A3.SyncFrameStrata(", "A3.ReadParentFrameStrata(",
         "A3.LaneKeySchema", "A3.CUSTOM_CONTAINER_COUNT", "A3.PRESET_CUSTOM_CONTAINER_INDEX", ").MockAuraPainter", "Auras.MockAuraPainter" }) do
         if source:find(key, 1, true) then return true end

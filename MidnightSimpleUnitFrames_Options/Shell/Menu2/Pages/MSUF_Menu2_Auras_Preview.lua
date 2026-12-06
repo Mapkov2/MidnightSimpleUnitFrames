@@ -1,31 +1,22 @@
 local _, MSUF = ...
 MSUF = MSUF or {}
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_Auras_Preview.lua"
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 
 -- Menu2 Auras page: sample previews.
 -- Owns the config readers for unit, group and shared scopes, the shared-appearance sample the editor
--- paints (PaintSharedSample), the product icon style the Icon Skins page reads, and the mini aura
--- preview builder (kept for a later rehost; nothing in this tree calls it).
+-- paints (PaintSharedSample) and the product icon style the Icon Skins page reads.
 local AurasPage = M.AurasPage
 if type(AurasPage) ~= "table" then return end
-local W = M.Widgets
-local T = M.Theme
 local A3 = MSUF.MSUF_Auras3
-local AuraPainter = assert(MSUF.Require("MSUF_Auras3", "Menu2/Auras_Preview").MockAuraPainter,
-    "MSUF: missing core mock aura painter")
 local Model = A3 and A3.MenuModel
-local PreviewHelpers = M.PreviewHelpers or {}
 local CreateFrame = CreateFrame
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local tonumber, tostring, type, pairs = tonumber, tostring, type, pairs
-local AURA_SCOPE_VALID, AccessibleNumber, AurasMenuCombatLocked =
-    M.AuraSettings.AURA_SCOPE_VALID, M.AuraSettings.AccessibleNumber, M.AuraSettings.AurasMenuCombatLocked
+local AccessibleNumber = M.AuraSettings.AccessibleNumber
 local IsGroupScope, LaneDefaultMax, LaneMaxKey, LanePlural =
     M.AuraSettings.IsGroupScope, M.AuraSettings.LaneDefaultMax, M.AuraSettings.LaneMaxKey, M.AuraSettings.LanePlural
-local LaneSizeKey, Round, ScopeLabel, Tr = M.AuraSettings.LaneSizeKey, M.AuraSettings.Round, M.AuraSettings.ScopeLabel, M.AuraSettings.Tr
+local LaneSizeKey, Round = M.AuraSettings.LaneSizeKey, M.AuraSettings.Round
 local GroupScopeKinds, GroupConf, GFReadRoot, GFReadGroup =
     M.AuraGroupSettings.GroupScopeKinds, M.AuraGroupSettings.GroupConf, M.AuraGroupSettings.GFReadRoot, M.AuraGroupSettings.GFReadGroup
 local ReadGroupDebuffTypeBorderMode = M.AuraGroupSettings.ReadGroupDebuffTypeBorderMode
@@ -337,83 +328,6 @@ function AurasPage.PaintSharedSample(workbench, kind, size)
     local width, height = workbench:Paint(cfg, 1, lane, PreviewIconStyle(cfg, cfg.showDurationBar and cfg.durationBarDisplay == "BAR_ONLY"),
         cfg.previewTextures or (harmful and debuffTex or buffTex))
     workbench:Fit(min(1, size / width, size / height))
-end
-local function WorkbenchRefresh(P)
-    return function()
-        if AurasMenuCombatLocked() or not P.parent:IsVisible() then return end
-        local opts, scope = P.opts, P.scope
-        local selected = opts.getPreviewScope and opts.getPreviewScope() or scope
-        if not AURA_SCOPE_VALID[selected] then selected = scope end
-        local cfg = opts.readConfig and opts.readConfig(selected, P.lane, P.width, P.height)
-            or ReadMiniAuraPreviewConfig(selected, P.lane, P.width, P.height)
-        local count = min(opts.focused and 80 or P.iconCapacity, max(0, Round(opts.focused and cfg.maxIcons or cfg.count)))
-        local workbench = P.workbench
-        local width, height = workbench:Paint(cfg, count, P.lane, PreviewIconStyle(cfg, cfg.showDurationBar == true and cfg.durationBarDisplay == "BAR_ONLY"),
-            cfg.previewTextures or (P.lane == "debuff" and debuffTex or buffTex))
-        local fit = min(1, max(1, P.contentHost:GetWidth()) / width, max(1, P.contentHost:GetHeight()) / height)
-        if P.zoomPan then fit = P.zoomPan.Clamp(fit) end
-        local scale = tonumber(P.box._manualZoom) or fit
-        if P.zoomPan then scale = P.zoomPan.Clamp(scale) end
-        P.box._mockAutoScale, P.box._mockScale = fit, scale
-        workbench:Fit(scale)
-        if opts.focused and A3.ShouldAnimateAuraIcons then
-            workbench:PreviewEntrance(count > 0 and not workbench.lane.auraBarFill
-                and A3.ShouldAnimateAuraIcons() == true)
-        end
-        local label = ScopeLabel(selected)
-        T.SetTranslatedText(P.titleLabel, M.Format("%s Sample Preview", Tr(label)))
-        if P.meta then
-            T.SetTranslatedText(P.meta, opts.getSampleMeta and opts.getSampleMeta(cfg, selected)
-                or M.Format("%s / %d px", Tr(label), Round(cfg.actualSize or cfg.size or 0)))
-        end
-        if P.zoomPan then P.zoomPan.UpdateControls(P.box) end
-    end
-end
-
-local function BuildMiniAuraPreview(ctx, parent, scope, x, y, width, height, lane, opts)
-    if ctx and ctx.hiddenBuild then return nil end
-    opts = opts or {}
-    lane = lane == "buff" and "buff" or (lane == "debuff" and "debuff" or nil)
-    local box = T.Panel(parent, nil, { 0.010, 0.016, 0.034, 0.88 }, T.colors.borderSoft)
-    box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    box:SetSize(width or 300, height or 104)
-    local innerPad = T.Space("md", 12)
-    local headerH = T.Space("xxl", 32) + T.Space("optical", 2)
-    local footerH = T.Space("xxl", 32) - T.Space("optical", 2)
-    local contentHost = box
-    local zoomPan = type(opts.zoomPan) == "table" and opts.zoomPan or nil
-    if opts.focused == true then
-        box._msuf2PreviewSurfaceFamily = "aura"
-        if PreviewHelpers.ApplyPreviewChrome then PreviewHelpers.ApplyPreviewChrome(box, "canvas", T) end
-        if box.SetClipsChildren then box:SetClipsChildren(true) end
-        contentHost = PixelLayoutRegion(CreateFrame("Frame", nil, box))
-        contentHost:SetPoint("TOPLEFT", box, "TOPLEFT", innerPad, -headerH)
-        contentHost:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -innerPad, footerH)
-        if contentHost.SetClipsChildren then contentHost:SetClipsChildren(true) end
-        box._msufAuraPreviewViewport = contentHost
-    end
-    local titleLabel = W.LabelAt(box, opts.title or "Sample Preview", innerPad, -innerPad, 240, "GameFontNormalSmall", T.colors.text)
-    local meta
-    if opts.focused == true then
-        meta = T.Font(box, "GameFontDisableSmall", "", T.colors.muted)
-        meta:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", innerPad, T.Space("sm", 8))
-        meta:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -innerPad, T.Space("sm", 8))
-        meta:SetJustifyH("LEFT")
-        if meta.SetMaxLines then meta:SetMaxLines(1) end
-        if meta.SetWordWrap then meta:SetWordWrap(false) end
-        box._msufAuraPreviewMeta = meta
-    end
-    local P = {
-        opts = opts, parent = parent, scope = scope, lane = lane, width = width, height = height,
-        box = box, contentHost = contentHost, zoomPan = zoomPan, innerPad = innerPad,
-        headerH = headerH, footerH = footerH, titleLabel = titleLabel, meta = meta,
-        iconCapacity = min(14, max(1, tonumber(opts.iconCapacity) or 14)),
-        workbench = AuraPainter.NewWorkbench(contentHost),
-    }
-    local RefreshPreview = WorkbenchRefresh(P)
-    box.Refresh = RefreshPreview
-    M.TrackRefresh(ctx, RefreshPreview)
-    return box, RefreshPreview
 end
 -- The Icon Skins page (Pages/MSUF_Menu2_IconSkins.lua) reads the product icon style through the page namespace.
 M.Assign(AurasPage, {

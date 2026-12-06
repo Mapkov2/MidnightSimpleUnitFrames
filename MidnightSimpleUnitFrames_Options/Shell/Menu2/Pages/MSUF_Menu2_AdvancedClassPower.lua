@@ -353,18 +353,7 @@ local function ClassPowerPreviewClassTokenForSpec(spec)
     local prefix = key:match("^([^_]+)")
     return prefix and CLASS_POWER_PREVIEW_CLASS_BY_PREFIX[prefix] or nil
 end
-local function RequestClassPowerPreviewRefresh()
-    RefreshClassPowerInlinePreview()
-    Core.RequestPreviewRefresh("MSUF2_CLASSPOWER_PREVIEW_SPEC")
-end
 function M.GetClassPowerPreviewSpecKey() return NormalizeClassPowerPreviewSpecKey(M._msuf2ClassPowerPreviewSpecKey or "rogue_combo") end
-function M.SetClassPowerPreviewSpecKey(key)
-    key = NormalizeClassPowerPreviewSpecKey(key)
-    if M._msuf2ClassPowerPreviewSpecKey == key then return true, key end
-    M._msuf2ClassPowerPreviewSpecKey = key
-    RequestClassPowerPreviewRefresh()
-    return true, key
-end
 function M.GetClassPowerPreviewSpec() return CLASS_POWER_PREVIEW_BY_KEY[M.GetClassPowerPreviewSpecKey()] end
 function M.GetClassPowerPreviewClassToken() return ClassPowerPreviewClassTokenForSpec(M.GetClassPowerPreviewSpec()) end
 M.ClassPowerPreviewSpecValues = CLASS_POWER_PREVIEW_VALUES

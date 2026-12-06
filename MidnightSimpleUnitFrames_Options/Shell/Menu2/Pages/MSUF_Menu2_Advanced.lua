@@ -188,13 +188,6 @@ local function BuildTableControlSpecs(ctx, parent, getTable, defaultApply, specs
     end })
 end
 local SetControlEnabled = W.SetControlEnabled
-function M.ApplyAuraQuickPreset()
-    -- These presets were defined against the Auras2 table layout. Silently
-    -- writing those aliases after Auras3 migration produces a success message
-    -- without changing the live lanes, so keep the entry point but reject it
-    -- until native Auras3 preset definitions exist.
-    return false, "Aura quick presets are disabled because the legacy preset schema is not compatible with Auras3."
-end
 local AdvancedPage = M.AdvancedPage or {}
 M.AdvancedPage = AdvancedPage
 M.Assign(AdvancedPage, {

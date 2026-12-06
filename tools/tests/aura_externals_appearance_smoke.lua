@@ -216,8 +216,8 @@ Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Aura
     :find("externals=External Defensives", 1, true) ~= nil,
     "Aura Appearance does not offer External Defensives")
 Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupAuras.lua")
-    :find('lane == "externals" and "externals"', 1, true) ~= nil,
-    "the External Defensives workspace does not open their Appearance")
+    :find('lane ~= "buff" and lane ~= "debuff" and lane ~= "externals"', 1, true) ~= nil,
+    "the Group Auras workspace does not keep the External Defensives lane")
 
 if failures > 0 then
     io.stderr:write(("aura_externals_appearance_smoke: %d failure(s)\n"):format(failures))

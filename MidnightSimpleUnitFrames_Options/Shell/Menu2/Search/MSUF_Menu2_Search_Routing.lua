@@ -773,7 +773,7 @@ end
 -- linked view and the widget's prepare hook only confirms the selection;
 -- rebuilding from inside the prepare hook instead would re-register the
 -- control mid-resolution and orphan the anchor widget.
--- Release-link views (M.DeclareExactViewContract and the Bars scope): the
+-- Release-link views (the exact-view contracts and the Bars scope): the
 -- route selects the view before the page builds; the control's hook confirms
 -- it. Returns nil for every other kind.
 local function SearchRouteExactView(route, pageKey, exactTarget)

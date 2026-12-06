@@ -47,7 +47,7 @@
           314
         ]
       ],
-      "source_sha256": "c9906589a0e2eb4b27768633d60e9e317dde9be39c6b554d607fba4e1a0b6a55",
+      "source_sha256": "1a8ec08679b7cadaf144f73b77754ae9b903445c27124b57e4fd4fe690766f08",
       "adapter_exclusions": [
         {
           "name": "CP.ResolveDetachedPowerWidth",
@@ -56,13 +56,8 @@
           "reason": "reviewed runtime adapter / editor chrome"
         }
       ],
-      "declaration_exclusions": [
-        {
-          "line": 28,
-          "text": "local darkBarColor = {}",
-          "reason": "sample metadata / shared provider / editor chrome"
-        }
-      ]
+      "declaration_exclusions": [],
+      "review_note": "2026-12-06 legacy7del: deleted H.DarkBarColor and CP.PrimaryPowerToken (no caller anywhere) and the PreviewHelpers alias only they used. Sample output is unchanged; no painter was added."
     },
     {
       "file": "Preview/MSUF_Menu2_ClassPowerPreview.lua",
@@ -330,7 +325,7 @@
           1355
         ]
       ],
-      "source_sha256": "446ffc2027061a342dbc4a068fe2aac15373d1d97be6c461dcd59d22ecc30377",
+      "source_sha256": "a4f58cc69583e0e81ce590f7f2993c8467d6fb28e4ab03ec7dbf089cdd52f1b3",
       "adapter_exclusions": [
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Spells.lua",
@@ -363,7 +358,7 @@
         {
           "file": "Pages/MSUF_Menu2_GlobalFonts.lua",
           "source_sha256": "124253fd5cfa23b7b7b4e324f5e22f118e77d94fbee58dfba5534e76d16f9b06",
-          "review_note": "2026-11-17: independently reviewed searchIndexed metadata on the existing ephemeral gradient opener; renderer unchanged. 2026-12-06: wording only (a comment and the font family line now name All frames); renderer unchanged."
+          "review_note": "2026-11-17: independently reviewed searchIndexed metadata on the existing ephemeral gradient opener; renderer unchanged. 2026-12-06: wording only (a comment and the font family line now name All frames); renderer unchanged. 2026-12-06 legacy7del: removed the unread Render.ComponentOrder list, the ResolveTextDragPixelDelta export chain between HandleDrag and Handles (nothing read it) and, from the UnitSectionShared support source, the dead section notice, tab frame, text slot summary and value text control helpers. No painter changed."
         },
         {
           "file": "Pages/MSUF_Menu2_UnitText.lua",
@@ -375,7 +370,7 @@
         },
         {
           "file": "Pages/MSUF_Menu2_UnitSectionShared.lua",
-          "source_sha256": "b75f52dcbf79a904990e86a3d58aed2920e80e92df32961bc1f57b914b182a78"
+          "source_sha256": "820e4f7d02b477bcaa044b7cbc0c362c1919293ab8917910269e1ead47e659b4"
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",
@@ -439,7 +434,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleDrag.lua",
-          "source_sha256": "f3e5f75d40952f3baf4258cd8d14eb8280b190a66918ad99bc3ecd6aa7e865d6"
+          "source_sha256": "defa69018367213313fe38be47abbdf9aeef60ea14f97d09e21deb78c7733f63"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleView.lua",
@@ -447,7 +442,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Handles.lua",
-          "source_sha256": "bfef09fcc6e5879e69ea073acae0a9f6297160c449ede71f6ed31802bb7a9b55"
+          "source_sha256": "33b4e96c0d401925b1b5db110428085f30215a6d28f79f81abf8d6cdcd08bc49"
         }
       ],
       "review_note": "2026-10-25 K5: reviewed unchanged aura, spell and frame-owner extraction; new support sources pinned; historical counts retained. 2026-11-01: reviewed GroupPreview_Frame forwarding of active animation state to runtime Power.PaintSample; no separate painter added. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged. 2026-11-01: host, model, interaction and layer owners split with explicit required interfaces; renderer remains runtime-owned. 2026-11-13: status handles retain creation-time labels and reuse the sample rows for region and anchor binding. 2026-12-03: verified the shared power-text default, native layer-button reuse and editor selection routing. The X/Y fields follow the selected handle; Party portrait search keeps its original owner. Group drawing is unchanged. 2026-12-06: re-reviewed the changed support sources against their pinned versions. GlobalFonts: the NPC reaction sample reads unit values secret-safe, and the group name rules and the Own look and Reset helpers moved to file scope so the editor rows share them; no painter added. UnitText (951 to 31 lines) and GroupBars (1093 lines removed) shrank to slot tables and shared rules that the editor rows read; their preview samples are gone. GroupPreview_Selection: the element picker and the Open settings button are removed from the selection bar (chrome only). Group drawing is unchanged."
@@ -489,15 +484,8 @@
           607
         ]
       ],
-      "source_sha256": "943277326f8c5d2c69dafefe931a16d225eb37a05f47296c4a25fe928b826925",
-      "adapter_exclusions": [
-        {
-          "name": "WorkbenchRefresh",
-          "start": 327,
-          "end": 353,
-          "reason": "reviewed runtime adapter / editor chrome"
-        }
-      ],
+      "source_sha256": "1dab04d6dffdebb73a863c04f0c106fbf4bf1a6d86ae52ad41469d27ef53d4b4",
+      "adapter_exclusions": [],
       "declaration_exclusions": [
         {
           "line": 285,
@@ -510,7 +498,7 @@
           "reason": "sample metadata / shared provider / editor chrome"
         }
       ],
-      "review_note": "2026-12-03: the shared dummy passes the existing shared icon configuration into MockAuraPainter.Workbench. Appearance-only reads leave per-unit spell lists untouched. 2026-12-06: re-reviewed after the old Auras page left: the Aura Style workbench (zoom bar, pinned preview, about 175 lines) is gone. What stays are the config readers, PaintSharedSample (feeds the runtime aura workbench), ProductIconStyle and BuildMiniAuraPreview, which nothing calls any more (dead code, listed for removal). No painter was added."
+      "review_note": "2026-12-03: the shared dummy passes the existing shared icon configuration into MockAuraPainter.Workbench. Appearance-only reads leave per-unit spell lists untouched. 2026-12-06: re-reviewed after the old Auras page left: the Aura Style workbench (zoom bar, pinned preview, about 175 lines) is gone. What stays are the config readers, PaintSharedSample (feeds the runtime aura workbench), ProductIconStyle and BuildMiniAuraPreview, which nothing calls any more (dead code, listed for removal). No painter was added. 2026-12-06 legacy7del: deleted the dead BuildMiniAuraPreview and WorkbenchRefresh (nothing calls them) with the core mock painter alias and the aliases only they used. PaintSharedSample and ProductIconStyle are untouched. No painter was added."
     },
     {
       "file": "Preview/MSUF_Menu2_UnitPreview_Render.lua",
@@ -663,7 +651,7 @@
           185
         ]
       ],
-      "source_sha256": "374e1a97fd7178355fdbcc14241a452034d1a6047096e792350577e999b525a5",
+      "source_sha256": "9653f4c3512c4ae581187657c6857b6f63fc05a4aac82ffb16345d0bb26281e4",
       "adapter_exclusions": [
         {
           "name": "TrinketPreview.Paint",
@@ -672,7 +660,8 @@
           "reason": "reviewed runtime adapter / editor chrome"
         }
       ],
-      "declaration_exclusions": []
+      "declaration_exclusions": [],
+      "review_note": "2026-12-06 legacy7del: deleted the unused UP.ARENA_TRINKET_FIELDS constant (old Reset section field list). TrinketPreview is untouched."
     },
     {
       "file": "Pages/MSUF_Menu2_GlobalBars.lua",
@@ -703,7 +692,7 @@
           1934
         ]
       ],
-      "source_sha256": "1609696cb08b2c076b3da036728bdf67143cb0e00f94f585a3648ebcf08c70f5",
+      "source_sha256": "8d3f815811126ea04f2e6dab1ebd25219d997877231054d7bd54f2f55e2ef1ff",
       "adapter_exclusions": [
         {
           "name": "CreateRoundedTexturePreview",
@@ -722,8 +711,8 @@
       "support_sources": [
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Textures.lua",
-          "source_sha256": "62036ad0b3ca5c92eec990fe874e7d969db9fb673fdd181e75a923de7cf73222",
-          "review_note": "2026-11-24: material samples still use NewRuntimeUnitSurface."
+          "source_sha256": "ee2a5d72853c7247f13327c70a6cb81bd5ccfeb4b329ebd4414a2ade3d814dbd",
+          "review_note": "2026-11-24: material samples still use NewRuntimeUnitSurface. 2026-12-06 legacy7del: support source GlobalBars_Textures lost GP.BuildBarMaterialPreview (the old Bars page material preview; no caller, the Bars editor draws its own) with its sample helpers; GlobalBars lost the unused RegisterSegment and ShapePreviewScope. No painter was added."
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalBars_Shapes.lua",
@@ -854,7 +843,7 @@
           1115
         ]
       ],
-      "source_sha256": "85d77d6e0a36bd59bfee8299343d92a4dc7721bb39ad0140da3232c2d7523d75",
+      "source_sha256": "b52e859e1e6c6a014a820abd4aca0f9b73f5b5af878f39f4e87ce05dd035da78",
       "adapter_exclusions": [
         {
           "name": "PainterBuild.ResourcesStrip",
@@ -864,7 +853,7 @@
         }
       ],
       "declaration_exclusions": [],
-      "review_note": "2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained. 2026-12-02: Focus changes request the existing unit scene. Temporary apply suppression prevents a second refresh on the same focus."
+      "review_note": "2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained. 2026-12-02: Focus changes request the existing unit scene. Temporary apply suppression prevents a second refresh on the same focus. 2026-12-06 legacy7del: removed one W.RegisterGuidedRegion call (guided-tour region records that nothing reads). No preview painter was touched."
     },
     {
       "file": "MSUF_Menu2_Dropdowns.lua",

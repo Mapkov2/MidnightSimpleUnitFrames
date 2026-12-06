@@ -26,9 +26,6 @@ assert(profile.general.amount == 3, "value bounds drifted from the declaration")
 spec.setting = "player.amount"
 set(2)
 assert(profile.player.amount == 2 and profile.general.amount == 3, "setter retained an old physical target")
-local entry = { _msuf2SchemaResetTargets = { { spec = spec, root = "general", key = "amount" } } }
-S.ResetSection(entry, { "amount" }, profile.general, { amount = 4 }, { player = { amount = 7 } })
-assert(profile.player.amount == 7 and profile.general.amount == 3, "section reset did not follow the declared target")
 spec.setting = S.GroupKeys("amount")
 spec.scope = "group"
 set(1)
@@ -52,24 +49,7 @@ spec.write = { source = function() profile.gf_raid.style = profile.gf_raid.style
 set = S.Setter(spec)
 set(8)
 assert(profile.gf_raid.style.amount == 8, "record-path accessor missed its nested field")
--- A section may restore a complete record to false/nil. Nested targets already
--- bound in that section must not index that scalar, or replace caller defaults
--- with a different factory subtree.
-spec.setting = "gf_raid.spellIndicators.style.showTooltip"
-local nested = { _msuf2SchemaResetTargets = { { spec = spec, root = "gf_raid", key = "spellIndicators", nested = true } } }
-for index = 1, 3 do
-    local value
-    if index == 1 then value = false
-    elseif index == 3 then value = { style = { showTooltip = false, other = 9 } } end
-    local defaults = { spellIndicators = value }
-    profile.gf_raid.spellIndicators = M.DeepCopy(value)
-    S.ResetSection(nested, { "spellIndicators" }, profile.gf_raid, defaults,
-        { gf_raid = { spellIndicators = { style = { showTooltip = true, other = 42 } } } }, true)
-    local actual = profile.gf_raid.spellIndicators
-    if index < 3 then assert(actual == value, "nested reset changed a false/nil ancestor")
-    else assert(actual.style.showTooltip == false and actual.style.other == 9, "nested reset ignored caller-specific defaults") end
-end
-print("PASS schema setter authority: full paths, dynamic families, bounds, false/zero and reset destination")
+print("PASS schema setter authority: full paths, dynamic families, bounds, false/zero")
 
 -- Comparator optimization must preserve every failure and avoid success-path diagnostics.
 local parityFile = assert(io.open(arg[3] or (root .. "/tools/tests/menu_schema_setter_parity.lua"), "rb"))

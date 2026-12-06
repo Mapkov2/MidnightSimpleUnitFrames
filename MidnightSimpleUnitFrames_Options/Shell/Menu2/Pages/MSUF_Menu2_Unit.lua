@@ -1344,28 +1344,6 @@ function UnitPage.StatusIconAssetValues(entries)
     return out
 end
 
---- The five-slot icon preview strip of a status card, at (16, y) inside the
---- card: dark holders with a centred 22 px texture each.
-function UnitPage.CreateStatusIconStrip(card, y, width)
-    local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", SELF)
-    local iconPreviewStrip = PixelLayoutRegion(CreateFrame("Frame", nil, card))
-    iconPreviewStrip:SetPoint("TOPLEFT", card, "TOPLEFT", 16, y)
-    iconPreviewStrip:SetSize(width, 24)
-    local holders = {}
-    for i = 1, 5 do
-        local holder = PixelLayoutRegion(CreateFrame("Frame", nil, iconPreviewStrip))
-        holder:SetSize(24, 24)
-        holder:SetPoint("LEFT", iconPreviewStrip, "LEFT", (i - 1) * 28, 0)
-        holder.bg = PixelLayoutRegion(holder:CreateTexture(nil, "BACKGROUND"))
-        holder.bg:SetAllPoints()
-        holder.bg:SetColorTexture(0.020, 0.026, 0.052, 0.70)
-        holder.tex = PixelLayoutRegion(holder:CreateTexture(nil, "ARTWORK"))
-        holder.tex:SetPoint("CENTER", holder, "CENTER", 0, 0)
-        holder.tex:SetSize(22, 22)
-        holders[i] = holder
-    end
-    return iconPreviewStrip, holders
-end
 M.Assign(UnitPage, {
     SectionFields = {
         portrait = table.concat(COPY_PORTRAIT_FIELDS, " "),

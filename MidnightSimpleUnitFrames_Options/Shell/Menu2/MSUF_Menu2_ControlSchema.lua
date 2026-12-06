@@ -543,67 +543,6 @@ function Schema.ProfileRecord(spec, initialize)
     end
     return record
 end
--- Section ownership decides which controls reset. Their destination is the
--- accessor's declaration; unopened sections retain the existing field policy.
-local function WriteTargetAvailable(spec)
-    local write = spec.write
-    if write.targetAvailable and not write.targetAvailable() then return false end
-    if write.selected then
-        local selected = write.selected.get()
-        return selected and selected[write.selected.key] ~= nil
-    end
-    return true
-end
-local function RegisterResetTarget(widget, spec)
-    if not WriteTargetAvailable(spec) then return end
-    local path = Schema.ResolvePath(spec)
-    local root, key = path:match("^([^.]+)%.([^.]+)")
-    if not root then return end
-    local parent = widget:GetParent()
-    while parent do
-        local entry = parent._msuf2CollapsibleEntry
-        if entry then
-            local targets = entry._msuf2SchemaResetTargets
-            if not targets then
-                targets = {}
-                entry._msuf2SchemaResetTargets = targets
-            end
-            targets[widget] = { spec = spec, root = root, key = key,
-                nested = path:match("^[^.]+%.[^.]+%.") ~= nil }
-            return
-        end
-        parent = parent:GetParent()
-    end
-end
-function Schema.ResetSection(entry, keys, conf, defaults, factory, nested)
-    local eligible, claimed = {}, {}
-    for _, key in ipairs(keys) do eligible[key] = true end
-    for _, target in pairs(entry._msuf2SchemaResetTargets or {}) do
-        local root = target.root
-        if target.spec.scope == "group" then root = "gf_" .. M.GroupPage.CurrentScope() end
-        local available = WriteTargetAvailable(target.spec)
-        local path = available and Schema.ResolvePath(target.spec)
-        local key = path and path:match("^[^.]+%.([^.]+)")
-        if available and (target.nested == true) == (nested == true)
-            and eligible[key] and M.EnsureDB()[root] == conf then
-            local destination, field = Schema.ProfileRecord(target.spec, false), path:match("([^.]+)$")
-            if destination then
-                local source, defaultPath = factory, path
-                local destinationRoot = path:match("^([^.]+)")
-                if M.EnsureDB()[destinationRoot] == conf then
-                    source, defaultPath = defaults, path:match("^[^.]+%.(.*)$")
-                end
-                for part in defaultPath:gmatch("[^.]+") do
-                    if type(source) == "table" then source = source[tonumber(part) or part]
-                    else source = nil end
-                end
-                destination[field] = M.DeepCopy(source)
-                if not target.nested then claimed[key] = true end
-            end
-        end
-    end
-    return claimed
-end
 local function TargetParts(spec)
     local path = Schema.ResolvePath(spec)
     return path:match("^([^.]+)"), assert(path:match("([^.]+)$"), "schema field missing")
@@ -705,7 +644,6 @@ function Schema.Bind(ctx, widget, spec)
     local meta
     if spec.nativeMetadata then meta = spec.nativeMetadata[1]
     else meta = Metadata(spec) end
-    if spec.write then RegisterResetTarget(widget, spec) end
     widget._msuf2ControlSchema = spec
     if spec.workspace == "classpower" then
         local fallback = spec.defaultSource and spec.defaultSource()

@@ -40,10 +40,6 @@ local CreateFrame = CreateFrame
 local pairs = pairs
 local tostring = tostring
 local type = type
-local WARNING_HINT = { 0.90, 0.84, 0.76, 1 }
-local WARNING_NOTICE_BG = { 0.105, 0.082, 0.052, 0.34 }
-local WARNING_NOTICE_TOP = { 0.48, 0.36, 0.20, 0.55 }
-local WARNING_NOTICE_BOTTOM = { 0.28, 0.21, 0.12, 0.48 }
 local PortableControlToken = M.PortableControlToken
 local function SharedControlMeta(opts, suffix, classification)
     if type(opts) ~= "table" or not opts.controlDomain or not opts.controlPath then return nil end
@@ -136,67 +132,6 @@ function Shared.SetSectionHeaderStatus(sec, opts)
         end
     end
     if entry._msuf2UXSummary and entry._msuf2RefreshLayout then entry._msuf2RefreshLayout() end
-end
-function Shared.CreateSectionNotice(sec, topY, buttonLabel, buttonWidth, gateKey)
-    local notice = PixelLayoutRegion(CreateFrame("Frame", nil, sec))
-    notice:SetPoint("TOPLEFT", sec, "TOPLEFT", 16, topY)
-    notice:SetPoint("TOPRIGHT", sec, "TOPRIGHT", -16, topY)
-    notice:SetHeight(24)
-    gateKey = gateKey or "_msuf2UnitFrameGateAlwaysEnabled"
-    notice[gateKey] = true
-    local bg = PixelLayoutRegion(notice:CreateTexture(nil, "BACKGROUND"))
-    bg:SetAllPoints()
-    local coreShadow = (T.colors and T.colors.coreShadow) or { 0.006, 0.016, 0.032 }
-    local coreSurface = (T.colors and T.colors.coreSurface) or { 0.014, 0.038, 0.072 }
-    local coreBlue = (T.colors and T.colors.coreBlue) or { 0.095, 0.360, 0.560 }
-    bg:SetColorTexture(coreShadow[1], coreShadow[2], coreShadow[3], 0.30)
-    local top = PixelLayoutRegion(notice:CreateTexture(nil, "BORDER"))
-    top:SetPoint("TOPLEFT", notice, "TOPLEFT", 0, 0)
-    top:SetPoint("TOPRIGHT", notice, "TOPRIGHT", 0, 0)
-    top:SetHeight(1)
-    top:SetColorTexture(coreBlue[1], coreBlue[2], coreBlue[3], 0.42)
-    local bottom = PixelLayoutRegion(notice:CreateTexture(nil, "BORDER"))
-    bottom:SetPoint("BOTTOMLEFT", notice, "BOTTOMLEFT", 0, 0)
-    bottom:SetPoint("BOTTOMRIGHT", notice, "BOTTOMRIGHT", 0, 0)
-    bottom:SetHeight(1)
-    bottom:SetColorTexture(coreSurface[1], coreSurface[2], coreSurface[3], 0.48)
-    local text = Chrome(notice, "font", "notice.text", { "GameFontDisableSmall", "", T.colors.dim })
-    text:SetPoint("LEFT", notice, "LEFT", 12, 0)
-    text:SetJustifyH("LEFT")
-    local button
-    if buttonLabel and buttonLabel ~= "" then
-        button = Schema.Build(nil, notice, {
-            { "button", "notice", nil, { buttonLabel, buttonWidth or 92, 20 },
-                beforeBind = function(widget) if W.StyleTopActionButton then W.StyleTopActionButton(widget) end end },
-        }).notice
-        Schema.Custom(button, { id = "shared.notice.action", kind = "button", labelKey = buttonLabel,
-            scope = "shared", applyDomain = "notice", owner = button, action = Schema.ButtonAction(button) })
-        button:SetPoint("RIGHT", notice, "RIGHT", -2, 0)
-        button[gateKey] = true
-        text:SetPoint("RIGHT", notice, "RIGHT", -(buttonWidth or 92) - 20, 0)
-    else
-        text:SetPoint("RIGHT", notice, "RIGHT", -12, 0)
-    end
-    function notice:SetTone(kind)
-        if kind == "warning" then
-            bg:SetColorTexture(WARNING_NOTICE_BG[1], WARNING_NOTICE_BG[2], WARNING_NOTICE_BG[3], WARNING_NOTICE_BG[4])
-            top:SetColorTexture(WARNING_NOTICE_TOP[1], WARNING_NOTICE_TOP[2], WARNING_NOTICE_TOP[3], WARNING_NOTICE_TOP[4])
-            bottom:SetColorTexture(WARNING_NOTICE_BOTTOM[1], WARNING_NOTICE_BOTTOM[2], WARNING_NOTICE_BOTTOM[3], WARNING_NOTICE_BOTTOM[4])
-            if text.SetTextColor then text:SetTextColor(WARNING_HINT[1], WARNING_HINT[2], WARNING_HINT[3], WARNING_HINT[4]) end
-        else
-            bg:SetColorTexture(coreShadow[1], coreShadow[2], coreShadow[3], 0.30)
-            top:SetColorTexture(coreBlue[1], coreBlue[2], coreBlue[3], 0.42)
-            bottom:SetColorTexture(coreSurface[1], coreSurface[2], coreSurface[3], 0.48)
-            if text.SetTextColor and T.colors and T.colors.dim then text:SetTextColor(T.colors.dim[1], T.colors.dim[2], T.colors.dim[3],
-                T.colors.dim[4] or 1) end
-        end
-    end
-    function notice:SetMessage(message, tone)
-        self:SetTone(tone)
-        T.SetTranslatedText(text, tostring(message or ""))
-    end
-    notice:Hide()
-    return notice, text, button
 end
 local COPY_POPUP_TARGET_STYLE = {
     bg = T.colors and { T.colors.coreShadow[1], T.colors.coreShadow[2], T.colors.coreShadow[3], 0.96 } or { 0.006, 0.016, 0.032, 0.96 },
@@ -549,18 +484,6 @@ function Shared.PlayHealthChangeDemo()
         end)
     end
 end
--- Search finds the dropdowns by the names of the toggles they replaced, too.
-local HEALTH_CHANGE_KEYWORDS = {
-    loss = "smooth fill chunked health loss ember trail damage animation falling flash sparks liquid magma lava",
-    gain = "heal highlight heal flash healing animation golden glow light sweep heal preview",
-    edge = "fill edge flare splash health change animation",
-}
-function Shared.RegisterHealthChangeSearch(control, kind)
-    local meta = control and control._msuf2SearchMeta
-    if not (meta and M.RegisterSearchWidget) then return end
-    meta.keywords = HEALTH_CHANGE_KEYWORDS[kind]
-    M.RegisterSearchWidget(control, meta)
-end
 --- The saved key of a health change dropdown ("loss", "gain" or "edge").
 function Shared.HealthChangeKey(kind) return HEALTH_CHANGE_KEYS[kind] end
 --- The style a frame uses now; an unset style follows the legacy fill switches the
@@ -630,26 +553,8 @@ function Shared.PortraitPlacementValues()
         borderDirection = VT("UP", "Up", "RIGHT", "Right", "DOWN", "Down", "LEFT", "Left"),
     }
 end
-function Shared.MakeTabFrame(parent, key, topOffset, width, store)
-    local frame = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
-    frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, topOffset or -118)
-    frame:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 12)
-    frame._msuf2Width = width
-    if store and key then store[key] = frame end
-    return frame
-end
-function Shared.MakeTabFrames(parent, topOffset, width, store, ...)
-    local frames = {}
-    for i = 1, select("#", ...) do frames[i] = Shared.MakeTabFrame(parent, select(i, ...), topOffset, width, store) end
-    return (table.unpack or unpack)(frames)
-end
 function Shared.PlaceDropdown(parent, control, x, y, width) return W.MoveWidget(control, parent, x, y, width or 200, "LEFT") end
 function Shared.PlaceSlider(parent, control, x, y, width) W.MoveWidget(control, parent, x, y, width, "CENTER") end
-function Shared.TextCard(parent, title, subtitle, x, y, width, height)
-    return Schema.Build(nil, parent, {
-        { "card", "shared.textCard", nil, { title, subtitle, x, y, width, height } },
-    })["shared.textCard"]
-end
 function Shared.PreviewText(parent, text, x, y, width, color)
     local label = Chrome(parent, "text", "shared.preview.label", { "Preview", x, y, width, color or T.colors.dim })
     local value = Chrome(parent, "font", "preview.value", { "GameFontNormalSmall", text, T.colors.text })
@@ -657,9 +562,6 @@ function Shared.PreviewText(parent, text, x, y, width, color)
     value:SetWidth(width or 220)
     value:SetJustifyH("LEFT")
     return label, value
-end
-function Shared.TextBadgeValue(value)
-    return tostring(value or ""):gsub("%s*/%s*", " + ")
 end
 local HEALTH_ABSORB_BASE = {
     CURRENTABSORB = "CURRENT", FULLVALUEABSORB = "FULLVALUE", MAXABSORB = "MAX", DEFICITABSORB = "DEFICIT",
@@ -738,56 +640,6 @@ function Shared.MakeTextSlotState(owner, scopeKeyFn, slotTableName, moveTableNam
         owner[moveTableName][key][kind] = value ~= false
     end
     return state
-end
-function Shared.TextSlotSummary(kind, slotsByKind, readValue, modeValues, optionText)
-    local slots = slotsByKind and slotsByKind[kind]
-    for i = 1, #(slots or {}) do
-        local slot = slots[i]
-        local value = readValue and readValue(slot)
-        if value and value ~= "NONE" then
-            local slotText = slot[1]:sub(1, 1):upper() .. slot[1]:sub(2)
-            return slotText .. ": " .. Shared.TextBadgeValue(optionText(modeValues, value))
-        end
-    end
-    return "No slot text"
-end
--- Value-text control fields in hook order with the slot each one pins: a string
--- pins that slot, true follows the kind's current slot, none leaves the focus open.
-local VALUE_TEXT_HOOKS = {
-    { "show" }, { "left", "left" }, { "center", "center" }, { "right", "right" },
-    { "leftHidePercent", "left" }, { "centerHidePercent", "center" }, { "rightHidePercent", "right" },
-    { "mode", true }, { "hidePercent", true }, { "absorb", true }, { "delimiter" }, { "moveTogether" },
-    { "slot", true }, { "slotSize", true }, { "size" }, { "layer" },
-}
--- The same fields in the order the text controls are returned.
-local VALUE_TEXT_FIELDS = { "left", "center", "right", "leftHidePercent", "centerHidePercent", "rightHidePercent",
-    "mode", "hidePercent", "absorb", "slot", "delimiter", "size", "slotSize", "moveTogether", "layer" }
-function Shared.ValueTextControlSets(kind, controls, layer, hookControls, currentSlot)
-    controls = controls or {}
-    local delimiter = controls.delimiter or controls.separator
-    local function CurrentSlotFocus() return currentSlot and currentSlot(kind) end
-    local function Control(field)
-        if field == "delimiter" then return delimiter end
-        if field == "layer" then return layer end
-        return controls[field]
-    end
-    local hookSpecs = {}
-    for i = 1, #VALUE_TEXT_HOOKS do
-        local field, focus = VALUE_TEXT_HOOKS[i][1], VALUE_TEXT_HOOKS[i][2]
-        local control = Control(field)
-        if control then hookSpecs[#hookSpecs + 1] = { control, focus == true and CurrentSlotFocus or focus } end
-    end
-    local textControls = {}
-    for i = 1, #VALUE_TEXT_FIELDS do
-        local control = Control(VALUE_TEXT_FIELDS[i])
-        if control then textControls[#textControls + 1] = control end
-    end
-    if controls.reverse then
-        hookSpecs[#hookSpecs + 1] = { controls.reverse }
-        textControls[#textControls + 1] = controls.reverse
-    end
-    if hookControls then hookControls(kind, hookSpecs) end
-    return textControls, {}
 end
 function Shared.CustomAnchorEditor(ctx, parent, opts)
     opts = opts or {}

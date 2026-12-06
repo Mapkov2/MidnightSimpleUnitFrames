@@ -219,9 +219,6 @@ end
 local function RequestBossPagePreviewForKey(key, force)
     RequestPagePreviewSync("boss", 0.05, SyncBossPagePreviewForKey, key, force, not UnitFamilyPage(key))
 end
-local function RequestArenaPagePreviewForKey(key, force)
-    return RequestBossPagePreviewForKey(key, force)
-end
 local function ResetBossPagePreviewCache()
     lastBossPreviewActive = nil
     lastBossPreviewFn = nil
@@ -502,33 +499,6 @@ local function RequestGroupPagePreviewForKey(key, force)
     RequestPagePreviewSync("group", 0.09, SyncGroupPagePreviewForKey, key, force,
         not (IsGroupPageKey(key) or IsGFDualMenuPreviewKey(key)))
 end
-function M.SetGFScalingBreakpointPreview(kind, count, scalePct)
-    if kind ~= "party" and kind ~= "raid" and kind ~= "mythicraid" then return false end
-    local previous = gfScalingBreakpointPreview[kind]
-    count, scalePct = tonumber(count), tonumber(scalePct)
-    if count and count > 0 and scalePct and scalePct > 0 then
-        gfScalingBreakpointPreview[kind] = {
-            count = math.floor(count + 0.5),
-            scalePct = scalePct,
-        }
-    else
-        gfScalingBreakpointPreview[kind] = nil
-    end
-    local gf = MSUF and MSUF.GF
-    local current = gfScalingBreakpointPreview[kind]
-    if previous and current and previous.count == current.count then
-        ApplyGFScalingBreakpointTransform(gf, kind)
-        return true
-    end
-    local editMode = M.IsMSUFEditModeActive and M.IsMSUFEditModeActive() and true or false
-    if editMode and gf and type(gf.ShowPreview) == "function" then
-        gf.ShowPreview(kind, GFPreviewCount(kind))
-        ApplyGFScalingBreakpointTransform(gf, kind)
-        return true
-    end
-    RequestGroupPagePreviewForKey(M.activeKey, true)
-    return true
-end
 local previousCollapsibleSectionStateChanged = M.OnCollapsibleSectionStateChanged
 function M.OnCollapsibleSectionStateChanged(pageKey, sectionId, open, entry)
     if type(previousCollapsibleSectionStateChanged) == "function" then previousCollapsibleSectionStateChanged(pageKey, sectionId, open, entry) end
@@ -538,7 +508,6 @@ function M.OnCollapsibleSectionStateChanged(pageKey, sectionId, open, entry)
 end
 M.SyncBossPagePreviewForKey = SyncBossPagePreviewForKey
 M.RequestBossPagePreviewForKey = RequestBossPagePreviewForKey
-M.RequestArenaPagePreviewForKey = RequestArenaPagePreviewForKey
 M.ResetBossPagePreviewCache = ResetBossPagePreviewCache
 M.ResetStatusIndicatorTestModeOnMenuExit = ResetStatusIndicatorTestModeOnMenuExit
 M.SyncGFPagePreviewForKey = SyncGroupPagePreviewForKey

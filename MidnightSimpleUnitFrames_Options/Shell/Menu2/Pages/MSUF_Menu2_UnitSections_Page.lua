@@ -132,7 +132,6 @@ function UnitCopy.MakePopup(ctx, copy, unit)
         runWidth = 128,
         onPopupCreated = function(popup)
             popup._msuf2GuidedNoScroll = true
-            if W.RegisterGuidedRegion then W.RegisterGuidedRegion(ctx, popup, "Copy Player settings", "unit_copy_popup") end
             -- The one-row target strip keeps ToT/FT/PT compact; hover names the frame in full.
             for _, key in ipairs({ "targettarget", "focustarget", "pettarget" }) do
                 local chip = popup._targetBtns and popup._targetBtns[key]

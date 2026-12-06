@@ -1,6 +1,5 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local H = M.PreviewHelpers
 local FILE = "Shell/Menu2/MSUF_Menu2_Preview_ClassPower.lua"
 local CP, floor = M.ClassPowerPreview, math.floor
 
@@ -25,16 +24,6 @@ end
 -- The sample animation below produces public fixture values only. Native
 -- runtime mode painters own all colour, geometry, fill and text decisions.
 
-local darkBarColor = {}
-function H.DarkBarColor(cache)
-    if cache and type(cache.darkBarR) == "number" and type(cache.darkBarG) == "number"
-        and type(cache.darkBarB) == "number" then
-        return cache.darkBarR, cache.darkBarG, cache.darkBarB
-    end
-    local db = MSUF_DB
-    MSUF.UF.Config.ResolveDarkColor(db and db.general, darkBarColor)
-    return darkBarColor.r, darkBarColor.g, darkBarColor.b
-end
 function CP.SegmentCount(spec)
     local count = floor(tonumber(spec and spec.segments) or 5)
     local limit = spec and spec.token == "SWEEPING_STRIKES" and 18 or 10
@@ -85,11 +74,6 @@ function CP.PrimaryPower(spec, class)
     if class == "PRIEST" and spec and spec.token == "INSANITY" then return 13 end
     if class == "SHAMAN" and spec and spec.mode == "continuous" then return 11 end
     return SAMPLE_PRIMARY_POWER[class] or 0
-end
-local SAMPLE_POWER_TOKENS = { [0] = "MANA", [1] = "RAGE", [2] = "FOCUS", [3] = "ENERGY",
-    [6] = "RUNIC_POWER", [8] = "LUNAR_POWER", [11] = "MAELSTROM", [13] = "INSANITY", [17] = "FURY" }
-function CP.PrimaryPowerToken(powerType)
-    return SAMPLE_POWER_TOKENS[powerType]
 end
 
 function CP.SceneStatic(sample, spec, class)
