@@ -19,6 +19,26 @@ local regions = {
 }
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local CAST_SLOT_Y = -42
+local STRIP_Y, STRIP_H = 37, 23
+local MAX_SCALE = 2.5
+-- The frame, its aura strip and its cast scale as one, so their gaps hold. The strip's top edge is the farthest
+-- point from the frame's centre (the cast sits closer), so it sets the height one scale step needs.
+-- Only a new host size or another detail mode changes the fit; a repaint after a setting write skips it.
+local function Fit(self)
+    self.fitDirty = false
+    local frame = self.unit:Frame()
+    -- The portrait sits outside the frame's own width: reserve it on both sides so the centred dummy never clips.
+    local portrait = frame.MSUFPortraitHolder
+    local width = frame:GetWidth() + (portrait and portrait:IsShown() and 2 * portrait:GetWidth() or 0)
+    local fit = math.min(math.max(1, self.host:GetWidth() - 24) / width,
+        math.max(1, self.host:GetHeight() - 16) / (2 * (STRIP_Y + STRIP_H)))
+    -- A castbar part keeps the dummy at 1:1 above its cast editor.
+    local scale = math.min(self.hasDetail and 1 or MAX_SCALE, fit)
+    if self.scale ~= scale then
+        self.scale = scale
+        self.body:SetScale(scale)
+    end
+end
 local function Click(button)
     local sample = button.sample
     if sample.ui.scope ~= "all frames" or not button:IsVisible() or M.IsConfigCombatLocked() then return end
@@ -79,8 +99,8 @@ local function PaintLinks(sample, frame)
 end
 local function CreateAuras(sample)
     local strip = CreateFrame("Frame", nil, sample.body)
-    strip:SetSize(4 * 26 - 3, 23)
-    strip:SetPoint("BOTTOM", sample.body, "CENTER", 0, 37)
+    strip:SetSize(4 * 26 - 3, STRIP_H)
+    strip:SetPoint("BOTTOM", sample.body, "CENTER", 0, STRIP_Y)
     sample.auraStrip = strip
     sample.auras = {}
     for i, appearance in ipairs(appearances) do
@@ -91,25 +111,15 @@ local function CreateAuras(sample)
             bench = MSUF.MSUF_Auras3.MockAuraPainter.NewWorkbench(host) }
     end
 end
-local function ShowStaticCast(self, width)
-    local castWidth = math.min(232, width)
-    if self.castOptions.width ~= castWidth then
-        self.castOptions.width = castWidth
-        self.cast:SetOptions(self.castOptions)
-    end
-    self.cast:Show()
-end
 function Sample:Refresh()
     self.refreshPending = false
     if self.ui.scope ~= "all frames" or not self.host:IsVisible() or M.IsConfigCombatLocked() then return end
-    local width = math.max(1, self.body:GetWidth() - 24)
     if self.hasDetail and self.cast.want then self.cast:Hide() end
     self.root:Activate()
     self.unit:Show()
-    local frame = self.unit:Frame()
-    frame:SetScale(math.min(1, width / frame:GetWidth()))
-    if self.hasDetail then self.ui.castPreview:ShowPart(self.part) else ShowStaticCast(self, width) end
-    PaintLinks(self, frame)
+    if self.fitDirty then Fit(self) end
+    if self.hasDetail then self.ui.castPreview:ShowPart(self.part) else self.cast:Show() end
+    PaintLinks(self, self.unit:Frame())
 end
 -- Coalesce slider and color-picker writes until the next visible paint.
 function Sample:RequestRefresh()
@@ -127,10 +137,14 @@ function Sample:ShowPart(part)
     if wasDetail ~= detail then
         self.detail:SetShown(detail)
         self.outline:SetShown(not detail)
+        self.fitDirty = true
+        -- Only the castbar parts run the out-of-menu cast: the page preview follows each change into or out of them.
+        if wasDetail or detail then M.RequestBossPagePreviewForKey("uf_editor") end
     end
     self.host:Show()
     if not self.root:IsActive() or self.refreshPending then self:Refresh() return end
     if not self.host:IsVisible() or M.IsConfigCombatLocked() then return end
+    if self.fitDirty then Fit(self) end
     if detail then
         if self.cast.want then
             self.cast:Hide()
@@ -139,7 +153,7 @@ function Sample:ShowPart(part)
         self.ui.castPreview:ShowPart(part)
     else
         if wasDetail then
-            ShowStaticCast(self, math.max(1, self.body:GetWidth() - 24))
+            self.cast:Show()
             Link(self, "cast", "Castbar", self.cast:Frame(), 1)
         end
         Highlight(self)
@@ -151,10 +165,11 @@ function Sample:Hide()
     self.root:Deactivate()
 end
 function Sample.Attach(parent, ui)
-    local host = CreateFrame("Frame", nil, parent)
+    local host = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     host:Hide()
     host:SetAllPoints(parent)
     host:SetClipsChildren(true)
+    M.PreviewHelpers.ApplyPreviewChrome(host, "canvas", M.Theme)
     local body = CreateFrame("Frame", nil, host)
     body:SetAllPoints(host)
     local slot = CreateFrame("Frame", nil, host)
@@ -166,7 +181,7 @@ function Sample.Attach(parent, ui)
     -- A displaced timer can cross the dummy. Its grips must receive the mouse before the links underneath.
     detail:SetFrameLevel(host:GetFrameLevel() + 50)
     local sample = setmetatable({ ui = ui, host = host, body = body, detail = detail, castSlot = slot,
-        links = {}, firstLink = {} }, { __index = Sample })
+        links = {}, firstLink = {}, fitDirty = true }, { __index = Sample })
     function sample.paintPending() if sample.refreshPending then sample:Refresh() end end
     local outline = CreateFrame("Frame", nil, body, "BackdropTemplate")
     outline:EnableMouse(false)
@@ -188,12 +203,15 @@ function Sample.Attach(parent, ui)
         return self.spec
     end
     sample.castOptions = { width = 232, height = 16, y = CAST_SLOT_Y,
-        sample = { kind = "CAST", progress = 0.58, duration = 2.4, name = M.Tr("Castbar"),
+        sample = { kind = "CAST", progress = 0.58, duration = 2.4, name = M.Tr("Arcane Surge"),
             icon = "Interface\\Icons\\Spell_Frost_FrostBolt02", class = "MAGE" } }
     sample.cast = sample.root:Castbar("player", sample.castOptions)
     CreateAuras(sample)
     host:SetScript("OnHide", function() sample.root:Deactivate() end)
-    host:SetScript("OnSizeChanged", function() sample:Refresh() end)
+    host:SetScript("OnSizeChanged", function()
+        sample.fitDirty = true
+        sample:Refresh()
+    end)
     ui.sharedHost = host
     return sample
 end

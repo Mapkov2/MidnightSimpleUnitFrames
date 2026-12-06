@@ -68,6 +68,61 @@ if core.Client.SupportsUnit("boss") and core.Client.SupportsUnit("arena") then
     assert(not preview.State.bossPage and not preview.State.arenaPage, "queued family reappeared on All frames")
     Close()
 end
+-- The editor's All frames castbar parts run a fake cast on the real castbar of the unit their preview selects (boss and arena
+-- borrow their frame preview so the castbar anchors as live). It has to stop with the part, the scope, the window and combat.
+local apply = core.PublicGlobals.MSUF_ApplyCastbarPagePreviewState
+local lastUnit, castCalls
+core.ExportPublic("MSUF_ApplyCastbarPagePreviewState", function(unit)
+    lastUnit, castCalls = unit, (castCalls or 0) + 1
+    return unit
+end)
+assert(M.Open("opt_castbar")); Settle()
+local ui = M.cache.uf_editor.editorUI
+assert(M.activeKey == "uf_editor" and ui.scope == "all frames" and ui.inspectedKey == "Castbar", "opt_castbar missed the Castbar part")
+assert(lastUnit == "player", "castbar part did not acquire its preview")
+ui.castPreview.unitButton._msuf2OnValueChanged("target")
+assert(lastUnit == "target", "unit selector did not retarget the castbar preview")
+for _, family in ipairs({ "boss", "arena" }) do
+    if core.Client.SupportsUnit(family) then
+        M.SetCastbarPreviewUnit(family)
+        assert(lastUnit == family and preview.State[family .. "Page"] == true, family .. " castbar did not borrow its frame preview")
+        M.SetCastbarPreviewUnit("player")
+        assert(lastUnit == "player" and preview.State[family .. "Page"] ~= true, family .. " frame preview outlived its castbar")
+    end
+end
+M.SetCastbarPreviewUnit("player")
+assert(lastUnit == "player", "unit selector did not return to Player")
+assert(ui:SelectPart("Health")); Settle()
+assert(lastUnit == nil, "a part without castbar rows kept the castbar preview")
+assert(ui:SelectPart("Channel ticks")); Settle()
+assert(lastUnit == "player", "another castbar part did not restart the castbar preview")
+-- The sample's own links select without the list, and the cast link opens the Castbar part.
+ui.sharedSample.links.hpBar:Click("LeftButton")
+assert(ui.inspectedKey == "Health" and lastUnit == nil, "sample click on the frame kept the castbar preview")
+ui.sharedSample.links.cast:Click("LeftButton")
+assert(ui.inspectedKey == "Castbar" and lastUnit == "player", "sample click on the cast did not start the castbar preview")
+ui:SetScope("player"); Settle()
+assert(lastUnit == nil, "another scope kept the castbar preview")
+ui:SetScope("all frames"); Settle()
+assert(ui.inspectedKey == "Castbar" and lastUnit == "player", "back on All frames the castbar preview did not return")
+-- A scope change must not start it from the part the previous scope had open (the unit scope has a Castbar part too).
+assert(ui:SelectPart("Health")); Settle()
+ui:SetScope("player"); assert(ui:SelectPart("Castbar")); Settle()
+castCalls = 0
+ui:SetScope("all frames"); Settle()
+assert(ui.inspectedKey == "Health" and lastUnit == nil and castCalls == 0, "the unit scope's Castbar part started the castbar preview")
+assert(ui:SelectPart("Castbar")); Settle()
+assert(lastUnit == "player")
+castCalls = 0
+Close()
+assert(castCalls == 1 and lastUnit == nil, "closing leaked/repeated the castbar preview")
+assert(M.Open("opt_castbar")); Settle()
+assert(lastUnit == "player", "reopening did not restart the castbar preview")
+mw.world:EnterCombat(); Settle()
+assert(not mw.win:IsShown() and lastUnit == nil, "combat close leaked the castbar preview")
+mw.world:LeaveCombat(); Settle()
+assert(lastUnit == nil, "castbar preview reactivated after combat")
+core.ExportPublic("MSUF_ApplyCastbarPagePreviewState", apply)
 -- Like the client, Show() on a hidden frame under a visible parent runs its OnShow:
 -- a dropdown field paints once, and its bar sample builds from the lane's OnShow.
 local Methods = mw.world.widgets.Methods

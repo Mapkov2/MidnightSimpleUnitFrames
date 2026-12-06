@@ -106,6 +106,8 @@ function M.SetCastbarPreviewUnit(unit)
             else preview:ShowPart(preview.part) end
         end
     end
+    -- The unit also retargets the out-of-menu castbar preview, as the 7.0 page's unit segment did.
+    if M.activeKey == "uf_editor" then M.RequestBossPagePreviewForKey("uf_editor") end
     return true, unit
 end
 function M.SetCastbarPreviewType(kind, progress)

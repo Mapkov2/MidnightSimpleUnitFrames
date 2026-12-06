@@ -301,6 +301,17 @@ end
 local pane = assert(ui.priorityTools)
 World.FireVisibilityScripts(pane)
 assert(pane:IsVisible() and pane.binding:IsVisible() and pane.pins.rows[1].name:GetText() == "Alpha-Realm")
+-- The panel's hints stay within 80 characters.
+local function Longest(frame)
+    local longest = 0
+    for _, region in ipairs({ frame:GetRegions() }) do
+        local text = region.GetText and region:GetText()
+        if type(text) == "string" and #text > longest then longest = #text end
+    end
+    for _, child in ipairs({ frame:GetChildren() }) do longest = math.max(longest, Longest(child)) end
+    return longest
+end
+assert(Longest(pane) <= 80, "a Priority panel hint outgrew 80 characters: " .. Longest(pane))
 Click(pane.pins.rows[1].down)
 w:RunTimers()
 assert(pins[1].name == "Bravo-Realm" and pane.pins.rows[1].name:GetText() == "Bravo-Realm")

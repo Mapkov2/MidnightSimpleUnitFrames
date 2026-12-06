@@ -2857,7 +2857,8 @@
       "phase": "menu",
       "clients": [
         "Mainline",
-        "Vanilla"
+        "Vanilla",
+        "Forever"
       ]
     },
     {

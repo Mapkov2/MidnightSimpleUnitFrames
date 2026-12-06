@@ -32,6 +32,36 @@ assert(H.Literal(db.auras3) == originalAuras, "opening shared dummy materialized
 assert(sample.host:IsVisible() and sample.root:IsActive())
 local spec = assert(sample.unit:Frame().MSUFSpec)
 assert(spec.enabled and spec.width == 232 and spec.fontSize ~= db.player.fontSize, "sample used a Player override")
+-- The dummy, its aura strip and its cast scale as one to fill the preview column (cap 2.5) and sit on the scene background.
+-- The offline frame keeps the default size of a SetAllPoints host: size the host the way the layout sizes the column.
+local function Fill(width, height)
+    sample.host:SetSize(width, height)
+    World.FireScript(sample.host, "OnSizeChanged", width, height)
+end
+-- The attached portrait sits outside the frame's own width; the centred dummy reserves it on both sides.
+local frame0 = sample.unit:Frame()
+local across = frame0:GetWidth() + 2 * frame0.MSUFPortraitHolder:GetWidth()
+assert(across > 232, "the sample shows no portrait to reserve room for")
+local function Fits(label)
+    local frame = sample.unit:Frame()
+    assert(across * sample.scale <= sample.host:GetWidth() - 24 + 1e-6
+        and 120 * sample.scale <= sample.host:GetHeight() - 16 + 1e-6, label .. ": the whole sample must stay visible")
+    assert(sample.body:GetScale() == sample.scale and frame:GetScale() == 1, label .. ": frame, auras and cast scale as one")
+end
+Fill(900, 540); Fits("wide")
+assert(sample.scale == 2.5, "the dummy stayed small in a wide column")
+Fill(300, 540); Fits("narrow")
+assert(sample.scale == (300 - 24) / across, "the dummy did not fill a narrow column")
+Fill(900, 150); Fits("short")
+assert(sample.scale == (150 - 16) / 120, "the dummy did not fill a short column")
+Fill(900, 540)
+assert(sample.host._msuf2PreviewCanvasImage and sample.host._msuf2PreviewCanvasGradient, "the dummy sits on no scene background")
+local background = M.PreviewHelpers.GetPreviewBackground()
+M.PreviewHelpers.SetPreviewBackground("dark_stone")
+assert(sample.host._msuf2PreviewCanvasImage:IsShown(), "the dummy ignored the chosen scene")
+M.PreviewHelpers.SetPreviewBackground("studio")
+assert(not sample.host._msuf2PreviewCanvasImage:IsShown(), "the dummy kept a scene after the studio background")
+M.PreviewHelpers.SetPreviewBackground(background)
 local paints, compile = 0, sample.unit.Compile
 function sample.unit:Compile()
     paints = paints + 1
@@ -68,6 +98,7 @@ for _, link in ipairs({
     end
 end
 local preview = assert(ui.castPreview)
+assert(sample.scale == 1 and sample.body:GetScale() == 1, "a castbar part must keep the dummy 1:1 above its cast editor")
 World.FireVisibilityScripts(preview.editorHost)
 local dummy = assert(sample.unit:Frame())
 assert(preview.editorHost:IsVisible() and Visible(preview.frame) and sample.root:IsActive() and Visible(dummy))
@@ -163,6 +194,7 @@ end
 sample.links.targetPowerBar:Click("LeftButton")
 assert(ui.inspectedKey == "Power" and sample.cast:IsActive() and Visible(sample.cast:Frame()),
     "clicking the shared UnitFrame while editing a timer failed to return to its settings")
+assert(sample.scale == 2.5, "leaving the castbar parts did not scale the dummy up again")
 assert(not preview.box:GetScript("OnUpdate") and not preview.root:IsActive(), "hidden detail retained its driver")
 local _, selected = sample.outline:GetPoint(1)
 assert(selected == sample.links.targetPowerBar, "list selection did not highlight sample power")
@@ -194,8 +226,11 @@ assert(switched and sample.unit:Frame().MSUFSpec.health.barGloss.enabled == enab
 db.general.fontSize = 21
 sample:Refresh()
 assert(sample.unit:Frame().MSUFSpec.fontSize == 21 and db.player.fontSize == 39, "shared font edit did not reach sample")
+local sampleCast = sample.cast:Frame().castText:GetText()
 ui:SetScope("target")
 assert(not sample.host:IsVisible() and not sample.root:IsActive(), "hidden sample retained its scene")
+assert(ui.unitBox._castScene and sampleCast == ui.unitBox._castScene:Frame().castText:GetText(),
+    "the dummy's cast does not carry the unit preview's sample name")
 if client == "Mainline" then
     assert(ui:SetScope("all frames") and ui:SelectPart("GCD bar"))
     local function General() return mw.env.MSUF_DB.general end

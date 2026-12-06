@@ -191,7 +191,7 @@ local function BuildBindingCapture(ctx, parent, x, y, width, compact)
     RegisterAction(button, ctx, "binding.capture", "Priority Frames hotkey", nil, "keyBinding")
 
     TextRow(ctx, parent, "menu2.gf_priority.bindingcapture.hint",
-        "Hover an MSUF Party, Raid, or Priority frame and press this key to pin or unpin that player.",
+        "Hover an MSUF group frame and press this key to pin or unpin that player.",
         compact and x or x + min(250, width) + 14, compact and y - 57 or y - 22,
         compact and width or max(180, width - min(250, width) - 14), T.colors.muted, true)
 
@@ -416,7 +416,7 @@ local function BuildPinsCard(ctx, who, whoW, compact)
     RegisterAction(prevPage, ctx, "pins.page.previous", "Previous pinned players")
     RegisterAction(nextPage, ctx, "pins.page.next", "Next pinned players")
     local emptyPins = TextRow(ctx, pinsCard, "menu2.gf_priority.prioritypage.emptyPins",
-        "No manual pins yet. While grouped, hover an MSUF Party, Raid, or Priority frame, then press your hotkey.", 18, -104,
+        "No manual pins yet. In a group, hover an MSUF group frame and press the hotkey.", 18, -104,
         pinsCardW - 36, T.colors.muted, true)
     local pinRows = {}
     for i = 1, PIN_ROWS_PER_PAGE do pinRows[i] = BuildPinRow(ctx, pinsCard, pinsCardW, i, compact) end
