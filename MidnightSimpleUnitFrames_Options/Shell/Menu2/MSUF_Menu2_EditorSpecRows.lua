@@ -161,11 +161,18 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     local own = decl.reason ~= true and decl.reason or nil
     local frameSpeaks = not (decl.alwaysOn or decl.silent)
     local reason
-    if own or frameSpeaks then
+    if own or frameSpeaks or decl.enabled then
         -- A hover asks outside the row's scope: the page's own reason reads its scope state inside decl.invoke.
         reason = function(control)
             if frameSpeaks and not Specs.FrameOn(unit) then return Specs.FrameReason(unit) end
-            return own and Specs.Run(decl, own, control)
+            if own then
+                -- The switch the reason names rides along (W.TurnOnReason).
+                local text, label, off = Specs.Run(decl, own, control)
+                if text then return text, label, off end
+            end
+            -- A row only the part's Own look greys says so itself: the part switch has nothing to add.
+            if setting.ownerFlag and not M.UnitEditorOverrides.CanEdit(scope, setting) then return end
+            return Rows.PartSwitchReason(ui, scope, setting)
         end
     end
     if reason and widget then W.SetControlDisabledReason(widget, reason) end

@@ -191,8 +191,9 @@ end)
 Specs.AddRow("unit.power.powerbarborderthickness", function(env)
     local UP, ctx, unit = M.UnitPage, env.ctx, env.unit
     local Border = UP.PowerBorder
-    return { kind = "slider", reason = PowerReason(unit),
-        enabled = function() return PowerOn(unit) and not ClassManaged(unit) and Border.Enabled(unit) end,
+    local function BorderOn() return Border.Enabled(unit) end
+    return { kind = "slider", reason = W.ReasonChain(PowerReason(unit), W.TurnOnReason("Power bar border", BorderOn)),
+        enabled = function() return PowerOn(unit) and not ClassManaged(unit) and BorderOn() end,
         row = { "slider", "borderSize", 1, { "Border thickness", 0, unit == "player" and 8 or 6, 1, env.width },
             get = function() return Border.Thickness(unit) end,
             companionWrites = { "bars.detachedPowerBarOutline", unit .. ".powerBarBorderEnabled" },

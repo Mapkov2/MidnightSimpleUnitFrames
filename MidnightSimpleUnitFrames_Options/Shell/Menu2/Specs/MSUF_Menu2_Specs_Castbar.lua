@@ -364,10 +364,10 @@ end)
 -- The castbar swatches of that page. The declaration is what the page leaves on its swatch (a text-color detail carries no
 -- label key), and state() names the provider the picker captures and restores (the row's undo state, which the part's colors
 -- palette reads through the spec). Each swatch gates as the page's refresh does.
-local function CastColor(id, label, path, get, set, state, enabled, detail)
+local function CastColor(id, label, path, get, set, state, enabled, detail, reason)
     Specs.AddRow(COLORS .. id, function()
         local meta = M.AdvancedColorsParts.Meta(path)
-        return { kind = "color", enabled = enabled, state = state, row = { "color", meta.controlId, nil, { label } },
+        return { kind = "color", enabled = enabled, reason = reason, state = state, row = { "color", meta.controlId, nil, { label } },
             spec = function()
                 return { id = meta.controlId, kind = "color", labelKey = not detail and label or nil, settingPath = meta.settingKey,
                     scope = "colors", applyDomain = "castbar", meta = meta, get = get, set = set,
@@ -380,14 +380,15 @@ CastColor("castbar.player.override.custom.color", "Custom color", "castbar.playe
     function(r, g, b)
         local C = M.AdvancedColorsParts
         if not C.ApiSetRGB("SetPlayerCastbarOverrideColor", r, g, b) then C.ApplyCastbarColors() end
-    end, Specs.ContextState("cast.player_override"), function() return not not PlayerOverrideOn() and PlayerOverrideMode() == "CUSTOM" end)
+    end, Specs.ContextState("cast.player_override"), function() return not not PlayerOverrideOn() and PlayerOverrideMode() == "CUSTOM" end,
+    nil, M.Widgets.TurnOnReason("Player override", PlayerOverrideOn))
 CastColor("castbar.focus.override.custom.color", "Focus interruptible cast color", "castbar.focus_override.custom_color",
     function() return M.AdvancedColorsParts.TableRGB(M.AdvancedColorsParts.G(), "focusCastbarOverrideColor", 0.58, 0.52, 1) end,
     function(r, g, b)
         local C = M.AdvancedColorsParts
         C.SetTableRGB(C.G(), "focusCastbarOverrideColor", r, g, b)
         C.ApplyCastbarColors()
-    end, Specs.ContextState("cast.focus_override"), FocusOverrideSaved)
+    end, Specs.ContextState("cast.focus_override"), FocusOverrideSaved, nil, M.Widgets.TurnOnReason("Focus override", FocusOverrideSaved))
 CastColor("api.set.castbar.target.name.color", "Cast Target Name Color", "api.SetCastbarTargetNameColor",
     function() return M.AdvancedColorsParts.ApiRGB("GetCastbarTargetNameColor", 1, 1, 1) end,
     function(r, g, b, a)
@@ -497,6 +498,7 @@ Specs.AddRow("unit.castbar.portrait_cast_icon", function(env)
         scope = unit, setting = unit .. ".portraitCastSpellIcon",
         meta = UP.ReviewedMeta(env.ctx, "castbar.portrait_cast_icon", "setting", "duplicate",
             "Second surface for the Portrait section cast-icon toggle; that control owns the Search target for portraitCastSpellIcon.") }
-    return { kind = "toggle", dependents = true, enabled = function() return UP.NormalizePortrait(unit) ~= "OFF" end, row = row,
+    local function PortraitOn() return UP.NormalizePortrait(unit) ~= "OFF" end
+    return { kind = "toggle", dependents = true, enabled = PortraitOn, reason = M.Widgets.TurnOnReason("Portrait", PortraitOn), row = row,
         spec = function(ctx) return M.ControlSchema.UnitSpec(ctx, row, "toggle") end }
 end)

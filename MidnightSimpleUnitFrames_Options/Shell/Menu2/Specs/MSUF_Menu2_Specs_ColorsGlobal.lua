@@ -1,6 +1,6 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local Specs, Schema = M.EditorSpecs, M.ControlSchema
+local Specs, Schema, W = M.EditorSpecs, M.ControlSchema, M.Widgets
 local min, max = math.min, math.max
 
 -- The All frames color rows (7.0 page opt_colors, plus its fonts and arena rows) as editor specs.
@@ -58,7 +58,7 @@ Specs.Late(function()
         local function Resolve()
             local meta = more.meta and more.meta() or C.Meta(path, nil, more.exact)
             local reference = CAST_STATES[path]
-            return { kind = "color", enabled = more.enabled, dependents = more.dependents,
+            return { kind = "color", enabled = more.enabled, reason = more.reason, dependents = more.dependents,
                 state = more.state or reference and Specs.ContextState(reference) or nil, row = { "color", meta.controlId, nil, { label } },
                 spec = function()
                     return { id = meta.controlId, kind = "color", labelKey = (not more.scope or more.labeled) and label or nil,
@@ -82,7 +82,8 @@ Specs.Late(function()
         { "Heal-Absorb / Negative Heal", "GetHealAbsorbOverlayColor", "SetHealAbsorbOverlayColor", 0.7, 0, 0 },
         { "Power Bar Background Color", "GetPowerBarBackgroundColor", "SetPowerBarBackgroundColor", 0, 0, 0 },
         { "Aggro Border Color", "GetAggroBorderColor", "SetAggroBorderColor", 1, 0.5, 0 },
-    }, "unitColors", C.ApplyColors, { SetPowerBarBackgroundColor = { enabled = function() return not PowerBgMatch() end } })
+    }, "unitColors", C.ApplyColors, { SetPowerBarBackgroundColor = { enabled = function() return not PowerBgMatch() end,
+        reason = W.TurnOffReason("Power background matches HP", function() return not PowerBgMatch() end) } })
     ApiSwatches({ { "Global font color", "GetGlobalFontColor", "SetGlobalFontColor", 1, 1, 1 } }, "fontColors", C.ApplyColors)
     ApiSwatches({
         { "Interruptible cast color", "GetInterruptibleCastColor", "SetInterruptibleCastColor", 0, 0.9, 0.8 },
@@ -402,6 +403,9 @@ Specs.Late(function()
     local KINDS = { color = "color", dropdown = "dropdown", slider = "slider", switch = "toggle", flowToggle = "toggle" }
     local GATES = { health = CP.GroupHealthColorEditable, deadBg = CP.GroupDeadBgOn, deadBgA = CP.GroupDeadBgOn,
         deadBgOffline = CP.GroupDeadBgOn }
+    -- The dead / offline rows name their switch; the health color waits for a bar mode, a value, not a switch.
+    local DEAD_BG = W.TurnOnReason("Dead / Offline Background", CP.GroupDeadBgOn)
+    local REASONS = { deadBg = DEAD_BG, deadBgA = DEAD_BG, deadBgOffline = DEAD_BG }
     -- The modes and the dead / offline switch gate the rows below them; the editor repaints them after the write.
     local DEPENDENTS = { gfBarMode = true, deadBgEnabled = true }
     for _, list in pairs(CP.GroupColorRows(nil, 720)) do
@@ -411,7 +415,7 @@ Specs.Late(function()
             Specs.AddRow(id, function(env)
                 local spec, get = CP.GroupRowSpec(row, kind)
                 local decl = { kind = kind, row = row, values = kind == "dropdown" and row[4][2] or nil, enabled = GATES[key],
-                    dependents = DEPENDENTS[key], invoke = M.UnitEditorRows.ScopedInvoker("editorGroupColorScope", env.unit),
+                    reason = REASONS[key], dependents = DEPENDENTS[key], invoke = M.UnitEditorRows.ScopedInvoker("editorGroupColorScope", env.unit),
                     spec = function() return spec end }
                 if kind == "slider" then
                     -- The page names the slider by its live percent: its row carries an empty caption and the label apart.

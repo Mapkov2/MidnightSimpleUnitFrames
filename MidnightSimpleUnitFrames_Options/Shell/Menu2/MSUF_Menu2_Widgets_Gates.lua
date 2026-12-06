@@ -257,9 +257,10 @@ function W.SetGateDisabledReason(gateKey, reason)
     if reason == "" then reason = nil end
     reasons[tostring(gateKey)] = reason
 end
+-- The reason text, then the switch it names when the reason is a TurnOn/TurnOffReason: its untranslated label, true for off.
 function W.DisabledReasonText(control)
     if not control or control._msuf2AppliedEnabled ~= false then return nil end
-    local reason
+    local reason, label, off
     if HasDisableGate(control) then
         local reasons = W._msuf2GateReasons
         if not reasons then return nil end
@@ -272,9 +273,9 @@ function W.DisabledReasonText(control)
     else
         reason = control._msuf2DisabledReason
     end
-    if type(reason) == "function" then reason = reason(control) end
+    if type(reason) == "function" then reason, label, off = reason(control) end
     if type(reason) ~= "string" or reason == "" then return nil end
-    return reason
+    return reason, label, off
 end
 function W.ShowDisabledReason(self)
     -- A page tooltip on this frame appends the reason itself (M.AddTooltip).
@@ -299,27 +300,30 @@ function W.HideDisabledReason(self)
 end
 --- Standard wording for a dependent control: 'Turn on "<label>" to change
 --- this.' `isOn` (optional) returns true while the toggle is on; then the
---- reason does not apply and the caller's other gates speak instead.
+--- reason does not apply and the caller's other gates speak instead. Besides the text the reason returns the switch it names
+--- (the untranslated label, and true when it must be turned off), so a caller never parses the wording.
 function W.TurnOnReason(label, isOn)
     return function()
         if isOn and isOn() then return nil end
-        return M.Format("Turn on \"%s\" to change this.", Tr(label or ""))
+        return M.Format("Turn on \"%s\" to change this.", Tr(label or "")), label
     end
 end
 function W.TurnOffReason(label, isOff)
     return function()
         if isOff and isOff() then return nil end
-        return M.Format("Turn off \"%s\" to change this.", Tr(label or ""))
+        return M.Format("Turn off \"%s\" to change this.", Tr(label or "")), label, true
     end
 end
--- The first of several reason functions that has something to say; a nil entry is skipped.
+-- The first of several reason functions that has something to say (its switch included); a nil entry is skipped.
 function W.ReasonChain(...)
     local reasons, count = { ... }, select("#", ...)
     return function(control)
         for i = 1, count do
             local reason = reasons[i]
-            local text = reason and reason(control)
-            if text then return text end
+            if reason then
+                local text, label, off = reason(control)
+                if text then return text, label, off end
+            end
         end
     end
 end

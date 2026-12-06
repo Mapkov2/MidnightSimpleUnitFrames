@@ -573,15 +573,16 @@ for control, info in pairs(INLINE_ROWS) do
     local name, kind = info[1], info[2]
     Specs.AddRow("unit.inline_text." .. control, function(env)
         local UP = M.UnitPage
-        local row = UP.InlineTextRows(env.ctx, env.unit, env.width)[name]
+        local rows = UP.InlineTextRows(env.ctx, env.unit, env.width)
+        local row = rows[name]
         local decl = { kind = kind, row = row, beforeBind = row.beforeBind, dependents = name == "show" or name == "separator" or nil,
             values = kind == "dropdown" and row[4][2] or nil }
-        if name == "color" or name == "separator" then
-            decl.enabled = function() return (UP.InlineTextState()) end
-        elseif name == "custom" then
-            decl.enabled = function()
-                local on, custom = UP.InlineTextState()
-                return on and custom
+        if name ~= "show" then
+            local function InlineOn() return (UP.InlineTextState()) end
+            decl.reason = M.Widgets.TurnOnReason(rows.show[4][1], InlineOn)
+            decl.enabled = name ~= "custom" and InlineOn or function()
+                local _, custom = UP.InlineTextState()
+                return InlineOn() and custom
             end
         end
         return decl
@@ -786,9 +787,11 @@ for _, def in ipairs({
         elseif path == "layer" then args[2], args[3], args[4] = 0, 30, 1
         elseif path == "offset_x" or path == "offset_y" then args[2], args[3], args[4] = -limits.offset, limits.offset, 1
         elseif kind == "dropdown" then args[2] = TRINKET_SIDES end
+        local function TrinketOn() return Specs.Flagged(UP.GetConf(unit), "showTrinket", true) end
+        local waits = kind ~= "toggle"
         return { kind = kind, switch = kind == "toggle" or nil, dependents = kind == "toggle" or nil,
             values = kind == "dropdown" and TRINKET_SIDES or nil,
-            enabled = kind ~= "toggle" and function() return Specs.Flagged(UP.GetConf(unit), "showTrinket", true) end or nil,
+            enabled = waits and TrinketOn or nil, reason = waits and M.Widgets.TurnOnReason("Show PvP trinket", TrinketOn) or nil,
             row = { kind, key, fallback, args,
                 get = function()
                     if kind == "toggle" then return UP.ReadBool(unit, key, fallback) end

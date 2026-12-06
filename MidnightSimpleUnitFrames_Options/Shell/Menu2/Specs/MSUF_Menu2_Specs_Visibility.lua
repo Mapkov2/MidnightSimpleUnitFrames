@@ -41,6 +41,8 @@ local function RangeRow(ctx, unit, path, key, kind, args, domain, reason)
     return row
 end
 local function RangeOn(unit) return M.UnitPage.ReadBool(unit, "rangeFadeEnabled", Schema.Default(unit, "rangeFadeEnabled")) end
+-- The rows below the switch wait for it and name it.
+local function RangeReason(unit) return M.Widgets.TurnOnReason("Enable Range Fade", function() return RangeOn(unit) end) end
 
 Specs.AddRow("unit.range_fade.enabled", function(env)
     local UP = M.UnitPage
@@ -53,7 +55,7 @@ Specs.AddRow("unit.range_fade.alpha", function(env)
     local row = RangeRow(env.ctx, env.unit, "range_fade.alpha", "rangeFadeAlpha", "slider", { "", 0, 1, 0.05, env.width }, "range", "MSUF2_RANGE_FADE_ALPHA")
     row.meta.label = "Out of range"
     row.get = function() return UP.ReadNumber(env.unit, row[2], row[3]) end
-    return { kind = "slider", row = row, beforeBind = M.UsePercentInput, enabled = RangeOn }
+    return { kind = "slider", row = row, beforeBind = M.UsePercentInput, enabled = RangeOn, reason = RangeReason(env.unit) }
 end)
 Specs.AddRow("unit.range_fade.layer_mode", function(env)
     local UP = M.UnitPage
@@ -62,7 +64,7 @@ Specs.AddRow("unit.range_fade.layer_mode", function(env)
     row.get = function() return UP.GetConf(env.unit).rangeFadeLayerMode == "health" and "health" or row[3] end
     row.customSetReason = "Executes the existing composite command, conversion or selection-dependent policy."
     row.write.convert = function(value) return value == "health" and "health" or row[3] end
-    return { kind = "segment", row = row, enabled = RangeOn }
+    return { kind = "segment", row = row, enabled = RangeOn, reason = RangeReason(env.unit) }
 end)
 -- Boss only: how often its range is checked. The row, the value display and the hover text are the page's own
 -- (UnitPage.BossUpdateRate); the row keeps the bound slider, which holds the performance warning back while a drag is on.
@@ -70,5 +72,6 @@ Specs.AddRow("unit.range_fade.update_rate", function(env)
     local rate = M.UnitPage.BossUpdateRate
     local row = rate.Row(env.ctx, env.unit, env.width)
     row.tip = rate.Tip
-    return { kind = "slider", row = row, enabled = RangeOn, beforeBind = function(control) rate.Style(control, env.unit) end }
+    return { kind = "slider", row = row, enabled = RangeOn, reason = RangeReason(env.unit),
+        beforeBind = function(control) rate.Style(control, env.unit) end }
 end)

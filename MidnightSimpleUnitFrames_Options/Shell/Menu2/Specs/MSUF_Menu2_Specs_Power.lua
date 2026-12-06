@@ -67,8 +67,8 @@ local GATES = {
     show = function(unit) return not Managed(unit) end,
 }
 
--- The hover reasons of the page's gate groups: the Show switch, then the detach switch. A lock by Class Resources
--- silences both, because the section notice already explains it.
+-- The hover reasons of the page's gate groups: the Show switch, then the detach switch (on for the detached rows, off for the
+-- attached ones). A lock by Class Resources silences all of them, because the section notice already explains it.
 local reasonsByUnit = {}
 local function PowerReasons(unit)
     local reasons = reasonsByUnit[unit]
@@ -76,7 +76,8 @@ local function PowerReasons(unit)
     local W = M.Widgets
     local show = W.TurnOnReason("Show power bar", function() return PowerOn(unit) or Managed(unit) end)
     local detach = W.TurnOnReason("Detach from frame", function() return DetachedOn(unit) or Managed(unit) end)
-    reasons = { power = show, detached = W.ReasonChain(show, detach) }
+    local attach = W.TurnOffReason("Detach from frame", function() return not DetachedOn(unit) or Managed(unit) end)
+    reasons = { power = show, detached = W.ReasonChain(show, detach), attached = W.ReasonChain(show, attach) }
     reasonsByUnit[unit] = reasons
     return reasons
 end
@@ -98,12 +99,12 @@ end
 -- Order = the page's order.
 local ROWS = {
     { id = "powerBarHeight", kind = "slider", default = 3, args = { "Power bar height", 1, 20, 1, 300 }, reason = "MSUF2_POWER_HEIGHT",
-        gate = "attached", needs = "power", read = function(unit)
+        gate = "attached", needs = "attached", read = function(unit)
             local conf = M.UnitPage.GetConf(unit)
             return tonumber(conf.powerBarHeight) or tonumber(M.UnitPage.GetBars().powerBarHeight) or 3
         end },
     { id = "embedPowerBarIntoHealth", kind = "toggle", default = false, args = { "Embed into health" }, reason = "MSUF2_POWER_EMBED",
-        gate = "attached", needs = "power", read = function(unit)
+        gate = "attached", needs = "attached", read = function(unit)
             local conf = M.UnitPage.GetConf(unit)
             if conf.embedPowerBarIntoHealth ~= nil then return conf.embedPowerBarIntoHealth == true end
             return M.UnitPage.GetBars().embedPowerBarIntoHealth == true
@@ -436,8 +437,9 @@ local function Gates(A)
     return gate
 end
 
--- The hover reasons the page gives its control groups (RefreshControlState, RefreshAlternativeManaText).
-local function Reasons(A)
+-- The hover reasons the page gives its control groups (RefreshControlState, RefreshAlternativeManaText), and the detached power
+-- switch for the rows below it (the page gives those none).
+local function Reasons(A, gate)
     local W = M.Widgets
     local function Flag(key, default) return function() return A.BoolValue(A.Bars(), key, default) end end
     local cp = W.TurnOnReason("Class Resource", Flag("showClassPower", true))
@@ -445,7 +447,8 @@ local function Reasons(A)
     local alt = W.TurnOnReason("Show mana bar (dual resource)", Flag("showAltMana", false))
     local text = W.TurnOnReason("Show power text", Flag("altManaTextEnabled", false))
     return { cp = cp, alt = alt, hp = W.TurnOnReason("Extra Health Bar", Flag("playerHPBarEnabled", false)),
-        altText = W.ReasonChain(alt, text), sync = W.ReasonChain(cp, ooc) }
+        altText = W.ReasonChain(alt, text), sync = W.ReasonChain(cp, ooc),
+        dpb = W.TurnOnReason("Detached player power", gate.dpb), anyDetached = W.TurnOnReason("Detached player power", gate.anyDetached) }
 end
 
 -- A row of the page's tables: its meta, the policy accessors (Page.RowAccessors) and its help text as the tip. RowAccessors
@@ -532,7 +535,8 @@ end
 
 local function Kit()
     local A = M.ClassPowerPageParts
-    local K = { A = A, gate = Gates(A), reason = Reasons(A) }
+    local gate = Gates(A)
+    local K = { A = A, gate = gate, reason = Reasons(A, gate) }
     Helpers(K)
     return K
 end
@@ -729,12 +733,12 @@ local function RegisterDetachedPower(K)
             .. "Resources stack; Sync only follows the stack width. In Automatic mode, Augmentation Evoker uses this bar for Ebon "
             .. "Might; an explicit Mana selection keeps it as Mana.") }, true)
     K.Switch("detached_power.layout.smooth_fill", "Smooth fill", "powerSmoothFill", { source = "player",
-        apply = A.ApplyDetachedPlayerPowerSmoothing, gate = "dpb" })
+        apply = A.ApplyDetachedPlayerPowerSmoothing, gate = "dpb", needs = "dpb" })
     K.Controls("detached_power.layout", "bars", A.ApplyDetachedPowerWidthMode, {
         { "dropdown", "mode", "manual", { "Width mode", VT("manual", "Manual", "cooldown", "Essential Cooldowns", "utility",
             "Utility Cooldowns", "tracked_buffs", "Tracked Buffs") }, field = "detachedPowerBarWidthMode", policy = "nilDefaultDropdown",
             gate = "anyDetached", dependents = true },
-    })
+    }, "anyDetached")
     K.Controls("detached_power.layout", "player", A.ApplyDetachedPowerBar, {
         { "flowToggle", "anchor", false, { "Anchor to Class Resource" }, field = "detachedPowerBarAnchorToClassPower", gate = "dpb",
             tip = Tip("Anchor To Class Resource", "Keeps detached Player power attached to the Class Resource bar. Player power "
@@ -754,7 +758,7 @@ local function RegisterDetachedPower(K)
         { "slider", "layer", 6, { "Player Power layer", 0, 30, 1 }, field = "detachedPowerBarFrameLevelOffset", gate = "dpb",
             tip = Tip("Player Power Layer", "Orders only the normal Player Power bar. It does not control Class Resource pips or "
                 .. "their text.") },
-    })
+    }, "dpb")
     K.Add("layout.independent_powerbar_shape", function()
         local function Normalize(value) return A.NormalizeDetachedPowerShape(value) end
         return { "dropdown", "cpPowerShape", nil, { "Powerbar shape (independent)", VT("BAR", "Bar", "ROUND", "Round", "CRYSTAL",
@@ -770,12 +774,12 @@ local function RegisterDetachedPower(K)
             end,
             tip = Tip("Independent Powerbar Shape", "Changes only the detached Player Powerbar. Class Resource shape on the left "
                 .. "changes only Class Resources.") }
-    end, { gate = "dpb", dependents = true })
+    end, { gate = "dpb", needs = "dpb", dependents = true })
     K.Controls("detached_power.textures", "bars", A.ApplyDetachedPowerBar, {
         { "slider", "outline", 1, { "Power bar outline", 0, 8, 1 }, field = "detachedPowerBarOutline", policy = "playerPowerOutline",
             apply = A.ApplyDetachedPowerBarOutline, gate = "dpb", tip = Tip("Power Bar Outline", "Edge strength of every detached "
                 .. "Player power shape, including Bar, Round, Crystal and Orb. 0 disables only that edge.") },
-    })
+    }, "dpb")
     K.Controls("detached_power.text", "player", A.ApplyDetachedPowerText, {
         { "flowToggle", "onBar", false, { "Power text on bar" }, field = "detachedPowerBarTextOnBar", policy = "detachedTextOnBar",
             gate = "dpb", tip = Tip("Power Text On Bar", "Places Player power text on the detached power bar. When off, the same "
@@ -799,12 +803,13 @@ local function RegisterDetachedPower(K)
         { "slider", "layer", 2, { "Player Power text layer", 0, 30, 1 }, field = "powerTextLayer", gate = "dpbText",
             tip = Tip("Player Power Text Layer", "Orders only the normal Player Power text. The visible Essence count and Ebon "
                 .. "Might time belong to Class Resource text.") },
-    })
+    }, "dpb")
     for _, slot in ipairs(SLOTS) do
         K.HideToggle("detached_power.text.powerText" .. slot .. "HidePercentSymbol", "Hide " .. slot:lower() .. " % sign",
-            "powerText" .. slot .. "HidePercentSymbol", { source = "player", apply = A.ApplyDetachedPowerText, gate = "powerHide" .. slot })
+            "powerText" .. slot .. "HidePercentSymbol", { source = "player", apply = A.ApplyDetachedPowerText, gate = "powerHide" .. slot,
+                needs = "dpb" })
     end
-    K.Add("detached_power.text.outline", function() return PlayerOutlineRow(A) end, { gate = "dpbText" })
+    K.Add("detached_power.text.outline", function() return PlayerOutlineRow(A) end, { gate = "dpbText", needs = "dpb" })
     for index, axis in ipairs({ "X", "Y" }) do
         K.Add("detached_power.text.slot_offset." .. axis:lower(), function()
             local function Key()
@@ -817,9 +822,9 @@ local function RegisterDetachedPower(K)
                 customSetReason = "Resolves the currently selected record or text slot at input time.",
                 companionWrites = { "player.hpPowerTextOverride" },
                 set = function(value) A.SetPlayerTextValue(Key(), value, A.ApplyDetachedPowerText) end }
-        end, { gate = "dpbText" })
+        end, { gate = "dpbText", needs = "dpb" })
     end
-    K.AutoHide("detached_power.visibility", "playerPower", { apply = A.ApplyDetachedPowerBar, gate = "dpb",
+    K.AutoHide("detached_power.visibility", "playerPower", { apply = A.ApplyDetachedPowerBar, gate = "dpb", needs = "dpb",
         independentTip = Tip("Independent of Player Frame visibility", INDEPENDENT_TIP) })
 end
 

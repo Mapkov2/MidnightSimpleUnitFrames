@@ -72,6 +72,18 @@ function Rows.CanWrite(setting, scope)
     end
     return setting.ownerFlag and function() return M.UnitEditorOverrides and M.UnitEditorOverrides.CanEdit(scope, setting) end
 end
+-- A row no page reason speaks for waits for its part's own switch (the list checkbox) while that switch is off.
+local partSwitchReasons = setmetatable({}, { __mode = "k" })
+function Rows.PartSwitchReason(ui, scope, setting)
+    local switch = ui.partByKey[ui.inspectedKey].presence
+    if not switch or switch == setting or Rows.ReadPresence(switch, scope) ~= false then return end
+    local reason = partSwitchReasons[switch]
+    if not reason then
+        reason = W.TurnOnReason(switch.label)
+        partSwitchReasons[switch] = reason
+    end
+    return reason()
+end
 -- The "Own look" switch row names the source while it is off ("Uses All frames ›") and opens the shared row.
 function Rows.OwnLookLink(holder, ui, Active)
     local rowHeight, T = holder:GetHeight(), M.Theme
@@ -90,14 +102,13 @@ function Rows.OwnLookLink(holder, ui, Active)
     return link, rowHeight
 end
 -- A greyed row names the switch it waits for at the right end of its own label line ("needs Health gradient ›"). The name is
--- a link that reveals that switch; the page's own reason supplies it: Turn on "<label>" to change this.
+-- a link that reveals that switch; the page's own reason (W.TurnOnReason / TurnOffReason) hands it back as data: the label
+-- as the page wrote it and true when the switch must be off, whatever language the reason text is in.
 local function NeedsGate(old, invoke)
     -- The page's own reason closures read their scope through the editor's invoke, like every other native gate.
-    local reason
-    if invoke then reason = invoke(W.DisabledReasonText, old) else reason = W.DisabledReasonText(old) end
-    if not reason then return end
-    local on = reason:match('^Turn on "(.+)" to change this%.$')
-    return on or reason:match('^Turn off "(.+)" to change this%.$'), not on
+    local _, label, off
+    if invoke then _, label, off = invoke(W.DisabledReasonText, old) else _, label, off = W.DisabledReasonText(old) end
+    return label and M.Tr(label), off
 end
 -- The page names a switch by its full label ("Enable slanted bars"), the editor lists it shortened ("Slanted bars").
 local SHORTENED = { "Show ", "Enable " }

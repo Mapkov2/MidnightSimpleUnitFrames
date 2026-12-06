@@ -1,6 +1,6 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local Specs = M.EditorSpecs
+local W, Specs = M.Widgets, M.EditorSpecs
 
 -- The aura styling rows (7.0 page auras3_styling: Pages/MSUF_Menu2_Auras_Style.lua BuildUnitStyle, BuildBlizzardVisibility,
 -- BindAuraAnimation) as editor specs. They are the rows of All frames' Aura appearance parts, one set per aura type (the
@@ -41,8 +41,8 @@ local function Register(key, def, build)
         local row = M.AurasPage.PrepareRow({ r.kind, nil, nil, args, get = r.get, set = r.set, tip = r.tip,
             meta = M.AuraControls.AuraControlMeta(env.ctx, "style." .. r.path, nil, r.route) })
         local Invoker = M.UnitEditorAuraRows.Invoker
-        return { kind = r.kind, row = row, values = r.values, enabled = r.enabled, dependents = r.dependents, beforeBind = r.beforeBind,
-            invoke = Invoker(env.setting, nil, "read"), invokeWrite = Invoker(env.setting, nil, "write") }
+        return { kind = r.kind, row = row, values = r.values, enabled = r.enabled, reason = r.reason, dependents = r.dependents,
+            beforeBind = r.beforeBind, invoke = Invoker(env.setting, nil, "read"), invokeWrite = Invoker(env.setting, nil, "write") }
     end)
 end
 
@@ -98,6 +98,7 @@ local function BorderStyle(def, kind)
 end
 
 local BORDER, SHADOW = "styleBorderEnabled", "styleShadowEnabled"
+local SWITCH_LABEL = { [BORDER] = "Icon Border", [SHADOW] = "Icon Shadow" }
 local BORDER_TIP = "Solid draws a crisp pixel ring around the icon. Soft Glow adds a halo, and Shadow shades the icon's own edges. "
     .. "The Blizzard entries and any LibSharedMedia border are drawn as edge art. Thickness scales the edge."
 -- field, widget kind, label, access, apply reason; token (when the control id is not the field's), gate, range or color default.
@@ -128,12 +129,12 @@ local function IconStyleRow(def, kind)
     local drag = {}
     local get, set = def.access(def, kind, drag)
     local gate = def.gate
+    local switchOn = gate and function() return Model().ReadSharedAppearanceBool(kind, gate, false) end
     return { kind = def.kind, label = def.label, path = "appearance.icon-style." .. (def.token or M.AuraCatalogToken(def.field)),
         values = def.kind == "dropdown" and Model().BorderStyleValues or nil, min = def.min, max = def.max, tip = def.tip,
         get = get, set = set, dependents = not gate, beforeBind = def.kind == "slider" and HookRelease(drag, kind) or nil,
-        enabled = gate and function()
-            return Model().ReadSharedAppearanceBool(kind, gate, false) and not M.IconSkinsPage.SkinDraws(kind)
-        end }
+        enabled = gate and function() return switchOn() and not M.IconSkinsPage.SkinDraws(kind) end,
+        reason = gate and W.TurnOnReason(SWITCH_LABEL[gate], switchOn) }
 end
 
 -- The switches that are one shared setting for every aura type: path, label, read, write, help.
