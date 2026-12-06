@@ -321,6 +321,9 @@ function adapter.Actions(part, scope, ui)
     if M.AuraLists.Supports(scope, part.key) then
         return { M.AuraLists.Action(scope, part.key) }
     end
+    -- Painted again with every control write, scope change and page refresh, as the unit editor's castbar note is.
+    local note = part.key == "Target Highlight" and M.GroupIndicatorsParts.OutlineWarning(scope)
+    if note then return { note = note } end
 end
 function adapter.HeaderAction(scope, ui)
     if scope == "priority" or Sections.Titles[scope] then return end

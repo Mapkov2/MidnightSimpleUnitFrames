@@ -269,6 +269,18 @@ M.RegisterOutlineOverviewProvider("core.group", function(rows)
     CollectGroupOutline(rows, "focus", "Focus Highlight", "hlFocusSize", "hlFocusEnabled", 2, 6)
 end)
 
+-- The Target Highlight note of the group editor: set while the frame outline sits above the highlight and is as thick as the
+-- runtime draws it (the compiled spec rounds and clamps the saved size).
+function Parts.OutlineWarning(scope)
+    if not (Bool(scope, "targetIndicator", true) and Bool(scope, "enabled", false)) then return end
+    local border = GF().GetCompiledSpec(scope).border
+    if border.enabled and border.a > 0 and not border.textureInside
+        and border.layer > MSUF.UF.Layers.ClampLayer(Val(scope, "targetIndicatorLayer"), 0)
+        and border.thickness >= max(1, min(8, floor(Num(scope, "targetIndicatorSize", 2) + 0.5))) then
+        return M.Format("The frame outline can cover the target highlight. Set the target highlight layer to %d or higher.", border.layer)
+    end
+end
+
 -- The status-icon helpers the editor spec rows share (value lists, selected-field options, Reset selected), plus the
 -- Status Preview card widgets. They read only the selected scope and indicator.
 local StatusIcons = {}
