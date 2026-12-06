@@ -323,7 +323,8 @@ for _, def in ipairs(POWER_GRADIENT) do
         local spec = { id = meta.controlId, kind = def.kind, key = def.key, labelKey = def.label, scope = "bars", applyDomain = "bars",
             meta = meta, get = function() return def.get(GB) end, set = function(value) def.set(GB, value) end,
             customSetReason = BARS_NOTE, range = def.range, defaultSource = def.range and function() return def.default end or nil }
-        return { kind = def.kind, spec = function() return spec end, enabled = def.enabled, reason = GradientReason(def),
+        return { kind = def.kind, switch = def.kind == "toggle" or nil, spec = function() return spec end, enabled = def.enabled,
+            reason = GradientReason(def),
             invoke = M.UnitEditorRows.ScopedInvoker("editorBarsScope", env.unit),
             row = { def.kind, def.key, def.default, def.args, reason = def.applyReason, gradientKind = "power",
                 legacyKey = def.legacyKey, tip = Specs.Tip(def.label, def.tip, GB.Rows.tipOpts.label) } }

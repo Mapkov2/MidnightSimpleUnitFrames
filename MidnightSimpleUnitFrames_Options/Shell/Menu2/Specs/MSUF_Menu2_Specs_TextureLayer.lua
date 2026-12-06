@@ -5,7 +5,7 @@ local Specs = M.EditorSpecs
 -- The Texture Layer parts of a unit (7.0 page: Pages/MSUF_Menu2_UnitTextureLayer.lua, one set of controls per
 -- texture slot). One row per control and slot: the 23 value controls of the three cards (Setup, HP & Visibility,
 -- Advanced), the enable switch, the SharedMedia texture picker (a dropdown whose items carry a bar preview), the
--- custom texture path (a text input that commits on Enter or blur) and the four gradient direction pads (buttons).
+-- custom texture path (a text input that commits on Enter or blur) and the four arrows of the gradient direction pad.
 -- The page binds each control to the slot it was built for; so does this file, and
 -- tools/tests/menu_editor_spec_equiv.lua holds every row to the page's control.
 local FILE = "Shell/Menu2/Specs/MSUF_Menu2_Specs_TextureLayer.lua"
@@ -151,25 +151,34 @@ local function SetTargetOnly(unit, slot, enabled)
     UP.SetBool(unit, prefix .. "TargetOnly", enabled, REASON, OPTS)
 end
 
--- A gradient direction pad: flips its edge, and never leaves the gradient without one.
-local function PadRow(slot, direction)
-    Specs.AddRow(("unit.texture_layer.gradient_direction.%s\031%d_advanced"):format(direction, slot), function(env)
+-- A slot's gradient direction pad (the cross of Specs.Bars.PadRows, drawn by the up row): an arrow flips its edge, and the
+-- gradient never loses its last one.
+local function PadRows(slot)
+    Specs.Bars.PadRows(function(value)
+        return ("unit.texture_layer.gradient_direction.%s\031%d_advanced"):format(value:lower(), slot)
+    end, function(env)
         local unit, UP = env.unit, M.UnitPage
-        local key = SLOT_PREFIXES[slot] .. PAD[direction]
+        local function Key(value) return SLOT_PREFIXES[slot] .. PAD[value:lower()] end
         local function Any()
             for edge in pairs(PAD) do if PadActive(unit, slot, edge) then return true end end
         end
-        local field = unit .. "." .. key
-        return { kind = "button", silent = true,
-            row = { "button", key, false, { env.setting.label } },
-            spec = function()
+        return { title = "Gradient direction", silent = true,
+            enabled = function() return On(unit, slot) and UP.ReadBool(unit, SLOT_PREFIXES[slot] .. "GradientEnabled", false) end,
+            lit = function()
+                local lit = {}
+                for edge in pairs(PAD) do lit[edge:upper()] = PadActive(unit, slot, edge) end
+                return lit
+            end,
+            declaration = function(value)
+                local field = unit .. "." .. Key(value)
                 return { id = "menu2." .. field, kind = "button", scope = unit, applyDomain = "textureLayer", setting = field }
             end,
-            enabled = function() return On(unit, slot) and UP.ReadBool(unit, SLOT_PREFIXES[slot] .. "GradientEnabled", false) end,
-            action = function()
-                UP.SetBool(unit, key, not PadActive(unit, slot, direction), REASON, OPTS)
-                if not Any() then UP.SetBool(unit, key, true, REASON, OPTS) end
-                Refresh(unit)
+            click = function(value)
+                return function()
+                    UP.SetBool(unit, Key(value), not PadActive(unit, slot, value:lower()), REASON, OPTS)
+                    if not Any() then UP.SetBool(unit, Key(value), true, REASON, OPTS) end
+                    Refresh(unit)
+                end
             end }
     end)
 end
@@ -241,5 +250,5 @@ for slot = 1, 3 do
     ValueRow(slot, "advanced", "mirrorh", "MirrorH", "toggle", false, "Mirror horizontally")
     ValueRow(slot, "advanced", "mirrorv", "MirrorV", "toggle", false, "Mirror vertically")
     ValueRow(slot, "advanced", "edgesoftness", "EdgeSoftness", "slider", 0, "Edge softness", { slider = { 0, 0.30, 0.02 } })
-    for direction in pairs(PAD) do PadRow(slot, direction) end
+    PadRows(slot)
 end

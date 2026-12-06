@@ -51,28 +51,159 @@ function Bars.Painter(tail, build)
     end)
 end
 
--- The arrows of a gradient pad (kind health or power): a click toggles one fade direction of the scope and, as the page's pad
--- button does, records a whole-profile undo step named by the glyph. The up arrow names the pad for search (it is the pad's own
--- control id); the others keep their glyph and the editor lists them by their schema id. rules(GB) returns the pad's gate and reason.
+-- The cross pad of a fade direction, drawn as the 7.0 page draws it (BuildDirectionPad, same sizes): one panel with four arrows, an
+-- arrow lit while its direction is on, the whole pad dimmed while its gate is shut and each arrow greyed with the gate's reason. A
+-- pad keeps four rows, one per arrow, with the catalog ids, saved keys and clicks of the four buttons it replaces. The UP row draws
+-- the pad and its widget is the pad's up arrow (its id is the pad's own, named "Gradient direction" for search); every other row is
+-- an invisible 1 px button that holds its arrow's declaration and click, so a search hit, a reveal or a script click on any arrow
+-- still finds its control, and the pad is the row beside it.
+-- spec(env) resolves the pad the four rows share: { title, enabled, reason, invoke, silent, history, lit(), declaration(value, glyph),
+-- click(value) } where lit() is { UP = bool, ... }, click(value) the toggle of one direction and history = true makes a click one undo
+-- step named by the arrow's glyph (a pad without it records none of its own).
+local PAD_W, PAD_H, ARROW_W, ARROW_H, ARROW_STEP = 104, 78, 22, 18, 23
+local ARROWS = { { "UP", "^", 0, -1 }, { "LEFT", "<", -1, 0 }, { "RIGHT", ">", 1, 0 }, { "DOWN", "v", 0, 1 } }
 local ARROW_TIP = "Adds or removes a fade direction; the shade darkens toward this arrow. Directions can be combined, and one always stays on."
-function Bars.GradientArrows(kind, applyReason, rules)
-    for _, arrow in ipairs({ { "UP", "^" }, { "LEFT", "<" }, { "RIGHT", ">" }, { "DOWN", "v" } }) do
+
+-- An arrow button: a pad with history follows each click by the whole-profile undo step the page's pad button records, named by
+-- the glyph. The glyph is no searchable name (the UP row names the pad), so the button is not registered for search.
+local function ArrowButton(parent, glyph, width, height, click, history)
+    local button = M.Theme.Button(parent, glyph, width, height, { history = history, noSearch = true })
+    button._msuf2HistoryLabel = glyph
+    button:SetScript("OnClick", click)
+    return button
+end
+
+-- The click the editor allows: its row must be on this scope, enabled, and out of combat; All frames redraws its shared sample.
+-- after() runs once the toggle is written.
+local function GuardedClick(env, decl, click, Active, Enabled, after)
+    return function()
+        if not Active() or M.IsConfigCombatLocked() or not Enabled() then return end
+        local ui = env.ui
+        if ui and ui.scope == "all frames" and ui.sharedSample then ui.sharedSample:RequestRefresh() end
+        Specs.RunWrite(decl, click)
+        if after then after() end
+    end
+end
+
+local function DrawPad(row, width, pad, clicks)
+    local T = M.Theme
+    local rim = T.colors.coreRim or { 0.043, 0.096, 0.150 }
+    local frame = T.Panel(row, nil, T.colors.panel2 or { 0.014, 0.038, 0.072, 0.55 }, T.colors.borderSoft)
+    frame:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
+    frame:SetSize(PAD_W, PAD_H)
+    local hub = T.Panel(frame, nil, rim, rim)
+    hub:SetPoint("CENTER")
+    hub:SetSize(10, 10)
+    frame.arms, frame.buttons = {}, {}
+    for _, arrow in ipairs(ARROWS) do
         local value, glyph = arrow[1], arrow[2]
-        local control = "menu2.opt.bars.global.gradient." .. kind .. ".direction." .. value:lower()
-        Specs.AddRow(value == "UP" and control or "schema:opt_bars:" .. control, function(env)
-            local GB = M.GlobalBarsParts
-            local meta = GB.Meta("gradient." .. kind .. ".direction." .. value, "action")
-            local declaration = { id = meta.controlId, meta = meta, kind = "button", labelKey = value == "UP" and "Gradient direction" or glyph,
-                scope = "bars", applyDomain = "bars", setting = GB.GradientDirectionSetting() }
-            local enabled, reason = rules(GB)
-            return { kind = "button", history = true, historyLabel = glyph, enabled = enabled, reason = reason,
-                invoke = Bars.Invoker(env.unit), tip = Specs.Tip(nil, ARROW_TIP), spec = function() return declaration end,
-                action = function()
-                    GB.ToggleGradientDirectionForScope(kind, value)
-                    GB.ApplyGradientRuntime(applyReason, kind)
-                end }
+        local button = ArrowButton(frame, glyph, ARROW_W, ARROW_H, clicks[value], pad.history)
+        button:SetPoint("CENTER", frame, "CENTER", arrow[3] * ARROW_STEP, -arrow[4] * ARROW_STEP)
+        T.CenterButtonLabel(button)
+        M.AddTooltip(button, unpack(Specs.Tip(nil, ARROW_TIP)))
+        frame.arms[value] = button
+        frame.buttons[#frame.buttons + 1] = button
+    end
+    local label = T.Font(row, "GameFontHighlightSmall", pad.title, T.colors.text, "control")
+    label:SetPoint("LEFT", frame, "RIGHT", 10, 0)
+    label:SetJustifyH("LEFT")
+    label:SetWidth(math.max(40, width - PAD_W - 14))
+    frame.arms.UP._msuf2Title = label
+    row:SetHeight(PAD_H + 4)
+    return frame
+end
+
+-- The pad follows its scope as the 7.0 page does: arrows lit by the saved directions and each one enabled with the gate, the pad
+-- dimmed to the 7.0 look while the gate is shut. The up arrow is the row's widget, so its state greys the title and draws "Needs:".
+local function SyncPad(frame, decl, pad, Active, Enabled)
+    local lit = Active() and Specs.Run(decl, pad.lit) or {}
+    local on = Enabled()
+    for value, button in pairs(frame.arms) do
+        button:SetActive(lit[value] == true)
+        W.SetControlEnabled(button, on)
+    end
+    frame:SetAlpha(on and 1 or 0.45)
+end
+
+-- Every arrow says why it is grey on hover (the 7.0 page's W.SetControlsDisabledReason on its four buttons).
+local function WireArrowReasons(frame, decl)
+    if not decl.reason then return end
+    local function Reason(control) return Specs.Run(decl, decl.reason, control) end
+    for _, button in pairs(frame.arms) do W.SetControlDisabledReason(button, Reason) end
+end
+
+local function LeadBuild(env, decl, pad)
+    return function(ctx, row, width, Active, Enabled)
+        local frame
+        local function Sync() SyncPad(frame, decl, pad, Active, Enabled) end
+        local clicks = {}
+        for _, arrow in ipairs(ARROWS) do
+            clicks[arrow[1]] = GuardedClick(env, decl, pad.click(arrow[1]), Active, Enabled, Sync)
+        end
+        frame = DrawPad(row, width, pad, clicks)
+        WireArrowReasons(frame, decl)
+        local lead = frame.arms.UP
+        local declaration = pad.declaration("UP", "^")
+        declaration.owner, declaration.action = lead, clicks.UP
+        M.ControlSchema.Custom(lead, declaration)
+        M.TrackRefresh(ctx, Sync)
+        return lead
+    end
+end
+
+local function StubBuild(env, decl, pad, value, glyph)
+    return function(_, row, _, Active, Enabled)
+        -- The pad is another row: the whole selection repaints, as a switch with dependents does, to light the new direction.
+        local function Repaint() if env.ui then env.ui:RefreshSelection() end end
+        local click = GuardedClick(env, decl, pad.click(value), Active, Enabled, Repaint)
+        row:SetHeight(1)
+        local button = ArrowButton(row, glyph, 1, 1, click, pad.history)
+        button:SetPoint("TOPLEFT")
+        button:SetAlpha(0)
+        button:EnableMouse(false)
+        local declaration = pad.declaration(value, glyph)
+        declaration.owner, declaration.action = button, click
+        return M.ControlSchema.Custom(button, declaration)
+    end
+end
+
+function Bars.PadRows(keyOf, spec)
+    for _, arrow in ipairs(ARROWS) do
+        local value, glyph = arrow[1], arrow[2]
+        Specs.AddRow(keyOf(value), function(env)
+            local pad = spec(env)
+            local decl = { kind = "custom", enabled = pad.enabled, invoke = pad.invoke, silent = pad.silent }
+            if value == "UP" then
+                decl.reason, decl.build = pad.reason, LeadBuild(env, decl, pad)
+            else
+                decl.build = StubBuild(env, decl, pad, value, glyph)
+            end
+            return decl
         end)
     end
+end
+
+-- The arrows of the health or power gradient pad: a click toggles one fade direction of the scope, keeping one on. rules(GB)
+-- returns the pad's gate and reason.
+function Bars.GradientArrows(kind, applyReason, rules)
+    local function Control(value) return "menu2.opt.bars.global.gradient." .. kind .. ".direction." .. value:lower() end
+    Bars.PadRows(function(value) return value == "UP" and Control(value) or "schema:opt_bars:" .. Control(value) end, function(env)
+        local GB = M.GlobalBarsParts
+        local enabled, reason = rules(GB)
+        return { title = "Gradient direction", enabled = enabled, reason = reason, invoke = Bars.Invoker(env.unit), history = true,
+            lit = function() return GB.CurrentGradientDirectionsForScope(kind) end,
+            declaration = function(value, glyph)
+                local meta = GB.Meta("gradient." .. kind .. ".direction." .. value, "action")
+                return { id = meta.controlId, meta = meta, kind = "button", labelKey = value == "UP" and "Gradient direction" or glyph,
+                    scope = "bars", applyDomain = "bars", setting = GB.GradientDirectionSetting() }
+            end,
+            click = function(value)
+                return function()
+                    GB.ToggleGradientDirectionForScope(kind, value)
+                    GB.ApplyGradientRuntime(applyReason, kind)
+                end
+            end }
+    end)
 end
 
 -- The gloss rows (Pages/MSUF_Menu2_GlobalBars_Textures.lua, BuildBarGlossControls): a strength is stored 0-1 and shown 0-100.
@@ -112,7 +243,7 @@ for _, def in ipairs(ROWS) do
         if needs then
             reason = Bars.ChainReason(GB, def.needsLabel, function() return GB.BarScopeGet(needs, false) == true end)
         end
-        return { kind = kind, options = GlossOptions(GB), reason = reason,
+        return { kind = kind, switch = kind == "toggle" or nil, options = GlossOptions(GB), reason = reason,
             row = { kind, key, default, slider and { label, def.range[1], def.range[2], def.range[3] } or { label },
                 path = path, reason = applyReason, tip = tip, percent = slider or nil },
             enabled = function()

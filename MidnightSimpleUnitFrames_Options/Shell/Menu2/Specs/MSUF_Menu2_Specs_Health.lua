@@ -326,7 +326,7 @@ local function HealthGradientRules(GB)
 end
 
 BarsRow("gradient.enable.gradient", function(GB, env)
-    return { kind = "toggle", dependents = true, reason = ScopeReason(GB), enabled = GB.GradientControlsActive,
+    return { kind = "toggle", switch = true, dependents = true, reason = ScopeReason(GB), enabled = GB.GradientControlsActive,
         row = { "toggle", "enableGradient", false, { "Health gradient", env.width },
             path = "gradient.enableGradient", reason = "MSUF2_HP_GRADIENT", gradientKind = "health",
             tip = "Adds a shade over the filled part of health bars that darkens toward the arrows you pick. The strength slider sets how dark it gets." },
@@ -379,7 +379,9 @@ for _, def in ipairs(TEMP_MAX) do
         if kind == "slider" then args = { label, range[1], range[2], range[3], env.width }
         elseif kind == "dropdown" then args = { label, function() return GB.TextureValues("Use foreground texture") end, env.width } end
         local isSwitch = kind == "toggle"
-        return { kind = kind, dependents = isSwitch, options = TempMaxOptions(GB),
+        local reason = ScopeReason(GB)
+        if not isSwitch then reason = ChainReason(GB, TEMP_MAX[1][5], function() return TempMaxOn(GB) end) end
+        return { kind = kind, switch = isSwitch or nil, dependents = isSwitch, options = TempMaxOptions(GB), reason = reason,
             enabled = isSwitch and GB.ScopedControls or function() return TempMaxOn(GB) end,
             row = { kind, key, default, args, path = path, reason = applyReason, booleanFallback = isSwitch or nil,
                 writeDefault = kind == "dropdown" and "" or nil } }
