@@ -294,7 +294,7 @@ local function BlockOf(part)
     return of
 end
 -- Lead (unlisted Basics rows), blocked (in block order) and rest (unlisted others); then what Basics shows and what only
--- All settings shows. A Basics row stays in Basics, so does every row of a promoting block.
+-- the full list shows. A Basics row stays in Basics, so does every row of a promoting block.
 local function SplitBlocks(part, basics, details)
     local of = BlockOf(part)
     local lead, blocked, rest, view, others, shown = {}, {}, {}, {}, {}, {}
@@ -318,7 +318,7 @@ local function SplitBlocks(part, basics, details)
     for _, s in ipairs(rest) do others[#others + 1] = s end
     return lead, blocked, rest, view, others
 end
--- The entry of a head row says "head", every row after it in its block says "row"; a title opens a block in All settings.
+-- The entry of a head row says "head", every row after it in its block says "row"; a title opens a block in the full list.
 local function BlockEntries(part, list, titled)
     local of, entries, current, headed = BlockOf(part), {}, nil, nil
     for _, s in ipairs(list) do
@@ -590,12 +590,12 @@ local function DetailEntries(ui, rows, fold, total)
     end
     return entries
 end
--- "All settings (N)" counts every row the part lists, Basics included.
+-- "Full list (N)" counts every row the part lists, Basics included ("All settings" read like the All frames scope).
 local function AllLabel(ui, total)
     local button = ui.allButton
     if button._msuf2AllTotal == total and button._msuf2AllWidth == ui.inspectWidth then return end
     button._msuf2AllTotal, button._msuf2AllWidth = total, ui.inspectWidth
-    M.Theme.SetTranslatedText(button._msuf2Label, M.Format("All settings (%d)", total))
+    M.Theme.SetTranslatedText(button._msuf2Label, M.Format("Full list (%d)", total))
     M.Theme.FitButtonWidth(button, 96, ui.inspectWidth - 80)
 end
 local function SectionEntries(ui, part, mode, eligible, previewFields)
@@ -687,7 +687,7 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
         for _, s in ipairs(details) do all[#all + 1] = s end
         return DetailEntries(ui, all, folds > 7, folds)
     end
-    -- All settings: the Basics rows first and flat, then the remaining rows in their groups.
+    -- The full list: the Basics rows first and flat, then the remaining rows in their groups.
     local entries = {}
     for _, s in ipairs(GovernedUnderSwitch(basics)) do entries[#entries + 1] = { setting = s } end
     for _, entry in ipairs(DetailEntries(ui, details, folds > 7, folds)) do entries[#entries + 1] = entry end

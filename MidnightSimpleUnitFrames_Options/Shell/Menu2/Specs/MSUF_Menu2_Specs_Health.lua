@@ -754,8 +754,8 @@ end
 
 -- ---- Own bar settings --------------------------------------------------------------------------------------------
 
--- The switch that gives the scope its own bar settings (the first row of Health). Its label is the part's, the
--- declaration keeps the page's; a write also makes the editor list its rows again.
+-- The switch that gives the scope its own bar settings (the first row of Health). Its label is the part's, and so is the
+-- name of its undo step; the declaration keeps the page's. A write also makes the editor list its rows again.
 Specs.AddRow("menu2.opt.bars.global.scope.override.enabled", function(env)
     local GB = M.GlobalBarsParts
     local ctx, ui = env.ctx, env.ui
@@ -781,12 +781,8 @@ Specs.AddRow("menu2.opt.bars.global.scope.override.enabled", function(env)
     local spec = Schema.UnitSpec(ctx, row, "toggle")
     -- The page re-declares the bound switch as an owned Bars control (Schema.Owned(..., "bars", "bars")).
     spec.labelKey, spec.scope, spec.applyDomain = "Use custom settings for this scope", "bars", "bars"
-    -- The page's undo step is named and sourced by the page switch's own label; the part retitles its copy, so the
-    -- history reads the page label from a stand-in (the same hand-off the page clone uses for its original).
-    local pageLabel = { GetText = function() return "Use custom settings for this scope" end }
     return { kind = "toggle", switch = true, dependents = true, row = row, spec = function() return spec end,
-        beforeBind = function(control) control._msuf2EditorHistoryWidget = { _msuf2Label = pageLabel } end,
-        invoke = Specs.Bars.Invoker(env.unit) }
+        invoke = Specs.Bars.Invoker(env.unit), tip = env.setting.tip }
 end)
 
 -- ---- Colors page swatches ----------------------------------------------------------------------------------------

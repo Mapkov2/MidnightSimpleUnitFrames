@@ -5,7 +5,7 @@
 -- 2. The row line and its link resolve from that data when M.Tr translates the reason template and the switch label.
 -- 3. In every unit scope, All frames and every group scope, every part, with the gating switches at their defaults and all
 --    off (and all on in the unit editor): no row is greyed (enabled = false) without a reason, except a row under its own
---    block head (entry.block == "row": the head above is the gate), a row only the part's Own look greys (its row says so)
+--    block head (entry.block == "row": the head above is the gate), a row only the part's override switch greys (its row says so)
 --    and the rows on the allowlist, each with the one line of why it names no switch. A gradient pad's four arrows are held
 --    to the same rule.
 local root, client = ...
@@ -146,7 +146,7 @@ Allow("the group bar mode gates it with three of its modes, so there is " .. NO_
 Allow("any slot showing a number unlocks it, so there is " .. NO_SINGLE, "Health text", "Short numbers", "mythicraid|party|raid")
 Allow("the slot's format must show a percent; its slot row is a text slot of the preview", "Health text",
     "Hide % sign · Center|Hide % sign · Left|Hide % sign · Right", "mythicraid|party|raid")
-Allow("a shared or group setting: a unit that keeps its own look cannot change it", "Borders and highlights", "Group threat visuals show for")
+Allow("a shared or group setting: a unit that keeps its own style cannot change it", "Borders and highlights", "Group threat visuals show for")
 Allow("the selected indicator's own switch lives in the indicator list, not in this part", "Status icons",
     "Advanced status indicator test mode|Raid group style|Color by level difficulty|Color by threat|Background|DPS|Healer|Tank")
 Allow("the selected slot indicator must read Custom; that choice lives in the indicator list, not in this part", "Corner indicators",
@@ -170,7 +170,7 @@ Allow(CLASS_RESOURCES, "Power", "Anchor to Class Resource|Detach from frame|Deta
     .. "|Hide when resource is missing|Orb size|Power bar height|Sync width to Class Resource", "player", "on")
 Allow(CLASS_RESOURCES, "Borders and highlights", "Border thickness|Power bar border", "player", "on")
 
--- Own look on, every other switch of every part at `value` (a write the frame switch would answer by greying the scope is undone).
+-- The override switches on, every other switch of every part at `value` (a write the frame switch would answer by greying the scope is undone).
 local function Flip(ui, value)
     local adapter = ui.mod.adapter
     for _, part in ipairs(ui.parts) do

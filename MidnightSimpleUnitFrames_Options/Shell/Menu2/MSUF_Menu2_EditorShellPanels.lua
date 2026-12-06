@@ -854,7 +854,7 @@ function Inspector.Build(ui)
     badge.label:SetWordWrap(false)
     ui.scopeBadge = badge
     ui.basicButton = ModeButton(ui, "basics", "Basics", nil, 68)
-    ui.allButton = ModeButton(ui, "all", "All settings", ui.basicButton, 108)
+    ui.allButton = ModeButton(ui, "all", "Full list", ui.basicButton, 108)
     ui.inspectorPanel, ui.inspectorChild = ScrollPanel(panel, 92)
     ui.rowCaches = {}
     ui.inspectorPanel:HookScript("OnVerticalScroll", function() Inspector.PaintRows(ui) end)
@@ -973,7 +973,7 @@ local function BuildEntries(ui, part, mode)
     local button = ui.allButton
     if button._msuf2AllTotal ~= count or button._msuf2AllWidth ~= ui.inspectWidth then
         button._msuf2AllTotal, button._msuf2AllWidth = count, ui.inspectWidth
-        T.SetTranslatedText(button._msuf2Label, M.Format("All settings (%d)", count))
+        T.SetTranslatedText(button._msuf2Label, M.Format("Full list (%d)", count))
         T.FitButtonWidth(button, 96, ui.inspectWidth - 80)
     end
     return TrimHeadings(entries)

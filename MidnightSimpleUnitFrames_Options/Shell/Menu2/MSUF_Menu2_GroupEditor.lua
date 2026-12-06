@@ -3,7 +3,7 @@ local M = MSUF.MSUF2
 local Editor = {}
 M.GroupEditor = Editor
 local PAGE = "gf_editor"
-local Sections = M.GroupEditorSections
+local Sections, Overrides = M.GroupEditorSections, M.UnitEditorOverrides
 local scopes, tabs, byScope = {}, {}, {}
 for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
     scopes[#scopes + 1], tabs[#tabs + 1] = tab.value, tab
@@ -54,6 +54,12 @@ local cachedParts = {}
 -- The rows the preview moves or sizes (width, height, offsets): a part reset leaves them alone. A table beside the rows, as one more field
 -- would double the size of every row.
 local geometry = {}
+-- An override switch is a row of one part: the bars switch of Health, the fonts switch of Name.
+local function SwitchRow(part, control)
+    for _, setting in ipairs(part and part.settings or {}) do
+        if setting.control == control then return setting end
+    end
+end
 local function Parts(scope)
     if cachedParts[scope] then return cachedParts[scope] end
     if Sections.Titles[scope] then
@@ -71,7 +77,6 @@ local function Parts(scope)
         return part
     end
     local prefix = "gf_" .. scope .. "."
-    local barOverride, barOverridePart
     local statusFields = {}
     if scope ~= "priority" then
         for _, status in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
@@ -132,10 +137,6 @@ local function Parts(scope)
                         end
                         part.presence = setting
                     end
-                    if setting and row.control == "menu2.opt.bars.global.scope.override.enabled" then
-                        setting.overrideSwitch = "hlOverride"
-                        barOverride, barOverridePart = setting, part
-                    end
                 end
             end
         end
@@ -164,24 +165,29 @@ local function Parts(scope)
         opacity.presence.factoryValue = true
         for _, row in ipairs(opacity.settings) do row.opacityControl = row ~= opacity.presence end
     end
+    local barOverridePart = lookup.Health
+    local barOverride = SwitchRow(barOverridePart, "menu2.opt.bars.global.scope.override.enabled")
+    local fontOverride = SwitchRow(lookup.Name, "menu2.opt.fonts.global.scope.override.enabled")
+    -- Every part a flag governs opens with that flag's switch: the bar parts and Power with Health's, Text settings with Name's.
+    local governed = { lookup.Power }
     for index = #parts, 1, -1 do
         local part = parts[index]
         if part.absorb or part.key == "Textures" or part.key == "Frame Outline" then
-            part.barOverride, part.barOverridePart = barOverride, barOverridePart
+            part.barOverride, part.barOverridePart = barOverride, barOverride and barOverridePart
+            governed[#governed + 1] = part
         end
         if Sections.TakeCompanion(part, scope) then table.remove(parts, index) end
         Sections.Prepare(part, scope)
-        if part.barOverride and part ~= part.barOverridePart then
-            -- Every part the bar flag governs opens with the same "Own look" switch.
-            local clone = {}
-            for k, v in pairs(barOverride) do clone[k] = v end
-            clone.key, clone.ownLookCopy, clone.label = barOverride.key .. "/" .. part.key, true, "Own look"
-            clone.basics, clone.basicRank, clone.detailGroup = true, 0, nil
-            table.insert(part.settings, 1, clone)
-        end
     end
     if barOverride then
-        barOverride.label, barOverride.basics, barOverride.basicRank, barOverride.detailGroup = "Own look", true, 0, nil
+        Overrides.Switch(barOverride, "hlOverride")
+        for _, part in ipairs(governed) do
+            if part ~= barOverridePart then Overrides.Copy(barOverride, part) end
+        end
+    end
+    if fontOverride then
+        Overrides.Switch(fontOverride, "fontOverride")
+        if lookup["Text settings"] then Overrides.Copy(fontOverride, lookup["Text settings"]) end
     end
     M.AuraLists.AddPart(parts, scope)
     if parts[#parts] and parts[#parts].key == "Aura lists" then parts[#parts].utility = true end
@@ -258,10 +264,11 @@ function adapter.ResetCanEdit(scope, s)
     return not (write and write.convert)
 end
 function adapter.ScopeTabs() return tabs end
--- "Uses All frames ›" on the Own look row opens the shared part that holds the same setting.
+-- The line under an override switch opens the All frames part that holds the same settings.
+local SHARED = { ["Frame Outline"] = "Outline and borders", Power = "Bar gradients", Name = "Name and texts",
+    ["Text settings"] = "Name and texts" }
 function adapter.OpenShared(_, part)
-    M.EditorPilot.Open("all frames", part.absorb and "Absorb and heal prediction"
-        or part.key == "Frame Outline" and "Outline and borders" or "Health")
+    M.EditorPilot.Open("all frames", part.absorb and "Absorb and heal prediction" or SHARED[part.key] or "Health")
 end
 function adapter.AppliesTo(part) return part.companion and part.label or nil end
 local lastOwner = "party"

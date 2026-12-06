@@ -103,22 +103,36 @@ function Rows.PartSwitchReason(ui, scope, setting)
     end
     return reason()
 end
--- The "Own look" switch row names the source while it is off ("Uses All frames ›") and opens the shared row.
-function Rows.OwnLookLink(holder, ui, Active)
+-- An override switch says under its own label what its state means: off, where the greyed settings are set (a link that opens
+-- the shared row); on, that the scope keeps its own style (plain text in the color of the lines that lead nowhere).
+-- Returns the line's refresh.
+function Rows.OwnLookLink(holder, ui, Active, setting, scope)
     local rowHeight, T = holder:GetHeight(), M.Theme
     local link = CreateFrame("Button", nil, holder)
     local text = T.Font(link, "GameFontHighlightSmall", "", T.colors.accent, "control")
     text:SetPoint("LEFT", link, "LEFT", 0, 0)
-    T.SetTranslatedText(text, M.Tr("Uses All frames ›"))
-    link:SetSize(math.max(24, (text:GetStringWidth() or 0) + 6), 18)
+    link:SetHeight(18)
+    local own
     link:SetScript("OnEnter", function() text:SetTextColor(1, 1, 1, 1) end)
     link:SetScript("OnLeave", function() local c = T.colors.accent text:SetTextColor(c[1], c[2], c[3], c[4] or 1) end)
     link:SetScript("OnClick", function()
-        if Active() and not M.BlockCombatAction() then M.UnitEditorOverrides.OpenShared(ui) end
+        if Active() and not own and not M.BlockCombatAction() then M.UnitEditorOverrides.OpenShared(ui) end
     end)
-    link:SetPoint("TOPLEFT", holder, "TOPLEFT", 2, -rowHeight)
+    -- Under the switch's label (the 36 unit track and its 8 unit gap) and close to it: the line reads as that switch's, not as
+    -- a heading of the rows below.
+    link:SetPoint("TOPLEFT", holder, "TOPLEFT", 44, 10 - rowHeight)
+    holder:SetHeight(rowHeight + 10)
     holder.inheritedSource = link
-    return link, rowHeight
+    return function()
+        local now = M.GlobalPage.ScopeHasOverride(scope, setting.overrideSwitch) and true or false
+        if now == own then return end
+        own = now
+        local color = own and T.colors.muted or T.colors.accent
+        T.SetTranslatedText(text, M.Tr(M.UnitEditorOverrides.Line(setting.overrideSwitch, scope, own)))
+        text:SetTextColor(color[1], color[2], color[3], color[4] or 1)
+        link:SetWidth(math.max(24, (text:GetStringWidth() or 0) + 6))
+        link:EnableMouse(not own)
+    end
 end
 -- A greyed row names the switch it waits for at the right end of its own label line ("needs Health gradient ›"). The name is
 -- a link that reveals that switch; the page's own reason (W.TurnOnReason / TurnOffReason) hands it back as data: the label
@@ -188,12 +202,12 @@ local function UnderHead(ui, setting, key)
         if entry.setting == setting then return entry.block == "row" and head and head.key == key end
     end
 end
--- The line of a greyed row, and the switch it names. Nothing where the muted look says enough: the part's Own look switch
+-- The line of a greyed row, and the switch it names. Nothing where the muted look says enough: the part's override switch
 -- (its row says it once), the part's own list switch (the actions note says it once: Actions in EditorShellPanels) and the
 -- head of the block the row sits in. A label that names no switch stays plain text.
 function Rows.NeedsText(ui, setting, old, invoke)
     local label, off = NeedsGate(old, invoke)
-    -- The page words the unit/group scope lock as "Use custom settings for this scope"; the editor calls that switch "Own look".
+    -- The page words the unit/group scope lock as "Use custom settings for this scope": the editor's override switch.
     -- A value gate (W.SetValueReason) names a dropdown value, not a switch: its words stay on the hover.
     if not label or off == "value" or label == "Use custom settings for this scope" then return end
     label = M.Tr(label)
@@ -264,22 +278,17 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
     link:Show()
     return link
 end
--- The refresh every unit-editor row shares: the row's refreshers, then the "Own look" link or the reason link. Runs once now
+-- The refresh every unit-editor row shares: the row's refreshers, then the override switch's line or the reason link. Runs once now
 -- and on every show. old/invoke give the disabled reason for the reason link; frameScope is the scope whose frame gate speaks for
 -- the row: while that frame is off its reason is the only one and names no switch, so there is no link to build.
 function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, invoke, frameScope)
-    local inherited, rowHeight
-    if setting.overrideSwitch and scope ~= "all frames" then
-        inherited, rowHeight = Rows.OwnLookLink(holder, ui, Active)
-    end
+    local line
+    if setting.overrideSwitch and scope ~= "all frames" then line = Rows.OwnLookLink(holder, ui, Active, setting, scope) end
     local needs
     local function Refresh()
         if not Active() then return end
         for _, refresh in ipairs(ctx.refreshers) do refresh() end
-        if inherited then
-            local shared = not M.GlobalPage.ScopeHasOverride(scope, setting.overrideSwitch)
-            inherited:SetShown(shared)
-            holder:SetHeight(shared and rowHeight + 20 or rowHeight)
+        if line then line()
         elseif old and (widget._msuf2AppliedEnabled == false or needs) then
             local text, goal
             if widget._msuf2AppliedEnabled == false and not (frameScope and not M.EditorSpecs.FrameOn(frameScope, ui)) then

@@ -200,7 +200,7 @@ for _, tab in ipairs(ui.selector.values) do
                     assert(row and row.savedKey == scope .. "." .. kind .. "Text" .. slot .. "FontSize",
                         "wrong unit slot " .. kind .. slot)
                     local first
-                    -- R3 U5: the "Own look" switch of a governed part leads it; the clicked slot's slider is the first real setting.
+                    -- R3 U5: the override switch of a governed part leads it; the clicked slot's slider is the first real setting.
                     for _, entry in ipairs(ui.entries) do
                         if entry.setting and not entry.setting.ownLookCopy then first = entry.setting break end
                     end
@@ -509,14 +509,14 @@ local function CheckAccordion(unit)
     assert(ui:SelectPart("Portrait", true, nil, "all"))
     local collapsed
     for _, e in ipairs(ui.entries) do if e.disclosure and not e.expanded then collapsed = true end end
-    assert(collapsed and ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText():find("^" .. M.Tr("All settings") .. " %(%d+%)$"),
-        "R3 U6: the tab reads All settings (N)")
+    assert(collapsed and ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText():find("^" .. M.Tr("Full list") .. " %(%d+%)$"),
+        "R3 U6: the tab reads Full list (N)")
     local function Basics(name)
         assert(ui:SelectPart(name, false, nil, "basics"))
         local fields, n = {}, 0
         for _, entry in ipairs(ui.entries) do
             local row = entry.setting
-            -- R3 U5: the "Own look" switch leading a governed part is not one of the promoted Basics fields.
+            -- R3 U5: the override switch leading a governed part is not one of the promoted Basics fields.
             if row and not row.ownLookCopy then
                 n = n + 1
                 fields[row.savedKey:match("([^.]+)$")] = true
@@ -601,18 +601,18 @@ assert(eliteUnits == eliteWanted, "Elite routing checked " .. eliteUnits .. " of
 assert(not M.navButtons.auras3_styling, "duplicate Auras rail item")
 assert(ui:SetScope("all frames"))
 assert(ui:SelectPart("Health", true, nil, "basics"))
-assert(ui.allButton._msuf2Label:GetText():find("^" .. M.Tr("All settings") .. " %(%d+%)$"))
+assert(ui.allButton._msuf2Label:GetText():find("^" .. M.Tr("Full list") .. " %(%d+%)$"))
 local basicHealth = {}
 for _, entry in ipairs(ui.entries) do if entry.setting then basicHealth[#basicHealth + 1] = entry.setting.key end end
 assert(ui:SelectPart("Health", true, nil, "all"))
--- R3 U6: All settings lists the Basics rows first and flat, then the rest, each row once.
+-- R3 U6: the full list has the Basics rows first and flat, then the rest, each row once.
 local seen, listed = {}, 0
 for _, entry in ipairs(ui.entries) do
     if entry.setting then
         listed = listed + 1
-        assert(not seen[entry.setting.key], "All settings repeats a row")
+        assert(not seen[entry.setting.key], "the full list repeats a row")
         seen[entry.setting.key] = true
-        if listed <= #basicHealth then assert(entry.setting.key == basicHealth[listed], "All settings did not lead with Basics") end
+        if listed <= #basicHealth then assert(entry.setting.key == basicHealth[listed], "the full list did not lead with Basics") end
     end
 end
 assert(listed >= #basicHealth)

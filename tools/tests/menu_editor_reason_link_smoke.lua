@@ -1,5 +1,5 @@
 -- A greyed editor row names the switch it waits for at the right end of its own label line, as a link that reveals that
--- switch (any scope or part of the editor). No reason shows where the muted look says enough: the part's Own look switch, and
+-- switch (any scope or part of the editor). No reason shows where the muted look says enough: the part's override switch, and
 -- the switch that heads the block the row sits in (entry.block, set by the part's block table).
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
@@ -99,13 +99,13 @@ assert(ui.scope == "all frames" and ui.inspectedKey == "Frame shape", "the link 
 assert(ui.inspectedSetting.control == "menu2.opt.bars.global.slanted.enabled", "the link opened another setting")
 assert(flashed[#flashed] == ui.unitEditorWidgets[ui.inspectedSetting.key] and flashed[#flashed]:IsVisible(), "the switch was not flashed")
 
--- 4. No reason under the part's Own look switch; the row says it once. Up leads the gradient pad (Down/Left/Right are its stubs).
+-- 4. No reason under the part's override switch; the row says it once. Up leads the gradient pad (Down/Left/Right are its stubs).
 db.player.hlOverride = false
 Show("player", "Health")
-assert(not Line("Health strength") and not Line("Up"), "a row greyed by Own look repeats it")
+assert(not Line("Health strength") and not Line("Up"), "a row greyed by its override switch repeats it")
 db.player.hlOverride = true
 Show("player", "Health")
-assert(Line("Health strength") and Line("Up"), "the reasons did not return with Own look")
+assert(Line("Health strength") and Line("Up"), "the reasons did not return with the override switch")
 
 -- 5. No reason under the head of its own block: the head directly above is the gate.
 tags = { ["Health gradient"] = "head", ["Health strength"] = "row", ["Health gloss strength"] = "row" }
@@ -117,4 +117,4 @@ tags = nil
 Show("player", "Health")
 assert(Line("Health strength"), "the reason depends on a block field that is absent")
 
-print("PASS reason link in the label line, reveal across scopes, none under Own look or its block head: " .. client)
+print("PASS reason link in the label line, reveal across scopes, none under an override switch or its block head: " .. client)

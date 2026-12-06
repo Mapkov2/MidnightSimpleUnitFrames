@@ -14,7 +14,7 @@ local function Find(ui, case, id)
                     if other == id then alias = true break end
                 end
             end
-            -- An "Own look" copy repeats the switch at the head of each governed part; the first declaration is the control.
+            -- A copy of an override switch repeats it at the head of each governed part; the first declaration is the control.
             if (exact or alias) and not setting.ownLookCopy and (not case.editorPart or case.editorPart == part.key)
                 and (not case.prepareKind or case.prepareKind == setting.prepareKind)
                 and (not case.prepareValue or case.prepareValue == setting.prepareValue) then

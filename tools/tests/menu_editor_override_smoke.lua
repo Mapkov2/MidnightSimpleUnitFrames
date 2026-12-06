@@ -70,28 +70,32 @@ local function Reveal(id)
     assert(widget:IsVisible() and not widget._msuf2EditorTool, id)
     return widget, setting
 end
-local function VerifyFamily(flag, masterId, rowId, field, sharedValue, ownValue)
+local function VerifyFamily(flag, masterId, rowId, field, sharedValue, ownValue, name)
     db.target[flag], db.target[field], db.general[field] = false, ownValue, sharedValue
     local master, meta = Reveal(masterId)
-    -- R3 U5: both families read "Own look"; the part says which look (bars or fonts) it governs.
-    assert(meta.overrideSwitch == flag and meta.label == "Own look")
+    -- ownlook: the switch says which style it frees from All frames, and its tooltip says what on and off do.
+    assert(meta.overrideSwitch == flag and meta.label == name and master._msuf2Label:GetText() == name, "switch label: " .. tostring(meta.label))
+    assert(meta.tip[1] == name and meta.tip[2]:find("All frames", 1, true) and master._msuf2TooltipTarget, "the switch lost its help")
     local widget, record = Reveal(rowId)
     assert(record.ownerFlag == flag and not M.UnitEditorOverrides.CanEdit("target", record))
     local binding = assert(widget._msuf2CommandAction)
     assert(not widget:IsEnabled() or widget._msuf2AppliedEnabled == false)
+    -- ownlook: a greyed row says where its value is set and names the switch that frees it.
+    assert(M.Widgets.DisabledReasonText(widget) == 'Set in All frames. Turn on "' .. name .. '" to change it here.',
+        "locked row hover: " .. tostring(M.Widgets.DisabledReasonText(widget)))
     local inherited = binding.get()
     binding.set(inherited)
     assert(db.target[field] == ownValue and db.target[flag] == false, "inherited widget wrote a unit value")
-    -- R3 U5: no per-row button; the "Own look" row of the part says "Uses All frames ›" and opens the shared row.
+    -- R3 U5: no per-row button; the switch row of the part says where the greyed settings are set and opens the shared row.
     for _, button in ipairs(ui.actionButtons) do
         assert(not (button:IsShown() and button.action.label == "Edit in All frames"), "per-row shared button came back")
     end
     local ownPart, ownRow = Find(rowId)
     for _, s in ipairs(ownPart.settings) do if s.overrideSwitch == flag then ownRow = s break end end
-    assert(ownRow, "governed part has no Own look switch")
+    assert(ownRow and ownRow.label == name, "governed part has no override switch")
     local function Link() return ui.currentRows.widgets[ownRow.key].inheritedSource end
-    local source = assert(Link(), "Own look row lost its All frames link")
-    assert(source:IsShown())
+    local source = assert(Link(), "override switch row lost its All frames link")
+    assert(source:IsShown() and source:GetRegions():GetText() == "Greyed settings are set in All frames ›", "link wording")
     World.FireScript(source, "OnClick", "LeftButton")
     assert(ui.scope == "all frames" and ui.inspectedSetting.control == rowId, "shared link missed the corresponding field")
     assert(Reveal(rowId)._msuf2CommandAction.get() == inherited, "disabled field does not show the inherited value")
@@ -99,17 +103,24 @@ local function VerifyFamily(flag, masterId, rowId, field, sharedValue, ownValue)
     master = Reveal(masterId)
     World.FireScript(master, "OnClick", "LeftButton")
     assert(db.target[flag] == true and db.target[field] == ownValue, "enabling ownership destroyed an old per-unit value")
+    -- ownlook: the undo step carries the name the player clicked.
+    assert(M.GetHistoryState().undoLabel == name, "undo step name: " .. tostring(M.GetHistoryState().undoLabel))
     widget = Reveal(rowId)
     assert(M.UnitEditorOverrides.CanEdit("target", record) and widget._msuf2CommandAction.get() ~= inherited)
-    assert(not Link():IsShown(), "an own value still shows the inheritance link")
+    -- ownlook: while on, the same line says the frame keeps its own style and leads nowhere.
+    local line = Link()
+    assert(line:IsShown() and line:GetRegions():GetText() == "This frame keeps its own " .. name:match("^Custom (.+)$"),
+        "on line: " .. tostring(line:GetRegions():GetText()))
+    World.FireScript(line, "OnClick", "LeftButton")
+    assert(ui.scope == "target", "the line of a switch that is on must not be a link")
     master = Reveal(masterId)
     World.FireScript(master, "OnClick", "LeftButton")
     assert(db.target[flag] == false and db.target[field] == ownValue, "disabling ownership discarded saved settings")
 end
 VerifyFamily("fontOverride", "menu2.opt.fonts.global.scope.override.enabled",
-    "menu2.opt.fonts.global.text.style.opacity", "fontTextAlpha", 0.9, 0.4)
+    "menu2.opt.fonts.global.text.style.opacity", "fontTextAlpha", 0.9, 0.4, "Custom text style")
 VerifyFamily("hlOverride", "menu2.opt.bars.global.scope.override.enabled",
-    "menu2.opt.bars.global.gloss.health.enabled", "healthGlossEnabled", false, true)
+    "menu2.opt.bars.global.gloss.health.enabled", "healthGlossEnabled", false, true, "Custom bar style")
 -- Compound shape presets used to be indexed under every unit they might restyle.
 local master = "menu2.opt.bars.global.slanted.enabled"
 local shape = "menu2.opt.bars.global.rounded.rounded.class.resources"
@@ -144,10 +155,12 @@ assert(scheme:IsEnabled())
 db.general.barMode = "unified"
 local inheritedChoice = scheme.values()[1]
 assert(inheritedChoice.value == "GLOBAL" and inheritedChoice.text == M.Format("All frames (%s)", M.Tr("Unified Color")))
--- R3 U5: the sentence under the part is gone; the "Own look" row says "Uses All frames" instead.
+-- R3 U5: the sentence under the part is gone; the switch row names the source instead.
 assert(not ui.actionsNote or not ui.actionsNote:IsShown(), "the old inheritance sentence came back")
 local _, ownLook = Find("menu2.opt.bars.global.scope.override.enabled")
-assert(ui.currentRows.widgets[ownLook.key].inheritedSource:IsShown(), "Own look row does not name its source")
+assert(ui.currentRows.widgets[ownLook.key].inheritedSource:IsShown(), "the override switch row does not name its source")
+-- ownlook: the tab that lists every row no longer reads like the All frames scope.
+assert(ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText():find("^Full list %(%d+%)$"), "tab label")
 db.general.barMode, db.target.healthColorMode = "class", "DARK"
 local openPalette
 for _, button in ipairs(ui.actionButtons) do
@@ -216,3 +229,48 @@ for _, scope in ipairs({ "target", "all frames" }) do
     assert(ui.unitEditorWidgets[row.key]:IsVisible() and not ui.unitEditorWidgets[row.key]._msuf2EditorTool)
     assert(db.general.hpPowerTextSelectedKey ~= nativeScope, "inspector changed the saved compatibility selector")
 end
+
+-- ownlook: a group's bar and text parts open with the same two switches (Power, Name and Text settings greyed rows for a switch
+-- their part did not show), and the line under each opens the All frames part that holds those settings.
+local groupParts = { { "Health", "hlOverride", "Custom bar style", "Health" }, { "Power", "hlOverride", "Custom bar style", "Bar gradients" },
+    { "Name", "fontOverride", "Custom text style", "Name and texts" }, { "Text settings", "fontOverride", "Custom text style", "Name and texts" } }
+for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do db["gf_" .. tab.value].hlOverride, db["gf_" .. tab.value].fontOverride = false, false end
+for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
+    for _, want in ipairs(groupParts) do
+        local where = tab.value .. " " .. want[1]
+        local group = assert(M.GroupEditor.Open(tab.value))
+        mw:RunTimers()
+        group.body:SetSize(1250, 540)
+        group.inspectorPanel:SetSize(380, 470)
+        group:Layout()
+        assert(group:SelectPart(want[1], true, nil, "basics"))
+        mw:RunTimers()
+        local switch = group.entries[1].setting
+        assert(switch.overrideSwitch == want[2] and switch.label == want[3], where .. " does not open with its switch")
+        local link = assert(group.currentRows.widgets[switch.key].inheritedSource, where)
+        assert(link:IsShown() and group.unitEditorWidgets[switch.key]._msuf2TooltipTarget, where .. " switch lost its line or its help")
+        if want[1] == "Text settings" then
+            local hover = {}
+            for _, entry in ipairs(group.entries) do
+                local widget = entry.setting and group.unitEditorWidgets[entry.setting.key]
+                if widget then hover[entry.setting.label] = M.Widgets.DisabledReasonText(widget) end
+            end
+            assert(hover.Outline == 'Set in All frames. Turn on "Custom text style" to change it here.', where .. " locked row hover")
+            -- The font is never a frame's own: its hover says so in the same words, with no switch to send the player to.
+            assert(hover["Font (SharedMedia)"] == "Set in All frames. Every frame uses the same font.", where .. " font hover")
+        end
+        World.FireScript(link, "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(M.activeKey == "uf_editor" and ui.scope == "all frames" and ui.inspectedKey == want[4], where .. " link opened " .. ui.inspectedKey)
+    end
+end
+-- A group, like Boss and Arena, is several frames: its on line says so.
+db.gf_party.hlOverride = true
+local party = assert(M.GroupEditor.Open("party"))
+mw:RunTimers()
+assert(party:SelectPart("Health", true, nil, "basics"))
+mw:RunTimers()
+local partyLine = party.currentRows.widgets[party.entries[1].setting.key].inheritedSource
+assert(partyLine:IsShown() and partyLine:GetRegions():GetText() == "These frames keep their own bar style", "group on line")
+assert(M.UnitEditorOverrides.Line("fontOverride", "boss", true) == "These frames keep their own text style", "boss on line")
+print("PASS group override switches lead Health, Power, Name and Text settings and open their All frames part: " .. client)

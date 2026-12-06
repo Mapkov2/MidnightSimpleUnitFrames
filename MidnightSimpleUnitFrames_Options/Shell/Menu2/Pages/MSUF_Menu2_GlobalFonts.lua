@@ -725,7 +725,7 @@ local function FontScopeValues()
     end
     return scopeValues
 end
--- The Own look switch of a scope: the Fonts page's toggle and the editor's row (Specs/MSUF_Menu2_Specs_Text.lua) both set it
+-- The fonts override of a scope: the Fonts page's toggle and the editor's row (Specs/MSUF_Menu2_Specs_Text.lua) both set it
 -- here. A group scope also seeds its name shortening from the shared one when it turns on.
 local function SetFontOverride(key, value)
     if key == "shared" then return end
@@ -829,13 +829,13 @@ local function BuildGlobalFont(ctx, b)
                         return M.Tr("This scope follows Shared font settings. " ..
                             "Turn on custom settings here only when this scope needs different fonts.")
                     end
-                    return M.Tr("Font family is global and can be changed in Shared scope.")
+                    return M.Tr("Set in All frames (the Shared tab). Every frame uses the same font.")
                 end)
             end
         end },
     }, ROW_OPTIONS)["font.family"]
     local fontScopeInfo = Schema.Build(ctx, font, {
-        { "text", "menu2.opt_fonts.font.fontScopeInfo", nil, { "Font family is global and can be changed in Shared scope.",
+        { "text", "menu2.opt_fonts.font.fontScopeInfo", nil, { "Set in All frames (the Shared tab). Every frame uses the same font.",
             374, -42, ctx.width - 402, T.colors.muted } },
     })["menu2.opt_fonts.font.fontScopeInfo"]
     if fontScopeInfo.SetShown then fontScopeInfo:SetShown(CurrentFontScope() ~= "shared" and CurrentFontScope() ~= "nameplates") end

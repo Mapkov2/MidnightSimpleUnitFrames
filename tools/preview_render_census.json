@@ -362,8 +362,8 @@
         },
         {
           "file": "Pages/MSUF_Menu2_GlobalFonts.lua",
-          "source_sha256": "a89c2d96446e58ad4255fd65e0735cf7c6a69cbd7acbb0d61d34cc856627c292",
-          "review_note": "2026-11-17: independently reviewed searchIndexed metadata on the existing ephemeral gradient opener; renderer unchanged."
+          "source_sha256": "124253fd5cfa23b7b7b4e324f5e22f118e77d94fbee58dfba5534e76d16f9b06",
+          "review_note": "2026-11-17: independently reviewed searchIndexed metadata on the existing ephemeral gradient opener; renderer unchanged. 2026-12-06: wording only (a comment and the font family line now name All frames); renderer unchanged."
         },
         {
           "file": "Pages/MSUF_Menu2_UnitText.lua",

@@ -905,8 +905,9 @@ local function FontRow(id, build)
 end
 local function FontCanEdit(P) return P.CurrentFontScopeCanEdit() end
 
--- Own look: the switch that gives the scope its own fonts, the first row of its text parts (a group's is the Name part).
--- Its label is the part's, the declaration keeps the page's; a write also makes the editor list its rows again.
+-- The switch that gives the scope its own fonts, the first row of its text parts (a group's: Name and Text settings).
+-- Its label is the part's, and so is the name of its undo step; the declaration keeps the page's. A write also makes the
+-- editor list its rows again.
 FontRow("scope.override.enabled", function(P, GP, _, Meta, _, _, env)
     local ctx, ui = env.ctx, env.ui
     local row = { "toggle", "menu2." .. tostring(ctx.key) .. ".scope.override", false, { env.setting.label },
@@ -923,10 +924,7 @@ FontRow("scope.override.enabled", function(P, GP, _, Meta, _, _, env)
         meta = Meta("scope.override.enabled"), domain = "global" }
     local spec = Schema.UnitSpec(ctx, row, "toggle")
     spec.labelKey = "Use custom settings for this scope"
-    -- The undo step is named by the page switch's label; the part retitles its copy (as the Bars switch does).
-    local pageLabel = { GetText = function() return spec.labelKey end }
-    return { kind = "toggle", switch = true, dependents = true, row = row, spec = function() return spec end,
-        beforeBind = function(control) control._msuf2EditorHistoryWidget = { _msuf2Label = pageLabel } end }
+    return { kind = "toggle", switch = true, dependents = true, row = row, spec = function() return spec end, tip = env.setting.tip }
 end)
 -- The shadow rows also wait for Text shadow (Slug is explained on hover).
 local function ShadowReason(P, GP, scopeReason)
@@ -945,7 +943,7 @@ FontRow("font.family", function(P, GP, _, Meta)
         reason = function()
             local scope = GP.CurrentFontScope()
             if scope == "shared" or P.NameplateFontEditable() then return nil end
-            return M.Tr("Font family is global and can be changed in Shared scope.")
+            return M.Tr("Set in All frames. Every frame uses the same font.")
         end,
         enabled = function() return GP.CurrentFontScope() == "shared" or P.NameplateFontEditable() end,
         row = { "dropdown", "font.family", nil, { "Font (SharedMedia)", values, 340 },
