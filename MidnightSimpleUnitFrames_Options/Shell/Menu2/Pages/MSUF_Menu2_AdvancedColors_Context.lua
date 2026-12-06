@@ -328,10 +328,15 @@ end
 local function ContextIsSecret(value)
     return type(issecretvalue) == "function" and issecretvalue(value) == true
 end
+-- A restricted unit identity answers a secret string: it never reaches a compare, a table key or a label.
+local function ContextPlainToken(token)
+    if ContextIsSecret(token) then return nil end
+    return type(token) == "string" and token ~= "" and token or nil
+end
 local function ContextUnitClassToken(unit)
     if type(UnitClass) ~= "function" then return nil end
     local _, token = UnitClass(unit)
-    return token
+    return ContextPlainToken(token)
 end
 local function ContextPlainUnitValue(api, unit)
     if type(api) ~= "function" then return nil end
@@ -339,13 +344,19 @@ local function ContextPlainUnitValue(api, unit)
     if ContextIsSecret(value) then return nil end
     return value
 end
+local function ContextUnitReaction(unit)
+    if type(UnitReaction) ~= "function" then return nil end
+    local reaction = UnitReaction(unit, "player")
+    if ContextIsSecret(reaction) then return nil end
+    return tonumber(reaction)
+end
 local function ContextPowerToken(context)
     local token = ContextValue(context and context.powerToken, context)
     if type(token) ~= "string" or token == "" then
         local unit = ContextUnit(context)
         if ContextUnitExists(unit) and type(UnitPowerType) == "function" then
             local _, powerToken = UnitPowerType(unit)
-            token = powerToken
+            token = ContextPlainToken(powerToken)
         end
     end
     if type(token) ~= "string" or token == "" then
@@ -363,25 +374,20 @@ local function ContextClassPowerToken(context)
     return type(token) == "string" and token ~= "" and token or (M.colorsCPToken or "COMBO_POINTS")
 end
 local function ContextClassToken(context)
-    local token = ContextValue(context and context.classToken, context)
-    if type(token) ~= "string" or token == "" then
-        token = ContextUnitClassToken(ContextUnit(context))
-    end
-    if type(token) ~= "string" or token == "" then
+    local token = ContextPlainToken(ContextValue(context and context.classToken, context))
+        or ContextUnitClassToken(ContextUnit(context))
+    if not token then
         local preview = ContextPreviewUnitData(ContextUnit(context))
-        token = preview and preview.class or nil
+        token = ContextPlainToken(preview and preview.class)
     end
-    if type(token) ~= "string" or token == "" then
-        token = ContextUnitClassToken("player")
-    end
-    return type(token) == "string" and token ~= "" and token or "WARRIOR"
+    return token or ContextUnitClassToken("player") or "WARRIOR"
 end
 local function ContextReactionKind(context)
     local kind = ContextValue(context and context.reaction, context)
     if kind == "friendly" or kind == "neutral" or kind == "enemy" or kind == "dead" then return kind end
     local unit = ContextUnit(context)
-    if type(UnitIsDeadOrGhost) == "function" and UnitIsDeadOrGhost(unit) then return "dead" end
-    local reaction = type(UnitReaction) == "function" and tonumber(UnitReaction(unit, "player")) or nil
+    if ContextPlainUnitValue(UnitIsDeadOrGhost, unit) then return "dead" end
+    local reaction = ContextUnitReaction(unit)
     if reaction and reaction >= 5 then return "friendly" end
     if reaction == 4 then return "neutral" end
     local preview = ContextPreviewUnitData(unit)
@@ -513,12 +519,10 @@ local function ContextNPCHealthTarget(context)
         return ContextClassColor({ unit = unit, classToken = preview.class })
     end
     if general.npcClassColorBar == true and key ~= "pet" and key ~= "boss" then
-        local reaction = type(UnitReaction) == "function" and UnitReaction(unit, "player") or nil
-        if not ContextIsSecret(reaction) and tonumber(reaction) and tonumber(reaction) >= 5 then
+        local reaction = ContextUnitReaction(unit)
+        if reaction and reaction >= 5 then
             local token = ContextUnitClassToken(unit)
-            if not ContextIsSecret(token) and type(token) == "string" and token ~= "" then
-                return ContextClassColor({ unit = unit, classToken = token })
-            end
+            if token then return ContextClassColor({ unit = unit, classToken = token }) end
         end
     end
 
@@ -562,7 +566,6 @@ local function ContextNameEntityTarget(unit, key, classColor, npcColor, npcClass
     local classToken
     if exists then
         classToken = ContextUnitClassToken(unit)
-        if ContextIsSecret(classToken) then classToken = nil end
     elseif preview then
         classToken = preview.class
     end
