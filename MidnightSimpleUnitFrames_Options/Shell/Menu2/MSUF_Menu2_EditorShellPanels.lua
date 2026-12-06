@@ -740,6 +740,18 @@ local function ModeButton(ui, mode, label, prev, width)
     else button:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 8, -61) end
     return button
 end
+-- A wheel step ends on the top of an entry, so the first visible row always shows its label: down to the next top at or
+-- past the target, up to the last top at or before it.
+local function SnapScroll(ui, target, delta)
+    local snapped = target
+    for _, top in ipairs(ui.entryTops or {}) do
+        if delta < 0 then
+            if top >= target - 0.01 then return top end
+        elseif top <= target + 0.01 then snapped = top
+        else break end
+    end
+    return snapped
+end
 function Inspector.Build(ui)
     local panel = NewPanel(ui.body)
     ui.inspector = panel
@@ -764,6 +776,7 @@ function Inspector.Build(ui)
     ui.inspectorPanel, ui.inspectorChild = ScrollPanel(panel, 92)
     ui.rowCaches = {}
     ui.inspectorPanel:HookScript("OnVerticalScroll", function() Inspector.PaintRows(ui) end)
+    ui.inspectorPanel._msuf2SnapScroll = function(target, delta) return SnapScroll(ui, target, delta) end
 end
 local function LayerButton(ui)
     ui.layerButton = ModeButton(ui, "layer", "", nil, 28)
@@ -888,6 +901,77 @@ local function HideVisible(cache)
         for frame in pairs(cache.visible) do frame:Hide() cache.visible[frame] = nil end
     end
 end
+-- A part of FOLD_ROWS rows or fewer keeps every group open (UnitEditorSections opens them too), so its headings are plain
+-- labels; a longer part, or one with a group already shut, folds with a caret. A block row sits BLOCK_INDENT under its
+-- switch, and a switch that heads a block takes BLOCK_GAP above it.
+local FOLD_ROWS, BLOCK_INDENT, BLOCK_GAP = 20, 8, 8
+local function FoldsHeadings(entries)
+    local rows = 0
+    for _, entry in ipairs(entries) do
+        if entry.setting then rows = rows + 1
+        elseif entry.disclosure and not entry.expanded then return true end
+    end
+    return rows > FOLD_ROWS
+end
+local function HeadingFrame(ui, heading)
+    local frame = CreateFrame("Button", nil, ui.inspectorChild)
+    frame:SetHeight(16)
+    local c = T.colors.borderSoft
+    local rule = frame:CreateTexture(nil, "BORDER")
+    rule:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    rule:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    rule:SetHeight(1)
+    rule:SetColorTexture(c[1], c[2], c[3], 0.65)
+    frame.title = T.Font(frame, "GameFontNormalSmall", heading, T.colors.title, "accordion")
+    frame.title:SetJustifyH("LEFT")
+    frame.title:SetWordWrap(false)
+    frame.heading = heading
+    return frame
+end
+-- The caret and the hover come with the first fold: a heading that never folds is a label and a rule.
+local function FoldControls(ui, cache, frame)
+    frame.arrow = Pixel(frame:CreateTexture(nil, "OVERLAY"))
+    frame.arrow:SetSize(10, 10)
+    frame.arrow:SetPoint("LEFT", frame, "LEFT", 2, 1)
+    frame.arrow:SetTexture(T.media.collapseArrow)
+    local hover = frame:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints(frame)
+    hover:SetColorTexture(1, 1, 1, 0.06)
+    frame:SetScript("OnClick", function(self)
+        cache.openDetails[self.heading] = not cache.openDetails[self.heading]
+        ui:RefreshSelection()
+    end)
+end
+local function InspectorHeading(ui, cache, entry)
+    -- The frames of fold-able entries keep their own table, the one the editor tests read.
+    local store = cache.headers
+    if entry.disclosure then
+        cache.disclosures = cache.disclosures or {}
+        store = cache.disclosures
+    end
+    local frame = store[entry.heading]
+    if not frame then
+        frame = HeadingFrame(ui, entry.heading)
+        store[entry.heading] = frame
+    end
+    local folds = entry.disclosure and ui.foldHeadings or false
+    if frame.folds ~= folds then
+        if folds and not frame.arrow then FoldControls(ui, cache, frame) end
+        frame.folds = folds
+        frame:EnableMouse(folds)
+        if frame.arrow then frame.arrow:SetShown(folds) end
+        frame.title:ClearAllPoints()
+        frame.title:SetPoint("LEFT", frame, "LEFT", folds and 14 or 2, 1)
+        frame.title:SetPoint("RIGHT", frame, "RIGHT", 0, 1)
+    end
+    if folds and frame.open ~= entry.expanded then
+        frame.open = entry.expanded
+        T.ApplyCollapseVisual(frame.arrow, nil, entry.expanded, true)
+    end
+    local shortcut = ui.headingActions and ui.headingActions[entry.heading]
+    frame:SetWidth(ui.inspectWidth - 8 - (shortcut and shortcut:GetWidth() + 4 or 0))
+    return frame
+end
 local function PaintEntry(ui, entry, top, cache)
     local child, frame = ui.inspectorChild
     if entry.setting then
@@ -895,8 +979,11 @@ local function PaintEntry(ui, entry, top, cache)
         frame = cache.widgets[s.key]
         local controls = cache.controls
         if frame == nil then
-            local widget, holder = ui.mod.adapter.BuildRow(child, s, ui, ui.inspectWidth)
+            -- A block row is built narrower by its indent, so its right edge stays in the common column.
+            local indent = entry.block == "row" and BLOCK_INDENT or 0
+            local widget, holder = ui.mod.adapter.BuildRow(child, s, ui, ui.inspectWidth - indent)
             frame = holder or widget or false
+            if frame then frame._msuf2Indent = indent end
             cache.widgets[s.key] = frame
             controls = controls or {}
             cache.controls, controls[s.key] = controls, widget
@@ -907,27 +994,14 @@ local function PaintEntry(ui, entry, top, cache)
             if s.control then map[s.control] = widget end
             for _, alias in ipairs(s.aliases or {}) do map[alias] = widget end
         end
-    elseif entry.disclosure then
-        cache.disclosures = cache.disclosures or {}
-        frame = cache.disclosures[entry.heading]
-        if not frame then
-            frame = Panels.Button(child, "", function(button)
-                cache.openDetails[button.category] = not cache.openDetails[button.category]
-                ui:RefreshSelection()
-            end)
-            frame.category = entry.heading
-            cache.disclosures[entry.heading] = frame
-        end
-        T.SetTranslatedText(frame._msuf2Label, (entry.expanded and "−  " or "+  ") .. Tr(entry.heading))
-        local shortcut = ui.headingActions and ui.headingActions[entry.heading]
-        frame:SetWidth(ui.inspectWidth - 8 - (shortcut and shortcut:GetWidth() + 4 or 0))
     else
-        frame = cache.headers[entry.heading]
-        if not frame then frame = Title(child, entry.heading) cache.headers[entry.heading] = frame end
+        frame = InspectorHeading(ui, cache, entry)
     end
     if not frame then return 0 end
+    -- A heading sits low in its slot: the air is above it, and the rows below read as its own.
+    local x, y = 4 + (frame._msuf2Indent or 0), entry.setting and top or top + 4
     frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", child, "TOPLEFT", 4, -top)
+    frame:SetPoint("TOPLEFT", child, "TOPLEFT", x, -y)
     frame:Show()
     if frame.RefreshEditorRow and frame.editorControlRevision ~= ui.controlRevision then
         frame:RefreshEditorRow()
@@ -954,24 +1028,42 @@ function Inspector.PaintRows(ui, settling)
     cache.visible = cache.spare or {}
     cache.spare = oldVisible
     local revealAt
-    for _, entry in ipairs(ui.entries) do
+    -- The top of every entry, where a wheel step may land (see SnapScroll); the toolbar above the first entry is one too.
+    local tops, count, entries = ui.entryTops or {}, 1, ui.entries
+    ui.entryTops, tops[1] = tops, 0
+    for index, entry in ipairs(entries) do
         local s = entry.setting
-        local size = s and (cache.heights[s.key] or s.height or 48) or (entry.disclosure and 32 or 24)
+        local size = s and (cache.heights[s.key] or s.height or 48) or 24
+        local head = entry.block == "head" and index > 1 and entries[index - 1].setting and BLOCK_GAP or 0
         local reveal = s and s.key == ui.revealSetting
+        count = count + 1
+        tops[count] = y
         if reveal then revealAt = y end
-        if reveal or (y + size >= offset - 64 and y <= offset + height + 64) then
-            local actual = PaintEntry(ui, entry, y, cache)
+        if reveal or (y + head + size >= offset - 64 and y <= offset + height + 64) then
+            local actual = PaintEntry(ui, entry, y + head, cache)
             if s then cache.heights[s.key], size = actual, actual end
         end
-        y = y + size
+        y = y + head + size
     end
+    for i = #tops, count + 1, -1 do tops[i] = nil end
     for frame in pairs(oldVisible) do
         if not cache.visible[frame] then frame:Hide() end
         oldVisible[frame] = nil
     end
-    ui.inspectorChild:SetHeight(math.max(1, y + 6))
+    -- The end of the list is an entry top as well: pad below the last row up to the next top, so a list scrolled to its end
+    -- still starts on a row's label.
+    local last = y + 6
+    if last > height then
+        local need, pick = last - height - 0.01, nil
+        for i = count, 1, -1 do
+            if tops[i] < need then break end
+            pick = tops[i]
+        end
+        if pick then last = pick + height end
+    end
+    ui.inspectorChild:SetHeight(math.max(1, last))
     if revealAt then
-        local desired = math.max(0, math.min(revealAt, y + 6 - height))
+        local desired = math.max(0, math.min(revealAt, last - height))
         if math.abs(desired - offset) < 1 then
             ui.revealSetting = nil
         elseif not settling then
@@ -1107,6 +1199,7 @@ function Inspector.Refresh(ui)
         if ui.currentRows ~= cache then HideVisible(ui.currentRows) end
         ui.shownPart, ui.inspectWidth, ui.currentRows = part, width, cache
         ui.entries = BuildEntries(ui, part, ui.inspectorMode)
+        ui.foldHeadings = FoldsHeadings(ui.entries)
         ui.shownMode = ui.inspectorMode
         Actions(ui, part)
         Inspector.RefreshReset(ui)

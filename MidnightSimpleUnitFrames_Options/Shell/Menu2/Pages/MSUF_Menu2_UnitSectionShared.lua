@@ -736,6 +736,7 @@ local HEALTH_CHANGE_CHOICES = {
     },
 }
 local HEALTH_CHANGE_KEYS = { loss = "healthLossStyle", gain = "healthGainStyle", edge = "healthEdgeStyle" }
+local HEALTH_CHANGE_STILL = { instant = true, none = true }
 local healthChangeLists, healthChangeValid = {}, {}
 for kind, rows in pairs(HEALTH_CHANGE_CHOICES) do
     local valid = {}
@@ -761,8 +762,11 @@ function Shared.HealthChangeChoices(kind, currentConf)
     for i, row in ipairs(HEALTH_CHANGE_CHOICES[kind]) do
         local style = { loss = kind == "loss" and row[1] or nil, gain = kind == "gain" and row[1] or nil,
             edge = kind == "edge" and row[1] or nil, others = others }
-        items[i] = { value = row[1], text = row[2], tooltip = row[3], previewKind = "barOverlay",
-            barPreview = { healthChange = style } }
+        items[i] = { value = row[1], text = row[2], tooltip = row[3] }
+        -- Instant and None have no motion: a sample bar would only look like a color setting.
+        if not HEALTH_CHANGE_STILL[row[1]] then
+            items[i].previewKind, items[i].barPreview = "barOverlay", { healthChange = style }
+        end
     end
     if not currentConf then healthChangeLists[kind] = items end
     return items

@@ -211,7 +211,10 @@ function Scroll.WheelStepper(scroll)
         if IsShiftKeyDown and IsShiftKeyDown() then step = 180 end
         if IsControlKeyDown and IsControlKeyDown() then step = math.max(step, (scroll.GetHeight and scroll:GetHeight()) or step) end
         local current = AccessibleNumber(scroll:GetVerticalScroll() or 0, 0)
-        Scroll.SmoothTo(scroll, (scroll._msuf2SmoothScrollTarget or current) - delta * step)
+        local target = (scroll._msuf2SmoothScrollTarget or current) - delta * step
+        -- A scroll frame whose rows have a fixed top (the editor inspector) lands a step on one.
+        local snap = scroll._msuf2SnapScroll
+        Scroll.SmoothTo(scroll, snap and snap(target, delta) or target)
     end
 end
 function Scroll.CursorY(bar)

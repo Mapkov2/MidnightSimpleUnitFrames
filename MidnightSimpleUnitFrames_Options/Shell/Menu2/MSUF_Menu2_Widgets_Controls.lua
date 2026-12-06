@@ -487,7 +487,7 @@ local function CreateToggle(section, label, x, y, labelWidth)
         if not enabled then bg, br = T.colors.disabledSurface, T.colors.disabledEdge end
         local bgMul = enabled and (down and 1.14 or hover and 1.08 or 1) or 1
         local borderAlpha = enabled
-            and (checked and (down and 1.00 or hover and 0.96 or 0.88) or (down and 0.90 or hover and 0.80 or 0.68))
+            and (checked and (down and 1.00 or hover and 0.96 or 0.88) or 1.00)
             or 0.30
         local alpha = enabled and 1 or 0.58
         local tx = enabled and (hover and T.colors.title or T.colors.text) or (T.colors.disabled or T.colors.dim)

@@ -1,8 +1,8 @@
 -- health_change_menu_smoke.lua <root> [flavor]
 -- The health change style dropdowns on Unit and Group Basics, through the real
 -- menu and the spawned frames: an unset style shows the legacy fill switch,
--- every list row plays its own style on a sample bar while the list is open,
--- a pick reaches the live frame (Ember on and off again, every way out), and
+-- every list row but Instant and None plays its own style on a sample bar while
+-- the list is open (those two have no motion to show), a pick reaches the live frame (Ember on and off again, every way out), and
 -- the preview driver stops with the list.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
@@ -110,6 +110,12 @@ local function LaneBar(row)
     local scene = lane and lane.surface and lane.surface.scene
     return lane, scene and scene.frame and scene.frame.hpBar
 end
+-- Instant and None show no sample bar, in the list rows and in the closed field.
+local STILL = { instant = true, none = true }
+local function CheckStill(row)
+    local lane = row._msuf2BarPreview and row._msuf2BarPreview[1]
+    Check(not (lane and lane.host:IsShown()), "list row " .. tostring(row._msuf2Value) .. " shows a sample bar")
+end
 
 -- The menu reads styles without the unit frame engine; it must agree with the core compile.
 for _, sample in ipairs({ {}, { smoothFill = true }, { chunkedFill = true, smoothFill = true }, { emberFill = true },
@@ -150,8 +156,9 @@ Check(#rows == 10, "the Health loss list does not offer ten styles")
 local emberLane
 for _, row in ipairs(rows) do
     local lane, bar = LaneBar(row)
-    Check(lane and lane.host:IsShown() and bar, "list row " .. tostring(row._msuf2Value) .. " has no sample bar")
     local style = row._msuf2Value
+    if STILL[style] then CheckStill(row)
+    else Check(lane and lane.host:IsShown() and bar, "list row " .. tostring(style) .. " has no sample bar") end
     if style == "ember" then
         emberLane = lane
         Check(bar._msufFxLoss == "ember" and bar.SetValue == Common.LossFxSetValue, "the Ember row does not play Ember")
@@ -159,8 +166,6 @@ for _, row in ipairs(rows) do
         Check(bar._msufFxLoss == "liquid" and bar._msufLiveGlide ~= nil, "the Liquid row does not play Liquid")
     elseif style == "chunked" then
         Check(bar._msufChunkedLoss == true and bar._msufLossFx == nil, "the Chunked row does not play Chunked")
-    elseif style == "instant" then
-        Check(bar._msufChunkedLoss ~= true and bar._msufLiveGlide == nil, "the Instant row glides or trails")
     end
 end
 local driver = Check(loops[#loops], "the open list did not start a preview driver")
@@ -217,14 +222,20 @@ Pick(loss, "drop")
 Pick(edge, "splash")
 for _, row in ipairs(OpenList(gain)) do
     local _, bar = LaneBar(row)
-    Check(bar and bar._msufFxLoss == "drop" and bar._msufFxEdge == "splash" and bar._msufFxGain == row._msuf2Value,
-        "the heal row " .. tostring(row._msuf2Value) .. " does not play with the frame's loss and edge styles")
+    if STILL[row._msuf2Value] then CheckStill(row)
+    else
+        Check(bar and bar._msufFxLoss == "drop" and bar._msufFxEdge == "splash" and bar._msufFxGain == row._msuf2Value,
+            "the heal row " .. tostring(row._msuf2Value) .. " does not play with the frame's loss and edge styles")
+    end
 end
 for _, row in ipairs(OpenList(edge)) do
     local _, bar = LaneBar(row)
     local style = row._msuf2Value
-    Check(bar and bar._msufFxLoss == "drop" and bar._msufFxEdge == style,
-        "the edge row " .. tostring(style) .. " does not play with the frame's loss style")
+    if STILL[style] then CheckStill(row)
+    else
+        Check(bar and bar._msufFxLoss == "drop" and bar._msufFxEdge == style,
+            "the edge row " .. tostring(style) .. " does not play with the frame's loss style")
+    end
 end
 M.Widgets.CloseDropdown(true)
 Settle()
