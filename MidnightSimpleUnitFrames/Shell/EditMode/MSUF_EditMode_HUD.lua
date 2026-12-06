@@ -53,7 +53,6 @@ local alphaFS, stepFS
 local selectionFS, hintFS
 local hudStatusText, hudStatusKind, hudStatusUntil
 local selectionLastText, hintLastText, hintLastR, hintLastG, hintLastB, hintLastA
-local helpBtn
 local bgWidget, gridWidget
 
 local function RegisterPreviewAnimationRefreshOwner()
@@ -105,7 +104,6 @@ local function ApplyDockLayout()
     DockUI.logo:ClearAllPoints()
     DockUI.title:ClearAllPoints()
     DockUI.contextBtn:ClearAllPoints()
-    helpBtn:ClearAllPoints()
     cancelAllBtn:ClearAllPoints()
     exitBtn:ClearAllPoints()
     row2Frame:ClearAllPoints()
@@ -127,9 +125,7 @@ local function ApplyDockLayout()
         DockUI.logo:SetPoint("TOP", DockUI.grip, "BOTTOM", 0, -4)
         DockUI.title:Hide()
         DockUI.contextBtn:Hide()
-        helpBtn:SetSize(58, 26)
-        helpBtn:SetPoint("TOP", DockUI.logo, "BOTTOM", 0, -5)
-        DockUI.historyContainer:SetPoint("TOP", helpBtn, "BOTTOM", 0, -7)
+        DockUI.historyContainer:SetPoint("TOP", DockUI.logo, "BOTTOM", 0, -7)
         DockUI.primaryContainer:SetPoint("TOP", DockUI.historyContainer, "BOTTOM", 0, -7)
         exitBtn:SetSize(58, 28)
         exitBtn:SetPoint("BOTTOM", hudFrame, "BOTTOM", 0, 8)
@@ -169,9 +165,7 @@ local function ApplyDockLayout()
         DockUI.contextBtn:Show()
         DockUI.contextBtn:SetSize(compact and 80 or 96, BTN_H)
         DockUI.contextBtn:SetPoint("LEFT", compact and DockUI.logo or DockUI.title, "RIGHT", 8, 0)
-        helpBtn:SetSize(BTN_H, BTN_H)
-        helpBtn:SetPoint("LEFT", DockUI.contextBtn, "RIGHT", 8, 0)
-        DockUI.historyContainer:SetPoint("LEFT", helpBtn, "RIGHT", 8, 0)
+        DockUI.historyContainer:SetPoint("LEFT", DockUI.contextBtn, "RIGHT", 8, 0)
         exitBtn:SetSize(80, BTN_H)
         exitBtn:SetPoint("RIGHT", hudFrame, "RIGHT", -16, -7)
         cancelAllBtn:SetSize(88, BTN_H)
@@ -192,7 +186,7 @@ local function ApplyDockLayout()
         local historyWidth = max(1, tonumber(DockUI.historyContainer:GetWidth()) or 1)
         local laneLeft = 12 + 20 + 4 + 32
             + (compact and 8 or (7 + titleWidth + 8))
-            + contextWidth + 8 + BTN_H + 8 + historyWidth
+            + contextWidth + 8 + historyWidth
         local laneRight = dockWidth - 16 - 80 - 8 - 88
         local laneWidth = max(1, laneRight - laneLeft - 16)
         local measuredLeft = DockUI.historyContainer:GetRight()
@@ -320,59 +314,6 @@ local function BuildDockHeader()
     contextChevron:SetPoint("RIGHT", DockUI.contextBtn, "RIGHT", -7, 1)
     contextChevron:SetText("v")
     SetTip(DockUI.contextBtn, "Pick the frame or group to edit, including ones hidden behind another frame.")
-end
-
-local function BuildHelpButton()
-    --- Guided help remains available, but no longer dominates the toolbar.
-    helpBtn = DockUI.PixelLayoutRegion(CreateFrame("Button", nil, hudFrame, "BackdropTemplate"))
-    helpBtn:SetSize(BTN_H, BTN_H)
-    DockUI.PixelLayoutRegion(helpBtn, "SetBackdrop", { bgFile = W8, edgeFile = W8, edgeSize = 1,
-                          insets = { left = 1, right = 1, top = 1, bottom = 1 } })
-    helpBtn:SetBackdropColor(TH.onR * 0.20, TH.onG * 0.20, TH.onB * 0.20, 0.85)
-    helpBtn:SetBackdropBorderColor(TH.onR, TH.onG, TH.onB, 0.60)
-    do
-        local glow = DockUI.PixelLayoutRegion(helpBtn:CreateTexture(nil, "BACKGROUND", nil, -1))
-        glow:SetPoint("TOPLEFT", -3, 3)
-        glow:SetPoint("BOTTOMRIGHT", 3, -3)
-        glow:SetColorTexture(TH.onR, TH.onG, TH.onB, 0.08)
-        helpBtn._glow = glow
-
-        local hl = DockUI.PixelLayoutRegion(helpBtn:CreateTexture(nil, "HIGHLIGHT"))
-        hl:SetAllPoints()
-        hl:SetColorTexture(TH.onR, TH.onG, TH.onB, 0.12)
-
-        local lbl = MakeFS(helpBtn, "body", TH.onR, TH.onG, TH.onB, 1)
-        lbl:SetPoint("CENTER", 0, 0)
-        lbl:SetText("?")
-        helpBtn._label = lbl
-
-        local pulse = helpBtn:CreateAnimationGroup()
-        local fadeOut = pulse:CreateAnimation("Alpha")
-        fadeOut:SetFromAlpha(1)
-        fadeOut:SetToAlpha(0.45)
-        fadeOut:SetDuration(0.8)
-        fadeOut:SetOrder(1)
-        fadeOut:SetSmoothing("IN_OUT")
-        local fadeIn = pulse:CreateAnimation("Alpha")
-        fadeIn:SetFromAlpha(0.45)
-        fadeIn:SetToAlpha(1)
-        fadeIn:SetDuration(0.8)
-        fadeIn:SetOrder(2)
-        fadeIn:SetSmoothing("IN_OUT")
-        pulse:SetLooping("REPEAT")
-        helpBtn._pulse = pulse
-    end
-    helpBtn:SetScript("OnClick", DockUI.OpenGuidedTour)
-    helpBtn:SetScript("OnEnter", function(self)
-        if self._pulse then self._pulse:Stop() end
-        self:SetAlpha(1)
-        if not DockUI.OwnTooltip(self, "ANCHOR_BOTTOM", 0, -6) then return end
-        GameTooltip:SetText(HelpText("EM_HELP_BTN_TIP"), 1, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    helpBtn:SetScript("OnLeave", function()
-        DockUI.ReleaseTooltip()
-    end)
 end
 
 local function BuildExitControls()
@@ -742,7 +683,6 @@ local function AttachDockHovers()
     AttachDockHover(DockUI.grip)
     AttachDockHover(DockUI.logo)
     AttachDockHover(DockUI.contextBtn)
-    AttachDockHover(helpBtn)
     AttachDockHover(exitBtn)
     AttachDockHover(cancelAllBtn)
     AttachDockHover(DockUI.positionBtn)
@@ -763,7 +703,6 @@ local function EnsureHUD()
 
     BuildDockFrame()
     BuildDockHeader()
-    BuildHelpButton()
     BuildExitControls()
 
     --- Center controls: grouped by task so the HUD scans as Preview | Layout | Tools.
@@ -845,7 +784,11 @@ function HUD.RefreshControls(force)
             end
         else
             hudStatusText, hudStatusKind, hudStatusUntil = nil, nil, nil
-            SetHint(DefaultHintText(key ~= nil), TH.mutedR, TH.mutedG, TH.mutedB, 0.78)
+            --- With a frame selected and no popup open the line says how to reach its settings
+            --- (the nudge keys moved to the help button's tooltip).
+            local popupOpen = EM2.Popups and EM2.Popups.IsAnyOpen and EM2.Popups.IsAnyOpen()
+            SetHint(key ~= nil and not popupOpen and HelpText("Right-click or double-click a frame for its settings")
+                or DefaultHintText(key ~= nil), TH.mutedR, TH.mutedG, TH.mutedB, 0.78)
         end
     end
     if alphaFS and EM2.Grid then
@@ -947,7 +890,6 @@ function HUD.Show()
     DockUI.ScheduleLayoutSettle()
     HUD.RefreshControls(true)
     SetLayoutEventsEnabled(true)
-    if helpBtn and helpBtn._pulse then helpBtn._pulse:Play() end
     SetDockExpanded(true)
     if entering then DockUI.ArmDockIntro() end
     if EnsureDockState().autoHide then ScheduleDockAutoHide() end
@@ -962,7 +904,6 @@ function HUD.Hide()
         cf:Hide()
     end
     SetLayoutEventsEnabled(false)
-    if helpBtn and helpBtn._pulse then helpBtn._pulse:Stop() end
     if row2Frame then
         row2Frame:Hide()
     end

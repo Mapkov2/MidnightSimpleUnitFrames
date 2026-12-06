@@ -1,6 +1,6 @@
 --- EditMode/MSUF_EditMode_HUD_Dock.lua - where the Edit Mode toolbar sits
---- The per-character dock state, auto-hide, the entry slide, the guided tour
---- bridge, the Position popup and dragging the toolbar to a screen edge.
+--- The per-character dock state, auto-hide, the entry slide, the Position popup
+--- and dragging the toolbar to a screen edge.
 local _, MSUF = ...
 local ExportPublic = MSUF.ExportPublic
 local EM2 = MSUF.Optional("MSUF_EM2")
@@ -237,37 +237,6 @@ DockUI.ArmDockIntro = function()
     end)
     return true
 end
-
---- The full guided tour now lives inside the native MSUF menu.  Keep this
---- bridge late-bound because Menu2 can be installed after the Edit Mode HUD.
-local function ResolveMenu2()
-    local menu = MSUF.MSUF2
-    return type(menu) == "table" and menu or nil
-end
-
-local function OpenMenuGuidedTourAtEditMode()
-    local menu = ResolveMenu2()
-    local menuOpened = false
-    if menu and type(menu.Open) == "function" then
-        local result = menu.Open()
-        menuOpened = result ~= false
-    else
-        local result = MSUF.Require("MSUF2_Open", "Shell/EditMode/MSUF_EditMode_HUD_Dock.lua")()
-        menuOpened = result ~= false
-    end
-
-    -- Resolve again after opening: lazy menu installation may have populated
-    -- MSUF.MSUF2 during the call above.
-    menu = ResolveMenu2()
-    local openStage = menu and menu.OpenGuidedTourAtStage
-    if type(openStage) == "function" then
-        if openStage("edit_mode") ~= false then return true end
-    end
-    return menuOpened
-end
-
---- Help opens the menu-native guided tour at its Edit Mode chapter.
-DockUI.OpenGuidedTour = OpenMenuGuidedTourAtEditMode
 
 local function UpdateDockSwitch(row, enabled)
     if not row then return end

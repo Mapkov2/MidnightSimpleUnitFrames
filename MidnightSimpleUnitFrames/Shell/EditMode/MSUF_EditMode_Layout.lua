@@ -29,18 +29,6 @@ local IsConfigCombatLocked   = U.IsConfigCombatLocked
 local GetFrameEdgesUI        = EM2.Snap.GetFrameEdgesUI
 local GetCastbarOffsetKeys   = EM2.Nudge.GetCastbarOffsetKeys
 
-local function NotifyGuidedEditModeMoved(key)
-    local menu = MSUF.MSUF2
-    if menu and type(menu.NotifyGuidedEditModeMoved) == "function" then
-        return menu.NotifyGuidedEditModeMoved(key)
-    end
-    local tour = MSUF.GuidedTour6
-    if tour and type(tour.MarkEditModePlacementComplete) == "function" then
-        return tour:MarkEditModePlacementComplete(key)
-    end
-    return false
-end
-
 --- Group drag commits re-apply their kind's geometry (EditMode_Core Util).
 local function RefreshGroupGeometryScoped(kind)
     return U.RefreshGroupGeometryScoped(kind, "EM2_LAYOUT_GROUP_GEOMETRY")
@@ -1138,7 +1126,6 @@ function Ticker.SetExternalPosition(key, axis, value, relative)
     end
     if applied then
         undo.CommitChange()
-        NotifyGuidedEditModeMoved(key)
     else
         undo.CancelChange()
     end
@@ -1218,7 +1205,6 @@ function Ticker.EndDrag()
 
     if moved then
         moved = d.strategy:commit(d, cx, cy, uiScale) ~= false
-        if moved then NotifyGuidedEditModeMoved(d.key) end
     end
 
     if tickerFrame then

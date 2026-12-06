@@ -60,7 +60,7 @@ MSUF is made for players who want clear combat information, extensive visual con
 - Class Power displays for class resources
 - Full Edit Mode positioning, previews, snapping and layer controls
 - Profiles, specialization switching and profile import/export
-- Searchable options, guided setup and recovery tools
+- Searchable options and recovery tools
 - Optional LibSharedMedia and Clique integration
 
 ## Feature highlights
@@ -81,7 +81,7 @@ Arena Frames are available on Midnight (3 opponents), TBC Anniversary and Mists 
 - Configurable Class Power displays, including an optional Guardian Druid Ironfur tracker
 - Resource marks can use a learned spell's minimum cost on Retail and WoW Forever: Class Resources > Extras > Resource marks and thresholds. Enter a spell ID, link or name. Costs refresh outside combat, including talent replacements; the displayed threshold stays fixed during combat.
 - SharedMedia textures and fonts and Clique compatibility
-- Searchable, load-on-demand options with guided setup and recovery tools
+- Searchable, load-on-demand options with recovery tools
 - Twelve included locales: English, German, French, Spanish, Italian, Portuguese, Russian, Korean and Simplified/Traditional Chinese
 - Performance-oriented event routing designed to stay quiet when features are disabled
 

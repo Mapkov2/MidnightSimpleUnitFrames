@@ -317,7 +317,7 @@ end
 --- ==========================================================================
 --- Generic command registrations
 ---
---- Menu-owned commands (edit mode, search, guided setup, page navigation) are
+--- Menu-owned commands (edit mode, search, page navigation) are
 --- registered from the Options addon's Shell/Menu2/MSUF_Menu2_API.lua, which
 --- loads on first configuration demand.
 --- ==========================================================================

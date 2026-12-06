@@ -141,8 +141,6 @@ local FORWARDED_GLOBALS = {
     "MSUF_GetCurrentMirrorPage",
     "MSUF_GetMirrorPages",
     "MSUF_OpenExactSettingControl",
-    "MSUF_StartGuidedTour",
-    "MSUF_ResumeGuidedTour",
 }
 
 if not IsReady() then
@@ -205,13 +203,6 @@ local function RegisterDeferredOptionCommands()
             usage = "/msuf search <text>",
             help = "Search the options menu and open the matching settings.",
         },
-        {
-            name = "tour",
-            aliases = { "guide", "setup" },
-            group = "general",
-            usage = "/msuf tour",
-            help = "Start or resume the guided setup.",
-        },
         menu.LocaleCommandDescriptor(),
         {
             name = "stutter",
@@ -230,8 +221,8 @@ local function RegisterDeferredOptionCommands()
             name = "firstload",
             group = "diagnostics",
             dev = true,
-            usage = "/msuf firstload [fresh/upgrade/status]",
-            help = "Replay the first-start flow or the upgrade highlights.",
+            usage = "/msuf firstload [status]",
+            help = "Replay the first-start frame setup.",
         },
     }
 
