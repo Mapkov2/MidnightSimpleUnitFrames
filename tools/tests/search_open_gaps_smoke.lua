@@ -63,6 +63,11 @@ ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
 -- Colors stays a public page with catalog controls; every other target is an editor row or action.
 local function Visible(controlId)
+    -- A group list control lives in the editor's aura list workspace, under that page's id.
+    local workspace = M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI.auraListEntry
+    for _, widget in ipairs(workspace and workspace.searchWidgets or {}) do
+        if widget._msuf2RuntimeControlId == (controlId:gsub("^menu2%.gf_auras%.", "menu2.aura_lists.")) then return widget:IsVisible() end
+    end
     local record = M.RuntimeControlCatalog.Get(controlId)
     if record then return record.widget and record.widget:IsVisible() end
     local setting = ui.inspectedSetting

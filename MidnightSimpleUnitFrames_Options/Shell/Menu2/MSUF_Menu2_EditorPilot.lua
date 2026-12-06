@@ -255,6 +255,11 @@ function Pilot.RevealResult(page, exact)
     if page == "gf_priority" and (control:match("%.open_edit_mode$") or control:match("%.binding%.capture$")) then
         return Flash(M.GroupEditor.PriorityTarget(M.GroupEditor.Open("priority"), control))
     end
+    -- The 7.0 spell card's add button is the "+" tile of the Spell Icons workspace (Spell indicators > Edit list).
+    if control == "menu2.gf_auras.group.spell.custom.add" then
+        local ui = M.GroupEditor.Open(scope)
+        return ui and M.AuraLists.OpenSetting(ui, { page = page, control = control }) or false
+    end
     if page == "opt_castbar" and scope == "all frames" and not exact.settingKey then
         local selector = control == "menu2.opt.castbar.global.timers.selected"
         if not kind or selector and kind == "menuTab" then

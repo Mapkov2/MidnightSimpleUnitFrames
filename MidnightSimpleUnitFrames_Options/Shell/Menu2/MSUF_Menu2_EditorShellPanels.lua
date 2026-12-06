@@ -340,10 +340,10 @@ local function ReleasePresence(row)
     check._msuf2ControlSchema, check._msuf2CommandAction = nil, nil
 end
 -- A pooled row flips between the two colours as parts come and go, so this skips the page registration T.StyleFontString
--- repeats; the skin still repaints the label with the colour it was last given.
-local function TintLabel(label, off)
+-- repeats; the skin still repaints the label with the colour it was last given. A tone names a theme colour (the warning note).
+local function TintLabel(label, off, tone)
     local roles = T.fontRoleColors
-    local c = off and T.colors.muted or roles and roles[label._msuf2FontRole] or T.colors.text
+    local c = tone and T.colors[tone] or off and T.colors.muted or roles and roles[label._msuf2FontRole] or T.colors.text
     MSUF.MenuSkin.TrackText(label, c)
     label:SetTextColor(c[1], c[2], c[3], c[4] or 1)
 end
@@ -1101,6 +1101,7 @@ local function Actions(ui, part)
         note:SetWidth(ui.inspectWidth - 8)
         note:SetWordWrap(true)
         T.SetTranslatedText(note, Tr(actions.note))
+        TintLabel(note, nil, actions.tone)
         note:Show()
         y = math.max(22, (note:GetStringHeight() or 0) + 6)
     elseif ui.actionsNote then ui.actionsNote:Hide() end

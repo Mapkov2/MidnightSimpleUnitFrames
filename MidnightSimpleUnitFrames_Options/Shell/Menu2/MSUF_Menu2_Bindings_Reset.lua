@@ -62,11 +62,7 @@ local GROUP_RESET_INFO = ResetInfo("Group Frames", "group",
     "Party, Raid, Mythic Raid, and Priority Frame layout, bars, auras, indicators, scope overrides and positions; character-specific Priority pins are retained"
 )
 local PAGE_RESET_INFO = {
-    gf_layout = GROUP_RESET_INFO,
-    gf_bars = GROUP_RESET_INFO,
-    gf_auras = GROUP_RESET_INFO,
-    gf_indicators = GROUP_RESET_INFO,
-    gf_priority = GROUP_RESET_INFO,
+    gf_editor = GROUP_RESET_INFO,
     opt_bars = ResetInfo("Bars", "bars", "shared bar textures, gradients, rounded frame corners, absorb display, outlines, highlight borders, " ..
         "power smoothing and all per-unit/group bar overrides"),
     opt_fonts = ResetInfo("Fonts", "fonts", "shared font family, text style, name/power text coloring, name shortening and all per-unit/group font overrides"),

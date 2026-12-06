@@ -104,7 +104,7 @@ for _, scope in ipairs(allScopes) do
     Check(core.GF.GetConf(scope).targetIndicator == false, "QoL reset changed a group target setting")
     Check(core.GF.GetConf(scope).targetR == 0.193, "QoL reset changed group target color")
 end
-Check(M.ResetPageToDefaults("gf_indicators") == true, "Group Frames reset failed")
+Check(M.ResetPageToDefaults("gf_editor") == true, "Group Frames reset failed")
 Settle()
 for _, scope in ipairs(allScopes) do
     Check(core.GF.GetConf(scope).targetIndicator ~= false, "Group Frames reset no longer restores every group scope")

@@ -1633,6 +1633,22 @@
       ]
     },
     {
+      "test": "tools/tests/menu_group_editor_parity_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "enUS"
+      ]
+    },
+    {
       "test": "tools/tests/menu_editor_settings_workspace_smoke.lua",
       "phase": "menu",
       "clients": [

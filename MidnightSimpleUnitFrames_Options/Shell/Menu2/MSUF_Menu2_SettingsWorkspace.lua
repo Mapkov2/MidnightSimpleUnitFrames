@@ -219,6 +219,10 @@ function Lists.OpenSetting(ui, setting)
     for _, widget in ipairs(entry.searchWidgets) do
         local id = widget._msuf2RuntimeControlId
         if id and id:match("^menu2%.aura_lists%.(.+)$") == suffix and widget:IsVisible() then
+            -- The spell grid answers with its "+" tile, the control the hit names.
+            for _, tile in ipairs(widget._tiles or {}) do
+                if tile._isAddTile and tile:IsVisible() then widget = tile end
+            end
             if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(widget, "info") end
             return true
         end
