@@ -298,7 +298,7 @@ function adapter.BindPresence(ui, part, check)
 end
 local paletteParts = { "Whole group", "Health", "Frame Outline" }
 -- Painted again with every control write, so the action is made once per scope.
-local moveActions = {}
+local moveActions, textColorActions = {}, {}
 function adapter.Actions(part, scope, ui)
     if part.key == "Whole group" then
         local colors = {}
@@ -323,6 +323,22 @@ function adapter.Actions(part, scope, ui)
             ui:RefreshSelection()
             if ui.prioritySample and ui.prioritySample:IsVisible() then ui.prioritySample:Refresh() end
         end } }
+    end
+    local status = part.presence and part.presence.status
+    if status and M.GroupPreviewModel.StatusSpecIsText(status) then
+        local key = scope .. "\031" .. part.key
+        local action = textColorActions[key]
+        if not action then
+            action = { { label = "Status text color", palette = true, header = true, click = function(button)
+                -- Kept across page rebuilds, so it reads the editor of the moment.
+                local current = M.cache[PAGE] and M.cache[PAGE].editorUI
+                if M.activeKey ~= PAGE or not current or current.scope ~= scope or current.inspectedKey ~= part.key
+                    or M.BlockCombatAction() then return end
+                return M.Widgets.OpenTextQuickSettings(button, M.GroupIndicatorsParts.EditorStatusTextOptions(scope, status))
+            end } }
+            textColorActions[key] = action
+        end
+        return action
     end
     if part.companion and not adapter.CanToggle(part, scope) then
         return { note = "Enable the group to use these frames.",

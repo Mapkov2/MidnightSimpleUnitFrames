@@ -83,6 +83,41 @@ local function Scope(scope)
     assert(moved == "gf_" .. scope, "Whole group lost Move on screen for " .. scope)
 end
 for _, scope in ipairs(scopes) do Scope(scope) end
+-- A group status text keeps 7.0's text color palette: a curved Level Text and Threat % list the colors they are painted with.
+do
+    assert(ui:SetScope("party"))
+    w:RunTimers()
+    local conf, open, opened = db.gf_party, M.Widgets.OpenTextQuickSettings, nil
+    M.Widgets.OpenTextQuickSettings = function(_, options) opened = options return true end
+    local function References(key, field, value)
+        local saved = field and conf[field]
+        if field then conf[field] = value core.GF.InvalidateConfCache() end
+        local part = assert(ui.partByKey[key], key)
+        assert(ui:SelectPart(key, false))
+        local actions = ui.mod.adapter.Actions(part, "party", ui)
+        assert(actions and actions[1] and actions[1].palette and actions[1].label == "Status text color", key .. " lost its text color palette")
+        assert(ui.mod.adapter.Actions(part, "party", ui) == actions, key .. ": a repaint made the palette action again")
+        opened = nil
+        actions[1].click({})
+        local text = assert(opened and opened.textSettings, key .. ": the palette did not open")
+        assert(text.group == true and text.scope == "party" and text.kind == "status", key)
+        local references = text.colorReferences()
+        if field then conf[field] = saved core.GF.InvalidateConfCache() end
+        return references
+    end
+    assert(#M._levelDifficultyColorReferences == 5)
+    assert(References("Level Text", "levelTextDifficultyColor", true) == M._levelDifficultyColorReferences)
+    assert(References("Level Text", "levelTextDifficultyColor", false) == nil)
+    if core.Client.SupportsThreatText == true then
+        assert(#M._threatCurveColorReferences == 3)
+        assert(References("Threat %", "threatTextColorCurve", true) == M._threatCurveColorReferences)
+        assert(References("Threat %", "threatTextColorCurve", false) == nil)
+    else
+        assert(not ui.partByKey["Threat %"])
+    end
+    assert(References("Dead Text") == nil)
+    M.Widgets.OpenTextQuickSettings = open
+end
 local function Sample(ui)
     for _, holder in ipairs({ ui.companionHost:GetChildren() }) do
         if holder.buttons and holder:IsVisible() then return assert(holder.buttons[1]) end

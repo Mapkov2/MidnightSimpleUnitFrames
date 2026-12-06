@@ -282,6 +282,35 @@ function Parts.OutlineWarning(scope)
     end
 end
 
+-- The color palette of a group status text part (7.0's Selected Status Text Settings). A difficulty-graded Level Text and a
+-- threat-curved Threat % list the global colors they are painted with; nil keeps the group font color every other status text uses.
+function Parts.EditorStatusTextOptions(scope, spec)
+    return {
+        title = "Selected Status Text Settings",
+        historyLabel = "Group status text color",
+        historySource = "menu:group-status-text-color",
+        textSettings = {
+            scope = scope,
+            group = true,
+            kind = "status",
+            subtitle = "Font style and color are synchronized with the Fonts menu for this group scope.",
+            colorTitle = "Group status text color",
+            colorReferences = function()
+                if spec.value == "levelText" and Bool(scope, "levelTextDifficultyColor", true) then
+                    return M._levelDifficultyColorReferences
+                end
+                if spec.value == "threatText" and Bool(scope, "threatTextColorCurve", true)
+                    and M._threatCurveColorReferences and #M._threatCurveColorReferences > 0 then
+                    return M._threatCurveColorReferences
+                end
+                return nil
+            end,
+            maxColorTargets = 5,
+            capabilities = { baseline = false },
+        },
+    }
+end
+
 -- The status-icon helpers the editor spec rows share (value lists, selected-field options, Reset selected), plus the
 -- Status Preview card widgets. They read only the selected scope and indicator.
 local StatusIcons = {}
