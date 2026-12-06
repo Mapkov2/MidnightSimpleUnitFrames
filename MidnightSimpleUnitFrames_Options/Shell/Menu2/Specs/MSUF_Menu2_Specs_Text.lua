@@ -352,9 +352,9 @@ local function StatusIs(unit, value)
     local spec = M.UnitPage.CurrentStatusSpec(unit)
     return spec ~= nil and spec.value == value and StatusOn(unit)
 end
-local function RefreshRuntime(unit)
+local function RefreshRuntime(unit, requested)
     local UP = M.UnitPage
-    UP.RefreshStatusRuntime(unit, UP.CurrentStatusSpec(unit))
+    UP.RefreshStatusRuntime(unit, UP.CurrentStatusSpec(unit), requested)
 end
 -- The page's BindScalar: a setting, or the family of every indicator's field the selected indicator picks from.
 local function StatusScalar(ctx, unit, path, kind, d)
@@ -394,11 +394,18 @@ local function AddStatus(control, kind, make)
     end)
 end
 
+-- The click asks for the status domains once: the write carries them and the refresh after it only runs the runtime.
+local function SetStatusShown(unit, key, value, reason)
+    local UP = M.UnitPage
+    local spec = UP.CurrentStatusSpec(unit)
+    UP.SetBool(unit, key, value, reason, { preview = true, text = true, fonts = spec and spec.value == "level" })
+end
+
 -- The selected indicator: its switch, anchor, symbol, custom icon and layer.
 AddStatus("unit.status.selected.enabled", "toggle", function(unit, UP)
     return { switch = true, args = { "Enabled", 0, -24, 0, "HIDDEN" }, search = "Status indicator enabled",
         get = function() return UP.StatusEnabled(unit, UP.CurrentStatusSpec(unit)) end,
-        field = "show", write = { call = UP.SetBool, args = { "MSUF2_STATUS_ENABLED", STATUS_PREVIEW }, after = function() RefreshRuntime(unit) end }
+        field = "show", write = { call = SetStatusShown, args = { "MSUF2_STATUS_ENABLED" }, after = function() RefreshRuntime(unit, true) end }
             --[[schema setter: J5.UnitStatus.Enabled]] }
 end)
 local function StatusChoice(control, label, search, specField, default, reason, values, enabled)

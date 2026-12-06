@@ -776,7 +776,7 @@ return {
             differs = "SetBool without strictBoolean/success; no section-state Refresh(); the per-indicator virtual command has no site",
             evidence = {
                 { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
-                    [[args = { "MSUF2_STATUS_ENABLED", STATUS_PREVIEW }]] },
+                    [[args = { "MSUF2_STATUS_ENABLED" }]] },
             },
         },
         source = [====[set = function(value)
@@ -1281,8 +1281,8 @@ end]====] },
             source = [====[set = function(value)
             local spec = UP.CurrentStatusSpec(unit)
             if not spec then return end
-            UP.SetBool(unit, spec.show, value, "MSUF2_STATUS_ENABLED", STATUS_PREVIEW)
-            RefreshRuntime(unit)
+            UP.SetBool(unit, spec.show, value, "MSUF2_STATUS_ENABLED", { preview = true, text = true, fonts = spec.value == "level" })
+            RefreshRuntime(unit, true)
         end]====] } },
     ["J5.UnitStatus.RaidGroup"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua", source = [====[set = function(value)
                     if value ~= "BRACKET" and value ~= "NONE" then value = "PAREN" end

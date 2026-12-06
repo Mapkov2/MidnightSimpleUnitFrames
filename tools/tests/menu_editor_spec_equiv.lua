@@ -239,7 +239,7 @@ end
 -- The list switches whose spec records the undo step as a click on the control does, under the control's own label and source:
 --   renamed  a step the hidden page once recorded under a code name (the apply reason, the saved key)
 --   added    a switch whose setter ran outside a click, so the spec's click owes the one step
---   status   renamed (the hidden page also wrote the status twice; that repeat was never part of the row spec's check)
+--   status   renamed, and the one apply request of the click (the hidden page also wrote the status twice)
 local STEP_CASES = {
     renamed = { "absorb%.negative%.enabled$", "absorb%.heal%.prediction%.enabled$", "absorb%.positive%.enabled$" },
     added = { "gloss%.health%.enabled$", "gloss%.power%.enabled$", "^menu2%.uf_player%.auras%.custom%-container%.",
@@ -251,10 +251,22 @@ local function StepCase(control)
         for _, pattern in ipairs(patterns) do if control:find(pattern) then return case end end
     end
 end
-local function CheckOwnStep(access, steps)
+local function CheckOwnStep(access, steps, status)
     local label = M.Tr(access.declaration.labelKey)
     assert(#steps == 1 and steps[1].label == label and steps[1].source == access.command.sourceFn(label),
         "a list switch's row spec must record one undo step under the control's own label and source: " .. Canon(steps))
+    if not status then return end
+    -- A request logs under one name at both layers (the menu's and the apply service's), so one request is one distinct entry.
+    local seen, requests = {}, {}
+    for _, entry in ipairs(status.log) do
+        if entry:find("^RequestUnitDomains") and not seen[entry] then
+            seen[entry] = true
+            requests[#requests + 1] = entry
+        end
+    end
+    assert(#requests == 1, "the status switch must ask for its apply domains once per click: " .. Canon(status.log))
+    local fonts = "fonts=" .. tostring(status.setting.status == "level") .. ",preview=true,text=true}"
+    assert(requests[1]:find(fonts, 1, true), "the status switch's request lost a domain (" .. fonts .. "): " .. requests[1])
 end
 local toolResult
 local OpenTool = M.EditorPilot.OpenTool
@@ -1338,7 +1350,7 @@ for _, part in ipairs(ui.parts) do
                     ("a list switch that is not editable wrote (%s, %s): %s"):format(setting.control, state.name, Canon(out)))
                 local case = viaRow and StepCase(setting.control)
                 if case and out.enabled then
-                    CheckOwnStep(viaRow, steps)
+                    CheckOwnStep(viaRow, steps, case == "status" and { log = out.log, setting = setting })
                     stepCases[case] = stepCases[case] + 1
                 end
                 checks = checks + 1

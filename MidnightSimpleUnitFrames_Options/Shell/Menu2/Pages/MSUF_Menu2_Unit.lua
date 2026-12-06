@@ -1228,7 +1228,7 @@ end
 -- Core refresh entry points by global name, resolved on first use: this runs on every
 -- status setting change, a slider drag included.
 local StatusRuntimeFns = {}
-function UnitPage.RefreshStatusRuntime(unit, spec)
+function UnitPage.RefreshStatusRuntime(unit, spec, requested)
     local runtimeRefreshed = false
     if spec and spec.refresh then
         local refresh = StatusRuntimeFns[spec.refresh] or MSUF.Require(spec.refresh, SELF)
@@ -1247,6 +1247,8 @@ function UnitPage.RefreshStatusRuntime(unit, spec)
             preview(true, "MSUF2_LEVEL_INDICATOR")
         end
     end
+    -- A write that carried these domains itself (the Enabled switch) has asked already; a second request would repeat it.
+    if requested then return end
     M.RequestUnitDomains(unit, "MSUF2_STATUS_INDICATOR", { preview = true, text = true, fonts = spec and spec.value == "level" })
 end
 -- Text keys are read with a general fallback (ReadText), so no seeding step
