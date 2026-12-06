@@ -43,17 +43,25 @@ end
 
 if isForever then
     local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-    local menu = MenuWorld.Open(root, flavor, { page = "gf_auras", world = h.world })
+    local menu = MenuWorld.Open(root, flavor, { page = "home", world = h.world })
     local M, page = menu.M, menu.M.GroupPage
-    local entry = assert(M.cache.gf_auras)
-    assert(entry.sections.si)._msuf2CollapsibleEntry.SetOpenImmediate(true)
-    menu:RunTimers()
-    local duplicateToggle
-    for _, widget in ipairs(entry.searchWidgets) do
-        local schema = widget._msuf2ControlSchema
-        if schema and schema.id:match("spell%.selected%.auto_blacklist$") then duplicateToggle = widget end
+    -- The group editor shows the spell indicator rows of one scope; the row is re-read from the open editor after every change.
+    local function DuplicateToggle(scope)
+        local ui = M.GroupEditor.Open(scope, "Spell indicators")
+        ui.body:SetSize(1250, 540)
+        ui.inspectorPanel:SetSize(380, 470)
+        ui:Layout()
+        ui:RefreshSelection()
+        menu:RunTimers()
+        local part = assert(ui.partByKey["Spell indicators"], scope .. " editor has no Spell indicators part")
+        for _, row in ipairs(part.settings) do
+            if row.control and row.control:match("spell%.selected%.auto_blacklist$") then
+                assert(ui:Reveal(scope, part.key, row), scope .. " duplicate icon control did not reveal")
+                return assert(ui.unitEditorWidgets[row.key], scope .. " duplicate icon control is missing")
+            end
+        end
+        error(scope .. " duplicate icon row is missing")
     end
-    assert(duplicateToggle, "duplicate icon control is missing")
     for _, scope in ipairs({ "party", "raid" }) do
         local conf = page.Conf(scope)
         conf.enabled = true
@@ -72,8 +80,8 @@ if isForever then
         renew.enabled, renew.autoBlacklist = true, true
         conf.spellIndicators.specs[specKey].Renew = renew
         conf.spellIndicators.specs[specKey]["6788"] = { enabled = true, autoBlacklist = true, custom = true, spells = "6788" }
-        M.SetMenuStateValue("gfScope", scope)
         M.Refresh()
+        local duplicateToggle = DuplicateToggle(scope)
         assert(not duplicateToggle:IsEnabled() and not duplicateToggle:GetChecked(),
             scope .. " Weakened Soul leaves duplicate suppression available")
         local reason = M.Widgets.DisabledReasonText(duplicateToggle)
@@ -96,6 +104,7 @@ if isForever then
 
         page.SetCurrentSpellAura(scope, "Renew")
         M.Refresh()
+        duplicateToggle = DuplicateToggle(scope)
         assert(duplicateToggle:IsEnabled() and duplicateToggle:GetChecked()
             and not M.Widgets.DisabledReasonText(duplicateToggle), scope .. " switching spells did not restore duplicate suppression")
     end

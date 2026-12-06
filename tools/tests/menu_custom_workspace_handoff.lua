@@ -19,17 +19,20 @@ M.ControlSchema.Bind = function(ctx, widget, spec)
     end
     return bind(ctx, widget, spec)
 end
+-- The workspace builder no longer belongs to a page: the editor's aura lists hand it a context of their own. This is the same
+-- page entry a build creates, held by the test.
+local function Context(key)
+    local wrapper = mw.env.CreateFrame("Frame", nil, mw.env.UIParent)
+    wrapper:SetSize(900, 600)
+    local entry = { key = key, wrapper = wrapper, refreshers = {}, fontStrings = {}, searchWidgets = {}, height = 600, editorSource = true }
+    return M.CreateContext(key, wrapper, entry)
+end
 for _, unit in ipairs({ "player", "target" }) do
-    local key = "uf_" .. unit
-    assert(mw:Select(key))
-    local entry = M.cache[key]
-    local ctx = M.CreateContext(key, entry.wrapper, entry)
+    local ctx = Context("uf_" .. unit)
     for index = 1, 4 do
         probingDefensives = unit == "player" and index == 4
         for _, tool in ipairs({ "filters", "layout", "appearance", "effect", "behavior", "setup", "whitelist" }) do
-            capturingMotion = unit == "player" and index == 4 and tool == "appearance"
             M.BuildAuras3CompactCustomWorkspace(ctx, M.Widgets.PageBuilder(ctx), unit, index, tool)
-            capturingMotion = false
         end
     end
 end

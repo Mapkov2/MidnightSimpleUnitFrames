@@ -656,15 +656,23 @@ tail.groupAccessGate = true
 assert(not core.AuraConfig.CombinedAuraBarLanes(partyConfig.lanes), "joined AuraGroups with different visibility policies")
 tail.groupAccessGate = nil
 
+-- A search route opens the unit or group editor; a fixture body has no layout until it is sized once.
+for _, ui in ipairs({ menu.EditorPilot.Open("target"), menu.GroupEditor.Open("party") }) do
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout()
+    ui:RefreshSelection()
+end
+mw:RunTimers()
 local function AuraBarCommand(page, prefix, suffix, prepareKind, prepareValue, customSetter)
     local id = prefix .. suffix
     local _, found, exact = menu.Search._CoreAPI.OpenSearchTarget(page, "Aura bars", nil, nil, nil, {
         controlId = id, sectionId = page == "gf_auras" and "group_auras" or "auras",
         prepareKind = prepareKind, prepareValue = prepareValue,
     })
-    local record = menu.RuntimeControlCatalog.Get(id)
-    assert(found and exact and record, "missing aura bar control: " .. id)
-    local widget = record.widget
+    local ui = menu.cache[menu.activeKey].editorUI
+    local widget = ui and ui.unitEditorWidgets and ui.unitEditorWidgets[id]
+    assert(found and exact and widget, "missing aura bar control: " .. id)
     local schema = widget._msuf2ControlSchema
     assert(schema.write or (customSetter and schema.customSetReason), "aura write policy missing: " .. id)
     return assert(widget._msuf2CommandAction)
@@ -678,11 +686,11 @@ local function GroupControl(path)
     return AuraBarCommand("gf_auras", "menu2.gf_auras.auras.group-workspace.lane.buff.", path, "groupAuraWorkspace", "party_buff_bars")
 end
 
-local unitMotion = AuraBarCommand("uf_target", "menu2.uf_target.auras.style.lane.buff.",
-    "animate-new-icons", "unitAuraWorkspace", "buff_style", true)
+local unitMotion = AuraBarCommand("auras3_styling", "menu2.auras3_styling.auras.style.appearance.buff.",
+    "animate-new-icons", "auraStyleContainer", "buff", true)
 unitMotion.set(true)
 assert(auras.ResolveUnitFrameConfig("target").lanes.buff.animateAppearance == true,
-    "Unit Buff Style did not enable shared motion")
+    "Shared Buff Appearance did not enable shared motion")
 local groupMotion = AuraBarCommand("gf_auras", "menu2.gf_auras.auras.group-style.lane.buff.",
     "animate-new-icons", "groupAuraWorkspace", "party_buff_style", true)
 assert(groupMotion.get() == true, "Group Buff Style did not inherit shared motion")
