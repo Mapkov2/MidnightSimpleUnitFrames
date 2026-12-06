@@ -101,6 +101,7 @@ local function ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sam
     end
     Schema.Custom(button, declaration)
     if declaration.setting then Schema.SetSetting(button, declaration.setting) end
+    if painter and M.AttachEditorOutlineGear then M.AttachEditorOutlineGear(button, "painter") end
     button:SetScript("OnClick", declaration.action)
     M.TrackRefresh(ctx, function() W.SetControlEnabled(button, Enabled()) end)
     return button, holder

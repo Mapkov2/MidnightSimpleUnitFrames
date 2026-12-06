@@ -1623,6 +1623,21 @@
       ]
     },
     {
+      "test": "tools/tests/menu_editor_outline_gear_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_editor_blocks_smoke.lua",
       "phase": "menu",
       "clients": [

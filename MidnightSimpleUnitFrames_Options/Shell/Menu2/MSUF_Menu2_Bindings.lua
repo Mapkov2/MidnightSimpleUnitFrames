@@ -364,7 +364,10 @@ local function AttachCommandAction(ctx, widget, kind, getValue, setValue, opts)
     M.DeclareExactSearchPreparation(widget, opts)
     local command = NewCommandAction(ctx, widget, kind, getValue, setValue, opts)
     widget._msuf2CommandAction = command
-    if M.EditorRows and M.EditorRows.Owns(widget) then return end
+    if M.EditorRows and M.EditorRows.Owns(widget) then
+        if (kind == "slider" or kind == "color") and M.AttachEditorOutlineGear then M.AttachEditorOutlineGear(widget, kind) end
+        return
+    end
     if M.ConsiderOutlineOverview and kind ~= "textinput" then
         M.ConsiderOutlineOverview(widget, opts)
     end

@@ -324,12 +324,14 @@ function M.CloseOutlineOverview()
 end
 
 local function IsFrameBorder(key, label)
+    -- The name test comes first: most rows carry no border name, and the exclusions below only narrow the rows that do.
+    if not (key:find("border", 1, true) or key:find("outerframe", 1, true) or key:match("%.rim$") or key:find("outline", 1, true)) then
+        return false
+    end
     if label:find("text outline", 1, true) or label:find("font outline", 1, true) then return false end
     if key:find("nooutline", 1, true) or key:find("fontoutline", 1, true)
         or key:find("textoutline", 1, true) or key:find("text.outline", 1, true) then return false end
-    if key:match("castoutline$") or (key:find("font", 1, true) and not key:find("border", 1, true)) then return false end
-    return key:find("border", 1, true) or key:find("outerframe", 1, true) or key:match("%.rim$")
-        or key:find("outline", 1, true)
+    return not (key:match("castoutline$") or (key:find("font", 1, true) and not key:find("border", 1, true)))
 end
 
 local function CoreFocus(key)
@@ -422,4 +424,40 @@ function M.ConsiderOutlineOverview(control, info, anchor, offsetX)
     return M.AttachOutlineOverview(control, resolveFocus, placement, info.describeOutline or function(id)
         return DescribeControl(control, id, label, actualKey)
     end)
+end
+
+-- The editor's rows (Bindings.lua) bind a family of saved keys, not a settingKey: the first written key stands for the setting, and
+-- ConsiderOutlineOverview decides on it as it did for the 7.0 page rows. The keys carry no scope, so a row a provider covers
+-- (which the rule would not find by name) reads the editor's scope when the gear is clicked.
+local EDITOR_PROVIDER = {
+    barOutlineThickness = "frames", barOutlineColorR = "frames", barOutlineColorMode = "frames",
+    targetIndicatorSize = "target", hlFocusSize = "focus", hlFocusColorR = "focus", groupBorderSize = "border", groupBorderR = "border",
+}
+
+local function EditorFocus(provider)
+    return function()
+        if M.activeKey == "gf_editor" then
+            local scope = M.GroupPage.CurrentScope()
+            return provider == "frames" and "core.frame.gf_" .. scope or "core.group." .. provider .. "." .. scope
+        end
+        local entry = M.cache[M.activeKey]
+        local ui = entry and entry.editorUI
+        if ui then return "core.frame." .. (ui.scope == "all frames" and "shared" or ui.scope) end
+    end
+end
+
+-- kind is the command kind, or "painter" for a color shortcut that has no command.
+function M.AttachEditorOutlineGear(control, kind)
+    local schema = control._msuf2ControlSchema
+    if not schema then return end
+    local key = schema.writes.keys[1]
+    local provider = key and EDITOR_PROVIDER[key:match("([%w_]+)$")]
+    local info = { settingKey = key, label = schema.labelKey, controlId = schema.id, outlineFocus = provider and EditorFocus(provider) }
+    if kind == "slider" then return M.ConsiderOutlineOverview(control, info) end
+    if kind == "painter" then
+        info.describeOutline = function(id)
+            return { id = id, group = "Frame Outline", label = schema.labelKey, open = function() control:Click() end }
+        end
+    end
+    return M.ConsiderOutlineOverview(control, info, control, -(control:GetWidth() + 6))
 end
