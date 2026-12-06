@@ -44,7 +44,7 @@ text, label, off = W.ReasonChain(W.TurnOnReason("C"))()
 assert(label == "C" and not off, "ReasonChain dropped an on-switch")
 
 text, label, off = W.SetValueReason("Width behavior", "Manual width")()
-assert(text == 'Set "Width behavior" to "Manual width" to change this.' and label == "Width behavior" and off == "value", "SetValueReason lost its choice")
+assert(text == "Needs Width behavior: Manual width" and label == "Width behavior" and off == "value", "SetValueReason lost its choice")
 assert(W.SetValueReason("A", "B", function() return true end)() == nil, "a met value still speaks")
 local function Editor(page, start)
     assert(M.Open("home"))
