@@ -339,6 +339,21 @@
       ]
     },
     {
+      "test": "tools/tests/threat_text_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_background_opacity_warning_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -4067,7 +4082,6 @@
     "tools/tests/resource_extras_translator_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. resource_extras_translator_smoke.lua <repoRoot>",
     "tools/tests/runtime_media_fixture.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. Partial worlds load the same early font owner as the TOCs, without copying policy.",
     "tools/tests/static_popup_stub.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. static_popup_stub.lua: Blizzard's StaticPopup system for test worlds.",
-    "tools/tests/threat_text_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. Threat percentage text smoke.",
     "tools/tests/uf_dispatch_budget_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. uf_dispatch_budget_smoke.lua <repoRoot> <flavor>",
     "tools/tests/uf_surface_lifecycle_budget_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. Pin the original show, combat-end and rounded roster work at 76d9a9fd.",
     "tools/tests/uf_unit_shift_budget_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. uf_unit_shift_budget_smoke.lua <repoRoot> <flavor>",

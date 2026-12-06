@@ -151,7 +151,7 @@ local function InstallFrameFactory()
     end
 end
 
-local fontRequests = {}
+local fontRequests, levelRequests = {}, {}
 local function LoadElement(client, extra)
     local registered = {}
     InstallFrameFactory()
@@ -159,7 +159,10 @@ local function LoadElement(client, extra)
     local namespace = {
         Client = client,
         UF = {
-            Layers = { StatusLevel = function(_, layer) return 40 + layer end },
+            Layers = { FrameElementLevel = function(frame, layer, fallback, detail)
+                levelRequests[#levelRequests + 1] = { frame = frame, layer = layer, fallback = fallback, detail = detail }
+                return 40 + layer
+            end },
             Shared = {
                 ClampFontSize = function(size, default) return tonumber(size) or default end,
                 ApplyFontChecked = function(fs, font, size, flags)
@@ -231,22 +234,25 @@ InstallStringUtil()
 
 do
     -- Midnight shares the Mainline manifest with Forever: the file stays inert.
-    local element = LoadElement(LoadMainlineClient(false))
+    local element, _, namespace = LoadElement(LoadMainlineClient(false))
     Check(element == nil, "Midnight: the threat element was registered")
-    Check(_G[REFRESH] == nil, "Midnight: the threat refresh bridge was published")
+    Check(namespace.Optional(REFRESH) == nil and _G[REFRESH] == nil, "Midnight: the threat refresh bridge was published")
     element = LoadElement({ SupportsThreatText = false, IsMists = true, IsClassic = true })
     Check(element == nil, "Mists: the threat element was registered")
 end
 
 do
-    local element, registered = LoadElement(LoadMainlineClient(true))
+    local element, registered, namespace = LoadElement(LoadMainlineClient(true))
     Check(registered.name == "ThreatIndicator" and type(element) == "table", "Forever: the threat element was not registered")
     Check(element.UpdateOnApply == true, "the threat text must seed on apply")
     local traits = registered.traits or {}
     Check(traits.apply == true and traits.events == true and traits.defaultApply == true and traits.identity == true,
         "the threat element lost its apply, event or identity traits")
-    Check(type(_G[REFRESH]) == "function", "the menu refresh bridge is missing")
-    Check(_G[REFRESH]("boss") == true and registered.refresh.unit == "boss"
+    -- The bridge is a public export (the menu reads it through MSUF.Optional), no longer a _G name (8f92ca6713).
+    local refresh = namespace.Optional(REFRESH)
+    Check(type(refresh) == "function" and namespace.PublicGlobals[REFRESH] == refresh and _G[REFRESH] == nil,
+        "the menu refresh bridge is missing from the public exports")
+    Check(refresh("boss") == true and registered.refresh.unit == "boss"
         and registered.refresh.names[1] == "ThreatIndicator", "the refresh bridge no longer targets the threat element")
 
     -- Only the frames that have a hostile mob to hold threat on.
@@ -268,7 +274,12 @@ do
     local fs = Check(frame.threatIndicatorText, "Apply did not create the threat text")
     Check(fs.parent == frame.threatIndicatorHolder and frame.threatIndicatorHolder.parent == frame,
         "the threat text must live on its own holder under the unit frame")
-    Check(frame.threatIndicatorHolder.level == 40 + DEFAULTS.layer, "the holder must take the status layer frame level")
+    -- The holder asks Layers.FrameElementLevel with the status text holders' fallback 7 and detail 8
+    -- (78cb394439; it replaced the absolute StatusLevel so an embedded preview band applies).
+    local level = levelRequests[#levelRequests]
+    Check(frame.threatIndicatorHolder.level == 40 + DEFAULTS.layer and level.frame == frame
+        and level.layer == DEFAULTS.layer and level.fallback == 7 and level.detail == 8,
+        "the holder must take the status layer frame level")
     Check(fs.point and fs.point[1] == "BOTTOMLEFT" and fs.point[2] == frame and fs.point[3] == "BOTTOMLEFT"
         and fs.point[4] == DEFAULTS.x and fs.point[5] == DEFAULTS.y, "the threat text left its bottom-left corner")
     Check(fs.justify == "LEFT" and fs.alpha == 0.9 and fs.drawLayer == "OVERLAY" and fs.sublevel == DEFAULTS.layer - 1,
@@ -876,6 +887,10 @@ end
 ---------------------------------------------------------------------------
 local function CompileStatus(configRelative, namespace, db)
     namespace.ExportPublic = function(name, value) _G[name] = value; return value end
+    -- The unit compile also reads two owners the threat entry does not depend on, and the harness skips: the loss,
+    -- heal and edge styles (MSUF_UF_Elements_LossFx.lua) and the frame outline styles (Runtime/MSUF_BorderStyles.lua).
+    namespace.UFBarTextCommon = { ResolveHealthChange = function() end }
+    namespace.BorderStyles = { FRAME_BORDER = "frame" }
     _G.CreateFrame = function() return setmetatable({}, { __index = function() return function() end end }) end
     _G.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
     _G.MSUF_UF_OutlineModeEnabled = function() return false end
@@ -977,7 +992,7 @@ end
 ---------------------------------------------------------------------------
 do
     local dbSource = Read("MidnightSimpleUnitFrames/GroupFrames/MSUF_GroupFrames_DB.lua")
-    local block = Check(dbSource:match("\n(if MSUF%.Client and MSUF%.Client%.SupportsThreatText == true then\n"
+    local block = Check(dbSource:match("\n(if MSUF%.Client%.SupportsThreatText == true then\n"
         .. "    for _, defaults in ipairs%({ PARTY_DEFAULTS, RAID_DEFAULTS, MYTHIC_RAID_DEFAULTS }%) do\n.-\nend)\n"),
         "GroupFrames_DB lost its gated threat defaults")
     Check(dbSource:find(block, 1, true) > dbSource:find("\nlocal MYTHIC_RAID_DEFAULTS = {}\ndo\n", 1, true),
@@ -1005,7 +1020,7 @@ do
     local regionFn = Check(config:match("\n(local function StatusRegion%(.-\nend)\n"), "Group_Config lost StatusRegion")
     local regions = Check(config:match("\n(local GROUP_STATUS_REGIONS = %b{})\n"), "Group_Config lost GROUP_STATUS_REGIONS")
     local defFn = Check(config:match("\n(local function StatusRegionDef%(.-\nend)\n"), "Group_Config lost StatusRegionDef")
-    local threatBlock = Check(config:match("\n  (local threat\n  if MSUF%.Client and MSUF%.Client%.SupportsThreatText == true then\n.-\n  end)\n"),
+    local threatBlock = Check(config:match("\n  (local threat\n  if MSUF%.Client%.SupportsThreatText == true then\n.-\n  end)\n"),
         "Group_Config lost its gated threat compile")
     local compile = assert(loadstring("local MSUF, conf = ...\nlocal floor = math.floor\n"
         .. "local function Num(value, fallback) return tonumber(value) or fallback end\n"
@@ -1045,10 +1060,14 @@ local function LoadUnitPage(pageFile, client)
         -- The page binds the engine's frame reader at load, the way every
         -- other Menu2 file does; in game MSUF.UF is published long before
         -- the LoadOnDemand Options addon loads this page.
-        UF = { GetFrame = function() return nil end },
+        -- The page also reads the PvP badge rule of the status compile at load (d49a9119bf).
+        UF = { GetFrame = function() return nil end,
+            Config = { Status = { SupportsPVPFactionBadge = function() return false end } } },
         ExportPublic = function() end,
         Translate = function(text) return text end,
         MSUF2 = { Widgets = {} },
+        -- The page resolves this owner at load through MSUF.Require (847b139350); no unit offers a detached power bar here.
+        PublicGlobals = { MSUF_CanDetachUnitPowerBar = function() return false end },
     }
     -- The page requires its core collaborators at load (M.RequireGlobals).
     local RequireFixture = assert(loadfile(root .. "/tools/tests/require_fixture.lua"))()
@@ -1090,7 +1109,8 @@ do
     CheckControl(LoadUnitPage("MSUF_Menu2_Unit.lua", (LoadClassicClient("Vanilla"))), "Classic Era")
     CheckControl(LoadUnitPage("MSUF_Menu2_Unit.lua", (LoadClassicClient("TBC"))), "TBC")
     Check(LoadUnitPage("MSUF_Menu2_Unit.lua", (LoadClassicClient("Mists"))) == nil, "Mists: the unit page offered the threat text")
-    Check(LoadUnitPage("MSUF_Menu2_Unit.lua", nil) == nil, "without MSUF.Client the threat text must stay off")
+    -- MSUF.Client always exists since the client nil guards went (888858ad73); a client without the fact stays off.
+    Check(LoadUnitPage("MSUF_Menu2_Unit.lua", {}) == nil, "without the threat client fact the threat text must stay off")
 
     -- Copy To (status scope) carries placement, visibility, color, Color by threat and Background.
     for _, case in ipairs({ { "Forever", (LoadMainlineClient(true)) }, { "Classic Era", (LoadClassicClient("Vanilla")) },
@@ -1177,43 +1197,37 @@ do
             "the unit scene must use the real Threat % sample mode")
         local render = Read(MENU .. "Preview/MSUF_Menu2_UnitPreview_Render.lua")
         Check(render:find('statusThreat = "threatIndicatorHolder"', 1, true), "the Options handle must use the native threat holder")
-        local section = Read(MENU .. "Pages/MSUF_Menu2_UnitStatusSection.lua")
-        Check(section:find('\n    local threat = FindStatusSpec(unit, "statusThreat")\n'
-            .. '    if threat and threat.value == "statusThreat" and type(M.RegisterVirtualRuntimeControl) == "function" then\n'
-            .. '        local meta = StatusSection.VirtualIndicatorMeta(ctx, unit, "status.indicator.threat", threat, selector,'
-            .. ' RefreshStatusSectionState)\n', 1, true),
-            "UnitStatusSection: the threat search control must exist only where the status spec does")
-        -- Color by threat: built only where the Threat % control exists, same default
-        -- as the compile, ::: lists the three curve colors while it is on, and
-        -- Reset selected returns it to that default.
+        -- The Threat % toggles are Specs rows (StatusOption) on the statusThreat indicator, which the Unit page lists
+        -- only with the client fact (checked above), so they exist only where the status spec does. Color by threat
+        -- reads on while no own color is set, and clearing the selected indicator resets both.
+        local specs = Read(MENU .. "Specs/MSUF_Menu2_Specs_Text.lua")
         for _, contract in ipairs({
-            '        return ReadStatusBool(unit, "threatIndicatorColorCurve", customR == nil)\n',
-            '    if threatSpec and threatSpec.value == "statusThreat" then\n'
-                .. '        local threatColorCurve = Schema.Build(ctx, selectedCard, {{ "toggle", "status.threat.color_curve", nil,\n'
-                .. '            { "Color by threat", 16, -106, selectedControlW },\n',
-            'SetBool(unit, "threatIndicatorColorCurve", value, "MSUF2_STATUS_THREAT_COLOR_CURVE", { preview = true })',
-            '"status.threat.color_curve", nil, { settingKey = tostring(unit) .. ".threatIndicatorColorCurve" })',
-            '                    if spec and spec.value == "statusThreat" and state.ThreatColorCurveEnabled\n'
-                .. '                        and state.ThreatColorCurveEnabled() and M._threatCurveColorReferences\n'
-                .. '                        and #M._threatCurveColorReferences > 0 then\n'
-                .. '                        return M._threatCurveColorReferences\n',
-            '            ShowControl(threatColorCurve, spec and spec.value == "statusThreat")\n',
-            '            if spec.value == "statusThreat" then\n'
-                .. '                conf.threatIndicatorColorCurve, conf.threatIndicatorBackground = nil, nil\n',
-            '        local threatBackground = Schema.Build(ctx, selectedCard, {{ "toggle", "status.threat.background", nil, '
-                .. '{ "Background", 16, -136, selectedControlW },\n',
-            '            M.BindBoolWidget(ctx, threatBackground, function() return ReadStatusBool(unit, "threatIndicatorBackground", true) end,\n',
-            'SetBool(unit, "threatIndicatorBackground", value, "MSUF2_STATUS_THREAT_BACKGROUND", { preview = true })',
-            '"status.threat.background", nil, { settingKey = tostring(unit) .. ".threatIndicatorBackground" })',
-            '    local threatBackground = state.threatBackground\n',
-            '            ShowControl(threatBackground, spec and spec.value == "statusThreat")\n'
-                .. '            SetControlEnabled(threatBackground, spec and spec.value == "statusThreat" and isEnabled)\n',
-            'yellow at half, pink at 100% when you have aggro.',
+            'StatusOption("unit.status.threat.color_curve", "Color by threat",\n',
+            '    "threatIndicatorColorCurve", "MSUF2_STATUS_THREAT_COLOR_CURVE", "statusThreat", "Threat % Colors",\n'
+                .. '    function(unit, UP) return ColorUnset(unit, UP, "threatIndicatorColorR", "threatIndicatorColorCurve") end)\n',
+            '    return UP.ReadStatusBool(unit, key, custom == nil)\n',
+            'StatusOption("unit.status.threat.background", "Background",\n',
+            '    "threatIndicatorBackground", "MSUF2_STATUS_THREAT_BACKGROUND", "statusThreat", "Threat % Background", nil, true)\n',
+            'setting = unit .. "." .. key, enabled = function() return StatusIs(unit, indicator) end,',
+            'write = { call = UP.SetBool, args = { reason, STATUS_PREVIEW }, after = function() RefreshRuntime(unit) end }',
+            'Green at low threat, yellow at half, pink at 100% when you have aggro.',
+        }) do
+            Check(specs:find(contract, 1, true),
+                "Specs_Text: Color by threat lost a contract: " .. contract:gsub("\n", " "):sub(1, 90))
+        end
+        local section = Read(MENU .. "Pages/MSUF_Menu2_UnitStatusSection.lua")
+        for _, contract in ipairs({
+            '    if spec.value == "statusThreat" then\n'
+                .. '        conf.threatIndicatorColorCurve, conf.threatIndicatorBackground = nil, nil\n',
+            '                if spec and spec.value == "statusThreat" and ColorCurveEnabled(unit, "threatIndicatorColorCurve",'
+                .. ' "threatIndicatorColorR")\n'
+                .. '                    and M._threatCurveColorReferences and #M._threatCurveColorReferences > 0 then\n'
+                .. '                    return M._threatCurveColorReferences\n',
         }) do
             Check(section:find(contract, 1, true),
                 "UnitStatusSection: Color by threat lost a contract: " .. contract:gsub("\n", " "):sub(1, 90))
         end
-        Check(not section:find("red at 100%", 1, true), "UnitStatusSection: the curve help still says red")
+        Check(not specs:find("red at 100%", 1, true), "Specs_Text: the curve help still says red")
     end
 
     -- Preview: the sample shows its curve color, with the compile's default rule.
@@ -1271,8 +1285,9 @@ do
     -- are literals (the offline search index generator never loads the runtime
     -- module), so they are pinned to the module's CURVE_STOPS here; the static color
     -- joins the indicator list; a swatch edit refreshes the threat element.
-    local colors = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua")
-    local block = Check(colors:match("\n(if MSUF%.Client and MSUF%.Client%.SupportsThreatText == true then\n    M%._threatCurveColor = .-\nend)\n"),
+    -- The page is split: the Status Text Colors rows live in AdvancedColors_Text.lua, the refresh in AdvancedColors.lua.
+    local colorsText = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Text.lua")
+    local block = Check(colorsText:match("\n(if MSUF%.Client%.SupportsThreatText == true then\n    M%._threatCurveColor = .-\nend)\n"),
         "Colors page lost its gated threat curve rows")
     local function Rows(client)
         local M = {}
@@ -1300,11 +1315,14 @@ do
         'indicators[#indicators + 1] = { value = "threatIndicator", text = "Threat %" }',
         'b:CollapsibleSection("colors_status_text", "Status Text Colors", M._threatCurveColor and 550 or 410, false)',
         'LabelAt(statusText, "Threat % Colors", 12, -410,',
-        '                    SetGeneralRGB(row[1], r, g, bcol)\n                    M._ApplyThreatCurveColors()\n',
-        'function M._ApplyThreatCurveColors()\n    ApplyColors()\n    local refresh = _G.MSUF_RequestThreatIndicatorRefresh\n',
+        'Palette(M._threatCurveColor, -460, function() M._ApplyThreatCurveColors() end)',
     }) do
-        Check(colors:find(contract, 1, true), "Colors page lost a threat curve contract: " .. contract:gsub("\n", " "):sub(1, 90))
+        Check(colorsText:find(contract, 1, true), "Colors page lost a threat curve contract: " .. contract:gsub("\n", " "):sub(1, 90))
     end
+    -- The bridge is read through MSUF.Optional (the page's Opt), no longer a _G name (8f92ca6713).
+    local colors = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua")
+    Check(colors:find("function M._ApplyThreatCurveColors()\n    ApplyColors()\n    local refresh = Opt.MSUF_RequestThreatIndicatorRefresh\n", 1, true),
+        "Colors page: a threat curve edit no longer refreshes the threat element")
     local context = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Context.lua")
     Check(context:find("ContextGeneral(row[6], row[2], row[1], row[3], row[4], row[5], M._ApplyThreatCurveColors)", 1, true)
         and context:find("M._threatCurveColorReferences = threatReferences", 1, true),
@@ -1321,8 +1339,9 @@ end
 ---------------------------------------------------------------------------
 do
     local function GroupSpecs(client)
+        -- The scope list is filtered by the LoD bootstrap's FilterSupportedUnitValues (5f5bcf8b3a); it keeps every scope here.
         local namespace = { Client = client, ExportPublic = function() end, Translate = function(text) return text end,
-            MSUF2 = { Widgets = {} } }
+            MSUF2 = { Widgets = {}, FilterSupportedUnitValues = function(values) return values end } }
         RequireFixture.Install(root, namespace)
         assert(loadfile(options .. "Shell/Menu2/MSUF_Menu2_Support.lua"))("MidnightSimpleUnitFrames_Options", namespace)
         assert(loadfile(options .. "Shell/Menu2/Pages/MSUF_Menu2_GroupSpecs.lua"))("MidnightSimpleUnitFrames_Options", namespace)
@@ -1345,30 +1364,27 @@ do
         "the group Threat % indicator row drifted from the compiled region")
     Check(GroupSpecs({ SupportsThreatText = false }) == nil, "Midnight and Mists must not list the group Threat % indicator")
 
-    local page = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators.lua")
+    -- The group indicator rows are Specs (MSUF_Menu2_Specs_GroupIndicators.lua); the page keeps Reset selected. The curve colors
+    -- the group Threat % color palette lists are checked by menu_editor_group_scopes_smoke.
+    local rows = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupIndicators.lua")
     for _, contract in ipairs({
-        '        or value == "levelText" or value == "threatText"\n',
-        '                    if spec and spec.value == "threatText" and Bool(CurrentScope(), "threatTextColorCurve", true)\n'
-            .. '                        and M._threatCurveColorReferences and #M._threatCurveColorReferences > 0 then\n'
-            .. '                        return M._threatCurveColorReferences\n',
-        '    if MSUF.Client and MSUF.Client.SupportsThreatText == true then\n'
-            .. '        local threatRows = Schema.Build(ctx, selectedCard, {\n'
-            .. '            { "toggle", "threatTextColorCurve", true, { "Color by threat", 16, -106, siconLeftW - 32 },\n',
-        '            conf.threatTextColorCurve = gf and gf.GetDefault and gf.GetDefault(kind, "threatTextColorCurve") or nil\n',
-        '            W.SetControlShown(threatColorCurve, isThreatText)\n',
-        '            { "toggle", "threatTextBackground", false, { "Background", 16, -136, siconLeftW - 32 },\n',
-        '        threatColorCurve, threatBackground = threatRows.threatTextColorCurve, threatRows.threatTextBackground\n',
-        '            conf.threatTextBackground = gf and gf.GetDefault and gf.GetDefault(kind, "threatTextBackground")\n',
-        '            W.SetControlShown(threatBackground, isThreatText)\n',
-        '        SetOptionEnabled(threatBackground, isThreatText and enabled)\n',
-        'yellow at half, pink at 100% when you have aggro.',
+        'local roleOn, levelOn, threatOn = StatusGate("roleIcon"), StatusGate("levelText"), StatusGate("threatText")\n',
+        '    if MSUF.Client.SupportsThreatText == true then\n'
+            .. '        rows[#rows + 1] = { "toggle", "threatTextColorCurve", true, { "Color by threat" }, enabled = threatOn,\n',
+        '        rows[#rows + 1] = { "toggle", "threatTextBackground", false, { "Background" }, enabled = threatOn,\n',
+        'Green at low threat, yellow at half, pink at 100% when you have aggro.',
     }) do
-        Check(page:find(contract, 1, true), "Group Status & Indicators lost a threat contract: " .. contract:gsub("\n", " "):sub(1, 90))
+        Check(rows:find(contract, 1, true), "Group Status & Indicators lost a threat contract: " .. contract:gsub("\n", " "):sub(1, 90))
     end
+    local page = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators.lua")
+    Check(page:find('    if spec.value == "threatText" then\n'
+        .. '        conf.threatTextColorCurve = gf and gf.GetDefault and gf.GetDefault(kind, "threatTextColorCurve") or nil\n'
+        .. '        conf.threatTextBackground = gf and gf.GetDefault and gf.GetDefault(kind, "threatTextBackground")\n', 1, true),
+        "Group Status & Indicators: Reset selected no longer restores Color by threat and Background")
     Check(Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group.lua")
         :find(" levelTextDifficultyColor threatTextColorCurve threatTextBackground]]", 1, true),
         "group Copy To no longer carries Color by threat and Background")
-    local groupPreview = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_GroupPreview_Native.lua")
+    local groupPreview = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_GroupPreview_Model.lua")
     Check(groupPreview:find('\nGF_STATUS_RUNTIME_KEYS.threatText = "threat"\n', 1, true)
         and groupPreview:find('    if value == "threatText" then return "85%" end\n', 1, true),
         "the group preview no longer shows the Threat % sample from the compiled entry")
@@ -1379,11 +1395,12 @@ end
 ---------------------------------------------------------------------------
 do
     local fonts = Read("MidnightSimpleUnitFrames/Runtime/MSUF_FontRuntime.lua")
-    Check(fonts:find('if MSUF.Client and MSUF.Client.SupportsThreatText == true then\n'
+    Check(fonts:find('if MSUF.Client.SupportsThreatText == true then\n'
         .. '    UNITFRAME_FONT_ELEMENTS[#UNITFRAME_FONT_ELEMENTS + 1] = "ThreatIndicator"\nend', 1, true),
         "a font change must refresh the threat text where the client offers it, and nowhere else")
 
-    local query = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_IndexQuery.lua")
+    -- The client-fact ties of the search rows moved from the index query to the search catalog.
+    local query = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Catalog.lua")
     for _, page in ipairs({ "target", "focus", "boss" }) do
         Check(query:find('["id\\031uf_' .. page .. '\\031menu2%2Euf_' .. page .. '%2Eunit%2Estatus%2Eindicator%2Ethreat"]'
             .. ' = "SupportsThreatText",', 1, true), "the " .. page .. " threat search row is not tied to SupportsThreatText")
