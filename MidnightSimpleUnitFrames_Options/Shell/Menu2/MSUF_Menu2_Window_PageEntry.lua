@@ -27,7 +27,7 @@ local function ApplyContextContentHeight(entry, wrapper, height)
     height = math.max(CONTENT_H, tonumber(height) or CONTENT_H)
     entry.height = height
     SetFrameHeightIfChanged(wrapper, height)
-    if not entry.hiddenBuild and not entry.editorSource and not entry.editorMeasuringSection and M.scrollChild then
+    if not entry.hiddenBuild and not entry.editorSource and M.scrollChild then
         SetFrameHeightIfChanged(M.scrollChild, height)
         if M.scrollFrame then
             M.scrollFrame._msuf2MaxScroll = nil
@@ -268,15 +268,13 @@ local function ResizePageEntry(entry, width, height)
     entry.layoutWidth, entry.layoutHeight = width, height
     ApplyContextContentHeight(entry, entry.wrapper, entry.contentHeight or entry.height)
 end
-local function PageStorageSlot(key, slot, editorSource)
-    -- Public pages can also provide private controls with a different layout.
-    if editorSource and not M.editorSources[key] then return "editor|" .. slot end
+local function PageStorageSlot(key, slot)
     if key:match("^uf_") or key == "gf_auras" then return slot:match("^[^|]+") end
     return slot
 end
-local function PageEntryMatchesLayout(entry, slot, editorSource)
+local function PageEntryMatchesLayout(entry, slot)
     if type(entry) ~= "table" then return false end
-    if PageStorageSlot(entry.key, entry.layoutSlot, entry.editorSource) ~= PageStorageSlot(entry.key, slot, editorSource) then return false end
+    if PageStorageSlot(entry.key, entry.layoutSlot) ~= PageStorageSlot(entry.key, slot) then return false end
     local width, height = M.GetContentMetrics()
     if entry.layoutWidth ~= width or entry.layoutHeight ~= height then ResizePageEntry(entry, width, height) end
     return true
@@ -466,37 +464,6 @@ local function SelectPageArea(area, selected)
     view.host:Show()
     return true
 end
--- Measure one native aura view while the editor is open. The unit page keeps
--- its own selection and registration set when the measurement completes.
-function M.WithEditorAuraArea(entry, key, auraType, read)
-    local area = entry.pageAreas and entry.pageAreas.auras
-    if not area or not area.values[key] then return end
-    if auraType then
-        local typed = key .. ":" .. auraType
-        area.values[typed] = area.values[key]
-        key = typed
-    end
-    local previous, changed = area.selected, area.selected ~= key
-    local oldMeasure = entry.editorMeasuringSection
-    local function Select(id)
-        M.SearchBridge.ClearSearchRegistryPage(entry.key)
-        SelectPageArea(area, id)
-        RestorePageEntryRegistrations(entry)
-    end
-    local function Measure()
-        entry.editorMeasuringSection = true
-        if changed then Select(key) end
-        local section = entry.sections and entry.sections.auras
-        if section then M.Widgets.EnsureSectionContent(section) end
-        read(area.active)
-    end
-    local function Restore()
-        entry.editorMeasuringSection = oldMeasure
-        if changed and area.selected ~= previous then Select(previous) end
-    end
-    return MSUF.RunLabeledStep("editor native aura view", Measure, Restore)
-end
-
 function M.BuildPageArea(ctx, builder, unit, declaration)
     local anchor = PixelLayoutRegion(CreateFrame("Frame", nil, builder.parent))
     anchor:SetSize(builder.width, 1)
@@ -587,7 +554,7 @@ local function RememberPageLayoutVariant(key, entry)
         variants = {}
         M._msuf2PageLayoutVariants[key] = variants
     end
-    local storageSlot = PageStorageSlot(key, entry.layoutSlot, entry.editorSource)
+    local storageSlot = PageStorageSlot(key, entry.layoutSlot)
     local previous = variants[storageSlot]
     if previous and previous ~= entry and previous.wrapper then
         previous._msuf2Invalidated = true

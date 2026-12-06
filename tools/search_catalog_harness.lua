@@ -417,6 +417,12 @@ M.cache = {}
 M.scrollChild = _G.CreateFrame("Frame", "MSUFCatalogAuditScrollChild", _G.UIParent)
 M.scrollFrame = nil
 
+-- A control the editor serves from a spec takes its record from the spec, not from the page that also draws it
+-- (tools/menu_spec_records.lua). Installed before the pages build, built after the shell.
+local specRecords = assert(loadfile(Join(ROOT, "tools/menu_spec_records.lua")))()(M, function()
+    return _G.CreateFrame("Frame", nil, _G.UIParent)
+end)
+
 local pageBuildFailures = {}
 local pageKeys = {}
 for _, registry in ipairs({ M.pages, M.editorSources }) do
@@ -472,4 +478,7 @@ if not shellOK then
     pageBuildFailures[#pageBuildFailures + 1] = { key = "menu_chrome", error = tostring(shellError) }
 end
 
+-- Last, so nothing later here can clear or re-register its records. Its frames still advance the stub's global
+-- frame counter, which only moves the unstable "~xxxxxxxx" collision suffixes made after this point.
+specRecords.Build()
 return { menu = M, catalog = Catalog, pageBuildFailures = pageBuildFailures }

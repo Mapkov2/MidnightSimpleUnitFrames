@@ -132,6 +132,13 @@ function Build.Aura(ctx, b)
     Owned(ButtonAt(auras, "Reset aura colors", 24, -838, 150, ResetAuraColorSettings, "auras.reset"), "auras")
     M.TrackRefresh(ctx, RefreshColorSamples)
 end
+local function ResetPortraitColors()
+    SetAllPortraitRGB("portraitBorderColor", 1, 1, 1)
+    SetAllPortraitRGB("portraitBgColor", 0.05, 0.05, 0.05)
+    G().portraitBorderColorA = 1
+    G().portraitBgColorA = 0.85
+    ApplyPortraitColors("PORTRAIT_COLOR_RESET")
+end
 function Build.Portrait(ctx, b)
     local portrait = ColorsSection(b, "colors_portrait", "Portrait Colors", 180, false)
     -- Both colors write general and every unit frame (SetAllPortraitRGB): whole-profile undo.
@@ -145,13 +152,7 @@ function Build.Portrait(ctx, b)
         function(r, g, c) SetAllPortraitRGB("portraitBgColor", r, g, c) end,
         nil, nil, Meta("portrait.background_color", nil, { historyScope = false }), { 0.05, 0.05, 0.05 },
         { scope = "colors", applyDomain = "unitColors", labelKey = "Background color" })
-    Owned(ButtonAt(portrait, "Reset portrait colors", 12, -118, 170, function()
-        SetAllPortraitRGB("portraitBorderColor", 1, 1, 1)
-        SetAllPortraitRGB("portraitBgColor", 0.05, 0.05, 0.05)
-        G().portraitBorderColorA = 1
-        G().portraitBgColorA = 0.85
-        ApplyPortraitColors("PORTRAIT_COLOR_RESET")
-    end, "portrait.reset"), "unitColors")
+    Owned(ButtonAt(portrait, "Reset portrait colors", 12, -118, 170, ResetPortraitColors, "portrait.reset"), "unitColors")
 end
 local function OpenFontsTextColors()
     if W.CloseDropdown then W.CloseDropdown() end
@@ -264,17 +265,18 @@ local function ApplySharedFontTextColors(reason)
     end
     return RequestGeneral(reason or "MSUF2_COLORS_TEXT_MODES", { preview = true, applyAll = true })
 end
+local function UseFontPalette()
+    if not ApiCall("ResetGlobalFontToPalette") then
+        G().useCustomFontColor = false
+        ClearRGB(G(), "fontColorCustom")
+        ApplyColors()
+    end
+end
 function Build.Font(ctx, b)
     local font = ColorsSection(b, "colors_font", "Text Colors", 296, false)
     local fontW = font._msuf2Width or ctx.width or 720
     Owned(ApiColorAt(ctx, font, "Global font color", 12, -10, "GetGlobalFontColor", "SetGlobalFontColor", 1, 1, 1), "fontColors")
-    Owned(ButtonAt(font, "Use font palette", 360, -10, 170, function()
-        if not ApiCall("ResetGlobalFontToPalette") then
-            G().useCustomFontColor = false
-            ClearRGB(G(), "fontColorCustom")
-            ApplyColors()
-        end
-    end, "font.use_palette"), "fontColors")
+    Owned(ButtonAt(font, "Use font palette", 360, -10, 170, UseFontPalette, "font.use_palette"), "fontColors")
     local refreshNameCustomColor
     local nameModeDropdown = ValueDropdownAt(ctx, font, "Player Name Color", 12, -52, FONT_TEXT_MODE_VALUES.name, 300,
         function()
@@ -497,5 +499,7 @@ function Build.Classes(ctx, b)
     end, "class_bar.reset_all"), "unitColors")
 end
 
-
 -- Explicit load-time exports for the following responsibility modules.
+-- The editor's All frames rows (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) bind these same lists, writers and resets.
+Parts.FONT_TEXT_MODE_VALUES, Parts.ApplySharedFontTextColors = FONT_TEXT_MODE_VALUES, ApplySharedFontTextColors
+Parts.ResetPortraitColors, Parts.UseFontPalette = ResetPortraitColors, UseFontPalette

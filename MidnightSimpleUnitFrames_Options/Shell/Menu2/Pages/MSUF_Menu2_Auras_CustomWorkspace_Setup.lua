@@ -409,6 +409,9 @@ local function BuildCustomContainerSetup(C)
 end
 
 
+-- The Setup rows of Defensive Buffs and Dots on target (the unit editor's spec rows, Specs/MSUF_Menu2_Specs_Auras.lua).
+Parts.PORTRAIT_SETUP = PORTRAIT_SETUP
+
 Parts.BuildCustomDefensivesSetup = BuildCustomDefensivesSetup
 
 Parts.BuildCustomDotsSetup = BuildCustomDotsSetup

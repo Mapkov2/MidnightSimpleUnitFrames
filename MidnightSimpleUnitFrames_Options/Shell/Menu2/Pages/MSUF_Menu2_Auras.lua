@@ -12,9 +12,8 @@ local RequestUFPreviewRefresh = MSUF.Require("MSUF_UFPreview_RequestRefresh", FI
 local ApplyService = MSUF.Require("MSUF_Menu2_ApplyService", FILE)
 local EnsureDB = M.EnsureDB
 
--- Menu2 Auras page.
--- Builds controls for Auras3 unit/group scopes, lanes, filters, and visual options. The page
--- talks to the Auras3 menu model; live tracking/filtering is handled by native 12.1 aura containers.
+-- Menu2 Auras page: the shared kit of the aura editors and the aura list workspaces.
+-- It talks to the Auras3 menu model; live tracking/filtering is handled by native 12.1 aura containers.
 local W = M.Widgets
 local T = M.Theme
 
@@ -27,8 +26,7 @@ if type(W) ~= "table" or type(T) ~= "table" or type(Model) ~= "table" then retur
 -- Load-time dependency handoff; runtime callbacks retain their original local bindings.
 local Parts = {}
 M.AurasParts = Parts
--- Page builders share only the late-bound preview entry points. Settings and
--- control primitives have independent owners loaded before all aura pages.
+-- Settings and control primitives have independent owners loaded before all aura pages.
 local AurasPage = {}
 local Schema, ROW_OPTIONS = M.ControlSchema, M.ControlSchema.UnitOptions()
 -- Composite chrome (navigation, actions, selectors, native row grids) keeps its
@@ -66,6 +64,8 @@ local function PrepareRow(row, scope)
     end
     return row
 end
+-- The editor specs (Specs/MSUF_Menu2_Specs_AurasStyling.lua) build the same prepared row without a widget.
+AurasPage.PrepareRow = PrepareRow
 function AurasPage.Row(ctx, parent, row, scope)
     PrepareRow(row, scope)
     local widget = Schema.Build(ctx, parent, { row }, ROW_OPTIONS)[row[2]]
@@ -103,62 +103,18 @@ local C_Timer = M.MenuTimer or C_Timer
 local function FlushApplyService()
     ApplyService.Flush()
 end
--- Icon-style art and apply timing shared by the nested Aura workspaces.
-M.AURA_SHADOW_TEXTURE = "Interface\\AddOns\\" .. tostring(addonName or "MidnightSimpleUnitFrames")
-    .. "\\Media\\Borders\\msuf_aura_border_shadow.tga"
 M.AURA_ICON_STYLE_APPLY_DELAY = 0.18
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local tonumber, tostring, type, pairs = tonumber, tostring, type, pairs
 local AccessibleNumber = M.AuraSettings.AccessibleNumber
 local AURA_SCOPE_LABELS = M.AuraSettings.AURA_SCOPE_LABELS
 
-local LANE_VALUES = M.AuraControls.LANE_VALUES
 -- Appearance > Auras owns only the genuinely global Aura theme selected
 -- by Aura product. Every layout/filter/deep-Style value remains frame-local.
 M.SHARED_AURA_STYLE_CONTAINER_VALUES = VTP
     "buff=Buffs|debuff=Debuffs|playerDefensives=Player Defensives|targetDots=Dots on Target|externals=External Defensives"
--- Optional menu providers own their controls and profile data. No provider
--- leaves the original selector and all Blizzard visibility controls intact.
-local appearanceTypes, appearanceValues = {}, nil
-function AurasPage.RegisterAppearanceType(value, spec)
-    assert(value ~= "buff" and value ~= "debuff" and value ~= "playerDefensives" and value ~= "targetDots"
-        and value ~= "externals")
-    assert(spec.text and spec.build and spec.resetProvider)
-    appearanceTypes[value] = spec
-    appearanceValues = nil
-    M.InvalidatePage("auras3_styling")
-    M.InvalidatePage("auras3_buffs")
-    M.InvalidatePage("auras3_debuffs")
-    return true
-end
-function AurasPage.AppearanceType(value)
-    return appearanceTypes[value]
-end
-function AurasPage.AppearanceValues()
-    if not next(appearanceTypes) then return M.SHARED_AURA_STYLE_CONTAINER_VALUES end
-    if not appearanceValues then
-        appearanceValues = {}
-        for _, value in ipairs(M.SHARED_AURA_STYLE_CONTAINER_VALUES) do
-            appearanceValues[#appearanceValues + 1] = value
-        end
-        for value, spec in pairs(appearanceTypes) do
-            appearanceValues[#appearanceValues + 1] = { value = value, text = spec.text }
-        end
-    end
-    return appearanceValues
-end
-function AurasPage.BlizzardVisibilityType()
-    for value, spec in pairs(appearanceTypes) do
-        if spec.blizzardVisibility then return value end
-    end
-end
-function AurasPage.AppearanceResetProvider(pageKey)
-    if pageKey ~= "auras3_styling" then return nil end
-    local spec = appearanceTypes[M.auraAppearanceContainer]
-    return spec and spec.resetProvider
-end
-local UNIT_STYLE_CONTAINER_VALUES = VTP "buff=Buffs|debuff=Debuffs|custom1=Custom 1|custom2=Custom 2|custom3=Custom 3|custom4=Dots on target"
-local UNIT_STYLE_CONTAINER_VALUES_PLAYER = VTP "buff=Buffs|debuff=Debuffs|custom1=Custom 1|custom2=Custom 2|custom3=Custom 3|custom4=Defensive Buffs"
+-- The editor renders only the five aura types above. This host offers no optional appearance slot (no
+-- RegisterAppearanceType): the Suite then keeps its Player aura layout and skins on its own page.
 local CUSTOM_FRAME_EFFECTS = M.AuraSettings.CUSTOM_FRAME_EFFECTS
 local DEBUFF_TYPE_BORDER_MODE_VALUES = M.AuraSettings.DEBUFF_TYPE_BORDER_MODE_VALUES
 local COOLDOWN_SWIPE_DIRECTION_VALUES = M.AuraSettings.COOLDOWN_SWIPE_DIRECTION_VALUES
@@ -223,8 +179,6 @@ local NormalizeAuraSortMethodForLane = M.AuraSettings.NormalizeAuraSortMethodFor
 -- raw project is never asked here.
 M.CLASSIC_AURA_FILTERS_REDUCED = MSUF.Client.IsClassic == true
 local Tr = M.AuraSettings.Tr
--- Search-result suffix shared by every aura list status line.
-local MatchSuffix = M.AuraSettings.MatchSuffix
 local AuraCatalogToken = M.AuraControls.AuraCatalogToken
 
 local function LaneFrameEffectSearchRouteMetadata(unit, lane, field)
@@ -234,29 +188,10 @@ local function LaneFrameEffectSearchRouteMetadata(unit, lane, field)
     end
     return {}
 end
-M._customContainerSearchSuffixes = {
-    "enabled", "filters.enabled", "filters.hidePermanent", "filters.onlyMine",
-    "filters.onlyImportant", "filters.raid", "filters.raidInCombat",
-    "filters.includeNameplateOnly", "filters.includeDispellable", "filters.dispellableAny",
-    "filters.cancelable", "filters.notCancelable", "filters.externalDefensive",
-    "filters.bigDefensive", "filters.crowdControl", "placed.anchor", "placed.growth",
-    "placed.x", "placed.y", "placed.max", "placed.size", "placed.perRow", "placed.spacing",
-    "placed.iconHeightPercent",
-    "placed.showStacks", "placed.showCooldown", "placed.showCooldownSwipe",
-    "placed.reminderEnabled", "placed.reminderAlpha", "placed.reminderDesaturate",
-    "placed.reminderClickCast", "placed.reminderOnlyCastable",
-    "reminderEnchantMainHand", "reminderEnchantOffHand", "reminderEnchantDurationMinutes",
-}
 local AuraControlMeta = M.AuraControls.AuraControlMeta
 local AuraControlMetaAtVisiblePath = M.AuraControls.AuraControlMetaAtVisiblePath
 local RegisterAuraControl = AurasPage.Bound(M.AuraControls.RegisterAuraControl)
 local RegisterAuraTextAction = AurasPage.Bound(M.AuraControls.RegisterAuraTextAction)
-local function RegisterAuraChoiceBar(ctx, bar, values, path, routeContract)
-    if not bar then return bar end
-    RegisterAuraControl(ctx, bar, bar._msuf2SearchTitle or "Editing", "segment", path,
-        routeContract and "setting" or "ephemeral", routeContract)
-    return bar
-end
 local Round = M.AuraSettings.Round
 local NormalizeDebuffTypeBorderMode = M.AuraSettings.NormalizeDebuffTypeBorderMode
 local AddTooltip = M.AuraControls.AddTooltip
@@ -336,13 +271,6 @@ local function CreateCustomDebuffBlacklistInfoButton(parent, input, unit)
 end
 
 local Rebuild = M.AuraControls.Rebuild
-local function SelectPage(pageKey, scope)
-    if scope then
-        M.SetMenuStateValue("auraScope", scope)
-        if scope == "party" or scope == "raid" then M.SetMenuStateValue("auraStyleGFScope", scope) end
-    end
-    if M.SelectPage then M.SelectPage(pageKey or "auras3") end
-end
 local RequestAuraRuntime = M.AuraControls.RequestAuraRuntime
 
 local function HandleNestedScrollWheel(scrollFrame, delta, step)
@@ -395,13 +323,8 @@ local ApplyUnit = M.AuraControls.ApplyUnit
 local BindSwitch, BindSlider = AurasPage.Switch, AurasPage.Slider
 local BindDropdown, BindTextInput = AurasPage.Dropdown, AurasPage.TextInput
 local ConfigureMaxDurationSlider = M.AuraControls.ConfigureMaxDurationSlider
-local CurrentScope = M.AuraSettings.CurrentScope
 local IsGroupScope = M.AuraSettings.IsGroupScope
-local function FinishPage(ctx, b)
-    if ctx and ctx.SetContentHeight then ctx:SetContentHeight(abs(b.y) + 42) end
-end
 local CurrentLane = M.AuraSettings.CurrentLane
-local SetCurrentLane = M.AuraSettings.SetCurrentLane
 local LaneTitle = M.AuraSettings.LaneTitle
 -- The ::: text shortcut of an aura text section (stack or cooldown text) on the
 -- unit, custom and group Style pages: the shared Fonts text settings with the
@@ -435,7 +358,6 @@ local function CurrentAuraStyleContainer(scope)
     if scope == "appearance" then
         if container ~= "buff" and container ~= "debuff"
             and container ~= "playerDefensives" and container ~= "targetDots" and container ~= "externals"
-            and not appearanceTypes[container]
         then
             container = CurrentLane("auraStyleGFLane", "debuff")
         end
@@ -448,75 +370,6 @@ local function CurrentAuraStyleContainer(scope)
     end
     return container
 end
---- The lane the Global Aura Appearance page themes for a container: Dots on
---- target and Debuffs are harmful, every other container helpful.
-local function AppearanceThemeLane(container)
-    return (container == "targetDots" or container == "debuff") and "debuff" or "buff"
-end
-local function BuildAuraStyleNav(ctx, b, scope)
-    local values = scope == "appearance" and AurasPage.AppearanceValues()
-        or ((not IsGroupScope(scope))
-            and (scope == "player" and UNIT_STYLE_CONTAINER_VALUES_PLAYER or UNIT_STYLE_CONTAINER_VALUES)
-            or LANE_VALUES)
-    local metrics = W.MeasureScopeOverrideBar(values, { width = b.width, labelWidth = 88, centerY = -28 })
-    local h = max(56, abs(metrics.bottomY) + 16)
-    local section = T.Panel(b.parent, nil, T.colors.panel2, T.colors.cardBorder or T.colors.borderSoft)
-    T.ApplySurface(section, "card")
-    section:SetPoint("TOPLEFT", b.parent, "TOPLEFT", b.x, b.y)
-    section:SetSize(b.width, h)
-    section._msuf2Width = b.width
-    if W.RegisterGuidedRegion then W.RegisterGuidedRegion(ctx, section, "Aura container") end
-    b.y = b.y - h - 12
-    if ctx and ctx.SetContentHeight then ctx:SetContentHeight(abs(b.y) + 28) end
-    local w = section._msuf2Width or b.width or 720
-    local bar = RegisterAuraChoiceBar(ctx, W.ScopeOverrideBar(ctx, section, {
-        values = values,
-        width = w,
-        label = scope == "appearance" and "Aura type:" or "Container:",
-        labelWidth = 88,
-        centerY = -28,
-        getValue = function() return CurrentAuraStyleContainer(scope) end,
-        setValue = function(container)
-            M.SetMenuStateValue(scope == "appearance" and "auraAppearanceContainer" or "auraStyleContainer", container)
-            if scope == "appearance" then
-                SetCurrentLane("auraStyleGFLane", AppearanceThemeLane(container))
-            elseif container == "buff" or container == "debuff" then
-                SetCurrentLane("auraStyleGFLane", container)
-            end
-            local key = (ctx and ctx.key) or M.activeKey
-            if key == "auras3_buffs" or key == "auras3_debuffs" then
-                SelectPage("auras3_styling", CurrentScope())
-            else
-                Rebuild(ctx)
-            end
-        end,
-    }), values, "style.container.selector")
-    local current = CurrentAuraStyleContainer(scope)
-    local title = current == "playerDefensives" and Tr("Player Defensives Appearance Preview")
-        or current == "targetDots" and Tr("Dots on Target Appearance Preview")
-        or scope == "appearance" and M.Format("%s Appearance Preview", Tr(LaneTitle(current)))
-        or current == "custom4" and (scope == "player" and Tr("Defensive Buff Aura Style") or Tr("Dots on target Aura Style"))
-        or (tostring(current):match("^custom[123]$") and M.Format("Custom %s Aura Style", tostring(current):match("(%d)$")))
-        or M.Format("%s Aura Style", Tr(LaneTitle(current)))
-    if not appearanceTypes[current] then M.AttachAuraFontsAndColors(section, title, scope) end
-    -- Dock the container strip beneath the already-docked scope strip, like
-    -- the unit pages' Editing strip: scope, container and preview form one fixed
-    -- stack before the settings ScrollFrame begins.
-    if W.AttachStickyPageHeader then
-        W.AttachStickyPageHeader(section, {
-            pageKey = ctx and ctx.key,
-            wrapper = ctx and ctx.wrapper,
-            gap = 4,
-            builder = b,
-            ctx = ctx,
-            flowGap = 12,
-        })
-    end
-    return current
-end
-local LaneMaxKey = M.AuraSettings.LaneMaxKey
-local LaneSizeKey = M.AuraSettings.LaneSizeKey
-local LaneDefaultMax = M.AuraSettings.LaneDefaultMax
 local function UnitLaneShown(unit, kind)
     return Model.UnitEnabled(unit) and Model.GroupShown(unit, kind)
 end
@@ -580,9 +433,6 @@ local function LaneDurationBarChoice(unit, lane, name, key, fallback, alternate)
     end
     return Read, Write
 end
--- The scope readers and writers of one Unit Style build. The global Appearance
--- page reads the shared appearance of its aura type; a frame reads its lane.
-
 -- Explicit load-time exports for the following responsibility modules.
 Parts.A3 = A3
 Parts.AURA_COOLDOWN_COLOR_REFERENCES = AURA_COOLDOWN_COLOR_REFERENCES
@@ -591,7 +441,6 @@ Parts.AURA_SORT_DIRECTION_VALUES = AURA_SORT_DIRECTION_VALUES
 Parts.ActionButton = ActionButton
 Parts.AddAuraTooltipHelp = AddAuraTooltipHelp
 Parts.AddTooltip = AddTooltip
-Parts.AppearanceThemeLane = AppearanceThemeLane
 Parts.ApplyService = ApplyService
 Parts.ApplyUnit = ApplyUnit
 Parts.AuraCatalogToken = AuraCatalogToken
@@ -603,7 +452,6 @@ Parts.BindDropdown = BindDropdown
 Parts.BindSlider = BindSlider
 Parts.BindSwitch = BindSwitch
 Parts.BindTextInput = BindTextInput
-Parts.BuildAuraStyleNav = BuildAuraStyleNav
 Parts.COOLDOWN_SWIPE_DIRECTION_VALUES = COOLDOWN_SWIPE_DIRECTION_VALUES
 Parts.CUSTOM_FRAME_EFFECTS = CUSTOM_FRAME_EFFECTS
 Parts.C_Timer = C_Timer
@@ -612,44 +460,30 @@ Parts.ConfigureMaxDurationSlider = ConfigureMaxDurationSlider
 Parts.CreateCustomDebuffBlacklistInfoButton = CreateCustomDebuffBlacklistInfoButton
 Parts.CreateFrame = CreateFrame
 Parts.CurrentAuraStyleContainer = CurrentAuraStyleContainer
-Parts.CurrentLane = CurrentLane
 Parts.DEBUFF_TYPE_BORDER_MODE_VALUES = DEBUFF_TYPE_BORDER_MODE_VALUES
 Parts.DURATION_BAR_DIRECTION_VALUES = DURATION_BAR_DIRECTION_VALUES
 Parts.DURATION_BAR_DISPLAY_VALUES = DURATION_BAR_DISPLAY_VALUES
 Parts.DURATION_BAR_POSITION_VALUES = DURATION_BAR_POSITION_VALUES
-Parts.FinishPage = FinishPage
 Parts.FlushApplyService = FlushApplyService
 Parts.GFAnchorValues = GFAnchorValues
-Parts.LaneDefaultMax = LaneDefaultMax
 Parts.LaneDurationBarChoice = LaneDurationBarChoice
 Parts.LaneFrameEffectSearchRouteMetadata = LaneFrameEffectSearchRouteMetadata
-Parts.LaneMaxKey = LaneMaxKey
-Parts.LaneSizeKey = LaneSizeKey
-Parts.LaneTitle = LaneTitle
 Parts.Model = Model
 Parts.NormalizeAuraSortMethodForLane = NormalizeAuraSortMethodForLane
 Parts.NormalizeDebuffTypeBorderMode = NormalizeDebuffTypeBorderMode
 Parts.PixelLayoutRegion = PixelLayoutRegion
 Parts.QueueAurasPageRefresh = QueueAurasPageRefresh
 Parts.Rebuild = Rebuild
-Parts.RegisterAuraChoiceBar = RegisterAuraChoiceBar
 Parts.RegisterAuraControl = RegisterAuraControl
 Parts.RegisterAuraTextAction = RegisterAuraTextAction
 Parts.RequestAuraRuntime = RequestAuraRuntime
 Parts.RequestUFPreviewRefresh = RequestUFPreviewRefresh
 Parts.Round = Round
-Parts.SelectPage = SelectPage
-Parts.SetCurrentLane = SetCurrentLane
 Parts.SetUnitLaneShown = SetUnitLaneShown
 Parts.T = T
 Parts.Tr = Tr
-Parts.UNIT_AURA_DISPEL_WARNING = UNIT_AURA_DISPEL_WARNING
-Parts.UnitAuraSensorEnabled = UnitAuraSensorEnabled
-Parts.UnitDispelRequested = UnitDispelRequested
 Parts.UnitLaneShown = UnitLaneShown
-Parts.VTP = VTP
 Parts.W = W
-Parts.abs = abs
 Parts.floor = floor
 Parts.max = max
 Parts.min = min

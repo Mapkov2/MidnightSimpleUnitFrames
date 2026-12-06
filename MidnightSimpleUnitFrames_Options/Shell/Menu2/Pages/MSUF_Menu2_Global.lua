@@ -76,12 +76,6 @@ local function ReadB(key, default)
     if value == nil then return default end
     return value
 end
-local function SetB(key, value, reason, opts)
-    local b = Bars()
-    if b[key] == value then return end
-    b[key] = value
-    M.RequestGeneralDomains(reason or ("MSUF2_BARS_" .. tostring(key)), Targeted(opts))
-end
 local UNIT_SCOPE_KEYS = M.KeySetFromWords "player target targettarget focustarget focus pet pettarget boss arena"
 local TEXT_SCOPE_KEYS = M.KeySetFromWords [[
     hpTextMode textLeft textCenter textRight hpTextLeftHidePercentSymbol hpTextCenterHidePercentSymbol
@@ -89,7 +83,6 @@ local TEXT_SCOPE_KEYS = M.KeySetFromWords [[
     powerTextRight powerTextLeftHidePercentSymbol powerTextCenterHidePercentSymbol powerTextRightHidePercentSymbol
     powerTextSeparator
 ]]
-local POWER_BAR_SCOPE_UNITS = M.KeySetFromWords "player target focus boss arena"
 local groupEditorBars = { gf_party = { "gf_party" }, gf_raid = { "gf_raid" }, gf_mythicraid = { "gf_mythicraid" } }
 local function NormalizeScopeKey(scope)
     scope = tostring(scope or "shared"):lower()
@@ -626,10 +619,6 @@ local GLOBAL_SCOPE_VALUES = M.FilterSupportedUnitValues(VTP("shared=Shared|playe
 for _, item in ipairs(GLOBAL_SCOPE_VALUES) do
     if item.value == "targettarget" then item.width = 108 end
 end
-local function CurrentPowerBarScopeUnit()
-    local key = CurrentBarsScope()
-    return POWER_BAR_SCOPE_UNITS[key] and key or nil
-end
 local function ScopeOverrideLabels(values, hasOverride)
     local active = {}
     if type(values) ~= "table" or type(hasOverride) ~= "function" then return active end
@@ -716,49 +705,6 @@ local function BuildScopeOverrideSection(ctx, builder, opts)
         hintY = hintY,
     }
 end
--- Smooth and Chunked power fill exclude each other: a unit scope keeps its own
--- pair (unit.<field>), every other scope the shared Player fallback (bars.<barsKey>).
--- The getter and setter of each are built once, so a call is still the single function it was.
-local SMOOTH_FILL = { field = "powerSmoothFill", barsKey = "smoothPowerBar" }
-local CHUNKED_FILL = { field = "powerChunkedFill", barsKey = "chunkedPowerBar" }
-local function MakePowerFillGet(fill)
-    return function()
-        local key = CurrentPowerBarScopeUnit()
-        if key then
-            local u = Unit(key)
-            if u[fill.field] ~= nil then return u[fill.field] == true end
-            if key == "player" then return ReadB(fill.barsKey, false) == true end
-            return false
-        end
-        return ReadB(fill.barsKey, false) == true
-    end
-end
-local function MakePowerFillSet(fill, other, defaultReason)
-    return function(enabled, reason)
-        enabled = enabled and true or false
-        reason = reason or defaultReason
-        local key = CurrentPowerBarScopeUnit()
-        if key then
-            local conf = Unit(key)
-            if conf[fill.field] == enabled and (not enabled or conf[other.field] == false) then return end
-            conf[fill.field] = enabled
-            if enabled then conf[other.field] = false end
-            M.RequestUnitDomains(key, reason, { preview = true, power = true })
-            return
-        end
-        local bars = Bars()
-        if bars[fill.barsKey] == enabled and (not enabled or bars[other.barsKey] == false) then return end
-        bars[fill.barsKey] = enabled
-        if enabled then bars[other.barsKey] = false end
-        -- Shared smooth power is a Player fallback. A targeted Player apply is
-        -- required to recompile the spec and update StatusBar interpolation live.
-        M.RequestUnitDomains("player", reason, { preview = true, power = true })
-    end
-end
-local SmoothPowerGet = MakePowerFillGet(SMOOTH_FILL)
-local SmoothPowerSet = MakePowerFillSet(SMOOTH_FILL, CHUNKED_FILL, "MSUF2_BARS_SMOOTH_POWER")
-local ChunkedPowerGet = MakePowerFillGet(CHUNKED_FILL)
-local ChunkedPowerSet = MakePowerFillSet(CHUNKED_FILL, SMOOTH_FILL, "MSUF2_BARS_CHUNKED_POWER")
 local NormalizeHpMode = M.NormalizeHpMode
 local NormalizePowerMode = M.NormalizePowerMode
 local ApplyBars
@@ -839,21 +785,6 @@ local function PriorityColor(key)
     end
     return tonumber(r) or fallback[1], tonumber(g) or fallback[2], tonumber(b) or fallback[3]
 end
-local function SetPriorityOrder(order)
-    BarScopeSet("hlPrioOrder", order, "MSUF2_HIGHLIGHT_PRIORITY_ORDER")
-    if CurrentBarsScope() == "shared" then
-        G().hlPrioOrder = order
-        G().highlightPrioOrder = order
-    end
-end
-local function RefreshBorderTestModes()
-    if MSUF.PublicGlobals.MSUF_InCombat or (InCombatLockdown and InCombatLockdown()) then return end
-    local scope = CurrentBarsScope()
-    if scope == "gf_party" then scope = "party" elseif scope == "gf_raid" or scope == "gf_mythicraid" then scope = "raid" end
-    if MSUF_DispelBorderTestMode then Core.MSUF_SetDispelBorderTestMode(true, scope) end
-    if MSUF_AggroBorderTestMode then Core.MSUF_SetAggroBorderTestMode(true, scope) end
-    if MSUF_PurgeBorderTestMode then Core.MSUF_SetPurgeBorderTestMode(true, scope) end
-end
 local function CurrentAbsorbTestScope()
     local scope = CurrentBarsScope()
     if scope == "gf_party" then return "party" end
@@ -905,7 +836,7 @@ M.Assign(GlobalPage, {
     UNIT_SCOPE_KEYS = UNIT_SCOPE_KEYS, GRADIENT_DIR_KEYS = GRADIENT_DIR_KEYS, PRIORITY_LABELS = PRIORITY_LABELS,
     NormalizePriorityKey = NormalizePriorityKey, DB = DB, G = G, Bars = Bars, Unit = Unit,
     ReadG = ReadG, Targeted = Targeted, SetG = SetG, ReadGBool = ReadGBool, SetGBool = SetGBool,
-    ReadB = ReadB, SetB = SetB, NormalizeScopeKey = NormalizeScopeKey, ScopeDBKeys = ScopeDBKeys,
+    ReadB = ReadB, NormalizeScopeKey = NormalizeScopeKey, ScopeDBKeys = ScopeDBKeys,
     ScopeHasOverride = ScopeHasOverride, ScopeSetOverride = ScopeSetOverride, ScopeRead = ScopeRead, ScopeWrite = ScopeWrite,
     GradientKeyActive = GradientKeyActive, MarkGradientKey = MarkGradientKey,
     GradientScopeGet = GradientScopeGet, GradientScopeSet = GradientScopeSet, GradientScopeHasExplicit = GradientScopeHasExplicit,
@@ -923,13 +854,10 @@ M.Assign(GlobalPage, {
     MenuFontValues = MenuFontValues, MenuFontKeyGet = MenuFontKeyGet, MenuFontKeySet = MenuFontKeySet,
     TextureValues = TextureValues,
     ControlMeta = ControlMeta, RegisterControl = RegisterControl,
-    SCOPE_VALUES = GLOBAL_SCOPE_VALUES, CurrentPowerBarScopeUnit = CurrentPowerBarScopeUnit,
-    BuildScopeOverrideSection = BuildScopeOverrideSection, SmoothPowerGet = SmoothPowerGet, SmoothPowerSet = SmoothPowerSet,
-    ChunkedPowerGet = ChunkedPowerGet, ChunkedPowerSet = ChunkedPowerSet,
+    SCOPE_VALUES = GLOBAL_SCOPE_VALUES, BuildScopeOverrideSection = BuildScopeOverrideSection,
     NormalizeHpMode = NormalizeHpMode, NormalizePowerMode = NormalizePowerMode,
-    PriorityOrder = PriorityOrder, PriorityColor = PriorityColor, SetPriorityOrder = SetPriorityOrder,
-    RefreshBorderTestModes = RefreshBorderTestModes, SetAbsorbTextureTest = SetAbsorbTextureTest,
-    IsAbsorbTextureTestEnabled = IsAbsorbTextureTestEnabled,
+    PriorityOrder = PriorityOrder, PriorityColor = PriorityColor,
+    SetAbsorbTextureTest = SetAbsorbTextureTest, IsAbsorbTextureTestEnabled = IsAbsorbTextureTestEnabled,
     ClearAbsorbTextureTest = ClearAbsorbTextureTest, SetControlEnabled = SetControlEnabled, SetControlsEnabled = SetControlsEnabled,
     ApplyFonts = ApplyFonts, ApplyBars = ApplyBars, ApplyCastbars = ApplyCastbars,
 })

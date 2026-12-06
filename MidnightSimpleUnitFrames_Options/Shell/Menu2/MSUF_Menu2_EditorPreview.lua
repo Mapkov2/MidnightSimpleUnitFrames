@@ -5,6 +5,7 @@ local EditorPreview = {}
 M.EditorPreview = EditorPreview
 
 local owner, scope, onSelect
+local groupTextPart = { hp = "Health text", power = "Power text" }
 local function UnitScope(key)
     if not key then return end
     return key:match("^(boss)%d+$") or key:match("^(arena)%d+$") or key
@@ -42,7 +43,7 @@ function EditorPreview.PartForHandle(handle)
         if part then return tab, part end
     elseif handle._sectionKey then
         local tab = M.GroupPreviewModel.CurrentScope()
-        local part = Rule(Routes.group[tab], handle._sectionKey, handle._key)
+        local part = groupTextPart[handle._cfgTextKind] or Rule(Routes.group[tab], handle._sectionKey, handle._key)
         if part then return tab, part end
     end
 end
@@ -51,6 +52,31 @@ function EditorPreview.Open(box, handle, source)
     if not (owner and owner == box and onSelect) then return false end
     local tab, part = EditorPreview.PartForHandle(handle)
     return part ~= nil and onSelect(tab, part, handle, source) ~= false
+end
+
+-- Keep the preview's current drag selection while the inspector shows its text size.
+function EditorPreview.InspectPart(ui, part, handle, source)
+    local kind, slot
+    if handle._cfgTextKind then
+        kind, slot = handle._cfgTextKind, handle._cfgTextSlot
+    elseif handle._fields then
+        kind, slot = MSUF.UFPreviewViewHandles.PreviewTextKindSlotForKey(handle._key)
+    end
+    if kind == "hp" or kind == "power" then
+        if not slot and source == "click" and handle._slotRegions then
+            slot = M.PreviewHelpers.TextSlotAtCursor(handle._slotRegions)
+        end
+        local section = ui.partByKey[part]
+        if slot and section then
+            for _, row in ipairs(section.settings) do
+                if row.textSlot == slot and row.control:match("%.slot%.size$") then
+                    ui.inspectorPanel:SetVerticalScroll(0)
+                    return ui:SelectPart(part, false, row, "basics")
+                end
+            end
+        end
+    end
+    return ui:SelectPart(part, false)
 end
 
 local function FindHandle(box, group, key)
@@ -64,13 +90,24 @@ local function Matches(tab, part, handle)
     return tab == handleTab and part == handlePart
 end
 
-function EditorPreview.SelectPart(tab, part)
+function EditorPreview.SelectPart(tab, part, setting)
     if M.IsConfigCombatLocked() then return nil end
     local box = owner or MSUF.UFPreview.active
     if not box or not box:IsShown() or not box:IsVisible() then return nil end
     local group = box._handles ~= nil
     local routes = (group and Routes.group or Routes.unit)[tab]
     if not routes then return nil end
+    if setting and setting.textSlot then
+        local kind = setting.control:match("%.text%.(%a+)%.slot%.")
+        if groupTextPart[kind] then
+            local key = kind .. (group and "Text" or "") .. setting.textSlot:gsub("^%l", string.upper)
+            local exact = FindHandle(box, group, key)
+            if Matches(tab, part, exact) then
+                M.PreviewSelectionBar.SelectHandle(box, exact)
+                return exact
+            end
+        end
+    end
     if Matches(tab, part, box._selectedHandle) then return box._selectedHandle end
     for _, route in ipairs(routes) do
         if route[3] == part and route[4] ~= "" then

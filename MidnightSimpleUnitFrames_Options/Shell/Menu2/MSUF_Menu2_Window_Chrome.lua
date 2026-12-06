@@ -383,9 +383,7 @@ local function HistoryNavButton(status, rotation, hitLeft, hitRight, onClick)
         local disabled = self.IsEnabled and not self:IsEnabled()
         -- fill color/alpha, edge color/alpha, icon color/alpha for the resting state.
         local fillC, fillA, edgeC, edgeA, iconC, iconA = CLEAR, 0, CLEAR, 0, c.muted, 0.96
-        if self._msuf2TourCue then
-            fillC, fillA, edgeC, edgeA, iconC, iconA = c.pillActive, 0.90, c.pillEdgeActive, 0.92, c.pillTextActive, 1
-        elseif disabled then
+        if disabled then
             iconC, iconA = c.disabled, 0.55
         elseif down then
             fillC, fillA, edgeC, edgeA, iconC, iconA = c.pillActive, 0.90, c.pillEdgeActive, 0.85, c.pillTextActive, 1
@@ -416,31 +414,6 @@ local function HistoryNavButton(status, rotation, hitLeft, hitRight, onClick)
     btn:SetScript("OnEnable", function(self) Paint(self, self._msuf2Hover, self._msuf2Down) end)
     btn:SetScript("OnDisable", function(self) Paint(self, false, false) end)
     btn:SetScript("OnClick", onClick)
-    -- The first upgrade-tour stop deliberately makes this impossible to
-    -- miss. A native animation group flashes the complete button quickly;
-    -- there is no Lua OnUpdate, and MenuRuntime quiescence tracks/stops it
-    -- with every other menu animation.
-    local tourBlink
-    if btn.CreateAnimationGroup then
-        tourBlink = btn:CreateAnimationGroup()
-        if T.TrackMenuAnimationGroup then T.TrackMenuAnimationGroup(tourBlink) end
-        if tourBlink.SetLooping then tourBlink:SetLooping("BOUNCE") end
-        local fade = tourBlink:CreateAnimation("Alpha")
-        fade:SetFromAlpha(1)
-        fade:SetToAlpha(0.08)
-        fade:SetDuration(0.16)
-        btn._msuf2TourBlink = tourBlink
-    end
-    btn._msuf2SetTourCue = function(enabled)
-        btn._msuf2TourCue = enabled == true or nil
-        Paint(btn, btn._msuf2Hover, btn._msuf2Down)
-        if btn._msuf2TourCue then
-            if tourBlink and (not tourBlink.IsPlaying or not tourBlink:IsPlaying()) then tourBlink:Play() end
-        else
-            if tourBlink and tourBlink.Stop then tourBlink:Stop() end
-            btn:SetAlpha(1)
-        end
-    end
     -- Disabled arrows keep their tooltip so the affordance stays learnable.
     if btn.SetMotionScriptsWhileDisabled then btn:SetMotionScriptsWhileDisabled(true) end
     Paint(btn, false, false)
@@ -797,7 +770,6 @@ local function InstallWindowLifecycle(state)
         local activeEntry = M.activeKey and M.cache and M.cache[M.activeKey]
         M.SetActivePageHeader(activeEntry)
         if activeEntry then QueueVisiblePageLayoutSettle(M.activeKey, activeEntry) end
-        M.RefreshGuidedTourChrome("WINDOW_SHOW")
         M.ResumePinnedPreviews("WINDOW_SHOW")
         M.ResumeClassPowerPreview("WINDOW_SHOW", M.activeKey)
         M.ResumeGFNativePreviews("WINDOW_SHOW", M.activeKey)

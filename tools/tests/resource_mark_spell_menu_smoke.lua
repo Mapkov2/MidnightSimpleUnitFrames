@@ -1,12 +1,9 @@
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
-local Open = dofile(root .. "/tools/tests/menu_l4_world.lua")
-local mw = Open(root, flavor, { page = "home", clientScriptBindings = true, tocMetadata = true,
-    beforeCore = function(w)
-        MenuWorld.InstallNativeUnitInputs(w)
-    end })
+-- The marks are the Player editor's Resource marks part (the Class Resources page that held them is gone).
+local mw = MenuWorld.Open(root, flavor, { beforeCore = MenuWorld.InstallNativeUnitInputs,
+    nativeButtonLifecycle = true, clientScriptBindings = true, tocMetadata = true })
 local M = mw.M
-M.GetContentMetrics = function() return tonumber(arg[3]) or 1000, 900 end
 local previousSpell = mw.world.env.C_Spell
 mw.world.env.C_Spell = setmetatable({
     GetSpellInfo = function(id)
@@ -19,18 +16,27 @@ mw.world.env.C_Spell = setmetatable({
 mw.world.env.C_SpellBook = { IsSpellInSpellBook = function(id) return id == 123 end }
 mw.world.env.Enum.SpellBookSpellBank = { Player = 0 }
 local function Settle() for _ = 1, 20 do mw:RunTimers(1000) end end
-assert(mw:Select("classpower") ~= false)
-M.ClassPowerWorkspace.Select("extras")
+assert(M.Open("uf_player"))
 Settle()
-local section = assert(M.cache.classpower.sections.classpower_resource_marks)
-M.Widgets.FocusCollapsibleSection(section, { scroll = false, flash = false })
+local ui = assert(M.cache.uf_editor.editorUI)
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+ui:SelectPart("Resource marks", true)
 Settle()
+local part = assert(ui.partByKey["Resource marks"])
+-- The row widget of a mark control, revealed in the inspector (the rows rebuild when the mark list or its mode changes).
 local function Control(key)
     local id = M.ControlMeta("classpower", "advanced", "resource_extras.marks." .. key).controlId
-    local entry = assert(M.RuntimeControlCatalog.Get(id), "missing control " .. id)
-    return entry.widget
+    for _, setting in ipairs(part.settings) do
+        if setting.control == id then
+            assert(ui:Reveal("player", part.key, setting), "unreachable control " .. id)
+            return assert(ui.unitEditorWidgets[setting.key], "missing control " .. id)
+        end
+    end
+    error("missing control " .. id)
 end
-Control("add"):Click()
+Control("add"):Click("LeftButton")
 Settle()
 Control("mode")._msuf2OnValueChanged("SPELL")
 Settle()
@@ -46,6 +52,7 @@ assert(M.EnsureDB().bars.resourceMarks[1].spellID ~= 123, "undo did not restore 
 M.Redo()
 Settle()
 assert(M.EnsureDB().bars.resourceMarks[1].spellID == 123, "redo did not restore spell")
+spell = Control("spellID")
 spell:SetText("99999999999999999999999999999999")
 spell:GetScript("OnEnterPressed")(spell)
 Settle()

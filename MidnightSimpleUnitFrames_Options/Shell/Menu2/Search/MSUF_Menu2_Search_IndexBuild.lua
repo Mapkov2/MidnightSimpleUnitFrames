@@ -669,6 +669,8 @@ local function ScopedQueryResult(rec, target)
     local kind, value, setting
     if target.indicator then
         kind, value, setting = "unitStatus", target.indicator, target.statusKey
+    elseif target.prepareKind then
+        kind, value = target.prepareKind, target.prepareValue
     elseif target.querySettingKey then
         kind, value, setting = QueryScope(rec, target)
         if not kind or setting ~= target.querySettingKey then return rec end
@@ -697,6 +699,7 @@ local function MatchesExactQueryTarget(rec, target)
     if not target.controlSuffix or (not target.pageKey and rec.key ~= "profiles") then return false end
     local id = tostring(field(rec, "controlId") or "")
     if not id:find(target.controlSuffix, 1, true) then return false end
+    if target.prepareKind and field(rec, "prepareKind") ~= target.prepareKind then return false end
     if target.querySettingKey then
         local kind, _, setting = QueryScope(rec, target)
         return kind ~= nil and setting == target.querySettingKey

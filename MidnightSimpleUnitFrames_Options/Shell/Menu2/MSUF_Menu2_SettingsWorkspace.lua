@@ -18,19 +18,29 @@ local function Supported(unit)
 end
 
 local function Choices(unit)
-    local values = { { value = "buff", text = "Buff Blacklist" }, { value = "debuff", text = "Debuff Blacklist" } }
+    local values = { { value = "buff", text = "Buff Blacklist", part = "Buffs" },
+        { value = "debuff", text = "Debuff Blacklist", part = "Debuffs" } }
     if groups[unit] then
-        values[#values + 1] = { value = "spells", text = "Spell Indicators" }
+        values[#values + 1] = { value = "spells", text = "Spell Indicators", part = "Spell indicators" }
     else
         local limit = M.AurasParts.Model.CustomContainerMax()
         for i = 1, math.min(3, limit) do
-            values[#values + 1] = { value = "custom" .. i, text = "Custom " .. i }
+            values[#values + 1] = { value = "custom" .. i, text = "Custom " .. i, part = "Custom container " .. i }
         end
         if limit >= 4 and unit ~= "pet" then
-            values[#values + 1] = { value = "custom4", text = unit == "player" and "Defensive Buffs" or "Dots on target" }
+            local part = unit == "player" and "Defensive Buffs" or "Dots on target"
+            values[#values + 1] = { value = "custom4", text = part, part = part }
         end
     end
     return values
+end
+
+local function Choice(unit, value)
+    local choices = Choices(unit)
+    for _, choice in ipairs(choices) do
+        if choice.value == value then return choice end
+    end
+    return choices[1]
 end
 
 function Lists.Supports(unit, part)
@@ -68,21 +78,28 @@ function Lists.AddPart(parts, unit)
     if Supported(unit) then parts[#parts + 1] = { key = "Aura lists", label = "Aura lists", category = "Auras", utility = not groups[unit], settings = {} } end
 end
 
+-- The width of the tool frame's scroll: the frame ends 12 before the body's edge and insets its scroll by
+-- 8 and 16; one more unit stays inside the pixel-snapped scroll. Content built wider than that was shrunk
+-- by FitList to a fractional scale, which cut "Buff Blacklist" and "Add spell".
 local function PaneWidth(ui)
     local columns = ui.columns
-    return columns and columns.inspectorX + columns.inspector - columns.previewX - 18 or ui.ctx.width - 210
+    return columns and columns.inspectorX + columns.inspector - columns.previewX - 37 or ui.ctx.width - 210
 end
 
 local function FitList(ui)
     local entry = ui.auraListEntry
-    if entry then entry.wrapper:SetScale(math.min(1, math.max(1, PaneWidth(ui)) / entry.auraContentWidth)) end
+    if entry then
+        local width = ui.auraListTool.scroll:GetWidth()
+        entry.wrapper:SetScale(math.min(1, math.max(1, width) / entry.auraContentWidth))
+    end
 end
 
 function Lists.Hide(ui)
     if not ui or not ui.auraListEntry then return end
     ui.auraListEntry.wrapper:Hide()
-    ui.auraListScroll:Hide()
+    ui.auraListTool.frame:Hide()
     ui.auraListEntry = nil
+    ui.refreshEditorControls = true
     if owner == ui then owner = nil end
     ui.inspector:Show()
     ui.previewColumn:Show()
@@ -94,29 +111,45 @@ function Lists.RefreshEmbedded(ctx)
     return true
 end
 
-function Lists.Select(ui, part)
-    if not part or part.key ~= "Aura lists" then Lists.Hide(ui) return false end
-    if not ui.previewColumn then return true end
+local function ShowList(ui)
+    if not ui.previewColumn then return false end
     if owner and owner ~= ui then Lists.Hide(owner) end
-    if scope ~= ui.scope then scope, lane = ui.scope, "buff" end
     owner = ui
-    local scroll = ui.auraListScroll
-    if not scroll then
-        scroll = CreateFrame("ScrollFrame", nil, ui.body)
-        scroll:SetPoint("TOPLEFT", ui.elementPanel, "TOPRIGHT", 6, 0)
-        scroll:SetPoint("BOTTOMRIGHT", ui.body, "BOTTOMRIGHT", -12, 0)
-        scroll:SetClipsChildren(true)
-        M.Theme.StyleScrollFrame(scroll, scroll)
-        scroll:HookScript("OnSizeChanged", function() FitList(ui) end)
-        ui.auraListScroll = scroll
+    local tool = ui.auraListTool
+    if not tool then
+        tool = M.EditorPilot.CreateToolFrame(ui, function()
+            local key = ui.inspectedKey == "Aura lists" and Choice(ui.scope, lane).part or ui.inspectedKey
+            ui:SelectPart(key, true, ui.inspectedSetting)
+        end)
+        ui.auraListTool = tool
+        local title = M.Theme.Font(tool.frame, "GameFontNormal", "", M.Theme.colors.text, "section")
+        title:SetPoint("LEFT", tool.back, "RIGHT", 12, 0)
+        title:SetJustifyH("LEFT")
+        title:SetWordWrap(false)
+        tool.title = title
+        local selector = W.Dropdown(tool.frame, "Container", function() return Choices(ui.scope) end, 168)
+        selector:ClearAllPoints()
+        selector:SetPoint("RIGHT", tool.frame, "TOPRIGHT", -16, -17)
+        selector._msuf2Title:Hide()
+        selector:SetOnValueChanged(function(value) Lists.Open(ui.scope, ui.inspectedKey, value) end)
+        tool.selector = selector
+        tool.scroll:HookScript("OnSizeChanged", function() FitList(ui) end)
         M.TrackRefresh(ui.ctx, function()
-            if owner == ui and ui.auraListEntry and scroll:IsVisible() then M.RunEntryRefreshers(ui.auraListEntry) end
+            if owner == ui and ui.auraListEntry and tool.frame:IsVisible() then M.RunEntryRefreshers(ui.auraListEntry) end
         end)
     end
+    local scroll = tool.scroll
     local entry = M.BuildPageEntry("aura_lists", "editor")
     if not entry then return false end
     if ui.auraListEntry and ui.auraListEntry ~= entry then ui.auraListEntry.wrapper:Hide() end
     ui.auraListEntry = entry
+    local part = ui.partByKey[ui.inspectedKey]
+    local browse = part.key == "Aura lists" or part.key == "Auras"
+    tool.selector:SetShown(browse)
+    if browse then tool.selector:SetValue(lane) end
+    local label = ui.mod.adapter.PartLabel and ui.mod.adapter.PartLabel(part, scope) or part.label
+    M.Theme.SetTranslatedText(tool.title, M.Tr(ui.mod.spec.scopeLabels[scope]) .. "  ›  " .. M.Tr(label or part.key))
+    tool.title:SetPoint("RIGHT", browse and tool.selector or tool.frame, browse and "LEFT" or "RIGHT", -12, 0)
     ui.inspector:Hide()
     ui.previewColumn:Hide()
     local frame = entry.wrapper
@@ -126,11 +159,17 @@ function Lists.Select(ui, part)
         scroll:SetScrollChild(frame)
         scroll:SetVerticalScroll(0)
     end
+    tool.frame:Show()
     FitList(ui)
-    scroll:Show()
     frame:Show()
     M.RunEntryRefreshers(entry, { force = true })
     return true
+end
+
+function Lists.Select(ui, part)
+    if not part or part.key ~= "Aura lists" then Lists.Hide(ui) return false end
+    if scope ~= ui.scope then scope, lane = ui.scope, "buff" end
+    return ShowList(ui)
 end
 
 function Lists.Open(unit, part, tool)
@@ -141,16 +180,19 @@ function Lists.Open(unit, part, tool)
     if not Supported(unit) then return false end
     local container = part and part:match("^Custom container ([1-3])$")
     local selected = tool or partLanes[part] or (container and "custom" .. container) or (scope == unit and lane) or "buff"
-    scope, lane = unit, "buff"
-    for _, choice in ipairs(Choices(unit)) do
-        if choice.value == selected then
-            lane = selected
-            break
-        end
-    end
     local open = groups[unit] and M.GroupEditor.Open or M.EditorPilot.Open
     local ui = open(unit)
-    return ui and ui:SelectPart("Aura lists", true) or false
+    if not ui then return false end
+    local choice = Choice(unit, selected)
+    scope, lane = unit, choice.value
+    local key = part or (tool and choice.part) or "Aura lists"
+    if key == "Auras" and not ui.partByKey[key] then key = "Aura lists" end
+    if key == "Spell Indicators" then key = "Spell indicators" end
+    if ui.inspectedKey ~= key then
+        if not ui:SelectPart(key, true) then return false end
+        if key == "Aura lists" then return ui.auraListEntry ~= nil end
+    end
+    return ShowList(ui)
 end
 
 function Lists.OpenSetting(ui, setting)
@@ -158,7 +200,7 @@ function Lists.OpenSetting(ui, setting)
     local toolSelector = setting.control:match("%.group%-workspace%.lane%.%a+%.tool%-selector$")
         or setting.control:match("%.group%-workspace%.container%-selector$")
     if setting.page == "gf_auras" then
-        if setting.control:find(".group.spell.", 1, true) or setting.savedKey:find("spellIndicators",1,true)
+        if setting.control:find(".group.spell.", 1, true) or setting.savedKey and setting.savedKey:find("spellIndicators",1,true)
             and setting.control:find("selector",1,true) then lane = "spells"
         else lane = setting.control:match("%.lane%.(%a+)%.blacklist%.") end
     elseif setting.prepareKind == "unitAuraWorkspace" then
@@ -166,11 +208,12 @@ function Lists.OpenSetting(ui, setting)
         if tool == "blacklist" or tool == "whitelist" or tool == "dots" or tool == "defensives" then lane = tab end
     end
     if not lane then return end
-    if not Lists.Open(ui.scope, nil, lane) then return false end
+    if not Lists.Open(ui.scope, toolSelector and "Aura lists" or nil, lane) then return false end
     local suffix = setting.control:gsub("^menu2%.[^.]+%.", "")
     local entry = ui.auraListEntry
-    if toolSelector and entry.containerSelector and entry.containerSelector:IsVisible() then
-        if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(entry.containerSelector, "info") end
+    local selector = ui.auraListTool.selector
+    if toolSelector and selector:IsVisible() then
+        if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(selector, "info") end
         return true
     end
     for _, widget in ipairs(entry.searchWidgets) do
@@ -182,14 +225,6 @@ function Lists.OpenSetting(ui, setting)
     end
     -- A spell's dependent rows are selectable once that spell is placed.
     return false
-end
-
-local function Selector(parent, text, choices, current, x, width, select)
-    local control = W.Dropdown(parent, text, choices, width)
-    W.MoveWidget(control, parent, x, -42, width)
-    control:SetValue(current)
-    control:SetOnValueChanged(select)
-    return control
 end
 
 local function BuildSpellList(ctx, builder, unit)
@@ -209,6 +244,7 @@ end
 local function Build(ctx)
     if ctx.hiddenBuild then return end
     local unit, selected = scope, lane
+    ctx.auraSettingsPage = groups[unit] and "gf_auras" or "uf_" .. unit
     if ctx.entry.editorSource and owner then
         local width = math.max(550, PaneWidth(owner))
         ctx.entry.auraContentWidth = width
@@ -216,9 +252,14 @@ local function Build(ctx)
         ctx.width, ctx.fullWidth = width - 24, width - 24
     end
     local b = W.PageBuilder(ctx)
-    local head = b:Section("Aura lists", 94)
-    ctx.entry.containerSelector = Selector(head, "Container", Choices(unit), selected, 24, math.min(258, b.width - 48),
-        function(value) Lists.Open(unit, nil, value) end)
+    -- A heading spans its section: a width measured before the section font arrived cut "Buff Blacklist".
+    local Section = b.Section
+    function b:Section(...)
+        local section = Section(self, ...)
+        section.title:SetPoint("TOPRIGHT", section, "TOPRIGHT", -16, -12)
+        section.title:SetJustifyH("LEFT")
+        return section
+    end
     if selected == "spells" then
         BuildSpellList(ctx, b, unit)
     elseif groups[unit] then
@@ -240,15 +281,20 @@ local function Build(ctx)
     ctx:SetContentHeight(math.abs(b.y) + 32)
 end
 
-M.RegisterEditorSource("aura_lists", { title = "Aura lists", build = Build, version = 1,
+M.RegisterEditorSource("aura_lists", { title = "Aura lists", build = Build, version = 2,
     variantKey = function() return scope .. "_" .. lane end })
 
-local editSources = { ["open-settings"] = true, ["unit-popup"] = true, ["cast-popup"] = true, ["aura-popup"] = true }
+local editSources = { ["open-settings"] = true, ["unit-popup"] = true, ["cast-popup"] = true, ["aura-popup"] = true,
+    ["mover-inspect"] = true }
+local castParts = { casttime = "Castbar time", casttext = "Castbar text", casttarget = "Cast target text", casticon = "Castbar icon" }
+local auraParts = { buff = "Buffs", debuff = "Debuffs" }
+local textSlots = { left = "Left", center = "Center", right = "Right" }
 local unitParts = { frame = "Whole frame", bounds = "Whole frame", hp = "HP Text", name = "Name and texts",
-    text = "Name and texts", power = "Power Text", health = "Health", powerbar = "Power", castbar = "Castbar",
+    text = "Name and texts", power = "Power Text", health = "Health", healthbar = "Health", powerbar = "Power", castbar = "Castbar",
     portrait = "Portrait", trinket = "Status icons", auras = "Auras", buff = "Buffs", debuff = "Debuffs" }
 local groupParts = { frame = "Whole group", name = "Name", health = "Health", hp = "Health", power = "Power",
     powerbar = "Power", portrait = "Portrait", auras = "Auras", range = "Range fade" }
+local groupInspectParts = { healthbar = "Health", hp = "Health text", power = "Power text", targethighlight = "Target Highlight" }
 
 function M.OpenEditModeEditor(page)
     local req = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
@@ -258,8 +304,9 @@ function M.OpenEditModeEditor(page)
     local scope = page:match("^uf_(%a+)$")
     local open, part
     if scope and M.SupportsFrameScope(scope) then
-        open, part = M.EditorPilot.Open, unitParts[req.component] or "Whole frame"
-        local custom = (req.component or ""):match("^custom([1-4])$")
+        local aura = req.source == "mover-inspect" and req.component == "auras" and req.slot
+        open, part = M.EditorPilot.Open, castParts[req.component] or auraParts[aura] or unitParts[req.component] or "Whole frame"
+        local custom = (aura or req.component or ""):match("^custom([1-4])$")
         if custom then
             if custom ~= "4" then part = "Custom container " .. custom
             else part = scope == "player" and "Defensive Buffs" or "Dots on target" end
@@ -273,11 +320,23 @@ function M.OpenEditModeEditor(page)
     elseif M.GroupEditor and page:match("^gf_") then
         scope = (req.key or ""):match("^gf_(%a+)$")
         if scope ~= "priority" and not groups[scope] then return end
-        part, open = groupParts[req.component] or "Whole group", M.GroupEditor.Open
+        local exact = req.source == "mover-inspect" and groupInspectParts[req.component]
+        part, open = exact or groupParts[req.component] or "Whole group", M.GroupEditor.Open
     end
     if not open then return end
     req.consumed = true
     local ui = open(scope, part)
-    if ui then return ui end
+    if ui then
+        local suffix = req.source == "mover-inspect" and textSlots[req.slot]
+        local text = req.component == "hp" and "hp" or req.component == "power" and "power"
+        if suffix and text and ui.inspectedKey == part then
+            local key = text .. suffix
+            local box = ui.unitBox or ui.groupBox
+            local handle = ui.unitBox and MSUF.UFPreviewSelection.FindHandle(box, key)
+                or ui.groupBox and box._handles[key]
+            if handle then M.PreviewSelectionBar.SelectHandle(box, handle) end
+        end
+        return ui
+    end
     req.consumed = nil
 end

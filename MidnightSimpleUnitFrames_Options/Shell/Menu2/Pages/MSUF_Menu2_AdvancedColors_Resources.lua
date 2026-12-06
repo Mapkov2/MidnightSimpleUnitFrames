@@ -235,16 +235,62 @@ local function FullResourceRecord()
     if type(bars.classPowerFullColorEnabled) ~= "table" then bars.classPowerFullColorEnabled = {} end
     return bars.classPowerFullColorEnabled
 end
+-- The resource the Class Power Colors section edits, and the writes of its rows: the page and the editor's row specs
+-- (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) bind the same functions. ctx is the owner's refresh context.
+local function ClassPowerToken() return M.colorsCPToken or "COMBO_POINTS" end
+local function RequestClassPowerEditorRefresh(ctx, reason)
+    if M.RequestRefresh then
+        M.RequestRefresh(ctx, reason or "class-power-resource-editor")
+    elseif M.Refresh then
+        M.Refresh(ctx)
+    end
+end
+-- Writing a slot swatch or the full swatch turns its mode or switch on, so the section repaints.
+local function SetClassPowerSlotColor(ctx, slot, r, g, c)
+    local resourceToken = ClassPowerToken()
+    local custom = GetClassPowerSlotMode(resourceToken) == "custom"
+    if not custom then SetClassPowerSlotMode(resourceToken, "custom") end
+    SetClassPowerRGB(ClassPowerSlotToken(resourceToken, slot), r, g, c)
+    if not custom then RequestClassPowerEditorRefresh(ctx, "class-power-slot-color") end
+end
+local function SetClassPowerFullColor(ctx, r, g, b)
+    local resourceToken = ClassPowerToken()
+    local enabled = ClassPowerFullColorEnabled(resourceToken)
+    if not enabled then SetClassPowerFullColorEnabled(resourceToken, true) end
+    SetClassPowerRGB(ClassPowerFullColorToken(resourceToken), r, g, b)
+    if not enabled then RequestClassPowerEditorRefresh(ctx, "class-power-full-color") end
+end
+local function ResetClassPowerSlots(ctx)
+    local resourceToken = ClassPowerToken()
+    local g = EnsureClassPowerOverrides()
+    for i = 1, ClassPowerSlotCount(resourceToken) do
+        g.classPowerColorOverrides[ClassPowerSlotToken(resourceToken, i)] = nil
+    end
+    ApplyClassPowerColors()
+    RequestClassPowerEditorRefresh(ctx, "class-power-slots-reset")
+end
+local function ResetClassPowerFull(ctx)
+    local resourceToken = ClassPowerToken()
+    EnsureClassPowerOverrides().classPowerColorOverrides[ClassPowerFullColorToken(resourceToken)] = nil
+    SetClassPowerFullColorEnabled(resourceToken, false)
+    RequestClassPowerEditorRefresh(ctx, "class-power-full-color-reset")
+end
+local full_resource_write = { source = FullResourceRecord,
+    resolve = function() return "bars.classPowerFullColorEnabled." .. ClassPowerToken() end,
+    convert = function(value) return value == true and true or nil end, after = ApplyClassPowerColors
+} --[[schema setter: J5.Colors.FullResource]]
+-- The apply of the additional resource colors (Arcane window, marks): the page and the editor's row specs share it.
+local function ApplyResourceExtrasColors()
+    local apply=CurrentApplyService()
+    if apply and apply.RequestClassPowerDomains then
+        apply.RequestClassPowerDomains("MSUF2_RESOURCE_EXTRAS_COLORS", { full = true }, { preview = true, applyAll = false })
+    else
+        local refresh = Opt.MSUF_ClassPower_Refresh
+        if refresh then refresh() end
+    end
+end
 local function BuildPowerAndClassPowerColors(ctx, b, CH)
-    if M.ResourceExtrasPage then M.ResourceExtrasPage.BuildColors(ctx,b,Bars,ColorValueAt,function()
-        local apply=CurrentApplyService()
-        if apply and apply.RequestClassPowerDomains then
-            apply.RequestClassPowerDomains("MSUF2_RESOURCE_EXTRAS_COLORS", { full = true }, { preview = true, applyAll = false })
-        else
-            local refresh = Opt.MSUF_ClassPower_Refresh
-            if refresh then refresh() end
-        end
-    end) end
+    if M.ResourceExtrasPage then M.ResourceExtrasPage.BuildColors(ctx,b,Bars,ColorValueAt,ApplyResourceExtrasColors) end
     local power = Schema.Section(b:CollapsibleSection("colors_power", "Power Bar Colors", 150, false), "colors")
     AP.MoveWidget(BindPowerColor(ctx, W.Toggle(power, "Power bar color by class"), "toggle", "Power bar color by class",
         function() return M.PowerBarColorByClass.Get() end,
@@ -277,13 +323,6 @@ local function BuildPowerAndClassPowerColors(ctx, b, CH)
     local cpColor, cpBg, slotMode, slotReset, fullToggle, fullColor, fullReset, slotChrome
     local slotControls = {}
     local visibleSlotCount, slotControlsAvailable
-    local function RequestClassPowerEditorRefresh(reason)
-        if M.RequestRefresh then
-            M.RequestRefresh(ctx, reason or "class-power-resource-editor")
-        elseif M.Refresh then
-            M.Refresh(ctx)
-        end
-    end
     local function RefreshSlotControls()
         local resourceToken = M.colorsCPToken or "COMBO_POINTS"
         local count = min(#slotControls, ClassPowerSlotCount(resourceToken))
@@ -310,7 +349,7 @@ local function BuildPowerAndClassPowerColors(ctx, b, CH)
         function() return M.colorsCPToken or "COMBO_POINTS" end,
         function(v)
             M.SetMenuStateValue("colorsCPToken", v or "COMBO_POINTS")
-            RequestClassPowerEditorRefresh("class-power-resource-selection")
+            RequestClassPowerEditorRefresh(ctx, "class-power-resource-selection")
         end,
         Meta("class_power.editor.resource_selector", "ephemeral"))
     cpColor = CLASS_POWER_CONTROLS.Color(ctx, classPower, "Color", 360, -10,
@@ -339,47 +378,21 @@ local function BuildPowerAndClassPowerColors(ctx, b, CH)
         Meta("class_power.resource_slots.mode"))
     fullToggle = ValueSwitchAt(ctx, classPower, "Full resource color", 360, -116, 150,
         function() return ClassPowerFullColorEnabled(M.colorsCPToken or "COMBO_POINTS") end,
-        { write = { source = FullResourceRecord,
-            resolve = function() return "bars.classPowerFullColorEnabled." .. (M.colorsCPToken or "COMBO_POINTS") end,
-            convert = function(value) return value == true and true or nil end, after = ApplyClassPowerColors
-        } --[[schema setter: J5.Colors.FullResource]] },
+        { write = full_resource_write },
         Meta("class_power.full_resource.enabled"))
     fullColor = CLASS_POWER_CONTROLS.Color(ctx, classPower, "Full", 540, -116,
         function() return GetClassPowerFullRGB(M.colorsCPToken or "COMBO_POINTS") end,
-        function(r, g, b)
-            local resourceToken = M.colorsCPToken or "COMBO_POINTS"
-            local enabled = ClassPowerFullColorEnabled(resourceToken)
-            if not enabled then SetClassPowerFullColorEnabled(resourceToken, true) end
-            SetClassPowerRGB(ClassPowerFullColorToken(resourceToken), r, g, b)
-            if not enabled then RequestClassPowerEditorRefresh("class-power-full-color") end
-        end, 36, 44, Meta("class_power.full_resource.color"))
+        function(r, g, b) SetClassPowerFullColor(ctx, r, g, b) end, 36, 44, Meta("class_power.full_resource.color"))
     for i = 1, 10 do
         local slot = i
         slotControls[i] = CLASS_POWER_CONTROLS.Color(ctx, classPower, tostring(i), 12 + ((i - 1) % 4) * 160, -154 - floor((i - 1) / 4) * 38,
             function() return GetClassPowerSlotRGB(M.colorsCPToken or "COMBO_POINTS", slot) end,
-            function(r, g, c)
-                local resourceToken = M.colorsCPToken or "COMBO_POINTS"
-                local custom = GetClassPowerSlotMode(resourceToken) == "custom"
-                if not custom then SetClassPowerSlotMode(resourceToken, "custom") end
-                SetClassPowerRGB(ClassPowerSlotToken(resourceToken, slot), r, g, c)
-                if not custom then RequestClassPowerEditorRefresh("class-power-slot-color") end
-            end, 24, 44, Meta("class_power.resource_slots.slot." .. tostring(i)))
+            function(r, g, c) SetClassPowerSlotColor(ctx, slot, r, g, c) end, 24, 44, Meta("class_power.resource_slots.slot." .. tostring(i)))
     end
-    slotReset = CLASS_POWER_CONTROLS.Button(CH, classPower, "Reset slots", 12, -284, 120, function()
-        local resourceToken = M.colorsCPToken or "COMBO_POINTS"
-        local g = EnsureClassPowerOverrides()
-        for i = 1, ClassPowerSlotCount(resourceToken) do
-            g.classPowerColorOverrides[ClassPowerSlotToken(resourceToken, i)] = nil
-        end
-        ApplyClassPowerColors()
-        RequestClassPowerEditorRefresh("class-power-slots-reset")
-    end, "class_power.resource_slots.reset")
-    fullReset = CLASS_POWER_CONTROLS.Button(CH, classPower, "Reset full", 142, -284, 110, function()
-        local resourceToken = M.colorsCPToken or "COMBO_POINTS"
-        EnsureClassPowerOverrides().classPowerColorOverrides[ClassPowerFullColorToken(resourceToken)] = nil
-        SetClassPowerFullColorEnabled(resourceToken, false)
-        RequestClassPowerEditorRefresh("class-power-full-color-reset")
-    end, "class_power.full_resource.reset")
+    slotReset = CLASS_POWER_CONTROLS.Button(CH, classPower, "Reset slots", 12, -284, 120, function() ResetClassPowerSlots(ctx) end,
+        "class_power.resource_slots.reset")
+    fullReset = CLASS_POWER_CONTROLS.Button(CH, classPower, "Reset full", 142, -284, 110, function() ResetClassPowerFull(ctx) end,
+        "class_power.full_resource.reset")
     slotChrome = { slotMode, slotReset, fullToggle, fullColor, fullReset }
     M.TrackRefresh(ctx, RefreshSlotControls)
 end
@@ -427,4 +440,12 @@ CP.ClassPowerFullColorToken = ClassPowerFullColorToken
 CP.ClassPowerFullColorEnabled = ClassPowerFullColorEnabled
 CP.SetClassPowerFullColorEnabled = SetClassPowerFullColorEnabled
 CP.GetClassPowerFullRGB = GetClassPowerFullRGB
+CP.ApplyResourceExtrasColors = ApplyResourceExtrasColors
+CP.ClassPowerToken = ClassPowerToken
+CP.ResetClassPowerRGB = ResetClassPowerRGB
+CP.SetClassPowerSlotColor = SetClassPowerSlotColor
+CP.SetClassPowerFullColor = SetClassPowerFullColor
+CP.ResetClassPowerSlots = ResetClassPowerSlots
+CP.ResetClassPowerFull = ResetClassPowerFull
+CP.FULL_RESOURCE_WRITE = full_resource_write
 CP.BuildPowerAndClassPowerColors = BuildPowerAndClassPowerColors

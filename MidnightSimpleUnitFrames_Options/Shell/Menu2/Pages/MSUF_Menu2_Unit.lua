@@ -26,7 +26,7 @@ local C_Timer = M.MenuTimer or C_Timer
 
 -- Menu2 Unit page definitions.
 -- Declares per-unit page metadata, value lists, copy categories, and shared control constants.
--- Concrete section rendering is split into UnitSections/UnitText/UnitFrameVisuals.
+-- The unit editor renders the sections; UnitSections keeps the hidden entry the aura area and the frame gate read.
 local W = M.Widgets
 local floor = math.floor
 local VT = M.ValueTextList

@@ -1,6 +1,5 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local W = M.Widgets
 local Editor = {}
 M.GroupEditor = Editor
 local PAGE = "gf_editor"
@@ -83,10 +82,11 @@ local function Parts(scope)
         if seen[id] then return end
         seen[id] = true
         local setting = { key = id, control = row.control, savedKey = row.key, page = row.page, section = row.section,
-            prepareKind = row.prepareKind, prepareValue = row.prepareValue, label = row.label, kind = row.kind,
+            prepareKind = row.prepareKind, prepareValue = row.prepareValue, label = M.UnitEditorRows.SwitchLabel(row), kind = row.kind,
             basics = row.basics, group = row.group, status = status, color = row.kind == "color",
             previewSize = status and status.size and row.key == prefix .. status.size or row.key == prefix .. "groupNumberSize",
             layer = row.geometry == "layer" or row.group == "layer", aliases = row.aliases }
+        setting.plainLabel = setting.label ~= row.label or nil
         part.settings[#part.settings + 1] = setting
         M.UnitEditorRows.AddTextSlots(part, setting)
         if row.kind == "toggle" and (row.key == prefix .. (masters[part.key] or "") or status and row.key == prefix .. status.enabled
@@ -120,6 +120,7 @@ local function Parts(scope)
                 if not IsMarkerControl(row.control) then
                     local setting = Add(part, row, status)
                     if setting and absorb and row.control:match("%.enabled$") then
+                        -- The positive absorb switch is found by search under either of its two saved keys.
                         if row.prepareValue == "positive" then
                             setting.companionKey, setting.savedKey = setting.savedKey, prefix .. "enableAbsorbBar"
                         end
@@ -164,75 +165,22 @@ local function Parts(scope)
         end
         if Sections.TakeCompanion(part, scope) then table.remove(parts, index) end
         Sections.Prepare(part, scope)
+        if part.barOverride and part ~= part.barOverridePart then
+            -- Every part the bar flag governs opens with the same "Own look" switch.
+            local clone = {}
+            for k, v in pairs(barOverride) do clone[k] = v end
+            clone.key, clone.ownLookCopy, clone.label = barOverride.key .. "/" .. part.key, true, "Own look"
+            clone.basics, clone.basicRank, clone.detailGroup = true, 0, nil
+            table.insert(part.settings, 1, clone)
+        end
+    end
+    if barOverride then
+        barOverride.label, barOverride.basics, barOverride.basicRank, barOverride.detailGroup = "Own look", true, 0, nil
     end
     M.AuraLists.AddPart(parts, scope)
     if parts[#parts] and parts[#parts].key == "Aura lists" then parts[#parts].utility = true end
     cachedParts[scope] = parts
     return parts
-end
-
-local function InView(scope, setting, fn, ...)
-    local previousScope, previousStatus, previousText = M.editorGroupScope, M.editorGroupStatus, M.editorTextSlot
-    scope = setting.groupOwner or scope
-    M.editorTextSlot = setting.textSlot
-    local previousLane, previousTool = M.editorGroupAuraLane, M.editorGroupAuraTool
-    local previousBars, previousFonts = M.editorBarsScope, M.editorFontScope
-    M.editorGroupScope = scope ~= "priority" and scope or nil
-    M.editorGroupStatus = setting.status
-    if setting.page == "opt_bars" then M.editorBarsScope = "gf_" .. scope end
-    if setting.page == "opt_fonts" then M.editorFontScope = "gf_" .. scope end
-    if setting.prepareKind == "groupAuraWorkspace" then
-        M.editorGroupAuraLane, M.editorGroupAuraTool = setting.prepareValue:match("^[^_]+_([^_]+)_(.+)$")
-    end
-    local a, b, c, d
-    local function Run(...) a, b, c, d = fn(...) end
-    local function Restore()
-        M.editorGroupScope, M.editorGroupStatus, M.editorTextSlot = previousScope, previousStatus, previousText
-        M.editorGroupAuraLane, M.editorGroupAuraTool = previousLane, previousTool
-        M.editorBarsScope, M.editorFontScope = previousBars, previousFonts
-    end
-    if MSUF.RunLabeledStep("group editor native view", Run, Restore, ...) then return a, b, c, d end
-end
-
-local function Source(setting)
-    if setting.kind == "button" and not setting.status or setting.kind == "dragrow" or setting.page == "opt_colors" then return end
-    local entry = M.BuildPageEntry(setting.page, "editor")
-    if not entry then return end
-    local prepare = entry.editorSections and entry.editorSections[setting.section]
-    if prepare then prepare() end
-    local section = entry.sections and entry.sections[setting.section]
-    if section then W.EnsureSectionContent(section) end
-    if setting.page:match("^gf_") and setting.page ~= "gf_priority" then
-        local gate = entry._msuf2FrameGate
-        local enabled = M.GroupPage.Bool(M.GroupPage.CurrentScope(), "enabled", false)
-        if not gate or gate.enabled ~= enabled then M.GroupPage.ApplyScopeEnabledGate(entry.context) end
-    end
-    local record = M.RuntimeControlCatalog.Get(setting.control)
-    local widget = section and section.appearanceWidgets and section.appearanceWidgets[setting.control]
-    if not widget and record and record.pageKey == setting.page then widget = record.widget end
-    if not widget or widget._msuf2VirtualRuntimeControl then return end
-    if section and section.RefreshEditorFeature then section.RefreshEditorFeature() end
-    if setting.status and section and section.RefreshEditorStatus then section.RefreshEditorStatus() end
-    if setting.status and setting.kind == "button" and widget._msuf2ControlSchema.action then return widget, entry end
-    if not M.EditorRows.CanBuild(widget) then return end
-    local holder = widget
-    while holder and holder ~= entry.wrapper do holder = holder:GetParent() end
-    if not holder then return end
-    local schema = widget._msuf2ControlSchema
-    local path = setting.savedKey
-    if setting.control == "menu2.gf_indicators.group.corner.editor.color" then
-        path = "gf_" .. M.GroupPage.CurrentScope() .. ".ciCustom" .. (M.gfCornerSlotSelection or "TL") .. ".r"
-    end
-    if not schema or not schema.setting or not M.ControlSchema.MatchesWrite(schema, path) then return end
-    -- Other selectors continuously rebind a physical widget. Their own page handles preparation and focus.
-    local kind = setting.prepareKind
-    local marker = setting.savedKey:match("^gf_[^.]+%.(.+)$")
-    local fixedField = marker and setting.control:lower():match("%.field%.(.+)$") == marker:lower()
-    local powerText = setting.control == "menu2.gf_layout.group.text.power.show"
-    if kind and not setting.textSlot and not fixedField and not powerText and kind ~= "groupScope" and kind ~= "barsScope" and kind ~= "fontScope"
-        and kind ~= "groupAuraWorkspace" and not setting.status and type(schema.setting) ~= "string" then return end
-    if not widget:IsShown() then return end
-    return widget, entry
 end
 
 function Editor.PriorityTarget(ui, control)
@@ -247,66 +195,28 @@ function Editor.PriorityTarget(ui, control)
     if row and row[action] then return row[action]:IsVisible() and row[action] or pins.status end
 end
 
-local function BuildRow(parent, setting, ui, width)
-    local scope = ui.scope
-    if setting.page == "opt_bars" or setting.page == "opt_colors" or setting.page == "opt_fonts" then
-        return M.UnitEditorRows.BuildRow(parent, setting, ui, width, "gf_" .. scope)
-    end
-    local function Invoke(fn, ...) return InView(scope, setting, fn, ...) end
-    local old, entry = Invoke(Source, setting)
-    local widget, holder
-    if old then
-        local building = true
-        local function Valid() return M.cache[setting.page] == entry and not entry._msuf2Invalidated end
-        local function Active()
-            return building or M.activeKey == PAGE and ui.scope == scope and holder and holder:IsVisible() and Valid()
-                and (not setting.groupOwner or ui.inspectedKey == setting.groupOwner)
-        end
-        local ctx = { key = setting.page, refreshers = {} }
-        ctx.afterNativeWrite = function()
-            ui:RefreshSelection()
-            if setting.groupOwner then ui.mod.adapter.Select(ui, ui.partByKey[setting.groupOwner]) end
-            if ui.prioritySample and ui.prioritySample:IsVisible() then ui.prioritySample:Refresh() end
-        end
-        local section = entry.sections[setting.section]
-        if section then
-            local refresh = setting.status and section.RefreshEditorStatus or section.RefreshEditorFeature
-            if refresh then ctx.refreshNativeGate = function() Invoke(refresh) end end
-        end
-        if setting.kind == "button" then
-            widget, holder = M.UnitEditorRows.ActionRow(old, setting, parent, width, Active, Invoke)
-        else
-            local canWrite = setting.opacityControl and function() return M.GroupPage.Bool(scope, "opacityEnabled", true) end
-            widget, holder = M.EditorRows.BuildRow(parent, { context = ctx, widget = old, width = width,
-                isActive = Active, invoke = Invoke, canWrite = canWrite })
-        end
-        if setting.textSlot then M.Theme.SetTranslatedText(widget._msuf2Label or widget._msuf2Title, setting.label) end
-        local function Refresh()
-            if Active() then for _, refresh in ipairs(ctx.refreshers) do Invoke(refresh) end end
-        end
-        Refresh()
-        building = false
-        holder:SetScript("OnShow", Refresh)
-        holder.EditorSourceValid, holder.RefreshEditorRow = Valid, Refresh
-    else
-        widget, holder = M.EditorPilot.ToolRow(parent, setting, width, ui)
-    end
-    ui.unitEditorWidgets = ui.unitEditorWidgets or {}
-    ui.unitEditorWidgets[setting.key], ui.unitEditorWidgets[setting.control] = widget, widget
-    for _, alias in ipairs(setting.aliases or {}) do ui.unitEditorWidgets[alias] = widget end
-    return widget, holder
+-- The scope a row's spec resolves in ("gf_<group>"); a companion tab's row belongs to its owner group.
+local function SpecScope(ui, setting) return "gf_" .. (setting.groupOwner or ui.scope) end
+
+-- What every group row does after a write: the selection repaints, a companion keeps its owner, the priority sample redraws.
+local function AfterWrite(ui, setting)
+    ui:RefreshSelection()
+    if setting.groupOwner then ui.mod.adapter.Select(ui, ui.partByKey[setting.groupOwner]) end
+    if ui.prioritySample and ui.prioritySample:IsVisible() then ui.prioritySample:Refresh() end
 end
 
-local adapter = { Parts = Parts, BuildRow = BuildRow }
-function adapter.PaletteSource(setting, scope)
-    if setting.page == "opt_bars" or setting.page == "opt_colors" or setting.page == "opt_fonts" then
-        return M.UnitEditorRows.ResolveReset(setting, "gf_" .. scope)
-    end
-    local function Invoke(fn, ...) return InView(scope, setting, fn, ...) end
-    local widget, entry = Invoke(Source, setting)
-    return widget, Invoke, entry
+-- Every row is built from its spec, in the group its scope names (a companion tab's row belongs to its owner group).
+local function BuildRow(parent, setting, ui, width)
+    return M.UnitEditorRows.BuildRow(parent, setting, ui, width, SpecScope(ui, setting))
 end
+
+local adapter = { Parts = Parts, BuildRow = BuildRow, SpecScope = SpecScope, AfterWrite = AfterWrite }
 function adapter.ScopeTabs() return tabs end
+-- "Uses All frames ›" on the Own look row opens the shared part that holds the same setting.
+function adapter.OpenShared(_, part)
+    M.EditorPilot.Open("all frames", part.absorb and "Absorb and heal prediction"
+        or part.key == "Frame Outline" and "Outline and borders" or "Health")
+end
 function adapter.AppliesTo(part) return part.companion and part.label or nil end
 local lastOwner = "party"
 local function IsGroupOwner(scope)
@@ -315,65 +225,70 @@ end
 function adapter.DefaultPart(scope) return Sections.Titles[scope] and lastOwner or "Whole group" end
 function adapter.GroupOrder(scope) return Sections.Titles[scope] and {} or Sections.Order end
 function adapter.DefaultFolded(group, scope)
-    return not Sections.Titles[scope] and group ~= "Frame"
+    return not Sections.Titles[scope] and (group == "Auras" or group == "Status icons")
 end
 function adapter.PartGroup(part) return part.category or part.key end
-function adapter.Presence(part, scope)
-    local s = part.presence
-    if not s then return end
-    if scope == "priority" then return M.GroupPage.GF().GetPriorityConf().enabled == true end
-    if part.absorb then return M.UnitEditorRows.ReadPresence(s, "gf_" .. scope) end
-    if part.lane then return M.GroupPage.AuraLaneEnabled(scope, part.lane) end
-    if part.key == "Power text" then return M.GroupPage.GF().IsPowerTextEnabled(scope) end
-    scope = part.owner or scope
-    local path = s.savedKey:sub(#scope + 5)
-    local root, child = path:match("^([^.]+)%.([^.]+)$")
-    if root then
-        local node = M.GroupPage.Val(scope, root)
-        if part.key == "Auras" then return not node or node.enabled ~= false end
-        return node and node[child] == true or false
-    end
-    local value = M.GroupPage.Val(scope, path)
-    if path == "opacityEnabled" then return value ~= false end
-    if path == "portraitMode" then return value ~= nil and value ~= "OFF" end
-    return value == true
+-- One glossary with the unit editor: Health bar, Power bar, Dispel highlight, Dispel icon.
+local partNames = { Health = "Health bar", Power = "Power bar", ["Dispel Overlay"] = "Dispel highlight",
+    ["Dispel Symbol"] = "Dispel icon", ["Show power bar border"] = "Power bar border" }
+function adapter.PartLabel(part)
+    return part.companion and part.label or M.UnitEditorSections.Sentence(partNames[part.key] or part.label)
 end
+-- A list switch is served from its spec in the group it edits: a companion tab's scope is the tab, its group the owner. A list paint asks
+-- this per row, so the part keeps its access until the spec registries are replaced.
+local function SwitchAccess(part, scope)
+    local Specs = M.EditorSpecs
+    local kept = part.switchAccess
+    if not kept or kept.rows ~= Specs.rows or kept.presence ~= Specs.presence then
+        kept = { rows = Specs.rows, presence = Specs.presence,
+            access = part.presence and Specs.Access(part.presence, "gf_" .. (part.owner or scope)) or false }
+        part.switchAccess = kept
+    end
+    return kept.access
+end
+function adapter.Presence(part, scope)
+    local access = SwitchAccess(part, scope)
+    if access then return access.get() end
+end
+-- Asks what SetPresence asks, so a switch that would refuse the click is greyed.
 function adapter.CanToggle(part, scope)
     if part.companion then return M.GroupPage.Bool(part.owner, "enabled", false) end
-    return not part.absorb or M.UnitEditorRows.PresenceEnabled(part.presence, "gf_" .. scope)
+    return not SwitchAccess(part, scope) or M.UnitEditorRows.PresenceEnabled(part.presence, "gf_" .. scope)
 end
 function adapter.SetPresence(part, scope, value)
     local s = part.presence
     if not s or M.activeKey ~= PAGE or M.IsConfigCombatLocked() then return false end
     local ui = M.cache[PAGE].editorUI
     if ui.scope ~= scope or ui.partByKey[part.key] ~= part then return false end
-    if part.absorb then return M.UnitEditorRows.SetPresence(s, "gf_" .. scope, value) end
-    return InView(scope, s, function()
-        local w = Source(s)
-        local action = w and w._msuf2CommandAction
-        if not action or action.kind ~= "toggle" or not w:IsEnabled() or w._msuf2AppliedEnabled == false then return false end
-        if (action.get() and true or false) ~= value then w:Click("LeftButton") end
-        return (action.get() and true or false) == value
+    if not part.companion then return M.UnitEditorRows.SetPresence(s, "gf_" .. scope, value) end
+    -- The owner's switch, written from the companion tab: SetPresence would refuse it (the editor's scope is the tab).
+    local access = SwitchAccess(part, scope)
+    if not access or not M.GroupPage.Bool(part.owner, "enabled", false) then return false end
+    return M.EditorSpecs.GroupInvoker("gf_" .. part.owner)(function()
+        if (access.get() and true or false) ~= value then access.write(value) end
+        return (access.get() and true or false) == value
     end)
 end
 function adapter.BindPresence(ui, part, check)
     local setting, scope = part.presence, ui.scope
-    local native
-    if part.absorb then native = M.UnitEditorRows.ResolveReset(setting, "gf_" .. scope)
-    elseif setting then native = InView(scope, setting, Source, setting) end
-    if not native then return end
+    local access = SwitchAccess(part, scope)
+    if not access then return end
     local function Active()
         local hit = check:GetParent().hit
         return M.activeKey == PAGE and ui.scope == scope and check:IsVisible() and hit and hit.part == part and not hit.setting
     end
-    local action, schema = {}, {}
-    for k, v in pairs(native._msuf2CommandAction) do action[k] = v end
-    for k, v in pairs(native._msuf2ControlSchema) do schema[k] = v end
-    function action.get() if Active() then return adapter.Presence(part, scope) end end
-    function action.set(v) if Active() then return adapter.SetPresence(part, scope, v == true) end end
-    if schema.owner == native then schema.owner = check end
-    check._msuf2CommandAction, check._msuf2ControlSchema = action, schema
-    M.ControlSchema.SetSetting(check, schema.setting)
+    if part.companion then
+        -- A companion tab's switch is its owner's: it carries the owner's command and declaration, and reads and writes through this adapter.
+        local action, schema = {}, {}
+        for k, v in pairs(access.command) do action[k] = v end
+        for k, v in pairs(access.declaration) do schema[k] = v end
+        function action.get() if Active() then return adapter.Presence(part, scope) end end
+        function action.set(v) if Active() then return adapter.SetPresence(part, scope, v == true) end end
+        check._msuf2CommandAction, check._msuf2ControlSchema = action, schema
+        M.ControlSchema.SetSetting(check, schema.setting)
+    else
+        M.EditorSpecs.BindPresence(setting, "gf_" .. scope, check, Active)
+    end
     ui.unitEditorWidgets = ui.unitEditorWidgets or {}
     ui.unitEditorWidgets[setting.key], ui.unitEditorWidgets[setting.control] = check, check
     for _, alias in ipairs(setting.aliases or {}) do ui.unitEditorWidgets[alias] = check end
@@ -388,7 +303,9 @@ function adapter.Actions(part, scope, ui)
                     or name == "Frame Outline") then colors[#colors + 1] = row end
             end
         end
-        return { M.EditorRows.PartPalette(ui, part, colors) }
+        local actions = { M.EditorRows.PartPalette(ui, part, colors) }
+        actions[#actions + 1] = { label = "Move on screen", click = function() M.SetMSUFEditModeActive(true, "gf_" .. scope) end }
+        return actions
     end
     if scope == "priority" and part.key == "Frame Outline" and MSUF.GF.GetPriorityConf().barOutlineColor ~= nil then
         return { { label = "Reset color", click = function()
@@ -400,20 +317,6 @@ function adapter.Actions(part, scope, ui)
     if part.companion and not adapter.CanToggle(part, scope) then
         return { note = "Enable the group to use these frames.",
             { label = part.label, click = function() Editor.Open(part.owner, "Whole group") end } }
-    end
-    if (part.key == "Textures" or part.key == "Frame Outline") and part.barOverride and not M.GroupPage.Bool(scope, "hlOverride", false) then
-        return { { label = "Own bar settings", click = function() ui:Reveal(scope, part.barOverridePart.key, part.barOverride) end } }
-    end
-    if part.absorb and part.barOverride and not adapter.CanToggle(part, scope) then
-        return { note = "Uses All frames look",
-            { label = "Own bar settings", click = function() ui:Reveal(scope, part.barOverridePart.key, part.barOverride) end },
-            { label = "Edit in All frames", click = function()
-                local shared = M.EditorPilot.Open("all frames", "Absorb and heal prediction")
-                local partKey = "Absorb and heal prediction"
-                for _, row in ipairs(shared.partByKey[partKey].settings) do
-                    if row.control == part.presence.control then shared:Reveal("all frames", partKey, row) break end
-                end
-            end } }
     end
     if M.AuraLists.Supports(scope, part.key) then
         return { M.AuraLists.Action(scope, part.key) }
@@ -435,10 +338,6 @@ local function FitPriority(ui)
     ui.priorityTools:SetScale(scale)
     M.EditorShell.PreviewHeight(ui, math.ceil(ui.priorityHeight * scale))
 end
-local textHandles = { ["Health text"] = { "hpGroup", "hpLeft", "hpCenter", "hpRight" },
-    ["Power text"] = { "powerGroup", "powerLeft", "powerCenter", "powerRight" } }
-local textParts = {}
-for part, handles in pairs(textHandles) do for _, key in ipairs(handles) do textParts[key] = part end end
 -- The native group page owns a full-width toolbar. In the editor its original buttons share a
 -- column with two neighbouring panels. Reflow those buttons while leaving the scene and input handlers intact.
 local function FitGroupTools(box)
@@ -567,12 +466,12 @@ local function ShowPreview(ui)
         M.GroupPreview.RegisterNative(ui.groupBox, ui.ctx)
         ui.groupBox._msufGFPreviewHostShown = function() return not Sections.Titles[ui.scope] and ui.scope ~= "priority" and ui.groupHost:IsVisible() end
     end
-    M.EditorPreview.Attach(ui.groupBox, ui.scope, function(tab, part, handle)
+    M.EditorPreview.Attach(ui.groupBox, ui.scope, function(tab, part, handle, source)
         if ui.scope ~= tab then return false end
         if handle._statusSpec then part = handle._statusSpec.text
         elseif handle._key == "external" then part = lanes.externals
-        else part = textParts[handle._key] or lanes[handle._key] or part end
-        return ui:SelectPart(part, false)
+        else part = lanes[handle._key] or part end
+        return M.EditorPreview.InspectPart(ui, part, handle, source)
     end)
     ui.groupBox:Show()
     FitGroupTools(ui.groupBox)
@@ -618,12 +517,10 @@ function adapter.Select(ui, part)
         or part.lane == "externals" and "external" or part.lane
     local handle = key and box._handles[key]
     if handle and handle._statusSpec and M.PreviewSelectionBar.InspectStatus(box, handle) then return end
-    for _, textKey in ipairs(textHandles[part.key] or {}) do
-        local candidate = box._handles[textKey]
-        if candidate and candidate:IsShown() and candidate._msufPlaced ~= false then handle = candidate break end
-    end
     if handle and handle:IsShown() and handle._msufPlaced ~= false then M.PreviewSelectionBar.SelectHandle(box, handle)
-    else M.EditorPreview.SelectPart(ui.scope, part.key) end
+    elseif not M.EditorPreview.SelectPart(ui.scope, part.key, ui.inspectedSetting) and box._selectedHandle and box._selectedHandle._cfgTextKind then
+        M.PreviewSelectionBar.SelectHandle(box, nil)
+    end
 end
 
 M.EditorShell.Register("groupframes", { scopes = scopes, scopeLabels = byScope, global = "Whole group" }, adapter)

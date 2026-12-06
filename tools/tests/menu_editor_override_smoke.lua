@@ -26,7 +26,8 @@ ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
 
-assert(ui.inspectedKey == "Whole frame" and ui.partTitle:GetText() == "Target  ›  Whole frame", "Target did not open on its frame")
+-- R3 U3: a frame opens on its Health part ("Health bar" in the list).
+assert(ui.inspectedKey == "Health" and ui.partTitle:GetText() == "Target  ›  Health bar", "Target did not open on its Health part")
 local function CheckHeader(scope)
     local expected = { "all frames" }
     for _, unit in ipairs({ "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }) do
@@ -36,7 +37,10 @@ local function CheckHeader(scope)
     for i, unit in ipairs(expected) do assert(ui.selector.values[i].value == unit) end
     assert(ui.headerAction:IsShown() == (scope == "target") and ui.headerAction:GetParent() == ui.head)
     assert(ui.pinned.hit.part.key == "Whole frame")
-    assert(ui.listEntries[2].heading == (scope == "all frames" and "Bars" or "Frame"), "unexpected first accordion")
+    -- R3 U10: single-part groups are plain rows above the first accordion.
+    local first
+    for _, hit in ipairs(ui.listEntries) do if hit.heading then first = hit.heading break end end
+    assert(first == (scope == "all frames" and "Bars" or "Frame"), "unexpected first accordion: " .. tostring(first))
     assert(ui.columns.previewX > 0 and ui.columns.inspectorX > ui.columns.previewX)
 end
 CheckHeader("target")
@@ -47,8 +51,8 @@ assert(copyPopup:IsVisible())
 assert(ui:SetScope("all frames"))
 assert(not copyPopup:IsShown(), "Target copy popup remained interactive after changing frame scope")
 CheckHeader("all frames")
-assert(ui.inspectedKey == "Castbar" and ui.partTitle:GetText() == "All frames  ›  Castbar")
-assert(ui:SetScope("target") and ui.inspectedKey == "Whole frame")
+assert(ui.inspectedKey == "Health" and ui.partTitle:GetText() == "All frames  ›  Textures")
+assert(ui:SetScope("target") and ui.inspectedKey == "Health")
 
 local function Find(id)
     for _, part in ipairs(ui.parts) do
@@ -69,7 +73,8 @@ end
 local function VerifyFamily(flag, masterId, rowId, field, sharedValue, ownValue)
     db.target[flag], db.target[field], db.general[field] = false, ownValue, sharedValue
     local master, meta = Reveal(masterId)
-    assert(meta.overrideSwitch == flag and meta.label == (flag == "hlOverride" and "Own bar settings" or "Own font settings"))
+    -- R3 U5: both families read "Own look"; the part says which look (bars or fonts) it governs.
+    assert(meta.overrideSwitch == flag and meta.label == "Own look")
     local widget, record = Reveal(rowId)
     assert(record.ownerFlag == flag and not M.UnitEditorOverrides.CanEdit("target", record))
     local binding = assert(widget._msuf2CommandAction)
@@ -77,12 +82,17 @@ local function VerifyFamily(flag, masterId, rowId, field, sharedValue, ownValue)
     local inherited = binding.get()
     binding.set(inherited)
     assert(db.target[field] == ownValue and db.target[flag] == false, "inherited widget wrote a unit value")
-    local shared
+    -- R3 U5: no per-row button; the "Own look" row of the part says "Uses All frames ›" and opens the shared row.
     for _, button in ipairs(ui.actionButtons) do
-        if button:IsShown() and button.action.label == "Edit in All frames" then shared = button end
+        assert(not (button:IsShown() and button.action.label == "Edit in All frames"), "per-row shared button came back")
     end
-    assert(shared, "inherited field has no shared-setting link")
-    World.FireScript(shared, "OnClick", "LeftButton")
+    local ownPart, ownRow = Find(rowId)
+    for _, s in ipairs(ownPart.settings) do if s.overrideSwitch == flag then ownRow = s break end end
+    assert(ownRow, "governed part has no Own look switch")
+    local function Link() return ui.currentRows.widgets[ownRow.key].inheritedSource end
+    local source = assert(Link(), "Own look row lost its All frames link")
+    assert(source:IsShown())
+    World.FireScript(source, "OnClick", "LeftButton")
     assert(ui.scope == "all frames" and ui.inspectedSetting.control == rowId, "shared link missed the corresponding field")
     assert(Reveal(rowId)._msuf2CommandAction.get() == inherited, "disabled field does not show the inherited value")
     ui:SetScope("target")
@@ -91,6 +101,7 @@ local function VerifyFamily(flag, masterId, rowId, field, sharedValue, ownValue)
     assert(db.target[flag] == true and db.target[field] == ownValue, "enabling ownership destroyed an old per-unit value")
     widget = Reveal(rowId)
     assert(M.UnitEditorOverrides.CanEdit("target", record) and widget._msuf2CommandAction.get() ~= inherited)
+    assert(not Link():IsShown(), "an own value still shows the inheritance link")
     master = Reveal(masterId)
     World.FireScript(master, "OnClick", "LeftButton")
     assert(db.target[flag] == false and db.target[field] == ownValue, "disabling ownership discarded saved settings")
@@ -133,7 +144,10 @@ assert(scheme:IsEnabled())
 db.general.barMode = "unified"
 local inheritedChoice = scheme.values()[1]
 assert(inheritedChoice.value == "GLOBAL" and inheritedChoice.text == M.Format("All frames (%s)", M.Tr("Unified Color")))
-assert(ui.actionsNote:GetText() == M.Tr("Bar effects and borders follow All frames."))
+-- R3 U5: the sentence under the part is gone; the "Own look" row says "Uses All frames" instead.
+assert(not ui.actionsNote or not ui.actionsNote:IsShown(), "the old inheritance sentence came back")
+local _, ownLook = Find("menu2.opt.bars.global.scope.override.enabled")
+assert(ui.currentRows.widgets[ownLook.key].inheritedSource:IsShown(), "Own look row does not name its source")
 db.general.barMode, db.target.healthColorMode = "class", "DARK"
 local openPalette
 for _, button in ipairs(ui.actionButtons) do
@@ -179,9 +193,11 @@ assert(db.general.fontKey == chosen and db.general._fontScopeKey == "focus", "sh
 assert(db.target.fontOverride and db.target.fontTextAlpha == 0.4, "global font family reset the Target text style")
 assert(mw:Select("opt_fonts") and M.GlobalPage.CurrentFontScope() == "focus", "classic Fonts lost its previous scope")
 assert(M.GlobalPage.FontKeyGet() == chosen, "Style and All frames disagree about the font family")
+-- D1 (owner, 2026-12-05): Fonts is the public global font page; the sidebar opens it, the editor keeps its own font part.
 World.FireScript(assert(M.navButtons.opt_fonts), "OnClick", "LeftButton")
 mw:RunTimers()
-assert(M.activeKey == "opt_fonts" and M.GlobalPage.CurrentFontScope() == "shared", "Global Font sidebar opened a disabled per-frame picker")
+assert(M.activeKey == "opt_fonts", "Global Font sidebar did not open the Fonts page")
+assert(db.general._fontScopeKey == "focus", "opening the shared family rewrote the saved compatibility selector")
 assert(M.GlobalPage.FontKeyGet() == chosen and db.target.fontOverride and db.target.fontTextAlpha == 0.4,
     "opening the shared family changed Target typography")
 print("PASS Global Font from Style and All frames with the Suite absent: " .. client)

@@ -235,6 +235,18 @@ local function FinalizeNavMotion(parent, list, rows)
     end
 end
 local NAV_ITEM_BUTTON, NAV_HEADER_BUTTON = { nav = "item" }, { nav = "header" }
+-- A name wider than its row ("Swing Timers (Forever)") takes the row's right padding too, and past that
+-- the supporting text size, instead of ending in "...". Runs again on show: a cold font measures 0.
+local function FitNavLabel(btn)
+    if btn._msuf2NavOff then return end
+    local label = btn._msuf2Label
+    local _, _, _, left = label:GetPoint(1)
+    local measure = label.GetUnboundedStringWidth or label.GetStringWidth
+    local over = measure(label) - (btn:GetWidth() - (left or 0) - 8)
+    if over <= 0 then return end
+    if over <= 8 then label:SetPoint("RIGHT", btn, "RIGHT", 0, 0)
+    else T.ApplyMenuFont(label, 0, "supporting") end
+end
 local function CreateNavButton(parent, key, label, indent, availability)
     local btn = T.Button(parent, label, NavItemWidth(indent), NAV_BUTTON_H, NAV_ITEM_BUTTON)
     if btn._msuf2Label and btn._msuf2Label.SetFontObject and GameFontHighlight then
@@ -264,6 +276,8 @@ local function CreateNavButton(parent, key, label, indent, availability)
     btn._msuf2NavAvailability = availability
     M.AddTooltip(btn, NavTooltipTitle, NavTooltipBody, { hook = true, enabled = NavTooltipEnabled })
     T.AttachNavIcon(btn, key, (indent or 0) > 0, NavIconsEnabled())
+    FitNavLabel(btn)
+    btn:HookScript("OnShow", FitNavLabel)
     AttachNavMotion(btn)
     M.navButtons[key] = btn
     if btn.RefreshVisual then btn.RefreshVisual(btn) end

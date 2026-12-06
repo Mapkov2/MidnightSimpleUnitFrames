@@ -3,7 +3,6 @@ MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local FILE = "Shell/Menu2/Pages/MSUF_Menu2_Group.lua"
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 -- Functions this page calls by their global names: required once at load (a missing
 -- one is a wiring bug) and kept in upvalues, so no setting change or drag step resolves them.
 M.RequireGlobals(FILE, {
@@ -11,9 +10,7 @@ M.RequireGlobals(FILE, {
     "MSUF_GF_EM2_SetActivePreviewKind",
 })
 local ShowGroupFrameReloadRequiredPopup = MSUF.Require("MSUF_ShowGroupFrameReloadRequiredPopup", FILE)
-local SetActivePreviewKind = MSUF.Require("MSUF_GF_EM2_SetActivePreviewKind", FILE)
 local ApplyService = MSUF.Require("MSUF_Menu2_ApplyService", FILE)
-local C_Timer = M.MenuTimer or C_Timer
 
 -- Menu2 Group page foundation.
 -- Owns party/raid/mythicraid option binding and preview sync. Apply work is routed through
@@ -25,9 +22,6 @@ local ControlGates = M.ControlGates or {}
 local Shared = M.UnitSectionsShared or {}
 local VT = M.ValueTextList
 local WL = M.WordList
-local floor = math.floor
-local max = math.max
-local min = math.min
 local Specs = M.GroupSpecs or {}
 -- Keep every option domain bound by name. A positional multi-return here made
 -- one omitted key shift every following Group dropdown onto the next domain.
@@ -239,12 +233,6 @@ local function ScopeShortKey(kind)
 end
 local function ScopeShortLabel(kind)
     return M.Tr(ScopeShortKey(kind))
-end
--- The status line names the scope just selected; the message is translated here.
-local function ShowScopeFeedback()
-    if M.ShowStatusFeedback then
-        M.ShowStatusFeedback(M.Format("%s scope", ScopeShortLabel(M.gfScope)), "info", 1.1, true)
-    end
 end
 local function NormalizeFrameProvider(value)
     if value == "MSUF" then return "MSUF" end
@@ -700,109 +688,7 @@ local function SetSectionBadgesAndStatus(sec, specs, status)
 end
 local TrackSectionRefresh = M.TrackCollapsibleRefresh
 local ApplyScopeEnabledGate
-local function AttachGroupSectionUX(ctx)
-    local function Number(n, fallback) return tostring(floor((tonumber(n) or fallback or 0) + 0.5)) end
-    local function Word(v, fallback)
-        local text = tostring(v or fallback or "")
-        return M.Tr(text:sub(1, 1):upper() .. text:sub(2):lower())
-    end
-    local sections = {
-        general = { fields = "showPlayer showSolo clickCastEnabled reverseFill smoothFill chunkedFill frameBarShape slantedBarDirection hideInHousing " ..
-            "emberFill healFlash healthLossStyle healthGainStyle healthEdgeStyle hideInClientScene hideOfflineEnabled hideOfflineInCombat hideOfflineDelay",
-            summary = function(c) return Number(c.width, 120) .. " x " .. Number(c.height, 40) .. " px" end },
-        portrait = { prefixes = "portrait", noCopy = true },
-        text = { },
-        power = { fields = "powerBarEnabled powerHeight powerSmoothFill powerChunkedFill powerShowTank powerShowHealer powerShowDamager " ..
-            "powerBarDetached powerBarBorderEnabled powerBarBorderThickness embedPowerBarIntoHealth", prefixes = "detachedPower" },
-        range = { fields = "rangeFadeEnabled rangeFadeAlpha rangeFadeLayerMode offlineFadeEnabled offlineAlpha", summary = function(c) return c.rangeFadeEnabled
-            and (Number((c.rangeFadeAlpha or 0.4) * 100) .. "%") or "" end },
-        transparency = {
-            fields = "opacityEnabled hpBarAlpha hpBgAlpha fadeInOnShow oocFadeEnabled oocFadeAlpha healthFadeEnabled healthFadeThreshold healthFadeAlpha " ..
-            "alphaExcludeTextPortrait alphaExcludePredictionBars", summary = function(c) return Number((c.hpBarAlpha or 1) * 100) .. "%" end },
-        dispel = { prefixes = "dispelOverlay" },
-        dispelSymbol = { prefixes = "dispelSymbol" },
-        dstripe = { prefixes = "debuffStripe" },
-        layout_advanced = { fields = "growth unitsPerColumn maxColumns preserveRaidGroups collapseEmptyGroups " ..
-            "hideMythicGroupsFiveToEight centerSolo smallRaidAsParty showPartyInRaid" },
-        party_targets = { prefixes = "targets" },
-        group_pets = { prefixes = "pets" },
-        friendly_bosses = { prefixes = "friendlyBoss" },
-        healer_mana = { prefixes = "healerMana" },
-        buff_coverage = { prefixes = "buffCoverage" },
-        blessing_priorities = { fields = [[
-            buffCoverageBlessingPriorities buffCoverageBlessingTank1 buffCoverageBlessingTank2
-            buffCoverageBlessingTank3 buffCoverageBlessingHealer1 buffCoverageBlessingHealer2
-            buffCoverageBlessingHealer3 buffCoverageBlessingDPS1 buffCoverageBlessingDPS2
-            buffCoverageBlessingDPS3 buffCoverageBlessingWARRIOR buffCoverageBlessingPALADIN
-            buffCoverageBlessingHUNTER buffCoverageBlessingROGUE buffCoverageBlessingPRIEST
-            buffCoverageBlessingSHAMAN buffCoverageBlessingMAGE buffCoverageBlessingWARLOCK
-            buffCoverageBlessingDRUID
-        ]] },
-        name_bar = { prefixes = "nameBar" },
-        sorting = { fields = "sortMode sortByRole roleOrder playerFirstInRole sortRolesAcrossRaid sortAlphabeticalWithinRole sortClassPriority " ..
-            "classOrder autoTanks preserveRaidGroups",
-            summary = function(c)
-                return Word(c.sortMode, "GROUP") .. (c.playerFirstInRole and (" / " .. M.Tr("Player first")) or "")
-            end },
-        scaling = { prefixes = "frameScale tier10 tier20 tier25 tier40", fields = "width height spacing scaleAt10 scaleAt20 scaleAt25 scaleOver25 " ..
-            "layoutTiersEnabled excludeHiddenGroups autoScaleIndicatorsOnResize autoScaleAurasOnResize autoScaleTrackedOnResize" },
-        anchor = { fields = "anchorToFrame anchorPoint x y", noCopy = true },
-        auras = { summary = function(c)
-            local a = c.auras or {}
-            if a.enabled == false then return M.Tr("Disabled") end
-            return M.Tr("Buffs") .. " " .. Number(a.buff and a.buff.max, 6) .. " / " .. M.Tr("Debuffs") .. " " .. Number(a.debuff and a.debuff.max, 6)
-        end },
-    }
-    local targets = {}
-    for _, scope in ipairs(SCOPE_VALUES) do targets[#targets + 1] = { value = scope.value, text = ScopeShortKey(scope.value) } end
-    Shared.AttachSectionUX(ctx, {
-        sections = sections, scope = CurrentScope, conf = Conf, label = ScopeShortLabel, targets = targets,
-        -- The same switch ApplyScopeEnabledGate greys the scope's page with.
-        targetOff = function(scope) return not Bool(scope, "enabled", false) end,
-        defaults = function(scope)
-            local profile = Shared.FactoryProfile()
-            local defaults = profile and profile["gf_" .. scope]
-            if defaults then
-                -- Authored factory profiles predate the optional blessing policy.
-                local gf = GF()
-                for key in sections.blessing_priorities.fields:gmatch("%S+") do
-                    if defaults[key] == nil then defaults[key] = gf.GetDefault(scope, key) end
-                end
-                return defaults
-            end
-            local gf = GF()
-            if not (gf and gf.GetDefault) then return nil end
-            defaults = {}
-            for _, spec in pairs(sections) do
-                for _, key in ipairs(Shared.SectionFieldKeys(spec, Conf(scope), {})) do defaults[key] = gf.GetDefault(scope, key) end
-            end
-            return defaults
-        end,
-        apply = function(scope, section)
-            local fields = section == "dstripe" and "debuffStripeColorR debuffStripeColorG debuffStripeColorB debuffStripeAlpha"
-                or section == "healer_mana" and "healerManaTextR healerManaTextG healerManaTextB"
-            if fields then
-                local current = Conf(scope)
-                for _, target in ipairs(SCOPE_VALUES) do
-                    local conf = Conf(target.value)
-                    for key in fields:gmatch("%S+") do conf[key] = current[key] end
-                    QueueGF(target.value, "visual")
-                end
-            end
-            QueueGF(scope, "rebuild")
-            RefreshGFPreview()
-        end,
-    })
-end
-local function FinalizeScopePage(ctx, builder)
-    if ctx.key ~= "gf_priority" then AttachGroupSectionUX(ctx) end
-    if type(ApplyScopeEnabledGate) == "function" then M.TrackRefresh(ctx, function() ApplyScopeEnabledGate(ctx) end) end
-    if ctx and ctx.SetContentHeight and builder then ctx:SetContentHeight(math.abs(builder.y) + 42) end
-end
 local OnOffBadge, BadgeNumber, OptionText = M.OnOffBadge, M.BadgeNumber, M.OptionText
-local function CreateSectionNotice(sec, topY, buttonLabel, buttonWidth)
-    return Shared.CreateSectionNotice(sec, topY, buttonLabel, buttonWidth, "_msuf2GroupFrameGateAlwaysEnabled")
-end
 local function NewScopeCopyPopup(ctx, copy)
     return Shared.MakeScopeCopyPopup(copy, {
         controlDomain = "group",
@@ -852,88 +738,6 @@ M.Assign(GroupPage, {
     NewScopeCopyPopup = NewScopeCopyPopup,
     ResolveControlMeta = ResolveGroupControlMeta,
 })
-local function BindScopeToggle(ctx, widget, key, default, mode, semanticPath)
-    local args = { "" }
-    return Schema.GroupBinding(ctx, widget, { "toggle", key, default, args,
-        domain = mode, meta = ResolveGroupControlMeta(ctx, semanticPath, "field." .. tostring(key)) }, "toggle")
-end
---- Binds one of two mutually exclusive fill toggles (smooth vs chunked):
---- turning key on turns peerKey off, in one history step named historyField.
-local function BindExclusiveScopeToggle(ctx, control, key, peerKey, historyLabel, historyField, refresh)
-    M.BindBoolWidget(ctx, control,
-        function() return Bool(CurrentScope(), key, false) end,
-        function(value)
-            value = value == true
-            local scope = CurrentScope()
-            local function Write()
-                local conf = Conf(scope)
-                local peerOn = value and conf[peerKey] ~= false
-                if conf[key] == value and not peerOn then return false end
-                conf[key] = value
-                if peerOn then conf[peerKey] = false end
-                QueueGF(scope, "visual")
-                refresh()
-                return true
-            end
-            if type(M.RunWithHistory) == "function" then
-                return M.RunWithHistory(historyLabel, "group:" .. tostring(scope) .. ":" .. historyField, Write)
-            end
-            return Write()
-        end,
-        GroupControlMeta(ctx, "field." .. tostring(key)))
-    return control
-end
-local function BindScopeSlider(ctx, widget, key, default, mode, semanticPath)
-    local low, high = widget:GetMinMaxValues()
-    local args = { "", low, high, widget._msuf2Step or 1 }
-    return Schema.GroupBinding(ctx, widget, { "slider", key, default, args,
-        domain = mode, meta = ResolveGroupControlMeta(ctx, semanticPath, "field." .. tostring(key)) }, "slider")
-end
-local function BindScopeDropdown(ctx, widget, key, default, mode, semanticPath)
-    local args = { "" }
-    return Schema.GroupBinding(ctx, widget, { "dropdown", key, default, args,
-        domain = mode, meta = ResolveGroupControlMeta(ctx, semanticPath, "field." .. tostring(key)) }, "dropdown")
-end
-local function ScopeDropdown(ctx, parent, label, values, width, key, default, mode, x, y, placeWidth, justify, semanticPath)
-    local row = { "dropdown", key, default, { label, values, width },
-        x and { x, y, placeWidth or width, justify or "LEFT" }, domain = mode }
-    -- Callers may supply their complete metadata, including search keys.
-    local options = { bind = function(c, widget, spec)
-        BindScopeDropdown(c, widget, spec[2], spec[3], spec.domain, semanticPath)
-        Schema.Owned(widget, "group", spec.domain or "visual")
-    end }
-    return Schema.Build(ctx, parent, { row }, options)[key]
-end
-local function ScopeSlider(ctx, parent, label, minValue, maxValue, step, width, key, default, mode, x, y, placeWidth, justify, semanticPath)
-    local row = { "slider", key, default, { label, minValue, maxValue, step, width },
-        x and { x, y, placeWidth or width, justify or "CENTER" }, domain = mode }
-    local options = { bind = function(c, widget, spec)
-        BindScopeSlider(c, widget, spec[2], spec[3], spec.domain, semanticPath)
-        Schema.Owned(widget, "group", spec.domain or "visual")
-    end }
-    return Schema.Build(ctx, parent, { row }, options)[key]
-end
-local function ScopeColor(ctx, parent, label, width, rKey, gKey, bKey, defaults, mode, x, y, placeWidth, justify, semanticPath)
-    defaults = defaults or {}
-    local options = { bind = function(c, widget)
-        M.BindColor(c, widget,
-            function()
-                return Num(CurrentScope(), rKey, defaults[1] or 1),
-                    Num(CurrentScope(), gKey, defaults[2] or 1), Num(CurrentScope(), bKey, defaults[3] or 1)
-            end,
-            function(r, g, b)
-                local conf = Conf(CurrentScope())
-                conf[rKey], conf[gKey], conf[bKey] = r, g, b
-                QueueGF(CurrentScope(), mode or "visual")
-            end,
-            ResolveGroupControlMeta(c, semanticPath, "color." .. tostring(rKey):gsub("[Rr]$", "")))
-        Schema.Owned(widget, "group", mode or "visual")
-    end }
-    return Schema.Build(ctx, parent, {
-        { "color", rKey, defaults, { label },
-            x and { x, y, placeWidth or width or 220, justify or "LEFT" } },
-    }, options)[rKey]
-end
 
 local SetOptionEnabled = W.SetControlEnabled
 local SetOptionsEnabled = W.SetControlsEnabled
@@ -946,16 +750,17 @@ local function ForEachGroupPageControl(parent, callback)
         ForEachGroupPageControl(child, callback)
     end
 end
+-- Hover reason for every control the turned-off scope locks (the editor's spec rows answer it too).
+local function FrameDisabledReason()
+    return M.Tr("Frame disabled") .. "\n" .. M.Format("Turn on \"%s\" to change this.", M.Tr("Enable"))
+end
 ApplyScopeEnabledGate = function(ctx)
     local wrapper = ctx and ctx.wrapper
     if not wrapper then return end
     local gateKey = "groupFrameEnabled"
     local enabled = Bool(CurrentScope(), "enabled", false)
-    -- Hover reason for every control the turned-off scope locks.
     if W.SetGateDisabledReason and not (W._msuf2GateReasons and W._msuf2GateReasons[gateKey]) then
-        W.SetGateDisabledReason(gateKey, function()
-            return M.Tr("Frame disabled") .. "\n" .. M.Format("Turn on \"%s\" to change this.", M.Tr("Enable"))
-        end)
+        W.SetGateDisabledReason(gateKey, FrameDisabledReason)
     end
     if ControlGates.ApplySections then
         ControlGates.ApplySections(ctx, gateKey, enabled, { alwaysEnabledFlag = "_msuf2GroupFrameGateAlwaysEnabled" })
@@ -990,18 +795,11 @@ M.Assign(GroupPage, {
     QueueGF = QueueGF,
     QueueGFDirtyMask = QueueGFDirtyMask,
     RefreshContext = RefreshContext,
-    BindScopeToggle = BindScopeToggle,
-    BindExclusiveScopeToggle = BindExclusiveScopeToggle,
-    BindScopeSlider = BindScopeSlider,
-    BindScopeDropdown = BindScopeDropdown,
-    ScopeDropdown = ScopeDropdown,
-    ScopeSlider = ScopeSlider,
-    ScopeColor = ScopeColor,
     ScopeLabel = ScopeLabel,
     SetOptionEnabled = SetOptionEnabled,
     SetOptionsEnabled = SetOptionsEnabled,
     ApplyScopeEnabledGate = ApplyScopeEnabledGate,
-    FinalizeScopePage = FinalizeScopePage,
+    FrameDisabledReason = FrameDisabledReason,
     SetSectionHeaderStatus = SetSectionHeaderStatus,
     SetSectionBadges = SetSectionBadges,
     SetSectionBadgesAndStatus = SetSectionBadgesAndStatus,
@@ -1009,32 +807,18 @@ M.Assign(GroupPage, {
     OnOffBadge = OnOffBadge,
     BadgeNumber = BadgeNumber,
     OptionText = OptionText,
-    CreateSectionNotice = CreateSectionNotice,
 })
 
--- Lexical collaborators shared by the responsibility modules below this load site.
+-- Lexical collaborators shared by the portrait and order modules below this load site.
 M.GroupPageParts = {
-    PixelLayoutRegion = PixelLayoutRegion,
-    W = W,
-    Schema = Schema,
-    T = T,
-    Shared = Shared,
     VT = VT,
-    floor = floor,
-    max = max,
-    min = min,
-    GROWTH_VALUES = GROWTH_VALUES,
     DeclarePartySetting = DeclarePartySetting,
     GroupControlMeta = GroupControlMeta,
-    RegisterGroupControl = RegisterGroupControl,
     Conf = Conf,
     Val = Val,
     QueueGF = QueueGF,
     Set = Set,
     Bool = Bool,
     Num = Num,
-    CurrentScope = CurrentScope,
     RefreshContext = RefreshContext,
-    SetSectionHeaderStatus = SetSectionHeaderStatus,
-    GroupPage = GroupPage,
 }

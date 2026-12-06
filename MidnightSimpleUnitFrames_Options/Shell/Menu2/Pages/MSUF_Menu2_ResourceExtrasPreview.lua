@@ -138,17 +138,12 @@ local function CopyInto(target, source)
     for key, value in pairs(source) do target[key] = value end
     return target
 end
-function Extras.Config(preview, bars, player, spec)
-    preview._resourceExtraExample = nil
-    if preview._selectedWorkspaceKey ~= "extras" then return bars, player, spec end
-    local effect, state = Extras.Selection()
-    if effect == "marks" then return bars, player, spec end
-    preview._resourceExtraExample = effect
-    preview._resourceExtraState = state
-    preview._resourceExtraBars = preview._resourceExtraBars or {}
-    preview._resourceExtraPlayer = preview._resourceExtraPlayer or {}
-    local sampleBars = CopyInto(preview._resourceExtraBars, bars)
-    local samplePlayer = CopyInto(preview._resourceExtraPlayer, player)
+-- The profile with only the chosen effect on; the buffers live on holder and are rewritten at every paint.
+local function ExampleConfig(holder, effect, bars, player)
+    holder._resourceExtraBars = holder._resourceExtraBars or {}
+    holder._resourceExtraPlayer = holder._resourceExtraPlayer or {}
+    local sampleBars = CopyInto(holder._resourceExtraBars, bars)
+    local samplePlayer = CopyInto(holder._resourceExtraPlayer, player)
     sampleBars.showClassPower, sampleBars.playerHPBarEnabled, sampleBars.showAltMana = false, false, false
     sampleBars.showIgnorePain, sampleBars.showArcaneWindow = effect == "pain", effect == "arcane"
     sampleBars.manaUpcomingCost = effect == "cost"
@@ -160,6 +155,16 @@ function Extras.Config(preview, bars, player, spec)
     samplePlayer.playerPowerSource = "MANA"
     samplePlayer._msufResourceExtraMana = effect ~= "pain"
     samplePlayer._msufResourceExtraPower = effect == "pain" and "RAGE" or "MANA"
+    return sampleBars, samplePlayer
+end
+function Extras.Config(preview, bars, player, spec)
+    preview._resourceExtraExample = nil
+    if preview._selectedWorkspaceKey ~= "extras" then return bars, player, spec end
+    local effect, state = Extras.Selection()
+    if effect == "marks" then return bars, player, spec end
+    preview._resourceExtraExample = effect
+    preview._resourceExtraState = state
+    local sampleBars, samplePlayer = ExampleConfig(preview, effect, bars, player)
     return sampleBars, samplePlayer, nil
 end
 function Extras.Eligibility(preview)
@@ -187,4 +192,79 @@ function Extras.PaintLabels(preview, bars)
     else
         T.SetTranslatedText(preview.hint, M.Tr("Click to open settings. Move resources in Edit Mode."))
     end
+end
+
+-- The editor's frame preview (Preview/MSUF_Menu2_UnitPreview_Presentation.lua): the shared auxiliary painter draws on that
+-- preview's own frame, derived at every render from the part the editor inspects, so nothing is stored. Class resource shows
+-- the picker's example, Resource marks the saved marks, and any other part the extras the profile has on. With nothing on
+-- the cost is one test.
+local HAS_EXTRA_AURAS = MSUF.Client.IsRetail == true and MSUF.Client.IsForever ~= true
+local NONE, carrier = {}, {}
+local aux
+function Extras.ClearOnFrame()
+    if not (aux and aux.painted) then return end
+    aux.painted, aux.example = nil, nil
+    aux:Configure(aux.owner, aux.CP, NONE, aux.player, aux.class, 1, 0, 1, 0, "MANA", true)
+    aux:PaintExtras(false, false, 0, false)
+end
+-- The editor's picker (rows in Specs/MSUF_Menu2_Specs_Power.lua): two menu-state dropdowns in Class resource. Their settings
+-- carry a placeholder saved key that nothing reads or writes.
+local PICKER = { { "effect", "Preview effect" }, { "state", "Example state" } }
+function Extras.PickerId(name) return "menu2.classpower.advanced." .. M.NormalizeControlPath("resource_extras.preview." .. name) end
+function Extras.AddPicker(part)
+    for i, def in ipairs(PICKER) do
+        local id = Extras.PickerId(def[1])
+        table.insert(part.settings, i, { key = id, control = id, savedKey = "menu.resourceExtrasPreview." .. def[1], page = "classpower",
+            section = "resource_extras", kind = "dropdown", label = def[2], group = "preview", detailGroup = "Preview" })
+    end
+end
+function Extras.EffectValues() return Choices() end
+function Extras.StateValues() return selected == "arcane" and ARCANE_STATES or ACTIVE_STATE end
+function Extras.StateValue()
+    local effect, state = Extras.Selection()
+    return effect == "arcane" and state or "active"
+end
+
+-- The editor's part switch: the preview repaints when the part shows an example or the painter still has one up. A profile's own
+-- extras look the same on every part, so a switch between two parts without an example repaints nothing.
+function Extras.PartChanged(ui, part)
+    local box = ui.unitBox
+    if box and ui.scope == "player" and (part.key == "Class resource" or part.key == "Resource marks" or aux and aux.example) then
+        box:RequestRefresh("MSUF2_UNIT_EDITOR_EXTRAS")
+    end
+end
+function Extras.PaintOnFrame(st)
+    local box = st.box
+    local entry = M.cache and M.cache.uf_editor
+    local ui = entry and entry.editorUI
+    if not (ui and ui.unitBox == box) then return end
+    local part = ui.scope == "player" and ui.inspectedKey
+    local bars, player = st.bars, st.conf or NONE
+    local example = part == "Class resource" or part == "Resource marks"
+    if not (part and (example or MSUF.CPBuilders.ResourceExtrasWanted(bars))) then return Extras.ClearOnFrame() end
+    local effect, state = "marks", "active"
+    if part == "Class resource" then effect, state = Extras.Selection() end
+    local class, powerType, token, pain, arcane
+    carrier._resourceExtraExample = nil
+    if example and effect ~= "marks" then
+        carrier._resourceExtraExample, carrier._resourceExtraState = effect, state
+        bars, player = ExampleConfig(carrier, effect, bars, player)
+        pain, arcane = Extras.Eligibility(carrier)
+        class, powerType, token = effect == "pain" and "WARRIOR" or "MAGE", effect == "pain" and 1 or 0, effect == "pain" and "RAGE" or "MANA"
+    else
+        local _
+        _, class = UnitClass("player")
+        powerType, token = UnitPowerType("player")
+        pain, arcane = bars.showIgnorePain == true and class == "WARRIOR", bars.showArcaneWindow == true and class == "MAGE"
+    end
+    if not HAS_EXTRA_AURAS then pain, arcane = false, false end
+    local seconds, soul = Extras.ArcaneSample(carrier, tonumber(bars.arcaneWindowWarnSeconds) or 3)
+    local frame = st.mock._body
+    aux = aux or MSUF.CPBuilders.NewAuxiliarySurface(frame)
+    local cp, count = box._cpScene and box._cpScene.CP, box._cpSample or NONE
+    aux.sample.hp, aux.sample.mana, aux.sample.power = .74, .68, .72
+    aux:Configure(frame, cp, bars, player, class, st.cpSpec and st.cpSpec.specIndex or 1, count.count or 0, count.maximum or 1,
+        powerType or 0, token or "MANA", true)
+    aux:PaintExtras(pain, arcane, seconds, soul)
+    aux.painted, aux.example = true, example or nil
 end

@@ -36,7 +36,9 @@ local function PlaceTextHandleGroup(scene, handles, groupKey, prefix, left, cent
         handles[keys[1]]:Hide()
         handles[keys[2]]:Hide()
         handles[keys[3]]:Hide()
-        if not H.PlaceHandleAroundRegions(handles[groupKey], mock, TextRegionList(box, prefix, left, center, right), 3) then
+        local handle = handles[groupKey]
+        handle._slotRegions = TextRegionList(box, prefix, left, center, right)
+        if not H.PlaceHandleAroundRegions(handle, mock, handle._slotRegions, 3) then
             handles[groupKey]:Hide()
         end
     else
@@ -65,7 +67,9 @@ local function PlaceTextHandles(scene)
     -- Name is a natural-width FontString. Its actual region is the sole source
     -- for glyph, grab-handle and focus geometry.
     if not H.PlaceHandleAroundRegions(handles.name, mock, TextRegionList(box, "name", mock._nameFS), 3, "name") then handles.name:Hide() end
-    PlaceTextHandleGroup(scene, handles, "hpGroup", "hp", mock._hpLeftFS, mock._hpCenterFS, mock._hpRightFS)
+    local hpLeft, hpRight = mock._hpLeftFS, mock._hpRightFS
+    if scene.conf.hpTextReverse == true then hpLeft, hpRight = hpRight, hpLeft end
+    PlaceTextHandleGroup(scene, handles, "hpGroup", "hp", hpLeft, mock._hpCenterFS, hpRight)
     PlaceTextHandleGroup(scene, handles, "powerGroup", "power", mock._powerLeftFS, mock._powerCenterFS, mock._powerRightFS)
     H.ApplyTextFocus(box, mock)
 end

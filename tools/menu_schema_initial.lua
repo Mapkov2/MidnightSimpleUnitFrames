@@ -18,6 +18,10 @@ local mw = MenuWorld.Open(root, flavor, { clientScriptBindings = true,
         end
     end })
 local M = mw.M
+-- Controls the editor serves from a spec take their projection from the spec (tools/menu_spec_records.lua).
+local specRecords = assert(loadfile(root .. "/tools/menu_spec_records.lua"))()(M, function()
+    return mw.env.CreateFrame("Frame", nil, mw.env.UIParent)
+end)
 local pages = {}
 for _, registry in ipairs({ M.pages, M.editorSources }) do
     for key in pairs(registry) do pages[#pages + 1] = key end
@@ -44,7 +48,8 @@ for _, key in ipairs(pages) do
     if not ok then failures[#failures + 1] = key .. ": " .. tostring(err) end
 end
 assert(#pages > 20, "page registry unexpectedly small")
+specRecords.Build()
 capture.Start(M, M.RuntimeControlCatalog)
 local projected = capture.Count()
-return { world = mw, menu = M, pages = pages, failures = failures, count = projected, capture = capture }
+return { world = mw, menu = M, pages = pages, failures = failures, count = projected, capture = capture, specRecords = specRecords }
 end

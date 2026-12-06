@@ -12,7 +12,8 @@ local function Find(ui, case, id)
                     if other == id then alias = true break end
                 end
             end
-            if (exact or alias) and (not case.editorPart or case.editorPart == part.key)
+            -- R3 U5: an "Own look" copy repeats the switch at the head of each governed part; the first declaration is the control.
+            if (exact or alias) and not setting.ownLookCopy and (not case.editorPart or case.editorPart == part.key)
                 and (not case.prepareKind or case.prepareKind == setting.prepareKind)
                 and (not case.prepareValue or case.prepareValue == setting.prepareValue) then
                 local rank = ((keys[setting.savedKey] or keys[setting.companionKey]) and 2 or 0) + (exact and 1 or 0)

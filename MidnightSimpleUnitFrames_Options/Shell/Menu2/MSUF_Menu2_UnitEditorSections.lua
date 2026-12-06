@@ -6,19 +6,19 @@ M.UnitEditorSections = Sections
 local sectionParts = { transparency = "Opacity", load_conditions = "Visibility", anchoring = "Anchor",
     unit_dispel_symbol = "Dispel Symbol", unit_dispel_overlay = "Dispel" }
 local textParts = { hp = "HP Text", power = "Power Text", name = "Name and texts" }
-local labels = { ["Name and texts"] = "Name", Power = "Resource Bar", Dispel = "Cleanse Color Overlay",
+local labels = { ["Name and texts"] = "Name", Power = "Power bar", Dispel = "Dispel highlight", ["Dispel Symbol"] = "Dispel icon",
     ["Texture layer"] = "Texture 1", ["Player power bar"] = "Detached power bar", ["Status icons"] = "Status options" }
 local groups = { Anchor = "Frame", Visibility = "Frame", Opacity = "Frame", Health = "Bars", ["Stack spacing"] = "Frame",
     ["Borders and highlights"] = "Bars", ["Absorb and heal prediction"] = "Bars", ["Name and texts"] = "Text",
     ["HP Text"] = "Text", ["Power Text"] = "Text", ["Text settings"] = "Text", Portrait = "Portrait",
-    Power = "Resource Bar", ["Player power bar"] = "Resource Bar", Dispel = "Auras", ["Dispel Symbol"] = "Auras",
-    ["Texture layer"] = "Texture Layer", ["Texture 2"] = "Texture Layer", ["Texture 3"] = "Texture Layer",
+    Power = "Power", ["Player power bar"] = "Power", Dispel = "Auras", ["Dispel Symbol"] = "Auras",
+    ["Texture layer"] = "Texture layer", ["Texture 2"] = "Texture layer", ["Texture 3"] = "Texture layer",
     ["Status icons"] = "Status icons", ["Focus kick"] = "Castbar", ["GCD bar"] = "Castbar" }
 local ranks = { Anchor = 1, Visibility = 2, Opacity = 3, Health = 1, Power = 1, ["Player power bar"] = 2, ["Name and texts"] = 1,
     ["HP Text"] = 2, ["Power Text"] = 3, ["Text settings"] = 4, ["Texture layer"] = 1, ["Texture 2"] = 2, ["Texture 3"] = 3,
     ["Custom container 1"] = 4, ["Custom container 2"] = 5, ["Custom container 3"] = 6, ["Defensive Buffs"] = 7,
     ["Dots on target"] = 7, Dispel = 8, ["Dispel Symbol"] = 9 }
-Sections.Order = { "Frame", "Bars", "Auras", "Text", "Portrait", "Resource Bar", "Class Resources", "Castbar", "Status icons", "Texture Layer" }
+Sections.Order = { "Frame", "Bars", "Auras", "Text", "Portrait", "Power", "Class resources", "Castbar", "Status icons", "Texture layer" }
 local function Destination(source, s)
     local id = s.control
     if id:find(".unit.range_fade.",1,true) then return "Visibility" end
@@ -52,6 +52,22 @@ local function Destination(source, s)
     return source
 end
 
+-- Part names are sentence case: "Leader Icon" reads "Leader icon"; the first word, acronyms and digits stay.
+local sentence = {}
+function Sections.Sentence(label)
+    if type(label) ~= "string" then return label end
+    local result = sentence[label]
+    if not result then
+        local first = true
+        result = label:gsub("%S+", function(word)
+            if first then first = false return word end
+            return word:match("^%u%l+$") and word:lower() or word
+        end)
+        sentence[label] = result
+    end
+    return result
+end
+
 function Sections.HandlePart(scope, part, section, key)
     if scope == "all frames" or not part or not key then return part end
     if section == "text" then
@@ -81,9 +97,10 @@ local function DetailGroup(part, s)
     if s.color then return "Colors" end
     local id, section = s.control, s.section or ""
     if part.key == "Opacity" then
-        if id:find(".hp",1,true) then return "Health Bar" end
-        if id:find(".power",1,true) then return "Resource Bar" end
-        if id:find(".ooc",1,true) then return "Out of Combat" end
+        -- Two rows named Foreground need their bar's heading, whatever the part's size.
+        if id:find(".hp",1,true) then s.keepHeading = true return "Health bar" end
+        if id:find(".power",1,true) then s.keepHeading = true return "Power bar" end
+        if id:find(".ooc",1,true) then return "Out of combat" end
     end
     if part.textureSlot then
         local field = id:match("%.texture_layer%.(.+)$") or ""
@@ -98,7 +115,7 @@ local function DetailGroup(part, s)
         if id:find(".gradient.",1,true) then return "Gradient" end
     end
     if part.key == "Visibility" then
-        if id:find(".range_fade.",1,true) then return "Range Fade" end
+        if id:find(".range_fade.",1,true) then return "Range fade" end
         local field = s.savedKey
         if field:find("Combat",1,true) or field:find("Injured",1,true) then return "Combat" end
         if field:find("Group",1,true) or field:find("Solo",1,true) or field:find("Instance",1,true) then return "Group" end
@@ -112,8 +129,8 @@ local function DetailGroup(part, s)
         if auraTitles[tool] then return auraTitles[tool] end
     end
     if section:find("cooldown",1,true) then return "Cooldown" end
-    if section:find("_stack",1,true) then return "Stack Count" end
-    if section:find("duration_bar",1,true) then return "Duration Bar" end
+    if section:find("_stack",1,true) then return "Stack count" end
+    if section:find("duration_bar",1,true) then return "Duration bar" end
     if part.key == "Portrait" then
         local field = s.savedKey
         if field:find("Dragon") or field:find("Blizzard") then return "Artwork" end
@@ -146,8 +163,8 @@ local common = {
     ["Castbar time"] = "msuf2_castbar_time_format msuf2_castbar_time_position msuf2_castbar_time_size",
     ["Cast target text"] = "msuf2_castbar_target_name_position msuf2_castbar_target_name_size",
     ["Focus kick"] = "focusKickShowCastbar focusKickIconWidth focusKickIconHeight focusKickTextSize",
-    Dispel = "unitDispelOverlayTrigger unitDispelOverlayStyle unitDispelOverlayAlpha",
-    ["Dispel Symbol"] = "unitDispelSymbolTrigger unitDispelSymbolStyle unitDispelSymbolAnchor unitDispelSymbolMode",
+    Dispel = "unitDispelOverlayTrigger unitDispelOverlayStyle unitDispelOverlayAlpha dispelOverlayPreview",
+    ["Dispel Symbol"] = "unitDispelSymbolTrigger unitDispelSymbolStyle unitDispelSymbolAnchor unitDispelSymbolMode dispelSymbolPreview",
     ["Texture Layer"] = "texture anchor width height",
     Auras = "aura-type icon-size size max-icons max per-row perrow anchor growth",
 }
@@ -156,7 +173,7 @@ local shared = {
     Health = "barMode enableHealthGradient barTexture barOutlineThickness",
     ["Frame shape"] = "roundedFramesEnabled roundedCornerStrength slantedBarsEnabled slantedBarDirection",
     ["Name and texts"] = "fontKey boldText shortenNames shortening.format",
-    Castbar = "castbarTexture castbarFillDirection castbarOutlineThickness castbarFadeEnabled",
+    Castbar = "castbarTexture castbarBackgroundTexture castbarFillDirection castbarOutlineThickness castbarFadeEnabled",
     ["Interrupt and latency"] = "castbarShowLatency castbarInterruptFeedbackDuration kickReadyStyle kickReadyAnchor",
     ["Timer bars"] = "enabled hideBlizzard ownSize width height lowWarning warningPercent",
     Power = "powerColorMode powerBarBgMatchBarColor colorPowerTextByType",
@@ -221,23 +238,52 @@ local function SplitSharedCastbars(parts)
                     if field == "enabled" then timer.presence = row end
                     row.detailGroup = timerGroups[field] or "Appearance"
                     row.timerParent = timerParents[field]
-                    row.refreshTimerControls = field == "ownSize" or field == "lowWarning"
                     row.previewPlacement = M.TimerBarPreview.IsPlacementKey(row.savedKey)
                 end
             end
         end
     end
 end
+-- Bar look held 66 rows in eleven groups; its tasks are textures, gradients, outline and borders, and animation.
+local barLook = { gradients = { key = "Bar gradients", label = "Gradients", rank = 1.1 },
+    outline = { key = "Outline and borders", label = "Outline and borders", rank = 1.2 },
+    animation = { key = "Bar animation", label = "Animation", rank = 1.3 } }
+local function SplitBarLook(parts)
+    for _, part in ipairs(parts) do
+        if part.key == "Health" then
+            local keep, moved = {}, {}
+            for _, row in ipairs(part.settings) do
+                local id, section, target = row.control, row.section or ""
+                if id:find("gradient", 1, true) then target = "gradients"
+                elseif section == "bars_outline" or section == "bars_highlight" then target = "outline"
+                elseif section == "bars_power" or id:find(".health.fx.", 1, true) or id:find(".bar.health.loss.", 1, true) then target = "animation" end
+                local list = target and moved[target]
+                if target and not list then list = {} moved[target] = list end
+                if list then list[#list + 1] = row else keep[#keep + 1] = row end
+            end
+            part.settings, part.rank = keep, 1
+            for _, name in ipairs({ "gradients", "outline", "animation" }) do
+                local spec = barLook[name]
+                if moved[name] then
+                    parts[#parts + 1] = { key = spec.key, label = spec.label, category = "Bars", rank = spec.rank, barLook = true, settings = moved[name] }
+                end
+            end
+            return
+        end
+    end
+end
 function Sections.PrepareShared(parts)
     SplitSharedCastbars(parts)
+    SplitBarLook(parts)
     for _, part in ipairs(parts) do
         part.sharedSection = true
         if part.timer or part.key == "Channel ticks" or part.key == "Empowered Casts" or part.key == "Interrupt and latency" or part.key == "GCD bar" then
             part.sidebarParent = "Castbar"
         end
         -- Glow, spark and latency toggles describe optional effects on these shared settings.
-        part.alwaysOn = part.key == "Health" or part.key == "Castbar" or part.key == "Interrupt and latency"
-        local ranks = part.timer and shared["Timer bars"] or part.appearanceKind and shared.Appearance or shared[part.key] or common[part.key]
+        part.alwaysOn = part.key == "Health" or part.barLook or part.key == "Castbar" or part.key == "Interrupt and latency"
+        local ranks = part.timer and shared["Timer bars"] or part.appearanceKind and shared.Appearance
+            or part.barLook and shared.Health or shared[part.key] or common[part.key]
         for _, s in ipairs(part.settings) do
             if part.key == "GCD bar" then s.previewPlacement = M.TimerBarPreview.IsPlacementKey(s.savedKey) end
             s.basicRank = Rank(ranks, s)
@@ -277,12 +323,12 @@ function Sections.Arrange(parts, scope)
         if status and not statusLabels[status] then key, status = "Status icons", nil end
         local part = byKey[key]
         if part then return part end
-        part = { key = key, label = labels[key] or key, settings = {}, unitSection = true, alwaysOn = key == "Health",
+        part = { key = key, label = labels[key] or key, settings = {}, unitSection = true, alwaysOn = key == "Health", keepHeadings = key == "Opacity",
             category = groups[key], rank = ranks[key] }
         if status then
             part.status, part.label, part.category = status, statusLabels[status], "Status icons"
         end
-        if part.category == "Texture Layer" then part.textureSlot = tonumber(key:match("(%d)$")) or 1 end
+        if part.category == "Texture layer" then part.textureSlot = tonumber(key:match("(%d)$")) or 1 end
         byKey[key], result[#result + 1] = part, part
         return part
     end
@@ -325,14 +371,44 @@ function Sections.Arrange(parts, scope)
             kind="toggle", label="Opacity", group="shown", factoryValue=true }
         opacity.settings[#opacity.settings+1] = opacity.presence
     end
+    -- The Class resource part hosts the example picker of the frame preview.
+    local class = scope == "player" and byKey["Class resource"]
+    if class then M.ResourceExtrasPreview.AddPicker(class) end
     return result
 end
 
--- Per-unit inspectors keep common controls on the first page. Exact links open the owning disclosure.
-local function DetailEntries(ui, rows, fold)
-    local entries, categories, ordered = {}, {}, {}
+-- Headings only help once a part shows more than six rows, and only over two or more of them. Single rows
+-- stay loose above the headed groups; a flag's switch keeps the rows it governs directly under it.
+local function GovernedUnderSwitch(list)
+    local masters
+    for _, s in ipairs(list) do
+        if s.overrideSwitch then masters = masters or {} masters[s.overrideSwitch] = true end
+    end
+    if not masters then return list end
+    local out, moved = {}, {}
+    for _, s in ipairs(list) do
+        if s.overrideSwitch then
+            out[#out + 1] = s
+            for _, row in ipairs(list) do
+                if row.ownerFlag == s.overrideSwitch then out[#out + 1], moved[row] = row, true end
+            end
+        elseif not moved[s] then
+            out[#out + 1] = s
+        end
+    end
+    return out
+end
+local function DetailEntries(ui, rows, fold, total)
+    local entries, categories, ordered, loose = {}, {}, {}, {}
     local cache = ui.currentRows
     cache.openDetails = cache.openDetails or {}
+    total = total or #rows
+    local keep = false
+    for _, s in ipairs(rows) do keep = keep or s.keepHeading end
+    if total <= 6 and not keep then
+        for _, s in ipairs(rows) do entries[#entries + 1] = { setting = s } end
+        return entries
+    end
     for _, s in ipairs(rows) do
         local name = s.color and "Colors" or s.detailGroup or "Options"
         local list = categories[name]
@@ -341,19 +417,35 @@ local function DetailEntries(ui, rows, fold)
             categories[name], ordered[#ordered + 1] = list, name
         end
         list[#list + 1] = s
-        if s.key == ui.revealSetting then cache.openDetails[name] = true end
     end
+    local headed = {}
     for _, name in ipairs(ordered) do
-        local disclosure = fold and #ordered > 1
-        local expanded = not disclosure or cache.openDetails[name]
-        if #ordered > 1 or name ~= "Options" then
-            entries[#entries+1] = { heading=name, disclosure=disclosure, expanded=expanded }
+        if #categories[name] > 1 or categories[name][1].keepHeading then headed[#headed + 1] = name
+        else for _, s in ipairs(categories[name]) do loose[#loose + 1] = s end end
+    end
+    for _, s in ipairs(loose) do entries[#entries + 1] = { setting = s } end
+    for index, name in ipairs(headed) do
+        local disclosure = fold and #headed > 0
+        -- Every group opens for a part of 20 rows or fewer, only the first one for a longer part.
+        if cache.openDetails[name] == nil then cache.openDetails[name] = total <= 20 or index == 1 end
+        for _, s in ipairs(categories[name]) do
+            if s.key == ui.revealSetting then cache.openDetails[name] = true end
         end
+        local expanded = not disclosure or cache.openDetails[name]
+        entries[#entries + 1] = { heading = name, disclosure = disclosure, expanded = expanded }
         if expanded then
-            for _, s in ipairs(categories[name]) do entries[#entries+1] = { setting=s } end
+            for _, s in ipairs(categories[name]) do entries[#entries + 1] = { setting = s } end
         end
     end
     return entries
+end
+-- "All settings (N)" counts every row the part lists, Basics included.
+local function AllLabel(ui, total)
+    local button = ui.allButton
+    if button._msuf2AllTotal == total and button._msuf2AllWidth == ui.inspectWidth then return end
+    button._msuf2AllTotal, button._msuf2AllWidth = total, ui.inspectWidth
+    M.Theme.SetTranslatedText(button._msuf2Label, M.Format("All settings (%d)", total))
+    M.Theme.FitButtonWidth(button, 96, ui.inspectWidth - 80)
 end
 function Sections.Entries(ui, part, mode, eligible, previewFields)
     local basics, details, rows = {}, {}, {}
@@ -372,7 +464,18 @@ function Sections.Entries(ui, part, mode, eligible, previewFields)
         end
     end
     table.sort(basics, function(a,b) return a.basicRank < b.basicRank end)
-    local tabs = #rows > 5 and #basics > 0 and #details > 0
+    local selected = ui.inspectedSetting
+    if selected and selected.textSlot then
+        for index, row in ipairs(basics) do
+            if row == selected then
+                table.remove(basics, index)
+                table.insert(basics, 1, row)
+                break
+            end
+        end
+    end
+    local total = #rows
+    local tabs = total > 5 and #basics > 0 and #details > 0
     if not tabs then
         rows = basics
         for _, s in ipairs(details) do rows[#rows+1] = s end
@@ -383,7 +486,7 @@ function Sections.Entries(ui, part, mode, eligible, previewFields)
         local filtered = {}
         for _, s in ipairs(rows) do if s[mode] then filtered[#filtered+1] = s end end
         ui.inspectorMode = mode
-        M.Theme.SetTranslatedText(ui.allButton._msuf2Label, M.Tr("Advanced settings"))
+        AllLabel(ui, total)
         return DetailEntries(ui, filtered, false)
     end
     if not part.sharedSection then
@@ -395,15 +498,30 @@ function Sections.Entries(ui, part, mode, eligible, previewFields)
         for _, s in ipairs(basics) do if s.key == ui.revealSetting then mode = "basics" break end end
     end
     ui.inspectorMode = tabs and mode or "all"
-    if tabs then
-        M.Theme.SetTranslatedText(ui.allButton._msuf2Label, M.Tr("Advanced settings"))
-        M.Theme.FitButtonWidth(ui.allButton, 96, ui.inspectWidth - 80)
-    end
+    if tabs then AllLabel(ui, total) end
     if part.timer and tabs and mode == "basics" then
         local entries = {}
         for _, row in ipairs(basics) do entries[#entries + 1] = { setting = row } end
         return entries
     end
     local more = tabs and mode == "all"
-    return DetailEntries(ui, not tabs and rows or more and details or basics, (more or not tabs) and #details > 7)
+    if more and part.sharedSection and part.key == "Castbar" then
+        -- Keep the texture pair and its outline together in the expanded section.
+        for i = #basics, 1, -1 do
+            if basics[i].section == "castbar_textures" then table.insert(details, 1, table.remove(basics, i)) end
+        end
+    end
+    if not tabs then return DetailEntries(ui, GovernedUnderSwitch(rows), total > 7, total) end
+    if mode == "basics" then return DetailEntries(ui, GovernedUnderSwitch(basics), false, #basics) end
+    if part.keepHeadings then
+        -- Headings name the bar a row belongs to, so Basics and the rest stay one list.
+        local all = GovernedUnderSwitch(basics)
+        for _, s in ipairs(details) do all[#all + 1] = s end
+        return DetailEntries(ui, all, total > 7, total)
+    end
+    -- All settings: the Basics rows first and flat, then the remaining rows in their groups.
+    local entries = {}
+    for _, s in ipairs(GovernedUnderSwitch(basics)) do entries[#entries + 1] = { setting = s } end
+    for _, entry in ipairs(DetailEntries(ui, details, total > 7, total)) do entries[#entries + 1] = entry end
+    return entries
 end

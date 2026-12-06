@@ -11,6 +11,18 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("frFR")) or (MSUF.L or {})
+L["Show parts"] = "Afficher les éléments"
+L["Hide parts"] = "Masquer les éléments"
+L["Show only active parts"] = "Afficher uniquement les éléments actifs"
+L["Search all settings"] = "Recherche globale"
+L["Inherited from All frames"] = "Hérité de Tous les cadres"
+L["Upgrade complete"] = "Mise à jour terminée"
+L["First start"] = "Premier lancement"
+L["Set up your interface"] = "Configurer votre interface"
+L["Keep your current frames or choose a preset, then preview your Suite layout."] = "Gardez vos cadres actuels ou choisissez un préréglage, puis prévisualisez la disposition de Suite."
+L["Continue with these frames"] = "Continuer avec ces cadres"
+L["Preview a complete layout"] = "Aperçu de la disposition complète"
+L["Right-click a frame part to open its settings."] = "Faites un clic droit sur un élément du cadre pour ouvrir ses réglages."
 L["Castbar icon"] = "Icône du sort"
 L["Castbar text"] = "Nom du sort"
 L["Castbar time"] = "Temps d’incantation"

@@ -249,8 +249,7 @@ end
 ---                   from the first build on (see M.PageRebuildsItself).
 ---   refreshInPlace  true when pooled rows handle keep-scroll editor refreshes.
 M.editorSources = {}
--- The supported Suite host reads the Castbars descriptor to append its Nameplates controls.
--- Registration updates the editor source without advertising a separate navigation page.
+-- Castbars is an editor source without a navigation page of its own; code that looks pages up by key (titles) still finds its descriptor.
 setmetatable(M.pages, { __index = function(_, key)
     if key == "opt_castbar" then return M.editorSources[key] end
 end })
@@ -319,21 +318,21 @@ local function BuildPageEntry(key, hidden)
     local layoutVersion = M._msuf2LayoutVersion or 0
     local layoutSlot = M.CurrentPageLayoutSlot(key)
     local editorSource = hidden == "editor"
-    local storageSlot = M.PageStorageSlot(key, layoutSlot, editorSource)
+    local storageSlot = M.PageStorageSlot(key, layoutSlot)
     local cached = M.cache and M.cache[key]
     if cached and (cached._msuf2BuildIncomplete or (specVersion and cached.version ~= specVersion)) then
         InvalidatePageEntries(key)
         cached = nil
     end
     local registryCleared = false
-    if cached and not M.PageEntryMatchesLayout(cached, layoutSlot, editorSource) then
+    if cached and not M.PageEntryMatchesLayout(cached, layoutSlot) then
         if cached.wrapper and cached.wrapper.Hide then cached.wrapper:Hide() end
         ClearSearchRegistryPage(key)
         registryCleared = true
         M.cache[key] = nil
         local variants = M._msuf2PageLayoutVariants[key]
         local variant = type(variants) == "table" and variants[storageSlot] or nil
-        if M.PageEntryMatchesLayout(variant, layoutSlot, editorSource)
+        if M.PageEntryMatchesLayout(variant, layoutSlot)
             and (not specVersion or variant.version == specVersion)
             and variant._msuf2Invalidated ~= true
         then
@@ -355,8 +354,8 @@ local function BuildPageEntry(key, hidden)
         if cached.wrapper and cached.wrapper.Hide then cached.wrapper:Hide() end
         if cached.wrapper and cached.wrapper.SetParent then cached.wrapper:SetParent(nil) end
         local variants = M._msuf2PageLayoutVariants[key]
-        if type(variants) == "table" and variants[M.PageStorageSlot(key, cached.layoutSlot, cached.editorSource)] == cached then
-            variants[M.PageStorageSlot(key, cached.layoutSlot, cached.editorSource)] = nil
+        if type(variants) == "table" and variants[M.PageStorageSlot(key, cached.layoutSlot)] == cached then
+            variants[M.PageStorageSlot(key, cached.layoutSlot)] = nil
         end
         M.cache[key] = nil
         cached = nil
@@ -492,7 +491,6 @@ function M.SelectPage(key)
         M.RequestGFPagePreviewForKey(key)
         if hasPendingFocus then M.FocusRequestedSection(key, { flash = true }) end
         if M.RefreshToolbarPageReset then M.RefreshToolbarPageReset() end
-        M.GuidedTourOnPageSelected(key)
         M.RefreshLayerOverviewContext()
         return true
     end
@@ -550,7 +548,6 @@ function M.SelectPage(key)
     M.RequestBossPagePreviewForKey(key)
     M.RequestGFPagePreviewForKey(key)
     if hasPendingFocus then M.FocusRequestedSection(key, { flash = true }) end
-    M.GuidedTourOnPageSelected(key)
     -- A spec-version invalidation may have occurred inside this SelectPage.
     -- The local restore decision already owns that transition, so do not leave
     -- a second one-shot intent behind for an unrelated later navigation.
@@ -590,8 +587,8 @@ InvalidatePageEntries = function(key)
         -- Invalidated wrappers are released (hidden and unparented), never
         -- pooled: the next SelectPage builds the page from scratch, and WoW
         -- never frees a frame. So invalidation stays rare and deliberate: a
-        -- page that rebuilds itself, a page spec version bump, a search
-        -- re-index or guided-tour transitions.
+        -- page that rebuilds itself, a page spec version bump or a search
+        -- re-index.
         -- Undo, redo and page resets repaint in place instead
         -- (M.RepaintPageAfterDataChange), and declared views switch between
         -- cached entries (variantKey).

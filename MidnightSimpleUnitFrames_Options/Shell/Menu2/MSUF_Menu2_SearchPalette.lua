@@ -49,6 +49,10 @@ end
 local function ResultBreadcrumb(rec)
     if type(rec) ~= "table" then return "" end
     local hint = TrimText(rec.hint)
+    local scope = M.EditorPilot and M.EditorPilot.ResultGroupLabel(rec.key, rec.exactTarget)
+    if scope and hint ~= "" and not (" > " .. hint .. " > "):find(" > " .. scope .. " > ", 1, true) then
+        return scope .. " > " .. hint
+    end
     if hint ~= "" then return hint end
     local group, title = TrimText(rec.group), TrimText(rec.title)
     if group ~= "" and title ~= "" and group ~= title then return group .. " > " .. title end

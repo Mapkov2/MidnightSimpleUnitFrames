@@ -411,14 +411,15 @@ local function AuraControlMeta(ctx, path, classification, routeContract, pageFal
         meta.searchSettingKeyPatterns = routeContract.searchSettingKeyPatterns
     end
     if meta.classification == "action" then meta.setting = meta.setting or AuraActionSetting(meta) end
+    local settingsPage = ctx and ctx.auraSettingsPage or pageKey
     if meta.classification == "setting" then
-        meta.setting = meta.setting or CustomSetting(pageKey, path) or StyleSetting(pageKey, path)
-            or UnitWorkspaceSetting(pageKey, path) or ScopedAuraSetting(pageKey, path)
+        meta.setting = meta.setting or CustomSetting(settingsPage, path) or StyleSetting(settingsPage, path)
+            or UnitWorkspaceSetting(settingsPage, path) or ScopedAuraSetting(settingsPage, path)
         if path == "unit-workspace.container-selector" or path == "unit-workspace.tool-selector" then
             meta.schemaEphemeralReason = "Selects an aura editor workspace; no profile setting is written."
         end
     end
-    if pageKey == "gf_auras" and meta.setting then
+    if settingsPage == "gf_auras" and meta.setting then
         local setting = meta.setting
         if type(setting) == "string" then setting = M.ControlSchema.Family({ setting }) end
         setting.keys = setting.keys or {}
@@ -869,6 +870,8 @@ local function SpellListRowLabels(row, iconAnchor, iconRelPoint, x)
     row.icon:SetSize(28, 28)
     row.name = T.Font(row, "GameFontHighlightSmall", "", T.colors.text)
     row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 9, -1)
+    row.name:SetJustifyH("LEFT")
+    row.name:SetWordWrap(false)
     row.id = T.Font(row, "GameFontDisableSmall", "", T.colors.muted)
     row.id:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 9, 1)
     row.remove = ActionButton(row, "Remove", 80)

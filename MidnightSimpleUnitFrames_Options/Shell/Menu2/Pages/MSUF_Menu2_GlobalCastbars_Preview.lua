@@ -2,7 +2,8 @@ local _, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/Menu2/Pages/MSUF_Menu2_GlobalCastbars_Preview.lua")
+local FILE = "Shell/Menu2/Pages/MSUF_Menu2_GlobalCastbars_Preview.lua"
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 
 -- Menu2 global Castbars page preview.
 -- Owns the page-local preview state (selected unit/type, replayed interrupt), the
@@ -126,6 +127,61 @@ function M.PlayCastbarPreviewInterrupt()
         return true
     end
     return false
+end
+-- What a castbar write runs once its value is saved: the preview redraw and the runtime providers behind it. The 7.0 page and the
+-- editor's rows (Specs/MSUF_Menu2_Specs_Castbar.lua, _CastbarGlobal.lua) share this one set. ScheduleCastbarPageWork drops a request
+-- whose key is already pending, so a caller never keeps a "queued" flag of its own.
+GP.CAST_TIP = { hook = true, titleAsLine = true, labelHit = true, owner = "ANCHOR_RIGHT" }
+-- A runtime provider resolves on its first use and is read from this table after, so a slider drag does not pay a Require per step.
+local providers = {}
+function GP.Provider(name)
+    local provider = providers[name]
+    if not provider then
+        provider = MSUF.Require(name, FILE)
+        providers[name] = provider
+    end
+    return provider
+end
+local Provider = GP.Provider
+function GP.RefreshCastPreview()
+    local preview = GP.ActiveCastbarPreview()
+    if not preview then return end
+    MSUF.Castbars.Config.Compile("style")
+    preview:Refresh()
+end
+function GP.RequestCastPreviewRefresh()
+    if GP.ActiveCastbarPreview() then
+        ScheduleCastbarPageWork("MSUF2_CASTBAR_PAGE_PREVIEW", CASTBAR_PREVIEW_REFRESH_INTERVAL, GP.RefreshCastPreview)
+    end
+end
+function GP.ShakeCastPreview(strength)
+    local preview = GP.ActiveCastbarPreview()
+    if preview then preview:PlayShake(strength, false) end
+end
+function GP.ShowEmpoweredPreview() M.SetCastbarPreviewType("empowered", 0.62) end
+local function RefreshKickReady() Provider("MSUF_KickReady_RefreshAll")() end
+function GP.ApplyKickReady()
+    RefreshKickReady()
+    GP.RequestCastPreviewRefresh()
+end
+local function UpdateFocusKickOptions() Provider("MSUF_UpdateFocusKickIconOptions")() end
+local function ApplyFocusKickTimeFont() Provider("MSUF_FocusKick_ApplyTimeTextFont")() end
+function GP.ApplyFocusKickOptions()
+    ScheduleCastbarPageWork("MSUF2_FOCUS_KICK_OPTIONS", CASTBAR_PAGE_WORK_DELAY, UpdateFocusKickOptions)
+end
+function GP.FocusKickTextChanged()
+    ScheduleCastbarPageWork("MSUF2_FOCUS_KICK_TEXT_FONT", CASTBAR_PAGE_WORK_DELAY, ApplyFocusKickTimeFont)
+    GP.ApplyFocusKickOptions()
+end
+function GP.FocusKickCastbarChanged()
+    MSUF.Castbars.Config.Refresh()
+    Provider("MSUF_FocusKickDriver_ForceUpdate")()
+end
+function GP.FocusKickToggled(enabled)
+    Provider("MSUF_FocusKickDriver_ForceUpdate")()
+    RefreshKickReady()
+    GP.ApplyFocusKickOptions()
+    if not enabled then Provider("MSUF_FocusKick_SetPreviewEnabled")(false) end
 end
 local function ReadPreviewCastbarSize(unit, g)
     local fallbackW, fallbackH = 271, 18
@@ -371,7 +427,6 @@ end
 GP.CastbarControlMeta = Meta
 GP.ScheduleCastbarPageWork = ScheduleCastbarPageWork
 GP.CASTBAR_PAGE_WORK_DELAY = CASTBAR_PAGE_WORK_DELAY
-GP.CASTBAR_PREVIEW_REFRESH_INTERVAL = CASTBAR_PREVIEW_REFRESH_INTERVAL
 function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     local host = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
     host:Hide()

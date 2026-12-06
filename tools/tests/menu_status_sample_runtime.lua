@@ -77,7 +77,9 @@ section.BuildPreviewCard = function(state, unit)
     buildCard(state, unit)
     cardState = state
 end
-for _, body in pairs(mw.M.cache[mw.M.activeKey].sections) do
+-- uf_player opens the unit editor now; the status card still lives on the hidden 7.0 page.
+local page = mw.M.cache.uf_player or mw.M.BuildPageEntry("uf_player", true)
+for _, body in pairs(page.sections) do
     local entry = body._msuf2CollapsibleEntry
     if entry then entry.SetOpenImmediate(true) end
 end

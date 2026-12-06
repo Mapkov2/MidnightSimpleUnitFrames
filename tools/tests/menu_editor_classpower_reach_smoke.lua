@@ -3,6 +3,8 @@ local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = World.Open(root, client, { beforeCore = World.InstallNativeUnitInputs,
     nativeButtonLifecycle = true, clientScriptBindings = true, tocMetadata = true })
 local M, bars = mw.M, mw.env.MSUF_DB.bars
+local prompts = {}
+function M.ShowPrompt(key, options) prompts[#prompts + 1] = { key = key, options = options } end
 assert(M.Open("classpower"))
 local ui = assert(M.cache.uf_editor.editorUI)
 ui.body:SetSize(1250, 540)
@@ -41,6 +43,23 @@ for _, setting in ipairs(resource.settings) do
     end
 end
 assert(found == 2, "missing a declared combo point color route")
+
+-- The Class Resources page offers its quick setup on a first visit; the editor shows that part without the page and makes
+-- the same offer, accepts it with the same writes, and offers it once.
+mw:RunTimers()
+assert(#prompts == 1 and prompts[1].key == "MSUF2_CLASSPOWER_QUICK_OFFER", "opening the Class resource part made no quick setup offer")
+M.ClearHistory()
+prompts[1].options.onAccept()
+mw:RunTimers()
+local general = mw.env.MSUF_DB.general
+assert(general.quickSetupClassBarOffered == true, "the offer did not set its once-only flag")
+assert(M.historyUndo[#M.historyUndo].label == "Quick Setup: Class Bar", "the accepted offer wrote no undo step")
+assert(prompts[2] and prompts[2].key ~= "MSUF2_CLASSPOWER_QUICK_OFFER", "the accepted offer showed no result")
+ui:SelectPart("Class resource", true)
+mw:RunTimers()
+for _, prompt in ipairs(prompts) do
+    assert(prompt == prompts[1] or prompt.key ~= "MSUF2_CLASSPOWER_QUICK_OFFER", "the quick setup was offered twice")
+end
 if client == "Forever" or client == "Vanilla" or client == "TBC" then
     local function manaSetting(editor)
         for _, part in ipairs(editor.parts) do

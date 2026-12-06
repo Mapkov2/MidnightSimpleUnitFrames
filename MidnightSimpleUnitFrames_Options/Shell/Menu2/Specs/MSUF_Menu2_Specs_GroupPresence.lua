@@ -1,0 +1,1 @@
+-- The list switches of the group parts as editor presence specs.

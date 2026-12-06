@@ -87,7 +87,7 @@ local RefreshWindowControls = M.RefreshWindowControls
 -- same time while retaining resize support for smaller displays.
 local ApplyScrollMetrics = M.ApplyScrollMetrics
 local QueueVisiblePageLayoutSettle = M.QueueVisiblePageLayoutSettle
-local DEFAULT_WINDOW_W, DEFAULT_WINDOW_H = 1360, 860
+local DEFAULT_WINDOW_W, DEFAULT_WINDOW_H = 1700, 860
 -- The minimum remains useful through the compact preview. Full previews keep
 -- their exact preferred geometry; an explicit resize-grip shrink may switch
 -- them to Compact rather than squeezing the renderer into a third size.
@@ -131,7 +131,7 @@ end
 -- 860-unit default fills a 768-unit screen (UI scale 100%) from edge to edge,
 -- so the first window build picks the largest 5% step that keeps the default
 -- window within MENU_SEED_SCREEN_SHARE of the screen height. It never scales
--- up, applies only while the one-time welcome is pending and the scale is the
+-- up, applies only while the first run is pending and the scale is the
 -- untouched factory value, and records itself so a later choice of 100% stays.
 local MENU_SEED_SCREEN_SHARE, MENU_SEED_MIN_PERCENT = 0.80, 60
 local function SeedMenuScaleForScreen()
@@ -204,6 +204,10 @@ local function ReadSavedWindowSize()
     -- sizes remain untouched.
     if (savedW == nil and savedH == nil) or (savedW == 1180 and savedH == 720) then
         savedW, savedH = DEFAULT_WINDOW_W, DEFAULT_WINDOW_H
+    elseif savedW == 1216 then
+        -- The factory profile stores 1216x1200 and a small screen saves a clamped height on the first open, so the
+        -- width alone marks the untouched window. shortcut: a window dragged to exactly 1216 wide widens again.
+        savedW = DEFAULT_WINDOW_W
     end
     return ClampWindowDims(savedW, savedH)
 end
@@ -697,7 +701,6 @@ RebuildActivePageForResize = function(frame, options)
         })
     end
     ApplyScrollMetrics()
-    M.RefreshGuidedTourChrome("WINDOW_RESIZE")
 end
 IsEditModeActive = M.IsMSUFEditModeActive
 local IsEditModeCombatLocked = M.IsEditModeCombatLocked
@@ -719,7 +722,6 @@ local function RefreshDashboardEditModeButton()
             if btn.SetActive then btn:SetActive(active) end
         end
     end
-    M.RefreshGuidedTourChrome("EDIT_MODE_STATUS")
 end
 -- The unit whose page is open, so that Edit Mode started from the toolbar
 -- lands on that frame instead of always on the player frame.

@@ -312,6 +312,17 @@ function W.TurnOffReason(label, isOff)
         return M.Format("Turn off \"%s\" to change this.", Tr(label or ""))
     end
 end
+-- The first of several reason functions that has something to say; a nil entry is skipped.
+function W.ReasonChain(...)
+    local reasons, count = { ... }, select("#", ...)
+    return function(control)
+        for i = 1, count do
+            local reason = reasons[i]
+            local text = reason and reason(control)
+            if text then return text end
+        end
+    end
+end
 local function ClampPlacedControlWidth(widget, parent, x)
     if not (widget and parent and parent._msuf2Width) then return end
     local kind = widget._msuf2ControlKind

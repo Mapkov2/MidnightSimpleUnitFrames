@@ -1,46 +1,46 @@
 {
   "clients": {
     "Forever": {
-      "declarations": 7395,
-      "initialDeclarations": 4948,
-      "profileControls": 4162,
-      "proven": 4162
+      "declarations": 7394,
+      "initialDeclarations": 4946,
+      "profileControls": 4160,
+      "proven": 4160
     },
     "Mainline": {
-      "declarations": 7957,
-      "initialDeclarations": 5179,
-      "profileControls": 4516,
-      "proven": 4516
+      "declarations": 7955,
+      "initialDeclarations": 5176,
+      "profileControls": 4513,
+      "proven": 4513
     },
     "Mists": {
-      "declarations": 7323,
-      "initialDeclarations": 5126,
-      "profileControls": 4019,
-      "proven": 4019
+      "declarations": 7321,
+      "initialDeclarations": 5123,
+      "profileControls": 4016,
+      "proven": 4016
     },
     "TBC": {
-      "declarations": 6707,
-      "initialDeclarations": 4729,
-      "profileControls": 3633,
-      "proven": 3633
+      "declarations": 6705,
+      "initialDeclarations": 4726,
+      "profileControls": 3630,
+      "proven": 3630
     },
     "Vanilla": {
-      "declarations": 5139,
-      "initialDeclarations": 3629,
-      "profileControls": 2670,
-      "proven": 2670
+      "declarations": 5137,
+      "initialDeclarations": 3626,
+      "profileControls": 2667,
+      "proven": 2667
     }
   },
   "generatorVersion": "menu-schema-coverage/4",
   "issueCount": 0,
-  "projectionSha256": "62b906b1cc78ef1e6b5f328d3f646bc25d688e4bdfdc488560b967c4763fe3f2",
+  "projectionSha256": "1bfad740375882154eef207f3b7039ae2a526a03507329f3ce5a5759f96eed84",
   "projectionVersion": 2,
-  "sourceSha256": "423E95949AEFCCCF851A578EBC25091DBEB50640D8BB7491C560A84CC58559F2",
+  "sourceSha256": "18D914FD961416703FE0D0EAE4B6BAA335BB837CABC1796149637C388280AB76",
   "totals": {
-    "declarations": 34521,
-    "initialDeclarations": 23611,
-    "profileControls": 19000,
-    "proven": 19000
+    "declarations": 34512,
+    "initialDeclarations": 23597,
+    "profileControls": 18986,
+    "proven": 18986
   },
   "version": 1
 }

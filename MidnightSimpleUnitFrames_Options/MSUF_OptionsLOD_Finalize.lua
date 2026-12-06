@@ -23,7 +23,6 @@ local requiredFunctions = {
     "ResumePinnedPreviews",
     "ReleaseGFNativePreviews",
     "ReleasePinnedPreviews",
-    "GuidedTourOnPageSelected",
     "OpenExactSettingControl",
     "ShowLocaleReloadRequired",
 }

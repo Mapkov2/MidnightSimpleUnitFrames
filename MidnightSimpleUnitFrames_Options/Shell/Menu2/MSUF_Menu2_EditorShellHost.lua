@@ -60,7 +60,7 @@ function host.EditorTopBar.Header(ctx, builder, mod, opts)
         end
     end
     local rightWidth = actionWidth + 8
-    local values = mod.adapter.ScopeTabs and mod.adapter.ScopeTabs(ui) or opts.values
+    local values = mod.adapter.ScopeTabs(ui)
     local selector = { values = values, width = width, maxRight = width - rightWidth - 28, label = "",
         labelWidth = 0, startX = 12, gap = 4, getValue = opts.get, setValue = opts.set, compactWhenWrapped = true }
     local metrics = W.MeasureScopeOverrideBar(values, selector)
@@ -84,7 +84,6 @@ function host.EditorTopBar.Header(ctx, builder, mod, opts)
         ui.headerAction = action
         HeaderAction(ui)
     end
-    if opts.actions then opts.actions(head, ui, width) end
     if W.AttachStickyPageHeader then W.AttachStickyPageHeader(head, { ctx = ctx, builder = builder, gap = 8 }) end
     return ui
 end
@@ -107,7 +106,7 @@ function host.ScopeChanged(ui)
     SetParts(ui)
     if ui.inspectorPanel then ui.inspectorPanel:SetVerticalScroll(0) end
     HeaderAction(ui)
-    if ui.SelectPart then ui:SelectPart(ui.inspectedKey, nil, nil, nil, true) end
+    if not ui:SelectPart(ui.inspectedKey, nil, nil, nil, true) then ui:Paint() end
 end
 function host.InitEditor(ui, spec, setScope)
     ui.partForScope, ui.modeByScope = {}, {}
@@ -126,9 +125,9 @@ function host.InitEditor(ui, spec, setScope)
         return true
     end
     function ui:SelectPart(key, show, setting, mode, keepFilter)
-        M.EditorPilot.CloseTool(self)
         local part = self.partByKey[key]
         if not part then return false end
+        if self.auraListEntry then M.AuraLists.Hide(self) end
         if not keepFilter and not panels.List.AllowsPart(self, part, setting) then
             self.onOnly, self.matchesDirty = false, true
         end
@@ -140,7 +139,7 @@ function host.InitEditor(ui, spec, setScope)
         self.inspectedKey, self.inspectedSetting, self.partForScope[self.scope] = key, setting, key
         if show ~= false and self.mod.adapter.Select then self.mod.adapter.Select(self, part, true) end
         if changed and self.inspectorPanel then self.inspectorPanel:SetVerticalScroll(0) end
-        if self.inspector then self:Paint() end
+        if self.inspector then self:Paint(true) end
         if show == false and self.listScroll then panels.List.ShowPart(self, part) end
         return true
     end
@@ -175,7 +174,6 @@ function host.Activate(ui)
     local adapter = ui.mod.adapter
     local body = ui.body
     body:HookScript("OnHide", function()
-        M.EditorPilot.CloseTool(ui)
         if adapter.OnHide then adapter.OnHide(ui) end
         if ui.search and ui.search:HasFocus() then ui.search:ClearFocus() end
     end)

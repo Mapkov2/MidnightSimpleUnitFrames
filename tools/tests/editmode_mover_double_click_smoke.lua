@@ -1,0 +1,98 @@
+-- A double-click on a mover opens its editor part like a right-click does, never starts a second
+-- drag, and stays silent in combat. The second press of the pair arrives as in the client:
+-- OnMouseDown, OnMouseUp, then OnDoubleClick in place of the second OnClick.
+local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
+local flavor = arg[2] or "Mainline"
+local Open = assert(loadfile(root .. "/tools/tests/menu_entry_view_world.lua"))()
+local mw = Open(root, flavor, { page = "home", clientScriptBindings = true })
+local M, core, env = mw.M, mw.core, mw.env
+local em = assert(core.PublicGlobals.MSUF_EM2)
+local function Settle() mw:RunTimers() M.Theme.StopAllMenuAnimations() end
+
+local function Rect(left, right, bottom, top)
+    return {
+        GetLeft = function() return left end, GetRight = function() return right end,
+        GetBottom = function() return bottom end, GetTop = function() return top end,
+        GetEffectiveScale = function() return 1 end, IsVisible = function() return true end,
+    }
+end
+local cast = Rect(10, 210, 10, 30)
+cast.timeText, cast.castText = Rect(160, 200, 15, 25), Rect(20, 100, 15, 25)
+local config = assert(em.Registry.Get("castbar_player"))
+config.getFrame, config.isEnabled = function() return cast end, function() return true end
+env.GetCursorPosition = function() return 180 * env.UIParent:GetEffectiveScale(), 20 * env.UIParent:GetEffectiveScale() end
+em.State.IsActive = function() return true end
+em.Movers.Show()
+local mover = assert(em.Movers.Get("castbar_player"))
+
+local clock, skew = env.GetTime, 0
+env.GetTime = function() return clock() + skew end
+local begins, opened = 0, 0
+local beginDrag, openElement = em.Ticker.BeginDrag, em.Focus.OpenElement
+em.Ticker.BeginDrag = function(...) begins = begins + 1 return beginDrag(...) end
+em.Focus.OpenElement = function(...) opened = opened + 1 return openElement(...) end
+local function Fire(script, button)
+    local handler = mover:GetScript(script)
+    if handler then return handler(mover, button) end
+end
+local function DoubleClick()
+    Fire("OnMouseDown", "LeftButton") Fire("OnMouseUp", "LeftButton") Fire("OnClick", "LeftButton")
+    skew = skew + 0.1
+    Fire("OnMouseDown", "LeftButton") Fire("OnMouseUp", "LeftButton") Fire("OnDoubleClick", "LeftButton")
+end
+
+-- A single click selects and opens the quick popup only; it never opens the editor.
+Fire("OnMouseDown", "LeftButton") Fire("OnMouseUp", "LeftButton") Fire("OnClick", "LeftButton")
+assert(opened == 0 and begins == 1, "a single click opened the editor or began two drags")
+
+begins, skew = 0, skew + 5
+DoubleClick()
+Settle()
+assert(opened == 1, "a double-click did not run the right-click route once: " .. opened)
+assert(M.cache.uf_editor.editorUI.inspectedKey == "Castbar time", "double-clicking the displayed timer did not open its component")
+assert(core.PublicGlobals.MSUF_EM2_MenuFocusRequest.consumed, "the Options route did not consume the exact component")
+assert(begins == 1, "the second press of a double-click began another drag: " .. begins)
+assert(not em.Ticker.IsDragging() and not mover._dragging, "a double-click left a drag running")
+
+-- The toolbar says so: with a frame selected and no popup open its hint line names both routes.
+local function HintShown(text)
+    for _, region in ipairs({ env.MSUF_EM2_HUD_Row2:GetRegions() }) do
+        if region.GetText and region:GetText() == text then return true end
+    end
+end
+local hintText = "Right-click or double-click a frame for its settings"
+assert(em.HUD.Show())
+skew = skew + 10
+em.HUD.RefreshControls(true)
+assert(HintShown(hintText), "the toolbar hint does not name the double-click")
+assert(#hintText <= 60, "the toolbar hint outgrew one short line")
+local popups = em.Popups
+local isAnyOpen = popups.IsAnyOpen
+popups.IsAnyOpen = function() return true end
+em.HUD.RefreshControls(true)
+popups.IsAnyOpen = isAnyOpen
+assert(not HintShown(hintText), "the hint stayed on screen over an open popup")
+
+-- A click followed at once by a real drag still drags: the press is skipped, OnDragStart starts it.
+skew, begins, opened = skew + 5, 0, 0
+Fire("OnMouseDown", "LeftButton") Fire("OnMouseUp", "LeftButton") Fire("OnClick", "LeftButton")
+skew = skew + 0.1
+Fire("OnMouseDown", "LeftButton") Fire("OnDragStart", "LeftButton") Fire("OnDragStop", "LeftButton") Fire("OnMouseUp", "LeftButton")
+assert(begins == 2 and opened == 0, "a quick click then drag lost its drag: " .. begins)
+
+-- The right-click keeps its own route, also as the second click of a pair.
+opened = 0
+Fire("OnClick", "RightButton")
+assert(opened == 1, "right-click lost its route")
+Fire("OnDoubleClick", "RightButton")
+assert(opened == 2, "a right double-click swallowed its click")
+
+-- Combat: the same silent refusal as the right-click; nothing opens.
+mw.world.widgets:SetCombat(true)
+opened = 0
+Fire("OnClick", "RightButton")
+local rightClickOpened = opened
+DoubleClick()
+assert(rightClickOpened == 0 and opened == 0, "combat let the editor open")
+mw.world.widgets:SetCombat(false)
+print(string.format("editmode_mover_double_click_smoke %s: double-click opens the part, 1 drag, combat refused", flavor))

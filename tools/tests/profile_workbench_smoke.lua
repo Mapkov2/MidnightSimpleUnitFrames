@@ -1,5 +1,11 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
+-- Stock Lua 5.1 accepts a zero divisor. WoW 12.2 raises before the checkpoint can be saved.
+local source = assert(io.open(root .. "/MidnightSimpleUnitFrames/State/MSUF_ProfileWorkbench.lua", "rb"))
+local compare = assert(source:read("*a"):match("local function ShareTable%b()(.-)\nend"))
+source:close()
+assert(not compare:match("1%s*/"), "snapshot comparison must not take the reciprocal of zero")
+
 local Open = assert(loadfile(root .. "/tools/tests/menu_l4_world.lua"))()
 local mw = Open(root, flavor, { page = "home", clientScriptBindings = true, tocMetadata = true,
     beforeCore = function(world)
@@ -19,6 +25,7 @@ do
     local function MakePoint(id, width, zero, extra)
         return { id = id, label = "Version " .. id, profile = F.ProfileName(db), bytes = 128,
             snapshot = { core = { player = { width = width }, layout = { [0] = false, name = "Layout" },
+                zeros = { positive = 0, negative = -1 / math.huge },
                 signed = { value = zero }, unknown = extra and { [7] = "" } or {} },
                 providers = { test = { nested = { [false] = true } } } } }
     end
@@ -32,6 +39,7 @@ do
     assert(newer.snapshot.core.layout == older.snapshot.core.layout, "exact layouts did not share storage")
     assert(newer.snapshot.providers == older.snapshot.providers, "exact providers did not share storage")
     assert(newer.snapshot.core.player ~= older.snapshot.core.player, "differing settings were shared")
+    assert(newer.snapshot.core.zeros == older.snapshot.core.zeros, "zeros with matching signs did not share storage")
     assert(newer.snapshot.core.signed ~= older.snapshot.core.signed, "signed zero was merged")
     assert(newer.snapshot.core.unknown ~= older.snapshot.core.unknown, "missing and explicit values were merged")
     assert(H.Literal(meta) == originalText, "saved restore points changed during compaction")

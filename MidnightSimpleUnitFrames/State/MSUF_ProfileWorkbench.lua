@@ -49,7 +49,7 @@ local function ShareTable(current, previous, depth, budget)
         elseif kind ~= "string" and kind ~= "number" and kind ~= "boolean" then
             equal = false
         elseif IsSecret(value) or IsSecret(older) or value ~= older
-            or (kind == "number" and value == 0 and 1 / value ~= 1 / older) then
+            or (kind == "number" and value == 0 and string.format("%g", value) ~= string.format("%g", older)) then
             equal = false
         end
     end

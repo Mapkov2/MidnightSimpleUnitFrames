@@ -243,6 +243,15 @@ local function OpenMenuPage(pageKey)
     return false
 end
 
+function Focus.OpenElement(key, component, slot)
+    if not (IsEditActive() and component) or U.BlockConfigCombatLocked() then return false end
+    if EM2.QuickPopup then EM2.QuickPopup.CommitFocusedEdits() end
+    local page = ApplyMenuSelection(key, component, slot, { source = "mover-inspect", focusRequest = true })
+    if not page then return false end
+    Focus.SetSelection(key, component, slot, { source = "mover-inspect", menu = false })
+    return OpenMenuPage(page)
+end
+
 local function PlaceAroundFrame(veil, frame)
     if not (veil and frame and frame.GetLeft) then return false end
     local l, r, t, b = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom()

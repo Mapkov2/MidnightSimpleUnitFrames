@@ -11,7 +11,6 @@ M.CreateNavSearchPalette = function(...)
 end
 -- This smoke targets the regular dashboard after onboarding.
 M.BuildFirstLoadDashboardScene = function() return false end
-M.BuildUpgradeHighlightDashboardScene = function() return false end
 assert(M.Open("home") ~= false)
 mw:RunTimers()
 MenuWorld.FireVisibilityScripts(M.frame)

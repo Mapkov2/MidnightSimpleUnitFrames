@@ -4,13 +4,11 @@ local FILE = "Shell/Menu2/Pages/MSUF_Menu2_Auras_Preview.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local EnsureDB = M.EnsureDB
 
 -- Menu2 Auras page: sample previews.
--- Owns the runtime aura workbench adapter, the config readers for unit and group
--- scopes, and the Aura Style preview workbench (zoom bar, pinned preview). Split
--- It reads shared AuraSettings and the five AuraGroupSettings readers, then
--- publishes just the two preview entry points called by the Style builders.
+-- Owns the config readers for unit, group and shared scopes, the shared-appearance sample the editor
+-- paints (PaintSharedSample), the product icon style the Icon Skins page reads, and the mini aura
+-- preview builder (kept for a later rehost; nothing in this tree calls it).
 local AurasPage = M.AurasPage
 if type(AurasPage) ~= "table" then return end
 local W = M.Widgets
@@ -21,8 +19,6 @@ local AuraPainter = assert(MSUF.Require("MSUF_Auras3", "Menu2/Auras_Preview").Mo
 local Model = A3 and A3.MenuModel
 local PreviewHelpers = M.PreviewHelpers or {}
 local CreateFrame = CreateFrame
-local C_Timer = M.MenuTimer or C_Timer
-local TEX_W8 = "Interface\\Buttons\\WHITE8X8"
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local tonumber, tostring, type, pairs = tonumber, tostring, type, pairs
 local AURA_SCOPE_VALID, AccessibleNumber, AurasMenuCombatLocked =
@@ -33,16 +29,6 @@ local LaneSizeKey, Round, ScopeLabel, Tr = M.AuraSettings.LaneSizeKey, M.AuraSet
 local GroupScopeKinds, GroupConf, GFReadRoot, GFReadGroup =
     M.AuraGroupSettings.GroupScopeKinds, M.AuraGroupSettings.GroupConf, M.AuraGroupSettings.GFReadRoot, M.AuraGroupSettings.GFReadGroup
 local ReadGroupDebuffTypeBorderMode = M.AuraGroupSettings.ReadGroupDebuffTypeBorderMode
-local function RefreshMiniAuraPreviewNow(refreshPreview)
-    if AurasMenuCombatLocked() then return end
-    if type(refreshPreview) ~= "function" then return end
-    refreshPreview()
-    if C_Timer and C_Timer.After then
-        C_Timer.After(0, function()
-            if not AurasMenuCombatLocked() then refreshPreview() end
-        end)
-    end
-end
 local function GroupAuraPreviewDefaultSize(scope, lane)
     if scope == "raid" or scope == "mythicraid" then return 16 end
     return lane == "buff" and 22 or 20
@@ -429,175 +415,7 @@ local function BuildMiniAuraPreview(ctx, parent, scope, x, y, width, height, lan
     M.TrackRefresh(ctx, RefreshPreview)
     return box, RefreshPreview
 end
--- The shared workbench zoom/pan controller, installed once and reconfigured
--- with the live theme on every build.
-local function AuraStylePreviewZoomPan()
-    local zoomPan = M.AuraStylePreviewZoomPan
-    if type(zoomPan) ~= "table" then
-        zoomPan = {}
-        M.AuraStylePreviewZoomPan = zoomPan
-    end
-    if type(zoomPan.SetZoom) ~= "function" and PreviewHelpers.InstallZoomPan then
-        PreviewHelpers.InstallZoomPan(zoomPan, {
-            configureTableOnly = true,
-            readoutField = "zoomReadout",
-            fitButtonTextPath = { "zoomFitButton", "fs" },
-            defaultReason = "AURA_STYLE_PREVIEW_ZOOM",
-            stepReason = "AURA_STYLE_PREVIEW_ZOOM_STEP",
-            themeButton = true,
-            buttonTextureKey = "TEX_W8",
-            buttonFontField = "fs",
-        })
-    end
-    if zoomPan.Configure then zoomPan.Configure({ T = T, TR = Tr, TEX_W8 = TEX_W8 }) end
-    return zoomPan
-end
--- The zoom bar docks bottom-right; the background button and meta line move left of it.
-local function AttachAuraPreviewZoomBar(box, zoomPan)
-    if not (PreviewHelpers.BuildZoomBar and type(zoomPan.SetZoom) == "function") then return end
-    local zoomBar = PreviewHelpers.BuildZoomBar(box, box, {
-        width = 200,
-        texture = TEX_W8,
-        T = T,
-        M = M,
-        W = W,
-        themeReadout = true,
-        CreateZoomButton = zoomPan.CreateButton,
-        Tr = Tr,
-        StepZoom = zoomPan.Step,
-        SetZoom = zoomPan.SetZoom,
-        fitReason = "AURA_STYLE_PREVIEW_ZOOM_FIT",
-        oneReason = "AURA_STYLE_PREVIEW_ZOOM_1TO1",
-        helpTitle = "Aura Preview Zoom",
-        helpLines = {
-            Tr("Use - / + or Ctrl + mouse wheel to zoom."),
-            Tr("Fit shows the complete aura layout."),
-            Tr("1:1 shows the configured aura pixel size."),
-            Tr("Zoom changes only this preview, not your Aura settings."),
-        },
-    })
-    if zoomBar then
-        zoomBar:ClearAllPoints()
-        zoomBar:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -T.Space("md", 12), T.Space("xs", 4) + 2)
-        local backgroundButton = box.previewBackgroundButton
-        if backgroundButton then
-            backgroundButton:ClearAllPoints()
-            backgroundButton:SetPoint("RIGHT", zoomBar, "LEFT", -T.Space("xs", 4), 0)
-            local meta = box._msufAuraPreviewMeta
-            if meta then
-                meta:ClearAllPoints()
-                meta:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", T.Space("md", 12), T.Space("sm", 8))
-                meta:SetPoint("BOTTOMRIGHT", backgroundButton, "BOTTOMLEFT", -T.Space("sm", 8), 0)
-            end
-        end
-        if PreviewHelpers.BindPreviewWheel then
-            PreviewHelpers.BindPreviewWheel(box._msufAuraPreviewViewport, box, box._msuf2PreviewZoomWheel)
-        end
-    end
-    if zoomPan.UpdateControls then zoomPan.UpdateControls(box) end
-end
-local function BuildAuraStylePreviewWorkbench(ctx, b, scope, lane, previewContainer)
-    local rowY = -40
-    local panelY = -68
-    local panelH = 100
-    local sectionH = 180
-    local section, _, fixedPreview = W.FixedPreviewSection(ctx, b, {
-        title = "Preview",
-        height = sectionH,
-    })
-    local width = section._msuf2Width or b.width or 720
-    local pad = T.Space("xl", 24)
-    local previewLabel = previewContainer == "playerDefensives" and "Player Defensives"
-        or previewContainer == "targetDots" and "Dots on Target"
-        or LanePlural(previewContainer or lane)
-    W.LabelAt(section, M.Format("Shared Preview - %s", Tr(previewLabel)), pad, rowY,
-        width - (pad * 2), "GameFontNormalSmall", T.colors.accent)
-
-    local refreshPreview
-    local zoomPan = AuraStylePreviewZoomPan()
-    local panelW = width - (pad * 2)
-    local box
-    local specialPreview = previewContainer == "playerDefensives" or previewContainer == "targetDots"
-        or previewContainer == "externals"
-    local previewLane = previewContainer == "playerDefensives" and "buff"
-        or previewContainer == "targetDots" and "debuff" or lane
-    box, refreshPreview = BuildMiniAuraPreview(ctx, section, scope, pad, panelY, panelW, panelH, previewLane, {
-        focused = true,
-        zoomPan = zoomPan,
-        previewContainer = previewContainer,
-        readConfig = specialPreview and function(_, _, configWidth, configHeight)
-            return ReadSharedSpecialAuraPreviewConfig(previewContainer, configWidth, configHeight)
-        end or nil,
-        getSampleMeta = function(cfg)
-            local swipe = cfg.cooldownSwipeReverse == true and "Reverse swipe" or "Default swipe"
-            local owner = previewContainer == "playerDefensives" and "Shared Player Defensive theme"
-                or previewContainer == "targetDots" and "Shared Dots on Target theme"
-                or "Global Aura theme"
-            return M.Format("%d px / %s / %s", Round(cfg.actualSize or cfg.size or 0), Tr(swipe), Tr(owner))
-        end,
-    })
-    if box then box.Refresh = refreshPreview end
-    if box then
-        AttachAuraPreviewZoomBar(box, zoomPan)
-    end
-    local pinnedPreviewOpts
-    if box and W.AttachPinnedPreview then
-        pinnedPreviewOpts = {
-            stateKey = "auraStylePreview",
-            pageKey = ctx and ctx.key,
-            wrapper = ctx and ctx.wrapper,
-        }
-        W.AttachPinnedPreview(section, box, pinnedPreviewOpts)
-    end
-    local previewShowSerial = 0
-    local function RefreshVisibleAuraPreview()
-        if type(refreshPreview) ~= "function" then return end
-        if ctx and ctx.key and M.activeKey and M.activeKey ~= ctx.key then return end
-        if ctx and ctx.wrapper and ctx.wrapper.IsShown and not ctx.wrapper:IsShown() then return end
-        if section.IsShown and not section:IsShown() then return end
-        if box and pinnedPreviewOpts then
-            -- Navigating away runs ReleasePinnedPreviews: it drops the box's
-            -- ownership record and hides the box. A cached re-entry skips the
-            -- page build, so nothing re-attaches or shows it; this page has no
-            -- expander whose Open() would rescue it either. Reclaim both here,
-            -- on the page-activation refresh that only runs while the page owns
-            -- the docked section.
-            if not box._msuf2PinnedPreviewRecord then
-                W.AttachPinnedPreview(section, box, pinnedPreviewOpts)
-            end
-            if box.IsShown and not box:IsShown() then box:Show() end
-        end
-        refreshPreview()
-    end
-    local function QueueVisibleAuraPreview()
-        previewShowSerial = previewShowSerial + 1
-        local serial = previewShowSerial
-        RefreshVisibleAuraPreview()
-        if C_Timer and C_Timer.After then
-            C_Timer.After(0, function()
-                if serial == previewShowSerial then RefreshVisibleAuraPreview() end
-            end)
-            C_Timer.After(0.05, function()
-                if serial == previewShowSerial then RefreshVisibleAuraPreview() end
-            end)
-        end
-    end
-    if section.HookScript then
-        section:HookScript("OnShow", QueueVisibleAuraPreview)
-        section:HookScript("OnHide", function() previewShowSerial = previewShowSerial + 1 end)
-    end
-    if ctx and ctx.wrapper and ctx.wrapper.HookScript then
-        ctx.wrapper:HookScript("OnShow", QueueVisibleAuraPreview)
-    end
-    QueueVisibleAuraPreview()
-    -- Fixed under the Aura scope/navigation stack; styling controls scroll below.
-    if fixedPreview then fixedPreview.onActivate = QueueVisibleAuraPreview end
-    return refreshPreview
-end
--- The Style builders on the page and in the Group sibling reach these lazily at
--- build time.
+-- The Icon Skins page (Pages/MSUF_Menu2_IconSkins.lua) reads the product icon style through the page namespace.
 M.Assign(AurasPage, {
-    RefreshMiniAuraPreviewNow = RefreshMiniAuraPreviewNow,
-    BuildAuraStylePreviewWorkbench = BuildAuraStylePreviewWorkbench,
     ProductIconStyle = ProductIconStyle,
 })

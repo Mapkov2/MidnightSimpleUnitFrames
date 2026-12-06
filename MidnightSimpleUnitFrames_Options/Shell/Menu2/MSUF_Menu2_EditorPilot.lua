@@ -4,7 +4,8 @@ local M = MSUF.MSUF2
 local Pilot = {}
 M.EditorPilot = Pilot
 local pageKey = "uf_editor"
-local nextScope = "all frames"
+-- A new player wants their own frame first: Player > Health, not the shared layer.
+local nextScope = "player"
 local function Build(ctx)
     if ctx.hiddenBuild then return end
     ctx.entry.editorUI = M.UnitEditor.Attach(ctx, nextScope)
@@ -27,182 +28,39 @@ function Pilot.Open(scope, part)
     return ui
 end
 
+-- The Class Resources page offers its quick setup the first time it opens. The editor shows that part without building the
+-- page, so opening the part makes the same offer (MaybeOfferQuickSetup keeps the once-only flag).
+function Pilot.PartOpened(part)
+    if part.key == "Class resource" then M.ClassPowerPageParts.MaybeOfferQuickSetup() end
+end
+
 local function Flash(widget)
     if not widget or not widget.IsVisible or not widget:IsVisible() then return false end
     if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(widget, "info") end
     return true
 end
 
-function Pilot.CloseTool(ui)
-    local tool = ui and ui.controlTool
-    if not tool or not tool.body then return end
-    local body = tool.body
-    body:Hide()
-    if tool.resource then
-        local box = tool.resource
-        box._msufCPPreviewPageKey, box._msufCPPreviewWrapper = tool.resourcePage, tool.resourceWrapper
-        box:SetHeight(tool.resourceHeight)
-        body:SetHeight(tool.bodyHeight)
-        box:ApplyCompactPreviewPresentation(tool.resourceCompact)
-        tool.resource = nil
-    end
-    body:SetParent(tool.parent)
-    body:ClearAllPoints()
-    for _, point in ipairs(tool.points) do body:SetPoint(unpack(point)) end
-    body:SetWidth(tool.originalWidth)
-    body:SetScale(tool.scale)
-    body:SetShown(tool.shown)
-    tool.body = nil
-    if tool.barsExtension then M.SelectBarsExtension(nil) tool.barsExtension = nil end
-    if tool.scopeField then M[tool.scopeField] = tool.previousScope end
-    tool.scopeField, tool.previousScope, tool.target = nil, nil, nil
-    tool.frame:Hide()
-    ui.previewColumn:Show()
-    ui.inspector:Show()
+Pilot.Flash = Flash
+
+function Pilot.CreateToolFrame(ui, onBack)
+    local frame = CreateFrame("Frame", nil, ui.body)
+    frame:SetPoint("TOPLEFT", ui.previewColumn, "TOPLEFT", 0, 0)
+    frame:SetPoint("BOTTOMRIGHT", ui.body, "BOTTOMRIGHT", -12, 0)
+    local back = M.Theme.Button(frame, M.Tr("Back"), 74, 24)
+    back:SetPoint("TOPLEFT", 10, -5)
+    back:SetScript("OnClick", onBack)
+    local scroll = CreateFrame("ScrollFrame", nil, frame)
+    scroll:SetPoint("TOPLEFT", 8, -35)
+    scroll:SetPoint("BOTTOMRIGHT", -16, 5)
+    scroll:SetClipsChildren(true)
+    M.Theme.StyleScrollFrame(scroll, scroll)
+    return { frame = frame, scroll = scroll, back = back }
 end
 
-local function ShowTool(ui, section, target, scopeField, scopeValue)
-    local tool = ui.controlTool
-    if not tool then
-        local frame = CreateFrame("Frame", nil, ui.body)
-        frame:SetPoint("TOPLEFT", ui.elementPanel, "TOPRIGHT", 6, 0)
-        frame:SetPoint("BOTTOMRIGHT", ui.body, "BOTTOMRIGHT", -12, 0)
-        local back = M.Theme.Button(frame, M.Tr("Back"), 74, 24)
-        back:SetPoint("TOPLEFT", 10, -5)
-        back:SetScript("OnClick", function() Pilot.CloseTool(ui) ui:SelectPart(ui.inspectedKey) end)
-        local scroll = CreateFrame("ScrollFrame", nil, frame)
-        scroll:SetPoint("TOPLEFT", 8, -35)
-        scroll:SetPoint("BOTTOMRIGHT", -16, 5)
-        scroll:SetClipsChildren(true)
-        M.Theme.StyleScrollFrame(scroll, scroll)
-        tool = { frame = frame, scroll = scroll }
-        ui.controlTool = tool
-        scroll:HookScript("OnSizeChanged", function()
-            if tool.body then tool.body:SetScale(math.min(1, math.max(1, scroll:GetWidth()) / tool.width)) end
-        end)
-    end
-    Pilot.CloseTool(ui)
-    tool.body, tool.parent, tool.points = section, section:GetParent(), {}
-    tool.target, tool.scopeField = target, scopeField
-    if scopeField then tool.previousScope, M[scopeField] = M[scopeField], scopeValue end
-    tool.shown, tool.scale = section:IsShown(), section:GetScale()
-    tool.originalWidth = section:GetWidth()
-    tool.width = math.max(1, tool.originalWidth, section._msuf2Width or 0)
-    for i = 1, section:GetNumPoints() do tool.points[i] = { section:GetPoint(i) } end
-    ui.previewColumn:Hide()
-    ui.inspector:Hide()
-    tool.frame:Show()
-    section:SetParent(tool.scroll)
-    section:ClearAllPoints()
-    section:SetWidth(tool.width)
-    tool.scroll:SetScrollChild(section)
-    section:SetScale(math.min(1, math.max(1, tool.scroll:GetWidth()) / tool.width))
-    section:Show()
-    local delta = target and target.GetTop and section:GetTop() and target:GetTop()
-    tool.scroll:SetVerticalScroll(delta and math.max(0, section:GetTop() - delta - 12) or 0)
-    return Flash(target)
-end
-
-local function FindControl(entry, setting, section)
-    for _, widget in ipairs(entry.searchWidgets or {}) do
-        local spec = widget._msuf2ControlSchema
-        local meta = widget._msuf2SearchMeta or spec and spec.meta
-        local id = widget._msuf2RuntimeControlId or meta and meta.controlId
-        if setting.control and id == setting.control or not setting.control and setting.savedKey and meta and meta.settingKey == setting.savedKey then
-            local parent = widget
-            while section and parent and parent ~= section do parent = parent:GetParent() end
-            if not section or parent then return widget end
-        end
-    end
-end
+-- A tool row opens the tool its spec names (Specs/MSUF_Menu2_Specs_Tools.lua and the specs that declare kind = "tool").
 function Pilot.OpenTool(ui, setting)
     if M.IsConfigCombatLocked() or not ui.body:IsVisible() then return false end
-    local list = M.AuraLists.OpenSetting(ui, setting)
-    if list ~= nil then return list end
-    if setting.page == "gf_priority" and setting.control:find(".group.pins.", 1, true) then
-        return Flash(M.GroupEditor.PriorityTarget(ui, setting.control))
-    end
-    local page, scope = setting.page, ui.scope
-    if setting.control:match("%.scope%.selector$") and ui.selector then
-        for _, button in ipairs(ui.selector.buttons) do
-            if button._msuf2Value == scope then return Flash(button) end
-        end
-        return Flash(ui.selector)
-    end
-    local axis = setting.control:match("%.preview%.selection%.[%w_]+_offset_([xy])$")
-    if axis then
-        local group = page == "gf_layout"
-        local box = group and ui.groupBox or ui.unitBox
-        local handle = group and box and box._handles.portrait
-            or box and MSUF.UFPreviewSelection.FindHandle(box, "dispelSymbol")
-        if not handle then return false end
-        M.PreviewSelectionBar.SelectHandle(box, handle)
-        local bar = box._msuf2SelectionBar
-        return Flash(axis == "x" and bar.editX or bar.editY)
-    end
-    local entry = M.BuildPageEntry(page, "editor")
-    if not entry then return false end
-    if setting.control == "menu2.classpower.class-power-preview.animation.toggle" and entry.resourcePreview then
-        local box = entry.classPowerPreview
-        if not box then return false end
-        local target, body = box.animateButton, entry.resourcePreview
-        ShowTool(ui, body, target)
-        local tool = ui.controlTool
-        tool.resource, tool.resourcePage, tool.resourceWrapper = box, box._msufCPPreviewPageKey, box._msufCPPreviewWrapper
-        tool.resourceHeight, tool.bodyHeight, tool.resourceCompact = box:GetHeight(), body:GetHeight(), box._msuf2CompactPreview
-        box._msufCPPreviewPageKey, box._msufCPPreviewWrapper = M.activeKey, tool.frame
-        local height = math.max(tool.resourceHeight, tool.scroll:GetHeight() - 42)
-        box:SetHeight(height)
-        body:SetHeight(height + 42)
-        box:ApplyCompactPreviewPresentation(false)
-        box:Show()
-        box:Refresh()
-        return Flash(target)
-    end
-    if entry.PrepareEditorColors then entry.PrepareEditorColors(setting) end
-    if setting.prepareKind == "classPowerWorkspace" then M.ClassPowerWorkspace.Select(setting.prepareValue) end
-    local prepare = entry.editorSections and entry.editorSections[setting.section]
-    if prepare then prepare() end
-    local section = entry.sections and entry.sections[setting.section]
-    if not section then return false end
-    M.Widgets.EnsureSectionContent(section)
-    local widget = FindControl(entry, setting, section)
-    if widget and widget._msuf2PrepareExactSearchTarget and setting.prepareKind then
-        widget:_msuf2PrepareExactSearchTarget({ pageKey = page, sectionId = setting.section, controlId = setting.control,
-            prepareKind = setting.prepareKind, prepareValue = setting.prepareValue, settingKey = setting.savedKey })
-    end
-    M.RunEntryRefreshers(entry, { force = true })
-    local field = page == "opt_bars" and "editorBarsScope" or page == "opt_fonts" and "editorFontScope"
-    local owner = ui.groupBox and "gf_" .. scope or scope == "all frames" and "shared" or scope
-    return ShowTool(ui, section, widget, field, owner)
-end
-
-function Pilot.RevealExtension(page, exact)
-    if page ~= "opt_bars" and page ~= "opt_castbar" then return end
-    local id = exact.controlId or ""
-    local sectionId = exact.sectionId or ""
-    if not (sectionId:match("^suite_") or id:lower():find("msufsuite", 1, true)
-        or (exact.settingKey or ""):match("^msufsuite%.")) then return end
-    local extension = page == "opt_bars" and M.SelectedBarsExtension()
-    local ui = Pilot.Open("all frames", page == "opt_bars" and "Health" or "Castbar")
-    local entry = ui and M.BuildPageEntry(page, "editor")
-    if not entry then return false end
-    if entry.BuildBarsExtension then entry.BuildBarsExtension() end
-    local prepare = entry.editorSections and entry.editorSections[sectionId]
-    if prepare then prepare() end
-    local section = entry.sections and entry.sections[sectionId]
-    if not section then return false end
-    M.Widgets.EnsureSectionContent(section)
-    local widget = FindControl(entry, { control = exact.controlId, savedKey = exact.settingKey }, section)
-    if not widget and exact.settingKey then widget = FindControl(entry, { savedKey = exact.settingKey }, section) end
-    if not widget then return false end
-    local matched = ShowTool(ui, section, widget)
-    if extension then
-        M.SelectBarsExtension(extension)
-        ui.controlTool.barsExtension = extension
-        M.RunEntryRefreshers(entry, { force = true })
-    end
-    return matched
+    return M.EditorSpecs.OpenTool(ui, setting)
 end
 
 function Pilot.ToolRow(parent, setting, width, ui)
@@ -258,13 +116,6 @@ function Pilot.Navigate(page)
     if page == "auras3_custom" or page == "auras3_filters" then return OpenAuraWorkspace(page) end
     if page == "opt_bars" then return Pilot.Open("all frames", "Health") end
     if page == "opt_castbar" then return Pilot.Open("all frames", "Castbar") end
-    if page == "opt_fonts" then
-        local _, selected = M.SearchBridge.OpenSearchTarget(page, "Global Font", "Global Font", nil, nil, {
-            standalone = true, sectionId = "fonts_global_font", controlId = "menu2.opt.fonts.global.font.family",
-            settingKey = "general.fontKey", prepareKind = "fontScope", prepareValue = "shared", editorScope = "shared",
-        })
-        return selected
-    end
     if page == "classpower" then return Pilot.Open("player", "Class resource") end
     if page == "gf_layout" or page == "gf_editor" then return M.GroupEditor.Open() end
     if page == "gf_indicators" then return M.GroupEditor.Open(nil, "Status icons") end
@@ -326,11 +177,18 @@ local function RevealCastbarAction(part, control, selector)
     return false
 end
 
+function Pilot.ResultGroupLabel(page, exact)
+    if not (page and exact and page:match("^gf_")) then return end
+    local scope = ResultScope(page, exact)
+    local labels = M.EditorShell.Module("groupframes").spec.scopeLabels
+    return scope and labels[scope] and M.Tr(labels[scope])
+end
+
 local function RevealOpacityColor(scope, kind)
     local ui = Pilot.Open(scope)
     if not ui or not ui:SelectPart("Opacity", true, nil, "basics") then return false end
     ui.inspectorPanel:SetVerticalScroll(0)
-    local heading = kind == "health" and "Health Bar" or "Resource Bar"
+    local heading = kind == "health" and "Health bar" or "Power bar"
     local link = ui.headingActions and ui.headingActions[heading]
     return Flash(link)
 end
@@ -439,7 +297,7 @@ function Pilot.RevealResult(page, exact)
             if not identity and requestedId then
                 for _, alias in ipairs(row.aliases or {}) do if alias == requestedId then identity = true break end end
             end
-            if (identity or not exact.controlId and exact.settingKey) and row.page == page
+            if not row.ownLookCopy and (identity or not exact.controlId and exact.settingKey) and row.page == page
                 and (not requestedKey or requestedKey == row.savedKey or requestedKey == row.companionKey)
                 and (not mod.adapter.IsAvailable or mod.adapter.IsAvailable(row, tab)) then
                 local viewMatch = kind and row.prepareKind == kind and row.prepareValue == viewValue

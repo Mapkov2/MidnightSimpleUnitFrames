@@ -46,4 +46,27 @@ for cycle = 1, 4 do
     assert(control:GetChecked() == db.player.enabled, "entry displayed old profile value")
 end
 assert(mw:Frames() == frames, route .. ": warmed shell entry grew " .. (mw:Frames() - frames) .. " frames")
+if route == "focus" then
+    local config = assert(em.Registry.Get("castbar_player"))
+    local function Rect(left, right, bottom, top)
+        return {
+            GetLeft = function() return left end, GetRight = function() return right end,
+            GetBottom = function() return bottom end, GetTop = function() return top end,
+            GetEffectiveScale = function() return 1 end, IsVisible = function() return true end,
+        }
+    end
+    local cast = Rect(10, 210, 10, 30)
+    cast.timeText, cast.castText = Rect(160, 200, 15, 25), Rect(20, 100, 15, 25)
+    config.getFrame, config.isEnabled = function() return cast end, function() return true end
+    local scale = env.UIParent:GetEffectiveScale()
+    env.GetCursorPosition = function() return 180 * scale, 20 * scale end
+    em.State.IsActive = function() return true end
+    em.Movers.Show()
+    local mover = assert(em.Movers.Get("castbar_player"))
+    mover:GetScript("OnClick")(mover, "RightButton")
+    Settle()
+    assert(M.cache.uf_editor.editorUI.inspectedKey == "Castbar time", "right-clicking the displayed timer did not open its component")
+    assert(core.PublicGlobals.MSUF_EM2_MenuFocusRequest.consumed, "the Options route did not consume the exact component")
+    em.Movers.Hide()
+end
 print(string.format("editmode_menu_entry_smoke %s %s: profile replacement x4; %d frames, 0 growth", flavor, route, frames))

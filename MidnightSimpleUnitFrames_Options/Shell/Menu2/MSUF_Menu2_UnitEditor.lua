@@ -132,8 +132,10 @@ local function Parts(scope)
                         aliases = row.aliases, ownerFlag = row.ownerFlag, scalarReset = row.scalarReset, factoryValue = row.factoryValue,
                         status = status, localizedLabel = label ~= nil,
                         page = row.page, section = row.section, prepareKind = row.prepareKind, prepareValue = row.prepareValue,
-                        group = group.id, label = label or row.label, basics = row.basics, geometry = row.geometry, kind = row.kind, auraType = row.auraType,
+                        group = group.id, label = label or M.UnitEditorRows.SwitchLabel(row), basics = row.basics,
+                        geometry = row.geometry, kind = row.kind, auraType = row.auraType,
                         color = row.kind == "color", layer = group.id == "layer" or row.geometry == "layer", }
+                    setting.plainLabel = not label and setting.label ~= row.label or nil
                     if row.prepareKind then setting.key = row.control .. "\031" .. row.prepareKind .. "\031" .. row.prepareValue end
                     if row.page == "auras3_styling" and not row.prepareKind then
                         local appearance = row.key:match("^auras3%.shared%.appearanceIconShapes%.([%w]+)$")
@@ -152,6 +154,10 @@ local function Parts(scope)
                     M.UnitEditorRows.AddTextSlots(part, setting)
                 end
             end
+        end
+        -- The two live-preview switches of the Dispel cards have no saved key, so the catalog lists none (and none on a client without the core hook).
+        if source.id == "Dispel" and scope ~= "all frames" then
+            for _, setting in ipairs(M.EditorSpecs.DispelPreviewSettings(scope)) do part.settings[#part.settings + 1] = setting end
         end
     end
     if scope == "all frames" then
@@ -185,9 +191,9 @@ local function BuildUnit(parent, ui)
     FitHeader()
     MSUF.UFPreviewZoomPan.SetZoom(box, "fit", "MSUF2_UNIT_EDITOR")
     panel.unitPreviewBox = box
-    function ui.previewSelected(tab, part)
+    function ui.previewSelected(tab, part, handle, source)
         if ui.scope ~= tab then return false end
-        return ui:SelectPart(part, false)
+        return M.EditorPreview.InspectPart(ui, part, handle, source)
     end
     return box
 end
@@ -222,8 +228,7 @@ local function Preview(ui, parent)
     return { frame = host }
 end
 
-local adapter = { Parts = Parts, BuildRow = M.UnitEditorRows.BuildRow, BindPresence = M.UnitEditorRows.BindPresence,
-    PaletteSource = M.UnitEditorRows.ResolveReset }
+local adapter = { Parts = Parts, BuildRow = M.UnitEditorRows.BuildRow, BindPresence = M.UnitEditorRows.BindPresence }
 adapter.ResetPart = M.UnitEditorReset
 local scopeTabs
 function adapter.ScopeTabs()
@@ -239,11 +244,13 @@ function adapter.ScopeTabs()
     end
     return scopeTabs
 end
-function adapter.DefaultPart(scope) return scope == "all frames" and "Castbar" or "Whole frame" end
-local sharedLabels = { Health = "Bar look", Castbar = "Castbar", ["Name and texts"] = "Fonts and shadow", ["GCD bar"] = "Player GCD bar" }
+-- A new player wants their own frame first: Player > Health, not the shared layer or an empty overview.
+function adapter.DefaultPart() return "Health" end
+local sharedLabels = { Health = "Textures", Power = "Power bar", Castbar = "Castbar", ["Name and texts"] = "Fonts and shadow", ["GCD bar"] = "Player GCD bar" }
 local targetLabels = { Health = "Health bar", Power = "Power bar" }
 function adapter.PartLabel(part, scope)
-    return scope == "all frames" and (sharedLabels[part.key] or part.label) or part.key == "Health" and targetLabels.Health or part.label
+    return M.UnitEditorSections.Sentence(scope == "all frames" and (sharedLabels[part.key] or part.label)
+        or part.key == "Health" and targetLabels.Health or part.label)
 end
 local groups = { ["Whole frame"] = "Whole frame", Health = "Bars", ["Frame shape"] = "Bars", Power = "Bars", ["Texture layer"] = "Bars",
     ["Borders and highlights"] = "Bars", ["Absorb and heal prediction"] = "Bars", ["Name and texts"] = "Texts",
@@ -251,9 +258,9 @@ local groups = { ["Whole frame"] = "Whole frame", Health = "Bars", ["Frame shape
     ["Channel ticks"] = "Castbars", ["Timer bars"] = "Castbars", ["GCD bar"] = "Castbars",
     ["Castbar icon"] = "Castbar", ["Castbar text"] = "Castbar", ["Cast target text"] = "Castbar", ["Castbar time"] = "Castbar" }
 local sharedGroups = { "Bars", "Castbars", "Auras", "Texts", "Portrait and icons", "Status" }
-for _, key in ipairs({ "Class resource", "Player power bar", "Extra health bar", "Alt mana bar", "Resource marks" }) do groups[key] = "Class Resources" end
-function adapter.DefaultFolded(group, scope)
-    return scope ~= "all frames" and group ~= "Frame"
+for _, key in ipairs({ "Class resource", "Player power bar", "Extra health bar", "Alt mana bar", "Resource marks" }) do groups[key] = "Class resources" end
+function adapter.DefaultFolded(group)
+    return group == "Auras" or group == "Status icons" or group == "Texture layer"
 end
 function adapter.GroupOrder(scope)
     return scope == "all frames" and sharedGroups or M.UnitEditorSections.Order
@@ -272,6 +279,9 @@ function adapter.HeaderAction(scope, ui)
 end
 local clientExtras, supportedExtras
 function adapter.IsAvailable(setting, scope)
+    if setting.savedKey == "general.kickReadyTimeMarker" or setting.savedKey == "general.kickReadyTimeSegment" then
+        return M.SupportsSearchTarget(setting.page, setting.savedKey)
+    end
     if setting.castbarRestore then
         local _, restore = M.UnitPage.EditorCastbarNotice(scope)
         return restore == true
@@ -281,6 +291,8 @@ function adapter.IsAvailable(setting, scope)
         if clientExtras[setting.savedKey] then return supportedExtras[setting.savedKey] == true end
     end
     if setting.section == "castbar_gcd" then return M.CastbarGCDBarSupported() end
+    -- The page hides the switch on a client without a Cooldown Manager (UnitSections_Layout.lua, UnitAnchor.RefreshFor).
+    if setting.savedKey == "general.anchorToCooldown" then return M.UnitPage.CooldownAnchorSupported() end
     if setting.control == "menu2.opt.castbar.global.interrupt.ready.kick.ready.show.nameplates" then
         return M.CastbarSuiteNameplatesSupported()
     end
@@ -364,6 +376,7 @@ function adapter.OnHide(ui)
     end
 end
 function adapter.Select(ui, part)
+    M.EditorPilot.PartOpened(part)
     if M.AuraLists.Select(ui, part) then return end
     if ui.scope == "all frames" and ui.previewHost and ui.previewHost:IsVisible() then
         ShowPreview(ui)
@@ -375,9 +388,10 @@ function adapter.Select(ui, part)
         local status = part.status or setting and setting.status
         local handle = status and box.statusHandles[MSUF.UFPreview.Model.NormalizeStatusPreviewId(status)]
         if handle and M.PreviewSelectionBar.InspectStatus(box, handle) then return end
-        if not M.EditorPreview.SelectPart(ui.scope, part.key) and box._selectedHandle and box._msuf2SelectionBar.axisSize:IsShown() then
+        if not M.EditorPreview.SelectPart(ui.scope, part.key, setting) and box._selectedHandle and box._msuf2SelectionBar.axisSize:IsShown() then
             M.PreviewSelectionBar.SelectHandle(box, nil)
         end
+        M.ResourceExtrasPreview.PartChanged(ui, part)
         M.PreviewSelectionBar.Refresh(box)
     end
 end
@@ -386,7 +400,7 @@ local inspectorTools = {
     Castbar = { "general", "surface" }, ["Castbar icon"] = { "icon" }, ["Castbar text"] = { "spell" },
     ["Cast target text"] = { "target" }, ["Castbar time"] = { "time" },
 }
-local function WholeFramePalette(ui, scope)
+local function WholeFramePalette(ui, scope, part)
     return { label = "Colors", palette = true, header = true, click = function(button)
         if M.activeKey ~= "uf_editor" or ui.scope ~= scope or ui.inspectedKey ~= "Whole frame" or M.BlockCombatAction() then return end
         local shared = scope == "all frames"
@@ -396,18 +410,8 @@ local function WholeFramePalette(ui, scope)
                 "bar.power_background", "font.global" }, { healthMode = "GLOBAL", scope = "shared" })
         end } }
         if not shared then
-            local page = M.BuildPageEntry("uf_" .. scope, "editor")
-            for _, id in ipairs({ "frame_basics", "transparency" }) do
-                local prepare = page.editorSections and page.editorSections[id]
-                if prepare then prepare() end
-                local section = page.sections[id]
-                if section then
-                    M.Widgets.EnsureSectionContent(section)
-                    local shortcut = id == "frame_basics" and section._msuf2ContextColorShortcut
-                        or section._msuf2EditorAlphaShortcuts and section._msuf2EditorAlphaShortcuts.resource
-                    if shortcut then sources[#sources + 1] = shortcut._msuf2ContextColorOptions end
-                end
-            end
+            local options = M.EditorSpecs.Palette(part)({ unit = scope, ui = ui })
+            sources[2], sources[3] = options.frame, options.resource
         end
         return M.Widgets.OpenEditorPalette(button, "Colors", sources, M.Tr(labels[scope]), "menu:unit-frame-colors")
     end }
@@ -416,15 +420,7 @@ local function ScopedActions(ui, part, scope)
     if part.key == "Health" and scope ~= "all frames" then
         return { { label = "Shared health colors", palette = true, header = true, click = function()
             if M.activeKey ~= "uf_editor" or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
-            local page = M.BuildPageEntry("uf_" .. scope, "editor")
-            local prepare = page and page.editorSections and page.editorSections.frame_basics
-            if prepare then prepare() end
-            local section = page and page.sections.frame_basics
-            if not section then return end
-            M.Widgets.EnsureSectionContent(section)
-            local shortcut = section._msuf2ContextColorShortcut
-            local opts = shortcut and shortcut._msuf2ContextColorOptions
-            if not opts then return end
+            local opts = M.EditorSpecs.Palette(part)({ unit = scope, ui = ui }).frame
             local targets = opts.getTargets()
             local dark = opts.context().healthMode == "dark"
             if dark then M.UnitEditorOverrides.RevealShared(ui, "menu2.opt.colors.advanced.appearance.dark.mode.tone")
@@ -434,21 +430,15 @@ local function ScopedActions(ui, part, scope)
     end
     local tools = inspectorTools[part.key]
     if not tools or scope == "all frames" then return end
-    local page = M.BuildPageEntry("uf_" .. scope, "editor")
-    local key = part.key == "Opacity" and "transparency" or "castbar"
-    local prepare = page and page.editorSections and page.editorSections[key]
-    if prepare then prepare() end
-    local section = page and page.sections and page.sections[key]
-    if not section then return end
-    M.Widgets.EnsureSectionContent(section)
-    local shortcuts, actions = section._msuf2EditorAlphaShortcuts or section._msuf2EditorCastbarShortcuts, {}
+    -- The part's palette spec names its color options (a unit without a castbar has none).
+    local options, actions = M.EditorSpecs.Palette(part)({ unit = scope, ui = ui }), {}
+    if not options then return end
     if part.key == "Castbar" then
         actions[1] = { label = "Castbar Colors", palette = true, header = true, click = function(button)
             if M.activeKey ~= "uf_editor" or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
             local sources = {}
             for _, key in ipairs(tools) do
-                local shortcut = shortcuts and shortcuts[key]
-                if shortcut then sources[#sources + 1] = shortcut._msuf2ContextColorOptions end
+                if options[key] then sources[#sources + 1] = options[key] end
             end
             return M.Widgets.OpenEditorPalette(button, "Castbar Colors", sources, M.Tr(labels[scope]), "menu:unit-castbar-colors")
         end }
@@ -457,10 +447,9 @@ local function ScopedActions(ui, part, scope)
         return actions
     end
     for _, key in ipairs(tools) do
-        local shortcut = shortcuts and shortcuts[key]
-        local opts = shortcut and shortcut._msuf2ContextColorOptions
+        local opts = options[key]
         if opts and (not opts.isRelevant or opts.isRelevant()) then
-            local heading = part.key == "Opacity" and (key == "health" and "Health Bar" or "Resource Bar") or nil
+            local heading = part.key == "Opacity" and (key == "health" and "Health bar" or "Power bar") or nil
             local control = heading and ("menu2.uf_" .. scope .. ".section.transparency.colors." .. key)
             actions[#actions + 1] = { label = opts.title, control = control, palette = true, header = not heading, heading = heading, click = function(button)
                 if M.activeKey ~= "uf_editor" or ui.scope ~= scope or ui.inspectedKey ~= part.key
@@ -487,21 +476,17 @@ function adapter.Actions(part, scope, ui)
         local control = "menu2.uf_" .. scope .. ".unit.status.selected.text_settings"
         actions = { { label = "Status text color", palette = true, header = true, control = control, click = function(button)
             if M.activeKey ~= "uf_editor" or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
-            local page = M.BuildPageEntry("uf_" .. scope, "editor")
-            local section = page and page.sections and page.sections.status_icons
-            if not section then return end
-            M.Widgets.EnsureSectionContent(section)
-            return M.Widgets.OpenTextQuickSettings(button, section.EditorStatusTextOptions(indicator))
+            return M.Widgets.OpenTextQuickSettings(button, M.UnitPage.EditorStatusTextOptions(scope, indicator))
         end } }
     end
     if scope == "all frames" and (part.key == "Castbar" or part.key == "Interrupt and latency" or part.timer) then
         actions = M.GlobalPage.EditorCastbarActions(ui, part.key, part.timer)
     end
-    if scope == "all frames" and part.key == "Whole frame" then actions = { WholeFramePalette(ui, scope) } end
+    if scope == "all frames" and part.key == "Whole frame" then actions = { WholeFramePalette(ui, scope, part) } end
     if scope ~= "all frames" and part.key == "Whole frame" then
         actions = {
             note = M.UnitPage.FrameSizeSummary(M.UnitPage.GetConf(scope)),
-            WholeFramePalette(ui, scope),
+            WholeFramePalette(ui, scope, part),
             { label = "Move on screen", click = function() M.SetMSUFEditModeActive(true, scope) end },
         }
         for _, key in ipairs({ "Health", "Text settings", "Visibility" }) do
@@ -519,6 +504,7 @@ function adapter.Actions(part, scope, ui)
         actions = actions or {}
         actions[#actions + 1] = M.AuraLists.Action(scope, part.key)
     end
+    actions = M.ClassPowerWorkspace.EditorActions(ui, part, actions)
     if M.UnitEditorOverrides then return M.UnitEditorOverrides.Actions(part, scope, ui, actions) end
     return actions
 end

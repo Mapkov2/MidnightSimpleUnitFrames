@@ -283,7 +283,17 @@ local function RegisterTrinketMover()
     })
 end
 
+local function InspectFamily(resolveFrame, count, inspect)
+    return function(x, y)
+        for index = 1, count do
+            local component, slot = inspect(resolveFrame(index), x, y)
+            if component then return component, slot end
+        end
+    end
+end
+
 local function RegisterCastbarMover(unit, label, order)
+    local inspect = EM2.Movers.CastbarElementAt
     Reg.Register({
         key         = "castbar_" .. unit,
         label       = label,
@@ -293,6 +303,9 @@ local function RegisterCastbarMover(unit, label, order)
         canNudge    = true,
         castbarUnit = unit,
         getFrame    = function() return GetCastbarFrame(unit) end,
+        inspectAt   = unit == "boss" and InspectFamily(GetBossCastbarFrame, 5, inspect)
+            or unit == "arena" and InspectFamily(GetArenaCastbarFrame, tonumber(MAX_ARENA_FRAMES) or 3, inspect)
+            or nil,
         getSupplementalMoverBounds = (unit == "boss" and GetBossCastbarSupplementalMoverBounds)
             or (unit == "arena" and GetArenaCastbarSupplementalMoverBounds)
             or nil,
@@ -340,6 +353,7 @@ local function RegisterAll()
         canNudge  = true,
         getFrame  = function() return GetBossUF(1) end,
         getSupplementalMoverBounds = GetBossSupplementalMoverBounds,
+        inspectAt = InspectFamily(GetBossUF, 5, EM2.Movers.UnitElementAt),
         getConf   = function() return GetConf("boss") end,
         isEnabled = BossEnabled(1),
     })
@@ -356,6 +370,7 @@ local function RegisterAll()
         canNudge  = true,
         getFrame  = function() return GetArenaUF(1) end,
         getSupplementalMoverBounds = GetArenaSupplementalMoverBounds,
+        inspectAt = InspectFamily(GetArenaUF, tonumber(MAX_ARENA_FRAMES) or 3, EM2.Movers.UnitElementAt),
         getConf   = function() return GetConf("arena") end,
         isEnabled = ArenaEnabled(1),
     })

@@ -1284,10 +1284,14 @@ local NATIVE_CAST_DETAIL_SELECTOR = NativeColorId("castbar.text_color.unit")
 local function NativeSelectorValue(controlId, missing)
     return assert(M.RuntimeControlCatalog.Get(controlId), missing).widget._msuf2CommandAction.get()
 end
+-- The undo state of one castbar's text color (suffix SpellName, Time or TargetName), for the page swatch and the editor row.
+function CP.CastDetailState(unit, suffix)
+    local key = assert(CAST_DETAIL_PREFIX[unit], "native cast detail family missing") .. suffix .. "Color"
+    return ContextStoredState(G, { key .. "R", key .. "G", key .. "B" }, ApplyCastbarColors)
+end
 local function CaptureNativeCastDetailState(suffix)
     local unit = NativeSelectorValue(NATIVE_CAST_DETAIL_SELECTOR, "native cast detail selector missing")
-    local key = assert(CAST_DETAIL_PREFIX[unit], "native cast detail family missing") .. suffix .. "Color"
-    local provider = ContextStoredState(G, { key .. "R", key .. "G", key .. "B" }, ApplyCastbarColors)
+    local provider = CP.CastDetailState(unit, suffix)
     return { provider.restoreState, provider.captureState() }
 end
 local function CaptureNativeClassPowerState(slot)

@@ -145,7 +145,9 @@ return function(world, w)
     for _, row in ipairs(part.settings) do
         if row.color then
             assert(unit:Reveal("player", part.key, row))
-            assert(unit.inspectorMode == "all" and unit.currentRows.openDetails.Colors and unit.currentRows.disclosures.Colors:IsVisible())
+            -- R3 U6: a part of 20 rows or fewer lists every group open; a folded Colors group still has to open for the reveal.
+            local disclosure = unit.currentRows.disclosures and unit.currentRows.disclosures.Colors
+            assert(unit.inspectorMode == "all" and (not disclosure or unit.currentRows.openDetails.Colors and disclosure:IsVisible()))
             assert(unit.unitEditorWidgets[row.key]:IsVisible() and Header(unit))
             return
         end

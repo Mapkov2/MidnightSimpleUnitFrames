@@ -210,35 +210,12 @@ end
 --- Chrome hook: keeps the status-strip Back/Forward buttons in sync with the
 --- page history stacks. Cold path -- runs only on page navigation, and stays a
 --- no-op until BuildWindowChrome has created the buttons.
-function M.SetPageHistoryTourCue(enabled)
-    local back, forward = M.pageHistoryBackButton, M.pageHistoryForwardButton
-    if not (back and forward
-        and type(back._msuf2SetTourCue) == "function"
-        and type(forward._msuf2SetTourCue) == "function")
-    then
-        return false
-    end
-    M._pageHistoryTourCuePage = enabled == true and M.activeKey or nil
-    local shown = M._pageHistoryTourCuePage ~= nil
-    back._msuf2SetTourCue(shown)
-    forward._msuf2SetTourCue(shown)
-    return shown
-end
 function M.RefreshPageHistoryNav()
     local back, forward = M.pageHistoryBackButton, M.pageHistoryForwardButton
     if not (back and forward) then return end
     local backStack, forwardStack = EnsurePageHistoryStacks()
     if back.SetEnabled then back:SetEnabled(#backStack > 0) end
     if forward.SetEnabled then forward:SetEnabled(#forwardStack > 0) end
-    local cuePage = M._pageHistoryTourCuePage
-    local showTourCue = cuePage ~= nil and M.activeKey == cuePage
-    if cuePage ~= nil and not showTourCue then M._pageHistoryTourCuePage = nil end
-    if type(back._msuf2SetTourCue) == "function" then
-        back._msuf2SetTourCue(showTourCue)
-    end
-    if type(forward._msuf2SetTourCue) == "function" then
-        forward._msuf2SetTourCue(showTourCue)
-    end
 end
 local pageScrollRestoreSerial = 0
 local function RestorePageScroll(key, offset, serial)

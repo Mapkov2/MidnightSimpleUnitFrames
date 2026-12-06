@@ -4,9 +4,8 @@ local M = MSUF.MSUF2
 M.UnitSectionFactories = M.UnitSectionFactories or {}
 
 M.UnitSectionFactories.Page = function(
-    MSUF, M, FILE, PixelLayoutRegion, Core, C_Timer, W, T, ControlGates, UP, floor, max, UNIT_PAGES, UF_COPY_CATEGORIES,
-    DefaultCopyTarget, UnitTopLabel, UnitTopLabelKey, UnitTopPillWidth, NewCopyScopeDefaults, ConfirmCopyToAll, CopyUnitSettings,
-    ReadBool, RegisterControl, Schema, RequestUnitRuntimeApply, UnitSectionShared
+    M, W, UP, UF_COPY_CATEGORIES, DefaultCopyTarget, UnitTopLabel, UnitTopLabelKey, NewCopyScopeDefaults,
+    ConfirmCopyToAll, CopyUnitSettings, ReadBool, Schema, UnitSectionShared
 )
 
 local UF_COPY_TARGET_ORDER = { "player", "target", "targettarget", "focustarget", "focus", "boss", "arena", "pet", "pettarget", "all" }
@@ -24,20 +23,6 @@ end
 local UF_COPY_TARGET_WIDTHS = { player = 48, target = 50, targettarget = 38, focustarget = 34, focus = 48, boss = 46, arena = 50, pet = 38,
     pettarget = 40, all = 38 }
 local UF_COPY_TARGET_SHORT_LABELS = { targettarget = "ToT", focustarget = "FT", pettarget = "PT", boss = "Boss", arena = "Arena", all = "All" }
-local UNIT_TAB_ORDER = { "player", "target", "boss", "arena", "focus", "pet", "pettarget", "targettarget", "focustarget" }
-local UNIT_PAGE_FOR_UNIT = {}
-for pageKey, pageInfo in pairs(UNIT_PAGES or {}) do
-    if pageInfo and pageInfo.unit then UNIT_PAGE_FOR_UNIT[pageInfo.unit] = pageKey end
-end
-local function ForEachPageControl(parent, callback)
-    if not (parent and parent.GetChildren and type(callback) == "function") then return end
-    local children = { parent:GetChildren() }
-    for i = 1, #children do
-        local child = children[i]
-        if child and child._msuf2ControlKind and not child._msuf2UnitFrameGateAlwaysEnabled then callback(child) end
-        ForEachPageControl(child, callback)
-    end
-end
 local function UnitFrameEnabled(unit)
     return ReadBool(unit, "enabled", true)
         and (unit ~= "focustarget" or ReadBool("focus", "enabled", true))
@@ -50,29 +35,6 @@ function UP.FrameDisabledReason(unit)
     end
     return M.Format("%s frame is disabled and will not appear.", UnitTopLabel(unit))
         .. "\n" .. M.Format("Turn on \"%s\" to change this.", M.Tr("Enable"))
-end
-local function ApplyUnitFrameEnabledGate(ctx, unit)
-    local wrapper = ctx and ctx.wrapper
-    if not wrapper then return end
-    local enabled = UnitFrameEnabled(unit)
-    local gateKey = "unitFrameEnabled:" .. tostring(unit)
-    local gateReasons = W._msuf2GateReasons
-    if W.SetGateDisabledReason and not (gateReasons and gateReasons[gateKey]) then
-        W.SetGateDisabledReason(gateKey, function() return UP.FrameDisabledReason(unit) end)
-    end
-    if ControlGates.ApplySections then
-        ControlGates.ApplySections(ctx, gateKey, enabled, {
-            alwaysEnabledFlag = "_msuf2UnitFrameGateAlwaysEnabled",
-            exclusivePrefix = "unitFrameEnabled:",
-        })
-        return
-    end
-    if wrapper._msuf2UnitFrameGateKey == gateKey and wrapper._msuf2UnitFrameGateEnabled == enabled then return end
-    wrapper._msuf2UnitFrameGateKey = gateKey
-    wrapper._msuf2UnitFrameGateEnabled = enabled
-    ForEachPageControl(wrapper, function(control)
-        W.SetControlGateEnabled(control, gateKey, enabled)
-    end)
 end
 local function SectionNumber(value, fallback)
     return tostring(math.floor((tonumber(value) or fallback or 0) + 0.5))
@@ -181,5 +143,5 @@ function UnitCopy.MakePopup(ctx, copy, unit)
     })
 end
 UP.MakeCopyPopup = UnitCopy.MakePopup
-return ApplyUnitFrameEnabledGate, UNIT_TAB_ORDER, UNIT_PAGE_FOR_UNIT, UnitFrameEnabled, SectionNumber
+return SectionNumber
 end

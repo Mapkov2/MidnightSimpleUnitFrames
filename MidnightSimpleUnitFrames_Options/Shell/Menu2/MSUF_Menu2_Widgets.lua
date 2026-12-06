@@ -525,34 +525,6 @@ function W.ControlCardBackdrop(parent, x, y, width, height, bg, border)
     if card.SetHitRectInsets then card:SetHitRectInsets(0, 0, 0, 0) end
     return card
 end
--- Screenshot preview used by the onboarding tours. The art is plain, so the
--- well only has to letterbox it at `spec.aspect` (2:1 by default) into the
--- width the caller has left, and match the rim of the card it sits in.
--- Returns the well plus the height it consumed so callers can size the card.
-function W.PreviewImage(parent, spec, x, y, width)
-    if not (parent and type(spec) == "table" and type(spec.texture) == "string" and spec.texture ~= "") then
-        return nil, 0
-    end
-    local frameWidth = max(80, floor((tonumber(width) or 200) + 0.5))
-    local aspect = tonumber(spec.aspect) or 2
-    if aspect <= 0 then aspect = 2 end
-    local frameHeight = max(40, floor(frameWidth / aspect + 0.5))
-    local well = T.Panel(parent, nil, T.colors.coreShadow or T.colors.bg, T.colors.pillEdge or T.colors.borderSoft)
-    well:SetPoint("TOPLEFT", parent, "TOPLEFT", floor((tonumber(x) or 0) + 0.5), floor((tonumber(y) or 0) + 0.5))
-    well:SetSize(frameWidth, frameHeight)
-    T.ApplySurface(well, "card")
-    if well.EnableMouse then well:EnableMouse(false) end
-    local image = PixelLayoutRegion(well:CreateTexture(nil, "ARTWORK", nil, 2))
-    image:SetPoint("TOPLEFT", well, "TOPLEFT", 3, -3)
-    image:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -3, 3)
-    image:SetTexture(spec.texture)
-    local coords = spec.texCoord
-    if type(coords) == "table" and #coords >= 4 then
-        image:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
-    end
-    well.image = image
-    return well, frameHeight
-end
 -- W.Color and W.ParseHexColor: MSUF_Menu2_ColorPicker.lua, loaded next.
 
 local function SetTileVisual(btn, active, hover)
@@ -647,28 +619,4 @@ function W.PickerInput(parent, width, numeric)
     -- Numeric channel values use the checkbox "control" role; hex stays as is.
     if numeric and T.ApplyMenuFont then T.ApplyMenuFont(edit, 0, "control") end
     return edit
-end
-
-function W.PaintNavigationTexture(icon, theme, key)
-    local grid = theme.navIconGrid and theme.navIconGrid[key]
-    if grid and theme.media and theme.media.navIcons then
-        icon:SetTexture(theme.media.navIcons)
-        icon:SetTexCoord(grid[1] / 8, (grid[1] + 1) / 8, grid[2] / 8, (grid[2] + 1) / 8)
-    elseif theme.media and theme.media.logo then
-        icon:SetTexture(theme.media.logo)
-        icon:SetTexCoord(0.075, 0.925, 0.075, 0.925)
-    end
-end
-
-function W.OnboardingScene(parent, theme, x, top, width, washHeight)
-    local scene = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
-    scene:SetPoint("TOPLEFT", parent, "TOPLEFT", x, top)
-    scene:SetWidth(width)
-    local wash = PixelLayoutRegion(scene:CreateTexture(nil, "BACKGROUND", nil, 0))
-    wash:SetPoint("TOPLEFT", scene, "TOPLEFT", 0, 0)
-    wash:SetPoint("TOPRIGHT", scene, "TOPRIGHT", 0, 0)
-    wash:SetHeight(washHeight)
-    wash:SetTexture((theme.media and theme.media.gradV) or "Interface\\Buttons\\WHITE8X8")
-    wash:SetVertexColor(theme.colors.coreBlue[1], theme.colors.coreBlue[2], theme.colors.coreBlue[3], 0.055)
-    return scene
 end

@@ -97,10 +97,7 @@ function Aura.AppearanceActions(ui, part)
     if not setting then return end
     local function Open(button)
         if ui.scope ~= "all frames" or M.activeKey ~= "uf_editor" or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
-        local _, _, entry = M.UnitEditorRows.ResolveReset(setting, "all frames")
-        local section = entry and entry.sections and entry.sections[setting.section]
-        local shortcut = section and section._msuf2ContextColorShortcut
-        if shortcut then return M.Widgets.OpenContextColors(button, shortcut._msuf2ContextColorOptions) end
+        return M.Widgets.OpenContextColors(button, M.AurasParts.IconStyleColorOptions(part.appearanceKind))
     end
     return { { label = "Icon Border & Shadow Colors", palette = true, header = true, click = Open } }
 end
@@ -155,6 +152,11 @@ end
 
 function Aura.IsAvailable(setting)
     if setting.prepareKind ~= "unitAuraWorkspace" then return true end
+    -- Defensive Buffs (player container 4) has no duration ceiling: the model clears it on every read
+    -- (EnforcePlayerDefensiveContainer), so the slider could never keep a value.
+    if setting.page == "uf_player" and setting.prepareValue == "custom4_filters" and setting.control:find("%.max%-duration$") then
+        return false
+    end
     local auraType = CustomType(setting)
     if setting.auraType then return auraType == setting.auraType end
     local field = auraType and setting.control:match("%.custom%-container%.filters%.([^%.]+)$")
@@ -162,22 +164,28 @@ function Aura.IsAvailable(setting)
 end
 
 local preparedFilters = setmetatable({}, { __mode = "k" })
+-- The aura model keeps the boss and arena rules in the record of the first frame.
+local STORED_UNIT = { boss = "boss1", arena = "arena1" }
 function Aura.PrepareFilterHistory(setting)
     if setting.prepareKind ~= "unitAuraWorkspace" then return end
     local lane = setting.prepareValue:match("^(%a+)_filters$")
     local unit = setting.page:match("^uf_(.+)$")
     if (lane ~= "buff" and lane ~= "debuff") or not unit then return end
+    local stored = STORED_UNIT[unit] or unit
     return function()
         local perUnit = MSUF_DB.auras3.perUnit
-        local owner = perUnit and perUnit[unit]
+        local owner = perUnit and perUnit[stored]
         local ready = owner and preparedFilters[owner]
         if ready and ready[lane] and ready.filters == owner.filters and ready.blacklist == owner.blacklist then return end
-        MSUF.History.MaterializeHistoryDefaults({ "auras3", "perUnit", unit }, function()
+        MSUF.History.MaterializeHistoryDefaults({ "auras3", "perUnit", stored }, function()
             local model = M.AurasParts.Model
             model.LaneFiltersEnabled(unit, lane)
             model.ReadBlacklistHidePermanent(unit, lane)
         end)
-        owner = MSUF_DB.auras3.perUnit[unit]
+        perUnit = MSUF_DB.auras3.perUnit
+        owner = perUnit and perUnit[stored]
+        -- A client whose model keeps no record for this unit (pet on Classic) has no defaults to settle.
+        if not owner then return end
         if not ready or ready.filters ~= owner.filters or ready.blacklist ~= owner.blacklist then
             ready = { filters = owner.filters, blacklist = owner.blacklist }
             preparedFilters[owner] = ready
@@ -223,7 +231,10 @@ local function View(setting)
     end
 end
 
-function Aura.Invoker(setting)
+-- mode "read" or "write" fixes what every call does (an editor spec knows which it is); without a mode a call
+-- is a write when it runs the setter or action found on the native control. (The second argument is the editor
+-- scope that ResolveReset passes; the view does not use it.)
+function Aura.Invoker(setting, _, mode)
     local view = View(setting)
     if not view then
         if setting.page ~= "auras3_styling" and setting.page ~= "opt_colors" then return end
@@ -234,6 +245,7 @@ function Aura.Invoker(setting)
     return function(fn, ...)
         local prior, priorProfile = M.editorAuraView, model.editorReadProfile
         local writing = fn == view.setter or fn == view.action
+        if mode then writing = mode == "write" end
         M.editorAuraView = view
         model.editorReadProfile = not writing and ReadProfile() or nil
         local a, b, c, d
@@ -257,59 +269,5 @@ function Aura.Invoker(setting)
             if writing then snapshot = nil end
         end
         if MSUF.RunLabeledStep("editor native aura control", Run, Restore, ...) then return a, b, c, d end
-    end
-end
-
-local function BuildSources(entry, nativeView)
-    if nativeView.editorAuraSources then return nativeView.editorAuraSources end
-    local sources = {}
-    for _, widget in ipairs(entry.searchWidgets) do
-        local id = widget._msuf2RuntimeControlId
-        local schema = widget._msuf2ControlSchema
-        if id and (M.EditorRows.CanBuild(widget) or schema and schema.action) then sources[id] = widget end
-    end
-    nativeView.editorAuraSources = sources
-    return sources
-end
-
-function Aura.Source(setting)
-    local view = M.editorAuraView
-    if not view or not Aura.IsAvailable(setting) then return end
-    local entry = M.BuildPageEntry(setting.page, "editor")
-    if not entry then return end
-    if entry.RefreshEditorUnitGate then entry.RefreshEditorUnitGate() end
-    local widget
-    local auraType = CustomType(setting)
-    if view.unit then
-        if entry.BuildEditorAuraArea and not (entry.pageAreas and entry.pageAreas.auras) then entry.BuildEditorAuraArea() end
-        local key = view.tab .. ":" .. view.tool
-        local area = entry.pageAreas and entry.pageAreas.auras
-        local cached = area and area.views[auraType and key .. ":" .. auraType or key]
-        if cached and cached.editorAuraSources then widget = cached.editorAuraSources[setting.control]
-        else
-            M.WithEditorAuraArea(entry, key, auraType, function(nativeView)
-                widget = BuildSources(entry, nativeView)[setting.control]
-            end)
-        end
-    else
-        local section = entry.sections and entry.sections[setting.section]
-        if section then M.Widgets.EnsureSectionContent(section) end
-        if section then widget = BuildSources(entry, section)[setting.control] end
-        if not widget then
-            local record = M.RuntimeControlCatalog.Get(setting.control)
-            widget = record and record.pageKey == setting.page and record.widget
-        end
-    end
-    local schema = widget and widget._msuf2ControlSchema
-    local reset = setting.kind == "button" and setting.control:match("%.setup%.reset$") and schema and schema.action
-    if not reset and (not M.EditorRows.CanBuild(widget) or not widget._msuf2CommandAction) then return end
-    local contracts = widget._msuf2ExactTargetContracts
-    local views = contracts and contracts[setting.prepareKind]
-    if views and not views[setting.prepareValue] then return end
-    view.setter = widget._msuf2CommandAction and widget._msuf2CommandAction.set
-    view.action = schema and schema.action
-    local db = MSUF_DB
-    return widget, entry, function()
-        return db == MSUF_DB and not entry._msuf2Invalidated and auraType == CustomType(setting)
     end
 end

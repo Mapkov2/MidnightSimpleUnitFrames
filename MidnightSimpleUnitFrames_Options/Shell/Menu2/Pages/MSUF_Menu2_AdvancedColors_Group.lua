@@ -139,7 +139,8 @@ end
 -- Rows keep the first-present/all-three group policy. The shared typed binders
 -- still own input, history, combat refusal and metadata; color completion stays
 -- with the canonical Colors owner instead of duplicating its reset/layout path.
-local GroupRows = { bind = function(ctx, control, row, kind)
+-- The declaration of one group row and its reader; the editor binds the same one for a row it serves from its own spec.
+local function GroupRowSpec(row, kind)
     local key, default = row[2], row[3]
     local function get()
         if row.inheritGradient then return GroupGradientRGB(key, default[1], default[2], default[3]) end
@@ -169,6 +170,11 @@ local GroupRows = { bind = function(ctx, control, row, kind)
         meta.label = row.label
         spec.range, spec.defaultSource = { 0, 1, 0.05 }, function() return default end
     end
+    return spec, get
+end
+local GroupRows = { bind = function(ctx, control, row, kind)
+    local spec, get = GroupRowSpec(row, kind)
+    local default = row[3]
     Schema.Bind(ctx, control, spec)
     local p, parent = row.position, control:GetParent()
     if kind == "color" then CP.FinishColorRow(ctx, control, parent, p[1], p[2], p[3], p[4], default)
@@ -177,9 +183,8 @@ local GroupRows = { bind = function(ctx, control, row, kind)
         M.BindSliderLiveLabel(ctx, control, get, function(value) return PercentLabel(row.label, value) end, true)
     end
 end }
-local function BuildGroupGradientColors(ctx, health, width)
+local function GroupGradientRows(width)
     local columnWidth = max(92, floor((width - 24) / 3))
-    M.Widgets.LabelAt(health, "Health gradient stops", 12, -104, width - 24, "GameFontNormalSmall", M.Theme.colors.muted)
     local rows = {}
     for i, row in ipairs({
         { "Low", "healthGradientLow", 1, 0, 0 },
@@ -190,7 +195,7 @@ local function BuildGroupGradientColors(ctx, health, width)
             position = { 12 + (i - 1) * columnWidth, -140, min(58, columnWidth - 46), 34 },
             reason = "MSUF2_GROUP_GRADIENT" }
     end
-    Schema.Build(ctx, health, rows, GroupRows)
+    return rows
 end
 local function CurrentGlobalBarColor()
     local getCache = Opt.MSUF_UFCore_GetSettingsCache
@@ -224,6 +229,76 @@ local function SetGroupHealthBarRGB(r, g, b)
     local key = HEALTH_BAR_COLOR_KEYS[GroupBarMode()]
     if key then SetGroupRGB(key[1], r, g, b, "MSUF2_GROUP_HEALTH_COLOR", "visual") end
 end
+-- The gates of the health bar color and of the dead / offline tint rows.
+local function GroupHealthColorEditable()
+    local current = GroupBarMode()
+    return current == "dark" or current == "unified" or current == "CUSTOM"
+end
+local function GroupDeadBgOn() return GroupBool("deadBgEnabled", false) end
+-- The rows of the group color cards, by card; the editor's own specs bind the same rows (cardW only sizes the page's controls).
+-- refreshState follows the dead / offline switch for the page's gate refresh, which the editor repaints itself.
+local function GroupColorRows(ctx, cardW, refreshState)
+    return {
+        healerMana = {
+            { "color", "healerManaText", { 1, 1, 1 }, { "Text color" }, position = { 12, -10 },
+                reason = "MSUF2_GROUP_HEALER_MANA_TEXT", mode = "rebuild",
+                meta = Meta("group_frame.healer_mana.text_color", nil, { settingKey = "gf_party.healerManaTextR", searchSettingKeys = {
+                    "gf_party.healerManaTextR", "gf_party.healerManaTextG", "gf_party.healerManaTextB",
+                    "gf_raid.healerManaTextR", "gf_raid.healerManaTextG", "gf_raid.healerManaTextB",
+                    "gf_mythicraid.healerManaTextR", "gf_mythicraid.healerManaTextG", "gf_mythicraid.healerManaTextB",
+                } }) },
+        },
+        health = {
+            { "dropdown", "gfBarMode", "GLOBAL", { "Bar Color Mode", GROUP_BAR_MODES, min(360, cardW - 32) },
+                position = { 12, -10 }, path = "group_frame.health.mode", get = GroupBarMode,
+                    customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
+                companionWrites = Schema.GroupKeys("healthColorMode").keys,
+                set = function(value)
+                    value = value or "GLOBAL"
+                    SetGroupValue("gfBarMode", value ~= "GLOBAL" and value or nil, "MSUF2_GROUP_HEALTH_MODE", "visual")
+                    if value == "CLASS" or value == "GRADIENT" then
+                        SetGroupValue("healthColorMode", value, "MSUF2_GROUP_HEALTH_MODE", "visual")
+                    end
+                    if M.RequestRefresh then M.RequestRefresh(ctx, "group-colors-mode") end
+                end },
+            { "color", "health", nil, { "Health bar color" }, position = { 12, -64 }, path = "group_frame.health.color",
+                get = GroupHealthBarRGB, customSetReason = "Writes group color channels and the selected scope override together.",
+                set = SetGroupHealthBarRGB },
+        },
+        gradient = GroupGradientRows(cardW),
+        background = {
+            { "dropdown", "barBgFillMode", "GLOBAL", { "Background Fill",
+                ValueTextPairs "GLOBAL=Follow Global Style|full=Full bar|missing=Missing health only", min(360, cardW - 32) },
+                position = { 12, -10 }, path = "group_frame.background.fill_mode", inheritGlobal = true },
+            { "dropdown", "barBgColorMode", "GLOBAL", { "Background Color",
+                ValueTextPairs "GLOBAL=Follow Global Style|custom=Custom tint|match_health=Match health bar|class=Class color|health_gradient=Health gradient",
+                min(360, cardW - 32) }, position = { 12, -64 }, path = "group_frame.background.color_mode", inheritGlobal = true },
+            { "color", "bg", { 0.10, 0.10, 0.10 }, { "Background Color" }, position = { 12, -118 } },
+            { "dropdown", "healthColorMode", "CLASS", { "Health color fallback", GROUP_HEALTH_MODES, min(360, cardW - 32) },
+                position = { 12, -164 }, path = "group_frame.health.fallback_mode", reason = "MSUF2_GROUP_HEALTH_FALLBACK" },
+        },
+        state = {
+            { "switch", "deadBgEnabled", false, { "Dead / Offline Background", 12, -10, min(320, cardW - 32) },
+                path = "group_frame.state.dead_offline.enabled", reason = "MSUF2_GROUP_DEAD_BG", after = refreshState },
+            { "color", "deadBg", { 0.60, 0.05, 0.05 }, { "Background color" }, position = { 12, -48 } },
+            { "slider", "deadBgA", 0.90, { "", 0, 1, 0.05, max(220, cardW - 58) }, position = { 12, -86 },
+                label = "Dead/offline opacity", path = "group_frame.alpha.deadBgA" },
+            { "flowToggle", "deadBgOffline", true, { "Also tint offline members" }, position = { 12, -132 },
+                path = "group_frame.state.dead_offline.include_offline", reason = "MSUF2_GROUP_DEAD_BG_OFFLINE" },
+            { "color", "debuffStripeColor", { 0.80, 0.20, 0.20 }, { "Debuff stripe color" }, position = { 12, -166 } },
+            { "slider", "debuffStripeAlpha", 0.60, { "", 0, 1, 0.05, max(220, cardW - 58) }, position = { 12, -202 },
+                label = "Debuff stripe opacity", path = "group_frame.alpha.debuffStripeAlpha" },
+        },
+        highlights = {
+            { "color", "target", { 1, 1, 1 }, { "Target Highlight Color" }, position = { 12, -10 } },
+            { "color", "hlFocusColor", { 0.50, 0.50, 1.00 }, { "Focus Highlight Color" }, position = { 12, -48 } },
+            { "color", "groupBorder", { 0.38, 0.68, 1.00 }, { "Group Border Color" }, position = { 12, -86 } },
+            { "slider", "groupBorderA", 0.95, { "", 0, 1, 0.05, max(220, cardW - 58) }, position = { 12, -128 },
+                label = "Group border opacity", path = "group_frame.alpha.groupBorderA" },
+            { "color", "ciAggroColor", { 1.00, 0.55, 0.00 }, { "Corner aggro color" }, position = { 12, -174 } },
+        },
+    }
+end
 local function BuildGroupFrameColors(ctx, b)
     local pageW = b.width or ctx.width or 720
     local cardW = max(320, pageW - 32)
@@ -232,74 +307,19 @@ local function BuildGroupFrameColors(ctx, b)
     local state = Schema.Section(b:CollapsibleSection("colors_group_frames_state", "State Tints", 242, false), "colors")
     local highlights = Schema.Section(b:CollapsibleSection("colors_group_frames_highlights", "Group Highlights", 220, false), "colors")
     local healerMana = Schema.Section(b:CollapsibleSection("colors_group_frames_healer_mana", "Healer mana bars", 80, false), "colors")
-    Schema.Build(ctx, healerMana, {
-        { "color", "healerManaText", { 1, 1, 1 }, { "Text color" }, position = { 12, -10 },
-            reason = "MSUF2_GROUP_HEALER_MANA_TEXT", mode = "rebuild",
-            meta = Meta("group_frame.healer_mana.text_color", nil, { settingKey = "gf_party.healerManaTextR", searchSettingKeys = {
-                "gf_party.healerManaTextR", "gf_party.healerManaTextG", "gf_party.healerManaTextB",
-                "gf_raid.healerManaTextR", "gf_raid.healerManaTextG", "gf_raid.healerManaTextB",
-                "gf_mythicraid.healerManaTextR", "gf_mythicraid.healerManaTextG", "gf_mythicraid.healerManaTextB",
-            } }) },
-    }, GroupRows)
-    local controls = Schema.Build(ctx, health, {
-        { "dropdown", "gfBarMode", "GLOBAL", { "Bar Color Mode", GROUP_BAR_MODES, min(360, cardW - 32) },
-            position = { 12, -10 }, path = "group_frame.health.mode", get = GroupBarMode,
-                customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
-            companionWrites = Schema.GroupKeys("healthColorMode").keys,
-            set = function(value)
-                value = value or "GLOBAL"
-                SetGroupValue("gfBarMode", value ~= "GLOBAL" and value or nil, "MSUF2_GROUP_HEALTH_MODE", "visual")
-                if value == "CLASS" or value == "GRADIENT" then
-                    SetGroupValue("healthColorMode", value, "MSUF2_GROUP_HEALTH_MODE", "visual")
-                end
-                if M.RequestRefresh then M.RequestRefresh(ctx, "group-colors-mode") end
-            end },
-        { "color", "health", nil, { "Health bar color" }, position = { 12, -64 }, path = "group_frame.health.color",
-            get = GroupHealthBarRGB, customSetReason = "Writes group color channels and the selected scope override together.", set = SetGroupHealthBarRGB },
-    }, GroupRows)
-    BuildGroupGradientColors(ctx, health, cardW)
-    Schema.Build(ctx, background, {
-        { "dropdown", "barBgFillMode", "GLOBAL", { "Background Fill",
-            ValueTextPairs "GLOBAL=Follow Global Style|full=Full bar|missing=Missing health only", min(360, cardW - 32) },
-            position = { 12, -10 }, path = "group_frame.background.fill_mode", inheritGlobal = true },
-        { "dropdown", "barBgColorMode", "GLOBAL", { "Background Color",
-            ValueTextPairs "GLOBAL=Follow Global Style|custom=Custom tint|match_health=Match health bar|class=Class color|health_gradient=Health gradient",
-            min(360, cardW - 32) }, position = { 12, -64 }, path = "group_frame.background.color_mode", inheritGlobal = true },
-        { "color", "bg", { 0.10, 0.10, 0.10 }, { "Background Color" }, position = { 12, -118 } },
-        { "dropdown", "healthColorMode", "CLASS", { "Health color fallback", GROUP_HEALTH_MODES, min(360, cardW - 32) },
-            position = { 12, -164 }, path = "group_frame.health.fallback_mode", reason = "MSUF2_GROUP_HEALTH_FALLBACK" },
-    }, GroupRows)
     local RefreshStateTintControls = M.RefreshProxy()
-    Schema.Build(ctx, state, {
-        { "switch", "deadBgEnabled", false, { "Dead / Offline Background", 12, -10, min(320, cardW - 32) },
-            path = "group_frame.state.dead_offline.enabled", reason = "MSUF2_GROUP_DEAD_BG", after = RefreshStateTintControls },
-        { "color", "deadBg", { 0.60, 0.05, 0.05 }, { "Background color" }, position = { 12, -48 } },
-        { "slider", "deadBgA", 0.90, { "", 0, 1, 0.05, max(220, cardW - 58) }, position = { 12, -86 },
-            label = "Dead/offline opacity", path = "group_frame.alpha.deadBgA" },
-        { "flowToggle", "deadBgOffline", true, { "Also tint offline members" }, position = { 12, -132 },
-            path = "group_frame.state.dead_offline.include_offline", reason = "MSUF2_GROUP_DEAD_BG_OFFLINE" },
-        { "color", "debuffStripeColor", { 0.80, 0.20, 0.20 }, { "Debuff stripe color" }, position = { 12, -166 } },
-        { "slider", "debuffStripeAlpha", 0.60, { "", 0, 1, 0.05, max(220, cardW - 58) }, position = { 12, -202 },
-            label = "Debuff stripe opacity", path = "group_frame.alpha.debuffStripeAlpha" },
-    }, GroupRows, controls)
-    Schema.Build(ctx, highlights, {
-        { "color", "target", { 1, 1, 1 }, { "Target Highlight Color" }, position = { 12, -10 } },
-        { "color", "hlFocusColor", { 0.50, 0.50, 1.00 }, { "Focus Highlight Color" }, position = { 12, -48 } },
-        { "color", "groupBorder", { 0.38, 0.68, 1.00 }, { "Group Border Color" }, position = { 12, -86 } },
-        { "slider", "groupBorderA", 0.95, { "", 0, 1, 0.05, max(220, cardW - 58) }, position = { 12, -128 },
-            label = "Group border opacity", path = "group_frame.alpha.groupBorderA" },
-        { "color", "ciAggroColor", { 1.00, 0.55, 0.00 }, { "Corner aggro color" }, position = { 12, -174 } },
-    }, GroupRows)
-    RefreshStateTintControls = RefreshStateTintControls(M.BindGateGroup(ctx, nil, {
-        { controls = controls.health, on = function()
-            local current = GroupBarMode()
-            return current == "dark" or current == "unified" or current == "CUSTOM"
-        end },
-        { controls = { controls.deadBg, controls.deadBgA, controls.deadBgOffline }, on = function() return GroupBool("deadBgEnabled", false) end },
+    local rows = GroupColorRows(ctx, cardW, RefreshStateTintControls)
+    Schema.Build(ctx, healerMana, rows.healerMana, GroupRows)
+    local controls = Schema.Build(ctx, health, rows.health, GroupRows)
+    M.Widgets.LabelAt(health, "Health gradient stops", 12, -104, cardW - 24, "GameFontNormalSmall", M.Theme.colors.muted)
+    Schema.Build(ctx, health, rows.gradient, GroupRows)
+    Schema.Build(ctx, background, rows.background, GroupRows)
+    Schema.Build(ctx, state, rows.state, GroupRows, controls)
+    Schema.Build(ctx, highlights, rows.highlights, GroupRows)
+    RefreshStateTintControls(M.BindGateGroup(ctx, nil, {
+        { controls = controls.health, on = GroupHealthColorEditable },
+        { controls = { controls.deadBg, controls.deadBgA, controls.deadBgOffline }, on = GroupDeadBgOn },
     }))
-    for _, widget in ipairs({ controls.health, controls.deadBg, controls.deadBgA, controls.deadBgOffline }) do
-        widget._msuf2RefreshEditorGate = RefreshStateTintControls
-    end
 end
 -- Published for the context-color registry sibling and the page's lazy
 -- category builders.
@@ -316,3 +336,5 @@ CP.HealerManaTextRGB = HealerManaTextRGB
 CP.SetHealerManaTextRGB = SetHealerManaTextRGB
 CP.ApplyHealerManaText = ApplyHealerManaText
 CP.BuildGroupFrameColors = BuildGroupFrameColors
+CP.GroupRowSpec, CP.GroupColorRows = GroupRowSpec, GroupColorRows
+CP.GroupHealthColorEditable, CP.GroupDeadBgOn = GroupHealthColorEditable, GroupDeadBgOn

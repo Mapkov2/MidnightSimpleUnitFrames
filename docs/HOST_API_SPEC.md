@@ -16,10 +16,6 @@ The adapter supplies `Parts(scope, ui)` and `BuildRow(parent, setting, ui, width
 
 The returned UI supports `SetScope(scope)`, `SelectPart(part, showInPreview)` and `Reveal(scope, part, setting)`. Use a setting record or the unique setting key for the specific subview. Preview selection calls `SelectPart(part, false)` to avoid redirecting back to the same handle. The adapter can implement availability, presence, selection, actions and show/hide callbacks. A page must release preview ownership when it hides.
 
-## Suite bridge
-
-`M.CreateEditorShell(P)` returns a shell bound to the calling editor's existing registry, list, inspector, navigation, widgets and translation services in `P`. An integrating bridge can feature-detect the factory before loading its 7.x shell implementation. The 8.0 host also operates with the Suite absent. The separately maintained Suite checkout owns its choice of provider.
-
 ## Profiles
 
 Scope and part selection in the pilot live in the menu session. Enabling the pilot needs no new profile key. Profiles use the existing 7.0 schema, codec, defaults and override flags. `tools/verify_editor_profile_compat.lua <8.0-root> <7.0-release-root> <client>` exercises the normal upgrade, both import directions and the serialized rollback against a separate release tree.

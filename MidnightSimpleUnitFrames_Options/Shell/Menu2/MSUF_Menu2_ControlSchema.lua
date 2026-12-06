@@ -700,6 +700,8 @@ function Schema.Bind(ctx, widget, spec)
     assert(spec.scope and spec.applyDomain, "schema scope/apply domain missing")
     Declare(spec)
     local get, set = Accessors(spec)
+    -- The editor guards a row's read and write with its own scope and gate state.
+    if spec.wrapAccess then get, set = spec.wrapAccess(get, set) end
     local meta
     if spec.nativeMetadata then meta = spec.nativeMetadata[1]
     else meta = Metadata(spec) end
@@ -930,6 +932,11 @@ function Schema.UnitBinding(ctx, widget, row, kind)
         return Schema.Custom(widget, { id = row[2], kind = kind, labelKey = row[4][1],
             scope = row.scope or "shared", applyDomain = "menuState", owner = widget, setting = row.setting })
     end
+    return Schema.Bind(ctx, widget, Schema.UnitSpec(ctx, row, kind))
+end
+-- The declaration a unit row binds, without a widget. The editor reads a row's get and set from it
+-- for list switches and palettes (Schema.Access) before, or without, building the row's widget.
+function Schema.UnitSpec(ctx, row, kind)
     local meta = assert(row.meta, "unit row metadata missing")
     local spec = { id = meta.controlId, kind = kind, key = row[2], labelKey = row[4][1],
         meta = meta, scope = row.scope or ctx.key, applyDomain = row.domain or "unit",
@@ -940,7 +947,11 @@ function Schema.UnitBinding(ctx, widget, row, kind)
         reason = row.reason, commitOnBlur = row.commitOnBlur, textAdapter = row.textAdapter,
         defaultSource = function() return row[3] end, roundStep = row.roundStep }
     if kind == "slider" then spec.range = { row[4][2], row[4][3], row[4][4] } end
-    return Schema.Bind(ctx, widget, spec)
+    return spec
+end
+function Schema.Access(spec)
+    Declare(spec)
+    return Accessors(spec)
 end
 function Schema.UnitOptions()
     return { bind = Schema.UnitBinding }
@@ -998,6 +1009,10 @@ end
 -- Group scope resolves at input time. The existing group and central bindings
 -- retain sole ownership of history, combat refusal, rounding and apply requests.
 function Schema.GroupBinding(ctx, widget, row, kind)
+    return Schema.Bind(ctx, widget, Schema.GroupSpec(ctx, row, kind))
+end
+-- The declaration a group row binds, without a widget (the group twin of Schema.UnitSpec).
+function Schema.GroupSpec(ctx, row, kind)
     local gp = M.GroupPage
     local key, default, domain = row[2], row[3], row.domain or "visual"
     local meta = row.meta or gp.ControlMeta(ctx, row.path or "field." .. tostring(key), row.classification)
@@ -1015,10 +1030,9 @@ function Schema.GroupBinding(ctx, widget, row, kind)
     end
     spec.write = { call = gp.Set, group = true, args = { domain }, boolean = kind == "toggle",
         numberDefault = kind == "slider" and (default or 0) or nil, round = kind == "slider",
-        fallback = kind == "dropdown" and default or nil,
         after = kind == "toggle" and function() gp.RefreshContext(ctx) end or nil } --[[schema setter: Schema.Group]]
     if kind == "dropdown" then spec.write.fallback = default end
-    return Schema.Bind(ctx, widget, spec)
+    return spec
 end
 
 -- Record rows retain the selected scope and nested-record owners at input time.
@@ -1110,13 +1124,8 @@ local function RecordAccessors(owner, row, kind, widget, ctx, spec)
     return row.get or Get, Set, row[3]
 end
 local function GroupBindingOptions(owner, accessors)
-    return { bind = function(ctx, widget, row, kind)
-        if row.bind then
-            row.bind(ctx, widget, row)
-            Schema.Owned(widget, "group", row.domain or "visual")
-            M.ControlSchema.SetSetting(widget, row.setting or widget._msuf2ControlSchema.setting)
-            return
-        end
+    -- A row's declaration without its widget (the editor specs bind it themselves); afterBind runs once the page has bound it.
+    local function Spec(ctx, row, kind, widget)
         local get, set, fallback, afterBind = accessors(owner, row, kind, widget, ctx)
         local path = row.path or owner.path .. tostring(row[2])
         if row.identitySuffix then path = path .. "." .. row.identitySuffix end
@@ -1130,6 +1139,16 @@ local function GroupBindingOptions(owner, accessors)
         if kind == "slider" then
             spec.range, spec.defaultSource = { row[4][2], row[4][3], row[4][4] }, function() return fallback end
         end
+        return spec, afterBind
+    end
+    return { spec = Spec, bind = function(ctx, widget, row, kind)
+        if row.bind then
+            row.bind(ctx, widget, row)
+            Schema.Owned(widget, "group", row.domain or "visual")
+            M.ControlSchema.SetSetting(widget, row.setting or widget._msuf2ControlSchema.setting)
+            return
+        end
+        local spec, afterBind = Spec(ctx, row, kind, widget)
         Schema.Bind(ctx, widget, spec)
         if afterBind then afterBind() end
         local command = widget._msuf2CommandAction
@@ -1248,6 +1267,11 @@ local function ScopeAccessors(owner, row, kind)
     return Get, Set, row.fallback or default
 end
 local SCOPE_OPTIONS = GroupBindingOptions({ path = "field.", meta = ScopeMeta, stepMeta = ScopeMeta }, ScopeAccessors)
+-- The scope-value row's declaration without its widget (the group editor specs).
+function Schema.GroupScopeSpec(ctx, row, kind)
+    row.setting = row.setting or Schema.GroupKeys(row.target and row.target() or row[2])
+    return (SCOPE_OPTIONS.spec(ctx, row, kind))
+end
 function Schema.GroupOptions()
     return { bind = function(ctx, widget, row, kind)
         if row.binding == "scopeValue" then

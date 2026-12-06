@@ -769,10 +769,7 @@ local function BuildFocusShape(P, b)
     local section = b:CollapsibleSection("icon_skins_focus_shape", "Focus interrupt tracker", 118, false)
     local function SetShape(value)
         if M.SetGeneralValue("focusKickIconShape", value, "MSUF2_FOCUS_KICK_SHAPE", { castbar = true, preview = true }) then
-            local shared = M.GlobalPage
-            shared.ScheduleCastbarPageWork("MSUF2_FOCUS_KICK_OPTIONS", shared.CASTBAR_PAGE_WORK_DELAY, function()
-                MSUF.Require("MSUF_UpdateFocusKickIconOptions", "Menu2/IconSkins")()
-            end)
+            M.GlobalPage.ApplyFocusKickOptions()
         end
         M.RequestRefresh(P.ctx, "focus-kick-shape")
     end

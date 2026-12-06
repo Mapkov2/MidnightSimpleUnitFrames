@@ -378,6 +378,7 @@ local API = {
     TargetHealthAnchor = TargetHealthAnchor,
     PartyCastAnchor = PartyCastAnchor,
     SetPlayerSpellCastColors = SetPlayerSpellCastColors,
+    GetNativeUnitFrameTooltip = function() return MSUF.Tooltips.NativeUnitTooltip end,
     GetUnitFrameTooltipSetting = GetUnitFrameTooltipSetting,
     SetUnitFrameTooltipSetting = SetUnitFrameTooltipSetting,
     SetUnitFrameTooltipPanelStyler = function(styler) return MSUF.Tooltips.SetPanelStyler(styler) end,

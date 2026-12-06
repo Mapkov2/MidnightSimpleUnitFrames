@@ -504,8 +504,6 @@ geometry or text is explanatory; the shared setting/asset resolver remains autho
 | Font/shadow samples, `Pages/MSUF_Menu2_GlobalFonts.lua:ApplyPreviewFont`, `RefreshFontPreview`, `RefreshShadowPreview` | Fixed sample text demonstrates the selected font, flags, color, scale-animation mode and shadow through the core font resolvers. It does not emulate a unit's name/health-text layout. |
 | Dropdown font specimens, `MSUF_Menu2_Dropdowns.lua:ApplyDropdownItemFont` | A font-choice item supplies its font key/object to the safe runtime font resolver; the dropdown label is the specimen. The item does not create a unit scene. |
 | Number samples, `Pages/MSUF_Menu2_GlobalMisc.lua:RefreshAbbrevSample` | A fixed list of numbers passes through `NumberFormat.FormatWith` and the selected settings. Separators merely place the examples beside one another. No copied abbreviation algorithm is permitted. |
-| Guided tour images, `MSUF_Menu2_Widgets.lua:W.PreviewImage`, `MSUF_Menu2_GuidedTour_Pages.lua:PreviewCard` | Static texture/UV metadata displays a packaged screenshot in explanatory chrome. It is not a live preview and is never evidence of the current runtime render. |
-| Layer tutorial, `MSUF_Menu2_UpgradeHighlights.lua:BuildLayerDummyPreview` | A fixed range track, knob and layer-name rows explain ordering. This tutorial diagram has no runtime regions, scene selection or saved-setting write. |
 
 For all entries, sample constants stay with their named owner and shared rendering/configuration
 logic stays with the runtime provider. A new renderer or a changed sample meaning requires

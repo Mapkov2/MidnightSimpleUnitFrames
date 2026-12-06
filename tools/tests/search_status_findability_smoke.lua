@@ -148,6 +148,30 @@ if flavor == "Forever" then
         end
     end
 end
+Ready()
+local auraQuery = locale == "deDE" and "Raid Debuffs größer" or "Raid Debuff Size"
+local auraRow = api.SearchPages(auraQuery)[1]
+Check(auraRow and auraRow.key == "gf_auras" and auraRow.exactTarget.prepareValue == "raid_debuff_layout",
+    "raid aura size query did not rank the scoped control first")
+if auraRow and auraRow.key == "gf_auras" then
+    local group = assert(M.GroupEditor.Open("party"))
+    group.body:SetSize(1250, 540)
+    group.inspectorPanel:SetSize(380, 470)
+    group:Layout()
+    local opened, _, exact = api.OpenSearchTarget(auraRow.key, auraQuery, auraRow.label, nil, auraRow.route, auraRow.exactTarget)
+    Ready()
+    local setting = group.inspectedSetting
+    local widget = setting and group.unitEditorWidgets[setting.key]
+    Check(opened and exact and group.scope == "raid" and group.inspectedKey == "Debuffs"
+        and setting.savedKey == "gf_raid.auras.debuff.size" and widget and widget:IsVisible(),
+        "raid aura size result did not reach the exact slider")
+end
+Ready()
+local castQuery = locale == "deDE" and "Ziel Zauberzeit" or "target cast time"
+local castRow = api.SearchPages(castQuery)[1]
+Check(castRow and index.TargetField(castRow, "settingKey") == "general.castbarTargetTimePosition",
+    "target cast time did not rank the position control first")
+
 Check(not illegalSizeHook, "the preview size command was skinned as a native slider")
 for _, failure in ipairs(failures) do print("FAIL: " .. failure) end
 assert(#failures == 0, #failures .. " search regressions")

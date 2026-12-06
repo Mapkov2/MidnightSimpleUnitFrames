@@ -207,7 +207,9 @@ function W.FocusCollapsibleSection(section, opts)
     end
     local function FinishFocus()
         if opts.scroll ~= false then ScrollToCollapsibleEntry(entry) end
-        if opts.flash ~= false then FlashCollapsibleHeader(entry) end
+        if opts.flash ~= false then
+            FlashCollapsibleHeader(entry)
+        end
     end
     C_Timer.After(0, FinishFocus)
     return true
@@ -586,8 +588,6 @@ function PageBuilderStages.InstallLayoutMethods(b, ctx, UpdateContentHeight)
                     end
                     y = y - h - (entry.gap or SECTION_FLOW_GAP)
                 end
-            elseif entry.kind == "spacer" then
-                y = y - (entry.height or 10)
             else
                 local open = entry.open and true or false
                 local openChanged = entry._msuf2RelayoutOpen ~= open
@@ -928,7 +928,7 @@ function PageBuilderStages.InstallCollapsibleSection(b, ctx)
 end
 --- Lazy accordion content. b:LazyCollapsibleSection builds a closed section's
 --- content when it first opens instead of during the page build. Open sections,
---- hidden (search index) builds, opts.eager and M.EagerSections build at once,
+--- hidden (search index) builds and opts.eager build at once,
 --- exactly like a CollapsibleSection followed by its content. A closed section
 --- arms three triggers and nothing else (no timer, no queue, no event): its
 --- chained state refresher, a body OnShow hook and entry._msuf2EnsureContent
@@ -943,7 +943,6 @@ function LazySection.ParentHidden(entry)
 end
 function LazySection.Wanted(lazy)
     local entry = lazy.entry
-    if lazy.ctx.entry and lazy.ctx.entry.editorSource then return false end
     return entry.open and not (lazy.deferWhileHidden and LazySection.ParentHidden(entry)) and true or false
 end
 function LazySection.RunContent(lazy)
@@ -1063,8 +1062,8 @@ function PageBuilderStages.InstallLazySection(b, ctx)
         if eager and eager ~= true then eager = eager(ctx) end
         -- A body this call did not create belongs to a build already running.
         local created = entry and (entry.guidedOrder == nil or entry.guidedOrder > before)
-        if eager or not created or M.EagerSections or ctx.hiddenBuild or (page and page.hiddenBuild)
-            or (entry.open and not (page and page.editorSource) and not (opts.deferWhileHidden and LazySection.ParentHidden(entry)))
+        if eager or not created or ctx.hiddenBuild or (page and page.hiddenBuild)
+            or (entry.open and not (opts.deferWhileHidden and LazySection.ParentHidden(entry)))
         then
             build(body, entry)
             if opts.onBuilt then opts.onBuilt(body) end
@@ -1099,16 +1098,6 @@ function PageBuilderStages.InstallSectionMethods(b, ctx, UpdateContentHeight)
     end
     function b:GlobalStyleHeader(title, subtitle, height)
         return W.GlobalStyleHeader(ctx, self, title, subtitle, height)
-    end
-    function b:Spacer(height)
-        self.y = self.y - (height or 10)
-        UpdateContentHeight(math.abs(self.y) + 28)
-        if self._collapsibleStartY then
-            self.layoutEntries[#self.layoutEntries + 1] = {
-                kind = "spacer",
-                height = height or 10,
-            }
-        end
     end
     --- Auto-height: derives a section's height from its content cursor instead of a
     --- hand-declared constant. Call after the section content is built. Works for

@@ -503,6 +503,14 @@
       ]
     },
     {
+      "test": "tools/tests/menu_context_color_secret_token_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/castbar_focus_scene_smoke.lua",
       "phase": "runtime"
     },
@@ -1250,13 +1258,6 @@
       ]
     },
     {
-      "test": "tools/tests/guided_tour_restore_retention_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline"
-      ]
-    },
-    {
       "test": "tools/tests/search_combined_heap_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -1301,6 +1302,36 @@
         "{luac}",
         "--lua",
         "{lua}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_spec_equiv.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_spec_records_contract.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
       ]
     },
     {
@@ -1390,6 +1421,37 @@
       ]
     },
     {
+      "test": "tools/tests/menu_editor_dispel_preview_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+          "{root}",
+          "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_dispel_preview_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+          "{root}",
+          "{client}",
+          "nosetter"
+      ]
+    },
+    {
       "test": "tools/tests/menu_editor_fresh_browse_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -1463,6 +1525,21 @@
     },
     {
       "test": "tools/tests/menu_editor_classpower_reach_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_classpower_quick_offer_pin_smoke.lua",
       "phase": "menu",
       "clients": [
         "Mainline",
@@ -2173,6 +2250,14 @@
       ]
     },
     {
+      "test": "tools/tests/menu_editor_ops_budget_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/preview_aura_route_restore_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -2404,6 +2489,21 @@
         "{root}",
         "{client}",
         "popup"
+      ]
+    },
+    {
+      "test": "tools/tests/editmode_mover_double_click_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
       ]
     },
     {
@@ -3274,6 +3374,21 @@
       ]
     },
     {
+      "test": "tools/tests/search_removed_welcome_routes_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/search_open_gaps_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -3596,6 +3711,17 @@
     },
     {
       "test": "tools/tests/health_change_effects_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/statusbar_secret_tag_smoke.lua",
       "phase": "runtime",
       "clients": [
         "Mainline",

@@ -13,6 +13,13 @@ local w = World.Open(root, client, {
 })
 local M, core, db = w.M, w.core, w.env.MSUF_DB
 local function Click(widget) World.FireScript(widget, "OnClick", "LeftButton") end
+-- The fake text widgets keep no colour: remember the last one each label was given.
+local widgetMethods = getmetatable(w.env.UIParent).__index
+local setTextColor = widgetMethods.SetTextColor
+function widgetMethods.SetTextColor(self, r, g, b, a)
+    self.msufTextColor = { r, g, b, a }
+    return setTextColor(self, r, g, b, a)
+end
 assert(M.Open("home") ~= false)
 w:RunTimers()
 local scopes = { "party", "raid" }
@@ -65,6 +72,15 @@ local function Scope(scope)
     w:RunTimers()
     assert(M.activeKey == "gf_editor" and ui.scope == scope and ui.partByKey["Whole group"])
     assert(ui.groupBox:IsVisible() == (scope ~= "priority"), "native preview scope " .. scope)
+    -- Whole group moves on screen like a unit's Whole frame: Edit Mode opens on this group.
+    assert(ui:SelectPart("Whole group", false))
+    local moved, original = nil, M.SetMSUFEditModeActive
+    M.SetMSUFEditModeActive = function(active, key) moved = active and key end
+    for _, button in ipairs(ui.actionButtons) do
+        if button:IsShown() and button.action.label == "Move on screen" then Click(button) end
+    end
+    M.SetMSUFEditModeActive = original
+    assert(moved == "gf_" .. scope, "Whole group lost Move on screen for " .. scope)
 end
 for _, scope in ipairs(scopes) do Scope(scope) end
 local function Sample(ui)
@@ -124,6 +140,28 @@ local function Width(scope)
     end
     error("missing width " .. scope)
 end
+-- List rows: every part is shown in the two pooled rows as the list scrolls, so one walk checks a reused row against its
+-- part. A switch the group refuses is greyed with a reason, an off part reads muted and nothing else does.
+local function WalkList(scope, visit)
+    local muted, adapter, offRows = M.Theme.colors.muted, ui.mod.adapter, 0
+    for y = 0, 900, 24 do
+        ui.listScroll:SetVerticalScroll(y)
+        World.FireScript(ui.listScroll, "OnVerticalScroll", y)
+        for _, row in ipairs(ui.listRows) do
+            local hit, label = row:IsVisible() and row.hit, row._msuf2Label
+            if hit and not hit.setting then
+                local c, off = label.msufTextColor, adapter.Presence(hit.part, scope, hit.switch) == false
+                assert(c and (c[1] == muted[1] and c[2] == muted[2] and c[3] == muted[3]) == off,
+                    "list label colour does not follow the switch: " .. tostring(hit.text) .. " " .. scope)
+                if off then offRows = offRows + 1 end
+                if row.presence and row.presence:IsShown() then visit(hit.part.key, row.presence) end
+            end
+        end
+    end
+    ui.listScroll:SetVerticalScroll(0)
+    World.FireScript(ui.listScroll, "OnVerticalScroll", 0)
+    return offRows
+end
 local previous, previousScope
 for _, scope in ipairs(scopes) do
     Scope(scope)
@@ -137,9 +175,21 @@ for _, scope in ipairs(scopes) do
         local value = ui.mod.adapter.Presence(auras, scope)
         assert(not ui.mod.adapter.SetPresence(auras, scope, not value) and ui.mod.adapter.Presence(auras, scope) == value,
             "disabled scope accepted an aura write " .. scope)
+        local frameReason = assert(M.EditorSpecs.FrameReason("gf_" .. scope))
+        local reasonOf, greyed = M.Widgets.DisabledReasonText, {}
+        local offRows = WalkList(scope, function(key, check)
+            assert(check:IsEnabled() or reasonOf(check), "greyed list switch says nothing: " .. key .. " " .. scope)
+            greyed[key] = not check:IsEnabled() and reasonOf(check)
+        end)
+        assert(offRows > 0, "no off part in the " .. scope .. " list")
+        assert(greyed.Opacity == frameReason, "disabled group list switch lost the frame reason " .. scope)
         local switch = assert(ui.unitEditorWidgets[master.key])
         Click(switch)
         assert(db["gf_" .. scope].enabled == true)
+        WalkList(scope, function(key, check)
+            assert(reasonOf(check) ~= frameReason, "enabled group kept the frame reason on " .. key .. " " .. scope)
+            if key == "Opacity" then assert(check:IsEnabled(), "enabled group left Opacity greyed " .. scope) end
+        end)
         local step = assert(M.historyUndo[#M.historyUndo])
         assert(step.source == "group:" .. scope .. ":gf_layout:toggle:" .. step.label, "wrong Undo scope: " .. tostring(step.source))
     elseif not enabled then assert(ui.mod.adapter.SetPresence(ui.partByKey["Whole group"], scope, true)) end
@@ -296,6 +346,61 @@ World.FireScript(offsets.editX, "OnEditFocusLost")
 assert(db.gf_raid.nameOffsetX == targetX and db.gf_party.nameOffsetX == partyX, "pending Party X wrote into Raid")
 assert(tonumber(offsets.editX:GetText()) == targetX, "old edit still displayed on the new tab")
 Scope("party")
+for _, kind in ipairs({ "hp", "power" }) do
+    for _, slot in ipairs({ "Left", "Center", "Right" }) do
+        local handle = assert(box._textHandles[kind .. slot])
+        assert(M.EditorPreview.Open(box, handle, "click"))
+        local row = ui.inspectedSetting
+        assert(row and row.savedKey == "gf_party." .. kind .. "Text" .. slot .. "FontSize", "wrong group slot " .. kind .. slot)
+        local first
+        for _, entry in ipairs(ui.entries) do if entry.setting then first = entry.setting break end end
+        assert(first == row and ui.partTitle:GetText():find(M.Tr(slot), 1, true), "group slot not first or missing from title")
+        assert(row.label:find(M.Tr("Font size"), 1, true), "ambiguous size label")
+        if slot == "Right" then
+            local left = box._textHandles[kind .. "Left"]
+            left:Show()
+            handle:Show()
+            assert(M.PreviewSelectionBar.SelectHandle(box, left))
+            assert(ui:Reveal("party", ui.inspectedKey, row) and box._selectedHandle == handle, "search marked the wrong group slot")
+        end
+    end
+end
+-- Group movement still edits the glyph under the pointer. The rendered rect can differ from raw frame coordinates.
+do
+    local conf, group = db.gf_party, box._textHandles.hpGroup
+    M.GroupPreviewSelection.Helpers.SetTextMoveTogether("party", "hp", true)
+    local reverse, mouse = conf.hpTextReverse, w.env.GetCursorPosition
+    local show, leftMode, rightMode = conf.showHPText, conf.textLeft, conf.textRight
+    conf.showHPText, conf.textLeft, conf.textRight = true, "CURRENT", "PERCENT"
+    for _, mirrored in ipairs({ false, true }) do
+        conf.hpTextReverse = mirrored
+        core.GF.InvalidateCompiledSpecs()
+        box:Refresh("SETTINGS")
+        local right = box._mock._hpRightFS
+        local slot = mirrored and "left" or "right"
+        assert(group._slotRegions[mirrored and 1 or 3] == right)
+        local oldRect, oldWidth, oldVisible, oldScale = right.GetScaledRect, right.GetStringWidth, right.IsVisible, right.GetEffectiveScale
+        right.GetEffectiveScale = function() return 1 end
+        right.GetScaledRect = function() return 12500, 24600, 30, 10 end
+        right.GetStringWidth = function() return 30 end
+        right.IsVisible = function() return true end
+        w.env.GetCursorPosition = function() return 12515, 24605 end
+        World.FireScript(group, "OnMouseDown", "LeftButton")
+        World.FireScript(group, "OnMouseUp", "LeftButton")
+        assert(ui.inspectedSetting and ui.inspectedSetting.textSlot == slot and box._selectedHandle == group,
+            "grouped click lost glyph or moved a single slot")
+        w.env.GetCursorPosition = function() return 9010, 9020 end
+        assert(M.EditorPreview.Open(box, group, "click") and not ui.inspectedSetting and ui.inspectedKey == "Health text",
+            "empty space chose a text slot")
+        right.GetScaledRect, right.GetStringWidth, right.IsVisible, right.GetEffectiveScale = oldRect, oldWidth, oldVisible, oldScale
+    end
+    assert(ui:SelectPart("Health") and not (box._selectedHandle and box._selectedHandle._cfgTextKind),
+        "the health bar selected a health text")
+    conf.hpTextReverse, w.env.GetCursorPosition = reverse, mouse
+    conf.showHPText, conf.textLeft, conf.textRight = show, leftMode, rightMode
+    core.GF.InvalidateCompiledSpecs()
+    box:Refresh("SETTINGS")
+end
 local marker = assert(box._handles.status_roleIcon)
 assert(M.EditorPreview.Open(box, marker, "contract") and ui.inspectedKey == marker._statusSpec.text)
 if marker:IsVisible() and marker._msufPlaced ~= false then

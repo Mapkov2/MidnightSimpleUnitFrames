@@ -57,16 +57,10 @@
     <Script file="Pages\MSUF_Menu2_Auras_Blacklist.lua"/>
     <Script file="Pages\MSUF_Menu2_Auras_Workspace.lua"/>
     <Script file="Pages\MSUF_Menu2_IconSkins.lua"/>
-    <Script file="Pages\MSUF_Menu2_Auras_IconSkin.lua"/>
     <Script file="Pages\MSUF_Menu2_Auras_Group.lua"/>
     <Script file="Pages\MSUF_Menu2_Auras_Preview.lua"/>
     <Script file="Pages\MSUF_Menu2_Auras_CustomWorkspace.lua"/>
     <Script file="Pages\MSUF_Menu2_Auras_CustomWorkspace_Lists.lua"/>
     <Script file="Pages\MSUF_Menu2_Auras_CustomWorkspace_Style.lua"/>
     <Script file="Pages\MSUF_Menu2_Auras_CustomWorkspace_Setup.lua"/>
-    <Script file="MSUF_Menu2_GuidedTour.lua"/>
-    <Script file="MSUF_Menu2_GuidedTour_Surface.lua"/>
-    <Script file="MSUF_Menu2_GuidedTour_Navigation.lua"/>
-    <Script file="MSUF_Menu2_GuidedTour_Chrome.lua"/>
-    <Script file="MSUF_Menu2_GuidedTour_Pages.lua"/>
 </Ui>

@@ -1,6 +1,6 @@
 -- Advanced class-resource settings. Runtime work stays behind the shared apply queue;
 -- this file owns only saved-value bindings, page layout, and control-state dependencies.
-local addonName, MSUF = ...
+local _, MSUF = ...
 MSUF = MSUF or {}
 local FILE = "Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower.lua"
 local ExportPublic = MSUF.ExportPublic
@@ -28,17 +28,12 @@ local Core = {
 }
 local C_Timer = M.MenuTimer or C_Timer
 local AP = M.AdvancedPage or {}
-local W = M.Widgets
-local T = M.Theme
 
 local floor = math.floor
-local max = math.max
-local min = math.min
 local RefreshClassPowerInlinePreview = M.RefreshProxy()
 local Bars, BoolValue, NumValue, SetValue = AP.Bars, AP.BoolValue, AP.NumValue, AP.SetValue
 local DeepCopyTable = AP.DeepCopyTable
-local Schema = M.ControlSchema
-local SetControlEnabled, ControlMeta, RegisterControl = AP.SetControlEnabled, AP.ControlMeta, AP.RegisterControl
+local ControlMeta = AP.ControlMeta
 local CLASSPOWER_SETTING_KEY_BY_PATH = {
     ["visibility.independent"] = "bars.classPowerIndependentVisibility",
     ["druid_forms.caster"] = "bars.classPowerCasterVisibility",
@@ -206,28 +201,7 @@ local function Meta(path, classification, exact)
     end
     return ControlMeta("classpower", "advanced", path, classification, M.ClassPowerWorkspace.Decorate(exact, path))
 end
-local function RegisterSegment(segment, path, values, classification)
-    classification = classification or "ephemeral"
-    RegisterControl(segment, Meta(path, classification), nil, "segment", values)
-    if segment and type(segment.buttons) == "table" then
-        local optionClassification = classification == "setting" and "action" or classification
-        for i = 1, #segment.buttons do
-            local item = values and values[i] or {}
-            RegisterControl(segment.buttons[i], Meta(path .. ".option." .. tostring(item.value), optionClassification),
-                item.text or item.label or item.value or "", "button")
-        end
-    end
-    if path == "style.workspace_tab" then Schema.Owned(segment, "classpower", "selection") end
-    return segment
-end
-local function MoveWidget(widget, parent, x, y, width, titleJustify)
-    -- This page's column widths include the checkbox and its label gap.
-    if width and widget and widget._msuf2ControlKind == "toggle" then width = max(20, width - 36) end
-    return W.MoveWidget(widget, parent, x, y, width, titleJustify)
-end
-local SetControlsEnabled = W.SetControlsEnabled
 local CPPreview = M.ClassPowerPreview or {}
-local function AddTooltip(control, title, body) if M.AddTooltip then M.AddTooltip(control, title, body, { hook = true, owner = "ANCHOR_RIGHT" }) end end
 local APPLY_CLASSPOWER_GENERAL = { preview = true, applyAll = false, classpower = true, classpowerApplied = true }
 local CLASSPOWER_FULL = { full = true, cdm = true }
 local CLASSPOWER_VISUALS = { visuals = true }
@@ -249,8 +223,6 @@ local function ApplyClassPowerSmoothing() ApplyClassPowerRuntime("MSUF2_CLASSPOW
 local function ApplyClassPowerText() ApplyClassPowerRuntime("MSUF2_CLASSPOWER_TEXT", CLASSPOWER_TEXT, APPLY_CLASSPOWER_GENERAL) end
 local TextureValues = M.StatusBarTextureItems
 local VT, VTP = M.ValueTextList, M.ValueTextPairs
-local PLAYER_POWER_SOURCE_VALUES = M.PlayerPowerSourceValues
-local NormalizePlayerPowerSource = M.NormalizePlayerPowerSource
 local NormalizeClassPowerShape = CPPreview.NormalizeClassShape
 local NormalizeClassPowerShapeAlign = MSUF.Require("MSUF_UF_NormalizeShapeAlign", FILE)
 local NormalizeDetachedPowerShape = MSUF.Require("MSUF_UF_NormalizeDetachedPowerShape", FILE)
@@ -783,6 +755,15 @@ end
 local function ExecuteQuickSetup()
     return M.RunWithHistory("Quick Setup: Class Bar", "classpower:quick_setup", ApplyQuickSetup)
 end
+-- The Quick Setup button's click: the confirmation that runs the setup. The editor's button asks the same.
+local function ConfirmQuickSetup()
+    M.ShowPrompt("MSUF2_CLASSPOWER_QUICK_CONFIRM", {
+        text = M.Format(
+            "Set up Class Resources and Player Power?\n\nChanges visibility, anchors, sizes and positions.\nPlacement: %s.\n\nUndo is available.",
+            M.Tr("Essential Cooldowns or screen center")),
+        accept = M.Tr("Setup Now"), cancel = CANCEL, onAccept = ExecuteQuickSetup,
+    })
+end
 ExportPublic("MSUF2_ClassPowerQuickSetup", ExecuteQuickSetup)
 ExportPublic("MSUF_QuickSetup_ResetFirstRun", function()
     local db = M.EnsureDB()
@@ -797,34 +778,8 @@ local function MaybeOfferQuickSetup()
         if not QuickOffered() then ShowQuickSetupOffer() end
     end)
 end
-local function BuildInlineClassPowerPreview(ctx, b)
-    -- ClassPower preview was split into Preview/MSUF_Menu2_ClassPowerPreview.lua.
-    -- Keeping only this loader guard prevents a second renderer from drifting out of sync.
-    if ctx and ctx.hiddenBuild then
-        local section = W.FixedPreviewSection(ctx, b, { title = "Preview", height = 64 })
-        M.ClassPowerStackPreview.RegisterSearchSettings(ctx, section)
-        Schema.Build(ctx, section, { { "text", "menu2.classpower.preview.placeholder", nil,
-            { "Class resource preview is built when this page is opened.", 14, -38, ctx.width - 28, T.colors.muted }, scope = "classpower" } })
-        return section
-    end
-    local preview = M.ClassPowerStackPreview and M.ClassPowerStackPreview.Create
-    if type(preview) == "function" then return preview(ctx, b) end
-    return W.FixedPreviewSection(ctx, b, { title = "Preview", height = 64 })
-end
-local function Card(parent, title, ...)
-    local section = parent
-    while section and not section._msuf2SectionId do section = section:GetParent() end
-    local id = "menu2.classpower.card." .. (section and section._msuf2SectionId or "style")
-        .. "." .. tostring(title):lower():gsub("[^%w]+", ".")
-    return Schema.Build(nil, parent, { { "card", id, nil, { title, ... },
-        scope = "classpower", domain = "layout" } })[id]
-end
 local Page = {}
-Page.__index = Page
 
-local function PlaceColumn(parent, x, y, step, width, titleJustify, ...)
-    for i = 1, select("#", ...) do MoveWidget(select(i, ...), parent, x, y - (i - 1) * step, width, titleJustify or "LEFT") end
-end
 local function HasPercent(mode) return tostring(mode or ""):find("PERCENT", 1, true) ~= nil end
 local function HidePercentValue(source, key)
     if source and source[key] ~= nil then return source[key] == true end
@@ -845,48 +800,15 @@ local function DetachedTextOffsetKeys()
     if type(M.TextSlotOffsetKeys) == "function" then return M.TextSlotOffsetKeys("power", CurrentDetachedTextSlot()) end
     return "powerTextCenterOffsetX", "powerTextCenterOffsetY"
 end
-local function ShowQuickSetupTooltip(owner)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(owner, "ANCHOR_TOP")
-    GameTooltip:AddLine(QuickTr("Quick Setup: Detached Class Bar"), 1, 1, 1)
-    GameTooltip:AddLine(QuickTr("One-click setup for a ready-to-use class bar:"), .85, .85, .85, true)
-    GameTooltip:AddLine(" ")
-    for _, line in ipairs({ "Enables Class Resources", "Positions class bar ABOVE Essential Cooldowns", "Match width: Essential Cooldowns",
-        "Does not change Player power bar" }) do
-        GameTooltip:AddLine(QuickTr(line), .7, .7, .7, true)
-    end
-    local ecv = QuickGetVisibleCDM()
-    local classPowerVisible = ecv and QuickClassPowerVisible()
-    local status = classPowerVisible and "CDM + Class Power detected"
-        or (ecv and "CDM detected (no class resource for this spec)" or "CDM not visible - will center on screen")
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(QuickTr(status), classPowerVisible and .3 or .9, classPowerVisible and .9 or (ecv and .8 or .7), .3)
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(QuickTr("Click to apply. Undo available in popup."), .5, .8, .5)
-    GameTooltip:Show()
-end
-
-
 -- Lexical collaborators shared by the responsibility modules below this load site.
 M.ClassPowerPageParts = {
-    W = W,
-    T = T,
     floor = floor,
-    max = max,
-    min = min,
     Bars = Bars,
     BoolValue = BoolValue,
     NumValue = NumValue,
     SetValue = SetValue,
-    Schema = Schema,
-    SetControlEnabled = SetControlEnabled,
-    RegisterControl = RegisterControl,
     CLASSPOWER_SETTING_KEY_BY_PATH = CLASSPOWER_SETTING_KEY_BY_PATH,
     Meta = Meta,
-    RegisterSegment = RegisterSegment,
-    MoveWidget = MoveWidget,
-    SetControlsEnabled = SetControlsEnabled,
-    AddTooltip = AddTooltip,
     ApplyClassPower = ApplyClassPower,
     ApplyClassPowerSource = ApplyClassPowerSource,
     ApplyClassPowerVisuals = ApplyClassPowerVisuals,
@@ -894,8 +816,6 @@ M.ClassPowerPageParts = {
     ApplyClassPowerText = ApplyClassPowerText,
     TextureValues = TextureValues,
     VT = VT,
-    PLAYER_POWER_SOURCE_VALUES = PLAYER_POWER_SOURCE_VALUES,
-    NormalizePlayerPowerSource = NormalizePlayerPowerSource,
     NormalizeClassPowerShape = NormalizeClassPowerShape,
     NormalizeClassPowerShapeAlign = NormalizeClassPowerShapeAlign,
     NormalizeDetachedPowerShape = NormalizeDetachedPowerShape,
@@ -913,7 +833,6 @@ M.ClassPowerPageParts = {
     DETACHED_POWER_SLOT_VALUES = DETACHED_POWER_SLOT_VALUES,
     DETACHED_POWER_SEPARATORS = DETACHED_POWER_SEPARATORS,
     TEXT_SLOT_VALUES = TEXT_SLOT_VALUES,
-    CLASS_POWER_PREVIEW_VALUES = CLASS_POWER_PREVIEW_VALUES,
     ApplyDetachedPowerBar = ApplyDetachedPowerBar,
     ApplyDetachedPowerSource = ApplyDetachedPowerSource,
     ApplyDetachedPowerWidthMode = ApplyDetachedPowerWidthMode,
@@ -931,93 +850,15 @@ M.ClassPowerPageParts = {
     PlayerPowerTextShown = PlayerPowerTextShown,
     NormalizeDetachedPowerTextPreset = NormalizeDetachedPowerTextPreset,
     SetDetachedPowerTextPreset = SetDetachedPowerTextPreset,
-    ExecuteQuickSetup = ExecuteQuickSetup,
+    ConfirmQuickSetup = ConfirmQuickSetup,
     MaybeOfferQuickSetup = MaybeOfferQuickSetup,
-    BuildInlineClassPowerPreview = BuildInlineClassPowerPreview,
-    Card = Card,
     Page = Page,
-    PlaceColumn = PlaceColumn,
     HasPercent = HasPercent,
     HidePercentValue = HidePercentValue,
-    CurrentDetachedTextSlot = CurrentDetachedTextSlot,
     DetachedTextOffsetKeys = DetachedTextOffsetKeys,
-    ShowQuickSetupTooltip = ShowQuickSetupTooltip,
 }
--- WoW Forever: the optional per-form arrangement of the existing resource
--- surfaces (Game/Forever/ClassPower.lua). Other clients keep the section as is.
-Page.DruidFormArrangement = MSUF.Client.IsForever == true
-Page.DruidFormsHeight = Page.DruidFormArrangement and 708 or 328
-
-function Page:BuildDruidFormArrangement(section, width)
-    local top = -320
-    Card(section, "Form arrangement",
-        "Assigns the Player Power, Class Resource and Alternative Mana bars to slots per form. Slots stack in order at the "
-            .. "detached Player Power bar's own position; a bar that is not shown is hidden in that form.", 14, top, width, 366)
-    local cat = VT("power", "Energy (Player Power)", "class", "Combo points (Class Resource)", "mana", "Mana (Alternative Mana)",
-        "none", "Not shown")
-    local bear = VT("power", "Rage (Player Power)", "mana", "Mana (Alternative Mana)", "none", "Not shown")
-    local controls = self:Controls(section, Bars, ApplyClassPower, "druid_forms.arrangement", {
-        { "flowToggle", "enabled", false, { "Arrange resources per form" }, field = "druidFormResourceLayout",
-            help = "Off keeps every bar at its own position in every form. The order needs a detached Player Power bar that is not "
-                .. "anchored to the Class Resource; otherwise only the shown/hidden choice applies." },
-        { "dropdown", "cat1", "power", { "Cat Form: first", cat, width - 48 }, field = "druidCatResourceOrder1" },
-        { "dropdown", "cat2", "class", { "Cat Form: second", cat, width - 48 }, field = "druidCatResourceOrder2" },
-        { "dropdown", "cat3", "mana", { "Cat Form: third", cat, width - 48 }, field = "druidCatResourceOrder3" },
-        { "dropdown", "bear1", "power", { "Bear Form: first", bear, width - 48 }, field = "druidBearResourceOrder1" },
-        { "dropdown", "bear2", "mana", { "Bear Form: second", bear, width - 48 }, field = "druidBearResourceOrder2" },
-        { "slider", "gap", 2, { "Gap between bars", 0, 20, 1, width - 48 }, field = "druidFormResourceGap" },
-    })
-    MoveWidget(controls.enabled, section, 32, top - 66, width - 48)
-    PlaceColumn(section, 32, top - 112, 45, width - 48, "LEFT", controls.cat1, controls.cat2, controls.cat3,
-        controls.bear1, controls.bear2)
-    MoveWidget(controls.gap, section, 32, top - 112 - 5 * 45 - 8, width - 48, "LEFT")
-end
-
 -- Alternative Mana Power Text (ClassPower/MSUF_CP_AltMana.lua): opt-in, one
--- text with the bar's own Mana. Built here; the layout module is at its budget.
+-- text with the bar's own Mana. The row values the Alt mana specs share.
 Page.ALT_MANA_TEXT_VALUES = VTP("PERCENT=Percent|CURRENT=Current|CURMAX=Current / Max|CURPERCENT=Current / Percent|"
     .. "CURMAXPERCENT=Current / Max / Percent")
 Page.ALT_MANA_TEXT_JOINED = M.KeySetFromWords "CURMAX CURPERCENT CURMAXPERCENT"
-function Page.AltManaTextHeight(page) return page.width < 680 and 600 or 430 end
-
-function Page:BuildAlternativeManaText()
-    local text, controlW, rightX, twoColumns, cardW = self:BarArea("classpower_alt_mana_text", "Text", Page.AltManaTextHeight(self))
-    Card(text, "Power text", "Shows the Alternative Mana bar's own Mana, also while Energy, Rage or another resource is primary.",
-        14, -38, cardW, twoColumns and 360 or 530)
-    local refresh = self:WithRefresh(ApplyClassPower)
-    local controls = self:Controls(text, Bars, ApplyClassPower, "alternative_mana.text", {
-        { "flowToggle", "enabled", false, { "Show power text" }, field = "altManaTextEnabled", apply = refresh, group = "altMana" },
-        { "dropdown", "mode", "PERCENT", { "Format", Page.ALT_MANA_TEXT_VALUES, 300 }, field = "altManaTextMode", apply = refresh,
-            group = "altManaText" },
-        { "dropdown", "sep", "/", { "Delimiter", DETACHED_POWER_SEPARATORS, 180 }, field = "altManaTextSeparator" },
-        { "dropdown", "anchor", "center", { "Position", TEXT_SLOT_VALUES, 300 }, field = "altManaTextAnchor", group = "altManaText" },
-        { "slider", "size", 12, { "Text size", 6, 48, 1, 300 }, field = "altManaTextSize", group = "altManaText" },
-        { "slider", "x", 0, { "Text X", -300, 300, 1, 300 }, field = "altManaTextOffsetX", group = "altManaText" },
-        { "slider", "y", 0, { "Text Y", -300, 300, 1, 300 }, field = "altManaTextOffsetY", group = "altManaText" },
-    })
-    local hide = self:SourceToggle(text, "Hide % sign", Bars, "altManaTextHidePercentSymbol", ApplyClassPower, "alternative_mana.text")
-    self.altManaText, self.altManaTextHide = controls, hide
-    MoveWidget(controls.enabled, text, 32, -104, controlW)
-    PlaceColumn(text, 32, -160, 54, controlW, "LEFT", controls.mode, controls.sep, hide)
-    PlaceColumn(text, rightX, twoColumns and -160 or -322, 54, controlW, "LEFT", controls.anchor, controls.size, controls.x, controls.y)
-    AddTooltip(controls.enabled, "Power text", "Off by default. Moves, fades and hides with the Alternative Mana bar and uses the "
-        .. "shared font and number style.")
-end
-
-function Page:RefreshAlternativeManaText(bars, altManaOn)
-    local on = altManaOn and BoolValue(bars, "altManaTextEnabled", false)
-    local mode = tostring(bars.altManaTextMode or "PERCENT"):upper()
-    SetControlsEnabled(self.groups.altManaText, on)
-    if not self.altManaText then return end
-    SetControlEnabled(self.altManaText.sep, on and Page.ALT_MANA_TEXT_JOINED[mode] == true)
-    SetControlEnabled(self.altManaTextHide, on and HasPercent(mode))
-    local reasons = self._msuf2DisabledReasons
-    if not (reasons and W.SetControlsDisabledReason) then return end
-    if not reasons.altManaText then
-        local textOff = W.TurnOnReason("Show power text", function() return BoolValue(Bars(), "altManaTextEnabled", false) end)
-        reasons.altManaText = function(control) return reasons.altMana(control) or textOff(control) end
-    end
-    W.SetControlsDisabledReason(self.groups.altManaText, reasons.altManaText)
-    W.SetControlDisabledReason(self.altManaText.sep, reasons.altManaText)
-    W.SetControlDisabledReason(self.altManaTextHide, reasons.altManaText)
-end

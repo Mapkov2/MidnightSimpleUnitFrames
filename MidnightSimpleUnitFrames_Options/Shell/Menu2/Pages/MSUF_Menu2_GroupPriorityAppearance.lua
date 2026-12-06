@@ -1,6 +1,6 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local GP, Schema = M.GroupPage, M.ControlSchema
+local GP = M.GroupPage
 local Appearance = {}
 M.GroupFrameAppearance = Appearance
 local INHERIT = "__MSUF_INHERIT_GROUP__"
@@ -51,52 +51,41 @@ end
 local function ControlPath(scope, key)
     return "appearance." .. (scope == "priority" and "" or scope .. ".") .. key:lower()
 end
-function Appearance.Build(ctx, b, priority, setPriorityOption)
-    local owner = priority and "priority" or GP.CurrentScope()
-    local section = b:CollapsibleSection("appearance", "Appearance", priority and 360 or 150, false)
-    Schema.Section(section, priority and "profile" or "group")
-    section.appearanceWidgets = {}
-    local built = 0
-    for _, row in ipairs(rows) do
-        if priority or row.group then
-            local key, label = row[1], row[2]
-            local isColor = key == "barOutlineColor"
-            local function Read()
-                local conf = priority and MSUF.GF.GetPriorityConf() or GP.Conf(owner)
-                local value = conf[key]
-                if isColor then
-                    if type(value) == "table" then return unpack(value) end
-                    local gf = MSUF.GF
-                    if gf.GetPriorityBaseKind and gf.GetCompiledSpec then
-                        local spec = gf.GetCompiledSpec(gf.GetPriorityBaseKind() or "party")
-                        local border = spec and spec.border
-                        if border then return border.r, border.g, border.b, border.a end
-                    end
-                    return 0, 0, 0, 1
-                end
-                if value == nil then return INHERIT end
-                if row[3] == boolValues then return value and "ON" or "OFF" end
-                return value
+-- The Schema row of one appearance control, without its card position: the page and the editor spec bind the same row.
+function Appearance.Line(ctx, owner, row, priority, setPriorityOption)
+    local key, label = row[1], row[2]
+    local isColor = key == "barOutlineColor"
+    local function Read()
+        local conf = priority and MSUF.GF.GetPriorityConf() or GP.Conf(owner)
+        local value = conf[key]
+        if isColor then
+            if type(value) == "table" then return unpack(value) end
+            local gf = MSUF.GF
+            if gf.GetPriorityBaseKind and gf.GetCompiledSpec then
+                local spec = gf.GetCompiledSpec(gf.GetPriorityBaseKind() or "party")
+                local border = spec and spec.border
+                if border then return border.r, border.g, border.b, border.a end
             end
-            local write
-            if priority then
-                write = { call = setPriorityOption, context = ctx, convert = isColor and Color or ToProfile, args = { label } }
-            else
-                write = { call = GP.Set, group = true, convert = ToProfile, args = { "visual" } }
-            end
-            local target = "gf_" .. owner .. "." .. key
-            local meta = GP.ControlMeta(ctx, ControlPath(owner, key))
-            meta.setting, meta.settingKey = target, target
-            local line = { isColor and "color" or "dropdown", key, nil, isColor and { label } or { label, function() return Values(row) end, 280 },
-                { built % 2 == 0 and 16 or 325, -24 - math.floor(built/2)*50, 280, "LEFT" },
-                setting = target, get = Read, write = write,
-                meta = meta, domain = priority and "priority" or "visual", scope = priority and "profile" or "group" }
-            local widget = Schema.Build(ctx, section, { line }, Schema.UnitOptions())[key]
-            section.appearanceWidgets[meta.controlId] = widget
-            built = built + 1
+            return 0, 0, 0, 1
         end
+        if value == nil then return INHERIT end
+        if row[3] == boolValues then return value and "ON" or "OFF" end
+        return value
     end
+    local write
+    if priority then
+        write = { call = setPriorityOption, context = ctx, convert = isColor and Color or ToProfile, args = { label } }
+    else
+        write = { call = GP.Set, group = true, convert = ToProfile, args = { "visual" } }
+    end
+    local target = "gf_" .. owner .. "." .. key
+    local meta = GP.ControlMeta(ctx, ControlPath(owner, key))
+    meta.setting, meta.settingKey = target, target
+    return { isColor and "color" or "dropdown", key, nil, isColor and { label } or { label, function() return Values(row) end, 280 },
+        setting = target, get = Read, write = write,
+        meta = meta, domain = priority and "priority" or "visual", scope = priority and "profile" or "group" }
 end
+Appearance.rows = rows
 function Appearance.Add(scope, add)
     local priority = scope == "priority"
     local page = priority and "gf_priority" or "gf_layout"

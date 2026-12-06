@@ -22,12 +22,6 @@ local function Chrome(parent, kind, id, args)
     return Schema.Build(nil, parent, { { kind, id, nil, args } })[id]
 end
 
-function Shared.DeclarePreview(widget, page, scope, label)
-    if not widget then return end
-    return Schema.Custom(widget, { id = "menu2." .. page .. ".unit.preview", kind = "preview",
-        labelKey = label, scope = scope, applyDomain = "preview", owner = widget })
-end
-
 -- Read-only summaries stay available while section bodies are still lazy.
 -- Each owner supplies exact field contracts; actions never infer settings from
 -- labels, runtime search records, or the position of a widget.
@@ -382,11 +376,6 @@ local function RegisterSharedControl(widget, opts, suffix, label, kind, classifi
     M.RegisterSearchWidget(widget, meta)
     return true
 end
-local function NotifyGuidedInteraction(widget)
-    if type(M.NotifyGuidedTourControlInteraction) == "function" then
-        M.NotifyGuidedTourControlInteraction(widget)
-    end
-end
 local function IsNameRelativeAnchor(value)
     return value == "NAMERIGHT" or value == "NAMELEFT"
 end
@@ -574,7 +563,6 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
         local btn = CopyPopupButton(popup, label, TargetWidth(key), "target")
         btn._msuf2CopyTarget = key
         btn:SetScript("OnClick", function()
-            NotifyGuidedInteraction(btn)
             if opts.onTargetClick then opts.onTargetClick(key, api, popup) end
             RefreshTargets()
         end)
@@ -596,7 +584,6 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
                 bind = function(widget)
                     widget:SetChecked(scopes[cat.key] == true)
                     widget:SetScript("OnClick", function(self)
-                        NotifyGuidedInteraction(self)
                         scopes[cat.key] = self:GetChecked() and true or false
                     end)
                     RegisterOwnedControl(widget, opts, "category." .. tostring(cat.key), cat.label, "toggle", "ephemeral")
@@ -608,14 +595,12 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
     local allBtn = CopyPopupButton(popup, "All", 48, "normal")
     allBtn:SetPoint("BOTTOMLEFT", popup, "BOTTOMLEFT", 16, 12)
     allBtn:SetScript("OnClick", function()
-        NotifyGuidedInteraction(allBtn)
         SetAll(true, opts.allFeedback or "All copy categories selected")
     end)
     RegisterOwnedControl(allBtn, opts, "categories.all", "All copy categories", "button", "ephemeral")
     local noneBtn = CopyPopupButton(popup, "None", 58, "normal")
     noneBtn:SetPoint("LEFT", allBtn, "RIGHT", 8, 0)
     noneBtn:SetScript("OnClick", function()
-        NotifyGuidedInteraction(noneBtn)
         SetAll(false, opts.noneFeedback or "Copy categories cleared")
     end)
     RegisterOwnedControl(noneBtn, opts, "categories.none", "No copy categories", "button", "ephemeral")
@@ -623,7 +608,6 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
         local runBtn = CopyPopupButton(popup, opts.runLabel, opts.runWidth or 128, "action")
         runBtn:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -16, 12)
         runBtn:SetScript("OnClick", function()
-            NotifyGuidedInteraction(runBtn)
             if opts.onRun then opts.onRun(api, popup) end
         end)
         RegisterOwnedControl(runBtn, opts, "run", opts.runLabel, "button", "action")
@@ -902,28 +886,6 @@ function Shared.SetFillMode(ctx, unit, family, key, peerKey, value, reason, hist
     end
     return M.RunWithHistory(historyLabel, "unit:" .. tostring(unit) .. ":" .. family .. "FillMode", Write)
 end
--- The page header stays pinned while a scope section scrolls.
-function Shared.AttachStickyHeader(ctx, builder, sec)
-    if not W.AttachStickyPageHeader then return end
-    W.AttachStickyPageHeader(sec, { pageKey = ctx and ctx.key, wrapper = ctx and ctx.wrapper, gap = 4,
-        builder = builder, ctx = ctx, flowGap = 8 })
-end
--- One tile of a picker: a skinned button with a small label along the bottom edge.
-function Shared.TileButton(parent, tileW, tileH, x, y, labelText)
-    local btn = PixelLayoutRegion(CreateFrame("Button", nil, parent, T.Template and T.Template() or nil))
-    btn:SetSize(tileW, tileH)
-    btn:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    if btn.SetBackdrop then
-        PixelLayoutRegion(btn, "SetBackdrop", { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8",
-            edgeSize = 1 })
-    end
-    local text = PixelLayoutRegion(btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-    if text.SetFont then text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", T.FontSize("micro"), "OUTLINE") end
-    text:SetPoint("BOTTOM", btn, "BOTTOM", 0, 3)
-    text:SetText(M.Tr(labelText))
-    btn._label = text
-    return btn
-end
 -- The Dispel Symbol style choices the Unit and Group pages offer; each caller gets its own list.
 function Shared.DispelSymbolStyles()
     return M.ValueTextList(
@@ -1021,7 +983,6 @@ end
 function Shared.TextBadgeValue(value)
     return tostring(value or ""):gsub("%s*/%s*", " + ")
 end
-Shared.TextBadgeNumber = M.BadgeNumber
 local HEALTH_ABSORB_BASE = {
     CURRENTABSORB = "CURRENT", FULLVALUEABSORB = "FULLVALUE", MAXABSORB = "MAX", DEFICITABSORB = "DEFICIT",
     CURMAXABSORB = "CURMAX", PERCENTABSORB = "PERCENT", CURPERCENTABSORB = "CURPERCENT",
@@ -1069,7 +1030,6 @@ function Shared.MakeTextSlotState(owner, scopeKeyFn, slotTableName, moveTableNam
     end
     local state = {}
     function state.CurrentSlot(kind)
-        if M.editorTextSlot then return M.editorTextSlot end
         local byScope = owner[slotTableName][ScopeKey()]
         local slot = byScope and byScope[kind] or "center"
         return (slot == "left" or slot == "center" or slot == "right") and slot or "center"
@@ -1231,20 +1191,6 @@ function Shared.CustomAnchorEditor(ctx, parent, opts)
         kind = "textinput", setting = opts.valueSetting or opts.valueSettingKey,
         labelKey = opts.label or "Custom Anchor Frame", scope = opts.controlDomain or "shared",
         applyDomain = "anchoring", owner = box, get = opts.getValue })
-    if M.EditorRows and not M.EditorRows.Owns(box) then
-        box._msuf2BuildEditorRow = function(rowCtx, rowParent, width, isActive)
-            local rowOpts = {}
-            for key, value in pairs(opts) do rowOpts[key] = value end
-            rowOpts.x, rowOpts.y, rowOpts.width = 0, 0, width - (opts.pickWidth or 50) - (opts.clearWidth or 50) - 10
-            rowOpts.getValue = function() if isActive() and opts.getValue then return opts.getValue() end end
-            rowOpts.canWrite = function()
-                return isActive() and box._msuf2AppliedEnabled ~= false and box:IsEnabled() and not M.IsConfigCombatLocked()
-            end
-            local row = Shared.CustomAnchorEditor(rowCtx, rowParent, rowOpts)
-            row.box._msuf2ControlSchema.id = box._msuf2ControlSchema.id
-            return row.box
-        end
-    end
     return { label = label, box = box, pick = pick, clear = clear, Refresh = Refresh }
 end
 function Shared.MakeDragSortRows(parent, defs, opts)

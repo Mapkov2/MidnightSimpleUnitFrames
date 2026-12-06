@@ -14,6 +14,18 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("zhCN")) or (MSUF.L or {})
+L["Show parts"] = "显示组件"
+L["Hide parts"] = "隐藏组件"
+L["Show only active parts"] = "仅显示启用的组件"
+L["Search all settings"] = "搜索所有设置"
+L["Inherited from All frames"] = "继承自所有框体"
+L["Upgrade complete"] = "更新完成"
+L["First start"] = "首次启动"
+L["Set up your interface"] = "设置界面"
+L["Keep your current frames or choose a preset, then preview your Suite layout."] = "保留当前框体或选择预设，然后预览 Suite 布局。"
+L["Continue with these frames"] = "使用这些框体继续"
+L["Preview a complete layout"] = "预览完整布局"
+L["Right-click a frame part to open its settings."] = "右键点击框体组件可打开对应设置。"
 L["Castbar icon"] = "法术图标"
 L["Castbar text"] = "法术名称"
 L["Castbar time"] = "施法时间"

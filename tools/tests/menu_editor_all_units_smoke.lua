@@ -24,7 +24,9 @@ mw:RunTimers()
 World.FireScript(assert(M.navButtons.uf_player), "OnClick", "LeftButton")
 mw:RunTimers()
 local ui = assert(M.cache.uf_editor.editorUI)
-assert(M.activeKey == "uf_editor" and ui.scope == "all frames" and ui.sharedSample)
+-- R3 U3: the editor opens on Player > Health; All frames (with its sample) is one tab away.
+assert(M.activeKey == "uf_editor" and ui.scope == "player" and ui.inspectedKey == "Health", "first open is not Player > Health")
+assert(ui:SetScope("all frames") and ui.scope == "all frames" and ui.sharedSample)
 ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
@@ -43,6 +45,31 @@ for _, tab in ipairs(ui.selector.values) do
         assert(ui.unitBox:IsVisible() and ui.unitBox.key == scope, "wrong native preview for " .. scope)
         for _, name in ipairs({ "Anchor", "Visibility", "Opacity", "HP Text", "Power Text", "Texture layer", "Texture 2", "Texture 3" }) do
             assert(ui.partByKey[name], "missing scoped inspector " .. scope .. "/" .. name)
+        end
+        if scope == "target" then
+            for _, kind in ipairs({ "hp", "power" }) do
+                for _, slot in ipairs({ "Left", "Center", "Right" }) do
+                    local handle = assert(mw.core.UFPreviewSelection.FindHandle(ui.unitBox, kind .. slot))
+                    assert(M.EditorPreview.Open(ui.unitBox, handle, "click"))
+                    local row = ui.inspectedSetting
+                    assert(row and row.savedKey == scope .. "." .. kind .. "Text" .. slot .. "FontSize",
+                        "wrong unit slot " .. kind .. slot)
+                    local first
+                    -- R3 U5: the "Own look" switch of a governed part leads it; the clicked slot's slider is the first real setting.
+                    for _, entry in ipairs(ui.entries) do
+                        if entry.setting and not entry.setting.ownLookCopy then first = entry.setting break end
+                    end
+                    assert(first == row and ui.partTitle:GetText():find(M.Tr(slot), 1, true), "wrong first unit slider")
+                    if slot == "Right" then
+                        local left = mw.core.UFPreviewSelection.FindHandle(ui.unitBox, kind .. "Left")
+                        left:Show()
+                        handle:Show()
+                        assert(M.PreviewSelectionBar.SelectHandle(ui.unitBox, left))
+                        assert(ui:Reveal(scope, ui.inspectedKey, row) and ui.unitBox._selectedHandle == handle,
+                            "search marked the wrong unit slot")
+                    end
+                end
+            end
         end
         local part = assert(ui.partByKey["Whole frame"])
         assert(part.presence.savedKey == scope .. ".enabled")
@@ -146,26 +173,25 @@ assert(M.activeKey == "uf_editor" and ui.scope == "target" and ui.inspectedKey =
 assert(mw.core.PublicGlobals.MSUF_OpenPage("uf_player") and M.activeKey == "uf_editor" and ui.scope == "player")
 assert(mw.core.PublicGlobals.MSUF_SwitchMirrorPage("uf_target") and M.activeKey == "uf_editor" and ui.scope == "target")
 
-local function VisibleSection(heading)
-    for _, hit in ipairs(ui.listEntries) do if hit.heading == heading then return hit end end
+-- R3 U10: a group of one part is a plain list row (no heading, no counts); the ON filter keeps it while its switch is on.
+local function Listed(part)
+    for _, hit in ipairs(ui.listEntries) do if hit.part == part and not hit.heading then return hit end end
 end
-for _, check in ipairs({ { "Power", "Resource Bar", 2 }, { "Portrait", "Portrait", 1 } }) do
-    local part = assert(ui.partByKey[check[1]])
+for _, key in ipairs({ "Power", "Portrait" }) do
+    local part = assert(ui.partByKey[key])
     local setting = assert(part.presence)
     local button = LeftSwitch(part, setting)
     if not button:GetChecked() then button:Click("LeftButton"); mw:RunTimers() end
     assert(ui:SelectPart(part.key))
     World.FireScript(ui.onFilter, "OnClick", "LeftButton")
-    local heading = assert(VisibleSection(check[2]), "ON lost " .. check[2])
-    assert(heading.known == check[3] and heading.enabled == 1, check[2] .. " presence count")
+    assert(Listed(part), "ON lost " .. key)
     button = LeftSwitch(part, setting)
-    assert(button:IsVisible() and button:GetChecked(), check[2] .. " could not be switched off")
+    assert(button:IsVisible() and button:GetChecked(), key .. " could not be switched off")
     button:Click("LeftButton")
     mw:RunTimers()
-    assert(ui.onOnly and not VisibleSection(check[2]) and ui.inspectedKey == "Whole frame", check[2] .. " left an empty section or old inspector")
+    assert(ui.onOnly and not Listed(part) and ui.inspectedKey == "Whole frame", key .. " left an empty row or old inspector")
     World.FireScript(ui.allFilter, "OnClick", "LeftButton")
-    heading = assert(VisibleSection(check[2]), "All lost " .. check[2])
-    assert(heading.known == check[3] and heading.enabled == 0)
+    assert(Listed(part), "All lost " .. key)
     button = LeftSwitch(part, setting)
     assert(button:IsVisible() and not button:GetChecked())
     button:Click("LeftButton")
@@ -209,13 +235,15 @@ local function CheckAccordion(unit)
     assert(ui:SelectPart("Portrait", true, nil, "all"))
     local collapsed
     for _, e in ipairs(ui.entries) do if e.disclosure and not e.expanded then collapsed = true end end
-    assert(collapsed and ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText() == M.Tr("Advanced settings"))
+    assert(collapsed and ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText():find("^" .. M.Tr("All settings") .. " %(%d+%)$"),
+        "R3 U6: the tab reads All settings (N)")
     local function Basics(name)
         assert(ui:SelectPart(name, false, nil, "basics"))
         local fields, n = {}, 0
         for _, entry in ipairs(ui.entries) do
             local row = entry.setting
-            if row then
+            -- R3 U5: the "Own look" switch leading a governed part is not one of the promoted Basics fields.
+            if row and not row.ownLookCopy then
                 n = n + 1
                 fields[row.savedKey:match("([^.]+)$")] = true
                 fields[row.control:match("([^.]+)$")] = true
@@ -257,11 +285,70 @@ for _, tab in ipairs(ui.selector.values) do if tab.value ~= "all frames" then Ch
 assert(not M.navButtons.auras3_styling, "duplicate Auras rail item")
 assert(ui:SetScope("all frames"))
 assert(ui:SelectPart("Health", true, nil, "basics"))
-assert(ui.allButton._msuf2Label:GetText() == M.Tr("Advanced settings"))
+assert(ui.allButton._msuf2Label:GetText():find("^" .. M.Tr("All settings") .. " %(%d+%)$"))
 local basicHealth = {}
-for _, entry in ipairs(ui.entries) do if entry.setting then basicHealth[entry.setting.key] = true end end
+for _, entry in ipairs(ui.entries) do if entry.setting then basicHealth[#basicHealth + 1] = entry.setting.key end end
 assert(ui:SelectPart("Health", true, nil, "all"))
-for _, entry in ipairs(ui.entries) do if entry.setting then assert(not basicHealth[entry.setting.key]) end end
+-- R3 U6: All settings lists the Basics rows first and flat, then the rest, each row once.
+local seen, listed = {}, 0
+for _, entry in ipairs(ui.entries) do
+    if entry.setting then
+        listed = listed + 1
+        assert(not seen[entry.setting.key], "All settings repeats a row")
+        seen[entry.setting.key] = true
+        if listed <= #basicHealth then assert(entry.setting.key == basicHealth[listed], "All settings did not lead with Basics") end
+    end
+end
+assert(listed >= #basicHealth)
+local function CheckCastbarTextures(mode)
+    assert(ui:SelectPart("Castbar", true, nil, mode))
+    if mode == "all" then
+        ui.currentRows.openDetails["Textures & Outline"] = true
+        ui.currentRows.openDetails.Colors = true
+        ui:RefreshSelection()
+    end
+    local previous, fill, background
+    for _, entry in ipairs(ui.entries) do
+        local row = entry.setting
+        if row and row.savedKey == "general.castbarTexture" then fill = row end
+        if row and row.savedKey == "general.castbarBackgroundTexture" then
+            assert(fill and previous == fill, "castbar textures are split in " .. mode)
+            background = row
+        end
+        previous = row
+    end
+    assert(fill and background, "both castbar textures must be present in " .. mode)
+    for _, setting in ipairs({fill, background}) do
+        ui.revealSetting = setting.key
+        M.EditorShellPanels.Inspector.PaintRows(ui)
+        local button = assert(ui.unitEditorWidgets[setting.key])
+        assert(button._msuf2Title:GetText() == M.Tr(setting == fill and "Foreground texture" or "Castbar background texture"))
+        if mode == "all" then
+            local field = setting == fill and "castbarTexture" or "castbarBackgroundTexture"
+            local other = setting == fill and "castbarBackgroundTexture" or "castbarTexture"
+            local prior = db.general[other]
+            local choice = button._msuf2CommandAction.get() == "Blizzard" and "Solid" or "Blizzard"
+            button._msuf2OnValueChanged(choice)
+            assert(db.general[field] == choice and db.general[other] == prior, "wrong castbar texture changed")
+        end
+    end
+    if mode == "all" then
+        local firstColor
+        for _, entry in ipairs(ui.entries) do
+            if entry.setting and entry.setting.color then firstColor = entry.setting break end
+        end
+        ui.revealSetting = assert(firstColor).key
+        M.EditorShellPanels.Inspector.PaintRows(ui)
+        local header = assert(ui.currentRows.disclosures.Colors)
+        local holder = assert(ui.currentRows.widgets[firstColor.key])
+        local _,_,_,_,hy = header:GetPoint()
+        local _,_,_,_,ry = holder:GetPoint()
+        assert(hy - header:GetHeight() - ry >= 4, "Colors disclosure overlaps the first color")
+        assert(ui.unitEditorWidgets[firstColor.key]._msuf2Title:GetJustifyH() == "LEFT")
+    end
+end
+CheckCastbarTextures("basics")
+CheckCastbarTextures("all")
 local appearanceModel = M.AurasParts.Model
 local appearanceId = "menu2.auras3_styling.auras.style.appearance.icon-style.styleborderenabled"
 for _, name in ipairs({ "Buffs", "Debuffs", "Defensive Buffs", "Dots on target", "External Defensives" }) do
@@ -338,7 +425,7 @@ local check = LeftSwitch(opacity, opacity.presence)
 check:Click("LeftButton")
 assert(ui.inspectedKey == "Opacity" and cfg.opacityEnabled == false)
 CompareAlpha(false)
-assert(ui.headingActions["Health Bar"] == ui.actionButtons[1] and ui.headingActions["Resource Bar"] == ui.actionButtons[2])
+assert(ui.headingActions["Health bar"] == ui.actionButtons[1] and ui.headingActions["Power bar"] == ui.actionButtons[2])
 assert(ui.actionsHeight == 0, "opacity colors added a separate button row")
 assert(cfg.hpBarAlpha == .85 and cfg.hpBgAlpha == .44 and cfg.powerBarAlpha == .65 and cfg.oocFadeAlpha == .45)
 LeftSwitch(opacity, opacity.presence):Click("LeftButton")
@@ -346,7 +433,7 @@ CompareAlpha(true)
 local function CheckOpacityLinks(scope)
     local opened, picker = nil, M.Widgets.OpenContextColors
     M.Widgets.OpenContextColors = function(_, opts) opened = opts end
-    for _, spec in ipairs({ { "health", "Health Bar" }, { "resource", "Resource Bar" } }) do
+    for _, spec in ipairs({ { "health", "Health bar" }, { "resource", "Power bar" } }) do
         local id = "menu2.uf_" .. scope .. ".section.transparency.colors." .. spec[1]
         assert(M.EditorPilot.RevealResult("uf_" .. scope, { controlId = id }))
         local link = assert(ui.headingActions[spec[2]])
@@ -376,7 +463,7 @@ CheckWholePalette("pet")
 CheckWholePalette("player")
 assert(M.EditorPilot.RevealResult("uf_player", {controlId="menu2.uf_player.auras.unit-workspace.lane.buff.blacklist.add-manual",
     prepareKind="unitAuraWorkspace", prepareValue="buff_blacklist"}))
-assert(ui.auraListEntry and ui.auraListScroll:IsVisible())
+assert(ui.inspectedKey == "Buffs" and ui.auraListEntry and ui.auraListTool.scroll:IsVisible())
 local palette = M.CreateNavSearchPalette(M.frame, M.nav.searchBox)
 local function Result(page, exact)
     return palette:OpenResult({ key = page, label = "exact setting", exactTarget = exact }, "exact setting")

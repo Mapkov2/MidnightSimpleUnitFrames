@@ -458,6 +458,27 @@ local function RuntimeBounds(kind)
   return ExpandBounds(nil, RuntimeAnchor(kind))
 end
 
+local function InspectGroupAt(kind, x, y)
+  local gf = GF()
+  local inspect = EM2.Movers.GroupElementAt
+  if RuntimeAnchor(kind) then
+    local part, slot
+    gf.ForEachHeader(RuntimeHeaderKey(kind), function(header)
+      if part or not header:IsShown() then return end
+      for index = 1, CaptureChildren(header:GetChildren()) do
+        part, slot = inspect(_childScratch[index], x, y)
+        if part then return true end
+      end
+    end)
+    return part, slot
+  end
+  local frames = gf._previewFrames and gf._previewFrames[kind]
+  for _, frame in ipairs(frames or {}) do
+    local part, slot = inspect(frame, x, y)
+    if part then return part, slot end
+  end
+end
+
 local function SetFrameToBounds(frame, bounds)
   if not (frame and bounds) then return false end
   local w = max((bounds.r or 0) - (bounds.l or 0), 1)
@@ -1147,6 +1168,7 @@ local function RegisterGF()
       canResize = false,
       canNudge  = true,
       getFrame  = function() return SyncContainer(regKind) end,
+      inspectAt = function(x, y) return InspectGroupAt(regKind, x, y) end,
       getConf   = function() return GetConf(regKind) end,
       isEnabled = function() return KindEnabled(regKind) end,
       onEnter   = EnterEditMode,

@@ -163,6 +163,11 @@ end
 local function SetPreviewGuidesEnabled(enabled)
     Section("general").classPowerPreviewGuidesEnabled = enabled ~= false
 end
+-- The two saved switches the editor's row specs (Specs/MSUF_Menu2_Specs_Power.lua) bind: the preview reads them when it shows.
+Preview.Settings, Preview.Meta = PREVIEW_SETTINGS, PreviewControlMeta
+Preview.GuidesEnabled, Preview.SetGuidesEnabled = PreviewGuidesEnabled, SetPreviewGuidesEnabled
+function Preview.AnimationSaved() return Section("general").classPowerPreviewAnimate == true end
+function Preview.SetAnimationSaved(enabled) Section("general").classPowerPreviewAnimate = enabled == true end
 local function LayerAvailable(preview, key)
     local available = preview and preview.layerAvailable
     return not (available and available[key] == false)

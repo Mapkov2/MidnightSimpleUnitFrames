@@ -11,6 +11,18 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("koKR")) or (MSUF.L or {})
+L["Show parts"] = "구성 요소 표시"
+L["Hide parts"] = "구성 요소 숨기기"
+L["Show only active parts"] = "활성 구성 요소만 표시"
+L["Search all settings"] = "모든 설정 검색"
+L["Inherited from All frames"] = "전체 프레임 설정 상속"
+L["Upgrade complete"] = "업데이트 완료"
+L["First start"] = "첫 실행"
+L["Set up your interface"] = "인터페이스 설정"
+L["Keep your current frames or choose a preset, then preview your Suite layout."] = "현재 프레임을 유지하거나 사전 설정을 선택한 후 Suite 레이아웃을 미리 봅니다."
+L["Continue with these frames"] = "이 프레임으로 계속"
+L["Preview a complete layout"] = "전체 레이아웃 미리 보기"
+L["Right-click a frame part to open its settings."] = "프레임의 구성 요소를 우클릭하면 설정이 열립니다."
 L["Castbar icon"] = "주문 아이콘"
 L["Castbar text"] = "주문 이름"
 L["Castbar time"] = "시전 시간"

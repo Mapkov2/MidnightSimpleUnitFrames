@@ -12,7 +12,7 @@ if not EM2 then return end
 local Movers = {}
 EM2.Movers = Movers
 
-local max = math.max
+local max, min = math.max, math.min
 local W8 = "Interface/Buttons/WHITE8X8"
 local FONT = STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"
 local U = EM2.Util or {}
@@ -40,101 +40,13 @@ local function T()
     }
 end
 
+local DOUBLE_CLICK_SECONDS = 0.5
 local movers = {}
 local moverParent
 local pendingDragFrame
 local pendingDragMover
 local pendingDragStartX
 local pendingDragStartY
-
-local guidedCueMover
-
-local function GuidedPlacementPending()
-    local tour = MSUF.GuidedTour6
-    if not (tour and type(tour.GetState) == "function") then return false end
-    local state = tour:GetState()
-    local preferences = state and state.preferences
-    if not (state and state.status == "active" and preferences) then return false end
-    local menu = MSUF.MSUF2
-    if menu and menu.IsQuickTourPlacement and menu.IsQuickTourPlacement(state.currentStageId) then return false end
-    if state.currentStageId == "group_edit_mode" then
-        return preferences.groupEditModeMoved ~= true or preferences.groupEditModePopupOpened ~= true, "gf_party"
-    end
-    local anchor = preferences.unitframeCooldownAnchor
-    return state.currentStageId == "edit_mode"
-        and (anchor == "cooldown" or anchor == "independent")
-        and (preferences.editModeMoved ~= true or preferences.editModePopupOpened ~= true), "player"
-end
-
-local function HideGuidedPlacementCue()
-    local cue = guidedCueMover and guidedCueMover._msufGuidedPlacementCue
-    if cue then cue:Hide() end
-    guidedCueMover = nil
-end
-
-local function EnsureGuidedPlacementCue(mover)
-    local cue = mover and mover._msufGuidedPlacementCue
-    if cue then return cue end
-    cue = PixelLayoutRegion(CreateFrame("Frame", nil, mover))
-    cue:SetAllPoints(mover)
-    cue:EnableMouse(false)
-    cue:SetFrameLevel((mover:GetFrameLevel() or 1) + 20)
-
-    local function CreateArrow(point, relativePoint, x)
-        local arrow = PixelLayoutRegion(cue:CreateTexture(nil, "OVERLAY", nil, 7))
-        local usedAtlas = false
-        -- Classic Era / TBC clients do not ship the NPE atlas; SetAtlas on an
-        -- unknown name raises, so probe the atlas before using it.
-        local atlasAPI = C_Texture
-        local hasAtlas = arrow.SetAtlas and atlasAPI and type(atlasAPI.GetAtlasInfo) == "function"
-            and atlasAPI.GetAtlasInfo("NPE_ArrowRight") ~= nil
-        if hasAtlas then
-            arrow:SetAtlas("NPE_ArrowRight", false)
-            usedAtlas = true
-        end
-        if not usedAtlas then arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow") end
-        arrow:SetSize(28, 28)
-        arrow:SetPoint(point, mover, relativePoint, x, 0)
-        local th = T()
-        arrow:SetVertexColor(th.titleR, th.titleG, th.titleB, 1)
-        return arrow
-    end
-
-    cue._leftArrow = CreateArrow("RIGHT", "LEFT", -10)
-    cue._rightArrow = CreateArrow("LEFT", "RIGHT", 10)
-    if cue._rightArrow.SetRotation then cue._rightArrow:SetRotation(math.pi) end
-    cue._label = PixelLayoutRegion(cue:CreateFontString(nil, "OVERLAY"))
-    cue._label:SetFont(FONT, FontSize("caption"), "OUTLINE")
-    cue._label:SetPoint("BOTTOM", mover, "TOP", 0, 18)
-    cue._label:SetText(Tr("Drag this frame once"))
-    local th = T()
-    cue._label:SetTextColor(th.titleR, th.titleG, th.titleB, 1)
-    mover._msufGuidedPlacementCue = cue
-    return cue
-end
-
-function Movers.RefreshGuidedPlacementCue()
-    HideGuidedPlacementCue()
-    local pending, preferredKey = GuidedPlacementPending()
-    if not (moverParent and moverParent:IsShown() and pending) then return end
-    local target = movers[preferredKey] or movers.player
-    if not (target and target:IsShown()) then
-        for _, mover in pairs(movers) do
-            if mover:IsShown() then target = mover break end
-        end
-    end
-    if not target then return end
-    guidedCueMover = target
-    local cue = EnsureGuidedPlacementCue(target)
-    local tour = MSUF.GuidedTour6
-    local state = tour and type(tour.GetState) == "function" and tour:GetState() or nil
-    local preferences = state and state.preferences or {}
-    local moved = preferredKey == "gf_party"
-        and preferences.groupEditModeMoved == true
-        or preferredKey ~= "gf_party" and preferences.editModeMoved == true
-    cue._label:SetText(Tr(moved and "Click this frame for its size popup" or "Drag this frame once"))
-    cue:Show()
-end
 
 local function RefreshUFPreview(reason)
     if PublicGlobals.MSUF_InCombat == true or (InCombatLockdown and InCombatLockdown()) then return end
@@ -155,12 +67,85 @@ local function ClearPreviewNudgeTarget()
     MSUF.Require("MSUF_EM2_SetPreviewNudgeTarget", CALLER)(nil)
 end
 
+local function OwnsPoint(region, x, y)
+    if not region or (region.IsVisible and not region:IsVisible()) then return false end
+    local left, right, top, bottom = FrameRectToUI(region)
+    return left and right > left and top > bottom and x >= left and x <= right and y >= bottom and y <= top
+end
+
+local textParts = {
+    { "hpTextLeft", "hp", "left" }, { "hpTextCenter", "hp", "center" }, { "hpTextRight", "hp", "right" },
+    { "powerTextLeft", "power", "left" }, { "powerTextCenter", "power", "center" }, { "powerTextRight", "power", "right" },
+    { "nameText", "name" },
+}
+
+function Movers.UnitElementAt(frame, x, y)
+    if not frame or (frame.IsVisible and not frame:IsVisible()) then return end
+    for _, part in ipairs(textParts) do
+        if OwnsPoint(frame[part[1]], x, y) then return part[2], part[3] end
+    end
+    if OwnsPoint(frame.MSUFPortraitHolder, x, y) then return "portrait" end
+    local power = frame.targetPowerBar or frame.powerBar or frame.Power
+    if power and not power._msufDetached and not frame._msufPowerBarDetached
+        and OwnsPoint(power, x, y) then return "powerbar" end
+    if OwnsPoint(frame.hpBar or frame.Health, x, y) then return "healthbar" end
+end
+
+function Movers.GroupElementAt(frame, x, y)
+    if not frame or (frame.IsVisible and not frame:IsVisible()) then return end
+    if frame._msufGFTargetVisualShown == true then
+        local left, right, top, bottom = FrameRectToUI(frame)
+        if left and x >= left and x <= right and y >= bottom and y <= top
+            and min(x - left, right - x, y - bottom, top - y) <= 3 then return "targethighlight" end
+    end
+    return Movers.UnitElementAt(frame, x, y)
+end
+
+local function CastbarElementAt(frame, x, y)
+    if not frame or (frame.IsVisible and not frame:IsVisible()) then return end
+    if OwnsPoint(frame.timeText, x, y) then return "casttime" end
+    if OwnsPoint(frame.castTargetText, x, y) then return "casttarget" end
+    if OwnsPoint(frame.castText, x, y) then return "casttext" end
+    if OwnsPoint(frame.icon, x, y) then return "casticon" end
+    if OwnsPoint(frame, x, y) then return "castbar" end
+end
+Movers.CastbarElementAt = CastbarElementAt
+
+local function InspectMover(key, cfg)
+    if not (EM2.Focus and EM2.Focus.OpenElement and GetCursorPosition) or IsConfigCombatLocked() then return end
+    if not (cfg.inspectAt or cfg.popupType == "unit" or cfg.popupType == "castbar") then return end
+    local x, y = GetCursorPosition()
+    local _, _, scale = MSUF.Geometry.ScaleRatio(UIParent, "edit")
+    if not (x and y) then return end
+    x, y = x / scale, y / scale
+    local component, slot
+    if cfg.inspectAt then
+        component, slot = cfg.inspectAt(x, y)
+    else
+        local frame = cfg.getFrame and cfg.getFrame()
+        local inspect = cfg.popupType == "castbar" and CastbarElementAt or Movers.UnitElementAt
+        component, slot = inspect(frame, x, y)
+    end
+    if component then return EM2.Focus.OpenElement(key, component, slot) end
+end
+
 local function UndoBeginMove(category, key)
     return MSUF.Require("MSUF_EM_UndoBeginChange", CALLER)(category, key, "Move")
 end
 
 local function UndoCommitMove()
     MSUF.Require("MSUF_EM_UndoCommitChange", CALLER)()
+end
+
+--- The first click of the pair already selected the mover and opened its quick popup; the
+--- double-click replaces that popup with the editor part under the cursor. A client that
+--- reports the second click only as a double-click keeps every other button's click.
+local function MoverDoubleClick(self, button)
+    self = self._msufPrimaryMover or self
+    if button ~= "LeftButton" then return self:GetScript("OnClick")(self, button) end
+    local key = self._barKey
+    local cfg = key and EM2.Registry.Get(key)
+    if cfg and InspectMover(key, cfg) and EM2.Popups and EM2.Popups.CloseAll then EM2.Popups.CloseAll() end
 end
 
 local function ExpandBounds(bounds, l, r, t, b)
@@ -250,6 +235,7 @@ local function SyncSupplementalMoverRegions(mover, cfg)
             region:SetScript("OnDragStart", function() Forward("OnDragStart", "LeftButton") end)
             region:SetScript("OnDragStop", function() Forward("OnDragStop", "LeftButton") end)
             region:SetScript("OnClick", function(_, button) Forward("OnClick", button) end)
+            region:SetScript("OnDoubleClick", MoverDoubleClick)
             regions[index] = region
             if EM2.OverlapPicker then EM2.OverlapPicker.AddRegion(mover, region) end
         end
@@ -463,7 +449,6 @@ local function CreateMover(key, cfg)
             self._msufDragCursorX, self._msufDragCursorY = nil, nil
         end
         self:UpdateLabelVisibility()
-        if self._msufGuidedPlacementCue then self._msufGuidedPlacementCue:Hide() end
         self._coordFS:Show()
         if EM2.Focus and EM2.Focus.ClearHover then EM2.Focus.ClearHover("drag") end
 
@@ -516,7 +501,6 @@ local function CreateMover(key, cfg)
         if EM2.Focus and EM2.Focus.SetHover and self:IsMouseOver() then
             EM2.Focus.SetHover(key, nil, nil, { source = "mover", force = true })
         end
-        Movers.RefreshGuidedPlacementCue()
         return moved
     end
 
@@ -525,6 +509,16 @@ local function CreateMover(key, cfg)
     mover:SetScript("OnMouseDown", function(self, button)
         if not self._dragging and (button == "LeftButton" or button == "RightButton") then
             self._suppressNextClick = nil
+        end
+        if button == "LeftButton" then
+            --- The second press of a double-click must not start another drag; a real
+            --- drag still starts from OnDragStart.
+            local now, last = GetTime(), self._lastPress
+            --- The handler goes on with the first press, so creating a mover costs nothing extra.
+            if not last then self:SetScript("OnDoubleClick", MoverDoubleClick) end
+            local again = last and now > last and now - last <= DOUBLE_CLICK_SECONDS
+            self._lastPress = not again and now or nil
+            if again then return end
         end
         return BeginMoverDrag(self, button)
     end)
@@ -557,6 +551,7 @@ local function CreateMover(key, cfg)
             return
         end
         if button ~= "LeftButton" and button ~= "RightButton" then return end
+        if button == "RightButton" and InspectMover(key, cfg) then return end
         if picker and picker.TryOpen(self) then return end
         OpenMoverPopup(self)
     end)
@@ -585,7 +580,6 @@ local function SyncRegisteredMovers(reg)
             end
         end
     end
-    Movers.RefreshGuidedPlacementCue()
 end
 
 function Movers.Show()
@@ -603,7 +597,6 @@ function Movers.Show()
 end
 
 function Movers.Hide()
-    HideGuidedPlacementCue()
     if moverParent then
         U.StopEntryFade(moverParent)
         moverParent:Hide()

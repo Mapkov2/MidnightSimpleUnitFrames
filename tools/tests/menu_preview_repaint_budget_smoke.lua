@@ -125,6 +125,12 @@ methods.SetTexCoord = function(self, a, b, c, d) Reuse(self, "texCoord", a, b, c
 methods.SetBackdropColor = function(self, r, g, b, a) Reuse(self, "backdropColor", r, g, b, a) end
 methods.SetBackdropBorderColor = function(self, r, g, b, a) Reuse(self, "backdropBorderColor", r, g, b, a) end
 methods.SetStatusBarColor = function(self, r, g, b, a) Reuse(self, "statusBarColor", r, g, b, a) end
+-- The stub's getter reads its own field; the replacement keeps the colour in its reused table, so the getter follows it
+-- (the group preview captures the bar's configured colour through GetStatusBarColor).
+methods.GetStatusBarColor = function(self)
+    local color = rawget(self, "statusBarColor") or {}
+    return color[1], color[2], color[3], color[4]
+end
 methods.SetTextColor = function(self, r, g, b, a) Reuse(self, "textColor", r, g, b, a) end
 methods.SetShadowColor = function(self, r, g, b, a) Reuse(self, "shadowColor", r, g, b, a) end
 -- Proportional glyph widths: a value text whose digits change changes width,
@@ -222,7 +228,7 @@ local function CheckRepaint(label, result)
     Check(result.kb < REPAINT_KB_CEILING, string.format("%s costs %.2f KB per repaint (ceiling %d KB)", label, result.kb, REPAINT_KB_CEILING))
 end
 
-env.MSUF_EnsureDB(true)
+MSUF.Require("MSUF_EnsureDB", "menu_preview_repaint_budget_smoke")(true)
 local M = MSUF.MSUF2
 -- A key without a compiled spec (a unit the client has no frames for) must
 -- not recompile the unit config on every repaint.
@@ -316,15 +322,21 @@ local function SnapValue(value)
     if type(value) == "number" then return string.format("%.6f", value) end
     return tostring(value)
 end
+-- The preview's aura reflow hides the first aura icon once its sample expires (Auras3 MockAuraPainter
+-- UpdatePreviewReflow). A tick leaves the hidden icon's regions alone while a full refresh repaints them; nothing
+-- under it is drawn, so only the shown flags of those regions are compared.
 local function Snapshot(rootRegion)
-    local ids, order = {}, {}
-    local function Index(region)
+    local ids, order, undrawn = {}, {}, {}
+    local function Index(region, hidden)
         if type(region) ~= "table" or ids[region] then return end
         order[#order + 1] = region
         ids[region] = #order
-        for _, child in ipairs(rawget(region, "children") or {}) do Index(child) end
-        for _, child in ipairs(rawget(region, "regions") or {}) do Index(child) end
-        Index(rawget(region, "statusBarTexture"))
+        undrawn[region] = hidden
+        local flow = rawget(region, "_msufPreviewAuraReflow")
+        hidden = hidden or (type(flow) == "table" and flow.hidden == true)
+        for _, child in ipairs(rawget(region, "children") or {}) do Index(child, hidden) end
+        for _, child in ipairs(rawget(region, "regions") or {}) do Index(child, hidden) end
+        Index(rawget(region, "statusBarTexture"), hidden)
     end
     Index(rootRegion)
     local lines = {}
@@ -332,9 +344,9 @@ local function Snapshot(rootRegion)
         local region, parts = order[index], {}
         for _, field in ipairs(SNAP_SCALARS) do
             local value = rawget(region, field)
-            if value ~= nil then parts[#parts + 1] = field .. "=" .. SnapValue(value) end
+            if value ~= nil and (not undrawn[region] or field == "shown") then parts[#parts + 1] = field .. "=" .. SnapValue(value) end
         end
-        for _, field in ipairs(SNAP_TUPLES) do
+        for _, field in ipairs(undrawn[region] and {} or SNAP_TUPLES) do
             local value = rawget(region, field)
             if type(value) == "table" then
                 parts[#parts + 1] = field .. "=" .. SnapValue(value[1]) .. "," .. SnapValue(value[2]) .. ","
@@ -342,16 +354,16 @@ local function Snapshot(rootRegion)
             end
         end
         local gradient = rawget(region, "gradient")
-        if type(gradient) == "table" then
+        if type(gradient) == "table" and not undrawn[region] then
             local from, to = gradient.from or {}, gradient.to or {}
             parts[#parts + 1] = "gradient=" .. tostring(gradient.orientation) .. ":" .. SnapValue(from.r) .. "," .. SnapValue(from.g)
                 .. "," .. SnapValue(from.b) .. "," .. SnapValue(from.a) .. ":" .. SnapValue(to.r) .. "," .. SnapValue(to.g)
                 .. "," .. SnapValue(to.b) .. "," .. SnapValue(to.a)
         end
         local allPoints = rawget(region, "allPoints")
-        if allPoints ~= nil then parts[#parts + 1] = "all=" .. tostring(ids[allPoints] or allPoints == true or "?") end
+        if allPoints ~= nil and not undrawn[region] then parts[#parts + 1] = "all=" .. tostring(ids[allPoints] or allPoints == true or "?") end
         local points = rawget(region, "points")
-        for p = 1, type(points) == "table" and #points or 0 do
+        for p = 1, type(points) == "table" and not undrawn[region] and #points or 0 do
             local e = points[p]
             parts[#parts + 1] = "pt" .. p .. "=" .. tostring(e.point) .. ":" .. tostring(ids[e.relativeTo] or (e.relativeTo == nil and "nil" or "?"))
                 .. ":" .. tostring(e.relativePoint) .. ":" .. SnapValue(e.x) .. ":" .. SnapValue(e.y)
@@ -482,7 +494,9 @@ end
 do
     local bars = env.MSUF_DB.bars
     local savedKey, savedSpec, savedText = M.activeKey, M._msuf2ClassPowerPreviewSpecKey, bars.classPowerShowText
-    M.activeKey, bars.classPowerShowText = "classpower", true
+    -- Shadow's Insanity bar is the Class Resources page's "Show Insanity bar (Shadow)" option, off by default.
+    local savedShadow = bars.showShadowMana
+    M.activeKey, bars.classPowerShowText, bars.showShadowMana = "classpower", true, true
     for _, specKey in ipairs({ "rogue_combo", "priest_shadow" }) do
         if M.ClassPowerPreviewSpecs and M.ClassPowerPreviewSpecs[specKey] then
             M._msuf2ClassPowerPreviewSpecKey = specKey
@@ -496,6 +510,7 @@ do
         end
     end
     M.activeKey, M._msuf2ClassPowerPreviewSpecKey, bars.classPowerShowText = savedKey, savedSpec, savedText
+    bars.showShadowMana = savedShadow
     local savedStatusMode = Preview.statusPreviewMode
     Preview.statusPreviewMode = "all"
     AnimateUnit("player", "unit player status")

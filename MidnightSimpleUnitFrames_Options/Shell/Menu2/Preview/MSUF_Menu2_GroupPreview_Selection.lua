@@ -39,8 +39,8 @@ end
 -- The aura lane each aura section drives; the EM2 focus request names the same lane.
 local SECTION_AURA_LANE = { buffs = "buff", debuffs = "debuff", externals = "externals" }
 local SCOPE_PAGE_KEY = { raid = "gf_raid", mythicraid = "gf_mythicraid" }
-local function OpenGFSection(sectionKey, box, handle, editorOnly)
-    if M.EditorPreview and M.EditorPreview.Open(box, handle, "group-preview") then return true end
+local function OpenGFSection(sectionKey, box, handle, editorOnly, source)
+    if M.EditorPreview and M.EditorPreview.Open(box, handle, source or "group-preview") then return true end
     if editorOnly then return false end
     M.gfPreviewFocus = sectionKey
     local pageKey = PageForGFSection(sectionKey)

@@ -88,6 +88,45 @@ local function ApplyScopedBarGradientColors(reason)
     })
 end
 
+local function GradientRGB(prefix)
+    return tonumber(GradientScopeGet(prefix .. "R", 0)) or 0,
+        tonumber(GradientScopeGet(prefix .. "G", 0)) or 0, tonumber(GradientScopeGet(prefix .. "B", 0)) or 0
+end
+local function SetGradientRGB(prefix, r, g, bcol, reason)
+    GradientScopeSet(prefix .. "R", r)
+    GradientScopeSet(prefix .. "G", g)
+    GradientScopeSet(prefix .. "B", bcol)
+    ApplyScopedBarGradientColors(reason)
+end
+-- The two gradient colors and their reset: the Colors page and the unit editor bind these same definitions.
+local GRADIENT_COLORS = {
+    health = { label = "Health gradient color", prefix = "healthBarGradientColor", reason = "MSUF2_HP_GRADIENT_COLOR",
+        path = "bar_gradient.health.color" },
+    power = { label = "Power gradient color", prefix = "powerBarGradientColor", reason = "MSUF2_POWER_GRADIENT_COLOR",
+        path = "bar_gradient.power.color" },
+}
+local GRADIENT_RESET = { label = "Reset gradient colors", path = "bar_gradient.reset" }
+-- position places the swatch on the page; the editor's row has none.
+local function GradientColorRow(kind, position)
+    local def = GRADIENT_COLORS[kind]
+    return { "color", kind, { 0, 0, 0 }, { def.label }, domain = "barGradients", position = position, path = def.path,
+        get = function() return GradientRGB(def.prefix) end,
+        customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
+        set = function(r, g, bcol) SetGradientRGB(def.prefix, r, g, bcol, def.reason) end }
+end
+local function ResetGradientColors()
+    for _, def in pairs(GRADIENT_COLORS) do
+        for _, channel in ipairs({ "R", "G", "B" }) do GradientScopeSet(def.prefix .. channel, 0) end
+    end
+    ApplyScopedBarGradientColors("MSUF2_RESET_GRADIENT_COLORS")
+end
+-- The boss target highlight swatch of the Highlight Colors section.
+local function BossHighlightRow(position)
+    return { "color", "bossTargetHighlightColor", { 1, 0.82, 0 }, { "Boss target highlight color" }, position = position,
+        path = "table.bossTargetHighlightColor", source = G, apply = ApplyBossTargetHighlightColor }
+end
+Parts.BossHighlightRow, Parts.GRADIENT_RESET = BossHighlightRow, GRADIENT_RESET
+Parts.GradientColorRow, Parts.ResetGradientColors = GradientColorRow, ResetGradientColors
 
 function Build.BarGradients(ctx, b)
     local values, sectionW = GP.SCOPE_VALUES or {}, ctx.width or 720
@@ -119,37 +158,12 @@ function Build.BarGradients(ctx, b)
     local hint = W.Text(section, "Health and Power use separate gradient colors. Choosing a color creates a custom Bars override for the selected scope.",
         14, colorY + 28, sectionW - 28, T.colors.muted)
     hint:SetJustifyH("LEFT")
-    local function GradientRGB(prefix)
-        return tonumber(GradientScopeGet(prefix .. "R", 0)) or 0,
-            tonumber(GradientScopeGet(prefix .. "G", 0)) or 0, tonumber(GradientScopeGet(prefix .. "B", 0)) or 0
-    end
-    local function SetGradientRGB(prefix, r, g, bcol, reason)
-        GradientScopeSet(prefix .. "R", r)
-        GradientScopeSet(prefix .. "G", g)
-        GradientScopeSet(prefix .. "B", bcol)
-        ApplyScopedBarGradientColors(reason)
-    end
-    local function GradientRow(key, label, prefix, reason, path, position)
-        return { "color", key, { 0, 0, 0 }, { label }, domain = "barGradients", position = position, path = path,
-            get = function() return GradientRGB(prefix) end,
-            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.", set = function(r, g,
-                bcol) SetGradientRGB(prefix, r, g, bcol, reason) end }
-    end
     SchemaRows(ctx, section, {
-        GradientRow("health", "Health gradient color", "healthBarGradientColor", "MSUF2_HP_GRADIENT_COLOR",
-            "bar_gradient.health.color", { 14, colorY, compact and 180 or 190, 52 }),
-        GradientRow("power", "Power gradient color", "powerBarGradientColor", "MSUF2_POWER_GRADIENT_COLOR",
-            "bar_gradient.power.color", { compact and 14 or math.max(360, floor(sectionW * 0.50)),
-                compact and (colorY - 38) or colorY, compact and 180 or 190, 52 }),
+        GradientColorRow("health", { 14, colorY, compact and 180 or 190, 52 }),
+        GradientColorRow("power", { compact and 14 or math.max(360, floor(sectionW * 0.50)),
+            compact and (colorY - 38) or colorY, compact and 180 or 190, 52 }),
     })
-    Owned(ButtonAt(section, "Reset gradient colors", 14, resetY, 180, function()
-        for _, prefix in ipairs({ "healthBarGradientColor", "powerBarGradientColor" }) do
-            GradientScopeSet(prefix .. "R", 0)
-            GradientScopeSet(prefix .. "G", 0)
-            GradientScopeSet(prefix .. "B", 0)
-        end
-        ApplyScopedBarGradientColors("MSUF2_RESET_GRADIENT_COLORS")
-    end, "bar_gradient.reset"), "barGradients")
+    Owned(ButtonAt(section, GRADIENT_RESET.label, 14, resetY, 180, ResetGradientColors, GRADIENT_RESET.path), "barGradients")
 end
 
 function Build.Background(ctx, b)
@@ -186,9 +200,7 @@ function Build.Background(ctx, b)
     previewTrack:SetPoint("TOPRIGHT", previewPanel, "TOPRIGHT", -12, -28)
     previewTrack:SetHeight(22)
     local previewState = { mode = previewMode, healthFraction = .62 }
-    if not ctx.entry.editorSource then
-        previewState.surface = M.PreviewHelpers.NewRuntimeUnitSurface(previewTrack, "player", { hp = .62 })
-    end
+    previewState.surface = M.PreviewHelpers.NewRuntimeUnitSurface(previewTrack, "player", { hp = .62 })
 
     local opacityWarning = LabelAt(background,
         "Background opacity is set to 0%.\nColor changes are invisible. Increase Opacity under More Options in the tint color picker.",
@@ -299,28 +311,36 @@ local function SetGlobalBarMode(mode, keepFrameOverrides)
     end
 end
 
+local function CurrentBarMode()
+    local g = G()
+    local mode = g.barMode
+    if mode ~= "dark" and mode ~= "class" and mode ~= "unified" and mode ~= "gradient" then mode = (g.useClassColors and "class") or "dark" end
+    return mode
+end
+local BAR_MODE_CARDS = {
+    { mode = "dark", title = "Dark Mode", desc = "Dark, neutral bars for every frame." },
+    { mode = "class", title = "Class Colors", desc = "Health bars use Blizzard class colors." },
+    { mode = "unified", title = "Unified", desc = "One custom color for all health bars." },
+    { mode = "gradient", title = "Gradient", desc = "Bar color follows health percent (low / mid / high)." },
+}
+local function ResetHealthGradientStops()
+    local g = G()
+    g.healthGradientLowR, g.healthGradientLowG, g.healthGradientLowB = 1, 0, 0
+    g.healthGradientMidR, g.healthGradientMidG, g.healthGradientMidB = 1, 1, 0
+    g.healthGradientHighR, g.healthGradientHighG, g.healthGradientHighB = 0, 1, 0
+    ApplyUnitframeColorWithReload()
+end
+
 function Build.Appearance(ctx, b)
     local appearance = ColorsSection(b, "colors_appearance", "Unitframe Global Coloring", 290, true)
     local refreshBarModeControls
-    local function CurrentBarMode()
-        local g = G()
-        local mode = g.barMode
-        if mode ~= "dark" and mode ~= "class" and mode ~= "unified" and mode ~= "gradient" then mode = (g.useClassColors and "class") or "dark" end
-        return mode
-    end
     local function SetBarMode(mode)
-        SetGlobalBarMode(mode, ctx.entry and ctx.entry.editorSource)
+        SetGlobalBarMode(mode)
         ApplyUnitframeColorWithReload()
         if refreshBarModeControls then refreshBarModeControls() end
         if M.RequestRefresh then M.RequestRefresh(ctx, "colors-bar-mode") end
     end
     -- The leading mode row retains the canonical Search/input owner.
-    local BAR_MODE_CARDS = {
-        { mode = "dark", title = "Dark Mode", desc = "Dark, neutral bars for every frame." },
-        { mode = "class", title = "Class Colors", desc = "Health bars use Blizzard class colors." },
-        { mode = "unified", title = "Unified", desc = "One custom color for all health bars." },
-        { mode = "gradient", title = "Gradient", desc = "Bar color follows health percent (low / mid / high)." },
-    }
     local appearanceW = appearance._msuf2Width or ctx.width or 720
     local modeRowW = min(appearanceW, 740) - 24
     local modeValues = {}
@@ -354,13 +374,7 @@ function Build.Appearance(ctx, b)
     local gradientLow = GeneralColorAt(ctx, appearance, "Low", 12, -220, "healthGradientLow", 1, 0, 0, ApplyUnitframeColorWithReload, 58, 34)
     local gradientMid = GeneralColorAt(ctx, appearance, "Mid", 170, -220, "healthGradientMid", 1, 1, 0, ApplyUnitframeColorWithReload, 58, 34)
     local gradientHigh = GeneralColorAt(ctx, appearance, "High", 328, -220, "healthGradientHigh", 0, 1, 0, ApplyUnitframeColorWithReload, 58, 34)
-    local gradientReset = ButtonAt(appearance, "Reset gradient", 486, -220, 150, function()
-        local g = G()
-        g.healthGradientLowR, g.healthGradientLowG, g.healthGradientLowB = 1, 0, 0
-        g.healthGradientMidR, g.healthGradientMidG, g.healthGradientMidB = 1, 1, 0
-        g.healthGradientHighR, g.healthGradientHighG, g.healthGradientHighB = 0, 1, 0
-        ApplyUnitframeColorWithReload()
-    end, "appearance.gradient.reset")
+    local gradientReset = ButtonAt(appearance, "Reset gradient", 486, -220, 150, ResetHealthGradientStops, "appearance.gradient.reset")
     for _, control in ipairs({ modeRow, unifiedColor, gradientLow, gradientMid, gradientHigh, gradientReset }) do
         Owned(control, "unitColors")
     end
@@ -374,15 +388,7 @@ function Build.Appearance(ctx, b)
         local gradientMode = mode == "gradient"
         local gradientEnabled = gradientMode and G().enableHealthGradient ~= false
         SetControlEnabled(unifiedColor, mode == "unified")
-        local darkUsed = mode == "dark"
-        if not darkUsed and ctx.entry and ctx.entry.editorSource then
-            local db = DB()
-            for unit in pairs(M.UNIT_KEYS) do
-                local own = db[unit] and db[unit].healthColorMode
-                if type(own) == "string" and own:lower() == "dark" then darkUsed = true break end
-            end
-        end
-        SetControlEnabled(darkColor, darkUsed)
+        SetControlEnabled(darkColor, mode == "dark")
         SetControlEnabled(healthGradient, gradientMode)
         SetControlsEnabled(gradientEditControls, gradientEnabled)
         if modeRow and modeRow.SetValue then modeRow:SetValue(mode) end
@@ -392,7 +398,6 @@ function Build.Appearance(ctx, b)
             end
         end
     end
-    darkColor._msuf2RefreshEditorGate = refreshBarModeControls
     M.TrackRefresh(ctx, refreshBarModeControls)
     refreshBarModeControls()
 end
@@ -521,6 +526,18 @@ local HEALTH_FX_COLOR_ROWS = {
     { "Light sweep", "healthFxSweepColor", { 1, 1, 0.85 }, 2, 3, "health_fx.sweep_color" },
     { "Heal preview", "healthFxGhostColor", { 0.8, 1, 0.8 }, 2, 4, "health_fx.ghost_color" },
 }
+local function ResetBarColors()
+    local g = G()
+    ClearRGBAs(g, "absorbBarColor", "healAbsorbBarColor", "powerBarBgColor", "aggroBorder", "purgeBorderColor", "barOutlineColor")
+    ClearRGB(g, "healPredictionColor")
+    ClearRGB(g, "healthLossColor")
+    ClearRGB(g, "powerLossColor")
+    for _, row in ipairs(HEALTH_FX_COLOR_ROWS) do ClearRGB(g, row[2]) end
+    g.barOutlineColorMode = nil
+    ClearRGBs(g, "hlAggroColor", "hlPurgeColor", "aggroBorderColor")
+    g.powerBarBgMatchBarColor = nil
+    ApplyGlobalOutlineColor()
+end
 function Build.BarColors(ctx, b)
     local barColors = ColorsSection(b, "colors_bar_colors", "Bar & Prediction Colors", 460, false)
     local barLeftX = 30
@@ -580,18 +597,7 @@ function Build.BarColors(ctx, b)
     for _, row in ipairs(HEALTH_FX_COLOR_ROWS) do
         GeneralBarColor(row[1], row[4] == 1 and barLeftX or barRightX, -252 - (row[5] - 1) * 36, row[2], row[3], row[6])
     end
-    Owned(ButtonAt(barColors, "Reset Bar Colors", barLeftX, -414, 160, function()
-        local g = G()
-        ClearRGBAs(g, "absorbBarColor", "healAbsorbBarColor", "powerBarBgColor", "aggroBorder", "purgeBorderColor", "barOutlineColor")
-        ClearRGB(g, "healPredictionColor")
-        ClearRGB(g, "healthLossColor")
-        ClearRGB(g, "powerLossColor")
-        for _, row in ipairs(HEALTH_FX_COLOR_ROWS) do ClearRGB(g, row[2]) end
-        g.barOutlineColorMode = nil
-        ClearRGBs(g, "hlAggroColor", "hlPurgeColor", "aggroBorderColor")
-        g.powerBarBgMatchBarColor = nil
-        ApplyGlobalOutlineColor()
-    end, "bar.reset"), "unitColors")
+    Owned(ButtonAt(barColors, "Reset Bar Colors", barLeftX, -414, 160, ResetBarColors, "bar.reset"), "unitColors")
     M.BindGateGroup(ctx, nil, {
         { controls = powerBg, on = function() return not (powerBgMatch:GetChecked() and true or false) end },
     })
@@ -614,6 +620,53 @@ local function BuildFocusCastbarColor(ctx, castbar)
     M.TrackRefresh(ctx, Refresh)
 end
 
+-- The Castbar Text Colors card edits one castbar at a time (its "Editing:" selector, M._colorsCastbarDetailUnit), so four units
+-- stay three swatches instead of twelve. An unset detail shows the shared castbar text color it inherits; the follow button
+-- restores that. The editor's castbar part reads and writes the same colors through these.
+function Parts.CastDetailUnit()
+    local value = tostring(M._colorsCastbarDetailUnit or "player")
+    if value == "target" or value == "focus" or value == "boss" or value == "arena" then return value end
+    return "player"
+end
+function Parts.CastDetailRGB(suffix)
+    local read = Opt.MSUF_GetCastbarDetailTextColor
+    if type(read) == "function" then
+        local r, g, bcol, custom = read(Parts.CastDetailUnit(), suffix)
+        if custom == true then return r, g, bcol end
+    end
+    return ApiRGB("GetCastbarTextColor", 1, 1, 1)
+end
+function Parts.SetCastDetailRGB(suffix, r, g, bcol)
+    local write = Opt.MSUF_SetCastbarDetailTextColor
+    if type(write) == "function" then write(Parts.CastDetailUnit(), suffix, r, g, bcol) end
+    ApplyCastbarColors()
+end
+function Parts.ResetCastDetailRGB()
+    local reset = MSUF.Require("MSUF_ResetCastbarDetailTextColor", FILE)
+    local castUnit = Parts.CastDetailUnit()
+    reset(castUnit, "SpellName")
+    reset(castUnit, "Time")
+    reset(castUnit, "TargetName")
+    ApplyCastbarColors()
+end
+
+local function ResetCastbarColors()
+    local apiOwnsRefresh = ApiCall("ResetCastbarTextColorToGlobal")
+    apiOwnsRefresh = ApiCall("ResetCastbarTargetNameColor") or apiOwnsRefresh
+    apiOwnsRefresh = ApiCall("ResetCastbarBorderColor") or apiOwnsRefresh
+    apiOwnsRefresh = ApiCall("ResetCastbarBackgroundColor") or apiOwnsRefresh
+    local g = G()
+    ClearRGBs(g, "castbarInterruptible", "castbarNonInterruptible", "castbarInterruptFeedback", "castbarInterruptUnavailable")
+    ClearRGB(g, "castbarTargetName")
+    g.castbarInterruptUnavailableColor = nil
+    g.focusCastbarOverrideEnabled = false
+    g.focusCastbarOverrideColor = nil
+    g.playerCastbarOverrideEnabled = false
+    g.playerCastbarOverrideMode = "CLASS"
+    ClearRGB(g, "playerCastbarOverride")
+    g.kickReadyColor, g.kickNotReadyColor = nil, nil
+    if not apiOwnsRefresh then ApplyCastbarColors() end
+end
 function Build.Castbar(ctx, b)
     local castbar = ColorsSection(b, "colors_castbar", "Castbar Colors", 580, false)
     local castW = castbar._msuf2Width or ctx.width or 720
@@ -680,49 +733,12 @@ function Build.Castbar(ctx, b)
     }, ApplyCastbarColors)) do Owned(control, "castbar") end
     Owned(ApiColorAt(ctx, castbar, "Unavailable fill color", 12, -382,
         "GetInterruptUnavailableCastColor", "SetInterruptUnavailableCastColor", 1.0, 0.494117647, 0.137254902, ApplyCastbarColors), "castbar")
-    Owned(ButtonAt(castbar, "Reset castbar colors", 12, -506, 170, function()
-        local apiOwnsRefresh = ApiCall("ResetCastbarTextColorToGlobal")
-        apiOwnsRefresh = ApiCall("ResetCastbarTargetNameColor") or apiOwnsRefresh
-        apiOwnsRefresh = ApiCall("ResetCastbarBorderColor") or apiOwnsRefresh
-        apiOwnsRefresh = ApiCall("ResetCastbarBackgroundColor") or apiOwnsRefresh
-        local g = G()
-        ClearRGBs(g, "castbarInterruptible", "castbarNonInterruptible", "castbarInterruptFeedback", "castbarInterruptUnavailable")
-        ClearRGB(g, "castbarTargetName")
-        g.castbarInterruptUnavailableColor = nil
-        g.focusCastbarOverrideEnabled = false
-        g.focusCastbarOverrideColor = nil
-        g.playerCastbarOverrideEnabled = false
-        g.playerCastbarOverrideMode = "CLASS"
-        ClearRGB(g, "playerCastbarOverride")
-        g.kickReadyColor, g.kickNotReadyColor = nil, nil
-        if not apiOwnsRefresh then ApplyCastbarColors() end
-    end, "castbar.reset"), "castbar")
+    Owned(ButtonAt(castbar, "Reset castbar colors", 12, -506, 170, ResetCastbarColors, "castbar.reset"), "castbar")
     M.TrackRefresh(ctx, RefreshCastbarOverrideControls)
 
-    -- Canonical surface for the per-castbar text colors that the Unit > Castbar
-    -- cards also expose. One castbar is edited at a time so four units stay
-    -- three swatches instead of twelve. An unset detail shows the shared castbar
-    -- text color it is currently inheriting; the reset button restores that.
     local detail = ColorsSection(b, "colors_castbar_text", "Castbar Text Colors", 280, false)
     local detailW = detail._msuf2Width or ctx.width or 720
-    local function DetailUnit()
-        local value = tostring(M._colorsCastbarDetailUnit or "player")
-        if value == "target" or value == "focus" or value == "boss" or value == "arena" then return value end
-        return "player"
-    end
-    local function DetailRGB(suffix)
-        local read = Opt.MSUF_GetCastbarDetailTextColor
-        if type(read) == "function" then
-            local r, g, bcol, custom = read(DetailUnit(), suffix)
-            if custom == true then return r, g, bcol end
-        end
-        return ApiRGB("GetCastbarTextColor", 1, 1, 1)
-    end
-    local function SetDetailRGB(suffix, r, g, bcol)
-        local write = Opt.MSUF_SetCastbarDetailTextColor
-        if type(write) == "function" then write(DetailUnit(), suffix, r, g, bcol) end
-        ApplyCastbarColors()
-    end
+    local DetailUnit = Parts.CastDetailUnit
     LabelAt(detail, "Each castbar text can override the shared castbar text color. Target text exists on Target, Focus, Boss, and Arena.",
         12, -8, detailW - 28, "GameFontHighlightSmall", T.colors.muted)
     local detailMeta = Meta("castbar.text_color.unit", "ephemeral")
@@ -737,21 +753,14 @@ function Build.Castbar(ctx, b)
     RegisterControl(detailUnitDropdown, Meta("castbar.text_color.unit", "ephemeral"), "Editing:", "dropdown")
     local function DetailColor(label, y, suffix, path)
         return ColorValueAt(ctx, detail, label, 12, y,
-            function() return DetailRGB(suffix) end,
-            function(r, g, bcol) SetDetailRGB(suffix, r, g, bcol) end,
+            function() return Parts.CastDetailRGB(suffix) end,
+            function(r, g, bcol) Parts.SetCastDetailRGB(suffix, r, g, bcol) end,
             nil, nil, Meta(path), nil, { scope = "colors", applyDomain = "castbar" })
     end
     DetailColor("Spell text color", -100, "SpellName", "castbar.text_color.spell_name")
     DetailColor("Cast time color", -136, "Time", "castbar.text_color.time")
     local detailTargetColor = DetailColor("Target text color", -172, "TargetName", "castbar.text_color.target_name")
-    Owned(ButtonAt(detail, "Follow shared color", 12, -218, 190, function()
-        local reset = MSUF.Require("MSUF_ResetCastbarDetailTextColor", FILE)
-        local castUnit = DetailUnit()
-        reset(castUnit, "SpellName")
-        reset(castUnit, "Time")
-        reset(castUnit, "TargetName")
-        ApplyCastbarColors()
-    end, "castbar.text_color.reset"), "castbar")
+    Owned(ButtonAt(detail, "Follow shared color", 12, -218, 190, Parts.ResetCastDetailRGB, "castbar.text_color.reset"), "castbar")
     M.TrackRefresh(ctx, function()
         SetControlEnabled(detailTargetColor, DetailUnit() ~= "player")
     end)
@@ -763,8 +772,7 @@ function Build.Highlight(ctx, b)
         { "color", "highlight", { 1, 1, 1 }, { "Mouseover highlight color" }, position = { 12, -10 },
             path = "highlight.mouseover.color", get = HighlightRGB,
                 customSetReason = "Writes color channels and coordinates dependent color modes and runtime state.", set = SetHighlightRGB },
-        { "color", "bossTargetHighlightColor", { 1, 0.82, 0 }, { "Boss target highlight color" }, position = { 12, -66 },
-            path = "table.bossTargetHighlightColor", source = G, apply = ApplyBossTargetHighlightColor },
+        BossHighlightRow({ 12, -66 }),
     })
     local texLayer = ColorsSection(b, "colors_texture_layer", "Texture Layer Colors", 340, false)
     for texIndex, texSlot in ipairs({
@@ -861,3 +869,9 @@ local COLOR_PAINTER_CATEGORIES = {
 -- Explicit load-time exports for the following responsibility modules.
 Parts.ApplyScopedBarGradientColors = ApplyScopedBarGradientColors
 Parts.COLOR_PAINTER_CATEGORIES = COLOR_PAINTER_CATEGORIES
+-- The editor's All frames rows (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) bind these same readers, writers and resets.
+Parts.CurrentBarMode, Parts.SetGlobalBarMode, Parts.DarkToneValue, Parts.SetDarkTone =
+    CurrentBarMode, SetGlobalBarMode, DarkToneValue, SetDarkTone
+Parts.ResetHealthGradientStops, Parts.ResetBarColors, Parts.ResetCastbarColors =
+    ResetHealthGradientStops, ResetBarColors, ResetCastbarColors
+Parts.HEALTH_FX_COLOR_ROWS, Parts.BAR_MODE_CARDS = HEALTH_FX_COLOR_ROWS, BAR_MODE_CARDS

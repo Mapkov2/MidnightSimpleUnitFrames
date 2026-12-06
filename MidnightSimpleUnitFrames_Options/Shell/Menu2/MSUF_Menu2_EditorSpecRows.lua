@@ -1,0 +1,178 @@
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local W, Schema = M.Widgets, M.ControlSchema
+
+-- The editor row of a setting (MSUF_Menu2_EditorSpecs.lua): one control, created once with the editor's widget factory
+-- and bound with Schema.Bind from the spec's own Schema row. The spec resolves to
+--   { kind, row, group, enabled, dependents, alwaysOn, switch, values, compact, wrap, searchable, beforeBind,
+--     invoke, onOptionSelected, action, painter, open, build, reason, tip, history }
+-- kind is a value control (toggle, slider, segment, dropdown, textinput, color), a button (action, or painter for a
+-- context-color shortcut), a tool (open) or a custom composite (build); row is the Schema row the 7.0 page passes to Schema.Build (without its
+-- position); group = true marks a row the group page binds with Schema.GroupBinding (Schema.GroupSpec finds the group when it
+-- reads or writes). invoke(fn, ...) is the scope the page sets while it reads or writes the row (aura view, bars scope; a group
+-- page row gets its group's from Specs.Resolve).
+-- silent: the frame gate greys the row but the 7.0 page registers no frame reason on it (the Texture Layer rows), so it speaks none.
+-- history: the button records a whole-profile undo step after its click, as the page's { history = true } button does, named
+-- by historyLabel when the page's button text (a glyph) differs from the editor row's label.
+local SpecRows = {}
+M.EditorSpecRows = SpecRows
+
+-- What the editor factories read from a page control: range, step, choices and the switch look.
+local function Traits(decl)
+    local args = decl.row[4]
+    local traits = { values = decl.values or args[2], _msuf2SwitchTrack = decl.switch, _msuf2CompactTabs = decl.compact,
+        _msuf2WrapTabs = decl.wrap, _msuf2DropdownSearchable = decl.searchable }
+    if decl.kind == "slider" then
+        traits._msuf2Step = args[4]
+        function traits.GetMinMaxValues() return args[2], args[3] end
+    end
+    return traits
+end
+
+-- A value control: the editor factory's widget, bound by Schema.Bind with the editor's guards around the
+-- page row's own read and write (Active scope, Enabled, the row's refresh after a write).
+local function ValueRow(parent, decl, ctx, width, Active, Enabled, after)
+    local Specs = M.EditorSpecs
+    return M.EditorRows.BuildRow(parent, { context = ctx, width = width, build = function(_, row)
+        local control = M.EditorRows.factories[decl.kind](row, decl.row[4][1], Traits(decl), width, decl.invoke, Active)
+        if decl.beforeBind then decl.beforeBind(control) end
+        local spec = Specs.Declaration(ctx, decl)
+        function spec.wrapAccess(get, set)
+            -- An inactive read still returns one value: the bindings pass it straight to tonumber().
+            return function(...) if Active() then return Specs.Run(decl, get, ...) end return nil end,
+                function(...)
+                    if not Enabled() then return end
+                    if not after then return Specs.RunWrite(decl, set, ...) end
+                    Specs.RunWrite(decl, set, ...)
+                    return after()
+                end
+        end
+        Schema.Bind(ctx, control, spec)
+        -- The picker's cancel puts a swatch with companion state (a mode, an enable switch) back through its provider.
+        if decl.state then
+            control._msuf2CaptureColorState = function() return Specs.CaptureColor(decl) end
+            control._msuf2RestoreColorState = function(self, captured)
+                if not Active() then return end
+                Specs.RestoreColor(decl, captured)
+                self:SetRGB(self._msuf2CommandAction.get())
+            end
+        end
+        -- A dropdown row that acts on a pick of the current value too (the page's SetOnOptionSelected).
+        if decl.onOptionSelected then
+            control:SetOnOptionSelected(function(value)
+                if Enabled() and not M.IsConfigCombatLocked() then return Specs.RunWrite(decl, decl.onOptionSelected, value) end
+            end)
+        end
+        M.TrackRefresh(ctx, function() W.SetControlEnabled(control, Enabled()) end)
+        return control
+    end })
+end
+
+-- A button row: a theme button whose click runs spec.action behind the editor guards. Its declaration is the
+-- schema entry the page's button carries (id, saved key, write contract), so search and parity see the same row.
+-- A painter row (spec.painter, the options the page hands W.AttachContextColorShortcut) is the page's color shortcut: the
+-- click opens the painter, and the functions of its targets run behind the same guards inside the row's scope.
+local function ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sample)
+    local Specs, painter = M.EditorSpecs, decl.painter
+    local holder = CreateFrame("Frame", nil, parent)
+    holder._msuf2EditorRow = true
+    holder:SetSize(width, 32)
+    local button = M.Theme.Button(holder, M.Tr(setting.label), width, 26, { history = decl.history })
+    button._msuf2HistoryLabel = decl.historyLabel
+    button:SetPoint("TOPLEFT")
+    if painter then M.UnitEditorRows.StylePainterButton(holder, button, setting.label, painter) end
+    local declaration = Specs.Declaration(ctx, decl)
+    declaration.owner = button
+    local function Allowed() return Active() and not M.IsConfigCombatLocked() and Enabled() end
+    local function Guard(fn, writes)
+        return function(...)
+            if not Allowed() then return end
+            if writes and sample then sample() end
+            return (writes and Specs.RunWrite or Specs.Run)(decl, fn, ...)
+        end
+    end
+    function declaration.action(_, mouse)
+        if not Allowed() then return end
+        if painter then return M.UnitEditorRows.OpenPainter(holder, painter, Guard) end
+        if sample then sample() end
+        return Specs.RunWrite(decl, decl.action, mouse or "LeftButton")
+    end
+    Schema.Custom(button, declaration)
+    if declaration.setting then Schema.SetSetting(button, declaration.setting) end
+    button:SetScript("OnClick", declaration.action)
+    M.TrackRefresh(ctx, function() W.SetControlEnabled(button, Enabled()) end)
+    return button, holder
+end
+
+-- A tool row opens a tool, not a saved value: the click calls M.EditorPilot.OpenTool, which asks the spec.
+local function ToolRow(parent, setting, ui, width)
+    return M.EditorPilot.ToolRow(parent, setting, width, ui)
+end
+
+function SpecRows.Build(parent, setting, ui, width, scope, resolve)
+    local Rows, Specs = M.UnitEditorRows, M.EditorSpecs
+    local editorScope = ui.scope
+    local editorPage = scope:find("^gf_") and "gf_editor" or "uf_editor"
+    local ctx = { key = setting.page, refreshers = {} }
+    local unit = Specs.UnitOf(setting, scope)
+    local decl = Specs.Resolve(resolve, { ctx = ctx, unit = unit, width = width, setting = setting, ui = ui })
+    local building, holder = true
+    local function Active()
+        return building or (M.activeKey == editorPage and ui.scope == editorScope and holder and holder:IsVisible())
+    end
+    local canWrite = Rows.CanWrite(setting, scope)
+    local function Enabled()
+        if not Active() or canWrite and not canWrite() then return false end
+        return Specs.Gate(decl, unit, ui)
+    end
+    -- All frames edits the record every frame shares: a write asks the shared sample to redraw.
+    local sample = scope == "all frames" and function() if ui.sharedSample then ui.sharedSample:RequestRefresh() end end
+    local after
+    -- A group page row, or any row with dependents, repaints the list and inspector as the group editor does; a shared row
+    -- (Bars, Fonts) in a group editor keeps the unit rule, so a slider tick repaints nothing it does not change.
+    local afterWrite = ui.mod.adapter.AfterWrite
+    if afterWrite and (decl.dependents or setting.page:find("^gf_")) then
+        after = function() afterWrite(ui, setting) end
+    elseif decl.dependents then
+        after = function() ui:RefreshSelection() end
+    elseif setting.scalarReset then
+        after = function() if ui.RefreshPartReset then ui:RefreshPartReset() end end
+    end
+    if sample then
+        local refresh = after
+        after = function() if refresh then refresh() end sample() end
+    end
+    local widget
+    if decl.kind == "tool" then
+        widget, holder = ToolRow(parent, setting, ui, width)
+    elseif decl.kind == "button" then
+        widget, holder = ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sample)
+    elseif decl.kind == "custom" then
+        -- A composite control owns its widgets; the spec builds it with the page's own editor factory.
+        widget, holder = M.EditorRows.BuildRow(parent, { context = ctx, width = width, build = function(_, row)
+            return decl.build(ctx, row, width, Active, Enabled)
+        end })
+    else
+        widget, holder = ValueRow(parent, decl, ctx, width, Active, Enabled, after)
+    end
+    -- decl.reason is the page's own W.SetControlDisabledReason function: hover tooltip and "Needs:" line. A row that is not
+    -- alwaysOn is greyed by its frame gate while the frame is off, and the frame's reason speaks alone, as the 7.0 page gate
+    -- registers it on every gated control.
+    local own = decl.reason ~= true and decl.reason or nil
+    local frameSpeaks = not (decl.alwaysOn or decl.silent)
+    local reason
+    if own or frameSpeaks then
+        -- A hover asks outside the row's scope: the page's own reason reads its scope state inside decl.invoke.
+        reason = function(control)
+            if frameSpeaks and not Specs.FrameOn(unit) then return Specs.FrameReason(unit) end
+            return own and Specs.Run(decl, own, control)
+        end
+    end
+    if reason and widget then W.SetControlDisabledReason(widget, reason) end
+    -- The row's help tooltip ({ title, body, opts }, Specs.Tip), as Schema.Build gives the 7.0 row; a tool row has no row.
+    local tip = decl.tip or decl.row and decl.row.tip
+    if widget and tip then M.AddTooltip(widget, unpack(tip)) end
+    Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, reason and widget or nil, decl.invoke)
+    building = false
+    return widget, holder
+end

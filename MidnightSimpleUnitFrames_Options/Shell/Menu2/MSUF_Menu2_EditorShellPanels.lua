@@ -8,6 +8,8 @@ M.EditorShellPanels = Panels
 
 function Panels.Button(parent, label, click, width)
     local button = T.StyleTabButton(T.Button(parent, label, width or 68, 24, { history = false, noSearch = true }))
+    -- The width is a minimum: 51 cut "Active" by three units.
+    if label ~= "" then button:SetWidth(T.MeasureTabWidth(button:GetText(), width or 68, button._msuf2Label)) end
     button:SetScript("OnClick", click)
     return button
 end
@@ -147,21 +149,29 @@ local function GroupParts(ui, hits, states)
         end
     end
     local folded = FoldedGroups(ui)
+    -- A group of one part is that part's plain row, with no header or fold. Those rows come first, right under
+    -- the pinned part, so they never read as members of the group above them.
+    local plain, grouped = {}, {}
     for _, group in ipairs(order) do
         if group.hasRows then
             local stored = folded and folded[group.heading]
             if stored == nil and ui.mod.adapter.DefaultFolded then stored = ui.mod.adapter.DefaultFolded(group.heading, ui.scope) end
-            group.folded = stored == true
-            if group.heading ~= "" then output[#output + 1] = group end
+            local single = #group == 1 and group.heading ~= ""
+            group.folded = not single and stored == true
+            local target = single and plain or grouped
+            if group.heading ~= "" and not single then target[#target + 1] = group end
             if adapter.PartRank then table.sort(group, PartOrder) end
             if not group.folded then
                 for _, hit in ipairs(group) do
                     local state = states[hit.part]
-                    if state.main then output[#output + 1] = hit end
-                    for _, child in ipairs(state.children) do output[#output + 1] = child end
+                    if state.main then target[#target + 1] = hit end
+                    for _, child in ipairs(state.children) do target[#target + 1] = child end
                 end
             end
         end
+    end
+    for _, list in ipairs({ plain, grouped }) do
+        for _, entry in ipairs(list) do output[#output + 1] = entry end
     end
     return output
 end
@@ -177,9 +187,10 @@ local function Search(ui)
         if not part.utility and (query ~= "" or not part.sidebarParent) then
             local state = PartState(ui, part)
             states[part] = state
-            if state.main or query == "" and adapter.PartGroup then
-                local score = query == "" and 0 or Match(ui, PartLabel(ui, part), query, clauses, fuzzy)
-                if score then AddHit(hits, part, nil, score) end
+            local partLabel = PartLabel(ui, part)
+            local partScore = query == "" and 0 or Match(ui, partLabel, query, clauses, fuzzy)
+            if partScore and (state.main or query == "" and adapter.PartGroup) then
+                AddHit(hits, part, nil, partScore)
             end
             if query ~= "" and CanInspect(state) then
                 for _, setting in ipairs(part.settings or {}) do
@@ -188,6 +199,11 @@ local function Search(ui)
                         local switch = setting ~= part.presence and state.switchState[setting] ~= nil and setting
                         local score = Match(ui, switch and setting.switchLabel or setting.label or setting.key,
                             query, clauses, fuzzy, not (switch and setting.switchLabel) and setting.localizedLabel)
+                        if not score and not partScore and #clauses > 1 then
+                            local context = Tr(partLabel) .. " " .. (switch and Tr(setting.switchLabel) or SettingLabel(setting))
+                            local match = Match(ui, context, query, clauses, fuzzy, true)
+                            if match then score = math.min(match, 4500) end
+                        end
                         if score then AddHit(hits, part, setting, score, switch) end
                     end
                 end
@@ -223,6 +239,16 @@ local function ToggleHit(button)
         ui:SelectPart(part.key, true, nil, "basics")
     else ui:Paint() end
 end
+-- Hover text of a switch the click would refuse: the frame that is off. The row's current hit answers, so a pooled row
+-- never carries a reason from its last part.
+local function LockReason(check)
+    local row = check:GetParent()
+    local ui, setting = row.ui, row.hit.switch or row.hit.part.presence
+    local Specs = M.EditorSpecs
+    local scope = Specs.ScopeOf(ui, setting)
+    local spec = Specs.RowAccess(setting, scope)
+    if not (spec and spec.decl.alwaysOn) and not Specs.FrameOn(scope) then return Specs.FrameReason(scope) end
+end
 local function ListSwitch(row)
     local switch = Pixel(CreateFrame("CheckButton", nil, row))
     switch:SetSize(26, 14)
@@ -237,11 +263,62 @@ local function ListSwitch(row)
     return switch
 end
 local LIST_ROW, LIST_TOP = 24, 60
+-- Label width in a list `width` wide: a part or switch row keeps the switch column free, a plain search hit uses it.
+local function LabelRoom(hit, width) return width - (hit.setting and 10 or 0) - ((hit.switch or not hit.setting) and 44 or 14) end
+local function HitLabel(ui, hit)
+    return hit.switch and hit.switch.switchLabel and Tr(hit.switch.switchLabel)
+        or hit.setting and SettingLabel(hit.setting) or Tr(PartLabel(ui, hit.part))
+end
+-- An unseen twin of the row or heading text measures a label at the list's width.
+local function Measurer(panel, template, role)
+    local text = T.Font(panel, template, "", T.colors.text, role)
+    text:SetPoint("TOPLEFT")
+    text:SetAlpha(0)
+    text:SetJustifyH("LEFT")
+    return text
+end
+-- An entry is as tall as its label needs at this width: a long name wraps instead of ending in "...".
+local function EntryHeight(ui, hit, width)
+    local measure, text, room = ui.rowMeasure, nil, nil
+    if hit.heading then measure, text, room = ui.headingMeasure, Tr(hit.heading), width - 34
+    else
+        text, room = HitLabel(ui, hit), LabelRoom(hit, width)
+        hit.text = text
+    end
+    if room < 40 then return LIST_ROW end
+    local heights = measure.heights
+    if not heights or heights.font ~= measure._msuf2AppliedFontKey then
+        heights = { font = measure._msuf2AppliedFontKey }
+        measure.heights = heights
+    end
+    local known = heights[room]
+    if not known then
+        known = {}
+        heights[room] = known
+    end
+    local height = known[text]
+    if not height then
+        measure:SetWidth(room)
+        T.SetTranslatedText(measure, text)
+        local lines = measure:GetStringHeight()
+        if lines <= 0 then
+            -- A font that is not ready measures 0: one line now, measured again on the next layout.
+            ui.listY.entries = nil
+            return LIST_ROW
+        end
+        height = math.max(LIST_ROW, math.ceil(lines) + 10)
+        known[text] = height
+    end
+    return height
+end
 local function MakeRow(ui, parent)
     local row = Pixel(CreateFrame("Button", nil, parent))
     row:SetHeight(LIST_ROW)
     row.ui = ui
     row._msuf2Label = Title(row, "")
+    -- PaintListRow sets the width: a long label wraps inside the row, whose height came from the same width.
+    row._msuf2Label:SetPoint("LEFT", row, "LEFT", 8, 0)
+    row._msuf2Label:SetWordWrap(true)
     row:SetScript("OnClick", OpenHit)
     row.selected = row:CreateTexture(nil, "BACKGROUND")
     row.selected:SetAllPoints(row)
@@ -262,24 +339,45 @@ local function ReleasePresence(row)
     end
     check._msuf2ControlSchema, check._msuf2CommandAction = nil, nil
 end
+-- A pooled row flips between the two colours as parts come and go, so this skips the page registration T.StyleFontString
+-- repeats; the skin still repaints the label with the colour it was last given.
+local function TintLabel(label, off)
+    local roles = T.fontRoleColors
+    local c = off and T.colors.muted or roles and roles[label._msuf2FontRole] or T.colors.text
+    MSUF.MenuSkin.TrackText(label, c)
+    label:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+end
+local function SetActive(row, active)
+    if row.active == active then return end
+    local c = T.colors.accent
+    row.selected:SetColorTexture(c[1], c[2], c[3], active and 0.28 or 0)
+    row.active = active
+end
 local function PaintListRow(ui, row, hit, active)
     if row.hit and (row.hit.part ~= hit.part or row.scope ~= ui.scope or hit.setting) then ReleasePresence(row) end
-    row.hit, row.scope = hit, ui.scope
     local label = row._msuf2Label
-    T.SetTranslatedText(label, hit.switch and hit.switch.switchLabel and Tr(hit.switch.switchLabel)
-        or hit.setting and SettingLabel(hit.setting) or Tr(PartLabel(ui, hit.part)))
-    if row.active ~= active then
-        local c = T.colors.accent
-        row.selected:SetColorTexture(c[1], c[2], c[3], active and 0.28 or 0)
-        row.active = active
-    end
+    -- The layout measured the text of this entry; an unchanged row keeps it.
+    if row.hit ~= hit or row.scope ~= ui.scope then T.SetTranslatedText(label, hit.text or HitLabel(ui, hit)) end
+    row.hit, row.scope = hit, ui.scope
+    SetActive(row, active)
     local adapter, on = ui.mod.adapter, nil
     if (hit.switch or not hit.setting) and adapter.Presence and adapter.SetPresence then on = adapter.Presence(hit.part, ui.scope, hit.switch) end
+    -- An off part or sub-switch reads muted, also while selected (the muted colour stays readable on the accent fill).
+    local off = on == false or nil
+    if row.off ~= off then
+        row.off = off
+        TintLabel(label, off)
+    end
     if on ~= nil then
         local check = row.presence or ListSwitch(row)
-        local enabled = not adapter.CanToggle or adapter.CanToggle(hit.part, ui.scope, hit.switch)
-        check:SetEnabled(enabled and true or false)
-        check:SetAlpha(enabled and 1 or 0.45)
+        local enabled = (not adapter.CanToggle or adapter.CanToggle(hit.part, ui.scope, hit.switch)) and true or false
+        -- A new switch is enabled already; the shared gate state runs only when the answer changes.
+        if (check._msuf2AppliedEnabled ~= false) ~= enabled then
+            -- The reason reads the row's current entry on hover, and an enabled switch never shows it.
+            if not enabled then W.SetControlDisabledReason(check, LockReason) end
+            W.SetControlEnabled(check, enabled)
+            check:SetAlpha(enabled and 1 or 0.45)
+        end
         check:SetChecked(on)
         if check.on ~= on then
             local c = on and T.colors.accent or T.colors.checkInactiveEdge
@@ -290,26 +388,24 @@ local function PaintListRow(ui, row, hit, active)
         end
         check:Show()
     elseif row.presence then row.presence:Hide() end
-    local gap = on ~= nil and -36 or -6
-    if row.labelGap ~= gap then
-        label:ClearAllPoints()
-        label:SetPoint("LEFT", row, "LEFT", 8, 0)
-        label:SetPoint("RIGHT", row, "RIGHT", gap, 0)
-        row.labelGap = gap
+    local room = math.max(40, LabelRoom(hit, ui.listWidth))
+    if row.labelRoom ~= room then
+        label:SetWidth(room)
+        row.labelRoom = room
     end
     row:Show()
 end
-local function SetPin(ui, pin)
-    if ui.hasPin == pin then return end
-    ui.hasPin = pin
-    ui.listScroll:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", 6, -LIST_TOP - (pin and LIST_ROW or 0))
+local function SetPin(ui, pin, height)
+    if ui.hasPin == pin and ui.pinHeight == height then return end
+    ui.hasPin, ui.pinHeight = pin, height
+    ui.listScroll:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", 6, -LIST_TOP - (height or 0))
     if pin and not ui.pinned then
         ui.pinned = MakeRow(ui, ui.elementPanel)
         ui.pinned:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", 6, -LIST_TOP)
         ui.pinned:SetPoint("TOPRIGHT", ui.elementPanel, "TOPRIGHT", -12, -LIST_TOP)
     end
     if ui.pinned then
-        if not pin then ReleasePresence(ui.pinned) end
+        if pin then ui.pinned:SetHeight(height) else ReleasePresence(ui.pinned) end
         ui.pinned:SetShown(pin)
     end
 end
@@ -329,16 +425,12 @@ local function PaintHeading(ui, slot, group)
         rule:SetColorTexture(c[1], c[2], c[3], 0.65)
         local title = T.Font(header, "GameFontNormalSmall", "", T.colors.title, "accordion")
         title:SetPoint("LEFT", header, "LEFT", 5, 0)
-        title:SetPoint("RIGHT", header, "RIGHT", -52, 0)
         title:SetJustifyH("LEFT")
-        title:SetWordWrap(false)
         header.title = title
-        header.count = T.Font(header, "GameFontHighlightSmall", "", T.colors.muted, "control")
         header.arrow = Pixel(header:CreateTexture(nil, "OVERLAY"))
         header.arrow:SetSize(10, 10)
         header.arrow:SetPoint("RIGHT", header, "RIGHT", -6, 0)
         header.arrow:SetTexture(T.media.collapseArrow)
-        header.count:SetPoint("RIGHT", header.arrow, "LEFT", -5, 0)
         local hover = header:CreateTexture(nil, "HIGHLIGHT")
         hover:SetAllPoints(header)
         hover:SetColorTexture(1, 1, 1, 0.06)
@@ -350,26 +442,34 @@ local function PaintHeading(ui, slot, group)
         end)
         ui.listHeaders[slot] = header
     end
+    local room = math.max(40, ui.listWidth - 34)
+    if header.titleRoom ~= room then
+        header.title:SetWidth(room)
+        header.titleRoom = room
+    end
     T.SetTranslatedText(header.title, Tr(group.heading))
     header.heading, header.folded = group.heading, group.folded
     T.ApplyCollapseVisual(header.arrow, nil, not group.folded, true)
-    T.SetTranslatedText(header.count, group.known > 0 and ("%d/%d"):format(group.enabled, group.known) or "")
     header:Show()
     return header
 end
+local function SelectedKey(ui)
+    local selected = ui.partByKey[ui.inspectedKey]
+    return selected and (selected.sidebarParent or selected.key)
+end
 local function RenderList(ui)
     if not ui.listScroll then return end
-    local hits = ui.listEntries or {}
+    local hits, offsets = ui.listEntries or {}, ui.listY
     local top = math.max(0, ui.listScroll:GetVerticalScroll())
-    local skip = ui.hasPin and 1 or 0
-    local first = math.floor(top / LIST_ROW) + 1 + skip
-    local count = math.ceil(ui.listScroll:GetHeight() / LIST_ROW) + 2
+    -- Two rows past the view, as the fixed-height list drew.
+    local bottom = top + ui.listScroll:GetHeight() + 2 * LIST_ROW
+    local index = ui.hasPin and 2 or 1
+    while index < #hits and offsets[index + 1] <= top do index = index + 1 end
     local used, headers = 0, 0
     local searched = ui.query and ui.query ~= ""
-    local selected = ui.partByKey[ui.inspectedKey]
-    local selectedKey = selected and (selected.sidebarParent or selected.key)
+    local selectedKey = SelectedKey(ui)
     if ui.hasPin and hits[1] then PaintListRow(ui, ui.pinned, hits[1], ui.inspectedKey == hits[1].part.key) end
-    for index = first, math.min(#hits, first + count - 1) do
+    while index <= #hits and offsets[index] < bottom do
         local hit, row = hits[index]
         if hit.heading then
             headers = headers + 1
@@ -381,13 +481,20 @@ local function RenderList(ui)
             local active = (searched and ui.cursor == index) or (not searched and not hit.setting and selectedKey == hit.part.key)
             PaintListRow(ui, row, hit, active == true)
         end
-        local indent, y = hit.setting and 10 or 0, -(index - skip - 1) * LIST_ROW
+        local indent, y = hit.setting and 10 or 0, -offsets[index]
+        -- A heading keeps two units of air above the next row.
+        local height = offsets[index + 1] - offsets[index] - (hit.heading and 2 or 0)
         if row.indent ~= indent or row.rowY ~= y then
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", ui.listChild, "TOPLEFT", indent, y)
             row:SetPoint("TOPRIGHT", ui.listChild, "TOPRIGHT", 0, y)
             row.indent, row.rowY = indent, y
         end
+        if row.rowHeight ~= height then
+            row:SetHeight(height)
+            row.rowHeight = height
+        end
+        index = index + 1
     end
     for i = headers + 1, #ui.listHeaders do ui.listHeaders[i]:Hide() end
     for i = used + 1, #ui.listRows do
@@ -411,34 +518,74 @@ local function RestoreInspection(ui, states)
     end
     if fallback then return ui:SelectPart(fallback.key) end
     if part then
-        M.EditorPilot.CloseTool(ui)
         ui.inspectedKey, ui.inspectedSetting, ui.revealSetting = nil, nil, nil
         Inspector.Refresh(ui)
     end
 end
 function List.Layout(panel)
     local ui = panel.ui
+    -- The scroll frame is inset by 6 and 12.
+    local width = math.floor(panel:GetWidth() + 0.5) - 18
+    ui.listWidth = width
     if ui.matchesDirty and RestoreInspection(ui, Search(ui)) then return end
-    local n = #ui.listEntries
-    local first = ui.listEntries[1]
+    local entries = ui.listEntries
+    local n = #entries
+    local first = entries[1]
     local pin = (not ui.query or ui.query == "") and first and first.part and first.part.key == ui.mod.spec.global or false
-    SetPin(ui, pin)
+    local offsets = ui.listY
+    local rowFont, headFont = ui.rowMeasure._msuf2AppliedFontKey, ui.headingMeasure._msuf2AppliedFontKey
+    -- The offsets hold while the entries, the width and the fonts stay: an unchanged layout measures nothing.
+    if offsets.entries ~= entries or offsets.width ~= width or offsets.rowFont ~= rowFont or offsets.headFont ~= headFont then
+        offsets.entries, offsets.width, offsets.rowFont, offsets.headFont = entries, width, rowFont, headFont
+        offsets.pin = pin and EntryHeight(ui, first, width) or nil
+        local y = 0
+        for index = pin and 2 or 1, n do
+            offsets[index] = y
+            y = y + EntryHeight(ui, entries[index], width)
+        end
+        offsets[n + 1] = y
+        ui.listChild:SetHeight(math.max(1, y))
+    end
+    SetPin(ui, pin, offsets.pin)
     ui.empty:SetShown(n == 0)
-    ui.listChild:SetHeight(math.max(1, (n - (pin and 1 or 0)) * LIST_ROW))
+    ui.searchEverywhere:SetShown(n == 0 and ui.query ~= "" and M.nav and M.nav.searchBox ~= nil)
+    local keys, bottom = ui.searchKeys, 6
+    if keys:IsShown() then
+        keys:SetWidth(math.max(40, width + 2))
+        bottom = math.ceil(keys:GetStringHeight()) + 10
+    end
+    if ui.listBottom ~= bottom then
+        ui.listScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, bottom)
+        ui.listBottom = bottom
+    end
     local limit = math.max(0, ui.listChild:GetHeight() - ui.listScroll:GetHeight())
     if ui.listScroll:GetVerticalScroll() > limit then ui.listScroll:SetVerticalScroll(limit) end
     ui.allFilter:SetActive(not ui.onOnly)
     ui.onFilter:SetActive(ui.onOnly)
     RenderList(ui)
+    ui.listRevision = ui.controlRevision or 0
+end
+-- Picking another part moves the highlight only. The last layout painted every label and switch, and no write,
+-- refresh, filter or search has changed them since; false leaves the full layout to the caller.
+function List.Select(ui)
+    if ui.matchesDirty or ui.listRevision ~= (ui.controlRevision or 0) or ui.query and ui.query ~= ""
+        or ui.listY.entries ~= ui.listEntries then return false end
+    local key, pinned = SelectedKey(ui), ui.hasPin and ui.pinned.hit
+    if pinned then SetActive(ui.pinned, ui.inspectedKey == pinned.part.key) end
+    for _, row in ipairs(ui.listRows) do
+        local hit = row.hit
+        if hit and row:IsShown() then SetActive(row, not hit.setting and key == hit.part.key) end
+    end
+    return true
 end
 local function Arrow(ui, key)
     if (key ~= "UP" and key ~= "DOWN") or not ui.query or ui.query == "" or #ui.matches == 0 then return end
     local i = math.min(#ui.matches, math.max(1, (ui.cursor or 1) + (key == "UP" and -1 or 1)))
     ui.cursor = i
-    local y = math.max(0, (i - 1 - (ui.hasPin and 1 or 0)) * LIST_ROW)
+    local y, rowBottom = ui.listY[i], ui.listY[i + 1]
     local offset, height = ui.listScroll:GetVerticalScroll(), ui.listScroll:GetHeight()
     if y < offset then ui.listScroll:SetVerticalScroll(y)
-    elseif y + LIST_ROW > offset + height then ui.listScroll:SetVerticalScroll(math.max(0, y + LIST_ROW - height)) end
+    elseif rowBottom > offset + height then ui.listScroll:SetVerticalScroll(math.max(0, rowBottom - height)) end
     RenderList(ui)
 end
 function List.OpenGroup(ui, part)
@@ -461,9 +608,9 @@ function List.ShowPart(ui, part)
     if not row then
         for index, hit in ipairs(ui.listEntries) do
             if hit.part == part and not hit.setting then
-                local y = math.max(0, (index - (ui.hasPin and 2 or 1)) * LIST_ROW)
+                local y, rowBottom = ui.listY[index], ui.listY[index + 1]
                 local offset, height = ui.listScroll:GetVerticalScroll(), ui.listScroll:GetHeight()
-                if y < offset or y + LIST_ROW > offset + height then
+                if y < offset or rowBottom > offset + height then
                     -- A direct jump can arrive before WoW delivers the new scroll range.
                     ui.listScroll:_msuf2RefreshScrollBar()
                     ui.listScroll:SetVerticalScroll(math.min(y, math.max(0, ui.listChild:GetHeight() - height)))
@@ -489,6 +636,17 @@ local function Filter(ui, value)
     ui.listScroll:SetVerticalScroll(0)
     List.Layout(ui.elementPanel)
 end
+
+local function SearchEverywhere(ui)
+    local query, field = ui.search:GetText(), M.nav and M.nav.searchBox
+    if not field or ui.query == "" or M.IsConfigCombatLocked() then return end
+    ui.search:SetText("")
+    ui.search:ClearFocus()
+    field:SetText(query)
+    field:SetFocus()
+    return true
+end
+
 local function FindKey(self, key)
     if M.IsConfigCombatLocked() then return end
     local find = key == "F" and IsControlKeyDown()
@@ -502,7 +660,8 @@ end
 function List.Build(body, ui)
     local panel = NewPanel(body)
     ui.elementPanel, panel.ui = panel, ui
-    Title(panel, "Parts"):SetPoint("TOPLEFT", 8, -8)
+    ui.partsTitle = Title(panel, "Parts")
+    ui.partsTitle:SetPoint("TOPLEFT", 12, -8)
     local search = W.PickerInput(panel, 140)
     search:SetMaxLetters(120)
     search:SetJustifyH("LEFT")
@@ -525,25 +684,32 @@ function List.Build(body, ui)
     ui.search = search
     ui.allFilter = Panels.Button(panel, "All", function() Filter(ui, false) end, 42)
     ui.onFilter = Panels.Button(panel, "On", function() Filter(ui, true) end, 42)
+    M.AddTooltip(ui.onFilter, "Show only parts that are on", nil, { hook = true })
     ui.onFilter:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -3)
     ui.allFilter:SetPoint("RIGHT", ui.onFilter, "LEFT", -2, 0)
     ui.listScroll, ui.listChild = ScrollPanel(panel, LIST_TOP)
-    ui.listRows, ui.listHeaders = {}, {}
+    ui.listRows, ui.listHeaders, ui.listY = {}, {}, {}
+    ui.rowMeasure = Measurer(panel, "GameFontNormal", "body")
+    ui.headingMeasure = Measurer(panel, "GameFontNormalSmall", "accordion")
     ui.empty = Title(panel, "No results")
     ui.empty:SetPoint("TOPLEFT", ui.listScroll, "TOPLEFT", 4, -4)
     ui.empty:Hide()
+    local everywhere = Panels.Button(ui.listScroll, "Search all settings", function() SearchEverywhere(ui) end)
+    everywhere:SetPoint("TOPLEFT", ui.empty, "BOTTOMLEFT", 0, -6)
+    T.FitButtonWidth(everywhere, 84, 138)
+    everywhere:Hide()
+    ui.searchEverywhere = everywhere
     local keys = T.Font(panel, "GameFontHighlightSmall", "Up/Down choose · Enter open · Esc clear", T.colors.muted, "control")
+    -- List.Layout gives it the list's width and ends the rows above its lines.
     keys:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 8, 5)
-    keys:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 5)
-    keys:SetWordWrap(false)
     keys:SetJustifyH("LEFT")
     keys:Hide()
+    ui.searchKeys = keys
     search:SetScript("OnTextChanged", function(self)
         local text = self:GetText() or ""
         hint:SetShown(text == "")
         clear:SetShown(text ~= "")
         keys:SetShown(text ~= "")
-        ui.listScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, text == "" and 6 or 24)
         ui.query, ui.matchesDirty, ui.cursor = text:lower():match("^%s*(.-)%s*$"), true, 1
         ui.listScroll:SetVerticalScroll(0)
         List.Layout(panel)
@@ -551,7 +717,8 @@ function List.Build(body, ui)
     search:SetScript("OnArrowPressed", function(_, key) Arrow(ui, key) end)
     search:SetScript("OnEnterPressed", function(self)
         local hit = ui.matches and ui.matches[ui.cursor or 1]
-        if hit then OpenHit({ ui = ui, hit = hit }) end
+        if hit then OpenHit({ ui = ui, hit = hit })
+        elseif SearchEverywhere(ui) then return end
         self:ClearFocus()
     end)
     search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
@@ -593,7 +760,7 @@ function Inspector.Build(ui)
     badge.label:SetWordWrap(false)
     ui.scopeBadge = badge
     ui.basicButton = ModeButton(ui, "basics", "Basics", nil, 68)
-    ui.allButton = ModeButton(ui, "all", "Advanced settings", ui.basicButton, 108)
+    ui.allButton = ModeButton(ui, "all", "All settings", ui.basicButton, 108)
     ui.inspectorPanel, ui.inspectorChild = ScrollPanel(panel, 92)
     ui.rowCaches = {}
     ui.inspectorPanel:HookScript("OnVerticalScroll", function() Inspector.PaintRows(ui) end)
@@ -632,6 +799,39 @@ local function RowsForPart(ui, part, width)
     return byPart[width]
 end
 local GROUP_TITLES = { look = "Appearance", shown = "Visibility", colors = "Colors", size = "Size", text = "Text", layer = "Layer" }
+-- Headings only help a part of more than six rows, and only over two or more of them; single rows stay loose on top.
+local function TrimHeadings(entries)
+    -- Nothing to trim (the common repaint) returns the list untouched, without allocating.
+    local count, headings, length, thin = 0, 0, 0, false
+    for _, entry in ipairs(entries) do
+        if entry.heading then
+            thin = thin or headings > 0 and length < 2
+            headings, length = headings + 1, 0
+        else
+            count, length = count + 1, length + 1
+        end
+    end
+    if headings == 0 or not (thin or length < 2 or count <= 6) then return entries end
+    local rows, loose, headed, run = 0, {}, {}, nil
+    for _, entry in ipairs(entries) do
+        if entry.setting then rows = rows + 1 end
+        if entry.heading then run = { entry } headed[#headed + 1] = run
+        elseif run then run[#run + 1] = entry
+        else loose[#loose + 1] = entry end
+    end
+    local out = {}
+    for _, entry in ipairs(rows <= 6 and entries or loose) do
+        if entry.setting then out[#out + 1] = entry end
+    end
+    if rows <= 6 then return out end
+    for _, group in ipairs(headed) do
+        if #group == 2 then out[#out + 1] = group[2] end
+    end
+    for _, group in ipairs(headed) do
+        if #group > 2 then for _, entry in ipairs(group) do out[#out + 1] = entry end end
+    end
+    return out
+end
 local function BuildEntries(ui, part, mode)
     if part.unitSection then return M.UnitEditorSections.Entries(ui, part, mode) end
     local entries, lastGroup, basics = {}, nil, 0
@@ -675,10 +875,13 @@ local function BuildEntries(ui, part, mode)
             entries[#entries + 1] = { setting = s }
         end
     end
-    local label = Tr("Advanced settings")
-    T.SetTranslatedText(ui.allButton._msuf2Label, label)
-    T.FitButtonWidth(ui.allButton, 96, ui.inspectWidth - 80)
-    return entries
+    local button = ui.allButton
+    if button._msuf2AllTotal ~= count or button._msuf2AllWidth ~= ui.inspectWidth then
+        button._msuf2AllTotal, button._msuf2AllWidth = count, ui.inspectWidth
+        T.SetTranslatedText(button._msuf2Label, M.Format("All settings (%d)", count))
+        T.FitButtonWidth(button, 96, ui.inspectWidth - 80)
+    end
+    return TrimHeadings(entries)
 end
 local function HideVisible(cache)
     if cache then
@@ -690,14 +893,19 @@ local function PaintEntry(ui, entry, top, cache)
     if entry.setting then
         local s = entry.setting
         frame = cache.widgets[s.key]
-        if frame and frame.EditorSourceValid and not frame:EditorSourceValid() then
-            frame:Hide()
-            frame = nil
-        end
+        local controls = cache.controls
         if frame == nil then
             local widget, holder = ui.mod.adapter.BuildRow(child, s, ui, ui.inspectWidth)
             frame = holder or widget or false
             cache.widgets[s.key] = frame
+            controls = controls or {}
+            cache.controls, controls[s.key] = controls, widget
+        elseif controls and controls[s.key] and ui.unitEditorWidgets then
+            -- The same control key exists in other scopes; a reused row must become the one the editor looks up again.
+            local map, widget = ui.unitEditorWidgets, controls[s.key]
+            map[s.key] = widget
+            if s.control then map[s.control] = widget end
+            for _, alias in ipairs(s.aliases or {}) do map[alias] = widget end
         end
     elseif entry.disclosure then
         cache.disclosures = cache.disclosures or {}
@@ -748,7 +956,7 @@ function Inspector.PaintRows(ui, settling)
     local revealAt
     for _, entry in ipairs(ui.entries) do
         local s = entry.setting
-        local size = s and (cache.heights[s.key] or s.height or 48) or 24
+        local size = s and (cache.heights[s.key] or s.height or 48) or (entry.disclosure and 32 or 24)
         local reveal = s and s.key == ui.revealSetting
         if reveal then revealAt = y end
         if reveal or (y + size >= offset - 64 and y <= offset + height + 64) then
@@ -870,6 +1078,10 @@ function Inspector.RefreshReset(ui)
 end
 function Inspector.Refresh(ui)
     if not (ui.columns and ui.inspectorPanel) then return end
+    if ui.auraListEntry then
+        ui.inspector:Hide()
+        return
+    end
     local part = ui.partByKey[ui.inspectedKey]
     local column = ui.columns.inspector
     local width = column >= 432 and 402 or column >= 400 and 370 or column >= 360 and 330 or 290
@@ -879,6 +1091,8 @@ function Inspector.Refresh(ui)
     local scope = type(scopeLabels) == "function" and scopeLabels(ui.scope) or scopeLabels and scopeLabels[ui.scope] or ui.scope
     local path = Tr(PartLabel(ui, part))
     if part.sidebarParent then path = Tr(PartLabel(ui, ui.partByKey[part.sidebarParent])) .. "  ›  " .. path end
+    local setting = ui.inspectedSetting
+    if setting and setting.textSlot and setting.detailGroup then path = path .. "  ›  " .. Tr(setting.detailGroup) end
     T.SetTranslatedText(ui.partTitle, Tr(scope) .. "  ›  " .. path)
     local applies = ui.mod.adapter.AppliesTo and ui.mod.adapter.AppliesTo(part, ui.scope, ui.inspectedSetting) or scope
     local badgeText = Tr("Applies to: %s"):format(Tr(applies))

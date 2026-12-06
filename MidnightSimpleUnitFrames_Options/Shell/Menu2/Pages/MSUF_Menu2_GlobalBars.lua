@@ -11,11 +11,9 @@ local FILE = "Shell/Menu2/Pages/MSUF_Menu2_GlobalBars.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 -- Core functions this page calls by their global names: required here at
 -- load; the sections that call them resolve them once when they build, never per update.
-M.RequireGlobals(FILE, {
-    "MSUF_RefreshTempMaxHealth",
-    "MSUF_UFPreview_RequestRefresh",
-    "MSUF_ApplyRoundedUnitframes",
-})
+M.RequireGlobals(FILE, { "MSUF_ApplyRoundedUnitframes" })
+local RefreshTempMaxHealthBars = MSUF.Require("MSUF_RefreshTempMaxHealth", FILE)
+local RequestPreviewRefresh = MSUF.Require("MSUF_UFPreview_RequestRefresh", FILE)
 
 -- Menu2 global Bars page.
 -- Binds shared/scoped texture, gradient, outline, absorb, and highlight controls. Page code
@@ -28,13 +26,8 @@ local C_Timer = M.MenuTimer or C_Timer
 local floor = math.floor
 local max = math.max
 local min = math.min
-local unpack = unpack or table.unpack
-local UNITFRAME_DISPEL_AURA_WARNING = "Dispel Border, Overlay, and Symbol need each UnitFrame's Aura sensor. Enable Buffs or Debuffs on the affected " ..
-    "UnitFrame, or turn on its Dispel feature to enable the sensor automatically. Both icon caps may stay at 0."
-local UNITFRAME_DISPEL_AURA_WARNING_COLOR = { 0.90, 0.84, 0.76, 1 }
 local UNITFRAME_DISPEL_AURA_UNITS = { "player", "target", "focus", "boss", "arena" }
 local ROUNDED_STRENGTH_APPLY_DELAY = 0.12
-local ROUNDED_SECTION_HEIGHT = 320
 local SLANTED_PRESET_UNITS = { "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }
 local SLANTED_PRESET_GROUPS = { "gf_party", "gf_raid", "gf_mythicraid" }
 local SLANTED_DIRECTION_VALUES = VT(
@@ -45,22 +38,16 @@ local SLANTED_SCOPED_DIRECTION_VALUES = VT("DEFAULT", "Use shared style")
 for i = 1, #SLANTED_DIRECTION_VALUES do
     SLANTED_SCOPED_DIRECTION_VALUES[#SLANTED_SCOPED_DIRECTION_VALUES + 1] = SLANTED_DIRECTION_VALUES[i]
 end
-local ROUNDED_PREVIEW_CARD_HEIGHT = 92
 local GRADIENT_DIR_KEYS, PRIORITY_LABELS = GP.GRADIENT_DIR_KEYS or {}, GP.PRIORITY_LABELS or {}
 local DISPEL_TRIGGERS = VT("BY_ME", "Dispellable by me", "BY_RAID", "Dispellable by group",
     "DISPEL_TYPE", "Any dispel type")
 local DISPEL_SHOW_ON = VT("FRIENDLY", "Friendly", "ENEMY", "Enemy", "BOTH", "Both")
-local DISPEL_COLOR_REFERENCES = {
-    "aura.dispel.magic", "aura.dispel.curse", "aura.dispel.disease",
-    "aura.dispel.poison", "aura.dispel.bleed",
-}
 local DB, G, Bars, ReadG, ReadGBool, ReadB, NormalizeScopeKey = GP.DB, GP.G, GP.Bars, GP.ReadG, GP.ReadGBool, GP.ReadB, GP.NormalizeScopeKey
 local ScopeDBKeys, ScopeHasOverride, ScopeSetOverride, CurrentBarsScope = GP.ScopeDBKeys, GP.ScopeHasOverride, GP.ScopeSetOverride, GP.CurrentBarsScope
 local IsGFScope, BarScopeGet, BarScopeSet, BarScopeGetBars = GP.IsGFScope, GP.BarScopeGet, GP.BarScopeSet, GP.BarScopeGetBars
 local BarScopeSetBars, GradientScopeGet, GradientScopeSet = GP.BarScopeSetBars, GP.GradientScopeGet, GP.GradientScopeSet
-local GradientScopeHasExplicit, TextureValues, CurrentPowerBarScopeUnit = GP.GradientScopeHasExplicit, GP.TextureValues, GP.CurrentPowerBarScopeUnit
-local SmoothPowerGet, SmoothPowerSet, ChunkedPowerGet, ChunkedPowerSet = GP.SmoothPowerGet, GP.SmoothPowerSet, GP.ChunkedPowerGet, GP.ChunkedPowerSet
-local PriorityOrder, PriorityColor, RefreshBorderTestModes = GP.PriorityOrder, GP.PriorityColor, GP.RefreshBorderTestModes
+local GradientScopeHasExplicit, TextureValues = GP.GradientScopeHasExplicit, GP.TextureValues
+local PriorityOrder, PriorityColor = GP.PriorityOrder, GP.PriorityColor
 local SetAbsorbTextureTest, SetControlEnabled, SetControlsEnabled = GP.SetAbsorbTextureTest, GP.SetControlEnabled, GP.SetControlsEnabled
 local ApplyBars, ControlMeta, RegisterControl = GP.ApplyBars, GP.ControlMeta, GP.RegisterControl
 local IsAbsorbTextureTestEnabled = GP.IsAbsorbTextureTestEnabled
@@ -273,67 +260,72 @@ end
 -- called as read(key, fallback, row.legacyKey), write(key, value, row.reason,
 -- true) and changed(row.reason, row.gradientKind), so a slider drag step makes
 -- no wrapper hop. A constant default is used as is, without a default call.
-function Rows.Options(read, write, changed, raw, direct)
-    return { bind = function(ctx, widget, row, kind)
-        local fallback = row[3]
-        local defaultIsFunction = type(fallback) == "function"
-        local readArg = row
-        if direct then readArg = row.legacyKey end
-        local function Default()
-            return defaultIsFunction and fallback() or fallback
+-- The declaration one row binds to its control: options is { read, write, changed, raw, direct }. The editor's Bars rows
+-- (Specs/MSUF_Menu2_Specs_Bars.lua) read and write through the same one without building this page.
+function Rows.Declaration(options, row, kind)
+    local read, write, changed, raw, direct = options.read, options.write, options.changed, options.raw, options.direct
+    local fallback = row[3]
+    local defaultIsFunction = type(fallback) == "function"
+    local readArg = row
+    if direct then readArg = row.legacyKey end
+    local function Default()
+        return defaultIsFunction and fallback() or fallback
+    end
+    local function Get()
+        local fallback = Default()
+        local value = read(row[2], fallback, readArg)
+        if row.readValue then return row.readValue(value, fallback) end
+        if kind == "toggle" then return row.defaultOn and fallback and value ~= false or value == true end
+        if kind == "slider" or row.numeric then return tonumber(value) or fallback end
+        return value
+    end
+    -- Scalar row policy is fixed when the control is built; profile and
+    -- scope values still resolve through the live reader on every refresh.
+    local get, key = row.get, row[2]
+    if not get and not defaultIsFunction then
+        if row.readValue then
+            local convert = row.readValue
+            get = function() return convert(read(key, fallback, readArg), fallback) end
+        elseif kind == "toggle" then
+            if row.defaultOn and fallback then get = function() return read(key, fallback, readArg) ~= false end
+            else get = function() return read(key, fallback, readArg) == true end end
+        elseif kind == "slider" or row.numeric then
+            get = function() return tonumber(read(key, fallback, readArg)) or fallback end
+        else get = function() return read(key, fallback, readArg) end end
+    elseif not get and not row.readValue and kind == "dropdown" and not row.numeric then
+        -- Texture defaults read the current general profile on every call.
+        get = function() return read(key, fallback() or fallback, readArg) end
+    end
+    local function Set(value)
+        local default = fallback
+        if defaultIsFunction then default = fallback() or fallback end
+        if row.writeValue then value = row.writeValue(value, default)
+        elseif kind == "toggle" then value = value and true or false
+        elseif kind == "slider" or row.numeric then value = tonumber(value) or default
+        else value = value or (row.writeDefault ~= nil and row.writeDefault or default) end
+        if row.skipEqual and raw(row[2]) == value then return end
+        if row.beforeWrite then row.beforeWrite(value) end
+        if direct then write(row[2], value, row.reason, true) else write(row[2], value, row) end
+        if row.afterWrite then row.afterWrite(value) end
+        if changed then
+            if direct then changed(row.reason, row.gradientKind) else changed(row, value) end
         end
-        local function Get()
-            local fallback = Default()
-            local value = read(row[2], fallback, readArg)
-            if row.readValue then return row.readValue(value, fallback) end
-            if kind == "toggle" then return row.defaultOn and fallback and value ~= false or value == true end
-            if kind == "slider" or row.numeric then return tonumber(value) or fallback end
-            return value
-        end
-        -- Scalar row policy is fixed when the control is built; profile and
-        -- scope values still resolve through the live reader on every refresh.
-        local get, key = row.get, row[2]
-        if not get and not defaultIsFunction then
-            if row.readValue then
-                local convert = row.readValue
-                get = function() return convert(read(key, fallback, readArg), fallback) end
-            elseif kind == "toggle" then
-                if row.defaultOn and fallback then get = function() return read(key, fallback, readArg) ~= false end
-                else get = function() return read(key, fallback, readArg) == true end end
-            elseif kind == "slider" or row.numeric then
-                get = function() return tonumber(read(key, fallback, readArg)) or fallback end
-            else get = function() return read(key, fallback, readArg) end end
-        elseif not get and not row.readValue and kind == "dropdown" and not row.numeric then
-            -- Texture defaults read the current general profile on every call.
-            get = function() return read(key, fallback() or fallback, readArg) end
-        end
-        local function Set(value)
-            local default = fallback
-            if defaultIsFunction then default = fallback() or fallback end
-            if row.writeValue then value = row.writeValue(value, default)
-            elseif kind == "toggle" then value = value and true or false
-            elseif kind == "slider" or row.numeric then value = tonumber(value) or default
-            else value = value or (row.writeDefault ~= nil and row.writeDefault or default) end
-            if row.skipEqual and raw(row[2]) == value then return end
-            if row.beforeWrite then row.beforeWrite(value) end
-            if direct then write(row[2], value, row.reason, true) else write(row[2], value, row) end
-            if row.afterWrite then row.afterWrite(value) end
-            if changed then
-                if direct then changed(row.reason, row.gradientKind) else changed(row, value) end
-            end
-        end
-        local meta = row.meta or Meta(row.path or row[2], row.classification, row.exact)
-        local spec = { id = meta.controlId, kind = kind, key = row[2], labelKey = row[4][1],
-            scope = "bars", applyDomain = row.domain or "bars", meta = meta,
-            get = get or Get, set = not row.write and (row.set or Set) or nil, write = row.write,
+    end
+    local meta = row.meta or Meta(row.path or row[2], row.classification, row.exact)
+    local spec = { id = meta.controlId, kind = kind, key = row[2], labelKey = row[4][1],
+        scope = "bars", applyDomain = row.domain or "bars", meta = meta,
+        get = get or Get, set = not row.write and (row.set or Set) or nil, write = row.write,
         writeTargets = row.writeTargets,
-            companionWrites = row.companionWrites,
-            customSetReason = row.customSetReason or "Writes scoped bar ownership markers, companion fields or preview commands." }
-        if kind == "slider" then
-            spec.range, spec.defaultSource = { row[4][2], row[4][3], row[4][4] }, Default
-        end
-        Rows.Schema.Bind(ctx, widget, spec)
-    end }
+        companionWrites = row.companionWrites,
+        customSetReason = row.customSetReason or "Writes scoped bar ownership markers, companion fields or preview commands." }
+    if kind == "slider" then
+        spec.range, spec.defaultSource = { row[4][2], row[4][3], row[4][4] }, Default
+    end
+    return spec
+end
+function Rows.Options(read, write, changed, raw, direct)
+    local options = { read = read, write = write, changed = changed, raw = raw, direct = direct }
+    return { bind = function(ctx, widget, row, kind) Rows.Schema.Bind(ctx, widget, Rows.Declaration(options, row, kind)) end }
 end
 Rows.Commands = Rows.Options()
 -- A string `tip` on a row is the standard tooltip: the row label as title, with the
@@ -412,26 +404,6 @@ local HIGHLIGHT_ORDER_COMMAND = {
     end,
     canExecute = function() return true end,
 }
-local function RegisterDragRows(container, path)
-    local rows = container and container.rows or {}
-    local owner = rows[1] and rows[1].frame
-    if owner then
-        RegisterControl(owner, Meta(path .. ".order", "setting", {
-            searchSettingKeyPatterns = { "^barScope%.[%w_]+%.hlPrioOrder$" },
-            command = HIGHLIGHT_ORDER_COMMAND,
-        }), "Highlight priority order", "dragrow")
-        local spec = Rows.Schema.Owned(owner, "bars", "bars")._msuf2ControlSchema
-        spec.get, spec.set = HIGHLIGHT_ORDER_COMMAND.get, HIGHLIGHT_ORDER_COMMAND.set
-        spec.dragStart, spec.dragStop = owner:GetScript("OnDragStart"), owner:GetScript("OnDragStop")
-        -- The remaining visible rows are handles for the same atomic four-item
-        -- order. They must resolve to one catalog owner, not four competing
-        -- setting routes.
-        if M.MarkRuntimeControlComponent then
-            for i = 2, #rows do M.MarkRuntimeControlComponent(rows[i].frame, owner) end
-        end
-    end
-    return container
-end
 --- A client without focus, boss or arena units has no page and no frame for
 --- those sensors, so they can never report enabled. Counting them left the
 --- shared scope permanently "missing a sensor" and made the auto-enable write
@@ -460,17 +432,6 @@ local function UnitFrameAuraScopeUnits()
         if units[i] == scope then return { scope } end
     end
     return nil
-end
-local function UnitFrameAuraSensorMissingForScope()
-    local a3 = MSUF and MSUF.MSUF_Auras3
-    local model = a3 and a3.MenuModel
-    if not (model and type(model.UnitEnabled) == "function") then return false end
-    local units = UnitFrameAuraScopeUnits()
-    if not units then return false end
-    for i = 1, #units do
-        if model.UnitEnabled(units[i]) ~= true then return true end
-    end
-    return false
 end
 local function EnsureUnitFrameAuraSensorsForScope()
     local a3 = MSUF and MSUF.MSUF_Auras3
@@ -606,69 +567,11 @@ local function SetRoundedBool(key, value, requireReload)
     if switchStyle and M.RequestRefresh then M.RequestRefresh(nil, "rounded-style-selected") end
     if requireReload then ShowRoundedReloadRequiredPopup() end
 end
-local function RegisterRoundedSearch(control, label, extraKeywords, help, kind, meta)
-    if not (control and type(M.RegisterSearchWidget) == "function") then return end
-    local keywords = {
-        "rounded texture", "rounded frame texture", "rounded frames", "round corners", "rounded corners",
-        "bars rounded", "enable rounded frames", "disable rounded frames", "abgerundete frames", "runde kanten",
-    }
-    if type(extraKeywords) == "string" then
-        for keyword in extraKeywords:gmatch("[^|]+") do keywords[#keywords + 1] = keyword end
-    elseif type(extraKeywords) == "table" then
-        for i = 1, #extraKeywords do keywords[#keywords + 1] = extraKeywords[i] end
-    end
-    local payload = {
-        label = label, kind = kind or control._msuf2ControlKind or "toggle",
-        anchor = control._msuf2Title or control._msuf2Label or control,
-        values = { "On", "Off", "Enable", "Disable", "Einschalten", "Ausschalten" },
-        keywords = keywords,
-        help = help or "Controls the rounded frame texture style for unit frames, group frames, " ..
-            "power bars, class resources, castbars, and mouseover highlights.",
-    }
-    if type(meta) == "table" then for key, value in pairs(meta) do payload[key] = value end end
-    M.RegisterSearchWidget(control, payload)
-end
-
 local function ShapePreviewScope()
     local scope = CurrentBarsScope()
     if scope == "gf_party" then return "party" end
     if scope == "gf_raid" then return "raid" end
     return scope
-end
-
-local function ConfigureShapePreview(spec)
-    local power = spec.power
-    power.detached, power.embed = false, true
-    power.height = max(1, min(power.height, spec.height - 1))
-end
-
-local function ShapePreviewSurface(card, width, height, scope)
-    local host = PixelLayoutRegion(CreateFrame("Frame", nil, card))
-    host:SetPoint("TOPLEFT", card, "TOPLEFT", 20, -36)
-    host:SetSize(width, height)
-    local sample = { hp = .78, power = .66, hpPct = .78, powerPct = .66,
-        incoming = 0, absorb = 0, healAbsorb = 0, reducedMax = 0 }
-    local surface = M.PreviewHelpers.NewRuntimeUnitSurface(host, scope or ShapePreviewScope, sample, ConfigureShapePreview, true)
-    card._msuf2RoundedPreviewSample = surface
-    return surface
-end
-local function CreateRoundedTexturePreview(parent, x, y, width, provider)
-    width = max(320, floor((tonumber(width) or 560) + .5))
-    local card = W.ControlCard(parent, "Preview", nil, x, y, width, ROUNDED_PREVIEW_CARD_HEIGHT)
-    if not card then return end
-    local sampleWidth = min(440, max(280, width - 44))
-    local surface = ShapePreviewSurface(card, sampleWidth, 46)
-    local nameplates = provider and provider.preview(card, sampleWidth, 46)
-    function card:RefreshRoundedPreview()
-        local external = nameplates and M.SelectedBarsExtension() ~= nil
-        if nameplates then
-            surface.root.parent:SetShown(not external)
-            nameplates:SetShown(external == true)
-        end
-        if external then nameplates:Refresh() else surface:Refresh() end
-    end
-    card:RefreshRoundedPreview()
-    return card
 end
 
 local NormalizeDispelTrigger = MSUF.Require("MSUF_NormalizeDispelBorderTrigger", FILE)
@@ -734,6 +637,13 @@ local function ToggleGradientDirectionForScope(kind, direction)
     for candidate, key in pairs(keys) do GradientScopeSet(key, directions[candidate] == true) end
     GradientScopeSet(kind == "power" and "powerGradientDirection" or "gradientDirection", direction)
 end
+-- The saved fields a gradient arrow of either pad edits: every direction and strength of the health and power gradients.
+local function GradientDirectionSetting()
+    return Rows.Schema.ScopedFields(M.WordList [[
+        gradientDirUp gradientDirDown gradientDirLeft gradientDirRight gradientDirection gradientStrength
+        powerGradientDirUp powerGradientDirDown powerGradientDirLeft powerGradientDirRight powerGradientDirection powerGradientStrength
+    ]], "general", "hlOverride")
+end
 local function ApplyGradientRuntime(reason, kind)
     local enabledKey = kind == "power" and "enablePowerGradient" or "enableGradient"
     local strengthKey = kind == "power" and "powerGradientStrength" or "gradientStrength"
@@ -748,43 +658,13 @@ end
 -- Bars keeps its normal accordion controls focused on geometry and behavior.
 -- Color targets are built only when the quiet three-dot shortcut is clicked,
 -- so no hidden swatch widgets or gameplay/runtime hooks are needed.
-local function AttachBarsColorShortcut(section, title, note, label, getRGB, setRGB, historySource, captureState, restoreState, catalogMeta)
-    if not (section and W.AttachContextColorShortcut) then return nil end
-    local targets = {
-        {
-            label = label,
-            getRGB = getRGB,
-            setRGB = setRGB,
-            captureState = captureState,
-            restoreState = restoreState,
-            historyLabel = tostring(label or "Bar") .. " color",
-        },
-    }
-    local shortcut = W.AttachContextColorShortcut(section, {
-        title = title,
-        note = note,
-        getTargets = function() return targets end,
-        historySource = historySource or "menu:bars-colors",
-        maxTargets = 1,
-    })
-    if shortcut and catalogMeta then
-        local registeredMeta = {}
-        for key, value in pairs(catalogMeta) do registeredMeta[key] = value end
-        registeredMeta.command = {
-            kind = "color",
-            source = registeredMeta.controlPath or registeredMeta.identityKey,
-            get = getRGB,
-            set = setRGB,
-            searchSettingKeys = registeredMeta.searchSettingKeys,
-            searchSettingKeyPatterns = registeredMeta.searchSettingKeyPatterns,
-            blockCombat = function()
-                return type(M.BlockCombatAction) == "function" and M.BlockCombatAction() or false
-            end,
-        }
-        RegisterControl(shortcut, registeredMeta, title or label or "Bar color", "color")
-        Rows.Schema.SetSetting(Rows.Schema.Owned(shortcut, "bars", "contextColors"), Rows.Schema.FromMeta(registeredMeta))
-    end
-    return shortcut
+-- A shortcut is defined once (TempMaxHealthColor and OutlineColor below: title, note, painter label, history source, read,
+-- write, capture, restore): this page's button and the editor's row open the painter with the options built from it.
+local function BarsColorOptions(def)
+    local targets = { { label = def.label, getRGB = def.get, setRGB = def.set, captureState = def.capture,
+        restoreState = def.restore, historyLabel = def.label .. " color" } }
+    return { title = def.title, note = def.note, getTargets = function() return targets end, historySource = def.source,
+        maxTargets = 1 }
 end
 
 local function CaptureBarsScopeFields(fields)
@@ -873,6 +753,47 @@ local function SetOutlineColorForScope(r, g, b, scope)
     ScopeSetOverride(scope, "hlOverride", true)
     return changed
 end
+-- The section of the temp-max-health bar refreshes the bar of the bars scope and the previews after each of its writes.
+local function RefreshTempMaxHealth(reason)
+    reason = reason or "MSUF2_TEMP_MAX_HEALTH"
+    RefreshTempMaxHealthBars(CurrentBarsScope(), reason)
+    RequestPreviewRefresh(reason)
+    if M.RefreshGFNativePreviews then M.RefreshGFNativePreviews(reason) end
+end
+-- The color of a trio of bars-scope fields (prefix R, G, B), each read in the scope with the shared value as its fallback.
+local function BarsChannel(key, default) return tonumber(BarScopeGet(key, ReadG(key, default))) or default end
+local function BarsRGB(prefix, r, g, b)
+    return BarsChannel(prefix .. "R", r), BarsChannel(prefix .. "G", g), BarsChannel(prefix .. "B", b)
+end
+-- The two color shortcuts of this page (AttachBarsColorShortcut). refresh(reason) is what a write of the temp-max-health
+-- section runs afterwards: the page also settles its controls there, the editor's row refreshes the bar and previews alone.
+local function TempMaxHealthColor(refresh)
+    return { path = "temp_max_health.color", title = "Maximum Health Loss Color", note = "Loss color for the selected Bars scope.",
+        label = "Loss color", source = "menu:bars-temp-max-health-color",
+        get = function() return BarsRGB("tempMaxHealthColor", 0.70, 0.10, 0.10) end,
+        set = function(r, g, b)
+            BarScopeSet("tempMaxHealthColorR", tonumber(r) or 0.70, "MSUF2_TEMP_MAX_HEALTH_COLOR", true)
+            BarScopeSet("tempMaxHealthColorG", tonumber(g) or 0.10, "MSUF2_TEMP_MAX_HEALTH_COLOR", true)
+            BarScopeSet("tempMaxHealthColorB", tonumber(b) or 0.10, "MSUF2_TEMP_MAX_HEALTH_COLOR", true)
+            refresh("MSUF2_TEMP_MAX_HEALTH_COLOR")
+        end,
+        capture = function() return CaptureBarsScopeFields(TEMP_MAX_HEALTH_COLOR_STATE_FIELDS) end,
+        restore = function(state)
+            RestoreBarsScopeFields(state)
+            refresh("MSUF2_TEMP_MAX_HEALTH_COLOR_CANCEL")
+        end }
+end
+local function OutlineColor()
+    return { path = "outline.color", title = "Frame Outline Color", note = "Outline color for the selected Bars scope.",
+        label = "Outline color", source = "menu:bars-outline-color",
+        get = function() return BarsRGB("barOutlineColor", 0, 0, 0) end,
+        set = function(r, g, b) if SetOutlineColorForScope(r, g, b) then RequestOutlineRuntime() end end,
+        capture = function() return CaptureBarsScopeFields(OUTLINE_COLOR_STATE_FIELDS) end,
+        restore = function(state)
+            RestoreBarsScopeFields(state)
+            RequestOutlineRuntime()
+        end }
+end
 local function CollectFrameOutlines(rows)
     for _, item in ipairs(GP.SCOPE_VALUES) do
         local scope = item.value
@@ -959,7 +880,6 @@ end
 Parts.ApplyBars = ApplyBars
 Parts.ApplyGradientRuntime = ApplyGradientRuntime
 Parts.ApplyRoundedRuntime = ApplyRoundedRuntime
-Parts.AttachBarsColorShortcut = AttachBarsColorShortcut
 Parts.BarBackgroundTextureForScope = BarBackgroundTextureForScope
 Parts.BarScopeGet = BarScopeGet
 Parts.BarScopeGetBars = BarScopeGetBars
@@ -967,17 +887,12 @@ Parts.BarScopeSet = BarScopeSet
 Parts.BarScopeSetBars = BarScopeSetBars
 Parts.BarTextureForScope = BarTextureForScope
 Parts.Bars = Bars
+Parts.BarsColorOptions = BarsColorOptions
 Parts.BorderTestScope = BorderTestScope
 Parts.C_Timer = C_Timer
-Parts.CaptureBarsScopeFields = CaptureBarsScopeFields
-Parts.ChunkedPowerGet = ChunkedPowerGet
-Parts.ChunkedPowerSet = ChunkedPowerSet
-Parts.CreateRoundedTexturePreview = CreateRoundedTexturePreview
 Parts.CurrentBarsScope = CurrentBarsScope
 Parts.CurrentGradientDirectionsForScope = CurrentGradientDirectionsForScope
-Parts.CurrentPowerBarScopeUnit = CurrentPowerBarScopeUnit
 Parts.DB = DB
-Parts.DISPEL_COLOR_REFERENCES = DISPEL_COLOR_REFERENCES
 Parts.DISPEL_SHOW_ON = DISPEL_SHOW_ON
 Parts.DISPEL_TRIGGERS = DISPEL_TRIGGERS
 Parts.EnsureUnitFrameAuraSensorsForScope = EnsureUnitFrameAuraSensorsForScope
@@ -986,31 +901,30 @@ Parts.FreezePowerGradientScope = FreezePowerGradientScope
 Parts.G = G
 Parts.GP = GP
 Parts.GradientControlsActive = GradientControlsActive
+Parts.GradientDirectionSetting = GradientDirectionSetting
 Parts.GradientScopeGet = GradientScopeGet
 Parts.GradientScopeSet = GradientScopeSet
 Parts.GroupScope = GroupScope
 Parts.HighlightControls = HighlightControls
+Parts.HighlightOrderCommand = HIGHLIGHT_ORDER_COMMAND
 Parts.IsAbsorbTextureTestEnabled = IsAbsorbTextureTestEnabled
 Parts.IsGFScope = IsGFScope
 Parts.Meta = Meta
 Parts.NormalizeAggroMode = NormalizeAggroMode
 Parts.NormalizeDispelTrigger = NormalizeDispelTrigger
 Parts.NormalizeScopeKey = NormalizeScopeKey
-Parts.OUTLINE_COLOR_STATE_FIELDS = OUTLINE_COLOR_STATE_FIELDS
+Parts.OutlineColor = OutlineColor
 Parts.PRIORITY_LABELS = PRIORITY_LABELS
 Parts.PixelLayoutRegion = PixelLayoutRegion
 Parts.PriorityColor = PriorityColor
 Parts.PriorityOrder = PriorityOrder
 Parts.PurgeScopeSupported = PurgeScopeSupported
-Parts.ROUNDED_SECTION_HEIGHT = ROUNDED_SECTION_HEIGHT
 Parts.ROUNDED_STRENGTH_APPLY_DELAY = ROUNDED_STRENGTH_APPLY_DELAY
 Parts.ReadB = ReadB
 Parts.ReadG = ReadG
 Parts.ReadGBool = ReadGBool
-Parts.RefreshBorderTestModes = RefreshBorderTestModes
+Parts.RefreshTempMaxHealth = RefreshTempMaxHealth
 Parts.RegisterControl = RegisterControl
-Parts.RegisterDragRows = RegisterDragRows
-Parts.RegisterRoundedSearch = RegisterRoundedSearch
 Parts.RegisterSegment = RegisterSegment
 Parts.RequestAggroBorderRuntime = RequestAggroBorderRuntime
 Parts.RequestAllHighlightBorderRuntime = RequestAllHighlightBorderRuntime
@@ -1020,7 +934,6 @@ Parts.RequestDispelPurgeBorderRuntime = RequestDispelPurgeBorderRuntime
 Parts.RequestGroupAggroRoleRuntime = RequestGroupAggroRoleRuntime
 Parts.RequestHighlightPriorityRuntime = RequestHighlightPriorityRuntime
 Parts.RequestOutlineRuntime = RequestOutlineRuntime
-Parts.RestoreBarsScopeFields = RestoreBarsScopeFields
 Parts.Rows = Rows
 Parts.SLANTED_DIRECTION_VALUES = SLANTED_DIRECTION_VALUES
 Parts.SLANTED_PRESET_GROUPS = SLANTED_PRESET_GROUPS
@@ -1035,22 +948,15 @@ Parts.SetBarBackgroundTextureForScope = SetBarBackgroundTextureForScope
 Parts.SetBarTextureForScope = SetBarTextureForScope
 Parts.SetControlEnabled = SetControlEnabled
 Parts.SetControlsEnabled = SetControlsEnabled
-Parts.SetOutlineColorForScope = SetOutlineColorForScope
 Parts.SetRoundedBool = SetRoundedBool
 Parts.ShapePreviewScope = ShapePreviewScope
-Parts.ShapePreviewSurface = ShapePreviewSurface
 Parts.SharedScope = SharedScope
 Parts.ShowDispelBorderReloadRequiredPopup = ShowDispelBorderReloadRequiredPopup
-Parts.SmoothPowerGet = SmoothPowerGet
-Parts.SmoothPowerSet = SmoothPowerSet
 Parts.T = T
-Parts.TEMP_MAX_HEALTH_COLOR_STATE_FIELDS = TEMP_MAX_HEALTH_COLOR_STATE_FIELDS
+Parts.TempMaxHealthColor = TempMaxHealthColor
 Parts.TextureControlsActive = TextureControlsActive
 Parts.TextureValues = TextureValues
 Parts.ToggleGradientDirectionForScope = ToggleGradientDirectionForScope
-Parts.UNITFRAME_DISPEL_AURA_WARNING = UNITFRAME_DISPEL_AURA_WARNING
-Parts.UNITFRAME_DISPEL_AURA_WARNING_COLOR = UNITFRAME_DISPEL_AURA_WARNING_COLOR
-Parts.UnitFrameAuraSensorMissingForScope = UnitFrameAuraSensorMissingForScope
 Parts.VT = VT
 Parts.W = W
 Parts.floor = floor

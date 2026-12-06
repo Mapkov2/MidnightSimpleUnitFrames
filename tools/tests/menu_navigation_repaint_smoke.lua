@@ -17,6 +17,12 @@ local function Click(key)
     Settle()
     assert(M.activeKey == key, "navigation reached another page")
 end
+-- R3 D5: the sidebar's Colors button opens the editor's All frames parts; the cached Colors page is still selectable by key.
+local function SelectPage(key)
+    assert(M.SelectPage(key))
+    Settle()
+    assert(M.activeKey == key, "selecting the page reached another page")
+end
 for key in pairs(M.cache) do assert(key == "home", "opening built a hidden page: " .. key) end
 Click("opt_misc")
 Click("home")
@@ -58,13 +64,13 @@ assert(layouts > 0 and entry.layoutWidth == width + 64, "resized page skipped la
 M.GetContentMetrics = metrics
 Click("home"); Click("opt_misc")
 assert(entry.layoutWidth == width, "restored width was not applied")
-Click("opt_colors")
+SelectPage("opt_colors")
 Click("home")
-Click("opt_colors")
+SelectPage("opt_colors")
 local tooltips, addTooltip = 0, M.AddTooltip
 M.AddTooltip = function(...) tooltips = tooltips + 1; return addTooltip(...) end
 frames = mw:Frames()
-Click("home"); Click("opt_colors")
+Click("home"); SelectPage("opt_colors")
 assert(mw:Frames() == frames, "cached Colors created frames")
 assert(tooltips == 0, "unchanged paint targets rewired tooltips: " .. tooltips)
 M.AddTooltip = addTooltip

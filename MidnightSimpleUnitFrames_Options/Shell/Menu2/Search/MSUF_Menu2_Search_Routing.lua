@@ -823,17 +823,11 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
     end
     if SearchCombatLocked() or (not (M.frame and M.frame.IsShown and M.frame:IsShown())) then return false, false, false end
     if M.nav and M.nav.searchBox then M.nav.searchBox:ClearFocus() end
-    if exactTarget and not exactTarget.standalone and pageKey == "opt_fonts" then
-        local matched, reason = M.EditorPilot.RevealResult(pageKey, exactTarget)
-        if matched or reason == "conflict" then return matched, matched, matched end
-    end
     if M.editorSources[pageKey] then
         if not exactTarget then
             local opened = M.EditorPilot.Navigate(pageKey)
             return opened and true or false, false, false
         end
-        local external = M.EditorPilot.RevealExtension(pageKey, exactTarget)
-        if external ~= nil then return external, external, external end
         local matched, reason = M.EditorPilot.RevealResult(pageKey, exactTarget)
         return matched == true or reason == "layout", matched == true, matched == true
     end

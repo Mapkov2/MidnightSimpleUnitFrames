@@ -51,7 +51,6 @@ end
 local mw = MenuWorld.Open(root, flavor, { page = "home", beforeCore = InstallAnchoredWidths,
     beforeOptions = function(world)
         world.core.FirstLoad6:Complete("fixture")
-        world.core.UpgradeHighlights:BaselineKnownReleases()
     end,
 })
 local M, env, core = mw.M, mw.env, mw.core

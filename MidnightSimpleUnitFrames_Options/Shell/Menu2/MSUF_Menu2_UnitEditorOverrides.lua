@@ -4,15 +4,14 @@ local M = MSUF.MSUF2
 local Overrides = {}
 M.UnitEditorOverrides = Overrides
 local families = {
-    { control = "menu2.opt.fonts.global.scope.override.enabled", flag = "fontOverride",
-        title = "Own font settings", inherited = "Text style follows All frames." },
-    { control = "menu2.opt.bars.global.scope.override.enabled", flag = "hlOverride",
-        title = "Own bar settings", inherited = "Bar effects and borders follow All frames." },
+    { control = "menu2.opt.fonts.global.scope.override.enabled", flag = "fontOverride" },
+    { control = "menu2.opt.bars.global.scope.override.enabled", flag = "hlOverride" },
 }
 
+-- One "Own look" switch leads every part a flag governs; its writes stay the original page's native binding.
 function Overrides.Decorate(parts, scope)
     if scope == "all frames" then return end
-    local switches = {}
+    local masters = {}
     for _, part in ipairs(parts) do
         for index, setting in ipairs(part.settings) do
             if setting.ownerFlag then
@@ -21,9 +20,9 @@ function Overrides.Decorate(parts, scope)
             end
             for _, family in ipairs(families) do
                 if setting.control == family.control then
-                    setting.overrideSwitch, setting.ownerFlag, setting.label = family.flag, nil, family.title
-                    setting.basics = true
-                    switches[family.flag] = { part = part, setting = setting }
+                    setting.overrideSwitch, setting.ownerFlag, setting.label = family.flag, nil, "Own look"
+                    setting.basics, setting.basicRank, setting.detailGroup = true, 0, nil
+                    masters[family.flag] = setting
                     -- The master precedes the fields it enables, including in Basics.
                     table.remove(part.settings, index)
                     table.insert(part.settings, 1, setting)
@@ -32,7 +31,21 @@ function Overrides.Decorate(parts, scope)
             end
         end
     end
-    for _, part in ipairs(parts) do part.overrideSwitches = switches end
+    for _, part in ipairs(parts) do
+        for _, family in ipairs(families) do
+            local master, governed, own = masters[family.flag], false, false
+            for _, setting in ipairs(part.settings) do
+                governed = governed or setting.ownerFlag == family.flag
+                own = own or setting.overrideSwitch == family.flag
+            end
+            if master and governed and not own then
+                local clone = {}
+                for k, v in pairs(master) do clone[k] = v end
+                clone.key, clone.ownLookCopy = master.key .. "/" .. part.key, true
+                table.insert(part.settings, 1, clone)
+            end
+        end
+    end
 end
 
 function Overrides.CanEdit(scope, setting)
@@ -53,12 +66,12 @@ local function SharedIndex(ui)
     mod.sharedSettingLinks = links
     return links
 end
-function Overrides.RevealShared(ui, control)
-    local dest = SharedIndex(ui)[control]
-    if dest then return ui:Reveal("all frames", dest.part, dest.setting) end
+function Overrides.SharedTarget(ui, control)
+    return SharedIndex(ui)[control]
 end
-local function LinkTo(ui, scope, part, setting)
-    return function() ui:Reveal(scope, part, setting) end
+function Overrides.RevealShared(ui, control)
+    local dest = Overrides.SharedTarget(ui, control)
+    if dest then return ui:Reveal("all frames", dest.part, dest.setting) end
 end
 local function SharedAction(ui, part)
     return function()
@@ -77,30 +90,10 @@ local function SharedAction(ui, part)
         else ui:Reveal("all frames", part.key) end
     end
 end
-function Overrides.Actions(part, scope, ui, actions)
-    if not part.overrideSwitches then return actions end
-    local inherited = false
-    for _, family in ipairs(families) do
-        local master = part.overrideSwitches[family.flag]
-        if master and not M.GlobalPage.ScopeHasOverride(scope, family.flag) then
-            local governed
-            for _, setting in ipairs(part.settings) do
-                if setting.ownerFlag == family.flag then
-                    governed = true
-                    break
-                end
-            end
-            if governed then
-                actions, inherited = actions or {}, family.inherited
-                if master.part ~= part then
-                    actions[#actions + 1] = { label = family.title, click = LinkTo(ui, scope, master.part.key, master.setting) }
-                end
-            end
-        end
-    end
-    if inherited then
-        actions.note = actions.note or inherited
-        actions[#actions + 1] = { label = "Edit in All frames", click = SharedAction(ui, part) }
-    end
-    return actions
+-- The switch row says "Uses All frames" while it is off and links to the shared row; no note or button.
+function Overrides.OpenShared(ui)
+    local part = ui.partByKey[ui.inspectedKey]
+    if ui.mod.adapter.OpenShared then return ui.mod.adapter.OpenShared(ui, part) end
+    SharedAction(ui, part)()
 end
+function Overrides.Actions(_, _, _, actions) return actions end

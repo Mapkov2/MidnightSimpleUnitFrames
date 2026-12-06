@@ -125,19 +125,10 @@ local function QueueHiddenSectionBuild(job)
     PumpHiddenSectionQueue()
 end
 UnitPage.PumpBackgroundSections = function() PumpHiddenSectionQueue() end
-local function BuildRegisteredSectionLazy(ctx, builder, unit, spec, materialize)
+local function BuildRegisteredSectionLazy(ctx, builder, unit, spec)
     local hidden = ctx and ctx.entry and ctx.entry.hiddenBuild and true or false
     local sectionId, title, height, defaultOpen = ResolveLazyMeta(ctx, builder, unit, spec)
     if not sectionId then return spec.build(ctx, builder, unit, spec) end
-    if ctx.entry.editorSource and not materialize then
-        local sources = ctx.entry.editorSections or {}
-        ctx.entry.editorSections = sources
-        sources[sectionId] = function()
-            BuildRegisteredSectionLazy(ctx, builder, unit, spec, true)
-            sources[sectionId] = nil
-        end
-        return true
-    end
     local shellBody = builder:CollapsibleSection(sectionId, title, height, defaultOpen)
     local shellEntry = shellBody and shellBody._msuf2CollapsibleEntry
     if shellEntry then Schema.Section(shellBody, unit or ctx.key) end
@@ -151,6 +142,12 @@ local function BuildRegisteredSectionLazy(ctx, builder, unit, spec, materialize)
     end
     local built = false
     local building = false
+    local function ApplyFrameGate()
+        local gate = ctx and ctx.entry and ctx.entry._msuf2FrameGate
+        if gate and M.ControlGates and M.ControlGates.ApplySections then
+            M.ControlGates.ApplySections(ctx, gate.key, gate.enabled, gate.opts)
+        end
+    end
     local function RefreshNewControls(fromIndex)
         local refreshers = ctx and ctx.refreshers
         if type(refreshers) ~= "table" then return end
@@ -180,10 +177,7 @@ local function BuildRegisteredSectionLazy(ctx, builder, unit, spec, materialize)
             RefreshNewControls(refreshStart)
             local refresh = shellEntry._msuf2RefreshState
             if type(refresh) == "function" then refresh(shellEntry) end
-            local gate = ctx and ctx.entry and ctx.entry._msuf2FrameGate
-            if gate and M.ControlGates and M.ControlGates.ApplySections then
-                M.ControlGates.ApplySections(ctx, gate.key, gate.enabled, gate.opts)
-            end
+            ApplyFrameGate()
             local relayout = shellEntry.builder
             if shellEntry.open and relayout and relayout.RelayoutCollapsibles then
                 if C_Timer and C_Timer.After then
@@ -215,6 +209,8 @@ local function BuildRegisteredSectionLazy(ctx, builder, unit, spec, materialize)
     end
     if shellEntry and type(spec.prepareShell) == "function" then
         spec.prepareShell(ctx, shellBody, unit, spec)
+        -- A shell the editor builds after the frame gate ran (a header switch lookup) takes that gate, as its content does.
+        ApplyFrameGate()
     end
     -- Exact search builds the declared section's content before it resolves
     -- the control (W.EnsureSectionContent), as for b:LazyCollapsibleSection.
@@ -244,7 +240,7 @@ function UnitPage.BuildRegisteredSections(ctx, builder, unit, placement, section
             and spec.placement == placement
             and UnitSectionSupportsUnit(spec, unit)
         then
-            if spec.area and not ctx.entry.editorSource then
+            if spec.area then
                 BuildRegisteredArea(ctx, builder, unit, spec, sectionUX)
             elseif spec.lazy ~= false then
                 BuildRegisteredSectionLazy(ctx, builder, unit, spec)

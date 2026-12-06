@@ -139,10 +139,10 @@ function Stage.BindSelection(st)
         if not create and type(rendered) == "table" then return rendered end
         return nil
     end
-    local function OpenHandleSettings(handle, editorOnly)
+    local function OpenHandleSettings(handle, editorOnly, source)
         editorOnly = editorOnly == true
         if handle and handle._sectionKey and type(OpenSection) == "function" then
-            local opened = OpenSection(handle._sectionKey, box, handle, editorOnly)
+            local opened = OpenSection(handle._sectionKey, box, handle, editorOnly, source)
             return not editorOnly or opened == true
         end
         return false

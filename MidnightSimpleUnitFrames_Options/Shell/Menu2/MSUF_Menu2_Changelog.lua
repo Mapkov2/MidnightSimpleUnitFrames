@@ -280,7 +280,7 @@ end
 
 -- Account-wide on purpose: a profile switch must not resurrect release notes
 -- the player has already read. Re-resolved on every call because profile repair
--- and a full reset replace the SavedVariables root (see MSUF_UpgradeHighlights).
+-- and a full reset replace the SavedVariables root.
 local function SeenStore(create)
     local gdb = MSUF_GlobalDB
     if type(gdb) ~= "table" then

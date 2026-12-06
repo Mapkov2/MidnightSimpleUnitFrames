@@ -44,24 +44,18 @@ local function Changes(ui, part, collect, factory)
 end
 function Reset.Count(ui, part) return Changes(ui, part) end
 
-local function Call(invoke, fn, ...)
-    if invoke then return invoke(fn, ...) end
-    return fn(...)
-end
+-- A setting answers from its editor spec (its declaration, read, write and gate), so the reset builds no row widget.
 local function Binding(change, scope)
-    local s = change.setting
-    local old, invoke = M.UnitEditorRows.ResolveReset(s, scope)
-    local decl = old and old._msuf2ControlSchema
-    local writes = decl and decl.writes
-    local action = old and old._msuf2CommandAction
-    if not writes or writes.menuState or #writes.keys ~= 1 or writes.keys[1] ~= s.savedKey or #writes.patterns > 0
-        or not action or action.kind ~= s.kind or not action.set or not action.get or old._msuf2BuildEditorRow then return end
-    if old._msuf2EditorEnabled and invoke then
-        if M.Widgets.HasDisableGate(old) or not Call(invoke, old._msuf2EditorEnabled) then return end
-    elseif old._msuf2AppliedEnabled == false or not old:IsEnabled() then return end
-    if decl.gate and not Call(invoke, decl.gate) then return end
-    if Call(invoke, action.get) ~= change.value then return end
-    return action, invoke
+    local access = M.EditorSpecs.RowAccess(change.setting, scope)
+    if not access then return end
+    local writes = access.declaration.writes
+    if not writes or writes.menuState or #writes.keys ~= 1 or writes.keys[1] ~= change.setting.savedKey or #writes.patterns > 0
+        or access.kind ~= change.setting.kind then return end
+    if not access.enabled() then return end
+    local gate = access.declaration.gate
+    if gate and not M.EditorSpecs.Run(access.decl, gate) then return end
+    if access.get() ~= change.value then return end
+    return access.command
 end
 
 local function Active(ui, part, scope, db)
@@ -72,19 +66,19 @@ local function Apply(changes, ui, part, scope, db, label)
     if not Active(ui, part, scope, db) then return false end
     for _, change in ipairs(changes) do
         if Read(db, change.setting.savedKey) ~= change.value then return false end
-        local binding, invoke = Binding(change, scope)
+        local binding = Binding(change, scope)
         if not binding then return false end
-        change.binding, change.invoke = binding, invoke
+        change.binding = binding
     end
     local function Write()
         for i, change in ipairs(changes) do
-            local ok = MSUF.RunHostAPIStep("editor part reset", Call, change.invoke, change.binding.set, change.default)
+            local ok = MSUF.RunHostAPIStep("editor part reset", change.binding.set, change.default)
             if not ok or Read(db, change.setting.savedKey) ~= change.default then
                 -- Restore completed native edits in reverse dependency order if a setter refuses the operation.
                 for j = i, 1, -1 do
                     local prior = changes[j]
                     if Read(db, prior.setting.savedKey) ~= prior.value then
-                        MSUF.RunHostAPIStep("restore editor setting", Call, prior.invoke, prior.binding.set, prior.value)
+                        MSUF.RunHostAPIStep("restore editor setting", prior.binding.set, prior.value)
                     end
                 end
                 return false

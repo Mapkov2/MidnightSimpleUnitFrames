@@ -18,7 +18,6 @@ M.CreateNavSearchPalette = function(...)
     return palette
 end
 M.BuildFirstLoadDashboardScene = function() return false end
-M.BuildUpgradeHighlightDashboardScene = function() return false end
 assert(M.Open("home") ~= false)
 mw:RunTimers()
 MenuWorld.FireVisibilityScripts(M.frame)

@@ -582,6 +582,20 @@ Data.CONTROL_QUERY_TARGETS = {
 }
 
 
+for _, scope in ipairs({ "party", "raid" }) do
+    for _, lane in ipairs({ "buff", "debuff" }) do
+        local target = { pageKey = "gf_auras", controlSuffix = ".lane." .. lane .. ".layout.size",
+            prepareKind = "groupAuraWorkspace", prepareValue = scope .. "_" .. lane .. "_layout" }
+        local subject = scope .. " " .. lane
+        for _, suffix in ipairs({ " size", "s size", " icon size", "s bigger", "s größer", "s groesser", " größe" }) do
+            Data.CONTROL_QUERY_TARGETS[subject .. suffix] = target
+        end
+    end
+end
+local targetCastTime = { settingKey = "general.castbarTargetTimePosition" }
+Data.CONTROL_QUERY_TARGETS["target cast time"] = targetCastTime
+Data.CONTROL_QUERY_TARGETS["ziel zauberzeit"] = targetCastTime
+
 -- Native search subjects share the registered Core targets. Keep each language
 -- packed until the search menu selects it; # marks the complete subject.
 Data.CONTROL_QUERY_LANGUAGES = {

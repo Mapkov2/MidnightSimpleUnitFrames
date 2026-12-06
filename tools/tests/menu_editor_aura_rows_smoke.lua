@@ -1,4 +1,12 @@
-local root, client = ...
+-- The aura rows of the unit editor: every write goes through the row spec (Specs.RowAccess) and persists exactly what
+-- the 7.0 aura workspace persisted. The 7.0 page is gone from the menu, so its result is recorded in
+-- tools/tests/menu_editor_aura_rows_fixture.lua (one entry per client): the target's lane and Custom container records after
+-- the write sequence below.
+--   verify (default): lua menu_editor_aura_rows_smoke.lua <root> <client>
+--   record: lua menu_editor_aura_rows_smoke.lua <root> <client> record <fixture path>
+--   record needs a tree that still builds the uf_target page (ux10\snapshots\pre-d1): it replays the sequence through the
+--   page's own widgets, asserts the spec rows persisted the same, and writes this client's entry into the fixture file.
+local root, client, mode, fixturePath = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local options = {
     beforeCore = function(world)
@@ -20,6 +28,7 @@ local options = {
 local mw = World.Open(root, client, options)
 local M, core, db = mw.M, mw.core, mw.env.MSUF_DB
 local Aura = assert(M.UnitEditorAuraRows)
+local Specs = assert(M.EditorSpecs)
 local H = dofile(root .. "/tools/tests/profile_state_harness.lua")
 local function Snapshot(value) return H.Literal(value) end
 local function Same(a, b, where) assert(Snapshot(a) == Snapshot(b), where) end
@@ -42,12 +51,12 @@ local function Find(suffix, value, scope)
     error("missing " .. suffix .. " in " .. value)
 end
 
+-- The row's own read and write, as the editor binds them. valid() is the row's availability in the current container type.
 local function Binding(row)
-    local invoke = assert(Aura.Invoker(row, ui.scope))
-    local native, _, valid = invoke(Aura.Source, row, ui.scope)
-    assert(native and valid and valid(), row.control .. " " .. row.prepareValue)
-    local action = assert(native._msuf2CommandAction)
-    return function() return invoke(action.get) end, function(...) return invoke(action.set, ...) end, valid
+    local access = assert(Specs.RowAccess(row, ui.scope), row.control .. " " .. row.prepareValue)
+    local function valid() return Aura.IsAvailable(row) end
+    assert(valid(), row.control .. " " .. row.prepareValue)
+    return access.get, access.set, valid
 end
 
 local buff = Find("unit-workspace.lane.buff.layout.max-icons", "buff_layout")
@@ -67,8 +76,8 @@ assert(oneGet() == false and twoGet() == false and typeGet() == "BUFF")
 assert(not Aura.IsAvailable(harmful) and Aura.IsAvailable(helpful))
 local helpGet, _, validHelpful = Binding(helpful)
 assert(type(helpGet()) == "boolean")
-Same(profile, db, "inspecting native variants changed profile")
-Same(accounts, mw.env.MSUF_GlobalDB.char, "inspecting native variants changed character state")
+Same(profile, db, "inspecting aura rows changed profile")
+Same(accounts, mw.env.MSUF_GlobalDB.char, "inspecting aura rows changed character state")
 Same(initialTabs, { target = "custom3" }, "browsing changed native aura tab")
 Same(initialTools, { target = { custom3 = "whitelist" } }, "browsing changed native aura tool")
 
@@ -89,31 +98,54 @@ assert(crowdGet() == true and db.auras3.customContainers.perUnit.target.items[1]
 typeSet("BUFF")
 assert(typeGet() == "BUFF" and not validCrowd() and not Aura.IsAvailable(harmful) and Aura.IsAvailable(helpful))
 assert(type(Binding(helpful)()) == "boolean")
--- Replay the same values through the retained native source with its own UI state,
--- then compare the persisted lane and independent custom containers.
-local legacy = World.Open(root, client, options)
-local N = legacy.M
-local entry = assert(N.BuildPageEntry("uf_target", true))
-local function ClassicSet(row, value)
-    local tab, tool = row.prepareValue:match("^(%w+)_(%w+)$")
-    N.unitAuraTabSelection.target = tab
-    N.AurasParts.SetUnitAuraTool("target", tab, tool)
-    N.RefreshPageAreas(entry)
-    N.Widgets.EnsureSectionContent(assert(entry.sections.auras))
-    local source = assert(N.RuntimeControlCatalog.Get(row.control), row.control)
-    local action = assert(source.widget._msuf2CommandAction, row.control)
-    action.set(value)
-    assert(action.get() == value, row.control)
+-- The persisted lane and independent custom containers are what the 7.0 workspace persisted for the same values.
+local observed = { items = Snapshot(db.auras3.customContainers.perUnit.target.items), lane = Snapshot(db.auras3.perUnit.target) }
+if mode == "record" then
+    local legacy = World.Open(root, client, options)
+    local N = legacy.M
+    local entry = assert(N.BuildPageEntry("uf_target", true), "record needs a tree that still builds the uf_target page")
+    local function ClassicSet(row, value)
+        local tab, tool = row.prepareValue:match("^(%w+)_(%w+)$")
+        N.unitAuraTabSelection.target = tab
+        N.AurasParts.SetUnitAuraTool("target", tab, tool)
+        N.RefreshPageAreas(entry)
+        N.Widgets.EnsureSectionContent(assert(entry.sections.auras))
+        local source = assert(N.RuntimeControlCatalog.Get(row.control), row.control)
+        local action = assert(source.widget._msuf2CommandAction, row.control)
+        action.set(value)
+        assert(action.get() == value, row.control)
+    end
+    ClassicSet(buff, nextAmount)
+    ClassicSet(custom2, true)
+    ClassicSet(custom1, true)
+    ClassicSet(auraType, "DEBUFF")
+    ClassicSet(harmful, true)
+    ClassicSet(auraType, "BUFF")
+    local original = legacy.env.MSUF_DB.auras3
+    local recorded = { items = Snapshot(original.customContainers.perUnit.target.items), lane = Snapshot(original.perUnit.target) }
+    assert(recorded.items == observed.items, "classic/custom container mismatch")
+    assert(recorded.lane == observed.lane, "classic/unit aura lane mismatch")
+    local all = loadfile(fixturePath)
+    all = all and all() or {}
+    all[client] = recorded
+    local clients = {}
+    for name in pairs(all) do clients[#clients + 1] = name end
+    table.sort(clients)
+    local out = { "-- Recorded by menu_editor_aura_rows_smoke.lua (record mode) from the 7.0 aura workspace (ux10\\snapshots\\pre-d1).",
+        "-- Per client: the target's Custom container records (items) and unit aura lane (lane) as profile_state_harness literals.", "return {" }
+    for _, name in ipairs(clients) do
+        out[#out + 1] = ("    [%q] = {\n        items = %q,\n        lane = %q,\n    },"):format(name, all[name].items, all[name].lane)
+    end
+    out[#out + 1] = "}"
+    local file = assert(io.open(fixturePath, "wb"))
+    file:write(table.concat(out, "\n"), "\n")
+    file:close()
+    print(("RECORDED %s -> %s"):format(client, fixturePath))
+else
+    local oracle = assert(dofile(root .. "/tools/tests/menu_editor_aura_rows_fixture.lua")[client], "no recorded aura rows for " .. client)
+    assert(oracle.items == observed.items, "custom containers differ from the 7.0 workspace")
+    assert(oracle.lane == observed.lane, "unit aura lane differs from the 7.0 workspace")
 end
-ClassicSet(buff, nextAmount)
-ClassicSet(custom2, true)
-ClassicSet(custom1, true)
-ClassicSet(auraType, "DEBUFF")
-ClassicSet(harmful, true)
-ClassicSet(auraType, "BUFF")
-local original = legacy.env.MSUF_DB.auras3
-Same(original.customContainers.perUnit.target.items, db.auras3.customContainers.perUnit.target.items, "classic/custom container mismatch")
-Same(original.perUnit.target, db.auras3.perUnit.target, "classic/unit aura lane mismatch")
 if client == "Mainline" or client == "Forever" then
     local motion = Find(".animate-new-icons", "buff", "all frames")
     local get, set = Binding(motion)
@@ -172,7 +204,7 @@ if canEditReminder then
 else
     assert(not Items()[1], "disabled reminder created a container")
 end
-print(("PASS %s: native buff, debuff, shared appearance and Custom 1/2 writes; sparse browsing and aura-type visibility"):format(client))
+print(("PASS %s: aura spec rows, buff, debuff, shared appearance and Custom 1/2 writes; sparse browsing and aura-type visibility"):format(client))
 
 ui:SetScope("target")
 local items = db.auras3.customContainers.perUnit.target.items

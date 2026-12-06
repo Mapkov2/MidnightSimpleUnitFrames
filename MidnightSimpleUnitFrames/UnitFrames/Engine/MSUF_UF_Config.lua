@@ -1996,15 +1996,9 @@ function Config.RefreshUnit(unit)
 end
 
 --- The saved settings of one unit resolved now into the caller's own table (a preview scene's private spec).
-function Config.CompileSpec(unit, out, barOnly, profile, editorAuraProfile)
+function Config.CompileSpec(unit, out, barOnly, profile)
   if not (unit and UF.IsManagedUnit and UF.IsManagedUnit(unit)) then return nil end
-  local spec = ResolveUnit(profile or EnsureDB(), unit, out, barOnly or editorAuraProfile ~= nil)
-  if editorAuraProfile then
-    spec._msufEditorAuraProfile = editorAuraProfile
-    local cfg = MSUF.MSUF_Auras3.ResolveUnitFrameConfig(unit, spec)
-    spec.auras.enabled = spec.auras.enabled or (cfg and cfg.enabled == true) or false
-  end
-  return spec
+  return ResolveUnit(profile or EnsureDB(), unit, out, barOnly)
 end
 
 function Config.GetSpec(unit)

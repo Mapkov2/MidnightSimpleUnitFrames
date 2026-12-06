@@ -330,21 +330,13 @@ local function MarkCommandSearchDirty()
         M.Search.MarkIndexDirty()
     end
 end
-local function NotifyGuidedControlInteraction(widget)
-    if type(M.NotifyGuidedTourControlInteraction) == "function" then
-        M.NotifyGuidedTourControlInteraction(widget)
-    end
-end
 -- metadata is optional and backward-compatible. Stable controlId/identityKey
 -- and settingKey/actionKey/navigationKey values flow into the runtime-control
 -- catalog. The command keeps only what is read back: its identity and source
--- (catalog, guided tour, colour shortcuts, history source) and get/set, which
+-- (catalog, colour shortcuts, history source) and get/set, which
 -- classify a bound control as a setting.
-local function AttachCommandAction(ctx, widget, kind, getValue, setValue, opts)
-    if not widget then return end
-    opts = type(opts) == "table" and opts or {}
-    M.DeclareExactSearchPreparation(widget, opts)
-    local command = {
+local function NewCommandAction(ctx, widget, kind, getValue, setValue, opts)
+    return {
         kind = kind,
         ctxKey = ctx and ctx.key,
         controlId = opts.controlId or widget._msuf2ControlId,
@@ -363,6 +355,14 @@ local function AttachCommandAction(ctx, widget, kind, getValue, setValue, opts)
             return WidgetHistorySource(ctx, widget, label)
         end,
     }
+end
+-- The command a bound control carries, for a control the editor binds by hand (a list switch).
+M.NewCommandAction = NewCommandAction
+local function AttachCommandAction(ctx, widget, kind, getValue, setValue, opts)
+    if not widget then return end
+    opts = type(opts) == "table" and opts or {}
+    M.DeclareExactSearchPreparation(widget, opts)
+    local command = NewCommandAction(ctx, widget, kind, getValue, setValue, opts)
     widget._msuf2CommandAction = command
     if M.EditorRows and M.EditorRows.Owns(widget) then return end
     if M.ConsiderOutlineOverview and kind ~= "textinput" then
@@ -455,7 +455,6 @@ function M.BindToggle(ctx, widget, getValue, setValue, metadata)
             setValue(nextValue)
         end)
         SyncFromValue(self)
-        NotifyGuidedControlInteraction(self)
     end)
     AddRefreshCall(ctx, SyncFromValue, widget)
 end
@@ -511,7 +510,6 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
         CaptureWidgetChange(ctx, self, nil, function()
             setValue(value)
         end)
-        NotifyGuidedControlInteraction(self)
     end)
     -- Keep the bound model refresh reachable for narrow external sync paths
     -- (for example Edit Mode position drags) without refreshing the whole page.
@@ -534,7 +532,6 @@ function M.BindSegment(ctx, segment, getValue, setValue, metadata)
                 setValue(self._msuf2Value)
             end)
             segment:SetValue(self._msuf2Value)
-            NotifyGuidedControlInteraction(segment)
         end)
     end
     AddRefreshCall(ctx, RefreshValueControl, segment, getValue)
@@ -559,7 +556,6 @@ function M.BindDropdown(ctx, dropdown, getValue, setValue, metadata)
         else
             dropdown:SetValue(value)
         end
-        NotifyGuidedControlInteraction(dropdown)
     end)
     AddRefreshCall(ctx, RefreshValueControl, dropdown, getValue)
 end
@@ -577,7 +573,6 @@ function M.BindTextInput(ctx, editBox, getValue, setValue, commitOnBlur, metadat
         CaptureWidgetChange(ctx, editBox, nil, function()
             setValue(value or "")
         end)
-        NotifyGuidedControlInteraction(editBox)
     end)
     AddRefreshCall(ctx, RefreshTextInput, editBox, getValue)
 end
@@ -637,7 +632,6 @@ function M.BindColor(ctx, colorButton, getRGB, setRGB, metadata)
             if type(setRGB) == "function" then setRGB(r, g, b, nextAlpha) end
         end)
         RefreshColor()
-        NotifyGuidedControlInteraction(colorButton)
     end)
     colorButton:HookScript("OnHide", CommitColorHistory)
     M.AddRefresher(ctx, RefreshColor)

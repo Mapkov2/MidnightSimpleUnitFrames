@@ -57,6 +57,9 @@ local helpfulFilters = {
     { "External defensive", "externalDefensive" }, { "Big defensive", "bigDefensive" },
 }
 
+-- The filter switches of a harmful and of a helpful container (the unit editor's spec rows, Specs/MSUF_Menu2_Specs_Auras.lua).
+Parts.FILTER_SPECS = { harmful = harmfulFilters, helpful = helpfulFilters }
+
 function Parts.EditorFilterAvailable(key, auraType)
     local function Contains(rows)
         for _, spec in ipairs(rows) do if AuraCatalogToken(spec[2]) == key then return true end end

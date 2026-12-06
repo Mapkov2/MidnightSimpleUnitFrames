@@ -58,8 +58,9 @@ local function PlaceValueTextHandles(st, kind, together, mainHandle, leftHandle,
         st.SetShownSafe(leftHandle, false)
         st.SetShownSafe(centerHandle, false)
         st.SetShownSafe(rightHandle, false)
+        mainHandle._slotRegions = HandleRegionList(box, kind, leftRegion, centerRegion, rightRegion)
         if st.UnitPreviewText.PlaceHandleAroundRegions(mainHandle, st.canvas,
-            HandleRegionList(box, kind, leftRegion, centerRegion, rightRegion), 3, TextHandleOptions(box, st.scale)) then
+            mainHandle._slotRegions, 3, TextHandleOptions(box, st.scale)) then
             return
         end
         if not ((leftRegion and leftRegion:IsShown()) or (centerRegion and centerRegion:IsShown())
@@ -117,7 +118,7 @@ function Stage.AnimateClassPower(st)
 end
 --- The class resource: a slot sized and anchored like the live container, around the engine's ClassPower scene.
 --- The scene lays the container out inside a player-frame stand-in over the unit body, as the live layout does.
-function Stage.RenderClassPower(st)
+local function RenderClassPowerScene(st)
     local S, box, bars, cpH, max, mock = st.S, st.box, st.bars, st.cpH, st.max, st.mock
     local scene = box._cpScene
     if not (st.classPowerOn and PreviewLayerWanted(box, "classPower")) then
@@ -159,6 +160,12 @@ function Stage.RenderClassPower(st)
     local container = scene.CP.container
     box.handleClassPower:SetSize(max(36, container:GetWidth() * st.scale), max(18, max(2, container:GetHeight() * st.scale) + 8))
     st.PlaceHandle(box.handleClassPower, container)
+end
+--- The resource extras (Ignore Pain, Arcane window, mana spend, marks) are the shared auxiliary painter's samples on this frame.
+function Stage.RenderClassPower(st)
+    RenderClassPowerScene(st)
+    local extras = MenuState.ResourceExtrasPreview
+    if extras then extras.PaintOnFrame(st) end
 end
 
 --- The castbar slot: a sized, anchored holder (layers, colour painter, selection) around the engine's castbar

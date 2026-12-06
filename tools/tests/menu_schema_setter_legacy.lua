@@ -5,7 +5,11 @@ return {
             if spec.hidePercentKey then SetText(unit, spec.hidePercentKey, v and true or false, spec.hidePercentReason) end
             FocusPreviewText(kind, CurrentSlot(kind), true)
             RefreshTextHeader()
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(v)
+            if slot.hidePercentKey then UP.SetText(unit, slot.hidePercentKey, v and true or false, slot.hidePercentReason) end
+        end]====] } },
     ["K5.UnitText.Mode"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v)
                 local spec, oldMode = SelectedSlotSpec(), CurrentMode()
                 local mode = v or "NONE"
@@ -14,13 +18,30 @@ return {
                 end
                 SetText(unit, spec.key, mode, spec.reason)
                 AfterModeChanged(mode)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(v)
+            local oldMode = Mode()
+            local mode = v or "NONE"
+            if hasAbsorb and Shared.HealthModeHasAbsorb(oldMode) and Shared.HealthModeSupportsAbsorb(mode) then
+                mode = Shared.HealthModeWithAbsorb(mode, true)
+            end
+            UP.SetText(unit, slot.key, mode, slot.reason)
+        end]====] } },
     ["H4.AdvancedGameplay.Text"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedGameplay.lua",
         source = [====[set = function(value) setValue(value) apply() end]====] },
-    ["AdvancedClassPower.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value) SetValue(source(), key, value, apply) end]====] },
-    ["AdvancedClassPower.11"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value) SetValue(Bars(), "playerHPBarEnabled", value, applyRefresh) end]====] },
-    ["AdvancedClassPower.12"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value) SetValue(Bars(), "showAltMana", value, applyRefresh) end]====] },
-    ["AdvancedClassPower.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value) SetValue(Bars(), "showClassPower", value, applySourceRefresh) end]====] },
+    ["AdvancedClassPower.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value) SetValue(source(), key, value, apply) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(value) A.SetValue(source(), key, value, o.apply) end]====] } },
+    ["AdvancedClassPower.11"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value) SetValue(Bars(), "playerHPBarEnabled", value, applyRefresh) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(value) A.SetValue(A.Bars(), "playerHPBarEnabled", value, A.ApplyPlayerHPBar) end]====] } },
+    ["AdvancedClassPower.12"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value) SetValue(Bars(), "showAltMana", value, applyRefresh) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(value) A.SetValue(A.Bars(), "showAltMana", value, A.ApplyClassPower) end]====] } },
+    ["AdvancedClassPower.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value) SetValue(Bars(), "showClassPower", value, applySourceRefresh) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(value) A.SetValue(A.Bars(), "showClassPower", value, A.ApplyClassPowerSource) end]====] } },
     ["AdvancedGameplay.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedGameplay.lua", source = [====[row.set = function(value)
         if row[1] == "dropdown" and not value then value = fallback end
         return AP.SetValue(Gameplay(), key, value, apply or defaultApply)
@@ -34,13 +55,41 @@ return {
                     SetG("menuBackgroundOpacity", value, "MSUF2_MENU_BACKGROUND", MENU_WRITE_OPTS)
                     if T.RefreshMenuBackgroundOpacity then T.RefreshMenuBackgroundOpacity() end
                 end]====] },
-    ["Group.8"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Order.lua", source = [====[set = function(value)
+    ["Group.8"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Order.lua",
+        noWriteTable = {
+            reason = "the growth tiles are editor button rows; a click writes the same Set(scope, growth) in one action",
+            evidence = {
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+                    [[action = function() GP().Set(GP().CurrentScope(), "growth", info.value, "geometry") end]] },
+            },
+        },
+        source = [====[set = function(value)
                     Set(CurrentScope(), "growth", value, "geometry")
                     RefreshGrowthTiles()
                 end]====] },
     ["GroupBars.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua", source = [====[set = function(value) Set(CurrentScope(), key, tonumber(value) or default, mode) end]====] },
-    ["GroupBars.16"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua", source = [====[set = function(v) Set(CurrentScope(), "rangeFadeLayerMode", v or "frame", "visual") end]====] },
-    ["GroupBars.7"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua", source = [====[set = function(v)
+    ["GroupBars.16"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua",
+        noWriteTable = {
+            reason = "the range fade Affects segment is a plain group row; the generic group write carries it",
+            successor = "Schema.Group",
+            differs = "no fallback = frame for a nil value (a segment never passes nil)",
+            evidence = {
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+                    [[{ "segment", "rangeFadeLayerMode", "frame", "Affects", enabled = RangeOn]] },
+            },
+        },
+        source = [====[set = function(v) Set(CurrentScope(), "rangeFadeLayerMode", v or "frame", "visual") end]====] },
+    ["GroupBars.7"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua",
+        noWriteTable = {
+            reason = "the Power bar border toggle is a plain group row; the generic group write carries it",
+            successor = "Schema.Group",
+            differs = "refresh reason gf-context instead of gf-bars-power-border (RequestRefresh ignores the label)",
+            evidence = {
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+                    [[{ "toggle", "powerBarBorderEnabled", false, "Power bar border", domain = "color", enabled = PowerOn }]] },
+            },
+        },
+        source = [====[set = function(v)
                 Set(CurrentScope(), "powerBarBorderEnabled", v and true or false, "color")
                 RequestGroupBarsRefresh(ctx, "gf-bars-power-border")
             end]====] },
@@ -48,59 +97,142 @@ return {
                 -- Keep the configured Blizzard fallback when toggling MSUF off.
                 Set(CurrentScope(), "enabled", value == true, "rebuild")
                 M.Refresh(ctx)
-            end]====] },
-    ["GroupLayout.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupLayout.lua", source = [====[set = function(value) Set(CurrentScope(), spec.key, tonumber(value) or spec.default, "visual") end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+            source = [====[set = function(value)
+            gp.Set(gp.CurrentScope(), "enabled", value == true, "rebuild")
+            M.Refresh(ctx)
+        end]====] } },
+    ["GroupLayout.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupLayout.lua", source = [====[set = function(value) Set(CurrentScope(), spec.key, tonumber(value) or spec.default, "visual") end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+            source = [====[set = function(value) gp.Set(gp.CurrentScope(), key, tonumber(value) or default, "visual") end]====] } },
     ["GroupLayoutAdditional.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupLayoutAdditional.lua", source = [====[set = function(value)
                 GP.Set(GP.CurrentScope(), key, value, mode)
                 GP.RefreshContext(ctx)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua",
+            source = [====[set = function(value)
+            gp.Set(gp.CurrentScope(), key, value, e[3])
+            gp.RefreshContext(ctx)
+        end]====] } },
     ["UnitAlpha.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitAlpha.lua", source = [====[set = function(value)
                     Schema.SetUnit(row.domain, unit, row.key, value, row.reason, row.kind)
                     if row.key == "oocFadeEnabled" then
                         UP.SetControlEnabled(controls.oocFadeAlpha, ReadBool(unit, row.key, Default()))
                     end
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Alpha.lua",
+            source = [====[set = function(value)
+            Schema.SetUnit(def.domain, unit, def.key, value, def.reason, def.kind)
+        end]====] } },
     ["UnitArenaTrinket.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitArenaTrinket.lua", source = [====[row.set = function(value)
                 Schema.SetUnit("arenaTrinket", unit, key, value, APPLY_REASON, kind)
                 if kind == "toggle" then RefreshGate() end
-            end]====] },
-    ["UnitFrameVisuals.19"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v) SetBool(unit, "showInterrupt", v, "MSUF2_CASTBAR_INTERRUPT", { castbar = true, preview = true }) end]====] },
-    ["UnitFrameVisuals.20"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v) SetBool(unit, "showInterruptSource", v, "MSUF2_CASTBAR_INTERRUPT_SOURCE", { castbar = true, preview = true }) end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value)
+            Schema.SetUnit("arenaTrinket", unit, key, value, "MSUF2_ARENA_TRINKET", kind)
+        end]====] } },
+    ["UnitFrameVisuals.19"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v) SetBool(unit, "showInterrupt", v, "MSUF2_CASTBAR_INTERRUPT", { castbar = true, preview = true }) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua", match = "%.castbar%.show_interrupt$",
+            source = [====[set = function(v)
+            UP.SetBool(unit, "showInterrupt", v, "MSUF2_CASTBAR_INTERRUPT", { castbar = true, preview = true })
+        end]====] } },
+    ["UnitFrameVisuals.20"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v) SetBool(unit, "showInterruptSource", v, "MSUF2_CASTBAR_INTERRUPT_SOURCE", { castbar = true, preview = true }) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua", match = "%.castbar%.show_interrupt_source$",
+            source = [====[set = function(v)
+            UP.SetBool(unit, "showInterruptSource", v, "MSUF2_CASTBAR_INTERRUPT_SOURCE", { castbar = true, preview = true })
+        end]====] } },
     ["UnitFrameVisuals.22"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v)
                 if not key then return end
                 SetGeneralNumber(key, v, reason)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua", match = "%.castbar%.manual_width$|%.castbar%.height$",
+            source = [====[set = function(v)
+            if not key then return end
+            local n = tonumber(v)
+            if n == nil then return end
+            if math.abs(n - math.floor(n + 0.5)) < 0.001 then n = math.floor(n + 0.5) end
+            M.SetGeneralValue(key, n, reason, { castbar = true, preview = true, applyAll = false })
+        end]====] } },
     ["UnitFrameVisuals.23"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v)
                 SetGeneralBool(field, v, reason, { castbar = true, preview = true })
                 RefreshCastbarEnabled()
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua", match = "%.castbar%.feature%.",
+            source = [====[set = function(v)
+            UP.SetGeneralBool(key, v, feature.reason, { castbar = true, preview = true })
+        end]====] } },
     ["UnitFrameVisuals.24"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v)
             SetPortraitValue(unit, "portraitCastSpellIcon", v and true or false, "MSUF2_PORTRAIT_CAST_ICON")
             M.RequestRefresh(ctx, "portrait-cast-icon-mirror")
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua",
+            source = [====[set = function(v)
+            UP.SetPortraitValue(unit, "portraitCastSpellIcon", v and true or false, "MSUF2_PORTRAIT_CAST_ICON")
+            M.RequestRefresh(env.ctx, "portrait-cast-icon-mirror")
+        end]====] } },
     ["UnitFrameVisuals.25"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v)
                 SetGeneralBool(fields.targetName, v, "MSUF2_CASTBAR_TARGET_NAME", { castbar = true, preview = true })
                 RefreshCastbarEnabled()
-            end]====] },
-    ["UnitFrameVisuals.27"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v) SetGeneralNumber(DetailKey("SpellNameMaxWidth"), v, "MSUF2_CASTBAR_SPELL_MAX_WIDTH") end]====] },
-    ["UnitFrameVisuals.28"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v) SetGeneralNumber(DetailKey("FrameLevelOffset"), v, "MSUF2_CASTBAR_LAYER") end]====] },
-    ["UnitFrameVisuals.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Portrait.lua", source = [====[set = function(value) SetPortraitValue(unit, "portraitBlizzardDirection", value, "MSUF2_PORTRAIT_BLIZZARD_DIRECTION") end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua", match = "%.castbar%.show_target_name$",
+            source = [====[set = function(v)
+            UP.SetGeneralBool(key, v, "MSUF2_CASTBAR_TARGET_NAME", { castbar = true, preview = true })
+        end]====] } },
+    ["UnitFrameVisuals.27"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v) SetGeneralNumber(DetailKey("SpellNameMaxWidth"), v, "MSUF2_CASTBAR_SPELL_MAX_WIDTH") end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua", match = "%.castbar%.spell_text_manual_width$",
+            source = [====[set = function(v)
+            local n = tonumber(v)
+            if n == nil then return end
+            if math.abs(n - math.floor(n + 0.5)) < 0.001 then n = math.floor(n + 0.5) end
+            M.SetGeneralValue(key, n, "MSUF2_CASTBAR_SPELL_MAX_WIDTH", { castbar = true, preview = true, applyAll = false })
+        end]====] } },
+    ["UnitFrameVisuals.28"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v) SetGeneralNumber(DetailKey("FrameLevelOffset"), v, "MSUF2_CASTBAR_LAYER") end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua", match = "%.castbar%.frame_layer$",
+            source = [====[set = function(v)
+            local n = tonumber(v)
+            if n == nil then return end
+            if math.abs(n - math.floor(n + 0.5)) < 0.001 then n = math.floor(n + 0.5) end
+            M.SetGeneralValue(key, n, "MSUF2_CASTBAR_LAYER", { castbar = true, preview = true, applyAll = false })
+        end]====] } },
+    ["UnitFrameVisuals.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Portrait.lua", source = [====[set = function(value) SetPortraitValue(unit, "portraitBlizzardDirection", value, "MSUF2_PORTRAIT_BLIZZARD_DIRECTION") end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value) UP.SetPortraitValue(unit, "portraitBlizzardDirection", value, "MSUF2_PORTRAIT_BLIZZARD_DIRECTION") end]====] } },
     ["UnitFrameVisuals.8"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Power.lua", source = [====[set = function(v)
             SetBool(unit, "showPowerBar", v, "MSUF2_POWER_SHOW", { power = true, preview = true })
             EnsureCooldownWidthObservers()
             if show.refreshDetails then show.refreshDetails() end
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(v)
+            UP.SetBool(unit, "showPowerBar", v, "MSUF2_POWER_SHOW", { power = true, preview = true })
+            Ensure()
+        end]====] } },
     ["UnitRangeFade.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitRangeFade.lua", source = [====[enabledRow.set = function(value)
         Schema.SetUnit("range", unit, enabledRow[2], value, "MSUF2_RANGE_FADE", "toggle")
         RefreshRangeControls()
-    end]====] },
+    end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Visibility.lua", match = "%.range_fade%.enabled$",
+            source = [====[set = function(value)
+            Schema.SetUnit("range", unit, key, value, "MSUF2_RANGE_FADE", "toggle")
+        end]====] } },
     ["UnitRangeFade.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitRangeFade.lua", source = [====[alphaRow.set = function(value)
         Schema.SetUnit("range", unit, alphaRow[2], value, "MSUF2_RANGE_FADE_ALPHA", "slider")
-    end]====] },
+    end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Visibility.lua", match = "%.range_fade%.alpha$",
+            source = [====[set = function(value)
+            Schema.SetUnit("range", unit, key, value, "MSUF2_RANGE_FADE_ALPHA", "slider")
+        end]====] } },
     ["UnitSections.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitSections.lua", source = [====[set = function(v)
                 SetBool(unit, "enabled", v, "MSUF2_FRAME_ENABLED", { preview = true })
                 M.Refresh(ctx)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Health.lua",
+            source = [====[set = function(v)
+            UP.SetBool(unit, "enabled", v, "MSUF2_FRAME_ENABLED", { preview = true })
+            M.Refresh(ctx)
+        end]====] } },
     ["UnitSections.12"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitSections_Layout.lua", source = [====[set = function(v)
                 local conf = GetConf("targettarget")
                 conf.showToTInTargetName = v and true or false
@@ -117,33 +249,67 @@ return {
     ["UnitText.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v)
                     SetBool(unit, key, v, "MSUF2_TEXT_MOUSEOVER", { text = true, preview = true })
                     RefreshTextControlState()
-                end]====] },
-    ["UnitText.14"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v) SetText(unit, cfg.separatorKey, v or "", cfg.separatorReason) end]====] },
-    ["UnitText.15"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v) SetText(unit, cfg.reverseKey, v and true or false, cfg.reverseReason) end]====] },
-    ["UnitText.16"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v) SetText(unit, cfg.decimalsKey, v and true or false, cfg.decimalsReason) end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(v)
+            UP.SetBool(unit, key, v, "MSUF2_TEXT_MOUSEOVER", { text = true, preview = true })
+        end]====] } },
+    ["UnitText.14"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v) SetText(unit, cfg.separatorKey, v or "", cfg.separatorReason) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(v) UP.SetText(unit, cfg.separatorKey, v or "", cfg.separatorReason) end]====] } },
+    ["UnitText.15"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v) SetText(unit, cfg.reverseKey, v and true or false, cfg.reverseReason) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua", match = "%.hp%.reverse$",
+            source = [====[set = function(v) UP.SetText(unit, cfg.reverseKey, v and true or false, cfg.reverseReason) end]====] } },
+    ["UnitText.16"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v) SetText(unit, cfg.decimalsKey, v and true or false, cfg.decimalsReason) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua", match = "%.hp%.decimals$",
+            source = [====[set = function(v) UP.SetText(unit, cfg.decimalsKey, v and true or false, cfg.decimalsReason) end]====] } },
     ["UnitText.17"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v)
                 SetText(unit, cfg.fullValueShortKey, v and true or false, cfg.fullValueShortReason)
                 if controls.RefreshPreview then controls.RefreshPreview() end
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(v)
+            UP.SetText(unit, cfg.fullValueShortKey, v and true or false, cfg.fullValueShortReason)
+        end]====] } },
     ["UnitText.18"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v)
                 SetNumber(unit, key, v, reason, { text = true, fonts = true, preview = true })
                 RefreshTextHeader()
-            end]====] },
-    ["UnitText.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v) SetNumber(unit, settingKey, v, "MSUF2_TEXT_MOUSEOVER_FADE", { text = true, preview = true }) end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(v)
+            UP.SetNumber(unit, cfg.layerKey, v, cfg.layerReason, { text = true, fonts = true, preview = true })
+        end]====] } },
+    ["UnitText.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v) SetNumber(unit, settingKey, v, "MSUF2_TEXT_MOUSEOVER_FADE", { text = true, preview = true }) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(v) UP.SetNumber(unit, settingKey, v, "MSUF2_TEXT_MOUSEOVER_FADE", { text = true, preview = true }) end]====] } },
     ["UnitText.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v)
             SetBool(unit, "showName", v, "MSUF2_SHOW_NAME_TEXT", { text = true, preview = true })
             RefreshTextControlState()
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua", match = "%.text%.name%.show$",
+            source = [====[set = function(v)
+            UP.SetBool(unit, "showName", v, "MSUF2_SHOW_NAME_TEXT", { text = true, preview = true })
+        end]====] } },
     ["UnitText.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v)
             SetText(unit, "nameTextAnchor", v or "TOPLEFT", "MSUF2_NAME_ANCHOR")
             FocusPreviewText("name", nil, true)
             RefreshTextHeader()
-        end]====] },
-    ["UnitText.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v) SetNumber(unit, "nameFontSize", v, "MSUF2_NAME_SIZE", { text = true, fonts = true, preview = true }) end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(v)
+            UP.SetText(unit, "nameTextAnchor", v or "TOPLEFT", "MSUF2_NAME_ANCHOR")
+        end]====] } },
+    ["UnitText.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v) SetNumber(unit, "nameFontSize", v, "MSUF2_NAME_SIZE", { text = true, fonts = true, preview = true }) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(v) UP.SetNumber(unit, "nameFontSize", v, "MSUF2_NAME_SIZE", { text = true, fonts = true, preview = true }) end]====] } },
     ["UnitText.9"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v)
             SetBool(unit, cfg.showKey, v, cfg.showReason, { text = true, preview = true })
             RefreshTextControlState()
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua", match = "%.text%.hp%.show$|%.text%.power%.show$",
+            source = [====[set = function(v)
+            UP.SetBool(unit, cfg.showKey, v, cfg.showReason, { text = true, preview = true })
+        end]====] } },
     ["AdvancedColors.7"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua", source = [====[set = function(v)
             G().petFrameUsePlayerClassColor = v and true or false
             M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
@@ -154,7 +320,17 @@ return {
                 ApplyUnitframeColorWithReload()
                 SetControlEnabled(tappedColor, v and true or false)
             end]====] },
-    ["UnitSections.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitSections.lua", source = [====[set = function(v)
+    ["UnitSections.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitSections.lua",
+        noWriteTable = {
+            reason = "the pet unit page toggle is gone; the Colors page kit keeps the petFrameUsePlayerClassColor write",
+            successor = "AdvancedColors.7",
+            differs = "no M.Refresh(ctx) after the write; RefreshPetColorControl syncs the colour picker instead",
+            evidence = {
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua",
+                    [[path = "unit.pet.use_player_class_color"]] },
+            },
+        },
+        source = [====[set = function(v)
                 GetGeneral().petFrameUsePlayerClassColor = v and true or false
                 M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
                 if M.Refresh then M.Refresh(ctx) end
@@ -163,7 +339,13 @@ return {
                 GetConf(unit)[key] = v and true or false
                 UpdateLoadActive(unit)
                 M.RequestUnitDomains(unit, "MSUF2_LOAD_CONDITION", { preview = true })
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Visibility.lua",
+            source = [====[set = function(v)
+            UP.GetConf(unit)[key] = v and true or false
+            UP.UpdateLoadActive(unit)
+            M.RequestUnitDomains(unit, "MSUF2_LOAD_CONDITION", { preview = true })
+        end]====] } },
     ["GlobalBars.19"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Highlights.lua", source = [====[set = function(v)
             v = v and true or false
             local bars = Bars()
@@ -174,7 +356,17 @@ return {
             M.RequestUnitDomains("player", "MSUF2_BARS_REALTIME_POWER", {
                 preview = true, power = true, text = true,
             })
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_BarsGlobal.lua",
+            source = [====[set = function(v)
+            v = v and true or false
+            local bars = GB.Bars()
+            if bars.realtimePowerText == v then return end
+            bars.realtimePowerText = v
+            M.RequestUnitDomains("player", "MSUF2_BARS_REALTIME_POWER", {
+                preview = true, power = true, text = true,
+            })
+        end]====] } },
     ["GlobalBars.11"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Shapes.lua", source = [====[set = function(value)
             value = floor((tonumber(value) or 3) + 0.5)
             if value < 1 then value = 1 elseif value > 5 then value = 5 end
@@ -182,7 +374,16 @@ return {
             if bars.roundedCornerStrength == value then return end
             bars.roundedCornerStrength = value
             QueueRoundingRuntime()
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_BarsGlobal.lua",
+            source = [====[set = function(value)
+            value = math.floor((tonumber(value) or 3) + 0.5)
+            if value < 1 then value = 1 elseif value > 5 then value = 5 end
+            local bars = GB.Bars()
+            if bars.roundedCornerStrength == value then return end
+            bars.roundedCornerStrength = value
+            rounding.Queue()
+        end]====] } },
     ["GlobalMisc.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", source = [====[set = function(value)
             SetG("highlightThickness", floor((tonumber(value) or 6) + 0.5),
                 "MSUF2_MOUSEOVER_SIZE", MOUSEOVER_WRITE_OPTS)
@@ -190,19 +391,42 @@ return {
     ["GroupBars.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua", source = [====[set = function(v)
                 v = floor(max(1, min(30, tonumber(v) or CurrentPowerHeight(CurrentScope()))) + 0.5)
                 Set(CurrentScope(), "powerHeight", v, "geometry")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+            source = [====[set = function(v)
+            v = math.floor(math.max(1, math.min(30, tonumber(v) or PowerHeight(gp.CurrentScope()))) + 0.5)
+            gp.Set(gp.CurrentScope(), "powerHeight", v, "geometry")
+        end]====] } },
     ["GroupBars.15"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua", source = [====[set = function(v)
                     local n = tonumber(v) or default or 0
                     local conf = Conf(CurrentScope())
                     if conf[key] == n then return end
                     conf[key] = n
                     QueueGF(CurrentScope(), "visual")
-                end]====] },
-    ["GroupPriority.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value) SetPriorityOption(ctx, "anchorMode", value or "RAID_RIGHT", "Priority Frames placement") end]====] },
-    ["GroupPriority.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value) SetPriorityOption(ctx, "growth", value or "DOWN", "Priority Frames growth") end]====] },
-    ["GroupPriority.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value) SetPriorityOption(ctx, "enabled", value == true, "Enable Priority Frames") end]====] },
-    ["GroupPriority.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value) SetPriorityOption(ctx, "autoTanks", value == true, "Priority Frames automatic tanks") end]====] },
-    ["GroupPriority.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value) SetPriorityOption(ctx, "maxFrames", tonumber(value) or 5, "Priority Frames visible slots") end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+            source = [====[set = function(v)
+            local n = tonumber(v) or default or 0
+            local conf = gp.Conf(gp.CurrentScope())
+            if conf[key] == n then return end
+            conf[key] = n
+            gp.QueueGF(gp.CurrentScope(), "visual")
+        end]====] } },
+    ["GroupPriority.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value) SetPriorityOption(ctx, "anchorMode", value or "RAID_RIGHT", "Priority Frames placement") end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPriority.lua", match = "%.placement%.mode$",
+            source = [====[set = function(value) M.GroupFrameAppearance.SetPriorityOption(ctx, "anchorMode", value or "RAID_RIGHT", "Priority Frames placement") end]====] } },
+    ["GroupPriority.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value) SetPriorityOption(ctx, "growth", value or "DOWN", "Priority Frames growth") end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPriority.lua", match = "%.placement%.growth$",
+            source = [====[set = function(value) M.GroupFrameAppearance.SetPriorityOption(ctx, "growth", value or "DOWN", "Priority Frames growth") end]====] } },
+    ["GroupPriority.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value) SetPriorityOption(ctx, "enabled", value == true, "Enable Priority Frames") end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPriority.lua", match = "%.overview%.enabled$",
+            source = [====[set = function(value) M.GroupFrameAppearance.SetPriorityOption(ctx, "enabled", value == true, "Enable Priority Frames") end]====] } },
+    ["GroupPriority.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value) SetPriorityOption(ctx, "autoTanks", value == true, "Priority Frames automatic tanks") end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPriority.lua", match = "%.selection%.auto_tanks$",
+            source = [====[set = function(value) M.GroupFrameAppearance.SetPriorityOption(ctx, "autoTanks", value == true, "Priority Frames automatic tanks") end]====] } },
+    ["GroupPriority.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value) SetPriorityOption(ctx, "maxFrames", tonumber(value) or 5, "Priority Frames visible slots") end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPriority.lua", match = "%.selection%.max_frames$",
+            source = [====[set = function(value) M.GroupFrameAppearance.SetPriorityOption(ctx, "maxFrames", tonumber(value) or 5, "Priority Frames visible slots") end]====] } },
     ["SwingTimers.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_SwingTimers.lua", source = [====[set = function(value) Swing.Set(hand, key, value) ui.Paint() end]====] },
     ["Schema.Unit"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlSchema.lua", source = [====[set = function(value)
         Schema.SetUnit(spec.applyDomain, spec.unit, spec.key, value, spec.reason, spec.kind)
@@ -266,12 +490,24 @@ return {
                 if kind == "toggle" then SetGBool(key, nextValue, reason, { castbar = true, preview = true })
                 else SetG(key, nextValue, reason, { castbar = true, preview = true }) end
                 if row.afterWrite then row.afterWrite(reason, nextValue, true) end
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_CastbarGlobal.lua",
+            source = [====[set = function(value)
+            local nextValue = value
+            if slider then
+                nextValue = def.precise and (tonumber(value) or fallback) or math.floor((tonumber(value) or fallback) + 0.5)
+            elseif kind == "dropdown" then
+                nextValue = value or default
+            end
+            if toggle then GP.SetGBool(key, nextValue, reason, { castbar = true, preview = true })
+            else GP.SetG(key, nextValue, reason, { castbar = true, preview = true }) end
+            if def.after then def.after(nextValue) end
+        end]====] } },
     ["Group.Portrait"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Portrait.lua", source = [====[set = function(value)
                 if controlKind == "toggle" then value = value and true or false
                 elseif controlKind == "slider" then value = tonumber(value) or default
                 else value = row.normalize and row.normalize(value or default) or (value or default) end
-                SetValue(key, value)
+                SetPortraitValue(ctx, key, value)
                 if row.afterSet then row.afterSet() end
             end]====] },
     ["Schema.Scope"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlSchema.lua", source = [====[set = function(value)
@@ -293,14 +529,28 @@ return {
                     elseif key == "detachedPowerBarWidth" then
                         return SetManualDetachedPowerWidth(value, row.reason)
                     else return SetNumber(unit, key, value, row.reason, row.opts or POWER_OPTS) end
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(value)
+            if kind == "toggle" then
+                UP.SetBool(unit, key, value, def.reason, def.opts or POWER_OPTS)
+                if def.afterSet then def.afterSet() end
+            else return UP.SetNumber(unit, key, value, def.reason, def.opts or POWER_OPTS) end
+        end]====] } },
     ["UnitDispel.Rows"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitDispel.lua", source = [====[set = function(value)
         if row.kind == "dropdown" then value = normalize and normalize(value) or (value or default)
         elseif row.kind == "toggle" then value = value and true or false
         else value = tonumber(value) or default end
         SetValue(unit, key, value, row.reason)
         if row.sync then Sync() end
-    end]====] },
+    end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Dispel.lua",
+            source = [====[set = function(value)
+            if kind == "dropdown" then value = normalize and normalize(value) or (value or default)
+            elseif kind == "toggle" then value = value and true or false
+            else value = tonumber(value) or default end
+            SetValue(unit, key, value, reason)
+        end]====] } },
     ["UnitFrameVisuals.PortraitRows"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Portrait.lua", source = [====[set = function(value)
             if kind == "slider" then SetNumber(unit, key, value, row.reason, { preview = true })
             else
@@ -309,7 +559,16 @@ return {
                 SetPortraitValue(unit, key, value, row.reason)
             end
             if row.afterSet then row.afterSet() end
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value)
+            if kind == "slider" then UP.SetNumber(unit, key, value, reason, { preview = true })
+            else
+                if kind == "toggle" then value = value and true or false
+                else value = normalize and normalize(value or default) or (value or default) end
+                UP.SetPortraitValue(unit, key, value, reason)
+            end
+        end]====] } },
     ["UnitFrameVisuals.DetailRows"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(value)
                 if kind == "slider" then
                     if row.beforeSet then row.beforeSet(value) end
@@ -318,11 +577,28 @@ return {
                     SetGeneralValue(key, value or fallback, row.reason)
                     if row.afterSet then row.afterSet() end
                 end
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua",
+            source = [====[set = function(value)
+            if slider then
+                local n = tonumber(value)
+            if n == nil then return end
+            if math.abs(n - math.floor(n + 0.5)) < 0.001 then n = math.floor(n + 0.5) end
+            M.SetGeneralValue(key, n, def.reason, { castbar = true, preview = true, applyAll = false })
+            else
+                M.SetGeneralValue(key, value or def.default, def.reason, { castbar = true, preview = true, applyAll = false })
+                if def.after then def.after(env)() end
+            end
+        end]====] } },
     ["GroupPriority.Sliders"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value)
             if rounded then value = floor((tonumber(value) or fallback) + 0.5) end
             SetPriorityOption(ctx, key, value, historyLabel or label)
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPriority.lua", match = "%.placement%.spacing$|%.placement%.attach_gap$|%.placement%.attach_offset$|%.placement%.width$|%.placement%.height$|%.placement%.unitspercolumn$",
+            source = [====[set = function(value)
+            if def.round then value = math.floor((tonumber(value) or def.default) + 0.5) end
+            M.GroupFrameAppearance.SetPriorityOption(ctx, def.field, value, def.history or def.label)
+        end]====] } },
     ["GlobalMisc.Language"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", source = [====[set = function(value)
             value = value or "auto"
             SetG("menuLocale", value, "MSUF2_LOCALE", { preview = false, applyAll = false, noRuntime = true })
@@ -330,8 +606,23 @@ return {
     ["H4.AdvancedClassPower.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value)
             Bars().classPowerShapeAlign = NormalizeClassPowerShapeAlign(value)
             ApplyClassPower()
-        end]====] },
-    ["H4.AdvancedClassPower.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value)
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(value)
+            A.Bars().classPowerShapeAlign = A.NormalizeClassPowerShapeAlign(value)
+            A.ApplyClassPower()
+        end]====] } },
+    ["H4.AdvancedClassPower.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua",
+        noWriteTable = {
+            reason = "the class power page's Displayed resource dropdown is gone; the Player Power row writes playerPowerSource",
+            successor = "H4.UnitFrameVisuals.9",
+            differs = "apply reason MSUF2_PLAYER_POWER_SOURCE (7.0: MSUF2_CLASSPOWER_...); no skipEqual, an equal pick repeats the apply",
+            evidence = {
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+                    [[M.ApplyPlayerPowerSource("MSUF2_PLAYER_POWER_SOURCE")]] },
+            },
+        },
+        source = [====[set = function(value)
             local player = Player()
             value = NormalizePlayerPowerSource(value)
             if player.playerPowerSource == value then return end
@@ -343,17 +634,33 @@ return {
                 SetG("castbarInterruptFeedbackDuration", duration, "MSUF2_CASTBAR_INTERRUPT_DURATION", { preview = true })
                 MSUF.Castbars.Config.Refresh()
                 M.PlayCastbarPreviewInterrupt()
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_CastbarGlobal.lua",
+            source = [====[set = function(value)
+            local duration = math.max(0, math.min(5, tonumber(value) or 0.5))
+            GP.SetG("castbarInterruptFeedbackDuration", duration, "MSUF2_CASTBAR_INTERRUPT_DURATION", { preview = true })
+            InterruptDurationChanged()
+        end]====] } },
     ["H4.GlobalCastbars.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalCastbars.lua", source = [====[set = function(v)
                 SetG("castbarSpellNameShortening", v and 1 or 0, "MSUF2_CASTBAR_NAME_SHORTEN", { castbar = true, preview = true })
                 RequestCastPreviewRefresh()
                 if syncNameShortening then syncNameShortening() end
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_CastbarGlobal.lua",
+            source = [====[set = function(v)
+            GP.SetG("castbarSpellNameShortening", v and 1 or 0, "MSUF2_CASTBAR_NAME_SHORTEN", { castbar = true, preview = true })
+            GP.RequestCastPreviewRefresh()
+        end]====] } },
     ["H4.GlobalCastbars.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalCastbars.lua", source = [====[set = function(v)
                 SetG("focusKickTextSize", floor((tonumber(v) or 12) + 0.5), "MSUF2_FOCUS_KICK_TEXT", { castbar = true, preview = true })
                 RequestFocusKickTextFont()
                 ApplyFocusKickOptions()
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_CastbarGlobal.lua",
+            source = [====[set = function(v)
+            GP.SetG("focusKickTextSize", math.floor((tonumber(v) or 12) + 0.5), "MSUF2_FOCUS_KICK_TEXT", { castbar = true, preview = true })
+            GP.FocusKickTextChanged()
+        end]====] } },
     ["H4.GlobalMisc.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", source = [====[set = function(value)
             value = (value == "COMPACT") and "COMPACT" or "GAME"
             -- Persist without a runtime apply, push the new style, then repaint
@@ -369,7 +676,11 @@ return {
     ["H4.Group.7"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Portrait.lua", source = [====[set = function(value)
                 SetValue("portraitSizeMode", value == "SEPARATE" and "SEPARATE" or "UNIFORM")
                 RefreshPortraitControls()
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+            source = [====[set = function(value)
+            P.SetValue(ctx, "portraitSizeMode", value == "SEPARATE" and "SEPARATE" or "UNIFORM")
+        end]====] } },
     ["H4.GroupBars.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua", source = [====[set = function(value)
             Set(CurrentScope(), row[2], NormalizeGFDispelOverlayTrigger(value), "visual")
             RequestGroupBarsRefresh(ctx, row.reason)
@@ -380,20 +691,40 @@ return {
                 if not ((v == "FREE")) then selectedValue1 = v end
                 conf.anchorToFrame = selectedValue1
                 QueueGF(CurrentScope(), "rebuild")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+            source = [====[set = function(v)
+            local conf = Conf()
+            local selectedValue1
+            if not ((v == "FREE")) then selectedValue1 = v end
+            conf.anchorToFrame = selectedValue1
+            gp.QueueGF(gp.CurrentScope(), "rebuild")
+        end]====] } },
     ["H4.GroupLayoutAdditional.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupLayoutAdditional.lua", source = [====[set = function(v) GP.Set(GP.CurrentScope(), key, max(0, min(100, floor((tonumber(v) or 0) + 0.5))) / 100, "rebuild") end]====] },
     ["H4.ResourceExtras.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ResourceExtras.lua", source = [====[row.set=function(value)
             Bars()[group.master]=value and true or false
             FocusExample(page,group)
             Apply()
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(value)
+            A.Bars()[group.master] = value and true or false
+            A.ApplyClassPower()
+        end]====] } },
     ["H4.UnitDispel.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitDispel.lua", source = [====[spec.set = function(value)
         if row.kind == "dropdown" then value = normalize and normalize(value) or (value or default)
         elseif row.kind == "toggle" then value = value and true or false
         else value = tonumber(value) or default end
         SetValue(unit, key, value, row.reason)
         if row.sync then Sync() end
-    end]====] },
+    end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Dispel.lua",
+            source = [====[set = function(value)
+            if kind == "dropdown" then value = normalize and normalize(value) or (value or default)
+            elseif kind == "toggle" then value = value and true or false
+            else value = tonumber(value) or default end
+            SetValue(unit, key, value, reason)
+        end]====] } },
     ["H4.UnitFrameVisuals.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Portrait.lua", source = [====[row.set = function(value)
             if kind == "slider" then SetNumber(unit, key, value, row.reason, { preview = true })
             else
@@ -402,12 +733,28 @@ return {
                 SetPortraitValue(unit, key, value, row.reason)
             end
             if row.afterSet then row.afterSet() end
-        end]====] },
-    ["H4.UnitFrameVisuals.8"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Power.lua", source = [====[set = function(value) SetBool(unit, "showPowerBar", value == true, "MSUF2_POWER_SHOW", { power = true, preview = true }) end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value)
+            if kind == "slider" then UP.SetNumber(unit, key, value, reason, { preview = true })
+            else
+                if kind == "toggle" then value = value and true or false
+                else value = normalize and normalize(value or default) or (value or default) end
+                UP.SetPortraitValue(unit, key, value, reason)
+            end
+        end]====] } },
+    ["H4.UnitFrameVisuals.8"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Power.lua", source = [====[set = function(value) SetBool(unit, "showPowerBar", value == true, "MSUF2_POWER_SHOW", { power = true, preview = true }) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(value) UP.SetBool(unit, "showPowerBar", value == true, "MSUF2_POWER_SHOW", POWER_OPTS) end]====] } },
     ["H4.UnitFrameVisuals.9"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Power.lua", source = [====[set = function(value)
                 GetConf(unit).playerPowerSource = NormalizePlayerPowerSource(value)
                 M.ApplyPlayerPowerSource("MSUF2_PLAYER_POWER_SOURCE")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(value)
+            UP.GetConf(unit).playerPowerSource = M.NormalizePlayerPowerSource(value)
+            M.ApplyPlayerPowerSource("MSUF2_PLAYER_POWER_SOURCE")
+        end]====] } },
     ["H4.UnitFrameVisuals.15"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[row.set = function(value)
                 if kind == "slider" then
                     if row.beforeSet then row.beforeSet(value) end
@@ -416,10 +763,22 @@ return {
                     SetGeneralValue(key, value or fallback, row.reason)
                     if row.afterSet then row.afterSet() end
                 end
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua",
+            source = [====[set = function(value)
+            def.before(env, unit)(value)
+            local n = tonumber(value)
+            if n == nil then return end
+            if math.abs(n - math.floor(n + 0.5)) < 0.001 then n = math.floor(n + 0.5) end
+            M.SetGeneralValue(key, n, def.reason, { castbar = true, preview = true, applyAll = false })
+        end]====] } },
     ["H4.UnitRangeFade.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitRangeFade.lua", source = [====[modeRow.set = function(value)
         Schema.SetUnit("range", unit, modeRow[2], value == "health" and "health" or modeRow[3], "MSUF2_RANGE_FADE_LAYER", "segment")
-    end]====] },
+    end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Visibility.lua", match = "%.range_fade%.layer_mode$",
+            source = [====[set = function(value)
+            Schema.SetUnit("range", unit, key, value == "health" and "health" or row[3], "MSUF2_RANGE_FADE_LAYER", "segment")
+        end]====] } },
     ["H4.UnitRangeFade.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitRangeFade.lua", source = [====[rateRow.set = function(value)
             local rate = floor((tonumber(value) or 0) + 0.5)
             if rate < 0 then rate = 0 elseif rate > 20 then rate = 20 end
@@ -436,8 +795,20 @@ return {
                 M.RequestUnitDomains(unit, "MSUF2_HEALTH_COLOR_MODE", { preview = true, colors = true })
                 if M.Refresh then M.Refresh(ctx) end
             end]====] },
-    ["H4.UnitSections.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitSections.lua", source = [====[set = function(value) SetBool(unit, "enabled", value == true, "MSUF2_FRAME_ENABLED", { preview = true }) end]====] },
-    ["H4.UnitStatusSection.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua", source = [====[set = function(value)
+    ["H4.UnitSections.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitSections.lua", source = [====[set = function(value) SetBool(unit, "enabled", value == true, "MSUF2_FRAME_ENABLED", { preview = true }) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Health.lua",
+            source = [====[set = function(value) UP.SetBool(unit, "enabled", value == true, "MSUF2_FRAME_ENABLED", { preview = true }) end]====] } },
+    ["H4.UnitStatusSection.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua",
+        noWriteTable = {
+            reason = "the per-indicator virtual search toggle is gone; the editor's Enabled switch writes the selected indicator",
+            successor = "J5.UnitStatus.Enabled",
+            differs = "SetBool without strictBoolean/success; no section-state Refresh(); the per-indicator virtual command has no site",
+            evidence = {
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+                    [[args = { "MSUF2_STATUS_ENABLED", STATUS_PREVIEW }]] },
+            },
+        },
+        source = [====[set = function(value)
                     SetBool(unit, spec.show, value == true, "MSUF2_STATUS_ENABLED", { preview = true })
                     RefreshStatusRuntime(unit, spec)
                     if Refresh then Refresh() end
@@ -449,11 +820,24 @@ return {
                         else SetString(unit, Key(base), value or default, "MSUF2_TEXLAYER", { preview = true }) end
                         RefreshLayer()
                         if row.afterSet then row.afterSet() end
-                    end]====] },
+                    end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_TextureLayer.lua", match = "*",
+            source = [====[set = function(value)
+            if kind == "toggle" then UP.SetBool(unit, key, value, "MSUF2_TEXLAYER", { preview = true })
+            elseif kind == "slider" then UP.SetNumber(unit, key, value, "MSUF2_TEXLAYER", { preview = true })
+            else UP.SetString(unit, key, value or default, "MSUF2_TEXLAYER", { preview = true }) end
+            Refresh(unit)
+            if extra.afterSet then extra.afterSet(unit, slot) end
+        end]====] } },
     ["H4.UnitTextureLayer.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitTextureLayer.lua", source = [====[set = function(v)
                 SetString(unit, Key("BlendMode"), v and "ADD" or "BLEND", "MSUF2_TEXLAYER", { preview = true })
                 RefreshLayer()
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_TextureLayer.lua", match = "%.blendmode$",
+            source = [====[set = function(v)
+            UP.SetString(unit, key, v and "ADD" or "BLEND", "MSUF2_TEXLAYER", { preview = true })
+            Refresh(unit)
+        end]====] } },
     ["H4.GlobalCastbars.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalCastbars.lua", source = [====[set = function(v)
                 if M.SetGeneralValue("focusKickShowCastbar", v and true or false, "MSUF2_FOCUS_KICK_CASTBAR",
                     { applyAll = false, preview = false, notify = false }) then
@@ -461,8 +845,25 @@ return {
                     forceUpdate = forceUpdate or MSUF.Require("MSUF_FocusKickDriver_ForceUpdate", FILE)
                     forceUpdate()
                 end
-            end]====] },
-    ["H4.Group.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Portrait.lua", source = [====[set = function(value)
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_CastbarGlobal.lua",
+            source = [====[set = function(v)
+            if M.SetGeneralValue("focusKickShowCastbar", v and true or false, "MSUF2_FOCUS_KICK_CASTBAR",
+                { applyAll = false, preview = false, notify = false }) then
+                GP.FocusKickCastbarChanged()
+            end
+        end]====] } },
+    ["H4.Group.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Portrait.lua",
+        noWriteTable = {
+            reason = "the Party portrait X/Y offsets are preview fields: the preview handle writes gf_party.portraitOffsetX/Y",
+            evidence = {
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_GroupPreview_HandleStorage.lua",
+                    [[{ "_cfgPortrait", "portraitOffsetX", "portraitOffsetY", 0 }]] },
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_GroupPreview_HandleStorage.lua",
+                    [[slot[xKey], slot[yKey] = x, y]] },
+            },
+        },
+        source = [====[set = function(value)
                 value = tonumber(value)
                 if value == nil then return false end
                 SetValue(key, value)
@@ -472,23 +873,36 @@ return {
                 if controlKind == "toggle" then value = value and true or false
                 elseif controlKind == "slider" then value = tonumber(value) or default
                 else value = row.normalize and row.normalize(value or default) or (value or default) end
-                SetValue(key, value)
+                SetPortraitValue(ctx, key, value)
                 if row.afterSet then row.afterSet() end
             end]====] },
     ["H4.GroupBars.11"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua", source = [====[set = function(v)
                 Set(CurrentScope(), SlotFontSizeKey(kind), v, "font")
                 FocusGFPreviewText(kind, CurrentSlot(kind), true)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua",
+            source = [====[set = function(v)
+            gp.Set(gp.CurrentScope(), key, v, "font")
+        end]====] } },
     ["H4.SwingTimers.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_SwingTimers.lua", source = [====[set = function(value) Swing.SetEnabled(value) M.Refresh(ctx) end]====] },
     ["H4.UnitFrameVisuals.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Portrait.lua", source = [====[set = function(value)
             value = value == "SEPARATE" and "SEPARATE" or "UNIFORM"
             SetPortraitValue(unit, "portraitSizeMode", value, "MSUF2_PORTRAIT_SIZE_MODE")
             p.Refresh()
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value)
+            value = value == "SEPARATE" and "SEPARATE" or "UNIFORM"
+            UP.SetPortraitValue(unit, "portraitSizeMode", value, "MSUF2_PORTRAIT_SIZE_MODE")
+        end]====] } },
     ["H4.UnitText.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitText.lua", source = [====[set = function(v)
                 SetNumber(unit, SlotFontSizeKey(kind), v, cfg.slotSizeReason, { text = true, fonts = true, preview = true })
                 FocusPreviewText(kind, CurrentSlot(kind), true)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(v)
+            UP.SetNumber(unit, sizeKey, v, cfg.slotSizeReason, { text = true, fonts = true, preview = true })
+        end]====] } },
     -- H4.GlobalMisc.1 retired: group target highlighting now uses the standard
     -- Schema.GroupOptions binding on gf_indicators; no custom Misc writer remains.
     ["H4.UnitFrameVisuals.21"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua", source = [====[set = function(v)
@@ -497,7 +911,13 @@ return {
             local nextValue = NormalizeWidthSource(v)
             SetGeneralValue(key, nextValue, "MSUF2_CASTBAR_WIDTH_MODE")
             RefreshCastbarEnabled()
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua",
+            source = [====[set = function(v)
+            local key = WidthSourceKey(unit)
+            if not key then return end
+            M.SetGeneralValue(key, NormalizeWidthSource(v), "MSUF2_CASTBAR_WIDTH_MODE", { castbar = true, preview = true, applyAll = false })
+        end]====] } },
     ["H4.UnitSections.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitSections.lua", source = [====[set = function(v)
                 if unit == "pettarget" or ReadBool(unit, "useBlizzardFrame", false) == (v == true) then return end
                 SetBool(unit, "useBlizzardFrame", v, "MSUF2_BLIZZARD_FRAME_OWNERSHIP", { preview = false })
@@ -519,15 +939,40 @@ return {
                 end
                 Set(CurrentScope(), spec.key, mode, "visual")
                 AfterModeChanged(mode)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua",
+            source = [====[set = function(value)
+            local oldMode = gp.Val(gp.CurrentScope(), slot.key, slot.default)
+            local mode = value or slot.default
+            if absorb and M.UnitSectionsShared.HealthModeHasAbsorb(oldMode) and M.UnitSectionsShared.HealthModeSupportsAbsorb(mode) then
+                mode = M.UnitSectionsShared.HealthModeWithAbsorb(mode, true)
+            end
+            gp.Set(gp.CurrentScope(), slot.key, mode, "visual")
+        end]====] } },
     ["H4.GroupBars.10"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua", source = [====[set = function(value)
             local spec = SelectedSlotSpec()
             if spec.hidePercentKey then Set(CurrentScope(), spec.hidePercentKey, value and true or false, "visual") end
             FocusGFPreviewText(kind, CurrentSlot(kind), true)
             RequestGroupBarsRefresh(ctx, "gf-bars-text-hide-percent-symbol")
-        end]====] },
-    ["H4.ResourceExtras.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ResourceExtras.lua", source = [====[row.set=function(value) Write(key,value) end]====] },
-    ["H4.Group.RoleOrder"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Order.lua", source = [====[set = function(value)
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua",
+            source = [====[set = function(value)
+            if slot.hidePercentKey then gp.Set(gp.CurrentScope(), slot.hidePercentKey, value and true or false, "visual") end
+        end]====] } },
+    ["H4.ResourceExtras.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ResourceExtras.lua", source = [====[row.set=function(value) Write(key,value) end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(value) WriteMark(key, value) end]====] } },
+    ["H4.Group.RoleOrder"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Order.lua",
+        noWriteTable = {
+            reason = "the retired role-order drag command; the editor's slot rows write the order in one undo step",
+            evidence = {
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+                    [[GP().WriteRoleOrder(group, table.concat(keys, ","))]] },
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Order.lua",
+                    [[Conf(scope).roleOrder = value]] },
+            },
+        },
+        source = [====[set = function(value)
                 local changed = ApplyRoleOrder(value)
                 if changed and holder and holder.Refresh then holder.Refresh() end
                 return changed
@@ -537,15 +982,32 @@ return {
             AuraGroup(activeScope, "externals").autoBlacklistBuffs = value == true
             if QueueGF then QueueGF(activeScope, "auras") end
             RefreshContext(ctx)
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupAuras.lua",
+            source = [====[set = function(value)
+            GP().AuraGroup(scope, "externals").autoBlacklistBuffs = value == true
+            -- The 7.0 page queues through its file-local wrapper: AurasRoot(scope, true) activates the renderer, then the group apply.
+            GP().AurasRoot(scope, true)
+            GP().QueueGF(scope, "auras")
+        end]====] } },
     ["J5.GlobalBars.OutlineTexture"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Shapes.lua", source = [====[set = function(value)
             BarScopeSetBars("barOutlineTexture", value or "", "MSUF2_BAR_OUTLINE_TEXTURE", true)
             RequestOutlineRuntime()
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Health.lua",
+            source = [====[set = function(value)
+            GB.BarScopeSetBars("barOutlineTexture", value or "", "MSUF2_BAR_OUTLINE_TEXTURE", true)
+            GB.RequestOutlineRuntime()
+        end]====] } },
     ["J5.ClassPower.SourceToggle"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value)
             value = value and true or false
             if source == Player then SetPlayerTextValue(key, value, apply) else SetValue(source(), key, value, apply) end
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+            source = [====[set = function(value)
+            value = value and true or false
+            if isPlayer then A.SetPlayerTextValue(key, value, o.apply) else A.SetValue(source(), key, value, o.apply) end
+        end]====] } },
     ["J5.ClassPower.Alpha"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value)
             value = tonumber(value) or ((default or 0) * 100)
             if value < 0 then value = 0 elseif value > 100 then value = 100 end
@@ -786,12 +1248,25 @@ end]====] },
                     if not spec then return end
                     SetNumber(unit, spec[specKey], normalize and normalize(value, spec) or value, reason, { preview = true })
                     RefreshStatusRuntime(unit, spec)
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value)
+            local spec = UP.CurrentStatusSpec(unit)
+            if not spec then return end
+            UP.SetNumber(unit, spec[specKey], normalize and normalize(value, spec) or value, reason, STATUS_PREVIEW)
+            RefreshRuntime(unit)
+        end]====] } },
     ["J5.UnitStatus.TestMode"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua", source = [====[set = function(value)
                     SetBool(unit, "stateIconsTestMode", value, reason, { preview = true })
                     RefreshStatusIcons = RefreshStatusIcons or MSUF.Require("MSUF_RequestStatusIconsRefreshForCurrent", FILE)
                     RefreshStatusIcons(unit, reason or "MSUF2_STATUS_TEST")
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value)
+            UP.SetBool(unit, "stateIconsTestMode", value, reason, STATUS_PREVIEW)
+            RefreshStatusIcons = RefreshStatusIcons or MSUF.Require("MSUF_RequestStatusIconsRefreshForCurrent", STATUS_FILE)
+            RefreshStatusIcons(unit, reason)
+        end]====] } },
     ["J5.UnitStatus.Choice"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua", source = [====[set = function(value)
                     local spec = CurrentStatusSpec(unit)
                     local key = spec and spec[specField]
@@ -800,29 +1275,69 @@ end]====] },
                     SetString(unit, key, value or fallback, reason, { preview = true })
                     RefreshStatusRuntime(unit, spec)
                     if afterSet then afterSet() end
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value)
+            local spec = UP.CurrentStatusSpec(unit)
+            local key = spec and spec[specField]
+            if not key then return end
+            UP.SetString(unit, key, value or Default(spec), reason, STATUS_PREVIEW)
+            RefreshRuntime(unit)
+        end]====] } },
     ["J5.UnitStatus.Option"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua", source = [====[set = function(value)
                     SetBool(unit, option.key, value, option.reason, { preview = true })
                     RefreshStatusRuntime(unit, CurrentStatusSpec(unit))
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value)
+            UP.SetBool(unit, key, value, reason, STATUS_PREVIEW)
+            RefreshRuntime(unit)
+        end]====] } },
     ["J5.UnitStatus.Midnight"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua", source = [====[set = function(value)
                     SetGeneralBool("statusIconsUseMidnightStyle", value, "MSUF2_STATUS_STYLE", { preview = true, applyAll = false, notify = false })
                     RefreshStatusIcons = RefreshStatusIcons or MSUF.Require("MSUF_RequestStatusIconsRefreshForCurrent", FILE)
                     RefreshStatusIcons()
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value)
+            UP.SetGeneralBool("statusIconsUseMidnightStyle", value, "MSUF2_STATUS_STYLE", { preview = true, applyAll = false, notify = false })
+            RefreshStatusIcons = RefreshStatusIcons or MSUF.Require("MSUF_RequestStatusIconsRefreshForCurrent", STATUS_FILE)
+            RefreshStatusIcons()
+        end]====] } },
     ["J5.UnitStatus.Enabled"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua", source = [====[set = function(value)
                     local spec = CurrentStatusSpec(unit)
                     if not spec then return end
                     SetBool(unit, spec.show, value, "MSUF2_STATUS_ENABLED", { preview = true })
                     RefreshStatusRuntime(unit, spec)
                     if RefreshStatusSectionState then RefreshStatusSectionState() end
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value)
+            local spec = UP.CurrentStatusSpec(unit)
+            if not spec then return end
+            UP.SetBool(unit, spec.show, value, "MSUF2_STATUS_ENABLED", STATUS_PREVIEW)
+            RefreshRuntime(unit)
+        end]====] } },
     ["J5.UnitStatus.RaidGroup"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua", source = [====[set = function(value)
                     if value ~= "BRACKET" and value ~= "NONE" then value = "PAREN" end
                     SetString(unit, "raidGroupNameStyle", value, "MSUF2_RAID_GROUP_NAME_STYLE", { preview = true, text = true })
                     RefreshStatusRuntime(unit, CurrentStatusSpec(unit))
-                end]====] },
-    ["J5.UnitStatus.Size"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua", source = [====[set = function(value)
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(value)
+            if value ~= "BRACKET" and value ~= "NONE" then value = "PAREN" end
+            UP.SetString(unit, "raidGroupNameStyle", value, "MSUF2_RAID_GROUP_NAME_STYLE", { preview = true, text = true })
+            RefreshRuntime(unit)
+        end]====] } },
+    ["J5.UnitStatus.Size"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua",
+        noWriteTable = {
+            reason = "the status size is a field of the unit preview selection bar (WriteStatusSize)",
+            evidence = {
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_UnitPreview_View.lua",
+                    [[M2.UnitPage.SetNumber(unit, spec.size, value, "MSUF2_STATUS_SIZE", { preview = true })]] },
+            },
+        },
+        source = [====[set = function(value)
                     local spec = CurrentStatusSpec(unit)
                     if not spec then return end
                     SetNumber(unit, spec.size, value, "MSUF2_STATUS_SIZE", { preview = true })
@@ -894,18 +1409,38 @@ end]====] },
                 M._msuf2LastGroupPortraitSide = value
                 SetValue("portraitMode", value)
                 RefreshPortraitControls()
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+            source = [====[set = function(value)
+            value = value == "RIGHT" and "RIGHT" or "LEFT"
+            M._msuf2LastGroupPortraitSide = value
+            P.SetValue(ctx, "portraitMode", value)
+        end]====] } },
     ["J5.UnitPortrait.Position"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Portrait.lua", source = [====[set = function(v)
             M._msuf2LastPortraitSide[unit] = v == "RIGHT" and "RIGHT" or "LEFT"
             SetPortraitValue(unit, "portraitMode", v or "LEFT", "MSUF2_PORTRAIT_MODE")
             p.Refresh()
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+            source = [====[set = function(v)
+            LastSide()[unit] = v == "RIGHT" and "RIGHT" or "LEFT"
+            UP.SetPortraitValue(unit, "portraitMode", v or "LEFT", "MSUF2_PORTRAIT_MODE")
+        end]====] } },
     ["J5.Colors.Scope"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua", source = [====[set = function(value)
             G().hpPowerTextSelectedKey = NormalizeScopeKey(value)
             if M.RequestRefresh then M.RequestRefresh(ctx, "bar-gradient-color-scope")
             elseif M.Refresh then M.Refresh(ctx) end
         end]====] },
-    ["J5.Bars.Scope"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Textures.lua", source = [====[set = function(v)
+    ["J5.Bars.Scope"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Textures.lua",
+        noWriteTable = {
+            reason = "the editor scope replaces the Bars scope bar: 8.0 no longer writes general.hpPowerTextSelectedKey for Bars (7.0 did)",
+            successor = "J5.Colors.Scope",
+            evidence = {
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Tools.lua",
+                    [[function Specs.ScopeSelectorTool() return { kind = "tool", open = FlashScopeTab } end]] },
+            },
+        },
+        source = [====[set = function(v)
             G().hpPowerTextSelectedKey = NormalizeScopeKey(v)
             RefreshBorderTestModes()
             RefreshBarsPage("bars-scope-change")

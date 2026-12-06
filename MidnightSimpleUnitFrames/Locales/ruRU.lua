@@ -11,6 +11,18 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("ruRU")) or (MSUF.L or {})
+L["Show parts"] = "Показать элементы"
+L["Hide parts"] = "Скрыть элементы"
+L["Show only active parts"] = "Показывать только активные элементы"
+L["Search all settings"] = "Поиск по меню"
+L["Inherited from All frames"] = "Унаследовано от всех рамок"
+L["Upgrade complete"] = "Обновление завершено"
+L["First start"] = "Первый запуск"
+L["Set up your interface"] = "Настройте интерфейс"
+L["Keep your current frames or choose a preset, then preview your Suite layout."] = "Сохраните текущие рамки или выберите шаблон, затем просмотрите раскладку Suite."
+L["Continue with these frames"] = "Продолжить с этими рамками"
+L["Preview a complete layout"] = "Просмотр полной раскладки"
+L["Right-click a frame part to open its settings."] = "Щёлкните правой кнопкой мыши по элементу рамки, чтобы открыть его настройки."
 L["Castbar icon"] = "Значок заклинания"
 L["Castbar text"] = "Название заклинания"
 L["Castbar time"] = "Время применения"

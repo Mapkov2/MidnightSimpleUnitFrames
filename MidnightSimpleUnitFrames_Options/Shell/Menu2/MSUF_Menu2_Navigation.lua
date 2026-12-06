@@ -126,7 +126,6 @@ end
 
 local AUXILIARY_PAGE_LABELS = {
     changelog = "See New Features",
-    guided_setup = "Guided Setup",
     search = "Search",
 }
 
@@ -160,7 +159,6 @@ end
 function M.GetMenuBreadcrumb(pageKey)
     pageKey = tostring(pageKey or "")
     if pageKey == "" or pageKey == "menu_chrome" then return "MSUF menu" end
-    if pageKey == "guided_setup" then return "Dashboard > Guided Setup" end
     if pageKey == "search" then return "MSUF menu > Search" end
     if pageKey == "changelog" then return "MSUF menu > See New Features" end
 

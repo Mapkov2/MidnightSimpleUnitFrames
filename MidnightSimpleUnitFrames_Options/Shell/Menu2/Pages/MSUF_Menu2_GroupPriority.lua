@@ -18,12 +18,9 @@ M.RequireGlobals(FILE, {
 
 local W = M.Widgets
 local Schema = M.ControlSchema
-local CUSTOM_OPTIONS = Schema.UnitOptions()
 local T = M.Theme
 local GP = M.GroupPage or {}
 local GF = GP.GF
-local ScopeSection = GP.ScopeSection
-local ControlMeta = GP.ControlMeta
 local RegisterControl = GP.RegisterControl
 local SetSectionBadgesAndStatus = GP.SetSectionBadgesAndStatus or M.Noop
 local TrackSectionRefresh = GP.TrackSectionRefresh or M.TrackCollapsibleRefresh
@@ -52,6 +49,7 @@ local SLOT_VALUES = {
     { value = 1, text = "1" }, { value = 2, text = "2" }, { value = 3, text = "3" },
     { value = 4, text = "4" }, { value = 5, text = "5" },
 }
+GP.PRIORITY_VALUES = { place = PLACEMENT_VALUES, growth = GROWTH_VALUES, slots = SLOT_VALUES }
 
 local Tr = M.Tr
 
@@ -62,15 +60,6 @@ local function PriorityConf()
     if type(db) ~= "table" then return {} end
     if type(db.gf_priority) ~= "table" then db.gf_priority = {} end
     return db.gf_priority
-end
-
-local function PriorityMeta(ctx, path, settingKey)
-    local meta = type(ControlMeta) == "function" and ControlMeta(ctx, path, "setting") or {
-        pageKey = ctx and ctx.key or "gf_priority",
-        classification = "setting",
-    }
-    meta.settingKey = settingKey
-    return meta
 end
 
 local function RegisterAction(widget, ctx, path, label, extra, domain)
@@ -143,23 +132,6 @@ local function TextRow(ctx, parent, id, text, x, y, width, color, wrap)
     local widget = Schema.Build(ctx, parent, { { "text", id, nil, { text, x, y, width, color }, scope = "profile" } })[id]
     if wrap and widget.SetWordWrap then widget:SetWordWrap(true) end
     return widget
-end
-
--- Collapsible profile-scoped section; returns it with its usable width.
-local function OpenSection(b, id, title, height, expanded)
-    local section = b:CollapsibleSection(id, title, height, expanded)
-    if section._msuf2CollapsibleEntry then Schema.Section(section, "profile") end
-    return section, section._msuf2Width or b.width or 720
-end
-
--- Number slider bound to one Priority option; `rounded` rows store floor(value + 0.5).
-local function SliderRow(ctx, key, fallback, label, low, high, path, historyLabel, place, rounded)
-    return { "slider", key, fallback, { label, low, high, 1, 300 }, place,
-        get = function() return tonumber(PriorityConf()[key]) or fallback end,
-        write = { call = SetPriorityOption, context = ctx, numberDefault = rounded and fallback or nil,
-            round = rounded, args = { historyLabel or label } } --[[schema setter: GroupPriority.Sliders]],
-        meta = M.Assign(PriorityMeta(ctx, path, "gf_priority." .. key), { step = 1, roundStep = true }),
-        domain = "priority", scope = "profile" }
 end
 
 local function FormatBindingKey(key)
@@ -362,62 +334,6 @@ local function EditModeButton(ctx, parent, text, width, point, x, y, path, label
     })
 end
 
-local function BuildPriorityPlacement(ctx, b)
-    local placement, placementW = OpenSection(b, "placement", "Placement", 525, false)
-    local rightX = max(360, placementW - 342)
-    local placementControls = Schema.Build(ctx, placement, {
-        { "text", "menu2.gf_priority.placement.help", nil,
-            { "Attach the strip to the active Party, Raid, or Mythic Raid container, or choose Free position and place it with Edit Mode.",
-            24, -40, placementW - 48, T.colors.muted }, scope = "profile" },
-        { "dropdown", "place", nil, { "Placement", PLACEMENT_VALUES, 300 }, { 24, -80, 300, "LEFT" }, get = function() return PriorityConf().anchorMode or
-            "RAID_RIGHT" end,
-            write = { call = SetPriorityOption, context = ctx, fallback = "RAID_RIGHT",
-                args = { "Priority Frames placement" } } --[[schema setter: GroupPriority.2]],
-            meta = PriorityMeta(ctx, "placement.mode", "gf_priority.anchorMode"), domain = "priority", scope = "profile" },
-        { "segment", "growth", nil, { "Growth", GROWTH_VALUES, 318 }, { rightX, -80, 318, "LEFT" }, get = function() return
-            PriorityConf().growth or "DOWN" end,
-            write = { call = SetPriorityOption, context = ctx, fallback = "DOWN", args = { "Priority Frames growth" } } --[[schema setter: GroupPriority.3]],
-            meta = PriorityMeta(ctx, "placement.growth", "gf_priority.growth"), domain = "priority", scope = "profile" },
-        SliderRow(ctx, "spacing", 2, "Frame spacing", 0, 40, "placement.spacing", "Priority Frames spacing",
-            { 24, -156, 300, "LEFT" }, true),
-        SliderRow(ctx, "attachGap", 8, "Attachment gap", 0, 100, "placement.attach_gap", "Priority Frames attachment gap",
-            { rightX, -156, 300, "LEFT" }, true),
-        SliderRow(ctx, "attachOffset", 0, "Alignment offset", -200, 200, "placement.attach_offset",
-            "Priority Frames alignment offset", { 24, -230, 300, "LEFT" }, true),
-    }, CUSTOM_OPTIONS)
-    local attachGap = placementControls.attachGap
-    local attachOffset = placementControls.attachOffset
-    local move = EditModeButton(ctx, placement, "Position in Edit Mode", 172, "TOPLEFT", rightX, -252,
-        "placement.open_edit_mode", "Position Priority Frames in Edit Mode")
-    for _, entry in ipairs({
-        { "width", "Priority frame width (0 inherits)", 0, 500, 0, 24, -342 },
-        { "height", "Priority frame height (0 inherits)", 0, 200, 0, rightX, -342 },
-        { "unitsPerColumn", "Frames per row or column", 1, 5, 5, 24, -422 },
-    }) do
-        local key, label, low, high, fallback, x, y = unpack(entry)
-        local row = SliderRow(ctx, key, fallback, label, low, high, "placement." .. key)
-        row.beforeBind = function(widget) W.MoveWidget(widget, placement, x, y, 300, "LEFT") end
-        Schema.Build(ctx, placement, { row }, CUSTOM_OPTIONS)
-    end
-    local placementHint = TextRow(ctx, placement, "menu2.gf_priority.prioritypage.placementHint", "", 24, -490,
-        placementW - 48, T.colors.muted)
-    local function RefreshPlacement()
-        local conf = PriorityConf()
-        local attached = conf.anchorMode ~= "FREE"
-        move:SetText(conf.enabled == true and "Position in Edit Mode" or "Preview position in Edit Mode")
-        W.SetControlEnabled(attachGap, attached)
-        W.SetControlEnabled(attachOffset, attached)
-        placementHint:SetText(attached and "The strip follows the active Party, Raid, or Mythic Raid container automatically."
-            or "Free position uses the dedicated Priority Frames mover.")
-        SetSectionBadgesAndStatus(placement, {
-            { text = Tr(attached and "Attached" or "Free"), kind = attached and "info" or "accent" },
-            { text = Tr("Growth: ") .. Tr((conf.growth or "DOWN"):sub(1, 1) .. (conf.growth or "DOWN"):sub(2):lower()), kind = "muted" },
-            { text = BadgeNumber(conf.spacing or 2) .. " px", kind = "muted" },
-        })
-    end
-    TrackSectionRefresh(ctx, placement, RefreshPlacement)
-end
-
 -- Snapshot first in the page refresher list. Overview and the pooled pin
 -- rows then consume the same roster resolution instead of each scanning
 -- the active Party or Raid roster independently. snap.state / snap.pins are
@@ -441,61 +357,6 @@ local function SnapshotRefresher(snap)
             snap.pins = gf.GetPriorityPins() or snap.pins
         end
     end
-end
-
-local function BuildPriorityOverview(ctx, b, snap)
-    local overview, overviewW = OpenSection(b, "overview", "Priority Frames", 220, true)
-    Schema.Build(ctx, overview, {
-        { "text", "menu2.gf_priority.overview.help", nil,
-            { "Keep tanks and manually pinned group members in one stable strip without removing them from the normal Party or Raid frames.",
-            24, -40, overviewW - 210, T.colors.muted }, scope = "profile" },
-        { "switch", "enable", nil, { "Enable Priority Frames", 24, -88, 310 }, get = function() return PriorityConf().enabled == true end,
-            write = { call = SetPriorityOption, context = ctx, strictBoolean = true, args = { "Enable Priority Frames" } } --[[schema setter: GroupPriority.4]],
-            meta = PriorityMeta(ctx, "overview.enabled", "gf_priority.enabled"), domain = "priority", scope = "profile" },
-    }, CUSTOM_OPTIONS)
-    local editMode = EditModeButton(ctx, overview, "Open Edit Mode", 146, "TOPRIGHT", -22, -40,
-        "overview.open_edit_mode", "Open Priority Frames in Edit Mode")
-    local statusLabels = Schema.Build(ctx, overview, {
-        { "text", "menu2.gf_priority.prioritypage.liveStatus", nil, { "", 24, -132, overviewW - 48, T.colors.accent }, scope = "profile" },
-        { "text", "menu2.gf_priority.prioritypage.behavior", nil,
-            { "Profile-wide layout · character-specific pins · available in parties and raids · inherits the active " ..
-                "group-frame appearance and click-cast behavior.",
-            24, -166, overviewW - 48, T.colors.muted }, scope = "profile" },
-    })
-    local liveStatus = statusLabels["menu2.gf_priority.prioritypage.liveStatus"]
-    local behavior = statusLabels["menu2.gf_priority.prioritypage.behavior"]
-    if behavior.SetWordWrap then behavior:SetWordWrap(true) end
-    local function RefreshOverview()
-        local state = snap.state
-        local enabled = state.enabled == true
-        local active = tonumber(state.activeCount) or 0
-        local pins = tonumber(state.pinCount) or 0
-        local inGroup = state.inGroup == true
-        local inParty = state.inParty == true
-        editMode:SetText(enabled and "Open Edit Mode" or "Preview in Edit Mode")
-        if enabled and inGroup and state.baseFramesEnabled == false then
-            liveStatus:SetText(inParty and "Waiting — enable Party frames first."
-                or "Waiting — enable the active Raid or Mythic Raid frames first.")
-        elseif enabled and inGroup and active > 0 then
-            T.SetTranslatedText(liveStatus, M.Format("Active now: %d / %d", active, tonumber(state.maxFrames) or 5))
-        elseif enabled and inGroup and pins > 0 then
-            liveStatus:SetText("Waiting — none of your saved players are in the current group.")
-        elseif enabled and inGroup then
-            liveStatus:SetText("Ready — pin a group member or include tanks automatically.")
-        elseif enabled then
-            liveStatus:SetText("Ready — join a party or raid to show Priority Frames.")
-        else
-            liveStatus:SetText("Disabled — your manual pins stay saved.")
-        end
-        SetSectionBadgesAndStatus(overview, {
-            OnOffBadge(enabled, "Enabled", "Disabled"),
-            { text = M.Format("%s visible", BadgeNumber(active)), kind = active > 0 and "accent" or "muted" },
-            { text = M.Format("%s pinned", BadgeNumber(pins)), kind = pins > 0 and "info" or "muted" },
-            { text = Tr(inParty and "In party" or (state.inRaid == true and "In raid" or "Not grouped")),
-              kind = inGroup and "ok" or "muted" },
-        })
-    end
-    TrackSectionRefresh(ctx, overview, RefreshOverview)
 end
 
 -- One pooled row of the manual pin list: the labels, the Up / Down / Remove buttons and their declarations.
@@ -679,25 +540,6 @@ local function BindPriorityPins(ctx, who, snap, ui)
     TrackSectionRefresh(ctx, who, RefreshPins)
 end
 
-local function BuildPriorityWho(ctx, b, snap)
-    local who, whoW = OpenSection(b, "who_appears", "Who Appears", 548, true)
-    local selectionControls = Schema.Build(ctx, who, {
-        { "switch", "autoTanks", nil, { "Include tanks automatically", 24, -52, 330 }, get = function() return PriorityConf().autoTanks == true end,
-            write = { call = SetPriorityOption, context = ctx, strictBoolean = true,
-                args = { "Priority Frames automatic tanks" } } --[[schema setter: GroupPriority.5]],
-            meta = PriorityMeta(ctx, "selection.auto_tanks", "gf_priority.autoTanks"), domain = "priority", scope = "profile" },
-        { "segment", "slots", nil, { "Visible slots", SLOT_VALUES, 300 }, { max(380, whoW - 320), -30, 292, "LEFT" }, get = function() return
-            floor((tonumber(PriorityConf().maxFrames) or 5) + 0.5) end,
-            write = { call = SetPriorityOption, context = ctx, numberDefault = 5,
-                args = { "Priority Frames visible slots" } } --[[schema setter: GroupPriority.6]],
-            meta = PriorityMeta(ctx, "selection.max_frames", "gf_priority.maxFrames"), domain = "priority", scope = "profile" },
-        { "card", "menu2.gf_priority.prioritypage.bindingCard", nil, { "Fast pinning", nil, 20, -106, whoW - 40, 112 }, domain = "layout", scope = "profile" },
-    }, CUSTOM_OPTIONS)
-    local bindingCard = selectionControls["menu2.gf_priority.prioritypage.bindingCard"]
-    BuildBindingCapture(ctx, bindingCard, 16, -42, whoW - 72)
-    BindPriorityPins(ctx, who, snap, BuildPinsCard(ctx, who, whoW))
-end
-
 local function RegisterPriorityListener(ctx)
     M._priorityMenuListenerSerial = (M._priorityMenuListenerSerial or 0) + 1
     local listenerOwner = "Menu2Priority:" .. tostring(M._priorityMenuListenerSerial)
@@ -758,17 +600,4 @@ function GP.BuildEditorPriorityTools(pageCtx, parent)
     return host, width, height
 end
 
-local function BuildPriorityPage(ctx)
-    local b = W.PageBuilder(ctx)
-    local snap = { state = {}, pins = {} }
-    M.TrackRefresh(ctx, SnapshotRefresher(snap))
-    BuildPriorityOverview(ctx, b, snap)
-    BuildPriorityWho(ctx, b, snap)
-    BuildPriorityPlacement(ctx, b)
-    M.GroupFrameAppearance.Build(ctx, b, true, SetPriorityOption)
-    RegisterPriorityListener(ctx)
-
-    if ctx and ctx.SetContentHeight then ctx:SetContentHeight(math.abs(b.y) + 42) end
-end
-
-M.RegisterEditorSource("gf_priority", { title = "MSUF Priority Frames", build = BuildPriorityPage, version = 1 })
+M.RegisterEditorSource("gf_priority", { title = "MSUF Priority Frames", version = 1 })

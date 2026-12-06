@@ -940,10 +940,8 @@ function M.MarkRuntimeControlComponent(widget, owner)
         STATE.revision = STATE.revision + 1
     end
     local componentPageKey = CleanText(M.PageKeyForWidget(widget) or M.activeKey or "unknown")
-    STATE.components[widget] = {
-        owner = owner,
-        pageKey = componentPageKey,
-    }
+    -- No owner here: it holds the widget (the weak key), and Lua 5.1 never frees a key its own value reaches.
+    STATE.components[widget] = { pageKey = componentPageKey }
     STATE.componentPages[componentPageKey] = (STATE.componentPages[componentPageKey] or 0) + 1
     widget._msuf2RuntimeControlComponent = true
     if type(M.UnregisterSearchWidget) == "function" then M.UnregisterSearchWidget(widget) end

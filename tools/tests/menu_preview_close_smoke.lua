@@ -23,6 +23,7 @@ local function Close()
     return calls
 end
 assert(Close() == 0, "idle close redundantly synchronizes Boss/Arena previews: " .. calls)
+
 -- The same idle page can coexist with Edit Mode's independent preview request.
 local preview = core.UF.Preview
 preview.SetEditMode(true)

@@ -17,20 +17,13 @@ M.UnitSectionFactories.Layout = function(profile, controls, layout, healthColors
     RequireFields("Layout.HealthColors", healthColors, "Global Labels Aliases Options")
     RequireFields("Layout.Runtime", runtime, "Core RequestUnitApply")
 local FILE = "Shell/Menu2/Pages/MSUF_Menu2_UnitSections_Layout.lua"
-local floor, max, min = math.floor, math.max, math.min
 local VT, UP = M.ValueTextList, M.UnitPage
 local EnsureDB, GetConf, GetGeneral = profile.EnsureDB, profile.GetConf, profile.GetGeneral
 local ReadBool, ReadNumber = profile.ReadBool, profile.ReadNumber
 local NormalizeBossLayoutMode, UpdateLoadActive = profile.NormalizeBossLayoutMode, profile.UpdateLoadActive
-local W, T, Schema = controls.Widgets, controls.Theme, controls.Schema
-local SetControlsEnabled, SetControlEnabled = W.SetControlsEnabled, controls.SetControlEnabled
 local SettingMeta, RegisterControl = controls.SettingMeta, controls.RegisterControl
-local ROW_OPTIONS, TIP_OPTS = controls.UnitOptions, controls.TooltipOptions
 local UnitSectionShared = controls.Shared
-local SetSectionHeaderStatus = UnitSectionShared.SetSectionHeaderStatus
-local PixelLayoutRegion, LOAD_CONDITIONS = layout.PixelLayoutRegion, layout.LoadConditions
 local BOSS_LAYOUT_OPTIONS, SEPARATORS = layout.BossLayouts, layout.Separators
-local UNIT_ANCHOR_SECTION_HEIGHT = layout.AnchorSectionHeight
 local HEALTH_COLOR_GLOBAL, HEALTH_COLOR_LABELS = healthColors.Global, healthColors.Labels
 local HEALTH_COLOR_ALIASES, HEALTH_COLOR_OPTIONS = healthColors.Aliases, healthColors.Options
 local Core, RequestUnitRuntimeApply = runtime.Core, runtime.RequestUnitApply
@@ -195,80 +188,13 @@ end
 function UnitAnchor.Apply(unit)
     M.RequestUnitDomains(unit, "MSUF2_ANCHORING", { preview = true })
 end
-function UnitAnchor.SetCustom(unit, value)
-    value = value or ""
-    local conf = GetConf(unit)
-    conf.anchorFrameName = (value ~= "") and value or nil
-    if value ~= "" or UnitAnchor.CustomName(conf) ~= "" then conf.anchorToUnitframe = "GLOBAL" end
-    UnitAnchor.Apply(unit)
-end
--- parts: the cooldown switch, its notice, the custom editor, the two dropdowns and their value readers.
-function UnitAnchor.RefreshFor(sec, parts)
-    local cooldownAnchor, automaticNotice = parts.cooldown, parts.notice
-    return function()
-        local _, automaticProviderLabel = AutomaticCooldownProvider()
-        local cooldownAnchorEnabled = CooldownAnchorEnabled()
-        local cooldownAnchorLabel = automaticProviderLabel and (automaticProviderLabel .. " Anchor") or M.Tr("Follow Blizzard's Essential Cooldowns")
-        if cooldownAnchor._msuf2Label and cooldownAnchor._msuf2Label.SetText then
-            cooldownAnchor._msuf2Label:SetText(cooldownAnchorLabel)
-        end
-        parts.custom.Refresh()
-        if parts.anchorTo.SetValue then parts.anchorTo:SetValue(parts.value()) end
-        if parts.anchorPoint.SetValue then parts.anchorPoint:SetValue(parts.pointValue()) end
-        if not CooldownAnchorSupported() then
-            -- The stored preference is kept so the profile stays portable, but
-            -- there is nothing to anchor to here: hide the switch instead of
-            -- offering a control that cannot take effect.
-            W.SetControlShown(cooldownAnchor, false)
-            automaticNotice:SetMessage(M.Tr("This client has no Cooldown Manager. Unit Frames use their own anchor."), "info")
-            automaticNotice:Show()
-            SetSectionHeaderStatus(sec, nil)
-            return
-        end
-        W.SetControlShown(cooldownAnchor, true)
-        if automaticProviderLabel then
-            if cooldownAnchorEnabled then
-                automaticNotice:SetMessage(M.Format(
-                    "%s detected: Global anchor follows Essential Cooldown Manager. Toggle Cooldown in MSUF Edit Mode to turn it off.",
-                    automaticProviderLabel
-                ), "info")
-            else
-                automaticNotice:SetMessage(M.Format(
-                    "%s detected: Cooldown Manager anchoring is off. Toggle Cooldown in MSUF Edit Mode to turn it on.",
-                    automaticProviderLabel
-                ), "info")
-            end
-            automaticNotice:Show()
-            local accent = (T.colors and (cooldownAnchorEnabled and (T.colors.ok or T.colors.accent) or T.colors.muted))
-                or (cooldownAnchorEnabled and { 0.52, 0.76, 0.58, 1 } or { 0.55, 0.58, 0.66, 1 })
-            SetSectionHeaderStatus(sec, {
-                hint = automaticProviderLabel .. " Anchor " .. (cooldownAnchorEnabled and "ON" or "OFF"),
-                hintColor = accent,
-            })
-        else
-            automaticNotice:Hide()
-            SetSectionHeaderStatus(sec, nil)
-        end
-    end
-end
-local function BuildLayout(ctx, builder, unit)
-    local sec = Schema.Section(builder:CollapsibleSection("anchoring", "Anchor", UNIT_ANCHOR_SECTION_HEIGHT, false), unit)
-    local sectionW = (sec and sec._msuf2Width) or (ctx and ctx.width) or 720
-    local anchorLeftX = 20
-    local anchorGap = 24
-    local anchorInnerW = max(320, sectionW - 40)
-    local anchorColumnW = floor((anchorInnerW - anchorGap) * 0.5)
-    local anchorRightX = anchorLeftX + anchorColumnW + anchorGap
-    local anchorControlW = min(300, max(180, anchorColumnW - 16))
-    local customAnchorW = min(260, max(180, anchorColumnW - 128))
-    local AnchorValue, AnchorPointValue = UnitAnchor.ValueFor(unit), UnitAnchor.PointValueFor(unit)
-    local anchorRows = Schema.Build(ctx, sec, {
-        { "dropdown", "anchorToUnitframe", "GLOBAL", { "Anchor To", UnitAnchor.ValuesFor(unit), anchorControlW },
-            beforeBind = function(widget)
-                UnitSectionShared.PlaceDropdown(sec, widget, anchorLeftX, -38, anchorControlW)
-                W.AttachUnitEditFocus(widget, unit, "anchoring")
-            end,
-            get = AnchorValue,
+-- The rows of the Anchor section that save a value: the two dropdowns and the Cooldown Manager switch, without their card
+-- position and focus hooks. The page places them; the editor lists the same rows (Specs/MSUF_Menu2_Specs_Anchor.lua).
+function UnitAnchor.Rows(ctx, unit, width)
+    local _, provider = AutomaticCooldownProvider()
+    return {
+        anchorTo = { "dropdown", "anchorToUnitframe", "GLOBAL", { "Anchor To", UnitAnchor.ValuesFor(unit), width },
+            get = UnitAnchor.ValueFor(unit),
             customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
             companionWrites = { unit .. ".anchorFrameName" },
             set = function(v)
@@ -281,12 +207,8 @@ local function BuildLayout(ctx, builder, unit)
             -- Changing the anchor target also clears any custom anchor frame name (same unit root).
             meta = SettingMeta(ctx, "anchoring.anchor_to", unit, "anchorToUnitframe"), scope = unit,
         },
-        { "dropdown", "point", "CENTER", { "Anchor Point", UnitAnchor.points, anchorControlW },
-            beforeBind = function(widget)
-                UnitSectionShared.PlaceDropdown(sec, widget, anchorRightX, -38, anchorControlW)
-                W.AttachUnitEditFocus(widget, unit, "anchoring")
-            end,
-            get = AnchorPointValue,
+        point = { "dropdown", "point", "CENTER", { "Anchor Point", UnitAnchor.points, width },
+            get = UnitAnchor.PointValueFor(unit),
             customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
             companionWrites = { unit .. ".relativePoint" },
             set = function(v)
@@ -299,74 +221,27 @@ local function BuildLayout(ctx, builder, unit)
             -- The anchor point writes point and relativePoint together (same unit root).
             meta = SettingMeta(ctx, "anchoring.anchor_point", unit, "point"), scope = unit,
         },
-    }, ROW_OPTIONS)
-    local customAnchor = UnitSectionShared.CustomAnchorEditor(ctx, sec, {
-        x = anchorLeftX,
-        y = -112,
-        width = customAnchorW,
-        getValue = function() return UnitAnchor.CustomName(GetConf(unit)) end,
-        setValue = function(value) UnitAnchor.SetCustom(unit, value) end,
-        isCandidateAllowed = function(frame)
-            local factory = MSUF.UF and MSUF.UF.Factory
-            return not factory or type(factory.IsAnchorCandidateAllowed) ~= "function"
-                or factory.IsAnchorCandidateAllowed(frame, unit)
-        end,
-        clearValue = function()
-            UnitAnchor.SetCustom(unit, "")
-        end,
-        commitTitle = "Set Unit Anchor",
-        commitKey = function() return "unit:anchorCustom:" .. tostring(unit) end,
-        pickTitle = "Pick custom anchor",
-        pickKey = function() return "unit:anchorPick:" .. tostring(unit) end,
-        attachFocus = function(widget) W.AttachUnitEditFocus(widget, unit, "anchoring") end,
-        controlDomain = "unit",
-        controlPageKey = ctx and ctx.key,
-        controlPath = "anchoring.custom",
-        valueSettingKey = unit .. ".anchorFrameName",
-    })
-    customAnchor.clear:SetScript("OnClick", function()
-        local conf = GetConf(unit)
-        conf.anchorFrameName = nil
-        if UnitAnchor.CustomName(conf) ~= "" then conf.anchorToUnitframe = "GLOBAL" end
-        customAnchor.box:SetText("")
-        UnitAnchor.Apply(unit)
-    end)
-    RegisterControl(customAnchor.clear, ctx, "anchoring.custom.clear", "Clear", "button", "action", {
-        actionKey = "clear_unit_custom_anchor", actionFixedArgs = { unit = unit },
-    })
-    RegisterControl(customAnchor.pick, ctx, "anchoring.custom.pick", "Pick", "button", "action", {
-        actionKey = "start_unit_custom_anchor_picker", actionFixedArgs = { unit = unit },
-    })
-    local cooldownAnchor = Schema.Build(ctx, sec, {
-        { "switch", "anchorToCooldown", false, { "Follow Blizzard's Essential Cooldowns", anchorLeftX, -184, anchorInnerW },
+        cooldown = { "switch", "anchorToCooldown", false, { provider and (provider .. " Anchor") or "Follow Blizzard's Essential Cooldowns" },
             get = CooldownAnchorEnabled,
             customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.", set = function(enabled)
                 Core.SetCooldownEnabled(enabled, true)
                 M.RequestOrRefresh(ctx, "unit-anchoring-cooldown-manager")
             end,
             meta = SettingMeta(ctx, "anchoring.cooldown_manager", "general", "anchorToCooldown"), scope = unit,
-        }
-    }, ROW_OPTIONS).anchorToCooldown
-    local parts = { cooldown = cooldownAnchor, notice = UnitSectionShared.CreateSectionNotice(sec, -238), custom = customAnchor,
-        anchorTo = anchorRows.anchorToUnitframe, anchorPoint = anchorRows.point, value = AnchorValue, pointValue = AnchorPointValue }
-    M.TrackCollapsibleRefresh(ctx, sec, UnitAnchor.RefreshFor(sec, parts))
+        },
+    }
 end
-local function BuildInlineText(ctx, builder, unit)
-    if unit ~= "target" then return end
-    local sec = Schema.Section(builder:CollapsibleSection("inline_text", "Inline Text", 214, false), unit)
-    local sectionW = (sec and sec._msuf2Width) or (ctx and ctx.width) or 720
-    local rightX = math.max(260, floor(sectionW * 0.52))
-    local rightW = math.min(220, math.max(140, sectionW - rightX - 28))
-    local RefreshInlineControlState
-    Schema.Build(ctx, sec, {
-        { "text", "unit.note.2", nil, {
-            "Target of Target inline text is shown on the Target frame name line.", 14, -38, sectionW - 28, T.colors.muted } } })
-    sec._msuf2CursorY = -72
-    local inlineApplyFlags = { text = true, preview = true }
+UP.AnchorRows = UnitAnchor.Rows
+UP.CooldownAnchorSupported = CooldownAnchorSupported
+-- The Inline Text rows of the Target page, without their card position (the page places them). They save on the Target of
+-- Target record; `Refresh` repaints the page's gates after a write. The editor lists the same rows
+-- (Specs/MSUF_Menu2_Specs_Text.lua); the page also takes the colour mode's read and write for its colour shortcut.
+local function InlineTextRows(ctx, unit, rightW, Refresh)
+    local applyFlags = { text = true, preview = true }
     local function ApplyToTInline(reason, forceToT, skipRefresh)
-        RequestUnitRuntimeApply("target", reason, inlineApplyFlags)
-        RequestUnitRuntimeApply("targettarget", reason, inlineApplyFlags, forceToT == true)
-        if not skipRefresh and RefreshInlineControlState then RefreshInlineControlState() end
+        RequestUnitRuntimeApply("target", reason, applyFlags)
+        RequestUnitRuntimeApply("targettarget", reason, applyFlags, forceToT == true)
+        if not skipRefresh and Refresh then Refresh() end
     end
     local function ColorMode()
         return ToTInlineColorDropdownValue(GetConf("targettarget"))
@@ -375,43 +250,19 @@ local function BuildInlineText(ctx, builder, unit)
         GetConf("targettarget").totInlineColorMode = NormalizeToTInlineColorMode(value)
         ApplyToTInline("MSUF2_TOT_INLINE_COLOR", true)
     end
-    if W.AttachContextColorShortcut then
-        W.AttachContextColorShortcut(sec, {
-            title = "Inline Text Settings",
-            historyLabel = "Inline text color",
-            historySource = "menu:target-inline-text-color",
-            textSettings = {
-                scope = "target",
-                unit = "target",
-                kind = "inline",
-                colorReferences = { "text.inline_tot.current" },
-                colorTitle = "Inline Text Color",
-                colorModeValues = ToTInlineColorOptions,
-                getColorMode = ColorMode,
-                setColorMode = SetColorMode,
-                subtitle = "Font style follows Target Fonts; color mode follows Inline color.",
-            },
-        })
-    end
-    local controls = Schema.Build(ctx, sec, {
-        { "flowToggle", "showToTInTargetName", false, { "Show Target of Target text inline" },
+    return {
+        show = { "flowToggle", "showToTInTargetName", false, { "Show Target of Target text inline" },
             get = function() return GetConf("targettarget").showToTInTargetName == true end,
             write = { source = function() return GetConf("targettarget") end, boolean = true,
                 after = function() ApplyToTInline("MSUF2_TOT_INLINE") end }, --[[schema setter: UnitSections.12]]
             meta = SettingMeta(ctx, "inline_text.show_target_of_target", "targettarget", "showToTInTargetName"), scope = unit,
         },
-        { "dropdown", "totInlineColorMode", TOT_INLINE_COLOR_AUTO, { "Inline color", ToTInlineColorOptions, rightW },
-            beforeBind = function(widget)
-                W.MoveWidget(widget, sec, rightX, -72, rightW)
-            end,
+        color = { "dropdown", "totInlineColorMode", TOT_INLINE_COLOR_AUTO, { "Inline color", ToTInlineColorOptions, rightW },
             get = ColorMode,
             customSetReason = "Applies the inline-name color mode and refreshes its dependent target text.", set = SetColorMode,
             meta = SettingMeta(ctx, "inline_text.color", "targettarget", "totInlineColorMode"), scope = unit,
         },
-        { "dropdown", "totInlineSeparator", "|", { "Inline separator", TOT_INLINE_SEPARATOR_OPTIONS, 170 },
-            beforeBind = function(widget)
-                W.MoveWidget(widget, sec, 14, -124, 170)
-            end,
+        separator = { "dropdown", "totInlineSeparator", "|", { "Inline separator", TOT_INLINE_SEPARATOR_OPTIONS, 170 },
             get = function() return ToTInlineSeparatorDropdownValue(GetConf("targettarget")) end,
             customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
             companionWrites = { "targettarget.totInlineCustomSeparator" },
@@ -427,9 +278,8 @@ local function BuildInlineText(ctx, builder, unit)
             end,
             meta = SettingMeta(ctx, "inline_text.separator", "targettarget", "totInlineSeparator"), scope = unit,
         },
-        { "textinput", "totInlineCustomSeparator", "", { "Custom separator", rightW },
+        custom = { "textinput", "totInlineCustomSeparator", "", { "Custom separator", rightW },
             beforeBind = function(widget)
-                W.MoveWidget(widget, sec, rightX, -124, rightW)
                 if widget.SetMaxLetters then widget:SetMaxLetters(TOT_INLINE_CUSTOM_SEPARATOR_MAX) end
             end,
             get = function()
@@ -455,177 +305,30 @@ local function BuildInlineText(ctx, builder, unit)
             commitOnBlur = true,
             meta = SettingMeta(ctx, "inline_text.custom_separator", "targettarget", "totInlineCustomSeparator"), scope = unit,
         },
-    }, ROW_OPTIONS)
-    local color, customSep = controls.totInlineColorMode, controls.totInlineCustomSeparator
-    local totInlineBaseControls = { color, controls.totInlineSeparator }
-    RefreshInlineControlState = function()
-        local conf = GetConf("targettarget")
-        local enabled = GetConf("targettarget").showToTInTargetName == true
-        local isCustom = ToTInlineSeparatorDropdownValue(conf) == TOT_INLINE_CUSTOM_SEPARATOR
-        SetControlsEnabled(totInlineBaseControls, enabled)
-        SetControlEnabled(customSep, enabled and isCustom)
-        if color.SetValues then color:SetValues(ToTInlineColorOptions()) end
-        if color.SetValue then color:SetValue(ToTInlineColorDropdownValue(conf)) end
-    end
-    M.TrackRefresh(ctx, RefreshInlineControlState)
+    }, ColorMode, SetColorMode
 end
-local function BuildStatus(ctx, builder, unit)
-    local fn = M.BuildUnitStatusSection
-    if type(fn) ~= "function" then return end
-    if not UP.BuildSectionLazy then return fn(ctx, builder, unit) end
-    return UP.BuildSectionLazy(ctx, builder, unit, { id = "status_icons", title = "Status icons", height = 724, build = fn })
+-- The gates of the rows, for the page's refresh and the editor's specs: the colour and separator need the switch, the
+-- custom text also the Custom separator choice.
+local function InlineTextState()
+    local conf = GetConf("targettarget")
+    return conf.showToTInTargetName == true, ToTInlineSeparatorDropdownValue(conf) == TOT_INLINE_CUSTOM_SEPARATOR
 end
-local function BuildLoadConditions(ctx, builder, unit)
-    local sec = Schema.Section(builder:CollapsibleSection("load_conditions", "Visibility", 210, false), unit)
-    local function Row(key, label, x, y, width)
-        return { "toggle", key, false, { label, x, y, width },
-            meta = SettingMeta(ctx, "load_condition." .. tostring(key), unit, key),
-            scope = unit, domain = "loadCondition", companionWrites = { unit .. ".loadCondActive" },
-            get = function() return ReadBool(unit, key, false) end,
-            write = { source = function() return GetConf(unit) end, boolean = true, after = function()
-                    UpdateLoadActive(unit) M.RequestUnitDomains(unit, "MSUF2_LOAD_CONDITION", { preview = true })
-                end } --[[schema setter: UnitSections.15]] }
-    end
-    local rows = {}
-    local colW = math.floor(((ctx.width or 720) - 42) / 3)
-    for i, condition in ipairs(LOAD_CONDITIONS) do
-        rows[#rows + 1] = Row(condition.key, condition.label, 14 + ((i - 1) % 3) * colW,
-            -42 - math.floor((i - 1) / 3) * 30, colW - 34)
-    end
-    local label = "Show only below 100% health"
-    local injured = Row("loadCondShowWhenInjured", label, 14, -166, (ctx.width or 720) - 70)
-    injured.tip = { label,
-        "Show this frame only when its unit is below full health. At full health it is transparent, even in combat or with a target. Replaces the " ..
-            "Out of combat, No target, and Out of combat and no target rules; other hide conditions still apply. Edit Mode keeps the frame visible " ..
-            "for editing. The transparent frame can still receive mouse clicks.",
-        TIP_OPTS }
-    rows[#rows + 1] = injured
-    Schema.Build(ctx, sec, rows, ROW_OPTIONS)
-    M.TrackCollapsibleRefresh(ctx, sec, function() SetSectionHeaderStatus(sec, nil) end)
-end
-local BOSS_LAYOUT_TILE_VALUES = {
-    { value = "VERTICAL_DOWN", text = "Down", tooltip = "Vertical (top -> bottom)", dx = 0, dy = -1, arrow = "v" },
-    { value = "VERTICAL_UP", text = "Up", tooltip = "Vertical (bottom -> top)", dx = 0, dy = 1, arrow = "^" },
-    { value = "HORIZONTAL_RIGHT", text = "Right", tooltip = "Horizontal (left -> right)", dx = 1, dy = 0, arrow = ">" },
-    { value = "HORIZONTAL_LEFT", text = "Left", tooltip = "Horizontal (right -> left)", dx = -1, dy = 0, arrow = "<" },
-}
-local function BuildBossLayoutTiles(parent, x, y, tileW, tileH, gap, titleText)
-    if not parent then return nil end
-    tileW, tileH, gap = tileW or 64, tileH or 70, gap or 8
-    local control = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
-    control:SetPoint("TOPLEFT", parent, "TOPLEFT", x or 16, y or -44)
-    control:SetSize((tileW * #BOSS_LAYOUT_TILE_VALUES) + (gap * (#BOSS_LAYOUT_TILE_VALUES - 1)), tileH + 20)
-    control._msuf2ControlKind = "segment"
-    control.values = BOSS_LAYOUT_OPTIONS
-    control.buttons = {}
-
-    local title = T.Font(control, "GameFontNormalSmall", titleText or "Boss frame layout", T.colors.accent)
-    title:SetPoint("TOPLEFT", control, "TOPLEFT", 0, 0)
-    control._msuf2Title = title
-    -- The title is the picker's name, on screen and in search.
-    control._msuf2SearchText = titleText or "Boss frame layout"
-
-    local SetTileVisual = W.SetTileVisual
-
-    local function DrawMiniBossPreview(btn, info)
-        if not (btn and info) then return end
-        btn._frames = btn._frames or {}
-        local count = 5
-        local pad = 6
-        local labelH = 13
-        local innerW = tileW - (pad * 2)
-        local innerH = tileH - pad - labelH
-        local frameGap = 2
-        local vertical = info.dy ~= 0
-        local reversed = info.dy == 1 or info.dx == -1
-        local frameW, frameH
-        if vertical then
-            frameW = math.max(18, math.floor(innerW * 0.82))
-            frameH = math.max(4, math.floor((innerH - ((count - 1) * frameGap)) / count))
-        else
-            frameW = math.max(6, math.floor((innerW - ((count - 1) * frameGap)) / count))
-            frameH = math.max(14, math.floor(innerH * 0.56))
-        end
-        local totalW = vertical and frameW or ((count * frameW) + ((count - 1) * frameGap))
-        local totalH = vertical and ((count * frameH) + ((count - 1) * frameGap)) or frameH
-        local originX = pad + math.floor((innerW - totalW) * 0.5 + 0.5)
-        local originY = -pad - math.floor((innerH - totalH) * 0.5 + 0.5)
-        for i = 1, count do
-            local tex = btn._frames[i]
-            if not tex then
-                tex = PixelLayoutRegion(btn:CreateTexture(nil, "ARTWORK"))
-                btn._frames[i] = tex
-            end
-            local visualIndex = reversed and (count - i) or (i - 1)
-            local px, py = originX, originY
-            if vertical then py = originY - (visualIndex * (frameH + frameGap))
-            else px = originX + (visualIndex * (frameW + frameGap)) end
-            tex:ClearAllPoints()
-            tex:SetPoint("TOPLEFT", btn, "TOPLEFT", px, py)
-            tex:SetSize(frameW, frameH)
-            if i == 1 then
-                tex:SetColorTexture(0.120, 0.950, 0.620, 0.98)
-            elseif i <= 3 then
-                tex:SetColorTexture(0.220, 0.580, 0.940, 0.76)
-            else
-                tex:SetColorTexture(0.160, 0.360, 0.640, 0.42)
-            end
-            tex:Show()
-        end
-        W.EnsureTileFirstBadge(btn)
-        local firstVisualIndex = reversed and (count - 1) or 0
-        btn._firstText:ClearAllPoints()
-        btn._firstText:SetPoint("CENTER", btn, "TOPLEFT",
-            originX + ((vertical and 0 or firstVisualIndex) * (frameW + frameGap)) + (frameW * 0.5),
-            originY - ((vertical and firstVisualIndex or 0) * (frameH + frameGap)) - (frameH * 0.5))
-        btn._firstText:Show()
-
-        W.PaintTileDirectionArrow(btn, info, labelH)
-    end
-
-    function control:SetValue(value)
-        local current = NormalizeBossLayoutMode(value)
-        self._msuf2Value = current
-        for i = 1, #BOSS_LAYOUT_TILE_VALUES do
-            local btn = self.buttons[i]
-            local info = BOSS_LAYOUT_TILE_VALUES[i]
-            if btn then
-                DrawMiniBossPreview(btn, info)
-                SetTileVisual(btn, current == info.value, btn.IsMouseOver and btn:IsMouseOver())
-            end
-        end
-    end
-
-    for i = 1, #BOSS_LAYOUT_TILE_VALUES do
-        local info = BOSS_LAYOUT_TILE_VALUES[i]
-        local btn = UnitSectionShared.TileButton(control, tileW, tileH, (i - 1) * (tileW + gap), -20, info.text or "")
-        btn._msuf2Value = info.value
-        btn:SetScript("OnEnter", function(self) SetTileVisual(self, control._msuf2Value == info.value, true) end)
-        btn:SetScript("OnLeave", function(self) SetTileVisual(self, control._msuf2Value == info.value, false) end)
-        M.AddTooltip(btn, function() return M.Format("Boss frame layout: %s", M.Tr(info.tooltip or info.text or "")) end,
-            "Click to set how boss frames are arranged.", { hook = true, titleAsLine = true, bodyColor = { 0.72, 0.76, 0.86 } })
-        control.buttons[i] = btn
-    end
-    control:SetValue("VERTICAL_DOWN")
-    return control
-end
+UP.InlineTextRows, UP.InlineTextState = InlineTextRows, InlineTextState
 -- Boss and Arena stack their frames with the same model: a spacing slider and a layout tile picker.
-local function BuildStackedLayout(ctx, builder, unit, def)
-    local sec = Schema.Section(builder:CollapsibleSection(def.id, def.title, def.height, false), unit)
-    local sectionW = (sec and sec._msuf2Width) or (ctx and ctx.width) or 720
-    local leftX = 14
-    local rightX = math.max(350, floor(sectionW * 0.50) + 8)
-    local sliderW = math.min(300, math.max(220, rightX - leftX - 68))
-    Schema.Build(ctx, sec, {
-        { "slider", "spacing", def.spacingDefault, { def.spacingLabel, -400, 0, 1, 300 },
-            { leftX, -42, sliderW, "CENTER" },
-            meta = SettingMeta(ctx, def.id .. ".spacing", unit, "spacing"),
-            scope = unit, unit = unit, domain = "layout", reason = def.spacingReason, roundStep = true },
-    }, ROW_OPTIONS)
-    local layout = BuildBossLayoutTiles(sec, rightX, -42, 60, 70, 8, def.tilesTitle)
+local STACKED_LAYOUTS = {
+    boss = { id = "boss_layout", title = "Boss Layout", height = 150,
+        spacingLabel = "Boss spacing", spacingDefault = -36, spacingReason = "MSUF2_BOSS_SPACING",
+        modeReason = "MSUF2_BOSS_LAYOUT_MODE", legacyInvert = true },
+    arena = { id = "arena_layout", title = "Arena Layout", height = 160,
+        spacingLabel = "Arena spacing", spacingDefault = -96, spacingReason = "MSUF2_ARENA_SPACING",
+        modeReason = "MSUF2_ARENA_LAYOUT_MODE", tilesTitle = "Arena frame layout" },
+}
+-- What the tile picker of a stacked layout binds: its id, read and write. The editor lists the same setting as a plain
+-- segment (Specs/MSUF_Menu2_Specs_Health.lua) from this declaration.
+local function StackedLayoutModeSpec(ctx, unit, def)
     local meta = SettingMeta(ctx, def.id .. ".mode", unit, "bossLayoutMode")
-    Schema.Bind(ctx, layout, {
-        id = meta.controlId, kind = "segment", labelKey = layout._msuf2SearchText, meta = meta, scope = unit,
+    return {
+        id = meta.controlId, kind = "segment", labelKey = def.tilesTitle or "Boss frame layout", meta = meta, scope = unit,
         applyDomain = "layout",
         get = function()
             local conf = GetConf(unit)
@@ -639,22 +342,20 @@ local function BuildStackedLayout(ctx, builder, unit, def)
             if def.legacyInvert then conf.invertBossOrder = nil end
             M.RequestUnitDomains(unit, def.modeReason, { preview = true })
         end,
-    })
+    }
 end
-local function BuildBossLayout(ctx, builder, unit)
-    if unit ~= "boss" then return end
-    BuildStackedLayout(ctx, builder, unit, { id = "boss_layout", title = "Boss Layout", height = 150,
-        spacingLabel = "Boss spacing", spacingDefault = -36, spacingReason = "MSUF2_BOSS_SPACING",
-        modeReason = "MSUF2_BOSS_LAYOUT_MODE", legacyInvert = true })
+-- The spacing slider of a stacked layout; the editor lists the same row (Specs/MSUF_Menu2_Specs_Health.lua) with no card position.
+local function StackedSpacingRow(ctx, unit, def, width, place)
+    return { "slider", "spacing", def.spacingDefault, { def.spacingLabel, -400, 0, 1, width }, place,
+        meta = SettingMeta(ctx, def.id .. ".spacing", unit, "spacing"),
+        scope = unit, unit = unit, domain = "layout", reason = def.spacingReason, roundStep = true }
 end
-local function BuildBossTargetHighlight(ctx, builder, unit)
-    if unit ~= "boss" then return end
-    local sec = Schema.Section(builder:CollapsibleSection("boss_target_highlight", "Boss target highlight", 450, false), unit)
-    if W.AttachContextColorReferences then
-        W.AttachContextColorReferences(sec, { "highlight.boss_target" }, {
-            title = "Boss Target Highlight Color", historySource = "menu:unit-boss-target-highlight-color",
-        })
-    end
+UP.StackedLayouts, UP.StackedLayoutModeSpec, UP.BossLayoutOptions = STACKED_LAYOUTS, StackedLayoutModeSpec, BOSS_LAYOUT_OPTIONS
+UP.StackedSpacingRow = StackedSpacingRow
+-- The Boss target highlight rows: the style dropdown first, then the marker rows, and the multiple-only switch as the
+-- second return. `sec` places the dropdowns on the page's section; the editor spec
+-- (Specs/MSUF_Menu2_Specs_Health.lua) passes none.
+local function BossTargetHighlightRows(ctx, unit, sec)
     local function Apply()
         M.RequestUnitDomains("boss", "MSUF2_BOSS_TARGET_HIGHLIGHT", { preview = true })
     end
@@ -670,7 +371,7 @@ local function BuildBossTargetHighlight(ctx, builder, unit)
         native[#native + 1] = 270
         return { kind, key, default, native,
             kind == "slider" and { x, y, 270, "CENTER" } or nil,
-            beforeBind = kind == "dropdown" and function(widget) UnitSectionShared.PlaceDropdown(sec, widget, x, y, 270) end or nil,
+            beforeBind = kind == "dropdown" and sec and function(widget) UnitSectionShared.PlaceDropdown(sec, widget, x, y, 270) end or nil,
             meta = SettingMeta(ctx, "boss_target_highlight." .. key, unit, key), scope = unit,
             domain = "bossHighlight", roundStep = kind == "slider",
             get = function() return kind == "slider" and ReadNumber(unit, key, default) or GetConf(unit)[key] or default end,
@@ -686,7 +387,7 @@ local function BuildBossTargetHighlight(ctx, builder, unit)
     }
     local styleMeta = SettingMeta(ctx, "boss_target_highlight.style", "general", "bossTargetHighlightStyle")
     table.insert(rows, 1, { "dropdown", "bossTargetHighlightStyle", nil, { "Highlight style", styles, 270 },
-        beforeBind = function(widget) UnitSectionShared.PlaceDropdown(sec, widget, 14, -42, 270) end,
+        beforeBind = sec and function(widget) UnitSectionShared.PlaceDropdown(sec, widget, 14, -42, 270) end or nil,
         meta = styleMeta, scope = unit, domain = "bossHighlight",
         get = function()
             local g = GetGeneral()
@@ -706,30 +407,16 @@ local function BuildBossTargetHighlight(ctx, builder, unit)
             if v ~= "OFF" then g.bossTargetHighlightStyle = v end
             Apply()
         end })
-    Schema.Build(ctx, sec, rows, ROW_OPTIONS)
-    Schema.Build(ctx, sec, {
-        { "text", "unit.note.3", nil, {
-            "Both sides mirror the X offset. Y moves both markers together. Drag the left marker to adjust the pair.", 350, -264, 280, T.colors.muted } },
-        { "text", "unit.note.4", nil, {
-            "Drag the marker in either boss preview to position it. Boss 1 shows the selected target.", 14, -340, 630, T.colors.muted } },
-            { "toggle", "bossTargetMultipleOnly", false, { "Only highlight with multiple boss frames", 14, -390, 500 },
-            meta = SettingMeta(ctx, "boss_target_highlight.multiple_only", unit, "bossTargetMultipleOnly"),
-            scope = unit, domain = "bossHighlight",
-            get = function() return GetConf(unit).bossTargetMultipleOnly == true end,
-            write = { source = function() return GetConf(unit) end, strictBoolean = true, after = Apply }, --[[schema setter: UnitSections.19]]
-            tip = { "Only highlight with multiple boss frames",
-                "Requires at least two existing boss units, not two bosses taking damage. Updates during combat. Previews remain visible." } },
-    }, ROW_OPTIONS)
+    local multipleOnly = { "toggle", "bossTargetMultipleOnly", false, { "Only highlight with multiple boss frames", 14, -390, 500 },
+        meta = SettingMeta(ctx, "boss_target_highlight.multiple_only", unit, "bossTargetMultipleOnly"),
+        scope = unit, domain = "bossHighlight",
+        get = function() return GetConf(unit).bossTargetMultipleOnly == true end,
+        write = { source = function() return GetConf(unit) end, strictBoolean = true, after = Apply }, --[[schema setter: UnitSections.19]]
+        tip = { "Only highlight with multiple boss frames",
+            "Requires at least two existing boss units, not two bosses taking damage. Updates during combat. Previews remain visible." } }
+    return rows, multipleOnly
 end
---- Arena reuses the boss stacked-container model and its exact key names
---- (spacing/bossLayoutMode), so the same tile control edits the arena scope.
-local function BuildArenaLayout(ctx, builder, unit)
-    if unit ~= "arena" then return end
-    BuildStackedLayout(ctx, builder, unit, { id = "arena_layout", title = "Arena Layout", height = 160,
-        spacingLabel = "Arena spacing", spacingDefault = -96, spacingReason = "MSUF2_ARENA_SPACING",
-        modeReason = "MSUF2_ARENA_LAYOUT_MODE", tilesTitle = "Arena frame layout" })
-end
+UP.BossHighlightRows = BossTargetHighlightRows
 
-return BuildLayout, BuildInlineText, BuildStatus, BuildLoadConditions, BuildBossLayout, BuildBossTargetHighlight, BuildArenaLayout,
-    NormalizeHealthColorMode, GlobalHealthColorMode, HealthColorModeOptions
+return NormalizeHealthColorMode, GlobalHealthColorMode, HealthColorModeOptions
 end

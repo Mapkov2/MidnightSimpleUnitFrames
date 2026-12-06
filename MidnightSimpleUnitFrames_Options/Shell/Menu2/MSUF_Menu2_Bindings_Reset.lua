@@ -358,9 +358,6 @@ local AURA_APPEARANCE_LABELS = {
     targetDots = "Dots on Target Appearance",
     externals = "External Defensives",
 }
-local function BlizzardVisibilityIsShared()
-    return not M.AurasPage or not M.AurasPage.BlizzardVisibilityType()
-end
 local function ResolvePageResetInfo(pageKey)
     local base = PAGE_RESET_INFO[pageKey or ""]
     if not base or base.kind ~= "auraAppearance" then return base end
@@ -368,7 +365,7 @@ local function ResolvePageResetInfo(pageKey)
     for key, value in pairs(base) do info[key] = value end
     info.appearanceKind = ActiveAuraAppearanceKind(info)
     info.label = AURA_APPEARANCE_LABELS[info.appearanceKind] or info.label
-    local blizzardAuraScope = (info.appearanceKind == "buff" or info.appearanceKind == "debuff") and BlizzardVisibilityIsShared()
+    local blizzardAuraScope = info.appearanceKind == "buff" or info.appearanceKind == "debuff"
     local summary = blizzardAuraScope
         and "only the global %s icon shape, border and shadow settings, plus the shared Blizzard Buff/Debuff visibility settings; other Aura " ..
             "types and all Unit/Group lane settings stay unchanged"
@@ -396,7 +393,7 @@ local function ResetAuraAppearancePage(db, defaults, info)
         or (kind == "playerDefensives" and "FOLLOW_PORTRAIT" or "RECTANGLE")
     dst.appearanceIconStyles[kind] = DeepCopy(srcStyles[kind]) or {}
     if kind == "buff" then dst.showWeaponEnchants = src.showWeaponEnchants == true end
-    if (kind == "buff" or kind == "debuff") and BlizzardVisibilityIsShared() then
+    if kind == "buff" or kind == "debuff" then
         dst.hideBlizzardAuraFrames = nil
         dst.hideBlizzardBuffFrame = src.hideBlizzardBuffFrame == true
         dst.hideBlizzardDebuffFrame = src.hideBlizzardDebuffFrame == true
@@ -719,11 +716,6 @@ end
 -- MSUF_Menu2_PageResetProviders.lua. A key without one keeps the code below.
 local PageResetProviders = {}
 M.PageResetProviders = PageResetProviders
-local function PageResetProvider(pageKey)
-    local aura = M.AurasPage
-    return (aura and aura.AppearanceResetProvider(pageKey))
-        or (M.BarsScopeResetProvider and M.BarsScopeResetProvider(pageKey)) or PageResetProviders[pageKey]
-end
 -- Called by an optional Aura menu provider inside the host's reset/history boundary.
 function M.ResetBlizzardAuraVisibility()
     local shared = MSUF.Defaults.Get("auras3", "shared")
@@ -733,12 +725,12 @@ function M.ResetBlizzardAuraVisibility()
     return true
 end
 function M.PageHasReset(pageKey)
-    local provider = PageResetProvider(pageKey)
+    local provider = PageResetProviders[pageKey]
     if provider then return provider.canReset(pageKey) == true end
     return PAGE_RESET_INFO[pageKey or ""] ~= nil
 end
 function M.BuildPageResetWarning(pageKey)
-    local provider = PageResetProvider(pageKey)
+    local provider = PageResetProviders[pageKey]
     local providerWarning = provider and M.ProviderPageResetWarning(pageKey, provider, PAGE_RESET_INFO[pageKey] ~= nil)
     if providerWarning ~= nil then return providerWarning end
     local info = ResolvePageResetInfo(pageKey)
@@ -762,7 +754,7 @@ function M.BuildPageResetWarning(pageKey)
     )
 end
 function M.ResetPageToDefaults(pageKey)
-    local provider = PageResetProvider(pageKey)
+    local provider = PageResetProviders[pageKey]
     if provider then return M.ResetProviderPage(pageKey, provider) end
     if M.BlockCombatAction() then return false end
     local info = ResolvePageResetInfo(pageKey)
@@ -776,7 +768,7 @@ function M.ResetPageToDefaults(pageKey)
     end)
 end
 function M.ShowPageResetConfirm(pageKey)
-    local provider = PageResetProvider(pageKey)
+    local provider = PageResetProviders[pageKey]
     if provider then return M.ShowProviderPageResetConfirm(pageKey, provider) end
     if M.BlockCombatAction() then return false end
     if not M.PageHasReset(pageKey) then return false end

@@ -242,14 +242,19 @@ local function PlayerClassColorPreview()
     local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[classToken]
     return RGB((color and color.r) or 0.78, (color and color.g) or 0.61, (color and color.b) or 0.43)
 end
+-- A restricted unit answers a secret value: read it as unknown.
+local function PlainUnitValue(value)
+    if MSUF.Util.IsSecret(value) then return nil end
+    return value
+end
 local function NPCReactionColorPreview()
     local kind = "enemy"
     if type(UnitExists) == "function" and UnitExists("target")
-        and not (type(UnitIsPlayer) == "function" and UnitIsPlayer("target")) then
-        if type(UnitIsDeadOrGhost) == "function" and UnitIsDeadOrGhost("target") then
+        and not (type(UnitIsPlayer) == "function" and PlainUnitValue(UnitIsPlayer("target"))) then
+        if type(UnitIsDeadOrGhost) == "function" and PlainUnitValue(UnitIsDeadOrGhost("target")) then
             kind = "dead"
         elseif type(UnitReaction) == "function" then
-            local reaction = UnitReaction("player", "target")
+            local reaction = PlainUnitValue(UnitReaction("player", "target"))
             if reaction and reaction >= 5 then
                 kind = "friendly"
             elseif reaction == 4 then
@@ -478,6 +483,28 @@ local function SetFontRenderingMode(value)
     end
     ApplyFonts("MSUF2_FONT_RENDERING")
 end
+-- What a group scope shows for its names: its own fields while it has custom font settings, else Shared's. The Fonts page
+-- and the editor rows (Specs/MSUF_Menu2_Specs_Text.lua) read them here; the length starts at MIN.
+local GroupName = { MIN = 1 }
+function GroupName.Enabled()
+    if GFNameUsesLocalScope() then return GFNameScopeGet("nameShortenEnabled",
+        (tonumber(GFNameScopeGet("nameMaxChars", 0)) or 0) > 0) and true or false end
+    return SharedNameShorteningEnabled()
+end
+function GroupName.Side()
+    if GFNameUsesLocalScope() then return GFNameScopeGet("nameClipSide", "RIGHT") end
+    return SharedNameShorteningSide()
+end
+function GroupName.Chars()
+    if GFNameUsesLocalScope() then return tonumber(GFNameScopeGet("nameMaxChars", 6)) or 6 end
+    return SharedNameShorteningMax()
+end
+function GroupName.NoEllipsis()
+    if GFNameUsesLocalScope() then return GFNameScopeGet("nameNoEllipsis", false) and true or false end
+    return SharedNameShorteningNoEllipsis()
+end
+function GroupName.Format(v) return tostring(floor((tonumber(v) or 6) + 0.5)) end
+
 --- Name Shortening: the group-frame scope edits its own name fields (or
 --- follows Shared), every other scope edits the unit name keys of its
 --- font scope. Split from BuildFonts, which hands in its row builder.
@@ -489,12 +516,8 @@ local function BuildGroupNameShortening(ctx, b, BuildNameShorteningControls, fon
     local function RefreshGFNameShorteningUI()
         if M.RequestRefresh then M.RequestRefresh(ctx, "fonts-gf-name-shortening") elseif M.Refresh then M.Refresh(ctx) end
     end
-    local controls = BuildNameShorteningControls(names, "Shorten group names", 1, -194,
-        function()
-            if GFNameUsesLocalScope() then return GFNameScopeGet("nameShortenEnabled",
-                (tonumber(GFNameScopeGet("nameMaxChars", 0)) or 0) > 0) and true or false end
-            return SharedNameShorteningEnabled()
-        end,
+    local controls = BuildNameShorteningControls(names, "Shorten group names", GroupName.MIN, -194,
+        GroupName.Enabled,
         function(v)
             if not GFNameUsesLocalScope() then return end
             GFNameScopeSet("nameShortenEnabled", v and true or false)
@@ -502,20 +525,14 @@ local function BuildGroupNameShortening(ctx, b, BuildNameShorteningControls, fon
             ApplyFonts("MSUF2_GF_NAME_SHORTEN")
             RefreshGFNameShorteningUI()
         end,
-        function()
-            if GFNameUsesLocalScope() then return GFNameScopeGet("nameClipSide", "RIGHT") end
-            return SharedNameShorteningSide()
-        end,
+        GroupName.Side,
         function(v)
             if not GFNameUsesLocalScope() then return end
             GFNameScopeSet("nameClipSide", v or "RIGHT")
             ApplyFonts("MSUF2_GF_NAME_SHORTEN_SIDE")
             RefreshGFNameShorteningUI()
         end,
-        function()
-            if GFNameUsesLocalScope() then return tonumber(GFNameScopeGet("nameMaxChars", 6)) or 6 end
-            return SharedNameShorteningMax()
-        end,
+        GroupName.Chars,
         function(v)
             if not GFNameUsesLocalScope() then return end
             v = floor((tonumber(v) or 6) + 0.5)
@@ -523,26 +540,19 @@ local function BuildGroupNameShortening(ctx, b, BuildNameShorteningControls, fon
             ApplyFonts("MSUF2_GF_NAME_MAX")
             RefreshGFNameShorteningUI()
         end,
-        function()
-            if GFNameUsesLocalScope() then return GFNameScopeGet("nameNoEllipsis", false) and true or false end
-            return SharedNameShorteningNoEllipsis()
-        end,
+        GroupName.NoEllipsis,
         function(v)
             if not GFNameUsesLocalScope() then return end
             GFNameScopeSet("nameNoEllipsis", v and true or false)
             ApplyFonts("MSUF2_GF_NAME_ELLIPSIS")
             RefreshGFNameShorteningUI()
         end,
-        function(v) return tostring(floor((tonumber(v) or 6) + 0.5)) end)
+        GroupName.Format)
     shorten, side, chars, noEllipsis = controls.shorten, controls.side, controls.chars, controls.noEllipsis
     local scopeNotice, gfNameShorteningControls = controls.scopeNotice, { side, chars, noEllipsis }
     if fontScopeReason and W.SetControlsDisabledReason then
         local function LimitReason()
-            local enabled = SharedNameShorteningEnabled()
-            if GFNameUsesLocalScope() then
-                enabled = GFNameScopeGet("nameShortenEnabled", (tonumber(GFNameScopeGet("nameMaxChars", 0)) or 0) > 0)
-            end
-            return not NameFormatHasLimit(enabled) and NameFormatLimitReason() or nil
+            return not NameFormatHasLimit(GroupName.Enabled()) and NameFormatLimitReason() or nil
         end
         W.SetControlDisabledReason(shorten, fontScopeReason)
         W.SetControlsDisabledReason(gfNameShorteningControls, function(control)
@@ -715,6 +725,24 @@ local function FontScopeValues()
     end
     return scopeValues
 end
+-- The Own look switch of a scope: the Fonts page's toggle and the editor's row (Specs/MSUF_Menu2_Specs_Text.lua) both set it
+-- here. A group scope also seeds its name shortening from the shared one when it turns on.
+local function SetFontOverride(key, value)
+    if key == "shared" then return end
+    ScopeSetOverride(key, "fontOverride", value)
+    if value and IsGFScope(key) then SeedGFNameShorteningFromShared() end
+    ApplyFonts("MSUF2_FONT_OVERRIDE")
+end
+-- Reset: every unit and group scope follows Shared again. The Fonts page's Reset button and the editor's row
+-- (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) both run it; `ctx` is the one to repaint, `scopeValues` the scopes to reset.
+local function ResetFontOverrides(ctx, scopeValues)
+    for i = 1, #scopeValues do
+        local key = scopeValues[i].value
+        if key ~= "shared" then ScopeSetOverride(key, "fontOverride", false) end
+    end
+    ApplyFonts("MSUF2_FONT_RESET_OVERRIDES")
+    M.RequestRefresh(ctx, "fonts-reset-overrides")
+end
 local function BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
     local function RefreshFontsPage(reason)
         M.RequestRefresh(ctx, reason)
@@ -736,24 +764,12 @@ local function BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
             return key ~= "shared" and ScopeHasOverride(key, "fontOverride")
         end,
         setOverride = function(v)
-            local key = CurrentFontScope()
-            if key ~= "shared" then
-                ScopeSetOverride(key, "fontOverride", v)
-                if v and IsGFScope(key) then SeedGFNameShorteningFromShared() end
-                ApplyFonts("MSUF2_FONT_OVERRIDE")
-            end
+            SetFontOverride(CurrentFontScope(), v)
             RefreshFontsPage("fonts-scope-override")
         end,
         activeLabels = ActiveFontOverrideLabels,
         heightPad = 34,
-        reset = function()
-            for i = 1, #scopeValues do
-                local key = scopeValues[i].value
-                if key ~= "shared" then ScopeSetOverride(key, "fontOverride", false) end
-            end
-            ApplyFonts("MSUF2_FONT_RESET_OVERRIDES")
-            RefreshFontsPage("fonts-reset-overrides")
-        end,
+        reset = function() ResetFontOverrides(ctx, scopeValues) end,
         hint = "Shared baseline plus per-unit and group-frame font overrides.",
         updateHint = function(hint, current, active, shared)
             if shared then
@@ -1246,28 +1262,6 @@ local function BuildFonts(ctx)
     local function Names()
         BuildFontsNameShortening(ctx, b, BuildNameShorteningControls, fontScopeReason, ActiveFontOverrideLabels)
     end
-    if ctx.entry.editorSource then
-        local sections = {}
-        ctx.entry.editorSections = sections
-        function ctx.entry.editorScopePanel()
-            BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
-            ctx.entry.editorScopePanel = nil
-        end
-        function sections.fonts_global_font()
-            BuildGlobalFont(ctx, b)
-            sections.fonts_global_font = nil
-        end
-        function sections.fonts_text_style()
-            BuildFontStyle(ctx, b, M.Noop, M.Noop, fontScopeReason)
-            sections.fonts_text_style, sections.fonts_name_power_colors = nil, nil
-        end
-        sections.fonts_name_power_colors = sections.fonts_text_style
-        function sections.fonts_name_shortening()
-            Names()
-            sections.fonts_name_shortening = nil
-        end
-        return
-    end
     b:GlobalStyleHeader("Global Font", "Shared font, text style, name and power colors.", 72)
     BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
     local refreshFont, refreshShadow = BuildGlobalFont(ctx, b)
@@ -1275,5 +1269,20 @@ local function BuildFonts(ctx)
     Names()
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
+-- The rows the unit editor builds from its own specs (Specs/MSUF_Menu2_Specs_Text.lua) use these locals; nothing else.
+M.GlobalFontsParts = {
+    Meta = Meta, Core = Core, CurrentFontScopeCanEdit = CurrentFontScopeCanEdit, NameplateFontEditable = NameplateFontEditable,
+    NormalizeBaselineOffset = NormalizeBaselineOffset, NormalizeTextAlpha = NormalizeTextAlpha,
+    NormalizeShadowOpacity = NormalizeShadowOpacity, NormalizeShadowDistance = NormalizeShadowDistance,
+    SetFontAndApply = SetFontAndApply, SetShadowAndApply = SetShadowAndApply,
+    SetShadowValueWithoutApply = SetShadowValueWithoutApply, ShadowMetrics = ShadowMetrics,
+    FontRenderingMode = FontRenderingMode, SetFontRenderingMode = SetFontRenderingMode,
+    NameFormatEditor = NameFormatEditor, NameFormatHasLimit = NameFormatHasLimit, NameFormatLimitReason = NameFormatLimitReason,
+    GroupName = GroupName, CharacterNameParts = CharacterNameParts,
+    ApplyNameShortening = ApplyNameShortening,
+    NameColorValues = NameColorValues, NPCColorValues = NPCColorValues, HealthColorValues = HealthColorValues,
+    PowerColorValues = PowerColorValues, SHADOW_OPACITY_APPLY_DELAY = SHADOW_OPACITY_APPLY_DELAY,
+    FontScopeValues = FontScopeValues, ResetFontOverrides = ResetFontOverrides, SetFontOverride = SetFontOverride,
+}
 M.RegisterPage("opt_fonts", { title = "MSUF Fonts", build = BuildFonts, version = 6, variantKey = CurrentFontScope,
     viewStateKeys = { ["general._fontScopeKey"] = true } })

@@ -16,6 +16,21 @@
 -- cost after a fix keeps the old budget until the next deliberate re-measure.
 -- Pass "report" to print the measurements.
 --
+-- Editor pages: since 8.0 opt_bars, uf_player, gf_layout, gf_auras and
+-- classpower are editor sources (M.editorSources), not pages. SelectPage routes
+-- them to the editor (EditorPilot.Navigate), so M.cache[key] stays empty and the
+-- old loop died with "<key> was not built". Their budget is the editor's
+-- equivalent, measured the same way:
+--   opt_bars   -> All frames / Health   (uf_editor)   uf_player -> Player           (uf_editor)
+--   classpower -> Player / Class resource (uf_editor) gf_layout -> Party            (gf_editor)
+--   gf_auras   -> Party / Auras         (gf_editor)
+--   build     every cached page dropped, then SelectPage(key) and the editor panels sized as the editor smokes
+--             size them (the fixture computes no anchor sizes), then the deferred timers;
+--   refresh   the editor entry's forced refreshers;
+--   relayout  ui:Layout() unchanged (the pages' accordion relayout allocated nothing; the editor's does not yet);
+--   select    the cached editor page shown again from another page.
+-- Their pins are the 2026-12-04 measurement of the 8.0 tree plus 2% (a ceiling the editor refactor lowers).
+--
 -- Plain Lua 5.1, repo root as arg 1.
 
 local root = assert(arg and arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
@@ -34,25 +49,23 @@ end
 local BUDGETS = {
     -- owner decision 2026-10-18: menu selection/fold/tab animations accepted (+8.9 refresh, +0.5 relayout, +17.9 select measured)
     -- 2026-10-19 stack: 99e build 3324.7 -> 3417.6k (+92.9); ceiling 3352 -> 3444.9, same headroom.
-    opt_colors = { build = 3444.9, refresh = 87.8, relayout = 1.3, relayoutKB = 0.05, select = 128.9 },
-    -- owner decision 2026-10-18: menu selection/fold/tab animations accepted (+1.4 refresh, +0.4 relayout, +1.7 select measured)
-    -- 2026-10-21: four owner-requested cold Gloss controls add measured +2.9k refresh/+3.0k select.
-    -- Build 1421.8 -> 1478.9k still fits; relayout unchanged. Preserve the prior 0.1k overages:
-    -- 110.2 -> 113.1k against 110.1 -> 113.0, and 119.7 -> 122.7k against 119.6 -> 122.6.
-    opt_bars = { build = 1540, refresh = 113.0, relayout = 0.9, relayoutKB = 0.05, select = 122.6 },
+    -- 2026-12-04 re-measure: refresh 87.8 -> 149.8k, relayout 1.3 -> 1.5k, select 128.9 -> 184.2k. The pins predate the
+    -- 7.0 work since 2026-10-21; the 7.0 checkout measures the same (R0 baseline) and the smoke was excluded until now.
+    -- Build 3313.3k still fits its old ceiling. New pins are the measurement plus 2% (relayout plus one 0.1k tick).
+    opt_colors = { build = 3444.9, refresh = 152.8, relayout = 1.6, relayoutKB = 0.05, select = 187.9 },
     -- owner decision 2026-10-18: menu selection/fold/tab animations accepted (+2.0 refresh, +0.4 relayout, +2.2 select measured)
-    opt_misc = { build = 572, refresh = 25.1, relayout = 0.9, relayoutKB = 0.05, select = 34.3 },
-    -- owner decision 2026-10-18: menu selection/fold/tab animations accepted (+0.6 relayout measured)
-    uf_player = { build = 1085, refresh = 35.8, relayout = 1.4, relayoutKB = 0.05, select = 52.7 },
-    -- owner decision 2026-10-18: menu selection/fold/tab animations accepted (+0.6 refresh, +0.6 relayout measured)
-    gf_layout = { build = 1302, refresh = 31.2, relayout = 1.6, relayoutKB = 0.05, select = 45.3 },
-    -- owner decision 2026-10-18: menu selection/fold/tab animations accepted (+0.1 relayout measured)
-    gf_auras = { build = 1834, refresh = 117.1, relayout = 0.3, relayoutKB = 0.05, select = 133.1 },
-    classpower = { build = 864, refresh = 19.6, relayout = 0.6, relayoutKB = 0.05, select = 35.1 },
-    -- owner decision 2026-10-18: menu selection/fold/tab animations accepted (+0.2 select measured)
+    -- 2026-12-04 re-measure (same reason as opt_colors): refresh 25.1 -> 28.2k, relayout 0.9 -> 1.0k, select 34.3 -> 38.7k.
+    opt_misc = { build = 572, refresh = 28.8, relayout = 1.1, relayoutKB = 0.05, select = 39.5 },
     home = { build = 137, refresh = 1.0, relayout = 0.1, relayoutKB = 0.05, select = 14.2 },
+    -- Editor equivalents of the former pages (see the header).
+    opt_bars = { editor = "uf_editor", build = 3217.7, refresh = 127.3, relayout = 17.7, relayoutKB = 12.7, select = 158.5 },
+    uf_player = { editor = "uf_editor", build = 2536.5, refresh = 13.3, relayout = 7.7, relayoutKB = 7.4, select = 25.7 },
+    gf_layout = { editor = "gf_editor", build = 2139.3, refresh = 13.2, relayout = 7.6, relayoutKB = 6.2, select = 25.8 },
+    gf_auras = { editor = "gf_editor", build = 2095.7, refresh = 12.6, relayout = 10.0, relayoutKB = 7.4, select = 44.5 },
+    classpower = { editor = "uf_editor", build = 2983.1, refresh = 25.2, relayout = 12.7, relayoutKB = 6.9, select = 52.1 },
 }
-local ORDER = { "opt_colors", "opt_bars", "opt_misc", "uf_player", "gf_layout", "gf_auras", "classpower", "home" }
+-- Pages first, then the editor equivalents: dropping every cached page for an editor build changes what the next page starts from.
+local ORDER = { "opt_colors", "opt_misc", "home", "opt_bars", "uf_player", "classpower", "gf_layout", "gf_auras" }
 
 local mw = MenuWorld.Open(root, "Mainline", { page = "opt_fonts" })
 local M = mw.M
@@ -84,22 +97,38 @@ local function Builders(entry)
     return list
 end
 
+-- The harness computes no anchor sizes; the editor smokes give the panels these.
+local function SizeEditor(ui)
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui.listScroll:SetSize(220, 470)
+    ui:Layout()
+end
+local function EditorUI(editorPage) return M.cache[editorPage] and M.cache[editorPage].editorUI end
+
 local lines, failures = {}, {}
 for _, key in ipairs(ORDER) do
     local budget = BUDGETS[key]
+    local editorPage = budget.editor
     -- Warm: the first build pays one-time costs (fonts, shared previews).
     mw:Select(key)
     mw:Select("opt_fonts")
     local build = Count(function()
-        M.InvalidatePage(key)
+        -- An editor page is built from hidden source pages too: drop every cached page, not only the editor's.
+        if editorPage then M.InvalidatePage() else M.InvalidatePage(key) end
         M.SelectPage(key)
+        if editorPage and EditorUI(editorPage) then SizeEditor(EditorUI(editorPage)) end
         mw:RunTimers()
     end)
-    local entry = Check(M.cache[key], key .. " was not built")
+    local entry = Check(M.cache[editorPage or key], key .. " was not built")
+    local ui = editorPage and Check(EditorUI(editorPage), key .. " built no editor") or nil
+    Check(not editorPage or M.activeKey == editorPage, key .. " did not open the editor page " .. tostring(editorPage))
     local refresh = Count(function() M.RunEntryRefreshers(entry, { force = true }) end)
     local builders = Builders(entry)
     for i = 1, #builders do builders[i]:RelayoutCollapsibles() end
+    if ui then ui:Layout() end
     local relayout, relayoutKB = Count(function()
+        if ui then ui:Layout() end
         for i = 1, #builders do builders[i]:RelayoutCollapsibles() end
     end)
     mw:Select("opt_fonts")

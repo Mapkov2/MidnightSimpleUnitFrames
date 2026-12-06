@@ -7,6 +7,18 @@ local MSUF = _G.MSUF_NS or _G.MSUF
 if not MSUF then return end
 local function LoadLocale()
 local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("esMX")) or (MSUF.L or {})
+L["Show parts"] = "Mostrar partes"
+L["Hide parts"] = "Ocultar partes"
+L["Show only active parts"] = "Mostrar solo las partes activas"
+L["Search all settings"] = "Búsqueda global"
+L["Inherited from All frames"] = "Heredado de Todos los marcos"
+L["Upgrade complete"] = "Actualización completada"
+L["First start"] = "Primer inicio"
+L["Set up your interface"] = "Configura tu interfaz"
+L["Keep your current frames or choose a preset, then preview your Suite layout."] = "Conserva tus marcos actuales o elige un preajuste y luego obtén una vista previa de tu diseño de Suite."
+L["Continue with these frames"] = "Continuar con estos marcos"
+L["Preview a complete layout"] = "Ver un diseño completo"
+L["Right-click a frame part to open its settings."] = "Haz clic derecho en una parte del marco para abrir su configuración."
 L["Castbar icon"] = "Ícono del hechizo"
 L["Castbar text"] = "Nombre del hechizo"
 L["Castbar time"] = "Tiempo de lanzamiento"

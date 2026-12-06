@@ -20,62 +20,28 @@ local mw = World.Open(root, client, {
     clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
 })
 local M, core, env = mw.M, mw.core, mw.env
-assert(loadfile(root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorRegistryData.lua"))("Options", core)
-local Registry, Editor = assert(M.EditorRegistry), assert(M.EditorPreview)
+local Editor = assert(M.EditorPreview)
 local Routes = M.EditorPreviewRoutes
 local Preview = core.UFPreview
 
-local function CheckRegistry()
-    local destinations, keys = {}, 0
-    assert(Registry["Unit frames"].scopes[1] == "all frames")
-    for editor, entry in pairs(Registry) do
-        for index, tab in ipairs(entry.scopes) do
-            local part, basics
-            for _, row in ipairs(entry.rows[tab]()) do
-                if type(row[2]) == "string" then
-                    part, basics = row[1], 0
-                    assert(row[4] == 2 ^ (index - 1))
-                else
-                    for i = 2, #row do
-                        local setting = row[i]
-                        assert(not destinations[setting[1]], setting[1])
-                        assert(setting[2] == 2 ^ (index - 1) and setting[3] == row[1])
-                        assert(not setting.geometry or setting.previewOnly)
-                        assert(setting.noControl or setting.control ~= "" and #setting.legacy > 0, setting[1])
-                        if setting.basics then
-                            basics = basics + 1
-                            assert(basics <= 8 and not (setting.geometry or setting.noControl))
-                        end
-                        destinations[setting[1]] = { editor, tab, part, setting }
-                        keys = keys + 1
-                    end
+local function CatalogRow(editor, tab, partId, key)
+    for _, part in ipairs(M.EditorCatalog.Scope(editor, tab, "Mainline")) do
+        if part.id == partId then
+            for _, group in ipairs(part.groups) do
+                for _, row in ipairs(group.rows) do
+                    if row.key == key then return row end
                 end
             end
         end
     end
-    assert(keys == 12377, keys)
-    for _, scope in ipairs({ "party", "raid", "mythicraid" }) do
-        local size = destinations["gf_" .. scope .. ".targetIndicatorSize"]
-        local layer = destinations["gf_" .. scope .. ".targetIndicatorLayer"]
-        assert(size[2] == scope and size[3] == "Highlights" and not size[4].geometry)
-        assert(layer[2] == scope and layer[3] == "Highlights" and layer[4].geometry == "layer")
-    end
-    local aliases = table.concat(destinations["target.showName"][4].legacy, " ")
-    assert(aliases:find("uf_target:text", 1, true), aliases)
-    for _, key in ipairs({ "boss.barTexture", "arena.barTexture" }) do
-        local dest = assert(destinations[key])
-        assert(dest[2] == "all frames" and dest[3] == "Health")
-        assert(dest[4].noControl and dest[4].companionOf == "general.barTexture")
-    end
-    for kind, byTab in pairs(Routes) do
-        local scopes = Registry[kind == "unit" and "Unit frames" or "Party/Raid"].rows
-        for tab, routes in pairs(byTab) do
-            local parts, seen = {}, {}
-            for _, row in ipairs(scopes[tab]()) do
-                if type(row[2]) == "string" then parts[row[1]] = true end
-            end
+end
+
+-- The generator only emits routes onto parts the keymap lists (its --check holds that); each section and component keeps one route.
+local function CheckRoutes()
+    for _, byTab in pairs(Routes) do
+        for _, routes in pairs(byTab) do
+            local seen = {}
             for _, route in ipairs(routes) do
-                assert(parts[route[3]], tab .. ":" .. route[3])
                 local id = route[1] .. ":" .. route[2]
                 assert(not seen[id], id)
                 seen[id] = true
@@ -85,6 +51,11 @@ local function CheckRegistry()
 end
 
 local function CheckPilotCatalog()
+    for _, scope in ipairs({ "party", "raid", "mythicraid" }) do
+        local size = assert(CatalogRow("Party/Raid", scope, "Highlights", "gf_" .. scope .. ".targetIndicatorSize"))
+        local layer = assert(CatalogRow("Party/Raid", scope, "Highlights", "gf_" .. scope .. ".targetIndicatorLayer"))
+        assert(not size.geometry and layer.geometry == "layer", scope)
+    end
     local catalog = assert(M.EditorCatalog)
     assert(table.concat(catalog.Scopes("Unit frames"), ",") == "all frames,player,target,focus,pet,targettarget,focustarget,pettarget,boss,arena")
     assert(#catalog.Scope("Unit frames", "target", "Unknown") == 0)
@@ -256,32 +227,6 @@ local function CompositeFactory()
     assert(not M.RuntimeControlCatalog.Get("menu2.p1a.fixture.name"))
 end
 
-local function CheckRowsKeepGateAndScope()
-    local outer = env.CreateFrame("Frame", nil, env.UIParent)
-    local ctx = { key = "uf_target", refreshers = {} }
-    local value, active = false, true
-    local source = M.ControlSchema.Render(ctx, outer, {
-        id = "menu2.p1a.fixture.scoped", scope = "uf_target", kind = "toggle", applyDomain = "custom",
-        setting = "target.showName", labelKey = "Name", get = function() return value end,
-        set = function(nextValue) value = nextValue end,
-    })
-    local row = M.EditorRows.BuildRow(outer, { context = ctx, widget = source, isActive = function() return active end })
-    assert(row:IsEnabled())
-    M.Widgets.SetControlEnabled(source, false)
-    World.FireScript(row, "OnClick", "LeftButton")
-    assert(value == false)
-    M.Widgets.SetControlEnabled(source, true)
-    active = false
-    World.FireScript(row, "OnClick", "LeftButton")
-    assert(value == false)
-    for _, refresh in ipairs(ctx.refreshers) do refresh() end
-    assert(not row:IsEnabled())
-    active = true
-    for _, refresh in ipairs(ctx.refreshers) do refresh() end
-    World.FireScript(row, "OnClick", "LeftButton")
-    assert(value == true and row:IsEnabled())
-end
-
 local function CheckAnchorCombat()
     SelectPage("uf_target")
     local outer = env.CreateFrame("Frame", nil, env.UIParent)
@@ -291,18 +236,12 @@ local function CheckAnchorCombat()
         controlPageKey = "uf_target", controlPath = "fixture.anchor", controlDomain = "unit",
         valueSettingKey = "target.anchorFrameName",
         getValue = function() return value end, setValue = function(new) value = new end,
+        canWrite = function() return not M.IsConfigCombatLocked() end,
     })
-    local edit, row = M.EditorRows.BuildRow(outer, {
-        context = ctx, widget = anchor.box, isActive = function() return true end,
-    })
-    local clear
-    for _, frame in ipairs(mw.world.widgets.frames) do
-        if frame:GetParent() == row and frame._msuf2Label and frame._msuf2Label:GetText() == M.Tr("Clear") then clear = frame end
-    end
-    assert(clear, "anchor row did not use the native composite")
+    local edit, clear = anchor.box, anchor.clear
     edit:SetText("Original")
     assert(M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED"))
-    -- Invoke the real row handler directly to exercise its guard without the theme proxy.
+    -- Invoke the real handler directly to exercise its guard without the theme proxy.
     clear._msuf2OnClickHandler(clear)
     assert(value == "Original" and edit:GetText() == "Original")
     assert(not M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED"))
@@ -310,16 +249,15 @@ local function CheckAnchorCombat()
     assert(value == "" and edit:GetText() == "")
 end
 
-CheckRegistry()
+CheckRoutes()
 CheckPilotCatalog()
 CompositeFactory()
 CheckAnchorCombat()
-CheckRowsKeepGateAndScope()
 local count = UnitRoundtrip("target", "target") + UnitRoundtrip("target", "all frames")
 if phase ~= "pilot" then
-    for _, unit in ipairs(Registry["Unit frames"].scopes) do
+    for _, unit in ipairs(M.EditorCatalog.Scopes("Unit frames")) do
         if unit ~= "target" and M.pages["uf_" .. unit] then count = count + UnitRoundtrip(unit, unit) end
     end
     for _, tab in ipairs({"party", "raid", "mythicraid"}) do count = count + GroupRoundtrip(tab) end
 end
-print(("PASS %s: 12377 registry placements and %d native preview roundtrips"):format(client, count))
+print(("PASS %s: %d native preview roundtrips"):format(client, count))

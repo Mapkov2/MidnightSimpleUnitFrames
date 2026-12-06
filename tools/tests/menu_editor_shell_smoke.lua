@@ -65,19 +65,32 @@ ui.inspectorPanel:SetSize(350, 240)
 ui:Layout()
 assert(ui.scope == "all" and selected == "whole")
 assert(ui.pinned.hit.part.key == "whole" and ui.pinned:IsShown() and ui.pinned:GetParent() == ui.elementPanel)
+-- Owner order G18: the parts list has no manual collapse; it stands beside the preview at every width.
+assert(not ui.partsToggle and not M.EditorShellPanels.List.SetCollapsed and ui.partsTitle:IsShown()
+    and ui.elementPanel:GetWidth() == ui.columns.list, "the parts list must have no collapse control")
 local keyboardFocus = false
 ui.search.SetFocus = function() keyboardFocus = true end
 env.IsControlKeyDown = function() return true end
 World.FireScript(ui.elementPanel, "OnKeyDown", "F")
-assert(keyboardFocus, "Ctrl+F did not focus the editor search")
+assert(keyboardFocus and ui.search:IsShown() and ui.pinned:IsShown(), "Ctrl+F did not focus editor search")
+local globalSearch = M.nav.searchBox
+ui.search:SetText("zqvxyj")
+World.FireScript(ui.search, "OnTextChanged", true)
+assert(#ui.matches == 0 and ui.searchEverywhere:IsShown())
+World.FireScript(ui.search, "OnEnterPressed")
+World.FireScript(ui.search, "OnTextChanged", false)
+assert(globalSearch:GetText() == "zqvxyj" and ui.search:GetText() == "" and not ui.searchEverywhere:IsShown(),
+    "a local miss did not transfer to global search")
+globalSearch:SetText("")
+globalSearch:ClearFocus()
 env.IsControlKeyDown = function() return false end
 assert(builds > 0 and builds <= 8, "Basics eagerly created extra settings")
 local initial = builds
 ui:Layout()
 assert(initial == builds, "repaint recreated the visible rows")
 assert(ui:SetScope("target") and scoped == "target" and selected == "health")
-assert(ui.pinned.hit.part.key == "whole" and ui.listEntries[2].heading == "Bars")
-assert(ui.listEntries[3].part.key == "health" and ui.listEntries[2].known == 1 and ui.listEntries[2].enabled == 0)
+-- R3 U10: a group of one part is that part's plain row, with no header and no count.
+assert(ui.pinned.hit.part.key == "whole" and ui.listEntries[2].part.key == "health" and not ui.listEntries[2].heading)
 assert(ui:SelectPart("health") and selected == "health")
 assert(not ui:SetScope("bad") and not ui:SelectPart("bad"))
 ui.search:SetText("Target 20")
@@ -170,8 +183,9 @@ adapter.Presence = function(part, scope, setting)
     return originalPresence(part, scope, setting)
 end
 adapter.SetPresence = function(_, _, on, setting) active[setting] = on end
+-- R3 U10: a group of one part is a plain row, so the heading mechanics need two parts under one heading.
 adapter.PartGroup = function(part)
-    if part == resource or part == portrait then return part.label end
+    if part == resource or part == portrait then return "Resource Bar" end
     return "Bars"
 end
 local function Listed(key)
@@ -193,10 +207,37 @@ TypeQuery("Resource Bar")
 assert(#ui.matches == 0, "search exposed a section with all switches off")
 TypeQuery("")
 World.FireScript(ui.allFilter, "OnClick")
-assert(Listed("Resource Bar").known == 2 and Listed(first) and Listed(second), "All did not restore the off switches")
+-- The heading now counts both parts under it: the two Resource Bar switches and Portrait.
+assert(Listed("Resource Bar").known == 3 and Listed(first) and Listed(second), "All did not restore the off switches")
+-- A label wider than its row wraps: the row takes the text's height and the rows below move down.
+local function Index(key)
+    for index, hit in ipairs(ui.listEntries) do if hit.setting == key then return index end end
+end
+local measure, oneLine = ui.rowMeasure, ui.listY[Index(second)] - ui.listY[Index(first)]
+measure.GetStringHeight = function(self) return self:GetText() == M.Tr(first.label) and 28 or 12 end
+measure.heights, ui.matchesDirty = nil, true
+ui:Layout()
+local wrapped
+for _, row in ipairs(ui.listRows) do if row:IsShown() and row.hit.setting == first then wrapped = row end end
+assert(oneLine == 24 and ui.listY[Index(second)] - ui.listY[Index(first)] == 38 and wrapped:GetHeight() == 38
+    and wrapped._msuf2Label.wordWrap == true, "a long list label did not wrap into a taller row")
+assert(wrapped._msuf2Label:GetWidth() == ui.listWidth - 54, "a switch row's label is not as wide as the width its height was measured at")
+assert(ui.listChild:GetHeight() == ui.listY[#ui.listEntries + 1], "the list's scroll height ignores wrapped rows")
+local wide = ui.listWidth
+measure.GetStringHeight = function(self) return self:GetWidth() < wide - 60 and 28 or 12 end
+measure.heights, ui.matchesDirty = nil, true
+ui:Layout()
+assert(wrapped:GetHeight() == 24, "a one-line label kept the wrapped height")
+-- The row offsets are kept for one width: a narrower list measures its labels again.
+ui.elementPanel:SetWidth(ui.elementPanel:GetWidth() - 20)
+M.EditorShellPanels.List.Layout(ui.elementPanel)
+assert(wrapped:GetHeight() == 38, "a narrower list kept the row heights of the wider one")
+measure.GetStringHeight = nil
+ui:Layout()
+assert(wrapped:GetHeight() == 24, "the list did not measure again at its own width")
 active[first] = true
 World.FireScript(ui.onFilter, "OnClick")
-assert(Listed("Resource Bar").known == 2 and Listed("Resource Bar").enabled == 1 and Listed(first) and not Listed(second),
+assert(Listed("Resource Bar").known == 3 and Listed("Resource Bar").enabled == 1 and Listed(first) and not Listed(second),
     "ON did not show only the active child")
 for _, header in ipairs(ui.listHeaders) do
     if header:IsShown() and header.heading == "Resource Bar" then World.FireScript(header, "OnClick") break end
@@ -227,8 +268,15 @@ World.FireScript(ui.allFilter, "OnClick")
 assert(ui.inspector:IsShown() and ui.inspectedKey and Listed(second), "All did not recover an entirely off scope")
 World.FireScript(ui.body, "OnHide")
 assert(hidden == 1, "preview ownership was kept after hide")
-for _, w in ipairs({ 860, 1100, 1440 }) do
+-- The preview keeps its width first: list 200 and inspector 360 at most until it has 600 units, and it
+-- stays at its 420 target until list and inspector are at their minimum.
+local steps = { [860] = { 160, 320 }, [940] = { 160, 320 }, [990] = { 160, 360 }, [1100] = { 200, 360 },
+    [1287] = { 240, 400 }, [1288] = { 240, 432 }, [1440] = { 240, 432 } }
+for w, step in pairs(steps) do
     local c = Shell.Columns(w, true)
     assert(c.list >= 160 and c.inspector >= 320 and c.preview > 0 and c.inspectorX + c.inspector <= w)
+    assert(c.list == step[1] and c.inspector == step[2], ("columns at %d: %d | %d | %d"):format(w, c.list, c.preview, c.inspector))
+    assert(c.preview >= 600 or (c.list <= 200 and c.inspector <= 360), "list or inspector grew before the preview had 600 units")
+    assert(c.preview >= 420 or (c.list == 160 and c.inspector == 320), "the preview went under its target while a column had room")
 end
 print(("PASS editor shell %s: 400 settings, %d rows built, zero setting writes"):format(client or "Mainline", builds))

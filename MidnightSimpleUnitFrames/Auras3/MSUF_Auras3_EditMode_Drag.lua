@@ -444,6 +444,9 @@ local function AuraGroupMouseUp(group, button)
     if not (click and pressX and pressY and IsEditModeActive() and not IsConfigBlocked()) then return end
     local x, y = GetCursorPosition()
     if not (x and y) or math_max(math_abs(x - pressX), math_abs(y - pressY)) > 4 then return end
+    local focus = EM2 and EM2.Focus
+    if button == "RightButton" and focus and focus.OpenElement
+        and focus.OpenElement(group._msufA3Unit, "auras", group._msufA3MoverKind) then return end
     local picker = EM2 and EM2.OverlapPicker
     if not (picker and picker.TryOpen(group)) then OpenAuraGroupPopup(group) end
 end

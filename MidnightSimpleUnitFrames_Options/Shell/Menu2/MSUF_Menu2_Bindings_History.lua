@@ -171,12 +171,12 @@ end)
 -- The core history surface the menu republishes on M under the same names.
 for _, name in ipairs(M.WordList [[
     ApplyScopedFeatureRuntime BeginHistoryTransaction BeginPreparedHistory COLOR_CLASSPOWER_RUNTIME
-    CancelHistorySurface CancelHistoryTransaction CaptureSetterOnlySettings CaptureGuidedTourRestorePoint
+    CancelHistorySurface CancelHistoryTransaction CaptureSetterOnlySettings
     CaptureHistory CheckpointHistory ClearHistory CommitHistoryTransaction CommitPreparedHistory
     DeferPreparedHistory EndHistorySession FlushApplyServiceNow FlushDeferredHistory GetHistoryState
     HistoryRetainedBytes IsHistoryCapturing IsHistoryTransactionActive PrepareHistoryChange
     RebaseHistoryForProfileChange Redo RegisterHistoryProvider RequestGeneralApply RequestGeneralDomains
-    RequestUnitApply RequestUnitDomains ResetHistorySession RestoreGuidedTourRestorePoint
+    RequestUnitApply RequestUnitDomains ResetHistorySession
     ResyncSetterOnlySettings RunWithHistory StartHistorySession SyncExternalHistoryState Undo
     UnregisterHistoryProvider
 ]]) do M[name] = H[name] end

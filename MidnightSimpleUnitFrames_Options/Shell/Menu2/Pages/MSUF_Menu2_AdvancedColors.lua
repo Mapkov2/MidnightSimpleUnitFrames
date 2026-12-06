@@ -686,32 +686,40 @@ local function ResetUnitframeColors()
     g.npcClassColorBar = nil
     ApplyUnitframeColorWithReload()
 end
+-- The declaration of one row of SchemaRows; the editor binds the same one for a row it serves from its own spec.
+local function SchemaRowSpec(row, kind)
+    local key, default = row[2], row[3]
+    local meta = Meta(row.path or "general." .. key)
+    local spec = { id = meta.controlId, kind = kind, key = key, labelKey = row[4][1], meta = meta,
+        settingPath = meta.settingKey, scope = "colors", applyDomain = row.domain or "unitColors",
+        get = row.get, set = row.set, write = row.write,
+        writeTargets = row.writeTargets, companionWrites = row.companionWrites,
+            customSetReason = row.customSetReason or "Writes color channels and coordinates dependent color modes and runtime state.",
+                source = row.source, apply = row.apply, defaultSource = function() return default end }
+    if kind == "color" then
+        if not spec.get then
+            spec.get = function()
+                if row.source then return TableRGB(row.source(), key, default[1], default[2], default[3]) end
+                return GeneralRGB(key, default[1], default[2], default[3])
+            end
+        end
+        if not spec.set then
+            spec.customSetReason = "Executes the existing composite command, conversion or selection-dependent policy."
+            spec.set = function(r, g, b)
+                if row.source then SetTableRGB(row.source(), key, r, g, b) else SetGeneralRGB(key, r, g, b) end
+                if row.apply then row.apply() else ApplyColors() end
+            end
+        end
+    end
+    return spec
+end
 -- Replacing rows for the remaining shared color styles; exceptional callbacks stay local.
 local function SchemaRows(ctx, parent, rows)
     return Schema.Build(ctx, parent, rows, { bind = function(context, control, row, kind)
-        local key, default = row[2], row[3]
-        local meta = Meta(row.path or "general." .. key)
-        local spec = { id = meta.controlId, kind = kind, key = key, labelKey = row[4][1], meta = meta,
-            settingPath = meta.settingKey, scope = "colors", applyDomain = row.domain or "unitColors",
-            get = row.get, set = row.set, write = row.write,
-            writeTargets = row.writeTargets, companionWrites = row.companionWrites,
-                customSetReason = row.customSetReason or "Writes color channels and coordinates dependent color modes and runtime state.",
-                    source = row.source, apply = row.apply, defaultSource = function() return default end }
-        if kind == "color" then
-            if not spec.get then spec.get = function()
-                if row.source then return TableRGB(row.source(), key, default[1], default[2], default[3]) end
-                return GeneralRGB(key, default[1], default[2], default[3])
-            end end
-            if not spec.set then spec.customSetReason = "Executes the existing composite command, conversion or selection-dependent policy."
-    spec.set = function(r, g, b)
-                if row.source then SetTableRGB(row.source(), key, r, g, b) else SetGeneralRGB(key, r, g, b) end
-                if row.apply then row.apply() else ApplyColors() end
-            end end
-        end
-        Schema.Bind(context, control, spec)
+        Schema.Bind(context, control, SchemaRowSpec(row, kind))
         if kind == "color" then
             local p = row.position
-            CP.FinishColorRow(context, control, parent, p[1], p[2], p[3], p[4], default)
+            CP.FinishColorRow(context, control, parent, p[1], p[2], p[3], p[4], row[3])
         end
     end })
 end
@@ -843,6 +851,7 @@ Parts.ResetAuraColorSettings = ResetAuraColorSettings
 Parts.ResetNPCColors = ResetNPCColors
 Parts.ResetUnitframeColors = ResetUnitframeColors
 Parts.Schema = Schema
+Parts.SchemaRowSpec = SchemaRowSpec
 Parts.SchemaRows = SchemaRows
 Parts.ScopeHasOverride = ScopeHasOverride
 Parts.SetAllPortraitRGB = SetAllPortraitRGB

@@ -76,22 +76,44 @@ local function CheckBarLook(ui)
     local previous = { g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient, target.healthColorMode }
     g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient = "dark", true, false, false
     target.healthColorMode = "UNIFIED"
-    assert(ui:SelectPart("Health", true, nil, "basics"))
-    mw:RunTimers()
-    local mode, toggle = ui.unitEditorWidgets[modeId], ui.unitEditorWidgets[enabledId]
-    assert(mode and mode:IsVisible() and toggle and toggle:IsVisible(), "Bar look Basics lost its mode or gradient switch")
+    -- R3 U6: Bar look is split into Textures (bar mode) and Gradients (the gradient switch); each keeps its Basics.
+    local function Part(key, id)
+        assert(ui:SelectPart(key, true, nil, "basics"))
+        mw:RunTimers()
+        local widget = ui.unitEditorWidgets[id]
+        assert(widget and widget:IsVisible(), key .. " Basics lost " .. id)
+        return widget
+    end
+    local mode, toggle = Part("Health", modeId), Part("Bar gradients", enabledId)
     assert(not toggle:IsEnabled() and target.healthColorMode == "UNIFIED", "browsing Bar look changed a frame override")
     local function Choose(value)
+        mode = Part("Health", modeId)
         for _, button in ipairs(mode.buttons) do
             if button._msuf2Value == value then Click(button) return end
         end
         error("missing Bar mode choice " .. value)
     end
     Choose("gradient")
+    toggle = Part("Bar gradients", enabledId)
     assert(g.barMode == "gradient" and toggle:IsEnabled(), "choosing Gradient did not unlock the switch immediately")
+    mode = Part("Health", modeId)
     assert(mode.buttons[4]._msuf2Active and mode.buttons[4]._msuf2Label:GetText() == M.Tr("Gradient")
         and not mode._msuf2SelectionMotions, "the inspector selection obscures its caption")
+    -- Choices too wide for their row are offered in a dropdown field that writes through the same segment.
+    local fits = mode:GetWidth()
+    mode:SetWidth(60)
+    World.FireScript(mode, "OnSizeChanged", 60, 26)
+    local face = assert(mode._msuf2DropdownFace, "a segment too narrow for its choices has no dropdown")
+    assert(face:IsShown() and face:IsEnabled() and not mode.buttons[1]:IsShown() and face:GetValue() == "gradient")
+    face._msuf2OnValueChanged("unified")
+    assert(g.barMode == "unified" and face:GetValue() == "unified" and mode:GetValue() == "unified",
+        "the dropdown did not write through the segment")
+    face._msuf2OnValueChanged("gradient")
+    mode:SetWidth(fits)
+    World.FireScript(mode, "OnSizeChanged", fits, 26)
+    assert(g.barMode == "gradient" and not face:IsShown() and mode.buttons[1]:IsShown(), "a segment that fits kept the dropdown")
     assert(target.healthColorMode == "UNIFIED" and not g.darkMode and not g.useClassColors)
+    toggle = Part("Bar gradients", enabledId)
     Click(toggle)
     assert(g.enableHealthGradient and target.healthColorMode == "UNIFIED")
     local function Control(suffix)
@@ -307,15 +329,7 @@ local function CheckPilot()
     end
     local warm = Reopen()
     assert(Reopen() == warm, "cached pilot return allocated frames")
-    local function CheckCaption(id, scope)
-        local widget = ShowSetting(ui, scope, id)
-        local original = assert(M.RuntimeControlCatalog.Get(id)).widget
-        local caption = original._msuf2Title or original._msuf2Label
-        assert((widget._msuf2Title or widget._msuf2Label):GetText() == caption:GetText())
-        assert(widget._msuf2EditorHistoryWidget == original)
-    end
-    CheckCaption("menu2.uf_target.unit.portrait.portraitbgenabled", "target")
-    CheckCaption("menu2.uf_target.unit.basics.fill_direction", "target")
+    -- Both former caption checks are spec rows now; menu_editor_spec_equiv.lua holds their caption to the page row.
     CheckAuraAppearanceGates(ui)
     if not M.CLASSIC_AURA_FILTERS_REDUCED then
         local lane = db.auras3.perUnit.target

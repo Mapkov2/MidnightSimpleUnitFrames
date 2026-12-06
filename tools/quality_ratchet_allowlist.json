@@ -1,7 +1,6 @@
 {
  "about": "Allowlist of the quality ratchet (tools/quality_ratchet.py). data_files: glob (repo-relative, forward slashes) -> reason; a matching file is not measured, so declare only data and generated files. A baselined file that leaves measurement fails the check. allowed: one entry per file and metric that may exceed the baseline up to max, each with a reason and a date (YYYY-MM-DD); --update prunes entries the new baseline already covers.",
  "data_files": {
-  "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorRegistryData.lua": "generated P0 setting registry",
   "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorCatalog.lua": "generated tab-scoped data, checked against the native setting projection",
   "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorPreviewData.lua": "generated P0 bidirectional preview route data",
   "MidnightSimpleUnitFrames/Locales/[a-z][a-z][A-Z][A-Z].lua": "locale packs: one L[english] = translation line per string, checked by the locale tools",

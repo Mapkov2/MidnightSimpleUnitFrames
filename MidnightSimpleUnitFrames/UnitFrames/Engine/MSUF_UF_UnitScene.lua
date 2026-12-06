@@ -235,7 +235,12 @@ local function PaintSample(frame, unit, sample, layout, animate, barOnly, elapse
   end
   local tempMax = elements.TempMaxHealth
   if tempMax and active.TempMaxHealth == true then
-    tempMax.Update(frame, "UNIT_MAX_HEALTH_MODIFIERS_CHANGED", unit, sample.reducedMax or 0)
+    local cfg = frame.MSUFSpec and frame.MSUFSpec.tempMaxHealth
+    if cfg and cfg.test == true then
+      tempMax.Update(frame)
+    else
+      tempMax.ApplySample(frame, sample.reducedMax or 0)
+    end
   end
   if barOnly then return end
   local text = MSUF.UFText
@@ -405,9 +410,9 @@ function Scene:Compile()
   local saved = self.savedInputs or {}
   self.savedInputs = saved
   local changed = SettingsChanged(inputs, saved)
-  if not self.spec or changed or self.serial ~= UF.Config.serial or self.spec._msufEditorAuraProfile ~= self.editorAuraProfile then
+  if not self.spec or changed or self.serial ~= UF.Config.serial then
     self.serial = UF.Config.serial
-    self.spec = UF.Config.CompileSpec(self.unit, self.spec, self.barOnly, nil, self.editorAuraProfile)
+    self.spec = UF.Config.CompileSpec(self.unit, self.spec, self.barOnly)
     -- The private scene previews configured icons even outside their live context.
     local status = self.spec and self.spec.status
     if status and status.pvp then
@@ -525,10 +530,7 @@ function Scene:RefreshData(layout)
   if paintUnitAuras and (layout == true or (layout ~= false and self.auraEnabled ~= auraEnabled)) then
     self.auraEnabled = auraEnabled
     local gf = MSUF.GF
-    if gf and gf.PreviewUnitFrameAuras then
-      if self.paintPreviewAuras then self.paintPreviewAuras(self.editorAuraProfile, gf.PreviewUnitFrameAuras, frame, unit, spec, 1)
-      else gf.PreviewUnitFrameAuras(frame, unit, spec, 1) end
-    end
+    if gf and gf.PreviewUnitFrameAuras then gf.PreviewUnitFrameAuras(frame, unit, spec, 1) end
     local auras = MSUF.MSUF_Auras3
     if auras and auras.PaintSceneEffects then
       local cfg = auras.ResolveAuraPreviewConfig(frame, unit, spec)
