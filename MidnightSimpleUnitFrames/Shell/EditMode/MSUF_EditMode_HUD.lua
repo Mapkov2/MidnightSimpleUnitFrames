@@ -115,7 +115,7 @@ local function ApplyDockLayout()
         DockUI.inspectorCompact = true
         local historyHeight = LayoutClusterColumn(DockUI.historyContainer, DockUI.row2 or {})
         local primaryHeight = LayoutClusterColumn(DockUI.primaryContainer, DockUI.row1 or {})
-        local totalHeight = min(screenH - 32, 38 + 34 + 32 + historyHeight + primaryHeight + 78)
+        local totalHeight = min(screenH - 32, 38 + 34 + historyHeight + primaryHeight + 78)
         hudFrame:SetSize(DOCK_VERTICAL_W, max(390, totalHeight))
         DockUI.AnchorDock(dock, edge)
 
@@ -467,7 +467,7 @@ local function RefreshPreviewCluster()
     local advanced = db and db.general and db.general.hideAdvancedMenu == false or false
     if DockUI.advancedHUD == advanced then return end
     DockUI.advancedHUD = advanced
-    DockUI.horizontalWidth = advanced and 1480 or DOCK_HORIZONTAL_W
+    DockUI.horizontalWidth = advanced and 1436 or DOCK_HORIZONTAL_W
     local items = { previewBtn, previewAddonSlot }
     if advanced then
         previewAnimBtn:Show()
