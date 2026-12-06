@@ -331,6 +331,21 @@ plain._selectedHandle = ring
 SB.Refresh(plain)
 Check(plainBar.label:GetText() == "Ring" and plainBar.editX:GetText() == "9" and plainBar.editX:IsEnabled(),
     "a surface without IsMovable lost X/Y")
+Check(not plainBar.openButton:IsShown(), "a surface without OpenSettings shows Open settings")
+
+-- The Suite's previews pass OpenSettings and read bar.openButton: the button shows, Reset sits left of it, a click opens the element.
+local suite = env.CreateFrame("Frame", nil, env.UIParent)
+local suiteDeps, opened = {}, nil
+for key, value in pairs(deps) do suiteDeps[key] = value end
+suiteDeps.IsMovable = nil
+suiteDeps.OpenSettings =function(_, handle, source) opened = source == "selectionbar" and handle end
+local suiteBar = SB.Create(suite, suiteDeps)
+suite._selectedHandle = ring
+SB.Refresh(suite)
+local _, resetAnchor = suiteBar.resetButton:GetPoint(1)
+Check(suiteBar.openButton:IsShown() and resetAnchor == suiteBar.openButton, "a Suite preview lost Open settings beside Reset")
+Click(suiteBar.openButton)
+Check(opened == ring, "Open settings did not open the selected element")
 
 ------------------------------------------------------------------ host previews
 local unit = mw.core.UFPreview.active

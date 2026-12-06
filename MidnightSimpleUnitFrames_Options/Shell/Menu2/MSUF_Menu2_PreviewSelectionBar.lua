@@ -671,6 +671,21 @@ local function CreateSnapToggle(box, bar, helpers)
     return toggle
 end
 
+-- "Open settings" is the Suite's: its previews read bar.openButton (DropOpenSettings hides it where a click already selects the part)
+-- and show it when they pass an OpenSettings dep. The editors pass OpenSettings = false: no button, and Reset keeps the corner.
+local function OpenButton(box, bar, btn)
+    btn:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -8, -3)
+    btn:SetScript("OnClick", function()
+        local handle = SelectedHandle(box)
+        if handle then Call(box, "OpenSettings", box, handle, "selectionbar") end
+    end)
+    btn:SetShown(DepFn(box, "OpenSettings") ~= nil)
+    if M.AddTooltip then
+        M.AddTooltip(btn, "Open settings", "Jumps to the options section that owns the selected preview element.", { hook = true })
+    end
+    return btn
+end
+
 function SB.Create(box, deps)
     if not box then return nil end
     box._msuf2SelectionDeps = deps or box._msuf2SelectionDeps or {}
@@ -736,8 +751,10 @@ function SB.Create(box, deps)
         if T and T.CenterButtonLabel then T.CenterButtonLabel(btn) end
         return btn
     end
+    local openBtn = box._msuf2SelectionDeps.OpenSettings ~= false and OpenButton(box, bar, BarButton("Open settings", 110)) or nil
     local resetBtn = BarButton("Reset", 60, { history = true })
-    resetBtn:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -8, -3)
+    if openBtn and openBtn:IsShown() then resetBtn:SetPoint("RIGHT", openBtn, "LEFT", -6, 0)
+    else resetBtn:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -8, -3) end
     resetBtn:SetScript("OnClick", function()
         local handle = SelectedHandle(box)
         if not handle or ConfigLocked() then return end
@@ -750,7 +767,7 @@ function SB.Create(box, deps)
         Call(box, "UpdateHint", box, handle)
         SB.Refresh(box)
     end)
-    bar.resetButton = resetBtn
+    bar.openButton, bar.resetButton = openBtn, resetBtn
 
     if M.AddTooltip then
         M.AddTooltip(resetBtn, "Reset offset", "Puts the selected element back to its default X/Y offset.", { hook = true })
@@ -781,6 +798,7 @@ function SB.Create(box, deps)
     -- keepAxes: the caller sets X/Y itself (the frame provider's W/H).
     function bar:MSUF2SetEnabled(enabled, keepAxes)
         enabled = enabled == true
+        if self.openButton then Shade(self.openButton, enabled) end
         Shade(self.resetButton, enabled)
         if not keepAxes then self:MSUF2SetAxesEnabled(enabled) end
     end

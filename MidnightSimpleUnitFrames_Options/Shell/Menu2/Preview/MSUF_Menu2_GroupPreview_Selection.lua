@@ -422,6 +422,7 @@ function GroupSelection.Create(box, stage, handles, pageKey)
         Theme = GroupSelection.Theme,
         ApplyBackdrop = ApplyGroupPreviewFlatBackdrop,
         Round = Round,
+        OpenSettings = false,
         HandleList = GroupSelection.HandleList,
         HandleLabel = HandleText,
         IsPlaced = GroupSelection.IsPlaced,

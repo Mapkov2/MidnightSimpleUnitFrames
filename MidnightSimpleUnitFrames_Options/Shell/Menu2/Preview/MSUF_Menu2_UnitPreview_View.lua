@@ -316,6 +316,7 @@ function BoxBuild.Selection(box, s)
             ApplyBackdrop = ApplyPreviewBackdrop,
             Round = RoundOffset,
             Snap = true,
+            OpenSettings = false,
             HandleList = function(owner) return owner.handles end,
             HandleLabel = function(handle) return handle._label or handle._key end,
             ReadStatusSize = function(owner, handle)
