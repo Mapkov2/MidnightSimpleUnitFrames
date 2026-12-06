@@ -258,7 +258,8 @@ function W.SetGateDisabledReason(gateKey, reason)
     reasons[tostring(gateKey)] = reason
 end
 -- The reason text, then the switch it names when the reason is a TurnOn/TurnOffReason: its untranslated label, true for off.
-function W.DisabledReasonText(control)
+-- linkOnly: the caller wants the switch a reason names, not its words (the reason link), so a value gate has nothing to say.
+function W.DisabledReasonText(control, linkOnly)
     if not control or control._msuf2AppliedEnabled ~= false then return nil end
     local reason, label, off
     if HasDisableGate(control) then
@@ -273,7 +274,7 @@ function W.DisabledReasonText(control)
     else
         reason = control._msuf2DisabledReason
     end
-    if type(reason) == "function" then reason, label, off = reason(control) end
+    if type(reason) == "function" then reason, label, off = reason(control, linkOnly) end
     if type(reason) ~= "string" or reason == "" then return nil end
     return reason, label, off
 end

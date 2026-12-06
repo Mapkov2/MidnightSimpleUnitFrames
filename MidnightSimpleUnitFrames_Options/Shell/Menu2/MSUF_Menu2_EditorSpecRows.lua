@@ -165,8 +165,8 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     local reason
     if own or frameSpeaks or decl.enabled then
         -- A hover asks outside the row's scope: the page's own reason reads its scope state inside decl.invoke.
-        reason = function(control)
-            if frameSpeaks and not Specs.FrameOn(unit) then return Specs.FrameReason(unit) end
+        reason = function(control, linkOnly)
+            if frameSpeaks and not Specs.FrameOn(unit, ui) then return Specs.FrameReason(unit) end
             if own then
                 -- The switch the reason names rides along (W.TurnOnReason).
                 local text, label, off = Specs.Run(decl, own, control)
@@ -178,7 +178,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
             if setting.ownerFlag and not M.UnitEditorOverrides.CanEdit(scope, setting) then return end
             local text, label, off = Rows.PartSwitchReason(ui, scope, setting)
             -- decl.value = { dropdown label, value }: the row waits for that choice, said on the hover only (W.SetValueReason).
-            if text or not decl.value then return text, label, off end
+            if text or linkOnly or not decl.value then return text, label, off end
             return W.SetValueReason(decl.value[1], decl.value[2], function() return Specs.Gate(decl, unit, ui) end)()
         end
     end
@@ -186,7 +186,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     -- The row's help tooltip ({ title, body, opts }, Specs.Tip), as Schema.Build gives the 7.0 row; a tool row has no row.
     local tip = decl.tip or decl.row and decl.row.tip
     if widget and tip then M.AddTooltip(widget, unpack(tip)) end
-    Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, reason and widget or nil, decl.invoke)
+    Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, reason and widget or nil, decl.invoke, frameSpeaks and unit)
     building = false
     return widget, holder
 end

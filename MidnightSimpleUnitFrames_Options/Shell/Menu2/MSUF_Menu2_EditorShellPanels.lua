@@ -1113,7 +1113,7 @@ local function Actions(ui, part)
     end
     -- A part whose own list switch is off says so once, in place of a reason line on every greyed row (Rows.NeedsText).
     local adapter = ui.mod.adapter
-    if part.presence and adapter.Presence and adapter.Presence(part, ui.scope) == false and not (actions and actions.note) then
+    if part.presence and M.UnitEditorRows.PartOff(ui, part) and not (actions and actions.note) then
         actions = actions or {}
         actions.note = M.Format("%s is off.", Tr(PartLabel(ui, part)))
         actions[#actions + 1] = { label = "Turn on", enabled = adapter.CanToggle(part, ui.scope) and true or false, click = function()

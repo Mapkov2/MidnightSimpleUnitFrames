@@ -426,10 +426,19 @@ check:Click("LeftButton")
 assert(ui.inspectedKey == "Opacity" and cfg.opacityEnabled == false)
 CompareAlpha(false)
 assert(ui.headingActions["Health bar"] == ui.actionButtons[1] and ui.headingActions["Power bar"] == ui.actionButtons[2])
-assert(ui.actionsHeight == 0, "opacity colors added a separate button row")
 assert(cfg.hpBarAlpha == .85 and cfg.hpBgAlpha == .44 and cfg.powerBarAlpha == .65 and cfg.oocFadeAlpha == .45)
+-- Off: the part says so once, and its "Turn on" brings the switch back as one undo step.
+local turnOn = assert(ui.actionButtons[3], "the off part has no Turn on button")
+assert(ui.actionsNote:IsShown() and ui.actionsNote:GetText() == "Opacity is off." and ui.actionsHeight > 0, "the off note is missing")
+assert(turnOn.action.label == "Turn on" and turnOn:IsShown() and turnOn:IsEnabled())
+local steps = M.GetHistoryState().undoCount
+turnOn:Click("LeftButton")
+assert(cfg.opacityEnabled == true and M.GetHistoryState().undoCount == steps + 1, "Turn on is not one undo step")
+assert(not ui.actionsNote:IsShown() and ui.actionsHeight == 0, "the off note stayed after Turn on")
+assert(M.Undo() and cfg.opacityEnabled == false and ui.actionsNote:IsShown(), "undo of Turn on did not bring the note back")
 LeftSwitch(opacity, opacity.presence):Click("LeftButton")
 CompareAlpha(true)
+assert(ui.actionsHeight == 0, "opacity colors added a separate button row")
 local function CheckOpacityLinks(scope)
     local opened, picker = nil, M.Widgets.OpenContextColors
     M.Widgets.OpenContextColors = function(_, opts) opened = opts end

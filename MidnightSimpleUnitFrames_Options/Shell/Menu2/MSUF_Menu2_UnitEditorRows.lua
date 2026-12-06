@@ -72,11 +72,21 @@ function Rows.CanWrite(setting, scope)
     end
     return setting.ownerFlag and function() return M.UnitEditorOverrides and M.UnitEditorOverrides.CanEdit(scope, setting) end
 end
+-- Whether the part's own switch reads off, read once per control revision and scope: a write bumps the revision (RefreshSelection,
+-- SetPart), so the greyed rows of a refresh and the actions note do not each read it again.
+function Rows.PartOff(ui, part)
+    if part.offScope ~= ui.scope or part.offRevision ~= ui.controlRevision then
+        local read = part.presence and ui.mod.adapter.Presence
+        part.off, part.offScope, part.offRevision = read and read(part, ui.scope) == false or false, ui.scope, ui.controlRevision
+    end
+    return part.off
+end
 -- A row no page reason speaks for waits for its part's own switch (the list checkbox) while that switch is off.
 local partSwitchReasons = setmetatable({}, { __mode = "k" })
 function Rows.PartSwitchReason(ui, scope, setting)
-    local switch = ui.partByKey[ui.inspectedKey].presence
-    if not switch or switch == setting or Rows.ReadPresence(switch, scope) ~= false then return end
+    local part = ui.partByKey[ui.inspectedKey]
+    local switch = part.presence
+    if not switch or switch == setting or not Rows.PartOff(ui, part) then return end
     local reason = partSwitchReasons[switch]
     if not reason then
         reason = W.TurnOnReason(switch.label)
@@ -108,8 +118,8 @@ end
 local function NeedsGate(old, invoke)
     -- The page's own reason closures read their scope through the editor's invoke, like every other native gate.
     local _, label, off
-    if invoke then _, label, off = invoke(W.DisabledReasonText, old) else _, label, off = W.DisabledReasonText(old) end
-    return label and M.Tr(label), off
+    if invoke then _, label, off = invoke(W.DisabledReasonText, old, true) else _, label, off = W.DisabledReasonText(old, true) end
+    return label, off
 end
 -- The page names a switch by its full label ("Enable slanted bars"), the editor lists it shortened ("Slanted bars").
 local SHORTENED = { "Show ", "Enable " }
@@ -176,7 +186,8 @@ function Rows.NeedsText(ui, setting, old, invoke)
     local label, off = NeedsGate(old, invoke)
     -- The page words the unit/group scope lock as "Use custom settings for this scope"; the editor calls that switch "Own look".
     -- A value gate (W.SetValueReason) names a dropdown value, not a switch: its words stay on the hover.
-    if not label or off == "value" or label == M.Tr("Use custom settings for this scope") then return end
+    if not label or off == "value" or label == "Use custom settings for this scope" then return end
+    label = M.Tr(label)
     local goal = SwitchNamed(ui, label)
     if goal and goal.part == ui.inspectedKey and goal.scope == ui.scope then
         local switch = ui.partByKey[ui.inspectedKey].presence
@@ -243,8 +254,9 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
     return link
 end
 -- The refresh every unit-editor row shares: the row's refreshers, then the "Own look" link or the reason link. Runs once now
--- and on every show. old/invoke give the disabled reason for the reason link.
-function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, invoke)
+-- and on every show. old/invoke give the disabled reason for the reason link; frameScope is the scope whose frame gate speaks for
+-- the row: while that frame is off its reason is the only one and names no switch, so there is no link to build.
+function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, invoke, frameScope)
     local inherited, rowHeight
     if setting.overrideSwitch and scope ~= "all frames" then
         inherited, rowHeight = Rows.OwnLookLink(holder, ui, Active)
@@ -259,7 +271,9 @@ function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, 
             holder:SetHeight(shared and rowHeight + 20 or rowHeight)
         elseif old and (widget._msuf2AppliedEnabled == false or needs) then
             local text, goal
-            if widget._msuf2AppliedEnabled == false then text, goal = Rows.NeedsText(ui, setting, old, invoke) end
+            if widget._msuf2AppliedEnabled == false and not (frameScope and not M.EditorSpecs.FrameOn(frameScope, ui)) then
+                text, goal = Rows.NeedsText(ui, setting, old, invoke)
+            end
             needs = Rows.NeedsLine(holder, needs, text, goal, ui, widget)
             holder.needsLine = needs
         end

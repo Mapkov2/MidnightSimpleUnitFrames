@@ -275,14 +275,19 @@ local function BlockFields(spec)
     end
     return at
 end
--- The block of each row of a part (false for an unlisted row), read once.
+-- The block of each row of a part (false for an unlisted row) and its listed rows in block order, read once. Two rows of one
+-- saved key share a place in the table; their order in the part keeps them apart the same way every time.
 local function BlockOf(part)
     local of = part.blockOf
     if not of then
-        local fields = BlockFields(blocks[part.key])
+        local fields, place, listed = BlockFields(blocks[part.key]), {}, {}
         of = {}
-        for _, s in ipairs(part.settings) do of[s] = Rank(fields, s) or false end
-        part.blockOf = of
+        for index, s in ipairs(part.settings) do
+            of[s] = Rank(fields, s) or false
+            if of[s] then place[s], listed[#listed + 1] = of[s].pos + index / 100000, s end
+        end
+        table.sort(listed, function(a, b) return place[a] < place[b] end)
+        part.blockOf, part.blockListed = of, listed
     end
     return of
 end
@@ -290,17 +295,19 @@ end
 -- All settings shows. A Basics row stays in Basics, so does every row of a promoting block.
 local function SplitBlocks(part, basics, details)
     local of = BlockOf(part)
-    local lead, blocked, rest, view, others, seen, count = {}, {}, {}, {}, {}, {}, 0
+    local lead, blocked, rest, view, others, shown = {}, {}, {}, {}, {}, {}
     for _, list in ipairs({ basics, details }) do
         for _, s in ipairs(list) do
-            local into = of[s] and blocked or list == basics and lead or rest
-            into[#into + 1] = s
-            count = count + 1
-            seen[s] = count
+            shown[s] = true
+            if not of[s] then
+                local into = list == basics and lead or rest
+                into[#into + 1] = s
+            end
         end
     end
-    -- Two rows of one saved key share a place in the table; the list order keeps them apart the same way every time.
-    table.sort(blocked, function(a, b) return of[a].pos < of[b].pos or of[a].pos == of[b].pos and seen[a] < seen[b] end)
+    for _, s in ipairs(part.blockListed) do
+        if shown[s] then blocked[#blocked + 1] = s end
+    end
     for _, s in ipairs(lead) do view[#view + 1] = s end
     for _, s in ipairs(blocked) do
         local into = (s.basicRank or of[s].promote) and view or others
@@ -324,6 +331,19 @@ local function BlockEntries(part, list, titled)
             elseif headed then entry.block = "row" end
         end
         entries[#entries + 1] = entry
+    end
+    return entries
+end
+-- The same marks on the entries of a part that keeps its own headings (the unit Opacity): no split, so its colour links stay.
+local function MarkBlocks(part, entries)
+    local of, current, headed = BlockOf(part), nil, nil
+    for _, entry in ipairs(entries) do
+        local info = entry.setting and of[entry.setting]
+        if info then
+            if info.block ~= current then current, headed = info.block, info.under and headed or nil end
+            if info.head then entry.block, headed = "head", true
+            elseif headed then entry.block = "row" end
+        end
     end
     return entries
 end
@@ -576,7 +596,7 @@ local function AllLabel(ui, total)
     M.Theme.SetTranslatedText(button._msuf2Label, M.Format("All settings (%d)", total))
     M.Theme.FitButtonWidth(button, 96, ui.inspectWidth - 80)
 end
-function Sections.Entries(ui, part, mode, eligible, previewFields)
+local function SectionEntries(ui, part, mode, eligible, previewFields)
     local basics, details, rows, tests = {}, {}, {}, 0
     local adapter = ui.mod.adapter
     for _, s in ipairs(eligible or part.settings) do
@@ -605,7 +625,10 @@ function Sections.Entries(ui, part, mode, eligible, previewFields)
         end
     end
     local lead, blocked, rest
-    if (part.unitSection or part.groupBlocks) and blocks[part.key] then lead, blocked, rest, basics, details = SplitBlocks(part, basics, details) end
+    -- A part with kept headings (the unit Opacity) lists its rows under those headings, which carry the colour links.
+    if (part.unitSection or part.groupBlocks) and blocks[part.key] and not part.keepHeadings then
+        lead, blocked, rest, basics, details = SplitBlocks(part, basics, details)
+    end
     local total = #rows
     -- A test switch never pushes a part past the fold limits: its groups open as they did without it.
     local folds = total - tests
@@ -667,4 +690,8 @@ function Sections.Entries(ui, part, mode, eligible, previewFields)
     for _, s in ipairs(GovernedUnderSwitch(basics)) do entries[#entries + 1] = { setting = s } end
     for _, entry in ipairs(DetailEntries(ui, details, folds > 7, folds)) do entries[#entries + 1] = entry end
     return entries
+end
+function Sections.Entries(ui, part, mode, eligible, previewFields)
+    local entries = SectionEntries(ui, part, mode, eligible, previewFields)
+    return part.keepHeadings and MarkBlocks(part, entries) or entries
 end

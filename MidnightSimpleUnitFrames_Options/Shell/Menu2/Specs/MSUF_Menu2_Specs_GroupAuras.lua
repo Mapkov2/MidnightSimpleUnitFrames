@@ -40,7 +40,7 @@ local function Declaration(r)
     local args = { r.label }
     if kind == "slider" then args = { r.label, r.min, r.max, 1 }
     elseif kind == "dropdown" then args = { r.label, r.values } end
-    local decl = { kind = kind, values = r.values, enabled = r.enabled, alwaysOn = r.alwaysOn, beforeBind = r.beforeBind }
+    local decl = { kind = kind, values = r.values, enabled = r.enabled, reason = r.reason, alwaysOn = r.alwaysOn, beforeBind = r.beforeBind }
     if not r.layout then
         decl.row = { kind, meta.controlId, r.fallback, args, get = r.get, set = r.set, write = r.write, meta = meta, tip = r.tip,
             customSetReason = r.set and (r.note or GROUP_WRITE) or nil, scope = r.shared and "auras" or "groups", domain = "auras",
@@ -340,12 +340,20 @@ local function LayoutGate(scope, lane, key)
     end
 end
 
+-- The lane's own Visible switch and the group aura root switch both gate it (GP.AuraLaneEnabled reads the two).
+local function LaneReason(scope, lane)
+    local W = M.Widgets
+    return W.ReasonChain(W.TurnOnReason("Visible", function() return GP().AuraGroup(scope, lane).enabled ~= false end),
+        W.TurnOnReason("Enable group auras", function() return GP().AurasRoot(scope).enabled ~= false end))
+end
+
 local function LayoutRow(lane, def)
     local key, kind = def[1], def[3]
     Group("group-workspace.lane." .. lane .. ".layout." .. (def.token or M.AuraCatalogToken(key)), function(scope)
         -- The fixed fallback of a lane the page shows while nothing is saved.
         local fallback = def.fallback or GP().AURA_LAYOUT_DEFAULTS[lane][key]
         local r = { layout = true, key = key, kind = kind, label = def[2], fallback = fallback, enabled = LayoutGate(scope, lane, key),
+            reason = LaneReason(scope, lane),
             route = (def.route or def.external and lane == "externals") and Route(scope, ".auras." .. lane .. "." .. key) or nil }
         if kind == "slider" then
             local live = LayoutSlider(scope, lane, key, fallback)
