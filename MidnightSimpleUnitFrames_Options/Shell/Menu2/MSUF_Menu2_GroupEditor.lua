@@ -324,8 +324,16 @@ function adapter.Actions(part, scope, ui)
         return { M.AuraLists.Action(scope, part.key) }
     end
     -- Painted again with every control write, scope change and page refresh, as the unit editor's castbar note is; 7.0 drew it as a warning.
-    local note = part.key == "Target Highlight" and M.GroupIndicatorsParts.OutlineWarning(scope)
-    if note then return { note = note, tone = "warning" } end
+    if part.key ~= "Target Highlight" then return end
+    local note, layer = M.GroupIndicatorsParts.OutlineWarning(scope)
+    if not note then return end
+    return { note = note, tone = "warning", { label = M.Format("Set layer to %d", layer), click = function()
+        if M.BlockCombatAction() then return end
+        for _, row in ipairs(part.settings) do
+            if row.savedKey:find("targetIndicatorLayer", 1, true) then M.EditorSpecs.Access(row, "gf_" .. scope).write(layer) end
+        end
+        ui:RefreshSelection()
+    end } }
 end
 function adapter.HeaderAction(scope, ui)
     if scope == "priority" or Sections.Titles[scope] then return end

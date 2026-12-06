@@ -119,7 +119,9 @@ for _, kind in ipairs({ "name", "hp", "power" }) do
     local key = cfg.mouseoverKey
     Specs.AddRow("unit.text." .. kind .. ".mouseover", function(env)
         local unit, UP = env.unit, M.UnitPage
-        return { kind = "toggle", dependents = true, reason = TextReason(unit, cfg), enabled = function() return ShowOn(unit, cfg) end,
+        -- The Name part heads a block with it (UnitEditorSections blocks); the other texts list it as a plain row.
+        return { kind = "toggle", switch = kind == "name" or nil, dependents = true, reason = TextReason(unit, cfg),
+            enabled = function() return ShowOn(unit, cfg) end,
             row = { "toggle", "control", nil, { "Only show on mouseover", 16, -48, 304 },
                 get = function() return UP.ReadBool(unit, key, false) end,
                 write = { call = UP.SetBool, args = { "MSUF2_TEXT_MOUSEOVER", PreviewFlags() } }, --[[schema setter: UnitText.1]]
@@ -214,7 +216,9 @@ for kind, cfg in pairs(KINDS) do
     Specs.AddRow(prefix .. "hide_percent", function(env)
         local unit, slot, Mode, On = Env(env)
         local UP = M.UnitPage
+        -- The slot's value row is "HP value · Left" where this one is "Hide % sign · Left".
         return PageProjected({ kind = "toggle", reason = TextReason(unit, cfg), beforeBind = Relabel(env.setting, "Hide % sign"),
+            value = { (env.setting.label or ""):gsub("^.- · ", cfg.valueLabel .. " · "), "Percent" },
             enabled = function() return On() and tostring(Mode() or ""):find("PERCENT", 1, true) ~= nil end,
             row = { "toggle", "hidePercent", nil, { "Hide % sign", 16, -216, 304 },
                 get = function()
@@ -587,6 +591,7 @@ for control, info in pairs(INLINE_ROWS) do
         if name ~= "show" then
             local function InlineOn() return (UP.InlineTextState()) end
             decl.reason = M.Widgets.TurnOnReason(rows.show[4][1], InlineOn)
+            decl.value = name == "custom" and { rows.separator[4][1], "Custom" } or nil
             decl.enabled = name ~= "custom" and InlineOn or function()
                 local _, custom = UP.InlineTextState()
                 return InlineOn() and custom
@@ -687,11 +692,12 @@ local PORTRAIT_ROWS = {
     { "portraitPlacement", "dropdown", "ATTACHED", "Placement", "modes", "MSUF2_PORTRAIT_PLACEMENT", "active", dependents = true },
     { "portraitDetachedPoint", "dropdown", "RIGHT", "Portrait anchor point", "points", "MSUF2_PORTRAIT_DETACHED_POINT", "detached" },
     { "portraitDetachedTo", "dropdown", "LEFT", "Attach to frame point", "points", "MSUF2_PORTRAIT_DETACHED_TO", "detached" },
-    { "portraitOverlayAlign", "dropdown", "LEFT", "Overlay alignment", "overlay", "MSUF2_PORTRAIT_OVERLAY_ALIGN", "overlay", dependents = true },
+    { "portraitOverlayAlign", "dropdown", "LEFT", "Overlay alignment", "overlay", "MSUF2_PORTRAIT_OVERLAY_ALIGN", "overlay", dependents = true,
+        value = { "Placement", "Overlay on bar" } },
     { "portraitLevelOffset", "slider", 7, "Layer offset", { 0, 30, 1 }, "MSUF2_PORTRAIT_LEVEL", "active" },
     { "portraitAlpha", "slider", 100, "Portrait opacity", { 0, 100, 1 }, "MSUF2_PORTRAIT_ALPHA", "active" },
     { "portraitClassStyle", "dropdown", "BLIZZARD", "Class portrait style", ClassStyleValues, "MSUF2_PORTRAIT_CLASS_STYLE", "classRender",
-        normalize = function(value) return M.NormalizePortraitClassStyle(value) end },
+        normalize = function(value) return M.NormalizePortraitClassStyle(value) end, value = { "Render", "Class portrait" } },
     { "portraitBorderStyle", "dropdown", "NONE", "Border", "BORDERS", "MSUF2_PORTRAIT_BORDER", "ownBorder", dependents = true },
     { "portraitEdgeSoftness", "slider", 0, "Portrait edge softness", { 0, 30, 2 }, "MSUF2_PORTRAIT_EDGE_SOFTNESS", "softEdge" },
     { "portraitBorderArt", "dropdown", "FLAT", "Border art", "borderArt", "MSUF2_PORTRAIT_BORDER_ART", "border", dependents = true },
@@ -762,7 +768,7 @@ for _, def in ipairs(PORTRAIT_ROWS) do
                 row.write = { call = UP.SetPortraitValue, args = { reason }, fallback = default } --[[schema setter: UnitFrameVisuals.PortraitRows]]
             end
         end
-        local decl = { kind = kind, dependents = def.dependents, row = row, reason = PortraitReason(unit, key),
+        local decl = { kind = kind, dependents = def.dependents, row = row, reason = PortraitReason(unit, key), value = def.value,
             enabled = function() return GATE[gate](unit) end }
         if def.threeD then
             decl.onOptionSelected = function(value)
@@ -919,7 +925,7 @@ FontRow("scope.override.enabled", function(P, GP, _, Meta, _, _, env)
     spec.labelKey = "Use custom settings for this scope"
     -- The undo step is named by the page switch's label; the part retitles its copy (as the Bars switch does).
     local pageLabel = { GetText = function() return spec.labelKey end }
-    return { kind = "toggle", dependents = true, row = row, spec = function() return spec end,
+    return { kind = "toggle", switch = true, dependents = true, row = row, spec = function() return spec end,
         beforeBind = function(control) control._msuf2EditorHistoryWidget = { _msuf2Label = pageLabel } end }
 end)
 -- The shadow rows also wait for Text shadow (Slug is explained on hover).

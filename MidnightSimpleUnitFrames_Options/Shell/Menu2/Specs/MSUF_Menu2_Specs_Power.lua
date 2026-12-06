@@ -185,7 +185,7 @@ end
 
 for _, def in ipairs(ROWS) do
     Specs.AddRow(("unit.power." .. (def.meta or def.key or def.id)):lower(), function(env)
-        return { kind = def.kind, row = PowerRow(env.ctx, env.unit, def), dependents = def.dependents,
+        return { kind = def.kind, row = PowerRow(env.ctx, env.unit, def), dependents = def.dependents, switch = def.detach,
             enabled = GATES[def.gate], reason = PowerReasons(env.unit)[def.needs] }
     end)
 end
@@ -471,7 +471,7 @@ local function Helpers(K)
             local row = build()
             local kind = ROW_KIND[row[1]]
             return { kind = kind, row = row, enabled = gate, dependents = o.dependents, beforeBind = row.beforeBind,
-                reason = K.reason[o.needs], spec = function() return (o.declare or Declaration)(row, kind) end }
+                reason = K.reason[o.needs], value = o.value, spec = function() return (o.declare or Declaration)(row, kind) end }
         end)
     end
     K.Add = function(path, build, o) Register(ControlId(path), build, o or {}) end
@@ -489,7 +489,7 @@ local function Helpers(K)
                 if def.help then row.tip = Tip(def.helpTitle or row[4][1], def.help) end
                 if def.tip then row.tip = def.tip end
                 return row
-            end, { gate = def.gate, dependents = def.dependents, needs = rowNeeds })
+            end, { gate = def.gate, dependents = def.dependents, needs = rowNeeds, value = def.value })
         end
     end
     -- Page:SwitchAt: a toggle on a source key. o adds source ("player" or bars), default, apply, tip.
@@ -560,7 +560,8 @@ local function RegisterClassResource(K)
         { "dropdown", "widthMode", "player", { "Width mode", WIDTH_MODES }, field = "classPowerWidthMode", apply = A.ApplyClassPowerSource,
             help = "Auto fit pips is active only for Circle, Diamond and Hex. It uses pip count x pip size plus gaps.",
             gate = "cp", dependents = true },
-        { "slider", "width", 0, { "Width", 30, 800, 1 }, field = "classPowerWidth", gate = "cpWidth", needs = false },
+        { "slider", "width", 0, { "Width", 30, 800, 1 }, field = "classPowerWidth", gate = "cpWidth", needs = false,
+            value = { "Width mode", "Custom" } },
         { "slider", "x", 0, { "Offset X", -800, 800, 1 }, field = "classPowerOffsetX", gate = "cp" },
         { "slider", "y", 0, { "Offset Y", -800, 800, 1 }, field = "classPowerOffsetY", gate = "cp" },
         { "slider", "level", 5, { "Class Resource layer", 0, 30, 1 }, field = "classPowerFrameLevelOffset", gate = "cp",
@@ -807,7 +808,7 @@ local function RegisterDetachedPower(K)
     for _, slot in ipairs(SLOTS) do
         K.HideToggle("detached_power.text.powerText" .. slot .. "HidePercentSymbol", "Hide " .. slot:lower() .. " % sign",
             "powerText" .. slot .. "HidePercentSymbol", { source = "player", apply = A.ApplyDetachedPowerText, gate = "powerHide" .. slot,
-                needs = "dpb" })
+                needs = "dpb", value = { slot .. " slot", "Percent" } })
     end
     K.Add("detached_power.text.outline", function() return PlayerOutlineRow(A) end, { gate = "dpbText", needs = "dpb" })
     for index, axis in ipairs({ "X", "Y" }) do
@@ -843,7 +844,8 @@ local function RegisterExtraHealth(K)
         { "dropdown", "widthMode", "class", { "Width mode", A.PLAYER_HP_WIDTH_VALUES }, field = "playerHPBarWidthMode", gate = "hp",
             dependents = true, tip = Tip("Width Mode", "Class Resource and Player Power follow existing frames. Custom uses the "
                 .. "slider below. Width is resolved only during layout refresh.") },
-        { "slider", "manualWidth", 0, { "Custom width", 20, 1200, 1 }, field = "playerHPBarWidth", gate = "hpManual", needs = false },
+        { "slider", "manualWidth", 0, { "Custom width", 20, 1200, 1 }, field = "playerHPBarWidth", gate = "hpManual", needs = false,
+            value = { "Width mode", "Custom" } },
         { "dropdown", "shape", "BAR", { "HP shape", A.PLAYER_HP_SHAPE_VALUES }, field = "playerHPBarShape", gate = "hp",
             dependents = true, tip = Tip("HP Shape", "Bar keeps the normal statusbar. Follow Player Power mirrors the independent "
                 .. "detached Player power shape. Orb uses a single vertical fill.") },
@@ -897,7 +899,8 @@ local function RegisterExtraHealth(K)
     })
     for _, slot in ipairs(SLOTS) do
         K.HideToggle("player_hp.text.playerHPBarText" .. slot .. "HidePercentSymbol", "Hide " .. slot:lower() .. " % sign",
-            "playerHPBarText" .. slot .. "HidePercentSymbol", { apply = A.ApplyPlayerHPText, gate = "hpHide" .. slot })
+            "playerHPBarText" .. slot .. "HidePercentSymbol", { apply = A.ApplyPlayerHPText, gate = "hpHide" .. slot,
+                value = { slot .. " slot", "Percent" } })
     end
 end
 
@@ -910,7 +913,7 @@ local function RegisterAltMana(K)
     K.Controls("alternative_mana.layout", "bars", A.ApplyClassPower, {
         { "dropdown", "widthMode", "player", { "Width mode", A.ALT_MANA_WIDTH_VALUES }, field = "altManaWidthMode", gate = "alt",
             dependents = true },
-        { "slider", "width", 0, { "Custom width", 20, 1200, 1 }, field = "altManaWidth", gate = "altWidth" },
+        { "slider", "width", 0, { "Custom width", 20, 1200, 1 }, field = "altManaWidth", gate = "altWidth", value = { "Width mode", "Custom" } },
         { "slider", "height", 4, { "Height", 2, 30, 1 }, field = "altManaHeight", gate = "alt" },
         { "slider", "x", 0, { "X offset", -1000, 1000, 1 }, field = "altManaOffsetX", gate = "alt" },
         { "slider", "y", -2, { "Y offset", -50, 50, 1 }, field = "altManaOffsetY", gate = "alt" },
@@ -926,7 +929,7 @@ local function RegisterAltMana(K)
         { "dropdown", "mode", "PERCENT", { "Format", A.Page.ALT_MANA_TEXT_VALUES }, field = "altManaTextMode", gate = "altText",
             dependents = true, needs = "altText" },
         { "dropdown", "sep", "/", { "Delimiter", A.DETACHED_POWER_SEPARATORS }, field = "altManaTextSeparator", gate = "altSep",
-            needs = "altText" },
+            needs = "altText", value = { "Format", "Current / Max" } },
         { "dropdown", "anchor", "center", { "Position", A.TEXT_SLOT_VALUES }, field = "altManaTextAnchor", gate = "altText",
             needs = "altText" },
         { "slider", "size", 12, { "Text size", 6, 48, 1 }, field = "altManaTextSize", gate = "altText", needs = "altText" },
@@ -934,7 +937,7 @@ local function RegisterAltMana(K)
         { "slider", "y", 0, { "Text Y", -300, 300, 1 }, field = "altManaTextOffsetY", gate = "altText", needs = "altText" },
     }, "alt")
     K.HideToggle("alternative_mana.text.altManaTextHidePercentSymbol", "Hide % sign", "altManaTextHidePercentSymbol",
-        { apply = A.ApplyClassPower, gate = "altHide", needs = "altText" })
+        { apply = A.ApplyClassPower, gate = "altHide", needs = "altText", value = { "Format", "Percent" } })
 end
 
 -- Resource extras (Pages/MSUF_Menu2_ResourceExtras.lua). The page binds its rows with its own ROW_OPTIONS.bind (workspace

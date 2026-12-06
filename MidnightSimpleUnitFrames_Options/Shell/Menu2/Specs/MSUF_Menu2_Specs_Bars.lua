@@ -36,7 +36,8 @@ function Bars.Row(tail, build)
             setting.resolve = function() return invoke(resolve) end
         end
         return { kind = def.kind, row = row, spec = function() return spec end, switch = def.switch,
-            dependents = def.dependents, enabled = def.enabled, reason = def.reason, beforeBind = def.beforeBind, invoke = invoke }
+            dependents = def.dependents, enabled = def.enabled, reason = def.reason, value = def.value, beforeBind = def.beforeBind,
+                invoke = invoke }
     end)
 end
 
@@ -57,7 +58,7 @@ function Bars.Painter(tail, build)
     end)
 end
 
--- The cross pad of a fade direction, drawn as the 7.0 page draws it (BuildDirectionPad, same sizes): one panel with four arrows, an
+-- The cross pad of a fade direction: one panel with four arrows (larger than the 7.0 page's, which read small), an
 -- arrow lit while its direction is on, the whole pad dimmed while its gate is shut and each arrow greyed with the gate's reason. A
 -- pad keeps four rows, one per arrow, with the catalog ids, saved keys and clicks of the four buttons it replaces. The UP row draws
 -- the pad and its widget is the pad's up arrow (its id is the pad's own, named "Gradient direction" for search); every other row is
@@ -66,7 +67,9 @@ end
 -- spec(env) resolves the pad the four rows share: { title, enabled, reason, invoke, silent, history, lit(), declaration(value, glyph),
 -- click(value) } where lit() is { UP = bool, ... }, click(value) the toggle of one direction and history = true makes a click one undo
 -- step named by the arrow's glyph (a pad without it records none of its own).
-local PAD_W, PAD_H, ARROW_W, ARROW_H, ARROW_STEP = 104, 78, 22, 18, 23
+local PAD_W, PAD_H, ARROW_W, ARROW_H, ARROW_STEP = 116, 92, 28, 24, 30
+-- A lit arrow fills light (gold under the Forever skin), where the theme's light glyph is lost.
+local LIT_GLYPH = { 0.04, 0.06, 0.10, 1 }
 local ARROWS = { { "UP", "^", 0, -1 }, { "LEFT", "<", -1, 0 }, { "RIGHT", ">", 1, 0 }, { "DOWN", "v", 0, 1 } }
 local ARROW_TIP = "Adds or removes a fade direction; the shade darkens toward this arrow. Directions can be combined, and one always stays on."
 
@@ -93,13 +96,9 @@ end
 
 local function DrawPad(row, width, pad, clicks)
     local T = M.Theme
-    local rim = T.colors.coreRim or { 0.043, 0.096, 0.150 }
     local frame = T.Panel(row, nil, T.colors.panel2 or { 0.014, 0.038, 0.072, 0.55 }, T.colors.borderSoft)
     frame:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
     frame:SetSize(PAD_W, PAD_H)
-    local hub = T.Panel(frame, nil, rim, rim)
-    hub:SetPoint("CENTER")
-    hub:SetSize(10, 10)
     frame.arms, frame.buttons = {}, {}
     for _, arrow in ipairs(ARROWS) do
         local value, glyph = arrow[1], arrow[2]
@@ -127,7 +126,10 @@ local function SyncPad(frame, decl, pad, Active, Enabled)
     for value, button in pairs(frame.arms) do
         -- An arrow repaints its whole surface on SetActive; one whose direction did not change keeps its paint.
         local want = lit[value] == true
-        if (button._msuf2Active or false) ~= want then button:SetActive(want) end
+        if (button._msuf2Active or false) ~= want then
+            button._msuf2LabelColor = want and LIT_GLYPH or nil
+            button:SetActive(want)
+        end
         W.SetControlEnabled(button, on)
     end
     frame:SetAlpha(on and 1 or 0.45)

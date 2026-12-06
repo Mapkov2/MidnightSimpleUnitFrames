@@ -142,7 +142,12 @@ local function SameState(a, b, label)
 end
 local function Lit(frame)
     local lit = {}
-    for _, edge in ipairs(EDGES) do lit[edge] = frame.arms[edge:upper()]._msuf2Active == true end
+    for _, edge in ipairs(EDGES) do
+        local arrow = frame.arms[edge:upper()]
+        lit[edge] = arrow._msuf2Active == true
+        -- A lit arrow carries its dark glyph, an unlit one the theme's own.
+        assert((arrow._msuf2LabelColor ~= nil) == lit[edge], edge .. " arrow: the glyph colour does not follow the lit state")
+    end
     return lit
 end
 
@@ -153,7 +158,7 @@ local function CheckShape(ui, pad, label)
     for _, edge in ipairs(EDGES) do
         local button = frame.arms[edge:upper()]
         assert(button and button:GetText() == GLYPHS[edge], label .. ": the " .. edge .. " arrow has the wrong glyph")
-        assert(button:GetWidth() == 22 and button:GetHeight() == 18, label .. ": the " .. edge .. " arrow is not the 7.0 size")
+        assert(button:GetWidth() == 28 and button:GetHeight() == 24, label .. ": the " .. edge .. " arrow is not 28 x 24")
     end
     local lead = frame.arms.UP
     local schema = assert(lead._msuf2ControlSchema, label .. ": the pad has no declaration")

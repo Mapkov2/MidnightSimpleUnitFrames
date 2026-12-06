@@ -156,11 +156,12 @@ Specs.AddRow("unit.castbar.utility_anchor", function(env)
 end)
 
 -- A numeric general row of the castbar (size and layer rows): the saved number, or the default.
-local function SliderRow(path, id, label, low, high, reason, keyOf, defaultOf, enabled)
+local function SliderRow(path, id, label, low, high, reason, keyOf, defaultOf, enabled, value)
     Specs.AddRow("unit.castbar." .. path, function(env)
         local unit, UP = env.unit, M.UnitPage
         local key, default = keyOf(unit), defaultOf(unit)
-        return { kind = "slider", enabled = enabled, reason = BackendReason(unit), row = { "slider", id, default, { label, low, high, 1, env.width },
+        return { kind = "slider", enabled = enabled, value = value, reason = BackendReason(unit),
+            row = { "slider", id, default, { label, low, high, 1, env.width },
             get = function() return ReadNumber(key, default) end,
             write = { call = SetNumber, keyOnly = true, args = { reason } }, --[[schema setter: UnitFrameVisuals.22, UnitFrameVisuals.27, UnitFrameVisuals.28]]
             scope = unit, meta = UP.SettingMeta(env.ctx, "castbar." .. path, "general", key), roundStep = true } }
@@ -291,7 +292,7 @@ Specs.AddRow("unit.castbar.spell_text_width_mode", function(env)
 end)
 SliderRow("spell_text_manual_width", "spellTextManualWidth", "Manual text width", 20, 500, "MSUF2_CASTBAR_SPELL_MAX_WIDTH",
     function(unit) return DetailKey(unit, "SpellNameMaxWidth") end, function() return 0 end,
-    function(unit) return TextOn(unit) and ReadSpellTextWidthMode(unit) == "CLIP" end)
+    function(unit) return TextOn(unit) and ReadSpellTextWidthMode(unit) == "CLIP" end, { "Width behavior", "Manual width" })
 
 -- Player: the spell rank (Classic clients).
 Specs.AddRow("unit.castbar.show_spell_rank", function(env)
@@ -364,10 +365,10 @@ end)
 -- The castbar swatches of that page. The declaration is what the page leaves on its swatch (a text-color detail carries no
 -- label key), and state() names the provider the picker captures and restores (the row's undo state, which the part's colors
 -- palette reads through the spec). Each swatch gates as the page's refresh does.
-local function CastColor(id, label, path, get, set, state, enabled, detail, reason)
+local function CastColor(id, label, path, get, set, state, enabled, detail, reason, value)
     Specs.AddRow(COLORS .. id, function()
         local meta = M.AdvancedColorsParts.Meta(path)
-        return { kind = "color", enabled = enabled, reason = reason, state = state, row = { "color", meta.controlId, nil, { label } },
+        return { kind = "color", enabled = enabled, reason = reason, value = value, state = state, row = { "color", meta.controlId, nil, { label } },
             spec = function()
                 return { id = meta.controlId, kind = "color", labelKey = not detail and label or nil, settingPath = meta.settingKey,
                     scope = "colors", applyDomain = "castbar", meta = meta, get = get, set = set,
@@ -381,7 +382,7 @@ CastColor("castbar.player.override.custom.color", "Custom color", "castbar.playe
         local C = M.AdvancedColorsParts
         if not C.ApiSetRGB("SetPlayerCastbarOverrideColor", r, g, b) then C.ApplyCastbarColors() end
     end, Specs.ContextState("cast.player_override"), function() return not not PlayerOverrideOn() and PlayerOverrideMode() == "CUSTOM" end,
-    nil, M.Widgets.TurnOnReason("Player override", PlayerOverrideOn))
+    nil, M.Widgets.TurnOnReason("Player override", PlayerOverrideOn), { "Mode", "Custom color" })
 CastColor("castbar.focus.override.custom.color", "Focus interruptible cast color", "castbar.focus_override.custom_color",
     function() return M.AdvancedColorsParts.TableRGB(M.AdvancedColorsParts.G(), "focusCastbarOverrideColor", 0.58, 0.52, 1) end,
     function(r, g, b)

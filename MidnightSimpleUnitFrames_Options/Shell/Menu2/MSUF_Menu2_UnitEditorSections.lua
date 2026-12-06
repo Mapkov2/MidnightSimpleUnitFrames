@@ -224,6 +224,35 @@ local blocks = {
         { head = "enablePowerGradient", rows = "powerGradientStrength powerGradientDirUp powerGradientDirLeft powerGradientDirRight"
             .. " powerGradientDirDown" },
         { head = "powerGlossEnabled", rows = "powerGlossStrength" },
+        { head = "powerBarDetached", rows = "detachedPowerBarShape detachedPowerBarSyncClassPower detachedPowerBarAnchorToClassPower"
+            .. " detachedPowerBarWidthMode detachedPowerBarWidth detachedPowerBarHeight detachedPowerOrbSize detachedPowerBarOutline"
+            .. " detachedPowerBarOffsetX detachedPowerBarOffsetY playerPowerHideOOC playerPowerHideWhenEmpty"
+            .. " playerPowerHideWhenFull playerPowerIndependentVisibility detachedPowerBarTextOnBar powerFontSize powerTextCenterOffsetX"
+            .. " powerTextCenterOffsetY powerTextMode powerTextLeft powerTextCenter powerTextRight powerTextCenterHidePercentSymbol"
+            .. " powerTextLeftHidePercentSymbol powerTextRightHidePercentSymbol" },
+    },
+    ["Name and texts"] = { { head = "nameTextMouseover", rows = "nameTextMouseoverFadeIn nameTextMouseoverFadeOut" } },
+    Opacity = { { head = "oocFadeEnabled", rows = "oocFadeAlpha" } },
+    ["Buff coverage"] = {
+        { title = "Buffs", rows = "buffCoverageIntellect buffCoverageSpirit buffCoverageStamina buffCoverageWild buffCoverageThorns"
+            .. " buffCoverageThornsTankOnly buffCoverageBlessings" },
+        { head = "buffCoverageBlessingPriorities", rows = "" },
+        { title = "DPS", under = true, rows = "buffCoverageBlessingDPS1 buffCoverageBlessingDPS2 buffCoverageBlessingDPS3" },
+        { title = "Healer", under = true, rows = "buffCoverageBlessingHealer1 buffCoverageBlessingHealer2 buffCoverageBlessingHealer3" },
+        { title = "Tank", under = true, rows = "buffCoverageBlessingTank1 buffCoverageBlessingTank2 buffCoverageBlessingTank3" },
+        { under = true, rows = "buffCoverageBlessingDRUID buffCoverageBlessingHUNTER buffCoverageBlessingMAGE buffCoverageBlessingPALADIN"
+            .. " buffCoverageBlessingPRIEST buffCoverageBlessingROGUE buffCoverageBlessingSHAMAN buffCoverageBlessingWARLOCK"
+            .. " buffCoverageBlessingWARRIOR" },
+        { title = "Appearance", rows = "buffCoverageGlow buffCoverageCombat buffCoverageSize buffCoverageAnchor buffCoverageX"
+            .. " buffCoverageY buffCoverageLayer" },
+    },
+    Scaling = {
+        { rows = "frameScaleMode frameScaleManual autoScaleIndicatorsOnResize autoScaleAurasOnResize autoScaleTrackedOnResize" },
+        { head = "layoutTiersEnabled", rows = "excludeHiddenGroups" },
+        { title = "1–10 players", under = true, rows = "scaleAt10 tier10Width tier10Height tier10Growth tier10Position tier10X tier10Y" },
+        { title = "11–20 players", under = true, rows = "scaleAt20 tier20Width tier20Height tier20Growth tier20Position tier20X tier20Y" },
+        { title = "21–25 players", under = true, rows = "scaleAt25 tier25Width tier25Height tier25Growth tier25Position tier25X tier25Y" },
+        { title = "26+ players", under = true, rows = "scaleOver25 tier40Width tier40Height tier40Growth tier40Position tier40X tier40Y" },
     },
     ["Absorb and heal prediction"] = {
         { head = "positive.enabled", rows = "absorbBarTexture absorbBarOpacity absorbAnchorMode absorbBarHeight absorbBarOffsetY"
@@ -240,7 +269,8 @@ local function BlockFields(spec)
     for index, block in ipairs(spec) do
         for field in ((block.head or "") .. " " .. block.rows):gmatch("%S+") do
             pos = pos + 1
-            at[field] = { pos = pos, block = index, head = field == block.head, promote = block.promote, title = block.title }
+            at[field] = { pos = pos, block = index, head = field == block.head, promote = block.promote, title = block.title,
+                under = block.under }
         end
     end
     return at
@@ -260,14 +290,17 @@ end
 -- All settings shows. A Basics row stays in Basics, so does every row of a promoting block.
 local function SplitBlocks(part, basics, details)
     local of = BlockOf(part)
-    local lead, blocked, rest, view, others = {}, {}, {}, {}, {}
+    local lead, blocked, rest, view, others, seen, count = {}, {}, {}, {}, {}, {}, 0
     for _, list in ipairs({ basics, details }) do
         for _, s in ipairs(list) do
             local into = of[s] and blocked or list == basics and lead or rest
             into[#into + 1] = s
+            count = count + 1
+            seen[s] = count
         end
     end
-    table.sort(blocked, function(a, b) return of[a].pos < of[b].pos end)
+    -- Two rows of one saved key share a place in the table; the list order keeps them apart the same way every time.
+    table.sort(blocked, function(a, b) return of[a].pos < of[b].pos or of[a].pos == of[b].pos and seen[a] < seen[b] end)
     for _, s in ipairs(lead) do view[#view + 1] = s end
     for _, s in ipairs(blocked) do
         local into = (s.basicRank or of[s].promote) and view or others
@@ -283,7 +316,8 @@ local function BlockEntries(part, list, titled)
         local entry, info = { setting = s }, of[s]
         if info then
             if info.block ~= current then
-                current, headed = info.block, nil
+                -- A block that says "under" stays under the head above it (the rows of a raid size sit under its switch).
+                current, headed = info.block, info.under and headed or nil
                 if titled and info.title then entries[#entries + 1] = { heading = info.title } end
             end
             if info.head then entry.block, headed = "head", true
@@ -571,7 +605,7 @@ function Sections.Entries(ui, part, mode, eligible, previewFields)
         end
     end
     local lead, blocked, rest
-    if part.unitSection and blocks[part.key] then lead, blocked, rest, basics, details = SplitBlocks(part, basics, details) end
+    if (part.unitSection or part.groupBlocks) and blocks[part.key] then lead, blocked, rest, basics, details = SplitBlocks(part, basics, details) end
     local total = #rows
     -- A test switch never pushes a part past the fold limits: its groups open as they did without it.
     local folds = total - tests

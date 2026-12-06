@@ -43,6 +43,9 @@ assert(text and label == "B" and off == true, "ReasonChain dropped the switch of
 text, label, off = W.ReasonChain(W.TurnOnReason("C"))()
 assert(label == "C" and not off, "ReasonChain dropped an on-switch")
 
+text, label, off = W.SetValueReason("Width behavior", "Manual width")()
+assert(text == 'Set "Width behavior" to "Manual width" to change this.' and label == "Width behavior" and off == "value", "SetValueReason lost its choice")
+assert(W.SetValueReason("A", "B", function() return true end)() == nil, "a met value still speaks")
 local function Editor(page, start)
     assert(M.Open("home"))
     mw:RunTimers()
@@ -129,40 +132,43 @@ local function Allowed(ui, part, label, state)
     end
 end
 local CLASS_RESOURCES = "Class Resources own the player power bar; the section notice says so"
-local MODE = "a mode picked in a dropdown gates it; a value is not a switch to name"
-Allow("the Bar mode picks which of these apply; a mode is a value", "Bar gradients", "Health Gradient|Health strength|High|Low|Mid|Reset gradient", "all frames")
-Allow("the Bar mode picks which of these apply; a mode is a value", "Health", "Dark mode bar color|Unified bar color", "all frames")
-Allow("the group bar mode (dark, unified, custom) gates it; a mode is a value", "Health", "Health bar color", "mythicraid|party|raid")
-Allow("any one of the Show on castbar switches unlocks them, so there is no single switch to name", "Interrupt and latency",
+local NO_SINGLE = "no single switch or choice to name"
+local NOT_FOR = "the frame type does not have it"
+-- No single switch or choice to name.
+Allow("any one of the Show on castbar switches unlocks them, so there is " .. NO_SINGLE, "Interrupt and latency",
     "Anchor|Indicator style|Indicator size|Auto-size to castbar height|Interrupt availability markers"
     .. "|Shade cast time after interrupts recover|X offset|Y offset", "all frames")
-Allow("it applies to the True Outline style only; a style is a value", "Outline and borders|Borders and highlights|Frame Outline", "Keep outline on frame")
+Allow("the Offline Members switch or Fade offline members unlocks it, so there is " .. NO_SINGLE, "Opacity", "Offline", "mythicraid|party|raid")
+Allow("the growth direction and the bar layout both gate it, so there is " .. NO_SINGLE, "Buffs|Debuffs", "Per row")
+Allow("the Dragon artwork switch or the Blizzard shape's elite dragon unlocks it, so there is " .. NO_SINGLE, "Portrait", "Dragon draw order")
+Allow("the castbar the colors page's Editing selector names gates it, a selector outside this part", "Castbar", "Target text color")
+Allow("the group bar mode gates it with three of its modes, so there is " .. NO_SINGLE, "Health", "Health bar color", "mythicraid|party|raid")
+Allow("any slot showing a number unlocks it, so there is " .. NO_SINGLE, "Health text", "Short numbers", "mythicraid|party|raid")
+Allow("the slot's format must show a percent; its slot row is a text slot of the preview", "Health text",
+    "Hide % sign · Center|Hide % sign · Left|Hide % sign · Right", "mythicraid|party|raid")
 Allow("a shared or group setting: a unit that keeps its own look cannot change it", "Borders and highlights", "Group threat visuals show for")
-Allow("this frame type has no purge border (Target and Focus only)", "Borders and highlights|Highlights", "Purge border")
-Allow("the growth direction or the bar layout gates it; both are values", "Buffs|Debuffs", "Per row")
-Allow("the Width behavior dropdown must read Clip; a value", "Castbar text", "Manual text width")
-Allow("the castbar the colors page's Editing selector names gates it; a value", "Castbar", "Target text color")
-Allow("the Mode dropdown must read Custom color; a value", "Castbar", "Custom color")
-Allow("the slot's format must show a percent; a value", "HP Text|Power Text", "Hide % sign · Center|Hide % sign · Left")
-Allow(MODE, "Portrait", "Class portrait style|Overlay alignment|Dragon draw order")
 Allow("the selected indicator's own switch lives in the indicator list, not in this part", "Status icons",
-    "Advanced status indicator test mode|Raid group style")
+    "Advanced status indicator test mode|Raid group style|Color by level difficulty|Color by threat|Background|DPS|Healer|Tank")
+Allow("the selected slot indicator must read Custom; that choice lives in the indicator list, not in this part", "Corner indicators",
+    "Custom Color|Filter|Spell IDs (comma-separated)|When")
+Allow("it needs a resource mark (Add resource mark) and that mark's mode, so there is " .. NO_SINGLE, "Resource marks",
+    "Mark and threshold color|Resource value|Spell ID, link or name")
+-- Does not apply to this frame.
+Allow(NOT_FOR .. " (Target and Focus only)", "Borders and highlights|Highlights", "Purge border")
 Allow("these units list no Dispel switch, so the preview has nothing to turn on", "Dispel|Dispel Symbol",
     "Runtime Preview: live UnitFrame|Runtime Preview: live UnitFrame (drag)", "focustarget|pet|pettarget|targettarget")
 Allow("Pet Target has no Blizzard frame to keep", "Visibility", "Force Blizzard frame on", "pettarget")
-Allow("the width mode or the text format gates it; a value", "Alt mana bar", "Custom width|Delimiter")
-Allow("the width mode must read Custom; a value", "Class resource", "Width")
-Allow("the width mode must read Custom; a value", "Extra health bar", "Custom width")
-Allow("it needs a resource mark (Add resource mark) and that mark's mode, not a switch", "Resource marks",
-    "Mark and threshold color|Resource value|Spell ID, link or name")
-Allow("the Custom separator choice gates it; a value", "Text settings", "Custom separator")
--- It sits right under its own switch, which a block tag in the part's table would make a block head (no line, no cost).
--- Until then a reason line would build one more frame on every first open of Opacity (+2 % of its cold cost).
-Allow("it sits directly under its own switch, Fade frame out of combat; the muted look says enough", "Opacity", "Out of Combat Opacity")
-Allow(CLASS_RESOURCES, "Power", "Anchor to Class Resource|Detach from frame|Detached height|Detached shape|Detached width|Embed into health"
+Allow("preserved raid groups are a Raid and Mythic Raid layout", "Whole group", "Preserve raid groups|Collapse empty preserved raid groups", "party")
+Allow("raid size overrides are a Raid and Mythic Raid layout", "Scaling", "Use raid size overrides", "party")
+Allow("role sorting across the raid is a Raid and Mythic Raid option", "Sorting", "Alphabetize names within roles|Sort roles across entire raid", "party")
+Allow("the Party layout options are for Party", "Whole group", "Center party frames while solo|Use Party layout for raids up to 5 players",
+    "mythicraid|raid")
+Allow("groups 5-8 hide in Mythic raids only", "Visibility", "Hide groups 5–8 in Mythic raids", "party|raid")
+Allow("the group already shows MSUF frames, so there is nothing to hand over", "Whole group", "Use MSUF", "mythicraid")
+-- The section notice says why.
+Allow(CLASS_RESOURCES, "Power", "Anchor to Class Resource|Detach from frame|Detached height|Detached layer|Detached shape|Detached width|Embed into health"
     .. "|Hide when resource is missing|Orb size|Power bar height|Sync width to Class Resource", "player", "on")
 Allow(CLASS_RESOURCES, "Borders and highlights", "Border thickness|Power bar border", "player", "on")
-Allow("the slot's format must show a percent; a value", "Power", "Hide center % sign|Hide left % sign", "player", "on")
 
 -- Own look on, every other switch of every part at `value` (a write the frame switch would answer by greying the scope is undone).
 local function Flip(ui, value)
@@ -213,6 +219,18 @@ local function CheckPart(ui, part, state)
     end
 end
 
+-- A group scope the test world leaves off greys every row with "Frame disabled", which hides what each row says; its Enable switch alone
+-- turns the frame on (the other switches stay at their defaults).
+local function FrameOn(ui)
+    for _, part in ipairs(ui.parts) do
+        for _, s in ipairs(part.settings) do
+            if tostring(s.control):match("field%.enabled$") then
+                local access = Specs.Access(s, Specs.ScopeOf(ui, s))
+                if access and access.get() ~= true then access.set(true) end
+            end
+        end
+    end
+end
 -- The group runtime of the test world restyles frames it never built when every group switch is on, so a group editor skips that state.
 local function Sweep(ui, name, states)
     local scopes = {}
@@ -222,7 +240,7 @@ local function Sweep(ui, name, states)
         for _, scope in ipairs(scopes) do
             assert(ui:SetScope(scope), "cannot open " .. name .. " scope " .. scope)
             mw:RunTimers()
-            if state ~= "default" then Flip(ui, state == "on") end
+            if state == "frame" then FrameOn(ui) elseif state ~= "default" then Flip(ui, state == "on") end
             for _, part in ipairs(ui.parts) do
                 if not part.utility then CheckPart(ui, part, state) end
             end
@@ -231,7 +249,7 @@ local function Sweep(ui, name, states)
 end
 
 Sweep(Editor("uf_player", "uf_editor"), "unit editor", { "default", "off", "on" })
-Sweep(Editor("raid", "gf_editor"), "group editor", { "default", "off" })
+Sweep(Editor("raid", "gf_editor"), "group editor", { "default", "frame", "off" })
 assert(checked > 200 and greyed > 20 and spoke > 10 and pads > 0,
     ("the sweep saw too little: %d rows, %d grey, %d with a reason, %d pads"):format(checked, greyed, spoke, pads))
 if #problems > 0 then

@@ -277,7 +277,8 @@ function Parts.OutlineWarning(scope)
     if border.enabled and border.a > 0 and not border.textureInside
         and border.layer > MSUF.UF.Layers.ClampLayer(Val(scope, "targetIndicatorLayer"), 0)
         and border.thickness >= max(1, min(8, floor(Num(scope, "targetIndicatorSize", 2) + 0.5))) then
-        return M.Format("The frame outline can cover the target highlight. Set the target highlight layer to %d or higher.", border.layer)
+        return M.Format("The frame outline can cover the target highlight. Set the target highlight layer to %d or higher.", border.layer),
+            border.layer
     end
 end
 

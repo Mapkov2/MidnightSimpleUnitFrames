@@ -323,7 +323,7 @@ for _, def in ipairs(ABSORB) do
             numeric = anchor or nil, afterWrite = ABSORB_AFTER[key] and ABSORB_AFTER[key](GB) or nil,
             meta = GB.GP.AbsorbControlMeta(ABSORB_FRAMES[tab], path, nil, ABSORB_FRAMES, SelectAbsorbTab) }
         local rules = TabRules(GB, tab)
-        return { kind = kind, row = row, dependents = isSwitch, options = AbsorbOptions(GB),
+        return { kind = kind, row = row, dependents = isSwitch, switch = isSwitch or nil, options = AbsorbOptions(GB),
             reason = isSwitch and ScopeReason(GB) or rules.reason, enabled = not isSwitch and rules.enabled or GB.ScopedControls }
     end)
 end
@@ -456,6 +456,7 @@ for _, def in ipairs(OUTLINE) do
     BarsRow(tail, function(GB, env)
         local slider = kind == "slider"
         return { kind = kind, options = OutlineOptions(GB), reason = not inside and ScopeReason(GB) or nil,
+            value = inside and { "Outline style", "True Outline" } or nil,
             enabled = inside and function() return FrameBorderOn(GB) end or GB.ScopedControls,
             row = { kind, key, default, slider and { label, range[1], range[2], range[3], env.width } or { label },
                 path = path, reason = applyReason, tip = tip, tipOpts = slider and "plain" or nil,
@@ -783,7 +784,7 @@ Specs.AddRow("menu2.opt.bars.global.scope.override.enabled", function(env)
     -- The page's undo step is named and sourced by the page switch's own label; the part retitles its copy, so the
     -- history reads the page label from a stand-in (the same hand-off the page clone uses for its original).
     local pageLabel = { GetText = function() return "Use custom settings for this scope" end }
-    return { kind = "toggle", dependents = true, row = row, spec = function() return spec end,
+    return { kind = "toggle", switch = true, dependents = true, row = row, spec = function() return spec end,
         beforeBind = function(control) control._msuf2EditorHistoryWidget = { _msuf2Label = pageLabel } end,
         invoke = Specs.Bars.Invoker(env.unit) }
 end)

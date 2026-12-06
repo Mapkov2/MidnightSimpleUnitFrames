@@ -24,7 +24,8 @@ local MASTERS = {
 }
 local function Master(env, e)
     local gp, ctx, key = GP(), env.ctx, e[1]
-    return { kind = "toggle",
+    -- The blessing priorities switch heads the blessing rows (UnitEditorSections blocks); the others are their parts' own switches.
+    return { kind = "toggle", switch = key == "buffCoverageBlessingPriorities" or nil,
         row = { "sectionSwitch", key, false, { e[2] }, scope = "group", domain = e[3], tip = Specs.Tip(e[2]),
             get = function() return Flag(gp.CurrentScope(), key) end,
             write = { call = gp.Set, group = true, args = { e[3] }, after = function() gp.RefreshContext(ctx) end },

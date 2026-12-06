@@ -314,6 +314,14 @@ function W.TurnOffReason(label, isOff)
         return M.Format("Turn off \"%s\" to change this.", Tr(label or "")), label, true
     end
 end
+-- A row a dropdown value gates: 'Set "Width behavior" to "Clip" to change this.' The label of the dropdown rides along like a
+-- switch's, and "value" in the place of on/off keeps the editor from printing a link: the words stay on the hover.
+function W.SetValueReason(label, value, isMet)
+    return function()
+        if isMet and isMet() then return nil end
+        return M.Format("Set \"%s\" to \"%s\" to change this.", Tr(label or ""), Tr(value or "")), label, "value"
+    end
+end
 -- The first of several reason functions that has something to say (its switch included); a nil entry is skipped.
 function W.ReasonChain(...)
     local reasons, count = { ... }, select("#", ...)

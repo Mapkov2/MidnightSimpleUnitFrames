@@ -120,7 +120,7 @@ local categories = {
 }
 Sections.Order = { "Frame", "Bars", "Text", "Portrait", "Auras", "Absorb and heal prediction", "Status icons", "Highlights", "Extra frames" }
 function Sections.Prepare(part, scope)
-    part.sharedSection = true
+    part.sharedSection, part.groupBlocks = true, true
     if not part.companion then part.category = categories[part.key] or part.category or part.key end
     local ranks = common[part.companion or part.lane and "Lane" or scope == "priority" and part.key == "Whole group" and "Priority" or part.key]
     for _, s in ipairs(part.settings) do

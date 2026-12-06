@@ -224,6 +224,20 @@ local function OpenHit(row)
     if hit.setting then ui:Reveal(ui.scope, hit.part.key, hit.setting)
     else ui:SelectPart(hit.part.key) end
 end
+-- A list switch or the actions note's "Turn on" writes the part's switch; the part's rows repaint in `mode`.
+local function SetPart(ui, part, switch, on, mode)
+    ui.mod.adapter.SetPresence(part, ui.scope, on, switch)
+    ui.matchesDirty = ui.onOnly or ui.mod.adapter.PartGroup ~= nil
+    if (part.unitSection or part.sharedSection) and List.AllowsPart(ui, part) then
+        ui.controlRevision = (ui.controlRevision or 0) + 1
+        ui.refreshEditorControls = true
+        ui:SelectPart(part.key, true, nil, mode)
+    else
+        -- The switch row is the one that changed: the list is not current any more.
+        ui.listRevision = nil
+        ui:Paint()
+    end
+end
 local function ToggleHit(button)
     local row = button:GetParent()
     local ui = row.ui
@@ -231,17 +245,7 @@ local function ToggleHit(button)
     local part, switch = row.hit.part, row.hit.switch
     local on = ui.mod.adapter.Presence(part, ui.scope, switch)
     if on == nil then return end
-    ui.mod.adapter.SetPresence(part, ui.scope, not on, switch)
-    ui.matchesDirty = ui.onOnly or ui.mod.adapter.PartGroup ~= nil
-    if (part.unitSection or part.sharedSection) and List.AllowsPart(ui, part) then
-        ui.controlRevision = (ui.controlRevision or 0) + 1
-        ui.refreshEditorControls = true
-        ui:SelectPart(part.key, true, nil, "basics")
-    else
-        -- The switch row is the one that changed: the list is not current any more.
-        ui.listRevision = nil
-        ui:Paint()
-    end
+    SetPart(ui, part, switch, not on, "basics")
 end
 -- Hover text of a switch the click would refuse: the frame that is off. The row's current hit answers, so a pooled row
 -- never carries a reason from its last part.
@@ -917,7 +921,7 @@ end
 -- A part of FOLD_ROWS rows or fewer keeps every group open (UnitEditorSections opens them too), so its headings are plain
 -- labels; a longer part, or one with a group already shut, folds with a caret. A block row sits BLOCK_INDENT under its
 -- switch, and a switch that heads a block takes BLOCK_GAP above it.
-local FOLD_ROWS, BLOCK_INDENT, BLOCK_GAP = 20, 8, 8
+local FOLD_ROWS, BLOCK_INDENT, BLOCK_GAP = 20, 8, 16
 local function FoldsHeadings(entries)
     local rows = 0
     for _, entry in ipairs(entries) do
@@ -930,7 +934,8 @@ local function HeadingFrame(ui, heading)
     local frame = CreateFrame("Button", nil, ui.inspectorChild)
     frame:SetHeight(16)
     local c = T.colors.borderSoft
-    local rule = frame:CreateTexture(nil, "BORDER")
+    -- One unit is under a pixel at small menu scales: the Pixel region snaps the rule to whole pixels, so none is lost.
+    local rule = Pixel(frame:CreateTexture(nil, "BORDER"))
     rule:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
     rule:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
     rule:SetHeight(1)
@@ -1046,7 +1051,7 @@ function Inspector.PaintRows(ui, settling)
     ui.entryTops, tops[1] = tops, 0
     for index, entry in ipairs(entries) do
         local s = entry.setting
-        local size = s and (cache.heights[s.key] or s.height or 48) or 24
+        local size = s and (cache.heights[s.key] or s.height or s.kind == "toggle" and 32 or 48) or 24
         local head = entry.block == "head" and index > 1 and entries[index - 1].setting and BLOCK_GAP or 0
         local reveal = s and s.key == ui.revealSetting
         count = count + 1
@@ -1106,18 +1111,44 @@ local function Actions(ui, part)
             actions[#actions + 1] = palette
         end
     end
+    -- A part whose own list switch is off says so once, in place of a reason line on every greyed row (Rows.NeedsText).
+    local adapter = ui.mod.adapter
+    if part.presence and adapter.Presence and adapter.Presence(part, ui.scope) == false and not (actions and actions.note) then
+        actions = actions or {}
+        actions.note = M.Format("%s is off.", Tr(PartLabel(ui, part)))
+        actions[#actions + 1] = { label = "Turn on", enabled = adapter.CanToggle(part, ui.scope) and true or false, click = function()
+            if not M.BlockCombatAction() then SetPart(ui, part, nil, true, ui.inspectorMode) end
+        end }
+    end
     local x, y, toolbar = 4, 2, false
+    local bar = ui.actionsBar
     if actions and actions.note then
         local note = ui.actionsNote or Title(ui.inspectorChild, "")
         ui.actionsNote = note
-        note:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4, -2)
-        note:SetWidth(ui.inspectWidth - 8)
+        -- A toned note (a warning) carries a bar at its left, so it does not read as one more link line.
+        local indent = actions.tone and 8 or 0
+        note:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4 + indent, -2)
+        note:SetWidth(ui.inspectWidth - 8 - indent)
         note:SetWordWrap(true)
         T.SetTranslatedText(note, Tr(actions.note))
         TintLabel(note, nil, actions.tone)
         note:Show()
-        y = math.max(22, (note:GetStringHeight() or 0) + 6)
+        local height = math.ceil(note:GetStringHeight() or 0)
+        y = math.max(22, height + 6)
+        if actions.tone then
+            if not bar then
+                bar = Pixel(ui.inspectorChild:CreateTexture(nil, "ARTWORK"))
+                bar:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4, -2)
+                bar:SetWidth(2)
+                ui.actionsBar = bar
+            end
+            local c = T.colors[actions.tone]
+            bar:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+            bar:SetHeight(height)
+            bar:Show()
+        end
     elseif ui.actionsNote then ui.actionsNote:Hide() end
+    if bar and not (actions and actions.note and actions.tone) then bar:Hide() end
     for i, action in ipairs(actions or {}) do
         local b = buttons[i] or Panels.Button(ui.inspectorChild, "", ActionClick)
         buttons[i] = b

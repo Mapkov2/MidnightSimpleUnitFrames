@@ -189,6 +189,16 @@ ui:SelectPart("Whole group")
 Check(not HasOutlineWarning(ui, 3), "another part shows the Target Highlight warning")
 ui:SelectPart("Target Highlight")
 Check(HasOutlineWarning(ui, 3), "selecting Target Highlight again lost the warning")
+-- The warning's button writes the layer it names, in one undo step, and the warning goes.
+local fix = ui.actionButtons[1]
+Check(fix and fix:IsShown() and fix._msuf2Label:GetText() == "Set layer to 3", "the warning has no Set layer button")
+party.targetIndicatorLayer = nil
+World.FireScript(fix, "OnClick", "LeftButton")
+Settle()
+Check(party.targetIndicatorLayer == 3 and not HasOutlineWarning(M.cache.gf_editor.editorUI, 3), "Set layer did not move the highlight in front")
+Check(M.Undo(), "Set layer left nothing to undo")
+Settle()
+Check(not party.targetIndicatorLayer and HasOutlineWarning(M.cache.gf_editor.editorUI, 3), "Set layer is not one undo step")
 local function TargetSlider(scope, key)
     local _, ui, part = Select(scope)
     for _, row in ipairs(part.settings) do

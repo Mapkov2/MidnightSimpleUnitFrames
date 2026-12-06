@@ -16,6 +16,7 @@ local W, Schema = M.Widgets, M.ControlSchema
 -- by historyLabel when the page's button text (a glyph) differs from the editor row's label.
 local SpecRows = {}
 M.EditorSpecRows = SpecRows
+local SCOPE_LOCK = "Use custom settings for this scope"
 
 -- What the editor factories read from a page control: range, step, choices and the switch look.
 local function Traits(decl)
@@ -33,7 +34,8 @@ end
 -- page row's own read and write (Active scope, Enabled, the row's refresh after a write).
 local function ValueRow(parent, decl, ctx, width, Active, Enabled, after)
     local Specs = M.EditorSpecs
-    return M.EditorRows.BuildRow(parent, { context = ctx, width = width, build = function(_, row)
+    -- A switch needs only the 32 units its control uses; the other rows hold a label above their control.
+    return M.EditorRows.BuildRow(parent, { context = ctx, width = width, height = decl.kind == "toggle" and 32 or nil, build = function(_, row)
         local control = M.EditorRows.factories[decl.kind](row, decl.row[4][1], Traits(decl), width, decl.invoke, Active)
         if decl.beforeBind then decl.beforeBind(control) end
         local spec = Specs.Declaration(ctx, decl)
@@ -168,11 +170,16 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
             if own then
                 -- The switch the reason names rides along (W.TurnOnReason).
                 local text, label, off = Specs.Run(decl, own, control)
+                -- The page words its scope lock "Use custom settings for this scope"; the editor's switch for it is "Own look".
+                if text and label == SCOPE_LOCK then text = M.Format("Turn on \"%s\" to change this.", M.Tr("Own look")) end
                 if text then return text, label, off end
             end
             -- A row only the part's Own look greys says so itself: the part switch has nothing to add.
             if setting.ownerFlag and not M.UnitEditorOverrides.CanEdit(scope, setting) then return end
-            return Rows.PartSwitchReason(ui, scope, setting)
+            local text, label, off = Rows.PartSwitchReason(ui, scope, setting)
+            -- decl.value = { dropdown label, value }: the row waits for that choice, said on the hover only (W.SetValueReason).
+            if text or not decl.value then return text, label, off end
+            return W.SetValueReason(decl.value[1], decl.value[2], function() return Specs.Gate(decl, unit, ui) end)()
         end
     end
     if reason and widget then W.SetControlDisabledReason(widget, reason) end

@@ -59,7 +59,7 @@ end
 -- Every part of every scope: a governed row has a head or a governed row directly above it, parts without blocks carry no
 -- flag, and a part whose rows are all blocked (Health, Absorb) has no folding heading, none in Basics, and lists each row once.
 local blockParts = { Health = true, Power = true, ["Absorb and heal prediction"] = true, ["Texture layer"] = true,
-    ["Texture 2"] = true, ["Texture 3"] = true }
+    ["Texture 2"] = true, ["Texture 3"] = true, ["Name and texts"] = true, Opacity = true }
 local function CheckStructure(scope)
     for _, part in ipairs(ui.parts) do
         for _, mode in ipairs(part.utility and {} or { "basics", "all" }) do -- a utility part (Aura lists) has no entries
@@ -126,11 +126,15 @@ Expect(Tokens("Health", "all"),
     .. " healthGainStyle healthEdgeStyle enableGradient:head gradientStrength:row gradientDir:row healthGlossEnabled:head"
     .. " healthGlossStrength:row tempMaxHealthEnabled:head tempMaxHealthTexture:row tempMaxHealthOpacity:row"
     .. " tempMaxHealthBackgroundOpacity:row tempMaxHealthColor:row", "Health All settings")
--- Power: its gradient and gloss lead their rows; the Basics list is the one it had.
+-- Power: its gradient, gloss and detach switch lead their rows; Basics keeps its rows, with the detach switch as the head that
+-- closes the list (the detached rows wait in All settings).
 local power = Tokens("Power", "all")
 Same(AfterHead(power, "enablePowerGradient"), "powerGradientStrength powerGradientDir", "power gradient block")
 Same(AfterHead(power, "powerGlossEnabled"), "powerGlossStrength", "power gloss block")
-Expect(Tokens("Power", "basics"), "hlOverride powerBarDetached powerBarHeight playerPowerSource embedPowerBarIntoHealth", "Power Basics")
+-- The shape has two rows (one saved key), so the block opens with it twice.
+assert(AfterHead(power, "powerBarDetached"):find("^detachedPowerBarShape detachedPowerBarShape detachedPowerBarSyncClassPower "), "detach block rows")
+Expect(Tokens("Power", "basics"), "hlOverride powerBarHeight playerPowerSource embedPowerBarIntoHealth powerBarDetached:head", "Power Basics")
+Same(AfterHead(Tokens("Name and texts", "all"), "nameTextMouseover"), "nameTextMouseoverFadeIn nameTextMouseoverFadeOut", "name fade block")
 -- Absorb and heal prediction: three switches, each with its own rows.
 local absorb = Tokens("Absorb and heal prediction", "all")
 Same(AfterHead(absorb, "absorbTextMode"), "absorbBarTexture absorbBarOpacity absorbAnchorMode absorbBarHeight absorbBarOffsetY"

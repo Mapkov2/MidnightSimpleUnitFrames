@@ -38,6 +38,9 @@ end
 -- refreshBarModeControls).
 local function GradientMode() return M.AdvancedColorsParts.CurrentBarMode() == "gradient" end
 local function GradientOn() return GradientMode() and M.AdvancedColorsParts.G().enableHealthGradient ~= false end
+-- The gradient rows wait for the Gradient bar mode (said as a value), then for the Health Gradient switch.
+local BAR_GRADIENT = { "Bar mode", "Gradient" }
+local GradientSwitch = W.TurnOnReason("Health Gradient", function() return GradientOn() or not GradientMode() end)
 
 -- The power bar background swatch is off while the background follows the health bar (API answer, else the saved key).
 local function SavedPowerBgMatch() return M.AdvancedColorsParts.G().powerBarBgMatchBarColor == true end
@@ -58,7 +61,7 @@ Specs.Late(function()
         local function Resolve()
             local meta = more.meta and more.meta() or C.Meta(path, nil, more.exact)
             local reference = CAST_STATES[path]
-            return { kind = "color", enabled = more.enabled, reason = more.reason, dependents = more.dependents,
+            return { kind = "color", enabled = more.enabled, reason = more.reason, value = more.value, dependents = more.dependents,
                 state = more.state or reference and Specs.ContextState(reference) or nil, row = { "color", meta.controlId, nil, { label } },
                 spec = function()
                     return { id = meta.controlId, kind = "color", labelKey = (not more.scope or more.labeled) and label or nil,
@@ -112,17 +115,18 @@ Specs.Late(function()
 
     -- The bar color and its three gradient stops follow the bar mode.
     for _, def in ipairs({
-        { "Unified bar color", "unifiedBar", 0.10, 0.60, 0.90, function() return C.CurrentBarMode() == "unified" end },
-        { "Low", "healthGradientLow", 1, 0, 0, GradientOn },
-        { "Mid", "healthGradientMid", 1, 1, 0, GradientOn },
-        { "High", "healthGradientHigh", 0, 1, 0, GradientOn },
+        { "Unified bar color", "unifiedBar", 0.10, 0.60, 0.90, function() return C.CurrentBarMode() == "unified" end,
+            { "Bar mode", "Unified" } },
+        { "Low", "healthGradientLow", 1, 0, 0, GradientOn, BAR_GRADIENT },
+        { "Mid", "healthGradientMid", 1, 1, 0, GradientOn, BAR_GRADIENT },
+        { "High", "healthGradientHigh", 0, 1, 0, GradientOn, BAR_GRADIENT },
     }) do
         local prefix = def[2]
         Swatch("general." .. prefix, def[1], "unitColors", function() return C.GeneralRGB(prefix, def[3], def[4], def[5]) end,
             function(r, g, b, a)
                 C.SetGeneralRGB(prefix, r, g, b, a)
                 C.ApplyUnitframeColorWithReload()
-            end, { enabled = def[6] })
+            end, { enabled = def[6], value = def[7], reason = def[7] == BAR_GRADIENT and GradientSwitch or nil })
     end
 
     -- The plain general-key swatches of the bar colors card (its GeneralBarColor): channels written, then the page's apply.
@@ -254,6 +258,7 @@ Specs.Late(function()
             local meta = C.Meta(def.path, def.classification, def.exact)
             local range = def.range
             return { kind = def.kind, switch = def.switch, dependents = def.dependents, enabled = def.enabled, values = def.values,
+                reason = def.reason, value = def.value,
                 tip = def.tip, row = { def.kind, meta.controlId, nil, range and { def.label, range[1], range[2], range[3] } or { def.label } },
                 spec = function(ctx)
                     return { id = meta.controlId, kind = def.kind, labelKey = def.label, settingPath = meta.settingKey,
@@ -285,12 +290,12 @@ Specs.Late(function()
             M.RequestRefresh(nil, "colors-bar-mode")
         end })
     Control({ path = "appearance.dark_mode_tone", kind = "slider", label = "Dark mode bar color", range = { 0, 100, 1 },
-        enabled = DarkToneUsed, get = C.DarkToneValue, set = C.SetDarkTone })
+        enabled = DarkToneUsed, value = { "Bar mode", "Dark Mode" }, get = C.DarkToneValue, set = C.SetDarkTone })
     Control({ path = "appearance.gradient.enabled", kind = "toggle", label = "Health Gradient", switch = true, dependents = true,
-        enabled = GradientMode, get = function() return AP.BoolValue(C.G(), "enableHealthGradient", true) end,
+        enabled = GradientMode, value = BAR_GRADIENT, get = function() return AP.BoolValue(C.G(), "enableHealthGradient", true) end,
         write = { call = AP.SetValue, source = C.G, args = { C.ApplyUnitframeColorWithReload } } })
     Control({ path = "appearance.gradient.strength", kind = "slider", label = "Health strength", range = { 0, 1, 0.05 },
-        enabled = GradientOn, get = function() return AP.NumValue(C.G(), "gradientStrength", 0.45) end,
+        enabled = GradientOn, value = BAR_GRADIENT, reason = GradientSwitch, get = function() return AP.NumValue(C.G(), "gradientStrength", 0.45) end,
         write = { call = AP.SetValue, source = C.G, args = { C.ApplyUnitframeColorWithReload } },
         tip = Specs.Tip("Health strength",
             "How dark the health bar shade gets at its strongest edge. 0 shows no shade, 1 uses the full shade color.",
@@ -367,10 +372,10 @@ end)
 Specs.Late(function()
     local C = M.AdvancedColorsParts
     -- A reset button as ButtonAt leaves it: the action behind the click, then the page refresh. It records one undo step.
-    local function Reset(path, label, domain, reset, enabled)
+    local function Reset(path, label, domain, reset, enabled, value, reason)
         Add(path, function()
             local meta = C.Meta(path, "action")
-            return { kind = "button", history = true, enabled = enabled,
+            return { kind = "button", history = true, enabled = enabled, value = value, reason = reason,
                 spec = function()
                     return { id = meta.controlId, kind = "button", labelKey = label, scope = "colors", applyDomain = domain,
                         meta = meta, actionKey = meta.actionKey, setting = Schema.FromMeta(meta), settingPath = meta.settingKey }
@@ -386,7 +391,7 @@ Specs.Late(function()
     Reset("castbar.reset", "Reset castbar colors", "castbar", C.ResetCastbarColors)
     Reset("font.use_palette", "Use font palette", "fontColors", C.UseFontPalette)
     Reset("portrait.reset", "Reset portrait colors", "unitColors", C.ResetPortraitColors)
-    Reset("appearance.gradient.reset", "Reset gradient", "unitColors", C.ResetHealthGradientStops, GradientOn)
+    Reset("appearance.gradient.reset", "Reset gradient", "unitColors", C.ResetHealthGradientStops, GradientOn, BAR_GRADIENT, GradientSwitch)
     -- The Class Power Colors resets act on the resource the menu has selected.
     local CPC = M.ColorsPage
     Reset("class_power.editor.reset_foreground", "Reset color", CP_COLORS, function() CPC.ResetClassPowerRGB(CPC.ClassPowerToken(), false) end)

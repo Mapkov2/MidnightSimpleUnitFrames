@@ -103,7 +103,8 @@ function Rows.OwnLookLink(holder, ui, Active)
 end
 -- A greyed row names the switch it waits for at the right end of its own label line ("needs Health gradient ›"). The name is
 -- a link that reveals that switch; the page's own reason (W.TurnOnReason / TurnOffReason) hands it back as data: the label
--- as the page wrote it and true when the switch must be off, whatever language the reason text is in.
+-- as the page wrote it and true when the switch must be off ("value" when a dropdown value gates the row), whatever language
+-- the reason text is in.
 local function NeedsGate(old, invoke)
     -- The page's own reason closures read their scope through the editor's invoke, like every other native gate.
     local _, label, off
@@ -145,7 +146,9 @@ local function SwitchNamed(ui, label)
             scope = "all frames"
             part, setting = Find(M.EditorShell.Module("unitframes").adapter.Parts(scope), label)
         end
-        goal = part and { scope = scope, part = part.key, key = setting.key, name = M.Tr(setting.label) } or false
+        -- A hidden twin (same saved key, no row in the list) is named and revealed as the row that stands for it.
+        local shown = part and type(setting.editorTwin) == "table" and setting.editorTwin or setting
+        goal = part and { scope = scope, part = part.key, key = shown.key, name = M.Tr(shown.label) } or false
         goals[label] = goal
     end
     return goal
@@ -167,18 +170,36 @@ local function UnderHead(ui, setting, key)
     end
 end
 -- The line of a greyed row, and the switch it names. Nothing where the muted look says enough: the part's Own look switch
--- (its row says it once) and the head of the block the row sits in. A label that names no switch stays plain text.
+-- (its row says it once), the part's own list switch (the actions note says it once: Actions in EditorShellPanels) and the
+-- head of the block the row sits in. A label that names no switch stays plain text.
 function Rows.NeedsText(ui, setting, old, invoke)
     local label, off = NeedsGate(old, invoke)
     -- The page words the unit/group scope lock as "Use custom settings for this scope"; the editor calls that switch "Own look".
-    if not label or label == M.Tr("Use custom settings for this scope") then return end
+    -- A value gate (W.SetValueReason) names a dropdown value, not a switch: its words stay on the hover.
+    if not label or off == "value" or label == M.Tr("Use custom settings for this scope") then return end
     local goal = SwitchNamed(ui, label)
-    if goal and goal.part == ui.inspectedKey and goal.scope == ui.scope and UnderHead(ui, setting, goal.key) then return end
+    if goal and goal.part == ui.inspectedKey and goal.scope == ui.scope then
+        local switch = ui.partByKey[ui.inspectedKey].presence
+        if switch and goal.key == switch.key and not off or UnderHead(ui, setting, goal.key) then return end
+    end
     local name = goal and goal.name or label
     if off then name = M.Format("%s off", name) end
     local where = goal and Where(ui, goal)
     if where then name = M.Format("%s (%s)", name, where) end
     return M.Format("needs %s", name) .. (goal and " ›" or ""), goal
+end
+-- The line ends where the row's own control at the right edge begins (a color swatch, a layer button), else at the row's edge.
+local function LineEnd(widget)
+    if widget._msuf2ControlKind == "color" then return widget, 8 end
+    return widget._msuf2LayerShortcutButton, 6
+end
+-- The room left of that end, from the end of the row's label; unknown before the row is laid out (then the old 60% cap holds).
+local function LineRoom(holder, widget)
+    local label, stop = widget._msuf2Title or widget._msuf2Label, LineEnd(widget)
+    local holderLeft, labelLeft = holder:GetLeft(), label and label:GetLeft()
+    if not (holderLeft and labelLeft) then return (holder:GetWidth() or 0) * 0.6 end
+    local right = stop and stop:GetLeft() and stop:GetLeft() - holderLeft - 6 or (holder:GetWidth() or 0) - 4
+    return right - (labelLeft - holderLeft + (label:GetStringWidth() or 0)) - 8
 end
 function Rows.NeedsLine(holder, link, text, goal, ui, widget)
     if not text then
@@ -194,8 +215,10 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
         link.caption:SetPoint("RIGHT", link, "RIGHT", 0, 0)
         link.caption:SetJustifyH("RIGHT")
         link.caption:SetWordWrap(false)
-        -- A color row keeps its swatch at the right edge: the line ends where the swatch begins.
-        if widget._msuf2ControlKind == "color" then link:SetPoint("RIGHT", widget, "LEFT", -8, 0)
+        local stop, gap = LineEnd(widget)
+        -- A switch row's label sits in the middle of its 32 unit band; the other rows carry theirs at the top.
+        if stop then link:SetPoint("RIGHT", stop, "LEFT", -gap, 0)
+        elseif widget._msuf2ControlKind == "toggle" then link:SetPoint("RIGHT", holder, "TOPRIGHT", -4, -16)
         else link:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -4, -1) end
         link:SetScript("OnEnter", function(self) if self.goal then self.caption:SetTextColor(1, 1, 1, 1) end end)
         link:SetScript("OnLeave", function(self) local c = self.color self.caption:SetTextColor(c[1], c[2], c[3], c[4] or 1) end)
@@ -213,7 +236,7 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
         link.needs = text
         T.SetTranslatedText(link.caption, text)
     end
-    local width = math.max(24, math.min((link.caption:GetStringWidth() or 0) + 6, (holder:GetWidth() or 0) * 0.6))
+    local width = math.max(24, math.min((link.caption:GetStringWidth() or 0) + 6, LineRoom(holder, widget)))
     link:SetWidth(width)
     link.caption:SetWidth(width)
     link:Show()

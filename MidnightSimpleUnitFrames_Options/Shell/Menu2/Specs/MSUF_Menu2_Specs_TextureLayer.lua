@@ -106,7 +106,7 @@ local function ValueRow(slot, tab, path, base, kind, default, label, extra)
                 end } --[[schema setter: H4.UnitTextureLayer.1, H4.UnitTextureLayer.3]]
             if extra.convert then row.customSetReason = COMPOSITE end
         end
-        return { kind = kind, row = row, values = values, dependents = extra.dependents, silent = true,
+        return { kind = kind, row = row, values = values, dependents = extra.dependents, switch = extra.switch, silent = true,
             beforeBind = slider and (slider[4] and WholeNumber or M.UsePercentInput) or nil,
             enabled = not extra.master and function()
                 return On(unit, slot) and (not extra.enabled or extra.enabled(unit, slot))
@@ -244,7 +244,7 @@ for slot = 1, 3 do
     ValueRow(slot, "advanced", "cropmode", "CropMode", "dropdown", "FULL", "Texture region", { choices = "cropMode" })
     ValueRow(slot, "advanced", "followframealpha", "FollowFrameAlpha", "toggle", true, "Follow frame transparency")
     ValueRow(slot, "advanced", "roundedclip", "RoundedClip", "toggle", false, "Clip to rounded frame")
-    ValueRow(slot, "advanced", "gradientenabled", "GradientEnabled", "toggle", false, "Gradient", { dependents = true })
+    ValueRow(slot, "advanced", "gradientenabled", "GradientEnabled", "toggle", false, "Gradient", { dependents = true, switch = true })
     ValueRow(slot, "advanced", "blendmode", "BlendMode", "toggle", false, "Additive glow",
         { convert = BlendModeConvert, get = BlendModeGet })
     ValueRow(slot, "advanced", "mirrorh", "MirrorH", "toggle", false, "Mirror horizontally")

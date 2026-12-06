@@ -56,6 +56,8 @@ local function PowerBordered(scope) return PowerOn(scope) and PowerBorderOn(scop
 -- The value lists the rows below show, built on first use.
 local FADE_LAYERS, SCALE_MODES
 -- { kind, key, default, label, [min, max, step], domain = , enabled = , values = , tip = , family = }
+-- A greyed row names what it waits for: needs = the label of its switch, or value = { dropdown label, choice } for a row a dropdown
+-- choice gates. applies = the frames the rule is for: a frame the row is not for (Party has no raid sorting) says nothing.
 local PLAIN = {
     { "toggle", "showPlayer", true, "Show player", domain = "rebuild" },
     { "toggle", "showSolo", false, "Show while solo", domain = "rebuild" },
@@ -64,8 +66,8 @@ local PLAIN = {
     { "toggle", "hideInClientScene", true, "Hide during client scene", domain = "visual" },
     { "toggle", "clickCastEnabled", true, "Click casting / Clique", domain = "rebuild" },
     { "switch", "hideOfflineEnabled", false, "Offline Members", domain = "visual" },
-    { "toggle", "hideOfflineInCombat", false, "Hide offline in combat", domain = "visual", enabled = OfflineOn },
-    { "slider", "hideOfflineDelay", 0, "Hide offline after", 0, 120, 1, domain = "visual", enabled = OfflineOn },
+    { "toggle", "hideOfflineInCombat", false, "Hide offline in combat", domain = "visual", enabled = OfflineOn, needs = "Offline Members" },
+    { "slider", "hideOfflineDelay", 0, "Hide offline after", 0, 120, 1, domain = "visual", enabled = OfflineOn, needs = "Offline Members" },
     { "toggle", "opacityEnabled", true, "Opacity", domain = "visual" },
     { "toggle", "fadeInOnShow", false, "Fade in when shown", domain = "visual" },
     { "toggle", "alphaExcludeTextPortrait", false, "Keep text + portrait visible", domain = "visual" },
@@ -74,17 +76,20 @@ local PLAIN = {
     { "slider", "unitsPerColumn", 5, "Units per column", 1, 40, 1, domain = "rebuild" },
     { "slider", "maxColumns", 8, "Max columns", 1, 8, 1, domain = "rebuild" },
     { "toggle", "preserveRaidGroups", false, "Preserve raid groups", domain = "rebuild", enabled = Not("gf_party") },
-    { "toggle", "collapseEmptyGroups", false, "Collapse empty preserved raid groups", domain = "rebuild", enabled = Preserved },
+    { "toggle", "collapseEmptyGroups", false, "Collapse empty preserved raid groups", domain = "rebuild", enabled = Preserved,
+        needs = "Preserve raid groups", applies = Not("gf_party") },
     { "toggle", "hideMythicGroupsFiveToEight", false, "Hide groups 5–8 in Mythic raids", domain = "rebuild", enabled = Is("gf_mythicraid") },
     { "toggle", "centerSolo", false, "Center party frames while solo", domain = "rebuild", enabled = Is("gf_party") },
     { "toggle", "smallRaidAsParty", false, "Use Party layout for raids up to 5 players", domain = "rebuild", enabled = Is("gf_party") },
     { "toggle", "showPartyInRaid", false, "Show Party Frames in Raid", domain = "rebuild", family = "gf_party.showPartyInRaid",
         tip = "Shows your own subgroup in the Party layout alongside the raid frames, including raids of up to 5 players." },
-    { "toggle", "playerFirstInRole", false, "Player first in role", domain = "rebuild", enabled = UsesRoles },
+    { "toggle", "playerFirstInRole", false, "Player first in role", domain = "rebuild", enabled = UsesRoles, value = { "Sort Mode", "By Role" } },
     { "toggle", "sortRolesAcrossRaid", false, "Sort roles across entire raid", domain = "rebuild", enabled = RaidRoles,
+        value = { "Sort Mode", "By Role" }, applies = Not("gf_party"),
         tip = "Orders tanks, healers, and damage dealers across the whole raid instead of within each raid group. Raid and "
             .. "Mythic Raid only: applies to By Role together with Preserve raid groups, and to Group + Role." },
     { "toggle", "sortAlphabeticalWithinRole", false, "Alphabetize names within roles", domain = "rebuild", enabled = RaidRoles,
+        value = { "Sort Mode", "By Role" }, applies = Not("gf_party"),
         tip = "Sorts names alphabetically after role priority. Works within each raid group or across the entire raid, "
             .. "according to the role sorting options above. Raid and Mythic Raid only." },
     { "toggle", "sortClassPriority", false, "Use class priority", domain = "rebuild" },
@@ -109,7 +114,8 @@ local PLAIN = {
     { "toggle", "detachedPowerBarTextOnBar", false, "Text on detached bar", domain = "geometry", enabled = PowerDetached },
     { "slider", "detachedPowerBarWidth", 80, "Detached width", 20, 800, 1, domain = "geometry", enabled = PowerDetached },
     { "slider", "detachedPowerBarHeight", 6, "Detached height", 2, 80, 1, domain = "geometry", enabled = PowerDetached },
-    { "slider", "detachedPowerBarFrameLevelOffset", 6, "Detached layer", 0, 30, 1, domain = "geometry", enabled = PowerDetached },
+    { "slider", "detachedPowerBarFrameLevelOffset", 6, "Detached layer", 0, 30, 1, domain = "geometry", enabled = PowerDetached,
+        needs = "Detach from frame", applies = PowerOn },
 }
 
 -- The page binds these through GroupPage.BindScope*; TAB is the label of the Size & Scaling tab the row sits on.
@@ -123,8 +129,9 @@ local SIZING = {
         SCALE_MODES = SCALE_MODES or M.ValueTextList("off", "Off", "manual", "Manual", "auto", "By group size")
         return SCALE_MODES
     end },
-    { "slider", "frameScaleManual", 100, "Manual scale (%)", 50, 150, 5, domain = "rebuild", enabled = ScaleMode("manual") },
-    { "toggle", "layoutTiersEnabled", false, "Use raid size overrides", domain = "rebuild", enabled = Not("gf_party") },
+    { "slider", "frameScaleManual", 100, "Manual scale (%)", 50, 150, 5, domain = "rebuild", enabled = ScaleMode("manual"),
+        value = { "Scale Mode", "Manual" } },
+    { "toggle", "layoutTiersEnabled", false, "Use raid size overrides", domain = "rebuild", switch = true, enabled = Not("gf_party") },
     { "toggle", "excludeHiddenGroups", false, "Exclude hidden groups from group size", domain = "rebuild", enabled = Not("gf_party") },
     { "toggle", "autoScaleIndicatorsOnResize", false, "Scale indicators with frame dimensions", domain = "rebuild" },
     { "toggle", "autoScaleAurasOnResize", false, "Scale auras with frame dimensions", domain = "rebuild" },
@@ -169,7 +176,13 @@ local function Row(env, e)
     elseif e.values then args = { e[4], e.values(), env.width } end
     local tip = e.tip and Specs.Tip(e[4], e.tip, e.tipOpts or TIP) or kind == "sectionSwitch" and Specs.Tip(e[4]) or nil
     local row = { kind, e[2], e[3], args, domain = e.domain, path = e.path, tip = tip, setting = e.family and Schema.Family({ e.family }) }
-    local decl = { kind = KIND[kind] or kind, switch = kind == "switch" or nil, group = true, enabled = e.enabled, row = row }
+    local decl = { kind = KIND[kind] or kind, switch = kind == "switch" or e.switch, group = true, enabled = e.enabled, row = row }
+    if not e.applies or e.applies(env.unit) then
+        decl.value = e.value
+        if e.needs then
+            decl.reason = M.Widgets.TurnOnReason(e.needs, function() return e.enabled("gf_" .. GP().CurrentScope()) end)
+        end
+    end
     if e.meta then
         decl.spec = function(ctx)
             row.meta = GP().ControlMeta(ctx, "field." .. e[2])
@@ -340,7 +353,7 @@ Specs.AddRow(ID .. "field.powerheight", function(env)
 end)
 Specs.AddRow(ID .. "field.powerbardetached", function(env)
     local gp = GP()
-    return { kind = "toggle", enabled = PowerOn,
+    return { kind = "toggle", switch = true, enabled = PowerOn,
         row = { "toggle", "detachPower", nil, { "Detach from frame" }, scope = "group", domain = "geometry", customSetReason = NORMALIZES,
             companionWrites = Schema.GroupKeys("detachedPowerBarWidth").keys,
             get = function() return gp.Bool(gp.CurrentScope(), "powerBarDetached", false) end,
@@ -453,7 +466,7 @@ local ClassPriority = {
     end,
 }
 local RolePriority = {
-    saved = "roleOrder",
+    saved = "roleOrder", value = { "Sort Mode", "By Role" },
     on = function(group) return UsesRoles("gf_" .. group) end,
     entries = function(group)
         local byKey, list = {}, {}
@@ -477,7 +490,7 @@ local function Priority(env, list, key, path)
     end
     -- The row is a position list where the page draws a drag row (kind, name and the class a client lacks differ), so the generators keep the
     -- page's projection (pageProjection, read by menu_spec_records.lua).
-    return { kind = "dropdown", values = values, pageProjection = true,
+    return { kind = "dropdown", values = values, pageProjection = true, value = list.value,
         reason = list.switch and M.Widgets.TurnOnReason(list.switch, function() return list.on(gp.CurrentScope()) end) or nil,
         enabled = function(scope) return Position(scope:sub(4)) ~= nil and list.on(scope:sub(4)) end,
         row = { "dropdown", list.saved, nil, { label, values, env.width }, scope = "group", domain = "rebuild", customSetReason = COMPOSITE,
