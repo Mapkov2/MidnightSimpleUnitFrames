@@ -34,8 +34,10 @@ end
 -- page row's own read and write (Active scope, Enabled, the row's refresh after a write).
 local function ValueRow(parent, decl, ctx, width, Active, Enabled, after)
     local Specs = M.EditorSpecs
-    -- A switch needs only the 32 units its control uses; the other rows hold a label above their control.
-    return M.EditorRows.BuildRow(parent, { context = ctx, width = width, height = decl.kind == "toggle" and 32 or nil, build = function(_, row)
+    -- A switch needs only the 32 units its control uses; the other rows hold a label above their control. A segment's
+    -- buttons are 26 units tall and ran 2 below the 48-unit row, so the next row's control sat 2 units under them.
+    local height = decl.kind == "toggle" and 32 or decl.kind == "segment" and 50 or nil
+    return M.EditorRows.BuildRow(parent, { context = ctx, width = width, height = height, build = function(_, row)
         local control = M.EditorRows.factories[decl.kind](row, decl.row[4][1], Traits(decl), width, decl.invoke, Active)
         if decl.beforeBind then decl.beforeBind(control) end
         local spec = Specs.Declaration(ctx, decl)
