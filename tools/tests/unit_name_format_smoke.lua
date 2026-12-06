@@ -220,10 +220,11 @@ core.DefaultsSchema.RestorePersistence(stored)
 assert(stored.general.nameFormat == "ABBREV" and stored.target.nameFormat == "SHORT"
     and stored.gf_raid.nameFormat == "MEDIUM", "sparse persistence lost name formats")
 db.general.nameFormat, db.player.fontOverride = "VERYSHORT", false
-db.player.showRaidGroupInName = true
+config.Refresh()
+assert(config.GetSpec("player").text.nameFormat == "VERYSHORT", "a frame without its own font settings ignored Shared")
 local sample = mw.env.UIParent:CreateFontString(nil, "OVERLAY")
-M.UnitNameSample.Paint(sample, "player", "Mapko", true)
-assert(sample:GetText() == "Mapk (2)", "Text-page sample ignored the format or clipped its group suffix")
+M.UnitNameSample.PaintFormat(sample, "Mapko", "VERYSHORT", 6, true, "LEFT")
+assert(sample:GetText() == "Mapk", "Fonts-page name sample ignored the format")
 
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 local currentName = "World of Warcraft"

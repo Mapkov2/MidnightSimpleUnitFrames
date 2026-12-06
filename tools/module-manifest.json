@@ -15693,23 +15693,6 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitLazy.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "loads": [
-        {
-          "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterSearch.xml",
-          "order": 3,
-          "line": "    <Script file=\"{file}\"/>\n"
-        }
-      ]
-    },
-    {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitRangeFade.lua",
       "clients": [
         "Mainline",
@@ -15824,40 +15807,6 @@
         {
           "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterGroupPreview.xml",
           "order": 33,
-          "line": "    <Script file=\"{file}\"/>\n"
-        }
-      ]
-    },
-    {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_ClassPowerPreview_Interaction.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "loads": [
-        {
-          "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterGroupPreview.xml",
-          "order": 32,
-          "line": "    <Script file=\"{file}\"/>\n"
-        }
-      ]
-    },
-    {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_ClassPowerPreview_Lifecycle.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "loads": [
-        {
-          "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterGroupPreview.xml",
-          "order": 31,
           "line": "    <Script file=\"{file}\"/>\n"
         }
       ]

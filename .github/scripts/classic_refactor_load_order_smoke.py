@@ -141,8 +141,6 @@ for client in client_suffixes():
         ("Pages/MSUF_Menu2_Group_SpellModel.lua", "Pages/MSUF_Menu2_GroupAuras.lua"),
         ("Pages/MSUF_Menu2_GlobalCastbars_Preview.lua", "Pages/MSUF_Menu2_GlobalCastbars.lua"),
         ("Pages/MSUF_Menu2_AdvancedColors_Meta.lua", "Pages/MSUF_Menu2_AdvancedColors.lua"),
-        ("Preview/MSUF_Menu2_ClassPowerPreview_Lifecycle.lua", "Preview/MSUF_Menu2_ClassPowerPreview.lua"),
-        ("Preview/MSUF_Menu2_ClassPowerPreview_Interaction.lua", "Preview/MSUF_Menu2_ClassPowerPreview.lua"),
     ):
         check(options.index(menu + provider) < options.index(menu + consumer), client, provider, "must load before", consumer)
     for part in ("Group", "Resources", "Context"):

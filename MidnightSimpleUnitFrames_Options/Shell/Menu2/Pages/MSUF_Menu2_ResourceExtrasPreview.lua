@@ -157,16 +157,6 @@ local function ExampleConfig(holder, effect, bars, player)
     samplePlayer._msufResourceExtraPower = effect == "pain" and "RAGE" or "MANA"
     return sampleBars, samplePlayer
 end
-function Extras.Config(preview, bars, player, spec)
-    preview._resourceExtraExample = nil
-    if preview._selectedWorkspaceKey ~= "extras" then return bars, player, spec end
-    local effect, state = Extras.Selection()
-    if effect == "marks" then return bars, player, spec end
-    preview._resourceExtraExample = effect
-    preview._resourceExtraState = state
-    local sampleBars, samplePlayer = ExampleConfig(preview, effect, bars, player)
-    return sampleBars, samplePlayer, nil
-end
 function Extras.Eligibility(preview)
     return preview._resourceExtraExample == "pain", preview._resourceExtraExample == "arcane"
 end
@@ -175,23 +165,6 @@ function Extras.ArcaneSample(preview, warn)
     local state = preview._resourceExtraState
     local seconds = state == "warning" and math.max(.5, warn - .5) or state == "active" and math.max(8, warn + 1) or 8
     return seconds, state == "soul"
-end
-function Extras.PaintLabels(preview, bars)
-    local extras = preview._selectedWorkspaceKey == "extras"
-    local _, _, spec = Extras.Selection()
-    local title = extras and M.Format("Preview - %s", M.Tr(spec.label)) or M.Format("Preview - %s", M.Tr("Class Resources"))
-    if preview:GetParent().title then T.SetTranslatedText(preview:GetParent().title, title) end
-    T.SetTranslatedText(preview.title, title)
-    if preview.detachedPower then
-        local duration = preview._resourceExtraExample == "pain" or preview._resourceExtraExample == "arcane"
-        preview.detachedPower:SetAlpha(duration and .35 or 1)
-    end
-    if extras and spec.setting then
-        T.SetTranslatedText(preview.hint, M.Tr(spec.setting and bars[spec.setting] == true
-            and "Example - enabled in profile" or "Example - disabled in profile"))
-    else
-        T.SetTranslatedText(preview.hint, M.Tr("Click to open settings. Move resources in Edit Mode."))
-    end
 end
 
 -- The editor's frame preview (Preview/MSUF_Menu2_UnitPreview_Presentation.lua): the shared auxiliary painter draws on that

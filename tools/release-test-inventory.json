@@ -317,17 +317,6 @@
       ]
     },
     {
-      "test": "tools/tests/classpower_auxiliary_preview_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla",
-        "TBC",
-        "Mists",
-        "Forever"
-      ]
-    },
-    {
       "test": "tools/tests/classpower_altmana_text_smoke.lua",
       "phase": "menu",
       "clients": [

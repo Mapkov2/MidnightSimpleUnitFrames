@@ -361,10 +361,7 @@ local function BuildPageEntry(key, hidden)
         cached = nil
     end
     if cached then
-        if cached.layoutSlot ~= layoutSlot then
-            M.RefreshPageAreas(cached)
-            cached.layoutSlot = layoutSlot
-        end
+        cached.layoutSlot = layoutSlot
         return cached
     end
     if not registryCleared then ClearSearchRegistryPage(key) end
@@ -484,7 +481,6 @@ function M.SelectPage(key)
         cached.wrapper:Show()
         M.RunEntryRefreshers(cached)
         QueueVisiblePageLayoutSettle(key, cached)
-        M.ResumeClassPowerPreview("SELECT_CACHED", key)
         M.ResumeGFNativePreviews("SELECT_CACHED", key)
         M.RunStickyHeaderActivation()
         M.RequestBossPagePreviewForKey(key)
@@ -540,7 +536,6 @@ function M.SelectPage(key)
     M.RememberPrimaryNavPage(key)
     M.RunEntryRefreshers(entry)
     QueueVisiblePageLayoutSettle(key, entry)
-    M.ResumeClassPowerPreview("SELECT_PAGE", key)
     M.ResumeGFNativePreviews("SELECT_PAGE", key)
     M.SetTitle(key)
     M.UpdateNav(key)

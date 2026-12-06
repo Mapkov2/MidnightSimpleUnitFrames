@@ -164,12 +164,6 @@ local RESS_SYMBOLS = VTP "DEFAULT=Default|resurrection_ankh=Ankh|resurrection_cr
 local DEFAULT_SYMBOLS = VT("DEFAULT", "Default")
 local UnitPage = M.UnitPage or {}
 M.UnitPage = UnitPage
--- The icon pack list is rebuilt on every status refresh: resolve its provider once.
-local packValuesFn
-function UnitPage.StatusIconPackValues()
-    packValuesFn = packValuesFn or MSUF.Require("MSUF_GetStatusIconPackValues", SELF)
-    return packValuesFn(false)
-end
 local function StatusControl(value, text, show, defaultShow, prefix, defaultSize, defaultAnchor, anchors, defaultX, defaultY, defaultLayer, refresh, extra)
     local spec = {
         value = value, text = text, show = show, defaultShow = defaultShow,

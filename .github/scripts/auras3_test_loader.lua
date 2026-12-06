@@ -79,8 +79,7 @@ function Loader.Group(path)
     path = Normalize(path)
     local entry = path:match("([^/]+)$")
     local directory = path:match("^(.*)/")
-    if entry == "MSUF_Profiles.lua" or entry == "MSUF_Menu2_Window.lua"
-        or entry == "MSUF_Menu2_ClassPowerPreview.lua" or entry == "MSUF_Menu2_Widgets.lua" then
+    if entry == "MSUF_Profiles.lua" or entry == "MSUF_Menu2_Window.lua" or entry == "MSUF_Menu2_Widgets.lua" then
         local file = originalOpen(path, "rb")
         if not file then return nil end
         file:close()
@@ -106,9 +105,6 @@ function Loader.Group(path)
     elseif entry == "MSUF_Menu2_Widgets.lua" then
         -- W.Color and W.ParseHexColor: the color picker module loads right after.
         return { path, directory .. "/MSUF_Menu2_ColorPicker.lua" }
-    elseif entry == "MSUF_Menu2_ClassPowerPreview.lua" then
-        return { directory .. "/MSUF_Menu2_ClassPowerPreview_Lifecycle.lua",
-            directory .. "/MSUF_Menu2_ClassPowerPreview_Interaction.lua", path }
     end
     if entry == "MSUF_Menu2_Auras.lua" and path:find("MidnightSimpleUnitFrames_Options/", 1, true) then
         local directory = path:match("^(.*)/")

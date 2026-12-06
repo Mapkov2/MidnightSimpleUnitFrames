@@ -758,7 +758,6 @@ local function EnsureEditModeUIHook()
         if frame and frame:IsShown() then
             if frame.RefreshStatus then frame:RefreshStatus() end
             M.RequestOrRefresh(nil, "edit-mode-ui")
-            M.ResumeClassPowerPreview("EDIT_MODE_UI", M.activeKey)
             RequestBossPagePreviewForKey(M.activeKey)
             RequestGroupPagePreviewForKey(M.activeKey)
         else

@@ -87,7 +87,6 @@ local pageFrozen, specUnfrozen = {}, {} -- inventory only: a page control's poli
 local specPolicyOf = {} -- inventory only: control id -> the policy its spec-built write contract replays under
 local customControls = {}
 local customMissing = {}
-local sectionPolicies, sectionWatched = {}, false
 local legacy, watching, combat, setterCalls = false, false, false, 0
 local combatGateRead
 -- A policy is frozen at its 7.0 page row and, where a spec builds the same write contract itself, again at the spec's table
@@ -255,20 +254,6 @@ end, beforeOptions = function(world)
                         scope = meta.pageKey or "virtual", applyDomain = "virtual", meta = meta, settingPath = meta.settingKey })
                 end
                 return registerVirtual(meta, ...)
-            end
-        end
-        local shared = self.core.MSUF2 and self.core.MSUF2.UnitSectionsShared
-        if ok and not sectionWatched and shared and shared.AttachSectionUX then
-            sectionWatched = true
-            local attach = shared.AttachSectionUX
-            shared.AttachSectionUX = function(ctx, opts)
-                local result = attach(ctx, opts)
-                for id, policy in pairs(opts.sections) do
-                    local section = ctx.entry.sections and ctx.entry.sections[id]
-                    local entry = section and section._msuf2CollapsibleEntry
-                    if entry then sectionPolicies[entry] = { opts = opts, policy = policy } end
-                end
-                return result
             end
         end
         return ok, message
@@ -969,21 +954,18 @@ for _, control in ipairs(controls) do
                     local factory = shared.FactoryProfile()
                     local conf, defaults = M.EnsureDB()[targetRoot], factory[targetRoot] or {}
                     local resetKeys = { field }
-                    if control.selectedSlot then
-                        local owner = assert(sectionPolicies[entry], "selected slot has no real section reset owner")
-                        resetKeys = shared.SectionFieldKeys(owner.policy, conf, defaults)
-                        for _, path in ipairs(spec.setting.keys) do
-                            local destination, key = path:match("^([^.]+)%.([^.]+)$")
-                            if destination == targetRoot then
-                                conf[key] = control.frozen.id == "K5.UnitText.Mode" and "FULLVALUE" or true
-                            end
-                        end
-                    end
                     M.ClearHistory()
                     M.RunWithHistory("Reset section", "section:setter-parity", function()
                         if old then
                             for _, key in ipairs(resetKeys) do conf[key] = Copy(defaults[key]) end
-                        else shared.RestoreSectionValues(entry, resetKeys, conf, defaults, true) end
+                        else
+                            local Schema = M.ControlSchema
+                            local claimed = Schema.ResetSection(entry, resetKeys, conf, defaults, factory)
+                            for _, key in ipairs(resetKeys) do
+                                if not claimed[key] then conf[key] = M.DeepCopy(defaults[key]) end
+                            end
+                            Schema.ResetSection(entry, resetKeys, conf, defaults, factory, true)
+                        end
                     end)
                     if not old then derivedResetObserved = true end
                     if old then

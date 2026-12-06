@@ -3,31 +3,20 @@ MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 
--- Menu2 Unit status section.
--- Builds per-unit status icon, status text, level/raid-marker, and raid-group-name controls.
+-- Menu2 Unit status helpers.
+-- Status indicator data and rules the unit editor reads: preview entries, enabled state, reset and text options.
 -- Runtime status event handling is owned by MSUF_UF_Elements_Status.lua.
 local W = M.Widgets
 local T = M.Theme
-local Schema = M.ControlSchema
 local UP = M.UnitPage or {}
 local SupportsPVPFactionBadge = MSUF.UF.Config.Status.SupportsPVPFactionBadge
 local SupportsPVPCountdown = MSUF.UF.Config.Status.SupportsPVPCountdown
 if not (W and T) then return end
-local RestingFlipbook = MSUF.UFRestingFlipbook or {}
-local StopRestingFlipbook = RestingFlipbook.Stop
-local min = math.min
--- Classic clients name each Pet Happiness preview icon in a tooltip and skip
--- preview atlases their client does not ship (BuildPreviewCard).
+-- Classic clients label each Pet Happiness preview entry (its fourth field).
 local IS_CLASSIC_FAMILY = MSUF.Client.Family == "Classic"
-local STATUS_ANCHORS, DEFAULT_SYMBOLS, StatusIconPackValues, GetConf = UP.STATUS_ANCHORS, UP.DEFAULT_SYMBOLS, UP.StatusIconPackValues, UP.GetConf
-local GetGeneral, UnitTopLabel, ReadBool, SetBool, SetNumber = UP.GetGeneral, UP.UnitTopLabel, UP.ReadBool, UP.SetBool, UP.SetNumber
-local SetString, ReadGeneralBool, SetGeneralBool, ClampStatusLayer = UP.SetString, UP.ReadGeneralBool, UP.SetGeneralBool, UP.ClampStatusLayer
-local StatusValues, FindStatusSpec, CurrentStatusSpec, ReadStatusBool = UP.StatusValues, UP.FindStatusSpec, UP.CurrentStatusSpec, UP.ReadStatusBool
-local ReadStatusNumber, ReadStatusString, RefreshStatusRuntime = UP.ReadStatusNumber, UP.ReadStatusString, UP.RefreshStatusRuntime
-DEFAULT_SYMBOLS = DEFAULT_SYMBOLS or {}
-StatusIconPackValues = StatusIconPackValues or function() return {} end
+local GetConf, GetGeneral, CurrentStatusSpec = UP.GetConf, UP.GetGeneral, UP.CurrentStatusSpec
+local ReadStatusBool, ReadStatusNumber = UP.ReadStatusBool, UP.ReadStatusNumber
 local STATUS_TEXT_COLOR_REFERENCES = { "status.text.current" }
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua"
 -- Preview entries per indicator: { icon kind, variant, symbol setting key, hover label }.
 local STATUS_PREVIEW_ENTRIES = {
     leader = { { "leader" } },
@@ -79,11 +68,6 @@ local function ClearStatusSettings(unit, spec)
     end
 end
 UP.ClearStatusSettings = ClearStatusSettings
--- The section is assembled by StatusSection.Build from one stage per card or
--- helper group. Stages share one per-build `state` table and run in the order
--- the controls used to be created inline; RefreshStatusSectionState is a
--- RefreshProxy so callbacks bound in earlier stages reach the body wired last.
-local StatusSection = {}
 -- Native status rows keep their original input metadata and binding lifecycle.
 -- The physical family is declared before binding and follows the selected icon.
 function UP.ReadStatusSize(unit, spec)
@@ -170,110 +154,4 @@ function UP.StatusIndicatorPath(value)
         if item[1] == value then return item[2], item end
     end
     return "status.indicator." .. value:lower()
-end
-function StatusSection.PrepareIconResolvers(state, unit)
-    -- The runtime owns the output; this page supplies only the selected scalar settings.
-    local supports = MSUF.Require("MSUF_StatusIconPackSupports", FILE)
-    local runtime = MSUF.UFStatusRuntime
-    local sampleConfig, sampleStatus = {}, {}
-    local function CurrentStatusSymbolValues()
-        local spec = CurrentStatusSpec(unit)
-        return (spec and spec.symbols) or DEFAULT_SYMBOLS
-    end
-    local function IconPackValuesForCurrentStatus()
-        local values = StatusIconPackValues()
-        local spec = CurrentStatusSpec(unit)
-        local entries = StatusPreviewEntries(spec)
-        if type(entries) ~= "table" then return values end
-        local out = {}
-        local useMidnight = ReadGeneralBool("statusIconsUseMidnightStyle", false)
-        for i = 1, #values do
-            local item = values[i]
-            local value = item and (item.value or item.key)
-            local keep = value == "DEFAULT"
-            for j = 1, #entries do
-                local entry = entries[j]
-                if supports(value, entry[1], entry[2], useMidnight) then
-                    keep = true
-                    break
-                end
-            end
-            if keep then out[#out + 1] = item end
-        end
-        return out
-    end
-    local function IconAssetValuesForCurrentStatus()
-        return UP.StatusIconAssetValues(StatusPreviewEntries(CurrentStatusSpec(unit)))
-    end
-    local function PaintPreviewStatusIcon(tex, spec, entry)
-        if not entry then return false end
-        runtime.ResolveUnitIconSampleConfig(sampleConfig, sampleStatus, GetConf(unit), GetGeneral(), entry[1])
-        return runtime.PaintIconSample(tex, sampleConfig, sampleStatus, entry[1], entry[2])
-    end
-    state.CurrentStatusSymbolValues, state.IconPackValuesForCurrentStatus = CurrentStatusSymbolValues, IconPackValuesForCurrentStatus
-    state.IconAssetValuesForCurrentStatus, state.PaintPreviewStatusIcon = IconAssetValuesForCurrentStatus, PaintPreviewStatusIcon
-end
-function StatusSection.BuildPreviewCard(state, unit)
-    local previewCard, previewControlW, BindStatusTestToggle = state.previewCard, state.previewControlW, state.BindStatusTestToggle
-    local StatusPreviewButton, PaintPreviewStatusIcon = state.StatusPreviewButton, state.PaintPreviewStatusIcon
-    local test = BindStatusTestToggle(previewCard, "Test mode", 16, -120, previewControlW, "MSUF2_STATUS_TEST", "Status indicator test mode", {
-        "test mode", "preview level", "test level", "status preview",
-    })
-    local current = StatusPreviewButton(previewCard, "Preview current", 16, -54, min(142, previewControlW), "current", "Preview current status indicator", {
-        "preview current", "current indicator", "preview level",
-    }, "status.preview.basic.current")
-    local all = StatusPreviewButton(previewCard, "Show all", min(166, previewControlW - 112), -54, min(112, previewControlW), "all",
-        "Show all status indicators", {
-        "show all", "all indicators", "preview all", "all status icons",
-    }, "status.preview.basic.all")
-    local iconPreviewLabel = Schema.Build(state.ctx, previewCard, {{ "font", "status.icon_preview_label", nil,
-        { "GameFontNormalSmall", "Icon preview", T.colors.accent }, anchor = { "TOPLEFT", previewCard, "TOPLEFT", 16, -146 },
-        scope = unit, beforeBind = function(label)
-            W._Shared.SetSearchText(label, "Icon preview")
-            W.RegisterSearchObject(label, "Icon preview", "text")
-            label:SetWidth(previewControlW)
-            label:SetJustifyH("LEFT")
-        end }})["status.icon_preview_label"]
-    local iconPreviewStrip, iconPreviewTextures = UP.CreateStatusIconStrip(previewCard, -158, previewControlW)
-    Schema.Custom(iconPreviewStrip, { id = "status.icon_preview_strip", kind = "statusPreview", scope = unit,
-        applyDomain = "preview", owner = iconPreviewStrip })
-    for i = 1, #iconPreviewTextures do
-        local holder = iconPreviewTextures[i]
-        if IS_CLASSIC_FAMILY then
-            holder:EnableMouse(true)
-            holder:SetScript("OnEnter", function(self)
-                if not (self._msufStatusPreviewLabel and GameTooltip) then return end
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(self._msufStatusPreviewLabel, 1, 1, 1)
-                GameTooltip:Show()
-            end)
-            holder:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-        end
-    end
-    local function StopIconPreviewAnimations(resetAtlas)
-        if not StopRestingFlipbook then return end
-        resetAtlas = resetAtlas == true
-        for i = 1, #iconPreviewTextures do StopRestingFlipbook(iconPreviewTextures[i].tex, resetAtlas) end
-    end
-    iconPreviewStrip:SetScript("OnHide", StopIconPreviewAnimations)
-    local function RefreshIconPreviewStrip(spec, enabled)
-        local entries = StatusPreviewEntries(spec)
-        iconPreviewLabel:SetShown(entries and true or false)
-        iconPreviewStrip:SetShown(entries and true or false)
-        StopIconPreviewAnimations(true)
-        if not entries then return end
-        iconPreviewStrip:SetAlpha(enabled and 1 or 0.46)
-        for i = 1, #iconPreviewTextures do
-            local holder = iconPreviewTextures[i]
-            if IS_CLASSIC_FAMILY then holder._msufStatusPreviewLabel = entries[i] and entries[i][4] or nil end
-            if PaintPreviewStatusIcon(holder.tex, spec, entries[i]) then
-                holder.tex:SetVertexColor(1, 1, 1, 1)
-                holder:Show()
-            else
-                holder:Hide()
-            end
-        end
-    end
-    state.test, state.current, state.all, state.iconPreviewLabel, state.RefreshIconPreviewStrip =
-        test, current, all, iconPreviewLabel, RefreshIconPreviewStrip
 end

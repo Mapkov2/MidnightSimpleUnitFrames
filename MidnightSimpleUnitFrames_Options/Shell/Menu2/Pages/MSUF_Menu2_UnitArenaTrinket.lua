@@ -6,7 +6,7 @@
 --- Edit Mode show the live holders themselves) and the match agree exactly.
 local _, MSUF = ...
 -- The Options bootstrap links this namespace to the core one and creates MSUF2;
--- the unit page registry (Pages/MSUF_Menu2_UnitLazy.lua) loads before this file.
+-- the unit page (Pages/MSUF_Menu2_Unit.lua) loads before this file.
 local M = MSUF.MSUF2
 local UP, Schema = M.UnitPage, M.ControlSchema
 

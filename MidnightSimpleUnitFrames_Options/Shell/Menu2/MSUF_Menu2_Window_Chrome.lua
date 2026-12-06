@@ -771,7 +771,6 @@ local function InstallWindowLifecycle(state)
         M.SetActivePageHeader(activeEntry)
         if activeEntry then QueueVisiblePageLayoutSettle(M.activeKey, activeEntry) end
         M.ResumePinnedPreviews("WINDOW_SHOW")
-        M.ResumeClassPowerPreview("WINDOW_SHOW", M.activeKey)
         M.ResumeGFNativePreviews("WINDOW_SHOW", M.activeKey)
         -- Reopening the window is a page-show for the docked previews too: the
         -- window frame is visible here, so their ownership gates pass again.

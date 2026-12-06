@@ -34,8 +34,6 @@
     <Script file="Pages\MSUF_Menu2_AdvancedColors_Resources.lua"/>
     <Script file="Pages\MSUF_Menu2_AdvancedColors_Context.lua"/>
     <Script file="Pages\MSUF_Menu2_AdvancedGameplay.lua"/>
-    <Script file="Preview\MSUF_Menu2_ClassPowerPreview_Lifecycle.lua"/>
-    <Script file="Preview\MSUF_Menu2_ClassPowerPreview_Interaction.lua"/>
     <Script file="Preview\MSUF_Menu2_ClassPowerPreview.lua"/>
     <Script file="Pages\MSUF_Menu2_AdvancedClassPower.lua"/>
     <Script file="Pages\MSUF_Menu2_AdvancedClassPower_Layout.lua"/>
