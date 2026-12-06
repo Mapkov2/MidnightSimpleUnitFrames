@@ -1,6 +1,7 @@
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Secrets = assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))()
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
 local inlineExists = true
 local inlineName = "Ally"
 local mw = World.Open(root, flavor, { beforeCore = function(world)
@@ -51,18 +52,8 @@ end
 Paint()
 CheckAnchor("TOPLEFT")
 
-assert(mw:Select("uf_target"))
-local entry = assert(M.cache.uf_target)
-local disclosure = assert(entry.sections.text)._msuf2CollapsibleEntry
-if disclosure._msuf2EnsureContent then disclosure._msuf2EnsureContent() end
-disclosure.SetOpenImmediate(true)
-M.Refresh()
-local anchor
-for _, widget in ipairs(entry.searchWidgets) do
-    local record = widget._msuf2RuntimeControlRecord
-    if record and record.controlId:match("text%.name%.anchor$") then anchor = widget end
-end
-local action = assert(anchor, "target name anchor control missing")._msuf2CommandAction
+target.enabled = true
+local action = Rows.Show(mw, "target", "target.nameTextAnchor")._msuf2CommandAction
 assert(action.get() == "TOPLEFT", "menu did not read the active direct point")
 action.set("FRAMECENTER")
 assert(target.directNamePoint == "CENTER" and target.directNameRelativePoint == "CENTER")

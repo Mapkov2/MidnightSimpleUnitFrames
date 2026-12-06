@@ -1,6 +1,7 @@
 -- MSUF's one layer shortcut (W.LayerShortcut / M.CreateLayerShortcut):
---   * every 0-30 layer slider of every page carries it: the two-squares layer
---     symbol (textures), never the dot symbol;
+--   * every 0-30 layer slider of every public page and of every unit and group
+--     editor scope carries it: the two-squares layer symbol (textures), never
+--     the dot symbol;
 --   * a click opens the addon-wide layer overview at the shortcut with the
 --     slider's own element selected and listed first; the same click again
 --     closes it;
@@ -10,7 +11,9 @@
 --     row without a second copy of it.
 local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), assert(arg[2])
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor, { page = "uf_player" })
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local mw = MenuWorld.Open(root, flavor, { beforeCore = MenuWorld.InstallNativeUnitInputs, clientScriptBindings = true,
+    nativeButtonLifecycle = true, tocMetadata = true })
 local M, env = mw.M, mw.env
 M.EagerSections = true
 local checks = 0
@@ -51,44 +54,90 @@ end
 local pages = {}
 for key in pairs(M.pages) do pages[#pages + 1] = key end
 table.sort(pages)
-local seen, sliders, selectedCount = {}, 0, 0
--- Elements the overview has no row for: pet auras, and a spell's own frame effect.
-local UNLISTED = { ["uf_pet Layer (0-30)"] = true, ["gf_auras Effect Layer (0-30)"] = true }
+local sliders, selectedCount = 0, 0
+local groupScopes = { party = true, raid = true, mythicraid = true, priority = true }
+-- The overview rows that claim a path the shortcut looks for: none when the overview does not list the element (a spell's
+-- own frame effect), several when the shortcut cannot tell which one is meant.
+local function ClaimedRows(shortcut)
+    local focus, claimed = shortcut._msuf2LayerFocus.resolve(), {}
+    for _, row in ipairs(M.CollectLayerOverviewRows()) do
+        for _, key in ipairs(focus and focus.settingKeys or {}) do
+            local hit = row.settingKey == key
+            for _, alias in ipairs(row.paths or {}) do hit = hit or alias == key end
+            if hit then claimed[row.id] = true end
+        end
+    end
+    return claimed
+end
+-- The selection findings are collected, so one run names every slider whose shortcut misses its row.
+local gaps = {}
+-- A click opens the overview at the slider's own row, the same click closes it.
+local function CheckOverview(frame, shortcut, name)
+    Click(shortcut)
+    local popup = Popup()
+    Check(popup and popup:IsShown() and popup._anchor == shortcut, name .. ": the overview did not open")
+    local selected, expected, claimed = popup._selected, ExpectedRow(frame), ClaimedRows(shortcut)
+    local id = selected and selected.id
+    if expected and id ~= expected then
+        gaps[#gaps + 1] = ("%s: selected %s instead of %s"):format(name, tostring(id), expected)
+    elseif not expected and (id and not claimed[id] or not id and next(claimed)) then
+        local ids = {}
+        for claimedId in pairs(claimed) do ids[#ids + 1] = claimedId end
+        table.sort(ids)
+        gaps[#gaps + 1] = ("%s: selected %s, its path is claimed by %s"):format(name, tostring(id), table.concat(ids, ", "))
+    end
+    if selected then
+        selectedCount = selectedCount + 1
+        local first = FirstDataRow(popup)
+        Check(first and first._data == selected and first._selected, name .. ": the selected row does not lead")
+    end
+    Click(shortcut)
+    Check(not popup:IsShown(), name .. ": a second click did not close the overview")
+end
+-- The layer symbol on a slider's shortcut, then the overview contract.
+local function CheckSlider(frame, shortcut, name)
+    sliders = sliders + 1
+    Check(Symbol(shortcut) and shortcut._msuf2LayerOverviewButton, name .. ": the shortcut lost the layer symbol")
+    CheckOverview(frame, shortcut, name)
+end
+-- The public pages still holding layer sliders.
 for _, key in ipairs(pages) do
     assert(M.SelectPage(key) ~= false, "page did not open: " .. key)
     Settle()
     for _, frame in ipairs(mw.world.widgets.frames) do
         local shortcut = frame._msuf2LayerShortcutButton
-        if shortcut and not seen[frame] and frame:IsVisible() then
-            seen[frame] = true
-            sliders = sliders + 1
-            local name = key .. " " .. tostring(frame._msuf2Title and frame._msuf2Title:GetText())
-            Check(Symbol(shortcut) and shortcut._msuf2LayerOverviewButton, name .. ": the shortcut lost the layer symbol")
-            Click(shortcut)
-            local popup = Popup()
-            Check(popup and popup:IsShown() and popup._anchor == shortcut, name .. ": the overview did not open")
-            local selected, expected = popup._selected, ExpectedRow(frame)
-            local schemaId = frame._msuf2ControlSchema and frame._msuf2ControlSchema.id or ""
-            if expected then
-                Check(selected and selected.id == expected, name .. ": selected " .. tostring(selected and selected.id)
-                    .. " instead of " .. expected)
-            elseif schemaId:find("lane.buff.layout.layer", 1, true) then
-                -- The lane row of this unit or group scope; a scope the overview does not list selects nothing.
-                local unit = key:match("^uf_(.+)$")
-                local lane = unit and ("auras3." .. unit .. ".buffLayer") or ("group." .. tostring(M.gfScope or "party") .. ".auras.buff.layer")
-                local listed = false
-                for _, row in ipairs(M.CollectLayerOverviewRows()) do listed = listed or row.id == lane end
-                Check(listed and selected and selected.id == lane or not listed and selected == nil,
-                    name .. ": selected " .. tostring(selected and selected.id) .. " for the aura lane " .. lane)
+        if shortcut and frame:IsVisible() then
+            CheckSlider(frame, shortcut, key .. " " .. tostring(frame._msuf2Title and frame._msuf2Title:GetText()))
+        end
+    end
+end
+-- The editor holds the unit and group sliders: reveal every layer row of every part of every scope this client offers.
+local db, GF = M.EnsureDB(), mw.core.GF
+GF.EnsureDB()
+local offered = {}
+for _, editor in ipairs({ "player", "party" }) do
+    for _, tab in ipairs(Rows.Open(mw, editor).selector.values) do offered[tab.value] = true end
+end
+local scopes = {}
+for _, scope in ipairs({ "all frames", "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss",
+    "arena", "party", "raid", "mythicraid", "priority" }) do
+    if offered[scope] then scopes[#scopes + 1] = scope end
+end
+for _, scope in ipairs(scopes) do
+    if groupScopes[scope] then GF.GetConf(scope).enabled = true elseif db[scope] then db[scope].enabled = true end
+    local ui = Rows.Open(mw, scope)
+    for _, part in ipairs(ui.parts) do
+        for _, row in ipairs(part.settings) do
+            -- The shortcut belongs to a slider whose label names a layer; a draw-order slider is not one.
+            if row.layer and tostring(row.label):lower():find("layer", 1, true) then
+                local name = scope .. " " .. part.key .. " " .. tostring(row.label)
+                Check(ui:Reveal(scope, part.key, row), name .. ": the row did not reveal")
+                Settle()
+                local widget = ui.unitEditorWidgets[row.key]
+                local shortcut = widget and widget:IsVisible() and widget._msuf2LayerShortcutButton
+                Check(shortcut, name .. ": the layer slider has no shortcut")
+                CheckSlider(widget, shortcut, name)
             end
-            Check(selected or UNLISTED[name], name .. ": no row is selected")
-            if selected then
-                selectedCount = selectedCount + 1
-                local first = FirstDataRow(popup)
-                Check(first and first._data == selected and first._selected, name .. ": the selected row does not lead")
-            end
-            Click(shortcut)
-            Check(not popup:IsShown(), name .. ": a second click did not close the overview")
         end
     end
 end
@@ -177,5 +226,6 @@ for _, relative in ipairs(mw.world.loaded) do
     end
 end
 Check(makers >= 2, "the layer shortcut makers were not found")
+Check(#gaps == 0, ("%d layer shortcuts miss their row:\n%s"):format(#gaps, table.concat(gaps, "\n")))
 mw.M.HideSlashMenuAndMinibar(mw.win)
 print(("PASS layer shortcut %s: %d sliders, %d selected rows, host API; %d checks"):format(flavor, sliders, selectedCount, checks))

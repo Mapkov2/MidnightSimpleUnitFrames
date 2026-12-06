@@ -40,10 +40,10 @@ assert(mw.env.MSUF_DB.general.colorHealthTextByHealth == "CLASS", "the native HP
 choose("HEALTH")
 assert(mw.env.MSUF_DB.general.colorHealthTextByHealth == "HEALTH" or mw.env.MSUF_DB.general.colorHealthTextByHealth == true)
 assert(M.activeKey == "uf_editor" and ui.inspectedKey == part.key)
-local colorSource = assert(M.cache.opt_colors)
-assert(colorSource.editorSource and colorSource ~= palette)
+-- The editor row writes through its own control now: the Palette entry must stay the one retained entry.
+assert(M.cache.opt_colors == palette and not palette.editorSource, "editing a color replaced the retained Palette page")
 assert(mw:Select("opt_colors") and M.cache.opt_colors == palette and M.colorsPainterCategory == "auras")
-assert(M.EditorPilot.Open(scope):Reveal(scope, part.key, setting) and M.cache.opt_colors == colorSource)
+assert(M.EditorPilot.Open(scope):Reveal(scope, part.key, setting) and M.cache.opt_colors == palette)
 print("Retained Palette and editor dropdown keep their controls and selected category for " .. client)
 
 local textureUI = assert(M.EditorPilot.Open("target"))
@@ -88,6 +88,8 @@ for slot = 1, 3 do
         for other = 1, 3 do
             if other ~= slot then assert(db[Prefix(other) .. suffix] == true, "arrow wrote to another slot") end
         end
+        -- Down, left and right are hidden stubs of the gradient pad: the click's repaint folds a revealed stub away again.
+        control = TextureControl(rows["target." .. prefix .. suffix])
         control:Click("LeftButton")
         assert(db[prefix .. suffix] == true)
     end
@@ -152,6 +154,7 @@ local raid = mw.env.MSUF_DB.gf_raid
 raid.enabled, raid.raidMarker, raid.leaderIcon = true, true, true
 raid.leaderIconSize, raid.raidMarkerSize = 38, 29
 mw.core.GF.InvalidateConfCache()
+groupUI:RefreshSelection()
 local groupPrefix = "menu2.gf_indicators.group.status."
 MarkerControl(groupUI, "Raid Marker", groupPrefix .. "selected.anchor", "raidMarker")
 MarkerControl(groupUI, "Raid Marker", groupPrefix .. "selected.layer.extended", "raidMarker")

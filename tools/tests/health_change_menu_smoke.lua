@@ -46,18 +46,15 @@ local function Settle()
     mw:RunTimers(20000)
     h:RunDeferred()
 end
-local function OpenSection(page, section)
-    Check(M.SelectPage(page) ~= false, "could not open " .. page)
+local Rows = dofile(root .. "/tools/tests/menu_editor_unit_rows.lua")
+local loss, gain, edge = "healthLossStyle", "healthGainStyle", "healthEdgeStyle"
+local scope, prefix, ui = "player", "player.", nil
+-- The editor pools its row widgets, so a dropdown is revealed right before every use.
+local function Dropdown(key)
+    local widget, _, shown = Rows.Show(mw, scope, prefix .. key)
+    ui = shown
     Settle()
-    local entry = Check(M.cache[page], page .. " was not built")
-    Check(entry.sections[section], page .. " has no " .. section .. " section")._msuf2CollapsibleEntry.SetOpenImmediate(true)
-    Settle()
-    local widgets = {}
-    for _, widget in ipairs(entry.searchWidgets or {}) do
-        local spec = widget._msuf2ControlSchema
-        if spec and spec.key then widgets[spec.key] = widget end
-    end
-    return widgets
+    return widget
 end
 -- The shared list is a named UIParent child; its rows carry the item they show.
 local listFrame
@@ -76,10 +73,11 @@ local function ListRows()
     Walk(env.UIParent, 0)
     return rows
 end
-local function OpenList(widget)
+local function OpenList(key)
     -- A click on an open list's own field closes it: start from a closed list.
     M.Widgets.CloseDropdown(true)
     Settle()
+    local widget = Dropdown(key)
     local click = widget:GetScript("OnClick")
     Check(click, "a health change dropdown has no click handler")
     click(widget, "LeftButton")
@@ -95,8 +93,8 @@ local function OpenList(widget)
     Settle()
     return rows
 end
-local function Pick(widget, value)
-    for _, row in ipairs(OpenList(widget)) do
+local function Pick(key, value)
+    for _, row in ipairs(OpenList(key)) do
         if row._msuf2Value == value then
             row:GetScript("OnClick")(row, "LeftButton")
             Settle()
@@ -142,13 +140,12 @@ end
 local conf = UF.Config.GetUnitDB("player")
 conf.healthLossStyle, conf.healthGainStyle, conf.healthEdgeStyle = nil, nil, nil
 conf.smoothFill, conf.chunkedFill, conf.emberFill, conf.healFlash = false, true, nil, nil
-local widgets = OpenSection("uf_player", "frame_basics")
-local loss = Check(widgets.healthLossStyle, "Unit Basics has no Health loss dropdown")
-local gain = Check(widgets.healthGainStyle, "Unit Basics has no Heal dropdown")
-local edge = Check(widgets.healthEdgeStyle, "Unit Basics has no Fill edge dropdown")
-Check(not widgets.smoothFill and not widgets.chunkedFill and not widgets.emberFill and not widgets.healFlash,
-    "the old fill toggles are still on Unit Basics")
-Check(loss._msuf2ControlSchema.get and loss._msuf2ControlSchema.get() == "chunked", "the legacy chunked switch does not show")
+conf.enabled = true
+for _, key in ipairs({ loss, gain, edge }) do Check(Dropdown(key), "the Unit Health part has no " .. key .. " dropdown") end
+for _, old in ipairs({ "smoothFill", "chunkedFill", "emberFill", "healFlash" }) do
+    Check(not Rows.Find(ui, "player." .. old), "the old fill toggle " .. old .. " is still in the Unit editor")
+end
+Check(Dropdown(loss)._msuf2CommandAction.get() == "chunked", "the legacy chunked switch does not show")
 
 -- Every loss row plays its own style on a sample bar.
 local rows = OpenList(loss)
@@ -182,8 +179,8 @@ local function Expect(style, label)
     local glow = UF.frames.player.healthLossTrail._msufEmberGlow
     Check(not (glow and glow:IsShown()) or style == "ember", label .. ": the ember glow stayed on")
 end
--- A pick plays one hit and one heal on the page preview.
-local pageScene = Check(h.core.UFPreview.active and h.core.UFPreview.active._unitScene, "the page has no unit preview")
+-- A pick plays one hit and one heal on the editor preview.
+local pageScene = Check(h.core.UFPreview.active and h.core.UFPreview.active._unitScene, "the editor has no unit preview")
 local demoSteps = 0
 pageScene.StepHealth = function(self, fraction)
     demoSteps = demoSteps + 1
@@ -270,13 +267,12 @@ do
     Settle()
 end
 
--- The Basics ::: lists the colors of the styles the frame uses, and a color
--- picked there reaches the live frame.
+-- The Health part's colors palette lists the colors of the styles the frame uses,
+-- and a color picked there reaches the live frame.
 local function BasicsTargets()
-    local section = M.cache.uf_player.sections.frame_basics
-    local shortcut = Check(section and section._msuf2ContextColorShortcut, "Unit Basics has no ::: colors")
-    local options = shortcut._msuf2ContextColorOptions
-    Check(options.isRelevant(), "the Unit Basics ::: hides with the style colors")
+    local options = Check(M.EditorSpecs.Palette(ui.partByKey.Health)({ unit = "player", ui = ui }).frame,
+        "the Unit Health part has no colors palette")
+    Check(options.isRelevant(), "the Unit Health palette hides with the style colors")
     local ids = {}
     for _, target in ipairs(options.getTargets()) do ids[target._msuf2ContextColorId] = target end
     return ids
@@ -380,16 +376,17 @@ Check(list and not list:IsShown(), "the dropdown list did not close")
 driver:GetScript("OnLoop")(driver)
 Check(not driver:IsPlaying(), "the preview driver kept running with the list closed")
 
--- Group Basics: the same three lists write the group config.
-local group = OpenSection("gf_layout", "general")
-local groupLoss = Check(group.healthLossStyle, "Group Basics has no Health loss dropdown")
-Check(group.healthGainStyle and group.healthEdgeStyle, "Group Basics lacks the Heal or Fill edge dropdown")
-Check(not group.emberFill and not group.healFlash and not group.chunkedFill, "the old fill toggles are still on Group Basics")
-Pick(groupLoss, "ember")
-local scope = M.gfScope or "party"
-Check(GF.GetConf(scope).healthLossStyle == "ember", "a group pick did not reach the group config")
-Pick(groupLoss, "instant")
-Check(GF.GetConf(scope).healthLossStyle == "instant", "a group pick could not turn Ember off")
+-- Group Health part: the same three lists write the group config.
+scope, prefix = "party", "gf_party."
+GF.GetConf("party").enabled = true
+for _, key in ipairs({ loss, gain, edge }) do Check(Dropdown(key), "the Group Health part has no " .. key .. " dropdown") end
+for _, old in ipairs({ "emberFill", "healFlash", "chunkedFill" }) do
+    Check(not Rows.Find(ui, "gf_party." .. old), "the old fill toggle " .. old .. " is still in the Group editor")
+end
+Pick(loss, "ember")
+Check(GF.GetConf("party").healthLossStyle == "ember", "a group pick did not reach the group config")
+Pick(loss, "instant")
+Check(GF.GetConf("party").healthLossStyle == "instant", "a group pick could not turn Ember off")
 
 local unexpected = {}
 for _, message in ipairs(errors) do

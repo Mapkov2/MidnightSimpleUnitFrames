@@ -57,32 +57,11 @@ local function Case(name, callback)
     if ok then passed = passed + 1 print("PASS apply:" .. name)
     else failures[#failures + 1] = name .. ": " .. tostring(err) print("FAIL apply:" .. failures[#failures]) end
 end
-local function Expand(page)
-    assert(mw:Select(page), "page selection refused: " .. page)
-    for _ = 1, 3 do
-        for _, section in pairs(M.cache[page].sections or {}) do
-            local entry = section._msuf2CollapsibleEntry
-            if entry then entry.SetOpenImmediate(true) end
-        end
-        mw:RunTimers()
-    end
-end
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+-- The editor row is the setter: Bars rows live in All frames, group rows in the party editor.
 local function Widget(page, id)
-    Expand(page)
-    local record = M.RuntimeControlCatalog.Get(id)
-    if not record then
-        for _, row in ipairs(M.Search._CoreAPI.GetSearchRecords()) do
-            if row.exactTarget and row.exactTarget.controlId == id then
-                assert(M.Search.OpenTarget(row.key, row.label, row.anchorFallback or row.label,
-                    row.anchor, row.route, row.exactTarget), "exact view preparation refused")
-                mw:RunTimers()
-                break
-            end
-        end
-        record = M.RuntimeControlCatalog.Get(id)
-    end
-    assert(record, "missing control: " .. id)
-    local widget = assert(record.widget)
+    local scope = page:match("^uf_(.+)$") or page:match("^gf_") and "party" or "all frames"
+    local widget = Rows.Show(mw, scope, function(row) return row.control == id end)
     assert(widget._msuf2ControlSchema, "setter has no schema declaration")
     return widget, assert(widget._msuf2CommandAction)
 end
@@ -206,22 +185,25 @@ Case("border-test-modes", function()
         local previousMode = mode.get()
         mode.set(1)
         Settle()
-        local _, command = Widget("opt_bars", "menu2.opt.bars.global.highlight.preview." .. kind)
+        -- The editor has no test buttons; the modes run through the core setters those buttons called.
+        local Kind = kind:sub(1, 1):upper() .. kind:sub(2)
+        local setter = assert(ns.PublicGlobals["MSUF_Set" .. Kind .. "BorderTestMode"], kind .. " border test setter is missing")
+        local function Running() return ns.PublicGlobals["MSUF_" .. Kind .. "BorderTestMode"] == true end
         local frame = kind == "purge" and assert(ns.UF.GetFrame("target")) or player
         local before = { frame._msufBorderR, frame._msufBorderG, frame._msufBorderB }
         local source, shown = frame._msufBorderVisualSource, frame._msufBorderShown
-        command.set(true)
+        setter(true, "shared")
         Settle()
-        assert(command.get() == true, kind .. " test did not activate")
+        assert(Running(), kind .. " test did not activate")
         local visible = 0
         for _, edge in pairs(frame.MSUFBorderEdges or {}) do
             if edge:IsShown() then visible = visible + 1 end
         end
         assert(frame._msufBorderShown == true and visible > 0, kind .. " test painted no live border")
         assert(frame._msufBorderVisualSource == kind, kind .. " test did not change the active border source")
-        command.set(false)
+        setter(false)
         Settle()
-        assert(command.get() == false, kind .. " test did not stop")
+        assert(not Running(), kind .. " test did not stop")
         assert(frame._msufBorderVisualSource == source and frame._msufBorderShown == shown,
             kind .. " test did not restore border ownership/visibility")
         assert(frame._msufBorderR == before[1] and frame._msufBorderG == before[2] and frame._msufBorderB == before[3],

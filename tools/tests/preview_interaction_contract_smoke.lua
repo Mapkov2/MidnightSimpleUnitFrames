@@ -6,6 +6,7 @@ local bindings = {}
 local altDown = false
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Open = MenuWorld.Open
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
 local mw = Open(root, flavor, { page = "uf_player", clientScriptBindings = true, tocMetadata = true,
     beforeCore = function(world)
         MenuWorld.InstallNativeUnitInputs(world)
@@ -57,6 +58,7 @@ local function UnitAt(x, y, message)
     assert(actualX == x and actualY == y, message .. ": " .. actualX .. "," .. actualY)
 end
 Settle()
+Rows.Open(mw, "player")
 M.ControlSchema.SetUnit("layout", "player", "showName", true, "PREVIEW_INTERACTION_TEST", "toggle")
 Settle()
 local box, handle = U.active, U.active.handleName
@@ -114,7 +116,10 @@ local scale = box._mockEffectiveScale or box._mockScale or 1
 local uiScale = box.canvas:GetEffectiveScale()
 local snap = assert(box._msufPreviewSnap)
 assert(snap.active, "unit drag never armed snapping")
-local deltaX, deltaY = 6 * scale * uiScale, -4 * scale * uiScale
+-- The editor preview runs at a small scale: the cursor must still travel past the snap start threshold (3 cursor units).
+local k = math.max(1, math.ceil(4 / (6 * scale * uiScale)))
+local moveX, moveY = 6 * k, 4 * k
+local deltaX, deltaY = moveX * scale * uiScale, -moveY * scale * uiScale
 snap.x, snap.y = { snap.right + deltaX + 6 }, {}
 cursorX, cursorY = cursorX + deltaX, cursorY + deltaY
 assert(box.dragFrame:GetScript("OnUpdate"))(box.dragFrame, .016)
@@ -125,18 +130,18 @@ assert(handle:GetScript("OnDragStop"))(handle)
 Settle()
 assert(not handle._dragging and not handle._msuf2PreviewHistoryTx and not box.dragFrame._handle, "unit drag did not release")
 altDown = false
-UnitAt(dragX + 6, dragY - 4, "unit free drag result")
+UnitAt(dragX + moveX, dragY - moveY, "unit free drag result")
 assert(#M.historyUndo == 1, "drag was not one history transaction")
 assert(M.Undo(), "unit drag undo refused") Settle()
 UnitAt(dragX, dragY, "unit drag undo")
 assert(M.Redo(), "unit drag redo refused") Settle()
-UnitAt(dragX + 6, dragY - 4, "unit drag redo")
+UnitAt(dragX + moveX, dragY - moveY, "unit drag redo")
 box, handle = U.active, U.active.handleName
 local defaultX, defaultY = U.DefaultSelectionOffsets(box, handle)
 Click(box._msuf2SelectionBar.resetButton)
 UnitAt(defaultX, defaultY, "unit reset")
 assert(M.Undo(), "unit reset undo refused") Settle()
-UnitAt(dragX + 6, dragY - 4, "unit reset undo")
+UnitAt(dragX + moveX, dragY - moveY, "unit reset undo")
 box, handle = U.active, U.active.handleName
 assert(box:GetScript("OnKeyDown"))(box, "TAB")
 assert(box._selectedHandle and box._selectedHandle ~= handle, "unit Tab did not cycle selection")
@@ -146,12 +151,11 @@ assert(box:GetScript("OnKeyDown"))(box, "RIGHT")
 Settle()
 UnitAt(keyX + 1, keyY, "unit arrow nudge")
 
-assert(mw:Select("gf_layout") ~= false) Settle()
-M.gfScope = "party"
 mw.core.GF.EnsureDB()
-local group = M.GroupPreview.CreateNative(mw.env.UIParent, { width = 760, key = "gf_layout" })
-group:Show()
-group._stage:SetSize(600, 220)
+mw.core.GF.GetConf("party").enabled = true
+mw.core.GF.GetConf("raid").enabled = true
+local group = Rows.Open(mw, "party").groupBox
+Settle()
 group:Refresh("SETTINGS")
 local name = assert(group._textHandles.name, "group name handle missing")
 Click(name)
@@ -226,7 +230,6 @@ SnapFixture(2)
 
 local function ExerciseQuickControls(group)
     local gp, registry = M.GroupPage, mw.core.GF.SpellIndicators
-    M.gfScope = "raid"
     local conf = gp.Conf("raid")
     conf.showName, conf.nameFontSize = true, 12
     group:Refresh("SETTINGS")
@@ -240,11 +243,14 @@ local function ExerciseQuickControls(group)
     assert(#M.historyUndo == 1 and M.Undo(), "Raid Name size did not create one undo step")
     Settle()
     assert(gp.Num("raid", "nameFontSize", 12) == 12, "Raid Name size undo did not restore the setting")
-    conf = gp.Conf("raid")
-    conf.dispelSymbolEnabled, conf.dispelSymbolSize = true, 14
+    gp.Set("raid", "dispelSymbolEnabled", true, "visual")
+    gp.Set("raid", "dispelSymbolSize", 14, "visual")
+    -- A sample-effect layer is off until its chip is on.
+    M.gfPreviewLayerVisible.dispelSymbol = true
+    Settle()
     group:Refresh("SETTINGS")
     local dispel = assert(group._handles.dispelSymbol)
-    dispel:Show()
+    assert(dispel:IsShown(), "Dispel Symbol handle stayed hidden with its layer on")
     Click(dispel)
     assert(quick:IsShown() and tonumber(quick.size:GetText()) == 14, "Dispel Symbol size did not bind")
     Click(quick.plus)
@@ -280,6 +286,8 @@ local function ExerciseQuickControls(group)
     assert(item.size == 11, "spell update wrote into its compiled preview slot")
     defaults.PreviewTest = nil
 end
+group = Rows.Open(mw, "raid").groupBox
+Settle()
 ExerciseQuickControls(group)
 
 local schema = M.EnsureDB()

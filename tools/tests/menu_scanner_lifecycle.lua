@@ -3,19 +3,8 @@ local root = assert(arg[1])
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = MenuWorld.Open(root, "Mainline", { clientScriptBindings = true })
 local M = mw.M
-M.AurasParts.SetUnitAuraTool("player", "buff", "blacklist")
-M.unitAuraTabSelection = { player = "buff" }
-assert(mw:Select("uf_player"))
-for _ = 1, 3 do
-    for _, section in pairs(M.cache.uf_player.sections or {}) do
-        local disclosure = section._msuf2CollapsibleEntry
-        if disclosure then
-            if disclosure._msuf2EnsureContent then disclosure._msuf2EnsureContent() end
-            disclosure.SetOpenImmediate(true)
-        end
-    end
-    mw:RunTimers()
-end
+assert(M.AuraLists.Open("player", nil, "buff"), "the player editor did not open its buff blacklist")
+mw:RunTimers()
 local start
 for _, frame in ipairs(mw.world.widgets.frames) do
     local label = frame._msuf2Label

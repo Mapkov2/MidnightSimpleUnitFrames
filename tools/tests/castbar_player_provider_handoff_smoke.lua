@@ -2,9 +2,10 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = assert(arg[2])
 local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
+local Rows = dofile(root .. "/tools/tests/menu_editor_unit_rows.lua")
 local native, registrations, suppressions
 local menu = MenuWorld.Open(root, flavor, {
-    page = "uf_player", clientScriptBindings = true, tocMetadata = true, keepFlush = true, locale = arg[3],
+    clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true, keepFlush = true, locale = arg[3],
     beforeCore = function(world)
         MenuWorld.InstallNativeUnitInputs(world)
         local env = world.env
@@ -55,24 +56,29 @@ local function Settle()
     apply.Flush()
     menu:RunTimers()
 end
-M.GetContentMetrics = function() return 720, 700 end
-M.InvalidatePage("uf_player")
-assert(M.SelectPage("uf_player"), "player page did not reopen at the narrow fixture width")
-local function ReadControl(id)
-    local record = assert(M.RuntimeControlCatalog.Get("menu2.uf_player.unit." .. id), id)
-    return record.widget, assert(record.widget._msuf2CommandAction, id)
-end
-local section, castbarEntry, frameSwitch, provider, providerAction
-local function BindCastbarControls()
-    section = assert(M.cache.uf_player.sections.castbar)
-    castbarEntry = assert(section._msuf2CollapsibleEntry)
-    M.Widgets.EnsureSectionContent(section)
+local FORCE_OFF_WARNING = "Blizzard castbar is forced off. Without another castbar addon, you may have no player castbar."
+local ui
+-- The editor pools its row widgets: reveal a Player row right before every use. The provider row stays reachable
+-- while the frame is off; it is what hands the castbar to Blizzard.
+local function PlayerRow(savedKey)
+    local widget, _, shown = Rows.Show(menu, "player", savedKey)
+    ui = shown
+    ui:RefreshSelection()
     Settle()
-    local _
-    _, frameSwitch = ReadControl("basics.enabled")
-    provider, providerAction = ReadControl("castbar.provider")
+    return widget, widget._msuf2CommandAction
 end
-BindCastbarControls()
+local function Provider() return PlayerRow("general.castbarPlayerBackend") end
+-- The Whole frame part's switch is the Player frame switch.
+local function FrameSwitch()
+    ui = Rows.Open(menu, "player")
+    local presence = ui.partByKey["Whole frame"].presence
+    assert(ui:Reveal("player", "Whole frame", presence))
+    Settle()
+    local button = assert(ui.unitEditorWidgets[presence.key], "the Player frame switch is missing")
+    return button, button._msuf2CommandAction
+end
+local function CastbarPresence() return ui.partByKey.Castbar.presence end
+Provider()
 
 local function ExpectBackend(expected)
     assert(castbars.Config.Read("player").backend == expected, flavor .. ": expected player backend " .. expected)
@@ -91,13 +97,13 @@ local function Choose(backend)
     ExpectBackend(backend)
 end
 local function SetFrameEnabled(enabled)
-    frameSwitch.set(enabled)
+    local switch, action = FrameSwitch()
+    if action.get() ~= enabled then switch:Click("LeftButton") end
     Settle()
     assert((env.MSUF_DB.player.enabled ~= false) == enabled, "frame switch did not write profile")
 end
 local function SelectProvider(value, disabled)
-    castbarEntry.SetOpenImmediate(true)
-    Settle()
+    local provider = Provider()
     assert(provider:IsEnabled(), "player cannot reach the provider selector")
     provider:Click()
     for _, row in ipairs(world.widgets.frames) do
@@ -111,64 +117,27 @@ local function SelectProvider(value, disabled)
     end
     error("provider item missing: " .. value)
 end
-local function FindText(parent, key)
-    local text = M.Tr(key)
-    for _, region in ipairs({ parent:GetRegions() }) do
-        if region.GetText and region:GetText() == text then return region end
-    end
+-- The Castbar part names Force Off in the note above its rows; it replaces the 7.0 red accordion header.
+local function ForceOffNoteShown()
+    local note = ui.actionsNote
+    return note and note:IsShown() and note:GetText() == M.Tr(FORCE_OFF_WARNING) and note or nil
 end
 local function ExpectForceOff()
     ExpectBackend("HIDE")
-    assert(providerAction.get() == "FORCE_OFF" and provider:IsEnabled(), "provider lost the selected Force Off value")
+    local provider, action = Provider()
+    assert(action.get() == "FORCE_OFF" and provider:IsEnabled(), "provider lost the selected Force Off value")
     assert(env.MSUF_DB.general.castbarPlayerBackend == "FORCE_OFF", "Force Off was not preserved in the profile")
     assert(env.MSUF_DB.general.enablePlayerCastbar == false, "Force Off left the legacy MSUF castbar enabled")
-    local tone = assert(castbarEntry._msuf2HeaderBaseColor, "Force Off has no accordion background")
-    assert(tone[1] > tone[2] and tone[1] > tone[3], "Force Off accordion background is not red")
-    local status = assert(FindText(castbarEntry.header, "FORCE OFF"), "Force Off header has no status text")
-    assert(status:IsShown(), "Force Off is not shown on the accordion header")
-    local font = assert(status:GetFont(), "Force Off status must use the bundled bold font")
-    assert(font:lower():find("bold.ttf", 1, true), "Force Off header status is not bold")
-    assert(status:GetStringWidth() <= status:GetWidth(), "Force Off header status overflows")
-    assert(castbarEntry.header:GetAlpha() == 1 and not castbarEntry.openHighlightEnabled,
-        "the standard gate or open highlight masks the red Force Off background")
-end
-local function CheckWarningBounds()
-    local card = provider:GetParent()
-    local warning = "Blizzard castbar is forced off. Without another castbar addon, you may have no player castbar."
-    local notice, message
-    for _, child in ipairs({ card:GetChildren() }) do
-        message = FindText(child, warning)
-        if message then
-            notice = child
-            break
-        end
-    end
-    assert(notice and message.wordWrap, "Force Off warning is missing its text or wrapping")
-    assert(notice:IsShown(), "Force Off warning missing in General")
-    local _, _, _, left, top = notice:GetPointByName("TOPLEFT")
-    local _, _, _, right = notice:GetPointByName("TOPRIGHT")
-    local _, _, _, textLeft = message:GetPointByName("LEFT")
-    local _, _, _, textRight = message:GetPointByName("RIGHT")
-    assert(left >= 0 and right <= 0 and -top + notice:GetHeight() <= card:GetHeight(),
-        "Force Off warning overflows the provider card")
-    local warningWidth = card:GetWidth() + right - left + textRight - textLeft
-    local lines = math.ceil(message:GetStringWidth() / warningWidth)
-    assert(warningWidth > 0 and lines <= message.maxLines and lines * message:GetStringHeight() <= notice:GetHeight(),
-        "Force Off warning text cannot fit the reserved area at a narrow menu width")
-    local _, _, _, x, y = provider:GetPoint()
-    assert(x >= 0 and x + provider:GetWidth() <= card:GetWidth() and y - provider:GetHeight() >= top,
-        "Force Off warning overlaps the provider selector or the selector overflows")
-    return notice
+    local note = assert(ForceOffNoteShown(), "Force Off warning missing in the Castbar part")
+    assert(note:GetWidth() <= ui.inspectWidth and note.wordWrap, "Force Off warning overflows the inspector or does not wrap")
 end
 ExpectForceOff()
-local warningNotice = CheckWarningBounds()
 SelectProvider("MSUF", true)
 ExpectForceOff()
 SelectProvider("BLIZZARD")
 ExpectBackend("BLIZZARD")
-assert(not castbarEntry._msuf2HeaderBaseColor and not assert(FindText(castbarEntry.header, "FORCE OFF")):IsShown(),
-    "returning to Blizzard kept the red Force Off warning")
-assert(not warningNotice:IsShown(), "returning to Blizzard kept the Force Off body warning")
+Provider()
+assert(not ForceOffNoteShown(), "returning to Blizzard kept the Force Off warning")
 castbars.Previews.SetPlayerCastbarTestMode(false, true)
 ExpectBackend("BLIZZARD")
 SetFrameEnabled(true)
@@ -180,6 +149,7 @@ for _, preferred in ipairs({ "MSUF", "BLIZZARD", "HIDE" }) do
     local before, priorSuppressions = registrations, suppressions
     SetFrameEnabled(false)
     ExpectBackend("BLIZZARD")
+    local provider, providerAction = Provider()
     assert(providerAction.get() == "BLIZZARD" and provider:IsEnabled(), "provider must display the Blizzard fallback and allow Force Off")
     assert(env.MSUF_DB.general.castbarPlayerBackend == preferred, "forced backend overwrote preference")
     assert(env.MSUF_DB.general.enablePlayerCastbar == (preferred == "MSUF"), "forced backend overwrote legacy preference")
@@ -197,14 +167,13 @@ end
 Choose("MSUF")
 SelectProvider("FORCE_OFF")
 ExpectForceOff()
-local castbarSwitch, castbarToggle = ReadControl("castbar.enabled")
-assert(not castbarSwitch:IsEnabled(), "ordinary Enable Castbar switch can bypass Force Off")
-castbarToggle.set(true)
+assert(not M.UnitEditorRows.PresenceEnabled(CastbarPresence(), "player"), "ordinary Enable Castbar switch can bypass Force Off")
+assert(not M.UnitEditorRows.SetPresence(CastbarPresence(), "player", true), "Enable Castbar bypassed Force Off")
 Settle()
 ExpectForceOff()
-castbarEntry.SetOpenImmediate(false)
+-- Another part open: the Castbar part is not what keeps Force Off.
+assert(ui:SelectPart("Whole frame", true))
 Settle()
-assert(not castbarEntry.open, "castbar accordion fixture did not collapse")
 ExpectForceOff()
 SetFrameEnabled(false)
 ExpectForceOff()
@@ -236,19 +205,19 @@ SelectProvider("FORCE_OFF")
 ExpectForceOff()
 assert(M.Undo(), "provider change to Force Off cannot be undone")
 Settle()
-BindCastbarControls()
 ExpectBackend("BLIZZARD")
 assert(env.MSUF_DB.general.castbarPlayerBackend == "HIDE", "Force Off Undo lost the ordinary hidden preference")
 assert(M.Redo(), "provider change to Force Off cannot be redone")
 Settle()
-BindCastbarControls()
 ExpectForceOff()
 SetFrameEnabled(true)
 SelectProvider("MSUF")
 ExpectBackend("MSUF")
 M.ClearHistory()
+local frameSwitch, frameAction = FrameSwitch()
 assert(M.BeginHistoryTransaction("player frame", "menu", nil))
-frameSwitch.set(false)
+assert(frameAction.get(), "the Player frame is not on before the history transaction")
+frameSwitch:Click("LeftButton")
 M.CommitHistoryTransaction()
 Settle()
 ExpectBackend("BLIZZARD")
@@ -342,7 +311,6 @@ saved.general.enablePlayerCastbar = false
 saved.player.enabled = false
 assert(profiles.MSUF_SwitchProfile("Disabled player"))
 Settle()
-BindCastbarControls()
 ExpectForceOff()
 assert(profiles.MSUF_SwitchProfile(original))
 Settle()

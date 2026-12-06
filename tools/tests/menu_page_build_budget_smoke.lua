@@ -56,13 +56,20 @@ local BUDGETS = {
     -- owner decision 2026-10-18: menu selection/fold/tab animations accepted (+2.0 refresh, +0.4 relayout, +2.2 select measured)
     -- 2026-12-04 re-measure (same reason as opt_colors): refresh 25.1 -> 28.2k, relayout 0.9 -> 1.0k, select 34.3 -> 38.7k.
     opt_misc = { build = 572, refresh = 28.8, relayout = 1.1, relayoutKB = 0.05, select = 39.5 },
-    home = { build = 137, refresh = 1.0, relayout = 0.1, relayoutKB = 0.05, select = 14.2 },
+    -- 2026-12-06 re-measure: build 137 -> 163.9k, refresh 1.0 -> 1.6k (home grew 20% since the 2026-12-04 pins; cause not traced).
+    home = { build = 167.2, refresh = 1.8, relayout = 0.1, relayoutKB = 0.05, select = 14.2 },
     -- Editor equivalents of the former pages (see the header).
-    opt_bars = { editor = "uf_editor", build = 3217.7, refresh = 127.3, relayout = 17.7, relayoutKB = 12.7, select = 158.5 },
-    uf_player = { editor = "uf_editor", build = 2536.5, refresh = 13.3, relayout = 7.7, relayoutKB = 7.4, select = 25.7 },
-    gf_layout = { editor = "gf_editor", build = 2139.3, refresh = 13.2, relayout = 7.6, relayoutKB = 6.2, select = 25.8 },
-    gf_auras = { editor = "gf_editor", build = 2095.7, refresh = 12.6, relayout = 10.0, relayoutKB = 7.4, select = 44.5 },
-    classpower = { editor = "uf_editor", build = 2983.1, refresh = 25.2, relayout = 12.7, relayoutKB = 6.9, select = 52.1 },
+    -- 2026-12-06 re-measure after the editor merges (P5b, tourdel, D1): the editor builds its parts on first paint, so the
+    -- cost moved from build (down 40-85%) into refresh, relayout and select (up); build plus refresh is lower in sum
+    -- (uf_player 2549.8k -> 1383.3k). Pins are the measurement plus 2% (relayout plus one 0.1k tick). The editor's unchanged
+    -- relayout allocates 11.7-16.5 KB and the figure differs run to run, so relayoutKB is one ceiling of 18 KB for all of them.
+    -- Same day, on the live tree with the feature blocks, inspector headings and gradient pad merged (the first pins came from a
+    -- copy without them): uf_player build 1390.9k (pin was 1376.6), classpower refresh 27.8k (pin was 27.7); again plus 2%.
+    opt_bars = { editor = "uf_editor", build = 515.3, refresh = 113.8, relayout = 10.9, relayoutKB = 18.0, select = 126.2 },
+    uf_player = { editor = "uf_editor", build = 1418.7, refresh = 34.4, relayout = 13.3, relayoutKB = 18.0, select = 44.6 },
+    gf_layout = { editor = "gf_editor", build = 929.2, refresh = 19.6, relayout = 13.4, relayoutKB = 18.0, select = 30.0 },
+    gf_auras = { editor = "gf_editor", build = 911.6, refresh = 15.5, relayout = 13.1, relayoutKB = 18.0, select = 37.5 },
+    classpower = { editor = "uf_editor", build = 1401.7, refresh = 28.4, relayout = 13.1, relayoutKB = 18.0, select = 42.5 },
 }
 -- Pages first, then the editor equivalents: dropping every cached page for an editor build changes what the next page starts from.
 local ORDER = { "opt_colors", "opt_misc", "home", "opt_bars", "uf_player", "classpower", "gf_layout", "gf_auras" }

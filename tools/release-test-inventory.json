@@ -372,17 +372,6 @@
       ]
     },
     {
-      "test": "tools/tests/unit_inline_target_position_smoke.lua",
-      "phase": "runtime",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "TBC",
-        "Mists"
-      ]
-    },
-    {
       "test": "tools/tests/combat_timer_chat_anchor_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -1431,8 +1420,8 @@
         "Forever"
       ],
       "arguments": [
-          "{root}",
-          "{client}"
+        "{root}",
+        "{client}"
       ]
     },
     {
@@ -1446,9 +1435,9 @@
         "Forever"
       ],
       "arguments": [
-          "{root}",
-          "{client}",
-          "nosetter"
+        "{root}",
+        "{client}",
+        "nosetter"
       ]
     },
     {
@@ -2583,111 +2572,6 @@
       ]
     },
     {
-      "test": "tools/tests/menu_page_area_cache_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla",
-        "TBC",
-        "Mists",
-        "Forever"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "player"
-      ]
-    },
-    {
-      "test": "tools/tests/menu_page_area_cache_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "target"
-      ]
-    },
-    {
-      "test": "tools/tests/menu_page_area_cache_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "pet"
-      ]
-    },
-    {
-      "test": "tools/tests/menu_page_area_cache_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "boss"
-      ]
-    },
-    {
-      "test": "tools/tests/menu_page_area_cache_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "target",
-        "wide"
-      ]
-    },
-    {
-      "test": "tools/tests/menu_page_area_lifecycle_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "regions"
-      ]
-    },
-    {
-      "test": "tools/tests/menu_page_area_lifecycle_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "order"
-      ]
-    },
-    {
-      "test": "tools/tests/menu_page_area_lifecycle_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "resize"
-      ]
-    },
-    {
       "test": "tools/tests/uf_factory_apply_failures.lua",
       "phase": "apply",
       "clients": [
@@ -2701,74 +2585,6 @@
     {
       "test": "tools/tests/menu_schema_setter_parity_compare_smoke.lua",
       "phase": "menu"
-    },
-    {
-      "test": "tools/tests/menu_page_area_declaration_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla",
-        "TBC",
-        "Mists",
-        "Forever"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "declarations"
-      ]
-    },
-    {
-      "test": "tools/tests/menu_page_area_declaration_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "normalize"
-      ]
-    },
-    {
-      "test": "tools/tests/menu_page_area_declaration_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "eager"
-      ]
-    },
-    {
-      "test": "tools/tests/menu_page_area_declaration_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "eager_nil"
-      ]
-    },
-    {
-      "test": "tools/tests/menu_page_area_declaration_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}",
-        "shared_ux"
-      ]
     },
     {
       "test": "tools/tests/profile_rollback_full_graph_smoke.lua",
@@ -4166,8 +3982,6 @@
     "tools/tests/menu_editor_aura_rows_fixture.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. Recorded aura row oracle that menu_editor_aura_rows_smoke reads per client.",
     "tools/tests/menu_entry_view_world.lua": "Shared full-graph loader for menu entry reuse and aura route restore tests; supplies native named-frame publication and an optional immutable baseline overlay, with no standalone test entry point.",
     "tools/tests/menu_l4_world.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. Replays the L4-owned sources against the current full client graph.",
-    "tools/tests/menu_page_area_height_baseline.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. Frozen 75ff89d0f outer heights of the unit aura workspace.",
-    "tools/tests/menu_page_area_heights_smoke.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. Diagnostic for the frozen 75ff89d0f heights, also against an old source tree; menu_page_area_cache_smoke.lua checks the same heights in releases.",
     "tools/tests/menu_page_build_budget_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. menu_page_build_budget_smoke.lua <repoRoot> [report]",
     "tools/tests/menu_portrait_schema_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. Portrait colors retain their real multi-root/history/lifecycle behavior.",
     "tools/tests/menu_preview_repaint_budget_smoke.lua": "Frozen reference contract excluded by PLAN-10 rule 9; retained for focused diagnostics, not counted as executed. menu_preview_repaint_budget_smoke.lua <repoRoot> <flavor> [report]",
@@ -4212,6 +4026,7 @@
     "tools/tests/search_static_rows.lua": "Shared source inventory decoder for context-dictionary and legacy inline rows; exercised by profile sync, page structure and the context roundtrip smoke.",
     "tools/tests/menu_editor_parity_adapter.lua": "Helper driven by the local P0 parity runner, not executable on its own.",
     "tools/tests/menu_editor_scope_palette_cases.lua": "Exercises native header palettes, advanced color swatches, and per-group writes inside menu_editor_group_scopes_smoke.lua on every client.",
+    "tools/tests/menu_editor_unit_rows.lua": "Shared helper for the re-aimed unit tests: opens the unit editor, finds a part's row, reveals it and returns its widget; no standalone release entry point.",
     "tools/tests/menu_editor_visible_parity_adapter.lua": "Visible editor adapter driven by the two-checkout write parity runner."
   }
 }

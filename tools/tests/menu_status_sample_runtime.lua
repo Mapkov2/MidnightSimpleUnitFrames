@@ -39,14 +39,12 @@ if arg[4] == "budget" then
         flavor, baseline and "before" or "after", vm / 100, calls / 100, kb))
     return
 end
-local section
-for i = 1, 20 do
-    local name, value = debug.getupvalue(mw.M.BuildUnitStatusSection, i)
-    if name == "StatusSection" then section = value; break end
+-- The unit status card is gone; the runtime sample API it called stays (the group strip below still uses it).
+local sampleConfig, sampleStatus = {}, {}
+local function PaintSample(tex, entry)
+    runtime.ResolveUnitIconSampleConfig(sampleConfig, sampleStatus, mw.M.UnitPage.GetConf("player"), mw.M.UnitPage.GetGeneral(), entry[1])
+    return runtime.PaintIconSample(tex, sampleConfig, sampleStatus, entry[1], entry[2])
 end
-assert(section, "real status section owner was not reached")
-local state = {}
-section.PrepareIconResolvers(state, "player")
 local function Texture() return mw.env.UIParent:CreateTexture(nil, "ARTWORK") end
 local function Equal(a, b, label)
     assert(a.texture == b.texture and a.atlas == b.atlas, label .. " sample art differs from runtime: " .. tostring(a.texture) .. "/" .. tostring(a.atlas) .. " vs " .. tostring(b.texture) .. "/" .. tostring(b.atlas))
@@ -58,60 +56,32 @@ local conf = mw.M.UnitPage.GetConf("player")
 local sample, live = Texture(), Texture()
 -- The old page fabricated a nonexistent symbol path. Runtime rejects that saved value.
 conf.combatStateIndicatorSymbol = "unknown_saved_symbol"
-local combatSpec = { customIcon = "combatStateIndicatorCustomIcon", iconStyle = "combatStateIndicatorIconStyle" }
 local combatEntry = { "combat", "combat", "combatStateIndicatorSymbol" }
-if state.ResolvePreviewStatusIcon then
-    local path, l, r, t, b, atlas = state.ResolvePreviewStatusIcon(combatSpec, combatEntry)
-    if atlas then sample:SetAtlas(atlas) else sample:SetTexture(path); sample:SetTexCoord(l, r, t, b) end
-else
-    state.PaintPreviewStatusIcon(sample, combatSpec, combatEntry)
-end
+PaintSample(sample, combatEntry)
 runtime.UpdateCombat({ MSUFUnitKey = "player", combatStateIndicatorIcon = live, _msufDispatchActive = true,
     _msufDispatchToken = 1, _msufUnitState = { ready = true, unit = "player", dispatchToken = 1, existsKnown = true, exists = true } },
     { combat = { enabled = true, symbol = conf.combatStateIndicatorSymbol }, testMode = true })
 Equal(sample, live, "unknown symbol")
 assert(type(runtime.ResolveIconSample) == "function", "runtime has no shared sample resolver")
-local cardState
-local buildCard = section.BuildPreviewCard
-section.BuildPreviewCard = function(state, unit)
-    buildCard(state, unit)
-    cardState = state
-end
--- uf_player opens the unit editor now; the status card still lives on the hidden 7.0 page.
-local page = mw.M.cache.uf_player or mw.M.BuildPageEntry("uf_player", true)
-for _, body in pairs(page.sections) do
-    local entry = body._msuf2CollapsibleEntry
-    if entry then entry.SetOpenImmediate(true) end
-end
-mw:RunTimers()
-section.BuildPreviewCard = buildCard
-assert(cardState and cardState.RefreshIconPreviewStrip, "actual lazy status card did not build")
-local stripCalls, paintStrip = 0, runtime.PaintIconSample
-runtime.PaintIconSample = function(...) stripCalls = stripCalls + 1; return paintStrip(...) end
-cardState.RefreshIconPreviewStrip({ value = "statusCombat", customIcon = "combatStateIndicatorCustomIcon" }, true)
-cardState.RefreshIconPreviewStrip({ value = "eliteicon", customIcon = "eliteIconCustomIcon" }, true)
-runtime.PaintIconSample = paintStrip
-assert(stripCalls >= 5, "unit strip bypasses runtime sample output")
 -- Use the real compiler, including sparse/legacy profile inheritance and intentionally ignored keys.
 local compiled = { nameFontSize = 14 }
-local function CheckCompiled(spec, entry, label)
+local function CheckCompiled(entry, label)
     mw.core.UF.Config.Status.CompileUnit(compiled, conf, general, "player")
     local a, b = Texture(), Texture()
-    state.PaintPreviewStatusIcon(a, spec, entry)
+    PaintSample(a, entry)
     runtime.PaintIconSample(b, compiled.status[entry[1]], compiled.status, entry[1], entry[2])
     Equal(a, b, label)
 end
 conf.combatStateIndicatorSymbol, conf.statusIconsUseMidnightStyle = "weapon_axes_crossed", true
 general.statusIconsUseMidnightStyle = false
-CheckCompiled(combatSpec, combatEntry, "unit Midnight override")
+CheckCompiled(combatEntry, "unit Midnight override")
 conf.combatStateIndicatorSymbol, conf.combatStateIndicatorIconStyle = "DEFAULT", "UXPRO"
-CheckCompiled(combatSpec, combatEntry, "runtime-ignored combat style")
+CheckCompiled(combatEntry, "runtime-ignored combat style")
 conf.restedStateIndicatorSymbol, general.restedStateIndicatorSymbol = nil, nil
 conf.restingStateIndicatorSymbol = "rested_zzz_compact"
-CheckCompiled({ iconStyle = "restedStateIndicatorIconStyle", customIcon = "restedStateIndicatorCustomIcon" },
-    { "resting", "resting", "restedStateIndicatorSymbol" }, "legacy resting symbol")
+CheckCompiled({ "resting", "resting", "restedStateIndicatorSymbol" }, "legacy resting symbol")
 conf.restingStateIndicatorSymbol, general.restingStateIndicatorSymbol = nil, nil
-CheckCompiled({}, { "resting", "resting" }, "sparse animated resting default")
+CheckCompiled({ "resting", "resting" }, "sparse animated resting default")
 assert(conf.restedStateIndicatorSymbol == nil and conf.restingStateIndicatorSymbol == nil, "sample seeded a sparse profile")
 -- Resolving assets must never run the full compiler's stateful context/palette branches.
 local context, palette = mw.core.UF.PVPIndicatorContextActive, mw.core.UF.Shared.ResolveLevelDifficultyColors
@@ -122,7 +92,7 @@ runtime.ResolveUnitIconSampleConfig(readOnlyConfig, readOnlyStatus, conf, genera
 mw.core.UF.PVPIndicatorContextActive, mw.core.UF.Shared.ResolveLevelDifficultyColors = context, palette
 assert(readOnlyStatus.useMidnight == true, "unit Midnight projection ignored explicit override")
 conf.statusIconsUseMidnightStyle, general.statusIconsUseMidnightStyle = false, true
-CheckCompiled(combatSpec, combatEntry, "explicit false Midnight override")
+CheckCompiled(combatEntry, "explicit false Midnight override")
 -- Custom paths, packs, atlas fallback, and the elite star all pass through the live painters.
 for _, entry in ipairs({ { "leader" }, { "assist" }, { "raidMarker", 8 }, { "elite", "RARE" }, { "combat", "combat" },
     { "resting", "resting" }, { "incomingRes", "resurrect" }, { "pvp", "FFA" }, { "role", "TANK" },
@@ -146,4 +116,4 @@ icons.RefreshIconPreviewStrip(groupState, { value = "leaderIcon", customIcon = "
 runtime.PaintIconSample = paint
 assert(calls == 1, "group strip bypasses runtime sample output")
 assert(general == mw.M.UnitPage.GetGeneral(), "sample replaced the profile")
-print("PASS status samples " .. flavor .. ": compiled sparse/legacy parity; read-only projection; real unit/group strips")
+print("PASS status samples " .. flavor .. ": compiled sparse/legacy parity; read-only projection; real group strip")

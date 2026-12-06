@@ -5,7 +5,8 @@
 -- rebuilds a page only when its structure has to change:
 --   1. undo and redo repaint the page on screen in place through its
 --      refreshers: the frame and region count stays flat over N cycles, the
---      page keeps its entry and every undone toggle shows its old value again;
+--      page keeps its entry and every undone toggle shows its old value again
+--      (the unit and group pages are the 8.0 editor now: its undo/redo and body resize have their own legs);
 --   2. a page reset repaints in place the same way and still restores the
 --      default, and undoing the reset brings the edit back;
 --   3. a page that rebuilt itself while on screen (its structure follows its
@@ -115,11 +116,7 @@ end
 ---------------------------------------------------------------------------
 -- 1. Undo and redo repaint in place
 ---------------------------------------------------------------------------
-local UNDO_PAGES = {
-    "opt_misc", "opt_colors", "opt_fonts", "opt_bars", "modules", "classpower", "gameplay",
-    "uf_player", "uf_target", "uf_focus", "uf_pet", "uf_boss",
-    "gf_layout", "gf_bars", "gf_auras", "gf_indicators", "auras3_buffs", "auras3_styling",
-}
+local UNDO_PAGES = { "opt_misc", "opt_colors", "opt_fonts", "modules", "gameplay" }
 local CYCLES = 3
 local undoPages = 0
 for _, key in ipairs(UNDO_PAGES) do
@@ -188,7 +185,50 @@ for _, key in ipairs(UNDO_PAGES) do
         end
     end
 end
-Check(undoPages >= 9, "only " .. undoPages .. " pages had toggles to undo")
+-- The unit, group and aura pages left with the 8.0 editor; its own undo and redo run in the leg below.
+Check(undoPages >= 3, "only " .. undoPages .. " pages had toggles to undo")
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local ui = Rows.Open(mw, "player")
+    local picked = {}
+    for _, part in ipairs(ui.parts) do
+        for _, row in ipairs(part.settings) do
+            if row.kind == "toggle" and row.savedKey and row.savedKey ~= "player.enabled" and #picked < 2 then
+                picked[#picked + 1] = { part = part, row = row }
+            end
+        end
+    end
+    Check(#picked == 2, "the player editor has no toggles to undo")
+    local function Toggle(item)
+        Check(ui:Reveal("player", item.part.key, item.row), "the player editor did not reveal " .. item.row.savedKey)
+        Settle()
+        return ui.unitEditorWidgets[item.row.key]
+    end
+    local function Cycle()
+        for _, item in ipairs(picked) do
+            local toggle = Toggle(item)
+            item.original = Value(toggle)
+            Click(toggle)
+            Check(Value(toggle) ~= item.original, item.row.savedKey .. ": the toggle click did not apply")
+        end
+        for _ = 1, #picked do Check(M.Undo(), "editor undo failed") end
+        Settle()
+        for _, item in ipairs(picked) do
+            local toggle = Toggle(item)
+            Check(Value(toggle) == item.original and (toggle.checked and true or false) == item.original,
+                item.row.savedKey .. ": undo did not show the restored value")
+        end
+        for _ = 1, #picked do Check(M.Redo(), "editor redo failed") end
+        Settle()
+        for _ = 1, #picked do Check(M.Undo(), "editor undo after redo failed") end
+        Settle()
+    end
+    Cycle()
+    local first = WidgetCount()
+    for _ = 1, CYCLES do Cycle() end
+    Check(WidgetCount() == first, CYCLES .. " editor undo/redo cycles created " .. (WidgetCount() - first) .. " widgets")
+    Note("player editor undo+redo x" .. CYCLES, "0 widgets")
+end
 
 ---------------------------------------------------------------------------
 -- 2. A page reset repaints in place and stays undoable
@@ -227,24 +267,24 @@ end
 -- 3. A page that rebuilt itself is still rebuilt on undo
 ---------------------------------------------------------------------------
 do
-    local key = "opt_castbar"
+    local key = "gameplay"
     local entry = Select(key)
-    Check(not M.PageRebuildsItself(key), "opt_castbar counts as rebuilding itself before it did")
-    Check(M.RebuildPageKeepingScroll(key), "opt_castbar did not rebuild itself")
+    Check(not M.PageRebuildsItself(key), "gameplay counts as rebuilding itself before it did")
+    Check(M.RebuildPageKeepingScroll(key), "gameplay did not rebuild itself")
     Settle()
-    Check(M.cache[key] ~= entry, "RebuildPageKeepingScroll kept the old opt_castbar entry")
+    Check(M.cache[key] ~= entry, "RebuildPageKeepingScroll kept the old gameplay entry")
     Check(M.PageRebuildsItself(key), "a page that rebuilt itself is not marked as such")
     entry = M.cache[key]
-    local toggle = Check(BoundToggles(entry)[1], "opt_castbar has no toggle")
+    local toggle = Check(BoundToggles(entry)[1], "gameplay has no toggle")
     local original = Value(toggle)
     Click(toggle)
     entry = M.cache[key]
-    Check(M.Undo(), "undo on opt_castbar failed")
+    Check(M.Undo(), "undo on gameplay failed")
     Settle()
     Check(M.cache[key] and M.cache[key] ~= entry, "undo repainted a page that rebuilds itself")
     local fresh = BoundToggles(M.cache[key])[1]
     Check(fresh and Value(fresh) == original and (fresh.checked and true or false) == original,
-        "the rebuilt opt_castbar page does not show the undone value")
+        "the rebuilt gameplay page does not show the undone value")
     -- Invalidating a page that is not on screen is a cache drop, not a rebuild.
     M.InvalidatePage("opt_fonts")
     Check(not M.PageRebuildsItself("opt_fonts"), "dropping a hidden page's cache marked it as rebuilding itself")
@@ -564,63 +604,25 @@ do
     Check(dropdown:GetWidth() == requested, "dropdown stayed narrow after regrowing")
     parent._msuf2Width = parentWidth
     M.Widgets.MoveWidget(dropdown, parent, x, y)
-    -- Resource Bar retains its ratio columns and the detached slider cap.
-    width = 920
-    local groupBars = Select("gf_layout")
-    local power = Check(groupBars.sections.power, "group bars has no Resource Bar section")
-    power._msuf2CollapsibleEntry.SetOpenImmediate(true)
-    Settle()
-    local detachedWidth
-    for _, widget in ipairs(groupBars.searchWidgets) do
-        local meta = widget._msuf2SearchMeta
-        if meta and meta.label == "Detached width" then detachedWidth = widget break end
-    end
-    Check(detachedWidth, "group detached width slider did not build")
-    local groupCount = WidgetCount()
-    for _, nextWidth in ipairs({ 1012, 920, 1012, 920 }) do
-        width = nextWidth
-        M.activeKey = nil
-        Select("gf_layout")
-        Check(detachedWidth._msuf2RequestedWidth <= 340, "group detached slider exceeded its source cap")
-        local parentW = detachedWidth._msuf2ContextLayoutParent._msuf2Width
-        local expected = math.max(160, math.min(340, math.floor((parentW - 48) / 2) - 40))
-        Check(detachedWidth._msuf2RequestedWidth == expected, "group detached slider lost its source geometry")
-        Check(WidgetCount() == groupCount, "group Resource Bar grew during resize")
-    end
-    -- Texture Layer's narrow quick-setup row restores its normal widths too.
-    width = 832
-    local target = Select("uf_target")
-    local texture = Check(target.sections.texture_layer, "target has no Texture Layer section")
-    texture._msuf2CollapsibleEntry.SetOpenImmediate(true)
-    Settle()
-    local presets = {}
-    for _, widget in ipairs(target.searchWidgets) do
-        local label = widget._msuf2HistoryLabel
-        if label == "Text background" or label == "Highlight" or label == "MSUF textures" then presets[label] = widget end
-    end
-    Check(presets["Text background"] and presets.Highlight and presets["MSUF textures"], "quick setups did not build")
-    local textureCount = WidgetCount()
-    for _, nextWidth in ipairs({ 1012, 832, 1012 }) do
-        width = nextWidth
-        M.activeKey = nil
-        Select("uf_target")
-        if nextWidth == 1012 then
-            Check(presets["Text background"]:GetWidth() == 142 and presets.Highlight:GetWidth() == 112
-                and presets["MSUF textures"]:GetWidth() == 132, "quick setups kept their narrow widths")
-            local _, _, _, x = presets.Highlight:GetPoint()
-            Check(x == 166, "quick setups kept their narrow positions")
-        end
-        Check(WidgetCount() == textureCount, "Texture Layer grew during resize")
-    end
-    -- Lazy class-power construction must read the retained page's current width.
-    width = 932
-    local cp = Select("classpower")
-    width = 1232
-    M.activeKey = nil
-    Select("classpower")
-    Check(cp.context.resizeWidthOwner.width == width - 32, "lazy class-power owner kept its original width")
     width, height = originalW, originalH
     M.GetContentMetrics = getMetrics
+    -- The unit editor lays itself out from its body size: a resize must reuse its rows and previews.
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local ui = Rows.Open(mw, "player")
+    local function Resize(w, h)
+        ui.body:SetSize(w, h)
+        ui.inspectorPanel:SetSize(w - 870, h - 70)
+        ui:Layout()
+        Settle()
+    end
+    Resize(1100, 500)
+    Resize(1250, 540)
+    local editorCount = WidgetCount()
+    for _, size in ipairs({ { 1100, 500 }, { 1250, 540 }, { 1100, 500 }, { 1250, 540 } }) do
+        Resize(size[1], size[2])
+        Check(M.activeKey == "uf_editor" and ui.inspectorChild:IsShown(), "editor resize lost the inspector")
+        Check(WidgetCount() == editorCount, "editor resize created " .. (WidgetCount() - editorCount) .. " widgets")
+    end
     Select("opt_misc")
     Note("resize commits x12 + original layout", "0 widgets")
 end

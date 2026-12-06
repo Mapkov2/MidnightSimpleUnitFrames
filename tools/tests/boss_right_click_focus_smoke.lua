@@ -138,40 +138,20 @@ if supported then
     assert(removals == count * 2, "profile replacement did not disable focus")
 end
 
--- Exercise the 7.0 schema row, its setter and the actual section reset.
+-- The focus option is a Whole frame row of the Boss and Arena editors, not of any other unit.
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor, { page = "home", clientScriptBindings = true })
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local mw = MenuWorld.Open(root, flavor, { clientScriptBindings = true, tocMetadata = true,
+    beforeCore = MenuWorld.InstallNativeUnitInputs })
 local M = mw.M
-local function Build(page)
-    assert(mw:Select(page) ~= false)
-    mw:RunTimers(20000)
-    local entry = assert(M.cache[page])
-    local section = assert(entry.sections.frame_basics)
-    section._msuf2CollapsibleEntry.SetOpenImmediate(true)
-    mw:RunTimers(20000)
-    return entry, section
-end
-local function Find(entry)
-    for _, widget in ipairs(entry.searchWidgets or {}) do
-        local spec = widget._msuf2ControlSchema
-        if spec and spec.key == "rightClickFocusInCombat" then return widget end
-    end
-end
-local target = Build("uf_target")
-assert(not Find(target), "focus toggle leaked onto target")
+assert(not Rows.Find(Rows.Open(mw, "target"), "target.rightClickFocusInCombat"), "focus toggle leaked onto target")
 if supported then
-    local entry, section = Build("uf_" .. scope)
-    local toggle = assert(Find(entry), "focus schema row missing")
-    local set = M.ControlSchema.Setter(toggle._msuf2ControlSchema)
+    M.EnsureDB()[scope].enabled = true
+    local toggle = Rows.Show(mw, scope, scope .. ".rightClickFocusInCombat")
+    local set = toggle._msuf2CommandAction.set
     set(true)
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "schema setter did not enable focus")
+    assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "editor row did not enable focus")
     set(false)
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat == false, "schema setter did not disable focus")
-    set(true)
-    M.UnitSectionsShared.FactoryProfile = function() return { [scope] = { rightClickFocusInCombat = false } } end
-    local more = assert(section._msuf2CollapsibleEntry._msuf2SectionActions)
-    more:GetScript("OnClick")(more)
-    assert(more._msuf2GetSectionPopup()._msuf2ResetSection(), "section reset refused")
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat ~= true, "section reset left focus enabled")
+    assert(M.EnsureDB()[scope].rightClickFocusInCombat == false, "editor row did not disable focus")
 end
 print(scope .. " right-click focus: PASS (" .. flavor .. ")")

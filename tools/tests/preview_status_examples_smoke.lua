@@ -1,6 +1,7 @@
 -- Status examples use private scene configuration and never enable live PvP artwork.
 local root, flavor = assert(arg[1]):gsub('\\','/'), arg[2] or 'Mainline'
 local MenuWorld = assert(loadfile(root .. '/tools/tests/menu_core_world.lua'))()
+local Rows = assert(loadfile(root .. '/tools/tests/menu_editor_unit_rows.lua'))()
 local flagged, warMode = false, false
 local targetFlagged, focusFlagged, targetFFA, targetIsPlayer = false, false, false, true
 local eliteUnits = {
@@ -214,24 +215,10 @@ if targetDriven then
     mw.world:FireEvent("UNIT_FACTION", "target")
     mw.world:FireEvent("UNIT_FACTION", "focus")
 
-    M.unitStatusSelection = M.unitStatusSelection or {}
-    M.unitStatusSelection.target = "statusPvp"
-    assert(mw:Select("uf_target") ~= false)
-    for _, body in pairs(M.cache.uf_target.sections) do
-        local entry = body._msuf2CollapsibleEntry
-        if entry then entry.SetOpenImmediate(true) end
-    end
+    -- The editor repaints its rows on a write; take the switch again from the Status PvP part each time.
+    local function FactionSwitch() return (Rows.Show(mw, "target", "target.pvpIndicatorShowOpenWorldFaction")) end
     settle()
-    local toggle
-    for _, widget in ipairs(mw.world.widgets.frames) do
-        local contract = widget._msuf2ExactTargetContracts
-        if contract and contract.unitStatus and contract.unitStatus.statusPvp == "target.pvpIndicatorShowOpenWorldFaction" then
-            toggle = widget
-            break
-        end
-    end
-    assert(toggle and toggle:IsShown(), "missing open-world faction switch on the selected PvP indicator")
-    toggle:Click("LeftButton")
+    FactionSwitch():Click("LeftButton")
     check(cfg.pvpIndicatorShowOpenWorldFaction and shown(targetIcon), "the menu switch must paint the unflagged target immediately")
     check(not shown(focusIcon), "the faction option is stored per unit")
 
@@ -263,15 +250,16 @@ if targetDriven then
     mw.world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
     check(shown(targetIcon), "free-for-all must still display through the native path")
     targetFFA = false
-    toggle:Click("LeftButton")
+    FactionSwitch():Click("LeftButton")
     check(not cfg.pvpIndicatorShowOpenWorldFaction and not shown(targetIcon), "turning the faction switch off must hide the badge")
 
     cfg.pvpIndicatorShowOpenWorldFaction = true
     local copied = M.UnitPage.CopyUnitSettings("target", "focus", { status = true })
     check(copied == true and db.focus.pvpIndicatorShowOpenWorldFaction == true, "status copy must transfer the faction option to focus")
-    local resetId = M.UnitPage.ControlMeta({ key = "uf_target" }, "status.selected.reset", "action").controlId
-    local reset = assert(M.RuntimeControlCatalog.Get(resetId), "missing status reset action")
-    reset.widget:Click("LeftButton")
+    local reset = Rows.Show(mw, "target", function(row, part)
+        return part.key == "status:statusPvp" and row.control == "menu2.uf_target.unit.status.selected.reset"
+    end)
+    reset:Click("LeftButton")
     check(cfg.pvpIndicatorShowOpenWorldFaction == nil, "resetting the selected PvP icon must clear the faction option")
     cfg.pvpIndicatorShowOpenWorldFaction = true
     cfg.showPvpIndicator = false
@@ -310,7 +298,7 @@ check(not shown(cell.pvpIndicatorIcon), 'group disabled PvP stays hidden in all'
 check(cell.MSUFSpec.status.pvp.enabled == false, 'group private PvP flag respects disabled setting')
 -- WoW Forever: the player's PvP flag countdown beside the icon follows the
 -- native timer through its unitless event, the flag events and spec applies.
-local function CheckForeverPVPCountdown(player, icon, toggle, db, prior)
+local function CheckForeverPVPCountdown(player, icon, PvpSwitch, db, prior)
     local widgets = mw.world.widgets
     local fs = player.pvpIndicatorTimerText
     check(fs ~= nil, "the Forever player frame must own the PvP countdown text")
@@ -358,22 +346,12 @@ local function CheckForeverPVPCountdown(player, icon, toggle, db, prior)
     pvpTimerRunning, pvpTimerMs = true, 300000
     Fire("PVP_TIMER_UPDATE", "player")
     Expect("5:00", 1, "the native timer event must start the countdown with its documented unit")
-    local countdownToggle
-    for _, widget in ipairs(widgets.frames) do
-        local contract = widget._msuf2ExactTargetContracts
-        if contract and contract.unitStatus and contract.unitStatus.statusPvp == "player.pvpIndicatorCountdownEnabled" then
-            countdownToggle = widget
-            break
-        end
-    end
-    check(shown(countdownToggle), "the Forever PvP menu must offer a separate countdown switch")
-    if countdownToggle then
-        countdownToggle:Click("LeftButton")
-        check(db.player.pvpIndicatorCountdownEnabled == false and shown(icon), "turning off the timer keeps the live PvP flag")
-        Expect(nil, 0, "turning off the timer stops the live ticker")
-        countdownToggle:Click("LeftButton")
-        Expect("5:00", 1, "turning the timer back on reads the native remaining time")
-    end
+    local function CountdownSwitch() return (Rows.Show(mw, "player", "player.pvpIndicatorCountdownEnabled")) end
+    CountdownSwitch():Click("LeftButton")
+    check(db.player.pvpIndicatorCountdownEnabled == false and shown(icon), "turning off the timer keeps the live PvP flag")
+    Expect(nil, 0, "turning off the timer stops the live ticker")
+    CountdownSwitch():Click("LeftButton")
+    Expect("5:00", 1, "turning the timer back on reads the native remaining time")
     local _, relativeTo = fs:GetPoint(1)
     check(relativeTo == icon, "the countdown must sit beside the PvP icon")
     Tick(1)
@@ -454,10 +432,10 @@ local function CheckForeverPVPCountdown(player, icon, toggle, db, prior)
     Fire("PVP_TIMER_UPDATE")
     Expect("4:00", 1, "the restored game mode shows the countdown")
 
-    toggle:Click("LeftButton")
+    PvpSwitch():Click("LeftButton")
     check(db.player.showPvpIndicator == false and not shown(icon), "disabling hides the icon")
     Expect(nil, 0, "disabling the indicator stops the countdown at once")
-    toggle:Click("LeftButton")
+    PvpSwitch():Click("LeftButton")
     Expect("4:00", 1, "re-enabling while the timer runs shows the countdown")
 
     player:Hide()
@@ -520,15 +498,13 @@ local function CheckForeverPVPCountdown(player, icon, toggle, db, prior)
     previewFrame = preview("current", "raidmarker")
     check(not shown(previewFrame.pvpIndicatorTimerText), "previewing another status hides the countdown")
     previewFrame = preview("current", "statusPvp")
-    if countdownToggle then
-        countdownToggle:Click("LeftButton")
-        settle()
-        check(shown(previewFrame.pvpIndicatorIcon) and not shown(previewFrame.pvpIndicatorTimerText),
-            "disabling the countdown keeps the preview's PvP icon")
-        countdownToggle:Click("LeftButton")
-        settle()
-        check(shown(previewFrame.pvpIndicatorTimerText), "enabling the countdown repaints the preview")
-    end
+    CountdownSwitch():Click("LeftButton")
+    settle()
+    check(shown(previewFrame.pvpIndicatorIcon) and not shown(previewFrame.pvpIndicatorTimerText),
+        "disabling the countdown keeps the preview's PvP icon")
+    CountdownSwitch():Click("LeftButton")
+    settle()
+    check(shown(previewFrame.pvpIndicatorTimerText), "enabling the countdown repaints the preview")
     check(not shown(icon) and pvpTimerValueReads == beforePreviewReads, "preview never reads live timer data or changes the live PvP flag")
     if prior then prior:Show() end
 end
@@ -547,23 +523,8 @@ do
     UF.Config.RefreshUnit("player")
     UF.ApplySpec(player, UF.Config.GetSpec("player"), nil, { StatusIndicators = true, PVPIndicator = true })
 
-    M.unitStatusSelection = M.unitStatusSelection or {}
-    M.unitStatusSelection.player = "statusPvp"
-    assert(mw:Select("uf_player") ~= false)
-    for _, body in pairs(M.cache.uf_player.sections) do
-        local entry = body._msuf2CollapsibleEntry
-        if entry then entry.SetOpenImmediate(true) end
-    end
+    local function PvpSwitch() return (Rows.Show(mw, "player", "player.showPvpIndicator")) end
     settle()
-    local toggle
-    for _, widget in ipairs(mw.world.widgets.frames) do
-        local contract = widget._msuf2ExactTargetContracts
-        if contract and contract.unitStatus and contract.unitStatus.statusPvp == "player.showPvpIndicator" then
-            toggle = widget
-            break
-        end
-    end
-    assert(toggle, "missing player PvP indicator switch")
 
     flagged = true
     if flavor == "Mainline" then
@@ -572,14 +533,14 @@ do
     end
     mw.world:FireEvent("UNIT_FACTION", "player")
     check(not shown(player.pvpIndicatorIcon), "disabled option must hide the PvP icon")
-    toggle:Click("LeftButton")
+    PvpSwitch():Click("LeftButton")
     local icon = player.pvpIndicatorIcon
     check(db.player.showPvpIndicator == true and shown(icon),
         "enabling the option while flagged must show the player PvP icon immediately")
-    toggle:Click("LeftButton")
+    PvpSwitch():Click("LeftButton")
     check(db.player.showPvpIndicator == false and not shown(icon),
         "disabling the option must hide the icon while the player is still flagged")
-    toggle:Click("LeftButton")
+    PvpSwitch():Click("LeftButton")
     check(shown(icon), "re-enabling the option must show the icon while still flagged")
 
     flagged = false
@@ -598,7 +559,7 @@ do
         flagged = true
         mw.world:FireEvent("PLAYER_PVP_FLAG_CHANGED", true)
         check(shown(icon), "the native Forever flag event must show the player icon")
-        CheckForeverPVPCountdown(player, icon, toggle, db, prior)
+        CheckForeverPVPCountdown(player, icon, PvpSwitch, db, prior)
     elseif flavor == "Mainline" then
         check(shown(icon), "War Mode on must show the actual PvP flag")
         mw.world:FireEvent("WAR_MODE_STATUS_UPDATE", false)

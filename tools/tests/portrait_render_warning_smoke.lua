@@ -2,8 +2,10 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
 local mw = MenuWorld.Open(root, flavor, {
-    locale = arg[3], tocMetadata = true, beforeCore = MenuWorld.InstallNativeUnitInputs,
+    locale = arg[3], tocMetadata = true, beforeCore = MenuWorld.InstallNativeUnitInputs, clientScriptBindings = true,
+    nativeButtonLifecycle = true,
 })
 local M, db = mw.M, mw.env.MSUF_DB
 local retail = mw.core.Client.IsRetail == true
@@ -15,21 +17,14 @@ M.ShowPrompt = function(key, spec)
     return prompt
 end
 
-local function OpenRender(page, scope)
-    local conf = assert(db[scope])
+-- The Render dropdown is a Portrait row of the unit or group editor; scope is the editor tab, key the profile table.
+local function OpenRender(scope, key)
+    local conf = assert(db[key])
+    conf.enabled = true
     conf.portraitMode, conf.portraitRender = "LEFT", "2D"
-    assert(mw:Select(page))
-    local section = assert(M.cache[page].sections.portrait)
-    section._msuf2CollapsibleEntry.SetOpenImmediate(true)
-    assert(M.Widgets.EnsureSectionContent(section))
-    mw:RunTimers()
+    local dropdown = Rows.Show(mw, scope, key .. ".portraitRender")
     assert(not prompt, "opening the portrait options showed a warning")
-    for _, record in ipairs(M.RuntimeControlCatalog.GetRecords()) do
-        if record.pageKey == page and record.settingKey == scope .. ".portraitRender" then
-            return assert(M.RuntimeControlCatalog.Get(record.controlId).widget)
-        end
-    end
-    error("Render dropdown not found for " .. scope)
+    return dropdown
 end
 
 local performance = M.Tr("3D portraits can severely reduce performance.")
@@ -70,7 +65,7 @@ local function Choose3D(dropdown, conf, fallsBack, keyboard)
     return row
 end
 
-local target = OpenRender("uf_target", "target")
+local target = OpenRender("target", "target")
 target:SetValue("3D")
 assert(not prompt and db.target.portraitRender == "2D", "refreshing the dropdown showed a warning or changed the setting")
 target:SetValue("2D")
@@ -84,13 +79,13 @@ assert(not prompt and db.target.portraitRender == "CLASS", "switching to Class s
 Pick(target, "2D")
 assert(not prompt and db.target.portraitRender == "2D", "switching to 2D showed a warning")
 
-Choose3D(OpenRender("uf_player", "player"), db.player, false)
-Choose3D(OpenRender("uf_pet", "pet"), db.pet, false)
+Choose3D(OpenRender("player", "player"), db.player, false)
+Choose3D(OpenRender("pet", "pet"), db.pet, false)
 
 mw.core.GF.EnsureDB()
 db.gf_party.enabled = true
 db.gf_party.portraitModelInstanceCombat = false
-local party = OpenRender("gf_layout", "gf_party")
+local party = OpenRender("party", "gf_party")
 Choose3D(party, db.gf_party, retail)
 Choose3D(party, db.gf_party, retail)
 if retail then
