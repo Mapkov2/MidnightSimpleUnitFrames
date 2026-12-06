@@ -1014,11 +1014,13 @@ local function SchemaLayerPaths(schema)
     local resolve = write.resolve or (type(setting) == "table" and setting.resolve)
     local resolved = resolve and resolve()
     if resolved then return { resolved } end
+    local primary = schema.settingPath or (schema.meta and schema.meta.settingKey)
+    if primary and M.ControlSchema.Matches(setting, primary) then return { primary } end
     local keys, container = {}, write.container
     local prefix = container and ("auras3.customContainers.perUnit." .. container.unit .. ".items." .. container.index .. ".")
     if schema.meta and schema.meta.settingKey then keys[#keys + 1] = schema.meta.settingKey end
     if type(setting) == "string" then keys[#keys + 1] = setting end
-    local scope = "gf_" .. tostring(M.gfScope or "party")
+    local scope = "gf_" .. M.GroupPage.CurrentScope()
     for _, path in ipairs(list) do
         if not prefix or path:sub(1, #prefix) == prefix then keys[#keys + 1] = path:gsub("gf_{scope}", scope) end
     end

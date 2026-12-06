@@ -957,7 +957,7 @@ local function CurrentLayerContext()
         return { key = key, label = SCOPE_LABEL[unit], scopes = { [SCOPE_LABEL[unit]] = true }, order = AREA_ORDER.unit }
     end
     if key:match("^gf_") then
-        local scope = tostring(M.gfScope or "party")
+        local scope = M.GroupPage.CurrentScope()
         local order = key == "gf_indicators" and AREA_ORDER.group_indicators
             or key == "gf_auras" and AREA_ORDER.group_auras
             or key == "gf_bars" and AREA_ORDER.group_bars or AREA_ORDER.group

@@ -71,14 +71,17 @@ local function ClaimedRows(shortcut)
 end
 -- The selection findings are collected, so one run names every slider whose shortcut misses its row.
 local gaps = {}
--- A click opens the overview at the slider's own row, the same click closes it.
-local function CheckOverview(frame, shortcut, name)
+-- A click opens the overview at the slider's own row, the same click closes it. `want` names the row the editor scope
+-- itself selects, for a slider whose schema resolves its path with the very resolver the shortcut uses.
+local function CheckOverview(frame, shortcut, name, want)
     Click(shortcut)
     local popup = Popup()
     Check(popup and popup:IsShown() and popup._anchor == shortcut, name .. ": the overview did not open")
     local selected, expected, claimed = popup._selected, ExpectedRow(frame), ClaimedRows(shortcut)
     local id = selected and selected.id
-    if expected and id ~= expected then
+    if want and id ~= want then
+        gaps[#gaps + 1] = ("%s: selected %s instead of the scope's %s"):format(name, tostring(id), want)
+    elseif expected and id ~= expected then
         gaps[#gaps + 1] = ("%s: selected %s instead of %s"):format(name, tostring(id), expected)
     elseif not expected and (id and not claimed[id] or not id and next(claimed)) then
         local ids = {}
@@ -95,10 +98,10 @@ local function CheckOverview(frame, shortcut, name)
     Check(not popup:IsShown(), name .. ": a second click did not close the overview")
 end
 -- The layer symbol on a slider's shortcut, then the overview contract.
-local function CheckSlider(frame, shortcut, name)
+local function CheckSlider(frame, shortcut, name, want)
     sliders = sliders + 1
     Check(Symbol(shortcut) and shortcut._msuf2LayerOverviewButton, name .. ": the shortcut lost the layer symbol")
-    CheckOverview(frame, shortcut, name)
+    CheckOverview(frame, shortcut, name, want)
 end
 -- The public pages still holding layer sliders.
 for _, key in ipairs(pages) do
@@ -136,7 +139,11 @@ for _, scope in ipairs(scopes) do
                 local widget = ui.unitEditorWidgets[row.key]
                 local shortcut = widget and widget:IsVisible() and widget._msuf2LayerShortcutButton
                 Check(shortcut, name .. ": the layer slider has no shortcut")
-                CheckSlider(widget, shortcut, name)
+                -- The frame outline layer is the editor scope's own bars row: All frames is the shared one.
+                local schema = widget._msuf2ControlSchema
+                local outline = schema and schema.id == "menu2.opt.bars.global.outline.layer"
+                local barsScope = scope == "all frames" and "shared" or groupScopes[scope] and "gf_" .. scope or scope
+                CheckSlider(widget, shortcut, name, outline and ("bars.%s.barOutlineLayer"):format(barsScope) or nil)
             end
         end
     end

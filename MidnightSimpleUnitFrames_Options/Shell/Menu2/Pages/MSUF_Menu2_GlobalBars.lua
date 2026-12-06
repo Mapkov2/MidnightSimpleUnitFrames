@@ -243,7 +243,14 @@ local function Meta(path, classification, exact)
             resolved.setting = Rows.Schema.ScopedFields({ "powerSmoothFill", "powerChunkedFill" }, nil)
             resolved.setting.keys[#resolved.setting.keys + 1] = "bars.smoothPowerBar"
             resolved.setting.keys[#resolved.setting.keys + 1] = "bars.chunkedPowerBar"
-        elseif path:match("^outline%.") and Rows.keys[path] then fields, shared = { Rows.keys[path][1]:match("%.(.+)$") }, "bars"
+        elseif path:match("^outline%.") and Rows.keys[path] then
+            fields, shared = { Rows.keys[path][1]:match("%.(.+)$") }, "bars"
+            -- The slider edits the current bar scope's own key: the layer shortcut selects that row.
+            resolved.setting = Rows.Schema.ScopedFields(fields, shared, "hlOverride", groups)
+            resolved.setting.resolve = function()
+                local scope = CurrentBarsScope()
+                return (scope == "shared" and "bars" or scope) .. "." .. fields[1]
+            end
         elseif path == "highlight.boss_target.mode" then fields = { "bossTargetOutlineMode", "bossTargetHighlightEnabled" }
         elseif path == "highlight.priority.enabled" then fields = { "hlPrioEnabled", "highlightPrioEnabled" }
         elseif Rows.keys[path] then
