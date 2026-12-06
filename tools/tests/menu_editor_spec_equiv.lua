@@ -260,14 +260,19 @@ local function CheckOwnStep(access, steps, status)
         "a list switch's row spec must record one undo step under the control's own label and source: " .. Canon(steps))
     if not status then return end
     -- A request logs under one name at both layers (the menu's and the apply service's), so one request is one distinct entry.
+    -- A group scope asks through its group page's request (scope, visual), a unit scope for its unit domains.
     local seen, requests = {}, {}
     for _, entry in ipairs(status.log) do
-        if entry:find("^RequestUnitDomains") and not seen[entry] then
+        if entry:find(GROUPS[SCOPE] and "^RequestGroup" or "^RequestUnitDomains") and not seen[entry] then
             seen[entry] = true
             requests[#requests + 1] = entry
         end
     end
     assert(#requests == 1, "the status switch must ask for its apply domains once per click: " .. Canon(status.log))
+    if GROUPS[SCOPE] then
+        assert(requests[1]:find("{1=" .. SCOPE .. ",2=visual,", 1, true), "the group status switch asked for another scope: " .. requests[1])
+        return
+    end
     local fonts = "fonts=" .. tostring(status.setting.status == "level") .. ",preview=true,text=true}"
     assert(requests[1]:find(fonts, 1, true), "the status switch's request lost a domain (" .. fonts .. "): " .. requests[1])
 end
@@ -1049,16 +1054,17 @@ local function HiddenByShape(setting)
     end
     return false
 end
--- The group editor's "Needs:" line: a greyed group spec row shows the line its own reason gives (Turn on "X" -> Needs: X, Turn off "X" ->
--- Needs: X off). The scope lock "Use custom settings for this scope" is the switch the editor calls "Own look".
+-- The group editor's needs line (Rows.NeedsText, shared with the unit editor): a greyed group spec row that shows one names the switch its
+-- own reason gives, "needs <switch>[ off][ (<where>)]", and a switch it can reveal ends in " ›" (a shared switch of All frames is one).
+-- menu_editor_reason_link_smoke checks the names and where a link leads.
 local function CheckNeeds(out)
     if not GROUPS[SCOPE] or out.needs == nil then return end
     local reason = out.reason
     local on = reason and reason:match('^Turn on "(.+)" to change this%.$')
     local off = reason and not on and reason:match('^Turn off "(.+)" to change this%.$')
-    local expected = on and M.Format("Needs: %s", on == M.Tr("Use custom settings for this scope") and M.Tr("Own look") or on)
-        or off and M.Format("Needs: %s off", off)
-    assert(expected and out.needs == expected, "a greyed group spec row must show its reason as its Needs line: " .. Canon(out))
+    local name = out.needs:match("^needs (.-)$")
+    assert((on or off) and name and (not off) == (name:find(" off", 1, true) == nil),
+        "a greyed group spec row must show its reason as its needs line: " .. Canon(out))
     taken.groupNeeds = taken.groupNeeds + 1
 end
 -- The inline colour list: the dropdown hands the list as a function it asks whenever it opens (the NPC choice greys with the NPC colour
