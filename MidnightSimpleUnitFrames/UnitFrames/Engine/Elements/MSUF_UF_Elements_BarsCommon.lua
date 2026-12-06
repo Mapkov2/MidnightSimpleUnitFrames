@@ -361,6 +361,34 @@ local function SnapBarInterpolation(bar)
   return true
 end
 
+-- WoW 12.2 (SimpleStatusBarAPIDocumentation.lua): SetValue and SetMinMaxValues
+-- are AllowedWhenTaintedIfTagged. While addon code runs they take a secret only
+-- with the Quantity tag the unit APIs put on theirs. A bar that ever took a
+-- secret (BarValue aspect) answers GetValue/GetMinMaxValues with secrets that
+-- lack the tag, so a bar is never copied into another part through its getters:
+-- a part takes the original values the writers below are handed. These cold
+-- helpers read or seed only while the bar answers plain; a secret range or
+-- value reaches the part with the next write (Apply clears the element caches).
+function Common.PlainBarRange(bar)
+  local minValue, maxValue = bar:GetMinMaxValues()
+  if not (issecretvalue(minValue) or issecretvalue(maxValue)) then return minValue, maxValue end
+end
+
+function Common.CopyBarRange(part, bar)
+  local minValue, maxValue = Common.PlainBarRange(bar)
+  if minValue ~= nil then part:SetMinMaxValues(minValue, maxValue) end
+end
+
+function Common.PlainBarValue(bar)
+  local value = bar:GetValue()
+  if not issecretvalue(value) then return value end
+end
+
+function Common.CopyBarValue(part, bar)
+  local value = Common.PlainBarValue(bar)
+  if value ~= nil then part:SetValue(value) end
+end
+
 local function CreateLossTrail(parent, texture, initialValue)
   if not parent then return nil end
   local trail = PreparePixelLayoutLeaf(CreateFrame("StatusBar", nil, parent._msufHealthVisualRoot or parent))
@@ -555,13 +583,18 @@ end
 -- keep the old/new delta for 0.4s, then fade it by 0.6s while the real bar
 -- snaps immediately. Native StatusBar geometry and the mask above avoid
 -- inspecting, comparing, or subtracting opaque Midnight values in Lua.
+-- The old value is the one the bar was last handed (kept for forwarding only,
+-- never compared): on 12.2 bar:GetValue() answers an untagged secret that
+-- SetValue refuses while tainted.
 local function ChunkedSetValue(bar, value, interpolation)
   local nativeSetValue = bar._msufNativeSetValue
   local trail = bar._msufLossTrail
+  local shown = bar._msufShownValue
+  bar._msufShownValue = value
   if interpolation == SMOOTH_INTERP and trail then
     local snapshot = AcquireLossTrailSnapshot(trail)
     local startTrail = trail._msufLossTrailPool ~= nil or snapshot._msufLossAnimating ~= true
-    if startTrail then SetSingleLossTrailValue(snapshot, bar:GetValue()) end
+    if startTrail then SetSingleLossTrailValue(snapshot, shown) end
     nativeSetValue(bar, value)
     -- A Player power pool gives every dense Energy tick its own native
     -- snapshot. Gain snapshots stay clipped away while a subsequent spend
@@ -634,16 +667,19 @@ local function SetBarSmoothing(bar, enabled, chunked, lossTrail, fx)
     bar._msufSmoothInterp = interp
     bar._msufLossFx = effects
     bar._msufFxLoss, bar._msufFxGain, bar._msufFxEdge = fxLoss, fxGain, fxEdge
+    -- Seed the copies from a plain bar; one that holds a secret reaches them
+    -- through the writers below with its next write (see Common.CopyBarRange).
+    local shown = (useChunked or effects) and Common.PlainBarValue(bar) or nil
     if useChunked then
       local pool = lossTrail._msufLossTrailPool
       for i = 1, pool and #pool or 1 do
-        local snapshot = pool and pool[i] or lossTrail
-        snapshot:SetMinMaxValues(bar:GetMinMaxValues())
+        Common.CopyBarRange(pool and pool[i] or lossTrail, bar)
       end
-      SetLossTrailValue(lossTrail, bar:GetValue())
+      if shown ~= nil then SetLossTrailValue(lossTrail, shown) end
     end
     if useChunked or effects then
       local pool = useChunked and lossTrail._msufLossTrailPool
+      bar._msufShownValue = shown or 0
       bar._msufNativeSetValue = bar.SetValue
       bar._msufNativeSetMinMaxValues = bar.SetMinMaxValues
       bar.SetValue = effects and fxSetValue or ChunkedSetValue

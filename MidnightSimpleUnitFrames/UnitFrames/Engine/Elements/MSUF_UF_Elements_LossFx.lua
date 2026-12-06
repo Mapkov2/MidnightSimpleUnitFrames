@@ -307,10 +307,12 @@ local function FinishCopy(group)
 end
 
 -- Slide hold done: the copy slides to the bar's current value, then burns out.
+-- That value is the one the bar was last handed (_msufShownValue): on 12.2
+-- owner:GetValue() answers an untagged secret that SetValue refuses.
 local function OnSlideHoldFinished(group)
   local snapshot = group._msufLossSnapshot
   local owner = snapshot._msufLossOwner
-  if owner then snapshot:SetValue(owner:GetValue(), SMOOTH) end
+  if owner then snapshot:SetValue(owner._msufShownValue, SMOOTH) end
   snapshot._msufEmberPhase = 2
   snapshot._msufEmberFade:Play()
 end
@@ -614,8 +616,8 @@ local function BindChunk(snapshot, bar, side, vertical, fx)
     piece:SetStatusBarTexture(texture)
     piece._msufFxTexture = texture
   end
-  piece:SetMinMaxValues(bar:GetMinMaxValues())
-  cutBar:SetMinMaxValues(bar:GetMinMaxValues())
+  Common.CopyBarRange(piece, bar)
+  Common.CopyBarRange(cutBar, bar)
   local fill = BindChunkFill(chunk, frame)
   AnchorMaskPastFill(chunk._msufFxCut, piece, cutBar:GetStatusBarTexture())
   local lit, shade = chunk._msufFxLit, chunk._msufFxShade
@@ -894,8 +896,8 @@ local function BindGain(bar, frame, style, side, vertical, colors)
   local gain = EnsureGain(frame, bar)
   MatchFillAxis(gain, bar)
   SetLevel(gain, (bar:GetFrameLevel() or 0) + 1)
-  gain:SetMinMaxValues(bar:GetMinMaxValues())
-  gain:SetValue(bar:GetValue())
+  Common.CopyBarRange(gain, bar)
+  Common.CopyBarValue(gain, bar)
   local light = gain._msufGainLight
   light:ClearAllPoints()
   light:SetAllPoints(bar:GetStatusBarTexture())
@@ -945,8 +947,8 @@ local function BindGhost(bar, frame, texture, colors)
   ghost:SetStatusBarColor(colors.ghostR, colors.ghostG, colors.ghostB, GHOST_A)
   MatchFillAxis(ghost, bar)
   SetLevel(ghost, math.max(0, (bar:GetFrameLevel() or 1) - 1))
-  ghost:SetMinMaxValues(bar:GetMinMaxValues())
-  ghost:SetValue(bar:GetValue())
+  Common.CopyBarRange(ghost, bar)
+  Common.CopyBarValue(ghost, bar)
   ghost:Show()
   return ghost
 end
@@ -1139,7 +1141,7 @@ local function Bind(bar, trail, fx)
     and BindEdge(bar, frame, edgeStyle, side, vertical, colors) or nil
   if not edge and frame and frame.healthEdgeFx then StopEdge(frame.healthEdgeFx) end
   bar._msufEdgeFx = edge
-  bar._msufGainRead = bar._msufLiveGlide and bar.GetInterpolatedValue or bar.GetValue
+  bar._msufGainRead = bar._msufLiveGlide and bar.GetInterpolatedValue or nil
   bar._msufFxSide, bar._msufFxVertical = side, vertical
   if (gainStyle.band or mode == "drop" or loss.liquid or edgeStyle.splash)
     and not bar._msufFxSizeHooked and bar.HookScript then
@@ -1167,8 +1169,9 @@ end
 
 -- One copy collects every hit while it holds; a slide already under way
 -- restarts. A pool gives each hit its own copy. value (the new health) and
--- old only pass through to native setters.
-local function StartTrail(bar, root, play, value)
+-- old (the value the bar held before it, as the writer was handed it) only
+-- pass through to native setters.
+local function StartTrail(bar, root, play, value, old)
   local snapshot = root
   if root._msufLossTrailPool then
     snapshot = AcquireSnapshot(root)
@@ -1176,7 +1179,6 @@ local function StartTrail(bar, root, play, value)
     if root._msufEmberPhase ~= 2 then return end
     StopSingleSnapshot(root)
   end
-  local old = bar:GetValue()
   snapshot:SetValue(old)
   snapshot._msufLossAnimating = true
   snapshot:SetAlpha(1)
@@ -1185,9 +1187,18 @@ local function StartTrail(bar, root, play, value)
 end
 
 -- The heal edge is the value the player sees: a heal during a downward glide
--- starts at the shown edge, so a bar that keeps falling lights nothing.
-local function StartGain(bar, gain)
-  gain:SetValue(bar._msufGainRead(bar))
+-- starts at the shown edge, so a bar that keeps falling lights nothing. A fill
+-- that does not glide shows old, the value the bar held before. A gliding bar
+-- that holds a secret answers its shown value untagged and SetValue refuses it
+-- on 12.2: the heal then starts at old as well.
+local function StartGain(bar, gain, old)
+  local edge = old
+  local read = bar._msufGainRead
+  if read then
+    edge = read(bar)
+    if issecretvalue(edge) then edge = old end
+  end
+  gain:SetValue(edge)
   local flash = gain._msufGainFlash
   flash:Stop()
   gain:Show()
@@ -1238,8 +1249,13 @@ end
 -- Hot path: the health bar's SetValue while a style needs parts. interpolation
 -- is the caller's animate signal (the bar's smooth enum), never a health value;
 -- without it the write is a snap (unit change, first paint) and resets the parts.
+-- old is the value the bar was last handed (_msufShownValue), kept for
+-- forwarding: on 12.2 bar:GetValue() answers an untagged secret that SetValue
+-- refuses while tainted.
 local function LossFxSetValue(bar, value, interpolation)
   local native = bar._msufNativeSetValue
+  local old = bar._msufShownValue
+  bar._msufShownValue = value
   if interpolation ~= SMOOTH then
     native(bar, value)
     ResetParts(bar, value)
@@ -1247,14 +1263,11 @@ local function LossFxSetValue(bar, value, interpolation)
   end
   -- A plain value the bar already holds (a preview repaint, a repeated event)
   -- is no change: nothing starts. Secret values are never compared.
-  if not issecretvalue(value) then
-    local current = bar:GetValue()
-    if not issecretvalue(current) and current == value then return end
-  end
+  if not issecretvalue(value) and not issecretvalue(old) and old == value then return end
   local gain = bar._msufGainFx
-  if gain then StartGain(bar, gain) end
+  if gain then StartGain(bar, gain, old) end
   local play = bar._msufTrailPlay
-  if play then StartTrail(bar, bar._msufLossTrail, play, value) end
+  if play then StartTrail(bar, bar._msufLossTrail, play, value, old) end
   local glide = bar._msufLiveGlide
   if glide then native(bar, value, glide) else native(bar, value) end
   local ghost = bar._msufGhostBar
@@ -1267,6 +1280,7 @@ end
 -- with a secret value): the fill moves as the style moves it, no part starts.
 local function LossFxQuietSetValue(bar, value)
   local native, glide = bar._msufNativeSetValue, bar._msufLiveGlide
+  bar._msufShownValue = value
   if glide then native(bar, value, glide) else native(bar, value) end
   local ghost = bar._msufGhostBar
   if ghost then ghost:SetValue(value) end

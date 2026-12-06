@@ -7,6 +7,18 @@ local function Check(value, message)
     checks = checks + 1
 end
 local world = World.New(root, { flavor = flavor, setup = function(env)
+    if flavor == "Mainline" then
+        env.GetBuildInfo = function() return "12.2.0", "71269", "Dec 3 2026", 120200 end
+        env.C_DurationUtil.CreateManualClock = function()
+            return { SetTime = function(clock, time) clock.time = time end }
+        end
+        local createDuration = env.C_DurationUtil.CreateDuration
+        env.C_DurationUtil.CreateDuration = function()
+            local duration = createDuration()
+            function duration:SetClock(clock) self.manualClock = clock end
+            return duration
+        end
+    end
     env.UnitShouldDisplaySpellTargetName = function(unit) return unit ~= "player" end
     env.C_Spell.GetSpellSubtext = function(id)
         assert(not env.issecretvalue(id), "secret spell ID passed to rank API")
@@ -384,4 +396,47 @@ Check(bar.castText.text == retained, "empty cast refresh erased the retained fad
 fallback:StartCast("target", "New fallback cast", 4, 602)
 fallback:Fire(bar, "UNIT_SPELLCAST_START", fallback:Payload("UNIT_SPELLCAST_START", "target", 602))
 Check(bar:IsShown() and bar.castText.text == "New fallback cast", "fade cleanup erased the new fallback spell name")
+if flavor == "Mainline" then
+    world:Advance(.5)
+    world.secretCasts = false
+    local secret = newproxy(false)
+    local isSecret = env.issecretvalue
+    env.issecretvalue = function(value) return value == secret or isSecret(value) end
+    local function Freeze(frame, guid, channel)
+        local unit = frame.unit
+        local event = channel and "UNIT_SPELLCAST_CHANNEL_START" or "UNIT_SPELLCAST_START"
+        if channel then world:StartChannel(unit, guid, 4, 701)
+        else world:StartCast(unit, guid, 4, 701) end
+        world:Fire(frame, event, world:Payload(event, unit, 701))
+        world:Advance(.06)
+        local status, when = frame.statusBar, env.GetTime()
+        local active, direction = assert(status._msufTimerDuration), status._msufTimerDirection
+        local get, set, timer = status.GetValue, status.SetValue, status.SetTimerDuration
+        active.secret = true
+        function status:GetValue() return secret end
+        function status:SetValue(value, ...)
+            Check(not env.issecretvalue(value), "PTR fade wrote an untagged secret value")
+            return set(self, value, ...)
+        end
+        local frozen
+        function status:SetTimerDuration(duration, interpolation, actualDirection)
+            Check(actualDirection == direction, "PTR fade changed the bar direction")
+            frozen = duration
+            return timer(self, duration, interpolation, actualDirection)
+        end
+        world.casting[unit], world.channeling[unit] = nil, nil
+        C.Runtime:Stop(frame, "STOPPED")
+        status.GetValue, status.SetValue, status.SetTimerDuration = get, set, timer
+        Check(frame._msufRetainedCast and frame:IsShown(), "PTR protected cast did not start a fade")
+        Check(frozen and frozen ~= active and frozen.secret and frozen.manualClock.time == when
+            and frozen.startTime == active.startTime and frozen.total == active.total, "PTR did not freeze the native protected duration")
+        return frozen
+    end
+    local a = Freeze(player, "Protected fade", false)
+    local time = a.manualClock.time
+    local b = Freeze(assert(C.Frames.Get("target")), "Protected channel fade", true)
+    Check(a.manualClock ~= b.manualClock and a.manualClock.time == time, "two PTR fades shared a clock")
+    world:Advance(.6)
+    Check(not player:IsShown() and not C.Frames.Get("target"):IsShown(), "PTR protected fades failed to finish")
+end
 print("castbar_player_options_smoke " .. flavor .. ": " .. checks .. " checks passed")

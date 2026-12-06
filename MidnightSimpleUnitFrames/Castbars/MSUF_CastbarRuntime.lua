@@ -31,6 +31,7 @@ local tostring = tostring
 local pairs = pairs
 local math_abs = math.abs
 local C_DurationUtil = C_DurationUtil
+local taggedBarValues = ns.Client.IsRetail and (ns.Client.Interface or 0) >= 120200
 -- The unit-frame alpha element loads before every castbar file.
 local ApplyCastbarRangeAlpha = ns.Require("MSUF_UF_ApplyCastbarRangeAlpha", "Castbars/MSUF_CastbarRuntime.lua")
 -- Utils precedes Runtime on every client; fail at load if this contract breaks.
@@ -1086,6 +1087,28 @@ local function ClearRetainedContent(frame)
 end
 
 -- hot path: kept whole (perf rule)
+local function FreezeFadeFill(bar)
+    local value = bar:GetValue()
+    if not taggedBarValues or not issecretvalue(value) then
+        bar:SetValue(value)
+        return
+    end
+    local duration = bar._msufTimerDuration
+    if not duration then return end
+    -- Keep protected endpoints in the native object and freeze its default clock for the alpha fade.
+    local clock = bar._msufFadeClock
+    local frozen = bar._msufFadeDuration
+    if not clock then
+        clock = C_DurationUtil.CreateManualClock()
+        frozen = C_DurationUtil.CreateDuration()
+        bar._msufFadeClock, bar._msufFadeDuration = clock, frozen
+    end
+    clock:SetTime(GetTime())
+    frozen:Assign(duration)
+    frozen:SetClock(clock)
+    bar:SetTimerDuration(frozen, INTERPOLATION_IMMEDIATE, bar._msufTimerDirection)
+end
+
 function Runtime:Stop(frame, reasonOrOptions)
     if not frame then
         return
@@ -1167,7 +1190,7 @@ function Runtime:Stop(frame, reasonOrOptions)
     if reason ~= REASON_HARDHIDE and reason ~= REASON_INTERRUPTED and not frame.interrupted
         and Config.fadeEnabled and frame:IsShown() and frame:IsVisible() then
         Utils.ClearEmpowerRuntime(frame)
-        if frame.statusBar then frame.statusBar:SetValue(frame.statusBar:GetValue()) end
+        if frame.statusBar then FreezeFadeFill(frame.statusBar) end
         self:ClearTimer(frame.statusBar)
         frame._msufRetainedCast = true
         Fade.Hide(frame, ClearRetainedContent)

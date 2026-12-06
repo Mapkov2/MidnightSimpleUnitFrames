@@ -355,11 +355,15 @@ local function RestoreRegionState(state)
 end
 
 -- Unit preview samples change values and visibility. The live bars own their opacity.
+-- Only a plain range and value are saved: a bar that took a secret answers its
+-- getters with secrets that 12.2 refuses in SetMinMaxValues/SetValue while
+-- tainted, and the restore leaves such a bar to its next real write.
 local function StoreStatusBarState(bar)
   if not bar then return nil end
   local state = { bar = bar }
-  if bar.GetMinMaxValues then state.minValue, state.maxValue = bar:GetMinMaxValues() end
-  if bar.GetValue then state.value = bar:GetValue() end
+  local common = MSUF.UFBarTextCommon
+  if bar.GetMinMaxValues then state.minValue, state.maxValue = common.PlainBarRange(bar) end
+  if bar.GetValue then state.value = common.PlainBarValue(bar) end
   if bar.IsShown then state.shown = bar:IsShown() end
   return state
 end
@@ -730,8 +734,9 @@ local function StoreCastbarRestore(frame)
 
   local bar = frame.statusBar
   if bar then
-    if bar.GetMinMaxValues then restore.minValue, restore.maxValue = bar:GetMinMaxValues() end
-    if bar.GetValue then restore.value = bar:GetValue() end
+    local common = MSUF.UFBarTextCommon
+    if bar.GetMinMaxValues then restore.minValue, restore.maxValue = common.PlainBarRange(bar) end
+    if bar.GetValue then restore.value = common.PlainBarValue(bar) end
     restore.hideFillTexture = bar.MSUF_hideFillTexture
     local tex = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
     if tex and tex.GetAlpha then restore.fillAlpha = tex:GetAlpha() end

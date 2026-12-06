@@ -68,8 +68,15 @@ local function CorePath(world, suffix)
     end
 end
 
-local function RunClient(flavor)
-    local world = World.New(root, { flavor = flavor })
+local function RunClient(flavor, ptr)
+    local world = World.New(root, { flavor = flavor, setup = function(env)
+        if flavor == "Mainline" then
+            env.GetBuildInfo = function()
+                if ptr then return "12.2.0", "71269", "2026-12-03", 120200 end
+                return "12.1.7", "71263", "2026-12-03", 120107
+            end
+        end
+    end })
     local ns, env = world.core, world.env
     local Castbars = ns.Castbars
     local KickReady, Config = Castbars.KickReady, Castbars.Config
@@ -408,6 +415,36 @@ local function RunClient(flavor)
         end)
     end
 
+    if flavor == "Mainline" then
+        local frame = Castbars.Frames.Get("target")
+        Apply({ kickReadyTimeMarker = true, kickReadyTimeSegment = true })
+        Restricted(false)
+        world.cooldowns[INTERRUPT_SPELL] = { startTime = world.clock, total = 10 }
+        world:Fire(readyFrame, "SPELL_UPDATE_COOLDOWN", INTERRUPT_SPELL, INTERRUPT_SPELL)
+        local id = Begin(frame, "cast")
+        local look = ns.KickReady.Look()
+        if ptr then
+            assert(frame.kickReadyBox.shown and not frame._msufKickTimeProjections,
+                "PTR must keep ordinary readiness and never build the time projection")
+            assert(not look.marker and not look.segment, "the PTR host offered the time projection to consumers")
+            world.secretCooldowns = true
+            world:Fire(readyFrame, "SPELL_UPDATE_COOLDOWN", INTERRUPT_SPELL, INTERRUPT_SPELL)
+            assert(frame.kickReadyBox.shown and not frame._msufKickTimeProjections,
+                "protected PTR cooldown stopped readiness or created a marker")
+            return
+        end
+        local projection = assert(frame._msufKickTimeProjections[1], "the readable projection was not created")
+        assert(projection.shown and frame.kickReadyBox.shown and look.marker and look.segment)
+        world.secretCooldowns = true
+        world:Fire(readyFrame, "SPELL_UPDATE_COOLDOWN", INTERRUPT_SPELL, INTERRUPT_SPELL)
+        assert(projection.shown and frame.kickReadyBox.shown, "an older client lost its restricted projection")
+        world.secretCooldowns = false
+        world:Fire(readyFrame, "SPELL_UPDATE_COOLDOWN", INTERRUPT_SPELL, INTERRUPT_SPELL)
+        Finish(frame, "cast", id)
+        world.cooldowns[INTERRUPT_SPELL] = nil
+        Apply({ kickReadyTimeMarker = false, kickReadyTimeSegment = false })
+    end
+
     -- The line watcher flags a compare or truth test of a restricted value.
     local stop = world:Watch({ assert(CorePath(world, "/Castbars/MSUF_InterruptReady.lua")) })
     -- Fetched when its turn comes: a pool may have rebuilt the boss bar meanwhile.
@@ -429,5 +466,8 @@ local function RunClient(flavor)
     Expect(#world.errors == 0, "castbar errors: " .. table.concat(world.errors, " | "))
 end
 
-for _, flavor in ipairs(CLIENTS) do RunClient(flavor) end
+for _, flavor in ipairs(CLIENTS) do
+    RunClient(flavor)
+    if flavor == "Mainline" then RunClient(flavor, true) end
+end
 print(("PASS castbar_interrupt_ready_geometry (%s)"):format(table.concat(CLIENTS, ", ")))

@@ -7,6 +7,11 @@ if not UF then return end
 
 local CreateFrame = C.CreateFrame or CreateFrame
 local GetUnitTotalModifiedMaxHealthPercent = GetUnitTotalModifiedMaxHealthPercent
+local CreateUnitHealPredictionCalculator = CreateUnitHealPredictionCalculator
+local UnitGetDetailedHealPrediction = UnitGetDetailedHealPrediction
+local useTaggedMaxHealth = MSUF.Client.IsRetail and (MSUF.Client.Interface or 0) >= 120200
+local canReadMaxHealth = useTaggedMaxHealth or type(GetUnitTotalModifiedMaxHealthPercent) == "function"
+local maxHealthCalculator
 local WHITE = C.WHITE or "Interface\\Buttons\\WHITE8X8"
 
 local TempMaxHealth = {}
@@ -91,7 +96,7 @@ end
 function TempMaxHealth.IsEnabled(frame, spec)
   local cfg = Config(frame, spec)
   return cfg and cfg.enabled == true
-    and (cfg.test == true or type(GetUnitTotalModifiedMaxHealthPercent) == "function")
+    and (cfg.test == true or canReadMaxHealth)
 end
 
 --- A preview scene frame (UF.ApplySceneSpec) shows its sample whether or not the client has the API the live bar reads:
@@ -153,8 +158,20 @@ function TempMaxHealth.Update(frame, event, unit, eventPercent)
     return
   end
 
-  -- Midnight marks this event payload secret. Forward it straight into the
-  -- native StatusBar without comparing, clamping, caching, or re-reading it.
+  if useTaggedMaxHealth then
+    -- The event payload has no Quantity tag. Read the corresponding tagged value from the calculator.
+    if not UF.IsUnitToken(unit) then unit = frame.MSUFUnitKey end
+    if canReadMaxHealth and UF.IsUnitToken(unit) then
+      maxHealthCalculator = maxHealthCalculator or CreateUnitHealPredictionCalculator()
+      UnitGetDetailedHealPrediction(unit, nil, maxHealthCalculator)
+      bar:SetValue(maxHealthCalculator:GetTotalModifiedMaxHealthPercent())
+    else
+      bar:SetValue(0)
+    end
+    return
+  end
+
+  -- Older status bars accept the event's protected value directly.
   if event == "UNIT_MAX_HEALTH_MODIFIERS_CHANGED" then
     bar:SetValue(eventPercent)
     return

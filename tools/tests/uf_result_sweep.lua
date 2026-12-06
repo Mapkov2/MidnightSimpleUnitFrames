@@ -4,10 +4,28 @@ local addonSource = "@" .. root .. "/MidnightSimpleUnitFrames/"
 local flavor = assert(arg[2])
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 local Menu = dofile(root .. "/tools/tests/menu_core_world.lua")
+local modified = newproxy(false)
+local calcBuilds = 0
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     Menu.ApplyCoreTocMetadata(h.world)
     Menu.InstallNativeUnitInputs(h.world)
     h.env.MAX_BOSS_FRAMES = 5
+    if flavor == "Mainline" then
+        h.env.GetBuildInfo = function() return "12.2.0", "71269", "Dec 3 2026", 120200 end
+        local secret = h.env.issecretvalue
+        h.env.issecretvalue = function(value) return value == modified or secret(value) end
+        h.env.CreateUnitHealPredictionCalculator = function()
+            calcBuilds = calcBuilds + 1
+            return { GetTotalModifiedMaxHealthPercent = function(calc)
+                assert(calc.unit == "raid4", "max HP calculator used a stale unit")
+                return modified
+            end }
+        end
+        h.env.UnitGetDetailedHealPrediction = function(unit, healer, calc)
+            assert(healer == nil, "max HP calculation depends on a healer")
+            calc.unit = unit
+        end
+    end
     h.env.AbbreviateNumbers, h.env.AbbreviateLargeNumbers, h.env.BreakUpLargeNumbers = tostring, tostring, tostring
     if arg[3] and arg[3] ~= "-" then
         local load = h.world.LoadFile
@@ -113,6 +131,21 @@ for _, name in ipairs({ "Prediction", "TempMaxHealth" }) do
         refresh("shared", "sweep mixed retry")
         fault:Restore()
         assert(ok and result == false, "successful group hid a single-frame failure")
+    end)
+end
+if flavor == "Mainline" then
+    Case("PTR-temp-max-health", function()
+        local value, writes = nil, 0
+        local target = { MSUFUnitKey = "raid4", tempMaxHealthBar = {
+            SetValue = function(_, newValue) writes = writes + 1; value = newValue end,
+        } }
+        local temp = UF.elements.TempMaxHealth
+        temp.Update(target, "UNIT_MAX_HEALTH_MODIFIERS_CHANGED", "raid4", newproxy(false))
+        assert(writes == 1 and value == modified, "PTR max-health event wrote the untagged value")
+        temp.Update(target, "MSUF_FRAME_SHOWN", "raid4")
+        assert(writes == 2 and value == modified and calcBuilds == 1, "PTR seed missed the reusable Quantity source")
+        temp.ApplySample(target, .2)
+        assert(value == .2 and calcBuilds == 1, "max-health preview stopped using its own sample")
     end)
 end
 Case("role-retry", function()

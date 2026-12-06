@@ -14,6 +14,8 @@ local Backend = Castbars.Backend
 local FocusKick = Castbars.FocusKick
 local Frames = Castbars.Frames
 local KickReady = Castbars.KickReady
+-- StatusBars on 12.2 require Quantity for secret values. Duration timestamps provide FrameTime.
+KickReady.timeProjectionSupported = not (MSUF.Client.IsRetail and (MSUF.Client.Interface or 0) >= 120200)
 local PublicAPI = Castbars.PublicAPI
 local Rounded = Castbars.Rounded
 local Style = Castbars.Style
@@ -1097,6 +1099,7 @@ end
 local function CreateProjectionPainter(SlotCooldown, slots, state)
 local slotCount = 0
 local function RefreshTimeProjection(frame, castState, general, active)
+    if not KickReady.timeProjectionSupported then return end
     if not active or frame.isNotInterruptible == true or frame.MSUF_kickInterruptibleConfirmed == false
         or (castState and castState.isNotInterruptible == true) or not ShouldShow(general, frame.unit)
         or not (general.kickReadyTimeMarker or general.kickReadyTimeSegment) then
@@ -1187,6 +1190,7 @@ RefreshTimeProjection, UpdateProjectionSlots = CreateProjectionPainter(SlotCoold
 -- A cooldown reset or reduction moves the recovery point without changing
 -- the displayed readiness; re-seat the projections of active casts only.
 local function RefreshActiveProjections()
+    if not KickReady.timeProjectionSupported then return end
     local general = GeneralDB()
     if not (general.kickReadyTimeMarker or general.kickReadyTimeSegment) then return end
     for frame in pairs(activeIndicatorFrames) do
@@ -1868,6 +1872,7 @@ end
 -- The adapter owns its public look and the v2 slot selectors; the engine
 -- keeps its private spell resolution, cooldown snapshots and wake lifecycle.
 local consumerAPI = KickReady.CreateConsumerAPI({
+    timeProjectionSupported = KickReady.timeProjectionSupported,
     Host = MSUF, General = GeneralDB, Style = IndicatorStyle, ReadyRGBA = RGBAForReady,
     EvaluateRGBA = EvaluateIndicatorRGBA, Status = InterruptStatus, IsSecret = plainIsSecret,
     SelectNative = EvaluateColorFromBoolean, Color = CreateColor, Slots = slots, SlotReady = ConsumerSlotReady,
