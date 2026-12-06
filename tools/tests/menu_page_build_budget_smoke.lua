@@ -62,14 +62,14 @@ local BUDGETS = {
     -- 2026-12-06 re-measure after the editor merges (P5b, tourdel, D1): the editor builds its parts on first paint, so the
     -- cost moved from build (down 40-85%) into refresh, relayout and select (up); build plus refresh is lower in sum
     -- (uf_player 2549.8k -> 1383.3k). Pins are the measurement plus 2% (relayout plus one 0.1k tick). The editor's unchanged
-    -- relayout allocates 11.7-16.5 KB and the figure differs run to run, so relayoutKB is one ceiling of 18 KB for all of them.
+    -- relayout allocated 11.7-16.5 KB (one ceiling of 18 KB); the editor repaint guard (r6perf) cut it to 3.4-6.1 KB, so the ceiling is 8 KB.
     -- Same day, on the live tree with the feature blocks, inspector headings and gradient pad merged (the first pins came from a
     -- copy without them): uf_player build 1390.9k (pin was 1376.6), classpower refresh 27.8k (pin was 27.7); again plus 2%.
-    opt_bars = { editor = "uf_editor", build = 515.3, refresh = 113.8, relayout = 10.9, relayoutKB = 18.0, select = 126.2 },
-    uf_player = { editor = "uf_editor", build = 1418.7, refresh = 34.4, relayout = 13.3, relayoutKB = 18.0, select = 44.6 },
-    gf_layout = { editor = "gf_editor", build = 929.2, refresh = 19.6, relayout = 13.4, relayoutKB = 18.0, select = 30.0 },
-    gf_auras = { editor = "gf_editor", build = 911.6, refresh = 15.5, relayout = 13.1, relayoutKB = 18.0, select = 37.5 },
-    classpower = { editor = "uf_editor", build = 1401.7, refresh = 28.4, relayout = 13.1, relayoutKB = 18.0, select = 42.5 },
+    opt_bars = { editor = "uf_editor", build = 513.9, refresh = 110.8, relayout = 1.8, relayoutKB = 8.0, select = 122.4 },
+    uf_player = { editor = "uf_editor", build = 1405.5, refresh = 22.2, relayout = 2.5, relayoutKB = 8.0, select = 32.4 },
+    gf_layout = { editor = "gf_editor", build = 928.2, refresh = 16.8, relayout = 1.9, relayoutKB = 8.0, select = 27.1 },
+    gf_auras = { editor = "gf_editor", build = 910.6, refresh = 13.3, relayout = 1.6, relayoutKB = 8.0, select = 34.5 },
+    classpower = { editor = "uf_editor", build = 1400.7, refresh = 21.5, relayout = 2.0, relayoutKB = 8.0, select = 35.6 },
 }
 -- Pages first, then the editor equivalents: dropping every cached page for an editor build changes what the next page starts from.
 local ORDER = { "opt_colors", "opt_misc", "home", "opt_bars", "uf_player", "classpower", "gf_layout", "gf_auras" }

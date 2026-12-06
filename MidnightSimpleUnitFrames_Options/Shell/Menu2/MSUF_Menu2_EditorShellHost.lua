@@ -139,7 +139,7 @@ function host.InitEditor(ui, spec, setScope)
         self.inspectedKey, self.inspectedSetting, self.partForScope[self.scope] = key, setting, key
         if show ~= false and self.mod.adapter.Select then self.mod.adapter.Select(self, part, true) end
         if changed and self.inspectorPanel then self.inspectorPanel:SetVerticalScroll(0) end
-        if self.inspector then self:Paint(true) end
+        if self.inspector then self:Paint() end
         if show == false and self.listScroll then panels.List.ShowPart(self, part) end
         return true
     end

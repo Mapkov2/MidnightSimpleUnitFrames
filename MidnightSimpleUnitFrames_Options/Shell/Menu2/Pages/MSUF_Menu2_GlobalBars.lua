@@ -638,11 +638,18 @@ local function ToggleGradientDirectionForScope(kind, direction)
     GradientScopeSet(kind == "power" and "powerGradientDirection" or "gradientDirection", direction)
 end
 -- The saved fields a gradient arrow of either pad edits: every direction and strength of the health and power gradients.
+-- The key list is the same on every call; each caller still gets a family of its own to hold.
+local gradientDirectionKeys
 local function GradientDirectionSetting()
-    return Rows.Schema.ScopedFields(M.WordList [[
-        gradientDirUp gradientDirDown gradientDirLeft gradientDirRight gradientDirection gradientStrength
-        powerGradientDirUp powerGradientDirDown powerGradientDirLeft powerGradientDirRight powerGradientDirection powerGradientStrength
-    ]], "general", "hlOverride")
+    if not gradientDirectionKeys then
+        gradientDirectionKeys = Rows.Schema.ScopedFields(M.WordList [[
+            gradientDirUp gradientDirDown gradientDirLeft gradientDirRight gradientDirection gradientStrength
+            powerGradientDirUp powerGradientDirDown powerGradientDirLeft powerGradientDirRight powerGradientDirection powerGradientStrength
+        ]], "general", "hlOverride").keys
+    end
+    local keys = {}
+    for i = 1, #gradientDirectionKeys do keys[i] = gradientDirectionKeys[i] end
+    return Rows.Schema.Family(keys)
 end
 local function ApplyGradientRuntime(reason, kind)
     local enabledKey = kind == "power" and "enablePowerGradient" or "enableGradient"

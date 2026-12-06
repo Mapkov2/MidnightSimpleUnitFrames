@@ -237,7 +237,11 @@ local function ToggleHit(button)
         ui.controlRevision = (ui.controlRevision or 0) + 1
         ui.refreshEditorControls = true
         ui:SelectPart(part.key, true, nil, "basics")
-    else ui:Paint() end
+    else
+        -- The switch row is the one that changed: the list is not current any more.
+        ui.listRevision = nil
+        ui:Paint()
+    end
 end
 -- Hover text of a switch the click would refuse: the frame that is off. The row's current hit answers, so a pooled row
 -- never carries a reason from its last part.
@@ -352,6 +356,10 @@ local function SetActive(row, active)
     local c = T.colors.accent
     row.selected:SetColorTexture(c[1], c[2], c[3], active and 0.28 or 0)
     row.active = active
+end
+-- A button repaints its whole surface on every SetActive, so an unchanged state skips the call.
+local function Lit(button, active)
+    if button._msuf2Active ~= (active and true or false) then button:SetActive(active) end
 end
 local function PaintListRow(ui, row, hit, active)
     if row.hit and (row.hit.part ~= hit.part or row.scope ~= ui.scope or hit.setting) then ReleasePresence(row) end
@@ -560,16 +568,21 @@ function List.Layout(panel)
     end
     local limit = math.max(0, ui.listChild:GetHeight() - ui.listScroll:GetHeight())
     if ui.listScroll:GetVerticalScroll() > limit then ui.listScroll:SetVerticalScroll(limit) end
-    ui.allFilter:SetActive(not ui.onOnly)
-    ui.onFilter:SetActive(ui.onOnly)
+    Lit(ui.allFilter, not ui.onOnly)
+    Lit(ui.onFilter, ui.onOnly)
     RenderList(ui)
-    ui.listRevision = ui.controlRevision or 0
+    ui.listRevision, offsets.height = ui.controlRevision or 0, ui.listScroll:GetHeight()
 end
--- Picking another part moves the highlight only. The last layout painted every label and switch, and no write,
--- refresh, filter or search has changed them since; false leaves the full layout to the caller.
+-- A repaint or a part pick moves the highlight only. The last layout painted every label and switch for this width, height
+-- and font, and no write, refresh, filter or search has changed them since; false leaves the full layout to the caller.
 function List.Select(ui)
+    local offsets = ui.listY
     if ui.matchesDirty or ui.listRevision ~= (ui.controlRevision or 0) or ui.query and ui.query ~= ""
-        or ui.listY.entries ~= ui.listEntries then return false end
+        or offsets.entries ~= ui.listEntries or offsets.height ~= ui.listScroll:GetHeight()
+        or offsets.width ~= math.floor(ui.elementPanel:GetWidth() + 0.5) - 18
+        or offsets.rowFont ~= ui.rowMeasure._msuf2AppliedFontKey or offsets.headFont ~= ui.headingMeasure._msuf2AppliedFontKey then
+        return false
+    end
     local key, pinned = SelectedKey(ui), ui.hasPin and ui.pinned.hit
     if pinned then SetActive(ui.pinned, ui.inspectedKey == pinned.part.key) end
     for _, row in ipairs(ui.listRows) do
@@ -1110,7 +1123,7 @@ local function Actions(ui, part)
         buttons[i] = b
         b.action = action
         b:SetParent(action.header and ui.inspector or ui.inspectorChild)
-        b:SetActive(action.active and action.active() or false)
+        Lit(b, action.active and action.active() or false)
         T.SetTranslatedText(b._msuf2Label, Tr(action.label))
         if action.palette and not b._msuf2ThreeDotTextures then
             M.Widgets.StyleColorActionButton(b)
@@ -1124,7 +1137,8 @@ local function Actions(ui, part)
         end
         local width = action.palette and 36 or T.MeasureButtonWidth(b, 44, ui.inspectWidth)
         b:SetWidth(width)
-        b:SetEnabled(action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()))
+        local enabled = action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()) and true or false
+        if b._msuf2Enabled ~= enabled then b:SetEnabled(enabled) end
         if action.advancedOnly and ui.inspectorMode == "basics" and ui.basicButton:IsShown() then
             b:Hide()
         elseif action.header then
@@ -1207,8 +1221,8 @@ function Inspector.Refresh(ui)
         local top = (ui.basicButton:IsShown() or ui.resetPart and ui.resetPart:IsShown()) and 92 or 60
         ui.inspectorPanel:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 6, -top)
     end
-    ui.basicButton:SetActive(ui.inspectorMode == "basics")
-    ui.allButton:SetActive(ui.inspectorMode == "all")
-    if ui.layerButton then ui.layerButton:SetActive(ui.inspectorMode == "layer") end
+    Lit(ui.basicButton, ui.inspectorMode == "basics")
+    Lit(ui.allButton, ui.inspectorMode == "all")
+    if ui.layerButton then Lit(ui.layerButton, ui.inspectorMode == "layer") end
     Inspector.PaintRows(ui)
 end

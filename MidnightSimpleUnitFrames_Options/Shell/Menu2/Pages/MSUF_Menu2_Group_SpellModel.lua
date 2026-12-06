@@ -91,10 +91,11 @@ local function SpellStyleComplete(gf, si)
             spellStyleKeys[#spellStyleKeys + 1] = key
         end
     end
-    for i = 1, #spellStyleKeys do
-        if style[spellStyleKeys[i]] == nil then return false end
+    local keys = spellStyleKeys
+    for i = 1, #keys do
+        if style[keys[i]] == nil then return false end
     end
-    return #spellStyleKeys > 0
+    return #keys > 0
 end
 local function SpellIndicators(kind)
     local conf = Conf(kind)

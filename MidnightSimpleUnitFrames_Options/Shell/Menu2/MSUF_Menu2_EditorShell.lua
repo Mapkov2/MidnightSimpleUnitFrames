@@ -161,8 +161,8 @@ end
 local function NewUi(mod, ctx, body)
     local P = mod.editorHost
     local ui = { ctx = ctx, body = body, mod = mod, layerButtons = {}, scope = Scope(mod) }
-    function ui:Paint(selectionOnly)
-        if self.elementPanel:IsShown() and not (selectionOnly and P.ElementList.Select(self)) then
+    function ui:Paint()
+        if self.elementPanel:IsShown() and not P.ElementList.Select(self) then
             P.ElementList.Layout(self.elementPanel)
         end
         mod.inspector.Refresh(self)

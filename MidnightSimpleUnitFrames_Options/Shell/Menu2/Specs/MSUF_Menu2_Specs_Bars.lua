@@ -119,7 +119,9 @@ local function SyncPad(frame, decl, pad, Active, Enabled)
     local lit = Active() and Specs.Run(decl, pad.lit) or {}
     local on = Enabled()
     for value, button in pairs(frame.arms) do
-        button:SetActive(lit[value] == true)
+        -- An arrow repaints its whole surface on SetActive; one whose direction did not change keeps its paint.
+        local want = lit[value] == true
+        if (button._msuf2Active or false) ~= want then button:SetActive(want) end
         W.SetControlEnabled(button, on)
     end
     frame:SetAlpha(on and 1 or 0.45)

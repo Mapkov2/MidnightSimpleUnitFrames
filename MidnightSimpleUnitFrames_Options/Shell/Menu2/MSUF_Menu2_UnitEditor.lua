@@ -278,9 +278,13 @@ function adapter.HeaderAction(scope, ui)
     return { label = M.Format("Copy %s to…", M.Tr(labels[scope])), localizedLabel = true, click = function(button) M.EditorPilot.ShowCopy(button, ui) end }
 end
 local clientExtras, supportedExtras
+-- Every rule below reads fixed fields of the setting, so a setting no rule names stays available: the walk runs once.
+local alwaysAvailable = setmetatable({}, { __mode = "k" })
 function adapter.IsAvailable(setting, scope)
-    if setting.savedKey == "general.kickReadyTimeMarker" or setting.savedKey == "general.kickReadyTimeSegment" then
-        return M.SupportsSearchTarget(setting.page, setting.savedKey)
+    if alwaysAvailable[setting] then return true end
+    local savedKey = setting.savedKey
+    if savedKey == "general.kickReadyTimeMarker" or savedKey == "general.kickReadyTimeSegment" then
+        return M.SupportsSearchTarget(setting.page, savedKey)
     end
     if setting.castbarRestore then
         local _, restore = M.UnitPage.EditorCastbarNotice(scope)
@@ -288,17 +292,20 @@ function adapter.IsAvailable(setting, scope)
     end
     if setting.page == "classpower" and setting.prepareValue == "extras" then
         if not clientExtras then clientExtras, supportedExtras = M.ResourceExtrasPage.ClientOnlySettings() end
-        if clientExtras[setting.savedKey] then return supportedExtras[setting.savedKey] == true end
+        if clientExtras[savedKey] then return supportedExtras[savedKey] == true end
     end
     if setting.section == "castbar_gcd" then return M.CastbarGCDBarSupported() end
     -- The page hides the switch on a client without a Cooldown Manager (UnitSections_Layout.lua, UnitAnchor.RefreshFor).
-    if setting.savedKey == "general.anchorToCooldown" then return M.UnitPage.CooldownAnchorSupported() end
+    if savedKey == "general.anchorToCooldown" then return M.UnitPage.CooldownAnchorSupported() end
     if setting.control == "menu2.opt.castbar.global.interrupt.ready.kick.ready.show.nameplates" then
         return M.CastbarSuiteNameplatesSupported()
     end
-    if M.UnitEditorAuraRows and (setting.prepareKind == "unitAuraWorkspace" or setting.prepareKind == "auraStyleContainer") then
-        return M.UnitEditorAuraRows.IsAvailable(setting, scope)
+    local kind = setting.prepareKind
+    if kind == "unitAuraWorkspace" or kind == "auraStyleContainer" then
+        if M.UnitEditorAuraRows then return M.UnitEditorAuraRows.IsAvailable(setting, scope) end
+        return true
     end
+    alwaysAvailable[setting] = true
     return true
 end
 function adapter.Presence(part, scope, switch)
