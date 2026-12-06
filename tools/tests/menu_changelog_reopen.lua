@@ -69,48 +69,33 @@ print("changelog reopen frames: " .. table.concat(counts, ","))
 assert(mw:Frames() == frames and M.cache.changelog == entry, "unchanged changelog rebuilt its frame tree")
 
 do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
     local shared = M.UnitSectionsShared
-    local conf = assert(mw.env.MSUF_DB.player)
-    local factory = { player = M.DeepCopy(conf) }
-    factory.player.smoothFill = false
-    conf.smoothFill = true
-    factory.player.unitDispelSymbolSize = 16
-    conf.unitDispelSymbolSize = 18
-    local reads, scans = 0, 0
-    local getFactory, fieldKeys = shared.FactoryProfile, shared.SectionFieldKeys
+    local reads = 0
+    local getFactory = shared.FactoryProfile
     shared.FactoryProfile = function()
         reads = reads + 1
-        return factory
-    end
-    shared.SectionFieldKeys = function(spec, source, defaults)
-        if source == conf or defaults == conf then scans = scans + 1 end
-        return fieldKeys(spec, source, defaults)
+        return getFactory()
     end
     local link = {
         pageKey = "uf_player", sectionId = "text", controlId = "menu2.uf_player.unit.text.power.full_value_short",
         settingKey = "player.powerFullValueShort", prepareKind = "menuTab", prepareValue = "power",
         query = "power text short numbers", label = "Short numbers",
     }
-    assert(not M.cache.uf_player, "cold changelog test prebuilt Player")
-    assert(M.OpenChangelogMenuLink(link), "cold changelog link did not focus the exact Power Text control")
-    assert(reads == 0 and scans == 0, "cold changelog navigation walked profile fields for section badges")
-    local playerPage = assert(M.cache.uf_player)
-    local basics = playerPage.sections.frame_basics._msuf2CollapsibleEntry
+    assert(not M.cache.uf_editor, "cold changelog test prebuilt the unit editor")
+    -- The fixture body has no width yet, so the first reveal waits for the editor's first layout and the link reports false.
+    M.OpenChangelogMenuLink(link)
+    assert(M.activeKey == "uf_editor", "cold changelog link did not open the unit editor")
+    local ui = Rows.Open(mw, "player")
+    assert(ui.inspectedSetting and ui.inspectedSetting.savedKey == link.settingKey, "cold changelog link lost the Power Text setting")
     M.SelectPage("changelog")
     mw:RunTimers()
-    assert(reads == 0 and not basics._msuf2CustomBadgeWanted, "a deferred badge ran for a page the reader left")
     assert(M.OpenChangelogMenuLink(link), "cached changelog link did not focus the exact Power Text control")
     mw:RunTimers()
-    assert(reads == 1 and scans == 0, "section badges did not reuse factory keys after navigation")
-    assert(basics._msuf2CustomBadgeWanted, "deferred badge missed the changed Player setting")
-    local symbol = playerPage.sections.unit_dispel_symbol._msuf2CollapsibleEntry
-    assert(symbol._msuf2CustomBadgeWanted, "deferred badge missed the changed prefixed setting")
-    conf.smoothFill = false
-    conf.unitDispelSymbolSize = 16
-    M.RunEntryRefreshers(playerPage, { force = true })
-    assert(basics._msuf2CustomBadgeWanted == false, "warm refresh kept a badge after restoring the default setting")
-    assert(symbol._msuf2CustomBadgeWanted == false, "warm refresh kept a badge after restoring a prefixed default")
-    shared.FactoryProfile, shared.SectionFieldKeys = getFactory, fieldKeys
+    local widget = ui.unitEditorWidgets[ui.inspectedSetting.key]
+    assert(M.activeKey == "uf_editor" and widget and widget:IsVisible(), "the changelog link did not reveal the Power Text control")
+    assert(reads == 0, "changelog navigation walked the factory profile outside a reset")
+    shared.FactoryProfile = getFactory
 end
 
 local countdown = {
@@ -179,62 +164,29 @@ if version ~= "7.0.4" then
 end
 local castbarLink = assert(FindHighlight("Player castbar Force Off"), "7.0.4 has no clickable castbar highlight")
 castbarLink:Click()
-assert(M.activeKey == "uf_player" and M.cache.uf_player.sections.castbar._msuf2CollapsibleEntry.open,
-    "rendered castbar highlight did not open its real settings section")
+local editor = M.EditorPilot.Open("player")
+assert(M.activeKey == "uf_editor" and editor.scope == "player" and editor.inspectedKey == "Castbar"
+    and editor.inspectedSetting and editor.inspectedSetting.savedKey == "general.castbarPlayerBackend",
+    "rendered castbar highlight did not open the Player castbar setting in the editor")
 
 assert(M.SelectPage("changelog"))
 local auraBarsLink = FindHighlight("Aura Lanes and Bars")
 assert((auraBarsLink ~= nil) == (mw.core.Client.IsRetail == true), "aura highlight link visibility differs from the Bars tab")
 if auraBarsLink then
     auraBarsLink:Click()
-    local auraBars = M.RuntimeControlCatalog.Get("menu2.uf_player.auras.unit-workspace.lane.buff.layout.show-as-bars")
-    assert(M.activeKey == "uf_player" and auraBars and auraBars.widget:IsVisible(),
-        "aura highlight did not open the Player Buffs Bars toggle")
+    local setting = editor.inspectedSetting
+    local widget = setting and editor.unitEditorWidgets[setting.key]
+    assert(M.activeKey == "uf_editor" and setting and setting.savedKey == "auras3.perUnit.player.layoutShared.buffShowAuraBars"
+        and widget and widget:IsVisible(), "aura highlight did not open the Player Buffs Bars toggle")
 end
 
 assert(M.SelectPage("changelog"))
 local outlineLink = assert(FindHighlight("Outline Settings gear"), "outline highlight has no direct link")
 outlineLink:Click()
-local outline = M.RuntimeControlCatalog.Get("menu2.opt.bars.global.outline.thickness")
-assert(M.activeKey == "opt_bars" and outline and outline.widget:IsVisible(),
-    "outline highlight did not open the Frame Outline thickness slider")
-
-do
-    local CreatePopup, popup = M.CreateMenuPopupPanel
-    M.CreateMenuPopupPanel = function(...)
-        popup = CreatePopup(...)
-        return popup
-    end
-    local function CheckGear(widget, id)
-        local gear = assert(widget._msuf2OutlineGear, "missing outline gear for " .. id)
-        assert(gear:IsVisible() and not M.RuntimeControlCatalog.GetForWidget(gear), "invalid outline gear")
-        gear:Click()
-        assert(popup and popup:IsShown() and popup.select:GetValue() == id, "the gear selected the wrong outline")
-        gear:Click()
-        assert(not popup:IsShown(), "clicking the outline gear again did not close it")
-    end
-    CheckGear(outline.widget, "core.frame.shared")
-    assert(M.SelectPage("opt_castbar"))
-    local castbar = assert(M.cache.opt_castbar.sections.castbar_textures)
-    M.Widgets.FocusCollapsibleSection(castbar, { persist = true })
-    mw:RunTimers()
-    local _, castOutline = M.RuntimeControlCatalog.FindBySettingKey("general.castbarOutlineThickness", "opt_castbar")
-    CheckGear(assert(castOutline), "core.castbar.outline")
-    assert(M.SelectPage("gf_indicators"))
-    local groupOutline
-    for _, record in ipairs(M.RuntimeControlCatalog.GetRecords()) do
-        if record.pageKey == "gf_indicators" and record.controlId:lower():gsub("[^%w]", ""):match("groupbordersize$") then
-            groupOutline = M.RuntimeControlCatalog.Get(record.controlId).widget
-            break
-        end
-    end
-    CheckGear(assert(groupOutline), "core.group.border.party")
-    assert(popup.rows["core.group.border.raid"].getColor, "group border color is absent from the overview")
-    M.SetMenuStateValue("gfScope", "raid")
-    CheckGear(groupOutline, "core.group.border.raid")
-    M.SetMenuStateValue("gfScope", "party")
-    M.CreateMenuPopupPanel = CreatePopup
-end
+local outline = editor.inspectedSetting
+local outlineWidget = outline and editor.unitEditorWidgets[outline.key]
+assert(M.activeKey == "uf_editor" and editor.scope == "all frames" and outline and outline.savedKey == "bars.barOutlineThickness"
+    and outlineWidget and outlineWidget:IsVisible(), "outline highlight did not open the Frame Outline thickness slider")
 
 local arenaLink = { pageKey = "uf_arena", sectionId = "arena", controlId = "test.arena" }
 local _, visibleArenaLink = M.GetChangelogBullet({ text = "Arena", link = arenaLink })
