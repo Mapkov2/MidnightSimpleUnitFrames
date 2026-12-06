@@ -167,6 +167,320 @@ Check(not editorBox:IsVisible(), "All frames shows a single frame's preview")
 assert(ui:SetScope("player"))
 Settle()
 
+------------------------------------------------------------------ unit editor: deselect, zoom to the part, sample states
+local Preview, ZoomPan = core.UFPreview, core.UFPreviewZoomPan
+-- Counts the calls the widgets get to one method while run() executes.
+local function CountCalls(widgets, method, run)
+    local counts, total, own = {}, 0, {}
+    for _, widget in ipairs(widgets) do
+        own[widget] = rawget(widget, method)
+        local original = widget[method]
+        widget[method] = function(self, ...)
+            counts[widget], total = (counts[widget] or 0) + 1, total + 1
+            return original(self, ...)
+        end
+    end
+    run()
+    for _, widget in ipairs(widgets) do widget[method] = own[widget] end
+    return total, counts
+end
+local function Fit()
+    ZoomPan.SetZoom(editorBox, nil)
+    Settle()
+end
+local function Pick(part)
+    assert(ui:SelectPart(part) ~= false, part)
+    Settle()
+end
+local function Zoomed() return editorBox._manualZoom == 1 and editorBox._msuf2PartZoom == true end
+local function AtFit() return editorBox._manualZoom == nil and editorBox._msuf2PartZoom == nil end
+
+Check((tonumber(editorBox._mockAutoScale) or 1) < 0.75, "the test frame fits at 75 % or more, so no part zoom can show")
+Fit()
+-- A deselect repaints the handle that was selected and its layer chip, not the ~49 other handles.
+Pick("Portrait")
+local portrait = editorBox._selectedHandle
+Check(portrait and portrait._key == "portrait" and #editorBox.handles > 40, "Portrait selected no element, or too few handles to show the saving")
+local chipCalls
+local painted, who = CountCalls(editorBox.handles, "SetAlpha", function()
+    chipCalls = CountCalls(editorBox.layerButtons, "Refresh", function()
+        Check(SB.SelectHandle(editorBox, nil), "the deselect was refused")
+    end)
+end)
+Check(editorBox._selectedHandle == nil, "the deselect kept the handle")
+Check(painted == 1 and who[portrait] == 1, ("the deselect repainted %d handles, not only the one that was selected"):format(painted))
+Check(chipCalls <= 1, ("the deselect refreshed %d layer chips, not only the one that changed"):format(chipCalls))
+
+-- A part with an element shows the preview at 100 % when Fit is below 75 %, centred on it. The view is a transform of what is
+-- already drawn: it runs no zoom action and no render, and a render or a drag draws the same view for real.
+local renders, zooms, refresh, setZoom = 0, 0, Preview.Refresh, ZoomPan.SetZoom
+Preview.Refresh = function(...) renders = renders + 1; return refresh(...) end
+ZoomPan.SetZoom = function(...) zooms = zooms + 1; return setZoom(...) end
+local function Counted(run)
+    renders, zooms = 0, 0
+    run()
+    return renders, zooms
+end
+local function Near(left, right) return math.abs(left - right) < 1e-6 end
+local mock = editorBox.mock
+local function MockView()
+    local _, _, _, x, y = mock:GetPoint(1)
+    return mock:GetScale(), x, y
+end
+local function ShownHandle()
+    for _, handle in ipairs(editorBox.handles) do
+        if handle:IsShown() then return handle end
+    end
+end
+local function Overlay() return editorBox._msuf2Overlay == true end
+local function Drawn(part)
+    local drawn, actions = Counted(function() Pick(part) end)
+    return drawn == 0 and actions == 0, drawn, actions
+end
+
+Fit()
+local fitScale, fitX, fitY = MockView()
+local sample = assert(ShownHandle(), "the unit preview shows no handle")
+local sampleScale = sample:GetScale()
+local fitK = 1 / editorBox._mockScale
+local free, drawn, actions = Drawn("Health")
+Check(Zoomed() and Overlay(), "a bar part did not show the preview at 100 % below a 75 % Fit")
+Check(free, ("the part zoom drew the preview %d times and ran %d zoom actions"):format(drawn, actions))
+Check(Near(MockView(), fitScale * fitK) and Near(sample:GetScale(), sampleScale * fitK),
+    "the part zoom did not scale the frame and its handles to 100 %")
+free, drawn, actions = Drawn("Portrait")
+Check(Zoomed() and Overlay() and editorBox._selectedHandle == portrait, "a part with an element did not keep the zoom")
+Check(free, ("moving the view to the next part drew the preview %d times and ran %d zoom actions"):format(drawn, actions))
+-- A part without an element keeps the view: only Whole frame, Esc and another scope end it.
+free = Drawn("Visibility")
+Check(Zoomed() and Overlay() and free, "a part without an element changed the view")
+free = Drawn("Health")
+Check(Zoomed() and Overlay() and free, "Health did not keep the zoom")
+-- Whole frame hands the frame and the handles back as the last render drew them, without drawing.
+free, drawn, actions = Drawn("Whole frame")
+local backScale, backX, backY = MockView()
+Check(AtFit() and not Overlay() and free, "Whole frame left the preview zoomed or drew it")
+Check(Near(backScale, fitScale) and backX == fitX and backY == fitY and Near(sample:GetScale(), sampleScale),
+    "Whole frame did not put the frame and its handles back")
+
+local function Target(x, y, scale)
+    return { _msufPlaced = true, IsShown = function() return true end, GetCenter = function() return x, y end,
+        GetEffectiveScale = function() return scale end }
+end
+local viewX, viewY = editorBox.canvas:GetCenter()
+local ratio = 3 / editorBox.canvas:GetEffectiveScale()
+Fit()
+local _, startX, startY = MockView()
+M.EditorPreview.Focus(editorBox, Target(300, 200, 3))
+local centredX = math.floor(fitK * (startX - (300 * ratio - viewX)) + 0.5)
+local centredY = math.floor(fitK * (startY - (200 * ratio - viewY)) + 0.5)
+Check(editorBox._zoomPanX == centredX and editorBox._zoomPanY == centredY,
+    ("the zoom did not centre the element: pan %s, %s"):format(tostring(editorBox._zoomPanX), tostring(editorBox._zoomPanY)))
+-- At the part zoom the next element only moves the pan. The stub's centre does not follow the pan, so it moves one more step.
+renders = 0
+M.EditorPreview.Focus(editorBox, Target(300, 200, 3))
+Check(renders == 0 and Zoomed() and Overlay(), ("a second part at the part zoom drew the preview %d times"):format(renders))
+Check(editorBox._zoomPanX == math.floor(centredX + viewX - 300 * ratio + 0.5) and editorBox._zoomPanY == math.floor(centredY + viewY - 200 * ratio + 0.5),
+    ("the second element was not centred from the current pan: %s, %s"):format(tostring(editorBox._zoomPanX), tostring(editorBox._zoomPanY)))
+
+-- A render draws the view the zoom state names, from the layout it drew before.
+local panX, panY = editorBox._zoomPanX, editorBox._zoomPanY
+Preview.Refresh(editorBox, "SELECTION_BAR_ZOOM_TEST")
+Settle()
+Check(not Overlay() and Zoomed() and editorBox._mockScale == 1 and editorBox._zoomPanX == panX and editorBox._zoomPanY == panY,
+    "a render did not draw the part zoom for real")
+-- A handle drag, a canvas drag and a pan call need the real layout: they render it first.
+local cursor, control = rawget(env, "GetCursorPosition"), rawget(env, "IsControlKeyDown")
+env.GetCursorPosition, env.IsControlKeyDown = function() return 360, 240 end, function() return false end
+Fit()
+Pick("Health")
+local grab = assert(ShownHandle(), "the zoomed preview shows no handle")
+drawn = Counted(function() grab:GetScript("OnMouseDown")(grab, "LeftButton") end)
+grab:GetScript("OnDragStop")(grab, "LeftButton")
+Check(drawn == 1 and not Overlay() and Zoomed(), ("a handle press at the part zoom drew the preview %d times"):format(drawn))
+Fit()
+Pick("Health")
+drawn = Counted(function() ZoomPan.Start(editorBox.canvas, editorBox, "RightButton") end)
+ZoomPan.Stop(editorBox.canvas)
+Check(drawn == 1 and not Overlay() and Zoomed(), ("a canvas drag at the part zoom drew the preview %d times"):format(drawn))
+Fit()
+Pick("Health")
+drawn = Counted(function() ZoomPan.SetPan(editorBox, 12, 7) end)
+Check(drawn == 1 and not Overlay() and editorBox._zoomPanX == 12 and editorBox._zoomPanY == 7, "a pan call at the part zoom did not draw the real view")
+env.GetCursorPosition, env.IsControlKeyDown = cursor, control
+-- Esc on the canvas and a new scope end the part zoom.
+Fit()
+Pick("Health")
+editorBox:GetScript("OnKeyDown")(editorBox, "ESCAPE")
+Check(AtFit() and not Overlay(), "Esc on the canvas left the preview zoomed")
+Pick("Health")
+local switched = Counted(function() assert(ui:SetScope("target")); Settle() end)
+Check(editorBox._mockScale ~= 1 and AtFit() and not Overlay(), "another scope kept or drew the part zoom of the last one")
+assert(ui:SetScope("player"))
+Settle()
+-- The scope's own render takes the zoom back, and the part select that follows draws none: it costs what a scope switch costs at Fit.
+Fit()
+editorBox._mockAutoScale = 0.9
+Pick("Health")
+local plain = Counted(function() assert(ui:SetScope("target")); Settle() end)
+Check(switched == plain, ("a scope switch at the part zoom drew the preview %d times, one at Fit %d"):format(switched, plain))
+assert(ui:SetScope("player"))
+Settle()
+-- A zoom the player set is theirs: a part switch and Esc leave it alone, and a zoom action takes the part zoom over.
+ZoomPan.SetZoom(editorBox, 2)
+Settle()
+Pick("Portrait")
+editorBox:GetScript("OnKeyDown")(editorBox, "ESCAPE")
+Check(editorBox._manualZoom == 2 and not editorBox._msuf2PartZoom and not Overlay(), "a part switch or Esc replaced the zoom the player chose")
+Fit()
+Pick("Health")
+ZoomPan.Step(editorBox, 1)
+Settle()
+Check(editorBox._manualZoom == 1.25 and not editorBox._msuf2PartZoom and not Overlay(), "a zoom step did not take the part zoom over")
+Pick("Portrait")
+Check(editorBox._manualZoom == 1.25, "a part switch took back a zoom the player stepped")
+Fit()
+editorBox._mockAutoScale = 0.9
+Pick("Health")
+Check(AtFit(), "a frame that fits at 90 % was zoomed")
+Fit()
+-- In combat a part change leaves the view as it is, and Esc still ends the part zoom.
+Pick("Health")
+M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED")
+ui:SelectPart("Visibility")
+Settle()
+Check(Zoomed() and Overlay(), "a part change in combat took the part zoom back")
+editorBox:GetScript("OnKeyDown")(editorBox, "ESCAPE")
+Check(AtFit() and not Overlay(), "Esc did not end the part zoom in combat")
+ui:SelectPart("Health")
+Settle()
+Check(AtFit(), "a part change in combat zoomed the preview")
+M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED")
+Pick("Health")
+Check(Zoomed(), "Health did not zoom after the combat")
+Fit()
+Preview.Refresh, ZoomPan.SetZoom = refresh, setZoom
+
+-- The sample states: auras follow the lane's max, the pvp and marker sample start as the player's own and cycle.
+local auras, db = core.MSUF_Auras3, env.MSUF_DB
+local player = db.auras3.perUnit.player
+local kept = { show = db.auras3.showPlayer, override = player.overrideLayout, buffs = player.layoutShared.showBuffs,
+    max = player.layoutShared.maxBuffs }
+db.auras3.showPlayer, player.overrideLayout = true, true
+player.layoutShared.showBuffs = true
+local function Redraw()
+    Preview.Refresh(editorBox, "SELECTION_BAR_SAMPLE_TEST")
+    Settle()
+end
+-- Lanes drawn from a container's own entries (Custom 4) keep their count; the buff lane follows its max, up to 40.
+local function BuffSamples(max)
+    player.layoutShared.maxBuffs = max
+    auras.BumpRuntimeConfig()
+    Redraw()
+    local shown = 0
+    for _, visual in ipairs(editorBox.mock._body._msufGFFrameAuraPreviews) do
+        if visual:IsShown() then shown = shown + 1 end
+    end
+    return shown
+end
+-- Only an aura part draws the extra icons: every other part keeps the quick cap, so a cold open and a render do not pay them.
+Pick("Health")
+local quick12, quick6 = BuffSamples(12), BuffSamples(6)
+Check(quick12 == quick6, ("a part that is not an aura part drew %d aura samples for a lane of 12 and %d for a lane of 6"):format(quick12, quick6))
+Pick("Buffs")
+Check(editorBox._msuf2AuraSamples == true, "the Buffs part did not ask for the aura samples")
+local twelve, six = BuffSamples(12), BuffSamples(6)
+Check(editorBox.mock._body._msufSceneAuraLanes.buff.max == 6 and twelve - six == 6 and twelve >= 12,
+    ("%d aura samples for a lane of 12 and %d for a lane of 6; the preview shows as many as the lane's max"):format(twelve, six))
+Pick("Health")
+Check(editorBox._msuf2AuraSamples == nil, "leaving the aura part kept the aura samples")
+db.auras3.showPlayer, player.overrideLayout = kept.show, kept.override
+player.layoutShared.showBuffs, player.layoutShared.maxBuffs = kept.buffs, kept.max
+auras.BumpRuntimeConfig()
+
+local faction = env.UnitFactionGroup
+local function Faction(name)
+    env.UnitFactionGroup = function() return name end
+    Redraw()
+    return editorBox._unitSample.pvp
+end
+Check(Faction("Horde") == "Horde" and Faction("Alliance") == "Alliance" and Faction("Neutral") == "Alliance" and Faction(nil) == "Alliance",
+    "the pvp sample does not start as the player's own faction")
+env.UnitFactionGroup = faction
+Redraw()
+local sampleBar = editorBox._msuf2SelectionBar
+local sampleButton
+local function SampleShown()
+    sampleButton = sampleBar.sampleButton
+    return sampleButton and sampleButton:IsShown()
+end
+Check(not SampleShown(), "the sample control shows while no status icon is selected")
+local function Snapshot(value, seen)
+    if type(value) ~= "table" then return type(value) .. ":" .. tostring(value) end
+    seen = seen or {}
+    if seen[value] then return "cycle" end
+    seen[value] = true
+    local out = {}
+    for key, item in pairs(value) do out[#out + 1] = tostring(key) .. "=" .. Snapshot(item, seen) end
+    table.sort(out)
+    seen[value] = nil
+    return "{" .. table.concat(out, ",") .. "}"
+end
+-- Classic clients list fewer status icons; each variant control is checked where its icon exists.
+if ui.partByKey["status:statusPvp"] then
+    Pick("status:statusPvp")
+    Check(SampleShown() and sampleButton:GetText() == "Sample: " .. env.UnitFactionGroup("player"),
+        "the pvp sample control does not name the player's faction: " .. tostring(sampleButton:GetText()))
+    local saved, seen = Snapshot(db), {}
+    for _ = 1, 3 do
+        Click(sampleButton)
+        seen[editorBox._unitSample.pvp] = true
+        Check(sampleButton:GetText() == "Sample: " .. editorBox._unitSample.pvp, "the sample control does not name the pvp sample it shows")
+    end
+    Check(seen.Alliance and seen.Horde and seen.FFA, "three clicks did not show Alliance, Horde and FFA")
+    Check(Snapshot(db) == saved, "the pvp sample control wrote a saved key")
+end
+if ui.partByKey["status:raidmarker"] then
+    Pick("status:raidmarker")
+    Check(SampleShown() and editorBox._unitSample.raidTarget == 8, "the marker sample does not start at 8")
+    local saved, markers, walked = Snapshot(db), {}, 0
+    for _ = 1, 8 do
+        Click(sampleButton)
+        markers[editorBox._unitSample.raidTarget] = true
+    end
+    for marker = 1, 8 do walked = walked + (markers[marker] and 1 or 0) end
+    Check(walked == 8 and editorBox._unitSample.raidTarget == 8, "eight clicks did not walk the markers 1 to 8")
+    Check(Snapshot(db) == saved, "the marker sample control wrote a saved key")
+end
+Preview.statusSample.pvp, Preview.statusSample.raidTarget = nil, nil
+if ui.partByKey["status:statusCombat"] then
+    Pick("status:statusCombat")
+    Check(not SampleShown(), "the sample control shows for an icon without variants")
+end
+Pick("Health")
+Check(not SampleShown(), "the sample control shows for a bar")
+
+-- The power type follows the live unit; a unit that does not exist keeps its stylized sample.
+local live = { UnitExists = env.UnitExists, UnitPowerType = env.UnitPowerType }
+env.UnitExists = function(unit) return unit == "player" or unit == "pet" end
+env.UnitPowerType = function(unit) if unit == "pet" then return 3, "ENERGY" end return 19, "ESSENCE" end
+local function PowerSample(scope)
+    assert(ui:SetScope(scope))
+    Redraw()
+    return editorBox._unitSample.powerType, editorBox._unitSample.powerToken
+end
+local playerType, playerToken = PowerSample("player")
+Check(playerType == 19 and playerToken == "ESSENCE", "the player's power sample ignores UnitPowerType")
+local petType = PowerSample("pet")
+Check(petType == 3, "the pet's power sample ignores the live pet")
+env.UnitExists = function() return false end
+Check(PowerSample("pet") == 2, "a pet that does not exist lost its stylized sample")
+Check(PowerSample("target") == 0, "a unit that does not exist lost its stylized sample")
+env.UnitExists, env.UnitPowerType = live.UnitExists, live.UnitPowerType
+assert(ui:SetScope("player"))
+Redraw()
+Fit()
+
 ------------------------------------------------------------------ a surface
 local box = env.CreateFrame("Frame", nil, env.UIParent)
 local function Handle(key, label)
@@ -388,6 +702,18 @@ Settle()
 local groupEditor = assert(M.cache.gf_editor.editorUI.groupBox, "the group editor has no preview")
 FrameOnly(groupEditor, { "_title", "_hint", "_zoomBar", "_previewAnimationButton", "_previewRoleButton",
     "_msuf2PreviewControlsHint", "_layers" }, "the group editor")
+-- The group editor keeps its Fit: its zoom starts above 100 %, so a part never starts a part zoom there.
+local groupUI = M.cache.gf_editor.editorUI
+local function GroupPick(part)
+    groupEditor._mockAutoScale = 0.5
+    assert(groupUI:SelectPart(part) ~= false, part)
+    Settle()
+end
+GroupPick("Name")
+Check(groupEditor._manualZoom == nil and groupEditor._msuf2PartZoom == nil, "a group part started a part zoom")
+GroupPick("Whole group")
+groupEditor:GetScript("OnKeyDown")(groupEditor, "ESCAPE")
+Check(groupEditor._manualZoom == nil and groupEditor._msuf2PartZoom == nil, "Esc on the group canvas started a zoom")
 group:Hide()
 mw.M.HideSlashMenuAndMinibar(mw.win)
 print(("PASS preview selection bar %s: %d checks (IsMovable, naming any selection, frame size, host previews)")

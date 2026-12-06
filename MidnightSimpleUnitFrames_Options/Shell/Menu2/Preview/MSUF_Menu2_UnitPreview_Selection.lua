@@ -47,6 +47,32 @@ function Preview.SelectStatusIcon(id)
     if h and SelectPreviewHandle then SelectPreviewHandle(h, true) end
     Preview.RequestRefresh("STATUS_PREVIEW_SELECT")
 end
+-- The variant each status icon paints in the scene. Menu session state: no setting stores it.
+local SAMPLE_FIELD = { raidmarker = "raidTarget", statusPvp = "pvp" }
+Preview.statusSample = {}
+function Preview.StatusSample(field)
+    return Preview.statusSample[field] or field == "pvp" and Preview.PlayerPvpSample() or 8
+end
+function Preview.StatusSampleText(id)
+    local field = SAMPLE_FIELD[id]
+    if field == "pvp" then return TR(Preview.StatusSample(field)) end
+    return field and M2.Format("Marker %d", Preview.StatusSample(field))
+end
+function Preview.CycleStatusSample(id)
+    local field = SAMPLE_FIELD[id]
+    if not field then return false end
+    local current = Preview.StatusSample(field)
+    if field == "pvp" then
+        local entries = M2.UnitPage.StatusPreviewEntries({ value = "statusPvp" })
+        for index, entry in ipairs(entries) do
+            if entry[2] == current then Preview.statusSample.pvp = entries[index % #entries + 1][2] break end
+        end
+    else
+        Preview.statusSample.raidTarget = current % 8 + 1
+    end
+    Preview.RequestRefresh("STATUS_SAMPLE")
+    return true
+end
 local RoundOffset = PreviewCore.RoundOffset
 -- Preview keyboard helpers are shared with ClassPower preview so arrow nudges,
 -- EM2 nudge targets, and text-focus guards stay identical across preview types.
@@ -157,6 +183,25 @@ local function OpenHandleFromGear(handle) return OpenPreviewHandleSettings(handl
 local function GearOptions(shown)
     return { T = MenuTheme and MenuTheme(), Tr = TR, shown = shown, openSettings = OpenHandleFromGear }
 end
+local function PaintHandle(h, isSel, guidesOn)
+    local isHover = h._hovering == true
+    if h._selBorder then
+        if guidesOn and isSel then h._selBorder:Show() else h._selBorder:Hide() end
+    end
+    local c = h._color or { 0.7, 0.8, 1.0 }
+    local isDrag = h._dragging == true
+    local visualOnly = h._fields and h._fields.visualOnly == true
+    if h.tex then
+        local a = guidesOn and (isDrag and 0.18 or (isHover and 0.14 or (visualOnly and isSel and 0.06 or 0))) or 0
+        h.tex:SetColorTexture(c[1], c[2], c[3], a)
+    end
+    if h.edge then
+        local a = guidesOn and (isDrag and 0.18 or (isHover and 0.08 or (visualOnly and isSel and 0.08 or 0))) or 0
+        h.edge:SetColorTexture(c[1], c[2], c[3], a)
+    end
+    if h.SetAlpha then h:SetAlpha(1) end
+    if h._msuf2SettingsGear then h._msuf2SettingsGear:SetShown(guidesOn and isSel) end
+end
 local function RefreshHandleSelectionVisuals(box)
     if not box then return end
     if not box._selectedHandle and Preview.RestoreQueuedHandle(box) then return end
@@ -173,26 +218,7 @@ local function RefreshHandleSelectionVisuals(box)
     end
     for i = 1, #(box.handles or {}) do
         local h = box.handles[i]
-        local isSel = h and h == selected
-        if h then
-            local isHover = h._hovering == true
-            if h._selBorder then
-                if guidesOn and isSel then h._selBorder:Show() else h._selBorder:Hide() end
-            end
-            local c = h._color or { 0.7, 0.8, 1.0 }
-            local isDrag = h._dragging == true
-            local visualOnly = h._fields and h._fields.visualOnly == true
-            if h.tex then
-                local a = guidesOn and (isDrag and 0.18 or (isHover and 0.14 or (visualOnly and isSel and 0.06 or 0))) or 0
-                h.tex:SetColorTexture(c[1], c[2], c[3], a)
-            end
-            if h.edge then
-                local a = guidesOn and (isDrag and 0.18 or (isHover and 0.08 or (visualOnly and isSel and 0.08 or 0))) or 0
-                h.edge:SetColorTexture(c[1], c[2], c[3], a)
-            end
-            if h.SetAlpha then h:SetAlpha(1) end
-            if h._msuf2SettingsGear then h._msuf2SettingsGear:SetShown(guidesOn and isSel) end
-        end
+        if h then PaintHandle(h, h == selected, guidesOn) end
     end
     if selected and guidesOn and PreviewHelpers.EnsurePreviewHandleGear then
         local gear = PreviewHelpers.EnsurePreviewHandleGear(selected, {
@@ -220,6 +246,14 @@ local function RefreshHandleSelectionVisuals(box)
             }, previewPageKey)
     end
     UpdateHandleHint(box, selected)
+end
+-- Deselecting changes the look of the handle that was selected and its layer chip; the full pass over every handle
+-- would repaint the ~49 others unchanged (about 14k instructions per click).
+local function RefreshHandleDeselected(box, previous)
+    if Preview.RestoreQueuedHandle(box) then return end
+    if PreviewHelpers.RefreshSelectedLayerButtons then PreviewHelpers.RefreshSelectedLayerButtons(box, nil, "layerButtons") end
+    if previous then PaintHandle(previous, false, PreviewGuidesVisible(box)) end
+    UpdateHandleHint(box, nil)
 end
 local function CommitHandleMove(handle, reason)
     if not handle then return end
@@ -484,6 +518,7 @@ SelectPreviewHandle = function(handle, skipSectionOpen)
         if focus and focus.IsObjectType and focus:IsObjectType("EditBox") and focus.ClearFocus then focus:ClearFocus() end
     end
     if box._msuf2SelectionBar then box._msuf2SelectionBar.inspectedStatus = nil end
+    local previous = box._selectedHandle
     box._selectedHandle = handle
     FocusPreviewKeyboardTarget(box, handle, false)
     Preview.SetArrowBindings(box, handle ~= nil)
@@ -502,8 +537,10 @@ SelectPreviewHandle = function(handle, skipSectionOpen)
                 { source = "unit-preview", clearHover = true })
         end
         FocusPreviewKeyboardTarget(box, handle, true)
+        RefreshHandleSelectionVisuals(box)
+    else
+        RefreshHandleDeselected(box, previous)
     end
-    RefreshHandleSelectionVisuals(box)
 end
 
 local ExactPreviewDelta = MSUF.MSUF2.PreviewHelpers.ExactPreviewDelta

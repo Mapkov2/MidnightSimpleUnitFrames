@@ -18,6 +18,13 @@ local BeginMenuHistory, CommitMenuHistory = ViewHandles.BeginMenuHistory, ViewHa
 local OpenPreviewHandleSettings = ViewHandles.OpenPreviewHandleSettings
 local RequestPreviewLayoutRefresh = ViewChrome.RequestPreviewLayoutRefresh
 local function PreviewArrowKeyDown(self, keyName)
+    -- Esc ends the zoom the editor chose for the selected part and is used up by it; otherwise it passes on as always.
+    local zoomed = keyName == "ESCAPE" and (self.handles and self or self._preview or Preview.active)
+    if zoomed and zoomed._msuf2PartZoom then
+        M2.EditorPreview.Fit(zoomed, true)
+        if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
+        return
+    end
     -- Tab steps through the placed handles. Overlapping elements in dense
     -- corners cannot all be reached by clicking, so keyboard traversal is the
     -- only way to select what sits underneath.
@@ -109,6 +116,7 @@ local function StartHandleDrag(self, button)
         self._suppressNextClick = true
         return
     end
+    if preview._msuf2OverlayData then M2.EditorPreview.Materialize(preview) end
     SelectPreviewHandle(self, true)
     if PreviewHelpers.ShowPreviewMoveCue then PreviewHelpers.ShowPreviewMoveCue(preview, self) end
     local x, y = ReadHandleOffsets(self)

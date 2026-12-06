@@ -307,14 +307,8 @@ function Stage.FinalizeLayersAndHandles(st)
     available.trinket = st.trinketAvailable == true
     available.texLayer = conf.texLayerEnabled == true or conf.texLayer2Enabled == true or conf.texLayer3Enabled == true
     available.bounds = true
-    for i = 1, #(box.layerButtons or {}) do
-        local button = box.layerButtons[i]
-        if button.key == "classPower" and button.SetShown then button:SetShown(key == "player") end
-        if button.key == "trinket" and button.SetShown then button:SetShown(key == "arena") end
-        if button.refresh then button:refresh() end
-    end
+    if box.sidebar:IsShown() then box:PaintLayerRail() else box._msuf2LayerRailStale = true end
     PreviewHelpers.RefreshSampleEffectHint(box)
-    if box.LayoutLayerRail then box:LayoutLayerRail((box.GetWidth and box:GetWidth() or 0) - 24) end
     local nameHandleW = mock.nameText:GetStringWidth() + 10
     if mock.totInlineSep and mock.totInlineSep:IsShown() then
         nameHandleW = nameHandleW + mock.totInlineSep:GetStringWidth() + mock.totInlineText:GetStringWidth() + st.S(8)

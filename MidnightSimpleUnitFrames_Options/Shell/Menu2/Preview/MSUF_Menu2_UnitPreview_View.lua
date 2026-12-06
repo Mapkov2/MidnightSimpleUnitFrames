@@ -296,6 +296,21 @@ function BoxBuild.LayerRail(box, s)
     box.LayoutLayerRail = function(self, railWidth)
         return PreviewHelpers.LayoutLayerRail(self, self.sidebar, self.layerButtons, railWidth)
     end
+    -- Every render repaints the chips while the rail is open. A closed rail (the editors' Preview Layers popover) skips
+    -- them, about 12k VM instructions a render, and repaints once when it opens.
+    box.PaintLayerRail = function(self)
+        self._msuf2LayerRailStale = nil
+        for i = 1, #self.layerButtons do
+            local button = self.layerButtons[i]
+            if button.key == "classPower" and button.SetShown then button:SetShown(self.key == "player") end
+            if button.key == "trinket" and button.SetShown then button:SetShown(self.key == "arena") end
+            if button.refresh then button:refresh() end
+        end
+        self:LayoutLayerRail((self:GetWidth() or 0) - 24)
+    end
+    sidebar:SetScript("OnShow", function()
+        if box._msuf2LayerRailStale then box:PaintLayerRail() end
+    end)
 end
 local function StatusSizeSpec(box, handle)
     if not handle or not box.statusHandles or box.statusHandles[handle._key] ~= handle then return end
@@ -335,6 +350,8 @@ function BoxBuild.Selection(box, s)
                     M2.UnitPage.RefreshStatusRuntime(unit, spec)
                 end, unit .. "." .. spec.size)
             end,
+            ReadSample = function(_, handle) return Preview.StatusSampleText(handle._key) end,
+            CycleSample = function(_, handle) return Preview.CycleStatusSample(handle._key) end,
             ReadOffsets = Preview.ReadSelectionCoordinates,
             WriteOffsets = Preview.WriteSelectionCoordinates,
             ResetOffsets = Preview.ResetSelectionOffsets,

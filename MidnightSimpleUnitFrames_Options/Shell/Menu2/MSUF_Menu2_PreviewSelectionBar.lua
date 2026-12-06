@@ -347,6 +347,17 @@ function SB.Refresh(box)
         if step:IsShown() ~= shown then step:SetShown(shown) bar:LayoutFields() end
         if shown then ShowValue(step, size, sizeEnabled, editing) end
     end
+    local text = size and Call(box, "ReadSample", box, sizeHandle)
+    local sample = bar.sampleButton
+    if text and sample == false then sample = SB.CreateSampleButton(box, bar) bar.sampleButton = sample end
+    if sample then
+        if (text ~= nil) ~= sample:IsShown() then sample:SetShown(text ~= nil) bar:LayoutFields() end
+        if text and text ~= sample.shownText then
+            sample.shownText = text
+            sample:SetText(string.format(Tr(box, "Sample: %s"), text))
+        end
+        if text then sample:SetEnabled(not ConfigLocked()) end
+    end
     RefreshQuick(box, bar.quick, handle)
     bar:MSUF2SetSelected(movable)
     if movable and handle ~= bar._msuf2AttentionHandle then bar:MSUF2PulseAxes() end
@@ -672,6 +683,24 @@ local function CreateSnapToggle(box, bar, helpers)
     return toggle
 end
 
+-- Steps a status icon's sample variant (faction, marker) in the preview; nothing is saved.
+function SB.CreateSampleButton(box, bar)
+    local button = QuickButton(box, bar, "", 124)
+    button:Hide()
+    button:SetScript("OnClick", function()
+        local handle = SizeHandle(box)
+        if handle then
+            Call(box, "CycleSample", box, handle)
+            SB.Refresh(box)
+        end
+    end)
+    if M.AddTooltip then
+        M.AddTooltip(button, "Sample icon", "Steps the preview through this icon's variants. Only the preview changes; no setting is saved.",
+            { hook = true })
+    end
+    return button
+end
+
 -- "Open settings" is the Suite's: its previews read bar.openButton (DropOpenSettings hides it where a click already selects the part)
 -- and show it when they pass an OpenSettings dep. The editors pass OpenSettings = false: no button, and Reset keeps the corner.
 local function OpenButton(box, bar, btn)
@@ -722,10 +751,13 @@ function SB.Create(box, deps)
         size:SetWidth(90 + titleWidth)
         size:Hide()
     end
+    bar.sampleButton = false -- built on the first status icon that has variants, so a cold open does not pay for it
     function bar:LayoutFields()
         local width = self:GetWidth()
         local sizeShown = self.axisSize and self.axisSize:IsShown()
+        local sampleShown = sizeShown and self.sampleButton and self.sampleButton:IsShown()
         local sizeWidth = sizeShown and self.axisSize:GetWidth() + 8 or 0
+        if sampleShown then sizeWidth = sizeWidth + self.sampleButton:GetWidth() + 8 end
         local wrap = self.editorNarrow or width < 580 + sizeWidth
         local wrapSize = sizeShown and wrap and width < 250 + sizeWidth
         local rows = (wrap and 1 or 0) + (wrapSize and 1 or 0)
@@ -738,6 +770,10 @@ function SB.Create(box, deps)
             self.axisSize:ClearAllPoints()
             if wrapSize then self.axisSize:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -52)
             else self.axisSize:SetPoint("LEFT", self.axisY, "RIGHT", 8, 0) end
+        end
+        if sampleShown then
+            self.sampleButton:ClearAllPoints()
+            self.sampleButton:SetPoint("LEFT", self.axisSize, "RIGHT", 8, 0)
         end
     end
     if bar.editSize then

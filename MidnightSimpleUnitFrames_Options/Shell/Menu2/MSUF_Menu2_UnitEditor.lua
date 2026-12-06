@@ -192,6 +192,22 @@ local function BuildUnit(parent, ui)
     return box
 end
 
+-- An aura part is the one place the preview draws each lane's samples up to its max: the icons cost every render.
+local function AuraSamples(ui, key)
+    if key == nil then return end
+    local memo = ui.auraSampleMemo
+    if not memo or memo.scope ~= ui.scope then
+        memo = { scope = ui.scope }
+        ui.auraSampleMemo = memo
+    end
+    local samples = memo[key]
+    if samples == nil then
+        samples = M.AuraLists.Supports(ui.scope, key)
+        memo[key] = samples
+    end
+    return samples or nil
+end
+
 local function ShowPreview(ui)
     local container = ui.previewHost
     if not container then return end
@@ -209,6 +225,10 @@ local function ShowPreview(ui)
         box._msufPanel._msufLastApplyKey = ui.scope
         box._msuf2EditorOffsets = nil
     end
+    M.EditorPreview.Release(box)
+    -- The part select that comes with a new scope or an opened editor draws no zoom: the view starts at Fit.
+    box._msuf2NoZoom = true
+    box._msuf2AuraSamples = AuraSamples(ui, ui.inspectedKey)
     M.EditorPreview.Attach(box, ui.scope, ui.previewSelected)
     box:Show()
     -- A box that never rendered renders now: the part select that follows needs its handles (BuildUnit's zoom refresh used to do this).
@@ -387,14 +407,26 @@ function adapter.Select(ui, part)
     end
     if ui.scope ~= "all frames" and ui.unitBox and ui.unitBox:IsVisible() then
         local box, setting = ui.unitBox, ui.inspectedSetting
+        local auras = AuraSamples(ui, part.key)
+        if box._msuf2AuraSamples ~= auras then
+            box._msuf2AuraSamples = auras
+            box:RequestRefresh("MSUF2_UNIT_EDITOR")
+        end
         box._msuf2SelectionBar.inspectedStatus = nil
         M.PreviewSelectionBar.SetFrameSize(box, part.key == "Whole frame" and M.UnitFrameSize or nil)
         local status = part.status or setting and setting.status
         local handle = status and box.statusHandles[MSUF.UFPreview.Model.NormalizeStatusPreviewId(status)]
-        if handle and M.PreviewSelectionBar.InspectStatus(box, handle) then return end
+        if handle and M.PreviewSelectionBar.InspectStatus(box, handle) then
+            M.EditorPreview.Focus(box, handle)
+            box._msuf2NoZoom = nil
+            return
+        end
         -- SelectPart answers nil in combat as well, so a part without a route clears the selection only out of combat.
-        local cleared = not M.EditorPreview.SelectPart(ui.scope, part.key, setting) and box._selectedHandle
+        local selected = M.EditorPreview.SelectPart(ui.scope, part.key, setting)
+        if not selected and not M.EditorPreview.FocusBar(box, part.key) and part.key == "Whole frame" then M.EditorPreview.Fit(box) end
+        local cleared = not selected and box._selectedHandle
             and not M.IsConfigCombatLocked() and M.PreviewSelectionBar.SelectHandle(box, nil)
+        box._msuf2NoZoom = nil
         M.ResourceExtrasPreview.PartChanged(ui, part)
         -- Clearing the selection already refreshed the bar.
         if not cleared then M.PreviewSelectionBar.Refresh(box) end

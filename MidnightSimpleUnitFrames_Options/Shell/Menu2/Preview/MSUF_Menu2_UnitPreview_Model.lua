@@ -259,6 +259,11 @@ local function LiveRaidSubgroup()
     end
     return nil
 end
+--- The pvp badge the status sample shows until the player picks another: their own faction, Alliance when it is unknown.
+function Preview.PlayerPvpSample()
+    local faction = UnitFactionGroup and UnitFactionGroup("player")
+    return IsSecretValue(faction) ~= true and faction == "Horde" and "Horde" or "Alliance"
+end
 Preview.LiveUnitData = LiveUnitData
 Preview.LiveRaidSubgroup = LiveRaidSubgroup
 local ProfileSystemNeedsInit = M.ProfileSystemNeedsInit

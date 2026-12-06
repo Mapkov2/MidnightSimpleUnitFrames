@@ -92,13 +92,23 @@ end
 function H.RefreshSelectedLayerButtons(owner, selectedHandle, buttonsField)
     if not owner then return end
     local selectedKey = selectedHandle and selectedHandle._previewLayerKey or nil
-    if owner._msuf2SelectedPreviewLayerKey == selectedKey then return end
+    local previousKey = owner._msuf2SelectedPreviewLayerKey
+    if previousKey == selectedKey then return end
     owner._msuf2SelectedPreviewLayerKey = selectedKey
+    -- A chip only reads "selected" for its own key: just the one that lost the selection and the one that gained it change.
     local buttons = owner[buttonsField or "layerButtons"] or {}
+    -- A closed rail repaints every chip when it opens (the unit preview's PaintLayerRail).
+    local rail = owner.PaintLayerRail and buttons[1] and buttons[1]:GetParent()
+    if rail and not rail:IsShown() then
+        owner._msuf2LayerRailStale = true
+        return
+    end
     for i = 1, #buttons do
         local button = buttons[i]
-        if button and button.Refresh then button:Refresh()
-        elseif button and button.refresh then button:refresh() end
+        if button and (button.key == previousKey or button.key == selectedKey) then
+            if button.Refresh then button:Refresh()
+            elseif button.refresh then button:refresh() end
+        end
     end
 end
 --- Chip rows measure themselves so a caller can flow them horizontally; the

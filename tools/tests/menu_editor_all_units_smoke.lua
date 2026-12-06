@@ -73,8 +73,8 @@ for _, tab in ipairs(ui.selector.values) do
             -- A part with no preview route clears the selection instead of keeping the last element.
             local left = assert(mw.core.UFPreviewSelection.FindHandle(ui.unitBox, "hpLeft"))
             local bar = ui.unitBox._msuf2SelectionBar
-            left:Show()
             for _, key in ipairs({ "Whole frame", "Anchor", "Opacity", "Visibility", "Health" }) do
+                left:Show() -- a part switch can zoom the preview back to Fit, and that re-render hides a handle shown by hand
                 assert(M.PreviewSelectionBar.SelectHandle(ui.unitBox, left) and ui.unitBox._selectedHandle == left)
                 assert(ui:SelectPart(key) ~= false)
                 assert(ui.unitBox._selectedHandle == nil, "the preview kept HP left text on " .. key)
@@ -83,6 +83,7 @@ for _, tab in ipairs(ui.selector.values) do
                 assert((bar.axisX.title:GetText() == "W") == (key == "Whole frame"), "W/H outside Whole frame: " .. key)
             end
             -- Combat refuses the selection change; SelectPart's nil there is not an answer about the route.
+            left:Show()
             assert(M.PreviewSelectionBar.SelectHandle(ui.unitBox, left))
             M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED")
             ui:SelectPart("Anchor")

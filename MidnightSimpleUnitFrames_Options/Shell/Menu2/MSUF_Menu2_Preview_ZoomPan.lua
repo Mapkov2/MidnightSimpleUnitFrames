@@ -237,6 +237,7 @@ local function InstallZoomState(ZoomPan, ctx)
         if x == nil or y == nil then return false, "invalid-pan" end
         local beforeX, beforeY = ZoomPan.GetPan(box)
         if beforeX == x and beforeY == y then return true, beforeX, beforeY, x, y end
+        if box._msuf2OverlayData then M.EditorPreview.Materialize(box) end
         if ZoomPan.ApplyPan(box, x, y) ~= true then
             assert(ZoomPan.ApplyPan(box, beforeX, beforeY) == true, "preview pan rollback failed")
             return false, "pan-readback-mismatch"
@@ -261,6 +262,8 @@ local function InstallZoomActions(ZoomPan, ctx)
         -- Any explicit Fit/1:1/step/lock action supersedes the one-shot default.
         box._msuf2ZoomLockDefaultPending = nil
         box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil
+        -- A zoom the editor chose for the selected part (EditorPreview) ends with any other zoom action.
+        box._msuf2PartZoom = nil
         if zoom == nil or zoom == "fit" then
             box._manualZoom = nil
             box._zoomPanX, box._zoomPanY = 0, 0
@@ -329,6 +332,7 @@ local function InstallZoomActions(ZoomPan, ctx)
     function ZoomPan.Start(surface, box, button, allowPlainLeft)
         if not (surface and box) then return false end
         if surface[PAN_PANNING] then return true end
+        if box._msuf2OverlayData then M.EditorPreview.Materialize(box) end
         local ctrlLeft = button == "LeftButton" and IsControlKeyDown and IsControlKeyDown()
         local backgroundLeft = allowPlainLeft == true and button == "LeftButton"
         if not (backgroundLeft or ctrlLeft or button == "RightButton" or button == "MiddleButton") then return false end
