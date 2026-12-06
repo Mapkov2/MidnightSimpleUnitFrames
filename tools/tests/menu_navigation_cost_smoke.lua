@@ -130,8 +130,8 @@ mw.win=M.frame; MW.FireVisibilityScripts(mw.win)
 if M.minimizedBar then MW.FireVisibilityScripts(M.minimizedBar) end
 local pages={'opt_colors','opt_bars','opt_misc','uf_player','gf_layout','gf_auras','classpower',
     'opt_fonts','opt_castbar','gf_bars','gf_indicators','auras3_styling'}
--- R3 D5: the sidebar's Colors and Global Font open the matching All frames parts of the editor.
-local editorDestinations = { opt_colors = "uf_editor", opt_fonts = "uf_editor", opt_bars = "uf_editor", opt_castbar = "uf_editor", auras3_styling = "uf_editor", uf_player = "uf_editor", classpower = "uf_editor",
+-- Colors and Fonts are public pages again (owner D5 reversal), so they open themselves.
+local editorDestinations = { opt_bars = "uf_editor", opt_castbar = "uf_editor", auras3_styling = "uf_editor", uf_player = "uf_editor", classpower = "uf_editor",
     gf_layout = "gf_editor", gf_auras = "gf_editor", gf_bars = "gf_editor", gf_indicators = "gf_editor" }
 local function Click(key)
     M.navLastPageForPrimary[key]=key

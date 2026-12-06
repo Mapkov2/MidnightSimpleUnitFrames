@@ -14,20 +14,20 @@ local function Find(key)
         if action and action.settingKey == key then return frame end
     end
 end
-local entry = assert(M.cache.uf_player)
-M.Widgets.EnsureSectionContent(assert(entry.sections.castbar))
-Settle()
-assert(Find("general.castbarPlayerShowTargetName"), "player cast-target control missing")
+-- The target-name switch is the Cast target text part's presence, toggled in CheckEditorDetails below; the rank row is
+-- only offered on clients that have spell ranks.
+local rankUI = assert(M.EditorPilot.Open("player", "Castbar text"))
+rankUI.body:SetSize(1250, 540)
+rankUI:Layout()
+local rankRow
+for _, row in ipairs(rankUI.partByKey["Castbar text"].settings) do
+    if row.savedKey == "general.castbarPlayerShowSpellRank" then rankRow = row end
+end
 local ranked = flavor == "Forever" or flavor == "TBC" or flavor == "Vanilla"
-assert((Find("general.castbarPlayerShowSpellRank") ~= nil) == ranked, "spell-rank control has wrong client visibility")
-MW.FireScript(Find("general.castbarPlayerShowTargetName"), "OnClick", "LeftButton")
-Settle()
-assert(env.MSUF_DB.general.castbarPlayerShowTargetName == true, "Player target toggle did not save the real setting")
-MW.FireScript(Find("general.castbarPlayerShowTargetName"), "OnClick", "LeftButton")
-Settle()
-assert(env.MSUF_DB.general.castbarPlayerShowTargetName == false, "Player target toggle did not disable")
+assert((rankRow ~= nil) == ranked, "spell-rank control has wrong client visibility")
 if ranked then
-    MW.FireScript(Find("general.castbarPlayerShowSpellRank"), "OnClick", "LeftButton")
+    assert(rankUI:Reveal("player", "Castbar text", rankRow))
+    MW.FireScript(assert(rankUI.unitEditorWidgets[rankRow.key]), "OnClick", "LeftButton")
     Settle()
     assert(env.MSUF_DB.general.castbarPlayerShowSpellRank == true, "Player rank toggle did not save the real setting")
 end

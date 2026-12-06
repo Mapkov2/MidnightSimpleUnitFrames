@@ -55,22 +55,36 @@ for _, suffix in ipairs({ "castbar.text.color.reset", "status.text.color.reset",
     local row=assert(Find(nil, suffix), "cold action missing: "..suffix)
     assert(Ranked(row), "cold action query rank: "..suffix)
 end
-assert(not M.cache.classpower, "cold discovery built the preview")
+assert(not M.cache.uf_editor, "cold discovery built the editor")
+-- A cold, unsized editor answers "layout", so the exact routes below need a laid-out body.
+local ui = assert(M.EditorPilot.Open("player"))
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+-- Colors stays a public page with catalog controls; every other target is an editor row or action.
+local function Visible(controlId)
+    local record = M.RuntimeControlCatalog.Get(controlId)
+    if record then return record.widget and record.widget:IsVisible() end
+    local setting = ui.inspectedSetting
+    local widget = setting and setting.control == controlId and ui.unitEditorWidgets[setting.key]
+    if widget then return widget:IsVisible() end
+    for _, button in ipairs(ui.actionButtons or {}) do
+        if button.action and button.action.control == controlId then return button:IsVisible() end
+    end
+end
 for _, key in ipairs(keys) do
     local row = assert(Find(key))
     local selected = api.OpenSearchTarget(row.key, row.label, row.label, nil, row.route, row.exactTarget)
     Ready()
     assert(selected, "page did not open: " .. key)
-    local record = assert(M.RuntimeControlCatalog.Get(row.exactTarget.controlId))
-    assert(record.widget and record.widget:IsVisible(), "real preview control stayed hidden: " .. key)
+    assert(Visible(row.exactTarget.controlId), "real preview control stayed hidden: " .. key)
 end
 for _, suffix in ipairs({ "castbar.text.color.reset", "status.text.color.reset", "spell.custom.add" }) do
     local row = assert(Find(nil, suffix))
     local selected, anchored, exact = api.OpenSearchTarget(row.key, row.label, row.label, nil, row.route, row.exactTarget)
     Ready()
     assert(selected and anchored and exact, "action route failed: " .. suffix)
-    local record = assert(M.RuntimeControlCatalog.Get(row.exactTarget.controlId))
-    assert(record.widget and record.widget:IsVisible(), "action target hidden: " .. suffix)
+    assert(Visible(row.exactTarget.controlId), "action target hidden: " .. suffix)
 end
 assert(general.classPowerPreviewGuidesEnabled == false and general.classPowerPreviewAnimate == false, "navigation changed preview preferences")
 print("search_open_gaps_smoke " .. flavor .. " " .. locale .. ": cold controls and navigation passed")

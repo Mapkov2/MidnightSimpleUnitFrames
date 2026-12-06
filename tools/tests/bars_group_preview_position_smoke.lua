@@ -41,7 +41,7 @@ local function Run(preserveRaidGroups)
     end
     local function Same(kind, sample, edit)
         for i, field in ipairs({ "X", "Y", "width", "height" }) do
-            assert(sample[i] == edit[i], ("%s %s differs: Bars=%g Edit Mode=%g"):format(kind, field, sample[i], edit[i]))
+            assert(sample[i] == edit[i], ("%s %s differs: sample=%g Edit Mode=%g"):format(kind, field, sample[i], edit[i]))
         end
     end
 
@@ -50,6 +50,22 @@ local function Run(preserveRaidGroups)
         h:Event("GROUP_ROSTER_UPDATE")
         gf.UpdateGroupVisibility()
         h:RunDeferred()
+    end
+
+    -- No menu page opens on-screen group samples any more (the Bars page set this flag); the core preview API still
+    -- draws them when the flag is set, and its first frame must agree with Edit Mode and the live header.
+    local sampleOptions = { singleSample = true }
+    local function ShowSamples()
+        core.PublicGlobals.MSUF2_GFPagePreviewActive = true
+        assert(gf.ShowPreview("party", nil, sampleOptions) ~= false and gf.ShowPreview("raid", nil, sampleOptions) ~= false)
+        Settle()
+    end
+    local function HideSamples()
+        core.PublicGlobals.MSUF2_GFPagePreviewActive = nil
+        gf.HidePreview("party")
+        gf.HidePreview("raid")
+        gf.UpdateGroupVisibility()
+        Settle()
     end
 
     local function CheckLive(kind, sample)
@@ -62,18 +78,12 @@ local function Run(preserveRaidGroups)
         local first = assert(header:GetAttribute("child1"), kind .. " runtime frame missing")
         assert(header:IsShown() and first:IsShown(), kind .. " runtime frame hidden")
         Same(kind .. " runtime", sample, { first:GetRect() })
-        assert(mw:OpenNativePage("opt_bars"))
-        Settle()
-        assert(header:IsShown() and first:IsShown() and not gf._previewActive[kind], kind .. " Bars covered the live group")
-        Same(kind .. " runtime in Bars", sample, { first:GetRect() })
-        assert(M.Open("home"))
-        Settle()
+        assert(not gf._previewActive[kind], kind .. " preview covered the live group")
         SetRoster(nil, { "player" })
     end
 
     local function Check(label, verifyAdaptivePosition)
-        assert(mw:OpenNativePage("opt_bars"))
-        Settle()
+        ShowSamples()
         assert(#gf._previewFrames.party == 1 and #gf._previewFrames.raid == 1, label .. " built more than one sample")
         local partySample, raidSample = First("party"), First("raid")
         assert(gf.RefreshPreviewLayout("party") and gf.RefreshPreviewLayout("raid"))
@@ -82,7 +92,7 @@ local function Run(preserveRaidGroups)
         Same("party refresh", First("party"), partySample)
         Same("raid refresh", First("raid"), raidSample)
         if verifyAdaptivePosition then
-            assert(party.screenPositionHeight == 800 and party.offsetX == -144.6, "Bars rewrote the screen reference")
+            assert(party.screenPositionHeight == 800 and party.offsetX == -144.6, "the sample rewrote the screen reference")
         end
 
         assert(state.Enter("gf_party"))
@@ -100,8 +110,7 @@ local function Run(preserveRaidGroups)
         end
         state.Exit("test")
         assert(not state.IsActive(), "Edit Mode did not exit")
-        assert(M.Open("home"))
-        Settle()
+        HideSamples()
         return partySample, raidSample
     end
 
@@ -117,33 +126,8 @@ local function Run(preserveRaidGroups)
     party.offsetX, party.offsetY = -144.6, -120.5
     local adaptiveSample = Check("relative-height profile", true)
     CheckLive("party", adaptiveSample)
-
-    local function CheckLiveBars(kind)
-        local header = assert(gf.headers[kind], kind .. " runtime header missing")
-        assert(header:IsShown(), kind .. " runtime header hidden before Bars")
-        assert(mw:OpenNativePage("opt_bars"))
-        Settle()
-        assert(header:IsShown() and not gf._previewActive[kind], kind .. " Bars replaced a visible runtime header")
-        assert(M.Open("home"))
-        Settle()
-    end
-
-    raid.showSolo = true
-    SetRoster(nil, { "player" })
-    CheckLiveBars("raid")
-    raid.showSolo = false
-    party.showPartyInRaid = true
-    SetRoster(30)
-    CheckLiveBars("party")
-    if core.Client.SupportsGroupKind("mythicraid") then
-        gf.GetConf("mythicraid").enabled = true
-        env.GetRaidDifficultyID = function() return 16 end
-        SetRoster(20)
-        assert(gf.headers.raid and gf.headers.raid._msufGFKind == "mythicraid", "Mythic layout did not start")
-        CheckLiveBars("raid")
-    end
 end
 
 Run(true)
 Run(false)
-print("PASS Bars sample, Edit Mode and runtime first-frame position on " .. flavor)
+print("PASS group sample, Edit Mode and runtime first-frame position on " .. flavor)

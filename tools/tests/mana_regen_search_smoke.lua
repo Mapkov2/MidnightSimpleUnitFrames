@@ -54,16 +54,23 @@ for pass = 1, 2 do
         Check((found ~= nil) == supported, flavor .. ": query support mismatch " .. target[1])
         if found then
             Check(rank == 1, "mana toggle must rank first: " .. target[1] .. " at " .. rank)
-            if pass == 1 then Check(not M.cache.classpower, "cold search built the resource page") end
+            if pass == 1 then Check(not M.cache.uf_editor, "cold search built the editor") end
         end
     end
     if supported then
+        -- A cold, unsized editor answers "layout": the exact route needs a laid-out body to reveal the row.
+        local ui = assert(M.EditorPilot.Open("player"))
+        ui.body:SetSize(1250, 540)
+        ui:Layout()
+        Ready()
         local row = api.SearchPages("mana per five seconds")[1]
         local opened, anchor, exact = api.OpenSearchTarget(row.key, "mana per five seconds", row.label, nil, row.route, row.exactTarget)
         Ready()
         Check(opened and anchor and exact, "five-second rule exact navigation failed")
-        local record, widget = M.RuntimeControlCatalog.ResolveExactTarget(row.key, row.exactTarget)
-        Check(record and widget and record.settingKey == "bars.manaRegenPause", "search opened the wrong mana toggle")
+        local setting = ui.inspectedSetting
+        local widget = setting and ui.unitEditorWidgets[setting.key]
+        Check(setting and setting.savedKey == "bars.manaRegenPause" and widget and widget:IsVisible(),
+            "search opened the wrong mana toggle")
     end
 end
 print("mana_regen_search_smoke " .. flavor .. " " .. locale .. ": " .. checked .. " checks passed")

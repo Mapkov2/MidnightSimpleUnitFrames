@@ -278,7 +278,11 @@ assert(api.OpenSearchTarget(raid.key, raid.label, cases[13][1], nil, raid.route,
 Ready()
 assert(M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI.scope == "raid", "raid query opened another group scope")
 assert(rawget(party, scopeField) == oldParty and rawget(raidDB, scopeField) == oldRaid, "search changed healer settings")
-assert(M.GroupEditor.Open("party"))
+local groupUI = assert(M.GroupEditor.Open("party"))
+-- Without a laid-out body a warm reveal finds its row hidden, which no cold window can tell apart from a miss.
+groupUI.body:SetSize(1250, 540)
+groupUI.inspectorPanel:SetSize(380, 470)
+groupUI:Layout()
 local generic = assert(Ranked({ "healer mana", nil, ".field.healermanaenabled" }))
 assert(api.OpenSearchTarget(generic.key, generic.label, "healer mana", nil, generic.route, generic.exactTarget))
 Ready()

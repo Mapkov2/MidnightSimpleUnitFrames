@@ -41,7 +41,6 @@ local function Adler(source)
     return b * 65536 + a
 end
 local hot = {
-    { "Pages/MSUF_Menu2_Group_Order.lua", "DrawGrowthMiniPreview", 3587444972 },
     -- Source bodies stay byte-for-byte identical; moving them adds no calls,
     -- closures or tables to their event/animation callbacks.
     { "MSUF_Menu2_Window.lua", "AnimateWindowLayout", 31766041 },
@@ -75,9 +74,10 @@ end
 -- 2026-11-24: one earlier row per family plus 30 for 3D portrait background color, opacity and rotation; all identities retained.
 -- 7.0.52 Beta 3 adds the group target highlight thickness and layer controls.
 -- The editor exposes three further native texture directions on each of the nine unit pages.
+-- 8.0 D2: the pins had lagged that growth (5012 / 4342); re-pinned to the current index, the search rebuild pins it again.
 local indexes = {
-    { "", 5012, 2111140231 },
-    { "_Classic", 4342, 208293224 },
+    { "", 5040, 3459434916 },
+    { "_Classic", 4368, 1586203155 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },

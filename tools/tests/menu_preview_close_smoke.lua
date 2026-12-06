@@ -1,5 +1,5 @@
 -- Closing a page releases only its previews; an unchanged idle owner must not
--- rebuild the live Boss/Arena families. Castbar-page cleanup still runs.
+-- rebuild the live Boss/Arena families; the editor's dropdown bar samples fit their lanes.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
@@ -68,30 +68,6 @@ if core.Client.SupportsUnit("boss") and core.Client.SupportsUnit("arena") then
     assert(not preview.State.bossPage and not preview.State.arenaPage, "queued family reappeared on All frames")
     Close()
 end
--- A borrowed castbar preview has to stop even though the window is now hidden.
-local apply = core.PublicGlobals.MSUF_ApplyCastbarPagePreviewState
-local lastUnit, castCalls
-core.ExportPublic("MSUF_ApplyCastbarPagePreviewState", function(unit)
-    lastUnit, castCalls = unit, (castCalls or 0) + 1
-    return unit
-end)
-assert(mw:OpenNativePage("opt_castbar")); Settle()
-assert(lastUnit == "player", "castbar page did not acquire its preview")
-castCalls = 0
-Close()
-assert(castCalls == 1 and lastUnit == nil, "closing leaked/repeated the castbar preview")
-assert(mw:OpenNativePage("opt_castbar")); Settle()
-mw.world:EnterCombat(); Settle()
-assert(not mw.win:IsShown() and lastUnit == nil, "combat close leaked the castbar preview")
-mw.world:LeaveCombat(); Settle()
-assert(lastUnit == nil, "castbar preview reactivated after combat")
-core.ExportPublic("MSUF_ApplyCastbarPagePreviewState", apply)
-local function Descends(frame, parent)
-    while frame do
-        if frame == parent then return true end
-        frame = frame:GetParent()
-    end
-end
 -- Like the client, Show() on a hidden frame under a visible parent runs its OnShow:
 -- a dropdown field paints once, and its bar sample builds from the lane's OnShow.
 local Methods = mw.world.widgets.Methods
@@ -101,16 +77,21 @@ function Methods.Show(self, ...)
     methodShow(self, ...)
     if not wasShown and self:IsVisible() then MW.FireScript(self, "OnShow") end
 end
-assert(mw:OpenNativePage("opt_bars"))
+local ui = assert(M.EditorPilot.Open("all frames", "Absorb and heal prediction"))
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
 Settle()
-Methods.Show = methodShow
 local choices = {}
-for _, frame in ipairs(mw.world.widgets.frames) do
-    if frame._msuf2BarPreview and frame.RefreshPreview and Descends(frame, mw.win) then
-        choices[#choices + 1] = frame
+for _, setting in ipairs(ui.partByKey["Absorb and heal prediction"].settings) do
+    if setting.kind == "dropdown" and ui:Reveal("all frames", "Absorb and heal prediction", setting) then
+        local widget = ui.unitEditorWidgets[setting.key]
+        if widget and widget._msuf2BarPreview then choices[#choices + 1] = widget end
     end
 end
-assert(#choices > 0, "Bars did not create an absorb anchor sample")
+Settle()
+Methods.Show = methodShow
+assert(#choices > 0, "the editor did not create an absorb anchor sample")
 for _, choice in ipairs(choices) do
     local lane = choice._msuf2BarPreview[1]
     local sample = assert(lane.surface.scene, "absorb anchor scene missing"):Frame()
@@ -134,26 +115,5 @@ for _, choice in ipairs(choices) do
     lane.host:Hide()
     lane.host:Show()
     assert(paints == 1 and scene:Frame() == sample, "reopen must paint once and reuse its bar")
-end
-local shapes = {}
-for _, frame in ipairs(mw.world.widgets.frames) do
-    if frame._msuf2RoundedPreviewSample and Descends(frame, mw.win) then
-        shapes[#shapes + 1] = frame._msuf2RoundedPreviewSample
-    end
-end
-assert(#shapes == 2, "rounded and slanted previews were not built")
-local db = M.EnsureDB()
-db.player.powerBarDetached = true
-db.player.embedPowerBarIntoHealth = false
-for _, surface in ipairs(shapes) do
-    local sample = assert(surface:Refresh(), "unit shape sample missing")
-    assert(sample.MSUFSpec.power.embed and not sample.MSUFSpec.power.detached, "detached power escaped the shape sample")
-    assert(not sample._msufGFFrameAuraPreviewHosts, "shape sample built aura hosts")
-end
-db.general.hpPowerTextSelectedKey = "gf_party"
-for _, surface in ipairs(shapes) do
-    local sample = assert(surface:Refresh(), "party shape sample missing")
-    assert(sample._msufGFKind == "party" and sample.MSUFSpec.power.embed, "shape did not fit the selected party scope")
-    assert(not sample._msufGFFrameAuraPreviewHosts, "party shape sample built aura hosts")
 end
 print("menu_preview_close_smoke: ok " .. flavor)

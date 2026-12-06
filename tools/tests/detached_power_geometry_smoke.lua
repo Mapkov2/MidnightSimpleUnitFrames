@@ -38,14 +38,21 @@ local function Control(page, key, id, section, prepare)
     local selectedPage, found, exact = M.Search._RoutingAPI.OpenSearchTarget(page, "unrelated", "", nil, nil, target)
     Check(selectedPage and found and exact, "exact route missing for " .. key)
     mw:RunTimers()
-    for _, widget in ipairs(mw.world.widgets.frames) do
-        local command = widget._msuf2CommandAction
-        if command and command.controlId == id then return widget end
+    local ui = M.cache.uf_editor.editorUI
+    for _, row in ipairs(ui.partByKey.Power.settings) do
+        local widget = row.control == id and ui.unitEditorWidgets[row.key]
+        if widget then return widget end
     end
     error("control missing: " .. id)
 end
 local function RunControls()
     Configure(275, 6, false, false)
+    -- A cold, unsized editor answers "layout": the exact route needs a laid-out body to reveal the row.
+    local ui = assert(M.EditorPilot.Open("player", "Power"))
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout()
+    mw:RunTimers()
     for _, page in ipairs({ "uf_player", "classpower" }) do
         local prefix = page == "uf_player" and "menu2.uf_player.unit.power." or "menu2.classpower.advanced.detached.power.layout."
         local section = page == "uf_player" and "power_bar" or "classpower_detached_power"
@@ -86,7 +93,7 @@ local function RunRuntime()
         end
     end
 end
-local function RunUnitPreview()
+local function UnitPreview(anchored)
     local parent = env.CreateFrame("Frame", nil, env.UIParent); parent:SetSize(900, 400)
     local panel = env.CreateFrame("Frame", nil, env.UIParent)
     panel._msufGetCurrentKey = function() return "player" end
@@ -95,61 +102,30 @@ local function RunUnitPreview()
     for _, size in ipairs({ { 275, 6 }, { 20, 80 }, { 10, 200 }, { 10, 800 }, { 800, 2 } }) do
         for _, vertical in ipairs({ false, true }) do
             for _, reverse in ipairs({ false, true }) do
-                Configure(size[1], size[2], vertical, reverse)
+                Configure(size[1], size[2], vertical, reverse, anchored)
                 core.UFPreview.Refresh(box, "SETTINGS")
                 local bar = box.mock._body.targetPowerBar
                 local scale = bar:GetWidth() / size[1]
                 Check(math.abs(bar:GetHeight() / size[2] - scale) < .001, "unit preview aspect ratio clipped")
                 Check(math.abs(box._runtimeDetachedPowerW - size[1]) < .001, "unit preview width clipped")
-                local point = vertical and (reverse and "TOPLEFT" or "BOTTOMLEFT") or (reverse and "TOPRIGHT" or "TOPLEFT")
                 Check(bar._msufPowerOrientation == (vertical and "VERTICAL" or "HORIZONTAL"), "unit preview axis changed")
+                Check(bar._msufReverseFill == reverse, "unit preview reverse ignored")
                 Check(box._msufPreviewScene.detachedH == size[2], "unit preview fit clipped the detached height")
             end
         end
     end
+    return box
 end
-local function ClassPreview()
-    M.activeKey = "classpower"
-    M.GetClassPowerPreviewSpec = function() return M.ClassPowerPreviewSpecs.rogue_combo end
-    local parent = env.CreateFrame("Frame", nil, env.UIParent); parent:SetSize(800, 400)
-    local previous = M.Widgets.FixedPreviewSection
-    M.Widgets.FixedPreviewSection = function()
-        return env.CreateFrame("Frame", nil, parent), env.CreateFrame("Frame", nil, parent)
-    end
-    local pin, expand = M.Widgets.AttachPinnedPreview, M.Widgets.AttachFixedPreviewExpander
-    M.Widgets.AttachPinnedPreview, M.Widgets.AttachFixedPreviewExpander = nil, nil
-    local ctx = { key = "classpower", width = 800, entry = {}, wrapper = parent }
-    Check(M.ClassPowerStackPreview.Create(ctx, { width = 800 }), "Class Resource preview did not build")
-    M.Widgets.FixedPreviewSection, M.Widgets.AttachPinnedPreview, M.Widgets.AttachFixedPreviewExpander = previous, pin, expand
-    return ctx.entry.classPowerPreview
-end
+local function RunUnitPreview() UnitPreview(false) end
+-- The Class Resource anchor is a frame-preview state of the same detached bar; the page's own preview is gone.
 local function RunClassPreview()
-    Configure(10, 200, true, false, true)
-    local box = ClassPreview()
-    for _, size in ipairs({ { 275, 6 }, { 20, 80 }, { 10, 200 }, { 10, 800 }, { 800, 2 } }) do
-        for _, vertical in ipairs({ false, true }) do
-            for _, reverse in ipairs({ false, true }) do
-                Configure(size[1], size[2], vertical, reverse, true)
-                box:Refresh()
-                local bar = box.detachedPower
-                Check(bar:IsShown() and bar:GetWidth() == size[1] and bar:GetHeight() == size[2], "linked preview geometry clipped")
-                local point = vertical and (reverse and "TOPLEFT" or "BOTTOMLEFT") or (reverse and "TOPRIGHT" or "TOPLEFT")
-                Check(bar._msufPowerOrientation == (vertical and "VERTICAL" or "HORIZONTAL"), "linked preview axis ignored")
-                Check(bar._msufReverseFill == reverse, "linked preview reverse ignored")
-                box._animationEnabled = true
-                box:RefreshAnimation()
-                Check(bar._msufPowerOrientation == (vertical and "VERTICAL" or "HORIZONTAL"), "linked animation lost axis")
-                Check(bar._msufReverseFill == reverse, "linked animation lost reverse")
-                box._animationEnabled = false
-            end
-        end
-    end
+    local box = UnitPreview(true)
     for _, shape in ipairs({ "ROUND", "CRYSTAL", "ORB" }) do
         local player = Configure(40, 60, true, true, true)
         player.detachedPowerBarShape, player.detachedPowerOrbSize = shape, 54
-        core.UF.Config.Refresh(); box:Refresh()
-        local bar = box.detachedPower
-        Check(shape ~= "ORB" or bar:GetWidth() == 54 and bar:GetHeight() == 54, "orb dimensions changed")
+        core.UF.Config.Refresh(); core.UFPreview.Refresh(box, "SETTINGS")
+        local bar = box.mock._body.targetPowerBar
+        Check(shape ~= "ORB" or math.abs(bar:GetWidth() - bar:GetHeight()) < .001, "orb dimensions changed")
         Check(bar._msufPowerOrientation == (shape == "ORB" and "VERTICAL" or "HORIZONTAL"), "shape axis changed")
     end
 end

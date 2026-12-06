@@ -55,10 +55,10 @@ local afterRegions = 0
 for _, f in ipairs(mw.world.widgets.frames) do afterRegions = afterRegions + #f.regions end
 assert(mw:Frames() == frames and afterRegions == regions, "font switching grew frames or regions")
 M.HideSlashMenuAndMinibar(mw.win)
--- R3 D5: the sidebar's Global Font opens the All frames editor, so the first reopen builds it; reopening again builds nothing.
+-- Fonts is a public page again (owner D5 reversal): the sidebar's Global Font reopens the retained page, which builds nothing.
 assert(M.Open("opt_fonts") ~= false)
 mw:RunTimers()
-assert(M.activeKey == "uf_editor", "Global Font did not open the All frames editor")
+assert(M.activeKey == "opt_fonts", "Global Font did not open the Fonts page")
 local editorFrames = mw:Frames()
 M.HideSlashMenuAndMinibar(mw.win)
 assert(M.Open("opt_fonts") ~= false)
