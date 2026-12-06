@@ -172,6 +172,7 @@ local function Parts(scope)
     return parts
 end
 
+local SyncAuraSamples
 local function BuildUnit(parent, ui)
     local panel = { _msufLastApplyKey = ui.scope, _msufAPI = {} }
     function panel._msufGetCurrentKey() return ui.scope end
@@ -187,7 +188,10 @@ local function BuildUnit(parent, ui)
     panel.unitPreviewBox = box
     function ui.previewSelected(tab, part, handle, source)
         if ui.scope ~= tab then return false end
-        return M.EditorPreview.InspectPart(ui, part, handle, source)
+        local selected = M.EditorPreview.InspectPart(ui, part, handle, source)
+        -- A click in the preview picks the part without adapter.Select (SelectPart(..., false)): the samples follow it here too.
+        if selected then SyncAuraSamples(ui, ui.partByKey[ui.inspectedKey]) end
+        return selected
     end
     return box
 end
@@ -208,7 +212,19 @@ local function AuraSamples(ui, key)
     return samples or nil
 end
 
-local function ShowPreview(ui)
+-- The preview draws the samples of the part that is inspected, whichever way it was picked: a list row, a jump or a preview click.
+function SyncAuraSamples(ui, part)
+    local box = ui.unitBox
+    if not (box and part and ui.scope ~= "all frames") then return end
+    local auras = AuraSamples(ui, part.key)
+    if box._msuf2AuraSamples ~= auras then
+        box._msuf2AuraSamples = auras
+        box:RequestRefresh("MSUF2_UNIT_EDITOR")
+    end
+end
+
+-- quiet: the part select that follows draws no zoom (a new scope). An opened editor selects nothing, so the first pick zooms.
+local function ShowPreview(ui, quiet)
     local container = ui.previewHost
     if not container then return end
     if ui.scope == "all frames" then
@@ -226,8 +242,8 @@ local function ShowPreview(ui)
         box._msuf2EditorOffsets = nil
     end
     M.EditorPreview.Release(box)
-    -- The part select that comes with a new scope or an opened editor draws no zoom: the view starts at Fit.
-    box._msuf2NoZoom = true
+    -- The part select that comes with a new scope draws no zoom: the view starts at Fit (adapter.Select ends the flag).
+    box._msuf2NoZoom = quiet
     box._msuf2AuraSamples = AuraSamples(ui, ui.inspectedKey)
     M.EditorPreview.Attach(box, ui.scope, ui.previewSelected)
     box:Show()
@@ -275,9 +291,8 @@ local groups = { ["Whole frame"] = "Whole frame", Health = "Bars", ["Frame shape
     ["Castbar icon"] = "Castbar", ["Castbar text"] = "Castbar", ["Cast target text"] = "Castbar", ["Castbar time"] = "Castbar" }
 local sharedGroups = { "Bars", "Castbars", "Auras", "Texts", "Portrait and icons", "Status" }
 for _, key in ipairs({ "Class resource", "Player power bar", "Extra health bar", "Alt mana bar", "Resource marks" }) do groups[key] = "Class resources" end
-function adapter.DefaultFolded(group)
-    return group == "Auras" or group == "Status icons" or group == "Texture layer"
-end
+-- Every group starts closed (owner 2026-12-06): the player opens what they need, and a picked part opens its own group.
+function adapter.DefaultFolded() return true end
 function adapter.GroupOrder(scope)
     return scope == "all frames" and sharedGroups or M.UnitEditorSections.Order
 end
@@ -380,7 +395,7 @@ function adapter.OnScope(_, ui)
     M.AuraLists.Hide(ui)
     if ui and ui.copyPopup then ui.copyPopup.Hide() end
     if ui and ui.previewHost and ui.previewHost:IsVisible() then
-        ShowPreview(ui)
+        ShowPreview(ui, true)
         if M.activeKey == "uf_editor" then M.RequestBossPagePreviewForKey(M.activeKey) end
     end
 end
@@ -398,7 +413,7 @@ function adapter.OnHide(ui)
         ui.unitBox:Hide()
     end
 end
-function adapter.Select(ui, part)
+local function PickPart(ui, part)
     M.EditorPilot.PartOpened(part)
     if M.AuraLists.Select(ui, part) then return end
     if ui.scope == "all frames" and ui.previewHost and ui.previewHost:IsVisible() then
@@ -407,30 +422,30 @@ function adapter.Select(ui, part)
     end
     if ui.scope ~= "all frames" and ui.unitBox and ui.unitBox:IsVisible() then
         local box, setting = ui.unitBox, ui.inspectedSetting
-        local auras = AuraSamples(ui, part.key)
-        if box._msuf2AuraSamples ~= auras then
-            box._msuf2AuraSamples = auras
-            box:RequestRefresh("MSUF2_UNIT_EDITOR")
-        end
+        SyncAuraSamples(ui, part)
         box._msuf2SelectionBar.inspectedStatus = nil
         M.PreviewSelectionBar.SetFrameSize(box, part.key == "Whole frame" and M.UnitFrameSize or nil)
         local status = part.status or setting and setting.status
         local handle = status and box.statusHandles[MSUF.UFPreview.Model.NormalizeStatusPreviewId(status)]
         if handle and M.PreviewSelectionBar.InspectStatus(box, handle) then
             M.EditorPreview.Focus(box, handle)
-            box._msuf2NoZoom = nil
             return
         end
+        -- The renders the pick asks for are queued before the zoom, so the zoom runs them first (EditorPreview.Focus).
+        M.ResourceExtrasPreview.PartChanged(ui, part)
         -- SelectPart answers nil in combat as well, so a part without a route clears the selection only out of combat.
         local selected = M.EditorPreview.SelectPart(ui.scope, part.key, setting)
         if not selected and not M.EditorPreview.FocusBar(box, part.key) and part.key == "Whole frame" then M.EditorPreview.Fit(box) end
         local cleared = not selected and box._selectedHandle
             and not M.IsConfigCombatLocked() and M.PreviewSelectionBar.SelectHandle(box, nil)
-        box._msuf2NoZoom = nil
-        M.ResourceExtrasPreview.PartChanged(ui, part)
         -- Clearing the selection already refreshed the bar.
         if not cleared then M.PreviewSelectionBar.Refresh(box) end
     end
+end
+function adapter.Select(ui, part)
+    PickPart(ui, part)
+    -- The select that came with a new scope ends here, whichever way PickPart left (an aura list, All frames, a status icon).
+    if ui.unitBox then ui.unitBox._msuf2NoZoom = nil end
 end
 local inspectorTools = {
     Opacity = { "health", "resource" },

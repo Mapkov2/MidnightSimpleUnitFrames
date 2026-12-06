@@ -26,7 +26,152 @@ mw:RunTimers()
 local ui = assert(M.cache.uf_editor.editorUI)
 -- R3 U3: the editor opens on Player > Health; All frames (with its sample) is one tab away.
 assert(M.activeKey == "uf_editor" and ui.scope == "player" and ui.inspectedKey == "Health", "first open is not Player > Health")
+-- Owner 2026-12-06: every parts-list group starts closed when the editor opens and on a scope switch; a group the player
+-- opens stays open while they stay on the scope, and a part picked another way opens just its own group.
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+ui.listScroll:SetHeight(310)
+ui:Layout()
+local function Groups()
+    local groups = {}
+    for _, hit in ipairs(ui.listEntries) do
+        if hit.heading then groups[#groups + 1] = hit end
+    end
+    return groups
+end
+local function AssertAllClosed(label)
+    local headed, groups = {}, Groups()
+    assert(#groups > 0, label .. ": no group in the list")
+    for _, group in ipairs(groups) do
+        assert(group.folded == true, label .. ": group " .. group.heading .. " starts open")
+        headed[group.heading] = true
+    end
+    for _, hit in ipairs(ui.listEntries) do
+        if not hit.heading then
+            assert(not headed[ui.mod.adapter.PartGroup(hit.part, ui.scope)], label .. ": " .. hit.part.key .. " is listed under a closed group")
+        end
+    end
+end
+local function OpenGroups()
+    local open = {}
+    for _, group in ipairs(Groups()) do
+        if not group.folded then open[#open + 1] = group.heading end
+    end
+    return table.concat(open, ",")
+end
+local function ClickGroup(name)
+    for _, header in ipairs(ui.listHeaders) do
+        if header:IsShown() and header.heading == name then
+            World.FireScript(header, "OnClick")
+            return true
+        end
+    end
+    error("no heading " .. name .. " in the " .. ui.scope .. " list")
+end
+AssertAllClosed("player first open")
+assert(OpenGroups() == "", "a group was open on the first open")
+-- The player opens a group: it stays open through repaints and part picks inside it, and nothing else opens.
+ClickGroup("Bars")
+assert(OpenGroups() == "Bars", "the clicked group did not open")
+ui:RefreshSelection()
+assert(ui:SelectPart("Power") ~= false)
+assert(OpenGroups() == "Bars", "a repaint or a pick inside the group changed the fold: " .. OpenGroups())
+-- A pick elsewhere (preview click, jump) opens just that part's group; the player's open group stays.
+local picked = assert(ui.partByKey["Class resource"] or ui.partByKey.Buffs, "no part in another group")
+assert(ui:SelectPart(picked.key) ~= false)
+assert(OpenGroups():find("Bars", 1, true) and OpenGroups():find(ui.mod.adapter.PartGroup(picked, ui.scope), 1, true)
+    and not OpenGroups():find("Castbar", 1, true), "a part pick opened more than its own group: " .. OpenGroups())
+-- A search still lists the hits inside closed groups, and clearing it returns to the folds.
+ClickGroup("Bars")
+assert(ui.partByKey.Health and not OpenGroups():find("Bars", 1, true))
+ui.search:SetText("health")
+World.FireScript(ui.search, "OnTextChanged")
+assert(#ui.matches > 0 and ui.matches[1].part.key ~= nil, "the search skipped the closed groups")
+ui.search:SetText("")
+World.FireScript(ui.search, "OnTextChanged")
+assert(not OpenGroups():find("Bars", 1, true), "clearing the search reopened a closed group")
+-- A scope switch and an editor open start closed again.
+ClickGroup("Bars")
+assert(ui:SetScope("target") and ui.scope == "target")
+AssertAllClosed("target scope switch")
+assert(ui:SetScope("player"))
+AssertAllClosed("player scope switch")
+ClickGroup("Bars")
+World.FireScript(ui.body, "OnHide")
+World.FireScript(ui.body, "OnShow")
+AssertAllClosed("editor reopen")
 assert(ui:SetScope("all frames") and ui.scope == "all frames" and ui.sharedSample)
+AssertAllClosed("all frames")
+ClickGroup("Bars")
+assert(ui:SetScope("player") and ui:SetScope("all frames"))
+AssertAllClosed("all frames again")
+-- Owner 2026-12-06: All frames has the same "Search this page" parts search as the unit scopes. The header with its All / On
+-- filter and the search box show above the list there, and the search narrows the shared parts and clears again.
+for _, scope in ipairs({ "player", "all frames" }) do
+    assert(ui:SetScope(scope))
+    for name, widget in pairs({ title = ui.partsTitle, search = ui.search, all = ui.allFilter, on = ui.onFilter }) do
+        assert(widget:IsShown(), scope .. ": the parts header lost its " .. name)
+    end
+    local _, _, _, _, listY = ui.listScroll:GetPoint(1)
+    assert(listY and listY <= -60, scope .. ": the list starts over the header at " .. tostring(listY))
+    local function Search(text)
+        ui.search:SetText(text)
+        World.FireScript(ui.search, "OnTextChanged", true)
+    end
+    local all = #ui.listEntries
+    Search("castbar")
+    assert(#ui.matches > 0, scope .. ": the search found nothing for a castbar")
+    Search("zzzz-no-such-part")
+    assert(#ui.matches == 0 and ui.empty:IsShown(), scope .. ": a search without a hit still listed parts")
+    Search("")
+    assert(#ui.listEntries == all and not ui.empty:IsShown(), scope .. ": clearing the search did not bring the parts back")
+end
+assert(ui.scope == "all frames")-- Owner 2026-12-06: "Status indicator test mode" and "Status options" drew over the "Parts" header. The list's two text
+-- measurers sat at the panel corner under nothing but alpha 0. Nothing the editor shows may be a stray: every shown text
+-- has a point, lives in the inspector, the list or the preview, and the list panel's own texts are its known labels.
+local function ShownUnder(region, ancestor)
+    local inside, frame = false, region
+    while frame do
+        if frame.shown == false then return false end
+        if frame == ancestor then inside = true end
+        frame = frame.parent
+    end
+    return inside
+end
+local function AssertNoStrayText(label)
+    local known = { [ui.partsTitle] = true, [ui.empty] = true, [ui.searchKeys] = true }
+    local width = ui.elementPanel:GetWidth()
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        for _, region in ipairs(frame.regions or {}) do
+            local text = region.objectType == "FontString" and region.text
+            if text and text ~= "" and ShownUnder(region, ui.body) then
+                local where = label .. ": " .. tostring(text)
+                assert(#region.points > 0 or region.allPoints, where .. " has no point")
+                if frame == ui.elementPanel and not known[region] then
+                    local point = region.points[1]
+                    assert(point and point.x <= -width, where .. " sits on the parts panel's corner (alpha " .. tostring(region.alpha) .. ")")
+                elseif frame ~= ui.elementPanel and (region.alpha or 1) > 0 then
+                    assert(ShownUnder(region, ui.inspector) or ShownUnder(region, ui.elementPanel) or ShownUnder(region, ui.previewColumn),
+                        where .. " is shown outside the inspector, the list and the preview")
+                end
+            end
+        end
+    end
+end
+for _, scope in ipairs({ "player", "all frames" }) do
+    assert(ui:SetScope(scope))
+    for _, part in ipairs(ui.parts) do
+        if not part.sidebarParent then
+            assert(ui:SelectPart(part.key) ~= false)
+            if part.key == "Status icons" or part.key == "Health" then AssertNoStrayText(scope .. " on " .. part.key) end
+        end
+    end
+    assert(ui:SelectPart("Status icons") ~= false)
+    assert(ui:SelectPart(ui.mod.spec.global) ~= false)
+    AssertNoStrayText(scope .. " after Status icons")
+end
+assert(ui.scope == "all frames")
 ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()

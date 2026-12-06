@@ -97,15 +97,17 @@ local function Matches(tab, part, handle)
 end
 
 -- The editors hide the zoom bar and show the frame at Fit, which can be too small to judge an effect on a bar. A part
--- picked from the list is shown at 100 % centred on its element. That view is a transform of what is already drawn,
--- because the zoom call renders the whole frame again (about 450k VM instructions): the frame, castbar, class power and the
--- shown handles are scaled around the canvas centre and moved. The zoom state (_manualZoom, pan) is set too, so the next
+-- picked from the list is shown zoomed in, centred on its element: the element's larger side fills PART_SHARE of the canvas,
+-- at least PART_STEP times what Fit shows, and never past the zoom bar's end (PartZoom). So a wide bar, a text and a row of
+-- icons are all clearly readable whatever the size of the preview or its Fit. That view is a transform of what is already
+-- drawn, because the zoom call renders the whole frame again (about 450k VM instructions): the frame, castbar, class power and
+-- the shown handles are scaled around the canvas centre and moved. The zoom state (_manualZoom, pan) is set too, so the next
 -- real render draws the same view; every render puts the frames back first (ClearView), and a handle drag or canvas drag
 -- renders first (Materialize). Fit comes back through EditorPreview.Fit. A zoom the player set is left alone.
 -- The frames and their zoomed values stay in box._msuf2OverlayData while no render changed them, so Whole frame and back to a
 -- part measures nothing again (ov.valid).
-local FIT_BELOW, PART_ZOOM, ZOOM_REASON = 0.75, 1, "EDITOR_PART_ZOOM"
-local floor = math.floor
+local PART_SHARE, PART_STEP, ZOOM_REASON = 0.55, 1.5, "EDITOR_PART_ZOOM"
+local floor, max = math.floor, math.max
 local ANCHOR_X = { LEFT = 0, TOPLEFT = 0, BOTTOMLEFT = 0, TOP = 0.5, CENTER = 0.5, BOTTOM = 0.5, RIGHT = 1, TOPRIGHT = 1, BOTTOMRIGHT = 1 }
 local ANCHOR_Y = { BOTTOM = 0, BOTTOMLEFT = 0, BOTTOMRIGHT = 0, LEFT = 0.5, CENTER = 0.5, RIGHT = 0.5, TOP = 1, TOPLEFT = 1, TOPRIGHT = 1 }
 
@@ -114,8 +116,7 @@ local ANCHOR_Y = { BOTTOM = 0, BOTTOMLEFT = 0, BOTTOMRIGHT = 0, LEFT = 0.5, CENT
 local function AddViewFrame(ov, frame, canvas, checkAnchor)
     local n = ov.n + 1
     ov.n, ov.item[n], ov.rel[n] = n, frame, false
-    local scale = frame:GetScale()
-    ov.scale[n], ov.zscale[n] = scale, scale * ov.k
+    ov.scale[n] = frame:GetScale()
     if checkAnchor and frame:GetNumPoints() == 1 then
         local point, rel, relPoint, x, y = frame:GetPoint(1)
         if rel == canvas then
@@ -157,7 +158,7 @@ local function MeasureView(box)
         box._msuf2OverlayData = ov
     end
     local _, _, _, mx, my = mock:GetPoint(1)
-    ov.n, ov.k, ov.cw, ov.ch, ov.mx, ov.my, ov.target = 0, PART_ZOOM / box._mockScale, canvas:GetWidth(), canvas:GetHeight(), mx or 0, my or 0, nil
+    ov.n, ov.base, ov.cw, ov.ch, ov.mx, ov.my, ov.target = 0, 1 / box._mockScale, canvas:GetWidth(), canvas:GetHeight(), mx or 0, my or 0, nil
     AddViewFrame(ov, mock, canvas, true)
     AddViewFrame(ov, mock.cast, canvas, false)
     AddViewFrame(ov, mock.classPower, canvas, false)
@@ -173,10 +174,30 @@ local function MeasureView(box)
     return ov
 end
 
+-- The zoom that shows target clearly: its larger side takes PART_SHARE of the canvas, but at least PART_STEP times Fit, and
+-- not past the zoom bar's end. The size is read from the layout the last render drew, which is Fit.
+local function PartZoom(box, target)
+    local canvas, fit = box.canvas, box._mockScale
+    local width, height = canvas:GetWidth(), canvas:GetHeight()
+    local zoom = fit * PART_STEP
+    if width > 0 and height > 0 then
+        local ratio = target:GetEffectiveScale() / canvas:GetEffectiveScale()
+        local side = max(target:GetWidth() * ratio / width, target:GetHeight() * ratio / height)
+        if side > 0 then zoom = max(zoom, fit * PART_SHARE / side) end
+    end
+    return MSUF.UFPreviewZoomPan.Clamp(zoom)
+end
+
+-- The frames of the view at the zoom PartZoom chose: k times the scale of the layout the last render drew.
+local function SetViewZoom(ov, zoom)
+    ov.zoom, ov.k = zoom, zoom * ov.base
+    for i = 1, ov.n do ov.zscale[i] = ov.scale[i] * ov.k end
+end
+
 -- Draws the zoomed frames held in ov and sets the zoom state a render would draw the same view from.
 local function DrawView(box, ov, target, panX, panY)
     ov.target, ov.panX, ov.panY = target, panX, panY
-    box._manualZoom, box._zoomPanX, box._zoomPanY = PART_ZOOM, panX, panY
+    box._manualZoom, box._zoomPanX, box._zoomPanY = ov.zoom, panX, panY
     box._msuf2ZoomLockDefaultPending, box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil, nil
     box._msuf2PartZoom, box._msuf2Overlay = true, true
     for i = 1, ov.n do
@@ -185,18 +206,7 @@ local function DrawView(box, ov, target, panX, panY)
     end
 end
 
--- Pans the view onto target. The frames already hold the offsets of the last pan; only the canvas-anchored ones move.
-local function PanView(box, ov, target, panX, panY)
-    ov.target, ov.panX, ov.panY = target, panX, panY
-    box._zoomPanX, box._zoomPanY = panX, panY
-    for i = 1, ov.n do
-        if ov.rel[i] then
-            OffsetViewFrame(ov, i, panX, panY)
-            PlaceViewFrame(ov, i)
-        end
-    end
-end
-
+-- Zooms onto target from the layout the last render drew (Fit).
 local function ViewIn(box, target)
     local ov = box._msuf2OverlayData
     if ov and ov.valid and ov.target == target then
@@ -206,11 +216,10 @@ local function ViewIn(box, target)
     local cx, cy = CentreFromCanvas(target, box.canvas)
     if not cx then return false end
     if not (ov and ov.valid) then ov = MeasureView(box) end
+    SetViewZoom(ov, PartZoom(box, target))
     local panX, panY = floor(ov.k * (ov.mx - cx) + 0.5), floor(ov.k * (ov.my - cy) + 0.5)
-    if ov.target ~= target then
-        for i = 1, ov.n do
-            if ov.rel[i] then OffsetViewFrame(ov, i, panX, panY) end
-        end
+    for i = 1, ov.n do
+        if ov.rel[i] then OffsetViewFrame(ov, i, panX, panY) end
     end
     DrawView(box, ov, target, panX, panY)
     return true
@@ -229,11 +238,12 @@ local function RestoreView(box, ov)
     box._msuf2Overlay = nil
 end
 
--- A render is about to change what the frames show: the view does not hold any more.
+-- A render is about to change what the frames show: the view does not hold any more. The render draws the zoom state, which
+-- still looks at ov.target, so the part picked again needs no Fit render first (Focus).
 function EditorPreview.ClearView(box)
     local ov = box._msuf2OverlayData
     if box._msuf2Overlay then RestoreView(box, ov) end
-    ov.valid, ov.target = nil, nil
+    ov.valid = nil
 end
 
 -- A render, handle drag or canvas drag needs the real layout: draw the zoom state the transform stands for.
@@ -259,27 +269,27 @@ function EditorPreview.Release(box)
     box._manualZoom, box._zoomPanX, box._zoomPanY, box._msuf2PartZoom = nil, 0, 0, nil
 end
 
--- Group previews keep their Fit: their zoom starts above 100 % and only overview layouts fall below Fit 75 %.
+-- Group previews keep their Fit: their zoom starts above 100 % and their layouts are not the unit frame's.
+-- Every part has its own zoom, so a part picked while another one is zoomed goes back to Fit first (no render while the view is
+-- a transform), then zooms onto its own element.
+local function Placed(target) return target.IsShown and target:IsShown() and target._msufPlaced ~= false end
 function EditorPreview.Focus(box, target)
-    if box._handles or box._msuf2NoZoom or M.IsConfigCombatLocked() or not (target.IsShown and target:IsShown())
-        or target._msufPlaced == false then
+    if box._handles or box._msuf2NoZoom or M.IsConfigCombatLocked() or not box._mockScale or not Placed(target) then
         return target
     end
     if box._msuf2PartZoom then
-        local ov = box._msuf2OverlayData
-        if ov.target == target then return target end
-        local cx, cy = CentreFromCanvas(target, box.canvas)
-        if not cx then return target end
-        local panX, panY = MSUF.UFPreviewZoomPan.GetPan(box)
-        if box._msuf2Overlay then
-            PanView(box, ov, target, floor(panX - cx + 0.5), floor(panY - cy + 0.5))
-        else
-            MSUF.UFPreviewZoomPan.SetPan(box, panX - cx, panY - cy)
-            ov.target = target
-        end
-    elseif box._manualZoom == nil and box._mockScale and (tonumber(box._mockAutoScale) or 1) < FIT_BELOW then
-        ViewIn(box, target)
+        if box._msuf2OverlayData.target == target then return target end
+        EditorPreview.Fit(box)
+    elseif box._manualZoom ~= nil then
+        return target
     end
+    -- A render this pick queued (aura samples, class resource extras) would draw the zoom state, with a scene refresh the Fit
+    -- layout does not need: it runs now, at Fit, and the zoom is a transform of it.
+    if box._refreshQueued then
+        MSUF.UFPreview.RequestRefreshForBox(box, "OPTIONS_APPLY_DB_IMMEDIATE")
+        if not Placed(target) then return target end
+    end
+    ViewIn(box, target)
     return target
 end
 
@@ -308,7 +318,8 @@ function EditorPreview.SelectPart(tab, part, setting)
             end
         end
     end
-    if Matches(tab, part, box._selectedHandle) then return box._selectedHandle end
+    -- The element is selected already (a click in the preview, or this part before Esc): a pick from the list still zooms onto it.
+    if Matches(tab, part, box._selectedHandle) then return EditorPreview.Focus(box, box._selectedHandle) end
     for _, route in ipairs(routes) do
         if route[3] == part and route[4] ~= "" then
             local handle = FindHandle(box, group, route[4])

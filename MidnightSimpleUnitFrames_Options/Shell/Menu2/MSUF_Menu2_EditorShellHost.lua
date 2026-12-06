@@ -103,6 +103,7 @@ function host.ScopeChanged(ui)
     if not ui then return end
     ui.inspectedKey, ui.inspectorMode = ui.partForScope[ui.scope], "basics"
     ui.inspectedSetting, ui.revealSetting = nil, nil
+    panels.List.CloseGroups(ui)
     SetParts(ui)
     if ui.inspectorPanel then ui.inspectorPanel:SetVerticalScroll(0) end
     HeaderAction(ui)
@@ -178,9 +179,11 @@ function host.Activate(ui)
         if ui.search and ui.search:HasFocus() then ui.search:ClearFocus() end
     end)
     body:HookScript("OnShow", function()
+        panels.List.CloseGroups(ui)
         if adapter.OnShow then adapter.OnShow(ui) end
         if ui.inspector then ui:Paint() end
     end)
+    panels.List.CloseGroups(ui)
     if ui.inspectedKey and adapter.Select then adapter.Select(ui, ui.partByKey[ui.inspectedKey], true) end
 end
 

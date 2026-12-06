@@ -189,6 +189,9 @@ end
 -- part. A switch the group refuses is greyed with a reason, an off part reads muted and nothing else does.
 local function WalkList(scope, visit)
     local muted, adapter, offRows = M.Theme.colors.muted, ui.mod.adapter, 0
+    -- Every group starts closed: open them all so the walk reaches every part's row.
+    for _, part in ipairs(ui.parts) do M.EditorShellPanels.List.OpenGroup(ui, part) end
+    M.EditorShellPanels.List.Layout(ui.elementPanel)
     for y = 0, 900, 24 do
         ui.listScroll:SetVerticalScroll(y)
         World.FireScript(ui.listScroll, "OnVerticalScroll", y)
@@ -206,6 +209,50 @@ local function WalkList(scope, visit)
     ui.listScroll:SetVerticalScroll(0)
     World.FireScript(ui.listScroll, "OnVerticalScroll", 0)
     return offRows
+end
+-- Owner 2026-12-06: every parts-list group starts closed when a scope opens; a part picked another way opens just its own group.
+do
+    local sawGroup = false
+    for _, scope in ipairs(scopes) do
+        Scope(scope)
+        local headed = {}
+        for _, hit in ipairs(ui.listEntries) do
+            if hit.heading then
+                sawGroup, headed[hit.heading] = true, true
+                assert(hit.folded == true, "group " .. hit.heading .. " starts open in " .. scope)
+            end
+        end
+        for _, hit in ipairs(ui.listEntries) do
+            if not hit.heading and hit.part.key ~= ui.mod.spec.global then
+                assert(not headed[ui.mod.adapter.PartGroup(hit.part, scope)], hit.part.key .. " is listed under a closed group in " .. scope)
+            end
+        end
+    end
+    assert(sawGroup, "no group scope lists a group")
+    Scope("party")
+    local closed = {}
+    for _, hit in ipairs(ui.listEntries) do
+        if hit.heading then closed[#closed + 1] = hit.heading end
+    end
+    local target, group
+    for _, part in ipairs(ui.parts) do
+        for _, name in ipairs(closed) do
+            if not target and part.key ~= ui.inspectedKey and ui.mod.adapter.PartGroup(part, "party") == name then target, group = part, name end
+        end
+    end
+    if target then
+        assert(ui:SelectPart(target.key) ~= false)
+        local open = {}
+        for _, hit in ipairs(ui.listEntries) do
+            if hit.heading and not hit.folded then open[#open + 1] = hit.heading end
+        end
+        assert(#open == 1 and open[1] == group, "a part pick opened " .. table.concat(open, ",") .. " instead of its own group")
+        Scope("raid")
+        Scope("party")
+        for _, hit in ipairs(ui.listEntries) do
+            assert(not hit.heading or hit.folded, "a scope switch kept group " .. tostring(hit.heading) .. " open")
+        end
+    end
 end
 local previous, previousScope
 for _, scope in ipairs(scopes) do
@@ -521,6 +568,9 @@ end
 do
     assert(db.gf_raid.petsEnabled and not db.gf_party.petsEnabled)
     assert(ui:SetScope("pets") and ui:SelectPart("raid"))
+    -- Raid's group is open (picked); Party's is whatever the pets list started with: the player opens it.
+    M.EditorShellPanels.List.OpenGroup(ui, ui.partByKey.party)
+    M.EditorShellPanels.List.Layout(ui.elementPanel)
     ui.listScroll:SetVerticalScroll(0)
     World.FireScript(ui.listScroll, "OnVerticalScroll", 0)
     local function PartySwitch()

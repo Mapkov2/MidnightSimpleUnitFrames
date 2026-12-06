@@ -270,9 +270,7 @@ local function IsGroupOwner(scope)
 end
 function adapter.DefaultPart(scope) return Sections.Titles[scope] and lastOwner or "Whole group" end
 function adapter.GroupOrder(scope) return Sections.Titles[scope] and {} or Sections.Order end
-function adapter.DefaultFolded(group, scope)
-    return not Sections.Titles[scope] and (group == "Auras" or group == "Status icons")
-end
+function adapter.DefaultFolded() return true end
 function adapter.PartGroup(part) return part.category or part.key end
 -- One glossary with the unit editor: Health bar, Power bar, Dispel highlight, Dispel icon.
 local partNames = { Health = "Health bar", Power = "Power bar", ["Dispel Overlay"] = "Dispel highlight",

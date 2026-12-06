@@ -192,10 +192,21 @@ local function Pick(part)
     assert(ui:SelectPart(part) ~= false, part)
     Settle()
 end
-local function Zoomed() return editorBox._manualZoom == 1 and editorBox._msuf2PartZoom == true end
+local function Zoomed() return editorBox._manualZoom ~= nil and editorBox._msuf2PartZoom == true end
 local function AtFit() return editorBox._manualZoom == nil and editorBox._msuf2PartZoom == nil end
 
-Check((tonumber(editorBox._mockAutoScale) or 1) < 0.75, "the test frame fits at 75 % or more, so no part zoom can show")
+-- The world's canvas is a 100 x 20 stub, where the frame fits at 5 %. An editor's preview is about 640 x 330: the frame fits at
+-- 100 % there, and the part zoom used to show nothing at any Fit of 75 % or more.
+local canvas = editorBox.canvas
+local stubWidth, stubHeight = canvas:GetWidth(), canvas:GetHeight()
+local function Canvas(width, height)
+    canvas:SetSize(width, height)
+    ZoomPan.SetZoom(editorBox, nil)
+    Preview.Refresh(editorBox, "SELECTION_BAR_CANVAS")
+    Settle()
+end
+Canvas(640, 330)
+Check(editorBox._mockAutoScale == 1, "the frame does not fit the 640 x 330 test canvas at 100 %")
 Fit()
 -- A deselect repaints the handle that was selected and its layer chip, not the ~49 other handles.
 Pick("Portrait")
@@ -211,7 +222,7 @@ Check(editorBox._selectedHandle == nil, "the deselect kept the handle")
 Check(painted == 1 and who[portrait] == 1, ("the deselect repainted %d handles, not only the one that was selected"):format(painted))
 Check(chipCalls <= 1, ("the deselect refreshed %d layer chips, not only the one that changed"):format(chipCalls))
 
--- A part with an element shows the preview at 100 % when Fit is below 75 %, centred on it. The view is a transform of what is
+-- A part with an element shows the preview zoomed in, centred on it, whatever Fit is. The view is a transform of what is
 -- already drawn: it runs no zoom action and no render, and a render or a drag draws the same view for real.
 local renders, zooms, refresh, setZoom = 0, 0, Preview.Refresh, ZoomPan.SetZoom
 Preview.Refresh = function(...) renders = renders + 1; return refresh(...) end
@@ -242,15 +253,23 @@ Fit()
 local fitScale, fitX, fitY = MockView()
 local sample = assert(ShownHandle(), "the unit preview shows no handle")
 local sampleScale = sample:GetScale()
-local fitK = 1 / editorBox._mockScale
+local fit = editorBox._mockScale
+-- The frame and its handles show at the part's zoom: that zoom over what Fit drew, from Fit again for every part.
+local function ShowsAt(what)
+    local k = editorBox._manualZoom / fit
+    Check(Near((MockView()), fitScale * k) and Near(sample:GetScale(), sampleScale * k),
+        what .. " did not scale the frame and its handles to its zoom")
+end
 local free, drawn, actions = Drawn("Health")
-Check(Zoomed() and Overlay(), "a bar part did not show the preview at 100 % below a 75 % Fit")
+Check(Zoomed() and Overlay(), "a bar part did not zoom the preview at a Fit of 100 %")
 Check(free, ("the part zoom drew the preview %d times and ran %d zoom actions"):format(drawn, actions))
-Check(Near(MockView(), fitScale * fitK) and Near(sample:GetScale(), sampleScale * fitK),
-    "the part zoom did not scale the frame and its handles to 100 %")
+ShowsAt("the bar part")
+local healthZoom = editorBox._manualZoom
 free, drawn, actions = Drawn("Portrait")
 Check(Zoomed() and Overlay() and editorBox._selectedHandle == portrait, "a part with an element did not keep the zoom")
 Check(free, ("moving the view to the next part drew the preview %d times and ran %d zoom actions"):format(drawn, actions))
+ShowsAt("the next part")
+Check(editorBox._manualZoom ~= healthZoom, "a small element got the zoom of a wide bar: every part has its own zoom")
 -- A part without an element keeps the view: only Whole frame, Esc and another scope end it.
 free = Drawn("Visibility")
 Check(Zoomed() and Overlay() and free, "a part without an element changed the view")
@@ -263,32 +282,53 @@ Check(AtFit() and not Overlay() and free, "Whole frame left the preview zoomed o
 Check(Near(backScale, fitScale) and backX == fitX and backY == fitY and Near(sample:GetScale(), sampleScale),
     "Whole frame did not put the frame and its handles back")
 
-local function Target(x, y, scale)
+-- A stand-in element: its size in its own units, at its own effective scale.
+local function Target(x, y, scale, width, height)
     return { _msufPlaced = true, IsShown = function() return true end, GetCenter = function() return x, y end,
-        GetEffectiveScale = function() return scale end }
+        GetEffectiveScale = function() return scale end, GetWidth = function() return width end, GetHeight = function() return height end }
 end
-local viewX, viewY = editorBox.canvas:GetCenter()
-local ratio = 3 / editorBox.canvas:GetEffectiveScale()
+local viewX, viewY = canvas:GetCenter()
+local ratio = 3 / canvas:GetEffectiveScale()
 Fit()
 local _, startX, startY = MockView()
-M.EditorPreview.Focus(editorBox, Target(300, 200, 3))
-local centredX = math.floor(fitK * (startX - (300 * ratio - viewX)) + 0.5)
-local centredY = math.floor(fitK * (startY - (200 * ratio - viewY)) + 0.5)
+-- The zoom the numbers promise: the larger side takes 55 % of the canvas, but at least 1.5 times Fit and at most the zoom bar's end.
+local function Wanted(width, height)
+    local side = math.max(width * ratio / canvas:GetWidth(), height * ratio / canvas:GetHeight())
+    return ZoomPan.Clamp(math.max(fit * 1.5, fit * 0.55 / side))
+end
+local narrow, wide = Wanted(60, 30), Wanted(500, 30)
+Check(narrow > wide and wide == ZoomPan.Clamp(fit * 1.5), "the stand-in elements do not tell the zoom of a small and of a wide element apart")
+M.EditorPreview.Focus(editorBox, Target(300, 200, 3, 60, 30))
+Check(editorBox._manualZoom == narrow, ("a 60 x 30 element zoomed to %s, not to %s"):format(tostring(editorBox._manualZoom), tostring(narrow)))
+local centredX = math.floor(narrow / fit * (startX - (300 * ratio - viewX)) + 0.5)
+local centredY = math.floor(narrow / fit * (startY - (200 * ratio - viewY)) + 0.5)
 Check(editorBox._zoomPanX == centredX and editorBox._zoomPanY == centredY,
     ("the zoom did not centre the element: pan %s, %s"):format(tostring(editorBox._zoomPanX), tostring(editorBox._zoomPanY)))
--- At the part zoom the next element only moves the pan. The stub's centre does not follow the pan, so it moves one more step.
+-- The next element has its own zoom, and is centred from Fit again: the stub's centre does not follow the view. No render for it.
 renders = 0
-M.EditorPreview.Focus(editorBox, Target(300, 200, 3))
+M.EditorPreview.Focus(editorBox, Target(300, 200, 3, 500, 30))
 Check(renders == 0 and Zoomed() and Overlay(), ("a second part at the part zoom drew the preview %d times"):format(renders))
-Check(editorBox._zoomPanX == math.floor(centredX + viewX - 300 * ratio + 0.5) and editorBox._zoomPanY == math.floor(centredY + viewY - 200 * ratio + 0.5),
-    ("the second element was not centred from the current pan: %s, %s"):format(tostring(editorBox._zoomPanX), tostring(editorBox._zoomPanY)))
+Check(editorBox._manualZoom == wide, ("a 500 x 30 element zoomed to %s, not to %s"):format(tostring(editorBox._manualZoom), tostring(wide)))
+Check(editorBox._zoomPanX == math.floor(wide / fit * (startX - (300 * ratio - viewX)) + 0.5)
+    and editorBox._zoomPanY == math.floor(wide / fit * (startY - (200 * ratio - viewY)) + 0.5),
+    ("the second element was not centred at its own zoom: %s, %s"):format(tostring(editorBox._zoomPanX), tostring(editorBox._zoomPanY)))
 
 -- A render draws the view the zoom state names, from the layout it drew before.
 local panX, panY = editorBox._zoomPanX, editorBox._zoomPanY
 Preview.Refresh(editorBox, "SELECTION_BAR_ZOOM_TEST")
 Settle()
-Check(not Overlay() and Zoomed() and editorBox._mockScale == 1 and editorBox._zoomPanX == panX and editorBox._zoomPanY == panY,
+Check(not Overlay() and Zoomed() and editorBox._mockScale == editorBox._manualZoom and editorBox._zoomPanX == panX
+    and editorBox._zoomPanY == panY,
     "a render did not draw the part zoom for real")
+-- That render drew the view of the part's element, so the part picked again keeps it: no render, not a Fit render first.
+Fit()
+Pick("Health")
+Preview.Refresh(editorBox, "SELECTION_BAR_ZOOM_TEST")
+Settle()
+local healthLook = editorBox._manualZoom
+drawn = Counted(function() Pick("Health") end)
+Check(Zoomed() and not Overlay() and editorBox._manualZoom == healthLook and drawn == 0,
+    ("a part picked again after a render drew the preview %d times"):format(drawn))
 -- A handle drag, a canvas drag and a pan call need the real layout: they render it first.
 local cursor, control = rawget(env, "GetCursorPosition"), rawget(env, "IsControlKeyDown")
 env.GetCursorPosition, env.IsControlKeyDown = function() return 360, 240 end, function() return false end
@@ -313,15 +353,19 @@ Fit()
 Pick("Health")
 editorBox:GetScript("OnKeyDown")(editorBox, "ESCAPE")
 Check(AtFit() and not Overlay(), "Esc on the canvas left the preview zoomed")
+-- The part is still selected after Esc: picking it from the list zooms onto it again.
+Pick("Portrait")
+editorBox:GetScript("OnKeyDown")(editorBox, "ESCAPE")
+Check(AtFit(), "Esc on the canvas left a handle part zoomed")
+Pick("Portrait")
+Check(Zoomed() and Overlay(), "a selected part picked again from the list did not zoom")
 Pick("Health")
 local switched = Counted(function() assert(ui:SetScope("target")); Settle() end)
-Check(editorBox._mockScale ~= 1 and AtFit() and not Overlay(), "another scope kept or drew the part zoom of the last one")
+Check(AtFit() and not Overlay() and editorBox._mockScale == editorBox._mockAutoScale, "another scope kept or drew the part zoom of the last one")
 assert(ui:SetScope("player"))
 Settle()
 -- The scope's own render takes the zoom back, and the part select that follows draws none: it costs what a scope switch costs at Fit.
 Fit()
-editorBox._mockAutoScale = 0.9
-Pick("Health")
 local plain = Counted(function() assert(ui:SetScope("target")); Settle() end)
 Check(switched == plain, ("a scope switch at the part zoom drew the preview %d times, one at Fit %d"):format(switched, plain))
 assert(ui:SetScope("player"))
@@ -334,15 +378,13 @@ editorBox:GetScript("OnKeyDown")(editorBox, "ESCAPE")
 Check(editorBox._manualZoom == 2 and not editorBox._msuf2PartZoom and not Overlay(), "a part switch or Esc replaced the zoom the player chose")
 Fit()
 Pick("Health")
+local partZoom = editorBox._manualZoom
 ZoomPan.Step(editorBox, 1)
 Settle()
-Check(editorBox._manualZoom == 1.25 and not editorBox._msuf2PartZoom and not Overlay(), "a zoom step did not take the part zoom over")
+local stepped = editorBox._manualZoom
+Check(stepped > partZoom and not editorBox._msuf2PartZoom and not Overlay(), "a zoom step did not take the part zoom over")
 Pick("Portrait")
-Check(editorBox._manualZoom == 1.25, "a part switch took back a zoom the player stepped")
-Fit()
-editorBox._mockAutoScale = 0.9
-Pick("Health")
-Check(AtFit(), "a frame that fits at 90 % was zoomed")
+Check(editorBox._manualZoom == stepped, "a part switch took back a zoom the player stepped")
 Fit()
 -- In combat a part change leaves the view as it is, and Esc still ends the part zoom.
 Pick("Health")
@@ -359,6 +401,73 @@ M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED")
 Pick("Health")
 Check(Zoomed(), "Health did not zoom after the combat")
 Fit()
+
+-- Every part with an element zooms until the element is clearly readable, at any size a preview takes: its larger side fills 55 % of
+-- the canvas, but at least 1.5 times Fit and at most the zoom bar's end.
+do
+    local a3, data = core.MSUF_Auras3, env.MSUF_DB
+    local own = data.auras3.perUnit.player
+    local was = { data.auras3.showPlayer, own.overrideLayout, own.layoutShared.showBuffs }
+    data.auras3.showPlayer, own.overrideLayout, own.layoutShared.showBuffs = true, true, true
+    a3.BumpRuntimeConfig()
+    local function Side(target)
+        local ratio = target:GetEffectiveScale() / canvas:GetEffectiveScale()
+        return math.max(target:GetWidth() * ratio / canvas:GetWidth(), target:GetHeight() * ratio / canvas:GetHeight())
+    end
+    local cases = { { "Health", "the health bar", function() return editorBox.mock._body.hpBar end },
+        { "Power", "the power bar", function() return editorBox.mock._body.powerBar end },
+        { "HP Text", "a text part", function() return editorBox._selectedHandle end },
+        { "Buffs", "an aura part", function() return editorBox._selectedHandle end },
+        { "Portrait", "an icon part", function() return editorBox._selectedHandle end } }
+    for _, size in ipairs({ { 320, 200 }, { 640, 330 }, { 1100, 600 } }) do
+        Canvas(size[1], size[2])
+        local fitScale = editorBox._mockScale
+        for _, case in ipairs(cases) do
+            Fit()
+            Pick("Whole frame")
+            local what = ("%s at %d x %d"):format(case[2], size[1], size[2])
+            local drawn = Counted(function() Pick(case[1]) end)
+            local target = case[3]()
+            Check(target and Zoomed(), what .. " did not zoom")
+            -- The aura part's samples draw the preview once, before the zoom (they are what the part changes), which then is the
+            -- transform of that render; every other zoom draws nothing.
+            Check(Overlay() and drawn == (case[1] == "Buffs" and 1 or 0), ("%s drew the preview %d times"):format(what, drawn))
+            local zoom, share = editorBox._manualZoom, Side(target)
+            Check(zoom >= fitScale * 1.5 - 0.006 and zoom <= ZoomPan.MAX, ("%s zoomed to %s from a Fit of %s"):format(what, zoom, fitScale))
+            Check(share >= 0.53 or zoom >= ZoomPan.MAX, ("%s fills %.2f of the canvas at zoom %s: not readable"):format(what, share, zoom))
+            Check(share <= 0.57 or zoom <= fitScale * 1.5 + 0.006,
+                ("%s fills %.2f of the canvas at zoom %s: more zoom than it needs"):format(what, share, zoom))
+        end
+    end
+    data.auras3.showPlayer, own.overrideLayout, own.layoutShared.showBuffs = was[1], was[2], was[3]
+    a3.BumpRuntimeConfig()
+end
+
+-- The first part picked after the editor opened zooms. The open's own part select draws none, and its flag used to stay set until a
+-- pick had used it, which also happened after a scope switch whose part select returned early (an aura list).
+Canvas(640, 330)
+Fit()
+MenuWorld.FireScript(ui.body, "OnHide")
+MenuWorld.FireScript(ui.body, "OnShow")
+Settle()
+Pick("Health")
+Check(Zoomed(), "the first part picked after the editor opened did not zoom")
+Fit()
+if ui.partByKey["Aura lists"] then
+    assert(ui:SetScope("target"))
+    Settle()
+    Pick("Aura lists")
+    assert(ui:SetScope("player"))
+    Settle()
+    assert(ui:SetScope("target"))
+    Settle()
+    Check(ui.inspectedKey == "Aura lists", "the target scope did not come back on its aura list")
+    Pick("Health")
+    Check(Zoomed(), "the first part picked after a scope switch that ended on an aura list did not zoom")
+    assert(ui:SetScope("player"))
+    Settle()
+end
+Canvas(stubWidth, stubHeight)
 Preview.Refresh, ZoomPan.SetZoom = refresh, setZoom
 
 -- The sample states: auras follow the lane's max, the pvp and marker sample start as the player's own and cycle.
@@ -394,6 +503,35 @@ Check(editorBox.mock._body._msufSceneAuraLanes.buff.max == 6 and twelve - six ==
     ("%d aura samples for a lane of 12 and %d for a lane of 6; the preview shows as many as the lane's max"):format(twelve, six))
 Pick("Health")
 Check(editorBox._msuf2AuraSamples == nil, "leaving the aura part kept the aura samples")
+local function ShownSamples()
+    local shown = 0
+    for _, visual in ipairs(editorBox.mock._body._msufGFFrameAuraPreviews) do
+        if visual:IsShown() then shown = shown + 1 end
+    end
+    return shown
+end
+Check(ShownSamples() == quick6,
+    ("leaving the aura part left %d aura samples on screen, a part that is not an aura part draws %d"):format(ShownSamples(), quick6))
+-- A click on an element in the preview picks its part without the adapter's Select: the samples follow that pick as well, both ways.
+local function ClickHandle(key)
+    for _, handle in ipairs(editorBox.handles) do
+        if handle._key == key and handle:IsShown() then
+            Check(M.EditorPreview.Open(editorBox, handle, "click"), "the preview refused a click on " .. key)
+            Settle()
+            return
+        end
+    end
+    error("the preview shows no handle " .. key)
+end
+Pick("Buffs")
+Check(BuffSamples(6) == six, "the Buffs part did not draw its samples again")
+ClickHandle("portrait")
+Check(ui.inspectedKey == "Portrait" and editorBox._msuf2AuraSamples == nil, "a click on another element kept the aura samples")
+Check(ShownSamples() == quick6, ("a click on another element left %d aura samples on screen, not %d"):format(ShownSamples(), quick6))
+ClickHandle("auraBuffs")
+Check(ui.inspectedKey == "Buffs" and editorBox._msuf2AuraSamples == true, "a click on the aura lane did not ask for the aura samples")
+Check(ShownSamples() == six, ("a click on the aura lane drew %d aura samples, not %d"):format(ShownSamples(), six))
+Pick("Health")
 db.auras3.showPlayer, player.overrideLayout = kept.show, kept.override
 player.layoutShared.showBuffs, player.layoutShared.maxBuffs = kept.buffs, kept.max
 auras.BumpRuntimeConfig()

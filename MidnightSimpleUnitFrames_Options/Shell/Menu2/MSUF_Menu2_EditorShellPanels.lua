@@ -253,6 +253,7 @@ local function Search(ui)
         ui.cursor = math.min(ui.cursor or 1, math.max(1, #hits))
     else entries = GroupParts(ui, hits, states) end
     ui.matches, ui.listEntries, ui.matchesDirty = hits, entries, false
+    ui.partStates, ui.foldsDirty = states, nil
     return states
 end
 
@@ -315,10 +316,12 @@ local function HitLabel(ui, hit)
     return hit.switch and hit.switch.switchLabel and Tr(hit.switch.switchLabel)
         or hit.setting and SettingLabel(hit.setting) or Tr(PartLabel(ui, hit.part))
 end
--- An unseen twin of the row or heading text measures a label at the list's width.
+-- An unseen twin of the row or heading text measures a label at the list's width. It is a real, shown text, so it stays
+-- transparent AND far off the panel: at the panel's corner (where it sat) it drew over "Parts" as soon as its alpha was lost.
+local MEASURE_X = -20000
 local function Measurer(panel, template, role)
     local text = T.Font(panel, template, "", T.colors.text, role)
-    text:SetPoint("TOPLEFT")
+    text:SetPoint("TOPLEFT", panel, "TOPLEFT", MEASURE_X, 0)
     text:SetAlpha(0)
     text:SetJustifyH("LEFT")
     return text
@@ -489,7 +492,7 @@ local function PaintHeading(ui, slot, group)
             if self.partKey then return ui:SelectPart(self.partKey) end
             local folded = FoldedGroups(ui, true)
             folded[self.heading] = not self.folded
-            ui.matchesDirty = true
+            ui.foldsDirty = true
             List.Layout(ui.elementPanel)
         end)
         ui.listHeaders[slot] = header
@@ -585,7 +588,13 @@ function List.Layout(panel)
     -- The scroll frame is inset by 6 and 12.
     local width = math.floor(panel:GetWidth() + 0.5) - 18
     ui.listWidth = width
-    if ui.matchesDirty and RestoreInspection(ui, Search(ui)) then return end
+    if ui.matchesDirty then
+        if RestoreInspection(ui, Search(ui)) then return end
+    elseif ui.foldsDirty then
+        -- A fold changes the entries only: the hits and part states of the last search hold, and a search ignores the folds.
+        ui.foldsDirty = nil
+        if (ui.query or "") == "" then ui.listEntries = GroupParts(ui, ui.matches, ui.partStates) end
+    end
     local entries = ui.listEntries
     local n = #entries
     local first = entries[1]
@@ -627,7 +636,7 @@ end
 -- and font, and no write, refresh, filter or search has changed them since; false leaves the full layout to the caller.
 function List.Select(ui)
     local offsets = ui.listY
-    if ui.matchesDirty or ui.listRevision ~= (ui.controlRevision or 0) or ui.query and ui.query ~= ""
+    if ui.matchesDirty or ui.foldsDirty or ui.listRevision ~= (ui.controlRevision or 0) or ui.query and ui.query ~= ""
         or offsets.entries ~= ui.listEntries or offsets.height ~= ui.listScroll:GetHeight()
         or offsets.width ~= math.floor(ui.elementPanel:GetWidth() + 0.5) - 18
         or offsets.rowFont ~= ui.rowMeasure._msuf2AppliedFontKey or offsets.headFont ~= ui.headingMeasure._msuf2AppliedFontKey then
@@ -654,6 +663,13 @@ local function Arrow(ui, key)
     elseif rowBottom > offset + height then ui.listScroll:SetVerticalScroll(math.max(0, rowBottom - height)) end
     RenderList(ui)
 end
+-- Every group starts closed: an editor open and a scope switch forget what the player left open in this scope.
+function List.CloseGroups(ui)
+    local folded = FoldedGroups(ui)
+    if not folded or next(folded) == nil then return end
+    for group in pairs(folded) do folded[group] = nil end
+    ui.foldsDirty = true
+end
 function List.OpenGroup(ui, part)
     if part.key == ui.mod.spec.global then return end
     local closed, adapter = FoldedGroups(ui), ui.mod.adapter
@@ -661,7 +677,7 @@ function List.OpenGroup(ui, part)
     if not group then return end
     local folded = closed and closed[group]
     if folded == nil and adapter.DefaultFolded then folded = adapter.DefaultFolded(group, ui.scope) end
-    if folded then FoldedGroups(ui, true)[group], ui.matchesDirty = false, true end
+    if folded then FoldedGroups(ui, true)[group], ui.foldsDirty = false, true end
 end
 function List.ShowPart(ui, part)
     if part.sidebarParent then part = ui.partByKey[part.sidebarParent] end
