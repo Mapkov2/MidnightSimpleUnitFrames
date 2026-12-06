@@ -320,21 +320,17 @@ return {
                 ApplyUnitframeColorWithReload()
                 SetControlEnabled(tappedColor, v and true or false)
             end]====] },
-    ["UnitSections.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitSections.lua",
-        noWriteTable = {
-            reason = "the pet unit page toggle is gone; the Colors page kit keeps the petFrameUsePlayerClassColor write",
-            successor = "AdvancedColors.7",
-            differs = "no M.Refresh(ctx) after the write; RefreshPetColorControl syncs the colour picker instead",
-            evidence = {
-                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua",
-                    [[path = "unit.pet.use_player_class_color"]] },
-            },
-        },
-        source = [====[set = function(v)
+    ["UnitSections.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitSections.lua", source = [====[set = function(v)
                 GetGeneral().petFrameUsePlayerClassColor = v and true or false
                 M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
                 if M.Refresh then M.Refresh(ctx) end
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Health.lua",
+            source = [====[set = function(v)
+            UP.GetGeneral().petFrameUsePlayerClassColor = v and true or false
+            M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
+            if M.Refresh then M.Refresh(ctx) end
+        end]====] } },
     ["UnitSections.15"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitSections_Layout.lua", source = [====[set = function(v)
                 GetConf(unit)[key] = v and true or false
                 UpdateLoadActive(unit)

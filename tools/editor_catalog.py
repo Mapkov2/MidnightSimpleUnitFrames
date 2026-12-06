@@ -175,6 +175,9 @@ def read_controls(keymap, targets, slots, textures):
                 desc = (key, control, page, section, prepare, value, kind, scope, label)
                 by_place = controls[client, control, prepare, value]
                 place = (editor, tab)
+                if control == "menu2.uf_pet.unit.basics.use_player_class_color":
+                    # The keymap homes the saved key on Colors; 7.0 also showed it beside the Pet's Health Color Scheme.
+                    place, part, group = ("Unit frames", "pet"), "Health", "colors"
                 if control.endswith(".global.gradient.health.strength"):
                     # Moving the health shade freezes inherited power directions;
                     # those companion writes are never the value of the slider.

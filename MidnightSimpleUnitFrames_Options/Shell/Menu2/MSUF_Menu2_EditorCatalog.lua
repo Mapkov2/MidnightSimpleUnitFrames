@@ -3899,6 +3899,7 @@ local blocks = {
 31	Health	Health gradient	~.gradientDirLeft	schema:opt_bars:menu2.opt.bars.global.gradient.health.direction.left	opt_bars	bars_textures			button	bars	Left			pet.hlOverride	
 31	Health	Health gradient	~.gradientDirRight	schema:opt_bars:menu2.opt.bars.global.gradient.health.direction.right	opt_bars	bars_textures			button	bars	Right			pet.hlOverride	
 31	Health	Health gradient	~.gradientDirUp	menu2.opt.bars.global.gradient.health.direction.up	opt_bars	bars_textures			button	bars	Up			pet.hlOverride	
+31	Health	colors	general.~FrameUsePlayerClassColor	menu2.uf_~.unit.basics.use_player_class_color	uf_~	frame_basics			toggle	~	Player Class Color				1
 31	Health	colors	~.absorbBarOpacity	menu2.opt.bars.global.absorb.positive.opacity	opt_bars	bars_absorb	barsAbsorbTab	positive	slider	bars	Opacity			pet.hlOverride	
 31	Health	colors	~.colorHealthTextByHealth	menu2.opt.fonts.global.colors.color.health.text.by.health	opt_fonts	fonts_name_power_colors			dropdown	opt_fonts	HP Text Color			pet.fontOverride	
 31	Health	colors	~.healAbsorbBarOpacity	menu2.opt.bars.global.absorb.negative.opacity	opt_bars	bars_absorb	barsAbsorbTab	negative	slider	bars	Opacity			pet.hlOverride	

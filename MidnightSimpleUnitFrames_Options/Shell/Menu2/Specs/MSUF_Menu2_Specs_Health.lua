@@ -109,6 +109,22 @@ for index, tail in ipairs({ "health_color_mode", "fill_direction" }) do
     end)
 end
 
+-- Pet only: paint the Pet health bar with the player's class color (7.0 showed it beside Health Color Scheme). The Colors
+-- page keeps its own switch for the same saved key (Pages/MSUF_Menu2_AdvancedColors_Frames.lua, AdvancedColors.7).
+Specs.AddRow("unit.basics.use_player_class_color", function(env)
+    local UP, ctx, unit = M.UnitPage, env.ctx, env.unit
+    return { kind = "toggle",
+        row = { "toggle", "petFrameUsePlayerClassColor", false, { "Player Class Color" },
+            get = function() return UP.GetGeneral().petFrameUsePlayerClassColor == true end,
+            write = { source = UP.GetGeneral, boolean = true, after = function()
+                    M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
+                    if M.Refresh then M.Refresh(ctx) end
+                end } --[[schema setter: UnitSections.4]],
+            tip = Specs.Tip("Use player's class color for Pet Frame",
+                "Colors the Pet health bar with your class color while its Health Color Scheme is Class / Reaction.", Specs.TipOpts.right),
+            meta = UP.SettingMeta(ctx, "basics.use_player_class_color", "general", "petFrameUsePlayerClassColor"), scope = unit } }
+end)
+
 -- Health loss, Heal and Fill edge: how health shows damage, healing and any change. A pick previews the style on
 -- the frame (the page's SetOnOptionSelected), and search finds the dropdowns by the names of the toggles they replaced.
 local HEALTH_CHANGE_KEYWORDS = {

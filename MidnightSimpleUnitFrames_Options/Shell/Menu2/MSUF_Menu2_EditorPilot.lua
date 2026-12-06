@@ -193,6 +193,31 @@ local function RevealOpacityColor(scope, kind)
     return Flash(link)
 end
 
+-- The 7.0 Status card's two routes: an indicator's text settings, and the selector that chose which indicator the card edits
+-- (the editor lists each indicator as its own part). nil for any other control.
+local function RevealStatusRoute(scope, control, kind, exact)
+    if control == "menu2.uf_" .. scope .. ".unit.status.selected.text_settings" and kind == "unitStatus" then
+        if exact.settingKey then return false end
+        local spec = M.UnitPage.FindStatusSpec(scope, exact.prepareValue)
+        if not spec or spec.value ~= exact.prepareValue or not (spec.textIndicator or spec.inlineName or spec.statusTextState) then return false end
+        local ui = Pilot.Open(scope, "status:" .. spec.value)
+        local part = ui and ui.partByKey[ui.inspectedKey]
+        if not part or part.status ~= spec.value or not part.presence then return false end
+        ui:Reveal(scope, part.key, part.presence)
+        ui.inspectorPanel:SetVerticalScroll(0)
+        for _, button in ipairs(ui.actionButtons or {}) do
+            if button:IsShown() and button.action and button.action.control == control then return Flash(button) end
+        end
+        -- A cold menu paints the selected indicator's actions in its first layout.
+        return ui.body:GetWidth() < 200 and ui.inspectedSetting == part.presence
+    end
+    if control == "menu2.uf_" .. scope .. ".unit.status.selector" and kind == "menuTab" and not exact.settingKey then
+        local first = M.UnitPage.StatusValues(scope)[1]
+        local ui = first and Pilot.Open(scope, "status:" .. first.value)
+        return ui and ui.inspectedKey == "status:" .. first.value or false
+    end
+end
+
 function Pilot.RevealResult(page, exact)
     if not exact or not M.PageDescriptor(page) then return false end
     local scope, why = ResultScope(page, exact)
@@ -220,21 +245,8 @@ function Pilot.RevealResult(page, exact)
         local accepted = groups[scope] and kind == "groupStatus" or not groups[scope] and (kind == "unitStatus" or kind == "unitStatusIndicator")
         if not accepted then return false end
     end
-    if control == "menu2.uf_" .. scope .. ".unit.status.selected.text_settings" and kind == "unitStatus" then
-        if exact.settingKey then return false end
-        local spec = M.UnitPage.FindStatusSpec(scope, exact.prepareValue)
-        if not spec or spec.value ~= exact.prepareValue or not (spec.textIndicator or spec.inlineName or spec.statusTextState) then return false end
-        local ui = Pilot.Open(scope, "status:" .. spec.value)
-        local part = ui and ui.partByKey[ui.inspectedKey]
-        if not part or part.status ~= spec.value or not part.presence then return false end
-        ui:Reveal(scope, part.key, part.presence)
-        ui.inspectorPanel:SetVerticalScroll(0)
-        for _, button in ipairs(ui.actionButtons or {}) do
-            if button:IsShown() and button.action and button.action.control == control then return Flash(button) end
-        end
-        -- A cold menu paints the selected indicator's actions in its first layout.
-        return ui.body:GetWidth() < 200 and ui.inspectedSetting == part.presence
-    end
+    local status = RevealStatusRoute(scope, control, kind, exact)
+    if status ~= nil then return status end
     if control:match("%.copy%.open$") then
         local unit = page:match("^uf_(%a+)$")
         local ui = unit and Pilot.Open(unit) or page:match("^gf_") and M.GroupEditor.Open(scope)
