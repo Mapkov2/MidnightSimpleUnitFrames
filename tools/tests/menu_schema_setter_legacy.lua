@@ -115,13 +115,7 @@ return {
             gp.Set(gp.CurrentScope(), key, value, e[3])
             gp.RefreshContext(ctx)
         end]====] } },
-    ["UnitAlpha.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitAlpha.lua", source = [====[set = function(value)
-                    Schema.SetUnit(row.domain, unit, row.key, value, row.reason, row.kind)
-                    if row.key == "oocFadeEnabled" then
-                        UP.SetControlEnabled(controls.oocFadeAlpha, ReadBool(unit, row.key, Default()))
-                    end
-                end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Alpha.lua",
+    ["UnitAlpha.1"] = { spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Alpha.lua",
             source = [====[set = function(value)
             Schema.SetUnit(def.domain, unit, def.key, value, def.reason, def.kind)
         end]====] } },
@@ -196,8 +190,7 @@ return {
             if math.abs(n - math.floor(n + 0.5)) < 0.001 then n = math.floor(n + 0.5) end
             M.SetGeneralValue(key, n, "MSUF2_CASTBAR_LAYER", { castbar = true, preview = true, applyAll = false })
         end]====] } },
-    ["UnitFrameVisuals.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Portrait.lua", source = [====[set = function(value) SetPortraitValue(unit, "portraitBlizzardDirection", value, "MSUF2_PORTRAIT_BLIZZARD_DIRECTION") end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+    ["UnitFrameVisuals.3"] = { spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
             source = [====[set = function(value) UP.SetPortraitValue(unit, "portraitBlizzardDirection", value, "MSUF2_PORTRAIT_BLIZZARD_DIRECTION") end]====] } },
     ["UnitFrameVisuals.8"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Power.lua", source = [====[set = function(v)
             SetBool(unit, "showPowerBar", v, "MSUF2_POWER_SHOW", { power = true, preview = true })
@@ -547,16 +540,7 @@ return {
             else value = tonumber(value) or default end
             SetValue(unit, key, value, reason)
         end]====] } },
-    ["UnitFrameVisuals.PortraitRows"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Portrait.lua", source = [====[set = function(value)
-            if kind == "slider" then SetNumber(unit, key, value, row.reason, { preview = true })
-            else
-                if kind == "toggle" then value = value and true or false
-                else value = row.normalize and row.normalize(value or fallback) or (value or fallback) end
-                SetPortraitValue(unit, key, value, row.reason)
-            end
-            if row.afterSet then row.afterSet() end
-        end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+    ["UnitFrameVisuals.PortraitRows"] = { spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
             source = [====[set = function(value)
             if kind == "slider" then UP.SetNumber(unit, key, value, reason, { preview = true })
             else
@@ -721,16 +705,7 @@ return {
             else value = tonumber(value) or default end
             SetValue(unit, key, value, reason)
         end]====] } },
-    ["H4.UnitFrameVisuals.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Portrait.lua", source = [====[row.set = function(value)
-            if kind == "slider" then SetNumber(unit, key, value, row.reason, { preview = true })
-            else
-                if kind == "toggle" then value = value and true or false
-                else value = row.normalize and row.normalize(value or fallback) or (value or fallback) end
-                SetPortraitValue(unit, key, value, row.reason)
-            end
-            if row.afterSet then row.afterSet() end
-        end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+    ["H4.UnitFrameVisuals.3"] = { spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
             source = [====[set = function(value)
             if kind == "slider" then UP.SetNumber(unit, key, value, reason, { preview = true })
             else
@@ -881,12 +856,7 @@ return {
             gp.Set(gp.CurrentScope(), key, v, "font")
         end]====] } },
     ["H4.SwingTimers.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_SwingTimers.lua", source = [====[set = function(value) Swing.SetEnabled(value) M.Refresh(ctx) end]====] },
-    ["H4.UnitFrameVisuals.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Portrait.lua", source = [====[set = function(value)
-            value = value == "SEPARATE" and "SEPARATE" or "UNIFORM"
-            SetPortraitValue(unit, "portraitSizeMode", value, "MSUF2_PORTRAIT_SIZE_MODE")
-            p.Refresh()
-        end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+    ["H4.UnitFrameVisuals.6"] = { spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
             source = [====[set = function(value)
             value = value == "SEPARATE" and "SEPARATE" or "UNIFORM"
             UP.SetPortraitValue(unit, "portraitSizeMode", value, "MSUF2_PORTRAIT_SIZE_MODE")
@@ -1412,12 +1382,7 @@ end]====] },
             M._msuf2LastGroupPortraitSide = value
             P.SetValue(ctx, "portraitMode", value)
         end]====] } },
-    ["J5.UnitPortrait.Position"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Portrait.lua", source = [====[set = function(v)
-            M._msuf2LastPortraitSide[unit] = v == "RIGHT" and "RIGHT" or "LEFT"
-            SetPortraitValue(unit, "portraitMode", v or "LEFT", "MSUF2_PORTRAIT_MODE")
-            p.Refresh()
-        end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
+    ["J5.UnitPortrait.Position"] = { spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
             source = [====[set = function(v)
             LastSide()[unit] = v == "RIGHT" and "RIGHT" or "LEFT"
             UP.SetPortraitValue(unit, "portraitMode", v or "LEFT", "MSUF2_PORTRAIT_MODE")

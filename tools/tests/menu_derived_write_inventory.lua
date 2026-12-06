@@ -23,7 +23,7 @@ local function Marked(path, id)
     return false
 end
 local function Sited(fixture, id)
-    return Marked(fixture.path, id) or (fixture.spec ~= nil and Marked(fixture.spec.path, id))
+    return fixture.path ~= nil and Marked(fixture.path, id) or (fixture.spec ~= nil and Marked(fixture.spec.path, id))
 end
 for _, id in ipairs({ "J5.GroupAuras.AutoBlacklist", "J5.GlobalBars.OutlineTexture", "J5.ClassPower.SourceToggle",
     "J5.ClassPower.Alpha", "J5.ClassPower.NilDropdown", "J5.Schema.Selected" }) do
@@ -54,7 +54,7 @@ for path in manifest:gmatch('"path": "([^"\n]+%.lua)"') do
         end
     end
 end
-assert(hand <= 110, "remaining J5 hand setter count grew: " .. hand .. " (budget 110; baseline 116)")
+assert(hand <= 45, "remaining J5 hand setter count grew: " .. hand .. " (budget 45; baseline 116)")
 print("PASS remaining scalar writes: " .. count .. " frozen policies; owned hand setters 116 -> " .. hand)
 -- A native owner may normalize away non-search metadata. It must preserve
 -- the declaration's physical companion writes when re-owning the same widget.

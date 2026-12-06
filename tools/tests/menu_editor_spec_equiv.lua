@@ -1,8 +1,9 @@
--- A row built from its editor spec must be the control the hidden 7.0 page row gives: same widget, label, range,
--- value, enabled state, command and schema declaration, and the same saved-value change and apply requests on a
--- write. Every row spec and every presence spec with a write is built both ways in one world; the spec build
--- must not touch a hidden page. An optional fourth argument is a Lua pattern: only settings whose control id matches
--- it are compared (a fast rerun of one family); without it the whole scope runs, and that run is the gate.
+-- Every row spec and every presence spec with a write is built and written in one world, in every state that opens one of its
+-- gates, and held to what the spec itself says: one control identity, a gate its widget shows, no write while greyed, the saved key it
+-- owes, one undo step, and no hidden page touched. The page twin this once compared with is gone from the menu; the spec-to-page
+-- equivalence was proven once on the last tree that still had it (snapshots/pre-d1, 35 cells). An optional fourth argument is a Lua
+-- pattern: only settings whose control id matches it are checked (a fast rerun of one family); without it the whole scope runs, and
+-- that run is the gate.
 local root, client, scopeArg, filter = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = World.Open(root, client, {
@@ -20,10 +21,9 @@ local mw = World.Open(root, client, {
     clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
 })
 local M, env = mw.M, mw.env
--- The widget stub keeps two things the client frees, and each kept page shell holds its whole retired page: IsVisible answers the
--- frame's own flag (the client needs every ancestor shown), so a preview under a hidden retired page activates and registers its
--- CONFIG_APPLIED listener for good; and a fired timer stays in env.tickers with its callback. Both made the heap grow with every
--- hidden page build (about 8 MB per build of opt_bars on 64-bit Lua).
+-- The widget stub keeps two things the client frees: IsVisible answers the frame's own flag (the client needs every ancestor shown), so
+-- a preview under a hidden parent activates and registers its CONFIG_APPLIED listener for good; and a fired timer stays in
+-- env.tickers with its callback. Both grow the heap with every row this test builds and drops.
 function mw.world.widgets.Methods.IsVisible(self)
     local frame = self
     while frame do
@@ -154,68 +154,9 @@ function M.BuildPageEntry(page, ...)
     return BuildPageEntry(page, ...)
 end
 
--- Named exception 1, the page's own control. The group editor shows a tool row where the page's own control is not usable for the clone:
---   letThrough  the cloned widget would not write the catalog key (ControlSchema.MatchesWrite: a field of the selected corner slot's
---               record)
---   unprepared  the catalog entry names a selector that prepares the page (prepareKind "menuTab": the Portrait and Power text tabs of
---               the 7.0 Group page), which GroupEditor.Source refuses to clone (its guard before `widget:IsShown()`); the page side is
---               built with that selector cleared
---   select      the page shows the control only while its indicator is the selected one (the Level Text color switch, the Threat %
---               switches on the clients that have them)
--- The row spec is the real control the page shows, so the page side of these rows is that control: built with the let-through, or with
--- the indicator selected. The plain build is asserted to be the demoted tool row, so the exception ends the day the editor stops
--- demoting the row.
-local OWN_CONTROL = {
-    ["menu2.gf_indicators.group.corner.editor.category"] = { letThrough = true },
-    ["menu2.gf_indicators.group.corner.editor.spell_ids"] = { letThrough = true },
-    ["menu2.gf_indicators.group.corner.editor.mode"] = { letThrough = true },
-    ["menu2.gf_indicators.group.corner.editor.filter"] = { letThrough = true },
-    ["menu2.gf_indicators.group.field.leveltextdifficultycolor"] = { select = "levelText" },
-    ["menu2.gf_indicators.group.field.threattextcolorcurve"] = { select = "threatText" },
-    ["menu2.gf_indicators.group.field.threattextbackground"] = { select = "threatText" },
-    ["menu2.gf_layout.group.color.namebar"] = { letThrough = true },
-    ["menu2.gf_layout.group.text.power.full_value_short"] = { unprepared = true },
-}
--- The Portrait rows are all one case (a menuTab-prepared field of the Portrait tab); the switch is a list switch the editor does build.
-local OWN_PATTERN = { { "^menu2%.gf_layout%.group%.portrait%.", { unprepared = true }, "%.portrait%.enabled$" } }
-local function OwnOf(control)
-    if OWN_CONTROL[control] then return OWN_CONTROL[control] end
-    for _, entry in ipairs(OWN_PATTERN) do
-        if control:find(entry[1]) and not (entry[3] and control:find(entry[3])) then return entry[2] end
-    end
-end
-local pageOwn, taken = false, { own = 0, previewField = 0, groupButton = 0, groupNeeds = 0,
-    hidden = 0, segment = 0, spellPainter = 0, selector = 0, noNativeFrame = 0, previewSwitch = 0, hiddenShape = 0, pageTool = 0,
-    tileDefault = 0 }
-local MatchesWrite = M.ControlSchema.MatchesWrite
-function M.ControlSchema.MatchesWrite(...) return pageOwn or MatchesWrite(...) end
-local function AsPageOwn(setting, build)
-    local own = OwnOf(setting.control)
-    if not own then return build() end
-    local selected, prepareKind = M.gfStatusIconSelection, setting.prepareKind
-    if own.select then M.SetMenuStateValue("gfStatusIconSelection", own.select) end
-    if own.unprepared then setting.prepareKind = nil end
-    pageOwn = own.letThrough == true
-    local first, second = build()
-    pageOwn = false
-    setting.prepareKind = prepareKind
-    if selected ~= nil then M.SetMenuStateValue("gfStatusIconSelection", selected) end
-    return first, second
-end
-
--- The hover reason of a greyed row as the user meets it. A spec row carries its own; the page row's editor clone carries none, so
--- the page side reads the hidden page control the clone was made from (the page built it for the clone just before).
-local function PageReason(setting, scope)
-    local adapter = ui.mod.adapter
-    local old, invoke
-    old, invoke = AsPageOwn(setting, function()
-        if GROUPS[scope] then return adapter.PaletteSource(setting, scope) end
-        return Rows.ResolveReset(setting, scope)
-    end)
-    if not old then return end
-    if invoke then return invoke(M.Widgets.DisabledReasonText, old) end
-    return M.Widgets.DisabledReasonText(old)
-end
+-- What each spec-side check took, for the PASS line.
+local taken = { previewField = 0, groupButton = 0, groupNeeds = 0, hidden = 0, segment = 0, spellPainter = 0, selector = 0,
+    noNativeFrame = 0, previewSwitch = 0, hiddenShape = 0, owed = 0, ephemeral = 0, greyed = 0 }
 
 local function Describe(widget, holder, reason)
     local out = { type = widget:GetObjectType(), kind = widget._msuf2ControlKind, height = holder:GetHeight() }
@@ -261,7 +202,7 @@ local function Describe(widget, holder, reason)
     return out
 end
 
-local function Build(setting, spec)
+local function Build(setting)
     -- The aura rows read a snapshot of the profile; this test edits the saved tables in place between builds.
     M.UnitEditorAuraRows.Release()
     -- The aura model seeds its default filters once per saved table; seed them at the start of every build, so a row's
@@ -269,24 +210,9 @@ local function Build(setting, spec)
     local model = mw.core.MSUF_Auras3.MenuModel
     model.InvalidateDefaultSeedCache()
     if not GROUPS[ui.scope] then model.LaneFiltersEnabled(ui.scope, "buff") end
-    local rows = Specs.rows
     -- A build is a fresh paint: the group frame switch is read again, as a refresh of the editor does.
     ui.controlRevision = (ui.controlRevision or 0) + 1
-    -- A page row keeps the gate state of its last write; a fresh page reads the saved state like a first build.
-    if not spec then Specs.rows = {} M.InvalidatePage(setting.page) end
-    local parent = env.CreateFrame("Frame", nil, ui.inspectorChild)
-    local widget, holder = ui.mod.adapter.BuildRow(parent, setting, ui, ui.inspectWidth)
-    if not spec and OwnOf(setting.control) then
-        assert(widget._msuf2EditorTool, "the group editor no longer demotes " .. setting.control .. " to a tool row")
-        M.InvalidatePage(setting.page)
-        widget, holder = AsPageOwn(setting, function()
-            return ui.mod.adapter.BuildRow(env.CreateFrame("Frame", nil, ui.inspectorChild), setting, ui, ui.inspectWidth)
-        end)
-        assert(not widget._msuf2EditorTool, "the page's own control was not built for " .. setting.control)
-        taken.own = taken.own + 1
-    end
-    Specs.rows = rows
-    return widget, holder
+    return ui.mod.adapter.BuildRow(env.CreateFrame("Frame", nil, ui.inspectorChild), setting, ui, ui.inspectWidth)
 end
 
 -- The undo steps the last write recorded, canonical, and as a list.
@@ -310,12 +236,10 @@ local function History()
     end
     return Canon(out), out
 end
--- The list switches whose hidden page records their undo step otherwise than the control's own row does. Each is a real difference
--- the strict compare found, kept as one named case; every other switch must match exactly, step for step.
---   renamed  the page records one step under a code name (the apply reason, the saved key); the row spec records it under the
---            control's label and source, as a click on the control records it
---   added    the page records no step (its setter runs outside a click); the row spec records the one step the click owes
---   status   renamed, and the page writes the status twice where the row spec writes once
+-- The list switches whose spec records the undo step as a click on the control does, under the control's own label and source:
+--   renamed  a step the hidden page once recorded under a code name (the apply reason, the saved key)
+--   added    a switch whose setter ran outside a click, so the spec's click owes the one step
+--   status   renamed (the hidden page also wrote the status twice; that repeat was never part of the row spec's check)
 local STEP_CASES = {
     renamed = { "absorb%.negative%.enabled$", "absorb%.heal%.prediction%.enabled$", "absorb%.positive%.enabled$" },
     added = { "gloss%.health%.enabled$", "gloss%.power%.enabled$", "^menu2%.uf_player%.auras%.custom%-container%.",
@@ -327,31 +251,10 @@ local function StepCase(control)
         for _, pattern in ipairs(patterns) do if control:find(pattern) then return case end end
     end
 end
--- The page switch's observation as its row spec's switch would record the step: only the step's label and source (and the
--- doubled status write) change, and only after the row spec's own step is shown to be the control's label and source, once.
-local function AsOwnStep(case, access, specOut, pageOut, pageSteps, specSteps)
+local function CheckOwnStep(access, steps)
     local label = M.Tr(access.declaration.labelKey)
-    assert(#specSteps == 1 and specSteps[1].label == label and specSteps[1].source == access.command.sourceFn(label),
-        "a list switch's row spec must record one undo step under the control's own label and source: " .. Canon(specSteps))
-    if case == "added" then
-        assert(#pageSteps == 0, "the page switch was expected to record no undo step: " .. Canon(pageSteps))
-        pageOut.history = Canon(specSteps)
-    else
-        assert(#pageSteps == 1, "the page switch was expected to record one undo step: " .. Canon(pageSteps))
-        pageSteps[1].label, pageSteps[1].source = label, specSteps[1].source
-        pageOut.history = Canon(pageSteps)
-    end
-    if case == "status" then
-        -- Both sides' effects as a set, in first-seen order: the page repeats the write, the row spec does it once.
-        for _, out in ipairs({ specOut, pageOut }) do
-            local seen, once = {}, {}
-            for _, entry in ipairs(out.log) do
-                local key = Canon(entry)
-                if not seen[key] then seen[key] = true once[#once + 1] = entry end
-            end
-            out.log = once
-        end
-    end
+    assert(#steps == 1 and steps[1].label == label and steps[1].source == access.command.sourceFn(label),
+        "a list switch's row spec must record one undo step under the control's own label and source: " .. Canon(steps))
 end
 local toolResult
 local OpenTool = M.EditorPilot.OpenTool
@@ -371,7 +274,7 @@ end
 local VIEW_STATE = { "gfSpellIndicatorSelection", "gfSpellMultiSpecSelection" }
 -- how: "click" presses the control (a page tile or button, not what its kind says), "drag" drops a page drag row on slot dragSlot.
 -- Returns the write as one string and as its parts.
-local function Write(widget, setting, viaSpec, how, dragSlot)
+local function Write(widget, setting)
     M.ClearHistory()
     applyLog, toolResult = {}, nil
     local before = Copy(DB)
@@ -379,18 +282,11 @@ local function Write(widget, setting, viaSpec, how, dragSlot)
     for _, key in ipairs(VIEW_STATE) do view[key] = Copy(M[key]) end
     local kind = widget._msuf2CommandAction and widget._msuf2CommandAction.kind or "button"
     if not widget._msuf2CommandAction and widget:GetObjectType() == "EditBox" then kind = "composite" end
-    if how == "click" then
-        widget:Click("LeftButton")
-    elseif how == "tile" or widget._tiles then
-        -- A spell tile (the page's own, or the first tile of the row spec's grid): the right click toggles the spell, the left click selects it.
-        local tile = widget._tiles and widget._tiles[1] or widget
+    if widget._tiles then
+        -- The first tile of the row spec's spell grid: the right click toggles the spell, the left click selects it.
+        local tile = widget._tiles[1]
         tile:Click("RightButton")
         tile:Click("LeftButton")
-    elseif how == "drag" then
-        -- The stub frames have no screen position: the drop gives the dragged row's center on the slot (26 px apart) and the list's top.
-        widget:GetParent().GetTop, widget.GetCenter = function() return 0 end, function() return 0, -((dragSlot - 1) * 26 + 11) end
-        widget:GetScript("OnDragStart")(widget)
-        widget:GetScript("OnDragStop")(widget)
     elseif widget._msuf2DragRow then
         -- The highlight order list, switched on for the scope: drop its first row on the second slot. The stub frames have
         -- no screen position, so the drop gives the dragged row's center and the list's top.
@@ -433,33 +329,28 @@ local function Write(widget, setting, viaSpec, how, dragSlot)
     end
     mw:RunTimers()
     -- The user leaves the part after the write. The runtime flag of the group Runtime Preview is no saved key, so only the hide hook
-    -- of the editor's own switch turns it off here; the page's clone (the page's own lifecycle never ran on it) has none, so the
-    -- harness stops that side. The inspector also hides the row while it scrolls out of view: the preview runs on through that, and
-    -- stops when the user leaves the part or the group or the inspector closes.
+    -- of the editor's own switch turns it off here. The inspector also hides the row while it scrolls out of view: the preview runs
+    -- on through that, and stops when the user leaves the part or the group or the inspector closes.
     if widget._msuf2CommandAction and setting.control:find("field.dispeloverlaypreview", 1, true) then
         local PublicGlobals = mw.core.PublicGlobals
-        if viaSpec then
-            local group = ui.scope:sub(4)
-            local function Running() return PublicGlobals.MSUF_DispelOverlayPreviewMode == true end
-            local leaves = {
-                part = function() local key = ui.inspectedKey ui.inspectedKey = "-" return function() ui.inspectedKey = key end end,
-                group = function() local scope = ui.scope ui.scope = "gf_other" return function() ui.scope = scope end end,
-                inspector = function() ui.inspector:Hide() return function() ui.inspector:Show() end end,
-            }
-            World.FireVisibilityScripts(widget)
+        local group = ui.scope:sub(4)
+        local function Running() return PublicGlobals.MSUF_DispelOverlayPreviewMode == true end
+        local leaves = {
+            part = function() local key = ui.inspectedKey ui.inspectedKey = "-" return function() ui.inspectedKey = key end end,
+            group = function() local scope = ui.scope ui.scope = "gf_other" return function() ui.scope = scope end end,
+            inspector = function() ui.inspector:Hide() return function() ui.inspector:Show() end end,
+        }
+        World.FireVisibilityScripts(widget)
+        PublicGlobals.MSUF_SetDispelOverlayPreview(true, group)
+        widget:Hide()
+        assert(Running(), "the Runtime Preview stopped when its row scrolled out of the inspector: " .. setting.control)
+        for _, name in ipairs({ "part", "group", "inspector" }) do
+            widget:Show()
             PublicGlobals.MSUF_SetDispelOverlayPreview(true, group)
+            local restore = leaves[name]()
             widget:Hide()
-            assert(Running(), "the Runtime Preview stopped when its row scrolled out of the inspector: " .. setting.control)
-            for _, name in ipairs({ "part", "group", "inspector" }) do
-                widget:Show()
-                PublicGlobals.MSUF_SetDispelOverlayPreview(true, group)
-                local restore = leaves[name]()
-                widget:Hide()
-                restore()
-                assert(not Running(), "the Runtime Preview kept running after the user left the " .. name .. ": " .. setting.control)
-            end
-        else
-            PublicGlobals.MSUF_SetDispelOverlayPreview(false)
+            restore()
+            assert(not Running(), "the Runtime Preview kept running after the user left the " .. name .. ": " .. setting.control)
         end
     end
     local diff = Diff(before, DB, "DB", {})
@@ -474,21 +365,15 @@ local function Write(widget, setting, viaSpec, how, dragSlot)
         if type(now) == "table" and type(view[key]) == "table" then Restore(now, view[key]) end
     end
     M.UnitEditorAuraRows.Release()
-    local tool = ui.controlTool and ui.controlTool.body and "tool" or "-"
     if widget._msuf2EditorTool then
-        M.EditorPilot.CloseTool(ui)
         if M.AuraLists.Hide then M.AuraLists.Hide(ui) end
         if ui.inspector and not ui.inspector:IsShown() then ui.inspector:Show() ui.previewColumn:Show() end
     end
-    return Canon(diff) .. "|" .. Canon(log) .. "|" .. history .. "|" .. tostring(toolResult) .. "|" .. tool .. (#viewDiff > 0 and "|" .. Canon(viewDiff) or ""),
-        { diff = Canon(diff), log = Canon(log), history = history }
+    return Canon(diff) .. "|" .. Canon(log) .. "|" .. history .. "|" .. tostring(toolResult) .. (#viewDiff > 0 and "|" .. Canon(viewDiff) or "")
 end
 
--- Power family (Power, Class resource, Alt mana bar, Resource marks, Extra health bar). The hidden Class Resources page
--- gates its controls only in its own refresh, which an editor build never runs: its first paint has every control on.
--- The hook below runs that refresh after every build of the page, so a spec gate is held to the page's gate as the user
--- sees it after the first write. The states set what those gates read; each match names only the rows that read the
--- gate, as every state is one more rebuild of the large hidden page.
+-- The states below set what a row's gate reads (Power, Class resource, Alt mana bar, Resource marks, Extra health bar and the families
+-- after them); each match names only the rows that read the gate, as every state is one more build of the row.
 do
     -- A resource mark's color curve (MSUF_CP_ResourceMarks.lua) sets its points through :SetRGBA, which the world's CreateColor lacks.
     local create = env.CreateColor
@@ -500,15 +385,6 @@ do
             end
             return color
         end
-    end
-    local build = M.BuildPageEntry
-    function M.BuildPageEntry(page, ...)
-        local entry = build(page, ...)
-        if page == "classpower" and M.RefreshClassPowerDetachedState then M.RefreshClassPowerDetachedState() end
-        -- The Colors page hides the slot swatches a resource has none of in its own refresh (RefreshSlotControls), as the class resource
-        -- gates above: a spec's slot gate is held to the page as the user sees it after the first refresh.
-        if page == "opt_colors" and entry then M.RunEntryRefreshers(entry, { force = true }) end
-        return entry
     end
 end
 local STATES = {
@@ -676,37 +552,33 @@ local STATES = {
         conf.powerBarBorderEnabled, conf.showPowerBar = true, false
     end },
     { name = "bars custom", match = "opt%.bars", set = function(conf) conf.hlOverride, conf.healthGlossEnabled = true, true end },
-    -- The castbar states. A list switch of a castbar part is gated by the provider (a page built under another provider
-    -- would answer stale), so each state rebuilds the unit page; the presence rows run every state on every scope, so a
-    -- unit without a castbar is skipped.
+    -- The castbar states. A list switch of a castbar part is gated by the provider; the presence rows run every state on every scope,
+    -- so a unit without a castbar is skipped.
     { name = "castbar hidden", match = "unit%.castbar%.", set = function(_, db, unit)
         local fields = M.UnitPage.CASTBAR_FIELDS[unit]
-        if fields then db.general[fields.backend] = "HIDE" M.InvalidatePage("uf_" .. unit) end
+        if fields then db.general[fields.backend] = "HIDE" end
     end },
     { name = "castbar blizzard", match = "unit%.castbar%.", set = function(_, db, unit)
         local fields = M.UnitPage.CASTBAR_FIELDS[unit]
-        if fields then db.general[fields.backend] = "BLIZZARD" M.InvalidatePage("uf_" .. unit) end
+        if fields then db.general[fields.backend] = "BLIZZARD" end
     end },
     { name = "castbar force off", match = "unit%.castbar%.", set = function(_, db, unit)
         local fields = M.UnitPage.CASTBAR_FIELDS[unit]
-        if fields then db.general[fields.backend] = "FORCE_OFF" M.InvalidatePage("uf_" .. unit) end
+        if fields then db.general[fields.backend] = "FORCE_OFF" end
     end },
     { name = "castbar parts off", match = "unit%.castbar%.", set = function(_, db, unit)
         local fields = M.UnitPage.CASTBAR_FIELDS[unit]
         if not fields then return end
         db.general[fields.icon], db.general[fields.text], db.general[fields.time], db.general[fields.targetName] = false, false, false, false
-        M.InvalidatePage("uf_" .. unit)
     end },
     { name = "castbar target text, manual spell width", match = "unit%.castbar%.", set = function(_, db, unit)
         local fields = M.UnitPage.CASTBAR_FIELDS[unit]
         if not fields then return end
         db.general[fields.targetName], db.general[fields.match] = true, "unitframe"
         db.general[M.UnitPage.CastbarSpecKit.prefix[unit] .. "SpellNameTruncate"] = "CLIP"
-        M.InvalidatePage("uf_" .. unit)
     end },
     { name = "portrait on", match = "portrait_cast_icon", set = function(conf, _, unit)
         conf.portraitMode = "LEFT"
-        M.InvalidatePage("uf_" .. unit)
     end },
     { name = "castbar color overrides on", match = "castbar%.%a+%.override", set = function(_, db)
         db.general.playerCastbarOverrideEnabled, db.general.playerCastbarOverrideMode, db.general.focusCastbarOverrideEnabled = true, "CUSTOM", true
@@ -760,16 +632,7 @@ local STATES = {
         db.general.showGCDBar, db.general.gcdBarDetached = true, true
     end },
 }
--- Priority Frames placed freely: the attachment sliders grey out (Specs/MSUF_Menu2_Specs_GroupPriority.lua). The hidden page
--- greys them in its own refresh, which an editor build never runs, so the page is refreshed after every build as a write would.
-do
-    local build = M.BuildPageEntry
-    function M.BuildPageEntry(page, ...)
-        local entry = build(page, ...)
-        if page == "gf_priority" and entry then M.RunEntryRefreshers(entry, { force = true }) end
-        return entry
-    end
-end
+-- Priority Frames placed freely: the attachment sliders grey out (Specs/MSUF_Menu2_Specs_GroupPriority.lua).
 STATES[#STATES + 1] = { name = "priority free", match = "placement%.attach", set = function(conf) conf.anchorMode = "FREE" end }
 GROUP_STATES["priority free"] = true
 -- Group layout gates (Specs/MSUF_Menu2_Specs_GroupLayout.lua, ...GroupLayoutAdditional.lua): each state turns on the switch whose rows
@@ -779,16 +642,6 @@ local function GroupState(name, change, ...)
     for _, match in ipairs({ ... }) do
         STATES[#STATES + 1] = { name = name, match = match, set = function(conf, db, unit) conf.enabled = true change(conf, db, unit) end }
     end
-end
--- The hidden page greys its power rows when its refreshers run; a state changes the saved record behind its back.
-local function RefreshGroupPage(unit)
-    local previous = M.editorGroupScope
-    M.editorGroupScope = unit:sub(4)
-    M.RunEntryRefreshers(M.BuildPageEntry("gf_layout", "editor"), { force = true })
-    M.editorGroupScope = previous
-end
-local function PowerState(name, change, ...)
-    GroupState(name, function(conf, db, unit) change(conf) RefreshGroupPage(unit) end, ...)
 end
 GroupState("group offline hidden", function(conf) conf.hideOfflineEnabled = true end, "group%.field%.hideoffline", "group%.field%.offline")
 GroupState("group offline fade", function(conf) conf.offlineFadeEnabled = true end, "group%.field%.offlinealpha")
@@ -815,12 +668,12 @@ GroupState("group buff coverage on", function(conf) conf.buffCoverageEnabled = t
 GroupState("group blessing priorities on", function(conf)
     conf.buffCoverageEnabled, conf.buffCoverageBlessingPriorities = true, true
 end, "group%.field%.buffcoverageblessing")
--- The rows that wait for the power bar; its border switch is a list switch the page answers from a build the state did not refresh.
+-- The rows that wait for the power bar.
 local POWER_ROWS = { "group%.field%.powerheight", "group%.field%.powersmooth", "group%.field%.powerchunked", "group%.field%.powershow",
     "group%.field%.powerbarborderthickness", "group%.field%.powerbardetached", "group%.field%.embedpower", "group%.field%.detachedpower" }
-PowerState("group power off", function(conf) conf.powerBarEnabled = false end, unpack(POWER_ROWS))
-PowerState("group power detached", function(conf) conf.powerBarDetached = true end, unpack(POWER_ROWS))
-PowerState("group power border", function(conf) conf.powerBarBorderEnabled = true end, "group%.field%.powerbarborder")
+GroupState("group power off", function(conf) conf.powerBarEnabled = false end, unpack(POWER_ROWS))
+GroupState("group power detached", function(conf) conf.powerBarDetached = true end, unpack(POWER_ROWS))
+GroupState("group power border", function(conf) conf.powerBarBorderEnabled = true end, "group%.field%.powerbarborder")
 GroupState("group power fill", function(conf) conf.powerSmoothFill, conf.powerChunkedFill = true, false end, "group%.field%.power%a+fill")
 GroupState("group name off", function(conf) conf.showName = false end, "group%.field%.name", "group%.field%.hidename")
 GroupState("group hp text off", function(conf) conf.showHPText = false end, "group%.field%.textdelimiter", "group%.field%.hptext",
@@ -836,42 +689,42 @@ GroupState("group hp slot own", function(conf)
 end, "group%.text%.hp%.slot")
 GroupState("group anchor custom", function(conf) conf.anchorToFrame = "MyCustomFrame" end, "group%.anchor%.custom", "group%.field%.anchortoframe")
 GroupState("group anchor standard", function(conf) conf.anchorToFrame = "player" end, "group%.anchor%.custom")
--- The Party portrait, the power text and the name strip (the same two spec files): each state wakes the rows that wait for the switch or
--- choice it sets, and the page is refreshed after it as it is after a power state.
+-- The Party portrait, the power text and the name strip (the same two spec files): each state wakes the rows that wait for the switch
+-- or choice it sets.
 local PORTRAIT_ROWS, POWER_TEXT_ROWS = "group%.portrait%.", { "group%.text%.power%.", "group%.field%.powertext" }
-PowerState("group portrait on", function(conf) conf.portraitMode = "LEFT" end, PORTRAIT_ROWS)
-PowerState("group portrait right", function(conf) conf.portraitMode = "RIGHT" end, "portrait%.position")
-PowerState("group portrait detached", function(conf) conf.portraitMode, conf.portraitPlacement = "LEFT", "DETACHED" end,
+GroupState("group portrait on", function(conf) conf.portraitMode = "LEFT" end, PORTRAIT_ROWS)
+GroupState("group portrait right", function(conf) conf.portraitMode = "RIGHT" end, "portrait%.position")
+GroupState("group portrait detached", function(conf) conf.portraitMode, conf.portraitPlacement = "LEFT", "DETACHED" end,
     "portrait%.portraitplacement", "portrait%.portraitdetached", "portrait%.position")
-PowerState("group portrait overlay", function(conf) conf.portraitMode, conf.portraitPlacement = "LEFT", "OVERLAY" end,
+GroupState("group portrait overlay", function(conf) conf.portraitMode, conf.portraitPlacement = "LEFT", "OVERLAY" end,
     "portrait%.portraitoverlay", "portrait%.position")
-PowerState("group portrait overlay full", function(conf)
+GroupState("group portrait overlay full", function(conf)
     conf.portraitMode, conf.portraitPlacement, conf.portraitOverlayAlign = "LEFT", "OVERLAY", "FULL"
 end, "portrait%.portraitsize", "portrait%.portraitwidth", "portrait%.portraitheight", "portrait%.portraitoverlay")
-PowerState("group portrait size separate", function(conf) conf.portraitMode, conf.portraitSizeMode = "LEFT", "SEPARATE" end,
+GroupState("group portrait size separate", function(conf) conf.portraitMode, conf.portraitSizeMode = "LEFT", "SEPARATE" end,
     "portrait%.portraitsize", "portrait%.portraitwidth", "portrait%.portraitheight")
-PowerState("group portrait size uniform", function(conf) conf.portraitMode, conf.portraitSizeMode = "LEFT", "UNIFORM" end,
+GroupState("group portrait size uniform", function(conf) conf.portraitMode, conf.portraitSizeMode = "LEFT", "UNIFORM" end,
     "portrait%.portraitsize", "portrait%.portraitwidth", "portrait%.portraitheight")
-PowerState("group portrait 3D", function(conf) conf.portraitMode, conf.portraitRender = "LEFT", "3D" end,
+GroupState("group portrait 3D", function(conf) conf.portraitMode, conf.portraitRender = "LEFT", "3D" end,
     "portrait%.portraitrender", "portrait%.portraitmodel", "portrait%.portraitzoom")
-PowerState("group portrait class", function(conf) conf.portraitMode, conf.portraitRender = "LEFT", "CLASS" end,
+GroupState("group portrait class", function(conf) conf.portraitMode, conf.portraitRender = "LEFT", "CLASS" end,
     "portrait%.portraitclassstyle", "portrait%.portraitzoom", "portrait%.portraitpan", "portrait%.portraitmodel")
-PowerState("group portrait border", function(conf) conf.portraitMode, conf.portraitBorderStyle = "LEFT", "SOLID" end,
+GroupState("group portrait border", function(conf) conf.portraitMode, conf.portraitBorderStyle = "LEFT", "SOLID" end,
     "portrait%.portraitborder", "portrait%.portraitedgesoftness", "portrait%.portraitfillborder")
-PowerState("group portrait border relief", function(conf)
+GroupState("group portrait border relief", function(conf)
     conf.portraitMode, conf.portraitBorderStyle, conf.portraitBorderArt = "LEFT", "SOLID", "RELIEF"
 end, "portrait%.portraitborder", "portrait%.portraitfillborder")
-PowerState("group portrait shape blizzard", function(conf)
+GroupState("group portrait shape blizzard", function(conf)
     conf.portraitMode, conf.portraitShape, conf.portraitBorderStyle = "LEFT", "BLIZZARD", "SOLID"
 end, "portrait%.portraitshape", "portrait%.portraitedgesoftness", "portrait%.portraitfillborder")
-PowerState("group portrait background", function(conf) conf.portraitMode, conf.portraitBgEnabled = "LEFT", true end, "portrait%.portraitbg")
-PowerState("group portrait background class", function(conf)
+GroupState("group portrait background", function(conf) conf.portraitMode, conf.portraitBgEnabled = "LEFT", true end, "portrait%.portraitbg")
+GroupState("group portrait background class", function(conf)
     conf.portraitMode, conf.portraitBgEnabled, conf.portraitBgColorMode = "LEFT", true, "CLASS"
 end, "portrait%.portraitbg")
-PowerState("group power text on", function(conf) conf.showPowerText, conf.showPower = true, true end, unpack(POWER_TEXT_ROWS))
-PowerState("group power text off", function(conf) conf.showPowerText, conf.showPower = false, false end, unpack(POWER_TEXT_ROWS))
-PowerState("group power numbers", function(conf) conf.showPowerText, conf.powerTextCenter = true, "CURRENT" end, unpack(POWER_TEXT_ROWS))
-PowerState("group power slot own", function(conf)
+GroupState("group power text on", function(conf) conf.showPowerText, conf.showPower = true, true end, unpack(POWER_TEXT_ROWS))
+GroupState("group power text off", function(conf) conf.showPowerText, conf.showPower = false, false end, unpack(POWER_TEXT_ROWS))
+GroupState("group power numbers", function(conf) conf.showPowerText, conf.powerTextCenter = true, "CURRENT" end, unpack(POWER_TEXT_ROWS))
+GroupState("group power slot own", function(conf)
     conf.showPowerText, conf.powerTextLeft, conf.powerTextCenter = true, "PERCENT", "CURRENT"
     conf.powerTextLeftHidePercentSymbol, conf.powerTextCenterHidePercentSymbol = true, false
     conf.powerTextLeftFontSize, conf.powerTextCenterFontSize = 14, 16
@@ -933,18 +786,9 @@ Container("custom filters off", "custom%-container%.filters%.", function(item, i
     if index < 4 then item.filters.enabled, item.filters.exclusive = false, "raid" end
 end)
 
--- Group indicators and bars (Specs_GroupIndicators.lua). Those pages gate their sub-controls only in their own refresh, which a
--- hidden editor build never runs: the hook runs it after every build, so a spec gate is held to the page's gate as the user sees
--- it after the first write. Each state turns on the master switches the rows read, with the frame on.
+-- Group indicators and bars (Specs_GroupIndicators.lua). Each state turns on the master switches the rows read, with the frame on.
 local raised = 0 -- builds of the Runtime Preview switch left to meet the preview raised (the state below)
 do
-    local build = M.BuildPageEntry
-    function M.BuildPageEntry(page, ...)
-        local entry = build(page, ...)
-        -- gf_auras too: a lane's Layout and Bars rows gate in the refresh of the lane view the build selects (Specs_GroupAuras, Specs_AuraBars).
-        if (page == "gf_indicators" or page == "gf_bars" or page == "gf_auras") and entry then M.RunEntryRefreshers(entry) end
-        return entry
-    end
     local function GroupState(name, match, change)
         GROUP_STATES[name] = true
         STATES[#STATES + 1] = { name = name, match = match, set = function(conf)
@@ -960,9 +804,8 @@ do
     GroupState("dispel symbol top", "gf_bars%.group%.field%.dispelsymbol", function(conf)
         conf.dispelSymbolEnabled, conf.dispelSymbolMode = true, "TOP"
     end)
-    -- The Runtime Preview running while the Dispel Overlay master is off: the page's section refresh and the editor row's gate both
-    -- drop it, so the switch reads off on both sides. The runtime flag is no saved key and the page's build drops it first, so each
-    -- of the state's two builds (page, editor) meets it raised again.
+    -- The Runtime Preview running while the Dispel Overlay master is off: the editor row's gate drops it, so the switch reads off. The
+    -- runtime flag is no saved key and the row's build drops it first, so the state's build meets it raised again.
     local buildRow = ui.mod.adapter.BuildRow
     function ui.mod.adapter.BuildRow(parent, setting, ...)
         if raised > 0 and setting.control:find("field.dispeloverlaypreview", 1, true) then
@@ -972,7 +815,7 @@ do
         return buildRow(parent, setting, ...)
     end
     GroupState("dispel preview master off", "gf_bars%.group%.field%.dispeloverlaypreview", function(conf)
-        conf.dispelOverlayEnabled, raised = false, 2
+        conf.dispelOverlayEnabled, raised = false, 1
     end)
     -- The status rows: every indicator on (the selected one's rows are on), every indicator off with the frame on, and the level, role
     -- and threat options that read one indicator's switch.
@@ -1016,20 +859,18 @@ do
     end
 end
 
--- Named exception 5, the spell rows (the Spell indicators part of Specs_GroupIndicators.lua).
---   letThrough  as exception 1: the group editor demotes the record rows of the selected spell to tool rows (their saved key is a pattern
---               the cloned widget does not write), so the page side is the page's own control
---   only        the page shows the control in some shapes of the selected spell only (the icon effect of an icon, the bar rows of a bar, the
---               timer rows of a bar with its timer, the multi-spec rows of the multi-spec entry). The row is compared in the states that
---               show it; in every other state the page must hide it and the editor must list it greyed (CheckHidden)
---   segment     the workspace selectors choose what the Auras parts edit: the page and the row spec both leave the part of that lane
---               selected (that part builds its own rows), so the part each leaves selected is asserted (AsWorkspacePart)
---   painter     the group editor shows a plain tool row for the page's color shortcut, so the page side is the page's own shortcut,
---               clicked inside the group (CheckPainter)
---   selector    the multi-spec selector declares no saved key on the page (it is menu state), so the editor never clones it; the page's
---               own dropdown is the page side, read and written as the row spec's is, in the states that show it (CheckSelectors)
+-- The spell rows (the Spell indicators part of Specs_GroupIndicators.lua).
+--   only        the row shows in some shapes of the selected spell only (the icon effect of an icon, the bar rows of a bar, the timer
+--               rows of a bar with its timer, the multi-spec rows of the multi-spec entry). It is checked in the states that show it;
+--               in every other state the editor must list it greyed (CheckHidden)
+--   segment     the workspace selectors choose what the Auras parts edit: the row spec leaves the part of that lane selected, and
+--               the part it leaves selected is asserted (CheckWorkspacePart)
+--   painter     the spell's color shortcut rows, held by CheckPainter
+--   selector    the multi-spec selector declares no saved key (it is menu state), so it is read and written in the states that show it
+--               (CheckSelectors)
 -- The test world's player has no tracked spell, so each state picks a spec (Holy Paladin where the client has it, else the first with trackable
 -- spells): its first spell is the selected one.
+local ONLY = {} -- control id -> the spell states that show it
 local SPELL = { id = "menu2.gf_auras.group.spell.", match = "gf_auras%.group%.spell%.",
     segment = {
         ["menu2.gf_auras.auras.group-workspace.container-selector"] = "Auras",
@@ -1040,22 +881,16 @@ local SPELL = { id = "menu2.gf_auras.group.spell.", match = "gf_auras%.group%.sp
     painter = { ["menu2.gf_auras.group.spell.selected.color"] = true, ["menu2.gf_auras.group.spell.frame.color"] = true },
     selector = { ["menu2.gf_auras.group.spell.multi_spec.selector"] = true } }
 do
-    local function Own(only, ...)
-        local states
-        if only then
-            states = {}
-            for _, name in ipairs(only) do states[name] = true end
-        end
-        for _, tail in ipairs({ ... }) do OWN_CONTROL[SPELL.id .. tail] = { letThrough = true, only = states } end
+    local function Only(states, ...)
+        local shown = {}
+        for _, name in ipairs(states) do shown[name] = true end
+        for _, tail in ipairs({ ... }) do ONLY[SPELL.id .. tail] = shown end
     end
-    Own(nil, "selected.auto_blacklist", "selected.only_mine", "selected.enabled", "selected.spell_ids", "selected_aura",
-        "selected.placed.type", "selected.frame.type", "selected.layer", "placed.growth", "placed.anchor", "placed.barwidth",
-        "placed.size", "frame.priority", "frame.thickness", "frame.alpha", "frame.layer")
-    Own({ "spell icon" }, "placed.iconeffect")
-    Own({ "spell bar", "spell bar timer" }, "placed.barsmoothfill", "placed.barshowtimer")
-    Own({ "spell bar timer" }, "placed.bartimeranchor", "placed.bartimerx", "placed.bartimery")
-    Own({ "spell multi", "spell multi shared" }, "multi_spec.selector")
-    Own({ "spell multi" }, "multi_spec.tracked")
+    Only({ "spell icon" }, "placed.iconeffect")
+    Only({ "spell bar", "spell bar timer" }, "placed.barsmoothfill", "placed.barshowtimer")
+    Only({ "spell bar timer" }, "placed.bartimeranchor", "placed.bartimerx", "placed.bartimery")
+    Only({ "spell multi", "spell multi shared" }, "multi_spec.selector")
+    Only({ "spell multi" }, "multi_spec.tracked")
     local function SpellSpec()
         local registry = M.GroupIndicatorsParts.GF().SpellIndicators
         if registry.SpecInfo.HolyPaladin then return "HolyPaladin" end
@@ -1118,9 +953,9 @@ do
         SpellState("spell weakened", function() end, "ClassicPriest", "WeakenedSoul")
     end
 end
--- Named exception 2, the preview fields. The size of a status indicator and of the Group Number is a field of the group preview: the page's
--- row is a hidden button, and the editor's tool row for it opened that hidden page. The row spec's tool selects the field on the preview
--- (Specs.OpenPreviewField) and builds no page. The click must report true and leave the preview editing exactly this setting's handle.
+-- The preview fields. The size of a status indicator and of the Group Number is a field of the group preview: the row spec's tool selects
+-- the field on the preview (Specs.OpenPreviewField) and builds no page. The click must report true and leave the preview editing exactly
+-- this setting's handle.
 local function SizeHandle()
     local box = ui.groupBox or ui.unitBox
     return box._selectedHandle or box._msuf2SelectionBar.inspectedStatus
@@ -1133,224 +968,101 @@ end
 local function CheckPreviewField(setting, specWrite)
     local handle = ui.mod.adapter.PreviewField(ui, nil, setting)
     assert(handle and SizeHandle() == handle, "the size tool did not select the preview field: " .. setting.control)
-    assert(specWrite:find("|true|-", 1, true) and pageBuilds == 0, "the size tool built a page or reported failure: " .. setting.control .. " " .. specWrite)
+    assert(specWrite:find("|true", 1, true) and pageBuilds == 0, "the size tool built a page or reported failure: " .. setting.control .. " " .. specWrite)
     taken.previewField = taken.previewField + 1
 end
--- The same exception for a unit's status size (a unit has only this one preview-size field). The legacy clone of the page's hidden
--- preview button cannot be built at all (the slider factory asks a Button for GetValueStep; the shipped editor never builds it, it
--- lists the field in the preview), so there is no page row to compare. The row spec must be the tool row, and its click must select
--- the field on the unit preview with no page built.
+-- The same for a unit's status size (a unit has only this one preview-size field): the row spec must be the tool row, and its click must
+-- select the field on the unit preview with no page built.
 local function CheckUnitSize(setting)
     if GROUPS[ui.scope] or not setting.previewSize then return end
-    local serving = Specs.rows
-    local built, failure = pcall(Build, setting, false)
-    Specs.rows = serving
-    assert(not built and tostring(failure):find("GetValueStep", 1, true), "the page's size button was expected to fail the slider clone: " .. setting.control)
-    local widget = Build(setting, true)
+    local widget = Build(setting)
     assert(widget._msuf2EditorTool, "the unit size row is not a tool row: " .. setting.control)
     ClearSizeHandle()
     pageBuilds = 0
-    CheckPreviewField(setting, Write(widget, setting, true))
+    CheckPreviewField(setting, Write(widget, setting))
 end
--- Named exception 3, a group editor button. The group editor's legacy button row (UnitEditorRows.ActionRow) mirrors nothing of its page
--- button but its click guard: it never greys and never says why, and its click does nothing while the page button is disabled. The row
--- spec's button (EditorSpecRows.ButtonRow) keeps the gate it reports (applied) and greys with the frame's reason. So the spec button
--- must be enabled exactly while the page's own button is, say so in applied, and give the frame's reason when it is not; the page side
--- is then read as that. Every other field (the row height included) and the click compare as they are.
+-- A group editor button: the row spec's button (EditorSpecRows.ButtonRow) reports the gate it keeps (applied) and greys with the frame's
+-- reason, so it is enabled exactly while its frame is on, says so in applied, and gives the frame's reason when it is not.
 local GROUP_BUTTON = "menu2.gf_indicators.group.status.selected.reset"
-local function AsPageButton(setting, pageOut, specOut)
+local function CheckGroupButton(setting, out)
     if not GROUPS[SCOPE] or setting.control ~= GROUP_BUTTON then return end
-    local old, invoke = ui.mod.adapter.PaletteSource(setting, SCOPE)
-    local on = invoke(old.IsEnabled, old) == true
-    assert(pageOut.enabled == true and pageOut.applied == nil, "the legacy group button was expected to mirror no gate")
-    assert(specOut.enabled == on and specOut.applied == on, "the spec button differs from the page button's gate: " .. Canon(specOut))
-    assert(specOut.reason == (not on and M.GroupPage.FrameDisabledReason() or nil), "a greyed spec button must give the frame's reason")
-    pageOut.enabled, pageOut.applied, pageOut.reason = specOut.enabled, specOut.applied, specOut.reason
+    assert(out.enabled == out.applied, "the spec button reports a gate its widget does not show: " .. Canon(out))
+    assert(out.reason == (not out.enabled and M.GroupPage.FrameDisabledReason() or nil), "a greyed spec button must give the frame's reason")
     taken.groupButton = taken.groupButton + 1
 end
--- Named exception 5, the class resource preview's two switches. The page's control is a button of the preview's chrome: no label, no
--- command identity, the menuAction domain, and its clone keeps all of that. The row spec is a labelled row with its own identity (id,
--- classification, saved key) under the classpower domain, so it must name them, and the page side is then read as that. The read, the
--- value, the write (same saved key, same log) and the undo step compare as they are.
+-- The class resource preview's two switches: labelled rows with their own identity (id, classification, saved key) under the classpower
+-- domain. Their read, value, write (the saved key) and undo step are held like any row's.
 local PREVIEW_SWITCH = { ["menu2.classpower.class-power-preview.layer.guides"] = "Guides preview layer",
     ["menu2.classpower.class-power-preview.animation.toggle"] = "Animate Preview" }
--- Named exception 5b, a row the page side could only list as a tool button. The animation switch has no control of its own on the page
--- (the editor's row opened the preview, EditorPilot.OpenTool) and the editor's clone of the class power background color finds no
--- control (its saved key is a pattern, UnitEditorRows.Source), so both were buttons that wrote nothing. The group editor lists the growth
--- tiles, the custom anchor's Pick and Clear and the class and role priority rows of a group the same way (a tile, a button and a drag row
--- have no clone). The row spec is the real row (a switch, a swatch, a button, a position list), so the page's button must be that tool
--- button, named like the row, and the page side is then read as the row. Its write is the spec's: where the page's own control exists
--- (a tile and a button take a click, a drag row a drop on a slot) the saved key and the log must equal that control's, and the step it
--- records is the spec's own; otherwise the button wrote nothing and the row wrote the saved key named here (nil: none was owed).
-local PAGE_TOOL = { ["menu2.classpower.class-power-preview.animation.toggle"] = { "general.classPowerPreviewAnimate" },
-    ["menu2.opt.colors.advanced.class.power.editor.background.color"] = { "classPowerBgColorOverrides" },
-    ["menu2.opt.colors.advanced.class.power.full.resource.color"] = { "classPowerColorOverrides" },
-    ["menu2.opt.colors.advanced.class.power.resource.slots.mode"] = { "classPowerSlotColorModes" } }
-local PAGE_TOOL_ROWS = { { "%.field%.growth%.option%.", "growth", "click" }, { "%.anchor%.custom%.clear$", "anchorToFrame", "click" },
-    { "%.anchor%.custom%.pick$", nil, "click" }, { "%.class_priority%.row%.", "classOrder", "drag" },
-    { "%.role_priority%.row%.", "roleOrder", "drag" }, { "%.spell%.tile%.slot%.1$", nil, "tile", "Frame" },
-    { "%.scope%.use_msuf_now$", "blizzardFallbackMode", "click" } }
-local function PageToolRule(control)
-    if PAGE_TOOL[control] then return PAGE_TOOL[control] end
-    for _, rule in ipairs(PAGE_TOOL_ROWS) do
-        if control:find(rule[1]) then return rule end
-    end
-end
-local function AsPageTool(setting, pageOut, specOut)
-    if not PageToolRule(setting.control) or not pageOut.tool then return false end
-    -- The spell tile grid (rule[4]) is a frame that holds the page's tiles, so it names no tool button: the page's row is the tool button
-    -- of the first tile, which the grid lists in the tile's place.
-    local grid = PageToolRule(setting.control)[4]
-    assert(pageOut.type == "Button" and (grid and specOut.type == grid or pageOut.title == specOut.title)
-        and specOut.schema.id == setting.control,
-        "the page's row was expected to be a tool button named like its row spec: " .. Canon(pageOut) .. " vs " .. Canon(specOut))
-    for key in pairs(pageOut) do pageOut[key] = nil end
-    for key, value in pairs(specOut) do pageOut[key] = value end
-    taken.pageTool = taken.pageTool + 1
-    return true
-end
--- The page's own control of such a row: a click on a tile or button, a drop of the row's first other slot (the first slot the list
--- would pick) on a drag row. The page builds no control for a class this client does not have.
-local PageControl
-local function PageToolWrite(setting)
-    local rule = PageToolRule(setting.control)
-    local widget = rule and rule[3] and PageControl(setting, true)
-    if not widget then return end
-    if rule[3] == "click" or rule[3] == "tile" then return select(2, Write(widget, setting, false, rule[3])) end
-    -- The drag rows are laid out by the page's refresh (the saved order, the list on or off).
-    local previous = M.editorGroupScope
-    M.editorGroupScope = ui.scope
-    M.RunEntryRefreshers(M.cache[setting.page], { force = true })
-    M.editorGroupScope = previous
-    local slot = widget._msuf2DragRow.slotIndex
-    return select(2, Write(widget, setting, false, "drag", slot == 1 and 2 or 1))
-end
--- The page's tile, when the click removed the selected custom buff: the page's refresh reads the selected spell with create (the Edit Spell
--- binder, SpellControls getTable), so it stores the stock onlyOwn = true again, which the saved flag reads as its default (OnlyMineGet:
--- ~= false) and the grid leaves unset. The page's write is read as the grid's, and only after the step is shown to be the removal.
-local function TileDiff(diff, history)
-    local same, count = diff:gsub("onlyOwn:false>true", "onlyOwn:false>nil")
-    assert(count == 0 or history:find("Remove Custom Buff", 1, true), "a tile click set the stock onlyOwn without removing a custom buff: " .. diff)
-    taken.tileDefault = taken.tileDefault + count
-    return same
-end
-local function AsPageToolWrite(setting, pageWrite, specWrite, pageTool, specOut, counter, specParts)
-    if not pageTool then return pageWrite end
-    local rule = PageToolRule(setting.control)
-    local greyed = specOut.enabled == false
-    if greyed then
-        -- A greyed row writes nothing. The page's tiles and drag rows are no gated control kind (Gates.ApplySections skips them), so
-        -- they stay live while the frame is off; the row spec greys with the frame like every group row, and the page's write is not held to it.
-        assert(specWrite:find("^{}|{}|{}|"), "a greyed row spec must write nothing: " .. specWrite)
-    elseif counter then
-        assert(rule[3] ~= "drag" or counter.diff ~= "{}", "dropping a row on another slot wrote nothing on the page: " .. setting.control)
-        local pageDiff = rule[3] == "tile" and TileDiff(counter.diff, specParts.history) or counter.diff
-        assert(pageDiff == specParts.diff and counter.log == specParts.log,
-            "the page's control and the row spec wrote differently: " .. counter.diff .. "|" .. counter.log .. " vs " .. specWrite)
-        -- A spell tile is the page's own handler on both sides: its undo steps are the same too.
-        assert(rule[3] ~= "tile" or counter.history == specParts.history,
-            "the page's tile and the grid's tile recorded different undo steps: " .. counter.history .. " vs " .. specParts.history)
-    else
-        assert(pageWrite:find("^{}|") and (not rule[1] or specWrite:find(rule[1], 1, true)),
-            "the page's tool button was expected to write nothing and the row its saved key (" .. setting.control .. "): " .. pageWrite .. " vs " .. specWrite)
-    end
-    return specWrite
-end
-local function AsPreviewSwitch(setting, pageOut, specOut, pageTool)
+local function CheckPreviewSwitch(setting, out)
     local label = PREVIEW_SWITCH[setting.control]
     if not label then return end
-    assert(specOut.title == label and specOut.schema.labelKey == label and specOut.schema.applyDomain == "classpower"
-        and specOut.command.controlId == setting.control and specOut.command.classification == "setting",
-        "the preview switch's row spec must name its label and identity: " .. Canon(specOut))
+    assert(out.title == label and out.schema.labelKey == label and out.schema.applyDomain == "classpower"
+        and out.command.controlId == setting.control and out.command.classification == "setting",
+        "the preview switch's row spec must name its label and identity: " .. Canon(out))
     taken.previewSwitch = taken.previewSwitch + 1
-    if pageTool then return end
-    assert(pageOut.title == "" and pageOut.schema.applyDomain == "menuAction" and pageOut.command.controlId == nil,
-        "the page's preview switch was expected to mirror no label or identity: " .. Canon(pageOut))
-    pageOut.title, pageOut.schema.labelKey, pageOut.schema.applyDomain = specOut.title, specOut.schema.labelKey, specOut.schema.applyDomain
-    pageOut.command.controlId, pageOut.command.classification = specOut.command.controlId, specOut.command.classification
-    pageOut.command.settingKey = specOut.command.settingKey
 end
--- Its write: the page records one undo step under the page's name ("classpower"), the row spec under the switch's label, as a click on
--- the labelled row does. The page's step is read under that label; the saved key and the log compare as they are.
-local function AsPreviewWrite(setting, pageWrite, pageTool)
-    local label = PREVIEW_SWITCH[setting.control]
-    if not label or pageTool then return pageWrite end
-    local old, new = "label=classpower,source=classpower:toggle:classpower", "label=" .. label .. ",source=classpower:toggle:" .. label
-    local first, last = pageWrite:find(old, 1, true)
-    assert(first, "the page's preview switch was expected to record its step as classpower: " .. pageWrite)
-    return pageWrite:sub(1, first - 1) .. new .. pageWrite:sub(last + 1)
+-- A row whose click, pick or drop writes one named saved key: an enabled row's write must carry it. The growth tiles, the custom anchor's
+-- Clear, the class and role priority rows and the Use MSUF switch of a group are tiles, buttons and drag rows; the class power rows are
+-- swatches and a mode whose saved key is a pattern.
+local OWED = { ["menu2.classpower.class-power-preview.animation.toggle"] = "general.classPowerPreviewAnimate",
+    ["menu2.opt.colors.advanced.class.power.editor.background.color"] = "classPowerBgColorOverrides",
+    ["menu2.opt.colors.advanced.class.power.full.resource.color"] = "classPowerColorOverrides",
+    ["menu2.opt.colors.advanced.class.power.resource.slots.mode"] = "classPowerSlotColorModes" }
+local OWED_ROWS = { { "%.field%.growth%.option%.", "growth" }, { "%.anchor%.custom%.clear$", "anchorToFrame" },
+    { "%.class_priority%.row%.", "classOrder" }, { "%.role_priority%.row%.", "roleOrder" },
+    { "%.scope%.use_msuf_now$", "blizzardFallbackMode", mythicraid = "gf_mythicraid.enabled" } }
+local function Owed(control)
+    if OWED[control] then return OWED[control] end
+    for _, rule in ipairs(OWED_ROWS) do
+        -- Mythic raid has no Blizzard frame to fall back to: its Use MSUF switch turns the group on.
+        if control:find(rule[1]) then return rule[ui.scope] or rule[2] end
+    end
 end
--- Named exception 6, the Class Power Colors rows the selected resource has no slot for. The page hides them in its refresh
--- (RefreshSlotControls: slot swatches past the resource's slot count, and with no slots the slot mode, the full pair and both resets),
--- but its editor clone keeps a hidden color swatch listed and enabled (UnitEditorRows.Source); the row spec lists the row greyed. So the
--- page's control must be hidden, the spec row greyed with no write, and the page side is then read as that.
+-- The Class Power Colors rows the selected resource has no slot for (a slot past the resource's slot count, and with no slots the slot
+-- mode, the full pair and both resets): the row spec lists them greyed.
 local CP_SLOT_ROW = "^menu2%.opt%.colors%.advanced%.class%.power%.resource%.slots%.slot%.(%d+)$"
 local CP_CHROME = { "resource%.slots%.mode$", "resource%.slots%.reset$", "full%.resource%.[a-z]+$" }
 local function HiddenByShape(setting)
     local CP = M.ColorsPage
     if not setting.control:find("^menu2%.opt%.colors%.advanced%.class%.power%.") then return false end
-    local count, hidden = CP.ClassPowerSlotCount(CP.ClassPowerToken()), false
+    local count = CP.ClassPowerSlotCount(CP.ClassPowerToken())
     local slot = tonumber(setting.control:match(CP_SLOT_ROW))
-    if slot then hidden = slot > count
-    else
-        for _, pattern in ipairs(CP_CHROME) do if setting.control:find(pattern) then hidden = count == 0 end end
+    if slot then return slot > count end
+    for _, pattern in ipairs(CP_CHROME) do
+        if setting.control:find(pattern) then return count == 0 end
     end
-    if not hidden then return false end
-    local record = assert(M.RuntimeControlCatalog.Get(setting.control), "the page built no control for " .. setting.control)
-    assert(not record.widget:IsShown(), "the page shows " .. setting.control .. " though the resource has no such slot")
-    taken.hiddenShape = taken.hiddenShape + 1
-    return true
+    return false
 end
-local function AsHiddenByShape(hidden, pageOut, specOut)
-    if not hidden then return end
-    assert(pageOut.enabled == true and pageOut.applied == true and specOut.enabled == false and specOut.applied == false,
-        "a hidden class power row was expected enabled on the page clone and greyed on the row spec: " .. Canon(specOut))
-    pageOut.enabled, pageOut.applied = false, false
-end
-local function AsHiddenWrite(hidden, pageWrite, specWrite)
-    if not hidden then return pageWrite end
-    assert(specWrite:find("^{}|{}|{}|"), "a greyed class power row must write nothing: " .. specWrite)
-    return specWrite
-end
--- Named exception 4, the group editor's "Needs:" line. A group editor clone of a page control carries no such line (GroupEditor.BuildRow
--- never wires UnitEditorRows.WireRefresh), a spec row with a reason does, as every unit editor row. So a greyed group spec row must show
--- the line the page's own reason gives (Turn on "X" -> Needs: X, Turn off "X" -> Needs: X off), be 16 px taller, and differ in nothing
--- else; the page side is then read as that.
-local function AsPageNeeds(pageOut, specOut)
-    if not GROUPS[SCOPE] or pageOut.needs ~= nil or specOut.needs == nil then return end
-    local reason = pageOut.reason
+-- The group editor's "Needs:" line: a greyed group spec row shows the line its own reason gives (Turn on "X" -> Needs: X, Turn off "X" ->
+-- Needs: X off). The scope lock "Use custom settings for this scope" is the switch the editor calls "Own look".
+local function CheckNeeds(out)
+    if not GROUPS[SCOPE] or out.needs == nil then return end
+    local reason = out.reason
     local on = reason and reason:match('^Turn on "(.+)" to change this%.$')
     local off = reason and not on and reason:match('^Turn off "(.+)" to change this%.$')
-    local expected = on and M.Format("Needs: %s", on) or off and M.Format("Needs: %s off", off)
-    assert(expected and specOut.needs == expected and specOut.height == pageOut.height + 16,
-        "a greyed group spec row must show the page's reason as its Needs line: " .. Canon(specOut))
-    pageOut.needs, pageOut.height = specOut.needs, specOut.height
+    local expected = on and M.Format("Needs: %s", on == M.Tr("Use custom settings for this scope") and M.Tr("Own look") or on)
+        or off and M.Format("Needs: %s off", off)
+    assert(expected and out.needs == expected, "a greyed group spec row must show its reason as its Needs line: " .. Canon(out))
     taken.groupNeeds = taken.groupNeeds + 1
 end
--- Named exception 5, the inline colour list. The page's refresh sets the dropdown's list from ToTInlineColorOptions() (the NPC choice
--- greys with the NPC colour rules), so a page widget holds that list as a table; the row spec hands the same function to the dropdown,
--- which asks it whenever it opens. Both must offer the same choices (Describe compares them); only the list's holder differs.
-local function AsPageValues(setting, pageOut, specOut)
+-- The inline colour list: the dropdown hands the list as a function it asks whenever it opens (the NPC choice greys with the NPC colour
+-- rules).
+local function CheckInlineList(setting, out)
     if not setting.control:find("%.inline_text%.color$") then return end
-    assert(pageOut.preview == "table" and specOut.preview == "function", "the inline colour list changed its holder: " .. Canon(specOut.preview))
-    pageOut.preview = specOut.preview
+    assert(out.preview == "function", "the inline colour list changed its holder: " .. Canon(out.preview))
 end
--- Named exception 6, Pet Target's Force Blizzard frame. Blizzard has no native Pet Target frame, so the search index gives the row no
--- section and the legacy clone cannot find the page's switch: it falls back to a tool row that opens the hidden page. The row spec is the
--- page's own switch, greyed (its gate is the unit, not the frame switch), and a click on it writes nothing, as the page's accept refuses.
+-- Pet Target's Force Blizzard frame. Blizzard has no native Pet Target frame: the row spec is the switch, greyed (its gate is the unit,
+-- not the frame switch), and a click on it writes nothing, as the accept refuses.
 local function NoNativeFrame(setting)
     return ui.scope == "pettarget" and setting.control:find("%.basics%.force_blizzard_frame$") ~= nil
 end
 local function CheckNoNativeFrame(setting)
     if not NoNativeFrame(setting) then return end
-    local serving = Specs.rows
-    local legacy = Build(setting, false)
-    Specs.rows = serving
-    assert(legacy._msuf2EditorTool and setting.section == nil, "the legacy Pet Target switch was expected to be a tool row: " .. setting.control)
-    local widget = Build(setting, true)
+    local widget = Build(setting)
     assert(widget:GetObjectType() == "CheckButton" and not widget:IsEnabled() and widget._msuf2AppliedEnabled == false,
         "the Pet Target spec switch must be the page's switch, greyed: " .. setting.control)
-    local write = Write(widget, setting, true)
+    local write = Write(widget, setting)
     assert(write:find("^{}|{}|"), "a click on the greyed Pet Target switch wrote: " .. write)
     taken.noNativeFrame = taken.noNativeFrame + 1
 end
@@ -1365,7 +1077,7 @@ local function CheckFadeLabelScope(setting)
     assert(DB["gf_" .. other], "the fade label check needs the " .. other .. " group record")
     local before = Copy(DB)
     Conf(SCOPE)[fade[1]], DB["gf_" .. other][fade[1]] = 0.3, 0.8
-    local widget, holder = Build(setting, true)
+    local widget, holder = Build(setting)
     Conf(SCOPE)[fade[1]] = 0.35
     local previous = M.editorGroupScope
     M.editorGroupScope = other
@@ -1377,14 +1089,15 @@ local function CheckFadeLabelScope(setting)
     Restore(DB, before)
 end
 
--- Whether a cell is compared as a plain row: not a page painter or selector (CheckPainter and CheckSelectors hold them) and, for a row the
--- page shows in some shapes only, a spell state that shows it. The default and frame states leave the spell to the world's defaults (none
--- on Mainline, a default icon spell on Vanilla and TBC), so whether the page shows these rows there varies; the spell states pin each shape.
+-- Whether a cell is checked as a plain row: not a spell painter or selector (CheckPainter and CheckSelectors hold them) and, for a row
+-- shown in some shapes of the spell only, a spell state that shows it. The default and frame states leave the spell to the world's
+-- defaults (none on Mainline, a default icon spell on Vanilla and TBC), so whether these rows show there varies; the spell states pin
+-- each shape.
 local function Compared(setting, state)
     if SPELL.painter[setting.control] or SPELL.selector[setting.control] or setting.previewSize and not GROUPS[ui.scope]
         or NoNativeFrame(setting) then return false end
-    local own = OWN_CONTROL[setting.control]
-    return not (own and own.only) or state.match == SPELL.match and own.only[state.name] == true
+    local only = ONLY[setting.control]
+    return not only or state.match == SPELL.match and only[state.name] == true
 end
 -- The part a workspace selector's click left selected; the Spell indicators part (where the cell began) is selected again.
 local function WorkspacePart(setting)
@@ -1393,44 +1106,24 @@ local function WorkspacePart(setting)
     ui:SelectPart("Spell indicators", false)
     return key
 end
-local function AsWorkspacePart(setting, pageKey, specKey)
+local function CheckWorkspacePart(setting, key)
     local part = SPELL.segment[setting.control]
     if not part then return end
-    assert(pageKey == part and specKey == part, ("the workspace selector %s left %s (page) and %s (spec) selected, not %s")
-        :format(setting.control, tostring(pageKey), tostring(specKey), part))
+    assert(key == part, ("the workspace selector %s left %s selected, not %s"):format(setting.control, tostring(key), part))
     taken.segment = taken.segment + 1
 end
--- The page's own control of a row, built and gated as the group editor builds a page row (the editor takes it only when it can write for
--- it: a button row, a selector with no saved key and a control the page hides give a plain tool row).
-PageControl = function(setting, optional)
-    local previous = M.editorGroupScope
-    M.editorGroupScope = ui.scope
-    M.InvalidatePage(setting.page)
-    local entry = assert(M.BuildPageEntry(setting.page, "editor"))
-    local prepare = entry.editorSections and entry.editorSections[setting.section]
-    if prepare then prepare() end
-    local section = entry.sections and entry.sections[setting.section]
-    if section then M.Widgets.EnsureSectionContent(section) end
-    local gate = entry._msuf2FrameGate
-    if not gate or gate.enabled ~= M.GroupPage.Bool(M.GroupPage.CurrentScope(), "enabled", false) then M.GroupPage.ApplyScopeEnabledGate(entry.context) end
-    if section and section.RefreshEditorFeature then section.RefreshEditorFeature() end
-    M.editorGroupScope = previous
-    local record = M.RuntimeControlCatalog.Get(setting.control)
-    if optional then return record and record.widget end
-    return assert(record and record.widget, "the page built no control for " .. setting.control)
-end
--- In every state that hides a control on the page, the page must hide it and the editor must list the row greyed.
+-- In every spell state that does not show a row, the editor must list the row greyed.
 local function CheckHidden(scope)
     for _, part in ipairs(ui.parts) do
         for _, setting in ipairs(Wanted(part.settings)) do
-            local own = OWN_CONTROL[setting.control]
-            if own and own.only and Specs.Row(setting, SpecScope(setting)) then
+            local only = ONLY[setting.control]
+            if only and Specs.Row(setting, SpecScope(setting)) then
                 for _, state in ipairs(STATES) do
-                    if Fits(state, scope) and state.match == SPELL.match and not own.only[state.name] then
+                    if Fits(state, scope) and state.match == SPELL.match and not only[state.name] then
                         local before = Copy(DB)
                         if state.set then state.set(Conf(scope), DB, StateUnit(scope)) end
-                        assert(not PageControl(setting):IsShown(), ("the page shows %s in %s, a state its row spec does not list"):format(setting.control, state.name))
-                        assert(not Build(setting, true):IsEnabled(), ("the page hides %s in %s, but its row spec is enabled"):format(setting.control, state.name))
+                        assert(not Build(setting):IsEnabled(), ("the row spec of %s is enabled in %s, a state that does not show it")
+                            :format(setting.control, state.name))
                         taken.hidden = taken.hidden + 1
                         Restore(DB, before)
                     end
@@ -1439,36 +1132,27 @@ local function CheckHidden(scope)
         end
     end
 end
--- The multi-spec selector (see SPELL.selector): the page's own dropdown against the row spec's, in the states that show it. Each is read
--- (kind, command, title, value, choices, enabled) and written the way every row is.
+-- The multi-spec selector (see SPELL.selector), in the states that show it: a dropdown of the part's own identity with choices, enabled,
+-- that writes the menu state it names (it declares no saved key).
 local function CheckSelectors(scope)
     for _, part in ipairs(ui.parts) do
         for _, setting in ipairs(Wanted(part.settings)) do
             if SPELL.selector[setting.control] and Specs.Row(setting, SpecScope(setting)) then
                 for _, state in ipairs(STATES) do
-                    if Fits(state, scope) and state.match and setting.control:find(state.match) and OWN_CONTROL[setting.control].only[state.name] then
+                    if Fits(state, scope) and state.match and setting.control:find(state.match) and ONLY[setting.control][state.name] then
                         local before = Copy(DB)
                         state.set(Conf(scope), DB, StateUnit(scope))
-                        local function Observe(viaSpec)
-                            local previous = M.editorGroupScope
-                            M.editorGroupScope = ui.scope
-                            pageBuilds = 0
-                            local widget = viaSpec and Build(setting, true) or PageControl(setting)
-                            assert(not viaSpec or pageBuilds == 0, "a spec selector row built a hidden page: " .. setting.control)
-                            local values = type(widget.values) == "function" and widget.values() or widget.values
-                            local choices = {}
-                            for _, item in ipairs(values or {}) do choices[#choices + 1] = type(item) == "table" and (item.value or item[1]) or item end
-                            local title, command = widget._msuf2Title or widget._msuf2Label, widget._msuf2CommandAction
-                            local out = Canon({ kind = command.kind, id = command.controlId, class = command.classification, title = title and title:GetText(),
-                                value = widget:GetValue(), choices = choices, enabled = widget:IsEnabled() })
-                            out = out .. "|" .. Write(widget, setting, viaSpec)
-                            M.editorGroupScope = previous
-                            return out
-                        end
-                        local viaSpec = Observe(true)
-                        local viaPage = Observe(false)
-                        assert(viaSpec == viaPage, ("spec selector differs from the page's (%s, %s)\n  page: %s\n  spec: %s")
-                            :format(setting.control, state.name, viaPage, viaSpec))
+                        local previous = M.editorGroupScope
+                        M.editorGroupScope = ui.scope
+                        pageBuilds = 0
+                        local widget, holder = Build(setting)
+                        assert(pageBuilds == 0, "a spec selector row built a hidden page: " .. setting.control)
+                        local out = Describe(widget, holder, nil)
+                        assert(out.command and out.command.kind == "dropdown" and out.command.controlId == setting.control and #out.choices > 0
+                            and widget:IsEnabled(), "the selector row is not an enabled dropdown of its own identity: " .. Canon(out))
+                        local write = Write(widget, setting)
+                        assert(write:find("gfSpellMultiSpecSelection", 1, true), "the selector wrote no menu state: " .. write)
+                        M.editorGroupScope = previous
                         taken.selector = taken.selector + 1
                         Restore(DB, before)
                     end
@@ -1497,10 +1181,48 @@ for _, group in ipairs({ "party", "raid", "mythicraid" }) do
     end
 end
 mw:RunTimers()
-local rows, presences, checks, resets, resetsLive = 0, 0, 0, 0, 0
+local rows, presences, checks = 0, 0, 0
 local stepCases = { renamed = 0, added = 0, status = 0 }
 local frameMark, gcLimit = nil, 0
 local shapes = {}
+-- What a row spec says about itself must agree with what its widget shows and where it points.
+local function CheckDescribed(setting, out, hiddenByShape)
+    local id = setting.control
+    assert(out.applied == nil or out.applied == out.enabled, "the row's gate and its widget disagree: " .. id .. " " .. Canon(out))
+    assert(out.needs == nil or out.enabled == false, "a row with a Needs line is not greyed: " .. id)
+    CheckGroupButton(setting, out)
+    CheckNeeds(out)
+    CheckInlineList(setting, out)
+    CheckPreviewSwitch(setting, out)
+    if hiddenByShape then
+        assert(out.enabled == false and out.applied == false, "a class power row without a slot must be greyed: " .. Canon(out))
+        taken.hiddenShape = taken.hiddenShape + 1
+    end
+end
+-- What a write of a row spec may do: a greyed row (or a class power row without a slot) writes nothing, an enabled row carries the saved
+-- key it owes (or saves nothing: a click on the option the row already holds, a Clear of what is clear), and a row declared as menu
+-- state (an ephemeral switch such as the dispel preview) writes no saved key. Some state of the scope must make each owed key written.
+local owedRows, owedWrote = {}, {}
+local function CheckWritten(setting, out, write, hiddenByShape)
+    if out.enabled == false or hiddenByShape then
+        assert(write:find("^{}|{}|{}|"), "a greyed row spec must write nothing: " .. setting.control .. " " .. write)
+        taken.greyed = taken.greyed + 1
+    else
+        local key = Owed(setting.control)
+        if key then
+            owedRows[key] = true
+            local wrote = write:find(key, 1, true) ~= nil
+            assert(wrote or write:find("^{}|"),
+                "the row's write lacks the saved key it owes (" .. key .. "): " .. setting.control .. " " .. write)
+            owedWrote[key] = owedWrote[key] or wrote
+            taken.owed = taken.owed + (wrote and 1 or 0)
+        end
+    end
+    if out.schema and out.schema.writes and out.schema.writes.menuState then
+        assert(write:find("^{}|"), "a menu state row wrote a saved key: " .. setting.control .. " " .. write)
+        taken.ephemeral = taken.ephemeral + 1
+    end
+end
 local function RunScope(SCOPE)
 local home = ui.inspectedKey
 for _, part in ipairs(ui.parts) do
@@ -1545,110 +1267,38 @@ for _, part in ipairs(ui.parts) do
                 -- The presence checks apply every state, the raising one included, without building the preview switch.
                 raised = 0
                 if state.set then state.set(Conf(SCOPE), DB, StateUnit(SCOPE)) end
-                local legacyWidget, legacyHolder = Build(setting, false)
-                local pageHidden = HiddenByShape(setting)
-                -- A composite the editor never greys (the custom anchor box) shows no hover reason on either side.
-                local legacyOut = Describe(legacyWidget, legacyHolder, legacyWidget._msuf2AppliedEnabled == false and PageReason(setting, SCOPE) or nil)
-                local counter = PageToolWrite(setting)
-                local legacyWrite = Write(legacyWidget, setting)
-                local pageKey = WorkspacePart(setting)
                 pageBuilds = 0
-                local widget, holder = Build(setting, true)
+                local widget, holder = Build(setting)
                 assert(pageBuilds == 0, "a spec row touched a hidden page: " .. setting.control)
-                local specOut = Describe(widget, holder, M.Widgets.DisabledReasonText(widget))
-                AsPageButton(setting, legacyOut, specOut)
-                local pageTool = AsPageTool(setting, legacyOut, specOut)
-                AsPageNeeds(legacyOut, specOut)
-                AsPageValues(setting, legacyOut, specOut)
-                AsPreviewSwitch(setting, legacyOut, specOut, pageTool)
-                AsHiddenByShape(pageHidden and not pageTool, legacyOut, specOut)
-                local legacy, described = Canon(legacyOut), Canon(specOut)
-                assert(described == legacy, ("spec row differs from its page row (%s, %s)\n  page: %s\n  spec: %s")
-                    :format(setting.control, state.name, legacy, described))
+                local out = Describe(widget, holder, M.Widgets.DisabledReasonText(widget))
+                local hiddenByShape = HiddenByShape(setting)
+                CheckDescribed(setting, out, hiddenByShape)
                 pageBuilds, built = 0, {}
                 if setting.previewSize and widget._msuf2EditorTool then ClearSizeHandle() end
-                local specWrite, specParts = Write(widget, setting, true)
-                if setting.previewSize and widget._msuf2EditorTool then CheckPreviewField(setting, specWrite) end
+                local write = Write(widget, setting)
+                if setting.previewSize and widget._msuf2EditorTool then CheckPreviewField(setting, write) end
                 if widget._msuf2EditorTool and setting.control:find(".preview.selection.", 1, true) then
                     -- The aura list tool selects a part of the editor, which builds that part's other (not yet spec) rows;
                     -- the preview selection tools open from the spec alone and must build no page.
                     assert(pageBuilds == 0, "a spec tool row built a hidden page when opened: " .. setting.control)
                 end
-                AsWorkspacePart(setting, pageKey, WorkspacePart(setting))
-                legacyWrite = AsPageToolWrite(setting, legacyWrite, specWrite, pageTool, specOut, counter, specParts)
-                legacyWrite = AsHiddenWrite(pageHidden, AsPreviewWrite(setting, legacyWrite, pageTool), specWrite)
-                assert(specWrite == legacyWrite,("spec write differs from the page write (%s, %s)\n  page: %s\n  spec: %s")
-                    :format(setting.control, state.name, legacyWrite, specWrite))
+                CheckWorkspacePart(setting, WorkspacePart(setting))
+                CheckWritten(setting, out, write, hiddenByShape)
                 checks = checks + 1
                 local shape = (widget._msuf2CommandAction and widget._msuf2CommandAction.kind) or (widget._msuf2EditorTool and "tool")
                     or (widget:GetObjectType() == "EditBox" and "composite") or "button"
                 local seen = shapes[shape] or { rows = {}, writes = 0 }
                 shapes[shape] = seen
                 seen.rows[setting.control] = true
-                if specWrite:find("^{1=DB") or specWrite:find("true|", 1, true) then seen.writes = seen.writes + 1 end
+                if write:find("^{1=DB") or write:find("|true", 1, true) then seen.writes = seen.writes + 1 end
                 Restore(DB, before)
                 M.colorsCPToken = nil
               end
             end
             CheckFadeLabelScope(setting)
         end
-        -- A part reset collects only the settings the editor lists (UnitEditorReset, Changes).
-        local access = Specs.Row(setting, SpecScope(setting)) and (not ui.mod.adapter.IsAvailable or ui.mod.adapter.IsAvailable(setting, SCOPE))
-            and Specs.RowAccess(setting, SpecScope(setting))
-        -- A group has no part reset (the group editor adapter has no ResetPart); its parts keep no reset binding to compare.
-        if access and not GROUPS[SCOPE] and access.declaration.writes and #access.declaration.writes.keys == 1 then
-            -- Part reset: the binding a reset takes for this setting, from the spec and from the hidden page.
-            local value, default = access.get(), nil
-            if access.kind == "toggle" then default = not value
-            elseif access.kind == "slider" then
-                local range = access.declaration.range
-                default = value == range[1] and range[2] or range[1]
-            elseif access.kind == "dropdown" then
-                local values = access.decl.values or access.decl.row[4][2]
-                for _, item in ipairs(type(values) == "function" and values() or values or {}) do
-                    local candidate = type(item) == "table" and (item.value ~= nil and item.value or item[1]) or item
-                    if candidate ~= value then default = candidate break end
-                end
-            end
-            if default ~= nil then
-                local function Reset(viaSpec)
-                    local rows = Specs.rows
-                    if not viaSpec then Specs.rows = {} M.InvalidatePage(setting.page) end
-                    M.UnitEditorAuraRows.Release()
-                    local change = { setting = { savedKey = access.declaration.writes.keys[1], kind = access.kind,
-                        page = setting.page, control = setting.control, key = setting.key, prepareKind = setting.prepareKind,
-                        prepareValue = setting.prepareValue, section = setting.section, label = setting.label,
-                        ownerFlag = setting.ownerFlag, status = setting.status, textSlot = setting.textSlot }, value = value, default = default }
-                    local binding, invoke = M.UnitEditorReset.Binding(change, SCOPE)
-                    Specs.rows = rows
-                    if not binding then return "refused" end
-                    M.ClearHistory()
-                    applyLog = {}
-                    local before = Copy(DB)
-                    if invoke then invoke(binding.set, default) else binding.set(default) end
-                    mw:RunTimers()
-                    local out = Canon(Diff(before, DB, "DB", {})) .. "|" .. Canon(applyLog) .. "|" .. History()
-                    applyLog = nil
-                    Restore(DB, before)
-                    M.UnitEditorAuraRows.Release()
-                    return out
-                end
-                local viaSpec = Reset(true)
-                local viaPage = Reset(false)
-                if viaPage == "refused" and setting.control:find("animation.toggle", 1, true) then
-                    -- The page's animation tool button has no reset binding; the switch resets its flag (the catalog row carries a factory value).
-                    assert(viaSpec:find("general.classPowerPreviewAnimate", 1, true), "the animation switch's reset wrote no flag: " .. viaSpec)
-                    viaPage = viaSpec
-                end
-                assert(viaSpec == viaPage, ("spec reset differs from the page reset (%s)\n  page: %s\n  spec: %s")
-                    :format(setting.control, viaPage, viaSpec))
-                resets = resets + 1
-                if viaSpec ~= "refused" then resetsLive = resetsLive + 1 end
-            end
-        end
         -- A list switch is answered by its presence spec or, when it has none, by its row spec (Specs.Access falls back to
-        -- Specs.RowAccess); the page side blanks both registries, so it reads, enables and writes through the hidden page.
-        -- A companion tab's switch is not served from a spec yet.
+        -- Specs.RowAccess). A companion tab's switch is not served from a spec yet.
         local specScope = SpecScope(setting)
         local spec = Specs.PresenceFor(setting, specScope)
         -- The part's own switch and the child switches of a multi-element part (gloss, absorb, text show, ...) are list switches.
@@ -1662,43 +1312,35 @@ for _, part in ipairs(ui.parts) do
               if Fits(state, SCOPE) then
                 local before = Copy(DB)
                 if state.set then state.set(Conf(SCOPE), DB, StateUnit(SCOPE)) end
-                local presence, serving = Specs.presence, Specs.rows
-                local function Observe(blank)
-                    applyLog, pageBuilds = {}, 0
-                    -- The group editor answers its list switches through its adapter, the unit editor through the rows module.
-                    local Read = GROUPS[SCOPE] and function() return adapter.Presence(part, SCOPE) end
-                        or function() return Rows.ReadPresence(setting, specScope) end
-                    local out = { read = Read(), enabled = GROUPS[SCOPE] and adapter.CanToggle(part, SCOPE) and true or false }
-                    if not GROUPS[SCOPE] then out.enabled = Rows.PresenceEnabled(setting, specScope) end
-                    local snapshot = Copy(DB)
-                    M.ClearHistory()
-                    out.set = GROUPS[SCOPE] and adapter.SetPresence(part, SCOPE, not out.read)
-                        or not GROUPS[SCOPE] and Rows.SetPresence(setting, specScope, not out.read)
-                    -- A group switch without a spec is greyed by no one: the hidden page answers by taking or refusing the click.
-                    if GROUPS[SCOPE] and blank then out.enabled = out.set == true end
-                    assert(blank or not viaRow or pageBuilds == 0, "a list switch served by its row spec built a hidden page: " .. setting.control)
-                    mw:RunTimers()
-                    out.after = Read()
-                    local steps
-                    out.diff, out.log, out.history, steps = Diff(snapshot, DB, "DB", {}), applyLog, History()
-                    applyLog = nil
-                    Restore(DB, snapshot)
-                    -- The aura rows read a cached copy of the profile that only a write drops; the restore above is no write.
-                    M.UnitEditorAuraRows.Release()
-                    return Canon(out), out, steps
+                applyLog, pageBuilds = {}, 0
+                -- The group editor answers its list switches through its adapter, the unit editor through the rows module.
+                local function Read()
+                    if GROUPS[SCOPE] then return adapter.Presence(part, SCOPE) end
+                    return Rows.ReadPresence(setting, specScope)
                 end
-                local viaSpec, specOut, specSteps = Observe(false)
-                Specs.presence, Specs.rows = {}, {}
-                local viaPage, pageOut, pageSteps = Observe(true)
-                Specs.presence, Specs.rows = presence, serving
-                local case = viaRow and viaSpec ~= viaPage and StepCase(setting.control)
-                if case then
-                    AsOwnStep(case, viaRow, specOut, pageOut, pageSteps, specSteps)
-                    viaSpec, viaPage = Canon(specOut), Canon(pageOut)
+                local out = { read = Read(), enabled = GROUPS[SCOPE] and adapter.CanToggle(part, SCOPE) and true or false }
+                if not GROUPS[SCOPE] then out.enabled = Rows.PresenceEnabled(setting, specScope) end
+                local snapshot = Copy(DB)
+                M.ClearHistory()
+                if GROUPS[SCOPE] then out.set = adapter.SetPresence(part, SCOPE, not out.read)
+                else out.set = Rows.SetPresence(setting, specScope, not out.read) end
+                assert(not viaRow or pageBuilds == 0, "a list switch served by its row spec built a hidden page: " .. setting.control)
+                mw:RunTimers()
+                out.after = Read()
+                local steps
+                out.diff, out.log, out.history, steps = Diff(snapshot, DB, "DB", {}), applyLog, History()
+                applyLog = nil
+                Restore(DB, snapshot)
+                -- The aura rows read a cached copy of the profile that only a write drops; the restore above is no write.
+                M.UnitEditorAuraRows.Release()
+                -- A switch that reports itself not editable writes nothing and reads the same after the click.
+                assert(out.enabled or #out.diff == 0 and out.after == out.read,
+                    ("a list switch that is not editable wrote (%s, %s): %s"):format(setting.control, state.name, Canon(out)))
+                local case = viaRow and StepCase(setting.control)
+                if case and out.enabled then
+                    CheckOwnStep(viaRow, steps)
                     stepCases[case] = stepCases[case] + 1
                 end
-                assert(viaSpec == viaPage, ("spec presence differs from the page switch (%s, %s)\n  page: %s\n  spec: %s")
-                    :format(setting.control, state.name, viaPage, viaSpec))
                 checks = checks + 1
                 Restore(DB, before)
               end
@@ -1707,9 +1349,87 @@ for _, part in ipairs(ui.parts) do
     end
 end
 end
--- A part's colors palette: the options the spec names must be the options the hidden page registers on its card
--- (title, note, targets, relevance, context, text settings), under each health color scheme, with a matched resource background,
--- a pet that paints with the player's class color, the castbar overrides and the status colors on.
+-- Part reset (UnitEditorReset): the settings of a part that differ from the factory profile are put back by one confirmed Reset, each by
+-- the write its row spec owns, in one undo step. Each setting is moved off its factory value first (the other switch position, the other
+-- end of its range, the first other choice).
+local resets, resetsLive = 0, 0
+local function Other(access, value)
+    if access.kind == "toggle" then return not value end
+    if access.kind == "slider" then
+        local range = access.declaration.range
+        return value == range[1] and range[2] or range[1]
+    end
+    if access.kind ~= "dropdown" then return end
+    local values = access.decl.values or access.decl.row and access.decl.row[4][2]
+    for _, item in ipairs(type(values) == "function" and values() or values or {}) do
+        local candidate = type(item) == "table" and (item.value ~= nil and item.value or item[1]) or item
+        if candidate ~= value then return candidate end
+    end
+end
+local function PathValue(root, path, set, value)
+    local keys = {}
+    for key in path:gmatch("[^.]+") do keys[#keys + 1] = tonumber(key) or key end
+    for i = 1, #keys - 1 do
+        root = root[keys[i]]
+        if type(root) ~= "table" then return end
+    end
+    if set then root[keys[#keys]] = value end
+    return root[keys[#keys]]
+end
+local function CheckPartReset(scope)
+    -- A group has no part reset (the group editor adapter has no ResetPart).
+    if GROUPS[scope] then return end
+    -- The test world has no profile codec: the profile it started with stands in as the factory profile (the first read keeps it).
+    local base = Copy(DB)
+    mw.core.MSUF_CreateFactoryDefaultProfile = function() return Copy(base) end
+    local Reset, factory = M.UnitEditorReset, M.UnitSectionsShared.FactoryProfile()
+    local inspected, active, prompt = ui.inspectedKey, M.activeKey, M.ShowPrompt
+    M.activeKey = "uf_editor"
+    for _, part in ipairs(ui.parts) do
+        ui:SelectPart(part.key, false)
+        Reset.Count(ui, part)
+        local moved, before = {}, Copy(DB)
+        for _, setting in ipairs(part.resetCandidates or {}) do
+            local access = Specs.RowAccess(setting, scope)
+            local default = PathValue(factory, setting.savedKey)
+            local other = access and default ~= nil and Other(access, default)
+            if other ~= nil and type(other) == type(default) and PathValue(DB, setting.savedKey) == default then
+                PathValue(DB, setting.savedKey, true, other)
+                moved[#moved + 1] = { key = setting.savedKey, default = default, other = other }
+            end
+        end
+        if #moved > 0 and Reset.Count(ui, part) > 0 then
+            local opts
+            M.ShowPrompt = function(_, spec) opts = spec end
+            local shown = Reset.Prompt(ui, part)
+            M.ShowPrompt = prompt
+            -- A part whose every moved setting is gated off at this moment lists nothing to reset.
+            if shown then
+                M.ClearHistory()
+                assert(opts.onAccept() == true, "the part reset refused: " .. part.key)
+                mw:RunTimers()
+                local _, steps = History()
+                assert(#steps == 1 and steps[1].label:find("^Reset "), "a part reset must be one undo step: " .. Canon(steps))
+                local back = 0
+                for _, change in ipairs(moved) do
+                    local now = PathValue(DB, change.key)
+                    assert(now == change.default or now == change.other, ("the part reset of %s left %s at %s"):format(part.key, change.key, tostring(now)))
+                    if now == change.default then back = back + 1 end
+                end
+                assert(back > 0, "the part reset put nothing back: " .. part.key)
+                resets, resetsLive = resets + 1, resetsLive + back
+            end
+        end
+        Restore(DB, before)
+        M.ClearHistory()
+        M.UnitEditorAuraRows.Release()
+    end
+    M.activeKey = active
+    ui:SelectPart(inspected, false)
+end
+-- A part's colors palette: the options the spec names (title, note, targets, relevance, context, text settings), under each health
+-- color scheme, with a matched resource background, a pet that paints with the player's class color, the castbar overrides and the
+-- status colors on, resolve with no hidden page built and name a title and their targets.
 local palettes, paletteTargets = 0, 0
 local PALETTE_STATES = {
     { name = "default" },
@@ -1743,37 +1463,8 @@ local function ObserveOptions(opts)
         maxTargets = opts.maxTargets, relevant = opts.isRelevant and opts.isRelevant(), context = opts.context and opts.context() or {},
         targets = targets, textSettings = text })
 end
-local function ObserveSets(sets)
-    local out = {}
-    for key, opts in pairs(sets) do out[key] = ObserveOptions(opts) end
-    return out
-end
--- The option sets each part's hidden page section registers, keyed as the palette spec keys them.
-local function PagePaletteSets(page, part)
-    local function Section(id)
-        local prepare = page.editorSections and page.editorSections[id]
-        if prepare then prepare() end
-        local section = page.sections[id]
-        if section then M.Widgets.EnsureSectionContent(section) end
-        return section
-    end
-    local function Options(shortcut) return shortcut and shortcut._msuf2ContextColorOptions end
-    local sets = {}
-    if part.key == "Opacity" or part.key == "Whole frame" then
-        for key, shortcut in pairs(Section("transparency")._msuf2EditorAlphaShortcuts) do
-            if part.key == "Opacity" or key == "resource" then sets[key] = Options(shortcut) end
-        end
-    end
-    if part.key == "Whole frame" or part.key == "Health" then sets.frame = Options(Section("frame_basics")._msuf2ContextColorShortcut) end
-    if part.key:find("^Cast") then
-        local section = Section("castbar")
-        if not section then return nil end
-        for key, shortcut in pairs(section._msuf2EditorCastbarShortcuts) do sets[key] = Options(shortcut) end
-    end
-    return sets
-end
 local function CheckPalette(scope)
-    -- The part palette registry is the unit editor's (the page it is compared with is a unit page).
+    -- The part palette registry is the unit editor's.
     if GROUPS[scope] or scope == "all frames" then return end
     local wanted = {}
     for _, part in ipairs(ui.parts) do
@@ -1783,35 +1474,20 @@ local function CheckPalette(scope)
     for _, state in ipairs(PALETTE_STATES) do
         local before = Copy(DB)
         if state.set then state.set(DB[scope], DB, scope) end
-        M.InvalidatePage("uf_" .. scope)
-        local page = assert(M.BuildPageEntry("uf_" .. scope, "editor"))
         for _, part in ipairs(wanted) do
             local indicator = part.status and M.UnitPage.FindStatusSpec(scope, part.status)
             local palette = Specs.Palette(part)
-            local viaPage, viaSpec
+            local sets
+            pageBuilds = 0
             if palette then
-                local pageSets = PagePaletteSets(page, part)
-                pageBuilds = 0
-                local specSets = palette({ unit = scope, ui = ui })
-                assert(pageBuilds == 0, "a palette spec touched a hidden page")
-                assert((pageSets == nil) == (specSets == nil), ("palette spec and page disagree on a castbar (%s, %s)"):format(scope, part.key))
-                if pageSets then
-                    viaPage, viaSpec = ObserveSets(pageSets), {}
-                    for key in pairs(pageSets) do viaSpec[key] = ObserveOptions(assert(specSets[key], "palette lacks " .. part.key .. "." .. key)) end
-                end
+                sets = palette({ unit = scope, ui = ui })
             elseif indicator and (indicator.textIndicator or indicator.inlineName or indicator.statusTextState) then
-                local prepare = page.editorSections and page.editorSections.status_icons
-                if prepare then prepare() end
-                local section = page.sections.status_icons
-                M.Widgets.EnsureSectionContent(section)
-                viaPage = { status = ObserveOptions(section.EditorStatusTextOptions(indicator)) }
-                pageBuilds = 0
-                viaSpec = { status = ObserveOptions(M.UnitPage.EditorStatusTextOptions(scope, indicator)) }
-                assert(pageBuilds == 0, "the status text options touched a hidden page")
+                sets = { status = M.UnitPage.EditorStatusTextOptions(scope, indicator) }
             end
-            for key, observed in pairs(viaPage or {}) do
-                assert(viaSpec[key] == observed, ("palette spec differs from its page options (%s, %s.%s, %s)\n  page: %s\n  spec: %s")
-                    :format(scope, part.key, key, state.name, observed, viaSpec[key]))
+            assert(pageBuilds == 0, "a palette touched a hidden page: " .. part.key)
+            for key, opts in pairs(sets or {}) do
+                ObserveOptions(opts)
+                assert(type(opts.title) == "string" and opts.title ~= "", ("palette %s.%s (%s) has no title"):format(part.key, key, state.name))
                 palettes = palettes + 1
             end
         end
@@ -1832,68 +1508,53 @@ local function CheckPalette(scope)
     end
     M.activeKey, ui.inspectedKey, M.Widgets.OpenTextQuickSettings = active, inspected, openText
 end
--- The Colors button of a part with spec color rows: the targets it opens (label, color, opacity, gate) and what a
--- pick writes (saved values, apply requests, undo step) from the spec and from the hidden pages.
+-- One color target as a picker uses it: a pick writes the saved color (and the picker's cancel puts the state it captured back).
+local function CheckTarget(target, what)
+    local snapshot = Copy(DB)
+    local saved = target.captureState and target.captureState()
+    M.ClearHistory()
+    applyLog = {}
+    target.setRGB(0.11, 0.22, 0.33, target.hasOpacity and 0.44 or nil)
+    mw:RunTimers()
+    local wrote = Canon(Diff(snapshot, DB, "DB", {}))
+    if target.restoreState then
+        target.restoreState(saved)
+        mw:RunTimers()
+    end
+    local cancelled = Canon(Diff(snapshot, DB, "DB", {}))
+    applyLog = nil
+    Restore(DB, snapshot)
+    M.UnitEditorAuraRows.Release()
+    assert(wrote ~= "{}", "a color pick wrote nothing: " .. what)
+    assert(not target.restoreState or cancelled == "{}", "a cancelled color pick left its write (" .. cancelled .. "): " .. what)
+end
+-- The Colors button of a part with spec color rows: the targets it opens (label, color, opacity, gate) and what a pick writes.
 local partPalettes, painters = 0, 0
--- The color shortcut rows (a three-dot button that opens the painter) among them: the targets a click opens (label, history
--- name, color, capture) and what a pick writes and a cancel restores (saved values, apply requests, undo step), from the spec row
--- and the hidden page's row under every state that matches. The spec build and its click touch no hidden page. The picker window
--- is not drawn in this world, so a click on a shortcut (here and in RunScope) only has to reach it.
+-- The color shortcut rows (a three-dot button that opens the painter) among them: the targets a click opens, and what a pick writes and
+-- a cancel restores, under every state that matches. The spec build and its click touch no hidden page. The picker window is not drawn
+-- in this world, so a click on a shortcut (here and in RunScope) only has to reach it.
 M.Widgets.OpenContextColors = function() end
 local function CheckPainter(scope)
     for _, part in ipairs(ui.parts) do
         for _, setting in ipairs(Wanted(part.settings)) do
             local resolve = (setting.color or SPELL.painter[setting.control]) and Specs.Row(setting, SpecScope(setting))
-            local env = { ctx = { key = setting.page, refreshers = {} }, unit = Specs.UnitOf(setting, SpecScope(setting)), width = 280, setting = setting }
-            for _, state in ipairs(resolve and Specs.Resolve(resolve, env).painter and STATES or {}) do
+            local rowEnv = { ctx = { key = setting.page, refreshers = {} }, unit = Specs.UnitOf(setting, SpecScope(setting)), width = 280, setting = setting }
+            for _, state in ipairs(resolve and Specs.Resolve(resolve, rowEnv).painter and STATES or {}) do
                 if Fits(state, scope) and (not state.match or setting.control:find(state.match)) then
                     local before = Copy(DB)
                     if state.set then state.set(Conf(scope), DB, StateUnit(scope)) end
-                    local function Observe(viaSpec)
-                        -- A spell color's page side is the page's own shortcut (SPELL.painter), clicked, read and written inside the group.
-                        local page = not viaSpec and SPELL.painter[setting.control]
-                        local previous = M.editorGroupScope
-                        if page then M.editorGroupScope = ui.scope end
-                        local widget = page and PageControl(setting) or Build(setting, viaSpec)
-                        local open, captured = M.Widgets.OpenContextColors, nil
-                        M.Widgets.OpenContextColors = function(_, opts, targets) captured = { opts = opts, targets = targets } end
-                        pageBuilds = 0
-                        widget:Click("LeftButton")
-                        M.Widgets.OpenContextColors = open
-                        assert(not viaSpec or pageBuilds == 0, "a spec painter row built a hidden page: " .. setting.control)
-                        local opts = captured and captured.opts or {}
-                        -- The page's shortcut hands the picker its options alone (it resolves the targets from them) and hides itself while
-                        -- the color is not relevant; the editor lists the row greyed.
-                        local list = captured and (captured.targets or opts.getTargets()) or {}
-                        local relevant = not page or widget._msuf2ContextColorOptions.isRelevant() ~= false
-                        local out = { enabled = widget:IsEnabled() and relevant, title = opts.title, note = opts.note, source = opts.historySource,
-                            max = opts.maxTargets, targets = {} }
-                        for i, target in ipairs(list) do
-                            local snapshot = Copy(DB)
-                            local saved = target.captureState and target.captureState()
-                            local entry = { label = target.label, history = target.historyLabel, rgb = { target.getRGB() }, capture = Canon(saved) }
-                            M.ClearHistory()
-                            applyLog = {}
-                            target.setRGB(0.11, 0.22, 0.33)
-                            mw:RunTimers()
-                            entry.write = Canon(Diff(snapshot, DB, "DB", {})) .. "|" .. Canon(applyLog) .. "|" .. History()
-                            if target.restoreState then
-                                target.restoreState(saved)
-                                mw:RunTimers()
-                            end
-                            entry.cancel = Canon(Diff(snapshot, DB, "DB", {}))
-                            applyLog = nil
-                            Restore(DB, snapshot)
-                            out.targets[i] = entry
-                        end
-                        M.editorGroupScope = previous
-                        return Canon(out), #out.targets
+                    local widget = Build(setting)
+                    local open, captured = M.Widgets.OpenContextColors, nil
+                    M.Widgets.OpenContextColors = function(_, opts, targets) captured = { opts = opts, targets = targets } end
+                    pageBuilds = 0
+                    widget:Click("LeftButton")
+                    M.Widgets.OpenContextColors = open
+                    assert(pageBuilds == 0, "a spec painter row built a hidden page: " .. setting.control)
+                    local list = captured and (captured.targets or captured.opts.getTargets()) or {}
+                    assert(#list == 1 or not widget:IsEnabled(), "the painter row opened no target: " .. setting.control)
+                    if widget:IsEnabled() then
+                        for _, target in ipairs(list) do CheckTarget(target, setting.control .. " " .. state.name) end
                     end
-                    local viaSpec, count = Observe(true)
-                    local viaPage = Observe(false)
-                    assert(viaSpec == viaPage, ("spec painter differs from the page painter (%s, %s)\n  page: %s\n  spec: %s")
-                        :format(setting.control, state.name, viaPage, viaSpec))
-                    assert(count == 1 or viaSpec:find("enabled=false", 1, true), "the painter row opened no target: " .. setting.control)
                     painters = painters + 1
                     if SPELL.painter[setting.control] then taken.spellPainter = taken.spellPainter + 1 end
                     Restore(DB, before)
@@ -1903,30 +1564,17 @@ local function CheckPainter(scope)
     end
     if painters > 0 then print(("painter checks %s %s: %d"):format(client, scope, painters)) end
 end
--- Named exception 4, the corner color's undo state. The page's swatch hands the picker the slot's raw record state; the row spec's
--- provider (Specs.CaptureColor) hands it that same state with the restore function that owns it. The state itself must be equal.
-local function CapturedState(target, viaSpec)
-    local capture = { target.captureState() }
-    if not (viaSpec and target.label == "Custom spell color") then return Canon(capture) end
-    local held = capture[1]
-    assert(#capture == 1 and type(held) == "table" and type(held[1]) == "function", "the spec capture was expected to carry its restore function")
-    return Canon({ held[2] })
-end
--- Named exception 6b, the Class resource part's colors palette, which lists the same rows as exceptions 5b and 6 settle: the page lists a
--- slot swatch its refresh hid (its clone stays enabled) and no Full or Background color (their clones are tool buttons), the row spec the
--- reverse (a greyed slot is no target, Full and Background are). The page must list every slot, the spec none past the resource's
--- slots and both the two colors; the other targets (their capture, write, log and undo step) compare as they are.
-local function AsClassPowerPalette(out, viaSpec)
+-- The Class resource part's colors palette lists a slot swatch for each of the resource's slots and none past them, and the two colors
+-- (Full and Background) the resource has besides.
+local function CheckClassPowerPalette(targets)
     local CP = M.ColorsPage
-    local count, kept = CP.ClassPowerSlotCount(CP.ClassPowerToken()), {}
-    for _, target in ipairs(out.targets) do
+    local count, labels = CP.ClassPowerSlotCount(CP.ClassPowerToken()), {}
+    for _, target in ipairs(targets) do
         local slot = tonumber(target.label)
-        local only = target.label == "Full" or target.label == "Background"
-        assert(viaSpec or not only, "the page's palette was expected to list no Full or Background color")
-        assert(not (viaSpec and slot and slot > count), "the spec palette listed a slot the resource does not have")
-        if not (viaSpec and only or not viaSpec and slot and slot > count) then kept[#kept + 1] = target end
+        assert(not (slot and slot > count), "the spec palette listed a slot the resource does not have")
+        labels[target.label] = true
     end
-    out.targets, out.count = kept, #kept
+    assert(labels.Full and labels.Background, "the Class resource palette lacks its Full or Background color")
 end
 local function CheckPartPalette(scope)
     CheckPainter(scope)
@@ -1934,7 +1582,7 @@ local function CheckPartPalette(scope)
     local states = {}
     for _, candidate in ipairs(STATES) do
         if candidate.name == "aura bars custom" or candidate.name == "castbar color overrides on" or candidate.name == "bars on"
-            or candidate.name == "corner custom" then
+            or candidate.name == "corner custom" or candidate.name == "colors gradient" then
             states[#states + 1] = candidate
         end
     end
@@ -1944,54 +1592,33 @@ local function CheckPartPalette(scope)
             if setting.color and Specs.Row(setting, SpecScope(setting)) then colors[#colors + 1] = setting end
         end
         if #colors > 0 then
-            local function Observe(viaSpec)
-                local rows = Specs.rows
-                if not viaSpec then
-                    Specs.rows = {}
-                    for _, setting in ipairs(colors) do M.InvalidatePage(setting.page) end
-                end
-                M.UnitEditorAuraRows.Release()
-                local open, captured = M.Widgets.OpenContextColors, nil
-                M.Widgets.OpenContextColors = function(_, opts, targets) captured = { opts = opts, targets = targets } end
-                local inspected = ui.inspectedKey
-                ui.inspectedKey = part.key
-                pageBuilds = 0
-                local action = assert(M.EditorRows.PartPalette(ui, part, colors), "no colors action for " .. part.key)
-                action.click({})
-                M.Widgets.OpenContextColors = open
-                if viaSpec and captured then local names = {} for name in pairs(built) do names[#names + 1] = name end assert(pageBuilds == 0, "a spec color palette built a hidden page: " .. part.key .. " " .. table.concat(names, ",")) end
-                local out = { title = captured and captured.opts.title, count = captured and #captured.targets or 0, targets = {} }
-                for i, target in ipairs(captured and captured.targets or {}) do
-                    local read = { target.getRGB() }
-                    local entry = { label = target.label, rgb = read, opacity = not not target.hasOpacity, enabled = target.isEnabled(),
-                        capture = target.captureState and CapturedState(target, viaSpec) or false }
-                    M.ClearHistory()
-                    applyLog = {}
-                    local before = Copy(DB)
-                    target.setRGB(0.11, 0.22, 0.33, target.hasOpacity and 0.44 or nil)
-                    mw:RunTimers()
-                    entry.write = Canon(Diff(before, DB, "DB", {})) .. "|" .. Canon(applyLog) .. "|" .. History()
-                    applyLog = nil
-                    Restore(DB, before)
-                    M.UnitEditorAuraRows.Release()
-                    out.targets[i] = entry
-                end
-                ui.inspectedKey = inspected
-                Specs.rows = rows
-                if part.key == "Class resource" and captured then AsClassPowerPalette(out, viaSpec) end
-                return Canon(out), out.count
-            end
             local before = Copy(DB)
             for _, state in ipairs(states) do
                 if Fits(state, scope) then state.set(Conf(scope), DB, StateUnit(scope)) end
             end
-            local viaSpec, count = Observe(true)
-            local viaPage = Observe(false)
-            assert(viaSpec == viaPage, ("spec colors palette differs from the page palette (%s, %s)\n  page: %s\n  spec: %s")
-                :format(scope, part.key, viaPage, viaSpec))
+            M.UnitEditorAuraRows.Release()
+            local open, captured = M.Widgets.OpenContextColors, nil
+            M.Widgets.OpenContextColors = function(_, opts, targets) captured = { opts = opts, targets = targets } end
+            local inspected = ui.inspectedKey
+            ui.inspectedKey = part.key
+            pageBuilds = 0
+            local action = assert(M.EditorRows.PartPalette(ui, part, colors), "no colors action for " .. part.key)
+            action.click({})
+            M.Widgets.OpenContextColors = open
+            if captured then
+                local names = {}
+                for name in pairs(built) do names[#names + 1] = name end
+                assert(pageBuilds == 0, "a spec color palette built a hidden page: " .. part.key .. " " .. table.concat(names, ","))
+            end
+            ui.inspectedKey = inspected
+            local targets = captured and captured.targets or {}
+            for _, target in ipairs(targets) do
+                if target.isEnabled() then CheckTarget(target, scope .. " " .. part.key .. " " .. tostring(target.label)) end
+            end
+            if part.key == "Class resource" and captured then CheckClassPowerPalette(targets) end
             -- A lane the unit does not show has no enabled color: the header then reveals the part instead of opening a picker.
-            assert(count > 0 or scope ~= "target", "the colors palette of " .. part.key .. " had no target")
-            if count > 0 then partPalettes = partPalettes + 1 end
+            assert(#targets > 0 or scope ~= "target", "the colors palette of " .. part.key .. " had no target")
+            if #targets > 0 then partPalettes = partPalettes + 1 end
             Restore(DB, before)
         end
     end
@@ -2001,9 +1628,11 @@ for index, scope in ipairs(SCOPES) do
     RunScope(scope)
     CheckHidden(scope)
     CheckSelectors(scope)
+    CheckPartReset(scope)
     CheckPalette(scope)
     CheckPartPalette(scope)
 end
+for key in pairs(owedRows) do assert(owedWrote[key], "no row owing the saved key " .. key .. " wrote it under any state") end
 local names = {}
 for shape, seen in pairs(shapes) do
     local count = 0
@@ -2031,12 +1660,12 @@ else
     assert(rows >= (floors or { 25 })[1] and presences >= (floors or { 0, 1 })[2], "no spec rows were exercised")
     assert(floors or palettes >= 6 and paletteTargets >= 12, "no palette targets were compared")
 end
-print(("PASS editor spec equivalence %s%s: %d row specs, %d presence specs, %d state checks (undo step cases: %d renamed, " ..
-    "%d added, %d status), %d reset bindings (%d taken), %d palette checks, %d part palettes, exceptions taken: " ..
-    "%d own controls, %d preview fields, %d group buttons, %d group needs lines, %d hidden spell states, %d workspace selectors, " ..
-    "%d spell painters, %d spell selectors, %d Pet Target native-frame switches, %d preview switches, %d hidden class power rows, " ..
-    "%d page tool buttons (%d spell tile defaults); %d fade labels read in their group")
+print(("PASS editor spec checks %s%s: %d row specs, %d presence specs, %d state checks (undo step cases: %d renamed, " ..
+    "%d added, %d status), %d part resets (%d settings put back), %d palettes, %d part palettes, taken: " ..
+    "%d greyed rows without a write, %d owed saved keys, %d menu state rows, %d preview fields, %d group buttons, %d group needs lines, " ..
+    "%d hidden spell states, %d workspace selectors, %d spell painters, %d spell selectors, %d Pet Target native-frame switches, " ..
+    "%d preview switches, %d hidden class power rows; %d fade labels read in their group")
     :format(client, filter and " (filter " .. filter .. ")" or "", rows, presences, checks, stepCases.renamed, stepCases.added,
-        stepCases.status, resets, resetsLive, palettes, partPalettes, taken.own, taken.previewField, taken.groupButton, taken.groupNeeds,
-        taken.hidden, taken.segment, taken.spellPainter, taken.selector, taken.noNativeFrame, taken.previewSwitch, taken.hiddenShape,
-        taken.pageTool, taken.tileDefault, fadeLabels))
+        stepCases.status, resets, resetsLive, palettes, partPalettes, taken.greyed, taken.owed, taken.ephemeral, taken.previewField,
+        taken.groupButton, taken.groupNeeds, taken.hidden, taken.segment, taken.spellPainter, taken.selector, taken.noNativeFrame,
+        taken.previewSwitch, taken.hiddenShape, fadeLabels))

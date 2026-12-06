@@ -93,7 +93,7 @@ local combatGateRead
 -- A policy is frozen at its 7.0 page row and, where a spec builds the same write contract itself, again at the spec's table
 -- (fixture.spec: its path, the hand setter spelled in the spec's names, and match).
 local function Site(fixture, id, path)
-    if path:sub(-#fixture.path) == fixture.path then return fixture end
+    if fixture.path and path:sub(-#fixture.path) == fixture.path then return fixture end
     local site = assert(fixture.spec, "fixture moved " .. id)
     assert(path:sub(-#site.path) == site.path, "fixture moved " .. id)
     specSites[id] = true
@@ -296,8 +296,8 @@ local specRecords = assert(loadfile(root .. "/tools/menu_spec_records.lua"))()(M
 -- The pages the editor serves from specs. Their bodies are gone: each descriptor's build is a trap and none builds.
 local EDITOR_PAGES = {}
 for _, key in ipairs({ "uf_player", "uf_target", "uf_focus", "uf_targettarget", "uf_focustarget", "uf_pet", "uf_pettarget", "uf_boss",
-    "uf_arena", "gf_layout", "gf_bars", "gf_auras", "gf_indicators", "gf_priority", "opt_bars", "opt_castbar", "opt_colors",
-    "opt_fonts", "classpower", "auras3_buffs", "auras3_debuffs", "auras3_styling" }) do EDITOR_PAGES[key] = true end
+    "uf_arena", "gf_layout", "gf_bars", "gf_auras", "gf_indicators", "gf_priority", "opt_bars", "opt_castbar",
+    "classpower", "auras3_buffs", "auras3_debuffs", "auras3_styling" }) do EDITOR_PAGES[key] = true end
 -- aura_lists is the one editor source that is a real workspace, not a page body: it builds.
 for key in pairs(M.editorSources) do assert(EDITOR_PAGES[key] or key == "aura_lists", "editor source page not trapped: " .. key) end
 for key in pairs(EDITOR_PAGES) do
@@ -1063,18 +1063,13 @@ local missing = {}
 -- decl.spec rows: the editor binds the declaration decl.spec(ctx) returns, through a live editor row (EditorSpecRows.ValueRow);
 -- the headless build binds a spec's own Schema row and has no widget for that declaration. Their markers sit at the spec site.
 local BLOCKERS = {
-    ["Advanced.TableBool"] = "no editor row carries this control (only the 7.0 page offers it)",
-    ["Advanced.TableNumber"] = "no editor row carries this control (only the 7.0 page offers it)",
     ["AdvancedClassPower.1"] = "decl.spec declaration built in Specs_Power.lua",
     ["AdvancedClassPower.11"] = "decl.spec declaration built in Specs_Power.lua",
     ["AdvancedClassPower.12"] = "decl.spec declaration built in Specs_Power.lua",
     ["AdvancedClassPower.3"] = "decl.spec declaration built in Specs_Power.lua",
-    ["AdvancedColors.7"] = "no editor row carries this control (only the 7.0 page offers it)",
-    ["AdvancedColors.9"] = "no editor row carries this control (only the 7.0 page offers it)",
     ["GlobalBars.11"] = "decl.spec declaration built in Specs_BarsGlobal.lua",
     ["GlobalBars.19"] = "decl.spec declaration built in Specs_BarsGlobal.lua",
     ["H4.AdvancedClassPower.2"] = "decl.spec declaration built in Specs_Power.lua",
-    ["H4.AdvancedColors.10"] = "no editor row carries this control (only the 7.0 page offers it)",
     ["H4.ResourceExtras.1"] = "decl.spec declaration built in Specs_Power.lua",
     ["H4.ResourceExtras.3"] = "decl.spec declaration built in Specs_Power.lua",
     ["H4.UnitFrameVisuals.8"] = "decl.spec declaration without get/set functions (a command or option row)",
@@ -1087,13 +1082,8 @@ local BLOCKERS = {
     ["J5.Colors.CastbarEnabled"] = "decl.spec declaration built in Specs_Castbar.lua",
     ["J5.Colors.CastbarMode"] = "decl.spec declaration built in Specs_Castbar.lua",
     ["J5.Colors.CooldownBuckets"] = "decl.spec declaration built in Specs_ColorsGlobal.lua",
-    ["J5.Colors.DarkBackground"] = "no editor row carries this control (only the 7.0 page offers it)",
     ["J5.Colors.FullResource"] = "decl.spec declaration built in Specs_ColorsGlobal.lua",
-    ["J5.Colors.HealthText"] = "decl.spec declaration built in Specs_ColorsGlobal.lua",
-    ["J5.Colors.PowerBackground"] = "decl.spec declaration built in Specs_ColorsGlobal.lua",
     ["J5.Colors.PowerMode"] = "decl.spec declaration built in AdvancedColors.lua",
-    ["J5.Colors.PowerText"] = "decl.spec declaration built in Specs_ColorsGlobal.lua",
-    ["J5.Colors.Scope"] = "editor row is a tool/preview field without a Schema row",
     ["J5.GlobalBars.OutlineTexture"] = "decl.spec declaration built in Specs_Health.lua",
     ["J5.Schema.Selected"] = "decl.spec declaration built in ControlSchema.lua; decl.spec declaration built in GroupIndicators.lua; editor row is a tool/preview field without a Schema row",
     ["J5.Spell.Tracked"] = "decl.spec declaration built in GroupIndicators_SpellControls.lua",
@@ -1107,7 +1097,6 @@ local BLOCKERS = {
     ["K5.UnitText.HidePercent"] = "decl.spec declaration built in Specs_Text.lua",
     ["K5.UnitText.Mode"] = "decl.spec declaration built in Specs_Text.lua",
     ["Schema.Record"] = "decl.spec declaration built in ControlSchema.lua; decl.spec declaration built in GroupIndicators_SpellControls.lua",
-    ["Schema.Source"] = "decl.spec declaration without get/set functions (a command or option row); no editor row carries this control (only the 7.0 page offers it)",
     ["UnitFrameVisuals.24"] = "decl.spec declaration built in Specs_Castbar.lua",
     ["UnitFrameVisuals.3"] = "decl.spec declaration built in Specs_Text.lua",
 }
