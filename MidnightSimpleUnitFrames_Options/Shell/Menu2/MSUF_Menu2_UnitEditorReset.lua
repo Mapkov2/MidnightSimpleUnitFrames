@@ -16,11 +16,14 @@ local function InScope(scope, setting)
     if scope == "all frames" then return key:match("^general%.") or key:match("^bars%.") or key:match("^auras3%.shared%.") end
     return key:sub(1, #scope + 1) == scope .. "."
 end
+-- The factory profile leaves some choice rows unset (Right-click focus in combat): they go back to the default their row declares,
+-- which is what the row reads while the key is absent. A range row declares a placeholder (Name font size says 12 and reads 14).
+local CHOICES = { toggle = true, dropdown = true, segment = true }
 local function Candidates(part, scope)
     if part.resetCandidates then return part.resetCandidates end
     local candidates, seen = {}, {}
     for _, s in ipairs(part.settings) do
-        if s.scalarReset and s.factoryValue ~= nil and not s.geometry and not s.overrideSwitch and s ~= part.presence
+        if s.scalarReset and (s.factoryValue ~= nil or CHOICES[s.kind]) and not s.geometry and not s.overrideSwitch and s ~= part.presence
             and InScope(scope, s) and not seen[s.savedKey] then
             candidates[#candidates + 1] = s
             seen[s.savedKey] = true
@@ -34,10 +37,16 @@ local function Changes(ui, part, collect, factory)
     for _, s in ipairs(Candidates(part, scope)) do
         local value, default = Read(profile, s.savedKey), s.factoryValue
         if factory then default = Read(factory, s.savedKey) end
+        local unset = default == nil and value ~= nil and CHOICES[s.kind]
+        if unset then
+            local access = M.EditorSpecs.RowAccess(s, scope)
+            default = access and access.declaration.defaultSource and access.declaration.defaultSource()
+            if default == "" then default = nil end
+        end
         if default ~= nil and type(value) == type(default) and value ~= default
             and M.UnitEditorOverrides.CanEdit(scope, s) and ui.mod.adapter.IsAvailable(s, scope) then
             count = count + 1
-            if collect then collect[#collect + 1] = { setting = s, value = value, default = default } end
+            if collect then collect[#collect + 1] = { setting = s, value = value, default = default, unset = unset or nil } end
         end
     end
     return count
@@ -73,7 +82,9 @@ local function Apply(changes, ui, part, scope, db, label)
     local function Write()
         for i, change in ipairs(changes) do
             local ok = MSUF.RunHostAPIStep("editor part reset", change.binding.set, change.default)
-            if not ok or Read(db, change.setting.savedKey) ~= change.default then
+            -- A row the factory leaves unset may store its default as an absent key, so it answers for itself.
+            local landed = Read(db, change.setting.savedKey) == change.default or change.unset and change.binding.get() == change.default
+            if not ok or not landed then
                 -- Restore completed native edits in reverse dependency order if a setter refuses the operation.
                 for j = i, 1, -1 do
                     local prior = changes[j]

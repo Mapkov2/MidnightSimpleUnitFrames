@@ -141,8 +141,15 @@ end
 -- The focus option is a Whole frame row of the Boss and Arena editors, not of any other unit.
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
 local mw = MenuWorld.Open(root, flavor, { clientScriptBindings = true, tocMetadata = true,
-    beforeCore = MenuWorld.InstallNativeUnitInputs })
+    beforeCore = function(menuWorld)
+        MenuWorld.InstallNativeUnitInputs(menuWorld)
+        local menuEnv = menuWorld.env
+        menuEnv.C_EncodingUtil = codec.New()
+        menuEnv.Enum = setmetatable({ CompressionMethod = codec.CompressionMethod, CompressionLevel = codec.CompressionLevel },
+            { __index = menuEnv.Enum })
+    end })
 local M = mw.M
 assert(not Rows.Find(Rows.Open(mw, "target"), "target.rightClickFocusInCombat"), "focus toggle leaked onto target")
 if supported then
@@ -153,5 +160,21 @@ if supported then
     assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "editor row did not enable focus")
     set(false)
     assert(M.EnsureDB()[scope].rightClickFocusInCombat == false, "editor row did not disable focus")
+
+    -- The factory profile has no value for this key, so the part reset puts back the default the row declares: off.
+    local ui, Reset = Rows.Open(mw, scope), M.UnitEditorReset
+    local part = assert(ui.partByKey["Whole frame"], "no Whole frame part")
+    Rows.Show(mw, scope, scope .. ".rightClickFocusInCombat")
+    local quiet = Reset.Count(ui, part)
+    set(true)
+    assert(Reset.Count(ui, part) == quiet + 1, "the part reset does not count the focus option")
+    local prompt, shown = M.ShowPrompt, nil
+    M.ShowPrompt = function(_, spec) shown = spec end
+    assert(Reset.Prompt(ui, part), "the part reset lists no change")
+    M.ShowPrompt = prompt
+    assert(shown.text:find("Right-click focus in combat", 1, true), "the part reset does not name the focus option")
+    assert(shown.onAccept() == true, "the part reset refused")
+    assert(M.EnsureDB()[scope].rightClickFocusInCombat == false, "the part reset left the focus option on")
+    assert(Reset.Count(ui, part) == quiet, "the part reset still counts the focus option")
 end
 print(scope .. " right-click focus: PASS (" .. flavor .. ")")
