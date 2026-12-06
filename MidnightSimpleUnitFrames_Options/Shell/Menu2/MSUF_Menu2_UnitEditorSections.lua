@@ -543,7 +543,7 @@ local function AllLabel(ui, total)
     M.Theme.FitButtonWidth(button, 96, ui.inspectWidth - 80)
 end
 function Sections.Entries(ui, part, mode, eligible, previewFields)
-    local basics, details, rows = {}, {}, {}
+    local basics, details, rows, tests = {}, {}, {}, 0
     local adapter = ui.mod.adapter
     for _, s in ipairs(eligible or part.settings) do
         local duplicate = s.editorTwin or part.presence and s.savedKey == part.presence.savedKey and s.control:match("%.enable_now$")
@@ -553,6 +553,7 @@ function Sections.Entries(ui, part, mode, eligible, previewFields)
             local inherited = s.timerParent and s.key ~= ui.revealSetting and not MSUF.TimerBars.Get(part.timer, s.timerParent)
             if not preview and not inherited then
                 rows[#rows+1] = s
+                if s.ephemeral then tests = tests + 1 end
                 local list = s.basicRank and basics or details
                 list[#list+1] = s
             end
@@ -572,6 +573,8 @@ function Sections.Entries(ui, part, mode, eligible, previewFields)
     local lead, blocked, rest
     if part.unitSection and blocks[part.key] then lead, blocked, rest, basics, details = SplitBlocks(part, basics, details) end
     local total = #rows
+    -- A test switch never pushes a part past the fold limits: its groups open as they did without it.
+    local folds = total - tests
     local tabs = total > 5 and #basics > 0 and #details > 0
     if not tabs then
         rows = basics
@@ -613,21 +616,21 @@ function Sections.Entries(ui, part, mode, eligible, previewFields)
         for _, s in ipairs(blocked) do lead[#lead + 1] = s end
         local entries = BlockEntries(part, lead, true)
         if #rest > 0 then
-            for _, entry in ipairs(DetailEntries(ui, rest, total > 7, total)) do entries[#entries + 1] = entry end
+            for _, entry in ipairs(DetailEntries(ui, rest, folds > 7, folds)) do entries[#entries + 1] = entry end
         end
         return entries
     end
-    if not tabs then return DetailEntries(ui, GovernedUnderSwitch(rows), total > 7, total) end
+    if not tabs then return DetailEntries(ui, GovernedUnderSwitch(rows), folds > 7, folds) end
     if mode == "basics" then return DetailEntries(ui, GovernedUnderSwitch(basics), false, #basics) end
     if part.keepHeadings then
         -- Headings name the bar a row belongs to, so Basics and the rest stay one list.
         local all = GovernedUnderSwitch(basics)
         for _, s in ipairs(details) do all[#all + 1] = s end
-        return DetailEntries(ui, all, total > 7, total)
+        return DetailEntries(ui, all, folds > 7, folds)
     end
     -- All settings: the Basics rows first and flat, then the remaining rows in their groups.
     local entries = {}
     for _, s in ipairs(GovernedUnderSwitch(basics)) do entries[#entries + 1] = { setting = s } end
-    for _, entry in ipairs(DetailEntries(ui, details, total > 7, total)) do entries[#entries + 1] = entry end
+    for _, entry in ipairs(DetailEntries(ui, details, folds > 7, folds)) do entries[#entries + 1] = entry end
     return entries
 end

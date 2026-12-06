@@ -36,7 +36,7 @@ function Bars.Row(tail, build)
             setting.resolve = function() return invoke(resolve) end
         end
         return { kind = def.kind, row = row, spec = function() return spec end, switch = def.switch,
-            dependents = def.dependents, enabled = def.enabled, reason = def.reason, invoke = invoke }
+            dependents = def.dependents, enabled = def.enabled, reason = def.reason, beforeBind = def.beforeBind, invoke = invoke }
     end)
 end
 

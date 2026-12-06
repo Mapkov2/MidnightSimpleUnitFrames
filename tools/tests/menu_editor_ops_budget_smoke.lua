@@ -325,7 +325,9 @@ end
 local function VisibleToggle(ui)
     for _, entry in ipairs(ui.entries or {}) do
         local setting = entry.setting
-        local widget = setting and setting.kind == "toggle" and ui.unitEditorWidgets and ui.unitEditorWidgets[setting.key]
+        -- A test switch (ephemeral) saves nothing: the toggle row measures a saved setting.
+        local widget = setting and setting.kind == "toggle" and not setting.ephemeral and ui.unitEditorWidgets
+            and ui.unitEditorWidgets[setting.key]
         if widget and widget.IsVisible and widget:IsVisible() and widget:GetScript("OnClick")
             and (not widget.IsEnabled or widget:IsEnabled()) and not widget._msuf2EditorTool
             and widget._msuf2CommandAction and widget._msuf2CommandAction.kind == "toggle" then

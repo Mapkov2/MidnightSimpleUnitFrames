@@ -1410,6 +1410,37 @@
       ]
     },
     {
+      "test": "tools/tests/menu_editor_border_test_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_border_test_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "nosetter"
+      ]
+    },
+    {
       "test": "tools/tests/menu_editor_dispel_preview_smoke.lua",
       "phase": "menu",
       "clients": [

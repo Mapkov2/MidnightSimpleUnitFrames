@@ -119,6 +119,8 @@ local function Parts(scope)
                 row.group = group.id
                 if not IsMarkerControl(row.control) then
                     local setting = Add(part, row, status)
+                    local test = setting and M.EditorSpecs.BorderTestSetting(row.control, scope)
+                    if test then part.settings[#part.settings + 1] = test end
                     if setting and absorb and row.control:match("%.enabled$") then
                         -- The positive absorb switch is found by search under either of its two saved keys.
                         if row.prepareValue == "positive" then

@@ -185,25 +185,22 @@ Case("border-test-modes", function()
         local previousMode = mode.get()
         mode.set(1)
         Settle()
-        -- The editor has no test buttons; the modes run through the core setters those buttons called.
-        local Kind = kind:sub(1, 1):upper() .. kind:sub(2)
-        local setter = assert(ns.PublicGlobals["MSUF_Set" .. Kind .. "BorderTestMode"], kind .. " border test setter is missing")
-        local function Running() return ns.PublicGlobals["MSUF_" .. Kind .. "BorderTestMode"] == true end
+        local _, command = Widget("opt_bars", "menu2.opt.bars.global.highlight.preview." .. kind)
         local frame = kind == "purge" and assert(ns.UF.GetFrame("target")) or player
         local before = { frame._msufBorderR, frame._msufBorderG, frame._msufBorderB }
         local source, shown = frame._msufBorderVisualSource, frame._msufBorderShown
-        setter(true, "shared")
+        command.set(true)
         Settle()
-        assert(Running(), kind .. " test did not activate")
+        assert(command.get() == true, kind .. " test did not activate")
         local visible = 0
         for _, edge in pairs(frame.MSUFBorderEdges or {}) do
             if edge:IsShown() then visible = visible + 1 end
         end
         assert(frame._msufBorderShown == true and visible > 0, kind .. " test painted no live border")
         assert(frame._msufBorderVisualSource == kind, kind .. " test did not change the active border source")
-        setter(false)
+        command.set(false)
         Settle()
-        assert(not Running(), kind .. " test did not stop")
+        assert(command.get() == false, kind .. " test did not stop")
         assert(frame._msufBorderVisualSource == source and frame._msufBorderShown == shown,
             kind .. " test did not restore border ownership/visibility")
         assert(frame._msufBorderR == before[1] and frame._msufBorderG == before[2] and frame._msufBorderB == before[3],

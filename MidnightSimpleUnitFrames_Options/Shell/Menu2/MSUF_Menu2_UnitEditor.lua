@@ -152,6 +152,8 @@ local function Parts(scope)
                     end
                     part.settings[#part.settings + 1] = setting
                     M.UnitEditorRows.AddTextSlots(part, setting)
+                    local test = M.EditorSpecs.BorderTestSetting(row.control, scope)
+                    if test then part.settings[#part.settings + 1] = test end
                 end
             end
         end

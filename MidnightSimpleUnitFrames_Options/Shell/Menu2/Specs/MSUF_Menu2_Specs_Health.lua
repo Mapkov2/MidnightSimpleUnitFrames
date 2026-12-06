@@ -507,7 +507,7 @@ local BORDER_MODES = {
             "you hold aggro, enemies attacking you, and group members with high threat." },
     { tail = "highlight.border.mode.dispel.outline.mode", key = "dispelOutlineMode", default = 1, label = "Dispel border",
         applyReason = "MSUF2_DISPEL_BORDER", test = "dispel", apply = "RequestDispelPurgeBorderRuntime", path = "dispelOutlineMode",
-        onEnabled = "EnsureUnitFrameAuraSensorsForScope", onChanged = "ShowDispelBorderReloadRequiredPopup", dependents = true,
+        onEnabled = "EnsureUnitFrameAuraSensorsForScope", onChanged = "ShowDispelBorderReloadRequiredPopup",
         tip = "Colors the border by debuff type while the unit has a debuff that Dispel border detects. Changing it asks for a UI reload." },
     { tail = "highlight.border.mode.purge.outline.mode", key = "purgeOutlineMode", default = 0, label = "Purge border",
         applyReason = "MSUF2_PURGE_BORDER", test = "purge", apply = "RequestDispelPurgeBorderRuntime", path = "purgeOutlineMode",
@@ -517,7 +517,8 @@ local BORDER_MODES = {
 
 for _, def in ipairs(BORDER_MODES) do
     BarsRow(def.tail, function(GB, env)
-        return { kind = "dropdown", dependents = def.dependents, options = HighlightOptions(GB),
+        -- The border's test switch (below) waits for the mode.
+        return { kind = "dropdown", dependents = true, options = HighlightOptions(GB),
             enabled = def.gate and function() return GB.HighlightControls() and GB[def.gate]() end or GB.HighlightControls,
             row = { "dropdown", def.key, def.default, { def.label, GB.VT(0, "Off", 1, "On"), env.width },
                 path = "highlight.border_mode." .. def.path, numeric = true, set = BorderModeSet(GB, def),
@@ -577,19 +578,21 @@ BarsRow("highlight.dispel.show.on", function(GB, env)
             reason = "MSUF2_DISPEL_BORDER", apply = GB.RequestDispelPurgeBorderRuntime } }
 end)
 
+local function BossTargetMode(GB)
+    local fallback = GB.ReadGBool("bossTargetHighlightEnabled", true) and 1 or 0
+    return tonumber(GB.ReadG("bossTargetOutlineMode", fallback)) or fallback
+end
+
 -- One setting for all boss frames: it can only change on the Shared scope.
 BarsRow("highlight.boss.target.mode", function(GB, env)
-    return { kind = "dropdown", options = { read = GB.BarScopeGet }, enabled = GB.SharedScope,
+    return { kind = "dropdown", dependents = true, options = { read = GB.BarScopeGet }, enabled = GB.SharedScope,
         reason = function()
             if not GB.SharedScope() then return M.Tr("Boss target border is a shared boss-frame setting.") end
             return nil
         end,
         row = { "dropdown", "boss", 1, { "Boss target border", GB.VT(0, "Off", 1, "On"), env.width },
             path = "highlight.boss_target.mode",
-            get = function()
-                local fallback = GB.ReadGBool("bossTargetHighlightEnabled", true) and 1 or 0
-                return tonumber(GB.ReadG("bossTargetOutlineMode", fallback)) or fallback
-            end,
+            get = function() return BossTargetMode(GB) end,
             customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
             set = function(v)
                 local value = tonumber(v) or 1
@@ -602,6 +605,64 @@ BarsRow("highlight.boss.target.mode", function(GB, env)
             tip = "Highlights the Boss frame of the boss you are targeting. It is shared by all boss frames, so it changes only on the Shared scope.",
             tipOpts = "plain" } }
 end)
+
+-- ---- Border test modes -------------------------------------------------------------------------------------------
+
+-- The 7.0 Preview tab's switches (highlight.preview.<id>): a core hook paints the border on the scope's live frames, nothing
+-- is saved and no undo step is made. A switch sits under its mode row (Specs.BorderTestSetting), stops when its part or scope
+-- is left (Specs.DispelPreviewLifecycle) and waits for its border mode. gate names the scope rule that greys it besides.
+local BORDER_TESTS = {
+    { id = "aggro", kind = "aggro", label = "Test aggro border", border = "Aggro border", key = "aggroOutlineMode", default = 1,
+        mode = "highlight.border.mode.aggro.outline.mode" },
+    { id = "dispel", kind = "dispel", label = "Test dispel border", border = "Dispel border", key = "dispelOutlineMode", default = 1,
+        mode = "highlight.border.mode.dispel.outline.mode" },
+    { id = "purge", kind = "purge", label = "Test purge border", border = "Purge border", key = "purgeOutlineMode", default = 0,
+        mode = "highlight.border.mode.purge.outline.mode", gate = "PurgeScopeSupported",
+        gateText = "Only Target and Focus frames support it." },
+    { id = "boss_target", kind = "bossTarget", label = "Test boss target border", border = "Boss target border", boss = true,
+        mode = "highlight.boss.target.mode", gate = "SharedScope", gateText = "Boss target border is a shared boss-frame setting." },
+}
+local BORDER_TEST_OF_MODE = {}
+for _, def in ipairs(BORDER_TESTS) do BORDER_TEST_OF_MODE["menu2.opt.bars.global." .. def.mode] = def end
+
+for _, def in ipairs(BORDER_TESTS) do
+    BarsRow("highlight.preview." .. def.id, function(GB, env)
+        local invoke, testMode = Specs.Bars.Invoker(env.unit), GB.Rows.testModes[def.kind]
+        local function On()
+            if def.boss then return BossTargetMode(GB) == 1 end
+            return BorderOn(GB, def.key, def.default)
+        end
+        local function Allowed() return not def.gate or GB[def.gate]() end
+        local meta = GB.Meta("highlight.preview." .. def.id, "ephemeral")
+        meta.ephemeralReason = "Paints the border on the live frames to judge it; no profile setting is written."
+        return { kind = "toggle", options = GB.Rows.Commands, enabled = function() return Allowed() and On() end,
+            reason = W.ReasonChain(function() if not Allowed() then return M.Tr(def.gateText) end end, W.TurnOnReason(def.border, On)),
+            beforeBind = function(control)
+                Specs.DispelPreviewLifecycle(control, env, function() return invoke(On) end, function(box)
+                    testMode.stop(false)
+                    box:SetChecked(false)
+                end)
+            end,
+            row = { "toggle", "test", false, { def.label }, path = "highlight.preview." .. def.id, meta = meta, domain = "preview",
+                get = testMode.flag,
+                customSetReason = "Changes preview or editor selection state through its existing owner.",
+                set = function(value)
+                    local setter = GB.Rows.TestSetter(def.kind)
+                    if not setter or value and not On() then return end
+                    setter(value and true or false, not def.boss and GB.BorderTestScope() or nil)
+                end } }
+    end)
+end
+
+-- The settings the editors append under a border mode row (the unit editor's Parts and the group editor's): the catalog lists rows
+-- by saved key and a test switch has none, so the saved key below only names the row. A client without the core hook lists none.
+function Specs.BorderTestSetting(modeControl, scope)
+    local def = BORDER_TEST_OF_MODE[modeControl]
+    if not (def and M.GlobalBarsParts.Rows.TestSetter(def.kind)) then return end
+    local control = "menu2.opt.bars.global.highlight.preview." .. def.id
+    return { key = control, control = control, savedKey = (scope == "all frames" and "general" or scope) .. "." .. def.kind .. "BorderTest",
+        page = "opt_bars", section = "bars_highlight", group = "look", label = def.label, kind = "toggle", ephemeral = true }
+end
 
 -- ---- Highlight priority ------------------------------------------------------------------------------------------
 
