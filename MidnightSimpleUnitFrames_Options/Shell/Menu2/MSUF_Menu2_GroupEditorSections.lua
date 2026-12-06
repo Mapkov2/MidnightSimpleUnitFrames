@@ -142,4 +142,13 @@ function Sections.Prepare(part, scope)
         elseif tool == "ordering" then s.detailGroup = "Ordering"
         else s.detailGroup = groupTitles[s.group] or s.group end
     end
+    -- The Container row and the three lane "Edit" rows only select the part of their lane (Auras, Buffs, Debuffs, Externals), which
+    -- the parts list already holds, and the part's "Edit list" button opens the lists. They stay searchable (a hit still lands on
+    -- the lane), so the inspector leaves them out instead of listing four bars that look like disabled fields.
+    if part.key == "Spell indicators" then
+        for _, s in ipairs(part.settings) do
+            local key = s.control:match("([^.]+)$")
+            if key == "container-selector" or key == "tool-selector" then s.editorTwin = true end
+        end
+    end
 end

@@ -308,6 +308,56 @@ for _, scope in ipairs(scopes) do
     previous, previousScope = slider, scope
 end
 
+-- The Spell indicators part lists one aura-list button ("Edit list", beside its other actions). The Container row and the three
+-- lane "Edit" rows only select the part of their lane (Auras, Buffs, Debuffs, Externals: each one is in the parts list), so
+-- neither Basics nor All settings lists them; each stays searchable and a search hit still lands on its lane.
+local LANE_PART = { ["container-selector"] = "Auras", ["buff.tool-selector"] = "Buffs", ["debuff.tool-selector"] = "Debuffs",
+    ["externals.tool-selector"] = "Externals" }
+for _, scope in ipairs(scopes) do
+    if scope ~= "priority" then
+        Scope(scope)
+        local twins = {}
+        for _, row in ipairs(assert(ui.partByKey["Spell indicators"], scope).settings) do
+            local id = row.control:match("([^.]+)$")
+            if id == "container-selector" or id == "tool-selector" then twins[#twins + 1] = row end
+        end
+        assert(#twins == 4, "the aura-list tool rows changed on " .. scope .. ": " .. #twins)
+        for _, mode in ipairs({ "basics", "all" }) do
+            assert(ui:SelectPart("Spell indicators", true, nil, mode))
+            for _, entry in ipairs(ui.entries) do
+                for _, twin in ipairs(twins) do assert(entry.setting ~= twin, "a tool row is listed in " .. mode .. " on " .. scope) end
+            end
+            local edits = 0
+            for _, button in ipairs(ui.actionButtons) do
+                if button:IsShown() and button.action.label:find(M.Tr("Edit list"), 1, true) then edits = edits + 1 end
+            end
+            assert(edits == 1, "Spell indicators needs exactly one Edit list button in " .. mode .. " on " .. scope .. ", has " .. edits)
+        end
+        for _, twin in ipairs(twins) do
+            -- A global search hit still does what the row did: it opens the lane's part.
+            local lane = assert(LANE_PART[twin.control:match("group%-workspace%.(.+)$"):gsub("^lane%.", "")], twin.control)
+            assert(M.EditorPilot.RevealResult(twin.page, { controlId = twin.control, settingKey = twin.savedKey }), twin.control)
+            assert(ui.inspectedKey == lane, "a search hit on " .. twin.control .. " opened " .. tostring(ui.inspectedKey))
+            assert(ui:SelectPart("Spell indicators", false))
+        end
+        -- The editor's own search finds the row and shows it again while it is the reveal target.
+        ui.search:SetText("container")
+        World.FireScript(ui.search, "OnTextChanged", true)
+        local at
+        for index, hit in ipairs(ui.matches) do if hit.setting == twins[1] then at = index end end
+        assert(at, "the editor search lost the Container row on " .. scope)
+        ui.cursor = at
+        World.FireScript(ui.search, "OnEnterPressed")
+        local listed
+        for _, entry in ipairs(ui.entries) do if entry.setting == twins[1] then listed = true end end
+        assert(ui.inspectedKey == "Spell indicators" and listed, "the Container hit did not reveal its row on " .. scope)
+        ui.search:SetText("")
+        World.FireScript(ui.search, "OnTextChanged", true)
+        assert(ui:SelectPart("Whole group", false))
+    end
+end
+Scope(scopes[#scopes])
+
 local pane = assert(ui.priorityTools)
 World.FireVisibilityScripts(pane)
 assert(pane:IsVisible() and pane.binding:IsVisible() and pane.pins.rows[1].name:GetText() == "Alpha-Realm")
