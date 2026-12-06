@@ -244,7 +244,8 @@ SelectHome(true)
 assert(not Button("MSUF Changelog") and not Button("Suite Changelog"), "changelog tabs appeared without Suite")
 CheckChangelog()
 assert(not Button("MSUF Suite Setup") and not Button("Redo Suite Setup"), "Suite setup appeared without Suite")
-assert(not Button("Frame Presets") and Button("Wago Profiles"), "frame presets appeared without the Suite")
+CheckButton("Frame Presets")
+CheckButton("Wago Profiles")
 
 -- The frame setup belongs to a fresh install with the Suite installed; every other record owes no scene and holds
 -- no Suite installer, whatever 7.0 left in the saved lifecycle.
@@ -264,7 +265,51 @@ installed = false
 Arm("fresh", "pending")
 assert(not Owed(), "a fresh install without the Suite owes no setup")
 SelectHome(true)
-assert(not M.IsUnitFrameSetupActive() and not Button("Done") and Button("Wago Profiles"), "no-Suite install showed a setup scene")
+assert(not M.IsUnitFrameSetupActive() and Button("Frame Presets") and Button("Wago Profiles"),
+    "a no-Suite install must show the Dashboard, not a setup scene by itself")
+-- Only the Frame Presets button opens the scene without the Suite: one step, no Suite wording, Done applies the chosen
+-- preset and returns to the Dashboard.
+local function SceneTexts()
+    local texts = {}
+    local function Collect(parent)
+        for _, region in ipairs({ parent:GetRegions() }) do
+            if region:GetObjectType() == "FontString" and region:IsShown() and region:GetText() then
+                texts[#texts + 1] = region:GetText()
+            end
+        end
+        for _, child in ipairs({ parent:GetChildren() }) do
+            if child:IsShown() then Collect(child) end
+        end
+    end
+    Collect(M.cache.home.wrapper)
+    return table.concat(texts, "\n")
+end
+Button("Frame Presets"):Click()
+Settle()
+assert(M.IsUnitFrameSetupActive() and Button("Done") and Button("Import a profile") and Button("Wago Profiles")
+    and Button("Open full settings"), "the Frame Presets button did not open the no-Suite setup")
+assert(not Button("Preview a complete layout") and not Button("Continue with these frames"),
+    "the Suite-only buttons showed without the Suite")
+local sceneText = SceneTexts()
+assert(not sceneText:find("Suite", 1, true) and not sceneText:find("1 / 2", 1, true),
+    "the no-Suite setup mentions the Suite or counts steps")
+local picker = assert(Find(M.cache.home.wrapper, function(child) return child._msuf2OnValueChanged ~= nil end),
+    "the no-Suite setup has no preset list")
+picker:SetValue("default")
+picker._msuf2OnValueChanged("default")
+-- The fixture has no factory defaults, so it records the profile calls instead of running them.
+local createProfile, switchProfile = mw.env.MSUF_CreateProfile, mw.env.MSUF_SwitchProfile
+local created, switched = {}, {}
+mw.env.MSUF_CreateProfile = function(name) created[#created + 1] = name return true end
+mw.env.MSUF_SwitchProfile = function(name) switched[#switched + 1] = name return true end
+Button("Done"):Click()
+Settle()
+mw.env.MSUF_CreateProfile, mw.env.MSUF_SwitchProfile = createProfile, switchProfile
+assert(#created == 1 and created[1] == "MSUF Default" and switched[1] == "MSUF Default",
+    "Done did not apply the chosen preset as a new profile")
+assert(not M.IsUnitFrameSetupActive() and M.activeKey == "home" and Button("Frame Presets") and not Button("Done"),
+    "Done did not return to the Dashboard")
+assert(FL:GetState().status == "completed", "Done must complete the setup lifecycle")
 for _, status in ipairs({ "pending", "active", "later", "completed", "dismissed" }) do
     for _, withSuite in ipairs({ false, true }) do
         installed = withSuite
@@ -291,7 +336,7 @@ assert(FL:ShouldShowDashboard() and FL:IsFirstRunPending(), "the debug reset mus
 SelectHome(true)
 assert(M.IsUnitFrameSetupActive() and Button("Preview a complete layout") and Button("Continue with these frames"),
     "fresh install with the Suite did not show the frame setup")
-assert(not Button("Done"), "the Suite-less setup variant came back")
+assert(not Button("Done"), "the Suite setup must continue to the Suite, not end in Done")
 assert(Button("Open full settings"), "setup has no exit"):Click()
 Settle()
 assert(FL:GetState().status == "dismissed" and not Owed(), "leaving the setup must persist and return to the dashboard")

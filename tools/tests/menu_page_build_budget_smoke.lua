@@ -57,7 +57,9 @@ local BUDGETS = {
     -- 2026-12-04 re-measure (same reason as opt_colors): refresh 25.1 -> 28.2k, relayout 0.9 -> 1.0k, select 34.3 -> 38.7k.
     opt_misc = { build = 572, refresh = 28.8, relayout = 1.1, relayoutKB = 0.05, select = 39.5 },
     -- 2026-12-06 re-measure: build 137 -> 163.9k, refresh 1.0 -> 1.6k (home grew 20% since the 2026-12-04 pins; cause not traced).
-    home = { build = 167.2, refresh = 1.8, relayout = 0.1, relayoutKB = 0.05, select = 14.2 },
+    -- Same day (Q2): the Frame Presets button now shows without the Suite too, so this Suite-less world builds one more
+    -- Dashboard button: build 163.8 -> 168.5k (+4.7k, the cost a Suite install always paid). Pin is 168.5k plus 2%.
+    home = { build = 171.9, refresh = 1.8, relayout = 0.1, relayoutKB = 0.05, select = 14.2 },
     -- Editor equivalents of the former pages (see the header).
     -- 2026-12-06 re-measure after the editor merges (P5b, tourdel, D1): the editor builds its parts on first paint, so the
     -- cost moved from build (down 40-85%) into refresh, relayout and select (up); build plus refresh is lower in sum

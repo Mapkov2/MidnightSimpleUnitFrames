@@ -765,15 +765,13 @@ local function OpenSuiteSetup()
         M.ShowStatusFeedback(M.Tr("Suite setup unavailable"), "danger", 1.4, true)
     end
 end
---- The setup card: the MSUF Suite setup and the unit frame presets (when the Suite can run
---- them), and the community profiles on Wago.
+--- The setup card: the MSUF Suite setup (when the Suite is installed), the unit frame presets
+--- and the community profiles on Wago.
 function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
     local root, x0, mainW = state.root, state.x0, state.mainW
     local canOpenSuite = MSUF.SuiteLink.CanOpenInstaller()
-    local canPreset = MSUF.SuiteLink.CanContinueSetup()
     local suiteW, presetW, wagoW, gap = 168, 140, 150, 8
-    local widths = { wagoW }
-    if canPreset then table.insert(widths, 1, presetW) end
+    local widths = { presetW, wagoW }
     if canOpenSuite then table.insert(widths, 1, suiteW) end
     local rowW = -gap
     for i = 1, #widths do rowW = rowW + widths[i] + gap end
@@ -789,7 +787,7 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
     Kicker(launcher, "GET STARTED", 16, -14)
     local titleInset = wide and rowW + 32 or 16
     local titleText = canOpenSuite and "Set up the MSUF Suite, pick a frame preset or start from a community profile"
-        or "Start from a community profile"
+        or "Pick a frame preset or start from a community profile"
     local title = Label(launcher, "GameFontNormal", titleText, T.colors.text, 16, -34,
         mainW - 16 - titleInset, "LEFT")
     title:SetPoint("TOPRIGHT", launcher, "TOPRIGHT", -titleInset, -34)
@@ -807,14 +805,12 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
         WordWrap(suite._msuf2Label)
         placed[#placed + 1] = { suite, suiteW }
     end
-    if canPreset then
-        local presets = Button(launcher, "Frame Presets", 16, actionY, presetW, 34, M.OpenUnitFrameSetup,
-            nil, "dashboard.frame_presets", "ephemeral",
-            { keywords = { "Unit frame presets", "Choose a preset", "Frame setup" },
-              help = "Choose a ready-made look for your unit frames, or keep your current profile." },
-            "Choose a ready-made look for your unit frames, or keep your current profile.")
-        placed[#placed + 1] = { presets, presetW }
-    end
+    local presets = Button(launcher, "Frame Presets", 16, actionY, presetW, 34, M.OpenUnitFrameSetup,
+        nil, "dashboard.frame_presets", "ephemeral",
+        { keywords = { "Unit frame presets", "Choose a preset", "Frame setup" },
+          help = "Choose a ready-made look for your unit frames, or keep your current profile." },
+        "Choose a ready-made look for your unit frames, or keep your current profile.")
+    placed[#placed + 1] = { presets, presetW }
     local wago = Button(launcher, "Wago Profiles", 16, actionY, wagoW, 34,
         function() CopyLink("Wago MSUF Profiles", "https://wago.io/search/imports/wow/msuf") end,
         nil, "guided_setup.browse_wago_profiles", "action",

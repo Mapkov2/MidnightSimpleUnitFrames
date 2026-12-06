@@ -1,4 +1,5 @@
--- Menu2 one-time frame setup scene: a fresh install with the MSUF Suite installed.
+-- Menu2 frame setup scene: the one-time setup of a fresh install with the MSUF Suite installed, and the
+-- Dashboard's Frame Presets button on any install. Without the Suite it is a single step ending in "Done".
 --
 -- This module owns presentation and navigation only. Install classification and
 -- lifecycle persistence stay in MSUF.FirstLoad6; profile/runtime mutations stay
@@ -196,13 +197,18 @@ local function ContinueUnitFrameSetup(choices)
     chosenPreset = "current"
     local firstLoad = Lifecycle()
     if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Complete", "unitframes") end
-    if not MSUF.SuiteLink.ContinueSetup(M.OpenUnitFrameSetup) then
-        M.ShowStatusFeedback(Tr("Suite setup unavailable"), "danger", 3)
+    if MSUF.SuiteLink.CanContinueSetup() then
+        if not MSUF.SuiteLink.ContinueSetup(M.OpenUnitFrameSetup) then
+            M.ShowStatusFeedback(Tr("Suite setup unavailable"), "danger", 3)
+            return
+        end
+        setupRequested = false
+        InvalidateHomeCache()
+        CloseMenu()
         return
     end
     setupRequested = false
-    InvalidateHomeCache()
-    CloseMenu()
+    InvalidateHome()
 end
 
 local function LeaveUnitFrameSetup()
@@ -236,10 +242,14 @@ local function BuildUnitFrameSetup(ctx)
     local scene = T.Panel(ctx.wrapper, nil, T.colors.panel2, T.colors.borderSoft)
     scene:SetPoint("TOP", ctx.wrapper, "TOP", 0, -18)
     scene:SetWidth(width)
+    local withSuite = MSUF.SuiteLink.CanContinueSetup()
     Text(scene, T, "GameFontNormalLarge", "Set up your interface", T.colors.text, "TOPLEFT", 20, -18, width - 98, "LEFT")
-    Text(scene, T, "GameFontHighlightSmall", "1 / 2", T.colors.muted, "TOPRIGHT", -20, -23, 58, "RIGHT")
+    if withSuite then
+        Text(scene, T, "GameFontHighlightSmall", "1 / 2", T.colors.muted, "TOPRIGHT", -20, -23, 58, "RIGHT")
+    end
     local body = Text(scene, T, "GameFontHighlight",
-        "Keep your current frames or choose a preset, then preview your Suite layout.",
+        withSuite and "Keep your current frames or choose a preset, then preview your Suite layout."
+            or "Choose a unitframe preset or import a community profile from Wago.",
         T.colors.muted, "TOPLEFT", 20, -54, width - 40, "LEFT")
     local y = -64 - max(18, body:GetStringHeight() or 18)
     scene._msuf2ContentX, scene._msuf2CursorY = 20, y
@@ -260,14 +270,18 @@ local function BuildUnitFrameSetup(ctx)
     CreateFooterButton(scene, T, "Open full settings", "TOPLEFT", 20 - width / 2, y - 36, buttonWidth,
         LeaveUnitFrameSetup, "setup_leave")
     local actionWidth = min(270, width - 40)
-    local primary = CreateFooterButton(scene, T, "Preview a complete layout", "TOPRIGHT", width / 2 - 20,
-        y - 78, actionWidth, PreviewFullLayout, "setup_full_layout")
-    primary:SetHeight(32)
-    local nextButton = CreateFooterButton(scene, T, "Continue with these frames", "TOPRIGHT", width / 2 - 20,
-        y - 118, actionWidth, function() ContinueUnitFrameSetup(choices) end, "setup_continue")
+    local top, primary = y - 78
+    if withSuite then
+        primary = CreateFooterButton(scene, T, "Preview a complete layout", "TOPRIGHT", width / 2 - 20,
+            top, actionWidth, PreviewFullLayout, "setup_full_layout")
+        primary:SetHeight(32)
+        top = top - 40
+    end
+    local nextButton = CreateFooterButton(scene, T, withSuite and "Continue with these frames" or "Done",
+        "TOPRIGHT", width / 2 - 20, top, actionWidth, function() ContinueUnitFrameSetup(choices) end, "setup_continue")
     nextButton:SetHeight(32)
-    if T.ApplyNeonEdge then T.ApplyNeonEdge(primary, "ambient", { variant = "card" }) end
-    local height = -y + 168
+    if T.ApplyNeonEdge then T.ApplyNeonEdge(primary or nextButton, "ambient", { variant = "card" }) end
+    local height = -y + (withSuite and 168 or 128)
     scene:SetHeight(height)
     ctx:SetContentHeight(height + 36)
     return true
