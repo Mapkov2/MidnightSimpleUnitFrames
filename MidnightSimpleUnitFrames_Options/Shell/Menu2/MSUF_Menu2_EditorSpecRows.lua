@@ -155,7 +155,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     else
         widget, holder = ValueRow(parent, decl, ctx, width, Active, Enabled, after)
     end
-    -- decl.reason is the page's own W.SetControlDisabledReason function: hover tooltip and "Needs:" line. A row that is not
+    -- decl.reason is the page's own W.SetControlDisabledReason function: hover tooltip and reason link. A row that is not
     -- alwaysOn is greyed by its frame gate while the frame is off, and the frame's reason speaks alone, as the 7.0 page gate
     -- registers it on every gated control.
     local own = decl.reason ~= true and decl.reason or nil

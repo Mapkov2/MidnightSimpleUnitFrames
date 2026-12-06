@@ -89,50 +89,133 @@ function Rows.OwnLookLink(holder, ui, Active)
     holder.inheritedSource = link
     return link, rowHeight
 end
--- A greyed row names what it waits for in one line under it: "Needs: Health gradient".
-function Rows.NeedsText(old, invoke)
+-- A greyed row names the switch it waits for at the right end of its own label line ("needs Health gradient ›"). The name is
+-- a link that reveals that switch; the page's own reason supplies it: Turn on "<label>" to change this.
+local function NeedsGate(old, invoke)
     -- The page's own reason closures read their scope through the editor's invoke, like every other native gate.
     local reason
     if invoke then reason = invoke(W.DisabledReasonText, old) else reason = W.DisabledReasonText(old) end
     if not reason then return end
     local on = reason:match('^Turn on "(.+)" to change this%.$')
-    local off = not on and reason:match('^Turn off "(.+)" to change this%.$')
-    -- The page words the unit/group scope lock as "Use custom settings for this scope"; the editor calls that switch "Own look".
-    if on then return M.Format("Needs: %s", on == M.Tr("Use custom settings for this scope") and M.Tr("Own look") or on) end
-    if off then return M.Format("Needs: %s off", off) end
+    return on or reason:match('^Turn off "(.+)" to change this%.$'), not on
 end
-function Rows.NeedsLine(holder, line, text, base)
-    if not text then
-        if line and line:IsShown() then
-            line:Hide()
-            holder:SetHeight(base)
+-- The page names a switch by its full label ("Enable slanted bars"), the editor lists it shortened ("Slanted bars").
+local SHORTENED = { "Show ", "Enable " }
+local function Names(setting, label)
+    local name = setting.label
+    if setting.kind ~= "toggle" or setting.ownLookCopy or type(name) ~= "string" then return end
+    if M.Tr(name) == label then return true end
+    if not setting.plainLabel then return end
+    local lower = name:sub(1, 1):lower() .. name:sub(2)
+    for _, verb in ipairs(SHORTENED) do
+        if M.Tr(verb .. name) == label or M.Tr(verb .. lower) == label then return true end
+    end
+end
+local function Find(parts, label)
+    for _, part in ipairs(parts) do
+        for _, setting in ipairs(part.settings) do
+            if Names(setting, label) then return part, setting end
         end
-        return line
+    end
+end
+-- Where the switch a reason names lives: the inspected part, the scope's other parts, then All frames (a unit's Cut direction
+-- waits for a switch that exists only there). Kept on the part (the scope's parts are cached); false when no switch has that name.
+local function SwitchNamed(ui, label)
+    local home = ui.partByKey[ui.inspectedKey]
+    local goals = home.reasonGoals
+    if not goals then goals = {} home.reasonGoals = goals end
+    local goal = goals[label]
+    if goal == nil then
+        local scope = ui.scope
+        local part, setting = Find({ home }, label)
+        if not part then part, setting = Find(ui.parts, label) end
+        if not part and scope ~= "all frames" then
+            -- The group editor has no All frames of its own; its shared switches live in the unit editor's.
+            scope = "all frames"
+            part, setting = Find(M.EditorShell.Module("unitframes").adapter.Parts(scope), label)
+        end
+        goal = part and { scope = scope, part = part.key, key = setting.key, name = M.Tr(setting.label) } or false
+        goals[label] = goal
+    end
+    return goal
+end
+-- Where the switch is when it is not in the row's own part: "(All frames)", or the part of this scope.
+local function Where(ui, goal)
+    if goal.scope ~= ui.scope then return M.Tr("All frames") end
+    if goal.part ~= ui.inspectedKey then
+        local label = ui.mod.adapter.PartLabel
+        return M.Tr(label and label(ui.partByKey[goal.part], ui.scope) or goal.part)
+    end
+end
+-- The switch heads the block the row sits in (entry.block, set by the part's block table): the muted look says enough there.
+local function UnderHead(ui, setting, key)
+    local head
+    for _, entry in ipairs(ui.entries or {}) do
+        if entry.block == "head" then head = entry.setting end
+        if entry.setting == setting then return entry.block == "row" and head and head.key == key end
+    end
+end
+-- The line of a greyed row, and the switch it names. Nothing where the muted look says enough: the part's Own look switch
+-- (its row says it once) and the head of the block the row sits in. A label that names no switch stays plain text.
+function Rows.NeedsText(ui, setting, old, invoke)
+    local label, off = NeedsGate(old, invoke)
+    -- The page words the unit/group scope lock as "Use custom settings for this scope"; the editor calls that switch "Own look".
+    if not label or label == M.Tr("Use custom settings for this scope") then return end
+    local goal = SwitchNamed(ui, label)
+    if goal and goal.part == ui.inspectedKey and goal.scope == ui.scope and UnderHead(ui, setting, goal.key) then return end
+    local name = goal and goal.name or label
+    if off then name = M.Format("%s off", name) end
+    local where = goal and Where(ui, goal)
+    if where then name = M.Format("%s (%s)", name, where) end
+    return M.Format("needs %s", name) .. (goal and " ›" or ""), goal
+end
+function Rows.NeedsLine(holder, link, text, goal, ui, widget)
+    if not text then
+        if link then link:Hide() end
+        return link
     end
     local T = M.Theme
-    if not line then
-        line = T.Font(holder, "GameFontHighlightSmall", "", T.colors.muted, "control")
-        line:SetPoint("TOPLEFT", holder, "TOPLEFT", 2, -base)
-        line:SetJustifyH("LEFT")
-        line:SetWordWrap(false)
+    if not link then
+        link = CreateFrame("Button", nil, holder)
+        link:SetFrameLevel(holder:GetFrameLevel() + 8)
+        link:SetHeight(16)
+        link.caption = T.Font(link, "GameFontHighlightSmall", "", T.colors.muted, "control")
+        link.caption:SetPoint("RIGHT", link, "RIGHT", 0, 0)
+        link.caption:SetJustifyH("RIGHT")
+        link.caption:SetWordWrap(false)
+        -- A color row keeps its swatch at the right edge: the line ends where the swatch begins.
+        if widget._msuf2ControlKind == "color" then link:SetPoint("RIGHT", widget, "LEFT", -8, 0)
+        else link:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -4, -1) end
+        link:SetScript("OnEnter", function(self) if self.goal then self.caption:SetTextColor(1, 1, 1, 1) end end)
+        link:SetScript("OnLeave", function(self) local c = self.color self.caption:SetTextColor(c[1], c[2], c[3], c[4] or 1) end)
+        link:SetScript("OnClick", function(self)
+            local target = self.goal
+            if not target or M.BlockCombatAction() then return end
+            local owner = target.scope == ui.scope and ui or M.EditorPilot.Open(target.scope)
+            if owner and owner:Reveal(target.scope, target.part, target.key) then M.EditorPilot.Flash(owner.unitEditorWidgets[target.key]) end
+        end)
     end
-    if line.needs ~= text then
-        line.needs = text
-        T.SetTranslatedText(line, text)
+    link.goal, link.color = goal, goal and T.colors.accent or T.colors.muted
+    link:EnableMouse(goal ~= nil)
+    link.caption:SetTextColor(link.color[1], link.color[2], link.color[3], link.color[4] or 1)
+    if link.needs ~= text then
+        link.needs = text
+        T.SetTranslatedText(link.caption, text)
     end
-    line:SetWidth(math.max(40, (holder:GetWidth() or 0) - 4))
-    line:Show()
-    holder:SetHeight(base + 16)
-    return line
+    local width = math.max(24, math.min((link.caption:GetStringWidth() or 0) + 6, (holder:GetWidth() or 0) * 0.6))
+    link:SetWidth(width)
+    link.caption:SetWidth(width)
+    link:Show()
+    return link
 end
--- The refresh every unit-editor row shares: the row's refreshers, then the "Own look" link or the "Needs:" line and the
--- row height. Runs once now and on every show. old/invoke give the disabled reason for the "Needs:" line.
+-- The refresh every unit-editor row shares: the row's refreshers, then the "Own look" link or the reason link. Runs once now
+-- and on every show. old/invoke give the disabled reason for the reason link.
 function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, invoke)
     local inherited, rowHeight
     if setting.overrideSwitch and scope ~= "all frames" then
         inherited, rowHeight = Rows.OwnLookLink(holder, ui, Active)
     end
-    local needs, baseHeight = nil, holder:GetHeight()
+    local needs
     local function Refresh()
         if not Active() then return end
         for _, refresh in ipairs(ctx.refreshers) do refresh() end
@@ -141,7 +224,9 @@ function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, 
             inherited:SetShown(shared)
             holder:SetHeight(shared and rowHeight + 20 or rowHeight)
         elseif old and (widget._msuf2AppliedEnabled == false or needs) then
-            needs = Rows.NeedsLine(holder, needs, widget._msuf2AppliedEnabled == false and Rows.NeedsText(old, invoke) or nil, baseHeight)
+            local text, goal
+            if widget._msuf2AppliedEnabled == false then text, goal = Rows.NeedsText(ui, setting, old, invoke) end
+            needs = Rows.NeedsLine(holder, needs, text, goal, ui, widget)
             holder.needsLine = needs
         end
     end
