@@ -551,11 +551,14 @@ function adapter.Select(ui, part)
     if ui.scope == "priority" then return ShowPreview(ui) end
     if part.companion then return ShowCompanion(ui, part.companion, part.owner) end
     if M.AuraLists.Select(ui, part) then return end
-    local box = ui.groupBox
+    local box, pkey = ui.groupBox, part.key
+    local bar = box and box._msuf2SelectionBar
+    -- Only the Member frame part, and the part after it, have W/H to put on or take off the bar.
+    if (pkey == "Member frame" or bar and bar.frameSize) and M.GroupFrameSize.Select(ui, part) then return end
     if not box or not box:IsVisible() or M.IsConfigCombatLocked() then return end
-    box._msuf2SelectionBar.inspectedStatus = nil
+    bar.inspectedStatus = nil
     local status = part.presence and part.presence.status
-    local key = status and "status_" .. status.value or part.key == "Group Number" and "status_showGroupNumber"
+    local key = status and "status_" .. status.value or pkey == "Group Number" and "status_showGroupNumber"
         or part.lane == "externals" and "external" or part.lane
     local handle = key and box._handles[key]
     if handle and handle._statusSpec and M.PreviewSelectionBar.InspectStatus(box, handle) then return end

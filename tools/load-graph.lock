@@ -407,7 +407,7 @@ MidnightSimpleUnitFrames/State/MSUF_ApplyService.lua
 MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Mainline MidnightSimpleUnitFrames_Options (250 files)
+@ Mainline MidnightSimpleUnitFrames_Options (251 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames_Options/MSUF_OptionsLOD_Bootstrap.lua
@@ -612,6 +612,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators_Sp
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupFrameSize.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditor.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SettingsWorkspace.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Advanced.lua
@@ -1080,7 +1081,7 @@ MidnightSimpleUnitFrames/State/MSUF_ApplyService.lua
 MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Forever MidnightSimpleUnitFrames_Options (250 files)
+@ Forever MidnightSimpleUnitFrames_Options (251 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames_Options/MSUF_OptionsLOD_Bootstrap.lua
@@ -1285,6 +1286,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators_Sp
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupFrameSize.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditor.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SettingsWorkspace.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Advanced.lua
@@ -1694,7 +1696,7 @@ MidnightSimpleUnitFrames/State/MSUF_ApplyService.lua
 MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Vanilla MidnightSimpleUnitFrames_Options (249 files)
+@ Vanilla MidnightSimpleUnitFrames_Options (250 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames_Options/MSUF_OptionsLOD_Bootstrap.lua
@@ -1898,6 +1900,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators_Sp
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupFrameSize.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditor.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SettingsWorkspace.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Advanced.lua
@@ -2305,7 +2308,7 @@ MidnightSimpleUnitFrames/State/MSUF_ApplyService.lua
 MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Mists MidnightSimpleUnitFrames_Options (249 files)
+@ Mists MidnightSimpleUnitFrames_Options (250 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames_Options/MSUF_OptionsLOD_Bootstrap.lua
@@ -2509,6 +2512,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators_Sp
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupFrameSize.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditor.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SettingsWorkspace.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Advanced.lua
@@ -2918,7 +2922,7 @@ MidnightSimpleUnitFrames/State/MSUF_ApplyService.lua
 MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ TBC MidnightSimpleUnitFrames_Options (249 files)
+@ TBC MidnightSimpleUnitFrames_Options (250 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames_Options/MSUF_OptionsLOD_Bootstrap.lua
@@ -3122,6 +3126,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators_Sp
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupFrameSize.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditor.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SettingsWorkspace.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Advanced.lua

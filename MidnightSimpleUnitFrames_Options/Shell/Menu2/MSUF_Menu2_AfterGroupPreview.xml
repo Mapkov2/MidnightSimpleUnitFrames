@@ -16,6 +16,7 @@
     <Script file="Pages\MSUF_Menu2_GroupPriorityAppearance.lua"/>
     <Script file="Pages\MSUF_Menu2_GroupPriority.lua"/>
     <Script file="MSUF_Menu2_GroupEditorSections.lua"/>
+    <Script file="MSUF_Menu2_GroupFrameSize.lua"/>
     <Script file="MSUF_Menu2_GroupEditor.lua"/>
     <Script file="MSUF_Menu2_SettingsWorkspace.lua"/>
     <Script file="Pages\MSUF_Menu2_Advanced.lua"/>

@@ -643,6 +643,26 @@ do
             label .. ": opening, reopening or resizing moved a saved position")
         Enter(popup.wBox, 150)
 
+        -- The size boxes write through the group size surface the Options menu's selection bar calls, as one Edit Mode undo step.
+        local sizeSurface = assert(Public("MSUF_GF_EM2_GroupSize"), "the group size surface is not exported")
+        local plainWrite, routed = sizeSurface.Write, nil
+        sizeSurface.Write = function(mode, width, height, undo, count)
+            routed = { mode = mode, width = width, undo = undo, count = count }
+            return plainWrite(mode, width, height, undo, count)
+        end
+        EM2.Undo.Clear()
+        Enter(popup.wBox, 9999)
+        sizeSurface.Write = plainWrite
+        Check(routed and routed.mode == "raid" and routed.width == 9999 and routed.undo == true and routed.count == nil,
+            label .. ": the popup did not write its size through the shared group size write")
+        Check(raid.width == 400, label .. ": the popup width was not clamped to its range")
+        Check(EM2.Undo.CanUndo(), label .. ": the popup size write recorded no Edit Mode undo step")
+        EM2.Undo.DoUndo()
+        world.widgets:RunTimers(300)
+        Check(raid.width == 150 and not EM2.Undo.CanUndo(), label .. ": one Undo did not restore the popup size")
+        Check(sizeSurface.Read("raid") == 150, label .. ": the shared size read differs from the popup width")
+        popup.Sync()
+
         for _, offsets in ipairs({ { -240, 110 }, { 260, -160 }, { 0, 0 } }) do
             local oldY = raid.offsetY
             Enter(xBox, offsets[1])

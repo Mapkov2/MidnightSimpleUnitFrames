@@ -512,6 +512,103 @@ do
     core.GF.InvalidateCompiledSpecs()
     box:Refresh("SETTINGS")
 end
+-- Member frame: with no element selected the bar shows the frame's W/H. A commit goes through Edit Mode's group size write on
+-- the size tier the preview shows, clamps like the popup, and is one undo step; Priority has no preview bar and no such part.
+do
+    local SB, bar = M.PreviewSelectionBar, box._msuf2SelectionBar
+    local surface = assert(core.PublicGlobals.MSUF_GF_EM2_GroupSize, "Edit Mode's group size write is not exported")
+    local plainWrite, routed = surface.Write, nil
+    surface.Write = function(mode, width, height, undo, count)
+        routed = { mode = mode, width = width, height = height, undo = undo, count = count }
+        return plainWrite(mode, width, height, undo, count)
+    end
+    local function Type(edit, text)
+        edit:SetText(text)
+        edit:GetScript("OnEditFocusGained")(edit)
+        edit:GetScript("OnEnterPressed")(edit)
+        w:RunTimers()
+    end
+    local function Show(scope, conf)
+        Scope(scope)
+        assert(ui:SelectPart("Name", true) and box._selectedHandle and not bar.frameMode, "an element lost X/Y on " .. scope)
+        -- An X edit on the element leaves its identity in the shared field; W must not trip on it.
+        Type(bar.editX, bar.editX:GetText())
+        assert(ui:SelectPart("Member frame", true))
+        w:RunTimers()
+        local count = core.GF.GetLayoutGroupCount(scope)
+        local widthKey, heightKey = core.GF.ResolveGroupSizeKeys(scope, conf, count)
+        assert(bar.frameMode and not box._selectedHandle and bar.axisX.title:GetText() == "W" and bar.axisY.title:GetText() == "H",
+            "Member frame did not trade X/Y for W/H on " .. scope)
+        assert(bar.label:GetText() == M.Tr("Member frame") and bar.editX:IsEnabled() and bar.editY:IsEnabled(), scope)
+        assert(bar.editX:GetText() == tostring(conf[widthKey]) and bar.editY:GetText() == tostring(conf[heightKey]),
+            "W/H show another size than the preview's tier on " .. scope)
+        return widthKey, heightKey
+    end
+    for _, scope in ipairs(scopes) do
+        if scope ~= "priority" then
+            local conf = db["gf_" .. scope]
+            local saved = { conf.width, conf.height, conf.layoutTiersEnabled, conf.tier10Width, conf.tier20Width, conf.tier25Width,
+                conf.tier40Width, conf.tier10Height, conf.tier20Height, conf.tier25Height, conf.tier40Height }
+            for _, tiered in ipairs(scope == "party" and { false } or { false, true }) do
+                conf.layoutTiersEnabled = tiered
+                local tier = core.GF.GetLayoutTier(scope, core.GF.GetLayoutGroupCount(scope))
+                assert((tier ~= nil) == tiered, "tier of " .. scope)
+                if tier then conf[tier .. "Width"], conf[tier .. "Height"] = 111, 37 end
+                core.GF.InvalidateConfCache()
+                local widthKey, heightKey = Show(scope, conf)
+                assert((widthKey ~= "width") == tiered and (heightKey ~= "height") == tiered, "tier keys of " .. scope)
+                local otherKey = tiered and "width" or "tier10Width"
+                local width, height, other = conf[widthKey], conf[heightKey], conf[otherKey]
+                M.CheckpointHistory("fixture", "test:group_frame_size_fixture")
+                local steps = #M.historyUndo
+                routed = nil
+                -- The Member frame width slider on screen follows the bar (the base size only: tier sizes have their own sliders).
+                local slider = not tiered and Width(scope)
+                Type(bar.editX, tostring(width + 7))
+                if slider then assert(slider:GetValue() == width + 7, "the width slider kept the old value on " .. scope) end
+                assert(conf[widthKey] == width + 7 and conf[heightKey] == height and conf[otherKey] == other,
+                    "W wrote the wrong key on " .. scope .. " " .. widthKey)
+                assert(#M.historyUndo == steps + 1, "a W commit is not one undo step on " .. scope)
+                assert(routed and routed.mode == scope and routed.width == width + 7 and routed.height == nil and routed.undo == false,
+                    "the bar did not write through Edit Mode's group size write on " .. scope)
+                assert(M.historyUndo[#M.historyUndo].source:find("group:" .. scope .. ":frame_size:", 1, true))
+                assert(bar.editX:GetText() == tostring(width + 7), "the bar kept the old width on " .. scope)
+                assert(math.abs(box._mock:GetWidth() - (width + 7) * box._mock._previewScale) <= 1,
+                    "the preview did not follow the bar width on " .. scope)
+                assert(M.Undo() and conf[widthKey] == width and #M.historyUndo == steps, "one undo did not restore W on " .. scope)
+                w:RunTimers()
+                -- The clamps are the popup's: the shown key's own range.
+                Type(bar.editX, "999")
+                assert(conf[widthKey] == (tiered and 500 or 400), "W over the range on " .. scope .. ": " .. tostring(conf[widthKey]))
+                Type(bar.editX, "1")
+                assert(conf[widthKey] == (tiered and 20 or 40), "W under the range on " .. scope .. ": " .. tostring(conf[widthKey]))
+                Type(bar.editY, "999")
+                assert(conf[heightKey] == 200, "H over the range on " .. scope)
+                Type(bar.editY, "1")
+                assert(conf[heightKey] == (tiered and 10 or 16), "H under the range on " .. scope .. ": " .. tostring(conf[heightKey]))
+                -- A refusal in combat writes nothing and records nothing.
+                conf[widthKey], conf[heightKey] = width, height
+                M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED")
+                SB.Refresh(box)
+                steps = #M.historyUndo
+                Type(bar.editX, tostring(width + 3))
+                assert(conf[widthKey] == width and #M.historyUndo == steps and not bar.editX:IsEnabled(), "W was written in combat")
+                M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED")
+                SB.Refresh(box)
+                assert(bar.editX:IsEnabled())
+                -- Another part gives X/Y back.
+                assert(ui:SelectPart("Name", true) and box._selectedHandle and not bar.frameMode and bar.axisX.title:GetText() == "X")
+            end
+            conf.width, conf.height, conf.layoutTiersEnabled, conf.tier10Width, conf.tier20Width, conf.tier25Width, conf.tier40Width,
+                conf.tier10Height, conf.tier20Height, conf.tier25Height, conf.tier40Height = unpack(saved, 1, 11)
+            core.GF.InvalidateConfCache()
+        end
+    end
+    surface.Write = plainWrite
+    Scope("priority")
+    assert(ui:SelectPart("Member frame", true) and not ui.groupBox:IsVisible() and not bar.frameSize, "Priority offers W/H")
+    Scope("party")
+end
 local marker = assert(box._handles.status_roleIcon)
 assert(M.EditorPreview.Open(box, marker, "contract") and ui.inspectedKey == marker._statusSpec.text)
 if marker:IsVisible() and marker._msufPlaced ~= false then
