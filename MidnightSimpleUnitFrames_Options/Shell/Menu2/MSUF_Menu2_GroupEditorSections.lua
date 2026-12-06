@@ -124,7 +124,7 @@ function Sections.Prepare(part, scope)
     if not part.companion then part.category = categories[part.key] or part.category or part.key end
     local ranks = common[part.companion or part.lane and "Lane" or scope == "priority" and part.key == "Whole group" and "Priority" or part.key]
     for _, s in ipairs(part.settings) do
-        if scope == "priority" and s.control:match("%.group%.pins%.") then s.editorTwin = true end
+        if scope == "priority" and s.control:match("%.group%.pins%.") or M.UnitEditorSections.PadStub(s.control) then s.editorTwin = true end
         local field = s.savedKey:match("([^.]+)$")
         local suffix = s.control:match("([^.]+%.[^.]+)$")
         local key = s.control:match("([^.]+)$")

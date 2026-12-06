@@ -68,6 +68,13 @@ function Sections.Sentence(label)
     return result
 end
 
+-- The up arrow builds a gradient's cross pad; the left, right and down rows only keep their ids for search and stay hidden
+-- like any twin row until a reveal asks for them.
+function Sections.PadStub(control)
+    local edge = control:match("gradient%.%a+%.direction%.(%a+)$") or control:match("texture_layer%.gradient_direction%.(%a+)$")
+    return edge ~= nil and edge ~= "up"
+end
+
 function Sections.HandlePart(scope, part, section, key)
     if scope == "all frames" or not part or not key then return part end
     if section == "text" then
@@ -198,6 +205,93 @@ Priorities(shared)
 local function Rank(ranks, s)
     if not ranks then return end
     return ranks[s.savedKey:match("([^.]+)$")] or ranks[s.control:match("([^.]+%.[^.]+)$")] or ranks[s.control:match("([^.]+)$")]
+end
+
+-- Feature blocks of a part, in the order they are used. A block with a head opens with the switch that gates the rows after
+-- it; a block with a title is a plain group; promote keeps its rows in Basics. Names are saved keys, or control tails where
+-- rows share one saved key. Unlisted Basics rows lead the part and unlisted rows follow the blocks in their detail groups.
+local layerGradient = { { head = "gradientenabled", rows = "gradient_direction.up gradient_direction.left"
+    .. " gradient_direction.right gradient_direction.down" } }
+local blocks = {
+    Health = {
+        { title = "Color and fill", rows = "healthColorMode verticalFillBars slantedBarDirection" },
+        { title = "Health change", rows = "healthLossStyle healthGainStyle healthEdgeStyle" },
+        { head = "enableGradient", promote = true, rows = "gradientStrength gradientDirUp gradientDirLeft gradientDirRight gradientDirDown" },
+        { head = "healthGlossEnabled", rows = "healthGlossStrength" },
+        { head = "tempMaxHealthEnabled", rows = "tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity tempMaxHealthColor" },
+    },
+    Power = {
+        { head = "enablePowerGradient", rows = "powerGradientStrength powerGradientDirUp powerGradientDirLeft powerGradientDirRight"
+            .. " powerGradientDirDown" },
+        { head = "powerGlossEnabled", rows = "powerGlossStrength" },
+    },
+    ["Absorb and heal prediction"] = {
+        { head = "positive.enabled", rows = "absorbBarTexture absorbBarOpacity absorbAnchorMode absorbBarHeight absorbBarOffsetY"
+            .. " overAbsorbOverlay fullHealthAbsorbStripe" },
+        { head = "negative.enabled", rows = "healAbsorbBarTexture healAbsorbBarOpacity healAbsorbAnchorMode healAbsorbBarHeight"
+            .. " healAbsorbBarOffsetY" },
+        { head = "prediction.enabled", rows = "healPredAllHealers healPredictionBarTexture healPredictionBarOpacity healPredAnchorMode"
+            .. " healPredictionBarHeight healPredictionBarOffsetY" },
+    },
+    ["Texture layer"] = layerGradient, ["Texture 2"] = layerGradient, ["Texture 3"] = layerGradient,
+}
+local function BlockFields(spec)
+    local at, pos = {}, 0
+    for index, block in ipairs(spec) do
+        for field in ((block.head or "") .. " " .. block.rows):gmatch("%S+") do
+            pos = pos + 1
+            at[field] = { pos = pos, block = index, head = field == block.head, promote = block.promote, title = block.title }
+        end
+    end
+    return at
+end
+-- The block of each row of a part (false for an unlisted row), read once.
+local function BlockOf(part)
+    local of = part.blockOf
+    if not of then
+        local fields = BlockFields(blocks[part.key])
+        of = {}
+        for _, s in ipairs(part.settings) do of[s] = Rank(fields, s) or false end
+        part.blockOf = of
+    end
+    return of
+end
+-- Lead (unlisted Basics rows), blocked (in block order) and rest (unlisted others); then what Basics shows and what only
+-- All settings shows. A Basics row stays in Basics, so does every row of a promoting block.
+local function SplitBlocks(part, basics, details)
+    local of = BlockOf(part)
+    local lead, blocked, rest, view, others = {}, {}, {}, {}, {}
+    for _, list in ipairs({ basics, details }) do
+        for _, s in ipairs(list) do
+            local into = of[s] and blocked or list == basics and lead or rest
+            into[#into + 1] = s
+        end
+    end
+    table.sort(blocked, function(a, b) return of[a].pos < of[b].pos end)
+    for _, s in ipairs(lead) do view[#view + 1] = s end
+    for _, s in ipairs(blocked) do
+        local into = (s.basicRank or of[s].promote) and view or others
+        into[#into + 1] = s
+    end
+    for _, s in ipairs(rest) do others[#others + 1] = s end
+    return lead, blocked, rest, view, others
+end
+-- The entry of a head row says "head", every row after it in its block says "row"; a title opens a block in All settings.
+local function BlockEntries(part, list, titled)
+    local of, entries, current, headed = BlockOf(part), {}, nil, nil
+    for _, s in ipairs(list) do
+        local entry, info = { setting = s }, of[s]
+        if info then
+            if info.block ~= current then
+                current, headed = info.block, nil
+                if titled and info.title then entries[#entries + 1] = { heading = info.title } end
+            end
+            if info.head then entry.block, headed = "head", true
+            elseif headed then entry.block = "row" end
+        end
+        entries[#entries + 1] = entry
+    end
+    return entries
 end
 local timerGroups = {
     hideBlizzard = "Visibility", showUnderNumbers = "Visibility", ownSize = "Size", width = "Size", height = "Size",
@@ -348,6 +442,7 @@ function Sections.Arrange(parts, scope)
                 end
             end
             if part.textureSlot and s.control:match("%.texture_layer%.level$") then s.layer = true end
+            if Sections.PadStub(s.control) then s.editorTwin = true end
             s.basicRank, s.detailGroup = BasicRank(part, s), DetailGroup(part, s)
             s.basics = s.basicRank ~= nil
             if s.section == "transparency" then s.opacityControl = true end
@@ -474,6 +569,8 @@ function Sections.Entries(ui, part, mode, eligible, previewFields)
             end
         end
     end
+    local lead, blocked, rest
+    if part.unitSection and blocks[part.key] then lead, blocked, rest, basics, details = SplitBlocks(part, basics, details) end
     local total = #rows
     local tabs = total > 5 and #basics > 0 and #details > 0
     if not tabs then
@@ -510,6 +607,15 @@ function Sections.Entries(ui, part, mode, eligible, previewFields)
         for i = #basics, 1, -1 do
             if basics[i].section == "castbar_textures" then table.insert(details, 1, table.remove(basics, i)) end
         end
+    end
+    if blocked then
+        if tabs and mode == "basics" then return BlockEntries(part, basics, false) end
+        for _, s in ipairs(blocked) do lead[#lead + 1] = s end
+        local entries = BlockEntries(part, lead, true)
+        if #rest > 0 then
+            for _, entry in ipairs(DetailEntries(ui, rest, total > 7, total)) do entries[#entries + 1] = entry end
+        end
+        return entries
     end
     if not tabs then return DetailEntries(ui, GovernedUnderSwitch(rows), total > 7, total) end
     if mode == "basics" then return DetailEntries(ui, GovernedUnderSwitch(basics), false, #basics) end

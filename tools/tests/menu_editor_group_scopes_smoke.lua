@@ -277,8 +277,10 @@ for _, scope in ipairs(scopes) do
                     local before, shared = conf[field] == true, db.general[field]
                     Click(action)
                     assert(conf[field] == not before and db.general[field] == shared, "gradient wrote wrong owner: " .. row.control)
+                    -- Down, left and right are hidden stubs of the pad: the click's repaint folds a revealed stub away again.
+                    if row.editorTwin then assert(ui:Reveal(scope, name, row)) action = assert(ui.unitEditorWidgets[row.key]) end
                     Click(action)
-                    assert(conf[field] == before)
+                    assert(conf[field] == before, "the second click did not restore " .. row.control)
                     count = count + 1
                 end
             end

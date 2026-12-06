@@ -1614,6 +1614,21 @@
       ]
     },
     {
+      "test": "tools/tests/menu_editor_blocks_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_editor_settings_workspace_smoke.lua",
       "phase": "menu",
       "clients": [
