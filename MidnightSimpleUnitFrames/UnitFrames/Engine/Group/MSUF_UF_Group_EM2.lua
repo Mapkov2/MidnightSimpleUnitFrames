@@ -514,11 +514,10 @@ local function PositionKeys(kind, conf)
   return "offsetX", "offsetY"
 end
 
---- `count` is the member count the layout is drawn for; Edit Mode's own count by default.
-local function SizeKeys(kind, conf, count)
+local function SizeKeys(kind, conf)
   local gf = GF()
   if kind ~= "priority" and gf then
-    return gf.ResolveGroupSizeKeys(kind, conf, count or GetPositionCount(kind))
+    return gf.ResolveGroupSizeKeys(kind, conf, GetPositionCount(kind))
   end
   return "width", "height"
 end
@@ -1473,24 +1472,12 @@ ExportPublic("MSUF_GF_EM2_ResetPosition", GF_EM2_ResetPosition)
 --- concern: writing position and size, repainting the boxes, the ratio lock,
 --- the size copy, the position reset and the Menu2 page jump.
 
---- The range of a size key: a size tier's own key allows more than the base size.
-function GroupPopup.WidthBounds(key)
-  if key == "width" then return 40, 400 end
-  return 20, 500
-end
-
-function GroupPopup.HeightBounds(key)
-  return key == "height" and 16 or 10, 200
-end
-
 function GroupPopup.ClampWidth(key, value)
-  local lo, hi = GroupPopup.WidthBounds(key)
-  return floor(max(lo, min(hi, value)) + 0.5)
+  return floor(max(key == "width" and 40 or 20, min(key == "width" and 400 or 500, value)) + 0.5)
 end
 
 function GroupPopup.ClampHeight(key, value)
-  local lo, hi = GroupPopup.HeightBounds(key)
-  return floor(max(lo, min(hi, value)) + 0.5)
+  return floor(max(key == "height" and 16 or 10, min(200, value)) + 0.5)
 end
 
 function GroupPopup.NotifyMoved(mode)
@@ -1500,96 +1487,64 @@ function GroupPopup.NotifyMoved(mode)
   end
 end
 
---- Keep the existing grid conversion ahead of any position or size write.
-function GroupPopup.EnsureGrid(mode, conf)
-  if mode == "priority" then return end
-  local gf = GF()
-  if gf and type(gf.EnsureStableGridPosition) == "function" then
-    gf.EnsureStableGridPosition(mode, GetPositionCount(mode), conf)
-  end
-end
-
---- The group size the popup's boxes and the Menu2 selection bar share: the shown tier's own
---- size keys, their bounds, and the one write. Offsets stay as they are on a size change.
---- `count` is the member count the shown layout is drawn for; nil is Edit Mode's own.
-local GroupSize = {}
-
---- Width, height and the keys they come from.
-function GroupSize.Read(mode, count)
-  local conf = GetConf(mode)
-  if not conf then return nil end
-  local widthKey, heightKey = SizeKeys(mode, conf, count)
-  local isRaid = mode == "raid" or mode == "mythicraid"
-  return conf[widthKey] or (isRaid and 80 or 120), conf[heightKey] or (isRaid and 32 or 40), widthKey, heightKey
-end
-
---- The min and max of an axis ("w" or "h") on the shown tier's key.
-function GroupSize.Limits(mode, axis, count)
-  local widthKey, heightKey = SizeKeys(mode, GetConf(mode), count)
-  if axis == "w" then return GroupPopup.WidthBounds(widthKey) end
-  return GroupPopup.HeightBounds(heightKey)
-end
-
---- Writes the width and/or height (nil keeps that axis), clamped, and repaints. The popup records Edit
---- Mode's undo step here (undo = true); a caller that records its own step passes false.
-function GroupSize.Write(mode, w, h, undo, count)
-  if BlockConfigLocked() then return false end
-  local conf = GetConf(mode)
-  if not conf then return false end
-  GroupPopup.EnsureGrid(mode, conf)
-  if undo then Dep("MSUF_EM_UndoBeforeChange")("gf", mode) end
-  conf.positionMode = STABLE_GRID_POSITION_MODE
-  local widthKey, heightKey = SizeKeys(mode, conf, count)
-  if w then conf[widthKey] = GroupPopup.ClampWidth(widthKey, w) end
-  if h then conf[heightKey] = GroupPopup.ClampHeight(heightKey, h) end
-  GroupPopup.RefreshAfterPopupApply(mode)
-  GroupPopup.NotifyMoved(mode)
-  return true
-end
-ExportPublic("MSUF_GF_EM2_GroupSize", GroupSize)
-
---- Position edits target the shown tier's saved anchor offset; the boxes' size edits go
---- through GroupSize.Write.
+--- Position edits target the shown tier's saved anchor offset. Size edits
+--- keep both offsets intact and use the shown tier's own size keys.
 function GroupPopup.Apply(popup, positionBox, step)
-  local mode = popup._msufGFMode
-  if not positionBox then
-    return GroupSize.Write(mode, popup.wBox and tonumber(popup.wBox:GetText()),
-      popup.hBox and tonumber(popup.hBox:GetText()), true)
-  end
   if BlockConfigLocked() then return false end
+  local mode = popup._msufGFMode
   local conf = GetConf(mode)
   if not conf then return false end
 
-  local xKey, yKey = PositionKeys(mode, conf)
-  local isX = positionBox == popup.xBox
-  local positionKey = isX and xKey or yKey
-  if not step and positionBox._msufGFOffsetKey ~= positionKey then
-    GroupPopup.Sync(popup)
-    return false
+  local positionKey, isX
+  if positionBox then
+    local xKey, yKey = PositionKeys(mode, conf)
+    isX = positionBox == popup.xBox
+    positionKey = isX and xKey or yKey
+    if not step and positionBox._msufGFOffsetKey ~= positionKey then
+      GroupPopup.Sync(popup)
+      return false
+    end
   end
 
-  GroupPopup.EnsureGrid(mode, conf)
-
-  local defaultX, defaultY = GetDefaultCenter(mode)
-  local current = tonumber(conf[positionKey]) or (isX and defaultX or defaultY)
-  local value = step and (current + step) or tonumber(positionBox:GetText())
-  local valid = value and value > -math.huge and value < math.huge
-  if valid and not step then
-    -- Accept any on-screen offset and the existing magnitude of a saved
-    -- position, while keeping arbitrary out-of-range typed values out.
-    local span = isX and UIParent:GetWidth() or UIParent:GetHeight()
-    valid = math.abs(value) <= max(4096, span or 0, math.abs(current))
+  -- Keep the existing grid conversion ahead of any position writes.
+  if mode ~= "priority" then
+    local applyGF = GF()
+    if applyGF and type(applyGF.EnsureStableGridPosition) == "function" then
+      applyGF.EnsureStableGridPosition(mode, GetPositionCount(mode), conf)
+    end
   end
-  if not valid then
-    GroupPopup.QuickPopup().SetBoxText(positionBox, current, true)
-    return false
+
+  local value
+  if positionKey then
+    local defaultX, defaultY = GetDefaultCenter(mode)
+    local current = tonumber(conf[positionKey]) or (isX and defaultX or defaultY)
+    value = step and (current + step) or tonumber(positionBox:GetText())
+    local valid = value and value > -math.huge and value < math.huge
+    if valid and not step then
+      -- Accept any on-screen offset and the existing magnitude of a saved
+      -- position, while keeping arbitrary out-of-range typed values out.
+      local span = isX and UIParent:GetWidth() or UIParent:GetHeight()
+      valid = math.abs(value) <= max(4096, span or 0, math.abs(current))
+    end
+    if not valid then
+      GroupPopup.QuickPopup().SetBoxText(positionBox, current, true)
+      return false
+    end
   end
 
   Dep("MSUF_EM_UndoBeforeChange")("gf", mode)
   conf.positionMode = STABLE_GRID_POSITION_MODE
-  conf[positionKey] = value
-  positionBox._msufGFOffsetKey = positionKey
-  GroupPopup.QuickPopup().SetBoxText(positionBox, value, true)
+  if positionKey then
+    conf[positionKey] = value
+    positionBox._msufGFOffsetKey = positionKey
+    GroupPopup.QuickPopup().SetBoxText(positionBox, value, true)
+  else
+    local widthKey, heightKey = SizeKeys(mode, conf)
+    local w = popup.wBox and tonumber(popup.wBox:GetText())
+    if w then conf[widthKey] = GroupPopup.ClampWidth(widthKey, w) end
+    local h = popup.hBox and tonumber(popup.hBox:GetText())
+    if h then conf[heightKey] = GroupPopup.ClampHeight(heightKey, h) end
+  end
 
   GroupPopup.RefreshAfterPopupApply(mode)
   GroupPopup.NotifyMoved(mode)
@@ -1615,12 +1570,13 @@ function GroupPopup.Sync(popup)
 
   SyncContainer(mode)
   local defaultX, defaultY = GetDefaultCenter(mode)
+  local isRaid = mode == "raid" or mode == "mythicraid"
   local xKey, yKey = PositionKeys(mode, conf)
-  local width, height = GroupSize.Read(mode)
+  local widthKey, heightKey = SizeKeys(mode, conf)
   GroupPopup.SyncOffsetBox(quick, popup.xBox, xKey, tonumber(conf[xKey]) or defaultX)
   GroupPopup.SyncOffsetBox(quick, popup.yBox, yKey, tonumber(conf[yKey]) or defaultY)
-  quick.SetBoxText(popup.wBox, width)
-  quick.SetBoxText(popup.hBox, height)
+  quick.SetBoxText(popup.wBox, conf[widthKey] or (isRaid and 80 or 120))
+  quick.SetBoxText(popup.hBox, conf[heightKey] or (isRaid and 32 or 40))
 end
 
 --- Applies, selects the matching component and opens its Menu2 page and section.

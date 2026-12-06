@@ -488,7 +488,6 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
     if T and T.ApplyMenuFont then T.ApplyMenuFont(edit, 0, "control") end
     edit:SetScript("OnEditFocusGained", function(self)
         self.handle, self.profile, self.unit = self.isSize and SizeHandle(box) or SelectedHandle(box), MSUF_DB, box.key
-        self.scope, self.spec, self.spell = nil, nil, nil
         if self.handle then self.scope, self.spec, self.spell = Call(box, "QuickIdentity", box, self.handle) end
         self._msuf2Focused = true
     end)

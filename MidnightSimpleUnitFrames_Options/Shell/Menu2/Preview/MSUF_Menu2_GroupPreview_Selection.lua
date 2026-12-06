@@ -377,7 +377,6 @@ local QUICK_SPELL_BAR = { size = "size", anchor = "anchor", min = 1, max = 48,
     defaultSize = 18, defaultAnchor = "TOPLEFT", label = "Height", anchors = "STATUS_ICON_ANCHORS" }
 
 local function QuickIdentity(_, handle)
-    if not handle then return end
     local spell = handle._cfgSpellItem
     return CurrentScope(), spell and spell.specKey, spell and spell.auraName
 end

@@ -15433,17 +15433,6 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupFrameSize.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua"
-    },
-    {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditor.lua",
       "clients": [
         "Mainline",
@@ -15452,7 +15441,7 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupFrameSize.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SettingsWorkspace.lua",
