@@ -161,7 +161,8 @@ if supported then
     set(false)
     assert(M.EnsureDB()[scope].rightClickFocusInCombat == false, "editor row did not disable focus")
 
-    -- The factory profile has no value for this key, so the part reset puts back the default the row declares: off.
+    -- The factory profile has no value for this key, so the part reset puts the key back to absent (as 7.0's section reset did),
+    -- which the row reads as off, and one Undo brings the saved value back.
     local ui, Reset = Rows.Open(mw, scope), M.UnitEditorReset
     local part = assert(ui.partByKey["Whole frame"], "no Whole frame part")
     Rows.Show(mw, scope, scope .. ".rightClickFocusInCombat")
@@ -173,8 +174,12 @@ if supported then
     assert(Reset.Prompt(ui, part), "the part reset lists no change")
     M.ShowPrompt = prompt
     assert(shown.text:find("Right-click focus in combat", 1, true), "the part reset does not name the focus option")
+    M.SyncExternalHistoryState()
     assert(shown.onAccept() == true, "the part reset refused")
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat == false, "the part reset left the focus option on")
+    assert(M.EnsureDB()[scope].rightClickFocusInCombat == nil, "the part reset did not clear the focus option")
     assert(Reset.Count(ui, part) == quiet, "the part reset still counts the focus option")
+    assert(M.Undo(), "the part reset left no undo step")
+    mw:RunTimers()
+    assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "one Undo did not bring the focus option back")
 end
 print(scope .. " right-click focus: PASS (" .. flavor .. ")")

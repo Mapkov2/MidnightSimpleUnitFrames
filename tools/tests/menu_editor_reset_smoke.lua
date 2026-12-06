@@ -85,4 +85,48 @@ db.target.oocFadeEnabled, db.target.alphaExcludeTextPortrait = true, false
 accept = Prompt()
 db.target.alphaExcludeTextPortrait = true
 assert(not accept() and db.target.oocFadeEnabled, "a changed candidate applied a stale multi-field reset")
+-- A slider whose key the factory profile leaves absent: the part reset clears the saved key (as 7.0's section reset did), the row reads
+-- the value of an absent key again, and one Undo brings the saved value back. On one unit and on All frames.
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local function SavedValue(path, set, value)
+    local record, keys = db, {}
+    for token in path:gmatch("[^.]+") do keys[#keys + 1] = token end
+    for i = 1, #keys - 1 do record = record[keys[i]] end
+    if set then record[keys[#keys]] = value end
+    return record[keys[#keys]]
+end
+for _, case in ipairs({ { "player", "player.nameFontSize", 20 }, { "all frames", "general.castbarOutlineThickness", 3 } }) do
+    local scope, path, value = case[1], case[2], case[3]
+    SavedValue(path, true, nil)
+    M.UnitEditorAuraRows.Release()
+    local widget, row, sliderUi, sliderPart = Rows.Show(mw, scope, path)
+    assert(row.kind == "slider" and row.factoryValue == nil, path .. " is not a slider the factory leaves absent")
+    local access = M.EditorSpecs.RowAccess(row, scope)
+    local absent, quiet = access.get(), M.UnitEditorReset.Count(sliderUi, sliderPart)
+    M.SyncExternalHistoryState()
+    widget._msuf2CommandAction.set(value)
+    mw:RunTimers()
+    assert(SavedValue(path) == value and access.get() == value, scope .. ": the slider did not store its value")
+    assert(M.UnitEditorReset.Count(sliderUi, sliderPart) == quiet + 1, scope .. ": the part reset does not count the slider")
+    -- The reset reads the row with its key cleared: a read that raises is reported and leaves the saved key in place.
+    local read = access.get
+    access.get = function() error("the row read failed") end
+    local counted = M.UnitEditorReset.Count(sliderUi, sliderPart)
+    access.get = read
+    assert(SavedValue(path) == value and counted == quiet, scope .. ": a failing read changed the saved key")
+    M.SyncExternalHistoryState()
+    local opts
+    M.ShowPrompt = function(_, spec) opts = spec end
+    assert(M.UnitEditorReset.Prompt(sliderUi, sliderPart), scope .. ": the part reset lists no change")
+    assert(opts.onAccept() == true, scope .. ": the part reset refused")
+    mw:RunTimers()
+    assert(SavedValue(path) == nil and access.get() == absent, scope .. ": the part reset did not clear the slider key")
+    assert(M.UnitEditorReset.Count(sliderUi, sliderPart) == quiet, scope .. ": the part reset still counts the slider")
+    assert(M.Undo(), scope .. ": the slider reset left no undo step")
+    mw:RunTimers()
+    assert(SavedValue(path) == value and access.get() == value, scope .. ": one Undo did not bring the slider value back")
+    assert(M.Redo(), scope .. ": the slider reset could not Redo")
+    mw:RunTimers()
+    assert(SavedValue(path) == nil, scope .. ": Redo did not clear the slider key again")
+end
 print("PASS confirmed part reset, exact native writers, unchanged siblings, stale guards and one-step Undo/Redo: " .. client)

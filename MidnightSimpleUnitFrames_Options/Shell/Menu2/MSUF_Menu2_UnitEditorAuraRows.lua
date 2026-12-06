@@ -118,6 +118,9 @@ function Aura.Release()
     snapshot, sourceProfile, sourceAuras, sourceGeneration = nil, nil, nil, nil
 end
 
+-- The read copy the aura rows answer from, or nil while none is held (the part reset reads a row with one key cleared).
+function Aura.Snapshot() return snapshot end
+
 function Aura.PreviewProfile()
     local profile = ReadProfile()
     if not profile.normalized then

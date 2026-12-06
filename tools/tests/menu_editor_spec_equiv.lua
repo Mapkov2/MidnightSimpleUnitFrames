@@ -1363,9 +1363,9 @@ end
 end
 -- Part reset (UnitEditorReset): the settings of a part that differ from the factory profile are put back by one confirmed Reset, each by
 -- the write its row spec owns, in one undo step. Each setting is moved off its factory value first (the other switch position, the other
--- end of its range, the first other choice).
-local resets, resetsLive, resetsUnset = 0, 0, 0
-local CHOICE_KINDS = { toggle = true, dropdown = true, segment = true }
+-- end of its range, the first other choice). A key the factory leaves absent is moved off what its row reads while the key is absent,
+-- and the reset puts the key back to absent (as 7.0's section reset did).
+local resets, resetsLive, resetsCleared = 0, 0, 0
 local function Other(access, value)
     if access.kind == "toggle" then return not value end
     if access.kind == "slider" then
@@ -1405,15 +1405,18 @@ local function CheckPartReset(scope)
         for _, setting in ipairs(part.resetCandidates or {}) do
             local access = Specs.RowAccess(setting, scope)
             local default = PathValue(factory, setting.savedKey)
-            -- A choice row the factory leaves unset goes back to the default its row declares (an absent key reads as that default).
-            local unset = default == nil and access and CHOICE_KINDS[setting.kind] and access.declaration.defaultSource
-            if unset then default = access.declaration.defaultSource() end
-            if default == "" then default = nil end
-            local other = access and default ~= nil and Other(access, default)
+            local clear = default == nil
+            if default == "" then default, clear = nil, false end
             local at = PathValue(DB, setting.savedKey)
-            if other ~= nil and type(other) == type(default) and (at == default or unset and at == nil) then
+            local from = default
+            if clear and at == nil and access then from = access.get() end
+            local other = access and from ~= nil and Other(access, from)
+            if other ~= nil and type(other) == type(from) and at == default then
                 PathValue(DB, setting.savedKey, true, other)
-                moved[#moved + 1] = { key = setting.savedKey, default = default, other = other, unset = unset and access or nil }
+                M.UnitEditorAuraRows.Release()
+                if PathValue(DB, setting.savedKey) == other then
+                    moved[#moved + 1] = { key = setting.savedKey, default = default, other = other, clear = clear }
+                end
             end
         end
         if #moved > 0 and Reset.Count(ui, part) > 0 then
@@ -1430,12 +1433,11 @@ local function CheckPartReset(scope)
                 assert(#steps == 1 and steps[1].label:find("^Reset "), "a part reset must be one undo step: " .. Canon(steps))
                 local back = 0
                 for _, change in ipairs(moved) do
-                    -- An unset row may keep its default as an absent key: the row reads it back.
-                    local now = change.unset and change.unset.get() or PathValue(DB, change.key)
+                    local now = PathValue(DB, change.key)
                     assert(now == change.default or now == change.other, ("the part reset of %s left %s at %s"):format(part.key, change.key, tostring(now)))
                     if now == change.default then
                         back = back + 1
-                        if change.unset then resetsUnset = resetsUnset + 1 end
+                        if change.clear then resetsCleared = resetsCleared + 1 end
                     end
                 end
                 assert(back > 0, "the part reset put nothing back: " .. part.key)
@@ -1683,11 +1685,11 @@ else
     assert(floors or palettes >= 6 and paletteTargets >= 12, "no palette targets were compared")
 end
 print(("PASS editor spec checks %s%s: %d row specs, %d presence specs, %d state checks (undo step cases: %d renamed, " ..
-    "%d added, %d status), %d part resets (%d settings put back, %d of them unset in the factory), %d palettes, %d part palettes, taken: " ..
+    "%d added, %d status), %d part resets (%d settings put back, %d of them cleared to an absent key), %d palettes, %d part palettes, taken: " ..
     "%d greyed rows without a write, %d owed saved keys, %d menu state rows, %d preview fields, %d group buttons, %d group needs lines, " ..
     "%d hidden spell states, %d workspace selectors, %d spell painters, %d spell selectors, %d Pet Target native-frame switches, " ..
     "%d preview switches, %d hidden class power rows; %d fade labels read in their group")
     :format(client, filter and " (filter " .. filter .. ")" or "", rows, presences, checks, stepCases.renamed, stepCases.added,
-        stepCases.status, resets, resetsLive, resetsUnset, palettes, partPalettes, taken.greyed, taken.owed, taken.ephemeral, taken.previewField,
+        stepCases.status, resets, resetsLive, resetsCleared, palettes, partPalettes, taken.greyed, taken.owed, taken.ephemeral, taken.previewField,
         taken.groupButton, taken.groupNeeds, taken.hidden, taken.segment, taken.spellPainter, taken.selector, taken.noNativeFrame,
         taken.previewSwitch, taken.hiddenShape, fadeLabels))
