@@ -467,7 +467,7 @@ local function RefreshPreviewCluster()
     local advanced = db and db.general and db.general.hideAdvancedMenu == false or false
     if DockUI.advancedHUD == advanced then return end
     DockUI.advancedHUD = advanced
-    DockUI.horizontalWidth = advanced and 1436 or DOCK_HORIZONTAL_W
+    DockUI.horizontalWidth = advanced and DOCK_HORIZONTAL_W + 52 or DOCK_HORIZONTAL_W
     local items = { previewBtn, previewAddonSlot }
     if advanced then
         previewAnimBtn:Show()
@@ -784,11 +784,7 @@ function HUD.RefreshControls(force)
             end
         else
             hudStatusText, hudStatusKind, hudStatusUntil = nil, nil, nil
-            --- With a frame selected and no popup open the line says how to reach its settings
-            --- (the nudge keys moved to the help button's tooltip).
-            local popupOpen = EM2.Popups and EM2.Popups.IsAnyOpen and EM2.Popups.IsAnyOpen()
-            SetHint(key ~= nil and not popupOpen and HelpText("Right-click or double-click a frame for its settings")
-                or DefaultHintText(key ~= nil), TH.mutedR, TH.mutedG, TH.mutedB, 0.78)
+            SetHint(DefaultHintText(key ~= nil), TH.mutedR, TH.mutedG, TH.mutedB, 0.78)
         end
     end
     if alphaFS and EM2.Grid then

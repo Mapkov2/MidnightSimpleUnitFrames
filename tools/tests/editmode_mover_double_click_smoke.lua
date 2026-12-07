@@ -54,24 +54,55 @@ assert(core.PublicGlobals.MSUF_EM2_MenuFocusRequest.consumed, "the Options route
 assert(begins == 1, "the second press of a double-click began another drag: " .. begins)
 assert(not em.Ticker.IsDragging() and not mover._dragging, "a double-click left a drag running")
 
--- The toolbar says so: with a frame selected and no popup open its hint line names both routes.
+-- The toolbar says so: with a frame selected and no popup open its hint line names the arrow nudge with its
+-- Shift/Ctrl/Alt steps and both routes to the settings.
 local function HintShown(text)
     for _, region in ipairs({ env.MSUF_EM2_HUD_Row2:GetRegions() }) do
         if region.GetText and region:GetText() == text then return true end
     end
 end
-local hintText = "Right-click or double-click a frame for its settings"
+local hintText = "Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Right-click or double-click for settings."
 assert(em.HUD.Show())
 skew = skew + 10
 em.HUD.RefreshControls(true)
-assert(HintShown(hintText), "the toolbar hint does not name the double-click")
-assert(#hintText <= 60, "the toolbar hint outgrew one short line")
+assert(HintShown(hintText), "the toolbar hint lost the arrow nudge, its Shift/Ctrl/Alt steps or the double-click")
+assert(#hintText <= 100, "the toolbar hint outgrew two short lines")
+
+-- The advanced dock is the base dock plus its extra button: no second width literal to keep in step.
+local advancedBase = em.HUDKit.DOCK_HORIZONTAL_W
+local hudSource = assert(io.open(root .. "/MidnightSimpleUnitFrames/Shell/EditMode/MSUF_EditMode_HUD.lua", "rb")):read("*a")
+assert(not hudSource:find("1436", 1, true) and hudSource:find("DOCK_HORIZONTAL_W + 52", 1, true),
+    "the advanced dock width is a literal again instead of the base width plus its button")
+assert(em.HUDDock.horizontalWidth == advancedBase, "the base dock changed width")
+env.MSUF_DB.general.hideAdvancedMenu = false
+em.HUD.RefreshControls(true)
+assert(em.HUDDock.horizontalWidth == advancedBase + 52, "the advanced dock is not the base width plus its button")
+env.MSUF_DB.general.hideAdvancedMenu = true
+em.HUD.RefreshControls(true)
+assert(em.HUDDock.horizontalWidth == advancedBase, "the base dock did not come back")
 local popups = em.Popups
 local isAnyOpen = popups.IsAnyOpen
 popups.IsAnyOpen = function() return true end
 em.HUD.RefreshControls(true)
 popups.IsAnyOpen = isAnyOpen
 assert(not HintShown(hintText), "the hint stayed on screen over an open popup")
+
+-- The vertical dock's hint box is 145 px wide in one 34 px row (the test world measures no text, so the
+-- bound is the length of the line the base dock already fitted there): it keeps the short localized line.
+local dockState = em.HUDDock.EnsureDockState()
+dockState.dock = "LEFT"
+assert(em.HUD.Show())
+skew = skew + 10
+em.HUD.RefreshControls(true)
+local shortHint = em.HUDKit.HelpText("EM_HINT_SELECTED")
+assert(em.HUDDock.inspectorCompact and HintShown(shortHint) and not HintShown(hintText),
+    "the vertical dock does not show the short hint")
+assert(#shortHint <= 64, "the vertical dock hint outgrew its 145 px box")
+dockState.dock = "TOP"
+assert(em.HUD.Show())
+skew = skew + 10
+em.HUD.RefreshControls(true)
+assert(not em.HUDDock.inspectorCompact and HintShown(hintText), "the horizontal dock lost its full hint")
 
 -- A click followed at once by a real drag still drags: the press is skipped, OnDragStart starts it.
 skew, begins, opened = skew + 5, 0, 0
