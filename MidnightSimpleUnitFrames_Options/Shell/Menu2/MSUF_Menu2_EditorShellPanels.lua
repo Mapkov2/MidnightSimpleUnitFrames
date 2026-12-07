@@ -81,9 +81,13 @@ local function PartOrder(a, b)
     if a.rank == b.rank then return a.order < b.order end
     return a.rank < b.rank
 end
+-- A part pick reads the folds: once M holds the table the saved state holds, there is nothing to resolve (the page builder's rule).
 local function FoldedGroups(ui, create)
-    local state = M.EnsurePersistentMenuState()
-    local closed = state.editorClosedGroups
+    local closed, state = M.editorClosedGroups, M._persistentMenuState
+    if not (closed and state and state.editorClosedGroups == closed) then
+        closed = M.EnsurePersistentMenuState().editorClosedGroups
+        M.editorClosedGroups = closed
+    end
     if create and not closed then closed = M.GetPersistentMenuStateTable("editorClosedGroups") end
     if not closed then return end
     local key = ui.ctx.key .. "/" .. ui.scope
@@ -646,7 +650,8 @@ function List.Select(ui)
     if pinned then SetActive(ui.pinned, ui.inspectedKey == pinned.part.key) end
     for _, row in ipairs(ui.listRows) do
         local hit = row.hit
-        if hit and row:IsShown() then SetActive(row, not hit.setting and key == hit.part.key) end
+        local lit = hit and not hit.setting and key == hit.part.key
+        if hit and row.active ~= lit and row:IsShown() then SetActive(row, lit) end
     end
     return true
 end
@@ -813,7 +818,7 @@ end
 local function Mode(ui, mode)
     ui.modeByScope[ui.scope][ui.inspectedKey] = mode
     ui.inspectorMode = mode
-    ui.inspectorPanel:SetVerticalScroll(0)
+    T.ScrollToTop(ui.inspectorPanel)
     Inspector.Refresh(ui)
 end
 local function ModeButton(ui, mode, label, prev, width)
@@ -927,19 +932,30 @@ local function TrimHeadings(entries)
     end
     return out
 end
+-- "Full list (N)" counts every row the part lists, Basics included ("All settings" read like the All frames scope);
+-- the width is the one the button was fitted to.
+function Panels.AllCount(ui, total)
+    local button = ui.allButton
+    if button._msuf2AllTotal == total and button._msuf2AllWidth == ui.inspectWidth then return end
+    button._msuf2AllTotal, button._msuf2AllWidth = total, ui.inspectWidth
+    T.SetTranslatedText(button._msuf2Label, M.Format("Full list (%d)", total))
+    T.FitButtonWidth(button, 96, ui.inspectWidth - 80)
+end
 local function BuildEntries(ui, part, mode)
     if part.unitSection then return M.UnitEditorSections.Entries(ui, part, mode) end
     local entries, lastGroup, basics = {}, nil, 0
     local eligible, ordinary, previewFields = {}, {}, {}
     local explicit, layers, count = false, false, 0
     local adapter = ui.mod.adapter
+    local IsAvailable, scope, presence, size = adapter.IsAvailable, ui.scope, part.presence, 0
     for _, setting in ipairs(part.settings or {}) do
-        if not adapter.IsAvailable or adapter.IsAvailable(setting, ui.scope) then
-            eligible[#eligible + 1] = setting
+        if not IsAvailable or IsAvailable(setting, scope) then
+            size = size + 1
+            eligible[size] = setting
             local inPreview = setting.previewPlacement or setting.previewSize
                 or setting.geometry and ui.preview and adapter.PreviewField and adapter.PreviewField(ui, part, setting)
-            previewFields[setting] = inPreview or nil
-            if setting ~= part.presence and not (setting.layer or inPreview) then
+            if inPreview then previewFields[setting] = inPreview end
+            if setting ~= presence and not (setting.layer or inPreview) then
                 ordinary[setting], count = true, count + 1
                 explicit = explicit or setting.basics
             end
@@ -970,12 +986,7 @@ local function BuildEntries(ui, part, mode)
             entries[#entries + 1] = { setting = s }
         end
     end
-    local button = ui.allButton
-    if button._msuf2AllTotal ~= count or button._msuf2AllWidth ~= ui.inspectWidth then
-        button._msuf2AllTotal, button._msuf2AllWidth = count, ui.inspectWidth
-        T.SetTranslatedText(button._msuf2Label, M.Format("Full list (%d)", count))
-        T.FitButtonWidth(button, 96, ui.inspectWidth - 80)
-    end
+    Panels.AllCount(ui, count)
     return TrimHeadings(entries)
 end
 local function HideVisible(cache)
@@ -1075,7 +1086,8 @@ local function PaintEntry(ui, entry, top, cache)
             local map, widget = ui.unitEditorWidgets, controls[s.key]
             map[s.key] = widget
             if s.control then map[s.control] = widget end
-            for _, alias in ipairs(s.aliases or {}) do map[alias] = widget end
+            local aliases = s.aliases
+            if aliases then for _, alias in ipairs(aliases) do map[alias] = widget end end
         end
     else
         frame = InspectorHeading(ui, cache, entry)
@@ -1083,8 +1095,12 @@ local function PaintEntry(ui, entry, top, cache)
     if not frame then return 0 end
     -- A heading sits low in its slot: the air is above it, and the rows below read as its own.
     local x, y = 4 + (frame._msuf2Indent or 0), entry.setting and top or top + 4
-    frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", child, "TOPLEFT", x, -y)
+    -- Only PaintEntry anchors a row or heading to the child, so a row that comes back to the same spot keeps its anchor.
+    if frame._msuf2AtX ~= x or frame._msuf2AtY ~= y then
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", child, "TOPLEFT", x, -y)
+        frame._msuf2AtX, frame._msuf2AtY = x, y
+    end
     frame:Show()
     if frame.RefreshEditorRow and frame.editorControlRevision ~= ui.controlRevision then
         frame:RefreshEditorRow()
@@ -1336,6 +1352,41 @@ function Inspector.RefreshReset(ui)
     end
     button:Show()
 end
+-- Whatever re-reads the saved state (a refresh, a scope change, the page showing again) ends the entries kept for the parts.
+function Inspector.Invalidate(ui) ui.entriesEpoch = (ui.entriesEpoch or 0) + 1 end
+-- Rows whose place is a handle of the preview are listed by what that preview shows, which no refresh announces.
+local function FollowsPreview(ui, part)
+    local adapter = ui.mod.adapter
+    if not adapter.PreviewField or adapter.PreviewBound and not adapter.PreviewBound(ui) then return false end
+    for _, setting in ipairs(part.settings or {}) do
+        if setting.geometry then return true end
+    end
+    return false
+end
+-- A part picked again lists the entries it listed last time: the build's marks on the tab buttons are replayed. A revealed or
+-- inspected setting, and a part whose rows follow the preview (geometry), always build anew. A menu data change no refresh reached
+-- (the Suite loading after the menu, a write that only marks the menu dirty) ends them too.
+local function PartEntries(ui, part, cache)
+    local mode, epoch, built, rev = ui.inspectorMode, ui.entriesEpoch or 0, cache.built, M._msuf2MenuDataRevision
+    local plain = not (ui.revealSetting or ui.inspectedSetting)
+    if plain and built and built.part == part and built.epoch == epoch and built.mode == mode and built.rev == rev then
+        ui.inspectorMode = built.shownMode
+        ui.basicButton:SetShown(built.basic)
+        ui.allButton:SetShown(built.all)
+        if ui.layerButton then ui.layerButton:SetShown(built.layer) end
+        if built.total then Panels.AllCount(ui, built.total) end
+        return built.entries, built.fold
+    end
+    local entries = BuildEntries(ui, part, mode)
+    local fold = FoldsHeadings(entries)
+    cache.built = nil
+    if plain and not FollowsPreview(ui, part) then
+        cache.built = { part = part, epoch = epoch, rev = rev, mode = mode, entries = entries, fold = fold, shownMode = ui.inspectorMode,
+            basic = ui.basicButton:IsShown(), all = ui.allButton:IsShown(),
+            layer = ui.layerButton and ui.layerButton:IsShown() or false, total = ui.allButton._msuf2AllTotal }
+    end
+    return entries, fold
+end
 function Inspector.Refresh(ui)
     if not (ui.columns and ui.inspectorPanel) then return end
     if ui.auraListEntry then
@@ -1361,13 +1412,14 @@ function Inspector.Refresh(ui)
         ui.scopeBadge:SetWidth(math.min(column - 85, T.MeasureTabWidth(badgeText, 72, ui.scopeBadge.label)))
         ui.scopeBadge.text, ui.scopeBadge.column = badgeText, column
     end
-    if ui.refreshEditorControls or ui.shownPart ~= part or ui.inspectWidth ~= width or ui.shownMode ~= ui.inspectorMode then
+    local refresh = ui.refreshEditorControls
+    if refresh or ui.shownPart ~= part or ui.inspectWidth ~= width or ui.shownMode ~= ui.inspectorMode then
+        if refresh then Inspector.Invalidate(ui) end
         ui.refreshEditorControls = nil
         local cache = RowsForPart(ui, part, width)
         if ui.currentRows ~= cache then HideVisible(ui.currentRows) end
         ui.shownPart, ui.inspectWidth, ui.currentRows = part, width, cache
-        ui.entries = BuildEntries(ui, part, ui.inspectorMode)
-        ui.foldHeadings = FoldsHeadings(ui.entries)
+        ui.entries, ui.foldHeadings = PartEntries(ui, part, cache)
         ui.shownMode = ui.inspectorMode
         Actions(ui, part)
         Inspector.RefreshReset(ui)

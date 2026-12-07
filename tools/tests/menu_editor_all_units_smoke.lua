@@ -172,6 +172,160 @@ for _, scope in ipairs({ "player", "all frames" }) do
     AssertNoStrayText(scope .. " after Status icons")
 end
 assert(ui.scope == "all frames")
+-- R6: a part picked again lists the entries it listed before. A refresh, a scope change, the page showing again, another tab and
+-- a revealed setting end them, and a unit part whose rows follow the preview (geometry) never keeps them.
+do
+    local global = ui.mod.spec.global
+    local function Pick(key, mode, setting)
+        assert(ui:SelectPart(key, false, setting, mode) ~= false)
+        return ui.entries
+    end
+    local function Shape(entries)
+        local out = {}
+        for i, entry in ipairs(entries) do out[i] = tostring(entry.heading or entry.setting.key or entry.setting.savedKey) end
+        return table.concat(out, "|")
+    end
+    ui:RefreshSelection() -- the first pick below is a build, whatever the loop above kept
+    local health = Pick("Health")
+    local basics, total, shape = ui.basicButton:IsShown(), ui.allButton._msuf2Label:GetText(), Shape(health)
+    -- Whole frame has no tabs and Power counts fewer settings: the marks of the build come back with the entries.
+    for _, other in ipairs({ global, "Power" }) do
+        Pick(other)
+        assert(Pick("Health") == health, "a part picked again built its entries anew")
+        assert(Shape(ui.entries) == shape and ui.basicButton:IsShown() == basics and ui.allButton._msuf2Label:GetText() == total,
+            "the entries or the tab buttons of a part picked again changed after " .. other)
+    end
+    local all = Pick("Health", "all")
+    assert(all ~= health, "another tab reused the entries of this one")
+    Pick(global)
+    assert(Pick("Health", "all") == all and Pick("Health", "basics") ~= all, "the entries did not follow the tab")
+    -- What re-reads the saved state ends the entries kept.
+    local before = Pick("Health")
+    ui:RefreshSelection()
+    assert(ui.entries ~= before and Shape(ui.entries) == Shape(before), "a refresh kept the entries")
+    before = ui.entries
+    assert(ui:SetScope("player") and ui:SetScope("all frames") and ui.inspectedKey == "Health" and ui.entries ~= before,
+        "a scope change kept the entries")
+    before = ui.entries
+    World.FireScript(ui.body, "OnHide")
+    World.FireScript(ui.body, "OnShow")
+    Pick(global)
+    assert(Pick("Health") ~= before, "the page showing again kept the entries")
+    -- A menu data change no refresh reached (the Suite loading after the menu) ends them as well.
+    before = Pick("Health")
+    Pick(global)
+    assert(Pick("Health") == before, "a part picked again built its entries anew")
+    M.MarkMenuDataDirty()
+    Pick(global)
+    assert(Pick("Health") ~= before, "a menu data change kept the entries")
+    -- A refresh drops a row the page no longer lists; until then the part keeps the list it had.
+    local function Lists(entries, setting)
+        for _, entry in ipairs(entries) do
+            if entry.setting == setting then return true end
+        end
+        return false
+    end
+    local gone
+    for _, entry in ipairs(ui.entries) do
+        if entry.setting then gone = entry.setting break end
+    end
+    assert(gone, "the part lists no setting")
+    local adapter = ui.mod.adapter
+    local available = adapter.IsAvailable
+    adapter.IsAvailable = function(setting, scope) return setting ~= gone and available(setting, scope) end
+    Pick(global)
+    assert(Lists(Pick("Health"), gone), "the part did not keep its list until a refresh")
+    ui:RefreshSelection()
+    assert(not Lists(ui.entries, gone), "a refresh listed a row that is no longer available")
+    adapter.IsAvailable = available
+    ui:RefreshSelection()
+    assert(Shape(ui.entries) == shape, "the entries did not come back with the row")
+    -- A build under an inspected setting is never the plain one, even when nothing announced the setting.
+    local row
+    local bare = Pick("Health", "all")
+    for _, entry in ipairs(bare) do
+        if entry.setting then row = entry.setting break end
+    end
+    assert(row, "the part lists no setting under All")
+    Pick(global)
+    ui.inspectedSetting = row
+    assert(Pick("Health", "all", row) ~= bare, "an inspected setting got the plain entries")
+    assert(Pick(global) and ui.inspectedSetting == nil)
+    -- Unit scopes list a geometry row by what its preview shows, which no refresh announces.
+    assert(ui:SetScope("player"))
+    local geometry, plain
+    for _, part in ipairs(ui.parts) do
+        if not part.sidebarParent and part.settings and #part.settings > 0 then
+            local follows = false
+            for _, setting in ipairs(part.settings) do follows = follows or setting.geometry end
+            if follows then geometry = geometry or part else plain = plain or part end
+        end
+    end
+    assert(geometry and plain, "no unit part with and without a geometry row")
+    local first = Pick(geometry.key)
+    Pick(plain.key)
+    assert(Pick(geometry.key) ~= first, "a part whose rows follow the preview kept its entries")
+    local kept = Pick(plain.key)
+    Pick(geometry.key)
+    assert(Pick(plain.key) == kept, "a unit part with no geometry row built its entries anew")
+    assert(ui:SetScope("all frames"))
+    -- The folds are read from the saved state without resolving it again, and read again once the saved state holds another table.
+    ClickGroup("Bars")
+    local ensure, ensured = M.EnsurePersistentMenuState, 0
+    M.EnsurePersistentMenuState = function(...)
+        ensured = ensured + 1
+        return ensure(...)
+    end
+    Pick("Health")
+    assert(ensured == 0, "a part pick resolved the saved menu state")
+    local saved = M._persistentMenuState.editorClosedGroups
+    M.editorClosedGroups = {}
+    Pick(global)
+    assert(ensured == 1 and M.editorClosedGroups == saved and OpenGroups():find("Bars", 1, true),
+        "the folds did not follow the saved state")
+    M.EnsurePersistentMenuState = ensure
+    -- A part pick sends the inspector to the top, and one that is there already moves nothing.
+    local scroll, moved, set = ui.inspectorPanel, 0, ui.inspectorPanel.SetVerticalScroll
+    scroll.SetVerticalScroll = function(self, value)
+        moved = moved + 1
+        return set(self, value)
+    end
+    ui.inspectorChild:SetHeight(2000)
+    scroll:_msuf2RefreshScrollBar()
+    set(scroll, 150)
+    assert(scroll:GetVerticalScroll() == 150)
+    Pick("Health")
+    assert(scroll:GetVerticalScroll() == 0 and moved == 1, "a part pick did not send the inspector to the top")
+    Pick(global)
+    assert(moved == 1, "a part pick at the top still scrolled the inspector")
+    scroll._msuf2SmoothScrollTarget = 90
+    M.Theme.ScrollToTop(scroll)
+    assert(moved == 2 and scroll._msuf2SmoothScrollTarget == nil, "a smooth scroll under way was not stopped at the top")
+    scroll.SetVerticalScroll = set
+    -- A row, and the outline of the shared dummy, that come back to the spot they hold are not anchored again.
+    local cleared = 0
+    local function Count(frame)
+        local clear = frame.ClearAllPoints
+        frame.ClearAllPoints = function(self, ...)
+            cleared = cleared + 1
+            return clear(self, ...)
+        end
+    end
+    Pick("Health")
+    local rows = 0
+    for frame in pairs(ui.currentRows.visible) do
+        rows = rows + 1
+        Count(frame)
+    end
+    assert(rows > 0, "the part shows no row")
+    ui:RefreshSelection()
+    assert(cleared == 0, "a row that kept its spot was anchored again")
+    local sample = ui.sharedSample
+    sample:ShowPart("Health")
+    Count(sample.outline)
+    sample:ShowPart("Health")
+    assert(cleared == 0, "the outline was anchored again on the frame it outlines")
+end
 ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()

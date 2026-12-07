@@ -80,6 +80,9 @@ local function Highlight(sample)
     local selected = sample.picked
     if not selected or selected.part ~= sample.part or not selected:IsVisible() then selected = sample.firstLink[sample.part] end
     local anchor = selected or sample.part == "Auras" and sample.auraStrip or sample.unit:Frame()
+    -- Only this function anchors the outline, so it keeps the anchor it has on the same frame.
+    if sample.outlined == anchor then return end
+    sample.outlined = anchor
     sample.outline:ClearAllPoints()
     sample.outline:SetPoint("TOPLEFT", anchor, "TOPLEFT", -2, 2)
     sample.outline:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 2, -2)

@@ -351,6 +351,8 @@ function adapter.SetPresence(part, scope, enabled, switch)
     local setting = switch or part.presence
     if setting then return M.UnitEditorRows.SetPresence(setting, scope, enabled) end
 end
+-- All frames has no unit box: PreviewField never answers for a geometry row there.
+function adapter.PreviewBound(ui) return ui.scope ~= "all frames" end
 function adapter.PreviewField(ui, _, setting)
     if setting.previewPlacement and ui.castPreview then return M.TimerBarPreview.EditorHandle(ui.castPreview, setting.savedKey) end
     local box = ui.scope ~= "all frames" and ui.unitBox

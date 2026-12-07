@@ -339,4 +339,10 @@ function T.StyleScrollFrame(scroll, anchor)
     return bar
 end
 
+-- Back to the top. A frame that is there already, with no smooth scroll under way, has nothing to move or repaint.
+function T.ScrollToTop(scroll)
+    if scroll._msuf2SmoothScrollTarget == nil and (scroll:GetVerticalScroll() or 0) == 0 then return end
+    scroll:SetVerticalScroll(0)
+end
+
 T.PixelBarTexture = PixelBarTexture

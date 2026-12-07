@@ -590,28 +590,27 @@ local function DetailEntries(ui, rows, fold, total)
     end
     return entries
 end
--- "Full list (N)" counts every row the part lists, Basics included ("All settings" read like the All frames scope).
-local function AllLabel(ui, total)
-    local button = ui.allButton
-    if button._msuf2AllTotal == total and button._msuf2AllWidth == ui.inspectWidth then return end
-    button._msuf2AllTotal, button._msuf2AllWidth = total, ui.inspectWidth
-    M.Theme.SetTranslatedText(button._msuf2Label, M.Format("Full list (%d)", total))
-    M.Theme.FitButtonWidth(button, 96, ui.inspectWidth - 80)
-end
 local function SectionEntries(ui, part, mode, eligible, previewFields)
     local basics, details, rows, tests = {}, {}, {}, 0
     local adapter = ui.mod.adapter
+    local presence, sidebar, reveal, n, nb, nd = part.presence, part.sidebarParent, ui.revealSetting, 0, 0, 0
     for _, s in ipairs(eligible or part.settings) do
-        local duplicate = s.editorTwin or part.presence and s.savedKey == part.presence.savedKey and s.control:match("%.enable_now$")
-        if (s ~= part.presence or part.sidebarParent) and (not duplicate or ui.revealSetting == s.key) and (eligible or adapter.IsAvailable(s, ui.scope)) then
+        local duplicate = s.editorTwin or presence and s.savedKey == presence.savedKey and s.control:match("%.enable_now$")
+        if (s ~= presence or sidebar) and (not duplicate or reveal == s.key) and (eligible or adapter.IsAvailable(s, ui.scope)) then
             local preview = previewFields and previewFields[s] or not previewFields
                 and (s.previewPlacement or s.previewSize or s.geometry and ui.preview and adapter.PreviewField(ui, part, s))
-            local inherited = s.timerParent and s.key ~= ui.revealSetting and not MSUF.TimerBars.Get(part.timer, s.timerParent)
+            local inherited = s.timerParent and s.key ~= reveal and not MSUF.TimerBars.Get(part.timer, s.timerParent)
             if not preview and not inherited then
-                rows[#rows+1] = s
+                n = n + 1
+                rows[n] = s
                 if s.ephemeral then tests = tests + 1 end
-                local list = s.basicRank and basics or details
-                list[#list+1] = s
+                if s.basicRank then
+                    nb = nb + 1
+                    basics[nb] = s
+                else
+                    nd = nd + 1
+                    details[nd] = s
+                end
             end
         end
     end
@@ -645,7 +644,7 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
         local filtered = {}
         for _, s in ipairs(rows) do if s[mode] then filtered[#filtered+1] = s end end
         ui.inspectorMode = mode
-        AllLabel(ui, total)
+        M.EditorShellPanels.AllCount(ui, total)
         return DetailEntries(ui, filtered, false)
     end
     if not part.sharedSection then
@@ -657,7 +656,7 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
         for _, s in ipairs(basics) do if s.key == ui.revealSetting then mode = "basics" break end end
     end
     ui.inspectorMode = tabs and mode or "all"
-    if tabs then AllLabel(ui, total) end
+    if tabs then M.EditorShellPanels.AllCount(ui, total) end
     if part.timer and tabs and mode == "basics" then
         local entries = {}
         for _, row in ipairs(basics) do entries[#entries + 1] = { setting = row } end
