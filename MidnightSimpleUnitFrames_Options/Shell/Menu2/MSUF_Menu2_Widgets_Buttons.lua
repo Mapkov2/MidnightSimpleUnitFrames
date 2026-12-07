@@ -115,8 +115,6 @@ local function StyleTopButton(btn, style)
 end
 M.Assign(W, {
     StyleTopActionButton = function(btn) return StyleTopButton(btn, TOP_ACTION_BUTTON_STYLE) end,
-    StyleTopDangerButton = function(btn) return StyleTopButton(btn, TOP_DANGER_BUTTON_STYLE) end,
-    StyleTopSuccessButton = function(btn) return StyleTopButton(btn, TOP_SUCCESS_BUTTON_STYLE) end,
 })
 function W.RoleButton(parent, label, role, width, height)
     local btn = (T.RoleButton and T.RoleButton(parent, label, role, width, height)) or T.Button(parent, label, width, height)

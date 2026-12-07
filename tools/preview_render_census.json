@@ -370,7 +370,7 @@
         },
         {
           "file": "Pages/MSUF_Menu2_UnitSectionShared.lua",
-          "source_sha256": "820e4f7d02b477bcaa044b7cbc0c362c1919293ab8917910269e1ead47e659b4"
+          "source_sha256": "e691f2d5bd3f755ae46ca538a7c1e9ec60c32e0bcb535302d364952f2f027ccb"
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",
@@ -445,7 +445,7 @@
           "source_sha256": "33b4e96c0d401925b1b5db110428085f30215a6d28f79f81abf8d6cdcd08bc49"
         }
       ],
-      "review_note": "2026-10-25 K5: reviewed unchanged aura, spell and frame-owner extraction; new support sources pinned; historical counts retained. 2026-11-01: reviewed GroupPreview_Frame forwarding of active animation state to runtime Power.PaintSample; no separate painter added. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged. 2026-11-01: host, model, interaction and layer owners split with explicit required interfaces; renderer remains runtime-owned. 2026-11-13: status handles retain creation-time labels and reuse the sample rows for region and anchor binding. 2026-12-03: verified the shared power-text default, native layer-button reuse and editor selection routing. The X/Y fields follow the selected handle; Party portrait search keeps its original owner. Group drawing is unchanged. 2026-12-06: re-reviewed the changed support sources against their pinned versions. GlobalFonts: the NPC reaction sample reads unit values secret-safe, and the group name rules and the Own look and Reset helpers moved to file scope so the editor rows share them; no painter added. UnitText (951 to 31 lines) and GroupBars (1093 lines removed) shrank to slot tables and shared rules that the editor rows read; their preview samples are gone. GroupPreview_Selection: the element picker and the Open settings button are removed from the selection bar (chrome only). Group drawing is unchanged. 2026-12-06 prevsel: the sample-effect layers (dispel wash and symbol) follow the part the editor inspects (box._msuf2SampleSections, gf_editor) instead of the old page's open section; the scene build is otherwise unchanged. 2026-12-07: prevsel rounds 2-4 (preview selection fixes); a deselect repaints only the handles whose selected state changed, a held key still takes the full pass; visuals unchanged (independently reviewed; selection smoke on 5 clients)."
+      "review_note": "2026-10-25 K5: reviewed unchanged aura, spell and frame-owner extraction; new support sources pinned; historical counts retained. 2026-11-01: reviewed GroupPreview_Frame forwarding of active animation state to runtime Power.PaintSample; no separate painter added. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged. 2026-11-01: host, model, interaction and layer owners split with explicit required interfaces; renderer remains runtime-owned. 2026-11-13: status handles retain creation-time labels and reuse the sample rows for region and anchor binding. 2026-12-03: verified the shared power-text default, native layer-button reuse and editor selection routing. The X/Y fields follow the selected handle; Party portrait search keeps its original owner. Group drawing is unchanged. 2026-12-06: re-reviewed the changed support sources against their pinned versions. GlobalFonts: the NPC reaction sample reads unit values secret-safe, and the group name rules and the Own look and Reset helpers moved to file scope so the editor rows share them; no painter added. UnitText (951 to 31 lines) and GroupBars (1093 lines removed) shrank to slot tables and shared rules that the editor rows read; their preview samples are gone. GroupPreview_Selection: the element picker and the Open settings button are removed from the selection bar (chrome only). Group drawing is unchanged. 2026-12-06 prevsel: the sample-effect layers (dispel wash and symbol) follow the part the editor inspects (box._msuf2SampleSections, gf_editor) instead of the old page's open section; the scene build is otherwise unchanged. 2026-12-07: prevsel rounds 2-4 (preview selection fixes); a deselect repaints only the handles whose selected state changed, a held key still takes the full pass; visuals unchanged (independently reviewed; selection smoke on 5 clients). 2026-12-07: dead-code removal (independently reviewed); the renderer is unchanged."
     },
     {
       "file": "Pages/MSUF_Menu2_Auras_Preview.lua",
@@ -843,7 +843,7 @@
           1115
         ]
       ],
-      "source_sha256": "b52e859e1e6c6a014a820abd4aca0f9b73f5b5af878f39f4e87ce05dd035da78",
+      "source_sha256": "4c0d93965d235026a32428c4d972368f872abea2520f9e3c938138fdbb6da793",
       "adapter_exclusions": [
         {
           "name": "PainterBuild.ResourcesStrip",
@@ -853,7 +853,7 @@
         }
       ],
       "declaration_exclusions": [],
-      "review_note": "2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained. 2026-12-02: Focus changes request the existing unit scene. Temporary apply suppression prevents a second refresh on the same focus. 2026-12-06 legacy7del: removed one W.RegisterGuidedRegion call (guided-tour region records that nothing reads). No preview painter was touched."
+      "review_note": "2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained. 2026-12-02: Focus changes request the existing unit scene. Temporary apply suppression prevents a second refresh on the same focus. 2026-12-06 legacy7del: removed one W.RegisterGuidedRegion call (guided-tour region records that nothing reads). No preview painter was touched. 2026-12-07: dead-code removal (independently reviewed); the renderer is unchanged."
     },
     {
       "file": "MSUF_Menu2_Dropdowns.lua",

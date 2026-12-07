@@ -1342,5 +1342,4 @@ end
 M.OpenColorContextPicker = W.OpenColorContextPicker
 function M.CloseColorPickerForProfileChange()
     if picker and picker:IsShown() then picker:Finish(true) end
-    if W.CloseMenuOwnedColorPicker then W.CloseMenuOwnedColorPicker() end
 end

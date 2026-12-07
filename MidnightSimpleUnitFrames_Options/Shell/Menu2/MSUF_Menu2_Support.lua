@@ -411,19 +411,6 @@ end
 function M.IsPromptShown(key)
     return MSUF.UI.IsPromptShown(key)
 end
-local function LeftJustifyButtonText(btn, leftPad)
-    leftPad = leftPad or 10
-    if not (btn and btn.GetFontString) then return end
-    local fontString = btn:GetFontString()
-    if not fontString then return end
-    if fontString.SetJustifyH then fontString:SetJustifyH("LEFT") end
-    if fontString.ClearAllPoints and fontString.SetPoint then
-        fontString:ClearAllPoints()
-        fontString:SetPoint("LEFT", btn, "LEFT", leftPad, 0)
-        fontString:SetPoint("RIGHT", btn, "RIGHT", -8, 0)
-    end
-end
-ExportPublic("MSUF_LeftJustifyButtonText", MSUF.Optional("MSUF_LeftJustifyButtonText") or LeftJustifyButtonText)
 function M.ValueTextList(...)
     local out = {}
     local n = select("#", ...)
@@ -567,16 +554,9 @@ local COMMON_FALLBACKS = {
     Empty = function() return "" end,
     Identity = function(v) return v end,
     Round = function(value) return floor((tonumber(value) or 0) + 0.5) end,
-    WhiteRGB = function() return 1, 1, 1 end,
-    BlackRGBA = function() return 0, 0, 0, 1 end,
-    DarkRGBA = function() return 0.02, 0.03, 0.04, 0.9 end,
-    HealthRGB = function() return 0.2, 0.8, 0.2 end,
-    PowerRGB = function() return 0.2, 0.45, 1.0 end,
     Center = function() return "CENTER" end,
     Right = function() return "RIGHT" end,
     Status = function() return "Status" end,
-    QuestionIcon = function() return "Interface\\Icons\\INV_Misc_QuestionMark" end,
-    ZeroPair = function() return 0, 0 end,
 }
 M.Fallbacks = M.Fallbacks or COMMON_FALLBACKS
 function M.SetMenuStateValue(field, value)

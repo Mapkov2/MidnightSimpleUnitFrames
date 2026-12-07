@@ -347,9 +347,8 @@ function W.AttachEditFocus(widget, key, component, slot, opts)
     end
     return widget
 end
-local UNIT_EDIT_FOCUS_OPTS, GROUP_EDIT_FOCUS_OPTS = { source = "menu2-unit" }, { source = "menu2-group" }
+local UNIT_EDIT_FOCUS_OPTS = { source = "menu2-unit" }
 function W.AttachUnitEditFocus(widget, unit, component, slot) return W.AttachEditFocus(widget, unit, component, slot, UNIT_EDIT_FOCUS_OPTS) end
-function W.AttachGroupEditFocus(widget, key, component, slot) return W.AttachEditFocus(widget, key, component, slot, GROUP_EDIT_FOCUS_OPTS) end
 -- Private hand-off to the other widget files (see the file header). They load
 -- right after this file and read these once at load.
 local Shared = {

@@ -554,7 +554,6 @@ function Shared.PortraitPlacementValues()
     }
 end
 function Shared.PlaceDropdown(parent, control, x, y, width) return W.MoveWidget(control, parent, x, y, width or 200, "LEFT") end
-function Shared.PlaceSlider(parent, control, x, y, width) W.MoveWidget(control, parent, x, y, width, "CENTER") end
 function Shared.PreviewText(parent, text, x, y, width, color)
     local label = Chrome(parent, "text", "shared.preview.label", { "Preview", x, y, width, color or T.colors.dim })
     local value = Chrome(parent, "font", "preview.value", { "GameFontNormalSmall", text, T.colors.text })
@@ -614,30 +613,11 @@ function Shared.MakeTextSlotState(owner, scopeKeyFn, slotTableName, moveTableNam
         local slot = byScope and byScope[kind] or "center"
         return (slot == "left" or slot == "center" or slot == "right") and slot or "center"
     end
-    function state.SetCurrentSlot(kind, slot)
-        local key = ScopeKey()
-        owner[slotTableName][key] = owner[slotTableName][key] or {}
-        owner[slotTableName][key][kind] = slot or "center"
-    end
-    function state.SlotOffsetKeys(kind)
-        return M.TextSlotOffsetKeys(kind, state.CurrentSlot(kind))
-    end
     function state.SlotFontSizeKey(kind)
         return M.TextSlotFontSizeKey(kind, state.CurrentSlot(kind))
     end
     function state.FontSize(kind, conf, general, fallback)
         return MSUF.UF.Shared.ResolveTextSlotFontSize(conf, general, state.SlotFontSizeKey(kind), fallback)
-    end
-    function state.MoveTogether(kind)
-        local byScope = owner[moveTableName][ScopeKey()]
-        local value = byScope and byScope[kind]
-        if value == nil then return true end
-        return value == true
-    end
-    function state.SetMoveTogether(kind, value)
-        local key = ScopeKey()
-        owner[moveTableName][key] = owner[moveTableName][key] or {}
-        owner[moveTableName][key][kind] = value ~= false
     end
     return state
 end

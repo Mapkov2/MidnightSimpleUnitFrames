@@ -174,7 +174,6 @@ local function MakeUnitPreview(parent, ctx, width, unitKey, displayName)
     panel._msufLastApplyKey = unitKey
     panel._msufGetCurrentKey = function() return unitKey end
     panel._msufIsFramesTab = function() return true end
-    panel._msufOpenUnitSection = function() end
     panel._msufAPI = {
         ApplySettingsForKey = function()
             local service = M.ApplyService

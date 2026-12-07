@@ -415,7 +415,6 @@ COLOR_RESOURCES_CATEGORY.preview = {
     powerBg = function() return ApiRGB("GetPowerBarBackgroundColor", 0, 0, 0) end,
     resourceLabel = function() return TokenText(COLOR_CP_TOKENS, M.colorsCPToken or "COMBO_POINTS") end,
     resource = function() return GetClassPowerRGB(M.colorsCPToken or "COMBO_POINTS") end,
-    resourceBg = function() return GetClassPowerBgRGB(M.colorsCPToken or "COMBO_POINTS") end,
     slotCount = function() return ClassPowerSlotCount(M.colorsCPToken or "COMBO_POINTS") end,
     slot = function(i) return GetClassPowerSlotRGB(M.colorsCPToken or "COMBO_POINTS", i) end,
     fullEnabled = function() return ClassPowerFullColorEnabled(M.colorsCPToken or "COMBO_POINTS") end,

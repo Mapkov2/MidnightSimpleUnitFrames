@@ -806,7 +806,6 @@ local function InstallWindowLifecycle(state)
         M.HideNavSearchPalette()
         M.HideMenuPreviewPopups()
         M.HideMenuCopyLinkPopup()
-        if W and type(W.CloseMenuOwnedColorPicker) == "function" then W.CloseMenuOwnedColorPicker() end
         M.ResetFocusVeil(nil, { force = true })
         M.EndHistorySession("menu")
         ResetStatusIndicatorTestModeOnMenuExit()

@@ -84,7 +84,6 @@
     <Script file="Specs\MSUF_Menu2_Specs_GroupAuras.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_GroupIndicators.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_GroupPriority.lua"/>
-    <Script file="Specs\MSUF_Menu2_Specs_GroupPresence.lua"/>
     <Script file="MSUF_Menu2_PageResetProviders.lua"/>
     <Script file="MSUF_Menu2_HostProtocol.lua"/>
     <Script file="MSUF_Menu2_SearchBridge.lua"/>
