@@ -72,7 +72,10 @@ local BUDGETS = {
     -- copy without them): uf_player build 1390.9k (pin was 1376.6), classpower refresh 27.8k (pin was 27.7); again plus 2%.
     opt_bars = { editor = "uf_editor", build = 513.9, refresh = 110.8, relayout = 1.8, relayoutKB = 8.0, select = 122.4 },
     uf_player = { editor = "uf_editor", build = 1405.5, refresh = 22.2, relayout = 2.5, relayoutKB = 8.0, select = 32.4 },
-    gf_layout = { editor = "gf_editor", build = 928.2, refresh = 16.8, relayout = 1.9, relayoutKB = 8.0, select = 27.1 },
+    -- 2026-12-07: Party lists the group page's growth tiles and Use MSUF again (the catalog had them for Mythic raid only), so Whole
+    -- group holds five rows and a heading more and the unchanged relayout places them: 1.3k -> 2.0k (build 877.3 -> 908.4k, refresh
+    -- 9.3 -> 11.7k and select 19.4 -> 21.7k stay inside their pins). The pin is the measurement, with no tick added.
+    gf_layout = { editor = "gf_editor", build = 928.2, refresh = 16.8, relayout = 2.0, relayoutKB = 8.0, select = 27.1 },
     -- 2026-12-06 (basics2): Party > Auras lists its two blacklists as a card each instead of one button (owner order), so its
     -- Basics hold three rows, not two, and the unchanged relayout places one row more: 1513 -> 1666 instructions, 1.5k -> 1.7k
     -- here (a tick is about 96 of them, the hook's own count too). The pin is the measurement, with no tick added.

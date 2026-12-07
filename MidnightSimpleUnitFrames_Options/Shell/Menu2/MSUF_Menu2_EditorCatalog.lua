@@ -159,7 +159,6 @@ local blocks = {
 28	Power	size	gf_~.healerManaHeight	menu2.gf_layout.group.field.healermanaheight	gf_layout	healer_mana			slider	group	Height	height			
 28	Power	size	gf_~.healerManaTextSize	menu2.gf_layout.group.field.healermanatextsize	gf_layout	healer_mana			slider	group	Text size				
 28	Power	size	gf_~.healerManaWidth	menu2.gf_layout.group.field.healermanawidth	gf_layout	healer_mana			slider	group	Width	width			
-28	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.evoker	gf_layout				dragrow	group	<client_world stub>				
 28	Whole group	look	gf_~.excludeHiddenGroups	menu2.gf_layout.group.field.excludehiddengroups	gf_layout	scaling	groupSizingTab	general	toggle	group	Exclude hidden groups from group size				
 28	Whole group	look	gf_~.sortClassPriority	menu2.gf_layout.group.field.sortclasspriority	gf_layout	sorting			toggle	group	Use class priority				
 28	Whole group	shown	gf_~.layoutTiersEnabled	menu2.gf_layout.group.field.layouttiersenabled	gf_layout	scaling	groupSizingTab	general	toggle	group	Use raid size overrides				
@@ -201,7 +200,6 @@ local blocks = {
 3	Power	size	gf_~.healerManaWidth	menu2.gf_layout.group.field.healermanawidth	gf_layout	healer_mana	groupScope	mythicraid	slider	group	Width	width			
 3	Spell indicators	look	gf_~.spellIndicators	menu2.gf_auras.group.spell.tile.slot.1	gf_auras				button	gf_auras	Add custom group spell indicator				
 3	Status icons	text	gf_~.levelText	menu2.gf_indicators.group.status.selected.enabled	gf_indicators	sicons	groupStatus	mythicraid_levelText	toggle	group	Enabled				
-3	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.evoker	gf_layout	sorting			dragrow	group	Evoker				
 3	Whole group	look	gf_~.collapseEmptyGroups	menu2.gf_layout.group.field.collapseemptygroups	gf_layout	layout_advanced	groupScope	mythicraid	toggle	group	Collapse empty preserved raid groups				
 3	Whole group	look	gf_~.excludeHiddenGroups	menu2.gf_layout.group.field.excludehiddengroups	gf_layout	scaling	groupScope	mythicraid	toggle	group	Exclude hidden groups from group size				
 3	Whole group	look	gf_~.sortClassPriority	menu2.gf_layout.group.field.sortclasspriority	gf_layout	sorting	groupScope	mythicraid	toggle	group	Use class priority				
@@ -215,31 +213,7 @@ local blocks = {
 3	Whole group	size	gf_~.scaleAt25	menu2.gf_layout.group.field.scaleat25	gf_layout	scaling	groupScope	mythicraid	slider	group	Group size scale (%)				
 3	Whole group	size	gf_~.scaleOver25	menu2.gf_layout.group.field.scaleover25	gf_layout	scaling	groupScope	mythicraid	slider	group	Group size scale (%)				
 3	Whole group	size	gf_~.spacing	menu2.gf_layout.group.field.spacing	gf_layout	scaling	groupScope	mythicraid	slider	group	Spacing				
-31	Status icons	look	gf_~.assistIconX	menu2.gf_indicators.group.status.advanced.reset	gf_indicators	sicons	menuTab	advanced	button	gf_indicators	Reset selected				
-31	Status icons	size	gf_~.assistIconAnchor	menu2.gf_indicators.group.status.selected.reset	gf_indicators	sicons	menuTab	basic	button	gf_indicators	Reset selected				
-31	Whole group	look	gf_~.blizzardFallbackMode	menu2.gf_layout.group.scope.use_msuf_now	gf_layout	general			button	group	Use MSUF				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.deathknight	gf_layout	sorting			dragrow	group	Death Knight				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.demonhunter	gf_layout	sorting			dragrow	group	Demon Hunter				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.druid	gf_layout	sorting			dragrow	group	Druid				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.hunter	gf_layout	sorting			dragrow	group	Hunter				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.mage	gf_layout	sorting			dragrow	group	Mage				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.monk	gf_layout	sorting			dragrow	group	Monk				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.paladin	gf_layout	sorting			dragrow	group	Paladin				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.priest	gf_layout	sorting			dragrow	group	Priest				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.rogue	gf_layout	sorting			dragrow	group	Rogue				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.shaman	gf_layout	sorting			dragrow	group	Shaman				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.warlock	gf_layout	sorting			dragrow	group	Warlock				
-31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.warrior	gf_layout	sorting			dragrow	group	Warrior				
-31	Whole group	look	gf_~.growth	menu2.gf_layout.group.field.growth.option.down	gf_layout	layout_advanced			button	group	Growth: Down				
-31	Whole group	look	gf_~.growth	menu2.gf_layout.group.field.growth.option.left	gf_layout	layout_advanced			button	group	Growth: Left				
-31	Whole group	look	gf_~.growth	menu2.gf_layout.group.field.growth.option.right	gf_layout	layout_advanced			button	group	Growth: Right				
-31	Whole group	look	gf_~.growth	menu2.gf_layout.group.field.growth.option.up	gf_layout	layout_advanced			button	group	Growth: Up				
-31	Whole group	look	gf_~.roleOrder	menu2.gf_layout.group.sorting.role_priority.row.damager	gf_layout	sorting			dragrow	group	DPS				
-31	Whole group	look	gf_~.roleOrder	menu2.gf_layout.group.sorting.role_priority.row.healer	gf_layout	sorting			dragrow	group	Healer				
-31	Whole group	look	gf_~.roleOrder	menu2.gf_layout.group.sorting.role_priority.row.tank	gf_layout	sorting			dragrow	group	Tank				
 31	Whole group	look	gf_~.smallRaidAsParty	menu2.gf_layout.group.field.smallraidasparty	gf_layout	layout_advanced	groupScope	party	toggle	group	Use Party layout for raids up to 5 players				
-31	Whole group	size	gf_~.anchorToFrame	menu2.gf_layout.group.anchor.custom.clear	gf_layout	anchor			button	group	Clear				
-31	Whole group	size	gf_~.anchorToFrame	menu2.gf_layout.group.anchor.custom.pick	gf_layout	anchor			button	group	Pick				
 4	Spell indicators	look	gf_~.spellIndicators	menu2.gf_auras.group.spell.tile.slot.1	gf_auras				button	gf_auras	Tracked spell Rejuvenation				
 4	Spell indicators	look	gf_~.spellIndicators	menu2.gf_auras.group.spell.tile.slot.2	gf_auras				button	gf_auras	Tracked spell Regrowth				
 4	Spell indicators	look	gf_~.spellIndicators	menu2.gf_auras.group.spell.tile.slot.3	gf_auras				button	gf_auras	Add custom group spell indicator				
@@ -284,6 +258,7 @@ local blocks = {
 28	Auras	look	gf_~.auras.renderer	menu2.gf_auras.auras.group-workspace.lane.debuff.filters.only-mine	gf_auras	auras	groupAuraWorkspace	party_debuff_filters	toggle	groups	Only mine				
 28	Auras	shown	gf_~.auras.buff.showDurationBar	menu2.gf_auras.auras.group-style.lane.buff.showdurationbar	gf_auras	aura_style_group_party_buff_duration_bar	groupAuraWorkspace	party_buff_style	toggle	groups	Show Duration Bar				
 28	Auras	shown	gf_~.auras.debuff.showDurationBar	menu2.gf_auras.auras.group-style.lane.debuff.showdurationbar	gf_auras	aura_style_group_party_debuff_duration_bar	groupAuraWorkspace	party_debuff_style	toggle	groups	Show Duration Bar				
+28	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.evoker	gf_layout				dragrow	group	<client_world stub>				
 3	Auras	look	gf_~.auras.buff.auraBarFill	menu2.gf_auras.auras.group-workspace.lane.buff.layout.aura-bar-fill	gf_auras	auras	groupAuraWorkspace	party_buff_bars	dropdown	groups	Fill Direction				
 3	Auras	look	gf_~.auras.buff.auraBarStyle	menu2.gf_auras.auras.group-workspace.lane.buff.bars.bar-growth	gf_auras	auras	groupAuraWorkspace	party_buff_bars	dropdown	groups	Growth Direction				
 3	Auras	look	gf_~.auras.buff.blacklist.maxDuration	menu2.gf_auras.auras.group-workspace.lane.buff.filters.max-duration	gf_auras	auras	groupAuraWorkspace	party_buff_filters	slider	groups	Maximum duration				
@@ -331,6 +306,7 @@ local blocks = {
 3	Auras	shown	gf_~.auras.debuff.filterToken	menu2.gf_auras.auras.group-workspace.lane.debuff.filters.native.all	gf_auras	auras	groupAuraWorkspace	party_debuff_filters	toggle	groups	All				
 3	Auras	shown	gf_~.auras.debuff.showAuraBars	menu2.gf_auras.auras.group-workspace.lane.debuff.layout.show-as-bars	gf_auras	auras	groupAuraWorkspace	party_debuff_bars	toggle	groups	Show as Bars				
 3	Auras	shown	gf_~.auras.debuff.showDurationBar	menu2.gf_auras.auras.group-style.lane.debuff.showdurationbar	gf_auras	aura_style_group_party_debuff_duration_bar	groupAuraWorkspace	party_debuff_style	toggle	groups	Show Timer on Icon				
+3	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.evoker	gf_layout	sorting			dragrow	group	Evoker				
 31	Auras	layer	gf_~.auras.buff.layer	menu2.gf_auras.auras.group-workspace.lane.buff.layout.layer	gf_auras	auras	groupAuraWorkspace	party_buff_layout	slider	groups	Layer (0-30)	layer			
 31	Auras	layer	gf_~.auras.debuff.layer	menu2.gf_auras.auras.group-workspace.lane.debuff.layout.layer	gf_auras	auras	groupAuraWorkspace	party_debuff_layout	slider	groups	Layer (0-30)	layer			
 31	Auras	layer	gf_~.auras.externals.layer	menu2.gf_auras.auras.group-workspace.lane.externals.layout.layer	gf_auras	auras	groupAuraWorkspace	party_externals_layout	slider	groups	Layer (0-30)	layer			
@@ -610,20 +586,42 @@ local blocks = {
 31	Status icons	look	gf_~.assistIcon	menu2.gf_indicators.group.status.selected.enabled	gf_indicators	sicons	menuTab	basic	toggle	group	Enabled				
 31	Status icons	look	gf_~.assistIconCustomIcon	menu2.gf_indicators.group.status.selected.customicon	gf_indicators	sicons	menuTab	basic	dropdown	group	Custom icon				
 31	Status icons	look	gf_~.assistIconStyle	menu2.gf_indicators.group.status.selected.iconstyle	gf_indicators	sicons	menuTab	basic	dropdown	group	Indicator style				
+31	Status icons	look	gf_~.assistIconX	menu2.gf_indicators.group.status.advanced.reset	gf_indicators	sicons	menuTab	advanced	button	gf_indicators	Reset selected				
 31	Status icons	look	gf_~.groupNumberStyle	menu2.gf_indicators.group.field.groupnumberstyle	gf_indicators	indicators			dropdown	group	Style				
 31	Status icons	shown	gf_~.roleIconShowDPS	menu2.gf_indicators.group.field.roleiconshowdps	gf_indicators	sicons	menuTab	basic	toggle	group	DPS				
 31	Status icons	shown	gf_~.roleIconShowHealer	menu2.gf_indicators.group.field.roleiconshowhealer	gf_indicators	sicons	menuTab	basic	toggle	group	Healer				
 31	Status icons	shown	gf_~.roleIconShowTank	menu2.gf_indicators.group.field.roleiconshowtank	gf_indicators	sicons	menuTab	basic	toggle	group	Tank				
 31	Status icons	shown	gf_~.showGroupNumber	menu2.gf_indicators.group.field.showgroupnumber	gf_indicators	indicators			toggle	group	Group Number				
 31	Status icons	size	gf_~.assistIconAnchor	menu2.gf_indicators.group.status.selected.anchor	gf_indicators	sicons	menuTab	basic	dropdown	group	Anchor				
+31	Status icons	size	gf_~.assistIconAnchor	menu2.gf_indicators.group.status.selected.reset	gf_indicators	sicons	menuTab	basic	button	gf_indicators	Reset selected				
 31	Status icons	size	gf_~.assistIconSize	menu2.gf_indicators.group.status.selected.size	gf_indicators	sicons	menuTab	basic	slider	group	Size	size			
 31	Status icons	size	gf_~.groupNumberAnchor	menu2.gf_indicators.group.field.groupnumberanchor	gf_indicators	indicators			dropdown	group	Anchor				
 31	Status icons	size	gf_~.groupNumberSize	menu2.gf_indicators.group.field.groupnumbersize	gf_indicators	indicators			slider	group	Size	size			
 31	Whole group	look	gf_~.blizzardFallbackMode	menu2.gf_layout.group.basics.frame_provider	gf_layout	general			dropdown	group	Frames used in this scope				
+31	Whole group	look	gf_~.blizzardFallbackMode	menu2.gf_layout.group.scope.use_msuf_now	gf_layout	general			button	group	Use MSUF				
 31	Whole group	look	gf_~.centerSolo	menu2.gf_layout.group.field.centersolo	gf_layout	layout_advanced	groupScope	party	toggle	group	Center party frames while solo				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.deathknight	gf_layout	sorting			dragrow	group	Death Knight				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.demonhunter	gf_layout	sorting			dragrow	group	Demon Hunter				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.druid	gf_layout	sorting			dragrow	group	Druid				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.hunter	gf_layout	sorting			dragrow	group	Hunter				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.mage	gf_layout	sorting			dragrow	group	Mage				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.monk	gf_layout	sorting			dragrow	group	Monk				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.paladin	gf_layout	sorting			dragrow	group	Paladin				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.priest	gf_layout	sorting			dragrow	group	Priest				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.rogue	gf_layout	sorting			dragrow	group	Rogue				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.shaman	gf_layout	sorting			dragrow	group	Shaman				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.warlock	gf_layout	sorting			dragrow	group	Warlock				
+31	Whole group	look	gf_~.classOrder	menu2.gf_layout.group.sorting.class_priority.row.warrior	gf_layout	sorting			dragrow	group	Warrior				
+31	Whole group	look	gf_~.growth	menu2.gf_layout.group.field.growth.option.down	gf_layout	layout_advanced			button	group	Growth: Down				
+31	Whole group	look	gf_~.growth	menu2.gf_layout.group.field.growth.option.left	gf_layout	layout_advanced			button	group	Growth: Left				
+31	Whole group	look	gf_~.growth	menu2.gf_layout.group.field.growth.option.right	gf_layout	layout_advanced			button	group	Growth: Right				
+31	Whole group	look	gf_~.growth	menu2.gf_layout.group.field.growth.option.up	gf_layout	layout_advanced			button	group	Growth: Up				
 31	Whole group	look	gf_~.maxColumns	menu2.gf_layout.group.field.maxcolumns	gf_layout	layout_advanced			slider	group	Max columns				
 31	Whole group	look	gf_~.playerFirstInRole	menu2.gf_layout.group.field.playerfirstinrole	gf_layout	sorting			toggle	group	Player first in role				
 31	Whole group	look	gf_~.reverseFill	menu2.gf_layout.group.field.reversefill	gf_layout	general			toggle	group	Reverse fill direction				
+31	Whole group	look	gf_~.roleOrder	menu2.gf_layout.group.sorting.role_priority.row.damager	gf_layout	sorting			dragrow	group	DPS				
+31	Whole group	look	gf_~.roleOrder	menu2.gf_layout.group.sorting.role_priority.row.healer	gf_layout	sorting			dragrow	group	Healer				
+31	Whole group	look	gf_~.roleOrder	menu2.gf_layout.group.sorting.role_priority.row.tank	gf_layout	sorting			dragrow	group	Tank				
 31	Whole group	look	gf_~.slantedBarDirection	menu2.opt.bars.global.slanted.direction	opt_bars	bars_slanted			dropdown	bars	Cut direction				
 31	Whole group	look	gf_~.sortByRole	menu2.gf_layout.group.field.sortbyrole	gf_layout	sorting			toggle	group	Sort by Role				
 31	Whole group	look	gf_~.sortMode	menu2.gf_layout.group.field.sortmode	gf_layout	sorting			dropdown	group	Sort Mode				
@@ -653,6 +651,8 @@ local blocks = {
 31	Whole group	shown	gf_~.showPlayer	menu2.gf_layout.group.field.showplayer	gf_layout	general			toggle	group	Show player				
 31	Whole group	shown	gf_~.showSolo	menu2.gf_layout.group.field.showsolo	gf_layout	general			toggle	group	Show while solo				
 31	Whole group	size	gf_~.anchorPoint	menu2.gf_layout.group.field.anchorpoint	gf_layout	anchor			dropdown	group	Anchor Point				
+31	Whole group	size	gf_~.anchorToFrame	menu2.gf_layout.group.anchor.custom.clear	gf_layout	anchor			button	group	Clear				
+31	Whole group	size	gf_~.anchorToFrame	menu2.gf_layout.group.anchor.custom.pick	gf_layout	anchor			button	group	Pick				
 31	Whole group	size	gf_~.anchorToFrame	menu2.gf_layout.group.anchor.custom.value	gf_layout	anchor			textinput	group	Custom Anchor Frame				
 31	Whole group	size	gf_~.anchorToFrame	menu2.gf_layout.group.field.anchortoframe	gf_layout	anchor			dropdown	group	Anchor To				
 31	Whole group	size	gf_~.tier10Position	menu2.gf_layout.group.field.tier10position	gf_layout	scaling	groupSizingTab	tier10	toggle	group	Own position for this raid size				

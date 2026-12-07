@@ -288,7 +288,11 @@ def collect_scopes(controls, flags):
             places = group_homes or places
         scoped_action = page == "opt_bars" and (".gradient." in identity and ".direction." in identity
                                                 or identity.endswith(".highlight.priority.order.order"))
-        if scoped and (kind not in ("button", "dragrow") or scoped_action):
+        # A group page's button or drag row acts on the group its page shows, as its other controls do: it belongs
+        # to every group tab the audit names. One home for all of them put each on the tab whose key sorts first.
+        # The spell tiles keep their one home: the editor draws their grid itself, as one row of every group tab.
+        group_action = page.startswith("gf_") and ".spell.tile.slot." not in identity
+        if scoped and (kind not in ("button", "dragrow") or scoped_action or group_action):
             direct = {p: v for p, v in places.items() if not v[0][2]}
             # Prefer concrete selectors over their generic declaration/pattern.
             chosen = direct or places
@@ -470,10 +474,6 @@ local function ByControl(a, b)
     return a.label < b.label or (a.label == b.label and a.control < b.control)
 end
 
-local function Restore(value, scope)
-    return (value:gsub("~", scope))
-end
-
 local function Named(list, lookup, id, children)
     local item = lookup[id]
     if not item then
@@ -519,42 +519,60 @@ function Catalog.Scope(editor, tab, client)
     local bit = clientBits[client or (MSUF.Client.IsForever and "Forever" or MSUF.Client.Flavor)]
     local parts, partLookup, groupLookup = {}, {}, {}
     if not indexes or not bit then return parts end
+    -- The rows of a block come grouped by part and group: the last ones found are kept instead of looked up again for every row.
+    local masks, lastPart, lastGroup, lastPartId, lastGroupId = {}, nil, nil, nil, nil
     for _, index in ipairs(indexes) do
         for line in blocks[index]:gmatch("[^\n]+") do
             local mask, partId, groupId, key, control, page, section, prepare, value,
                 kind, nativeScope, label, geometry, aliases, flag, reset = line:match(fields)
-            if math.floor(mask / bit) % 2 == 1 then
-                local part = Named(parts, partLookup, partId, "groups")
-                groupLookup[partId] = groupLookup[partId] or {}
-                local group = Named(part.groups, groupLookup[partId], groupId, "rows")
-                local view, auraType = value:match("^(custom%d+_[%w]+)|(%u+)$")
-                group.rows[#group.rows + 1] = {
-                    key = Restore(key, tab), control = Restore(control, tab), page = Restore(page, tab),
-                    section = section ~= "" and section or nil, kind = kind, scope = Restore(nativeScope, tab), label = label,
+            local listed = masks[mask]
+            if listed == nil then
+                listed = math.floor(mask / bit) % 2 == 1
+                masks[mask] = listed
+            end
+            if listed then
+                if partId ~= lastPartId or not lastPart then
+                    lastPart, lastPartId, lastGroupId = Named(parts, partLookup, partId, "groups"), partId, nil
+                    groupLookup[partId] = groupLookup[partId] or {}
+                end
+                if groupId ~= lastGroupId or not lastGroup then
+                    lastGroup, lastGroupId = Named(lastPart.groups, groupLookup[partId], groupId, "rows"), groupId
+                end
+                local view, auraType
+                if value ~= "" then view, auraType = value:match("^(custom%d+_[%w]+)|(%u+)$") end
+                local factoryValue
+                if reset ~= "" then factoryValue = ScalarDefault(reset) end
+                lastGroup.rows[#lastGroup.rows + 1] = {
+                    key = key:gsub("~", tab), control = control:gsub("~", tab), page = page:gsub("~", tab),
+                    section = section ~= "" and section or nil, kind = kind, scope = nativeScope:gsub("~", tab), label = label,
                     prepareKind = prepare ~= "" and prepare or nil, prepareValue = view or value ~= "" and value or nil, auraType = auraType,
-                    geometry = geometry ~= "" and geometry or nil, aliases = Aliases(aliases), ownerFlag = flag ~= "" and flag or nil,
-                    scalarReset = reset ~= "" or nil, factoryValue = ScalarDefault(reset),
+                    geometry = geometry ~= "" and geometry or nil, aliases = aliases ~= "" and Aliases(aliases) or nil,
+                    ownerFlag = flag ~= "" and flag or nil, scalarReset = reset ~= "" or nil, factoryValue = factoryValue,
                 }
             end
         end
     end
     table.sort(parts, FirstName)
+    local curatedTab = pilotBasics[tab]
     for _, part in ipairs(parts) do
         table.sort(part.groups, ByGroup)
         local basics = 0
+        local curated, castbar = curatedTab and curatedTab[part.id], tab ~= "all frames" and part.id == "Castbar"
         for _, group in ipairs(part.groups) do
             table.sort(group.rows, ByControl)
             for _, row in ipairs(group.rows) do
-                local curated = pilotBasics[tab] and pilotBasics[tab][part.id]
-                local basic = (not curated or curated[row.key]) and not row.geometry
-                if tab ~= "all frames" and part.id == "Castbar" then
-                    local field = row.control:match("%.unit%.castbar%.([^%.]+)$")
-                    basic = field == "provider" or field == "width_mode" or field == "manual_width" or field == "height"
-                        or field == "show_interrupt" or field == "show_interrupt_source" or field == "use_msuf"
-                end
-                if basic and basics < 8 and row.kind ~= "button" and row.kind ~= "dragrow" then
-                    row.basics = true
-                    basics = basics + 1
+                -- A part lists at most eight Basics rows; the rest are not looked at.
+                if basics < 8 and row.kind ~= "button" and row.kind ~= "dragrow" then
+                    local basic = (not curated or curated[row.key]) and not row.geometry
+                    if castbar then
+                        local field = row.control:match("%.unit%.castbar%.([^%.]+)$")
+                        basic = field == "provider" or field == "width_mode" or field == "manual_width" or field == "height"
+                            or field == "show_interrupt" or field == "show_interrupt_source" or field == "use_msuf"
+                    end
+                    if basic then
+                        row.basics = true
+                        basics = basics + 1
+                    end
                 end
             end
         end

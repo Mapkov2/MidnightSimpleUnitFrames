@@ -50,6 +50,12 @@ local function IsMarkerControl(control)
     for _, row in ipairs(markerControls) do if row[2] == suffix then return true end end
     return suffix == "advanced.reset"
 end
+-- The catalog names a class priority row for every class; the page lists the classes this client has, and so does the editor.
+local clientClasses
+local function IsAbsentClass(control)
+    if not clientClasses then clientClasses = select(2, M.GroupLayoutParts.ClassPriorityDefinitions()) end
+    return clientClasses[control:match("[^.]+$"):upper()] == nil
+end
 local cachedParts = {}
 -- The rows the preview moves or sizes (width, height, offsets): a part reset leaves them alone. A table beside the rows, as one more field
 -- would double the size of every row.
@@ -126,7 +132,7 @@ local function Parts(scope)
 
                 if lanes[lane] then part.lane = lane end
                 row.group = group.id
-                if not IsMarkerControl(row.control) then
+                if not IsMarkerControl(row.control) and not (field == "classOrder" and IsAbsentClass(row.control)) then
                     local setting = Add(part, row, status)
                     local test = setting and M.EditorSpecs.BorderTestSetting(row.control, scope)
                     if test then part.settings[#part.settings + 1] = test end

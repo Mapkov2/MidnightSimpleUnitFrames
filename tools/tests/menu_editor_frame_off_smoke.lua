@@ -133,11 +133,15 @@ end
 
 local sawRows, sawSwitches, sawButtons, sawReset, sawTurnOn = 0, 0, 0, 0, 0
 -- The rows that set what the frame does not own stay live (decl.outsideFrame): what Blizzard shows in its place (the castbar provider,
--- Force Blizzard frame on, the group's frame provider and the Blizzard Raid Manager).
+-- Force Blizzard frame on, the group's frame provider with its Use MSUF button and the Blizzard Raid Manager).
+-- A string names the one page whose row of that label is outside: the castbar notice's "Use MSUF" greys with its frame.
 local OUTSIDE = { ["Castbar provider"] = true, ["Force Blizzard frame on"] = true, ["Frames used in this scope"] = true,
-    ["Blizzard Raid Manager"] = true }
+    ["Use MSUF"] = ".gf_layout.", ["Blizzard Raid Manager"] = true }
 local outsideSeen = {}
-local function Outside(s) return OUTSIDE[s.label] end
+local function Outside(s)
+    local where = OUTSIDE[s.label]
+    return where == true or (where ~= nil and tostring(s.key):find(where, 1, true) ~= nil)
+end
 -- The buttons of the part that is open, as painted: locked or not (the switch repaints the open part without a new selection).
 local sawOpen = 0
 local function OpenButtons(ui, locked, what)

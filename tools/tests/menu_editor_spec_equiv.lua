@@ -1031,12 +1031,12 @@ local OWED = { ["menu2.classpower.class-power-preview.animation.toggle"] = "gene
     ["menu2.opt.colors.advanced.class.power.resource.slots.mode"] = "classPowerSlotColorModes" }
 local OWED_ROWS = { { "%.field%.growth%.option%.", "growth" }, { "%.anchor%.custom%.clear$", "anchorToFrame" },
     { "%.class_priority%.row%.", "classOrder" }, { "%.role_priority%.row%.", "roleOrder" },
-    { "%.scope%.use_msuf_now$", "blizzardFallbackMode", mythicraid = "gf_mythicraid.enabled" } }
+    { "%.scope%.use_msuf_now$", ".enabled", group = true } }
 local function Owed(control)
     if OWED[control] then return OWED[control] end
     for _, rule in ipairs(OWED_ROWS) do
-        -- Mythic raid has no Blizzard frame to fall back to: its Use MSUF switch turns the group on.
-        if control:find(rule[1]) then return rule[ui.scope] or rule[2] end
+        -- Use MSUF turns the shown group on (GroupPage.SetFrameProvider); the Blizzard fallback is saved when a group is handed back.
+        if control:find(rule[1]) then return rule.group and "gf_" .. ui.scope .. rule[2] or rule[2] end
     end
 end
 -- The Class Power Colors rows the selected resource has no slot for (a slot past the resource's slot count, and with no slots the slot

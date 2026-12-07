@@ -165,7 +165,7 @@ Allow("role sorting across the raid is a Raid and Mythic Raid option", "Sorting"
 Allow("the Party layout options are for Party", "Whole group", "Center party frames while solo|Use Party layout for raids up to 5 players",
     "mythicraid|raid")
 Allow("groups 5-8 hide in Mythic raids only", "Visibility", "Hide groups 5–8 in Mythic raids", "party|raid")
-Allow("the group already shows MSUF frames, so there is nothing to hand over", "Whole group", "Use MSUF", "mythicraid")
+Allow("the group already shows MSUF frames, so there is nothing to hand over", "Whole group", "Use MSUF", "mythicraid|party|raid")
 -- The section notice says why.
 Allow(CLASS_RESOURCES, "Power", "Anchor to Class Resource|Detach from frame|Detached height|Detached layer|Detached shape|Detached width|Embed into health"
     .. "|Hide when resource is missing|Orb size|Power bar height|Sync width to Class Resource", "player", "on")
