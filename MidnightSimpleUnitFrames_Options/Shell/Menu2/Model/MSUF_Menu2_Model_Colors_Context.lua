@@ -2,14 +2,14 @@ local addonName, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Context.lua"
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Context.lua"
 
--- Advanced Colors page: context-color reference registry.
+-- Colors model: context-color reference registry.
 -- Owns the semantic color targets (bar, health, unit, cast, aura, group,
 -- gameplay, power, class power, gradient) that feature pages reference by id,
--- plus M.ResolveContextColorReferences. Split from MSUF_Menu2_AdvancedColors.lua:
--- it loads after that page and its Group and Resources siblings and picks every
--- reader/writer it adapts from M.ColorsPage.
+-- plus M.ResolveContextColorReferences. It loads after the Colors model
+-- (Model/MSUF_Menu2_Model_Colors.lua) and its Group and Resources siblings and
+-- picks every reader/writer it adapts from M.ColorsPage.
 local AP = M.AdvancedPage or {}
 local GP = M.GlobalPage or {}
 local max = math.max
@@ -39,7 +39,7 @@ local ClassPowerFullColorToken, ClassPowerFullColorEnabled, SetClassPowerFullCol
 
 -- Feature pages reference these semantic ids instead of duplicating Colors
 -- storage or apply logic.  Resolution is click-only (see
--- W.AttachContextColorReferences), so this registry adds no combat/idle path
+-- M.Widgets.AttachContextColorReferences), so this registry adds no combat/idle path
 -- and never forces a lazy Advanced Colors category to build.
 local function ContextTarget(id, label, getRGB, setRGB, opts)
     opts = opts or {}
@@ -1106,7 +1106,7 @@ local function RegisterPowerContextFactories()
     -- A single unit has one resource, so "power.current" resolves it from context.
     -- A party or raid roster mixes every resource type at once, so group cards name
     -- each color instead: one "power.token.<token>" id per power the Colors page
-    -- lists (COLOR_POWER_TOKENS, MSUF_Menu2_AdvancedColors), with its label. Each
+    -- lists (COLOR_POWER_TOKENS, MSUF_Menu2_Model_Colors), with its label. Each
     -- entry edits the same shared override table.
     local powerTokens = CP.COLOR_POWER_TOKENS or {}
     for i = 1, #powerTokens do
@@ -1279,44 +1279,13 @@ end
 for slot = 1, 10 do
     NATIVE_CLASS_POWER_COLOR_STATES[NativeColorId("class_power.resource_slots.slot." .. tostring(slot))] = slot
 end
-local NATIVE_CLASS_POWER_SELECTOR = NativeColorId("class_power.editor.resource_selector")
-local NATIVE_CAST_DETAIL_SELECTOR = NativeColorId("castbar.text_color.unit")
-local function NativeSelectorValue(controlId, missing)
-    return assert(M.RuntimeControlCatalog.Get(controlId), missing).widget._msuf2CommandAction.get()
-end
+-- The page's swatches read these when they attach their undo state (Public/MSUF_Menu2_Colors.lua).
+CP.NATIVE_CAST_COLOR_STATES, CP.NATIVE_CAST_DETAIL_STATES = NATIVE_CAST_COLOR_STATES, NATIVE_CAST_DETAIL_STATES
+CP.NATIVE_CLASS_POWER_COLOR_STATES = NATIVE_CLASS_POWER_COLOR_STATES
+CP.NATIVE_CLASS_POWER_SELECTOR = NativeColorId("class_power.editor.resource_selector")
+CP.NATIVE_CAST_DETAIL_SELECTOR = NativeColorId("castbar.text_color.unit")
 -- The undo state of one castbar's text color (suffix SpellName, Time or TargetName), for the page swatch and the editor row.
 function CP.CastDetailState(unit, suffix)
     local key = assert(CAST_DETAIL_PREFIX[unit], "native cast detail family missing") .. suffix .. "Color"
     return ContextStoredState(G, { key .. "R", key .. "G", key .. "B" }, ApplyCastbarColors)
-end
-local function CaptureNativeCastDetailState(suffix)
-    local unit = NativeSelectorValue(NATIVE_CAST_DETAIL_SELECTOR, "native cast detail selector missing")
-    local provider = CP.CastDetailState(unit, suffix)
-    return { provider.restoreState, provider.captureState() }
-end
-local function CaptureNativeClassPowerState(slot)
-    local token = NativeSelectorValue(NATIVE_CLASS_POWER_SELECTOR, "native class power selector missing")
-    assert(type(token) == "string" and token ~= "", "native class power token missing")
-    local provider = assert(M.ResolveContextColorReferences("class_power.current",
-        { resourceToken = token, slot = slot })[1], "native class power state missing")
-    return { provider.restoreState, provider.captureState() }
-end
-function CP.AttachNativeCastColorState(color, metadata)
-    local id = metadata and metadata.controlId
-    local reference, suffix = NATIVE_CAST_COLOR_STATES[id], NATIVE_CAST_DETAIL_STATES[id]
-    local slot = NATIVE_CLASS_POWER_COLOR_STATES[id]
-    if not reference and not suffix and slot == nil then return color end
-    local state = reference and assert(M.ResolveContextColorReferences(reference)[1], "native cast color state missing")
-    color._msuf2CaptureColorState = function()
-        if state then return { state.restoreState, state.captureState() } end
-        if suffix then return CaptureNativeCastDetailState(suffix) end
-        return CaptureNativeClassPowerState(slot)
-    end
-    color._msuf2RestoreColorState = function(self, captured)
-        captured[1](captured[2])
-        local r, g, b = self._msuf2CommandAction.get()
-        self._msuf2ColorHasOpacity = self._msuf2GetColorOpacity() ~= nil
-        self:SetRGB(r or 1, g or 1, b or 1)
-    end
-    return color
 end

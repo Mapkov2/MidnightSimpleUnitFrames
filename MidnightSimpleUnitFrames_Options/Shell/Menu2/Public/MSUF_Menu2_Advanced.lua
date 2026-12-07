@@ -1,10 +1,11 @@
-local addonName, MSUF = ...
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_Advanced.lua"
+local _, MSUF = ...
 local M = MSUF.MSUF2
+local AdvancedPage = M.AdvancedPage
+local BoolValue, NumValue, SetValue = AdvancedPage.BoolValue, AdvancedPage.NumValue, AdvancedPage.SetValue
 
 -- AdvancedPage helper module.
--- Provides shared DB helpers, binding adapters, and layout primitives for advanced option
--- pages. Keep page-specific controls in their domain files and common glue here.
+-- Provides the binding adapters and layout primitives of the advanced option pages over the AdvancedPage base
+-- (Model/MSUF_Menu2_Model_Advanced.lua). Keep page-specific controls in their domain files and common glue here.
 local W = M.Widgets
 local Schema = M.ControlSchema
 local ROW_OPTIONS = Schema.UnitOptions()
@@ -49,35 +50,6 @@ local function Row(ctx, parent, row)
     end
     return widget
 end
-
-local C_Timer = M.MenuTimer or C_Timer
-
-local ControlMeta = M.ControlMeta
-local RegisterControl = M.RegisterControlMetadata
-
-local function DB()
-    return M.EnsureDB()
-end
-local function DBSection(key)
-    return function()
-        local db = DB()
-        db[key] = db[key] or {}
-        return db[key]
-    end
-end
-local G, Bars, Gameplay = DBSection("general"), DBSection("bars"), DBSection("gameplay")
-local function BoolValue(tbl, key, default)
-    local value = tbl and tbl[key]
-    if value == nil then return default and true or false end
-    return value and true or false
-end
-local function NumValue(tbl, key, default)
-    return tonumber(tbl and tbl[key]) or default or 0
-end
-local function SetValue(...)
-    return MSUF.History.SetAdvancedValue(...)
-end
-local DeepCopyTable = M.DeepCopy
 -- Every bound row declares through Schema.Bind: the row metadata names the stable ID and the setting key,
 -- the get/set pair keeps the page's own writer and apply route.
 local function BoundRow(ctx, parent, kind, key, default, args, metadata, get, set, writePolicy)
@@ -98,10 +70,6 @@ end
 local function TableBool(getTable, key, default, apply)
     local write = { call = SetValue, source = getTable, args = { apply } } --[[schema setter: Advanced.TableBool]]
     return function() return BoolValue(getTable(), key, default) end, nil, write
-end
-local function BindTableToggle(ctx, section, label, getTable, key, default, apply, metadata)
-    return BoundRow(ctx, section, "flowToggle", key, default, { label }, metadata,
-        TableBool(getTable, key, default, apply))
 end
 local function BindTableSwitchAt(ctx, section, label, x, y, labelWidth, getTable, key, default, apply, metadata)
     return BoundRow(ctx, section, "switch", key, default, { label, x, y, labelWidth }, metadata,
@@ -125,25 +93,6 @@ end
 local function BindValueDropdown(ctx, section, label, values, width, getValue, setValue, metadata)
     return BoundRow(ctx, section, "dropdown", metadata and metadata.controlId or label, nil,
         { label, values, width or 220 }, metadata, getValue, setValue)
-end
-local A3_APPLY_QUEUED = false
-local A3_APPLY_DELAY = 0.04
-local function ApplyAuras()
-    if A3_APPLY_QUEUED then return end
-    A3_APPLY_QUEUED = true
-    local function Run()
-        A3_APPLY_QUEUED = false
-        local api = MSUF and MSUF.MSUF_Auras3
-        if api and api.DB and type(api.DB.InvalidateCache) == "function" then api.DB.InvalidateCache() end
-        if api and api.Colors and type(api.Colors.InvalidateCache) == "function" then api.Colors.InvalidateCache() end
-        local apply = M.ApplyService or MSUF.Require("MSUF_Menu2_ApplyService", FILE)
-        apply.RequestAuras("shared", "MSUF2_AURAS_APPLY")
-    end
-    if C_Timer and C_Timer.After then
-        C_Timer.After(A3_APPLY_DELAY, Run)
-    else
-        Run()
-    end
 end
 local function MoveWidget(widget, parent, x, y)
     return W.MoveWidget(widget, parent, x, y)
@@ -175,30 +124,10 @@ local function At(bind)
 end
 local ValueToggleAt, SliderAt = At(BindValueToggle), At(BindTableSlider)
 local ValueSliderAt, ValueDropdownAt = At(BindValueSlider), At(BindValueDropdown)
-local function BuildTableControlSpecs(ctx, parent, getTable, defaultApply, specs, customKinds)
-    return M.BuildControlSpecs(specs, { ["*"] = function(s)
-        local kind = s[2]
-        if kind == "toggle" then return BindTableToggle(ctx, parent, s[3], getTable, s[4], s[5], s[6] or defaultApply, s.meta), s[1] end
-        if kind == "slider" then
-            return BindTableSlider(ctx, parent, s[3], s[4], s[5], s[6], s[7], getTable, s[8], s[9], s[10] or defaultApply, s.meta), s[1]
-        end
-        if kind == "dropdown" then return BindTableDropdown(ctx, parent, s[3], s[4], s[5], getTable, s[6], s[7], s[8] or defaultApply, s.meta), s[1] end
-        local custom = customKinds and customKinds[kind]
-        if custom then return custom(ctx, parent, getTable, defaultApply, s), s[1] end
-    end })
-end
 local SetControlEnabled = W.SetControlEnabled
-local AdvancedPage = M.AdvancedPage or {}
-M.AdvancedPage = AdvancedPage
 M.Assign(AdvancedPage, {
-    DB = DB, G = G, Bars = Bars, Gameplay = Gameplay, Row = Row, NativeInput = NativeInput,
-    ControlMeta = ControlMeta, RegisterControl = RegisterControl,
-    BoolValue = BoolValue, NumValue = NumValue, SetValue = SetValue, DeepCopyTable = DeepCopyTable,
-    BindTableToggle = BindTableToggle, BindTableSwitchAt = BindTableSwitchAt, BindTableSlider = BindTableSlider, BindTableDropdown = BindTableDropdown,
-    BindValueDropdown = BindValueDropdown, ApplyAuras = ApplyAuras, MoveWidget = MoveWidget, LabelAt = LabelAt,
-    BindValueToggle = BindValueToggle, BindValueSwitchAt = BindValueSwitchAt, BindValueSlider = BindValueSlider,
+    Row = Row, NativeInput = NativeInput, BindTableDropdown = BindTableDropdown, MoveWidget = MoveWidget, LabelAt = LabelAt,
     SwitchAt = BindTableSwitchAt, ValueToggleAt = ValueToggleAt, ValueSwitchAt = BindValueSwitchAt,
     SliderAt = SliderAt, ValueSliderAt = ValueSliderAt, ValueDropdownAt = ValueDropdownAt,
-    BuildTableControlSpecs = BuildTableControlSpecs,
     SetControlEnabled = SetControlEnabled,
 })

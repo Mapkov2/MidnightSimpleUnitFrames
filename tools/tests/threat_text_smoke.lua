@@ -1285,8 +1285,10 @@ do
     -- are literals (the offline search index generator never loads the runtime
     -- module), so they are pinned to the module's CURVE_STOPS here; the static color
     -- joins the indicator list; a swatch edit refreshes the threat element.
-    -- The page is split: the Status Text Colors rows live in AdvancedColors_Text.lua, the refresh in AdvancedColors.lua.
-    local colorsText = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Text.lua")
+    -- The page is split: the Status Text Colors rows live in Model/MSUF_Menu2_Model_Colors_Text.lua, their section in
+    -- Public/MSUF_Menu2_Colors_Text.lua, the refresh in Model/MSUF_Menu2_Model_Colors.lua.
+    local colorsText = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Text.lua")
+        .. Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Text.lua")
     local block = Check(colorsText:match("\n(if MSUF%.Client%.SupportsThreatText == true then\n    M%._threatCurveColor = .-\nend)\n"),
         "Colors page lost its gated threat curve rows")
     local function Rows(client)
@@ -1320,14 +1322,14 @@ do
         Check(colorsText:find(contract, 1, true), "Colors page lost a threat curve contract: " .. contract:gsub("\n", " "):sub(1, 90))
     end
     -- The bridge is read through MSUF.Optional (the page's Opt), no longer a _G name (8f92ca6713).
-    local colors = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua")
+    local colors = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors.lua")
     Check(colors:find("function M._ApplyThreatCurveColors()\n    ApplyColors()\n    local refresh = Opt.MSUF_RequestThreatIndicatorRefresh\n", 1, true),
         "Colors page: a threat curve edit no longer refreshes the threat element")
-    local context = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Context.lua")
+    local context = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Context.lua")
     Check(context:find("ContextGeneral(row[6], row[2], row[1], row[3], row[4], row[5], M._ApplyThreatCurveColors)", 1, true)
         and context:find("M._threatCurveColorReferences = threatReferences", 1, true),
         "the ::: context no longer builds the threat curve targets")
-    local meta = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Meta.lua")
+    local meta = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Meta.lua")
     for _, want in ipairs(EXPECTED) do
         Check(meta:find('["' .. want[4] .. '"] = PrefixedSettingKeys("general.' .. want[1] .. '", "R G B"),', 1, true),
             "the Colors meta no longer maps " .. want[4] .. " to general." .. want[1])

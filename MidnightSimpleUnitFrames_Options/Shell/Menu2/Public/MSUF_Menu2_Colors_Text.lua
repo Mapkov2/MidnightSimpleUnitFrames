@@ -1,13 +1,13 @@
--- AdvancedColors: Text responsibility.
-local addonName, MSUF = ...
+-- Colors page: Text sections (Auras, Portrait Colors, Text Colors, Status Text Colors, Class Bar Colors) over the
+-- Text model (Model/MSUF_Menu2_Model_Colors_Text.lua).
+local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.AdvancedColorsParts
 local ApiCall = Parts.ApiCall
 local ApiColorAt = Parts.ApiColorAt
-local ApiRGB = Parts.ApiRGB
 local ApplyAuraColors = Parts.ApplyAuraColors
 local ApplyColors = Parts.ApplyColors
-local ApplyPortraitColors = Parts.ApplyPortraitColors
+local ApplySharedFontTextColors = Parts.ApplySharedFontTextColors
 local ApplyUnitframeColorWithReload = Parts.ApplyUnitframeColorWithReload
 local Build = Parts.Build
 local ButtonAt = Parts.ButtonAt
@@ -16,13 +16,12 @@ local CP = Parts.CP
 local Card = Parts.Card
 local ClassColorRGB = Parts.ClassColorRGB
 local ClassDefaultRGB = Parts.ClassDefaultRGB
-local ClearRGB = Parts.ClearRGB
 local ColorAPI = Parts.ColorAPI
 local ColorValueAt = Parts.ColorValueAt
 local ColorsSection = Parts.ColorsSection
-local CurrentApplyService = Parts.CurrentApplyService
 local DB = Parts.DB
 local FONT = Parts.FONT
+local FONT_TEXT_MODE_VALUES = Parts.FONT_TEXT_MODE_VALUES
 local G = Parts.G
 local GeneralRGB = Parts.GeneralRGB
 local LabelAt = Parts.LabelAt
@@ -30,8 +29,8 @@ local Meta = Parts.Meta
 local Owned = Parts.Owned
 local ReadNameColor = Parts.ReadNameColor
 local RegisterControl = Parts.RegisterControl
-local RequestGeneral = Parts.RequestGeneral
 local ResetAuraColorSettings = Parts.ResetAuraColorSettings
+local ResetPortraitColors = Parts.ResetPortraitColors
 local Schema = Parts.Schema
 local SchemaRows = Parts.SchemaRows
 local SetAllPortraitRGB = Parts.SetAllPortraitRGB
@@ -40,10 +39,10 @@ local T = Parts.T
 local TableColorAt = Parts.TableColorAt
 local TableRGB = Parts.TableRGB
 local TrText = Parts.TrText
+local UseFontPalette = Parts.UseFontPalette
 local ValueDropdownAt = Parts.ValueDropdownAt
 local ValueSliderAt = Parts.ValueSliderAt
 local ValueSwitchAt = Parts.ValueSwitchAt
-local ValueTextPairs = Parts.ValueTextPairs
 local W = Parts.W
 local floor = Parts.floor
 local max = Parts.max
@@ -132,13 +131,6 @@ function Build.Aura(ctx, b)
     Owned(ButtonAt(auras, "Reset aura colors", 24, -838, 150, ResetAuraColorSettings, "auras.reset"), "auras")
     M.TrackRefresh(ctx, RefreshColorSamples)
 end
-local function ResetPortraitColors()
-    SetAllPortraitRGB("portraitBorderColor", 1, 1, 1)
-    SetAllPortraitRGB("portraitBgColor", 0.05, 0.05, 0.05)
-    G().portraitBorderColorA = 1
-    G().portraitBgColorA = 0.85
-    ApplyPortraitColors("PORTRAIT_COLOR_RESET")
-end
 function Build.Portrait(ctx, b)
     local portrait = ColorsSection(b, "colors_portrait", "Portrait Colors", 180, false)
     -- Both colors write general and every unit frame (SetAllPortraitRGB): whole-profile undo.
@@ -170,107 +162,6 @@ local function OpenFontsTextColors()
         return false
     end
     return true
-end
--- Text-color MODES mirrored from Fonts > Text Colors, pinned to the SHARED
--- font scope so edits here are deterministic no matter which scope the Fonts
--- page currently targets. Same storage keys, same apply route - one source of
--- truth; per-frame and group overrides stay on the Fonts page.
-local function FontColorSwatch()
-    local r, g, b = M._ContextConfiguredGlobalFontRGB()
-    return { r, g, b }
-end
-local function PlayerClassSwatch()
-    local classToken
-    if type(UnitClass) == "function" then
-        local _, token = UnitClass("player")
-        classToken = token
-    end
-    local r, g, b = ClassColorRGB(classToken or "WARRIOR")
-    return { r, g, b }
-end
--- Frame and indicator choices for the canonical status text color surface. The
--- indicator value IS the DB key prefix, which keeps this list and the engine's
--- PrefixedStatusDef naming in one piece. Parked on M rather than a file local:
--- the main chunk holds 160 of Lua 5.1's 200 locals.
-M._levelDifficultyColor = {
-    -- key prefix, label, default RGB, semantic path. Order and defaults mirror
-    -- Shared.LEVEL_DIFFICULTY_TIERS in MSUF_UF_Shared.lua.
-    { "levelColorImpossible", "Far above / ??", 1.00, 0.10, 0.10, "level_difficulty.impossible" },
-    { "levelColorVeryDifficult", "Above your level", 1.00, 0.50, 0.25, "level_difficulty.very_difficult" },
-    { "levelColorStandard", "Your level", 1.00, 1.00, 1.00, "level_difficulty.standard" },
-    { "levelColorEasy", "Below your level", 0.25, 0.75, 0.25, "level_difficulty.easy" },
-    { "levelColorTrivial", "Trivial", 0.50, 0.50, 0.50, "level_difficulty.trivial" },
-}
--- Threat % color curve, low to high threat, in the same row shape. Keys and
--- defaults mirror CURVE_STOPS in Game/Shared/UnitFrames/MSUF_UF_ThreatText.lua
--- (threat_text_smoke.lua pins both). Only the clients offering the text list it.
-if MSUF.Client.SupportsThreatText == true then
-    M._threatCurveColor = {
-        { "threatColorLow", "Low threat", 0.30, 0.85, 0.30, "threat.curve.low" },
-        { "threatColorMid", "Medium threat", 1.00, 0.82, 0.10, "threat.curve.mid" },
-        { "threatColorHigh", "High threat", 1.00, 0.60, 0.60, "threat.curve.high" },
-    }
-end
-M._statusTextColor = {
-    units = M.FilterSupportedUnitValues(ValueTextPairs("player=Player|target=Target|focus=Focus|"
-        .. "targettarget=Target of Target|focustarget=Focus Target|pet=Pet|pettarget=Pet Target|boss=Boss Frames|arena=Arena Frames")),
-    indicators = ValueTextPairs("levelIndicator=Level Text|raceIndicator=Race Text|classTextIndicator=Class Text|raidGroupName=Raid Group|"
-        .. "statusText=Dead / Offline Text|statusGhostText=Ghost Text|statusAFKText=AFK Text|statusDNDText=DND Text"),
-    unitKeys = {},
-    prefixKeys = {},
-}
--- The threat text's own color, used while it does not follow the threat colors.
-if M._threatCurveColor then
-    local indicators = M._statusTextColor.indicators
-    indicators[#indicators + 1] = { value = "threatIndicator", text = "Threat %" }
-end
-for i = 1, #M._statusTextColor.units do M._statusTextColor.unitKeys[M._statusTextColor.units[i].value] = true end
-for i = 1, #M._statusTextColor.indicators do M._statusTextColor.prefixKeys[M._statusTextColor.indicators[i].value] = true end
-local FONT_TEXT_MODE_VALUES = {
-    name = {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = FontColorSwatch },
-        { value = "CLASS", text = "Class Color", swatchColor = PlayerClassSwatch },
-        { value = "CUSTOM", text = "Custom Color", swatchColor = ReadNameColor },
-    },
-    npc = {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = FontColorSwatch },
-        { value = "NPC", text = "NPC / Reaction Color", swatchColor = function()
-            local r, g, b = ApiRGB("GetNPCColor", 0.85, 0.10, 0.10, "enemy")
-            return { r, g, b }
-        end },
-        { value = "CLASS", text = "Class Color (Reaction fallback)", swatchColor = PlayerClassSwatch },
-    },
-    health = {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = FontColorSwatch },
-        { value = "CLASS", text = "Class Color", swatchColor = PlayerClassSwatch },
-        { value = "HEALTH", text = "Health Gradient", swatchColor = function() return { 1, 0.7, 0 } end },
-    },
-    power = {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = FontColorSwatch },
-        { value = "RESOURCE", text = "By Power Type", swatchColor = function()
-            local token
-            if type(UnitPowerType) == "function" then
-                local _, powerToken = UnitPowerType("player")
-                token = powerToken
-            end
-            local r, g, b = CP.GetPowerOverrideRGB(token and token ~= "" and token or "MANA")
-            return { r, g, b }
-        end },
-    },
-}
-local function ApplySharedFontTextColors(reason)
-    local apply = CurrentApplyService()
-    if apply and type(apply.RequestFonts) == "function" then
-        return apply.RequestFonts(reason or "MSUF2_COLORS_TEXT_MODES", "shared")
-    end
-    return RequestGeneral(reason or "MSUF2_COLORS_TEXT_MODES", { preview = true, applyAll = true })
-end
-local function UseFontPalette()
-    if not ApiCall("ResetGlobalFontToPalette") then
-        G().useCustomFontColor = false
-        ClearRGB(G(), "fontColorCustom")
-        ApplyColors()
-    end
 end
 function Build.Font(ctx, b)
     local font = ColorsSection(b, "colors_font", "Text Colors", 296, false)
@@ -498,8 +389,3 @@ function Build.Classes(ctx, b)
         end
     end, "class_bar.reset_all"), "unitColors")
 end
-
--- Explicit load-time exports for the following responsibility modules.
--- The editor's All frames rows (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) bind these same lists, writers and resets.
-Parts.FONT_TEXT_MODE_VALUES, Parts.ApplySharedFontTextColors = FONT_TEXT_MODE_VALUES, ApplySharedFontTextColors
-Parts.ResetPortraitColors, Parts.UseFontPalette = ResetPortraitColors, UseFontPalette

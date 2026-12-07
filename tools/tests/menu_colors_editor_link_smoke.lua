@@ -1,0 +1,209 @@
+-- Colors link (PORT7 proof item 10): the Colors page (Public/MSUF_Menu2_Colors*.lua) and the editor's All frames color rows
+-- (Specs_ColorsGlobal on Model/MSUF_Menu2_Model_Colors*.lua) are two views of one setting. A write through either is read by the
+-- other under the row's saved key in one undo step, and the gates between them (Power background matches HP greys the power
+-- background color; the bar mode decides which bar colors apply) answer the same on both.
+--   lua menu_colors_editor_link_smoke.lua <root> <client>
+local root, client = ...
+assert(root and client, "usage: menu_colors_editor_link_smoke.lua <root> <client>")
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local mw = World.Open(root, client, {
+    beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        local env = world.env
+        env.GetCurrentKeyBoardFocus = function() return nil end
+        env.IsControlKeyDown = function() return false end
+        env.IsShiftKeyDown = function() return false end
+        env.GetCursorPosition = function() return 360, 240 end
+    end,
+    clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+})
+local M = mw.M
+local Specs = assert(M.EditorSpecs)
+local picked
+M.Widgets.OpenColorContextPicker = function(_, owners) picked = owners end
+
+local function Near(a, b) return type(a) == "number" and math.abs(a - b) < 0.002 end
+local function Is(want, r, g, b) return Near(r, want[1]) and Near(g, want[2]) and Near(b, want[3]) end
+local function Saved(key)
+    local value = mw.env.MSUF_DB
+    for name in key:gmatch("[^.]+") do value = value and value[name] end
+    return value
+end
+local function SavedRGB(prefix) return Saved(prefix .. "R"), Saved(prefix .. "G"), Saved(prefix .. "B") end
+local function OneStep(label)
+    mw:RunTimers()
+    local steps = M.GetHistoryState().undoCount
+    assert(steps == 1, client .. ": the " .. label .. " write took " .. steps .. " undo steps")
+end
+local function UndoOne(label)
+    assert(M.Undo(), client .. ": nothing to undo after the " .. label .. " write")
+    mw:RunTimers()
+    assert(M.GetHistoryState().undoCount == 0, client .. ": the " .. label .. " write left more than one undo step")
+end
+
+-- The page: the Unit category of the painter with its Unitframe Global Coloring and Bar & Prediction Colors cards open.
+local function ShowPage()
+    assert(mw:Select("opt_colors") ~= false, client .. ": the Colors page did not open")
+    mw:RunTimers()
+end
+ShowPage()
+M.ColorsSetPainterCategory("unit")
+mw:RunTimers()
+for _, name in ipairs({ "colors_appearance", "colors_bar_colors" }) do
+    local section = assert(M.cache.opt_colors.sections[name], client .. ": the Colors page has no " .. name)
+    M.Widgets.EnsureSectionContent(section)
+    section._msuf2CollapsibleEntry.SetOpenImmediate(true)
+end
+mw:RunTimers()
+local function ControlId(path) return M.ControlMeta("opt_colors", "advanced", path).controlId end
+local function PageControl(path)
+    local record = assert(M.RuntimeControlCatalog.Get(ControlId(path)), client .. ": the Colors page has no control " .. path)
+    return assert(record.widget, client .. ": the Colors page built no widget for " .. path)
+end
+local function PageEnabled(widget) return widget._msuf2AppliedEnabled ~= false and widget:IsEnabled() and true or false end
+
+-- The editor: the target editor in its All frames scope, wide enough to list every row of a part.
+local ui = assert(M.EditorPilot.Open("target"))
+local function ShowEditor(partKey)
+    assert(M.EditorPilot.Open("target") == ui, client .. ": the editor opened another instance")
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 20000)
+    ui:Layout()
+    mw:RunTimers()
+    assert(ui:SetScope("all frames") or ui.scope == "all frames", client .. ": the editor has no All frames scope")
+    if partKey then
+        assert(ui:SelectPart(partKey, true, nil, "all"), client .. ": the editor has no part " .. partKey)
+        mw:RunTimers()
+        World.OpenSections(ui)
+    end
+end
+ShowEditor()
+-- The editor's row with the page control's id: its part, the row and the row's access (the spec's read, write and gate).
+local function EditorRow(path)
+    local id = ControlId(path)
+    for _, part in ipairs(ui.parts) do
+        for _, row in ipairs(part.settings) do
+            if row.control == id then
+                return part.key, row, assert(Specs.RowAccess(row, Specs.ScopeOf(ui, row)), client .. ": no access to " .. id)
+            end
+        end
+    end
+    error(client .. ": the editor's All frames scope has no row " .. id)
+end
+-- The color owner the part's own Colors palette hands the picker for a row; the palette lists its colors in ui.inPalette order.
+local function PaletteOwner(row)
+    local index
+    for i, s in ipairs(ui.inPalette or {}) do
+        if s == row then index = i end
+    end
+    assert(index, client .. ": the palette does not set " .. row.label)
+    assert(ui.headerPalette.action.label == "Colors", client .. ": " .. row.label .. " sits in a bespoke palette")
+    picked = nil
+    World.FireScript(ui.headerPalette, "OnClick", "LeftButton")
+    local owner = assert(picked and picked[index], client .. ": the palette offers no color for " .. row.label)
+    assert(owner._msuf2ColorLabel == row.label, client .. ": the palette's color " .. index .. " is " .. tostring(owner._msuf2ColorLabel))
+    return owner
+end
+
+-- 1. A color, page to editor and editor to page: Health loss glow, saved as general.healthLossColor R / G / B.
+local LOSS, LOSS_KEY = "bar.health_loss_color", "general.healthLossColor"
+local lossPart, lossRow, lossAccess = EditorRow(LOSS)
+assert(lossRow.savedKey == LOSS_KEY .. "R", client .. ": Health loss glow saves under " .. tostring(lossRow.savedKey))
+local lossOld = { lossAccess.get() }
+ShowPage()
+local lossSwatch = PageControl(LOSS)
+assert(Is(lossOld, lossSwatch._msuf2CommandAction.get()), client .. ": the page and the editor start on different Health loss glows")
+M.ClearHistory()
+local fromPage = { 0.21, 0.43, 0.65 }
+lossSwatch._msuf2OnColorChanged(fromPage[1], fromPage[2], fromPage[3])
+OneStep("page's Health loss glow")
+assert(Is(fromPage, SavedRGB(LOSS_KEY)), client .. ": the page's Health loss glow missed " .. LOSS_KEY)
+ShowEditor(lossPart)
+assert(Is(fromPage, lossAccess.get()), client .. ": the editor's row does not read the page's Health loss glow")
+assert(Is(fromPage, PaletteOwner(lossRow):GetRGB()), client .. ": the editor's palette does not show the page's Health loss glow")
+UndoOne("page's Health loss glow")
+assert(Is(lossOld, lossAccess.get()), client .. ": one Undo did not give the editor the old Health loss glow")
+
+local fromEditor = { 0.17, 0.29, 0.83 }
+M.ClearHistory()
+local owner = PaletteOwner(lossRow)
+owner:_msuf2BeginColorInteraction()
+owner._msuf2OnColorChanged(fromEditor[1], fromEditor[2], fromEditor[3])
+owner:_msuf2CommitColorInteraction()
+OneStep("editor's Health loss glow")
+assert(Is(fromEditor, SavedRGB(LOSS_KEY)), client .. ": the editor's Health loss glow missed " .. LOSS_KEY)
+ShowPage()
+assert(Is(fromEditor, lossSwatch._msuf2CommandAction.get()), client .. ": the page does not read the editor's Health loss glow")
+assert(Is(fromEditor, lossSwatch:GetRGB()), client .. ": the page's swatch does not show the editor's Health loss glow")
+UndoOne("editor's Health loss glow")
+assert(Is(lossOld, lossSwatch:GetRGB()), client .. ": one Undo did not give the page the old Health loss glow")
+
+-- 2. A switch and the gate it holds, both ways: Power background matches HP (general.powerBarBgMatchBarColor) greys the
+-- Power Bar Background Color on the page and on the editor alike.
+local MATCH, MATCH_KEY, POWER_BG = "bar.power_background_match_health", "general.powerBarBgMatchBarColor", "api.SetPowerBarBackgroundColor"
+local powerPart, matchRow, matchAccess = EditorRow(MATCH)
+local _, bgRow, bgAccess = EditorRow(POWER_BG)
+assert(matchRow.savedKey == MATCH_KEY, client .. ": Power background matches HP saves under " .. tostring(matchRow.savedKey))
+local matchSwitch, bgSwatch = PageControl(MATCH), PageControl(POWER_BG)
+local function MatchOn() return Saved(MATCH_KEY) == true end
+-- Both views of the gate: the page's swatch and the editor's row are editable exactly while the background does not match.
+local function GateAgrees(on, label)
+    assert(matchAccess.get() == on, client .. ": the editor reads Power background matches HP as " .. tostring(matchAccess.get()) .. " after " .. label)
+    assert(bgAccess.enabled() == not on, client .. ": the editor's Power Bar Background Color gate is wrong after " .. label)
+    ShowEditor(powerPart)
+    local inPalette = ui.inPalette and ui.inPalette[bgRow] and true or false
+    assert(inPalette == not on, client .. ": the editor's palette " .. (on and "still sets" or "does not set") .. " the power background after " .. label)
+    if on then
+        assert(ui.unitEditorWidgets[bgRow.key]._msuf2AppliedEnabled == false, client .. ": the editor's power background row is not greyed after " .. label)
+    end
+    ShowPage()
+    assert((matchSwitch:GetChecked() and true or false) == on, client .. ": the page's switch does not show " .. label)
+    assert(PageEnabled(bgSwatch) == not on, client .. ": the page's Power Bar Background Color gate is wrong after " .. label)
+end
+local matchOld = MatchOn()
+GateAgrees(matchOld, "the start")
+M.ClearHistory()
+World.FireScript(matchSwitch, "OnClick", "LeftButton")
+OneStep("page's Power background matches HP")
+assert(MatchOn() == not matchOld, client .. ": the page's switch missed " .. MATCH_KEY)
+GateAgrees(not matchOld, "the page's switch")
+UndoOne("page's Power background matches HP")
+GateAgrees(matchOld, "the Undo of the page's switch")
+
+ShowEditor(powerPart)
+local editorSwitch = assert(ui.unitEditorWidgets[matchRow.key], client .. ": the editor lists no Power background matches HP")
+M.ClearHistory()
+World.FireScript(editorSwitch, "OnClick", "LeftButton")
+OneStep("editor's Power background matches HP")
+assert(MatchOn() == not matchOld, client .. ": the editor's switch missed " .. MATCH_KEY)
+GateAgrees(not matchOld, "the editor's switch")
+UndoOne("editor's Power background matches HP")
+GateAgrees(matchOld, "the Undo of the editor's switch")
+
+-- 3. The bar mode gate: for every mode the page's mode row picks, each bar color is editable on the page exactly when the editor's
+-- row for it is.
+local modeRow = PageControl("appearance.bar_mode")
+local GATED = { "general.unifiedBar", "general.healthGradientLow", "general.healthGradientMid", "general.healthGradientHigh" }
+local gated = {}
+for _, path in ipairs(GATED) do
+    local _, _, access = EditorRow(path)
+    gated[#gated + 1] = { path = path, page = PageControl(path), access = access }
+end
+local modes, flips = 0, 0
+for _, button in ipairs(modeRow.buttons) do
+    ShowPage()
+    World.FireScript(button, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(modeRow:GetValue() == button._msuf2Value, client .. ": the page's mode row did not pick " .. tostring(button._msuf2Value))
+    modes = modes + 1
+    for _, item in ipairs(gated) do
+        local onPage, inEditor = PageEnabled(item.page), item.access.enabled() and true or false
+        assert(onPage == inEditor, client .. ": in bar mode " .. tostring(button._msuf2Value) .. " " .. item.path .. " is "
+            .. (onPage and "editable" or "greyed") .. " on the page but not in the editor")
+        if not onPage then flips = flips + 1 end
+    end
+end
+assert(modes >= 3 and flips > 0, client .. ": the bar mode gate was never met (" .. modes .. " modes)")
+print("menu_colors_editor_link_smoke " .. client .. ": Health loss glow and Power background matches HP written on the page are read by the"
+    .. " editor and written in the editor are read by the page, under the row's saved key in one undo step; the power background gate"
+    .. " and the bar mode gate of " .. #gated .. " colors over " .. modes .. " modes answer the same on both")

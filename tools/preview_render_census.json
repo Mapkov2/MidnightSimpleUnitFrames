@@ -742,7 +742,7 @@
       "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-24: the shape sample still uses NewRuntimeUnitSurface; counts unchanged. 2026-12-02: The bar-outline interior setting is routed through the existing control map. 2026-12-06: re-reviewed the file and its three support sources against their pinned versions. GlobalBars: Rows.Declaration and the shortcut color options are shared with the editor rows; the rounded and slanted preview cards and ShapePreviewSurface were removed. Textures: the page builders were removed; the absorb anchor bar preview data (AnchorPreview, ResolveBarPreviewTexture) is the same code moved from inside the page builder to file scope and still feeds the shared dropdown preview, which paints through the runtime prediction scene. Shapes: the page builders and the slanted and rounded preview cards were removed; the rounding applier and slanted writes were lifted out of them. Highlights: the priority drag list was moved out of its page builder unchanged. 2026-12-07 PORT7 M1: the files moved without a change to what they draw: GlobalBars, Textures and Shapes to Model/MSUF_Menu2_Model_Bars*.lua, the priority drag list (the Highlights support source) into Tools/MSUF_Menu2_Tools_Bars.lua next to the reload prompts; the unused Rows.Build and Declaration getter fallback went. Round 2: the corner rounding slider applier (RoundingApplier, whole and unchanged) moved from Model/MSUF_Menu2_Model_Bars_Shapes.lua into Tools/MSUF_Menu2_Tools_Bars.lua, and the unused Rows.Options closure went. No painter was added. Counts retained."
     },
     {
-      "file": "Pages/MSUF_Menu2_AdvancedColors.lua",
+      "file": "Public/MSUF_Menu2_Colors.lua",
       "runtime_owner": "UF UnitScene health/background painters",
       "before_sha256": "97aa4d46fdece197f9eaa111269c55b522e44cfbd6a7d46685ee8adcaec31dd5",
       "before_physical": 181,
@@ -770,42 +770,54 @@
           1496
         ]
       ],
-      "source_sha256": "8befef40f8fb9d62873e9c249b412e0e895bb458f24938ddc5d78138325a14a3",
+      "source_sha256": "d718260000899741c4d91f381785b1591b93921ed4e285fa1e1eb94c25f2e010",
       "adapter_exclusions": [
         {
           "name": "M.RefreshHealthBackgroundInlinePreview",
-          "start": 309,
-          "end": 322,
+          "start": 42,
+          "end": 55,
           "reason": "reviewed runtime adapter / editor chrome"
         },
         {
           "name": "Build.Background",
-          "start": 154,
-          "end": 226,
+          "start": 119,
+          "end": 213,
           "reason": "reviewed runtime adapter / editor chrome",
-          "file": "Pages/MSUF_Menu2_AdvancedColors_Frames.lua"
+          "file": "Public/MSUF_Menu2_Colors_Frames.lua"
         }
       ],
       "declaration_exclusions": [],
       "support_sources": [
         {
-          "file": "Pages/MSUF_Menu2_AdvancedColors_Text.lua",
-          "source_sha256": "2ab11753d6934da52aea94af62bb5a4883d87b73c6f1bd48cb17d507ef7ccefe"
+          "file": "Model/MSUF_Menu2_Model_Colors.lua",
+          "source_sha256": "2ea5717d833f448f469f2c9dc211542f276ec02c6557bc07400ec049a4cd1ffa"
         },
         {
-          "file": "Pages/MSUF_Menu2_AdvancedColors_Frames.lua",
-          "source_sha256": "bad54e27cc181eb8fffbdefebb92e816ab5f40d3fbefd6d61d16d7f5ef1f514a",
+          "file": "Public/MSUF_Menu2_Colors_Text.lua",
+          "source_sha256": "a36d26664db13f1614b2e4f3f4ed35961dabdab16a2409c0d4cf265f7987cb57"
+        },
+        {
+          "file": "Model/MSUF_Menu2_Model_Colors_Text.lua",
+          "source_sha256": "d1be99fd0e26755749ede6e9cc0fefcc032b7c3a02afdddfe27850c841511113"
+        },
+        {
+          "file": "Public/MSUF_Menu2_Colors_Frames.lua",
+          "source_sha256": "e3b1c23f05406393a63cef3b1f1a254f97550ee76feac86c0c3d4436d50b8136",
           "review_note": "2026-12-03: Bar mode and gradient controls refresh the editor and preserve individual modes. The background preview still uses its reviewed runtime owner."
         },
         {
-          "file": "Pages/MSUF_Menu2_AdvancedColors_Host.lua",
-          "source_sha256": "0da2900f46c1b09575cb1212e9927c92ba343cbd4620711bf1db24d613f39db6"
+          "file": "Model/MSUF_Menu2_Model_Colors_Frames.lua",
+          "source_sha256": "35e5148c3d83e47589482ce24d5a758df373e7b81cf0b236169a69db6023f2c7"
+        },
+        {
+          "file": "Public/MSUF_Menu2_Colors_Host.lua",
+          "source_sha256": "455dd8fd28444cf7601b46734af9105961b84860d2875d069d5d8ef72c93b939"
         }
       ],
-      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-01: reviewed selector search metadata and shared host lifecycle; Background adapter lives in Frames, with runtime painting unchanged. 2026-11-05: reviewed explicit global color-mode setter and reapply metadata; Background adapter and runtime painting unchanged. 2026-12-06: re-reviewed the file and its three support sources against their pinned versions. AdvancedColors: SchemaRowSpec is the former inline bind body lifted to file scope. Text, Frames: reset buttons, gradient color rows, bar mode cards, castbar detail colors and Boss highlight row lifted to shared functions unchanged; the bar gradient sample surface is still the runtime unit surface. Host: the editor-source branch was removed. No painter added."
+      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-01: reviewed selector search metadata and shared host lifecycle; Background adapter lives in Frames, with runtime painting unchanged. 2026-11-05: reviewed explicit global color-mode setter and reapply metadata; Background adapter and runtime painting unchanged. 2026-12-06: re-reviewed the file and its three support sources against their pinned versions. AdvancedColors: SchemaRowSpec is the former inline bind body lifted to file scope. Text, Frames: reset buttons, gradient color rows, bar mode cards, castbar detail colors and Boss highlight row lifted to shared functions unchanged; the bar gradient sample surface is still the runtime unit surface. Host: the editor-source branch was removed. No painter added. 2026-12-07 PORT7 M3 (OD-P7-4 path-only renewal): the page moved without a change to what it draws. AdvancedColors split into Model/MSUF_Menu2_Model_Colors.lua (color api, apply routes, readers and writers, M.ColorsBackgroundMode, M.RefreshActiveHealthBackgroundInlinePreview) and Public/MSUF_Menu2_Colors.lua (the color controls and M.RefreshHealthBackgroundInlinePreview, unchanged); Text, Frames and Host split the same way into Model/MSUF_Menu2_Model_Colors_*.lua and Public/MSUF_Menu2_Colors_*.lua, all pinned here as support sources. Build.Background (unchanged) is pinned at its current lines. No painter was added. Counts retained. Round 2: the native swatch undo-state attach moved from the Colors context into Public/MSUF_Menu2_Colors.lua (after the reviewed lines) and the unused RequireGlobals left Model_Colors; no preview painter line changed, the exclusion 42-55 stays."
     },
     {
-      "file": "Pages/MSUF_Menu2_ColorPainter.lua",
+      "file": "Public/MSUF_Menu2_Colors_Painter.lua",
       "runtime_owner": "UF UnitScene Power + ClassPower scene",
       "before_sha256": "1ec9a27a2978957c6eee5f64de7372ea9e594175591dff324977fdce52676a51",
       "before_physical": 51,
@@ -857,7 +869,7 @@
           1115
         ]
       ],
-      "source_sha256": "4c0d93965d235026a32428c4d972368f872abea2520f9e3c938138fdbb6da793",
+      "source_sha256": "0e62e78b752d1296131aa0db603ff5da689a748a8263363d4845c894580beace",
       "adapter_exclusions": [
         {
           "name": "PainterBuild.ResourcesStrip",
@@ -867,7 +879,7 @@
         }
       ],
       "declaration_exclusions": [],
-      "review_note": "2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained. 2026-12-02: Focus changes request the existing unit scene. Temporary apply suppression prevents a second refresh on the same focus. 2026-12-06 legacy7del: removed one W.RegisterGuidedRegion call (guided-tour region records that nothing reads). No preview painter was touched. 2026-12-07: dead-code removal (independently reviewed); the renderer is unchanged."
+      "review_note": "2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained. 2026-12-02: Focus changes request the existing unit scene. Temporary apply suppression prevents a second refresh on the same focus. 2026-12-06 legacy7del: removed one W.RegisterGuidedRegion call (guided-tour region records that nothing reads). No preview painter was touched. 2026-12-07: dead-code removal (independently reviewed); the renderer is unchanged. 2026-12-07 PORT7 M3 (OD-P7-4 path-only renewal): moved unchanged to Public/MSUF_Menu2_Colors_Painter.lua (only its FILE path line changed); PainterBuild.ResourcesStrip keeps its lines."
     },
     {
       "file": "MSUF_Menu2_Dropdowns.lua",
@@ -1033,7 +1045,7 @@
         "remaining_code": 0
       },
       {
-        "file": "Pages/MSUF_Menu2_ColorPainter.lua",
+        "file": "Public/MSUF_Menu2_Colors_Painter.lua",
         "sites": [
           "powerSurface.afterPaint",
           "strip.Update health/layer writes"

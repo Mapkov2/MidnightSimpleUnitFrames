@@ -2,7 +2,7 @@ local addonName, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_ColorPainter.lua"
+local FILE = "Shell/Menu2/Public/MSUF_Menu2_Colors_Painter.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 local C_Timer = M.MenuTimer or C_Timer
 

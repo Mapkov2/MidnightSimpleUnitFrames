@@ -40,7 +40,7 @@ MSUF2.BindSwitchAt	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Men
 MSUF2.BindTextInputAt	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua:771	MSUF_Suite_Options:Menu/Controls.lua:381	1	1	suite	all	Suite Menu2 reader
 MSUF2.BuildPageResetWarning	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_Reset.lua:709	MSUF_Suite:Core/HostBridge.lua:366	1	1	suite	all	Suite Menu2 reader
 MSUF2.CancelHistoryTransaction	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:174	1	1	suite	all	listed; Suite Menu2 reader
-MSUF2.ColorsSetPainterCategory	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua:2175	MSUF_Suite_Options:Pages/HUD.lua:24	1	1	suite	static	
+MSUF2.ColorsSetPainterCategory	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Host.lua:267	MSUF_Suite_Options:Pages/HUD.lua:24	1	1	suite	static	
 MSUF2.CommitHistoryTransaction	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:187	1	1	suite	all	listed; Suite Menu2 reader
 MSUF2.ControlMeta	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlCatalog.lua:996	MSUF_Suite_Options:Menu/Bridge.lua:533	1	1	suite	all	Suite Menu2 reader
 MSUF2.CreateLayerShortcut	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Widgets_Controls.lua:1003	MSUF_Suite:Core/HostBridgeLayer.lua:17	1	1	suite	all	Suite Menu2 layer bridge

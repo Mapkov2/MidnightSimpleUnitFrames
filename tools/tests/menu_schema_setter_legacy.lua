@@ -303,12 +303,12 @@ return {
             source = [====[set = function(v)
             UP.SetBool(unit, cfg.showKey, v, cfg.showReason, { text = true, preview = true })
         end]====] } },
-    ["AdvancedColors.7"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua", source = [====[set = function(v)
+    ["AdvancedColors.7"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Frames.lua", source = [====[set = function(v)
             G().petFrameUsePlayerClassColor = v and true or false
             M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
             RefreshPetColorControl()
         end]====] },
-    ["AdvancedColors.9"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua", source = [====[set = function(v)
+    ["AdvancedColors.9"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Frames.lua", source = [====[set = function(v)
                 G().tapDeniedGray = v and true or false
                 ApplyUnitframeColorWithReload()
                 SetControlEnabled(tappedColor, v and true or false)
@@ -465,9 +465,9 @@ return {
         local afterSet = row.afterSet or (kind == "toggle" and owner.afterToggle)
         if afterSet then afterSet() end
     end]====] },
-    ["Advanced.TableBool"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Advanced.lua", source = [====[set = function(v) SetValue(getTable(), key, v, apply) end]====] },
-    ["Advanced.TableNumber"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Advanced.lua", source = [====[set = function(v) SetValue(getTable(), key, v, apply) end]====] },
-    ["Advanced.TableChoice"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Advanced.lua", source = [====[set = function(v) SetValue(getTable(), key, v or default, apply) end]====] },
+    ["Advanced.TableBool"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Advanced.lua", source = [====[set = function(v) SetValue(getTable(), key, v, apply) end]====] },
+    ["Advanced.TableNumber"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Advanced.lua", source = [====[set = function(v) SetValue(getTable(), key, v, apply) end]====] },
+    ["Advanced.TableChoice"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Advanced.lua", source = [====[set = function(v) SetValue(getTable(), key, v or default, apply) end]====] },
     ["GlobalCastbars.Rows"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalCastbars.lua", source = [====[set = function(value)
                 local nextValue = value
                 if kind == "slider" then
@@ -890,7 +890,7 @@ return {
                 local reloadLabel = M.Format("%s Blizzard frame ownership", label or UnitTopLabel(unit))
                 Core.ShowReloadPopup(reloadLabel)
             end]====] },
-    ["H4.AdvancedColors.10"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua", source = [====[set = function(v)
+    ["H4.AdvancedColors.10"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Frames.lua", source = [====[set = function(v)
             if not ApiCall("SetNPCColorMode", v and "type" or "reaction") then
                 G().npcColorMode = v and "type" or "reaction"
                 ApplyUnitframeColorWithReload()
@@ -1163,23 +1163,23 @@ end]====] },
             RefreshSpellIndicatorState()
             RequestSpellControlRefresh("gf-spell-multi-track")
         end]====] },
-    ["J5.Colors.DarkBackground"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua", source = [====[set = function(v)
+    ["J5.Colors.DarkBackground"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Frames.lua", source = [====[set = function(v)
             G().darkBgCustomColor = v and true or false
             ApplyBackgroundColorPreview()
         end]====] },
-    ["J5.Colors.HealthText"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Text.lua", source = [====[set = function(v)
+    ["J5.Colors.HealthText"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Text.lua", source = [====[set = function(v)
             G().colorHealthTextByHealth = (v == "CLASS") and "CLASS" or (v == "HEALTH")
             ApplySharedFontTextColors("MSUF2_HP_TEXT_COLOR")
         end]====] },
-    ["J5.Colors.PowerText"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Text.lua", source = [====[set = function(v)
+    ["J5.Colors.PowerText"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Text.lua", source = [====[set = function(v)
             G().colorPowerTextByType = v == "RESOURCE"
             ApplySharedFontTextColors("MSUF2_POWER_TEXT_COLOR")
         end]====] },
-    ["J5.Colors.PowerMode"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua", source = [====[set = function(enabled)
+    ["J5.Colors.PowerMode"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors.lua", source = [====[set = function(enabled)
         G().powerColorMode = enabled and "class" or "power"
         ApplyColors()
     end]====] },
-    ["J5.Colors.CooldownBuckets"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Text.lua", source = [====[set = function(v)
+    ["J5.Colors.CooldownBuckets"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Text.lua", source = [====[set = function(v)
             G().aurasCooldownTextUseBuckets = v and true or false
             RefreshColorSamples()
             ApplyAuraColors()
@@ -1346,24 +1346,24 @@ end]====] },
             Skins().WriteDefault("styleSkinColorOverride", value == true)
             Page.Apply("AURAS3_ICON_SKIN_COLOR")
         end]====] },
-    ["J5.Colors.FullResource"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Resources.lua", source = [====[set = function(value)
+    ["J5.Colors.FullResource"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Resources.lua", source = [====[set = function(value)
             SetClassPowerFullColorEnabled(M.colorsCPToken or "COMBO_POINTS", value)
         end]====] },
-    ["J5.Colors.PowerBackground"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua", source = [====[set = function(v)
+    ["J5.Colors.PowerBackground"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Frames.lua", source = [====[set = function(v)
             if not ApiCall("SetPowerBarBackgroundMatchHP", v) then
                 G().powerBarBgMatchBarColor = v and true or false
                 ApplyColors()
             end
             SetControlEnabled(powerBg, not (v and true or false))
         end]====] },
-    ["J5.Colors.CastbarMode"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua", source = [====[set = function(v)
+    ["J5.Colors.CastbarMode"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Frames.lua", source = [====[set = function(v)
             if not ApiCall("SetPlayerCastbarOverrideMode", v) then
                 G().playerCastbarOverrideMode = v
                 ApplyCastbarColors()
             end
             SetControlEnabled(overrideColor, (overrideEnable and overrideEnable:GetChecked() and true or false) and v == "CUSTOM")
         end]====] },
-    ["J5.Colors.CastbarEnabled"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua", source = [====[set = function(v)
+    ["J5.Colors.CastbarEnabled"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Frames.lua", source = [====[set = function(v)
             if not ApiCall("SetPlayerCastbarOverrideEnabled", v) then
                 G().playerCastbarOverrideEnabled = v and true or false
                 ApplyCastbarColors()
@@ -1387,7 +1387,7 @@ end]====] },
             LastSide()[unit] = v == "RIGHT" and "RIGHT" or "LEFT"
             UP.SetPortraitValue(unit, "portraitMode", v or "LEFT", "MSUF2_PORTRAIT_MODE")
         end]====] } },
-    ["J5.Colors.Scope"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Frames.lua", source = [====[set = function(value)
+    ["J5.Colors.Scope"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Frames.lua", source = [====[set = function(value)
             G().hpPowerTextSelectedKey = NormalizeScopeKey(value)
             if M.RequestRefresh then M.RequestRefresh(ctx, "bar-gradient-color-scope")
             elseif M.Refresh then M.Refresh(ctx) end

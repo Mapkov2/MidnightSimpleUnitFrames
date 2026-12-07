@@ -3591,6 +3591,21 @@
       ]
     },
     {
+      "test": "tools/tests/menu_colors_editor_link_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_fonts_editor_link_smoke.lua",
       "phase": "menu",
       "clients": [

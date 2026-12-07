@@ -106,7 +106,7 @@ local STATIC_ROW_CLIENT_CAPABILITY = {
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Eempowered%2Eempower%2Estage%2Eblink"] = "HasEmpoweredCasts",
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Eempowered%2Eempower%2Estage%2Eblink%2Etime"] = "HasEmpoweredCasts",
     -- Colors > Unit colors: the tagged-mob color and its toggle, built where mobs
-    -- can be tagged (MSUF_Menu2_AdvancedColors.lua); Midnight shares the index file.
+    -- can be tagged (Public/MSUF_Menu2_Colors_Frames.lua); Midnight shares the index file.
     ["id\031opt_colors\031menu2%2Eopt%2Ecolors%2Eadvanced%2Enpc%2Ecolor%2Etapped"] = "SupportsTapDenied",
     ["id\031opt_colors\031menu2%2Eopt%2Ecolors%2Eadvanced%2Enpc%2Etap%2Edenied%2Egray"] = "SupportsTapDenied",
     -- Fonts > Name shortening: Character names, built where characters carry a

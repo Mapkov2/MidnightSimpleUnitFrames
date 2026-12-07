@@ -67,8 +67,8 @@ PREVIEW_FILES = {
     "MSUF_Menu2_Preview_ClassPower.lua", "Preview/MSUF_Menu2_ClassPowerPreview.lua",
     "Preview/MSUF_Menu2_GroupPreview_Render.lua", "Preview/MSUF_Menu2_Auras_Preview.lua",
     "Preview/MSUF_Menu2_UnitPreview_Render.lua", "Preview/MSUF_Menu2_UnitArenaTrinket.lua",
-    "Model/MSUF_Menu2_Model_Bars.lua", "Pages/MSUF_Menu2_AdvancedColors.lua",
-    "Pages/MSUF_Menu2_ColorPainter.lua", "MSUF_Menu2_Dropdowns.lua",
+    "Model/MSUF_Menu2_Model_Bars.lua", "Public/MSUF_Menu2_Colors.lua",
+    "Public/MSUF_Menu2_Colors_Painter.lua", "MSUF_Menu2_Dropdowns.lua",
 }
 SETTING_KINDS = {"toggle", "checkbox", "slider", "dropdown", "segment", "color", "textinput", "editbox", "input"}
 CLASSIC_SECRET_FALLBACK = re.compile(r"^local IsSecret = issecretvalue or function\(\) return false end$")

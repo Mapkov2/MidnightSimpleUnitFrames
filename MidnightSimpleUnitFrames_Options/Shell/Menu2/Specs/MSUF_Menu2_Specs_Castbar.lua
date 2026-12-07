@@ -303,7 +303,7 @@ Specs.AddRow("unit.castbar.show_spell_rank", function(env)
         scope = unit, meta = UP.SettingMeta(env.ctx, "castbar.show_spell_rank", "general", "castbarPlayerShowSpellRank") } }
 end)
 
--- The player and focus castbar color overrides of the Colors page (Pages/MSUF_Menu2_AdvancedColors_Frames.lua, Castbar
+-- The player and focus castbar color overrides of the Colors page (Public/MSUF_Menu2_Colors_Frames.lua, Castbar
 -- Colors): the switches, the player's mode and the swatches. A write re-reads the rows that follow the switch (dependents).
 local COLORS = "menu2.opt.colors.advanced."
 local function PlayerOverrideSaved() return M.AdvancedColorsParts.G().playerCastbarOverrideEnabled == true end

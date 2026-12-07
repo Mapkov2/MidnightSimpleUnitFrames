@@ -273,7 +273,7 @@ if flavor == "Mainline" or flavor == "Forever" then
         -- color only; the mode stays with its own control, so a color cancel or
         -- undo that restores the RGB cannot leave the custom mode behind.
         local Slice = assert(loadfile(root .. "/.github/scripts/msuf_source_slice.lua"))()
-        local pagePath = root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Resources.lua"
+        local pagePath = root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Resources.lua"
         local pageSource = Slice.Read(pagePath)
         local chunk = "local MSUF, G, Bars, TableRGB, GetClassPowerRGB, EnsureClassPowerOverrides, ApplyClassPowerColors = ...\n"
             .. Slice.Table(pageSource, "local CHARGED_BG_DEFAULTS", pagePath) .. "\n"
@@ -299,7 +299,7 @@ if flavor == "Mainline" or flavor == "Forever" then
         ResetColor("CHARGED", true)
         assert(menuBars.chargedComboPointBgMode == nil and menuGeneral.classPowerBgColorOverrides.CHARGED == nil,
             "resetting the background changed the empowered background mode")
-        local contextPath = root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors_Context.lua"
+        local contextPath = root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Context.lua"
         local contextSource = Slice.Read(contextPath)
         local stored = contextSource:match('ContextFactory%("class_power%.current".-ContextStoredState%(Bars, (%b{})')
         assert(stored and stored:find('"chargedComboPointBgMode"', 1, true),

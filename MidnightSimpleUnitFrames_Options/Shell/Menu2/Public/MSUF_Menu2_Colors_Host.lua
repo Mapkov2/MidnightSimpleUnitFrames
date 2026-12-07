@@ -1,40 +1,14 @@
--- AdvancedColors: Host responsibility.
-local addonName, MSUF = ...
+-- Colors page: Host responsibility. The painter, the lazily built category containers and the opt_colors page.
+local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.AdvancedColorsParts
-local ApiCall = Parts.ApiCall
-local ApiRGB = Parts.ApiRGB
-local ApiSetRGB = Parts.ApiSetRGB
-local ApplyAuraColors = Parts.ApplyAuraColors
-local ApplyBossTargetHighlightColor = Parts.ApplyBossTargetHighlightColor
-local ApplyCastbarColors = Parts.ApplyCastbarColors
-local ApplyColors = Parts.ApplyColors
-local ApplyGameplayColors = Parts.ApplyGameplayColors
-local ApplyGlobalOutlineColor = Parts.ApplyGlobalOutlineColor
-local ApplyScopedBarGradientColors = Parts.ApplyScopedBarGradientColors
-local ApplyUnitframeColorWithReload = Parts.ApplyUnitframeColorWithReload
 local Build = Parts.Build
 local ButtonAt = Parts.ButtonAt
-local COLOR_DATA = Parts.COLOR_DATA
 local COLOR_PAINTER_CATEGORIES = Parts.COLOR_PAINTER_CATEGORIES
 local CP = Parts.CP
 local C_Timer = Parts.C_Timer
-local ClassColorRGB = Parts.ClassColorRGB
-local ClassDefaultRGB = Parts.ClassDefaultRGB
-local ColorAPI = Parts.ColorAPI
 local ColorValueAt = Parts.ColorValueAt
-local CurrentApplyService = Parts.CurrentApplyService
-local GeneralRGB = Parts.GeneralRGB
-local GeneralRGBAlias = Parts.GeneralRGBAlias
-local HighlightRGB = Parts.HighlightRGB
 local PixelLayoutRegion = Parts.PixelLayoutRegion
-local RequestGeneral = Parts.RequestGeneral
-local SetAllPortraitRGB = Parts.SetAllPortraitRGB
-local SetGeneralRGB = Parts.SetGeneralRGB
-local SetGeneralRGBAlias = Parts.SetGeneralRGBAlias
-local SetHighlightRGB = Parts.SetHighlightRGB
-local SetTableRGB = Parts.SetTableRGB
-local TableRGB = Parts.TableRGB
 local W = Parts.W
 local max = Parts.max
 
@@ -338,37 +312,6 @@ local function BuildColors(ctx)
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
 M.RegisterPage("opt_colors", { title = "MSUF Colors", build = BuildColors, version = 23 })
--- Helpers the sibling files (Group, Resources, Context) pick from M.ColorsPage
--- when they load right after this page.
-CP.CurrentApplyService = CurrentApplyService
-CP.RequestGeneral = RequestGeneral
-CP.ApplyColors = ApplyColors
-CP.ApplyUnitframeColorWithReload = ApplyUnitframeColorWithReload
-CP.ApplyCastbarColors = ApplyCastbarColors
-CP.ApplyBossTargetHighlightColor = ApplyBossTargetHighlightColor
-CP.ApplyGameplayColors = ApplyGameplayColors
-CP.ApplyAuraColors = ApplyAuraColors
-CP.ApplyScopedBarGradientColors = ApplyScopedBarGradientColors
-CP.ApplyGlobalOutlineColor = ApplyGlobalOutlineColor
-CP.ColorAPI = ColorAPI
-CP.ApiCall = ApiCall
-CP.ApiRGB = ApiRGB
-CP.ApiSetRGB = ApiSetRGB
-CP.GeneralRGB = GeneralRGB
-CP.SetGeneralRGB = SetGeneralRGB
-CP.GeneralRGBAlias = GeneralRGBAlias
-CP.SetGeneralRGBAlias = SetGeneralRGBAlias
-CP.TableRGB = TableRGB
-CP.SetTableRGB = SetTableRGB
-CP.HighlightRGB = HighlightRGB
-CP.SetHighlightRGB = SetHighlightRGB
+-- The page helpers the Resources sections (Public/MSUF_Menu2_Colors_Resources.lua) pick from M.ColorsPage.
 CP.ColorValueAt = ColorValueAt
-CP.ClassDefaultRGB = ClassDefaultRGB
-CP.ClassColorRGB = ClassColorRGB
-CP.SetAllPortraitRGB = SetAllPortraitRGB
-CP.COLOR_DATA = COLOR_DATA
-CP.COLOR_POWER_TOKENS = COLOR_DATA.POWER_TOKENS
-CP.COLOR_CP_TOKENS = COLOR_DATA.CP_TOKENS
 CP.COLOR_PAINTER_CATEGORIES = COLOR_PAINTER_CATEGORIES
-
--- Explicit load-time exports for the following responsibility modules.

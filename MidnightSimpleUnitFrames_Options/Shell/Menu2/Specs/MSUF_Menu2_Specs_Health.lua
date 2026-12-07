@@ -111,7 +111,7 @@ for index, tail in ipairs({ "health_color_mode", "fill_direction" }) do
 end
 
 -- Pet only: paint the Pet health bar with the player's class color (7.0 showed it beside Health Color Scheme). The Colors
--- page keeps its own switch for the same saved key (Pages/MSUF_Menu2_AdvancedColors_Frames.lua, AdvancedColors.7).
+-- page keeps its own switch for the same saved key (Public/MSUF_Menu2_Colors_Frames.lua, AdvancedColors.7).
 Specs.AddRow("unit.basics.use_player_class_color", function(env)
     local UP, ctx, unit = M.UnitPage, env.ctx, env.unit
     return { kind = "toggle",
@@ -788,7 +788,7 @@ end)
 
 -- ---- Colors page swatches ----------------------------------------------------------------------------------------
 -- The Boss target highlight and the two bar gradient swatches, with the gradient reset. The page's own definitions
--- (Pages/MSUF_Menu2_AdvancedColors*.lua) are bound as they stand; the gradient reads and writes the scope the Colors page
+-- (Model/MSUF_Menu2_Model_Colors*.lua) are bound as they stand; the gradient reads and writes the scope the Colors page
 -- selects (the page's selector), as the row of the hidden page did.
 local COLORS = "menu2.opt.colors.advanced."
 for _, swatch in ipairs({ { "table.boss.target.highlight.color", "BossHighlightRow" },

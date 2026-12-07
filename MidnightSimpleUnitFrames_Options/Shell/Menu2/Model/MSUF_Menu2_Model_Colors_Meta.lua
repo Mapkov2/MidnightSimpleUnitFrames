@@ -3,12 +3,12 @@ MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 
--- Advanced Colors page: Search metadata.
+-- Colors model: Search metadata.
 -- Owns the semantic path -> setting/action key maps, the dynamic setting-key
 -- lists, the reviewed Search dispositions and the Meta(...) builder behind
--- every control on the Colors page. Split from MSUF_Menu2_AdvancedColors.lua:
--- it loads right before that page and publishes through M.ColorsPage, which
--- the page and its later siblings pick from.
+-- every control of the Colors page and the editor's color rows. It loads right
+-- before Model/MSUF_Menu2_Model_Colors.lua and publishes through M.ColorsPage,
+-- which the Colors model, its siblings and the page pick from.
 local AP = M.AdvancedPage or {}
 local ControlMeta = AP.ControlMeta
 local CP = M.ColorsPage or {}
@@ -17,7 +17,7 @@ M.ColorsPage = CP
 -- first read and is a plain table hit afterwards, so those paths never call Require / Optional:
 -- Req raises when a provider is missing, Opt keeps false for an absent one.
 CP.Req = setmetatable({}, { __index = function(cache, name)
-    local value = MSUF.Require(name, "Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua")
+    local value = MSUF.Require(name, "Shell/Menu2/Model/MSUF_Menu2_Model_Colors.lua")
     cache[name] = value
     return value
 end })

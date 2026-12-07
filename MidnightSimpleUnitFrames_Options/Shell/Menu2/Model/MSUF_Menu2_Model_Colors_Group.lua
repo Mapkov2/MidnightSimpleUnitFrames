@@ -1,19 +1,19 @@
-local addonName, MSUF = ...
+local _, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 
--- Advanced Colors page: Group Frame colors.
--- Owns the shared Party / Raid / Mythic Raid color readers and writers and
--- the Group Frame color sections. Split from MSUF_Menu2_AdvancedColors.lua:
--- it loads right after that page, picks the page helpers from M.ColorsPage and
--- publishes its readers there for the context-color registry sibling.
+-- Colors model: Group Frame colors.
+-- Owns the shared Party / Raid / Mythic Raid color readers and writers and the
+-- group color rows. It loads after the Colors model, picks the helpers from
+-- M.ColorsPage and publishes its readers there for the Group sections
+-- (Public/MSUF_Menu2_Colors_Group.lua) and the context-color registry.
 local Schema = M.ControlSchema
 local AP = M.AdvancedPage or {}
 local floor = math.floor
 local max = math.max
 local min = math.min
-local DB, G, MoveWidget = AP.DB, AP.G, AP.MoveWidget
+local DB, G = AP.DB, AP.G
 local ValueTextPairs = M.ValueTextPairs
 local CP = M.ColorsPage or {}
 M.ColorsPage = CP
@@ -136,9 +136,6 @@ local function GroupExact(key, kind, row)
     exact.settingKey, exact.searchSettingKeys = keys[1], keys
     return exact
 end
--- Rows keep the first-present/all-three group policy. The shared typed binders
--- still own input, history, combat refusal and metadata; color completion stays
--- with the canonical Colors owner instead of duplicating its reset/layout path.
 -- The declaration of one group row and its reader; the editor binds the same one for a row it serves from its own spec.
 local function GroupRowSpec(row, kind)
     local key, default = row[2], row[3]
@@ -172,17 +169,6 @@ local function GroupRowSpec(row, kind)
     end
     return spec, get
 end
-local GroupRows = { bind = function(ctx, control, row, kind)
-    local spec, get = GroupRowSpec(row, kind)
-    local default = row[3]
-    Schema.Bind(ctx, control, spec)
-    local p, parent = row.position, control:GetParent()
-    if kind == "color" then CP.FinishColorRow(ctx, control, parent, p[1], p[2], p[3], p[4], default)
-    elseif p then MoveWidget(control, parent, p[1], p[2]) end
-    if kind == "slider" and M.BindSliderLiveLabel then
-        M.BindSliderLiveLabel(ctx, control, get, function(value) return PercentLabel(row.label, value) end, true)
-    end
-end }
 local function GroupGradientRows(width)
     local columnWidth = max(92, floor((width - 24) / 3))
     local rows = {}
@@ -299,28 +285,6 @@ local function GroupColorRows(ctx, cardW, refreshState)
         },
     }
 end
-local function BuildGroupFrameColors(ctx, b)
-    local pageW = b.width or ctx.width or 720
-    local cardW = max(320, pageW - 32)
-    local health = Schema.Section(b:CollapsibleSection("colors_group_frames", "Health Bars", 184, true), "colors")
-    local background = Schema.Section(b:CollapsibleSection("colors_group_frames_background", "Bar Background", 220, false), "colors")
-    local state = Schema.Section(b:CollapsibleSection("colors_group_frames_state", "State Tints", 242, false), "colors")
-    local highlights = Schema.Section(b:CollapsibleSection("colors_group_frames_highlights", "Group Highlights", 220, false), "colors")
-    local healerMana = Schema.Section(b:CollapsibleSection("colors_group_frames_healer_mana", "Healer mana bars", 80, false), "colors")
-    local RefreshStateTintControls = M.RefreshProxy()
-    local rows = GroupColorRows(ctx, cardW, RefreshStateTintControls)
-    Schema.Build(ctx, healerMana, rows.healerMana, GroupRows)
-    local controls = Schema.Build(ctx, health, rows.health, GroupRows)
-    M.Widgets.LabelAt(health, "Health gradient stops", 12, -104, cardW - 24, "GameFontNormalSmall", M.Theme.colors.muted)
-    Schema.Build(ctx, health, rows.gradient, GroupRows)
-    Schema.Build(ctx, background, rows.background, GroupRows)
-    Schema.Build(ctx, state, rows.state, GroupRows, controls)
-    Schema.Build(ctx, highlights, rows.highlights, GroupRows)
-    RefreshStateTintControls(M.BindGateGroup(ctx, nil, {
-        { controls = controls.health, on = GroupHealthColorEditable },
-        { controls = { controls.deadBg, controls.deadBgA, controls.deadBgOffline }, on = GroupDeadBgOn },
-    }))
-end
 -- Published for the context-color registry sibling and the page's lazy
 -- category builders.
 CP.GROUP_COLOR_DB_KEYS = GROUP_COLOR_DB_KEYS
@@ -335,6 +299,6 @@ CP.SetGroupHealthBarRGB = SetGroupHealthBarRGB
 CP.HealerManaTextRGB = HealerManaTextRGB
 CP.SetHealerManaTextRGB = SetHealerManaTextRGB
 CP.ApplyHealerManaText = ApplyHealerManaText
-CP.BuildGroupFrameColors = BuildGroupFrameColors
 CP.GroupRowSpec, CP.GroupColorRows = GroupRowSpec, GroupColorRows
 CP.GroupHealthColorEditable, CP.GroupDeadBgOn = GroupHealthColorEditable, GroupDeadBgOn
+CP.GroupPercentLabel = PercentLabel

@@ -4,8 +4,8 @@ local Specs, Schema, W = M.EditorSpecs, M.ControlSchema, M.Widgets
 local min, max = math.min, math.max
 
 -- The All frames color rows (7.0 page opt_colors, plus its fonts and arena rows) as editor specs.
--- Each row declares what the page (Pages/MSUF_Menu2_AdvancedColors*.lua) leaves on its control, with that page's own readers,
--- writers and resets; tools/tests/menu_editor_spec_equiv.lua holds every one to the hidden page row. The page tables are
+-- Each row declares what the page (Public/MSUF_Menu2_Colors*.lua) leaves on its control, with the page's own readers,
+-- writers and resets (Model/MSUF_Menu2_Model_Colors*.lua); tools/tests/menu_editor_spec_equiv.lua holds every one to the hidden page row. The page tables are
 -- built after this file loads, so every block registers on the first lookup.
 local COLORS = "menu2.opt.colors.advanced."
 local SWATCH_REASON = "Writes the RGB/opacity channels and dependent color-mode state together."
@@ -186,7 +186,7 @@ local swatches = Specs.Late(function()
         function(r, g, b) C.SetAllPortraitRGB("portraitBgColor", r, g, b) end, { exact = { historyScope = false } })
 end, { rows = { "menu2.opt.colors" } })
 
--- The Class Power Colors swatches (Pages/MSUF_Menu2_AdvancedColors_Resources.lua): the page's own readers and writers. Writing a
+-- The Class Power Colors swatches (Model/MSUF_Menu2_Model_Colors_Resources.lua): the page's own readers and writers. Writing a
 -- slot or the full swatch turns its mode or switch on, so the editor repaints the rows.
 Specs.Late(function()
     local CPC = M.ColorsPage

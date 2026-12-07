@@ -307,7 +307,7 @@ Check(searchRouting:find('uf_arena = "arena",', 1, true),
 -- Colors > Castbar text colors: the target-name color applies to every castbar
 -- unit except the player's own, so it stays enabled for Arena castbars. (This
 -- pin lived in the retired Assistant scope smoke until 2026-10-01.)
-local advancedColors = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua")
+local advancedColors = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Frames.lua")
 Check(advancedColors:find('SetControlEnabled(detailTargetColor, DetailUnit() ~= "player")', 1, true),
     "Advanced Colors disables the castbar target-name color for Arena castbars again")
 

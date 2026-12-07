@@ -53,8 +53,8 @@ local function Scan(set,files,dir)
     end
 end
 Scan(classResources,{"Model/MSUF_Menu2_Model_ClassPower.lua","Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup.lua",
-    "Model/MSUF_Menu2_Model_ResourceExtras.lua",
-    "MSUF_Menu2_AdvancedColors_Resources.lua"})
+    "Model/MSUF_Menu2_Model_ResourceExtras.lua","Model/MSUF_Menu2_Model_Colors_Resources.lua",
+    "Public/MSUF_Menu2_Colors_Resources.lua"})
 local unitModules={}
 do
     -- The validated manifest includes newly split modules before git staging. PORT7 moved the unit page code to Model/

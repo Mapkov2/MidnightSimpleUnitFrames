@@ -140,11 +140,11 @@ for client in client_suffixes():
     for provider, consumer in (
         ("Model/MSUF_Menu2_Model_Group_SpellModel.lua", "Model/MSUF_Menu2_Model_GroupAuras.lua"),
         ("Preview/MSUF_Menu2_GlobalCastbars_Preview.lua", "Pages/MSUF_Menu2_GlobalCastbars.lua"),
-        ("Pages/MSUF_Menu2_AdvancedColors_Meta.lua", "Pages/MSUF_Menu2_AdvancedColors.lua"),
+        ("Model/MSUF_Menu2_Model_Colors_Meta.lua", "Model/MSUF_Menu2_Model_Colors.lua"),
     ):
         check(options.index(menu + provider) < options.index(menu + consumer), client, provider, "must load before", consumer)
     for part in ("Group", "Resources", "Context"):
-        check(menu + f"Pages/MSUF_Menu2_AdvancedColors_{part}.lua" in options, client, f"AdvancedColors_{part} is not loaded")
+        check(menu + f"Model/MSUF_Menu2_Model_Colors_{part}.lua" in options, client, f"Model_Colors_{part} is not loaded")
     for helper in ("Handles", "Chrome"):
         check(options.index(menu + f"Preview/MSUF_Menu2_UnitPreview_View_{helper}.lua") < options.index(menu + "Preview/MSUF_Menu2_UnitPreview_View.lua"),
               client, f"UnitPreview_View_{helper} must load before the unit preview view")
