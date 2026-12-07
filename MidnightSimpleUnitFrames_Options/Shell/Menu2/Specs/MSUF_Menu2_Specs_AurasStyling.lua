@@ -178,4 +178,4 @@ Specs.Late(function()
         Register(PREFIX .. "appearance.icon-style." .. (def.token or M.AuraCatalogToken(def.field)), def, IconStyleRow)
     end
     for _, def in ipairs(SHARED) do Register(PREFIX .. def.path, def) end
-end)
+end, { rows = { "menu2.auras3_styling.auras" } })

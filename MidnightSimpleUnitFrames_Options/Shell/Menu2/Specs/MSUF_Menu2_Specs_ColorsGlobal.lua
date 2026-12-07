@@ -49,7 +49,7 @@ local function PowerBgMatch() return M.AdvancedColorsParts.ApiValue("GetPowerBar
 -- ---- Swatches -----------------------------------------------------------------------------------------------------
 
 local Swatch -- set by the first block below, used by the class power block after it
-Specs.Late(function()
+local swatches = Specs.Late(function()
     local C = M.AdvancedColorsParts
 
     -- One swatch as ColorValueAt leaves it: its declaration under the owner's domain. The gate and dependents are the page's own;
@@ -184,7 +184,7 @@ Specs.Late(function()
         function(r, g, b) C.SetAllPortraitRGB("portraitBorderColor", r, g, b) end, { exact = { historyScope = false } })
     Swatch("portrait.background_color", "Background color", "unitColors", function() return C.GeneralRGB("portraitBgColor", 0.05, 0.05, 0.05) end,
         function(r, g, b) C.SetAllPortraitRGB("portraitBgColor", r, g, b) end, { exact = { historyScope = false } })
-end)
+end, { rows = { "menu2.opt.colors" } })
 
 -- The Class Power Colors swatches (Pages/MSUF_Menu2_AdvancedColors_Resources.lua): the page's own readers and writers. Writing a
 -- slot or the full swatch turns its mode or switch on, so the editor repaints the rows.
@@ -216,7 +216,7 @@ Specs.Late(function()
         function(r, g, b) RE.WriteMarkColor(Bars, CPC.ApplyResourceExtrasColors, r, g, b) end,
         { scope = "resourceMarks", labeled = true, enabled = function() return RE.MarkRule(Bars) ~= nil end,
             meta = function() return RE.MarkColorMeta("color") end })
-end)
+end, { rows = { "menu2.opt.colors", "menu2.colors.advanced" }, after = swatches })
 
 -- The swatches the page builds from SchemaRows: the page's own declaration of each row.
 Specs.Late(function()
@@ -244,7 +244,7 @@ Specs.Late(function()
             end)
         end
     end
-end)
+end, { rows = { "menu2.opt.colors" } })
 
 -- ---- Switches, sliders, segments, dropdowns and the selector -----------------------------------------------------
 
@@ -365,7 +365,7 @@ Specs.Late(function()
             after = function() C.ApplySharedFontTextColors("MSUF2_POWER_TEXT_COLOR") end } })
 
     Add("bar_gradient.scope.selector", Specs.ScopeSelectorTool)
-end)
+end, { rows = { "menu2.opt.colors" } })
 
 -- ---- Reset buttons -----------------------------------------------------------------------------------------------
 
@@ -398,7 +398,7 @@ Specs.Late(function()
     Reset("class_power.editor.reset_background", "Reset bg", CP_COLORS, function() CPC.ResetClassPowerRGB(CPC.ClassPowerToken(), true) end)
     Reset("class_power.resource_slots.reset", "Reset slots", CP_COLORS, function() CPC.ResetClassPowerSlots() end, CPHasSlots)
     Reset("class_power.full_resource.reset", "Reset full", CP_COLORS, function() CPC.ResetClassPowerFull() end, CPHasSlots)
-end)
+end, { rows = { "menu2.opt.colors" } })
 
 -- ---- Group frame colors (Party, Raid and Mythic Raid) ------------------------------------------------------------
 
@@ -433,7 +433,7 @@ Specs.Late(function()
             end)
         end
     end
-end)
+end, { rows = { "menu2.opt.colors" } })
 
 -- ---- Fonts page: the scope selector and its reset ---------------------------------------------------------------
 
@@ -451,4 +451,4 @@ Specs.Late(function()
             action = function() P.ResetFontOverrides(env.ctx, P.FontScopeValues()) end }
     end)
     Specs.AddRow("menu2.opt.fonts.global.scope.selector", Specs.ScopeSelectorTool)
-end)
+end, { rows = { "menu2.opt.fonts" } })

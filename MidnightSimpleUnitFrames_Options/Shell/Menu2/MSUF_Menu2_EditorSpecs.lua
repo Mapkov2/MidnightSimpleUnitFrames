@@ -14,15 +14,6 @@ local function PageUnit(setting) return setting.page and setting.page:match("^uf
 -- Frames page has no frame switch to wait for.
 local function SharedPage(setting) return not setting.page:find("^[ug]f_") or setting.page == "gf_priority" end
 
--- Specs are addressed by the control id below the unit page prefix: a unit page's key drops "menu2.uf_<unit>.", a row of any
--- other page (shared or group) keeps its whole control id. Several settings share one control (status switches, aura lanes,
--- texture layers); their spec key adds the preparation value after "\031". A lookup tries that key first and then the bare
--- control id.
-local function Find(list, setting)
-    local key = setting.control:gsub("^menu2%.uf_%a+%.", "")
-    local value = setting.prepareValue
-    return value and value ~= "" and list[key .. "\031" .. value] or list[key]
-end
 function Specs.AddRow(key, resolve) Specs.rows[key] = resolve end
 -- A group row reads and writes the group its scope names ("gf_party"): the page code finds it through M.editorGroupScope.
 -- "gf_priority" is no group and clears it.
@@ -38,23 +29,66 @@ function Specs.Resolve(resolve, env)
     if not decl.invoke and setting.page:find("^gf_") then decl.invoke = Specs.GroupInvoker(env.unit) end
     return decl
 end
--- A spec that reads a table a later-loaded module owns registers itself on first lookup.
-local late = {}
-function Specs.Late(register) late[#late + 1] = register end
-local function Settle()
-    if not late then return end
-    local run = late
-    late = nil
-    for _, register in ipairs(run) do register() end
+-- A spec that reads a table a later-loaded module owns registers itself when a lookup first asks for its family: the first two
+-- or three segments of the key ("unit.castbar", "menu2.opt.bars"). The block names the families it adds rows to and those it
+-- adds or changes presence specs of: Specs.Late(register, { rows = { "menu2.opt.bars" }, presence = { ... } }). Each
+-- block runs once, whichever of its families asks first; a family nothing asks for never runs.
+-- A block that uses what an earlier block of its file set up names that block: families.after = <the handle Specs.Late returned>.
+local late = { rows = {}, presence = {} }
+-- How many families of each kind still wait under a two-segment key prefix: a lookup whose prefix has none (once the page's
+-- families ran, nearly all of them) costs one match.
+local waiting = { rows = {}, presence = {} }
+local function Prefix(family) return family:match("^[^.]+%.[^.]+") end
+function Specs.Late(register, families)
+    local block = { register = register, families = families }
+    for kind, byFamily in pairs(late) do
+        for _, family in ipairs(families[kind] or {}) do
+            if not byFamily[family] then
+                byFamily[family] = {}
+                local prefix = Prefix(family)
+                waiting[kind][prefix] = (waiting[kind][prefix] or 0) + 1
+            end
+            table.insert(byFamily[family], block)
+        end
+    end
+    return block
+end
+local function RunBlock(block)
+    local register = block.register
+    if not register then return end
+    block.register = nil
+    if block.families.after then RunBlock(block.families.after) end
+    register()
+end
+local function RunFamily(kind, family)
+    local byFamily = late[kind]
+    local blocks = byFamily[family]
+    if not blocks then return end
+    byFamily[family] = nil
+    local prefix = Prefix(family)
+    local count = waiting[kind][prefix] - 1
+    waiting[kind][prefix] = count > 0 and count or nil
+    for _, block in ipairs(blocks) do RunBlock(block) end
+end
+-- Specs are addressed by the control id below the unit page prefix: a unit page's key drops "menu2.uf_<unit>.", a row of any
+-- other page (shared or group) keeps its whole control id. Several settings share one control (status switches, aura lanes,
+-- texture layers); their spec key adds the preparation value after "\031". A lookup tries that key first and then the bare
+-- control id.
+local function Find(list, setting, kind)
+    local key = setting.control:gsub("^menu2%.uf_%a+%.", "")
+    local prefix = key:match("^[^.]+%.[^.]+")
+    if waiting[kind][prefix] then
+        RunFamily(kind, prefix)
+        RunFamily(kind, key:match("^[^.]+%.[^.]+%.[^.]+"))
+    end
+    local value = setting.prepareValue
+    return value and value ~= "" and list[key .. "\031" .. value] or list[key]
 end
 function Specs.AddPresence(key, spec) Specs.presence[key] = spec end
 -- A part's colors palette (the ::: button of a part header), keyed by the part: resolve(env) returns the
 -- context-color options the 7.0 page hands to W.AttachContextColor*, so the header opens without building that page.
 function Specs.AddPalette(key, resolve) Specs.palettes[key] = resolve end
-function Specs.Palette(part)
-    Settle()
-    return Specs.palettes[part.key]
-end
+function Specs.Palette(part) return Specs.palettes[part.key] end
 
 -- A row whose reads and writes run inside a scope the page sets while it builds (an aura view, a bars scope, a
 -- text slot) names that scope as decl.invoke(fn, ...); everything the editor asks of the row goes through it.
@@ -119,12 +153,10 @@ function Specs.ScopeOf(ui, setting)
     return adapter.SpecScope and adapter.SpecScope(ui, setting) or ui.scope
 end
 function Specs.Row(setting, scope)
-    Settle()
-    if Own(setting, scope) then return Find(Specs.rows, setting) end
+    if Own(setting, scope) then return Find(Specs.rows, setting, "rows") end
 end
 function Specs.PresenceFor(setting, scope)
-    Settle()
-    if Own(setting, scope) then return Find(Specs.presence, setting) end
+    if Own(setting, scope) then return Find(Specs.presence, setting, "presence") end
 end
 
 -- write() is a click on the page switch: one undo step labelled and sourced like the page control's.

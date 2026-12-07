@@ -48,7 +48,7 @@ Specs.Late(function()
                 write = { source = GB.Bars, numberDefault = 3, round = true, clamp = true, skipEqual = true,
                     after = rounding.Queue } --[[schema setter: GlobalBars.11]] } }
     end)
-end)
+end, { rows = { "menu2.opt.bars" } })
 
 -- ---- Slanted Bars ----------------------------------------------------------------------------------------------------
 
@@ -104,7 +104,7 @@ Specs.Late(function()
             end,
             action = function() GB.ApplySlantedPreset(env.ctx) end }
     end)
-end)
+end, { rows = { "menu2.opt.bars" } })
 
 -- ---- Textures --------------------------------------------------------------------------------------------------------
 
@@ -166,7 +166,7 @@ Specs.Late(function()
                     skipEqual = true, reason = applyReason, tip = tip } }
         end)
     end
-end)
+end, { rows = { "menu2.opt.bars" } })
 
 -- ---- Realtime power text and the scope bar ---------------------------------------------------------------------------
 
@@ -198,4 +198,4 @@ Specs.Late(function()
             end,
             action = function() GB.ResetScopeOverrides(env.ctx) end }
     end)
-end)
+end, { rows = { "menu2.opt.bars" } })

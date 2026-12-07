@@ -41,6 +41,11 @@
 -- Re-pinned (2026-12-06) after both changes above were merged, max of three 32-bit runs plus 2%, for partCold, partSwitch
 -- and handleClick of every scope. Unit part switches cost ~2.3k more than the lowering alone: the region mark the
 -- handle selection change added; still below the pins before both changes (focus 18.9k).
+-- Lowered (2026-12-06), 32-bit measure plus 2%, for coldOpen of every unit and group scope but all frames: the late spec
+-- blocks register when a lookup needs a row of their family (was: all of them at the first lookup), and the parts list
+-- decodes and arranges its settings with fewer table and string operations.
+-- Re-pinned (2026-12-06) on the merged tree, max of three 32-bit runs plus 2%, for coldOpen of every scope, all frames
+-- included (its pin was stale: 1813.8k against 676.7k measured).
 -- Plain Lua 5.1. Pass "report" to print every measurement next to its budget.
 
 local root = assert(arg and arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
@@ -65,7 +70,7 @@ local ROWS = { "coldOpen", "fresh.reopen", "fresh.partCold", "fresh.partSwitch",
 local BUDGETS = {
     Mainline = {
         ["all frames"] = {
-            ["coldOpen"] = { 1813.8, 7657.1 },
+            ["coldOpen"] = { 690.0, 2863.9 },
             ["fresh.reopen"] = { 146.9, 145.3 },
             ["fresh.partCold"] = { 83.1, 355.7 },
             ["fresh.partSwitch"] = { 4.6, 3.6 },
@@ -79,7 +84,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 15.0, 9.6 },
         },
         ["player"] = {
-            ["coldOpen"] = { 2203.6, 9302.9 },
+            ["coldOpen"] = { 1919.7, 8687.0 },
             ["fresh.reopen"] = { 41.9, 40.4 },
             ["fresh.partCold"] = { 104.7, 488.9 },
             ["fresh.partSwitch"] = { 14.9, 10.8 },
@@ -95,7 +100,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 1.9, 2.3 },
         },
         ["target"] = {
-            ["coldOpen"] = { 2026.9, 8662.0 },
+            ["coldOpen"] = { 1738.3, 7839.4 },
             ["fresh.reopen"] = { 41.9, 39.8 },
             ["fresh.partCold"] = { 52.5, 173.3 },
             ["fresh.partSwitch"] = { 12.1, 4.0 },
@@ -111,7 +116,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 1.9, 2.3 },
         },
         ["focus"] = {
-            ["coldOpen"] = { 1918.1, 8418.1 },
+            ["coldOpen"] = { 1654.1, 7616.8 },
             ["fresh.reopen"] = { 41.8, 36.9 },
             ["fresh.partCold"] = { 51.9, 173.9 },
             ["fresh.partSwitch"] = { 11.7, 4.0 },
@@ -127,7 +132,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 1.9, 2.3 },
         },
         ["boss"] = {
-            ["coldOpen"] = { 2266.8, 8779.5 },
+            ["coldOpen"] = { 1965.5, 7928.5 },
             ["fresh.reopen"] = { 70.3, 43.4 },
             ["fresh.partCold"] = { 60.4, 299.7 },
             ["fresh.partSwitch"] = { 16.9, 13.8 },
@@ -143,7 +148,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 1.9, 2.3 },
         },
         ["party"] = {
-            ["coldOpen"] = { 1471.7, 6519.2 },
+            ["coldOpen"] = { 1371.0, 6031.8 },
             ["fresh.reopen"] = { 175.4, 135.3 },
             ["fresh.partCold"] = { 88.6, 372.2 },
             ["fresh.partSwitch"] = { 14.1, 2.7 },
@@ -159,7 +164,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 1.3, 1.0 },
         },
         ["raid"] = {
-            ["coldOpen"] = { 1431.5, 6403.1 },
+            ["coldOpen"] = { 1330.0, 5898.6 },
             ["fresh.reopen"] = { 176.2, 129.4 },
             ["fresh.partCold"] = { 110.5, 474.0 },
             ["fresh.partSwitch"] = { 14.4, 2.7 },
@@ -177,7 +182,7 @@ local BUDGETS = {
     },
     Forever = {
         ["all frames"] = {
-            ["coldOpen"] = { 1810.0, 7552.9 },
+            ["coldOpen"] = { 685.3, 2810.3 },
             ["fresh.reopen"] = { 149.8, 145.6 },
             ["fresh.partCold"] = { 83.4, 356.1 },
             ["fresh.partSwitch"] = { 4.6, 3.6 },
@@ -191,7 +196,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 15.0, 9.7 },
         },
         ["player"] = {
-            ["coldOpen"] = { 2178.5, 9267.7 },
+            ["coldOpen"] = { 1903.1, 8665.9 },
             ["fresh.reopen"] = { 41.3, 37.9 },
             ["fresh.partCold"] = { 106.1, 494.2 },
             ["fresh.partSwitch"] = { 15.1, 10.8 },
@@ -207,7 +212,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 1.9, 2.3 },
         },
         ["target"] = {
-            ["coldOpen"] = { 2065.1, 8762.3 },
+            ["coldOpen"] = { 1776.1, 7954.0 },
             ["fresh.reopen"] = { 41.3, 37.3 },
             ["fresh.partCold"] = { 52.9, 179.9 },
             ["fresh.partSwitch"] = { 12.2, 4.0 },
@@ -223,7 +228,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 1.9, 2.3 },
         },
         ["focus"] = {
-            ["coldOpen"] = { 1955.6, 8506.2 },
+            ["coldOpen"] = { 1691.4, 7727.0 },
             ["fresh.reopen"] = { 41.3, 37.3 },
             ["fresh.partCold"] = { 52.3, 172.1 },
             ["fresh.partSwitch"] = { 11.8, 4.0 },
@@ -239,7 +244,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 1.9, 2.3 },
         },
         ["boss"] = {
-            ["coldOpen"] = { 2303.0, 8868.3 },
+            ["coldOpen"] = { 2001.9, 8031.2 },
             ["fresh.reopen"] = { 69.7, 40.5 },
             ["fresh.partCold"] = { 60.7, 299.3 },
             ["fresh.partSwitch"] = { 17.1, 13.8 },
@@ -255,7 +260,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 1.9, 2.3 },
         },
         ["party"] = {
-            ["coldOpen"] = { 1530.9, 6751.2 },
+            ["coldOpen"] = { 1431.4, 6291.0 },
             ["fresh.reopen"] = { 174.4, 131.5 },
             ["fresh.partCold"] = { 89.3, 372.2 },
             ["fresh.partSwitch"] = { 14.6, 2.7 },
@@ -271,7 +276,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 1.3, 1.0 },
         },
         ["raid"] = {
-            ["coldOpen"] = { 1490.5, 6635.1 },
+            ["coldOpen"] = { 1390.2, 6158.0 },
             ["fresh.reopen"] = { 174.9, 126.1 },
             ["fresh.partCold"] = { 111.1, 474.5 },
             ["fresh.partSwitch"] = { 14.5, 2.7 },

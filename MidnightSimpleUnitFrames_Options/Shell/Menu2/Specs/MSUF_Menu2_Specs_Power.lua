@@ -1153,4 +1153,4 @@ Specs.Late(function()
         function(value) Extras.Select(value) end)
     PickerRow("state", "Example state", Extras.StateValues, Extras.StateValue,
         function(value) Extras.Select(Extras.Selection(), value) end, function() return Extras.Selection() ~= "marks" end)
-end)
+end, { rows = { "menu2.classpower.advanced", "menu2.classpower.class-power-preview" } })

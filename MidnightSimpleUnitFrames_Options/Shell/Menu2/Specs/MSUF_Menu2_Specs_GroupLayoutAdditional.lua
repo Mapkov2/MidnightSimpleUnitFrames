@@ -217,4 +217,4 @@ Specs.Late(function()
             end
         end
     end
-end)
+end, { rows = { "menu2.gf_layout.group" } })

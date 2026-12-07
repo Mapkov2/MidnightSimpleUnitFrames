@@ -31,7 +31,7 @@ Specs.Late(function()
         "Show this frame only when its unit is below full health. At full health it is transparent, even in combat or with a target. Replaces the "
             .. "Out of combat, No target, and Out of combat and no target rules; other hide conditions still apply. Edit Mode keeps the frame visible "
             .. "for editing. The transparent frame can still receive mouse clicks.", Specs.TipOpts.right))
-end)
+end, { rows = { "unit.load_condition" } })
 
 local function RangeRow(ctx, unit, path, key, kind, args, domain, reason)
     local UP = M.UnitPage

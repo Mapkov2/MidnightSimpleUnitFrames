@@ -87,4 +87,4 @@ Specs.Late(function()
     for slot = 1, 5 do
         for _, action in ipairs({ "up", "down", "remove" }) do AddPin(("row.%d.%s"):format(slot, action)) end
     end
-end)
+end, { rows = { "menu2.gf_priority.group" } })

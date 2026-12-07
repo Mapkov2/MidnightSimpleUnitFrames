@@ -672,4 +672,4 @@ Specs.Late(function()
         local path = "sorting.role_priority.row." .. def.key:lower()
         Specs.AddRow(ID .. path, function(env) return Priority(env, RolePriority, def.key, path) end)
     end
-end)
+end, { rows = { "menu2.gf_layout.group" } })

@@ -485,7 +485,7 @@ Specs.Late(function()
             spec.enabled = function(unit) return M.UnitPage.FrameEnabled(unit) and MsufOn(unit) end
         end
     end
-end)
+end, { presence = { "unit.castbar" } })
 
 -- The Portrait section's cast-icon toggle, shown next to the castbar icon rows: the same per-unit key, gated by the portrait.
 -- A second surface carries no setting key of its own (the Portrait control owns that Search target), so the generators

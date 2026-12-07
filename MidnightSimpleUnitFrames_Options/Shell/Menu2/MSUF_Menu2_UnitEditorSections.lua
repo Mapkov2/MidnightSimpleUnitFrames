@@ -21,10 +21,13 @@ local ranks = { Anchor = 1, Visibility = 2, Opacity = 3, Health = 1, Power = 1, 
 Sections.Order = { "Frame", "Bars", "Auras", "Text", "Portrait", "Power", "Class resources", "Castbar", "Status icons", "Texture layer" }
 local function Destination(source, s)
     local id = s.control
-    if id:find(".unit.range_fade.",1,true) then return "Visibility" end
-    if id:find(".unit.inline_text.",1,true) then return "Text settings" end
-    if id:find(".unit.pet_frames.hots",1,true) then return "Buffs" end
-    if id:match("%.unit%.portrait%.portraitcastspellicon$") then return "Portrait" end
+    -- The first four rules name a ".unit." segment: a shared page's row (most of them) skips all four.
+    if id:find(".unit.", 1, true) then
+        if id:find(".unit.range_fade.",1,true) then return "Visibility" end
+        if id:find(".unit.inline_text.",1,true) then return "Text settings" end
+        if id:find(".unit.pet_frames.hots",1,true) then return "Buffs" end
+        if id:match("%.unit%.portrait%.portraitcastspellicon$") then return "Portrait" end
+    end
     if id:match("%.basics%.force_blizzard_frame$") then return "Visibility" end
     if id == "menu2.opt.bars.global.scope.override.enabled" or id:match("%.basics%.fill_direction$") then return "Health" end
     if id:find(".preview.selection.dispel_symbol_offset_", 1, true) then return "Dispel Symbol" end
@@ -36,8 +39,11 @@ local function Destination(source, s)
         return slot and slot ~= "1" and "Texture " .. slot or "Texture layer"
     end
     if sectionParts[s.section] then return sectionParts[s.section] end
-    local text = id:match("%.unit%.text%.(%a+)%.") or id:match("%.unit%.text%.advanced%.(%a+)textlayer$")
-    if text == "advanced" then text = id:match("%.advanced%.(%a+)textlayer$") end
+    local text
+    if id:find(".unit.text.", 1, true) then
+        text = id:match("%.unit%.text%.(%a+)%.") or id:match("%.unit%.text%.advanced%.(%a+)textlayer$")
+        if text == "advanced" then text = id:match("%.advanced%.(%a+)textlayer$") end
+    end
     if textParts[text] then return textParts[text] end
     if source == "Dispel" then return "Borders and highlights" end
     if s.section == "bars_absorb" then return "Absorb and heal prediction" end
@@ -101,6 +107,20 @@ end
 local auraTitles = { layout = "Layout", setup = "Setup", appearance = "Appearance", style = "Style", bars = "Bars",
     filters = "Filters", ordering = "Ordering", blacklist = "Blacklist", whitelist = "Whitelist" }
 local groupTitles = { look = "Appearance", shown = "Visibility", size = "Size", text = "Text", colors = "Colors", layer = "Layer" }
+-- The group a section name alone decides is read once per name (the rules look only at the name).
+local sectionNames, sectionDetails = {}, {}
+local function SectionName(section)
+    local name = section:find("visibility",1,true) and "Visibility" or section:find("textures",1,true) and "Textures"
+        or section:find("behavior",1,true) and "Behavior" or false
+    sectionNames[section] = name
+    return name
+end
+local function SectionDetail(section)
+    local name = section:find("cooldown",1,true) and "Cooldown" or section:find("_stack",1,true) and "Stack count"
+        or section:find("duration_bar",1,true) and "Duration bar" or false
+    sectionDetails[section] = name
+    return name
+end
 local function DetailGroup(part, s)
     if s.layer then return "Layer" end
     if s.color then return "Colors" end
@@ -130,16 +150,16 @@ local function DetailGroup(part, s)
         if field:find("Group",1,true) or field:find("Solo",1,true) or field:find("Instance",1,true) then return "Group" end
         return "Hide frame when"
     end
-    if section:find("visibility",1,true) then return "Visibility" end
-    if section:find("textures",1,true) then return "Textures" end
-    if section:find("behavior",1,true) then return "Behavior" end
+    local named = sectionNames[section]
+    if named == nil then named = SectionName(section) end
+    if named then return named end
     if s.prepareKind == "unitAuraWorkspace" then
         local tool = (s.prepareValue or ""):match("_(%w+)$")
         if auraTitles[tool] then return auraTitles[tool] end
     end
-    if section:find("cooldown",1,true) then return "Cooldown" end
-    if section:find("_stack",1,true) then return "Stack count" end
-    if section:find("duration_bar",1,true) then return "Duration bar" end
+    local detail = sectionDetails[section]
+    if detail == nil then detail = SectionDetail(section) end
+    if detail then return detail end
     if part.key == "Portrait" then
         local field = s.savedKey
         if field:find("Dragon") or field:find("Blizzard") then return "Artwork" end
@@ -483,12 +503,15 @@ function Sections.Arrange(parts, scope)
         return part
     end
     for _, source in ipairs(parts) do
+        local switchSet
+        if source.switches then
+            switchSet = {}
+            for _, switch in ipairs(source.switches) do switchSet[switch] = true end
+        end
         for _, s in ipairs(source.settings) do
-            local part = Section(Destination(source.key, s))
-            local isSwitch = source.presence == s
-            if not isSwitch then
-                for _, switch in ipairs(source.switches or {}) do if switch == s then isSwitch = true break end end
-            end
+            local destination = Destination(source.key, s)
+            local part = byKey[destination] or Section(destination)
+            local isSwitch = source.presence == s or switchSet ~= nil and switchSet[s] == true
             if isSwitch and source.key ~= "Player power bar" then
                 if source.presence == s or part.status or part.textureSlot or s.control:match("%.unit%.text%.%a+%.show$")
                     or s.control:match("%.unit%.dispel%.%a+%.enabled$") then part.presence = s
