@@ -5,8 +5,8 @@ local FILE = "Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua"
 
 -- Spec family: Power bar, class resource, alt mana bar, resource marks, extra health bar, player power text outline.
 -- Part 1 lists the unit's Power bar rows (Pages/MSUF_Menu2_UnitVisual_Power.lua) and the power gradient rows of the shared
--- Bars page; part 2 the Class Resources page rows (Pages/MSUF_Menu2_AdvancedClassPower*.lua) and the resource extras
--- (Pages/MSUF_Menu2_ResourceExtras.lua). Each row is the Schema row its page binds, minus the card position;
+-- Bars page; part 2 the Class Resources page rows (Model/MSUF_Menu2_Model_ClassPower.lua, MSUF_Menu2_AdvancedClassPower_Layout.lua) and the resource extras
+-- (Model/MSUF_Menu2_Model_ResourceExtras.lua). Each row is the Schema row its page binds, minus the card position;
 -- tools/tests/menu_editor_spec_equiv.lua holds every row to the page's control, its gate and its disabled reason.
 local POWER_OPTS = { power = true, preview = true }
 local DETACHED_OPTS = { power = true, detachedPowerBar = true, preview = true }
@@ -940,9 +940,9 @@ local function RegisterAltMana(K)
         { apply = A.ApplyClassPower, gate = "altHide", needs = "altText", value = { "Format", "Percent" } })
 end
 
--- Resource extras (Pages/MSUF_Menu2_ResourceExtras.lua). The page binds its rows with its own ROW_OPTIONS.bind (workspace
--- classpower, scope bars, domain resourceExtras); a section's switch is the group's master key. The page's preview focus
--- and header refresh only move the hidden page's own header, so the rows keep the save and the apply.
+-- Resource extras (Model/MSUF_Menu2_Model_ResourceExtras.lua). The rows are editor-only: the Colors page
+-- (Public/MSUF_Menu2_Colors_ResourceExtras.lua) binds only its mark-select dropdown with its own ROW_OPTIONS.bind
+-- (workspace classpower, scope bars, domain resourceExtras). A section's switch is the group's master key.
 local EXTRAS_REASON = "Resolves a resource mark and updates its dependent mode or threshold fields."
 local function ExtrasDeclaration(row, kind)
     local spec = { id = row.meta.controlId, kind = kind, key = row[2], labelKey = row[4][1], meta = row.meta,
@@ -1112,7 +1112,7 @@ local function PreviewSwitch(key, label, get, set)
     end)
 end
 
--- The Class resource part's preview picker (Pages/MSUF_Menu2_ResourceExtrasPreview.lua): which example the frame preview draws.
+-- The Class resource part's preview picker (Preview/MSUF_Menu2_ResourceExtrasPreview.lua): which example the frame preview draws.
 -- Menu state only; the preview derives the rest from the open part when it paints.
 local function PickerRow(name, label, values, get, set, enabled)
     local Extras = M.ResourceExtrasPreview

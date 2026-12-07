@@ -681,7 +681,7 @@ return {
             gp.QueueGF(gp.CurrentScope(), "rebuild")
         end]====] } },
     ["H4.GroupLayoutAdditional.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupLayoutAdditional.lua", source = [====[set = function(v) GP.Set(GP.CurrentScope(), key, max(0, min(100, floor((tonumber(v) or 0) + 0.5))) / 100, "rebuild") end]====] },
-    ["H4.ResourceExtras.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ResourceExtras.lua", source = [====[row.set=function(value)
+    ["H4.ResourceExtras.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ResourceExtras.lua", source = [====[row.set=function(value)
             Bars()[group.master]=value and true or false
             FocusExample(page,group)
             Apply()
@@ -925,7 +925,7 @@ return {
             source = [====[set = function(value)
             if slot.hidePercentKey then gp.Set(gp.CurrentScope(), slot.hidePercentKey, value and true or false, "visual") end
         end]====] } },
-    ["H4.ResourceExtras.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ResourceExtras.lua", source = [====[row.set=function(value) Write(key,value) end]====],
+    ["H4.ResourceExtras.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ResourceExtras.lua", source = [====[row.set=function(value) Write(key,value) end]====],
         spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
             source = [====[set = function(value) WriteMark(key, value) end]====] } },
     ["H4.Group.RoleOrder"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Order.lua",

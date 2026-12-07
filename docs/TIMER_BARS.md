@@ -54,7 +54,7 @@ can keep its custom bar during the numbers instead.
   with the timer's choices and reads every other key from the profile, so the
   castbar renderer itself is unchanged and the Player castbar's keys are never
   written. The time format is painted by the timer (`Bars.Paint`).
-- `Pages/MSUF_Menu2_TimerBars.lua` adds controls and the independent preview
+- `Preview/MSUF_Menu2_TimerBarPreview.lua` adds controls and the independent preview
   chooser to the existing Castbar page.
 - Idle cost: only the events of enabled timers are registered (mirror events
   for Breath, Fatigue and Feign Death; `START_TIMER` and `STOP_TIMER_OF_TYPE`

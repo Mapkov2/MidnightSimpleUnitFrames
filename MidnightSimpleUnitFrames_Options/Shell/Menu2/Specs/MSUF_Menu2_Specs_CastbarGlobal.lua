@@ -3,7 +3,7 @@ local M = MSUF.MSUF2
 local Specs, W = M.EditorSpecs, M.Widgets
 
 -- The All frames castbar rows of the 7.0 Castbars page (Pages/MSUF_Menu2_GlobalCastbars.lua) and its timer bars
--- (Pages/MSUF_Menu2_TimerBars.lua). A row is the Schema row that page binds, minus its card position: the same control id,
+-- (Preview/MSUF_Menu2_TimerBarPreview.lua). A row is the Schema row that page binds, minus its card position: the same control id,
 -- saved key, default, write contract, apply reason and tip. The page runs a gate from a refresh after its section builds;
 -- here a row names its gate (BuildGates) and the switch that opens it re-reads the selection (dependents). The four unit
 -- switches of Interrupt Ready and the target fill direction are rows here too: a unit's Castbar part borrows them.
@@ -360,7 +360,7 @@ local function RefreshTimerPreview()
     if preview and preview.layoutUnit == "timers" then preview:Refresh() end
 end
 
--- A timer's Schema row as the page binds it (Pages/MSUF_Menu2_TimerBars.lua, Row). The page's write also refreshes its hidden
+-- A timer's Schema row as the page binds it (Preview/MSUF_Menu2_TimerBarPreview.lua, Row). The page's write also refreshes its hidden
 -- page, which the editor does through `dependents`; the timer preview is the part that stays.
 local function TimerRow(Bars, id, key, kind, args)
     local path = "timers." .. id .. "." .. key

@@ -11,7 +11,7 @@ local partial = { MSUF2 = {}, Require = function() return function() end end }
 assert(loadfile(base .. "Model/MSUF_Menu2_Model_Auras.lua"))("Options", partial)
 assert(partial.MSUF2.AurasParts == nil, "unavailable aura providers published a partial dependency handoff")
 local groups = {
-    { "Pages/MSUF_Menu2_AdvancedClassPower", "Layout" },
+    { "Model/MSUF_Menu2_Model_ClassPower", "Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup", "Pages/MSUF_Menu2_AdvancedClassPower_Layout" },
     { "Model/MSUF_Menu2_Model_Group", "Tools/MSUF_Menu2_Tools_Group", "Portrait", "Order" },
     { "Pages/MSUF_Menu2_Auras_CustomWorkspace", "Lists", "Style", "Setup" },
     { "Model/MSUF_Menu2_Model_Auras", "Tools/MSUF_Menu2_Tools_Auras", "Pages/MSUF_Menu2_Auras_Blacklist", "Pages/MSUF_Menu2_Auras_Workspace" },

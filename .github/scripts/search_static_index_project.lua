@@ -364,7 +364,7 @@ local function InstallClientFacts(target)
         Fail(target .. ": the client model placed this build as " .. tostring(client.Flavor)
             .. (client.IsForever and " (WoW Forever)" or ""))
     end
-    -- The regeneration pause and return pulse (MSUF_Menu2_ResourceExtras.lua) follow
+    -- The regeneration pause and return pulse (MSUF_Menu2_Model_ResourceExtras.lua) follow
     -- MSUF.CPBuilders.ManaRegenTimersSupported, which this flavor's class power file
     -- defines (definitions only at load) and which needs C_DurationUtil.CreateDuration.
     -- Every client has that API (Blizzard_APIDocumentationGenerated/

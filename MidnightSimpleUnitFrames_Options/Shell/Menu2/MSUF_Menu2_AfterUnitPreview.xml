@@ -20,8 +20,8 @@
     <Script file="Tools\MSUF_Menu2_Tools_Bars.lua"/>
     <Script file="Pages\MSUF_Menu2_GlobalBars_Highlights.lua"/>
     <Script file="Pages\MSUF_Menu2_GlobalCastbars_Preview.lua"/>
-    <Script file="Pages\MSUF_Menu2_TimerBars.lua"/>
-    <Script file="Pages\MSUF_Menu2_TimerBarPlacement.lua"/>
+    <Script file="Preview\MSUF_Menu2_TimerBarPreview.lua"/>
+    <Script file="Preview\MSUF_Menu2_TimerBarPlacement.lua"/>
     <Script file="Pages\MSUF_Menu2_GlobalCastbars.lua"/>
     <Script file="Pages\MSUF_Menu2_GlobalMisc.lua"/>
 </Ui>

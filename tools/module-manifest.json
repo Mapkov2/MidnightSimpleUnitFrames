@@ -14697,7 +14697,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ClassPower.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -14712,6 +14712,17 @@
           "line": "    <Script file=\"{file}\"/>\n"
         }
       ]
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ClassPower.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua",
@@ -15054,7 +15065,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ClassPowerWorkspace.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ClassPowerWorkspace.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15069,6 +15080,17 @@
           "line": "    <Script file=\"{file}\"/>\n"
         }
       ]
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_ClassPowerWorkspace.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ClassPowerWorkspace.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ColorPainter.lua",
@@ -15690,7 +15712,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ResourceExtras.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ResourceExtras.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15707,7 +15729,18 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ResourceExtrasPreview.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_ResourceExtras.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ResourceExtras.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_ResourceExtrasPreview.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -16816,7 +16849,7 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group_Portrait.lua",
@@ -17308,7 +17341,7 @@
       "after": "MidnightSimpleUnitFrames/Castbars/MSUF_TimerBars.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_TimerBars.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_TimerBarPreview.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17319,7 +17352,7 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalCastbars_Preview.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_TimerBarPlacement.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_TimerBarPlacement.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17327,7 +17360,7 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_TimerBars.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_TimerBarPreview.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames/Runtime/MSUF_NameplateSettings.lua",

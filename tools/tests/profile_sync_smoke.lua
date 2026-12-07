@@ -47,12 +47,13 @@ end
 -- b. The page files: their bars setting keys ("bars.x") and their direct bars writes.
 local function Scan(set,files,dir)
     for _,name in ipairs(files) do
-        local text=Plain(OPTIONS..(dir or "Pages/")..name)
+        local text=Plain(OPTIONS..(name:find("/",1,true) and "" or dir or "Pages/")..name)
         for key in text:gmatch('"bars%.([%a_][%w_]*)') do Add(set,key,name) end
         for key in text:gmatch("%f[%w_]bars%.([%a_][%w_]*)%s*[=,][^=]") do Add(set,key,name) end
     end
 end
-Scan(classResources,{"MSUF_Menu2_AdvancedClassPower.lua","MSUF_Menu2_ResourceExtras.lua",
+Scan(classResources,{"Model/MSUF_Menu2_Model_ClassPower.lua","Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup.lua",
+    "Model/MSUF_Menu2_Model_ResourceExtras.lua",
     "MSUF_Menu2_AdvancedColors_Resources.lua"})
 local unitPages={"MSUF_Menu2_Global.lua"}
 do

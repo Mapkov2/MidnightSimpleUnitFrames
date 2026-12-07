@@ -145,17 +145,6 @@ local function GroupSpecs(group)
     for _,key in ipairs(group.keys) do if byKey[key] and key~=group.master then specs[#specs+1]=byKey[key] end end
     return specs,byKey[group.master]
 end
--- Resource controls retain the workspace binder's current selection and refresh policy.
-local ROW_OPTIONS = { bind = function(ctx, widget, row, kind)
-    local spec = { id=row.meta.controlId, kind=kind, key=row[2], labelKey=row[4][1], meta=row.meta,
-        settingPath=row.meta.settingKey, scope=row.scope or "bars", applyDomain=row.domain or "resourceExtras",
-        setting=row.setting, source=row.source, apply=row.apply, get=row.get, set = row.set, write = row.write,
-            customSetReason = row.customSetReason or "Resolves a resource mark and updates its dependent mode or threshold fields.", workspace="classpower",
-        defaultSource=function() return row[3] end }
-    if kind=="slider" then spec.range={row[4][2],row[4][3],row[4][4]} end
-    if kind=="dropdown" then spec.values=row[4][2] end
-    Schema.Bind(ctx,widget,spec)
-end }
 local MARK_DEFAULTS=Schema.MarkDefaults
 local selectedMark=1
 local EMPTY_MARKS={}
@@ -178,12 +167,8 @@ function ResourceExtras.RemoveMark(Bars)
     table.remove(rules,selectedMark)
     selectedMark=math.max(1,math.min(selectedMark,#rules))
 end
-local function MarkValues(Bars)
-    local values={}
-    for i=1,#ResourceExtras.MarkRules(Bars) do values[i]={value=i,text=tostring(i)} end
-    if #values==0 then values[1]={value=1,text="No resource marks"} end
-    return values
-end
+-- The Colors page's Resource mark dropdown selects the rule its color picker edits.
+function ResourceExtras.SelectMark(index) selectedMark=index end
 
 -- Percent marks span 0-100; absolute marks retain the wide raw-power range.
 local function ValueMax(rule)
@@ -260,7 +245,8 @@ local function MarkRows()
     end
     return rows
 end
--- The Colors page rows below and the editor's row specs (Specs_ColorsGlobal.lua) read, write and name them through these.
+-- The Colors page rows (Public/MSUF_Menu2_Colors_ResourceExtras.lua) and the editor's row specs (Specs_ColorsGlobal.lua)
+-- read, write and name them through these.
 local function MarkColorMeta(path,kind)
     return M.ControlMeta("colors","advanced","resource_extras.marks."..path,kind or "setting",{searchSettingKeys={"bars.resourceMarks"}})
 end
@@ -280,39 +266,6 @@ local function ColorMeta(key) return M.ControlMeta("colors","advanced","resource
 local function WriteColor(Bars,key,Apply,r,g,blue)
     Bars()[key]={r,g,blue}
     Apply()
-end
-local function BuildMarkColors(ctx,b,Bars,ColorValueAt,Apply)
-    local section=b:CollapsibleSection("colors_resource_marks","Resource marks and thresholds",154,false)
-    Schema.Section(section,"resourceMarks")
-    Schema.Build(ctx,section,{
-        {"dropdown","select",nil,{"Resource mark",function() return MarkValues(Bars) end,260},{24,-42,260,"LEFT"},
-            meta=MarkColorMeta("select","ephemeral"),scope="resourceMarks",domain="navigation",
-            get=function() return MarkIndex(Bars) end,
-                customSetReason = "Changes editor selection or input state rather than a fixed profile field.", set=function(value)
-                selectedMark=value
-                M.RequestRefresh(ctx,"resource-mark-color-selection")
-            end},
-    },ROW_OPTIONS)
-    local color=ColorValueAt(ctx,section,"Mark and threshold color",24,-100,
-        function() return ReadMarkColor(Bars) end,
-        function(r,g,blue) WriteMarkColor(Bars,Apply,r,g,blue) end,
-        200,44,MarkColorMeta("color"))
-    Schema.Owned(color,"resourceMarks","resourceExtras")
-    M.TrackRefresh(ctx,function() AP.SetControlEnabled(color,ResourceExtras.MarkRule(Bars)~=nil) end)
-end
-function ResourceExtras.BuildColors(ctx,b,Bars,ColorValueAt,Apply)
-    local specs=ColorSpecs()
-    local section=b:CollapsibleSection("colors_resource_extras","Additional resource colors",64+#specs*38,false)
-    Schema.Section(section,"bars")
-    for i,spec in ipairs(specs) do
-        local key=spec[1]
-        local color=ColorValueAt(ctx,section,spec[2],24,-40-(i-1)*38,
-            function() return ColorRGB(Bars,spec) end,
-            function(r,g,blue) WriteColor(Bars,key,Apply,r,g,blue) end,200,44,
-            ColorMeta(key))
-        Schema.Owned(color,"bars","resourceExtras")
-    end
-    BuildMarkColors(ctx,b,Bars,ColorValueAt,Apply)
 end
 -- The editor row specs (Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua) list the same rows without building this page.
 ResourceExtras.Meta=Meta

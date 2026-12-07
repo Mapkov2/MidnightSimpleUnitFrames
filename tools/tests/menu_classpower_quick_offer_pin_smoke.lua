@@ -1,5 +1,5 @@
 -- Pin: the first visit to Player > Class resource offers the class bar quick setup once, and never again.
--- The offer comes from MaybeOfferQuickSetup (Pages/MSUF_Menu2_AdvancedClassPower.lua), which the editor calls when the part opens
+-- The offer comes from MaybeOfferQuickSetup (Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup.lua), which the editor calls when the part opens
 -- (EditorPilot.PartOpened). Pinned: no offer on other parts, one offer per session even while unanswered, the once-only flag set by
 -- an answer (and no setting written by declining), no second offer after reselecting or reopening, no offer when the flag is
 -- already saved, and one new offer after MSUF_QuickSetup_ResetFirstRun.

@@ -203,7 +203,7 @@ Specs.Late(function()
             { state = CPState(slot), enabled = CPSlot(slot), dependents = true })
     end
 
-    -- The additional resource colors and the mark color (Pages/MSUF_Menu2_ResourceExtras.lua): the Arcane window ones list on the
+    -- The additional resource colors and the mark color (Model/MSUF_Menu2_Model_ResourceExtras.lua): the Arcane window ones list on the
     -- clients that have the window. They sit on the bars and resource marks records, under the extras apply.
     local RE, Bars = M.ResourceExtrasPage, M.AdvancedPage.Bars
     for _, def in ipairs(RE.ColorSpecs("arcane")) do
