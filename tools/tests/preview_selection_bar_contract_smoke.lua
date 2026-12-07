@@ -392,14 +392,24 @@ M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED")
 ui:SelectPart("Visibility")
 Settle()
 Check(Zoomed() and Overlay(), "a part change in combat took the part zoom back")
+-- The keyboard propagation of the box is combat-restricted: Esc in combat must not call it, and out of combat it takes the key.
+local propagated, nativePropagate = {}, editorBox.SetPropagateKeyboardInput
+editorBox.SetPropagateKeyboardInput = function(_, value) propagated[#propagated + 1] = value end
+local nativeLockdown = env.InCombatLockdown
+env.InCombatLockdown = function() return true end
 editorBox:GetScript("OnKeyDown")(editorBox, "ESCAPE")
+env.InCombatLockdown = nativeLockdown
 Check(AtFit() and not Overlay(), "Esc did not end the part zoom in combat")
+Check(#propagated == 0, "Esc in combat called SetPropagateKeyboardInput")
 ui:SelectPart("Health")
 Settle()
 Check(AtFit(), "a part change in combat zoomed the preview")
 M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED")
 Pick("Health")
 Check(Zoomed(), "Health did not zoom after the combat")
+editorBox:GetScript("OnKeyDown")(editorBox, "ESCAPE")
+Check(AtFit() and #propagated == 1 and propagated[1] == false, "Esc out of combat did not take the key")
+editorBox.SetPropagateKeyboardInput = nativePropagate
 Fit()
 
 -- Every part with an element zooms until the element is clearly readable, at any size a preview takes: its larger side fills 55 % of

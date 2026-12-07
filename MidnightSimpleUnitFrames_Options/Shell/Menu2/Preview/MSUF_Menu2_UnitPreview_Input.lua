@@ -22,7 +22,7 @@ local function PreviewArrowKeyDown(self, keyName)
     local zoomed = keyName == "ESCAPE" and (self.handles and self or self._preview or Preview.active)
     if zoomed and zoomed._msuf2PartZoom then
         M2.EditorPreview.Fit(zoomed, true)
-        if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
+        PreviewHelpers.SetKeyboardPropagate(self, false)
         return
     end
     -- Tab steps through the placed handles. Overlapping elements in dense
@@ -32,12 +32,12 @@ local function PreviewArrowKeyDown(self, keyName)
         local box = (self and self.handles and self) or Preview.active
         if M2.IsConfigCombatLocked() or PreviewHelpers.IsTextInputFocused() then
             PreviewHelpers.ReleaseKeyboardCapture(box)
-            if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(true) end
+            PreviewHelpers.SetKeyboardPropagate(self, true)
             return
         end
         if box and M2.PreviewSelectionBar
             and M2.PreviewSelectionBar.CycleHandle(box, IsShiftKeyDown and IsShiftKeyDown()) then
-            if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
+            PreviewHelpers.SetKeyboardPropagate(self, false)
             return
         end
     end

@@ -36,12 +36,17 @@ function H.ShouldSkipDuplicateNudge(owner, dx, dy, opts)
     owner[atKey] = now
     return false
 end
-local function SetKeyboardPropagate(frame, propagate)
-    if frame and frame.SetPropagateKeyboardInput then frame:SetPropagateKeyboardInput(propagate == true) end
-end
 local function InCombatLocked()
     return (InCombatLockdown and InCombatLockdown()) and true or false
 end
+local function Propagate(frame, propagate)
+    if frame and frame.SetPropagateKeyboardInput then frame:SetPropagateKeyboardInput(propagate == true) end
+end
+-- Every preview key path (arrows, Tab, Esc) sets the propagation through here: addon code may not call it in combat.
+local function SetKeyboardPropagate(frame, propagate)
+    if not InCombatLocked() then Propagate(frame, propagate) end
+end
+H.SetKeyboardPropagate = SetKeyboardPropagate
 -- Reuse the set between releases. A hooked keyboard setter can enter this path
 -- again while an outer release is still visiting its handles.
 local idleKeyboardSet
@@ -51,16 +56,17 @@ local function ReleaseHandles(handles, seen)
         local frame = handles[i]
         if frame and not seen[frame] then
             seen[frame] = true
-            SetKeyboardPropagate(frame, true)
+            Propagate(frame, true)
         end
     end
 end
 function H.ReleaseKeyboardCapture(owner)
-    if not owner then return end
+    -- One combat check for the whole release: it makes a call per handle.
+    if not owner or InCombatLocked() then return end
     local seen = idleKeyboardSet or {}
     idleKeyboardSet = nil
     seen[owner] = true
-    SetKeyboardPropagate(owner, true)
+    Propagate(owner, true)
     ReleaseHandles(owner.handles, seen)
     ReleaseHandles(owner._handleList, seen)
     wipe(seen)
@@ -74,9 +80,9 @@ function H.FocusKeyboardTarget(owner, handle, defer, opts)
     H.ReleaseKeyboardCapture(owner)
     if InCombatLocked() then return end
     if owner.EnableKeyboard then owner:EnableKeyboard(true) end
-    SetKeyboardPropagate(owner, handle and false or true)
+    Propagate(owner, handle and false or true)
     if handle and handle.EnableKeyboard then handle:EnableKeyboard(true) end
-    SetKeyboardPropagate(handle, false)
+    Propagate(handle, false)
     if handle and handle.SetFocus then
         handle:SetFocus()
     elseif owner.SetFocus then
