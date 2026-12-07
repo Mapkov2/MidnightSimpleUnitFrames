@@ -177,6 +177,27 @@ local function Behave(scope, other, kind, runs)
     assert(Running(kind), name .. ": the test did not start again")
     Mode().set(0) Settle()
     assert(not Running(kind), name .. ": the test runs on after its mode went off")
+
+    -- The row hidden first (scrolled out, or off the Basics list) leaves the test running; leaving the part, the scope or the inspector
+    -- then still ends it, though that row never hides again.
+    local sibling = ui.parts[1].key == part.key and ui.parts[2].key or ui.parts[1].key
+    for _, leave in ipairs({ "part", "scope", "inspector" }) do
+        ui:SetScope(scope) mw:RunTimers()
+        ui:SelectPart(part.key, false) mw:RunTimers()
+        Mode().set(1) Settle()
+        local box = Widget(test)
+        box._msuf2CommandAction.set(true) Settle()
+        assert(Running(kind), name .. ": the test did not start before its row hid")
+        World.FireVisibilityScripts(box) box:Hide() mw:RunTimers()
+        assert(Running(kind), name .. ": the test stopped when its row scrolled out")
+        if leave == "scope" then ui:SetScope(other)
+        elseif leave == "inspector" then World.FireVisibilityScripts(ui.inspector) ui.inspector:Hide()
+        else ui:SelectPart(sibling, false) end
+        mw:RunTimers()
+        assert(not Running(kind), name .. ": the test runs on after its row hid and the " .. leave .. " was left")
+        ui:SetScope(scope) mw:RunTimers()
+        Widget(test):Show()
+    end
     Mode().set(previous) Settle()
     return true
 end

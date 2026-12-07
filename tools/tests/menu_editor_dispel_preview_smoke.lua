@@ -273,6 +273,45 @@ for _, unit in ipairs(UNITS) do
         AssertFlags(label .. " scrolls out", kind, unit)
         Back() Click(false) Reset()
 
+        -- scrolled out, then the master switch goes off and on from the part's list switch: no refresher of the hidden row runs, the
+        -- switch itself ends the preview and it does not come back with the switch
+        Click(true) calls = {}
+        Hide() mw:RunTimers()
+        ui.mod.adapter.SetPresence(part, unit, false)
+        AssertCalls(label .. " master off while scrolled out", kind .. "(false)")
+        AssertFlags(label .. " master off while scrolled out", kind, nil)
+        ui.mod.adapter.SetPresence(part, unit, true)
+        AssertCalls(label .. " master on again while scrolled out")
+        AssertFlags(label .. " master on again while scrolled out", kind, nil)
+        Back() Reset()
+
+        -- scrolled out first, then the part, the scope or the inspector is left: the hidden row never hides again, the preview still ends
+        for _, leave in ipairs({ "part", "scope", "inspector" }) do
+            Click(true) calls = {}
+            Hide() mw:RunTimers()
+            AssertCalls(label .. " scrolls out before the " .. leave .. " is left")
+            AssertFlags(label .. " scrolls out before the " .. leave .. " is left", kind, unit)
+            if leave == "scope" then ui:SetScope(other) mw:RunTimers()
+            elseif leave == "inspector" then World.FireVisibilityScripts(ui.inspector) ui.inspector:Hide()
+            else
+                local sibling = ui.parts[1].key == part.key and ui.parts[2].key or ui.parts[1].key
+                ui:SelectPart(sibling, false) mw:RunTimers()
+            end
+            AssertCalls(label .. " ends after scrolling out (" .. leave .. ")", kind .. "(false)")
+            AssertFlags(label .. " ends after scrolling out (" .. leave .. ")", kind, nil)
+            Back() Reset()
+        end
+
+        -- the shell ends the remembered previews only after it let go of its table: a stop may reach back into the editor
+        local settled = {}
+        ui.hiddenPreviews = {}
+        for _ = 1, 2 do
+            ui.hiddenPreviews[{}] = { part = part.key, scope = unit, stop = function() settled[#settled + 1] = ui.hiddenPreviews == nil end }
+        end
+        World.FireVisibilityScripts(ui.inspector) ui.inspector:Hide()
+        assert(#settled == 2 and settled[1] and settled[2], label .. ": a stop ran while the shell still walked its hidden previews")
+        Back() Reset()
+
         -- another unit's preview is left alone when this row goes away
         G[def.setter](true, other) calls = {}
         Hide() mw:RunTimers()
