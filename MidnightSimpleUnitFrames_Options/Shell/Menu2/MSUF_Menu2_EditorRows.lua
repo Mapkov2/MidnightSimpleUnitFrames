@@ -105,14 +105,18 @@ local factories = {
 -- The spec row builder (MSUF_Menu2_EditorSpecRows.lua) creates its widgets from a trait table.
 Rows.factories = factories
 -- A color row gives the palette its read, write and gate straight from its spec. The picker can outlive a page, slot
--- or profile change, so its setters check their original scope again.
+-- or profile change, so its setters check their original scope and context (the corner slot) again.
 local function PaletteTarget(ui, part, setting)
     local scope, db, page, Specs = ui.scope, MSUF_DB, M.activeKey, M.EditorSpecs
     local access = Specs.RowAccess(setting, Specs.ScopeOf(ui, setting))
     if not access or access.kind ~= "color" then return end
+    local contextKey = access.decl.contextKey
+    local context = contextKey and contextKey()
+    -- A Cancel puts the captured state back; it names its own corner and was written while the row was on, so the slot and the
+    -- row's gate no longer apply: the same profile and scope, out of combat.
+    local function Restorable() return MSUF_DB == db and ui.scope == scope and not M.IsConfigCombatLocked() end
     local function Enabled()
-        if MSUF_DB ~= db or ui.scope ~= scope or M.activeKey ~= page or ui.inspectedKey ~= part.key
-            or M.IsConfigCombatLocked() then return false end
+        if not Restorable() or M.activeKey ~= page or ui.inspectedKey ~= part.key or contextKey and contextKey() ~= context then return false end
         if setting.ownerFlag and not M.UnitEditorOverrides.CanEdit(scope, setting) then return false end
         return access.enabled()
     end
@@ -133,10 +137,10 @@ local function PaletteTarget(ui, part, setting)
     if painted then
         -- A painter hands the picker its own capture and restores it in the row's scope, as the page's palette does.
         function target.captureState() return Specs.Run(decl, painted.captureState) end
-        function target.restoreState(state) if Enabled() then Specs.RunWrite(decl, painted.restoreState, state) end end
+        function target.restoreState(state) if Restorable() then Specs.RunWrite(decl, painted.restoreState, state) end end
     elseif decl.state then
         function target.captureState() return Specs.CaptureColor(decl) end
-        function target.restoreState(state) if Enabled() then Specs.RestoreColor(decl, state) end end
+        function target.restoreState(state) if Restorable() then Specs.RestoreColor(decl, state) end end
     end
     return target
 end

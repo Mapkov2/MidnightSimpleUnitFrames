@@ -119,9 +119,21 @@ return function(world, w)
         assert(not (stray and stray._msuf2BoundColorShortcut and stray:IsVisible()), "a palette leaked from a swatch into the group host")
         ancestor = ancestor:GetParent()
     end
+    local captured = assert(custom.captureState, "the corner color target has no captured state")()
+    custom.setRGB(.5, .5, .5)
+    assert(party.ciCustomTL.r == .5, "the TL palette did not write TL")
     M.SetMenuStateValue("gfCornerSlotSelection", "TR")
+    -- The palette opened for TL stays on TL, also where TR is a Custom Spell slot as well (its rows are enabled then).
+    local slotTR = party.ciSlotTR
+    party.ciSlotTR = "custom"
+    w.core.GF.InvalidateConfCache()
     custom.setRGB(.98, .36, .51)
-    assert(party.ciCustomTL.r == .28 and (not party.ciCustomTR or party.ciCustomTR.r ~= .98))
+    assert(party.ciCustomTL.r == .5 and (not party.ciCustomTR or party.ciCustomTR.r ~= .98), "a palette opened for TL wrote the TR corner")
+    -- Its Cancel still puts TL back after the slot moved: the captured state names its own corner.
+    custom.restoreState(captured)
+    assert(party.ciCustomTL.r == .28, "Cancel after a slot change kept the picked TL color")
+    party.ciSlotTR = slotTR
+    w.core.GF.InvalidateConfCache()
     Open(group, "raid", "Whole group")
     M.SetMenuStateValue("gfCornerSlotSelection", "TL")
     local raidCorner = raid.ciCustomTL
