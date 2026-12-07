@@ -7,7 +7,8 @@ local Specs, Schema = M.EditorSpecs, M.ControlSchema
 --   plain      the page binds it with Schema.GroupBinding (decl.group): the group's own record, read and written by key
 --   own        a row with its own get and write (the page binds it as a unit row)
 --   sizing     the page binds it through GroupPage.BindScope*, with the Size & Scaling search meta
--- A row waits for its frame (Specs.Gate) and for the switch named by enabled; the three the page keeps live say alwaysOn.
+-- A row waits for its frame (Specs.Gate) and for the switch named by enabled; the frame switch (frameSwitch) and the rows that choose
+-- what Blizzard shows instead (outsideFrame) stay live.
 local FILE = "Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua"
 local ID = "menu2.gf_layout.group."
 local KIND = { switch = "toggle", sectionSwitch = "toggle" }
@@ -235,10 +236,11 @@ local function ScopeLabel(group)
 end
 
 -- The rows that read and write the group by themselves: Schema rows with their own get and set or write.
--- The frame switch, the provider and the raid manager stay live while the frame is off.
+-- The frame switch stays live while the frame is off, and so do the three rows that choose what Blizzard shows instead of the group
+-- (provider, Use MSUF, raid manager: outsideFrame); every other row waits for the frame (owner 2026-12-06).
 Specs.AddRow(ID .. "field.enabled", function(env)
     local gp, ctx = GP(), env.ctx
-    return { kind = "toggle", alwaysOn = true,
+    return { kind = "toggle", alwaysOn = true, frameSwitch = true,
         row = { "sectionSwitch", "enable", nil, { "Enable", "Enable" }, scope = "group", domain = "rebuild", tip = Specs.Tip("Enable"),
             get = function() return gp.Bool(gp.CurrentScope(), "enabled", false) end,
             write = { call = gp.Set, group = true, strictBoolean = true, args = { "rebuild" }, after = function() M.Refresh(ctx) end },
@@ -247,7 +249,7 @@ Specs.AddRow(ID .. "field.enabled", function(env)
 end)
 Specs.AddRow(ID .. "basics.frame_provider", function(env)
     local gp, ctx, group = GP(), env.ctx, env.unit:sub(4)
-    return { kind = "dropdown", alwaysOn = true,
+    return { kind = "dropdown", alwaysOn = true, outsideFrame = true,
         tip = Specs.Tip(function() return M.Format("%s frame provider", ScopeLabel(group)) end,
             function() return gp.FrameProviderTooltip(group) end, Specs.TipOpts.right),
         row = { "dropdown", "frameProvider", nil, { "Frames used in this scope", gp.GROUP_FRAME_PROVIDER_VALUES, env.width },
@@ -263,7 +265,7 @@ end)
 -- the group to MSUF, as the provider row above does with MSUF picked.
 Specs.AddRow(ID .. "scope.use_msuf_now", function(env)
     local label = "Use MSUF"
-    return { kind = "button", alwaysOn = true, row = { "button", "scope.use_msuf_now", nil, { label } },
+    return { kind = "button", alwaysOn = true, outsideFrame = true, row = { "button", "scope.use_msuf_now", nil, { label } },
         enabled = function(scope) return GP().FrameProvider(scope:sub(4)) ~= "MSUF" end,
         spec = function(ctx)
             local meta = GP().ControlMeta(ctx, "scope.use_msuf_now", "setting")
@@ -278,7 +280,7 @@ Specs.AddRow(ID .. "scope.use_msuf_now", function(env)
 end)
 Specs.AddRow(ID .. "basics.raid_manager", function(env)
     local gp, ctx = GP(), env.ctx
-    return { kind = "dropdown", alwaysOn = true,
+    return { kind = "dropdown", alwaysOn = true, outsideFrame = true,
         tip = Specs.Tip(function() return M.Tr("Blizzard Raid Manager") end, function()
             return M.Tr("Blizzard's tab at the left screen edge with ready check, raid markers, and role filters. One shared frame, so "
                 .. "this setting is the same for Party, Raid, and Mythic Raid.")

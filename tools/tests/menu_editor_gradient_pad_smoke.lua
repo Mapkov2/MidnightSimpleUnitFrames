@@ -36,6 +36,8 @@ end
 local function Open(scope)
     local ui
     if scope == "party" or scope == "raid" then
+        -- A turned-off group greys every row but its own switch (menu_editor_frame_off_smoke): this test is about the pad.
+        Write("gf_" .. scope .. ".enabled", true)
         if not M.Open(scope) then return end
         mw:RunTimers()
         ui = M.cache.gf_editor and M.cache.gf_editor.editorUI

@@ -9,6 +9,8 @@ local H = assert(loadfile(root .. "/tools/tests/profile_state_harness.lua"))()
 assert(M.Open("home"))
 local function frameEditor(unit, part)
     local group = unit == "party" or unit == "raid" or unit == "mythicraid"
+    -- A turned-off group greys its Edit list button (menu_editor_frame_off_smoke), so the group is on.
+    if group then db["gf_" .. unit].enabled = true end
     local openEditor = group and M.GroupEditor.Open or M.EditorPilot.Open
     local ui = assert(openEditor(unit, part))
     mw:RunTimers()
@@ -159,6 +161,12 @@ assert(not M.AuraLists.Supports("pettarget", "Auras"))
 -- Only the frames being off greys the card, and then it takes no write. With its lane off it stays live, as the rows beside it
 -- do: they write the same list.
 local opener, off = card("party", "Buffs")
+-- frameEditor opens a group with its frames on; the Whole group switch turning them off repaints the part.
+db.gf_party.enabled = false
+mw.core.GF.InvalidateConfCache()
+off.ui:RefreshSelection()
+mw:RunTimers()
+opener, off = shownCard(off.ui, "Buffs")
 off.input:SetText("21562")
 off.add:GetScript("OnClick")(off.add, "LeftButton")
 mw:RunTimers()

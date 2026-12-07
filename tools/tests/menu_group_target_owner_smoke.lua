@@ -69,6 +69,7 @@ for _, scope in ipairs(allScopes) do
     conf.targetIndicator, conf.targetR = nil, 0.193
 end
 for _, scope in ipairs(scopes) do
+    core.GF.GetConf(scope).enabled = true
     local toggle = Select(scope)
     Check(toggle:GetChecked() == true, "unset group target setting must default to on")
     for _, other in ipairs(allScopes) do core.GF.GetConf(other).targetIndicator = true end
@@ -90,9 +91,10 @@ for _, scope in ipairs(scopes) do
         "click did not restore the selected scope to true")
     core.GF.GetConf(scope).enabled = false
     toggle = Select(scope)
-    Check(toggle:IsEnabled() ~= false, "disabled group frames prevent configuring target highlighting")
+    -- A turned-off group greys every switch but its own (menu_editor_frame_off_smoke): its target switch waits for the group's.
+    Check(toggle:IsEnabled() == false, "a turned-off group left its target switch live")
     toggle:Click()
-    Check(core.GF.GetConf(scope).targetIndicator == false, "disabled frame scope switch did not write")
+    Check(core.GF.GetConf(scope).targetIndicator == true, "a turned-off group wrote its target switch")
 end
 -- Exercise the real page-reset commands, not the reset helper implementation.
 for _, scope in ipairs(allScopes) do core.GF.GetConf(scope).targetIndicator = false end

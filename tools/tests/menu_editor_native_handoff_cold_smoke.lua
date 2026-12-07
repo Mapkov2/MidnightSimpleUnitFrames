@@ -264,7 +264,8 @@ unitUI = assert(M.EditorPilot.Open("target"))
 CheckFold(unitUI, "Health")
 for _, scopeName in ipairs({ "party", "raid", "mythicraid" }) do
     local config = mw.env.MSUF_DB["gf_" .. scopeName]
-    config.hlOverride, config.enableAbsorbBar = false, false
+    -- A turned-off group greys its override switch (menu_editor_frame_off_smoke), so the groups are on.
+    config.hlOverride, config.enableAbsorbBar, config.enabled = false, false, true
 end
 mw.env.MSUF_DB.general.enableAbsorbBar = true
 for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do

@@ -1127,10 +1127,12 @@ local function WorkspacePart(setting)
     ui:SelectPart("Spell indicators", false)
     return key
 end
+-- A turned-off group greys its selectors like every other row: the click selects nothing, so the part the cell began in stays selected.
 local function CheckWorkspacePart(setting, key)
     local part = SPELL.segment[setting.control]
     if not part then return end
-    assert(key == part, ("the workspace selector %s left %s selected, not %s"):format(setting.control, tostring(key), part))
+    local want = Specs.FrameOn(SpecScope(setting)) and part or "Spell indicators"
+    assert(key == want, ("the workspace selector %s left %s selected, not %s"):format(setting.control, tostring(key), want))
     taken.segment = taken.segment + 1
 end
 -- In every spell state that does not show a row, the editor must list the row greyed.
@@ -1297,7 +1299,8 @@ for _, part in ipairs(ui.parts) do
                 pageBuilds, built = 0, {}
                 if setting.previewSize and widget._msuf2EditorTool then ClearSizeHandle() end
                 local write = Write(widget, setting)
-                if setting.previewSize and widget._msuf2EditorTool then CheckPreviewField(setting, write) end
+                -- A turned-off frame greys the size tool like every other row: its click selects no field.
+                if setting.previewSize and widget._msuf2EditorTool and Specs.FrameOn(SpecScope(setting)) then CheckPreviewField(setting, write) end
                 if widget._msuf2EditorTool and setting.control:find(".preview.selection.", 1, true) then
                     -- The aura list tool selects a part of the editor, which builds that part's other (not yet spec) rows;
                     -- the preview selection tools open from the spec alone and must build no page.
@@ -1402,6 +1405,8 @@ local function CheckPartReset(scope)
     -- The test world has no profile codec: the profile it started with stands in as the factory profile (the first read keeps it).
     local base = Copy(DB)
     mw.core.MSUF_CreateFactoryDefaultProfile = function() return Copy(base) end
+    -- A paint may have read (and kept) the factory profile earlier, from the profile as it was then: this part's baseline is the one read now.
+    M.UnitSectionsShared.FactoryProfile = function() return base end
     local Reset, factory = ui.mod.adapter.ResetPart, M.UnitSectionsShared.FactoryProfile()
     assert(Reset, "the " .. scope .. " editor offers no part reset")
     local inspected, active, prompt = ui.inspectedKey, M.activeKey, M.ShowPrompt

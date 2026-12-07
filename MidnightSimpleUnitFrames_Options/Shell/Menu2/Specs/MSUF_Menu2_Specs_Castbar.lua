@@ -120,7 +120,7 @@ Specs.AddRow("unit.castbar.provider", function(env)
     local memory = ProviderMemoryKey(fields)
     local state = State(unit)
     -- The provider stays reachable with the frame turned off: it is what hands the castbar to Blizzard.
-    return { kind = "dropdown", alwaysOn = true, dependents = true, values = values,
+    return { kind = "dropdown", alwaysOn = true, outsideFrame = true, dependents = true, values = values,
         row = { "dropdown", "provider", "MSUF", { "Castbar provider", values, env.width },
             get = state.readProvider,
             companionWrites = { "general." .. fields.enable, "general." .. memory },

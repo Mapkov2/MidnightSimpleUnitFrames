@@ -24,7 +24,7 @@ local function EnabledRow(ctx, unit)
         meta = UP.SettingMeta(ctx, "basics.enabled", unit, "enabled"), scope = unit }
 end
 Specs.AddRow("unit.basics.enabled", function(env)
-    return { kind = "toggle", alwaysOn = true, dependents = true, row = EnabledRow(env.ctx, env.unit) }
+    return { kind = "toggle", alwaysOn = true, frameSwitch = true, dependents = true, row = EnabledRow(env.ctx, env.unit) }
 end)
 -- The list switch of the Whole frame part: the same row, stays on while the frame is off. The list repaints the selection
 -- itself, so the write carries no refresh of its own.
@@ -54,7 +54,7 @@ Specs.AddRow("unit.basics.enable_now", function(env)
                 --[[schema setter: H4.UnitSections.6]] }
         return meta
     end
-    return { kind = "button", alwaysOn = true,
+    return { kind = "button", alwaysOn = true, frameSwitch = true,
         row = { "button", "enable_now", nil, { "Enable" } },
         spec = function()
             local meta = Meta()
@@ -89,14 +89,15 @@ Specs.AddRow("unit.basics.right_click_focus_in_combat", function(env)
                 Specs.TipOpts.right) } }
 end)
 
--- Keeps Blizzard's native frame: the page's row and hover text. Like the frame switch it stays reachable while the frame
--- is off; Pet Target has no native frame to keep. The committed catalog lists Pet Target's switch without a section (the
--- search index has no row for it), so there the generators keep the page's registration (pageProjection).
+-- Keeps Blizzard's native frame: the page's row and hover text. It sets what Blizzard shows instead of the MSUF frame, so it
+-- stays reachable while the frame is off (outsideFrame); Pet Target has no native frame to keep. The committed catalog lists Pet
+-- Target's switch without a section (the search index has no row for it), so there the generators keep the page's registration
+-- (pageProjection).
 Specs.AddRow("unit.basics.force_blizzard_frame", function(env)
     local B = M.UnitPage.BasicsParts
     local row = B.BlizzardFrameRow(env.ctx, env.unit)
     row.tip = Specs.Tip("Force Blizzard frame on", B.BlizzardFrameTip(env.unit), Specs.TipOpts.right)
-    return { kind = "toggle", alwaysOn = true, enabled = function(unit) return unit ~= "pettarget" end, row = row,
+    return { kind = "toggle", alwaysOn = true, outsideFrame = true, enabled = function(unit) return unit ~= "pettarget" end, row = row,
         pageProjection = env.unit == "pettarget" or nil }
 end)
 

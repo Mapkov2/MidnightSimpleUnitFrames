@@ -126,6 +126,8 @@ local function Saved() local out = {} Flat(M.EnsureDB(), "db", out, {}) table.so
 local function Running(kind) return G[kind.flag] == true end
 local function Behave(scope, other, kind, runs)
     local name = scope .. " " .. kind.id
+    -- A turned-off group greys every row under its own reason alone (menu_editor_frame_off_smoke), so the group is on before it opens.
+    if scope == "party" or scope == "raid" then core.GF.GetConf(scope).enabled = true end
     local ui = Rows.Open(mw, scope)
     local part, mode = Find(ui, Control(kind.mode))
     local _, test = Find(ui, Control("highlight.preview." .. kind.id))

@@ -13,6 +13,9 @@ local w = World.Open(root, client, {
 })
 local M, core, db = w.M, w.core, w.env.MSUF_DB
 local function Click(widget) World.FireScript(widget, "OnClick", "LeftButton") end
+local said
+w.env.GameTooltip.SetOwner = function() end
+w.env.GameTooltip.AddLine = function(_, text) said = said or text end
 -- The fake text widgets keep no colour: remember the last one each label was given.
 local widgetMethods = getmetatable(w.env.UIParent).__index
 local setTextColor = widgetMethods.SetTextColor
@@ -189,6 +192,8 @@ end
 -- part. A switch the group refuses is greyed with a reason, an off part reads muted and nothing else does.
 local function WalkList(scope, visit)
     local muted, adapter, offRows = M.Theme.colors.muted, ui.mod.adapter, 0
+    -- A turned-off group mutes every entry but the one that holds its switch.
+    local gated = db["gf_" .. scope].enabled ~= true
     -- Every group starts closed: open them all so the walk reaches every part's row.
     for _, part in ipairs(ui.parts) do M.EditorShellPanels.List.OpenGroup(ui, part) end
     M.EditorShellPanels.List.Layout(ui.elementPanel)
@@ -199,7 +204,8 @@ local function WalkList(scope, visit)
             local hit, label = row:IsVisible() and row.hit, row._msuf2Label
             if hit and not hit.setting then
                 local c, off = label.msufTextColor, adapter.Presence(hit.part, scope, hit.switch) == false
-                assert(c and (c[1] == muted[1] and c[2] == muted[2] and c[3] == muted[3]) == off,
+                local reads = off or gated and hit.part ~= ui.partByKey["Whole group"]
+                assert(c and (c[1] == muted[1] and c[2] == muted[2] and c[3] == muted[3]) == reads,
                     "list label colour does not follow the switch: " .. tostring(hit.text) .. " " .. scope)
                 if off then offRows = offRows + 1 end
                 if row.presence and row.presence:IsShown() then visit(hit.part.key, row.presence) end
@@ -268,10 +274,15 @@ for _, scope in ipairs(scopes) do
         assert(not ui.mod.adapter.SetPresence(auras, scope, not value) and ui.mod.adapter.Presence(auras, scope) == value,
             "disabled scope accepted an aura write " .. scope)
         local frameReason = assert(M.EditorSpecs.FrameReason("gf_" .. scope))
-        local reasonOf, greyed = M.Widgets.DisabledReasonText, {}
+        local greyed = {}
         local offRows = WalkList(scope, function(key, check)
-            assert(check:IsEnabled() or reasonOf(check), "greyed list switch says nothing: " .. key .. " " .. scope)
-            greyed[key] = not check:IsEnabled() and reasonOf(check)
+            if check:IsEnabled() then return end
+            -- The group's own switch aside, a list switch of a turned-off group is covered: the hover over the cover says why.
+            local cover = check:GetParent().frameCover
+            assert(cover and cover:IsShown(), "greyed list switch is not covered: " .. key .. " " .. scope)
+            said = nil
+            World.FireScript(cover, "OnEnter")
+            greyed[key] = said
         end)
         assert(offRows > 0, "no off part in the " .. scope .. " list")
         assert(greyed.Opacity == frameReason, "disabled group list switch lost the frame reason " .. scope)
@@ -279,7 +290,8 @@ for _, scope in ipairs(scopes) do
         Click(switch)
         assert(db["gf_" .. scope].enabled == true)
         WalkList(scope, function(key, check)
-            assert(reasonOf(check) ~= frameReason, "enabled group kept the frame reason on " .. key .. " " .. scope)
+            local cover = check:GetParent().frameCover
+            assert(not (cover and cover:IsShown()), "enabled group kept the frame cover on " .. key .. " " .. scope)
             if key == "Opacity" then assert(check:IsEnabled(), "enabled group left Opacity greyed " .. scope) end
         end)
         local step = assert(M.historyUndo[#M.historyUndo])

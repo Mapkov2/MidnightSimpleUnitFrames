@@ -49,6 +49,8 @@
 -- Lowered (2026-12-07) on the merged tree, max of three 32-bit runs plus 2%, for party and raid handleClick (fresh and
 -- browsed): the group deselect repaints only the handle whose selected state changed (14.2-14.8k measured, pins were
 -- 18.9-19.7k from the first raise).
+-- Raised (2026-12-07), measured on 32-bit Lua plus 2%, Forever player browsed.reopen only (44.0k to 44.8k, +0.8k): the editor reads a unit
+-- frame's on/off switch live on every row (EditorSpecs.FrameOn) instead of once per refresh, because "/msuf reset" writes it with no menu refresh.
 -- Plain Lua 5.1. Pass "report" to print every measurement next to its budget.
 
 local root = assert(arg and arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
@@ -207,7 +209,7 @@ local BUDGETS = {
             ["fresh.toggle"] = { 1291.3, 992.8 },
             ["fresh.scopeSwitch"] = { 476.0, 314.5 },
             ["fresh.repaint"] = { 1.9, 1.9 },
-            ["browsed.reopen"] = { 44.5, 38.0 },
+            ["browsed.reopen"] = { 45.7, 38.0 },
             ["browsed.partSwitch"] = { 15.3, 10.8 },
             ["browsed.handleClick"] = { 28.2, 33.7 },
             ["browsed.toggle"] = { 1309.5, 996.9 },
@@ -372,10 +374,12 @@ local function PlacedHandle(box, group)
     return list and list[1]
 end
 
--- One scope in a fresh world. coldOnly stops after the cold open (the second run of that row).
-local function Measure(scope, coldOnly)
+-- One scope in a fresh world. coldOnly stops after the cold open (the second run of that row). groupOn: the group is on from the start.
+local function Measure(scope, coldOnly, groupOn)
     local mw = Boot()
     local M = mw.M
+    if groupOn then mw.env.MSUF_DB["gf_" .. scope.name].enabled = true end
+
     local function Timers() mw:RunTimers() end
     local function Open(name)
         if scope.group then return M.GroupEditor.Open(name) end
@@ -477,6 +481,11 @@ local pins = BUDGETS[flavor] or {}
 for _, scope in ipairs(SCOPES) do
     local result = Measure(scope)
     result.coldOpen = Min(result.coldOpen, Measure(scope, true).coldOpen)
+    if scope.group then
+        -- A turned-off group has no live setting to toggle (menu_editor_frame_off_smoke): its toggle rows run in a world with the group on.
+        local on = Measure(scope, false, true)
+        result["fresh.toggle"], result["browsed.toggle"] = on["fresh.toggle"], on["browsed.toggle"]
+    end
     local budgets = pins[scope.name] or {}
     if mode == "budgets" then lines[#lines + 1] = string.format("        [%q] = {", scope.name) end
     for _, row in ipairs(ROWS) do

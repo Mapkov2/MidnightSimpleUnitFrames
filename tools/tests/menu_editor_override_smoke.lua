@@ -237,7 +237,10 @@ end
 -- their part did not show), and the line under each opens the All frames part that holds those settings.
 local groupParts = { { "Health", "hlOverride", "Custom bar style", "Health" }, { "Power", "hlOverride", "Custom bar style", "Bar gradients" },
     { "Name", "fontOverride", "Custom text style", "Name and texts" }, { "Text settings", "fontOverride", "Custom text style", "Name and texts" } }
-for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do db["gf_" .. tab.value].hlOverride, db["gf_" .. tab.value].fontOverride = false, false end
+-- The groups are on: a turned-off group greys its rows under its own reason alone (menu_editor_frame_off_smoke).
+for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
+    db["gf_" .. tab.value].hlOverride, db["gf_" .. tab.value].fontOverride, db["gf_" .. tab.value].enabled = false, false, true
+end
 for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
     for _, want in ipairs(groupParts) do
         local where = tab.value .. " " .. want[1]

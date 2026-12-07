@@ -577,7 +577,9 @@ Specs.AddRow("unit.status.selected.size", function() return { kind = "tool", ope
 -- Inline Text (7.0 page: Pages/MSUF_Menu2_UnitSections_Layout.lua, the Target page): the Target of Target name on the Target
 -- frame's name line. The rows are the page's own (UnitPage.InlineTextRows, saved on the Target of Target record); Target of
 -- Target lists them in its Text settings part. The colour and separator wait for the switch, the custom text also for the
--- Custom separator choice; the switch and the choice repaint those gates.
+-- Custom separator choice; the switch and the choice repaint those gates. They set what the Target frame shows, so they wait for the
+-- Target frame, not for Target of Target's own (decl.frame): Target of Target off leaves them live, Target off greys them and a click leads
+-- to the Target switch.
 local INLINE_ROWS = { show_target_of_target = { "show", "toggle" }, color = { "color", "dropdown" },
     separator = { "separator", "dropdown" }, custom_separator = { "custom", "textinput" } }
 for control, info in pairs(INLINE_ROWS) do
@@ -587,7 +589,7 @@ for control, info in pairs(INLINE_ROWS) do
         local rows = UP.InlineTextRows(env.ctx, env.unit, env.width)
         local row = rows[name]
         local decl = { kind = kind, row = row, beforeBind = row.beforeBind, dependents = name == "show" or name == "separator" or nil,
-            values = kind == "dropdown" and row[4][2] or nil }
+            frame = env.unit, values = kind == "dropdown" and row[4][2] or nil }
         if name ~= "show" then
             local function InlineOn() return (UP.InlineTextState()) end
             decl.reason = M.Widgets.TurnOnReason(rows.show[4][1], InlineOn)

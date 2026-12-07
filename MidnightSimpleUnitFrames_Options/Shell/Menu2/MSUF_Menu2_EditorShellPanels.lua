@@ -290,15 +290,17 @@ local function ToggleHit(button)
     if on == nil then return end
     SetPart(ui, part, switch, not on, "basics")
 end
--- Hover text of a switch the click would refuse: the frame that is off. The row's current hit answers, so a pooled row
--- never carries a reason from its last part.
-local function LockReason(check)
-    local row = check:GetParent()
-    local ui, setting = row.ui, row.hit.switch or row.hit.part.presence
-    local Specs = M.EditorSpecs
-    local scope = Specs.ScopeOf(ui, setting)
-    local spec = Specs.RowAccess(setting, scope)
-    if not (spec and spec.decl.alwaysOn) and not Specs.FrameOn(scope) then return Specs.FrameReason(scope) end
+-- Is the editor's frame (or group) switched off, and the scope that switch lives in. The whole-frame part holds the switch; the answer
+-- is read once per editor refresh, as the parts' own off state is (Rows.PartOff).
+local function FrameOff(ui)
+    local revision = ui.controlRevision or 0
+    if ui.frameOffRevision ~= revision or ui.frameOffFor ~= ui.scope then
+        local whole = ui.partByKey[ui.mod.spec.global]
+        local scope = whole and whole.presence and M.EditorSpecs.ScopeOf(ui, whole.presence)
+        ui.frameOffRevision, ui.frameOffFor, ui.frameOffScope, ui.frameWhole = revision, ui.scope, scope, whole
+        ui.frameOffNow = scope and not M.EditorSpecs.FrameOn(scope, ui) or false
+    end
+    return ui.frameOffNow, ui.frameOffScope
 end
 local function ListSwitch(row)
     local switch = Pixel(CreateFrame("CheckButton", nil, row))
@@ -414,24 +416,29 @@ local function PaintListRow(ui, row, hit, active)
     if row.hit and (row.hit.part ~= hit.part or row.scope ~= ui.scope or hit.setting) then ReleasePresence(row) end
     local label = row._msuf2Label
     -- The layout measured the text of this entry; an unchanged row keeps it.
-    if row.hit ~= hit or row.scope ~= ui.scope then T.SetTranslatedText(label, hit.text or HitLabel(ui, hit)) end
+    if row.hit ~= hit or row.scope ~= ui.scope then
+        T.SetTranslatedText(label, hit.text or HitLabel(ui, hit))
+        ui.lockDirty = true
+    end
     row.hit, row.scope = hit, ui.scope
     SetActive(row, active)
     local adapter, on = ui.mod.adapter, nil
     if (hit.switch or not hit.setting) and adapter.Presence and adapter.SetPresence then on = adapter.Presence(hit.part, ui.scope, hit.switch) end
-    -- An off part or sub-switch reads muted, also while selected (the muted colour stays readable on the accent fill).
-    local off = on == false or nil
+    -- An off part or sub-switch reads muted, also while selected (the muted colour stays readable on the accent fill); so does every
+    -- entry of a turned-off frame but the part that holds its switch.
+    local locked = ui.frameOff and hit.part ~= ui.frameWhole
+    local off = on == false or locked or nil
     if row.off ~= off then
         row.off = off
         TintLabel(label, off)
     end
     if on ~= nil then
         local check = row.presence or ListSwitch(row)
-        local enabled = (not adapter.CanToggle or adapter.CanToggle(hit.part, ui.scope, hit.switch)) and true or false
+        -- A turned-off frame locks every switch of the parts but its own, so those are not asked (LockListRows covers them).
+        local enabled = false
+        if not locked then enabled = (not adapter.CanToggle or adapter.CanToggle(hit.part, ui.scope, hit.switch)) and true or false end
         -- A new switch is enabled already; the shared gate state runs only when the answer changes.
         if (check._msuf2AppliedEnabled ~= false) ~= enabled then
-            -- The reason reads the row's current entry on hover, and an enabled switch never shows it.
-            if not enabled then W.SetControlDisabledReason(check, LockReason) end
             W.SetControlEnabled(check, enabled)
             check:SetAlpha(enabled and 1 or 0.45)
         end
@@ -522,6 +529,20 @@ local function SelectedKey(ui)
     local selected = ui.partByKey[ui.inspectedKey]
     return selected and (selected.sidebarParent or selected.key)
 end
+-- The list switches of a turned-off frame are covered, so a click on one leads to the frame's own switch (Rows.FrameCover). It runs
+-- when the frame goes off or on and when a row is given another entry, so an editor whose frame stays on pays nothing per row.
+local function LockListRows(ui, used)
+    local off = ui.frameOff
+    for i = ui.hasPin and 0 or 1, off and used or #ui.listRows do
+        local row = i == 0 and ui.pinned or ui.listRows[i]
+        local hit, check = row and row.hit, row and row.presence
+        if hit then
+            local locked = off and check and check:IsShown() and hit.part ~= ui.frameWhole or false
+            if locked ~= (row.coverOn or false) then M.UnitEditorRows.FrameCover(row, check, ui, locked) end
+        end
+    end
+    ui.frameLocked, ui.lockDirty = off, nil
+end
 local function RenderList(ui)
     if not ui.listScroll then return end
     local hits, offsets = ui.listEntries or {}, ui.listY
@@ -533,6 +554,7 @@ local function RenderList(ui)
     local used, headers = 0, 0
     local searched = ui.query and ui.query ~= ""
     local selectedKey = SelectedKey(ui)
+    ui.frameOff = FrameOff(ui)
     if ui.hasPin and hits[1] then PaintListRow(ui, ui.pinned, hits[1], ui.inspectedKey == hits[1].part.key) end
     while index <= #hits and offsets[index] < bottom do
         local hit, row = hits[index]
@@ -566,6 +588,7 @@ local function RenderList(ui)
         ReleasePresence(ui.listRows[i])
         ui.listRows[i]:Hide()
     end
+    if ui.frameOff ~= (ui.frameLocked or false) or ui.lockDirty and ui.frameOff then LockListRows(ui, used) end
 end
 local function RestoreInspection(ui, states)
     local part = ui.partByKey[ui.inspectedKey]
@@ -1244,6 +1267,9 @@ local function Actions(ui, part)
     end
     local x, y, toolbar = 4, 2, false
     local bar = ui.actionsBar
+    -- A turned-off frame leaves only its own switch live: every button waits for it, the "Turn on" of the frame itself apart.
+    local locked
+    if off or actions and actions[1] then locked = FrameOff(ui) end
     if noteText then
         -- An off part keeps its own line (noteKey), so a switch between two of them only shows one and hides the other.
         local lines, key = ui.noteLines, noteKey or "shared"
@@ -1288,9 +1314,11 @@ local function Actions(ui, part)
         local b = buttons[i] or Panels.Button(ui.inspectorChild, "", ActionClick)
         buttons[i] = b
         b.action = action
-        b:SetParent(action.header and ui.inspector or ui.inspectorChild)
+        local home = action.header and ui.inspector or ui.inspectorChild
+        if b:GetParent() ~= home then b:SetParent(home) end
         Lit(b, action.active and action.active() or false)
-        T.SetTranslatedText(b._msuf2Label, Tr(action.label))
+        -- The locale is fixed for the session, so a button that keeps its label keeps its text.
+        if b.labelOf ~= action.label then b.labelOf = action.label T.SetTranslatedText(b._msuf2Label, Tr(action.label)) end
         if action.palette and not b._msuf2ThreeDotTextures then
             M.Widgets.StyleColorActionButton(b)
             M.AddTooltip(b, function(self) return self.action.label end, nil, {
@@ -1303,8 +1331,9 @@ local function Actions(ui, part)
         end
         local width = action.palette and 36 or T.MeasureButtonWidth(b, 44, ui.inspectWidth)
         b:SetWidth(width)
-        local enabled = action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()) and true or false
+        local enabled = not locked and action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()) and true or false
         if b._msuf2Enabled ~= enabled then b:SetEnabled(enabled) end
+        if locked ~= (b.coverOn or false) then M.UnitEditorRows.FrameCover(b, b, ui, locked) end
         if action.advancedOnly and ui.inspectorMode == "basics" and ui.basicButton:IsShown() then
             b:Hide()
         elseif action.header then
@@ -1346,6 +1375,8 @@ local function Actions(ui, part)
                 turnOn:ClearAllPoints()
                 turnOn:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", x, -y)
             end
+            local lock = locked and part.key ~= ui.mod.spec.global or false
+            if lock ~= (turnOn.coverOn or false) then M.UnitEditorRows.FrameCover(turnOn, turnOn, ui, lock) end
             turnOn:Show()
             toolbar = true
         end
@@ -1354,7 +1385,8 @@ local function Actions(ui, part)
 end
 function Inspector.RefreshReset(ui)
     local api, part = ui.mod.adapter.ResetPart, ui.partByKey[ui.inspectedKey]
-    local changed = api and part and api.Count(ui, part) or 0
+    -- A turned-off frame resets nothing (its rows refuse every write), so the button is not offered.
+    local changed = api and part and not FrameOff(ui) and api.Count(ui, part) or 0
     if changed == 0 then
         if ui.resetPart then ui.resetPart:Hide() end
         return

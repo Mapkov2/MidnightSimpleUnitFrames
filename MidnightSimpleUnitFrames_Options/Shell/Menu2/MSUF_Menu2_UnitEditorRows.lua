@@ -278,22 +278,72 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
     link:Show()
     return link
 end
+-- Where a click on anything a turned-off frame greys leads: that frame's own switch, revealed and flashed as the reason link does.
+function Rows.PointToFrameSwitch(ui, scope)
+    if M.BlockCombatAction() then return end
+    local group = scope:match("^gf_(.+)$")
+    local target = group or scope
+    -- A Focus Target waits for Focus too (UnitPage.FrameEnabled), so its covers lead to the Focus switch while Focus is the one off.
+    if target == "focustarget" and not M.UnitPage.FrameEnabled("focus") then target = "focus" end
+    if not ui:SetScope(target) then return end
+    local whole = ui.partByKey[ui.mod.spec.global]
+    if whole and ui:Reveal(target, whole.key, whole.presence) then M.EditorPilot.Flash(ui.unitEditorWidgets[whole.presence.key]) end
+end
+-- The frame a cover speaks for is the one its row names, else the editor's own (ui.frameOffScope, read when the editor last painted):
+-- a companion tab (Pet Frames) has rows of the group's scope but no whole-group part to read it from.
+local function CoverClick(self) Rows.PointToFrameSwitch(self.ui, self.scope or self.ui.frameOffScope) end
+local function CoverEnter(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(M.EditorSpecs.FrameReason(self.scope or self.ui.frameOffScope), 1, 0.82, 0.35, true)
+    GameTooltip:Show()
+end
+-- A turned-off frame leaves nothing live but its own switch: a cover over a greyed row, list switch or action button catches the click
+-- and leads there, and its hover says why. It is made the first time its frame is found off, so a frame that stays on never pays for
+-- one. over: what the cover lies on, inside host. dim: the host holds a composite control that keeps no greyed state of its own.
+-- scope: the frame the host's row waits for, when the editor does not hold it.
+function Rows.FrameCover(host, over, ui, locked, dim, scope)
+    local cover = host.frameCover
+    locked = locked and true or false
+    host.coverOn = locked
+    if not cover then
+        if not locked then return end
+        cover = CreateFrame("Button", nil, host)
+        cover:SetAllPoints(over)
+        cover:SetFrameLevel(host:GetFrameLevel() + 30)
+        cover:SetScript("OnClick", CoverClick)
+        cover:SetScript("OnEnter", CoverEnter)
+        cover:SetScript("OnLeave", W.HideDisabledReason)
+        cover:SetScript("OnHide", W.HideDisabledReason)
+        host.frameCover = cover
+    end
+    cover.ui, cover.scope = ui, scope
+    cover:SetShown(locked)
+    dim = locked and dim or nil
+    if host.dimmed ~= dim then
+        host.dimmed = dim
+        host:SetAlpha(dim and 0.45 or 1)
+    end
+end
 -- The refresh every unit-editor row shares: the row's refreshers, then the override switch's line or the reason link. Runs once now
 -- and on every show. old/invoke give the disabled reason for the reason link; frameScope is the scope whose frame gate speaks for
--- the row: while that frame is off its reason is the only one and names no switch, so there is no link to build.
-function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, invoke, frameScope)
+-- the row: while that frame is off its reason is the only one and names no switch, so there is no link to build, and the row's own
+-- scope puts a cover over the row that leads to the frame's switch, and so does a row that names its frame (ownFrame, decl.frame).
+function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, invoke, frameScope, ownFrame)
     local line
     if setting.overrideSwitch and scope ~= "all frames" then line = Rows.OwnLookLink(holder, ui, Active, setting, scope) end
     local needs
     local function Refresh()
         if not Active() then return end
         for _, refresh in ipairs(ctx.refreshers) do refresh() end
+        local locked = frameScope and widget._msuf2AppliedEnabled ~= true and not M.EditorSpecs.FrameOn(frameScope, ui) or false
+        if frameScope == (ownFrame or scope) and locked ~= (holder.coverOn or false) then
+            Rows.FrameCover(holder, holder, ui, locked, widget._msuf2AppliedEnabled == nil, frameScope)
+        end
+        local greyed = widget._msuf2AppliedEnabled == false and not locked
         if line then line()
-        elseif old and (widget._msuf2AppliedEnabled == false or needs) then
+        elseif old and (greyed or needs) then
             local text, goal
-            if widget._msuf2AppliedEnabled == false and not (frameScope and not M.EditorSpecs.FrameOn(frameScope, ui)) then
-                text, goal = Rows.NeedsText(ui, setting, old, invoke)
-            end
+            if greyed then text, goal = Rows.NeedsText(ui, setting, old, invoke) end
             needs = Rows.NeedsLine(holder, needs, text, goal, ui, widget)
             holder.needsLine = needs
         end

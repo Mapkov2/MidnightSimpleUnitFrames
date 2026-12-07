@@ -4,7 +4,7 @@ local W, Schema = M.Widgets, M.ControlSchema
 
 -- The editor row of a setting (MSUF_Menu2_EditorSpecs.lua): one control, created once with the editor's widget factory
 -- and bound with Schema.Bind from the spec's own Schema row. The spec resolves to
---   { kind, row, group, enabled, dependents, alwaysOn, switch, values, compact, wrap, searchable, beforeBind,
+--   { kind, row, group, enabled, dependents, alwaysOn, frame, switch, values, compact, wrap, searchable, beforeBind,
 --     invoke, onOptionSelected, action, painter, open, build, reason, tip, history }
 -- kind is a value control (toggle, slider, segment, dropdown, textinput, color), a button (action, or painter for a
 -- context-color shortcut), a tool (open) or a custom composite (build); row is the Schema row the 7.0 page passes to Schema.Build (without its
@@ -12,6 +12,7 @@ local W, Schema = M.Widgets, M.ControlSchema
 -- reads or writes). invoke(fn, ...) is the scope the page sets while it reads or writes the row (aura view, bars scope; a group
 -- page row gets its group's from Specs.Resolve).
 -- silent: the frame gate greys the row but the 7.0 page registers no frame reason on it (the Texture Layer rows), so it speaks none.
+-- frame: the frame a sibling page's row waits for, which is not the editor's own; its cover leads to that frame's switch.
 -- history: the button records a whole-profile undo step after its click, as the page's { history = true } button does, named
 -- by historyLabel when the page's button text (a glyph) differs from the editor row's label.
 local SpecRows = {}
@@ -120,7 +121,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     local editorPage = scope:find("^gf_") and "gf_editor" or "uf_editor"
     local ctx = { key = setting.page, refreshers = {} }
     local unit = Specs.UnitOf(setting, scope)
-    local decl = Specs.Resolve(resolve, { ctx = ctx, unit = unit, width = width, setting = setting, ui = ui })
+    local decl = Specs.Resolve(resolve, { ctx = ctx, unit = unit, width = width, setting = setting, ui = ui, scope = scope })
     local building, holder = true
     local function Active()
         return building or (M.activeKey == editorPage and ui.scope == editorScope and holder and holder:IsVisible())
@@ -150,6 +151,8 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     local widget
     if decl.kind == "tool" then
         widget, holder = ToolRow(parent, setting, ui, width)
+        -- A tool writes nothing itself, but a turned-off frame leaves it as inert as every other row.
+        M.TrackRefresh(ctx, function() W.SetControlEnabled(widget, decl.alwaysOn or Specs.FrameOn(unit, ui)) end)
     elseif decl.kind == "button" then
         widget, holder = ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sample)
     elseif decl.kind == "custom" then
@@ -192,7 +195,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     -- The row's help tooltip ({ title, body, opts }, Specs.Tip), as Schema.Build gives the 7.0 row; a tool row has no row.
     local tip = decl.tip or decl.row and decl.row.tip
     if widget and tip then M.AddTooltip(widget, unpack(tip)) end
-    Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, reason and widget or nil, decl.invoke, frameSpeaks and unit)
+    Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, reason and widget or nil, decl.invoke, not decl.alwaysOn and unit, decl.frame)
     building = false
     return widget, holder
 end

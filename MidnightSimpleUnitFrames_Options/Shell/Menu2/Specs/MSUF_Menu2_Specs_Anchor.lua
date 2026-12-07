@@ -43,8 +43,7 @@ end
 local function Button(path, label, actionKey, action)
     Specs.AddRow("unit.anchoring.custom." .. path, function(env)
         local unit = env.unit
-        -- The anchor section is not gated by the frame switch: Pick and Clear work on a hidden frame too.
-        return { kind = "button", alwaysOn = true, row = { "button", path, nil, { label } },
+        return { kind = "button", row = { "button", path, nil, { label } },
             spec = function()
                 return { id = "menu2." .. env.setting.page .. ".unit.anchoring.custom." .. path, kind = "button", labelKey = label,
                     scope = "unit", applyDomain = "shared", setting = unit .. ".anchorFrameName", actionKey = actionKey }

@@ -26,6 +26,10 @@ function Specs.Resolve(resolve, env)
     local decl = resolve(env)
     local setting = env.setting
     if decl.alwaysOn == nil and SharedPage(setting) then decl.alwaysOn = true end
+    -- A unit's or a group's own scope waits for its frame whatever page a row comes from: the frame switch (decl.frameSwitch) is the
+    -- only row a turned-off frame leaves live (owner 2026-12-06), bar the one that sets what the frame does not own (decl.outsideFrame).
+    -- All frames has no frame; a caller that names no scope keeps the spec's word.
+    if env.scope and env.scope ~= "all frames" then decl.alwaysOn = decl.frameSwitch or decl.outsideFrame end
     if not decl.invoke and setting.page:find("^gf_") then decl.invoke = Specs.GroupInvoker(env.unit) end
     return decl
 end
@@ -114,8 +118,11 @@ function Specs.Declaration(ctx, decl)
     if decl.spec then return decl.spec(ctx) end
     return Declare(ctx, decl.row, decl.kind, decl.group)
 end
--- Is the scope's frame on. A group's switch is read once per editor refresh (ui.controlRevision) and shared by its rows.
+-- Is the scope's frame on. A unit's switch is read live: "/msuf reset" writes it without a menu refresh, and the read is two lookups.
+-- A group's switch only the menu writes, so it is read once per editor refresh (ui.controlRevision) and shared by the rows, which
+-- every row of the scope asks now. All frames and the Priority Frames page have no frame switch to wait for.
 function Specs.FrameOn(scope, ui)
+    if scope == "all frames" or scope == "gf_priority" then return true end
     local group = scope:match("^gf_(.+)$")
     if not group then return M.UnitPage.FrameEnabled(scope) end
     local revision = ui and ui.controlRevision or 0
@@ -221,7 +228,7 @@ function Specs.RowAccess(setting, scope)
         entry = false
         local ctx = { key = setting.page, refreshers = {} }
         local unit = Specs.UnitOf(setting, scope)
-        local decl = Specs.Resolve(resolve, { ctx = ctx, unit = unit, width = 280, setting = setting })
+        local decl = Specs.Resolve(resolve, { ctx = ctx, unit = unit, width = 280, setting = setting, scope = scope })
         local kind, get, set = decl.kind
         local declaration = (decl.painter or (decl.row or decl.spec) and kind ~= "button" and kind ~= "tool" and kind ~= "custom")
             and Specs.Declaration(ctx, decl)
@@ -271,7 +278,8 @@ function Specs.OpenTool(ui, setting)
     local scope = Specs.ScopeOf(ui, setting)
     local resolve = Specs.Row(setting, scope)
     if not resolve then return false end
-    local env = { ctx = { key = setting.page, refreshers = {} }, unit = Specs.UnitOf(setting, scope), width = 280, setting = setting, ui = ui }
+    local env = { ctx = { key = setting.page, refreshers = {} }, unit = Specs.UnitOf(setting, scope), width = 280, setting = setting, ui = ui,
+        scope = scope }
     local decl = Specs.Resolve(resolve, env)
     if decl.kind ~= "tool" then return false end
     return true, decl.open(ui, setting)
