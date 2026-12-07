@@ -14,9 +14,10 @@
     <Script file="Pages\MSUF_Menu2_UnitSections.lua"/>
     <Script file="Pages\MSUF_Menu2_Global.lua"/>
     <Script file="Pages\MSUF_Menu2_GlobalFonts.lua"/>
-    <Script file="Pages\MSUF_Menu2_GlobalBars.lua"/>
-    <Script file="Pages\MSUF_Menu2_GlobalBars_Textures.lua"/>
-    <Script file="Pages\MSUF_Menu2_GlobalBars_Shapes.lua"/>
+    <Script file="Model\MSUF_Menu2_Model_Bars.lua"/>
+    <Script file="Model\MSUF_Menu2_Model_Bars_Textures.lua"/>
+    <Script file="Model\MSUF_Menu2_Model_Bars_Shapes.lua"/>
+    <Script file="Tools\MSUF_Menu2_Tools_Bars.lua"/>
     <Script file="Pages\MSUF_Menu2_GlobalBars_Highlights.lua"/>
     <Script file="Pages\MSUF_Menu2_GlobalCastbars_Preview.lua"/>
     <Script file="Pages\MSUF_Menu2_TimerBars.lua"/>

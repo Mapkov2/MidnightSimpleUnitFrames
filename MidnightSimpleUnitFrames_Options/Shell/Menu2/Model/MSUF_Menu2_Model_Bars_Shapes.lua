@@ -1,77 +1,15 @@
--- GlobalBars: Shapes responsibility.
-local addonName, MSUF = ...
+-- Bars model: the corner rounding and slanted bar shape writes.
+local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.GlobalBarsParts
-local ApplyRoundedRuntime = Parts.ApplyRoundedRuntime
 local Bars = Parts.Bars
-local C_Timer = Parts.C_Timer
 local CurrentBarsScope = Parts.CurrentBarsScope
 local DB = Parts.DB
 local FILE = Parts.FILE
-local ROUNDED_STRENGTH_APPLY_DELAY = Parts.ROUNDED_STRENGTH_APPLY_DELAY
 local SLANTED_DIRECTION_VALUES = Parts.SLANTED_DIRECTION_VALUES
 local SLANTED_PRESET_GROUPS = Parts.SLANTED_PRESET_GROUPS
 local SLANTED_PRESET_UNITS = Parts.SLANTED_PRESET_UNITS
 local ScopeDBKeys = Parts.ScopeDBKeys
-local floor = Parts.floor
-
--- Corner rounding applies when its drag ends, or a moment after a click or key step; a slider that hides or shows applies what is
--- pending. The editor's Corner rounding row (Specs/MSUF_Menu2_Specs_BarsGlobal.lua) shares it: Queue is the write's `after`,
--- Attach hooks the slider the row built.
-local function RoundingApplier()
-    local slider, pending, timer, releaseScheduled
-    local function CancelTimer()
-        if timer and type(timer.Cancel) == "function" then timer:Cancel() end
-        timer = nil
-    end
-    local function Flush()
-        if not pending then
-            releaseScheduled = nil
-            CancelTimer()
-            return
-        end
-        if M.IsConfigCombatLocked and M.IsConfigCombatLocked(true) then
-            releaseScheduled = nil
-            CancelTimer()
-            return false
-        end
-        pending = nil
-        releaseScheduled = nil
-        CancelTimer()
-        ApplyRoundedRuntime()
-        return true
-    end
-    local function ScheduleRelease()
-        if not pending or releaseScheduled then return end
-        releaseScheduled = true
-        CancelTimer()
-        if C_Timer and type(C_Timer.After) == "function" then C_Timer.After(0, Flush)
-        else Flush() end
-    end
-    local applier = {}
-    function applier.Queue()
-        pending = true
-        if slider and slider._msuf2SliderActive == true then
-            releaseScheduled = nil
-            CancelTimer()
-            return
-        end
-        if releaseScheduled then return end
-        CancelTimer()
-        if C_Timer and type(C_Timer.NewTimer) == "function" then
-            timer = C_Timer.NewTimer(ROUNDED_STRENGTH_APPLY_DELAY, Flush)
-        else
-            Flush()
-        end
-    end
-    function applier.Attach(control)
-        slider = control
-        control:HookScript("OnMouseUp", ScheduleRelease)
-        control:HookScript("OnHide", Flush)
-        control:HookScript("OnShow", Flush)
-    end
-    return applier
-end
 
 local function SlantedStylesSelected(keys)
     local db = DB()
@@ -205,7 +143,6 @@ end
 Parts.SlantedDirectionForScope = SlantedDirectionForScope
 Parts.SetSlantedDirectionForScope = SetSlantedDirectionForScope
 Parts.SlantedSwitchOn = SlantedSwitchOn
-Parts.RoundingApplier = RoundingApplier
 Parts.SetSlantedEnabled = SetSlantedEnabled
 Parts.SlantedChoiceChanged = SlantedChoiceChanged
 Parts.ApplySlantedPreset = ApplySlantedPreset

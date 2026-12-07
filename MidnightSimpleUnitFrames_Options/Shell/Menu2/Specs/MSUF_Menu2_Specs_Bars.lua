@@ -2,14 +2,14 @@ local _, MSUF = ...
 local M = MSUF.MSUF2
 local Specs, W = M.EditorSpecs, M.Widgets
 
--- Rows of the shared Bars page that a unit's part borrows (Pages/MSUF_Menu2_GlobalBars*.lua). The page reads and writes
--- them through its bars scope; the editor row does the same by running the read, the write and the gate inside the unit's
--- bars scope (M.editorBarsScope), with no Bars page built. Specs/MSUF_Menu2_Specs_Health.lua builds its borrowed Bars rows
--- with the same kit. tools/tests/menu_editor_spec_equiv.lua holds each row to the page's control.
+-- Rows of the shared Bars settings that a unit's part borrows (the row kit is Model/MSUF_Menu2_Model_Bars*.lua). Each row reads
+-- and writes through the bars scope: the editor runs the read, the write and the gate inside the unit's bars scope
+-- (M.editorBarsScope). Specs/MSUF_Menu2_Specs_Health.lua builds its borrowed Bars rows with the same kit.
+-- tools/tests/menu_editor_spec_equiv.lua holds each row to what its spec declares.
 local Bars = {}
 Specs.Bars = Bars
 
--- The page's hover reasons: a unit or group scope without its own settings locks every row, then the row's own switch.
+-- The hover reasons: a unit or group scope without its own settings locks every row, then the row's own switch.
 local scopeReason
 function Bars.ScopeReason(GB)
     scopeReason = scopeReason or W.TurnOnReason("Use custom settings for this scope", GB.ScopedControls)
@@ -19,9 +19,9 @@ function Bars.ChainReason(GB, label, isOn) return W.ReasonChain(Bars.ScopeReason
 -- The unit a row builds for (Specs.UnitOf): "shared" on All frames, "gf_<group>" in a group editor.
 function Bars.Invoker(unit) return M.UnitEditorRows.ScopedInvoker("editorBarsScope", unit) end
 
--- One row of the shared Bars page: build(GB, env) returns { kind, row, options, enabled, reason, dependents, switch }, the
--- row and options as the page passes them to Rows.Options. A string `tip` is the page's standard tooltip: the row label as
--- title, with the options its `tipOpts` names.
+-- One row of the shared Bars settings: build(GB, env) returns { kind, row, options, enabled, reason, dependents, switch }, the
+-- row and the options Rows.Declaration reads (read, write, changed, raw, direct). A string `tip` is the standard tooltip: the row
+-- label as title, with the options its `tipOpts` names.
 function Bars.Row(tail, build)
     Specs.AddRow("menu2.opt.bars.global." .. tail, function(env)
         local GB = M.GlobalBarsParts
@@ -41,10 +41,10 @@ function Bars.Row(tail, build)
     end)
 end
 
--- A color shortcut of the page (Maximum Health Loss Color, Frame Outline Color): build(GB) returns the definition the page
--- builds its three-dot button from. The editor row is that button, and its click opens the painter with the options the
--- page builds from the definition, the targets read and written in the unit's bars scope. The declaration is the color one
--- the page's button leaves (Schema.Owned), and the part's colors palette lists the row under the painter's own label.
+-- A color shortcut (Maximum Health Loss Color, Frame Outline Color): build(GB) returns the definition the three-dot button
+-- is built from. The editor row is that button, and its click opens the painter with the options built from the definition,
+-- the targets read and written in the unit's bars scope. The declaration is the color one the button leaves (Schema.Owned),
+-- and the part's colors palette lists the row under the painter's own label.
 function Bars.Painter(tail, build)
     Specs.AddRow("menu2.opt.bars.global." .. tail, function(env)
         local GB = M.GlobalBarsParts
@@ -216,7 +216,7 @@ function Bars.GradientArrows(kind, applyReason, rules)
     end)
 end
 
--- The gloss rows (Pages/MSUF_Menu2_GlobalBars_Textures.lua, BuildBarGlossControls): a strength is stored 0-1 and shown 0-100.
+-- The gloss rows: a strength is stored 0-1 and shown 0-100.
 local glossOptions
 local function GlossOptions(GB)
     glossOptions = glossOptions or {

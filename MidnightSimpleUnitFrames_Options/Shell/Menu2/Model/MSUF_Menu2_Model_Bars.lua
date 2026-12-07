@@ -1,33 +1,24 @@
-local addonName, MSUF = ...
+local _, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 -- Load-time dependency handoff; runtime callbacks retain their original local bindings.
 local Parts = {}
 M.GlobalBarsParts = Parts
 MSUF.MSUF2 = M
-addonName = (type(MSUF.AddonName) == "string" and MSUF.AddonName ~= "" and MSUF.AddonName)
-    or "MidnightSimpleUnitFrames"
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_GlobalBars.lua"
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
--- Core functions this page calls by their global names: required here at
--- load; the sections that call them resolve them once when they build, never per update.
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_Bars.lua"
+-- Core functions the Bars model calls by their global names: required here at load.
 M.RequireGlobals(FILE, { "MSUF_ApplyRoundedUnitframes" })
 local RefreshTempMaxHealthBars = MSUF.Require("MSUF_RefreshTempMaxHealth", FILE)
 local RequestPreviewRefresh = MSUF.Require("MSUF_UFPreview_RequestRefresh", FILE)
 
--- Menu2 global Bars page.
--- Binds shared/scoped texture, gradient, outline, absorb, and highlight controls. Page code
--- updates DB through GlobalPage helpers and lets runtime refreshers repaint live frames.
-local W = M.Widgets
-local T = M.Theme
+-- Bars model: the scope rules, saved-key routes, shared row declaration, gradient and outline writes behind the editor's
+-- Bars rows. It updates DB through GlobalPage helpers and lets runtime refreshers repaint live frames.
 local GP = M.GlobalPage or {}
 local VT = M.ValueTextList
-local C_Timer = M.MenuTimer or C_Timer
 local floor = math.floor
 local max = math.max
 local min = math.min
 local UNITFRAME_DISPEL_AURA_UNITS = { "player", "target", "focus", "boss", "arena" }
-local ROUNDED_STRENGTH_APPLY_DELAY = 0.12
 local SLANTED_PRESET_UNITS = { "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }
 local SLANTED_PRESET_GROUPS = { "gf_party", "gf_raid", "gf_mythicraid" }
 local SLANTED_DIRECTION_VALUES = VT(
@@ -42,15 +33,13 @@ local GRADIENT_DIR_KEYS, PRIORITY_LABELS = GP.GRADIENT_DIR_KEYS or {}, GP.PRIORI
 local DISPEL_TRIGGERS = VT("BY_ME", "Dispellable by me", "BY_RAID", "Dispellable by group",
     "DISPEL_TYPE", "Any dispel type")
 local DISPEL_SHOW_ON = VT("FRIENDLY", "Friendly", "ENEMY", "Enemy", "BOTH", "Both")
-local DB, G, Bars, ReadG, ReadGBool, ReadB, NormalizeScopeKey = GP.DB, GP.G, GP.Bars, GP.ReadG, GP.ReadGBool, GP.ReadB, GP.NormalizeScopeKey
+local DB, G, Bars, ReadG, ReadGBool, ReadB = GP.DB, GP.G, GP.Bars, GP.ReadG, GP.ReadGBool, GP.ReadB
 local ScopeDBKeys, ScopeHasOverride, ScopeSetOverride, CurrentBarsScope = GP.ScopeDBKeys, GP.ScopeHasOverride, GP.ScopeSetOverride, GP.CurrentBarsScope
 local IsGFScope, BarScopeGet, BarScopeSet, BarScopeGetBars = GP.IsGFScope, GP.BarScopeGet, GP.BarScopeSet, GP.BarScopeGetBars
 local BarScopeSetBars, GradientScopeGet, GradientScopeSet = GP.BarScopeSetBars, GP.GradientScopeGet, GP.GradientScopeSet
 local GradientScopeHasExplicit, TextureValues = GP.GradientScopeHasExplicit, GP.TextureValues
 local PriorityOrder, PriorityColor = GP.PriorityOrder, GP.PriorityColor
-local SetAbsorbTextureTest, SetControlEnabled, SetControlsEnabled = GP.SetAbsorbTextureTest, GP.SetControlEnabled, GP.SetControlsEnabled
-local ApplyBars, ControlMeta, RegisterControl = GP.ApplyBars, GP.ControlMeta, GP.RegisterControl
-local IsAbsorbTextureTestEnabled = GP.IsAbsorbTextureTestEnabled
+local ApplyBars, ControlMeta = GP.ApplyBars, GP.ControlMeta
 local BAR_SETTING_BY_PATH = {
     ["highlight.boss_target.mode"] = "general.bossTargetOutlineMode",
     ["rounded.roundedFramesEnabled"] = "bars.roundedFramesEnabled",
@@ -261,14 +250,14 @@ local function Meta(path, classification, exact)
     end
     return ControlMeta("opt_bars", "global", path, classification, resolved)
 end
--- Page field policies translate into the shared typed binders; input, history,
--- refusal and refresh remain with those native bindings. A `direct` page passes
+-- Field policies translate into the shared typed binders; input, history,
+-- refusal and refresh remain with those native bindings. A `direct` row set passes
 -- its plain reader, setter and apply functions instead of wrappers: they are
 -- called as read(key, fallback, row.legacyKey), write(key, value, row.reason,
 -- true) and changed(row.reason, row.gradientKind), so a slider drag step makes
 -- no wrapper hop. A constant default is used as is, without a default call.
 -- The declaration one row binds to its control: options is { read, write, changed, raw, direct }. The editor's Bars rows
--- (Specs/MSUF_Menu2_Specs_Bars.lua) read and write through the same one without building this page.
+-- (Specs/MSUF_Menu2_Specs_Bars.lua) read and write through it.
 function Rows.Declaration(options, row, kind)
     local read, write, changed, raw, direct = options.read, options.write, options.changed, options.raw, options.direct
     local fallback = row[3]
@@ -277,14 +266,6 @@ function Rows.Declaration(options, row, kind)
     if direct then readArg = row.legacyKey end
     local function Default()
         return defaultIsFunction and fallback() or fallback
-    end
-    local function Get()
-        local fallback = Default()
-        local value = read(row[2], fallback, readArg)
-        if row.readValue then return row.readValue(value, fallback) end
-        if kind == "toggle" then return row.defaultOn and fallback and value ~= false or value == true end
-        if kind == "slider" or row.numeric then return tonumber(value) or fallback end
-        return value
     end
     -- Scalar row policy is fixed when the control is built; profile and
     -- scope values still resolve through the live reader on every refresh.
@@ -321,7 +302,7 @@ function Rows.Declaration(options, row, kind)
     local meta = row.meta or Meta(row.path or row[2], row.classification, row.exact)
     local spec = { id = meta.controlId, kind = kind, key = row[2], labelKey = row[4][1],
         scope = "bars", applyDomain = row.domain or "bars", meta = meta,
-        get = get or Get, set = not row.write and (row.set or Set) or nil, write = row.write,
+        get = get, set = not row.write and (row.set or Set) or nil, write = row.write,
         writeTargets = row.writeTargets,
         companionWrites = row.companionWrites,
         customSetReason = row.customSetReason or "Writes scoped bar ownership markers, companion fields or preview commands." }
@@ -330,24 +311,15 @@ function Rows.Declaration(options, row, kind)
     end
     return spec
 end
-function Rows.Options(read, write, changed, raw, direct)
-    local options = { read = read, write = write, changed = changed, raw = raw, direct = direct }
-    return { bind = function(ctx, widget, row, kind) Rows.Schema.Bind(ctx, widget, Rows.Declaration(options, row, kind)) end }
-end
-Rows.Commands = Rows.Options()
+-- The options of a row that reads and writes through its own accessors: none of read, write, changed, raw or direct.
+Rows.Commands = {}
 -- A string `tip` on a row is the standard tooltip: the row label as title, with the
--- options named by `tipOpts` ("label" by default, or "plain" / "power").
+-- options named by `tipOpts` ("label" by default, or "plain" / "power"). Specs_Bars builds it.
 Rows.tipOpts = {
     label = { hook = true, labelHit = true },
     plain = { hook = true },
     power = { hook = true, labelHit = true, labelHitWhenDisabled = true },
 }
-function Rows.Build(ctx, parent, rows, opts, refs)
-    for _, row in ipairs(rows) do
-        if type(row.tip) == "string" then row.tip = { row[4][1], row.tip, Rows.tipOpts[row.tipOpts or "label"] } end
-    end
-    return Rows.Schema.Build(ctx, parent, rows, opts, refs)
-end
 local HIGHLIGHT_ORDER_KEYS = { "dispel", "aggro", "purge", "bossTarget" }
 local HIGHLIGHT_ORDER_ALLOWED = { dispel = true, aggro = true, purge = true, bossTarget = true }
 local HIGHLIGHT_ORDER_VALUES = {}
@@ -446,16 +418,8 @@ local function EnsureUnitFrameAuraSensorsForScope()
     end
     return changed
 end
--- Scope rules are shared by all page sections. Keeping them outside the page builder
--- prevents every widget callback from being routed through one giant closure.
+-- Scope rules every Bars row shares.
 local function SharedScope() return CurrentBarsScope() == "shared" end
-local ReloadAfterCombatCheck = function()
-    if InCombatLockdown and InCombatLockdown() then
-        if print then print(M.Tr("|cffff5555MSUF|r: Can't reload UI in combat. Leave combat, then type /reload.")) end
-    elseif type(ReloadUI) == "function" then
-        ReloadUI()
-    end
-end
 
 local function GroupScope()
     local scope = CurrentBarsScope()
@@ -468,13 +432,17 @@ local function PurgeScopeSupported()
 end
 local function ScopedControls() return SharedScope() or ScopeHasOverride(CurrentBarsScope(), "hlOverride") end
 local function HighlightControls() return CurrentBarsScope() ~= nil end
+local function HighlightPriorityEnabled()
+    local value = BarScopeGet("hlPrioEnabled", nil)
+    if value == nil then value = BarScopeGet("highlightPrioEnabled", false) end
+    return value == true or value == 1 or value == "1"
+end
 local function BorderTestScope()
     local scope = CurrentBarsScope()
     return scope == "gf_party" and "party" or scope == "gf_raid" and "raid" or scope
 end
 
 -- ApplyService owns batching, combat deferral and compatibility fallbacks.
--- The old page duplicated all of that logic in seven near-identical request functions.
 Rows.applyService = MSUF.Require("MSUF_Menu2_ApplyService", FILE)
 local function RequestApply(method, reason, scope)
     return Rows.applyService[method](reason, scope)
@@ -534,24 +502,6 @@ local function ApplyRoundedRuntime()
     return RequestApply("RequestRoundedBars", "MSUF2_ROUNDED", CurrentBarsScope())
 end
 
--- One Reload button, and Escape does not answer: menu-owned prompts
--- (M.ShowPrompt), which also take the menu's popup priority.
-local function ShowDispelBorderReloadRequiredPopup()
-    M.ShowPrompt("MSUF2_DISPEL_BORDER_RELOAD_REQUIRED", {
-        text = M.Tr("Dispel border") .. "\n\n" .. M.Tr("Requires a UI reload."),
-        accept = RELOAD or M.Tr("Reload"), single = true, hideOnEscape = false,
-        onAccept = ReloadAfterCombatCheck,
-    })
-end
-
-local function ShowRoundedReloadRequiredPopup()
-    M.ShowPrompt("MSUF2_ROUNDED_RELOAD_REQUIRED", {
-        text = M.Tr("Rounded frame texture was changed.\n\nA UI reload is required because this " ..
-            "style rebuilds frame masks and protected frame visuals.\n\nReload now?"),
-        accept = RELOAD or M.Tr("Reload"), single = true, hideOnEscape = false,
-        onAccept = ReloadAfterCombatCheck,
-    })
-end
 local function SetRoundedBool(key, value, requireReload)
     value = value and true or false
     local bars = Bars()
@@ -561,7 +511,7 @@ local function SetRoundedBool(key, value, requireReload)
     if switchStyle then bars.slantedBarsEnabled = false end
     ApplyRoundedRuntime()
     if switchStyle and M.RequestRefresh then M.RequestRefresh(nil, "rounded-style-selected") end
-    if requireReload then ShowRoundedReloadRequiredPopup() end
+    if requireReload then Parts.ShowRoundedReloadRequiredPopup() end
 end
 
 local NormalizeDispelTrigger = MSUF.Require("MSUF_NormalizeDispelBorderTrigger", FILE)
@@ -652,11 +602,10 @@ local function ApplyGradientRuntime(reason, kind)
     return RequestApply("RequestBarGradients", reason or "MSUF2_GRADIENT", CurrentBarsScope())
 end
 
--- Bars keeps its normal accordion controls focused on geometry and behavior.
 -- Color targets are built only when the quiet three-dot shortcut is clicked,
 -- so no hidden swatch widgets or gameplay/runtime hooks are needed.
 -- A shortcut is defined once (TempMaxHealthColor and OutlineColor below: title, note, painter label, history source, read,
--- write, capture, restore): this page's button and the editor's row open the painter with the options built from it.
+-- write, capture, restore): the editor's row opens the painter with the options built from it.
 local function BarsColorOptions(def)
     local targets = { { label = def.label, getRGB = def.get, setRGB = def.set, captureState = def.capture,
         restoreState = def.restore, historyLabel = def.label .. " color" } }
@@ -750,7 +699,7 @@ local function SetOutlineColorForScope(r, g, b, scope)
     ScopeSetOverride(scope, "hlOverride", true)
     return changed
 end
--- The section of the temp-max-health bar refreshes the bar of the bars scope and the previews after each of its writes.
+-- The temp-max-health rows refresh the bar of the bars scope and the previews after each of their writes.
 local function RefreshTempMaxHealth(reason)
     reason = reason or "MSUF2_TEMP_MAX_HEALTH"
     RefreshTempMaxHealthBars(CurrentBarsScope(), reason)
@@ -762,8 +711,8 @@ local function BarsChannel(key, default) return tonumber(BarScopeGet(key, ReadG(
 local function BarsRGB(prefix, r, g, b)
     return BarsChannel(prefix .. "R", r), BarsChannel(prefix .. "G", g), BarsChannel(prefix .. "B", b)
 end
--- The two color shortcuts of this page (AttachBarsColorShortcut). refresh(reason) is what a write of the temp-max-health
--- section runs afterwards: the page also settles its controls there, the editor's row refreshes the bar and previews alone.
+-- The two color shortcuts of the Bars rows. refresh(reason) is what a write of the temp-max-health color runs afterwards:
+-- the editor's row passes RefreshTempMaxHealth, which refreshes the bar and previews.
 local function TempMaxHealthColor(refresh)
     return { path = "temp_max_health.color", title = "Maximum Health Loss Color", note = "Loss color for the selected Bars scope.",
         label = "Loss color", source = "menu:bars-temp-max-health-color",
@@ -873,7 +822,7 @@ local function SetBarBackgroundTextureForScope(value)
     return changed
 end
 
--- Explicit load-time exports for the following responsibility modules.
+-- Explicit load-time exports for the editor specs, the sibling Bars model files and the Bars tools.
 Parts.ApplyBars = ApplyBars
 Parts.ApplyGradientRuntime = ApplyGradientRuntime
 Parts.ApplyRoundedRuntime = ApplyRoundedRuntime
@@ -886,7 +835,6 @@ Parts.BarTextureForScope = BarTextureForScope
 Parts.Bars = Bars
 Parts.BarsColorOptions = BarsColorOptions
 Parts.BorderTestScope = BorderTestScope
-Parts.C_Timer = C_Timer
 Parts.CurrentBarsScope = CurrentBarsScope
 Parts.CurrentGradientDirectionsForScope = CurrentGradientDirectionsForScope
 Parts.DB = DB
@@ -904,24 +852,20 @@ Parts.GradientScopeSet = GradientScopeSet
 Parts.GroupScope = GroupScope
 Parts.HighlightControls = HighlightControls
 Parts.HighlightOrderCommand = HIGHLIGHT_ORDER_COMMAND
-Parts.IsAbsorbTextureTestEnabled = IsAbsorbTextureTestEnabled
+Parts.HighlightPriorityEnabled = HighlightPriorityEnabled
 Parts.IsGFScope = IsGFScope
 Parts.Meta = Meta
 Parts.NormalizeAggroMode = NormalizeAggroMode
 Parts.NormalizeDispelTrigger = NormalizeDispelTrigger
-Parts.NormalizeScopeKey = NormalizeScopeKey
 Parts.OutlineColor = OutlineColor
 Parts.PRIORITY_LABELS = PRIORITY_LABELS
-Parts.PixelLayoutRegion = PixelLayoutRegion
 Parts.PriorityColor = PriorityColor
 Parts.PriorityOrder = PriorityOrder
 Parts.PurgeScopeSupported = PurgeScopeSupported
-Parts.ROUNDED_STRENGTH_APPLY_DELAY = ROUNDED_STRENGTH_APPLY_DELAY
 Parts.ReadB = ReadB
 Parts.ReadG = ReadG
 Parts.ReadGBool = ReadGBool
 Parts.RefreshTempMaxHealth = RefreshTempMaxHealth
-Parts.RegisterControl = RegisterControl
 Parts.RequestAggroBorderRuntime = RequestAggroBorderRuntime
 Parts.RequestAllHighlightBorderRuntime = RequestAllHighlightBorderRuntime
 Parts.RequestApply = RequestApply
@@ -939,21 +883,15 @@ Parts.ScopeDBKeys = ScopeDBKeys
 Parts.ScopeHasOverride = ScopeHasOverride
 Parts.ScopeSetOverride = ScopeSetOverride
 Parts.ScopedControls = ScopedControls
-Parts.SetAbsorbTextureTest = SetAbsorbTextureTest
 Parts.SetBarBackgroundTextureForScope = SetBarBackgroundTextureForScope
 Parts.SetBarTextureForScope = SetBarTextureForScope
-Parts.SetControlEnabled = SetControlEnabled
-Parts.SetControlsEnabled = SetControlsEnabled
 Parts.SetRoundedBool = SetRoundedBool
 Parts.SharedScope = SharedScope
-Parts.ShowDispelBorderReloadRequiredPopup = ShowDispelBorderReloadRequiredPopup
-Parts.T = T
 Parts.TempMaxHealthColor = TempMaxHealthColor
 Parts.TextureControlsActive = TextureControlsActive
 Parts.TextureValues = TextureValues
 Parts.ToggleGradientDirectionForScope = ToggleGradientDirectionForScope
 Parts.VT = VT
-Parts.W = W
 Parts.floor = floor
 Parts.max = max
 Parts.min = min

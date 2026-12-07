@@ -1,5 +1,5 @@
--- GlobalBars: Textures responsibility.
-local addonName, MSUF = ...
+-- Bars model: the texture scope reads and writes, the override reset and the absorb anchor previews.
+local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.GlobalBarsParts
 local BarBackgroundTextureForScope = Parts.BarBackgroundTextureForScope
@@ -15,8 +15,8 @@ local ScopeSetOverride = Parts.ScopeSetOverride
 local max = Parts.max
 local min = Parts.min
 
--- Reset: every unit and group scope follows Shared again, and its own slanted cut direction goes. The Bars page's Reset button and
--- the editor's row (Specs/MSUF_Menu2_Specs_BarsGlobal.lua) both run it; `ctx` is the one to repaint.
+-- Reset: every unit and group scope follows Shared again, and its own slanted cut direction goes. The editor's row
+-- (Specs/MSUF_Menu2_Specs_BarsGlobal.lua) runs it; `ctx` is the one to repaint.
 local function ResetScopeOverrides(ctx)
     local scopeValues = GP.SCOPE_VALUES
     local resetDirections = false

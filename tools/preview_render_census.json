@@ -665,7 +665,7 @@
       "review_note": "2026-12-06 legacy7del: deleted the unused UP.ARENA_TRINKET_FIELDS constant (old Reset section field list). TrinketPreview is untouched."
     },
     {
-      "file": "Pages/MSUF_Menu2_GlobalBars.lua",
+      "file": "Model/MSUF_Menu2_Model_Bars.lua",
       "runtime_owner": "UF UnitScene / GF Scene",
       "before_sha256": "8cf6cd9f6c8414910935905ab956a2a21b93b1f11aa8b94ef1b0fccc0001b610",
       "before_physical": 159,
@@ -693,7 +693,7 @@
           1934
         ]
       ],
-      "source_sha256": "8d3f815811126ea04f2e6dab1ebd25219d997877231054d7bd54f2f55e2ef1ff",
+      "source_sha256": "fa20b16475fa7011087536cabc7d21cce44523e7961bdbd93f9d4053101b5679",
       "adapter_exclusions": [
         {
           "name": "CreateRoundedTexturePreview",
@@ -711,22 +711,22 @@
       "declaration_exclusions": [],
       "support_sources": [
         {
-          "file": "Pages/MSUF_Menu2_GlobalBars_Textures.lua",
-          "source_sha256": "ee2a5d72853c7247f13327c70a6cb81bd5ccfeb4b329ebd4414a2ade3d814dbd",
+          "file": "Model/MSUF_Menu2_Model_Bars_Textures.lua",
+          "source_sha256": "7980c69e8a15378c712dc0bac059b6dbd83e141229a9f254e0e06b441661da4a",
           "review_note": "2026-11-24: material samples still use NewRuntimeUnitSurface. 2026-12-06 legacy7del: support source GlobalBars_Textures lost GP.BuildBarMaterialPreview (the old Bars page material preview; no caller, the Bars editor draws its own) with its sample helpers; GlobalBars lost the unused RegisterSegment and ShapePreviewScope. No painter was added."
         },
         {
-          "file": "Pages/MSUF_Menu2_GlobalBars_Shapes.lua",
-          "source_sha256": "6fdf3489dd21aa95f902bd8c82edc66695efb543fc551056ba4784e2734db3f0",
+          "file": "Model/MSUF_Menu2_Model_Bars_Shapes.lua",
+          "source_sha256": "2c793f5b8e8773dbf40c8354bfdf6c71bb313144854e50bff6ad81a574f32c96",
           "review_note": "2026-12-02: The outline section builds controls and refreshes the normal preview through its existing adapter."
         },
         {
-          "file": "Pages/MSUF_Menu2_GlobalBars_Highlights.lua",
-          "source_sha256": "a5a558ff54ffeffeb690737b78543aec8379d609f1443aa7c92c89fceeb788c2",
+          "file": "Tools/MSUF_Menu2_Tools_Bars.lua",
+          "source_sha256": "b997be06f2e70904340e49e45590c7ab1b8de67d6c54d2c455661c63460d76e9",
           "review_note": "2026-12-02: The highlight controls configure the existing target, boss and unit highlight preview owners."
         }
       ],
-      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-24: the shape sample still uses NewRuntimeUnitSurface; counts unchanged. 2026-12-02: The bar-outline interior setting is routed through the existing control map. 2026-12-06: re-reviewed the file and its three support sources against their pinned versions. GlobalBars: Rows.Declaration and the shortcut color options are shared with the editor rows; the rounded and slanted preview cards and ShapePreviewSurface were removed. Textures: the page builders were removed; the absorb anchor bar preview data (AnchorPreview, ResolveBarPreviewTexture) is the same code moved from inside the page builder to file scope and still feeds the shared dropdown preview, which paints through the runtime prediction scene. Shapes: the page builders and the slanted and rounded preview cards were removed; the rounding applier and slanted writes were lifted out of them. Highlights: the priority drag list was moved out of its page builder unchanged. Counts retained."
+      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-24: the shape sample still uses NewRuntimeUnitSurface; counts unchanged. 2026-12-02: The bar-outline interior setting is routed through the existing control map. 2026-12-06: re-reviewed the file and its three support sources against their pinned versions. GlobalBars: Rows.Declaration and the shortcut color options are shared with the editor rows; the rounded and slanted preview cards and ShapePreviewSurface were removed. Textures: the page builders were removed; the absorb anchor bar preview data (AnchorPreview, ResolveBarPreviewTexture) is the same code moved from inside the page builder to file scope and still feeds the shared dropdown preview, which paints through the runtime prediction scene. Shapes: the page builders and the slanted and rounded preview cards were removed; the rounding applier and slanted writes were lifted out of them. Highlights: the priority drag list was moved out of its page builder unchanged. 2026-12-07 PORT7 M1: the files moved without a change to what they draw: GlobalBars, Textures and Shapes to Model/MSUF_Menu2_Model_Bars*.lua, the priority drag list (the Highlights support source) into Tools/MSUF_Menu2_Tools_Bars.lua next to the reload prompts; the unused Rows.Build and Declaration getter fallback went. Round 2: the corner rounding slider applier (RoundingApplier, whole and unchanged) moved from Model/MSUF_Menu2_Model_Bars_Shapes.lua into Tools/MSUF_Menu2_Tools_Bars.lua, and the unused Rows.Options closure went. No painter was added. Counts retained."
     },
     {
       "file": "Pages/MSUF_Menu2_AdvancedColors.lua",

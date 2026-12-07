@@ -5,8 +5,8 @@ local BarsRow, ScopeReason = Specs.Bars.Row, Specs.Bars.ScopeReason
 
 -- The Bars rows of All frames (and the texture rows of the group scopes) that the Bars, Health and Power families do not carry:
 -- the Frame shape part (Rounded Texture and Slanted Bars), the four texture dropdowns, the scope bar's tool and reset, and
--- Realtime power text. Each row is the Schema row its 7.0 page binds (Pages/MSUF_Menu2_GlobalBars*.lua), minus its card position;
--- tools/tests/menu_editor_spec_equiv.lua holds each one to the page's control. Registered on first lookup: nothing resolves at load.
+-- Realtime power text. Each row is the Schema row the Bars model declares (Model/MSUF_Menu2_Model_Bars*.lua), minus a card position;
+-- tools/tests/menu_editor_spec_equiv.lua holds each one to what its spec declares. Registered on first lookup: nothing resolves at load.
 
 -- ---- Rounded Texture -------------------------------------------------------------------------------------------------
 
@@ -38,7 +38,7 @@ Specs.Late(function()
         end)
     end
 
-    -- The strength applies after a short pause, or when the drag ends (the page's applier, hooked to the slider the row built).
+    -- The strength applies after a short pause, or when the drag ends (the Tools applier, hooked to the slider the row built).
     BarsRow("rounded.rounded.corner.strength", function(GB)
         local rounding = GB.RoundingApplier()
         return { kind = "slider", options = GB.Rows.Commands, beforeBind = rounding.Attach,
@@ -133,7 +133,7 @@ Specs.Late(function()
         return textureOptions
     end
 
-    -- Foreground and background read and write the scope's texture through the page's own scoped accessors.
+    -- Foreground and background read and write the scope's texture through the Bars model's scoped accessors.
     for _, def in ipairs({
         { "textures.foreground", "foreground", "Bar textures (SharedMedia)", nil, "textures.foreground", "BarTextureForScope",
             "SetBarTextureForScope", "MSUF2_BAR_TEXTURE" },
@@ -183,11 +183,11 @@ Specs.Late(function()
                     .. "uses it; set it on the Shared scope.", tipOpts = "power" } }
     end)
 
-    -- The editor shows the page's "Editing:" scope bar as a tool row (its own header already holds the scope selector).
+    -- The editor shows the "Editing:" scope bar as a tool row (its own header already holds the scope selector).
     Specs.AddRow("menu2.opt.bars.global.scope.selector", Specs.ScopeSelectorTool)
 
-    -- "Reset all bar overrides", as the 7.0 page builds it (Pages/MSUF_Menu2_GlobalBars_Textures.lua). Its button records the one
-    -- undo step the page's scope-bar button records (T.Button's page-content default).
+    -- "Reset all bar overrides": the button runs ResetScopeOverrides (Model/MSUF_Menu2_Model_Bars_Textures.lua) and records one
+    -- undo step (history = true).
     Specs.AddRow("menu2.opt.bars.global.scope.overrides.reset", function(env)
         local GB = M.GlobalBarsParts
         local meta = GB.Meta("scope.overrides.reset", "action")

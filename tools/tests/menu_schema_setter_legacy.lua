@@ -356,7 +356,7 @@ return {
                 preview = true, power = true, text = true,
             })
         end]====] } },
-    ["GlobalBars.11"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Shapes.lua", source = [====[set = function(value)
+    ["GlobalBars.11"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Bars_Shapes.lua", source = [====[set = function(value)
             value = floor((tonumber(value) or 3) + 0.5)
             if value < 1 then value = 1 elseif value > 5 then value = 5 end
             local bars = Bars()
@@ -956,7 +956,7 @@ return {
             GP().AurasRoot(scope, true)
             GP().QueueGF(scope, "auras")
         end]====] } },
-    ["J5.GlobalBars.OutlineTexture"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Shapes.lua", source = [====[set = function(value)
+    ["J5.GlobalBars.OutlineTexture"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Bars_Shapes.lua", source = [====[set = function(value)
             BarScopeSetBars("barOutlineTexture", value or "", "MSUF2_BAR_OUTLINE_TEXTURE", true)
             RequestOutlineRuntime()
         end]====],
@@ -1392,7 +1392,7 @@ end]====] },
             if M.RequestRefresh then M.RequestRefresh(ctx, "bar-gradient-color-scope")
             elseif M.Refresh then M.Refresh(ctx) end
         end]====] },
-    ["J5.Bars.Scope"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Textures.lua",
+    ["J5.Bars.Scope"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Bars_Textures.lua",
         noWriteTable = {
             reason = "the editor scope replaces the Bars scope bar: 8.0 no longer writes general.hpPowerTextSelectedKey for Bars (7.0 did)",
             successor = "J5.Colors.Scope",

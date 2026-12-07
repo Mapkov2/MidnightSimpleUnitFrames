@@ -4,7 +4,7 @@ local Specs, Schema, W = M.EditorSpecs, M.ControlSchema, M.Widgets
 
 -- Spec family: the Whole frame switch, Health, Absorb and heal prediction, Borders and highlights.
 -- Each row is the Schema row its 7.0 page binds (Pages/MSUF_Menu2_UnitSections.lua for the Basics rows,
--- Pages/MSUF_Menu2_UnitVisual_Power.lua for the power border, Pages/MSUF_Menu2_GlobalBars*.lua for the shared Bars rows),
+-- Pages/MSUF_Menu2_UnitVisual_Power.lua for the power border, Model/MSUF_Menu2_Model_Bars*.lua for the shared Bars rows),
 -- minus its card position; tools/tests/menu_editor_spec_equiv.lua holds each one to the page's control.
 local FILE = "Shell/Menu2/Specs/MSUF_Menu2_Specs_Health.lua"
 local BarsRow, ScopeReason, ChainReason = Specs.Bars.Row, Specs.Bars.ScopeReason, Specs.Bars.ChainReason

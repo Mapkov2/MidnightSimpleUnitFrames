@@ -15,7 +15,9 @@ local groups = {
     { "Model/MSUF_Menu2_Model_Group", "Tools/MSUF_Menu2_Tools_Group", "Portrait", "Order" },
     { "Pages/MSUF_Menu2_Auras_CustomWorkspace", "Lists", "Style", "Setup" },
     { "Model/MSUF_Menu2_Model_Auras", "Tools/MSUF_Menu2_Tools_Auras", "Pages/MSUF_Menu2_Auras_Blacklist", "Pages/MSUF_Menu2_Auras_Workspace" },
-    { "Pages/MSUF_Menu2_GlobalBars", "Textures", "Shapes", "Highlights" },
+    { "Model/MSUF_Menu2_Model_Bars", "Textures", "Shapes" },
+    { "Tools/MSUF_Menu2_Tools_Bars" },
+    { "Pages/MSUF_Menu2_GlobalBars_Highlights" },
     { "Model/MSUF_Menu2_Model_GroupIndicators", "Tools/MSUF_Menu2_Tools_GroupIndicators", "Spells",
         "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells", "Pages/MSUF_Menu2_GroupIndicators_SpellControls" },
     { "MSUF_Menu2_Window", "Chrome", "Lifecycle" },
@@ -23,7 +25,7 @@ local groups = {
 }
 for _, group in ipairs(groups) do
     local document = group[1] == "MSUF_Menu2_Window" and "MSUF_Menu2.xml"
-        or group[1]:find("GlobalBars", 1, true) and "MSUF_Menu2_AfterUnitPreview.xml" or "MSUF_Menu2_AfterGroupPreview.xml"
+        or group[1]:find("Bars", 1, true) and "MSUF_Menu2_AfterUnitPreview.xml" or "MSUF_Menu2_AfterGroupPreview.xml"
     local manifest, previous = Read(base .. document):gsub("\\", "/"), 0
     for index = 1, #group do
         local name = group[index]
@@ -32,10 +34,20 @@ for _, group in ipairs(groups) do
         local _, lines = source:gsub("\n", "")
         assert(lines <= 1200, path .. ": " .. lines .. " lines exceed responsibility budget 1200")
         assert(not source:find("loadfile", 1, true), path .. ": runtime file loading replaced the manifest")
+        assert(not path:find("^Model/") or not (source:find("CreateFrame", 1, true) or source:find("PageBuilder", 1, true)
+            or source:find("%f[%w_]W%.")), path .. ": a Model file builds UI")
         local position = assert(manifest:find('file="' .. path .. '"', 1, true), path .. ": absent from load manifest")
         assert(position > previous, path .. ": responsibility modules changed load order")
         previous = position
     end
+end
+-- The Bars model loads first, then its tools with UI, then the page stub that registers the editor source.
+local barsManifest, barsAt = Read(base .. "MSUF_Menu2_AfterUnitPreview.xml"):gsub("\\", "/"), 0
+for _, path in ipairs({ "Model/MSUF_Menu2_Model_Bars.lua", "Model/MSUF_Menu2_Model_Bars_Textures.lua",
+    "Model/MSUF_Menu2_Model_Bars_Shapes.lua", "Tools/MSUF_Menu2_Tools_Bars.lua", "Pages/MSUF_Menu2_GlobalBars_Highlights.lua" }) do
+    local position = assert(barsManifest:find('file="' .. path .. '"', 1, true), path .. ": absent from load manifest")
+    assert(position > barsAt, path .. ": the Bars files load out of order (model, tools, then the page stub)")
+    barsAt = position
 end
 local function Adler(source)
     local a, b = 1, 0

@@ -1872,7 +1872,7 @@
           "    <!-- Unit/global page modules load after preview APIs, matching the established Menu2 order. -->\n"
         ],
         [
-          21,
+          22,
           "</Ui>\n"
         ]
       ]
@@ -15105,7 +15105,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Bars.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15122,7 +15122,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Highlights.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_Bars.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15139,7 +15139,24 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Shapes.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Highlights.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "loads": [
+        {
+          "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterUnitPreview.xml",
+          "order": 18,
+          "line": "    <Script file=\"{file}\"/>\n"
+        }
+      ]
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Bars_Shapes.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15156,7 +15173,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars_Textures.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Bars_Textures.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15184,7 +15201,7 @@
       "loads": [
         {
           "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterUnitPreview.xml",
-          "order": 19,
+          "order": 20,
           "line": "    <Script file=\"{file}\"/>\n"
         }
       ]
@@ -15201,7 +15218,7 @@
       "loads": [
         {
           "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterUnitPreview.xml",
-          "order": 18,
+          "order": 19,
           "line": "    <Script file=\"{file}\"/>\n"
         }
       ]
@@ -15235,7 +15252,7 @@
       "loads": [
         {
           "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterUnitPreview.xml",
-          "order": 20,
+          "order": 21,
           "line": "    <Script file=\"{file}\"/>\n"
         }
       ]

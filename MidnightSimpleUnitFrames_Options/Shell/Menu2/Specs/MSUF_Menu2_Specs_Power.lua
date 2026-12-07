@@ -278,9 +278,9 @@ Specs.AddRow("unit.power.enable_now", function(env)
         end }
 end)
 
--- The power gradient of the shared Bars page, in the unit's bars scope (M.editorBarsScope): the Power gradient switch and
--- its strength and the four direction arrows. The page binds them through Rows.Options; these rows read, write and apply the
--- same fields the same way (GradientScopeGet/Set, ApplyGradientRuntime) without building that page.
+-- The power gradient of the shared Bars settings, in the unit's bars scope (M.editorBarsScope): the Power gradient switch and
+-- its strength and the four direction arrows. These rows read, write and apply the bars fields through the Bars model
+-- (GradientScopeGet/Set, ApplyGradientRuntime), with no Bars page built.
 local function GradientActive() return M.GlobalBarsParts.GradientControlsActive() end
 local function PowerGradientOn()
     local GB = M.GlobalBarsParts
