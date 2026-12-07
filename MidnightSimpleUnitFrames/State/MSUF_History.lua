@@ -1204,7 +1204,8 @@ end
 local function ApplyHistorySnapshot(snapshot, reason, source, trustProfile)
     return RunHistoryRestore(snapshot, reason, source, RestoreHistorySnapshot, trustProfile)
 end
--- Earlier clients and external editors use this snapshot pair independently of the tour UI.
+-- A whole-profile snapshot pair with no menu caller: the history contract smokes (core and Suite)
+-- capture and restore through it. The menu itself goes through Undo and Redo.
 function M.CaptureGuidedTourRestorePoint()
     if IsConfigCombatLocked() then return nil end
     local snapshot = SnapshotDB()

@@ -224,6 +224,8 @@ BARE_NAME_ONLY = re.compile(r"^%s$" % BARE_NAME)
 GLOBAL_FUNCTION = re.compile(r"function[ \t]+(%s)[ \t]*\(" % BARE_NAME)
 GLOBAL_ASSIGN = tuple(re.compile(r"(%s[A-Za-z0-9_]*)[ \t]*=(?!=)" % lead) for lead in ("MSUF", "SLASH_", "BINDING_"))
 CREATE_FRAME = re.compile(r"CreateFrame\([ \t]*[\"']\w+[\"'][ \t]*,[ \t]*" + QUOTED + r"(?![ \t]*\.\.)")
+# The Options theme's CreateFrame wrapper: `T.Panel(parent, "NAME", ...)`.
+THEME_PANEL = re.compile(r"\bT\.Panel\([^,()\n]+,[ \t]*" + QUOTED + r"(?![ \t]*\.\.)")
 POPUP_INDEX = re.compile(r"StaticPopupDialogs\[[ \t]*" + QUOTED + r"[ \t]*\][ \t]*=(?!=)")
 POPUP_FIELD = re.compile(r"StaticPopupDialogs\.(%s)[ \t]*=(?!=)" % NAME)
 # Fields of the addon namespace that carry a global-style name: the Suite reads them as host.MSUF_X.
@@ -528,6 +530,10 @@ def scan_lua(rel, text, exports, dynamic, include_namespace=True, classify_value
         for match in re.finditer(r"CreateFrame\([^,()\n]+,[ \t]*(?!nil\b|[\"'])(?P<expr>[A-Za-z_][^,)\n]*)", masked):
             if not word_before(masked, match.start()):
                 family(match, "frame")
+    if "T.Panel" in masked:
+        for match in THEME_PANEL.finditer(masked):
+            if not word_before(masked, match.start()):
+                record(quoted(match), match.start(), "frame", "frame")
     if "StaticPopupDialogs" in masked:
         for match in POPUP_INDEX.finditer(masked):
             record(quoted(match), match.start(), "popup", "popup")
@@ -916,11 +922,14 @@ MSUF_ISH = re.compile(r"^(?!MSUF_?Suite|MSUF_?SUITE|BINDING_[A-Z]+_MSUFSUITE)(?:
 # or through a small accessor function (`local function HostNamespace() return _G.MSUF_NS end`).
 CANON_TABLE = {"MSUF": "MSUF_NS"}
 # One whole operand that is a table reference: `_G.T`, `_G["T"]`, rawget(_G, "T"), `MSUF.T` (the namespace
-# holds MSUF2, MSUF_EM2 and friends), a bare name, `Func()` or `MSUF.Accessor()`.
+# holds MSUF2, MSUF_EM2 and friends), `MSUF.Require("T", caller)` or `MSUF.Optional("T")`, a bare name,
+# `Func()` or `MSUF.Accessor()`.
 OPERAND = re.compile(
     r"^(?:_G[ \t]*\.[ \t]*(?P<a>{n})"
     r"|_G[ \t]*\[[ \t]*[\"'](?P<b>{n})[\"'][ \t]*\]"
     r"|(?:rawget[ \t]*\([ \t]*_G[ \t]*,|getglobal[ \t]*\()[ \t]*[\"'](?P<c>{n})[\"'][ \t]*\)"
+    r"|(?:MSUF|ns|NS)[ \t]*\.[ \t]*(?:Require|Optional)[ \t]*\([ \t]*[\"'](?P<f>{n})[\"']"
+    r"(?:[ \t]*,[ \t]*(?:\"[^\"\n]*\"|'[^'\n]*'|[A-Za-z_][\w.]*))?[ \t]*\)"
     r"|(?:MSUF|ns|NS)[ \t]*\.[ \t]*(?P<e>{n})(?P<ecall>[ \t]*\([ \t]*\))?"
     r"|(?P<d>{n})(?P<dcall>[ \t]*\([ \t]*\))?)$".format(n=NAME))
 OPERAND_SPLIT = re.compile(r"\b(?:and|or)\b")
@@ -928,6 +937,10 @@ OPERAND_SPLIT = re.compile(r"\b(?:and|or)\b")
 ASSERT_CALL = re.compile(r"\bassert[ \t]*\(([^,()]*)(?:,[^()]*)?\)")
 # Accessor functions that hand out a tracked table (MSUF.GetMenu2Namespace() returns MSUF2).
 ACCESSORS = {"GetMenu2Namespace": "MSUF2"}
+# Shared parts tables that hand out a tracked table through a field: the search files read `local Parts =
+# MSUF.SearchIndexParts` and `local M = Parts.M`, and IndexQuery.lua sets Parts.M to MSUF2.
+PARTS_TABLES = {"SearchIndexParts": {"M": "MSUF2"}}
+PARTS_HOLDER = re.compile(r"(?m)^[ \t]*local[ \t]+(%s)[ \t]*=[ \t]*(?:MSUF|ns|NS)[ \t]*\.[ \t]*(%s)[ \t]*$" % (NAME, NAME))
 ASSIGNMENT_PATH = NAME + r"(?:[ \t]*\.[ \t]*" + NAME + r")*"
 ASSIGNMENT = re.compile(r"(?m)^[ \t]*(?:local[ \t]+)?(%s(?:[ \t]*,[ \t]*%s)*)[ \t]*=(?!=)[ \t]*(.+)$"
                         % (ASSIGNMENT_PATH, ASSIGNMENT_PATH))
@@ -965,7 +978,8 @@ def named_tables(text, tables, funcs, aliases):
         match = OPERAND.match(operand)
         if not match:
             return set()
-        name = match.group("a") or match.group("b") or match.group("c") or match.group("d") or match.group("e")
+        name = match.group("a") or match.group("b") or match.group("c") or match.group("f") \
+            or match.group("d") or match.group("e")
         if match.group("d") and match.group("dcall"):
             got = funcs.get(name, set())
         elif match.group("e") and match.group("ecall"):
@@ -1007,6 +1021,9 @@ def addon_namespace_names(stripped):
 def table_aliases(stripped, tables, shared_fields=None):
     """Local aliases, plus proven fields of this addon's own shared namespace."""
     aliases, funcs = {}, {}
+    for holder, source in PARTS_HOLDER.findall(stripped):
+        for field, table in PARTS_TABLES.get(source, {}).items():
+            aliases[holder + "." + field] = {table}
     for namespace in addon_namespace_names(stripped):
         for field, owners in (shared_fields or {}).items():
             aliases[namespace + "." + field] = set(owners)
@@ -1623,6 +1640,24 @@ class FileScan:
     def __init__(self, root):
         self.root = root
         self.cache = {}
+        self.masks = {}
+
+    def spells(self, rel, row):
+        """Does the Lua file still spell the row's name inside a string (a name list or a quoted name)?
+
+        A name built at run time is spelled once in its exporter, in a list or a table of names; an
+        identifier or a comment that merely mentions it does not count, so dropping it from the list is seen.
+        """
+        if rel not in self.masks:
+            path = os.path.join(self.root, rel)
+            self.masks[rel] = strip_and_mask(read_text(path)) if rel.endswith(".lua") and os.path.isfile(path) else ("", "")
+        stripped, masked = self.masks[rel]
+        last = row["name"].rpartition(".")[2]
+        for spelling in {last, last.partition("_")[2]} - {""}:
+            for match in re.finditer(r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % re.escape(spelling), stripped):
+                if masked[match.start():match.end()] != spelling:
+                    return True
+        return False
 
     def get(self, rel):
         """(exports, has_dynamic_site, comment-free text) of a tracked file, or None when it is gone."""
@@ -1649,9 +1684,11 @@ class FileScan:
 def field_problem(row, scans, root, writers):
     """A nsfield row survives while some source line still writes the field (or the table builds it at run time)."""
     table, _, field = row["name"].partition(".")
+    path = row["exporter"].rsplit(":", 1)[0]
     if "dynamic" in row["note"]:
         return None
-    path = row["exporter"].rsplit(":", 1)[0]
+    if "listed" in row["note"] and scans.spells(path, row):
+        return None
     tables = table_spellings(table)
     info = scans.get(path) if path.endswith(".lua") else None
     if info is not None and any((t, f) == (table, field) for t, f, _line in writes_in_file(path, info[2], tables)):
@@ -1668,9 +1705,10 @@ def exporter_problems(rows, root):
     """Rows whose name no source exports any more.
 
     Fast path: the exporter file the row records still exports the name. A `listed` row (a table-driven
-    export) may instead spell the name as a literal there, and a `dynamic` row (built at run time) needs a
-    run-time export site there; nothing else counts, so a name left behind in a comment or an unrelated
-    string does not vouch for a renamed export. A row the recorded file no longer vouches for sends the
+    export) may instead spell the name as a literal there, or its bare name inside a name list (the names a
+    loop adds to the table or to _G), and a `dynamic` row (built at run time) needs a run-time export site
+    there; nothing else counts, so a name left behind in a comment or an unrelated identifier does not
+    vouch for a renamed export. A row the recorded file no longer vouches for sends the
     check through the whole source: a name that only moved to another file passes, a renamed or removed
     one fails with its readers.
     """
@@ -1691,7 +1729,7 @@ def exporter_problems(rows, root):
             exports, has_dynamic, text = info
             if exported_by(exports.get(name)):
                 continue
-            if "listed" in row["note"] and re.search(r"[\"']%s[\"']" % re.escape(name), text):
+            if "listed" in row["note"] and (re.search(r"[\"']%s[\"']" % re.escape(name), text) or scans.spells(path, row)):
                 continue
             if "dynamic" in row["note"] and (has_dynamic or path.endswith((".xml", ".toc"))):
                 continue

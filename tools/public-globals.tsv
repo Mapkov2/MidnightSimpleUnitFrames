@@ -32,23 +32,23 @@ MSUF2.AllowCombatClick	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF
 MSUF2.ApplyPopupFramePriority	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua:1159	MSUF_Suite_Options:Menu/SectionActions.lua:147	1	1	suite	all	Suite Menu2 reader
 MSUF2.AttachOutlineOverview	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_OutlineOverview.lua:254	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite outline settings
 MSUF2.AurasPage	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_Workspace.lua:265	MSUF_Suite:Core/HostBridgeMenu.lua:206	1	1	suite	all	Aura kit; nested BlizzardVisibilityControlId is covered by the Suite integration contract; RegisterAppearanceType and AppearanceType are not offered on 8.0, so the Suite keeps its Player aura module on its own page
-MSUF2.BeginHistoryTransaction	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:1107	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:151	1	1	suite	all	Suite Menu2 reader
+MSUF2.BeginHistoryTransaction	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:151	1	1	suite	all	listed; Suite Menu2 reader
 MSUF2.BindBoolWidget	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua:731	MSUF_Suite_Options:Menu/Controls.lua:706	1	1	suite	all	Suite Menu2 reader
 MSUF2.BindDropdownAt	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua:766	MSUF_Suite_Options:Menu/PreviewClasses.lua:38	1	1	suite	all	Suite Menu2 reader
 MSUF2.BindSegment	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings.lua:532	MSUF_Suite_Options:Pages/NameplatesWorkspace.lua:124	1	1	suite	all	Suite Menu2 reader
 MSUF2.BindSwitchAt	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua:755	MSUF_Suite_Options:Pages/ActionBars.lua:167	1	1	suite	all	Suite Menu2 reader
 MSUF2.BindTextInputAt	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua:771	MSUF_Suite_Options:Menu/Controls.lua:381	1	1	suite	all	Suite Menu2 reader
 MSUF2.BuildPageResetWarning	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_Reset.lua:709	MSUF_Suite:Core/HostBridge.lua:366	1	1	suite	all	Suite Menu2 reader
-MSUF2.CancelHistoryTransaction	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:1172	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:174	1	1	suite	all	Suite Menu2 reader
+MSUF2.CancelHistoryTransaction	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:174	1	1	suite	all	listed; Suite Menu2 reader
 MSUF2.ColorsSetPainterCategory	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua:2175	MSUF_Suite_Options:Pages/HUD.lua:24	1	1	suite	static	
-MSUF2.CommitHistoryTransaction	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:1160	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:187	1	1	suite	all	Suite Menu2 reader
+MSUF2.CommitHistoryTransaction	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:187	1	1	suite	all	listed; Suite Menu2 reader
 MSUF2.ControlMeta	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlCatalog.lua:996	MSUF_Suite_Options:Menu/Bridge.lua:533	1	1	suite	all	Suite Menu2 reader
 MSUF2.CreateLayerShortcut	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Widgets_Controls.lua:1003	MSUF_Suite:Core/HostBridgeLayer.lua:17	1	1	suite	all	Suite Menu2 layer bridge
 MSUF2.CreateMenuPopupPanel	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua:1174	MSUF_Suite_Options:Menu/SectionActions.lua:98	1	1	suite	all	Suite Menu2 reader
 MSUF2.GetControlLabel	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:86	MSUF_Suite:Core/HostBridgeMenu.lua:215	1	1	suite	all	Suite Menu2 reader
 MSUF2.GetControlSearchMeta	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:90	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
 MSUF2.GetControlTitle	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:81	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
-MSUF2.GetHistoryState	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:1204	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:120	1	1	suite	all	Suite Menu2 reader
+MSUF2.GetHistoryState	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:120	1	1	suite	all	listed; Suite Menu2 reader
 MSUF2.GetMissingSectionResolver	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:161	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
 MSUF2.GetRawSetText	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:94	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
 MSUF2.GetSearchTargetPrepare	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:72	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
@@ -61,8 +61,8 @@ MSUF2.GlobalPage	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF
 MSUF2.HOST_API_VERSION	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:54	MSUF_Suite:Core/HostBridge.lua:400	1	1	suite	all	Suite Menu2 reader
 MSUF2.IconSkinsPage	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_IconSkins.lua:60	MSUF_Suite:Core/HostBridgeMenu.lua:168	1	1	suite	all	Suite Menu2 reader; Suite nested fields (contract smoke): IconSkinsPage.RegisterArea
 MSUF2.InvalidatePage	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_PageLifecycle.lua:561	MSUF_Suite_Options:Pages/Appearance.lua:316	1	1	suite	all	Suite Menu2 reader
-MSUF2.InvalidateSearchProvider	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_IndexQuery.lua:2141	MSUF_Suite_Options:Menu/Search.lua:599	1	1	suite	all	Suite Menu2 reader
-MSUF2.IsHistoryCapturing	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:920	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:147	1	1	suite	all	Suite Menu2 reader
+MSUF2.InvalidateSearchProvider	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Catalog.lua:606	MSUF_Suite_Options:Menu/Search.lua:599	1	1	suite	all	Suite Menu2 reader
+MSUF2.IsHistoryCapturing	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:147	1	1	suite	all	listed; Suite Menu2 reader
 MSUF2.MarkContextColorHost	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:127	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
 MSUF2.MenuTimer	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua:133	MSUF_Suite_Options:Pages/CooldownManagerBars.lua:29	1	1	suite	all	Suite Menu2 reader
 MSUF2.OpenExactSettingControl	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_API.lua:64	MSUF_Suite_Options:Pages/NameplatesEditorLayers.lua:119	1	1	suite	all	Suite Menu2 reader
@@ -70,17 +70,17 @@ MSUF2.PageHasReset	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Men
 MSUF2.PreviewHelpers	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_PreviewHelpers.lua:11	MSUF_Suite_Options:Pages/DamageMeterPreviewEditor.lua:79	1	1	suite	all	Suite nested fields (contract smoke): ApplyPreviewChrome ArrowKeyDown CreateLayerButton EnsurePreviewBackgroundButton FlowLayerChips FocusKeyboardTarget IsTextInputFocused LayerChipButtonOpts NotePreviewElementMoved NudgeStep PreviewChromePalette RefreshSelectedLayerButtons ReleaseKeyboardCapture ShouldSkipDuplicateNudge ShowPreviewMoveCue
 MSUF2.PreviewSelectionBar	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_PreviewSelectionBar.lua:19	MSUF_Suite_Options:Pages/DamageMeterPreviewEditor.lua:127	1	1	suite	all	Suite nested fields (contract smoke): Create CreatePicker CycleHandle Refresh SetShown
 MSUF2.RebuildPageKeepingScroll	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_PageNavigation.lua:279	MSUF_Suite_Options:Pages/Appearance.lua:315	1	1	suite	all	Suite Menu2 reader
-MSUF2.Redo	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:1242	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:240	1	1	suite	all	Suite Menu2 reader
+MSUF2.Redo	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:240	1	1	suite	all	listed; Suite Menu2 reader
 MSUF2.RefreshSectionLayout	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:176	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
 MSUF2.RegisterControlMetadata	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlCatalog.lua:997	MSUF_Suite_Options:Menu/Bridge.lua:590	1	1	suite	all	Suite Menu2 reader
-MSUF2.RegisterHistoryProvider	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:162	MSUF_Suite_Options:Menu/Register.lua:13	1	1	suite	all	Suite Menu2 reader
+MSUF2.RegisterHistoryProvider	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite_Options:Menu/Register.lua:13	1	1	suite	all	listed; Suite Menu2 reader
 MSUF2.RegisterLayerOverviewProvider	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_LayerOverview.lua:221	MSUF_Suite_Options:Menu/Register.lua:251	1	1	suite	all	Suite Menu2 reader
 MSUF2.RegisterOutlineOverviewProvider	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_OutlineOverview.lua:9	MSUF_Suite:Core/HostBridgeMenu.lua:18	1	1	suite	all	Suite outline settings
 MSUF2.RegisterPage	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_PageLifecycle.lua:220	MSUF_Suite_Options:Menu/Register.lua:186	1	1	suite	all	Suite Menu2 reader
 MSUF2.RegisterPageResetProvider	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_PageResetProviders.lua:81	MSUF_Suite:Core/HostBridge.lua:351	1	1	suite	all	Suite Menu2 reader
-MSUF2.RegisterSearchAvailability	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_IndexQuery.lua:2133	MSUF_Suite_Options:Menu/Search.lua:598	1	1	suite	all	Suite Menu2 reader
-MSUF2.RegisterSearchProvider	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_IndexQuery.lua:2119	MSUF_Suite_Options:Menu/Search.lua:11	1	1	suite	all	Suite Menu2 reader
-MSUF2.RegisterSearchWidget	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_IndexQuery.lua:1365	MSUF_Suite_Options:Pages/QualityOfLife.lua:458	1	1	suite	all	Suite Menu2 reader
+MSUF2.RegisterSearchAvailability	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Catalog.lua:598	MSUF_Suite_Options:Menu/Search.lua:598	1	1	suite	all	Suite Menu2 reader
+MSUF2.RegisterSearchProvider	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Catalog.lua:585	MSUF_Suite_Options:Menu/Search.lua:11	1	1	suite	all	Suite Menu2 reader
+MSUF2.RegisterSearchWidget	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Registry.lua:392	MSUF_Suite_Options:Pages/QualityOfLife.lua:458	1	1	suite	all	Suite Menu2 reader
 MSUF2.RelayoutPageHeaderHost	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua:1947	MSUF_Suite_Options:Menu/Workspace.lua:11|MSUF_Suite_Options:Pages/ActionBars.lua:272|MSUF_Suite_Options:Pages/HUDWorkspace.lua:146	3	1	suite	static	
 MSUF2.ReleaseColorShortcut	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:98	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
 MSUF2.RequestRefresh	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings.lua:310	MSUF_Suite_Options:Menu/Bridge.lua:340	1	1	suite	all	Suite Menu2 reader
@@ -88,7 +88,7 @@ MSUF2.ReserveSectionActions	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2
 MSUF2.ResetBlizzardAuraVisibility	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_Reset.lua:707	MSUF_Suite:Core/HostBridgeMenu.lua:216	1	1	suite	all	Optional Aura provider reset inside the host history and combat boundary
 MSUF2.ResetPageToDefaults	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_Reset.lua:732	MSUF_Suite:Core/HostBridge.lua:367	1	1	suite	all	Suite Menu2 reader
 MSUF2.ResumeForeverPadNavigation	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua:2243	MSUF_Suite_Skin_Options:Shell/Embedded.lua:30	1	1	suite	Forever	Suite Menu2 reader
-MSUF2.RunWithHistory	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:960	MSUF_Suite_Options:Menu/Bridge.lua:200|MSUF_Suite_Skin:Rendering/WindowControls.lua:60	2	2	suite	all	Suite Menu2 reader
+MSUF2.RunWithHistory	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite_Options:Menu/Bridge.lua:200|MSUF_Suite_Skin:Rendering/WindowControls.lua:60	2	2	suite	all	listed; Suite Menu2 reader
 MSUF2.SearchBridge	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SearchBridge.lua:11	MSUF_Suite_Options:Pages/DamageMeterPreviewEditor.lua:36	1	1	suite	all	Suite nested fields (contract smoke): OpenSearchTarget
 MSUF2.SelectPage	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_PageLifecycle.lua:387	MSUF_Suite_Options:Pages/HUD.lua:23	1	1	suite	all	Suite Menu2 reader
 MSUF2.SetBuilderInsets	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:135	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
@@ -109,11 +109,11 @@ MSUF2.ShowPageResetConfirm	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/
 MSUF2.ShowStatusFeedback	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua:1641	MSUF_Suite_Options:Menu/Bridge.lua:438	1	1	suite	static	Suite Menu2 reader
 MSUF2.SkipHistoryCheckpoint	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:57	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
 MSUF2.StatusBarTextureItems	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua:1007	MSUF_Suite_Options:Menu/Controls.lua:181	1	1	suite	all	Suite Menu2 reader
-MSUF2.SyncExternalHistoryState	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:370	MSUF_Suite:Core/HostBridge.lua:382	1	1	suite	all	Suite Menu2 reader
+MSUF2.SyncExternalHistoryState	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite:Core/HostBridge.lua:382	1	1	suite	all	listed; Suite Menu2 reader
 MSUF2.Theme	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Theme.lua:7	MSUF_Suite:Core/HostBridgeMenu.lua:166|MSUF_Suite_Options:Menu/Bridge.lua:9	2	2	suite	all	Suite nested fields (contract smoke): ApplySurface Button CenterButtonLabel Font MeasureButtonWidth Panel SetTranslatedText SkinEditBox StyleScrollFrame ApplyMaterial StyleFontString colors navIconGrid navIconColors navIconAtlasVersion; optional fallback reads: Color ApplyFontRole
 MSUF2.Tr	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Theme.lua:95	MSUF_Suite_Options:Menu/Bridge.lua:19	1	1	suite	all	Suite Menu2 reader
 MSUF2.TrackRefresh	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua:1327	MSUF_Suite_Options:Menu/Bridge.lua:592	1	1	suite	all	Suite Menu2 reader
-MSUF2.Undo	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:1220	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:234	1	1	suite	all	Suite Menu2 reader
+MSUF2.Undo	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_History.lua:182	MSUF_Suite_Skin_Options:MSKIN_OptionsBootstrap.lua:234	1	1	suite	all	listed; Suite Menu2 reader
 MSUF2.UnitSectionsShared	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitSectionShared.lua:14	MSUF_Suite_Options:Pages/ActionBars.lua:368	1	1	suite	all	Suite nested fields (contract smoke): MakeScopeCopyPopup
 MSUF2.Widgets	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Dropdowns.lua:9	MSUF_Suite_Options:Menu/Bridge.lua:9|MSUF_Suite_Skin_Options:Shell/WidgetsColor.lua:62	2	2	suite	all	Suite nested fields (contract smoke): AttachContextColorShortcut AttachFixedPreviewExpander AttachPinnedPreview AttachStickyPageHeader CloseDropdown Description DescriptionDetails DividerAt Dropdown EnsureSectionContent FixedPreviewSection FocusCollapsibleSection HelpButton MeasureScopeOverrideBar MoveWidget OpenContextColors OpenDropdown PageBuilder RoleButton ScopeOverrideBar SectionSwitch SegmentTabs SetCollapsibleBadges SetCollapsibleSummary SetControlDisabledReason SetControlEnabled SetControlShown SettingsRows StyleSectionActionButton SwitchAt TopButton
 MSUF2.activeKey	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Bindings_Reset.lua:465	MSUF_Suite:Core/HostBridgeMenu.lua:292|MSUF_Suite_Options:Pages/Appearance.lua:315|MSUF_Suite_Options:Pages/DataTextsWorkspace.lua:98	3	2	suite	static	
@@ -123,7 +123,7 @@ MSUF2.navItems	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_N
 MSUF2.navPrimaryForKey	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Navigation.lua:73	MSUF_Suite_Options:Menu/Register.lua:152	1	1	suite	all	Suite Menu2 reader
 MSUF2NativeDropdownList	frame	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Dropdowns.lua:383	MSUF_Suite_Options:Pages/CooldownManagerWidgets.lua:77	1	1	suite	static	
 MSUF2_Open	function	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_API.lua:17	MSUF_Suite:Core/Menu.lua:53|MapkoSkin:Core/Suite.lua:274|MSUF_Suite_Skin:Adapters/OwnedMicroBarEditMode.lua:198	3	3	suite,external	all	
-MSUF2_Window	frame	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua:827	blizzard:UISpecialFrames:827	0	0	blizzard-contract	static	
+MSUF2_Window	frame	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_Chrome.lua:63	blizzard:UISpecialFrames:94	0	0	blizzard-contract	static	
 MSUF_*	dynamic	-	Auras2:MSUF_A2_Events.lua:204|Auras2:MSUF_A2_Render.lua:687	2	1	external	static	prefix,wildcard
 MSUF_ActiveProfile	value	MidnightSimpleUnitFrames/Runtime/MSUF_SlashCommands.lua:110	MSUF_Suite:Core/HostBridge.lua:543|MapkoSkin:Core/SuiteProfiles.lua:38	2	2	suite,external	all	
 MSUF_AddonCompartment_OnClick	function	MidnightSimpleUnitFrames/Shell/MSUF_AddonCompartment.lua:8	blizzard:AddonCompartment:24	0	0	blizzard-contract	all	
@@ -161,22 +161,22 @@ MSUF_EncodeCompactTable	function	MidnightSimpleUnitFrames/State/MSUF_ProfileCode
 MSUF_EnsureCooldownWidthObservers	function	MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_Factory.lua:1173	MSUF_Suite:Core/HostBridge.lua:298	1	1	suite	all	
 MSUF_FontApplyEpoch	value	MidnightSimpleUnitFrames/Runtime/MSUF_FontRuntime.lua:132	MSUF_Suite:Core/FontBridge.lua:25|MSUF_Suite_ActionBars:Controller.lua:226|MSUF_Suite_Bags:Bags.lua:510	6	6	suite	all	
 MSUF_GF_*	dynamic	-	!!!MSUFPerfy:Commands.lua:441	1	1	external	static	prefix
-MSUF_GetActiveCooldownAnchorProvider	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:976	integration:MSUF_Integration_ThirdPartyAnchors.lua:976	0	0	integration	all	
-MSUF_GetArcUICooldownAnchor	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:972	integration:MSUF_Integration_ThirdPartyAnchors.lua:972	0	0	integration	all	
-MSUF_GetAutomaticCooldownAnchorProvider	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:445	integration:MSUF_Integration_ThirdPartyAnchors.lua:445	0	0	integration	all	
+MSUF_GetActiveCooldownAnchorProvider	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:983	integration:MSUF_Integration_ThirdPartyAnchors.lua:976	0	0	integration	all	listed
+MSUF_GetArcUICooldownAnchor	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:983	integration:MSUF_Integration_ThirdPartyAnchors.lua:972	0	0	integration	all	listed
+MSUF_GetAutomaticCooldownAnchorProvider	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:983	integration:MSUF_Integration_ThirdPartyAnchors.lua:445	0	0	integration	all	listed
 MSUF_GetConfiguredFontColor	function	MidnightSimpleUnitFrames/Runtime/MSUF_Colors.lua:210	Auras2:MSUF_A2_CooldownText.lua:132	1	1	external	all	shared Runtime owner; compatibility aliases retained
-MSUF_GetCooldownAnchorConsentDecision	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:457	integration:MSUF_Integration_ThirdPartyAnchors.lua:457	0	0	integration	all	
+MSUF_GetCooldownAnchorConsentDecision	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:983	integration:MSUF_Integration_ThirdPartyAnchors.lua:457	0	0	integration	all	listed
 MSUF_GetCooldownAnchorScaledWidth	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:542	integration:MSUF_Integration_ThirdPartyAnchors.lua:542	0	0	integration	all	
-MSUF_GetCoolinatorCooldownAnchor	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:964	integration:MSUF_Integration_ThirdPartyAnchors.lua:964	0	0	integration	all	
+MSUF_GetCoolinatorCooldownAnchor	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:983	integration:MSUF_Integration_ThirdPartyAnchors.lua:964	0	0	integration	all	listed
 MSUF_GetDefaultProfileForNewCharacters	function	MidnightSimpleUnitFrames/State/MSUF_Profiles.lua:145	MSUF_Suite:Core/HostBridge.lua:594	1	1	suite	all	
-MSUF_GetEllesmereCooldownAnchor	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:968	integration:MSUF_Integration_ThirdPartyAnchors.lua:968	0	0	integration	all	
+MSUF_GetEllesmereCooldownAnchor	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:983	integration:MSUF_Integration_ThirdPartyAnchors.lua:968	0	0	integration	all	listed
 MSUF_GetFontFlags	function	MidnightSimpleUnitFrames/Runtime/MSUF_Fonts.lua:417	MSUF_Suite:Core/NameplateStyle.lua:309	1	1	suite	all	shared Runtime owner; compatibility aliases retained
 MSUF_GetFontPath	function	MidnightSimpleUnitFrames/Runtime/MSUF_Fonts.lua:416	MSUF_Suite:Core/NameplateStyle.lua:301|MSUF_Suite_Skin:Core/Typography.lua:74|MSUF_Suite:Core/Platform.lua:419	3	2	suite	all	shared Runtime owner; compatibility aliases retained
 MSUF_GetFontPathForKey	function	MidnightSimpleUnitFrames/Runtime/MSUF_Fonts.lua:347	MSUF_Suite:Core/Platform.lua:328	1	1	suite	all	shared Runtime owner; compatibility aliases retained
 MSUF_GetGlobalFontSettings	function	MidnightSimpleUnitFrames/Runtime/MSUF_Fonts.lua:410	Auras2:MSUF_A2_Apply.lua:642|MidnightRogueBars:MidnightRogueBars_EnergyBar.lua:99	2	2	external	all	shared Runtime owner; compatibility aliases retained
 MSUF_GetPixelPerfectScale	function	MidnightSimpleUnitFrames/Runtime/MSUF_UIScaleRuntime.lua:509	MSUF_Suite:Core/HostBridge.lua:595	1	1	suite	all	
-MSUF_GetSkironCooldownAnchorProxy	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:822	integration:MSUF_Integration_ThirdPartyAnchors.lua:822	0	0	integration	all	
-MSUF_GetSuiteCooldownAnchor	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:960	MSUF_Suite:Core/HostBridge.lua:586|integration:MSUF_Integration_ThirdPartyAnchors.lua:960	1	1	suite,integration	all	
+MSUF_GetSkironCooldownAnchorProxy	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:983	integration:MSUF_Integration_ThirdPartyAnchors.lua:822	0	0	integration	all	listed
+MSUF_GetSuiteCooldownAnchor	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:983	MSUF_Suite:Core/HostBridge.lua:586|integration:MSUF_Integration_ThirdPartyAnchors.lua:960	1	1	suite,integration	all	listed
 MSUF_GetUsableCooldownAnchorSize	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:541	integration:MSUF_Integration_ThirdPartyAnchors.lua:541	0	0	integration	all	
 MSUF_GlobalDB	savedvar	MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_Mainline.toc:9	MSUF_Suite:Core/HostBridge.lua:50|MapkoSkin:Core/SuiteProfiles.lua:10|blizzard:SavedVariables:9	2	2	sv,suite,external	all	
 MSUF_GroupAdditionalUnitOnLoad	function	MidnightSimpleUnitFrames/GroupFrames/MSUF_GroupFrames_Additional.lua:197	blizzard:MSUF_GroupFrames_Additional.xml:20	0	0	blizzard-contract	all	
@@ -188,8 +188,8 @@ MSUF_HostAPI.GetIconSkins	nsfield	MidnightSimpleUnitFrames/Runtime/MSUF_HostAPI.
 MSUF_HostAPI.GetKickReady	nsfield	MidnightSimpleUnitFrames/Runtime/MSUF_HostAPI.lua:262	MSUF_Suite:Core/HostBridge.lua:87	1	1	suite	all	dynamic; Suite nested fields (contract smoke): MSUF.KickReady.version MSUF.KickReady.Register MSUF.KickReady.Unregister MSUF.KickReady.SetActive MSUF.KickReady.Look MSUF.KickReady.RGBA MSUF.KickReady.FillColors MSUF.KickReady.SelectColor MSUF.KickReady.SlotCount MSUF.KickReady.Cooldown; Look.show Look.style Look.marker Look.segment Look.readyR Look.readyG Look.readyB Look.readyA Look.outline Look.boxSize Look.boxAnchor Look.boxOffsetX Look.boxOffsetY Look.texture
 MSUF_HostAPI.SetResourceStack	nsfield	MidnightSimpleUnitFrames/Runtime/MSUF_HostAPI.lua:262	MSUF_Suite:Core/HostBridge.lua:36	1	1	suite	all	dynamic
 MSUF_HostAPI.version	nsfield	MidnightSimpleUnitFrames/Runtime/MSUF_HostAPI.lua:262	MSUF_Suite:Core/HostBridge.lua:35	1	1	suite	all	dynamic
-MSUF_IsCooldownAnchorEnabled	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:449	integration:MSUF_Integration_ThirdPartyAnchors.lua:449	0	0	integration	all	
-MSUF_IsCooldownAnchorSupported	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:453	integration:MSUF_Integration_ThirdPartyAnchors.lua:453	0	0	integration	all	
+MSUF_IsCooldownAnchorEnabled	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:983	integration:MSUF_Integration_ThirdPartyAnchors.lua:449	0	0	integration	all	listed
+MSUF_IsCooldownAnchorSupported	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:983	integration:MSUF_Integration_ThirdPartyAnchors.lua:453	0	0	integration	all	listed
 MSUF_IsInEditMode	function	MidnightSimpleUnitFrames/Shell/EditMode/MSUF_EditMode_Compat.lua:43	Auras2:MSUF_A2_Events.lua:79|Auras2:MSUF_A2_Preview.lua:36|Auras2:MSUF_A2_Render.lua:637	3	1	external	all	
 MSUF_Keybind_ToggleEditMode	function	MidnightSimpleUnitFrames/Kernel/MSUF_Keybinds.lua:212	blizzard:Bindings.xml:10	0	0	blizzard-contract	all	
 MSUF_Keybind_ToggleOptions	function	MidnightSimpleUnitFrames/Kernel/MSUF_Keybinds.lua:197	blizzard:Bindings.xml:4	0	0	blizzard-contract	all	
@@ -225,7 +225,7 @@ MSUF_RegisterAnyEditModeListener	function	MidnightSimpleUnitFrames/Shell/EditMod
 MSUF_ResetGlobalUiScale	function	MidnightSimpleUnitFrames/Runtime/MSUF_UIScaleRuntime.lua:506	MSUF_Suite:Core/HostBridge.lua:124	1	1	suite	all	
 MSUF_ResolveFontKeyPath	function	MidnightSimpleUnitFrames/Runtime/MSUF_Fonts.lua:322	MSUF_Suite:Core/Platform.lua:328	1	1	suite	all	shared Runtime owner; compatibility aliases retained
 MSUF_ResolveStatusbarTextureKey	function	MidnightSimpleUnitFrames/Runtime/MSUF_MediaRuntime.lua:94	MSUF_Suite:Core/Platform.lua:340	1	1	suite	all	shared Runtime owner; compatibility aliases retained
-MSUF_SetCooldownAnchorEnabled	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:461	integration:MSUF_Integration_ThirdPartyAnchors.lua:461	0	0	integration	all	
+MSUF_SetCooldownAnchorEnabled	function	MidnightSimpleUnitFrames/Integrations/MSUF_Integration_ThirdPartyAnchors.lua:983	integration:MSUF_Integration_ThirdPartyAnchors.lua:461	0	0	integration	all	listed
 MSUF_SetCurrentProfileScreenReferenceHeight	function	MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_Config.lua:1855	MSUF_Suite:Core/HostBridge.lua:599	1	1	suite	all	
 MSUF_SetDefaultProfileForNewCharacters	function	MidnightSimpleUnitFrames/State/MSUF_Profiles.lua:150	MSUF_Suite:Core/HostBridge.lua:600	1	1	suite	all	
 MSUF_SetFontChecked	function	MidnightSimpleUnitFrames/Kernel/MSUF_Libs.lua:203	MSUF_Suite_Modules:Surfaces.lua:197|MSUF_Suite_Options:Menu/Bridge.lua:40	2	2	suite	all	
