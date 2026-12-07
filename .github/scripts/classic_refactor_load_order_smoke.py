@@ -127,15 +127,15 @@ for client in client_suffixes():
     # the siblings read M.AurasPage, and the preview reads M.AuraGroupSettings.
     workspace = menu + "Pages/MSUF_Menu2_Auras_CustomWorkspace.lua"
     check(options.count(workspace) == 1, client, "shared Custom workspace must load exactly once")
-    auraPage = menu + "Pages/MSUF_Menu2_Auras.lua"
+    auraPage = menu + "Model/MSUF_Menu2_Model_Auras.lua"
     auraGroup = menu + "Pages/MSUF_Menu2_Auras_Group.lua"
-    auraPreview = menu + "Pages/MSUF_Menu2_Auras_Preview.lua"
+    auraPreview = menu + "Preview/MSUF_Menu2_Auras_Preview.lua"
     for page in (auraPage, auraGroup, auraPreview):
         check(options.count(page) == 1, client, page, "must load exactly once")
     check(options.index(auraPage) < options.index(auraGroup) < options.index(auraPreview) < options.index(workspace),
           client, "the aura page, its Group and Preview siblings and the shared Custom workspace must load in that order")
     for helper in ("AuraSettings", "AuraControls"):
-        check(options.index(menu + f"Pages/MSUF_Menu2_{helper}.lua") < options.index(auraPage),
+        check(options.index(menu + f"Model/MSUF_Menu2_Model_{helper}.lua") < options.index(auraPage),
               client, helper, "must load before the aura page")
     for provider, consumer in (
         ("Pages/MSUF_Menu2_Group_SpellModel.lua", "Pages/MSUF_Menu2_GroupAuras.lua"),

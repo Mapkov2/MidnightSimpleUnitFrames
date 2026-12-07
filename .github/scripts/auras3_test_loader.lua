@@ -106,10 +106,6 @@ function Loader.Group(path)
         -- W.Color and W.ParseHexColor: the color picker module loads right after.
         return { path, directory .. "/MSUF_Menu2_ColorPicker.lua" }
     end
-    if entry == "MSUF_Menu2_Auras.lua" and path:find("MidnightSimpleUnitFrames_Options/", 1, true) then
-        local directory = path:match("^(.*)/")
-        return { directory .. "/MSUF_Menu2_AuraSettings.lua", directory .. "/MSUF_Menu2_AuraControls.lua", path }
-    end
     local family = families[entry]
     if not family then return nil end
     local root = path:match("^(.-)MidnightSimpleUnitFrames/Auras3/")

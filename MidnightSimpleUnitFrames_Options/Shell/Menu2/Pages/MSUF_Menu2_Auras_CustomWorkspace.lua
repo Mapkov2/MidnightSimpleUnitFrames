@@ -19,7 +19,7 @@ assert(W and T and Model and M.AuraSettings and M.AuraControls,
 local CreateFrame = CreateFrame
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local tonumber, tostring, type, pairs = tonumber, tostring, type, pairs
--- Ordinary controls are schema rows (MSUF_Menu2_Auras.lua owns the row policy).
+-- Ordinary controls are schema rows (Model_Auras PrepareRow owns the row policy, Tools_Auras Row builds them).
 local BindSwitch, BindSlider = AurasPage.Switch, AurasPage.Slider
 local BindDropdown, BindTextInput = AurasPage.Dropdown, AurasPage.TextInput
 local AURA_COOLDOWN_COLOR_REFERENCES = M.AuraSettings.AURA_COOLDOWN_COLOR_REFERENCES

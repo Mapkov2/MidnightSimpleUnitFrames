@@ -3,12 +3,12 @@ local _, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_AuraSettings.lua"
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_AuraSettings.lua"
 local EnsureDB = M.EnsureDB
 local GP = M.GroupPage or {}
 local VT, VTP = M.ValueTextList, M.ValueTextPairs
 local floor = math.floor
-local tonumber, tostring, type, pairs = tonumber, tostring, type, pairs
+local tonumber, tostring, type = tonumber, tostring, type
 
 local AccessibleNumber = M.AccessibleNumber
 
@@ -96,8 +96,6 @@ local function NormalizeAuraSortMethodForLane(lane, value, allowCustomPriority)
     return allowed[value] and value or "DEFAULT"
 end
 
-local NATIVE_EXACT_AURA_FILTERS_ENABLED = true
-
 local NATIVE_EXACT_AURA_FILTERS_TEXT = "Exact Spell IDs are used when Blizzard exposes them."
 
 local function Tr(text)
@@ -148,13 +146,6 @@ local function CurrentLane(stateKey, defaultValue)
     return lane
 end
 
-local function SetCurrentLane(stateKey, lane)
-    if M.editorAuraView then return end
-    lane = lane == "buff" and "buff" or "debuff"
-    M.SetMenuStateValue(stateKey, lane)
-    if stateKey ~= "auraStyleGFLane" then M.SetMenuStateValue("auraStyleGFLane", lane) end
-end
-
 local function LaneTitle(kind)
     if kind == "buff" then return "Buff" end
     if kind == "external" or kind == "externals" then return "External Defensive" end
@@ -189,7 +180,6 @@ M.AuraSettings = {
     AURA_COOLDOWN_COLOR_REFERENCES = AURA_COOLDOWN_COLOR_REFERENCES,
     AURA_DURATION_BAR_COLOR_REFERENCES = AURA_DURATION_BAR_COLOR_REFERENCES,
     AURA_SCOPE_LABELS = AURA_SCOPE_LABELS,
-    AURA_SCOPE_VALID = AURA_SCOPE_VALID,
     AURA_SHARED_COLOR_NOTE = AURA_SHARED_COLOR_NOTE,
     AURA_SORT_DIRECTION_VALUES = AURA_SORT_DIRECTION_VALUES,
     AccessibleNumber = AccessibleNumber,
@@ -213,12 +203,10 @@ M.AuraSettings = {
     LaneSizeKey = LaneSizeKey,
     LaneTitle = LaneTitle,
     MatchSuffix = MatchSuffix,
-    NATIVE_EXACT_AURA_FILTERS_ENABLED = NATIVE_EXACT_AURA_FILTERS_ENABLED,
     NATIVE_EXACT_AURA_FILTERS_TEXT = NATIVE_EXACT_AURA_FILTERS_TEXT,
     NormalizeAuraSortMethodForLane = NormalizeAuraSortMethodForLane,
     NormalizeDebuffTypeBorderMode = NormalizeDebuffTypeBorderMode,
     Round = Round,
     ScopeLabel = ScopeLabel,
-    SetCurrentLane = SetCurrentLane,
     Tr = Tr,
 }

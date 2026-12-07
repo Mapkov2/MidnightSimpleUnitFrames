@@ -40,9 +40,13 @@ for id, fixture in pairs(frozen) do
 end
 assert(count >= 75, "missing positional container or history-owned scalar conversions")
 local ignored = { GlobalFonts = true, UnitText = true, GroupBars = true, UnitSectionShared = true, ColorPainter = true }
+-- PORT7 moves page code into Model\, Tools\ and Public\ (as Model_<page>, Tools_<page>): the budget follows the code.
+local homes = { Pages = "", Model = "Model_", Tools = "Tools_", Public = "" }
 local manifest, seen, hand = Read("tools/module-manifest.json"), {}, 0
 for path in manifest:gmatch('"path": "([^"\n]+%.lua)"') do
-    local page = path:match("^MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_(.+)%.lua$")
+    local folder, page = path:match("^MidnightSimpleUnitFrames_Options/Shell/Menu2/(%a+)/MSUF_Menu2_(.+)%.lua$")
+    local prefix = homes[folder]
+    page = prefix and (page:sub(1, #prefix) == prefix and page:sub(#prefix + 1) or page)
     if page and not ignored[page] and not seen[path] then
         seen[path] = true
         -- The manifest can still list a page the menu no longer ships; the manifest tests own that, not this count.

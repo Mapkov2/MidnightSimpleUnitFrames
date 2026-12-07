@@ -8,13 +8,13 @@ local function Read(path)
     return source
 end
 local partial = { MSUF2 = {}, Require = function() return function() end end }
-assert(loadfile(base .. "Pages/MSUF_Menu2_Auras.lua"))("Options", partial)
+assert(loadfile(base .. "Model/MSUF_Menu2_Model_Auras.lua"))("Options", partial)
 assert(partial.MSUF2.AurasParts == nil, "unavailable aura providers published a partial dependency handoff")
 local groups = {
     { "Pages/MSUF_Menu2_AdvancedClassPower", "Layout" },
     { "Pages/MSUF_Menu2_Group", "Portrait", "Order" },
     { "Pages/MSUF_Menu2_Auras_CustomWorkspace", "Lists", "Style", "Setup" },
-    { "Pages/MSUF_Menu2_Auras", "Style", "Layout", "Blacklist", "Workspace" },
+    { "Model/MSUF_Menu2_Model_Auras", "Tools/MSUF_Menu2_Tools_Auras", "Pages/MSUF_Menu2_Auras_Blacklist", "Pages/MSUF_Menu2_Auras_Workspace" },
     { "Pages/MSUF_Menu2_GlobalBars", "Textures", "Shapes", "Highlights" },
     { "Pages/MSUF_Menu2_GroupIndicators", "Spells", "SpellControls" },
     { "MSUF_Menu2_Window", "Chrome", "Lifecycle" },
@@ -25,7 +25,8 @@ for _, group in ipairs(groups) do
         or group[1]:find("GlobalBars", 1, true) and "MSUF_Menu2_AfterUnitPreview.xml" or "MSUF_Menu2_AfterGroupPreview.xml"
     local manifest, previous = Read(base .. document):gsub("\\", "/"), 0
     for index = 1, #group do
-        local path = group[1] .. (index == 1 and "" or "_" .. group[index]) .. ".lua"
+        local part = group[index]
+        local path = (index > 1 and part:find("/", 1, true)) and part .. ".lua" or group[1] .. (index == 1 and "" or "_" .. part) .. ".lua"
         local source = Read(base .. path)
         local _, lines = source:gsub("\n", "")
         assert(lines <= 1200, path .. ": " .. lines .. " lines exceed responsibility budget 1200")

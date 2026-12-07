@@ -25,7 +25,7 @@ local floor, ceil, max, min, abs = math.floor, math.ceil, math.max, math.min, ma
 local tonumber, tostring, type, pairs = tonumber, tostring, type, pairs
 local Schema = M.ControlSchema
 -- Ordinary controls are schema rows in the "groups" scope (the row policy lives
--- in MSUF_Menu2_Auras.lua); collapsible sections declare their headers.
+-- in Model_Auras PrepareRow, the builder in Tools_Auras Row); collapsible sections declare their headers.
 local function BoundAura(ctx, parent, row) return AurasPage.Row(ctx, parent, row, "groups") end
 local AURA_SORT_DIRECTION_VALUES, ActionButton = M.AuraSettings.AURA_SORT_DIRECTION_VALUES, M.AuraControls.ActionButton
 local AddAuraTooltipHelp, AddTooltip, AnchorLabel = M.AuraControls.AddAuraTooltipHelp, M.AuraControls.AddTooltip, M.AuraSettings.AnchorLabel

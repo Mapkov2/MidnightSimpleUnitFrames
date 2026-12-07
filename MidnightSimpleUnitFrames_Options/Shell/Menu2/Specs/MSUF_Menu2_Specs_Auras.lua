@@ -11,7 +11,7 @@ local Specs = M.EditorSpecs
 local PAGE_NOTE = "Resolves the selected aura scope and lane, canonicalizes values and requests the aura runtime."
 local CELL_NOTE = "Executes the existing composite command, conversion or selection-dependent policy."
 
--- The aura pages show their help tooltip with the aura options (Pages/MSUF_Menu2_AuraControls.lua, AddTooltip). A row declares
+-- The aura pages show their help tooltip with the aura options (Tools/MSUF_Menu2_Tools_AuraControls.lua, AddTooltip). A row declares
 -- its tip as { title, body }, or a function returning one when the text needs a value that is not ready at load.
 local function Tip(tip)
     if type(tip) == "function" then tip = tip() end

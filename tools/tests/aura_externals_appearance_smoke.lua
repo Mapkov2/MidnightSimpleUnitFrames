@@ -212,7 +212,7 @@ end
 Check(Source("MidnightSimpleUnitFrames/Auras3/Runtime/MSUF_Auras3_Runtime_LaneConfig.lua")
     :find('kind == "external" and "externals"', 1, true) ~= nil,
     "the Retail external group lane does not compile the Externals Appearance")
-Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras.lua")
+Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Auras.lua")
     :find("externals=External Defensives", 1, true) ~= nil,
     "Aura Appearance does not offer External Defensives")
 Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupAuras.lua")
