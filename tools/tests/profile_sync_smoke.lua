@@ -68,6 +68,11 @@ do
 end
 assert(#unitPages>=10,"the Unit Frames page files were not found")
 Scan(unitFrames,unitPages)
+-- The unit editor spec writes shared bars keys too (it holds the detached power width the Unit Frames Power rows clear).
+-- Only its direct `bars.x =` writes count: the file also names Class Resources rows (bars.resourceMarks...).
+for key in Plain(OPTIONS.."Specs/MSUF_Menu2_Specs_Power.lua"):gmatch("%f[%w_]bars%.([%a_][%w_]*)%s*=[^=]") do
+    Add(unitFrames,key,"Specs_Power.lua")
+end
 local derived,overlaps={},{}
 for key in pairs(classResources) do
     if unitFrames[key] then overlaps[#overlaps+1]=key else derived[#derived+1]=key end
