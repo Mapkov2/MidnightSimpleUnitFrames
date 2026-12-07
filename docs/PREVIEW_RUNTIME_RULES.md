@@ -497,9 +497,9 @@ geometry or text is explanatory; the shared setting/asset resolver remains autho
 | --- | --- |
 | Group growth tiles, `Pages/MSUF_Menu2_Group.lua:DrawGrowthMiniPreview` | Colored cells and a direction arrow explain the growth choice using the tile's direction/layout descriptor. They are a diagram, without health, texts, unit regions or a roster. |
 | Boss/arena growth tiles, `Pages/MSUF_Menu2_UnitSections.lua:DrawMiniBossPreview` | A fixed number of colored rectangles and the shared tile direction arrow explain stacking. The selected direction descriptor drives the diagram; its tile dimensions are illustrative. |
-| Font/shadow samples, `Pages/MSUF_Menu2_GlobalFonts.lua:ApplyPreviewFont`, `RefreshFontPreview`, `RefreshShadowPreview` | Fixed sample text demonstrates the selected font, flags, color, scale-animation mode and shadow through the core font resolvers. It does not emulate a unit's name/health-text layout. |
+| Font/shadow samples, `Public/MSUF_Menu2_Fonts.lua:ApplyPreviewFont`, `RefreshFontPreview`, `RefreshShadowPreview` | Fixed sample text demonstrates the selected font, flags, color, scale-animation mode and shadow through the core font resolvers. It does not emulate a unit's name/health-text layout. |
 | Dropdown font specimens, `MSUF_Menu2_Dropdowns.lua:ApplyDropdownItemFont` | A font-choice item supplies its font key/object to the safe runtime font resolver; the dropdown label is the specimen. The item does not create a unit scene. |
-| Number samples, `Pages/MSUF_Menu2_GlobalMisc.lua:RefreshAbbrevSample` | A fixed list of numbers passes through `NumberFormat.FormatWith` and the selected settings. Separators merely place the examples beside one another. No copied abbreviation algorithm is permitted. |
+| Number samples, `Public/MSUF_Menu2_Misc.lua:RefreshAbbrevSample` | A fixed list of numbers passes through `NumberFormat.FormatWith` and the selected settings. Separators merely place the examples beside one another. No copied abbreviation algorithm is permitted. |
 
 For all entries, sample constants stay with their named owner and shared rendering/configuration
 logic stays with the runtime provider. A new renderer or a changed sample meaning requires

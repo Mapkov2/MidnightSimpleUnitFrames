@@ -98,7 +98,7 @@ local STATIC_ROW_CLIENT_CAPABILITY = {
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Ebuffcoveragelayer"] = "IsForever",
     -- Miscellaneous > Blizzard Frames: native Player resource pings need the ping
     -- system, which only the Mainline family (Midnight and WoW Forever) has; the
-    -- page builds the switch there only (MSUF_Menu2_GlobalMisc.lua).
+    -- page builds the switch there only (MSUF_Menu2_Misc.lua).
     ["id\031opt_misc\031menu2%2Eopt%2Emisc%2Eglobal%2Esetting%2Eplayer%2Eresource%2Eping%2Eenabled"] = "IsRetail",
     -- Castbar > Empowered Casts, built on Midnight only (MSUF_Menu2_GlobalCastbars.lua);
     -- WoW Forever shares the index file.
@@ -110,7 +110,7 @@ local STATIC_ROW_CLIENT_CAPABILITY = {
     ["id\031opt_colors\031menu2%2Eopt%2Ecolors%2Eadvanced%2Enpc%2Ecolor%2Etapped"] = "SupportsTapDenied",
     ["id\031opt_colors\031menu2%2Eopt%2Ecolors%2Eadvanced%2Enpc%2Etap%2Edenied%2Egray"] = "SupportsTapDenied",
     -- Fonts > Name shortening: Character names, built where characters carry a
-    -- surname (MSUF_Menu2_GlobalFonts.lua); Midnight shares the index file.
+    -- surname (MSUF_Menu2_Model_Fonts.lua); Midnight shares the index file.
     ["id\031opt_fonts\031menu2%2Eopt%2Efonts%2Eglobal%2Ename%2Eshortening%2Echaracter%2Ename%2Eparts"] = "HasCharacterSurnames",
 }
 -- Rows of controls a client builds only where it has the unit or group scope

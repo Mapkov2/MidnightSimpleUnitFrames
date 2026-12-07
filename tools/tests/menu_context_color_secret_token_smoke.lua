@@ -33,7 +33,7 @@ local mw = MW.Open(root, flavor, { page = "home", clientScriptBindings = true, t
 local M = mw.M
 local pages = mw.world.root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/"
 local menu = mw.world.root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/"
-local watched = { pages .. "MSUF_Menu2_AdvancedColors_Context.lua", pages .. "MSUF_Menu2_GlobalFonts.lua",
+local watched = { pages .. "MSUF_Menu2_AdvancedColors_Context.lua", menu .. "Model/MSUF_Menu2_Model_Fonts.lua", menu .. "Public/MSUF_Menu2_Fonts.lua",
     menu .. "MSUF_Menu2_EditorSpecs.lua", menu .. "MSUF_Menu2_EditorSpecRows.lua", menu .. "MSUF_Menu2_UnitEditorRows.lua",
     menu .. "MSUF_Menu2_GroupEditor.lua", menu .. "Specs/MSUF_Menu2_Specs_Text.lua", menu .. "Specs/MSUF_Menu2_Specs_Palettes.lua",
     menu .. "Specs/MSUF_Menu2_Specs_GroupLayout.lua", menu .. "Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua",

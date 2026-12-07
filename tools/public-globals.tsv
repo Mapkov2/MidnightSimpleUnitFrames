@@ -57,7 +57,7 @@ MSUF2.GetSectionEnsureVisible	nsfield	MidnightSimpleUnitFrames_Options/Shell/Men
 MSUF2.GetSectionEntry	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:103	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
 MSUF2.GetSectionRefreshState	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:153	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
 MSUF2.GetSectionWidth	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:111	MSUF_Suite:Core/HostBridgeMenu.lua:22	1	1	suite	all	Suite Menu2 reader
-MSUF2.GlobalPage	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Global.lua:901	MSUF_Suite_Options:Menu/Controls.lua:167	1	1	suite	all	Suite nested fields (contract smoke): FontValues
+MSUF2.GlobalPage	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Global.lua:694	MSUF_Suite_Options:Menu/Controls.lua:167	1	1	suite	all	Suite nested fields (contract smoke): FontValues
 MSUF2.HOST_API_VERSION	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_HostProtocol.lua:54	MSUF_Suite:Core/HostBridge.lua:400	1	1	suite	all	Suite Menu2 reader
 MSUF2.IconSkinsPage	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_IconSkins.lua:60	MSUF_Suite:Core/HostBridgeMenu.lua:168	1	1	suite	all	Suite Menu2 reader; Suite nested fields (contract smoke): IconSkinsPage.RegisterArea
 MSUF2.InvalidatePage	nsfield	MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_PageLifecycle.lua:561	MSUF_Suite_Options:Pages/Appearance.lua:316	1	1	suite	all	Suite Menu2 reader

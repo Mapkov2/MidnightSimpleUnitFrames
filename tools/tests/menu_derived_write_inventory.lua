@@ -39,7 +39,7 @@ for id, fixture in pairs(frozen) do
     end
 end
 assert(count >= 75, "missing positional container or history-owned scalar conversions")
-local ignored = { GlobalFonts = true, UnitText = true, GroupBars = true, UnitSectionShared = true, ColorPainter = true }
+local ignored = { Fonts = true, UnitText = true, GroupBars = true, UnitSectionShared = true, ColorPainter = true }
 -- PORT7 moves page code into Model\, Tools\ and Public\ (as Model_<page>, Tools_<page>): the budget follows the code.
 local homes = { Pages = "", Model = "Model_", Tools = "Tools_", Public = "" }
 local manifest, seen, hand = Read("tools/module-manifest.json"), {}, 0

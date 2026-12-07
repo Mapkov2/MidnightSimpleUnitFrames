@@ -888,7 +888,7 @@ Specs.AddRow("unit.portrait.portraitblizzarddirection", function(env)
         end }
 end)
 
--- Text settings, colors and name shortening of the shared Fonts page (Pages/MSUF_Menu2_GlobalFonts.lua). The page
+-- Text settings, colors and name shortening of the shared Fonts page (Public/MSUF_Menu2_Fonts.lua, Model/MSUF_Menu2_Model_Fonts.lua). The page
 -- reads and writes them through its font scope; the editor row runs the read, the write and the gate inside the
 -- unit's font scope (M.editorFontScope) with no Fonts page built. The family stays shared: its row only reads.
 local FONT_PREVIEW = "Changes preview or editor selection state through its existing owner."

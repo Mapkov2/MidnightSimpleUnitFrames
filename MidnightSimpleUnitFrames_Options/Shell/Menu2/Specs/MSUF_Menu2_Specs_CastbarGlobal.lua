@@ -21,7 +21,7 @@ local function TextureList() return GP.TextureValues(nil) end
 local function TextureItems(follow) return function() return M.StatusBarTextureItems(follow) end end
 
 -- What a write runs after its value is saved (the preview redraw, the focus kick and interrupt ready refreshes) is the page's own set,
--- GP.RefreshCastPreview, GP.ApplyKickReady, GP.ApplyFocusKickOptions and the rest (Pages/MSUF_Menu2_GlobalCastbars_Preview.lua).
+-- GP.RefreshCastPreview, GP.ApplyKickReady, GP.ApplyFocusKickOptions and the rest (Preview/MSUF_Menu2_GlobalCastbars_Preview.lua).
 local function InterruptDurationChanged()
     MSUF.Castbars.Config.Refresh()
     M.PlayCastbarPreviewInterrupt()

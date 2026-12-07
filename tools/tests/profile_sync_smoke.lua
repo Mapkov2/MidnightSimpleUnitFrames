@@ -55,7 +55,7 @@ end
 Scan(classResources,{"Model/MSUF_Menu2_Model_ClassPower.lua","Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup.lua",
     "Model/MSUF_Menu2_Model_ResourceExtras.lua",
     "MSUF_Menu2_AdvancedColors_Resources.lua"})
-local unitPages={"MSUF_Menu2_Global.lua"}
+local unitPages={}
 do
     -- The validated manifest includes newly split modules before git staging.
     local seen={}
@@ -70,6 +70,7 @@ end
 assert(#unitPages>=10,"the Unit Frames page files were not found")
 Scan(unitFrames,unitPages)
 Scan(unitFrames,{"MSUF_Menu2_Model_Bars.lua"},"Model/")
+Scan(unitFrames,{"MSUF_Menu2_Model_Global.lua"},"Model/")
 -- The unit editor spec writes shared bars keys too (it holds the detached power width the Unit Frames Power rows clear).
 -- Only its direct `bars.x =` writes count: the file also names Class Resources rows (bars.resourceMarks...).
 for key in Plain(OPTIONS.."Specs/MSUF_Menu2_Specs_Power.lua"):gmatch("%f[%w_]bars%.([%a_][%w_]*)%s*=[^=]") do

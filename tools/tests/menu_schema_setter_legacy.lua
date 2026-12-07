@@ -47,11 +47,11 @@ return {
         return AP.SetValue(Gameplay(), key, value, apply or defaultApply)
     end]====] },
     ["AdvancedGameplay.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedGameplay.lua", source = [====[set = function(value) return AP.SetValue(Gameplay(), key, value, apply) end]====] },
-    ["GlobalMisc.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", source = [====[set = function(v)
+    ["GlobalMisc.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Misc.lua", source = [====[set = function(v)
                 SetGBool(key, v, reason, opts or PREVIEW_FALSE)
                 if afterSet then afterSet(v) end
             end]====] },
-    ["GlobalMisc.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", source = [====[set = function(value)
+    ["GlobalMisc.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Misc.lua", source = [====[set = function(value)
                     SetG("menuBackgroundOpacity", value, "MSUF2_MENU_BACKGROUND", MENU_WRITE_OPTS)
                     if T.RefreshMenuBackgroundOpacity then T.RefreshMenuBackgroundOpacity() end
                 end]====] },
@@ -373,7 +373,7 @@ return {
             bars.roundedCornerStrength = value
             rounding.Queue()
         end]====] } },
-    ["GlobalMisc.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", source = [====[set = function(value)
+    ["GlobalMisc.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Misc.lua", source = [====[set = function(value)
             SetG("highlightThickness", floor((tonumber(value) or 6) + 0.5),
                 "MSUF2_MOUSEOVER_SIZE", MOUSEOVER_WRITE_OPTS)
         end]====] },
@@ -579,7 +579,7 @@ return {
             if def.round then value = math.floor((tonumber(value) or def.default) + 0.5) end
             M.GroupFrameAppearance.SetPriorityOption(ctx, def.field, value, def.history or def.label)
         end]====] } },
-    ["GlobalMisc.Language"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", source = [====[set = function(value)
+    ["GlobalMisc.Language"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Misc.lua", source = [====[set = function(value)
             value = value or "auto"
             SetG("menuLocale", value, "MSUF2_LOCALE", { preview = false, applyAll = false, noRuntime = true })
         end]====] },
@@ -641,7 +641,7 @@ return {
             GP.SetG("focusKickTextSize", math.floor((tonumber(v) or 12) + 0.5), "MSUF2_FOCUS_KICK_TEXT", { castbar = true, preview = true })
             GP.FocusKickTextChanged()
         end]====] } },
-    ["H4.GlobalMisc.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", source = [====[set = function(value)
+    ["H4.GlobalMisc.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Misc.lua", source = [====[set = function(value)
             value = (value == "COMPACT") and "COMPACT" or "GAME"
             -- Persist without a runtime apply, push the new style, then repaint
             -- once - so the refresh already formats with the new options instead of
@@ -1314,17 +1314,17 @@ end]====] },
                     Apply("AURAS3_CUSTOM_REMINDER_ENCHANT", true)
                     Repaint(ctx)
                 end]====] },
-    ["J5.Misc.Accent"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", source = [====[set = function(value)
+    ["J5.Misc.Accent"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Misc.lua", source = [====[set = function(value)
             if not IsAccentMode(value) then value = "midnight" end
             SetG("menuAccent", value, "MSUF2_MENU_ACCENT", MENU_WRITE_OPTS)
             RefreshAccentSwatchEnabled()
             AccentReloadCheck()
         end]====] },
-    ["J5.Misc.Highlight"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", source = [====[set = function(value)
+    ["J5.Misc.Highlight"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Misc.lua", source = [====[set = function(value)
             SetG("highlightStyle", value == "BORDER" and "BORDER" or "GRADIENT",
                 "MSUF2_MOUSEOVER_STYLE", MOUSEOVER_WRITE_OPTS)
         end]====] },
-    ["J5.Misc.MenuFont"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", source = [====[set = function(value)
+    ["J5.Misc.MenuFont"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Misc.lua", source = [====[set = function(value)
             if type(MenuFontKeySet) == "function" then
                 MenuFontKeySet(value)
             else

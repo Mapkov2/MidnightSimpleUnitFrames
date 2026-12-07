@@ -356,9 +356,14 @@
           "source_sha256": "3918eb49e8b49c8ad750218c369e6da1777efd365ef3274008b8c516c44ae99a"
         },
         {
-          "file": "Pages/MSUF_Menu2_GlobalFonts.lua",
-          "source_sha256": "124253fd5cfa23b7b7b4e324f5e22f118e77d94fbee58dfba5534e76d16f9b06",
-          "review_note": "2026-11-17: independently reviewed searchIndexed metadata on the existing ephemeral gradient opener; renderer unchanged. 2026-12-06: wording only (a comment and the font family line now name All frames); renderer unchanged. 2026-12-06 legacy7del: removed the unread Render.ComponentOrder list, the ResolveTextDragPixelDelta export chain between HandleDrag and Handles (nothing read it) and, from the UnitSectionShared support source, the dead section notice, tab frame, text slot summary and value text control helpers. No painter changed."
+          "file": "Model/MSUF_Menu2_Model_Fonts.lua",
+          "source_sha256": "cf9561cd0b9011a52f2bfca63855d5be1a29b1c58b66bb6d86d124bcbb957ad4",
+          "review_note": "2026-11-17: independently reviewed searchIndexed metadata on the existing ephemeral gradient opener; renderer unchanged. 2026-12-06: wording only (a comment and the font family line now name All frames); renderer unchanged. 2026-12-06 legacy7del: removed the unread Render.ComponentOrder list, the ResolveTextDragPixelDelta export chain between HandleDrag and Handles (nothing read it) and, from the UnitSectionShared support source, the dead section notice, tab frame, text slot summary and value text control helpers. No painter changed. 2026-12-07 PORT7 M5: the Fonts page file is split into Model/MSUF_Menu2_Model_Fonts.lua (settings, value lists, writers) and Public/MSUF_Menu2_Fonts.lua (the page rows and sample previews); every function body is byte-identical, only the file strings and the import locals changed. No painter changed."
+        },
+        {
+          "file": "Public/MSUF_Menu2_Fonts.lua",
+          "source_sha256": "aa2c4a560d1b32da5ff9ce88acaf789495f73999ccee6b175b15408566f40ccd",
+          "review_note": "2026-12-07 PORT7 M5: the page rows and sample previews of the former Pages/MSUF_Menu2_GlobalFonts.lua, moved byte-identical; only the file strings and the import locals changed. No painter changed. Round 3: the unused setSide, setChars and setNoEllipsis callbacks of the name-shortening rows were removed; no render change."
         },
         {
           "file": "Pages/MSUF_Menu2_UnitText.lua",

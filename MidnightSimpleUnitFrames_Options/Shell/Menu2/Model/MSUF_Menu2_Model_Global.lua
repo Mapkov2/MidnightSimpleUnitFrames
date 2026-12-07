@@ -4,17 +4,11 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 -- Core functions this page calls by their global names: required here at
 -- load, resolved through MSUF.Require on first use (see Core below).
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_Global.lua"
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_Global.lua"
 M.RequireGlobals(FILE, {
     "MSUF_SetDispelBorderTestMode",
     "MSUF_SetAggroBorderTestMode",
     "MSUF_SetPurgeBorderTestMode",
-    "MSUF_ShouldShowAbsorbTextureTest",
-    "MSUF_SetAbsorbTextureTestMode",
-    "MSUF_ClearAbsorbTextureTestMode",
-    "MSUF_RefreshTempMaxHealth",
-    "MSUF_RefreshPredictionBars",
-    "MSUF_UFPreview_RequestRefresh",
 })
 -- Core functions resolve through MSUF.Require on their first use and are read from
 -- this table afterwards, so a value path (slider drag, refresh) never calls Require.
@@ -27,9 +21,6 @@ end })
 -- GlobalPage helper module.
 -- Provides DB readers/writers, scope override helpers, and apply fanout used by the global
 -- fonts/bars/castbars/misc pages. Page files should reuse these helpers for consistent state.
-local W = M.Widgets
-local Schema = M.ControlSchema
-local T = M.Theme
 local VTP = M.ValueTextPairs
 
 local ControlMeta = M.ControlMeta
@@ -45,11 +36,6 @@ local function Bars()
     local db = DB()
     db.bars = db.bars or {}
     return db.bars
-end
-local function Unit(key)
-    local db = DB()
-    db[key] = db[key] or {}
-    return db[key]
 end
 local function ReadG(key, default)
     local value = G()[key]
@@ -619,95 +605,8 @@ local GLOBAL_SCOPE_VALUES = M.FilterSupportedUnitValues(VTP("shared=Shared|playe
 for _, item in ipairs(GLOBAL_SCOPE_VALUES) do
     if item.value == "targettarget" then item.width = 108 end
 end
-local function ScopeOverrideLabels(values, hasOverride)
-    local active = {}
-    if type(values) ~= "table" or type(hasOverride) ~= "function" then return active end
-    for i = 1, #values do
-        local item = values[i]
-        if item.value ~= "shared" and hasOverride(item.value) then active[#active + 1] = M.Tr(item.text or "") end
-    end
-    return active
-end
-local function BuildScopeOverrideSection(ctx, builder, opts)
-    if not (W and T and ctx and builder and type(opts) == "table") then return nil end
-    local values = opts.values or GLOBAL_SCOPE_VALUES
-    local scopeOpts = {
-        values = values,
-        width = ctx.width,
-        getValue = opts.getValue,
-        setValue = opts.setValue,
-        hasOverride = opts.hasOverride,
-    }
-    local metrics = W.MeasureScopeOverrideBar and W.MeasureScopeOverrideBar(values, scopeOpts)
-    local overrideY = math.min(-58, ((metrics and metrics.bottomY) or -40) - 18)
-    local hintY = overrideY - 34
-    local scope = builder:Section("", math.max(opts.minHeight or 128, math.abs(hintY) + (opts.heightPad or 42)))
-    if scope.title then scope.title:Hide() end
-    local rowOptions = Schema.UnitOptions()
-    rowOptions.register = function(_, widget, row)
-        RegisterControl(widget, row.meta, row.label, row.kind, row.values)
-        if row.kind == "button" then Schema.Owned(widget, ctx.key, "global") end
-    end
-    local scopeId = "menu2." .. ctx.key .. ".scope."
-    local Meta = opts.meta
-    local controls = Schema.Build(ctx, scope, {
-        { "scopebar", scopeId .. "selector", nil, { scopeOpts }, register = true,
-            writeTargets = opts.selectorWriteTargets,
-            meta = opts.selectorMeta or Meta("scope.selector", "ephemeral"), label = opts.selectorLabel or "Editing:", kind = "segment", values = values },
-        { "toggle", scopeId .. "override", false,
-            { opts.toggleLabel or "Use custom settings for this scope", 14, overrideY, opts.toggleWidth or 260 },
-            get = opts.getOverride, set = opts.setOverride or M.Noop,
-            customSetReason = "Updates scope ownership flags and seeds or clears dependent override fields.",
-            meta = opts.overrideMeta or Meta("scope.override.enabled"),
-            domain = "global" },
-        { "text", scopeId .. "overrideInfo", nil, { "", 14, overrideY, ctx.width - 130, T.colors.text } },
-        { "button", scopeId .. "reset", nil, { opts.resetLabel or "Reset", opts.resetWidth or 76, 22 },
-            anchor = { "TOPRIGHT", scope, "TOPRIGHT", -16, overrideY + 8 }, center = true, action = type(opts.reset) == "function" and opts.reset or nil,
-            register = true, meta = opts.resetMeta or Meta("scope.overrides.reset", "action"), label = opts.resetLabel or "Reset",
-            kind = "button" },
-        { "text", scopeId .. "hint", nil, { opts.hint or "", 14, hintY, ctx.width - 28, T.colors.muted } },
-    }, rowOptions)
-    local segment, override, overrideInfo = controls[scopeId .. "selector"], controls[scopeId .. "override"],
-        controls[scopeId .. "overrideInfo"]
-    local reset, hint = controls[scopeId .. "reset"], controls[scopeId .. "hint"]
-    M.TrackRefresh(ctx, function()
-        local current = scopeOpts.getValue and scopeOpts.getValue() or "shared"
-        local active = (type(opts.activeLabels) == "function" and opts.activeLabels()) or ScopeOverrideLabels(values, opts.hasOverride)
-        local shared = current == "shared"
-        local separate = opts.isSeparate and opts.isSeparate(current)
-        W.SetControlShown(override, not shared and not separate)
-        overrideInfo:SetShown(shared)
-        reset:SetShown(shared and #active > 0)
-        hint:SetShown(not separate)
-        T.SetTranslatedText(overrideInfo, "|cffffffff" .. M.Tr("Overrides:") .. "|r " .. (#active > 0 and table.concat(active, ", ") or M.Tr("None")))
-        if not separate and type(opts.updateHint) == "function" then opts.updateHint(hint, current, active, shared) end
-        if segment and segment.Refresh then segment:Refresh() end
-        hint:SetWidth(ctx.width - 28)
-    end)
-    if W.AttachStickyPageHeader then
-        W.AttachStickyPageHeader(scope, {
-            pageKey = ctx and ctx.key,
-            wrapper = ctx and ctx.wrapper,
-            gap = 4,
-            builder = builder,
-            ctx = ctx,
-        })
-    end
-    return {
-        section = scope,
-        segment = segment,
-        override = override,
-        overrideInfo = overrideInfo,
-        reset = reset,
-        hint = hint,
-        metrics = metrics,
-        overrideY = overrideY,
-        hintY = hintY,
-    }
-end
 local NormalizeHpMode = M.NormalizeHpMode
 local NormalizePowerMode = M.NormalizePowerMode
-local ApplyBars
 local GRADIENT_DIR_KEYS = {
     RIGHT = "gradientDirRight",
     LEFT = "gradientDirLeft",
@@ -785,56 +684,17 @@ local function PriorityColor(key)
     end
     return tonumber(r) or fallback[1], tonumber(g) or fallback[2], tonumber(b) or fallback[3]
 end
-local function CurrentAbsorbTestScope()
-    local scope = CurrentBarsScope()
-    if scope == "gf_party" then return "party" end
-    if scope == "gf_raid" or scope == "gf_mythicraid" then return "raid" end
-    return scope
-end
-local function IsAbsorbTextureTestEnabled(category)
-    local scope = CurrentAbsorbTestScope()
-    return Core.MSUF_ShouldShowAbsorbTextureTest(nil, scope, category) == true
-end
-local function SetAbsorbTextureTest(enabled, category)
-    if enabled and (MSUF.PublicGlobals.MSUF_InCombat or (InCombatLockdown and InCombatLockdown())) then enabled = false end
-    local scope = CurrentAbsorbTestScope()
-    Core.MSUF_SetAbsorbTextureTestMode(enabled and true or false, scope, category)
-    if category == "tempMaxHealth" then
-        Core.MSUF_RefreshTempMaxHealth(scope, "MSUF2_TEMP_MAX_HEALTH_TEST")
-        Core.MSUF_UFPreview_RequestRefresh("MSUF2_TEMP_MAX_HEALTH_TEST")
-        if type(M.RefreshGFNativePreviews) == "function" then
-            M.RefreshGFNativePreviews("MSUF2_TEMP_MAX_HEALTH_TEST")
-        end
-        return
-    end
-    Core.MSUF_RefreshPredictionBars(scope, "MSUF2_PREDICTION_TEST")
-    ApplyBars("MSUF2_PREDICTION_TEST")
-end
-local function ClearAbsorbTextureTest()
-    local wasEnabled = MSUF.PublicGlobals.MSUF_AbsorbTextureTestMode and true or false
-    Core.MSUF_ClearAbsorbTextureTestMode()
-    if wasEnabled then
-        Core.MSUF_RefreshPredictionBars(nil, "MSUF2_ABSORB_TEST_CLEAR")
-        Core.MSUF_RefreshTempMaxHealth(nil, "MSUF2_TEMP_MAX_HEALTH_TEST")
-        ApplyBars("MSUF2_ABSORB_TEST_CLEAR")
-    end
-end
-local SetControlEnabled = W.SetControlEnabled
-local SetControlsEnabled = W.SetControlsEnabled
 local function ApplyFonts(reason)
     ApplyFontsFor(CurrentFontScope(), reason)
 end
-function ApplyBars(reason)
+local function ApplyBars(reason)
     M.RequestGeneralDomains(reason or "MSUF2_BARS", { preview = true, applyAll = false, bars = true, barsScope = CurrentBarsScope() })
-end
-local function ApplyCastbars(reason)
-    M.RequestGeneralDomains(reason or "MSUF2_CASTBARS", { castbar = true, castbarTextures = true, preview = true, applyAll = false })
 end
 local GlobalPage = M.GlobalPage or {}
 M.GlobalPage = GlobalPage
 M.Assign(GlobalPage, {
     UNIT_SCOPE_KEYS = UNIT_SCOPE_KEYS, GRADIENT_DIR_KEYS = GRADIENT_DIR_KEYS, PRIORITY_LABELS = PRIORITY_LABELS,
-    NormalizePriorityKey = NormalizePriorityKey, DB = DB, G = G, Bars = Bars, Unit = Unit,
+    DB = DB, G = G, Bars = Bars,
     ReadG = ReadG, Targeted = Targeted, SetG = SetG, ReadGBool = ReadGBool, SetGBool = SetGBool,
     ReadB = ReadB, NormalizeScopeKey = NormalizeScopeKey, ScopeDBKeys = ScopeDBKeys,
     ScopeHasOverride = ScopeHasOverride, ScopeSetOverride = ScopeSetOverride, ScopeRead = ScopeRead, ScopeWrite = ScopeWrite,
@@ -854,10 +714,8 @@ M.Assign(GlobalPage, {
     MenuFontValues = MenuFontValues, MenuFontKeyGet = MenuFontKeyGet, MenuFontKeySet = MenuFontKeySet,
     TextureValues = TextureValues,
     ControlMeta = ControlMeta, RegisterControl = RegisterControl,
-    SCOPE_VALUES = GLOBAL_SCOPE_VALUES, BuildScopeOverrideSection = BuildScopeOverrideSection,
+    SCOPE_VALUES = GLOBAL_SCOPE_VALUES,
     NormalizeHpMode = NormalizeHpMode, NormalizePowerMode = NormalizePowerMode,
     PriorityOrder = PriorityOrder, PriorityColor = PriorityColor,
-    SetAbsorbTextureTest = SetAbsorbTextureTest, IsAbsorbTextureTestEnabled = IsAbsorbTextureTestEnabled,
-    ClearAbsorbTextureTest = ClearAbsorbTextureTest, SetControlEnabled = SetControlEnabled, SetControlsEnabled = SetControlsEnabled,
-    ApplyFonts = ApplyFonts, ApplyBars = ApplyBars, ApplyCastbars = ApplyCastbars,
+    ApplyFonts = ApplyFonts, ApplyBars = ApplyBars,
 })

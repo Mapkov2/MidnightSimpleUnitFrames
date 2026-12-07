@@ -4,8 +4,8 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 -- Core functions this page calls by their global names: required here at
 -- load, resolved through MSUF.Require on first use (see Core below).
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua"
-M.RequireGlobals("Shell/Menu2/Pages/MSUF_Menu2_GlobalMisc.lua", {
+local FILE = "Shell/Menu2/Public/MSUF_Menu2_Misc.lua"
+M.RequireGlobals("Shell/Menu2/Public/MSUF_Menu2_Misc.lua", {
     "MSUF_Tooltip_ShowEditPreview",
     "MSUF_SetGameMenuButtonEnabled",
     "MSUF_Grid2EditMode_SetEnabled",

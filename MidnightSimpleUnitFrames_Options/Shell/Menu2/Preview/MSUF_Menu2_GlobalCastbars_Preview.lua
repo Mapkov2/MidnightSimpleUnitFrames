@@ -2,7 +2,7 @@ local _, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_GlobalCastbars_Preview.lua"
+local FILE = "Shell/Menu2/Preview/MSUF_Menu2_GlobalCastbars_Preview.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 
 -- Menu2 global Castbars page preview.
