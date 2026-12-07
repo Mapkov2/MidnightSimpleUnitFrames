@@ -710,6 +710,17 @@
       ]
     },
     {
+      "test": "tools/tests/profile_7_parity_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/profile_decoder_quarantine_smoke.lua",
       "phase": "profiles",
       "clients": [
