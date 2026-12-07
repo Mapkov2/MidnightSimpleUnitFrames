@@ -22,12 +22,12 @@ target[178].label = "Absorb shield"
 target[179].geometry = "x"
 local contextAvailable, nativeField, focused = true, true, nil
 local refreshes = 0
-local nativeGeneration = 1
 local before = mw:Frames()
 Shell.Register("contract", { scopes = { "all", "target" }, global = "whole" }, {
     Parts = function(scope) return scope == "all" and allParts or targetParts end,
     DefaultPart = function(scope) return scope == "target" and "health" or "whole" end,
     PartGroup = function() return "Bars" end,
+    ScopeTabs = function() return { { value = "all", text = "All" }, { value = "target", text = "Target" } } end,
     BindPresence = function(ui, _, button)
         button._msuf2ControlSchema = target[1].control
         ui.unitEditorWidgets = { [target[1].key] = button, [target[1].control] = button }
@@ -47,19 +47,18 @@ Shell.Register("contract", { scopes = { "all", "target" }, global = "whole" }, {
         local row = env.CreateFrame("Frame", nil, parent)
         row:SetSize(250, 44)
         row.setting = setting
-        local generation = nativeGeneration
         function row:RefreshEditorRow() refreshes = refreshes + 1 end
-        function row:EditorSourceValid() return generation == nativeGeneration end
         return row
     end,
 })
 assert(before == mw:Frames(), "registration must be cold")
-local body = env.CreateFrame("Frame", nil, env.UIParent)
-body:SetSize(1220, 530)
 local ctx = { key = "filter-contract", wrapper = env.CreateFrame("Frame", nil, env.UIParent), refreshers = {} }
-local ui = Shell.Attach(ctx, { module = "contract", scope = "all", body = body, preview = function(_, parent)
+local ui = Shell.Attach(ctx, { module = "contract", scope = "all", preview = function(_, parent)
     return { frame = env.CreateFrame("Frame", nil, parent) }
 end })
+-- The shell builds its own body inside the page section; the test sizes it like the real window does.
+local body = ui.body
+body:SetSize(1220, 530)
 ui.listScroll:SetSize(178, 260)
 ui.inspectorPanel:SetSize(350, 240)
 ui:Layout()
@@ -163,10 +162,11 @@ assert(builds < 220 and #ui.listRows <= 12, "native rows or search buttons multi
 ui.inspectorPanel:SetVerticalScroll(0)
 ui:RefreshSelection()
 assert(refreshes > 0, "native rows were not refreshed after an external write")
-local previous = builds
-nativeGeneration = 2
+-- A second external write refreshes the rows on screen in place (the spec rows own their values); none is rebuilt.
+local previous, refreshed = builds, refreshes
 ui:RefreshSelection()
-assert(builds > previous and builds <= previous + 12, "stale binding invalidation must rebuild only visible rows")
+assert(builds == previous, "an external write rebuilt rows instead of refreshing them")
+assert(refreshes > refreshed and refreshes <= refreshed + 12, "an external write must refresh only the visible rows")
 -- The multi-switch Resource Bar has no separate parent toggle.
 local resource = { key = "resource", label = "Resource Bar", settings = {}, switches = {}, unitSection = true }
 local portrait = { key = "portrait", label = "Portrait", settings = {} }
@@ -273,7 +273,9 @@ assert(hidden == 1, "preview ownership was kept after hide")
 local steps = { [860] = { 160, 320 }, [940] = { 160, 320 }, [990] = { 160, 360 }, [1100] = { 200, 360 },
     [1287] = { 240, 400 }, [1288] = { 240, 432 }, [1440] = { 240, 432 } }
 for w, step in pairs(steps) do
-    local c = Shell.Columns(w, true)
+    ui.body:SetSize(w, 530)
+    ui:Layout()
+    local c = ui.columns
     assert(c.list >= 160 and c.inspector >= 320 and c.preview > 0 and c.inspectorX + c.inspector <= w)
     assert(c.list == step[1] and c.inspector == step[2], ("columns at %d: %d | %d | %d"):format(w, c.list, c.preview, c.inspector))
     assert(c.preview >= 600 or (c.list <= 200 and c.inspector <= 360), "list or inspector grew before the preview had 600 units")

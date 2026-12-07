@@ -144,7 +144,10 @@ local function CheckToggleSpacing(unit)
     local _, hideColumn, _, _, hideY = hideHolder:GetPoint(1)
     assert(column == hideColumn and math.abs(detachY - hideY) >= hideHolder:GetHeight(),
         "resource visibility toggle overlaps Detach from frame for " .. unit)
-    assert(hideHolder:GetHeight() >= hide:GetHeight() + 8, "resource visibility toggle clips its row for " .. unit)
+    -- Toggle rows are 32 high on purpose (second look polish): the control only has to start inside its holder and end inside it.
+    local _, anchor, _, _, hideTop = hide:GetPoint(1)
+    assert(anchor == hideHolder and hideTop <= 0, "resource visibility toggle sits above its row for " .. unit)
+    assert(hideHolder:GetHeight() >= hide:GetHeight() - hideTop, "resource visibility toggle clips its row for " .. unit)
     return hide
 end
 local control = CheckToggleSpacing("target")

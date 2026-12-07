@@ -217,10 +217,21 @@ for _, group in pairs(a3.EditMode.groups.player) do
     if group ~= aura then group:Hide() end
 end
 
+-- 8.0: a right click on an aura lane opens the editor on that lane's part; the chooser and the popup serve the left click.
+local editorPage
+core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow = function(page) editorPage = page end
 opened = nil
 Fire(aura.Hitbox, "OnMouseDown", "RightButton")
-assert(not menu and not opened, "pressed aura opened prematurely")
+assert(editorPage == nil and not menu and not opened, "aura right press opened before the click completed")
 Fire(aura.Hitbox, "OnMouseUp", "RightButton")
+assert(editorPage == "uf_player" and not menu and not opened, "aura right click did not open the editor: " .. tostring(editorPage))
+local request = core.PublicGlobals.MSUF_EM2_MenuFocusRequest
+assert(request and request.key == "player" and request.component == "auras" and request.slot == "buff"
+    and request.pageKey == "uf_player", "editor did not open on the clicked aura lane")
+
+Fire(aura.Hitbox, "OnMouseDown", "LeftButton")
+assert(not menu and not opened, "pressed aura opened prematurely")
+Fire(aura.Hitbox, "OnMouseUp", "LeftButton")
 assert(menu and #menu.rows == 3 and not opened, "aura click omitted another owner or duplicated hitbox")
 Click(unitMover, "RightButton")
 assert(menu.owner == aura and #menu.rows == 3, "forwarded aura click replaced the chooser")
