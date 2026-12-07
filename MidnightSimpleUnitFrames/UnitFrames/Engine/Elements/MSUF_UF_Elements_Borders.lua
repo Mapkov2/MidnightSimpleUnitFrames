@@ -699,7 +699,8 @@ end
 
 local function RefreshBorderTestFrames()
   if UF and UF.RefreshBorders then
-    UF.RefreshBorders()
+    -- A test mode is a runtime flag this element reads at apply: no saved setting moved, so no spec is recompiled.
+    UF.RefreshBorders(nil, true)
   end
   local gf = MSUF and MSUF.GF
   if gf then

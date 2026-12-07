@@ -87,7 +87,8 @@ local function DeferredList(entry)
 end
 
 -- true: applied work; nil: no eligible work; false: failed/deferred work.
-function UF.RefreshElements(unit, names, reason)
+-- keepSpecs: the caller changed no saved setting (a runtime test flag), so every unit's compiled spec is still current.
+function UF.RefreshElements(unit, names, reason, keepSpecs)
   if type(names) ~= "table" then return false end
   if #names == 0 then return nil end
   if InCombat() then return QueueDeferredElementRefresh(unit, names, reason) end
@@ -95,7 +96,7 @@ function UF.RefreshElements(unit, names, reason)
   if unit and not units then return nil end
   local config = UF.Config
   local refreshedAll = not unit and config and type(config.Refresh) == "function"
-  if refreshedAll then config.Refresh() end
+  if refreshedAll and not keepSpecs then config.Refresh() end
   local result
   local frames = UF.frames
   local list = units or UF.frameList
@@ -524,8 +525,8 @@ function UF.RefreshAlphas(unit)
   return result
 end
 
-function UF.RefreshBorders(unit)
-  return UF.RefreshElements(unit, BORDER_ELEMENTS, "MSUF_BORDER_LAYOUT")
+function UF.RefreshBorders(unit, keepSpecs)
+  return UF.RefreshElements(unit, BORDER_ELEMENTS, "MSUF_BORDER_LAYOUT", keepSpecs)
 end
 
 function UF.RefreshHealthLayout()

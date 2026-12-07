@@ -114,6 +114,20 @@ for _, case in ipairs({ { "player", "player.nameFontSize", 20 }, { "all frames",
     local counted = M.UnitEditorReset.Count(sliderUi, sliderPart)
     access.get = read
     assert(SavedValue(path) == value and counted == quiet, scope .. ": a failing read changed the saved key")
+    -- The reset puts the value back into the aura rows' read copy as well. That copy is rewritten in place by the next read after a
+    -- write, so a table goes into it as a copy: the saved table itself would be written to, even after the profile let go of it.
+    local field = path:match("^general%.(.+)$")
+    if field then
+        local saved = SavedValue(path, true, { value })
+        local copy = M.UnitEditorAuraRows.PreviewProfile().general
+        access.get = function() error("the row read failed") end
+        M.UnitEditorReset.Count(sliderUi, sliderPart)
+        access.get = read
+        assert(SavedValue(path) == saved and copy == M.UnitEditorAuraRows.Snapshot().general, scope .. ": the reset count replaced a table")
+        assert(copy[field] ~= saved and copy[field][1] == value, scope .. ": the read copy holds the saved table itself")
+        SavedValue(path, true, value)
+        M.UnitEditorAuraRows.Release()
+    end
     M.SyncExternalHistoryState()
     local opts
     M.ShowPrompt = function(_, spec) opts = spec end

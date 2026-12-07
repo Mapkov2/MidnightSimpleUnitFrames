@@ -79,12 +79,13 @@ end
 -- A key the factory profile leaves absent goes back to absent, as 7.0's section reset copied that absence over it (a change
 -- without a default). A row declares only a placeholder default (Name font size says 12 and reads 14), so the row itself says what
 -- an absent key reads: a key that already holds that has nothing to reset (the profile stores such defaults on its own).
--- The aura rows read a cached copy of the profile that only a write drops (rebuilding it costs a deep copy of the profile), so the
+-- The aura rows read a cached copy of the profile that only a write rewrites, so the
 -- key is cleared in that copy as well: the copy a read builds meanwhile gets the value back like the one that was held.
 local NO_COPY, IN_COPY = {}, { auras3 = true, auras2 = true, general = true }
 local function SetInCopy(path, value)
     local copy, field = Parent(M.UnitEditorAuraRows.Snapshot() or NO_COPY, path)
-    if copy then copy[field] = value end
+    -- A table goes in as a copy: the aura rows rewrite their read copy in place, and a saved table in it would be written to.
+    if copy then copy[field] = M.DeepCopy(value) end
 end
 local function ReadCleared(record, field, _, read, path)
     record[field] = nil

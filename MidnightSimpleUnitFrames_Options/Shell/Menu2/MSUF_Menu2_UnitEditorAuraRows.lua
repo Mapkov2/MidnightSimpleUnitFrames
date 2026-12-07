@@ -102,24 +102,56 @@ function Aura.AppearanceActions(ui, part)
     return { { label = "Icon Border & Shadow Colors", palette = true, header = true, click = Open } }
 end
 
-local snapshot, sourceProfile, sourceAuras, sourceGeneration
+local snapshot, stale, sourceProfile, sourceAuras, sourceGeneration
+local ROOTS = { "auras3", "auras2", "general" }
+-- Makes `target` equal a deep copy of `source` in the tables it already has: a drag rewrites the read copy on every tick, and a
+-- fresh copy each time left about 100 KB of garbage per tick.
+local function Mirror(source, target)
+    for key in pairs(target) do
+        if source[key] == nil then target[key] = nil end
+    end
+    for key, value in pairs(source) do
+        if type(value) == "table" then
+            local held = target[key]
+            if type(held) ~= "table" then
+                held = {}
+                target[key] = held
+            end
+            Mirror(value, held)
+        else
+            target[key] = value
+        end
+    end
+    return target
+end
 local function ReadProfile()
     local db = MSUF_DB
     local generation = MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3._runtimeConfigGen
-    if not snapshot or sourceProfile ~= db or sourceAuras ~= db.auras3 or generation ~= sourceGeneration then
-        sourceProfile, sourceAuras, sourceGeneration = db, db.auras3, generation
-        snapshot = { auras3 = MSUF.MSUF_DeepCopy(db.auras3), auras2 = MSUF.MSUF_DeepCopy(db.auras2),
-            general = MSUF.MSUF_DeepCopy(db.general) }
+    if not snapshot or stale or sourceProfile ~= db or sourceAuras ~= db.auras3 or generation ~= sourceGeneration then
+        snapshot = snapshot or {}
+        for _, root in ipairs(ROOTS) do
+            local source, held = db[root], snapshot[root]
+            snapshot[root] = type(source) == "table" and Mirror(source, type(held) == "table" and held or {}) or source
+        end
+        -- The copy is as a new one again: the model normalizes it and seeds its defaults anew, though its tables are the old ones.
+        snapshot.normalized = nil
+        M.AurasParts.Model.InvalidateDefaultSeedCache()
+        -- Marked current last: a rewrite that raised half way is done again by the next read.
+        sourceProfile, sourceAuras, sourceGeneration, stale = db, db.auras3, generation, false
     end
     return snapshot
 end
 
 function Aura.Release()
-    snapshot, sourceProfile, sourceAuras, sourceGeneration = nil, nil, nil, nil
+    snapshot, stale, sourceProfile, sourceAuras, sourceGeneration = nil, nil, nil, nil, nil
 end
 
--- The read copy the aura rows answer from, or nil while none is held (the part reset reads a row with one key cleared).
-function Aura.Snapshot() return snapshot end
+-- The saved aura settings changed: the next read rewrites the copy it holds.
+function Aura.Invalidate() stale = true end
+
+-- The read copy the aura rows answer from, or nil while none is current (the part reset reads a row with one key cleared).
+-- A table put into it must be a copy: the next read after a write writes into the tables the copy holds.
+function Aura.Snapshot() return not stale and snapshot or nil end
 
 function Aura.PreviewProfile()
     local profile = ReadProfile()
@@ -250,9 +282,11 @@ function Aura.Invoker(setting, _, mode)
         local writing = fn == view.setter or fn == view.action
         if mode then writing = mode == "write" end
         M.editorAuraView = view
-        model.editorReadProfile = not writing and ReadProfile() or nil
+        model.editorReadProfile = nil
         local a, b, c, d
         local function Run(...)
+            -- Inside the step: a read copy that raises is reported, and Restore still takes the aura view back.
+            if not writing then model.editorReadProfile = ReadProfile() end
             if writing and view.unit then
                 local index = tonumber(view.tab:match("^custom(%d+)$"))
                 if index then
@@ -269,7 +303,7 @@ function Aura.Invoker(setting, _, mode)
         local function Restore()
             view.item = nil
             M.editorAuraView, model.editorReadProfile = prior, priorProfile
-            if writing then snapshot = nil end
+            if writing then Aura.Invalidate() end
         end
         if MSUF.RunLabeledStep("editor native aura control", Run, Restore, ...) then return a, b, c, d end
     end

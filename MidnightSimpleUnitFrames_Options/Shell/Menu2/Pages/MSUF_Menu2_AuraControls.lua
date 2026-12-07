@@ -761,7 +761,7 @@ end
 
 local function ApplyUnit(ctx, unit, reason, refresh)
     reason = reason or "AURAS3_MENU2"
-    if M.UnitEditorAuraRows then M.UnitEditorAuraRows.Release() end
+    if M.UnitEditorAuraRows then M.UnitEditorAuraRows.Invalidate() end
     RequestAuraRuntime(unit or "shared", reason)
     if refresh == true then QueueAuraPageControlRefresh(ctx, reason) end
 end

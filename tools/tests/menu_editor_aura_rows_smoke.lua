@@ -240,3 +240,83 @@ for _, part in ipairs(ui.parts) do
         end
     end
 end
+
+-- A write keeps the tables of the read copy (a drag writes on every tick, and a new deep copy each time was about 100 KB of garbage
+-- per tick). The rows then read from the rewritten copy what they read from a new one, and no read reaches the saved profile.
+-- The whole copy is compared as well: a row answers with its own default where the copy lost a seeded one.
+local function Reads()
+    local out = {}
+    for _, scope in ipairs({ "all frames", "target" }) do
+        ui:SetScope(scope)
+        local first = #out
+        for _, part in ipairs(ui.parts) do
+            for _, row in ipairs(part.settings) do
+                local aura = row.prepareKind == "unitAuraWorkspace" or row.prepareKind == "auraStyleContainer" or row.page == "auras3_styling"
+                local access = aura and Aura.IsAvailable(row) and Specs.RowAccess(row, scope)
+                if access then out[#out + 1] = scope .. " " .. row.key .. " = " .. Snapshot({ access.get() }) end
+            end
+        end
+        assert(#out - first > 20, "only " .. #out - first .. " aura rows answer in " .. scope)
+    end
+    return table.concat(out, "\n"), Snapshot(assert(Aura.Snapshot(), "no read copy after a read"))
+end
+local function SameAsNew(step)
+    local saved = Snapshot(db)
+    local rewritten, rewrittenCopy = Reads()
+    assert(saved == Snapshot(db), step .. ": reading the aura rows changed the saved profile")
+    Aura.Release()
+    local new, newCopy = Reads()
+    assert(saved == Snapshot(db), step .. ": reading the aura rows from a new copy changed the saved profile")
+    assert(rewritten == new, step .. ": the rows read another value from the rewritten copy than from a new one")
+    assert(rewrittenCopy == newCopy, step .. ": the rewritten copy is not what a new copy is after the same reads")
+end
+local amountGet, amountSet = Binding(Find("unit-workspace.lane.buff.layout.max-icons", "buff_layout"))
+local amount = amountGet()
+local copy = assert(Aura.Snapshot(), "no read copy after a read")
+local copied = assert(copy.auras3)
+for tick = 1, 4 do
+    amountSet(amount + tick)
+    assert(Aura.Snapshot() == nil, "a write left the read copy current")
+    assert(amountGet() == amount + tick, "the row does not read its own write")
+    assert(Aura.Snapshot() == copy and copy.auras3 == copied, "write " .. tick .. " replaced the read copy instead of rewriting it")
+end
+SameAsNew("slider writes")
+-- A saved key that goes away (a reset clears keys) is gone from the rewritten copy as well.
+local lane = db.auras3.perUnit.target
+lane.copyProbe = { 1 }
+amountSet(amount)
+amountGet()
+assert(Aura.Snapshot().auras3.perUnit.target.copyProbe[1] == 1, "a new saved key did not reach the read copy")
+lane.copyProbe = nil
+amountSet(amount)
+amountGet()
+assert(Aura.Snapshot().auras3.perUnit.target.copyProbe == nil, "a cleared key stayed in the read copy")
+SameAsNew("cleared key")
+-- The copy is marked current only when its rewrite is through, so that a rewrite that raised half way is done again by the next
+-- read: at the rewrite's last step, the seed cache call, the copy is not current yet.
+local model, current = M.AurasParts.Model, nil
+local invalidate = model.InvalidateDefaultSeedCache
+model.InvalidateDefaultSeedCache = function(...)
+    current = Aura.Snapshot() ~= nil
+    return invalidate(...)
+end
+Aura.Invalidate()
+Aura.PreviewProfile()
+model.InvalidateDefaultSeedCache = invalidate
+assert(current == false, "the read copy is marked current before its rewrite is through")
+assert(Aura.Snapshot(), "the rewritten read copy is not current")
+-- A read copy that raises is reported by the row's own step, which takes the aura view back: the row then reads again.
+local reported = #mw.world.reported
+db.general.copyProbe = 1
+Aura.Invalidate()
+amountGet()
+db.general.copyProbe = nil
+Aura.Invalidate()
+local generalMeta = getmetatable(db.general)
+setmetatable(db.general, { __index = function() error("the saved profile raised") end })
+local value = amountGet()
+setmetatable(db.general, generalMeta)
+assert(value == nil and #mw.world.reported == reported + 1, "a read copy that raised was not reported by the row's step")
+assert(M.editorAuraView == nil and model.editorReadProfile == nil, "a read copy that raised left the row's aura view set")
+assert(amountGet() == amount, "the row does not read again after a read copy that raised")
+print(("PASS %s: a write rewrites the aura read copy in place; the rows read it as a new copy"):format(client))
