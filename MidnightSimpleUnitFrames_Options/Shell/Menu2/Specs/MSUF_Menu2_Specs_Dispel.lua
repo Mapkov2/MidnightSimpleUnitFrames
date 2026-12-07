@@ -2,7 +2,7 @@ local _, MSUF = ...
 local M = MSUF.MSUF2
 local Specs = M.EditorSpecs
 
--- The Dispel overlay and Dispel symbol parts (7.0 page: Pages/MSUF_Menu2_UnitDispel.lua). The page declares both
+-- The Dispel overlay and Dispel symbol parts (7.0 page: Model/MSUF_Menu2_Model_UnitDispel.lua). The page declares both
 -- cards from two row tables; so does this file, row for row, with the same read (the unit's own value, then the
 -- general fallback), the same write and the same apply request. Dropdowns (incl. the symbol set picker with its
 -- icon previews), sliders and toggles come from one builder. tools/tests/menu_editor_spec_equiv.lua holds each

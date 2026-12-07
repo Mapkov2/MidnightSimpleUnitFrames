@@ -10,7 +10,7 @@ local mw = MW.Open(root, flavor, { page = "home", beforeCore = function(world)
     function world:LoadFile(path, addon, ns)
         if path:match("MSUF_Menu2_AdvancedClassPower") or path:match("MSUF_Menu2_Model_ClassPower")
             or path:match("MSUF_Menu2_Tools_ClassPower")
-            or path:match("MSUF_Menu2_UnitSectionShared.lua$") or path:match("MSUF_Menu2_UnitText.lua$")
+            or path:match("_UnitSectionShared.lua$") or path:match("MSUF_Menu2_Model_UnitText.lua$")
             or path:match("MSUF_Menu2_ClassPowerPreview.lua$") then path = arg[3] .. path:sub(#root + 1) end
         return load(self, path, addon, ns)
     end

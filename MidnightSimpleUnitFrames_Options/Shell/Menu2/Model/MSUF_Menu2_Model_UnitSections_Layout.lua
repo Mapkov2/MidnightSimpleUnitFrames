@@ -11,18 +11,17 @@ local function RequireFields(domain, values, fields)
 end
 
 M.UnitSectionFactories.Layout = function(profile, controls, layout, healthColors, runtime)
-    RequireFields("Layout.Profile", profile, "EnsureDB GetConf GetGeneral ReadBool ReadNumber NormalizeBossLayoutMode UpdateLoadActive")
-    RequireFields("Layout.Controls", controls, "Widgets Theme Schema SetControlEnabled SettingMeta RegisterControl UnitOptions TooltipOptions Shared")
-    RequireFields("Layout.Layout", layout, "PixelLayoutRegion LoadConditions BossLayouts Separators AnchorSectionHeight")
+    RequireFields("Layout.Profile", profile, "EnsureDB GetConf GetGeneral ReadNumber NormalizeBossLayoutMode")
+    RequireFields("Layout.Controls", controls, "SettingMeta")
+    RequireFields("Layout.Layout", layout, "BossLayouts Separators")
     RequireFields("Layout.HealthColors", healthColors, "Global Labels Aliases Options")
     RequireFields("Layout.Runtime", runtime, "Core RequestUnitApply")
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_UnitSections_Layout.lua"
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_UnitSections_Layout.lua"
 local VT, UP = M.ValueTextList, M.UnitPage
 local EnsureDB, GetConf, GetGeneral = profile.EnsureDB, profile.GetConf, profile.GetGeneral
-local ReadBool, ReadNumber = profile.ReadBool, profile.ReadNumber
-local NormalizeBossLayoutMode, UpdateLoadActive = profile.NormalizeBossLayoutMode, profile.UpdateLoadActive
-local SettingMeta, RegisterControl = controls.SettingMeta, controls.RegisterControl
-local UnitSectionShared = controls.Shared
+local ReadNumber = profile.ReadNumber
+local NormalizeBossLayoutMode = profile.NormalizeBossLayoutMode
+local SettingMeta = controls.SettingMeta
 local BOSS_LAYOUT_OPTIONS, SEPARATORS = layout.BossLayouts, layout.Separators
 local HEALTH_COLOR_GLOBAL, HEALTH_COLOR_LABELS = healthColors.Global, healthColors.Labels
 local HEALTH_COLOR_ALIASES, HEALTH_COLOR_OPTIONS = healthColors.Aliases, healthColors.Options
@@ -353,9 +352,8 @@ end
 UP.StackedLayouts, UP.StackedLayoutModeSpec, UP.BossLayoutOptions = STACKED_LAYOUTS, StackedLayoutModeSpec, BOSS_LAYOUT_OPTIONS
 UP.StackedSpacingRow = StackedSpacingRow
 -- The Boss target highlight rows: the style dropdown first, then the marker rows, and the multiple-only switch as the
--- second return. `sec` places the dropdowns on the page's section; the editor spec
--- (Specs/MSUF_Menu2_Specs_Health.lua) passes none.
-local function BossTargetHighlightRows(ctx, unit, sec)
+-- second return. The editor spec (Specs/MSUF_Menu2_Specs_Health.lua) places them.
+local function BossTargetHighlightRows(ctx, unit)
     local function Apply()
         M.RequestUnitDomains("boss", "MSUF2_BOSS_TARGET_HIGHLIGHT", { preview = true })
     end
@@ -371,7 +369,6 @@ local function BossTargetHighlightRows(ctx, unit, sec)
         native[#native + 1] = 270
         return { kind, key, default, native,
             kind == "slider" and { x, y, 270, "CENTER" } or nil,
-            beforeBind = kind == "dropdown" and sec and function(widget) UnitSectionShared.PlaceDropdown(sec, widget, x, y, 270) end or nil,
             meta = SettingMeta(ctx, "boss_target_highlight." .. key, unit, key), scope = unit,
             domain = "bossHighlight", roundStep = kind == "slider",
             get = function() return kind == "slider" and ReadNumber(unit, key, default) or GetConf(unit)[key] or default end,
@@ -387,7 +384,6 @@ local function BossTargetHighlightRows(ctx, unit, sec)
     }
     local styleMeta = SettingMeta(ctx, "boss_target_highlight.style", "general", "bossTargetHighlightStyle")
     table.insert(rows, 1, { "dropdown", "bossTargetHighlightStyle", nil, { "Highlight style", styles, 270 },
-        beforeBind = sec and function(widget) UnitSectionShared.PlaceDropdown(sec, widget, 14, -42, 270) end or nil,
         meta = styleMeta, scope = unit, domain = "bossHighlight",
         get = function()
             local g = GetGeneral()
@@ -418,5 +414,5 @@ local function BossTargetHighlightRows(ctx, unit, sec)
 end
 UP.BossHighlightRows = BossTargetHighlightRows
 
-return NormalizeHealthColorMode, GlobalHealthColorMode, HealthColorModeOptions
+return NormalizeHealthColorMode, HealthColorModeOptions
 end

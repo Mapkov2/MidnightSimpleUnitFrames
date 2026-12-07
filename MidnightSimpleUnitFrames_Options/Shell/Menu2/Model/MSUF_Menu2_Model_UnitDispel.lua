@@ -2,7 +2,7 @@ local _, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_UnitDispel.lua"
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_UnitDispel.lua"
 
 local UP = M.UnitPage or {}
 local min, max, floor, ceil = math.min, math.max, math.floor, math.ceil

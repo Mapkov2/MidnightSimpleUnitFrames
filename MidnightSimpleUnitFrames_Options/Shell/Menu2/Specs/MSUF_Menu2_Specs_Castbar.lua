@@ -3,7 +3,7 @@ local M = MSUF.MSUF2
 local Specs = M.EditorSpecs
 
 -- The Castbar parts of a unit (Castbar, Castbar icon, Castbar text, Castbar time, Cast target text). 7.0 page:
--- Pages/MSUF_Menu2_UnitVisual_Castbar.lua. Every row is the Schema row that page binds, minus its card position; the
+-- Model/MSUF_Menu2_Model_UnitVisual_Castbar.lua. Every row is the Schema row that page binds, minus its card position; the
 -- value lists, the size defaults and the provider state are the page's own (M.UnitPage.CastbarSpecKit).
 -- tools/tests/menu_editor_spec_equiv.lua holds each row to the page's control. The page refreshes its gate group
 -- after a write (RefreshCastbarEnabled); the editor does that through `dependents` (the selection re-reads its rows).

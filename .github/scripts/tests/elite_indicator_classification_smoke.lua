@@ -93,7 +93,7 @@ do
     box:Hide()
 end
 
-local section = ReadSource("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua")
+local section = ReadSource("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_UnitStatusSection.lua")
 for _, variant in ipairs({ '"ELITE"', '"RAREELITE"', '"RARE"' }) do
     Check(section:find('{ "elite", ' .. variant .. ' }', 1, true),
         variant .. " is missing from the Elite Indicator icon strip")

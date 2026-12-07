@@ -1,7 +1,7 @@
 -- Castbar provider state and the value lists the editor's castbar rows reuse (Specs/MSUF_Menu2_Specs_Castbar.lua).
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Castbar.lua"
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_UnitVisual_Castbar.lua"
 -- Core functions the backend state calls by their global names: required here at load.
 M.RequireGlobals(FILE, {
     "MSUF_SuppressBlizzardPlayerCastbars",

@@ -2,8 +2,8 @@ local _, MSUF = ...
 local M = MSUF.MSUF2
 local Specs, Schema = M.EditorSpecs, M.ControlSchema
 
--- The Visibility part: load conditions (7.0 page: Pages/MSUF_Menu2_UnitSections_Layout.lua BuildLoadConditions) and
--- Range Fade (Pages/MSUF_Menu2_UnitRangeFade.lua). Rows are the Schema rows those pages bind, minus their card
+-- The Visibility part: load conditions (7.0 page: Model/MSUF_Menu2_Model_UnitSections_Layout.lua BuildLoadConditions) and
+-- Range Fade (Model/MSUF_Menu2_Model_UnitRangeFade.lua). Rows are the Schema rows those pages bind, minus their card
 -- position; tools/tests/menu_editor_spec_equiv.lua holds both builds to the same control.
 
 local function LoadCondition(ctx, unit, key, label, tip)

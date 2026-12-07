@@ -66,7 +66,7 @@ BLOCKS = re.compile(r"\b(function|if|for|while|do|repeat|end|until)\b")
 PREVIEW_FILES = {
     "MSUF_Menu2_Preview_ClassPower.lua", "Preview/MSUF_Menu2_ClassPowerPreview.lua",
     "Preview/MSUF_Menu2_GroupPreview_Render.lua", "Preview/MSUF_Menu2_Auras_Preview.lua",
-    "Preview/MSUF_Menu2_UnitPreview_Render.lua", "Pages/MSUF_Menu2_UnitArenaTrinket.lua",
+    "Preview/MSUF_Menu2_UnitPreview_Render.lua", "Preview/MSUF_Menu2_UnitArenaTrinket.lua",
     "Model/MSUF_Menu2_Model_Bars.lua", "Pages/MSUF_Menu2_AdvancedColors.lua",
     "Pages/MSUF_Menu2_ColorPainter.lua", "MSUF_Menu2_Dropdowns.lua",
 }

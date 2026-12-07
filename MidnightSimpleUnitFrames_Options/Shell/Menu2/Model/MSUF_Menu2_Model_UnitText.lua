@@ -1,10 +1,10 @@
-local addonName, MSUF = ...
+local _, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 
 local UP = M.UnitPage or {}
-local GetGeneral, UnitTopLabel, ReadBool, SetBool, ReadNumber = UP.GetGeneral, UP.UnitTopLabel, UP.ReadBool, UP.SetBool, UP.ReadNumber
+local ReadBool = UP.ReadBool
 -- The slots of each value text: the saved text, its percent-sign switch and their apply reasons. The unit editor rows read them too.
 local VALUE_TEXT_SLOTS = {
     hp = {

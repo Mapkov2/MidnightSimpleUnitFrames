@@ -22,9 +22,18 @@ local groups = {
         "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells", "Pages/MSUF_Menu2_GroupIndicators_SpellControls" },
     { "MSUF_Menu2_Window", "Chrome", "Lifecycle" },
     { "Pages/MSUF_Menu2_AdvancedColors", "Text", "Frames", "Host" },
+    { "Model/MSUF_Menu2_Model_UnitSectionShared", "Tools/MSUF_Menu2_Tools_UnitSectionShared",
+        "Model/MSUF_Menu2_Model_UnitStatusSection", "Preview/MSUF_Menu2_UnitText_NameSample", "Model/MSUF_Menu2_Model_UnitText",
+        "Model/MSUF_Menu2_Model_UnitRangeFade", "Tools/MSUF_Menu2_Tools_UnitRangeFade", "Model/MSUF_Menu2_Model_UnitTextureLayer",
+        "Tools/MSUF_Menu2_Tools_UnitTextureLayer", "Model/MSUF_Menu2_Model_UnitVisual_Power", "Model/MSUF_Menu2_Model_UnitVisual_Castbar",
+        "Model/MSUF_Menu2_Model_UnitDispel", "Model/MSUF_Menu2_Model_UnitSections_Page", "Tools/MSUF_Menu2_Tools_UnitSections_Page",
+        "Model/MSUF_Menu2_Model_UnitSections_Layout", "Model/MSUF_Menu2_Model_UnitSections", "Pages/MSUF_Menu2_UnitSections",
+        document = "MSUF_Menu2_AfterUnitPreview.xml" },
+    { "Preview/MSUF_Menu2_UnitArenaTrinket" },
+    { "Model/MSUF_Menu2_Model_Unit", "Model/MSUF_Menu2_Model_UnitCopy", "Tools/MSUF_Menu2_Tools_Unit", document = "MSUF_Menu2_AfterSearch.xml" },
 }
 for _, group in ipairs(groups) do
-    local document = group[1] == "MSUF_Menu2_Window" and "MSUF_Menu2.xml"
+    local document = group.document or group[1] == "MSUF_Menu2_Window" and "MSUF_Menu2.xml"
         or group[1]:find("Bars", 1, true) and "MSUF_Menu2_AfterUnitPreview.xml" or "MSUF_Menu2_AfterGroupPreview.xml"
     local manifest, previous = Read(base .. document):gsub("\\", "/"), 0
     for index = 1, #group do

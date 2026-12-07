@@ -325,7 +325,7 @@ local function PreviewParts()
     local frame = scene and scene:Frame()
     return frame and frame._msufHealthFxRegions
 end
--- The menu runs the rounded apply after a shape change (MSUF_Menu2_UnitSections.lua).
+-- The menu runs the rounded apply after a shape change (MSUF_Menu2_Model_Bars_Shapes.lua).
 local applyRounded = h.core.Require("MSUF_ApplyRoundedUnitframes", "tools/tests/health_change_menu_smoke.lua")
 local function MaskCounts(shape)
     conf.frameBarShape = shape

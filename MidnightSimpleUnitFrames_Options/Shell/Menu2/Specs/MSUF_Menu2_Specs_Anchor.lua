@@ -2,7 +2,7 @@ local _, MSUF = ...
 local M = MSUF.MSUF2
 local Specs = M.EditorSpecs
 
--- The custom anchor frame of a unit (7.0 page: Pages/MSUF_Menu2_UnitSections_Layout.lua, BuildLayout): a composite
+-- The custom anchor frame of a unit (7.0 page: Model/MSUF_Menu2_Model_UnitSections_Layout.lua, BuildLayout): a composite
 -- row (a text box with Pick and Clear beside it, built by UnitSectionsShared.CustomAnchorEditor) and the Pick and
 -- Clear buttons. The composite row is "custom" (the spec builds the page's own editor with the page's own options);
 -- Clear and Pick are buttons. tools/tests/menu_editor_spec_equiv.lua holds each to the page's control.

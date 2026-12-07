@@ -6,12 +6,9 @@ MSUF.MSUF2 = M
 -- Menu2 Unit status helpers.
 -- Status indicator data and rules the unit editor reads: preview entries, enabled state, reset and text options.
 -- Runtime status event handling is owned by MSUF_UF_Elements_Status.lua.
-local W = M.Widgets
-local T = M.Theme
 local UP = M.UnitPage or {}
 local SupportsPVPFactionBadge = MSUF.UF.Config.Status.SupportsPVPFactionBadge
 local SupportsPVPCountdown = MSUF.UF.Config.Status.SupportsPVPCountdown
-if not (W and T) then return end
 -- Classic clients label each Pet Happiness preview entry (its fourth field).
 local IS_CLASSIC_FAMILY = MSUF.Client.Family == "Classic"
 local GetConf, GetGeneral, CurrentStatusSpec = UP.GetConf, UP.GetGeneral, UP.CurrentStatusSpec

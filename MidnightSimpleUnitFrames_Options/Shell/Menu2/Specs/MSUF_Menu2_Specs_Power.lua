@@ -4,7 +4,7 @@ local Specs, Schema = M.EditorSpecs, M.ControlSchema
 local FILE = "Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua"
 
 -- Spec family: Power bar, class resource, alt mana bar, resource marks, extra health bar, player power text outline.
--- Part 1 lists the unit's Power bar rows (Pages/MSUF_Menu2_UnitVisual_Power.lua) and the power gradient rows of the shared
+-- Part 1 lists the unit's Power bar rows (Model/MSUF_Menu2_Model_UnitVisual_Power.lua) and the power gradient rows of the shared
 -- Bars page; part 2 the Class Resources page rows (Model/MSUF_Menu2_Model_ClassPower.lua, MSUF_Menu2_AdvancedClassPower_Layout.lua) and the resource extras
 -- (Model/MSUF_Menu2_Model_ResourceExtras.lua). Each row is the Schema row its page binds, minus the card position;
 -- tools/tests/menu_editor_spec_equiv.lua holds every row to the page's control, its gate and its disabled reason.

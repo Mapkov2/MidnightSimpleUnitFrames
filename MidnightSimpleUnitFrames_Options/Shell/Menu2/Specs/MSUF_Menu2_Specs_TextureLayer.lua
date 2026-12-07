@@ -2,7 +2,7 @@ local _, MSUF = ...
 local M = MSUF.MSUF2
 local Specs = M.EditorSpecs
 
--- The Texture Layer parts of a unit (7.0 page: Pages/MSUF_Menu2_UnitTextureLayer.lua, one set of controls per
+-- The Texture Layer parts of a unit (7.0 page: Model/MSUF_Menu2_Model_UnitTextureLayer.lua, one set of controls per
 -- texture slot). One row per control and slot: the 23 value controls of the three cards (Setup, HP & Visibility,
 -- Advanced), the enable switch, the SharedMedia texture picker (a dropdown whose items carry a bar preview), the
 -- custom texture path (a text input that commits on Enter or blur) and the four arrows of the gradient direction pad.

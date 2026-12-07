@@ -366,8 +366,9 @@
           "review_note": "2026-12-07 PORT7 M5: the page rows and sample previews of the former Pages/MSUF_Menu2_GlobalFonts.lua, moved byte-identical; only the file strings and the import locals changed. No painter changed. Round 3: the unused setSide, setChars and setNoEllipsis callbacks of the name-shortening rows were removed; no render change."
         },
         {
-          "file": "Pages/MSUF_Menu2_UnitText.lua",
-          "source_sha256": "9a454847865983b0ad84215dbd2c32c1fe95e69868bbde71f156d50c3d163abb"
+          "file": "Model/MSUF_Menu2_Model_UnitText.lua",
+          "source_sha256": "5618040bc23070b93e0e6927ca7a794b352717a9d8c42aa6f7ac022359e0d05d",
+          "review_note": "2026-12-07 PORT7 M4: moved from Pages/MSUF_Menu2_UnitText.lua into the unit model; only five unused locals went (the addon name and four unit page reads nothing used: GetGeneral, UnitTopLabel, SetBool, ReadNumber). No painter changed."
         },
         {
           "file": "Model/MSUF_Menu2_Model_GroupBars.lua",
@@ -375,8 +376,14 @@
           "review_note": "2026-12-07 PORT7 M6: moved from Pages/MSUF_Menu2_GroupBars.lua into the group bars model; only its FILE string changed and the page registration stays in the Pages stub. No painter changed."
         },
         {
-          "file": "Pages/MSUF_Menu2_UnitSectionShared.lua",
-          "source_sha256": "e691f2d5bd3f755ae46ca538a7c1e9ec60c32e0bcb535302d364952f2f027ccb"
+          "file": "Model/MSUF_Menu2_Model_UnitSectionShared.lua",
+          "source_sha256": "8693594435b4fb591102caa233e6077cdd3b8f4f27a8752b8cb2c8e72abb20d9",
+          "review_note": "2026-12-07 PORT7 M4: Pages/MSUF_Menu2_UnitSectionShared.lua split without a change to what it draws: the UI-free helpers (factory profile, name anchors, health change, dispel and portrait lists, fill mode, health text modes, text slot state) to Model/MSUF_Menu2_Model_UnitSectionShared.lua, the section header status, copy popup, health change demo, 3D portrait warning, anchor editor and drag rows to Tools/MSUF_Menu2_Tools_UnitSectionShared.lua. The unused PlaceDropdown and PreviewText went (P0 page-call census appendix B: never entered). No painter changed."
+        },
+        {
+          "file": "Tools/MSUF_Menu2_Tools_UnitSectionShared.lua",
+          "source_sha256": "9b96e3092840066322547f3665883f66dab579636e89cfa5e157309d8ff81cdc",
+          "review_note": "2026-12-07 PORT7 M4: Pages/MSUF_Menu2_UnitSectionShared.lua split without a change to what it draws: the UI-free helpers (factory profile, name anchors, health change, dispel and portrait lists, fill mode, health text modes, text slot state) to Model/MSUF_Menu2_Model_UnitSectionShared.lua, the section header status, copy popup, health change demo, 3D portrait warning, anchor editor and drag rows to Tools/MSUF_Menu2_Tools_UnitSectionShared.lua. The unused PlaceDropdown and PreviewText went (P0 page-call census appendix B: never entered). No painter changed."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",
@@ -395,8 +402,9 @@
           "source_sha256": "8cc823455d038fb54543133613f161fa755276ab3a5de46a58981564467642af"
         },
         {
-          "file": "Pages/MSUF_Menu2_UnitText_NameSample.lua",
-          "source_sha256": "ddaac0fc277461b28bd1d6db04968121fa59526237d7a2eacc32b049ffe6d3a9"
+          "file": "Preview/MSUF_Menu2_UnitText_NameSample.lua",
+          "source_sha256": "ddaac0fc277461b28bd1d6db04968121fa59526237d7a2eacc32b049ffe6d3a9",
+          "review_note": "2026-12-07 PORT7 M4: path-only move from Pages/ to Preview/; the source is byte-identical (same source_sha256), no pixel change."
         },
         {
           "file": "MSUF_Menu2_PreviewContracts.lua",
@@ -637,7 +645,7 @@
       }
     },
     {
-      "file": "Pages/MSUF_Menu2_UnitArenaTrinket.lua",
+      "file": "Preview/MSUF_Menu2_UnitArenaTrinket.lua",
       "runtime_owner": "ArenaTrinkets.CreateSurface/PaintSurface + native Cooldown",
       "before_sha256": "7fff17f2e58af1e2c6376c8a3b3cb038146dfd96377e29bb6791ac91497b765b",
       "before_physical": 39,
@@ -667,7 +675,7 @@
         }
       ],
       "declaration_exclusions": [],
-      "review_note": "2026-12-06 legacy7del: deleted the unused UP.ARENA_TRINKET_FIELDS constant (old Reset section field list). TrinketPreview is untouched."
+      "review_note": "2026-12-06 legacy7del: deleted the unused UP.ARENA_TRINKET_FIELDS constant (old Reset section field list). TrinketPreview is untouched. 2026-12-07 PORT7 M4: path-only move from Pages/ to Preview/; the source is byte-identical (same source_sha256), no pixel change."
     },
     {
       "file": "Model/MSUF_Menu2_Model_Bars.lua",

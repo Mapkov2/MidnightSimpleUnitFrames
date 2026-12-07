@@ -1060,21 +1060,21 @@ local function LoadUnitPage(pageFile, client)
         -- The page binds the engine's frame reader at load, the way every
         -- other Menu2 file does; in game MSUF.UF is published long before
         -- the LoadOnDemand Options addon loads this page.
-        -- The page also reads the PvP badge rule of the status compile at load (d49a9119bf).
+        -- The copy engine also reads the PvP badge rule of the status compile at load (d49a9119bf).
         UF = { GetFrame = function() return nil end,
             Config = { Status = { SupportsPVPFactionBadge = function() return false end } } },
         ExportPublic = function() end,
         Translate = function(text) return text end,
         MSUF2 = { Widgets = {} },
-        -- The page resolves this owner at load through MSUF.Require (847b139350); no unit offers a detached power bar here.
-        PublicGlobals = { MSUF_CanDetachUnitPowerBar = function() return false end },
     }
     -- The page requires its core collaborators at load (M.RequireGlobals).
     local RequireFixture = assert(loadfile(root .. "/tools/tests/require_fixture.lua"))()
     RequireFixture.Install(root, namespace)
-    RequireFixture.StubRequirements(root, { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/" .. pageFile })
+    RequireFixture.StubRequirements(root, { "MidnightSimpleUnitFrames_Options/Shell/Menu2/" .. pageFile })
     assert(loadfile(options .. "Shell/Menu2/MSUF_Menu2_Support.lua"))("MidnightSimpleUnitFrames_Options", namespace)
-    assert(loadfile(options .. "Shell/Menu2/Pages/" .. pageFile))("MidnightSimpleUnitFrames_Options", namespace)
+    assert(loadfile(options .. "Shell/Menu2/" .. pageFile))("MidnightSimpleUnitFrames_Options", namespace)
+    -- Copy To lives in the unit copy engine, which loads right after the unit model.
+    assert(loadfile(options .. "Shell/Menu2/Model/MSUF_Menu2_Model_UnitCopy.lua"))("MidnightSimpleUnitFrames_Options", namespace)
     local page = assert(namespace.MSUF2.UnitPage, pageFile .. " did not publish M.UnitPage")
     for _, spec in ipairs(page.STATUS_CONTROLS) do
         if spec.value == "statusThreat" then return spec, page, namespace.MSUF2 end
@@ -1103,20 +1103,20 @@ local function CheckControl(spec, label)
 end
 
 do
-    CheckControl(LoadUnitPage("MSUF_Menu2_Unit.lua", LoadMainlineClient(true)), "Forever")
-    Check(LoadUnitPage("MSUF_Menu2_Unit.lua", LoadMainlineClient(false)) == nil, "Midnight: the unit page gained the control")
+    CheckControl(LoadUnitPage("Model/MSUF_Menu2_Model_Unit.lua", LoadMainlineClient(true)), "Forever")
+    Check(LoadUnitPage("Model/MSUF_Menu2_Model_Unit.lua", LoadMainlineClient(false)) == nil, "Midnight: the unit page gained the control")
     -- The Classic clients load the same page, so the fact alone decides there too.
-    CheckControl(LoadUnitPage("MSUF_Menu2_Unit.lua", (LoadClassicClient("Vanilla"))), "Classic Era")
-    CheckControl(LoadUnitPage("MSUF_Menu2_Unit.lua", (LoadClassicClient("TBC"))), "TBC")
-    Check(LoadUnitPage("MSUF_Menu2_Unit.lua", (LoadClassicClient("Mists"))) == nil, "Mists: the unit page offered the threat text")
+    CheckControl(LoadUnitPage("Model/MSUF_Menu2_Model_Unit.lua", (LoadClassicClient("Vanilla"))), "Classic Era")
+    CheckControl(LoadUnitPage("Model/MSUF_Menu2_Model_Unit.lua", (LoadClassicClient("TBC"))), "TBC")
+    Check(LoadUnitPage("Model/MSUF_Menu2_Model_Unit.lua", (LoadClassicClient("Mists"))) == nil, "Mists: the unit page offered the threat text")
     -- MSUF.Client always exists since the client nil guards went (888858ad73); a client without the fact stays off.
-    Check(LoadUnitPage("MSUF_Menu2_Unit.lua", {}) == nil, "without the threat client fact the threat text must stay off")
+    Check(LoadUnitPage("Model/MSUF_Menu2_Model_Unit.lua", {}) == nil, "without the threat client fact the threat text must stay off")
 
     -- Copy To (status scope) carries placement, visibility, color, Color by threat and Background.
     for _, case in ipairs({ { "Forever", (LoadMainlineClient(true)) }, { "Classic Era", (LoadClassicClient("Vanilla")) },
         { "TBC", (LoadClassicClient("TBC")) } }) do
         local pageFile = case[1]
-        local _, page, menu = LoadUnitPage("MSUF_Menu2_Unit.lua", case[2])
+        local _, page, menu = LoadUnitPage("Model/MSUF_Menu2_Model_Unit.lua", case[2])
         local source = { showThreatIndicator = false, threatIndicatorSize = 13, threatIndicatorAnchor = "TOP",
             threatIndicatorOffsetX = 1, threatIndicatorOffsetY = -1, threatIndicatorLayer = 9,
             threatIndicatorColorR = 0.1, threatIndicatorColorG = 0.2, threatIndicatorColorB = 0.3,
@@ -1183,8 +1183,8 @@ do
     local MENU = "MidnightSimpleUnitFrames_Options/Shell/Menu2/"
     for manifest, script in pairs({
         ["Preview/MSUF_Menu2_UnitPreview.xml"] = { "MSUF_Menu2_UnitPreview_Render.lua" },
-        ["MSUF_Menu2_AfterUnitPreview.xml"] = { "Pages\\MSUF_Menu2_UnitStatusSection.lua" },
-        ["MSUF_Menu2_AfterSearch.xml"] = { "Pages\\MSUF_Menu2_Unit.lua" },
+        ["MSUF_Menu2_AfterUnitPreview.xml"] = { "Model\\MSUF_Menu2_Model_UnitStatusSection.lua" },
+        ["MSUF_Menu2_AfterSearch.xml"] = { "Model\\MSUF_Menu2_Model_Unit.lua", "Model\\MSUF_Menu2_Model_UnitCopy.lua" },
     }) do
         local xml = Read(MENU .. manifest)
         for _, file in ipairs(script) do
@@ -1215,7 +1215,7 @@ do
             Check(specs:find(contract, 1, true),
                 "Specs_Text: Color by threat lost a contract: " .. contract:gsub("\n", " "):sub(1, 90))
         end
-        local section = Read(MENU .. "Pages/MSUF_Menu2_UnitStatusSection.lua")
+        local section = Read(MENU .. "Model/MSUF_Menu2_Model_UnitStatusSection.lua")
         for _, contract in ipairs({
             '    if spec.value == "statusThreat" then\n'
                 .. '        conf.threatIndicatorColorCurve, conf.threatIndicatorBackground = nil, nil\n',

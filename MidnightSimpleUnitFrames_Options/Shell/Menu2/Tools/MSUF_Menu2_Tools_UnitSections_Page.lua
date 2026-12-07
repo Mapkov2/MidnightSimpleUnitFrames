@@ -1,12 +1,11 @@
--- Page state owner; dependencies bind once when the page module loads.
+-- Unit editor tools with UI: the Copy To popup of a unit frame, the copy it runs and the status line after it.
 local _, MSUF = ...
 local M = MSUF.MSUF2
-M.UnitSectionFactories = M.UnitSectionFactories or {}
-
-M.UnitSectionFactories.Page = function(
-    M, W, UP, UF_COPY_CATEGORIES, DefaultCopyTarget, UnitTopLabel, UnitTopLabelKey, NewCopyScopeDefaults,
-    ConfirmCopyToAll, CopyUnitSettings, ReadBool, Schema, UnitSectionShared
-)
+local UP = M.UnitPage
+local UF_COPY_CATEGORIES, DefaultCopyTarget = UP.UF_COPY_CATEGORIES or {}, UP.DefaultCopyTarget
+local UnitTopLabel, UnitTopLabelKey = UP.UnitTopLabel, UP.UnitTopLabelKey
+local NewCopyScopeDefaults, ConfirmCopyToAll, CopyUnitSettings = UP.NewCopyScopeDefaults, UP.ConfirmCopyToAll, UP.CopyUnitSettings
+local Schema, UnitSectionShared = M.ControlSchema, M.UnitSectionsShared or {}
 
 local UF_COPY_TARGET_ORDER = { "player", "target", "targettarget", "focustarget", "focus", "boss", "arena", "pet", "pettarget", "all" }
 -- The Copy To popup offers only frames the client can produce
@@ -23,22 +22,6 @@ end
 local UF_COPY_TARGET_WIDTHS = { player = 48, target = 50, targettarget = 38, focustarget = 34, focus = 48, boss = 46, arena = 50, pet = 38,
     pettarget = 40, all = 38 }
 local UF_COPY_TARGET_SHORT_LABELS = { targettarget = "ToT", focustarget = "FT", pettarget = "PT", boss = "Boss", arena = "Arena", all = "All" }
-local function UnitFrameEnabled(unit)
-    return ReadBool(unit, "enabled", true)
-        and (unit ~= "focustarget" or ReadBool("focus", "enabled", true))
-end
-UP.FrameEnabled = UnitFrameEnabled
--- Hover reason for every control a turned-off frame locks (the notice wording).
-function UP.FrameDisabledReason(unit)
-    if unit == "focustarget" and not ReadBool("focus", "enabled", true) then
-        return M.Tr("Focus Target follows the Focus frame. Enable Focus to show it.")
-    end
-    return M.Format("%s frame is disabled and will not appear.", UnitTopLabel(unit))
-        .. "\n" .. M.Format("Turn on \"%s\" to change this.", M.Tr("Enable"))
-end
-local function SectionNumber(value, fallback)
-    return tostring(math.floor((tonumber(value) or fallback or 0) + 0.5))
-end
 -- Copy To: the status line after a copy, the shared target and the popup that runs it.
 local UnitCopy = {
     failures = {
@@ -142,5 +125,3 @@ function UnitCopy.MakePopup(ctx, copy, unit)
     })
 end
 UP.MakeCopyPopup = UnitCopy.MakePopup
-return SectionNumber
-end

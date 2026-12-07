@@ -159,7 +159,7 @@ local function DeferredPick(widget)
     local timer, pending = menu.env.C_Timer, {}
     local after = timer.After
     timer.After = function(delay, callback)
-        if debug.getinfo(callback, "S").source:find("MSUF_Menu2_UnitSectionShared.lua", 1, true) then
+        if debug.getinfo(callback, "S").source:find("MSUF_Menu2_Tools_UnitSectionShared.lua", 1, true) then
             pending[#pending + 1] = callback
         else
             return after(delay, callback)

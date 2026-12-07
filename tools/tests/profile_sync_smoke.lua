@@ -55,20 +55,22 @@ end
 Scan(classResources,{"Model/MSUF_Menu2_Model_ClassPower.lua","Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup.lua",
     "Model/MSUF_Menu2_Model_ResourceExtras.lua",
     "MSUF_Menu2_AdvancedColors_Resources.lua"})
-local unitPages={}
+local unitModules={}
 do
-    -- The validated manifest includes newly split modules before git staging.
+    -- The validated manifest includes newly split modules before git staging. PORT7 moved the unit page code to Model/
+    -- and Tools/ (as Model_<page>, Tools_<page>) and two files to Preview/: the scan follows the code (not UnitPreview_*).
     local seen={}
     for path in Plain("tools/module-manifest.json"):gmatch('"path"%s*:%s*"([^"\n]+)"') do
-        local name=path:match("^"..OPTIONS.."Pages/(MSUF_Menu2_Unit[^/]+%.lua)$")
-        if name and not seen[name] then
+        local name=path:match("^"..OPTIONS.."(%a+/MSUF_Menu2_[%w_]+%.lua)$")
+        local page=name and name:match("/MSUF_Menu2_(.+)$"):gsub("^Model_",""):gsub("^Tools_","")
+        if page and page:match("^Unit.+%.lua$") and not page:match("^UnitPreview_") and not seen[name] then
             seen[name]=true
-            unitPages[#unitPages+1]=name
+            unitModules[#unitModules+1]=name
         end
     end
 end
-assert(#unitPages>=10,"the Unit Frames page files were not found")
-Scan(unitFrames,unitPages)
+assert(#unitModules>=10,"the Unit Frames page files were not found")
+Scan(unitFrames,unitModules,"")
 Scan(unitFrames,{"MSUF_Menu2_Model_Bars.lua"},"Model/")
 Scan(unitFrames,{"MSUF_Menu2_Model_Global.lua"},"Model/")
 -- The unit editor spec writes shared bars keys too (it holds the detached power width the Unit Frames Power rows clear).

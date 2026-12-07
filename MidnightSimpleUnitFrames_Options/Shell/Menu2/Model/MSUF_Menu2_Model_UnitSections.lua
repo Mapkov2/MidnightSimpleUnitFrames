@@ -1,0 +1,175 @@
+-- Unit editor Basics rows: health color scheme, fill direction, the health change rows and the Force Blizzard frame
+-- switch. It also runs the Layout factory (Model/MSUF_Menu2_Model_UnitSections_Layout.lua), which publishes the anchor,
+-- inline text, stacked layout and boss highlight rows. Runtime ownership stays in UnitFrames and EditMode modules.
+local _, MSUF = ...
+MSUF = MSUF or {}
+local M = MSUF.MSUF2 or {}
+MSUF.MSUF2 = M
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_UnitSections.lua"
+-- Core functions this page calls by their global names: required here at load.
+M.RequireGlobals(FILE, {
+    "MSUF_ShowReloadRecommendedPopup",
+})
+-- Resolved once at load, so the value and refresh paths that call them (setters, the apply
+-- request, the anchor refresh) never resolve a name.
+local Core = {
+    ShowReloadPopup = MSUF.Require("MSUF_ShowReloadRecommendedPopup", FILE),
+    ApplyService = MSUF.Require("MSUF_Menu2_ApplyService", FILE),
+    AutomaticProvider = MSUF.Require("MSUF_GetAutomaticCooldownAnchorProvider", FILE),
+    CooldownEnabled = MSUF.Require("MSUF_IsCooldownAnchorEnabled", FILE),
+    SetCooldownEnabled = MSUF.Require("MSUF_SetCooldownAnchorEnabled", FILE),
+}
+local EnsureDB = M.EnsureDB
+
+local UP = M.UnitPage or {}
+local BOSS_LAYOUT_OPTIONS, SEPARATORS = UP.BOSS_LAYOUT_OPTIONS or {}, UP.SEPARATORS or {}
+local GetConf, GetGeneral, UnitTopLabel = UP.GetConf, UP.GetGeneral, UP.UnitTopLabel
+local ReadBool, SetBool, ReadNumber = UP.ReadBool, UP.SetBool, UP.ReadNumber
+local NormalizeBossLayoutMode, SettingMeta = UP.NormalizeBossLayoutMode, UP.SettingMeta
+-- Hover options the Basics and Visibility tips share (AddTooltip only reads them).
+local TIP_OPTS = { hook = true, owner = "ANCHOR_RIGHT" }
+local HEALTH_COLOR_GLOBAL = "GLOBAL"
+local HEALTH_COLOR_LABELS = {
+    class = "Class / Reaction",
+    gradient = "Health Gradient",
+    unified = "Unified Color",
+    dark = "Dark Mode",
+}
+local HEALTH_COLOR_ALIASES = {}
+local HEALTH_COLOR_OPTIONS = { { value = HEALTH_COLOR_GLOBAL, text = "Use Global" } }
+for _, mode in ipairs({ "class", "gradient", "unified", "dark" }) do
+    HEALTH_COLOR_ALIASES[mode], HEALTH_COLOR_ALIASES[mode:upper()] = mode, mode
+    HEALTH_COLOR_OPTIONS[#HEALTH_COLOR_OPTIONS + 1] = { value = mode, text = HEALTH_COLOR_LABELS[mode] }
+end
+-- Fill Direction merges the fill axis (verticalFillBars) with the in-axis
+-- direction (reverseFillBars) into one control. Compiled by CompileUnitHealth/
+-- CompileUnitPower (MSUF_UF_Config.lua) and applied via the SetOrientation +
+-- SetReverseFill blocks in the Health/Power elements.
+local FILL_DIRECTION_OPTIONS = {
+    { value = "lr", text = "Left to Right" },
+    { value = "rl", text = "Right to Left" },
+    { value = "bt", text = "Bottom to Top" },
+    { value = "tb", text = "Top to Bottom" },
+}
+local FILL_DIRECTION_STATE = {
+    lr = { reverse = false, vertical = false },
+    rl = { reverse = true,  vertical = false },
+    bt = { reverse = false, vertical = true  },
+    tb = { reverse = true,  vertical = true  },
+}
+local function FillDirectionValue(reverse, vertical)
+    if vertical then return reverse and "tb" or "bt" end
+    return reverse and "rl" or "lr"
+end
+
+local function RequestUnitRuntimeApply(unit, reason, opts, flushNow)
+    opts = opts or {}
+    opts.history = false
+    if M and type(M.RequestUnitDomains) == "function" then
+        local ok = M.RequestUnitDomains(unit, reason or "MSUF2_UNIT_SECTION", opts) ~= false
+        if ok and flushNow then Core.ApplyService.Flush() end
+        return ok
+    end
+    Core.ApplyService.RequestUnitDomains(unit, reason or "MSUF2_UNIT_SECTION", opts)
+    if flushNow then Core.ApplyService.Flush() end
+    return true
+end
+
+local NormalizeHealthColorMode, HealthColorModeOptions = M.UnitSectionFactories.Layout(
+    { EnsureDB = EnsureDB, GetConf = GetConf, GetGeneral = GetGeneral, ReadNumber = ReadNumber,
+        NormalizeBossLayoutMode = NormalizeBossLayoutMode },
+    { SettingMeta = SettingMeta },
+    { BossLayouts = BOSS_LAYOUT_OPTIONS, Separators = SEPARATORS },
+    { Global = HEALTH_COLOR_GLOBAL, Labels = HEALTH_COLOR_LABELS, Aliases = HEALTH_COLOR_ALIASES, Options = HEALTH_COLOR_OPTIONS },
+    { Core = Core, RequestUnitApply = RequestUnitRuntimeApply }
+)
+
+-- Health Color Scheme and Fill Direction: the two dropdowns of the Basics card, also listed by the editor
+-- (Specs/MSUF_Menu2_Specs_Health.lua), which places them itself.
+local function BasicsColorRows(ctx, unit, colorW, fillDirW)
+    return {
+        { "dropdown", "healthColorMode", HEALTH_COLOR_GLOBAL, { "Health Color Scheme", HealthColorModeOptions, colorW },
+            get = function()
+                return NormalizeHealthColorMode(GetConf(unit).healthColorMode) or HEALTH_COLOR_GLOBAL
+            end,
+            customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.", write = {
+                source = function() return GetConf(unit) end, convert = NormalizeHealthColorMode,
+                after = function()
+                    M.RequestUnitDomains(unit, "MSUF2_HEALTH_COLOR_MODE", { preview = true, colors = true })
+                    if M.Refresh then M.Refresh(ctx) end
+                end
+            } --[[schema setter: H4.UnitSections.1]],
+            tip = { "Health Color Scheme",
+                "Choose All frames to follow the shared health color scheme, or pick a scheme for this frame.",
+                TIP_OPTS },
+            meta = SettingMeta(ctx, "basics.health_color_mode", unit, "healthColorMode"), scope = unit,
+        },
+        { "dropdown", "verticalFillBars", "lr", { "Fill Direction", FILL_DIRECTION_OPTIONS, fillDirW },
+            get = function()
+                return FillDirectionValue(ReadBool(unit, "reverseFillBars", false), ReadBool(unit, "verticalFillBars", false))
+            end,
+            customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
+            companionWrites = { unit .. ".reverseFillBars" },
+            set = function(v)
+                local state = FILL_DIRECTION_STATE[v] or FILL_DIRECTION_STATE.lr
+                -- Write both booleans, then a single apply/preview (mirrors the
+                -- Health Color Scheme setter) so a 4-way change never double-applies.
+                local conf = GetConf(unit)
+                conf.reverseFillBars = state.reverse
+                conf.verticalFillBars = state.vertical
+                M.RequestUnitDomains(unit, "MSUF2_FILL_DIRECTION", { preview = true })
+                if M.Refresh then M.Refresh(ctx) end
+            end,
+            tip = { "Fill Direction",
+                "Axis and direction the Health and Power bars fill. Vertical options fill bottom-to-top or top-to-bottom; combines with Smooth fill.",
+                TIP_OPTS },
+            meta = SettingMeta(ctx, "basics.fill_direction", unit, "verticalFillBars"), scope = unit,
+        },
+    }
+end
+
+-- Basics row 1: how health shows damage, healing and any change. Writes stay
+-- schema-derived; an unset style reads through the legacy fill switches.
+local HEALTH_CHANGE_ROWS = {
+    { "loss", "Health loss", "basics.health_loss_style", "instant",
+        "How health shows damage. Open the list to watch each style. The ::: button on this card sets the colors the styles use." },
+    { "gain", "Heal", "basics.health_gain_style", "none", "How health shows healing. Works with every loss style." },
+    { "edge", "Fill edge", "basics.health_edge_style", "none",
+        "A short accent on the fill edge whenever health changes, for damage and heals alike." },
+}
+
+-- The Force Blizzard frame switch and its hover text. The editor's row spec (Specs/MSUF_Menu2_Specs_Health.lua) builds
+-- the same row; only the page gives it a card position (x, width).
+local function BlizzardFrameRow(ctx, unit, label, x, width)
+    local args = { "Force Blizzard frame on" }
+    if x then args[2], args[3], args[4] = x, -100, width end
+    return { "switch", "useBlizzardFrame", false, args,
+        get = function() return ReadBool(unit, "useBlizzardFrame", false) end,
+        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.", write = { call = SetBool,
+            accept = function(v)
+                return unit ~= "pettarget" and ReadBool(unit, "useBlizzardFrame", false) ~= (v == true)
+            end,
+            args = { "MSUF2_BLIZZARD_FRAME_OWNERSHIP", { preview = false } },
+            after = function()
+                Core.ShowReloadPopup(M.Format("%s Blizzard frame ownership", label or UnitTopLabel(unit)))
+            end
+        } --[[schema setter: H4.UnitSections.5]],
+        meta = SettingMeta(ctx, "basics.force_blizzard_frame", unit, "useBlizzardFrame"), scope = unit,
+    }
+end
+local function BlizzardFrameTip(unit)
+    if unit == "pettarget" then return M.Format("Blizzard has no native Pet Target frame.") end
+    local tooltip = M.Format("Keeps Blizzard's native frame active independently of the MSUF frame. Leave MSUF Enable on to show both, or turn " ..
+        "MSUF Enable off to use only Blizzard. A UI reload is required.")
+    if unit == "targettarget" then
+        tooltip = tooltip .. " " .. M.Format("Blizzard Target of Target is a child of Blizzard Target, so both native frames must remain active.")
+    elseif unit == "focustarget" then
+        tooltip = tooltip .. " " .. M.Format("Blizzard Focus Target is a child of Blizzard Focus, so both native frames must remain active.")
+    end
+    return tooltip
+end
+
+-- The Basics rows the editor specs rebuild without this page (Specs/MSUF_Menu2_Specs_Health.lua): the health color and
+-- fill direction rows, the three health change rows and the hover options of their tips.
+UP.BasicsParts = { ColorRows = BasicsColorRows, HealthChangeRows = HEALTH_CHANGE_ROWS,
+    BlizzardFrameRow = BlizzardFrameRow, BlizzardFrameTip = BlizzardFrameTip }

@@ -4,7 +4,7 @@ local Specs, Schema = M.EditorSpecs, M.ControlSchema
 
 -- Spec family: Name, HP text, power text, text settings, portrait and status icons.
 
--- The unit text rows (7.0 page: Pages/MSUF_Menu2_UnitText.lua). Each row is the Schema row that page binds, minus
+-- The unit text rows (7.0 page: Model/MSUF_Menu2_Model_UnitText.lua). Each row is the Schema row that page binds, minus
 -- its card position and the page's own preview focus / header refresh callbacks. A text slot row (Left, Center,
 -- Right) names its slot in the spec instead of reading the page's selected slot. tools/tests/menu_editor_spec_equiv.lua
 -- holds every row to the page's control.
@@ -332,7 +332,7 @@ for kind, cfg in pairs(KINDS) do
     end
 end
 
--- Status icons (7.0 page: Pages/MSUF_Menu2_UnitStatusSection.lua). One control id serves every indicator: a
+-- Status icons (7.0 page: Model/MSUF_Menu2_Model_UnitStatusSection.lua). One control id serves every indicator: a
 -- status:<name> part runs each read, write and gate inside the editor's status scope (M.editorUnitStatus), which is
 -- what CurrentStatusSpec answers; the page reads the same selection from its own indicator dropdown. The declaration
 -- is the one the page's BindScalar builds, with the search label the page registers as its label.
@@ -574,7 +574,7 @@ end)
 -- is a tool that selects the field of the part's indicator.
 Specs.AddRow("unit.status.selected.size", function() return { kind = "tool", open = Specs.OpenPreviewField } end)
 
--- Inline Text (7.0 page: Pages/MSUF_Menu2_UnitSections_Layout.lua, the Target page): the Target of Target name on the Target
+-- Inline Text (7.0 page: Model/MSUF_Menu2_Model_UnitSections_Layout.lua, the Target page): the Target of Target name on the Target
 -- frame's name line. The rows are the page's own (UnitPage.InlineTextRows, saved on the Target of Target record); Target of
 -- Target lists them in its Text settings part. The colour and separator wait for the switch, the custom text also for the
 -- Custom separator choice; the switch and the choice repaint those gates. They set what the Target frame shows, so they wait for the
@@ -781,7 +781,7 @@ for _, def in ipairs(PORTRAIT_ROWS) do
     end)
 end
 
--- The arena PvP trinket (Pages/MSUF_Menu2_UnitArenaTrinket.lua): the switch, and five rows that wait for it.
+-- The arena PvP trinket (Preview/MSUF_Menu2_UnitArenaTrinket.lua): the switch, and five rows that wait for it.
 local TRINKET_SIDES = { { value = "RIGHT", text = "Right" }, { value = "LEFT", text = "Left" },
     { value = "TOP", text = "Top" }, { value = "BOTTOM", text = "Bottom" } }
 for _, def in ipairs({
