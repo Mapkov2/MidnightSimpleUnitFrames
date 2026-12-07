@@ -512,7 +512,7 @@ end
 -- whichever group the editor shows, through the page's own row builder (M.GroupPortraitParts.Row), and waits for the portrait and for the
 -- choice that makes it matter. Its two offsets are fields of the preview: their tools select the portrait there.
 local function PartyConf() return GP().Conf("party") end
--- The page's portrait rules, read when asked: they live once, in Pages/MSUF_Menu2_Group_Portrait.lua.
+-- The page's portrait rules, read when asked: they live once, in Model/MSUF_Menu2_Model_Group_Portrait.lua.
 local function PortraitOn(conf) return M.GroupPortraitParts.Active(conf) end
 local function Placed(conf, value) return M.GroupPortraitParts.Placed(conf, value) end
 local function FillsBar(conf) return M.GroupPortraitParts.FillsBar(conf) end

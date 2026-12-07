@@ -15241,7 +15241,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15258,7 +15258,18 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupAuras.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_Group.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupAuras.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15275,7 +15286,18 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupAuras.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupAuras.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupBars.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15292,7 +15314,18 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupBars.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicators.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15307,6 +15340,17 @@
           "line": "    <Script file=\"{file}\"/>\n"
         }
       ]
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupIndicators.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicators.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators_SpellControls.lua",
@@ -15326,7 +15370,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators_Spells.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicators_Spells.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15343,7 +15387,18 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupLayout.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupIndicators_Spells.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicators_Spells.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupLayout.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15360,7 +15415,18 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupLayoutAdditional.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupLayout.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupLayout.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupLayoutAdditional.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15377,7 +15443,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPreview.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_GroupPreview.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15394,7 +15460,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriorityAppearance.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriorityAppearance.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15411,6 +15477,39 @@
       ]
     },
     {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriorityAppearance.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriorityAppearance.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriority.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriorityAppearance.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriority.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriority.lua"
+    },
+    {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua",
       "clients": [
         "Mainline",
@@ -15419,7 +15518,7 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriorityAppearance.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriority.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua",
@@ -15455,7 +15554,7 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditor.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupSpecs.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupSpecs.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15472,7 +15571,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_SpellModel.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group_SpellModel.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -16703,7 +16802,7 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Portrait.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group_Portrait.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -16711,10 +16810,10 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Order.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group_Order.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -16722,7 +16821,7 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Lists.lua",

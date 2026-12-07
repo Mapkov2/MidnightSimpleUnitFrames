@@ -2,7 +2,7 @@ local addonName, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_Group.lua"
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_Group.lua"
 -- Functions this page calls by their global names: required once at load (a missing
 -- one is a wiring bug) and kept in upvalues, so no setting change or drag step resolves them.
 M.RequireGlobals(FILE, {
@@ -12,14 +12,10 @@ M.RequireGlobals(FILE, {
 local ShowGroupFrameReloadRequiredPopup = MSUF.Require("MSUF_ShowGroupFrameReloadRequiredPopup", FILE)
 local ApplyService = MSUF.Require("MSUF_Menu2_ApplyService", FILE)
 
--- Menu2 Group page foundation.
+-- Menu2 Group model foundation. UI-free except the reload-required popup the core owns, which an enable or frame provider
+-- write opens; the widget helpers and the Copy To popup are Tools/MSUF_Menu2_Tools_Group.lua.
 -- Owns party/raid/mythicraid option binding and preview sync. Apply work is routed through
 -- the shared Menu2 ApplyService.
-local W = M.Widgets
-local Schema = M.ControlSchema
-local T = M.Theme
-local ControlGates = M.ControlGates or {}
-local Shared = M.UnitSectionsShared or {}
 local VT = M.ValueTextList
 local WL = M.WordList
 local Specs = M.GroupSpecs or {}
@@ -29,7 +25,6 @@ local Specs = M.GroupSpecs or {}
 -- domains this page uses itself are read here; the others are republished on
 -- GroupPage by name (SPEC_DOMAINS, at the end of the file).
 local SCOPE_VALUES = Specs.SCOPE_VALUES or {}
-local GROWTH_VALUES = Specs.GROWTH_VALUES or {}
 local GF_STATUS_ICON_SPECS = Specs.GF_STATUS_ICON_SPECS or {}
 local GROUP_FRAME_PROVIDER_VALUES = Specs.GROUP_FRAME_PROVIDER_VALUES or {
     { value = "MSUF", text = "MSUF frames" },
@@ -45,22 +40,6 @@ local GROUP_RAID_MANAGER_VALUES = Specs.GROUP_RAID_MANAGER_VALUES or {
 }
 local SCOPE_LABELS = { party = "Party", raid = "Raid", mythicraid = "Mythic Raid" }
 local SCOPE_SHORT_LABELS = { mythicraid = "Mythic" }
-local GROUP_SECTION_HEADER_BG = { 0.060, 0.070, 0.130, 0.48 }
-local GROUP_SECTION_HEADER_TINTED_BG = { 0, 0, 0, 0.48 }
-local function GroupSectionHeaderColor()
-    -- Preset headers keep the builder's palette and opacity after lazy build.
-    if T.classicAtlas or T.menuAppearancePreset == "midnightDark" then return nil end
-    if T.MenuAccentSurfacesTinted and T.MenuAccentSurfacesTinted() then
-        local color = T.colors and T.colors.coreSurface
-        if color then
-            GROUP_SECTION_HEADER_TINTED_BG[1] = color[1]
-            GROUP_SECTION_HEADER_TINTED_BG[2] = color[2]
-            GROUP_SECTION_HEADER_TINTED_BG[3] = color[3]
-            return GROUP_SECTION_HEADER_TINTED_BG
-        end
-    end
-    return GROUP_SECTION_HEADER_BG
-end
 local PortableControlToken = M.PortableControlToken
 -- The Party portrait is fixed to the Party row (never CurrentScope), so its key is exact. Scope-resolved
 -- group controls declare none: the catalog rejects a release link whose key names another scope.
@@ -100,17 +79,6 @@ local function GroupControlMeta(ctx, semanticPath, classification)
     -- currently selected Group scope at runtime, so it is not a static
     -- Search Registry action.
     return meta
-end
-local function RegisterGroupControl(widget, ctx, semanticPath, label, kind, classification, extra)
-    if not widget then return widget end
-    local meta = GroupControlMeta(ctx, semanticPath, classification)
-    meta.label, meta.kind = label, kind
-    if type(extra) == "table" then
-        for key, value in pairs(extra) do meta[key] = value end
-    end
-    if type(M.RegisterSearchWidget) == "function" then M.RegisterSearchWidget(widget, meta) end
-    if meta.command and meta.command.write then M.RegisterRuntimeControl(widget, meta, "schema-command") end
-    return widget
 end
 local function ResolveGroupControlMeta(ctx, semanticPath, fallbackPath)
     if type(semanticPath) == "table" then return semanticPath end
@@ -250,17 +218,6 @@ local function FrameProviderInfo(value)
         local info = GROUP_FRAME_PROVIDER_VALUES[i]
         if info and info.value == value then return info end
     end
-end
-local function FrameProviderLabel(kind)
-    local info = FrameProviderInfo(FrameProvider(kind))
-    return M.Tr((info and info.text) or "Blizzard frames (WoW settings)")
-end
-local function FrameProviderShortLabel(kind)
-    local provider = FrameProvider(kind)
-    if provider == "MSUF" then return "MSUF" end
-    if provider == "SHOW" then return M.Tr("Blizzard forced") end
-    if provider == "NONE" then return M.Tr("Hidden") end
-    return M.Tr("Blizzard")
 end
 local function FrameProviderTooltip(kind)
     local info = FrameProviderInfo(FrameProvider(kind))
@@ -671,144 +628,43 @@ local function RefreshContext(ctx)
         if type(fn) == "function" then fn() end
     end
 end
-local function SetSectionHeaderStatus(sec, opts)
-    if not Shared.SetSectionHeaderStatus then return end
-    if not (opts and opts.bg) then opts = M.Assign({ bg = GroupSectionHeaderColor() }, opts) end
-    Shared.SetSectionHeaderStatus(sec, opts)
-end
-local function SetSectionBadges(sec, specs)
-    if W and W.SetCollapsibleBadges then
-        if sec then sec._msuf2CollapsibleBadgesOnlyWhenOpen = true end
-        W.SetCollapsibleBadges(sec, specs or {})
-    end
-end
-local function SetSectionBadgesAndStatus(sec, specs, status)
-    SetSectionBadges(sec, specs)
-    SetSectionHeaderStatus(sec, status)
-end
-local TrackSectionRefresh = M.TrackCollapsibleRefresh
-local ApplyScopeEnabledGate
-local OnOffBadge, BadgeNumber, OptionText = M.OnOffBadge, M.BadgeNumber, M.OptionText
-local function NewScopeCopyPopup(ctx, copy)
-    return Shared.MakeScopeCopyPopup(copy, {
-        controlDomain = "group",
-        controlPageKey = ctx and ctx.key,
-        controlPath = "copy",
-        declareControl = function(widget) Schema.Owned(widget, "group", "copy") end,
-        width = 430,
-        height = 334,
-        categories = GF_COPY_CATEGORIES,
-        scopes = M.gfCopyScopes,
-        targets = SCOPE_VALUES,
-        targetWidths = { party = 58, raid = 58, mythicraid = 70 },
-        sourceKey = CurrentScope,
-        sourceLabel = ScopeLabel,
-        targetLabelText = ScopeShortLabel,
-        isTargetVisible = function(kind, source) return kind ~= source end,
-        categoryRowsPerColumn = 6,
-        categoryColumnWidth = 205,
-        categoryWidth = 150,
-        onPopupCreated = function(popup)
-            popup._msuf2GuidedNoScroll = true
-        end,
-        onTargetClick = function(kind, api, popup)
-            local function RunCopy()
-                if CopyGroupSettings(CurrentScope(), kind, M.gfCopyScopes) then
-                    RefreshContext(ctx)
-                    if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Format("Copied to %s", ScopeShortLabel(kind)), "ok", 1.3, true) end
-                end
-            end
-            M.RunWithHistory("Copy Group Settings", "group:copy:" .. tostring(CurrentScope()) .. ":" .. tostring(kind), RunCopy)
-            popup:Hide()
-        end,
-    })
-end
 local GroupPage = M.GroupPage or {}
 M.GroupPage = GroupPage
 M.Assign(GroupPage, {
     Conf = Conf, Val = Val, Set = Set, Bool = Bool, Num = Num, CurrentScope = CurrentScope,
     GROUP_FRAME_PROVIDER_VALUES = GROUP_FRAME_PROVIDER_VALUES,
     GROUP_RAID_MANAGER_VALUES = GROUP_RAID_MANAGER_VALUES,
-    FrameProvider = FrameProvider, FrameProviderLabel = FrameProviderLabel, FrameProviderShortLabel = FrameProviderShortLabel,
-    FrameProviderTooltip = FrameProviderTooltip, SetFrameProvider = SetFrameProvider,
-    SyncedVal = SyncedVal, SetSyncedValue = SetSyncedValue,
+    FrameProvider = FrameProvider, FrameProviderTooltip = FrameProviderTooltip, SetFrameProvider = SetFrameProvider,
     RaidManagerMode = RaidManagerMode, SetRaidManagerMode = SetRaidManagerMode,
     GF_COPY_CATEGORIES = GF_COPY_CATEGORIES, NewGFCopyScopes = NewGFCopyScopes, CopyGroupSettings = CopyGroupSettings,
-    NewScopeCopyPopup = NewScopeCopyPopup,
     ResolveControlMeta = ResolveGroupControlMeta,
 })
 
-local SetOptionEnabled = W.SetControlEnabled
-local SetOptionsEnabled = W.SetControlsEnabled
-local function ForEachGroupPageControl(parent, callback)
-    if not (parent and parent.GetChildren and type(callback) == "function") then return end
-    local children = { parent:GetChildren() }
-    for i = 1, #children do
-        local child = children[i]
-        if child and child._msuf2ControlKind and not child._msuf2GroupFrameGateAlwaysEnabled then callback(child) end
-        ForEachGroupPageControl(child, callback)
-    end
-end
 -- Hover reason for every control the turned-off scope locks (the editor's spec rows answer it too).
 local function FrameDisabledReason()
     return M.Tr("Frame disabled") .. "\n" .. M.Format("Turn on \"%s\" to change this.", M.Tr("Enable"))
 end
-ApplyScopeEnabledGate = function(ctx)
-    local wrapper = ctx and ctx.wrapper
-    if not wrapper then return end
-    local gateKey = "groupFrameEnabled"
-    local enabled = Bool(CurrentScope(), "enabled", false)
-    if W.SetGateDisabledReason and not (W._msuf2GateReasons and W._msuf2GateReasons[gateKey]) then
-        W.SetGateDisabledReason(gateKey, FrameDisabledReason)
-    end
-    if ControlGates.ApplySections then
-        ControlGates.ApplySections(ctx, gateKey, enabled, { alwaysEnabledFlag = "_msuf2GroupFrameGateAlwaysEnabled" })
-        return
-    end
-    if wrapper._msuf2GroupFrameGateKey == gateKey and wrapper._msuf2GroupFrameGateEnabled == enabled then return end
-    wrapper._msuf2GroupFrameGateKey = gateKey
-    wrapper._msuf2GroupFrameGateEnabled = enabled
-    ForEachGroupPageControl(wrapper, function(control)
-        W.SetControlGateEnabled(control, gateKey, enabled)
-    end)
-end
--- Spec catalogue domains this page only republishes; each is bound by name.
+-- Spec catalogue domains the group model only republishes; each is bound by name.
 local SPEC_DOMAINS = WL [[
-    BLIZZARD_FALLBACK_VALUES HEALTH_MODES TEXT_MODES DELIMITER_VALUES ANCHORS AURA_ANCHORS SORT_MODES
-    GF_BAR_MODES GF_ANCHOR_TO GF_ANCHOR_POINTS STATUS_ICON_ANCHORS GF_STATUS_ICON_VALUES PLACED_INDICATOR_TYPES
-    FRAME_EFFECT_TYPES ICON_EFFECT_TYPES SPELL_GROWTH_VALUES CI_SLOT_VALUES CI_SLOT_DEFAULTS
+    TEXT_MODES DELIMITER_VALUES ANCHORS AURA_ANCHORS SORT_MODES GF_ANCHOR_TO GF_ANCHOR_POINTS STATUS_ICON_ANCHORS
+    PLACED_INDICATOR_TYPES FRAME_EFFECT_TYPES ICON_EFFECT_TYPES SPELL_GROWTH_VALUES CI_SLOT_VALUES CI_SLOT_DEFAULTS
     DISPEL_OVERLAY_STYLES DEBUFF_STRIPE_EDGES
 ]]
 for i = 1, #SPEC_DOMAINS do GroupPage[SPEC_DOMAINS[i]] = Specs[SPEC_DOMAINS[i]] or {} end
 M.Assign(GroupPage, {
     SCOPE_VALUES = SCOPE_VALUES,
-    GROWTH_VALUES = GROWTH_VALUES,
-    GROUP_FRAME_PROVIDER_VALUES = GROUP_FRAME_PROVIDER_VALUES,
     HEALTH_TEXT_MODES = Specs.HEALTH_TEXT_MODES or GroupPage.TEXT_MODES,
-    SIMPLE_TEXTURES = Specs.SimpleTextures,
     GF_STATUS_ICON_SPECS = GF_STATUS_ICON_SPECS,
     GF = GF,
     ControlMeta = GroupControlMeta,
-    RegisterControl = RegisterGroupControl,
     RefreshGFPreview = RefreshGFPreview,
     QueueGF = QueueGF,
-    QueueGFDirtyMask = QueueGFDirtyMask,
     RefreshContext = RefreshContext,
     ScopeLabel = ScopeLabel,
-    SetOptionEnabled = SetOptionEnabled,
-    SetOptionsEnabled = SetOptionsEnabled,
-    ApplyScopeEnabledGate = ApplyScopeEnabledGate,
     FrameDisabledReason = FrameDisabledReason,
-    SetSectionHeaderStatus = SetSectionHeaderStatus,
-    SetSectionBadges = SetSectionBadges,
-    SetSectionBadgesAndStatus = SetSectionBadgesAndStatus,
-    TrackSectionRefresh = TrackSectionRefresh,
-    OnOffBadge = OnOffBadge,
-    BadgeNumber = BadgeNumber,
-    OptionText = OptionText,
 })
 
--- Lexical collaborators shared by the portrait and order modules below this load site.
+-- Lexical collaborators shared by the group tools, portrait and order modules below this load site.
 M.GroupPageParts = {
     VT = VT,
     DeclarePartySetting = DeclarePartySetting,
@@ -820,4 +676,5 @@ M.GroupPageParts = {
     Bool = Bool,
     Num = Num,
     RefreshContext = RefreshContext,
+    ScopeShortLabel = ScopeShortLabel,
 }

@@ -67,7 +67,7 @@ return {
                     Set(CurrentScope(), "growth", value, "geometry")
                     RefreshGrowthTiles()
                 end]====] },
-    ["GroupBars.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua", source = [====[set = function(value) Set(CurrentScope(), key, tonumber(value) or default, mode) end]====] },
+    ["GroupBars.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupBars.lua", source = [====[set = function(value) Set(CurrentScope(), key, tonumber(value) or default, mode) end]====] },
     ["GroupBars.16"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua",
         noWriteTable = {
             reason = "the range fade Affects segment is a plain group row; the generic group write carries it",
@@ -492,7 +492,7 @@ return {
             else GP.SetG(key, nextValue, reason, { castbar = true, preview = true }) end
             if def.after then def.after(nextValue) end
         end]====] } },
-    ["Group.Portrait"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Portrait.lua", source = [====[set = function(value)
+    ["Group.Portrait"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group_Portrait.lua", source = [====[set = function(value)
                 if controlKind == "toggle" then value = value and true or false
                 elseif controlKind == "slider" then value = tonumber(value) or default
                 else value = row.normalize and row.normalize(value or default) or (value or default) end
@@ -661,7 +661,7 @@ return {
             source = [====[set = function(value)
             P.SetValue(ctx, "portraitSizeMode", value == "SEPARATE" and "SEPARATE" or "UNIFORM")
         end]====] } },
-    ["H4.GroupBars.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupBars.lua", source = [====[set = function(value)
+    ["H4.GroupBars.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupBars.lua", source = [====[set = function(value)
             Set(CurrentScope(), row[2], NormalizeGFDispelOverlayTrigger(value), "visual")
             RequestGroupBarsRefresh(ctx, row.reason)
         end]====] },
@@ -680,7 +680,7 @@ return {
             conf.anchorToFrame = selectedValue1
             gp.QueueGF(gp.CurrentScope(), "rebuild")
         end]====] } },
-    ["H4.GroupLayoutAdditional.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupLayoutAdditional.lua", source = [====[set = function(v) GP.Set(GP.CurrentScope(), key, max(0, min(100, floor((tonumber(v) or 0) + 0.5))) / 100, "rebuild") end]====] },
+    ["H4.GroupLayoutAdditional.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupLayoutAdditional.lua", source = [====[set = function(v) GP.Set(GP.CurrentScope(), key, max(0, min(100, floor((tonumber(v) or 0) + 0.5))) / 100, "rebuild") end]====] },
     ["H4.ResourceExtras.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ResourceExtras.lua", source = [====[row.set=function(value)
             Bars()[group.master]=value and true or false
             FocusExample(page,group)
@@ -840,7 +840,7 @@ return {
                 SetValue(key, value)
                 return true
             end]====] },
-    ["H4.Group.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Portrait.lua", source = [====[set = function(value)
+    ["H4.Group.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group_Portrait.lua", source = [====[set = function(value)
                 if controlKind == "toggle" then value = value and true or false
                 elseif controlKind == "slider" then value = tonumber(value) or default
                 else value = row.normalize and row.normalize(value or default) or (value or default) end
@@ -934,7 +934,7 @@ return {
             evidence = {
                 { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
                     [[GP().WriteRoleOrder(group, table.concat(keys, ","))]] },
-                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Order.lua",
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group_Order.lua",
                     [[Conf(scope).roleOrder = value]] },
             },
         },

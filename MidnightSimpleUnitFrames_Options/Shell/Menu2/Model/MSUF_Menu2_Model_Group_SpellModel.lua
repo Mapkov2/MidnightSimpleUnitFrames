@@ -3,63 +3,18 @@ MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 
--- Menu2 Group page spell/corner indicator model.
--- Owns the frame-strata helpers, the nested Spell Indicator and Corner Indicator config
--- readers, and the nested-table binders shared by the Group Auras and Indicators pages.
--- Split from MSUF_Menu2_Group.lua: it loads right after that page and publishes through
--- M.GroupPage, so the later Group pages keep picking the same names from one table.
+-- Menu2 Group spell/corner indicator model.
+-- Owns the nested Spell Indicator and Corner Indicator config readers and the nested slider binder
+-- the control schema binds. Split from the group model foundation: it loads right after it and publishes
+-- through M.GroupPage, so the later group modules keep picking the same names from one table.
 local VT = M.ValueTextList
 local floor = math.floor
 local GroupPage = M.GroupPage or {}
 M.GroupPage = GroupPage
-local GF, Conf, QueueGF, CurrentScope, RefreshContext = GroupPage.GF, GroupPage.Conf, GroupPage.QueueGF, GroupPage.CurrentScope, GroupPage.RefreshContext
+local GF, Conf, QueueGF, CurrentScope = GroupPage.GF, GroupPage.Conf, GroupPage.QueueGF, GroupPage.CurrentScope
 local ResolveGroupControlMeta = GroupPage.ResolveControlMeta
 local GF_STATUS_ICON_SPECS = GroupPage.GF_STATUS_ICON_SPECS or {}
 local CI_SLOT_VALUES = GroupPage.CI_SLOT_VALUES or {}
-local FRAME_STRATA_VALUES = {
-    { value = "AUTO", text = "Auto (Frame)" },
-    { value = "BACKGROUND", text = "BACKGROUND" },
-    { value = "LOW", text = "LOW" },
-    { value = "MEDIUM", text = "MEDIUM" },
-    { value = "HIGH", text = "HIGH" },
-    { value = "DIALOG", text = "DIALOG" },
-    { value = "FULLSCREEN", text = "FULLSCREEN" },
-    { value = "FULLSCREEN_DIALOG", text = "FULLSCREEN_DIALOG" },
-    { value = "TOOLTIP", text = "TOOLTIP" },
-}
-local FRAME_STRATA_COUNT = #FRAME_STRATA_VALUES
-local FRAME_STRATA_INDEX = {}
-for i = 1, FRAME_STRATA_COUNT do FRAME_STRATA_INDEX[FRAME_STRATA_VALUES[i].value] = i - 1 end
--- The core normalizer is resolved on first use by each strata entry point below
--- (`X = X or MSUF.Require(...)` short-circuits afterwards, so a getter, formatter or
--- drag step makes no extra call). A file-top Require would raise in fixtures that load this model alone.
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_Group_SpellModel.lua"
-local NormalizeFrameStrata
-local function FrameStrataIndex(value)
-    NormalizeFrameStrata = NormalizeFrameStrata or MSUF.Require("MSUF_NormalizeFrameStrata", FILE)
-    return FRAME_STRATA_INDEX[NormalizeFrameStrata(value, "AUTO")] or 0
-end
-local function FrameStrataValue(index)
-    index = floor((tonumber(index) or 0) + 0.5) + 1
-    if index < 1 then index = 1 elseif index > FRAME_STRATA_COUNT then index = FRAME_STRATA_COUNT end
-    return FRAME_STRATA_VALUES[index].value
-end
-local function FrameStrataLabel(valueOrIndex)
-    NormalizeFrameStrata = NormalizeFrameStrata or MSUF.Require("MSUF_NormalizeFrameStrata", FILE)
-    local value = type(valueOrIndex) == "number" and FrameStrataValue(valueOrIndex) or NormalizeFrameStrata(valueOrIndex, "AUTO")
-    if value == "AUTO" then return "AUTO" end
-    local index = FRAME_STRATA_INDEX[value]
-    if index then return M.Tr(FRAME_STRATA_VALUES[index + 1].text) end
-    return "AUTO"
-end
-local function FrameStrataParse(text)
-    text = tostring(text or ""):upper()
-    for i = 1, FRAME_STRATA_COUNT do
-        local row = FRAME_STRATA_VALUES[i]
-        if text == row.value or text == tostring(row.text):upper() then return i - 1 end
-    end
-    return FrameStrataIndex(text)
-end
 local function AurasRoot(kind, activate)
     local conf = Conf(kind)
     conf.auras = conf.auras or {}
@@ -376,24 +331,6 @@ local function CICustomConfig(kind, slot, create)
     if create and type(conf[key]) ~= "table" then conf[key] = { spells = "", mode = "present", filter = "HELPFUL|PLAYER", r = 0.40, g = 1.00, b = 0.40 } end
     return type(conf[key]) == "table" and conf[key] or nil
 end
-local function BindNestedToggle(ctx, widget, getTable, key, default, mode, semanticPath)
-    M.BindBoolWidget(ctx, widget,
-        function()
-            local tbl = getTable()
-            local value = tbl[key]
-            if value == nil then return default and true or false end
-            return value and true or false
-        end,
-        function(v)
-            local tbl = getTable()
-            if tbl[key] == (v and true or false) then return end
-            tbl[key] = v and true or false
-            QueueGF(CurrentScope(), mode or "visual")
-            RefreshContext(ctx)
-        end,
-        ResolveGroupControlMeta(ctx, semanticPath, "nested." .. tostring(key)))
-    return widget
-end
 local function BindNestedSlider(ctx, widget, getTable, key, default, mode, semanticPath)
     local metadata = ResolveGroupControlMeta(ctx, semanticPath, "nested." .. tostring(key))
     metadata.step, metadata.roundStep = 1, true
@@ -410,41 +347,6 @@ local function BindNestedSlider(ctx, widget, getTable, key, default, mode, seman
             QueueGF(CurrentScope(), mode or "visual")
         end,
         default, metadata)
-    return widget
-end
-local function BindNestedStrataSlider(ctx, widget, getTable, key, default, mode, semanticPath)
-    NormalizeFrameStrata = NormalizeFrameStrata or MSUF.Require("MSUF_NormalizeFrameStrata", FILE)
-    default = NormalizeFrameStrata(default, "AUTO")
-    if widget and widget.SetValueFormatter then widget:SetValueFormatter(function(value) return FrameStrataLabel(value) end) end
-    if widget and widget.SetValueParser then widget:SetValueParser(FrameStrataParse) end
-    M.BindSlider(ctx, widget,
-        function()
-            local tbl = getTable()
-            return FrameStrataIndex(tbl and tbl[key] or default)
-        end,
-        function(v)
-            local tbl = getTable()
-            if not tbl then return end
-            local value = FrameStrataValue(v)
-            if NormalizeFrameStrata(tbl[key], default) == value and tbl[key] ~= nil then return end
-            tbl[key] = value
-            QueueGF(CurrentScope(), mode or "visual")
-        end,
-        ResolveGroupControlMeta(ctx, semanticPath, "nested." .. tostring(key)))
-    return widget
-end
-local function BindNestedDropdown(ctx, widget, getTable, key, default, mode, semanticPath)
-    M.BindDropdownWidget(ctx, widget,
-        function()
-            local tbl = getTable()
-            return tbl[key] or default
-        end,
-        function(v)
-            local tbl = getTable()
-            tbl[key] = v or default
-            QueueGF(CurrentScope(), mode or "visual")
-        end,
-        ResolveGroupControlMeta(ctx, semanticPath, "nested." .. tostring(key)))
     return widget
 end
 M.Assign(GroupPage, {
@@ -471,13 +373,5 @@ M.Assign(GroupPage, {
     CIModeValues = CIModeValues,
     CurrentCISlot = CurrentCISlot,
     CICustomConfig = CICustomConfig,
-    BindNestedToggle = BindNestedToggle,
     BindNestedSlider = BindNestedSlider,
-    BindNestedStrataSlider = BindNestedStrataSlider,
-    BindNestedDropdown = BindNestedDropdown,
-    FrameStrataIndex = FrameStrataIndex,
-    FrameStrataValue = FrameStrataValue,
-    FrameStrataLabel = FrameStrataLabel,
-    FrameStrataParse = FrameStrataParse,
-    FrameStrataCount = FRAME_STRATA_COUNT,
 })

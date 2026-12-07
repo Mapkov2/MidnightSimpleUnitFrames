@@ -37,7 +37,7 @@ local watched = { pages .. "MSUF_Menu2_AdvancedColors_Context.lua", pages .. "MS
     menu .. "MSUF_Menu2_EditorSpecs.lua", menu .. "MSUF_Menu2_EditorSpecRows.lua", menu .. "MSUF_Menu2_UnitEditorRows.lua",
     menu .. "MSUF_Menu2_GroupEditor.lua", menu .. "Specs/MSUF_Menu2_Specs_Text.lua", menu .. "Specs/MSUF_Menu2_Specs_Palettes.lua",
     menu .. "Specs/MSUF_Menu2_Specs_GroupLayout.lua", menu .. "Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua",
-    pages .. "MSUF_Menu2_GroupLayoutAdditional.lua" }
+    menu .. "Model/MSUF_Menu2_Model_GroupLayoutAdditional.lua" }
 
 -- One read of the menu while the unit answers `state`; returns what it painted as a list.
 local function Read(read, state)

@@ -1,23 +1,15 @@
 local addonName, MSUF = ...
 MSUF = MSUF or {}
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators.lua"
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicators.lua"
 local M = MSUF.MSUF2 or {}
 -- Load-time dependency handoff; runtime callbacks retain their original local bindings.
 local Parts = {}
 M.GroupIndicatorsParts = Parts
 MSUF.MSUF2 = M
--- Core functions this page calls by their global names: required here at
--- load, resolved per call so a hook installed on one later still applies.
-M.RequireGlobals(FILE, {
-    "MSUF_SetIconTexture",
-})
 
 -- Group Status & Indicators: the value lists, status-icon rules and spell-indicator helpers the editor spec rows and the spell
 -- workspace share. Runtime indicator dispatch remains in the GroupFrames engine.
-local W = M.Widgets
 local Schema = M.ControlSchema
-local T = M.Theme
 local GP = M.GroupPage or {}
 local Tr = M.TranslateText or M.Tr
 local floor = math.floor
@@ -33,7 +25,6 @@ local STATUS_ICON_RESET_FIELDS = M.WordList "size anchor x y layer iconStyle cus
 local STATUS_ICON_ANCHORS, GF_STATUS_ICON_SPECS = GP.STATUS_ICON_ANCHORS or {}, GP.GF_STATUS_ICON_SPECS or {}
 local PLACED_INDICATOR_TYPES = GP.PLACED_INDICATOR_TYPES or {}
 local FRAME_EFFECT_TYPES, ICON_EFFECT_TYPES, SPELL_GROWTH_VALUES = GP.FRAME_EFFECT_TYPES or {}, GP.ICON_EFFECT_TYPES or {}, GP.SPELL_GROWTH_VALUES or {}
-local CI_SLOT_VALUES, CI_SLOT_DEFAULTS = GP.CI_SLOT_VALUES or {}, GP.CI_SLOT_DEFAULTS or {}
 local GF, RefreshGFPreview, Conf, Val, QueueGF, Set, Bool, Num = GP.GF, GP.RefreshGFPreview, GP.Conf, GP.Val, GP.QueueGF, GP.Set, GP.Bool, GP.Num
 local CurrentScope = GP.CurrentScope
 local SpellIndicators, IconStyleValues = GP.SpellIndicators, GP.IconStyleValues
@@ -42,12 +33,8 @@ local SpellTrackedSpecValues, IsAllSpecsSpellSpec, CurrentSpellMultiSpec = GP.Sp
 local EffectiveSpellSpec, SpellAuraValues, SetCurrentSpellAura = GP.EffectiveSpellSpec, GP.SpellAuraValues, GP.SetCurrentSpellAura
 local ClearCurrentSpellAura, CurrentSpellAura, CurrentSpellConfig = GP.ClearCurrentSpellAura, GP.CurrentSpellAura, GP.CurrentSpellConfig
 local PlacedConfig, FrameEffectConfig, CICategoryValues, CIFilterValues = GP.PlacedConfig, GP.FrameEffectConfig, GP.CICategoryValues, GP.CIFilterValues
-local CIModeValues, CurrentCISlot, CICustomConfig = GP.CIModeValues, GP.CurrentCISlot, GP.CICustomConfig
-local SetOptionEnabled, SetOptionsEnabled = GP.SetOptionEnabled, GP.SetOptionsEnabled
-local SetSectionBadgesAndStatus, TrackSectionRefresh, OnOffBadge = GP.SetSectionBadgesAndStatus, GP.TrackSectionRefresh, GP.OnOffBadge
-local OptionText, ControlMeta, RegisterControl = GP.OptionText, GP.ControlMeta, GP.RegisterControl
-OnOffBadge = OnOffBadge or M.OnOffBadge
-OptionText = OptionText or M.OptionText
+local CIModeValues = GP.CIModeValues
+local ControlMeta = GP.ControlMeta
 -- A corner Custom Spell slot's "When: Show when missing" needs the Classic scan
 -- backend (Game/Classic/Auras), the same fact the custom container reminders key
 -- on. A Retail or WoW Forever AuraContainer slot never tells MSUF that its aura
@@ -96,9 +83,6 @@ local function IconPackValues()
     return values
 end
 local GROUP_NUMBER_STYLES = VT("PAREN", "(2)", "BRACKET", "[2]", "NONE", "2")
-local function SetManyEnabled(enabled, ...)
-    for i = 1, select("#", ...) do SetOptionEnabled(select(i, ...), enabled) end
-end
 local function StepMeta(ctx, path, step)
     local meta = ControlMeta(ctx, path)
     meta.step, meta.roundStep = step, true
@@ -443,12 +427,8 @@ end
 
 -- Explicit load-time exports for the following responsibility modules.
 Parts.AddCustomBuffSpellID = AddCustomBuffSpellID
-Parts.Bool = Bool
 Parts.CICategoryValues = CICategoryValues
-Parts.CICustomConfig = CICustomConfig
 Parts.CIFilterValues = CIFilterValues
-Parts.CI_SLOT_DEFAULTS = CI_SLOT_DEFAULTS
-Parts.CI_SLOT_VALUES = CI_SLOT_VALUES
 Parts.CORNER_MISSING_AVAILABLE = CORNER_MISSING_AVAILABLE
 Parts.CUSTOM_BUFF_COLOR = CUSTOM_BUFF_COLOR
 Parts.CUSTOM_BUFF_LIMIT = CUSTOM_BUFF_LIMIT
@@ -457,7 +437,6 @@ Parts.ClearCurrentSpellAura = ClearCurrentSpellAura
 Parts.Conf = Conf
 Parts.ControlMeta = ControlMeta
 Parts.CornerModeValues = CornerModeValues
-Parts.CurrentCISlot = CurrentCISlot
 Parts.CurrentScope = CurrentScope
 Parts.CurrentSpellAura = CurrentSpellAura
 Parts.CurrentSpellConfig = CurrentSpellConfig
@@ -476,15 +455,10 @@ Parts.GROUP_NUMBER_STYLES = GROUP_NUMBER_STYLES
 Parts.ICON_EFFECT_TYPES = ICON_EFFECT_TYPES
 Parts.IsAllSpecsSpellSpec = IsAllSpecsSpellSpec
 Parts.IsCustomBuffEntry = IsCustomBuffEntry
-Parts.OnOffBadge = OnOffBadge
-Parts.OptionText = OptionText
 Parts.PLACED_INDICATOR_TYPES = PLACED_INDICATOR_TYPES
-Parts.PixelLayoutRegion = PixelLayoutRegion
 Parts.PlacedConfig = PlacedConfig
-Parts.QueueGF = QueueGF
 Parts.QueueSpellIndicators = QueueSpellIndicators
 Parts.RefreshGFPreview = RefreshGFPreview
-Parts.RegisterControl = RegisterControl
 Parts.RequestCustomBuffSpellData = RequestCustomBuffSpellData
 Parts.ResolveCustomBuffSpellIDs = ResolveCustomBuffSpellIDs
 Parts.ResolvePlacedSpellIndicatorControlVisibility = ResolvePlacedSpellIndicatorControlVisibility
@@ -493,10 +467,6 @@ Parts.SPELL_INDICATORS_121_PTR_DISABLED = SPELL_INDICATORS_121_PTR_DISABLED
 Parts.STATUS_ICON_ANCHORS = STATUS_ICON_ANCHORS
 Parts.Schema = Schema
 Parts.SetCurrentSpellAura = SetCurrentSpellAura
-Parts.SetManyEnabled = SetManyEnabled
-Parts.SetOptionEnabled = SetOptionEnabled
-Parts.SetOptionsEnabled = SetOptionsEnabled
-Parts.SetSectionBadgesAndStatus = SetSectionBadgesAndStatus
 Parts.SpellAuraValues = SpellAuraValues
 Parts.SpellIndicators = SpellIndicators
 Parts.SpellSpecValues = SpellSpecValues
@@ -504,12 +474,8 @@ Parts.SpellTrackedSpecValues = SpellTrackedSpecValues
 Parts.StatusIcons = StatusIcons
 Parts.StepMeta = StepMeta
 Parts.SuggestedActivePlayerAuraID = SuggestedActivePlayerAuraID
-Parts.T = T
 Parts.Tr = Tr
-Parts.TrackSectionRefresh = TrackSectionRefresh
 Parts.VT = VT
-Parts.Val = Val
-Parts.W = W
 Parts.WHITE_RGB = WHITE_RGB
 Parts.floor = floor
 Parts.issecretvalue = issecretvalue

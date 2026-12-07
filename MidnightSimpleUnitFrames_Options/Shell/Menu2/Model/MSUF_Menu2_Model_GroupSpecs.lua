@@ -3,9 +3,9 @@ MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 
--- Group page spec catalogue.
--- Declarative dropdown values and status/indicator specs shared by group layout, bars,
--- indicators, and auras pages. Runtime group defaults live in the GroupFrames engine.
+-- Group spec catalogue.
+-- Declarative dropdown values and status/indicator specs shared by the group editor's layout,
+-- bars, indicators and auras rows. Runtime group defaults live in the GroupFrames engine.
 local VT, VTP = M.ValueTextList, M.ValueTextPairs
 local function StatusIconSpecs(rows)
     local specs = {}
@@ -31,8 +31,6 @@ local function TitledValues(rows)
 end
 local Specs = {
     SCOPE_VALUES = M.FilterSupportedUnitValues(VTP "party=Party|raid=Raid|mythicraid=Mythic Raid"),
-    GROWTH_VALUES = VTP "DOWN=Down|UP=Up|RIGHT=Right|LEFT=Left",
-    BLIZZARD_FALLBACK_VALUES = VTP "AUTO=Blizzard default|SHOW=Force Blizzard frames|NONE=Hide all frames",
     GROUP_FRAME_PROVIDER_VALUES = TitledValues {
         { "MSUF", "MSUF frames",
             "Uses MSUF's custom group frames for the selected Party, Raid, or Mythic Raid scope. The other scopes remain independent." },
@@ -116,9 +114,6 @@ levelText|Level Text|levelText|0|levelTextSize|levelTextAnchor|levelTextX|levelT
     DISPEL_OVERLAY_STYLES = VTP "FULL=Full Frame|BOTTOM=Bottom Edge|TOP=Top Edge|LEFT=Left Edge|RIGHT=Right Edge",
     DEBUFF_STRIPE_EDGES = VTP "BOTTOM=Bottom Edge|TOP=Top Edge",
 }
-function Specs.SimpleTextures()
-    return M.StatusBarTextureItems("Follow Global Style")
-end
 -- Threat % text: each member's threat on the player's target, Party on and Raid off
 -- by default (GroupFrames_DB). Only the clients offering it list the indicator.
 if MSUF.Client.SupportsThreatText == true then
@@ -142,9 +137,5 @@ statusConsumptionOffsetX|statusConsumptionOffsetY|statusConsumptionTextLayer|14|
     consumption[1].isText = true
     consumption[1].defaultEnabled = false
     Specs.GF_STATUS_ICON_SPECS[#Specs.GF_STATUS_ICON_SPECS + 1] = consumption[1]
-end
-Specs.GF_STATUS_ICON_VALUES = {}
-for i = 1, #Specs.GF_STATUS_ICON_SPECS do
-    Specs.GF_STATUS_ICON_VALUES[i] = { value = Specs.GF_STATUS_ICON_SPECS[i].value, text = Specs.GF_STATUS_ICON_SPECS[i].text }
 end
 M.GroupSpecs = Specs

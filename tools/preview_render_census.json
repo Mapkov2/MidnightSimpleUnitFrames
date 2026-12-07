@@ -365,8 +365,9 @@
           "source_sha256": "9a454847865983b0ad84215dbd2c32c1fe95e69868bbde71f156d50c3d163abb"
         },
         {
-          "file": "Pages/MSUF_Menu2_GroupBars.lua",
-          "source_sha256": "a313dad08393085f971c0ca8ccb5664cd3fbcb3ebd2f10bd408b965f3614738c"
+          "file": "Model/MSUF_Menu2_Model_GroupBars.lua",
+          "source_sha256": "4b184ed6084c53fb748650c2190ab0a95d1e52771793191b38f4f7e977de0eea",
+          "review_note": "2026-12-07 PORT7 M6: moved from Pages/MSUF_Menu2_GroupBars.lua into the group bars model; only its FILE string changed and the page registration stays in the Pages stub. No painter changed."
         },
         {
           "file": "Pages/MSUF_Menu2_UnitSectionShared.lua",

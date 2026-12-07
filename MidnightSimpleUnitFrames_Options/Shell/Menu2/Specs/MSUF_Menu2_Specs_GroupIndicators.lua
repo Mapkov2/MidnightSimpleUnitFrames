@@ -61,7 +61,7 @@ local function Own(ctx, def, meta, accessors)
 end
 
 -- A Schema.GroupCommands row of the Bars page (no step on the meta, the number rounds nowhere): the row declares the read and
--- write of the command the page binds it with (Pages/MSUF_Menu2_GroupBars.lua).
+-- write of the command the page binds it with (Model/MSUF_Menu2_Model_GroupBars.lua).
 local function Command(command)
     return function(ctx, def)
         local bound = command(nil, nil, def)

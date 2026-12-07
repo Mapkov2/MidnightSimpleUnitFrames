@@ -12,11 +12,12 @@ assert(loadfile(base .. "Model/MSUF_Menu2_Model_Auras.lua"))("Options", partial)
 assert(partial.MSUF2.AurasParts == nil, "unavailable aura providers published a partial dependency handoff")
 local groups = {
     { "Pages/MSUF_Menu2_AdvancedClassPower", "Layout" },
-    { "Pages/MSUF_Menu2_Group", "Portrait", "Order" },
+    { "Model/MSUF_Menu2_Model_Group", "Tools/MSUF_Menu2_Tools_Group", "Portrait", "Order" },
     { "Pages/MSUF_Menu2_Auras_CustomWorkspace", "Lists", "Style", "Setup" },
     { "Model/MSUF_Menu2_Model_Auras", "Tools/MSUF_Menu2_Tools_Auras", "Pages/MSUF_Menu2_Auras_Blacklist", "Pages/MSUF_Menu2_Auras_Workspace" },
     { "Pages/MSUF_Menu2_GlobalBars", "Textures", "Shapes", "Highlights" },
-    { "Pages/MSUF_Menu2_GroupIndicators", "Spells", "SpellControls" },
+    { "Model/MSUF_Menu2_Model_GroupIndicators", "Tools/MSUF_Menu2_Tools_GroupIndicators", "Spells",
+        "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells", "Pages/MSUF_Menu2_GroupIndicators_SpellControls" },
     { "MSUF_Menu2_Window", "Chrome", "Lifecycle" },
     { "Pages/MSUF_Menu2_AdvancedColors", "Text", "Frames", "Host" },
 }
@@ -25,8 +26,8 @@ for _, group in ipairs(groups) do
         or group[1]:find("GlobalBars", 1, true) and "MSUF_Menu2_AfterUnitPreview.xml" or "MSUF_Menu2_AfterGroupPreview.xml"
     local manifest, previous = Read(base .. document):gsub("\\", "/"), 0
     for index = 1, #group do
-        local part = group[index]
-        local path = (index > 1 and part:find("/", 1, true)) and part .. ".lua" or group[1] .. (index == 1 and "" or "_" .. part) .. ".lua"
+        local name = group[index]
+        local path = (index > 1 and name:find("/", 1, true) and name or group[1] .. (index == 1 and "" or "_" .. name)) .. ".lua"
         local source = Read(base .. path)
         local _, lines = source:gsub("\n", "")
         assert(lines <= 1200, path .. ": " .. lines .. " lines exceed responsibility budget 1200")
@@ -46,7 +47,7 @@ local hot = {
     -- closures or tables to their event/animation callbacks.
     { "MSUF_Menu2_Window.lua", "AnimateWindowLayout", 31766041 },
     { "MSUF_Menu2_Window.lua", "InstallWindowDragInteractions", 1014960673 },
-    { "Pages/MSUF_Menu2_GroupIndicators_Spells.lua", "SpellTilePendingDragOnUpdate", 3826771942 },
+    { "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells.lua", "SpellTilePendingDragOnUpdate", 3826771942 },
     { "Pages/MSUF_Menu2_Auras_Blacklist.lua", "EnsureAuraCombatScanner", 1504377539 },
 }
 for _, row in ipairs(hot) do

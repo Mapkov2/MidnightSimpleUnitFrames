@@ -1,30 +1,29 @@
--- GroupIndicators: Spells responsibility.
+-- GroupIndicators: the spell tile grid of the spell workspace and the custom buff prompts it opens.
 local addonName, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.GroupIndicatorsParts
+local AddCustomBuffResolved = Parts.AddCustomBuffResolved
 local AddCustomBuffSpellID = Parts.AddCustomBuffSpellID
 local CUSTOM_BUFF_COLOR = Parts.CUSTOM_BUFF_COLOR
 local CUSTOM_BUFF_LIMIT = Parts.CUSTOM_BUFF_LIMIT
-local ClearCurrentSpellAura = Parts.ClearCurrentSpellAura
-local Conf = Parts.Conf
+local CountCustomBuffs = Parts.CountCustomBuffs
 local CurrentScope = Parts.CurrentScope
 local CurrentSpellAura = Parts.CurrentSpellAura
-local CurrentSpellConfig = Parts.CurrentSpellConfig
-local CustomBuffInfo = Parts.CustomBuffInfo
-local CustomBuffSpellID = Parts.CustomBuffSpellID
-local CustomBuffSpellIDListText = Parts.CustomBuffSpellIDListText
-local CustomBuffSpellIDs = Parts.CustomBuffSpellIDs
-local DefaultCustomBuffPlaced = Parts.DefaultCustomBuffPlaced
 local EffectiveSpellSpec = Parts.EffectiveSpellSpec
-local GF = Parts.GF
+local EnsureSpellDefaults = Parts.EnsureSpellDefaults
+local InsertSpellAt = Parts.InsertSpellAt
 local IsCustomBuffEntry = Parts.IsCustomBuffEntry
+local OrderedTrackable = Parts.OrderedTrackable
 local PixelLayoutRegion = Parts.PixelLayoutRegion
 local QueueSpellIndicators = Parts.QueueSpellIndicators
 local RefreshGFPreview = Parts.RefreshGFPreview
 local RegisterControl = Parts.RegisterControl
+local RemoveCustomBuff = Parts.RemoveCustomBuff
 local RequestCustomBuffSpellData = Parts.RequestCustomBuffSpellData
 local ResolveCustomBuffSpellIDs = Parts.ResolveCustomBuffSpellIDs
 local SetCurrentSpellAura = Parts.SetCurrentSpellAura
+local SpellConfigFor = Parts.SpellConfigFor
+local SpellIndicatorRuntime = Parts.SpellIndicatorRuntime
 local SpellIndicators = Parts.SpellIndicators
 local SuggestedActivePlayerAuraID = Parts.SuggestedActivePlayerAuraID
 local T = Parts.T
@@ -34,158 +33,7 @@ local WHITE_RGB = Parts.WHITE_RGB
 local floor = Parts.floor
 local issecretvalue = Parts.issecretvalue
 local max = Parts.max
-local min = Parts.min
 
-local function SpellIndicatorRuntime()
-    local gf = GF()
-    return gf and gf.SpellIndicators
-end
-local function EnsureSpellDefaults(kind, specKey)
-    local runtime = SpellIndicatorRuntime()
-    if runtime and type(runtime.EnsureSpecConfig) == "function" and specKey then
-        runtime.EnsureSpecConfig(SpellIndicators(kind), specKey)
-    end
-end
-local function SpellConfigFor(kind, specKey, auraName, create)
-    if not (specKey and auraName and auraName ~= "") then return nil end
-    local cfg = SpellIndicators(kind)
-    cfg.specs = cfg.specs or {}
-    if create and not cfg.specs[specKey] then cfg.specs[specKey] = {} end
-    local specCfg = cfg.specs[specKey]
-    if create and specCfg and type(specCfg[auraName]) ~= "table" then specCfg[auraName] = { enabled = true, onlyOwn = true } end
-    return specCfg and specCfg[auraName]
-end
-local function CurrentAuraInfo(kind)
-    local runtime, specKey, auraName = SpellIndicatorRuntime(), EffectiveSpellSpec(kind), CurrentSpellAura(kind)
-    local trackable = specKey and runtime and runtime.TrackableAuras and runtime.TrackableAuras[specKey]
-    for i = 1, type(trackable) == "table" and #trackable or 0 do
-        if trackable[i] and trackable[i].name == auraName then return trackable[i], specKey, auraName end
-    end
-    return nil, specKey, auraName
-end
-local function CurrentSpellIsExternalDefensive(kind)
-    local cfg, specKey, auraName = CurrentSpellConfig(kind, false)
-    local runtime = SpellIndicatorRuntime()
-    return runtime and type(runtime.IsExternalDefensiveAura) == "function"
-        and runtime.IsExternalDefensiveAura(specKey, auraName, cfg) == true
-end
-local function ExternalAutoBlacklistActive(kind)
-    local conf = Conf(kind)
-    local root = type(conf and conf.auras) == "table" and conf.auras or nil
-    local externals = root and type(root.externals) == "table" and root.externals or {}
-    return (root == nil or root.enabled ~= false)
-        and externals.enabled ~= false
-        and (tonumber(externals.max) or 2) > 0
-        and externals.autoBlacklistBuffs ~= false
-end
-local function CurrentAuraColor(kind)
-    local info = CurrentAuraInfo(kind)
-    return (info and info.color) or WHITE_RGB
-end
-local function TrackableSpellID(runtime, specKey, info)
-    if type(info) ~= "table" then return nil end
-    local id = CustomBuffSpellID(info.spellID or info.spellId or info.id)
-    if id then return id end
-    local auraName = info.name
-    for _, registry in ipairs({ runtime and runtime.SpellIDs, runtime and runtime.SecretSpellIDs }) do
-        id = registry and registry[specKey] and CustomBuffSpellID(registry[specKey][auraName])
-        if id then return id end
-    end
-    local altIDs = runtime and runtime.AltSpellIDs and runtime.AltSpellIDs[specKey]
-    for altID, mappedAura in pairs(type(altIDs) == "table" and altIDs or {}) do
-        if mappedAura == auraName then
-            id = CustomBuffSpellID(altID)
-            if id then
-                return id
-            end
-        end
-    end
-    return CustomBuffSpellID(auraName)
-end
-local function CustomEntryContainsSpellID(auraName, entry, spellID)
-    spellID = CustomBuffSpellID(spellID)
-    if not spellID then return false end
-    if CustomBuffSpellID(auraName) == spellID then return true end
-    if type(entry) ~= "table" then return false end
-    if CustomBuffSpellID(entry.spellID or entry.spellId or entry.id) == spellID then return true end
-    local ids = CustomBuffSpellIDs(entry.spells)
-    for i = 1, type(ids) == "table" and #ids or 0 do if ids[i] == spellID then return true end end
-    return false
-end
-local function ExistingAuraForSpellIDs(runtime, specKey, spellIDs, specCfg)
-    if type(spellIDs) ~= "table" then return nil end
-    for auraName, entry in pairs(type(specCfg) == "table" and specCfg or {}) do
-        if IsCustomBuffEntry(auraName, entry) then
-            for i = 1, #spellIDs do if CustomEntryContainsSpellID(auraName, entry, spellIDs[i]) then return auraName end end
-        end
-    end
-    local trackable = specKey and runtime and runtime.TrackableAuras and runtime.TrackableAuras[specKey]
-    for i = 1, type(trackable) == "table" and #trackable or 0 do
-        local info, id = trackable[i], TrackableSpellID(runtime, specKey, trackable[i])
-        for j = 1, #spellIDs do
-            if id == spellIDs[j] and (info.custom ~= true or (type(specCfg) == "table" and specCfg[info.name] ~= nil)) then return info.name end
-        end
-    end
-end
-local function CountCustomBuffs(specCfg)
-    local count = 0
-    for auraName, entry in pairs(type(specCfg) == "table" and specCfg or {}) do
-        if IsCustomBuffEntry(auraName, entry) then count = count + 1 end
-    end
-    return count
-end
-local function SpellFeedback(text, kind)
-    if M.ShowStatusFeedback then M.ShowStatusFeedback(text, kind, 3) end
-end
-local function RefreshSpellPage(refreshPage)
-    RefreshGFPreview()
-    if refreshPage then refreshPage() end
-end
-local function AddCustomBuffResolved(refreshPage, kind, specKey, spellIDs)
-    local spellID = spellIDs and spellIDs[1]
-    if not spellID then
-        SpellFeedback("Enter a valid buff Spell ID, link, or name.", "error")
-        return false
-    end
-    if not specKey then
-        SpellFeedback("No spell-indicator spec selected.", "error")
-        return false
-    end
-    local runtime, key, cfg = SpellIndicatorRuntime(), tostring(spellID), SpellIndicators(kind)
-    cfg.specs = cfg.specs or {}
-    cfg.specs[specKey] = cfg.specs[specKey] or {}
-    local specCfg = cfg.specs[specKey]
-    local existingAura = ExistingAuraForSpellIDs(runtime, specKey, spellIDs, specCfg)
-    if existingAura and existingAura ~= key then
-        SetCurrentSpellAura(kind, existingAura)
-        SpellFeedback("Buff already exists; selected existing icon.", "info")
-        RefreshSpellPage(refreshPage)
-        return true
-    end
-    local exists, customCount = type(specCfg[key]) == "table", CountCustomBuffs(specCfg)
-    if not exists and customCount >= CUSTOM_BUFF_LIMIT then
-        SpellFeedback("Custom buff limit reached.", "error")
-        return false
-    end
-    local display, icon = CustomBuffInfo(spellID)
-    local spellIDListText = CustomBuffSpellIDListText(spellIDs)
-    local function ApplyCustomBuff()
-        local entry = exists and specCfg[key] or {}
-        entry.enabled = true
-        if entry._msufCustomOnlyOwnExplicit ~= true then entry.onlyOwn = false end
-        entry.custom, entry.spellID, entry.spells = true, spellID, spellIDListText
-        -- Without spell data the runtime names the tile from the spell later
-        -- (SpellRegistry EnsureTrackable); a saved placeholder would win over it.
-        entry.display, entry.icon = display or entry.display, icon or entry.icon
-        if type(entry.placed) ~= "table" then entry.placed = DefaultCustomBuffPlaced(exists and max(1, customCount) or customCount + 1) end
-        specCfg[key] = entry
-        SetCurrentSpellAura(kind, key)
-        QueueSpellIndicators(kind)
-    end
-    M.RunWithHistory("Add Custom Buff", "group:spellCustomAdd:" .. tostring(kind) .. ":" .. tostring(specKey) .. ":" .. key, ApplyCustomBuff)
-    RefreshSpellPage(refreshPage)
-    return true
-end
 -- Escape does not answer it: a menu-owned prompt (M.ShowPrompt). Only the
 -- second button picks the entered ID; a replaced question adds nothing.
 local function ShowCustomBuffAuraIDSuggestion(refreshPage, kind, specKey, spellIDs, suggestedID, spellName)
@@ -211,23 +59,6 @@ local function AddCustomBuff(refreshPage, kind, specKey, rawValue)
     if suggestedID and ShowCustomBuffAuraIDSuggestion(refreshPage, kind, specKey, spellIDs, suggestedID, spellName) then return true end
     return AddCustomBuffResolved(refreshPage, kind, specKey, spellIDs)
 end
-local function RemoveCustomBuff(refreshPage, kind, specKey, auraName)
-    if not (kind and specKey and auraName and auraName ~= "") then return false end
-    local cfg = SpellIndicators(kind)
-    local specCfg = type(cfg.specs) == "table" and cfg.specs[specKey]
-    local entry = type(specCfg) == "table" and specCfg[auraName]
-    if not IsCustomBuffEntry(auraName, entry) then return false end
-    local function ApplyRemove()
-        specCfg[auraName] = nil
-        local order = cfg.sortOrder and cfg.sortOrder[specKey]
-        for i = type(order) == "table" and #order or 0, 1, -1 do if order[i] == auraName then table.remove(order, i) end end
-        if CurrentSpellAura(kind) == auraName then ClearCurrentSpellAura(kind, specKey) end
-        QueueSpellIndicators(kind)
-    end
-    M.RunWithHistory("Remove Custom Buff", "group:spellCustomRemove:" .. tostring(kind) .. ":" .. tostring(specKey) .. ":" .. tostring(auraName), ApplyRemove)
-    RefreshSpellPage(refreshPage)
-    return true
-end
 -- Blizzard's generic text-input dialog (M.ShowPrompt): it opens empty with
 -- the focus in its edit box, Enter accepts, and Add waits for some text.
 local function ShowCustomBuffPopup(refreshPage, kind, specKey)
@@ -239,56 +70,6 @@ local function ShowCustomBuffPopup(refreshPage, kind, specKey)
     return true
 end
 
-local function EnsureSpellSortOrder(siCfg, specKey, trackable)
-    siCfg.sortOrder = siCfg.sortOrder or {}
-    if type(siCfg.sortOrder[specKey]) ~= "table" then
-        local order = {}
-        for i = 1, #(trackable or {}) do order[#order + 1] = trackable[i].name end
-        siCfg.sortOrder[specKey] = order
-    end
-    local order, seen = siCfg.sortOrder[specKey], {}
-    for i = 1, #order do seen[order[i]] = true end
-    for i = 1, #(trackable or {}) do
-        local name = trackable[i] and trackable[i].name
-        if name and not seen[name] then order[#order + 1], seen[name] = name, true end
-    end
-    return order
-end
-local function OrderedTrackable(runtime, siCfg, specKey)
-    local source = runtime and runtime.TrackableAuras and runtime.TrackableAuras[specKey]
-    if type(source) ~= "table" then return nil end
-    local specCfg = type(siCfg.specs) == "table" and siCfg.specs[specKey]
-    local trackable = {}
-    for i = 1, #source do
-        local info = source[i]
-        if info and (info.custom ~= true or (type(specCfg) == "table" and specCfg[info.name] ~= nil)) then trackable[#trackable + 1] = info end
-    end
-    local order = siCfg.sortOrder and siCfg.sortOrder[specKey]
-    if type(order) ~= "table" or #order == 0 then return trackable end
-    local byName, result = {}, {}
-    for i = 1, #trackable do byName[trackable[i].name] = trackable[i] end
-    for i = 1, #order do
-        local info = byName[order[i]]
-        if info then result[#result + 1], byName[order[i]] = info, nil end
-    end
-    for i = 1, #trackable do if byName[trackable[i].name] then result[#result + 1] = trackable[i] end end
-    return result
-end
-local function InsertSpellAt(siCfg, specKey, trackable, auraName, targetSlot)
-    local order = EnsureSpellSortOrder(siCfg, specKey, trackable)
-    local from
-    for i = 1, #order do
-        if order[i] == auraName then
-            from = i
-            break
-        end
-    end
-    if not from then return end
-    targetSlot = max(1, min(#order, tonumber(targetSlot) or from))
-    if from == targetSlot then return end
-    table.remove(order, from)
-    table.insert(order, targetSlot, auraName)
-end
 local function SetSpellTileBorder(tile, selected, color, scale, alpha)
     tile:SetBackdropBorderColor(selected and 0.38 or color[1] * scale, selected and 0.66 or color[2] * scale,
         selected and 1 or color[3] * scale, selected and 1 or alpha)
@@ -583,7 +364,7 @@ function SpellTileGrid:Refresh()
         tile.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         tile.icon:SetVertexColor(1, 1, 1, 1)
         if runtime and type(runtime.GetAuraIcon) == "function" then
-            SetIconTexture = SetIconTexture or MSUF.Require("MSUF_SetIconTexture", "Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators.lua")
+            SetIconTexture = SetIconTexture or MSUF.Require("MSUF_SetIconTexture", "Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupIndicators.lua")
             SetIconTexture(tile.icon, runtime.GetAuraIcon(specKey, info.name), "")
         else
             tile.icon:SetTexture(136243)
@@ -624,11 +405,5 @@ function SpellTileGrid:Refresh()
     return rows
 end
 
--- IconScale owns its coalesced drag/release lifecycle; the typed row owns UI input.
-
 -- Explicit load-time exports for the following responsibility modules.
-Parts.CurrentAuraColor = CurrentAuraColor
-Parts.CurrentSpellIsExternalDefensive = CurrentSpellIsExternalDefensive
-Parts.EnsureSpellDefaults = EnsureSpellDefaults
-Parts.ExternalAutoBlacklistActive = ExternalAutoBlacklistActive
 Parts.SpellTileGrid = SpellTileGrid

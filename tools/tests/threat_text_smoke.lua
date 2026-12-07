@@ -1344,19 +1344,16 @@ do
             MSUF2 = { Widgets = {}, FilterSupportedUnitValues = function(values) return values end } }
         RequireFixture.Install(root, namespace)
         assert(loadfile(options .. "Shell/Menu2/MSUF_Menu2_Support.lua"))("MidnightSimpleUnitFrames_Options", namespace)
-        assert(loadfile(options .. "Shell/Menu2/Pages/MSUF_Menu2_GroupSpecs.lua"))("MidnightSimpleUnitFrames_Options", namespace)
+        assert(loadfile(options .. "Shell/Menu2/Model/MSUF_Menu2_Model_GroupSpecs.lua"))("MidnightSimpleUnitFrames_Options", namespace)
         local specs = namespace.MSUF2.GroupSpecs
-        local found, listed
+        local found
         for _, spec in ipairs(specs.GF_STATUS_ICON_SPECS) do
             if spec.value == "threatText" then found = spec end
         end
-        for _, value in ipairs(specs.GF_STATUS_ICON_VALUES) do
-            if value.value == "threatText" then listed = value end
-        end
-        return found, listed
+        return found
     end
-    local spec, listed = GroupSpecs({ SupportsThreatText = true })
-    Check(spec and listed and listed.text == "Threat %", "the group status page lists no Threat % indicator")
+    local spec = GroupSpecs({ SupportsThreatText = true })
+    Check(spec and spec.text == "Threat %", "the group status page lists no Threat % indicator")
     Check(spec.text == "Threat %" and spec.enabled == "threatText" and spec.size == "threatTextSize"
         and spec.anchor == "threatTextAnchor" and spec.x == "threatTextX" and spec.y == "threatTextY"
         and spec.layer == "threatTextLayer" and spec.defaultSize == 9 and spec.defaultAnchor == "TOP"
@@ -1376,12 +1373,12 @@ do
     }) do
         Check(rows:find(contract, 1, true), "Group Status & Indicators lost a threat contract: " .. contract:gsub("\n", " "):sub(1, 90))
     end
-    local page = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators.lua")
+    local page = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicators.lua")
     Check(page:find('    if spec.value == "threatText" then\n'
         .. '        conf.threatTextColorCurve = gf and gf.GetDefault and gf.GetDefault(kind, "threatTextColorCurve") or nil\n'
         .. '        conf.threatTextBackground = gf and gf.GetDefault and gf.GetDefault(kind, "threatTextBackground")\n', 1, true),
         "Group Status & Indicators: Reset selected no longer restores Color by threat and Background")
-    Check(Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group.lua")
+    Check(Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group.lua")
         :find(" levelTextDifficultyColor threatTextColorCurve threatTextBackground]]", 1, true),
         "group Copy To no longer carries Color by threat and Background")
     local groupPreview = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_GroupPreview_Model.lua")
