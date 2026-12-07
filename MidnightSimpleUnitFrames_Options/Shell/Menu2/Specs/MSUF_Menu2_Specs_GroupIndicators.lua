@@ -163,14 +163,24 @@ local function SpellState(kind)
     state.stacksOn, state.durationOn = state.on and style.showStacks ~= false, state.on and style.showDurationBar == true
     return state
 end
+-- A gate rule reads one field of the state. SpellInvoke answers it from the state it keeps per (ui, controlRevision, scope, selected
+-- spell), so the gate checks of one repaint share one state; a rule run outside SpellInvoke (the layer row's) reads a fresh one.
+-- A preview spell handle picks its spell without a control write, so the selection (aura and multi-spec entry) is part of the key.
+local WHEN = {}
 local function When(field)
-    return function(scope) return SpellState(Group(scope))[field] and true or false end
+    local gate = function(scope) return SpellState(Group(scope))[field] and true or false end
+    WHEN[gate] = field
+    return gate
 end
 -- The page's section refresh materializes the shown spec's saved defaults before it reads them; the editor does it once per repaint
--- (and when the group changes), inside the row's group, while the Spell indicators part is the open one: listing the part (its
--- switch in the part list) or browsing the other parts must not write the profile.
+-- (and when the group changes) while the Spell indicators part is the open one: listing the part (its switch in the part list) or
+-- browsing the other parts must not write the profile. The call names the group itself, so it runs before the row's group is entered.
 local SPELL_PART = "Spell indicators"
-local ensured = {}
+local ensured, shown = {}, {}
+local function SelectionMoved(kind)
+    local aura, multi = M.gfSpellIndicatorSelection, M.gfSpellMultiSpecSelection
+    return shown.aura ~= (aura and aura[kind]) or shown.multi ~= (multi and multi[kind])
+end
 local function SpellInvoke(env)
     local group, ui, unit = Specs.GroupInvoker(env.unit), env.ui, env.unit
     return function(fn, ...)
@@ -179,9 +189,27 @@ local function SpellInvoke(env)
             ensured.ui, ensured.revision, ensured.unit = ui, revision, unit
             local kind = Group(unit)
             P.EnsureSpellDefaults(kind, P.EffectiveSpellSpec(kind))
+            shown.ui = nil -- the defaults change the state
         end
-        return group(fn, ...)
+        local field = ui and WHEN[fn]
+        if not field then return group(fn, ...) end
+        local scope = ...
+        if shown.ui ~= ui or shown.revision ~= revision or shown.scope ~= scope or SelectionMoved(shown.kind) then
+            local kind = Group(scope)
+            shown.state = group(SpellState, kind)
+            -- The aura and multi-spec entry are read after the build: it may settle their defaults.
+            local aura, multi = M.gfSpellIndicatorSelection, M.gfSpellMultiSpecSelection
+            shown.ui, shown.revision, shown.scope, shown.kind = ui, revision, scope, kind
+            shown.aura, shown.multi = aura and aura[kind], multi and multi[kind]
+        end
+        return shown.state[field] and true or false
     end
+end
+-- A greyed row's reason line is read right after its gate: it takes the state that gate read while it is still current.
+local function CurrentState(kind)
+    local ui = shown.ui
+    if ui and ui.controlRevision == shown.revision and shown.kind == kind and not SelectionMoved(kind) then return shown.state end
+    return SpellState(kind)
 end
 -- A spell row: the binder options the page binds it with declare it (def.options). The control the editor builds is the widget
 -- the row's lifecycle attaches to (the icon scale's drag hooks); a declaration read without a control attaches nothing.
@@ -207,7 +235,7 @@ end
 local function Decl(env, def)
     if def.tool then return PreviewTool() end
     local decl = { kind = def[1], switch = def.switch, alwaysOn = def.alwaysOn, enabled = def.enabled, state = def.state,
-        colorLabel = def.colorLabel, reason = def.reason, group = true }
+        colorLabel = def.colorLabel, reason = def.reason, contextKey = def.contextKey, group = true }
     local before = def.beforeBind
     if before then decl.beforeBind = function(control) before(control, env, decl) end end
     if def.own then
@@ -290,7 +318,7 @@ local function CornerRows()
             enabled = CustomOn },
         { "color", "color", { 0.40, 1.00, 0.40 }, { "Custom spell color" }, path = "corner.editor.color", own = CornerRecord,
             channels = { "r", "g", "b" }, enabled = CustomOn, state = function() return CORNER_COLOR_STATE end, colorLabel = "Custom spell color",
-            beforeBind = function(control) control._msuf2ColorContextKey = GP.CurrentCISlot end },
+            contextKey = GP.CurrentCISlot },
     }
     for _, slot in ipairs(GP.CI_SLOT_VALUES) do
         local key = slot.value
@@ -444,7 +472,7 @@ local function SpellRows()
         get = P.OnlyMineGet, customSetReason = P.ONLY_MINE_SET, companionWrites = P.ONLY_MINE_COMPANIONS, set = P.OnlyMineSet, enabled = has })
     Add(selected, "spell.selected.", { "toggle", "autoBlacklist", false, { "Hide duplicate Buff icon" }, path = "spell.selected.auto_blacklist",
         uncheckedNil = true, get = P.AutoBlacklistGet, accept = P.AutoBlacklistAccept, enabled = When("blacklistOn"),
-        reason = function() return SpellState(GP.CurrentScope()).weakened and M.Tr(P.WEAKENED_SOUL_DUPLICATES_REASON) or nil end,
+        reason = function() return CurrentState(GP.CurrentScope()).weakened and M.Tr(P.WEAKENED_SOUL_DUPLICATES_REASON) or nil end,
         tip = Specs.Tip("Hide duplicate Buff icon", "Hides this aura from the regular Buff icons while this spell indicator is enabled. "
             .. "External-defensive Spell Icons follow the active External Defensives container's Auto-blacklist from Buffs setting.",
             { hook = true, titleAsLine = true, labelHit = true, enabled = function(widget) return M.Widgets.DisabledReasonText(widget) == nil end }) })

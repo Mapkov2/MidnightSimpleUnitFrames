@@ -438,6 +438,80 @@ for _, scope in ipairs(scopes) do
         assert(ui:SelectPart("Whole group", false))
     end
 end
+-- The gate checks of one repaint share one spell state (each row's check used to build it again): a repaint reads it once, in the
+-- full list and in Basics, and the next repaint after a write that changes it (spell indicators off) greys the rows again.
+do
+    local P = M.GroupIndicatorsParts
+    local read, reads = P.SpellIndicators, 0
+    Scope("party")
+    P.SpellIndicators = function(...) reads = reads + 1 return read(...) end
+    read("party").enabled = true
+    for _, mode in ipairs({ "all", "basics" }) do
+        assert(ui:SelectPart("Spell indicators", true, nil, mode))
+        ui:RefreshSelection()
+        reads = 0
+        ui:RefreshSelection()
+        assert(reads == 1, "a Spell indicators repaint read the spell state " .. reads .. " times in " .. mode)
+    end
+    assert(ui:SelectPart("Spell indicators", true, nil, "all"))
+    local cooldown
+    for _, row in ipairs(ui.partByKey["Spell indicators"].settings) do
+        if row.control:find("spell.style.showcooldowntext", 1, true) then cooldown = row end
+    end
+    assert(cooldown and ui:Reveal("party", "Spell indicators", cooldown), "the cooldown text row did not reveal")
+    assert(ui.unitEditorWidgets[cooldown.key]._msuf2AppliedEnabled == true, "the cooldown text row is not enabled")
+    read("party").enabled = false
+    ui:RefreshSelection()
+    assert(ui.unitEditorWidgets[cooldown.key]._msuf2AppliedEnabled == false, "the cooldown text row stayed enabled with the indicators off")
+    read("party").enabled = true
+    P.SpellIndicators = read
+    ui:RefreshSelection()
+    assert(ui:SelectPart("Whole group", false))
+end
+-- A preview spell handle picks its spell without a control write (no repaint of the rows): the gates, and the write guard that
+-- follows them, must follow the new spell. Spell A shows a bar with a timer, spell B an icon: the Timer X row is B's to refuse.
+do
+    local P, conf = M.GroupIndicatorsParts, db.gf_party
+    local registry, keys = P.GF().SpellIndicators, {}
+    for key, info in pairs(registry.SpecInfo) do
+        if not info.customOnly and #(registry.TrackableAuras[key] or {}) > 1 then keys[#keys + 1] = key end
+    end
+    table.sort(keys)
+    local specKey = registry.SpecInfo.HolyPaladin and "HolyPaladin" or assert(keys[1], "no spell spec with two spells")
+    local saved, savedEnabled = conf.spellIndicators, conf.enabled
+    conf.enabled, conf.spellIndicators = true, { enabled = true, spec = specKey, specs = {} }
+    Scope("party")
+    P.EnsureSpellDefaults("party", specKey)
+    local values = P.SpellAuraValues("party")
+    local A, B = values[1].value, values[2].value
+    local function Shape(aura, placed)
+        P.SetCurrentSpellAura("party", aura)
+        local spell = assert(P.CurrentSpellConfig("party", true))
+        spell.placed = placed
+        P.PlacedDefaults(spell.placed)
+        return spell
+    end
+    Shape(A, { type = "bar", barShowTimer = true })
+    local spellB = Shape(B, { type = "icon" })
+    P.SetCurrentSpellAura("party", A)
+    assert(ui:SelectPart("Spell indicators", true, nil, "all"))
+    ui:RefreshSelection()
+    local timerX
+    for _, row in ipairs(ui.partByKey["Spell indicators"].settings) do
+        if row.control:find("bartimerx", 1, true) then timerX = row end
+    end
+    assert(timerX and ui:Reveal("party", "Spell indicators", timerX), "the Timer X row did not reveal")
+    local widget = ui.unitEditorWidgets[timerX.key]
+    assert(widget._msuf2AppliedEnabled == true, "Timer X is not enabled for the spell with a bar timer")
+    M.GroupPreviewHandleStorage.SelectSpellAura(M, "party", conf.spellIndicators, specKey, B)
+    assert(P.CurrentSpellAura("party") == B)
+    widget._msuf2CommandAction.set(37)
+    assert(spellB.placed.barTimerX ~= 37, "Timer X was written into the icon spell the handle picked (the gate was the old spell's)")
+    P.SetCurrentSpellAura("party", A)
+    conf.enabled, conf.spellIndicators = savedEnabled, saved
+    ui:RefreshSelection()
+    assert(ui:SelectPart("Whole group", false))
+end
 Scope(scopes[#scopes])
 
 local pane = assert(ui.priorityTools)
