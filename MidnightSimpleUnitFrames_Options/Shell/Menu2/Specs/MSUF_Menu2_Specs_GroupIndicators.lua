@@ -425,6 +425,12 @@ local function SelectedLayer(ctx, def)
         end })
 end
 
+-- Preview all spells is menu state of the shown group (the page's button): it writes no profile setting.
+local function PreviewAll(ctx, def)
+    return Own(ctx, def, Meta(ctx, PathOf(def), "ephemeral"), { customSetReason = SELECTION_SET, get = P.PreviewAllSpells,
+        set = P.SetPreviewAllSpells })
+end
+
 local TIP_LINE = { hook = true, titleAsLine = true }
 -- The Size slider of the placed indicator reads Height while that indicator is a bar, as the page's section refresh retitles it.
 local function RetitleSize(control, env, decl)
@@ -452,6 +458,9 @@ local function SpellRows()
         setting = Schema.GroupKeys("spellIndicators.enabled"), enabled = function() return not P.SPELL_INDICATORS_121_PTR_DISABLED end })
     Add(commands, "", { "dropdown", "spec", nil, { "Spec", P.SpellSpecValues }, path = "spell.spec", enabled = on,
         setting = Schema.GroupKeys("spellIndicators.spec") })
+    rows[#rows + 1] = { "toggle", "previewAll", false, { "Preview all spells" }, path = "spell.preview_all", own = PreviewAll, enabled = on,
+        tip = Specs.Tip("Preview all spells", "On previews every enabled spell of every tracked spec, including spells that only draw "
+            .. "a frame effect. Off previews only the selected spell.") }
     Add(commands, "", { "dropdown", "multiSpec", nil, { "Multi-Spec Entry", function() return P.SpellTrackedSpecValues() end },
         path = "spell.multi_spec.selector", classification = "ephemeral", setting = Schema.Record({ "gf_{scope}.spellIndicators" }),
         enabled = When("multiOn") })
@@ -568,7 +577,12 @@ local SEGMENTS = {
 local TILE_TOP, GRID_ACTIONS = 54, { "OnEnter", "OnLeave", "OnDragStart", "OnDragStop", "OnMouseUp", "Refresh" }
 -- A drag or a click needs the row enabled (and no combat lock); a drop or a click repaints the part once it is done.
 local GUARDED, REPAINTS = { OnDragStart = true, OnMouseUp = true }, { OnDragStop = true, OnMouseUp = true }
+-- The left click the grid takes as a pick: not the add tile, and not the release the grid drops (a drag's end, a suppressed click).
+local function Selects(tile, button)
+    return button == "LeftButton" and not (tile._isAddTile or tile._dragged or tile._suppressNextClick)
+end
 local function TileGrid()
+    local indicatorsOn = When("on")
     Specs.AddRow(Control("gf_auras", "spell.tile.slot.1"), function(env)
         local ui, setting = env.ui, env.setting
         local decl = { kind = "custom", alwaysOn = true, invoke = SpellInvoke(env) }
@@ -580,6 +594,11 @@ local function TileGrid()
                 local method, guarded, repaints = Grid[name], GUARDED[name], REPAINTS[name]
                 grid[name] = function(self, ...)
                     if guarded and not (Enabled() and not M.IsConfigCombatLocked()) then return end
+                    -- "Click: edit": the click that selects a spell opens the card that edits it. The grid picks nothing while the
+                    -- indicators are off.
+                    if name == "OnMouseUp" and Selects(...) and Specs.Run(decl, indicatorsOn, env.unit) then
+                        ui.currentRows.openDetails["Edit Spell"] = true
+                    end
                     local rows = Specs.Run(decl, method, self, ...)
                     if repaints then Settle() end
                     return rows
@@ -597,9 +616,36 @@ local function TileGrid()
         return decl
     end)
 end
+-- All specs is the shown spec of a multi-spec list: what it lists is shared (the page's hint under its spec selector).
+local function SharedSpec(scope)
+    local kind = Group(scope)
+    return P.SpellIndicators(kind).spec == "multi" and P.IsAllSpecsSpellSpec(P.CurrentSpellMultiSpec(kind))
+end
+-- A hint line of the Spell Icons page as a row of its card: wrapped text that saves nothing. While shown says no, the row closes.
+local function Note(tail, Text, shown)
+    Specs.AddRow(Control("gf_auras", "spell.note." .. tail), function(env)
+        local decl = { kind = "custom", alwaysOn = true, invoke = SpellInvoke(env) }
+        decl.build = function(ctx, row, width)
+            local line = CreateFrame("Frame", nil, row)
+            line:SetAllPoints(row)
+            local text = M.Widgets.Text(line, Text(), 0, -2, width)
+            text:SetWordWrap(true)
+            M.TrackRefresh(ctx, function()
+                local on = not shown or Specs.Run(decl, shown, env.unit)
+                line:SetShown(on)
+                row:SetHeight(on and text:GetStringHeight() + 6 or 1)
+            end)
+            return Schema.Custom(line, { id = env.setting.control, kind = "text", labelKey = env.setting.label, scope = "group",
+                applyDomain = "menuState", ephemeralReason = "A hint line of the Spell Icons page; it saves nothing." })
+        end
+        return decl
+    end)
+end
 
 local function SpellExtras()
     TileGrid()
+    Note("shared", function() return "Shared entries apply to every spec." end, SharedSpec)
+    Note("icon_skin", function() return M.Format("%s → %s", M.NavPath("auras3_buffs"), M.Tr("Icon Skin")) end)
     Painter("spell.selected.color", "Selected Spell Color", P.SpellColorOptions, "gf_{scope}.spellIndicators.specs.{spec}.{spell}.color",
         When("placedOn"))
     Painter("spell.frame.color", "Health bar highlight color", P.FrameColorOptions,

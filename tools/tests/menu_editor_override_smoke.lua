@@ -96,6 +96,9 @@ local function VerifyFamily(flag, masterId, rowId, field, sharedValue, ownValue,
     local function Link() return ui.currentRows.widgets[ownRow.key].inheritedSource end
     local source = assert(Link(), "override switch row lost its All frames link")
     assert(source:IsShown() and source:GetRegions():GetText() == "Greyed settings are set in All frames ›", "link wording")
+    -- The reveal scrolled down to the governed row; the switch's line answers while its row is on screen, so scroll back up to it.
+    ui.inspectorPanel:SetVerticalScroll(0)
+    World.FireScript(ui.inspectorPanel, "OnVerticalScroll", 0)
     World.FireScript(source, "OnClick", "LeftButton")
     assert(ui.scope == "all frames" and ui.inspectedSetting.control == rowId, "shared link missed the corresponding field")
     assert(Reveal(rowId)._msuf2CommandAction.get() == inherited, "disabled field does not show the inherited value")

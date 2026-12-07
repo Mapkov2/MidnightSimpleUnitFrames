@@ -7,7 +7,7 @@ assert(M.AuraLists, "Aura lists must be in the Options load graph")
 local H = assert(loadfile(root .. "/tools/tests/profile_state_harness.lua"))()
 
 assert(M.Open("home"))
-local function open(unit, part)
+local function frameEditor(unit, part)
     local group = unit == "party" or unit == "raid" or unit == "mythicraid"
     local openEditor = group and M.GroupEditor.Open or M.EditorPilot.Open
     local ui = assert(openEditor(unit, part))
@@ -15,11 +15,53 @@ local function open(unit, part)
     ui.body:SetSize(1250, 540)
     ui.inspectorPanel:SetSize(380, 470)
     ui:Layout()
-    local edit
+    return ui, group
+end
+-- The list card the inspector shows for a part: the first row of its Basics (Auras stacks two; place picks one). The row's widget
+-- is the "Open full list editor" button; the box, Add, "Show all" and the entry lines (a Remove or On/Off button each) hang under
+-- the row.
+local function shownCard(ui, part, place)
+    local setting = ui.entries[place or 1].setting
+    assert(setting and setting.control == "menu2.aura_lists.card", "Basics of " .. ui.scope .. "/" .. part .. " does not start with its list")
     for _, button in ipairs(ui.actionButtons) do
-        if button:IsVisible() and button.action.label:find(M.Tr("Edit list"), 1, true) then edit = button break end
+        assert(not (button:IsVisible() and button.action.label:find(M.Tr("Edit list"), 1, true)), "the toolbar still lists Edit list")
     end
-    assert(edit, "missing Edit list on " .. unit .. "/" .. part):Click("LeftButton")
+    local opener = assert(ui.unitEditorWidgets[setting.key], "the list card of " .. ui.scope .. "/" .. part .. " was not built")
+    local row, found = opener:GetParent(), { lines = {}, ui = ui, setting = setting }
+    -- Does the card show this line of text (what it says under its box about the last add).
+    function found.says(text)
+        for _, region in ipairs({ row:GetRegions() }) do
+            if region.GetText and region:IsShown() and region:GetText() == text then return true end
+        end
+        return false
+    end
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        local parent = frame:GetParent()
+        local label = frame._msuf2Label and frame._msuf2Label:GetText()
+        if parent == row and frame.SetOnValueCommitted then found.input = frame
+        elseif parent == row and label == M.Tr("Add") then found.add = frame
+        elseif parent == row and label and frame ~= opener and frame:IsShown() then found.more = frame
+        elseif frame.entry and frame.act and frame:IsShown() and parent:GetParent() == row then found.lines[#found.lines + 1] = frame end
+    end
+    return opener, found
+end
+local function card(unit, part, place)
+    local ui = frameEditor(unit, part)
+    assert(ui:SelectPart(part, true, nil, "basics"))
+    return shownCard(ui, part, place)
+end
+local Model = M.AurasParts.Model
+local function whitelisted() return Model.CustomContainerSpellCount("target", 2) end
+local function blacklisted() return Model.GroupBlacklistCount("party", "buff") end
+local function turnOn(group)
+    db["gf_" .. group].enabled = true
+    mw.core.GF.InvalidateConfCache()
+end
+local function open(unit, part)
+    local ui, group = frameEditor(unit, part)
+    -- Spell indicators edits its spells in the inspector; the old page stays reachable as a list of the Aura lists tool.
+    if part == "Spell indicators" then assert(M.AuraLists.Open(unit, part), "missing spell list on " .. unit)
+    else card(unit, part):Click("LeftButton") end
     mw:RunTimers()
     local page = group and "gf_editor" or "uf_editor"
     assert(M.activeKey == page, "list left its frame editor")
@@ -45,7 +87,7 @@ local function stored()
 end
 for _, item in ipairs(M.navItems) do assert(item.key ~= "aura_lists", "standalone list in the rail") end
 local before = stored()
-assert(M.AuraLists.Action("target", "Custom container 2").label:match("%(0%)$"))
+assert(whitelisted() == 0)
 open("target", "Buffs")
 local custom = open("target", "Custom container 2")
 assert(stored() == before, "browsing a sparse profile materialized a custom container")
@@ -60,12 +102,47 @@ local ui = M.cache.uf_editor.editorUI
 ui.auraListTool.back:Click("LeftButton")
 assert(ui.inspectedKey == "Custom container 2" and ui.previewColumn:IsVisible() and ui.inspector:IsVisible())
 assert(not ui.auraListTool.frame:IsShown())
-local edited
-for _, button in ipairs(ui.actionButtons) do
-    if button:IsVisible() and button.action.label:match("%(1%)$") then edited = button end
-end
-assert(edited, "Back did not refresh the number of entries")
+local _, whitelist = shownCard(ui, "Custom container 2")
+assert(#whitelist.lines == 1 and tonumber(whitelist.lines[1].entry.id) == 21562,
+    "Back did not refresh the entries of the card: " .. #whitelist.lines)
 local after = stored()
+-- The card edits the list the full editor edits: Remove takes the entry out, and the box with Add saves the same record.
+whitelist.lines[1].act:Click("LeftButton")
+mw:RunTimers()
+_, whitelist = shownCard(ui, "Custom container 2")
+assert(#whitelist.lines == 0 and whitelisted() == 0, "the card's Remove kept the spell")
+assert(stored() ~= after, "the card's Remove wrote nothing")
+whitelist.input:SetText("21562")
+whitelist.add:Click("LeftButton")
+mw:RunTimers()
+assert(stored() == after, "the card's Add saved another record than the list editor's Add")
+_, whitelist = shownCard(ui, "Custom container 2")
+assert(#whitelist.lines == 1 and whitelist.input:GetText() == "", "the card did not list the added spell and clear its box")
+-- An add that changes nothing keeps the typed text and says why: a second entry, then a text that names no spell.
+for _, refused in ipairs({ { "21562", "Already in this list." }, { "no such spell", "No spell found for this ID, link or name." } }) do
+    whitelist.input:SetText(refused[1])
+    whitelist.add:Click("LeftButton")
+    mw:RunTimers()
+    _, whitelist = shownCard(ui, "Custom container 2")
+    assert(whitelist.input:GetText() == refused[1] and whitelist.says(refused[2]), "a refused add lost its text or its reason: " .. refused[1])
+    assert(stored() == after and #whitelist.lines == 1, "a refused add changed the list")
+end
+-- A unit blacklist checks the entry against the frame's auras, in the words of the full editor, and leaves the verdict for it.
+local found = Model.FindLiveBlacklistAura
+Model.FindLiveBlacklistAura = function() return { status = "mismatch", suggestID = 99, suggestName = "Other" } end
+local _, buffs = card("target", "Buffs")
+buffs.input:SetText("21562")
+buffs.add:Click("LeftButton")
+mw:RunTimers()
+Model.FindLiveBlacklistAura = found
+_, buffs = card("target", "Buffs")
+local hint = "#21562 is not active on this frame, but Other is currently active as #99. The aura's ID can differ from your cast's Spell ID."
+assert(#buffs.lines == 1 and buffs.says(hint), "the unit blacklist card lacks the aura ID hint")
+assert(M.auraBlacklistVerify.suggestID == 99 and M.auraBlacklistVerify.unit == "target", "the full editor cannot offer the other ID")
+buffs.lines[1].act:Click("LeftButton")
+mw:RunTimers()
+_, buffs = card("target", "Buffs")
+assert(#buffs.lines == 0 and not buffs.says(hint), "the hint outlived the next write")
 local playerList = open("player", "Custom container 2")
 playerList.sections.aura_reminder_enchants_2._msuf2CollapsibleEntry.SetOpenImmediate(true)
 local enchant = control(playerList, ".custom-container.reminder.enchant-main-hand")
@@ -75,18 +152,140 @@ assert(db.auras3.customContainers.perUnit.player.items[2].reminderEnchantMainHan
 assert(not items[2].reminderEnchantMainHand)
 open("player", "Defensive Buffs")
 open("target", "Dots on target")
-assert(M.AuraLists.Action("target", "Custom container 2").label:match("%(1%)$"))
+assert(whitelisted() == 1)
 assert(after == stored(), "browsing sibling lists changed the edited container")
 assert(M.AuraLists.Supports("party", "Spell indicators"))
 assert(not M.AuraLists.Supports("pettarget", "Auras"))
+-- Only the frames being off greys the card, and then it takes no write. With its lane off it stays live, as the rows beside it
+-- do: they write the same list.
+local opener, off = card("party", "Buffs")
+off.input:SetText("21562")
+off.add:GetScript("OnClick")(off.add, "LeftButton")
+mw:RunTimers()
+assert(blacklisted() == 0, "the card wrote its list while the party frames are off")
+assert(opener._msuf2AppliedEnabled == false and off.add._msuf2AppliedEnabled == false, "the card is not greyed while the party frames are off")
+turnOn("party")
+turnOn("raid")
+local buffLane = M.GroupPage.AuraGroup("party", "buff")
+buffLane.enabled = false
+opener, off = card("party", "Buffs")
+off.input:SetText("21562")
+off.add:Click("LeftButton")
+mw:RunTimers()
+assert(blacklisted() == 1 and opener._msuf2AppliedEnabled ~= false, "the card is not live while only its buff lane is off")
+select(2, card("party", "Buffs")).lines[1].act:Click("LeftButton")
+mw:RunTimers()
+assert(blacklisted() == 0, "the card's Remove kept the spell while its buff lane is off")
+buffLane.enabled = true
 local blacklist = open("party", "Buffs")
 control(blacklist, ".lane.buff.blacklist.manual-input"):SetText("21562")
 control(blacklist, ".scope.party.lane.buff.blacklist.add"):Click("LeftButton")
 mw:RunTimers()
-assert(M.AuraLists.Action("party", "Buffs").label:match("%(1%)$"))
+assert(blacklisted() == 1)
+local viaEditor = H.Literal(db.gf_party.auras)
 control(blacklist, ".entry.21562.remove"):Click("LeftButton")
 mw:RunTimers()
-assert(M.AuraLists.Action("party", "Buffs").label:match("%(0%)$"))
+assert(blacklisted() == 0)
+-- The group card: its Add saves what the list editor's Add saved, as one undo step; past six entries the rest folds behind "Show all".
+local _, group = card("party", "Buffs")
+assert(#group.lines == 0 and not group.more, "an empty list shows entries")
+M.SyncExternalHistoryState()
+group.input:SetText("21562")
+group.add:Click("LeftButton")
+mw:RunTimers()
+assert(H.Literal(db.gf_party.auras) == viaEditor, "the group card's Add saved another record than the list editor's Add")
+assert(M.Undo() and blacklisted() == 0, "the card's Add is not one undo step")
+assert(#select(2, card("party", "Buffs")).lines == 0, "the card still lists the spell Undo took out")
+for id = 21562, 21568 do
+    _, group = card("party", "Buffs")
+    group.input:SetText(tostring(id))
+    group.add:Click("LeftButton")
+    mw:RunTimers()
+end
+_, group = card("party", "Buffs")
+assert(blacklisted() == 7 and #group.lines == 6 and group.more, "seven entries need six lines and Show all")
+group.more:Click("LeftButton")
+mw:RunTimers()
+_, group = card("party", "Buffs")
+assert(#group.lines == 7, "Show all did not list every entry")
+-- A write to a row beside the card (a slider tick) repaints the part and reads no list: the card keeps its entries until a card or
+-- the full editor wrote, the menu's data changed, or the saved count moved.
+local reads, readEntries = 0, Model.GroupBlacklistEntries
+Model.GroupBlacklistEntries = function(...)
+    reads = reads + 1
+    return readEntries(...)
+end
+local size
+for _, entry in ipairs(group.ui.entries) do
+    if entry.setting and entry.setting.label == "Size" then size = group.ui.unitEditorWidgets[entry.setting.key] end
+end
+local value, revision = size:GetValue(), group.ui.controlRevision
+for tick = 1, 3 do size._msuf2CommandAction.set(value + tick) end
+mw:RunTimers()
+assert(group.ui.controlRevision >= revision + 3, "the slider ticks did not repaint the part")
+assert(reads == 0, "three slider ticks beside the card read its list " .. reads .. " times")
+group.lines[7].act:Click("LeftButton")
+mw:RunTimers()
+_, group = card("party", "Buffs")
+assert(reads > 0 and #group.lines == 6, "the card's own Remove did not read the list again")
+reads = 0
+assert(M.Undo() and blacklisted() == 7, "the card's Remove is not one undo step")
+_, group = card("party", "Buffs")
+assert(reads > 0 and #group.lines == 7, "Undo did not bring the entry back to the card")
+Model.GroupBlacklistEntries = readEntries
+for index = 7, 1, -1 do
+    group.lines[index].act:Click("LeftButton")
+    mw:RunTimers()
+    _, group = card("party", "Buffs")
+end
+assert(blacklisted() == 0 and #group.lines == 0, "the card's Remove kept a spell")
+-- Lists the card cannot add to by typing (presets and the live scan only) keep the button to the full editor and no box.
+local debuffs, taken = card("raid", "Debuffs")
+assert(not taken.input and not taken.add and debuffs:IsVisible(), "the raid debuff card offers a typed add")
+-- The player's predefined defensives are switches on the card: one click turns the spell off, the next one on again.
+local _, defensives = card("player", "Defensive Buffs")
+local first = defensives.lines[1]
+if first and first.entry.on ~= nil then
+    local id, was = first.entry.id, first.entry.on
+    for _, expected in ipairs({ not was, was }) do
+        select(2, card("player", "Defensive Buffs")).lines[1].act:Click("LeftButton")
+        mw:RunTimers()
+        assert(M.AurasParts.Model.PlayerDefensiveSpellEnabled("player", id) == expected, "the defensive switch did not flip")
+        assert(select(2, card("player", "Defensive Buffs")).lines[1].entry.on == expected, "the card shows the old switch state")
+    end
+end
+-- The group's Auras part lists both blacklists inline, a card each, stacked: the cards of the two lanes' own parts. An entry added
+-- on one shows on the other, and a card's button opens the full editor at its list with the selector, from Auras and back to it.
+local buffCard, buffList = card("party", "Auras", 1)
+local debuffCard, debuffList = card("party", "Auras", 2)
+assert(buffList.setting.label == "Buff Blacklist" and debuffList.setting.label == "Debuff Blacklist", "Auras must stack its two lists")
+assert(buffCard:IsVisible() and debuffCard:IsVisible() and buffList.input and not debuffList.input, "the Auras cards differ from the lanes'")
+buffList.input:SetText("21562")
+buffList.add:Click("LeftButton")
+mw:RunTimers()
+assert(blacklisted() == 1, "the Auras card's Add did not reach the party buff blacklist")
+assert(#select(2, card("party", "Buffs")).lines == 1, "the Buffs card does not list what the Auras card added")
+select(2, card("party", "Buffs")).lines[1].act:Click("LeftButton")
+mw:RunTimers()
+assert(blacklisted() == 0 and #select(2, card("party", "Auras", 1)).lines == 0, "the Auras card still lists what the Buffs card removed")
+local auras = M.cache.gf_editor.editorUI
+debuffCard = card("party", "Auras", 2)
+debuffCard:Click("LeftButton")
+mw:RunTimers()
+assert(auras.inspectedKey == "Auras" and auras.auraListTool.frame:IsShown() and auras.auraListTool.selector:IsVisible()
+    and auras.auraListTool.selector:GetValue() == "debuff", "the Debuff Blacklist card did not open its list")
+auras.auraListTool.back:Click("LeftButton")
+assert(auras.inspectedKey == "Auras" and auras.inspector:IsVisible(), "Back left the Auras part")
+-- The editor's own search finds a card by the name of its list.
+auras.search:SetText("blacklist")
+World.FireScript(auras.search, "OnTextChanged", true)
+local named = {}
+for _, hit in ipairs(auras.matches) do
+    if hit.setting and hit.setting.control == "menu2.aura_lists.card" then named[hit.setting.label] = true end
+end
+assert(named["Buff Blacklist"] and named["Debuff Blacklist"], "searching blacklist does not find the two list cards")
+auras.search:SetText("")
+World.FireScript(auras.search, "OnTextChanged", true)
 open("raid", "Debuffs")
 M.gfScope = "raid"
 local spells = open("party", "Spell indicators")

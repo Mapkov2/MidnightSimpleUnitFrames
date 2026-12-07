@@ -390,9 +390,39 @@ for _, scope in ipairs(scopes) do
     previous, previousScope = slider, scope
 end
 
--- The Spell indicators part lists one aura-list button ("Edit list", beside its other actions). The Container row and the three
--- lane "Edit" rows only select the part of their lane (Auras, Buffs, Debuffs, Externals: each one is in the parts list), so
--- neither Basics nor All settings lists them; each stays searchable and a search hit still lands on its lane.
+-- The Spell indicators part is the old Spell Icons page in the inspector, beside the preview: one list with no Basics / Full list
+-- split, whose folding cards are the page's cards in the page's order, each with every row of its card; no toolbar button
+-- ("Edit list") leads away. The click that selects a spell tile opens the card that edits the spell. The Container row and the
+-- three lane "Edit" rows only select the part of their lane (Auras, Buffs, Debuffs, Externals: each one is in the parts list), so
+-- the list leaves them out; each stays searchable and a search hit still lands on its lane.
+local SPELL_CARDS = {}
+for _, id in ipairs({ "Choose Spells", "spell.spec", "spell.preview_all", "spell.tile.slot.1",
+    -- The page's hint under its spec selector is a note row (spell.note.shared), as its Icon Skin path is in the style card.
+    "Edit Spell", "spell.selected.layer", "spell.multi_spec.selector", "spell.multi_spec.tracked", "spell.note.shared",
+    "spell.selected.spell_ids", "spell.selected_aura", "spell.selected.enabled", "spell.selected.only_mine", "spell.selected.auto_blacklist",
+    -- The selected spell's color follows "Display as", which gates it: the last row of Show on Frame, where the page had it.
+    "Show on Frame", "spell.selected.placed.type", "spell.placed.anchor", "spell.placed.size", "spell.placed.barwidth",
+    "spell.placed.growth", "spell.placed.iconeffect", "spell.placed.barsmoothfill", "spell.placed.barshowtimer",
+    "spell.placed.bartimeranchor", "spell.placed.bartimerx", "spell.placed.bartimery", "spell.selected.color",
+    "Highlight Health Bar", "spell.selected.frame.type", "spell.frame.priority", "spell.frame.alpha", "spell.frame.thickness",
+    "spell.frame.layer", "spell.frame.color",
+    "Spell Icon Style", "spell.icon_zoom", "spell.icon_scale", "spell.style.alpha", "spell.style.showtooltip",
+    -- The motion switch exists where the client animates new icons.
+    (client == "Mainline" or client == "Forever") and "spell.style.animate-new-icons" or "", "spell.note.icon_skin",
+    "Cooldown Text", "spell.style.showcooldowntext", "spell.style.showcooldownswipe", "spell.style.cooldownsize",
+    "spell.style.cooldownanchor", "spell.style.cooldownx", "spell.style.cooldowny", "spell.style.cooldownswipereverse",
+    "spell.style.cooldowndecimalseconds",
+    "Stack Count", "spell.style.showstacks", "spell.style.stacksize", "spell.style.stackanchor", "spell.style.stackx", "spell.style.stacky",
+    "Duration Bar", "spell.style.showdurationbar", "spell.style.durationbarheight", "spell.style.durationbardisplay",
+    "spell.style.durationbarposition", "spell.style.durationbardirection" }) do
+    if id ~= "" then SPELL_CARDS[#SPELL_CARDS + 1] = id end
+end
+-- The listed row of a spell control, or nil while its card is closed.
+local function SpellRow(tail)
+    for _, entry in ipairs(ui.entries) do
+        if entry.setting and entry.setting.control:sub(-#tail) == tail then return ui.unitEditorWidgets[entry.setting.key] end
+    end
+end
 local LANE_PART = { ["container-selector"] = "Auras", ["buff.tool-selector"] = "Buffs", ["debuff.tool-selector"] = "Debuffs",
     ["externals.tool-selector"] = "Externals" }
 for _, scope in ipairs(scopes) do
@@ -406,15 +436,83 @@ for _, scope in ipairs(scopes) do
         assert(#twins == 4, "the aura-list tool rows changed on " .. scope .. ": " .. #twins)
         for _, mode in ipairs({ "basics", "all" }) do
             assert(ui:SelectPart("Spell indicators", true, nil, mode))
+            assert(not ui.basicButton:IsShown() and not ui.allButton:IsShown(), "Spell indicators still splits its editor on " .. scope)
+            local cards = ui.currentRows.openDetails
+            for _, entry in ipairs(ui.entries) do
+                if entry.heading then
+                    assert(entry.disclosure, "the card " .. entry.heading .. " does not fold on " .. scope)
+                    cards[entry.heading] = true
+                end
+            end
+            ui:RefreshSelection()
+            local listed = {}
             for _, entry in ipairs(ui.entries) do
                 for _, twin in ipairs(twins) do assert(entry.setting ~= twin, "a tool row is listed in " .. mode .. " on " .. scope) end
+                listed[#listed + 1] = entry.heading or entry.setting.control:match("%.(spell%..+)$")
             end
-            local edits = 0
+            assert(table.concat(listed, " | ") == table.concat(SPELL_CARDS, " | "),
+                "Spell indicators in " .. mode .. " on " .. scope .. ": " .. table.concat(listed, " | "))
             for _, button in ipairs(ui.actionButtons) do
-                if button:IsShown() and button.action.label:find(M.Tr("Edit list"), 1, true) then edits = edits + 1 end
+                assert(not (button:IsShown() and button.action.label:find(M.Tr("Edit list"), 1, true)),
+                    "Spell indicators still leaves the preview through Edit list in " .. mode .. " on " .. scope)
             end
-            assert(edits == 1, "Spell indicators needs exactly one Edit list button in " .. mode .. " on " .. scope .. ", has " .. edits)
         end
+        -- Preview all spells is the page's switch as a row: menu state of this group, and no profile write.
+        local conf, all = core.GF.GetConf(scope), SpellRow("spell.preview_all")
+        local spellsOn, stored = conf.spellIndicators.enabled, fields.CopySnapshot(db)
+        conf.spellIndicators.enabled = true
+        ui:RefreshSelection()
+        assert(all and all:IsEnabled() and not (M.gfPreviewAllSpecSpellIcons or {})[scope], "Preview all spells is not ready on " .. scope)
+        Click(all)
+        assert(M.gfPreviewAllSpecSpellIcons[scope] == true, "Preview all spells did not turn on for " .. scope)
+        Click(all)
+        assert(M.gfPreviewAllSpecSpellIcons[scope] == nil, "Preview all spells did not turn off for " .. scope)
+        conf.spellIndicators.enabled = spellsOn
+        assert(fields.Equal(stored, db), "Preview all spells wrote the profile on " .. scope)
+        -- "Click: edit": the click that selects a spell tile opens the closed card that edits the spell. The harness player has no
+        -- spells of its own, so a copy of the group's record shows the first spec that has some.
+        local registry, own, spec = M.GroupIndicatorsParts.GF().SpellIndicators, conf.spellIndicators, nil
+        for key, info in pairs(registry.SpecInfo) do
+            if not info.customOnly and #(registry.TrackableAuras[key] or {}) > 0 and (not spec or key < spec) then spec = key end
+        end
+        conf.spellIndicators = fields.CopySnapshot(own)
+        conf.spellIndicators.enabled, conf.spellIndicators.spec = true, assert(spec, "no spec has trackable spells")
+        ui.currentRows.openDetails["Edit Spell"] = false
+        ui:RefreshSelection()
+        local tile = assert(SpellRow("spell.tile.slot.1"), "no spell tiles on " .. scope)._tiles[1]
+        assert(not SpellRow("spell.selected.enabled"), "the closed Edit Spell card lists its rows on " .. scope)
+        assert(tile and not tile._isAddTile, "no spell tile to select on " .. scope)
+        -- A release the grid drops (the end of a drag, a suppressed click) picks no spell, and no click does while the indicators are
+        -- off: the card stays closed.
+        for _, dropped in ipairs({ "_dragged", "_suppressNextClick" }) do
+            tile[dropped] = true
+            tile:Click("LeftButton")
+            assert(not SpellRow("spell.selected.enabled"), "a dropped release (" .. dropped .. ") opened Edit Spell on " .. scope)
+            tile[dropped] = nil
+        end
+        conf.spellIndicators.enabled = false
+        ui:RefreshSelection()
+        SpellRow("spell.tile.slot.1")._tiles[1]:Click("LeftButton")
+        assert(not SpellRow("spell.selected.enabled"), "a click opened Edit Spell while the indicators are off on " .. scope)
+        conf.spellIndicators.enabled = true
+        ui:RefreshSelection()
+        tile = SpellRow("spell.tile.slot.1")._tiles[1]
+        assert(not tile._isAddTile, "the spell tiles left with the switch on " .. scope)
+        tile:Click("LeftButton")
+        assert(SpellRow("spell.selected.enabled"), "selecting a spell tile did not open Edit Spell on " .. scope)
+        -- The shared hint is the All specs entry's: a list of one spec hides it, a multi-spec list set to All specs shows it (on the
+        -- clients whose registry has that entry).
+        assert(not SpellRow("spell.note.shared"):IsShown(), "a single-spec list says its entries are shared on " .. scope)
+        if M.GroupIndicatorsParts.IsAllSpecsSpellSpec("AllSpecs") then
+            local shownSpec = M.GetPersistentMenuStateTable("gfSpellMultiSpecSelection")
+            local was = shownSpec[scope]
+            conf.spellIndicators.spec, shownSpec[scope] = "multi", "AllSpecs"
+            ui:RefreshSelection()
+            assert(SpellRow("spell.note.shared"):IsShown(), "the All specs entry of a multi-spec list lacks the shared hint on " .. scope)
+            shownSpec[scope] = was
+        end
+        conf.spellIndicators = own
+        ui:RefreshSelection()
         for _, twin in ipairs(twins) do
             -- A global search hit still does what the row did: it opens the lane's part.
             local lane = assert(LANE_PART[twin.control:match("group%-workspace%.(.+)$"):gsub("^lane%.", "")], twin.control)
@@ -433,6 +531,8 @@ for _, scope in ipairs(scopes) do
         local listed
         for _, entry in ipairs(ui.entries) do if entry.setting == twins[1] then listed = true end end
         assert(ui.inspectedKey == "Spell indicators" and listed, "the Container hit did not reveal its row on " .. scope)
+        assert(not ui.basicButton:IsShown() and ui.entries[1].setting == twins[1] and ui.entries[2].heading == "Choose Spells",
+            "the revealed Container row split the editor or left its cards on " .. scope)
         ui.search:SetText("")
         World.FireScript(ui.search, "OnTextChanged", true)
         assert(ui:SelectPart("Whole group", false))

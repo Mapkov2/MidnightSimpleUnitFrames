@@ -555,10 +555,6 @@ function adapter.Actions(part, scope, ui)
         actions = { { label = "Presets", enabled = M.UnitPage.FrameEnabled(scope),
             click = function(button) M.UnitPage.OpenEditorTexturePresets(ui, part.textureSlot, button) end } }
     end
-    if M.AuraLists and M.AuraLists.Supports and M.AuraLists.Supports(scope, part.key) then
-        actions = actions or {}
-        actions[#actions + 1] = M.AuraLists.Action(scope, part.key)
-    end
     actions = M.ClassPowerWorkspace.EditorActions(ui, part, actions)
     if M.UnitEditorOverrides then return M.UnitEditorOverrides.Actions(part, scope, ui, actions) end
     return actions

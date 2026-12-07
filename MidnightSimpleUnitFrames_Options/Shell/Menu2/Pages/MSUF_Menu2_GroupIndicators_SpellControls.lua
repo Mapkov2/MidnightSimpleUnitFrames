@@ -364,6 +364,20 @@ local function SelectedSpellConfigTable()
     return CurrentSpellConfig(CurrentScope(), true) or SpellIndicators(CurrentScope())
 end
 Parts.SpellCommands, Parts.SelectedSpellConfigTable = SpellCommands, SelectedSpellConfigTable
+-- Preview all spells: menu state of the shown group, read by the group preview. The page's button and the editor's row share it.
+local function PreviewAllSpells()
+    local previewAllState = M.gfPreviewAllSpecSpellIcons
+    return type(previewAllState) == "table" and previewAllState[CurrentScope()] == true
+end
+local function SetPreviewAllSpells(enabled)
+    if type(M.IsConfigCombatLocked) == "function" and M.IsConfigCombatLocked() then return false end
+    if (InCombatLockdown and InCombatLockdown()) or MSUF.PublicGlobals.MSUF_InCombat == true then return false end
+    M.gfPreviewAllSpecSpellIcons = M.gfPreviewAllSpecSpellIcons or {}
+    M.gfPreviewAllSpecSpellIcons[CurrentScope()] = enabled == true or nil
+    RefreshGFPreview()
+    return true
+end
+Parts.PreviewAllSpells, Parts.SetPreviewAllSpells = PreviewAllSpells, SetPreviewAllSpells
 --- Show spell indicators, Layer, Spec, Preview all spells, the multi-spec pair
 --- and the spell tile grid.
 function SpellSection.BuildSpecControls(state, ctx)
@@ -382,10 +396,7 @@ function SpellSection.BuildSpecControls(state, ctx)
             path = "spell.spec", setting = Schema.GroupKeys("spellIndicators.spec") },
     }, commandRows)
     local siEnable, siLayer, specDrop = specRows.enabled, specRows.layer, specRows.spec
-    local function PreviewAllSpecIconsEnabled()
-        local previewAllState = M.gfPreviewAllSpecSpellIcons
-        return type(previewAllState) == "table" and previewAllState[CurrentScope()] == true
-    end
+    local PreviewAllSpecIconsEnabled = PreviewAllSpells
     local previewAll = T.Button(spells, "Preview all spells", siLeftW, 28)
     if T.CenterButtonLabel then T.CenterButtonLabel(previewAll) end
     previewAll:SetPoint("TOPLEFT", spells, "TOPLEFT", siLeftX, -162)
@@ -395,13 +406,8 @@ function SpellSection.BuildSpecControls(state, ctx)
         if previewAll.SetActive then previewAll:SetActive(true) end
     end
     local function SetPreviewAllSpecIcons(enabled)
-        if type(M.IsConfigCombatLocked) == "function" and M.IsConfigCombatLocked() then return false end
-        if (InCombatLockdown and InCombatLockdown()) or MSUF.PublicGlobals.MSUF_InCombat == true then return false end
-        local kind = CurrentScope()
-        M.gfPreviewAllSpecSpellIcons = M.gfPreviewAllSpecSpellIcons or {}
-        M.gfPreviewAllSpecSpellIcons[kind] = enabled == true or nil
+        if not SetPreviewAllSpells(enabled) then return false end
         RefreshPreviewAllButton()
-        RefreshGFPreview()
         RefreshSpellIndicatorState()
         return PreviewAllSpecIconsEnabled() == (enabled == true)
     end

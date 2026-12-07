@@ -54,28 +54,302 @@ function Lists.CurrentGroupScope()
     if owner and lane == "spells" and groups[scope] then return scope end
 end
 
-function Lists.Action(unit, part)
-    local selected = partLanes[part] or "buff"
-    local slot = part:match("^Custom container ([1-3])$")
-    local model = M.AurasParts.Model
-    local count
-    if unit ~= "all frames" and (slot or selected == "buff" or selected == "debuff") then
-        if groups[unit] then
-            count = model.GroupBlacklistCount(unit, selected)
-        else
-            local view = slot and "custom" .. slot .. "_whitelist" or selected .. "_blacklist"
-            local read = M.UnitEditorAuraRows.Invoker({ page = "uf_" .. unit, prepareKind = "unitAuraWorkspace", prepareValue = view })
-            if slot then count = read(model.CustomContainerSpellCount, unit, tonumber(slot))
-            else count = read(model.BlacklistCount, unit, selected) end
+local function Call(fn, ...) return fn(...) end
+-- What a part's list is called: the card's title, and the name the editor's search finds the card by.
+local function Title(key)
+    local selected = partLanes[key]
+    return selected == "debuff" and "Debuff Blacklist" or selected == "custom4" and "Tracked Spells"
+        or key:find("^Custom container") and "Whitelist" or "Buff Blacklist"
+end
+-- The list a part edits, with the calls the full tool makes: a blacklist (group, or a unit lane), a container's whitelist, and
+-- for the player's Defensive Buffs the predefined spells as switches. add is absent where the tool takes presets only; count is
+-- the saved list's length, read without building its entries.
+local function Source(unit, key)
+    local model, selected = M.AurasParts.Model, partLanes[key]
+    local slot = tonumber(key:match("^Custom container ([1-3])$")) or selected == "custom4" and 4
+    local source = { title = Title(key), read = Call, write = Call }
+    if groups[unit] then
+        local mode = M.CLASSIC_AURA_FILTERS_REDUCED == true and "auras" or "visual"
+        function source.entries() return model.GroupBlacklistEntries(unit, selected) end
+        function source.count() return model.GroupBlacklistCount(unit, selected) end
+        function source.remove(value) return model.RemoveGroupBlacklistSpell(unit, selected, value) end
+        function source.apply() M.AuraGroupSettings.QueueGroupScope(unit, mode) end
+        if selected == "buff" then source.add = function(value) return model.AddGroupBlacklistSpell(unit, selected, value) end end
+        return source
+    end
+    local tool = not slot and "blacklist" or slot < 4 and "whitelist" or unit == "player" and "defensives" or "dots"
+    local view = { page = "uf_" .. unit, prepareKind = "unitAuraWorkspace", prepareValue = (slot and "custom" .. slot or selected) .. "_" .. tool }
+    source.read, source.write = M.UnitEditorAuraRows.Invoker(view, nil, "read"), M.UnitEditorAuraRows.Invoker(view, nil, "write")
+    function source.apply() M.AuraControls.ApplyUnit(nil, unit) end
+    if not slot then
+        function source.entries() return model.BlacklistEntries(unit, selected) end
+        function source.count() return model.BlacklistCount(unit, selected) end
+        function source.remove(value) return model.RemoveBlacklistSpell(unit, value, selected) end
+        if selected == "buff" or unit ~= "player" then source.add = function(value) return model.AddBlacklistSpell(unit, value, selected) end end
+        -- The aura on the unit can carry another ID than the typed spell: the full editor's check in its words. The verdict is
+        -- left for that editor too, which offers to block the other ID.
+        function source.verify(value)
+            local id = model.ResolveSpellInputID(value)
+            local found = id and model.FindLiveBlacklistAura(unit, id, selected)
+            M.auraBlacklistVerify = found and { unit = unit, lane = selected, status = found.status, enteredID = id, name = found.name,
+                suggestID = found.suggestID, suggestName = found.suggestName }
+            if not found then return end
+            if found.status == "active" then
+                return M.Format("%s (#%d) is active on this frame right now - blacklist entry verified.", tostring(found.name or "Spell"), id)
+            end
+            return M.Format("#%d is not active on this frame, but %s is currently active as #%d. "
+                .. "The aura's ID can differ from your cast's Spell ID.", id, tostring(found.suggestName or "Spell"), found.suggestID)
+        end
+        return source
+    end
+    function source.entries() return model.CustomContainerSpellEntries(unit, slot) end
+    function source.count() return model.CustomContainerSpellCount(unit, slot) end
+    function source.remove(value) return model.RemoveCustomContainerSpell(unit, slot, value) end
+    function source.add(value) return model.AddCustomContainerSpell(unit, slot, value, slot == 4 or nil) end
+    if tool == "defensives" and model.PlayerDefensiveClassEntries then
+        function source.switches() return model.PlayerDefensiveClassEntries(true) end
+        function source.on(id) return model.PlayerDefensiveSpellEnabled(unit, id) end
+        function source.set(id, on) return model.SetPlayerDefensiveSpellEnabled(unit, id, on) end
+    end
+    return source
+end
+-- The card's lines and the number its title shows: a predefined spell is a switch (on is true or false), a list entry is removable.
+local function Lines(source)
+    local lines, on = {}, 0
+    if source.switches then
+        for _, entry in ipairs(source.switches()) do
+            local enabled = source.on(entry.spellID) and true or false
+            if enabled then on = on + 1 end
+            lines[#lines + 1] = { id = entry.spellID, spellID = entry.spellID, text = entry.text, icon = entry.icon, on = enabled }
         end
     end
-    local label = M.TranslateText("Edit list")
-    if count then label = label .. " (" .. count .. ")" end
-    return { label = label, localizedLabel = true, click = function() Lists.Open(unit, part) end }
+    local entries = source.entries()
+    for _, entry in ipairs(entries) do
+        local id = entry.value or entry.spellID
+        lines[#lines + 1] = { id = id, spellID = entry.spellID or tonumber(id), text = entry.text, icon = entry.icon }
+    end
+    return lines, #entries + on
+end
+-- Why an add changed nothing. Only a container's add names its reason; a blacklist refuses an unknown spell and a second entry alike.
+local REFUSED = { ["item-no-aura"] = "This item applies no aura to track.", full = "This list is full.", unchanged = "Already in this list." }
+local function Refused(why, value)
+    if not why and M.AurasParts.Model.ResolveSpellInputID(value) then why = "unchanged" end
+    return REFUSED[why] or "No spell found for this ID, link or name."
+end
+
+-- The list card of a part's Basics: the title with the count, a box that adds a typed spell, the entries with a remove button (or
+-- an On/Off button) each, and the button that opens the full tool (presets, live scan, search, order). SHOWN entries show until
+-- "Show all"; every write is one undo step named after the list and repaints the part.
+local CARD, SHOWN, LINE = "menu2.aura_lists.card", 6, 24
+-- Counts what can change a list under a card: the cards' writes and the full editor closing.
+local written = 0
+local function BuildCard(ui, setting, source, ctx, row, width, Enabled)
+    local T = M.Theme
+    local title = T.Font(row, "GameFontNormal", "", T.colors.text, "section")
+    title:SetPoint("TOPLEFT", 0, -2)
+    local top, lines, expanded, input, add, note, said = 24, {}, false, nil, nil, nil, nil
+    local function CanWrite() return Enabled() and not M.IsConfigCombatLocked() end
+    -- text is what the card says under its box about the last add; any later write clears it.
+    local function Changed(changed, text)
+        if not (changed or text or said) then return end
+        said = text
+        if changed then
+            written = written + 1
+            source.apply()
+        end
+        ui:RefreshSelection()
+    end
+    local function Button(parent, label, buttonWidth, height, history)
+        local button = T.CenterButtonLabel(T.Button(parent, label, buttonWidth, height, { history = history, noSearch = true }))
+        button._msuf2HistoryLabel = source.title
+        return button
+    end
+    if source.add then
+        row._msuf2CursorY = -top
+        input = W.TextInput(row, "Spell ID, link or name", width - 64)
+        add = Button(row, "Add", 58, 24, true)
+        add:SetPoint("LEFT", input, "RIGHT", 6, 0)
+        add:SetScript("OnClick", function()
+            local value = input:GetText()
+            if value == "" or not CanWrite() then return end
+            local changed, why = source.write(source.add, value)
+            -- A refused entry stays in the box beside the reason; an entry of a unit blacklist is checked against the frame's auras.
+            if changed then input:SetText("") end
+            Changed(changed, source.verify and source.verify(value) or not changed and M.Tr(Refused(why, value)) or nil)
+        end)
+        input:SetOnValueCommitted(function() add:Click("LeftButton") end)
+        top = top + 54
+        note = T.Font(row, "GameFontHighlightSmall", "", T.colors.accent2, "supporting")
+        note:SetPoint("TOPLEFT", 0, -top)
+        note:SetWidth(width)
+        note:SetJustifyH("LEFT")
+        note:SetWordWrap(true)
+    end
+    local empty = T.Font(row, "GameFontHighlightSmall", source.add and "No spells in this list. Add one above."
+        or "No spells in this list. Add one in the full list editor.", T.colors.muted, "supporting")
+    empty:SetPoint("TOPLEFT", 0, -top - 2)
+    local list = CreateFrame("Frame", nil, row)
+    list:SetPoint("TOPLEFT", 0, -top)
+    list:SetSize(width, LINE)
+    local function Line(index)
+        local line = M.AuraControls.CompactSpellRow(list, index)
+        local act = Button(line, "", 62, 20, true)
+        act:SetPoint("RIGHT", 0, 0)
+        line.id = T.Font(line, "GameFontDisableSmall", "", T.colors.muted, "supporting")
+        line.id:SetPoint("RIGHT", act, "LEFT", -6, 0)
+        T.StyleFontString(line.text, T.colors.text, 1, "supporting")
+        -- The entry's name greys with its button.
+        act._msuf2Title = line.text
+        act:SetScript("OnClick", function()
+            local entry = line.entry
+            if not CanWrite() then return end
+            if entry.on == nil then Changed((source.write(source.remove, entry.id)))
+            else Changed((source.write(source.set, entry.id, not entry.on))) end
+        end)
+        line.text:SetPoint("RIGHT", line.id, "LEFT", -6, 0)
+        line.text:SetJustifyH("LEFT")
+        line.text:SetWordWrap(false)
+        line.act, lines[index] = act, line
+        return line
+    end
+    local more = Button(row, "", width, 20, false)
+    more:SetScript("OnClick", function()
+        expanded = not expanded
+        ui:RefreshSelection()
+    end)
+    local open = Button(row, "Open full list editor", width, 26, false)
+    -- Without a box the full editor is the way to add: its button is the card's main action.
+    if not source.add then T.ApplyButtonRole(open, "primary") end
+    open._msuf2EditorTool = true
+    -- The card's title greys with the row's control, and the row's reason line ends where the title does.
+    open._msuf2Title = title
+    open:SetScript("OnClick", function()
+        -- The tool opens on the part the card sits in (Auras lists both blacklists), at the card's list.
+        if open:IsVisible() then Lists.Open(ui.scope, ui.inspectedKey, partLanes[setting.listPart]) end
+    end)
+    local entries, count, seenWritten, seenData, seenSaved, paintedOn, paintedExpanded, paintedSaid
+    M.TrackRefresh(ctx, function()
+        local data, saved, on = M._msuf2MenuDataRevision, source.read(source.count), CanWrite()
+        local same = seenWritten == written and seenData == data and seenSaved == saved
+        if same and paintedOn == on and paintedExpanded == expanded and paintedSaid == said then return end
+        -- The list (names, icons, order) is read only when it can have changed: a card or the full editor wrote, the menu's data
+        -- changed (undo, reset, profile), or the saved count moved. A write to a row beside the card (a slider tick) is none of these.
+        if not same then entries, count = source.read(Lines, source) end
+        seenWritten, seenData, seenSaved, paintedOn, paintedExpanded, paintedSaid = written, data, saved, on, expanded, said
+        local shown = expanded and #entries or math.min(#entries, SHOWN)
+        T.SetTranslatedText(title, M.Tr(source.title) .. " (" .. count .. ")")
+        local y = top
+        if note then
+            note:SetShown(said ~= nil)
+            if said then
+                T.SetTranslatedText(note, said)
+                y = y + note:GetStringHeight() + 6
+            end
+        end
+        list:SetPoint("TOPLEFT", 0, -y)
+        empty:SetPoint("TOPLEFT", 0, -y - 2)
+        for index = 1, math.max(#lines, shown) do
+            local line, entry = lines[index], index <= shown and entries[index]
+            if entry then
+                line = line or Line(index)
+                line.entry = entry
+                line.icon:SetTexture(entry.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+                T.SetTranslatedText(line.text, (tostring(entry.text or entry.id):gsub("%s*%(#%d+%)$", "")))
+                T.SetTranslatedText(line.id, entry.spellID and "#" .. entry.spellID or "")
+                line.act:SetText(entry.on == nil and "Remove" or entry.on and "On" or "Off")
+                T.ApplyButtonRole(line.act, entry.on and "success" or "normal")
+                W.SetControlEnabled(line.act, on)
+                line:Show()
+            elseif line then
+                line:Hide()
+            end
+        end
+        empty:SetShown(#entries == 0)
+        y = y + math.max(shown * LINE, #entries == 0 and 22 or 0)
+        more:SetShown(#entries > SHOWN)
+        if #entries > SHOWN then
+            more:SetText(expanded and M.Tr("Show fewer") or M.Format("Show all (%d)", #entries), true)
+            more:SetPoint("TOPLEFT", 0, -y)
+            y = y + 24
+        end
+        open:SetPoint("TOPLEFT", 0, -y - 2)
+        row:SetHeight(y + 32)
+        W.SetControlEnabled(open, on)
+        if add then
+            W.SetControlEnabled(add, on)
+            W.SetControlEnabled(input, on)
+        end
+    end)
+    return M.ControlSchema.Custom(open, { id = setting.control, kind = "button", labelKey = "Open full list editor", scope = "auras",
+        applyDomain = "menuState", ephemeralReason = "Opens the list editor; the entries beside it write through the aura model." })
+end
+-- Only the frame being off greys the card (the row's frame gate): the rows beside it write the same list while its lane is off.
+M.EditorSpecs.AddRow(CARD, function(env)
+    local ui, setting = env.ui, env.setting
+    local source = Source(setting.listUnit, setting.listPart)
+    return { kind = "custom", tip = M.EditorSpecs.Tip("Open full list editor", "Presets, live scan, search and ordering for this list."),
+        build = function(ctx, row, width, _, Enabled) return BuildCard(ui, setting, source, ctx, row, width, Enabled) end }
+end)
+
+-- Spell indicators are the Spell Icons page in the inspector: every row of the part under its card of the page, cards and rows in
+-- the page's order. No row is left for a second tab, so the part shows one list whose cards fold.
+local SPELL_CARDS = {
+    { "Choose Spells", "spell.spec", "spell.preview_all", "slot.1" },
+    { "Edit Spell", "selected.layer", "multi_spec.selector", "multi_spec.tracked", "note.shared", "selected.spell_ids",
+        "spell.selected_aura", "selected.enabled", "selected.only_mine", "selected.auto_blacklist" },
+    { "Show on Frame", "placed.type", "placed.anchor", "placed.size", "placed.barwidth", "placed.growth", "placed.iconeffect",
+        "placed.barsmoothfill", "placed.barshowtimer", "placed.bartimeranchor", "placed.bartimerx", "placed.bartimery", "selected.color" },
+    { "Highlight Health Bar", "frame.type", "frame.priority", "frame.alpha", "frame.thickness", "frame.layer", "frame.color" },
+    { "Spell Icon Style", "spell.icon_zoom", "spell.icon_scale", "style.alpha", "style.showtooltip", "style.animate-new-icons",
+        "note.icon_skin" },
+    { "Cooldown Text", "style.showcooldowntext", "style.showcooldownswipe", "style.cooldownsize", "style.cooldownanchor", "style.cooldownx",
+        "style.cooldowny", "style.cooldownswipereverse", "style.cooldowndecimalseconds" },
+    { "Stack Count", "style.showstacks", "style.stacksize", "style.stackanchor", "style.stackx", "style.stacky" },
+    { "Duration Bar", "style.showdurationbar", "style.durationbarheight", "style.durationbardisplay", "style.durationbarposition",
+        "style.durationbardirection" },
+}
+local spellRanks = {}
+for index, card in ipairs(SPELL_CARDS) do
+    for place = 2, #card do spellRanks[card[place]] = { index * 100 + place, card[1] } end
+end
+-- The tile grid and the preview switch are page controls the catalog lists for no group (the grid for Mythic Raid only); the two
+-- notes are the page's hint lines.
+local SPELL_ROWS = { { "tile.slot.1", "Add custom group spell indicator", "button" }, { "preview_all", "Preview all spells", "toggle" },
+    { "note.shared", "Shared entries apply to every spec.", "text" }, { "note.icon_skin", "Icon Skin", "text" } }
+local function SpellCards(part, unit)
+    local listed = {}
+    for _, s in ipairs(part.settings) do listed[s.control] = true end
+    for _, row in ipairs(SPELL_ROWS) do
+        local id = "menu2.gf_auras.group.spell." .. row[1]
+        if not listed[id] then
+            part.settings[#part.settings + 1] = { key = id, control = id, page = "gf_auras", kind = row[3], label = row[2], group = "look",
+                savedKey = row[3] == "toggle" and "menu.gfPreviewAllSpecSpellIcons" or "gf_" .. unit .. ".spellIndicators" }
+        end
+    end
+    for index, s in ipairs(part.settings) do
+        local rank = spellRanks[s.control:match("([^.]+%.[^.]+)$")]
+        -- A row of no card (a lane selector, listed only as a search hit) follows the cards: the part never splits into two tabs.
+        s.basicRank, s.basics = rank and rank[1] or 1000 + index, true
+        if rank then s.detailGroup = rank[2] end
+    end
 end
 
 function Lists.AddPart(parts, unit)
-    if Supported(unit) then parts[#parts + 1] = { key = "Aura lists", label = "Aura lists", category = "Auras", utility = not groups[unit], settings = {} } end
+    if not Supported(unit) then return end
+    local page = groups[unit] and "gf_auras" or "uf_" .. unit
+    for _, part in ipairs(parts) do
+        local supported = Lists.Supports(unit, part.key)
+        if supported and partLanes[part.key] == "spells" then SpellCards(part, unit)
+        elseif supported then
+            -- Auras lists both blacklists, a card each, in this order (the Basics sort keeps no order among equal ranks).
+            for place, list in ipairs(part.key == "Auras" and { "Buffs", "Debuffs" } or { part.key }) do
+                part.settings[#part.settings + 1] = { key = CARD .. "\031" .. part.key .. (list ~= part.key and "\031" .. list or ""),
+                    control = CARD, savedKey = "menu.auraLists", page = page, kind = "button", label = Title(list), group = "list",
+                    detailGroup = "List", basics = true, basicRank = (place - 1) / 2, listUnit = unit, listPart = list }
+            end
+        end
+    end
+    parts[#parts + 1] = { key = "Aura lists", label = "Aura lists", category = "Auras", utility = not groups[unit], settings = {} }
 end
 
 -- The width of the tool frame's scroll: the frame ends 12 before the body's edge and insets its scroll by
@@ -99,6 +373,9 @@ function Lists.Hide(ui)
     ui.auraListEntry.wrapper:Hide()
     ui.auraListTool.frame:Hide()
     ui.auraListEntry = nil
+    -- The tool may have changed a list: the inspector's rows (the list card) read again.
+    written = written + 1
+    ui.controlRevision = (ui.controlRevision or 0) + 1
     ui.refreshEditorControls = true
     if owner == ui then owner = nil end
     ui.inspector:Show()

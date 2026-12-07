@@ -1185,7 +1185,9 @@ function Inspector.PaintRows(ui, settling)
         if math.abs(desired - offset) < 1 then
             ui.revealSetting = nil
         elseif not settling then
-            -- A programmatic scroll can deliver its OnVerticalScroll after the navigation call returns.
+            -- A programmatic scroll can deliver its OnVerticalScroll after the navigation call returns. The range is still the
+            -- one of the list shown before: read it again, or the jump stops where that list ended.
+            scroll:_msuf2RefreshScrollBar()
             scroll:SetVerticalScroll(desired)
             ui.paintingRows = nil
             Inspector.PaintRows(ui, true)

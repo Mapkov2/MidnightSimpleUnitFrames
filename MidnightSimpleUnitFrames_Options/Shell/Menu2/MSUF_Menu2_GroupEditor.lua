@@ -393,9 +393,6 @@ function adapter.Actions(part, scope, ui)
         return { note = "Enable the group to use these frames.",
             { label = part.label, click = function() Editor.Open(part.owner, "Whole group") end } }
     end
-    if M.AuraLists.Supports(scope, part.key) then
-        return { M.AuraLists.Action(scope, part.key) }
-    end
     -- Painted again with every control write, scope change and page refresh, as the unit editor's castbar note is; 7.0 drew it as a warning.
     if part.key ~= "Target Highlight" then return end
     local note, layer = M.GroupIndicatorsParts.OutlineWarning(scope)
