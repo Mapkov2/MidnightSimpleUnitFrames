@@ -9,6 +9,64 @@ local function AppearanceLane(kind)
     return (kind == "debuff" or kind == "targetDots") and "debuff" or "buff"
 end
 
+-- The buttons that ended the 7.0 aura pages led to another screen of the menu. Each is a link row of the part that stands for
+-- that page: { control, 7.0 page, label, the page key its click opens }. The row writes nothing (its click is Aura.OpenLink, run by
+-- Specs/MSUF_Menu2_Specs_Tools.lua); its saved key is the menu's own.
+local SKINS, UNIT_LINK = "auras.style.appearance.icon-skin.open", "auras.unit-workspace.open-aura-style"
+local GROUP_LINK = "menu2.gf_auras.auras.group-workspace.open-aura-style"
+local STYLING_SKINS = { "menu2.auras3_styling." .. SKINS, "auras3_styling", "Open Icon Skins", "icon_skins" }
+local SHARED_LINKS = {
+    Buffs = { { "menu2.auras3_buffs." .. SKINS, "auras3_buffs", "Open Icon Skins", "icon_skins" } },
+    Debuffs = { { "menu2.auras3_debuffs." .. SKINS, "auras3_debuffs", "Open Icon Skins", "icon_skins" } },
+    Auras = { STYLING_SKINS, { "menu2.auras3_custom.auras.moved-page.open.gf-auras", "auras3_custom", "Group Frames", "gf_auras" } },
+    ["Defensive Buffs"] = { STYLING_SKINS },
+    ["Dots on target"] = { STYLING_SKINS },
+    ["External Defensives"] = { STYLING_SKINS },
+}
+-- Where the Global Aura Appearance button of each aura workspace part leads: { the All frames part, the lane it makes current }.
+-- A Custom container has no appearance of its own: as in 7.0 its button opens the lane that was current ("last").
+local WORKSPACE_APPEARANCE = {
+    Buffs = { "Buffs", "buff" }, Debuffs = { "Debuffs", "debuff" }, Externals = { "External Defensives", "buff" },
+    ["Defensive Buffs"] = { "Defensive Buffs" }, ["Dots on target"] = { "Dots on target" },
+    ["Custom container 1"] = { "last" }, ["Custom container 2"] = { "last" }, ["Custom container 3"] = { "last" },
+}
+-- The spec keys of the link rows (a unit page's key drops "menu2.uf_<unit>.").
+function Aura.LinkKeys()
+    local keys, seen = { UNIT_LINK, GROUP_LINK }, {}
+    for _, links in pairs(SHARED_LINKS) do
+        for _, link in ipairs(links) do
+            if not seen[link[1]] then
+                seen[link[1]] = true
+                keys[#keys + 1] = link[1]
+            end
+        end
+    end
+    return keys
+end
+-- A link stays in the Full list: the Basics of a unit's Buffs part hold the six rows the all-units test allows.
+local function AddLink(part, control, page, label, opens, target)
+    part.settings[#part.settings + 1] = { key = control .. "\031" .. part.key, control = control, savedKey = "menu.auraLinks",
+        page = page, kind = "button", label = label, group = "look", detailGroup = "Appearance", opens = opens,
+        openPart = target and target[1], openLane = target and target[2] }
+end
+-- The Global Aura Appearance button of a unit's or group's aura workspace, on every part that led from it in 7.0.
+function Aura.AddAppearanceLinks(parts, page)
+    local control = page:find("^gf_") and GROUP_LINK or "menu2." .. page .. "." .. UNIT_LINK
+    for _, part in ipairs(parts) do
+        local target = WORKSPACE_APPEARANCE[part.key]
+        if target then AddLink(part, control, page, "Global Aura Appearance", "auras3_styling", target) end
+    end
+end
+-- The click of a link row: the screen its 7.0 button led to. An aura workspace's button opens the All frames part of its container
+-- (and makes the lane current, as the 7.0 button did); the other buttons open a page.
+function Aura.OpenLink(setting)
+    local part = setting.openPart
+    if not part then return M.SelectPage(setting.opens) ~= false end
+    if setting.openLane then M.SetMenuStateValue("auraStyleGFLane", setting.openLane) end
+    if part == "last" then part = M.AuraSettings.CurrentLane("auraStyleGFLane") == "buff" and "Buffs" or "Debuffs" end
+    return M.EditorPilot.Open("all frames", part) ~= false
+end
+
 -- The old style page reused the same seven control IDs for five distinct sets of saved colors and borders.
 function Aura.ArrangeAppearance(parts)
     local byKey, styles, shapes = {}, {}, {}
@@ -31,6 +89,7 @@ function Aura.ArrangeAppearance(parts)
         if not part then
             part = { key = key, label = choice.text, settings = {} }
             parts[#parts + 1] = part
+            byKey[key] = part
         end
         part.appearanceKind = kind
         local lane = AppearanceLane(kind)
@@ -55,6 +114,9 @@ function Aura.ArrangeAppearance(parts)
             style.companionKey, style.savedKey = row.savedKey, "auras3.shared.appearanceIconStyles." .. kind .. "." .. field
             part.settings[#part.settings+1] = style
         end
+    end
+    for key, links in pairs(SHARED_LINKS) do
+        for _, link in ipairs(byKey[key] and links or {}) do AddLink(byKey[key], unpack(link)) end
     end
 end
 

@@ -1110,13 +1110,14 @@ local function CheckFadeLabelScope(setting)
     Restore(DB, before)
 end
 
--- Whether a cell is checked as a plain row: not a spell painter or selector (CheckPainter and CheckSelectors hold them) and, for a row
+-- Whether a cell is checked as a plain row: not a spell painter or selector (CheckPainter and CheckSelectors hold them), not a link that
+-- opens another screen (it writes nothing and moves the editor; menu_7_parity_restored_smoke clicks each) and, for a row
 -- shown in some shapes of the spell only, a spell state that shows it. The default and frame states leave the spell to the world's
 -- defaults (none on Mainline, a default icon spell on Vanilla and TBC), so whether these rows show there varies; the spell states pin
 -- each shape.
 local function Compared(setting, state)
     if SPELL.painter[setting.control] or SPELL.selector[setting.control] or setting.previewSize and not GROUPS[ui.scope]
-        or NoNativeFrame(setting) then return false end
+        or NoNativeFrame(setting) or setting.opens then return false end
     local only = ONLY[setting.control]
     return not only or state.match == SPELL.match and only[state.name] == true
 end

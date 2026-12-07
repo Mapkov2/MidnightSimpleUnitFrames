@@ -143,6 +143,10 @@ local function Parts(scope)
                     end
                     local suffix = row.control:match("^menu2%.uf_[a-z]+%.(.+)$") or row.control
                     if suffix == "unit.castbar.use_msuf" then setting.castbarRestore = true end
+                    -- Focus Target's own page held this button (the catalog files it under Focus, whose key it writes).
+                    if suffix == "unit.basics.enable_now" and row.page == "uf_focustarget" then
+                        setting.enableFocus, setting.label = true, "Enable Focus"
+                    end
                     local shown = presenceControls[suffix]
                     if row.kind == "toggle" and (shown == true or shown == part.key) then part.presence = setting end
                     if row.kind == "toggle" and switchControls[suffix] then
@@ -320,6 +324,11 @@ function adapter.IsAvailable(setting, scope)
     if setting.castbarRestore then
         local _, restore = M.UnitPage.EditorCastbarNotice(scope)
         return restore == true
+    end
+    -- Focus Target follows Focus: the button turns both on, so it shows while either is off.
+    if setting.enableFocus then
+        local UP = M.UnitPage
+        return not (UP.ReadBool("focus", "enabled", true) and UP.ReadBool("focustarget", "enabled", true))
     end
     if setting.page == "classpower" and setting.prepareValue == "extras" then
         if not clientExtras then clientExtras, supportedExtras = M.ResourceExtrasPage.ClientOnlySettings() end

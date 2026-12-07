@@ -128,11 +128,22 @@ end
 
 local groups = { party = true, raid = true, mythicraid = true, priority = true }
 local scopeSelectors = { barsScope = true, fontScope = true, groupScope = true }
+local auraWorkspaceKinds = { unitAuraWorkspace = true, groupAuraWorkspace = true }
 local function ScopeName(token)
     if not token then return end
     token = token:gsub("^gf_", "")
     if token == "shared" or token == "all frames" then return "all frames" end
     if groups[token] or M.editorSources["uf_" .. token] then return token end
+end
+-- A unit tab lists a row of this page under this saved key (the Target of Target inline text is copied onto the Target tab).
+local function ListsKey(unit, page, key)
+    local mod = M.EditorShell.Module("unitframes")
+    for _, part in ipairs(mod and mod.adapter.Parts(unit) or {}) do
+        for _, row in ipairs(part.settings) do
+            if row.page == page and (row.savedKey == key or row.companionKey == key) then return true end
+        end
+    end
+    return false
 end
 local function ResultScope(page, exact)
     local unit = page:match("^uf_(%a+)$")
@@ -141,6 +152,7 @@ local function ResultScope(page, exact)
     if not unit and not groupPage and not sharedPage and page ~= "classpower" then return end
     local fixed = unit or sharedAuras[page] and "all frames" or page == "gf_priority" and "priority" or page == "classpower" and "player"
     local stored = ScopeName((exact.settingKey or ""):match("^([%a_]+)%."))
+    if stored and unit and stored ~= unit and ListsKey(unit, page, exact.settingKey) then stored = nil end
     local prepared
     if scopeSelectors[exact.prepareKind] then
         prepared = ScopeName(exact.prepareValue)
@@ -321,11 +333,13 @@ function Pilot.RevealResult(page, exact)
                 local legacyTab = kind == "menuTab" and (exact.prepareValue == "basic" or exact.prepareValue == "advanced")
                 local legacyMarker = row.status and (exact.settingKey and legacyTab
                     or exact.prepareKind == "unitStatusIndicator" and exact.prepareValue == row.status)
-                if (not kind or viewMatch or legacyMarker or scopeSelectors[kind])
+                if (not kind or viewMatch or legacyMarker or scopeSelectors[kind] or row.opens and auraWorkspaceKinds[kind])
                     and (exact.settingKey or not row.textSlot or row.textSlot == "center") then
                     local score = viewMatch and 1 or 0
+                    -- A link row repeats on every part that offers it (Global Aura Appearance: the copies open different parts of All
+                    -- frames, each one a button of its own part): a search result lands on the first copy, Buffs.
                     if not rank or rank < score then rank, owner, found = score, part, row
-                    elseif rank == score then found = nil end
+                    elseif rank == score and not (row.opens and found and found.opens) then found = nil end
                 end
             end
         end

@@ -3733,6 +3733,7 @@ local blocks = {
 27	Status icons	look	~.stateIconsTestMode	menu2.uf_~.unit.status.preview.msuf2_status_adv_test	uf_~	status_icons	menuTab	advanced	toggle	~	Advanced status indicator test mode				1
 27	Status icons	look	~.stateIconsTestMode	menu2.uf_~.unit.status.preview.msuf2_status_test	uf_~	status_icons	menuTab	basic	toggle	~	Status indicator test mode				1
 27	Whole frame	look	~.alphaExcludePredictionBars	menu2.uf_~.unit.transparency.alpha_exclude_prediction_bars	uf_~	transparency	unitAlphaTab	combat	toggle	~	Keep Absorbs + Prediction Visible				f
+27	Whole frame	shown	focus.enabled	menu2.uf_~.unit.basics.enable_now	uf_~	frame_basics			button	~	Enable				
 27	Whole frame	shown	~.enabled	menu2.uf_~.unit.basics.enabled	uf_~	frame_basics			toggle	~	Enable				f
 27	Whole frame	text	~.alphaExcludeTextPortrait	menu2.uf_~.unit.transparency.alpha_exclude_text_portrait	uf_~	transparency	unitAlphaTab	combat	toggle	~	Keep text + portrait visible				f
 3	Name and texts	text	~.fontKey	menu2.opt.fonts.global.font.family	opt_fonts	fonts_global_font			dropdown	opt_fonts	Font (SharedMedia)			focustarget.fontOverride	
@@ -5293,6 +5294,7 @@ local blocks = {
 31	Name and texts	colors	~.fontTextAlpha	menu2.opt.fonts.global.text.style.opacity	opt_fonts	fonts_text_style			segment	opt_fonts	Text opacity			target.fontOverride	
 31	Name and texts	colors	~.nameClassColor	menu2.opt.fonts.global.colors.player.name	opt_fonts	fonts_name_power_colors			dropdown	opt_fonts	Player Name Color			target.fontOverride	
 31	Name and texts	colors	~.nameNpcClassColor	menu2.opt.fonts.global.colors.npc.name	opt_fonts	fonts_name_power_colors			dropdown	opt_fonts	NPC / Boss Name Color			target.fontOverride	
+31	Name and texts	shown	~~.showToTInTargetName	menu2.uf_~.unit.inline_text.show_~_of_~	uf_~	inline_text			toggle	~	Show Target of Target text inline				f
 31	Name and texts	size	~.fontBaselineOffset	menu2.opt.fonts.global.text.style.baseline	opt_fonts	fonts_text_style			slider	opt_fonts	Baseline			target.fontOverride	
 31	Name and texts	text	~.boldText	menu2.opt.fonts.global.text.style.outline	opt_fonts	fonts_text_style			segment	opt_fonts	Outline			target.fontOverride	
 31	Name and texts	text	~.fontMonochrome	menu2.opt.fonts.global.text.style.rendering	opt_fonts	fonts_text_style			segment	opt_fonts	Rendering			target.fontOverride	
@@ -5320,7 +5322,10 @@ local blocks = {
 31	Texture layer	Texture 2	~.texLayer2TargetOnly	menu2.uf_~.unit.texture_layer.current_~_only	uf_~	texture_layer	unitTextureLayer	2_rules	toggle	~	Current target only				
 31	Texture layer	Texture 3	~.texLayer3AnchorTarget	menu2.uf_~.unit.texture_layer.anchor~	uf_~	texture_layer	unitTextureLayer	3_setup	dropdown	~	Anchor to				
 31	Texture layer	Texture 3	~.texLayer3TargetOnly	menu2.uf_~.unit.texture_layer.current_~_only	uf_~	texture_layer	unitTextureLayer	3_rules	toggle	~	Current target only				
+31	Whole frame	colors	~~.totInlineColorMode	menu2.uf_~.unit.inline_text.color	uf_~	inline_text			dropdown	~	Inline color				sAUTO
 31	Whole frame	look	~.slantedBarDirection	menu2.opt.bars.global.slanted.direction	opt_bars	bars_slanted			dropdown	bars	Cut direction			target.hlOverride	
+31	Whole frame	look	~~.totInlineCustomSeparator	menu2.uf_~.unit.inline_text.custom_separator	uf_~	inline_text			textinput	~	Custom separator				
+31	Whole frame	look	~~.totInlineSeparator	menu2.uf_~.unit.inline_text.separator	uf_~	inline_text			dropdown	~	Inline separator				
 31	Whole frame	shown	~.enableGradient	menu2.opt.bars.global.gradient.enable.gradient	opt_bars	bars_textures			toggle	bars	Health gradient			target.hlOverride	
 31	Whole frame	shown	~.loadCondHideNoTarget	menu2.uf_~.unit.load_condition.loadcondhideno~	uf_~	load_conditions			toggle	~	No target				
 31	Whole frame	shown	~.loadCondHideOutOfCombatNoTarget	menu2.uf_~.unit.load_condition.loadcondhideoutofcombatno~	uf_~	load_conditions			toggle	~	Out of combat and no target				

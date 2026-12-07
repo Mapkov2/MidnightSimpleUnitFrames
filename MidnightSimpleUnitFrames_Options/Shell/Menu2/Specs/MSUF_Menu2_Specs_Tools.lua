@@ -16,6 +16,13 @@ for index = 1, 3 do
     end)
 end
 
+-- The buttons that ended the 7.0 aura pages (UnitEditorAuraRows): a click opens the screen the old button led to.
+for _, key in ipairs(M.UnitEditorAuraRows.LinkKeys()) do
+    Specs.AddRow(key, function()
+        return { kind = "tool", alwaysOn = true, open = function(_, setting) return M.UnitEditorAuraRows.OpenLink(setting) end }
+    end)
+end
+
 -- The "Editing:" scope bar of the Bars, Colors and Fonts pages is a composite the editor never clones (its own header holds the
 -- scope selector): the row is a tool that flashes the editor's tab of the scope being edited. Specs.AddRow(key, Specs.ScopeSelectorTool).
 local function FlashScopeTab(ui)

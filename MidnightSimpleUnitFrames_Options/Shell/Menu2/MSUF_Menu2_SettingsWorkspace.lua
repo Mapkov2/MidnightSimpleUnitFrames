@@ -349,6 +349,7 @@ function Lists.AddPart(parts, unit)
             end
         end
     end
+    M.UnitEditorAuraRows.AddAppearanceLinks(parts, page)
     parts[#parts + 1] = { key = "Aura lists", label = "Aura lists", category = "Auras", utility = not groups[unit], settings = {} }
 end
 
