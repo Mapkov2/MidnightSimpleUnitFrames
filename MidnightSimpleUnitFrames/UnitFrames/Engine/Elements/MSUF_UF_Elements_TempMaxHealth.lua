@@ -9,7 +9,7 @@ local CreateFrame = C.CreateFrame or CreateFrame
 local GetUnitTotalModifiedMaxHealthPercent = GetUnitTotalModifiedMaxHealthPercent
 local CreateUnitHealPredictionCalculator = CreateUnitHealPredictionCalculator
 local UnitGetDetailedHealPrediction = UnitGetDetailedHealPrediction
-local useTaggedMaxHealth = MSUF.Client.IsRetail and (MSUF.Client.Interface or 0) >= 120200
+local useTaggedMaxHealth = MSUF.Client.TaggedSecrets
 local canReadMaxHealth = useTaggedMaxHealth or type(GetUnitTotalModifiedMaxHealthPercent) == "function"
 local maxHealthCalculator
 local WHITE = C.WHITE or "Interface\\Buttons\\WHITE8X8"

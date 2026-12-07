@@ -35,7 +35,7 @@ local function Load(value)
     local utils = { Castbar_ResolvePushbackMS = value, Castbar_PlainNumber = PlainNumber,
         GetCastbarReverseFillForFrame = realUtils.GetCastbarReverseFillForFrame,
         GetCastbarCountsDown = realUtils.GetCastbarCountsDown, CB_ApplyTexts = realUtils.CB_ApplyTexts }
-    local ns = { Scheduler = {}, Castbars = { Config = { Read = function() return { general = {} } end },
+    local ns = { Client = ProviderWorld.core.Client, Scheduler = {}, Castbars = { Config = { Read = function() return { general = {} } end },
         Driver = {}, Engine = {}, Manager = {}, PublicAPI = {}, Runtime = {}, Utils = utils,
         Style = ProviderWorld.core.Castbars.Style } }
     ns.Require = function(name, context, ...)

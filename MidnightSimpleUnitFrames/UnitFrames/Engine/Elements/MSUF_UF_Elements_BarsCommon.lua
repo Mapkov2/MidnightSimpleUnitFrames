@@ -591,6 +591,12 @@ local function ChunkedSetValue(bar, value, interpolation)
   local trail = bar._msufLossTrail
   local shown = bar._msufShownValue
   bar._msufShownValue = value
+  if bar._msufShownUnknown then
+    -- The first write after a rebind on a bar that held a secret has no old
+    -- value to trail from: it snaps (a plain flag, a secret is never compared).
+    bar._msufShownUnknown = nil
+    interpolation = nil
+  end
   if interpolation == SMOOTH_INTERP and trail then
     local snapshot = AcquireLossTrailSnapshot(trail)
     local startTrail = trail._msufLossTrailPool ~= nil or snapshot._msufLossAnimating ~= true
@@ -669,6 +675,8 @@ local function SetBarSmoothing(bar, enabled, chunked, lossTrail, fx)
     bar._msufFxLoss, bar._msufFxGain, bar._msufFxEdge = fxLoss, fxGain, fxEdge
     -- Seed the copies from a plain bar; one that holds a secret reaches them
     -- through the writers below with its next write (see Common.CopyBarRange).
+    -- Its shown value stays nil and _msufShownUnknown is set until then: that write
+    -- is a snap, no gain, no trail. shown is plain here, so the flag compares it freely.
     local shown = (useChunked or effects) and Common.PlainBarValue(bar) or nil
     if useChunked then
       local pool = lossTrail._msufLossTrailPool
@@ -679,7 +687,8 @@ local function SetBarSmoothing(bar, enabled, chunked, lossTrail, fx)
     end
     if useChunked or effects then
       local pool = useChunked and lossTrail._msufLossTrailPool
-      bar._msufShownValue = shown or 0
+      bar._msufShownValue = shown
+      bar._msufShownUnknown = shown == nil or nil
       bar._msufNativeSetValue = bar.SetValue
       bar._msufNativeSetMinMaxValues = bar.SetMinMaxValues
       bar.SetValue = effects and fxSetValue or ChunkedSetValue

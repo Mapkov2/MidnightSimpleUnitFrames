@@ -20,8 +20,6 @@ local world = World.New(root, flavor, { beforeFile = AddInterpolation })
 local UF, GF, env = world.UF, world.GF, world.env
 local Common = world.core.UFBarTextCommon
 local SMOOTH = assert(Common.SMOOTH_INTERP, flavor .. ": smooth interpolation missing")
-local LOSS_FX = root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_LossFx.lua"
-local BARS_COMMON = root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_BarsCommon.lua"
 
 local checks = 0
 local function Check(ok, message)
@@ -447,27 +445,117 @@ do
     Check(lastInterp[frame.hpBar] == SMOOTH, "a poll tick did not glide the Ember fill")
 end
 
--- Secrets pass through every style's write path, watched line by line.
-local stopFx, stopBars = world.Watch(LOSS_FX), world.Watch(BARS_COMMON)
-world.S.secret = true
-for _, combo in ipairs({ { "ember", "glow", "flare" }, { "sparks", "sweep", "splash" }, { "drop", "ghost", "none" },
-    { "slide", "flash", "none" }, { "smoothtrail", "none", "splash" } }) do
-    Configure(target, combo[1], combo[2], combo[3])
-    Configure(raid, combo[1], combo[2], combo[3])
-    Apply()
-    for _, pair in ipairs({ { world.single, "target" }, { world.group, "raid1" } }) do
-        local frame, unit = pair[1], pair[2]
-        world:Prime(frame, unit)
-        Tick(frame, unit, 0.7)
-        Tick(frame, unit, 0.3)
-        local trail = frame.healthLossTrail
-        if trail._msufEmberHold and trail._msufEmberHold:IsPlaying() then Finish(trail._msufEmberHold) end
-        Tick(frame, unit, 0.9)
+-- A gliding bar that holds a secret answers its shown value untagged. Before 12.2 SetValue takes it and the heal
+-- starts at the shown edge; from 12.2 SetValue refuses it and the heal starts at the value the bar was last handed.
+-- LossFx caches the client flag, so the test turns that cached flag for each case.
+local function Upvalue(fn, wanted)
+    for index = 1, 200 do
+        local name, value = debug.getupvalue(fn, index)
+        if not name then return end
+        if name == wanted then return index, value end
     end
 end
-world.S.secret = false
-local violations = stopFx()
-for _, violation in ipairs(stopBars()) do violations[#violations + 1] = violation end
+local _, startGain = Upvalue(Common.LossFxSetValue, "StartGain")
+local taggedAt = startGain and Upvalue(startGain, "taggedSecrets")
+Check(taggedAt, "StartGain no longer reads the cached 12.2 flag")
+local clientFlag = select(2, debug.getupvalue(startGain, taggedAt))
+Check(clientFlag == world.core.Client.TaggedSecrets, "LossFx reads another 12.2 flag than the client's")
+local function HealEdge(tagged)
+    debug.setupvalue(startGain, taggedAt, tagged)
+    Configure(target, "ember", "glow", "none")
+    Apply()
+    local frame = world.single
+    world:Prime(frame, "target")
+    local bar, _, gainBar = Parts(frame)
+    bar:SetValue(40)
+    bar:SetValue(70, SMOOTH)
+    local shown = world.Secrets.New("number")
+    bar._testShown = shown
+    bar:SetValue(75, SMOOTH)
+    debug.setupvalue(startGain, taggedAt, clientFlag)
+    return gainBar:GetValue(), shown
+end
+local edgeValue, shownSecret = HealEdge(false)
+Check(rawequal(edgeValue, shownSecret), "before 12.2 a heal on a gliding bar did not start at its shown edge")
+edgeValue = HealEdge(true)
+Check(edgeValue == 70, "from 12.2 a heal on a gliding bar with a secret shown edge did not start at the last handed value")
+
+-- A style change on a bar that holds a secret has nothing to seed the copies with. Its next write is a snap: it
+-- must not light the whole bar as a heal (the old seed was 0, so 0 -> value read as a gain). The rebind runs on its
+-- own here: a spec apply repaints the bar afterwards, which hides the seed.
+local function RebindWhileSecret(first, second)
+    Configure(target, first, "glow", "none")
+    Apply()
+    local frame = world.single
+    world:Prime(frame, "target")
+    local bar, trail, gainBar = Parts(frame)
+    bar:SetValue(world.Secrets.New("number"))
+    local _, _, _, h = Resolved({ healthLossStyle = second, healthGainStyle = "glow", healthEdgeStyle = "none" })
+    local fx = frame._msufHealthLossFx
+    fx.loss = second
+    Common.SetBarSmoothing(bar, h.smooth == true, h.chunked == true, trail, fx)
+    Check(bar._msufShownValue == nil, first .. " -> " .. second .. ": a rebind on a secret bar seeded a shown value")
+    bar:SetValue(70, SMOOTH)
+    Check(not gainBar:IsShown(), first .. " -> " .. second .. ": the first write after a rebind on a secret bar lit the bar as a heal")
+    bar:SetValue(90, SMOOTH)
+    Check(gainBar:IsShown(), first .. " -> " .. second .. ": a plain gain after that snap started no heal part")
+end
+RebindWhileSecret("ember", "drop")
+RebindWhileSecret("smooth", "slide")
+
+-- The same on the chunked writer, with secrets on every write: the first write after the rebind snaps (no glide,
+-- no trail), and once the bar holds a secret value the next hit trails from it without ever comparing it.
+local function ChunkedRebindOnSecretBar()
+    local bar = env.CreateFrame("StatusBar", nil, world.single)
+    bar:SetMinMaxValues(0, 100)
+    local trail = Common.CreateLossTrail(world.single, Common.WHITE, 0)
+    bar:SetValue(world.Secrets.New("number"))
+    Common.SetBarSmoothing(bar, true, true, trail, nil)
+    Check(bar._msufShownUnknown == true, "a chunked rebind on a secret bar did not mark its shown value unknown")
+    bar:SetValue(world.Secrets.New("number"), SMOOTH)
+    Check(lastInterp[bar] == false, "the first chunked write after a rebind on a secret bar glided")
+    Check(not trail:IsShown() and not trail._msufLossAnimating, "the chunked writer trailed from zero after a rebind on a secret bar")
+    Check(not bar._msufShownUnknown, "the first chunked write kept the unknown shown value")
+    bar:SetValue(world.Secrets.New("number"), SMOOTH)
+    Check(trail._msufLossAnimating, "the chunked writer started no trail from a secret shown value")
+end
+ChunkedRebindOnSecretBar()
+
+-- Secrets pass through every style's write path, watched line by line. A line hook is one per thread, so each
+-- owned file gets its own pass (two watchers at once leave only the last one running).
+local SECRET_COMBOS = { { "chunked", "none", "none" }, { "ember", "glow", "flare" }, { "sparks", "sweep", "splash" },
+    { "drop", "ghost", "none" }, { "slide", "flash", "none" }, { "smoothtrail", "none", "splash" } }
+local function SecretPass(path, extra)
+    local stop = world.Watch(path)
+    world.S.secret = true
+    for _, combo in ipairs(SECRET_COMBOS) do
+        Configure(target, combo[1], combo[2], combo[3])
+        Configure(raid, combo[1], combo[2], combo[3])
+        Apply()
+        for _, pair in ipairs({ { world.single, "target" }, { world.group, "raid1" } }) do
+            local frame, unit = pair[1], pair[2]
+            world:Prime(frame, unit)
+            Tick(frame, unit, 0.7)
+            Tick(frame, unit, 0.3)
+            local trail = frame.healthLossTrail
+            if trail._msufEmberHold and trail._msufEmberHold:IsPlaying() then Finish(trail._msufEmberHold) end
+            Tick(frame, unit, 0.9)
+        end
+    end
+    if extra then extra() end
+    world.S.secret = false
+    return stop()
+end
+-- The watcher matches a chunk by its source name: the path the world loaded it from, not the root as typed.
+local function LoadedFrom(fn)
+    local path = debug.getinfo(fn, "S").source:match("^@(.+)$")
+    assert(path, "no source file")
+    return path
+end
+local violations = SecretPass(LoadedFrom(Common.LossFxSetValue))
+for _, violation in ipairs(SecretPass(LoadedFrom(Common.SetBarSmoothing), ChunkedRebindOnSecretBar)) do
+    violations[#violations + 1] = violation
+end
 Check(#violations == 0, "secret misuse in the style paths: " .. table.concat(violations, "; "))
 
 -- No allocation per value write with the busiest styles.

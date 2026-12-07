@@ -57,6 +57,8 @@ local function Boot(flavor, withRaiderIO, ptr)
     Check(failure == nil, flavor .. ": load failed in " .. tostring(failure and failure.file) .. ": "
         .. tostring(failure and failure.message))
     local Tooltips = assert(world.core.Tooltips, flavor .. ": no MSUF.Tooltips")
+    -- The one client flag every 12.2 branch reads: on only for Midnight 12.2 and later, never on Forever.
+    Check(world.core.Client.TaggedSecrets == (ptr == true), flavor .. ": the 12.2 client flag is " .. tostring(world.core.Client.TaggedSecrets))
 
     local state = { postCalls = {}, drawn = {}, guid = SECRET, players = { party1 = true }, modifier = false }
     -- The world's Enum is a stub that drops writes; layer the tooltip type on it.

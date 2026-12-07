@@ -37,6 +37,7 @@ local Common = MSUF.UFBarTextCommon
 local CreateFrame = CreateFrame
 local CreateColor = CreateColor
 local issecretvalue = issecretvalue
+local taggedSecrets = MSUF.Client.TaggedSecrets
 local SMOOTH = Common.SMOOTH_INTERP
 local WHITE = Common.WHITE
 local StopSingleSnapshot = Common.StopSingleLossTrailAnimation
@@ -1190,13 +1191,13 @@ end
 -- starts at the shown edge, so a bar that keeps falling lights nothing. A fill
 -- that does not glide shows old, the value the bar held before. A gliding bar
 -- that holds a secret answers its shown value untagged and SetValue refuses it
--- on 12.2: the heal then starts at old as well.
+-- on 12.2: the heal then starts at old as well. Before 12.2 SetValue takes it.
 local function StartGain(bar, gain, old)
   local edge = old
   local read = bar._msufGainRead
   if read then
     edge = read(bar)
-    if issecretvalue(edge) then edge = old end
+    if taggedSecrets and issecretvalue(edge) then edge = old end
   end
   gain:SetValue(edge)
   local flash = gain._msufGainFlash
@@ -1249,6 +1250,9 @@ end
 -- Hot path: the health bar's SetValue while a style needs parts. interpolation
 -- is the caller's animate signal (the bar's smooth enum), never a health value;
 -- without it the write is a snap (unit change, first paint) and resets the parts.
+-- So is the first write after a rebind on a bar that held a secret: it has no
+-- old value to start from (SetBarSmoothing marks it with _msufShownUnknown, a
+-- plain flag, since a secret old value is never compared).
 -- old is the value the bar was last handed (_msufShownValue), kept for
 -- forwarding: on 12.2 bar:GetValue() answers an untagged secret that SetValue
 -- refuses while tainted.
@@ -1256,7 +1260,8 @@ local function LossFxSetValue(bar, value, interpolation)
   local native = bar._msufNativeSetValue
   local old = bar._msufShownValue
   bar._msufShownValue = value
-  if interpolation ~= SMOOTH then
+  if interpolation ~= SMOOTH or bar._msufShownUnknown then
+    bar._msufShownUnknown = nil
     native(bar, value)
     ResetParts(bar, value)
     return
@@ -1281,6 +1286,7 @@ end
 local function LossFxQuietSetValue(bar, value)
   local native, glide = bar._msufNativeSetValue, bar._msufLiveGlide
   bar._msufShownValue = value
+  bar._msufShownUnknown = nil
   if glide then native(bar, value, glide) else native(bar, value) end
   local ghost = bar._msufGhostBar
   if ghost then ghost:SetValue(value) end

@@ -15,7 +15,7 @@ local FocusKick = Castbars.FocusKick
 local Frames = Castbars.Frames
 local KickReady = Castbars.KickReady
 -- StatusBars on 12.2 require Quantity for secret values. Duration timestamps provide FrameTime.
-KickReady.timeProjectionSupported = not (MSUF.Client.IsRetail and (MSUF.Client.Interface or 0) >= 120200)
+KickReady.timeProjectionSupported = not MSUF.Client.TaggedSecrets
 local PublicAPI = Castbars.PublicAPI
 local Rounded = Castbars.Rounded
 local Style = Castbars.Style

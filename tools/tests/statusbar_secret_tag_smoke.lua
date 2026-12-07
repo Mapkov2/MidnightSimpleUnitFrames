@@ -26,6 +26,8 @@ local flavor = assert(arg[2], "client flavor required")
 
 local World = dofile(root .. "/tools/tests/health_tick_world.lua")
 local function AddInterpolation(_, env)
+    -- The rules below are 12.2's: Midnight runs as 12.2.0 (the one client flag, MSUF.Client.TaggedSecrets).
+    if flavor == "Mainline" then env.GetBuildInfo = function() return "12.2.0", "71269", "Dec 3 2026", 120200 end end
     if rawget(env.Enum, "StatusBarInterpolation") == nil then
         rawset(env.Enum, "StatusBarInterpolation", { Immediate = 0, ExponentialEaseOut = 1 })
     end
@@ -59,7 +61,7 @@ local function Untagged()
 end
 local function Take(bar, method, index, value)
     if not Secrets.IsSecret(value) then return end
-    if untagged[value] then
+    if untagged[value] and world.core.Client.TaggedSecrets then
         error(("bad argument #%d to '%s' (Usage: self:%s(...). Only secret quantities (such as unit health or power) are allowed during tainted execution for this argument.)")
             :format(index, method, method), 3)
     end
@@ -214,7 +216,13 @@ do
     Soft(rawequal(trailMax, maxValue), "the lost part did not take the range the bar was handed")
     local _, gainMax = HeldRange(frame.healthGainFlash)
     Soft(rawequal(gainMax, maxValue), "the heal part did not take the range the bar was handed")
-    Soft(rawequal(Held(frame.healthGainFlash), before), "the heal part did not start at the previous value")
+    -- From 12.2 the shown edge is refused, so the heal starts at the value the bar was last handed; before it the
+    -- heal starts at the shown edge (LossFx StartGain).
+    if world.core.Client.TaggedSecrets then
+        Soft(rawequal(Held(frame.healthGainFlash), before), "the heal part did not start at the previous value")
+    else
+        Soft(Secrets.IsSecret(Held(frame.healthGainFlash)), "the heal part did not start at the shown edge")
+    end
     FinishTrail(trail)
 end
 world.S.secret = false

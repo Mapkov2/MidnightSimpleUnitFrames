@@ -31,7 +31,7 @@ local tostring = tostring
 local pairs = pairs
 local math_abs = math.abs
 local C_DurationUtil = C_DurationUtil
-local taggedBarValues = ns.Client.IsRetail and (ns.Client.Interface or 0) >= 120200
+local taggedBarValues = ns.Client.TaggedSecrets
 -- The unit-frame alpha element loads before every castbar file.
 local ApplyCastbarRangeAlpha = ns.Require("MSUF_UF_ApplyCastbarRangeAlpha", "Castbars/MSUF_CastbarRuntime.lua")
 -- Utils precedes Runtime on every client; fail at load if this contract breaks.

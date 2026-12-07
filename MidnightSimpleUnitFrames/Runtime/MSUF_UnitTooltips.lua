@@ -277,7 +277,7 @@ local function MSUF_UnitInfo_IsSecret(value)
     return MSUF_IsSecretValueAPI and MSUF_IsSecretValueAPI(value) == true
 end
 
-local useOwnedUnitTooltip = MSUF.Client.IsRetail and (MSUF.Client.Interface or 0) >= 120200
+local useOwnedUnitTooltip = MSUF.Client.TaggedSecrets
 local unitGameTooltip = GameTooltip
 if useOwnedUnitTooltip then
     -- The shared tooltip is protected in combat. Use Blizzard's native unit data on a frame we own.
