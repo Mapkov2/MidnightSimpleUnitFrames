@@ -157,14 +157,15 @@ local function SpellState(kind)
     state.blacklistOn = state.has and not (P.CurrentSpellIsExternalDefensive(kind) and P.ExternalAutoBlacklistActive(kind))
         and not state.weakened
     local multiSpec = state.multi and P.CurrentSpellMultiSpec(kind)
-    state.multiOn = state.on and state.multi
-    state.trackedOn = state.multiOn and not P.IsAllSpecsSpellSpec(multiSpec) and multiSpec ~= ""
+    -- shared: a multi-spec list shows its All specs entry, so what it lists applies to every spec (the page's hint says so).
+    state.multiOn, state.shared = state.on and state.multi, state.multi and P.IsAllSpecsSpellSpec(multiSpec)
+    state.trackedOn = state.multiOn and not state.shared and multiSpec ~= ""
     state.cooldownTextOn, state.swipeOn = state.on and style.showCooldownText ~= false, state.on and style.showCooldownSwipe ~= false
     state.stacksOn, state.durationOn = state.on and style.showStacks ~= false, state.on and style.showDurationBar == true
     return state
 end
 -- A gate rule reads one field of the state. SpellInvoke answers it from the state it keeps per (ui, controlRevision, scope, selected
--- spell), so the gate checks of one repaint share one state; a rule run outside SpellInvoke (the layer row's) reads a fresh one.
+-- spell), so the gate checks of one repaint share one state; a rule run outside SpellInvoke (no editor asks) reads a fresh one.
 -- A preview spell handle picks its spell without a control write, so the selection (aura and multi-spec entry) is part of the key.
 local WHEN = {}
 local function When(field)
@@ -240,6 +241,8 @@ local function Decl(env, def)
     if before then decl.beforeBind = function(control) before(control, env, decl) end end
     if def.own then
         decl.group, decl.row = nil, def.own(env.ctx, def)
+        -- A spell row with its own accessors (Preview all spells, the selected spell's Layer) takes the repaint's spell state too.
+        if WHEN[def.enabled] then decl.invoke = SpellInvoke(env) end
         return decl
     end
     -- The Schema row of the tuple: what Schema.GroupSpec and the page binders read, without the spec's own options (switch, enabled, on).
@@ -616,11 +619,6 @@ local function TileGrid()
         return decl
     end)
 end
--- All specs is the shown spec of a multi-spec list: what it lists is shared (the page's hint under its spec selector).
-local function SharedSpec(scope)
-    local kind = Group(scope)
-    return P.SpellIndicators(kind).spec == "multi" and P.IsAllSpecsSpellSpec(P.CurrentSpellMultiSpec(kind))
-end
 -- A hint line of the Spell Icons page as a row of its card: wrapped text that saves nothing. While shown says no, the row closes.
 local function Note(tail, Text, shown)
     Specs.AddRow(Control("gf_auras", "spell.note." .. tail), function(env)
@@ -644,7 +642,7 @@ end
 
 local function SpellExtras()
     TileGrid()
-    Note("shared", function() return "Shared entries apply to every spec." end, SharedSpec)
+    Note("shared", function() return "Shared entries apply to every spec." end, When("shared"))
     Note("icon_skin", function() return M.Format("%s → %s", M.NavPath("auras3_buffs"), M.Tr("Icon Skin")) end)
     Painter("spell.selected.color", "Selected Spell Color", P.SpellColorOptions, "gf_{scope}.spellIndicators.specs.{spec}.{spell}.color",
         When("placedOn"))
