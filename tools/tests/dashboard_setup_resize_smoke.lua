@@ -168,6 +168,19 @@ if M.IsUnitFrameSetupActive() then
     SelectHome(true)
     assert(Button("Open full settings"), "first-run setup could not exit to Dashboard"):Click()
 end
+-- A closed Changelog card owes no body; resizing the window before its first open must not leave that body at the old width.
+M.SetMenuStateValue("dashboardChangelogOpen", false)
+local closed = SelectHome(true)
+local changelogCard = closed.wrapper._msuf2DashboardState.cards.dashboardChangelogOpen
+assert(changelogCard.body == nil, "a closed Changelog card built its body with the page")
+width = 1040
+assert(SelectHome() == closed and changelogCard.body == nil, "resizing built a closed Changelog body")
+assert(Button("Changelog"), "missing Changelog header"):Click()
+Settle()
+assert(changelogCard.body and changelogCard.open, "the Changelog header did not open its first body")
+CheckChangelog()
+CheckChangelogTabs()
+width = 1480
 M.SetMenuStateValue("dashboardScalingOpen", true)
 M.SetMenuStateValue("dashboardChangelogOpen", true)
 local wide = SelectHome(true)

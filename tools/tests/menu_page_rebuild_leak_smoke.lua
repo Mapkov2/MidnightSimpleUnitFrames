@@ -353,14 +353,18 @@ do
             if region:GetObjectType() == "FontString" and (region.text == "Hide" or region.text == "View") then hint = region end
             if region:GetObjectType() == "Texture" and region.texture == M.Theme.media.collapseArrow then arrow = region end
         end
+        -- The notes are built at the first open: a card never opened has no body yet, an opened one keeps it.
         local body = entry.wrapper._msuf2DashboardState.cards.dashboardChangelogOpen.body
-        for _, child in ipairs(body.children or {}) do
+        Check(body or not open, "an open Changelog card has no body")
+        for _, child in ipairs(body and body.children or {}) do
             if child:GetObjectType() == "ScrollFrame" then scroll = child end
         end
         Check(hint and hint.text == (open and "Hide" or "View"), "cached Changelog hint disagrees with its card height")
         Check(arrow and arrow.rotation == (open and math.pi * 0.5 or 0), "cached Changelog arrow disagrees with its card height: " .. tostring(arrow and arrow.rotation) .. " open=" .. tostring(open))
-        Check(scroll and body:IsShown() == open, "cached Changelog content disagrees with its card height")
-        Check(scroll:GetScrollChild() and scroll:GetScrollChild():GetHeight() > 1, "bundled release notes are missing")
+        if body then
+            Check(scroll and body:IsShown() == open, "cached Changelog content disagrees with its card height")
+            Check(scroll:GetScrollChild() and scroll:GetScrollChild():GetHeight() > 1, "bundled release notes are missing")
+        end
         head:GetScript("OnEnter")(head)
         head:GetScript("OnLeave")(head)
         Check(hint.text == (open and "Hide" or "View"), "hover changed the cached Changelog disclosure state")
@@ -377,6 +381,8 @@ do
             Remember()
         end
     end
+    Check(M.dashboardChangelogOpen ~= true and not dashboard.wrapper._msuf2DashboardState.cards.dashboardChangelogOpen.body,
+        "a closed Changelog card built its notes before the first open")
     Remember()
     Cycle()
     Check(hides == 0, "disclosure hid the Dashboard during layout")

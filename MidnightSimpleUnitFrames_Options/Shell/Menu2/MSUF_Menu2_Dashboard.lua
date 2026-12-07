@@ -383,12 +383,13 @@ local function BuildChangelogTabs(body, scroll, child, msufEntries, suiteEntries
     return LayoutNotes
 end
 
-local function BuildDashboardChangelog(parent, body, cardWidth, opts, ctx)
+-- The header is built with the card; the release notes (up to four entries, the scroll and the tabs) are the returned
+-- body builder, which ShowDashboardBody runs at the first open like the Scaling and Recovery bodies.
+local function BuildDashboardChangelog(parent, opts, ctx)
     opts = opts or {}
     local msufEntries = GetBundledChangelogEntries()
     local top = opts.top or -130
     local headerH = 44
-    local scrollW = max(80, (cardWidth or 420) - 60)
     local contentTop = top - headerH - 12
     local bottom = opts.bottom or 72
     local header, arrow, PaintHeaderTone, title = AccordionHead(parent, top, false, opts.title or "Changelog")
@@ -406,28 +407,7 @@ local function BuildDashboardChangelog(parent, body, cardWidth, opts, ctx)
         parent._msuf2PaintDisclosure = PaintHeaderTone
         return
     end
-    local scroll = PixelLayoutRegion(CreateFrame("ScrollFrame", nil, body))
-    scroll:SetPoint("TOPLEFT", body, "TOPLEFT", 16, contentTop)
-    scroll:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -36, bottom)
-    local child = PixelLayoutRegion(CreateFrame("Frame", nil, scroll))
-    child:SetSize(scrollW, 1)
-    scroll:SetScrollChild(child)
-    local suiteEntries = ChangelogEntries(MSUF.SuiteLink.GetChangelog())
-    local layout
-    if suiteEntries then
-        layout = BuildChangelogTabs(body, scroll, child, msufEntries, suiteEntries, ctx, contentTop, bottom)
-    else
-        layout = FillChangelog(child, scrollW, msufEntries)
-    end
-    T.StyleScrollFrame(scroll, body)
     local open = M.dashboardChangelogOpen == true
-    ctx:AddResizeCallback(function()
-        local width = max(80, ctx.width - 72)
-        if width ~= scrollW then
-            scrollW = width
-            layout(width)
-        end
-    end)
     RegisterDashboardControl(header, DashboardMeta("changelog.disclosure", "ephemeral", {
         help = "Shows or hides the bundled MSUF release notes.",
     }), opts.title or "Changelog", "button")
@@ -446,6 +426,30 @@ local function BuildDashboardChangelog(parent, body, cardWidth, opts, ctx)
         PaintHeader(parent._msuf2DashboardOpen)
     end)
     PaintHeader(open, false)
+    return function(body)
+        local scrollW = max(80, ctx.width - 72)
+        local scroll = PixelLayoutRegion(CreateFrame("ScrollFrame", nil, body))
+        scroll:SetPoint("TOPLEFT", body, "TOPLEFT", 16, contentTop)
+        scroll:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -36, bottom)
+        local child = PixelLayoutRegion(CreateFrame("Frame", nil, scroll))
+        child:SetSize(scrollW, 1)
+        scroll:SetScrollChild(child)
+        local suiteEntries = ChangelogEntries(MSUF.SuiteLink.GetChangelog())
+        local layout
+        if suiteEntries then
+            layout = BuildChangelogTabs(body, scroll, child, msufEntries, suiteEntries, ctx, contentTop, bottom)
+        else
+            layout = FillChangelog(child, scrollW, msufEntries)
+        end
+        T.StyleScrollFrame(scroll, body)
+        ctx:AddResizeCallback(function()
+            local width = max(80, ctx.width - 72)
+            if width ~= scrollW then
+                scrollW = width
+                layout(width)
+            end
+        end)
+    end
 end
 
 -- The home page is assembled by Dashboard.Build from one stage per card. Stages
@@ -1391,16 +1395,14 @@ function Dashboard.BuildChangelogCard(state)
     local recoveryW = state.recoveryW
     local height = state.changelogOpen and 420 or 42
     local changelog = Card(state.root, "", state.x0, state.changelogTop, recoveryW, height, T.colors.panel2, T.colors.borderSoft)
-    local card = RegisterDashboardCard(state, "dashboardChangelogOpen", changelog, 420)
-    card.body = CreateDashboardBody(card)
-    card.body:SetShown(card.open)
-    BuildDashboardChangelog(changelog, card.body, recoveryW, {
+    local build = BuildDashboardChangelog(changelog, {
         title = "Changelog",
         sectionHeader = true,
         top = 0,
         bottom = 18,
         hideSummaryWhenClosed = true,
     }, state.ctx)
+    RegisterDashboardCard(state, "dashboardChangelogOpen", changelog, 420, build)
 end
 local SUPPORT_LINKS = {
     { key = "discord", texture = "Discord.png", title = "Discord", tooltip = "Copy Discord Link", url = "https://discord.gg/2Gf9b2Wprz" },
