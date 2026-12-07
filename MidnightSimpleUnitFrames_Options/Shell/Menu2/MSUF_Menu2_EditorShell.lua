@@ -1,7 +1,7 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
 
--- Shared Suite editor shell. Each client supplies its own registry, controls and preview.
+-- The core menu's editor shell; MSUF_Menu2_EditorShellHost.lua supplies its registry, controls and preview.
 local LIST_WIDTH, LIST_NARROW, LIST_MIN, GAP, MIN_PREVIEW = 240, 200, 160, 8, 420
 local INSPECTOR_WIDE, INSPECTOR_NARROW, INSPECTOR_MIN = 432, 400, 320
 -- Menu units the preview reaches before the list passes 200 and the inspector 360.

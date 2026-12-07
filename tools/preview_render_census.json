@@ -192,7 +192,7 @@
           1665
         ]
       ],
-      "source_sha256": "1d51bf7e766fbbaf44c82f3e4a4231415a5fcf3f047a69f36406dd696fcc4260",
+      "source_sha256": "d3e1e61c385c4b840bb2850fe36d1c8b1f05d8708ece081375371bd3e1e3296d",
       "adapter_exclusions": [
         {
           "name": "HideMeterText",
@@ -278,7 +278,7 @@
           "reason": "sample metadata / shared provider / editor chrome"
         }
       ],
-      "review_note": "2026-11-17: independently reviewed disabled layer-chip navigation to exact owning controls; no duplicate preview painter added. 2026-12-02: Mana text joins the handle list and follows its bar visibility. RenderAlternativeMana still paints the sample."
+      "review_note": "2026-11-17: independently reviewed disabled layer-chip navigation to exact owning controls; no duplicate preview painter added. 2026-12-02: Mana text joins the handle list and follows its bar visibility. RenderAlternativeMana still paints the sample. 2026-12-06 w2menu (B2/B3 review fixes): removed the unused MSUF_ClassPowerPreview_NudgeHandle/_Pan exports (no reader in 8.0, 7.0, Suite, MidnightCooldownManager or HOST_API_SPEC; never in GlobalKeep) and routed the arrow-key propagate through PreviewHelpers.SetKeyboardPropagate (no SetPropagateKeyboardInput in combat); render output unchanged; independently reviewed."
     },
     {
       "file": "Preview/MSUF_Menu2_GroupPreview_Render.lua",

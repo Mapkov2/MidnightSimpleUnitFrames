@@ -3,7 +3,6 @@
 --- The page-only mini preview that used to live here is gone; Edit Mode owns movement.
 local MSUF = select(2, ...)
 MSUF = MSUF or {}
-local ExportPublic = MSUF.ExportPublic
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Menu2/ClassPowerPreview")
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
@@ -72,16 +71,6 @@ local function PreviewClassToken(spec)
 end
 
 CPPreview.ClassForSpec = PreviewClassToken
--- Keep published commands fail-closed for callers holding the old preview API.
--- Moving resources belongs to the Edit Mode movers, including while this page is open.
-function Preview.NudgeHandle()
-    return false, "edit-mode-required"
-end
-function Preview.Pan()
-    return false, "preview-auto-fit"
-end
-ExportPublic("MSUF_ClassPowerPreview_NudgeHandle", Preview.NudgeHandle)
-ExportPublic("MSUF_ClassPowerPreview_Pan", Preview.Pan)
 --- A Cooldown Manager viewer by frame name: the effective (relocated) frame first, then the global.
 local function CooldownFrame(frameName)
     return GetEffectiveCooldownFrame(frameName) or _G[frameName]

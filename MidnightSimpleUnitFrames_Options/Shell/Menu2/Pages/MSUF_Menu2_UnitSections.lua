@@ -41,7 +41,6 @@ local ROW_OPTIONS = Schema.UnitOptions()
 -- Hover options the Basics and Visibility tips share (AddTooltip only reads them).
 local TIP_OPTS = { hook = true, owner = "ANCHOR_RIGHT" }
 local UNIT_ANCHOR_SECTION_HEIGHT = 306
-local UNIT_AURAS_MENU_UNITS = M.KeySetFromWords "player pet target focus boss arena"
 local HEALTH_COLOR_GLOBAL = "GLOBAL"
 local HEALTH_COLOR_LABELS = {
     class = "Class / Reaction",
@@ -197,27 +196,10 @@ end
 -- The editor owns every unit row, so a unit page's hidden build is empty. It stays a build so PageLifecycle registers the page's
 -- copy link (EditorPilot.RegisterCopyLink) after it.
 local function BuildUnitPage(ctx) ctx:SetContentHeight(42) end
--- The aura workspace's container tab and tool are the unit page's declared
--- views: a selector click shows that view's cached entry or builds it once.
-local UNIT_AURA_VIEW_STATE = { unitAuraTabSelection = true, unitAuraToolSelection = true }
-local function UnitAuraViewKey(unit)
-    if not UNIT_AURAS_MENU_UNITS[unit] then return nil end
-    return function()
-        local view = M.UnitAuraWorkspaceView
-        return view and view(unit) or nil
-    end
-end
 -- The Basics rows the editor specs rebuild without this page (Specs/MSUF_Menu2_Specs_Health.lua): the health color and
 -- fill direction rows, the three health change rows and the hover options of their tips.
 UP.BasicsParts = { ColorRows = BasicsColorRows, HealthChangeRows = HEALTH_CHANGE_ROWS,
     BlizzardFrameRow = BlizzardFrameRow, BlizzardFrameTip = BlizzardFrameTip }
 for key, info in pairs(UNIT_PAGES) do
-    local variantKey = UnitAuraViewKey(info.unit)
-    M.RegisterEditorSource(key, {
-        title = info.title,
-        build = BuildUnitPage,
-        version = 29,
-        variantKey = variantKey,
-        viewStateKeys = variantKey and UNIT_AURA_VIEW_STATE or nil,
-    })
+    M.RegisterEditorSource(key, { title = info.title, build = BuildUnitPage, version = 29 })
 end
