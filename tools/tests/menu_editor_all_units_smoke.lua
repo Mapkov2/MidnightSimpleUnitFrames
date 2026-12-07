@@ -26,8 +26,9 @@ mw:RunTimers()
 local ui = assert(M.cache.uf_editor.editorUI)
 -- R3 U3: the editor opens on Player > Health; All frames (with its sample) is one tab away.
 assert(M.activeKey == "uf_editor" and ui.scope == "player" and ui.inspectedKey == "Health", "first open is not Player > Health")
--- Owner 2026-12-06: every parts-list group starts closed when the editor opens and on a scope switch; a group the player
--- opens stays open while they stay on the scope, and a part picked another way opens just its own group.
+-- Owner 2026-12-06: every parts-list group starts closed when the editor opens and on a scope switch, but the one the player
+-- opened last in the scope by hand; a group the player opens stays open while they stay on the scope, and a part picked
+-- another way opens just its own group (menu_editor_fold_memory_smoke.lua covers the resize, the rebuild and the reload).
 ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
@@ -64,6 +65,7 @@ local function ClickGroup(name)
     for _, header in ipairs(ui.listHeaders) do
         if header:IsShown() and header.heading == name then
             World.FireScript(header, "OnClick")
+            M.Theme.StopAllMenuAnimations()
             return true
         end
     end
@@ -91,21 +93,29 @@ assert(#ui.matches > 0 and ui.matches[1].part.key ~= nil, "the search skipped th
 ui.search:SetText("")
 World.FireScript(ui.search, "OnTextChanged")
 assert(not OpenGroups():find("Bars", 1, true), "clearing the search reopened a closed group")
--- A scope switch and an editor open start closed again.
+-- A scope switch and an editor open keep the group opened last by hand and the one that shows the row of the part the
+-- inspector still shows; a group opened for a pick closes again once the inspector shows another part.
 ClickGroup("Bars")
+local both = OpenGroups()
+assert(both ~= "Bars", "the picked part's group is not open any more")
 assert(ui:SetScope("target") and ui.scope == "target")
 AssertAllClosed("target scope switch")
 assert(ui:SetScope("player"))
-AssertAllClosed("player scope switch")
-ClickGroup("Bars")
+assert(ui.inspectedKey == picked.key and OpenGroups() == both, "a scope switch back shows " .. OpenGroups() .. " of " .. both)
+assert(ui:SelectPart("Health") ~= false and OpenGroups() == both)
 World.FireScript(ui.body, "OnHide")
 World.FireScript(ui.body, "OnShow")
-AssertAllClosed("editor reopen")
+assert(OpenGroups() == "Bars", "an editor reopen did not keep just the group opened last: " .. OpenGroups())
+-- A group the player closes again is not remembered.
+ClickGroup("Bars")
+assert(ui:SetScope("target") and ui:SetScope("player"))
+AssertAllClosed("player after its last group was closed")
 assert(ui:SetScope("all frames") and ui.scope == "all frames" and ui.sharedSample)
 AssertAllClosed("all frames")
 ClickGroup("Bars")
 assert(ui:SetScope("player") and ui:SetScope("all frames"))
-AssertAllClosed("all frames again")
+assert(OpenGroups() == "Bars", "All frames did not keep just the group opened last: " .. OpenGroups())
+ClickGroup("Bars")
 -- Owner 2026-12-06: All frames has the same "Search this page" parts search as the unit scopes. The header with its All / On
 -- filter and the search box show above the list there, and the search narrows the shared parts and clears again.
 for _, scope in ipairs({ "player", "all frames" }) do
@@ -269,7 +279,7 @@ do
     Pick(geometry.key)
     assert(Pick(plain.key) == kept, "a unit part with no geometry row built its entries anew")
     assert(ui:SetScope("all frames"))
-    -- The folds are read from the saved state without resolving it again, and read again once the saved state holds another table.
+    -- The folds of the session live on the module: a part pick never resolves the saved menu state.
     ClickGroup("Bars")
     local ensure, ensured = M.EnsurePersistentMenuState, 0
     M.EnsurePersistentMenuState = function(...)
@@ -277,12 +287,8 @@ do
         return ensure(...)
     end
     Pick("Health")
-    assert(ensured == 0, "a part pick resolved the saved menu state")
-    local saved = M._persistentMenuState.editorClosedGroups
-    M.editorClosedGroups = {}
     Pick(global)
-    assert(ensured == 1 and M.editorClosedGroups == saved and OpenGroups():find("Bars", 1, true),
-        "the folds did not follow the saved state")
+    assert(ensured == 0 and OpenGroups():find("Bars", 1, true), "a part pick resolved the saved menu state")
     M.EnsurePersistentMenuState = ensure
     -- A part pick sends the inspector to the top, and one that is there already moves nothing.
     local scroll, moved, set = ui.inspectorPanel, 0, ui.inspectorPanel.SetVerticalScroll
@@ -803,18 +809,34 @@ local function CheckCastbarTextures(mode)
         end
     end
     if mode == "all" then
+        -- The part's palette sets every castbar color, so the list has none and no empty Colors section (EditorRows.InPalette). The
+        -- castbar has more than 20 available rows, those colors counted, so the 20 it lists still fold.
+        local folds = false
+        for _, entry in ipairs(ui.entries) do
+            assert(not (entry.setting and entry.setting.color) and entry.heading ~= "Colors", "a castbar color is listed beside its palette")
+            folds = folds or entry.disclosure
+        end
+        assert(folds, "the castbar does not fold while its palette sets its colors")
+        assert(#ui.inPalette > 0 and ui.headerPalette:IsVisible())
+        -- A color no palette sets now keeps its row: with none offered, the rows lie under their section as before.
+        local inPalette = M.EditorRows.InPalette
+        M.EditorRows.InPalette = function() return {} end
+        ui:RefreshSelection()
         local firstColor
         for _, entry in ipairs(ui.entries) do
             if entry.setting and entry.setting.color then firstColor = entry.setting break end
         end
         ui.revealSetting = assert(firstColor).key
         M.EditorShellPanels.Inspector.PaintRows(ui)
-        local header = assert(ui.currentRows.disclosures.Colors)
+        -- With the colors' rows listed it folds as well; the reveal opened the Colors section.
+        local header = assert(ui.currentRows.disclosures and ui.currentRows.disclosures.Colors, "no Colors section over the castbar colors")
         local holder = assert(ui.currentRows.widgets[firstColor.key])
         local _,_,_,_,hy = header:GetPoint()
         local _,_,_,_,ry = holder:GetPoint()
-        assert(hy - header:GetHeight() - ry >= 4, "Colors disclosure overlaps the first color")
+        assert(hy - header:GetHeight() - ry >= 4, "the Colors heading overlaps the first color")
         assert(ui.unitEditorWidgets[firstColor.key]._msuf2Title:GetJustifyH() == "LEFT")
+        M.EditorRows.InPalette = inPalette
+        ui:RefreshSelection()
     end
 end
 CheckCastbarTextures("basics")

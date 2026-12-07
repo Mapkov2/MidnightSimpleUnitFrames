@@ -56,6 +56,7 @@ local function ReferenceColors(references, opts)
     if type(refs) == "table" then refs = function() return references end end
     return M.EditorSpecs.ContextOptions(refs, NoContext, opts)
 end
+local function KickFill() return tostring(ReadG("kickReadyStyle", "border") or "border"):lower() == "fill" end
 local CASTBAR_COLOR_OPTIONS = {
     castbar_behavior = function()
         return ReferenceColors({ "cast.interrupt_feedback" }, {
@@ -100,9 +101,7 @@ local CASTBAR_COLOR_OPTIONS = {
     end,
     castbar_interrupt_ready = function()
         return ReferenceColors(function()
-            if tostring(ReadG("kickReadyStyle", "border") or "border"):lower() == "fill" then
-                return { "cast.interruptible", "cast.interrupt_unavailable" }
-            end
+            if KickFill() then return { "cast.interruptible", "cast.interrupt_unavailable" } end
             return { "cast.kick_ready", "cast.kick_not_ready" }
         end, {
             title = "Interrupt Ready Colors",
@@ -120,6 +119,19 @@ local editorColorSections = {
     ["Interrupt and latency"] = { { "castbar_behavior", "Interrupt Feedback Color" }, { "castbar_interrupt_ready", "Interrupt Ready Colors" },
         { "castbar_focus_kick", "Focus Kick Text & Colors" } },
 }
+-- The color rows of the part that its palette sets as well, so the list leaves them out (EditorRows.InPalette). The interrupt
+-- colors follow the indicator style and the focus kick texts, as the palette's own list does.
+local function PaletteRows(ui, part)
+    local fill = KickFill()
+    local kick = not fill or M.SupportsFrameScope("focus")
+    local rows = {}
+    for _, s in ipairs(ui.partByKey[part].settings) do
+        local key = s.color and s.savedKey
+        if key and (part == "Castbar" or key:find("InterruptFeedback", 1, true) or fill and key:find("InterruptUnavailable", 1, true)
+            or kick and key:find("general.kick", 1, true)) then rows[#rows + 1] = s end
+    end
+    return rows
+end
 function GP.EditorCastbarActionPart(control, timerId)
     if control == "menu2.opt.castbar.global.timers.preview" or control == "menu2.opt.castbar.global.timers.selected" then
         if timerId then return MSUF.TimerBars.IsAvailable(timerId) and ("timer:" .. timerId) or nil end
@@ -149,7 +161,7 @@ function GP.EditorCastbarActions(ui, part, timer)
     local sections = editorColorSections[part]
     if sections then
         local Options = GP.CastbarColorOptions
-        actions[#actions + 1] = { label = "Castbar Colors", palette = true, header = true, click = function(button)
+        actions[#actions + 1] = { label = "Castbar Colors", palette = true, header = true, colors = PaletteRows(ui, part), click = function(button)
             if not Active() then return end
             local sources = {}
             for _, item in ipairs(sections) do sources[#sources + 1] = Options(item[1]) end

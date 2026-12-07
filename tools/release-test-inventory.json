@@ -3520,6 +3520,51 @@
       ]
     },
     {
+      "test": "tools/tests/menu_editor_fold_memory_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_fold_motion_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_palette_colors_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_editor_frame_off_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -4122,6 +4167,7 @@
     "tools/tests/search_static_rows.lua": "Shared source inventory decoder for context-dictionary and legacy inline rows; exercised by profile sync, page structure and the context roundtrip smoke.",
     "tools/tests/menu_editor_parity_adapter.lua": "Helper driven by the local P0 parity runner, not executable on its own.",
     "tools/tests/menu_editor_scope_palette_cases.lua": "Exercises native header palettes, advanced color swatches, and per-group writes inside menu_editor_group_scopes_smoke.lua on every client.",
+    "tools/tests/menu_editor_reason_known_gaps.lua": "Per-client list of greyed editor rows that give no reason yet, read by menu_editor_reason_contract_smoke.lua; data only, no standalone release entry point.",
     "tools/tests/menu_editor_unit_rows.lua": "Shared helper for the re-aimed unit tests: opens the unit editor, finds a part's row, reveals it and returns its widget; no standalone release entry point.",
     "tools/tests/menu_editor_visible_parity_adapter.lua": "Visible editor adapter driven by the two-checkout write parity runner."
   }

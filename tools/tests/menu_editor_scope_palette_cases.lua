@@ -1,5 +1,5 @@
--- The nameplate-style header picker and exact Advanced rows must address the
--- same native writers, including the active group and corner slot.
+-- The nameplate-style header picker must address the native writers, including the
+-- active group and corner slot; a color it sets is not listed again as a row.
 return function(world, w)
     local M, db = w.M, w.env.MSUF_DB
     local function Open(ui, scope, key)
@@ -87,32 +87,37 @@ return function(world, w)
     aggro.setRGB(.62, .51, .42)
     custom.setRGB(.28, .18, .52)
     assert(party.ciAggroColorR == .62 and party.ciCustomTL.r == .28 and raid.ciAggroColorR == priorRaid)
+    -- A color the header picker sets has no row of its own (owner 2026-12-06, EditorRows.InPalette): a reveal ends on the header's
+    -- button. One that waits for a switch keeps its row under Colors.
     local checkedCustom
     for _, row in ipairs(group.partByKey["Corner indicators"].settings) do
         if row.color then
-            assert(group:Reveal("party", "Corner indicators", row))
-            local widget = assert(group.unitEditorWidgets[row.key])
-            assert(group.inspectorMode == "all" and group.currentRows.openDetails.Colors and group.currentRows.disclosures.Colors:IsVisible())
-            assert(widget:IsVisible() and widget._msuf2CommandAction.kind == "color")
-            if row.control == "menu2.gf_indicators.group.corner.editor.color" then
-                assert(widget._msuf2Title:GetText() == M.Tr("Custom spell color"), "Advanced needs an exact color caption")
-                checkedCustom = true
-                local saved = party.ciCustomTL
-                CancelEdit(widget, nil)
-                CancelEdit(widget, { spells = "12345", r = .21, b = 0 })
-                local picker = OpenPicker(widget)
-                local other = party.ciCustomTR
-                M.SetMenuStateValue("gfCornerSlotSelection", "TR")
-                picker:Apply(.12, .34, .56)
-                picker:Finish(true)
-                assert(party.ciCustomTR == other, "stale Advanced picker wrote another corner")
-                M.SetMenuStateValue("gfCornerSlotSelection", "TL")
-                party.ciCustomTL = saved
+            assert(group:Reveal("party", "Corner indicators", row) and group.inspectorMode == "all")
+            local widget = group.unitEditorWidgets[row.key]
+            if group.inPalette[row] then
+                assert(not (widget and widget:IsVisible()), "the header picker sets a color that is listed too")
+                if row.control == "menu2.gf_indicators.group.corner.editor.color" then
+                    checkedCustom = true
+                    local saved = party.ciCustomTL
+                    CancelEdit(Header(group), { spells = "12345", r = .21, b = 0 })
+                    local picker = OpenPicker(Header(group))
+                    picker:SetOwner(ByLabel(picker.owners, "Custom spell color"))
+                    local other = party.ciCustomTR
+                    M.SetMenuStateValue("gfCornerSlotSelection", "TR")
+                    picker:Apply(.12, .34, .56)
+                    picker:Finish(true)
+                    assert(party.ciCustomTR == other, "a stale picker wrote another corner")
+                    M.SetMenuStateValue("gfCornerSlotSelection", "TL")
+                    party.ciCustomTL = saved
+                end
+            else
+                assert(group.currentRows.openDetails.Colors and group.currentRows.disclosures.Colors:IsVisible())
+                assert(widget and widget:IsVisible() and widget._msuf2CommandAction.kind == "color")
             end
             assert(Header(group) and group.layerButton == layer and layer:IsVisible())
         end
     end
-    assert(checkedCustom, "the native Advanced custom corner color was missing")
+    assert(checkedCustom, "the header picker lost the custom corner color")
     local ancestor = group.inspector
     while ancestor do
         local stray = ancestor._msuf2ContextColorShortcut
@@ -156,13 +161,15 @@ return function(world, w)
     local part = unit.partByKey["Defensive Buffs"]
     for _, row in ipairs(part.settings) do
         if row.color then
-            assert(unit:Reveal("player", part.key, row))
-            -- R3 U6: a part of 20 rows or fewer lists every group open; a folded Colors group still has to open for the reveal.
-            local disclosure = unit.currentRows.disclosures and unit.currentRows.disclosures.Colors
-            assert(unit.inspectorMode == "all" and (not disclosure or unit.currentRows.openDetails.Colors and disclosure:IsVisible()))
-            assert(unit.unitEditorWidgets[row.key]:IsVisible() and Header(unit))
+            assert(unit:Reveal("player", part.key, row) and unit.inspectorMode == "all" and Header(unit))
+            if not unit.inPalette[row] then
+                -- R3 U6: a part of 20 rows or fewer lists every group open; a folded Colors group still has to open for the reveal.
+                local disclosure = unit.currentRows.disclosures and unit.currentRows.disclosures.Colors
+                assert(not disclosure or unit.currentRows.openDetails.Colors and disclosure:IsVisible())
+                assert(unit.unitEditorWidgets[row.key]:IsVisible())
+            end
             return
         end
     end
-    error("Defensive Buffs lost its Advanced color row")
+    error("Defensive Buffs lost its color")
 end

@@ -96,23 +96,25 @@ if noSetter then
 end
 assert(listed >= 6, "only " .. listed .. " border test rows")
 
--- The four rows must not fold the part: a part of 20 rows or fewer opens every group (the test rows do not count toward that limit).
+-- The full list folds into sections (owner 2026-12-06): the dispel and purge tests stay in the section of their mode rows,
+-- each listed directly under its mode.
 do
     local ui = Rows.Open(mw, "player")
     local part = Find(ui, Control(KINDS[1].mode))
-    local rows = 0
-    for _, s in ipairs(part.settings) do if not s.ephemeral and ui.mod.adapter.IsAvailable(s, ui.scope) then rows = rows + 1 end end
-    assert(rows <= 20, "the player's border part outgrew the fold limit: " .. rows)
     assert(ui:SelectPart(part.key, true, nil, "all"))
     ui:RefreshSelection() mw:RunTimers()
-    local headings = 0
-    for _, entry in ipairs(ui.entries) do
-        if entry.heading then
-            headings = headings + 1
-            assert(entry.expanded, "the " .. entry.heading .. " group of the player's border part opens folded")
+    World.OpenSections(ui)
+    local under = 0
+    for index, entry in ipairs(ui.entries) do
+        for _, id in ipairs({ "dispel", "purge" }) do
+            if entry.setting and entry.setting.control == Control("highlight.preview." .. id) then
+                local above = ui.entries[index - 1].setting
+                assert(above and above.control == Control(BY_ID[id].mode), "the " .. id .. " test row is not listed under its mode row")
+                under = under + 1
+            end
         end
     end
-    assert(headings > 0, "the player's border part shows no group")
+    assert(under > 0, "the player's border part lists no dispel or purge test row")
 end
 
 -- One row at work in one scope; `other` is the scope that takes the editor away from it. Returns whether the scope can run the test.

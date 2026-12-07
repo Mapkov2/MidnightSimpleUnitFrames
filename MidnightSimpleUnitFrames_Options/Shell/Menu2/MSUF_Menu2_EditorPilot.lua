@@ -348,6 +348,8 @@ function Pilot.RevealResult(page, exact)
     local open = groups[scope] and M.GroupEditor.Open or Pilot.Open
     local ui = open(tab)
     if not ui or ui.scope ~= tab or not ui:Reveal(tab, owner.key, found) then return false end
+    -- A color of the part's palette: the reveal flashed the palette's button (ui:Reveal).
+    if ui.inPalette and ui.inPalette[found] then return ui.headerPalette ~= nil and ui.headerPalette:IsVisible() end
     if ui.mod.adapter.PreviewField and ui.mod.adapter.PreviewField(ui, owner, found) then return true end
     if control:find(".status.indicator.", 1, true) and ui.inspectedSetting == found then return true end
     if not ui.unitEditorWidgets and ui.body:GetWidth() < 200 then return false, "layout" end

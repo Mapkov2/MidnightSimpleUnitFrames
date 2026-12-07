@@ -70,9 +70,14 @@ local function ListRow(ui, part)
         if row and row:IsShown() and row.hit and row.hit.part == part and not row.hit.setting and row.presence then return row end
     end
 end
+-- The full list of a long part starts with its sections closed: the sweep reads every row, so it opens them all.
 local function Show(ui, part)
     assert(ui:SelectPart(part.key, true, nil, "all"))
     ui:RefreshSelection()
+    World.OpenSections(ui)
+    for _, entry in ipairs(ui.entries) do
+        assert(not entry.disclosure or entry.expanded, ("the sweep reads %s with its section %s closed"):format(part.key, tostring(entry.heading)))
+    end
     mw:RunTimers()
 end
 -- A deterministic text of the whole saved profile: a write anywhere shows up.

@@ -257,6 +257,7 @@ local function CheckFold(editor, key)
     for _, h in ipairs(editor.listHeaders) do if h.heading == category and h:IsVisible() then header = h break end end
     assert(header and header:GetScript("OnClick"), category)
     header:Click()
+    M.Theme.StopAllMenuAnimations()
     for _, item in ipairs(editor.listEntries) do assert(item.part ~= part, "group did not fold") end
     assert(M.EditorShellPanels.List.ShowPart(editor, part), "preview/search did not open the group")
 end

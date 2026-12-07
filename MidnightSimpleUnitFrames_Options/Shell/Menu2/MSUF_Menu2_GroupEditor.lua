@@ -277,7 +277,6 @@ local function IsGroupOwner(scope)
 end
 function adapter.DefaultPart(scope) return Sections.Titles[scope] and lastOwner or "Whole group" end
 function adapter.GroupOrder(scope) return Sections.Titles[scope] and {} or Sections.Order end
-function adapter.DefaultFolded() return true end
 function adapter.PartGroup(part) return part.category or part.key end
 -- One glossary with the unit editor: Health bar, Power bar, Dispel highlight, Dispel icon.
 local partNames = { Health = "Health bar", Power = "Power bar", ["Dispel Overlay"] = "Dispel highlight",
@@ -350,14 +349,18 @@ local paletteParts = { "Whole group", "Health", "Frame Outline" }
 local moveActions, textColorActions = {}, {}
 function adapter.Actions(part, scope, ui)
     if part.key == "Whole group" then
-        local colors = {}
+        -- The palette also sets the health and outline colors, rows of their own parts: this part's list leaves out its own rows only.
+        local colors, own = {}, {}
         for _, name in ipairs(paletteParts) do
             for _, row in ipairs(ui.partByKey[name] and ui.partByKey[name].settings or {}) do
                 if row.color and (name == "Whole group" or row.control == "menu2.opt.colors.advanced.group.frame.health.color"
-                    or name == "Frame Outline") then colors[#colors + 1] = row end
+                    or name == "Frame Outline") then
+                    colors[#colors + 1] = row
+                    if name == part.key then own[#own + 1] = row end
+                end
             end
         end
-        local actions = { M.EditorRows.PartPalette(ui, part, colors) }
+        local actions = { M.EditorRows.PartPalette(ui, part, colors, own) }
         local move = moveActions[scope]
         if not move then
             move = { label = "Move on screen", click = function() M.SetMSUFEditModeActive(true, "gf_" .. scope) end }

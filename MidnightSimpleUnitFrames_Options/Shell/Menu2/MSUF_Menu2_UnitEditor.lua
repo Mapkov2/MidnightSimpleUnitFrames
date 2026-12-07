@@ -293,8 +293,6 @@ local groups = { ["Whole frame"] = "Whole frame", Health = "Bars", ["Frame shape
     ["Castbar icon"] = "Castbar", ["Castbar text"] = "Castbar", ["Cast target text"] = "Castbar", ["Castbar time"] = "Castbar" }
 local sharedGroups = { "Bars", "Castbars", "Auras", "Texts", "Portrait and icons", "Status" }
 for _, key in ipairs({ "Class resource", "Player power bar", "Extra health bar", "Alt mana bar", "Resource marks" }) do groups[key] = "Class resources" end
--- Every group starts closed (owner 2026-12-06): the player opens what they need, and a picked part opens its own group.
-function adapter.DefaultFolded() return true end
 function adapter.GroupOrder(scope)
     return scope == "all frames" and sharedGroups or M.UnitEditorSections.Order
 end
@@ -491,7 +489,12 @@ local function ScopedActions(ui, part, scope)
     local options, actions = M.EditorSpecs.Palette(part)({ unit = scope, ui = ui }), {}
     if not options then return end
     if part.key == "Castbar" then
-        actions[1] = { label = "Castbar Colors", palette = true, header = true, click = function(button)
+        -- An override color is in this palette once its switch is on; its row then leaves the list (EditorRows.InPalette).
+        local own = {}
+        for _, row in ipairs(part.settings) do
+            if row.color and row.control:find(".override.custom.color", 1, true) and adapter.IsAvailable(row, scope) then own[#own + 1] = row end
+        end
+        actions[1] = { label = "Castbar Colors", palette = true, header = true, colors = own, click = function(button)
             if M.activeKey ~= "uf_editor" or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
             local sources = {}
             for _, key in ipairs(tools) do

@@ -38,6 +38,7 @@ local function Token(s) return (Name(s):gsub("Dir%u%l+$", "Dir")) end
 -- The entries of a part as { token, block } in list order; a heading is "== name"; neighbouring pad tokens fold into one.
 local function Tokens(part, mode)
     assert(ui:SelectPart(part, true, nil, mode), "cannot select " .. part)
+    World.OpenSections(ui)
     local list, last = {}, nil
     for _, entry in ipairs(ui.entries) do
         local token = entry.setting and Token(entry.setting) or "== " .. entry.heading
@@ -56,15 +57,19 @@ local function Expect(list, expected, label)
     assert(got == expected, label .. "\n  got      " .. got .. "\n  expected " .. expected)
 end
 
--- Every part of every scope: a governed row has a head or a governed row directly above it, parts without blocks carry no
--- flag, and a part whose rows are all blocked (Health, Absorb) has no folding heading, none in Basics, and lists each row once.
+-- Every part of every scope: a governed row has a head or a governed row above it (only the heading of its section may sit
+-- between: the detached power bar), parts without blocks carry no flag, and a part whose rows are all blocked (Health, Absorb)
+-- has no heading in Basics and lists each row once. The sections of a full list fold once the part has more than 20 available
+-- rows (owner 2026-12-07: only long lists are split; menu_editor_fold_motion_smoke.lua pins the count); a shorter one shows them
+-- all under plain headings.
 local blockParts = { Health = true, Power = true, ["Absorb and heal prediction"] = true, ["Texture layer"] = true,
     ["Texture 2"] = true, ["Texture 3"] = true, ["Name and texts"] = true, Opacity = true }
 local function CheckStructure(scope)
     for _, part in ipairs(ui.parts) do
         for _, mode in ipairs(part.utility and {} or { "basics", "all" }) do -- a utility part (Aura lists) has no entries
             assert(ui:SelectPart(part.key, true, nil, mode))
-            local where, seen, count, headed = scope .. "/" .. part.key .. " " .. mode, {}, 0, false
+            World.OpenSections(ui)
+            local where, seen, count, headed, folding = scope .. "/" .. part.key .. " " .. mode, {}, 0, false, {}
             -- Health lists every row in a block on the player; a scope with extra rows (the gradient colors) folds them as before.
             local whole = part.key == "Health" and scope == "player" or part.key == "Absorb and heal prediction"
             for _, entry in ipairs(ui.entries) do
@@ -78,9 +83,14 @@ local function CheckStructure(scope)
                     assert(entry.block ~= "row" or headed, where .. ": a governed row has no head above it")
                     headed = entry.block ~= nil
                 else
-                    headed = false
-                    assert(not whole or mode == "all" and not entry.disclosure, where .. ": block heading folds or sits in Basics")
+                    assert(not whole or mode == "all", where .. ": a block section sits in Basics")
+                    folding[#folding + 1] = entry.disclosure or false
                 end
+            end
+            local long = M.UnitEditorSections.LongList(ui, part)
+            for _, folds in ipairs(folding) do
+                assert(folds == (mode == "all" and long), ("%s: %d rows, and a section %s"):format(where, count,
+                    folds and "folds" or "does not fold"))
             end
             if mode == "all" and whole and ui.allButton:IsShown() then
                 local total = tonumber(ui.allButton._msuf2Label:GetText():match("%((%d+)%)$"))
@@ -118,21 +128,32 @@ local function AfterHead(list, head)
 end
 local function Same(got, expected, label) assert(got == expected, label .. ": " .. got .. " ~= " .. expected) end
 
--- Player > Health bar, as the Fable review draws it (section 4).
+-- Player > Health bar, as the look review draws it (section 4).
 Expect(Tokens("Health", "basics"),
     "hlOverride healthColorMode verticalFillBars healthLossStyle enableGradient:head gradientStrength:row gradientDir:row", "Health Basics")
 Expect(Tokens("Health", "all"),
     "hlOverride == Color and fill healthColorMode verticalFillBars slantedBarDirection == Health change healthLossStyle"
-    .. " healthGainStyle healthEdgeStyle enableGradient:head gradientStrength:row gradientDir:row healthGlossEnabled:head"
-    .. " healthGlossStrength:row tempMaxHealthEnabled:head tempMaxHealthTexture:row tempMaxHealthOpacity:row"
-    .. " tempMaxHealthBackgroundOpacity:row tempMaxHealthColor:row", "Health All settings")
--- Power: its gradient, gloss and detach switch lead their rows; Basics keeps its rows, with the detach switch as the head that
--- closes the list (the detached rows wait in All settings).
+    .. " healthGainStyle healthEdgeStyle == Gradient and gloss enableGradient:head gradientStrength:row gradientDir:row"
+    .. " healthGlossEnabled:head healthGlossStrength:row == Maximum-health loss tempMaxHealthEnabled:head tempMaxHealthTexture:row"
+    .. " tempMaxHealthOpacity:row tempMaxHealthBackgroundOpacity:row tempMaxHealthColor:row", "Health All settings")
+-- Power: its gradient and gloss switch lead their rows; the detach switch stays in sight above the three sections of its rows.
+-- Basics keeps its rows, with the detach switch as the head that closes the list (the detached rows wait in All settings).
 local power = Tokens("Power", "all")
 Same(AfterHead(power, "enablePowerGradient"), "powerGradientStrength powerGradientDir", "power gradient block")
 Same(AfterHead(power, "powerGlossEnabled"), "powerGlossStrength", "power gloss block")
--- The shape has two rows (one saved key), so the block opens with it twice.
-assert(AfterHead(power, "powerBarDetached"):find("^detachedPowerBarShape detachedPowerBarShape detachedPowerBarSyncClassPower "), "detach block rows")
+-- The shape has two rows (one saved key), so its section opens with it twice.
+local detached = Flat(power)
+assert(detached:find("powerBarDetached:head == Detached bar size detachedPowerBarShape:row detachedPowerBarShape:row"
+    .. " detachedPowerBarSyncClassPower:row ", 1, true), "detach switch and its first section: " .. detached)
+assert(detached:find(" == Detached bar visibility %S+:row ") and detached:find(" == Detached bar text %S+:row "),
+    "the detached sections: " .. detached)
+-- A full list starts with its sections closed: the rows of a closed section are not listed, and so not built.
+assert(ui:SelectPart("Power", true, nil, "all"))
+ui.currentRows.openDetails["Detached bar text"] = false
+ui:RefreshSelection()
+for _, entry in ipairs(ui.entries) do
+    assert(not (entry.setting and Name(entry.setting) == "detachedPowerBarTextOnBar"), "a closed section lists its rows")
+end
 Expect(Tokens("Power", "basics"), "hlOverride powerBarHeight playerPowerSource embedPowerBarIntoHealth powerBarDetached:head", "Power Basics")
 Same(AfterHead(Tokens("Name and texts", "all"), "nameTextMouseover"), "nameTextMouseoverFadeIn nameTextMouseoverFadeOut", "name fade block")
 -- Absorb and heal prediction: three switches, each with its own rows.

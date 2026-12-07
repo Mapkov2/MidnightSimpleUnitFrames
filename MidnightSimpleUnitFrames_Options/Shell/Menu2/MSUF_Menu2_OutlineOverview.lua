@@ -461,3 +461,45 @@ function M.AttachEditorOutlineGear(control, kind)
     end
     return M.ConsiderOutlineOverview(control, info, control, -(control:GetWidth() + 6))
 end
+
+-- An outline color that left the editor's list for the part's palette (EditorRows.InPalette: rows, each with its spec access) keeps
+-- its gear beside the palette's button, as a page's color shortcut does. The first such color decides. An access is asked once
+-- for its first written key (a painter's declaration names its setting only) and keeps it while the rule gives it a gear.
+-- Rows a part keeps with its entries name that color once (rows.outline: its access, false for none), and the button is bound
+-- again only when it carries another color's gear.
+local paletteOutline = setmetatable({}, { __mode = "k" })
+function M.PaletteOutlineGear(button, rows)
+    local outline = rows and rows.outline
+    if rows and (outline == nil or outline and button._msuf2PaletteOutline ~= outline) then
+        outline = false
+        for _, row in ipairs(rows) do
+            local access = rows[row]
+            local key = paletteOutline[access]
+            if key == nil then
+                local schema = access.declaration
+                local writes = schema.writes or schema.setting and M.ControlSchema.Writes(schema.setting)
+                key = writes and writes.keys[1] or false
+            end
+            local provider = key and EDITOR_PROVIDER[key:match("([%w_]+)$")]
+            local shown = key and M.ConsiderOutlineColorShortcut(button, key, row.label, function()
+                return { label = row.label, get = access.get, set = access.set, isEnabled = access.enabled }
+            end, provider and EditorFocus(provider)) ~= nil
+            paletteOutline[access] = shown and key
+            if shown then
+                outline, button._msuf2PaletteOutline = access, access
+                break
+            end
+        end
+        rows.outline = outline
+    end
+    local gear = button._msuf2OutlineGear
+    if not gear then return end
+    local shown = outline and true or false
+    gear:SetShown(shown)
+    if shown and not gear._msuf2BesidePalette then
+        -- The shortcut's own offset fits a page's narrower button.
+        gear._msuf2BesidePalette = true
+        gear:ClearAllPoints()
+        gear:SetPoint("RIGHT", button, "LEFT", -4, 0)
+    end
+end

@@ -105,25 +105,57 @@ local factories = {
 -- The spec row builder (MSUF_Menu2_EditorSpecRows.lua) creates its widgets from a trait table.
 Rows.factories = factories
 -- A color row gives the palette its read, write and gate straight from its spec. The picker can outlive a page, slot
--- or profile change, so its setters check their original scope and context (the corner slot) again.
-local function PaletteTarget(ui, part, setting)
+-- or profile change, so its setters check their original scope and context (the corner slot) again. A row's access stays for
+-- the session once the specs gave it (Specs.rowAccess), so every refresh asks only its gate again.
+local colorAccess = setmetatable({}, { __mode = "k" })
+-- Nearly all colors of a palette wait for the same frame: its switch is read once for a run of them (Rows.InPalette starts the
+-- run; an open picker's isEnabled is a run of one), not once per color, and each color then asks only its own rule.
+local frameAsked, frameOn
+local function PaletteAccess(ui, setting)
+    local Specs = M.EditorSpecs
+    local scope, known = Specs.ScopeOf(ui, setting), colorAccess[setting]
+    local access = known and known[scope]
+    if not access then
+        access = Specs.RowAccess(setting, scope)
+        if not access or access.kind ~= "color" then return end
+        if not known then known = {} colorAccess[setting] = known end
+        known[scope] = access
+    end
+    if setting.ownerFlag and not M.UnitEditorOverrides.CanEdit(ui.scope, setting) then return end
+    local decl, unit = access.decl, access.unit
+    if not decl.alwaysOn then
+        if frameAsked ~= unit then frameAsked, frameOn = unit, Specs.FrameOn(unit) end
+        if not frameOn then return end
+    end
+    return Specs.Gate(decl, unit, nil, true) and access or nil
+end
+-- The colors a palette sets now, combat aside: the first editable row of each saved key, in order and by row (its spec access).
+-- The inspector lists none of them as a row (ui.inPalette), so no color shows twice; one that waits for a switch keeps its row.
+function Rows.InPalette(ui, colors)
+    local rows, seen = {}, {}
+    frameAsked = nil
+    for _, row in ipairs(colors) do
+        local access = not seen[row.savedKey] and PaletteAccess(ui, row)
+        if access then rows[#rows + 1], rows[row], seen[row.savedKey] = row, access, true end
+    end
+    return rows
+end
+local function PaletteTarget(ui, part, setting, access)
     local scope, db, page, Specs = ui.scope, MSUF_DB, M.activeKey, M.EditorSpecs
-    local access = Specs.RowAccess(setting, Specs.ScopeOf(ui, setting))
-    if not access or access.kind ~= "color" then return end
     local contextKey = access.decl.contextKey
     local context = contextKey and contextKey()
     -- A Cancel puts the captured state back; it names its own corner and was written while the row was on, so the slot and the
     -- row's gate no longer apply: the same profile and scope, out of combat.
     local function Restorable() return MSUF_DB == db and ui.scope == scope and not M.IsConfigCombatLocked() end
     local function Enabled()
+        frameAsked = nil
         if not Restorable() or M.activeKey ~= page or ui.inspectedKey ~= part.key or contextKey and contextKey() ~= context then return false end
-        if setting.ownerFlag and not M.UnitEditorOverrides.CanEdit(scope, setting) then return false end
-        return access.enabled()
+        return PaletteAccess(ui, setting) ~= nil
     end
-    if not Enabled() then return end
     local _, _, _, alpha = access.get()
-    local target = { label = access.decl.colorLabel or setting.label, getRGB = access.get,
-        hasOpacity = type(alpha) == "number", isEnabled = Enabled }
+    -- The undo step keeps the name the color's row gave it.
+    local target = { label = access.decl.colorLabel or setting.label, getRGB = access.get, hasOpacity = type(alpha) == "number",
+        isEnabled = Enabled, historyLabel = setting.localizedLabel and setting.label or M.Tr(setting.label) }
     function target.getOpacity() return select(4, access.get()) end
     function target.setRGB(r, g, b, a)
         if not Enabled() then return end
@@ -144,7 +176,9 @@ local function PaletteTarget(ui, part, setting)
     end
     return target
 end
-function Rows.PartPalette(ui, part, settings)
+-- own: the part's own rows among the settings of a palette that also sets colors of other parts. The inspector asks only for
+-- those (the action's `colors`); the other parts' colors are asked when the palette opens.
+function Rows.PartPalette(ui, part, settings, own)
     local adapter = ui.mod.adapter
     local colors = {}
     for _, setting in ipairs(settings or part.settings or {}) do
@@ -154,18 +188,10 @@ function Rows.PartPalette(ui, part, settings)
     end
     if #colors == 0 then return end
     local scope = ui.scope
-    return { label = "Colors", header = true, palette = true, click = function(button)
+    return { label = "Colors", header = true, palette = true, colors = own or colors, click = function(button)
         if ui.scope ~= scope or ui.inspectedKey ~= part.key or M.IsConfigCombatLocked() then return end
-        local targets, seen = {}, {}
-        for _, row in ipairs(colors) do
-            if not seen[row.savedKey] then
-                local target = PaletteTarget(ui, part, row)
-                if target then
-                    seen[row.savedKey] = true
-                    targets[#targets + 1] = target
-                end
-            end
-        end
+        local targets, offered = {}, Rows.InPalette(ui, colors)
+        for _, row in ipairs(offered) do targets[#targets + 1] = PaletteTarget(ui, part, row, offered[row]) end
         if #targets == 0 then return ui:Reveal(scope, part.key, colors[1]) end
         return W.OpenContextColors(button, { title = part.label or part.key, maxTargets = #targets,
             historySource = "editor:colors:" .. scope .. ":" .. part.key }, targets)

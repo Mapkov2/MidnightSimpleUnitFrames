@@ -82,8 +82,9 @@ local GROUP_PINS = {
 }
 -- 7.0's IsWidthKey takes no "padding": the Group Border padding keeps no gear.
 local NO_GEAR = "party|Group Border|gf_party.groupBorderPadding"
--- Rows that carry a gear, per client; a change here is a change of what the rule finds.
-local COUNTS = { Mainline = 76, Vanilla = 51, TBC = 65, Mists = 69, Forever = 64 }
+-- Rows that carry a gear, per client; a change here is a change of what the rule finds. Counted with every section of the full
+-- list open (the counts before, 76 51 65 69 64, left out the rows of sections that opened closed).
+local COUNTS = { Mainline = 90, Vanilla = 59, TBC = 76, Mists = 83, Forever = 77 }
 
 local popup
 local function Popup(gear)
@@ -127,12 +128,26 @@ local function CheckScope(ui, scope, group)
         for _, mode in ipairs({ "basics", "all" }) do
             assert(ui:SelectPart(part.key, true, nil, mode), "part " .. part.key)
             mw:RunTimers()
+            World.OpenSections(ui)
             for _, setting in ipairs(part.settings or {}) do
                 local widget = ui.unitEditorWidgets[setting.key]
+                -- A color the part's palette sets has no row (EditorRows.InPalette): its gear sits beside the palette's button.
+                local access = ui.inPalette and ui.inPalette[setting]
+                -- One gear serves the palette: it is the gear of the color it opens on.
+                if access then
+                    -- A painter's declaration names its setting; its row's schema lists the keys that setting writes.
+                    local beside, declared = ui.headerPalette._msuf2OutlineGear, access.declaration
+                    local writes = declared.writes or declared.setting and M.ControlSchema.Writes(declared.setting)
+                    local key = writes and writes.keys[1]
+                    local own = key and beside and beside:IsShown()
+                        and beside._msuf2OutlineFocus() == Focus(group, scope, key:match("([%w_]+)$"), key)
+                    widget = writes and { _msuf2OutlineGear = own and beside or nil,
+                        _msuf2ControlSchema = { writes = writes, id = declared.id, kind = "color", labelKey = declared.labelKey } }
+                end
                 local schema = widget and widget._msuf2ControlSchema
                 if schema then
                     local command = widget._msuf2CommandAction
-                    -- A color shortcut (painter row) is a color schema with no command.
+                    -- A color shortcut (painter row, a palette's color) is a color schema with no command.
                     local kind = command and command.kind or (schema.kind == "color" and "painter") or nil
                     if kind ~= "slider" and kind ~= "color" and kind ~= "painter" then kind = nil end
                     local key = schema.writes.keys[1]

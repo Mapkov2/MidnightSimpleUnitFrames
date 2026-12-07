@@ -104,9 +104,12 @@ function Sections.HandlePart(scope, part, section, key)
     return part
 end
 
-local auraTitles = { layout = "Layout", setup = "Setup", appearance = "Appearance", style = "Style", bars = "Bars",
+local auraTitles = { layout = "Layout", setup = "Setup", appearance = "Appearance", bars = "Bars",
     filters = "Filters", ordering = "Ordering", blacklist = "Blacklist", whitelist = "Whitelist" }
 local groupTitles = { look = "Appearance", shown = "Visibility", size = "Size", text = "Text", colors = "Colors", layer = "Layer" }
+-- The style rows of an aura lane go by the feature they shape: the last word of the row's spec section names it.
+local styleTitles = { cooldown = "Cooldown", stack = "Stack count", bar = "Duration bar", pandemic = "Pandemic" }
+function Sections.StyleFeature(section) return styleTitles[section:match("%l+$")] end
 -- The group a section name alone decides is read once per name (the rules look only at the name).
 local sectionNames, sectionDetails = {}, {}
 local function SectionName(section)
@@ -156,6 +159,7 @@ local function DetailGroup(part, s)
     if s.prepareKind == "unitAuraWorkspace" then
         local tool = (s.prepareValue or ""):match("_(%w+)$")
         if auraTitles[tool] then return auraTitles[tool] end
+        if tool == "style" then return Sections.StyleFeature(section) or "Style" end
     end
     local detail = sectionDetails[section]
     if detail == nil then detail = SectionDetail(section) end
@@ -230,39 +234,48 @@ local function Rank(ranks, s)
 end
 
 -- Feature blocks of a part, in the order they are used. A block with a head opens with the switch that gates the rows after
--- it; a block with a title is a plain group; promote keeps its rows in Basics. Names are saved keys, or control tails where
--- rows share one saved key. Unlisted Basics rows lead the part and unlisted rows follow the blocks in their detail groups.
+-- it; a title heads a section of the full list, which folds in a long list (blocks of one title share it), and once a part has a title every
+-- later block has one, so no row reads as part of the section above it; promote keeps a block's rows in Basics. Names are
+-- saved keys, or control tails where rows share one saved key. Unlisted Basics rows lead the part and unlisted rows follow
+-- the blocks in their detail groups.
 local layerGradient = { { head = "gradientenabled", rows = "gradient_direction.up gradient_direction.left"
     .. " gradient_direction.right gradient_direction.down" } }
 local blocks = {
     Health = {
         { title = "Color and fill", rows = "healthColorMode verticalFillBars slantedBarDirection" },
         { title = "Health change", rows = "healthLossStyle healthGainStyle healthEdgeStyle" },
-        { head = "enableGradient", promote = true, rows = "gradientStrength gradientDirUp gradientDirLeft gradientDirRight gradientDirDown" },
-        { head = "healthGlossEnabled", rows = "healthGlossStrength" },
-        { head = "tempMaxHealthEnabled", rows = "tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity tempMaxHealthColor" },
+        { title = "Gradient and gloss", head = "enableGradient", promote = true,
+            rows = "gradientStrength gradientDirUp gradientDirLeft gradientDirRight gradientDirDown" },
+        { title = "Gradient and gloss", head = "healthGlossEnabled", rows = "healthGlossStrength" },
+        { title = "Maximum-health loss", head = "tempMaxHealthEnabled",
+            rows = "tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity tempMaxHealthColor" },
     },
     Power = {
-        { head = "enablePowerGradient", rows = "powerGradientStrength powerGradientDirUp powerGradientDirLeft powerGradientDirRight"
-            .. " powerGradientDirDown" },
-        { head = "powerGlossEnabled", rows = "powerGlossStrength" },
-        { head = "powerBarDetached", rows = "detachedPowerBarShape detachedPowerBarSyncClassPower detachedPowerBarAnchorToClassPower"
-            .. " detachedPowerBarWidthMode detachedPowerBarWidth detachedPowerBarHeight detachedPowerOrbSize detachedPowerBarOutline"
-            .. " detachedPowerBarOffsetX detachedPowerBarOffsetY playerPowerHideOOC playerPowerHideWhenEmpty"
-            .. " playerPowerHideWhenFull playerPowerIndependentVisibility detachedPowerBarTextOnBar powerFontSize powerTextCenterOffsetX"
+        { head = "powerBarDetached", rows = "" },
+        { title = "Detached bar size", under = true, rows = "detachedPowerBarShape detachedPowerBarSyncClassPower"
+            .. " detachedPowerBarAnchorToClassPower detachedPowerBarWidthMode detachedPowerBarWidth detachedPowerBarHeight"
+            .. " detachedPowerOrbSize detachedPowerBarOutline detachedPowerBarOffsetX detachedPowerBarOffsetY"
+            .. " detachedPowerBarFrameLevelOffset" },
+        { title = "Detached bar visibility", under = true, rows = "playerPowerHideOOC playerPowerHideWhenEmpty"
+            .. " playerPowerHideWhenFull playerPowerIndependentVisibility" },
+        { title = "Detached bar text", under = true, rows = "detachedPowerBarTextOnBar powerFontSize powerTextCenterOffsetX"
             .. " powerTextCenterOffsetY powerTextMode powerTextLeft powerTextCenter powerTextRight powerTextCenterHidePercentSymbol"
-            .. " powerTextLeftHidePercentSymbol powerTextRightHidePercentSymbol" },
+            .. " powerTextLeftHidePercentSymbol powerTextRightHidePercentSymbol powerTextLayer" },
+        { title = "Gradient and gloss", head = "enablePowerGradient", rows = "powerGradientStrength powerGradientDirUp"
+            .. " powerGradientDirLeft powerGradientDirRight powerGradientDirDown" },
+        { title = "Gradient and gloss", head = "powerGlossEnabled", rows = "powerGlossStrength" },
     },
     ["Name and texts"] = { { head = "nameTextMouseover", rows = "nameTextMouseoverFadeIn nameTextMouseoverFadeOut" } },
     Opacity = { { head = "oocFadeEnabled", rows = "oocFadeAlpha" } },
     ["Buff coverage"] = {
-        { title = "Buffs", rows = "buffCoverageIntellect buffCoverageSpirit buffCoverageStamina buffCoverageWild buffCoverageThorns"
+        { rows = "buffCoverageIntellect buffCoverageSpirit buffCoverageStamina buffCoverageWild buffCoverageThorns"
             .. " buffCoverageThornsTankOnly buffCoverageBlessings" },
         { head = "buffCoverageBlessingPriorities", rows = "" },
         { title = "DPS", under = true, rows = "buffCoverageBlessingDPS1 buffCoverageBlessingDPS2 buffCoverageBlessingDPS3" },
         { title = "Healer", under = true, rows = "buffCoverageBlessingHealer1 buffCoverageBlessingHealer2 buffCoverageBlessingHealer3" },
         { title = "Tank", under = true, rows = "buffCoverageBlessingTank1 buffCoverageBlessingTank2 buffCoverageBlessingTank3" },
-        { under = true, rows = "buffCoverageBlessingDRUID buffCoverageBlessingHUNTER buffCoverageBlessingMAGE buffCoverageBlessingPALADIN"
+        { title = "Classes", under = true, rows = "buffCoverageBlessingDRUID buffCoverageBlessingHUNTER buffCoverageBlessingMAGE"
+            .. " buffCoverageBlessingPALADIN"
             .. " buffCoverageBlessingPRIEST buffCoverageBlessingROGUE buffCoverageBlessingSHAMAN buffCoverageBlessingWARLOCK"
             .. " buffCoverageBlessingWARRIOR" },
         { title = "Appearance", rows = "buffCoverageGlow buffCoverageCombat buffCoverageSize buffCoverageAnchor buffCoverageX"
@@ -277,11 +290,12 @@ local blocks = {
         { title = "26+ players", under = true, rows = "scaleOver25 tier40Width tier40Height tier40Growth tier40Position tier40X tier40Y" },
     },
     ["Absorb and heal prediction"] = {
-        { head = "positive.enabled", rows = "absorbBarTexture absorbBarOpacity absorbAnchorMode absorbBarHeight absorbBarOffsetY"
+        { title = "Absorbs", head = "positive.enabled", rows = "absorbBarTexture absorbBarOpacity absorbAnchorMode absorbBarHeight absorbBarOffsetY"
             .. " overAbsorbOverlay fullHealthAbsorbStripe" },
-        { head = "negative.enabled", rows = "healAbsorbBarTexture healAbsorbBarOpacity healAbsorbAnchorMode healAbsorbBarHeight"
+        { title = "Heal absorbs", head = "negative.enabled", rows = "healAbsorbBarTexture healAbsorbBarOpacity healAbsorbAnchorMode healAbsorbBarHeight"
             .. " healAbsorbBarOffsetY" },
-        { head = "prediction.enabled", rows = "healPredAllHealers healPredictionBarTexture healPredictionBarOpacity healPredAnchorMode"
+        { title = "Heal prediction", head = "prediction.enabled", rows = "healPredAllHealers healPredictionBarTexture healPredictionBarOpacity"
+            .. " healPredAnchorMode"
             .. " healPredictionBarHeight healPredictionBarOffsetY" },
     },
     ["Texture layer"] = layerGradient, ["Texture 2"] = layerGradient, ["Texture 3"] = layerGradient,
@@ -338,21 +352,37 @@ local function SplitBlocks(part, basics, details)
     for _, s in ipairs(rest) do others[#others + 1] = s end
     return lead, blocked, rest, view, others
 end
--- The entry of a head row says "head", every row after it in its block says "row"; a title opens a block in the full list.
-local function BlockEntries(part, list, titled)
-    local of, entries, current, headed = BlockOf(part), {}, nil, nil
+-- The entry of a head row says "head", every row after it in its block says "row". In the full list (titled) a title heads its
+-- rows; in a long one (fold) it opens a section that folds: closed until it is opened, but for one that leads the list and the
+-- one a reveal points into.
+local function BlockEntries(ui, part, list, titled, fold)
+    local of, entries, current, headed, title, shown = BlockOf(part), {}, nil, nil, nil, true
+    local open, moving = ui.currentRows.openDetails, ui.sectionFold
+    if fold and ui.revealSetting then
+        for _, s in ipairs(list) do
+            if s.key == ui.revealSetting and of[s] and of[s].title then open[of[s].title] = true end
+        end
+    end
     for _, s in ipairs(list) do
         local entry, info = { setting = s }, of[s]
         if info then
             if info.block ~= current then
                 -- A block that says "under" stays under the head above it (the rows of a raid size sit under its switch).
                 current, headed = info.block, info.under and headed or nil
-                if titled and info.title then entries[#entries + 1] = { heading = info.title } end
+                if titled and info.title ~= title then
+                    title = info.title
+                    if title then
+                        if fold and open[title] == nil then open[title] = #entries == 0 end
+                        entries[#entries + 1] = { heading = title, disclosure = fold, expanded = not fold or open[title] }
+                    end
+                    -- A section that is closing keeps its rows until the fold has shut.
+                    shown = not (fold and title) or open[title] or moving ~= nil and moving.heading == title
+                end
             end
             if info.head then entry.block, headed = "head", true
             elseif headed then entry.block = "row" end
         end
-        entries[#entries + 1] = entry
+        if shown then entries[#entries + 1] = entry end
     end
     return entries
 end
@@ -485,6 +515,17 @@ local function BasicRank(part, s)
     return Rank(ranks, s)
 end
 
+-- Long sections of single parts, split by what their rows are for: the row's spec section or its saved field names its section.
+local regroup = {
+    ["Class resource"] = { classpower_druid_forms = "Druid forms", classpower_resource_arcane = "Arcane Surge window",
+        classpower_resource_pain = "Ignore Pain", classpower_resource_extras = "Resource bar", classpower_resource_layout = "Resource bar",
+        classpower_resource_visibility = "Resource bar" },
+    ["Borders and highlights"] = { purgeOutlineMode = "Dispel and purge", purgeBorderTest = "Dispel and purge",
+        dispelBorderShowOn = "Dispel and purge", dispelOutlineMode = "Dispel and purge", dispelBorderTest = "Dispel and purge",
+        dispelBorderTrigger = "Dispel and purge" },
+    ["Power Text"] = { powerFullValueShort = "Format", powerTextLeftHidePercentSymbol = "Format", powerTextCenterHidePercentSymbol = "Format",
+        powerTextRightHidePercentSymbol = "Format" },
+}
 function Sections.Arrange(parts, scope)
     local result, byKey, statusLabels = {}, {}, {}
     for _, spec in ipairs(M.UnitPage.StatusValues(scope)) do statusLabels[spec.value] = spec.text end
@@ -526,6 +567,13 @@ function Sections.Arrange(parts, scope)
             s.basics = s.basicRank ~= nil
             if s.section == "transparency" then s.opacityControl = true end
             part.settings[#part.settings+1] = s
+        end
+    end
+    for key, names in pairs(regroup) do
+        for _, s in ipairs(byKey[key] and byKey[key].settings or {}) do
+            if not (s.layer or s.color) then
+                s.detailGroup = names[s.section] or names[s.savedKey:match("([^.]+)$")] or s.detailGroup
+            end
         end
     end
     local power = byKey.Power
@@ -572,10 +620,12 @@ local function GovernedUnderSwitch(list)
     end
     return out
 end
-local function DetailEntries(ui, rows, fold, total)
+-- fold: the headings are sections that open and close (the full list of a part with more than FOLD_ROWS rows); led: rows are
+-- listed above these entries.
+local FOLD_ROWS = 20
+local function DetailEntries(ui, rows, fold, total, led)
     local entries, categories, ordered, loose = {}, {}, {}, {}
-    local cache = ui.currentRows
-    cache.openDetails = cache.openDetails or {}
+    local cache, moving = ui.currentRows, ui.sectionFold and ui.sectionFold.heading
     total = total or #rows
     local keep = false
     for _, s in ipairs(rows) do keep = keep or s.keepHeading end
@@ -598,28 +648,48 @@ local function DetailEntries(ui, rows, fold, total)
         else for _, s in ipairs(categories[name]) do loose[#loose + 1] = s end end
     end
     for _, s in ipairs(loose) do entries[#entries + 1] = { setting = s } end
-    for index, name in ipairs(headed) do
-        local disclosure = fold and #headed > 0
-        -- Every group opens for a part of 20 rows or fewer, only the first one for a longer part.
-        if cache.openDetails[name] == nil then cache.openDetails[name] = total <= 20 or index == 1 end
+    for _, name in ipairs(headed) do
+        -- A section starts closed, but for the one that leads the list: a part never opens on headings alone.
+        if fold and cache.openDetails[name] == nil then cache.openDetails[name] = #entries == 0 and not led end
         for _, s in ipairs(categories[name]) do
             if s.key == ui.revealSetting then cache.openDetails[name] = true end
         end
-        local expanded = not disclosure or cache.openDetails[name]
-        entries[#entries + 1] = { heading = name, disclosure = disclosure, expanded = expanded }
-        if expanded then
+        local expanded = not fold or cache.openDetails[name]
+        entries[#entries + 1] = { heading = name, disclosure = fold, expanded = expanded }
+        -- A section that is closing keeps its rows until the fold has shut.
+        if expanded or moving == name then
             for _, s in ipairs(categories[name]) do entries[#entries + 1] = { setting = s } end
         end
     end
     return entries
 end
+-- Only a long list is split into sections that fold (owner 2026-12-07): one of more than FOLD_ROWS rows. The rows counted are the
+-- part's available ones before the palette and the geometry rows that come and go with the preview take theirs. Not counted: the
+-- twins a reveal lists (SectionEntries tells them the same way), the placement and size handles (never a row in any mode) and
+-- the test switches (as for the six-row rule). A part is the same in every session, so a list never folds or unfolds under the
+-- player's hand.
+local function LongList(ui, part)
+    local presence, sidebar, IsAvailable, count = part.presence, part.sidebarParent, ui.mod.adapter.IsAvailable, 0
+    for _, s in ipairs(part.settings) do
+        local twin = s.editorTwin or presence and s.savedKey == presence.savedKey and s.control:match("%.enable_now$")
+        if (s ~= presence or sidebar) and not s.ephemeral and not twin and not (s.previewPlacement or s.previewSize)
+            and (not IsAvailable or IsAvailable(s, ui.scope)) then
+            count = count + 1
+            if count > FOLD_ROWS then return true end
+        end
+    end
+    return false
+end
+Sections.LongList = LongList
 local function SectionEntries(ui, part, mode, eligible, previewFields)
     local basics, details, rows, tests = {}, {}, {}, 0
-    local adapter = ui.mod.adapter
+    -- A color the part's palette sets now has no row of its own (EditorRows.InPalette).
+    local adapter, offered = ui.mod.adapter, ui.inPalette
     local presence, sidebar, reveal, n, nb, nd = part.presence, part.sidebarParent, ui.revealSetting, 0, 0, 0
     for _, s in ipairs(eligible or part.settings) do
         local duplicate = s.editorTwin or presence and s.savedKey == presence.savedKey and s.control:match("%.enable_now$")
-        if (s ~= presence or sidebar) and (not duplicate or reveal == s.key) and (eligible or adapter.IsAvailable(s, ui.scope)) then
+        if (s ~= presence or sidebar) and (not duplicate or reveal == s.key) and not (offered and offered[s])
+            and (eligible or adapter.IsAvailable(s, ui.scope)) then
             local preview = previewFields and previewFields[s] or not previewFields
                 and (s.previewPlacement or s.previewSize or s.geometry and ui.preview and adapter.PreviewField(ui, part, s))
             local inherited = s.timerParent and s.key ~= reveal and not MSUF.TimerBars.Get(part.timer, s.timerParent)
@@ -654,7 +724,7 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
         lead, blocked, rest, basics, details = SplitBlocks(part, basics, details)
     end
     local total = #rows
-    -- A test switch never pushes a part past the fold limits: its groups open as they did without it.
+    -- A test switch never pushes a part past the six rows that go without headings.
     local folds = total - tests
     local tabs = total > 5 and #basics > 0 and #details > 0
     if not tabs then
@@ -693,26 +763,36 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
         end
     end
     if blocked then
-        if tabs and mode == "basics" then return BlockEntries(part, basics, false) end
-        for _, s in ipairs(blocked) do lead[#lead + 1] = s end
-        local entries = BlockEntries(part, lead, true)
-        if #rest > 0 then
-            for _, entry in ipairs(DetailEntries(ui, rest, folds > 7, folds)) do entries[#entries + 1] = entry end
+        if tabs and mode == "basics" then return BlockEntries(ui, part, basics, false) end
+        local long = LongList(ui, part)
+        local detail, loose = #rest > 0 and DetailEntries(ui, rest, long, folds, #lead + #blocked > 0) or {}, 0
+        -- A row of the rest that gets no section of its own would follow the last block's section and read as one of its rows,
+        -- also while that section is closed: such rows go above the blocks.
+        local last = blocked[#blocked]
+        if last and part.blockOf[last].title then
+            while detail[loose + 1] and detail[loose + 1].setting do
+                loose = loose + 1
+                lead[#lead + 1] = detail[loose].setting
+            end
         end
+        for _, s in ipairs(blocked) do lead[#lead + 1] = s end
+        local entries = BlockEntries(ui, part, lead, true, long)
+        for index = loose + 1, #detail do entries[#entries + 1] = detail[index] end
         return entries
     end
-    if not tabs then return DetailEntries(ui, GovernedUnderSwitch(rows), folds > 7, folds) end
+    if not tabs then return DetailEntries(ui, GovernedUnderSwitch(rows), LongList(ui, part), folds) end
     if mode == "basics" then return DetailEntries(ui, GovernedUnderSwitch(basics), false, #basics) end
+    local long = LongList(ui, part)
     if part.keepHeadings then
         -- Headings name the bar a row belongs to, so Basics and the rest stay one list.
         local all = GovernedUnderSwitch(basics)
         for _, s in ipairs(details) do all[#all + 1] = s end
-        return DetailEntries(ui, all, folds > 7, folds)
+        return DetailEntries(ui, all, long, folds)
     end
     -- The full list: the Basics rows first and flat, then the remaining rows in their groups.
     local entries = {}
     for _, s in ipairs(GovernedUnderSwitch(basics)) do entries[#entries + 1] = { setting = s } end
-    for _, entry in ipairs(DetailEntries(ui, details, folds > 7, folds)) do entries[#entries + 1] = entry end
+    for _, entry in ipairs(DetailEntries(ui, details, long, folds, #entries > 0)) do entries[#entries + 1] = entry end
     return entries
 end
 function Sections.Entries(ui, part, mode, eligible, previewFields)

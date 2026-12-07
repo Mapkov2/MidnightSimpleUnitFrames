@@ -672,6 +672,12 @@ local function AuraBarCommand(page, prefix, suffix, prepareKind, prepareValue, c
     })
     local ui = menu.cache[menu.activeKey].editorUI
     local widget = ui and ui.unitEditorWidgets and ui.unitEditorWidgets[id]
+    -- A color the part's palette sets has no row (EditorRows.InPalette): the palette writes through the same declaration and command.
+    for row, access in pairs(not widget and ui and ui.inPalette or {}) do
+        if type(row) == "table" and row.control == id and ui.headerPalette:IsVisible() then
+            widget = { _msuf2ControlSchema = access.declaration, _msuf2CommandAction = access.command }
+        end
+    end
     assert(found and exact and widget, "missing aura bar control: " .. id)
     local schema = widget._msuf2ControlSchema
     assert(schema.write or (customSetter and schema.customSetReason), "aura write policy missing: " .. id)

@@ -118,6 +118,17 @@ local categories = {
     Highlights="Highlights", ["Member targets"]="Extra frames", ["Group Number"]="Status icons",
 }
 Sections.Order = { "Frame", "Bars", "Text", "Portrait", "Auras", "Absorb and heal prediction", "Status icons", "Highlights", "Extra frames" }
+local laneTitles = { layout = "Layout", filters = "Filters", ordering = "Ordering" }
+-- Long sections of single parts, split by what their rows are for: the row's saved field names its section.
+local regroup = {
+    Sorting = { classOrder = "Class order", sortClassPriority = "Class order", roleOrder = "Role order", sortRolesAcrossRaid = "Role order" },
+    Portrait = { portraitBorderArt = "Border", portraitBorderDirection = "Border", portraitBorderStyle = "Border",
+        portraitBorderThickness = "Border", portraitEdgeSoftness = "Border", portraitFillBorder = "Border",
+        portraitModelInstanceCombat = "3D and zoom", portraitModelRotation = "3D and zoom", portraitPanX = "3D and zoom",
+        portraitPanY = "3D and zoom" },
+    ["Power text"] = { powerFullValueShort = "Format", powerTextDelimiter = "Format", powerTextLeftHidePercentSymbol = "Format",
+        powerTextCenterHidePercentSymbol = "Format", powerTextRightHidePercentSymbol = "Format" },
+}
 function Sections.Prepare(part, scope)
     part.sharedSection, part.groupBlocks = true, true
     if not part.companion then part.category = categories[part.key] or part.category or part.key end
@@ -136,10 +147,15 @@ function Sections.Prepare(part, scope)
         local tool = part.lane and (s.prepareValue or ""):match("_([^_]+)$")
         if s.textSlot then s.detailGroup = s.textSlot == "left" and "Left" or s.textSlot == "right" and "Right" or "Center"
         elseif s.status and s.layer then s.detailGroup = "Layer"
-        elseif tool == "layout" then s.detailGroup = "Layout"
-        elseif tool == "filters" then s.detailGroup = "Filters"
-        elseif tool == "ordering" then s.detailGroup = "Ordering"
-        else s.detailGroup = groupTitles[s.group] or s.group end
+        else
+            -- The style rows of an aura lane go by the feature they shape, as in the unit editor.
+            s.detailGroup = laneTitles[tool] or tool == "style" and not s.layer and M.UnitEditorSections.StyleFeature(s.section or "")
+                or groupTitles[s.group] or s.group
+        end
+    end
+    local split = regroup[part.key]
+    if split then
+        for _, s in ipairs(part.settings) do s.detailGroup = split[s.savedKey:match("([^.]+)$")] or s.detailGroup end
     end
     -- The Container row and the three lane "Edit" rows only select the part of their lane (Auras, Buffs, Debuffs, Externals), which
     -- the parts list already holds. They stay searchable (a hit still lands on the lane), so the inspector leaves them out instead

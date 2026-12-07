@@ -81,18 +81,58 @@ local function PartOrder(a, b)
     if a.rank == b.rank then return a.order < b.order end
     return a.rank < b.rank
 end
--- A part pick reads the folds: once M holds the table the saved state holds, there is nothing to resolve (the page builder's rule).
-local function FoldedGroups(ui, create)
-    local closed, state = M.editorClosedGroups, M._persistentMenuState
-    if not (closed and state and state.editorClosedGroups == closed) then
-        closed = M.EnsurePersistentMenuState().editorClosedGroups
-        M.editorClosedGroups = closed
+-- The open groups of the scope, each with the order it was opened in (0: opened for a picked part, not by hand). They live on the
+-- module for the session with a revision, so a page that a resize builds anew, or its other window layout, shows the same folds. A new
+-- session and List.Enter start from the one group the menu state remembers for the scope; List.Enter also keeps the group that
+-- showed the inspected part's row.
+local opened = 0
+local function RememberedGroup(ui)
+    return M.GetPersistentMenuStateTable("editorOpenGroup"), ui.ctx.key .. "/" .. ui.scope
+end
+-- The group whose rows hold the part; the pinned part is in none.
+local function GroupOf(ui, part)
+    if not part or part.key == ui.mod.spec.global then return end
+    local group = ui.mod.adapter.PartGroup
+    return group and group(part, ui.scope)
+end
+local function OpenGroups(ui)
+    local mod = ui.mod
+    local byScope = mod.openGroups
+    if not byScope then byScope = {} mod.openGroups = byScope end
+    local open = byScope[ui.scope]
+    if not open then
+        open = {}
+        byScope[ui.scope] = open
+        local saved, key = RememberedGroup(ui)
+        if saved[key] then
+            opened = opened + 1
+            open[saved[key]] = opened
+        end
+        -- Entering never hides the row of the part the inspector shows: its group, open when the editor was left (List.Enter),
+        -- stays open as after a pick. Entering opens no group by itself, so the first open builds no rows for it.
+        local left = mod.leftGroups and mod.leftGroups[ui.scope]
+        if left then
+            mod.leftGroups[ui.scope] = nil
+            local group = GroupOf(ui, ui.partByKey[ui.inspectedKey])
+            if group and left[group] and not open[group] then open[group] = 0 end
+        end
     end
-    if create and not closed then closed = M.GetPersistentMenuStateTable("editorClosedGroups") end
-    if not closed then return end
-    local key = ui.ctx.key .. "/" .. ui.scope
-    if create and not closed[key] then closed[key] = {} end
-    return closed[key]
+    return open
+end
+local function SetGroupOpen(ui, heading, on, byHand)
+    local open = OpenGroups(ui)
+    if on and not byHand and open[heading] then return end
+    if byHand and on then opened = opened + 1 end
+    open[heading] = on and (byHand and opened or 0) or nil
+    ui.mod.foldRevision = (ui.mod.foldRevision or 0) + 1
+    if not byHand then return end
+    -- The menu state keeps one group per scope: the one the player opened last that is still open.
+    local last
+    for name, order in pairs(open) do
+        if order > 0 and (not last or order > open[last]) then last = name end
+    end
+    local saved, key = RememberedGroup(ui)
+    saved[key] = last
 end
 local function PartState(ui, part)
     local adapter = ui.mod.adapter
@@ -144,7 +184,6 @@ local function GroupParts(ui, hits, states)
         else
             local key = adapter.PartGroup(hit.part, ui.scope)
             local group = Group(key or "")
-            if adapter.PartRank then hit.rank = adapter.PartRank(hit.part, ui.scope) or 99 end
             group[#group + 1] = hit
             local state = states[hit.part]
             group.known = group.known + state.known
@@ -152,20 +191,23 @@ local function GroupParts(ui, hits, states)
             group.hasRows = group.hasRows or CanInspect(state)
         end
     end
-    local folded = FoldedGroups(ui)
+    local open, fold = OpenGroups(ui), ui.listFold
     -- A group of one part is that part's plain row, with no header or fold. Those rows come first, right under
     -- the pinned part, so they never read as members of the group above them.
     local plain, grouped = {}, {}
     for _, group in ipairs(order) do
         if group.hasRows then
-            local stored = folded and folded[group.heading]
-            if stored == nil and ui.mod.adapter.DefaultFolded then stored = ui.mod.adapter.DefaultFolded(group.heading, ui.scope) end
             local single = #group == 1 and group.heading ~= ""
-            group.folded = not single and stored == true
+            group.folded = not single and group.heading ~= "" and not open[group.heading]
             local target = single and plain or grouped
             if group.heading ~= "" and not single then target[#target + 1] = group end
-            if adapter.PartRank then table.sort(group, PartOrder) end
-            if not group.folded then
+            -- A group that is closing keeps its rows until the fold has shut.
+            if not group.folded or fold and fold.heading == group.heading then
+                -- Only the rows that are listed are ranked and put in order: most groups are closed.
+                if adapter.PartRank and #group > 1 then
+                    for _, hit in ipairs(group) do hit.rank = adapter.PartRank(hit.part, ui.scope) or 99 end
+                    table.sort(group, PartOrder)
+                end
                 for _, hit in ipairs(group) do
                     local state = states[hit.part]
                     if state.main then target[#target + 1] = hit end
@@ -257,7 +299,7 @@ local function Search(ui)
         ui.cursor = math.min(ui.cursor or 1, math.max(1, #hits))
     else entries = GroupParts(ui, hits, states) end
     ui.matches, ui.listEntries, ui.matchesDirty = hits, entries, false
-    ui.partStates, ui.foldsDirty = states, nil
+    ui.partStates, ui.foldRevision = states, ui.mod.foldRevision
     return states
 end
 
@@ -315,7 +357,7 @@ local function ListSwitch(row)
     row.presence = switch
     return switch
 end
-local LIST_ROW, LIST_TOP = 24, 60
+local LIST_ROW, LIST_TOP, HEAD_AIR = 24, 60, 6
 -- Label width in a list `width` wide: a part or switch row keeps the switch column free, a plain search hit uses it.
 local function LabelRoom(hit, width) return width - (hit.setting and 10 or 0) - ((hit.switch or not hit.setting) and 44 or 14) end
 local function HitLabel(ui, hit)
@@ -473,38 +515,129 @@ local function SetPin(ui, pin, height)
         ui.pinned:SetShown(pin)
     end
 end
-local function PaintHeading(ui, slot, group)
+-- A heading of the parts list or of the inspector: its title over a rule. One that folds has a caret before the title and
+-- the rule in the accent colour, so it reads as a section that opens and closes, never as a row or a plain label.
+local function HeadingFrame(parent, heading)
+    local frame = CreateFrame("Button", nil, parent)
+    frame:SetHeight(16)
+    -- One unit is under a pixel at small menu scales: the Pixel region snaps the rule to whole pixels, so none is lost.
+    frame.rule = Pixel(frame:CreateTexture(nil, "BORDER"))
+    frame.rule:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    frame.rule:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    frame.rule:SetHeight(1)
+    frame.title = T.Font(frame, "GameFontNormalSmall", heading, T.colors.title, "accordion")
+    frame.title:SetJustifyH("LEFT")
+    local hover = frame:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints(frame)
+    hover:SetColorTexture(1, 1, 1, 0.06)
+    frame.heading = heading
+    return frame
+end
+local function SetFolds(frame, folds)
+    if frame.folds == folds then return end
+    frame.folds = folds
+    if folds and not frame.arrow then
+        frame.arrow = Pixel(frame:CreateTexture(nil, "OVERLAY"))
+        frame.arrow:SetSize(10, 10)
+        frame.arrow:SetPoint("LEFT", frame, "LEFT", 2, 1)
+        frame.arrow:SetTexture(T.media.collapseArrow)
+    end
+    if frame.arrow then frame.arrow:SetShown(folds) end
+    local c = folds and T.colors.accent or T.colors.borderSoft
+    frame.rule:SetColorTexture(c[1], c[2], c[3], folds and 0.55 or 0.65)
+    frame.title:SetPoint("LEFT", frame, "LEFT", folds and 14 or 2, 1)
+end
+-- Groups of the parts list and sections of the inspector open and close with the menu's fold motion: the accordion curve of
+-- W.PlayLayoutMotion, which "Reduce menu motion" snaps. The driver comes with the first click and has no OnUpdate at rest; while
+-- it runs, fold.heading names what moves and fold.at.value is how far it is open (0 to 1). What folds is laid out open, once
+-- (fold.entries: the entries that layout is for): its rows show as the fold passes them, and what follows hangs under a tail whose
+-- height is the open part. So a motion frame sizes the tail and shows or hides the rows at the fold's edge; it lays nothing out.
+local function PlayFold(ui, slot, parent, paint, heading, opening)
+    local fold = ui[slot]
+    if not fold then
+        fold = { driver = W.CreateLayoutMotion(parent, paint), at = { value = 0, velocity = 0, target = 0 } }
+        fold.driver.ui, fold.driver.channels[1], ui[slot] = ui, fold.at, fold
+    end
+    -- A second click on the heading that still moves turns it around where it is.
+    if fold.heading ~= heading then fold.at.value = opening and 0 or 1 end
+    fold.heading, fold.at.target, fold.entries = heading, opening and 1 or 0, nil
+    W.PlayLayoutMotion(fold.driver)
+    if fold.heading then paint(fold.driver) end
+end
+-- The tail is plain geometry: it keeps its logical height (the rows under it round to pixels themselves).
+local function Tail(ui, slot, child)
+    local tail = ui[slot]
+    if not tail then
+        tail = CreateFrame("Frame", nil, child)
+        ui[slot] = tail
+    end
+    return tail
+end
+-- The rows of the list's moving group: fold.first to fold.last of these entries (none when no heading of the list moves).
+local function FoldRange(fold, entries)
+    local n = #entries
+    fold.entries, fold.first, fold.last = entries, n + 1, n
+    for index = 1, n do
+        local entry = entries[index]
+        if entry.heading == fold.heading and not entry.partKey then
+            fold.first, fold.last = index + 1, index
+            while fold.last < n and not entries[fold.last + 1].heading do fold.last = fold.last + 1 end
+            return
+        end
+    end
+end
+local function FoldStep(ui, fold)
+    local offsets, rows, scroll = ui.listY, ui.listRows, ui.listScroll
+    local full = offsets[fold.last + 1] - offsets[fold.first]
+    local open = full * fold.at.value
+    local edge = offsets[fold.first] + open + 0.01
+    ui.listTail:SetHeight(math.max(0.01, open))
+    -- A row of the group shows once the fold has passed it.
+    for slot = fold.rowFrom, fold.rowTo do
+        local row = rows[slot]
+        local shown = offsets[row.index + 1] <= edge
+        if row:IsShown() ~= shown then row:SetShown(shown) end
+    end
+    local height = math.max(1, offsets[#fold.entries + 1] - full + open)
+    ui.listChild:SetHeight(height)
+    local limit = math.max(0, height - scroll:GetHeight())
+    if scroll:GetVerticalScroll() > limit then scroll:SetVerticalScroll(limit) end
+end
+local RenderList
+-- The first paint after the click lays the list out for the fold, every later one is a step of it; at rest a closed group leaves
+-- the list.
+local function PaintListFold(driver)
+    local ui = driver.ui
+    local fold = ui.listFold
+    -- Every menu animation is stopped at once (T.StopAllMenuAnimations): a driver at rest has nothing to paint.
+    if not fold.heading then return end
+    local rest = not driver:GetScript("OnUpdate")
+    if rest then
+        fold.heading = nil
+        if driver.channels[1].target == 0 then ui.foldRevision = nil end
+    end
+    if ui.matchesDirty or ui.foldRevision ~= ui.mod.foldRevision then return List.Layout(ui.elementPanel) end
+    -- A group that has opened pushed the rows and headings it had pulled into view out of it again: the paint at rest hides them.
+    if rest or fold.entries ~= ui.listEntries then return RenderList(ui, true) end
+    FoldStep(ui, fold)
+end
+-- held: the group of the inspected part. Entering the editor opens no group, so that part's row may not be listed: its closed
+-- group then reads in the accent (ui.litHeader, the one heading that does).
+local function PaintHeading(ui, slot, group, held)
     local header = ui.listHeaders[slot]
     if not header then
-        header = Pixel(CreateFrame("Button", nil, ui.listChild))
-        header:SetHeight(LIST_ROW - 2)
-        local c = T.colors.borderSoft
-        local band = header:CreateTexture(nil, "BACKGROUND")
-        band:SetAllPoints(header)
-        band:SetColorTexture(c[1], c[2], c[3], 0.18)
-        local rule = header:CreateTexture(nil, "BORDER")
-        rule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 1, 0)
-        rule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -1, 0)
-        rule:SetHeight(1)
-        rule:SetColorTexture(c[1], c[2], c[3], 0.65)
-        local title = T.Font(header, "GameFontNormalSmall", "", T.colors.title, "accordion")
-        title:SetPoint("LEFT", header, "LEFT", 5, 0)
-        title:SetJustifyH("LEFT")
-        header.title = title
-        header.arrow = Pixel(header:CreateTexture(nil, "OVERLAY"))
-        header.arrow:SetSize(10, 10)
-        header.arrow:SetPoint("RIGHT", header, "RIGHT", -6, 0)
-        header.arrow:SetTexture(T.media.collapseArrow)
-        local hover = header:CreateTexture(nil, "HIGHLIGHT")
-        hover:SetAllPoints(header)
-        hover:SetColorTexture(1, 1, 1, 0.06)
+        header = HeadingFrame(ui.listChild, "")
         header:SetScript("OnClick", function(self)
             -- A search heading names a part and opens it; it never folds the list's own groups.
             if self.partKey then return ui:SelectPart(self.partKey) end
-            local folded = FoldedGroups(ui, true)
-            folded[self.heading] = not self.folded
-            ui.foldsDirty = true
-            List.Layout(ui.elementPanel)
+            local mod, fold = ui.mod, ui.listFold
+            -- The rows of a group that closes are in the list already: its entry says "closed" while the fold shuts, and the list is
+            -- built once, at rest. A list that is not current, or one another group still moves in, is built now.
+            local listed = not self.folded and not ui.matchesDirty and ui.foldRevision == mod.foldRevision
+                and ui.listRevision == (ui.controlRevision or 0) and not (fold and fold.heading and fold.heading ~= self.heading)
+            SetGroupOpen(ui, self.heading, self.folded, true)
+            if listed then self.group.folded, ui.foldRevision = true, mod.foldRevision end
+            PlayFold(ui, "listFold", ui.listScroll, PaintListFold, self.heading, self.folded)
         end)
         ui.listHeaders[slot] = header
     end
@@ -514,14 +647,17 @@ local function PaintHeading(ui, slot, group)
         header.titleRoom = room
     end
     T.SetTranslatedText(header.title, Tr(group.heading))
-    header.heading, header.folded, header.partKey = group.heading, group.folded, group.partKey
-    -- A pooled heading flips between a group's fold arrow and a search heading's none: the arrow changes only on the flip.
-    local search = group.partKey ~= nil
-    if header.search ~= search then
-        header.search = search
-        header.arrow:SetShown(not search)
+    header.heading, header.folded, header.partKey, header.group = group.heading, group.folded, group.partKey, group
+    -- A pooled heading flips between a group that folds and a search heading that names a part.
+    SetFolds(header, group.partKey == nil)
+    local fold = ui.listFold
+    if header.folds then T.ApplyCollapseVisual(header.arrow, nil, not group.folded, not (fold and fold.heading == group.heading)) end
+    local lit = group.folded and group.heading == held or nil
+    if header.lit ~= lit then
+        header.lit = lit
+        TintLabel(header.title, nil, lit and "accent" or "title")
     end
-    if not search then T.ApplyCollapseVisual(header.arrow, nil, not group.folded, true) end
+    if lit then ui.litHeader = header end
     header:Show()
     return header
 end
@@ -543,7 +679,8 @@ local function LockListRows(ui, used)
     end
     ui.frameLocked, ui.lockDirty = off, nil
 end
-local function RenderList(ui)
+-- moved: a fold's own first paint. The entries and their rows are the ones the last layout painted; they only change place.
+function RenderList(ui, moved)
     if not ui.listScroll then return end
     local hits, offsets = ui.listEntries or {}, ui.listY
     local top = math.max(0, ui.listScroll:GetVerticalScroll())
@@ -554,41 +691,86 @@ local function RenderList(ui)
     local used, headers = 0, 0
     local searched = ui.query and ui.query ~= ""
     local selectedKey = SelectedKey(ui)
+    local held = GroupOf(ui, ui.partByKey[selectedKey])
+    ui.litHeader = nil
     ui.frameOff = FrameOff(ui)
     if ui.hasPin and hits[1] then PaintListRow(ui, ui.pinned, hits[1], ui.inspectedKey == hits[1].part.key) end
-    while index <= #hits and offsets[index] < bottom do
-        local hit, row = hits[index]
-        if hit.heading then
-            headers = headers + 1
-            row = PaintHeading(ui, headers, hit)
-        else
-            used = used + 1
-            row = ui.listRows[used] or MakeRow(ui, ui.listChild)
-            ui.listRows[used] = row
-            local active = (searched and ui.matches[ui.cursor or 1] == hit) or (not searched and not hit.setting and selectedKey == hit.part.key)
-            PaintListRow(ui, row, hit, active == true)
+    -- The group that folded last in these entries: what follows its rows (past `last`) hangs under the tail, `under` units down the
+    -- list. The tail stays where it settled until the entries change.
+    local fold, first, last, under, tail, reach = ui.listFold, 1, #hits, 0, nil, nil
+    if fold and fold.heading and fold.entries ~= hits then FoldRange(fold, hits) end
+    if fold and fold.entries == hits then
+        first, last, under, tail = fold.first, fold.last, offsets[fold.last + 1], Tail(ui, "listTail", ui.listChild)
+        fold.rowFrom, fold.rowTo = 1, 0
+        -- While the group moves, the rows it pulls into view are painted as well: `reach` is how far down they start.
+        if fold.heading then reach = bottom + under - offsets[first] end
+    else fold = nil end
+    repeat
+        while index <= #hits and offsets[index] < bottom do
+            local hit, row = hits[index]
+            -- A heading sits low in its slot, clear of the group above it, and keeps two units of air above the next row.
+            local air, gap = 0, 0
+            if hit.heading then
+                headers = headers + 1
+                row = PaintHeading(ui, headers, hit, held)
+                air, gap = HEAD_AIR, HEAD_AIR + 2
+            else
+                used = used + 1
+                row = ui.listRows[used] or MakeRow(ui, ui.listChild)
+                ui.listRows[used] = row
+                -- A fold moves rows the last layout painted: only a row it brings into view is painted now.
+                if not (moved and row.hit == hit and row:IsShown()) then
+                    local active = (searched and ui.matches[ui.cursor or 1] == hit)
+                        or (not searched and not hit.setting and selectedKey == hit.part.key)
+                    PaintListRow(ui, row, hit, active == true)
+                end
+                if fold and index >= first and index <= last then
+                    if fold.rowTo < fold.rowFrom then fold.rowFrom = used end
+                    fold.rowTo, row.index = used, index
+                end
+            end
+            local indent, y = hit.setting and 10 or 0, -offsets[index] - air
+            local height = offsets[index + 1] - offsets[index] - gap
+            if index > last then
+                y = y + under
+                if row.indent ~= indent or row.tailY ~= y then
+                    row:ClearAllPoints()
+                    row:SetPoint("TOPLEFT", tail, "BOTTOMLEFT", indent, y)
+                    row:SetPoint("TOPRIGHT", tail, "BOTTOMRIGHT", 0, y)
+                    row.indent, row.tailY, row.rowY = indent, y, nil
+                end
+            elseif row.indent ~= indent or row.rowY ~= y then
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", ui.listChild, "TOPLEFT", indent, y)
+                row:SetPoint("TOPRIGHT", ui.listChild, "TOPRIGHT", 0, y)
+                row.indent, row.rowY, row.tailY = indent, y, nil
+            end
+            if row.rowHeight ~= height then
+                row:SetHeight(height)
+                row.rowHeight = height
+            end
+            index = index + 1
         end
-        local indent, y = hit.setting and 10 or 0, -offsets[index]
-        -- A heading keeps two units of air above the next row.
-        local height = offsets[index + 1] - offsets[index] - (hit.heading and 2 or 0)
-        if row.indent ~= indent or row.rowY ~= y then
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", ui.listChild, "TOPLEFT", indent, y)
-            row:SetPoint("TOPRIGHT", ui.listChild, "TOPRIGHT", 0, y)
-            row.indent, row.rowY = indent, y
-        end
-        if row.rowHeight ~= height then
-            row:SetHeight(height)
-            row.rowHeight = height
-        end
-        index = index + 1
-    end
+        -- The view ended in the moving group or under it: its rows below the view stay unpainted, what hangs under them goes on.
+        local on = reach and index >= first
+        if on then index, bottom, reach = math.max(index, last + 1), reach, nil end
+    until not on
     for i = headers + 1, #ui.listHeaders do ui.listHeaders[i]:Hide() end
     for i = used + 1, #ui.listRows do
         ReleasePresence(ui.listRows[i])
         ui.listRows[i]:Hide()
     end
     if ui.frameOff ~= (ui.frameLocked or false) or ui.lockDirty and ui.frameOff then LockListRows(ui, used) end
+    if fold then
+        local y = -offsets[first]
+        if tail.at ~= y then
+            tail:ClearAllPoints()
+            tail:SetPoint("TOPLEFT", ui.listChild, "TOPLEFT", 0, y)
+            tail:SetPoint("TOPRIGHT", ui.listChild, "TOPRIGHT", 0, y)
+            tail.at = y
+        end
+        FoldStep(ui, fold)
+    end
 end
 local function RestoreInspection(ui, states)
     local part = ui.partByKey[ui.inspectedKey]
@@ -617,9 +799,9 @@ function List.Layout(panel)
     ui.listWidth = width
     if ui.matchesDirty then
         if RestoreInspection(ui, Search(ui)) then return end
-    elseif ui.foldsDirty then
+    elseif ui.foldRevision ~= ui.mod.foldRevision then
         -- A fold changes the entries only: the hits and part states of the last search hold, and a search ignores the folds.
-        ui.foldsDirty = nil
+        ui.foldRevision = ui.mod.foldRevision
         if (ui.query or "") == "" then ui.listEntries = GroupParts(ui, ui.matches, ui.partStates) end
     end
     local entries = ui.listEntries
@@ -634,8 +816,10 @@ function List.Layout(panel)
         offsets.pin = pin and EntryHeight(ui, first, width) or nil
         local y = 0
         for index = pin and 2 or 1, n do
+            local entry = entries[index]
             offsets[index] = y
-            y = y + EntryHeight(ui, entries[index], width)
+            y = y + EntryHeight(ui, entry, width)
+            if entry.heading then y = y + HEAD_AIR end
         end
         offsets[n + 1] = y
         ui.listChild:SetHeight(math.max(1, y))
@@ -663,7 +847,7 @@ end
 -- and font, and no write, refresh, filter or search has changed them since; false leaves the full layout to the caller.
 function List.Select(ui)
     local offsets = ui.listY
-    if ui.matchesDirty or ui.foldsDirty or ui.listRevision ~= (ui.controlRevision or 0) or ui.query and ui.query ~= ""
+    if ui.matchesDirty or ui.foldRevision ~= ui.mod.foldRevision or ui.listRevision ~= (ui.controlRevision or 0) or ui.query and ui.query ~= ""
         or offsets.entries ~= ui.listEntries or offsets.height ~= ui.listScroll:GetHeight()
         or offsets.width ~= math.floor(ui.elementPanel:GetWidth() + 0.5) - 18
         or offsets.rowFont ~= ui.rowMeasure._msuf2AppliedFontKey or offsets.headFont ~= ui.headingMeasure._msuf2AppliedFontKey then
@@ -671,6 +855,13 @@ function List.Select(ui)
     end
     local key, pinned = SelectedKey(ui), ui.hasPin and ui.pinned.hit
     if pinned then SetActive(ui.pinned, ui.inspectedKey == pinned.part.key) end
+    -- A pick on this path is the pinned part or a row of an open group (any other pick opens its group and lays the list out): the
+    -- accent of a closed group can only go.
+    local accented = ui.litHeader
+    if accented and accented.heading ~= GroupOf(ui, ui.partByKey[key]) then
+        accented.lit, ui.litHeader = nil, nil
+        TintLabel(accented.title, nil, "title")
+    end
     for _, row in ipairs(ui.listRows) do
         local hit = row.hit
         local lit = hit and not hit.setting and key == hit.part.key
@@ -691,21 +882,22 @@ local function Arrow(ui, key)
     elseif rowBottom > offset + height then ui.listScroll:SetVerticalScroll(math.max(0, rowBottom - height)) end
     RenderList(ui)
 end
--- Every group starts closed: an editor open and a scope switch forget what the player left open in this scope.
-function List.CloseGroups(ui)
-    local folded = FoldedGroups(ui)
-    if not folded or next(folded) == nil then return end
-    for group in pairs(folded) do folded[group] = nil end
-    ui.foldsDirty = true
+-- Entering the editor (the menu opens, another page is left for it, the scope changes) closes every group but the one the player
+-- opened last in the scope and the one that showed the inspected part's row (OpenGroups reads what was open from leftGroups). A
+-- resize, a minimized window, a re-layout and a page refresh are no entry: they never come here.
+function List.Enter(ui)
+    local mod = ui.mod
+    -- A group still moving belongs to the list that is left: its rows go at once.
+    if ui.listFold then ui.listFold.heading = nil end
+    local open = mod.openGroups and mod.openGroups[ui.scope]
+    if open then
+        mod.leftGroups = mod.leftGroups or {}
+        mod.leftGroups[ui.scope], mod.openGroups[ui.scope], mod.foldRevision = open, nil, (mod.foldRevision or 0) + 1
+    end
 end
 function List.OpenGroup(ui, part)
-    if part.key == ui.mod.spec.global then return end
-    local closed, adapter = FoldedGroups(ui), ui.mod.adapter
-    local group = adapter.PartGroup and adapter.PartGroup(part, ui.scope)
-    if not group then return end
-    local folded = closed and closed[group]
-    if folded == nil and adapter.DefaultFolded then folded = adapter.DefaultFolded(group, ui.scope) end
-    if folded then FoldedGroups(ui, true)[group], ui.foldsDirty = false, true end
+    local group = GroupOf(ui, part)
+    if group then SetGroupOpen(ui, group, true) end
 end
 function List.ShowPart(ui, part)
     if part.sidebarParent then part = ui.partByKey[part.sidebarParent] end
@@ -936,7 +1128,10 @@ local function RowsForPart(ui, part, width)
     local byPart = byScope[part.key] or {}
     byScope[part.key] = byPart
     if not byPart[width] then
-        byPart[width] = { widgets = {}, headers = {}, heights = {}, visible = {} }
+        -- The open sections of a part belong to the editor, not to one width or window layout: a resize keeps them.
+        local open, key = ui.mod.openSections or {}, ui.scope .. "/" .. part.key
+        ui.mod.openSections, open[key] = open, open[key] or {}
+        byPart[width] = { widgets = {}, headers = {}, heights = {}, visible = {}, openDetails = open[key] }
     end
     return byPart[width]
 end
@@ -988,10 +1183,10 @@ local function BuildEntries(ui, part, mode)
     local entries, lastGroup, basics = {}, nil, 0
     local eligible, ordinary, previewFields = {}, {}, {}
     local explicit, layers, count = false, false, 0
-    local adapter = ui.mod.adapter
+    local adapter, offered = ui.mod.adapter, ui.inPalette
     local IsAvailable, scope, presence, size = adapter.IsAvailable, ui.scope, part.presence, 0
     for _, setting in ipairs(part.settings or {}) do
-        if not IsAvailable or IsAvailable(setting, scope) then
+        if not (offered and offered[setting]) and (not IsAvailable or IsAvailable(setting, scope)) then
             size = size + 1
             eligible[size] = setting
             local inPreview = setting.previewPlacement or setting.previewSize
@@ -1036,48 +1231,42 @@ local function HideVisible(cache)
         for frame in pairs(cache.visible) do frame:Hide() cache.visible[frame] = nil end
     end
 end
--- A part of FOLD_ROWS rows or fewer keeps every group open (UnitEditorSections opens them too), so its headings are plain
--- labels; a longer part, or one with a group already shut, folds with a caret. A block row sits BLOCK_INDENT under its
--- switch, and a switch that heads a block takes BLOCK_GAP above it.
-local FOLD_ROWS, BLOCK_INDENT, BLOCK_GAP = 20, 8, 16
-local function FoldsHeadings(entries)
-    local rows = 0
-    for _, entry in ipairs(entries) do
-        if entry.setting then rows = rows + 1
-        elseif entry.disclosure and not entry.expanded then return true end
+-- A block row sits BLOCK_INDENT under its switch, and a switch that heads a block takes BLOCK_GAP above it.
+local BLOCK_INDENT, BLOCK_GAP = 8, 16
+-- One step of a section's fold (PlayFold): its rows from fold.top to fold.bottom, as PaintRows laid them out.
+local function SectionStep(ui, fold)
+    local cache, entries, tops = ui.currentRows, ui.entries, ui.entryTops
+    local full = fold.bottom - fold.top
+    local open = full * fold.at.value
+    local edge = fold.top + open + 0.01
+    ui.sectionTail:SetHeight(math.max(0.01, open))
+    for index = fold.first, fold.last do
+        local frame = cache.widgets[entries[index].setting.key]
+        -- A row of the section that is painted shows once the fold has passed it.
+        if frame and cache.visible[frame] then
+            local shown = (index < fold.last and tops[index + 2] or fold.bottom) <= edge
+            if frame:IsShown() ~= shown then frame:SetShown(shown) end
+        end
     end
-    return rows > FOLD_ROWS
+    ui.inspectorChild:SetHeight(math.max(1, fold.height - full + open))
 end
-local function HeadingFrame(ui, heading)
-    local frame = CreateFrame("Button", nil, ui.inspectorChild)
-    frame:SetHeight(16)
-    local c = T.colors.borderSoft
-    -- One unit is under a pixel at small menu scales: the Pixel region snaps the rule to whole pixels, so none is lost.
-    local rule = Pixel(frame:CreateTexture(nil, "BORDER"))
-    rule:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-    rule:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    rule:SetHeight(1)
-    rule:SetColorTexture(c[1], c[2], c[3], 0.65)
-    frame.title = T.Font(frame, "GameFontNormalSmall", heading, T.colors.title, "accordion")
-    frame.title:SetJustifyH("LEFT")
-    frame.title:SetWordWrap(false)
-    frame.heading = heading
-    return frame
+-- The first paint after the click lists and lays out the rows for the fold, every later one is a step of it; at rest a closed
+-- section leaves the entries.
+local function PaintSectionFold(driver)
+    local ui = driver.ui
+    local fold = ui.sectionFold
+    -- Every menu animation is stopped at once (T.StopAllMenuAnimations): a driver at rest has nothing to paint.
+    if not fold.heading then return end
+    local moving = driver:GetScript("OnUpdate") ~= nil
+    if not moving then
+        fold.heading = nil
+        if driver.channels[1].target == 0 then ui.refreshEditorControls = true end
+    end
+    if ui.refreshEditorControls then return Inspector.Refresh(ui) end
+    if moving and fold.entries == ui.entries then return SectionStep(ui, fold) end
+    Inspector.PaintRows(ui)
 end
--- The caret and the hover come with the first fold: a heading that never folds is a label and a rule.
-local function FoldControls(ui, cache, frame)
-    frame.arrow = Pixel(frame:CreateTexture(nil, "OVERLAY"))
-    frame.arrow:SetSize(10, 10)
-    frame.arrow:SetPoint("LEFT", frame, "LEFT", 2, 1)
-    frame.arrow:SetTexture(T.media.collapseArrow)
-    local hover = frame:CreateTexture(nil, "HIGHLIGHT")
-    hover:SetAllPoints(frame)
-    hover:SetColorTexture(1, 1, 1, 0.06)
-    frame:SetScript("OnClick", function(self)
-        cache.openDetails[self.heading] = not cache.openDetails[self.heading]
-        ui:RefreshSelection()
-    end)
-end
+-- A section of the full list folds (entry.disclosure); a heading of Basics is a label.
 local function InspectorHeading(ui, cache, entry)
     -- The frames of fold-able entries keep their own table, the one the editor tests read.
     local store = cache.headers
@@ -1087,22 +1276,31 @@ local function InspectorHeading(ui, cache, entry)
     end
     local frame = store[entry.heading]
     if not frame then
-        frame = HeadingFrame(ui, entry.heading)
+        frame = HeadingFrame(ui.inspectorChild, entry.heading)
+        frame.title:SetPoint("RIGHT", frame, "RIGHT", 0, 1)
+        frame.title:SetWordWrap(false)
+        frame:SetScript("OnClick", function(self)
+            local open, fold = ui.currentRows.openDetails, ui.sectionFold
+            local opening = not open[self.heading]
+            open[self.heading] = opening
+            -- The rows of a section that closes are listed already: its entry says "closed" while the fold shuts, and the entries
+            -- are listed once, at rest. A section that opens, or one clicked while another still moves, lists them now.
+            if opening or fold and fold.heading and fold.heading ~= self.heading then ui.refreshEditorControls = true
+            else self.entry.expanded = false end
+            PlayFold(ui, "sectionFold", ui.inspectorPanel, PaintSectionFold, self.heading, opening)
+        end)
         store[entry.heading] = frame
     end
-    local folds = entry.disclosure and ui.foldHeadings or false
+    frame.entry = entry
+    local folds = entry.disclosure or false
     if frame.folds ~= folds then
-        if folds and not frame.arrow then FoldControls(ui, cache, frame) end
-        frame.folds = folds
+        SetFolds(frame, folds)
         frame:EnableMouse(folds)
-        if frame.arrow then frame.arrow:SetShown(folds) end
-        frame.title:ClearAllPoints()
-        frame.title:SetPoint("LEFT", frame, "LEFT", folds and 14 or 2, 1)
-        frame.title:SetPoint("RIGHT", frame, "RIGHT", 0, 1)
     end
     if folds and frame.open ~= entry.expanded then
         frame.open = entry.expanded
-        T.ApplyCollapseVisual(frame.arrow, nil, entry.expanded, true)
+        local fold = ui.sectionFold
+        T.ApplyCollapseVisual(frame.arrow, nil, entry.expanded, not (fold and fold.heading == entry.heading))
     end
     local shortcut = ui.headingActions and ui.headingActions[entry.heading]
     frame:SetWidth(ui.inspectWidth - 8 - (shortcut and shortcut:GetWidth() + 4 or 0))
@@ -1158,6 +1356,23 @@ local function PaintEntry(ui, entry, top, cache)
     cache.visible[frame] = true
     return math.max(1, (frame:GetHeight() or 0) + 4)
 end
+-- An entry painted under the section that moves hangs under the tail (`under`: the section's lower edge, down the list);
+-- PaintEntry places it anew once the fold is over.
+local function Hang(ui, cache, entry, under)
+    local s = entry.setting
+    local frame
+    if s then frame = cache.widgets[s.key] else frame = (entry.disclosure and cache.disclosures or cache.headers)[entry.heading] end
+    if not (frame and cache.visible[frame]) then return end
+    local tail, y = ui.sectionTail, frame._msuf2AtY
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", tail, "BOTTOMLEFT", frame._msuf2AtX, under - y)
+    frame._msuf2AtY = nil
+    local shortcut = not s and ui.headingActions and ui.headingActions[entry.heading]
+    if shortcut then
+        shortcut:ClearAllPoints()
+        shortcut:SetPoint("TOPRIGHT", tail, "BOTTOMRIGHT", -4, under - y + 4)
+    end
+end
 function Inspector.PaintRows(ui, settling)
     local cache = ui.currentRows
     if not cache or ui.paintingRows then return end
@@ -1172,20 +1387,35 @@ function Inspector.PaintRows(ui, settling)
     -- The top of every entry, where a wheel step may land (see SnapScroll); the toolbar above the first entry is one too.
     local tops, count, entries = ui.entryTops or {}, 1, ui.entries
     ui.entryTops, tops[1] = tops, 0
+    local above, below = offset - 64, offset + height + 64
+    -- A section that opens or closes is laid out open (PlayFold): SectionStep shows its rows and moves what hangs under it.
+    local fold, inside, under = ui.sectionFold, false, nil
+    if fold and fold.heading then
+        fold.entries, fold.first, fold.last, fold.top, fold.bottom = entries, 1, 0, 0, 0
+        Tail(ui, "sectionTail", ui.inspectorChild)
+    else fold = nil end
     for index, entry in ipairs(entries) do
         local s = entry.setting
         local size = s and (cache.heights[s.key] or s.height or s.kind == "toggle" and 32 or 48) or 24
-        local head = entry.block == "head" and index > 1 and entries[index - 1].setting and BLOCK_GAP or 0
+        local top = y + (entry.block == "head" and index > 1 and entries[index - 1].setting and BLOCK_GAP or 0)
         local reveal = s and s.key == ui.revealSetting
         count = count + 1
         tops[count] = y
         if reveal then revealAt = y end
-        if reveal or (y + head + size >= offset - 64 and y <= offset + height + 64) then
-            local actual = PaintEntry(ui, entry, y + head, cache)
-            if s then cache.heights[s.key], size = actual, actual end
+        if fold and not s then
+            -- What the closing section pulls into view is painted as well; its own rows below the view never come into it.
+            if inside then inside, under, fold.bottom, below = false, y, y, below + y - fold.top end
+            if entry.heading == fold.heading then inside, fold.first, fold.top = true, index + 1, y + size end
         end
-        y = y + head + size
+        if reveal or (top + size >= above and y <= below) then
+            local actual = PaintEntry(ui, entry, top, cache)
+            if s then cache.heights[s.key], size = actual, actual end
+            if under then Hang(ui, cache, entry, under) end
+        end
+        y = top + size
+        if inside and s then fold.last = index end
     end
+    if inside then fold.bottom = y end
     for i = #tops, count + 1, -1 do tops[i] = nil end
     for frame in pairs(oldVisible) do
         if not cache.visible[frame] then frame:Hide() end
@@ -1202,7 +1432,16 @@ function Inspector.PaintRows(ui, settling)
         end
         if pick then last = pick + height end
     end
-    ui.inspectorChild:SetHeight(math.max(1, last))
+    if fold then
+        local tail, child = ui.sectionTail, ui.inspectorChild
+        tail:ClearAllPoints()
+        tail:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -fold.top)
+        tail:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -fold.top)
+        fold.height = last
+        SectionStep(ui, fold)
+    else
+        ui.inspectorChild:SetHeight(math.max(1, last))
+    end
     if revealAt then
         local desired = math.max(0, math.min(revealAt, last - height))
         if math.abs(desired - offset) < 1 then
@@ -1237,22 +1476,27 @@ local function NewTurnOn(ui, canToggle)
 end
 -- A part without actions walks this one table at every paint; nothing ever writes it.
 local NO_ACTIONS = {}
-local function Actions(ui, part)
+-- The part's actions: its adapter's, and the colors palette of a part whose adapter names none. They are known before the rows
+-- are listed: a color a palette sets now (the second result names the palette's colors) is not listed a second time as a row.
+local function PartActions(ui, part)
     local hook = ui.mod.adapter.Actions
     local actions = hook and hook(part, ui.scope, ui)
-    local buttons = ui.actionButtons or {}
-    ui.actionButtons, ui.headingActions, ui.headerPalette = buttons, nil, nil
-    local hasPalette
+    local hasPalette, colors
     for _, action in ipairs(actions or NO_ACTIONS) do
-        if action.palette then hasPalette = true break end
+        hasPalette, colors = hasPalette or action.palette, action.colors or colors
     end
     if not hasPalette then
         local palette = M.EditorRows.PartPalette(ui, part)
         if palette then
             actions = actions or {}
-            actions[#actions + 1] = palette
+            actions[#actions + 1], colors = palette, palette.colors
         end
     end
+    return actions, colors
+end
+local function Actions(ui, part, actions)
+    local buttons = ui.actionButtons or {}
+    ui.actionButtons, ui.headingActions, ui.headerPalette = buttons, nil, nil
     -- A part whose own list switch is off says so once, in place of a reason line on every greyed row (Rows.NeedsText). The hook may
     -- hand back a table it keeps across paints (the group editor's status text), so the off note is held in locals, never written to it.
     local noteText, noteKey, tone = actions and actions.note
@@ -1329,6 +1573,8 @@ local function Actions(ui, part)
             b._msuf2Label._msuf2AlwaysHidden = action.palette
             b._msuf2Label:SetShown(not action.palette)
         end
+        -- An outline color the palette lists in place of its row keeps that row's gear, beside the button.
+        if action.colors or b._msuf2OutlineGear then M.PaletteOutlineGear(b, action.colors and ui.inPalette) end
         local width = action.palette and 36 or T.MeasureButtonWidth(b, 44, ui.inspectWidth)
         b:SetWidth(width)
         local enabled = not locked and action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()) and true or false
@@ -1418,27 +1664,29 @@ local function FollowsPreview(ui, part)
 end
 -- A part picked again lists the entries it listed last time: the build's marks on the tab buttons are replayed. A revealed or
 -- inspected setting, and a part whose rows follow the preview (geometry), always build anew. A menu data change no refresh reached
--- (the Suite loading after the menu, a write that only marks the menu dirty) ends them too.
-local function PartEntries(ui, part, cache)
+-- (the Suite loading after the menu, a write that only marks the menu dirty) ends them too. The colors the part's palette sets
+-- (ui.inPalette, of the palette's `colors`) follow the same saved state: they are asked with the build and kept with the entries.
+local function PartEntries(ui, part, cache, colors)
     local mode, epoch, built, rev = ui.inspectorMode, ui.entriesEpoch or 0, cache.built, M._msuf2MenuDataRevision
     local plain = not (ui.revealSetting or ui.inspectedSetting)
     if plain and built and built.part == part and built.epoch == epoch and built.mode == mode and built.rev == rev then
-        ui.inspectorMode = built.shownMode
+        ui.inspectorMode, ui.inPalette = built.shownMode, built.offered
         ui.basicButton:SetShown(built.basic)
         ui.allButton:SetShown(built.all)
         if ui.layerButton then ui.layerButton:SetShown(built.layer) end
         if built.total then Panels.AllCount(ui, built.total) end
-        return built.entries, built.fold
+        return built.entries
     end
+    local offered = colors and M.EditorRows.InPalette(ui, colors) or nil
+    ui.inPalette = offered
     local entries = BuildEntries(ui, part, mode)
-    local fold = FoldsHeadings(entries)
     cache.built = nil
     if plain and not FollowsPreview(ui, part) then
-        cache.built = { part = part, epoch = epoch, rev = rev, mode = mode, entries = entries, fold = fold, shownMode = ui.inspectorMode,
+        cache.built = { part = part, epoch = epoch, rev = rev, mode = mode, entries = entries, offered = offered, shownMode = ui.inspectorMode,
             basic = ui.basicButton:IsShown(), all = ui.allButton:IsShown(),
             layer = ui.layerButton and ui.layerButton:IsShown() or false, total = ui.allButton._msuf2AllTotal }
     end
-    return entries, fold
+    return entries
 end
 function Inspector.Refresh(ui)
     if not (ui.columns and ui.inspectorPanel) then return end
@@ -1471,13 +1719,22 @@ function Inspector.Refresh(ui)
         ui.refreshEditorControls = nil
         local cache = RowsForPart(ui, part, width)
         if ui.currentRows ~= cache then
+            -- A section still moving belongs to the rows that are left (another part, scope or width): its fold ends there. Those
+            -- rows are listed anew when they come back, and the rows shown now list their own sections at rest.
+            local fold = ui.sectionFold
+            if fold and fold.heading then
+                fold.heading = nil
+                fold.driver:Stop()
+                if ui.currentRows then ui.currentRows.built = nil end
+            end
             HideVisible(ui.currentRows)
             if ui.hiddenPreviews then StopHiddenPreviews(ui, ui.inspectedKey, ui.scope) end
         end
         ui.shownPart, ui.inspectWidth, ui.currentRows = part, width, cache
-        ui.entries, ui.foldHeadings = PartEntries(ui, part, cache)
+        local actions, colors = PartActions(ui, part)
+        ui.entries = PartEntries(ui, part, cache, colors)
         ui.shownMode = ui.inspectorMode
-        Actions(ui, part)
+        Actions(ui, part, actions)
         Inspector.RefreshReset(ui)
         local top = (ui.basicButton:IsShown() or ui.resetPart and ui.resetPart:IsShown()) and 92 or 60
         ui.inspectorPanel:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 6, -top)

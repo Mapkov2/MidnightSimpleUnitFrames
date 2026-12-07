@@ -16,7 +16,9 @@ local targetParts = {
 }
 targetParts[2].presence = target[1]
 target[1].control = "contract.health.enabled"
-target[199].color = true
+-- The part's palette asks the specs for each color row when the rows are listed, and a spec is found by the control id every
+-- setting of the editors carries. This one has no spec, so no palette sets it and it keeps its row.
+target[199].color, target[199].control = true, "contract.health.color"
 target[200].layer = true
 target[178].label = "Absorb shield"
 target[179].geometry = "x"
@@ -124,6 +126,8 @@ ui:RefreshSelection()
 assert(ui:Reveal("target", "health", target[179]) and ui.currentRows.widgets.target179:IsShown(),
     "geometry with no available native handle lost its editor")
 assert(ui:Reveal("target", "health", "target199") and ui.inspectorMode == "all")
+assert(ui.headerPalette and ui.currentRows.widgets.target199:IsShown() and not ui.inPalette[target[199]],
+    "a color no spec answers for lost its row to the part's palette")
 assert(ui:Reveal("target", "health", "target200") and ui.inspectorMode == "layer")
 assert(#ui.layerButton._msuf2LayerSquares == 2, "native layer symbol missing")
 World.FireScript(ui.layerButton, "OnClick", "LeftButton")
@@ -242,6 +246,8 @@ assert(Listed("Resource Bar").known == 3 and Listed("Resource Bar").enabled == 1
 for _, header in ipairs(ui.listHeaders) do
     if header:IsShown() and header.heading == "Resource Bar" then World.FireScript(header, "OnClick") break end
 end
+-- The group shuts with the menu's fold motion: its rows leave the list once it is closed.
+M.Theme.StopAllMenuAnimations()
 assert(Listed("Resource Bar").enabled == 1 and not Listed(first), "folding changed the active count")
 TypeQuery("Independent")
 assert(#ui.matches == 1 and ui.matches[1].switch == first, "search exposed an off child switch")

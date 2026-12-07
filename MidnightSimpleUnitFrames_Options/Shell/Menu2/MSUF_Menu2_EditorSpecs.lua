@@ -135,9 +135,10 @@ function Specs.FrameReason(scope)
     if scope:find("^gf_") then return M.GroupPage.FrameDisabledReason() end
     return M.UnitPage.FrameDisabledReason(scope)
 end
--- The frame gate and the row's own rule: may this row be edited now (the frame is on, decl.enabled holds).
-function Specs.Gate(decl, scope, ui)
-    if not decl.alwaysOn and not Specs.FrameOn(scope, ui) then return false end
+-- The frame gate and the row's own rule: may this row be edited now (the frame is on, decl.enabled holds). frameOn: the caller
+-- has just read this scope's frame as on (a palette asks once for all its colors, not once per color).
+function Specs.Gate(decl, scope, ui, frameOn)
+    if not (frameOn or decl.alwaysOn) and not Specs.FrameOn(scope, ui) then return false end
     return not decl.enabled or Specs.Run(decl, decl.enabled, scope)
 end
 
@@ -239,7 +240,7 @@ function Specs.RowAccess(setting, scope)
             get, set = Schema.Access(declaration)
         end
         if declaration then
-            entry = { ctx = ctx, kind = kind, decl = decl, declaration = declaration }
+            entry = { ctx = ctx, kind = kind, decl = decl, declaration = declaration, unit = unit }
             function entry.get(...) return Specs.Run(decl, get, ...) end
             function entry.set(...) return Specs.RunWrite(decl, set, ...) end
             function entry.enabled() return Specs.Gate(decl, unit) end

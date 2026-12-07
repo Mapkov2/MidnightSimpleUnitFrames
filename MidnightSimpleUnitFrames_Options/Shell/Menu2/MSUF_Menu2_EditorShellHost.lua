@@ -104,7 +104,7 @@ function host.ScopeChanged(ui)
     ui.inspectedKey, ui.inspectorMode = ui.partForScope[ui.scope], "basics"
     ui.inspectedSetting, ui.revealSetting = nil, nil
     panels.Inspector.Invalidate(ui)
-    panels.List.CloseGroups(ui)
+    panels.List.Enter(ui)
     SetParts(ui)
     if ui.inspectorPanel then M.Theme.ScrollToTop(ui.inspectorPanel) end
     HeaderAction(ui)
@@ -158,6 +158,12 @@ function host.InitEditor(ui, spec, setScope)
         if record then self.refreshEditorControls = true end
         self.revealSetting = record and record.key or nil
         local ok = self:SelectPart(key, true, record, mode)
+        -- A color the part's palette sets has no row to show: the reveal ends on the palette's button.
+        if ok and record and self.inPalette and self.inPalette[record] then
+            self.revealSetting = nil
+            M.EditorPilot.Flash(self.headerPalette)
+            return true
+        end
         if ok and record and record == self.partByKey[key].presence and not self.partByKey[key].sidebarParent then
             self.revealSetting = nil
             return panels.List.RevealPresence(self, self.partByKey[key])
@@ -173,19 +179,26 @@ function host.InitEditor(ui, spec, setScope)
     SetParts(ui)
 end
 function host.Activate(ui)
-    local adapter = ui.mod.adapter
+    local mod, adapter = ui.mod, ui.mod.adapter
     local body = ui.body
     body:HookScript("OnHide", function()
+        -- A resize or a re-layout hides the page with no page active and shows it again (Window.lua's RebuildActivePageForResize);
+        -- a page rebuild hides an invalidated entry; a minimized window (the button, Edit Mode parking it) hides with its page and
+        -- comes back to it. Every other hide leaves the editor.
+        local entry, window = ui.ctx.entry, M.frame
+        mod.left = M.activeKey ~= nil and not (entry and entry._msuf2Invalidated) and not (window and window._msuf2Minimized)
         if adapter.OnHide then adapter.OnHide(ui) end
         if ui.search and ui.search:HasFocus() then ui.search:ClearFocus() end
     end)
     body:HookScript("OnShow", function()
         panels.Inspector.Invalidate(ui)
-        panels.List.CloseGroups(ui)
+        if mod.left then
+            mod.left = nil
+            panels.List.Enter(ui)
+        end
         if adapter.OnShow then adapter.OnShow(ui) end
         if ui.inspector then ui:Paint() end
     end)
-    panels.List.CloseGroups(ui)
     if ui.inspectedKey and adapter.Select then adapter.Select(ui, ui.partByKey[ui.inspectedKey], true) end
 end
 

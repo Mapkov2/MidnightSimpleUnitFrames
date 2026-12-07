@@ -253,6 +253,15 @@ do
             if hit.heading and not hit.folded then open[#open + 1] = hit.heading end
         end
         assert(#open == 1 and open[1] == group, "a part pick opened " .. table.concat(open, ",") .. " instead of its own group")
+        -- Entering keeps the group that shows the row of the part the inspector still shows, and no other.
+        Scope("raid")
+        Scope("party")
+        for _, hit in ipairs(ui.listEntries) do
+            assert(not hit.heading or hit.folded == (hit.heading ~= group), "after a scope switch group " .. tostring(hit.heading)
+                .. (hit.folded and " is closed" or " is open"))
+        end
+        -- The pinned part is in no group: with it in the inspector, the group opened for the pick closes.
+        assert(ui:SelectPart(ui.mod.spec.global) ~= false)
         Scope("raid")
         Scope("party")
         for _, hit in ipairs(ui.listEntries) do
@@ -830,6 +839,13 @@ local function AppearanceField(scope, partKey, field)
     for _, row in ipairs(part.settings) do
         if row.savedKey == "gf_" .. scope .. "." .. field then
             assert(M.EditorPilot.RevealResult(row.page, { controlId = row.control, settingKey = row.savedKey }))
+            -- A color the part's palette sets has no row (EditorRows.InPalette): the reveal ends on the palette, which writes it.
+            local offered = ui.inPalette and ui.inPalette[row]
+            if offered then
+                assert(ui.scope == scope and ui.inspectedKey == partKey and ui.headerPalette:IsVisible(), row.savedKey)
+                -- The picker's commit has the editor read again (W.OpenContextColors), as the row's own write did.
+                return { get = offered.get, set = function(...) offered.set(...) ui:RefreshSelection() end }
+            end
             local widget = assert(ui.unitEditorWidgets[row.key])
             assert(ui.scope == scope and ui.inspectedKey == partKey and widget:IsVisible() and widget:IsEnabled(), row.savedKey)
             assert(not widget._msuf2EditorTool, row.savedKey)

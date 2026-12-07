@@ -43,6 +43,7 @@ end
 local function Show(scope, part)
     assert(ui:SetScope(scope) and ui:SelectPart(part, true, nil, "all"))
     ui:RefreshSelection()
+    World.OpenSections(ui)
     mw:RunTimers()
 end
 local function Row(label)

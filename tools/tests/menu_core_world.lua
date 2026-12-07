@@ -43,6 +43,17 @@ local function FireButtonScript(frame, name, ...)
     if result then return unpack(result, 1, result.n) end
 end
 MenuWorld.FireScript = FireScript
+-- The full list of an editor part opens with its sections closed: a test that reads every row of the part opens them first.
+function MenuWorld.OpenSections(ui)
+    for _ = 1, 4 do
+        local shut = false
+        for _, entry in ipairs(ui.entries) do
+            if entry.heading and entry.disclosure and not entry.expanded then ui.currentRows.openDetails[entry.heading], shut = true, true end
+        end
+        if not shut then return end
+        ui:RefreshSelection()
+    end
+end
 
 local function FireVisibilityScripts(frame)
     if not frame or frame._menuCoreWorldVisibility then return end

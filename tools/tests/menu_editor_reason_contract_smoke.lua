@@ -61,6 +61,7 @@ end
 local function Show(ui, scope, part)
     assert(ui:SetScope(scope) and ui:SelectPart(part, true, nil, "all"))
     ui:RefreshSelection()
+    World.OpenSections(ui)
     mw:RunTimers()
 end
 local function Row(ui, label)
@@ -201,6 +202,7 @@ end
 local function CheckPart(ui, part, state)
     assert(ui:SelectPart(part.key, true, nil, "all"))
     ui:RefreshSelection()
+    World.OpenSections(ui)
     mw:RunTimers()
     for _, entry in ipairs(ui.entries) do
         local s = entry.setting
@@ -252,12 +254,35 @@ Sweep(Editor("uf_player", "uf_editor"), "unit editor", { "default", "off", "on" 
 Sweep(Editor("raid", "gf_editor"), "group editor", { "default", "frame", "off" })
 assert(checked > 200 and greyed > 20 and spoke > 10 and pads > 0,
     ("the sweep saw too little: %d rows, %d grey, %d with a reason, %d pads"):format(checked, greyed, spoke, pads))
-if #problems > 0 then
-    table.sort(problems)
-    error(#problems .. " greyed rows give no reason:\n  " .. table.concat(problems, "\n  "), 0)
+-- The sweep opens every section of a full list. Until 2026-12-06 it saw only the sections a part showed open, and the rows of
+-- the others (aura bars while the bar display is off, portrait rows of another portrait mode) were never judged: those
+-- greyed rows give no reason yet. menu_editor_reason_known_gaps.lua names each of them with its clients, so a new one fails here
+-- also when another row gained its reason in the same change. The list stays exact: a row it names for this client that is no
+-- longer greyed without a reason fails as well, until its line (or the client's letter) is taken off.
+local letter = ({ Mainline = "M", Vanilla = "V", TBC = "T", Mists = "P", Forever = "F" })[client]
+local known, fresh, stale = {}, {}, {}
+for clients, problem in assert(loadfile(root .. "/tools/tests/menu_editor_reason_known_gaps.lua"))():gmatch("(%u+) ([^\n]+)") do
+    if letter and clients:find(letter, 1, true) then known[problem] = false end
+end
+for _, problem in ipairs(problems) do
+    if known[problem] == nil then fresh[#fresh + 1] = problem end
+    known[problem] = true
+end
+if #fresh > 0 then
+    table.sort(fresh)
+    error(("%d greyed rows give no reason and are no known gap:\n  "):format(#fresh) .. table.concat(fresh, "\n  "), 0)
+end
+for problem, seen in pairs(known) do
+    if not seen then stale[#stale + 1] = problem end
+end
+if #stale > 0 then
+    table.sort(stale)
+    error(("%d known gaps are gone on %s: take them (or the letter %s) off menu_editor_reason_known_gaps.lua:\n  "):format(#stale, client,
+        letter) .. table.concat(stale, "\n  "), 0)
 end
 if client == "Mainline" then
     for _, rule in ipairs(ALLOWED) do assert(rule.hits > 0, "a stale allowlist rule: " .. rule.why) end
 end
 
-print(("PASS every greyed editor row says why (%d rows, %d grey, %d with a reason, %d allowlisted): %s"):format(checked, greyed, spoke, exempt, client))
+print(("PASS no new greyed editor row without a reason and no stale known gap (%d rows, %d grey, %d with a reason, %d allowlisted,"
+    .. " %d known gaps): %s"):format(checked, greyed, spoke, exempt, #problems, client))

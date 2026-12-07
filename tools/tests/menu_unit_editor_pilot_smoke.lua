@@ -25,7 +25,9 @@ local function ShowSetting(ui, scope, id, key)
             if row.control == id and (not key or row.savedKey == key) then
                 assert(ui:Reveal(scope, part.key, row))
                 mw:RunTimers()
-                local widget = row.previewSize and ui.unitBox._msuf2SelectionBar.editSize or ui.unitEditorWidgets and ui.unitEditorWidgets[row.key]
+                -- A color the part's palette sets has no row (EditorRows.InPalette): it is edited on the palette's button, where the reveal ends.
+                local widget = ui.inPalette and ui.inPalette[row] and ui.headerPalette
+                    or row.previewSize and ui.unitBox._msuf2SelectionBar.editSize or ui.unitEditorWidgets and ui.unitEditorWidgets[row.key]
                 assert(widget and widget:IsVisible(), "inspector did not display " .. id)
                 assert(not widget._msuf2EditorTool, "expected a native editor binding for " .. id)
                 return widget
@@ -118,6 +120,7 @@ local function CheckBarLook(ui)
     assert(g.enableHealthGradient and target.healthColorMode == "UNIFIED")
     local function Control(suffix)
         local widget = ShowSetting(ui, "all frames", prefix .. suffix)
+        if widget == ui.headerPalette then return widget end
         local holder = widget:GetParent()
         if not holder._menuCoreWorldVisibility then
             World.FireVisibilityScripts(holder)
@@ -256,6 +259,8 @@ local function CheckPilot()
     first.GetCenter = function() return 0, 63 end
     World.FireScript(first, "OnDragStop")
     assert(db.general.hlPrioOrder[1] == oldSecond and db.general.hlPrioOrder[2] == oldFirst)
+    -- The palette's picker belongs to its part (the color has no row of its own): it writes until the part is left.
+    assert(ui:SelectPart("Health", true))
     pickerTarget.setRGB(.3, .5, .7, .8)
     assert(db.general.barOutlineColorG == .4, "a closed shared color picker wrote another edit")
     db.target.fontOverride, db.target.hlOverride, db.target.hlPrioEnabled = true, true, true

@@ -9,7 +9,7 @@ MSUF = MSUF or {}
 local ExportPublic = MSUF.ExportPublic
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local MENU_STATE_VERSION = 6
+local MENU_STATE_VERSION = 7
 local MENU_STATE_TABLE_FIELDS = M.WordList [[
     accordionState navHeaderState unitTextTabSelection unitTextSlotSelection unitPortraitTabSelection
     unitStatusSelection unitStatusTabSelection gfTextTabSelection gfTextSlotSelection
@@ -69,6 +69,8 @@ local function MigrateMenuState(state, oldVersion)
         state.auraStylePreviewScope = nil
         state.auraStylePreviewMode = nil
     end
+    -- The editor's parts list keeps one open group per scope now (editorOpenGroup).
+    if oldVersion < 7 then state.editorClosedGroups = nil end
 end
 local function EnsurePersistentMenuState()
     local liveDB = MSUF_GlobalDB
