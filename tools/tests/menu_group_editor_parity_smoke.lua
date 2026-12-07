@@ -224,4 +224,23 @@ local castbarNote = unitUI.actionsNote
 Check(castbarNote and castbarNote:IsShown() and castbarNote:GetText():find("castbar is off", 1, true), "the castbar note did not show")
 Check(not Painted(castbarNote, warning), "the castbar note is drawn in the warning colour")
 Check(castbarNote ~= note, "the unit and group editors share a note label")
+
+-- 4. A status text part keeps its hook's action table across paints. Its "is off" note goes with the switch coming back on.
+party.enabled = true
+ui = M.GroupEditor.Open("party", "Whole group")
+Fit(ui)
+local textPart
+for _, candidate in pairs(ui.partByKey) do
+    local status = candidate.presence and candidate.presence.status
+    if status and M.GroupPreviewModel.StatusSpecIsText(status) then textPart = candidate break end
+end
+Check(textPart, "no status text part to check its off note")
+ui:SelectPart(textPart.key)
+Fit(ui)
+Check(ui.mod.adapter.SetPresence(textPart, "party", false), "the status text switch did not turn off")
+ui:RefreshSelection()
+Check(ui.actionsNote and ui.actionsNote:IsShown() and ui.actionsNote:GetText():find("is off.", 1, true), "the off status text did not say so")
+Check(ui.mod.adapter.SetPresence(textPart, "party", true), "the status text switch did not turn on")
+ui:RefreshSelection()
+Check(not (ui.actionsNote and ui.actionsNote:IsShown()), "the status text kept its off note after it was switched on")
 print("menu_group_editor_parity_smoke: " .. flavor .. " passed (" .. checks .. " checks)")

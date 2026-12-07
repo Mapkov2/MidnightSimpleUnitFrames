@@ -242,7 +242,7 @@ local function Search(ui)
                         if not score and not partScore and #clauses > 1 then
                             local context = Tr(partLabel) .. " " .. (switch and Tr(setting.switchLabel) or SettingLabel(setting))
                             local match = Match(ui, context, query, clauses, fuzzy, true)
-                            if match then score = math.min(match, 4500) end
+                            if match then score = math.min(match, LITERAL) end
                         end
                         if score then AddHit(hits, part, setting, score, switch) end
                     end
@@ -839,9 +839,28 @@ local function SnapScroll(ui, target, delta)
     end
     return snapped
 end
+-- A live preview whose row was hidden inside the shown part (scrolled out, or off the Basics list) keeps running and is remembered
+-- in ui.hiddenPreviews (Specs.DispelPreviewLifecycle): that row never hides again, so the shell ends the preview where the part or the
+-- scope is left (the row cache swaps) or the inspector hides. keepPart and keepScope name what stays shown.
+local function StopHiddenPreviews(ui, keepPart, keepScope)
+    local hidden = ui.hiddenPreviews
+    if not hidden then return end
+    -- A stop can reach back into the editor, so none runs while the table is walked.
+    local stops
+    for control, record in pairs(hidden) do
+        if record.part ~= keepPart or record.scope ~= keepScope then
+            hidden[control] = nil
+            stops = stops or {}
+            stops[control] = record.stop
+        end
+    end
+    if not next(hidden) then ui.hiddenPreviews = nil end
+    if stops then for control, stop in pairs(stops) do stop(control) end end
+end
 function Inspector.Build(ui)
     local panel = NewPanel(ui.body)
     ui.inspector = panel
+    panel:HookScript("OnHide", function() StopHiddenPreviews(ui) end)
     ui.partTitle = Title(panel, "")
     ui.partTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", 9, -9)
     ui.partTitle:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -9)
@@ -1191,13 +1210,15 @@ local function NewTurnOn(ui, canToggle)
     ui.turnOnButtons = buttons
     return buttons[canToggle]
 end
+-- A part without actions walks this one table at every paint; nothing ever writes it.
+local NO_ACTIONS = {}
 local function Actions(ui, part)
     local hook = ui.mod.adapter.Actions
     local actions = hook and hook(part, ui.scope, ui)
     local buttons = ui.actionButtons or {}
     ui.actionButtons, ui.headingActions, ui.headerPalette = buttons, nil, nil
     local hasPalette
-    for _, action in ipairs(actions or {}) do
+    for _, action in ipairs(actions or NO_ACTIONS) do
         if action.palette then hasPalette = true break end
     end
     if not hasPalette then
@@ -1207,25 +1228,23 @@ local function Actions(ui, part)
             actions[#actions + 1] = palette
         end
     end
-    -- A part whose own list switch is off says so once, in place of a reason line on every greyed row (Rows.NeedsText).
-    local off = part.presence and not (actions and actions.note) and M.UnitEditorRows.PartOff(ui, part)
+    -- A part whose own list switch is off says so once, in place of a reason line on every greyed row (Rows.NeedsText). The hook may
+    -- hand back a table it keeps across paints (the group editor's status text), so the off note is held in locals, never written to it.
+    local noteText, noteKey, tone = actions and actions.note
+    if noteText then noteKey, tone = actions.noteKey, actions.tone end
+    local off = part.presence and not noteText and M.UnitEditorRows.PartOff(ui, part)
     if off then
         -- The words depend on the part and its scope only (the locale is fixed for the session).
         if part.offNoteScope ~= ui.scope then
             part.offNote, part.offNoteScope = M.Format("%s is off.", Tr(PartLabel(ui, part))), ui.scope
         end
-        -- Nothing else is set on the shared table, so it is reused rather than rebuilt on every paint.
-        if not actions then
-            actions = ui.offActions or {}
-            ui.offActions = actions
-        end
-        actions.note, actions.noteKey = part.offNote, part
+        noteText, noteKey = part.offNote, part
     end
     local x, y, toolbar = 4, 2, false
     local bar = ui.actionsBar
-    if actions and actions.note then
+    if noteText then
         -- An off part keeps its own line (noteKey), so a switch between two of them only shows one and hides the other.
-        local lines, key = ui.noteLines, actions.noteKey or "shared"
+        local lines, key = ui.noteLines, noteKey or "shared"
         if not lines then lines = {} ui.noteLines = lines end
         local note = lines[key]
         if not note then
@@ -1235,35 +1254,35 @@ local function Actions(ui, part)
         if ui.actionsNote and ui.actionsNote ~= note then ui.actionsNote:Hide() end
         ui.actionsNote = note
         -- Laid out once per text, width and tone.
-        if note.laidText ~= actions.note or note.laidWidth ~= ui.inspectWidth or note.laidTone ~= actions.tone then
+        if note.laidText ~= noteText or note.laidWidth ~= ui.inspectWidth or note.laidTone ~= tone then
             -- A toned note (a warning) carries a bar at its left, so it does not read as one more link line.
-            local indent = actions.tone and 8 or 0
+            local indent = tone and 8 or 0
             note:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4 + indent, -2)
             note:SetWidth(ui.inspectWidth - 8 - indent)
             note:SetWordWrap(true)
-            T.SetTranslatedText(note, Tr(actions.note))
-            TintLabel(note, nil, actions.tone)
-            note.laidText, note.laidWidth, note.laidTone = actions.note, ui.inspectWidth, actions.tone
+            T.SetTranslatedText(note, Tr(noteText))
+            TintLabel(note, nil, tone)
+            note.laidText, note.laidWidth, note.laidTone = noteText, ui.inspectWidth, tone
             note.laidHeight = math.ceil(note:GetStringHeight() or 0)
         end
         note:Show()
         local height = note.laidHeight
         y = math.max(22, height + 6)
-        if actions.tone then
+        if tone then
             if not bar then
                 bar = Pixel(ui.inspectorChild:CreateTexture(nil, "ARTWORK"))
                 bar:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4, -2)
                 bar:SetWidth(2)
                 ui.actionsBar = bar
             end
-            local c = T.colors[actions.tone]
+            local c = T.colors[tone]
             bar:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
             bar:SetHeight(height)
             bar:Show()
         end
     elseif ui.actionsNote then ui.actionsNote:Hide() end
-    if bar and not (actions and actions.note and actions.tone) then bar:Hide() end
-    for i, action in ipairs(actions or {}) do
+    if bar and not (noteText and tone) then bar:Hide() end
+    for i, action in ipairs(actions or NO_ACTIONS) do
         local b = buttons[i] or Panels.Button(ui.inspectorChild, "", ActionClick)
         buttons[i] = b
         b.action = action
@@ -1304,7 +1323,7 @@ local function Actions(ui, part)
             x, toolbar = x + width + 4, true
         end
     end
-    for i = #(actions or {}) + 1, #buttons do buttons[i]:Hide() end
+    for i = #(actions or NO_ACTIONS) + 1, #buttons do buttons[i]:Hide() end
     -- "Turn on" is not an action slot, and one button per enabled state: a button whose state flips between two parts repaints its
     -- gradient on every flip, so a part switch only shows one and hides the other.
     if off or ui.turnOnButton then
@@ -1329,7 +1348,7 @@ local function Actions(ui, part)
             toolbar = true
         end
     end
-    ui.actionsHeight = toolbar and y + 30 or actions and actions.note and y or 0
+    ui.actionsHeight = toolbar and y + 30 or noteText and y or 0
 end
 function Inspector.RefreshReset(ui)
     local api, part = ui.mod.adapter.ResetPart, ui.partByKey[ui.inspectedKey]
@@ -1417,7 +1436,10 @@ function Inspector.Refresh(ui)
         if refresh then Inspector.Invalidate(ui) end
         ui.refreshEditorControls = nil
         local cache = RowsForPart(ui, part, width)
-        if ui.currentRows ~= cache then HideVisible(ui.currentRows) end
+        if ui.currentRows ~= cache then
+            HideVisible(ui.currentRows)
+            if ui.hiddenPreviews then StopHiddenPreviews(ui, ui.inspectedKey, ui.scope) end
+        end
         ui.shownPart, ui.inspectWidth, ui.currentRows = part, width, cache
         ui.entries, ui.foldHeadings = PartEntries(ui, part, cache)
         ui.shownMode = ui.inspectorMode
