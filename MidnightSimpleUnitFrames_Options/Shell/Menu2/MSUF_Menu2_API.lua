@@ -301,6 +301,11 @@ RegisterMenuCommand({
             return
         end
         if M.BlockCombatAction and M.BlockCombatAction() then return end
+        -- Re-arming without a Suite to continue into would show nothing and open the setup unasked once one is installed.
+        if not MSUF.SuiteLink.CanContinueSetup() then
+            print("|cff00b7ebMSUF|r: " .. M.Tr("The first-start setup needs the MSUF Suite."))
+            return
+        end
         firstLoad:Reset()
         M.InvalidatePage("home")
         M.Open("home")

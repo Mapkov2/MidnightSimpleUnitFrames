@@ -264,6 +264,15 @@ local function Owed() return FL:ShouldShowDashboard() or FL:IsFirstRunPending() 
 installed = false
 Arm("fresh", "pending")
 assert(not Owed(), "a fresh install without the Suite owes no setup")
+-- The dev replay refuses without a Suite: re-arming would show nothing now and open the setup unasked once a Suite arrives.
+do
+    local printed, print = {}, mw.env.print
+    mw.env.print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") end
+    core.SlashCommands.Dispatch("firstload")
+    mw.env.print = print
+    assert(FL:GetState().installReason == "no_saved_variables", "/msuf firstload re-armed a setup that cannot continue without the Suite")
+    assert(#printed == 1 and printed[1]:find("needs the MSUF Suite", 1, true), "/msuf firstload did not say why it refused")
+end
 SelectHome(true)
 assert(not M.IsUnitFrameSetupActive() and Button("Frame Presets") and Button("Wago Profiles"),
     "a no-Suite install must show the Dashboard, not a setup scene by itself")
@@ -331,7 +340,8 @@ assert(not Owed(), "an active record still owes the setup")
 Arm("fresh", "pending")
 assert(FL:ShouldShowDashboard() == not forever and FL:IsFirstRunPending() == not forever,
     "a fresh install with the Suite owes the setup, except on Forever")
-FL:Reset()
+core.SlashCommands.Dispatch("firstload")
+assert(FL:GetState().installReason == "debug_forced_fresh", "/msuf firstload did not replay the setup with a Suite installed")
 assert(FL:ShouldShowDashboard() and FL:IsFirstRunPending(), "the debug reset must re-arm the setup on every client")
 SelectHome(true)
 assert(M.IsUnitFrameSetupActive() and Button("Preview a complete layout") and Button("Continue with these frames"),
