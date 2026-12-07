@@ -511,7 +511,9 @@ local function ShowPreview(ui)
             end
         end
         M.GroupPreview.RegisterNative(ui.groupBox, ui.ctx)
-        ui.groupBox._msufGFPreviewHostShown = function() return not Sections.Titles[ui.scope] and ui.scope ~= "priority" and ui.groupHost:IsVisible() end
+        ui.groupBox._msufGFPreviewHostShown = function()
+            return not Sections.Titles[ui.scope] and ui.scope ~= "priority" and M.EditorPreview.Shown(ui.groupHost)
+        end
     end
     M.EditorPreview.Attach(ui.groupBox, ui.scope, function(tab, part, handle, source)
         if ui.scope ~= tab then return false end
@@ -532,7 +534,7 @@ function adapter.OnScope(scope, ui)
     if ui and ui.groupBox then ui.groupBox._msuf2SelectionBar.inspectedStatus = nil end
     M.AuraLists.Hide(ui)
     if ui.groupCopy then ui.groupCopy.Hide() end
-    if ui.groupHost and ui.groupHost:IsVisible() then ShowPreview(ui) end
+    if ui.groupHost and M.EditorPreview.Shown(ui.groupHost) then ShowPreview(ui) end
 end
 function adapter.OnHide(ui)
     if ui.prioritySample then ui.prioritySample:Hide() end
@@ -544,7 +546,7 @@ function adapter.OnHide(ui)
 end
 function adapter.PreviewField(ui, _, setting)
     local box = ui.groupBox
-    if setting.previewSize and box and box:IsVisible() then
+    if setting.previewSize and box and M.EditorPreview.Shown(box) then
         return box._handles["status_" .. (setting.status and setting.status.value or "showGroupNumber")]
     end
 end
@@ -557,7 +559,8 @@ function adapter.Select(ui, part)
     if part.companion then return ShowCompanion(ui, part.companion, part.owner) end
     if M.AuraLists.Select(ui, part) then return end
     local box = ui.groupBox
-    if not box or not box:IsVisible() or M.IsConfigCombatLocked() then return end
+    if not box or not M.EditorPreview.Shown(box) or M.IsConfigCombatLocked() then return end
+    M.EditorPreview.SyncSampleLayers(box, part.key)
     box._msuf2SelectionBar.inspectedStatus = nil
     local status = part.presence and part.presence.status
     local key = status and "status_" .. status.value or part.key == "Group Number" and "status_showGroupNumber"
@@ -591,11 +594,11 @@ local function Build(ctx)
         end })
     ctx.entry.editorUI = ui
     M.TrackRefresh(ctx, function()
-        if M.activeKey == PAGE and ui.groupHost:IsVisible() then
+        if M.activeKey == PAGE and M.EditorPreview.Shown(ui.groupHost) then
             if Sections.Titles[ui.scope] then ShowCompanion(ui, ui.scope, Editor.CurrentScope())
             elseif ui.scope == "priority" then
                 if not ui.priorityTools or not ui.priorityTools:IsVisible() then adapter.OnShow(ui) end
-            elseif ui.groupBox and ui.groupBox:IsVisible() then ui.groupBox:RequestRefresh("GROUP_EDITOR_SETTINGS")
+            elseif ui.groupBox and M.EditorPreview.Shown(ui.groupBox) then ui.groupBox:RequestRefresh("GROUP_EDITOR_SETTINGS")
             else adapter.OnShow(ui) end
         end
     end)

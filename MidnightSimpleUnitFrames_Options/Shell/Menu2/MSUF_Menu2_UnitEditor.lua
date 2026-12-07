@@ -354,7 +354,7 @@ end
 function adapter.PreviewField(ui, _, setting)
     if setting.previewPlacement and ui.castPreview then return M.TimerBarPreview.EditorHandle(ui.castPreview, setting.savedKey) end
     local box = ui.scope ~= "all frames" and ui.unitBox
-    if not box or not box:IsVisible() then return end
+    if not box or not M.EditorPreview.Shown(box) then return end
     if setting.previewSize and setting.status then
         return box.statusHandles[MSUF.UFPreview.Model.NormalizeStatusPreviewId(setting.status)]
     end
@@ -420,9 +420,10 @@ local function PickPart(ui, part)
         ShowPreview(ui)
         return
     end
-    if ui.scope ~= "all frames" and ui.unitBox and ui.unitBox:IsVisible() then
+    if ui.scope ~= "all frames" and ui.unitBox and M.EditorPreview.Shown(ui.unitBox) then
         local box, setting = ui.unitBox, ui.inspectedSetting
         SyncAuraSamples(ui, part)
+        M.EditorPreview.SyncSampleLayers(box, part.key)
         box._msuf2SelectionBar.inspectedStatus = nil
         M.PreviewSelectionBar.SetFrameSize(box, part.key == "Whole frame" and M.UnitFrameSize or nil)
         local status = part.status or setting and setting.status

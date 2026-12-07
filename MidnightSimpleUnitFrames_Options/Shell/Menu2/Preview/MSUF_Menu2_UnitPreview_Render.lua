@@ -191,7 +191,7 @@ function Stage.ResolveInputs(st)
         box.layerVisibility.guides = g.unitPreviewGuidesEnabled == true
         -- The sample-effect layers follow their open settings section (an edge, so a chip click in between sticks).
         PreviewHelpers.SyncSampleLayerSections(box, box.layerVisibility, box._msuf2PinnedPreviewPageKey,
-            Render.SAMPLE_LAYER_SECTIONS, MenuState.accordionState)
+            Render.SAMPLE_LAYER_SECTIONS, box._msuf2SampleSections or MenuState.accordionState)
     end
     -- Live snapshot first so the preview mirrors the real frame's current
     -- state (exact name/class/HP/power); stylized mock only as fallback.

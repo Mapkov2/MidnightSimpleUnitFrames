@@ -298,6 +298,8 @@ function SB.Refresh(box)
     local bar = box and box._msuf2SelectionBar
     if not bar then return end
     local handle = SelectedHandle(box)
+    -- A region mark (a part without a handle) gives way to whatever the bar names now.
+    if M.EditorPreview then M.EditorPreview.RefreshMark(box) end
     local named, movable = NamedHandle(box, bar, handle), Movable(box, handle)
     local sizeHandle = bar.editSize and SizeHandle(box)
     local size, sizeEnabled

@@ -264,6 +264,7 @@ end
 
 -- A new scope draws its own frame in the render that follows: only the state goes back to Fit.
 function EditorPreview.Release(box)
+    EditorPreview.HideMark(box)
     if not box._msuf2PartZoom then return end
     if box._msuf2Overlay then RestoreView(box, box._msuf2OverlayData) end
     box._manualZoom, box._zoomPanX, box._zoomPanY, box._msuf2PartZoom = nil, 0, 0, nil
@@ -293,6 +294,132 @@ function EditorPreview.Focus(box, target)
     return target
 end
 
+-- Shown by state: the frame and every parent hold their Shown flag. The client's IsVisible trails a parent's Show by a frame, so a
+-- check made inside that Show (the preview column coming back from a list tool) would call a shown preview hidden.
+function EditorPreview.Shown(frame)
+    while frame do
+        if not frame:IsShown() then return false end
+        frame = frame:GetParent()
+    end
+    return true
+end
+
+-- A part without a position of its own (the bars, prediction, the frame itself) draws on a region of the frame. Picking it marks
+-- that region, with the part's name, where a part with a handle shows the handle. "" is the frame.
+local PREDICTION = { "healPredictionBar", "incomingHealBar", "absorbBar", "healAbsorbBar", "hpBar" }
+local WHOLE, BORDER = { "" }, { "MSUFBorderOverlay", "" }
+local REGION_PARTS = {
+    ["Whole frame"] = WHOLE, ["Whole group"] = WHOLE, ["Member frame"] = WHOLE, Highlights = WHOLE, ["Focus Highlight"] = WHOLE,
+    ["Target Highlight"] = WHOLE, ["Boss target border"] = WHOLE, ["Range fade"] = WHOLE, ["Corner indicators"] = WHOLE,
+    ["Debuff Stripe"] = WHOLE, ["Spell indicators"] = WHOLE, ["Name bar"] = WHOLE,
+    ["Borders and highlights"] = BORDER, ["Frame Outline"] = BORDER, ["Group Border"] = BORDER,
+    Health = { "hpBar" }, ["Extra health bar"] = { "hpBar" }, Textures = { "hpBar" },
+    Power = { "powerBar" }, ["Alt mana bar"] = { "powerBar" }, ["Healer mana bars"] = { "powerBar" },
+    ["Show power bar border"] = { "powerBar" },
+    ["Absorb and heal prediction"] = PREDICTION, ["Heal Prediction"] = PREDICTION,
+    ["Absorb (negative)"] = { "healAbsorbBar", "hpBar" }, ["Absorb (positive)"] = { "absorbBar", "overAbsorbGlow", "hpBar" },
+    Dispel = { "_msufSceneDispelOverlay", "hpBar" }, ["Dispel Overlay"] = { "_msufSceneDispelOverlay", "hpBar" },
+    ["Dispel Symbol"] = { "_msufSceneDispelSymbol", "hpBar" },
+}
+local MARK_COLOR = { 0.35, 0.78, 1 }
+local function BuildMark(host)
+    local mark = CreateFrame("Frame", nil, host)
+    mark:EnableMouse(false)
+    local r, g, b = MARK_COLOR[1], MARK_COLOR[2], MARK_COLOR[3]
+    mark.fill = mark:CreateTexture(nil, "ARTWORK")
+    mark.fill:SetAllPoints(mark)
+    mark.fill:SetColorTexture(r, g, b, 0.18)
+    local top, bottom = mark:CreateTexture(nil, "OVERLAY"), mark:CreateTexture(nil, "OVERLAY")
+    local left, right = mark:CreateTexture(nil, "OVERLAY"), mark:CreateTexture(nil, "OVERLAY")
+    for _, edge in ipairs({ top, bottom, left, right }) do edge:SetColorTexture(r, g, b, 0.95) end
+    top:SetPoint("TOPLEFT", mark, "TOPLEFT") top:SetPoint("TOPRIGHT", mark, "TOPRIGHT") top:SetHeight(2)
+    bottom:SetPoint("BOTTOMLEFT", mark, "BOTTOMLEFT") bottom:SetPoint("BOTTOMRIGHT", mark, "BOTTOMRIGHT") bottom:SetHeight(2)
+    left:SetPoint("TOPLEFT", mark, "TOPLEFT") left:SetPoint("BOTTOMLEFT", mark, "BOTTOMLEFT") left:SetWidth(2)
+    right:SetPoint("TOPRIGHT", mark, "TOPRIGHT") right:SetPoint("BOTTOMRIGHT", mark, "BOTTOMRIGHT") right:SetWidth(2)
+    mark.label = mark:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    mark.label:SetPoint("BOTTOMLEFT", mark, "TOPLEFT", 0, 3)
+    mark.label:SetTextColor(r, g, b)
+    mark:Hide()
+    return mark
+end
+local function HideMark(box)
+    local mark = box._msuf2RegionMark
+    if mark and mark:IsShown() then mark:Hide() end
+end
+EditorPreview.HideMark = HideMark
+-- The first region of the list that is on show; a prediction or absorb bar is marked where it fills (its bar texture). The last
+-- entry, hpBar, is what is left when the part draws nothing now (it is off): the mark says so.
+local WHOLE_BAR = { hpBar = true, powerBar = true }
+local function MarkRegion(frame, names)
+    for index, name in ipairs(names) do
+        local region = name == "" and frame or frame[name]
+        if region and region:IsShown() and (region:GetWidth() or 0) > 0 and (region:GetHeight() or 0) > 0 then
+            local fill = not WHOLE_BAR[name] and region.GetStatusBarTexture and region:GetStatusBarTexture()
+            if fill and fill:IsShown() and (fill:GetWidth() or 0) > 0 then return region, fill end
+            return region, region, index > 1 and index == #names and name == "hpBar"
+        end
+    end
+end
+-- The part is inspected with no handle to select: the selection a previous pick left goes (it would still mark another element),
+-- and the part's region takes the mark.
+local function MarkPart(box, part)
+    local group = box._handles ~= nil
+    if box._selectedHandle then M.PreviewSelectionBar.SelectHandle(box, nil) end
+    local names = REGION_PARTS[part]
+    local frame = group and box._mock and box._mock._cell or box.mock and box.mock._body
+    local region, target, off = nil, nil, nil
+    if names and frame then region, target, off = MarkRegion(frame, names) end
+    if not region then return HideMark(box) end
+    local mark = box._msuf2RegionMark or BuildMark(frame:GetParent() or frame)
+    box._msuf2RegionMark = mark
+    if mark._target ~= target then
+        local host = region.GetFrameLevel and region or region:GetParent()
+        mark._target = target
+        mark:SetParent(frame:GetParent() or frame)
+        mark:SetFrameLevel((host:GetFrameLevel() or 0) + 40)
+        mark:ClearAllPoints()
+        mark:SetAllPoints(target)
+    end
+    mark._part = part
+    local text = off and M.Tr(part) .. " (off)" or M.Tr(part)
+    if mark._text ~= text then
+        mark._text = text
+        mark.label:SetText(text)
+    end
+    mark:Show()
+end
+-- A handle took the selection since (a click in the preview, another part): the mark goes. Otherwise a repaint may have drawn
+-- the part's region after the pick (the dispel sample), so the mark finds its region again.
+function EditorPreview.RefreshMark(box)
+    if box._selectedHandle or box._msuf2SelectionBar and box._msuf2SelectionBar.inspectedStatus then return HideMark(box) end
+    local mark = box._msuf2RegionMark
+    if mark and mark._part and mark:IsShown() then MarkPart(box, mark._part) end
+end
+
+-- The sample-effect layers (dispel wash and symbols) paint while the part that owns them is inspected, as the classic settings
+-- sections painted them while open. The preview's sample sync reads these flags (box._msuf2SampleSections) like an open section.
+local SAMPLE_PARTS = { Dispel = "dispelOverlay", ["Dispel Overlay"] = "dispelOverlay", ["Dispel Symbol"] = "dispelSymbol" }
+local SAMPLE_SECTIONS = {
+    unit = { dispelOverlay = "uf_editor:unit_dispel_overlay", dispelSymbol = "uf_editor:unit_dispel_symbol" },
+    group = { dispelOverlay = "gf_editor:dispel", dispelSymbol = "gf_editor:dispelSymbol" },
+}
+function EditorPreview.SyncSampleLayers(box, part)
+    if not box then return end
+    local sections = box._msuf2SampleSections
+    if not sections then
+        sections = {}
+        box._msuf2SampleSections = sections
+    end
+    local changed = false
+    for layer, key in pairs(SAMPLE_SECTIONS[box._handles and "group" or "unit"]) do
+        local open = part ~= nil and SAMPLE_PARTS[part] == layer
+        if (sections[key] == true) ~= open then
+            sections[key], changed = open, true
+        end
+    end
+    if changed then box:RequestRefresh("MSUF2_EDITOR_SAMPLE_LAYER") end
+end
+
 -- A bar part has no handle of its own: the zoom centres on the bar in the unit preview's scene.
 local BAR_REGION = { Health = "hpBar", ["Absorb and heal prediction"] = "hpBar", Power = "powerBar" }
 function EditorPreview.FocusBar(box, part)
@@ -303,7 +430,8 @@ end
 function EditorPreview.SelectPart(tab, part, setting)
     if M.IsConfigCombatLocked() then return nil end
     local box = owner or MSUF.UFPreview.active
-    if not box or not box:IsShown() or not box:IsVisible() then return nil end
+    if not box or not EditorPreview.Shown(box) then return nil end
+    HideMark(box)
     local group = box._handles ~= nil
     local routes = (group and Routes.group or Routes.unit)[tab]
     if not routes then return nil end
@@ -329,4 +457,5 @@ function EditorPreview.SelectPart(tab, part, setting)
     for _, handle in ipairs((group and box._handleList or box.handles) or {}) do
         if Matches(tab, part, handle) and M.PreviewSelectionBar.SelectHandle(box, handle) then return EditorPreview.Focus(box, handle) end
     end
+    MarkPart(box, part)
 end

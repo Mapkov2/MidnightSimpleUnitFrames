@@ -3505,6 +3505,21 @@
       ]
     },
     {
+      "test": "tools/tests/menu_editor_preview_selection_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/layer_shortcut_contract_smoke.lua",
       "phase": "menu",
       "clients": [
