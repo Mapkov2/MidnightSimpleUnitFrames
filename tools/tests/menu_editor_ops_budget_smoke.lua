@@ -46,6 +46,9 @@
 -- decodes and arranges its settings with fewer table and string operations.
 -- Re-pinned (2026-12-06) on the merged tree, max of three 32-bit runs plus 2%, for coldOpen of every scope, all frames
 -- included (its pin was stale: 1813.8k against 676.7k measured).
+-- Lowered (2026-12-07) on the merged tree, max of three 32-bit runs plus 2%, for party and raid handleClick (fresh and
+-- browsed): the group deselect repaints only the handle whose selected state changed (14.2-14.8k measured, pins were
+-- 18.9-19.7k from the first raise).
 -- Plain Lua 5.1. Pass "report" to print every measurement next to its budget.
 
 local root = assert(arg and arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
@@ -152,13 +155,13 @@ local BUDGETS = {
             ["fresh.reopen"] = { 175.4, 135.3 },
             ["fresh.partCold"] = { 88.6, 372.2 },
             ["fresh.partSwitch"] = { 14.1, 2.7 },
-            ["fresh.handleClick"] = { 18.9, 10.2 },
+            ["fresh.handleClick"] = { 14.5, 8.2 },
             ["fresh.toggle"] = { 1282.3, 1182.0 },
             ["fresh.scopeSwitch"] = { 336.8, 343.4 },
             ["fresh.repaint"] = { 1.3, 1.0 },
             ["browsed.reopen"] = { 178.4, 133.6 },
             ["browsed.partSwitch"] = { 14.6, 2.7 },
-            ["browsed.handleClick"] = { 19.1, 6.8 },
+            ["browsed.handleClick"] = { 14.7, 4.9 },
             ["browsed.toggle"] = { 1288.0, 1181.9 },
             ["browsed.scopeSwitch"] = { 339.9, 331.8 },
             ["browsed.repaint"] = { 1.3, 1.0 },
@@ -168,13 +171,13 @@ local BUDGETS = {
             ["fresh.reopen"] = { 176.2, 129.4 },
             ["fresh.partCold"] = { 110.5, 474.0 },
             ["fresh.partSwitch"] = { 14.4, 2.7 },
-            ["fresh.handleClick"] = { 19.1, 6.8 },
+            ["fresh.handleClick"] = { 14.6, 4.9 },
             ["fresh.toggle"] = { 1278.2, 1158.2 },
             ["fresh.scopeSwitch"] = { 336.8, 334.3 },
             ["fresh.repaint"] = { 1.3, 1.0 },
             ["browsed.reopen"] = { 179.2, 135.2 },
             ["browsed.partSwitch"] = { 14.8, 2.7 },
-            ["browsed.handleClick"] = { 19.2, 6.8 },
+            ["browsed.handleClick"] = { 14.8, 4.9 },
             ["browsed.toggle"] = { 1284.1, 1165.9 },
             ["browsed.scopeSwitch"] = { 339.9, 340.9 },
             ["browsed.repaint"] = { 1.3, 1.0 },
@@ -264,13 +267,13 @@ local BUDGETS = {
             ["fresh.reopen"] = { 174.4, 131.5 },
             ["fresh.partCold"] = { 89.3, 372.2 },
             ["fresh.partSwitch"] = { 14.6, 2.7 },
-            ["fresh.handleClick"] = { 19.5, 9.9 },
+            ["fresh.handleClick"] = { 14.9, 8.1 },
             ["fresh.toggle"] = { 1295.9, 1194.9 },
             ["fresh.scopeSwitch"] = { 343.5, 351.7 },
             ["fresh.repaint"] = { 1.3, 1.0 },
             ["browsed.reopen"] = { 177.9, 130.6 },
             ["browsed.partSwitch"] = { 15.1, 2.7 },
-            ["browsed.handleClick"] = { 19.7, 6.8 },
+            ["browsed.handleClick"] = { 15.1, 4.9 },
             ["browsed.toggle"] = { 1302.4, 1225.0 },
             ["browsed.scopeSwitch"] = { 347.1, 342.2 },
             ["browsed.repaint"] = { 1.3, 1.0 },
@@ -280,13 +283,13 @@ local BUDGETS = {
             ["fresh.reopen"] = { 174.9, 126.1 },
             ["fresh.partCold"] = { 111.1, 474.5 },
             ["fresh.partSwitch"] = { 14.5, 2.7 },
-            ["fresh.handleClick"] = { 19.4, 6.8 },
+            ["fresh.handleClick"] = { 14.9, 4.9 },
             ["fresh.toggle"] = { 1291.6, 1170.7 },
             ["fresh.scopeSwitch"] = { 343.5, 343.1 },
             ["fresh.repaint"] = { 1.3, 1.0 },
             ["browsed.reopen"] = { 178.8, 132.4 },
             ["browsed.partSwitch"] = { 14.9, 2.7 },
-            ["browsed.handleClick"] = { 19.6, 6.8 },
+            ["browsed.handleClick"] = { 15.0, 4.9 },
             ["browsed.toggle"] = { 1298.3, 1181.3 },
             ["browsed.scopeSwitch"] = { 347.1, 351.3 },
             ["browsed.repaint"] = { 1.3, 1.0 },

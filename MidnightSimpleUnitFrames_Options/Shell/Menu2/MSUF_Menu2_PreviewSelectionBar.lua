@@ -18,6 +18,7 @@ M.PreviewSelectionBar = SB
 
 local TEX_W8 = "Interface\\Buttons\\WHITE8X8"
 local floor = math.floor
+local SWATCH_DEFAULT = { 0.70, 0.80, 1.00 }
 
 -- A preview surface registers its own handles and callbacks on its box; each
 -- accessor below falls back to the shared Menu2 behaviour when one is missing.
@@ -324,7 +325,7 @@ function SB.Refresh(box)
     end
     bar.label:SetText(named and HandleLabel(box, named) or frame and Tr(box, frame.label) or HandleLabel(box, nil))
     if named or frame then
-        local c = named and named._color or { 0.70, 0.80, 1.00 }
+        local c = named and named._color or SWATCH_DEFAULT
         bar.swatch:SetColorTexture(c[1], c[2], c[3], 1)
         bar.label:SetTextColor(0.90, 0.94, 1.00, 1)
     else
@@ -890,10 +891,18 @@ local function SelectHandle(box, handle, source)
     return true
 end
 
+-- The selection goes and nothing else: the surface repaints and refreshes the bar once. For a part pick that has no handle, whose own
+-- refresh follows (SelectHandle would refresh the bar three times).
+function SB.Deselect(box)
+    local bar = box._msuf2SelectionBar
+    if bar then bar.inspectedStatus = nil end
+    return Call(box, "SelectHandle", box, nil)
+end
+
 -- A hidden marker can still be configured without enabling its layer or binding movement keys.
 function SB.InspectStatus(box, handle, focus)
     local bar = box and box._msuf2SelectionBar
-    if not (bar and bar.editSize and handle and box:IsVisible()) or ConfigLocked()
+    if not (bar and bar.editSize and handle and M.EditorPreview.Shown(box)) or ConfigLocked()
         or not Call(box, "ReadStatusSize", box, handle) then return false end
     if IsPlaced(box, handle) then
         SelectHandle(box, handle)

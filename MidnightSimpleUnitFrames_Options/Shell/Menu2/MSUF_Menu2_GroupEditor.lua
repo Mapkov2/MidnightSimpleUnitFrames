@@ -543,7 +543,7 @@ function adapter.OnHide(ui)
 end
 function adapter.PreviewField(ui, _, setting)
     local box = ui.groupBox
-    if setting.previewSize and box and M.EditorPreview.Shown(box) then
+    if setting.previewSize and box and box:IsVisible() then
         return box._handles["status_" .. (setting.status and setting.status.value or "showGroupNumber")]
     end
 end
@@ -556,15 +556,23 @@ function adapter.Select(ui, part)
     if part.companion then return ShowCompanion(ui, part.companion, part.owner) end
     if M.AuraLists.Select(ui, part) then return end
     local box = ui.groupBox
-    if not box or not M.EditorPreview.Shown(box) or M.IsConfigCombatLocked() then return end
+    if not box then return end
+    -- What the pick replaces goes in combat as well (nothing follows then): the mark of the part before, the sample layer of the part
+    -- before, and the selection the list tool left held (SuspendSelection), unless it is that element's own part (Back from the tool).
+    M.EditorPreview.ClearMark(box)
     M.EditorPreview.SyncSampleLayers(box, part.key)
-    box._msuf2SelectionBar.inspectedStatus = nil
     local status = part.presence and part.presence.status
     local key = status and "status_" .. status.value or part.key == "Group Number" and "status_showGroupNumber"
         or part.lane == "externals" and "external" or part.lane
+    if box._msufGFSuspendedSelectionKey ~= key then box._msufGFSuspendedSelectionKey = nil end
+    if not M.EditorPreview.Shown(box) or M.IsConfigCombatLocked() then return end
+    box._msuf2SelectionBar.inspectedStatus = nil
     local handle = key and box._handles[key]
     if handle and handle._statusSpec and M.PreviewSelectionBar.InspectStatus(box, handle) then return end
-    if handle and handle:IsShown() and handle._msufPlaced ~= false then M.PreviewSelectionBar.SelectHandle(box, handle)
+    if handle and handle:IsShown() and handle._msufPlaced ~= false then
+        M.PreviewSelectionBar.SelectHandle(box, handle)
+        -- Selected here: nothing is left held for a repaint to bring back after a deselect.
+        box._msufGFSuspendedSelectionKey = nil
     elseif not M.EditorPreview.SelectPart(ui.scope, part.key, ui.inspectedSetting) and box._selectedHandle and box._selectedHandle._cfgTextKind then
         M.PreviewSelectionBar.SelectHandle(box, nil)
     end

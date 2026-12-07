@@ -245,6 +245,8 @@ local function ShowPreview(ui, quiet)
     -- The part select that comes with a new scope draws no zoom: the view starts at Fit (adapter.Select ends the flag).
     box._msuf2NoZoom = quiet
     box._msuf2AuraSamples = AuraSamples(ui, ui.inspectedKey)
+    -- A new scope renders below, before its part is picked: the dispel samples of the part left are closed first.
+    if quiet then M.EditorPreview.SyncSampleLayers(box, nil) end
     M.EditorPreview.Attach(box, ui.scope, ui.previewSelected)
     box:Show()
     -- A box that never rendered renders now: the part select that follows needs its handles (BuildUnit's zoom refresh used to do this).
@@ -356,7 +358,7 @@ function adapter.PreviewBound(ui) return ui.scope ~= "all frames" end
 function adapter.PreviewField(ui, _, setting)
     if setting.previewPlacement and ui.castPreview then return M.TimerBarPreview.EditorHandle(ui.castPreview, setting.savedKey) end
     local box = ui.scope ~= "all frames" and ui.unitBox
-    if not box or not M.EditorPreview.Shown(box) then return end
+    if not box or not box:IsVisible() then return end
     if setting.previewSize and setting.status then
         return box.statusHandles[MSUF.UFPreview.Model.NormalizeStatusPreviewId(setting.status)]
     end
@@ -396,7 +398,7 @@ function adapter.OnScope(_, ui)
     if ui and ui.unitBox then ui.unitBox._msuf2SelectionBar.inspectedStatus = nil end
     M.AuraLists.Hide(ui)
     if ui and ui.copyPopup then ui.copyPopup.Hide() end
-    if ui and ui.previewHost and ui.previewHost:IsVisible() then
+    if ui and ui.previewHost and M.EditorPreview.Shown(ui.previewHost) then
         ShowPreview(ui, true)
         if M.activeKey == "uf_editor" then M.RequestBossPagePreviewForKey(M.activeKey) end
     end
@@ -418,7 +420,7 @@ end
 local function PickPart(ui, part)
     M.EditorPilot.PartOpened(part)
     if M.AuraLists.Select(ui, part) then return end
-    if ui.scope == "all frames" and ui.previewHost and ui.previewHost:IsVisible() then
+    if ui.scope == "all frames" and ui.previewHost and M.EditorPreview.Shown(ui.previewHost) then
         ShowPreview(ui)
         return
     end

@@ -219,7 +219,8 @@ local function ResumeSelection(box)
     box._selectedHandle = handle
     return handle
 end
-local function RefreshHandleSelection(box)
+-- only: the handle a deselect left, the one handle whose look changes (the pass over every handle is about 49 handles of nothing).
+local function RefreshHandleSelection(box, only)
     if not box then return end
     local selected = box._selectedHandle
     local guidesOn = M.gfPreviewLayerVisible and M.gfPreviewLayerVisible.guides == true
@@ -233,8 +234,8 @@ local function RefreshHandleSelection(box)
         PreviewHelpers.RefreshSelectedLayerButtons(box, selected, "_layerButtons")
     end
     local handles = box._handleList or {}
-    for i = 1, #handles do
-        local handle = handles[i]
+    for i = 1, only and 1 or #handles do
+        local handle = only or handles[i]
         if handle then
             local color = handle._color or HANDLE_FALLBACK_COLOR
             local isSelected = handle == selected

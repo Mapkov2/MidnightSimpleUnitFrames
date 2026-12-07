@@ -61,6 +61,7 @@ function Stage.BindSelection(st)
     local spellRegistryFallback = MSUF.Require("MSUF_GF_SpellIndicators", FILE)
     local function SelectHandle(handle)
         if box._msuf2SelectionBar then box._msuf2SelectionBar.inspectedStatus = nil end
+        local previous = box._selectedHandle
         box._selectedHandle = handle
         if box.SetFocus then box:SetFocus() end
         if handle then
@@ -91,7 +92,8 @@ function Stage.BindSelection(st)
                 end
             end
         end
-        st.RefreshHandleSelection(box)
+        -- A deselect repaints the handle it left; a held selection (SuspendSelection) comes back in the full pass.
+        st.RefreshHandleSelection(box, not handle and box._msufGFSuspendedSelectionKey == nil and previous or nil)
     end
     local function SpellConfigForHandle(handle, create)
         local item = handle and handle._cfgSpellItem
