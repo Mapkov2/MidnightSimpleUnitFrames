@@ -146,9 +146,11 @@ if observe then print("GROUP_DRAWING " .. flavor .. " " .. #drawing .. " " .. st
 -- to the preview expiry. Drawing order, counts and other arguments are unchanged.
 -- The responsive theme changed label colors and drag-handle placement. Warm
 -- lane hosts keep the same native anchors and sizes across repeated paints.
+-- 8.0: the editor's bar has no element picker and no "Open settings" button. The 12 calls per scope that painted them
+-- are gone (the picker label twice, the hidden button's shade ten times); every other call is unchanged.
 local drawingPins = {
-    Mainline = { 1747, 758577627 }, Vanilla = { 1783, 3216794074 }, TBC = { 1783, 3216794074 },
-    Mists = { 1771, 1137824899 }, Forever = { 1783, 4091494944 },
+    Mainline = { 1723, 3920389341 }, Vanilla = { 1759, 4053847245 }, TBC = { 1759, 4053847245 },
+    Mists = { 1747, 4014948229 }, Forever = { 1759, 3982988383 },
 }
 if not observe then
     local pin = assert(drawingPins[flavor], "missing positional drawing receipt")

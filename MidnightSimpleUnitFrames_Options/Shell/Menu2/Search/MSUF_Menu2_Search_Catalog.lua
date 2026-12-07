@@ -692,10 +692,12 @@ local SearchNaming = {}
 --- other page shares stay out: "Castbar" in "castbar color" names no page choice.
 --- Built with the records, so it follows the language.
 function SearchNaming.BuildPageNames(pageInfos)
-    local names = {}
-    for i = 1, #pageInfos do
-        local key = pageInfos[i].key
-        local spec = M.pages[key]
+    local names, keys = {}, {}
+    for i = 1, #pageInfos do keys[pageInfos[i].key] = true end
+    -- The editor serves the unit, group and aura pages without a page record: their rows still carry the page key a query names.
+    for key in pairs(M.editorSources) do keys[key] = true end
+    for key in pairs(keys) do
+        local spec = M.PageDescriptor(key)
         local sources = { M.navSubpageLabels[key], spec and spec.title }
         for k = 1, 2 do
             local source = sources[k]
