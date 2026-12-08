@@ -81,28 +81,6 @@ if type(MSUF) == "table" then
 end
 ExportPublic("MSUF_FACTORY_DEFAULT_PROFILE_COMPACT", MSUF_FACTORY_DEFAULT_PROFILE_COMPACT)
 
-local function MSUF_Defaults_TryDecodeCompactString(str)
-    if type(str) ~= "string" then  return nil end
-    local E = _G.C_EncodingUtil
-    if not E then  return nil end
-    if type(E.DeserializeCBOR) ~= "function" then  return nil end
-    if type(E.DecodeBase64) ~= "function" then  return nil end
-    -- Fixed, valid patterns: string.match/gsub cannot raise here regardless of
-    -- what the user pasted. The decode/decompress steps below CAN.
-    local prefix, b64 = string.match(str, "^%s*(MSUF%d+):%s*(.-)%s*$")
-    if (prefix ~= "MSUF2" and prefix ~= "MSUF3" and prefix ~= "MSUF4") or type(b64) ~= "string" or b64 == "" then  return nil end
-    local cleaned = string.gsub(b64, "%s+", "")
-    if type(cleaned) ~= "string" or cleaned == "" then  return nil end
-    local rem = #cleaned % 4
-    if rem == 1 then
-        return nil
-    elseif rem == 2 then
-        cleaned = cleaned .. "=="
-    elseif rem == 3 then
-        cleaned = cleaned .. "="
-    end
-    return MSUF.TryDecodeFactoryPayload(E, cleaned)
-end
 local function MSUF_Defaults_WipeInPlace(t)
     if not t then  return end
     for k in pairs(t) do t[k] = nil end
@@ -467,7 +445,6 @@ Parts.MSUF_Defaults_NormalizeProfileTo60Defaults = MSUF_Defaults_NormalizeProfil
 Parts.MSUF_Defaults_PruneRetiredClassPowerTextFields = MSUF_Defaults_PruneRetiredClassPowerTextFields
 Parts.MSUF_Defaults_TableHasAnyValue = MSUF_Defaults_TableHasAnyValue
 Parts.MSUF_Defaults_ToNumber = MSUF_Defaults_ToNumber
-Parts.MSUF_Defaults_TryDecodeCompactString = MSUF_Defaults_TryDecodeCompactString
 Parts.MSUF_FACTORY_DEFAULT_PLAYER_DEFENSIVES_ENABLED = MSUF_FACTORY_DEFAULT_PLAYER_DEFENSIVES_ENABLED
 Parts.MSUF_FACTORY_DEFAULT_PROFILE_COMPACT = MSUF_FACTORY_DEFAULT_PROFILE_COMPACT
 Parts.StateHelpers = StateHelpers

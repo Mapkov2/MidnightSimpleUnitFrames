@@ -12,17 +12,17 @@ BANNED = {
     # coroutine.resume/wrap capture errors exactly like pcall does.
     "coroutine",
 }
-# Exact native input-rejection sites in the designated boundary module only.
-# Each statement is allowed once; generic wrappers and aliases remain forbidden.
-REJECTION_BOUNDARIES = {
+# Interim, until the legacy Boundary wrappers retire: their exact pcall
+# statements, each allowed as many times as counted here. Profile decoding has
+# none (Lua checks run before native); other wrappers and aliases stay forbidden.
+LEGACY_WRAPPER_CALLS = {
     "MidnightSimpleUnitFrames/Kernel/MSUF_Boundary.lua": {
-        "local ok, value = pcall(encoding.DeserializeCBOR, payload)",
-        "local decoded, blob = pcall(encoding.DecodeBase64, cleaned)",
-        "inflated, payload = pcall(encoding.DecompressString, blob, method)",
-        "inflated, payload = pcall(encoding.DecompressString, blob)",
-        # Host API v1 steps (another addon's page-reset steps, MSUF's scale
-        # appliers) run inside host state that a raise must not leave half done.
-        "local ok, result = pcall(step, ...)",
+        # RunHostAPIStep, RunLabeledStep and RunModuleStep.
+        "local ok, result = pcall(step, ...)": 3,
+        "if not ok then pcall(ReportError, label, result) end": 1,
+        # RunIntegrationCall.
+        "local ok, result, detail = pcall(callback, ...)": 1,
+        "pcall(ReportError, state.label, result)": 1,
     },
 }
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
@@ -106,19 +106,19 @@ def main():
     for path in owned_files():
         count += 1
         source = path.read_text(encoding="utf-8-sig")
-        allowed = set(REJECTION_BOUNDARIES.get(path.relative_to(ROOT).as_posix(), ()))
+        allowed = dict(LEGACY_WRAPPER_CALLS.get(path.relative_to(ROOT).as_posix(), {}))
         for token, offset in tokens(source):
             if token in BANNED:
                 end = source.find("\n", offset)
                 statement = source[source.rfind("\n", 0, offset) + 1:end if end >= 0 else len(source)].strip()
-                if token == "pcall" and statement in allowed:
-                    allowed.remove(statement)
+                if token == "pcall" and allowed.get(statement, 0) > 0:
+                    allowed[statement] -= 1
                     continue
                 line = source.count("\n", 0, offset) + 1
                 failures.append(f"{path.relative_to(ROOT).as_posix()}:{line}: {token}")
     if failures:
         raise SystemExit("Forbidden runtime call boundary:\n" + "\n".join(failures))
-    print(f"PASS direct error paths: {count} owned Lua/XML files; only reviewed native codec rejection sites; no protected-call aliases")
+    print(f"PASS direct error paths: {count} owned Lua/XML files; only the counted legacy Boundary wrapper calls; no protected-call aliases")
 
 
 if __name__ == "__main__":

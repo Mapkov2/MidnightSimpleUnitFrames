@@ -1,5 +1,6 @@
 -- Real TOC/login/logout graph: variant edits, recording cancellation and sync
--- survive sparse and compatibility serialization into independent fresh worlds.
+-- survive sparse and compatibility serialization into independent fresh worlds;
+-- the logout heals and a finisher still armed at logout run before the profile is stored.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 assert(flavor == "Mainline", "logout combination is client-independent; run Mainline only")
 local C = assert(loadfile(root .. "/tools/profile_corpus_golden.lua"))()
@@ -98,7 +99,40 @@ for _, mode in ipairs({ "sparse", "compat" }) do
         local bindings, groups = H.Literal(env.MSUF_GlobalDB.char), H.Literal(sync.GetGroups())
         -- Do not call Restore/CancelRecording/Flush/Persist here: the native
         -- registered handlers must perform the entire terminal sequence.
+        -- A turn that raised before logout left its finisher armed, and two heals are registered. At logout the
+        -- heals run, each its own item of MSUF.RunEach, then the finisher, all before the first profile step and
+        -- with the profile still bound. In game RunEach is secureexecuterange, which hands a raise to the error
+        -- handler and goes on. No test can go on after a raise in one process without a catch, so the first heal
+        -- stands in for one that raised: it records its turn and returns (the structural form).
+        local trace, items = {}, 0
+        local function Mark(name)
+            return function()
+                trace[#trace + 1] = rawget(env, "MSUF_DB") == db and name or name .. " (profile unbound)"
+            end
+        end
+        local raisingHeal, nextHeal = Mark("raising heal"), Mark("next heal")
+        local runEach, restore, flush = ns.RunEach, variants.Restore, sync.Flush
+        ns.RunEach = function(list, fn, ...)
+            for _, heal in pairs(list) do
+                if heal == raisingHeal or heal == nextHeal then items = items + 1 end
+            end
+            return runEach(list, fn, ...)
+        end
+        variants.Restore = function(...)
+            Mark("restore")()
+            return restore(...)
+        end
+        sync.Flush = function(...)
+            Mark("flush")()
+            return flush(...)
+        end
+        ns.Lifecycle.AddLogoutHeal(raisingHeal)
+        ns.Lifecycle.AddLogoutHeal(nextHeal)
+        ns.Arm(function(ok) Mark(ok and "finisher (ok)" or "finisher")() end)
         world:FireEvent("PLAYER_LOGOUT")
+        local order = table.concat(trace, ", ")
+        assert(order:find("^raising heal, next heal, finisher, restore"), "logout order: " .. order)
+        assert(items == 2, "the heals were not one MSUF.RunEach item each")
         Healthy(world, mode .. " logout")
         assert(rawget(env, "MSUF_DB") == nil, "logout retained duplicate public SavedVariable")
         assert(not variants.IsRecording() and not variants.IsMaterialized(db), "logout retained runtime variant state")

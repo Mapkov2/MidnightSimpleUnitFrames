@@ -378,8 +378,9 @@ do
     end
     local TryDeserialize
     -- Legacy readers may reject bytes by returning nil. Native deflate and
-    -- CBOR can raise on malformed input; their Kernel boundaries return nil
-    -- so a rejected representation does not abort the import.
+    -- CBOR raise on malformed input, so the Kernel checks the bytes first and
+    -- returns nil for bytes native would refuse: a rejected representation
+    -- never reaches native and does not abort the import.
 
     local function TryBlizzardDecompress(E, compressed)
         if type(compressed) ~= "string" or #compressed > MSUF_PROFILE_IMPORT_LIMITS.compressedBytes then return nil end
@@ -460,8 +461,9 @@ do
             return nil
         end
         if type(E.DeserializeCBOR) ~= "function" then return nil end
-        --- Native CBOR rejects malformed bytes by raising (Forever reports
-        --- "unknown cbor value"); the Kernel boundary turns that into nil.
+        --- Native CBOR raises on malformed bytes (Forever reports "unknown
+        --- cbor value"), so the Kernel checks the payload first and returns
+        --- nil instead of passing such bytes on.
         return MSUF.TryDeserializeNativeCBOR(E, payload)
     end
 
