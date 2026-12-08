@@ -5,9 +5,9 @@ local Rows = {}
 M.UnitEditorRows = Rows
 
 -- A row call sets editor state that no code keeps across frames: a scope field here, the aura view and read profile
--- (UnitEditorAuraRows), a saved key read as absent (UnitEditorReset). A call that raises leaves it set. Arming a finisher
--- per call (Kernel/MSUF_Boundary.lua) costs more than these calls themselves, so each call shows this guard's frame instead,
--- once per frame with one test, and on the next frame the frame puts back what a raising call left and hides again.
+-- (UnitEditorAuraRows), a saved key read as absent (UnitEditorReset). A call that raises leaves it set, so each call
+-- shows this guard's frame, once per frame with one test, and on the next frame the frame puts back what a raising
+-- call left and hides again.
 local Guard, FIELDS = { on = false }, {}
 local function Heal(frame)
     Guard.on = false

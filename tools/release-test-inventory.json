@@ -4404,6 +4404,6 @@
     "tools/tests/menu_editor_reason_known_gaps.lua": "Per-client list of greyed editor rows that give no reason yet, read by menu_editor_reason_contract_smoke.lua; data only, no standalone release entry point.",
     "tools/tests/menu_editor_unit_rows.lua": "Shared helper for the re-aimed unit tests: opens the unit editor, finds a part's row, reveals it and returns its widget; no standalone release entry point.",
     "tools/tests/menu_editor_visible_parity_adapter.lua": "Visible editor adapter driven by the two-checkout write parity runner.",
-    "tools/tests/armed_test_kit.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. One copy of the armed-guard test helpers: Spy, Child, ExitProbe, LineOf."
+    "tools/tests/armed_test_kit.lua": "Shared harness/fixture retained for focused diagnostic callers; no standalone release entry point. One copy of the helpers for tests of a call that raises for real: Child, ExitProbe, LineOf."
   }
 }

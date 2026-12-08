@@ -1,6 +1,6 @@
 -- Real TOC/login/logout graph: variant edits, recording cancellation and sync
 -- survive sparse and compatibility serialization into independent fresh worlds;
--- the logout heals and a finisher still armed at logout run before the profile is stored.
+-- the logout heals run before the profile is stored.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 assert(flavor == "Mainline", "logout combination is client-independent; run Mainline only")
 local C = assert(loadfile(root .. "/tools/profile_corpus_golden.lua"))()
@@ -99,10 +99,9 @@ for _, mode in ipairs({ "sparse", "compat" }) do
         local bindings, groups = H.Literal(env.MSUF_GlobalDB.char), H.Literal(sync.GetGroups())
         -- Do not call Restore/CancelRecording/Flush/Persist here: the native
         -- registered handlers must perform the entire terminal sequence.
-        -- A turn that raised before logout left its finisher armed, and two heals are registered. At logout the
-        -- heals run, each its own item of MSUF.RunEach, then the finisher, all before the first profile step and
-        -- with the profile still bound. In game RunEach is secureexecuterange, which hands a raise to the error
-        -- handler and goes on. No test can go on after a raise in one process without a catch, so the first heal
+        -- Two heals are registered. At logout they run, each its own item of MSUF.RunEach, before the first profile
+        -- step and with the profile still bound. In game RunEach is secureexecuterange, which hands a raise to the
+        -- error handler and goes on. No test can go on after a raise in one process without a catch, so the first heal
         -- stands in for one that raised: it records its turn and returns (the structural form).
         local trace, items = {}, 0
         local function Mark(name)
@@ -128,10 +127,9 @@ for _, mode in ipairs({ "sparse", "compat" }) do
         end
         ns.Lifecycle.AddLogoutHeal(raisingHeal)
         ns.Lifecycle.AddLogoutHeal(nextHeal)
-        ns.Arm(function(ok) Mark(ok and "finisher (ok)" or "finisher")() end)
         world:FireEvent("PLAYER_LOGOUT")
         local order = table.concat(trace, ", ")
-        assert(order:find("^raising heal, next heal, finisher, restore"), "logout order: " .. order)
+        assert(order:find("^raising heal, next heal, restore"), "logout order: " .. order)
         assert(items == 2, "the heals were not one MSUF.RunEach item each")
         Healthy(world, mode .. " logout")
         assert(rawget(env, "MSUF_DB") == nil, "logout retained duplicate public SavedVariable")
