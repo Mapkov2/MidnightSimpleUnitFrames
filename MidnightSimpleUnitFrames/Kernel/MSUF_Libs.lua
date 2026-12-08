@@ -96,9 +96,9 @@ local function MSUF_FontApplicationMatches(fs, expectedPath, expectedSize)
 end
 
 local function MSUF_ApplyFontScaleAnimationMode(fs, flags)
-    if not (fs and type(fs.SetScaleAnimationMode) == "function") then return end
+    if not fs then return end
     local modes = _G.FontStringScaleAnimationMode
-    if type(modes) ~= "table" then return end
+    if type(modes) ~= "table" or type(fs.SetScaleAnimationMode) ~= "function" then return end
     local useSlug = type(flags) == "string" and flags:upper():find("SLUG", 1, true) ~= nil
     local mode = useSlug and modes.Vertex or modes.FontSize
     if mode == nil or fs._msufFontScaleAnimationMode == mode then return end

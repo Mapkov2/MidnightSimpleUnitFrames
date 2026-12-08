@@ -647,4 +647,32 @@ db.target.barOutlineInside, db.target.barOutlineTexture = true, ""
 UF.RefreshBorders("target")
 assert(not target.MSUFSpec.border.textureInside, "solid outlines accepted edge-file placement")
 
+if flavor == "Mainline" then
+    db.bars.roundedFramesEnabled, db.target.frameBarShape = true, "ROUNDED"
+    applyShapes()
+    UF.RefreshBorders("target")
+    assert(target._msufRUFModernBorderSuppressed and not target.MSUFBorderEdges.top:IsShown())
+    local refreshSquare = h.core.PublicGlobals.MSUF_RefreshSquareFrameBorderVisual
+    local paints = 0
+    h:EnterCombat()
+    debug.sethook(function()
+        if debug.getinfo(2, "f").func == refreshSquare then paints = paints + 1 end
+    end, "c")
+    for i = 1, 16 do
+        threat = i % 2 == 0 and 0 or 2
+        Event(target, "UNIT_THREAT_SITUATION_UPDATE")
+        assert(UF.GetActiveBorderVisual(target).source == (threat == 0 and "normal" or "aggro"))
+        assert(not target.MSUFBorderEdges.top:IsShown(), "square edge leaked into rounded highlight")
+    end
+    debug.sethook()
+    h:LeaveCombat()
+    print(("rounded threat changes=16 square ownership repaints=%d"):format(paints))
+    if arg[3] ~= "measure" then assert(paints == 0, "steady rounded ownership repainted the square edges") end
+    db.target.frameBarShape = "SQUARE"
+    applyShapes()
+    UF.RefreshBorders("target")
+    assert(not target._msufRUFModernBorderSuppressed and target.MSUFBorderEdges.top:IsShown(),
+        "returning to square style did not restore the current outline")
+end
+
 print("frame_outline_class_color_smoke: ok " .. flavor)

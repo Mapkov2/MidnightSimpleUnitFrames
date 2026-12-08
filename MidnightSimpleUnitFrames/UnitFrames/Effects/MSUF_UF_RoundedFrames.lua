@@ -798,6 +798,9 @@ local function SetModernBorderEdgesSuppressed(f, suppressed)
   local edges = f and f.MSUFBorderEdges
   if type(edges) ~= "table" then return end
   if suppressed then
+    -- Borders paints new edges hidden while Rounded owns them. A threat or
+    -- dispel colour can change without another square-edge ownership transfer.
+    if f._msufRUFModernBorderSuppressed == true then return end
     f._msufRUFModernBorderSuppressed = true
   elseif f._msufRUFModernBorderSuppressed ~= true then
     return

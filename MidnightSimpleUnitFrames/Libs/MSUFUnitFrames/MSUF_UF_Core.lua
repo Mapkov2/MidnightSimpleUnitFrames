@@ -578,6 +578,32 @@ end
 
 local RegisterFrameEvent
 
+local function RegisterCompoundUnitEvent(frame, event, source)
+  local alias = frame._msufDependentEventAlias
+  if alias then
+    frame:RegisterUnitEvent(event, alias)
+    return
+  end
+  -- Compound filters can silently subscribe to every unit. Check each bind,
+  -- including a reshow, because the client's current acceptance can change.
+  if frame.IsEventRegistered then
+    local recipe, unit, visible = frame._msufEventReg, frame.MSUFUnitKey, frame._msufCoreVisible
+    frame:RegisterUnitEvent(event, source)
+    local registered, filter = frame:IsEventRegistered(event)
+    if registered and issecretvalue(filter) ~= true and filter == source then return end
+    -- A synchronous hide, rebind or alias change owns the event now. Do not
+    -- replace its registration with this failed attempt's global fallback.
+    if frame._msufCoreEventsSuspended == true or frame._msufEventReg ~= recipe
+      or frame.MSUFUnitKey ~= unit or frame._msufDependentEventAlias ~= alias
+      or (visible ~= false and frame._msufCoreVisible == false) then return end
+  end
+  if event == "UNIT_PORTRAIT_UPDATE" or event == "UNIT_MODEL_CHANGED" then
+    frame:RegisterEvent(event)
+  else
+    frame:UnregisterEvent(event)
+  end
+end
+
 local function HeaderLayoutRebindActive(frame)
   local GF = MSUF and MSUF.GF
   local isActive = GF and GF.IsHeaderLayoutRebindActive
@@ -643,11 +669,40 @@ local function FrameOnShow(frame)
     local names = frame._msufEventNames
     local reg = frame._msufEventReg
     if names and reg and RegisterFrameEvent then
+      local unit = frame.MSUFUnitKey
+      local compiled = frame.RegisterEvent and frame.RegisterUnitEvent and IsUnitToken(unit)
+        and unit == frame._msufEventRouteUnit
+      local sources = frame._msufFrameUnitEvents
+      local dependent = compiled and UF.dependentUnitParents[unit] ~= nil
       for i = 1, #names do
+        -- A nested route rebuild or hide already owns the native registrations.
+        if frame._msufEventReg ~= reg or frame._msufCoreEventsSuspended == true then break end
         local e = names[i]
-        RegisterFrameEvent(frame, e, reg[e] == true)
+        local unfiltered = reg[e]
+        if compiled and frame.MSUFUnitKey == unit then
+          -- The compiler already resolved this frame's native registrations.
+          -- A missing recipe belongs to the shared group lifecycle driver.
+          if unfiltered == false then
+            local source = sources and sources[e]
+            if source and UF.dependentUnitParents[source] then
+              RegisterCompoundUnitEvent(frame, e, source)
+            elseif dependent and not source then
+              -- The range event can have been skipped when compiling a hidden
+              -- frame. Its first bind must also establish the dispatch source.
+              RegisterFrameEvent(frame, e, false)
+            else
+              frame:RegisterUnitEvent(e, source or unit)
+            end
+          elseif unfiltered == true then
+            frame:RegisterEvent(e)
+          end
+        else
+          -- A rebind during delivery takes the current unit's ordinary route.
+          RegisterFrameEvent(frame, e, unfiltered == true)
+        end
       end
     end
+    if frame._msufCoreVisible == false or frame._msufCoreEventsSuspended == true then return end
     frame._msufCoreRangeEventSuspended = nil
   elseif frame._msufCoreRangeEventConfigured == true
     and frame._msufCoreRangeEventSuspended == true
@@ -1106,8 +1161,9 @@ RegisterFrameEvent = function(frame, event, unitless)
     reg = {}
     frame._msufEventReg = reg
   end
-  reg[event] = unitless == true
-  if unitless == true or not IsUnitEvent(event) or not frame.RegisterUnitEvent then
+  local unfiltered = unitless == true or not IsUnitEvent(event)
+  reg[event] = unfiltered
+  if unfiltered or not frame.RegisterUnitEvent then
     frame:RegisterEvent(event)
     return
   end
@@ -1121,23 +1177,7 @@ RegisterFrameEvent = function(frame, event, unitless)
     frame._msufFrameUnitEventTargets[event] = unit
   end
   if dependent then
-    local alias = frame._msufDependentEventAlias
-    if alias then
-      frame:RegisterUnitEvent(event, alias)
-      return
-    end
-    -- Compound filters can silently subscribe to every unit. Keep the
-    -- subscription only when the client reports the requested filter.
-    if frame.IsEventRegistered then
-      frame:RegisterUnitEvent(event, source)
-      local registered, filter = frame:IsEventRegistered(event)
-      if registered and issecretvalue(filter) ~= true and filter == source then return end
-    end
-    if event == "UNIT_PORTRAIT_UPDATE" or event == "UNIT_MODEL_CHANGED" then
-      frame:RegisterEvent(event)
-    else
-      frame:UnregisterEvent(event)
-    end
+    RegisterCompoundUnitEvent(frame, event, source)
   elseif IsUnitToken(source) then
     frame:RegisterUnitEvent(event, source)
   else

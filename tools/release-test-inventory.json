@@ -909,6 +909,24 @@
       ]
     },
     {
+      "test": "tools/tests/uf_frame_show_restore_smoke.lua",
+      "phase": "fast",
+      "clients": [
+        "Mainline"
+      ]
+    },
+    {
+      "test": "tools/tests/font_scale_animation_mode_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/portrait_model_3d_smoke.lua",
       "phase": "runtime",
       "clients": [
