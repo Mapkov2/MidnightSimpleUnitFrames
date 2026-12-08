@@ -616,6 +616,7 @@ function World.New(root, flavor, options)
         GetAddOnMetadata = function(_, field) return metadata[field] end,
         IsAddOnLoaded = function() return false end,
         LoadAddOn = function() return false, "MISSING" end,
+        IsAddOnLoadable = function() return false, "MISSING" end,
         GetAddOnEnableState = function() return 0 end,
         DoesAddOnExist = function(name) return shippedBlizzardAddOns[name] == true end,
         GetNumAddOns = function() return 0 end,
