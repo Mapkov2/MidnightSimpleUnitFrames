@@ -10,6 +10,8 @@ if arg[3] == "selection" then
     model.SetUnitEnabled("player", true)
     model.SetGroupShown("player", "buff", true)
     model.SetGroupShown("player", "debuff", true)
+    -- The model wrote the saved settings directly: announce it to the preview, as a menu control does through the history.
+    mw.core.ApplyService.NoteWrite()
     preview.Refresh(box, "AURA_ROUTE_TEST")
 end
 -- A handle click selects its aura lane as a part of the open unit editor; no lane state or restore request is left behind.

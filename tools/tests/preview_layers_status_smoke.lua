@@ -25,7 +25,8 @@ local function check(condition, label)
     checks = checks + 1
     if not condition then failures[#failures + 1] = label; print('FAIL ' .. label) end
 end
-local function settle() mw:RunTimers(20000); M.Theme.StopAllMenuAnimations() end
+-- The cases write saved settings directly, so each settle announces a write to the preview (a menu control does it through the history).
+local function settle() mw.core.ApplyService.NoteWrite(); mw:RunTimers(20000); M.Theme.StopAllMenuAnimations() end
 local function gray(color) return color and color[1] == color[2] and color[2] == color[3] end
 local function exerciseDisabledPaint()
     local H, T = M.PreviewHelpers, M.Theme

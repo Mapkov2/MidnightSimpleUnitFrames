@@ -236,8 +236,7 @@ end
 -- The setting a bound control declares names the profile root its setter
 -- writes, so its undo step compares that root only (MSUF_Menu2_Bindings_History).
 -- A setter that also writes other roots (a switch that restyles every unit)
--- declares historyScope = false and records whole-profile steps;
--- menu_bound_setter_scope_smoke drives every bound setter to keep this true.
+-- declares historyScope = false and records whole-profile steps.
 local function WidgetHistoryScope(widget)
     local command = widget and widget._msuf2CommandAction
     local key = command and command.historyScope ~= false and command.settingKey
@@ -476,7 +475,8 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
         if not M.BeginHistoryTransaction then return end
         if ctx and ctx.prepareNativeHistory then ctx.prepareNativeHistory() end
         local label = WidgetHistoryLabel(ctx, self)
-        if M.BeginHistoryTransaction(label, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self)) then
+        -- Every tick writes through CaptureWidgetChange: the transaction is announced.
+        if M.BeginHistoryTransaction(label, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true) then
             self._msuf2HistoryTransaction = true
         end
     end
@@ -583,7 +583,8 @@ function M.BindColor(ctx, colorButton, getRGB, setRGB, metadata)
         if self._msuf2ColorHistoryTransaction then return end
         if not M.BeginHistoryTransaction then return end
         local label = WidgetHistoryLabel(ctx, self)
-        if M.BeginHistoryTransaction(label, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self)) then
+        -- Every pick writes through CaptureWidgetChange: the transaction is announced.
+        if M.BeginHistoryTransaction(label, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true) then
             self._msuf2ColorHistoryTransaction = true
         end
     end

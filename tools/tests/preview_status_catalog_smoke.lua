@@ -14,7 +14,8 @@ local function check(value, why)
     checks = checks + 1
     if not value then failures[#failures + 1] = why; print('FAIL ' .. why) end
 end
-local function settle() mw:RunTimers(20000); M.Theme.StopAllMenuAnimations() end
+-- The cases write saved settings directly, so each settle announces a write to the preview (a menu control does it through the history).
+local function settle() mw.core.ApplyService.NoteWrite(); mw:RunTimers(20000); M.Theme.StopAllMenuAnimations() end
 local function shown(region)
     if not region or region:IsShown() ~= true then return false end
     if region.GetAlpha and region:GetAlpha() <= 0 then return false end

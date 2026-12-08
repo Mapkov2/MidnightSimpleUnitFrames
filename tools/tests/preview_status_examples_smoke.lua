@@ -106,7 +106,8 @@ local function check(value, why)
     checks = checks + 1
     if not value then failures[#failures + 1] = why; print('FAIL ' .. why) end
 end
-local function settle() mw:RunTimers(20000); M.Theme.StopAllMenuAnimations() end
+-- The cases write saved settings directly, so each settle announces a write to the preview (a menu control does it through the history).
+local function settle() mw.core.ApplyService.NoteWrite(); mw:RunTimers(20000); M.Theme.StopAllMenuAnimations() end
 local function shown(r) return r and r:IsShown() == true and (not r.GetAlpha or r:GetAlpha() > 0) end
 local function gated(pvp) return pvp and (pvp.enabled == false or pvp.contextGated == true) end
 local targetDriven = flavor == "Mainline" or flavor == "Forever"

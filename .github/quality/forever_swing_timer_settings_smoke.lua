@@ -943,7 +943,7 @@ local function CheckSizeHistory()
     local statePath = root .. "/MidnightSimpleUnitFrames/State/"
     assert(loadfile(statePath .. "MSUF_ProfileFields.lua"))("MSUF", ns)
     ns.Util = { DeepCopy = ns.ProfileFields.CopySnapshot }
-    ns.ApplyService = { UnitKeys = {} }
+    ns.ApplyService = { UnitKeys = {}, NoteWrite = noop }
     ns.Public.IsConfigCombatLocked = InCombatLockdown
     ns.PublicGlobals.MSUF_GetCharKey = noop
     ns.PublicGlobals.MSUF_EM_RefreshHistoryControls = noop

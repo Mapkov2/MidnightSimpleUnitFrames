@@ -397,11 +397,10 @@ local function SettingsChanged(source, saved)
   end
   return changed
 end
-function Scene:Compile()
-  local db = UF.Config.GetDB()
+local function InputsChanged(self, db, unitDB)
   local inputs = self.inputs or {}
   self.inputs = inputs
-  inputs.unit = UF.Config.GetUnitDB(self.unit)
+  inputs.unit = unitDB
   inputs.general, inputs.bars = db.general, db.bars
   inputs.classColors, inputs.powerColors = db.classColors, db.powerColors
   inputs.auras = not self.barOnly and db.auras3 or nil
@@ -409,8 +408,23 @@ function Scene:Compile()
   inputs.inlineTarget = self.unit == "target" and db.targettarget or nil
   local saved = self.savedInputs or {}
   self.savedInputs = saved
-  local changed = SettingsChanged(inputs, saved)
+  return SettingsChanged(inputs, saved)
+end
+-- Every announced write of a saved setting moves the write stamp (ApplyService.NoteWrite), so the same stamp, profile
+-- tables and config serial mean nothing this scene compiles from changed. The walk decides while a write may still be
+-- unannounced (History.IsHistoryWriteOpen) and in a world without the apply service (a fixture that loads the engine alone).
+function Scene:Compile()
+  local db = UF.Config.GetDB()
+  local unitDB = UF.Config.GetUnitDB(self.unit)
+  local apply, history = MSUF.ApplyService, MSUF.History
+  local stamp = apply and history and apply.writeSerial
+  local changed = stamp ~= nil and (stamp ~= self.stamp or db ~= self.db or unitDB ~= self.unitDB)
+  local walked = not changed and (stamp == nil or history.IsHistoryWriteOpen())
+  if walked then changed = InputsChanged(self, db, unitDB) end
   if not self.spec or changed or self.serial ~= UF.Config.serial then
+    -- A compile the walk did not see leaves its copy behind: the next walk starts over instead of trusting it.
+    if not walked then self.savedInputs = nil end
+    self.stamp, self.db, self.unitDB = stamp, db, unitDB
     self.serial = UF.Config.serial
     self.spec = UF.Config.CompileSpec(self.unit, self.spec, self.barOnly)
     -- The private scene previews configured icons even outside their live context.

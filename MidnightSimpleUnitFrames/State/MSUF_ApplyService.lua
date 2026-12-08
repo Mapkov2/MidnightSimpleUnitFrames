@@ -21,6 +21,12 @@ end
 local Apply = {}
 MSUF.ApplyService = Apply
 function Apply.AttachUI(bridge) uiBridge = bridge end
+-- Moves at every announced write of a saved setting: a history step, an undo or redo, any apply request. A cache of
+-- compiled settings compares it instead of the settings themselves (the menu's preview scene). A writer that changes a
+-- saved setting with neither calls NoteWrite after the write.
+Apply.writeSerial = 0
+local function NoteWrite() Apply.writeSerial = Apply.writeSerial + 1 end
+Apply.NoteWrite = NoteWrite
 Apply.Domains = {
     TEXT = "text",
     POWER = "power",
@@ -1021,6 +1027,7 @@ FlushApply = function()
     end
 end
 function Apply.QueueFlush()
+    NoteWrite()
     if flushQueued then return true end
     flushQueued = true
     if InCombat() then return DeferApplyFlushUntilCombatEnds() end
@@ -1174,6 +1181,7 @@ function Apply.RequestGeneralDomains(reason, opts, legacy)
     return Apply.QueueFlush()
 end
 function Apply.RequestColors(reason, scope)
+    NoteWrite()
     MSUF.Castbars.Config.Invalidate()
     local globalScope = IsGlobalApplyScope(scope)
     if globalScope and PushVisualUpdates() then return true end

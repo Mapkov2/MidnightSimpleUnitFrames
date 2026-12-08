@@ -8,7 +8,9 @@ local M, core = mw.M, mw.core
 local U, statuses = core.UFPreview, core.UFStatusRuntime
 Rows.Open(mw, "player")
 local conf = M.EnsureDB().player
+-- The cases write the saved settings directly, so each refresh announces a write (a menu control does it through the history).
 local function Suffix()
+    core.ApplyService.NoteWrite()
     U.active:RequestRefresh("SETTINGS")
     mw:RunTimers(20000)
     return U.active.mock._body.raidGroupNameText

@@ -2,6 +2,7 @@ local _, MSUF = ...
 local M = {}
 MSUF.History = M
 local ApplyService = MSUF.ApplyService
+local NoteWrite = ApplyService.NoteWrite
 local DeepCopy = MSUF.Util.DeepCopy
 local CLASSPOWER_FULL_RUNTIME = { full = true, cdm = true }
 local UNIT_KEYS = ApplyService.UnitKeys
@@ -294,6 +295,7 @@ local function StackHoldsForeignSnapshot(stack)
     return false
 end
 function M.RebaseHistoryForProfileChange()
+    NoteWrite()
     UI("ProfileChange")
     if IsConfigCombatLocked() then return false end
     local foreign = (deferredHistoryCommit and IsForeignProfileSnapshot(deferredHistoryCommit.before))
@@ -346,6 +348,7 @@ local function NotifyHistoryChanged(refreshMenu)
     if refreshMenu == true then QueueMenuRefresh() end
 end
 function M.SyncExternalHistoryState()
+    NoteWrite()
     if HistoryBusy() then return false end
     if not historySessionActive then return false end
     SettleHistoryCursor()
@@ -582,6 +585,7 @@ end
 -- input. Advance only the paths that initialization actually changed. Pending
 -- edits in this subtree and other profile roots still belong to their writers.
 function M.MaterializeHistoryDefaults(path, initialize)
+    NoteWrite()
     local cursor = historySessionActive and historySessionSnapshot
     local db = M.EnsureDB()
     if not (cursor and cursor.profileDB and cursor.profileDB[path[1]]) or HistoryBusy() or IsForeignProfileSnapshot(cursor) then
@@ -1199,6 +1203,7 @@ local function RunHistoryRestore(snapshot, reason, source, restore, trustProfile
     historyRestoring = true
     local ok, why = Providers.Transaction(snapshot, reason, source, SnapshotDB, restore)
     historyRestoring = false
+    NoteWrite()
     return ok, why
 end
 local function ApplyHistorySnapshot(snapshot, reason, source, trustProfile)
@@ -1226,13 +1231,23 @@ end
 function M.IsHistoryCapturing()
     return HistoryBusy()
 end
+-- True while saved values can change without moving the write stamp: inside a history callback or a restore, and in a
+-- transaction whose owner writes on its own (a preview drag). A transaction of bound controls announces every write.
+function M.IsHistoryWriteOpen()
+    HealLeakedHistoryDepth()
+    return historyDepth > 0 or historyRestoring or (historyTransaction ~= nil and historyTransaction.announced ~= true)
+end
 function M.CaptureHistory(label, source, fn, scope)
     if type(fn) ~= "function" then return nil end
     if M.BlockCombatAction() then return false end
     if historyTransaction and historyTransaction.preparedNudge == true and historyDepth == 0
         and historyTransaction.source ~= source then M.CommitHistoryTransaction() end
+    -- The stamp moves before fn and after it: inside a bound control's transaction a paint during fn trusts the stamp, and
+    -- an fn that raises never reaches the move after it.
+    NoteWrite()
     if HistoryBusy() then
         local result = fn()
+        NoteWrite()
         if result ~= false then
             if historyTransaction then
                 historyTransaction.dirty = true
@@ -1250,6 +1265,7 @@ function M.CaptureHistory(label, source, fn, scope)
     EnterHistoryDepth()
     local result = fn()
     LeaveHistoryDepth()
+    NoteWrite()
     if result == false then return result end
     local pushed = false
     if snapshotted then
@@ -1412,6 +1428,7 @@ function M.CancelHistorySurface(surface, restoreState)
     return true
 end
 function M.CheckpointHistory(label, source)
+    NoteWrite()
     if M.BlockCombatAction() then return false end
     if HistoryBusy() or not historySessionActive then return false end
     SettleHistoryCursor()
@@ -1422,7 +1439,8 @@ function M.CheckpointHistory(label, source)
     if pushed and M.MarkMenuDataDirty then M.MarkMenuDataDirty("history") end
     return pushed
 end
-function M.BeginHistoryTransaction(label, source, scope)
+-- announced: every write of the transaction goes through CaptureHistory (a bound control), which moves the write stamp.
+function M.BeginHistoryTransaction(label, source, scope, announced)
     if M.BlockCombatAction() then return false end
     if historyTransaction and source and historyTransaction.source ~= source then M.CommitHistoryTransaction() end
     if HistoryBusy() or not historySessionActive then return false end
@@ -1434,6 +1452,7 @@ function M.BeginHistoryTransaction(label, source, scope)
         source = source or "menu:transaction",
         before = before,
         scope = scope,
+        announced = announced,
     }
     return true
 end
@@ -1467,6 +1486,7 @@ function M.IsHistoryTransactionActive(token)
 end
 function M.CommitPreparedHistory(prepared)
     if historyRestoring or type(prepared) ~= "table" or prepared._msuf2PreparedHistory ~= true then return false end
+    NoteWrite()
     if IsConfigCombatLocked() then
         M.DeferPreparedHistory(prepared)
         return false
@@ -1479,12 +1499,16 @@ function M.CommitHistoryTransaction()
     local tx = historyTransaction
     if not tx then return false end
     historyTransaction = nil
+    NoteWrite()
     if IsConfigCombatLocked() then
         DeferHistoryCommit(tx.label, tx.source, tx.before)
         return false
     end
     local root = tx.scope and ScopedHistoryRoot(tx.before, tx.scope)
     local pushed = root and PushScopedHistory(tx.label, tx.source, tx.before, root)
+    -- A bound control released without a change records nothing: a whole-profile comparison would record, under its name,
+    -- only what other writers still owe the cursor.
+    if pushed == nil and tx.announced and not tx.dirty then return false end
     if pushed == nil or not root then
         pushed = PushHistory(tx.label, tx.source, tx.before, SnapshotDB(true))
     end
@@ -1494,6 +1518,7 @@ end
 function M.CancelHistoryTransaction()
     if not historyTransaction then return false end
     historyTransaction = nil
+    NoteWrite()
     return true
 end
 function M.ResetHistorySession()
