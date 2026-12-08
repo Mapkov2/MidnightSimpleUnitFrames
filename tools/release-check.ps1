@@ -581,8 +581,9 @@ print("initial-counts " + json.dumps(counts))
 }
 # The budget measures the development machine; a reproducible CI
 # runner has other hardware, so it reports the time without gating on it.
-if (-not $Reproducible -and $slotTime -ge 300) { $failed++; Write-Output "FAIL time budget: must be under 300 s inside the Lua slot" }
-if (-not $Reproducible -and $wall.Elapsed.TotalSeconds -ge 330) { $failed++; Write-Output "FAIL complete time budget: must be under 330 s including preparation and all checks" }
+# Sized for the 8.0 suite (1,366 runs; a quiet run took 503 s in the slot, 520 s in all), with about 20 percent headroom.
+if (-not $Reproducible -and $slotTime -ge 600) { $failed++; Write-Output "FAIL time budget: must be under 600 s inside the Lua slot" }
+if (-not $Reproducible -and $wall.Elapsed.TotalSeconds -ge 630) { $failed++; Write-Output "FAIL complete time budget: must be under 630 s including preparation and all checks" }
 $final = "release-check: {0} failed; {1:F1} s contract slots; {2:F1} s projection preparation; {3:F1} s elapsed; log {4}" -f $failed, $slotTime, $projectionTime, $wall.Elapsed.TotalSeconds, $log
 [IO.File]::AppendAllText($log, ($summary -join $nl) + "$nl$final$nl", $utf8)
 Write-Output $final

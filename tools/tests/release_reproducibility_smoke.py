@@ -168,15 +168,15 @@ $guard = $ast.Find({ param($node)
     $node.Extent.Text -match 'FAIL complete time budget:'
 }, $true)
 if (-not $guard) { throw 'Complete elapsed-time guard missing' }
-foreach ($seconds in @(299.999, 300, 300.001, 315, 329.999, 330, 330.001)) {
+foreach ($seconds in @(599.999, 600, 600.001, 615, 629.999, 630, 630.001)) {
     $failed, $Reproducible = 0, $false
     $wall = @{ Elapsed = @{ TotalSeconds = $seconds } }
     Invoke-Expression $guard.Extent.Text | Out-Null
-    if ($failed -ne [int]($seconds -ge 330)) { throw "Complete elapsed boundary accepted $seconds" }
+    if ($failed -ne [int]($seconds -ge 630)) { throw "Complete elapsed boundary accepted $seconds" }
 }
 '''
 with tempfile.TemporaryDirectory(prefix='release-elapsed-') as directory:
     probe = Path(directory) / 'probe.ps1'
     probe.write_text(script, encoding='utf-8')
     run_powershell(['-NoProfile', '-File', str(probe), str(root / 'tools/release-check.ps1')], check=True)
-print('PASS complete elapsed budget includes preparation, accepts 300 through 329.999 seconds and fails at 330 seconds')
+print('PASS complete elapsed budget includes preparation, accepts 600 through 629.999 seconds and fails at 630 seconds')

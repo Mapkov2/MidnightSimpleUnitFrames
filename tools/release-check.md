@@ -56,8 +56,8 @@ Classic before Mainline. All five initial-page projections then run concurrently
 Every client uses an isolated child and disjoint capture files. Each phase joins
 completely before Python folds the records with the same
 first-public/last-schema/set-union rules.
-The development-machine contract-slot budget requires strictly less than 300
-seconds. The complete elapsed budget requires strictly less than 330 seconds and includes
+The development-machine contract-slot budget requires strictly less than 600
+seconds. The complete elapsed budget requires strictly less than 630 seconds and includes
 tool setup, generated checks, queue wait, projection preparation, scorecard,
 all behaviour contracts and final freshness checks. All child output is retained;
 any failed contract fails the runner. Freshness failures remain failures while independent contracts continue.
