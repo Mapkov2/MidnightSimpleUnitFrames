@@ -974,12 +974,12 @@ return {
             value = value and true or false
             if isPlayer then A.SetPlayerTextValue(key, value, o.apply) else A.SetValue(source(), key, value, o.apply) end
         end]====] } },
-    ["J5.ClassPower.Alpha"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value)
+    ["J5.ClassPower.Alpha"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ClassPower.lua", source = [====[set = function(value)
             value = tonumber(value) or ((default or 0) * 100)
             if value < 0 then value = 0 elseif value > 100 then value = 100 end
             SetValue(Bars(), key, value / 100, apply)
         end]====] },
-    ["J5.ClassPower.NilDropdown"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value)
+    ["J5.ClassPower.NilDropdown"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ClassPower.lua", source = [====[set = function(value)
                 source()[key] = value ~= default and value or nil
                 apply()
             end]====] },
@@ -1315,7 +1315,7 @@ end]====],
             item.name = (value == "" or value == shown) and factory or value
             Apply("AURAS3_CUSTOM_CONTAINER_NAME")
         end]====] } },
-    ["J5.ClassPower.TextOnBar"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value)
+    ["J5.ClassPower.TextOnBar"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ClassPower.lua", source = [====[set = function(value)
             local function Write()
                 local player, changed = source(), false
                 value = value and true or false

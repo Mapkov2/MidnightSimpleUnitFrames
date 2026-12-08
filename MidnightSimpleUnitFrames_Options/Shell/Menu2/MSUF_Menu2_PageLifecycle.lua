@@ -247,7 +247,9 @@ end
 ---                   that changes only these switches the view instead of rebuilding;
 ---   rebuildsItself  true when the page's frame structure follows its saved data
 ---                   from the first build on (see M.PageRebuildsItself).
----   refreshInPlace  true when pooled rows handle keep-scroll editor refreshes.
+---   refreshInPlace  true when pooled rows handle keep-scroll editor refreshes;
+---   copyLink        true for a unit page whose editor owns its rows: the hidden build
+---                   only registers the page's copy link (EditorPilot.RegisterCopyLink).
 M.editorSources = {}
 -- Castbars is an editor source without a navigation page of its own; code that looks pages up by key (titles) still finds its descriptor.
 setmetatable(M.pages, { __index = function(_, key)
@@ -284,6 +286,8 @@ local function MenuShown()
 end
 local InvalidatePageEntries
 local BUILD_LAYOUT_ONLY_RELAYOUT = { skipStateRefresh = true }
+-- The content height of a copy-link page (spec.copyLink), whose hidden build holds no rows.
+local COPY_LINK_PAGE_HEIGHT = 42
 local function RelayoutBuiltPageBuilders(ctx)
     local builders = ctx._msuf2PageBuilders
     if type(builders) ~= "table" then return end
@@ -391,11 +395,15 @@ local function BuildPageEntry(key, hidden)
     entry._msuf2PendingContentHeight = nil
     ctx._msuf2DeferContentHeight = true
     local result
-    if spec and type(spec.build) == "function" then
+    if spec and (spec.copyLink or type(spec.build) == "function") then
         entry._msuf2Building = true
         ctx._msuf2Building = true
-        result = spec.build(ctx)
-        if M.editorSources[key] then M.EditorPilot.RegisterCopyLink(key) end
+        if spec.copyLink then
+            ctx:SetContentHeight(COPY_LINK_PAGE_HEIGHT)
+            M.EditorPilot.RegisterCopyLink(key)
+        else
+            result = spec.build(ctx)
+        end
         ctx._msuf2Building = nil
         entry._msuf2Building = nil
         RelayoutBuiltPageBuilders(ctx)
@@ -440,7 +448,7 @@ function M.SelectPage(key)
     -- Unknown slash/deep-link targets must never hide the current page and
     -- leave an empty content area. Removed legacy pages and typos safely land
     -- on the Dashboard instead.
-    if M.editorSources[key] or key == "auras3_custom" or key == "auras3_filters" then
+    if M.editorSources[key] or M.EditorRoutes.Workspace(key) then
         return M.EditorPilot.Navigate(key)
     end
     if not M.pages[key] then key = "home" end

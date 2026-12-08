@@ -1,6 +1,6 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local base = root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/"
-for _, path in ipairs({ "Pages/MSUF_Menu2_UnitSections.lua",
+for _, path in ipairs({ "MSUF_Menu2_EditorRoutes.lua",
     "Model/MSUF_Menu2_Model_Unit.lua", "Model/MSUF_Menu2_Model_UnitCopy.lua",
     "Preview/MSUF_Menu2_GroupPreview_Render.lua",
     "Model/MSUF_Menu2_Model_UnitVisual_Power.lua",

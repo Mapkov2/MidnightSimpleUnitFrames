@@ -11,17 +11,16 @@ local partial = { MSUF2 = {}, Require = function() return function() end end }
 assert(loadfile(base .. "Model/MSUF_Menu2_Model_Auras.lua"))("Options", partial)
 assert(partial.MSUF2.AurasParts == nil, "unavailable aura providers published a partial dependency handoff")
 local groups = {
-    { "Model/MSUF_Menu2_Model_ClassPower", "Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup", "Pages/MSUF_Menu2_AdvancedClassPower_Layout" },
+    { "Model/MSUF_Menu2_Model_ClassPower", "Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup" },
     { "Model/MSUF_Menu2_Model_Group", "Tools/MSUF_Menu2_Tools_Group", "Order" },
     { "Tools/MSUF_Menu2_Tools_AuraLists", "Blacklists", "Containers" },
-    { "Model/MSUF_Menu2_Model_Auras", "Tools/MSUF_Menu2_Tools_Auras", "Pages/MSUF_Menu2_Auras_Workspace", "Model/MSUF_Menu2_Model_Auras_Group",
+    { "Model/MSUF_Menu2_Model_Auras", "Tools/MSUF_Menu2_Tools_Auras", "Model/MSUF_Menu2_Model_Auras_Group",
         "Model/MSUF_Menu2_Model_Auras_Custom" },
     { "Model/MSUF_Menu2_Model_Bars", "Textures", "Shapes" },
     { "Tools/MSUF_Menu2_Tools_Bars" },
-    { "Pages/MSUF_Menu2_GlobalBars_Highlights" },
+    { "MSUF_Menu2_EditorRoutes" },
     { "Model/MSUF_Menu2_Model_GroupIndicators", "Tools/MSUF_Menu2_Tools_GroupIndicators", "Spells",
-        "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells", "Model/MSUF_Menu2_Model_GroupIndicators_SpellControls",
-        "Pages/MSUF_Menu2_GroupIndicators_SpellControls" },
+        "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells", "Model/MSUF_Menu2_Model_GroupIndicators_SpellControls" },
     { "MSUF_Menu2_Window", "Chrome", "Lifecycle" },
     { "Model/MSUF_Menu2_Model_Colors_Meta", "Model/MSUF_Menu2_Model_Colors", "Public/MSUF_Menu2_Colors",
         "Model/MSUF_Menu2_Model_Colors_Text", "Public/MSUF_Menu2_Colors_Text", "Model/MSUF_Menu2_Model_Colors_Frames",
@@ -33,7 +32,7 @@ local groups = {
         "Tools/MSUF_Menu2_Tools_UnitRangeFade", "Model/MSUF_Menu2_Model_UnitTextureLayer",
         "Tools/MSUF_Menu2_Tools_UnitTextureLayer", "Model/MSUF_Menu2_Model_UnitVisual_Power", "Model/MSUF_Menu2_Model_UnitVisual_Castbar",
         "Model/MSUF_Menu2_Model_UnitDispel", "Model/MSUF_Menu2_Model_UnitSections_Page", "Tools/MSUF_Menu2_Tools_UnitSections_Page",
-        "Pages/MSUF_Menu2_UnitSections", document = "MSUF_Menu2_AfterUnitPreview.xml" },
+        document = "MSUF_Menu2_AfterUnitPreview.xml" },
     { "Preview/MSUF_Menu2_UnitArenaTrinket" },
     { "Model/MSUF_Menu2_Model_Unit", "Model/MSUF_Menu2_Model_UnitCopy", "Tools/MSUF_Menu2_Tools_Unit", document = "MSUF_Menu2_AfterSearch.xml" },
 }
@@ -55,12 +54,12 @@ for _, group in ipairs(groups) do
         previous = position
     end
 end
--- The Bars model loads first, then its tools with UI, then the page stub that registers the editor source.
+-- The Bars model loads first, then its tools with UI.
 local barsManifest, barsAt = Read(base .. "MSUF_Menu2_AfterUnitPreview.xml"):gsub("\\", "/"), 0
 for _, path in ipairs({ "Model/MSUF_Menu2_Model_Bars.lua", "Model/MSUF_Menu2_Model_Bars_Textures.lua",
-    "Model/MSUF_Menu2_Model_Bars_Shapes.lua", "Tools/MSUF_Menu2_Tools_Bars.lua", "Pages/MSUF_Menu2_GlobalBars_Highlights.lua" }) do
+    "Model/MSUF_Menu2_Model_Bars_Shapes.lua", "Tools/MSUF_Menu2_Tools_Bars.lua" }) do
     local position = assert(barsManifest:find('file="' .. path .. '"', 1, true), path .. ": absent from load manifest")
-    assert(position > barsAt, path .. ": the Bars files load out of order (model, tools, then the page stub)")
+    assert(position > barsAt, path .. ": the Bars files load out of order (model, then tools)")
     barsAt = position
 end
 local function Adler(source)

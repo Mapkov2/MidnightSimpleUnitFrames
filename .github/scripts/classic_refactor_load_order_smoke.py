@@ -139,7 +139,7 @@ for client in client_suffixes():
               client, helper, "must load before the aura page")
     for provider, consumer in (
         ("Model/MSUF_Menu2_Model_Group_SpellModel.lua", "Model/MSUF_Menu2_Model_GroupAuras.lua"),
-        ("Preview/MSUF_Menu2_GlobalCastbars_Preview.lua", "Pages/MSUF_Menu2_GlobalCastbars.lua"),
+        ("Preview/MSUF_Menu2_GlobalCastbars_Preview.lua", "Tools/MSUF_Menu2_Tools_CastbarActions.lua"),
         ("Model/MSUF_Menu2_Model_Colors_Meta.lua", "Model/MSUF_Menu2_Model_Colors.lua"),
     ):
         check(options.index(menu + provider) < options.index(menu + consumer), client, provider, "must load before", consumer)

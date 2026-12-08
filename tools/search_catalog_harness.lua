@@ -427,7 +427,7 @@ local pageBuildFailures = {}
 local pageKeys = {}
 for _, registry in ipairs({ M.pages, M.editorSources }) do
     for key, spec in pairs(registry) do
-        if type(spec.build) == "function" then pageKeys[#pageKeys + 1] = key end
+        if type(spec.build) == "function" or spec.copyLink then pageKeys[#pageKeys + 1] = key end
     end
 end
 table.sort(pageKeys)

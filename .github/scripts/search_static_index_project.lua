@@ -326,7 +326,7 @@ local function InstallClientFacts(target)
 
     -- Capability probes the Menu2 pages make while building. The GCD Bar section is
     -- offered only when the client can drive the bar C-side, which
-    -- MSUF_Menu2_GlobalCastbars.lua probes as C_Spell.GetSpellCooldownDuration plus
+    -- MSUF_Menu2_Tools_CastbarActions.lua probes as C_Spell.GetSpellCooldownDuration plus
     -- StatusBar:SetTimerDuration; the permissive region stub already answers the
     -- widget half. Every index carries the GCD rows: search drops them on a client
     -- whose own probe fails (M.CastbarGCDBarSupported in the static row filter), so

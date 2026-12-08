@@ -215,7 +215,7 @@ Check(Source("MidnightSimpleUnitFrames/Auras3/Runtime/MSUF_Auras3_Runtime_LaneCo
 Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Auras.lua")
     :find("externals=External Defensives", 1, true) ~= nil,
     "Aura Appearance does not offer External Defensives")
-Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupAuras.lua")
+Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupAuras.lua")
     :find('lane ~= "buff" and lane ~= "debuff" and lane ~= "externals"', 1, true) ~= nil,
     "the Group Auras workspace does not keep the External Defensives lane")
 

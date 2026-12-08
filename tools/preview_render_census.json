@@ -353,7 +353,8 @@
         },
         {
           "file": "MSUF_Menu2_PageLifecycle.lua",
-          "source_sha256": "d81a68664b2ee6936d22aaccc86d48890d16cdf94055f2e24d2bad257635d8e5"
+          "source_sha256": "4fdb3261efb2e4fb51813ab7faef4d228dd8b18a3c07e0b7b33cdaa876940945",
+          "review_note": "2026-12-08 PORT7 R1: four hunks outside every preview path, plus a comment and a name. Three hunks in BuildPageEntry and its locals: a unit page's hidden build no longer runs a stub build that set the content height and registered the copy link, the descriptor flag copyLink does both, in the same order, and every page with a build function takes the same branch as before. One hunk in SelectPage: the two aura workspace keys are read from the routes table (EditorRoutes.Workspace) instead of being named in the condition. The comment and the name: the page spec field list gains copyLink, and the height constant is named COPY_LINK_PAGE_HEIGHT (comment and rename only, same value 42). No painter, sizing or preview code changed."
         },
         {
           "file": "Model/MSUF_Menu2_Model_Fonts.lua",

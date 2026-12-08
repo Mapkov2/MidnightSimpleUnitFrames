@@ -13,7 +13,6 @@
     <Script file="Model\MSUF_Menu2_Model_UnitDispel.lua"/>
     <Script file="Model\MSUF_Menu2_Model_UnitSections_Page.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_UnitSections_Page.lua"/>
-    <Script file="Pages\MSUF_Menu2_UnitSections.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Global.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Fonts.lua"/>
     <Script file="Public\MSUF_Menu2_Fonts_Scope.lua"/>
@@ -22,11 +21,9 @@
     <Script file="Model\MSUF_Menu2_Model_Bars_Textures.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Bars_Shapes.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_Bars.lua"/>
-    <Script file="Pages\MSUF_Menu2_GlobalBars_Highlights.lua"/>
     <Script file="Preview\MSUF_Menu2_GlobalCastbars_Preview.lua"/>
     <Script file="Preview\MSUF_Menu2_TimerBarPreview.lua"/>
     <Script file="Preview\MSUF_Menu2_TimerBarPlacement.lua"/>
-    <Script file="Pages\MSUF_Menu2_GlobalCastbars.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_CastbarActions.lua"/>
     <Script file="Public\MSUF_Menu2_Misc.lua"/>
 </Ui>

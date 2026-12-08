@@ -100,7 +100,7 @@ local STATIC_ROW_CLIENT_CAPABILITY = {
     -- system, which only the Mainline family (Midnight and WoW Forever) has; the
     -- page builds the switch there only (MSUF_Menu2_Misc.lua).
     ["id\031opt_misc\031menu2%2Eopt%2Emisc%2Eglobal%2Esetting%2Eplayer%2Eresource%2Eping%2Eenabled"] = "IsRetail",
-    -- Castbar > Empowered Casts, built on Midnight only (MSUF_Menu2_GlobalCastbars.lua);
+    -- Castbar > Empowered Casts, built on Midnight only (Specs/MSUF_Menu2_Specs_CastbarGlobal.lua);
     -- WoW Forever shares the index file.
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Eempowered%2Eempower%2Ecolor%2Estages"] = "HasEmpoweredCasts",
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Eempowered%2Eempower%2Estage%2Eblink"] = "HasEmpoweredCasts",
@@ -116,7 +116,7 @@ local STATIC_ROW_CLIENT_CAPABILITY = {
 -- Rows of controls a client builds only where it has the unit or group scope
 -- (M.SupportsFrameScope): Group Frames > Layout > Friendly bosses needs boss
 -- units (MSUF_Menu2_GroupLayoutAdditional.lua), the Mythic raid group cap the
--- Mythic Raid scope (MSUF_Menu2_GroupLayout.lua).
+-- Mythic Raid scope (Specs/MSUF_Menu2_Specs_GroupLayout.lua).
 local STATIC_ROW_FRAME_SCOPE = {
     ["id\031icon_skins\031menu2%2Eicon_skins%2Eicon_skins%2Ecastbar_shape%2Efocus"] = "focus",
     ["id\031icon_skins\031menu2%2Eicon_skins%2Eicon_skins%2Ecastbar_shape%2Eboss"] = "boss",
@@ -134,7 +134,7 @@ local STATIC_ROW_FRAME_SCOPE = {
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Efriendlybosstextsize"] = "boss",
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Ehidemythicgroupsfivetoeight"] = "mythicraid",
     -- Castbar > Interrupt Ready: one toggle per castbar unit, and Focus Kick
-    -- (MSUF_Menu2_GlobalCastbars.lua).
+    -- (Specs/MSUF_Menu2_Specs_CastbarGlobal.lua).
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Einterrupt%2Eready%2Ekick%2Eready%2Eshow%2Efocus"] = "focus",
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Einterrupt%2Eready%2Ekick%2Eready%2Eshow%2Eboss"] = "boss",
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Einterrupt%2Eready%2Ekick%2Eready%2Eshow%2Earena"] = "arena",

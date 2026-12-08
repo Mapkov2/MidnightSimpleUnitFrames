@@ -1365,6 +1365,21 @@
       ]
     },
     {
+      "test": "tools/tests/menu_editor_routes_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_editor_shell_smoke.lua",
       "phase": "menu",
       "clients": [

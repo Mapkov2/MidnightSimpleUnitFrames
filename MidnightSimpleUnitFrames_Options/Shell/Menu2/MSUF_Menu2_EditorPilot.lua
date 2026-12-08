@@ -90,43 +90,30 @@ function Pilot.ShowCopy(button, ui)
     return true
 end
 
-local sharedAuras = { auras3_styling = true, auras3_buffs = true, auras3_debuffs = true }
-local function OpenAuraWorkspace(page)
-    local custom = page == "auras3_custom"
+-- The aura workspace pages open the part their route names (EditorRoutes) on the group tab or the unit tab that is showing.
+function Pilot.OpenAuraWorkspace(unitPart, groupPart)
     local group = M.activeKey == "gf_editor" and M.GroupEditor.CurrentScope()
-    if group then return M.GroupEditor.Open(group, custom and "Spell indicators" or "Buffs") end
+    if group then return M.GroupEditor.Open(group, groupPart) end
     local ui = M.activeKey == pageKey and M.cache[pageKey].editorUI
     local unit = ui and ui.scope
     if not unit or unit == "all frames" or not M.AuraLists.Supports(unit, "Buffs") then unit = "player" end
-    return Pilot.Open(unit, custom and "Custom container 1" or "Buffs")
+    return Pilot.Open(unit, unitPart)
 end
 
 function Pilot.Navigate(page)
     if type(page) ~= "string" then return end
-    if page == "party" or page == "raid" then return M.GroupEditor.Open(page) end
+    if M.EditorRoutes.Unaliased(page) then return M.EditorRoutes.Open(page) end
     if page ~= "player" and M.ALIASES[page] == "uf_player" then return Pilot.Open() end
     page = M.ALIASES[page] or page
     local scope = page:match("^uf_(%a+)$")
     if page == pageKey then return Pilot.Open() end
     if scope then return Pilot.Open(scope) end
-    if sharedAuras[page] then
-        local part = page == "auras3_buffs" and "Buffs" or page == "auras3_debuffs" and "Debuffs" or "Auras"
-        return Pilot.Open("all frames", part)
-    end
-    if page == "auras3_custom" or page == "auras3_filters" then return OpenAuraWorkspace(page) end
-    if page == "opt_bars" then return Pilot.Open("all frames", "Health") end
-    if page == "opt_castbar" then return Pilot.Open("all frames", "Castbar") end
-    if page == "classpower" then return Pilot.Open("player", "Class resource") end
-    if page == "gf_layout" or page == "gf_editor" then return M.GroupEditor.Open() end
-    if page == "gf_indicators" then return M.GroupEditor.Open(nil, "Status icons") end
-    if page == "gf_bars" then return M.GroupEditor.Open(nil, "Dispel") end
-    if page == "gf_auras" then return M.GroupEditor.Open(nil, "Auras") end
-    if page == "gf_priority" then return M.GroupEditor.Open("priority") end
-    if page == "aura_lists" then return M.AuraLists.Open() end
+    return M.EditorRoutes.Open(page)
 end
 
 
 local groups = { party = true, raid = true, mythicraid = true, priority = true }
+Pilot.GROUP_SCOPES = groups
 local scopeSelectors = { barsScope = true, fontScope = true, groupScope = true }
 local auraWorkspaceKinds = { unitAuraWorkspace = true, groupAuraWorkspace = true }
 local function ScopeName(token)
@@ -148,9 +135,9 @@ end
 local function ResultScope(page, exact)
     local unit = page:match("^uf_(%a+)$")
     local groupPage = page:match("^gf_")
-    local sharedPage = sharedAuras[page] or page == "opt_bars" or page == "opt_fonts" or page == "opt_castbar"
-    if not unit and not groupPage and not sharedPage and page ~= "classpower" then return end
-    local fixed = unit or sharedAuras[page] and "all frames" or page == "gf_priority" and "priority" or page == "classpower" and "player"
+    local results = M.EditorRoutes.Results(page)
+    if not unit and not groupPage and not results then return end
+    local fixed = unit or results and results.fixed
     local stored = ScopeName((exact.settingKey or ""):match("^([%a_]+)%."))
     if stored and unit and stored ~= unit and ListsKey(unit, page, exact.settingKey) then stored = nil end
     local prepared
@@ -171,38 +158,11 @@ local function ResultScope(page, exact)
     return selected
 end
 
--- Resolve the stored owner before navigation. A compound control can keep its native exact route,
--- while an explicit key for another owner must never turn a shared or sibling setting into a match.
-local function RevealCastbarAction(part, control, selector)
-    local ui = Pilot.Open("all frames", part)
-    if not ui then return false end
-    if selector or control == "menu2.opt.castbar.global.timers.preview" then
-        return Flash(ui.castPreview and ui.castPreview.typeButton)
-    end
-    for _, button in ipairs(ui.actionButtons or {}) do
-        if button:IsShown() and button.action and button.action.control == control then
-            ui.inspectorPanel:SetVerticalScroll(0)
-            return Flash(button)
-        end
-    end
-    if ui.body:GetWidth() < 200 then return false, "layout" end
-    return false
-end
-
 function Pilot.ResultGroupLabel(page, exact)
     if not (page and exact and page:match("^gf_")) then return end
     local scope = ResultScope(page, exact)
     local labels = M.EditorShell.Module("groupframes").spec.scopeLabels
     return scope and labels[scope] and M.Tr(labels[scope])
-end
-
-local function RevealOpacityColor(scope, kind)
-    local ui = Pilot.Open(scope)
-    if not ui or not ui:SelectPart("Opacity", true, nil, "basics") then return false end
-    ui.inspectorPanel:SetVerticalScroll(0)
-    local heading = kind == "health" and "Health bar" or "Power bar"
-    local link = ui.headingActions and ui.headingActions[heading]
-    return Flash(link)
 end
 
 -- The 7.0 Status card's two routes: an indicator's text settings, and the selector that chose which indicator the card edits
@@ -230,29 +190,15 @@ local function RevealStatusRoute(scope, control, kind, exact)
     end
 end
 
+-- Resolve the stored owner before navigation. A compound control can keep its native exact route,
+-- while an explicit key for another owner must never turn a shared or sibling setting into a match.
+-- A page's own rules for its controls (EditorRoutes.Reveal) come first; the row match below is the same for every page.
 function Pilot.RevealResult(page, exact)
     if not exact or not M.PageDescriptor(page) then return false end
     local scope, why = ResultScope(page, exact)
     if not scope then return false, why end
     local control = exact.controlId or ""
     local kind = exact.prepareKind
-    if not kind and not exact.settingKey and page == "uf_" .. scope then
-        local color = control:match("^menu2%." .. page .. "%.section%.transparency%.colors%.(%a+)$")
-        if color == "health" or color == "resource" then return RevealOpacityColor(scope, color) end
-    end
-    if kind == "unitAuraWorkspace" and page == "uf_" .. scope then
-        local lane = (exact.prepareValue or ""):match("^(%a+)_blacklist$")
-        if lane == "buff" or lane == "debuff" then
-            local prefix = "menu2." .. page .. ".auras.unit-workspace.lane." .. lane .. ".blacklist.add-"
-            local action = control:sub(1, #prefix) == prefix and control:sub(#prefix + 1)
-            if action == "manual" or action == "preset-set" or action == "preset-spell" then
-                local unit = (scope == "boss" or scope == "arena") and scope .. "1" or scope
-                local storage = "auras3.perUnit." .. unit .. ".blacklist." .. lane .. "s"
-                if exact.settingKey and exact.settingKey ~= storage or not M.AuraLists.Supports(scope, "Auras") then return false end
-                return M.AuraLists.OpenSetting(Pilot.Open(scope), { page = page, control = control, prepareKind = kind, prepareValue = exact.prepareValue })
-            end
-        end
-    end
     if control:find(".status.indicator.", 1, true) and kind then
         local accepted = groups[scope] and kind == "groupStatus" or not groups[scope] and (kind == "unitStatus" or kind == "unitStatusIndicator")
         if not accepted then return false end
@@ -264,50 +210,12 @@ function Pilot.RevealResult(page, exact)
         local ui = unit and Pilot.Open(unit) or page:match("^gf_") and M.GroupEditor.Open(scope)
         return ui and Flash(ui.headerAction) or false
     end
-    if page == "gf_priority" and (control:match("%.open_edit_mode$") or control:match("%.binding%.capture$")) then
-        return Flash(M.GroupEditor.PriorityTarget(M.GroupEditor.Open("priority"), control))
-    end
-    -- The 7.0 spell card's add button is the "+" tile of the Spell indicators part's spell grid.
-    if control == "menu2.gf_auras.group.spell.custom.add" then
-        local ui = M.GroupEditor.Open(scope)
-        return ui and M.AuraLists.OpenSetting(ui, { page = page, control = control }) or false
-    end
-    if page == "opt_castbar" and scope == "all frames" and not exact.settingKey then
-        local selector = control == "menu2.opt.castbar.global.timers.selected"
-        if not kind or selector and kind == "menuTab" then
-            local part = M.GlobalPage.EditorCastbarActionPart(control, selector and exact.prepareValue)
-            if part then return RevealCastbarAction(part, control, selector) end
-        end
-    end
-    local requestedId, viewValue, requestedKey = exact.controlId, exact.prepareValue, exact.settingKey
-    if scope == "all frames" and sharedAuras[page] then
-        local id, appearance = M.UnitEditorAuraRows.AppearanceTarget(page, control, exact)
-        if id == false then return false end
-        if id then page, requestedId, kind, viewValue = "auras3_styling", id, appearance and "auraStyleContainer", appearance end
-    end
-    if page == "opt_bars" then
-        -- Older search results indexed global shape presets by the unit they could restyle.
-        if scope ~= "all frames" and (control:find(".global.rounded.", 1, true) or control:find(".global.slanted.", 1, true))
-            and control ~= "menu2.opt.bars.global.slanted.direction" then
-            if scope == "priority" then return false end
-            local prefix = groups[scope] and "gf_" .. scope or scope
-            if requestedKey == prefix .. ".frameBarShape" and (control:match("%.slanted%.enabled$") or
-                control:match("%.slanted%.apply%.preset$") or control == "menu2.opt.bars.global.slanted." .. (groups[scope] and "groups" or "units")) then
-                requestedKey = nil
-            end
-            scope = "all frames"
-        end
-        local fill = control:match("^menu2%.opt%.bars%.global%.power%.(%a+)%.fill$")
-        if fill == "chunked" or fill == "smooth" then
-            if scope == "all frames" then
-                if exact.settingKey then return false end
-                scope = "player"
-            end
-            page = groups[scope] and "gf_layout" or "uf_" .. scope
-            local field = "power" .. fill .. "fill"
-            requestedId = "menu2." .. page .. (groups[scope] and ".group.field." or ".unit.power.") .. field
-        end
-    end
+    local state = { page = page, scope = scope, control = control, kind = kind, exact = exact, id = exact.controlId,
+        view = exact.prepareValue, key = exact.settingKey }
+    local landed, reason = M.EditorRoutes.Reveal(state)
+    if landed ~= nil then return landed, reason end
+    page, scope, kind = state.page, state.scope, state.kind
+    local requestedId, viewValue, requestedKey = state.id, state.view, state.key
     local mod = M.EditorShell.Module(groups[scope] and "groupframes" or "unitframes")
     if not mod then return false end
     local companion = groups[scope] and M.GroupEditor.ResolveCompanion and M.GroupEditor.ResolveCompanion(scope, page, exact)
@@ -376,22 +284,21 @@ function Pilot.RevealResult(page, exact)
     return false
 end
 
--- Old bookmarks keep their control IDs. All of them lead to the editor's visible Copy button.
-local groupCopyPages = { gf_layout = true, gf_auras = true, gf_bars = true, gf_indicators = true }
+-- Old bookmarks keep their control IDs. A unit page's hidden build registers the link; it leads to the editor's visible Copy button.
 function Pilot.RegisterCopyLink(page)
     local unit = MSUF.History.UnitByPage[page]
-    if not unit and not groupCopyPages[page] then return end
-    local id = "menu2." .. page .. (unit and ".unit.copy.open" or ".group.copy.open")
+    if not unit then return end
+    local id = "menu2." .. page .. ".unit.copy.open"
     local function OpenCopy()
         if M.BlockCombatAction() then return false end
-        local ui = unit and Pilot.Open(unit) or M.GroupEditor.Open(M.gfScope or "party")
+        local ui = Pilot.Open(unit)
         if not (ui and ui.headerAction and ui.headerAction:IsVisible()) then return false end
         ui.headerAction:Click("LeftButton")
         return true
     end
     M.RegisterVirtualRuntimeControl({
         pageKey = page, controlId = id, identityKey = id, controlPath = id:gsub("%.", "/"),
-        kind = "button", label = M.Tr(unit and "Copy To Settings" or "Copy To"),
+        kind = "button", label = M.Tr("Copy To Settings"),
         classification = "ephemeral", searchIndexed = true, historyMode = "none",
         command = { kind = "button", set = OpenCopy, historyMode = "none", blockCombat = M.BlockCombatAction },
     }, "editor-copy")

@@ -508,10 +508,6 @@ function Lists.OpenSetting(ui, setting)
     return false
 end
 
--- The editor owns the lists (Tools/MSUF_Menu2_Tools_AuraLists*.lua); this descriptor keeps the page key, title and cache version
--- for navigation and search.
-M.RegisterEditorSource("aura_lists", { title = "Aura lists", version = 2 })
-
 local editSources = { ["open-settings"] = true, ["unit-popup"] = true, ["cast-popup"] = true, ["aura-popup"] = true,
     ["mover-inspect"] = true }
 local castParts = { casttime = "Castbar time", casttext = "Castbar text", casttarget = "Cast target text", casticon = "Castbar icon" }
@@ -541,10 +537,8 @@ function M.OpenEditModeEditor(page)
         end
         if req.key == "classpower" then part = "Class resource"
         elseif req.key == "power_player" then part = "Power" end
-    elseif page == "classpower" and req.key == "classpower" then
-        scope, part, open = "player", "Class resource", M.EditorPilot.Open
-    elseif page == "opt_castbar" and req.source == "cast-popup" then
-        scope, part, open = "all frames", "Castbar", M.EditorPilot.Open
+    elseif page == "classpower" and req.key == "classpower" or page == "opt_castbar" and req.source == "cast-popup" then
+        open, scope, part = M.EditorRoutes.Target(page)
     elseif M.GroupEditor and page:match("^gf_") then
         scope = (req.key or ""):match("^gf_(%a+)$")
         if scope ~= "priority" and not groups[scope] then return end
