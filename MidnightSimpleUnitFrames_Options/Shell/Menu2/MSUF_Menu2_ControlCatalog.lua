@@ -697,7 +697,11 @@ function Catalog.RunDeferred()
         elseif entry.wrapper:GetParent() then
             deferred[#deferred + 1] = batch
         else
+            -- A released page drops its waiting subjects, so the subject map keeps no released entry alive.
             batch.done = true
+            for k = 1, #batch do
+                if deferredBatchOf[batch[k]] == batch then deferredBatchOf[batch[k]] = nil end
+            end
         end
     end
 end

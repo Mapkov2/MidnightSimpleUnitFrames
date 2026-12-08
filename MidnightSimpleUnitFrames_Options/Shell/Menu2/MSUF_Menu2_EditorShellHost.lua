@@ -147,9 +147,11 @@ function host.InitEditor(ui, spec, setScope)
     end
     function ui:Reveal(scope, key, setting)
         if not self:SetScope(scope) or not self.partByKey[key] then return false end
+        -- Reading the landing part's settings places it, so a record found in its waiting list carries its layer and detail group.
+        local settings = self.partByKey[key].settings or {}
         local record = type(setting) == "table" and setting
         if setting and not record then
-            for _, item in ipairs(self.partByKey[key].settings or {}) do
+            for _, item in ipairs(settings) do
                 if item.key == setting then record = item break end
             end
         end
