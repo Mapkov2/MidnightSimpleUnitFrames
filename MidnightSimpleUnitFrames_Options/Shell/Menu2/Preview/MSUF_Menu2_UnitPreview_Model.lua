@@ -134,10 +134,11 @@ local function LivePlain(value)
 end
 --- Live snapshot of the unit behind a preview key so the preview mirrors the
 --- frame's current state (name, class, exact HP/power values, level, elite,
---- reaction). Strictly pull-based: only preview refreshes call this (menu
---- open, out of combat), never events or combat code, so it adds zero combat
---- overhead. Every field falls back to the stylized UNIT_DATA mock when the
---- unit or a value is unavailable (missing unit, loading, secret values).
+--- reaction). Strictly pull-based: only preview refreshes and the live-state
+--- drivers' value check (PreviewHelpers.LiveValuesShown) call this (menu open,
+--- out of combat), never combat code, so it adds zero combat overhead. Every
+--- field falls back to the stylized UNIT_DATA mock when the unit or a value is
+--- unavailable (missing unit, loading, secret values).
 local function LiveUnitData(key, playerManaSourceActive)
     key = CanonKey(key)
     local unit = LIVE_UNIT_TOKENS[key]

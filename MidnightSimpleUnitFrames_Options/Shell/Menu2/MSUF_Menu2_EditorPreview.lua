@@ -259,10 +259,17 @@ function EditorPreview.Materialize(box)
 end
 
 -- A part change leaves the view alone in combat (the selection is frozen then); Esc, the player's own key, passes force.
-function EditorPreview.Fit(box, force)
+-- renderFollows: the caller renders at once (Focus with a queued render), so a zoom the last render drew only sets Fit's state.
+function EditorPreview.Fit(box, force, renderFollows)
     if not (box and box._msuf2PartZoom) or not (force or not M.IsConfigCombatLocked()) then return end
-    if not box._msuf2Overlay then return MSUF.UFPreviewZoomPan.SetZoom(box, nil, ZOOM_REASON) end
-    RestoreView(box, box._msuf2OverlayData)
+    local overlay = box._msuf2Overlay
+    if not (overlay or renderFollows) then return MSUF.UFPreviewZoomPan.SetZoom(box, nil, ZOOM_REASON) end
+    if overlay then
+        RestoreView(box, box._msuf2OverlayData)
+    else
+        -- The rest of the state SetZoom sets for Fit; the render that follows updates the zoom bar.
+        box._msuf2ZoomLockDefaultPending, box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil, nil
+    end
     box._manualZoom, box._zoomPanX, box._zoomPanY, box._msuf2PartZoom = nil, 0, 0, nil
 end
 
@@ -284,12 +291,12 @@ function EditorPreview.Focus(box, target)
     end
     if box._msuf2PartZoom then
         if box._msuf2OverlayData.target == target then return target end
-        EditorPreview.Fit(box)
+        EditorPreview.Fit(box, nil, box._refreshQueued)
     elseif box._manualZoom ~= nil then
         return target
     end
     -- A render this pick queued (aura samples, class resource extras) would draw the zoom state, with a scene refresh the Fit
-    -- layout does not need: it runs now, at Fit, and the zoom is a transform of it.
+    -- layout does not need: it runs now, at Fit, and the zoom is a transform of it. It is also the Fit render above.
     if box._refreshQueued then
         MSUF.UFPreview.RequestRefreshForBox(box, "OPTIONS_APPLY_DB_IMMEDIATE")
         if not Placed(target) then return target end
