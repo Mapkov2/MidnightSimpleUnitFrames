@@ -1,7 +1,7 @@
 -- Search navigation for profile editors is independent of mutation eligibility.
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_ProfileSearch.lua"
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_Profiles_Search.lua"
 local H = {}
 M.ProfileSearch = H
 local serial, targets, tokens = 0, {}, setmetatable({}, { __mode = "k" })

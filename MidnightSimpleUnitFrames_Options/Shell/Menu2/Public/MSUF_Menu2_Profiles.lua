@@ -1,12 +1,12 @@
 local addonName, MSUF = ...
 MSUF = MSUF or {}
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_AdvancedProfiles.lua"
+local FILE = "Shell/Menu2/Public/MSUF_Menu2_Profiles.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 -- Core functions this page calls by their global names: required here at
 -- load; click handlers resolve the rest through MSUF.Require when they run.
-M.RequireGlobals("Shell/Menu2/Pages/MSUF_Menu2_AdvancedProfiles.lua", {
+M.RequireGlobals("Shell/Menu2/Public/MSUF_Menu2_Profiles.lua", {
     "MSUF_GetAllProfiles",
     "MSUF_ShowReloadRecommendedPopup",
     "MSUF_ExportSelectionToString",
@@ -1025,7 +1025,7 @@ function ProfilesPage.ManagementControls(state)
     end
 end
 -- The danger zone's other actions touch the active profile only. This one opens
--- a list of the whole account pool (MSUF_Menu2_ProfileCleanup.lua) to delete
+-- a list of the whole account pool (MSUF_Menu2_Profiles_Cleanup.lua) to delete
 -- several profiles at once.
 function ProfilesPage.ProfileCleanup(state)
     local ctx, dangerPanel = state.ctx, state.dangerPanel

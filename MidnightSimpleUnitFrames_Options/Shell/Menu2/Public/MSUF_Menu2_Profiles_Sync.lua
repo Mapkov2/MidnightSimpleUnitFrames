@@ -1,6 +1,6 @@
 local _,MSUF=...
 local M=MSUF.MSUF2
-local FILE="Shell/Menu2/Pages/MSUF_Menu2_ProfileSync.lua"
+local FILE="Shell/Menu2/Public/MSUF_Menu2_Profiles_Sync.lua"
 local T=M.Theme
 local AP=M.AdvancedPage
 local VariantPage,Fields,Sync= M.ProfileVariantPage,MSUF.ProfileFields,MSUF.ProfileSync

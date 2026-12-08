@@ -228,7 +228,7 @@ local function Display(ctx, builder, width)
         local ok, why = W.BeginDisplayLayout(state.displayName)
         if ok then
             M.ProfileVariantPage.EditorBar(ctx)
-            local EM = MSUF.Require("MSUF_EM2", "Shell/Menu2/Pages/MSUF_Menu2_ProfileWorkbench.lua")
+            local EM = MSUF.Require("MSUF_EM2", "Shell/Menu2/Public/MSUF_Menu2_Profiles_Workbench.lua")
             if not EM.State.IsActive() then M.ToggleMSUFEditMode() end
         end
         Result(ok, why)

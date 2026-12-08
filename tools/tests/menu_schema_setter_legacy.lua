@@ -28,7 +28,7 @@ return {
             end
             UP.SetText(unit, slot.key, mode, slot.reason)
         end]====] } },
-    ["H4.AdvancedGameplay.Text"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedGameplay.lua",
+    ["H4.AdvancedGameplay.Text"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Gameplay.lua",
         source = [====[set = function(value) setValue(value) apply() end]====] },
     ["AdvancedClassPower.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value) SetValue(source(), key, value, apply) end]====],
         spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
@@ -42,11 +42,11 @@ return {
     ["AdvancedClassPower.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value) SetValue(Bars(), "showClassPower", value, applySourceRefresh) end]====],
         spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
             source = [====[set = function(value) A.SetValue(A.Bars(), "showClassPower", value, A.ApplyClassPowerSource) end]====] } },
-    ["AdvancedGameplay.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedGameplay.lua", source = [====[row.set = function(value)
+    ["AdvancedGameplay.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Gameplay.lua", source = [====[row.set = function(value)
         if row[1] == "dropdown" and not value then value = fallback end
         return AP.SetValue(Gameplay(), key, value, apply or defaultApply)
     end]====] },
-    ["AdvancedGameplay.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedGameplay.lua", source = [====[set = function(value) return AP.SetValue(Gameplay(), key, value, apply) end]====] },
+    ["AdvancedGameplay.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Gameplay.lua", source = [====[set = function(value) return AP.SetValue(Gameplay(), key, value, apply) end]====] },
     ["GlobalMisc.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Misc.lua", source = [====[set = function(v)
                 SetGBool(key, v, reason, opts or PREVIEW_FALSE)
                 if afterSet then afterSet(v) end
@@ -416,7 +416,7 @@ return {
     ["GroupPriority.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupPriority.lua", source = [====[set = function(value) SetPriorityOption(ctx, "maxFrames", tonumber(value) or 5, "Priority Frames visible slots") end]====],
         spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPriority.lua", match = "%.selection%.max_frames$",
             source = [====[set = function(value) M.GroupFrameAppearance.SetPriorityOption(ctx, "maxFrames", tonumber(value) or 5, "Priority Frames visible slots") end]====] } },
-    ["SwingTimers.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_SwingTimers.lua", source = [====[set = function(value) Swing.Set(hand, key, value) ui.Paint() end]====] },
+    ["SwingTimers.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_SwingTimers.lua", source = [====[set = function(value) Swing.Set(hand, key, value) ui.Paint() end]====] },
     ["Schema.Unit"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlSchema.lua", source = [====[set = function(value)
         Schema.SetUnit(spec.applyDomain, spec.unit, spec.key, value, spec.reason, spec.kind)
         if spec.after then spec.after(value) end
@@ -855,7 +855,7 @@ return {
             source = [====[set = function(v)
             gp.Set(gp.CurrentScope(), key, v, "font")
         end]====] } },
-    ["H4.SwingTimers.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_SwingTimers.lua", source = [====[set = function(value) Swing.SetEnabled(value) M.Refresh(ctx) end]====] },
+    ["H4.SwingTimers.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_SwingTimers.lua", source = [====[set = function(value) Swing.SetEnabled(value) M.Refresh(ctx) end]====] },
     ["H4.UnitFrameVisuals.6"] = { spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua",
             source = [====[set = function(value)
             value = value == "SEPARATE" and "SEPARATE" or "UNIFORM"

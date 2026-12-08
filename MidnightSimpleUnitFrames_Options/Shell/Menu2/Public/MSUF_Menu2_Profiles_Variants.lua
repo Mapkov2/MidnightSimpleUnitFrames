@@ -2,7 +2,7 @@ local _,MSUF=...
 local M=MSUF.MSUF2
 local W,T,AP=M.Widgets,M.Theme,M.AdvancedPage
 local Fields,Variants=MSUF.ProfileFields,MSUF.ProfileVariants
-local FILE="Shell/Menu2/Pages/MSUF_Menu2_ProfileVariants.lua"
+local FILE="Shell/Menu2/Public/MSUF_Menu2_Profiles_Variants.lua"
 local P={}
 M.ProfileVariantPage=P
 local selected,fieldID,editorBar

@@ -6,7 +6,7 @@ MSUF.MSUF2 = M
 -- Advanced Gameplay page.
 -- Builds controls for optional gameplay helpers such as combat timer, crosshair, melee range,
 -- and totem/statue frames. Live frame work belongs to GameplayRuntime.
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Menu2/Pages/AdvancedGameplay")
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Menu2/Public/Gameplay")
 local W = M.Widgets
 local T = M.Theme
 local AP = M.AdvancedPage or {}

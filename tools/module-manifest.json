@@ -14927,7 +14927,7 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ClassPower.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedGameplay.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Gameplay.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -14944,7 +14944,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedProfiles.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15737,7 +15737,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ProfileCleanup.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15754,7 +15754,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ProfileSearch.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Profiles_Search.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15771,7 +15771,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ProfileSync.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Sync.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15788,7 +15788,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ProfileVariants.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Variants.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15850,7 +15850,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_SwingTimers.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_SwingTimers.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15867,7 +15867,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_SwingTimersPreview.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_SwingTimersPreview.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17205,7 +17205,7 @@
       "after": "MidnightSimpleUnitFrames/State/MSUF_ProfileWorkbench.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ProfileWorkbench.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Workbench.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17213,7 +17213,7 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedProfiles.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua",
@@ -17227,7 +17227,7 @@
       "after": "MidnightSimpleUnitFrames/State/MSUF_ApplyService.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ProfileWorkbenchRouting.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_WorkbenchRouting.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17235,7 +17235,7 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_ProfileWorkbench.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Workbench.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames/Castbars/MSUF_InterruptReady_Consumers.lua",

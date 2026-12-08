@@ -1,7 +1,7 @@
 -- profile_unit_selection_layout_smoke.lua <repoRoot> <flavor>
 --
 -- The Profiles page note under the "Selected unitframes" switches
--- (Pages/MSUF_Menu2_AdvancedProfiles.lua, ProfilesPage.UnitSelection) sits a
+-- (Public/MSUF_Menu2_Profiles.lua, ProfilesPage.UnitSelection) sits a
 -- full row below the last frame switch, also where Arena Frames adds a fifth
 -- row, and inside the section's height. Built on the client's real menu.
 -- Plain Lua 5.1, repo root and flavor as arguments.

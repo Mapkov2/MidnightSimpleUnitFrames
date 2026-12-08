@@ -5,8 +5,8 @@
 -- default, sync groups, the Suite) and prints one chat summary.
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_ProfileCleanup.lua"
-M.RequireGlobals("Shell/Menu2/Pages/MSUF_Menu2_ProfileCleanup.lua", {
+local FILE = "Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua"
+M.RequireGlobals("Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua", {
     "MSUF_GetAllProfiles",
     "MSUF_GetDefaultProfileForNewCharacters",
     "MSUF_DeleteProfiles",
