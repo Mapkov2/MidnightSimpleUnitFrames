@@ -150,7 +150,8 @@ if targetDriven then
     local savedTarget, savedFocus = UF.frames.target, UF.frames.focus
     local function Spawn(unit)
         local unitFrame = mw.env.CreateFrame("Button", nil, mw.env.UIParent)
-        unitFrame.MSUFUnitKey = unit
+        -- A spawned unit frame carries its activate method (Factory_Spawn SpawnFrame); the factory calls it on apply.
+        unitFrame.MSUFUnitKey, unitFrame._msufActivate = unit, function() end
         UF.frames[unit] = unitFrame
         db[unit].showPvpIndicator = true
         UF.Config.RefreshUnit(unit)
@@ -515,7 +516,7 @@ do
     local db = M.EnsureDB()
     local saved = db.player.showPvpIndicator
     local player = mw.env.CreateFrame("Button", nil, mw.env.UIParent)
-    player.MSUFUnitKey = "player"
+    player.MSUFUnitKey, player._msufActivate = "player", function() end
     local prior = UF.frames.player
     local index = #UF.frameList + 1
     UF.frames.player, UF.frameList[index] = player, player
@@ -606,7 +607,7 @@ do
     local stopWatch = Secrets.Watch(renderer, { strict = true })
     for _, unit in ipairs({ "player", "target" }) do
         local liveFrame = mw.env.CreateFrame("Button", nil, mw.env.UIParent)
-        liveFrame.MSUFUnitKey = unit
+        liveFrame.MSUFUnitKey, liveFrame._msufActivate = unit, function() end
         local prior = UF.frames[unit]
         local conf = db[unit]
         local oldToggle = conf.statusConsumptionTextEnabled

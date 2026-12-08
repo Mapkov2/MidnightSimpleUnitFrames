@@ -738,18 +738,13 @@ local pendingCombatBindings
 local difficultyLayoutPending = false
 local difficultyLayoutGroupKind, difficultyLayoutRaidKind
 
-local function FinishCombatRosterBinding(succeeded, _, kind)
-  if not succeeded then GF.DeferGroupRuntime("roster", kind) end
-end
-
 local function FlushCombatRosterBindings(bindings)
   local did = false
   for child, kind in pairs(bindings) do
     -- The native header may have recycled the slot before the timer ran.
     -- ApplyButton reads its current secure unit and ignores an unbound child.
     if child:IsShown() then
-      local ok, applied = MSUF.RunUnitFrameApply(GF.ApplyButton, FinishCombatRosterBinding, child, kind, ROSTER_IDENTITY_REASON)
-      if ok and applied == true then
+      if GF.ApplyButton(child, kind, ROSTER_IDENTITY_REASON) == true then
         if child._msufCoreVisible == false and not UF.ReconcileGroupFrameShow(child) then
           UF.RefreshGroupFrameState(child, ROSTER_IDENTITY_REASON)
         end

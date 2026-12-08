@@ -77,7 +77,8 @@ if supported then
     end
     for _, unit in ipairs(units) do
         local frame = env.CreateFrame("Button", nil, env.UIParent)
-        frame.MSUFUnitKey = unit
+        -- A spawned unit frame carries its activate method (Factory_Spawn SpawnFrame); the factory calls it on apply.
+        frame.MSUFUnitKey, frame._msufActivate = unit, function() end
         UF.frames[unit] = frame
     end
     Apply()

@@ -154,38 +154,29 @@ local function MergeFailedApplyOptions(target, source)
     end
     return target
 end
-local function RunQueuedUnitFrames(state, applyMask)
-    local opt = state.options
+local function ApplyQueuedUnitFrames(unit, opt, applyMask, general)
     local notify = opt.notify ~= false
-    if state.general then
+    if general then
         if opt.applyAll == false then return false end
         if opt.fullNotify ~= nil then notify = opt.fullNotify end
     elseif not notify and opt.applyUnit ~= true then
         return false
     end
-    state.requested = true
+    local applied
     if notify then
-        local reason = opt.reason or (state.general and "MSUF2_GENERAL" or "MSUF2")
-        local result = _G.MSUF_UFCore_NotifyConfigChanged(state.unit, true, true, reason, applyMask)
-        state.applied = result ~= false
+        local reason = opt.reason or (general and "MSUF2_GENERAL" or "MSUF2")
+        applied = _G.MSUF_UFCore_NotifyConfigChanged(unit, true, true, reason, applyMask) ~= false
     else
-        state.applied = ApplyUnitFrame(state.unit, applyMask)
+        applied = ApplyUnitFrame(unit, applyMask)
     end
-    return state.applied
-end
-local function FinishQueuedUnitFrames(_, state)
-    if not state.requested or state.applied then return end
-    if state.general then
-        pendingGeneral = MergeFailedApplyOptions(pendingGeneral, state.options)
+    if applied then return true end
+    if general then
+        pendingGeneral = MergeFailedApplyOptions(pendingGeneral, opt)
     else
-        pendingUnits[state.unit] = true
-        pendingOpts[state.unit] = MergeFailedApplyOptions(pendingOpts[state.unit], state.options)
+        pendingUnits[unit] = true
+        pendingOpts[unit] = MergeFailedApplyOptions(pendingOpts[unit], opt)
     end
-end
-local function ApplyQueuedUnitFrames(unit, options, applyMask, general)
-    local state = { unit = unit, options = options, general = general }
-    local ok, applied = MSUF.RunUnitFrameApply(RunQueuedUnitFrames, FinishQueuedUnitFrames, state, applyMask)
-    return ok and applied
+    return false
 end
 local function ApplyAuraScope(scope, reason)
     return MSUF.MSUF_Auras3.MenuModel.Apply(scope, reason or "MSUF2_AURAS") ~= false

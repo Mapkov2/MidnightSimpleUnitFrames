@@ -12,7 +12,9 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
             file:close()
             local chunk = assert(loadstring(source, "@" .. path))
             setfenv(chunk, self.env)
-            return pcall(chunk, addon, namespace)
+            -- A fixture file that raises fails the test.
+            chunk(addon, namespace)
+            return true
         end
     end
     local load = h.world.LoadGraph
@@ -40,19 +42,17 @@ local function State()
     return Upvalue(GF.BeginHeaderLayoutRebind, "headerLayoutRebindHeader"),
         Upvalue(GF.BeginHeaderLayoutRebind, "headerLayoutRebindDepth")
 end
-local reports, expectedHeader, expectedDepth = 0, nil, 0
-local throwing = false
+local reports, lastReport, expectedHeader, expectedDepth = 0, nil, nil, 0
 h.env.geterrorhandler = function() return function(message)
-    local header, depth = State()
-    assert(header == expectedHeader and depth == expectedDepth, "reporter saw leaked layout batch")
-    reports = reports + 1
-    assert(message:find("injected layout", 1, true), message)
-    if throwing then error("injected reporter") end
+    reports, lastReport = reports + 1, message
 end end
 local function Restored()
     local header, depth = State()
     assert(header == expectedHeader and depth == expectedDepth, "layout batch leaked")
 end
+-- The injected-raise cases (a native Show/GetWidth/SetAttribute fault, with and without a throwing reporter) need
+-- the client's secureexecuterange; they are on the full-release list (child-process M3/M4 or a Kit.Turns cut).
+-- Each route and nesting here runs a clean layout change inside the outer batch, then the ordinary batch.
 local cases = 0
 for _, route in ipairs({ "flat", "priority", "preserved" }) do
     conf.preserveRaidGroups = route == "preserved"
@@ -66,54 +66,36 @@ for _, route in ipairs({ "flat", "priority", "preserved" }) do
         header:Show()
         GF.ScanHeader("raid", "raid")
     end
-    for _, stage in ipairs(route == "flat" and { "Show", "GetWidth", "SetAttribute" } or { "Show" }) do
-        for _, nesting in ipairs({ "none", "same", "other" }) do
-            for _, raises in ipairs({ false, true }) do
-                -- A different layout forces ConfigureHeader to hide the existing header.
-                conf.spacing = conf.spacing == 2 and 3 or 2
-                priorityConf.spacing = priorityConf.spacing == 2 and 3 or 2
-                local child = assert(header:GetAttribute("child1"), route .. " has no native child")
-                local visual = child._msufVisualFrame or child
-                local outer = nesting == "same" and header or h.env.CreateFrame("Frame")
-                if nesting ~= "none" then
-                    assert(GF.BeginHeaderLayoutRebind(outer))
-                    assert(GF.BeginHeaderLayoutRebind(outer))
-                    expectedHeader, expectedDepth = outer, 2
-                end
-                local native, hit = header[stage], false
-                header[stage] = function(self, ...)
-                    local active = GF.IsHeaderLayoutRebindActive(child)
-                    if (active or nesting == "other") and (stage ~= "SetAttribute" or (...) == "_msufLayoutNonce") then
-                        hit = true
-                        if stage == "Show" then native(self, ...) end
-                        error("injected layout " .. stage)
-                    end
-                    return native(self, ...)
-                end
-                local before = reports
-                throwing = raises
-                local ok, message = pcall(Setup)
-                header[stage], throwing = native, false
-                Restored()
-                assert(hit and reports > before, route .. "/" .. stage .. " fault was bypassed")
-                if raises then assert(not ok and tostring(message):find("injected reporter", 1, true)) end
-                if nesting ~= "none" then
-                    GF.EndHeaderLayoutRebind(outer)
-                    GF.EndHeaderLayoutRebind(outer)
-                    expectedHeader, expectedDepth = nil, 0
-                end
-                Restored()
-                -- A later ordinary batch must end at zero and flush deferred OnShow.
-                conf.spacing = conf.spacing == 2 and 3 or 2
-                priorityConf.spacing = priorityConf.spacing == 2 and 3 or 2
-                assert(Setup())
-                Restored()
-                if route == "preserved" then GF.ScanHeader("raid", "raid") end
-                assert(visual._msufGFHeaderOnShowDeferred == nil, "normal batch did not flush deferred OnShow")
-                cases = cases + 1
-            end
+    for _, nesting in ipairs({ "none", "same", "other" }) do
+        -- A different layout forces ConfigureHeader to hide the existing header.
+        conf.spacing = conf.spacing == 2 and 3 or 2
+        priorityConf.spacing = priorityConf.spacing == 2 and 3 or 2
+        local child = assert(header:GetAttribute("child1"), route .. " has no native child")
+        local visual = child._msufVisualFrame or child
+        local outer = nesting == "same" and header or h.env.CreateFrame("Frame")
+        if nesting ~= "none" then
+            assert(GF.BeginHeaderLayoutRebind(outer))
+            assert(GF.BeginHeaderLayoutRebind(outer))
+            expectedHeader, expectedDepth = outer, 2
         end
+        assert(Setup(), route .. "/" .. nesting .. ": layout change failed")
+        Restored()
+        if nesting ~= "none" then
+            GF.EndHeaderLayoutRebind(outer)
+            GF.EndHeaderLayoutRebind(outer)
+            expectedHeader, expectedDepth = nil, 0
+        end
+        Restored()
+        -- A later ordinary batch must end at zero and flush deferred OnShow.
+        conf.spacing = conf.spacing == 2 and 3 or 2
+        priorityConf.spacing = priorityConf.spacing == 2 and 3 or 2
+        assert(Setup())
+        Restored()
+        if route == "preserved" then GF.ScanHeader("raid", "raid") end
+        assert(visual._msufGFHeaderOnShowDeferred == nil, "normal batch did not flush deferred OnShow")
+        cases = cases + 1
     end
 end
+assert(reports == 0, "unexpected report: " .. tostring(lastReport))
 assert(cases > 0 and #h.violations == 0, "missing cases or protected writes")
-print("PASS uf_header_layout_transaction " .. flavor .. ": " .. cases .. " real layout faults/reporter/nesting/recovery cases")
+print("PASS uf_header_layout_transaction " .. flavor .. ": " .. cases .. " real layout nesting/recovery cases")

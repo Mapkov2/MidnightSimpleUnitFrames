@@ -280,10 +280,13 @@ World.Stub = Stub
 -- and, worse, every `if _G.__MSUF_X_Loaded then return end` load-once guard
 -- would swallow its whole file, because the stub is truthy. The match is
 -- "contains MSUF", not "starts with", exactly because of those `__MSUF_*`
--- guards; the addon writes no other global of its own.
+-- guards. A world without the TOC's X-MSUF-UnitFrames-Prefix names unit frames
+-- after the addon (MidnightSimpleUnitFrames_<unit>); the factory adopts any
+-- frame it finds under that name, so those names read nil too (the length test
+-- keeps the second find off the many short misses the cost budgets count).
 local function IsAddonOwned(key)
     if type(key) ~= "string" then return false end
-    return key:find("MSUF", 1, true) ~= nil
+    return key:find("MSUF", 1, true) ~= nil or (#key > 25 and key:find("^MidnightSimpleUnitFrames_") ~= nil)
         or key == "LibStub" or key == "CallbackHandler" or key == "WagoAnalytics"
 end
 
@@ -663,6 +666,8 @@ function World.New(root, flavor, options)
     env.GetCVarBool = function() return false end
     env.SetCVar = function() end
     env.C_CVar = { GetCVar = env.GetCVar, SetCVar = env.SetCVar, GetCVarBool = env.GetCVarBool }
+    -- Numbers the client formats come back as strings; the stub would reach SetFormattedText as a table.
+    env.AbbreviateNumbers, env.AbbreviateLargeNumbers, env.BreakUpLargeNumbers = tostring, tostring, tostring
 
     -- Sandbox lookup -------------------------------------------------------
     local absent = CopyTable(ABSENT_BY_DEFAULT)

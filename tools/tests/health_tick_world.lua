@@ -320,6 +320,8 @@ function World.New(root, flavor, options)
     raid.enabled = true
     raid.deadBgEnabled = true
     raid.deadBgOffline = options.deadBgOffline == true
+    -- The general edits above reach the compiled specs only through a config refresh.
+    Config.Refresh()
     GF.RefreshHeaderLayout()
     h:SetRaid(5)
     h:Event("GROUP_ROSTER_UPDATE")

@@ -1,6 +1,9 @@
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
 local world = World.New(root, flavor)
+-- Before boot: the frame files cache both at load, and an undo's unit-frame apply reads them.
+world.env.MAX_BOSS_FRAMES = 5
+world.env.UnitPowerMax = function() return 100 end
 world:Boot()
 assert(not world:FirstFailure(), "real core did not boot")
 local core, env = world.core, world.env

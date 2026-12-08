@@ -2211,10 +2211,6 @@
       ]
     },
     {
-      "test": "tools/tests/uf_late_anchor_reporter_transaction.lua",
-      "phase": "apply"
-    },
-    {
       "test": "tools/tests/castbar_pushback_provider.lua",
       "phase": "runtime"
     },

@@ -483,8 +483,9 @@ local function RefreshScene(self)
 end
 
 function Scene:Refresh()
-  local ok, applied = MSUF.RunUnitFrameApply(RefreshScene, FinishSceneRefresh, self)
-  return ok and applied
+  local applied = RefreshScene(self)
+  FinishSceneRefresh(nil, self)
+  return applied
 end
 
 --- Move only the sample health to fraction, animated with the frame's health change style

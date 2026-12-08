@@ -54,7 +54,8 @@ target.powerTextLeft, target.powerTextCenter, target.powerTextRight = "NONE", "N
 
 local frame = env.CreateFrame("Button", nil, env.UIParent)
 frame:SetSize(160, 40)
-frame.unit, frame.MSUFUnitKey = "target", "target"
+-- A spawned unit frame carries its activate method (Factory_Spawn SpawnFrame); the factory calls it on apply.
+frame.unit, frame.MSUFUnitKey, frame._msufActivate = "target", "target", function() end
 UF.AttachFrame(frame, { scope = "single" })
 UF.frames.target = frame
 local function Apply()
@@ -168,7 +169,7 @@ local dependent = env.MSUF_DB.targettarget
 dependent.enabled, dependent.showPowerBar, dependent.powerHideMissingResource = true, true, true
 local child = env.CreateFrame("Button", nil, env.UIParent)
 child:SetSize(100, 30)
-child.unit, child.MSUFUnitKey = "targettarget", "targettarget"
+child.unit, child.MSUFUnitKey, child._msufActivate = "targettarget", "targettarget", function() end
 UF.AttachFrame(child, { scope = "single" })
 UF.frames.targettarget = child
 assert(UF.ApplySpec(child, UF.Config.RefreshUnit("targettarget"), "MSUF_POWER_LAYOUT"))
