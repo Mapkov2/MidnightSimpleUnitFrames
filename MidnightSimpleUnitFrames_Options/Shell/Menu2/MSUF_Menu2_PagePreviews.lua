@@ -56,22 +56,24 @@ end
 -- Boss and Arena page previews, one state table each, driving the same core entry points under different names. While the
 -- page is open the engine shows its preview frames (stateKey is the page flag in the preview state, unitKey the unit flag);
 -- combat clears them at once and remembers the out-of-combat rebuild. `events` and `pendingCleanup` are the family's own
--- event frame and rebuild flag, `sync` its shared sync closure.
+-- event frame and rebuild flag, `sync` its shared sync closure. `reasonCore` is a reason the core treats as light: it
+-- only repaints while its readiness test passes and runs the full apply otherwise.
 local BOSS_FAMILY = {
     stateKey = "bossPage", unitKey = "boss", setPage = SetBossPage, framesVisible = BossPreviewFramesVisible,
     clear = "MSUF_ClearBossUnitframePreviewForCombat", apply = "MSUF_ApplyBossUnitframePreviewState",
-    reasonOn = "MSUF2_BOSS_PAGE", reasonOff = "MSUF2_BOSS_PAGE_OFF",
+    reasonOn = "MSUF2_BOSS_PAGE", reasonOff = "MSUF2_BOSS_PAGE_OFF", reasonCore = "MSUF2_BOSS_PAGE_CORE",
 }
 local ARENA_FAMILY = {
     stateKey = "arenaPage", unitKey = "arena", setPage = SetArenaPage,
     framesVisible = function() return PreviewFramesVisible("arena", MAX_ARENA_FRAMES) end,
     clear = "MSUF_ClearArenaUnitframePreviewForCombat", apply = "MSUF_ApplyArenaUnitframePreviewState",
-    reasonOn = "MSUF2_ARENA_PAGE", reasonOff = "MSUF2_ARENA_PAGE_OFF",
+    reasonOn = "MSUF2_ARENA_PAGE", reasonOff = "MSUF2_ARENA_PAGE_OFF", reasonCore = "MSUF2_ARENA_PAGE_CORE",
 }
 local function ClearPagePreviewForCombat(family)
     return CallOptional(family.clear) == true
 end
-local function SyncPagePreview(family)
+-- Returns the core's apply result, nil when combat cleared the preview instead.
+local function SyncPagePreview(family, reasonOn)
     local active = (previewState[family.stateKey] == true)
     if PagePreviewInCombat() then
         local cleared = ClearPagePreviewForCombat(family)
@@ -82,10 +84,11 @@ local function SyncPagePreview(family)
     -- Resolved on first use, so a hook installed on the entry point after load still applies.
     local apply = family.applyFn or MSUF.Require(family.apply, FILE)
     family.applyFn = apply
-    apply(active, active and family.reasonOn or family.reasonOff)
+    return apply(active, active and (reasonOn or family.reasonOn) or family.reasonOff)
 end
 for _, family in ipairs({ BOSS_FAMILY, ARENA_FAMILY }) do
-    family.sync = function() SyncPagePreview(family) end
+    -- The timer retries repeat an apply that already ran, so they pass the light reason.
+    family.sync = function() SyncPagePreview(family, family.reasonCore) end
 end
 local function EnsurePagePreviewEvents(family)
     if family.events then return family.events end
@@ -110,6 +113,7 @@ local function EnsurePagePreviewEvents(family)
     end)
     return events
 end
+-- Returns the core's apply result when this call applied the preview, nil when it returned before applying.
 local function SetPagePreviewActive(family, active)
     active = active and true or false
     if active and PagePreviewInCombat() then
@@ -121,8 +125,8 @@ local function SetPagePreviewActive(family, active)
     end
     local current = previewState[family.stateKey] == true
     if current == active then
-        if active and not PagePreviewInCombat() and not family.framesVisible() then SyncPagePreview(family) end
-        if not active and previewState[family.unitKey] == true and not PagePreviewInCombat() then SyncPagePreview(family) end
+        if active and not PagePreviewInCombat() and not family.framesVisible() then return SyncPagePreview(family) end
+        if not active and previewState[family.unitKey] == true and not PagePreviewInCombat() then return SyncPagePreview(family) end
         return
     end
     family.setPage(active or nil)
@@ -140,11 +144,12 @@ local function SetPagePreviewActive(family, active)
         family.pendingCleanup = nil
         events:UnregisterAllEvents()
     end
-    SyncPagePreview(family)
+    local applied = SyncPagePreview(family)
     if active then
         C_Timer.After(0, family.sync)
         C_Timer.After(0.12, family.sync)
     end
+    return applied
 end
 local function SetBossPagePreviewActive(active) return SetPagePreviewActive(BOSS_FAMILY, active) end
 local function SetArenaPagePreviewActive(active) return SetPagePreviewActive(ARENA_FAMILY, active) end
@@ -220,8 +225,9 @@ local function SyncArenaPagePreview(force, inCombat, family, castbarUnit)
         return
     end
     lastArenaPreviewActive = arenaActive
-    SetArenaPagePreviewActive(arenaActive)
-    if arenaActive and not PagePreviewInCombat() then CallOptional(ARENA_FAMILY.apply, true, "MSUF2_ARENA_PAGE_CORE") end
+    -- The direct core call is skipped when the page apply just succeeded in this call.
+    local applied = SetArenaPagePreviewActive(arenaActive)
+    if applied ~= true and arenaActive and not PagePreviewInCombat() then CallOptional(ARENA_FAMILY.apply, true, ARENA_FAMILY.reasonCore) end
 end
 local function SyncBossPagePreviewForKey(key, force)
     local family = M.frame and M.frame.IsShown and M.frame:IsShown() and UnitFamilyPage(key)
@@ -250,8 +256,8 @@ local function SyncBossPagePreviewForKey(key, force)
         return
     end
     lastBossPreviewActive = bossActive
-    SetBossPagePreviewActive(bossActive)
-    if bossActive and not PagePreviewInCombat() then CallOptional(BOSS_FAMILY.apply, true, "MSUF2_BOSS_PAGE_CORE") end
+    local applied = SetBossPagePreviewActive(bossActive)
+    if applied ~= true and bossActive and not PagePreviewInCombat() then CallOptional(BOSS_FAMILY.apply, true, BOSS_FAMILY.reasonCore) end
     SyncCastbarPagePreviewForKey(castbarUnit, force)
 end
 -- A newer request (or a cache reset) bumps its serial, which retires a still queued sync.

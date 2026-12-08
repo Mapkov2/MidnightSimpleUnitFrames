@@ -303,33 +303,40 @@ end
 -- function is resolved once, on first use (the core publishes both before this page loads).
 local packSupports
 --- Each style value carries its own Midnight flag now, so the support probe runs per entry
---- and silently drops packs that ship no art for the selected indicator.
-function StatusIcons.IconPackValues()
-    local values = IconPackValues()
-    local spec = CurrentGFStatusSpec()
-    local entries = StatusIcons.PreviewEntries(spec)
-    if type(entries) ~= "table" then return values end
+--- and silently drops packs that ship no art for the selected indicator. A limit stops at that many styles.
+local function SupportedStyles(values, entries, limit)
     packSupports = packSupports or MSUF.Require("MSUF_StatusIconPackSupports", FILE)
-    local supports = packSupports
     local out = {}
     for i = 1, #values do
         local item = values[i]
         local value = item and (item.value or item.key)
-        local keep = false
         for j = 1, #entries do
             local entry = entries[j]
-            if supports(value, entry[1], entry[2], false) then
-                keep = true
+            if packSupports(value, entry[1], entry[2], false) then
+                out[#out + 1] = item
                 break
             end
         end
-        if keep then out[#out + 1] = item end
+        if #out == limit then break end
     end
+    return out
+end
+function StatusIcons.IconPackValues()
+    local values = IconPackValues()
+    local entries = StatusIcons.PreviewEntries(CurrentGFStatusSpec())
+    if type(entries) ~= "table" then return values end
+    local out = SupportedStyles(values, entries)
     if #out == 0 then out[1] = { value = "BLIZZARD", text = "Blizzard (Default)" } end
     return out
 end
 function M.GroupPage.StatusIconStyleAvailable(spec, scope)
     if not (spec.iconStyle and StatusIcons.IsRoleSpec(spec)) then return false end
+    -- The full list starts with the built-in styles and a pack never drops one, so two supported built-ins answer without
+    -- the installed-addon scan the pack list needs.
+    local gf = GF()
+    if gf and type(gf.GetIconStyleItems) == "function" and #SupportedStyles(gf.ICON_STYLE_ITEMS, StatusIcons.PreviewEntries(spec), 2) == 2 then
+        return true
+    end
     local previousStatus, previousScope = M.editorGroupStatus, M.editorGroupScope
     M.editorGroupStatus, M.editorGroupScope = spec, scope
     local available = #StatusIcons.IconPackValues() > 1

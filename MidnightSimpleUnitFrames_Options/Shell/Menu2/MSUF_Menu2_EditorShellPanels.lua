@@ -1631,8 +1631,9 @@ local function Actions(ui, part, actions)
 end
 function Inspector.RefreshReset(ui)
     local api, part = ui.mod.adapter.ResetPart, ui.partByKey[ui.inspectedKey]
-    -- A turned-off frame resets nothing (its rows refuse every write), so the button is not offered.
-    local changed = api and part and not FrameOff(ui) and api.Count(ui, part) or 0
+    -- A turned-off frame resets nothing (its rows refuse every write), so the button is not offered. A count the adapter reads on a
+    -- later frame (Pending) is painted by the adapter then.
+    local changed = api and part and not FrameOff(ui) and not (api.Pending and api.Pending(ui)) and api.Count(ui, part) or 0
     if changed == 0 then
         if ui.resetPart then ui.resetPart:Hide() end
         return
@@ -1650,6 +1651,12 @@ function Inspector.RefreshReset(ui)
         button.count = changed
     end
     button:Show()
+end
+-- The part reset and the rows under it: they start below the Basics and All buttons or the reset, whichever shows.
+function Inspector.PaintReset(ui)
+    Inspector.RefreshReset(ui)
+    local top = (ui.basicButton:IsShown() or ui.resetPart and ui.resetPart:IsShown()) and 92 or 60
+    ui.inspectorPanel:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 6, -top)
 end
 -- Whatever re-reads the saved state (a refresh, a scope change, the page showing again) ends the entries kept for the parts.
 function Inspector.Invalidate(ui) ui.entriesEpoch = (ui.entriesEpoch or 0) + 1 end
@@ -1735,9 +1742,7 @@ function Inspector.Refresh(ui)
         ui.entries = PartEntries(ui, part, cache, colors)
         ui.shownMode = ui.inspectorMode
         Actions(ui, part, actions)
-        Inspector.RefreshReset(ui)
-        local top = (ui.basicButton:IsShown() or ui.resetPart and ui.resetPart:IsShown()) and 92 or 60
-        ui.inspectorPanel:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 6, -top)
+        Inspector.PaintReset(ui)
     end
     Lit(ui.basicButton, ui.inspectorMode == "basics")
     Lit(ui.allButton, ui.inspectorMode == "all")

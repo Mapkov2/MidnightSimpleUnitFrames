@@ -155,6 +155,8 @@ mw:RunTimers()
 gui.body:SetSize(1250, 540)
 gui.inspectorPanel:SetSize(380, 470)
 gui:Layout()
+-- The first paint of the group part reset reads the factory profile on the next frame.
+mw:RunTimers()
 local Group = assert(gui.mod.adapter.ResetPart, "the group editor has no part reset")
 local whole = assert(gui.partByKey["Whole group"])
 gui:SelectPart("Whole group")

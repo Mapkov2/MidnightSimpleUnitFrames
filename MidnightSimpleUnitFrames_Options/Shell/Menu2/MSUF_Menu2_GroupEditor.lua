@@ -246,7 +246,29 @@ local function ResetRows(ui, part)
     end
     part.resetScope, part.resetCandidates, part.resetAccess = scope, rows, {}
 end
+-- The factory profile is decoded once a session, a long step: the first paint of the button leaves it to the next frame, which
+-- paints the button of the editor shown then (a rebuilt page shows another one). A step the menu dropped (window hidden, combat)
+-- is asked for again by the page select that shows the editor again, as that select repaints the editor.
+local factoryRead, factoryTask
+local function ShownEditor()
+    local entry = M.activeKey == PAGE and M.cache[PAGE]
+    local ui = entry and entry.editorUI
+    return ui and ui.body:IsVisible() and ui
+end
+local function ResetPending()
+    if factoryRead then return false end
+    if not (factoryTask and factoryTask.active) then
+        factoryTask = M.MenuTimer.After(0, function()
+            local ui = ShownEditor()
+            if not ui then return end
+            factoryRead = true
+            M.EditorShellPanels.Inspector.PaintReset(ui)
+        end)
+    end
+    return factoryTask ~= nil
+end
 adapter.ResetPart = {
+    Pending = ResetPending,
     Count = function(ui, part)
         local factory = M.UnitSectionsShared.FactoryProfile()
         if not factory then
