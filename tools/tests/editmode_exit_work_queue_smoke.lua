@@ -16,7 +16,7 @@ end
 local NS={PublicGlobals={},UF={Preview={}}}
 NS.ExportPublic=function(name,value) NS.PublicGlobals[name]=value; env[name]=value end
 NS.EventBus={DefineEvent=function() end,Publish=function() end}
-NS.RunHostAPIStep=function(_,fn,...) return fn(...) end
+NS.RunEach=function(list,fn,...) for key,value in next,list do fn(key,value,...) end end
 env.MSUF_DB={general={}}
 local flags=NS.UF.Preview
 flags.Validate=function() end

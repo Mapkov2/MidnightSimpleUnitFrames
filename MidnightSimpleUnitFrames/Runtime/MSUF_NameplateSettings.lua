@@ -389,12 +389,22 @@ local function Refresh(payload, fonts)
     if text then MSUF.SuiteLink.ApplyFonts(true) end
 end
 
-local function ApplyStep(db, payload, fonts)
+local applying, applied = false, false
+local ONE_STEP = { true }
+
+-- Each step runs in its own turn (MSUF.RunEach): a raise goes to the error
+-- handler and leaves applied false, since ApplyStep sets it last. applying
+-- refuses a nested Apply, so one flag serves.
+local function ApplyStep(_, _, db, payload, fonts)
     WritePayload(db, payload, fonts)
     Refresh(payload, fonts)
+    applied = true
 end
 
-local applying = false
+local function RestoreRefresh(_, _, snapshot, fonts)
+    Refresh(snapshot, fonts)
+end
+
 function Settings.Apply(payload)
     if applying then return false, "busy" end
     if MSUF.HostAPIPlayerInCombat() then return false, "combat" end
@@ -406,11 +416,12 @@ function Settings.Apply(payload)
     local snapshot = Snapshot(db, fonts)
     if not snapshot then return false, "invalid" end
     local originalNameplates = db.nameplates
-    applying = true
-    local ok = MSUF.RunHostAPIStep("Nameplate settings", ApplyStep, db, normalized, fonts)
+    applying, applied = true, false
+    MSUF.RunEach(ONE_STEP, ApplyStep, db, normalized, fonts)
+    local ok = applied
     if not ok then
         WritePayload(db, snapshot, fonts)
-        MSUF.RunHostAPIStep("Nameplate settings restore", Refresh, snapshot, fonts)
+        MSUF.RunEach(ONE_STEP, RestoreRefresh, snapshot, fonts)
         WritePayload(db, snapshot, fonts)
         if originalNameplates == nil then MSUF.ProfileFields.Write(db, { "nameplates" }, nil) end
     end

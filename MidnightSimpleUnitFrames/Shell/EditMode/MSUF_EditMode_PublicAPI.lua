@@ -15,6 +15,7 @@ local sessionActive, sessionSnapshot, sessionNotificationPending = false, nil, f
 EM2.ExternalElements = External
 
 local Export = MSUF.ExportPublic
+local RunEach = MSUF.RunEach
 
 local function ValidName(value)
     return type(value) == "string" and value ~= "" and #value <= 80
@@ -76,23 +77,28 @@ local function Report(record, name, err)
     ReportError("EditMode.ExternalAPI", message)
 end
 
+-- Each owner callback runs in its own turn (MSUF.RunEach): a raise goes to the
+-- error handler, the call answers false, and MSUF's loop around it goes on.
 -- Keep secondary callback returns across the host boundary without allocating
--- a closure/table per call. Nested calls use separate reusable depth slots.
+-- a closure/table per call. Nested calls use separate reusable depth slots; a
+-- call that returns lowers the depth, one that raised leaves it.
+local ONE_CALL = { true }
+
 local function PrepareInvoker(record)
-    local depth, callbacks, details = 0, {}, {}
-    local label = "EditMode.ExternalAPI " .. tostring(record.owner)
-    local function step(...)
-        local result, detail = callbacks[depth](...)
-        details[depth] = detail
-        return result
+    local depth, results, details = 0, {}, {}
+    local function Call(_, _, callback, ...)
+        local level = depth
+        results[level], details[level] = callback(...)
+        depth = level - 1
     end
-    record._invoke = function(name, callback, ...)
-        depth = depth + 1
-        callbacks[depth] = callback
-        local ok, result = MSUF.RunHostAPIStep(label .. "/" .. name, step, ...)
-        local detail = details[depth]
-        callbacks[depth], details[depth] = nil, nil
-        depth = depth - 1
+    record._invoke = function(callback, ...)
+        local level = depth + 1
+        depth = level
+        RunEach(ONE_CALL, Call, callback, ...)
+        local ok = depth ~= level
+        depth = level - 1
+        local result, detail = results[level], details[level]
+        results[level], details[level] = nil, nil
         return ok, result, detail
     end
 end
@@ -100,7 +106,7 @@ end
 local function Invoke(record, name, ...)
     local callback = record and record[name]
     if type(callback) ~= "function" then return false, "callback_missing" end
-    local ok, result, detail = record._invoke(name, callback, ...)
+    local ok, result, detail = record._invoke(callback, ...)
     if not ok then return false, "callback_error" end
     if result == false then return false, detail or "callback_rejected" end
     return true, result, detail
@@ -261,7 +267,7 @@ local function CanMove(record)
     if not record then return false end
     if not record.isPositionLocked then return true end
     -- A false predicate means the position is unlocked.
-    local ok, locked = record._invoke("isPositionLocked", record.isPositionLocked)
+    local ok, locked = record._invoke(record.isPositionLocked)
     if not ok or (issecretvalue and issecretvalue(locked)) then return false end
     return locked == false
 end
@@ -551,7 +557,7 @@ function External.GetControlValue(key, id)
     local record = records[key]
     local spec = ControlSpec(record, id)
     if not spec then return nil end
-    local ok, value = spec._invoke("get", spec.get)
+    local ok, value = spec._invoke(spec.get)
     if ok then return value end
 end
 
@@ -560,7 +566,7 @@ end
 function External.GetControlChoices(key, id)
     local spec = ControlSpec(records[key], id)
     if not spec or spec.kind ~= "choice" then return nil end
-    local ok, values = spec._invoke("values", spec.values)
+    local ok, values = spec._invoke(spec.values)
     if issecretvalue and issecretvalue(values) then return nil end
     if not ok or type(values) ~= "table" or #values > 512 then return nil end
     for i = 1, #values do

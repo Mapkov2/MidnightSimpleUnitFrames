@@ -484,12 +484,11 @@ local function InstallClient(world, env)
         end,
     }
     env.TimerUtil = nil
-    -- The Kernel scheduler isolates each callback with secureexecuterange. An
-    -- error is recorded, not raised, exactly once, so the smoke reports it.
+    -- The client's secureexecuterange calls fn(key, value, ...) for every pair of
+    -- list, as P1's RunEach does; a raise surfaces here at its own line.
     env.secureexecuterange = function(list, fn, ...)
-        for index = 1, #list do
-            local ok, message = pcall(fn, index, list[index], ...)
-            if not ok then world.errors[#world.errors + 1] = tostring(message) end
+        for key, value in next, list do
+            fn(key, value, ...)
         end
     end
 

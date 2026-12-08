@@ -98,6 +98,12 @@ local function MSUF_RegisterAnyEditModeListener(fn)
 end
 ExportPublic("MSUF_RegisterAnyEditModeListener", MSUF_RegisterAnyEditModeListener)
 
+-- Each listener in its own turn: lastNotified is set first, so a raise must
+-- not keep the later listeners from hearing this state.
+local function NotifyAnyListener(_, fn, previewActive)
+    if type(fn) == "function" then fn(previewActive) end
+end
+
 local lastNotified = nil
 local function NotifyListeners()
     local previewActive = active and not externalPreviewSuspended
@@ -105,12 +111,7 @@ local function NotifyListeners()
     lastNotified = previewActive
     local t = MSUF.Optional("MSUF_AnyEditModeListeners")
     if not t then return end
-    for i = 1, #t do
-        local fn = t[i]
-        if type(fn) == "function" then
-            MSUF.RunHostAPIStep("EditMode.Listener", fn, previewActive)
-        end
-    end
+    MSUF.RunEach(t, NotifyAnyListener, previewActive)
 end
 
 local function EnsureDB()

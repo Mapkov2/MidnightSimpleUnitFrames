@@ -703,6 +703,14 @@ local function SplitStaged(systemId, entry, changes)
     return rest, changed == true
 end
 
+-- The client's save in its own turn (MSUF.RunEach): a raise goes to the error
+-- handler and leaves saveResult nil. Read and reset at once, since the save
+-- can dispatch EDIT_MODE_LAYOUTS_UPDATED, and a nested commit, synchronously.
+local ONE_SAVE, saveResult = { true }, nil
+local function SaveTurn(_, _, api, info)
+    saveResult = SaveLayouts(api, info)
+end
+
 --- Save staged settings for this layout. An import only commits the settings
 --- it supplied, leaving other pending edits for their own confirmation.
 local function CommitStaged(expectedLayout, importedSettings)
@@ -738,10 +746,10 @@ local function CommitStaged(expectedLayout, importedSettings)
         for _, pending in pairs(entries) do pending.entry.settings = pending.original end
         ownSavesPending, ownSaveExpiry = pendingSaves, pendingExpiry
     end
-    local ok, saved = MSUF.RunLabeledStep("save staged Blizzard Edit Mode settings", SaveLayouts, function(succeeded)
-        if not succeeded then RestoreUncommitted() end
-    end, api, info)
-    if not ok then return false end
+    saveResult = nil
+    MSUF.RunEach(ONE_SAVE, SaveTurn, api, info)
+    local saved = saveResult
+    saveResult = nil
     if not saved then RestoreUncommitted() return false end
     for systemId, pending in pairs(entries) do
         -- SaveLayouts can dispatch EDIT_MODE_LAYOUTS_UPDATED synchronously.

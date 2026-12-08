@@ -18,7 +18,7 @@ function Fixture.Install(root, namespace, env, loader)
         namespace.ExportPublic = previousExport
         scope.MSUF = previousMSUF
     end
-    if not namespace.RunHostAPIStep then
+    if not namespace.RunEach then
         local previousExport = namespace.ExportPublic
         namespace.ExportPublic = previousExport or function(name, value) scope[name] = value end
         local chunk = assert(loader(root .. "/MidnightSimpleUnitFrames/Kernel/MSUF_Boundary.lua"))

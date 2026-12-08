@@ -37,7 +37,8 @@ end
 local MSUF_PlayerInfoFrame, panelStyler
 local function StyleCustomPanel()
     if panelStyler and MSUF_PlayerInfoFrame then
-        MSUF.RunHostAPIStep("MSUF unit tooltip appearance", panelStyler, MSUF_PlayerInfoFrame)
+        -- The frame and the styler are stored before: a raise leaves the panel unstyled only.
+        panelStyler(MSUF_PlayerInfoFrame)
     end
 end
 local function MSUF_GetPlayerInfoFrame()

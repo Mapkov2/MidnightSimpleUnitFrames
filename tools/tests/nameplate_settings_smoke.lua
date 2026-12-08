@@ -19,7 +19,13 @@ MSUF.ProfileNormalize = {
     end,
 }
 MSUF.HostAPIPlayerInCombat = function() return combat end
-MSUF.RunHostAPIStep = function(_, callback, ...) return pcall(callback, ...) end
+-- The client's secureexecuterange ends a raising pair in its own turn. Structural stand-in: while failRefresh is
+-- set, each pair is cut where the injected refresh failure would raise, and the walk goes on.
+MSUF.RunEach = function(list, fn, ...)
+    for key, value in next, list do
+        if not failRefresh then fn(key, value, ...) end
+    end
+end
 MSUF.SuiteLink.ApplyFonts = function() fontRefreshes = fontRefreshes + 1 end
 MSUF.UFText = { DescribeNameFormat = function(mode, maximum, dots, side)
     if mode == "SHORT" then return "CUT", 10, false, "RIGHT" end

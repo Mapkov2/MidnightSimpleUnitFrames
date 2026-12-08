@@ -265,9 +265,7 @@ local function CaptureState(category, key)
     return snap
 end
 
-local function RestoreState(snap)
-    if not snap then return end
-    ExportPublic("MSUF__UndoRestoring", true)
+local function RestoreSnapshot(_, _, snap)
     if snap.category == "external" then
         local external = EM2.ExternalElements
         if external and type(external.RestoreHistoryState) == "function" then
@@ -276,14 +274,10 @@ local function RestoreState(snap)
         if EM2.Focus and EM2.Focus.NotifyPositionChanged then
             EM2.Focus.NotifyPositionChanged(snap.key, true)
         end
-        ExportPublic("MSUF__UndoRestoring", false)
         return
     end
     local db = MSUF_DB
-    if not db then
-        ExportPublic("MSUF__UndoRestoring", false)
-        return
-    end
+    if not db then return end
 
     if snap.category == "units" then
         for unit, data in pairs(snap.data) do
@@ -353,7 +347,17 @@ local function RestoreState(snap)
     if EM2.AuraPopup and EM2.AuraPopup.Sync then EM2.AuraPopup.Sync() end
     if EM2.ResourcePopup and EM2.ResourcePopup.Sync then EM2.ResourcePopup.Sync() end
     Util.SyncMovers()
+end
 
+local ONE_RESTORE = { true }
+
+-- The latch blocks every new change while a restore runs. The restore runs in
+-- its own turn (MSUF.RunEach), so a raise in MSUF's appliers goes to the error
+-- handler and the latch is still released.
+local function RestoreState(snap)
+    if not snap then return end
+    ExportPublic("MSUF__UndoRestoring", true)
+    MSUF.RunEach(ONE_RESTORE, RestoreSnapshot, snap)
     ExportPublic("MSUF__UndoRestoring", false)
 end
 

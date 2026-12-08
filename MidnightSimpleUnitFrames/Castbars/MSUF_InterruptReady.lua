@@ -1500,17 +1500,27 @@ end
 --   "projection"  readiness is unchanged, a cooldown's end may have moved (active)
 --   "settings"    MSUF's indicator settings were applied (every consumer)
 -- An inactive consumer reads readiness fresh when its next cast starts.
--- Each callback is another addon's code inside the engine's pass, so it runs
--- through the host API boundary (Kernel/MSUF_Boundary.lua, resolved here at
--- use): a raising one is reported, the others are still told, and the
--- displayed readiness it never painted cannot dedupe the next event.
+-- Each callback is another addon's code, so each runs in its own turn
+-- (MSUF.RunEach, Kernel/MSUF_Boundary.lua, resolved here at use): a raising
+-- one goes to the error handler, the others are still told, and the displayed
+-- readiness it never painted cannot dedupe the next event. consumersOpen
+-- counts callbacks entered and not yet returned: a pass that leaves it higher
+-- had a raise, and puts it back, so a notify from inside a callback still
+-- balances.
+local consumersOpen = 0
+local function NotifyConsumer(owner, onChange, reason, everyone)
+    if not (everyone or activeConsumers[owner]) then return end
+    consumersOpen = consumersOpen + 1
+    onChange(reason)
+    consumersOpen = consumersOpen - 1
+end
+
 local function NotifyConsumers(reason)
-    local runStep = MSUF.RunHostAPIStep
-    local everyone = reason == "settings"
-    for owner, onChange in pairs(consumers) do
-        if (everyone or activeConsumers[owner]) and not runStep("KickReady consumer", onChange, reason) then
-            state.cooldownDisplayReady = nil
-        end
+    local open = consumersOpen
+    MSUF.RunEach(consumers, NotifyConsumer, reason, reason == "settings")
+    if consumersOpen ~= open then
+        consumersOpen = open
+        state.cooldownDisplayReady = nil
     end
 end
 

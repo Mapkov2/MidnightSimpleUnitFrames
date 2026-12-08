@@ -93,7 +93,7 @@ assert(Info().activeLayout == 5)
 -- is protected even outside combat, and the staged rows must survive a save error.
 local copyStart = assert(text:find("local function CopyTable(", 1, true))
 local copyEnd = assert(text:find("\nend", copyStart, true)) + 3
-local commitStart = assert(text:find("local function CommitStaged(", 1, true))
+local commitStart = assert(text:find("local ONE_SAVE, saveResult", 1, true))
 local commitEnd = assert(text:find("local function OfferReload(", commitStart, true))
 local commitChunk = assert(loadstring(text:sub(copyStart, copyEnd) .. "\n" .. text:sub(commitStart, commitEnd - 1)
     .. "\nreturn CommitStaged"))
@@ -133,6 +133,13 @@ local boundary = assert(loadfile(root .. "/MidnightSimpleUnitFrames/Kernel/MSUF_
 setfenv(boundary, env)
 env.MSUF.ExportPublic = function() end
 boundary("MSUF", env.MSUF)
+-- The client's secureexecuterange ends a raising pair in its own turn and hands it to the error handler.
+-- Structural stand-in: while saveError is set the save pair is cut where the native save would raise.
+env.MSUF.RunEach = function(list, fn, ...)
+    for key, value in next, list do
+        if saveError then env.geterrorhandler()("native save failed") else fn(key, value, ...) end
+    end
+end
 setfenv(commitChunk, env)
 local commit = commitChunk()
 local target = "Imported layout"
