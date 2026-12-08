@@ -269,8 +269,12 @@ local function Search(ui)
         if not part.utility and (query ~= "" or not part.sidebarParent) then
             local state = PartState(ui, part)
             states[part] = state
-            local partLabel = PartLabel(ui, part)
-            local partScore = query == "" and 0 or Match(ui, partLabel, query, clauses, fuzzy)
+            -- An empty query lists every part: it reads no label and matches nothing.
+            local partLabel, partScore = nil, 0
+            if query ~= "" then
+                partLabel = PartLabel(ui, part)
+                partScore = Match(ui, partLabel, query, clauses, fuzzy)
+            end
             if partScore and (state.main or query == "" and adapter.PartGroup) then
                 AddHit(hits, part, nil, partScore)
             end
@@ -605,6 +609,10 @@ local function FoldStep(ui, fold)
     local limit = math.max(0, height - scroll:GetHeight())
     if scroll:GetVerticalScroll() > limit then scroll:SetVerticalScroll(limit) end
 end
+-- What a list paint keeps: none (a layout) paints every entry in view. A fold's own paint and a scroll keep the last layout's entries,
+-- whose rows and headings stay bound to them while they are in view, so only an entry that comes into view is painted; a fold also
+-- paints the headings again (the caret of the group that moves turns).
+local FOLD_PAINT, SCROLL_PAINT = 1, 2
 local RenderList
 -- The first paint after the click lays the list out for the fold, every later one is a step of it; at rest a closed group leaves
 -- the list.
@@ -620,29 +628,28 @@ local function PaintListFold(driver)
     end
     if ui.matchesDirty or ui.foldRevision ~= ui.mod.foldRevision then return List.Layout(ui.elementPanel) end
     -- A group that has opened pushed the rows and headings it had pulled into view out of it again: the paint at rest hides them.
-    if rest or fold.entries ~= ui.listEntries then return RenderList(ui, true) end
+    if rest or fold.entries ~= ui.listEntries then return RenderList(ui, FOLD_PAINT) end
     FoldStep(ui, fold)
+end
+local function ListHeading(ui)
+    local header = HeadingFrame(ui.listChild, "")
+    header:SetScript("OnClick", function(self)
+        -- A search heading names a part and opens it; it never folds the list's own groups.
+        if self.partKey then return ui:SelectPart(self.partKey) end
+        local mod, fold = ui.mod, ui.listFold
+        -- The rows of a group that closes are in the list already: its entry says "closed" while the fold shuts, and the list is
+        -- built once, at rest. A list that is not current, or one another group still moves in, is built now.
+        local listed = not self.folded and not ui.matchesDirty and ui.foldRevision == mod.foldRevision
+            and ui.listRevision == (ui.controlRevision or 0) and not (fold and fold.heading and fold.heading ~= self.heading)
+        SetGroupOpen(ui, self.heading, self.folded, true)
+        if listed then self.group.folded, ui.foldRevision = true, mod.foldRevision end
+        PlayFold(ui, "listFold", ui.listScroll, PaintListFold, self.heading, self.folded)
+    end)
+    return header
 end
 -- held: the group of the inspected part. Entering the editor opens no group, so that part's row may not be listed: its closed
 -- group then reads in the accent (ui.litHeader, the one heading that does).
-local function PaintHeading(ui, slot, group, held)
-    local header = ui.listHeaders[slot]
-    if not header then
-        header = HeadingFrame(ui.listChild, "")
-        header:SetScript("OnClick", function(self)
-            -- A search heading names a part and opens it; it never folds the list's own groups.
-            if self.partKey then return ui:SelectPart(self.partKey) end
-            local mod, fold = ui.mod, ui.listFold
-            -- The rows of a group that closes are in the list already: its entry says "closed" while the fold shuts, and the list is
-            -- built once, at rest. A list that is not current, or one another group still moves in, is built now.
-            local listed = not self.folded and not ui.matchesDirty and ui.foldRevision == mod.foldRevision
-                and ui.listRevision == (ui.controlRevision or 0) and not (fold and fold.heading and fold.heading ~= self.heading)
-            SetGroupOpen(ui, self.heading, self.folded, true)
-            if listed then self.group.folded, ui.foldRevision = true, mod.foldRevision end
-            PlayFold(ui, "listFold", ui.listScroll, PaintListFold, self.heading, self.folded)
-        end)
-        ui.listHeaders[slot] = header
-    end
+local function PaintHeading(ui, header, group, held)
     local room = math.max(40, ui.listWidth - 34)
     if header.titleRoom ~= room then
         header.title:SetWidth(room)
@@ -681,7 +688,73 @@ local function LockListRows(ui, used)
     end
     ui.frameLocked, ui.lockDirty = off, nil
 end
--- moved: a fold's own first paint. The entries and their rows are the ones the last layout painted; they only change place.
+-- The covers follow the frame when it went off or on, or when a row of a turned-off frame was given another entry.
+local function Relock(ui)
+    return ui.frameOff ~= (ui.frameLocked or false) or ui.lockDirty and ui.frameOff
+end
+-- A scroll that keeps the entries of the last paint in view (from `index` to the first one at or past `bottom`) finds every row
+-- and heading as that paint left them.
+local function SameView(ui, hits, index, bottom)
+    if hits ~= ui.listDrawn or index ~= ui.listFrom or Relock(ui) then return false end
+    local offsets = ui.listY
+    while index <= #hits and offsets[index] < bottom do index = index + 1 end
+    return index == ui.listTo
+end
+-- The row or heading that showed an entry (ui.listAt[index]) keeps it while the entry stays in view: it moves to `slot` of its
+-- pool, and the frame there takes its old slot. A frame that shows another entry is free.
+local function Claim(ui, hit, index, slot)
+    local frame = ui.listAt[index]
+    if not frame or (hit.heading and frame.group or frame.hit) ~= hit then return end
+    local pool, from = hit.heading and ui.listHeaders or ui.listRows, frame.slot
+    if from ~= slot then
+        pool[from], pool[slot] = pool[slot], frame
+        if pool[from] then pool[from].slot = from end
+        frame.slot = slot
+    end
+    return frame
+end
+-- The frame in `slot` of the entry's pool, or a new one past its end.
+local function Take(ui, hit, slot)
+    local pool = hit.heading and ui.listHeaders or ui.listRows
+    local frame = pool[slot] or (hit.heading and ListHeading(ui) or MakeRow(ui, ui.listChild))
+    pool[slot], frame.slot = frame, slot
+    return frame
+end
+-- A row is lit for the search hit under the cursor, else for the inspected part.
+local function PaintEntry(ui, frame, hit, held, searched, selectedKey)
+    if hit.heading then return PaintHeading(ui, frame, hit, held) end
+    local active = (searched and ui.matches[ui.cursor or 1] == hit) or (not searched and not hit.setting and selectedKey == hit.part.key)
+    PaintListRow(ui, frame, hit, active == true)
+end
+-- An entry's place in the list: past the rows of the group that folded last (`last`) it hangs under the tail, `under` units down.
+local function PlaceEntry(ui, frame, hit, index, last, under, tail)
+    local offsets = ui.listY
+    -- A heading sits low in its slot, clear of the group above it, and keeps two units of air above the next row.
+    local air, gap = 0, 0
+    if hit.heading then air, gap = HEAD_AIR, HEAD_AIR + 2 end
+    local indent, y = hit.setting and 10 or 0, -offsets[index] - air
+    local height = offsets[index + 1] - offsets[index] - gap
+    if index > last then
+        y = y + under
+        if frame.indent ~= indent or frame.tailY ~= y then
+            frame:ClearAllPoints()
+            frame:SetPoint("TOPLEFT", tail, "BOTTOMLEFT", indent, y)
+            frame:SetPoint("TOPRIGHT", tail, "BOTTOMRIGHT", 0, y)
+            frame.indent, frame.tailY, frame.rowY = indent, y, nil
+        end
+    elseif frame.indent ~= indent or frame.rowY ~= y then
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", ui.listChild, "TOPLEFT", indent, y)
+        frame:SetPoint("TOPRIGHT", ui.listChild, "TOPRIGHT", 0, y)
+        frame.indent, frame.rowY, frame.tailY = indent, y, nil
+    end
+    if frame.rowHeight ~= height then
+        frame:SetHeight(height)
+        frame.rowHeight = height
+    end
+    frame.index, ui.listAt[index] = index, frame
+end
+-- moved: FOLD_PAINT or SCROLL_PAINT (what a paint keeps), nil for a layout's paint.
 function RenderList(ui, moved)
     if not ui.listScroll then return end
     local hits, offsets = ui.listEntries or {}, ui.listY
@@ -690,16 +763,25 @@ function RenderList(ui, moved)
     local bottom = top + ui.listScroll:GetHeight() + 2 * LIST_ROW
     local index = ui.hasPin and 2 or 1
     while index < #hits and offsets[index + 1] <= top do index = index + 1 end
-    local used, headers = 0, 0
+    local from, fold = index, ui.listFold
+    ui.frameOff = FrameOff(ui)
+    local pinned = ui.hasPin and hits[1]
+    if pinned and not (moved and ui.pinned.hit == pinned and ui.pinned:IsShown()) then
+        PaintListRow(ui, ui.pinned, pinned, ui.inspectedKey == pinned.part.key)
+    end
+    if moved == SCROLL_PAINT and not (fold and fold.heading) and SameView(ui, hits, index, bottom) then
+        -- A group at rest still holds the scroll within the list's height, as every paint does last.
+        if fold and fold.entries == hits then FoldStep(ui, fold) end
+        return
+    end
+    local used, headers, holes, open = 0, 0, ui.listHoles, 0
     local searched = ui.query and ui.query ~= ""
     local selectedKey = SelectedKey(ui)
     local held = GroupOf(ui, ui.partByKey[selectedKey])
     ui.litHeader = nil
-    ui.frameOff = FrameOff(ui)
-    if ui.hasPin and hits[1] then PaintListRow(ui, ui.pinned, hits[1], ui.inspectedKey == hits[1].part.key) end
     -- The group that folded last in these entries: what follows its rows (past `last`) hangs under the tail, `under` units down the
     -- list. The tail stays where it settled until the entries change.
-    local fold, first, last, under, tail, reach = ui.listFold, 1, #hits, 0, nil, nil
+    local first, last, under, tail, reach = 1, #hits, 0, nil, nil
     if fold and fold.heading and fold.entries ~= hits then FoldRange(fold, hits) end
     if fold and fold.entries == hits then
         first, last, under, tail = fold.first, fold.last, offsets[fold.last + 1], Tail(ui, "listTail", ui.listChild)
@@ -709,47 +791,30 @@ function RenderList(ui, moved)
     else fold = nil end
     repeat
         while index <= #hits and offsets[index] < bottom do
-            local hit, row = hits[index]
-            -- A heading sits low in its slot, clear of the group above it, and keeps two units of air above the next row.
-            local air, gap = 0, 0
-            if hit.heading then
-                headers = headers + 1
-                row = PaintHeading(ui, headers, hit, held)
-                air, gap = HEAD_AIR, HEAD_AIR + 2
+            local hit, frame, slot = hits[index], nil, nil
+            if hit.heading then headers, slot = headers + 1, headers + 1 else used, slot = used + 1, used + 1 end
+            if not moved then
+                -- A layout paints every entry in view, on the frames in list order.
+                frame = Take(ui, hit, slot)
+                PaintEntry(ui, frame, hit, held, searched, selectedKey)
             else
-                used = used + 1
-                row = ui.listRows[used] or MakeRow(ui, ui.listChild)
-                ui.listRows[used] = row
-                -- A fold moves rows the last layout painted: only a row it brings into view is painted now.
-                if not (moved and row.hit == hit and row:IsShown()) then
-                    local active = (searched and ui.matches[ui.cursor or 1] == hit)
-                        or (not searched and not hit.setting and selectedKey == hit.part.key)
-                    PaintListRow(ui, row, hit, active == true)
-                end
-                if fold and index >= first and index <= last then
-                    if fold.rowTo < fold.rowFrom then fold.rowFrom = used end
-                    fold.rowTo, row.index = used, index
-                end
+                frame = Claim(ui, hit, index, slot)
+                -- A bound row that shows keeps its paint; a bound heading keeps it on a scroll (a fold turns the carets) and, if it
+                -- is the lit one (only a heading is), stays lit.
+                local keeps = frame and frame:IsShown() and (moved == SCROLL_PAINT or not hit.heading)
+                if keeps and frame.lit then ui.litHeader = frame
+                elseif frame and not keeps then PaintEntry(ui, frame, hit, held, searched, selectedKey) end
             end
-            local indent, y = hit.setting and 10 or 0, -offsets[index] - air
-            local height = offsets[index + 1] - offsets[index] - gap
-            if index > last then
-                y = y + under
-                if row.indent ~= indent or row.tailY ~= y then
-                    row:ClearAllPoints()
-                    row:SetPoint("TOPLEFT", tail, "BOTTOMLEFT", indent, y)
-                    row:SetPoint("TOPRIGHT", tail, "BOTTOMRIGHT", 0, y)
-                    row.indent, row.tailY, row.rowY = indent, y, nil
-                end
-            elseif row.indent ~= indent or row.rowY ~= y then
-                row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", ui.listChild, "TOPLEFT", indent, y)
-                row:SetPoint("TOPRIGHT", ui.listChild, "TOPRIGHT", 0, y)
-                row.indent, row.rowY, row.tailY = indent, y, nil
+            -- fold.first to fold.last are rows of the moving group.
+            if fold and index >= first and index <= last then
+                if fold.rowTo < fold.rowFrom then fold.rowFrom = used end
+                fold.rowTo = used
             end
-            if row.rowHeight ~= height then
-                row:SetHeight(height)
-                row.rowHeight = height
+            if frame then PlaceEntry(ui, frame, hit, index, last, under, tail)
+            else
+                -- No frame showed this entry: one is free once every entry in view has taken back its own.
+                holes[open + 1], holes[open + 2] = index, slot
+                open = open + 2
             end
             index = index + 1
         end
@@ -757,12 +822,21 @@ function RenderList(ui, moved)
         local on = reach and index >= first
         if on then index, bottom, reach = math.max(index, last + 1), reach, nil end
     until not on
+    for k = 1, open, 2 do
+        local at, slot = holes[k], holes[k + 1]
+        local hit = hits[at]
+        local frame = Take(ui, hit, slot)
+        PaintEntry(ui, frame, hit, held, searched, selectedKey)
+        PlaceEntry(ui, frame, hit, at, last, under, tail)
+    end
     for i = headers + 1, #ui.listHeaders do ui.listHeaders[i]:Hide() end
     for i = used + 1, #ui.listRows do
         ReleasePresence(ui.listRows[i])
         ui.listRows[i]:Hide()
     end
-    if ui.frameOff ~= (ui.frameLocked or false) or ui.lockDirty and ui.frameOff then LockListRows(ui, used) end
+    if Relock(ui) then LockListRows(ui, used) end
+    -- Kept before the fold's step: its hold on the scroll can paint the list again, and that paint's view is the one shown.
+    ui.listDrawn, ui.listFrom, ui.listTo = hits, from, index
     if fold then
         local y = -offsets[first]
         if tail.at ~= y then
@@ -992,7 +1066,7 @@ function List.Build(body, ui)
     ui.onFilter:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -3)
     ui.allFilter:SetPoint("RIGHT", ui.onFilter, "LEFT", -2, 0)
     ui.listScroll, ui.listChild = ScrollPanel(panel, LIST_TOP)
-    ui.listRows, ui.listHeaders, ui.listY = {}, {}, {}
+    ui.listRows, ui.listHeaders, ui.listY, ui.listAt, ui.listHoles = {}, {}, {}, {}, {}
     ui.rowMeasure = Measurer(panel, "GameFontNormal", "body")
     ui.headingMeasure = Measurer(panel, "GameFontNormalSmall", "accordion")
     ui.empty = Title(panel, "No results")
@@ -1029,7 +1103,7 @@ function List.Build(body, ui)
     panel:EnableKeyboard(true)
     panel:SetPropagateKeyboardInput(true)
     panel:SetScript("OnKeyDown", FindKey)
-    ui.listScroll:HookScript("OnVerticalScroll", function() RenderList(ui) end)
+    ui.listScroll:HookScript("OnVerticalScroll", function() RenderList(ui, SCROLL_PAINT) end)
 end
 
 local function Mode(ui, mode)
