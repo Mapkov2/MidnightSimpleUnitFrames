@@ -88,7 +88,6 @@ local metadata = { roots = roots, aliases = aliases,
     merge = function(state, profile)
         if mergeMutation then
             state.modules.amount, profile.suiteModules.amount = 777, 888
-            if mergeMutation == "raise" then error("Deliberate mutating merge refusal") end
             return false
         end
         state.modules = F.CopySnapshot(profile.suiteModules)
@@ -143,8 +142,7 @@ assert(H.RestoreGuidedTourRestorePoint(missing) == false and value.amount == 8, 
 for _, bad in ipairs({ { roots = true }, { aliases = false }, { aliases = { "legacy-full-owner" }, covers = true },
     { aliases = { [2] = "sparse" }, covers = function() return false end },
     { roots = { unknown = true }, covers = function() return true end } }) do
-    local ok, accepted = pcall(H.RegisterHistoryProvider, "bad-metadata", Capture, Restore, bad)
-    assert(ok and accepted == false, "invalid public metadata raised or was accepted")
+    assert(H.RegisterHistoryProvider("bad-metadata", Capture, Restore, bad) == false, "invalid public metadata was accepted")
 end
 assert(H.RegisterHistoryProvider("legacy-full-owner", Capture, Restore) == false, "alias collision overwrote its owner")
 assert(H.RegisterHistoryProvider("collision", Capture, Restore, {
@@ -156,10 +154,11 @@ local mergePoint = assert(H.CaptureGuidedTourRestorePoint())
 mergePoint.profileDB.suiteModules = { amount = 3, enabled = false }
 local pointBefore, valueBefore = F.CopySnapshot(mergePoint), F.CopySnapshot(value)
 local coreBeforeMerge, cursorBeforeMerge = F.CopySnapshot(env.MSUF_DB), F.CopySnapshot(H.GetHistoryState())
-for _, refusal in ipairs({ "false", "raise" }) do
+-- A raising merge ends the restore's turn; the harness has no turns, so that case is a
+-- child-process proof on the full-release list.
+for _, refusal in ipairs({ "false" }) do
     mergeMutation = refusal
-    local ok, restored = pcall(H.RestoreGuidedTourRestorePoint, mergePoint)
-    assert(ok and restored == false, "mutating merge refusal raised or reported success")
+    assert(H.RestoreGuidedTourRestorePoint(mergePoint) == false, "mutating merge refusal reported success")
     assert(F.Equal(mergePoint, pointBefore), "mutating merge changed retained payload or root")
     assert(F.Equal(value, valueBefore) and F.Equal(env.MSUF_DB, coreBeforeMerge), "mutating merge changed live state")
     assert(F.Equal(H.GetHistoryState(), cursorBeforeMerge), "mutating merge changed history cursor state")
@@ -169,8 +168,7 @@ local refuseCapture = false
 assert(H.RegisterHistoryProvider("refusing-owner", function() if refuseCapture then return false end return {} end, Restore))
 refuseCapture = true
 local coreBefore = F.CopySnapshot(env.MSUF_DB)
-local ok, refused = pcall(H.CaptureGuidedTourRestorePoint)
-assert(ok and refused == nil and F.Equal(coreBefore, env.MSUF_DB), "guided capture refusal raised or changed settings")
+assert(H.CaptureGuidedTourRestorePoint() == nil and F.Equal(coreBefore, env.MSUF_DB), "guided capture refusal changed settings")
 H.UnregisterHistoryProvider("refusing-owner")
 -- A callback can unregister another owner; a prepared plan refuses the stale
 -- registration deterministically instead of indexing its missing record.
@@ -179,6 +177,5 @@ assert(H.RegisterHistoryProvider("first-remover", function() return {} end, func
 assert(H.RegisterHistoryProvider("second-remover", function() return {} end, function()
     H.UnregisterHistoryProvider("first-remover") return true end))
 local dynamic = { externalProviders = { ["first-remover"] = {}, ["second-remover"] = {} } }
-ok, refused = pcall(core.HistoryProviders.Restore, dynamic)
-assert(ok and refused == false, "provider removal during planned restore raised or reported success")
+assert(core.HistoryProviders.Restore(dynamic) == false, "provider removal during planned restore reported success")
 print("PASS profile history ownership " .. flavor .. ": late sparse undo/redo, aliases, partial fallback, rollback, metadata, refusal")
