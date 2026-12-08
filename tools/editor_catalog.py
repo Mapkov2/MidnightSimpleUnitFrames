@@ -439,10 +439,16 @@ def add_page_rows(scopes):
         scopes[place].setdefault(variant, entry)
 
 
+def segment(place, member):
+    """Where a row sits in a tab's reading order: the tabs that hold it for the same clients, then that client mask as text."""
+    mask = member[place]
+    return tuple(sorted(other for other, clients in member.items() if clients == mask)), str(mask)
+
+
 def scope_blocks(scopes, slot_types):
-    # Share identical native rows across clients and across unit tabs. Keep the
+    # Store each native row once, shared across clients and tabs. Keep the
     # bytes in blocks: a closed editor allocates no per-setting Lua tables.
-    memberships = defaultdict(set)
+    masks = defaultdict(dict)
     for (editor, tab), entries in sorted(scopes.items()):
         variants = defaultdict(int)
         for (client, _, _, _), (part, group, fields) in entries.items():
@@ -459,13 +465,33 @@ def scope_blocks(scopes, slot_types):
             for i in (0, 1, 2, 7):
                 assert "~" not in fields[i]
                 fields[i] = fields[i].replace(tab, "~")
-            fields = (str(mask), part, group, *fields)
+            fields = (part, group, *fields)
+            # Scope reads exactly this shape; the part, group, key, control, page and kind are never empty.
+            assert len(fields) == 15 and all(fields[i] for i in (0, 1, 2, 3, 4, 8)), fields
             assert all("\t" not in s and "\n" not in s and "\r" not in s and "]=]" not in s for s in fields), fields
-            memberships["\t".join(fields)].add((editor, tab))
-    blocks = defaultdict(list)
-    for line, places in sorted(memberships.items()):
-        blocks[tuple(sorted(places))].append(line)
-    return blocks
+            masks["\t".join(fields)][editor, tab] = mask
+    # table.sort is not stable: the order Scope reads a tab's rows in decides where rows with the same label and
+    # control land, so every tab keeps the order it has always read them in: by segment, then row. A block is a run
+    # of rows with the same tabs and clients that stays unbroken in every segment it is part of.
+    order = defaultdict(list)
+    for line in sorted(masks):
+        for place in masks[line]:
+            order[place, segment(place, masks[line])].append(line)
+    after = {(place, a): b for (place, _), lines in order.items() for a, b in zip(lines, lines[1:])}
+    blocks = []
+    for line in sorted(masks, key=lambda line: (sorted(masks[line].items()), line)):
+        member = masks[line]
+        if not blocks or blocks[-1][0] != member or any(after.get((place, blocks[-1][1][-1])) != line for place in member):
+            blocks.append((member, []))
+        blocks[-1][1].append(line)
+    reads = defaultdict(list)
+    for index, (member, lines) in enumerate(blocks, 1):
+        for place, mask in member.items():
+            reads[place].append((segment(place, member), lines[0], index, mask))
+    visits = defaultdict(dict)
+    for (editor, tab), entries in reads.items():
+        visits[editor][tab] = [number for *_, index, mask in sorted(entries) for number in (index, mask)]
+    return [lines for _, lines in blocks], visits
 
 
 READER = r"""
@@ -517,7 +543,8 @@ local function ScalarDefault(encoded)
     if tag == "n" then return tonumber(encoded:sub(2)) end
     if tag == "s" then return encoded:sub(2) end
 end
-local fields = "^(%d+)\t([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$"
+-- A row of a block: 15 tab-separated fields, then a line end.
+local fields = ("([^\t\n]*)\t"):rep(14) .. "([^\n]*)\n"
 local clientBits = { Mainline = 1, Forever = 2, Vanilla = 4, TBC = 8, Mists = 16 }
 local pilotBasics = {
     target = {
@@ -534,22 +561,17 @@ local pilotBasics = {
     },
 }
 function Catalog.Scope(editor, tab, client)
-    local indexes = scopeBlocks[editor] and scopeBlocks[editor][tab]
+    local visits = scopeBlocks[editor] and scopeBlocks[editor][tab]
     local bit = clientBits[client or (MSUF.Client.IsForever and "Forever" or MSUF.Client.Flavor)]
     local parts, partLookup, groupLookup = {}, {}, {}
-    if not indexes or not bit then return parts end
+    if not visits or not bit then return parts end
     -- The rows of a block come grouped by part and group: the last ones found are kept instead of looked up again for every row.
-    local masks, lastPart, lastGroup, lastPartId, lastGroupId = {}, nil, nil, nil, nil
-    for _, index in ipairs(indexes) do
-        for line in blocks[index]:gmatch("[^\n]+") do
-            local mask, partId, groupId, key, control, page, section, prepare, value,
-                kind, nativeScope, label, geometry, aliases, flag, reset = line:match(fields)
-            local listed = masks[mask]
-            if listed == nil then
-                listed = math.floor(mask / bit) % 2 == 1
-                masks[mask] = listed
-            end
-            if listed then
+    local lastPart, lastGroup, lastPartId, lastGroupId
+    -- A tab lists block, client mask, block, client mask, ...: every row of a block holds the same clients there.
+    for visit = 1, #visits, 2 do
+        if math.floor(visits[visit + 1] / bit) % 2 == 1 then
+            for partId, groupId, key, control, page, section, prepare, value, kind, nativeScope, label, geometry, aliases, flag, reset
+                in blocks[visits[visit]]:gmatch(fields) do
                 if partId ~= lastPartId or not lastPart then
                     lastPart, lastPartId, lastGroupId = Named(parts, partLookup, partId, "groups"), partId, nil
                     groupLookup[partId] = groupLookup[partId] or {}
@@ -615,14 +637,11 @@ def render_catalog(keymap, indexes, flags, order_tabs, lua, reference=None):
             print(f"{place[0]}/{place[1]} {client}: {raw} native views, {shown} visible rows")
     add_factory_defaults(visible)
     add_page_rows(visible)
-    blocks = scope_blocks(visible, slot_types)
-    by_editor = defaultdict(lambda: defaultdict(list))
+    blocks, by_editor = scope_blocks(visible, slot_types)
     yield "-- Generated by tools/generate_editor_registry.py from the audited native menu."
     yield "local _, MSUF = ..."
     yield "local blocks = {"
-    for index, (places, rows) in enumerate(sorted(blocks.items()), 1):
-        for editor, tab in places:
-            by_editor[editor][tab].append(index)
+    for rows in blocks:
         yield "    [=["
         yield from rows
         yield "]=],"
