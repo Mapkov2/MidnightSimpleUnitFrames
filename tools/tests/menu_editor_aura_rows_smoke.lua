@@ -6,6 +6,7 @@
 --   record: lua menu_editor_aura_rows_smoke.lua <root> <client> record <fixture path>
 --   record needs a tree that still builds the uf_target page (ux10\snapshots\pre-d1): it replays the sequence through the
 --   page's own widgets, asserts the spec rows persisted the same, and writes this client's entry into the fixture file.
+--   child copy-raise (run by the verify mode): a read copy that raises, then the row guard's next frame.
 local root, client, mode, fixturePath = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local options = {
@@ -305,18 +306,35 @@ Aura.PreviewProfile()
 model.InvalidateDefaultSeedCache = invalidate
 assert(current == false, "the read copy is marked current before its rewrite is through")
 assert(Aura.Snapshot(), "the rewritten read copy is not current")
--- A read copy that raises is reported by the row's own step, which takes the aura view back: the row then reads again.
-local reported = #mw.world.reported
-db.general.copyProbe = 1
-Aura.Invalidate()
-amountGet()
-db.general.copyProbe = nil
-Aura.Invalidate()
-local generalMeta = getmetatable(db.general)
-setmetatable(db.general, { __index = function() error("the saved profile raised") end })
-local value = amountGet()
-setmetatable(db.general, generalMeta)
-assert(value == nil and #mw.world.reported == reported + 1, "a read copy that raised was not reported by the row's step")
-assert(M.editorAuraView == nil and model.editorReadProfile == nil, "a read copy that raised left the row's aura view set")
-assert(amountGet() == amount, "the row does not read again after a read copy that raised")
+-- Child copy-raise: a read copy that raises ends the row's read and leaves its aura view set. The editor row guard's next
+-- frame (UnitEditorRows.lua) takes the aura view and the read profile back, and the row then reads again. Record mode runs
+-- on a pre-d1 tree: it has no kit, and its rows still caught the raise.
+local Kit = mode ~= "record" and dofile(root .. "/tools/tests/armed_test_kit.lua")
+if mode == "copy-raise" then
+    local guard = M.UnitEditorRows.Guard
+    db.general.copyProbe = 1
+    Aura.Invalidate()
+    amountGet()
+    db.general.copyProbe = nil
+    Aura.Invalidate()
+    local generalMeta = getmetatable(db.general)
+    Kit.ExitProbe(function()
+        setmetatable(db.general, generalMeta)
+        local left = M.editorAuraView ~= nil and guard.on
+        guard.frame:GetScript("OnUpdate")(guard.frame, 0.016)
+        local healed = M.editorAuraView == nil and model.editorReadProfile == nil and not guard.on
+        print("EXIT-TICK copy-raise left=" .. tostring(left) .. " healed=" .. tostring(healed)
+            .. " again=" .. tostring(amountGet() == amount))
+    end)
+    setmetatable(db.general, { __index = function() error("the saved profile raised") end }) -- raise: copy
+    amountGet()
+    error("the read copy did not raise")
+end
+if Kit then
+    local script = assert(arg and arg[0], "script path required")
+    local raise = "menu_editor_aura_rows_smoke.lua:" .. Kit.LineOf(script, "-- raise: " .. "copy") .. ": the saved profile raised"
+    local output = Kit.Child(script, { root, client, "copy-raise" }, raise)
+    assert(output:find("EXIT-TICK copy-raise left=true healed=true again=true", 1, true),
+        "a read copy that raised left the row's aura view set after the next frame, or the row did not read again:\n" .. output)
+end
 print(("PASS %s: a write rewrites the aura read copy in place; the rows read it as a new copy"):format(client))

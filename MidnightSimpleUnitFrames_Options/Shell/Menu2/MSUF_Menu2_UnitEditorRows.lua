@@ -4,15 +4,48 @@ local W = M.Widgets
 local Rows = {}
 M.UnitEditorRows = Rows
 
+-- A row call sets editor state that no code keeps across frames: a scope field here, the aura view and read profile
+-- (UnitEditorAuraRows), a saved key read as absent (UnitEditorReset). A call that raises leaves it set. Arming a finisher
+-- per call (Kernel/MSUF_Boundary.lua) costs more than these calls themselves, so each call shows this guard's frame instead,
+-- once per frame with one test, and on the next frame the frame puts back what a raising call left and hides again.
+local Guard, FIELDS = { on = false }, {}
+local function Heal(frame)
+    Guard.on = false
+    frame:Hide()
+    for i = 1, #FIELDS do M[FIELDS[i]] = nil end
+    M.UnitEditorReset.Heal()
+    M.UnitEditorAuraRows.Heal()
+end
+function Guard.Watch()
+    local frame = Guard.frame
+    if not frame then
+        -- Parentless, so hiding the UI cannot stop its OnUpdate.
+        frame = CreateFrame("Frame")
+        frame:Hide()
+        frame:SetScript("OnUpdate", Heal)
+        -- A logout in the frame of a raise comes before that OnUpdate: heal there too, before the profile is saved.
+        MSUF.Lifecycle.AddLogoutHeal(function() if Guard.on then Heal(frame) end end)
+        Guard.frame = frame
+    end
+    Guard.on = true
+    frame:Show()
+end
+Rows.Guard = Guard
+
 local function ScopedInvoker(field, scope)
     if not field then return end
+    -- Listed by number as well, so the guard's frame clears the fields without an iterator call.
+    if not FIELDS[field] then
+        FIELDS[field] = true
+        FIELDS[#FIELDS + 1] = field
+    end
     return function(fn, ...)
         local previous = M[field]
         M[field] = scope
-        local a, b, c, d
-        local function Run(...) a, b, c, d = fn(...) end
-        local function Restore() M[field] = previous end
-        if MSUF.RunLabeledStep("editor native scope", Run, Restore, ...) then return a, b, c, d end
+        if not Guard.on then Guard.Watch() end
+        local a, b, c, d = fn(...)
+        M[field] = previous
+        return a, b, c, d
     end
 end
 

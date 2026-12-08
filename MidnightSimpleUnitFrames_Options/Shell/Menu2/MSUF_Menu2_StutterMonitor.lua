@@ -258,7 +258,6 @@ local function AddAddon(current, name)
 end
 
 local function CollectSuite(current)
-    if current.suiteFailed then return end
     local link = MSUF.SuiteLink
     local source = link and link.StutterProbes()
     if type(source) ~= "table" or source.version ~= 1 or type(source.Collect) ~= "function" then return end
@@ -266,19 +265,15 @@ local function CollectSuite(current)
         for _, name in ipairs(source.addons) do AddAddon(current, name) end
     end
     current.suite = true
-    -- Another addon's code: a raise is reported once and the source is dropped.
-    if not MSUF.RunHostAPIStep("stutter monitor probes", source.Collect, AddExternal) then
-        current.suiteFailed = true
-    end
+    source.Collect(AddExternal)
 end
 
--- Core slots go through the host step boundary: a slot shape that raises
--- stops the run, and Stop restores whatever this scan had already wrapped.
+-- A slot is recorded as soon as it is wrapped, so a scan that raises (core or
+-- Suite) leaves every slot it wrapped to Stop; the run goes on.
 local function Discover(current)
     current.scans = current.scans + 1
-    local ok = MSUF.RunHostAPIStep("stutter monitor discovery", CollectCore, current)
+    CollectCore(current)
     CollectSuite(current)
-    return ok
 end
 
 ------------------------------------------------------------------ addon profiler
@@ -445,7 +440,7 @@ local function OnUpdate(_, elapsed)
     if now >= current.rescanAt then
         current.rescanAt = now + RESCAN_MS
         current.monitorWork = true
-        if not Discover(current) then return Monitor.Stop("failed") end
+        Discover(current)
     end
 end
 
@@ -502,10 +497,7 @@ function Monitor.Start()
     end
     driver:SetScript("OnUpdate", OnUpdate)
     driver:Show()
-    if not Discover(run) then
-        Monitor.Stop("failed")
-        return false, "failed"
-    end
+    Discover(run)
     -- The first window starts after discovery, so its own cost is never a spike.
     run.stamp = clock()
     if RefreshPanel then RefreshPanel() end
@@ -535,7 +527,6 @@ end
 
 local STOP_REASONS = {
     stopped = "stopped by the user", limit = "stopped at the spike limit", expired = "stopped at the time limit",
-    failed = "stopped because slot discovery raised an error (every wrapped slot was restored)",
 }
 local PROFILER_TEXT = {
     ok = "WoW addon profiler LastTime, shown per spike only as a candidate when the frame lengths agree",
@@ -611,7 +602,7 @@ local function HeaderLines(lines, current)
     lines[#lines + 1] = "Addon time: " .. PROFILER_TEXT[current.profiler] .. "."
     local slots = armed and current.slotCount or current.restored + current.replaced
     lines[#lines + 1] = ("Coverage: %d slots in %d scopes, %d scans, Suite probes %s."):format(slots,
-        current.scopeCount, current.scans, current.suiteFailed and "failed" or (current.suite and "on" or "absent"))
+        current.scopeCount, current.scans, current.suite and "on" or "absent")
     if not armed then
         lines[#lines + 1] = ("Restored %d slots; %d had been replaced by their owner and were left as they were."):format(
             current.restored, current.replaced)

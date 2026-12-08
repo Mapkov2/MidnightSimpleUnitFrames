@@ -900,6 +900,12 @@ function LazySection.RunContent(lazy)
     lazy.build(lazy.body, lazy.entry)
     if lazy.onBuilt then lazy.onBuilt(lazy.body) end
 end
+-- MSUF.RunEach's one item: ok only once the content returned.
+local ONE = { true }
+local function ContentTurn(_, _, lazy)
+    LazySection.RunContent(lazy)
+    lazy.ok = true
+end
 --- Builders inside the new content queued their relayout while it was built.
 --- Settle them first, so the owner lays out once with their final heights.
 function LazySection.SettleNested(ctx, owner)
@@ -936,12 +942,13 @@ function LazySection.Build(lazy)
     if page then page._msuf2Building, page._msuf2BuildIncomplete = true, true end
     local refreshers = ctx.refreshers or (page and page.refreshers)
     local first = refreshers and #refreshers or 0
-    -- Kernel/MSUF_Boundary.lua: a raising build is reported and leaves no
-    -- building state behind. The page stays incomplete, so its next selection
-    -- rebuilds it, as after a raise in the page build itself.
-    local runStep = MSUF.RunHostAPIStep
-    local ok = true
-    if runStep then ok = runStep("Menu2 section content", LazySection.RunContent, lazy) else LazySection.RunContent(lazy) end
+    -- The content builds in a turn of its own: a raise goes to the error
+    -- handler with its own file:line and leaves no building state behind. The
+    -- page stays incomplete, so its next selection rebuilds it, as after a
+    -- raise in the page build itself.
+    lazy.ok = false
+    MSUF.RunEach(ONE, ContentTurn, lazy)
+    local ok = lazy.ok
     local owner = lazy.entry.builder
     if not enclosed then LazySection.SettleNested(ctx, owner) end
     if not ok then wasIncomplete = true end

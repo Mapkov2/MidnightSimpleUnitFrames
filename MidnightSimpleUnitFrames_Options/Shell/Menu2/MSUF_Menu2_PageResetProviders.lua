@@ -32,8 +32,6 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local byPage = M.PageResetProviders
--- Kernel/MSUF_Boundary.lua: a raising step is reported and returns false.
-local RunStep = MSUF.RunHostAPIStep
 -- Runtime/MSUF_HostAPI.lua: the host API's combat question.
 local PlayerInCombat = MSUF.HostAPIPlayerInCombat
 local records, order = {}, {}
@@ -143,15 +141,14 @@ end
 
 -- The host's rules around the provider's steps: combat refuses, prepare runs
 -- before the undo snapshot, reset is one undo history entry, and finish (the
--- provider's refresh and feedback) runs after that entry is committed. The
--- steps run through the boundary, so a raising one is reported and the
--- history never stays open; a reset that raised still records what it
--- changed, so Undo can restore it.
+-- provider's refresh and feedback) runs after that entry is committed. reset
+-- returning false records nothing; any other result than true still records
+-- what it changed, and the page reset answers false. A step that raises goes
+-- to the error handler with its own file:line and ends the click.
 function M.ResetProviderPage(key, provider)
     if RefusedInCombat() or provider.canReset(key) ~= true then return false end
     if provider.prepare then
-        local _, prepared = RunStep("page-reset provider prepare", provider.prepare, key)
-        if prepared ~= true then return false end
+        if provider.prepare(key) ~= true then return false end
         -- An open menu session keeps the snapshot it took before prepare loaded
         -- anything, and that snapshot is the reset's "before". Refresh it, so
         -- Undo restores what prepare loaded. The session's start snapshot (Reset
@@ -159,11 +156,11 @@ function M.ResetProviderPage(key, provider)
         M.SyncExternalHistoryState()
     end
     local ok = M.RunWithHistory(M.TranslatedHistoryLabel(HistoryLabel(provider, key)), "page:reset:" .. key, function()
-        local ran, result = RunStep("page-reset provider reset", provider.reset, key)
-        if ran and result == false then return false end
+        local result = provider.reset(key)
+        if result == false then return false end
         return result == true or nil
     end) == true
-    if ok and provider.finish then RunStep("page-reset provider finish", provider.finish, key) end
+    if ok and provider.finish then provider.finish(key) end
     return ok
 end
 

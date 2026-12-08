@@ -211,6 +211,15 @@ end
 -- The saved aura settings changed: the next read rewrites the copy it holds.
 function Aura.Invalidate() stale = true end
 
+-- The editor row guard's next frame (UnitEditorRows): a row call that raised left the aura view or the read profile set.
+-- A write may have raised half way, so the next read rewrites the copy.
+function Aura.Heal()
+    local model = M.AurasParts.Model
+    if M.editorAuraView == nil and model.editorReadProfile == nil then return end
+    M.editorAuraView, model.editorReadProfile = nil, nil
+    Aura.Invalidate()
+end
+
 -- The read copy the aura rows answer from, or nil while none is current (the part reset reads a row with one key cleared).
 -- A table put into it must be a copy: the next read after a write writes into the tables the copy holds.
 function Aura.Snapshot() return not stale and snapshot or nil end
@@ -225,10 +234,12 @@ function Aura.PreviewProfile()
 end
 
 function Aura.PaintPreviewAuras(profile, paint, ...)
-    local model = M.AurasParts.Model
+    local model, guard = M.AurasParts.Model, M.UnitEditorRows.Guard
     local prior = model.editorReadProfile
     model.editorReadProfile = profile
-    MSUF.RunLabeledStep("editor preview auras", paint, function() model.editorReadProfile = prior end, ...)
+    if not guard.on then guard.Watch() end
+    paint(...)
+    model.editorReadProfile = prior
 end
 
 local function StoredItem(unit, index)
@@ -338,35 +349,32 @@ function Aura.Invoker(setting, _, mode)
         -- Page-wide aura controls share the native builder without a container selector.
         view = {}
     end
-    local model = M.AurasParts.Model
+    local model, guard = M.AurasParts.Model, M.UnitEditorRows.Guard
     return function(fn, ...)
         local prior, priorProfile = M.editorAuraView, model.editorReadProfile
         local writing = fn == view.setter or fn == view.action
         if mode then writing = mode == "write" end
+        if not guard.on then guard.Watch() end
+        -- Also dropped on entry: the item of a call that raised is never read.
+        view.item = nil
         M.editorAuraView = view
         model.editorReadProfile = nil
-        local a, b, c, d
-        local function Run(...)
-            -- Inside the step: a read copy that raises is reported, and Restore still takes the aura view back.
-            if not writing then model.editorReadProfile = ReadProfile() end
-            if writing and view.unit then
-                local index = tonumber(view.tab:match("^custom(%d+)$"))
-                if index then
-                    view.item = model.CustomContainer(view.unit, index, true)
-                    M.CustomAuraWorkspaceParts.EnsureItemFields(view.item)
-                end
-            end
-            a, b, c, d = fn(...)
-            if not view.setter and type(a) == "table" and a._msuf2CommandAction then
-                view.setter = a._msuf2CommandAction.set
-                view.action = a._msuf2ControlSchema and a._msuf2ControlSchema.action
+        if not writing then model.editorReadProfile = ReadProfile() end
+        if writing and view.unit then
+            local index = tonumber(view.tab:match("^custom(%d+)$"))
+            if index then
+                view.item = model.CustomContainer(view.unit, index, true)
+                M.CustomAuraWorkspaceParts.EnsureItemFields(view.item)
             end
         end
-        local function Restore()
-            view.item = nil
-            M.editorAuraView, model.editorReadProfile = prior, priorProfile
-            if writing then Aura.Invalidate() end
+        local a, b, c, d = fn(...)
+        if not view.setter and type(a) == "table" and a._msuf2CommandAction then
+            view.setter = a._msuf2CommandAction.set
+            view.action = a._msuf2ControlSchema and a._msuf2ControlSchema.action
         end
-        if MSUF.RunLabeledStep("editor native aura control", Run, Restore, ...) then return a, b, c, d end
+        view.item = nil
+        M.editorAuraView, model.editorReadProfile = prior, priorProfile
+        if writing then Aura.Invalidate() end
+        return a, b, c, d
     end
 end

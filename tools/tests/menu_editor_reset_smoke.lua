@@ -1,4 +1,8 @@
-local root, client = ...
+-- menu_editor_reset_smoke.lua <repo root> <client> [child case]
+-- Child read-raise: a row read that raises inside the part reset's count; the next frame puts the cleared key back.
+-- Child read-logout: the same raise with a logout in its frame; the logout puts the key back before the profile flush.
+local root, client, case = ...
+local Kit = dofile(root .. "/tools/tests/armed_test_kit.lua")
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
 local mw = World.Open(root, client, {
@@ -72,7 +76,45 @@ ui:SelectPart("Health")
 assert(accept() == false and db.target.alphaExcludeTextPortrait == false, "stale confirmation changed another part")
 ui:SelectPart("Opacity")
 accept = Prompt()
+-- The part reset writes in a turn of its own (MSUF.RunEach); the stub notes the turn's batch and profile. Each setter
+-- runs in that turn, on this profile, with changes.done naming its change. The harness RunEach walks the item in the
+-- caller's turn, so a raise is played instead of raised: "partial" ends the turn after both setters wrote, "first"
+-- ends it in the first setter before its write.
+local core, turn, play, wrote = mw.core, nil, nil, nil
+local runEach = core.RunEach
+core.RunEach = function(list, fn, changes, profile, ...)
+    if not debug.getinfo(fn, "S").source:find("MSUF_Menu2_UnitEditorReset.lua", 1, true) then
+        return runEach(list, fn, changes, profile, ...)
+    end
+    turn = { changes = changes, db = profile }
+    if play == "partial" then
+        for i = 1, 2 do
+            changes.done = i
+            changes[i].binding.set(changes[i].default)
+        end
+        wrote = profile.target.oocFadeEnabled == false and profile.target.alphaExcludeTextPortrait == true
+    elseif play == "first" then
+        changes.done = 1
+    else
+        runEach(list, fn, changes, profile, ...)
+    end
+    turn = nil
+end
+local commands, done = {}, {}
+for _, s in ipairs(part.settings) do
+    if s.savedKey == "target.oocFadeEnabled" or s.savedKey == "target.alphaExcludeTextPortrait" then
+        local command = M.EditorSpecs.RowAccess(s, "target").command
+        local set = command.set
+        commands[command] = set
+        command.set = function(value)
+            done[#done + 1] = turn and turn.db == db and turn.changes.done or false
+            return set(value)
+        end
+    end
+end
 assert(accept(), "native confirmed reset refused")
+for command, set in pairs(commands) do command.set = set end
+assert(#done == 2 and done[1] == 1 and done[2] == 2, "a part reset setter ran outside its turn: " .. tostring(done[1]) .. "," .. tostring(done[2]))
 assert(db.target.oocFadeEnabled == false and db.target.alphaExcludeTextPortrait == true and not ui.resetPart:IsShown())
 assert(db.target.enabled == enabled and db.target.hlOverride == otherFlag and db.player.oocFadeEnabled and db.general.unrelated == 23 and db.target.rangeFadeEnabled == range)
 assert(M.Undo(), "part reset lacked a native history entry")
@@ -81,6 +123,41 @@ assert(db.target.oocFadeEnabled and db.target.alphaExcludeTextPortrait == false,
 assert(M.Redo(), "part reset could not Redo")
 mw:RunTimers()
 assert(db.target.oocFadeEnabled == false and db.target.alphaExcludeTextPortrait == true)
+-- A turn that ends after part of the batch is written: in the same click each key the batch started on goes back to
+-- what it held, directly (no setter, no undo step), the aura config generation is bumped once, and one profile apply
+-- shows what was put back. A turn that ends before any write puts nothing back, bumps nothing and applies nothing.
+local runtime, applied = core.ProfileRuntime, {}
+local profileApply = runtime.Apply
+runtime.Apply = function(reason, applyAll, ...)
+    if not tostring(reason):find("^MSUF2_EDITOR_PART_RESET") then return profileApply(reason, applyAll, ...) end
+    applied[#applied + 1] = tostring(reason) .. ":" .. tostring(applyAll)
+end
+local a3 = assert(core.MSUF_Auras3, "the aura runtime is not loaded")
+local bump, bumps = a3.BumpRuntimeConfig, 0
+a3.BumpRuntimeConfig = function(...)
+    bumps = bumps + 1
+    return bump(...)
+end
+local function Play(mode)
+    db.target.oocFadeEnabled, db.target.alphaExcludeTextPortrait = true, false
+    M.SyncExternalHistoryState()
+    accept = Prompt()
+    local before, undo = M.DeepCopy(db.target), M.GetHistoryState().undoCount
+    play, wrote = mode, nil
+    assert(accept() == false, "a part reset whose turn ended early answered true: " .. mode)
+    play = nil
+    for key, value in pairs(before) do
+        if type(value) ~= "table" then assert(db.target[key] == value, mode .. ": the part reset did not put back target." .. key) end
+    end
+    assert(M.GetHistoryState().undoCount == undo, mode .. ": the part reset made an undo step for what it put back")
+end
+Play("partial")
+assert(wrote and #applied == 1 and applied[1] == "MSUF2_EDITOR_PART_RESET_RESTORE:false" and bumps == 1,
+    "the put-back did not bump the aura config and apply the profile once: " .. table.concat(applied, ",") .. " bumps=" .. bumps)
+Play("first")
+assert(#applied == 1 and bumps == 1, "a part reset with nothing put back applied the profile or bumped the aura config")
+core.RunEach, runtime.Apply, a3.BumpRuntimeConfig = runEach, profileApply, bump
+mw:RunTimers()
 db.target.oocFadeEnabled, db.target.alphaExcludeTextPortrait = true, false
 accept = Prompt()
 db.target.alphaExcludeTextPortrait = true
@@ -95,6 +172,51 @@ local function SavedValue(path, set, value)
     if set then record[keys[#keys]] = value end
     return record[keys[#keys]]
 end
+-- Child read-raise: the read raises with the key and its read copy cleared. The exit probe sees them cleared, plays
+-- the guard's next frame, and then sees both back and the count as before. Child read-logout: the same raise, then
+-- PLAYER_LOGOUT with no frame in between, to every native handler in registration order: the key is back when the
+-- profile sync flushes (the guard's logout heal, Kernel/MSUF_Lifecycle.lua).
+if case == "read-raise" or case == "read-logout" then
+    local scope, path, value = "all frames", "general.castbarOutlineThickness", 3
+    SavedValue(path, true, nil)
+    M.UnitEditorAuraRows.Release()
+    local _, row, sliderUi, sliderPart = Rows.Show(mw, scope, path)
+    local access = M.EditorSpecs.RowAccess(row, scope)
+    local quiet = M.UnitEditorReset.Count(sliderUi, sliderPart)
+    SavedValue(path, true, value)
+    local copy, field = M.UnitEditorAuraRows.PreviewProfile().general, path:match("^general%.(.+)$")
+    local read, guard = access.get, M.UnitEditorRows.Guard
+    Kit.ExitProbe(function()
+        local cleared = SavedValue(path) == nil and copy[field] == nil and guard.on
+        if case == "read-logout" then
+            local sync, flushed = mw.core.ProfileSync, nil
+            local flush = sync.Flush
+            sync.Flush = function(...)
+                flushed = SavedValue(path) == value and copy[field] == value
+                return flush(...)
+            end
+            for _, frame in ipairs(mw.world.widgets.frames) do
+                local handler = frame.events and frame.events.PLAYER_LOGOUT and frame:GetScript("OnEvent")
+                if handler then handler(frame, "PLAYER_LOGOUT") end
+            end
+            -- The flush frame registers one timer after PLAYER_LOGIN (Kernel/MSUF_Lifecycle.lua), which the menu world
+            -- never fires. Its handler is ProfileSync.Flush alone, and it runs after every earlier handler: called here.
+            if flushed == nil then sync.Flush() end
+            print("EXIT-TICK read-logout cleared=" .. tostring(cleared) .. " flushed=" .. tostring(flushed))
+            return
+        end
+        guard.frame:GetScript("OnUpdate")(guard.frame, 0.016)
+        local healed = not guard.on and not guard.frame:IsShown()
+        local back = SavedValue(path) == value and copy[field] == value
+        access.get = read
+        local counted = M.UnitEditorReset.Count(sliderUi, sliderPart) == quiet + 1
+        print("EXIT-TICK read-raise cleared=" .. tostring(cleared) .. " healed=" .. tostring(healed) .. " back=" .. tostring(back)
+            .. " counted=" .. tostring(counted))
+    end)
+    access.get = function() error("the row read failed") end -- raise: read-raise
+    M.UnitEditorReset.Count(sliderUi, sliderPart)
+    return
+end
 for _, case in ipairs({ { "player", "player.nameFontSize", 20 }, { "all frames", "general.castbarOutlineThickness", 3 } }) do
     local scope, path, value = case[1], case[2], case[3]
     SavedValue(path, true, nil)
@@ -108,19 +230,27 @@ for _, case in ipairs({ { "player", "player.nameFontSize", 20 }, { "all frames",
     mw:RunTimers()
     assert(SavedValue(path) == value and access.get() == value, scope .. ": the slider did not store its value")
     assert(M.UnitEditorReset.Count(sliderUi, sliderPart) == quiet + 1, scope .. ": the part reset does not count the slider")
-    -- The reset reads the row with its key cleared: a read that raises is reported and leaves the saved key in place.
-    local read = access.get
-    access.get = function() error("the row read failed") end
+    -- The reset reads the row with its key cleared, with the editor row guard up first: a read that raises leaves the key
+    -- cleared until the guard's next frame puts it back (child read-raise).
+    local read, guard, during = access.get, M.UnitEditorRows.Guard, nil
+    if guard.frame then guard.frame:GetScript("OnUpdate")(guard.frame, 0.016) end
+    assert(not guard.on, scope .. ": the guard's next frame left it up")
+    -- The binding check reads the row again with its key in place; only the read with the key cleared counts here.
+    access.get = function(...)
+        if SavedValue(path) == nil then during = guard.on and guard.frame:IsShown() end
+        return read(...)
+    end
     local counted = M.UnitEditorReset.Count(sliderUi, sliderPart)
     access.get = read
-    assert(SavedValue(path) == value and counted == quiet, scope .. ": a failing read changed the saved key")
+    assert(during == true, scope .. ": the reset read the row before the guard was up, or with its key in place")
+    assert(SavedValue(path) == value and counted == quiet + 1, scope .. ": the reset read changed the saved key")
     -- The reset puts the value back into the aura rows' read copy as well. That copy is rewritten in place by the next read after a
     -- write, so a table goes into it as a copy: the saved table itself would be written to, even after the profile let go of it.
     local field = path:match("^general%.(.+)$")
     if field then
         local saved = SavedValue(path, true, { value })
         local copy = M.UnitEditorAuraRows.PreviewProfile().general
-        access.get = function() error("the row read failed") end
+        access.get = function() return absent end
         M.UnitEditorReset.Count(sliderUi, sliderPart)
         access.get = read
         assert(SavedValue(path) == saved and copy == M.UnitEditorAuraRows.Snapshot().general, scope .. ": the reset count replaced a table")
@@ -259,4 +389,12 @@ assert(Group.Count(gui, whole) == 0 and gui.mod.adapter.ResetPart == nil, "the p
 gui:SelectPart("Whole group")
 assert(not (gui.resetPart and gui.resetPart:IsShown()), "a part reset shows without a factory profile")
 M.UnitSectionsShared.FactoryProfile = readFactory
+local script = assert(arg and arg[0], "script path required")
+local raise = "menu_editor_reset_smoke.lua:" .. Kit.LineOf(script, "-- raise: " .. "read-raise") .. ": the row read failed"
+local output = Kit.Child(script, { root, client, "read-raise" }, raise)
+assert(output:find("EXIT-TICK read-raise cleared=true healed=true back=true counted=true", 1, true),
+    "a row read that raised kept its key cleared after the next frame:\n" .. output)
+output = Kit.Child(script, { root, client, "read-logout" }, raise)
+assert(output:find("EXIT-TICK read-logout cleared=true flushed=true", 1, true),
+    "a row read that raised in the frame of a logout left its key cleared when the profile was flushed:\n" .. output)
 print("PASS confirmed part reset, exact native writers, unchanged siblings, stale guards and one-step Undo/Redo: " .. client)

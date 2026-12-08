@@ -1378,6 +1378,13 @@ function ImportUI.SettleStep(ok, pending)
     if not ok then ImportUI.Stop(pending.state) end
 end
 
+-- MSUF.RunEach's one item: stepped only once the step returned.
+local ONE = { true }
+local function StepTurn(_, _, pending)
+    ImportUI.Advance(pending)
+    pending.stepped = true
+end
+
 function ImportUI.Tick()
     local pending = ImportUI.pending
     if not pending then return end
@@ -1387,8 +1394,12 @@ function ImportUI.Tick()
         ImportUI.Stop(pending.state)
         return
     end
-    pending.running = true
-    if not MSUF.RunLabeledStep("profile import", ImportUI.Advance, ImportUI.SettleStep, pending) then return end
+    pending.running, pending.stepped = true, false
+    -- The step runs in a turn of its own: a raise goes to the error handler with its own file:line, and the import stops
+    -- here with nothing queued again.
+    MSUF.RunEach(ONE, StepTurn, pending)
+    ImportUI.SettleStep(pending.stepped, pending)
+    if not pending.stepped then return end
     if pending.done then
         ImportUI.Stop(pending.state)
         FinishImport(pending.state, pending.name, pending.suiteKind, pending.ok, pending.reason, pending.stage)

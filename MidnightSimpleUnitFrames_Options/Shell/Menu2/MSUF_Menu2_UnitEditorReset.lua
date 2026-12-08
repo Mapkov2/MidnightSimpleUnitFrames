@@ -87,18 +87,35 @@ local function SetInCopy(path, value)
     -- A table goes in as a copy: the aura rows rewrite their read copy in place, and a saved table in it would be written to.
     if copy then copy[field] = M.DeepCopy(value) end
 end
-local function ReadCleared(record, field, _, read, path)
-    record[field] = nil
-    if IN_COPY[(TOKENS[path] or Tokens(path))[1]] then SetInCopy(path, nil) end
-    return read()
-end
--- The key comes back whatever the read does: a getter that raises must not leave a saved value cleared.
-local function PutBack(_, record, field, value, _, path)
+local function PutBack(record, field, value, path)
     record[field] = value
     if IN_COPY[(TOKENS[path] or Tokens(path))[1]] then SetInCopy(path, value) end
 end
+-- The key comes back whatever the read does: a getter that raises must not leave a saved value cleared. Each read is listed
+-- (four slots) while it runs, and the editor row guard (UnitEditorRows) puts a key still listed back on the next frame.
+local Guard = M.UnitEditorRows.Guard
+local reading, readStack = 0, {}
+function Reset.Heal()
+    for top = reading, 4, -4 do PutBack(readStack[top - 3], readStack[top - 2], readStack[top - 1], readStack[top]) end
+    reading = 0
+end
 local function ReadAbsent(record, field, value, read, path)
-    return MSUF.RunLabeledStep("editor part reset read", ReadCleared, PutBack, record, field, value, read, path)
+    if not Guard.on then Guard.Watch() end
+    local stack, below = readStack, reading
+    stack[below + 1] = record
+    stack[below + 2] = field
+    stack[below + 3] = value
+    stack[below + 4] = path
+    reading = below + 4
+    local inCopy = IN_COPY[(TOKENS[path] or Tokens(path))[1]]
+    record[field] = nil
+    if inCopy then SetInCopy(path, nil) end
+    local absent = read()
+    reading = below
+    -- PutBack, inline: this read runs for every absent key on each inspector refresh.
+    record[field] = value
+    if inCopy then SetInCopy(path, value) end
+    return absent
 end
 local function Changes(ui, part, collect, factory)
     local count, scope, profile, adapter = 0, part.resetScope or ui.scope, M.EnsureDB(), ui.mod.adapter
@@ -116,10 +133,7 @@ local function Changes(ui, part, collect, factory)
                 access = M.EditorSpecs.RowAccess(s, scope) or false
                 accesses[s] = access
             end
-            if access then
-                local ok, absent = ReadAbsent(record, field, value, access.get, s.savedKey)
-                differs = ok and absent ~= value
-            end
+            if access then differs = ReadAbsent(record, field, value, access.get, s.savedKey) ~= value end
         end
         if differs and adapter.ResetCanEdit(scope, s) and (not adapter.IsAvailable or adapter.IsAvailable(s, scope)) then
             local change = { setting = s, value = value, default = default }
@@ -138,6 +152,53 @@ local function Active(ui, part, scope, db)
     return M.activeKey == ui.ctx.key and ui.scope == scope and ui.partByKey[ui.inspectedKey] == part
         and ui.body:IsVisible() and M.EnsureDB() == db and not M.IsConfigCombatLocked()
 end
+-- One setter call per change; changes.done counts the changes a write has started on.
+local function Write(changes, db)
+    for i, change in ipairs(changes) do
+        changes.done = i
+        local key, ok = change.setting.savedKey, true
+        if change.default ~= nil then
+            change.binding.set(change.default)
+        else
+            -- The row's setter queues its apply and refresh, which read the profile when they run: it writes what the
+            -- absent key reads, then the key goes back to absent.
+            local record, field = Parent(db, key)
+            ok = record ~= nil
+            if ok then
+                local effective = ReadAbsent(record, field, change.value, change.binding.get, key)
+                if effective ~= nil then change.binding.set(effective) end
+                record[field] = nil
+            end
+        end
+        if not ok or Read(db, key) ~= change.default then
+            -- Restore completed native edits in reverse dependency order if a setter refuses the operation.
+            for j = i, 1, -1 do
+                local prior = changes[j]
+                if Read(db, prior.setting.savedKey) ~= prior.value then prior.binding.set(prior.value) end
+            end
+            return false
+        end
+    end
+    return true
+end
+-- Write in a turn of its own: a setter that raises goes to the error handler with its own file:line and leaves part of
+-- the batch written. Each key a write started on then goes back to what it held, directly: no setter runs again, so the
+-- capture sees no change and makes no undo entry.
+local ONE = { true }
+local function WriteTurn(_, _, changes, db) changes.written = Write(changes, db) end
+local function PutBackWritten(changes, db)
+    local restored = false
+    for j = changes.done, 1, -1 do
+        local prior = changes[j]
+        local path = prior.setting.savedKey
+        local record, field = Parent(db, path)
+        if record and rawget(record, field) ~= prior.value then
+            PutBack(record, field, prior.value, path)
+            restored = true
+        end
+    end
+    return restored
+end
 local function Apply(changes, ui, part, scope, db, label)
     if not Active(ui, part, scope, db) then return false end
     for _, change in ipairs(changes) do
@@ -146,35 +207,22 @@ local function Apply(changes, ui, part, scope, db, label)
         if not binding then return false end
         change.binding = binding
     end
-    local function Write()
-        for i, change in ipairs(changes) do
-            local key, ok = change.setting.savedKey, nil
-            if change.default ~= nil then
-                ok = MSUF.RunHostAPIStep("editor part reset", change.binding.set, change.default)
-            else
-                -- The row's setter queues its apply and refresh, which read the profile when they run: it writes what the
-                -- absent key reads, then the key goes back to absent.
-                local record, field = Parent(db, key)
-                if record then
-                    local read, effective = ReadAbsent(record, field, change.value, change.binding.get, key)
-                    ok = read and (effective == nil or MSUF.RunHostAPIStep("editor part reset", change.binding.set, effective))
-                    if ok then record[field] = nil end
-                end
-            end
-            if not ok or Read(db, key) ~= change.default then
-                -- Restore completed native edits in reverse dependency order if a setter refuses the operation.
-                for j = i, 1, -1 do
-                    local prior = changes[j]
-                    if Read(db, prior.setting.savedKey) ~= prior.value then
-                        MSUF.RunHostAPIStep("restore editor setting", prior.binding.set, prior.value)
-                    end
-                end
-                return false
-            end
-        end
-        return true
+    local restored = false
+    local result = M.RunWithHistory(M.TranslatedHistoryLabel(M.Format("Reset %s", label)), "editor:reset:" .. scope .. ":" .. part.key,
+        function()
+            changes.done, changes.written = 0, nil
+            MSUF.RunEach(ONE, WriteTurn, changes, db)
+            if changes.written ~= nil then return changes.written end
+            restored = PutBackWritten(changes, db)
+            return false
+        end)
+    if restored then
+        -- The setters' own applies may have shown the reset values: one profile apply shows what was put back. The aura
+        -- config cache with no frame spec follows only its generation (a profile switch bumps it the same way).
+        local a3 = MSUF.MSUF_Auras3
+        if a3 then a3.BumpRuntimeConfig() end
+        MSUF.ProfileRuntime.Apply("MSUF2_EDITOR_PART_RESET_RESTORE", false)
     end
-    local result = M.RunWithHistory(M.TranslatedHistoryLabel(M.Format("Reset %s", label)), "editor:reset:" .. scope .. ":" .. part.key, Write)
     ui:RefreshSelection()
     return result
 end

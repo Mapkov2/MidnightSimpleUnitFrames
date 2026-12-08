@@ -1,8 +1,15 @@
 -- Stutter monitor (Options addon): dormant cost, start/stop lifecycle, exact
 -- slot identity, third-party replacements, late modules, window accounting,
 -- addon-time joining and the absence of any sampling after stop.
+-- Child cases (arg[3]) raise for real, uncaught; the kit's exit probe plays the next frames:
+--   route-raise        a measured route raises past its wrapper: the window is flagged, nesting recovers
+--   probe-raise        a Suite probe source raises at start: the run goes on, the next rescan runs the source again
+--   scan-raise-start   a core slot shape raises in the start scan: the run goes on, Stop restores every slot
+--   scan-raise-rescan  the same in a rescan
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = assert(arg[2])
+local case = arg[3]
+local Kit = dofile(root .. "/tools/tests/armed_test_kit.lua")
 local OPTIONS = "MidnightSimpleUnitFrames_Options"
 local path = root .. "/" .. OPTIONS .. "/Shell/Menu2/MSUF_Menu2_StutterMonitor.lua"
 local Manifest = dofile(root .. "/tools/tests/client_manifest.lua")
@@ -145,7 +152,7 @@ local groupAura = function(frame, event)
     now = now + 5
     MSUF.MSUF_Auras3.OnFrameUnitChanged(frame, "raid1", "raid2")
 end
-local failing = function() error(seen, 0) end
+local failing = function() error("the route failed") end -- raise: route
 local unitFrame = { _msufEventNames = { "UNIT_HEALTH", "UNIT_POWER_UPDATE" },
     UNIT_HEALTH = unitHealth, UNIT_POWER_UPDATE = unitPower, _msufPredictionFlushData = flush }
 local groupFrame = { _msufCoreScope = "group", _msufEventNames = { "UNIT_HEALTH", "PARTY_MEMBER_ENABLE", "UNIT_AURA", "UNIT_FLAGS" },
@@ -173,11 +180,11 @@ local collects, failCollect = 0, false
 local suiteSource = { version = 1, addons = { "MSUF_Suite_Bags", "MSUF_Suite_Modules" }, Collect = function(add)
     collects = collects + 1
     for event in pairs(callbacks) do add(callbacks, event, "Bags: " .. event) end
-    if failCollect then error("probe source failed") end
+    if failCollect then error("probe source failed") end -- raise: probe
     add(handle, "fn", "Bags: deferred work")
 end }
 
-local registered, reportedErrors = nil, 0
+local registered
 MSUF = {
     MSUF2 = { RegisterMenuCommand = function(entry) registered = entry return true end },
     L = setmetatable({}, { __index = function(_, key) return key end }),
@@ -187,12 +194,6 @@ MSUF = {
     UF = { attachedFrameList = frames },
     MSUF_Auras3 = auras,
     SuiteLink = { StutterProbes = function() return suiteSource end },
-    RunHostAPIStep = function(_, step, ...)
-        local ok, result = pcall(step, ...)
-        if ok then return true, result end
-        reportedErrors = reportedErrors + 1
-        return false
-    end,
 }
 
 local originals = {
@@ -260,7 +261,7 @@ local wrapper = unitFrame.UNIT_HEALTH
 local again, state = Monitor.Start()
 assert(again == true and state == "running" and rawequal(unitFrame.UNIT_HEALTH, wrapper) and #created == 1)
 
--- Arguments, self, nil and multiple returns, and raised error objects.
+-- Arguments, self, nil and multiple returns. A raise passes through as it was (child route-raise).
 seen = {}
 local before = reads
 local count = select("#", Dispatch(unitFrame, "UNIT_HEALTH", "player", 7, 9))
@@ -268,8 +269,6 @@ local first, second, third = Dispatch(unitFrame, "UNIT_HEALTH", "player", 7, 9)
 assert(count == 3 and first == 7 and second == nil and third == 9, "a wrapper changed the return values")
 assert(seen[1].frame == unitFrame and seen[1].event == "UNIT_HEALTH" and seen[1].unit == "player")
 assert(reads - before == 4, "one armed call must read the clock exactly twice")
-local ok, raised = pcall(Dispatch, groupFrame, "UNIT_FLAGS", "raid1")
-assert(not ok and rawequal(raised, seen), "a wrapper changed a raised error")
 identity:GetScript("OnEvent")(identity, "PLAYER_TARGET_CHANGED")
 assert(seen[#seen].name == "identity" and seen[#seen].frame == identity and seen[#seen].event == "PLAYER_TARGET_CHANGED")
 
@@ -298,22 +297,33 @@ end
 assert(Notices() == 1 and prints[#prints]:find("Stutter: 116.0 ms frame", 1, true)
     and prints[#prints]:find("largest Group frames: UNIT_AURA", 1, true), "a recorded spike gave no chat notice")
 
--- A raise past its wrapper is flagged; the next window counts calls again.
-pcall(Dispatch, groupFrame, "UNIT_FLAGS", "raid1")
-Tick(120)
-cost.unitHealth = 2
-Dispatch(unitFrame, "UNIT_HEALTH", "player")
-Tick(98, 40)
-report = Monitor.GetReport()
-assert(report:find("raised an error in this window", 1, true), "an escaped error was not flagged")
-assert(report:find("the monitor's own scan or chat notice ran in this window", 1, true)
-    and report:find("WoW addon time: not shown, the monitor's own scan or notice", 1, true),
-    "the window after a notice was not marked as monitor work")
-assert(report:find("#3 at", 1, true) and report:find("measured scopes: 2.0 ms in 1 outermost calls", 1, true),
-    "nesting did not recover after an escaped error")
-assert(report:find("frame lengths disagree (window 100.0 ms, engine 40.0 ms, WoW application 40.0 ms)", 1, true),
-    "a shifted frame phase got a neighbouring frame's addon time")
-cost.unitHealth = 0
+-- A raise past its wrapper is flagged; the next window counts calls again. The raise ends the process, so it runs
+-- in child route-raise, whose exit probe plays these windows; here they run without it.
+local function AfterEscape(raised)
+    Tick(120)
+    cost.unitHealth = 2
+    Dispatch(unitFrame, "UNIT_HEALTH", "player")
+    Tick(98, 40)
+    report = Monitor.GetReport()
+    assert((report:find("raised an error in this window", 1, true) ~= nil) == raised,
+        "an escaped error was not flagged, or a window without one was")
+    assert(report:find("the monitor's own scan or chat notice ran in this window", 1, true)
+        and report:find("WoW addon time: not shown, the monitor's own scan or notice", 1, true),
+        "the window after a notice was not marked as monitor work")
+    assert(report:find("#3 at", 1, true) and report:find("measured scopes: 2.0 ms in 1 outermost calls", 1, true),
+        "nesting did not recover after an escaped error")
+    assert(report:find("frame lengths disagree (window 100.0 ms, engine 40.0 ms, WoW application 40.0 ms)", 1, true),
+        "a shifted frame phase got a neighbouring frame's addon time")
+    cost.unitHealth = 0
+end
+if case == "route-raise" then
+    Kit.ExitProbe(function()
+        AfterEscape(true)
+        io.write("EXIT-TICK route-raise\n")
+    end)
+    Dispatch(groupFrame, "UNIT_FLAGS", "raid1")
+end
+AfterEscape(false)
 
 -- Window and OnUpdate agree on 80 ms, WoW's application frame says 16 ms:
 -- the 35 ms addon row belongs to another frame and is never shown.
@@ -442,15 +452,27 @@ Tick(600001)
 assert(not Monitor.IsRunning() and Monitor.GetReport():find("stopped at the time limit", 1, true))
 AssertOriginal("after expiry")
 
-failCollect, scans = true, collects
+-- A Suite probe source runs at each scan. One that raises is not caught: the raise runs in child probe-raise, where
+-- the run goes on with the slots the source added and the next rescan runs the source again.
+scans = collects
 Monitor.Start()
-assert(reportedErrors == 1 and not rawequal(callbacks.BAG_UPDATE, bagUpdate), "a failed probe source lost its slots")
-for _ = 1, 600 do Tick(10) end
-assert(collects == scans + 1, "a failed probe source was called again")
+assert(collects == scans + 1 and Monitor.GetReport():find("Suite probes on", 1, true), "the probe source did not run at start")
 Monitor.Stop()
-AssertOriginal("after a failed probe source")
-assert(Monitor.GetReport():find("Suite probes failed", 1, true))
-failCollect = false
+AssertOriginal("after a probe source")
+if case == "probe-raise" then
+    failCollect, scans = true, collects
+    Kit.ExitProbe(function()
+        local running, wrapped = Monitor.IsRunning(), not rawequal(callbacks.BAG_UPDATE, bagUpdate)
+        failCollect = false
+        for _ = 1, 600 do Tick(10) end
+        local again = collects == scans + 2
+        Monitor.Stop()
+        AssertOriginal("after a probe source that raised")
+        io.write(("EXIT-TICK probe-raise running=%s wrapped=%s again=%s\n"):format(
+            tostring(running), tostring(wrapped), tostring(again)))
+    end)
+    Monitor.Start()
+end
 
 C_AddOnProfiler = nil
 Monitor.Start()
@@ -467,27 +489,29 @@ Monitor.Stop()
 assert(Monitor.GetReport():find("addon profiler is turned off", 1, true))
 profilerOn = true
 
--- A slot shape that raises during discovery stops the run and restores the
--- slots that scan had already wrapped, at start and at a rescan.
-local badShard = NewObject("Frame")
-badShard.GetScript = function() error("shard shape changed") end
-local errors = reportedErrors
-auras._groupAuraAssistFlagShards[2] = badShard
-local started, why = Monitor.Start()
-assert(started == false and why == "failed" and not Monitor.IsRunning() and reportedErrors == errors + 1)
-assert(driver.scripts.OnUpdate == nil and next(driver.events) == nil)
-AssertOriginal("after a failed start")
-assert(Monitor.GetReport():find("slot discovery raised an error", 1, true))
-auras._groupAuraAssistFlagShards[2] = nil
-assert(Monitor.Start() == true)
-auras._groupAuraAssistFlagShards[2] = badShard
-for _ = 1, 600 do
-    if not Monitor.IsRunning() then break end
-    Tick(10)
+-- A slot shape that raises during discovery is not caught, at start (child scan-raise-start) or at a rescan (child
+-- scan-raise-rescan): the run goes on, and Stop restores every slot that scan had already wrapped.
+if case == "scan-raise-start" or case == "scan-raise-rescan" then
+    local badShard = NewObject("Frame")
+    badShard.GetScript = function() error("shard shape changed") end -- raise: shard
+    Kit.ExitProbe(function()
+        Tick(10)
+        local running = Monitor.IsRunning() and driver.scripts.OnUpdate ~= nil
+        auras._groupAuraAssistFlagShards[2] = nil
+        Monitor.Stop()
+        AssertOriginal("after a scan that raised")
+        io.write(("EXIT-TICK %s running=%s restored=true\n"):format(case, tostring(running)))
+    end)
+    if case == "scan-raise-rescan" then
+        assert(Monitor.Start() == true)
+        auras._groupAuraAssistFlagShards[2] = badShard
+        for _ = 1, 600 do Tick(10) end
+    else
+        auras._groupAuraAssistFlagShards[2] = badShard
+        Monitor.Start()
+    end
+    error("the scan did not raise")
 end
-assert(not Monitor.IsRunning() and reportedErrors == errors + 2, "a failed rescan left the monitor armed")
-auras._groupAuraAssistFlagShards[2] = nil
-AssertOriginal("after a failed rescan")
 
 ------------------------------------------------------------------ report window and command
 assert(Monitor.ShowReport() == true)
@@ -517,5 +541,17 @@ AssertOriginal("after the command")
 
 local violations = stopWatching()
 assert(#violations == 0, table.concat(violations, "\n"))
+
+------------------------------------------------------------------ raises, one child each
+local script = assert(arg[0], "script path required")
+local function Child(name, marker, message, expected)
+    local raise = "stutter_monitor_smoke.lua:" .. Kit.LineOf(script, "-- raise: " .. marker) .. ": " .. message
+    local output = Kit.Child(script, { root, flavor, name }, raise)
+    assert(output:find(expected, 1, true), name .. ": the next frame did not settle as expected:\n" .. output)
+end
+Child("route-raise", "route", "the route failed", "EXIT-TICK route-raise")
+Child("probe-raise", "probe", "probe source failed", "EXIT-TICK probe-raise running=true wrapped=true again=true")
+Child("scan-raise-start", "shard", "shard shape changed", "EXIT-TICK scan-raise-start running=true restored=true")
+Child("scan-raise-rescan", "shard", "shard shape changed", "EXIT-TICK scan-raise-rescan running=true restored=true")
 print = nil
 io.write("stutter monitor smoke passed (" .. flavor .. ")\n")
