@@ -40,13 +40,17 @@ local function ResolvePlacedSpellIndicatorControlVisibility(placed)
     local barSelected = placedType == "bar"
     return iconSelected, barSelected, barSelected and placed.barShowTimer == true
 end
+--- The group runtime once it has registered its icon styles; nil in early load or test contexts before that.
+local function StyleRuntime()
+    local gf = GF()
+    return gf and type(gf.GetIconStyleItems) == "function" and gf or nil
+end
 local function IconPackValues()
-    -- Style options come from the group runtime when available, with a small fallback for
-    -- early load or test contexts where the runtime has not registered styles yet.
+    -- Style options come from the group runtime when available, with a small fallback before it is.
     -- No "follow global style" entry: every indicator picks its own style, and the Midnight
     -- art of each pack is listed as its own entry instead of a separate toggle.
-    local gf = GF()
-    if gf and type(gf.GetIconStyleItems) == "function" then return gf.GetIconStyleItems(false, true) end
+    local gf = StyleRuntime()
+    if gf then return gf.GetIconStyleItems(false, true) end
     local values = {}
     local src = type(IconStyleValues) == "function" and IconStyleValues() or {}
     for i = 1, #src do
@@ -333,8 +337,8 @@ function M.GroupPage.StatusIconStyleAvailable(spec, scope)
     if not (spec.iconStyle and StatusIcons.IsRoleSpec(spec)) then return false end
     -- The full list starts with the built-in styles and a pack never drops one, so two supported built-ins answer without
     -- the installed-addon scan the pack list needs.
-    local gf = GF()
-    if gf and type(gf.GetIconStyleItems) == "function" and #SupportedStyles(gf.ICON_STYLE_ITEMS, StatusIcons.PreviewEntries(spec), 2) == 2 then
+    local gf = StyleRuntime()
+    if gf and #SupportedStyles(gf.ICON_STYLE_ITEMS, StatusIcons.PreviewEntries(spec), 2) == 2 then
         return true
     end
     local previousStatus, previousScope = M.editorGroupStatus, M.editorGroupScope
