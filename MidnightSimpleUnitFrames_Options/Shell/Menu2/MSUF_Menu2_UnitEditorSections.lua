@@ -21,15 +21,16 @@ local ranks = { Anchor = 1, Visibility = 2, Opacity = 3, Health = 1, Power = 1, 
 Sections.Order = { "Frame", "Bars", "Auras", "Text", "Portrait", "Power", "Class resources", "Castbar", "Status icons", "Texture layer" }
 local function Destination(source, s)
     local id = s.control
-    -- The first four rules name a ".unit." segment: a shared page's row (most of them) skips all four.
-    if id:find(".unit.", 1, true) then
+    -- The first four rules name ".unit." and a segment that starts with r, i or p, the next two ".basics.f": most rows skip them.
+    if id:find("%.unit%.[rip]") then
         if id:find(".unit.range_fade.",1,true) then return "Visibility" end
         if id:find(".unit.inline_text.",1,true) then return "Text settings" end
         if id:find(".unit.pet_frames.hots",1,true) then return "Buffs" end
         if id:match("%.unit%.portrait%.portraitcastspellicon$") then return "Portrait" end
     end
-    if id:match("%.basics%.force_blizzard_frame$") then return "Visibility" end
-    if id == "menu2.opt.bars.global.scope.override.enabled" or id:match("%.basics%.fill_direction$") then return "Health" end
+    local basics = id:find(".basics.f", 1, true)
+    if basics and id:match("%.basics%.force_blizzard_frame$") then return "Visibility" end
+    if id == "menu2.opt.bars.global.scope.override.enabled" or basics and id:match("%.basics%.fill_direction$") then return "Health" end
     if id:find(".preview.selection.dispel_symbol_offset_", 1, true) then return "Dispel Symbol" end
     if source == "Player power bar" then return "Power" end
     if s.status and not id:find(".status.preview.", 1, true) then return "status:" .. s.status end
@@ -526,6 +527,51 @@ local regroup = {
     ["Power Text"] = { powerFullValueShort = "Format", powerTextLeftHidePercentSymbol = "Format", powerTextCenterHidePercentSymbol = "Format",
         powerTextRightHidePercentSymbol = "Format" },
 }
+-- What its part decides about a row: layer, hidden twin, Basics rank, heading and section.
+local function Place(part, s)
+    if part.textureSlot and s.control:match("%.texture_layer%.level$") then s.layer = true end
+    if Sections.PadStub(s.control) then s.editorTwin = true end
+    s.basicRank, s.detailGroup = BasicRank(part, s), DetailGroup(part, s)
+    local names = regroup[part.key]
+    if names and not (s.layer or s.color) then
+        s.detailGroup = names[s.section] or names[s.savedKey:match("([^.]+)$")] or s.detailGroup
+    end
+    s.basics = s.basicRank ~= nil
+    if s.section == "transparency" then s.opacityControl = true end
+end
+-- A detached power row hides behind the native row of its saved key. Place marks pad stubs as twins, so this follows it.
+local function PowerTwins(part)
+    if part.key ~= "Power" then return end
+    local native = {}
+    for _, row in ipairs(part.settings) do
+        if row.control:find(".unit.power.", 1, true) then native[row.savedKey] = row end
+    end
+    for _, row in ipairs(part.settings) do
+        if row.control:find("classpower.advanced.detached.power.",1,true) and native[row.savedKey] then row.editorTwin = native[row.savedKey] end
+    end
+end
+-- A part's rows get their place when something first reads part.settings (the inspector, a reset, a reveal that lands there),
+-- once. Until then the list is part.pending, which a search and a reveal read instead: a scope opens with one part placed.
+local function PlaceOnRead(part, key)
+    if key ~= "settings" then return end
+    local settings = part.pending
+    setmetatable(part, nil)
+    part.settings, part.pending = settings, nil
+    for _, s in ipairs(part.unplaced) do Place(part, s) end
+    part.unplaced = nil
+    PowerTwins(part)
+    return settings
+end
+local placeOnRead = { __index = PlaceOnRead }
+-- The unit editor calls this after its last change to a scope's lists (Decorate, the aura list cards).
+function Sections.PlaceLater(parts)
+    for _, part in ipairs(parts) do
+        if part.unplaced then
+            part.pending, part.settings = part.settings, nil
+            setmetatable(part, placeOnRead)
+        end
+    end
+end
 function Sections.Arrange(parts, scope)
     local result, byKey, statusLabels = {}, {}, {}
     for _, spec in ipairs(M.UnitPage.StatusValues(scope)) do statusLabels[spec.value] = spec.text end
@@ -534,8 +580,8 @@ function Sections.Arrange(parts, scope)
         if status and not statusLabels[status] then key, status = "Status icons", nil end
         local part = byKey[key]
         if part then return part end
-        part = { key = key, label = labels[key] or key, settings = {}, unitSection = true, alwaysOn = key == "Health", keepHeadings = key == "Opacity",
-            category = groups[key], rank = ranks[key] }
+        part = { key = key, label = labels[key] or key, settings = {}, unplaced = {}, unitSection = true, alwaysOn = key == "Health",
+            keepHeadings = key == "Opacity", category = groups[key], rank = ranks[key] }
         if status then
             part.status, part.label, part.category = status, statusLabels[status], "Status icons"
         end
@@ -543,6 +589,7 @@ function Sections.Arrange(parts, scope)
         byKey[key], result[#result + 1] = part, part
         return part
     end
+    local masters = M.UnitEditorOverrides.MASTER_CONTROLS
     for _, source in ipairs(parts) do
         local switchSet
         if source.switches then
@@ -561,29 +608,9 @@ function Sections.Arrange(parts, scope)
                     part.switches[#part.switches + 1] = s
                 end
             end
-            if part.textureSlot and s.control:match("%.texture_layer%.level$") then s.layer = true end
-            if Sections.PadStub(s.control) then s.editorTwin = true end
-            s.basicRank, s.detailGroup = BasicRank(part, s), DetailGroup(part, s)
-            s.basics = s.basicRank ~= nil
-            if s.section == "transparency" then s.opacityControl = true end
+            -- A flag's switch is placed now: Overrides.Switch, which runs before any part is read, overwrites what Place decides.
+            if masters[s.control] then Place(part, s) else part.unplaced[#part.unplaced + 1] = s end
             part.settings[#part.settings+1] = s
-        end
-    end
-    for key, names in pairs(regroup) do
-        for _, s in ipairs(byKey[key] and byKey[key].settings or {}) do
-            if not (s.layer or s.color) then
-                s.detailGroup = names[s.section] or names[s.savedKey:match("([^.]+)$")] or s.detailGroup
-            end
-        end
-    end
-    local power = byKey.Power
-    if power then
-        local native = {}
-        for _, row in ipairs(power.settings) do
-            if row.control:find(".unit.power.", 1, true) then native[row.savedKey] = row end
-        end
-        for _, row in ipairs(power.settings) do
-            if row.control:find("classpower.advanced.detached.power.",1,true) and native[row.savedKey] then row.editorTwin = native[row.savedKey] end
         end
     end
     local opacity = byKey.Opacity

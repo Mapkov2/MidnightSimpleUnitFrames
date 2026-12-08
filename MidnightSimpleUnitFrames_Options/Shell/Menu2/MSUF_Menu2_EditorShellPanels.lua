@@ -275,10 +275,12 @@ local function Search(ui)
                 AddHit(hits, part, nil, partScore)
             end
             if query ~= "" and CanInspect(state) then
-                for _, setting in ipairs(part.settings or {}) do
+                -- A unit part that was never read keeps its rows in part.pending: a search places no part (UnitEditorSections).
+                local presence = part.presence
+                for _, setting in ipairs(part.pending or part.settings or {}) do
                     local available = not adapter.IsAvailable or adapter.IsAvailable(setting, ui.scope)
                     if available and (not ui.onOnly or CanInspect(state, setting)) then
-                        local switch = setting ~= part.presence and state.switchState[setting] ~= nil and setting
+                        local switch = setting ~= presence and state.switchState[setting] ~= nil and setting
                         local score = Match(ui, switch and setting.switchLabel or setting.label or setting.key,
                             query, clauses, fuzzy, not (switch and setting.switchLabel) and setting.localizedLabel)
                         if not score and not partScore and #clauses > 1 then

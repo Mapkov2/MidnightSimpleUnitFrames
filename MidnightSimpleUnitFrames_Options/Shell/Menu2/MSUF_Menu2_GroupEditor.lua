@@ -36,7 +36,16 @@ local subparts = {
     { "hpText", "Health text", "showHPText" }, { "powerText", "Power text", "showPower" },
     { "buffCoverage", "Buff coverage", "buffCoverageEnabled" },
 }
-for _, sub in ipairs(subparts) do masters[sub[2]] = sub[3] end
+-- A row belongs to a sub-part when its field is the sub-part's switch or starts with its name: either way the two share their
+-- first letter, so Parts tries only the sub-parts of the field's letter, in the order above.
+local subsByLetter, noSubs = {}, {}
+for _, sub in ipairs(subparts) do
+    masters[sub[2]] = sub[3]
+    for letter in pairs({ [sub[1]:sub(1, 1)] = true, [sub[3]:sub(1, 1)] = true }) do
+        subsByLetter[letter] = subsByLetter[letter] or {}
+        table.insert(subsByLetter[letter], sub)
+    end
+end
 local absorbParts = { positive = "Absorb (positive)", negative = "Absorb (negative)", heal = "Heal Prediction" }
 local markerControls = {
     { "enabled", "selected.enabled", "toggle", "Enabled" }, { "size", "selected.size", "slider", "Size" },
@@ -121,7 +130,7 @@ local function Parts(scope)
                 local status = source.id == "Status icons" and statusFields[row.key]
                 local key = status and status.text or lanes[lane] or source.id
                 local field = row.key:sub(#prefix + 1)
-                for _, sub in ipairs(subparts) do
+                for _, sub in ipairs(subsByLetter[field:sub(1, 1)] or noSubs) do
                     if field == sub[3] or field:sub(1, #sub[1]) == sub[1] then key = sub[2] break end
                 end
                 local absorb = row.prepareKind == "barsAbsorbTab" and absorbParts[row.prepareValue]

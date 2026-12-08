@@ -120,28 +120,26 @@ local function StatusSetting(scope, row)
 end
 local function Parts(scope)
     if cachedParts[scope] then return cachedParts[scope] end
-    local parts, seenMarkers = {}, {}
+    local parts, seenMarkers, SwitchLabel = {}, {}, M.UnitEditorRows.SwitchLabel
     for _, source in ipairs(M.EditorCatalog.Scope("Unit frames", scope)) do
         local part = { key = source.id, label = source.id, settings = {} }
         if source.id ~= "GCD bar" or M.CastbarGCDBarSupported() then parts[#parts + 1] = part end
         for _, group in ipairs(source.groups) do
             for _, row in ipairs(group.rows) do
                 if not (row.section == "status_icons" and AddMarkerRows(part, scope, row, seenMarkers)) then
-                    local status, label = StatusSetting(scope, row)
-                    local setting = { key = row.control, control = row.control, savedKey = row.key,
-                        aliases = row.aliases, ownerFlag = row.ownerFlag, scalarReset = row.scalarReset, factoryValue = row.factoryValue,
-                        status = status, localizedLabel = label ~= nil,
-                        page = row.page, section = row.section, prepareKind = row.prepareKind, prepareValue = row.prepareValue,
-                        group = group.id, label = label or M.UnitEditorRows.SwitchLabel(row), basics = row.basics,
-                        geometry = row.geometry, kind = row.kind, auraType = row.auraType,
-                        color = row.kind == "color", layer = group.id == "layer" or row.geometry == "layer", }
-                    setting.plainLabel = not label and setting.label ~= row.label or nil
-                    if row.prepareKind then setting.key = row.control .. "\031" .. row.prepareKind .. "\031" .. row.prepareValue end
-                    if row.page == "auras3_styling" and not row.prepareKind then
-                        local appearance = row.key:match("^auras3%.shared%.appearanceIconShapes%.([%w]+)$")
+                    -- The catalog decodes fresh rows on every call, so a row becomes its setting in place: a thousand tables less
+                    -- per scope. It keeps every catalog field but scope (the catalog's native scope, no field of a setting).
+                    local setting, control, prepare, label = row, row.control, row.prepareKind, SwitchLabel(row)
+                    setting.plainLabel = label ~= row.label or nil
+                    setting.label, setting.localizedLabel, setting.savedKey, setting.scope = label, false, row.key, nil
+                    setting.key = prepare and control .. "\031" .. prepare .. "\031" .. row.prepareValue or control
+                    setting.status, setting.group, setting.color = StatusSetting(scope, row), group.id, row.kind == "color"
+                    setting.layer = group.id == "layer" or row.geometry == "layer"
+                    if row.page == "auras3_styling" and not prepare then
+                        local appearance = setting.savedKey:match("^auras3%.shared%.appearanceIconShapes%.([%w]+)$")
                         if appearance then setting.prepareKind, setting.prepareValue = "auraStyleContainer", appearance end
                     end
-                    local suffix = row.control:match("^menu2%.uf_[a-z]+%.(.+)$") or row.control
+                    local suffix = control:match("^menu2%.uf_[a-z]+%.(.+)$") or control
                     if suffix == "unit.castbar.use_msuf" then setting.castbarRestore = true end
                     -- Focus Target's own page held this button (the catalog files it under Focus, whose key it writes).
                     if suffix == "unit.basics.enable_now" and row.page == "uf_focustarget" then
@@ -156,7 +154,7 @@ local function Parts(scope)
                     end
                     part.settings[#part.settings + 1] = setting
                     M.UnitEditorRows.AddTextSlots(part, setting)
-                    local test = M.EditorSpecs.BorderTestSetting(row.control, scope)
+                    local test = M.EditorSpecs.BorderTestSetting(control, scope)
                     if test then part.settings[#part.settings + 1] = test end
                 end
             end
@@ -172,6 +170,7 @@ local function Parts(scope)
     else parts = M.UnitEditorSections.Arrange(parts, scope) end
     if M.UnitEditorOverrides then M.UnitEditorOverrides.Decorate(parts, scope) end
     M.AuraLists.AddPart(parts, scope)
+    M.UnitEditorSections.PlaceLater(parts)
     cachedParts[scope] = parts
     return parts
 end

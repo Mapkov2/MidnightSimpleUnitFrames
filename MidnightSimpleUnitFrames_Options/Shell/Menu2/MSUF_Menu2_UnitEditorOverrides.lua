@@ -18,6 +18,8 @@ local families = {
             .. "Off: they follow All frames, and the settings that come from there are greyed.\nOne switch for all bar parts.", TIP } },
 }
 local byFlag = { fontOverride = families[1], hlOverride = families[2] }
+-- The rows of the two switches: the unit editor places them before Decorate names them (Switch overwrites Sections' place).
+Overrides.MASTER_CONTROLS = { [families[1].control] = true, [families[2].control] = true }
 Overrides.SOURCE = "Greyed settings are set in All frames ›"
 -- The line under a switch: off, where the greyed settings are set (a link); on, that the scope keeps its own style. Boss, arena
 -- and the group scopes are several frames.

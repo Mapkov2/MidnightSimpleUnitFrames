@@ -123,10 +123,11 @@ local function ScopeName(token)
     if groups[token] or M.editorSources["uf_" .. token] then return token end
 end
 -- A unit tab lists a row of this page under this saved key (the Target of Target inline text is copied onto the Target tab).
+-- A unit part that was never read keeps its rows in part.pending: reading part.settings would place them (UnitEditorSections).
 local function ListsKey(unit, page, key)
     local mod = M.EditorShell.Module("unitframes")
     for _, part in ipairs(mod and mod.adapter.Parts(unit) or {}) do
-        for _, row in ipairs(part.settings) do
+        for _, row in ipairs(part.pending or part.settings) do
             if row.page == page and (row.savedKey == key or row.companionKey == key) then return true end
         end
     end
@@ -228,8 +229,9 @@ function Pilot.RevealResult(page, exact)
         parts = { groupOwner }
     end
     local found, owner, rank
+    -- Only the part the reveal lands in is placed (ui:Reveal reads its settings).
     for _, part in ipairs(parts) do
-        for _, row in ipairs(part.settings) do
+        for _, row in ipairs(part.pending or part.settings) do
             local identity = row.control == requestedId
             if not identity and requestedId then
                 for _, alias in ipairs(row.aliases or {}) do if alias == requestedId then identity = true break end end
@@ -254,7 +256,7 @@ function Pilot.RevealResult(page, exact)
     end
     if not found and not exact.controlId and exact.sectionId then
         for _, part in ipairs(parts) do
-            for _, row in ipairs(part.settings) do
+            for _, row in ipairs(part.pending or part.settings) do
                 if row.page == page and row.section == exact.sectionId then
                     local ui = groups[scope] and M.GroupEditor.Open(tab, part.key) or Pilot.Open(tab, part.key)
                     return ui and true or false
