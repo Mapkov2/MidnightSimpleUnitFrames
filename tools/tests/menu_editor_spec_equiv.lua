@@ -14,6 +14,9 @@ local mw = World.Open(root, client, {
         env.IsControlKeyDown = function() return false end
         env.IsShiftKeyDown = function() return false end
         env.GetCursorPosition = function() return 360, 240 end
+        -- The Classic clients have the pet experience API; without it the pet XP runtime (Game/Classic/UnitFrames/MSUF_UF_PetXP.lua) returns
+        -- before it exports the refresh that the Pet XP status row requires, and the pet's Visibility part reset records no undo step.
+        if world.client.isClassic then env.GetPetExperience = function() return 0, 100 end end
         -- Native FlipBook geometry is absent from the shared widget emulator; the spell states draw an icon glow in the group preview.
         world.widgets.Methods.SetFlipBookFrameWidth = function(self, width) self.flipBookFrameWidth = width end
         world.widgets.Methods.SetFlipBookFrameHeight = function(self, height) self.flipBookFrameHeight = height end
@@ -38,9 +41,10 @@ local REQUIRED_SHAPES = { "toggle", "slider", "segment", "dropdown", "textinput"
 local SCOPES = {}
 for scope in (scopeArg or "target"):gmatch("[^,]+") do SCOPES[#SCOPES + 1] = scope end
 local SCOPE = SCOPES[1]
--- All frames lists the GCD bar part only where the client has the C-side GCD duration; the test world lacks it. Stubbed after boot
--- (in beforeCore it breaks MSUF_PortraitMedia.lua), on Mainline, whose client has it.
-if client == "Mainline" and SCOPE == "all frames" then rawset(env.C_Spell, "GetSpellCooldownDuration", function() end) end
+-- All frames and Player list the GCD bar part only where the client has the C-side GCD duration; the test world lacks it. Stubbed after boot
+-- (in beforeCore it breaks MSUF_PortraitMedia.lua), on Mainline, whose client has it, for every scope of the run: the page latches its
+-- answer for the process.
+if client == "Mainline" then rawset(env.C_Spell, "GetSpellCooldownDuration", function() end) end
 -- The filter is one Lua pattern, or several joined by "|" (a setting matches when any of them does).
 local function Matches(control)
     for pattern in filter:gmatch("[^|]+") do
@@ -58,13 +62,32 @@ end
 -- A group scope (party, raid, mythicraid, the pets and friendlyBoss tabs, priority) opens the group editor, every other scope the
 -- unit editor. All frames edits the shared records; a group scope edits "gf_<group>".
 local GROUPS = { party = true, raid = true, mythicraid = true, priority = true, pets = true, friendlyBoss = true }
--- The group editor counts its part resets against the factory profile as it opens, and the test world has no profile codec: the profile
--- it starts with stands in as the factory profile (the first read keeps it).
-if GROUPS[SCOPE] then mw.core.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(env.MSUF_DB) end end
-local ui = assert(GROUPS[SCOPE] and M.GroupEditor.Open(SCOPE) or not GROUPS[SCOPE] and M.EditorPilot.Open(SCOPE))
-mw:RunTimers()
--- A client without a group scope (Forever has no Mythic Raid tab) opens the editor on its first one: nothing to compare.
-assert(not GROUPS[SCOPE] or ui.scope == SCOPE, "this client offers no " .. SCOPE .. " scope")
+-- A unit whose frame ships off (the world's default profile decides) greys every row until its frame is on.
+local SHIPS_OFF = {}
+for _, scope in ipairs(SCOPES) do SHIPS_OFF[scope] = not GROUPS[scope] and not Specs.FrameOn(scope) end
+local ui, editorIsGroup
+-- A group scope is held by the group editor, every other scope by the unit editor: a scope of the other kind needs the other editor.
+local function OpenEditor(scope)
+    local group = GROUPS[scope] == true
+    -- The group editor counts its part resets against the factory profile as it opens, and the test world has no profile codec: the profile
+    -- it starts with stands in as the factory profile (the first read keeps it).
+    if group then mw.core.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(env.MSUF_DB) end end
+    if ui and group == editorIsGroup then
+        ui:SetScope(scope)
+        mw:RunTimers()
+    else
+        ui = assert(group and M.GroupEditor.Open(scope) or not group and M.EditorPilot.Open(scope))
+        editorIsGroup = group
+        mw:RunTimers()
+        ui.body:SetSize(1250, 540)
+        ui.inspectorPanel:SetSize(380, 470)
+        ui.listScroll:SetSize(220, 470)
+        ui:Layout()
+    end
+    -- A client without a group scope (Forever has no Mythic Raid tab) opens the editor on its first one: nothing to compare.
+    assert(not group or ui.scope == scope, "this client offers no " .. scope .. " scope")
+end
+OpenEditor(SCOPE)
 -- The saved record a scope's states change (a companion tab edits the group of the owner part it has selected).
 local function Owner(scope)
     if scope == "pets" or scope == "friendlyBoss" then return M.GroupEditor.CurrentScope() end
@@ -88,13 +111,9 @@ local GROUP_STATES = { default = true, ["frame off"] = true, ["frame on"] = true
     ["font override on"] = true, ["font slug"] = true, ["font shadow off"] = true, ["name format cut"] = true,
     ["colors group custom, dead background"] = true }
 local function Fits(state, scope)
-    if state.name == "frame on" then return GROUPS[scope] end
+    if state.name == "frame on" then return GROUPS[scope] or SHIPS_OFF[scope] end
     return not GROUPS[scope] or GROUP_STATES[state.name]
 end
-ui.body:SetSize(1250, 540)
-ui.inspectorPanel:SetSize(380, 470)
-ui.listScroll:SetSize(220, 470)
-ui:Layout()
 
 local function Canon(value, seen)
     local kind = type(value)
@@ -454,8 +473,7 @@ local STATES = {
     end },
     { name = "status runtime warm", match = "status%.selected%.enabled", set = function(_, _, unit)
         local UP = M.UnitPage
-        -- A Classic world that does not load a status runtime (the pet XP bar) has nothing to warm for that status.
-        for _, entry in ipairs(UP.StatusValues(unit)) do pcall(UP.RefreshStatusRuntime, unit, UP.FindStatusSpec(unit, entry.value)) end
+        for _, entry in ipairs(UP.StatusValues(unit)) do UP.RefreshStatusRuntime(unit, UP.FindStatusSpec(unit, entry.value)) end
         mw:RunTimers()
     end },
     { name = "font override on", match = "opt%.fonts%.", set = function(conf, db)
@@ -999,7 +1017,20 @@ local function CheckUnitSize(setting)
     assert(widget._msuf2EditorTool, "the unit size row is not a tool row: " .. setting.control)
     ClearSizeHandle()
     pageBuilds = 0
+    local unit = SpecScope(setting)
+    if Specs.FrameOn(unit) then return CheckPreviewField(setting, Write(widget, setting)) end
+    -- A turned-off frame greys the tool and its click selects no field; the field is then held with the frame on, as a unit that ships on has it.
+    assert(not widget:IsEnabled(), "a turned-off frame left the size tool enabled: " .. setting.control)
+    assert(Write(widget, setting):find("^{}|{}|{}|") and not SizeHandle(), "the greyed size tool selected a field: " .. setting.control)
+    local conf = Conf(ui.scope)
+    local wasOn = conf.enabled
+    conf.enabled = true
+    assert(Specs.FrameOn(unit), "the frame did not turn on for the size tool: " .. setting.control)
+    widget = Build(setting)
+    ClearSizeHandle()
+    pageBuilds = 0
     CheckPreviewField(setting, Write(widget, setting))
+    conf.enabled = wasOn
 end
 -- A group editor button: the row spec's button (EditorSpecRows.ButtonRow) reports the gate it keeps (applied) and greys with the frame's
 -- reason, so it is enabled exactly while its frame is on, says so in applied, and gives the frame's reason when it is not.
@@ -1110,6 +1141,16 @@ local function CheckFadeLabelScope(setting)
     Restore(DB, before)
 end
 
+-- A row of a unit that ships off is greyed in every state until the frame is on, so each state that sets a row's gate turns it on too.
+for _, state in ipairs(STATES) do
+    local set = state.set
+    if set and state.name ~= "frame off" then
+        state.set = function(conf, db, unit)
+            set(conf, db, unit)
+            if SHIPS_OFF[unit] then conf.enabled = true end
+        end
+    end
+end
 -- Whether a cell is checked as a plain row: not a spell painter or selector (CheckPainter and CheckSelectors hold them), not a link that
 -- opens another screen (it writes nothing and moves the editor; menu_7_parity_restored_smoke clicks each) and, for a row
 -- shown in some shapes of the spell only, a spell state that shows it. The default and frame states leave the spell to the world's
@@ -1595,6 +1636,7 @@ local partPalettes, painters = 0, 0
 -- in this world, so a click on a shortcut (here and in RunScope) only has to reach it.
 M.Widgets.OpenContextColors = function() end
 local function CheckPainter(scope)
+    local first = painters
     for _, part in ipairs(ui.parts) do
         for _, setting in ipairs(Wanted(part.settings)) do
             local resolve = (setting.color or SPELL.painter[setting.control]) and Specs.Row(setting, SpecScope(setting))
@@ -1622,7 +1664,7 @@ local function CheckPainter(scope)
             end
         end
     end
-    if painters > 0 then print(("painter checks %s %s: %d"):format(client, scope, painters)) end
+    if painters > first then print(("painter checks %s %s: %d"):format(client, scope, painters - first)) end
 end
 -- The Class resource part's colors palette lists a slot swatch for each of the resource's slots and none past them, and the two colors
 -- (Full and Background) the resource has besides.
@@ -1683,49 +1725,68 @@ local function CheckPartPalette(scope)
         end
     end
 end
+-- The numbers a scope's checks add up to, in the order of the PASS line.
+local function Totals()
+    return { rows, presences, checks, stepCases.renamed, stepCases.added, stepCases.status, resets, resetsLive, resetsCleared, palettes,
+        partPalettes, taken.greyed, taken.owed, taken.ephemeral, taken.previewField, taken.groupButton, taken.groupNeeds, taken.hidden,
+        taken.segment, taken.spellPainter, taken.selector, taken.noNativeFrame, taken.previewSwitch, taken.hiddenShape, fadeLabels }
+end
+local function Counts(values)
+    return ("%d row specs, %d presence specs, %d state checks (undo step cases: %d renamed, " ..
+        "%d added, %d status), %d part resets (%d settings put back, %d of them cleared to an absent key), %d palettes, %d part palettes, taken: " ..
+        "%d greyed rows without a write, %d owed saved keys, %d menu state rows, %d preview fields, %d group buttons, %d group needs lines, " ..
+        "%d hidden spell states, %d workspace selectors, %d spell painters, %d spell selectors, %d Pet Target native-frame switches, " ..
+        "%d preview switches, %d hidden class power rows; %d fade labels read in their group"):format(unpack(values))
+end
+local filterNote = filter and " (filter " .. filter .. ")" or ""
+-- Not every scope has every shape (the Visibility segment is Target's); Target must show them all.
+-- Aura bars (the color rows) exist on the Retail clients only.
+local RETAIL = client == "Mainline" or client == "Forever"
+-- All frames and a group serve the rows their specs reach (the shared Bars/Fonts/Colors specs, the group rows a builder ports).
+-- The floors sit just under what each cell exercises today (row specs, presence specs), so a scope that stops reaching its specs fails.
+local FLOORS = { ["all frames"] = { 70, 1 }, party = { 75, 3 }, raid = { 75, 3 }, mythicraid = { 75, 3 },
+    pets = { 1, 0 }, friendlyBoss = { 1, 0 }, priority = { 1, 0 } }
+local allShapes = {}
 for index, scope in ipairs(SCOPES) do
-    if index > 1 then ui:SetScope(scope) mw:RunTimers() end
+    -- What the scope before left open (its editor kind, the scope the loop and the checks read) is set for this one; its counts start at zero.
+    SCOPE = scope
+    if index > 1 then OpenEditor(scope) end
+    shapes = {}
+    local startTotals, startPalettes, startTargets = Totals(), palettes, paletteTargets
     RunScope(scope)
     CheckHidden(scope)
     CheckSelectors(scope)
     CheckPartReset(scope)
     CheckPalette(scope)
     CheckPartPalette(scope)
+    for _, shape in ipairs(scope == "target" and not filter and REQUIRED_SHAPES or {}) do
+      if RETAIL or shape ~= "color" then
+        assert(shapes[shape] and shapes[shape].writes > 0, "no spec row of shape " .. shape .. " wrote a value")
+      end
+    end
+    local took = Totals()
+    for i = 1, #took do took[i] = took[i] - startTotals[i] end
+    if not filter then
+        local floors = FLOORS[scope]
+        assert(took[1] >= (floors or { 25 })[1] and took[2] >= (floors or { 0, 1 })[2], "no spec rows were exercised: " .. scope)
+        assert(floors or palettes - startPalettes >= 6 and paletteTargets - startTargets >= 12, "no palette targets were compared: " .. scope)
+    end
+    if #SCOPES > 1 then print(("scope %s editor spec checks %s%s: %s"):format(scope, client, filterNote, Counts(took))) end
+    for shape, seen in pairs(shapes) do
+        local merged = allShapes[shape] or { rows = {}, writes = 0 }
+        allShapes[shape] = merged
+        for control in pairs(seen.rows) do merged.rows[control] = true end
+        merged.writes = merged.writes + seen.writes
+    end
 end
 for key in pairs(owedRows) do assert(owedWrote[key], "no row owing the saved key " .. key .. " wrote it under any state") end
 local names = {}
-for shape, seen in pairs(shapes) do
+for shape, seen in pairs(allShapes) do
     local count = 0
     for _ in pairs(seen.rows) do count = count + 1 end
     names[#names + 1] = ("%s=%d rows/%d writes"):format(shape, count, seen.writes)
 end
 table.sort(names)
 print("shapes: " .. table.concat(names, ", "))
--- Not every scope has every shape (the Visibility segment is Target's); Target must show them all.
--- Aura bars (the color rows) exist on the Retail clients only.
-local RETAIL = client == "Mainline" or client == "Forever"
-for _, shape in ipairs(SCOPES[1] == "target" and not filter and REQUIRED_SHAPES or {}) do
-  if RETAIL or shape ~= "color" then
-    assert(shapes[shape] and shapes[shape].writes > 0, "no spec row of shape " .. shape .. " wrote a value")
-  end
-end
-if filter then
-    assert(rows + presences > 0, "the filter matched no spec row: " .. filter)
-else
-    -- All frames and a group serve the rows their specs reach (the shared Bars/Fonts/Colors specs, the group rows a builder ports).
-    -- The floors sit just under what each cell exercises today (row specs, presence specs), so a scope that stops reaching its specs fails.
-    local FLOORS = { ["all frames"] = { 70, 1 }, party = { 75, 3 }, raid = { 75, 3 }, mythicraid = { 75, 3 },
-        pets = { 1, 0 }, friendlyBoss = { 1, 0 }, priority = { 1, 0 } }
-    local floors = FLOORS[SCOPES[1]]
-    assert(rows >= (floors or { 25 })[1] and presences >= (floors or { 0, 1 })[2], "no spec rows were exercised")
-    assert(floors or palettes >= 6 and paletteTargets >= 12, "no palette targets were compared")
-end
-print(("PASS editor spec checks %s%s: %d row specs, %d presence specs, %d state checks (undo step cases: %d renamed, " ..
-    "%d added, %d status), %d part resets (%d settings put back, %d of them cleared to an absent key), %d palettes, %d part palettes, taken: " ..
-    "%d greyed rows without a write, %d owed saved keys, %d menu state rows, %d preview fields, %d group buttons, %d group needs lines, " ..
-    "%d hidden spell states, %d workspace selectors, %d spell painters, %d spell selectors, %d Pet Target native-frame switches, " ..
-    "%d preview switches, %d hidden class power rows; %d fade labels read in their group")
-    :format(client, filter and " (filter " .. filter .. ")" or "", rows, presences, checks, stepCases.renamed, stepCases.added,
-        stepCases.status, resets, resetsLive, resetsCleared, palettes, partPalettes, taken.greyed, taken.owed, taken.ephemeral, taken.previewField,
-        taken.groupButton, taken.groupNeeds, taken.hidden, taken.segment, taken.spellPainter, taken.selector, taken.noNativeFrame,
-        taken.previewSwitch, taken.hiddenShape, fadeLabels))
+if filter then assert(rows + presences > 0, "the filter matched no spec row: " .. filter) end
+print(("PASS editor spec checks %s%s: %s"):format(client, filterNote, Counts(Totals())))
