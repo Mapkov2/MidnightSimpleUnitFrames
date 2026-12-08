@@ -50,10 +50,6 @@ function Lists.Supports(unit, part)
     return part:match("^Custom container [1-3]$") ~= nil or (unit ~= "pet" and partLanes[part] == "custom4")
 end
 
-function Lists.CurrentGroupScope()
-    if owner and lane == "spells" and groups[scope] then return scope end
-end
-
 local function Call(fn, ...) return fn(...) end
 -- What a part's list is called: the card's title, and the name the editor's search finds the card by.
 local function Title(key)
@@ -383,12 +379,7 @@ function Lists.Hide(ui)
     ui.previewColumn:Show()
 end
 
-function Lists.RefreshEmbedded(ctx)
-    if not (ctx and ctx.key == "aura_lists" and ctx.entry.editorSource) then return false end
-    if owner and owner.auraListEntry == ctx.entry then M.RequestRefresh(ctx, "editor-aura-list") end
-    return true
-end
-
+-- The part list picks the list: a part's card opens its own list, which its first card names.
 local function ShowList(ui)
     if not ui.previewColumn then return false end
     if owner and owner ~= ui then Lists.Hide(owner) end
@@ -402,32 +393,22 @@ local function ShowList(ui)
         ui.auraListTool = tool
         local title = M.Theme.Font(tool.frame, "GameFontNormal", "", M.Theme.colors.text, "section")
         title:SetPoint("LEFT", tool.back, "RIGHT", 12, 0)
+        title:SetPoint("RIGHT", tool.frame, "RIGHT", -12, 0)
         title:SetJustifyH("LEFT")
         title:SetWordWrap(false)
         tool.title = title
-        local selector = W.Dropdown(tool.frame, "Container", function() return Choices(ui.scope) end, 168)
-        selector:ClearAllPoints()
-        selector:SetPoint("RIGHT", tool.frame, "TOPRIGHT", -16, -17)
-        selector._msuf2Title:Hide()
-        selector:SetOnValueChanged(function(value) Lists.Open(ui.scope, ui.inspectedKey, value) end)
-        tool.selector = selector
         tool.scroll:HookScript("OnSizeChanged", function() FitList(ui) end)
         M.TrackRefresh(ui.ctx, function()
             if owner == ui and ui.auraListEntry and tool.frame:IsVisible() then M.RunEntryRefreshers(ui.auraListEntry) end
         end)
     end
     local scroll = tool.scroll
-    local entry = M.BuildPageEntry("aura_lists", "editor")
-    if not entry then return false end
+    local entry = M.AuraListTool.Show(scope, lane, math.max(550, PaneWidth(ui)))
     if ui.auraListEntry and ui.auraListEntry ~= entry then ui.auraListEntry.wrapper:Hide() end
     ui.auraListEntry = entry
     local part = ui.partByKey[ui.inspectedKey]
-    local browse = part.key == "Aura lists" or part.key == "Auras"
-    tool.selector:SetShown(browse)
-    if browse then tool.selector:SetValue(lane) end
     local label = ui.mod.adapter.PartLabel and ui.mod.adapter.PartLabel(part, scope) or part.label
     M.Theme.SetTranslatedText(tool.title, M.Tr(ui.mod.spec.scopeLabels[scope]) .. "  ›  " .. M.Tr(label or part.key))
-    tool.title:SetPoint("RIGHT", browse and tool.selector or tool.frame, browse and "LEFT" or "RIGHT", -12, 0)
     ui.inspector:Hide()
     ui.previewColumn:Hide()
     local frame = entry.wrapper
@@ -446,7 +427,8 @@ end
 
 function Lists.Select(ui, part)
     if not part or part.key ~= "Aura lists" then Lists.Hide(ui) return false end
-    if scope ~= ui.scope then scope, lane = ui.scope, "buff" end
+    -- The Spell Icons list is the Spell indicators part itself: Aura lists shows a blacklist then.
+    if scope ~= ui.scope or lane == "spells" then scope, lane = ui.scope, "buff" end
     return ShowList(ui)
 end
 
@@ -470,7 +452,31 @@ function Lists.Open(unit, part, tool)
         if not ui:SelectPart(key, true) then return false end
         if key == "Aura lists" then return ui.auraListEntry ~= nil end
     end
+    if lane == "spells" then return true end
     return ShowList(ui)
+end
+
+local function Flash(widget)
+    if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(widget, "info") end
+    return true
+end
+-- The Spell Icons list is the Spell indicators part: a hit on one of its controls reveals that control's row; the 7.0 card's add
+-- button is the "+" tile of the part's spell grid.
+local SPELL_ADD, SPELL_GRID = "menu2.gf_auras.group.spell.custom.add", "menu2.gf_auras.group.spell.tile.slot.1"
+local function RevealSpellRow(ui, control)
+    local add = control == SPELL_ADD
+    for _, setting in ipairs(ui.partByKey["Spell indicators"].settings) do
+        if setting.control == (add and SPELL_GRID or control) then
+            if not ui:Reveal(ui.scope, "Spell indicators", setting.key) then return false end
+            -- The grid answers the add hit with its "+" tile, the control the hit names (once the inspector painted its row).
+            local grid = add and ui.unitEditorWidgets and ui.unitEditorWidgets[setting.key]
+            for _, tile in ipairs(grid and grid._tiles or {}) do
+                if tile._isAddTile and tile:IsVisible() then return Flash(tile) end
+            end
+            return true
+        end
+    end
+    return true
 end
 
 function Lists.OpenSetting(ui, setting)
@@ -487,84 +493,22 @@ function Lists.OpenSetting(ui, setting)
     end
     if not lane then return end
     if not Lists.Open(ui.scope, toolSelector and "Aura lists" or nil, lane) then return false end
-    local suffix = setting.control:gsub("^menu2%.[^.]+%.", "")
+    if lane == "spells" then return RevealSpellRow(ui, setting.control) end
     local entry = ui.auraListEntry
-    local selector = ui.auraListTool.selector
-    if toolSelector and selector:IsVisible() then
-        if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(selector, "info") end
-        return true
-    end
+    -- The part list picks the list now: a hit on the 7.0 tool's list selector lands on the list it shows.
+    if toolSelector then return Flash(entry.firstCard) end
+    local suffix = setting.control:gsub("^menu2%.[^.]+%.", "")
     for _, widget in ipairs(entry.searchWidgets) do
         local id = widget._msuf2RuntimeControlId
-        if id and id:match("^menu2%.aura_lists%.(.+)$") == suffix and widget:IsVisible() then
-            -- The spell grid answers with its "+" tile, the control the hit names.
-            for _, tile in ipairs(widget._tiles or {}) do
-                if tile._isAddTile and tile:IsVisible() then widget = tile end
-            end
-            if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(widget, "info") end
-            return true
-        end
+        if id and id:match("^menu2%.aura_lists%.(.+)$") == suffix and widget:IsVisible() then return Flash(widget) end
     end
     -- A spell's dependent rows are selectable once that spell is placed.
     return false
 end
 
-local function BuildSpellList(ctx, builder, unit)
-    -- Before SelectPage activates the wrapper, bind the native grid's initial reads.
-    -- Subsequent clicks resolve the visible list via GroupPage.CurrentScope.
-    local previousScope = M.editorGroupScope
-    M.editorGroupScope = unit
-    MSUF.RunLabeledStep("group spell list", function()
-        M.GroupPage.BuildSpellIndicatorsSection(ctx, builder, function() M.RequestRefresh(ctx, "MSUF2_AURA_LISTS") end)
-        local section = ctx.entry.sections.si
-        if section and section._msuf2CollapsibleEntry then section._msuf2CollapsibleEntry.SetOpenImmediate(true) end
-    end, function()
-        M.editorGroupScope = previousScope
-    end)
-end
-
-local function Build(ctx)
-    if ctx.hiddenBuild then return end
-    local unit, selected = scope, lane
-    ctx.auraSettingsPage = groups[unit] and "gf_auras" or "uf_" .. unit
-    if ctx.entry.editorSource and owner then
-        local width = math.max(550, PaneWidth(owner))
-        ctx.entry.auraContentWidth = width
-        ctx.wrapper:SetWidth(width)
-        ctx.width, ctx.fullWidth = width - 24, width - 24
-    end
-    local b = W.PageBuilder(ctx)
-    -- A heading spans its section: a width measured before the section font arrived cut "Buff Blacklist".
-    local Section = b.Section
-    function b:Section(...)
-        local section = Section(self, ...)
-        section.title:SetPoint("TOPRIGHT", section, "TOPRIGHT", -16, -12)
-        section.title:SetJustifyH("LEFT")
-        return section
-    end
-    if selected == "spells" then
-        BuildSpellList(ctx, b, unit)
-    elseif groups[unit] then
-        M.AurasParts.BuildCompactGroupAuraBlacklist(ctx, b, unit, selected)
-    else
-        local slot = tonumber(selected:match("^custom(%d+)$"))
-        local tool = not slot and "blacklist" or slot < 4 and "whitelist" or unit == "player" and "defensives" or "dots"
-        local setting = { page = "uf_" .. unit, prepareKind = "unitAuraWorkspace", prepareValue = selected .. "_" .. tool }
-        local read = M.UnitEditorAuraRows.Invoker(setting)
-        local first = #ctx.refreshers + 1
-        if slot then read(M.BuildAuras3CompactCustomWorkspace, ctx, b, unit, slot, tool)
-        else read(M.AurasParts.BuildCompactUnitAuraBlacklist, ctx, b, unit, selected) end
-        for i = first, #ctx.refreshers do
-            local refresh = ctx.refreshers[i]
-            ctx.refreshers[i] = function() read(refresh) end
-        end
-        ctx.wrapper:HookScript("OnHide", M.UnitEditorAuraRows.Release)
-    end
-    ctx:SetContentHeight(math.abs(b.y) + 32)
-end
-
-M.RegisterEditorSource("aura_lists", { title = "Aura lists", build = Build, version = 2,
-    variantKey = function() return scope .. "_" .. lane end })
+-- The editor owns the lists (Tools/MSUF_Menu2_Tools_AuraLists*.lua); this descriptor keeps the page key, title and cache version
+-- for navigation and search.
+M.RegisterEditorSource("aura_lists", { title = "Aura lists", version = 2 })
 
 local editSources = { ["open-settings"] = true, ["unit-popup"] = true, ["cast-popup"] = true, ["aura-popup"] = true,
     ["mover-inspect"] = true }

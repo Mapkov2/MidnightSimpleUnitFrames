@@ -4,15 +4,12 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 
 -- Menu2 Group spell/corner indicator model.
--- Owns the nested Spell Indicator and Corner Indicator config readers and the nested slider binder
--- the control schema binds. Split from the group model foundation: it loads right after it and publishes
--- through M.GroupPage, so the later group modules keep picking the same names from one table.
+-- Owns the nested Spell Indicator and Corner Indicator config readers. Split from the group model foundation: it loads
+-- right after it and publishes through M.GroupPage, so the later group modules keep picking the same names from one table.
 local VT = M.ValueTextList
-local floor = math.floor
 local GroupPage = M.GroupPage or {}
 M.GroupPage = GroupPage
 local GF, Conf, QueueGF, CurrentScope = GroupPage.GF, GroupPage.Conf, GroupPage.QueueGF, GroupPage.CurrentScope
-local ResolveGroupControlMeta = GroupPage.ResolveControlMeta
 local GF_STATUS_ICON_SPECS = GroupPage.GF_STATUS_ICON_SPECS or {}
 local CI_SLOT_VALUES = GroupPage.CI_SLOT_VALUES or {}
 local function AurasRoot(kind, activate)
@@ -331,24 +328,6 @@ local function CICustomConfig(kind, slot, create)
     if create and type(conf[key]) ~= "table" then conf[key] = { spells = "", mode = "present", filter = "HELPFUL|PLAYER", r = 0.40, g = 1.00, b = 0.40 } end
     return type(conf[key]) == "table" and conf[key] or nil
 end
-local function BindNestedSlider(ctx, widget, getTable, key, default, mode, semanticPath)
-    local metadata = ResolveGroupControlMeta(ctx, semanticPath, "nested." .. tostring(key))
-    metadata.step, metadata.roundStep = 1, true
-    M.BindNumberWidget(ctx, widget,
-        function()
-            local tbl = getTable()
-            return tonumber(tbl[key]) or default or 0
-        end,
-        function(v)
-            local tbl = getTable()
-            v = floor((tonumber(v) or default or 0) + 0.5)
-            if tbl[key] == v then return end
-            tbl[key] = v
-            QueueGF(CurrentScope(), mode or "visual")
-        end,
-        default, metadata)
-    return widget
-end
 M.Assign(GroupPage, {
     AuraGroup = AuraGroup,
     AurasRoot = AurasRoot,
@@ -373,5 +352,4 @@ M.Assign(GroupPage, {
     CIModeValues = CIModeValues,
     CurrentCISlot = CurrentCISlot,
     CICustomConfig = CICustomConfig,
-    BindNestedSlider = BindNestedSlider,
 })

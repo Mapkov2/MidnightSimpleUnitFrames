@@ -13,13 +13,15 @@ assert(partial.MSUF2.AurasParts == nil, "unavailable aura providers published a 
 local groups = {
     { "Model/MSUF_Menu2_Model_ClassPower", "Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup", "Pages/MSUF_Menu2_AdvancedClassPower_Layout" },
     { "Model/MSUF_Menu2_Model_Group", "Tools/MSUF_Menu2_Tools_Group", "Portrait", "Order" },
-    { "Pages/MSUF_Menu2_Auras_CustomWorkspace", "Lists", "Style", "Setup" },
-    { "Model/MSUF_Menu2_Model_Auras", "Tools/MSUF_Menu2_Tools_Auras", "Pages/MSUF_Menu2_Auras_Blacklist", "Pages/MSUF_Menu2_Auras_Workspace" },
+    { "Tools/MSUF_Menu2_Tools_AuraLists", "Blacklists", "Containers" },
+    { "Model/MSUF_Menu2_Model_Auras", "Tools/MSUF_Menu2_Tools_Auras", "Pages/MSUF_Menu2_Auras_Workspace", "Model/MSUF_Menu2_Model_Auras_Group",
+        "Model/MSUF_Menu2_Model_Auras_Custom" },
     { "Model/MSUF_Menu2_Model_Bars", "Textures", "Shapes" },
     { "Tools/MSUF_Menu2_Tools_Bars" },
     { "Pages/MSUF_Menu2_GlobalBars_Highlights" },
     { "Model/MSUF_Menu2_Model_GroupIndicators", "Tools/MSUF_Menu2_Tools_GroupIndicators", "Spells",
-        "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells", "Pages/MSUF_Menu2_GroupIndicators_SpellControls" },
+        "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells", "Model/MSUF_Menu2_Model_GroupIndicators_SpellControls",
+        "Pages/MSUF_Menu2_GroupIndicators_SpellControls" },
     { "MSUF_Menu2_Window", "Chrome", "Lifecycle" },
     { "Model/MSUF_Menu2_Model_Colors_Meta", "Model/MSUF_Menu2_Model_Colors", "Public/MSUF_Menu2_Colors",
         "Model/MSUF_Menu2_Model_Colors_Text", "Public/MSUF_Menu2_Colors_Text", "Model/MSUF_Menu2_Model_Colors_Frames",
@@ -73,7 +75,7 @@ local hot = {
     { "MSUF_Menu2_Window.lua", "AnimateWindowLayout", 31766041 },
     { "MSUF_Menu2_Window.lua", "InstallWindowDragInteractions", 1014960673 },
     { "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells.lua", "SpellTilePendingDragOnUpdate", 3826771942 },
-    { "Pages/MSUF_Menu2_Auras_Blacklist.lua", "EnsureAuraCombatScanner", 1504377539 },
+    { "Tools/MSUF_Menu2_Tools_AuraLists_Blacklists.lua", "EnsureAuraCombatScanner", 1504377539 },
 }
 for _, row in ipairs(hot) do
     local source = Read(base .. row[1])

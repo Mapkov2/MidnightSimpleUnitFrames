@@ -18,6 +18,7 @@
     <Script file="Tools\MSUF_Menu2_Tools_GroupIndicators.lua"/>
     <Script file="Model\MSUF_Menu2_Model_GroupIndicators_Spells.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_GroupIndicators_Spells.lua"/>
+    <Script file="Model\MSUF_Menu2_Model_GroupIndicators_SpellControls.lua"/>
     <Script file="Pages\MSUF_Menu2_GroupIndicators_SpellControls.lua"/>
     <Script file="Model\MSUF_Menu2_Model_GroupPriorityAppearance.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_GroupPriorityAppearance.lua"/>
@@ -70,13 +71,12 @@
     <Script file="Tools\MSUF_Menu2_Tools_AuraControls.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Auras.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_Auras.lua"/>
-    <Script file="Pages\MSUF_Menu2_Auras_Blacklist.lua"/>
     <Script file="Pages\MSUF_Menu2_Auras_Workspace.lua"/>
     <Script file="Pages\MSUF_Menu2_IconSkins.lua"/>
-    <Script file="Pages\MSUF_Menu2_Auras_Group.lua"/>
+    <Script file="Model\MSUF_Menu2_Model_Auras_Group.lua"/>
     <Script file="Preview\MSUF_Menu2_Auras_Preview.lua"/>
-    <Script file="Pages\MSUF_Menu2_Auras_CustomWorkspace.lua"/>
-    <Script file="Pages\MSUF_Menu2_Auras_CustomWorkspace_Lists.lua"/>
-    <Script file="Pages\MSUF_Menu2_Auras_CustomWorkspace_Style.lua"/>
-    <Script file="Pages\MSUF_Menu2_Auras_CustomWorkspace_Setup.lua"/>
+    <Script file="Model\MSUF_Menu2_Model_Auras_Custom.lua"/>
+    <Script file="Tools\MSUF_Menu2_Tools_AuraLists.lua"/>
+    <Script file="Tools\MSUF_Menu2_Tools_AuraLists_Blacklists.lua"/>
+    <Script file="Tools\MSUF_Menu2_Tools_AuraLists_Containers.lua"/>
 </Ui>

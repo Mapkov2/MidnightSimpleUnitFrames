@@ -4,7 +4,6 @@ MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_AuraSettings.lua"
-local EnsureDB = M.EnsureDB
 local GP = M.GroupPage or {}
 local VT, VTP = M.ValueTextList, M.ValueTextPairs
 local floor = math.floor
@@ -41,21 +40,6 @@ local DURATION_BAR_DISPLAY_VALUES = VTP "BAR_ONLY=Bar Only|OVERLAY=Icon + Bar"
 local DURATION_BAR_POSITION_VALUES = VTP "BOTTOM=Bottom|TOP=Top"
 
 local DURATION_BAR_DIRECTION_VALUES = VTP "REMAINING=Remaining|ELAPSED=Elapsed"
-
-local function AURA_COOLDOWN_COLOR_REFERENCES()
-    local general = EnsureDB().general
-    if general and general.aurasCooldownTextUseBuckets == true then
-        return {
-            "font.global",
-            "aura.cooldown.safe",
-            "aura.cooldown.warning",
-            "aura.cooldown.urgent",
-        }
-    end
-    return { "font.global" }
-end
-
-local AURA_DURATION_BAR_COLOR_REFERENCES = { "aura.cooldown.safe" }
 
 local AURA_SHARED_COLOR_NOTE = "Shared by all Aura scopes."
 
@@ -177,8 +161,6 @@ local function GFAnchorValues()
 end
 
 M.AuraSettings = {
-    AURA_COOLDOWN_COLOR_REFERENCES = AURA_COOLDOWN_COLOR_REFERENCES,
-    AURA_DURATION_BAR_COLOR_REFERENCES = AURA_DURATION_BAR_COLOR_REFERENCES,
     AURA_SCOPE_LABELS = AURA_SCOPE_LABELS,
     AURA_SHARED_COLOR_NOTE = AURA_SHARED_COLOR_NOTE,
     AURA_SORT_DIRECTION_VALUES = AURA_SORT_DIRECTION_VALUES,

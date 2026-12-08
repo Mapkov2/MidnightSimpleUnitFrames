@@ -447,7 +447,6 @@ end
 --- and pinned previews settle their final height after the page is selected;
 --- the shared helper reapplies the viewport for us.
 local function Rebuild(ctx)
-    if M.AuraLists and M.AuraLists.RefreshEmbedded(ctx) then return end
     -- The inspector refreshes its current container after the native write.
     if RefreshContext(ctx) ~= ctx then return end
     local key = (ctx and ctx.key) or M.activeKey or "auras3"
@@ -461,7 +460,6 @@ end
 --- frees a frame.
 local REPAINT_IN_PLACE = { inPlace = true }
 local function Repaint(ctx)
-    if M.AuraLists and M.AuraLists.RefreshEmbedded(ctx) then return end
     local key = (ctx and ctx.key) or M.activeKey or "auras3"
     if M.RepaintPageAfterDataChange and M.RepaintPageAfterDataChange(key, "auras-list", REPAINT_IN_PLACE) then return end
     RefreshFallback(ctx)

@@ -26,7 +26,7 @@ local function ApplyContextContentHeight(entry, wrapper, height)
     height = math.max(CONTENT_H, tonumber(height) or CONTENT_H)
     entry.height = height
     SetFrameHeightIfChanged(wrapper, height)
-    if not entry.hiddenBuild and not entry.editorSource and M.scrollChild then
+    if not entry.hiddenBuild and M.scrollChild then
         SetFrameHeightIfChanged(M.scrollChild, height)
         if M.scrollFrame then
             M.scrollFrame._msuf2MaxScroll = nil

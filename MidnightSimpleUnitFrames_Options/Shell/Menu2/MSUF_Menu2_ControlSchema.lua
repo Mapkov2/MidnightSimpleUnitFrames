@@ -1218,6 +1218,3 @@ function Schema.GroupOptions()
         else Schema.GroupBinding(ctx, widget, row, kind) end
     end }
 end
-function Schema.GroupNestedBinding(ctx, widget, row)
-    M.GroupPage.BindNestedSlider(ctx, widget, row.source, row[2], row[3], row.domain or "visual", row.path)
-end

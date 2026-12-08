@@ -1,5 +1,4 @@
--- Group Status & Indicators tools: the widget helpers the spell tile grid and the spell controls take from the
--- indicator parts.
+-- Group Status & Indicators tools: the widget helpers the spell tile grid takes from the indicator parts.
 local _, MSUF = ...
 local FILE = "Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupIndicators.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
@@ -13,22 +12,9 @@ M.RequireGlobals(FILE, {
 local W = M.Widgets
 local T = M.Theme
 local GP = M.GroupPage or {}
-local SetOptionEnabled, SetOptionsEnabled = GP.SetOptionEnabled, GP.SetOptionsEnabled
-local SetSectionBadgesAndStatus, TrackSectionRefresh, OnOffBadge = GP.SetSectionBadgesAndStatus, GP.TrackSectionRefresh, GP.OnOffBadge
-local OptionText, RegisterControl = GP.OptionText, GP.RegisterControl
-local function SetManyEnabled(enabled, ...)
-    for i = 1, select("#", ...) do SetOptionEnabled(select(i, ...), enabled) end
-end
 
 -- Explicit load-time exports for the following responsibility modules.
-Parts.OnOffBadge = OnOffBadge
-Parts.OptionText = OptionText
 Parts.PixelLayoutRegion = PixelLayoutRegion
-Parts.RegisterControl = RegisterControl
-Parts.SetManyEnabled = SetManyEnabled
-Parts.SetOptionEnabled = SetOptionEnabled
-Parts.SetOptionsEnabled = SetOptionsEnabled
-Parts.SetSectionBadgesAndStatus = SetSectionBadgesAndStatus
+Parts.RegisterControl = GP.RegisterControl
 Parts.T = T
-Parts.TrackSectionRefresh = TrackSectionRefresh
 Parts.W = W

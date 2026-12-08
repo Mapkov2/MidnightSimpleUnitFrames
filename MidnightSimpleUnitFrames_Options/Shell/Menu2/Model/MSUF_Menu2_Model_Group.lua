@@ -187,9 +187,8 @@ local function Num(kind, key, default)
     return tonumber(Val(kind, key, default)) or default or 0
 end
 local function CurrentScope()
-    local listScope = M.activeKey == "aura_lists" and M.AuraLists and M.AuraLists.CurrentGroupScope and M.AuraLists.CurrentGroupScope()
     local groupScope = M.activeKey == "gf_editor" and M.GroupEditor and M.GroupEditor.CurrentScope()
-    local scope = M.editorGroupScope or groupScope or listScope or M.gfScope or "party"
+    local scope = M.editorGroupScope or groupScope or M.gfScope or "party"
     return M.NormalizeGroupScope and M.NormalizeGroupScope(scope) or scope
 end
 local function ScopeLabel(kind)

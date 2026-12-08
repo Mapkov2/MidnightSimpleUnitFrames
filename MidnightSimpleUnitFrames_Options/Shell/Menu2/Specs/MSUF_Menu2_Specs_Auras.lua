@@ -669,7 +669,9 @@ local function Contract(C, item, write)
 end
 -- A strict boolean write of a container switch: it requests the apply `reason` (and a rebuild when asked).
 local function Strict(C, item, Apply, reason, rebuild)
-    return Contract(C, item, { strictBoolean = true, after = function() Apply(reason, rebuild) end })
+    local write = { strictBoolean = true, after = function() Apply(reason, rebuild) end }
+    --[[schema setter: J5.CustomSetup.5, J5.CustomStyle.3, J5.CustomStyle.4, J5.CustomStyle.27, J5.CustomStyle.DurationEnabled]]
+    return Contract(C, item, write)
 end
 local function CMeta(ctx, suffix, ...) return Meta(ctx, "custom-container." .. suffix, ...) end
 
@@ -682,13 +684,14 @@ end)
 Custom("setup", "setup.name", CUSTOMS, function(ctx, _, item, C, Apply, index)
     -- The model stores the factory name in English; it is shown translated, and the shown text coming back keeps the saved name.
     local factory, shown = "Custom " .. index, M.Format("Custom %d", index)
+    local write = { convert = function(value) return (value == "" or value == shown) and factory or value end,
+        after = function() Apply("AURAS3_CUSTOM_CONTAINER_NAME") end } --[[schema setter: J5.CustomSetup.6]]
     return { kind = "textinput", label = "Container name", commitOnBlur = false,
         get = function()
             local name = item.name or factory
             return name == factory and shown or name
         end,
-        set = Contract(C, item, { convert = function(value) return (value == "" or value == shown) and factory or value end,
-            after = function() Apply("AURAS3_CUSTOM_CONTAINER_NAME") end }),
+        set = Contract(C, item, write),
         meta = CMeta(ctx, "setup.name") }
 end)
 Custom("setup", "setup.aura-type", CUSTOMS, function(ctx, _, item, _, Apply)
@@ -706,22 +709,24 @@ Custom("setup", "setup.aura-type", CUSTOMS, function(ctx, _, item, _, Apply)
         meta = CMeta(ctx, "setup.aura-type") }
 end)
 Custom("setup", "reminder.enabled", CUSTOMS, function(ctx, _, item, C, Apply)
+    local write = { accept = function() return CP().REMINDERS_AVAILABLE end, convert = function(value) return value == "reminder" end,
+        after = function()
+            Apply("AURAS3_CUSTOM_REMINDER", true)
+            CP().Repaint(ctx)
+        end } --[[schema setter: J5.CustomSetup.Display]]
     return { kind = "dropdown", label = "Display", values = CP().CUSTOM_DISPLAY_MODES, enabled = function() return CP().REMINDERS_AVAILABLE end,
         get = function() return item.placed.reminderEnabled == true and "reminder" or "active" end,
-        set = Contract(C, item, { accept = function() return CP().REMINDERS_AVAILABLE end, convert = function(value) return value == "reminder" end,
-            after = function()
-                Apply("AURAS3_CUSTOM_REMINDER", true)
-                CP().Repaint(ctx)
-            end }),
+        set = Contract(C, item, write),
         meta = CMeta(ctx, "reminder.enabled") }
 end)
 -- Buff Reminder: how the fixed slots look and what a click does (they follow the Display dropdown above).
 Custom("setup", "reminder.opacity", CUSTOMS, function(ctx, _, item, C, Apply)
+    local write = { convert = function(value) return math.max(0.1, math.min(1, (tonumber(value) or 45) / 100)) end,
+        after = function() Apply("AURAS3_CUSTOM_REMINDER_ALPHA", true) end } --[[schema setter: J5.CustomSetup.4]]
     return { kind = "slider", label = "Placeholder opacity", min = 10, max = 100, step = 5,
         enabled = function() return Reminding(item) end,
         get = function() return math.floor(((tonumber(item.placed.reminderAlpha) or 0.45) * 100) + 0.5) end,
-        set = Contract(C, item, { convert = function(value) return math.max(0.1, math.min(1, (tonumber(value) or 45) / 100)) end,
-            after = function() Apply("AURAS3_CUSTOM_REMINDER_ALPHA", true) end }),
+        set = Contract(C, item, write),
         meta = CMeta(ctx, "reminder.opacity"),
         tip = { "Placeholder opacity", "How strongly a missing aura's placeholder is drawn. Lower values keep the frame calm; the running aura always " ..
                 "covers it completely either way." } }
@@ -729,9 +734,10 @@ end)
 -- A switch of the placed record; "on" ones read as enabled until turned off.
 local function PlacedSwitch(suffix, label, key, defaultOn, reason, tip)
     Custom("setup", suffix, CUSTOMS, function(ctx, _, item, C, Apply)
+        local write = { strictBoolean = true, after = function() Apply(reason, true) end } --[[schema setter: J5.CustomSetup.3]]
         return { kind = "toggle", label = label, enabled = function() return Reminding(item) end, tip = tip,
             get = function() return Flagged(item.placed, key, defaultOn) end,
-            set = Strict(C, item, Apply, reason, true),
+            set = Contract(C, item, write),
             meta = CMeta(ctx, suffix) }
     end)
 end
@@ -773,12 +779,14 @@ for _, def in ipairs({ { "defensives", "player-defensives", "auto-blacklist" }, 
             if key == "portraitMaxIcons" then
                 r.kind, r.min, r.max, r.step = "slider", 1, 8, 1
                 r.get = function() return tonumber(item.portraitMaxIcons) or 1 end
-                r.set = Contract(C, item, { convert = function(value) return math.max(1, math.min(8, math.floor((tonumber(value) or 1) + 0.5))) end,
-                    after = function() Apply(reason, true) end })
+                local write = { convert = function(value) return math.max(1, math.min(8, math.floor((tonumber(value) or 1) + 0.5))) end,
+                    after = function() Apply(reason, true) end } --[[schema setter: J5.CustomSetup.1]]
+                r.set = Contract(C, item, write)
             else
                 r.kind = "toggle"
                 r.get = function() return Flagged(item, key, defaultOn) end
-                r.set = Strict(C, item, Apply, reason, true)
+                local write = { strictBoolean = true, after = function() Apply(reason, true) end } --[[schema setter: J5.CustomSetup.2]]
+                r.set = Contract(C, item, write)
             end
             return r
         end)
@@ -811,10 +819,11 @@ Custom("filters", "filters.hide-permanent", ALL, function(ctx, _, item, C, Apply
             or "Always excludes auras without a duration. It remains active when token filters are disabled." } }
 end)
 Custom("filters", "filters.max-duration", ALL, function(ctx, _, item, C, Apply)
+    local write = { convert = function(value) return M.AuraSettings.Round(math.min(180, math.max(0, tonumber(value) or 0))) end,
+        after = function() Apply("AURAS3_CUSTOM_MAX_DURATION", true) end } --[[schema setter: J5.CustomStyle.1]]
     return { kind = "slider", label = "Maximum duration", min = 0, max = 180, step = 1, beforeBind = MaxDurationFormat, tip = MAX_DURATION_TIP,
         get = function() return math.min(180, math.max(0, tonumber(item.filters.maxDuration) or 0)) end,
-        set = Contract(C, item, { convert = function(value) return M.AuraSettings.Round(math.min(180, math.max(0, tonumber(value) or 0))) end,
-            after = function() Apply("AURAS3_CUSTOM_MAX_DURATION", true) end }),
+        set = Contract(C, item, write),
         meta = CMeta(ctx, "filters.max-duration", nil, {}) }
 end)
 Custom("filters", "filters.enabled", CUSTOMS, function(ctx, _, item, C, Apply)
@@ -847,13 +856,15 @@ end
 
 -- Layout
 Custom("layout", "layout.anchor", ALL, function(ctx, _, item, C, Apply)
+    local write = { fallback = "TOPRIGHT", after = function() Apply("AURAS3_CUSTOM_ANCHOR") end } --[[schema setter: J5.CustomStyle.5]]
     return { kind = "dropdown", label = "Anchor", values = Model().AuraAnchorValues(), get = function() return item.placed.anchor or "TOPRIGHT" end,
-        set = Contract(C, item, { fallback = "TOPRIGHT", after = function() Apply("AURAS3_CUSTOM_ANCHOR") end }),
+        set = Contract(C, item, write),
         meta = CMeta(ctx, "layout.anchor") }
 end)
 Custom("layout", "layout.growth", ALL, function(ctx, _, item, C, Apply)
+    local write = { fallback = "LEFTDOWN", after = function() Apply("AURAS3_CUSTOM_GROWTH", true) end } --[[schema setter: J5.CustomStyle.6]]
     return { kind = "dropdown", label = "Growth", values = Model().LaneGrowthValues(), get = function() return item.placed.growth or "LEFTDOWN" end,
-        set = Contract(C, item, { fallback = "LEFTDOWN", after = function() Apply("AURAS3_CUSTOM_GROWTH", true) end }),
+        set = Contract(C, item, write),
         meta = CMeta(ctx, "layout.growth") }
 end)
 -- label, saved key, range, default.
@@ -866,16 +877,17 @@ for _, spec in ipairs({ { "Max", "max", 0, 40, 8 }, { "Size", "size", 8, 128, 24
             route = { searchSettingKeys = {} }
             for customIndex = 1, 4 do route.searchSettingKeys[customIndex] = "auras3." .. unit .. ".custom" .. customIndex .. ".layer" end
         end
+        local write = { convert = function(value)
+                if key == "layer" then return math.floor(tonumber(value) or default) end
+                return tonumber(value) or default
+            end, after = function() Apply("AURAS3_CUSTOM_" .. key:upper()) end } --[[schema setter: J5.CustomStyle.LayoutFields]]
         return { kind = "slider", label = spec[1], min = spec[3], max = spec[4], step = 1,
             enabled = key == "perRow" and function()
                 local growth = tostring(item.placed.growth or "LEFTDOWN"):upper()
                 return growth ~= "UP" and growth ~= "DOWN"
             end or nil,
             get = function() return tonumber(key == "layer" and item.layer or item.placed[key]) or default end,
-            set = Contract(C, item, { convert = function(value)
-                    if key == "layer" then return math.floor(tonumber(value) or default) end
-                    return tonumber(value) or default
-                end, after = function() Apply("AURAS3_CUSTOM_" .. key:upper()) end }),
+            set = Contract(C, item, write),
             meta = CMeta(ctx, "layout." .. Token(key), nil, route) }
     end)
 end
@@ -884,35 +896,43 @@ end
 local function Anchors() return Model().AuraAnchorValues() end
 local function Number(suffix, label, low, high, key, fallback, enabled, reason, tip)
     Custom("style", "appearance." .. suffix, ALL, function(ctx, _, item, C, Apply)
+        local write = { numberDefault = fallback, after = function() Apply(reason or "AURAS3_CUSTOM_APPEARANCE_" .. key:upper()) end }
+        --[[schema setter: J5.CustomStyle.7, J5.CustomStyle.12, J5.CustomStyle.15]]
         return { kind = "slider", label = label, min = low, max = high, step = 1, tip = tip,
             enabled = enabled and function() return enabled(item) end or nil,
             get = function() return tonumber(item.placed[key]) or fallback end,
-            set = Contract(C, item, { numberDefault = fallback, after = function() Apply(reason or "AURAS3_CUSTOM_APPEARANCE_" .. key:upper()) end }),
+            set = Contract(C, item, write),
             meta = CMeta(ctx, "appearance." .. suffix) }
     end)
 end
 local function Choice(suffix, label, Values, key, fallback, reason, refresh, enabled)
     Custom("style", "appearance." .. suffix, ALL, function(ctx, _, item, C, Apply)
+        local write = { fallback = fallback, after = function() Apply(reason, refresh) end }
+        --[[schema setter: J5.CustomStyle.8, J5.CustomStyle.16, J5.CustomStyle.18, J5.CustomStyle.21, J5.CustomStyle.DurationChoice]]
         return { kind = "dropdown", label = label, values = Values(), enabled = enabled and function() return enabled(item) end or nil,
             get = function() return item.placed[key] or fallback end,
-            set = Contract(C, item, { fallback = fallback, after = function() Apply(reason, refresh) end }),
+            set = Contract(C, item, write),
             meta = CMeta(ctx, "appearance." .. suffix) }
     end)
 end
 local function Flag(suffix, label, key, default, reason, refresh, tip)
     Custom("style", "appearance." .. suffix, ALL, function(ctx, _, item, C, Apply)
+        local write = { strictBoolean = true, after = function() Apply(reason, refresh) end }
+        --[[schema setter: J5.CustomStyle.13, J5.CustomStyle.17, J5.CustomStyle.19, J5.CustomStyle.20, J5.CustomStyle.PandemicEnabled]]
         return { kind = "toggle", label = label, tip = tip,
             get = function() return Flagged(item.placed, key, default) end,
-            set = Strict(C, item, Apply, reason, refresh),
+            set = Contract(C, item, write),
             meta = CMeta(ctx, "appearance." .. suffix) }
     end)
 end
 Number("icon-zoom", "Icon Zoom (%)", 100, 200, "iconZoom", 100)
 Flag("tooltip", "Tooltip", "showTooltip", true, "AURAS3_CUSTOM_TOOLTIP", nil, AuraTooltipTip)
 Custom("style", "appearance.opacity", ALL, function(ctx, _, item, C, Apply)
+    local write = { convert = function(value) return (tonumber(value) or 100) / 100 end, after = function() Apply("AURAS3_CUSTOM_ALPHA") end }
+    --[[schema setter: J5.CustomStyle.14]]
     return { kind = "slider", label = "Opacity", min = 10, max = 100, step = 5,
         get = function() return math.floor(((tonumber(item.placed.alpha) or 1) * 100) + 0.5) end,
-        set = Contract(C, item, { convert = function(value) return (tonumber(value) or 100) / 100 end, after = function() Apply("AURAS3_CUSTOM_ALPHA") end }),
+        set = Contract(C, item, write),
         meta = CMeta(ctx, "appearance.opacity") }
 end)
 Number("style-padding", "Lane Padding", 0, 16, "stylePadding", 0, nil, "AURAS3_CUSTOM_STYLE_PADDING")
@@ -950,10 +970,12 @@ Number("cooldowndecimalseconds", "Decimals below sec", 0, 30, "cooldownDecimalSe
 Number("cooldownx", "Cooldown X", -40, 40, "cooldownX", 0, CooldownOn)
 Number("cooldowny", "Cooldown Y", -40, 40, "cooldownY", 0, CooldownOn)
 Custom("style", "appearance.swipe-direction", ALL, function(ctx, _, item, C, Apply)
+    local write = { convert = function(value) return value == "REVERSE" end, after = function() Apply("AURAS3_CUSTOM_SWIPE_DIRECTION") end }
+    --[[schema setter: J5.CustomStyle.22]]
     return { kind = "dropdown", label = "Swipe", values = CP().COOLDOWN_SWIPE_DIRECTION_VALUES,
         enabled = function() return item.placed.showCooldownSwipe ~= false end,
         get = function() return item.placed.cooldownSwipeReverse == true and "REVERSE" or "NORMAL" end,
-        set = Contract(C, item, { convert = function(value) return value == "REVERSE" end, after = function() Apply("AURAS3_CUSTOM_SWIPE_DIRECTION") end }),
+        set = Contract(C, item, write),
         meta = CMeta(ctx, "appearance.swipe-direction") }
 end)
 -- Duration bar: the fixed reminder slots draw none.
@@ -980,10 +1002,11 @@ Flag("pandemic.enabled", "Show Pandemic State", "pandemicEnabled", false, "AURAS
 Choice("pandemic.style", "Style", function() return M.AURA_PANDEMIC_STYLE_VALUES end, "pandemicStyle", "BORDER",
     "AURAS3_TARGET_DOT_PANDEMIC_STYLE", true, PandemicOn)
 Custom("style", "appearance.pandemic.blend", ALL, function(ctx, _, item, C, Apply)
+    local write = { convert = function(value) return value == "BLEND" and "BLEND" or "ADD" end,
+        after = function() Apply("AURAS3_TARGET_DOT_PANDEMIC_BLEND", true) end } --[[schema setter: J5.CustomStyle.9]]
     return { kind = "dropdown", label = "Blend", values = M.AURA_PANDEMIC_BLEND_VALUES, enabled = function() return PandemicOn(item) end,
         get = function() return item.placed.pandemicBlend or "ADD" end,
-        set = Contract(C, item, { convert = function(value) return value == "BLEND" and "BLEND" or "ADD" end,
-            after = function() Apply("AURAS3_TARGET_DOT_PANDEMIC_BLEND", true) end }),
+        set = Contract(C, item, write),
         meta = CMeta(ctx, "appearance.pandemic.blend") }
 end)
 Custom("style", "appearance.pandemic.color", ALL, function(ctx, _, item, _, Apply)
@@ -1004,17 +1027,20 @@ for _, def in ipairs({ { "border-opacity", "Border Opacity", "pandemicBorderAlph
     { "tint-opacity", "Tint Opacity", "pandemicTintAlpha", 0.22, 22, "AURAS3_TARGET_DOT_PANDEMIC_TINT_ALPHA" } }) do
     local suffix, label, key, default, percent, reason = def[1], def[2], def[3], def[4], def[5], def[6]
     Custom("style", "appearance.pandemic." .. suffix, ALL, function(ctx, _, item, C, Apply)
+        local write = { convert = function(value) return (tonumber(value) or percent) / 100 end, after = function() Apply(reason, true) end }
+        --[[schema setter: J5.CustomStyle.10, J5.CustomStyle.11]]
         return { kind = "slider", label = label, min = 5, max = 100, step = 5, enabled = function() return PandemicOn(item) end,
             get = function() return math.floor(((tonumber(item.placed[key]) or default) * 100) + 0.5) end,
-            set = Contract(C, item, { convert = function(value) return (tonumber(value) or percent) / 100 end, after = function() Apply(reason, true) end }),
+            set = Contract(C, item, write),
             meta = CMeta(ctx, "appearance.pandemic." .. suffix) }
     end)
 end
 
 -- Style > Full-Frame Effect
 Custom("style", "effect.type", ALL, function(ctx, _, item, C, Apply)
+    local write = { fallback = "none", after = function() Apply("AURAS3_CUSTOM_EFFECT") end } --[[schema setter: J5.CustomStyle.23]]
     return { kind = "dropdown", label = "Effect", values = CP().CUSTOM_FRAME_EFFECTS, get = function() return item.frame.type or "none" end,
-        set = Contract(C, item, { fallback = "none", after = function() Apply("AURAS3_CUSTOM_EFFECT") end }),
+        set = Contract(C, item, write),
         meta = CMeta(ctx, "effect.type") }
 end)
 Custom("style", "effect.color", ALL, function(ctx, _, item, _, Apply)
@@ -1041,9 +1067,10 @@ Custom("style", "effect.opacity", ALL, function(ctx, _, item, _, Apply)
         meta = CMeta(ctx, "effect.opacity") }
 end)
 Custom("style", "effect.layer", ALL, function(ctx, _, item, C, Apply)
+    local write = { convert = function(value) return math.floor(tonumber(value) or 0) end,
+        after = function() Apply("AURAS3_CUSTOM_EFFECT_LAYER") end } --[[schema setter: J5.CustomStyle.24]]
     return { kind = "slider", label = "Layer (0-30)", min = 0, max = 30, step = 1, get = function() return tonumber(item.frame.layer) or 0 end,
-        set = Contract(C, item, { convert = function(value) return math.floor(tonumber(value) or 0) end,
-            after = function() Apply("AURAS3_CUSTOM_EFFECT_LAYER") end }),
+        set = Contract(C, item, write),
         meta = CMeta(ctx, "effect.layer") }
 end)
 -- suffix, label, range, default, apply reason.
@@ -1054,8 +1081,9 @@ local EFFECT_NUMBERS = {
 for _, def in ipairs(EFFECT_NUMBERS) do
     local suffix, label, low, high, default, reason = def[1], def[2], def[3], def[4], def[5], def[6]
     Custom("style", "effect." .. suffix, ALL, function(ctx, _, item, C, Apply)
+        local write = { numberDefault = default, after = function() Apply(reason) end } --[[schema setter: J5.CustomStyle.25, J5.CustomStyle.26]]
         return { kind = "slider", label = label, min = low, max = high, step = 1, get = function() return tonumber(item.frame[suffix]) or default end,
-            set = Contract(C, item, { numberDefault = default, after = function() Apply(reason) end }),
+            set = Contract(C, item, write),
             meta = CMeta(ctx, "effect." .. suffix) }
     end)
 end
@@ -1101,6 +1129,8 @@ for _, index in ipairs(ALL) do
     Custom("behavior", "custom" .. index .. ".ordering.sort-direction", { index }, function(ctx, unit, item, C, Apply)
         local P = CP()
         local priority = not (unit == "player" and index == 4)
+        local write = { convert = function(value) return value == "REVERSE" end, after = function() Apply("AURAS3_CUSTOM_SORT_DIRECTION") end }
+        --[[schema setter: J5.CustomStyle.28]]
         return { kind = "dropdown", label = "Order", values = P.AURA_SORT_DIRECTION_VALUES,
             enabled = function()
                 local sortLane = (unit ~= "player" and index == 4 or item.auraType == "DEBUFF") and "debuff" or "buff"
@@ -1108,7 +1138,7 @@ for _, index in ipairs(ALL) do
                     or P.NormalizeAuraSortMethodForLane(sortLane, item.placed.sortMethod, priority) ~= "CUSTOM_PRIORITY")
             end,
             get = function() return item.placed.sortReverse == true and "REVERSE" or "NORMAL" end,
-            set = Contract(C, item, { convert = function(value) return value == "REVERSE" end, after = function() Apply("AURAS3_CUSTOM_SORT_DIRECTION") end }),
+            set = Contract(C, item, write),
             meta = M.AuraControls.AuraControlMetaAtVisiblePath(ctx, ordering .. ".sort-direction", Visible(unit) .. ".sort-direction"),
             tip = { "Aura sort order", "Reversed flips the complete priority order." } }
     end)

@@ -56,17 +56,28 @@ for _, suffix in ipairs({ "castbar.text.color.reset", "status.text.color.reset",
     assert(Ranked(row), "cold action query rank: "..suffix)
 end
 assert(not M.cache.uf_editor, "cold discovery built the editor")
--- A cold, unsized editor answers "layout", so the exact routes below need a laid-out body.
-local ui = assert(M.EditorPilot.Open("player"))
-ui.body:SetSize(1250, 540)
-ui.inspectorPanel:SetSize(380, 470)
-ui:Layout()
+-- A cold, unsized editor answers "layout", so the exact routes below need a laid-out body: the unit editor's, and the group
+-- editor's the Spell Icons add hit opens.
+local function LaidOut(editor)
+    editor.body:SetSize(1250, 540)
+    editor.inspectorPanel:SetSize(380, 470)
+    editor:Layout()
+    return editor
+end
+local group = LaidOut(assert(M.GroupEditor.Open("party")))
+local ui = LaidOut(assert(M.EditorPilot.Open("player")))
 -- Colors stays a public page with catalog controls; every other target is an editor row or action.
 local function Visible(controlId)
-    -- A group list control lives in the editor's aura list workspace, under that page's id.
-    local workspace = M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI.auraListEntry
-    for _, widget in ipairs(workspace and workspace.searchWidgets or {}) do
-        if widget._msuf2RuntimeControlId == (controlId:gsub("^menu2%.gf_auras%.", "menu2.aura_lists.")) then return widget:IsVisible() end
+    -- The Spell Icons add button is the "+" tile of the spell grid in the group editor's Spell indicators part.
+    if controlId == "menu2.gf_auras.group.spell.custom.add" then
+        local grid
+        for _, setting in ipairs(group.partByKey["Spell indicators"].settings) do
+            if setting.control == "menu2.gf_auras.group.spell.tile.slot.1" then grid = group.unitEditorWidgets[setting.key] end
+        end
+        for _, tile in ipairs(grid and grid._tiles or {}) do
+            if tile._isAddTile then return M.activeKey == "gf_editor" and group.inspectedKey == "Spell indicators" and tile:IsVisible() end
+        end
+        return false
     end
     local record = M.RuntimeControlCatalog.Get(controlId)
     if record then return record.widget and record.widget:IsVisible() end

@@ -428,6 +428,24 @@ function Proofs.header(scope)
     if popup then popup.Hide() end
     return shown
 end
+-- The spell grid (SpellTileGrid) of that group tab's Spell indicators part shows a tile at that slot (in an editor of the
+-- menu's size: the inspector paints its rows once it has one).
+function Proofs.tile(scope, slot)
+    local ui = M.GroupEditor.Open(scope)
+    if not ui then return false end
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout()
+    Settle()
+    if not ui:SelectPart("Spell indicators", true, nil, "all") then return false end
+    Settle()
+    for _, setting in ipairs(ui.partByKey["Spell indicators"].settings) do
+        local grid = setting.control == "menu2.gf_auras.group.spell.tile.slot.1" and ui.unitEditorWidgets[setting.key]
+        local tile = grid and grid._tiles[tonumber(slot)]
+        if grid then return tile ~= nil and tile:IsShown() end
+    end
+    return false
+end
 local proven = {}
 local function Proven(route)
     if proven[route] == nil then

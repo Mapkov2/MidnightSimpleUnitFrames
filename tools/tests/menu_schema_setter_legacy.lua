@@ -999,147 +999,322 @@ return {
         end
         if row.afterSet then row.afterSet() end
     end]====] },
-    ["J5.CustomLists.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Lists.lua", source = [====[set = function(value)
+    ["J5.CustomLists.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_AuraLists_Containers.lua",
+        source = [====[set = function(value)
                 item.reminderEnchantDurationMinutes = tonumber(value) or 60
                 Apply("AURAS3_CUSTOM_REMINDER_ENCHANT_DURATION", true)
             end]====] },
     ["J5.CustomStyle.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
 item.filters.maxDuration = Round(min(180, max(0, tonumber(value) or 0)))
                 Apply("AURAS3_CUSTOM_MAX_DURATION", true)
-end]====] },
-    ["J5.CustomStyle.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
+end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.filters.maxDuration = M.AuraSettings.Round(math.min(180, math.max(0, tonumber(value) or 0)))
+            Apply("AURAS3_CUSTOM_MAX_DURATION", true)
+        end]====] } },
+    ["J5.CustomStyle.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua",
+        noWriteTable = {
+            reason = "Defensive Buffs and Dots on target share the editor's one Hide permanent row with Custom 1-3 (one control id, one write table)",
+            successor = "J5.CustomStyle.4",
+            evidence = {
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+                    [[Custom("filters", "filters.hide-permanent", ALL, function(ctx, _, item, C, Apply, index)]] },
+            },
+        },
+        source = [====[set = function(value)
                     item.filters.hidePermanent = value == true
                     Apply("AURAS3_CUSTOM_HIDE_PERMANENT", true)
                 end]====] },
     ["J5.CustomStyle.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.filters.enabled = value == true
                 Apply("AURAS3_CUSTOM_FILTER_ENABLE", true)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.filters%.enabled$",
+            source = [====[set = function(value)
+            item.filters.enabled = value == true
+            Apply("AURAS3_CUSTOM_FILTER_ENABLE", true)
+        end]====] } },
     ["J5.CustomStyle.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.filters.hidePermanent = value == true
                 Apply("AURAS3_CUSTOM_HIDE_PERMANENT", true)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.filters%.hide%-permanent$",
+            source = [====[set = function(value)
+            item.filters.hidePermanent = value == true
+            Apply("AURAS3_CUSTOM_HIDE_PERMANENT", true)
+        end]====] } },
     ["J5.CustomStyle.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.anchor = value or "TOPRIGHT"
                 Apply("AURAS3_CUSTOM_ANCHOR")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.placed.anchor = value or "TOPRIGHT"
+            Apply("AURAS3_CUSTOM_ANCHOR")
+        end]====] } },
     ["J5.CustomStyle.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.growth = value or "LEFTDOWN"
                 Apply("AURAS3_CUSTOM_GROWTH", true)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.placed.growth = value or "LEFTDOWN"
+            Apply("AURAS3_CUSTOM_GROWTH", true)
+        end]====] } },
     ["J5.CustomStyle.7"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed[key] = tonumber(value) or fallback
                 Apply("AURAS3_CUSTOM_APPEARANCE_" .. key:upper())
                 if type(afterSet) == "function" then afterSet() end
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "*",
+            source = [====[set = function(value)
+            item.placed[key] = tonumber(value) or fallback
+            Apply("AURAS3_CUSTOM_APPEARANCE_" .. key:upper())
+        end]====] } },
     ["J5.CustomStyle.8"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.pandemicStyle = value or "BORDER"
                 Apply("AURAS3_TARGET_DOT_PANDEMIC_STYLE", true)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.pandemic%.style$",
+            source = [====[set = function(value)
+            item.placed.pandemicStyle = value or "BORDER"
+            Apply("AURAS3_TARGET_DOT_PANDEMIC_STYLE", true)
+        end]====] } },
     ["J5.CustomStyle.9"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.pandemicBlend = value == "BLEND" and "BLEND" or "ADD"
                 Apply("AURAS3_TARGET_DOT_PANDEMIC_BLEND", true)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.placed.pandemicBlend = value == "BLEND" and "BLEND" or "ADD"
+            Apply("AURAS3_TARGET_DOT_PANDEMIC_BLEND", true)
+        end]====] } },
     ["J5.CustomStyle.10"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.pandemicBorderAlpha = (tonumber(value) or 100) / 100
                 Apply("AURAS3_TARGET_DOT_PANDEMIC_BORDER_ALPHA", true)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.pandemic%.border%-opacity$",
+            source = [====[set = function(value)
+            item.placed.pandemicBorderAlpha = (tonumber(value) or 100) / 100
+            Apply("AURAS3_TARGET_DOT_PANDEMIC_BORDER_ALPHA", true)
+        end]====] } },
     ["J5.CustomStyle.11"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.pandemicTintAlpha = (tonumber(value) or 22) / 100
                 Apply("AURAS3_TARGET_DOT_PANDEMIC_TINT_ALPHA", true)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.pandemic%.tint%-opacity$",
+            source = [====[set = function(value)
+            item.placed.pandemicTintAlpha = (tonumber(value) or 22) / 100
+            Apply("AURAS3_TARGET_DOT_PANDEMIC_TINT_ALPHA", true)
+        end]====] } },
     ["J5.CustomStyle.12"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
             item.placed.iconZoom = tonumber(value) or 100
             Apply("AURAS3_CUSTOM_APPEARANCE_ICONZOOM")
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.icon%-zoom$",
+            source = [====[set = function(value)
+            item.placed.iconZoom = tonumber(value) or 100
+            Apply("AURAS3_CUSTOM_APPEARANCE_ICONZOOM")
+        end]====] } },
     ["J5.CustomStyle.13"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
             item.placed.showTooltip = value == true
             Apply("AURAS3_CUSTOM_TOOLTIP")
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.tooltip$",
+            source = [====[set = function(value)
+            item.placed.showTooltip = value == true
+            Apply("AURAS3_CUSTOM_TOOLTIP")
+        end]====] } },
     ["J5.CustomStyle.14"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
             item.placed.alpha = (tonumber(value) or 100) / 100
             Apply("AURAS3_CUSTOM_ALPHA")
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.placed.alpha = (tonumber(value) or 100) / 100
+            Apply("AURAS3_CUSTOM_ALPHA")
+        end]====] } },
     ["J5.CustomStyle.15"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
             item.placed.stylePadding = tonumber(value) or 0
             Apply("AURAS3_CUSTOM_STYLE_PADDING")
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.style%-padding$",
+            source = [====[set = function(value)
+            item.placed.stylePadding = tonumber(value) or 0
+            Apply("AURAS3_CUSTOM_STYLE_PADDING")
+        end]====] } },
     ["J5.CustomStyle.16"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.debuffTypeBorderMode = value or "OFF"
                 Apply("AURAS3_CUSTOM_DEBUFF_TYPE_BORDER")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.dispel%-type%-border$",
+            source = [====[set = function(value)
+            item.placed.debuffTypeBorderMode = value or "OFF"
+            Apply("AURAS3_CUSTOM_DEBUFF_TYPE_BORDER")
+        end]====] } },
     ["J5.CustomStyle.17"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
             item.placed.showStacks = value == true
             Apply("AURAS3_CUSTOM_STACKS", true)
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.stack%-count$",
+            source = [====[set = function(value)
+            item.placed.showStacks = value == true
+            Apply("AURAS3_CUSTOM_STACKS", true)
+        end]====] } },
     ["J5.CustomStyle.18"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.stackAnchor = value or "BOTTOMRIGHT"
                 Apply("AURAS3_CUSTOM_STACK_ANCHOR")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.stack%-anchor$",
+            source = [====[set = function(value)
+            item.placed.stackAnchor = value or "BOTTOMRIGHT"
+            Apply("AURAS3_CUSTOM_STACK_ANCHOR")
+        end]====] } },
     ["J5.CustomStyle.19"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
             item.placed.showCooldown = value == true
             Apply("AURAS3_CUSTOM_COOLDOWN", true)
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.cooldown%-text$",
+            source = [====[set = function(value)
+            item.placed.showCooldown = value == true
+            Apply("AURAS3_CUSTOM_COOLDOWN", true)
+        end]====] } },
     ["J5.CustomStyle.20"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
             item.placed.showCooldownSwipe = value == true
             Apply("AURAS3_CUSTOM_SWIPE", true)
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.cooldown%-swipe$",
+            source = [====[set = function(value)
+            item.placed.showCooldownSwipe = value == true
+            Apply("AURAS3_CUSTOM_SWIPE", true)
+        end]====] } },
     ["J5.CustomStyle.21"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.cooldownAnchor = value or "CENTER"
                 Apply("AURAS3_CUSTOM_COOLDOWN_ANCHOR")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.cooldown%-anchor$",
+            source = [====[set = function(value)
+            item.placed.cooldownAnchor = value or "CENTER"
+            Apply("AURAS3_CUSTOM_COOLDOWN_ANCHOR")
+        end]====] } },
     ["J5.CustomStyle.22"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.cooldownSwipeReverse = value == "REVERSE"
                 Apply("AURAS3_CUSTOM_SWIPE_DIRECTION")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.placed.cooldownSwipeReverse = value == "REVERSE"
+            Apply("AURAS3_CUSTOM_SWIPE_DIRECTION")
+        end]====] } },
     ["J5.CustomStyle.23"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.frame.type = value or "none"
                 Apply("AURAS3_CUSTOM_EFFECT")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.frame.type = value or "none"
+            Apply("AURAS3_CUSTOM_EFFECT")
+        end]====] } },
     ["J5.CustomStyle.24"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.frame.layer = floor(tonumber(value) or 0)
                 Apply("AURAS3_CUSTOM_EFFECT_LAYER")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.frame.layer = math.floor(tonumber(value) or 0)
+            Apply("AURAS3_CUSTOM_EFFECT_LAYER")
+        end]====] } },
     ["J5.CustomStyle.25"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.frame.thickness = tonumber(value) or 2
                 Apply("AURAS3_CUSTOM_EFFECT_THICKNESS")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.effect%.thickness$",
+            source = [====[set = function(value)
+            item.frame.thickness = tonumber(value) or 2
+            Apply("AURAS3_CUSTOM_EFFECT_THICKNESS")
+        end]====] } },
     ["J5.CustomStyle.26"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.frame.priority = tonumber(value) or 5
                 Apply("AURAS3_CUSTOM_EFFECT_PRIORITY")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.effect%.priority$",
+            source = [====[set = function(value)
+            item.frame.priority = tonumber(value) or 5
+            Apply("AURAS3_CUSTOM_EFFECT_PRIORITY")
+        end]====] } },
     ["J5.CustomStyle.27"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                     item.frame.onlyInPandemicWindow = value == true
                     Apply("AURAS3_TARGET_DOT_EFFECT_PANDEMIC_ONLY", true)
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.effect%.only%-during%-pandemic%-window$",
+            source = [====[set = function(value)
+            item.frame.onlyInPandemicWindow = value == true
+            Apply("AURAS3_TARGET_DOT_EFFECT_PANDEMIC_ONLY", true)
+        end]====] } },
     ["J5.CustomStyle.28"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.sortReverse = value == "REVERSE"
                 Apply("AURAS3_CUSTOM_SORT_DIRECTION")
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.placed.sortReverse = value == "REVERSE"
+            Apply("AURAS3_CUSTOM_SORT_DIRECTION")
+        end]====] } },
     ["J5.CustomSetup.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Setup.lua", source = [====[set = function(value)
                     item.portraitMaxIcons = max(1, min(8, floor((tonumber(value) or 1) + 0.5)))
                     Apply(reason, true)
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.portraitMaxIcons = math.max(1, math.min(8, math.floor((tonumber(value) or 1) + 0.5)))
+            Apply(reason, true)
+        end]====] } },
     ["J5.CustomSetup.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Setup.lua", source = [====[set = function(value)
                     item[key] = value == true
                     Apply(reason, true)
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item[key] = value == true
+            Apply(reason, true)
+        end]====] } },
     ["J5.CustomSetup.3"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Setup.lua", source = [====[set = function(value)
                 item.placed[key] = value == true
                 Apply(reason, true)
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.placed[key] = value == true
+            Apply(reason, true)
+        end]====] } },
     ["J5.CustomSetup.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Setup.lua", source = [====[set = function(value)
             item.placed.reminderAlpha = max(0.1, min(1, (tonumber(value) or 45) / 100))
             Apply("AURAS3_CUSTOM_REMINDER_ALPHA", true)
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.placed.reminderAlpha = math.max(0.1, math.min(1, (tonumber(value) or 45) / 100))
+            Apply("AURAS3_CUSTOM_REMINDER_ALPHA", true)
+        end]====] } },
     ["J5.CustomSetup.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Setup.lua", source = [====[set = function(value)
             item.enabled = value == true
             Apply("AURAS3_CUSTOM_CONTAINER_ENABLE")
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.setup%.enabled$",
+            source = [====[set = function(value)
+            item.enabled = value == true
+            Apply("AURAS3_CUSTOM_CONTAINER_ENABLE")
+        end]====] } },
     ["J5.CustomSetup.6"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Setup.lua", source = [====[set = function(value)
             item.name = (value == "" or value == shownFactoryName) and factoryName or value
             Apply("AURAS3_CUSTOM_CONTAINER_NAME")
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            item.name = (value == "" or value == shown) and factory or value
+            Apply("AURAS3_CUSTOM_CONTAINER_NAME")
+        end]====] } },
     ["J5.ClassPower.TextOnBar"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedClassPower_Layout.lua", source = [====[set = function(value)
             local function Write()
                 local player, changed = source(), false
@@ -1151,7 +1326,8 @@ end]====] },
             if type(M.RunWithHistory) == "function" then return M.RunWithHistory(tostring(key), "classpower:detachedPowerText:" .. key, Write) end
             return Write()
         end]====] },
-    ["J5.Spell.Tracked"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupIndicators_SpellControls.lua", source = [====[set = function(value)
+    ["J5.Spell.Tracked"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicators_SpellControls.lua",
+        source = [====[set = function(value)
             local kind = CurrentScope()
             local cfg = SpellIndicators(kind)
             local specKey = CurrentSpellMultiSpec(kind)
@@ -1189,26 +1365,54 @@ end]====] },
             item.placed.reminderEnabled = value == "reminder"
             Apply("AURAS3_CUSTOM_REMINDER", true)
             Repaint(ctx)
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            if not CP().REMINDERS_AVAILABLE then return end
+            item.placed.reminderEnabled = value == "reminder"
+            Apply("AURAS3_CUSTOM_REMINDER", true)
+            CP().Repaint(ctx)
+        end]====] } },
     ["J5.CustomStyle.LayoutFields"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                     if spec[2] == "layer" then item.layer = floor(tonumber(value) or spec[5]) else item.placed[spec[2]] = tonumber(value) or spec[5] end
                     Apply("AURAS3_CUSTOM_" .. spec[2]:upper())
-                end]====] },
+                end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            source = [====[set = function(value)
+            if key == "layer" then item.layer = math.floor(tonumber(value) or default) else item.placed[key] = tonumber(value) or default end
+            Apply("AURAS3_CUSTOM_" .. key:upper())
+        end]====] } },
     ["J5.CustomStyle.PandemicEnabled"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed.pandemicEnabled = value == true
                 Apply("AURAS3_TARGET_DOT_PANDEMIC", true)
                 if RefreshPandemicState then RefreshPandemicState() end
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.pandemic%.enabled$",
+            source = [====[set = function(value)
+            item.placed.pandemicEnabled = value == true
+            Apply("AURAS3_TARGET_DOT_PANDEMIC", true)
+        end]====] } },
     ["J5.CustomStyle.DurationChoice"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
                 item.placed[key] = value or fallback
                 Apply(reason)
                 RefreshCustomDurationBarState()
-            end]====] },
+            end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+            match = "%.duration%-display$|%.duration%-position$|%.duration%-direction$",
+            source = [====[set = function(value)
+            item.placed[key] = value or fallback
+            Apply(reason)
+        end]====] } },
     ["J5.CustomStyle.DurationEnabled"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua", source = [====[set = function(value)
             item.placed.showDurationBar = value == true
             Apply("AURAS3_CUSTOM_DURATION_BAR")
             RefreshCustomDurationBarState()
-        end]====] },
+        end]====],
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.duration%-bar$",
+            source = [====[set = function(value)
+            item.placed.showDurationBar = value == true
+            Apply("AURAS3_CUSTOM_DURATION_BAR")
+        end]====] } },
     ["J5.UnitStatus.Placement"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitStatusSection.lua", source = [====[set = function(value)
                     local spec = CurrentStatusSpec(unit)
                     if not spec then return end
@@ -1309,7 +1513,8 @@ end]====] },
                     SetNumber(unit, spec.size, value, "MSUF2_STATUS_SIZE", { preview = true })
                     RefreshStatusRuntime(unit, spec)
                 end]====] },
-    ["J5.CustomLists.Enchant"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Lists.lua", source = [====[set = function(value)
+    ["J5.CustomLists.Enchant"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_AuraLists_Containers.lua",
+        source = [====[set = function(value)
                     item[key] = value == true
                     Apply("AURAS3_CUSTOM_REMINDER_ENCHANT", true)
                     Repaint(ctx)

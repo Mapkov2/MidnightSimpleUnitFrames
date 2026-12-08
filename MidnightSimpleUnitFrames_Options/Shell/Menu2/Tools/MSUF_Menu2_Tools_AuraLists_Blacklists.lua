@@ -1,5 +1,7 @@
--- Auras: Blacklist responsibility.
-local addonName, MSUF = ...
+-- The blacklists of the aura list tool: a unit frame lane's (manual entry with its live check, the live and combat scans, the
+-- curated presets, search and the blocked list) and a group scope's (manual buff entry, presets, search and the blocked list).
+-- Tools_AuraLists.lua shows them; every control keeps the 7.0 tool's search identity and write.
+local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.AurasParts
 if not Parts then return end
@@ -27,7 +29,10 @@ local pairs = Parts.pairs
 local tonumber = Parts.tonumber
 local tostring = Parts.tostring
 local type = Parts.type
-
+local AurasPage, Controls, Tool = M.AurasPage, M.AuraControls, M.AuraListTool
+local QueueGroupScope, Repaint, Schema = M.AuraGroupSettings.QueueGroupScope, M.AuraControls.Repaint, M.ControlSchema
+-- The menu-state reason of the group list's selectors and inputs.
+local SELECTION_REASON = "Changes editor selection or input state rather than a fixed profile field."
 -- hot path: kept whole (perf rule)
 local function EnsureAuraCombatScanner()
     -- The scanner overlay is a shared singleton parked on M.
@@ -556,21 +561,8 @@ local function BuildUnitBlacklistPresetsAndList(B)
     end
     local listOffset = showPresets and curatedOffset or (enemyDebuff and -48 or 44)
     local prepared = W.Text(section, "", 24, -186 + listOffset, inner, T.colors.accent)
-    local searchValue = ""
-    local searchInput = BindTextInput(ctx, section, "Search", 24, -210 + listOffset, inner,
-        function() return searchValue end,
-        function(value)
-            searchValue = tostring(value or "")
-            if refreshList then refreshList() end
-        end,
-        true, AuraControlMeta(ctx,
-            "unit-workspace.lane." .. AuraCatalogToken(lane) .. ".blacklist.search", "ephemeral"))
-    if searchInput and searchInput.HookScript then
-        searchInput:HookScript("OnTextChanged", function(self)
-            searchValue = self.GetText and tostring(self:GetText() or "") or ""
-            if refreshList then refreshList() end
-        end)
-    end
+    local search = Tool.ListSearch(ctx, section, -210 + listOffset, inner,
+        "unit-workspace.lane." .. AuraCatalogToken(lane) .. ".blacklist.search", function() if refreshList then refreshList() end end)
     local emptyText = enemyDebuff and not showPresets and "No blocked enemy debuffs. Add an exact SpellID above."
         or (enemyDebuff and "No blocked spells. Add one above or use a preset.")
         or (isDebuff and "No blocked spells. Add one from the allowed presets above."
@@ -594,24 +586,23 @@ local function BuildUnitBlacklistPresetsAndList(B)
         if showPresets then
             M.AuraControls.PaintPresetSummary(selectedSummary, addSet, addSpell, SpellValues(), blocked, CurrentSpell)
         end
-        blockedList.Paint(entries, searchValue, prepared)
+        blockedList.Paint(entries, search.value, prepared)
         if B.renderVerify then B.renderVerify() end
     end
     B.refreshList = refreshList
     M.TrackRefresh(ctx, refreshList)
 end
-local function BuildCompactUnitAuraBlacklist(ctx, b, unit, lane)
+local function BuildCompactUnitAuraBlacklist(ctx, view, unit, lane)
     local isDebuff = lane == "debuff"
     local enemyDebuff = isDebuff and unit ~= "player"
     local showPresets = not isDebuff or type(Model.UnitBlacklistPresetValues) ~= "function"
         or #Model.UnitBlacklistPresetValues(unit, lane) > 0
     local combinedManualAndPresets = (not isDebuff or enemyDebuff) and showPresets
-    local section = b:Section(isDebuff and "Debuff Blacklist" or "Buff Blacklist",
+    local section = view:Card(isDebuff and "Debuff Blacklist" or "Buff Blacklist",
         combinedManualAndPresets and 620 or ((not isDebuff or enemyDebuff) and 538 or 446))
-    local w = section._msuf2Width or b.width or 720
-    local inner = w - 48
+    local inner = section._msuf2Width - 48
     local B = {
-        ctx = ctx, b = b, unit = unit, lane = lane, section = section, inner = inner,
+        ctx = ctx, unit = unit, lane = lane, section = section, inner = inner,
         isDebuff = isDebuff, enemyDebuff = enemyDebuff, showPresets = showPresets,
         combinedManualAndPresets = combinedManualAndPresets,
     }
@@ -619,8 +610,162 @@ local function BuildCompactUnitAuraBlacklist(ctx, b, unit, lane)
     BuildUnitBlacklistPresetsAndList(B)
 end
 
--- Search patterns that route every Custom container setting of this unit to the
--- container selector.
+-- Group blacklist rows are schema rows in the "groups" scope (the row policy lives in Model_Auras PrepareRow).
+local function BoundAura(ctx, parent, row) return AurasPage.Row(ctx, parent, row, "groups") end
+local function CreatePresetReaders(lane)
+    local function PresetValues() return Model.GroupBlacklistPresetValues(lane) end
+    -- Classic opens on the lane's default preset while the picked one is not in
+    -- this lane's list (the list starts with a category header that has no value).
+    local classicDefault = M.CLASSIC_AURA_FILTERS_REDUCED == true and (lane == "debuff" and "SATED" or "RAID_BUFFS") or nil
+    local function CurrentPreset()
+        local values = PresetValues()
+        local key = M.auraBlacklistPreset
+        if classicDefault then key = key or classicDefault end
+        for i = 1, #values do if values[i].value == key then return key end end
+        if classicDefault then return values[1] and values[1].value or classicDefault end
+        return values[1] and values[1].value
+    end
+    local function PresetSpellValues() return Model.GroupBlacklistSpellValues(lane, CurrentPreset()) end
+    return PresetValues, CurrentPreset, PresetSpellValues
+end
 
--- Explicit load-time exports for the following responsibility modules.
-Parts.BuildCompactUnitAuraBlacklist = BuildCompactUnitAuraBlacklist
+-- Group blacklist actions keep their registered owner and fixed arguments.
+local function OwnGroupAction(ctx, button, label, path, route)
+    return Schema.Owned(Controls.RegisterAuraControl(ctx, button, label, "button", path, "action", route), "groups", "auras")
+end
+local function OwnGroupTextAction(ctx, button, input, label, path, route)
+    return Schema.Owned(Controls.RegisterAuraTextAction(ctx, button, input, label, path, route), "groups", "auras")
+end
+-- The ephemeral Spell ID entry; state.value mirrors the typed text.
+local function GroupManualInput(ctx, parent, label, x, y, width, metaPath)
+    local state = { value = "" }
+    local input = BoundAura(ctx, parent, { "textinput", nil, nil, { label, width }, { x, y, width },
+        get = function() return state.value end,
+        customSetReason = SELECTION_REASON, set = function(value) state.value = value or "" end,
+        meta = AuraControlMeta(ctx, metaPath, "ephemeral"), commitOnBlur = false, textAdapter = true })
+    return input, state
+end
+-- The curated preset and spell selectors are ephemeral menu state.
+local function GroupPresetDropdown(ctx, parent, x, y, width, PresetValues, CurrentPreset, metaPath)
+    return BoundAura(ctx, parent, { "dropdown", nil, nil, { "Preset", PresetValues, width },
+        { x, y, width }, get = CurrentPreset,
+        customSetReason = SELECTION_REASON, set = function(value)
+            M.auraBlacklistPreset = value
+            M.auraBlacklistSpell = nil
+            QueueAurasPageRefresh(ctx, "group-aura-blacklist-preset")
+        end,
+        meta = AuraControlMeta(ctx, metaPath, "ephemeral") })
+end
+local function GroupSpellDropdown(ctx, parent, x, y, width, PresetSpellValues, CurrentSpell, metaPath)
+    return BoundAura(ctx, parent, { "dropdown", nil, nil, { "Spell", PresetSpellValues, width },
+        { x, y, width }, get = CurrentSpell,
+        customSetReason = SELECTION_REASON, set = function(value) M.auraBlacklistSpell = value end,
+        meta = AuraControlMeta(ctx, metaPath, "ephemeral") })
+end
+
+local function BuildCompactGroupAuraBlacklist(ctx, view, scope, lane)
+    local isDebuff = lane == "debuff"
+    -- The Classic aura backends re-apply only the Auras element for a blacklist
+    -- change, the focused path their group filters use as well.
+    local blacklistApplyMode = M.CLASSIC_AURA_FILTERS_REDUCED == true and "auras" or "visual"
+    local section = view:Card(isDebuff and "Debuff Blacklist" or "Buff Blacklist", isDebuff and 502 or 528)
+    local groupActionPath = "group-workspace.scope." .. AuraCatalogToken(scope)
+        .. ".lane." .. AuraCatalogToken(lane) .. ".blacklist"
+    local inner = section._msuf2Width - 48
+    if not isDebuff then
+        local inputW = max(140, min(floor(inner * 0.62), inner - 130))
+        local input, inputState = GroupManualInput(ctx, section, "Enter buff Spell ID, link, or name", 24, -36, inputW,
+            "group-workspace.lane.buff.blacklist.manual-input")
+        local add = ActionButton(section, "Add custom buff", 118, "primary")
+        add:SetPoint("TOPLEFT", section, "TOPLEFT", 36 + inputW, -60)
+        add:SetScript("OnClick", function()
+            local value = input and input.GetText and input:GetText() or inputState.value
+            local changed = Model.AddGroupBlacklistSpell(scope, lane, value)
+            if changed then
+                QueueGroupScope(scope, blacklistApplyMode)
+                Repaint(ctx)
+            end
+            if input and input.SetText then input:SetText("") end
+            inputState.value = ""
+            return changed and true or false
+        end)
+        OwnGroupTextAction(ctx, add, input, "Add custom buff", groupActionPath .. ".add", {
+            actionKey = "aura_group_blacklist_add_spell", actionFixedArgs = { scope = scope, lane = lane }, actionInputArg = "value",
+        })
+        AddTooltip(add, "Add custom buff", "Adds one exact buff to this group's blacklist.")
+    end
+    local curatedOffset = isDebuff and 0 or -82
+    local presetW = max(130, min(floor(inner * 0.62), inner - 138))
+    local spellW = max(160, min(floor(inner * 0.68), inner - 108))
+    local PresetValues, CurrentPreset, PresetSpellValues = CreatePresetReaders(lane)
+
+    local function CurrentSpell()
+        local values, selected = PresetSpellValues(), M.auraBlacklistSpell
+        local entries = type(Model.GroupBlacklistEntries) == "function"
+            and Model.GroupBlacklistEntries(scope, lane) or {}
+        return M.AuraControls.FirstUnblockedSpell(values, selected, M.AuraControls.BlockedSet(entries))
+    end
+    GroupPresetDropdown(ctx, section, 24, -36 + curatedOffset, presetW, PresetValues, CurrentPreset,
+        "group-workspace.lane." .. AuraCatalogToken(lane) .. ".blacklist.preset-selection")
+    local addSet = ActionButton(section, "Add entire set", 126, "primary")
+    addSet:SetPoint("TOPLEFT", section, "TOPLEFT", 36 + presetW, -60 + curatedOffset)
+    addSet:SetScript("OnClick", function()
+        local count = Model.AddGroupBlacklistPresetGroup(scope, lane, CurrentPreset())
+        if count > 0 then
+            M.auraBlacklistSpell = nil
+            QueueGroupScope(scope, blacklistApplyMode)
+            Repaint(ctx)
+        end
+        return count > 0
+    end)
+    OwnGroupAction(ctx, addSet, "Add entire set", groupActionPath .. ".add-preset-set", {
+        actionKey = "aura_group_blacklist_add_preset", actionFixedArgs = { scope = scope, lane = lane }, actionInputArg = "preset",
+    })
+    AddTooltip(addSet, "Add entire set", "Blocks every aura in the selected curated MSUF set.")
+    local selectedSummary = W.Text(section, "", 24, -92 + curatedOffset, inner, T.colors.muted)
+    GroupSpellDropdown(ctx, section, 24, -120 + curatedOffset, spellW, PresetSpellValues, CurrentSpell,
+        "group-workspace.lane." .. AuraCatalogToken(lane) .. ".blacklist.spell-selection")
+    local addSpell = ActionButton(section, "Add spell", 96)
+    addSpell:SetPoint("TOPLEFT", section, "TOPLEFT", 36 + spellW, -144 + curatedOffset)
+    addSpell:SetScript("OnClick", function()
+        local changed = Model.AddGroupBlacklistSpell(scope, lane, CurrentSpell(), true)
+        if changed then
+            M.auraBlacklistSpell = nil
+            QueueGroupScope(scope, blacklistApplyMode)
+            Repaint(ctx)
+        end
+        return changed and true or false
+    end)
+    OwnGroupAction(ctx, addSpell, "Add spell", groupActionPath .. ".add-preset-spell", {
+        actionKey = "aura_group_blacklist_add_spell", actionFixedArgs = { scope = scope, lane = lane, preset = true }, actionInputArg = "value",
+    })
+    AddTooltip(addSpell, "Add spell", "Blocks only the selected aura from the curated set.")
+    local prepared = W.Text(section, "", 24, -186 + curatedOffset, inner, T.colors.accent)
+    local refreshList
+    local search = Tool.ListSearch(ctx, section, -210 + curatedOffset, inner, groupActionPath .. ".search",
+        function() if refreshList then refreshList() end end, "groups", SELECTION_REASON)
+    local emptyText = isDebuff and "No blocked spells. Add one from the presets above."
+        or "No blocked spells. Add one above or use a preset."
+    local blockedList = M.AuraControls.BlockedSpellList(ctx, section, inner, curatedOffset, emptyText, { schemaScope = "groups",
+        remove = function(spellID)
+            if not Model.RemoveGroupBlacklistSpell(scope, lane, spellID) then return end
+            QueueGroupScope(scope, blacklistApplyMode)
+            Repaint(ctx)
+        end,
+        removePath = function(value) return groupActionPath .. ".entry." .. AuraCatalogToken(value) .. ".remove" end,
+    })
+    refreshList = function()
+        local entries = type(Model.GroupBlacklistEntries) == "function" and Model.GroupBlacklistEntries(scope, lane) or {}
+        local blocked = M.AuraControls.BlockedSet(entries)
+        M.AuraControls.PaintPresetSummary(selectedSummary, addSet, addSpell, PresetSpellValues(), blocked, CurrentSpell)
+        blockedList.Paint(entries, search.value, prepared)
+    end
+    M.TrackRefresh(ctx, refreshList)
+    if lane == "debuff" then
+        W.Text(section,
+            "Friendly debuffs: exact blocking is limited to Blizzard NeverSecret auras such as Sated/Exhaustion.",
+            24, -458, inner, T.colors.muted)
+    end
+end
+
+Tool.UnitBlacklist, Tool.GroupBlacklist = BuildCompactUnitAuraBlacklist, BuildCompactGroupAuraBlacklist

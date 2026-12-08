@@ -8,7 +8,7 @@ local Specs = M.EditorSpecs
 -- control id, saved key, read, write, apply reason and gate. A group row reads and writes the group the editor scope names
 -- (Specs.Resolve runs it in M.editorGroupScope); the lane and the tool a row belongs to are its control id and its view, so
 -- nothing here reads M.editorGroupAuraLane or M.editorGroupAuraTool. A lane's Bars rows are in Specs_AuraBars.lua (one table
--- for units and groups); the Spell indicators part stays on its page.
+-- for units and groups); the Spell indicators part's rows are in Specs_GroupIndicators.lua.
 local LANES = { "buff", "debuff", "externals" }
 local CONTROL = "menu2.gf_auras.auras."
 local NOTE = "Resolves the selected aura scope and lane, canonicalizes values and requests the aura runtime."

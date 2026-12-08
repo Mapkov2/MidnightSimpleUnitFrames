@@ -199,7 +199,7 @@ local function CheckPilot()
             assert(ui:Reveal("all frames", dispel.key, row))
             mw:RunTimers()
             local source = M.cache.opt_colors
-            assert(M.activeKey == "uf_editor" and (not source or source.editorSource and not source.wrapper:IsVisible()),
+            assert(M.activeKey == "uf_editor" and not source,
                 "inspecting a shared color opened the native color painter")
             break
         end

@@ -54,7 +54,7 @@ local function SetSectionBadgesAndStatus(sec, specs, status)
     SetSectionHeaderStatus(sec, status)
 end
 local TrackSectionRefresh = M.TrackCollapsibleRefresh
-local OnOffBadge, BadgeNumber, OptionText = M.OnOffBadge, M.BadgeNumber, M.OptionText
+local OnOffBadge, BadgeNumber = M.OnOffBadge, M.BadgeNumber
 local function NewScopeCopyPopup(ctx, copy)
     return Shared.MakeScopeCopyPopup(copy, {
         controlDomain = "group",
@@ -89,16 +89,11 @@ local function NewScopeCopyPopup(ctx, copy)
         end,
     })
 end
-local SetOptionEnabled = W.SetControlEnabled
-local SetOptionsEnabled = W.SetControlsEnabled
 M.Assign(GroupPage, {
     NewScopeCopyPopup = NewScopeCopyPopup,
     RegisterControl = RegisterGroupControl,
-    SetOptionEnabled = SetOptionEnabled,
-    SetOptionsEnabled = SetOptionsEnabled,
     SetSectionBadgesAndStatus = SetSectionBadgesAndStatus,
     TrackSectionRefresh = TrackSectionRefresh,
     OnOffBadge = OnOffBadge,
     BadgeNumber = BadgeNumber,
-    OptionText = OptionText,
 })

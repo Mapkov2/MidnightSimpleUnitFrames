@@ -246,7 +246,7 @@ collector, as used by the Style owner's dependent-control refresh.
 | binding = scopeValue | Explicit corner scalar getter/setter policy. |
 | target, writeDefault | Selected corner field and original commit fallback. |
 | scale, fallback, select, afterSet | Scaling, state selection and ordered zero-argument callback. |
-| bind | GroupRecord/Selected/Commands special owner, including GroupNestedBinding; never rebound. |
+| bind | GroupRecord/Selected/Commands special owner; never rebound. |
 | lifecycle | Widget-dependent factory for an existing command tuple. |
 | source | Existing record provider; otherwise the record owner's config. |
 | get/set, convert, afterWrite | Exceptional accessors or conversion and companion write. |
@@ -261,9 +261,9 @@ bool, number, value and write. GroupCommands receives the actual commands table
 plus meta/stepMeta providers. An explicit row.get/set pair uses row[3] as its
 fallback; otherwise the existing lifecycle factory or command-table entry owns
 the accessors. Rows do not carry a separate command object.
-GroupNestedBinding delegates to the existing nested-number binder. Colors forwards
-named title/note/historyLabel/historySource/offsetX/textSettings options unchanged
-to the original shortcut/reference controller, without a second binding owner.
+Colors forwards named title/note/historyLabel/historySource/offsetX/textSettings
+options unchanged to the original shortcut/reference controller, without a second
+binding owner.
 
 ### Shared native chrome and unit rows
 

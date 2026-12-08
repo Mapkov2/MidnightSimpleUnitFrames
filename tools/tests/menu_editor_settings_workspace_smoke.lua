@@ -61,9 +61,7 @@ local function turnOn(group)
 end
 local function open(unit, part)
     local ui, group = frameEditor(unit, part)
-    -- Spell indicators edits its spells in the inspector; the old page stays reachable as a list of the Aura lists tool.
-    if part == "Spell indicators" then assert(M.AuraLists.Open(unit, part), "missing spell list on " .. unit)
-    else card(unit, part):Click("LeftButton") end
+    card(unit, part):Click("LeftButton")
     mw:RunTimers()
     local page = group and "gf_editor" or "uf_editor"
     assert(M.activeKey == page, "list left its frame editor")
@@ -72,7 +70,7 @@ local function open(unit, part)
     ui:Paint()
     assert(ui.elementPanel:IsVisible() and not ui.inspector:IsVisible(), "inspector overlaps the list")
     assert(ui.auraListTool.scroll:IsVisible() and not ui.previewColumn:IsVisible())
-    assert(ui.auraListTool.back:IsVisible() and not ui.auraListTool.selector:IsVisible())
+    assert(ui.auraListTool.back:IsVisible() and not ui.auraListTool.selector, "the part list picks the list: the tool has no list selector")
     return assert(ui.auraListEntry)
 end
 local function control(entry, suffix)
@@ -91,6 +89,22 @@ for _, item in ipairs(M.navItems) do assert(item.key ~= "aura_lists", "standalon
 local before = stored()
 assert(whitelisted() == 0)
 open("target", "Buffs")
+-- The normal and the maximized window each keep their own copy of a list, built at that window's width: a copy built for one
+-- and shown in the other would be scaled down (cut headings) or stay narrow.
+local function listAt(state, width)
+    M.frame._msuf2WindowState = state
+    local ui = frameEditor("target", "Buffs")
+    ui.body:SetSize(width, 540)
+    ui:Layout()
+    assert(M.AuraLists.Open("target", "Buffs"))
+    mw:RunTimers()
+    return ui.auraListEntry
+end
+local normalList = listAt("normal", 1250)
+local wideList = listAt("maximized", 1850)
+assert(wideList ~= normalList and wideList.wrapper:GetWidth() > normalList.wrapper:GetWidth(),
+    "the maximized window shows the list built for the normal one")
+assert(listAt("normal", 1250) == normalList, "the normal window did not show its own copy of the list again")
 local custom = open("target", "Custom container 2")
 assert(stored() == before, "browsing a sparse profile materialized a custom container")
 local input = control(custom, ".custom-container.whitelist.input")
@@ -146,7 +160,6 @@ mw:RunTimers()
 _, buffs = card("target", "Buffs")
 assert(#buffs.lines == 0 and not buffs.says(hint), "the hint outlived the next write")
 local playerList = open("player", "Custom container 2")
-playerList.sections.aura_reminder_enchants_2._msuf2CollapsibleEntry.SetOpenImmediate(true)
 local enchant = control(playerList, ".custom-container.reminder.enchant-main-hand")
 assert(M.ControlSchema.ResolvePath(enchant._msuf2ControlSchema) == "auras3.customContainers.perUnit.player.items.2.reminderEnchantMainHand")
 enchant._msuf2CommandAction.set(true)
@@ -263,7 +276,8 @@ if first and first.entry.on ~= nil then
     end
 end
 -- The group's Auras part lists both blacklists inline, a card each, stacked: the cards of the two lanes' own parts. An entry added
--- on one shows on the other, and a card's button opens the full editor at its list with the selector, from Auras and back to it.
+-- on one shows on the other, and a card's button opens the full editor at its list (its first card names it), from Auras and
+-- back to it.
 local buffCard, buffList = card("party", "Auras", 1)
 local debuffCard, debuffList = card("party", "Auras", 2)
 assert(buffList.setting.label == "Buff Blacklist" and debuffList.setting.label == "Debuff Blacklist", "Auras must stack its two lists")
@@ -280,8 +294,9 @@ local auras = M.cache.gf_editor.editorUI
 debuffCard = card("party", "Auras", 2)
 debuffCard:Click("LeftButton")
 mw:RunTimers()
-assert(auras.inspectedKey == "Auras" and auras.auraListTool.frame:IsShown() and auras.auraListTool.selector:IsVisible()
-    and auras.auraListTool.selector:GetValue() == "debuff", "the Debuff Blacklist card did not open its list")
+local listTitle = auras.auraListEntry.firstCard.title:GetText()
+assert(auras.inspectedKey == "Auras" and auras.auraListTool.frame:IsShown() and listTitle == M.Tr("Debuff Blacklist"),
+    "the Debuff Blacklist card did not open its list: " .. tostring(listTitle))
 auras.auraListTool.back:Click("LeftButton")
 assert(auras.inspectedKey == "Auras" and auras.inspector:IsVisible(), "Back left the Auras part")
 -- The editor's own search finds a card by the name of its list.
@@ -296,21 +311,24 @@ auras.search:SetText("")
 World.FireScript(auras.search, "OnTextChanged", true)
 open("raid", "Debuffs")
 M.gfScope = "raid"
-local spells = open("party", "Spell indicators")
-assert(spells.sections.si, "missing native spell indicator editor")
+-- The Spell Icons list is the Spell indicators part itself: it opens in the inspector, and its rows write the party profile only.
+local spells = frameEditor("party", "Spell indicators")
+assert(M.AuraLists.Open("party", "Spell indicators") and spells.inspectedKey == "Spell indicators" and spells.inspector:IsVisible()
+    and not (spells.auraListTool and spells.auraListTool.frame:IsShown()), "the Spell Icons list is not the Spell indicators part")
+local specRow
+for _, setting in ipairs(spells.partByKey["Spell indicators"].settings) do
+    if setting.control == "menu2.gf_auras.group.spell.spec" then specRow = setting end
+end
 local party, raid = mw.core.GF.GetConf("party"), mw.core.GF.GetConf("raid")
 local raidSpec = raid.spellIndicators and raid.spellIndicators.spec
-control(spells, ".spell.spec")._msuf2CommandAction.set("multi")
+assert(M.EditorSpecs.RowAccess(assert(specRow, "missing native spell indicator editor"), "party")).set("multi")
 assert(party.spellIndicators.spec == "multi", "group spell dropdown changed the wrong scope")
 assert((raid.spellIndicators and raid.spellIndicators.spec) == raidSpec, "party spell edit changed the raid profile")
 open("target", "Buffs")
 assert(M.gfScope == "raid", "list page leaked its temporary group scope")
-assert(M.AuraLists.Open("target", "Auras") and ui.inspectedKey == "Aura lists" and ui.auraListTool.selector:IsVisible())
-ui.auraListTool.selector:GetScript("OnClick")(ui.auraListTool.selector)
-assert(M.Widgets.IsDropdownOpen())
-M.Widgets.CloseDropdown()
-ui.auraListTool.selector._msuf2OnValueChanged("custom2")
-assert(ui.inspectedKey == "Aura lists" and ui.auraListTool.selector:IsVisible())
+assert(M.AuraLists.Open("target", "Auras") and ui.inspectedKey == "Aura lists" and ui.auraListTool.frame:IsShown())
+-- From Aura lists the part list picks another list: Custom container 2 opens its own, and Back returns to that part.
+assert(M.AuraLists.Open("target", "Custom container 2") and ui.inspectedKey == "Custom container 2" and ui.auraListTool.frame:IsShown())
 ui.auraListTool.back:Click("LeftButton")
 assert(ui.inspectedKey == "Custom container 2" and not ui.auraListEntry and ui.inspector:IsVisible())
 assert(ui:SelectPart("Aura lists"))

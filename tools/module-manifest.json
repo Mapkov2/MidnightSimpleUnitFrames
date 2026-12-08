@@ -15012,24 +15012,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_Blacklist.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "loads": [
-        {
-          "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterGroupPreview.xml",
-          "order": 48,
-          "line": "    <Script file=\"{file}\"/>\n"
-        }
-      ]
-    },
-    {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Auras_Custom.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15046,7 +15029,7 @@
       ]
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_Group.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Auras_Group.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -15534,6 +15517,17 @@
         "TBC"
       ],
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicators_Spells.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicators_SpellControls.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupIndicators_Spells.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupLayout.lua",
@@ -17039,7 +17033,7 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Lists.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_AuraLists.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17047,10 +17041,10 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Auras_Custom.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Style.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_AuraLists_Blacklists.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17058,10 +17052,10 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Auras_Custom.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace_Setup.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_AuraLists_Containers.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17069,7 +17063,7 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_CustomWorkspace.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Auras_Custom.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_UnitVisual_Power.lua",

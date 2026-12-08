@@ -167,15 +167,16 @@ local function FilterSpellEntries(entries, searchValue)
     return query, visible
 end
 --- A scrolling spell list in an aura section: the scroll frame at (24, y),
---- height px tall, and its child, styled like the other nested lists.
-local function SpellListScroll(section, y, inner, height)
+--- height px tall, and its child (childHeight px, default height), styled like
+--- the other nested lists; the wheel scrolls step px (default one 44 px row).
+local function SpellListScroll(section, y, inner, height, childHeight, step)
     local listScroll = PixelLayoutRegion(CreateFrame("ScrollFrame", nil, section))
     listScroll:SetPoint("TOPLEFT", section, "TOPLEFT", 24, y)
     listScroll:SetSize(inner - 20, height)
     local listChild = PixelLayoutRegion(CreateFrame("Frame", nil, listScroll))
-    listChild:SetSize(inner - 44, height)
+    listChild:SetSize(inner - 44, childHeight or height)
     listScroll:SetScrollChild(listChild)
-    M._StyleNestedAuraScrollFrame(listScroll, section, 44)
+    M._StyleNestedAuraScrollFrame(listScroll, section, step or 44)
     return listScroll, listChild
 end
 --- Row i of a 44 px spell list: a 40 px card across the list child.

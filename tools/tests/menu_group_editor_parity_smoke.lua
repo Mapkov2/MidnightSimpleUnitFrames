@@ -175,7 +175,8 @@ for _, scope in ipairs(scopes) do
     Check(selected and anchored and exact, "the add hit did not open for " .. scope)
     Check(M.activeKey == "gf_editor" and ui.scope == scope and ui.inspectedKey == "Spell indicators",
         "the add hit opened another scope or part: " .. scope)
-    Check(ui.auraListEntry and ui.auraListTool.frame:IsVisible(), "the Spell Icons workspace stayed closed for " .. scope)
+    Check(ui.inspector:IsVisible() and not (ui.auraListTool and ui.auraListTool.frame:IsVisible()),
+        "the add hit did not land in the Spell indicators part for " .. scope)
     Check(flashed and flashed._isAddTile and flashed:IsVisible() and flashed.addText:IsShown(), "the + tile was not flashed for " .. scope)
 end
 M.Theme.PlayNeonFlash = flash
@@ -185,7 +186,8 @@ Settle()
 Check(api.OpenSearchTarget(record.key, "Add custom group spell indicator", record.label, nil, record.route, record.exactTarget),
     "the add hit failed from another page")
 Settle()
-Check(M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI.auraListEntry, "the add hit from another page did not open the workspace")
+Check(M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI.inspectedKey == "Spell indicators",
+    "the add hit from another page did not open the Spell indicators part")
 
 -- 3. Target Highlight's outline note is a warning; the unit editor's castbar note and the group's own plain note are not.
 local T = M.Theme

@@ -317,7 +317,6 @@ local function BuildPageEntry(key, hidden)
     local specVersion = spec and spec.version
     local layoutVersion = M._msuf2LayoutVersion or 0
     local layoutSlot = M.CurrentPageLayoutSlot(key)
-    local editorSource = hidden == "editor"
     local storageSlot = M.PageStorageSlot(key, layoutSlot)
     local cached = M.cache and M.cache[key]
     if cached and (cached._msuf2BuildIncomplete or (specVersion and cached.version ~= specVersion)) then
@@ -349,7 +348,7 @@ local function BuildPageEntry(key, hidden)
             cached = nil
         end
     end
-    if cached and ((cached.hiddenBuild and not hidden) or (cached.editorSource and hidden ~= "editor")) then
+    if cached and cached.hiddenBuild and not hidden then
         M.DisposePageHeader(cached)
         if cached.wrapper and cached.wrapper.Hide then cached.wrapper:Hide() end
         if cached.wrapper and cached.wrapper.SetParent then cached.wrapper:SetParent(nil) end
@@ -385,7 +384,6 @@ local function BuildPageEntry(key, hidden)
         layoutWidth = CONTENT_W,
         layoutHeight = CONTENT_H,
         hiddenBuild = hidden == true,
-        editorSource = editorSource,
     }
     M.cache[key] = entry
     M.RememberPageLayoutVariant(key, entry)
@@ -471,7 +469,7 @@ function M.SelectPage(key)
     end
     -- A cancelled window animation can leave new metrics on the same page.
     -- Reuse the fast path only after its retained layout has caught up.
-    if key == M.activeKey and cached and not cached.editorSource and cached.layoutWidth == CONTENT_W and cached.layoutHeight == CONTENT_H
+    if key == M.activeKey and cached and cached.layoutWidth == CONTENT_W and cached.layoutHeight == CONTENT_H
         and EntryShowsCurrentView(cached, key, spec) then
         M.sessionLastPage = key
         M.RememberPrimaryNavPage(key)

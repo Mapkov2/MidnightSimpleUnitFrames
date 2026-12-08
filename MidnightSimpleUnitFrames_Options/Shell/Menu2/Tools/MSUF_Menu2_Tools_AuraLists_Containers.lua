@@ -1,41 +1,94 @@
--- Custom Aura lists tools; retains the shared per-build container context.
+-- The custom container lists of the aura list tool: Custom 1-3's whitelist with the player's weapon enchants, the player's
+-- Defensive Buffs (the predefined switches and the custom buffs) and the Dots on target of the other units, with the search,
+-- priority order and drag of their rows. Tools_AuraLists.lua shows them; every control keeps the 7.0 tool's search identity
+-- and write, into the container's native record the runtime and the previews read.
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local Parts = M.CustomAuraWorkspaceParts
-local PixelLayoutRegion = Parts.PixelLayoutRegion
-local W = Parts.W
-local T = Parts.T
-local Model = Parts.Model
-local AurasPage = Parts.AurasPage
-local CreateFrame = Parts.CreateFrame
-local floor = Parts.floor
-local max = Parts.max
-local min = Parts.min
-local tonumber = Parts.tonumber
-local tostring = Parts.tostring
-local BindSwitch = Parts.BindSwitch
-local BindSlider = Parts.BindSlider
-local BindDropdown = Parts.BindDropdown
-local ActionButton = Parts.ActionButton
-local AddTooltip = Parts.AddTooltip
-local AuraCatalogToken = Parts.AuraCatalogToken
-local AuraControlMeta = Parts.AuraControlMeta
-local FilterSpellEntries = Parts.FilterSpellEntries
-local MatchSuffix = Parts.MatchSuffix
-local NATIVE_EXACT_AURA_FILTERS_TEXT = Parts.NATIVE_EXACT_AURA_FILTERS_TEXT
-local Repaint = Parts.Repaint
-local RegisterAuraControl = Parts.RegisterAuraControl
-local RegisterAuraTextAction = Parts.RegisterAuraTextAction
-local Tr = Parts.Tr
-local REMINDERS_AVAILABLE = Parts.REMINDERS_AVAILABLE
-local TRANSLATED_TITLE = Parts.TRANSLATED_TITLE
-local ContainerTitle = Parts.ContainerTitle
-local BindListSearch = Parts.BindListSearch
-local BindInputAction = Parts.BindInputAction
-local AddSpellRoute = Parts.AddSpellRoute
-local ListScroll = Parts.ListScroll
-local RowAction = Parts.RowAction
-local RowPriorityDrag = Parts.RowPriorityDrag
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/Menu2/Tools/MSUF_Menu2_Tools_AuraLists_Containers.lua")
+local W, T, AurasPage, Tool = M.Widgets, M.Theme, M.AurasPage, M.AuraListTool
+local A3 = MSUF.MSUF_Auras3
+local Model = A3 and A3.MenuModel
+assert(W and T and Model and M.AuraSettings and M.AuraControls,
+    "Custom aura workspace requires widgets, theme, model and shared aura controls")
+local CreateFrame = CreateFrame
+local floor, max, min = math.floor, math.max, math.min
+local tonumber, tostring, type = tonumber, tostring, type
+local BindSwitch, BindSlider = AurasPage.Switch, AurasPage.Slider
+local BindDropdown, BindTextInput = AurasPage.Dropdown, AurasPage.TextInput
+local ActionButton, AddTooltip = M.AuraControls.ActionButton, M.AuraControls.AddTooltip
+local ApplyUnit, AuraCatalogToken, AuraControlMeta = M.AuraControls.ApplyUnit, M.AuraControls.AuraCatalogToken, M.AuraControls.AuraControlMeta
+local ConfigureAuraSpellPriorityDrag, FilterSpellEntries = M.AuraControls.ConfigureAuraSpellPriorityDrag, M.AuraControls.FilterSpellEntries
+local MatchSuffix, Tr = M.AuraSettings.MatchSuffix, M.AuraSettings.Tr
+local NATIVE_EXACT_AURA_FILTERS_TEXT = M.AuraSettings.NATIVE_EXACT_AURA_FILTERS_TEXT
+-- A list edit repaints the list in place.
+local Repaint, REMINDERS_AVAILABLE = M.AuraControls.Repaint, M.CustomAuraWorkspaceParts.REMINDERS_AVAILABLE
+local RegisterAuraControl = AurasPage.Bound(M.AuraControls.RegisterAuraControl)
+local RegisterAuraTextAction = AurasPage.Bound(M.AuraControls.RegisterAuraTextAction)
+local BindListSearch, ListScroll = Tool.ListSearch, M.AuraControls.SpellListScroll
+-- Section titles compose the translated container name into one translated
+-- format string, so they are shown as they are.
+local TRANSLATED_TITLE = { translated = true }
+local function ContainerTitle(C)
+    if C.isPlayerDefensives or C.isTargetDots then return Tr(C.containerLabel) end
+    return M.Format("Custom %d", C.index)
+end
+--- An ephemeral text input and the button that submits it. A successful
+--- submit (spec.submit) clears the input, applies spec.reason with a refresh
+--- and repaints; the button is the input's registered search text action.
+local function BindInputAction(C, section, spec)
+    local ctx, Apply = C.ctx, C.Apply
+    local inputValue = ""
+    local input = BindTextInput(ctx, section, spec.label, 24, spec.y, spec.width,
+        function() return inputValue end,
+        function(value) inputValue = value or "" end,
+        false, AuraControlMeta(ctx, spec.path, "ephemeral"))
+    local button = ActionButton(section, spec.button, spec.buttonWidth, spec.role)
+    button:SetPoint(spec.point, section, spec.point, spec.x, spec.buttonY)
+    button:SetScript("OnClick", function()
+        local value = input and input.GetText and input:GetText() or inputValue
+        local changed = spec.submit(value)
+        if changed then
+            if input and input.SetText then input:SetText("") end
+            inputValue = ""
+            Apply(spec.reason, true)
+            Repaint(ctx)
+        end
+        return changed and true or false
+    end)
+    RegisterAuraTextAction(ctx, button, input, spec.button, spec.actionPath, spec.route)
+    return input, button
+end
+--- The search action contract of every input that adds a tracked spell.
+local function AddSpellRoute(C)
+    return {
+        actionKey = "aura_custom_whitelist_add_spell",
+        actionFixedArgs = { scope = C.unit, index = C.index },
+        actionInputArg = "value",
+    }
+end
+--- A row button that runs op(spellID) on its row's spell; when that changed
+--- the container it applies reason with a refresh and repaints.
+local function RowAction(C, row, button, reason, op)
+    local ctx, Apply = C.ctx, C.Apply
+    button:SetScript("OnClick", function()
+        if row._spellID and op(row._spellID) then
+            Apply(reason, true)
+            Repaint(ctx)
+        end
+    end)
+end
+--- Dragging a tracked-spell row moves its spell and activates Custom Priority.
+local function RowPriorityDrag(C, row, listChild, rowHeight, reason)
+    local ctx, unit, index, Apply = C.ctx, C.unit, C.index, C.Apply
+    AddTooltip(row, "Drag to reorder", "Drag this row to a new position. Reordering activates Custom Priority.")
+    ConfigureAuraSpellPriorityDrag(row, row, listChild, rowHeight, function(spellID, target)
+        if Model.MoveCustomContainerSpellToIndex(unit, index, spellID, target) then
+            Model.EnableCustomContainerSpellPriority(unit, index)
+            Apply(reason, true)
+            Repaint(ctx)
+        end
+    end)
+end
 
 --- A Custom Priority spell list (Dots on target, or the Whitelist when
 --- L.whitelist is set). Rows are built on demand by L.newRow(C, L, i); the
@@ -146,8 +199,6 @@ local function PriorityList(C, L)
         end
     end
 end
---- The section's ::: shortcut is the only visible entry to this color, so the
---- bound inline swatch and its title stay hidden.
 --- The predefined class defensives of Player Defensives: one switch per spell
 --- in a scroll list filtered by the Search text. Returns the list's painter.
 local function BuildPredefinedDefensives(C, section, inner, predefined, predefinedStatus, search)
@@ -261,11 +312,11 @@ end
 -- same local names the inline body used; a builder returns true when its tool
 -- matched, so the dispatcher keeps the original first-match order.
 local function BuildCustomDefensivesTool(C)
-    local ctx, b, unit, index, tool, customActionPath, isPlayerDefensives = C.ctx, C.b, C.unit, C.index, C.tool, C.customActionPath, C.isPlayerDefensives
+    local ctx, view, unit, index, tool, customActionPath, isPlayerDefensives = C.ctx, C.view, C.unit, C.index, C.tool,
+        C.customActionPath, C.isPlayerDefensives
     if tool == "defensives" and isPlayerDefensives then
-        local section = b:Section("Defensive Buffs", 560)
-        local w = section._msuf2Width or b.width or 720
-        local inner = w - 48
+        local section = view:Card("Defensive Buffs", 560)
+        local inner = section._msuf2Width - 48
         local predefined = Model.PlayerDefensiveClassEntries
             and Model.PlayerDefensiveClassEntries(true) or {}
         local predefinedStatus = W.Text(section, "", 24, -34, inner, T.colors.accent)
@@ -330,11 +381,11 @@ local function NewDotRow(C, L, i)
 end
 --- A Dots on target row's name, its three search actions and Up/Down state.
 local function BuildCustomDotsTool(C)
-    local ctx, b, unit, index, tool, customActionPath, isTargetDots, Apply = C.ctx, C.b, C.unit, C.index, C.tool, C.customActionPath, C.isTargetDots, C.Apply
+    local ctx, view, unit, index, tool, customActionPath, isTargetDots, Apply = C.ctx, C.view, C.unit, C.index, C.tool,
+        C.customActionPath, C.isTargetDots, C.Apply
     if tool == "dots" and isTargetDots then
-        local section = b:Section("Dots on target", 430)
-        local w = section._msuf2Width or b.width or 720
-        local inner = w - 48
+        local section = view:Card("Dots on target", 430)
+        local inner = section._msuf2Width - 48
         local values = Model.TargetDotValues and Model.TargetDotValues() or {}
         local selected
         for i = 1, #values do
@@ -396,11 +447,11 @@ local function BuildCustomDotsTool(C)
 end
 
 local function BuildCustomWhitelistEnchants(C)
-    local ctx, b, unit, index, customActionPath, item, Apply, Grid = C.ctx, C.b, C.unit, C.index, C.customActionPath, C.item, C.Apply, C.Grid
+    local ctx, view, unit, index, customActionPath, item, Apply, Grid = C.ctx, C.view, C.unit, C.index, C.customActionPath,
+        C.item, C.Apply, C.Grid
     if unit == "player" then
-        local ench = AurasPage.Section(b, "aura_reminder_enchants_" .. tostring(index),
-            "Weapon enchants", 284, false)
-        local ew = ench._msuf2Width or b.width or 720
+        local ench = view:Card("Weapon enchants", 284)
+        local ew = ench._msuf2Width
         local eInner = ew - 48
         local ecol, egap = Grid(ew, 2)
         -- One weapon slot: its reminder switch writes the record key and repaints.
@@ -468,12 +519,6 @@ local function BuildCustomWhitelistEnchants(C)
             else
                 enchantStatus:SetText("No item bound · these slots only indicate.")
             end
-            if W.SetCollapsibleBadges then
-                W.SetCollapsibleBadges(ench, {{
-                    text = tracked > 0 and M.Format("%d tracked", tracked) or Tr("Off"),
-                    kind = tracked > 0 and "accent" or "muted", showWhenClosed = true,
-                }})
-            end
         end)
     end
 end
@@ -521,11 +566,10 @@ end
 --- A Whitelist row's name, its click and filter notes, the keep switch pair
 --- and its Remove search action.
 local function BuildCustomWhitelistTool(C)
-    local ctx, b, unit, index, tool, customActionPath, item = C.ctx, C.b, C.unit, C.index, C.tool, C.customActionPath, C.item
+    local ctx, view, unit, index, tool, customActionPath, item = C.ctx, C.view, C.unit, C.index, C.tool, C.customActionPath, C.item
     if tool == "whitelist" then
-        local section = b:Section(M.Format("%s Whitelist", ContainerTitle(C)), 430, TRANSLATED_TITLE)
-        local w = section._msuf2Width or b.width or 720
-        local inner = w - 48
+        local section = view:Card(M.Format("%s Whitelist", ContainerTitle(C)), 430, TRANSLATED_TITLE)
+        local inner = section._msuf2Width - 48
         local auraType = item.auraType == "DEBUFF" and "DEBUFF" or "BUFF"
         -- Whole sentences per lane: inserting the noun with %s breaks declension in
         -- German and Russian. `auraNoun` itself stays raw - it feeds Search action ids.
@@ -578,9 +622,29 @@ local function BuildCustomWhitelistTool(C)
     end
 end
 
-
-Parts.BuildCustomDefensivesTool = BuildCustomDefensivesTool
-
-Parts.BuildCustomDotsTool = BuildCustomDotsTool
-
-Parts.BuildCustomWhitelistTool = BuildCustomWhitelistTool
+--- The list tool of a unit's custom container index: Custom 1-3's whitelist, the player's Defensive Buffs or another unit's
+--- Dots on target (tool names which). It runs inside the unit editor's aura view, whose item stands for the container's record.
+function Tool.Container(ctx, view, unit, index, tool)
+    index = max(1, min(type(Model.CustomContainerMax) == "function" and Model.CustomContainerMax() or 3, tonumber(index) or 1))
+    -- The selected Custom Aura index is part of an action's executable
+    -- identity.  Reusing one path for Custom 1/2/3 made the generated schema
+    -- collapse three different fixed argument contracts into one action.
+    local customActionPath = "custom-container.custom" .. tostring(index)
+    local isPlayerDefensives = unit == "player" and index == 4
+    local isTargetDots = unit ~= "player" and index == 4
+    local containerLabel = isPlayerDefensives and "Defensive Buffs"
+        or (isTargetDots and "Dots on target" or ("Custom " .. tostring(index)))
+    local item = M.UnitEditorAuraRows.Item(unit, index)
+    local function Apply(reason, rebuild) ApplyUnit(ctx, unit, reason or "AURAS3_CUSTOM_CONTAINER", rebuild == true) end
+    local function Grid(w, count, gap)
+        gap = gap or 10
+        return floor(((w - 48) - gap * (count - 1)) / count), gap
+    end
+    local C = {
+        ctx = ctx, view = view, unit = unit, index = index, tool = tool,
+        customActionPath = customActionPath, isPlayerDefensives = isPlayerDefensives,
+        isTargetDots = isTargetDots, containerLabel = containerLabel, item = item, Apply = Apply, Grid = Grid,
+    }
+    if BuildCustomDefensivesTool(C) or BuildCustomDotsTool(C) then return end
+    BuildCustomWhitelistTool(C)
+end

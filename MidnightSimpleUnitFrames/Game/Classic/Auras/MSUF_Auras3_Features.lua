@@ -199,7 +199,7 @@ function Features.CompileSettingsFilter(filters, helpful)
 end
 
 --- Custom container filters. The menu offers a container the full Retail
---- switch set on every client (MSUF_Menu2_Auras_CustomWorkspace.lua), and
+--- switch set on every client (MSUF_Menu2_Model_Auras_Custom.lua), and
 --- Retail ANDs each enabled switch into the container's native filter string
 --- (NativeFilter in Auras3/Runtime/MSUF_Auras3_Runtime_ConfigValues.lua).
 --- Classic resolves the same switches as post-scan requirements; only PLAYER

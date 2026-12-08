@@ -123,12 +123,12 @@ for client in client_suffixes():
           < options.index(menu + "MSUF_Menu2_Widgets_PageBuilder.lua"),
           client, "Menu2 color picker must load right after the widgets")
     suffix = "" if client == "Mainline" else "_Classic"
-    # Every client loads the Retail aura page and its Group and Preview siblings:
+    # Every client loads the Retail aura model and its Group and Preview siblings:
     # the siblings read M.AurasPage, and the preview reads M.AuraGroupSettings.
-    workspace = menu + "Pages/MSUF_Menu2_Auras_CustomWorkspace.lua"
+    workspace = menu + "Model/MSUF_Menu2_Model_Auras_Custom.lua"
     check(options.count(workspace) == 1, client, "shared Custom workspace must load exactly once")
     auraPage = menu + "Model/MSUF_Menu2_Model_Auras.lua"
-    auraGroup = menu + "Pages/MSUF_Menu2_Auras_Group.lua"
+    auraGroup = menu + "Model/MSUF_Menu2_Model_Auras_Group.lua"
     auraPreview = menu + "Preview/MSUF_Menu2_Auras_Preview.lua"
     for page in (auraPage, auraGroup, auraPreview):
         check(options.count(page) == 1, client, page, "must load exactly once")

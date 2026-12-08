@@ -114,8 +114,8 @@ local function Chip(kind, box, key)
     end
 end
 
--- 1. The list tool.
-local TOOLS = { unit = { { "player", "Buffs" }, { "player", "Debuffs" } }, group = { { "party", "Buffs" }, { "party", "Spell indicators" } } }
+-- 1. The list tool. (Spell indicators edits its spells in the part itself and opens no list tool.)
+local TOOLS = { unit = { { "player", "Buffs" }, { "player", "Debuffs" } }, group = { { "party", "Buffs" }, { "party", "Debuffs" } } }
 for _, kind in ipairs((only == nil or only == 1) and { "unit", "group" } or {}) do
     for _, case in ipairs(TOOLS[kind]) do
         local scope, key = case[1], case[2]

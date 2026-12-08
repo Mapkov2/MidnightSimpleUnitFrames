@@ -278,9 +278,8 @@ local specRecords = assert(loadfile(root .. "/tools/menu_spec_records.lua"))()(M
 local EDITOR_PAGES = {}
 for _, key in ipairs({ "uf_player", "uf_target", "uf_focus", "uf_targettarget", "uf_focustarget", "uf_pet", "uf_pettarget", "uf_boss",
     "uf_arena", "gf_layout", "gf_bars", "gf_auras", "gf_indicators", "gf_priority", "opt_bars", "opt_castbar",
-    "classpower", "auras3_buffs", "auras3_debuffs", "auras3_styling" }) do EDITOR_PAGES[key] = true end
--- aura_lists is the one editor source that is a real workspace, not a page body: it builds.
-for key in pairs(M.editorSources) do assert(EDITOR_PAGES[key] or key == "aura_lists", "editor source page not trapped: " .. key) end
+    "classpower", "auras3_buffs", "auras3_debuffs", "auras3_styling", "aura_lists" }) do EDITOR_PAGES[key] = true end
+for key in pairs(M.editorSources) do assert(EDITOR_PAGES[key], "editor source page not trapped: " .. key) end
 for key in pairs(EDITOR_PAGES) do
     local descriptor = M.PageDescriptor(key)
     if descriptor then descriptor.build = function() error("editor-source page body built: " .. key) end end
@@ -311,19 +310,11 @@ for _, key in ipairs(pages) do
     end
     assert(not entry._msuf2BuildIncomplete, key .. ": incomplete page")
 end
--- Build the finite Custom Aura tools as real page-owned declarations. Their
--- positional controls are otherwise absent from a default unit page's first view.
--- A bare host entry of the unit page key stands in for the page (the shape UnitTextureLayer gives its slot views).
-for _, unit in ipairs({ "player", "target" }) do
-    local key = "uf_" .. unit
-    local entry = { key = key, wrapper = env.CreateFrame("Frame", nil, M.frame), refreshers = {}, fontStrings = {}, searchWidgets = {},
-        editorSource = true }
-    local ctx = M.CreateContext(key, entry.wrapper, entry)
-    for index = 1, 4 do
-        for _, tool in ipairs({ "filters", "layout", "appearance", "effect", "behavior", "setup", "whitelist" }) do
-            local builder = M.Widgets.PageBuilder(ctx)
-            M.BuildAuras3CompactCustomWorkspace(ctx, builder, unit, index, tool)
-        end
+-- Build every list of the aura list tool (the unit blacklists, the custom containers' lists, the group blacklists) as real
+-- declarations: the editor builds one only when its list card opens it.
+for _, unit in ipairs({ "player", "target", "party" }) do
+    for _, list in ipairs(unit == "party" and { "buff", "debuff" } or { "buff", "debuff", "custom1", "custom2", "custom3", "custom4" }) do
+        M.AuraListTool.Show(unit, list, 720)
     end
 end
 M.gfScope = "party"
@@ -785,20 +776,22 @@ for name, original in pairs(mw.core.ApplyService) do
     end
 end
 local function ReplayScalarEdges()
-    local cases = 0
+    local cases, clampCases = 0, 0
     for _, control in ipairs(controls) do
         local id, spec = control.frozen.id, control.spec
-        if id == "H4.ResourceExtras.3" or id == "H4.UnitSections.5" then
+        -- The custom container Maximum duration slider: below and above its 0-180 clamp, and a fraction its rounding owns.
+        local clamped = id == "J5.CustomStyle.1"
+        if id == "H4.ResourceExtras.3" or id == "H4.UnitSections.5" or clamped then
             local original = Copy(M.EnsureDB())
             local setter = M.ControlSchema.Setter(spec)
             local key = M.ControlSchema.ResolvePath(spec):match("([^.]+)$")
-            local values = { true, false }
+            local values = clamped and { -5, 200, 12.6 } or { true, false }
             if id == "H4.ResourceExtras.3" then
                 values = ({ target = { "CLASS", "PLAYER" }, resource = { "RAGE", "ALL" },
                     value = { -30, 25000000, "240" }, width = { 1, 20 },
                     direction = { "BELOW", "ABOVE" } })[key] or values
             end
-            for scenario = 1, 4 do
+            for scenario = 1, clamped and 1 or 4 do
                 local baseline = Copy(original)
                 if id == "H4.ResourceExtras.3" then
                     if scenario == 1 then baseline.bars.resourceMarks = nil
@@ -806,7 +799,7 @@ local function ReplayScalarEdges()
                     else baseline.bars.resourceMarks = { { target = "PLAYER", resource = "ALL",
                         mode = scenario == 3 and "PERCENT" or "ABSOLUTE", value = 240,
                         width = 2, mark = true, threshold = false, direction = "ABOVE" } } end
-                else
+                elseif not clamped then
                     local unit = M.ControlSchema.ResolvePath(spec):match("^([^.]+)")
                     baseline[unit].useBlizzardFrame = scenario % 2 == 0
                 end
@@ -814,6 +807,9 @@ local function ReplayScalarEdges()
                     local frozen
                     for _, old in ipairs({ true, false }) do
                         Replace(M.EnsureDB(), baseline)
+                        -- The slider reads its record before it writes, and that read materializes a sparse container
+                        -- (UnitEditorAuraRows.Item); the editor's write step does the same.
+                        if clamped then spec.get() end
                         legacy, applyLog, tracing = old, {}, true
                         local ok, result = pcall(setter, value)
                         tracing = false
@@ -826,6 +822,7 @@ local function ReplayScalarEdges()
                         end
                     end
                     cases = cases + 1
+                    if clamped then clampCases = clampCases + 1 end
                 end
             end
             Replace(M.EnsureDB(), original)
@@ -838,6 +835,8 @@ local function ReplayScalarEdges()
         if mw.core.Client.SupportsUnit(unit) then expected = expected + 8 end
     end
     assert(cases >= expected, ("missing real mark/ownership edge declarations: %d replayed, %d expected"):format(cases, expected))
+    -- One Maximum duration row per unit with custom containers, 3 edge values each.
+    assert(clampCases >= 3, ("J5.CustomStyle.1 max-duration clamp: %d edge values replayed, need 3+"):format(clampCases))
     print(("PASS scalar edge parity %s: %d absent/empty/clamped/ownership refusal cases"):format(flavor, cases))
 end
 ReplayScalarEdges()

@@ -10,6 +10,7 @@
 #   navigate <page> / <scope> [/ <part>]  the 7.0 page key opens the editor there
 #   gear <scope> / <handle> / <part>      the gear of that preview handle opens the part
 #   header <scope>                        the editor's header button on that scope tab opens its copy dialog
+#   tile <scope> / <slot>                 that group tab's Spell indicators part shows a spell grid tile at that slot
 # Checks join with " + "; {scope} and {page} are the 7.0 row's.
 all frames	menu2.auras3_*.auras.moved-page.open.uf-boss	approved	-	PLAN.md:30 "a14d Boss/Focus buttons on clients without those frames"	Vanilla,TBC
 all frames	menu2.auras3_*.auras.moved-page.open.uf-focus	approved	-	PLAN.md:30 "a14d Boss/Focus buttons on clients without those frames"	Vanilla
@@ -34,6 +35,10 @@ all frames	menu2.auras3_*.auras.moved-page.open.uf-boss	replaced	navigate {page}
 *	menu2.uf_*.auras.style.lane.debuff.auras3-duration-bar-display	replaced	part {scope} / Debuffs / menu2.{page}.auras.unit-workspace.lane.debuff.bars.bar-texture	The shortcut opened the lane's aura bar layout; 8.0 builds those rows in the same Debuffs part.
 *	menu2.gf_auras.auras.group-style.lane.buff.durationbardisplay	replaced	part {scope} / Buffs / menu2.gf_auras.auras.group-workspace.lane.buff.bars.bar-texture	The shortcut opened the lane's aura bar layout; 8.0 builds those rows in the same Buffs part.
 *	menu2.gf_auras.auras.group-style.lane.debuff.durationbardisplay	replaced	part {scope} / Debuffs / menu2.gf_auras.auras.group-workspace.lane.debuff.bars.bar-texture	The shortcut opened the lane's aura bar layout; 8.0 builds those rows in the same Debuffs part.
+*	menu2.gf_auras.group.spell.custom.add	replaced	part {scope} / Spell indicators / menu2.gf_auras.group.spell.tile.slot.1	The control is the Spell Icons page's spell grid with its + tile (SpellTileGrid); 8.0 builds the same grid in the Spell indicators part of the same group tab.
+party,raid	menu2.gf_auras.group.spell.tile.slot.2	replaced	tile {scope} / 2	The tile is the Spell Icons page's spell grid (SpellTileGrid); 8.0 builds the same grid in the Spell indicators part of the same group tab.	Vanilla,TBC,Mists
+party,raid	menu2.gf_auras.group.spell.tile.slot.3	replaced	tile {scope} / 3	The tile is the Spell Icons page's spell grid (SpellTileGrid); 8.0 builds the same grid in the Spell indicators part of the same group tab.	Vanilla,TBC,Mists
+party,raid	menu2.gf_auras.group.spell.tile.slot.4	replaced	tile {scope} / 4	The tile is the Spell Icons page's spell grid (SpellTileGrid); 8.0 builds the same grid in the Spell indicators part of the same group tab.	TBC,Mists
 *	menu2.uf_*.unit.status.section	replaced	part {scope} / Status icons	The frame page's Status icons section is the Status icons part of the frame's tab.
 *	menu2.gf_indicators.group.status.section.*	replaced	part {scope} / Status icons	The group page's Status Icons section is the Status icons part of the group's tab.
 player	menu2.uf_player.unit.text.power.navigation.class_resources	replaced	part player / Class resource	The Power text notice led to Class Resources; 8.0 has the Class resource part on the same Player tab.
