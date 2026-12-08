@@ -115,7 +115,7 @@ function Specs.Declaration(ctx, decl)
     if decl.spec then return decl.spec(ctx) end
     return Declare(ctx, decl.row, decl.kind, decl.group)
 end
--- Is the scope's frame on. A unit's switch is read live: "/msuf reset" writes it without a menu refresh, and the read is two lookups.
+-- Is the scope's frame on. A unit's switch is read live, and the read is two lookups.
 -- A group's switch only the menu writes, so it is read once per editor refresh (ui.controlRevision) and shared by the rows, which
 -- every row of the scope asks now. All frames and the Priority Frames page have no frame switch to wait for.
 function Specs.FrameOn(scope, ui)
