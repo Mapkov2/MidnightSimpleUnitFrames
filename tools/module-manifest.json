@@ -17553,7 +17553,7 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Health.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_PowerBar.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17562,6 +17562,17 @@
         "TBC"
       ],
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_PowerBar.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua",

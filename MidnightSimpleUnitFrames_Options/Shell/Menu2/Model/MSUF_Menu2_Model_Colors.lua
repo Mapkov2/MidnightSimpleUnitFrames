@@ -408,6 +408,63 @@ local function SchemaRowSpec(row, kind)
     end
     return spec
 end
+
+-- ---- Row definitions: one per setting -------------------------------------------------------------------------------
+-- The Colors page (Public/MSUF_Menu2_Colors*.lua) lays each row out; the editor's row specs
+-- (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) list the same table. A color row: path (its Meta), label, domain (apply domain),
+-- default { r, g, b } (the page's right-click reset; nil: none), get and set. A row may carry its editor gate too (enabled,
+-- value, turnOn / turnOff: { label, test } of the switch whose "Turn on/off" line greys the row, dependents: re-read the rows
+-- after a write), scope (an owner scope other than "colors"), meta (a function giving the row's own meta, for a row outside the
+-- opt_colors ids: Model/MSUF_Menu2_Model_ResourceExtras.lua ColorRows and MarkColorRow), unlabeled (no label key), wholeProfile
+-- (the whole-profile undo of a row that writes every frame) and reapplySelection.
+local function ColorRow(path, label, domain, default, get, set)
+    return { path = path, label = label, domain = domain, default = default, get = get, set = set }
+end
+-- A row's search meta. Meta completes the table it is given, so every call builds its own.
+local function RowMeta(row)
+    local exact
+    if row.wholeProfile or row.reapplySelection then
+        exact = { reapplySelection = row.reapplySelection }
+        if row.wholeProfile then exact.historyScope = false end
+    end
+    return Meta(row.path, row.classification, exact)
+end
+-- Rows over the color API from { label, getter, setter, default r, g, b }: a write the API refuses takes apply. Listed in
+-- order and by setter name.
+local function ApiColorRows(domain, apply, defs)
+    local rows = {}
+    for i, def in ipairs(defs) do
+        local getName, setName, dr, dg, db = def[2], def[3], def[4], def[5], def[6]
+        rows[i] = ColorRow("api." .. setName, def[1], domain, { dr, dg, db }, function() return ApiRGB(getName, dr, dg, db) end,
+            function(r, g, b, a) if not ApiSetRGB(setName, r, g, b, a) then apply() end end)
+        rows[setName] = rows[i]
+    end
+    return rows
+end
+-- A color saved as { r, g, b } under general[key]; apply follows the write.
+local function TableColorRow(path, label, domain, key, default, apply)
+    local dr, dg, db = default[1], default[2], default[3]
+    return ColorRow(path, label, domain, default, function() return TableRGB(G(), key, dr, dg, db) end,
+        function(r, g, b)
+            SetTableRGB(G(), key, r, g, b)
+            apply()
+        end)
+end
+-- A dispel type's custom switch and color: the switch adds or removes the override the color edits, and writing the color
+-- turns the switch on, so the editor re-reads both after either write.
+local function DispelRows(spec)
+    local dispelType, path = spec.key, "auras.dispel." .. spec.path
+    local function SetCustom(value) M._SetDispelTypeColorEnabled(dispelType, value) end
+    local color = ColorRow(path .. ".color", dispelType .. " color", "auras", nil,
+        function() return M._GetDispelTypeRGB(dispelType, true) end,
+        function(r, g, b) M._SetDispelTypeRGB(dispelType, r, g, b) end)
+    color.scope, color.unlabeled, color.dependents = "general", true, true
+    return { color = color, switch = { path = path .. ".enabled", kind = "toggle", label = dispelType .. " custom", switch = true,
+        scope = "general", domain = "auras", dependents = true, set = SetCustom,
+        get = function() return M._HasDispelTypeColorOverride(dispelType) end } }
+end
+local DISPEL_ROWS = {}
+for i, spec in ipairs(M.DISPEL_COLOR_SPECS) do DISPEL_ROWS[i] = DispelRows(spec) end
 local function ClassDefaultRGB(token)
     local rc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]
     if rc then return rc.r, rc.g, rc.b end
@@ -465,14 +522,17 @@ function M._SetAllTextureLayerRGB(prefix, r, g, b)
     SetGeneralAndUnitRGB(prefix, r, g, b)
     M._ApplyTextureLayerColors()
 end
-M.PowerBarColorByClass = {
-    Get = function()
+-- The Power Bar Colors switch (a row definition, as above) and the context-color registry's power mode.
+M.PowerBarColorByClass = { path = "power.color_by_class", kind = "toggle", label = "Power bar color by class", scope = "colors",
+    domain = "powerColors",
+    get = function()
         local g = G()
         return tostring(g.powerColorMode or g.powerBarColorMode or "power"):lower() == "class"
     end,
     write = { source = G, convert = function(enabled) return enabled and "class" or "power" end,
         after = ApplyColors } --[[schema setter: J5.Colors.PowerMode]]
 }
+-- Set, not set: a row's set would turn the editor's declaration into a custom setter; only the registry calls this one.
 M.PowerBarColorByClass.Set = Schema.Setter({ id = "colors.powerColorMode", kind = "toggle",
     setting = "general.powerColorMode", write = M.PowerBarColorByClass.write })
 
@@ -490,6 +550,8 @@ Parts.ApplyGlobalOutlineColor = ApplyGlobalOutlineColor
 Parts.ApplyPortraitColors = ApplyPortraitColors
 Parts.ApplyUnitframeColorWithReload = ApplyUnitframeColorWithReload
 Parts.COLOR_DATA = COLOR_DATA
+Parts.ApiColorRows, Parts.ColorRow, Parts.RowMeta, Parts.TableColorRow = ApiColorRows, ColorRow, RowMeta, TableColorRow
+Parts.DISPEL_ROWS = DISPEL_ROWS
 Parts.CP = CP
 Parts.ClassColorRGB = ClassColorRGB
 Parts.ClassDefaultRGB = ClassDefaultRGB

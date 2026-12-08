@@ -771,18 +771,18 @@
           1496
         ]
       ],
-      "source_sha256": "d718260000899741c4d91f381785b1591b93921ed4e285fa1e1eb94c25f2e010",
+      "source_sha256": "26f8cc2277b709c7a59d07984d7072e7cc77986969a5a27e6c15a183c7a825d9",
       "adapter_exclusions": [
         {
           "name": "M.RefreshHealthBackgroundInlinePreview",
-          "start": 42,
-          "end": 55,
+          "start": 36,
+          "end": 49,
           "reason": "reviewed runtime adapter / editor chrome"
         },
         {
           "name": "Build.Background",
-          "start": 119,
-          "end": 213,
+          "start": 106,
+          "end": 200,
           "reason": "reviewed runtime adapter / editor chrome",
           "file": "Public/MSUF_Menu2_Colors_Frames.lua"
         }
@@ -791,31 +791,31 @@
       "support_sources": [
         {
           "file": "Model/MSUF_Menu2_Model_Colors.lua",
-          "source_sha256": "2ea5717d833f448f469f2c9dc211542f276ec02c6557bc07400ec049a4cd1ffa"
+          "source_sha256": "1452da2573ffa463b2d4b82a83f58b2029775ff49a605a1baa13b971cf07e796"
         },
         {
           "file": "Public/MSUF_Menu2_Colors_Text.lua",
-          "source_sha256": "a36d26664db13f1614b2e4f3f4ed35961dabdab16a2409c0d4cf265f7987cb57"
+          "source_sha256": "ecf42cb194c08ac1a60f7dc4151a2b24d51b070809cd809658b488832bd7183b"
         },
         {
           "file": "Model/MSUF_Menu2_Model_Colors_Text.lua",
-          "source_sha256": "d1be99fd0e26755749ede6e9cc0fefcc032b7c3a02afdddfe27850c841511113"
+          "source_sha256": "d9f361292972fef03c90393177820cdb43c473d28dc1186878c20fd75dc7150e"
         },
         {
           "file": "Public/MSUF_Menu2_Colors_Frames.lua",
-          "source_sha256": "e3b1c23f05406393a63cef3b1f1a254f97550ee76feac86c0c3d4436d50b8136",
+          "source_sha256": "7aa3268d65432cf6c28aa50486828c55fc33553482faf83af675c7a770de16df",
           "review_note": "2026-12-03: Bar mode and gradient controls refresh the editor and preserve individual modes. The background preview still uses its reviewed runtime owner."
         },
         {
           "file": "Model/MSUF_Menu2_Model_Colors_Frames.lua",
-          "source_sha256": "35e5148c3d83e47589482ce24d5a758df373e7b81cf0b236169a69db6023f2c7"
+          "source_sha256": "fa7698d94ff1f70e2730fc7af6e6dc938c9ef901cbefcbf5012bc5766478964a"
         },
         {
           "file": "Public/MSUF_Menu2_Colors_Host.lua",
           "source_sha256": "455dd8fd28444cf7601b46734af9105961b84860d2875d069d5d8ef72c93b939"
         }
       ],
-      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-01: reviewed selector search metadata and shared host lifecycle; Background adapter lives in Frames, with runtime painting unchanged. 2026-11-05: reviewed explicit global color-mode setter and reapply metadata; Background adapter and runtime painting unchanged. 2026-12-06: re-reviewed the file and its three support sources against their pinned versions. AdvancedColors: SchemaRowSpec is the former inline bind body lifted to file scope. Text, Frames: reset buttons, gradient color rows, bar mode cards, castbar detail colors and Boss highlight row lifted to shared functions unchanged; the bar gradient sample surface is still the runtime unit surface. Host: the editor-source branch was removed. No painter added. 2026-12-07 PORT7 M3 (OD-P7-4 path-only renewal): the page moved without a change to what it draws. AdvancedColors split into Model/MSUF_Menu2_Model_Colors.lua (color api, apply routes, readers and writers, M.ColorsBackgroundMode, M.RefreshActiveHealthBackgroundInlinePreview) and Public/MSUF_Menu2_Colors.lua (the color controls and M.RefreshHealthBackgroundInlinePreview, unchanged); Text, Frames and Host split the same way into Model/MSUF_Menu2_Model_Colors_*.lua and Public/MSUF_Menu2_Colors_*.lua, all pinned here as support sources. Build.Background (unchanged) is pinned at its current lines. No painter was added. Counts retained. Round 2: the native swatch undo-state attach moved from the Colors context into Public/MSUF_Menu2_Colors.lua (after the reviewed lines) and the unused RequireGlobals left Model_Colors; no preview painter line changed, the exclusion 42-55 stays."
+      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-01: reviewed selector search metadata and shared host lifecycle; Background adapter lives in Frames, with runtime painting unchanged. 2026-11-05: reviewed explicit global color-mode setter and reapply metadata; Background adapter and runtime painting unchanged. 2026-12-06: re-reviewed the file and its three support sources against their pinned versions. AdvancedColors: SchemaRowSpec is the former inline bind body lifted to file scope. Text, Frames: reset buttons, gradient color rows, bar mode cards, castbar detail colors and Boss highlight row lifted to shared functions unchanged; the bar gradient sample surface is still the runtime unit surface. Host: the editor-source branch was removed. No painter added. 2026-12-07 PORT7 M3 (OD-P7-4 path-only renewal): the page moved without a change to what it draws. AdvancedColors split into Model/MSUF_Menu2_Model_Colors.lua (color api, apply routes, readers and writers, M.ColorsBackgroundMode, M.RefreshActiveHealthBackgroundInlinePreview) and Public/MSUF_Menu2_Colors.lua (the color controls and M.RefreshHealthBackgroundInlinePreview, unchanged); Text, Frames and Host split the same way into Model/MSUF_Menu2_Model_Colors_*.lua and Public/MSUF_Menu2_Colors_*.lua, all pinned here as support sources. Build.Background (unchanged) is pinned at its current lines. No painter was added. Counts retained. Round 2: the native swatch undo-state attach moved from the Colors context into Public/MSUF_Menu2_Colors.lua (after the reviewed lines) and the unused RequireGlobals left Model_Colors; no preview painter line changed, the exclusion 42-55 stays. 2026-12-07 PORT7 S-Bars/Colors/Power (p7sbars): the page's color rows, resets and switches read one Model definition each (Model_Colors ColorRow/RowMeta/ApiColorRows/TableColorRow/DISPEL_ROWS, Model_Colors_Text and Model_Colors_Frames row tables); Public/MSUF_Menu2_Colors.lua dropped the typed swatch helpers (ApiColorAt, GeneralColorAt, ApiOrGeneralColorAt, TableColorAt, Build*ColorSpecs) for RowColorAt/ResetAt. Hunk-reviewed: M.RefreshHealthBackgroundInlinePreview and Build.Background are byte-identical and their callees unchanged (exclusions shifted to 36-49 and 106-200); reviewed_ranges stay in baseline coordinates. No painter added; counts retained. Same day, a cost follow-up changed only Model row builders (getter defaults, the texture layer path), the Appearance refresh (one bar mode read) and the specs; no reviewed line or exclusion moved. Review round: the Appearance refresh reads the rows' own gates, the castbar section names its cast rows by setter, the power background switch writes through its row's write, plus Model comments and one dead export; no reviewed line or exclusion moved. Round 3: the Model_Colors row-kit comment names a row's meta; no reviewed line or exclusion moved."
     },
     {
       "file": "Public/MSUF_Menu2_Colors_Painter.lua",

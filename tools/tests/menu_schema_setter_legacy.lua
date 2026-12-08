@@ -197,7 +197,7 @@ return {
             EnsureCooldownWidthObservers()
             if show.refreshDetails then show.refreshDetails() end
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_PowerBar.lua",
             source = [====[set = function(v)
             UP.SetBool(unit, "showPowerBar", v, "MSUF2_POWER_SHOW", { power = true, preview = true })
             Ensure()
@@ -519,7 +519,7 @@ return {
                         return SetManualDetachedPowerWidth(value, row.reason)
                     else return SetNumber(unit, key, value, row.reason, row.opts or POWER_OPTS) end
                 end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_PowerBar.lua",
             source = [====[set = function(value)
             if kind == "toggle" then
                 UP.SetBool(unit, key, value, def.reason, def.opts or POWER_OPTS)
@@ -598,7 +598,7 @@ return {
             successor = "H4.UnitFrameVisuals.9",
             differs = "apply reason MSUF2_PLAYER_POWER_SOURCE (7.0: MSUF2_CLASSPOWER_...); no skipEqual, an equal pick repeats the apply",
             evidence = {
-                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_PowerBar.lua",
                     [[M.ApplyPlayerPowerSource("MSUF2_PLAYER_POWER_SOURCE")]] },
             },
         },
@@ -715,13 +715,13 @@ return {
             end
         end]====] } },
     ["H4.UnitFrameVisuals.8"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Power.lua", source = [====[set = function(value) SetBool(unit, "showPowerBar", value == true, "MSUF2_POWER_SHOW", { power = true, preview = true }) end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_PowerBar.lua",
             source = [====[set = function(value) UP.SetBool(unit, "showPowerBar", value == true, "MSUF2_POWER_SHOW", POWER_OPTS) end]====] } },
     ["H4.UnitFrameVisuals.9"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_UnitVisual_Power.lua", source = [====[set = function(value)
                 GetConf(unit).playerPowerSource = NormalizePlayerPowerSource(value)
                 M.ApplyPlayerPowerSource("MSUF2_PLAYER_POWER_SOURCE")
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_PowerBar.lua",
             source = [====[set = function(value)
             UP.GetConf(unit).playerPowerSource = M.NormalizePlayerPowerSource(value)
             M.ApplyPlayerPowerSource("MSUF2_PLAYER_POWER_SOURCE")
@@ -1343,11 +1343,11 @@ end]====],
             G().darkBgCustomColor = v and true or false
             ApplyBackgroundColorPreview()
         end]====] },
-    ["J5.Colors.HealthText"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Text.lua", source = [====[set = function(v)
+    ["J5.Colors.HealthText"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Text.lua", source = [====[set = function(v)
             G().colorHealthTextByHealth = (v == "CLASS") and "CLASS" or (v == "HEALTH")
             ApplySharedFontTextColors("MSUF2_HP_TEXT_COLOR")
         end]====] },
-    ["J5.Colors.PowerText"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Text.lua", source = [====[set = function(v)
+    ["J5.Colors.PowerText"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Text.lua", source = [====[set = function(v)
             G().colorPowerTextByType = v == "RESOURCE"
             ApplySharedFontTextColors("MSUF2_POWER_TEXT_COLOR")
         end]====] },

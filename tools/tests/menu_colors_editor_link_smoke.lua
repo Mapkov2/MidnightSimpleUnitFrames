@@ -1,7 +1,8 @@
 -- Colors link (PORT7 proof item 10): the Colors page (Public/MSUF_Menu2_Colors*.lua) and the editor's All frames color rows
 -- (Specs_ColorsGlobal on Model/MSUF_Menu2_Model_Colors*.lua) are two views of one setting. A write through either is read by the
 -- other under the row's saved key in one undo step, and the gates between them (Power background matches HP greys the power
--- background color; the bar mode decides which bar colors apply) answer the same on both.
+-- background color; the bar mode frees each bar mode row in its 7.0 mode only; Health Gradient holds the gradient stops; Focus
+-- override greys the focus cast color) answer the same on both.
 --   lua menu_colors_editor_link_smoke.lua <root> <client>
 local root, client = ...
 assert(root and client, "usage: menu_colors_editor_link_smoke.lua <root> <client>")
@@ -62,15 +63,16 @@ local function PageControl(path)
 end
 local function PageEnabled(widget) return widget._msuf2AppliedEnabled ~= false and widget:IsEnabled() and true or false end
 
--- The editor: the target editor in its All frames scope, wide enough to list every row of a part.
-local ui = assert(M.EditorPilot.Open("target"))
+-- The editor: the target editor in its All frames scope (the focus scope for the focus castbar rows), wide enough to list every
+-- row of a part.
+local ui, editorScope = assert(M.EditorPilot.Open("target")), "all frames"
 local function ShowEditor(partKey)
     assert(M.EditorPilot.Open("target") == ui, client .. ": the editor opened another instance")
     ui.body:SetSize(1250, 540)
     ui.inspectorPanel:SetSize(380, 20000)
     ui:Layout()
     mw:RunTimers()
-    assert(ui:SetScope("all frames") or ui.scope == "all frames", client .. ": the editor has no All frames scope")
+    assert(ui:SetScope(editorScope) or ui.scope == editorScope, client .. ": the editor has no " .. editorScope .. " scope")
     if partKey then
         assert(ui:SelectPart(partKey, true, nil, "all"), client .. ": the editor has no part " .. partKey)
         mw:RunTimers()
@@ -78,17 +80,20 @@ local function ShowEditor(partKey)
     end
 end
 ShowEditor()
--- The editor's row with the page control's id: its part, the row and the row's access (the spec's read, write and gate).
-local function EditorRow(path)
+-- The editor's row with the page control's id: its part, the row and the row's access (the spec's read, write and gate; none
+-- for an action button).
+local function EditorRow(path, action)
     local id = ControlId(path)
     for _, part in ipairs(ui.parts) do
         for _, row in ipairs(part.settings) do
             if row.control == id then
-                return part.key, row, assert(Specs.RowAccess(row, Specs.ScopeOf(ui, row)), client .. ": no access to " .. id)
+                local access = Specs.RowAccess(row, Specs.ScopeOf(ui, row))
+                assert(access or action, client .. ": no access to " .. id)
+                return part.key, row, access
             end
         end
     end
-    error(client .. ": the editor's All frames scope has no row " .. id)
+    error(client .. ": the editor's " .. editorScope .. " scope has no row " .. id)
 end
 -- The color owner the part's own Colors palette hands the picker for a row; the palette lists its colors in ui.inPalette order.
 local function PaletteOwner(row)
@@ -180,30 +185,145 @@ GateAgrees(not matchOld, "the editor's switch")
 UndoOne("editor's Power background matches HP")
 GateAgrees(matchOld, "the Undo of the editor's switch")
 
--- 3. The bar mode gate: for every mode the page's mode row picks, each bar color is editable on the page exactly when the editor's
--- row for it is.
+-- 3. The bar mode gate: for every mode the page's mode row picks, each bar mode row is editable on the page and in the editor
+-- exactly when 7.0 frees it: the unified color in Unified, the Health Gradient switch in Gradient, its strength, stops and reset
+-- while that switch is on too, and the dark tone in Dark Mode. The editor's dark tone row also stays on while a frame's own mode
+-- is Dark Mode; the page edits only the global mode.
 local modeRow = PageControl("appearance.bar_mode")
-local GATED = { "general.unifiedBar", "general.healthGradientLow", "general.healthGradientMid", "general.healthGradientHigh" }
+local function GradientSwitchOn() return Saved("general.enableHealthGradient") ~= false end
+local function FrameDark()
+    local db = M.AdvancedPage.DB()
+    for unit in pairs(M.UNIT_KEYS) do
+        local own = db[unit] and db[unit].healthColorMode
+        if type(own) == "string" and own:lower() == "dark" then return true end
+    end
+    return false
+end
+local function Stops(mode) return mode == "gradient" and GradientSwitchOn() end
+local GATED = {
+    { "general.unifiedBar", function(mode) return mode == "unified" end },
+    { "appearance.gradient.enabled", function(mode) return mode == "gradient" end },
+    { "appearance.gradient.strength", Stops }, { "general.healthGradientLow", Stops }, { "general.healthGradientMid", Stops },
+    { "general.healthGradientHigh", Stops }, { "appearance.gradient.reset", Stops, action = true },
+    { "appearance.dark_mode_tone", function(mode) return mode == "dark" end, function(mode) return mode == "dark" or FrameDark() end },
+}
 local gated = {}
-for _, path in ipairs(GATED) do
-    local _, _, access = EditorRow(path)
-    gated[#gated + 1] = { path = path, page = PageControl(path), access = access }
+for _, def in ipairs(GATED) do
+    local part, row, access = EditorRow(def[1], def.action)
+    gated[#gated + 1] = { path = def[1], page = PageControl(def[1]), part = part, row = row, access = access, onPage = def[2],
+        inEditor = def[3] or def[2] }
+end
+-- The editor's answer for a row: its access gate, or for the Reset gradient button (no access) its shown widget's state.
+local function InEditor(item)
+    if item.access then return item.access.enabled() and true or false end
+    ShowEditor(item.part)
+    local widget = assert(ui.unitEditorWidgets[item.row.key], client .. ": the editor shows no " .. item.path)
+    return widget._msuf2AppliedEnabled ~= false
 end
 local modes, flips = 0, 0
 for _, button in ipairs(modeRow.buttons) do
     ShowPage()
     World.FireScript(button, "OnClick", "LeftButton")
     mw:RunTimers()
-    assert(modeRow:GetValue() == button._msuf2Value, client .. ": the page's mode row did not pick " .. tostring(button._msuf2Value))
+    local mode = button._msuf2Value
+    assert(modeRow:GetValue() == mode, client .. ": the page's mode row did not pick " .. tostring(mode))
     modes = modes + 1
     for _, item in ipairs(gated) do
-        local onPage, inEditor = PageEnabled(item.page), item.access.enabled() and true or false
-        assert(onPage == inEditor, client .. ": in bar mode " .. tostring(button._msuf2Value) .. " " .. item.path .. " is "
-            .. (onPage and "editable" or "greyed") .. " on the page but not in the editor")
+        local onPage = PageEnabled(item.page)
+        assert(onPage == item.onPage(mode), client .. ": in bar mode " .. tostring(mode) .. " " .. item.path .. " is "
+            .. (onPage and "editable" or "greyed") .. " on the page")
         if not onPage then flips = flips + 1 end
+    end
+    for _, item in ipairs(gated) do
+        local inEditor = InEditor(item)
+        assert(inEditor == item.inEditor(mode), client .. ": in bar mode " .. tostring(mode) .. " " .. item.path .. " is "
+            .. (inEditor and "editable" or "greyed") .. " in the editor")
     end
 end
 assert(modes >= 3 and flips > 0, client .. ": the bar mode gate was never met (" .. modes .. " modes)")
+-- In Gradient mode the Health Gradient switch holds the strength and the stops: off greys them on the page and in the editor
+-- alike, on frees them on both.
+local STOPS = { "appearance.gradient.strength", "general.healthGradientLow", "general.healthGradientMid", "general.healthGradientHigh" }
+local stops = {}
+for _, path in ipairs(STOPS) do
+    local _, _, access = EditorRow(path)
+    stops[#stops + 1] = { path = path, page = PageControl(path), access = access }
+end
+local gradientSwitch = PageControl("appearance.gradient.enabled")
+local function StopsAgree(on)
+    local state = on and "on" or "off"
+    for _, item in ipairs(stops) do
+        assert(PageEnabled(item.page) == on, client .. ": with Health Gradient " .. state .. " " .. item.path .. " is "
+            .. (on and "greyed" or "editable") .. " on the page")
+        assert((item.access.enabled() and true or false) == on, client .. ": with Health Gradient " .. state .. " " .. item.path
+            .. " is " .. (on and "greyed" or "editable") .. " in the editor")
+    end
+end
+ShowPage()
+for _, button in ipairs(modeRow.buttons) do
+    if button._msuf2Value == "gradient" then World.FireScript(button, "OnClick", "LeftButton") end
+end
+mw:RunTimers()
+assert(modeRow:GetValue() == "gradient", client .. ": the page's mode row did not pick Gradient")
+if GradientSwitchOn() then
+    World.FireScript(gradientSwitch, "OnClick", "LeftButton")
+    mw:RunTimers()
+end
+assert(not GradientSwitchOn(), client .. ": the page's Health Gradient switch did not turn off")
+StopsAgree(false)
+World.FireScript(gradientSwitch, "OnClick", "LeftButton")
+mw:RunTimers()
+assert(GradientSwitchOn(), client .. ": the page's Health Gradient switch did not turn on")
+StopsAgree(true)
+
+-- 4. The focus castbar override, both ways: Focus override (general.focusCastbarOverrideEnabled) greys Focus interruptible cast
+-- color on the page and in the editor alike.
+M.ColorsSetPainterCategory("cast")
+mw:RunTimers()
+local castSection = assert(M.cache.opt_colors.sections.colors_castbar, client .. ": the Colors page has no colors_castbar")
+M.Widgets.EnsureSectionContent(castSection)
+castSection._msuf2CollapsibleEntry.SetOpenImmediate(true)
+mw:RunTimers()
+editorScope = "focus"
+ShowEditor()
+local FOCUS, FOCUS_KEY, FOCUS_COLOR = "castbar.focus_override.enabled", "general.focusCastbarOverrideEnabled",
+    "castbar.focus_override.custom_color"
+local focusPart, focusRow, focusAccess = EditorRow(FOCUS)
+local _, focusColorRow, focusColorAccess = EditorRow(FOCUS_COLOR)
+assert(focusRow.savedKey == FOCUS_KEY, client .. ": Focus override saves under " .. tostring(focusRow.savedKey))
+ShowPage()
+local focusSwitch, focusSwatch = PageControl(FOCUS), PageControl(FOCUS_COLOR)
+local function FocusOn() return Saved(FOCUS_KEY) == true end
+local function FocusAgrees(on, label)
+    assert((focusAccess.get() and true or false) == on, client .. ": the editor reads Focus override wrong after " .. label)
+    assert((focusColorAccess.enabled() and true or false) == on, client .. ": the editor's focus color gate is wrong after " .. label)
+    ShowEditor(focusPart)
+    local inPalette = ui.inPalette and ui.inPalette[focusColorRow] and true or false
+    assert(inPalette == on, client .. ": the editor's palette " .. (on and "does not set" or "still sets") .. " the focus color after " .. label)
+    if not on then
+        assert(ui.unitEditorWidgets[focusColorRow.key]._msuf2AppliedEnabled == false, client .. ": the editor's focus color row is not greyed after " .. label)
+    end
+    ShowPage()
+    assert((focusSwitch:GetChecked() and true or false) == on, client .. ": the page's Focus override does not show " .. label)
+    assert(PageEnabled(focusSwatch) == on, client .. ": the page's focus color gate is wrong after " .. label)
+end
+local focusOld = FocusOn()
+FocusAgrees(focusOld, "the start")
+for _, side in ipairs({ "page", "editor" }) do
+    local switch = focusSwitch
+    if side == "editor" then
+        ShowEditor(focusPart)
+        switch = assert(ui.unitEditorWidgets[focusRow.key], client .. ": the editor lists no Focus override")
+    end
+    M.ClearHistory()
+    World.FireScript(switch, "OnClick", "LeftButton")
+    OneStep(side .. "'s Focus override")
+    assert(FocusOn() == not focusOld, client .. ": the " .. side .. "'s Focus override missed " .. FOCUS_KEY)
+    FocusAgrees(not focusOld, "the " .. side .. "'s switch")
+    UndoOne(side .. "'s Focus override")
+    FocusAgrees(focusOld, "the Undo of the " .. side .. "'s switch")
+end
 print("menu_colors_editor_link_smoke " .. client .. ": Health loss glow and Power background matches HP written on the page are read by the"
-    .. " editor and written in the editor are read by the page, under the row's saved key in one undo step; the power background gate"
-    .. " and the bar mode gate of " .. #gated .. " colors over " .. modes .. " modes answer the same on both")
+    .. " editor and written in the editor are read by the page, under the row's saved key in one undo step; the bar mode gate of "
+    .. #gated .. " rows over " .. modes .. " modes frees each row in its 7.0 mode only; the power background gate, the Health"
+    .. " Gradient gate of " .. #stops .. " rows and the Focus override gate answer the same on both")

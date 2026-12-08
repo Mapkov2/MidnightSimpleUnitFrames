@@ -1,4 +1,4 @@
--- Colors page: the shared color controls (default-aware swatches, the typed color rows and their spec builders),
+-- Colors page: the shared color controls (default-aware swatches, the layout of a model color row or reset button),
 -- the dispel color controls and the inline health background preview, over the Colors model
 -- (Model/MSUF_Menu2_Model_Colors.lua). The Text, Frames, Group and Resources sections and the Host build on them.
 local _, MSUF = ...
@@ -8,18 +8,12 @@ local FILE = "Shell/Menu2/Public/MSUF_Menu2_Colors.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 local ApiCall = Parts.ApiCall
 local ApiRGB = Parts.ApiRGB
-local ApiSetRGB = Parts.ApiSetRGB
 local ApiValue = Parts.ApiValue
-local ApplyColors = Parts.ApplyColors
 local ApplyUnitframeColorWithReload = Parts.ApplyUnitframeColorWithReload
 local CP = Parts.CP
 local G = Parts.G
-local GeneralRGB = Parts.GeneralRGB
 local Meta = Parts.Meta
 local SchemaRowSpec = Parts.SchemaRowSpec
-local SetGeneralRGB = Parts.SetGeneralRGB
-local SetTableRGB = Parts.SetTableRGB
-local TableRGB = Parts.TableRGB
 local max = Parts.max
 local min = Parts.min
 local W = M.Widgets
@@ -212,91 +206,6 @@ function ColorValueAt(ctx, section, label, x, y, getRGB, setRGB, labelWidthOverr
     CP.AttachNativeCastColorState(color, metadata)
     return CP.FinishColorRow(ctx, color, section, x, y, labelWidthOverride, swatchWidth, defaultRGB)
 end
-function CP.BuildDispelColorControls(ctx, dispel)
-    for i = 1, #M.DISPEL_COLOR_SPECS do
-        local spec = M.DISPEL_COLOR_SPECS[i]
-        local dispelType, y = spec.key, -104 - ((i - 1) * 38)
-        local color, custom
-        local metadata = Meta("auras.dispel." .. spec.path .. ".enabled")
-        custom = Schema.Render(ctx, dispel, {
-            kind = "toggle", view = "switch", labelKey = dispelType .. " custom",
-            id = metadata.controlId, scope = "general", applyDomain = "auras", meta = metadata,
-            get = function() return M._HasDispelTypeColorOverride(dispelType) end,
-            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.", set = function(value)
-                M._SetDispelTypeColorEnabled(dispelType, value)
-                if color then color:SetRGB(M._GetDispelTypeRGB(dispelType, true)) end
-            end,
-        }, { x = 16, y = y, width = 250 })
-        color = ColorValueAt(ctx, dispel, dispelType .. " color", 330, y,
-            function() return M._GetDispelTypeRGB(dispelType, true) end,
-            function(r, g, blue)
-                M._SetDispelTypeRGB(dispelType, r, g, blue)
-                if custom then custom:SetChecked(true) end
-            end,
-            120, 44, Meta("auras.dispel." .. spec.path .. ".color"), nil,
-            { scope = "general", applyDomain = "auras" })
-    end
-end
-
-local function ApiColorAt(ctx, section, label, x, y, getName, setName, dr, dg, db, apply, labelWidth, swatchWidth, metadata)
-    return ColorValueAt(ctx, section, label, x, y,
-        function() return ApiRGB(getName, dr, dg, db) end,
-        function(r, g, c, a)
-            if not ApiSetRGB(setName, r, g, c, a) then
-                if type(apply) == "function" then apply() else ApplyColors() end
-            end
-        end,
-        labelWidth, swatchWidth, metadata or Meta("api." .. tostring(setName or getName)), { dr, dg, db })
-end
-local function GeneralColorAt(ctx, section, label, x, y, prefix, dr, dg, db, apply, labelWidth, swatchWidth, metadata)
-    return ColorValueAt(ctx, section, label, x, y,
-        function() return GeneralRGB(prefix, dr, dg, db) end,
-        function(r, g, c, a)
-            SetGeneralRGB(prefix, r, g, c, a)
-            if type(apply) == "function" then apply() else ApplyColors() end
-        end,
-        labelWidth, swatchWidth, metadata or Meta("general." .. tostring(prefix)), { dr, dg, db })
-end
-local function ApiOrGeneralColorAt(ctx, section, label, x, y, getName, setName, prefix, dr, dg, db, apply, alpha, metadata)
-    return ColorValueAt(ctx, section, label, x, y,
-        function() return ApiRGB(getName, dr, dg, db) end,
-        function(r, g, c, a)
-            local nextAlpha = type(a) == "number" and a or alpha
-            local ok = nextAlpha ~= nil and ApiCall(setName, r, g, c, nextAlpha) or ApiCall(setName, r, g, c)
-            if not ok then
-                SetGeneralRGB(prefix, r, g, c, nextAlpha)
-                if type(apply) == "function" then apply() else ApplyColors() end
-            end
-        end,
-        nil, nil, metadata or Meta("general." .. tostring(prefix)), { dr, dg, db })
-end
-local function TableColorAt(ctx, section, label, x, y, getTable, key, dr, dg, db, apply, labelWidth, swatchWidth, metadata)
-    return ColorValueAt(ctx, section, label, x, y,
-        function() return TableRGB(getTable(), key, dr, dg, db) end,
-        function(r, g, c)
-            SetTableRGB(getTable(), key, r, g, c)
-            if type(apply) == "function" then apply() end
-        end,
-        labelWidth, swatchWidth, metadata or Meta("table." .. tostring(key)), { dr, dg, db })
-end
-local function BuildApiColorSpecs(ctx, section, specs, apply)
-    return M.BuildControlSpecs(specs, {
-        ["*"] = function(s, i) return ApiColorAt(ctx, section, s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9] or apply, s[10],
-            s[11]), s[12] or s[5] or i end,
-    })
-end
-local function BuildTableColorSpecs(ctx, section, getTable, specs, apply)
-    return M.BuildControlSpecs(specs, {
-        ["*"] = function(s, i) return TableColorAt(ctx, section, s[1], s[2], s[3], getTable, s[4], s[5], s[6], s[7], s[8] or apply,
-            s[9]), s[10] or s[4] or i end,
-    })
-end
-local function BuildApiOrGeneralColorSpecs(ctx, section, specs, apply)
-    return M.BuildControlSpecs(specs, {
-        ["*"] = function(s, i) return ApiOrGeneralColorAt(ctx, section, s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], s[10] or apply,
-            s[11]), s[12] or s[6] or i end,
-    })
-end
 local function ButtonAt(parent, label, x, y, width, onClick, semanticPath)
     local btn = T.Button(parent, label, width or 150, 22)
     btn:SetPoint("TOPLEFT", parent, "TOPLEFT", x or 0, y or 0)
@@ -317,6 +226,50 @@ end
 local Card = W.ThemedControlCard
 -- Declares a bound control as owned by the Colors page under one apply domain.
 local function Owned(control, domain) return Schema.Owned(control, "colors", domain) end
+-- A color row definition (Model/MSUF_Menu2_Model_Colors.lua) at x, y: the page adds only its layout. A row with an owner
+-- scope of its own, no label key or the whole-profile undo binds that declaration; the rest are owned under the row's domain.
+-- after: the page's own repaint once the row wrote.
+local function RowColorAt(ctx, section, row, x, y, labelWidth, swatchWidth, after)
+    local set = row.set
+    if after then
+        set = function(r, g, b, a)
+            row.set(r, g, b, a)
+            after()
+        end
+    end
+    local declared = row.scope or row.unlabeled or row.wholeProfile
+    local color = ColorValueAt(ctx, section, row.label, x, y, row.get, set, labelWidth, swatchWidth, Parts.RowMeta(row),
+        row.default, declared and { scope = row.scope or "colors", applyDomain = row.domain,
+            labelKey = not row.unlabeled and row.label or nil } or nil)
+    return declared and color or Owned(color, row.domain)
+end
+-- A reset definition (Model) as a button at x, y, owned under its domain. after: the page's own repaint once it ran.
+local function ResetAt(section, def, x, y, width, after)
+    local action = def.action
+    if after then
+        action = function()
+            def.action()
+            after()
+        end
+    end
+    return Owned(ButtonAt(section, def.label, x, y, width, action, def.path), def.domain)
+end
+-- The dispel type rows (Parts.DISPEL_ROWS): the switch repaints its swatch, a color write shows the switch on.
+function CP.BuildDispelColorControls(ctx, dispel)
+    for i, rows in ipairs(Parts.DISPEL_ROWS) do
+        local switch, y = rows.switch, -104 - ((i - 1) * 38)
+        local metadata, color, custom = Meta(switch.path)
+        custom = Schema.Render(ctx, dispel, {
+            kind = "toggle", view = "switch", labelKey = switch.label,
+            id = metadata.controlId, scope = switch.scope, applyDomain = switch.domain, meta = metadata, get = switch.get,
+            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.", set = function(value)
+                switch.set(value)
+                if color then color:SetRGB(rows.color.get()) end
+            end,
+        }, { x = 16, y = y, width = 250 })
+        color = RowColorAt(ctx, dispel, rows.color, 330, y, 120, 44, function() if custom then custom:SetChecked(true) end end)
+    end
+end
 local function ColorsSection(b, id, title, height, open)
     return Schema.Section(b:CollapsibleSection(id, title, height, open), "colors")
 end
@@ -369,23 +322,20 @@ local function SchemaRows(ctx, parent, rows)
 end
 
 -- Explicit load-time exports for the following responsibility modules.
-Parts.ApiColorAt = ApiColorAt
 Parts.Build = Build
-Parts.BuildApiColorSpecs = BuildApiColorSpecs
-Parts.BuildApiOrGeneralColorSpecs = BuildApiOrGeneralColorSpecs
-Parts.BuildTableColorSpecs = BuildTableColorSpecs
 Parts.ButtonAt = ButtonAt
 Parts.C_Timer = C_Timer
 Parts.Card = Card
 Parts.ColorValueAt = ColorValueAt
 Parts.ColorsSection = ColorsSection
 Parts.FONT = FONT
-Parts.GeneralColorAt = GeneralColorAt
 Parts.LabelAt = LabelAt
 Parts.MoveWidget = MoveWidget
 Parts.Owned = Owned
 Parts.PixelLayoutRegion = PixelLayoutRegion
 Parts.RegisterControl = RegisterControl
+Parts.ResetAt = ResetAt
+Parts.RowColorAt = RowColorAt
 Parts.Schema = Schema
 Parts.SchemaRows = SchemaRows
 Parts.SetControlEnabled = SetControlEnabled
@@ -393,7 +343,6 @@ Parts.SetControlsEnabled = SetControlsEnabled
 Parts.SliderAt = SliderAt
 Parts.SwitchAt = SwitchAt
 Parts.T = T
-Parts.TableColorAt = TableColorAt
 Parts.TrText = TrText
 Parts.UnitColorRows = UnitColorRows
 Parts.ValueDropdownAt = ValueDropdownAt

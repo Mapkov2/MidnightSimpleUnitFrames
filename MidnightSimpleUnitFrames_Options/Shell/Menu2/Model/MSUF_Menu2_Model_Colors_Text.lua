@@ -1,5 +1,5 @@
--- Colors model: Text responsibility. The font text color modes, the status text, level and threat color rows and
--- the portrait and font resets the Colors page's Text sections and the editor's All frames rows share.
+-- Colors model: Text responsibility. The font text color modes, the status text, level, threat, aura timer and portrait color
+-- rows and their resets: one definition each, which the Colors page's Text sections lay out and the editor's rows list.
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.AdvancedColorsParts
@@ -126,7 +126,81 @@ local function UseFontPalette()
     end
 end
 
+-- ---- Row definitions (Model/MSUF_Menu2_Model_Colors.lua): the Text sections of the Colors page and the editor's rows ----
+local ColorRow, TableColorRow = Parts.ColorRow, Parts.TableColorRow
+local ApplyAuraColors, GeneralRGB = Parts.ApplyAuraColors, Parts.GeneralRGB
+local min, max = Parts.min, Parts.max
+local GLOBAL_FONT_COLOR = Parts.ApiColorRows("fontColors", ApplyColors,
+    { { "Global font color", "GetGlobalFontColor", "SetGlobalFontColor", 1, 1, 1 } })[1]
+local FONT_PALETTE = { path = "font.use_palette", label = "Use font palette", domain = "fontColors", action = UseFontPalette }
+-- The HP and Power text color modes of the shared font scope (HP reads the older true as Health Gradient).
+local HP_TEXT_MODE = { path = "font.text_mode.hp_text", kind = "dropdown", label = "HP Text Color", classification = "ephemeral",
+    values = FONT_TEXT_MODE_VALUES.health, tip = "HP text color mode for all frames that follow the shared text settings.",
+    get = function()
+        local value = G().colorHealthTextByHealth
+        if value == "CLASS" then return "CLASS" end
+        return (value == true or value == "HEALTH") and "HEALTH" or "DEFAULT"
+    end,
+    write = { source = G,
+        convert = function(v) return (v == "CLASS") and "CLASS" or (v == "HEALTH") end,
+        after = function() ApplySharedFontTextColors("MSUF2_HP_TEXT_COLOR") end
+    } --[[schema setter: J5.Colors.HealthText]] }
+local POWER_TEXT_MODE = { path = "font.text_mode.power_text", kind = "dropdown", label = "Power Text Color",
+    classification = "ephemeral", values = FONT_TEXT_MODE_VALUES.power,
+    tip = "Power text color mode for all frames that follow the shared text settings.",
+    get = function() return G().colorPowerTextByType and "RESOURCE" or "DEFAULT" end,
+    write = { source = G, convert = function(v) return v == "RESOURCE" end,
+        after = function() ApplySharedFontTextColors("MSUF2_POWER_TEXT_COLOR") end
+    } --[[schema setter: J5.Colors.PowerText]] }
+
+-- The aura cooldown timer colors: Safe follows the font color until it is set; Warning and Urgent replace it by time.
+local AURA_TIMER_COLORS = {
+    ColorRow("auras.color.aurasCooldownTextSafeColor", "Safe", "auras", { 1, 1, 1 }, M._ContextGetAuraSafeRGB,
+        M._ContextSetAuraSafeRGB),
+    TableColorRow("auras.color.aurasCooldownTextWarningColor", "Warning", "auras", "aurasCooldownTextWarningColor",
+        { 1, 0.85, 0.20 }, ApplyAuraColors),
+    TableColorRow("auras.color.aurasCooldownTextUrgentColor", "Urgent", "auras", "aurasCooldownTextUrgentColor",
+        { 1, 0.55, 0.10 }, ApplyAuraColors),
+}
+-- The switch that colors the timer by time (the page repaints its samples after the write, so it keeps its own table).
+local COLOR_BY_TIME = { path = "auras.cooldown.color_by_time", kind = "toggle", label = "Color by time", switch = true,
+    get = function() return G().aurasCooldownTextUseBuckets == true end,
+    write = { source = G, boolean = true, after = ApplyAuraColors } }
+-- The three thresholds in whole seconds, each clamped to its slider.
+local function SecondsRow(path, label, top, key, default)
+    local function Write(v)
+        G()[key] = min(top, max(0, tonumber(v) or 0))
+        ApplyAuraColors()
+    end
+    return { path = "auras.cooldown." .. path, kind = "slider", label = label, range = { 0, top, 1 }, set = Write,
+        get = function() return min(top, max(0, tonumber(G()[key]) or default)) end }
+end
+local AURA_THRESHOLDS = {
+    SecondsRow("safe_seconds", "Safe seconds", 600, "aurasCooldownTextSafeSeconds", 60),
+    SecondsRow("warning_seconds", "Warning <= sec", 60, "aurasCooldownTextWarningSeconds", 15),
+    SecondsRow("urgent_seconds", "Urgent <= sec", 30, "aurasCooldownTextUrgentSeconds", 5),
+}
+local AURA_RESET = { path = "auras.reset", label = "Reset aura colors", domain = "auras", action = Parts.ResetAuraColorSettings }
+
+-- The portrait colors write general and every unit frame (SetAllPortraitRGB): whole-profile undo.
+local function PortraitColor(path, label, prefix, default)
+    local dr, dg, db = default[1], default[2], default[3]
+    local row = ColorRow(path, label, "unitColors", default, function() return GeneralRGB(prefix, dr, dg, db) end,
+        function(r, g, b) SetAllPortraitRGB(prefix, r, g, b) end)
+    row.wholeProfile = true
+    return row
+end
+local PORTRAIT_COLORS = {
+    PortraitColor("portrait.border_color", "Border custom color", "portraitBorderColor", { 1, 1, 1 }),
+    PortraitColor("portrait.background_color", "Background color", "portraitBgColor", { 0.05, 0.05, 0.05 }),
+}
+local PORTRAIT_RESET = { path = "portrait.reset", label = "Reset portrait colors", domain = "unitColors", action = ResetPortraitColors }
+
 -- Explicit load-time exports for the following responsibility modules.
 -- The editor's All frames rows (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) bind these same lists, writers and resets.
 Parts.FONT_TEXT_MODE_VALUES, Parts.ApplySharedFontTextColors = FONT_TEXT_MODE_VALUES, ApplySharedFontTextColors
-Parts.ResetPortraitColors, Parts.UseFontPalette = ResetPortraitColors, UseFontPalette
+Parts.GLOBAL_FONT_COLOR, Parts.FONT_PALETTE, Parts.HP_TEXT_MODE, Parts.POWER_TEXT_MODE =
+    GLOBAL_FONT_COLOR, FONT_PALETTE, HP_TEXT_MODE, POWER_TEXT_MODE
+Parts.AURA_TIMER_COLORS, Parts.COLOR_BY_TIME, Parts.AURA_THRESHOLDS, Parts.AURA_RESET =
+    AURA_TIMER_COLORS, COLOR_BY_TIME, AURA_THRESHOLDS, AURA_RESET
+Parts.PORTRAIT_COLORS, Parts.PORTRAIT_RESET = PORTRAIT_COLORS, PORTRAIT_RESET

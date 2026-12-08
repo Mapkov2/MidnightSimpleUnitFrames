@@ -14,15 +14,11 @@ local COLOR_DATA, COLOR_PAINTER_CATEGORIES, COLOR_POWER_TOKENS, COLOR_CP_TOKENS 
     CP.COLOR_DATA, CP.COLOR_PAINTER_CATEGORIES, CP.COLOR_POWER_TOKENS, CP.COLOR_CP_TOKENS
 local GetPowerOverrideRGB, SetPowerOverrideRGB, ResetPowerOverride = CP.GetPowerOverrideRGB, CP.SetPowerOverrideRGB,
     CP.ResetPowerOverride
-local GetClassPowerRGB, SetClassPowerRGB, GetClassPowerBgRGB, SetClassPowerBgRGB, ResetClassPowerRGB =
-    CP.GetClassPowerRGB, CP.SetClassPowerRGB, CP.GetClassPowerBgRGB, CP.SetClassPowerBgRGB, CP.ResetClassPowerRGB
-local ClassPowerSlotCount, GetClassPowerSlotMode, SetClassPowerSlotMode, GetClassPowerSlotRGB =
-    CP.ClassPowerSlotCount, CP.GetClassPowerSlotMode, CP.SetClassPowerSlotMode, CP.GetClassPowerSlotRGB
-local ClassPowerFullColorEnabled, GetClassPowerFullRGB, SetClassPowerSlotColor, SetClassPowerFullColor =
-    CP.ClassPowerFullColorEnabled, CP.GetClassPowerFullRGB, CP.SetClassPowerSlotColor, CP.SetClassPowerFullColor
-local ResetClassPowerSlots, ResetClassPowerFull, RequestClassPowerEditorRefresh =
-    CP.ResetClassPowerSlots, CP.ResetClassPowerFull, CP.RequestClassPowerEditorRefresh
-local full_resource_write, ApplyResourceExtrasColors = CP.FULL_RESOURCE_WRITE, CP.ApplyResourceExtrasColors
+local GetClassPowerRGB, ClassPowerSlotCount, GetClassPowerSlotRGB = CP.GetClassPowerRGB, CP.ClassPowerSlotCount,
+    CP.GetClassPowerSlotRGB
+local ClassPowerFullColorEnabled, GetClassPowerFullRGB = CP.ClassPowerFullColorEnabled, CP.GetClassPowerFullRGB
+local RequestClassPowerEditorRefresh, ApplyResourceExtrasColors = CP.RequestClassPowerEditorRefresh, CP.ApplyResourceExtrasColors
+local RowColorAt, ResetAt = M.AdvancedColorsParts.RowColorAt, M.AdvancedColorsParts.ResetAt
 local function BindPowerColor(ctx, widget, kind, label, get, set, meta)
     local write
     if type(set) == "table" then write, set = set.write, nil end
@@ -31,17 +27,12 @@ local function BindPowerColor(ctx, widget, kind, label, get, set, meta)
             customSetReason = "Writes the selected resource color mode, slot or color-channel record.",
         set = set, write = write, meta = meta })
 end
-local CLASS_POWER_CONTROLS = {
-    Color = function(...) return Schema.Owned(ColorValueAt(...), "colors", "classPowerColors") end,
-    Button = function(CH, ...) return Schema.Owned(CH.ButtonAt(...), "colors", "classPowerColors") end,
-}
 local function BuildPowerAndClassPowerColors(ctx, b, CH)
     if M.ResourceExtrasPage then M.ResourceExtrasPage.BuildColors(ctx,b,Bars,ColorValueAt,ApplyResourceExtrasColors) end
     local power = Schema.Section(b:CollapsibleSection("colors_power", "Power Bar Colors", 150, false), "colors")
-    AP.MoveWidget(BindPowerColor(ctx, W.Toggle(power, "Power bar color by class"), "toggle", "Power bar color by class",
-        function() return M.PowerBarColorByClass.Get() end,
-        { write = M.PowerBarColorByClass.write },
-        Meta("power.color_by_class")), power, 12, -94)
+    local byClass = M.PowerBarColorByClass
+    AP.MoveWidget(BindPowerColor(ctx, W.Toggle(power, byClass.label), byClass.kind, byClass.label, byClass.get,
+        { write = byClass.write }, Meta(byClass.path)), power, 12, -94)
     M.colorsPowerToken = M.colorsPowerToken or "MANA"
     local powerColor
     AP.MoveWidget(BindPowerColor(ctx, W.Dropdown(power, "Power type", COLOR_DATA.POWER_TOKENS, 260), "dropdown", "Power type",
@@ -98,47 +89,20 @@ local function BuildPowerAndClassPowerColors(ctx, b, CH)
             RequestClassPowerEditorRefresh(ctx, "class-power-resource-selection")
         end,
         Meta("class_power.editor.resource_selector", "ephemeral"))
-    cpColor = CLASS_POWER_CONTROLS.Color(ctx, classPower, "Color", 360, -10,
-        function() return GetClassPowerRGB(M.colorsCPToken or "COMBO_POINTS") end,
-        function(r, g, c) SetClassPowerRGB(M.colorsCPToken or "COMBO_POINTS", r, g, c) end,
-        nil, nil, Meta("class_power.editor.foreground_color"))
-    cpBg = CLASS_POWER_CONTROLS.Color(ctx, classPower, "Background", 360, -46,
-        function() return GetClassPowerBgRGB(M.colorsCPToken or "COMBO_POINTS") end,
-        function(r, g, c) SetClassPowerBgRGB(M.colorsCPToken or "COMBO_POINTS", r, g, c) end,
-        nil, nil, Meta("class_power.editor.background_color"))
-    CLASS_POWER_CONTROLS.Button(CH, classPower, "Reset color", 360, -86, 110, function()
-        ResetClassPowerRGB(M.colorsCPToken or "COMBO_POINTS", false)
-        if cpColor then cpColor:SetRGB(GetClassPowerRGB(M.colorsCPToken or "COMBO_POINTS")) end
-    end, "class_power.editor.reset_foreground")
-    CLASS_POWER_CONTROLS.Button(CH, classPower, "Reset bg", 480, -86, 110, function()
-        ResetClassPowerRGB(M.colorsCPToken or "COMBO_POINTS", true)
-        if cpBg then cpBg:SetRGB(GetClassPowerBgRGB(M.colorsCPToken or "COMBO_POINTS")) end
-    end, "class_power.editor.reset_background")
-    slotMode = ValueDropdownAt(ctx, classPower, "Resource slot mode", 12, -92, COLOR_DATA.CP_SLOT_MODES, 230,
-        function()
-            return GetClassPowerSlotMode(M.colorsCPToken or "COMBO_POINTS")
-        end,
-        function(v)
-            SetClassPowerSlotMode(M.colorsCPToken or "COMBO_POINTS", v)
-        end,
-        Meta("class_power.resource_slots.mode"))
-    fullToggle = ValueSwitchAt(ctx, classPower, "Full resource color", 360, -116, 150,
-        function() return ClassPowerFullColorEnabled(M.colorsCPToken or "COMBO_POINTS") end,
-        { write = full_resource_write },
-        Meta("class_power.full_resource.enabled"))
-    fullColor = CLASS_POWER_CONTROLS.Color(ctx, classPower, "Full", 540, -116,
-        function() return GetClassPowerFullRGB(M.colorsCPToken or "COMBO_POINTS") end,
-        function(r, g, b) SetClassPowerFullColor(ctx, r, g, b) end, 36, 44, Meta("class_power.full_resource.color"))
-    for i = 1, 10 do
-        local slot = i
-        slotControls[i] = CLASS_POWER_CONTROLS.Color(ctx, classPower, tostring(i), 12 + ((i - 1) % 4) * 160, -154 - floor((i - 1) / 4) * 38,
-            function() return GetClassPowerSlotRGB(M.colorsCPToken or "COMBO_POINTS", slot) end,
-            function(r, g, c) SetClassPowerSlotColor(ctx, slot, r, g, c) end, 24, 44, Meta("class_power.resource_slots.slot." .. tostring(i)))
+    local rows = CP.ClassPowerRows(ctx)
+    local mode, switch = rows.slotMode, rows.fullSwitch
+    cpColor = RowColorAt(ctx, classPower, rows.color, 360, -10)
+    cpBg = RowColorAt(ctx, classPower, rows.background, 360, -46)
+    ResetAt(classPower, rows.resetColor, 360, -86, 110, function() if cpColor then cpColor:SetRGB(rows.color.get()) end end)
+    ResetAt(classPower, rows.resetBackground, 480, -86, 110, function() if cpBg then cpBg:SetRGB(rows.background.get()) end end)
+    slotMode = ValueDropdownAt(ctx, classPower, mode.label, 12, -92, mode.values, 230, mode.get, mode.set, Meta(mode.path))
+    fullToggle = ValueSwitchAt(ctx, classPower, switch.label, 360, -116, 150, switch.get, { write = switch.write }, Meta(switch.path))
+    fullColor = RowColorAt(ctx, classPower, rows.full, 540, -116, 36, 44)
+    for i, row in ipairs(rows.slots) do
+        slotControls[i] = RowColorAt(ctx, classPower, row, 12 + ((i - 1) % 4) * 160, -154 - floor((i - 1) / 4) * 38, 24, 44)
     end
-    slotReset = CLASS_POWER_CONTROLS.Button(CH, classPower, "Reset slots", 12, -284, 120, function() ResetClassPowerSlots(ctx) end,
-        "class_power.resource_slots.reset")
-    fullReset = CLASS_POWER_CONTROLS.Button(CH, classPower, "Reset full", 142, -284, 110, function() ResetClassPowerFull(ctx) end,
-        "class_power.full_resource.reset")
+    slotReset = ResetAt(classPower, rows.resetSlots, 12, -284, 120)
+    fullReset = ResetAt(classPower, rows.resetFull, 142, -284, 110)
     slotChrome = { slotMode, slotReset, fullToggle, fullColor, fullReset }
     M.TrackRefresh(ctx, RefreshSlotControls)
 end

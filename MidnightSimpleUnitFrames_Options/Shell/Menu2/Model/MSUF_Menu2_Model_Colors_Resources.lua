@@ -271,8 +271,54 @@ local function ApplyResourceExtrasColors()
         if refresh then refresh() end
     end
 end
+-- The Class Power Colors rows (Model/MSUF_Menu2_Model_Colors.lua row definitions) of the resource the menu has selected:
+-- the page builds them with its refresh context, the editor's specs with none (they refresh the active entry). Slot swatch n
+-- waits for the resource's n-th slot; the slot mode, the full color pair and the slot and full resets for a resource with slots.
+local CP_COLORS = "classPowerColors"
+local ColorRow = M.AdvancedColorsParts.ColorRow
+local function HasSlots() return ClassPowerSlotCount(ClassPowerToken()) > 0 end
+local function SetSlotMode(mode) SetClassPowerSlotMode(ClassPowerToken(), mode) end
+local function ClassPowerSlotRow(ctx, slot)
+    local row = ColorRow("class_power.resource_slots.slot." .. slot, tostring(slot), CP_COLORS, nil,
+        function() return GetClassPowerSlotRGB(ClassPowerToken(), slot) end,
+        function(r, g, b) SetClassPowerSlotColor(ctx, slot, r, g, b) end)
+    row.enabled, row.dependents = function() return ClassPowerSlotCount(ClassPowerToken()) >= slot end, true
+    return row
+end
+local function ClassPowerRows(ctx)
+    local rows = {
+        color = ColorRow("class_power.editor.foreground_color", "Color", CP_COLORS, nil,
+            function() return GetClassPowerRGB(ClassPowerToken()) end,
+            function(r, g, b) SetClassPowerRGB(ClassPowerToken(), r, g, b) end),
+        background = ColorRow("class_power.editor.background_color", "Background", CP_COLORS, nil,
+            function() return GetClassPowerBgRGB(ClassPowerToken()) end,
+            function(r, g, b) SetClassPowerBgRGB(ClassPowerToken(), r, g, b) end),
+        full = ColorRow("class_power.full_resource.color", "Full", CP_COLORS, nil,
+            function() return GetClassPowerFullRGB(ClassPowerToken()) end,
+            function(r, g, b) SetClassPowerFullColor(ctx, r, g, b) end),
+        fullSwitch = { path = "class_power.full_resource.enabled", kind = "toggle", label = "Full resource color", switch = true,
+            dependents = true, enabled = HasSlots, write = full_resource_write,
+            get = function() return ClassPowerFullColorEnabled(ClassPowerToken()) end },
+        slotMode = { path = "class_power.resource_slots.mode", kind = "dropdown", label = "Resource slot mode", dependents = true,
+            enabled = HasSlots, values = COLOR_CP_SLOT_MODES, set = SetSlotMode,
+            get = function() return GetClassPowerSlotMode(ClassPowerToken()) end },
+        resetColor = { path = "class_power.editor.reset_foreground", label = "Reset color", domain = CP_COLORS,
+            action = function() ResetClassPowerRGB(ClassPowerToken(), false) end },
+        resetBackground = { path = "class_power.editor.reset_background", label = "Reset bg", domain = CP_COLORS,
+            action = function() ResetClassPowerRGB(ClassPowerToken(), true) end },
+        resetSlots = { path = "class_power.resource_slots.reset", label = "Reset slots", domain = CP_COLORS, enabled = HasSlots,
+            action = function() ResetClassPowerSlots(ctx) end },
+        resetFull = { path = "class_power.full_resource.reset", label = "Reset full", domain = CP_COLORS, enabled = HasSlots,
+            action = function() ResetClassPowerFull(ctx) end },
+        slots = {},
+    }
+    rows.full.enabled, rows.full.dependents = HasSlots, true
+    for slot = 1, 10 do rows.slots[slot] = ClassPowerSlotRow(ctx, slot) end
+    return rows
+end
 -- Published for the context-color registry sibling, the Fonts swatches and
 -- the page's lazy category builders.
+CP.ClassPowerRows = ClassPowerRows
 CP.GetPowerOverrideRGB = GetPowerOverrideRGB
 CP.SetPowerOverrideRGB = SetPowerOverrideRGB
 CP.ApplyClassPowerColors = ApplyClassPowerColors
@@ -291,11 +337,5 @@ CP.SetClassPowerFullColorEnabled = SetClassPowerFullColorEnabled
 CP.GetClassPowerFullRGB = GetClassPowerFullRGB
 CP.ApplyResourceExtrasColors = ApplyResourceExtrasColors
 CP.ClassPowerToken = ClassPowerToken
-CP.ResetClassPowerRGB = ResetClassPowerRGB
-CP.SetClassPowerSlotColor = SetClassPowerSlotColor
-CP.SetClassPowerFullColor = SetClassPowerFullColor
-CP.ResetClassPowerSlots = ResetClassPowerSlots
-CP.ResetClassPowerFull = ResetClassPowerFull
-CP.FULL_RESOURCE_WRITE = full_resource_write
 CP.ResetPowerOverride = ResetPowerOverride
 CP.RequestClassPowerEditorRefresh = RequestClassPowerEditorRefresh

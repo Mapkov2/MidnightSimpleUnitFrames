@@ -1,5 +1,5 @@
--- Colors model: Frames responsibility. The bar gradient, dark tone, bar mode, bar color, castbar text color and
--- castbar resets the Colors page's frame sections and the editor's rows share.
+-- Colors model: Frames responsibility. The bar gradient, dark tone, bar mode, bar color, castbar and highlight rows and
+-- their resets: one definition each, which the Colors page's frame sections lay out and the editor's rows list.
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.AdvancedColorsParts
@@ -224,13 +224,267 @@ local function ResetCastbarColors()
     if not apiOwnsRefresh then ApplyCastbarColors() end
 end
 
+-- ---- Row definitions (Model/MSUF_Menu2_Model_Colors.lua): the frame sections of the Colors page and the editor's rows ----
+local AP = M.AdvancedPage
+local ApiColorRows, ColorRow, TableColorRow = Parts.ApiColorRows, Parts.ColorRow, Parts.TableColorRow
+local ApiValue, ApiSetRGB, ApplyColors = Parts.ApiValue, Parts.ApiSetRGB, Parts.ApplyColors
+local GeneralRGB, SetGeneralRGB = Parts.GeneralRGB, Parts.SetGeneralRGB
+local COMPOSITE = "Executes the existing composite command, conversion or selection-dependent policy."
+
+-- Unitframe Global Coloring. The bar mode decides which rows apply: the unified color in Unified, the dark tone in Dark Mode,
+-- the Health Gradient switch in Gradient, and its stops, strength and reset while that switch is on too.
+local function GradientMode() return CurrentBarMode() == "gradient" end
+local function GradientOn() return GradientMode() and G().enableHealthGradient ~= false end
+local BAR_GRADIENT = { "Bar mode", "Gradient" }
+local GRADIENT_SWITCH = { "Health Gradient", function() return GradientOn() or not GradientMode() end }
+local function GradientRow(row)
+    row.enabled, row.value, row.turnOn = GradientOn, BAR_GRADIENT, GRADIENT_SWITCH
+    return row
+end
+local BAR_MODE_VALUES = {}
+for i, card in ipairs(BAR_MODE_CARDS) do BAR_MODE_VALUES[i] = { value = card.mode, text = card.title } end
+-- The editor's mode write keeps each frame's own mode; the page's clears them (SetGlobalBarMode) and passes its own.
+local function SetBarModeKeepingFrames(mode)
+    SetGlobalBarMode(mode, true)
+    ApplyUnitframeColorWithReload()
+    M.RequestRefresh(nil, "colors-bar-mode")
+end
+local BAR_MODE = { path = "appearance.bar_mode", kind = "segment", label = "Bar mode", scope = "colors", domain = "unitColors",
+    reapplySelection = true, values = BAR_MODE_VALUES, dependents = true, get = CurrentBarMode, set = SetBarModeKeepingFrames }
+-- A bar mode color under the general prefix R / G / B (and A when the picker sends one), applied with the frame reload.
+local function ModeColor(label, prefix, default)
+    local dr, dg, db = default[1], default[2], default[3]
+    return ColorRow("general." .. prefix, label, "unitColors", default,
+        function() return GeneralRGB(prefix, dr, dg, db) end,
+        function(r, g, b, a)
+            SetGeneralRGB(prefix, r, g, b, a)
+            ApplyUnitframeColorWithReload()
+        end)
+end
+local UNIFIED_COLOR = ModeColor("Unified bar color", "unifiedBar", { 0.10, 0.60, 0.90 })
+UNIFIED_COLOR.enabled, UNIFIED_COLOR.value = function() return CurrentBarMode() == "unified" end, { "Bar mode", "Unified" }
+local GRADIENT_STOPS = {
+    GradientRow(ModeColor("Low", "healthGradientLow", { 1, 0, 0 })),
+    GradientRow(ModeColor("Mid", "healthGradientMid", { 1, 1, 0 })),
+    GradientRow(ModeColor("High", "healthGradientHigh", { 0, 1, 0 })),
+}
+-- The editor keeps the dark tone on while any frame's own mode is Dark Mode; the page, which edits only the global mode,
+-- gates it by that mode alone.
+local function DarkToneUsed()
+    if CurrentBarMode() == "dark" then return true end
+    local db = DB()
+    for unit in pairs(M.UNIT_KEYS) do
+        local own = db[unit] and db[unit].healthColorMode
+        if type(own) == "string" and own:lower() == "dark" then return true end
+    end
+    return false
+end
+local DARK_TONE = { path = "appearance.dark_mode_tone", kind = "slider", label = "Dark mode bar color", range = { 0, 100, 1 },
+    enabled = DarkToneUsed, value = { "Bar mode", "Dark Mode" }, get = DarkToneValue, set = SetDarkTone }
+-- A general key the page binds as a table row (source, key, default, apply) and the editor reads the same way.
+local function KeyRow(def)
+    local read = def.kind == "slider" and AP.NumValue or AP.BoolValue
+    def.get = function() return read(def.source(), def.key, def.default) end
+    def.write = { call = AP.SetValue, source = def.source, args = { def.apply } }
+    return def
+end
+local HEALTH_GRADIENT = KeyRow({ path = "appearance.gradient.enabled", kind = "toggle", label = "Health Gradient", switch = true,
+    dependents = true, enabled = GradientMode, value = BAR_GRADIENT, source = G, key = "enableHealthGradient", default = true,
+    apply = ApplyUnitframeColorWithReload })
+local GRADIENT_STRENGTH = GradientRow(KeyRow({ path = "appearance.gradient.strength", kind = "slider", label = "Health strength",
+    range = { 0, 1, 0.05 }, source = G, key = "gradientStrength", default = 0.45, apply = ApplyUnitframeColorWithReload,
+    tip = "How dark the health bar shade gets at its strongest edge. 0 shows no shade, 1 uses the full shade color.",
+    tipLabel = true }))
+local GRADIENT_STOPS_RESET = GradientRow({ path = "appearance.gradient.reset", label = "Reset gradient", domain = "unitColors",
+    action = ResetHealthGradientStops })
+
+-- Bar & Prediction Colors. The power bar background color is off while the background matches the health bar (the API's
+-- answer, else the saved key).
+local function SavedPowerBgMatch() return G().powerBarBgMatchBarColor == true end
+local function PowerBgMatch() return ApiValue("GetPowerBarBackgroundMatchHP", SavedPowerBgMatch) end
+local function PowerBgOwn() return not PowerBgMatch() end
+local BAR_OVERLAY_COLORS = ApiColorRows("unitColors", ApplyColors, {
+    { "Absorb Bar Color", "GetAbsorbOverlayColor", "SetAbsorbOverlayColor", 1, 1, 1 },
+    { "Heal-Absorb / Negative Heal", "GetHealAbsorbOverlayColor", "SetHealAbsorbOverlayColor", 0.7, 0, 0 },
+    { "Power Bar Background Color", "GetPowerBarBackgroundColor", "SetPowerBarBackgroundColor", 0, 0, 0 },
+    { "Aggro Border Color", "GetAggroBorderColor", "SetAggroBorderColor", 1, 0.5, 0 },
+})
+BAR_OVERLAY_COLORS.SetPowerBarBackgroundColor.enabled = PowerBgOwn
+BAR_OVERLAY_COLORS.SetPowerBarBackgroundColor.turnOff = { "Power background matches HP", PowerBgOwn }
+-- The match switch writes through the API when it answers, else the saved key and the colors apply.
+local function WritePowerBgMatch(record, key, value)
+    if not ApiCall("SetPowerBarBackgroundMatchHP", value) then
+        record[key] = value and true or false
+        ApplyColors()
+    end
+end
+local POWER_BG_MATCH = { path = "bar.power_background_match_health", kind = "toggle", label = "Power background matches HP",
+    dependents = true, get = PowerBgMatch, write = { source = G, call = WritePowerBgMatch } }
+-- A bar color under the general prefix R / G / B (the picker's opacity is not kept), then the colors apply.
+local function BarColor(path, label, prefix, default)
+    local dr, dg, db = default[1], default[2], default[3]
+    return ColorRow(path, label, "unitColors", default, function() return GeneralRGB(prefix, dr, dg, db) end,
+        function(r, g, b)
+            local general = G()
+            general[prefix .. "R"], general[prefix .. "G"], general[prefix .. "B"] = r, g, b
+            ApplyColors()
+        end)
+end
+local BAR_COLORS = {
+    heal = BarColor("prediction.heal_color", "Positive Heal Prediction", "healPredictionColor", { 0, 1, 0 }),
+    healthLoss = BarColor("bar.health_loss_color", "Health loss glow", "healthLossColor", { 1, 0.55, 0.08 }),
+    powerLoss = BarColor("bar.power_loss_color", "Power loss glow", "powerLossColor", { 0.70, 0.90, 1 }),
+    purge = ColorRow("bar.purge_border_color", "Purge Border Color", "unitColors", { 1.00, 0.85, 0.00 },
+        function() return Parts.GeneralRGBAlias("hlPurgeColor", "purgeBorderColor", 1.00, 0.85, 0.00) end,
+        function(r, g, b) Parts.SetGeneralRGBAlias("hlPurgeColor", "purgeBorderColor", r, g, b) end),
+    outline = ColorRow("bar.outline_color", "Bar Outline Color", "unitColors", { 0, 0, 0 },
+        function() return GeneralRGB("barOutlineColor", 0, 0, 0) end,
+        function(r, g, b)
+            local general = G()
+            general.barOutlineColorR, general.barOutlineColorG, general.barOutlineColorB = r, g, b
+            general.barOutlineColorA = 1
+            general.barOutlineColorMode = nil
+            ApplyGlobalOutlineColor()
+        end),
+    -- The health loss, heal and fill edge style colors, in HEALTH_FX_COLOR_ROWS order.
+    fx = {},
+}
+for i, row in ipairs(HEALTH_FX_COLOR_ROWS) do BAR_COLORS.fx[i] = BarColor(row[6], row[1], row[2], row[3]) end
+local BAR_RESET = { path = "bar.reset", label = "Reset Bar Colors", domain = "unitColors", action = ResetBarColors }
+
+-- Castbar Colors: the API swatches; the latency zone, border and background (the general key with the page's opacity when the
+-- API does not answer); the kick indicator; the player and focus overrides.
+local CAST_COLORS = ApiColorRows("castbar", ApplyCastbarColors, {
+    { "Interruptible cast color", "GetInterruptibleCastColor", "SetInterruptibleCastColor", 0, 0.9, 0.8 },
+    { "Non-interruptible cast color", "GetNonInterruptibleCastColor", "SetNonInterruptibleCastColor", 0.4, 0.01, 0.01 },
+    { "Interrupt color (all castbars)", "GetInterruptFeedbackCastColor", "SetInterruptFeedbackCastColor", 1.0, 0.82, 0.0 },
+    { "Castbar text color", "GetCastbarTextColor", "SetCastbarTextColor", 1, 1, 1 },
+    { "Cast Target Name Color", "GetCastbarTargetNameColor", "SetCastbarTargetNameColor", 1, 1, 1 },
+    { "Unavailable fill color", "GetInterruptUnavailableCastColor", "SetInterruptUnavailableCastColor", 1.0, 0.494117647, 0.137254902 },
+})
+local function CastGeneralColor(label, getName, setName, prefix, default, alpha)
+    local dr, dg, db = default[1], default[2], default[3]
+    return ColorRow("general." .. prefix, label, "castbar", default,
+        function() return ApiRGB(getName, dr, dg, db) end,
+        function(r, g, b, a)
+            local nextAlpha = type(a) == "number" and a or alpha
+            local ok = nextAlpha ~= nil and ApiCall(setName, r, g, b, nextAlpha) or ApiCall(setName, r, g, b)
+            if not ok then
+                SetGeneralRGB(prefix, r, g, b, nextAlpha)
+                ApplyCastbarColors()
+            end
+        end)
+end
+local CAST_GENERAL_COLORS = {
+    CastGeneralColor("Latency zone color", "GetCastbarLatencyColor", "SetCastbarLatencyColor", "castbarLatency", { 1, 0, 0 }, 0.25),
+    CastGeneralColor("Castbar border color", "GetCastbarBorderColor", "SetCastbarBorderColor", "castbarBorder", { 0, 0, 0 }, 1),
+    CastGeneralColor("Castbar background color", "GetCastbarBackgroundColor", "SetCastbarBackgroundColor", "castbarBg",
+        { 0.10, 0.10, 0.10 }, 0.85),
+}
+local KICK_COLORS = {
+    TableColorRow("table.kickReadyColor", "Ready color (kick available)", "castbar", "kickReadyColor", { 0, 1, 0 },
+        ApplyCastbarColors),
+    TableColorRow("table.kickNotReadyColor", "Not ready color (kick on cooldown)", "castbar", "kickNotReadyColor", { 1, 0, 0 },
+        ApplyCastbarColors),
+}
+local CAST_RESET = { path = "castbar.reset", label = "Reset castbar colors", domain = "castbar", action = ResetCastbarColors }
+-- The player override (API first) and the focus override (saved keys): each switch gates its color, the player's mode too.
+local function PlayerOverrideSaved() return G().playerCastbarOverrideEnabled == true end
+local function PlayerOverrideModeSaved() return G().playerCastbarOverrideMode or "CLASS" end
+local function FocusOverrideOn() return G().focusCastbarOverrideEnabled == true end
+local function PlayerOverrideOn() return ApiValue("GetPlayerCastbarOverrideEnabled", PlayerOverrideSaved) end
+local function PlayerOverrideMode() return ApiValue("GetPlayerCastbarOverrideMode", PlayerOverrideModeSaved) end
+local function WritePlayerOverride(record, key, value)
+    if not ApiCall("SetPlayerCastbarOverrideEnabled", value) then
+        record[key] = value and true or false
+        ApplyCastbarColors()
+    end
+end
+local function WritePlayerOverrideMode(record, key, value)
+    if not ApiCall("SetPlayerCastbarOverrideMode", value) then
+        record[key] = value
+        ApplyCastbarColors()
+    end
+end
+local function WriteFocusOverride(record, key, value)
+    record[key] = value and true or false
+    ApplyCastbarColors()
+end
+local PLAYER_OVERRIDE = { path = "castbar.player_override.enabled", label = "Player override", get = PlayerOverrideOn,
+    call = WritePlayerOverride }
+local PLAYER_OVERRIDE_MODE = { path = "castbar.player_override.mode", label = "Mode", width = 190,
+    values = Parts.ValueTextPairs "CLASS=Class color|CUSTOM=Custom color", get = PlayerOverrideMode, call = WritePlayerOverrideMode,
+    enabled = function() return not not PlayerOverrideOn() end }
+local FOCUS_OVERRIDE = { path = "castbar.focus_override.enabled", label = "Focus override", get = FocusOverrideOn,
+    call = WriteFocusOverride }
+local PLAYER_OVERRIDE_COLOR = ColorRow("castbar.player_override.custom_color", "Custom color", "castbar", { 0, 0.6, 1 },
+    function() return ApiRGB("GetPlayerCastbarOverrideColor", 0, 0.6, 1) end,
+    function(r, g, b) if not ApiSetRGB("SetPlayerCastbarOverrideColor", r, g, b) then ApplyCastbarColors() end end)
+PLAYER_OVERRIDE_COLOR.enabled = function() return not not PlayerOverrideOn() and PlayerOverrideMode() == "CUSTOM" end
+PLAYER_OVERRIDE_COLOR.turnOn = { "Player override", PlayerOverrideOn }
+PLAYER_OVERRIDE_COLOR.value = { "Mode", "Custom color" }
+local FOCUS_OVERRIDE_COLOR = TableColorRow("castbar.focus_override.custom_color", "Focus interruptible cast color", "castbar",
+    "focusCastbarOverrideColor", { 0.58, 0.52, 1 }, ApplyCastbarColors)
+FOCUS_OVERRIDE_COLOR.enabled = FocusOverrideOn
+FOCUS_OVERRIDE_COLOR.turnOn = { "Focus override", FocusOverrideOn }
+-- Castbar Text Colors: one castbar's text at a time (CastDetailUnit); the target text exists beside the player's own.
+local function CastDetailColor(path, label, suffix)
+    local row = ColorRow("castbar.text_color." .. path, label, "castbar", nil, function() return Parts.CastDetailRGB(suffix) end,
+        function(r, g, b) Parts.SetCastDetailRGB(suffix, r, g, b) end)
+    row.unlabeled = true
+    return row
+end
+local CAST_DETAIL_COLORS = {
+    CastDetailColor("spell_name", "Spell text color", "SpellName"),
+    CastDetailColor("time", "Cast time color", "Time"),
+    CastDetailColor("target_name", "Target text color", "TargetName"),
+}
+CAST_DETAIL_COLORS[3].enabled = function() return Parts.CastDetailUnit() ~= "player" end
+local CAST_DETAIL_RESET = { path = "castbar.text_color.reset", label = "Follow shared color", domain = "castbar",
+    action = Parts.ResetCastDetailRGB }
+
+-- Highlight and texture layer colors, as SchemaRows rows: position places the swatch on the page; the editor's row has none.
+local function HighlightColorRow(position)
+    return { "color", "highlight", { 1, 1, 1 }, { "Mouseover highlight color" }, position = position,
+        path = "highlight.mouseover.color", get = Parts.HighlightRGB, set = Parts.SetHighlightRGB }
+end
+local TEXTURE_LAYER_SLOTS = { { "texture_layer", "texLayer", "" }, { "texture_layer2", "texLayer2", " 2" },
+    { "texture_layer3", "texLayer3", " 3" } }
+local TEXTURE_LAYER_PARTS = { { "Color", "Texture layer color", { 1, 1, 1 }, ".color" },
+    { "Gradient2", "Texture layer gradient end", { 0, 0, 0 }, ".gradient_color" } }
+-- A slot part's path: the editor lists the rows by it without building them.
+local function TextureLayerPath(slot, part) return slot[1] .. part[4] end
+-- A slot's color and gradient end rows; y places the first on the page, the second sits one row below it.
+local function TextureLayerColorRows(slot, y)
+    local rows = {}
+    for i, part in ipairs(TEXTURE_LAYER_PARTS) do
+        local key = slot[2] .. part[1]
+        local function Write(r, g, b) M._SetAllTextureLayerRGB(key, r, g, b) end
+        -- The first slot keeps the raw locale key; later slots add the translated slot number.
+        local label = slot[3] == "" and part[2] or M.Tr(part[2]) .. slot[3]
+        -- 7.0's audit text: the page's row names the composite write, the editor's (no y) the generic color reason.
+        rows[i] = { "color", key, part[3], { label }, position = y and { 12, y - (i - 1) * 36 }, path = TextureLayerPath(slot, part),
+            customSetReason = y and COMPOSITE or nil, set = Write }
+    end
+    return rows
+end
+
 -- Explicit load-time exports for the following responsibility modules.
 Parts.ApplyScopedBarGradientColors = ApplyScopedBarGradientColors
--- The editor's All frames rows (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) bind these same readers, writers and resets.
-Parts.CurrentBarMode, Parts.SetGlobalBarMode, Parts.DarkToneValue, Parts.SetDarkTone =
-    CurrentBarMode, SetGlobalBarMode, DarkToneValue, SetDarkTone
-Parts.ResetHealthGradientStops, Parts.ResetBarColors, Parts.ResetCastbarColors =
-    ResetHealthGradientStops, ResetBarColors, ResetCastbarColors
+-- The page's frame sections and the editor's All frames rows (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) read these rows.
+Parts.SetGlobalBarMode = SetGlobalBarMode
 Parts.HEALTH_FX_COLOR_ROWS, Parts.BAR_MODE_CARDS = HEALTH_FX_COLOR_ROWS, BAR_MODE_CARDS
+Parts.BAR_MODE, Parts.UNIFIED_COLOR, Parts.GRADIENT_STOPS, Parts.DARK_TONE = BAR_MODE, UNIFIED_COLOR, GRADIENT_STOPS, DARK_TONE
+Parts.HEALTH_GRADIENT, Parts.GRADIENT_STRENGTH, Parts.GRADIENT_STOPS_RESET = HEALTH_GRADIENT, GRADIENT_STRENGTH, GRADIENT_STOPS_RESET
+Parts.BAR_OVERLAY_COLORS, Parts.POWER_BG_MATCH, Parts.BAR_COLORS, Parts.BAR_RESET =
+    BAR_OVERLAY_COLORS, POWER_BG_MATCH, BAR_COLORS, BAR_RESET
+Parts.CAST_COLORS, Parts.CAST_GENERAL_COLORS, Parts.KICK_COLORS, Parts.CAST_RESET =
+    CAST_COLORS, CAST_GENERAL_COLORS, KICK_COLORS, CAST_RESET
+Parts.PLAYER_OVERRIDE, Parts.PLAYER_OVERRIDE_MODE, Parts.FOCUS_OVERRIDE = PLAYER_OVERRIDE, PLAYER_OVERRIDE_MODE, FOCUS_OVERRIDE
+Parts.PLAYER_OVERRIDE_COLOR, Parts.FOCUS_OVERRIDE_COLOR = PLAYER_OVERRIDE_COLOR, FOCUS_OVERRIDE_COLOR
+Parts.CAST_DETAIL_COLORS, Parts.CAST_DETAIL_RESET = CAST_DETAIL_COLORS, CAST_DETAIL_RESET
+Parts.HighlightColorRow, Parts.TEXTURE_LAYER_SLOTS, Parts.TEXTURE_LAYER_PARTS =
+    HighlightColorRow, TEXTURE_LAYER_SLOTS, TEXTURE_LAYER_PARTS
+Parts.TextureLayerPath, Parts.TextureLayerColorRows = TextureLayerPath, TextureLayerColorRows
 -- The context-color registry (Model/MSUF_Menu2_Model_Colors_Context.lua) picks this apply from M.ColorsPage.
 CP.ApplyScopedBarGradientColors = ApplyScopedBarGradientColors

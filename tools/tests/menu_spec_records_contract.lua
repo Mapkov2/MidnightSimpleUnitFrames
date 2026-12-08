@@ -93,13 +93,13 @@ local function LateLookups()
     local switch = Specs.PresenceFor(Setting("uf_player", "menu2.uf_player.unit.castbar.enabled"), "player")
     assert(switch and switch.row, "the castbar switch has no row of its own once its family was reached")
     assert(Pending() == #blocks - 2, "a castbar presence lookup ran " .. (#blocks - 1 - Pending()) .. " late blocks")
-    -- A block that builds on an earlier block of its file (the class power swatches use the first block's Swatch) runs that block
-    -- first and no other of the file, whichever family asks.
+    -- A class power colors lookup runs the one block that names that family (the class power swatches) and no other block of
+    -- its file.
     Specs.Row(Setting("opt_colors", "menu2.colors.advanced.class_power.probe"), "all frames")
-    assert(Pending() == #blocks - 4, "a class power colors lookup ran " .. (#blocks - 2 - Pending()) .. " late blocks, not 2")
+    assert(Pending() == #blocks - 3, "a class power colors lookup ran " .. (#blocks - 2 - Pending()) .. " late blocks, not 1")
 end
 -- Every block adds or changes only keys of its declared families and replaces no other block's entry. They run later file
--- positions first: the order that finds a block using what an earlier block of its file sets up unless it names that block (after).
+-- positions first: the order that finds a block using what an earlier block of its file sets up.
 local function LateFamilies()
     local Specs, blocks, where, Pending = OpenLate()
     table.sort(blocks, function(a, b)
@@ -107,23 +107,12 @@ local function LateFamilies()
         if x.short_src ~= y.short_src then return x.short_src > y.short_src end
         return x.linedefined > y.linedefined
     end)
-    local function RunBlock(block, ran)
-        local register = block.register
-        if not register then return end
-        block.register = nil
-        ran[#ran + 1] = block
-        if block.families.after then RunBlock(block.families.after, ran) end
-        register()
-    end
     for _, block in ipairs(blocks) do
         local rows, presence = SnapshotSpecs(Specs.rows), SnapshotSpecs(Specs.presence)
-        local ran = {}
-        RunBlock(block, ran)
-        local function Allowed(kind, key)
-            for _, member in ipairs(ran) do
-                if Declared(member.families[kind], key) then return true end
-            end
-        end
+        local register = block.register
+        block.register = nil
+        if register then register() end
+        local function Allowed(kind, key) return Declared(block.families[kind], key) end
         for key, entry in pairs(Specs.rows) do
             local before = rows[key]
             if not before then

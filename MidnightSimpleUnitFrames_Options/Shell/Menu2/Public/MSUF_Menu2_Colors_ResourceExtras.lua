@@ -4,27 +4,18 @@ local M=MSUF.MSUF2
 local AP=M.AdvancedPage
 local Schema=M.ControlSchema
 local ResourceExtras=M.ResourceExtrasPage
-local ColorSpecs,ColorMeta,ColorRGB,WriteColor=ResourceExtras.ColorSpecs,ResourceExtras.ColorMeta,ResourceExtras.ReadColor,
-    ResourceExtras.WriteColor
-local MarkColorMeta,ReadMarkColor,WriteMarkColor=ResourceExtras.MarkColorMeta,ResourceExtras.ReadMarkColor,
-    ResourceExtras.WriteMarkColor
-local MarkIndex=ResourceExtras.MarkIndex
+local MarkColorMeta,MarkIndex=ResourceExtras.MarkColorMeta,ResourceExtras.MarkIndex
 -- Resource controls retain the workspace binder's current selection and refresh policy.
-local ROW_OPTIONS = { bind = function(ctx, widget, row, kind)
-    local spec = { id=row.meta.controlId, kind=kind, key=row[2], labelKey=row[4][1], meta=row.meta,
-        settingPath=row.meta.settingKey, scope=row.scope or "bars", applyDomain=row.domain or "resourceExtras",
-        setting=row.setting, source=row.source, apply=row.apply, get=row.get, set = row.set, write = row.write,
-            customSetReason = row.customSetReason or "Resolves a resource mark and updates its dependent mode or threshold fields.", workspace="classpower",
-        defaultSource=function() return row[3] end }
-    if kind=="slider" then spec.range={row[4][2],row[4][3],row[4][4]} end
-    if kind=="dropdown" then spec.values=row[4][2] end
-    Schema.Bind(ctx,widget,spec)
-end }
+local ROW_OPTIONS = { bind = function(ctx, widget, row, kind) Schema.Bind(ctx, widget, ResourceExtras.Declaration(row, kind)) end }
 local function MarkValues(Bars)
     local values={}
     for i=1,#ResourceExtras.MarkRules(Bars) do values[i]={value=i,text=tostring(i)} end
     if #values==0 then values[1]={value=1,text="No resource marks"} end
     return values
+end
+-- A color row (Model/MSUF_Menu2_Model_ResourceExtras.lua) at y, owned under its scope and apply domain.
+local function ColorAt(ctx,section,row,y,ColorValueAt)
+    return Schema.Owned(ColorValueAt(ctx,section,row.label,24,y,row.get,row.set,200,44,row.meta()),row.scope,row.domain)
 end
 local function BuildMarkColors(ctx,b,Bars,ColorValueAt,Apply)
     local section=b:CollapsibleSection("colors_resource_marks","Resource marks and thresholds",154,false)
@@ -38,24 +29,14 @@ local function BuildMarkColors(ctx,b,Bars,ColorValueAt,Apply)
                 M.RequestRefresh(ctx,"resource-mark-color-selection")
             end},
     },ROW_OPTIONS)
-    local color=ColorValueAt(ctx,section,"Mark and threshold color",24,-100,
-        function() return ReadMarkColor(Bars) end,
-        function(r,g,blue) WriteMarkColor(Bars,Apply,r,g,blue) end,
-        200,44,MarkColorMeta("color"))
-    Schema.Owned(color,"resourceMarks","resourceExtras")
-    M.TrackRefresh(ctx,function() AP.SetControlEnabled(color,ResourceExtras.MarkRule(Bars)~=nil) end)
+    local row=ResourceExtras.MarkColorRow(Bars,Apply)
+    local color=ColorAt(ctx,section,row,-100,ColorValueAt)
+    M.TrackRefresh(ctx,function() AP.SetControlEnabled(color,row.enabled()) end)
 end
 function ResourceExtras.BuildColors(ctx,b,Bars,ColorValueAt,Apply)
-    local specs=ColorSpecs()
-    local section=b:CollapsibleSection("colors_resource_extras","Additional resource colors",64+#specs*38,false)
+    local rows=ResourceExtras.ColorRows(Bars,Apply)
+    local section=b:CollapsibleSection("colors_resource_extras","Additional resource colors",64+#rows*38,false)
     Schema.Section(section,"bars")
-    for i,spec in ipairs(specs) do
-        local key=spec[1]
-        local color=ColorValueAt(ctx,section,spec[2],24,-40-(i-1)*38,
-            function() return ColorRGB(Bars,spec) end,
-            function(r,g,blue) WriteColor(Bars,key,Apply,r,g,blue) end,200,44,
-            ColorMeta(key))
-        Schema.Owned(color,"bars","resourceExtras")
-    end
+    for i,row in ipairs(rows) do ColorAt(ctx,section,row,-40-(i-1)*38,ColorValueAt) end
     BuildMarkColors(ctx,b,Bars,ColorValueAt,Apply)
 end

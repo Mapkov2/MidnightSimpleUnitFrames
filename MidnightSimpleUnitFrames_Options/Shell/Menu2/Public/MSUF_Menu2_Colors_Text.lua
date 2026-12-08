@@ -4,7 +4,6 @@ local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.AdvancedColorsParts
 local ApiCall = Parts.ApiCall
-local ApiColorAt = Parts.ApiColorAt
 local ApplyAuraColors = Parts.ApplyAuraColors
 local ApplyColors = Parts.ApplyColors
 local ApplySharedFontTextColors = Parts.ApplySharedFontTextColors
@@ -17,29 +16,24 @@ local Card = Parts.Card
 local ClassColorRGB = Parts.ClassColorRGB
 local ClassDefaultRGB = Parts.ClassDefaultRGB
 local ColorAPI = Parts.ColorAPI
-local ColorValueAt = Parts.ColorValueAt
 local ColorsSection = Parts.ColorsSection
 local DB = Parts.DB
 local FONT = Parts.FONT
 local FONT_TEXT_MODE_VALUES = Parts.FONT_TEXT_MODE_VALUES
 local G = Parts.G
-local GeneralRGB = Parts.GeneralRGB
 local LabelAt = Parts.LabelAt
 local Meta = Parts.Meta
 local Owned = Parts.Owned
 local ReadNameColor = Parts.ReadNameColor
 local RegisterControl = Parts.RegisterControl
-local ResetAuraColorSettings = Parts.ResetAuraColorSettings
-local ResetPortraitColors = Parts.ResetPortraitColors
+local ResetAt = Parts.ResetAt
+local RowColorAt = Parts.RowColorAt
 local Schema = Parts.Schema
 local SchemaRows = Parts.SchemaRows
-local SetAllPortraitRGB = Parts.SetAllPortraitRGB
 local SetControlEnabled = Parts.SetControlEnabled
 local T = Parts.T
-local TableColorAt = Parts.TableColorAt
 local TableRGB = Parts.TableRGB
 local TrText = Parts.TrText
-local UseFontPalette = Parts.UseFontPalette
 local ValueDropdownAt = Parts.ValueDropdownAt
 local ValueSliderAt = Parts.ValueSliderAt
 local ValueSwitchAt = Parts.ValueSwitchAt
@@ -86,40 +80,19 @@ function Build.Aura(ctx, b)
         samples[2]:SetTextColor(buckets and wr or sr, buckets and wg or sg, buckets and wb or sb, 1)
         samples[3]:SetTextColor(buckets and ur or sr, buckets and ug or sg, buckets and ub or sb, 1)
     end
-    ValueSwitchAt(ctx, cooldown, "Color by time", 16, -166, colW - 32,
-        function() return G().aurasCooldownTextUseBuckets == true end,
+    -- The switch's write repaints the samples first, so the page keeps its own table of it.
+    local byTime = Parts.COLOR_BY_TIME
+    ValueSwitchAt(ctx, cooldown, byTime.label, 16, -166, colW - 32, byTime.get,
         { write = { source = G, boolean = true,
             after = function() RefreshColorSamples() ApplyAuraColors() end
         } --[[schema setter: J5.Colors.CooldownBuckets]] },
-        Meta("auras.cooldown.color_by_time"))
-    local function RefreshTextColors()
-        RefreshColorSamples()
-        ApplyAuraColors()
+        Meta(byTime.path))
+    for i, row in ipairs(Parts.AURA_TIMER_COLORS) do RowColorAt(ctx, cooldown, row, 16, -210 - (i - 1) * 38, nil, nil, RefreshColorSamples) end
+    for i, def in ipairs(Parts.AURA_THRESHOLDS) do
+        local range = def.range
+        ValueSliderAt(ctx, markers, def.label, 16, -72 - (i - 1) * 70, range[1], range[2], range[3], colW - 32, def.get, def.set,
+            Meta(def.path))
     end
-    local function AuraColorAt(label, y, key, r, g, bcol)
-        return Owned(TableColorAt(ctx, cooldown, label, 16, y, G, key, r, g, bcol, RefreshTextColors, nil, nil,
-            Meta("auras.color." .. key)), "auras")
-    end
-    Owned(ColorValueAt(ctx, cooldown, "Safe", 16, -210, M._ContextGetAuraSafeRGB,
-        function(r, g, b)
-            M._ContextSetAuraSafeRGB(r, g, b)
-            RefreshColorSamples()
-        end, nil, nil, Meta("auras.color.aurasCooldownTextSafeColor"), { 1, 1, 1 }), "auras")
-    AuraColorAt("Warning", -248, "aurasCooldownTextWarningColor", 1, 0.85, 0.20)
-    AuraColorAt("Urgent", -286, "aurasCooldownTextUrgentColor", 1, 0.55, 0.10)
-    local function SecondsSlider(label, y, maxValue, key, default, path)
-        ValueSliderAt(ctx, markers, label, 16, y, 0, maxValue, 1, colW - 32,
-            function() return min(maxValue, max(0, tonumber(G()[key]) or default)) end,
-            function(v)
-                v = min(maxValue, max(0, tonumber(v) or 0))
-                if floor(v) == v then v = floor(v + 0.5) end
-                G()[key] = v
-                ApplyAuraColors()
-            end, Meta(path))
-    end
-    SecondsSlider("Safe seconds", -72, 600, "aurasCooldownTextSafeSeconds", 60, "auras.cooldown.safe_seconds")
-    SecondsSlider("Warning <= sec", -142, 60, "aurasCooldownTextWarningSeconds", 15, "auras.cooldown.warning_seconds")
-    SecondsSlider("Urgent <= sec", -212, 30, "aurasCooldownTextUrgentSeconds", 5, "auras.cooldown.urgent_seconds")
     W.Text(markers, "Thresholds choose when Warning and Urgent replace the Safe timer color.", 16, -276, colW - 32, T.colors.muted)
     local dispel = Card(auras, "Dispel Type Colors", nil, 24, -448, w - 48, 310)
     W.Text(dispel, "Optional global overrides for harmful Magic, Curse, Disease, Poison and Bleed indicators. Off uses Blizzard's current default. The last "
@@ -128,23 +101,13 @@ function Build.Aura(ctx, b)
     local sharedNote = "Timer and Dispel colors are shared by live unit/group auras and every preview. "
         .. "Icon border and shadow colors live in %s, scoped by Aura type."
     W.Text(auras, M.Format(sharedNote, M.NavPath("auras3_styling")), 24, -786, w - 48, T.colors.muted)
-    Owned(ButtonAt(auras, "Reset aura colors", 24, -838, 150, ResetAuraColorSettings, "auras.reset"), "auras")
+    ResetAt(auras, Parts.AURA_RESET, 24, -838, 150)
     M.TrackRefresh(ctx, RefreshColorSamples)
 end
 function Build.Portrait(ctx, b)
     local portrait = ColorsSection(b, "colors_portrait", "Portrait Colors", 180, false)
-    -- Both colors write general and every unit frame (SetAllPortraitRGB): whole-profile undo.
-    ColorValueAt(ctx, portrait, "Border custom color", 12, -10,
-        function() return GeneralRGB("portraitBorderColor", 1, 1, 1) end,
-        function(r, g, c) SetAllPortraitRGB("portraitBorderColor", r, g, c) end,
-        nil, nil, Meta("portrait.border_color", nil, { historyScope = false }), { 1, 1, 1 },
-        { scope = "colors", applyDomain = "unitColors", labelKey = "Border custom color" })
-    ColorValueAt(ctx, portrait, "Background color", 12, -46,
-        function() return GeneralRGB("portraitBgColor", 0.05, 0.05, 0.05) end,
-        function(r, g, c) SetAllPortraitRGB("portraitBgColor", r, g, c) end,
-        nil, nil, Meta("portrait.background_color", nil, { historyScope = false }), { 0.05, 0.05, 0.05 },
-        { scope = "colors", applyDomain = "unitColors", labelKey = "Background color" })
-    Owned(ButtonAt(portrait, "Reset portrait colors", 12, -118, 170, ResetPortraitColors, "portrait.reset"), "unitColors")
+    for i, row in ipairs(Parts.PORTRAIT_COLORS) do RowColorAt(ctx, portrait, row, 12, -10 - (i - 1) * 36) end
+    ResetAt(portrait, Parts.PORTRAIT_RESET, 12, -118, 170)
 end
 local function OpenFontsTextColors()
     if W.CloseDropdown then W.CloseDropdown() end
@@ -166,8 +129,8 @@ end
 function Build.Font(ctx, b)
     local font = ColorsSection(b, "colors_font", "Text Colors", 296, false)
     local fontW = font._msuf2Width or ctx.width or 720
-    Owned(ApiColorAt(ctx, font, "Global font color", 12, -10, "GetGlobalFontColor", "SetGlobalFontColor", 1, 1, 1), "fontColors")
-    Owned(ButtonAt(font, "Use font palette", 360, -10, 170, UseFontPalette, "font.use_palette"), "fontColors")
+    RowColorAt(ctx, font, Parts.GLOBAL_FONT_COLOR, 12, -10)
+    ResetAt(font, Parts.FONT_PALETTE, 360, -10, 170)
     local refreshNameCustomColor
     local nameModeDropdown = ValueDropdownAt(ctx, font, "Player Name Color", 12, -52, FONT_TEXT_MODE_VALUES.name, 300,
         function()
@@ -199,23 +162,11 @@ function Build.Font(ctx, b)
             ApplySharedFontTextColors("MSUF2_NPC_NAME_COLOR")
         end,
         Meta("font.text_mode.npc_name", "ephemeral"))
-    local hpModeDropdown = ValueDropdownAt(ctx, font, "HP Text Color", 12, -112, FONT_TEXT_MODE_VALUES.health, 300,
-        function()
-            local value = G().colorHealthTextByHealth
-            if value == "CLASS" then return "CLASS" end
-            return (value == true or value == "HEALTH") and "HEALTH" or "DEFAULT"
-        end,
-        { write = { source = G,
-            convert = function(v) return (v == "CLASS") and "CLASS" or (v == "HEALTH") end,
-            after = function() ApplySharedFontTextColors("MSUF2_HP_TEXT_COLOR") end
-        } --[[schema setter: J5.Colors.HealthText]] },
-        Meta("font.text_mode.hp_text", "ephemeral"))
-    local powerModeDropdown = ValueDropdownAt(ctx, font, "Power Text Color", 360, -112, FONT_TEXT_MODE_VALUES.power, 300,
-        function() return G().colorPowerTextByType and "RESOURCE" or "DEFAULT" end,
-        { write = { source = G, convert = function(v) return v == "RESOURCE" end,
-            after = function() ApplySharedFontTextColors("MSUF2_POWER_TEXT_COLOR") end
-        } --[[schema setter: J5.Colors.PowerText]] },
-        Meta("font.text_mode.power_text", "ephemeral"))
+    local hp, power = Parts.HP_TEXT_MODE, Parts.POWER_TEXT_MODE
+    local hpModeDropdown = ValueDropdownAt(ctx, font, hp.label, 12, -112, hp.values, 300, hp.get, { write = hp.write },
+        Meta(hp.path, hp.classification))
+    local powerModeDropdown = ValueDropdownAt(ctx, font, power.label, 360, -112, power.values, 300, power.get,
+        { write = power.write }, Meta(power.path, power.classification))
     if M.AddTooltip then
         -- "Player" means player CHARACTERS (the unit type), not the player
         -- frame: class colors only exist for players, NPC names are governed
@@ -224,8 +175,8 @@ function Build.Font(ctx, b)
             { nameModeDropdown, "Player Name Color",
                 "Name color for player characters on ALL frames - target, focus, party and raid included. NPC names use the setting next to this one." },
             { npcModeDropdown, "NPC / Boss Name Color", "Name color for NPCs and bosses on all frames that follow the shared text settings." },
-            { hpModeDropdown, "HP Text Color", "HP text color mode for all frames that follow the shared text settings." },
-            { powerModeDropdown, "Power Text Color", "Power text color mode for all frames that follow the shared text settings." },
+            { hpModeDropdown, hp.label, hp.tip },
+            { powerModeDropdown, power.label, power.tip },
         }) do M.AddTooltip(row[1], TrText(row[2]), TrText(row[3]), { hook = true }) end
     end
     local nameCustomColor = SchemaRows(ctx, font, { { "color", "nameCustom", { 1, 1, 1 }, { "Custom name color" },

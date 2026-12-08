@@ -21,21 +21,6 @@ local function RegenTimers()
     local supported=MSUF.CPBuilders and MSUF.CPBuilders.ManaRegenTimersSupported
     return type(supported)=="function" and supported()==true
 end
--- Mark power types the client can have. Class resources and the Midnight-only powers
--- follow MSUF.Client.SupportsClassResource (Runic Power: Runes
--- Astral Power: ASTRAL_POWER).
-local POWER_TYPES={{"MANA","Mana"},{"ENERGY","Energy"},{"RAGE","Rage"},{"FOCUS","Focus"},
-    {"RUNIC_POWER","Runic Power","RUNES"},{"COMBO_POINTS","Combo Points","COMBO_POINTS"},
-    {"HOLY_POWER","Holy Power","HOLY_POWER"},{"CHI","Chi","CHI"},{"SOUL_SHARDS","Soul Shards","SOUL_SHARDS"},
-    {"ARCANE_CHARGES","Arcane Charges","ARCANE_CHARGES"},{"ESSENCE","Essence","ESSENCE"},
-    {"INSANITY","Insanity","INSANITY"},{"MAELSTROM","Maelstrom","MAELSTROM"},{"LUNAR_POWER","Astral Power","ASTRAL_POWER"}}
-local function PowerTypeValues()
-    local out,supports={{value="ALL",text="Any power type"}},CLIENT.SupportsClassResource
-    for _,item in ipairs(POWER_TYPES) do
-        if not item[3] or type(supports)~="function" or supports(item[3]) then out[#out+1]={value=item[1],text=item[2]} end
-    end
-    return out
-end
 -- Resource extras only some clients have, each list with the gate of the runtime
 -- that draws it. The page builds the lists the running client wants and search
 -- drops the static rows of the others (R.ClientOnlySettings in
@@ -94,16 +79,6 @@ function ResourceExtras.Specs()
     specs[#specs+1]={key="manaUpcomingCost",kind="toggle",labelKey="Mana spend preview"}
     return specs
 end
-local GROUPS = {
-    { key="pain", id="classpower_resource_pain", title="Ignore Pain", wanted=ExtraAuras,
-        master="showIgnorePain", keys={"showIgnorePain","ignorePainTimeMarker"} },
-    { key="arcane", id="classpower_resource_arcane", title="Arcane Window", wanted=ExtraAuras, master="showArcaneWindow",
-        keys={"showArcaneWindow","arcaneWindowText","arcaneWindowTextFrom","arcaneWindowWarnSeconds","arcaneWindowWarnLastGCD"} },
-    { key="mana", id="classpower_resource_extras", title="Mana", keys={"manaUpcomingCost","manaRegenPause","manaGainPulse",
-            "manaRegenStyle","manaRegenSparkWidth","manaRegenSparkAlpha"} },
-    { key="layout", id="classpower_resource_layout", title="Size and position", wanted=ExtraAuras,
-        keys={"resourceExtraWidth","resourceExtraHeight","resourceExtraOffsetX","resourceExtraOffsetY"} },
-}
 local COLOR_SPECS = {
     {"ignorePainColor","Ignore Pain",.45,.7,1,"pain",ExtraAuras},
     {"arcaneWindowColor","Arcane window bar",.66,.42,1,"arcane",ExtraAuras},
@@ -138,12 +113,6 @@ local function ColorRGB(Bars,spec)
     local color=Bars()[spec[1]]
     if color then return color[1],color[2],color[3] end
     return spec[3],spec[4],spec[5]
-end
-local function GroupSpecs(group)
-    local byKey,specs={},{}
-    for _,spec in ipairs(ResourceExtras.Specs()) do byKey[spec.key]=spec end
-    for _,key in ipairs(group.keys) do if byKey[key] and key~=group.master then specs[#specs+1]=byKey[key] end end
-    return specs,byKey[group.master]
 end
 local MARK_DEFAULTS=Schema.MarkDefaults
 local selectedMark=1
@@ -217,36 +186,19 @@ local function SliderMax(rule)
     local stored=tonumber(rule.value)
     return stored and stored>maximum and math.min(ValueMax(rule),stored) or maximum
 end
-local function MarkModes()
-    local values={{value="PERCENT",text="Percent"},{value="ABSOLUTE",text="Absolute value"}}
-    if CLIENT.IsRetail then
-        values[#values+1]={value="SPELL",text="Spell minimum cost (out of combat)"}
-    end
-    return values
+-- The declaration a resource extras row binds: the Colors page's mark selector (Public/MSUF_Menu2_Colors_ResourceExtras.lua)
+-- and the editor's extras and mark rows (Specs/MSUF_Menu2_Specs_Power.lua).
+local EXTRAS_REASON="Resolves a resource mark and updates its dependent mode or threshold fields."
+local function Declaration(row,kind)
+    local spec={id=row.meta.controlId,kind=kind,key=row[2],labelKey=row[4][1],meta=row.meta,
+        settingPath=row.meta.settingKey,scope=row.scope or "bars",applyDomain=row.domain or "resourceExtras",
+        setting=row.setting,source=row.source,apply=row.apply,get=row.get,set=row.set,write=row.write,
+        customSetReason=row.customSetReason or EXTRAS_REASON,workspace="classpower",
+        defaultSource=function() return row[3] end}
+    if kind=="slider" then spec.range={row[4][2],row[4][3],row[4][4]} end
+    if kind=="dropdown" then spec.values=row[4][2] end
+    return spec
 end
-local function MarkRows()
-    local rows={
-        {"dropdown","target","PLAYER",{"Resource bar",{{value="PLAYER",text="Player power"},
-            {value="CLASS",text="Class resource"},{value="ALTMANA",text="Alternative mana"}},280}},
-        {"dropdown","resource","ALL",{"Power type",PowerTypeValues(),280}},
-        {"dropdown","mode","PERCENT",{"Value mode",MarkModes(),280}},
-        {"slider","value",MARK_DEFAULTS.value,{"Resource value",0,10000000,1,280}},
-        {"slider","width",MARK_DEFAULTS.width,{"Mark width",1,20,1,280}},
-        {"flowToggle","mark",MARK_DEFAULTS.mark,{"Show resource mark"}},
-        {"flowToggle","threshold",MARK_DEFAULTS.threshold,{"Change color at threshold"}},
-        {"dropdown","direction","ABOVE",{"Threshold direction",{{value="ABOVE",text="At or above"},
-            {value="BELOW",text="Below"}},280}},
-    }
-    if CLIENT.IsRetail then
-        table.insert(rows,4,{"textinput","spellID",0,{"Spell ID, link or name",280},commitOnBlur=true,
-            tip={"Spell minimum cost (out of combat)",
-                "Uses the learned spell's minimum cost for the selected bar. Updates outside combat after spell or talent changes and after combat. "
-                .. "Temporary cost changes during combat are not tracked. Unavailable costs hide the mark."}})
-    end
-    return rows
-end
--- The Colors page rows (Public/MSUF_Menu2_Colors_ResourceExtras.lua) and the editor's row specs (Specs_ColorsGlobal.lua)
--- read, write and name them through these.
 local function MarkColorMeta(path,kind)
     return M.ControlMeta("colors","advanced","resource_extras.marks."..path,kind or "setting",{searchSettingKeys={"bars.resourceMarks"}})
 end
@@ -267,18 +219,34 @@ local function WriteColor(Bars,key,Apply,r,g,blue)
     Bars()[key]={r,g,blue}
     Apply()
 end
+-- The Additional resource colors (one COLOR_SPECS group, nil: all) and the mark color as color rows
+-- (Model/MSUF_Menu2_Model_Colors.lua) with their own meta: the Colors page lays them out, the editor's specs
+-- (Specs_ColorsGlobal.lua) list the Arcane window ones and the mark color. Apply follows every write.
+local ColorRow=M.AdvancedColorsParts.ColorRow
+local function ColorRows(Bars,Apply,group)
+    local rows={}
+    for i,spec in ipairs(ColorSpecs(group)) do
+        local key=spec[1]
+        local row=ColorRow(nil,spec[2],"resourceExtras",nil,function() return ColorRGB(Bars,spec) end,
+            function(r,g,blue) WriteColor(Bars,key,Apply,r,g,blue) end)
+        row.scope,row.meta="bars",function() return ColorMeta(key) end
+        rows[i]=row
+    end
+    return rows
+end
+local function MarkColorRow(Bars,Apply)
+    local row=ColorRow(nil,"Mark and threshold color","resourceExtras",nil,function() return ReadMarkColor(Bars) end,
+        function(r,g,blue) WriteMarkColor(Bars,Apply,r,g,blue) end)
+    row.scope,row.meta="resourceMarks",function() return MarkColorMeta("color") end
+    row.enabled=function() return ResourceExtras.MarkRule(Bars)~=nil end
+    return row
+end
 -- The editor row specs (Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua) list the same rows without building this page.
 ResourceExtras.Meta=Meta
-ResourceExtras.ColorSpecs=ColorSpecs
-ResourceExtras.ColorMeta=ColorMeta
-ResourceExtras.ReadColor=ColorRGB
-ResourceExtras.WriteColor=WriteColor
+ResourceExtras.Declaration=Declaration
+ResourceExtras.ColorRows=ColorRows
+ResourceExtras.MarkColorRow=MarkColorRow
 ResourceExtras.MarkColorMeta=MarkColorMeta
-ResourceExtras.ReadMarkColor=ReadMarkColor
-ResourceExtras.WriteMarkColor=WriteMarkColor
-ResourceExtras.Groups=GROUPS
-ResourceExtras.GroupSpecs=GroupSpecs
-ResourceExtras.MarkRows=MarkRows
 ResourceExtras.MarkIndex=MarkIndex
 ResourceExtras.ValueMax=ValueMax
 ResourceExtras.SliderMax=SliderMax

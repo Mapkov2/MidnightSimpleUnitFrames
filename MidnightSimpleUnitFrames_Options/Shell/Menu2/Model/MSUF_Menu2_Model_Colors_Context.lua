@@ -1065,7 +1065,7 @@ local function RegisterPowerContextFactories()
     ContextFactory("power.current", function(context)
         local token = ContextPowerToken(context)
         local target = PowerTokenTarget("power.current." .. token, token, (token:gsub("_", " ")) .. " power")
-        target.getColorByClass = M.PowerBarColorByClass.Get
+        target.getColorByClass = M.PowerBarColorByClass.get
         target.setColorByClass = M.PowerBarColorByClass.Set
         ContextWithState(target,
             ContextStoredState(G, { "powerColorOverrides", "powerColorMode", "powerBarColorMode" }, ApplyColors))

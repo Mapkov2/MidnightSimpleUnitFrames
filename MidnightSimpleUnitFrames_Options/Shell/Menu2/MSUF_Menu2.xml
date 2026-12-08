@@ -72,6 +72,7 @@
     <Script file="Specs\MSUF_Menu2_Specs_Palettes.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_Health.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_Text.lua"/>
+    <Script file="Specs\MSUF_Menu2_Specs_PowerBar.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_Power.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_Castbar.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_Auras.lua"/>

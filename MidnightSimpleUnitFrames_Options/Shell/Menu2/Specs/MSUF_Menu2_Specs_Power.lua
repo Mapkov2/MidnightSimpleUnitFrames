@@ -1,341 +1,16 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local Specs, Schema = M.EditorSpecs, M.ControlSchema
-local FILE = "Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua"
+local PowerBar = Specs.PowerBar
+local Tip, SeedDetached, FILL, DETACH = PowerBar.Tip, PowerBar.SeedDetached, PowerBar.FILL, PowerBar.DETACH
 
--- Spec family: Power bar, class resource, alt mana bar, resource marks, extra health bar, player power text outline.
--- Part 1 lists the unit's Power bar rows (Model/MSUF_Menu2_Model_UnitVisual_Power.lua) and the power gradient rows of the shared
--- Bars page; part 2 the Class Resources page rows (Model/MSUF_Menu2_Model_ClassPower.lua, MSUF_Menu2_AdvancedClassPower_Layout.lua) and the resource extras
--- (Model/MSUF_Menu2_Model_ResourceExtras.lua). Each row is the Schema row its page binds, minus the card position;
--- tools/tests/menu_editor_spec_equiv.lua holds every row to the page's control, its gate and its disabled reason.
-local POWER_OPTS = { power = true, preview = true }
-local DETACHED_OPTS = { power = true, detachedPowerBar = true, preview = true }
-local TEXT_OPTS = M.KeySetFromWords "power text preview"
-local FILL = "Executes the existing composite command, conversion or selection-dependent policy."
-local DETACH = "Normalizes values or coordinates dependent profile writes and their runtime side effects."
-local BARS_NOTE = "Writes scoped bar ownership markers, companion fields or preview commands."
+-- Spec family: the Class Resources page rows (Model/MSUF_Menu2_Model_ClassPower.lua, MSUF_Menu2_AdvancedClassPower_Layout.lua):
+-- class resource, detached power, extra health bar, alt mana bar, player power text outline, and the resource extras and marks
+-- (Model/MSUF_Menu2_Model_ResourceExtras.lua). The unit Power bar rows are in Specs_PowerBar.lua. Each row is the Schema row
+-- its page binds, minus the card position; tools/tests/menu_editor_spec_equiv.lua holds every row to the page's control, its
+-- gate and its disabled reason.
 
--- The core providers these rows call, resolved on first use and kept: a slider drag asks again on every step.
-local ensureWidthObservers, normalizeDetachedShape
-local function Ensure()
-    ensureWidthObservers = ensureWidthObservers or MSUF.Require("MSUF_EnsureCooldownWidthObservers", FILE)
-    ensureWidthObservers()
-end
-local function NormalizeShape(value)
-    normalizeDetachedShape = normalizeDetachedShape or MSUF.Require("MSUF_UF_NormalizeDetachedPowerShape", FILE)
-    return normalizeDetachedShape(value)
-end
--- The Class Resources page re-reads the detached power state when it is built; with no page there is nothing to tell.
-local function RefreshClassPower()
-    local refresh = M.RefreshClassPowerDetachedState
-    if type(refresh) == "function" then refresh() end
-end
-local function DetachedShape(unit)
-    return NormalizeShape(M.UnitPage.GetConf(unit).detachedPowerBarShape)
-end
-local function Tip(title, body) return Specs.Tip(title, body, Specs.TipOpts.right) end
-
--- A detached bar starts from these numbers; both pages seed them the same way.
-local DETACHED_SEEDS = { { "detachedPowerBarOffsetX", 0 }, { "detachedPowerBarOffsetY", -4 }, { "detachedPowerBarHeight", 6 },
-    { "detachedPowerBarFrameLevelOffset", 6 } }
-local function Seed(conf, key, fallback) conf[key] = tonumber(conf[key]) or fallback end
-local function SeedDetached(conf)
-    for _, seed in ipairs(DETACHED_SEEDS) do Seed(conf, seed[1], seed[2]) end
-end
-local function SeedUnitDetached(conf, unit)
-    SeedDetached(conf)
-    Seed(conf, "detachedPowerBarWidth", tonumber(conf.width) or (unit == "focus" and 180 or 275))
-    if unit ~= "player" then return end
-    if conf.detachedPowerBarSyncClassPower == nil then conf.detachedPowerBarSyncClassPower = true end
-    if conf.detachedPowerBarShape == nil then conf.detachedPowerBarShape = "BAR" end
-    if conf.detachedPowerOrbSize == nil then conf.detachedPowerOrbSize = 54 end
-end
-
--- The gates the page's Gates stage applies: the Show switch, the detach switch, the shape, and the Class Resources lock
--- (Player power anchored to Class Resources turns the whole section off, except the text-on-bar switch).
-local function PowerOn(unit) return M.UnitPage.ReadBool(unit, "showPowerBar", true) end
-local function DetachedOn(unit) return PowerOn(unit) and M.UnitPage.ReadBool(unit, "powerBarDetached", false) end
-local function Orb(unit) return unit == "player" and DetachedShape(unit) == "ORB" end
-local function Managed(unit) return unit == "player" and M.UnitPage.IsPlayerPowerManagedByClassResources(unit) == true end
-local GATES = {
-    power = function(unit) return not Managed(unit) and PowerOn(unit) end,
-    attached = function(unit) return not Managed(unit) and PowerOn(unit) and not DetachedOn(unit) end,
-    detached = function(unit) return not Managed(unit) and DetachedOn(unit) end,
-    detachedBar = function(unit) return not Managed(unit) and DetachedOn(unit) and not Orb(unit) end,
-    orb = function(unit) return not Managed(unit) and DetachedOn(unit) and Orb(unit) end,
-    textOnBar = function(unit) return DetachedOn(unit) end,
-    show = function(unit) return not Managed(unit) end,
-}
-
--- The hover reasons of the page's gate groups: the Show switch, then the detach switch (on for the detached rows, off for the
--- attached ones). A lock by Class Resources silences all of them, because the section notice already explains it.
-local reasonsByUnit = {}
-local function PowerReasons(unit)
-    local reasons = reasonsByUnit[unit]
-    if reasons then return reasons end
-    local W = M.Widgets
-    local show = W.TurnOnReason("Show power bar", function() return PowerOn(unit) or Managed(unit) end)
-    local detach = W.TurnOnReason("Detach from frame", function() return DetachedOn(unit) or Managed(unit) end)
-    local attach = W.TurnOffReason("Detach from frame", function() return not DetachedOn(unit) or Managed(unit) end)
-    reasons = { power = show, detached = W.ReasonChain(show, detach), attached = W.ReasonChain(show, attach) }
-    reasonsByUnit[unit] = reasons
-    return reasons
-end
-
-local function SetManualDetachedWidth(unit, value, reason)
-    local UP = M.UnitPage
-    local conf, bars = UP.GetConf(unit), UP.GetBars()
-    local sharedSourceChanged = bars.detachedPowerBarWidthMode ~= nil
-    bars.detachedPowerBarWidthMode = nil
-    if unit == "player" then conf.detachedPowerBarSyncClassPower = false end
-    UP.SetNumber(unit, "detachedPowerBarWidth", value, reason, DETACHED_OPTS)
-    Ensure()
-    if sharedSourceChanged then M.RequestGeneralDomains(reason, DETACHED_OPTS) end
-    RefreshClassPower()
-end
-
--- id (the page row's second field), kind, saved key when it is not the id, default, label (+ slider range), apply reason,
--- apply flags, gate, the hover reason the page gives it (needs); the rest is what the row adds (read, afterSet, tip).
--- Order = the page's order.
-local ROWS = {
-    { id = "powerBarHeight", kind = "slider", default = 3, args = { "Power bar height", 1, 20, 1, 300 }, reason = "MSUF2_POWER_HEIGHT",
-        gate = "attached", needs = "attached", read = function(unit)
-            local conf = M.UnitPage.GetConf(unit)
-            return tonumber(conf.powerBarHeight) or tonumber(M.UnitPage.GetBars().powerBarHeight) or 3
-        end },
-    { id = "embedPowerBarIntoHealth", kind = "toggle", default = false, args = { "Embed into health" }, reason = "MSUF2_POWER_EMBED",
-        gate = "attached", needs = "attached", read = function(unit)
-            local conf = M.UnitPage.GetConf(unit)
-            if conf.embedPowerBarIntoHealth ~= nil then return conf.embedPowerBarIntoHealth == true end
-            return M.UnitPage.GetBars().embedPowerBarIntoHealth == true
-        end },
-    { id = "powerHideMissingResource", kind = "toggle", default = false, args = { "Hide when resource is missing" },
-        reason = "MSUF2_POWER_HIDE_MISSING", gate = "power", needs = "power" },
-    { id = "smoothFill", key = "powerSmoothFill", kind = "toggle", default = false, args = { "Smooth fill" }, gate = "power",
-        needs = "power", fill = { "powerChunkedFill", "MSUF2_POWER_SMOOTH", "Smooth power fill" } },
-    { id = "chunkedFill", key = "powerChunkedFill", kind = "toggle", default = false, args = { "Chunked power loss" }, gate = "power",
-        needs = "power", fill = { "powerSmoothFill", "MSUF2_POWER_CHUNKED", "Chunked power loss" } },
-    { id = "detached", key = "powerBarDetached", meta = "detached", kind = "toggle", default = false, args = { "Detach from frame" },
-        gate = "power", needs = "power", dependents = true, detach = true },
-    { id = "detachedPowerBarTextOnBar", kind = "toggle", default = false, args = { "Text on detached bar" },
-        reason = "MSUF2_POWER_DETACHED_TEXT", opts = TEXT_OPTS, gate = "textOnBar", needs = "detached" },
-    { id = "sync", key = "detachedPowerBarSyncClassPower", kind = "toggle", default = true, args = { "Sync width to Class Resource" },
-        reason = "MSUF2_POWER_DETACHED_SYNC", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detached", dependents = true,
-        afterSet = Ensure, read = function(unit) return Specs.Flagged(M.UnitPage.GetConf(unit), "detachedPowerBarSyncClassPower", true) end },
-    { id = "detachedPowerBarAnchorToClassPower", kind = "toggle", default = false, args = { "Anchor to Class Resource" },
-        reason = "MSUF2_POWER_DETACHED_ANCHOR", opts = DETACHED_OPTS, gate = "detached", needs = "detached", dependents = true },
-    { id = "width", key = "detachedPowerBarWidth", kind = "slider", args = { "Detached width", 10, 800, 1, 300 },
-        default = function(unit) return M.UnitPage.ReadNumber(unit, "width", 250) end,
-        reason = "MSUF2_POWER_DETACHED_W", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detached", dependents = true,
-        tip = Tip("Detached width", "Changing this value selects Manual width. For Player, it also turns off Sync width to Class "
-            .. "Resource so the new width takes effect immediately.") },
-    { id = "height", key = "detachedPowerBarHeight", kind = "slider", default = 6, args = { "Detached height", 2, 800, 1, 300 },
-        reason = "MSUF2_POWER_DETACHED_H", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detached" },
-    { id = "detachedPowerBarFrameLevelOffset", kind = "slider", default = 6, args = { "Detached layer", 0, 30, 1, 300 },
-        reason = "MSUF2_POWER_DETACHED_LAYER", opts = DETACHED_OPTS, gate = "detached", needs = "detached" },
-    { id = "detachedPowerOrbSize", kind = "slider", default = 54, args = { "Orb size", 20, 160, 1, 300 },
-        reason = "MSUF2_POWER_DETACHED_ORB_SIZE", opts = DETACHED_OPTS, gate = "orb", needs = "detached" },
-}
-
-local function SetDetached(unit, value)
-    local conf = M.UnitPage.GetConf(unit)
-    conf.powerBarDetached = value and true or false
-    if conf.powerBarDetached then SeedUnitDetached(conf, unit) end
-    Ensure()
-    M.RequestUnitDomains(unit, "MSUF2_POWER_DETACHED", DETACHED_OPTS)
-    RefreshClassPower()
-end
-
--- The row the page's PowerSection.Helpers binder gives a toggle or slider of the Power Bar section.
-local function PowerRow(ctx, unit, def)
-    local UP, kind = M.UnitPage, def.kind
-    local key, fallback = def.key or def.id, def.default
-    local function Resolve()
-        if type(fallback) == "function" then return fallback(unit) end
-        return fallback
-    end
-    local row = { kind, def.id, Resolve(), def.args, reason = def.reason, opts = def.opts, tip = def.tip, scope = unit,
-        meta = UP.SettingMeta(ctx, "power." .. (def.meta or key), unit, key), roundStep = kind == "slider" }
-    row.get = function()
-        if def.read then return def.read(unit) end
-        if kind == "toggle" then return UP.ReadBool(unit, key, fallback) end
-        return UP.ReadNumber(unit, key, Resolve())
-    end
-    if def.fill then
-        row.customSetReason = FILL
-        row.set = function(value)
-            M.UnitSectionsShared.SetFillMode(ctx, unit, "power", key, def.fill[1], value, def.fill[2], def.fill[3], POWER_OPTS)
-        end
-    elseif def.detach then
-        row.customSetReason = DETACH
-        row.companionWrites = Schema.Fields({ unit }, { "detachedPowerBarOffsetX", "detachedPowerBarOffsetY",
-            "detachedPowerBarWidth", "detachedPowerBarHeight", "detachedPowerBarFrameLevelOffset",
-            "detachedPowerBarSyncClassPower", "detachedPowerBarShape", "detachedPowerOrbSize" }).recordPaths
-        row.set = function(value) SetDetached(unit, value) end
-    elseif key == "detachedPowerBarWidth" then
-        row.customSetReason = "Disables synchronized width sources before writing the manual detached width."
-        row.companionWrites = { "bars.detachedPowerBarWidthMode", unit .. ".detachedPowerBarSyncClassPower" }
-        row.set = function(value) return SetManualDetachedWidth(unit, value, def.reason) end
-    else
-        row.write = { call = kind == "toggle" and UP.SetBool or UP.SetNumber, args = { def.reason, def.opts or POWER_OPTS },
-            returns = kind ~= "toggle", after = kind == "toggle" and def.afterSet or nil } --[[schema setter: UnitFrameVisuals.PowerRows]]
-    end
-    return row
-end
-
-for _, def in ipairs(ROWS) do
-    Specs.AddRow(("unit.power." .. (def.meta or def.key or def.id)):lower(), function(env)
-        return { kind = def.kind, row = PowerRow(env.ctx, env.unit, def), dependents = def.dependents, switch = def.detach,
-            enabled = GATES[def.gate], reason = PowerReasons(env.unit)[def.needs] }
-    end)
-end
-
--- The Show switch: the section's list switch (Specs.AddPresence) and the same switch as a row of the part. Class
--- Resources lock it while they own the Player power bar.
-local function ShowRow(ctx, unit)
-    local UP = M.UnitPage
-    return { "sectionSwitch", "show", true, { "Show power bar" },
-        get = function() return UP.ReadBool(unit, "showPowerBar", true) end,
-        write = { call = UP.SetBool, args = { "MSUF2_POWER_SHOW", POWER_OPTS }, after = Ensure }, --[[schema setter: UnitFrameVisuals.8]]
-        scope = unit, meta = UP.SettingMeta(ctx, "power.show", unit, "showPowerBar"),
-        -- W.SectionSwitch gives the page's header switch this title-only tooltip.
-        tip = Specs.Tip("Show power bar") }
-end
-Specs.AddRow("unit.power.show", function(env)
-    return { kind = "toggle", row = ShowRow(env.ctx, env.unit), enabled = GATES.show, dependents = true }
-end)
-Specs.AddPresence("unit.power.show", {
-    -- The list switch stays on while Class Resources own the Player power bar (the page switch is only locked in its section).
-    enabled = function(unit) return M.UnitPage.FrameEnabled(unit) end,
-    row = function(ctx, unit) return ShowRow(ctx, unit), "toggle" end,
-})
-
--- The Player's displayed resource (a dropdown) and the detached shape (Player only).
-Specs.AddRow("unit.power.resource_source", function(env)
-    local UP, unit = M.UnitPage, env.unit
-    local meta = UP.SettingMeta(env.ctx, "power.resource_source", unit, "playerPowerSource")
-    meta.label = M.PlayerPowerSourceSearchLabel
-    meta.historySource = "classpower:playerPowerSource"
-    -- Not in the page's gate groups: only the unit frame switch gates it.
-    return { kind = "dropdown",
-        beforeBind = function(widget) widget._msuf2StableSearchLabel = M.PlayerPowerSourceSearchLabel end,
-        row = { "dropdown", "playerPowerSource", nil, { "Displayed resource", M.PlayerPowerSourceValues },
-            get = function() return M.NormalizePlayerPowerSource(UP.GetConf(unit).playerPowerSource) end,
-            customSetReason = FILL,
-            write = { source = function() return UP.GetConf(unit) end, convert = M.NormalizePlayerPowerSource,
-                after = function() M.ApplyPlayerPowerSource("MSUF2_PLAYER_POWER_SOURCE") end }, --[[schema setter: H4.UnitFrameVisuals.9]]
-            scope = unit, meta = meta,
-            tip = Tip("Displayed resource", M.PlayerPowerSourceTooltip) } }
-end)
-Specs.AddRow("unit.power.detached_shape", function(env)
-    local UP, unit = M.UnitPage, env.unit
-    local function Set(value)
-        value = NormalizeShape(value)
-        local conf = UP.GetConf(unit)
-        conf.detachedPowerBarShape = value
-        if value == "ORB" and conf.detachedPowerOrbSize == nil then conf.detachedPowerOrbSize = 54 end
-        Ensure()
-        M.RequestUnitDomains(unit, "MSUF2_POWER_DETACHED_SHAPE", DETACHED_OPTS)
-        RefreshClassPower()
-    end
-    return { kind = "dropdown", enabled = GATES.detached, dependents = true, reason = PowerReasons(unit).detached,
-        row = { "dropdown", "detachedShape", "BAR", { "Detached shape", M.ValueTextList("BAR", "Bar", "ROUND", "Round", "CRYSTAL",
-            "Crystal", "ORB", "Orb") },
-            get = function() return DetachedShape(unit) end,
-            customSetReason = DETACH, companionWrites = { unit .. ".detachedPowerOrbSize" }, set = Set,
-            scope = unit, meta = UP.SettingMeta(env.ctx, "power.detached_shape", unit, "detachedPowerBarShape"),
-            tip = Tip("Independent Powerbar Shape", "Changes only Player power. Class Resources keep their own shape setting. "
-                .. "Round and Crystal fill horizontally; Orb fills bottom-to-top.") } }
-end)
-
--- The notice button of the section ("Show Power"): turns the power bar on, or (Player, locked by Class Resources)
--- opens the Class Resources page.
-Specs.AddRow("unit.power.enable_now", function(env)
-    local UP, unit = M.UnitPage, env.unit
-    local player = unit == "player"
-    local meta = { settingKey = not player and unit .. ".showPowerBar" or nil,
-        actionKey = player and "show_player_power_or_open_class_resources" or nil }
-    if not player then
-        meta.command = { kind = "toggle", valueKind = "boolean",
-            get = function() return UP.ReadBool(unit, "showPowerBar", true) end,
-            customSetReason = DETACH,
-            write = { virtual = true, call = UP.SetBool, strictBoolean = true, args = { "MSUF2_POWER_SHOW", POWER_OPTS } }
-                --[[schema setter: H4.UnitFrameVisuals.8]] }
-    end
-    return { kind = "button", alwaysOn = true, row = { "button", "enable_now", nil, { "Show Power" } }, dependents = true,
-        spec = function()
-            return { id = "menu2." .. env.setting.page .. ".unit.power.enable_now", kind = "button", labelKey = "Show Power",
-                scope = unit, applyDomain = "power", setting = not player and unit .. ".showPowerBar" or nil,
-                actionKey = meta.actionKey, meta = meta }
-        end,
-        action = function()
-            if Managed(unit) then
-                if type(M.SelectPage) == "function" then M.SelectPage("classpower") end
-                return
-            end
-            UP.SetBool(unit, "showPowerBar", true, "MSUF2_POWER_SHOW", POWER_OPTS)
-            Ensure()
-        end }
-end)
-
--- The power gradient of the shared Bars settings, in the unit's bars scope (M.editorBarsScope): the Power gradient switch and
--- its strength and the four direction arrows. These rows read, write and apply the bars fields through the Bars model
--- (GradientScopeGet/Set, ApplyGradientRuntime), with no Bars page built.
-local function GradientActive() return M.GlobalBarsParts.GradientControlsActive() end
-local function PowerGradientOn()
-    local GB = M.GlobalBarsParts
-    return GB.GradientControlsActive() and GB.GradientScopeGet("enablePowerGradient", false) == true
-end
-local POWER_GRADIENT = {
-    { path = "gradient.enable.power.gradient", meta = "gradient.enablePowerGradient", kind = "toggle", key = "enablePowerGradient",
-        label = "Power gradient", default = false, args = { "Power gradient" }, applyReason = "MSUF2_POWER_GRADIENT",
-        enabled = GradientActive,
-        tip = "Adds the same fading shade to power bars, with its own direction arrows and strength.",
-        get = function(GB) return GB.GradientScopeGet("enablePowerGradient", false) == true end,
-        set = function(GB, value)
-            GB.GradientScopeSet("enablePowerGradient", value and true or false)
-            GB.ApplyGradientRuntime("MSUF2_POWER_GRADIENT", "power")
-        end },
-    { path = "gradient.power.strength", meta = "gradient.power.strength", kind = "slider", key = "powerGradientStrength",
-        label = "Power strength", default = 0.45, args = { "Power strength", 0, 1, 0.05, 220 }, range = { 0, 1, 0.05 },
-        applyReason = "MSUF2_POWER_GRADIENT_STRENGTH", legacyKey = "gradientStrength", enabled = PowerGradientOn,
-        needsLabel = "Power gradient", needsKey = "enablePowerGradient",
-        tip = "How dark the power bar shade gets at its strongest edge. 0 shows no shade, 1 uses the full shade color.",
-        get = function(GB) return tonumber(GB.GradientScopeGet("powerGradientStrength", 0.45, "gradientStrength")) or 0.45 end,
-        set = function(GB, value)
-            value = tonumber(value) or 0.45
-            GB.GradientScopeSet("powerGradientStrength", value, "MSUF2_POWER_GRADIENT_STRENGTH", true)
-            GB.ApplyGradientRuntime("MSUF2_POWER_GRADIENT_STRENGTH", "power")
-        end },
-}
-
--- The page's reasons: an own-look scope first, then (the strength) its gradient switch.
-local function GradientReason(def)
-    local GB, W = M.GlobalBarsParts, M.Widgets
-    local scope = W.TurnOnReason("Use custom settings for this scope", GB.ScopedControls)
-    if not def.needsLabel then return scope end
-    return W.ReasonChain(scope, W.TurnOnReason(def.needsLabel, function() return GB.GradientScopeGet(def.needsKey, false) == true end))
-end
-
-for _, def in ipairs(POWER_GRADIENT) do
-    Specs.AddRow("menu2.opt.bars.global." .. def.path, function(env)
-        local GB = M.GlobalBarsParts
-        local meta = GB.Meta(def.meta)
-        local spec = { id = meta.controlId, kind = def.kind, key = def.key, labelKey = def.label, scope = "bars", applyDomain = "bars",
-            meta = meta, get = function() return def.get(GB) end, set = function(value) def.set(GB, value) end,
-            customSetReason = BARS_NOTE, range = def.range, defaultSource = def.range and function() return def.default end or nil }
-        return { kind = def.kind, switch = def.kind == "toggle" or nil, spec = function() return spec end, enabled = def.enabled,
-            reason = GradientReason(def),
-            invoke = M.UnitEditorRows.ScopedInvoker("editorBarsScope", env.unit),
-            row = { def.kind, def.key, def.default, def.args, reason = def.applyReason, gradientKind = "power",
-                legacyKey = def.legacyKey, tip = Specs.Tip(def.label, def.tip, GB.Rows.tipOpts.label) } }
-    end)
-end
-
--- The pad's arrows wait for the power gradient like the strength does.
-Specs.Bars.GradientArrows("power", "MSUF2_POWER_GRADIENT_DIRECTION", function() return PowerGradientOn, GradientReason(POWER_GRADIENT[2]) end)
-
--- Part 2: the Class Resources page. It builds each row from a table (Page:Controls: field, apply, policy, help) or by hand
+-- The Class Resources page builds each row from a table (Page:Controls: field, apply, policy, help) or by hand
 -- (SwitchAt, SourceToggle, the section switches); the sections below list the same rows with the same fields and give each
 -- one back as the declaration Page.BindRow builds (decl.spec: scope classpower, workspace binding, source/apply). The page
 -- gates its controls in RefreshControlState; the gate functions answer the same questions from the saved values. A write
@@ -941,19 +616,9 @@ local function RegisterAltMana(K)
 end
 
 -- Resource extras (Model/MSUF_Menu2_Model_ResourceExtras.lua). The rows are editor-only: the Colors page
--- (Public/MSUF_Menu2_Colors_ResourceExtras.lua) binds only its mark-select dropdown with its own ROW_OPTIONS.bind
--- (workspace classpower, scope bars, domain resourceExtras). A section's switch is the group's master key.
-local EXTRAS_REASON = "Resolves a resource mark and updates its dependent mode or threshold fields."
-local function ExtrasDeclaration(row, kind)
-    local spec = { id = row.meta.controlId, kind = kind, key = row[2], labelKey = row[4][1], meta = row.meta,
-        settingPath = row.meta.settingKey, scope = row.scope or "bars", applyDomain = row.domain or "resourceExtras",
-        setting = row.setting, source = row.source, apply = row.apply, get = row.get, set = row.set, write = row.write,
-        customSetReason = row.customSetReason or EXTRAS_REASON, workspace = "classpower",
-        defaultSource = function() return row[3] end }
-    if kind == "slider" then spec.range = { row[4][2], row[4][3], row[4][4] } end
-    if kind == "dropdown" then spec.values = row[4][2] end
-    return spec
-end
+-- (Public/MSUF_Menu2_Colors_ResourceExtras.lua) binds only its mark-select dropdown, with the declaration these rows carry
+-- (ResourceExtrasPage.Declaration: workspace classpower, scope bars, domain resourceExtras). A section's switch is the group's
+-- master key.
 -- The two Auto-Hide switches of the borrowed visibility section: Schema.Owned re-declares them under scope bars.
 local function ResourceVisibilityDeclaration(row, kind)
     local spec = Declaration(row, kind)
@@ -975,23 +640,34 @@ local function ExtraRow(K, spec)
     return row
 end
 
+-- The resource extras in their groups: a group's master switch heads its other rows. A group lists only the rows the running
+-- client builds (ResourceExtrasPage.Specs, read once, holds the client split), so a group the client lacks registers nothing.
+local EXTRA_GROUPS = {
+    { master = "showIgnorePain", keys = { "showIgnorePain", "ignorePainTimeMarker" } },
+    { master = "showArcaneWindow", keys = { "showArcaneWindow", "arcaneWindowText", "arcaneWindowTextFrom", "arcaneWindowWarnSeconds",
+        "arcaneWindowWarnLastGCD" } },
+    { keys = { "manaUpcomingCost", "manaRegenPause", "manaGainPulse", "manaRegenStyle", "manaRegenSparkWidth", "manaRegenSparkAlpha" } },
+    { keys = { "resourceExtraWidth", "resourceExtraHeight", "resourceExtraOffsetX", "resourceExtraOffsetY" } },
+}
+
 local function RegisterExtras(K)
-    local A, Extras = K.A, M.ResourceExtrasPage
-    for _, group in ipairs(Extras.Groups) do
-        if not group.wanted or group.wanted() then
-            local specs, master = Extras.GroupSpecs(group)
-            if master then
-                K.Register(ControlId("resource_extras." .. master.key), function()
-                    local row = ExtraRow(K, master)
-                    row[1], row.customSetReason = "sectionSwitch", FILL
-                    row.get = function() return A.Bars()[group.master] == true end
-                    row.write = { source = A.Bars, boolean = true, after = A.ApplyClassPower } --[[schema setter: H4.ResourceExtras.1]]
-                    return row
-                end, { declare = ExtrasDeclaration })
-            end
-            for _, spec in ipairs(specs) do
-                K.Register(ControlId("resource_extras." .. spec.key), function() return ExtraRow(K, spec) end,
-                    { declare = ExtrasDeclaration })
+    local A, Extras, byKey = K.A, M.ResourceExtrasPage, {}
+    for _, spec in ipairs(Extras.Specs()) do byKey[spec.key] = spec end
+    for _, group in ipairs(EXTRA_GROUPS) do
+        local master = group.master and byKey[group.master]
+        if master then
+            K.Register(ControlId("resource_extras." .. master.key), function()
+                local row = ExtraRow(K, master)
+                row[1], row.customSetReason = "sectionSwitch", FILL
+                row.get = function() return A.Bars()[group.master] == true end
+                row.write = { source = A.Bars, boolean = true, after = A.ApplyClassPower } --[[schema setter: H4.ResourceExtras.1]]
+                return row
+            end, { declare = Extras.Declaration })
+        end
+        for _, key in ipairs(group.keys) do
+            local spec = byKey[key]
+            if spec and spec ~= master then
+                K.Register(ControlId("resource_extras." .. key), function() return ExtraRow(K, spec) end, { declare = Extras.Declaration })
             end
         end
     end
@@ -999,6 +675,43 @@ local function RegisterExtras(K)
         only = { independent = true, out_of_combat = true },
         independentTip = Tip("Independent of Player Frame visibility", "Resource helpers stay visible when Player is hidden. Marks "
             .. "and mana overlays keep their resource bar as the position source.") })
+end
+
+-- The power types a mark can sit on: the class resources and the Midnight-only powers follow MSUF.Client.SupportsClassResource
+-- (Runic Power: Runes, Astral Power: ASTRAL_POWER).
+local MARK_POWER_TYPES = { { "MANA", "Mana" }, { "ENERGY", "Energy" }, { "RAGE", "Rage" }, { "FOCUS", "Focus" },
+    { "RUNIC_POWER", "Runic Power", "RUNES" }, { "COMBO_POINTS", "Combo Points", "COMBO_POINTS" },
+    { "HOLY_POWER", "Holy Power", "HOLY_POWER" }, { "CHI", "Chi", "CHI" }, { "SOUL_SHARDS", "Soul Shards", "SOUL_SHARDS" },
+    { "ARCANE_CHARGES", "Arcane Charges", "ARCANE_CHARGES" }, { "ESSENCE", "Essence", "ESSENCE" },
+    { "INSANITY", "Insanity", "INSANITY" }, { "MAELSTROM", "Maelstrom", "MAELSTROM" }, { "LUNAR_POWER", "Astral Power", "ASTRAL_POWER" } }
+-- The rows of one mark rule; the spell minimum cost mode and its spell box are Retail only.
+local function MarkRows()
+    local client, defaults = MSUF.Client, Schema.MarkDefaults
+    local powers, supports = { { value = "ALL", text = "Any power type" } }, client.SupportsClassResource
+    for _, item in ipairs(MARK_POWER_TYPES) do
+        if not item[3] or supports(item[3]) then powers[#powers + 1] = { value = item[1], text = item[2] } end
+    end
+    local modes = { { value = "PERCENT", text = "Percent" }, { value = "ABSOLUTE", text = "Absolute value" } }
+    if client.IsRetail then modes[#modes + 1] = { value = "SPELL", text = "Spell minimum cost (out of combat)" } end
+    local rows = {
+        { "dropdown", "target", "PLAYER", { "Resource bar", { { value = "PLAYER", text = "Player power" },
+            { value = "CLASS", text = "Class resource" }, { value = "ALTMANA", text = "Alternative mana" } }, 280 } },
+        { "dropdown", "resource", "ALL", { "Power type", powers, 280 } },
+        { "dropdown", "mode", "PERCENT", { "Value mode", modes, 280 } },
+        { "slider", "value", defaults.value, { "Resource value", 0, 10000000, 1, 280 } },
+        { "slider", "width", defaults.width, { "Mark width", 1, 20, 1, 280 } },
+        { "flowToggle", "mark", defaults.mark, { "Show resource mark" } },
+        { "flowToggle", "threshold", defaults.threshold, { "Change color at threshold" } },
+        { "dropdown", "direction", "ABOVE", { "Threshold direction", { { value = "ABOVE", text = "At or above" },
+            { value = "BELOW", text = "Below" } }, 280 } },
+    }
+    if client.IsRetail then
+        table.insert(rows, 4, { "textinput", "spellID", 0, { "Spell ID, link or name", 280 }, commitOnBlur = true,
+            tip = { "Spell minimum cost (out of combat)",
+                "Uses the learned spell's minimum cost for the selected bar. Updates outside combat after spell or talent changes and after combat. "
+                .. "Temporary cost changes during combat are not tracked. Unavailable costs hide the mark." } })
+    end
+    return rows
 end
 
 -- Resource marks: the rows of the selected mark (the page's own list selection stays at its first mark) and the buttons that
@@ -1050,7 +763,7 @@ local function RegisterMarks(K)
         if key == "spellID" then return rule and rule.spellID and tostring(rule.spellID) or "" end
         return rule and rule[key] or row[3]
     end
-    for _, def in ipairs(Extras.MarkRows()) do
+    for _, def in ipairs(MarkRows()) do
         local key = def[2]
         local path = "marks." .. key
         local valueRow = key == "value" or key == "spellID"
@@ -1072,7 +785,7 @@ local function RegisterMarks(K)
             Contract(row, key)
             if valueRow then row.beforeBind = BeforeBind(key) end
             return row
-        end, { gate = gate, dependents = key == "mode" or key == "target" or key == "resource", declare = ExtrasDeclaration })
+        end, { gate = gate, dependents = key == "mode" or key == "target" or key == "resource", declare = Extras.Declaration })
     end
     local function AddMark()
         Extras.AddMark(A.Bars)

@@ -37,7 +37,6 @@ end
 -- or three segments of the key ("unit.castbar", "menu2.opt.bars"). The block names the families it adds rows to and those it
 -- adds or changes presence specs of: Specs.Late(register, { rows = { "menu2.opt.bars" }, presence = { ... } }). Each
 -- block runs once, whichever of its families asks first; a family nothing asks for never runs.
--- A block that uses what an earlier block of its file set up names that block: families.after = <the handle Specs.Late returned>.
 local late = { rows = {}, presence = {} }
 -- How many families of each kind still wait under a two-segment key prefix: a lookup whose prefix has none (once the page's
 -- families ran, nearly all of them) costs one match.
@@ -55,13 +54,11 @@ function Specs.Late(register, families)
             table.insert(byFamily[family], block)
         end
     end
-    return block
 end
 local function RunBlock(block)
     local register = block.register
     if not register then return end
     block.register = nil
-    if block.families.after then RunBlock(block.families.after) end
     register()
 end
 local function RunFamily(kind, family)
