@@ -24,8 +24,8 @@ M.RequireGlobals(SELF, {
 -- Declares per-unit page metadata, value lists and shared control constants; the Copy To engine (copy categories,
 -- field lists, CopyUnitSettings) is Model/MSUF_Menu2_Model_UnitCopy.lua.
 -- The unit editor renders the sections; UnitSections keeps the hidden entry the aura area and the frame gate read.
--- UI-free: the Copy to all prompt, the search registration of unit controls and the Boss and Arena page previews are
--- tools (Tools/MSUF_Menu2_Tools_Unit.lua).
+-- UI-free: the Copy to all prompt and the search registration of unit controls are tools (Tools/MSUF_Menu2_Tools_Unit.lua);
+-- the Boss and Arena page previews are MSUF_Menu2_PagePreviews.lua's.
 local floor = math.floor
 local VT = M.ValueTextList
 local VTR = M.ValueTextRows
@@ -616,10 +616,12 @@ M.Assign(UnitPage, {
     -- Call sites keep Retail's disposition and reason arguments; nothing reads them.
     ReviewedMeta = UnitControlMeta,
     FindStatusSpec = FindStatusSpec,
-    -- The arena frame count the Arena page preview (Tools/MSUF_Menu2_Tools_Unit.lua) and the aura copy walk.
+    -- The arena frame count the aura copy walk reads.
     ARENA_SLOTS = ARENA_SLOTS,
     -- Read at load by the Copy To engine (Model/MSUF_Menu2_Model_UnitCopy.lua).
     DropUnsupportedUnits = DropUnsupportedUnits,
     CanonUnitKey = CanonUnitKey,
     EnsureUnitDB = EnsureUnitDB,
+    -- Hides the Cooldown Manager anchor switch on clients that can never host a Cooldown Manager.
+    CooldownAnchorSupported = MSUF.Require("MSUF_CooldownAnchorSupported", SELF),
 })

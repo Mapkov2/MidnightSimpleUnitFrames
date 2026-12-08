@@ -5,7 +5,6 @@
     <Script file="Model\MSUF_Menu2_Model_UnitStatusSection.lua"/>
     <Script file="Preview\MSUF_Menu2_UnitText_NameSample.lua"/>
     <Script file="Model\MSUF_Menu2_Model_UnitText.lua"/>
-    <Script file="Model\MSUF_Menu2_Model_UnitRangeFade.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_UnitRangeFade.lua"/>
     <Script file="Model\MSUF_Menu2_Model_UnitTextureLayer.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_UnitTextureLayer.lua"/>
@@ -14,8 +13,6 @@
     <Script file="Model\MSUF_Menu2_Model_UnitDispel.lua"/>
     <Script file="Model\MSUF_Menu2_Model_UnitSections_Page.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_UnitSections_Page.lua"/>
-    <Script file="Model\MSUF_Menu2_Model_UnitSections_Layout.lua"/>
-    <Script file="Model\MSUF_Menu2_Model_UnitSections.lua"/>
     <Script file="Pages\MSUF_Menu2_UnitSections.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Global.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Fonts.lua"/>

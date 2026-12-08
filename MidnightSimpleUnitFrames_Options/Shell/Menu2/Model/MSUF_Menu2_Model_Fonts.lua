@@ -8,6 +8,7 @@ local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_Fonts.lua"
 M.RequireGlobals(FILE, {
     "MSUF_GetClassBarColor",
     "MSUF_GetNPCReactionColor",
+    "MSUF_NormalizeStoredFontKeys",
 })
 -- Core functions resolve through MSUF.Require on their first use and are read from
 -- this table afterwards, so a value path (slider drag, preview refresh) never calls Require.
@@ -526,21 +527,181 @@ local function NameFormatEditor(getEnabled, getSide, getChars, getNoEllipsis)
     function editor.SetNoEllipsis(value) Commit(editor.GetMode(), editor.GetMax(), editor.GetSide(), value) end
     return editor
 end
--- The rows the unit editor builds from its own specs (Specs/MSUF_Menu2_Specs_Text.lua) and the Fonts page
--- (Public/MSUF_Menu2_Fonts.lua) use these locals; nothing else.
+-- What a unit scope shows for its names: the unit name keys of its font scope. The length starts at MIN.
+local UnitName = { MIN = 4 }
+function UnitName.Enabled() return FontScopeGet("shortenNames", false, "shortenNames") and true or false end
+function UnitName.Side() return FontScopeGet("shortenNameClipSide", "LEFT") end
+function UnitName.Chars() return tonumber(FontScopeGet("shortenNameMaxChars", 6)) or 6 end
+function UnitName.NoEllipsis() return not FontScopeGet("shortenNameShowDots", true) end
+-- The rows below the name format wait for a format with a length limit; `names` is UnitName or GroupName.
+local function NameLimitReason(names)
+    return not NameFormatHasLimit(names.Enabled()) and NameFormatLimitReason() or nil
+end
+local function NameLimitEditable(names)
+    return CurrentFontScopeCanEdit() and NameFormatHasLimit(names.Enabled())
+end
+local function ScopeOverrideOn()
+    local key = CurrentFontScope()
+    return key ~= "shared" and ScopeHasOverride(key, "fontOverride")
+end
+-- The shadow rows also wait for Text shadow; under Slug rendering the hover explains Slug instead.
+local function ShadowEditable()
+    return CurrentFontScopeCanEdit() and FontRenderingMode() ~= "SLUG" and FontScopeGet("textBackdrop", true) == true
+end
+local textShadowReason
+local function ShadowWaitReason(control)
+    if FontRenderingMode() == "SLUG" then return nil end
+    textShadowReason = textShadowReason or M.Widgets.TurnOnReason("Text shadow", function() return FontScopeGet("textBackdrop", true) == true end)
+    return textShadowReason(control)
+end
+-- Shadow opacity: a drag moves the sample only; the runtime refresh is committed once on mouse up (or after a short pause),
+-- never once per tick. Each built slider gets its own; the builder sets `control` and hooks Flush to its mouse up and hide.
+local function ShadowOpacityApply()
+    local apply, timers, pending, timer, scope = {}, M.MenuTimer or C_Timer, nil, nil, nil
+    local function Cancel()
+        if timer and timer.Cancel then timer:Cancel() end
+        timer = nil
+    end
+    function apply.Flush()
+        if not pending then return end
+        pending = nil
+        Cancel()
+        M.RequestGeneralDomains("MSUF2_FONT_SHADOW_OPACITY", { history = false, preview = true, applyAll = false, fonts = true,
+            fontScope = scope or CurrentFontScope() })
+        scope = nil
+    end
+    function apply.Queue()
+        pending, scope = true, CurrentFontScope()
+        Cancel()
+        if apply.control and apply.control._msuf2SliderActive then return end
+        if timers and timers.NewTimer then timer = timers.NewTimer(SHADOW_OPACITY_APPLY_DELAY, apply.Flush) else apply.Flush() end
+    end
+    return apply
+end
+
+-- One definition per Fonts setting, read by the Fonts page (Public/MSUF_Menu2_Fonts.lua) and the unit editor rows
+-- (Specs/MSUF_Menu2_Specs_Text.lua): kind, saved path, label, values or range and width, default, read, write, write
+-- reason, gate and help. A name row reads and writes through a name editor (`method` names its Get/Set pair). The page
+-- adds its layout and its sample refresh, the editor its font scope, hover reasons and tooltip placement.
+local FONT_PREVIEW = "Changes preview or editor selection state through its existing owner."
+local FONT_COMPOSITE = "Executes the existing composite command, conversion or selection-dependent policy."
+local FONT_NAMES = "Updates per-scope font overrides and their matching legacy alias fields."
+local Rows = {
+    family = { kind = "dropdown", path = "font.family", label = "Font (SharedMedia)", width = 340,
+        values = function() return GP.FontValues(false) end, get = function() return GP.FontKeyGet() end, reason = FONT_PREVIEW,
+        set = function(v)
+            GP.FontKeySet(v)
+            Core.MSUF_NormalizeStoredFontKeys()
+            ApplyFonts("MSUF2_FONT_KEY")
+        end,
+        enabled = function() return CurrentFontScope() == "shared" or NameplateFontEditable() end,
+        help = "The typeface for all unit and group frame text; every scope shares it. "
+            .. "Fonts other addons register through SharedMedia also appear here." },
+    outline = { kind = "segment", path = "text_style.outline", label = "Outline", width = 420,
+        values = VT("OUTLINE", "Outline", "THICKOUTLINE", "Thick Outline", "NONE", "None"),
+        get = function() return FontOutlineGetFor(CurrentFontScope()) end, set = function(v) GP.FontOutlineSetFor(CurrentFontScope(), v) end,
+        reason = FONT_PREVIEW, enabled = CurrentFontScopeCanEdit,
+        help = "Draws a dark edge around each letter for readability. Thick Outline helps on bright or busy bars; "
+            .. "Slug rendering allows only None or Outline." },
+    rendering = { kind = "segment", path = "text_style.rendering", label = "Rendering", width = 420,
+        values = VT("SMOOTH", "Smooth", "SHARP", "Sharp / Pixel", "SLUG", "Slug"), get = FontRenderingMode, set = SetFontRenderingMode,
+        reason = FONT_PREVIEW, enabled = CurrentFontScopeCanEdit, helpTitle = "Font rendering",
+        help = "Slug uses WoW's crisp vector font renderer. Slug supports None or normal "
+            .. "Outline; Thick Outline and text shadow are unavailable while it is active." },
+    shadow = { kind = "segment", path = "text_style.shadow.enabled", label = "Text shadow", width = 260, values = VT("ON", "On", "OFF", "Off"),
+        get = function() return FontScopeGet("textBackdrop", true) and "ON" or "OFF" end,
+        set = function(v) SetFontAndApply("textBackdrop", v == "ON", "MSUF2_FONT_SHADOW") end, reason = FONT_PREVIEW,
+        enabled = function() return CurrentFontScopeCanEdit() and FontRenderingMode() ~= "SLUG" end,
+        help = "Adds a black drop shadow below and to the right of the text so it stands out from the bar. "
+            .. "Unavailable while Slug rendering is active." },
+    -- The write only stores the value; ShadowOpacityApply commits it.
+    shadowOpacity = { kind = "slider", path = "text_style.shadow.opacity", label = "Shadow opacity", default = 1, range = { 0.20, 1, 0.05 },
+        width = 300, metaClass = "setting", metaExact = { step = 0.05 }, get = function() return (ShadowMetrics()) end,
+        set = function(v) SetShadowValueWithoutApply("fontShadowOpacity", NormalizeShadowOpacity(v)) end, reason = FONT_PREVIEW,
+        enabled = ShadowEditable },
+    shadowDistance = { kind = "segment", path = "text_style.shadow.distance", label = "Shadow distance", width = 260,
+        values = VT(1, "1 px", 2, "2 px"), get = function() local _, distance = ShadowMetrics() return distance end,
+        set = function(v) SetShadowAndApply("fontShadowDistance", NormalizeShadowDistance(v), "MSUF2_FONT_SHADOW_DISTANCE") end,
+        reason = FONT_PREVIEW, enabled = ShadowEditable },
+    opacity = { kind = "segment", path = "text_style.opacity", label = "Text opacity", width = 320,
+        values = VT(1, "100%", 0.85, "85%", 0.70, "70%"), get = function() return NormalizeTextAlpha(FontScopeGet("fontTextAlpha", 1)) end,
+        set = function(v) SetFontAndApply("fontTextAlpha", NormalizeTextAlpha(v), "MSUF2_FONT_TEXT_ALPHA") end,
+        reason = FONT_PREVIEW, enabled = CurrentFontScopeCanEdit },
+    baseline = { kind = "slider", path = "text_style.baseline", label = "Baseline", default = 0, range = { -4, 4, 1 }, width = 300,
+        metaClass = "setting", metaExact = { step = 1, roundStep = true },
+        get = function() return NormalizeBaselineOffset(FontScopeGet("fontBaselineOffset", 0)) end,
+        set = function(v) SetFontAndApply("fontBaselineOffset", NormalizeBaselineOffset(v), "MSUF2_FONT_BASELINE") end,
+        reason = FONT_COMPOSITE, enabled = CurrentFontScopeCanEdit,
+        format = function(v)
+            v = NormalizeBaselineOffset(v)
+            if v > 0 then return "+" .. tostring(v) .. " px" end
+            return tostring(v) .. " px"
+        end,
+        help = "Shifts name, health and power text up (+) or down (-) by up to 4 px on top of their own offsets. "
+            .. "Handy when a font sits too high or low." },
+    format = { kind = "dropdown", path = "name_shortening.format", label = "Name format", width = 430, method = "Mode",
+        values = VT("FULL", "Full name", "CUT", "Shorten to length", "ABBREV", "Abbreviate words", "ABBREV_CUT", "Abbreviate and shorten"),
+        reason = "Updates the name format and its length, clipping and ellipsis settings together.", enabled = CurrentFontScopeCanEdit,
+        help = "Choose a method, then use Max name length for limited names. Abbreviated words keep the last word. "
+            .. "The preview follows every change." },
+    style = { kind = "segment", path = "name_shortening.style", label = "Truncation style", width = 430, method = "Side",
+        values = VT("LEFT", "Keep end (last letters)", "RIGHT", "Keep start (first letters)"), reason = FONT_NAMES,
+        help = "Chooses which side of a long name is cut. Keep end drops the front, which helps when many names start the same way." },
+    -- The shortest length is the scope's (UnitName.MIN, GroupName.MIN).
+    maxLength = { kind = "slider", path = "name_shortening.max_length", label = "Max name length", range = { nil, 30, 1 }, width = 300,
+        method = "Max", metaClass = "setting", metaExact = { step = 1, roundStep = true }, reason = FONT_NAMES,
+        help = "About how many letters of a name stay visible before it is cut. Names with wide letters may show a little less." },
+    noEllipsis = { kind = "flowToggle", path = "name_shortening.no_ellipsis", label = "No Ellipsis (truncate without ..)",
+        method = "NoEllipsis", reason = FONT_NAMES,
+        help = "Shortened names end at the cut without the .. marker. Only names that are actually too long are affected." },
+    -- A client whose characters carry a surname only.
+    characterNameParts = CharacterNameParts and { kind = "segment", path = "name_shortening.character_name_parts",
+        label = "Character names (all frames)", values = CharacterNameParts.values, width = 430, get = CharacterNameParts.Get,
+        set = CharacterNameParts.Set, reason = FONT_NAMES } or nil,
+    colors = {},
+}
+-- The text colour modes: saved path, label, value list, kind of text, help.
+for i, info in ipairs({
+    { "colors.player_name", "Player Name Color", NameColorValues, "name",
+        "Class Color tints player character names only; NPC names follow NPC / Boss Name Color. Custom Color gives every name one color." },
+    { "colors.npc_name", "NPC / Boss Name Color", NPCColorValues, "npc",
+        "Colors names of non-player units. NPC / Reaction uses hostile, neutral and "
+            .. "friendly colors; Class Color uses the NPC's class and falls back to reaction." },
+    { "colors.colorHealthTextByHealth", "HP Text Color", HealthColorValues, "hp",
+        "Health Gradient colors the health text by current health, using the health bar's gradient colors. Class Color uses the unit's class color." },
+    { "colors.colorPowerTextByType", "Power Text Color", PowerColorValues, "power" },
+}) do
+    local kind = info[4]
+    Rows.colors[i] = { kind = "dropdown", path = info[1], label = info[2], values = info[3], width = 280, help = info[5],
+        get = function() return GP.FontTextColorModeGetFor(CurrentFontScope(), kind) end,
+        set = function(v) GP.FontTextColorModeSetFor(CurrentFontScope(), kind, v) end, reason = FONT_COMPOSITE,
+        enabled = CurrentFontScopeCanEdit }
+end
+-- The Schema row of one definition. `Meta` is the caller's (the editor runs it inside the unit's font scope); a name row
+-- reads and writes through `editor`; `min` is the shortest length of a name length row.
+local function FontRow(def, Meta, editor, min)
+    local get, set, args = def.get, def.set, { def.label }
+    if def.method then get, set = editor["Get" .. def.method], editor["Set" .. def.method] end
+    if def.range then
+        args[2], args[3], args[4], args[5] = min or def.range[1], def.range[2], def.range[3], def.width
+    elseif def.values then
+        args[2], args[3] = def.values, def.width
+    end
+    return { def.kind, def.path, min or def.default, args, get = get, set = set, customSetReason = def.reason,
+        meta = Meta(def.path, def.metaClass, def.metaExact), domain = "global" }
+end
+
+-- The Fonts page (Public/MSUF_Menu2_Fonts.lua), the unit editor's text rows (Specs/MSUF_Menu2_Specs_Text.lua) and the
+-- Fonts reset row (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) use these; nothing else.
 M.GlobalFontsParts = {
-    Meta = Meta, Core = Core, CurrentFontScopeCanEdit = CurrentFontScopeCanEdit, NameplateFontEditable = NameplateFontEditable,
-    NormalizeBaselineOffset = NormalizeBaselineOffset, NormalizeTextAlpha = NormalizeTextAlpha,
-    NormalizeShadowOpacity = NormalizeShadowOpacity, NormalizeShadowDistance = NormalizeShadowDistance,
-    SetFontAndApply = SetFontAndApply, SetShadowAndApply = SetShadowAndApply,
-    SetShadowValueWithoutApply = SetShadowValueWithoutApply, ShadowMetrics = ShadowMetrics,
-    FontRenderingMode = FontRenderingMode, SetFontRenderingMode = SetFontRenderingMode,
-    NameFormatEditor = NameFormatEditor, NameFormatHasLimit = NameFormatHasLimit, NameFormatLimitReason = NameFormatLimitReason,
-    GroupName = GroupName, CharacterNameParts = CharacterNameParts,
+    Meta = Meta, Core = Core, Rows = Rows, FontRow = FontRow, CurrentFontScopeCanEdit = CurrentFontScopeCanEdit,
+    NameplateFontEditable = NameplateFontEditable, NormalizeTextAlpha = NormalizeTextAlpha, ShadowMetrics = ShadowMetrics,
+    FontRenderingMode = FontRenderingMode, ShadowEditable = ShadowEditable, ShadowWaitReason = ShadowWaitReason,
+    ShadowOpacityApply = ShadowOpacityApply, ScopeOverrideOn = ScopeOverrideOn,
+    NameFormatEditor = NameFormatEditor, NameFormatHasLimit = NameFormatHasLimit, NameLimitReason = NameLimitReason,
+    NameLimitEditable = NameLimitEditable, UnitName = UnitName, GroupName = GroupName, CharacterNameParts = CharacterNameParts,
     ApplyNameShortening = ApplyNameShortening, ConfiguredFontColorPreview = ConfiguredFontColorPreview,
     GFNameUsesLocalScope = GFNameUsesLocalScope, GFNameScopeGet = GFNameScopeGet, GFNameScopeSet = GFNameScopeSet,
     SharedNameShorteningEnabled = SharedNameShorteningEnabled, SharedNameShorteningMax = SharedNameShorteningMax,
-    NameColorValues = NameColorValues, NPCColorValues = NPCColorValues, HealthColorValues = HealthColorValues,
-    PowerColorValues = PowerColorValues, SHADOW_OPACITY_APPLY_DELAY = SHADOW_OPACITY_APPLY_DELAY,
     FontScopeValues = FontScopeValues, ResetFontOverrides = ResetFontOverrides, SetFontOverride = SetFontOverride,
 }

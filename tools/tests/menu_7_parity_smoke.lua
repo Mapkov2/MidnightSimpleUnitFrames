@@ -531,7 +531,7 @@ local function Compare(row)
     end
 end
 -- 7.0 builds the Cooldown Manager anchor switch for every client and hides it where the client can never host a Cooldown
--- Manager (UnitSections_Layout.lua, the probe the unit editor asks too), so a player there never reached it.
+-- Manager (the probe the unit editor asks too: UnitPage.CooldownAnchorSupported), so a player there never reached it.
 local function HiddenHere(row)
     return row.keys[1] == "general.anchorToCooldown" and not M.UnitPage.CooldownAnchorSupported()
 end

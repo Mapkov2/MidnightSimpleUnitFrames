@@ -335,7 +335,7 @@ function adapter.IsAvailable(setting, scope)
         if clientExtras[savedKey] then return supportedExtras[savedKey] == true end
     end
     if setting.section == "castbar_gcd" then return M.CastbarGCDBarSupported() end
-    -- The page hides the switch on a client without a Cooldown Manager (UnitSections_Layout.lua, UnitAnchor.RefreshFor).
+    -- A client without a Cooldown Manager never shows the switch.
     if savedKey == "general.anchorToCooldown" then return M.UnitPage.CooldownAnchorSupported() end
     if setting.control == "menu2.opt.castbar.global.interrupt.ready.kick.ready.show.nameplates" then
         return M.CastbarSuiteNameplatesSupported()

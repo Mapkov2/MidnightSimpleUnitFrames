@@ -226,16 +226,16 @@ return {
             UP.SetBool(unit, "enabled", v, "MSUF2_FRAME_ENABLED", { preview = true })
             M.Refresh(ctx)
         end]====] } },
-    ["UnitSections.12"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_UnitSections_Layout.lua", source = [====[set = function(v)
+    ["UnitSections.12"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Text.lua", source = [====[set = function(v)
                 local conf = GetConf("targettarget")
                 conf.showToTInTargetName = v and true or false
                 ApplyToTInline("MSUF2_TOT_INLINE")
             end]====] },
-    ["UnitSections.17"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_UnitSections_Layout.lua", source = [====[set = function(v)
+    ["UnitSections.17"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Health.lua", source = [====[set = function(v)
                 GetConf(unit)[key] = v
                 Apply()
             end]====] },
-    ["UnitSections.19"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_UnitSections_Layout.lua", source = [====[set = function(v)
+    ["UnitSections.19"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Health.lua", source = [====[set = function(v)
                 GetConf(unit).bossTargetMultipleOnly = v == true
                 Apply()
             end]====] },
@@ -750,7 +750,7 @@ return {
             source = [====[set = function(value)
             Schema.SetUnit("range", unit, key, value == "health" and "health" or row[3], "MSUF2_RANGE_FADE_LAYER", "segment")
         end]====] } },
-    ["H4.UnitRangeFade.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_UnitRangeFade.lua", source = [====[rateRow.set = function(value)
+    ["H4.UnitRangeFade.2"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Visibility.lua", source = [====[rateRow.set = function(value)
             local rate = floor((tonumber(value) or 0) + 0.5)
             if rate < 0 then rate = 0 elseif rate > 20 then rate = 20 end
             Schema.SetUnit("range", unit, rateRow[2], rate, "MSUF2_BOSS_RANGE_UPDATE_RATE", "slider")
@@ -760,7 +760,7 @@ return {
                 MaybeShowBossUpdateRateWarning(rate)
             end
         end]====] },
-    ["H4.UnitSections.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_UnitSections.lua", source = [====[set = function(v)
+    ["H4.UnitSections.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Health.lua", source = [====[set = function(v)
                 local conf = GetConf(unit)
                 conf.healthColorMode = NormalizeHealthColorMode(v)
                 M.RequestUnitDomains(unit, "MSUF2_HEALTH_COLOR_MODE", { preview = true, colors = true })
@@ -884,7 +884,7 @@ return {
             if not key then return end
             M.SetGeneralValue(key, NormalizeWidthSource(v), "MSUF2_CASTBAR_WIDTH_MODE", { castbar = true, preview = true, applyAll = false })
         end]====] } },
-    ["H4.UnitSections.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_UnitSections.lua", source = [====[set = function(v)
+    ["H4.UnitSections.5"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Health.lua", source = [====[set = function(v)
                 if unit == "pettarget" or ReadBool(unit, "useBlizzardFrame", false) == (v == true) then return end
                 SetBool(unit, "useBlizzardFrame", v, "MSUF2_BLIZZARD_FRAME_OWNERSHIP", { preview = false })
                 local reloadLabel = M.Format("%s Blizzard frame ownership", label or UnitTopLabel(unit))

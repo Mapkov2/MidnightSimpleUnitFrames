@@ -30,11 +30,10 @@ local groups = {
     { "Model/MSUF_Menu2_Model_Advanced", "Public/MSUF_Menu2_Advanced" },
     { "Model/MSUF_Menu2_Model_UnitSectionShared", "Tools/MSUF_Menu2_Tools_UnitSectionShared",
         "Model/MSUF_Menu2_Model_UnitStatusSection", "Preview/MSUF_Menu2_UnitText_NameSample", "Model/MSUF_Menu2_Model_UnitText",
-        "Model/MSUF_Menu2_Model_UnitRangeFade", "Tools/MSUF_Menu2_Tools_UnitRangeFade", "Model/MSUF_Menu2_Model_UnitTextureLayer",
+        "Tools/MSUF_Menu2_Tools_UnitRangeFade", "Model/MSUF_Menu2_Model_UnitTextureLayer",
         "Tools/MSUF_Menu2_Tools_UnitTextureLayer", "Model/MSUF_Menu2_Model_UnitVisual_Power", "Model/MSUF_Menu2_Model_UnitVisual_Castbar",
         "Model/MSUF_Menu2_Model_UnitDispel", "Model/MSUF_Menu2_Model_UnitSections_Page", "Tools/MSUF_Menu2_Tools_UnitSections_Page",
-        "Model/MSUF_Menu2_Model_UnitSections_Layout", "Model/MSUF_Menu2_Model_UnitSections", "Pages/MSUF_Menu2_UnitSections",
-        document = "MSUF_Menu2_AfterUnitPreview.xml" },
+        "Pages/MSUF_Menu2_UnitSections", document = "MSUF_Menu2_AfterUnitPreview.xml" },
     { "Preview/MSUF_Menu2_UnitArenaTrinket" },
     { "Model/MSUF_Menu2_Model_Unit", "Model/MSUF_Menu2_Model_UnitCopy", "Tools/MSUF_Menu2_Tools_Unit", document = "MSUF_Menu2_AfterSearch.xml" },
 }

@@ -19,11 +19,16 @@ local SetBossPage = Preview.SetBossPage
 local previewState = Preview.State
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
+-- The Boss and Arena page preview entry points: required here at load, resolved on first use.
+M.RequireGlobals(FILE, {
+    "MSUF_ApplyBossUnitframePreviewState",
+    "MSUF_ApplyArenaUnitframePreviewState",
+})
 local C_Timer = M.MenuTimer or C_Timer
 local Optional = MSUF.Optional
 local PublicGlobals = MSUF.PublicGlobals
 local MAX_ARENA_FRAMES = MSUF.Client.MaxArenaOpponents
-local function BossPagePreviewInCombat()
+local function PagePreviewInCombat()
     return (InCombatLockdown and InCombatLockdown())
         or (UnitAffectingCombat and UnitAffectingCombat("player"))
 end
@@ -31,38 +36,6 @@ end
 local function CallOptional(name, ...)
     local fn = Optional(name)
     if type(fn) == "function" then return fn(...) end
-end
--- Boss and Arena page previews drive the same core entry points under different names.
-local BOSS_FAMILY = {
-    setPage = SetBossPage,
-    reason = "MSUF2_BOSS_PAGE",
-    clear = "MSUF_ClearBossUnitframePreviewForCombat",
-    apply = "MSUF_ApplyBossUnitframePreviewState",
-    sync = "MSUF_SyncBossUnitframePreviewWithUnitEdit",
-}
-local ARENA_FAMILY = {
-    setPage = SetArenaPage,
-    reason = "MSUF2_ARENA_PAGE",
-    clear = "MSUF_ClearArenaUnitframePreviewForCombat",
-    apply = "MSUF_ApplyArenaUnitframePreviewState",
-    sync = "MSUF_SyncArenaUnitframePreviewWithUnitEdit",
-}
-local function ClearPagePreviewForCombat(family)
-    return CallOptional(family.clear) == true
-end
-local function ApplyPagePreviewFallback(family, active, reason)
-    if BossPagePreviewInCombat() then
-        ClearPagePreviewForCombat(family)
-        family.setPage(nil)
-        return
-    end
-    family.setPage(active and true or nil)
-    local apply = Optional(family.apply)
-    if type(apply) == "function" then
-        apply(active and true or false, reason or family.reason)
-        return
-    end
-    CallOptional(family.sync)
 end
 local CoreFrame = MSUF.UF.GetFrame
 local function PreviewFramesVisible(prefix, count)
@@ -80,8 +53,102 @@ end
 local function BossPreviewFramesVisible()
     return PreviewFramesVisible("boss", 5)
 end
+-- Boss and Arena page previews, one state table each, driving the same core entry points under different names. While the
+-- page is open the engine shows its preview frames (stateKey is the page flag in the preview state, unitKey the unit flag);
+-- combat clears them at once and remembers the out-of-combat rebuild. `events` and `pendingCleanup` are the family's own
+-- event frame and rebuild flag, `sync` its shared sync closure.
+local BOSS_FAMILY = {
+    stateKey = "bossPage", unitKey = "boss", setPage = SetBossPage, framesVisible = BossPreviewFramesVisible,
+    clear = "MSUF_ClearBossUnitframePreviewForCombat", apply = "MSUF_ApplyBossUnitframePreviewState",
+    reasonOn = "MSUF2_BOSS_PAGE", reasonOff = "MSUF2_BOSS_PAGE_OFF",
+}
+local ARENA_FAMILY = {
+    stateKey = "arenaPage", unitKey = "arena", setPage = SetArenaPage,
+    framesVisible = function() return PreviewFramesVisible("arena", MAX_ARENA_FRAMES) end,
+    clear = "MSUF_ClearArenaUnitframePreviewForCombat", apply = "MSUF_ApplyArenaUnitframePreviewState",
+    reasonOn = "MSUF2_ARENA_PAGE", reasonOff = "MSUF2_ARENA_PAGE_OFF",
+}
+local function ClearPagePreviewForCombat(family)
+    return CallOptional(family.clear) == true
+end
+local function SyncPagePreview(family)
+    local active = (previewState[family.stateKey] == true)
+    if PagePreviewInCombat() then
+        local cleared = ClearPagePreviewForCombat(family)
+        family.setPage(nil)
+        if active or cleared then family.pendingCleanup = true end
+        return
+    end
+    -- Resolved on first use, so a hook installed on the entry point after load still applies.
+    local apply = family.applyFn or MSUF.Require(family.apply, FILE)
+    family.applyFn = apply
+    apply(active, active and family.reasonOn or family.reasonOff)
+end
+for _, family in ipairs({ BOSS_FAMILY, ARENA_FAMILY }) do
+    family.sync = function() SyncPagePreview(family) end
+end
+local function EnsurePagePreviewEvents(family)
+    if family.events then return family.events end
+    local events = CreateFrame("Frame")
+    family.events = events
+    events:SetScript("OnEvent", function(self, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            -- Another Menu2 coordinator may already have cleared the global
+            -- flag. Always run the frame handoff and remember the OOC rebuild.
+            ClearPagePreviewForCombat(family)
+            family.setPage(nil)
+            family.pendingCleanup = true
+            return
+        end
+        if event == "PLAYER_REGEN_ENABLED" and family.pendingCleanup then
+            family.pendingCleanup = nil
+            SyncPagePreview(family)
+            if previewState[family.stateKey] ~= true then self:UnregisterAllEvents() end
+            return
+        end
+        if previewState[family.stateKey] == true then SyncPagePreview(family) end
+    end)
+    return events
+end
+local function SetPagePreviewActive(family, active)
+    active = active and true or false
+    if active and PagePreviewInCombat() then
+        ClearPagePreviewForCombat(family)
+        family.setPage(nil)
+        family.pendingCleanup = nil
+        if family.events then family.events:UnregisterAllEvents() end
+        return
+    end
+    local current = previewState[family.stateKey] == true
+    if current == active then
+        if active and not PagePreviewInCombat() and not family.framesVisible() then SyncPagePreview(family) end
+        if not active and previewState[family.unitKey] == true and not PagePreviewInCombat() then SyncPagePreview(family) end
+        return
+    end
+    family.setPage(active or nil)
+    local events = EnsurePagePreviewEvents(family)
+    if active then
+        family.pendingCleanup = nil
+        events:RegisterEvent("PLAYER_REGEN_DISABLED")
+        events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    elseif PagePreviewInCombat() then
+        family.pendingCleanup = true
+        events:UnregisterEvent("PLAYER_REGEN_DISABLED")
+        events:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    else
+        family.pendingCleanup = nil
+        events:UnregisterAllEvents()
+    end
+    SyncPagePreview(family)
+    if active then
+        C_Timer.After(0, family.sync)
+        C_Timer.After(0.12, family.sync)
+    end
+end
+local function SetBossPagePreviewActive(active) return SetPagePreviewActive(BOSS_FAMILY, active) end
+local function SetArenaPagePreviewActive(active) return SetPagePreviewActive(ARENA_FAMILY, active) end
 local lastBossPreviewActive
-local lastBossPreviewFn
 local lastCastbarPagePreviewUnit
 
 -- Out-of-menu castbar preview target: while the editor shows an All frames castbar part, the preview's
@@ -122,7 +189,6 @@ end
 --- Arena page preview coordination: mirrors the boss lanes against the arena
 --- preview globals so the same Window call sites drive both stacks.
 local lastArenaPreviewActive
-local lastArenaPreviewFn
 local function UnitFamilyPage(key)
     if key == "uf_boss" then return "boss" end
     if key == "uf_arena" then return "arena" end
@@ -146,26 +212,20 @@ local function SyncArenaPagePreview(force, inCombat, family, castbarUnit)
     -- The castbar page's arena segment borrows the Arena frame preview so its
     -- three castbar previews keep their live unit-frame-relative anchors.
     local arenaActive = active or castbarUnit == "arena"
-    local fn = M.UnitPage and M.UnitPage.SetArenaPagePreviewActive
     local globalActive = (previewState.arenaPage == true)
-    local visible = (not arenaActive) or PreviewFramesVisible("arena", MAX_ARENA_FRAMES)
-    if not force and lastArenaPreviewActive == arenaActive and lastArenaPreviewFn == fn
+    local visible = (not arenaActive) or ARENA_FAMILY.framesVisible()
+    if not force and lastArenaPreviewActive == arenaActive
         and globalActive == arenaActive and visible
         and lastCastbarPagePreviewUnit == castbarUnit then
         return
     end
     lastArenaPreviewActive = arenaActive
-    lastArenaPreviewFn = fn
-    if type(fn) == "function" then
-        fn(arenaActive)
-        if arenaActive and not BossPagePreviewInCombat() then CallOptional(ARENA_FAMILY.apply, true, "MSUF2_ARENA_PAGE_CORE") end
-    else
-        ApplyPagePreviewFallback(ARENA_FAMILY, arenaActive, "MSUF2_ARENA_PAGE_FALLBACK")
-    end
+    SetArenaPagePreviewActive(arenaActive)
+    if arenaActive and not PagePreviewInCombat() then CallOptional(ARENA_FAMILY.apply, true, "MSUF2_ARENA_PAGE_CORE") end
 end
 local function SyncBossPagePreviewForKey(key, force)
     local family = M.frame and M.frame.IsShown and M.frame:IsShown() and UnitFamilyPage(key)
-    local inCombat = BossPagePreviewInCombat()
+    local inCombat = PagePreviewInCombat()
     local castbarUnit = not inCombat and CastbarPagePreviewUnitForKey(key) or nil
     -- Keep the arena preview in step for every Window-driven page change.
     SyncArenaPagePreview(force, inCombat, family, castbarUnit)
@@ -182,22 +242,16 @@ local function SyncBossPagePreviewForKey(key, force)
     -- The castbar page's boss segment borrows the boss frame preview so its
     -- castbar previews anchor under visible boss frames, exactly like live.
     local bossActive = active or castbarUnit == "boss"
-    local fn = M.UnitPage and M.UnitPage.SetBossPagePreviewActive
     local globalActive = (previewState.bossPage == true)
     local visible = (not bossActive) or BossPreviewFramesVisible()
-    if not force and lastBossPreviewActive == bossActive and lastBossPreviewFn == fn
+    if not force and lastBossPreviewActive == bossActive
         and globalActive == bossActive and visible
         and lastCastbarPagePreviewUnit == castbarUnit then
         return
     end
     lastBossPreviewActive = bossActive
-    lastBossPreviewFn = fn
-    if type(fn) == "function" then
-        fn(bossActive)
-        if bossActive and not BossPagePreviewInCombat() then CallOptional(BOSS_FAMILY.apply, true, "MSUF2_BOSS_PAGE_CORE") end
-    else
-        ApplyPagePreviewFallback(BOSS_FAMILY, bossActive, "MSUF2_BOSS_PAGE_FALLBACK")
-    end
+    SetBossPagePreviewActive(bossActive)
+    if bossActive and not PagePreviewInCombat() then CallOptional(BOSS_FAMILY.apply, true, "MSUF2_BOSS_PAGE_CORE") end
     SyncCastbarPagePreviewForKey(castbarUnit, force)
 end
 -- A newer request (or a cache reset) bumps its serial, which retires a still queued sync.
@@ -221,9 +275,7 @@ local function RequestBossPagePreviewForKey(key, force)
 end
 local function ResetBossPagePreviewCache()
     lastBossPreviewActive = nil
-    lastBossPreviewFn = nil
     lastArenaPreviewActive = nil
-    lastArenaPreviewFn = nil
     lastCastbarPagePreviewUnit = nil
     requestSerial.boss = requestSerial.boss + 1
 end
@@ -512,5 +564,3 @@ M.ResetBossPagePreviewCache = ResetBossPagePreviewCache
 M.ResetStatusIndicatorTestModeOnMenuExit = ResetStatusIndicatorTestModeOnMenuExit
 M.SyncGFPagePreviewForKey = SyncGroupPagePreviewForKey
 M.RequestGFPagePreviewForKey = RequestGroupPagePreviewForKey
-
-M.BossPreviewFramesVisible = BossPreviewFramesVisible

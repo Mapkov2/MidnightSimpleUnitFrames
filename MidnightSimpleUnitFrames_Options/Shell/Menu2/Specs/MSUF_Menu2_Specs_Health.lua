@@ -3,9 +3,9 @@ local M = MSUF.MSUF2
 local Specs, Schema, W = M.EditorSpecs, M.ControlSchema, M.Widgets
 
 -- Spec family: the Whole frame switch, Health, Absorb and heal prediction, Borders and highlights.
--- Each row is the Schema row its 7.0 page binds (Model/MSUF_Menu2_Model_UnitSections.lua for the Basics rows,
--- Model/MSUF_Menu2_Model_UnitVisual_Power.lua for the power border, Model/MSUF_Menu2_Model_Bars*.lua for the shared Bars rows),
--- minus its card position; tools/tests/menu_editor_spec_equiv.lua holds each one to the page's control.
+-- Each row is the Schema row its 7.0 page bound, minus its card position: the Basics, Boss and Arena layout and Boss target
+-- highlight rows live here, the power border in Model/MSUF_Menu2_Model_UnitVisual_Power.lua, the shared Bars rows in
+-- Model/MSUF_Menu2_Model_Bars*.lua; tools/tests/menu_editor_spec_equiv.lua holds each one to its control.
 local FILE = "Shell/Menu2/Specs/MSUF_Menu2_Specs_Health.lua"
 local BarsRow, ScopeReason, ChainReason = Specs.Bars.Row, Specs.Bars.ScopeReason, Specs.Bars.ChainReason
 
@@ -89,23 +89,123 @@ Specs.AddRow("unit.basics.right_click_focus_in_combat", function(env)
                 Specs.TipOpts.right) } }
 end)
 
--- Keeps Blizzard's native frame: the page's row and hover text. It sets what Blizzard shows instead of the MSUF frame, so it
--- stays reachable while the frame is off (outsideFrame); Pet Target has no native frame to keep. The committed catalog lists Pet
--- Target's switch without a section (the search index has no row for it), so there the generators keep the page's registration
--- (pageProjection).
+-- Keeps Blizzard's native frame. It sets what Blizzard shows instead of the MSUF frame, so it stays reachable while the frame
+-- is off (outsideFrame); Pet Target has no native frame to keep. The committed catalog lists Pet Target's switch without a
+-- section (the search index has no row for it), so there the generators keep the page's registration (pageProjection). A
+-- change asks for a reload.
+-- Core functions resolved once at load.
+local Core = { ShowReloadPopup = MSUF.Require("MSUF_ShowReloadRecommendedPopup", FILE) }
+local function BlizzardFrameTip(unit)
+    if unit == "pettarget" then return M.Format("Blizzard has no native Pet Target frame.") end
+    local tooltip = M.Format("Keeps Blizzard's native frame active independently of the MSUF frame. Leave MSUF Enable on to show both, or turn " ..
+        "MSUF Enable off to use only Blizzard. A UI reload is required.")
+    if unit == "targettarget" then
+        tooltip = tooltip .. " " .. M.Format("Blizzard Target of Target is a child of Blizzard Target, so both native frames must remain active.")
+    elseif unit == "focustarget" then
+        tooltip = tooltip .. " " .. M.Format("Blizzard Focus Target is a child of Blizzard Focus, so both native frames must remain active.")
+    end
+    return tooltip
+end
 Specs.AddRow("unit.basics.force_blizzard_frame", function(env)
-    local B = M.UnitPage.BasicsParts
-    local row = B.BlizzardFrameRow(env.ctx, env.unit)
-    row.tip = Specs.Tip("Force Blizzard frame on", B.BlizzardFrameTip(env.unit), Specs.TipOpts.right)
-    return { kind = "toggle", alwaysOn = true, outsideFrame = true, enabled = function(unit) return unit ~= "pettarget" end, row = row,
-        pageProjection = env.unit == "pettarget" or nil }
+    local UP, unit = M.UnitPage, env.unit
+    local ReadBool, SetBool, label = UP.ReadBool, UP.SetBool, UP.UnitTopLabel(unit)
+    local row = { "switch", "useBlizzardFrame", false, { "Force Blizzard frame on" },
+        get = function() return ReadBool(unit, "useBlizzardFrame", false) end,
+        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.", write = { call = SetBool,
+            accept = function(v)
+                return unit ~= "pettarget" and ReadBool(unit, "useBlizzardFrame", false) ~= (v == true)
+            end,
+            args = { "MSUF2_BLIZZARD_FRAME_OWNERSHIP", { preview = false } },
+            after = function()
+                Core.ShowReloadPopup(M.Format("%s Blizzard frame ownership", label))
+            end
+        } --[[schema setter: H4.UnitSections.5]],
+        meta = UP.SettingMeta(env.ctx, "basics.force_blizzard_frame", unit, "useBlizzardFrame"), scope = unit,
+        tip = Specs.Tip("Force Blizzard frame on", BlizzardFrameTip(unit), Specs.TipOpts.right) }
+    return { kind = "toggle", alwaysOn = true, outsideFrame = true, enabled = function(u) return u ~= "pettarget" end, row = row,
+        pageProjection = unit == "pettarget" or nil }
 end)
 
--- Health Color Scheme and Fill Direction: the page's own rows, without their card position. A turned-off frame locks
--- the Basics rows with the page's frame reason alone (the page's basicsDependentControls).
-for index, tail in ipairs({ "health_color_mode", "fill_direction" }) do
-    Specs.AddRow("unit.basics." .. tail, function(env)
-        local row = M.UnitPage.BasicsParts.ColorRows(env.ctx, env.unit, env.width, env.width)[index]
+-- Health Color Scheme: All frames follows the shared scheme (the choice names the scheme in force), or the frame picks one.
+local HEALTH_COLOR = { labels = { class = "Class / Reaction", gradient = "Health Gradient", unified = "Unified Color", dark = "Dark Mode" },
+    aliases = {}, options = { { value = "GLOBAL", text = "Use Global" } } }
+for _, mode in ipairs({ "class", "gradient", "unified", "dark" }) do
+    HEALTH_COLOR.aliases[mode], HEALTH_COLOR.aliases[mode:upper()] = mode, mode
+    HEALTH_COLOR.options[#HEALTH_COLOR.options + 1] = { value = mode, text = HEALTH_COLOR.labels[mode] }
+end
+local function NormalizeHealthColorMode(value)
+    if value == nil or value == "GLOBAL" then return nil end
+    if type(value) ~= "string" then return nil end
+    return HEALTH_COLOR.aliases[value] or HEALTH_COLOR.aliases[value:lower()]
+end
+function HEALTH_COLOR.Options()
+    local labels, g = HEALTH_COLOR.labels, M.UnitPage.GetGeneral()
+    local mode = g and g.barMode
+    if type(mode) == "string" then mode = mode:lower() end
+    if not labels[mode] then
+        mode = g and g.useClassColors == true and "class" or "dark"
+    end
+    if mode == "gradient" and g and g.enableHealthGradient == false then mode = "class" end
+    HEALTH_COLOR.options[1].text = M.Format("All frames (%s)", M.Tr(labels[mode] or labels.dark))
+    return HEALTH_COLOR.options
+end
+local function HealthColorRow(ctx, unit, width)
+    local UP = M.UnitPage
+    local GetConf = UP.GetConf
+    return { "dropdown", "healthColorMode", "GLOBAL", { "Health Color Scheme", HEALTH_COLOR.Options, width },
+        get = function()
+            return NormalizeHealthColorMode(GetConf(unit).healthColorMode) or "GLOBAL"
+        end,
+        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.", write = {
+            source = function() return GetConf(unit) end, convert = NormalizeHealthColorMode,
+            after = function()
+                M.RequestUnitDomains(unit, "MSUF2_HEALTH_COLOR_MODE", { preview = true, colors = true })
+                M.Refresh(ctx)
+            end
+        } --[[schema setter: H4.UnitSections.1]],
+        tip = Specs.Tip("Health Color Scheme", "Choose All frames to follow the shared health color scheme, or pick a scheme for this frame.",
+            Specs.TipOpts.right),
+        meta = UP.SettingMeta(ctx, "basics.health_color_mode", unit, "healthColorMode"), scope = unit }
+end
+-- Fill Direction merges the fill axis (verticalFillBars) with the in-axis direction (reverseFillBars) into one control. Compiled
+-- by CompileUnitHealth/CompileUnitPower (MSUF_UF_Config.lua) and applied via the SetOrientation + SetReverseFill blocks in the
+-- Health/Power elements.
+local FILL_DIRECTION = {
+    options = { { value = "lr", text = "Left to Right" }, { value = "rl", text = "Right to Left" },
+        { value = "bt", text = "Bottom to Top" }, { value = "tb", text = "Top to Bottom" } },
+    state = { lr = { reverse = false, vertical = false }, rl = { reverse = true, vertical = false },
+        bt = { reverse = false, vertical = true }, tb = { reverse = true, vertical = true } },
+}
+local function FillDirectionRow(ctx, unit, width)
+    local UP = M.UnitPage
+    return { "dropdown", "verticalFillBars", "lr", { "Fill Direction", FILL_DIRECTION.options, width },
+        get = function()
+            local reverse, vertical = UP.ReadBool(unit, "reverseFillBars", false), UP.ReadBool(unit, "verticalFillBars", false)
+            if vertical then return reverse and "tb" or "bt" end
+            return reverse and "rl" or "lr"
+        end,
+        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
+        companionWrites = { unit .. ".reverseFillBars" },
+        set = function(v)
+            local state = FILL_DIRECTION.state[v] or FILL_DIRECTION.state.lr
+            -- Write both booleans, then a single apply/preview (mirrors the Health Color Scheme setter) so a 4-way change never
+            -- double-applies.
+            local conf = UP.GetConf(unit)
+            conf.reverseFillBars = state.reverse
+            conf.verticalFillBars = state.vertical
+            M.RequestUnitDomains(unit, "MSUF2_FILL_DIRECTION", { preview = true })
+            M.Refresh(ctx)
+        end,
+        tip = Specs.Tip("Fill Direction",
+            "Axis and direction the Health and Power bars fill. Vertical options fill bottom-to-top or top-to-bottom; combines with Smooth fill.",
+            Specs.TipOpts.right),
+        meta = UP.SettingMeta(ctx, "basics.fill_direction", unit, "verticalFillBars"), scope = unit }
+end
+-- A turned-off frame locks the Basics rows with the page's frame reason alone (the page's basicsDependentControls).
+for _, item in ipairs({ { "health_color_mode", HealthColorRow }, { "fill_direction", FillDirectionRow } }) do
+    local Row = item[2]
+    Specs.AddRow("unit.basics." .. item[1], function(env)
+        local row = Row(env.ctx, env.unit, env.width)
         return { kind = "dropdown", values = row[4][2], row = row, reason = true }
     end)
 end
@@ -126,22 +226,27 @@ Specs.AddRow("unit.basics.use_player_class_color", function(env)
             meta = UP.SettingMeta(ctx, "basics.use_player_class_color", "general", "petFrameUsePlayerClassColor"), scope = unit } }
 end)
 
--- Health loss, Heal and Fill edge: how health shows damage, healing and any change. A pick previews the style on
--- the frame (the page's SetOnOptionSelected), and search finds the dropdowns by the names of the toggles they replaced.
-local HEALTH_CHANGE_KEYWORDS = {
-    loss = "smooth fill chunked health loss ember trail damage animation falling flash sparks liquid magma lava",
-    gain = "heal highlight heal flash healing animation golden glow light sweep heal preview",
-    edge = "fill edge flare splash health change animation",
+-- Health loss, Heal and Fill edge: how health shows damage, healing and any change (kind, label, path, default, hover text,
+-- search words). A pick previews the style on the frame (the page's SetOnOptionSelected), and search finds the dropdowns by
+-- the names of the toggles they replaced. Writes stay schema-derived; an unset style reads through the legacy fill switches.
+local HEALTH_CHANGE_ROWS = {
+    { "loss", "Health loss", "basics.health_loss_style", "instant",
+        "How health shows damage. Open the list to watch each style. The ::: button on this card sets the colors the styles use.",
+        "smooth fill chunked health loss ember trail damage animation falling flash sparks liquid magma lava" },
+    { "gain", "Heal", "basics.health_gain_style", "none", "How health shows healing. Works with every loss style.",
+        "heal highlight heal flash healing animation golden glow light sweep heal preview" },
+    { "edge", "Fill edge", "basics.health_edge_style", "none",
+        "A short accent on the fill edge whenever health changes, for damage and heals alike.",
+        "fill edge flare splash health change animation" },
 }
-for index, control in ipairs({ "health_loss_style", "health_gain_style", "health_edge_style" }) do
-    Specs.AddRow("unit.basics." .. control, function(env)
+for _, info in ipairs(HEALTH_CHANGE_ROWS) do
+    Specs.AddRow("unit." .. info[3], function(env)
         local UP, ctx, unit = M.UnitPage, env.ctx, env.unit
-        local B, Shared = UP.BasicsParts, M.UnitSectionsShared
-        local info = B.HealthChangeRows[index]
+        local Shared = M.UnitSectionsShared
         local kind, key = info[1], Shared.HealthChangeKey(info[1])
         local choices = Shared.HealthChangeChoices(kind, function() return UP.GetConf(unit) end)
         local meta = UP.SettingMeta(ctx, info[3], unit, key)
-        meta.keywords = HEALTH_CHANGE_KEYWORDS[kind]
+        meta.keywords = info[6]
         return { kind = "dropdown", values = choices, onOptionSelected = Shared.PlayHealthChangeDemo, reason = true,
             row = { "dropdown", key, info[4], { info[2], choices, env.width },
                 get = function() return Shared.HealthChangeStyle(UP.GetConf(unit), kind) end,
@@ -710,45 +815,131 @@ end)
 
 -- ---- Boss and Arena frame layout ---------------------------------------------------------------------------------
 
--- The page's tile picker binds one setting; the editor lists it as a plain segment of the same choices, read and write
--- (UP.StackedLayoutModeSpec).
+-- Boss and Arena stack their frames with the same model: a spacing slider and a layout choice (the 7.0 page's tile picker,
+-- listed here as a plain segment of the same choices, read and write).
+local STACKED_LAYOUTS = {
+    boss = { id = "boss_layout", spacingLabel = "Boss spacing", spacingDefault = -36, spacingReason = "MSUF2_BOSS_SPACING",
+        modeReason = "MSUF2_BOSS_LAYOUT_MODE", legacyInvert = true },
+    arena = { id = "arena_layout", spacingLabel = "Arena spacing", spacingDefault = -96, spacingReason = "MSUF2_ARENA_SPACING",
+        modeReason = "MSUF2_ARENA_LAYOUT_MODE", tilesTitle = "Arena frame layout" },
+}
+local function StackedLayoutModeSpec(ctx, unit, def)
+    local UP = M.UnitPage
+    local meta = UP.SettingMeta(ctx, def.id .. ".mode", unit, "bossLayoutMode")
+    return {
+        id = meta.controlId, kind = "segment", labelKey = def.tilesTitle or "Boss frame layout", meta = meta, scope = unit,
+        applyDomain = "layout",
+        get = function()
+            local conf = UP.GetConf(unit)
+            return UP.NormalizeBossLayoutMode(conf.bossLayoutMode, def.legacyInvert and conf.invertBossOrder)
+        end,
+        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
+        companionWrites = { unit .. ".invertBossOrder" },
+        set = function(v)
+            local conf = UP.GetConf(unit)
+            conf.bossLayoutMode = UP.NormalizeBossLayoutMode(v)
+            if def.legacyInvert then conf.invertBossOrder = nil end
+            M.RequestUnitDomains(unit, def.modeReason, { preview = true })
+        end,
+    }
+end
 for _, section in ipairs({ "boss_layout", "arena_layout" }) do
     Specs.AddRow("unit." .. section .. ".mode", function(env)
-        local UP = M.UnitPage
-        local spec = UP.StackedLayoutModeSpec(env.ctx, env.unit, UP.StackedLayouts[env.unit])
-        return { kind = "segment", values = UP.BossLayoutOptions, spec = function() return spec end,
-            row = { "segment", "mode", nil, { spec.labelKey, UP.BossLayoutOptions, env.width } } }
+        local options = M.UnitPage.BOSS_LAYOUT_OPTIONS
+        local spec = StackedLayoutModeSpec(env.ctx, env.unit, STACKED_LAYOUTS[env.unit])
+        return { kind = "segment", values = options, spec = function() return spec end,
+            row = { "segment", "mode", nil, { spec.labelKey, options, env.width } } }
     end)
-    -- The spacing between the stacked frames: the page's slider, without its card position.
+    -- The spacing between the stacked frames.
     Specs.AddRow("unit." .. section .. ".spacing", function(env)
-        local UP = M.UnitPage
-        return { kind = "slider", row = UP.StackedSpacingRow(env.ctx, env.unit, UP.StackedLayouts[env.unit], env.width) }
+        local unit, def = env.unit, STACKED_LAYOUTS[env.unit]
+        return { kind = "slider", row = { "slider", "spacing", def.spacingDefault, { def.spacingLabel, -400, 0, 1, env.width },
+            meta = M.UnitPage.SettingMeta(env.ctx, def.id .. ".spacing", unit, "spacing"),
+            scope = unit, unit = unit, domain = "layout", reason = def.spacingReason, roundStep = true } }
     end)
 end
 
 -- ---- Boss target highlight (Boss frames only) --------------------------------------------------------------------
 
--- The page's own row list (UP.BossHighlightRows), without the section it places the dropdowns on and without card
--- positions: a slider's position table and a toggle's card coordinates.
-local function BossHighlightRow(ctx, unit, saved)
-    local rows, multipleOnly = M.UnitPage.BossHighlightRows(ctx, unit)
-    local row = multipleOnly
-    for _, item in ipairs(rows) do
-        if item[2] == saved then row = item end
-    end
-    row[5] = nil
-    if row[1] == "toggle" then row[4] = { row[4][1] } end
-    return row
+-- The highlight style (shared by the boss frames), the marker rows and the multiple-only switch. Every write repaints the boss
+-- frames and the preview.
+local VT = M.ValueTextList
+local BOSS_HIGHLIGHT = {
+    styles = VT("OFF", "Off", "BORDER", "Border", "ARROW", "Arrow", "DOUBLE_ARROW", "Double arrow",
+        "TRIPLE_ARROW", "Triple arrow", "DIAMOND", "Diamond", "CROSS", "Cross", "BORDER_ARROW", "Border and arrow"),
+    -- The marker rows: kind, label, default, and the native arguments between the label and the width.
+    markers = {
+        bossTargetIndicatorAnchor = { "dropdown", "Marker anchor", "LEFT", { VT("LEFT", "Left", "RIGHT", "Right", "TOP", "Top",
+            "BOTTOM", "Bottom", "CENTER", "Center", "TOPLEFT", "Top left", "TOPRIGHT", "Top right", "BOTTOMLEFT", "Bottom left",
+            "BOTTOMRIGHT", "Bottom right") } },
+        bossTargetIndicatorDirection = { "dropdown", "Arrow direction", "RIGHT", { VT("RIGHT", "Right", "LEFT", "Left", "UP", "Up",
+            "DOWN", "Down") } },
+        bossTargetIndicatorSize = { "slider", "Marker size", 24, { 8, 96, 1 } },
+        bossTargetIndicatorOffsetX = { "slider", "Marker X offset", -28, { -500, 500, 1 } },
+        bossTargetIndicatorOffsetY = { "slider", "Marker Y offset", 0, { -500, 500, 1 } },
+        bossTargetIndicatorLayout = { "dropdown", "Marker layout", "SINGLE", { VT("SINGLE", "Single marker",
+            "BOTH_IN", "Both sides: > frame <", "BOTH_OUT", "Both sides: < frame >") } },
+    },
+}
+function BOSS_HIGHLIGHT.Apply()
+    M.RequestUnitDomains("boss", "MSUF2_BOSS_TARGET_HIGHLIGHT", { preview = true })
 end
-
+function BOSS_HIGHLIGHT.Marker(ctx, unit, key)
+    local UP, info, Apply = M.UnitPage, BOSS_HIGHLIGHT.markers[key], BOSS_HIGHLIGHT.Apply
+    local GetConf, kind, default = UP.GetConf, info[1], info[3]
+    local native = { info[2] }
+    for _, value in ipairs(info[4]) do native[#native + 1] = value end
+    native[#native + 1] = 270
+    return { kind, key, default, native,
+        meta = UP.SettingMeta(ctx, "boss_target_highlight." .. key, unit, key), scope = unit,
+        domain = "bossHighlight", roundStep = kind == "slider",
+        get = function() return kind == "slider" and UP.ReadNumber(unit, key, default) or GetConf(unit)[key] or default end,
+        write = { source = function() return GetConf(unit) end, after = Apply } --[[schema setter: UnitSections.17]] }
+end
+function BOSS_HIGHLIGHT.Style(ctx, unit)
+    local UP = M.UnitPage
+    return { "dropdown", "bossTargetHighlightStyle", nil, { "Highlight style", BOSS_HIGHLIGHT.styles, 270 },
+        meta = UP.SettingMeta(ctx, "boss_target_highlight.style", "general", "bossTargetHighlightStyle"), scope = unit,
+        domain = "bossHighlight",
+        get = function()
+            local g = UP.GetGeneral()
+            local conf = UP.GetConf(unit)
+            local mode = conf.hlOverride == true and conf.bossTargetOutlineMode or nil
+            if mode == nil then mode = g.bossTargetOutlineMode end
+            if mode == 0 or (mode == nil and g.bossTargetHighlightEnabled == false) then return "OFF" end
+            return MSUF.BossTargetIndicator.Style(g)
+        end,
+        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
+        companionWrites = { "general.bossTargetHighlightEnabled", "general.bossTargetOutlineMode", unit .. ".bossTargetOutlineMode" },
+        set = function(v)
+            local g = UP.GetGeneral()
+            g.bossTargetHighlightEnabled = v ~= "OFF"
+            g.bossTargetOutlineMode = v ~= "OFF" and 1 or 0
+            UP.GetConf(unit).bossTargetOutlineMode = nil
+            if v ~= "OFF" then g.bossTargetHighlightStyle = v end
+            BOSS_HIGHLIGHT.Apply()
+        end }
+end
+function BOSS_HIGHLIGHT.MultipleOnly(ctx, unit)
+    local UP, Apply = M.UnitPage, BOSS_HIGHLIGHT.Apply
+    local GetConf = UP.GetConf
+    return { "toggle", "bossTargetMultipleOnly", false, { "Only highlight with multiple boss frames" },
+        meta = UP.SettingMeta(ctx, "boss_target_highlight.multiple_only", unit, "bossTargetMultipleOnly"),
+        scope = unit, domain = "bossHighlight",
+        get = function() return GetConf(unit).bossTargetMultipleOnly == true end,
+        write = { source = function() return GetConf(unit) end, strictBoolean = true, after = Apply }, --[[schema setter: UnitSections.19]]
+        tip = { "Only highlight with multiple boss frames",
+            "Requires at least two existing boss units, not two bosses taking damage. Updates during combat. Previews remain visible." } }
+end
 for _, info in ipairs({
-    { "style", "bossTargetHighlightStyle" }, { "bosstargetindicatoranchor", "bossTargetIndicatorAnchor" },
+    { "style", "bossTargetHighlightStyle", BOSS_HIGHLIGHT.Style }, { "bosstargetindicatoranchor", "bossTargetIndicatorAnchor" },
     { "bosstargetindicatordirection", "bossTargetIndicatorDirection" }, { "bosstargetindicatorsize", "bossTargetIndicatorSize" },
     { "bosstargetindicatoroffsetx", "bossTargetIndicatorOffsetX" }, { "bosstargetindicatoroffsety", "bossTargetIndicatorOffsetY" },
-    { "bosstargetindicatorlayout", "bossTargetIndicatorLayout" }, { "multiple_only", "bossTargetMultipleOnly" },
+    { "bosstargetindicatorlayout", "bossTargetIndicatorLayout" }, { "multiple_only", "bossTargetMultipleOnly", BOSS_HIGHLIGHT.MultipleOnly },
 }) do
+    local Row = info[3] or BOSS_HIGHLIGHT.Marker
     Specs.AddRow("unit.boss_target_highlight." .. info[1], function(env)
-        local row = BossHighlightRow(env.ctx, env.unit, info[2])
+        local row = Row(env.ctx, env.unit, info[2])
         return { kind = row[1], values = row[1] == "dropdown" and row[4][2] or nil, row = row }
     end)
 end

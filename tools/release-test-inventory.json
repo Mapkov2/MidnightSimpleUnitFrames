@@ -3621,6 +3621,19 @@
       ]
     },
     {
+      "test": "tools/tests/menu_boss_update_rate_warning_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/resource_marks_colors_selection_smoke.lua",
       "phase": "menu",
       "clients": [

@@ -2,16 +2,11 @@ local addonName, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
--- Core functions this page calls by their global names: required here at
--- load, resolved through MSUF.Require on first use (see Core in Model/MSUF_Menu2_Model_Fonts.lua).
-M.RequireGlobals("Shell/Menu2/Public/MSUF_Menu2_Fonts.lua", {
-    "MSUF_NormalizeStoredFontKeys",
-})
-local C_Timer = M.MenuTimer or C_Timer
 
 -- Menu2 global Fonts page.
 -- Binds shared/scoped font family, size, outline, shadow, alpha, and baseline controls.
--- The settings, value lists and writers are the model (Model/MSUF_Menu2_Model_Fonts.lua); this file only builds the rows.
+-- Each setting is one definition of the model (Rows in Model/MSUF_Menu2_Model_Fonts.lua), which the unit editor's text
+-- rows read too; this file only lays the rows out and refreshes its samples after a write.
 local W = M.Widgets
 local Schema = M.ControlSchema
 local ROW_OPTIONS = Schema.UnitOptions()
@@ -19,31 +14,26 @@ local T = M.Theme
 local GP = M.GlobalPage
 local Parts = M.GlobalFontsParts
 local Core = Parts.Core
-local VT = M.ValueTextList
+local Rows, FontRow = Parts.Rows, Parts.FontRow
 local max = math.max
 local min = math.min
 local SetControlEnabled, SetControlsEnabled = W.SetControlEnabled, W.SetControlsEnabled
 local G, NormalizeScopeKey, ScopeHasOverride = GP.G, GP.NormalizeScopeKey, GP.ScopeHasOverride
 local ScopeWrite, CurrentFontScope, IsGFScope = GP.ScopeWrite, GP.CurrentFontScope, GP.IsGFScope
 local FontScopeGet, FontScopeSet, FontOutlineGetFor = GP.FontScopeGet, GP.FontScopeSet, GP.FontOutlineGetFor
-local FontOutlineSetFor, FontTextColorModeGetFor = GP.FontOutlineSetFor, GP.FontTextColorModeGetFor
-local FontTextColorModeSetFor, NormalizeFontKey = GP.FontTextColorModeSetFor, GP.NormalizeFontKey
-local FontValues, FontKeyGet, FontKeySet, ApplyFonts = GP.FontValues, GP.FontKeyGet, GP.FontKeySet, GP.ApplyFonts
+local FontTextColorModeGetFor, NormalizeFontKey = GP.FontTextColorModeGetFor, GP.NormalizeFontKey
+local FontKeyGet, ApplyFonts = GP.FontKeyGet, GP.ApplyFonts
 local Meta, CurrentFontScopeCanEdit = Parts.Meta, Parts.CurrentFontScopeCanEdit
-local NameplateFontEditable, NormalizeBaselineOffset = Parts.NameplateFontEditable, Parts.NormalizeBaselineOffset
-local NormalizeTextAlpha, NormalizeShadowOpacity = Parts.NormalizeTextAlpha, Parts.NormalizeShadowOpacity
-local NormalizeShadowDistance, SetFontAndApply = Parts.NormalizeShadowDistance, Parts.SetFontAndApply
-local SetShadowAndApply, SetShadowValueWithoutApply = Parts.SetShadowAndApply, Parts.SetShadowValueWithoutApply
+local NameplateFontEditable, NormalizeTextAlpha = Parts.NameplateFontEditable, Parts.NormalizeTextAlpha
 local ShadowMetrics, FontRenderingMode = Parts.ShadowMetrics, Parts.FontRenderingMode
-local SetFontRenderingMode, NameFormatEditor = Parts.SetFontRenderingMode, Parts.NameFormatEditor
-local NameFormatHasLimit, NameFormatLimitReason = Parts.NameFormatHasLimit, Parts.NameFormatLimitReason
-local GroupName, CharacterNameParts = Parts.GroupName, Parts.CharacterNameParts
+local ShadowEditable, ShadowWaitReason, ShadowOpacityApply = Parts.ShadowEditable, Parts.ShadowWaitReason, Parts.ShadowOpacityApply
+local ScopeOverrideOn, NameFormatEditor = Parts.ScopeOverrideOn, Parts.NameFormatEditor
+local NameFormatHasLimit, NameLimitReason = Parts.NameFormatHasLimit, Parts.NameLimitReason
+local UnitName, GroupName, CharacterNameParts = Parts.UnitName, Parts.GroupName, Parts.CharacterNameParts
 local ApplyNameShortening, ConfiguredFontColorPreview = Parts.ApplyNameShortening, Parts.ConfiguredFontColorPreview
 local GFNameUsesLocalScope, GFNameScopeGet = Parts.GFNameUsesLocalScope, Parts.GFNameScopeGet
 local GFNameScopeSet, SharedNameShorteningEnabled = Parts.GFNameScopeSet, Parts.SharedNameShorteningEnabled
-local SharedNameShorteningMax, NameColorValues = Parts.SharedNameShorteningMax, Parts.NameColorValues
-local NPCColorValues, HealthColorValues = Parts.NPCColorValues, Parts.HealthColorValues
-local PowerColorValues, SHADOW_OPACITY_APPLY_DELAY = Parts.PowerColorValues, Parts.SHADOW_OPACITY_APPLY_DELAY
+local SharedNameShorteningMax = Parts.SharedNameShorteningMax
 local FontScopeValues, ResetFontOverrides = Parts.FontScopeValues, Parts.ResetFontOverrides
 local SetFontOverride = Parts.SetFontOverride
 local function PreviewFontKey()
@@ -97,28 +87,20 @@ local function BuildGroupNameShortening(ctx, b, BuildNameShorteningControls, fon
     local function RefreshGFNameShorteningUI()
         if M.RequestRefresh then M.RequestRefresh(ctx, "fonts-gf-name-shortening") elseif M.Refresh then M.Refresh(ctx) end
     end
-    local controls = BuildNameShorteningControls(names, "Shorten group names", GroupName.MIN, -194,
-        GroupName.Enabled,
+    local controls = BuildNameShorteningControls(names, "Shorten group names", -194, GroupName,
         function(v)
             if not GFNameUsesLocalScope() then return end
             GFNameScopeSet("nameShortenEnabled", v and true or false)
             if v and (tonumber(GFNameScopeGet("nameMaxChars", 0)) or 0) <= 0 then GFNameScopeSet("nameMaxChars", SharedNameShorteningMax()) end
             ApplyFonts("MSUF2_GF_NAME_SHORTEN")
             RefreshGFNameShorteningUI()
-        end,
-        GroupName.Side,
-        GroupName.Chars,
-        GroupName.NoEllipsis,
-        GroupName.Format)
+        end)
     shorten, side, chars, noEllipsis = controls.shorten, controls.side, controls.chars, controls.noEllipsis
     local scopeNotice, gfNameShorteningControls = controls.scopeNotice, { side, chars, noEllipsis }
     if fontScopeReason and W.SetControlsDisabledReason then
-        local function LimitReason()
-            return not NameFormatHasLimit(GroupName.Enabled()) and NameFormatLimitReason() or nil
-        end
         W.SetControlDisabledReason(shorten, fontScopeReason)
         W.SetControlsDisabledReason(gfNameShorteningControls, function(control)
-            return fontScopeReason(control) or LimitReason()
+            return fontScopeReason(control) or NameLimitReason(GroupName)
         end)
     end
     local function RefreshGFNameShorteningControls()
@@ -210,12 +192,9 @@ local function BuildFontsNameShortening(ctx, b, BuildNameShorteningControls, fon
         local function CanEditNameShortening()
             return CurrentFontScopeCanEdit() and not IsGFScope(CurrentFontScope())
         end
-        local function NameShorteningEnabled()
-            return FontScopeGet("shortenNames", false, "shortenNames") and true or false
-        end
         local function RefreshNameShorteningControls()
             local canEdit = CanEditNameShortening()
-            local enabled = NameShorteningEnabled()
+            local enabled = UnitName.Enabled()
             SetControlEnabled(shorten, canEdit)
             SetControlsEnabled(nameShorteningControls, canEdit and NameFormatHasLimit(enabled))
             SetControlEnabled(noEllipsis, canEdit and NameFormatHasLimit(enabled))
@@ -243,24 +222,18 @@ local function BuildFontsNameShortening(ctx, b, BuildNameShorteningControls, fon
         end
         local controls = BuildNameShorteningControls(names,
             nameScope == "shared" and "Shorten names" or "Shorten unit names",
-            4, -194, NameShorteningEnabled,
+            -194, UnitName,
             function(v)
                 FontScopeSet("shortenNames", v and true or false, "MSUF2_SHORTEN_NAMES", "shortenNames")
                 ApplyNameShorteningChange("MSUF2_SHORTEN_NAMES")
-            end,
-            function() return FontScopeGet("shortenNameClipSide", "LEFT") end,
-            function() return tonumber(FontScopeGet("shortenNameMaxChars", 6)) or 6 end,
-            function() return not FontScopeGet("shortenNameShowDots", true) end)
+            end)
         shorten, side, chars, noEllipsis, scopeNotice = controls.shorten, controls.side, controls.chars, controls.noEllipsis,
             controls.scopeNotice
         nameShorteningControls = { side, chars, noEllipsis }
         if fontScopeReason and W.SetControlsDisabledReason then
-            local function LimitReason()
-                return not NameFormatHasLimit(NameShorteningEnabled()) and NameFormatLimitReason() or nil
-            end
             W.SetControlsDisabledReason({ shorten, noEllipsis }, fontScopeReason)
             W.SetControlsDisabledReason(nameShorteningControls, function(control)
-                return fontScopeReason(control) or LimitReason()
+                return fontScopeReason(control) or NameLimitReason(UnitName)
             end)
         end
         controls.editor.RefreshControls = RefreshNameShorteningControls
@@ -283,10 +256,7 @@ local function BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
         hasOverride = function(value)
             return value ~= "shared" and ScopeHasOverride(value, "fontOverride")
         end,
-        getOverride = function()
-            local key = CurrentFontScope()
-            return key ~= "shared" and ScopeHasOverride(key, "fontOverride")
-        end,
+        getOverride = ScopeOverrideOn,
         setOverride = function(v)
             SetFontOverride(CurrentFontScope(), v)
             RefreshFontsPage("fonts-scope-override")
@@ -322,37 +292,33 @@ end
 local function BuildGlobalFont(ctx, b)
     local font = Schema.Section(b:CollapsibleSection("fonts_global_font", "Global Font", 146, true), ctx.key)
     local RefreshFontPreview
-    local fontDrop = Schema.Build(ctx, font, {
-        { "dropdown", "font.family", nil, { "Font (SharedMedia)", function() return FontValues(false) end, 340 },
-        get = function() return FontKeyGet() end,
-        customSetReason = "Changes preview or editor selection state through its existing owner.", set = function(v)
-            FontKeySet(v)
-            Core.MSUF_NormalizeStoredFontKeys()
-            ApplyFonts("MSUF2_FONT_KEY")
-            RefreshFontPreview()
-        end,
-        meta = Meta("font.family"), domain = "global",
-        beforeBind = function(fontDrop)
-            if M.AddTooltip then
-                M.AddTooltip(fontDrop, "Font (SharedMedia)",
-                    CurrentFontScope() == "nameplates"
-                        and "This scope is using custom font settings. Shared changes will not affect it until the override is reset."
-                        or "The typeface for all unit and group frame text; every scope shares it. " ..
-                            "Fonts other addons register through SharedMedia also appear here.",
-                    { hook = true })
-            end
-            if W.SetControlDisabledReason then
-                W.SetControlDisabledReason(fontDrop, function()
-                    if CurrentFontScope() == "shared" or NameplateFontEditable() then return nil end
-                    if CurrentFontScope() == "nameplates" then
-                        return M.Tr("This scope follows Shared font settings. " ..
-                            "Turn on custom settings here only when this scope needs different fonts.")
-                    end
-                    return M.Tr("Set in All frames (the Shared tab). Every frame uses the same font.")
-                end)
-            end
-        end },
-    }, ROW_OPTIONS)["font.family"]
+    local family = Rows.family
+    local familyRow = FontRow(family, Meta)
+    familyRow.set = function(v)
+        family.set(v)
+        RefreshFontPreview()
+    end
+    -- The page's own hover: Nameplates explains its custom settings, the other scopes point at the Shared tab.
+    familyRow.beforeBind = function(fontDrop)
+        if M.AddTooltip then
+            M.AddTooltip(fontDrop, family.label,
+                CurrentFontScope() == "nameplates"
+                    and "This scope is using custom font settings. Shared changes will not affect it until the override is reset."
+                    or family.help,
+                { hook = true })
+        end
+        if W.SetControlDisabledReason then
+            W.SetControlDisabledReason(fontDrop, function()
+                if family.enabled() then return nil end
+                if CurrentFontScope() == "nameplates" then
+                    return M.Tr("This scope follows Shared font settings. " ..
+                        "Turn on custom settings here only when this scope needs different fonts.")
+                end
+                return M.Tr("Set in All frames (the Shared tab). Every frame uses the same font.")
+            end)
+        end
+    end
+    local fontDrop = Schema.Build(ctx, font, { familyRow }, ROW_OPTIONS)[family.path]
     local fontScopeInfo = Schema.Build(ctx, font, {
         { "text", "menu2.opt_fonts.font.fontScopeInfo", nil, { "Set in All frames (the Shared tab). Every frame uses the same font.",
             374, -42, ctx.width - 402, T.colors.muted } },
@@ -384,80 +350,30 @@ local function BuildGlobalFont(ctx, b)
     return RefreshFontPreview, RefreshShadowPreview
 end
 
+-- The write stores the value and repaints the sample; the runtime refresh waits for ShadowOpacityApply.
 local function BuildShadowOpacity(ctx, text, RefreshShadowPreview)
-    local shadowOpacity
-    local shadowOpacityApplyTimer
-    local shadowOpacityApplyPending
-    local shadowOpacityApplyScope
-    local function CancelShadowOpacityApplyTimer()
-        if shadowOpacityApplyTimer and shadowOpacityApplyTimer.Cancel then
-            shadowOpacityApplyTimer:Cancel()
-        end
-        shadowOpacityApplyTimer = nil
+    local def, apply = Rows.shadowOpacity, ShadowOpacityApply()
+    local row = FontRow(def, Meta)
+    row.set = function(v)
+        def.set(v)
+        RefreshShadowPreview()
+        apply.Queue()
     end
-    local function FlushShadowOpacityApply()
-        if not shadowOpacityApplyPending then return end
-        shadowOpacityApplyPending = nil
-        CancelShadowOpacityApplyTimer()
-        M.RequestGeneralDomains("MSUF2_FONT_SHADOW_OPACITY", {
-            history = false,
-            preview = true,
-            applyAll = false,
-            fonts = true,
-            fontScope = shadowOpacityApplyScope or CurrentFontScope(),
-        })
-        shadowOpacityApplyScope = nil
+    row.beforeBind = function(shadowOpacity)
+        if M.UsePercentInput then M.UsePercentInput(shadowOpacity) end
     end
-    local function QueueShadowOpacityApply()
-        shadowOpacityApplyPending = true
-        shadowOpacityApplyScope = CurrentFontScope()
-        CancelShadowOpacityApplyTimer()
-        -- A drag updates only the single sample FontString. The runtime refresh
-        -- is committed once by OnMouseUp, never once per OnValueChanged tick.
-        if shadowOpacity._msuf2SliderActive then return end
-        if C_Timer and C_Timer.NewTimer then
-            shadowOpacityApplyTimer = C_Timer.NewTimer(SHADOW_OPACITY_APPLY_DELAY, FlushShadowOpacityApply)
-        else
-            FlushShadowOpacityApply()
-        end
-    end
-    shadowOpacity = Schema.Build(ctx, text, {
-        { "slider", "text_style.shadow.opacity", 1, { "Shadow opacity", 0.20, 1, 0.05, 300 },
-        get = function()
-            local alpha = ShadowMetrics()
-            return alpha
-        end,
-        customSetReason = "Changes preview or editor selection state through its existing owner.", set = function(v)
-            SetShadowValueWithoutApply("fontShadowOpacity", NormalizeShadowOpacity(v))
-            RefreshShadowPreview()
-            QueueShadowOpacityApply()
-        end,
-        meta = Meta("text_style.shadow.opacity", "setting", { step = 0.05 }), domain = "global",
-        beforeBind = function(shadowOpacity)
-            if M.UsePercentInput then M.UsePercentInput(shadowOpacity) end
-        end },
-    }, ROW_OPTIONS)["text_style.shadow.opacity"]
-    shadowOpacity:HookScript("OnMouseUp", FlushShadowOpacityApply)
-    shadowOpacity:HookScript("OnHide", FlushShadowOpacityApply)
+    local shadowOpacity = Schema.Build(ctx, text, { row }, ROW_OPTIONS)[def.path]
+    apply.control = shadowOpacity
+    shadowOpacity:HookScript("OnMouseUp", apply.Flush)
+    shadowOpacity:HookScript("OnHide", apply.Flush)
     return shadowOpacity
 end
 
 local function BuildFontBaseline(ctx, text)
     W.NextRow(text, 8)
-    return Schema.Build(ctx, text, {
-        { "slider", "text_style.baseline", 0, { "Baseline", -4, 4, 1, 300 },
-        get = function() return NormalizeBaselineOffset(FontScopeGet("fontBaselineOffset", 0)) end,
-        customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
-            set = function(v) SetFontAndApply("fontBaselineOffset", NormalizeBaselineOffset(v), "MSUF2_FONT_BASELINE") end,
-        meta = Meta("text_style.baseline", "setting", { step = 1, roundStep = true }), domain = "global",
-        beforeBind = function(baseline)
-            baseline:SetValueFormatter(function(v)
-                v = NormalizeBaselineOffset(v)
-                if v > 0 then return "+" .. tostring(v) .. " px" end
-                return tostring(v) .. " px"
-            end)
-        end },
-    }, ROW_OPTIONS)["text_style.baseline"]
+    local row = FontRow(Rows.baseline, Meta)
+    row.beforeBind = function(baseline) baseline:SetValueFormatter(Rows.baseline.format) end
+    return Schema.Build(ctx, text, { row }, ROW_OPTIONS)[Rows.baseline.path]
 end
 local function BuildNameFormatPreview(ctx, parent, editor)
     local y = parent._msuf2CursorY or -100
@@ -486,50 +402,32 @@ local function BuildNameFormatPreview(ctx, parent, editor)
     editor.Refresh()
 end
 
-local function FontNameControls(ctx, parent, label, minChars, noticeFallbackY, getEnabled, setEnabled, getSide, getChars,
-    getNoEllipsis, formatChars)
-    local editor = NameFormatEditor(getEnabled, getSide, getChars, getNoEllipsis)
-    local format = Schema.Build(ctx, parent, {
-        { "dropdown", "name_shortening.format", nil, { "Name format", VT(
-            "FULL", "Full name", "CUT", "Shorten to length",
-            "ABBREV", "Abbreviate words", "ABBREV_CUT", "Abbreviate and shorten"), 430 },
-            get = editor.GetMode, set = editor.SetMode,
-            customSetReason = "Updates the name format and its length, clipping and ellipsis settings together.",
-            meta = Meta("name_shortening.format"), domain = "global" },
-    }, ROW_OPTIONS)["name_shortening.format"]
+-- The name rows of a scope. `names` (UnitName or GroupName of the model) reads its name fields and sets the shortest
+-- length; `setEnabled` is the scope's hidden Shorten switch.
+local function FontNameControls(ctx, parent, label, noticeFallbackY, names, setEnabled)
+    local editor = NameFormatEditor(names.Enabled, names.Side, names.Chars, names.NoEllipsis)
+    local format = Schema.Build(ctx, parent, { FontRow(Rows.format, Meta, editor) }, ROW_OPTIONS)[Rows.format.path]
     BuildNameFormatPreview(ctx, parent, editor)
     local beforeLegacy = parent._msuf2CursorY
     local legacy = Schema.Build(ctx, parent, {
         { "flowToggle", "name_shortening.enabled", nil, { label },
-            get = getEnabled, customSetReason = "Updates per-scope font overrides and their matching legacy alias fields.",
+            get = names.Enabled, customSetReason = "Updates per-scope font overrides and their matching legacy alias fields.",
                 set = setEnabled, meta = Meta("name_shortening.enabled"), domain = "global" },
     }, ROW_OPTIONS)["name_shortening.enabled"]
     W.SetControlShown(legacy, false)
     parent._msuf2CursorY = beforeLegacy
-    local rows = {
-        { "segment", "name_shortening.style", nil,
-            { "Truncation style", VT("LEFT", "Keep end (last letters)", "RIGHT", "Keep start (first letters)"), 430 },
-            get = editor.GetSide, customSetReason = "Updates per-scope font overrides and their matching legacy alias fields.", set = editor.SetSide,
-                meta = Meta("name_shortening.style"), domain = "global" },
-        { "slider", "name_shortening.max_length", minChars or 4, { "Max name length", minChars or 4, 30, 1, 300 },
-            get = editor.GetMax, customSetReason = "Updates per-scope font overrides and their matching legacy alias fields.", set = editor.SetMax,
-            meta = Meta("name_shortening.max_length", "setting", { step = 1, roundStep = true }), domain = "global",
-            beforeBind = function(widget)
-                if formatChars then widget:SetValueFormatter(formatChars) end
-            end },
-        { "flowToggle", "name_shortening.no_ellipsis", nil, { "No Ellipsis (truncate without ..)" },
-            get = editor.GetNoEllipsis, customSetReason = "Updates per-scope font overrides and their matching legacy alias fields.",
-                set = editor.SetNoEllipsis, meta = Meta("name_shortening.no_ellipsis"), domain = "global" },
-    }
-    if CharacterNameParts and CurrentFontScope() == "shared" then
-        rows[#rows + 1] = { "segment", "name_shortening.character_name_parts", nil,
-            { "Character names (all frames)", CharacterNameParts.values, 430 },
-            get = CharacterNameParts.Get, customSetReason = "Updates per-scope font overrides and their matching legacy alias fields.",
-                set = function(value)
-                    CharacterNameParts.Set(value)
-                    editor.Refresh()
-                end,
-            meta = Meta("name_shortening.character_name_parts"), domain = "global" }
+    local maxLength = FontRow(Rows.maxLength, Meta, editor, names.MIN)
+    maxLength.beforeBind = function(widget)
+        if names.Format then widget:SetValueFormatter(names.Format) end
+    end
+    local rows = { FontRow(Rows.style, Meta, editor), maxLength, FontRow(Rows.noEllipsis, Meta, editor) }
+    if Rows.characterNameParts and CurrentFontScope() == "shared" then
+        local parts = FontRow(Rows.characterNameParts, Meta)
+        parts.set = function(value)
+            Rows.characterNameParts.set(value)
+            editor.Refresh()
+        end
+        rows[#rows + 1] = parts
     end
     local built = Schema.Build(ctx, parent, rows, ROW_OPTIONS)
     local controls = { editor = editor, shorten = legacy, side = built["name_shortening.style"],
@@ -539,11 +437,7 @@ local function FontNameControls(ctx, parent, label, minChars, noticeFallbackY, g
         W.SetControlDisabledReason(format, W.TurnOnReason("Use custom settings for this scope", CurrentFontScopeCanEdit))
     end
     M.TrackRefresh(ctx, function() SetControlEnabled(format, CurrentFontScopeCanEdit()) end)
-    if M.AddControlTooltip then
-        M.AddControlTooltip(format, "Name format",
-            "Choose a method, then use Max name length for limited names. Abbreviated words keep the last word. The preview follows every change.",
-            { hook = true })
-    end
+    if M.AddControlTooltip then M.AddControlTooltip(format, Rows.format.label, Rows.format.help, { hook = true }) end
     if CurrentFontScope() ~= "nameplates" then
         local scopeNoticeY = (parent._msuf2CursorY or noticeFallbackY or -194) - 8
         controls.scopeNotice = Schema.Build(ctx, parent, {
@@ -553,36 +447,30 @@ local function FontNameControls(ctx, parent, label, minChars, noticeFallbackY, g
         if controls.scopeNotice.SetHeight then controls.scopeNotice:SetHeight(44) end
     end
     if M.AddControlTooltip then
-        M.AddControlTooltip(controls.side, "Truncation style",
-            "Chooses which side of a long name is cut. Keep end drops the front, which helps when many names start the same way.", { hook = true })
-        M.AddControlTooltip(controls.chars, "Max name length",
-            "About how many letters of a name stay visible before it is cut. Names with wide letters may show a little less.", { hook = true })
-        M.AddControlTooltip(controls.noEllipsis, "No Ellipsis (truncate without ..)",
-            "Shortened names end at the cut without the .. marker. Only names that are actually too long are affected.", { hook = true, labelHit = true })
+        M.AddControlTooltip(controls.side, Rows.style.label, Rows.style.help, { hook = true })
+        M.AddControlTooltip(controls.chars, Rows.maxLength.label, Rows.maxLength.help, { hook = true })
+        M.AddControlTooltip(controls.noEllipsis, Rows.noEllipsis.label, Rows.noEllipsis.help, { hook = true, labelHit = true })
     end
     return controls
 end
 
 local function BuildFontTextColors(ctx, b)
-    local function BindFontColorModeDropdown(parent, label, values, kind, path)
-        return Schema.Build(ctx, parent, {
-            { "dropdown", path, nil, { label, values, 280 },
-            get = function() return FontTextColorModeGetFor(CurrentFontScope(), kind) end,
-            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
-                set = function(v)
-                    FontTextColorModeSetFor(CurrentFontScope(), kind, v)
-                    M.RequestRefresh(ctx, "health-text-color-mode")
-                end,
-            meta = Meta(path), domain = "global" },
-        }, ROW_OPTIONS)[path]
+    -- The page repaints after a colour mode write (the health gradient button follows the HP mode).
+    local function BindFontColorModeDropdown(parent, def)
+        local row = FontRow(def, Meta)
+        row.set = function(v)
+            def.set(v)
+            M.RequestRefresh(ctx, "health-text-color-mode")
+        end
+        return Schema.Build(ctx, parent, { row }, ROW_OPTIONS)[def.path]
     end
     local colors = Schema.Section(b:CollapsibleSection("fonts_name_power_colors", "Text Colors", 320, true), ctx.key)
-    local nameColor = BindFontColorModeDropdown(colors, "Player Name Color", NameColorValues, "name", "colors.player_name")
-    local npcColor = BindFontColorModeDropdown(colors, "NPC / Boss Name Color", NPCColorValues, "npc", "colors.npc_name")
+    local nameColor = BindFontColorModeDropdown(colors, Rows.colors[1])
+    local npcColor = BindFontColorModeDropdown(colors, Rows.colors[2])
     local healthColor, powerColor
     if CurrentFontScope() ~= "nameplates" then
-        healthColor = BindFontColorModeDropdown(colors, "HP Text Color", HealthColorValues, "hp", "colors.colorHealthTextByHealth")
-        powerColor = BindFontColorModeDropdown(colors, "Power Text Color", PowerColorValues, "power", "colors.colorPowerTextByType")
+        healthColor = BindFontColorModeDropdown(colors, Rows.colors[3])
+        powerColor = BindFontColorModeDropdown(colors, Rows.colors[4])
     end
     if W.AttachContextColorReferences then
         local defaultColor = W.AttachContextColorReferences(colors, { "font.default.current" }, {
@@ -625,93 +513,51 @@ end
 local function BuildFontStyle(ctx, b, RefreshFontPreview, RefreshShadowPreview, fontScopeReason)
     local RefreshScopedFontControls = M.RefreshProxy()
     local text = Schema.Section(b:CollapsibleSection("fonts_text_style", "Text Style", 430, true), ctx.key)
-    local function BindTextSegment(label, values, width, getValue, setValue, path, afterSet)
-        return Schema.Build(ctx, text, {
-            { "segment", path, nil, { label, values, width },
-            get = getValue,
-            customSetReason = "Changes preview or editor selection state through its existing owner.", set = function(v)
-                setValue(v)
-                RefreshFontPreview()
-                if afterSet then afterSet() end
-            end,
-            meta = Meta(path), domain = "global" },
-        }, ROW_OPTIONS)[path]
-    end
-    local outline = Schema.Build(ctx, text, {
-        { "segment", "text_style.outline", nil, { "Outline", VT("OUTLINE", "Outline", "THICKOUTLINE", "Thick Outline", "NONE", "None"), 420 },
-        get = function() return FontOutlineGetFor(CurrentFontScope()) end,
-        customSetReason = "Changes preview or editor selection state through its existing owner.", set = function(v)
-            FontOutlineSetFor(CurrentFontScope(), v)
+    -- A text style row: the model's write, then the sample, then the row's own follow-up.
+    local function BindTextSegment(def, afterSet)
+        local row = FontRow(def, Meta)
+        row.set = function(v)
+            def.set(v)
             RefreshFontPreview()
-        end,
-        meta = Meta("text_style.outline"), domain = "global" },
-    }, ROW_OPTIONS)["text_style.outline"]
-    local rendering = BindTextSegment("Rendering", VT("SMOOTH", "Smooth", "SHARP", "Sharp / Pixel", "SLUG", "Slug"), 420,
-        FontRenderingMode,
-        SetFontRenderingMode,
-        "text_style.rendering",
-        function() RefreshScopedFontControls() end)
-    if M.AddTooltip then
-        M.AddTooltip(rendering, "Font rendering",
-            "Slug uses WoW's crisp vector font renderer. Slug supports None or normal " ..
-                "Outline; Thick Outline and text shadow are unavailable while it is active.",
-            { hook = true, owner = "ANCHOR_RIGHT" })
+            if afterSet then afterSet() end
+        end
+        return Schema.Build(ctx, text, { row }, ROW_OPTIONS)[def.path]
     end
-    local shadow = BindTextSegment("Text shadow", VT("ON", "On", "OFF", "Off"), 260,
-        function() return FontScopeGet("textBackdrop", true) and "ON" or "OFF" end,
-        function(v) SetFontAndApply("textBackdrop", v == "ON", "MSUF2_FONT_SHADOW") end,
-        "text_style.shadow.enabled",
-        function() RefreshScopedFontControls() end)
+    local outline = BindTextSegment(Rows.outline)
+    local rendering = BindTextSegment(Rows.rendering, function() RefreshScopedFontControls() end)
+    if M.AddTooltip then
+        M.AddTooltip(rendering, Rows.rendering.helpTitle, Rows.rendering.help, { hook = true, owner = "ANCHOR_RIGHT" })
+    end
+    local shadow = BindTextSegment(Rows.shadow, function() RefreshScopedFontControls() end)
     local shadowOpacity = BuildShadowOpacity(ctx, text, RefreshShadowPreview)
-    local shadowDistance = BindTextSegment("Shadow distance", VT(1, "1 px", 2, "2 px"), 260,
-        function()
-            local _, distance = ShadowMetrics()
-            return distance
-        end,
-        function(v) SetShadowAndApply("fontShadowDistance", NormalizeShadowDistance(v), "MSUF2_FONT_SHADOW_DISTANCE") end,
-        "text_style.shadow.distance")
-    local opacity = BindTextSegment("Text opacity", VT(1, "100%", 0.85, "85%", 0.70, "70%"), 320,
-        function() return NormalizeTextAlpha(FontScopeGet("fontTextAlpha", 1)) end,
-        function(v) SetFontAndApply("fontTextAlpha", NormalizeTextAlpha(v), "MSUF2_FONT_TEXT_ALPHA") end,
-        "text_style.opacity")
+    local shadowDistance = BindTextSegment(Rows.shadowDistance)
+    local opacity = BindTextSegment(Rows.opacity)
     local baseline = BuildFontBaseline(ctx, text)
     local nameColor, npcColor, healthColor, powerColor = BuildFontTextColors(ctx, b)
     local scopedFontControls = { outline, rendering, shadow, shadowOpacity, shadowDistance, opacity, baseline, nameColor, npcColor }
     if healthColor then scopedFontControls[#scopedFontControls + 1] = healthColor end
     if powerColor then scopedFontControls[#scopedFontControls + 1] = powerColor end
     if M.AddControlTooltip then
-        local tip = { hook = true }
-        M.AddControlTooltip(outline, "Outline",
-            "Draws a dark edge around each letter for readability. Thick Outline helps on bright or busy bars; Slug rendering allows only None or Outline.",
-                tip)
-        M.AddControlTooltip(shadow, "Text shadow",
-            "Adds a black drop shadow below and to the right of the text so it stands out from the bar. Unavailable while Slug rendering is active.", tip)
-        M.AddControlTooltip(baseline, "Baseline",
-            "Shifts name, health and power text up (+) or down (-) by up to 4 px on top of their own offsets. Handy when a font sits too high or low.", tip)
-        M.AddControlTooltip(nameColor, "Player Name Color",
-            "Class Color tints player character names only; NPC names follow NPC / Boss Name Color. Custom Color gives every name one color.", tip)
-        M.AddControlTooltip(npcColor, "NPC / Boss Name Color",
-            "Colors names of non-player units. NPC / Reaction uses hostile, neutral and " ..
-                "friendly colors; Class Color uses the NPC's class and falls back to reaction.", tip)
-        if healthColor then M.AddControlTooltip(healthColor, "HP Text Color",
-            "Health Gradient colors the health text by current health, using the health bar's gradient colors. Class Color uses the unit's class color.", tip)
-        end
+        local tip, colorRows = { hook = true }, Rows.colors
+        M.AddControlTooltip(outline, Rows.outline.label, Rows.outline.help, tip)
+        M.AddControlTooltip(shadow, Rows.shadow.label, Rows.shadow.help, tip)
+        M.AddControlTooltip(baseline, Rows.baseline.label, Rows.baseline.help, tip)
+        M.AddControlTooltip(nameColor, colorRows[1].label, colorRows[1].help, tip)
+        M.AddControlTooltip(npcColor, colorRows[2].label, colorRows[2].help, tip)
+        if healthColor then M.AddControlTooltip(healthColor, colorRows[3].label, colorRows[3].help, tip) end
     end
     -- Hover reasons: a scope without its own settings locks this page; the
     -- shadow sliders also wait for Text shadow (Slug is explained on hover).
     if fontScopeReason and W.SetControlsDisabledReason then
         W.SetControlsDisabledReason(scopedFontControls, fontScopeReason)
-        local shadowReason = W.TurnOnReason("Text shadow", function() return FontScopeGet("textBackdrop", true) == true end)
         W.SetControlsDisabledReason({ shadowOpacity, shadowDistance }, function(control)
-            return fontScopeReason(control) or (FontRenderingMode() ~= "SLUG" and shadowReason(control)) or nil
+            return fontScopeReason(control) or ShadowWaitReason(control)
         end)
     end
     RefreshScopedFontControls = RefreshScopedFontControls(function()
-        local canEdit = CurrentFontScopeCanEdit()
-        SetControlsEnabled(scopedFontControls, canEdit)
-        local slug = FontRenderingMode() == "SLUG"
-        SetControlEnabled(shadow, canEdit and not slug)
-        local shadowEnabled = canEdit and not slug and FontScopeGet("textBackdrop", true) == true
+        SetControlsEnabled(scopedFontControls, CurrentFontScopeCanEdit())
+        SetControlEnabled(shadow, Rows.shadow.enabled())
+        local shadowEnabled = ShadowEditable()
         SetControlEnabled(shadowOpacity, shadowEnabled)
         SetControlEnabled(shadowDistance, shadowEnabled)
     end)

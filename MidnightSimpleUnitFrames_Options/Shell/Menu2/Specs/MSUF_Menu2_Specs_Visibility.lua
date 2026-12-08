@@ -2,9 +2,8 @@ local _, MSUF = ...
 local M = MSUF.MSUF2
 local Specs, Schema = M.EditorSpecs, M.ControlSchema
 
--- The Visibility part: load conditions (7.0 page: Model/MSUF_Menu2_Model_UnitSections_Layout.lua BuildLoadConditions) and
--- Range Fade (Model/MSUF_Menu2_Model_UnitRangeFade.lua). Rows are the Schema rows those pages bind, minus their card
--- position; tools/tests/menu_editor_spec_equiv.lua holds both builds to the same control.
+-- The Visibility part: load conditions and Range Fade. Rows are the Schema rows the 7.0 page bound, minus their card
+-- position; tools/tests/menu_editor_spec_equiv.lua holds each to its control.
 
 local function LoadCondition(ctx, unit, key, label, tip)
     local UP = M.UnitPage
@@ -66,12 +65,27 @@ Specs.AddRow("unit.range_fade.layer_mode", function(env)
     row.write.convert = function(value) return value == "health" and "health" or row[3] end
     return { kind = "segment", row = row, enabled = RangeOn, reason = RangeReason(env.unit) }
 end)
--- Boss only: how often its range is checked. The row, the value display and the hover text are the page's own
--- (UnitPage.BossUpdateRate); the row keeps the bound slider, which holds the performance warning back while a drag is on.
+-- Boss only: how often its range is checked. The value display and the once-per-session performance warning are
+-- Tools/MSUF_Menu2_Tools_UnitRangeFade.lua (UnitPage.BossUpdateRate); the row keeps the bound slider, which holds the
+-- performance warning back while a drag is on (the mouse-up hook shows it).
 Specs.AddRow("unit.range_fade.update_rate", function(env)
-    local rate = M.UnitPage.BossUpdateRate
-    local row = rate.Row(env.ctx, env.unit, env.width)
-    row.tip = rate.Tip
-    return { kind = "slider", row = row, enabled = RangeOn, reason = RangeReason(env.unit),
-        beforeBind = function(control) rate.Style(control, env.unit) end }
+    local UP, unit, updateRate = M.UnitPage, env.unit, nil
+    local rateRow = { "slider", "rangeFadeUpdateRate", Schema.Default(unit, "rangeFadeUpdateRate"), { "Updates per second", 0, 20, 1, env.width },
+        meta = UP.SettingMeta(env.ctx, "range_fade.update_rate", unit, "rangeFadeUpdateRate"), scope = unit, domain = "range",
+        tip = Specs.Tip("Boss range update rate", "Standard keeps the adaptive 0.75 / 2 second checks. Higher values continuously check "
+            .. "visible Boss Frames at the selected rate; 20 per second is a 50 ms interval.", Specs.TipOpts.right) }
+    rateRow.meta.step, rateRow.meta.roundStep = 1, true
+    rateRow.get = function() return UP.ReadNumber(unit, rateRow[2], rateRow[3]) end
+    rateRow.beforeBind = function(control) updateRate = control end
+    rateRow.customSetReason = "Executes the existing composite command, conversion or selection-dependent policy."
+    rateRow.write = {
+        unitDomain = "range", reason = "MSUF2_BOSS_RANGE_UPDATE_RATE",
+        numberDefault = 0, round = true, clamp = true, after = function(rate)
+            if updateRate and updateRate._msuf2SliderActive then
+                updateRate._msuf2BossRateWarningPending = rate > 0 and rate or nil
+            else UP.BossUpdateRate.Warn(rate) end
+        end
+    } --[[schema setter: H4.UnitRangeFade.2]]
+    return { kind = "slider", row = rateRow, enabled = RangeOn, reason = RangeReason(unit),
+        beforeBind = function(control) rateRow.beforeBind(control) UP.BossUpdateRate.Style(control, unit) end }
 end)

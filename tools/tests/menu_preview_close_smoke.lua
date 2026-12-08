@@ -6,7 +6,18 @@ local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = MW.Open(root, flavor, { page = "home", clientScriptBindings = true })
 local M, core = mw.M, mw.core
 local function Settle() mw:RunTimers(); M.Theme.StopAllMenuAnimations() end
-local boss, arena = M.UnitPage.SetBossPagePreviewActive, M.UnitPage.SetArenaPagePreviewActive
+-- The family switches are locals of the page preview sync (MSUF_Menu2_PagePreviews.lua).
+local function Upvalue(fn, name)
+    local index = 1
+    while true do
+        local key, value = debug.getupvalue(fn, index)
+        if key == name then return value end
+        assert(key ~= nil, "the page preview sync no longer reaches " .. name)
+        index = index + 1
+    end
+end
+local boss = Upvalue(M.SyncBossPagePreviewForKey, "SetBossPagePreviewActive")
+local arena = Upvalue(Upvalue(M.SyncBossPagePreviewForKey, "SyncArenaPagePreview"), "SetArenaPagePreviewActive")
 local calls = 0
 local function Count(event)
     if event == "call" then

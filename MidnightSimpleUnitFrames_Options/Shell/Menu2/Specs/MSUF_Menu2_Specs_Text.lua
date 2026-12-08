@@ -574,28 +574,167 @@ end)
 -- is a tool that selects the field of the part's indicator.
 Specs.AddRow("unit.status.selected.size", function() return { kind = "tool", open = Specs.OpenPreviewField } end)
 
--- Inline Text (7.0 page: Model/MSUF_Menu2_Model_UnitSections_Layout.lua, the Target page): the Target of Target name on the Target
--- frame's name line. The rows are the page's own (UnitPage.InlineTextRows, saved on the Target of Target record); Target of
--- Target lists them in its Text settings part. The colour and separator wait for the switch, the custom text also for the
--- Custom separator choice; the switch and the choice repaint those gates. They set what the Target frame shows, so they wait for the
--- Target frame, not for Target of Target's own (decl.frame): Target of Target off leaves them live, Target off greys them and a click leads
--- to the Target switch.
-local INLINE_ROWS = { show_target_of_target = { "show", "toggle" }, color = { "color", "dropdown" },
-    separator = { "separator", "dropdown" }, custom_separator = { "custom", "textinput" } }
+-- Inline Text (7.0: the Target page's Inline Text card): the Target of Target name on the Target frame's name line, saved on the
+-- Target of Target record; Target of Target lists the rows in its Text settings part. The colour and separator wait for the switch,
+-- the custom text also for the Custom separator choice; the switch and the choice repaint those gates. They set what the Target
+-- frame shows, so they wait for the Target frame, not for Target of Target's own (decl.frame): Target of Target off leaves them
+-- live, Target off greys them and a click leads to the Target switch.
+local Inline = { CUSTOM = "__CUSTOM__", CUSTOM_MAX = 5, COLORS = M.KeySet("AUTO", "TOT_NAME", "TARGET_NAME", "NPC", "DEFAULT"),
+    ApplyService = MSUF.Require("MSUF_Menu2_ApplyService", STATUS_FILE) }
+-- The separator choices (the shared delimiters, then Custom) and the tokens they save. Built on first use: the unit page model
+-- loads after the specs.
+function Inline.Separators()
+    if Inline.separators then return Inline.separators end
+    local separators, options, values = M.UnitPage.SEPARATORS, {}, {}
+    for i = 1, #separators do
+        local item = separators[i]
+        local value = item and item.value
+        options[#options + 1] = item
+        if value ~= nil then values[value == "" and " " or value] = true end
+    end
+    options[#options + 1] = { value = Inline.CUSTOM, text = "Custom" }
+    Inline.separators = { options = options, values = values }
+    return Inline.separators
+end
+function Inline.CustomText(value) return M.CleanToTInlineCustomSeparator(value, Inline.CUSTOM_MAX) end
+function Inline.SeparatorValue(conf)
+    local token = conf and conf.totInlineSeparator
+    if token == Inline.CUSTOM then return Inline.CUSTOM end
+    if type(token) == "string" and token ~= "" then return Inline.Separators().values[token] and (token == " " and "" or token)
+        or Inline.CUSTOM end
+    return "|"
+end
+-- The stored colour choice, also while NPC colours are off (the option is then disabled, so NPC cannot be newly picked): the
+-- runtime, the colour picker and the preview keep using it, and the row never rewrites it.
+function Inline.NormalizeColor(value)
+    value = tostring(value or "")
+    if Inline.COLORS[value] then return value end
+    return "AUTO"
+end
+function Inline.NPCColorAvailable()
+    local db = M.EnsureDB()
+    local gen = db and db.general
+    local wantNpc = gen and gen.npcNameRed
+    local conf = M.UnitPage.GetConf("targettarget")
+    if conf and conf.fontOverride and conf.npcNameRed ~= nil then wantNpc = conf.npcNameRed end
+    if wantNpc ~= true then return false end
+    if not gen then return false end
+    if gen.npcColorMode ~= "type" then return false end
+    if gen.npcTypeColorText == false then return false end
+    if gen.npcTypeToT == false then return false end
+    return true
+end
+function Inline.ColorOptions()
+    local npcAvailable = Inline.NPCColorAvailable()
+    return {
+        { value = "AUTO", text = "Auto" },
+        { value = "TOT_NAME", text = "ToT Name Color" },
+        { value = "TARGET_NAME", text = "Target Name Color" },
+        { value = "NPC", text = "NPC / Type Color", disabled = not npcAvailable },
+        { value = "DEFAULT", text = "Default (Font Color)" },
+    }
+end
+-- The writes of a unit's part: each requests the Target and the Target of Target text; a colour or separator change
+-- applies the Target of Target at once.
+function Inline.Applier()
+    local applyFlags = { text = true, preview = true, history = false }
+    return function(reason, forceToT)
+        M.RequestUnitDomains("target", reason, applyFlags)
+        if M.RequestUnitDomains("targettarget", reason, applyFlags) ~= false and forceToT then Inline.ApplyService.Flush() end
+    end
+end
+-- The four rows of a unit's part, one builder each; the other rows' hovers name the switch and the separator by label.
+Inline.SHOW_LABEL, Inline.SEPARATOR_LABEL = "Show Target of Target text inline", "Inline separator"
+function Inline.Show(ctx, unit)
+    local GetConf, ApplyToTInline = M.UnitPage.GetConf, Inline.Applier()
+    return { "flowToggle", "showToTInTargetName", false, { Inline.SHOW_LABEL },
+        get = function() return GetConf("targettarget").showToTInTargetName == true end,
+        write = { source = function() return GetConf("targettarget") end, boolean = true,
+            after = function() ApplyToTInline("MSUF2_TOT_INLINE") end }, --[[schema setter: UnitSections.12]]
+        meta = M.UnitPage.SettingMeta(ctx, "inline_text.show_target_of_target", "targettarget", "showToTInTargetName"), scope = unit,
+    }
+end
+function Inline.Color(ctx, unit, rightW)
+    local GetConf, ApplyToTInline = M.UnitPage.GetConf, Inline.Applier()
+    return { "dropdown", "totInlineColorMode", "AUTO", { "Inline color", Inline.ColorOptions, rightW },
+        get = function() return Inline.NormalizeColor(GetConf("targettarget").totInlineColorMode) end,
+        customSetReason = "Applies the inline-name color mode and refreshes its dependent target text.",
+        set = function(value)
+            GetConf("targettarget").totInlineColorMode = Inline.NormalizeColor(value)
+            ApplyToTInline("MSUF2_TOT_INLINE_COLOR", true)
+        end,
+        meta = M.UnitPage.SettingMeta(ctx, "inline_text.color", "targettarget", "totInlineColorMode"), scope = unit,
+    }
+end
+function Inline.Separator(ctx, unit)
+    local GetConf, ApplyToTInline, CUSTOM = M.UnitPage.GetConf, Inline.Applier(), Inline.CUSTOM
+    return { "dropdown", "totInlineSeparator", "|", { Inline.SEPARATOR_LABEL, Inline.Separators().options, 170 },
+        get = function() return Inline.SeparatorValue(GetConf("targettarget")) end,
+        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
+        companionWrites = { "targettarget.totInlineCustomSeparator" },
+        set = function(v)
+            local conf = GetConf("targettarget")
+            if v == CUSTOM then
+                conf.totInlineSeparator = CUSTOM
+                conf.totInlineCustomSeparator = Inline.CustomText(conf.totInlineCustomSeparator)
+            else
+                conf.totInlineSeparator = (v ~= nil and tostring(v) ~= "") and tostring(v) or " "
+            end
+            ApplyToTInline("MSUF2_TOT_INLINE_SEPARATOR", true)
+        end,
+        meta = M.UnitPage.SettingMeta(ctx, "inline_text.separator", "targettarget", "totInlineSeparator"), scope = unit,
+    }
+end
+function Inline.Custom(ctx, unit, rightW)
+    local GetConf, ApplyToTInline, CUSTOM, CustomText = M.UnitPage.GetConf, Inline.Applier(), Inline.CUSTOM, Inline.CustomText
+    local separators = Inline.Separators()
+    return { "textinput", "totInlineCustomSeparator", "", { "Custom separator", rightW },
+        beforeBind = function(widget)
+            if widget.SetMaxLetters then widget:SetMaxLetters(Inline.CUSTOM_MAX) end
+        end,
+        get = function()
+            local conf = GetConf("targettarget")
+            local token = conf and conf.totInlineSeparator
+            if token ~= CUSTOM and type(token) == "string" and token ~= ""
+                and not separators.values[token] then return CustomText(token) end
+            return CustomText(conf and conf.totInlineCustomSeparator)
+        end,
+        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
+        companionWrites = { "targettarget.totInlineSeparator" },
+        set = function(v)
+            local conf = GetConf("targettarget")
+            local token = conf and conf.totInlineSeparator
+            local isCustom = token == CUSTOM
+                or (type(token) == "string" and token ~= "" and not separators.values[token])
+            conf.totInlineCustomSeparator = CustomText(v)
+            if isCustom then
+                conf.totInlineSeparator = CUSTOM
+                ApplyToTInline("MSUF2_TOT_INLINE_CUSTOM_SEPARATOR", true)
+            end
+        end,
+        commitOnBlur = true,
+        meta = M.UnitPage.SettingMeta(ctx, "inline_text.custom_separator", "targettarget", "totInlineCustomSeparator"), scope = unit,
+    }
+end
+-- The gates: the switch, and whether the Custom separator is chosen.
+function Inline.State()
+    local conf = M.UnitPage.GetConf("targettarget")
+    return conf.showToTInTargetName == true, Inline.SeparatorValue(conf) == Inline.CUSTOM
+end
+local INLINE_ROWS = { show_target_of_target = { "Show", "toggle" }, color = { "Color", "dropdown" },
+    separator = { "Separator", "dropdown" }, custom_separator = { "Custom", "textinput" } }
 for control, info in pairs(INLINE_ROWS) do
     local name, kind = info[1], info[2]
     Specs.AddRow("unit.inline_text." .. control, function(env)
-        local UP = M.UnitPage
-        local rows = UP.InlineTextRows(env.ctx, env.unit, env.width)
-        local row = rows[name]
-        local decl = { kind = kind, row = row, beforeBind = row.beforeBind, dependents = name == "show" or name == "separator" or nil,
+        local row = Inline[name](env.ctx, env.unit, env.width)
+        local decl = { kind = kind, row = row, beforeBind = row.beforeBind, dependents = name == "Show" or name == "Separator" or nil,
             frame = env.unit, values = kind == "dropdown" and row[4][2] or nil }
-        if name ~= "show" then
-            local function InlineOn() return (UP.InlineTextState()) end
-            decl.reason = M.Widgets.TurnOnReason(rows.show[4][1], InlineOn)
-            decl.value = name == "custom" and { rows.separator[4][1], "Custom" } or nil
-            decl.enabled = name ~= "custom" and InlineOn or function()
-                local _, custom = UP.InlineTextState()
+        if name ~= "Show" then
+            local function InlineOn() return (Inline.State()) end
+            decl.reason = M.Widgets.TurnOnReason(Inline.SHOW_LABEL, InlineOn)
+            decl.value = name == "Custom" and { Inline.SEPARATOR_LABEL, "Custom" } or nil
+            decl.enabled = name ~= "Custom" and InlineOn or function()
+                local _, custom = Inline.State()
                 return InlineOn() and custom
             end
         end
@@ -888,37 +1027,37 @@ Specs.AddRow("unit.portrait.portraitblizzarddirection", function(env)
         end }
 end)
 
--- Text settings, colors and name shortening of the shared Fonts page (Public/MSUF_Menu2_Fonts.lua, Model/MSUF_Menu2_Model_Fonts.lua). The page
--- reads and writes them through its font scope; the editor row runs the read, the write and the gate inside the
--- unit's font scope (M.editorFontScope) with no Fonts page built. The family stays shared: its row only reads.
-local FONT_PREVIEW = "Changes preview or editor selection state through its existing owner."
-local FONT_COMPOSITE = "Executes the existing composite command, conversion or selection-dependent policy."
-local FONT_NAMES = "Updates per-scope font overrides and their matching legacy alias fields."
-
+-- Text settings, colors and name shortening of the shared Fonts page. Each row is the model's definition (Rows in
+-- Model/MSUF_Menu2_Model_Fonts.lua), which the page (Public/MSUF_Menu2_Fonts.lua) lays out too; the editor row runs the read,
+-- the write and the gate inside the unit's font scope (M.editorFontScope) with no Fonts page built. The family stays shared:
+-- its row only reads. `names` is the scope's name fields: P.UnitName, or P.GroupName for a group scope.
 local function FontRow(id, build)
     Specs.AddRow("menu2.opt.fonts.global." .. id, function(env)
-        local P, GP = M.GlobalFontsParts, M.GlobalPage
+        local P = M.GlobalFontsParts
         local invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", env.unit)
         local scopeReason = M.Widgets.TurnOnReason("Use custom settings for this scope", P.CurrentFontScopeCanEdit)
-        local decl = build(P, GP, M.ValueTextList, function(...) return invoke(P.Meta, ...) end, scopeReason, GP.IsGFScope(env.unit), env)
+        local names = M.GlobalPage.IsGFScope(env.unit) and P.GroupName or P.UnitName
+        local decl = build(P, function(...) return invoke(P.Meta, ...) end, scopeReason, names, env)
         decl.invoke = invoke
         return decl
     end)
 end
-local function FontCanEdit(P) return P.CurrentFontScopeCanEdit() end
+-- The editor's declaration of a definition: the row with its help as the tooltip, the hover reason and the gate.
+local function FontDecl(P, def, Meta, reason, editor, min, tipOpts)
+    local row = P.FontRow(def, Meta, editor, min)
+    row.tip = def.help and Specs.Tip(def.helpTitle or def.label, def.help, tipOpts) or nil
+    return { kind = def.kind == "flowToggle" and "toggle" or def.kind, reason = reason, enabled = def.enabled, row = row }
+end
 
 -- The switch that gives the scope its own fonts, the first row of its text parts (a group's: Name and Text settings).
 -- Its label is the part's, and so is the name of its undo step; the declaration keeps the page's. A write also makes the
 -- editor list its rows again.
-FontRow("scope.override.enabled", function(P, GP, _, Meta, _, _, env)
+FontRow("scope.override.enabled", function(P, Meta, _, _, env)
     local ctx, ui = env.ctx, env.ui
     local row = { "toggle", "menu2." .. tostring(ctx.key) .. ".scope.override", false, { env.setting.label },
-        get = function()
-            local key = GP.CurrentFontScope()
-            return key ~= "shared" and GP.ScopeHasOverride(key, "fontOverride")
-        end,
+        get = P.ScopeOverrideOn,
         set = function(value)
-            P.SetFontOverride(GP.CurrentFontScope(), value)
+            P.SetFontOverride(M.GlobalPage.CurrentFontScope(), value)
             if ui then ui.matchesDirty = true end
             M.RequestRefresh(ctx, "fonts-scope-override")
         end,
@@ -928,224 +1067,76 @@ FontRow("scope.override.enabled", function(P, GP, _, Meta, _, _, env)
     spec.labelKey = "Use custom settings for this scope"
     return { kind = "toggle", switch = true, dependents = true, row = row, spec = function() return spec end, tip = env.setting.tip }
 end)
--- The shadow rows also wait for Text shadow (Slug is explained on hover).
-local function ShadowReason(P, GP, scopeReason)
-    local shadowReason = M.Widgets.TurnOnReason("Text shadow", function() return GP.FontScopeGet("textBackdrop", true) == true end)
-    return M.Widgets.ReasonChain(scopeReason, function(control)
-        if P.FontRenderingMode() ~= "SLUG" then return shadowReason(control) end
+FontRow("font.family", function(P, Meta)
+    return FontDecl(P, P.Rows.family, Meta, function()
+        if P.Rows.family.enabled() then return nil end
+        return M.Tr("Set in All frames. Every frame uses the same font.")
     end)
-end
-local function ShadowGate(P, GP)
-    return P.CurrentFontScopeCanEdit() and P.FontRenderingMode() ~= "SLUG" and GP.FontScopeGet("textBackdrop", true) == true
-end
-
-FontRow("font.family", function(P, GP, _, Meta)
-    local values = function() return GP.FontValues(false) end
-    return { kind = "dropdown",
-        reason = function()
-            local scope = GP.CurrentFontScope()
-            if scope == "shared" or P.NameplateFontEditable() then return nil end
-            return M.Tr("Set in All frames. Every frame uses the same font.")
-        end,
-        enabled = function() return GP.CurrentFontScope() == "shared" or P.NameplateFontEditable() end,
-        row = { "dropdown", "font.family", nil, { "Font (SharedMedia)", values, 340 },
-            get = function() return GP.FontKeyGet() end, customSetReason = FONT_PREVIEW,
-            set = function(v)
-                GP.FontKeySet(v)
-                P.Core.MSUF_NormalizeStoredFontKeys()
-                GP.ApplyFonts("MSUF2_FONT_KEY")
-            end,
-            meta = Meta("font.family"), domain = "global",
-            tip = Specs.Tip("Font (SharedMedia)", "The typeface for all unit and group frame text; every scope shares it. "
-                .. "Fonts other addons register through SharedMedia also appear here.") } }
 end)
-
-FontRow("text.style.outline", function(P, GP, VT, Meta, scopeReason)
-    return { kind = "segment", reason = scopeReason, enabled = function() return FontCanEdit(P) end,
-        row = { "segment", "text_style.outline", nil, { "Outline", VT("OUTLINE", "Outline", "THICKOUTLINE", "Thick Outline", "NONE", "None"), 420 },
-            get = function() return GP.FontOutlineGetFor(GP.CurrentFontScope()) end, customSetReason = FONT_PREVIEW,
-            set = function(v) GP.FontOutlineSetFor(GP.CurrentFontScope(), v) end,
-            meta = Meta("text_style.outline"), domain = "global",
-            tip = Specs.Tip("Outline", "Draws a dark edge around each letter for readability. Thick Outline helps on bright or busy bars; "
-                .. "Slug rendering allows only None or Outline.") } }
-end)
-FontRow("text.style.rendering", function(P, _, VT, Meta, scopeReason)
-    return { kind = "segment", dependents = true, reason = scopeReason, enabled = function() return FontCanEdit(P) end,
-        row = { "segment", "text_style.rendering", nil, { "Rendering", VT("SMOOTH", "Smooth", "SHARP", "Sharp / Pixel", "SLUG", "Slug"), 420 },
-            get = P.FontRenderingMode, customSetReason = FONT_PREVIEW, set = P.SetFontRenderingMode,
-            meta = Meta("text_style.rendering"), domain = "global",
-            tip = Specs.Tip("Font rendering", "Slug uses WoW's crisp vector font renderer. Slug supports None or normal "
-                .. "Outline; Thick Outline and text shadow are unavailable while it is active.", Specs.TipOpts.right) } }
-end)
-FontRow("text.style.shadow.enabled", function(P, GP, VT, Meta, scopeReason)
-    return { kind = "segment", dependents = true, reason = scopeReason, enabled = function() return FontCanEdit(P) and P.FontRenderingMode() ~= "SLUG" end,
-        row = { "segment", "text_style.shadow.enabled", nil, { "Text shadow", VT("ON", "On", "OFF", "Off"), 260 },
-            get = function() return GP.FontScopeGet("textBackdrop", true) and "ON" or "OFF" end, customSetReason = FONT_PREVIEW,
-            set = function(v) P.SetFontAndApply("textBackdrop", v == "ON", "MSUF2_FONT_SHADOW") end,
-            meta = Meta("text_style.shadow.enabled"), domain = "global",
-            tip = Specs.Tip("Text shadow", "Adds a black drop shadow below and to the right of the text so it stands out from the bar. "
-                .. "Unavailable while Slug rendering is active.") } }
-end)
-FontRow("text.style.shadow.opacity", function(P, GP, _, Meta, scopeReason)
-    -- A drag moves the sample only; the runtime refresh is committed once on mouse up, never once per tick.
-    local queue = {}
-    local function Cancel()
-        if queue.timer and queue.timer.Cancel then queue.timer:Cancel() end
-        queue.timer = nil
-    end
-    local function Flush()
-        if not queue.pending then return end
-        queue.pending = nil
-        Cancel()
-        M.RequestGeneralDomains("MSUF2_FONT_SHADOW_OPACITY", { history = false, preview = true, applyAll = false, fonts = true,
-            fontScope = queue.scope or GP.CurrentFontScope() })
-        queue.scope = nil
-    end
-    local timers = M.MenuTimer or C_Timer
-    return { kind = "slider", reason = ShadowReason(P, GP, scopeReason), enabled = function() return ShadowGate(P, GP) end,
-        beforeBind = function(control)
-            queue.control = control
-            if M.UsePercentInput then M.UsePercentInput(control) end
-            control:HookScript("OnMouseUp", Flush)
-            control:HookScript("OnHide", Flush)
-        end,
-        row = { "slider", "text_style.shadow.opacity", 1, { "Shadow opacity", 0.20, 1, 0.05, 300 },
-            get = function() return (P.ShadowMetrics()) end, customSetReason = FONT_PREVIEW,
-            set = function(v)
-                P.SetShadowValueWithoutApply("fontShadowOpacity", P.NormalizeShadowOpacity(v))
-                queue.pending, queue.scope = true, GP.CurrentFontScope()
-                Cancel()
-                if queue.control and queue.control._msuf2SliderActive then return end
-                if timers and timers.NewTimer then queue.timer = timers.NewTimer(P.SHADOW_OPACITY_APPLY_DELAY, Flush) else Flush() end
-            end,
-            meta = Meta("text_style.shadow.opacity", "setting", { step = 0.05 }), domain = "global" } }
-end)
-FontRow("text.style.shadow.distance", function(P, GP, VT, Meta, scopeReason)
-    return { kind = "segment", reason = ShadowReason(P, GP, scopeReason), enabled = function() return ShadowGate(P, GP) end,
-        row = { "segment", "text_style.shadow.distance", nil, { "Shadow distance", VT(1, "1 px", 2, "2 px"), 260 },
-            get = function() local _, distance = P.ShadowMetrics() return distance end, customSetReason = FONT_PREVIEW,
-            set = function(v) P.SetShadowAndApply("fontShadowDistance", P.NormalizeShadowDistance(v), "MSUF2_FONT_SHADOW_DISTANCE") end,
-            meta = Meta("text_style.shadow.distance"), domain = "global" } }
-end)
-FontRow("text.style.opacity", function(P, GP, VT, Meta, scopeReason)
-    return { kind = "segment", reason = scopeReason, enabled = function() return FontCanEdit(P) end,
-        row = { "segment", "text_style.opacity", nil, { "Text opacity", VT(1, "100%", 0.85, "85%", 0.70, "70%"), 320 },
-            get = function() return P.NormalizeTextAlpha(GP.FontScopeGet("fontTextAlpha", 1)) end, customSetReason = FONT_PREVIEW,
-            set = function(v) P.SetFontAndApply("fontTextAlpha", P.NormalizeTextAlpha(v), "MSUF2_FONT_TEXT_ALPHA") end,
-            meta = Meta("text_style.opacity"), domain = "global" } }
-end)
-FontRow("text.style.baseline", function(P, GP, _, Meta, scopeReason)
-    return { kind = "slider", reason = scopeReason, enabled = function() return FontCanEdit(P) end,
-        beforeBind = function(control)
-            control:SetValueFormatter(function(v)
-                v = P.NormalizeBaselineOffset(v)
-                if v > 0 then return "+" .. tostring(v) .. " px" end
-                return tostring(v) .. " px"
-            end)
-        end,
-        row = { "slider", "text_style.baseline", 0, { "Baseline", -4, 4, 1, 300 },
-            get = function() return P.NormalizeBaselineOffset(GP.FontScopeGet("fontBaselineOffset", 0)) end, customSetReason = FONT_COMPOSITE,
-            set = function(v) P.SetFontAndApply("fontBaselineOffset", P.NormalizeBaselineOffset(v), "MSUF2_FONT_BASELINE") end,
-            meta = Meta("text_style.baseline", "setting", { step = 1, roundStep = true }), domain = "global",
-            tip = Specs.Tip("Baseline", "Shifts name, health and power text up (+) or down (-) by up to 4 px on top of their own offsets. "
-                .. "Handy when a font sits too high or low.") } }
-end)
-
--- id, page path, label, value list (an export of the page), kind of text, help.
-for _, def in ipairs({
-    { "colors.player.name", "colors.player_name", "Player Name Color", "NameColorValues", "name",
-        "Class Color tints player character names only; NPC names follow NPC / Boss Name Color. Custom Color gives every name one color." },
-    { "colors.npc.name", "colors.npc_name", "NPC / Boss Name Color", "NPCColorValues", "npc",
-        "Colors names of non-player units. NPC / Reaction uses hostile, neutral and "
-            .. "friendly colors; Class Color uses the NPC's class and falls back to reaction." },
-    { "colors.color.health.text.by.health", "colors.colorHealthTextByHealth", "HP Text Color", "HealthColorValues", "hp",
-        "Health Gradient colors the health text by current health, using the health bar's gradient colors. Class Color uses the unit's class color." },
-    { "colors.color.power.text.by.type", "colors.colorPowerTextByType", "Power Text Color", "PowerColorValues", "power" },
+-- id, definition, and whether a write changes other rows' gates (the editor lists them again).
+for _, info in ipairs({
+    { "text.style.outline", "outline" }, { "text.style.rendering", "rendering", true }, { "text.style.shadow.enabled", "shadow", true },
+    { "text.style.opacity", "opacity" },
 }) do
-    local id, path, label, list, kind, help = def[1], def[2], def[3], def[4], def[5], def[6]
-    FontRow(id, function(P, GP, _, Meta, scopeReason)
-        return { kind = "dropdown", reason = scopeReason, enabled = function() return FontCanEdit(P) end,
-            row = { "dropdown", path, nil, { label, P[list], 280 },
-                get = function() return GP.FontTextColorModeGetFor(GP.CurrentFontScope(), kind) end, customSetReason = FONT_COMPOSITE,
-                set = function(v) GP.FontTextColorModeSetFor(GP.CurrentFontScope(), kind, v) end,
-                meta = Meta(path), domain = "global", tip = help and Specs.Tip(label, help) or nil } }
+    FontRow(info[1], function(P, Meta, scopeReason)
+        local decl = FontDecl(P, P.Rows[info[2]], Meta, scopeReason, nil, nil, info[2] == "rendering" and Specs.TipOpts.right or nil)
+        decl.dependents = info[3]
+        return decl
     end)
+end
+-- The shadow rows also wait for Text shadow (Slug is explained on hover). The opacity write only stores the value; the
+-- runtime refresh is committed once on mouse up (P.ShadowOpacityApply), never once per tick.
+FontRow("text.style.shadow.opacity", function(P, Meta, scopeReason)
+    local def, apply = P.Rows.shadowOpacity, P.ShadowOpacityApply()
+    local decl = FontDecl(P, def, Meta, M.Widgets.ReasonChain(scopeReason, P.ShadowWaitReason))
+    decl.beforeBind = function(control)
+        apply.control = control
+        if M.UsePercentInput then M.UsePercentInput(control) end
+        control:HookScript("OnMouseUp", apply.Flush)
+        control:HookScript("OnHide", apply.Flush)
+    end
+    decl.row.set = function(v)
+        def.set(v)
+        apply.Queue()
+    end
+    return decl
+end)
+FontRow("text.style.shadow.distance", function(P, Meta, scopeReason)
+    return FontDecl(P, P.Rows.shadowDistance, Meta, M.Widgets.ReasonChain(scopeReason, P.ShadowWaitReason))
+end)
+FontRow("text.style.baseline", function(P, Meta, scopeReason)
+    local decl = FontDecl(P, P.Rows.baseline, Meta, scopeReason)
+    decl.beforeBind = function(control) control:SetValueFormatter(P.Rows.baseline.format) end
+    return decl
+end)
+for i, id in ipairs({ "colors.player.name", "colors.npc.name", "colors.color.health.text.by.health", "colors.color.power.text.by.type" }) do
+    FontRow(id, function(P, Meta, scopeReason) return FontDecl(P, P.Rows.colors[i], Meta, scopeReason) end)
 end
 
--- Name shortening: the four methods share one editor; a unit's scope edits its own unit name keys, a group scope its own
--- group name fields (P.GroupName, as the Fonts page shows them).
-local function NameShortened(P, GP, group)
-    if group then return P.GroupName.Enabled() end
-    return GP.FontScopeGet("shortenNames", false, "shortenNames") and true or false
-end
-local function NameEditor(P, GP, group)
-    local name = P.GroupName
-    if group then return P.NameFormatEditor(name.Enabled, name.Side, name.Chars, name.NoEllipsis) end
-    return P.NameFormatEditor(
-        function() return NameShortened(P, GP) end,
-        function() return GP.FontScopeGet("shortenNameClipSide", "LEFT") end,
-        function() return tonumber(GP.FontScopeGet("shortenNameMaxChars", 6)) or 6 end,
-        function() return not GP.FontScopeGet("shortenNameShowDots", true) end)
-end
-local function LimitReason(P, GP, scopeReason, group)
-    return M.Widgets.ReasonChain(scopeReason, function()
-        if not P.NameFormatHasLimit(NameShortened(P, GP, group)) then return P.NameFormatLimitReason() end
+-- Name shortening: the four methods share one editor over the scope's name fields, as the Fonts page shows them. The page
+-- hides its own Shorten switch; the part's switch row stands for the format choice, as the page's row does.
+local function NameEditor(P, names) return P.NameFormatEditor(names.Enabled, names.Side, names.Chars, names.NoEllipsis) end
+for _, id in ipairs({ "name.shortening.format", "name.shortening.enabled" }) do
+    FontRow(id, function(P, Meta, scopeReason, names)
+        local decl = FontDecl(P, P.Rows.format, Meta, scopeReason, NameEditor(P, names))
+        decl.dependents = true
+        return decl
     end)
 end
-local function LimitGate(P, GP, group)
-    return P.CurrentFontScopeCanEdit() and P.NameFormatHasLimit(NameShortened(P, GP, group))
+-- The rows below the format wait for a format with a length limit.
+local function NameDecl(P, key, Meta, scopeReason, names, min)
+    local decl = FontDecl(P, P.Rows[key], Meta, M.Widgets.ReasonChain(scopeReason, function() return P.NameLimitReason(names) end),
+        NameEditor(P, names), min, key == "noEllipsis" and TIP_TOGGLE or nil)
+    decl.enabled = function() return P.NameLimitEditable(names) end
+    return decl
 end
--- The page hides its own Shorten switch; the part's switch row stands for the format choice, as the page's row does.
-for _, id in ipairs({ "name.shortening.format", "name.shortening.enabled" }) do
-FontRow(id, function(P, GP, VT, Meta, scopeReason, group)
-    local editor = NameEditor(P, GP, group)
-    return { kind = "dropdown", dependents = true, reason = scopeReason, enabled = function() return FontCanEdit(P) end,
-        row = { "dropdown", "name_shortening.format", nil, { "Name format", VT(
-            "FULL", "Full name", "CUT", "Shorten to length",
-            "ABBREV", "Abbreviate words", "ABBREV_CUT", "Abbreviate and shorten"), 430 },
-            get = editor.GetMode, set = editor.SetMode,
-            customSetReason = "Updates the name format and its length, clipping and ellipsis settings together.",
-            meta = Meta("name_shortening.format"), domain = "global",
-            tip = Specs.Tip("Name format", "Choose a method, then use Max name length for limited names. Abbreviated words keep the last word. "
-                .. "The preview follows every change.") } }
-end)
-end
-FontRow("name.shortening.style", function(P, GP, VT, Meta, scopeReason, group)
-    local editor = NameEditor(P, GP, group)
-    return { kind = "segment", reason = LimitReason(P, GP, scopeReason, group), enabled = function() return LimitGate(P, GP, group) end,
-        row = { "segment", "name_shortening.style", nil,
-            { "Truncation style", VT("LEFT", "Keep end (last letters)", "RIGHT", "Keep start (first letters)"), 430 },
-            get = editor.GetSide, customSetReason = FONT_NAMES, set = editor.SetSide,
-            meta = Meta("name_shortening.style"), domain = "global",
-            tip = Specs.Tip("Truncation style", "Chooses which side of a long name is cut. Keep end drops the front, "
-                .. "which helps when many names start the same way.") } }
-end)
-FontRow("name.shortening.max.length", function(P, GP, _, Meta, scopeReason, group)
-    local editor = NameEditor(P, GP, group)
-    local min = group and P.GroupName.MIN or 4
-    return { kind = "slider", reason = LimitReason(P, GP, scopeReason, group), enabled = function() return LimitGate(P, GP, group) end,
-        beforeBind = group and function(control) control:SetValueFormatter(P.GroupName.Format) end or nil,
-        row = { "slider", "name_shortening.max_length", min, { "Max name length", min, 30, 1, 300 },
-            get = editor.GetMax, customSetReason = FONT_NAMES, set = editor.SetMax,
-            meta = Meta("name_shortening.max_length", "setting", { step = 1, roundStep = true }), domain = "global",
-            tip = Specs.Tip("Max name length", "About how many letters of a name stay visible before it is cut. "
-                .. "Names with wide letters may show a little less.") } }
+FontRow("name.shortening.style", function(P, Meta, scopeReason, names) return NameDecl(P, "style", Meta, scopeReason, names) end)
+FontRow("name.shortening.max.length", function(P, Meta, scopeReason, names)
+    local decl = NameDecl(P, "maxLength", Meta, scopeReason, names, names.MIN)
+    decl.beforeBind = names.Format and function(control) control:SetValueFormatter(names.Format) end or nil
+    return decl
 end)
 -- The surname choice (a client whose characters carry one; the page lists it on the shared scope only). The page repaints
 -- its own name preview after the write; the editor has no such page preview.
-FontRow("name.shortening.character.name.parts", function(P, _, _, Meta)
-    local parts = P.CharacterNameParts
-    return { kind = "segment", row = { "segment", "name_shortening.character_name_parts", nil,
-        { "Character names (all frames)", parts.values, 430 },
-        get = parts.Get, customSetReason = FONT_NAMES, set = parts.Set,
-        meta = Meta("name_shortening.character_name_parts"), domain = "global" } }
-end)
-FontRow("name.shortening.no.ellipsis", function(P, GP, _, Meta, scopeReason, group)
-    local editor = NameEditor(P, GP, group)
-    return { kind = "toggle", reason = LimitReason(P, GP, scopeReason, group), enabled = function() return LimitGate(P, GP, group) end,
-        row = { "flowToggle", "name_shortening.no_ellipsis", nil, { "No Ellipsis (truncate without ..)" },
-            get = editor.GetNoEllipsis, customSetReason = FONT_NAMES, set = editor.SetNoEllipsis,
-            meta = Meta("name_shortening.no_ellipsis"), domain = "global",
-            tip = Specs.Tip("No Ellipsis (truncate without ..)", "Shortened names end at the cut without the .. marker. "
-                .. "Only names that are actually too long are affected.", TIP_TOGGLE) } }
-end)
+FontRow("name.shortening.character.name.parts", function(P, Meta) return FontDecl(P, P.Rows.characterNameParts, Meta) end)
+FontRow("name.shortening.no.ellipsis", function(P, Meta, scopeReason, names) return NameDecl(P, "noEllipsis", Meta, scopeReason, names) end)

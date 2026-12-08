@@ -51,4 +51,4 @@ local function StyleBossUpdateRate(updateRate, unit)
     end
     PaintBossRateValue(UP.ReadNumber(unit, "rangeFadeUpdateRate", Schema.Default(unit, "rangeFadeUpdateRate")))
 end
-UP.BossUpdateRate.Style, UP.BossUpdateRate.Warn = StyleBossUpdateRate, MaybeShowBossUpdateRateWarning
+UP.BossUpdateRate = { Style = StyleBossUpdateRate, Warn = MaybeShowBossUpdateRateWarning }

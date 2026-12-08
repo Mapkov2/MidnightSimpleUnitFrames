@@ -271,8 +271,25 @@ PageWrites("colors.player.name", "CLASS", "Player Name Color of the Target")
 EditorWrites("colors.player.name", "CLASS", "Player Name Color of the Target")
 PageWrites("colors.color.health.text.by.health", "HEALTH", "HP Text Color of the Target")
 EditorWrites("colors.color.health.text.by.health", "HEALTH", "HP Text Color of the Target")
+local npcColor = Other("colors.npc.name", "NPC", "CLASS")
+PageWrites("colors.npc.name", npcColor, "NPC / Boss Name Color of the Target")
+EditorWrites("colors.npc.name", npcColor, "NPC / Boss Name Color of the Target")
+PageWrites("text.style.shadow.enabled", "OFF", "Text shadow of the Target")
+EditorWrites("text.style.shadow.enabled", "OFF", "Text shadow of the Target", false, true)
 
--- 7. A group scope (Party) keeps its own name fields: the page writes what the group editor reads, and back.
+-- 7. A unit scope (Target) shortens names under its own unit name keys: the page writes what the unit editor reads, and back.
+local _, targetFormat = EditorRow("name.shortening.format")
+targetFormat.write("CUT")
+Settle()
+OpenPage("target")
+SameGate("name.shortening.style", true, "Truncation style of the Target under the Shorten to length format")
+local side = Other("name.shortening.style", "RIGHT", "LEFT")
+PageWrites("name.shortening.style", side, "Truncation style of the Target")
+EditorWrites("name.shortening.style", side, "Truncation style of the Target", false, true)
+EditorWrites("name.shortening.max.length", Other("name.shortening.max.length", 9, 14), "Max name length of the Target", false, true)
+EditorWrites("name.shortening.no.ellipsis", Other("name.shortening.no.ellipsis", true, false), "No Ellipsis of the Target")
+
+-- 8. A group scope (Party) keeps its own name fields: the page writes what the group editor reads, and back.
 assert(M.Open("party") ~= false, client .. ": the Party editor did not open")
 Settle()
 ui = assert(M.cache.gf_editor and M.cache.gf_editor.editorUI, client .. ": the group editor was not built")
@@ -300,6 +317,7 @@ PageWrites("name.shortening.style", Other("name.shortening.style", "RIGHT", "LEF
 EditorWrites("name.shortening.style", Other("name.shortening.style", "RIGHT", "LEFT"), "Truncation style of Party", false, true)
 
 print("menu_fonts_editor_link_smoke " .. client .. ": the Fonts page and the editor read each other's Baseline, Text opacity,"
-    .. " Outline, Rendering, Shadow distance and opacity, text colour modes, a group scope's name shortening and name format under"
-    .. " one saved key and one undo step; Reset on either side clears what the other turned on; the custom-settings switch,"
+    .. " Outline, Rendering, Text shadow, Shadow distance and opacity, text colour modes, a unit's and a group scope's name"
+    .. " shortening and name format under one saved key and one undo step; Reset on either side clears what the other turned on;"
+    .. " the custom-settings switch,"
     .. " Slug and name-format gates answer the same on both sides")
