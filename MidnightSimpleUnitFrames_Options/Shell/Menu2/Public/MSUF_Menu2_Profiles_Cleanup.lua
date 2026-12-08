@@ -6,7 +6,7 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local FILE = "Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua"
-M.RequireGlobals("Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua", {
+M.RequireGlobals(FILE, {
     "MSUF_GetAllProfiles",
     "MSUF_GetDefaultProfileForNewCharacters",
     "MSUF_DeleteProfiles",

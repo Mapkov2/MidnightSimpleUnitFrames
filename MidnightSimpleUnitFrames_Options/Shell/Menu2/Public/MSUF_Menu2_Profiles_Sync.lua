@@ -163,11 +163,11 @@ local function DrawSync(state)
         20,y,state.contentW-40,T.colors.muted } })
     Exclusions(state,section,group,groups,y-62,width)
 end
-function M.ProfileSyncPageBuild(state)
+local function ProfileSyncPageBuild(state)
     if not Sync then return end
     VariantPage.Editor(state,DrawSync)
 end
-M.ProfileSyncPage={Build=M.ProfileSyncPageBuild}
+M.ProfileSyncPage={Build=ProfileSyncPageBuild}
 
 M.ProfileSearch.RegisterSelector("sync",function(name)
     selected=name

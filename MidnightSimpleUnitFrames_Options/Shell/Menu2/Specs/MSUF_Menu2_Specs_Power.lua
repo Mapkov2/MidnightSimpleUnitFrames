@@ -4,7 +4,7 @@ local Specs, Schema = M.EditorSpecs, M.ControlSchema
 local PowerBar = Specs.PowerBar
 local Tip, SeedDetached, FILL, DETACH = PowerBar.Tip, PowerBar.SeedDetached, PowerBar.FILL, PowerBar.DETACH
 
--- Spec family: the Class Resources page rows (Model/MSUF_Menu2_Model_ClassPower.lua, MSUF_Menu2_AdvancedClassPower_Layout.lua):
+-- Spec family: the Class Resources page rows (Model/MSUF_Menu2_Model_ClassPower.lua):
 -- class resource, detached power, extra health bar, alt mana bar, player power text outline, and the resource extras and marks
 -- (Model/MSUF_Menu2_Model_ResourceExtras.lua). The unit Power bar rows are in Specs_PowerBar.lua. Each row is the Schema row
 -- its page binds, minus the card position; tools/tests/menu_editor_spec_equiv.lua holds every row to the page's control, its

@@ -7,7 +7,7 @@ local max, min, floor = math.max, math.min, math.floor
 -- and healer mana frames, the name strip and the Forever buff coverage and blessing sections. Each section is a master switch and the rows
 -- that wait for it. The plain rows use the table form of MSUF_Menu2_Specs_GroupLayout.lua. The lists, the label and the rows with their own
 -- read and write (the strip's opacity and color) are below; every row reads the group its editor scope names (env.unit).
--- The HP and power text rows of the page's Text section (Pages/MSUF_Menu2_GroupBars.lua) are here too, below the buff rows.
+-- The HP and power text rows of the page's Text section (7.0: Pages/MSUF_Menu2_GroupBars.lua) are here too, below the buff rows.
 local ID = "menu2.gf_layout.group."
 local FIELD = ID .. "field."
 

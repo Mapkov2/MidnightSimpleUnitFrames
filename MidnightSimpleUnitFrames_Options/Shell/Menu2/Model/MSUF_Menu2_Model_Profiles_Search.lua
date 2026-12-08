@@ -194,9 +194,5 @@ function H.Available(_, _, row)
     if not token then return true end
     return targets[token] ~= nil and Current(targets[token])
 end
--- The canonical Retail host can load these pages with an older search API.
--- Selected-entry rows need both contracts; legacy hosts keep normal page controls.
-if type(M.RegisterSearchAvailability) == "function" then
-    M.RegisterSearchProvider("profile-editors", H.Collect, H.ContextChanged)
-    M.RegisterSearchAvailability("profile-editors", H.Available)
-end
+M.RegisterSearchProvider("profile-editors", H.Collect, H.ContextChanged)
+M.RegisterSearchAvailability("profile-editors", H.Available)

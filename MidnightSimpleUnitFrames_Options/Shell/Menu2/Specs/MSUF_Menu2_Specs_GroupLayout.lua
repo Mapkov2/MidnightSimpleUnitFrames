@@ -259,7 +259,7 @@ Specs.AddRow(ID .. "basics.frame_provider", function(env)
             end,
             meta = gp.ControlMeta(ctx, "basics.frame_provider") } }
 end)
--- Use MSUF: the button of the page's notice while the group shows Blizzard frames (Pages/MSUF_Menu2_GroupLayout.lua); it hands
+-- Use MSUF: the button of the page's notice while the group shows Blizzard frames (7.0: Pages/MSUF_Menu2_GroupLayout.lua); it hands
 -- the group to MSUF, as the provider row above does with MSUF picked.
 Specs.AddRow(ID .. "scope.use_msuf_now", function(env)
     local label = "Use MSUF"

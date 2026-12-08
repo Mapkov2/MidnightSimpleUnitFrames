@@ -61,7 +61,7 @@ local STATIC_ROW_CLIENT_CAPABILITY = {
     ["id\031uf_boss\031menu2%2Euf_boss%2Eunit%2Estatus%2Ethreat%2Ebackground"] = "SupportsThreatText",
     ["id\031gf_indicators\031menu2%2Egf_indicators%2Egroup%2Efield%2Ethreattextbackground"] = "SupportsThreatText",
     -- Group Frames > Layout > Buff coverage, built on WoW Forever only
-    -- (MSUF_Menu2_GroupLayoutAdditional.lua); Midnight shares the index file.
+    -- (Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua); Midnight shares the index file.
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Ebuffcoverageenabled"] = "IsForever",
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Ebuffcoveragewild"] = "IsForever",
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Ebuffcoveragethorns"] = "IsForever",
@@ -115,7 +115,7 @@ local STATIC_ROW_CLIENT_CAPABILITY = {
 }
 -- Rows of controls a client builds only where it has the unit or group scope
 -- (M.SupportsFrameScope): Group Frames > Layout > Friendly bosses needs boss
--- units (MSUF_Menu2_GroupLayoutAdditional.lua), the Mythic raid group cap the
+-- units (Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua), the Mythic raid group cap the
 -- Mythic Raid scope (Specs/MSUF_Menu2_Specs_GroupLayout.lua).
 local STATIC_ROW_FRAME_SCOPE = {
     ["id\031icon_skins\031menu2%2Eicon_skins%2Eicon_skins%2Ecastbar_shape%2Efocus"] = "focus",

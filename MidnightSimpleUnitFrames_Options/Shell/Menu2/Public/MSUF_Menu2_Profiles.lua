@@ -1,4 +1,4 @@
-local addonName, MSUF = ...
+local _, MSUF = ...
 MSUF = MSUF or {}
 local FILE = "Shell/Menu2/Public/MSUF_Menu2_Profiles.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
@@ -6,7 +6,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 -- Core functions this page calls by their global names: required here at
 -- load; click handlers resolve the rest through MSUF.Require when they run.
-M.RequireGlobals("Shell/Menu2/Public/MSUF_Menu2_Profiles.lua", {
+M.RequireGlobals(FILE, {
     "MSUF_GetAllProfiles",
     "MSUF_ShowReloadRecommendedPopup",
     "MSUF_ExportSelectionToString",
@@ -1696,10 +1696,10 @@ function ProfilesPage.Build(ctx)
     ProfilesPage.ProfileCleanup(state)
     ProfilesPage.Specializations(state)
     M.ProfileWorkbenchUI.Profiles(ctx, state.b, state.contentW, "versions")
-    if M.ProfileVariantPage then M.ProfileVariantPage.Build(state,GetSpecMeta()) end
+    M.ProfileVariantPage.Build(state,GetSpecMeta())
     M.ProfileWorkbenchUI.Profiles(ctx, state.b, state.contentW, "display")
-    if M.ProfileSyncPage then M.ProfileSyncPage.Build(state) end
-    if M.ProfileVariantPage then M.ProfileVariantPage.Transport(state) end
+    M.ProfileSyncPage.Build(state)
+    M.ProfileVariantPage.Transport(state)
     M.ProfileWorkbenchUI.Profiles(ctx, state.b, state.contentW, "inspector")
     ctx:SetContentHeight(math.abs(state.b.y) + 42)
 end

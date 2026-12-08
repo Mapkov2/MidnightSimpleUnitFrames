@@ -26,7 +26,7 @@ local function Options(refs, context, opts)
     end
     return opts
 end
--- The All frames castbar palettes (Pages/MSUF_Menu2_GlobalCastbars.lua) build their options the same way.
+-- The All frames castbar palettes (Tools/MSUF_Menu2_Tools_CastbarActions.lua) build their options the same way.
 Specs.ContextOptions = Options
 
 local function EffectiveHealthMode(unit)
