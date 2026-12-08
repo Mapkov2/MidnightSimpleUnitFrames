@@ -589,6 +589,22 @@ do
     ui:RefreshSelection()
     assert(ui:SelectPart("Whole group", false))
 end
+-- No title of any group part is cut, in any group scope. A dropdown, segment or text input title had no width of its own and kept the
+-- width of the text it had before the menu font applied, which cut "Spec" to "Spe" in the client (menu_editor_unit_rows.lua holds the
+-- contract). The rows are built by the editor's row factory, so one check covers every part of every scope.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local checked = 0
+    for _, scope in ipairs(scopes) do
+        Scope(scope)
+        for _, part in ipairs(ui.parts) do
+            assert(ui:SelectPart(part.key, true, nil, "all") ~= false, scope .. " lost " .. part.key)
+            checked = checked + Rows.AssertTitlesFit(w, ui, scope .. " on " .. part.key)
+        end
+        assert(ui:SelectPart("Whole group", false))
+    end
+    assert(checked > 0, "the group editor built no titled row")
+end
 -- A preview spell handle picks its spell without a control write (no repaint of the rows): the gates, and the write guard that
 -- follows them, must follow the new spell. Spell A shows a bar with a timer, spell B an icon: the Timer X row is B's to refuse.
 do

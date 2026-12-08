@@ -16,8 +16,54 @@ local Schema = M.ControlSchema
 -- page's control.
 local SELECTION_SET = "Resolves a selected field, applies a scale conversion or updates editor selection."
 local RECORD_SET = "Edits a composite record with conversion, subtype defaults or dependent channels."
+local DISPEL_PREVIEW_SET = "Changes preview or editor selection state through its existing owner."
+local ONLY_MINE_SET = "Resolves the currently selected record or text slot at input time."
+local WEAKENED_SOUL_DUPLICATES_REASON = "The debuff filter workaround for Weakened Soul cannot hide duplicate icons."
+-- The first edit of Only show my casts materializes this spell's stock placement and frame effect.
+local ONLY_MINE_COMPANIONS = {
+    "gf_{scope}.spellIndicators.specs.{spec}.{spell}._msufCustomOnlyOwnExplicit",
+    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.enabled",
+    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.type",
+    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.anchor",
+    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.x",
+    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.y",
+    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.size",
+    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.type",
+    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.color",
+    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.priority",
+}
 
 local GP, Bars, Icons, CustomOwner, P
+
+-- The value lists only these rows offer (they load before the group models, so the lists are built here, not read from them).
+local VT = M.ValueTextList
+local GROUP_NUMBER_STYLES = VT("PAREN", "(2)", "BRACKET", "[2]", "NONE", "2")
+local DISPEL_TRIGGERS = VT("BORDER", "Use Dispel border detects", "BY_ME", "Dispellable by me",
+    "BY_RAID", "Dispellable by group", "DISPEL_TYPE", "Any dispel type")
+local DISPEL_SYMBOL_MODES = VT("TOP", "Highest priority only", "ALL", "One per dispel type")
+local DISPEL_SYMBOL_GROWTH = VT("RIGHT", "Right", "LEFT", "Left", "UP", "Up", "DOWN", "Down")
+local DISPEL_SYMBOL_ANCHORS = VT("TOPLEFT", "Top Left", "TOP", "Top", "TOPRIGHT", "Top Right",
+    "LEFT", "Left", "CENTER", "Center", "RIGHT", "Right",
+    "BOTTOMLEFT", "Bottom Left", "BOTTOM", "Bottom", "BOTTOMRIGHT", "Bottom Right")
+-- A corner Custom Spell slot's "When: Show when missing" needs the Classic scan backend (Game/Classic/Auras), the same fact the
+-- custom container reminders key on. A Retail or WoW Forever AuraContainer slot never tells MSUF that its aura is absent, so there
+-- the choice is offered disabled with its reason. A stored "missing" stays as it is; the runtime shows such a slot while the aura is up.
+local CORNER_MISSING_AVAILABLE = MSUF.Client.IsClassic == true
+local cornerModeSource, cornerModeValues
+local function CornerModeValues()
+    local values = GP.CIModeValues()
+    if CORNER_MISSING_AVAILABLE then return values end
+    if cornerModeSource ~= values then
+        cornerModeSource, cornerModeValues = values, {}
+        for i = 1, #values do
+            local copy = {}
+            for key, value in pairs(values[i]) do copy[key] = value end
+            if copy.value == "missing" then copy.disabled = true end
+            cornerModeValues[i] = copy
+        end
+    end
+    return cornerModeValues
+end
 
 local function PathOf(def) return def.path or "field." .. def[2] end
 local function Control(page, path) return ("menu2.%s.group.%s"):format(page, path:lower()) end
@@ -68,9 +114,9 @@ local function Command(command)
         return Own(ctx, def, Meta(ctx, PathOf(def)), { customSetReason = bound.customSetReason, get = bound.get, write = bound.write })
     end
 end
-local function DispelPreview(ctx, def)
-    return Own(ctx, def, Meta(ctx, PathOf(def)), { customSetReason = Bars.DISPEL_PREVIEW_SET, get = Bars.DispelPreviewRunning,
-        set = Bars.SetDispelPreview })
+local function DispelPreview(ctx, def, group)
+    return Own(ctx, def, Meta(ctx, PathOf(def)), { customSetReason = DISPEL_PREVIEW_SET, get = Bars.DispelPreviewRunning,
+        set = function(value) Bars.SetDispelPreview(value, group) end })
 end
 
 -- The corner slot the Custom Spell rows edit, and the selected slot's category field.
@@ -78,26 +124,27 @@ local function CornerField()
     local slot = GP.CurrentCISlot()
     return "ciSlot" .. slot, GP.CI_SLOT_DEFAULTS[slot] or "none"
 end
+-- The owner makers below take the row's group (def.own(ctx, def, group)): a row is built for one group, so its reads and writes name it.
 -- A slot's own assignment: choosing a category selects that slot for the editor rows.
-local function CornerSlot(ctx, def)
+local function CornerSlot(ctx, def, group)
     local key, default, slot = def[2], def[3], def.slot
     return Own(ctx, def, Meta(ctx, PathOf(def), def.classification), { setting = Schema.GroupKeys(key), customSetReason = SELECTION_SET,
-        get = function() return GP.Val(GP.CurrentScope(), key, default) end,
+        get = function() return GP.Val(group, key, default) end,
         set = function(value)
             M.SetMenuStateValue("gfCornerSlotSelection", slot)
-            GP.Set(GP.CurrentScope(), key, value or "none", "visual")
+            GP.Set(group, key, value or "none", "visual")
         end })
 end
-local function CornerCategory(ctx, def)
+local function CornerCategory(ctx, def, group)
     return Own(ctx, def, Meta(ctx, PathOf(def), def.classification), { setting = Schema.Record({ "gf_{scope}.ciSlot{selected}" }),
         customSetReason = SELECTION_SET,
-        get = function() return GP.Val(GP.CurrentScope(), CornerField()) end,
-        set = function(value) GP.Set(GP.CurrentScope(), (CornerField()), value or "none", "visual") end })
+        get = function() return GP.Val(group, CornerField()) end,
+        set = function(value) GP.Set(group, (CornerField()), value or "none", "visual") end })
 end
 -- Schema.GroupRecordOptions: the selected slot's Custom Spell record (created on the first write).
-local function CornerRecord(ctx, def)
+local function CornerRecord(ctx, def, group)
     local key, default, channels = def[2], def[3], def.channels
-    local function Record(create) return GP.CICustomConfig(GP.CurrentScope(), GP.CurrentCISlot(), create) end
+    local function Record(create) return GP.CICustomConfig(group, GP.CurrentCISlot(), create) end
     return Own(ctx, def, Meta(ctx, PathOf(def)), { setting = CustomOwner.setting(def), customSetReason = RECORD_SET,
         companionWrites = CustomOwner.companionWrites, commitOnBlur = def.commitOnBlur,
         get = function()
@@ -113,27 +160,29 @@ local function CornerRecord(ctx, def)
             local record = Record(true)
             if record and channels then record[channels[1]], record[channels[2]], record[channels[3]] = value, green, blue
             elseif record then record[key] = value or default end
-            GP.QueueGF(GP.CurrentScope(), "visual")
+            GP.QueueGF(group, "visual")
         end })
 end
--- What the picker's cancel puts back: the slot's whole record, as the page's swatch captures it.
-local CORNER_COLOR_STATE = {
-    captureState = function()
-        local scope, key = GP.CurrentScope(), "ciCustom" .. GP.CurrentCISlot()
-        local conf = GP.Conf(scope)
-        local record = rawget(conf, key)
-        local state = { scope = scope, conf = conf, key = key, record = record }
-        if type(record) == "table" then state.r, state.g, state.b = rawget(record, "r"), rawget(record, "g"), rawget(record, "b") end
-        return state
-    end,
-    restoreState = function(state)
-        if GP.Conf(state.scope) ~= state.conf then return end
-        local record = state.record
-        if type(record) == "table" then record.r, record.g, record.b = state.r, state.g, state.b end
-        state.conf[state.key] = record
-        GP.QueueGF(state.scope, "visual")
-    end,
-}
+-- What the picker's cancel puts back: the slot's whole record, as the page's swatch captures it. The row's group names it.
+local function CornerColorState(group)
+    return {
+        captureState = function()
+            local key = "ciCustom" .. GP.CurrentCISlot()
+            local conf = GP.Conf(group)
+            local record = rawget(conf, key)
+            local state = { scope = group, conf = conf, key = key, record = record }
+            if type(record) == "table" then state.r, state.g, state.b = rawget(record, "r"), rawget(record, "g"), rawget(record, "b") end
+            return state
+        end,
+        restoreState = function(state)
+            if GP.Conf(state.scope) ~= state.conf then return end
+            local record = state.record
+            if type(record) == "table" then record.r, record.g, record.b = state.r, state.g, state.b end
+            state.conf[state.key] = record
+            GP.QueueGF(state.scope, "visual")
+        end,
+    }
+end
 
 -- A size row the preview edits: the row is a tool that selects its field there (a fresh table, Specs.Resolve fills it in).
 local function PreviewTool() return { kind = "tool", open = Specs.OpenPreviewField } end
@@ -235,12 +284,13 @@ end
 -- every other row is a plain Schema row that Schema.GroupSpec finds the group for. def.tool is a row whose field the preview edits.
 local function Decl(env, def)
     if def.tool then return PreviewTool() end
-    local decl = { kind = def[1], switch = def.switch, alwaysOn = def.alwaysOn, enabled = def.enabled, state = def.state,
+    local decl = { kind = def[1], switch = def.switch, alwaysOn = def.alwaysOn, enabled = def.enabled,
+        state = def.state and function() return def.state(Group(env.unit)) end,
         colorLabel = def.colorLabel, reason = def.reason, contextKey = def.contextKey, group = true }
     local before = def.beforeBind
     if before then decl.beforeBind = function(control) before(control, env, decl) end end
     if def.own then
-        decl.group, decl.row = nil, def.own(env.ctx, def)
+        decl.group, decl.row = nil, def.own(env.ctx, def, Group(env.unit))
         -- A spell row with its own accessors (Preview all spells, the selected spell's Layer) takes the repaint's spell state too.
         if WHEN[def.enabled] then decl.invoke = SpellInvoke(env) end
         return decl
@@ -264,7 +314,6 @@ local function AddRows(page, defs)
 end
 
 local function IndicatorRows()
-    local Parts = M.GroupIndicatorsParts
     local roleOn, levelOn, threatOn = StatusGate("roleIcon"), StatusGate("levelText"), StatusGate("threatText")
     local number = { "showGroupNumber", false }
     local rows = {
@@ -272,7 +321,7 @@ local function IndicatorRows()
         { "slider", "targetIndicatorSize", 2, { "Border Thickness", 1, 8, 1 }, scope = true, on = { "targetIndicator", true } },
         { "slider", "targetIndicatorLayer", 0, { "Layer", 0, 30, 1 }, scope = true, on = { "targetIndicator", true } },
         { "toggle", "showGroupNumber", false, { "Group Number" }, switch = true, alwaysOn = true },
-        { "dropdown", "groupNumberStyle", "PAREN", { "Style", Parts.GROUP_NUMBER_STYLES }, on = number },
+        { "dropdown", "groupNumberStyle", "PAREN", { "Style", GROUP_NUMBER_STYLES }, on = number },
         { "slider", "groupNumberSize", 10, { "Size", 6, 24, 1 }, tool = true },
         { "dropdown", "groupNumberAnchor", "BOTTOMRIGHT", { "Anchor", GP.STATUS_ICON_ANCHORS }, domain = "geometry", on = number },
         { "slider", "groupNumberLayer", 7, { "Layer", 0, 30, 1 }, on = number },
@@ -299,7 +348,7 @@ local function IndicatorRows()
 end
 
 local function CornerRows()
-    local Parts, on = M.GroupIndicatorsParts, { "ciEnabled", false }
+    local on = { "ciEnabled", false }
     local function CustomOn(scope)
         local group = Group(scope)
         if not GP.Bool(group, "ciEnabled", false) then return false end
@@ -311,22 +360,22 @@ local function CornerRows()
         { "slider", "ciSize", 8, { "Icon Size", 4, 24, 1 }, on = on },
         { "slider", "ciAlpha", 1, { "Alpha", 10, 100, 5 }, path = "corner.alpha", scope = true, scale = 100, fallback = 100, on = on },
         { "slider", "ciLayer", 7, { "Layer (0-30)", 0, 30, 1 }, on = on },
-        { "dropdown", "category", "none", { "Selected Slot Indicator", Parts.CICategoryValues }, path = "corner.editor.category",
+        { "dropdown", "category", "none", { "Selected Slot Indicator", GP.CICategoryValues }, path = "corner.editor.category",
             own = CornerCategory, on = on },
         { "textinput", "spells", "", { "Spell IDs (comma-separated)" }, path = "corner.editor.spell_ids", own = CornerRecord,
             commitOnBlur = true, enabled = CustomOn },
-        { "dropdown", "mode", "present", { "When", Parts.CornerModeValues }, path = "corner.editor.mode", own = CornerRecord,
-            accept = function(value) return value ~= "missing" or Parts.CORNER_MISSING_AVAILABLE end, enabled = CustomOn },
-        { "dropdown", "filter", "HELPFUL|PLAYER", { "Filter", Parts.CIFilterValues }, path = "corner.editor.filter", own = CornerRecord,
+        { "dropdown", "mode", "present", { "When", CornerModeValues }, path = "corner.editor.mode", own = CornerRecord,
+            accept = function(value) return value ~= "missing" or CORNER_MISSING_AVAILABLE end, enabled = CustomOn },
+        { "dropdown", "filter", "HELPFUL|PLAYER", { "Filter", GP.CIFilterValues }, path = "corner.editor.filter", own = CornerRecord,
             enabled = CustomOn },
         { "color", "color", { 0.40, 1.00, 0.40 }, { "Custom spell color" }, path = "corner.editor.color", own = CornerRecord,
-            channels = { "r", "g", "b" }, enabled = CustomOn, state = function() return CORNER_COLOR_STATE end, colorLabel = "Custom spell color",
+            channels = { "r", "g", "b" }, enabled = CustomOn, state = CornerColorState, colorLabel = "Custom spell color",
             contextKey = GP.CurrentCISlot },
     }
     for _, slot in ipairs(GP.CI_SLOT_VALUES) do
         local key = slot.value
         rows[#rows + 1] = { "dropdown", "ciSlot" .. key, GP.CI_SLOT_DEFAULTS[key] or "none",
-            { M.Format("%s Indicator", M.Tr(slot.text or key)), Parts.CICategoryValues }, path = "corner.assignment." .. key,
+            { M.Format("%s Indicator", M.Tr(slot.text or key)), GP.CICategoryValues }, path = "corner.assignment." .. key,
             own = CornerSlot, slot = key, on = on }
     end
     AddRows("gf_indicators", rows)
@@ -344,7 +393,7 @@ local function BarRows()
         { "dropdown", "debuffStripeEdge", "BOTTOM", { "Stripe edge", GP.DEBUFF_STRIPE_EDGES }, on = { "debuffStripeEnabled", false } },
         { "slider", "debuffStripeHeight", 3, { "Stripe height", 1, 8, 1 }, on = { "debuffStripeEnabled", false } },
         { "toggle", "dispelOverlayEnabled", false, { "Dispel Overlay" }, switch = true, tip = Specs.Tip("Dispel Overlay") },
-        { "dropdown", "dispelOverlayTrigger", "BORDER", { "Overlay detects", Bars.DispelOverlayTriggers }, own = dispelTrigger, on = overlay },
+        { "dropdown", "dispelOverlayTrigger", "BORDER", { "Overlay detects", DISPEL_TRIGGERS }, own = dispelTrigger, on = overlay },
         { "dropdown", "dispelOverlayStyle", "FULL", { "Overlay style", GP.DISPEL_OVERLAY_STYLES }, on = overlay },
         { "toggle", "dispelOverlayOnHealth", true, { "Show on current health only" }, on = overlay },
         { "slider", "dispelOverlayAlpha", 0.35, { "Overlay opacity", 0.05, 1, 0.05 }, own = scopeNumber, on = overlay },
@@ -355,11 +404,11 @@ local function BarRows()
                 "without a real dispellable debuff. Turns itself off when this page closes.") },
         { "toggle", "dispelSymbolEnabled", false, { "Dispel Symbol" }, switch = true, tip = Specs.Tip("Dispel Symbol") },
         { "dropdown", "dispelSymbolStyle", "BLIZZARD", { "Symbol set", Bars.DispelSymbolStyles }, on = symbol },
-        { "dropdown", "dispelSymbolMode", "ALL", { "Show", Bars.DispelSymbolModes }, on = symbol },
-        { "dropdown", "dispelSymbolTrigger", "BORDER", { "Symbol detects", Bars.DispelOverlayTriggers }, own = dispelTrigger, on = symbol },
-        { "dropdown", "dispelSymbolAnchor", "TOPRIGHT", { "Symbol anchor", Bars.DispelSymbolAnchors }, on = symbol },
+        { "dropdown", "dispelSymbolMode", "ALL", { "Show", DISPEL_SYMBOL_MODES }, on = symbol },
+        { "dropdown", "dispelSymbolTrigger", "BORDER", { "Symbol detects", DISPEL_TRIGGERS }, own = dispelTrigger, on = symbol },
+        { "dropdown", "dispelSymbolAnchor", "TOPRIGHT", { "Symbol anchor", DISPEL_SYMBOL_ANCHORS }, on = symbol },
         { "slider", "dispelSymbolSize", 12, { "Symbol size", 4, 48, 1 }, own = scopeNumber, on = symbol },
-        { "dropdown", "dispelSymbolGrowth", "RIGHT", { "Grow", Bars.DispelSymbolGrowth }, on = symbol, allMode = true },
+        { "dropdown", "dispelSymbolGrowth", "RIGHT", { "Grow", DISPEL_SYMBOL_GROWTH }, on = symbol, allMode = true },
         { "slider", "dispelSymbolSpacing", 2, { "Symbol spacing", 0, 32, 1 }, own = scopeNumber, on = symbol, allMode = true },
         { "slider", "dispelSymbolAlpha", 1, { "Symbol opacity", 0.05, 1, 0.05 }, own = scopeNumber, on = symbol },
         { "slider", "dispelSymbolLayer", 8, { "Effect Layer (0-30)", 0, 30, 1 }, own = scopeNumber, on = symbol },
@@ -416,7 +465,7 @@ local function StatusRows()
 end
 
 -- The Layer slider of the selected spell binds its own record table (the spell's, or the section's while no spell is selected).
-local function SelectedLayer(ctx, def)
+local function SelectedLayer(ctx, def, group)
     return Own(ctx, def, Meta(ctx, PathOf(def), nil, 1), { customSetReason = RECORD_SET,
         setting = Schema.Record({ "gf_{scope}.spellIndicators.specs.{spec}.{spell}.layer", "gf_{scope}.spellIndicators.layer" }),
         get = function() return tonumber(P.SelectedSpellConfigTable().layer) or def[3] end,
@@ -424,7 +473,7 @@ local function SelectedLayer(ctx, def)
             local record, layer = P.SelectedSpellConfigTable(), math.floor((tonumber(value) or def[3]) + 0.5)
             if record.layer == layer then return end
             record.layer = layer
-            GP.QueueGF(GP.CurrentScope(), "visual")
+            GP.QueueGF(group, "visual")
         end })
 end
 
@@ -440,13 +489,13 @@ local function RetitleSize(control, env, decl)
     M.TrackRefresh(env.ctx, function()
         local title, bar = control._msuf2Title or control._msuf2Label
         if not title then return end
-        Specs.Run(decl, function() bar = select(2, P.ResolvePlacedSpellIndicatorControlVisibility(P.PlacedConfig(P.CurrentScope(), false))) end)
+        Specs.Run(decl, function() bar = select(2, P.ResolvePlacedSpellIndicatorControlVisibility(P.PlacedConfig(Group(env.unit), false))) end)
         M.Theme.SetTranslatedText(title, bar and "Height" or "Size")
     end)
 end
 local function SpellRows()
-    local Idle, anchors, VT, records = function() end, P.STATUS_ICON_ANCHORS, P.VT, Schema.GroupRecordOptions
-    local commands = Schema.GroupCommands(P.SpellCommands(Idle, Idle), P.ControlMeta, P.StepMeta)
+    local anchors, VT, records = P.STATUS_ICON_ANCHORS, P.VT, Schema.GroupRecordOptions
+    local commands = Schema.GroupCommands(P.SpellCommands(), P.ControlMeta, P.StepMeta)
     local style, placed = records(P.SpellStyleOwner()), records(P.SpellRecordOwner("placed"))
     local frame, selected = records(P.SpellRecordOwner("frame")), records(P.SpellRecordOwner("selected"))
     local on, has, placedOn, barOn, frameOn = When("on"), When("has"), When("placedOn"), When("barOn"), When("frameOn")
@@ -469,7 +518,8 @@ local function SpellRows()
         enabled = When("multiOn") })
     Add(commands, "", { "toggle", "tracked", nil, { "Track selected multi spec" }, path = "spell.multi_spec.tracked",
         setting = Schema.Record({ "gf_{scope}.spellIndicators.multiSpecs.{selected}" }), enabled = When("trackedOn") })
-    -- Edit Spell: the selected spell's own record.
+    -- Edit Spell: the selected spell's own record. These tuples are built before any group exists, so their reads and writes name the
+    -- scope ambiently: every one of them runs inside SpellInvoke, which pins the row's own group (Specs.GroupInvoker).
     Add(selected, "spell.selected.", { "dropdown", "aura", nil, { "Choose spell", function() return P.SpellAuraValues(P.CurrentScope()) end },
         path = "spell.selected_aura", classification = "ephemeral", writeTargets = Schema.Record({ "gf_{scope}.spellIndicators.specs.{spec}" }),
         customSetReason = SELECTION_SET, get = function() return P.CurrentSpellAura(P.CurrentScope()) end,
@@ -481,10 +531,10 @@ local function SpellRows()
     Add(selected, "spell.selected.", { "textinput", "spells", "", { "Aura Spell IDs" }, path = "spell.selected.spell_ids",
         commitOnBlur = true, requireRecord = true, convert = P.SpellIDsText, enabled = When("custom") })
     Add(selected, "spell.selected.", { "toggle", "onlyOwn", true, { "Only show my casts" }, path = "spell.selected.only_mine",
-        get = P.OnlyMineGet, customSetReason = P.ONLY_MINE_SET, companionWrites = P.ONLY_MINE_COMPANIONS, set = P.OnlyMineSet, enabled = has })
+        get = P.OnlyMineGet, customSetReason = ONLY_MINE_SET, companionWrites = ONLY_MINE_COMPANIONS, set = P.OnlyMineSet, enabled = has })
     Add(selected, "spell.selected.", { "toggle", "autoBlacklist", false, { "Hide duplicate Buff icon" }, path = "spell.selected.auto_blacklist",
         uncheckedNil = true, get = P.AutoBlacklistGet, accept = P.AutoBlacklistAccept, enabled = When("blacklistOn"),
-        reason = function() return CurrentState(GP.CurrentScope()).weakened and M.Tr(P.WEAKENED_SOUL_DUPLICATES_REASON) or nil end,
+        reason = function() return CurrentState(GP.CurrentScope()).weakened and M.Tr(WEAKENED_SOUL_DUPLICATES_REASON) or nil end,
         tip = Specs.Tip("Hide duplicate Buff icon", "Hides this aura from the regular Buff icons while this spell indicator is enabled. "
             .. "External-defensive Spell Icons follow the active External Defensives container's Auto-blacklist from Buffs setting.",
             { hook = true, titleAsLine = true, labelHit = true, enabled = function(widget) return M.Widgets.DisabledReasonText(widget) == nil end }) })
@@ -664,7 +714,7 @@ local function SpellExtras()
                     model.WriteSharedBool("animateNewIcons", value == true)
                     M.AuraControls.RequestAuraRuntime("shared", "AURAS3_NEW_ICON_ANIMATION")
                     M.AurasParts.ApplyService.Flush()
-                    P.RefreshSpellPreviewOnly(P.CurrentScope())
+                    P.RefreshSpellPreviewOnly(Group(env.unit))
                 end,
                 meta = M.AuraControls.AuraControlMeta(env.ctx, "spell.style.animate-new-icons", nil, { settingKey = setting, setting = setting }) }) }
         end)

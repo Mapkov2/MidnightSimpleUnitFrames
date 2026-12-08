@@ -8,6 +8,14 @@ local Specs = M.EditorSpecs
 -- lookup, when the pages the rows borrow from are loaded.
 local ID = "menu2.gf_priority.group."
 
+-- The value lists of the dropdown and segment rows: the placement, the growth direction and the number of visible slots.
+local VALUES = {
+    place = M.ValueTextList("RAID_RIGHT", "Right of group frames", "RAID_LEFT", "Left of group frames", "RAID_TOP", "Above group frames",
+        "RAID_BOTTOM", "Below group frames", "FREE", "Free position"),
+    growth = M.ValueTextList("DOWN", "Down", "UP", "Up", "RIGHT", "Right", "LEFT", "Left"),
+    slots = { { value = 1, text = "1" }, { value = 2, text = "2" }, { value = 3, text = "3" }, { value = 4, text = "4" }, { value = 5, text = "5" } },
+}
+
 -- key: the page row's key; field: the saved key below gf_priority; fallback: what a text value reads when unset; count: the
 -- same for a number segment; default and round: a slider's row default and whether a write stores the nearest whole number;
 -- free: the page greys the row while the strip is placed freely.
@@ -54,7 +62,7 @@ local function ValueRow(ctx, def)
         write.numberDefault, write.round = def.round and default or nil, def.round
         function row.get() return tonumber(Conf()[field]) or default end
     else
-        row[4] = { def.label, M.GroupPage.PRIORITY_VALUES[def.values] }
+        row[4] = { def.label, VALUES[def.values] }
         if def.count then
             write.numberDefault = def.count
             function row.get() return math.floor((tonumber(Conf()[field]) or def.count) + 0.5) end

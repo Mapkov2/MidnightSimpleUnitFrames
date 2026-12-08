@@ -4,10 +4,8 @@
     <Script file="Model\MSUF_Menu2_Model_GroupSpecs.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Group.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_Group.lua"/>
-    <Script file="Model\MSUF_Menu2_Model_Group_Portrait.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Group_Order.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Group_SpellModel.lua"/>
-    <Script file="Model\MSUF_Menu2_Model_GroupLayoutAdditional.lua"/>
     <Script file="Model\MSUF_Menu2_Model_GroupLayout.lua"/>
     <Script file="Pages\MSUF_Menu2_GroupLayout.lua"/>
     <Script file="Model\MSUF_Menu2_Model_GroupBars.lua"/>

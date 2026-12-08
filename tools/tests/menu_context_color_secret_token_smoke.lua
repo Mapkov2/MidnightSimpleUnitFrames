@@ -35,8 +35,7 @@ local menu = mw.world.root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/"
 local watched = { menu .. "Model/MSUF_Menu2_Model_Colors_Context.lua", menu .. "Model/MSUF_Menu2_Model_Fonts.lua", menu .. "Public/MSUF_Menu2_Fonts.lua",
     menu .. "MSUF_Menu2_EditorSpecs.lua", menu .. "MSUF_Menu2_EditorSpecRows.lua", menu .. "MSUF_Menu2_UnitEditorRows.lua",
     menu .. "MSUF_Menu2_GroupEditor.lua", menu .. "Specs/MSUF_Menu2_Specs_Text.lua", menu .. "Specs/MSUF_Menu2_Specs_Palettes.lua",
-    menu .. "Specs/MSUF_Menu2_Specs_GroupLayout.lua", menu .. "Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua",
-    menu .. "Model/MSUF_Menu2_Model_GroupLayoutAdditional.lua" }
+    menu .. "Specs/MSUF_Menu2_Specs_GroupLayout.lua", menu .. "Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua" }
 
 -- One read of the menu while the unit answers `state`; returns what it painted as a list.
 local function Read(read, state)
@@ -94,7 +93,7 @@ CheckFallback(FontSwatch("npc", 2), { player = false, dead = true }, { player = 
 local clientSpells = mw.env.C_Spell
 mw.env.C_Spell = { GetSpellName = function() return live.spellName end }
 local buff = { key = "buffCoverageWild", default = true, label = "Mark of the Wild", spell = 1126 }
-CheckFallback(function() return { M.GroupFrameAdditionalSections.BuffLabel(buff) } end,
+CheckFallback(function() return { M.EditorSpecs.GroupLayoutAdditional.BuffLabel(buff) } end,
     { spellName = "Gift of the Wild" }, { spellName = Secrets.New("string") }, "buff coverage label")
 mw.env.C_Spell = clientSpells
 

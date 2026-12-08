@@ -6,12 +6,6 @@ local GroupPage = M.GroupPage
 local Conf = Parts.Conf
 local QueueGF = Parts.QueueGF
 
-local GROWTH_TILE_VALUES = {
-    { value = "DOWN", text = "Down", dx = 0, dy = -1, arrow = "v" },
-    { value = "UP", text = "Up", dx = 0, dy = 1, arrow = "^" },
-    { value = "RIGHT", text = "Right", dx = 1, dy = 0, arrow = ">" },
-    { value = "LEFT", text = "Left", dx = -1, dy = 0, arrow = "<" },
-}
 local ROLE_SORT_DEFS = {
     { key = "TANK", label = "Tank", r = 0.30, g = 0.55, b = 0.85 },
     { key = "HEALER", label = "Healer", r = 0.20, g = 0.72, b = 0.35 },
@@ -46,6 +40,6 @@ local function WriteRoleOrder(scope, value)
     return M.RunWithHistory("Role Priority Order", "group:roleOrder:" .. tostring(scope), function() return SetRoleOrder(scope, value) end)
 end
 
--- What the editor's rows of the same three lists read and write (Specs/MSUF_Menu2_Specs_GroupLayout.lua).
-GroupPage.GROWTH_TILE_VALUES = GROWTH_TILE_VALUES
+-- What the editor's role priority rows read and write (Specs/MSUF_Menu2_Specs_GroupLayout.lua). The role list is shared data (the order
+-- rule above reads it as well); the order read and write stay here: they are a model write with its own undo entry, not a row.
 GroupPage.ROLE_SORT_DEFS, GroupPage.RoleOrder, GroupPage.WriteRoleOrder = ROLE_SORT_DEFS, RoleOrder, WriteRoleOrder

@@ -8,8 +8,6 @@ local UnitSectionShared = M.UnitSectionsShared or {}
 local VT = M.ValueTextList
 local GF, Conf, Val, QueueGF, Set, Bool, Num = GP.GF, GP.Conf, GP.Val, GP.QueueGF, GP.Set, GP.Bool, GP.Num
 local CurrentScope = GP.CurrentScope
-local GF_DISPEL_OVERLAY_TRIGGERS = VT("BORDER", "Use Dispel border detects", "BY_ME", "Dispellable by me",
-    "BY_RAID", "Dispellable by group", "DISPEL_TYPE", "Any dispel type")
 local function RequestGroupBarsRefresh(ctx, reason)
     if M.RequestRefresh then M.RequestRefresh(ctx, reason or "gf-bars-ui") elseif M.Refresh then M.Refresh(ctx) end
 end
@@ -41,10 +39,10 @@ end
 -- The runtime preview setter is resolved once, on first use; the core publishes it before this page loads.
 local dispelPreview
 local function DispelPreviewRunning() return MSUF.PublicGlobals.MSUF_DispelOverlayPreviewMode == true end
-local DISPEL_PREVIEW_SET = "Changes preview or editor selection state through its existing owner."
-local function SetDispelPreview(value)
+-- The group the stand-in tint paints is the one the editor row names.
+local function SetDispelPreview(value, group)
     dispelPreview = dispelPreview or MSUF.Require("MSUF_SetDispelOverlayPreview", FILE)
-    dispelPreview(value and true or false, value and CurrentScope() or nil)
+    dispelPreview(value and true or false, value and group or nil)
 end
 -- Stops the stand-in tint (the switch hides, or the Dispel Overlay master goes off) and clears the switch.
 local function StopDispelPreview(control)
@@ -53,18 +51,12 @@ local function StopDispelPreview(control)
     if control and control.SetChecked then control:SetChecked(false) end
 end
 local GF_DISPEL_SYMBOL_STYLES = UnitSectionShared.DispelSymbolStyles()
-local GF_DISPEL_SYMBOL_MODES = VT("TOP", "Highest priority only", "ALL", "One per dispel type")
-local GF_DISPEL_SYMBOL_GROWTH = VT("RIGHT", "Right", "LEFT", "Left", "UP", "Up", "DOWN", "Down")
-local GF_DISPEL_SYMBOL_ANCHORS = VT("TOPLEFT", "Top Left", "TOP", "Top", "TOPRIGHT", "Top Right",
-    "LEFT", "Left", "CENTER", "Center", "RIGHT", "Right",
-    "BOTTOMLEFT", "Bottom Left", "BOTTOM", "Bottom", "BOTTOMRIGHT", "Bottom Right")
--- The dispel value lists and trigger normalizer the editor spec rows (Specs/MSUF_Menu2_Specs_GroupIndicators.lua) share with this page.
+-- The symbol sets and trigger normalizer the unit and group dispel rows share, and the commands whose writes the frozen setters
+-- hold (Specs/MSUF_Menu2_Specs_GroupIndicators.lua builds the rows; the value lists only those rows offer live there).
 M.GroupBarsParts = {
-    DispelOverlayTriggers = GF_DISPEL_OVERLAY_TRIGGERS, DispelSymbolStyles = GF_DISPEL_SYMBOL_STYLES,
-    DispelSymbolModes = GF_DISPEL_SYMBOL_MODES, DispelSymbolGrowth = GF_DISPEL_SYMBOL_GROWTH,
-    DispelSymbolAnchors = GF_DISPEL_SYMBOL_ANCHORS, NormalizeDispelTrigger = NormalizeGFDispelOverlayTrigger,
+    DispelSymbolStyles = GF_DISPEL_SYMBOL_STYLES, NormalizeDispelTrigger = NormalizeGFDispelOverlayTrigger,
     ScopeNumberCommand = ScopeNumberCommand, DispelTriggerCommand = DispelTriggerCommand, StopDispelPreview = StopDispelPreview,
-    DispelPreviewRunning = DispelPreviewRunning, SetDispelPreview = SetDispelPreview, DISPEL_PREVIEW_SET = DISPEL_PREVIEW_SET,
+    DispelPreviewRunning = DispelPreviewRunning, SetDispelPreview = SetDispelPreview,
 }
 
 -- The Group Text rules (percent, absorb and power-text switches) the editor spec rows share.

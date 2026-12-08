@@ -174,14 +174,14 @@ end
 local function Row(env, e)
     local kind, args = e[1], { e[4] }
     if kind == "slider" then args = { e[4], e[5], e[6], e[7], env.width }
-    elseif e.values then args = { e[4], e.values(), env.width } end
+    elseif e.values then args = { e[4], e.values(env.unit:sub(4)), env.width } end
     local tip = e.tip and Specs.Tip(e[4], e.tip, e.tipOpts or TIP) or kind == "sectionSwitch" and Specs.Tip(e[4]) or nil
     local row = { kind, e[2], e[3], args, domain = e.domain, path = e.path, tip = tip, setting = e.family and Schema.Family({ e.family }) }
     local decl = { kind = KIND[kind] or kind, switch = kind == "switch" or e.switch, group = true, enabled = e.enabled, row = row }
     if not e.applies or e.applies(env.unit) then
         decl.value = e.value
         if e.needs then
-            decl.reason = M.Widgets.TurnOnReason(e.needs, function() return e.enabled("gf_" .. GP().CurrentScope()) end)
+            decl.reason = M.Widgets.TurnOnReason(e.needs, function() return e.enabled(env.unit) end)
         end
     end
     if e.meta then
@@ -204,22 +204,20 @@ local ALPHA = {
     { "offlineAlpha", 0.5, "Offline", enabled = OfflineAlphaOn, fade = true },
 }
 local function Alpha(env, e)
-    local key, default, gp, ctx = e[1], e[2], GP(), env.ctx
-    local function Read() return gp.Num(gp.CurrentScope(), key, default) end
+    local key, default, gp, ctx, group = e[1], e[2], GP(), env.ctx, env.unit:sub(4)
+    local function Read() return gp.Num(group, key, default) end
     local meta = gp.ControlMeta(ctx, "field." .. key)
     local write, before = { call = gp.Set, group = true, numberDefault = default, args = { "visual" } }, --[[schema setter: GroupLayout.5]] M.UsePercentInput
-    local decl
     if e.fade then
         meta.label = e[3]
+        -- The write names its group when it happens (menu_schema_setter_parity drives one control over every scope); the read is the row's own.
         write = { source = function() return gp.Conf(gp.CurrentScope()) end, numberDefault = default, skipEqual = true,
             after = function() gp.QueueGF(gp.CurrentScope(), "visual") end } --[[schema setter: GroupBars.15]]
-        -- The label refreshes outside the row's group scope, so its read runs inside it.
         before = function(control)
-            M.BindSliderLiveLabel(ctx, control, function() return Specs.Run(decl, Read) end,
-                function(value) return M.AlphaLabel(e[3], tonumber(value) or default) end, true)
+            M.BindSliderLiveLabel(ctx, control, Read, function(value) return M.AlphaLabel(e[3], tonumber(value) or default) end, true)
         end
     end
-    decl = { kind = "slider", beforeBind = before, enabled = e.enabled,
+    local decl = { kind = "slider", beforeBind = before, enabled = e.enabled,
         row = { "slider", key, default, { e.fade and "" or e[3], 0, 1, 0.05, env.width }, scope = "group", domain = "visual", meta = meta,
             get = Read, write = write } }
     return decl
@@ -239,10 +237,10 @@ end
 -- The frame switch stays live while the frame is off, and so do the three rows that choose what Blizzard shows instead of the group
 -- (provider, Use MSUF, raid manager: outsideFrame); every other row waits for the frame (owner 2026-12-06).
 Specs.AddRow(ID .. "field.enabled", function(env)
-    local gp, ctx = GP(), env.ctx
+    local gp, ctx, group = GP(), env.ctx, env.unit:sub(4)
     return { kind = "toggle", alwaysOn = true, frameSwitch = true,
         row = { "sectionSwitch", "enable", nil, { "Enable", "Enable" }, scope = "group", domain = "rebuild", tip = Specs.Tip("Enable"),
-            get = function() return gp.Bool(gp.CurrentScope(), "enabled", false) end,
+            get = function() return gp.Bool(group, "enabled", false) end,
             write = { call = gp.Set, group = true, strictBoolean = true, args = { "rebuild" }, after = function() M.Refresh(ctx) end },
             --[[schema setter: GroupLayout.1]]
             meta = gp.ControlMeta(ctx, "field.enabled") } }
@@ -254,9 +252,9 @@ Specs.AddRow(ID .. "basics.frame_provider", function(env)
             function() return gp.FrameProviderTooltip(group) end, Specs.TipOpts.right),
         row = { "dropdown", "frameProvider", nil, { "Frames used in this scope", gp.GROUP_FRAME_PROVIDER_VALUES, env.width },
             scope = "group", domain = "rebuild", customSetReason = COMPOSITE,
-            get = function() return gp.FrameProvider(gp.CurrentScope()) end,
+            get = function() return gp.FrameProvider(group) end,
             set = function(value)
-                gp.SetFrameProvider(gp.CurrentScope(), value)
+                gp.SetFrameProvider(group, value)
                 gp.RefreshContext(ctx)
             end,
             meta = gp.ControlMeta(ctx, "basics.frame_provider") } }
@@ -274,7 +272,7 @@ Specs.AddRow(ID .. "scope.use_msuf_now", function(env)
         end,
         action = function()
             local gp = GP()
-            gp.SetFrameProvider(gp.CurrentScope(), "MSUF")
+            gp.SetFrameProvider(env.unit:sub(4), "MSUF")
             gp.RefreshContext(env.ctx)
         end }
 end)
@@ -290,12 +288,11 @@ Specs.AddRow(ID .. "basics.raid_manager", function(env)
             get = gp.RaidManagerMode, set = gp.SetRaidManagerMode, meta = gp.ControlMeta(ctx, "basics.raid_manager") } }
 end)
 Specs.AddRow(ID .. "field.sortmode", function(env)
-    local gp, ctx = GP(), env.ctx
+    local gp, ctx, scope = GP(), env.ctx, env.unit:sub(4)
     return { kind = "dropdown", row = { "dropdown", "sortMode", nil, { "Sort Mode", gp.SORT_MODES, env.width },
         scope = "group", domain = "rebuild", customSetReason = NORMALIZES, companionWrites = Schema.GroupKeys("sortByRole").keys,
-        get = function() return Mode(gp.CurrentScope()) end,
+        get = function() return Mode(scope) end,
         set = function(value)
-            local scope = gp.CurrentScope()
             local conf = gp.Conf(scope)
             conf.sortMode = value or "INDEX"
             conf.sortByRole = conf.sortMode == "ROLE"
@@ -304,12 +301,11 @@ Specs.AddRow(ID .. "field.sortmode", function(env)
         meta = gp.ControlMeta(ctx, "field.sortMode") } }
 end)
 Specs.AddRow(ID .. "field.sortbyrole", function(env)
-    local gp, ctx = GP(), env.ctx
+    local gp, ctx, scope = GP(), env.ctx, env.unit:sub(4)
     return { kind = "toggle", row = { "toggle", "roleSort", nil, { "Sort by Role" },
         scope = "group", domain = "rebuild", customSetReason = NORMALIZES, companionWrites = Schema.GroupKeys("sortMode").keys,
-        get = function() return Mode(gp.CurrentScope()) == "ROLE" end,
+        get = function() return Mode(scope) == "ROLE" end,
         set = function(value)
-            local scope = gp.CurrentScope()
             local conf = gp.Conf(scope)
             conf.sortByRole = value and true or false
             conf.sortMode = value and "ROLE" or "INDEX"
@@ -318,11 +314,11 @@ Specs.AddRow(ID .. "field.sortbyrole", function(env)
         meta = gp.ControlMeta(ctx, "field.sortByRole") } }
 end)
 Specs.AddRow(ID .. "field.anchortoframe", function(env)
-    local gp, ctx = GP(), env.ctx
-    local function Conf() return gp.Conf(gp.CurrentScope()) end
+    local gp, ctx, group = GP(), env.ctx, env.unit:sub(4)
+    local function Conf() return gp.Conf(gp.CurrentScope()) end -- the write names its group when it happens (parity drives one control over every scope)
     return { kind = "dropdown", row = { "dropdown", "anchorTo", nil,
-        { "Anchor To", function() return M.AnchorTargetValues(gp.GF_ANCHOR_TO, Conf().anchorToFrame) end, env.width },
-        scope = "group", domain = "rebuild", customSetReason = NORMALIZES, get = function() return Conf().anchorToFrame or "FREE" end,
+        { "Anchor To", function() return M.AnchorTargetValues(gp.GF_ANCHOR_TO, gp.Conf(group).anchorToFrame) end, env.width },
+        scope = "group", domain = "rebuild", customSetReason = NORMALIZES, get = function() return gp.Conf(group).anchorToFrame or "FREE" end,
         write = { source = Conf, convert = function(value) if value ~= "FREE" then return value end end,
             after = function() gp.QueueGF(gp.CurrentScope(), "rebuild") end }, --[[schema setter: H4.GroupLayout.7]]
         meta = gp.ControlMeta(ctx, "field.anchorToFrame") } }
@@ -330,37 +326,37 @@ end)
 
 -- The resource bar: the switch stays live, the height is the one number the switch and the height share, and detaching seeds its width.
 Specs.AddRow(ID .. "field.powerbarenabled", function(env)
-    local gp, ctx = GP(), env.ctx
+    local gp, ctx, group = GP(), env.ctx, env.unit:sub(4)
     return { kind = "toggle",
         row = { "sectionSwitch", "powerEnabled", nil, { "Show Power Bar" }, scope = "group", domain = "geometry", customSetReason = COMPOSITE,
             companionWrites = Schema.GroupKeys("powerHeight").keys, tip = Specs.Tip("Show Power Bar"),
-            get = function() return PowerBar(gp.CurrentScope()) end,
+            get = function() return PowerBar(group) end,
             set = function(value)
-                local group = gp.CurrentScope()
                 gp.Set(group, "powerBarEnabled", value and true or false, "geometry")
                 if value and (tonumber(gp.Conf(group).powerHeight) or 0) <= 0 then gp.Set(group, "powerHeight", DefaultPowerHeight(group), "geometry") end
             end,
             meta = gp.ControlMeta(ctx, "field.powerBarEnabled") } }
 end)
+-- The height's write fallback reads the scope when the write happens: its frozen setter (GroupBars.5) does, and menu_schema_setter_parity
+-- drives one control over every scope.
 Specs.AddRow(ID .. "field.powerheight", function(env)
     local gp, group = GP(), env.unit:sub(4)
     local meta = gp.ControlMeta(env.ctx, "field.powerHeight")
     meta.step, meta.roundStep = 1, true
     return { kind = "slider", enabled = PowerAttached,
         row = { "slider", "powerHeight", DefaultPowerHeight(group), { "Power height", 1, 30, 1, env.width }, scope = "group", domain = "geometry",
-            roundStep = true, get = function() return PowerHeight(gp.CurrentScope()) end,
+            roundStep = true, get = function() return PowerHeight(group) end,
             write = { call = gp.Set, group = true, defaultSource = function() return PowerHeight(gp.CurrentScope()) end, clamp = true, round = true,
                 args = { "geometry" } }, --[[schema setter: GroupBars.5]]
             meta = meta } }
 end)
 Specs.AddRow(ID .. "field.powerbardetached", function(env)
-    local gp = GP()
+    local gp, group = GP(), env.unit:sub(4)
     return { kind = "toggle", switch = true, enabled = PowerOn,
         row = { "toggle", "detachPower", nil, { "Detach from frame" }, scope = "group", domain = "geometry", customSetReason = NORMALIZES,
             companionWrites = Schema.GroupKeys("detachedPowerBarWidth").keys,
-            get = function() return gp.Bool(gp.CurrentScope(), "powerBarDetached", false) end,
+            get = function() return gp.Bool(group, "powerBarDetached", false) end,
             set = function(value)
-                local group = gp.CurrentScope()
                 local conf = gp.Conf(group)
                 if value and not ((tonumber(conf.detachedPowerBarWidth) or 0) > 0) then conf.detachedPowerBarWidth = tonumber(conf.width) or 80 end
                 gp.Set(group, "powerBarDetached", value and true or false, "geometry")
@@ -373,13 +369,13 @@ for _, e in ipairs({ { "powerSmoothFill", "powerChunkedFill", "Smooth fill", "Sm
     { "powerChunkedFill", "powerSmoothFill", "Chunked power loss", "Chunked group power loss" } }) do
     local key, peer, label, history = e[1], e[2], e[3], e[4]
     Specs.AddRow(ID .. "field." .. key:lower(), function(env)
-        local gp = GP()
+        local gp, group = GP(), env.unit:sub(4)
         return { kind = "toggle", enabled = PowerOn, pageProjection = true,
             row = { "toggle", key, false, { label }, scope = "group", domain = "visual", customSetReason = EXCLUSIVE,
                 setting = Schema.Record({ "gf_{scope}." .. key, "gf_{scope}." .. peer }),
-                get = function() return gp.Bool(gp.CurrentScope(), key, false) end,
+                get = function() return gp.Bool(group, key, false) end,
                 set = function(value)
-                    local group, on = gp.CurrentScope(), value == true
+                    local on = value == true
                     return M.RunWithHistory(history, "group:" .. group .. ":powerFillMode", function()
                         local conf = gp.Conf(group)
                         local peerOn = on and conf[peer] ~= false
@@ -410,7 +406,7 @@ local HEALTH_CHANGE = {
 local function HealthChange(info)
     local Shared, kind = M.UnitSectionsShared, info[1]
     return { "dropdown", Shared.HealthChangeKey(kind), info[3], info[2], domain = "visual", tip = info[4], tipOpts = Specs.TipOpts.right,
-        values = function() return Shared.HealthChangeChoices(kind, function() return GP().Conf(GP().CurrentScope()) end) end,
+        values = function(group) return Shared.HealthChangeChoices(kind, function() return GP().Conf(group) end) end,
         meta = function(meta) meta.keywords = info[5] end }
 end
 
@@ -479,8 +475,8 @@ local RolePriority = {
     write = function(group, keys) GP().WriteRoleOrder(group, table.concat(keys, ",")) end,
 }
 local function Priority(env, list, key, path)
-    local gp = GP()
-    local entries = list.entries(env.unit:sub(4))
+    local gp, home = GP(), env.unit:sub(4)
+    local entries = list.entries(home)
     -- The page names a row by its entry (the localized class name, the role); a client without that name falls back to the catalog's.
     local values, label = {}, env.setting.label
     for i = 1, #entries do
@@ -493,147 +489,25 @@ local function Priority(env, list, key, path)
     -- The row is a position list where the page draws a drag row (kind, name and the class a client lacks differ), so the generators keep the
     -- page's projection (pageProjection, read by menu_spec_records.lua).
     return { kind = "dropdown", values = values, pageProjection = true, value = list.value,
-        reason = list.switch and M.Widgets.TurnOnReason(list.switch, function() return list.on(gp.CurrentScope()) end) or nil,
+        reason = list.switch and M.Widgets.TurnOnReason(list.switch, function() return list.on(home) end) or nil,
         enabled = function(scope) return Position(scope:sub(4)) ~= nil and list.on(scope:sub(4)) end,
         row = { "dropdown", list.saved, nil, { label, values, env.width }, scope = "group", domain = "rebuild", customSetReason = COMPOSITE,
-            get = function() return Position(gp.CurrentScope()) end,
+            get = function() return Position(home) end,
             set = function(value)
-                local group = gp.CurrentScope()
-                local order, from, to = list.entries(group), Position(group), tonumber(value)
+                local order, from, to = list.entries(home), Position(home), tonumber(value)
                 if not from or not to or to == from or not order[to] then return end
                 order[from], order[to] = order[to], order[from]
                 local keys = {}
                 for i = 1, #order do keys[i] = order[i].key end
-                list.write(group, keys)
+                list.write(home, keys)
             end,
             meta = gp.ControlMeta(env.ctx, path) } }
 end
--- The Party portrait (7.0 page gf_layout: Pages/MSUF_Menu2_Group_Portrait.lua). It is fixed to Party: each row reads and writes gf_party
--- whichever group the editor shows, through the page's own row builder (M.GroupPortraitParts.Row), and waits for the portrait and for the
--- choice that makes it matter. Its two offsets are fields of the preview: their tools select the portrait there.
-local function PartyConf() return GP().Conf("party") end
--- The page's portrait rules, read when asked: they live once, in Model/MSUF_Menu2_Model_Group_Portrait.lua.
-local function PortraitOn(conf) return M.GroupPortraitParts.Active(conf) end
-local function Placed(conf, value) return M.GroupPortraitParts.Placed(conf, value) end
-local function FillsBar(conf) return M.GroupPortraitParts.FillsBar(conf) end
-local function SeparateSize(conf) return M.GroupPortraitParts.UsesSeparateSize(conf) end
-local turnOnPortrait
-local function WaitsForPortrait()
-    turnOnPortrait = turnOnPortrait or M.Widgets.TurnOnReason("Portrait", function() return PortraitOn(PartyConf()) end)
-    return turnOnPortrait
-end
-local function Render(conf) return conf.portraitRender or "2D" end
-local function Bordered(conf) return PortraitOn(conf) and (conf.portraitBorderStyle or "NONE") ~= "NONE" end
-local function BorderArt(conf) return conf.portraitBorderArt or "FLAT" end
-local function Sized(conf) return PortraitOn(conf) and not FillsBar(conf) end
-local function Background(conf) return PortraitOn(conf) and conf.portraitBgEnabled == true end
--- { key, kind, default, label, [min, max, step], list = value list of the page, on = rule of its record, turn = names the Portrait switch
--- as what it waits for, reason = the page's reason function (a GroupPortraitParts field) }; placement and class styles are read from
--- the page when asked.
-local PORTRAIT = {
-    { "portraitRender", "dropdown", "2D", "Render", list = "render", on = PortraitOn, turn = true },
-    { "portraitClickable", "toggle", false, "Clickable portrait", on = PortraitOn, turn = true },
-    { "portraitModelInstanceCombat", "toggle", false, "Keep 3D in instanced combat", reason = "InstancedReason",
-        on = function(conf) return PortraitOn(conf) and Render(conf) == "3D" and MSUF.Client.IsRetail == true end },
-    { "portraitSizeOverride", "slider", 0, "Size override", 0, 128, 1, turn = true,
-        on = function(conf) return Sized(conf) and not SeparateSize(conf) end },
-    { "portraitWidth", "slider", 0, "Width override", 0, 256, 1, turn = true, on = function(conf) return Sized(conf) and SeparateSize(conf) end },
-    { "portraitHeight", "slider", 0, "Height override", 0, 256, 1, turn = true, on = function(conf) return Sized(conf) and SeparateSize(conf) end },
-    { "portraitZoom", "slider", 100, "Portrait zoom", 100, 300, 1, on = function(conf) return PortraitOn(conf) and Render(conf) ~= "CLASS" end },
-    { "portraitPanX", "slider", 0, "Zoom center X", -100, 100, 1, on = function(conf) return PortraitOn(conf) and Render(conf) ~= "CLASS" end },
-    { "portraitPanY", "slider", 0, "Zoom center Y", -100, 100, 1, on = function(conf) return PortraitOn(conf) and Render(conf) ~= "CLASS" end },
-    { "portraitModelRotation", "slider", 0, "3D rotation", -180, 180, 1, reason = "ChooseThreeD",
-        on = function(conf) return PortraitOn(conf) and Render(conf) == "3D" end },
-    { "portraitPlacement", "dropdown", "ATTACHED", "Placement", list = "placement", on = PortraitOn, turn = true },
-    { "portraitDetachedPoint", "dropdown", "RIGHT", "Portrait anchor point", list = "points", on = function(conf) return Placed(conf, "DETACHED") end },
-    { "portraitDetachedTo", "dropdown", "LEFT", "Attach to frame point", list = "points", on = function(conf) return Placed(conf, "DETACHED") end },
-    { "portraitOverlayAlign", "dropdown", "LEFT", "Overlay alignment", list = "overlay", on = function(conf) return Placed(conf, "OVERLAY") end },
-    { "portraitLevelOffset", "slider", 7, "Layer offset", 0, 30, 1, on = PortraitOn, turn = true },
-    { "portraitAlpha", "slider", 100, "Portrait opacity", 0, 100, 1, on = PortraitOn, turn = true },
-    { "portraitShape", "dropdown", "SQUARE", "Shape", list = "shape", on = PortraitOn, turn = true },
-    { "portraitBorderStyle", "dropdown", "NONE", "Border", list = "border", on = PortraitOn, turn = true },
-    { "portraitEdgeSoftness", "slider", 0, "Portrait edge softness", 0, 30, 2, turn = true,
-        on = function(conf) return PortraitOn(conf) and (conf.portraitShape or "SQUARE") ~= "BLIZZARD" and (conf.portraitBorderStyle or "NONE") == "NONE" end },
-    { "portraitBorderArt", "dropdown", "FLAT", "Border art", list = "borderArt", on = Bordered },
-    { "portraitBorderDirection", "dropdown", "UP", "Border direction", list = "borderDirection",
-        on = function(conf) return Bordered(conf) and BorderArt(conf) == "RELIEF" end },
-    { "portraitBorderThickness", "slider", 2, "Border thickness", 1, 12, 1, on = Bordered },
-    { "portraitFillBorder", "toggle", false, "Fill border into frame gap",
-        on = function(conf) return Bordered(conf) and (conf.portraitShape or "SQUARE") == "SQUARE" and BorderArt(conf) ~= "RELIEF" end },
-    { "portraitClassStyle", "dropdown", "BLIZZARD", "Class portrait style", list = "classStyle",
-        normalize = function(value) return M.NormalizePortraitClassStyle(value) end,
-        on = function(conf) return PortraitOn(conf) and Render(conf) == "CLASS" end },
-    { "portraitBgEnabled", "toggle", false, "Portrait background", on = PortraitOn, turn = true },
-    { "portraitBgColorMode", "dropdown", "CUSTOM", "Background color", list = "bgColorMode", on = Background,
-        normalize = function(value) return MSUF.UF.Shared.NormalizePortraitBgColorMode(value) end },
-    { "portraitBgColor", "color", { 0.05, 0.05, 0.05 }, "Portrait Background Color",
-        on = function(conf) return Background(conf) and MSUF.UF.Shared.NormalizePortraitBgColorMode(conf.portraitBgColorMode) == "CUSTOM" end },
-    { "portraitBgColorA", "slider", 0.85, "Background opacity", 0, 1, 0.05, on = Background, beforeBind = function(control) M.UsePercentInput(control) end },
-    { "portraitCastSpellIcon", "toggle", false, "Show cast spell icon in portrait", on = PortraitOn, turn = true },
-}
--- The two rows that read and write by themselves: the side of an attached portrait and the size mode.
-local function PortraitOwn(env, key)
-    local P, ctx = M.GroupPortraitParts, env.ctx
-    local function Call(field, value) P.SetValue(ctx, field, value) end
-    if key == "position" then
-        return { "segment", "position", nil, { "Position", P.Lists.position, env.width }, meta = P.Meta(ctx, "position", "portraitMode"),
-            get = function() return GP().Val("party", "portraitMode", "OFF") == "RIGHT" and "RIGHT" or "LEFT" end,
-            write = { call = Call, keyOnly = true, convert = function(value) return value == "RIGHT" and "RIGHT" or "LEFT" end,
-                before = function(value) M._msuf2LastGroupPortraitSide = value end } --[[schema setter: J5.GroupPortrait.Position]] }
-    end
-    return { "segment", "portraitSizeMode", nil, { "Size mode", P.Lists.sizeMode, env.width },
-        get = function()
-            local mode = PartyConf().portraitSizeMode
-            if mode == "UNIFORM" or mode == "SEPARATE" then return mode end
-            return SeparateSize(PartyConf()) and "SEPARATE" or "UNIFORM"
-        end,
-        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
-        write = { call = Call, keyOnly = true, convert = function(value) return value == "SEPARATE" and "SEPARATE" or "UNIFORM" end }
-        --[[schema setter: H4.Group.7]] }
-end
-local function PortraitList(name)
-    local P = M.GroupPortraitParts
-    if name == "classStyle" then return P.ClassStyleValues end
-    return P.Lists[name] or M.UnitSectionsShared.PortraitPlacementValues()[name == "placement" and "modes" or name]
-end
-local function Portrait(env, e)
-    local P, key, kind = M.GroupPortraitParts, e[1], e[2]
-    local args, values = { e[4] }, e.list and PortraitList(e.list)
-    if kind == "slider" then args = { e[4], e[5], e[6], e[7], env.width }
-    elseif values then args = { e[4], values, env.width } end
-    return { kind = kind, values = values, beforeBind = e.beforeBind, reason = e.turn and WaitsForPortrait() or e.reason and P[e.reason],
-        enabled = function() return e.on(PartyConf()) end,
-        onOptionSelected = key == "portraitRender" and function(value)
-            if value == "3D" then M.UnitSectionsShared.Show3DPortraitWarning(GP().Val("party", "portraitModelInstanceCombat", false) ~= true) end
-        end or nil,
-        row = P.Row(env.ctx, { kind, key, e[3], args, normalize = e.normalize }, kind) }
-end
-Specs.AddRow(ID .. "portrait.enabled", function(env)
-    local row = M.GroupPortraitParts.SwitchRow(env.ctx)
-    row.tip = Specs.Tip("Portrait")
-    return { kind = "toggle", row = row }
-end)
-for _, e in ipairs(PORTRAIT) do Specs.AddRow(ID .. "portrait." .. e[1]:lower(), function(env) return Portrait(env, e) end) end
-for _, key in ipairs({ "position", "portraitSizeMode" }) do
-    local on = key == "position" and function(conf) return Placed(conf, "ATTACHED") end or function(conf) return Sized(conf) end
-    Specs.AddRow(ID .. "portrait." .. key:lower(), function(env)
-        return { kind = "segment", row = M.GroupPortraitParts.Row(env.ctx, PortraitOwn(env, key), "segment"), enabled = function() return on(PartyConf()) end,
-            reason = key ~= "position" and WaitsForPortrait() or nil }
-    end)
-end
-for _, axis in ipairs({ "x", "y" }) do
-    Specs.AddRow(ID .. "preview.selection.portrait_offset_" .. axis, function()
-        return { kind = "tool", open = function(ui)
-            local box = ui.groupBox
-            local handle = box and box._handles.portrait
-            if not handle then return false end
-            M.PreviewSelectionBar.SelectHandle(box, handle)
-            local bar = box._msuf2SelectionBar
-            return M.EditorPilot.Flash(axis == "x" and bar.editX or bar.editY)
-        end }
-    end)
-end
 
+-- The growth tiles of the group: the directions a click sets.
+local GROWTH_TILES = {
+    { value = "DOWN", text = "Down" }, { value = "UP", text = "Up" }, { value = "RIGHT", text = "Right" }, { value = "LEFT", text = "Left" },
+}
 Specs.GroupLayout = { Row = Row, Flag = Flag }
 Specs.Late(function()
     for _, row in ipairs(M.GroupFrameAppearance.rows) do
@@ -652,8 +526,9 @@ Specs.Late(function()
     end
     for _, e in ipairs(ALPHA) do Specs.AddRow(ID .. "field." .. e[1]:lower(), function(env) return Alpha(env, e) end) end
     Specs.AddRow(ID .. "anchor.custom.value", AnchorBox)
-    -- The growth tiles: a click sets the group's growth direction (the page's tile command).
-    for _, info in ipairs(GP().GROWTH_TILE_VALUES) do
+    -- The growth tiles: a click sets the group's growth direction (the page's tile command). The click runs inside the row's group,
+    -- so its write names the group through the ambient scope: the frozen setter Group.8 holds this exact text as its evidence.
+    for _, info in ipairs(GROWTH_TILES) do
         local path = "field.growth.option." .. info.value:lower()
         Specs.AddRow(ID .. path, function()
             local label = M.Format("Growth: %s", M.Tr(info.text))

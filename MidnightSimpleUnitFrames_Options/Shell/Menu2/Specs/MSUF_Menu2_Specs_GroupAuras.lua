@@ -6,7 +6,7 @@ local Specs = M.EditorSpecs
 -- Raid, the Auras root switch and the Dispel part. Each row is the Schema row the 7.0 page binds
 -- (Pages/MSUF_Menu2_Auras_Group.lua for Style, Ordering and Filters, Pages/MSUF_Menu2_GroupAuras.lua for Layout): the same
 -- control id, saved key, read, write, apply reason and gate. A group row reads and writes the group the editor scope names
--- (Specs.Resolve runs it in M.editorGroupScope); the lane and the tool a row belongs to are its control id and its view, so
+-- (env.unit, passed to every read and write below); the lane and the tool a row belongs to are its control id and its view, so
 -- nothing here reads M.editorGroupAuraLane or M.editorGroupAuraTool. A lane's Bars rows are in Specs_AuraBars.lua (one table
 -- for units and groups); the Spell indicators part's rows are in Specs_GroupIndicators.lua.
 local LANES = { "buff", "debuff", "externals" }
@@ -265,6 +265,13 @@ local LAYOUT = {
     { "iconScale", "Icon Scale (%)", "slider", 20, 300, token = "icon-scale", fallback = 100, route = true },
 }
 
+-- The fixed fallback of each lane's layout the rows show while nothing is saved; saved aura values keep their own owner.
+local LAYOUT_DEFAULTS = {
+    buff = { anchor = "BOTTOMRIGHT", growth = "LEFTUP", size = 22, perRow = 4, max = 6, spacing = 1, layer = 5 },
+    externals = { anchor = "CENTER", growth = "RIGHTDOWN", size = 28, perRow = 3, max = 2, spacing = 1, layer = 7 },
+    debuff = { anchor = "TOPLEFT", growth = "RIGHTDOWN", size = 20, perRow = 3, max = 6, spacing = 1, layer = 6 },
+}
+
 local function QueueLane(scope)
     GP().AurasRoot(scope, true)
     GP().QueueGF(scope, "auras")
@@ -334,7 +341,7 @@ local function LayoutGate(scope, lane, key)
     return function()
         if not shown() then return false end
         local group = GP().AuraGroup(scope, lane)
-        local growth = tostring(group.growth or GP().AURA_LAYOUT_DEFAULTS[lane].growth):upper()
+        local growth = tostring(group.growth or LAYOUT_DEFAULTS[lane].growth):upper()
         local asBars = Retail() and lane ~= "externals" and group.showAuraBars == true
         return not asBars and growth ~= "UP" and growth ~= "DOWN"
     end
@@ -351,7 +358,7 @@ local function LayoutRow(lane, def)
     local key, kind = def[1], def[3]
     Group("group-workspace.lane." .. lane .. ".layout." .. (def.token or M.AuraCatalogToken(key)), function(scope)
         -- The fixed fallback of a lane the page shows while nothing is saved.
-        local fallback = def.fallback or GP().AURA_LAYOUT_DEFAULTS[lane][key]
+        local fallback = def.fallback or LAYOUT_DEFAULTS[lane][key]
         local r = { layout = true, key = key, kind = kind, label = def[2], fallback = fallback, enabled = LayoutGate(scope, lane, key),
             reason = LaneReason(scope, lane),
             route = (def.route or def.external and lane == "externals") and Route(scope, ".auras." .. lane .. "." .. key) or nil }

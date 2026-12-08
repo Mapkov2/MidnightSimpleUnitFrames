@@ -1,4 +1,4 @@
--- Group auras model: the lane gates, the write targets of the aura rows, the layout fallbacks and the aura bar
+-- Group auras model: the lane gates, the write targets of the aura rows and the aura bar
 -- adapter the editor rows share.
 local addonName, MSUF = ...
 MSUF = MSUF or {}
@@ -9,7 +9,7 @@ local Schema = M.ControlSchema
 local GP = M.GroupPage or {}
 
 local RefreshGFPreview = GP.RefreshGFPreview
-local CurrentScope, AuraGroup = GP.CurrentScope, GP.AuraGroup
+local AuraGroup = GP.AuraGroup
 local AurasRoot, QueueGroupApply = GP.AurasRoot, GP.QueueGF
 local function QueueGF(scope, mode)
     AurasRoot(scope, true)
@@ -58,13 +58,6 @@ local function AuraWriteTargets(meta)
 end
 GP.AuraWriteTargets = AuraWriteTargets
 
--- Fixed, read-only UI layout fallbacks; saved aura values keep their own owner.
-local AURA_LAYOUT_DEFAULTS = {
-    buff = { anchor = "BOTTOMRIGHT", growth = "LEFTUP", size = 22, perRow = 4, max = 6, spacing = 1, layer = 5 },
-    externals = { anchor = "CENTER", growth = "RIGHTDOWN", size = 28, perRow = 3, max = 2, spacing = 1, layer = 7 },
-    debuff = { anchor = "TOPLEFT", growth = "RIGHTDOWN", size = 20, perRow = 3, max = 6, spacing = 1, layer = 6 },
-}
-GP.AURA_LAYOUT_DEFAULTS = AURA_LAYOUT_DEFAULTS
 local function CombatLocked()
     if type(M.IsConfigCombatLocked) == "function" then return M.IsConfigCombatLocked() == true end
     return InCombatLockdown and InCombatLockdown() or false
@@ -75,34 +68,32 @@ local function RefreshAuraPreviews(scope)
     return true
 end
 -- What the bar workspace needs of a group lane: its read, its writer, its gate and its storage contract. The group editor's
--- aura bar rows (Specs/MSUF_Menu2_Specs_AuraBars.lua) read and write through the same adapter; changed is what the caller
--- repaints after a write (the page its own context).
+-- aura bar rows (Specs/MSUF_Menu2_Specs_AuraBars.lua) read and write through the same adapter, for the scope it is built for;
+-- changed is what the caller repaints after a write (the page its own context).
 function GP.AuraBarAdapter(scope, lane, changed)
     local A = MSUF.AuraConfig
     local previewFrame = lane == "debuff" and { _msufGFIsPreviewFrame = true, MSUFUnitKey = "player" }
     local base = "auras." .. lane .. "."
     local function CanEdit() return not CombatLocked() end
-    local function EnsureLane() return AuraGroup(CurrentScope(), lane) end
+    local function EnsureLane() return AuraGroup(scope, lane) end
     local function Refresh()
-        local active = CurrentScope()
-        QueueGF(active, "auras")
-        RefreshAuraPreviews(active)
+        QueueGF(scope, "auras")
+        RefreshAuraPreviews(scope)
         if changed then changed() end
     end
     return {
         scope = "groups", path = "group-workspace.lane." .. AuraCatalogToken(lane),
-        shown = function() return LaneBackendEnabled(CurrentScope(), lane) end,
+        shown = function() return LaneBackendEnabled(scope, lane) end,
         followsBuff = previewFrame and function()
-            local active = CurrentScope()
-            local buffs = AuraGroup(active, "buff")
+            local buffs = AuraGroup(scope, "buff")
             if not (buffs.showAuraBars and A.ReadAuraBarStyle(buffs.auraBarStyle, "combineDebuffs")) then return false end
-            previewFrame._msufGFKind = active
-            previewFrame.MSUFSpec = MSUF.GF.GetCompiledSpec(active)
+            previewFrame._msufGFKind = scope
+            previewFrame.MSUFSpec = MSUF.GF.GetCompiledSpec(scope)
             local cfg = MSUF.MSUF_Auras3.ResolveAuraPreviewConfig(previewFrame, "player")
             return A.CombinedAuraBarLanes(cfg and cfg.lanes) ~= nil
         end,
         get = function(key)
-            local group = AuraGroup(CurrentScope(), lane)
+            local group = AuraGroup(scope, lane)
             if key == "showAuraBars" then return group.showAuraBars == true end
             if key == "auraBarFill" then return A.NormalizeAuraBarFill(group.auraBarFill) end
             return group.auraBarStyle
@@ -110,7 +101,7 @@ function GP.AuraBarAdapter(scope, lane, changed)
         write = function(key)
             return {
                 source = EnsureLane, accept = CanEdit, after = Refresh,
-                resolve = function() return "gf_" .. CurrentScope() .. "." .. base .. key end,
+                resolve = function() return "gf_" .. scope .. "." .. base .. key end,
             }
         end,
         contract = function(key, field)

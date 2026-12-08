@@ -39,4 +39,36 @@ function Rows.Show(mw, scope, match)
     return widget, row, ui, part
 end
 
+-- No title of the inspector is cut. The title of a dropdown, a segment, a text input or a slider sits above its control. One with no
+-- width of its own keeps the width its text had before the menu font applied (the test world gives a FontString 100, whatever its
+-- text) and the client cuts it, so such a title is sized as W.MoveWidget sized it on the 7.0 pages: as wide as its control, and wide
+-- enough for its text. The "-" and "+" label of a slider's step buttons is the same case: centred in a 20 px button it needs its
+-- button's width. The test world's 100 would hide a missing width from a >= check, so that width is compared for equality.
+-- Returns how many titles and step labels it checked.
+local TITLED = { dropdown = true, segment = true, textinput = true, slider = true }
+function Rows.AssertTitlesFit(mw, ui, where)
+    local checked = 0
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        local title = TITLED[frame._msuf2ControlKind] and frame._msuf2Title
+        local inside, parent = false, frame
+        while parent and not inside do
+            inside, parent = parent == ui.inspectorChild, parent.parent
+        end
+        local text = inside and title and title.objectType == "FontString" and title:GetNumPoints() == 1 and title:GetText()
+        if text and text ~= "" then
+            checked = checked + 1
+            local width, textWidth = title:GetWidth() or 0, title:GetStringWidth()
+            assert(width >= frame:GetWidth() and width >= textWidth, where .. ": the title \"" .. text .. "\" is cut: its width "
+                .. width .. " is not its control's " .. frame:GetWidth() .. " and its text's " .. textWidth)
+        end
+        for _, button in ipairs(inside and frame._msuf2StepButtons or {}) do
+            local label = button._msuf2Label
+            checked = checked + 1
+            assert(label:GetWidth() == button:GetWidth() and label:GetWidth() >= label:GetStringWidth(), where .. ": the \""
+                .. label:GetText() .. "\" step label has width " .. label:GetWidth() .. ", not its button's " .. button:GetWidth())
+        end
+    end
+    return checked
+end
+
 return Rows

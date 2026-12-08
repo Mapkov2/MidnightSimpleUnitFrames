@@ -1,7 +1,7 @@
 --- Menu2 Priority Frames model.
 ---
 --- Priority Frames are profile-wide and inherit the active Party/Raid
---- visual spec. This model owns the value lists and the option write and calls the dedicated
+--- visual spec. This model owns the option write and calls the dedicated
 --- Priority runtime API; it never rebuilds the normal group headers.
 local _, MSUF = ...
 MSUF = MSUF or {}
@@ -9,25 +9,6 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local GP = M.GroupPage or {}
 local GF = GP.GF
-
-local PLACEMENT_VALUES = M.ValueTextList(
-    "RAID_RIGHT", "Right of group frames",
-    "RAID_LEFT", "Left of group frames",
-    "RAID_TOP", "Above group frames",
-    "RAID_BOTTOM", "Below group frames",
-    "FREE", "Free position"
-)
-local GROWTH_VALUES = M.ValueTextList(
-    "DOWN", "Down",
-    "UP", "Up",
-    "RIGHT", "Right",
-    "LEFT", "Left"
-)
-local SLOT_VALUES = {
-    { value = 1, text = "1" }, { value = 2, text = "2" }, { value = 3, text = "3" },
-    { value = 4, text = "4" }, { value = 5, text = "5" },
-}
-GP.PRIORITY_VALUES = { place = PLACEMENT_VALUES, growth = GROWTH_VALUES, slots = SLOT_VALUES }
 
 local Tr = M.Tr
 

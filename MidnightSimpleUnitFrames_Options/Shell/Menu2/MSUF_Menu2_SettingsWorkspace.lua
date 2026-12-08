@@ -184,6 +184,8 @@ local function BuildCard(ui, setting, source, ctx, row, width, Enabled)
     local empty = T.Font(row, "GameFontHighlightSmall", source.add and "No spells in this list. Add one above."
         or "No spells in this list. Add one in the full list editor.", T.colors.muted, "supporting")
     empty:SetPoint("TOPLEFT", 0, -top - 2)
+    empty:SetWidth(width)
+    empty:SetJustifyH("LEFT")
     local list = CreateFrame("Frame", nil, row)
     list:SetPoint("TOPLEFT", 0, -top)
     list:SetSize(width, LINE)

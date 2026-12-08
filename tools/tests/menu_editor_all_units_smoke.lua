@@ -181,6 +181,21 @@ for _, scope in ipairs({ "player", "all frames" }) do
     assert(ui:SelectPart(ui.mod.spec.global) ~= false)
     AssertNoStrayText(scope .. " after Status icons")
 end
+-- No title of any unit part is cut (menu_editor_unit_rows.lua holds the contract; menu_editor_group_scopes_smoke.lua checks the groups).
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local checked = 0
+    for _, scope in ipairs({ "player", "all frames" }) do
+        assert(ui:SetScope(scope))
+        for _, part in ipairs(ui.parts) do
+            if not part.sidebarParent then
+                assert(ui:SelectPart(part.key, true, nil, "all") ~= false)
+                checked = checked + Rows.AssertTitlesFit(mw, ui, scope .. " on " .. part.key)
+            end
+        end
+    end
+    assert(checked > 0, "the unit editor built no titled row")
+end
 assert(ui.scope == "all frames")
 -- R6: a part picked again lists the entries it listed before. A refresh, a scope change, the page showing again, another tab and
 -- a revealed setting end them, and a unit part whose rows follow the preview (geometry) never keeps them.

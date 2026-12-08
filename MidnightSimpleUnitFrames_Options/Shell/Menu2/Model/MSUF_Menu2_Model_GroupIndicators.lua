@@ -32,30 +32,8 @@ local CurrentGFStatusSpec, QueueSpellIndicators, SpellSpecValues = GP.CurrentGFS
 local SpellTrackedSpecValues, IsAllSpecsSpellSpec, CurrentSpellMultiSpec = GP.SpellTrackedSpecValues, GP.IsAllSpecsSpellSpec, GP.CurrentSpellMultiSpec
 local EffectiveSpellSpec, SpellAuraValues, SetCurrentSpellAura = GP.EffectiveSpellSpec, GP.SpellAuraValues, GP.SetCurrentSpellAura
 local ClearCurrentSpellAura, CurrentSpellAura, CurrentSpellConfig = GP.ClearCurrentSpellAura, GP.CurrentSpellAura, GP.CurrentSpellConfig
-local PlacedConfig, FrameEffectConfig, CICategoryValues, CIFilterValues = GP.PlacedConfig, GP.FrameEffectConfig, GP.CICategoryValues, GP.CIFilterValues
-local CIModeValues = GP.CIModeValues
+local PlacedConfig, FrameEffectConfig = GP.PlacedConfig, GP.FrameEffectConfig
 local ControlMeta = GP.ControlMeta
--- A corner Custom Spell slot's "When: Show when missing" needs the Classic scan
--- backend (Game/Classic/Auras), the same fact the custom container reminders key
--- on. A Retail or WoW Forever AuraContainer slot never tells MSUF that its aura
--- is absent, so there the choice is offered disabled with its reason. A stored
--- "missing" stays as it is; the runtime shows such a slot while the aura is up.
-local CORNER_MISSING_AVAILABLE = MSUF.Client.IsClassic == true
-local cornerModeSource, cornerModeValues
-local function CornerModeValues()
-    local values = CIModeValues()
-    if CORNER_MISSING_AVAILABLE then return values end
-    if cornerModeSource ~= values then
-        cornerModeSource, cornerModeValues = values, {}
-        for i = 1, #values do
-            local copy = {}
-            for key, value in pairs(values[i]) do copy[key] = value end
-            if copy.value == "missing" then copy.disabled = true end
-            cornerModeValues[i] = copy
-        end
-    end
-    return cornerModeValues
-end
 local function ResolvePlacedSpellIndicatorControlVisibility(placed)
     local placedType = type(placed) == "table" and tostring(placed.type or "none"):lower() or "none"
     local iconSelected = placedType == "icon"
@@ -82,7 +60,6 @@ local function IconPackValues()
     end
     return values
 end
-local GROUP_NUMBER_STYLES = VT("PAREN", "(2)", "BRACKET", "[2]", "NONE", "2")
 local function StepMeta(ctx, path, step)
     local meta = ControlMeta(ctx, path)
     meta.step, meta.roundStep = step, true
@@ -427,16 +404,12 @@ end
 
 -- Explicit load-time exports for the following responsibility modules.
 Parts.AddCustomBuffSpellID = AddCustomBuffSpellID
-Parts.CICategoryValues = CICategoryValues
-Parts.CIFilterValues = CIFilterValues
-Parts.CORNER_MISSING_AVAILABLE = CORNER_MISSING_AVAILABLE
 Parts.CUSTOM_BUFF_COLOR = CUSTOM_BUFF_COLOR
 Parts.CUSTOM_BUFF_LIMIT = CUSTOM_BUFF_LIMIT
 Parts.C_Timer = C_Timer
 Parts.ClearCurrentSpellAura = ClearCurrentSpellAura
 Parts.Conf = Conf
 Parts.ControlMeta = ControlMeta
-Parts.CornerModeValues = CornerModeValues
 Parts.CurrentScope = CurrentScope
 Parts.CurrentSpellAura = CurrentSpellAura
 Parts.CurrentSpellConfig = CurrentSpellConfig
@@ -451,7 +424,6 @@ Parts.FRAME_EFFECT_TYPES = FRAME_EFFECT_TYPES
 Parts.FrameEffectConfig = FrameEffectConfig
 Parts.GF = GF
 Parts.GP = GP
-Parts.GROUP_NUMBER_STYLES = GROUP_NUMBER_STYLES
 Parts.ICON_EFFECT_TYPES = ICON_EFFECT_TYPES
 Parts.IsAllSpecsSpellSpec = IsAllSpecsSpellSpec
 Parts.IsCustomBuffEntry = IsCustomBuffEntry

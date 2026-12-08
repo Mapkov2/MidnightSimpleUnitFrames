@@ -15558,23 +15558,6 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupLayout.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupLayoutAdditional.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "loads": [
-        {
-          "document": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_AfterGroupPreview.xml",
-          "order": 7,
-          "line": "    <Script file=\"{file}\"/>\n"
-        }
-      ]
-    },
-    {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_GroupPreview.lua",
       "clients": [
         "Mainline",
@@ -16989,17 +16972,6 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group_Portrait.lua",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "Mists",
-        "TBC"
-      ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group.lua"
-    },
-    {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group_Order.lua",
       "clients": [
         "Mainline",
@@ -17731,7 +17703,7 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_CastbarGlobal.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17740,6 +17712,17 @@
         "TBC"
       ],
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_CastbarGlobal.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_ColorsGlobal.lua",
@@ -17786,7 +17769,7 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasStyling.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPortrait.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17795,6 +17778,17 @@
         "TBC"
       ],
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPortrait.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupAuras.lua",

@@ -53,11 +53,6 @@ M.SHARED_AURA_STYLE_CONTAINER_VALUES = VTP
 local CUSTOM_FRAME_EFFECTS = M.AuraSettings.CUSTOM_FRAME_EFFECTS
 local DEBUFF_TYPE_BORDER_MODE_VALUES = M.AuraSettings.DEBUFF_TYPE_BORDER_MODE_VALUES
 local COOLDOWN_SWIPE_DIRECTION_VALUES = M.AuraSettings.COOLDOWN_SWIPE_DIRECTION_VALUES
-M.AURA_STEALABLE_STYLE_VALUES = M.AURA_STEALABLE_STYLE_VALUES
-    or VTP "BORDER=Border|BORDER_ICON=Border + Icon|ICON=Icon"
-M.AURA_PANDEMIC_STYLE_VALUES = M.AURA_PANDEMIC_STYLE_VALUES
-    or VTP "BORDER=Border|TINT=Tint|BORDER_TINT=Border + Tint"
-M.AURA_PANDEMIC_BLEND_VALUES = M.AURA_PANDEMIC_BLEND_VALUES or VTP "ADD=Additive|BLEND=Normal"
 local AURA_SORT_DIRECTION_VALUES = M.AuraSettings.AURA_SORT_DIRECTION_VALUES
 local DURATION_BAR_DISPLAY_VALUES = M.AuraSettings.DURATION_BAR_DISPLAY_VALUES
 local DURATION_BAR_POSITION_VALUES = M.AuraSettings.DURATION_BAR_POSITION_VALUES
@@ -445,40 +440,6 @@ local function UnitBarAdapter(ctx, unit, kind)
     }
 end
 Parts.UnitBarAdapter = UnitBarAdapter
-
--- Native classification filters per lane: label, filter key, tooltip and the
--- keys an enabled filter clears. Read-only; the unit editor's filter rows (Specs/MSUF_Menu2_Specs_Auras.lua) iterate them.
-local UNIT_AURA_FILTER_SPECS = {
-    buff = {
-        { "Only mine", "onlyMine", "Only auras applied by the player." },
-        { "Important", "onlyImportant", "Only auras Blizzard flags as important." },
-        { "Applicable by me", "raid", "Helpful auras your character can apply (Blizzard RAID token)." },
-        { "Raid combat", "raidInCombat", "Blizzard's in-combat raid Buff filter." },
-        { "Also include nameplate-only", "includeNameplateOnly",
-            "Broadens the selected filter to also admit Buffs Blizzard marks nameplate-only; it is not a standalone only-filter." },
-        { "Dispellable / stealable by group", "includeDispellable", "Helpful enemy auras someone in your group can dispel, purge, or steal." },
-        { "Any dispel / steal type", "dispellableAny", "Helpful enemy auras with any dispel type, even when your group cannot remove them." },
-        { "External defensive", "externalDefensive", "External defensive Buffs." },
-        { "Big defensive", "bigDefensive", "MSUF's curated major-defensive Spell-ID list on friendly frames; Blizzard's safe native classification is used "
-            .. "where exact identity filtering is restricted." },
-        { "Cancelable", "cancelable", "Only cancelable Buffs.", { "notCancelable" } },
-        { "Not cancelable", "notCancelable", "Only non-cancelable Buffs.", { "cancelable" } },
-    },
-    debuff = {
-        { "Only mine", "onlyMine", "Only Debuffs applied by the player.", { "nonPlayer" } },
-        { "Important", "onlyImportant", "Only Debuffs Blizzard flags as important." },
-        { "Dispellable by me", "raid", "Harmful auras your character can dispel (Blizzard RAID token)." },
-        { "Raid combat", "raidInCombat", "Blizzard's in-combat raid Debuff filter." },
-        { "Also include nameplate-only", "includeNameplateOnly",
-            "Broadens the selected filter to also admit Debuffs Blizzard marks nameplate-only; it is not a standalone only-filter." },
-        { "Dispellable by group", "includeDispellable", "Debuffs someone in your group can dispel." },
-        { "Any dispel type", "dispellableAny", "Debuffs with a dispel type, even when your group cannot remove them." },
-        { "Crowd control", "crowdControl", "Crowd-control Debuffs." },
-        { "Non-player auras", "nonPlayer", "Only Debuffs not caused by any player or player pet.", { "onlyMine" } },
-    },
-}
-
-Parts.UNIT_AURA_FILTER_SPECS = UNIT_AURA_FILTER_SPECS
 
 -- Explicit load-time exports for the following responsibility modules.
 Parts.AURA_SORT_DIRECTION_VALUES = AURA_SORT_DIRECTION_VALUES

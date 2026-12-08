@@ -372,8 +372,8 @@
         },
         {
           "file": "Model/MSUF_Menu2_Model_GroupBars.lua",
-          "source_sha256": "4b184ed6084c53fb748650c2190ab0a95d1e52771793191b38f4f7e977de0eea",
-          "review_note": "2026-12-07 PORT7 M6: moved from Pages/MSUF_Menu2_GroupBars.lua into the group bars model; only its FILE string changed and the page registration stays in the Pages stub. No painter changed."
+          "source_sha256": "619631a24e04c3d4784f74cfbe22d4ada6a833c65a8e5757f4902b01b99951bf",
+          "review_note": "2026-12-07 PORT7 M6: moved from Pages/MSUF_Menu2_GroupBars.lua into the group bars model; only its FILE string changed and the page registration stays in the Pages stub. No painter changed. 2026-12-07 PORT7 S-Group/Auras: the dispel trigger, symbol mode, growth and anchor value lists and the preview reason string moved into Specs/MSUF_Menu2_Specs_GroupIndicators.lua, their only reader; SetDispelPreview takes the group as an argument, which its only caller always passes, and no longer falls back to the shown group; nothing in Preview/ reads any of them. No painter changed."
         },
         {
           "file": "Model/MSUF_Menu2_Model_UnitSectionShared.lua",

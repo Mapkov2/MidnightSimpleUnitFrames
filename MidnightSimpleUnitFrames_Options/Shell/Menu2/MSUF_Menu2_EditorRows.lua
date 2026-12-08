@@ -208,6 +208,20 @@ function Rows.Owns(widget)
     return false
 end
 
+-- W.Dropdown, W.Segment and W.TextInput give their title no width (the 7.0 pages sized it through W.MoveWidget). An unsized title
+-- keeps the width its text had before the menu font applied, and a longer title is cut. In a row a title has the row's width,
+-- and reads from the left, where the editor row always drew it.
+local UNSIZED_TITLES = { dropdown = true, segment = true, textinput = true }
+local function FitTitles(row)
+    for _, control in ipairs({ row:GetChildren() }) do
+        local title = UNSIZED_TITLES[control._msuf2ControlKind] and control._msuf2Title
+        if title then
+            title:SetWidth(row:GetWidth())
+            title:SetJustifyH("LEFT")
+        end
+    end
+end
+
 -- The spec row builder (MSUF_Menu2_EditorSpecRows.lua) supplies the owning factory of the row's control.
 function Rows.BuildRow(parent, setting)
     local ctx = assert(setting.context, "editor row requires its native context")
@@ -217,6 +231,7 @@ function Rows.BuildRow(parent, setting)
     row._msuf2Width, row._msuf2ContentX, row._msuf2CursorY = width + 14, 0, 0
     row:SetSize(width, setting.height or 48)
     local widget = assert(setting.build, "editor row requires its builder")(ctx, row)
+    FitTitles(row)
     local spec = assert(widget._msuf2ControlSchema, "editor row requires a setting declaration")
     if not spec.setting and spec.ephemeralReason then return widget, row end
     return Schema.SetSetting(widget, assert(spec.setting, "editor row must declare a saved setting")), row

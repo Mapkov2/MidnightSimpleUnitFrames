@@ -29,7 +29,6 @@ local floor = Parts.floor
 local max = Parts.max
 local min = Parts.min
 local UsesWeakenedSoulFilter = MSUF.GF.SpellIndicatorUsesWeakenedSoulFilter
-local WEAKENED_SOUL_DUPLICATES_REASON = "The debuff filter workaround for Weakened Soul cannot hide duplicate icons."
 
 local function CombatLocked()
     if type(M.IsConfigCombatLocked) == "function" then return M.IsConfigCombatLocked() == true end
@@ -126,9 +125,9 @@ Parts.StyleAlphaGet, Parts.StyleAlphaConvert, Parts.SwipeDirectionGet, Parts.Swi
     StyleAlphaGet, StyleAlphaConvert, SwipeDirectionGet, SwipeDirectionConvert
 Parts.SpellStyleOwner, Parts.SpellRecordOwner = StyleOwner, RecordOwner
 Parts.IconScaleLifecycle, Parts.RefreshSpellPreviewOnly = IconScaleLifecycle, RefreshPreviewOnly
-Parts.WEAKENED_SOUL_DUPLICATES_REASON, Parts.UsesWeakenedSoulFilter = WEAKENED_SOUL_DUPLICATES_REASON, UsesWeakenedSoulFilter
+Parts.UsesWeakenedSoulFilter = UsesWeakenedSoulFilter
 
-local function TrackedSpecCommand(RefreshSpellIndicatorState, RequestSpellControlRefresh)
+local function TrackedSpecCommand()
     return {
     get = function()
         local cfg = SpellIndicators(CurrentScope())
@@ -157,22 +156,17 @@ local function TrackedSpecCommand(RefreshSpellIndicatorState, RequestSpellContro
         after = function()
             QueueSpellIndicators(CurrentScope())
             RefreshGFPreview()
-            RefreshSpellIndicatorState()
-            RequestSpellControlRefresh("gf-spell-multi-track")
         end
     } --[[schema setter: J5.Spell.Tracked]]
     }
 end
--- The typed commands of the Show spell indicators, Spec and multi-spec rows. The two functions run after a write; the editor
--- refreshes its rows itself and hands in functions that do nothing.
-local function SpellCommands(RefreshSpellIndicatorState, RequestSpellControlRefresh)
-    local function ChangedSpec(kind, reason)
+-- The typed commands of the Show spell indicators, Spec and multi-spec rows; the editor refreshes its rows itself after a write.
+local function SpellCommands()
+    local function ChangedSpec(kind)
         EnsureSpellDefaults(kind, EffectiveSpellSpec(kind))
         CurrentSpellAura(kind)
         QueueSpellIndicators(kind)
         RefreshGFPreview()
-        RefreshSpellIndicatorState()
-        RequestSpellControlRefresh(reason)
     end
     return {
         enabled = {
@@ -186,13 +180,11 @@ local function SpellCommands(RefreshSpellIndicatorState, RequestSpellControlRefr
             if SPELL_INDICATORS_121_PTR_DISABLED then
                 SpellIndicators(CurrentScope()).enabled = false
                 QueueSpellIndicators(CurrentScope())
-                RefreshSpellIndicatorState()
                 return
             end
             SpellIndicators(CurrentScope()).enabled = value and true or false
             EnsureSpellDefaults(CurrentScope(), EffectiveSpellSpec(CurrentScope()))
             QueueSpellIndicators(CurrentScope())
-            RefreshSpellIndicatorState()
         end,
         },
         spec = {
@@ -202,7 +194,7 @@ local function SpellCommands(RefreshSpellIndicatorState, RequestSpellControlRefr
         set = function(value)
             local kind = CurrentScope()
             SpellIndicators(kind).spec = value or "auto"
-            ChangedSpec(kind, "gf-spell-spec")
+            ChangedSpec(kind)
         end,
         },
         multiSpec = {
@@ -213,10 +205,10 @@ local function SpellCommands(RefreshSpellIndicatorState, RequestSpellControlRefr
             local kind = CurrentScope()
             M.gfSpellMultiSpecSelection = M.gfSpellMultiSpecSelection or {}
             M.gfSpellMultiSpecSelection[kind] = value or ""
-            ChangedSpec(kind, "gf-spell-multi-spec")
+            ChangedSpec(kind)
         end,
         },
-        tracked = TrackedSpecCommand(RefreshSpellIndicatorState, RequestSpellControlRefresh),
+        tracked = TrackedSpecCommand(),
     }
 end
 -- The record the selected spell's Layer slider edits: the spell's own, or the section's while no spell is selected.
@@ -244,20 +236,6 @@ local function SpellIDsText(value)
     local ids = CustomBuffSpellIDs(value)
     return ids and CustomBuffSpellIDListText(ids) or ""
 end
-local ONLY_MINE_SET = "Resolves the currently selected record or text slot at input time."
--- The first edit of Only show my casts materializes this spell's stock placement and frame effect.
-local ONLY_MINE_COMPANIONS = {
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}._msufCustomOnlyOwnExplicit",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.enabled",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.type",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.anchor",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.x",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.y",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.size",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.type",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.color",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.priority",
-}
 local function OnlyMineGet()
     local cfg = CurrentSpellConfig(CurrentScope(), false)
     if not cfg then return false end
@@ -373,5 +351,5 @@ local function FrameAlphaAfterWrite(frame, alpha) if frame.color then frame.colo
 Parts.FrameAlphaGet, Parts.FrameAlphaConvert, Parts.FrameAlphaAfterWrite = FrameAlphaGet, FrameAlphaConvert, FrameAlphaAfterWrite
 Parts.PlacedDefaults, Parts.FrameDefaults = PlacedDefaults, FrameDefaults
 Parts.SpellColorOptions, Parts.FrameColorOptions = SpellColorOptions, FrameColorOptions
-Parts.SpellIDsText, Parts.OnlyMineGet, Parts.OnlyMineSet, Parts.ONLY_MINE_COMPANIONS = SpellIDsText, OnlyMineGet, OnlyMineSet, ONLY_MINE_COMPANIONS
-Parts.AutoBlacklistGet, Parts.AutoBlacklistAccept, Parts.ONLY_MINE_SET = AutoBlacklistGet, AutoBlacklistAccept, ONLY_MINE_SET
+Parts.SpellIDsText, Parts.OnlyMineGet, Parts.OnlyMineSet = SpellIDsText, OnlyMineGet, OnlyMineSet
+Parts.AutoBlacklistGet, Parts.AutoBlacklistAccept = AutoBlacklistGet, AutoBlacklistAccept

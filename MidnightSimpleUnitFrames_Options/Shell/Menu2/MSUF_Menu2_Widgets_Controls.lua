@@ -1089,7 +1089,10 @@ local function CreateSliderValueCluster(section, slider, editW, valueH)
         SetSearchText(btn, text)
         MarkControlPart(btn, slider)
         T.ApplyMenuFont(btn._msuf2Label, 0, "control")
-        return T.CenterButtonLabel(btn)
+        T.CenterButtonLabel(btn)
+        -- The centred label keeps the width its text had before the menu font applied, narrower than the glyph: it has its button's.
+        btn._msuf2Label:SetWidth(btn:GetWidth())
+        return btn
     end
     local minus = StepButton("-")
     local edit = PixelLayoutRegion(CreateFrame("EditBox", nil, section, "InputBoxTemplate"))

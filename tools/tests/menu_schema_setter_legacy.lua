@@ -492,7 +492,7 @@ return {
             else GP.SetG(key, nextValue, reason, { castbar = true, preview = true }) end
             if def.after then def.after(nextValue) end
         end]====] } },
-    ["Group.Portrait"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group_Portrait.lua", source = [====[set = function(value)
+    ["Group.Portrait"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPortrait.lua", source = [====[set = function(value)
                 if controlKind == "toggle" then value = value and true or false
                 elseif controlKind == "slider" then value = tonumber(value) or default
                 else value = row.normalize and row.normalize(value or default) or (value or default) end
@@ -657,7 +657,7 @@ return {
                 SetValue("portraitSizeMode", value == "SEPARATE" and "SEPARATE" or "UNIFORM")
                 RefreshPortraitControls()
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPortrait.lua",
             source = [====[set = function(value)
             P.SetValue(ctx, "portraitSizeMode", value == "SEPARATE" and "SEPARATE" or "UNIFORM")
         end]====] } },
@@ -680,7 +680,7 @@ return {
             conf.anchorToFrame = selectedValue1
             gp.QueueGF(gp.CurrentScope(), "rebuild")
         end]====] } },
-    ["H4.GroupLayoutAdditional.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupLayoutAdditional.lua", source = [====[set = function(v) GP.Set(GP.CurrentScope(), key, max(0, min(100, floor((tonumber(v) or 0) + 0.5))) / 100, "rebuild") end]====] },
+    ["H4.GroupLayoutAdditional.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua", source = [====[set = function(v) GP.Set(GP.CurrentScope(), key, max(0, min(100, floor((tonumber(v) or 0) + 0.5))) / 100, "rebuild") end]====] },
     ["H4.ResourceExtras.1"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_ResourceExtras.lua", source = [====[row.set=function(value)
             Bars()[group.master]=value and true or false
             FocusExample(page,group)
@@ -840,7 +840,7 @@ return {
                 SetValue(key, value)
                 return true
             end]====] },
-    ["H4.Group.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Group_Portrait.lua", source = [====[set = function(value)
+    ["H4.Group.4"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPortrait.lua", source = [====[set = function(value)
                 if controlKind == "toggle" then value = value and true or false
                 elseif controlKind == "slider" then value = tonumber(value) or default
                 else value = row.normalize and row.normalize(value or default) or (value or default) end
@@ -1008,7 +1008,7 @@ return {
 item.filters.maxDuration = Round(min(180, max(0, tonumber(value) or 0)))
                 Apply("AURAS3_CUSTOM_MAX_DURATION", true)
 end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.filters.maxDuration = M.AuraSettings.Round(math.min(180, math.max(0, tonumber(value) or 0)))
             Apply("AURAS3_CUSTOM_MAX_DURATION", true)
@@ -1018,7 +1018,7 @@ end]====],
             reason = "Defensive Buffs and Dots on target share the editor's one Hide permanent row with Custom 1-3 (one control id, one write table)",
             successor = "J5.CustomStyle.4",
             evidence = {
-                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+                { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
                     [[Custom("filters", "filters.hide-permanent", ALL, function(ctx, _, item, C, Apply, index)]] },
             },
         },
@@ -1030,7 +1030,7 @@ end]====],
                 item.filters.enabled = value == true
                 Apply("AURAS3_CUSTOM_FILTER_ENABLE", true)
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.filters%.enabled$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.filters%.enabled$",
             source = [====[set = function(value)
             item.filters.enabled = value == true
             Apply("AURAS3_CUSTOM_FILTER_ENABLE", true)
@@ -1039,7 +1039,7 @@ end]====],
                 item.filters.hidePermanent = value == true
                 Apply("AURAS3_CUSTOM_HIDE_PERMANENT", true)
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.filters%.hide%-permanent$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.filters%.hide%-permanent$",
             source = [====[set = function(value)
             item.filters.hidePermanent = value == true
             Apply("AURAS3_CUSTOM_HIDE_PERMANENT", true)
@@ -1048,7 +1048,7 @@ end]====],
                 item.placed.anchor = value or "TOPRIGHT"
                 Apply("AURAS3_CUSTOM_ANCHOR")
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.placed.anchor = value or "TOPRIGHT"
             Apply("AURAS3_CUSTOM_ANCHOR")
@@ -1057,7 +1057,7 @@ end]====],
                 item.placed.growth = value or "LEFTDOWN"
                 Apply("AURAS3_CUSTOM_GROWTH", true)
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.placed.growth = value or "LEFTDOWN"
             Apply("AURAS3_CUSTOM_GROWTH", true)
@@ -1067,7 +1067,7 @@ end]====],
                 Apply("AURAS3_CUSTOM_APPEARANCE_" .. key:upper())
                 if type(afterSet) == "function" then afterSet() end
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "*",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "*",
             source = [====[set = function(value)
             item.placed[key] = tonumber(value) or fallback
             Apply("AURAS3_CUSTOM_APPEARANCE_" .. key:upper())
@@ -1076,7 +1076,7 @@ end]====],
                 item.placed.pandemicStyle = value or "BORDER"
                 Apply("AURAS3_TARGET_DOT_PANDEMIC_STYLE", true)
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.pandemic%.style$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.pandemic%.style$",
             source = [====[set = function(value)
             item.placed.pandemicStyle = value or "BORDER"
             Apply("AURAS3_TARGET_DOT_PANDEMIC_STYLE", true)
@@ -1085,7 +1085,7 @@ end]====],
                 item.placed.pandemicBlend = value == "BLEND" and "BLEND" or "ADD"
                 Apply("AURAS3_TARGET_DOT_PANDEMIC_BLEND", true)
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.placed.pandemicBlend = value == "BLEND" and "BLEND" or "ADD"
             Apply("AURAS3_TARGET_DOT_PANDEMIC_BLEND", true)
@@ -1094,7 +1094,7 @@ end]====],
                 item.placed.pandemicBorderAlpha = (tonumber(value) or 100) / 100
                 Apply("AURAS3_TARGET_DOT_PANDEMIC_BORDER_ALPHA", true)
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.pandemic%.border%-opacity$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.pandemic%.border%-opacity$",
             source = [====[set = function(value)
             item.placed.pandemicBorderAlpha = (tonumber(value) or 100) / 100
             Apply("AURAS3_TARGET_DOT_PANDEMIC_BORDER_ALPHA", true)
@@ -1103,7 +1103,7 @@ end]====],
                 item.placed.pandemicTintAlpha = (tonumber(value) or 22) / 100
                 Apply("AURAS3_TARGET_DOT_PANDEMIC_TINT_ALPHA", true)
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.pandemic%.tint%-opacity$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.pandemic%.tint%-opacity$",
             source = [====[set = function(value)
             item.placed.pandemicTintAlpha = (tonumber(value) or 22) / 100
             Apply("AURAS3_TARGET_DOT_PANDEMIC_TINT_ALPHA", true)
@@ -1112,7 +1112,7 @@ end]====],
             item.placed.iconZoom = tonumber(value) or 100
             Apply("AURAS3_CUSTOM_APPEARANCE_ICONZOOM")
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.icon%-zoom$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.appearance%.icon%-zoom$",
             source = [====[set = function(value)
             item.placed.iconZoom = tonumber(value) or 100
             Apply("AURAS3_CUSTOM_APPEARANCE_ICONZOOM")
@@ -1121,7 +1121,7 @@ end]====],
             item.placed.showTooltip = value == true
             Apply("AURAS3_CUSTOM_TOOLTIP")
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.tooltip$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.appearance%.tooltip$",
             source = [====[set = function(value)
             item.placed.showTooltip = value == true
             Apply("AURAS3_CUSTOM_TOOLTIP")
@@ -1130,7 +1130,7 @@ end]====],
             item.placed.alpha = (tonumber(value) or 100) / 100
             Apply("AURAS3_CUSTOM_ALPHA")
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.placed.alpha = (tonumber(value) or 100) / 100
             Apply("AURAS3_CUSTOM_ALPHA")
@@ -1139,7 +1139,7 @@ end]====],
             item.placed.stylePadding = tonumber(value) or 0
             Apply("AURAS3_CUSTOM_STYLE_PADDING")
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.style%-padding$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.appearance%.style%-padding$",
             source = [====[set = function(value)
             item.placed.stylePadding = tonumber(value) or 0
             Apply("AURAS3_CUSTOM_STYLE_PADDING")
@@ -1148,7 +1148,7 @@ end]====],
                 item.placed.debuffTypeBorderMode = value or "OFF"
                 Apply("AURAS3_CUSTOM_DEBUFF_TYPE_BORDER")
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.dispel%-type%-border$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.dispel%-type%-border$",
             source = [====[set = function(value)
             item.placed.debuffTypeBorderMode = value or "OFF"
             Apply("AURAS3_CUSTOM_DEBUFF_TYPE_BORDER")
@@ -1157,7 +1157,7 @@ end]====],
             item.placed.showStacks = value == true
             Apply("AURAS3_CUSTOM_STACKS", true)
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.stack%-count$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.appearance%.stack%-count$",
             source = [====[set = function(value)
             item.placed.showStacks = value == true
             Apply("AURAS3_CUSTOM_STACKS", true)
@@ -1166,7 +1166,7 @@ end]====],
                 item.placed.stackAnchor = value or "BOTTOMRIGHT"
                 Apply("AURAS3_CUSTOM_STACK_ANCHOR")
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.stack%-anchor$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.stack%-anchor$",
             source = [====[set = function(value)
             item.placed.stackAnchor = value or "BOTTOMRIGHT"
             Apply("AURAS3_CUSTOM_STACK_ANCHOR")
@@ -1175,7 +1175,7 @@ end]====],
             item.placed.showCooldown = value == true
             Apply("AURAS3_CUSTOM_COOLDOWN", true)
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.cooldown%-text$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.appearance%.cooldown%-text$",
             source = [====[set = function(value)
             item.placed.showCooldown = value == true
             Apply("AURAS3_CUSTOM_COOLDOWN", true)
@@ -1184,7 +1184,7 @@ end]====],
             item.placed.showCooldownSwipe = value == true
             Apply("AURAS3_CUSTOM_SWIPE", true)
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.cooldown%-swipe$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.appearance%.cooldown%-swipe$",
             source = [====[set = function(value)
             item.placed.showCooldownSwipe = value == true
             Apply("AURAS3_CUSTOM_SWIPE", true)
@@ -1193,7 +1193,7 @@ end]====],
                 item.placed.cooldownAnchor = value or "CENTER"
                 Apply("AURAS3_CUSTOM_COOLDOWN_ANCHOR")
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.cooldown%-anchor$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.cooldown%-anchor$",
             source = [====[set = function(value)
             item.placed.cooldownAnchor = value or "CENTER"
             Apply("AURAS3_CUSTOM_COOLDOWN_ANCHOR")
@@ -1202,7 +1202,7 @@ end]====],
                 item.placed.cooldownSwipeReverse = value == "REVERSE"
                 Apply("AURAS3_CUSTOM_SWIPE_DIRECTION")
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.placed.cooldownSwipeReverse = value == "REVERSE"
             Apply("AURAS3_CUSTOM_SWIPE_DIRECTION")
@@ -1211,7 +1211,7 @@ end]====],
                 item.frame.type = value or "none"
                 Apply("AURAS3_CUSTOM_EFFECT")
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.frame.type = value or "none"
             Apply("AURAS3_CUSTOM_EFFECT")
@@ -1220,7 +1220,7 @@ end]====],
                 item.frame.layer = floor(tonumber(value) or 0)
                 Apply("AURAS3_CUSTOM_EFFECT_LAYER")
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.frame.layer = math.floor(tonumber(value) or 0)
             Apply("AURAS3_CUSTOM_EFFECT_LAYER")
@@ -1229,7 +1229,7 @@ end]====],
                 item.frame.thickness = tonumber(value) or 2
                 Apply("AURAS3_CUSTOM_EFFECT_THICKNESS")
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.effect%.thickness$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.effect%.thickness$",
             source = [====[set = function(value)
             item.frame.thickness = tonumber(value) or 2
             Apply("AURAS3_CUSTOM_EFFECT_THICKNESS")
@@ -1238,7 +1238,7 @@ end]====],
                 item.frame.priority = tonumber(value) or 5
                 Apply("AURAS3_CUSTOM_EFFECT_PRIORITY")
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.effect%.priority$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.effect%.priority$",
             source = [====[set = function(value)
             item.frame.priority = tonumber(value) or 5
             Apply("AURAS3_CUSTOM_EFFECT_PRIORITY")
@@ -1247,7 +1247,7 @@ end]====],
                     item.frame.onlyInPandemicWindow = value == true
                     Apply("AURAS3_TARGET_DOT_EFFECT_PANDEMIC_ONLY", true)
                 end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.effect%.only%-during%-pandemic%-window$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.effect%.only%-during%-pandemic%-window$",
             source = [====[set = function(value)
             item.frame.onlyInPandemicWindow = value == true
             Apply("AURAS3_TARGET_DOT_EFFECT_PANDEMIC_ONLY", true)
@@ -1256,7 +1256,7 @@ end]====],
                 item.placed.sortReverse = value == "REVERSE"
                 Apply("AURAS3_CUSTOM_SORT_DIRECTION")
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.placed.sortReverse = value == "REVERSE"
             Apply("AURAS3_CUSTOM_SORT_DIRECTION")
@@ -1265,7 +1265,7 @@ end]====],
                     item.portraitMaxIcons = max(1, min(8, floor((tonumber(value) or 1) + 0.5)))
                     Apply(reason, true)
                 end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.portraitMaxIcons = math.max(1, math.min(8, math.floor((tonumber(value) or 1) + 0.5)))
             Apply(reason, true)
@@ -1274,7 +1274,7 @@ end]====],
                     item[key] = value == true
                     Apply(reason, true)
                 end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item[key] = value == true
             Apply(reason, true)
@@ -1283,7 +1283,7 @@ end]====],
                 item.placed[key] = value == true
                 Apply(reason, true)
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.placed[key] = value == true
             Apply(reason, true)
@@ -1292,7 +1292,7 @@ end]====],
             item.placed.reminderAlpha = max(0.1, min(1, (tonumber(value) or 45) / 100))
             Apply("AURAS3_CUSTOM_REMINDER_ALPHA", true)
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.placed.reminderAlpha = math.max(0.1, math.min(1, (tonumber(value) or 45) / 100))
             Apply("AURAS3_CUSTOM_REMINDER_ALPHA", true)
@@ -1301,7 +1301,7 @@ end]====],
             item.enabled = value == true
             Apply("AURAS3_CUSTOM_CONTAINER_ENABLE")
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.setup%.enabled$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.setup%.enabled$",
             source = [====[set = function(value)
             item.enabled = value == true
             Apply("AURAS3_CUSTOM_CONTAINER_ENABLE")
@@ -1310,7 +1310,7 @@ end]====],
             item.name = (value == "" or value == shownFactoryName) and factoryName or value
             Apply("AURAS3_CUSTOM_CONTAINER_NAME")
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             item.name = (value == "" or value == shown) and factory or value
             Apply("AURAS3_CUSTOM_CONTAINER_NAME")
@@ -1366,7 +1366,7 @@ end]====],
             Apply("AURAS3_CUSTOM_REMINDER", true)
             Repaint(ctx)
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             if not CP().REMINDERS_AVAILABLE then return end
             item.placed.reminderEnabled = value == "reminder"
@@ -1377,7 +1377,7 @@ end]====],
                     if spec[2] == "layer" then item.layer = floor(tonumber(value) or spec[5]) else item.placed[spec[2]] = tonumber(value) or spec[5] end
                     Apply("AURAS3_CUSTOM_" .. spec[2]:upper())
                 end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             source = [====[set = function(value)
             if key == "layer" then item.layer = math.floor(tonumber(value) or default) else item.placed[key] = tonumber(value) or default end
             Apply("AURAS3_CUSTOM_" .. key:upper())
@@ -1387,7 +1387,7 @@ end]====],
                 Apply("AURAS3_TARGET_DOT_PANDEMIC", true)
                 if RefreshPandemicState then RefreshPandemicState() end
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.pandemic%.enabled$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.appearance%.pandemic%.enabled$",
             source = [====[set = function(value)
             item.placed.pandemicEnabled = value == true
             Apply("AURAS3_TARGET_DOT_PANDEMIC", true)
@@ -1397,7 +1397,7 @@ end]====],
                 Apply(reason)
                 RefreshCustomDurationBarState()
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua",
             match = "%.duration%-display$|%.duration%-position$|%.duration%-direction$",
             source = [====[set = function(value)
             item.placed[key] = value or fallback
@@ -1408,7 +1408,7 @@ end]====],
             Apply("AURAS3_CUSTOM_DURATION_BAR")
             RefreshCustomDurationBarState()
         end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Auras.lua", match = "%.appearance%.duration%-bar$",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_AurasCustom.lua", match = "%.appearance%.duration%-bar$",
             source = [====[set = function(value)
             item.placed.showDurationBar = value == true
             Apply("AURAS3_CUSTOM_DURATION_BAR")
@@ -1581,7 +1581,7 @@ end]====],
                 SetValue("portraitMode", value)
                 RefreshPortraitControls()
             end]====],
-        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
+        spec = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPortrait.lua",
             source = [====[set = function(value)
             value = value == "RIGHT" and "RIGHT" or "LEFT"
             M._msuf2LastGroupPortraitSide = value

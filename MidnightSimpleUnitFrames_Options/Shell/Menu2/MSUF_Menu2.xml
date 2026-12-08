@@ -75,11 +75,13 @@
     <Script file="Specs\MSUF_Menu2_Specs_Power.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_Castbar.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_Auras.lua"/>
+    <Script file="Specs\MSUF_Menu2_Specs_AurasCustom.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_CastbarGlobal.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_ColorsGlobal.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_BarsGlobal.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_AurasStyling.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_GroupLayout.lua"/>
+    <Script file="Specs\MSUF_Menu2_Specs_GroupPortrait.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_GroupLayoutAdditional.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_GroupAuras.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_GroupIndicators.lua"/>
