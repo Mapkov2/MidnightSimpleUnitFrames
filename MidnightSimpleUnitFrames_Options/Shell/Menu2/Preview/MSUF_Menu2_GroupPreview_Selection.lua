@@ -267,6 +267,8 @@ local function RefreshHandleSelection(box, only)
                     handle:SetBackdropColor(r * 0.12, g * 0.12, b * 0.12, alpha)
                 end
                 if handle._cfgText and handle.SetBackdropColor then handle:SetBackdropColor(0, 0, 0, 0) end
+                -- The gear's help tooltip comes with its record, which may still wait for a reader: register it first.
+                if guidesOn and isSelected then M.RuntimeControlCatalog.RunDeferredFor(handle) end
                 if handle._msuf2SettingsGear then handle._msuf2SettingsGear:SetShown(guidesOn and isSelected) end
             end
         end

@@ -654,12 +654,63 @@ end
 -- Bindings and Search share this registration entry point.
 M.RegisterRuntimeControl = Catalog.Register
 
+-- Registrations a preview puts off until this catalog or the search index is read: its handles and their gears are
+-- a fifth of an editor's first open and only search asks for them. A batch belongs to the page entry built for its
+-- page key and registers under that key on the first read made while that entry is the built one. A parked layout
+-- keeps it waiting and a released one drops it, the way their registered controls are cleared and restored.
+local deferred, deferredBatchOf = {}, {}
+--- A batch for register(subject, pageKey); nil when pageKey has no built entry to tie it to.
+function Catalog.DeferBatch(pageKey, register)
+    local entry = M.cache[pageKey]
+    if not entry then return nil end
+    local batch = { entry = entry, register = register }
+    deferred[#deferred + 1] = batch
+    return batch
+end
+--- Queues subject on batch while the batch waits and its page is the active, built one. False: register it now.
+function Catalog.Defer(batch, subject)
+    if not batch or batch.done or M.cache[M.activeKey] ~= batch.entry then return false end
+    batch[#batch + 1] = subject
+    deferredBatchOf[subject] = batch
+    return true
+end
+local function RunDeferredSubject(batch, subject)
+    if deferredBatchOf[subject] ~= batch then return end
+    deferredBatchOf[subject] = nil
+    batch.register(subject, batch.entry.key)
+end
+--- Registers one waiting subject ahead of its batch, for a caller that must see its records now.
+function Catalog.RunDeferredFor(subject)
+    local batch = deferredBatchOf[subject]
+    if batch and M.cache[batch.entry.key] == batch.entry then RunDeferredSubject(batch, subject) end
+end
+function Catalog.RunDeferred()
+    if not deferred[1] then return end
+    local batches = deferred
+    deferred = {}
+    for i = 1, #batches do
+        local batch = batches[i]
+        local entry = batch.entry
+        if M.cache[entry.key] == entry then
+            batch.done = true
+            for k = 1, #batch do RunDeferredSubject(batch, batch[k]) end
+        elseif entry.wrapper:GetParent() then
+            deferred[#deferred + 1] = batch
+        else
+            batch.done = true
+        end
+    end
+end
+local RunDeferred = Catalog.RunDeferred
+
 function Catalog.Get(controlId)
+    RunDeferred()
     return STATE.byId[controlId]
 end
 -- Query on demand: search enumeration does not copy every command's full
 -- physical write family. Each caller gets an independent snapshot.
 function Catalog.GetWriteContract(controlId)
+    RunDeferred()
     local record = STATE.byId[controlId]
     local writes = record and record.writes
     if not writes then return nil end
@@ -724,6 +775,7 @@ local function PublicRecord(record)
 end
 
 function Catalog.GetRecords()
+    RunDeferred()
     local records = SortedRecords()
     local out = {}
     for i = 1, #records do
@@ -737,6 +789,7 @@ end
 --- or setting-key inference. Changelog links use this path so a renamed label or
 --- a second similarly named control can never redirect the click elsewhere.
 function Catalog.ResolveExactTarget(pageKey, descriptor)
+    RunDeferred()
     pageKey = CleanText(pageKey)
     descriptor = type(descriptor) == "table" and descriptor or nil
     local controlId = descriptor and CleanText(descriptor.controlId) or ""
@@ -789,6 +842,7 @@ end
 -- setting index: exact navigation is a cold user action and should not add idle
 -- memory for thousands of controls.
 function Catalog.FindBySettingKey(settingKey, pageKey)
+    RunDeferred()
     settingKey = CleanText(settingKey)
     pageKey = CleanText(pageKey)
     if settingKey == "" then return nil end

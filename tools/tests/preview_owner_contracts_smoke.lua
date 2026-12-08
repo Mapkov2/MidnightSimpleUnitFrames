@@ -71,7 +71,7 @@ for name, domains in pairs(contracts) do
     end
 end
 local selection = mw.core.UFPreviewSelection
-for key in ("SelectHandle RefreshVisuals ReadOffsets WriteOffsets NudgeSelected StatusRefresh GearOptions"):gmatch("%S+") do
+for key in ("SelectHandle RefreshVisuals ReadOffsets WriteOffsets NudgeSelected StatusRefresh EnsureGear"):gmatch("%S+") do
     local value = assert(selection[key])
     selection[key] = nil
     local chunk = assert(loadfile(root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_UnitPreview_Input.lua"))

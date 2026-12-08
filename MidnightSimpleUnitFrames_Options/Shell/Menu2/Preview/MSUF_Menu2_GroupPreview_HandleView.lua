@@ -86,10 +86,24 @@ end
 local function GroupGearClassification()
     return tostring(M.activeKey or ""):match("^gf_") and "action" or "navigation"
 end
--- Registers the handle as a preview control and, when the helper exists, its open-settings gear.
+-- Registers the handle and its open-settings gear as preview controls.
+local function RegisterHandleRecords(st, handle)
+    local key, label, gear = handle._key, handle._msuf2RecordLabel, handle._msuf2SettingsGear
+    st.RegisterPreviewControl(handle, "handle." .. tostring(key), label, "button", "ephemeral")
+    if not gear then return end
+    st.RegisterPreviewControl(gear, "handle." .. tostring(key) .. ".open_settings",
+        M.Format("Open %s settings", M.Tr(label)), "button", GroupGearClassification(), {
+            historyMode = "none",
+            help = "Opens the exact Group Frames settings section for this preview element.",
+            command = gear._msuf2GroupPreviewOpenCommand,
+        })
+end
+-- Builds the handle's commands and gear. The gear is built with its handle: it shares a level with the frame its preview
+-- element draws in, and building it later could draw it above that frame. Only the records wait for a reader; they
+-- register under the page key active now (RuntimeControlCatalog.DeferBatch).
 local function RegisterHandleControls(st, handle, key, label)
     local box, M, T, Tr, PreviewHelpers = st.box, st.M, st.T, st.TR, st.PreviewHelpers
-    local SelectHandle, OpenHandleSettings, RegisterPreviewControl = st.SelectHandle, st.OpenHandleSettings, st.RegisterPreviewControl
+    local SelectHandle, OpenHandleSettings = st.SelectHandle, st.OpenHandleSettings
     handle._msuf2CommandAction = {
         kind = "button",
         historyMode = "none",
@@ -103,26 +117,28 @@ local function RegisterHandleControls(st, handle, key, label)
             return box._selectedHandle == handle
         end,
     }
-    RegisterPreviewControl(handle, "handle." .. tostring(key), label or key, "button", "ephemeral")
-    if not PreviewHelpers.EnsurePreviewHandleGear then return end
-    local gear = PreviewHelpers.EnsurePreviewHandleGear(handle, {
-        T = T,
-        Tr = Tr,
-        shown = false,
-        openSettings = OpenHandleSettings,
-    })
-    if not gear then return end
-    gear._msuf2GroupPreviewOpenCommand = gear._msuf2GroupPreviewOpenCommand or {
-        kind = "button",
-        historyMode = "none",
-        set = function() return OpenHandleSettings(handle) end,
-    }
-    RegisterPreviewControl(gear, "handle." .. tostring(key) .. ".open_settings",
-        M.Format("Open %s settings", M.Tr(label or key)), "button", GroupGearClassification(), {
-            historyMode = "none",
-            help = "Opens the exact Group Frames settings section for this preview element.",
-            command = gear._msuf2GroupPreviewOpenCommand,
+    handle._msuf2RecordLabel = label or key
+    if PreviewHelpers.EnsurePreviewHandleGear then
+        local gear = PreviewHelpers.EnsurePreviewHandleGear(handle, {
+            T = T,
+            Tr = Tr,
+            shown = false,
+            openSettings = OpenHandleSettings,
         })
+        gear._msuf2GroupPreviewOpenCommand = gear._msuf2GroupPreviewOpenCommand or {
+            kind = "button",
+            historyMode = "none",
+            set = function() return OpenHandleSettings(handle) end,
+        }
+    end
+    local Catalog = M.RuntimeControlCatalog
+    st.recordBatch = st.recordBatch or Catalog.DeferBatch(M.activeKey, function(subject, pageKey)
+        local activeKey = M.activeKey
+        M.activeKey = pageKey
+        RegisterHandleRecords(st, subject)
+        M.activeKey = activeKey
+    end)
+    if not Catalog.Defer(st.recordBatch, handle) then RegisterHandleRecords(st, handle) end
 end
 
 function Stage.BindHandleFactory(st)

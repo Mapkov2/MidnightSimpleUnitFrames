@@ -406,7 +406,8 @@ function Proofs.gear(scope, key, part)
     Settle()
     local box = ui and (ui.unitBox or ui.previewBox)
     for _, handle in ipairs(box and box.handles or {}) do
-        local gear = handle._key == key and handle._msuf2SettingsGear
+        -- A gear is built on first use (hover, selection or a catalog read): build it the way the hover does.
+        local gear = handle._key == key and core.UFPreviewSelection.EnsureGear(handle)
         if gear then
             gear:GetScript("OnClick")(gear)
             Settle()

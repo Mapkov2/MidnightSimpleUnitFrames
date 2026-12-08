@@ -180,8 +180,20 @@ function Preview.ApplyDirectTextMoveDelta(store, prefixes, dx, dy)
 end
 local MenuTheme = PreviewCore.MenuTheme
 local function OpenHandleFromGear(handle) return OpenPreviewHandleSettings(handle, "gear") end
-local function GearOptions(shown)
-    return { T = MenuTheme and MenuTheme(), Tr = TR, shown = shown, openSettings = OpenHandleFromGear }
+-- A handle's gear and its search command are built when first needed: with the handle when it must stay beneath a
+-- later raised handle (UnitPreview_Input), on hover, on selection or with the handle's records. Only the selection
+-- passes shown; any other call leaves a built gear as it is.
+local function EnsureHandleGear(handle, shown)
+    local gear = handle._msuf2SettingsGear
+    if (gear and not shown) or not PreviewHelpers.EnsurePreviewHandleGear then return gear end
+    gear = PreviewHelpers.EnsurePreviewHandleGear(handle,
+        { T = MenuTheme and MenuTheme(), Tr = TR, shown = shown, openSettings = OpenHandleFromGear })
+    gear._msuf2UnitPreviewOpenCommand = gear._msuf2UnitPreviewOpenCommand or {
+        kind = "button",
+        historyMode = "none",
+        set = function() return OpenPreviewHandleSettings(handle, "search") end,
+    }
+    return gear
 end
 local function PaintHandle(h, isSel, guidesOn)
     local isHover = h._hovering == true
@@ -221,22 +233,10 @@ local function RefreshHandleSelectionVisuals(box)
         if h then PaintHandle(h, h == selected, guidesOn) end
     end
     if selected and guidesOn and PreviewHelpers.EnsurePreviewHandleGear then
-        local gear = PreviewHelpers.EnsurePreviewHandleGear(selected, {
-            T = MenuTheme and MenuTheme(),
-            Tr = TR,
-            shown = true,
-            openSettings = OpenHandleFromGear,
-        })
+        local gear = EnsureHandleGear(selected, true)
         local previewPageKey = box._msuf2PinnedPreviewPageKey or M2.activeKey
-        if gear and not gear._msuf2UnitPreviewOpenCommand then
-            local targetHandle = selected
-            gear._msuf2UnitPreviewOpenCommand = {
-                kind = "button",
-                historyMode = "none",
-                canExecute = function() return targetHandle ~= nil end,
-                set = function() return OpenPreviewHandleSettings(targetHandle, "search") end,
-            }
-        end
+        -- The preview build's records of this handle register first, as they did when the build registered them.
+        M2.RuntimeControlCatalog.RunDeferredFor(selected)
         RegisterUnitPreviewControl(gear, "handle." .. tostring(selected._key) .. ".open_settings",
             M2.Format("Open %s settings", TR(tostring(selected._label or selected._key or "preview element"))),
             "button", "action", {
@@ -676,5 +676,5 @@ MSUF.UFPreviewSelection = {
     NudgeSelected = NudgeSelectedHandle,
     NudgeSelectedDelta = NudgeSelectedHandleDelta,
     StatusRefresh = STATUS_REFRESH,
-    GearOptions = GearOptions,
+    EnsureGear = EnsureHandleGear,
 }

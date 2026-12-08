@@ -94,6 +94,8 @@ end
 --- Page words reach a provider record through its breadcrumb and haystack but
 --- never as a title match, so a query naming a page still ranks that page first.
 function SearchIndexBuild.New()
+    -- Preview handle records wait for a reader (RuntimeControlCatalog.DeferBatch); this index is one.
+    M.RuntimeControlCatalog.RunDeferred()
     local pageInfos, pageInfoByKey = BuildSearchPageInfos()
     SEARCH_STATE.pageNames = SearchNaming.BuildPageNames(pageInfos)
     return { phase = 1, index = 1, records = {}, seenRecords = {}, covered = {},

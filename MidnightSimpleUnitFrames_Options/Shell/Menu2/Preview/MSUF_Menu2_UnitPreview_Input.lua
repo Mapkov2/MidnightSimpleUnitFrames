@@ -5,10 +5,10 @@ local FILE = "Menu2/UnitPreview_Input"
 local M2 = MSUF.MSUF2
 local RequireFields = M2.PreviewContracts.RequireFields
 local Selection = RequireFields("UnitInput.Selection", MSUF.UFPreviewSelection,
-    "SelectHandle RefreshVisuals ReadOffsets WriteOffsets NudgeSelected StatusRefresh GearOptions")
+    "SelectHandle RefreshVisuals ReadOffsets WriteOffsets NudgeSelected StatusRefresh EnsureGear")
 local SelectPreviewHandle, RefreshHandleSelectionVisuals = Selection.SelectHandle, Selection.RefreshVisuals
 local ReadHandleOffsets, WriteHandleOffsets = Selection.ReadOffsets, Selection.WriteOffsets
-local NudgeSelectedHandle, STATUS_REFRESH, GearOptions = Selection.NudgeSelected, Selection.StatusRefresh, Selection.GearOptions
+local NudgeSelectedHandle, STATUS_REFRESH, EnsureHandleGear = Selection.NudgeSelected, Selection.StatusRefresh, Selection.EnsureGear
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 local Preview, PreviewCore = MSUF.UFPreview, MSUF.UFPreviewCore
 local PreviewHelpers, ViewHandles = M2.PreviewHelpers, MSUF.UFPreviewViewHandles
@@ -55,6 +55,7 @@ local StartPreviewPan, StopPreviewPan = PreviewZoomPan.Start, PreviewZoomPan.Sto
 local function HandleOnEnter(self)
     local preview = self._preview
     self._hovering = true
+    EnsureHandleGear(self)
     RefreshHandleSelectionVisuals(preview)
     local showTooltip = GameTooltip and (not PreviewHelpers.ShouldShowPreviewHandleTooltip
         or PreviewHelpers.ShouldShowPreviewHandleTooltip(preview))
@@ -254,16 +255,11 @@ local function MakeHandle(preview, key, fields, label, color)
             return preview._selectedHandle == h
         end,
     }
-    if PreviewHelpers.EnsurePreviewHandleGear then
-        local gear = PreviewHelpers.EnsurePreviewHandleGear(h, GearOptions(false))
-        if gear and not gear._msuf2UnitPreviewOpenCommand then
-            gear._msuf2UnitPreviewOpenCommand = {
-                kind = "button",
-                historyMode = "none",
-                set = function() return OpenPreviewHandleSettings(h, "search") end,
-            }
-        end
-    end
+    -- A gear sits one level above its handle, the level of the raised castbar part handles, and of two frames on one
+    -- level the one made later draws on top. Gears of the handles made before the first raised one are built now so
+    -- they stay beneath the raised handles; every later gear is built on first use and lands above them as before.
+    if (tonumber(fields and fields.interactionPriority) or 0) > 0 then preview._msuf2RaisedHandles = true end
+    if not preview._msuf2RaisedHandles then EnsureHandleGear(h) end
     h:Hide()
     preview.handles[#preview.handles + 1] = h
     return h
