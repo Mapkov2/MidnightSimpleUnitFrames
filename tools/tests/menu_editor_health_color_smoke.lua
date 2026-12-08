@@ -114,10 +114,11 @@ ChooseUnit("player", "DARK")
 ChooseUnit("target", "DARK")
 ChooseUnit("targettarget", "CLASS")
 ChooseShared("unified")
-assert(db.player.healthColorMode == "dark" and db.target.healthColorMode == "dark" and db.targettarget.healthColorMode == "class")
+-- A global pick clears every frame's own mode (owner 2026-12-08), so each frame follows it.
+assert(db.player.healthColorMode == nil and db.target.healthColorMode == nil and db.targettarget.healthColorMode == nil)
 for _, scope in ipairs({ "player", "target", "targettarget" }) do
     Select(scope)
-    CheckPaint(scope, db[scope].healthColorMode)
+    CheckPaint(scope, "unified")
 end
 ChooseUnit("target", "GLOBAL")
 ChooseShared("dark")
@@ -127,7 +128,7 @@ ChooseUnit("target", "UNIFIED")
 Select("all frames")
 CheckPaint("all frames", "dark")
 Select("targettarget")
-CheckPaint("targettarget", "class")
+CheckPaint("targettarget", "dark")
 -- Picking an effect plays the native loss and heal on the selected frame.
 Select("player")
 local effect
@@ -204,7 +205,7 @@ for _, nextScope in ipairs({ "target", "all frames" }) do
     end
 end
 -- The Health shortcut uses the native palette; its shared Ember swatch paints
--- the next local Player hit while the underlying per-unit fill stays Dark.
+-- the next local Player hit while the Player's fill stays Dark.
 Select("player")
 local paletteButton
 for _, button in ipairs(ui.actionButtons) do

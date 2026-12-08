@@ -116,19 +116,20 @@ local function SetDarkTone(v)
     g.darkBarTone = nil
     ApplyUnitframeColorWithReload()
 end
--- An explicit global choice supersedes the individual modes carried by presets.
--- Individual frame controls can opt out again after this user action.
-local function SetGlobalBarMode(mode, keepFrameOverrides)
+-- An explicit global choice supersedes the individual modes carried by presets and the installer: it clears every frame's own
+-- mode, on the Colors page and in the editor alike. Individual frame controls can opt out again after this user action.
+local function SetGlobalBarMode(mode)
     local db = DB()
     local g = db.general
     g.barMode = mode
     g.darkMode = (mode == "dark")
     g.useClassColors = (mode == "class")
-    if keepFrameOverrides then return end
     for unit in pairs(M.UNIT_KEYS) do
         local conf = db[unit]
         if conf then conf.healthColorMode = nil end
     end
+    ApplyUnitframeColorWithReload()
+    M.RequestRefresh(nil, "colors-bar-mode")
 end
 
 local function CurrentBarMode()
@@ -243,14 +244,9 @@ local function GradientRow(row)
 end
 local BAR_MODE_VALUES = {}
 for i, card in ipairs(BAR_MODE_CARDS) do BAR_MODE_VALUES[i] = { value = card.mode, text = card.title } end
--- The editor's mode write keeps each frame's own mode; the page's clears them (SetGlobalBarMode) and passes its own.
-local function SetBarModeKeepingFrames(mode)
-    SetGlobalBarMode(mode, true)
-    ApplyUnitframeColorWithReload()
-    M.RequestRefresh(nil, "colors-bar-mode")
-end
 local BAR_MODE = { path = "appearance.bar_mode", kind = "segment", label = "Bar mode", scope = "colors", domain = "unitColors",
-    reapplySelection = true, values = BAR_MODE_VALUES, dependents = true, get = CurrentBarMode, set = SetBarModeKeepingFrames }
+    reapplySelection = true, wholeProfile = true, values = BAR_MODE_VALUES, dependents = true, get = CurrentBarMode,
+    set = SetGlobalBarMode }
 -- A bar mode color under the general prefix R / G / B (and A when the picker sends one), applied with the frame reload.
 local function ModeColor(label, prefix, default)
     local dr, dg, db = default[1], default[2], default[3]
@@ -268,8 +264,7 @@ local GRADIENT_STOPS = {
     GradientRow(ModeColor("Mid", "healthGradientMid", { 1, 1, 0 })),
     GradientRow(ModeColor("High", "healthGradientHigh", { 0, 1, 0 })),
 }
--- The editor keeps the dark tone on while any frame's own mode is Dark Mode; the page, which edits only the global mode,
--- gates it by that mode alone.
+-- The dark tone stays on while the global mode or any frame's own mode is Dark Mode, on the page and in the editor alike.
 local function DarkToneUsed()
     if CurrentBarMode() == "dark" then return true end
     local db = DB()
@@ -472,7 +467,6 @@ end
 -- Explicit load-time exports for the following responsibility modules.
 Parts.ApplyScopedBarGradientColors = ApplyScopedBarGradientColors
 -- The page's frame sections and the editor's All frames rows (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) read these rows.
-Parts.SetGlobalBarMode = SetGlobalBarMode
 Parts.HEALTH_FX_COLOR_ROWS, Parts.BAR_MODE_CARDS = HEALTH_FX_COLOR_ROWS, BAR_MODE_CARDS
 Parts.BAR_MODE, Parts.UNIFIED_COLOR, Parts.GRADIENT_STOPS, Parts.DARK_TONE = BAR_MODE, UNIFIED_COLOR, GRADIENT_STOPS, DARK_TONE
 Parts.HEALTH_GRADIENT, Parts.GRADIENT_STRENGTH, Parts.GRADIENT_STOPS_RESET = HEALTH_GRADIENT, GRADIENT_STRENGTH, GRADIENT_STOPS_RESET

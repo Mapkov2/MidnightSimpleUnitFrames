@@ -187,8 +187,8 @@ GateAgrees(matchOld, "the Undo of the editor's switch")
 
 -- 3. The bar mode gate: for every mode the page's mode row picks, each bar mode row is editable on the page and in the editor
 -- exactly when 7.0 frees it: the unified color in Unified, the Health Gradient switch in Gradient, its strength, stops and reset
--- while that switch is on too, and the dark tone in Dark Mode. The editor's dark tone row also stays on while a frame's own mode
--- is Dark Mode; the page edits only the global mode.
+-- while that switch is on too, and the dark tone in Dark Mode. The dark tone also stays on while a frame's own mode is Dark
+-- Mode, on the page and in the editor alike (owner 2026-12-08).
 local modeRow = PageControl("appearance.bar_mode")
 local function GradientSwitchOn() return Saved("general.enableHealthGradient") ~= false end
 local function FrameDark()
@@ -205,13 +205,12 @@ local GATED = {
     { "appearance.gradient.enabled", function(mode) return mode == "gradient" end },
     { "appearance.gradient.strength", Stops }, { "general.healthGradientLow", Stops }, { "general.healthGradientMid", Stops },
     { "general.healthGradientHigh", Stops }, { "appearance.gradient.reset", Stops, action = true },
-    { "appearance.dark_mode_tone", function(mode) return mode == "dark" end, function(mode) return mode == "dark" or FrameDark() end },
+    { "appearance.dark_mode_tone", function(mode) return mode == "dark" or FrameDark() end },
 }
 local gated = {}
 for _, def in ipairs(GATED) do
     local part, row, access = EditorRow(def[1], def.action)
-    gated[#gated + 1] = { path = def[1], page = PageControl(def[1]), part = part, row = row, access = access, onPage = def[2],
-        inEditor = def[3] or def[2] }
+    gated[#gated + 1] = { path = def[1], page = PageControl(def[1]), part = part, row = row, access = access, want = def[2] }
 end
 -- The editor's answer for a row: its access gate, or for the Reset gradient button (no access) its shown widget's state.
 local function InEditor(item)
@@ -221,26 +220,49 @@ local function InEditor(item)
     return widget._msuf2AppliedEnabled ~= false
 end
 local modes, flips = 0, 0
-for _, button in ipairs(modeRow.buttons) do
-    ShowPage()
-    World.FireScript(button, "OnClick", "LeftButton")
-    mw:RunTimers()
-    local mode = button._msuf2Value
-    assert(modeRow:GetValue() == mode, client .. ": the page's mode row did not pick " .. tostring(mode))
-    modes = modes + 1
+-- Every gated row answers the rule on the page and in the editor alike, in the global mode the page shows now.
+local function GatesAgree(mode, state)
     for _, item in ipairs(gated) do
         local onPage = PageEnabled(item.page)
-        assert(onPage == item.onPage(mode), client .. ": in bar mode " .. tostring(mode) .. " " .. item.path .. " is "
+        assert(onPage == item.want(mode), client .. ": in bar mode " .. tostring(mode) .. state .. " " .. item.path .. " is "
             .. (onPage and "editable" or "greyed") .. " on the page")
         if not onPage then flips = flips + 1 end
     end
     for _, item in ipairs(gated) do
         local inEditor = InEditor(item)
-        assert(inEditor == item.inEditor(mode), client .. ": in bar mode " .. tostring(mode) .. " " .. item.path .. " is "
+        assert(inEditor == item.want(mode), client .. ": in bar mode " .. tostring(mode) .. state .. " " .. item.path .. " is "
             .. (inEditor and "editable" or "greyed") .. " in the editor")
     end
 end
+local function PickOnPage(mode)
+    ShowPage()
+    for _, button in ipairs(modeRow.buttons) do
+        if button._msuf2Value == mode then World.FireScript(button, "OnClick", "LeftButton") end
+    end
+    mw:RunTimers()
+    assert(modeRow:GetValue() == mode, client .. ": the page's mode row did not pick " .. tostring(mode))
+end
+for _, button in ipairs(modeRow.buttons) do
+    PickOnPage(button._msuf2Value)
+    modes = modes + 1
+    GatesAgree(button._msuf2Value, "")
+end
 assert(modes >= 3 and flips > 0, client .. ": the bar mode gate was never met (" .. modes .. " modes)")
+-- A frame's own Dark Mode keeps the dark tone editable while the global mode is another: the page slider answers as the editor's
+-- row does, and the other rows still follow the global mode.
+PickOnPage("class")
+local frameConf = assert(M.AdvancedPage.DB().target, client .. ": the profile has no target frame record")
+frameConf.healthColorMode = "DARK"
+M.Refresh()
+mw:RunTimers()
+assert(FrameDark(), client .. ": the frame's own Dark Mode was not stored")
+for _, item in ipairs(gated) do
+    if item.path == "appearance.dark_mode_tone" then
+        assert(PageEnabled(item.page), client .. ": a frame's own Dark Mode left the page's dark tone greyed under Class Colors")
+    end
+end
+GatesAgree("class", " with a frame's own Dark Mode")
+frameConf.healthColorMode = nil
 -- In Gradient mode the Health Gradient switch holds the strength and the stops: off greys them on the page and in the editor
 -- alike, on frees them on both.
 local STOPS = { "appearance.gradient.strength", "general.healthGradientLow", "general.healthGradientMid", "general.healthGradientHigh" }
@@ -325,5 +347,6 @@ for _, side in ipairs({ "page", "editor" }) do
 end
 print("menu_colors_editor_link_smoke " .. client .. ": Health loss glow and Power background matches HP written on the page are read by the"
     .. " editor and written in the editor are read by the page, under the row's saved key in one undo step; the bar mode gate of "
-    .. #gated .. " rows over " .. modes .. " modes frees each row in its 7.0 mode only; the power background gate, the Health"
+    .. #gated .. " rows over " .. modes .. " modes frees each row in its 7.0 mode only, the dark tone also under a frame's own Dark"
+    .. " Mode; the power background gate, the Health"
     .. " Gradient gate of " .. #stops .. " rows and the Focus override gate answer the same on both")

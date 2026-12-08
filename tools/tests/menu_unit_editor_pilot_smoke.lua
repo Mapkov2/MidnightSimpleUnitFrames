@@ -114,10 +114,10 @@ local function CheckBarLook(ui)
     mode:SetWidth(fits)
     World.FireScript(mode, "OnSizeChanged", fits, 26)
     assert(g.barMode == "gradient" and not face:IsShown() and mode.buttons[1]:IsShown(), "a segment that fits kept the dropdown")
-    assert(target.healthColorMode == "UNIFIED" and not g.darkMode and not g.useClassColors)
+    assert(target.healthColorMode == nil and not g.darkMode and not g.useClassColors) -- a global pick clears each frame's own mode
     toggle = Part("Bar gradients", enabledId)
     Click(toggle)
-    assert(g.enableHealthGradient and target.healthColorMode == "UNIFIED")
+    assert(g.enableHealthGradient and target.healthColorMode == nil)
     local function Control(suffix)
         local widget = ShowSetting(ui, "all frames", prefix .. suffix)
         if widget == ui.headerPalette then return widget end
@@ -143,7 +143,7 @@ local function CheckBarLook(ui)
     mode = Control("appearance.bar.mode")
     Choose("dark")
     assert(Control("appearance.dark.mode.tone"):IsEnabled() and not Control("general.unified.bar"):IsEnabled())
-    assert(not Control("appearance.gradient.enabled"):IsEnabled() and target.healthColorMode == "UNIFIED")
+    assert(not Control("appearance.gradient.enabled"):IsEnabled() and target.healthColorMode == nil)
     local power = "menu2.opt.bars.global.power."
     local shared = {}
     for _, part in ipairs(ui.parts) do for _, row in ipairs(part.settings) do shared[row.control] = true end end

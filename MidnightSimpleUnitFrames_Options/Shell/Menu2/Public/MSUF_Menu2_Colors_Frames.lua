@@ -47,7 +47,6 @@ local ScopeHasOverride = Parts.ScopeHasOverride
 local SetControlEnabled = Parts.SetControlEnabled
 local SetControlsEnabled = Parts.SetControlsEnabled
 local SetGeneralRGB = Parts.SetGeneralRGB
-local SetGlobalBarMode = Parts.SetGlobalBarMode
 local SetTableRGB = Parts.SetTableRGB
 local SliderAt = Parts.SliderAt
 local SwitchAt = Parts.SwitchAt
@@ -202,16 +201,15 @@ end
 function Build.Appearance(ctx, b)
     local appearance = ColorsSection(b, "colors_appearance", "Unitframe Global Coloring", 290, true)
     local refreshBarModeControls
-    local function SetBarMode(mode)
-        SetGlobalBarMode(mode)
-        ApplyUnitframeColorWithReload()
-        if refreshBarModeControls then refreshBarModeControls() end
-        if M.RequestRefresh then M.RequestRefresh(ctx, "colors-bar-mode") end
-    end
     -- The leading mode row retains the canonical Search/input owner.
     local appearanceW = appearance._msuf2Width or ctx.width or 720
     local modeRowW = min(appearanceW, 740) - 24
     local mode, dark, strength, switch = Parts.BAR_MODE, Parts.DARK_TONE, Parts.GRADIENT_STRENGTH, Parts.HEALTH_GRADIENT
+    -- The row's own write (the one the editor runs), then this page's controls at once.
+    local function SetBarMode(value)
+        mode.set(value)
+        if refreshBarModeControls then refreshBarModeControls() end
+    end
     local modeRow = W.Segment(appearance, mode.label, mode.values, modeRowW)
     MoveWidget(modeRow, appearance, 12, -10, modeRowW)
     local modeMeta = RowMeta(mode)
@@ -246,11 +244,10 @@ function Build.Appearance(ctx, b)
         M.AddTooltip(gradientStrength, strength.label, strength.tip, { hook = true, labelHit = true })
     end
     refreshBarModeControls = function()
-        -- The rows' own gates; the stops share the strength's. The page edits only the global mode, so the dark tone follows
-        -- that mode alone (the editor's row gate also counts each frame's own Dark mode).
+        -- The rows' own gates, the same the editor runs; the stops share the strength's.
         local current = mode.get()
         SetControlEnabled(unifiedColor, Parts.UNIFIED_COLOR.enabled())
-        SetControlEnabled(darkColor, current == "dark")
+        SetControlEnabled(darkColor, dark.enabled())
         SetControlEnabled(healthGradient, switch.enabled())
         SetControlsEnabled(gradientEditControls, strength.enabled())
         if modeRow and modeRow.SetValue then modeRow:SetValue(current) end
