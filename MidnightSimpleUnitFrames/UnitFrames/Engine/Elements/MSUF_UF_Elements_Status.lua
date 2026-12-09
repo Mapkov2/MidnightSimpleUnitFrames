@@ -729,8 +729,17 @@ local function RefreshNameRelativeAnchors(frame)
   return refreshed == true
 end
 
+-- 12.2 sprite cells refuse the untagged secret marker index; one marker file per index takes it in its path.
+local RAID_MARKER_FILE = MSUF.Client.TaggedSecrets and "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" or nil
+
 local function ApplyDefaultRaidMarkerTexture(tex, index)
   -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
+  if RAID_MARKER_FILE and issecretvalue(index) == true then
+    ApplyTexture(tex, RAID_MARKER_FILE .. index)
+    tex._msufStatusTexture, tex._msufStatusAtlas = nil, nil
+    SetTexCoord(tex, 0, 1, 0, 1)
+    return
+  end
   SetTexture(tex, Media.RAID_MARKER_TEXTURE)
   SetRaidTargetIconTexture(tex, index)
   tex._msufStatusL, tex._msufStatusR, tex._msufStatusT, tex._msufStatusB = nil, nil, nil, nil

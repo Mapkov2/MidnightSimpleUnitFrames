@@ -18,6 +18,8 @@ function MSUF.CPBuilders.ManaExtras(boundE)
 local E, state, events
 local Refresh, StartTick
 local HAS_CAST_BAR_ID = MSUF.Client.IsRetail
+-- 12.2 StatusBars refuse an untagged secret cost; there a restricted cost shows no preview.
+local ALLOW_RESTRICTED_COST = not MSUF.Client.TaggedSecrets
 local function Number(value) return E.NotSecret(value) and type(value)=="number" and value==value and value>-math.huge and value<math.huge end
 local function HidePrediction()
     if state.prediction then
@@ -448,7 +450,7 @@ end
 local function CastCost(spellID, castGUID, castBarID, channeling)
     if not state.preview then return end
     HidePrediction()
-    state.cost,state.hasCost=ManaCost(spellID,true)
+    state.cost,state.hasCost=ManaCost(spellID,ALLOW_RESTRICTED_COST)
     state.castGUID = E.NotSecret(castGUID) and castGUID or nil
     state.castBarID = Number(castBarID) and castBarID or nil
     state.channeling = channeling

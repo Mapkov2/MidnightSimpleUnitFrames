@@ -9,6 +9,10 @@ local PixelLayoutRegion = shared.PixelLayoutRegion
 local OverrideRGB = shared.OverrideRGB
 local Snap = MSUF.Require("MSUF_Snap", "ClassPower/MSUF_CP_Aura.lua")
 local IS_CLASSIC = shared.IS_CLASSIC
+--- 12.2 StatusBars refuse secrets without the Quantity tag. Spell cast counts
+--- and aura applications carry none, so restricted pips show empty there and
+--- only the text (which still takes them) shows the count.
+local TAGGED_SECRETS = MSUF.Client.TaggedSecrets
 local CP_StampMinMax = shared.CP_StampMinMax
 local CP_SetPowerValue = shared.CP_SetPowerValue
 local CP_StampAlpha = shared.CP_StampAlpha
@@ -184,12 +188,14 @@ modeBuilders.AURA = function(E)
             local curSafe = NotSecret(rawCur)
             local rawCurSecret = not curSafe
             if curSafe and rawCur == nil then rawCur = 0 end
+            local pipCur, pipSecret = rawCur, rawCurSecret
+            if rawCurSecret and TAGGED_SECRETS then pipCur, pipSecret = 0, false end
             local isFull = visual and visual.useFullColor == true and curSafe and (tonumber(rawCur) or 0) >= maxPower
             for i = 1, maxPower do
                 local bar = CP.bars[i]
                 if bar then
                     CP_StampMinMax(bar, i - 1, i)
-                    CP_SetPowerValue(bar, rawCur, smoothInterp, rawCurSecret)
+                    CP_SetPowerValue(bar, pipCur, smoothInterp, pipSecret)
                     CP_StampAlpha(bar, filledAlpha)
                     local slotR = useSlotColors and visual.slotR and visual.slotR[i]
                     CP_PaintPip(bar, isFull and visual.fullR or (slotR or baseR),
@@ -252,12 +258,11 @@ modeBuilders.AURA = function(E)
                 local bar = CP.bars[i]
                 if bar then
                     local isFilled = not restrictedApplications and (i <= cur)
-                    if restrictedApplications then
-                        -- Blizzard's CustomAuraButton application bar follows
-                        -- this same contract: restricted application counts go
-                        -- straight into StatusBar:SetValue. Giving every pip its
-                        -- own [i-1, i] range lets native clamping resolve the
-                        -- filled state without comparing the secret in Lua.
+                    if restrictedApplications and not TAGGED_SECRETS then
+                        -- Before 12.2 restricted application counts go straight
+                        -- into StatusBar:SetValue. Giving every pip its own
+                        -- [i-1, i] range lets native clamping resolve the filled
+                        -- state without comparing the secret in Lua.
                         CP_StampMinMax(bar, i - 1, i)
                         CP_SetPowerValue(bar, textValue, smoothInterp, true)
                         CP_StampAlpha(bar, filledAlpha)
