@@ -14,7 +14,8 @@ def test_path(name):
 
 def discover(root):
     tracked = subprocess.check_output(['git', '-c', 'core.excludesFile=', '-C', str(root), 'ls-files'], text=True)
-    names = {name for name in tracked.splitlines() if test_path(name)}
+    # An unstaged deletion has left the working tree; stale inventory entries still fail check().
+    names = {name for name in tracked.splitlines() if test_path(name) and (root / name).is_file()}
     # Pending tests are checked too; no staging/git writes are needed by a lane.
     for directory in ('tools/tests', 'tools/MenuTest', '.github/scripts/tests'):
         names.update(p.relative_to(root).as_posix() for p in (root / directory).rglob('*')

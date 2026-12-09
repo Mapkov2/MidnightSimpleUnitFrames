@@ -76,7 +76,7 @@ function Contract([string]$Name, [object[]]$Runs) {
     $script:summary.Add($line)
     Write-Output $line
 }
-function Invoke-GeneratedChecks([object[]]$Lists, [object[]]$Regressions) {
+function Invoke-GeneratedChecks([object[]]$Lists, [object[]]$Regressions, [object[]]$Preparation) {
     if (-not $ParallelContracts -or $Slot) {
         Contract 'generated lists' $Lists
         Contract 'generator regressions' $Regressions
@@ -84,16 +84,29 @@ function Invoke-GeneratedChecks([object[]]$Lists, [object[]]$Regressions) {
     }
     # All of these validations are read-only or use independent temporary
     # checkouts. Finish them before allowing projection regeneration.
-    $runs = @($Lists) + @($Regressions)
+    $runs = @($Preparation) + @($Lists) + @($Regressions)
     for ($i = 0; $i -lt $runs.Count; $i++) {
         $runs[$i].Id = $i
-        $runs[$i].Phase = if ($i -lt $Lists.Count) { 'generated lists' } else { 'generator regressions' }
+        if ($i -ge $Preparation.Count) {
+            $runs[$i].Phase = if ($i -lt ($Preparation.Count + $Lists.Count)) { 'generated lists' } else { 'generator regressions' }
+        }
     }
-    $workers = [Math]::Min(4, (Get-ContractWorkerCount ([Environment]::ProcessorCount)))
+    # The scheduling regression starts two child probes of its own. Leave
+    # their seats in the same machine-wide worker allowance.
+    $capacity = Get-ContractWorkerCount ([Environment]::ProcessorCount)
+    $workers = [Math]::Min(6, [Math]::Max(1, $capacity - 2))
     $previousPowerShell = $env:MSUF_POWERSHELL
     try {
         $env:MSUF_POWERSHELL = $PowerShell
-        $receipts = @(Invoke-ContractWorkers $runs "$log.generated.queue" $false $workers | Sort-Object Id)
+        # Queue long schema, archive, and scheduling probes first so one
+        # multi-process regression cannot hold up an otherwise empty pool.
+        $ordered = @($runs | Sort-Object @{ Expression = {
+            if ($_.Test -eq 'tools/tests/release_inventory_smoke.py') { 0 }
+            elseif ($_.Id -lt $Preparation.Count) { 1 }
+            elseif ($_.Label -in @('global-keep', 'module-manifest')) { 2 }
+            else { 3 }
+        } }, @{ Expression = { $_.Id } })
+        $receipts = @(Invoke-ContractWorkers $ordered "$log.generated.queue" $false $workers | Sort-Object Id)
     } finally { $env:MSUF_POWERSHELL = $previousPowerShell }
     if ($receipts.Count -ne $runs.Count) { throw 'Incomplete generated-check receipts' }
     for ($i = 0; $i -lt $runs.Count; $i++) {
@@ -101,6 +114,9 @@ function Invoke-GeneratedChecks([object[]]$Lists, [object[]]$Regressions) {
         if ($item.Id -ne $i -or $item.Label -cne $runs[$i].Label) { throw 'Invalid generated-check receipt' }
         $seconds = ($item.Finished - $item.Started).ToString('F2')
         [IO.File]::AppendAllText($log, "=== $($item.Phase)/$($item.Label) ($($item.Code), $seconds s)$nl$($item.Text)$nl", $utf8)
+    }
+    foreach ($item in $receipts | Where-Object { $_.Id -lt $Preparation.Count }) {
+        $script:prepared[$item.Phase] = $item
     }
     foreach ($phase in @('generated lists', 'generator regressions')) {
         $items = @($receipts | Where-Object Phase -eq $phase)
@@ -110,6 +126,37 @@ function Invoke-GeneratedChecks([object[]]$Lists, [object[]]$Regressions) {
         $first = ($items | Measure-Object Started -Minimum).Minimum
         $last = ($items | Measure-Object Finished -Maximum).Maximum
         $line = '{0} {1}: {2} runs, {3:F1} s{4}' -f $status, $phase, $items.Count, ($last - $first), $detail
+        $script:summary.Add($line); Write-Output $line
+    }
+}
+# Source integrity, projection and committed receipt are independent read-only
+# checks. They run only after the entire behavior queue has drained.
+function Invoke-FinalChecks([object[]]$Checks) {
+    if (-not $ParallelContracts -or $Slot) {
+        foreach ($phase in @('compiled source integrity', 'final freshness')) {
+            $items = @($Checks | Where-Object Phase -eq $phase)
+            if ($items.Count) { Contract $phase $items }
+        }
+        return
+    }
+    for ($i = 0; $i -lt $Checks.Count; $i++) { $Checks[$i].Id = $i }
+    $workers = [Math]::Min($Checks.Count, (Get-ContractWorkerCount ([Environment]::ProcessorCount)))
+    $items = @(Invoke-ContractWorkers $Checks "$log.freshness.queue" $false $workers | Sort-Object Id)
+    if ($items.Count -ne $Checks.Count) { throw 'Final verification lost a receipt' }
+    for ($i = 0; $i -lt $items.Count; $i++) {
+        $item = $items[$i]
+        if ($item.Id -ne $i -or $item.Label -cne $Checks[$i].Label) { throw 'Final verification returned an incorrect receipt' }
+        $seconds = ($item.Finished - $item.Started).ToString('F2')
+        [IO.File]::AppendAllText($log, "=== $($item.Phase)/$($item.Label) ($($item.Code), $seconds s)$nl$($item.Text)$nl", $utf8)
+    }
+    foreach ($phase in @('compiled source integrity', 'final freshness')) {
+        $phaseItems = @($items | Where-Object Phase -eq $phase)
+        if (-not $phaseItems.Count) { continue }
+        $bad = @($phaseItems | Where-Object { -not $_.Ok })
+        $status = if ($bad.Count) { $script:failed++; 'FAIL' } else { 'PASS' }
+        $first = ($phaseItems | Measure-Object Started -Minimum).Minimum
+        $last = ($phaseItems | Measure-Object Finished -Maximum).Maximum
+        $line = '{0} {1}: {2} runs, {3:F1} s' -f $status, $phase, $phaseItems.Count, ($last - $first)
         $script:summary.Add($line); Write-Output $line
     }
 }
@@ -198,9 +245,10 @@ function New-ProfileRuns {
 }
 # A bounded shared queue. Each
 # setter replay keeps its single menu world for scalar, reset and compound cases.
-function Start-ContractWorker([string]$Name, [object[]]$Runs, [string]$QueuePath = '', [long]$Epoch = 0) {
-    $job = Start-Job -ArgumentList $root, $Slot, "$Owner-$Name", $Name, @($Runs), $QueuePath, $Epoch -ScriptBlock {
-        param($root, $slot, $owner, $name, $runs, $queue, $epoch)
+function Start-ContractWorker([string]$Name, [object[]]$Runs, [string]$QueuePath = '', [long]$Epoch = 0, $SharedQueue = $null) {
+    $arguments = @($root, $Slot, "$Owner-$Name", $Name, @($Runs), $QueuePath, $Epoch, $SharedQueue)
+    $workerBody = {
+        param($root, $slot, $owner, $name, $runs, $queue, $epoch, $sharedQueue)
         . (Join-Path $root 'tools/check-common.ps1')
         $script:PowerShell = (Get-Process -Id $PID).Path
         $receipts = New-Object 'System.Collections.Generic.List[object]'
@@ -214,7 +262,10 @@ function Start-ContractWorker([string]$Name, [object[]]$Runs, [string]$QueuePath
             $position, $claim = 0, $null
             if ($queue) { $claim = New-Object Threading.Mutex($false, ('MSUF-Contract-Queue-' + [IO.Path]::GetFileName($queue))) }
             while ($true) {
-                if ($claim) {
+                if ($null -ne $sharedQueue) {
+                    $index = 0
+                    if (-not $sharedQueue.TryDequeue([ref]$index)) { break }
+                } elseif ($claim) {
                     try { [void]$claim.WaitOne() } catch [Threading.AbandonedMutexException] { }
                     try {
                         $index = [int][IO.File]::ReadAllText($queue)
@@ -249,6 +300,14 @@ function Start-ContractWorker([string]$Name, [object[]]$Runs, [string]$QueuePath
         }
         [pscustomobject]@{ Name = $name; Receipts = $receipts.ToArray() }
     }
+    # Each contract already launches its own Lua, Python or PowerShell process.
+    # A local thread job owns only its queue claims and child-process receipts.
+    # External slot holders retain a distinct process identity.
+    if (-not $Slot -and (Get-Command Start-ThreadJob -ErrorAction SilentlyContinue)) {
+        $job = Start-ThreadJob -ScriptBlock $workerBody -ArgumentList $arguments -ThrottleLimit 12
+    } else {
+        $job = Start-Job -ScriptBlock $workerBody -ArgumentList $arguments
+    }
     return @{ Job = $job; Name = $Name; Runs = $Runs }
 }
 function Receive-ContractReceipts($Worker) {
@@ -280,9 +339,19 @@ function Invoke-ContractWorkers([object[]]$Runs, [string]$Queue, [bool]$WindowsH
             $workers[0].Job | Remove-Job -Force
             $workers = @()
         }
-        [IO.File]::WriteAllText($Queue, '0')
+        $sharedQueue = $null
+        if (-not $Slot -and (Get-Command Start-ThreadJob -ErrorAction SilentlyContinue)) {
+            # Thread jobs share one process. Atomic claims avoid two filesystem
+            # operations per contract; process workers retain the on-disk queue.
+            $sharedQueue = [Collections.Concurrent.ConcurrentQueue[int]]::new()
+            for ($i = 0; $i -lt $parallel.Count; $i++) { $sharedQueue.Enqueue($i) }
+            $workerQueue = ''
+        } else {
+            [IO.File]::WriteAllText($Queue, '0')
+            $workerQueue = $Queue
+        }
         foreach ($number in 1..$WorkerCount) {
-            $workers += (Start-ContractWorker "worker-$number" $parallel $Queue $epoch)
+            $workers += (Start-ContractWorker "worker-$number" $parallel $workerQueue $epoch $sharedQueue)
         }
         foreach ($worker in $workers) { Receive-ContractReceipts $worker }
     } finally {
@@ -303,6 +372,10 @@ if ($ProfilesOnly) {
     exit $failed
 }
 
+$chunkDirectory = $null
+$chunkCacheActive = $false
+$originalLuaInit = $env:LUA_INIT
+$originalChunkDirectory = $env:MSUF_CHECK_CHUNKS
 Push-Location $root
 try {
     if ($Reproducible) {
@@ -315,7 +388,44 @@ try {
         @{ Label = "test-inventory"; Exe = $Python; Args = @("tools/release_test_inventory.py", "--check") },
         @{ Label = "global-keep"; Exe = $Python; Args = @("tools/gen_global_keep.py", "--check") }
     )
-    Invoke-GeneratedChecks $generatedLists @(Get-InventoryRuns 'generated')
+    $prepared = @{}
+    $preparation = @()
+    if ($ParallelContracts -and -not $Slot) {
+        # The probe reads the complete current declarations and checks the committed
+        # receipt. A stale input falls through to the serialized regeneration below.
+        $projectionProbe = @'
+import json, sys
+from pathlib import Path
+sys.path.insert(0, "tools")
+import menu_schema_coverage as schema
+root = Path.cwd()
+evidence = json.loads(schema.read(root / "tools/menu_schema_coverage.json"))
+receipt = json.loads(schema.read(root / schema.RECEIPT))
+proven, total, issues = schema.audit(evidence, root)
+if not issues:
+    issues.extend(schema.audit_receipt(receipt, root)[2])
+if not issues and receipt != schema.receipt_from_audit(evidence, root):
+    issues.append("committed coverage receipt differs from the full projection")
+if issues:
+    raise SystemExit("\n".join(issues))
+counts = {}
+for flavor, client in evidence["clients"].items():
+    ids = client["initialControlIds"]
+    if not isinstance(ids, list) or not ids:
+        raise ValueError("Missing initial control IDs for " + flavor)
+    counts[flavor] = len(ids)
+print(f"menu schema and committed receipt: {proven}/{total} proven; 0 issues")
+print("initial-counts " + json.dumps(counts))
+'@
+        $preparation += @{ Phase = 'schema projection'; Label = 'full current projection and committed receipt'
+            Exe = $Python; Args = @('-B', '-c', $projectionProbe) }
+        if (-not $originalLuaInit) {
+            $chunkDirectory = Join-Path ([IO.Path]::GetFullPath($LogDirectory)) ("chunks-" + [guid]::NewGuid().ToString("N"))
+            $preparation += @{ Phase = 'compiled source snapshot'; Label = 'compile exact input bytes'; Exe = $Python
+                Args = @('tools/check_chunk_cache.py', 'build', $chunkDirectory, '--lua', $Lua) }
+        }
+    }
+    Invoke-GeneratedChecks $generatedLists @(Get-InventoryRuns 'generated') $preparation
     if ($failed) {
         Write-Output "release-check: $failed failed; generated lists are stale or invalid; log $log"
         exit 1
@@ -325,10 +435,19 @@ try {
     Enter-CheckSlot $Slot $Owner
     $projectionTimer = [Diagnostics.Stopwatch]::StartNew()
     try {
-        Contract 'schema projection' @(
-            @{ Label = 'current-or-regenerate'; Exe = $Python; Args = @('tools/menu_schema_coverage.py', '--ensure', '--lua', $Lua) },
-            @{ Label = 'committed-receipt'; Exe = $Python; Args = @('tools/menu_schema_coverage.py', '--check-receipt') }
-        )
+        $probe = $prepared['schema projection']
+        if ($probe -and $probe.Ok) {
+            $countLine = [regex]::Match($probe.Text, '(?m)^initial-counts (.+)$')
+            if (-not $countLine.Success) { throw 'Schema probe omitted the initial control counts' }
+            $script:MenuControlCounts = $countLine.Groups[1].Value | ConvertFrom-Json
+            $line = "PASS schema projection: complete declarations and committed receipt, {0:F1} s" -f ($probe.Finished - $probe.Started)
+            $summary.Add($line); Write-Output $line
+        } else {
+            Contract 'schema projection' @(
+                @{ Label = 'current-or-regenerate'; Exe = $Python; Args = @('tools/menu_schema_coverage.py', '--ensure', '--lua', $Lua) },
+                @{ Label = 'committed-receipt'; Exe = $Python; Args = @('tools/menu_schema_coverage.py', '--check-receipt') }
+            )
+        }
     } finally {
         $projectionTime = $projectionTimer.Elapsed.TotalSeconds
         Exit-CheckSlot $Slot $Owner
@@ -338,6 +457,25 @@ try {
     )
     # A stale projection or scorecard still fails the final receipt. Continue
     # independent contracts so concurrent product work cannot hide their results.
+    if ($ParallelContracts -and -not $originalLuaInit) {
+        $beforeCacheFailureCount = $failed
+        $probe = $prepared['compiled source snapshot']
+        if ($probe) {
+            $status = if ($probe.Ok) { 'PASS' } else { $failed++; 'FAIL' }
+            $line = "$status compiled source snapshot: 1 run, {0:F1} s" -f ($probe.Finished - $probe.Started)
+            $summary.Add($line); Write-Output $line
+        } else {
+            $chunkDirectory = Join-Path ([IO.Path]::GetFullPath($LogDirectory)) ("chunks-" + [guid]::NewGuid().ToString("N"))
+            Contract 'compiled source snapshot' @(
+                @{ Label = 'compile exact input bytes'; Exe = $Python; Args = @('tools/check_chunk_cache.py', 'build', $chunkDirectory, '--lua', $Lua) }
+            )
+        }
+        if ($failed -eq $beforeCacheFailureCount) {
+            $chunkCacheActive = $true
+            $env:MSUF_CHECK_CHUNKS = $chunkDirectory
+            $env:LUA_INIT = '@' + (Join-Path $root 'tools/check_chunk_cache.lua')
+        }
+    }
     $fastArguments = @('-NoProfile', '-File', $FastCheck, '-Owner', $Owner, '-Lua', $Lua, '-Luac', $Luac,
         '-Python', $Python, '-LogDirectory', $LogDirectory)
     if ($Slot) { $fastArguments += @('-Slot', $Slot) }
@@ -413,20 +551,39 @@ try {
     } finally {
         if ($Slot -and $suiteSlotHeld) { Exit-CheckSlot $Slot $Owner; $suiteSlotHeld = $false }
     }
-    Contract 'final freshness' @(
-        @{ Label = 'unchanged product/projection inputs'; Exe = $Python; Args = @('tools/menu_schema_coverage.py', '--check') },
-        @{ Label = 'committed coverage receipt'; Exe = $Python; Args = @('tools/menu_schema_coverage.py', '--check-receipt') }
-    )
+    $finalChecks = @()
+    if ($chunkCacheActive) {
+        $finalChecks += @{ Phase = 'compiled source integrity'; Label = 'unchanged source SHA-256'; Exe = $Python;
+            Args = @('tools/check_chunk_cache.py', 'verify', $chunkDirectory) }
+    }
+    $finalChecks += @{ Phase = 'final freshness'; Label = 'unchanged product/projection inputs'; Exe = $Python;
+        Args = @('tools/menu_schema_coverage.py', '--check') }
+    $finalChecks += @{ Phase = 'final freshness'; Label = 'committed coverage receipt'; Exe = $Python;
+        Args = @('tools/menu_schema_coverage.py', '--check-receipt') }
+    Invoke-FinalChecks $finalChecks
     if ($suiteSlotHeld) { Exit-CheckSlot $Slot $Owner; $suiteSlotHeld = $false }
     $slotTime += $suiteTime.Elapsed.TotalSeconds
 } finally {
     try { if ($suiteSlotHeld) { Exit-CheckSlot $Slot $Owner } }
-    finally { Pop-Location; $env:PATH = $oldPath }
+    finally {
+        $env:LUA_INIT = $originalLuaInit
+        $env:MSUF_CHECK_CHUNKS = $originalChunkDirectory
+        if ($chunkDirectory -and (Test-Path -LiteralPath $chunkDirectory)) {
+            foreach ($name in @("sources.bin", "index.lua", "chunks.bin", "manifest.json")) {
+                $file = Join-Path $chunkDirectory $name
+                if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
+            }
+            [IO.Directory]::Delete($chunkDirectory)
+        }
+        Pop-Location
+        $env:PATH = $oldPath
+    }
 }
 # The budget measures the development machine; a reproducible CI
 # runner has other hardware, so it reports the time without gating on it.
-if (-not $Reproducible -and $slotTime -ge 300) { $failed++; Write-Output "FAIL time budget: must be under 300 s inside the Lua slot" }
-if (-not $Reproducible -and $wall.Elapsed.TotalSeconds -ge 300) { $failed++; Write-Output "FAIL complete time budget: must be under 300 s including preparation and all checks" }
+# Sized for the 8.0 suite (1,366 runs; a quiet run took 503 s in the slot, 520 s in all), with about 20 percent headroom.
+if (-not $Reproducible -and $slotTime -ge 600) { $failed++; Write-Output "FAIL time budget: must be under 600 s inside the Lua slot" }
+if (-not $Reproducible -and $wall.Elapsed.TotalSeconds -ge 630) { $failed++; Write-Output "FAIL complete time budget: must be under 630 s including preparation and all checks" }
 $final = "release-check: {0} failed; {1:F1} s contract slots; {2:F1} s projection preparation; {3:F1} s elapsed; log {4}" -f $failed, $slotTime, $projectionTime, $wall.Elapsed.TotalSeconds, $log
 [IO.File]::AppendAllText($log, ($summary -join $nl) + "$nl$final$nl", $utf8)
 Write-Output $final
