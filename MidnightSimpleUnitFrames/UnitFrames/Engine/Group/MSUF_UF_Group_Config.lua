@@ -1037,6 +1037,8 @@ local function ApplyAuraLane(out, prefix, groupKey, group, defaults, maxCount, i
       nonPlayer = filter.IsNonPlayerDebuffFilter(group.filterToken) == true
     end
     out.debuffNonPlayer = nonPlayer
+    -- Older clients' aura containers do not know the hideOnPartyFrames field, so it is never sent to them.
+    out.debuffHideBlizzardHidden = MSUF.Client.SupportsPartyFrameDebuffFilter and group.hideBlizzardHidden == true
   end
   if group.showTooltip ~= nil then
     out[prefix .. "ShowTooltip"] = group.showTooltip == true

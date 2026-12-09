@@ -84,6 +84,7 @@ GROUP_LANE_SPECS.buff.includeHashKey = "buffIncludeHash"
 GROUP_LANE_SPECS.buff.includeSignatureKey = "buffIncludeSignature"
 GROUP_LANE_SPECS.trackedBuff.includeHashKey = "trackedBuffIncludeHash"
 GROUP_LANE_SPECS.debuff.nonPlayerKey = "debuffNonPlayer"
+GROUP_LANE_SPECS.debuff.blizzardHiddenKey = "debuffHideBlizzardHidden"
 
 return {
     BOSS_FILTER_SCOPE_OWNER = BOSS_FILTER_SCOPE_OWNER,

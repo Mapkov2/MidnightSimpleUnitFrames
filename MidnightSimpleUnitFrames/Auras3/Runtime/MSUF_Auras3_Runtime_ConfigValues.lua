@@ -518,11 +518,11 @@ local function SharedIconStyle(kind)
     return _iconStyleCompiled[kind]
 end
 
-local function AddNonPlayerCandidateFilter(candidateFilters, candidateFilterSignature, enabled)
+local function AddFalseCandidateFilter(candidateFilters, candidateFilterSignature, field, enabled)
     if enabled ~= true then return candidateFilters, candidateFilterSignature end
     candidateFilters = candidateFilters or {}
-    candidateFilters.isFromPlayerOrPlayerPet = false
-    local part = "isFromPlayerOrPlayerPet:false"
+    candidateFilters[field] = false
+    local part = field .. ":false"
     candidateFilterSignature = candidateFilterSignature and (candidateFilterSignature .. ";" .. part) or part
     return candidateFilters, candidateFilterSignature
 end
@@ -681,7 +681,7 @@ end
 local exports = {
     AddHidePermanentCandidateFilter = AddHidePermanentCandidateFilter,
     AddMaxDurationCandidateFilter = AddMaxDurationCandidateFilter,
-    AddNonPlayerCandidateFilter = AddNonPlayerCandidateFilter,
+    AddFalseCandidateFilter = AddFalseCandidateFilter,
     ApplyAuraIconZoom = ApplyAuraIconZoom,
     AuraIconBaseOffset = AuraIconBaseOffset,
     ButtonAnchor = ButtonAnchor,
