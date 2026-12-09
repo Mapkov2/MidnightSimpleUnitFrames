@@ -256,24 +256,25 @@ local function ResetRows(ui, part)
     part.resetScope, part.resetCandidates, part.resetAccess = scope, rows, {}
 end
 -- The factory profile is decoded once a session, a long step: the first paint of the button leaves it to the next frame, which
--- paints the button of the editor shown then (a rebuilt page shows another one). A step the menu dropped (window hidden, combat)
--- is asked for again by the page select that shows the editor again, as that select repaints the editor.
+-- paints the button of the editor shown then (a rebuilt page shows another one). A cold preview takes that frame: its build asks
+-- for the read again, one frame later (BuildPreview). A step the menu dropped (window hidden, combat) is asked for again by the
+-- page select that shows the editor again, as that select repaints the editor.
 local factoryRead, factoryTask
 local function ShownEditor()
     local entry = M.activeKey == PAGE and M.cache[PAGE]
     local ui = entry and entry.editorUI
     return ui and ui.body:IsVisible() and ui
 end
+local function PreviewQueued(ui) return ui.previewTask ~= nil and ui.previewTask.active end
+local function ReadFactory()
+    local ui = ShownEditor()
+    if not ui or PreviewQueued(ui) then return end
+    factoryRead = true
+    M.EditorShellPanels.Inspector.PaintReset(ui)
+end
 local function ResetPending()
     if factoryRead then return false end
-    if not (factoryTask and factoryTask.active) then
-        factoryTask = M.MenuTimer.After(0, function()
-            local ui = ShownEditor()
-            if not ui then return end
-            factoryRead = true
-            M.EditorShellPanels.Inspector.PaintReset(ui)
-        end)
-    end
+    if not (factoryTask and factoryTask.active) then factoryTask = M.MenuTimer.After(0, ReadFactory) end
     return factoryTask ~= nil
 end
 adapter.ResetPart = {
@@ -507,7 +508,43 @@ local function ShowCompanion(ui, scope, owner)
         sample:SetPoint("CENTER", host, "CENTER")
     end
 end
-local function ShowPreview(ui)
+local function CreateBox(ui)
+    ui.groupBox = M.GroupPreview.CreateNative(ui.groupHost, ui.ctx)
+    ui.groupBox:SetAllPoints(ui.groupHost)
+    ui.groupBox:SetClipsChildren(true)
+    M.PreviewSelectionBar.ShowFrameOnly(ui.groupBox, ui.groupBox._stage)
+    ui.groupBox:HookScript("OnSizeChanged", FitGroupTools)
+    local box = ui.groupBox
+    local function ReflowOpenLayers()
+        if box._msuf2LayerPopoverWidth and box._layers:IsVisible() then box:LayoutLayerRail(box._msuf2LayerPopoverWidth) end
+    end
+    box._layers:HookScript("OnShow", ReflowOpenLayers)
+    for _, chip in ipairs(box._layerButtons) do
+        if chip._layerKey == "portrait" then
+            chip:HookScript("OnShow", ReflowOpenLayers)
+            chip:HookScript("OnHide", ReflowOpenLayers)
+        end
+    end
+    M.GroupPreview.RegisterNative(ui.groupBox, ui.ctx)
+    ui.groupBox._msufGFPreviewHostShown = function()
+        return not Sections.Titles[ui.scope] and ui.scope ~= "priority" and M.EditorPreview.Shown(ui.groupHost)
+    end
+end
+local ShowPreview
+-- A cold entry comes in three frames: the page shell, then this build of the preview and its handles (inside the page's fade),
+-- then the factory read (a read that stood aside for this step, or would share its frame, moves to the next one). A pick that
+-- needs the handles sooner builds them at once. A page left, or a tab without the box, drops the step: the next show asks again.
+local function BuildPreview(ui)
+    if ui.previewTask then ui.previewTask:Cancel() end
+    if not factoryRead and factoryTask then
+        factoryTask:Cancel()
+        factoryTask = M.MenuTimer.After(0, ReadFactory)
+    end
+    if ShownEditor() ~= ui or not IsGroupOwner(ui.scope) then return end
+    CreateBox(ui)
+    ShowPreview(ui)
+end
+function ShowPreview(ui)
     if not ui.groupHost then return end
     if ui.scope == "priority" and (ui.inspectedKey == "Textures" or ui.inspectedKey == "Frame Outline") then
         HideCompanion(ui)
@@ -531,26 +568,8 @@ local function ShowPreview(ui)
     end
     if ui.priorityTools then ui.priorityTools:Hide() M.EditorShell.PreviewHeight(ui, 0) end
     if not ui.groupBox then
-        ui.groupBox = M.GroupPreview.CreateNative(ui.groupHost, ui.ctx)
-        ui.groupBox:SetAllPoints(ui.groupHost)
-        ui.groupBox:SetClipsChildren(true)
-        M.PreviewSelectionBar.ShowFrameOnly(ui.groupBox, ui.groupBox._stage)
-        ui.groupBox:HookScript("OnSizeChanged", FitGroupTools)
-        local box = ui.groupBox
-        local function ReflowOpenLayers()
-            if box._msuf2LayerPopoverWidth and box._layers:IsVisible() then box:LayoutLayerRail(box._msuf2LayerPopoverWidth) end
-        end
-        box._layers:HookScript("OnShow", ReflowOpenLayers)
-        for _, chip in ipairs(box._layerButtons) do
-            if chip._layerKey == "portrait" then
-                chip:HookScript("OnShow", ReflowOpenLayers)
-                chip:HookScript("OnHide", ReflowOpenLayers)
-            end
-        end
-        M.GroupPreview.RegisterNative(ui.groupBox, ui.ctx)
-        ui.groupBox._msufGFPreviewHostShown = function()
-            return not Sections.Titles[ui.scope] and ui.scope ~= "priority" and M.EditorPreview.Shown(ui.groupHost)
-        end
+        if not PreviewQueued(ui) then ui.previewTask = M.MenuTimer.After(0, function() BuildPreview(ui) end) end
+        return
     end
     M.EditorPreview.Attach(ui.groupBox, ui.scope, function(tab, part, handle, source)
         if ui.scope ~= tab then return false end
@@ -574,6 +593,7 @@ function adapter.OnScope(scope, ui)
     if ui.groupHost and M.EditorPreview.Shown(ui.groupHost) then ShowPreview(ui) end
 end
 function adapter.OnHide(ui)
+    if ui.previewTask then ui.previewTask:Cancel() end
     if ui.prioritySample then ui.prioritySample:Hide() end
     HideCompanion(ui)
     M.AuraLists.Hide(ui)
@@ -588,6 +608,7 @@ function adapter.PreviewField(ui, _, setting)
     end
 end
 function adapter.FocusSetting(ui, part, setting)
+    if PreviewQueued(ui) then BuildPreview(ui) end
     local handle = adapter.PreviewField(ui, part, setting)
     if handle then return M.PreviewSelectionBar.InspectStatus(ui.groupBox, handle, true) end
 end
@@ -595,6 +616,7 @@ function adapter.Select(ui, part)
     if ui.scope == "priority" then return ShowPreview(ui) end
     if part.companion then return ShowCompanion(ui, part.companion, part.owner) end
     if M.AuraLists.Select(ui, part) then return end
+    if PreviewQueued(ui) then BuildPreview(ui) end
     local box = ui.groupBox
     if not box then return end
     -- What the pick replaces goes in combat as well (nothing follows then): the mark of the part before, the sample layer of the part

@@ -211,7 +211,14 @@ function W.FocusCollapsibleSection(section, opts)
             FlashCollapsibleHeader(entry)
         end
     end
-    C_Timer.After(0, FinishFocus)
+    -- Open sections still building one per frame move the target: scroll once they are done.
+    local ctx = entry.builder and entry.builder.ctx
+    local frame = ctx and ctx._msuf2OpenSectionFrame
+    if frame and frame:IsVisible() then
+        frame.afterLayout = FinishFocus
+    else
+        C_Timer.After(0, FinishFocus)
+    end
     return true
 end
 function M.FocusRequestedSection(pageKey, opts)
@@ -878,10 +885,10 @@ function PageBuilderStages.InstallCollapsibleSection(b, ctx)
     end
 end
 --- Lazy accordion content. b:LazyCollapsibleSection builds a closed section's
---- content when it first opens instead of during the page build. Open sections,
---- hidden (search index) builds and opts.eager build at once,
---- exactly like a CollapsibleSection followed by its content. A closed section
---- arms three triggers and nothing else (no timer, no queue, no event): its
+--- content when it first opens instead of during the page build. Open sections
+--- build at once unless opts.deferOpen spreads them over the page's visible
+--- frames. Hidden (search index) builds and opts.eager build at once, exactly
+--- like a CollapsibleSection followed by its content. A closed section arms its
 --- chained state refresher, a body OnShow hook and entry._msuf2EnsureContent
 --- (W.EnsureSectionContent). A trigger under the configuration combat lock
 --- builds nothing and stays armed for the next show or refresh.
@@ -968,25 +975,79 @@ function LazySection.Build(lazy)
     if owner and owner.RelayoutCollapsibles then owner:RelayoutCollapsibles() end
     return lazy.ok
 end
+-- Builds one queued open body per visible frame. The frame is a child of the
+-- page wrapper, so a hidden page pauses the queue; it hides itself when empty.
+function LazySection.NextFrame(frame)
+    if M.IsConfigCombatLocked and M.IsConfigCombatLocked() then frame:Hide() return end
+    local pending = frame.pending
+    while #pending > 0 do
+        local lazy = table.remove(pending, 1)
+        lazy.queued = nil
+        if not lazy.built and LazySection.Wanted(lazy) then
+            LazySection.Build(lazy)
+            break
+        end
+    end
+    if #pending == 0 then
+        local afterLayout = frame.afterLayout
+        frame:Hide()
+        if afterLayout then afterLayout() end
+    end
+end
+-- Click handlers run before the OnUpdate pass: the game frame that showed the
+-- queue (the click that built or showed the page) builds nothing. Only the
+-- script waits; Ensure calls NextFrame directly and must never skip.
+function LazySection.OnUpdate(frame)
+    if frame.shownAt == GetTime() then return end
+    LazySection.NextFrame(frame)
+end
+function LazySection.Request(lazy)
+    if lazy.built or not LazySection.Wanted(lazy) then return end
+    if not lazy.deferOpen then return LazySection.Build(lazy) end
+    local ctx = lazy.ctx
+    local frame = ctx._msuf2OpenSectionFrame
+    if not frame then
+        frame = CreateFrame("Frame", nil, ctx.wrapper)
+        -- Created shown: hidden first, so the Show below fires OnShow on a visible page.
+        frame:Hide()
+        frame.pending = {}
+        frame:SetScript("OnUpdate", LazySection.OnUpdate)
+        frame:SetScript("OnShow", function(self) self.shownAt = GetTime() end)
+        frame:SetScript("OnHide", function(self) self.afterLayout = nil end)
+        ctx._msuf2OpenSectionFrame = frame
+    end
+    if not lazy.queued then
+        lazy.queued = true
+        frame.pending[#frame.pending + 1] = lazy
+    end
+    frame:Show()
+end
+--- An explicit request (exact search, a page resolver) scrolls right after it:
+--- the open bodies still queued on the shown page build first, in order, so
+--- nothing above the target grows later.
+function LazySection.Ensure(lazy)
+    local frame = lazy.ctx._msuf2OpenSectionFrame
+    while frame and frame:IsVisible() do LazySection.NextFrame(frame) end
+    return LazySection.Build(lazy)
+end
 function LazySection.Arm(ctx, body, entry, build, opts)
     local previous = entry._msuf2RefreshState
     local lazy = {
         ctx = ctx, body = body, entry = entry, build = build, onBuilt = opts.onBuilt,
-        deferWhileHidden = opts.deferWhileHidden, previous = previous,
+        deferWhileHidden = opts.deferWhileHidden, deferOpen = opts.deferOpen and entry.open, previous = previous,
         tracked = previous ~= nil and entry._msuf2TrackedRefreshState == previous,
     }
     lazy.refresh = function(state)
-        if not lazy.built and LazySection.Wanted(lazy) then LazySection.Build(lazy) end
+        LazySection.Request(lazy)
         if previous then return previous(state) end
     end
     entry._msuf2RefreshState = lazy.refresh
     if lazy.tracked then entry._msuf2TrackedRefreshState = lazy.refresh end
-    entry._msuf2EnsureContent = function() return LazySection.Build(lazy) end
+    entry._msuf2EnsureContent = function() return LazySection.Ensure(lazy) end
     if body.HookScript then
-        body:HookScript("OnShow", function()
-            if not lazy.built and LazySection.Wanted(lazy) then LazySection.Build(lazy) end
-        end)
+        body:HookScript("OnShow", function() LazySection.Request(lazy) end)
     end
+    if lazy.deferOpen then LazySection.Request(lazy) end
 end
 --- Builds a lazy section's content now (exact search, page resolvers). Takes
 --- the body (or outer) or its collapsible entry. True when the content exists:
@@ -1003,6 +1064,7 @@ end
 ---   build(body, entry)       the content; ends with FinishSection as usual
 ---   opts.shell(body, entry)  runs now: everything a closed header shows
 ---   opts.eager               true, or fn(ctx) returning true: build now
+---   opts.deferOpen           spread initially open bodies across visible frames
 ---   opts.deferWhileHidden    open, but the owning builder's panel is hidden:
 ---                            build on its first show
 ---   opts.onBuilt(body)       post-processing that needs the content widgets
@@ -1021,7 +1083,7 @@ function PageBuilderStages.InstallLazySection(b, ctx)
         -- A body this call did not create belongs to a build already running.
         local created = entry and (entry.guidedOrder == nil or entry.guidedOrder > before)
         if eager or not created or ctx.hiddenBuild or (page and page.hiddenBuild)
-            or (entry.open and not (opts.deferWhileHidden and LazySection.ParentHidden(entry)))
+            or (entry.open and not opts.deferOpen and not (opts.deferWhileHidden and LazySection.ParentHidden(entry)))
         then
             build(body, entry)
             if opts.onBuilt then opts.onBuilt(body) end

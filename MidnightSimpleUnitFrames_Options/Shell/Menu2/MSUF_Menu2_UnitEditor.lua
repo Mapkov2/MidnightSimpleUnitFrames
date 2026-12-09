@@ -226,8 +226,15 @@ function SyncAuraSamples(ui, part)
     end
 end
 
+-- The build a cold show left to the next frame (adapter.OnShow): whatever shows the preview first, and the page hiding, drop it.
+local function DropQueuedPreview(ui)
+    ui.previewTask:Cancel()
+    ui.previewTask = nil
+end
+
 -- quiet: the part select that follows draws no zoom (a new scope). An opened editor selects nothing, so the first pick zooms.
 local function ShowPreview(ui, quiet)
+    if ui.previewTask then DropQueuedPreview(ui) end
     local container = ui.previewHost
     if not container then return end
     if ui.scope == "all frames" then
@@ -254,6 +261,13 @@ local function ShowPreview(ui, quiet)
     box:Show()
     -- A box that never rendered renders now: the part select that follows needs its handles (BuildUnit's zoom refresh used to do this).
     box:RequestRefresh((box.key ~= ui.scope or not box._mockScale) and "MSUF2_UNIT_EDITOR_SCOPE" or "MSUF2_UNIT_EDITOR")
+end
+
+-- A pick or a search jump before that frame needs the handles now: the queued build runs at once. The inspector then lists anew
+-- the rows the preview places (EditorShellPanels' FollowsPreview), which it listed without a preview.
+local function BuildQueuedPreview(ui)
+    ShowPreview(ui)
+    ui.refreshEditorControls = true
 end
 
 local function Preview(ui, parent)
@@ -409,10 +423,22 @@ function adapter.OnScope(_, ui)
         if M.activeKey == "uf_editor" then M.RequestBossPagePreviewForKey(M.activeKey) end
     end
 end
+-- A preview never built comes one frame after the page shell, inside the page's content fade. MenuTimer drops that step in combat
+-- and when the menu closes, and OnHide drops it, so the next show queues it again.
 function adapter.OnShow(ui)
-    if not M.AuraLists.Select(ui, ui.partByKey[ui.inspectedKey]) then ShowPreview(ui) end
+    if M.AuraLists.Select(ui, ui.partByKey[ui.inspectedKey]) then return end
+    if not ui.unitBox and ui.scope ~= "all frames" then
+        ui.previewTask = M.MenuTimer.After(0, function()
+            if M.activeKey ~= ui.ctx.key or not ui.ctx.wrapper:IsVisible() then return end
+            BuildQueuedPreview(ui)
+            ui:Paint()
+        end)
+    end
+    -- MenuTimer schedules nothing in combat lock: there the preview is built at once, as before.
+    if not ui.previewTask then ShowPreview(ui) end
 end
 function adapter.OnHide(ui)
+    if ui.previewTask then DropQueuedPreview(ui) end
     M.GlobalPage.CloseEditorCastbarPreview(ui)
     M.AuraLists.Hide(ui)
     if ui.copyPopup then ui.copyPopup.Hide() end
@@ -454,6 +480,7 @@ local function PickPart(ui, part)
     end
 end
 function adapter.Select(ui, part)
+    if ui.previewTask then BuildQueuedPreview(ui) end
     PickPart(ui, part)
     -- The select that came with a new scope ends here, whichever way PickPart left (an aura list, All frames, a status icon).
     if ui.unitBox then ui.unitBox._msuf2NoZoom = nil end
@@ -576,11 +603,15 @@ end
 M.EditorShell.Register("unitframes", SPEC, adapter)
 function Editor.Attach(ctx, scope, part)
     local ui = M.EditorShell.Attach(ctx, { module = "unitframes", scope = scope or SCOPES[1], part = part, preview = Preview, title = "Unit Frames" })
+    -- A preview the show queued is left to its own frame, which renders the saved state then. A task MenuTimer dropped is no
+    -- longer live: it never holds the build back.
     M.TrackRefresh(ctx, function()
         if M.activeKey ~= ctx.key or not ctx.wrapper:IsVisible() then return end
         if ui.scope == "all frames" then
             if ui.sharedSample then ui.sharedSample:Refresh() else ShowPreview(ui) end
-        elseif not ui.unitBox or MSUF.UFPreview.active ~= ui.unitBox then ShowPreview(ui) end
+        elseif not (ui.previewTask and ui.previewTask.active) and (not ui.unitBox or MSUF.UFPreview.active ~= ui.unitBox) then
+            ShowPreview(ui)
+        end
     end)
     return ui
 end
