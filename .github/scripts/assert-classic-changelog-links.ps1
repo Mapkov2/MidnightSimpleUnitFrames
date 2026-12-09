@@ -20,10 +20,9 @@ function Normalize-ReleaseVersion {
     $normalized = $normalized -replace '^v(?=\d)', ''
     if ($normalized -match '^(?<base>\d+(?:\.\d+)*)(?:[\s._-]*(?<channel>alpha|beta|preview|rc|pre|a|b)[\s._-]*(?<number>\d+(?:\.\d+)*))?\s*$') {
         $authoredBase = $Matches["base"]
-        $base = (($Matches["base"] -split '\.') | ForEach-Object { [int]$_ }) -join "."
-        # Stable-looking release tags are also the user-facing AddOn version.
-        # Preserve authored zero padding (for example 6.01) while prerelease
-        # tags retain the established normalized channel contract.
+        # Release tags are also the user-facing AddOn version. Preserve the
+        # authored zero padding of the base (6.01, 7.07-beta1); only the
+        # channel name and its number are normalized.
         if ([string]::IsNullOrWhiteSpace($Matches["channel"])) { return $authoredBase }
         $channel = $Matches["channel"].ToLowerInvariant()
         if ($channel -eq "a") { $channel = "alpha" }
@@ -32,7 +31,7 @@ function Normalize-ReleaseVersion {
         if (-not [string]::IsNullOrWhiteSpace($Matches["number"])) {
             $number = (($Matches["number"] -split '\.') | ForEach-Object { [int]$_ }) -join "."
         }
-        return ($base + "-" + $channel + $number)
+        return ($authoredBase + "-" + $channel + $number)
     }
     return $normalized
 }

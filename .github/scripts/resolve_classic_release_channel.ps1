@@ -35,7 +35,8 @@ if ($candidate -match '^(?:classic-v)?(?<base>(?:0|[1-9][0-9]*)\.[0-9]+(?:\.[1-9
         ReleaseType = "release"
     }
 }
-if ($candidate -notmatch '^(?:classic-v)?(?<base>(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*))*)-(?<channel>alpha|beta|rc)(?<number>0|[1-9][0-9]*)$') {
+# A prerelease keeps the authored decimal minor too (7.07-beta1 follows 7.06).
+if ($candidate -notmatch '^(?:classic-v)?(?<base>(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:\.(?:0|[1-9][0-9]*))*)-(?<channel>alpha|beta|rc)(?<number>0|[1-9][0-9]*)$') {
     throw "Classic release must use 'classic-v<version>', 'classic-v<version>-alpha<number>', 'classic-v<version>-beta<number>' or 'classic-v<version>-rc<number>' without leading zeros. Got: $Tag"
 }
 
