@@ -1,5 +1,44 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-alpha4 - 2026-12-09
+
+Changes since the public 8.0.0 Alpha 1. This alpha includes the work from the internal Alpha 2 and Alpha 3 builds.
+
+### Highlights
+
+- **Unit and group frame editors.** Pick a part to edit next to the live-style preview. The inspector groups related settings, explains disabled controls and links to the option that enables them. It remembers open groups, shows search hits under the part they edit and scrolls the active part into view.
+<!-- msuf-menu-link: none -->
+- **Party member targets.** Attach each target bar to any side of its party member, or use the separate target block. Set the gap, texture and color. The attached bars follow their members in both the editor and Edit Mode previews. Rounded group styling also reaches member targets, group pets and allied boss bars.
+<!-- msuf-menu-link: none -->
+- **Player resources.** The player preview defaults to the character's own class resource and shows configured extra health and Alternative Mana bars. The Class resource inspector groups appearance, colors, text, placement, visibility and class-specific controls. Detached power and class resource previews follow their live anchors, including when anchored to the Cooldown Manager.
+<!-- msuf-menu-link: none -->
+- **Faster Options.** Options preloads during the login loading screen. Heavy sections and part lists build as they come into view. Search can still open a setting directly, and Options and Edit Mode pause background work while closed.
+<!-- msuf-menu-link: none -->
+
+### Editors and previews
+
+- Edit aura lists and individual spell indicators inline in Basics. Aura settings show the selected spell or slot, with dependent rows updating as the selection changes. Gradient directions are shown together, and the corner palette stays on the indicator that opened it.
+- Select a preview part, status icon, text slot or layer to open its inspector. The editor highlights the selected part. The selection bar provides frame sizing where supported, and unit previews keep Animate beside Snap. Reset can restore one group part or find rows that inherit their defaults from the profile.
+- Shared bar, power, castbar and color settings use the same controls across the dedicated editors. Refreshed the Fonts, Colors, Gameplay, Icon Skins, Profiles and Swing Timers pages and their previews. Frame Presets are available from the dashboard with a standalone Core install.
+- Fixed selection and preview state after leaving a part, using Back or returning from combat. Settings changed through /msuf reset or /msuf absorb refresh an already open editor. Group layout, status text, border tests and per-frame appearance controls are available again in the new editors.
+
+### Castbars, auras and Retail 12.2
+
+- The player castbar waits for a channel's stop event or verified duration to end it when a local countdown reaches zero. Castbar previews are available outside the Options menu.
+- On Retail 12.2, MSUF uses an owned unit tooltip. Status bars use readable values or quantities that Blizzard marks as safe for native bar widgets. Restricted resource counts remain available as text where supported, and restricted mana cost previews stay hidden.
+- On Retail 12.2, group aura filters can follow Blizzard's party-frame debuff exclusions. Restricted raid markers use the matching icon artwork. MSUF also handles the new Blizzard boss-frame container when its own boss frames replace it.
+
+### Startup, performance and profiles
+
+- Unit frames do less work when shown again. Preview updates skip redundant settings reads, and group indicators share spell state across each repaint. Group settings, profile preset loading and font lists avoid repeated work.
+- Modernized import validation and kept support for existing profile settings. Menu, history and integration errors report through the client's error handler so failures can be diagnosed.
+- The guided tour and upgrade highlights were retired. The first-time setup remains available.
+
+### Testing this alpha
+
+- The package contains Core, Options and Locales for Retail, WoW Forever, Classic Era, Burning Crusade Classic and Mists of Pandaria Classic. Alpha builds are intended for testing. Back up profiles before upgrading and include your client version when reporting a problem.
+- Some editor controls may be missing from global search. You can still open them from their editor.
+
 ## 8.0.0-alpha1 - 2026-12-03
 
 ### Highlights

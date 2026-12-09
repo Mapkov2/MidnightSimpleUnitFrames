@@ -8,50 +8,67 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "E412AF67121DF0C874DCE95BE02A85BDC1E75246AAA940CCB90F10804B717EC6",
-    currentVersion = "8.0.0-alpha1",
+    sourceSha256 = "C71D28667B95F6BBE59090719CDDDAEB89FB44016B8F96862C3EDFEEFDBB8FDB",
+    currentVersion = "8.0.0-alpha4",
     historyFromVersion = "7.0.4",
-    previousVersion = "7.0.52-beta3",
-    rangeLabel = "7.0.52-beta3 -> 8.0.0-alpha1",
+    previousVersion = "8.0.0-alpha1",
+    rangeLabel = "8.0.0-alpha1 -> 8.0.0-alpha4",
     entries = {
         {
-            version = "8.0.0-alpha1",
-            date = "2026-12-03",
+            version = "8.0.0-alpha4",
+            date = "2026-12-09",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Unit frame editor. Select a frame, switch its parts on or off on the left, and edit the selected part beside the preview. Basics shows common controls. Advanced opens placement, layers and detailed styling.",
-                            link = {
-                                pageKey = "uf_player",
-                                query = "3D portrait",
-                                label = "Player Portrait Render",
-                                sectionId = "portrait",
-                                controlId = "menu2.uf_player.unit.portrait.portraitrender",
-                                settingKey = "player.portraitRender",
-                                prepareKind = "menuTab",
-                                prepareValue = "general",
-                            },
-                        },
-                        {
-                            text = "All frames. Set shared bar and castbar styles in one place. Individual frames can override supported settings. Select a cast or timer to see it on the preview and drag the timer, label or countdown into position.",
+                            text = "Unit and group frame editors. Pick a part to edit next to the live-style preview. The inspector groups related settings, explains disabled controls and links to the option that enables them. It remembers open groups, shows search hits under the part they edit and scrolls the active part into view.",
                             linkless = true,
                         },
                         {
-                            text = "Group frames. Party, Raid, Mythic Raid, Priority, Pet Frames and Friendly Boss Frames have dedicated editor tabs where supported. Aura lists, absorb and heal prediction controls are available on the frame that owns them.",
+                            text = "Party member targets. Attach each target bar to any side of its party member, or use the separate target block. Set the gap, texture and color. The attached bars follow their members in both the editor and Edit Mode previews. Rounded group styling also reaches member targets, group pets and allied boss bars.",
                             linkless = true,
                         },
                         {
-                            text = "Contextual colors. The three-dot palette opens the colors used by the selected frame or element. The opacity section links separately to health and resource colors.",
+                            text = "Player resources. The player preview defaults to the character's own class resource and shows configured extra health and Alternative Mana bars. The Class resource inspector groups appearance, colors, text, placement, visibility and class-specific controls. Detached power and class resource previews follow their live anchors, including when anchored to the Cooldown Manager.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Faster Options. Options preloads during the login loading screen. Heavy sections and part lists build as they come into view. Search can still open a setting directly, and Options and Edit Mode pause background work while closed.",
                             linkless = true,
                         },
                     },
                 },
                 {
+                    title = "Editors and previews",
+                    bullets = {
+                        "Edit aura lists and individual spell indicators inline in Basics. Aura settings show the selected spell or slot, with dependent rows updating as the selection changes. Gradient directions are shown together, and the corner palette stays on the indicator that opened it.",
+                        "Select a preview part, status icon, text slot or layer to open its inspector. The editor highlights the selected part. The selection bar provides frame sizing where supported, and unit previews keep Animate beside Snap. Reset can restore one group part or find rows that inherit their defaults from the profile.",
+                        "Shared bar, power, castbar and color settings use the same controls across the dedicated editors. Refreshed the Fonts, Colors, Gameplay, Icon Skins, Profiles and Swing Timers pages and their previews. Frame Presets are available from the dashboard with a standalone Core install.",
+                        "Fixed selection and preview state after leaving a part, using Back or returning from combat. Settings changed through /msuf reset or /msuf absorb refresh an already open editor. Group layout, status text, border tests and per-frame appearance controls are available again in the new editors.",
+                    },
+                },
+                {
+                    title = "Castbars, auras and Retail 12.2",
+                    bullets = {
+                        "The player castbar waits for a channel's stop event or verified duration to end it when a local countdown reaches zero. Castbar previews are available outside the Options menu.",
+                        "On Retail 12.2, MSUF uses an owned unit tooltip. Status bars use readable values or quantities that Blizzard marks as safe for native bar widgets. Restricted resource counts remain available as text where supported, and restricted mana cost previews stay hidden.",
+                        "On Retail 12.2, group aura filters can follow Blizzard's party-frame debuff exclusions. Restricted raid markers use the matching icon artwork. MSUF also handles the new Blizzard boss-frame container when its own boss frames replace it.",
+                    },
+                },
+                {
+                    title = "Startup, performance and profiles",
+                    bullets = {
+                        "Unit frames do less work when shown again. Preview updates skip redundant settings reads, and group indicators share spell state across each repaint. Group settings, profile preset loading and font lists avoid repeated work.",
+                        "Modernized import validation and kept support for existing profile settings. Menu, history and integration errors report through the client's error handler so failures can be diagnosed.",
+                        "The guided tour and upgrade highlights were retired. The first-time setup remains available.",
+                    },
+                },
+                {
                     title = "Testing this alpha",
                     bullets = {
-                        "Existing profiles continue to use their saved settings. The editor was tested offline on Retail, Forever, Era, Anniversary/TBC and Mists. In-game verification is still open.",
+                        "The package contains Core, Options and Locales for Retail, WoW Forever, Classic Era, Burning Crusade Classic and Mists of Pandaria Classic. Alpha builds are intended for testing. Back up profiles before upgrading and include your client version when reporting a problem.",
+                        "Some editor controls may be missing from global search. You can still open them from their editor.",
                     },
                 },
             },
