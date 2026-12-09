@@ -114,17 +114,16 @@ function Runtime.CastbarVisualScaleForPreviewKey(key, targetFrame)
     -- size as runtime instead of inheriting the unit-frame scale.
     return EffectiveScaleRatio(LiveCastbarFrame(key) or UIParent, targetFrame) or 1
 end
-function Runtime.DetachedCastbarOffsetForPreviewKey(key)
-    -- Detached castbar offsets are UIParent-relative SavedVariables, while the
-    -- Unit Preview canvas is unit-frame-relative. Project the already-applied
-    -- live geometry into unit-frame coordinates so the preview mirrors the
-    -- real relationship without rewriting the user's absolute position.
+--- Where a live frame sits relative to the live unit frame of `key`: its centre offset and its scale, in unit-frame
+--- units. The Unit Preview canvas is unit-frame-relative, while a detached castbar's offsets are UIParent-relative and
+--- a class power container can hang on the Cooldown Manager. Projecting the applied live geometry mirrors the real
+--- relationship without rewriting the user's saved position.
+function Runtime.LiveOffsetForPreviewKey(key, frame)
     local runtimeUnit = RUNTIME_UNIT[key] or key
     local unitFrame = CoreFrame(runtimeUnit) or (runtimeUnit and _G["MSUF_" .. runtimeUnit])
-    local castbar = LiveCastbarFrame(key)
     local unitX, unitY = ScaledCenter(unitFrame)
-    local castX, castY = ScaledCenter(castbar)
-    local unitScale = unitFrame and unitFrame.GetEffectiveScale and tonumber(unitFrame:GetEffectiveScale())
-    if not (unitX and unitY and castX and castY and unitScale and unitScale > 0) then return nil end
-    return (castX - unitX) / unitScale, (castY - unitY) / unitScale
+    local x, y = ScaledCenter(frame)
+    if not (unitX and unitY and x and y) then return nil end
+    local unitScale = tonumber(unitFrame:GetEffectiveScale())
+    return (x - unitX) / unitScale, (y - unitY) / unitScale, tonumber(frame:GetEffectiveScale()) / unitScale
 end

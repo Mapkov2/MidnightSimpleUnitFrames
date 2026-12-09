@@ -389,6 +389,8 @@ end
 --- root:Castbar). A slot keeps the layer switch, the colour-painter target, the hit area and the guides.
 function BoxBuild.MockClassPower(box, s)
     s.mock.classPower = PixelLayoutRegion(CreateFrame("Frame", nil, s.canvas))
+    -- The live class power container's projected place: the scene's class-anchored detached bar hangs on it.
+    s.mock.classPowerAnchor = PixelLayoutRegion(CreateFrame("Frame", nil, s.mock))
 end
 function BoxBuild.MockCast(box, s)
     local T, canvas, mock = s.T, s.canvas, s.mock
@@ -630,7 +632,7 @@ do
         PreviewInCombat = PreviewInCombat, TR = TR,
         RuntimeSpecForPreviewKey = PreviewRuntime.SpecForPreviewKey or Fallbacks.Nil,
         RuntimeAppliedPortraitSizeForPreviewKey = PreviewRuntime.AppliedPortraitSizeForPreviewKey or Fallbacks.Nil,
-        DetachedCastbarOffsetForPreviewKey = PreviewRuntime.DetachedCastbarOffsetForPreviewKey,
+        LiveOffsetForPreviewKey = PreviewRuntime.LiveOffsetForPreviewKey,
         RuntimeVisualScaleForPreviewKey = RuntimeVisualScaleForPreviewKey,
         RuntimeCastbarVisualScaleForPreviewKey = PreviewRuntime.CastbarVisualScaleForPreviewKey or RuntimeVisualScaleForPreviewKey,
         ClampPreviewZoom = ClampPreviewZoom,

@@ -562,10 +562,12 @@ local function ResolveDetachedWidth(frame, power)
 end
 Power.ResolveDetachedWidth = ResolveDetachedWidth
 
-local function ResolveDetachedAnchor(power)
+local function ResolveDetachedAnchor(frame, power, sample)
   local anchor = MSUF.Optional("MSUF_ClassPowerContainer")
   if power.detachedAnchorClass == true and ClassPowerAnchorWidth() then
-    return anchor, "TOP", "BOTTOM"
+    -- A preview scene hangs on its owner's stand-in for the live container, never on a live frame.
+    if sample then anchor = frame._msufSceneClassPowerAnchor end
+    if anchor then return anchor, "TOP", "BOTTOM" end
   end
   if power.detachedAnchorMode == "LEGACY_TOPLEFT" then
     return nil, "TOPLEFT", "BOTTOMLEFT"
@@ -690,7 +692,7 @@ local function SetPowerFrameLevel(bar, level)
   bar._msufPowerFrameLevel = level
 end
 
-local function LayoutDetached(frame, bar, power, defaultHeight)
+local function LayoutDetached(frame, bar, power, defaultHeight, sample)
   local shape = NormalizeShape(power.shape)
   local size = shape == "ORB"
     and RoundPositive(power.orbSize, power.detachedHeight or defaultHeight or 6) or nil
@@ -698,7 +700,7 @@ local function LayoutDetached(frame, bar, power, defaultHeight)
   local height = size or RoundPositive(power.detachedHeight, defaultHeight or 6)
   local x = math_floor(Number(power.detachedX, 0) + 0.5)
   local y = math_floor(Number(power.detachedY, -4) + 0.5)
-  local anchor, point, relativePoint = ResolveDetachedAnchor(power)
+  local anchor, point, relativePoint = ResolveDetachedAnchor(frame, power, sample)
 
   bar:ClearAllPoints()
   bar:SetSize(math_max(1, width), math_max(1, height))
@@ -987,7 +989,7 @@ function Power.Apply(frame, spec, sample)
   local detached = power.detached == true and true or nil
   frame._msufPowerBarDetached = detached
   if detached then
-    LayoutDetached(frame, bar, power, h)
+    LayoutDetached(frame, bar, power, h, sample)
   else
     bar._msufDetached = nil
     bar._msufDetachedWidth = nil

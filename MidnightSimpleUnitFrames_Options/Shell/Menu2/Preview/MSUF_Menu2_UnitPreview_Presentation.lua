@@ -161,8 +161,24 @@ local function RenderClassPowerScene(st)
     box.handleClassPower:SetSize(max(36, container:GetWidth() * st.scale), max(18, max(2, container:GetHeight() * st.scale) + 8))
     st.PlaceHandle(box.handleClassPower, container)
 end
+--- The live class power container, projected onto the body. A class-anchored detached bar keeps its live place this way
+--- when the live container does not follow the frame (Cooldown Manager); without a projection it hangs under the body.
+local function PlaceClassPowerAnchor(st)
+    if not st.detachedPowerManagedByClassPreview then return end
+    local stand, body, S = st.mock.classPowerAnchor, st.mock._body, st.S
+    local live = MSUF.Optional("MSUF_ClassPowerContainer")
+    local x, y, ratio = st.R.LiveOffsetForPreviewKey(st.key, live)
+    stand:ClearAllPoints()
+    if not x then
+        stand:SetAllPoints(body)
+        return
+    end
+    stand:SetSize(S(live:GetWidth() * ratio), S(live:GetHeight() * ratio))
+    stand:SetPoint("CENTER", body, "CENTER", S(x), S(y))
+end
 --- The resource extras (Ignore Pain, Arcane window, mana spend, marks) are the shared auxiliary painter's samples on this frame.
 function Stage.RenderClassPower(st)
+    PlaceClassPowerAnchor(st)
     RenderClassPowerScene(st)
     local extras = MenuState.ResourceExtrasPreview
     if extras then extras.PaintOnFrame(st) end

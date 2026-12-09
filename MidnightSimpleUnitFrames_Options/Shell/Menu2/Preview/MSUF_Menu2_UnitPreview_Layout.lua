@@ -158,8 +158,8 @@ function Stage.ResolveFrameGeometry(st)
     local castDetached = castEnabled and st.CastbarDetached(key, g)
     -- Projected position of a detached castbar, from the live layout.
     box._detachedCastProjectedX, box._detachedCastProjectedY = nil, nil
-    if castDetached and RenderState.DetachedCastbarOffsetForPreviewKey then
-        box._detachedCastProjectedX, box._detachedCastProjectedY = RenderState.DetachedCastbarOffsetForPreviewKey(key)
+    if castDetached and RenderState.LiveOffsetForPreviewKey then
+        box._detachedCastProjectedX, box._detachedCastProjectedY = RenderState.LiveOffsetForPreviewKey(key, MSUF.UFPreviewCastbar.RuntimeFrame(key))
         if tonumber(box._detachedCastProjectedX) and tonumber(box._detachedCastProjectedY) then
             castOffsetX, castOffsetY = box._detachedCastProjectedX, box._detachedCastProjectedY
         end

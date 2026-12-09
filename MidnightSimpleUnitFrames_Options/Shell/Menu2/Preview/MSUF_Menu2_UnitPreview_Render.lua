@@ -243,6 +243,8 @@ function Stage.ResolveInputs(st)
     scene.auraSampleCount = box._msuf2AuraSamples and AURA_SAMPLE_LIMIT or AURA_SAMPLE_QUICK
     scene.level = (box.canvas:GetFrameLevel() or 0) + 6
     scene:Frame():SetFrameLevel(scene.level)
+    -- A class-anchored detached bar hangs on this stand-in (Power ResolveDetachedAnchor), placed by RenderClassPower.
+    scene:Frame()._msufSceneClassPowerAnchor = box.mock.classPowerAnchor
     sample.portraitUnit = data.liveUnit
     scene:SetSample(sample, true)
     scene:Show()
@@ -367,7 +369,7 @@ function Render.Install(Preview, deps)
     deps = deps or Preview.RefreshDeps or {}
     Preview.RefreshDeps = deps
     local renderState = PickFallbackTable(deps, UNIT_RENDER_FALLBACKS, [[
-        RuntimeAppliedPortraitSizeForPreviewKey DetachedCastbarOffsetForPreviewKey RuntimeVisualScaleForPreviewKey
+        RuntimeAppliedPortraitSizeForPreviewKey LiveOffsetForPreviewKey RuntimeVisualScaleForPreviewKey
         RuntimeCastbarVisualScaleForPreviewKey ClampPreviewZoom ResolveDefaultPreviewZoomLock UpdatePreviewZoomControls
         CastbarShowIcon CastbarShowText ReadCastbarNum
         TextScopeGet ]])
