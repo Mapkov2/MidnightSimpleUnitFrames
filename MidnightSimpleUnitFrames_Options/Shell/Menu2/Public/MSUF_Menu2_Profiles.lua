@@ -538,7 +538,8 @@ local function ProfileExists(name)
     return type(profiles) == "table" and profiles[name] ~= nil
 end
 -- The page builds in stages that share one per-call state table. Every stage runs
--- once, in order, from ProfilesPage.Build; Prepare owns the helpers the rest use.
+-- once, in order, from ProfilesPage.Build or from the lazy section body it fills;
+-- Prepare owns the helpers the rest use.
 local ProfilesPage = {}
 local ImportUI = {}
 function ProfilesPage.Prepare(ctx)
@@ -1054,35 +1055,36 @@ function ProfilesPage.Specializations(state)
 
     -- Spec-profile rows depend on WoW specialization APIs. The empty-state path keeps the
     -- page usable for low-level characters and offline smoke tests where those APIs are nil.
-    local spec = b:CollapsibleSection("profiles_specs", "Specialization Profiles", specH, true)
-    M.ControlSchema.Section(spec, "profiles")
-    local specInnerW = max(300, contentW - 40)
-    local autoCard = AP.Row(nil, spec, { "card", "advancedprofiles.autoCard.15", nil, { "Automatic switching",
-        "MSUF switches after combat if specialization changes while combat-locked.",
-        20, -42, specInnerW, specAutoCardH } })
-    local auto = AP.Row(nil, autoCard, { "switch", "advancedprofiles.auto.16", nil, { "Auto-switch profile by specialization", 20, -66,
-        min(380, max(220, specInnerW - 40)) }, bind = function(widget)
-        BindProfileControl(ctx, widget, "toggle", "Auto-switch profile by specialization",
-            function()
-                return IsSpecAutoSwitchEnabled() or false
-            end,
-            function(v)
-                MSUF.Require("MSUF_SetSpecAutoSwitchEnabled", FILE)(v and true or false)
-                RefreshAfterProfileChange(ctx)
-            end,
-            ProfilesMeta("specialization.auto_switch.enabled"))
-    end })
-    W.SetControlEnabled(auto, #specs > 0)
-    local assignHelpX = contentW >= 760 and min(430, floor(specInnerW * 0.47)) or 20
-    local assignHelpY = contentW >= 760 and -73 or -112
-    AP.Row(nil, autoCard, { "text", "advancedprofiles.text.17", nil, { "Assign one existing profile to each specialization. None keeps the current profile.",
-        assignHelpX, assignHelpY, max(220, specInnerW - assignHelpX - 20), T.colors.muted } })
-    if #specs == 0 then
-        local emptyCard = AP.Row(nil, spec, { "card", "advancedprofiles.emptyCard.18", nil,
-            { "No specialization data", nil, 20, specCardsY, specInnerW, specCardH } })
-        AP.Row(nil, emptyCard, { "text", "advancedprofiles.text.19", nil, { "Specialization data is not available for this character yet.", 18, -54,
-            max(220, specInnerW - 36), T.colors.dim } })
-    else
+    local function Cards(spec)
+        local specInnerW = max(300, contentW - 40)
+        local autoCard = AP.Row(nil, spec, { "card", "advancedprofiles.autoCard.15", nil, { "Automatic switching",
+            "MSUF switches after combat if specialization changes while combat-locked.",
+            20, -42, specInnerW, specAutoCardH } })
+        local auto = AP.Row(nil, autoCard, { "switch", "advancedprofiles.auto.16", nil, { "Auto-switch profile by specialization", 20, -66,
+            min(380, max(220, specInnerW - 40)) }, bind = function(widget)
+            BindProfileControl(ctx, widget, "toggle", "Auto-switch profile by specialization",
+                function()
+                    return IsSpecAutoSwitchEnabled() or false
+                end,
+                function(v)
+                    MSUF.Require("MSUF_SetSpecAutoSwitchEnabled", FILE)(v and true or false)
+                    RefreshAfterProfileChange(ctx)
+                end,
+                ProfilesMeta("specialization.auto_switch.enabled"))
+        end })
+        W.SetControlEnabled(auto, #specs > 0)
+        local assignHelpX = contentW >= 760 and min(430, floor(specInnerW * 0.47)) or 20
+        local assignHelpY = contentW >= 760 and -73 or -112
+        AP.Row(nil, autoCard, { "text", "advancedprofiles.text.17", nil,
+            { "Assign one existing profile to each specialization. None keeps the current profile.",
+            assignHelpX, assignHelpY, max(220, specInnerW - assignHelpX - 20), T.colors.muted } })
+        if #specs == 0 then
+            local emptyCard = AP.Row(nil, spec, { "card", "advancedprofiles.emptyCard.18", nil,
+                { "No specialization data", nil, 20, specCardsY, specInnerW, specCardH } })
+            AP.Row(nil, emptyCard, { "text", "advancedprofiles.text.19", nil, { "Specialization data is not available for this character yet.", 18, -54,
+                max(220, specInnerW - 36), T.colors.dim } })
+            return
+        end
         local specCardW = floor((specInnerW - ((specCols - 1) * specCardGap)) / specCols)
         for i, s in ipairs(specs) do
             local col = ((i - 1) % specCols)
@@ -1111,35 +1113,36 @@ function ProfilesPage.Specializations(state)
                 end })
         end
     end
-    local function RefreshSpecState()
-        local enabled = IsSpecAutoSwitchEnabled() or false
-        local assigned = 0
-        for i = 1, #specs do
-            local value = GetSpecProfile(specs[i].id)
-            if value and (value ~= "None" or ProfileExists(value)) then assigned = assigned + 1 end
+    -- The badges show on the closed header, so they refresh from the shell; the cards build with the body.
+    local function Shell(spec)
+        M.ControlSchema.Section(spec, "profiles")
+        local function RefreshSpecState()
+            local enabled = IsSpecAutoSwitchEnabled() or false
+            local assigned = 0
+            for i = 1, #specs do
+                local value = GetSpecProfile(specs[i].id)
+                if value and (value ~= "None" or ProfileExists(value)) then assigned = assigned + 1 end
+            end
+            if W.SetCollapsibleBadges then
+                W.SetCollapsibleBadges(spec, {
+                    { text = enabled and "Auto-switch: On" or "Auto-switch: Off", kind = enabled and "ok" or "muted", showWhenClosed = true },
+                    { text = M.Format("%d / %d assigned", assigned, #specs), kind = assigned > 0 and "info" or "muted", showWhenClosed = true },
+                })
+            end
         end
-        if W.SetCollapsibleBadges then
-            W.SetCollapsibleBadges(spec, {
-                { text = enabled and "Auto-switch: On" or "Auto-switch: Off", kind = enabled and "ok" or "muted", showWhenClosed = true },
-                { text = M.Format("%d / %d assigned", assigned, #specs), kind = assigned > 0 and "info" or "muted", showWhenClosed = true },
-            })
+        if M.TrackCollapsibleRefresh then
+            M.TrackCollapsibleRefresh(ctx, spec, RefreshSpecState)
+        else
+            M.TrackRefresh(ctx, RefreshSpecState)
         end
     end
-    if M.TrackCollapsibleRefresh then
-        M.TrackCollapsibleRefresh(ctx, spec, RefreshSpecState)
-    else
-        M.TrackRefresh(ctx, RefreshSpecState)
-    end
+    b:LazyCollapsibleSection("profiles_specs", "Specialization Profiles", specH, true, Cards, { shell = Shell, deferOpen = true })
 end
-function ProfilesPage.ImportExport(state)
-    local ctx, b, contentW, buttonH, buttonGap = state.ctx, state.b, state.contentW, state.buttonH, state.buttonGap
+function ProfilesPage.ImportExport(state, io)
+    local ctx, contentW, buttonH, buttonGap = state.ctx, state.contentW, state.buttonH, state.buttonGap
     local ProfileButton, AddProfileTooltip = state.ProfileButton, state.AddProfileTooltip
     local ExportProfileString = state.ExportProfileString
-
-    local ioWide = contentW >= 980
-    local ioH = ioWide and 504 or 866
-    local io = b:CollapsibleSection("profiles_io", "Import & Export", ioH, false)
-    M.ControlSchema.Section(io, "profiles")
+    local ioWide = state.ioWide
 
     -- Import/export shares one text box intentionally: exporting fills the field, importing
     -- reads it, and tests can exercise both paths without clipboard APIs. The field keeps its
@@ -1266,7 +1269,7 @@ function ProfilesPage.ImportExport(state)
         if importProfileName:HasFocus() then return end
         importProfileName:SetText(tostring(M.profileImportNewName or ""))
     end)
-    state.io, state.ioWide, state.stringCard, state.actionsCard = io, ioWide, stringCard, actionsCard
+    state.stringCard, state.actionsCard = stringCard, actionsCard
     state.stringCardW, state.actionsCardW, state.ioButtonW = stringCardW, actionsCardW, ioButtonW
     state.exportKind, state.exportKindW, state.blob = exportKind, exportKindW, blob
     state.export, state.import, state.importCreateNew = export, import, importCreateNew
@@ -1511,10 +1514,26 @@ local function BuildEditModeToggle(state)
     end)
     SyncBlizzEMFlag()
 end
--- The mode switch repaints the import button, the help line and the section badges.
+-- The mode switch repaints the import button and the help line.
 local function TrackImportMode(state, importModeHelp)
-    local ctx, io, import = state.ctx, state.io, state.import
-    local importCreateNew, importProfileName = state.importCreateNew, state.importProfileName
+    local import, importCreateNew, importProfileName = state.import, state.importCreateNew, state.importProfileName
+    M.TrackRefresh(state.ctx, function()
+        local createNew = M.profileImportCreateNew == true
+        importCreateNew:SetChecked(createNew)
+        state.reviewImport:SetEnabled(not createNew and not ImportUI.pending)
+        if import.SetText then import:SetText(createNew and "Import new profile" or "Import to current profile") end
+        if T.ApplyButtonRole then T.ApplyButtonRole(import, createNew and "success" or "danger") end
+        W.SetControlShown(importProfileName, createNew)
+        if not createNew and importProfileName.HasFocus and importProfileName:HasFocus() then importProfileName:ClearFocus() end
+        if importModeHelp then
+            importModeHelp:SetText(createNew
+                and "Imports into a separate profile. Your current profile remains available."
+                or "Warning: importing now changes the active profile. Export or copy it first if you need a backup.")
+        end
+    end)
+end
+-- The closed header's badges and the import review follow the export kind and the import mode without the body.
+local function TrackImportBadges(state, io)
     local EXPORT_KIND_LABELS = {
         all = SuiteExportAvailable() and "MSUF only" or "Full profile",
         suite_all = "MSUF + Suite",
@@ -1525,20 +1544,9 @@ local function TrackImportMode(state, importModeHelp)
         gameplay = "Gameplay",
         groupframe = "Group Frames",
     }
-    local function RefreshImportMode()
+    local function RefreshImportBadges()
         local createNew = M.profileImportCreateNew == true
-        importCreateNew:SetChecked(createNew)
-        state.reviewImport:SetEnabled(not createNew and not ImportUI.pending)
         M.ProfileWorkbenchUI.ImportChanged(M.profileImportString)
-        if import.SetText then import:SetText(createNew and "Import new profile" or "Import to current profile") end
-        if T.ApplyButtonRole then T.ApplyButtonRole(import, createNew and "success" or "danger") end
-        W.SetControlShown(importProfileName, createNew)
-        if not createNew and importProfileName.HasFocus and importProfileName:HasFocus() then importProfileName:ClearFocus() end
-        if importModeHelp then
-            importModeHelp:SetText(createNew
-                and "Imports into a separate profile. Your current profile remains available."
-                or "Warning: importing now changes the active profile. Export or copy it first if you need a backup.")
-        end
         if W.SetCollapsibleBadges then
             local exportKindValue = M.profileExportKind or (SuiteExportAvailable() and "suite_all" or "all")
             local exportLabel = EXPORT_KIND_LABELS[exportKindValue]
@@ -1552,9 +1560,9 @@ local function TrackImportMode(state, importModeHelp)
         end
     end
     if M.TrackCollapsibleRefresh then
-        M.TrackCollapsibleRefresh(ctx, io, RefreshImportMode)
+        M.TrackCollapsibleRefresh(state.ctx, io, RefreshImportBadges)
     else
-        M.TrackRefresh(ctx, RefreshImportMode)
+        M.TrackRefresh(state.ctx, RefreshImportBadges)
     end
 end
 local function BuildQuickModeToggle(state)
@@ -1654,8 +1662,20 @@ function ProfilesPage.ImportActions(state)
     ImportUI.Build(state)
     TrackImportMode(state, importModeHelp)
 end
+-- The hero's shortcut and the closed header's badges need the section; its cards build on the first open.
+function ProfilesPage.ImportSection(state)
+    state.ioWide = state.contentW >= 980
+    local function Shell(io)
+        M.ControlSchema.Section(io, "profiles")
+        state.io = io
+        TrackImportBadges(state, io)
+    end
+    state.b:LazyCollapsibleSection("profiles_io", "Import & Export", state.ioWide and 504 or 866, false, function(io)
+        ProfilesPage.ImportExport(state, io)
+        ProfilesPage.ImportActions(state)
+    end, { shell = Shell, deferOpen = true })
+end
 function ProfilesPage.UnitSelection(state)
-    local ctx, b = state.ctx, state.b
     local labels = VT("player", "Player", "target", "Target", "targettarget", "Target of Target",
         "pet", "Pet", "pettarget", "Pet Target", "focus", "Focus", "focustarget", "Focus Target", "boss", "Boss Frames", "arena", "Arena Frames")
     -- Two switches per 28 px row. Arena Frames adds a fifth row on clients with
@@ -1665,9 +1685,16 @@ function ProfilesPage.UnitSelection(state)
         if not MSUF.Client.SupportsUnit or MSUF.Client.SupportsUnit(labels[i].value) then count = count + 1 end
     end
     local rows = floor((count + 1) / 2)
-    local section = b:CollapsibleSection("profiles_unit_selection", "Unit frames to export", 134 + rows * 28, false)
-    M.ControlSchema.Section(section, "profiles")
-    state.unitSelectionSection = section
+    -- The export kind dropdown focuses this section before its switches exist.
+    local function Shell(section)
+        M.ControlSchema.Section(section, "profiles")
+        state.unitSelectionSection = section
+    end
+    state.b:LazyCollapsibleSection("profiles_unit_selection", "Unit frames to export", 134 + rows * 28, false, function(section)
+        ProfilesPage.UnitToggles(state, section, labels, rows)
+    end, { shell = Shell, deferOpen = true })
+end
+function ProfilesPage.UnitToggles(state, section, labels, rows)
     AP.Row(nil, section, { "text", "advancedprofiles.text.31", nil,
         { "Choose which frames to include when exporting Selected unitframes.",
         20, -44, max(220, state.contentW - 40), T.colors.muted } })
@@ -1700,8 +1727,7 @@ function ProfilesPage.Build(ctx)
     ProfilesPage.Hero(state)
     ProfilesPage.ManagementLayout(state)
     ProfilesPage.ManagementControls(state)
-    ProfilesPage.ImportExport(state)
-    ProfilesPage.ImportActions(state)
+    ProfilesPage.ImportSection(state)
     ProfilesPage.UnitSelection(state)
     M.ProfileWorkbenchUI.Profiles(ctx, state.b, state.contentW, "review")
     ProfilesPage.ProfileCleanup(state)

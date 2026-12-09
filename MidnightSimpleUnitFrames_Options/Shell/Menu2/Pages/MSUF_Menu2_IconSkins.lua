@@ -29,6 +29,9 @@ local SKIN_COLOR_DEFAULT = { 0, 0, 0, 1 }
 local GLOSS_COLOR_DEFAULT = { 1, 1, 1, 0.12 }
 local GALLERY_ICON = "Interface\\Icons\\Spell_Holy_PowerWordShield"
 local TILE, TILE_STEP, SAMPLE = 32, 42, 36
+-- Default Skin body: the gallery starts below the intro line, its skin, family and name rows take GALLERY_HEAD above
+-- the tiles, and the look rows start LOOK_GAP below the last tile row.
+local GALLERY_TOP, GALLERY_HEAD, LOOK_GAP, LOOK_HEIGHT = -40, 134, 16, 104
 local PRODUCTS = {
     { kind = "buff", label = "Buffs", icon = "Interface\\Icons\\Spell_Holy_WordFortitude" },
     { kind = "debuff", label = "Debuffs", icon = "Interface\\Icons\\Spell_Shadow_ShadowWordPain" },
@@ -354,9 +357,8 @@ local function StripEntries()
     return entries
 end
 
-local function BuildStrip(P, b)
+local function BuildStrip(P, b, section)
     local entries = StripEntries()
-    local section = b:CollapsibleSection("icon_skins_strip", "Your Icons", nil, true)
     P.samples = {}
     for i, entry in ipairs(entries) do
         local icon = NewIcon(section, entry.icon, SAMPLE, 24, -16)
@@ -420,6 +422,7 @@ local function BuildStrip(P, b)
         end
         LayoutStrip()
     end
+    M.TrackRefresh(ctx, P.RefreshStrip)
 end
 
 local function AlphaSlider(P, section, label, x, y, width, key, default, reason)
@@ -499,7 +502,7 @@ local function BuildLook(P, section, width, top)
             end,
         })
     end
-    return top - 104 -- Skin Alpha title, 24px label gap and 24px slider.
+    return top - LOOK_HEIGHT -- Skin Alpha title, 24px label gap and 24px slider.
 end
 
 local function NewTile(P, section, item)
@@ -519,8 +522,22 @@ local function NewTile(P, section, item)
     return tile
 end
 
+-- Tiles per row, the first tile row and the gallery bottom for `count` skins.
+local function GalleryGrid(width, top, count)
+    local perRow = max(6, floor((width - 56) / TILE_STEP))
+    local first = top - GALLERY_HEAD
+    return perRow, first, first - ceil(count / perRow) * TILE_STEP
+end
+
+-- The Default Skin body's bottom before the body exists: its height must be right while it waits for its frame.
+local function DefaultSkinBottom(width)
+    local _, _, galleryBottom = GalleryGrid(width, GALLERY_TOP, #Skins().List())
+    return galleryBottom - LOOK_GAP - LOOK_HEIGHT
+end
+
 local function BuildGallery(P, section, width, top)
-    local ctx = P.ctx
+    local ctx, list = P.ctx, Skins().List()
+    local perRow, first, bottom = GalleryGrid(width, top, #list)
     -- The gallery's keyboard route; search also finds every skin by its name.
     P.skinDropdown = BindDropdown(ctx, section, "Skin", 24, top, function() return Skins().List() end, width - 48,
         Page.DefaultSkin, Page.SelectDefault, Meta("default-skin.skin", nil, "auras3.shared.iconSkinDefault.styleSkin"))
@@ -544,10 +561,8 @@ local function BuildGallery(P, section, width, top)
         end,
         meta = Meta("default-skin.family", "ephemeral") })
     P.name = W.Text(section, "", 24, top - 54, width - 48, T.colors.text)
-    local list = Skins().List()
-    P.tiles, P.perRow = {}, max(6, floor((width - 56) / TILE_STEP))
+    P.tiles, P.perRow = {}, perRow
     for i = 1, #list do P.tiles[i] = NewTile(P, section, list[i]) end
-    local first = top - 78
     function P.LayoutTiles()
         local n = 0
         for i = 1, #P.tiles do
@@ -583,19 +598,19 @@ local function BuildGallery(P, section, width, top)
         P.ShowName(nil)
     end
     P.LayoutTiles()
-    return first - floor((#list + P.perRow - 1) / P.perRow) * TILE_STEP
+    return bottom
 end
 
-local function BuildDefault(P, b)
-    local section = b:CollapsibleSection("icon_skins_default", "Default Skin", 120, true)
+local function BuildDefault(P, b, section)
     local width = section._msuf2Width or b.width or 720
     W.Text(section, "Pick one skin for all your icons. Round, rounded and hex skins also set the icon shape.",
         24, -16, width - 48, T.colors.muted)
-    local bottom = BuildGallery(P, section, width, -40)
+    local bottom = BuildGallery(P, section, width, GALLERY_TOP)
     -- The body can be narrower than the page, so measure the actual gallery
     -- and last control before the builder places the following section.
-    section._msuf2CursorY = BuildLook(P, section, width, bottom - 16)
+    section._msuf2CursorY = BuildLook(P, section, width, bottom - LOOK_GAP)
     b:FinishSection(section, 14)
+    M.TrackRefresh(P.ctx, P.RefreshGallery)
 end
 
 --- The groups of "Where It Applies": MSUF's aura types, then each module's
@@ -639,10 +654,14 @@ local function BuildAreaRow(P, section, row, y, width)
     end
 end
 
-local function BuildAreas(P, b)
-    local groups, height = AreaGroups(), 72
+local function AreasHeight(groups)
+    local height = 72
     for i = 1, #groups do height = height + 28 + #groups[i].rows * 52 end
-    local section = b:CollapsibleSection("icon_skins_areas", "Where It Applies", height, true)
+    return height
+end
+
+local function BuildAreas(P, b, section)
+    local groups = P.groups
     local width = section._msuf2Width or b.width or 720
     W.Text(section, "Like default follows the skin above. No skin keeps the icons' own border and shadow.",
         24, -16, width - 48, T.colors.muted)
@@ -701,9 +720,7 @@ local function NewPageState(ctx)
     return P
 end
 
-local function BuildTrinketShape(P, b)
-    if MSUF.Client.MaxArenaOpponents == 0 then return end
-    local section = b:CollapsibleSection("icon_skins_trinket_shape", "PvP Trinket", 118, false)
+local function BuildTrinketShape(P, b, section)
     local function SetShape(value)
         M.ControlSchema.SetUnit("arenaTrinket", "arena", "trinketShape", value, "MSUF2_ARENA_TRINKET", "dropdown")
         M.RequestRefresh(P.ctx, "trinket-shape")
@@ -736,10 +753,13 @@ local function CastShapeReason(row)
     if not MSUF.Castbars.Visuals.ShowIconForUnit(general, row.unit, row.prefix) then return M.Tr("Show icon") end
 end
 
-local function BuildCastbarShapes(P, b)
+local function CastShapeCount()
     local count = 0
     for _, row in ipairs(CAST_SHAPE_ROWS) do if MSUF.Client.SupportsUnit(row.unit) then count = count + 1 end end
-    local section = b:CollapsibleSection("icon_skins_castbar_shapes", "Castbars", 52 + count * 60, false)
+    return count
+end
+
+local function BuildCastbarShapes(P, b, section)
     local width, y = section._msuf2Width or b.width or 720, -20
     for _, row in ipairs(CAST_SHAPE_ROWS) do
         if MSUF.Client.SupportsUnit(row.unit) then
@@ -764,9 +784,7 @@ local function BuildCastbarShapes(P, b)
     end
 end
 
-local function BuildFocusShape(P, b)
-    if not MSUF.Client.SupportsUnit("focus") then return end
-    local section = b:CollapsibleSection("icon_skins_focus_shape", "Focus interrupt tracker", 118, false)
+local function BuildFocusShape(P, b, section)
     local function SetShape(value)
         if M.SetGeneralValue("focusKickIconShape", value, "MSUF2_FOCUS_KICK_SHAPE", { castbar = true, preview = true }) then
             M.GlobalPage.ApplyFocusKickOptions()
@@ -790,15 +808,31 @@ local function BuildIconSkins(ctx)
     b:GlobalStyleHeader("Icon Skins", #areas > 0 and "One look for all your icons. Each icon type follows it or keeps its own."
         or "One look for your aura icons. Each aura type follows it or keeps its own.", 72)
     local P = NewPageState(ctx)
-    BuildStrip(P, b)
-    BuildDefault(P, b)
-    BuildAreas(P, b)
-    BuildTrinketShape(P, b)
-    BuildCastbarShapes(P, b)
-    BuildFocusShape(P, b)
+    P.groups = AreaGroups()
+    -- The click frame builds every header and the Your Icons body only: each later open body builds in a visible
+    -- frame of its own after the page (under the Suite Skin's content fade when it runs), a closed body on its first
+    -- open. Each body paints its own icons with a refresher of its own.
+    local first, later = {}, { deferOpen = true }
+    local function Section(id, title, height, open, fill, opts)
+        b:LazyCollapsibleSection(id, title, height, open, function(body) fill(P, b, body) end, opts or later)
+    end
+    local function DefaultHeight(body)
+        body._msuf2CursorY = DefaultSkinBottom(body._msuf2Width or b.width or 720)
+        b:FinishSection(body, 14)
+    end
+    Section("icon_skins_strip", "Your Icons", nil, true, BuildStrip, first)
+    Section("icon_skins_default", "Default Skin", 120, true, BuildDefault, { deferOpen = true, shell = DefaultHeight })
+    Section("icon_skins_areas", "Where It Applies", AreasHeight(P.groups), true, BuildAreas)
+    if MSUF.Client.MaxArenaOpponents ~= 0 then
+        Section("icon_skins_trinket_shape", "PvP Trinket", 118, false, BuildTrinketShape)
+    end
+    Section("icon_skins_castbar_shapes", "Castbars", 52 + CastShapeCount() * 60, false, BuildCastbarShapes)
+    if MSUF.Client.SupportsUnit("focus") then
+        Section("icon_skins_focus_shape", "Focus interrupt tracker", 118, false, BuildFocusShape)
+    end
     function P.Refresh()
-        P.RefreshStrip()
-        P.RefreshGallery()
+        if P.RefreshStrip then P.RefreshStrip() end
+        if P.RefreshGallery then P.RefreshGallery() end
     end
     -- A change repaints the strip and gallery at once and resyncs the bound
     -- controls (the skin and per-type dropdowns, gloss) with the next refresh.
@@ -807,11 +841,7 @@ local function BuildIconSkins(ctx)
         M.RequestRefresh(ctx, "icon-skins")
     end)
     Page.view = P
-    P.Refresh()
-    M.TrackRefresh(ctx, function()
-        P.Refresh()
-        P.FlushStranded(false)
-    end)
+    M.TrackRefresh(ctx, function() P.FlushStranded(false) end)
     local wrapper = ctx.wrapper
     if wrapper and wrapper.HookScript then
         wrapper:HookScript("OnHide", function() P.FlushStranded(true) end)

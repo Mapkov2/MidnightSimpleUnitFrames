@@ -73,6 +73,14 @@ local function Editor(ctx, builder, width, draw, section)
         draw(current.ctx, proxy, width)
     end)
 end
+-- A part in a lazy section of its own: the editor draws into the body once it builds.
+local function LazyEditor(ctx, builder, width, id, title, height, open, draw)
+    builder:LazyCollapsibleSection(id, title, height, open, function(section)
+        section._msuf2ProfileRows = {}
+        PAGE = "profiles"
+        Editor(ctx, builder, width, function(editorCtx) draw(editorCtx, section, width) end, section)
+    end, { deferOpen = true })
+end
 local function Value(value)
     if value == nil then return M.Tr("Default / not set") end
     if type(value) == "table" then
@@ -90,8 +98,7 @@ end
 local function Label(change)
     return M.ProfileVariantPage.FieldLabel(change.path)
 end
-local function Timeline(ctx, builder, width)
-    local section = builder:CollapsibleSection("workbench_versions", "Restore points", 220, true)
+local function Timeline(ctx, section, width)
     Text(section, "Save a named version of your current settings. The newest 12 versions share an 8 MiB limit.", -16, width)
     Input(section, "Restore point name", "version.name", 20, -60, width - 40, state.name,
         function(value) state.name = value end)
@@ -162,12 +169,7 @@ local function Import(ctx, builder, width)
     state.reviewSection = section
     ReviewRows(ctx, section, width)
 end
-local function Inspector(ctx, builder, width)
-    builder:LazyCollapsibleSection("workbench_inspector", "Changed settings and sources", 245, false, function(section)
-        section._msuf2ProfileRows = {}
-        Editor(ctx, builder, width, function(editorCtx)
-            ctx = editorCtx
-            PAGE = "profiles"
+local function Inspector(ctx, section, width)
     local changes, why = W.Changes()
     local values = {}
     for i, change in ipairs(changes or {}) do values[#values + 1] = { value = i, text = Label(change), translate = false } end
@@ -180,8 +182,6 @@ local function Inspector(ctx, builder, width)
         Text(section, M.Format("Source: %s", M.Tr(change.source)), -152, width)
         Button(section, "Revert this setting", "inspector.revert", 20, -190, function() Result(W.Revert(change)) end)
     elseif why then Text(section, why, -92, width) end
-        end, section)
-    end)
 end
 local function Accessibility(ctx, builder, width)
     local reviewing = state.reviewPage == "opt_colors" and state.review ~= nil
@@ -199,8 +199,7 @@ local function Accessibility(ctx, builder, width)
         function() M.SetMenuStateValue("colorsPainterCategory", "unit") M.RebuildPageKeepingScroll("opt_colors") end, 230)
     ReviewRows(ctx, section, width)
 end
-local function Display(ctx, builder, width)
-    local section = builder:CollapsibleSection("workbench_display", "Layouts for your display", 440, false)
+local function Display(ctx, section, width)
     local values = {}
     for _, entry in ipairs((M.EnsureDB().profileVariants or {}).entries or {}) do
         values[#values + 1] = { value = entry.name, text = entry.name, translate = false }
@@ -239,12 +238,14 @@ M.ProfileWorkbenchUI = UI
 function UI.Owner(page) PAGE = page end
 function UI.Profiles(ctx, builder, width, part)
     PAGE = "profiles"
-    if part == "versions" then Editor(ctx, builder, width, Timeline)
-    elseif part == "display" then Editor(ctx, builder, width, Display)
+    if part == "versions" then LazyEditor(ctx, builder, width, "workbench_versions", "Restore points", 220, true, Timeline)
+    elseif part == "display" then LazyEditor(ctx, builder, width, "workbench_display", "Layouts for your display", 440, false, Display)
     elseif part == "review" then
         importReviewShown = ImportReviewValid()
         if importReviewShown then Editor(ctx, builder, width, Import) end
-    elseif part == "inspector" then Inspector(ctx, builder, width) end
+    elseif part == "inspector" then
+        LazyEditor(ctx, builder, width, "workbench_inspector", "Changed settings and sources", 245, false, Inspector)
+    end
 end
 function UI.HasReview() return ImportReviewValid() end
 function UI.ImportChanged(text)

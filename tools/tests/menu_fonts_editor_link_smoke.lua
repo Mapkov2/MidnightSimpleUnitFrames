@@ -33,6 +33,11 @@ local PREFIX = "menu2.opt.fonts.global."
 local function Settle()
     mw:RunTimers()
     M.Theme.StopAllMenuAnimations()
+    -- The harness runs no OnUpdate: build the open bodies the Fonts page defers to later frames.
+    local page = M.activeKey == "opt_fonts" and M.cache.opt_fonts
+    for _, body in pairs(page and page.sections or {}) do
+        if body._msuf2CollapsibleEntry.open then M.Widgets.EnsureSectionContent(body) end
+    end
 end
 
 -- The page shows the font scope in db.general._fontScopeKey; a reopen refreshes its controls from the saved values.

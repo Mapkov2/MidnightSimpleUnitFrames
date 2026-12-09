@@ -98,9 +98,16 @@ assert(W.ApplySnapshot(restore, "Provider failure") == false)
 assert(external.color == 1, "failed provider is rolled back")
 for i = 1, 16 do assert(W.Checkpoint("Version " .. i)) end
 assert(#W.Points() <= 12, "history is bounded")
+-- The harness runs no OnUpdate: build the open bodies the page defers to later frames, as the client's next frames do.
+local function BuildDeferred()
+    for _, body in pairs(M.cache.profiles.sections) do
+        if body._msuf2CollapsibleEntry.open then M.Widgets.EnsureSectionContent(body) end
+    end
+end
 assert(mw:Select("profiles"))
 mw:RunTimers()
 M.Theme.StopAllMenuAnimations()
+BuildDeferred()
 local page = assert(M.cache.profiles)
 assert(#page.searchWidgets > 20, "normal menu exposes actionable workbench controls")
 local function Control(suffix)
@@ -260,6 +267,7 @@ assert(W.CommitReview(nestedReview), "an unchanged valid deep snapshot must not 
 -- Repeated editor actions retain their page, sections and row widgets.
 assert(mw:Select("profiles"))
 mw:RunTimers()
+BuildDeferred()
 page = assert(M.cache.profiles)
 local retained = #mw.world.widgets.frames
 for i = 1, 4 do
@@ -296,6 +304,7 @@ W.ReviewImport = function() return uiReview end
 assert(M.ProfileWorkbenchUI.ReviewImport("pooled-review-fixture"))
 W.ReviewImport = prepareImport
 mw:RunTimers()
+BuildDeferred()
 page = assert(M.cache.profiles)
 retained = #mw.world.widgets.frames
 for i = 1, 20 do

@@ -57,12 +57,12 @@ end
 local function OpenImport()
     assert(mw:Select("profiles") ~= false)
     Drain()
-    local import = Control("import.execute")
-    local card = import:GetParent()
-    local section = card:GetParent()
-    assert(M.Widgets.FocusCollapsibleSection(section))
+    -- The import cards build on the section's first open; a saved open section waits for a frame the harness never runs.
+    local section = M.cache.profiles.sections.profiles_io
+    assert(M.Widgets.FocusCollapsibleSection(section) and M.Widgets.EnsureSectionContent(section))
     Drain()
-    return import, Control("import.export.buffer"), card
+    local import = Control("import.execute")
+    return import, Control("import.export.buffer"), import:GetParent()
 end
 local function Progress(card)
     for _, child in ipairs({ card:GetChildren() }) do

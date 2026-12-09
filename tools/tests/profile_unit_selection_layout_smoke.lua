@@ -25,6 +25,8 @@ end
 Check(mw:Select("profiles"), "the Profiles page did not open")
 mw:RunTimers()
 local page = Check(M.cache.profiles, "the Profiles page did not build")
+-- The closed section builds its switches on its first open.
+Check(M.Widgets.EnsureSectionContent(page.sections.profiles_unit_selection), "the Selected unitframes section did not build")
 
 local section, lowest, count = nil, nil, 0
 for _, widget in ipairs(page.searchWidgets) do

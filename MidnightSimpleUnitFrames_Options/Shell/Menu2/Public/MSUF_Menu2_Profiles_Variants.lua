@@ -387,23 +387,24 @@ function P.Build(state,specs)
     if not Variants then return end
     P.Editor(state,function(editor) DrawVariants(editor,specs) end)
 end
+local function TransportShell(section) M.ControlSchema.Section(section,"profiles") end
 function P.Transport(state)
-    local section=state.b:CollapsibleSection("profiles_variant_transport","Variant import and export",192,true)
-    M.ControlSchema.Section(section, "profiles")
-    AP.Row(nil, section, { "text", "profilevariants.text.13", nil,
-        { "Full-profile strings can include the base settings and their variants. Partial exports contain base settings only."
-            .. " Excluding variants on import keeps your existing variants.",
-        20,-42,state.contentW-40,T.colors.muted } })
-    for i,spec in ipairs({{"Export profile variants","profileExportVariants","MSUF_Profiles_SetExportVariants"},
-        {"Import profile variants","profileImportVariants","MSUF_Profiles_SetImportVariants"}}) do
-        local toggle=AP.Row(nil, section, { "switch", "profilevariants.toggle.14", nil,
-            { spec[1],20,-104-(i-1)*36,state.contentW-40 }, bind = function(toggle)
-            P.BindBool(state.ctx,toggle,function() return M[spec[2]]~=false end,function(value)
-                M[spec[2]]=value==true
-                MSUF.Require(spec[3],FILE)(value)
-            end,P.Meta("profiles_variant_transport",spec[2]))
-        end })
-    end
+    state.b:LazyCollapsibleSection("profiles_variant_transport","Variant import and export",192,true,function(section)
+        AP.Row(nil, section, { "text", "profilevariants.text.13", nil,
+            { "Full-profile strings can include the base settings and their variants. Partial exports contain base settings only."
+                .. " Excluding variants on import keeps your existing variants.",
+            20,-42,state.contentW-40,T.colors.muted } })
+        for i,spec in ipairs({{"Export profile variants","profileExportVariants","MSUF_Profiles_SetExportVariants"},
+            {"Import profile variants","profileImportVariants","MSUF_Profiles_SetImportVariants"}}) do
+            AP.Row(nil, section, { "switch", "profilevariants.toggle.14", nil,
+                { spec[1],20,-104-(i-1)*36,state.contentW-40 }, bind = function(toggle)
+                P.BindBool(state.ctx,toggle,function() return M[spec[2]]~=false end,function(value)
+                    M[spec[2]]=value==true
+                    MSUF.Require(spec[3],FILE)(value)
+                end,P.Meta("profiles_variant_transport",spec[2]))
+            end })
+        end
+    end,{shell=TransportShell,deferOpen=true})
 end
 
 M.ProfileSearch.RegisterSelector("variant",function(name)

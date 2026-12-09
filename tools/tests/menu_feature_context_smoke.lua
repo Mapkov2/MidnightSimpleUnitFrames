@@ -23,6 +23,8 @@ local function Select(page)
     Settle()
 end
 local function Control(page, suffix)
+    -- The closed Import & Export section builds its cards on its first open; a review rebuilds the page.
+    if page == "profiles" then M.Widgets.EnsureSectionContent(M.cache.profiles.sections.profiles_io) end
     for _, widget in ipairs(M.cache[page].searchWidgets or {}) do
         local record = widget._msuf2RuntimeControlRecord
         if record and record.controlId:sub(-#suffix) == suffix then return widget end
