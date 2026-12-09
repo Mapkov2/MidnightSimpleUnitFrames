@@ -159,7 +159,7 @@ end
 local GROUP_AURA_VIEWS = {}
 local GROUP_AURA_VIEW_STATE = { gfScope = true, gfAuraLaneSelection = true, gfAuraToolSelection = true }
 local function GroupAuraWorkspaceView()
-    local scope = tostring(CurrentScope())
+    local scope = tostring(GP.CurrentScope())
     local lane = CurrentAuraWorkspaceLane(scope)
     local tool = CurrentAuraWorkspaceTool(scope, lane)
     local id = scope .. ":" .. lane
