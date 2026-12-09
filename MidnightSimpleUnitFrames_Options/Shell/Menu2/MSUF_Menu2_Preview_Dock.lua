@@ -621,7 +621,7 @@ local function SetCanvasToolsShown(box, shown, animateButton)
         end
         box._msuf2CompactToolsHidden = true
         if box.zoomBar then box.zoomBar:Hide() end
-        if animateButton then animateButton:Hide() end
+        if animateButton and not animateButton._msuf2BesideSnap then animateButton:Hide() end -- an editor keeps it (ShowFrameOnly)
         if controlsHint then controlsHint:Hide() end
         return
     end
