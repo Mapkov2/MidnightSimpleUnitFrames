@@ -546,7 +546,8 @@ end
 --      silently applies to every unit, so it must not outrank the frame itself.
 --   5. the frame width.
 local function ResolveDetachedWidth(frame, power)
-  local bar = frame and frame.targetPowerBar
+  -- A preview scene measures against its live frame's bar (Menu2 UnitPreview_Render): live units the scene then scales.
+  local bar = frame and (frame._msufSceneWidthReference or frame.targetPowerBar)
   local width = CachedExternalFrameWidth(power.detachedWidthFrameName, bar)
   if width == nil and power.detachedSyncClass == true then
     width = ClassPowerAnchorWidth()

@@ -187,7 +187,8 @@ local common = {
     ["Text settings"] = "fontOverride fontKey fontMonochrome textBackdrop",
     Portrait = "portraitRender portraitPlacement portraitMode portraitShape portraitSizeOverride",
     Power = "powerBarDetached powerBarHeight playerPowerSource embedPowerBarIntoHealth",
-    ["Class resource"] = "classPowerHeight classPowerWidthMode classPowerWidth classPowerAnchorToCooldown",
+    ["Class resource"] = "classPowerHeight classPowerWidthMode classPowerWidth classPowerAnchorToCooldown classPowerShape classPowerTexture"
+        .. " classPowerShowText classPowerHideOOC",
     ["Alt mana bar"] = "altManaHeight altManaWidthMode altManaWidth altManaTextAnchor",
     ["Extra health bar"] = "playerHPBarAnchor playerHPBarHeight playerHPBarWidthMode playerHPBarWidth",
     ["Resource marks"] = "marks.target marks.resource marks.value marks.mark marks.add",
@@ -300,6 +301,37 @@ local blocks = {
             .. " healPredictionBarHeight healPredictionBarOffsetY" },
     },
     ["Texture layer"] = layerGradient, ["Texture 2"] = layerGradient, ["Texture 3"] = layerGradient,
+    -- The class resource itself first (its size leads, unlisted), then what only some classes or the preview use. Color rows are
+    -- listed for the times a switch keeps them out of the palette; the reset and quick setup rows are the toolbar's twins.
+    ["Class resource"] = {
+        { title = "Look", rows = "classPowerShape classPowerShapeAlign classPowerTexture classPowerBgTexture classPowerOutline"
+            .. " classPowerGap classPowerTickWidth classPowerFillReverse classPowerSmoothFill" },
+        { title = "Colors", rows = "classPowerColorByType classPowerComboPointColorMode COMBO_POINTS slots.mode foreground.color"
+            .. " background.color slot.1 slot.2 slot.3 slot.4 slot.5 slot.6 slot.7 slot.8 slot.9 slot.10 classPowerFilledAlpha"
+            .. " classPowerEmptyAlpha classPowerBgAlpha chargedComboPointBgMode chargedComboPointBgAlpha reset.foreground"
+            .. " reset.background slots.reset" },
+        { title = "Colors", head = "classPowerFullColorEnabled", rows = "resource.color resource.reset" },
+        { title = "Text", head = "classPowerShowText", rows = "classPowerTextMode classPowerFontSize classPowerTextOffsetX"
+            .. " classPowerTextOffsetY" },
+        { title = "Visibility", rows = "classPowerHideOOC classPowerHideWhenEmpty classPowerHideWhenFull"
+            .. " classPowerIndependentVisibility classPowerSyncPlayerPowerOOC" },
+        { title = "Position and layer", rows = "classPowerOffsetX classPowerOffsetY classPowerFrameLevelOffset classPowerTextLayer"
+            .. " classPowerCooldownTopAnchor" },
+        { title = "Class extras", rows = "showChargedComboPoints classPowerShowPrediction runeShowTime showEbonMight showEleMaelstrom"
+            .. " showSweepingStrikes" },
+        { title = "Class extras", head = "showGuardianIronfur", rows = "guardianIronfurShowHashLines" },
+        { title = "Druid forms", rows = "classPowerCasterVisibility classPowerCatVisibility classPowerBearVisibility"
+            .. " classPowerMoonkinVisibility" },
+        { title = "Druid forms", head = "druidFormResourceLayout", rows = "druidCatResourceOrder1 druidCatResourceOrder2"
+            .. " druidCatResourceOrder3 druidBearResourceOrder1 druidBearResourceOrder2 druidFormResourceGap" },
+        { title = "Additional resource bar", rows = "resourceExtraWidth resourceExtraHeight resourceExtraOffsetX resourceExtraOffsetY"
+            .. " resourceExtraHideOOC resourceExtraIndependentVisibility" },
+        { title = "Ignore Pain", head = "showIgnorePain", rows = "ignorePainTimeMarker" },
+        { title = "Arcane Surge window", head = "showArcaneWindow", rows = "arcaneWindowText arcaneWindowTextFrom"
+            .. " arcaneWindowWarnSeconds arcaneWindowWarnLastGCD arcaneWindowColor arcaneWindowSoulColor arcaneWindowWarnColor" },
+        { title = "Mana", rows = "manaUpcomingCost manaRegenStyle manaRegenPause manaGainPulse manaRegenSparkWidth manaRegenSparkAlpha" },
+        { title = "Preview", rows = "effect state" },
+    },
 }
 local function BlockFields(spec)
     local at, pos = {}, 0
@@ -518,19 +550,27 @@ end
 
 -- Long sections of single parts, split by what their rows are for: the row's spec section or its saved field names its section.
 local regroup = {
-    ["Class resource"] = { classpower_druid_forms = "Druid forms", classpower_resource_arcane = "Arcane Surge window",
-        classpower_resource_pain = "Ignore Pain", classpower_resource_extras = "Resource bar", classpower_resource_layout = "Resource bar",
-        classpower_resource_visibility = "Resource bar" },
     ["Borders and highlights"] = { purgeOutlineMode = "Dispel and purge", purgeBorderTest = "Dispel and purge",
         dispelBorderShowOn = "Dispel and purge", dispelOutlineMode = "Dispel and purge", dispelBorderTest = "Dispel and purge",
         dispelBorderTrigger = "Dispel and purge" },
     ["Power Text"] = { powerFullValueShort = "Format", powerTextLeftHidePercentSymbol = "Format", powerTextCenterHidePercentSymbol = "Format",
         powerTextRightHidePercentSymbol = "Format" },
 }
--- What its part decides about a row: layer, hidden twin, Basics rank, heading and section.
+-- Buttons the part's toolbar holds (ClassPowerWorkspace.EditorActions) and 7.0 page preview switches the preview window owns
+-- (Animate beside Snap, Guides under Preview Layers): their rows show only for a search that lands on them.
+local toolbarTwins = { ["menu2.classpower.advanced.quick.setup.class.bar"] = true,
+    ["menu2.classpower.class-power-preview.animation.toggle"] = true, ["menu2.classpower.class-power-preview.layer.guides"] = true,
+    ["menu2.opt.colors.advanced.class.power.editor.reset.background"] = true,
+    ["menu2.opt.colors.advanced.class.power.editor.reset.foreground"] = true,
+    ["menu2.opt.colors.advanced.class.power.full.resource.reset"] = true,
+    ["menu2.opt.colors.advanced.class.power.resource.slots.reset"] = true }
+-- What its part decides about a row: layer, hidden twin, Basics rank, heading and section. The workspace's Combo point colors row
+-- writes what the Colors one does (Model_ClassPower comboColorMode), so the part lists one of them.
 local function Place(part, s)
     if part.textureSlot and s.control:match("%.texture_layer%.level$") then s.layer = true end
-    if Sections.PadStub(s.control) then s.editorTwin = true end
+    if Sections.PadStub(s.control) or toolbarTwins[s.control] or s.savedKey == "bars.classPowerSlotColorModes.COMBO_POINTS" then
+        s.editorTwin = true
+    end
     s.basicRank, s.detailGroup = BasicRank(part, s), DetailGroup(part, s)
     local names = regroup[part.key]
     if names and not (s.layer or s.color) then

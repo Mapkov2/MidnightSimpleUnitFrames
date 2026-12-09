@@ -834,6 +834,7 @@ local function PickerRow(name, label, values, get, set, enabled)
         local meta = M.ControlMeta("classpower", "advanced", path, "ephemeral", M.ClassPowerWorkspace.Decorate({}, path))
         local ui = env.ui
         return { kind = "dropdown", alwaysOn = true, values = values, enabled = enabled, dependents = true,
+            value = enabled and { "Preview effect", "an example effect" },
             row = { "dropdown", meta.controlId, nil, { label, values } },
             spec = function()
                 return { id = meta.controlId, kind = "dropdown", labelKey = label, scope = "classpower", applyDomain = "menuState",
@@ -865,5 +866,8 @@ Specs.Late(function()
     PickerRow("effect", "Preview effect", Extras.EffectValues, function() return (Extras.Selection()) end,
         function(value) Extras.Select(value) end)
     PickerRow("state", "Example state", Extras.StateValues, Extras.StateValue,
-        function(value) Extras.Select(Extras.Selection(), value) end, function() return Extras.Selection() ~= "marks" end)
+        function(value) Extras.Select(Extras.Selection(), value) end, function()
+            local effect = Extras.Selection()
+            return effect ~= "marks" and effect ~= "own"
+        end)
 end, { rows = { "menu2.classpower.advanced", "menu2.classpower.class-power-preview" } })

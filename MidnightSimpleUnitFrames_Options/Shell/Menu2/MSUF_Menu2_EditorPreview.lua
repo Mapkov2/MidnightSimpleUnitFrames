@@ -332,6 +332,8 @@ local REGION_PARTS = {
     ["Absorb (negative)"] = { "healAbsorbBar", "hpBar" }, ["Absorb (positive)"] = { "absorbBar", "overAbsorbGlow", "hpBar" },
     Dispel = { "_msufSceneDispelOverlay", "hpBar" }, ["Dispel Overlay"] = { "_msufSceneDispelOverlay", "hpBar" },
     ["Dispel Symbol"] = { "_msufSceneDispelSymbol", "hpBar" },
+    -- Drawn by the resource extras painter (ResourceExtrasPreview PaintBars) while the profile has them on.
+    ["Extra health bar"] = { "_msufSceneExtraHealth" }, ["Alt mana bar"] = { "_msufSceneAltMana" },
 }
 local MARK_COLOR = { 0.35, 0.78, 1 }
 local function BuildMark(host)

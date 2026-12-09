@@ -23,6 +23,37 @@ local function ResetResource(kind, after)
     })
     return true
 end
+-- The colors of the shown resource back to their defaults in one undo step: the four reset buttons of the Colors page, whose rows
+-- the part's list keeps only for a search (UnitEditorSections toolbarTwins).
+local function ResetColors(after)
+    local rows = M.ColorsPage.ClassPowerRows()
+    M.ShowPrompt("MSUF2_RESOURCE_BAR_RESET", {
+        text = M.Tr("Reset the class resource colors to defaults?"), accept = M.Tr("Reset"), cancel = CANCEL,
+        onAccept = function()
+            if M.BlockCombatAction() then return end
+            M.RunWithHistory("Reset class resource colors", "classpower:reset:colors", function()
+                rows.resetColor.action()
+                rows.resetBackground.action()
+                if rows.resetSlots.enabled() then
+                    rows.resetSlots.action()
+                    rows.resetFull.action()
+                end
+            end)
+            M.RequestRefresh(nil, "advanced-colors-button")
+            if after then after() end
+        end,
+    })
+end
+-- The Class resource part's one Reset button: the whole resource, its colors or the additional resources.
+local CLASS_RESET = { { value = "class", text = "Class resource" }, { value = "colors", text = "Colors" },
+    { value = "extras", text = "Additional resources" } }
+local function ShowClassReset(button, after)
+    if M.BlockCombatAction() then return end
+    M.Widgets.OpenDropdown(button, CLASS_RESET, nil, function(value)
+        if M.BlockCombatAction() then return end
+        if value == "colors" then ResetColors(after) else ResetResource(value, after) end
+    end)
+end
 
 -- The editor's Copy to popup: the page's categories and targets, one popup per editor.
 local function ShowCopy(ui, button, source)
@@ -65,24 +96,46 @@ local function ShowCopy(ui, button, source)
     state.source = source
     state.popup.Show(button)
 end
+-- The part's colors (its palette, the slot rows, the Colors reset) are those of the Colors page's resource pick: while the part is
+-- open that pick is the resource the preview shows, the character's own for its spec.
+local colorTokens
+local function FollowOwnResource()
+    if not colorTokens then
+        colorTokens = {}
+        for _, item in ipairs(M.ColorsPage.COLOR_CP_TOKENS) do colorTokens[item.value] = true end
+    end
+    local spec = M.GetClassPowerPreviewSpec()
+    local token = spec and spec.token
+    if token and token ~= M.colorsCPToken and colorTokens[token] then M.SetMenuStateValue("colorsCPToken", token) end
+end
 -- Appends the part's Copy to / Reset buttons to the inspector's action list (UnitEditor adapter.Actions).
 function Workspace.EditorActions(ui, part, actions)
     local kind = ui.scope == "player" and PART_KIND[part.key]
     if not kind then return actions end
+    if kind == "class" then FollowOwnResource() end
     local state = ui.classPowerCopy
     if state and state.source ~= kind then state.popup.Hide() end
     actions = actions or {}
     local function Refresh() ui:RefreshSelection() end
+    -- 7.0's page header button: the one-click setup stays at the top of the part, not only at the end of the Full list.
+    if kind == "class" then
+        actions[#actions + 1] = { label = "Quick Setup: Class Bar", click = function()
+            if not M.BlockCombatAction() then M.ClassPowerPageParts.ConfirmQuickSetup() end
+        end }
+    end
     if kind ~= "extras" then
         -- The Power part also holds the unit's own power settings, so its buttons name the detached bar.
         local power = kind == "power"
         actions[#actions + 1] = { label = power and "Copy detached power bar to…" or "Copy to…",
             click = function(button) ShowCopy(ui, button, kind) end }
-        actions[#actions + 1] = { label = power and "Reset detached power bar" or "Reset",
-            click = function() ResetResource(kind, Refresh) end }
+        actions[#actions + 1] = { label = power and "Reset detached power bar" or kind == "class" and "Reset…" or "Reset",
+            click = function(button)
+                if kind == "class" then ShowClassReset(button, Refresh) else ResetResource(kind, Refresh) end
+            end }
     end
-    -- The extras rows sit in Class resource and Resource marks; either part resets them as the old workspace did.
-    if kind == "extras" or kind == "class" then
+    -- The extras rows sit in Class resource and Resource marks; either part resets them as the old workspace did (Class resource
+    -- through its Reset menu).
+    if kind == "extras" then
         actions[#actions + 1] = { label = "Reset additional resources",
             click = function() ResetResource("extras", Refresh) end }
     end

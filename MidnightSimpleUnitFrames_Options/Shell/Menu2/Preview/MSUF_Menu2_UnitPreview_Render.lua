@@ -245,6 +245,10 @@ function Stage.ResolveInputs(st)
     scene:Frame():SetFrameLevel(scene.level)
     -- A class-anchored detached bar hangs on this stand-in (Power ResolveDetachedAnchor), placed by RenderClassPower.
     scene:Frame()._msufSceneClassPowerAnchor = box.mock.classPowerAnchor
+    -- A detached bar as wide as a Cooldown Viewer gets the live bar's width, not the viewer's size on screen: the zoom scales it.
+    local uf = MSUF.UF
+    local live = uf.GetFrame and uf.GetFrame((key == "boss" and "boss1") or (key == "arena" and "arena1") or key)
+    scene:Frame()._msufSceneWidthReference = live and live.targetPowerBar or nil
     sample.portraitUnit = data.liveUnit
     scene:SetSample(sample, true)
     scene:Show()
@@ -290,7 +294,7 @@ function InstallStage.Refreshers(s)
     local Preview = s.Preview
 
     --- Hot refresh for the unit preview. It composes current DB/model values into
-    --- mock regions and handle positions, but never mutates live unit frames. The
+    --- mock regions and handle positions; of a live frame it only touches the detached power width cache. The
     --- per-refresh state table is the box's scene: refilled, never reallocated,
     --- and kept for the animation tick.
     function Preview.Refresh(box, reason)

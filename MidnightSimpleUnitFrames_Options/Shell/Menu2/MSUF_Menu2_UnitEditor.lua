@@ -353,6 +353,12 @@ function adapter.IsAvailable(setting, scope)
     if setting.control == "menu2.opt.castbar.global.interrupt.ready.kick.ready.show.nameplates" then
         return M.CastbarSuiteNameplatesSupported()
     end
+    -- A slot color of a slot the resource lacks is no row: the Class resource palette lists the slots it has.
+    local slot = setting.control:match("%.class%.power%.resource%.slots%.slot%.(%d+)$")
+    if slot then
+        local colors = M.ColorsPage
+        return colors.ClassPowerSlotCount(colors.ClassPowerToken()) >= tonumber(slot)
+    end
     local kind = setting.prepareKind
     if kind == "unitAuraWorkspace" or kind == "auraStyleContainer" then
         if M.UnitEditorAuraRows then return M.UnitEditorAuraRows.IsAvailable(setting, scope) end
@@ -390,6 +396,8 @@ function adapter.PreviewField(ui, _, setting)
             if fields and fields.x and fields.y and not fields.writeOffsets then
                 local prefix = fields.global and "general." or (ui.scope .. ".")
                 offsets[prefix .. fields.x], offsets[prefix .. fields.y] = handle, handle
+            elseif fields and fields.barsX then -- the class resource and its text (View CLASS_POWER_HANDLES)
+                offsets["bars." .. fields.barsX], offsets["bars." .. fields.barsY] = handle, handle
             end
         end
         box._msuf2EditorOffsets = offsets

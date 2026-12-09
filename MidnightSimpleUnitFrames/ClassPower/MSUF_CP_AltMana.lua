@@ -207,7 +207,7 @@ local function AM_Layout(playerFrame)
     end
     local layers = MSUF.UF and MSUF.UF.Layers
     if AM.container.SetFrameLevel then
-        local level = layers and layers.ElementLevel and layers.ElementLevel(b.classPowerFrameLevelOffset, 5, 0)
+        local level = layers and layers.FrameElementLevel and layers.FrameElementLevel(playerFrame, b.classPowerFrameLevelOffset, 5, 0)
             or ((playerFrame:GetFrameLevel() or 0) + 2)
         AM.container:SetFrameLevel(level)
         if AM.bar then AM.bar:SetFrameLevel(level + 1) end
