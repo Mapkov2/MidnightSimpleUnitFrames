@@ -65,6 +65,11 @@ function M.GetChangelogBullet(value)
     return tostring(value or ""), nil
 end
 
+-- The changelog data writes "" for a key a link does not have; the editor would take "" as a key the row must match.
+local function LinkKey(value)
+    if value ~= nil and value ~= "" then return tostring(value) end
+end
+
 local function OpenMenuLink(link)
     if not ChangelogLinkSupported(link) then return false end
     local pageKey = tostring(link.pageKey or "")
@@ -80,9 +85,9 @@ local function OpenMenuLink(link)
             pageKey = pageKey,
             sectionId = sectionId,
             controlId = controlId,
-            settingKey = tostring(link.settingKey or ""),
-            prepareKind = tostring(link.prepareKind or ""),
-            prepareValue = tostring(link.prepareValue or ""),
+            settingKey = LinkKey(link.settingKey),
+            prepareKind = LinkKey(link.prepareKind),
+            prepareValue = LinkKey(link.prepareValue),
         }
         local route = { accordion = { [pageKey .. ":" .. sectionId] = true } }
         local called, opened, focused, exact = bridge.OpenSearchTarget(
@@ -280,7 +285,7 @@ end
 
 -- Account-wide on purpose: a profile switch must not resurrect release notes
 -- the player has already read. Re-resolved on every call because profile repair
--- and a full reset replace the SavedVariables root (see MSUF_UpgradeHighlights).
+-- and a full reset replace the SavedVariables root.
 local function SeenStore(create)
     local gdb = MSUF_GlobalDB
     if type(gdb) ~= "table" then

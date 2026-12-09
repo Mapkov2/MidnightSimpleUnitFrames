@@ -439,6 +439,7 @@ profile["Default"].auras3.perUnit.arena3.overrideFilters = nil
 profile["Default"].auras3.perUnit.arena3.overrideLayout = nil
 profile["Default"].auras3.perUnit.arena3.overrideSharedLayout = nil
 profile["Default"].auras3.perUnit.arena3.overrideStyle = nil
+profile["Default"].auras3.shared.animateNewIcons = nil
 profile["Default"].auras3.shared.arenaEditTogether = nil
 profile["Default"].auras3.shared.hideBlizzardBuffFrame = nil
 profile["Default"].auras3.shared.hideBlizzardDebuffFrame = nil

@@ -3,8 +3,7 @@
 ---
 --- Owns: the slash-menu window frame, nav rail host and sizing/minimize behavior.
 --- PageLifecycle owns page registration, construction, cache and restoration.
---- Navigation data, nav rail build,
---- persisted UI state, search bridge, page preview sync, and frame priority
+--- Navigation, persisted UI state, search, preview sync and frame priority
 --- helpers live in adjacent Menu2 modules.
 --- Must not own runtime unitframe/groupframe gameplay logic.
 local _, MSUF = ...
@@ -58,13 +57,6 @@ local max = math.max
 local min = math.min
 local IsEditModeActive
 local RebuildActivePageForResize
---- One shared accessor, MSUF.GetAddonVersion from Game/Shared/Initialize.lua:
---- the core resolves it once from the TOC this client loaded, so the Options
---- package never reports its own "## Version" here.
-local function GetAddonVersion()
-    local getVersion = MSUF.GetAddonVersion
-    return type(getVersion) == "function" and getVersion() or nil
-end
 -- The status line shows composed text that is translated already.
 local function SetCachedText(owner, cacheKey, region, text)
     if owner[cacheKey] == text then return end
@@ -95,7 +87,7 @@ local RefreshWindowControls = M.RefreshWindowControls
 -- same time while retaining resize support for smaller displays.
 local ApplyScrollMetrics = M.ApplyScrollMetrics
 local QueueVisiblePageLayoutSettle = M.QueueVisiblePageLayoutSettle
-local DEFAULT_WINDOW_W, DEFAULT_WINDOW_H = 1360, 860
+local DEFAULT_WINDOW_W, DEFAULT_WINDOW_H = 1700, 860
 -- The minimum remains useful through the compact preview. Full previews keep
 -- their exact preferred geometry; an explicit resize-grip shrink may switch
 -- them to Compact rather than squeezing the renderer into a third size.
@@ -139,7 +131,7 @@ end
 -- 860-unit default fills a 768-unit screen (UI scale 100%) from edge to edge,
 -- so the first window build picks the largest 5% step that keeps the default
 -- window within MENU_SEED_SCREEN_SHARE of the screen height. It never scales
--- up, applies only while the one-time welcome is pending and the scale is the
+-- up, applies only while the first run is pending and the scale is the
 -- untouched factory value, and records itself so a later choice of 100% stays.
 local MENU_SEED_SCREEN_SHARE, MENU_SEED_MIN_PERCENT = 0.80, 60
 local function SeedMenuScaleForScreen()
@@ -212,6 +204,10 @@ local function ReadSavedWindowSize()
     -- sizes remain untouched.
     if (savedW == nil and savedH == nil) or (savedW == 1180 and savedH == 720) then
         savedW, savedH = DEFAULT_WINDOW_W, DEFAULT_WINDOW_H
+    elseif savedW == 1216 then
+        -- The factory profile stores 1216x1200 and a small screen saves a clamped height on the first open, so the
+        -- width alone marks the untouched window. shortcut: a window dragged to exactly 1216 wide widens again.
+        savedW = DEFAULT_WINDOW_W
     end
     return ClampWindowDims(savedW, savedH)
 end
@@ -541,6 +537,8 @@ local function RestoreMinimizedSlashMenu(frame)
         if frame.SetAlpha then frame:SetAlpha(1) end
         frame._msuf2PreMinimizeLayout = nil
     end
+    -- A minimized menu is closed: writes meanwhile only marked its data stale.
+    M.RequestRefresh(nil, "menu-restore")
     M.UpdateMenuCombatListener()
     RefreshWindowControls(frame)
     return true
@@ -705,7 +703,6 @@ RebuildActivePageForResize = function(frame, options)
         })
     end
     ApplyScrollMetrics()
-    M.RefreshGuidedTourChrome("WINDOW_RESIZE")
 end
 IsEditModeActive = M.IsMSUFEditModeActive
 local IsEditModeCombatLocked = M.IsEditModeCombatLocked
@@ -727,7 +724,6 @@ local function RefreshDashboardEditModeButton()
             if btn.SetActive then btn:SetActive(active) end
         end
     end
-    M.RefreshGuidedTourChrome("EDIT_MODE_STATUS")
 end
 -- The unit whose page is open, so that Edit Mode started from the toolbar
 -- lands on that frame instead of always on the player frame.
@@ -761,15 +757,12 @@ local function EnsureEditModeUIHook()
         RefreshMenuFramePriority()
         local frame = M.frame
         if frame then ReturnMenuAfterEditMode(frame) end
-        if frame and frame:IsShown() then
-            if frame.RefreshStatus then frame:RefreshStatus() end
-            M.RequestOrRefresh(nil, "edit-mode-ui")
-            M.ResumeClassPowerPreview("EDIT_MODE_UI", M.activeKey)
-            RequestBossPagePreviewForKey(M.activeKey)
-            RequestGroupPagePreviewForKey(M.activeKey)
-        else
-            RefreshDashboardEditModeButton()
-        end
+        -- A hidden window repaints its Edit Mode buttons in OnShow (RefreshStatus).
+        if not (frame and frame:IsShown()) then return end
+        if frame.RefreshStatus then frame:RefreshStatus() end
+        M.RequestOrRefresh(nil, "edit-mode-ui")
+        RequestBossPagePreviewForKey(M.activeKey)
+        RequestGroupPagePreviewForKey(M.activeKey)
     end)
     editModeUIHooked = true
 end
@@ -1076,6 +1069,7 @@ local function InstallWindowInteractions(state)
         FinishResizeProxy(false)
     end)
     f.resizeGrip = grip
+    if MSUF.MenuSkin and MSUF.MenuSkin.TrackWindowGrip then MSUF.MenuSkin.TrackWindowGrip(grip) end
     Parts.InstallMenuScaleControl(f)
     CreateMinimizedBar(f)
     M.RefreshWindowControls(f)
@@ -1153,7 +1147,6 @@ Parts.EnsurePersistentMenuState = EnsurePersistentMenuState
 Parts.ExportPublic = ExportPublic
 Parts.FEEDBACK_COLOR_KEYS = FEEDBACK_COLOR_KEYS
 Parts.FILE = FILE
-Parts.GetAddonVersion = GetAddonVersion
 Parts.HideSlashMenuAndMinibar = HideSlashMenuAndMinibar
 Parts.IS_FOREVER = IS_FOREVER
 Parts.InstallWindowInteractions = InstallWindowInteractions

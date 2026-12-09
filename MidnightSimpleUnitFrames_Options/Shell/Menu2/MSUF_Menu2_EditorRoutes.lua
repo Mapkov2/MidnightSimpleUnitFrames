@@ -1,0 +1,208 @@
+-- Editor page keys: every page key the unit and group editors serve, and where each one opens.
+-- No page body stands behind these keys. A descriptor keeps the page key, title and cache version for navigation and search.
+-- A unit key also marks its hidden build as a copy-link page (PageLifecycle.BuildPageEntry).
+--
+-- The table below is the one place that says where a key lands and how a search result of its controls lands:
+--   * where a key opens: EditorPilot.Navigate, PageLifecycle.SelectPage and the Edit Mode popups (SettingsWorkspace.OpenEditModeEditor);
+--   * which scope a result of its controls lands on, and which controls land by a rule of their own (EditorPilot.RevealResult);
+--   * which part the two aura workspace pages open.
+-- EditorPilot holds no routing table of its own.
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local GroupPage = M.GroupPage
+local Pilot = M.EditorPilot
+local Flash, GROUPS = Pilot.Flash, Pilot.GROUP_SCOPES
+local ALL_FRAMES, PLAYER, PRIORITY = "all frames", "player", "priority"
+local Routes = {}
+M.EditorRoutes = Routes
+
+-- Page key -> its route:
+--   owner, scope, part  M[owner].Open(scope, part) lands the key; a group key leaves the scope to the group editor
+--   workspace           an aura workspace page opens this part on the unit tab (unit) or the group tab (group) that is showing
+--   unaliased           the key is opened before the page aliases apply (party and raid are aliases of the group layout)
+--   results             a search result of the page's controls: fixed = the scope every result lands on, none = the control's own
+--                       scope (All frames without one); reveal = the page's own rule for its controls (Routes.Reveal)
+local ROUTES = {}
+local function Route(key, spec, route)
+    M.RegisterEditorSource(key, spec)
+    ROUTES[key] = route
+end
+-- Where a key lands: the owner's Open, with the scope and part its route names. nil for a key that opens no editor of its own.
+function Routes.Target(page)
+    local route = ROUTES[page]
+    if route and route.owner then return M[route.owner].Open, route.scope, route.part end
+end
+function Routes.Open(page)
+    local route = ROUTES[page]
+    if not route then return end
+    local workspace = route.workspace
+    if workspace then return Pilot.OpenAuraWorkspace(workspace.unit, workspace.group) end
+    local open, scope, part = Routes.Target(page)
+    if open then return open(scope, part) end
+end
+function Routes.Unaliased(page)
+    local route = ROUTES[page]
+    return route ~= nil and route.unaliased == true
+end
+function Routes.Results(page)
+    local route = ROUTES[page]
+    return route and route.results
+end
+-- The aura workspace pages: the part each one opens on the unit tab and on the group tab. nil for any other key.
+function Routes.Workspace(page)
+    local route = ROUTES[page]
+    return route and route.workspace
+end
+
+-- Result rules. Each reads the reveal state EditorPilot.RevealResult hands over (page, scope, control, kind and the exact target, plus
+-- id, view and key: the control id, view value and saved key its row match looks for) and either lands the result and returns its
+-- outcome, or rewrites the state and returns nil to leave the row match to RevealResult.
+local function RevealOpacityColor(scope, kind)
+    local ui = Pilot.Open(scope)
+    if not ui or not ui:SelectPart("Opacity", true, nil, "basics") then return false end
+    ui.inspectorPanel:SetVerticalScroll(0)
+    local heading = kind == "health" and "Health bar" or "Power bar"
+    local link = ui.headingActions and ui.headingActions[heading]
+    return Flash(link)
+end
+-- A unit page's own controls: the Opacity part's health and power color links, and the blacklist add buttons of the unit's aura workspace.
+local function RevealUnitResult(state)
+    local page, scope, control, kind, exact = state.page, state.scope, state.control, state.kind, state.exact
+    if not kind and not exact.settingKey then
+        local color = control:match("^menu2%." .. page .. "%.section%.transparency%.colors%.(%a+)$")
+        if color == "health" or color == "resource" then return RevealOpacityColor(scope, color) end
+    end
+    if kind == "unitAuraWorkspace" then
+        local lane = (exact.prepareValue or ""):match("^(%a+)_blacklist$")
+        if lane == "buff" or lane == "debuff" then
+            local prefix = "menu2." .. page .. ".auras.unit-workspace.lane." .. lane .. ".blacklist.add-"
+            local action = control:sub(1, #prefix) == prefix and control:sub(#prefix + 1)
+            if action == "manual" or action == "preset-set" or action == "preset-spell" then
+                local unit = (scope == "boss" or scope == "arena") and scope .. "1" or scope
+                local storage = "auras3.perUnit." .. unit .. ".blacklist." .. lane .. "s"
+                if exact.settingKey and exact.settingKey ~= storage or not M.AuraLists.Supports(scope, "Auras") then return false end
+                return M.AuraLists.OpenSetting(Pilot.Open(scope), { page = page, control = control, prepareKind = kind, prepareValue = exact.prepareValue })
+            end
+        end
+    end
+end
+local function RevealPriorityControl(state)
+    local control = state.control
+    if control:match("%.open_edit_mode$") or control:match("%.binding%.capture$") then
+        return Flash(M.GroupEditor.PriorityTarget(M.GroupEditor.Open("priority"), control))
+    end
+end
+-- The 7.0 spell card's add button is the "+" tile of the Spell indicators part's spell grid.
+local function RevealSpellAdd(state)
+    if state.control ~= "menu2.gf_auras.group.spell.custom.add" then return end
+    local ui = M.GroupEditor.Open(state.scope)
+    return ui and M.AuraLists.OpenSetting(ui, { page = state.page, control = state.control }) or false
+end
+local function RevealCastbarAction(part, control, selector)
+    local ui = Pilot.Open(ALL_FRAMES, part)
+    if not ui then return false end
+    if selector or control == "menu2.opt.castbar.global.timers.preview" then
+        return Flash(ui.castPreview and ui.castPreview.typeButton)
+    end
+    for _, button in ipairs(ui.actionButtons or {}) do
+        if button:IsShown() and button.action and button.action.control == control then
+            ui.inspectorPanel:SetVerticalScroll(0)
+            return Flash(button)
+        end
+    end
+    if ui.body:GetWidth() < 200 then return false, "layout" end
+    return false
+end
+local function RevealCastbarResult(state)
+    local control, kind, exact = state.control, state.kind, state.exact
+    if state.scope ~= ALL_FRAMES or exact.settingKey then return end
+    local selector = control == "menu2.opt.castbar.global.timers.selected"
+    if not kind or selector and kind == "menuTab" then
+        local part = M.GlobalPage.EditorCastbarActionPart(control, selector and exact.prepareValue)
+        if part then return RevealCastbarAction(part, control, selector) end
+    end
+end
+-- A shared aura appearance control lands on the Aura Style page's container it styles.
+local function RevealAuraAppearance(state)
+    local id, appearance = M.UnitEditorAuraRows.AppearanceTarget(state.page, state.control, state.exact)
+    if id == false then return false end
+    if id then state.page, state.id, state.kind, state.view = "auras3_styling", id, appearance and "auraStyleContainer", appearance end
+end
+local function RevealBarsResult(state)
+    local scope, control = state.scope, state.control
+    -- Older search results indexed global shape presets by the unit they could restyle.
+    if scope ~= ALL_FRAMES and (control:find(".global.rounded.", 1, true) or control:find(".global.slanted.", 1, true))
+        and control ~= "menu2.opt.bars.global.slanted.direction" then
+        if scope == PRIORITY then return false end
+        local prefix = GROUPS[scope] and "gf_" .. scope or scope
+        if state.key == prefix .. ".frameBarShape" and (control:match("%.slanted%.enabled$") or
+            control:match("%.slanted%.apply%.preset$") or control == "menu2.opt.bars.global.slanted." .. (GROUPS[scope] and "groups" or "units")) then
+            state.key = nil
+        end
+        scope = ALL_FRAMES
+    end
+    local fill = control:match("^menu2%.opt%.bars%.global%.power%.(%a+)%.fill$")
+    if fill == "chunked" or fill == "smooth" then
+        if scope == ALL_FRAMES then
+            if state.exact.settingKey then return false end
+            scope = PLAYER
+        end
+        state.page = GROUPS[scope] and "gf_layout" or "uf_" .. scope
+        state.id = "menu2." .. state.page .. (GROUPS[scope] and ".group.field." or ".unit.power.") .. "power" .. fill .. "fill"
+    end
+    state.scope = scope
+end
+-- The page's own rule for a search result of its controls (nil when the page has none).
+function Routes.Reveal(state)
+    local results = Routes.Results(state.page)
+    local rule = results and results.reveal
+    if rule then return rule(state) end
+end
+
+Route("aura_lists", { title = "Aura lists", version = 2 }, { owner = "AuraLists" })
+-- A unit key opens its own unit (EditorPilot.Navigate) and registers its copy link on its hidden build.
+local UNIT_ROUTE = { results = { reveal = RevealUnitResult } }
+for key, info in pairs(M.UnitPage.UNIT_PAGES) do
+    Route(key, { title = info.title, version = 29, copyLink = true }, UNIT_ROUTE)
+end
+Route("opt_bars", { title = "MSUF Bars", version = 19 },
+    { owner = "EditorPilot", scope = ALL_FRAMES, part = "Health", results = { reveal = RevealBarsResult } })
+Route("opt_castbar", { title = "MSUF Castbar", version = 6 },
+    { owner = "EditorPilot", scope = ALL_FRAMES, part = "Castbar", results = { reveal = RevealCastbarResult } })
+-- The group views name the selected scope (and for the auras the lane and tool): each is a cached view of its own.
+Route("gf_layout", { title = "MSUF Group Layout", version = 31, variantKey = GroupPage.CurrentScope,
+    viewStateKeys = { gfScope = true } }, { owner = "GroupEditor" })
+Route("gf_bars", { title = "MSUF Group Dispel Overlay", version = 22 }, { owner = "GroupEditor", part = "Dispel" })
+Route("gf_auras", { title = "MSUF Group Auras", version = 33, variantKey = GroupPage.AuraWorkspaceView,
+    viewStateKeys = GroupPage.AURA_WORKSPACE_VIEW_STATE },
+    { owner = "GroupEditor", part = "Auras", results = { reveal = RevealSpellAdd } })
+Route("gf_indicators", { title = "MSUF Group Status & Indicators", version = 20 },
+    { owner = "GroupEditor", part = "Status icons" })
+Route("gf_priority", { title = "MSUF Priority Frames", version = 1 },
+    { owner = "GroupEditor", scope = PRIORITY, results = { fixed = PRIORITY, reveal = RevealPriorityControl } })
+Route("classpower", { title = "MSUF Class Resources", version = 23 },
+    { owner = "EditorPilot", scope = PLAYER, part = "Class resource", results = { fixed = PLAYER } })
+-- The aura pages need the aura model: without it their keys stay unregistered.
+local AurasParts = M.AurasParts
+if AurasParts then
+    local CurrentAuraStyleContainer = AurasParts.CurrentAuraStyleContainer
+    local AURA_RESULTS = { fixed = ALL_FRAMES, reveal = RevealAuraAppearance }
+    Route("auras3_buffs", { title = "Global Aura Appearance: Buffs", version = 25 },
+        { owner = "EditorPilot", scope = ALL_FRAMES, part = "Buffs", results = AURA_RESULTS })
+    Route("auras3_debuffs", { title = "Global Aura Appearance: Debuffs", version = 25 },
+        { owner = "EditorPilot", scope = ALL_FRAMES, part = "Debuffs", results = AURA_RESULTS })
+    -- Each container is a declared view: the Aura type selector shows its cached entry (spec.variantKey).
+    Route("auras3_styling", { title = "Aura Style", version = 53,
+        variantKey = function() return CurrentAuraStyleContainer("appearance") end,
+        viewStateKeys = { auraStyleContainer = true, auraAppearanceContainer = true, auraStyleGFLane = true } },
+        { owner = "EditorPilot", scope = ALL_FRAMES, part = "Auras", results = AURA_RESULTS })
+end
+
+-- Keys that are no editor source: the Fonts page only lets its search results pick a scope; party and raid open their group;
+-- gf_editor is the group editor's own page; the two aura workspace pages open a part of whichever editor shows.
+ROUTES.opt_fonts = { results = {} }
+ROUTES.party = { owner = "GroupEditor", scope = "party", unaliased = true }
+ROUTES.raid = { owner = "GroupEditor", scope = "raid", unaliased = true }
+ROUTES.gf_editor = { owner = "GroupEditor" }
+ROUTES.auras3_custom = { workspace = { unit = "Custom container 1", group = "Spell indicators" } }
+ROUTES.auras3_filters = { workspace = { unit = "Buffs", group = "Buffs" } }

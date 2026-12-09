@@ -17,7 +17,7 @@ function M.ApplyPlayerPowerSource(reason)
     reason = reason or "MSUF2_PLAYER_POWER_SOURCE"
     MSUF.Require("MSUF_ApplyModules", FILE)()
     MSUF.Require("MSUF_ClassPower_Apply", FILE)(CLASSPOWER_FULL_RUNTIME)
-    MSUF.Require("MSUF_UFPreview_RequestRefresh", FILE)(reason)
+    MSUF.UFPreview.RequestRefresh(reason)
     local preview = M._msuf2ClassPowerInlinePreview
     if preview and type(preview.Refresh) == "function" then preview.Refresh(preview) end
     return true
@@ -188,10 +188,13 @@ end
 local function TaskPending(task)
     return task ~= nil and task.active == true
 end
+local function MenuShown()
+    return M.frame ~= nil and M.frame:IsShown() == true
+end
 local function RunMenuRefresh()
     refreshTask = nil
     if IsConfigCombatLocked() then return end
-    if M.frame and M.frame.IsShown and M.frame:IsShown() and M.Refresh then M.Refresh() end
+    if MenuShown() and M.Refresh then M.Refresh() end
 end
 local function QueueMenuRefresh()
     if TaskPending(refreshTask) then return end
@@ -207,6 +210,7 @@ end
 M.QueueMenuRefresh = QueueMenuRefresh
 M.CancelQueuedMenuRefresh = CancelQueuedMenuRefresh
 local function WidgetHistoryLabel(ctx, widget, fallback)
+    if widget and widget._msuf2EditorHistoryWidget then widget = widget._msuf2EditorHistoryWidget end
     local fs = widget and (widget._msuf2Title or widget._msuf2Label)
     if fs and fs.GetText then
         local text = fs.GetText(fs)
@@ -225,21 +229,24 @@ local function WidgetHistorySource(ctx, widget, suffix)
     local key = (ctx and ctx.key) or "page"
     local kind = widget and (widget._msuf2ControlKind or widget.GetObjectType and widget:GetObjectType()) or "control"
     local tail = tostring(key) .. ":" .. tostring(kind) .. ":" .. tostring(suffix or WidgetHistoryLabel(ctx, widget))
-    if tostring(key):match("^gf_") then return "group:" .. tostring(M.gfScope or "party") .. ":" .. tail end
+    if tostring(key):match("^gf_") then
+        local scope = M.GroupPage and M.GroupPage.CurrentScope and M.GroupPage.CurrentScope() or M.gfScope or "party"
+        return "group:" .. tostring(scope) .. ":" .. tail
+    end
     if tostring(key):match("^auras3") then return "auras:" .. tostring(M.auraScope or "shared") .. ":" .. tail end
     return tail
 end
 -- The setting a bound control declares names the profile root its setter
 -- writes, so its undo step compares that root only (MSUF_Menu2_Bindings_History).
 -- A setter that also writes other roots (a switch that restyles every unit)
--- declares historyScope = false and records whole-profile steps;
--- menu_bound_setter_scope_smoke drives every bound setter to keep this true.
+-- declares historyScope = false and records whole-profile steps.
 local function WidgetHistoryScope(widget)
     local command = widget and widget._msuf2CommandAction
     local key = command and command.historyScope ~= false and command.settingKey
     return type(key) == "string" and key ~= "" and key or nil
 end
 local function CaptureWidgetChange(ctx, widget, label, fn)
+    if ctx and ctx.prepareNativeHistory then ctx.prepareNativeHistory() end
     label = label or WidgetHistoryLabel(ctx, widget)
     return M.CaptureHistory(label, WidgetHistorySource(ctx, widget, label), fn, WidgetHistoryScope(widget))
 end
@@ -267,10 +274,6 @@ function M.AddRefresher(ctx, fn, key)
     refreshers[#refreshers + 1] = fn
     return fn
 end
-function M.AddRefresherOnce(ctx, key, fn)
-    if type(fn) ~= "function" then return end
-    return M.AddRefresher(ctx, fn, key or fn)
-end
 local function ResolveRefreshEntry(ctx)
     if ctx and ctx.entry then return ctx.entry end
     return M.activeKey and M.cache and M.cache[M.activeKey] or nil
@@ -289,6 +292,12 @@ local function RunActiveRefresh()
     if active then M.RunEntryRefreshers(active) end
 end
 function M.RequestRefresh(ctx, reason)
+    -- A closed menu only marks its data stale: every show path runs the page
+    -- refreshers against the newer revision, so nothing wakes while it is hidden.
+    if not MenuShown() then
+        M.MarkMenuDataDirty(reason or "request-refresh")
+        return true
+    end
     local entry = ResolveRefreshEntry(ctx)
     if entry then
         if TaskPending(entry._msuf2RefreshQueued) then return true end
@@ -325,21 +334,13 @@ local function MarkCommandSearchDirty()
         M.Search.MarkIndexDirty()
     end
 end
-local function NotifyGuidedControlInteraction(widget)
-    if type(M.NotifyGuidedTourControlInteraction) == "function" then
-        M.NotifyGuidedTourControlInteraction(widget)
-    end
-end
 -- metadata is optional and backward-compatible. Stable controlId/identityKey
 -- and settingKey/actionKey/navigationKey values flow into the runtime-control
 -- catalog. The command keeps only what is read back: its identity and source
--- (catalog, guided tour, colour shortcuts, history source) and get/set, which
+-- (catalog, colour shortcuts, history source) and get/set, which
 -- classify a bound control as a setting.
-local function AttachCommandAction(ctx, widget, kind, getValue, setValue, opts)
-    if not widget then return end
-    opts = type(opts) == "table" and opts or {}
-    M.DeclareExactSearchPreparation(widget, opts)
-    local command = {
+local function NewCommandAction(ctx, widget, kind, getValue, setValue, opts)
+    return {
         kind = kind,
         ctxKey = ctx and ctx.key,
         controlId = opts.controlId or widget._msuf2ControlId,
@@ -353,11 +354,24 @@ local function AttachCommandAction(ctx, widget, kind, getValue, setValue, opts)
         classification = opts.classification,
         get = getValue,
         set = setValue,
+        bindingOptions = opts,
         sourceFn = function(label)
             return WidgetHistorySource(ctx, widget, label)
         end,
     }
+end
+-- The command a bound control carries, for a control the editor binds by hand (a list switch).
+M.NewCommandAction = NewCommandAction
+local function AttachCommandAction(ctx, widget, kind, getValue, setValue, opts)
+    if not widget then return end
+    opts = type(opts) == "table" and opts or {}
+    M.DeclareExactSearchPreparation(widget, opts)
+    local command = NewCommandAction(ctx, widget, kind, getValue, setValue, opts)
     widget._msuf2CommandAction = command
+    if M.EditorRows and M.EditorRows.Owns(widget) then
+        if (kind == "slider" or kind == "color") and M.AttachEditorOutlineGear then M.AttachEditorOutlineGear(widget, kind) end
+        return
+    end
     if M.ConsiderOutlineOverview and kind ~= "textinput" then
         M.ConsiderOutlineOverview(widget, opts)
     end
@@ -448,7 +462,6 @@ function M.BindToggle(ctx, widget, getValue, setValue, metadata)
             setValue(nextValue)
         end)
         SyncFromValue(self)
-        NotifyGuidedControlInteraction(self)
     end)
     AddRefreshCall(ctx, SyncFromValue, widget)
 end
@@ -462,14 +475,17 @@ end
 function M.BindSlider(ctx, slider, getValue, setValue, metadata)
     if not slider then return end
     AttachCommandAction(ctx, slider, "slider", getValue, setValue, metadata)
+    if slider._msuf2PreviewRange then return end
     local function BeginSliderHistory(self)
         if BlockCombatAndRefresh(ctx) then return end
         if self._msuf2Refreshing or self._msuf2HistoryTransaction then return end
         -- The drag's history transaction opens here and is marked on the slider
         -- until the interaction ends; inline, as every slider press runs it.
         if not M.BeginHistoryTransaction then return end
+        if ctx and ctx.prepareNativeHistory then ctx.prepareNativeHistory() end
         local label = WidgetHistoryLabel(ctx, self)
-        if M.BeginHistoryTransaction(label, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self)) then
+        -- Every tick writes through CaptureWidgetChange: the transaction is announced.
+        if M.BeginHistoryTransaction(label, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true) then
             self._msuf2HistoryTransaction = true
         end
     end
@@ -502,7 +518,6 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
         CaptureWidgetChange(ctx, self, nil, function()
             setValue(value)
         end)
-        NotifyGuidedControlInteraction(self)
     end)
     -- Keep the bound model refresh reachable for narrow external sync paths
     -- (for example Edit Mode position drags) without refreshing the whole page.
@@ -525,7 +540,6 @@ function M.BindSegment(ctx, segment, getValue, setValue, metadata)
                 setValue(self._msuf2Value)
             end)
             segment:SetValue(self._msuf2Value)
-            NotifyGuidedControlInteraction(segment)
         end)
     end
     AddRefreshCall(ctx, RefreshValueControl, segment, getValue)
@@ -550,7 +564,6 @@ function M.BindDropdown(ctx, dropdown, getValue, setValue, metadata)
         else
             dropdown:SetValue(value)
         end
-        NotifyGuidedControlInteraction(dropdown)
     end)
     AddRefreshCall(ctx, RefreshValueControl, dropdown, getValue)
 end
@@ -568,7 +581,6 @@ function M.BindTextInput(ctx, editBox, getValue, setValue, commitOnBlur, metadat
         CaptureWidgetChange(ctx, editBox, nil, function()
             setValue(value or "")
         end)
-        NotifyGuidedControlInteraction(editBox)
     end)
     AddRefreshCall(ctx, RefreshTextInput, editBox, getValue)
 end
@@ -580,7 +592,8 @@ function M.BindColor(ctx, colorButton, getRGB, setRGB, metadata)
         if self._msuf2ColorHistoryTransaction then return end
         if not M.BeginHistoryTransaction then return end
         local label = WidgetHistoryLabel(ctx, self)
-        if M.BeginHistoryTransaction(label, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self)) then
+        -- Every pick writes through CaptureWidgetChange: the transaction is announced.
+        if M.BeginHistoryTransaction(label, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true) then
             self._msuf2ColorHistoryTransaction = true
         end
     end
@@ -628,7 +641,6 @@ function M.BindColor(ctx, colorButton, getRGB, setRGB, metadata)
             if type(setRGB) == "function" then setRGB(r, g, b, nextAlpha) end
         end)
         RefreshColor()
-        NotifyGuidedControlInteraction(colorButton)
     end)
     colorButton:HookScript("OnHide", CommitColorHistory)
     M.AddRefresher(ctx, RefreshColor)

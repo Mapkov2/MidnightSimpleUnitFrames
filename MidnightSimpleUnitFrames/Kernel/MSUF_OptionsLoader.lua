@@ -1,6 +1,6 @@
---- Zero-idle LoadOnDemand facade for MidnightSimpleUnitFrames_Options.
---- This file deliberately creates no frame, event, hook, or ticker. Only a
---- menu-bound /msuf queues one-shot C_Timer.After(0) callbacks, on demand.
+--- Zero-idle LoadOnDemand facade for MidnightSimpleUnitFrames_Options. No frame, hook or ticker: one
+--- shared-bus subscription preloads Options at the first PLAYER_ENTERING_WORLD and removes itself.
+--- Only a menu-bound /msuf queues one-shot C_Timer.After(0) callbacks, on demand.
 
 local _, MSUF = ...
 MSUF = MSUF or _G.MSUF_NS or {}
@@ -141,8 +141,6 @@ local FORWARDED_GLOBALS = {
     "MSUF_GetCurrentMirrorPage",
     "MSUF_GetMirrorPages",
     "MSUF_OpenExactSettingControl",
-    "MSUF_StartGuidedTour",
-    "MSUF_ResumeGuidedTour",
 }
 
 if not IsReady() then
@@ -205,14 +203,13 @@ local function RegisterDeferredOptionCommands()
             usage = "/msuf search <text>",
             help = "Search the options menu and open the matching settings.",
         },
-        {
-            name = "tour",
-            aliases = { "guide", "setup" },
-            group = "general",
-            usage = "/msuf tour",
-            help = "Start or resume the guided setup.",
-        },
         menu.LocaleCommandDescriptor(),
+        {
+            name = "stutter",
+            group = "diagnostics",
+            usage = "/msuf stutter [start/stop/report]",
+            help = "Start or stop the stutter monitor. Add report to open its copyable report.",
+        },
         {
             name = "versiontest",
             group = "diagnostics",
@@ -224,8 +221,8 @@ local function RegisterDeferredOptionCommands()
             name = "firstload",
             group = "diagnostics",
             dev = true,
-            usage = "/msuf firstload [fresh/upgrade/status]",
-            help = "Replay the first-start flow or the upgrade highlights.",
+            usage = "/msuf firstload [status]",
+            help = "Replay the first-start frame setup.",
         },
     }
 
@@ -340,3 +337,19 @@ end
 
 _G.SLASH_MSUFMENUCHECK1 = "/msufmenucheck"
 _G.SlashCmdList.MSUFMENUCHECK = MenuCheckSlash
+
+--- Blizzard_AddOnList (AddonList_InitAddon) reads an enabled LoadOnDemand addon as reason DEMAND_LOADED.
+--- No character argument: the player's GUID can be secret, and LoadAddOn applies this character's switch.
+local function OptionsEnabled()
+    local loadable, reason = C_AddOns.IsAddOnLoadable(OPTIONS_ADDON)
+    return loadable or reason == "DEMAND_LOADED"
+        and C_AddOns.GetAddOnEnableState(OPTIONS_ADDON) > Enum.AddOnEnableState.None
+end
+
+--- The loading screen hides the Options load, so the first open skips it. Disabled Options, or combat
+--- (also a login back into a fight), leave it to the first open as before; nothing waits for combat end.
+local function PreloadOptions()
+    if IsAddonLoaded() or MSUF.HostAPIPlayerInCombat() or not OptionsEnabled() then return end
+    C_AddOns.LoadAddOn(OPTIONS_ADDON)
+end
+MSUF.EventBus:Register("PLAYER_ENTERING_WORLD", "MSUF_OPTIONS_PRELOAD", PreloadOptions, nil, true)

@@ -215,6 +215,7 @@ local function AddRow(target, kind, descriptor)
         enabled = descriptor.enabled ~= false,
         inherited = descriptor.inherited == true,
         settingKey = descriptor.settingKey,
+        paths = descriptor.paths,
         edit = descriptor.edit,
     }
     if kind == "layer" then
@@ -369,6 +370,8 @@ local function AuraLaneRows(sink, auras, scope, unitEnabled)
                 area = "Unit Auras", scope = scope.label, label = lane.label,
                 value = value, default = default, enabled = enabled, inherited = inherited,
                 settingKey = "auras3." .. scope.key .. "." .. key,
+                -- The profile path the lane's own slider declares.
+                paths = { "auras3.perUnit." .. scope.runtimeKey .. ".layout." .. key },
                 edit = { kind = "aura-lane", scope = scope.key, lane = lane.key },
             })
         end
@@ -401,6 +404,7 @@ local function AuraCustomRows(sink, auras, scope, unitEnabled)
                 area = "Unit Auras", scope = scope.label, label = rowLabel,
                 value = value, default = default, enabled = rowEnabled,
                 settingKey = "auras3.customContainers." .. scope.key .. "." .. index .. "." .. suffix,
+                paths = { "auras3.customContainers.perUnit." .. scope.key .. ".items." .. index .. "." .. suffix },
                 edit = { kind = editKind, scope = scope.key, index = index },
             })
         end
@@ -437,6 +441,7 @@ local function CornerEnabled(conf) return BoolValue(conf.ciEnabled, true) end
 local function OverlayEnabled(conf) return conf.dispelOverlayEnabled == true end
 --- Group rows read straight from the group profile: { kind, area, key, label, default, enabled(conf) }.
 local GROUP_PROFILE_ROWS = {
+    { "Layer", "Group Status", "targetIndicatorLayer", "Target Highlight", 0, function(conf) return conf.targetIndicator ~= false end },
     { "Layer", "Group Status", "groupNumberLayer", "Group Number", 7, function(conf) return conf.showGroupNumber == true end },
     { "Layer", "Group Frames", "detachedPowerBarFrameLevelOffset", "Detached Power Bar", 6,
         function(conf) return conf.powerBarEnabled == true and conf.powerBarDetached == true end },
@@ -940,6 +945,9 @@ local SUITE_AREA_BY_PAGE = {
     suite_dataTexts = "Suite DataTexts",
     suite_damageMeter = "Suite Damage Meter",
     suite_qualityOfLife = "Suite Quality of Life",
+    suite_minimap = "Suite Minimap",
+    suite_nameplates = "Suite Nameplates",
+    suite_hud = "Suite HUD",
 }
 
 local function CurrentLayerContext()
@@ -949,7 +957,7 @@ local function CurrentLayerContext()
         return { key = key, label = SCOPE_LABEL[unit], scopes = { [SCOPE_LABEL[unit]] = true }, order = AREA_ORDER.unit }
     end
     if key:match("^gf_") then
-        local scope = tostring(M.gfScope or "party")
+        local scope = M.GroupPage.CurrentScope()
         local order = key == "gf_indicators" and AREA_ORDER.group_indicators
             or key == "gf_auras" and AREA_ORDER.group_auras
             or key == "gf_bars" and AREA_ORDER.group_bars or AREA_ORDER.group
@@ -1008,6 +1016,64 @@ local function PartitionForContext(rows, context)
     end
     SortForContext(relevant, context)
     return relevant, more
+end
+
+--- A layer shortcut names its element (Overview.Show's focus): a row id, a
+--- row descriptor, { settingKeys = {...} } for the row that edits one of those
+--- paths here, or { resolve = function } returning one of them when the popup
+--- builds. A descriptor no provider lists (a Suite preview part) and its
+--- `related` rows join this showing, so the element and its neighbours are
+--- always listed; a provider's own row keeps its data.
+local function ClaimsPath(row, keys)
+    for i = 1, #(keys or {}) do
+        if row.settingKey == keys[i] then return true end
+        for j = 1, #(row.paths or {}) do
+            if row.paths[j] == keys[i] then return true end
+        end
+    end
+    return false
+end
+
+local function JoinDescriptor(layers, byID, descriptor)
+    if type(descriptor) ~= "table" or descriptor.id == nil or byID[tostring(descriptor.id)] then return end
+    if descriptor.value == nil and descriptor.edit == nil then return end
+    AddRow(byID, "layer", descriptor)
+    layers[#layers + 1] = byID[tostring(descriptor.id)]
+end
+
+local function ResolveFocus(focus, layers, context)
+    if type(focus) == "table" and focus.resolve then focus = focus.resolve() end
+    if type(focus) == "string" then focus = { id = focus } end
+    if type(focus) ~= "table" then return nil end
+    local byID = {}
+    for i = 1, #layers do byID[layers[i].id] = layers[i] end
+    JoinDescriptor(layers, byID, focus)
+    for i = 1, #(focus.related or {}) do JoinDescriptor(layers, byID, focus.related[i]) end
+    if focus.id ~= nil then return byID[tostring(focus.id)] end
+    local found
+    for i = 1, #layers do
+        if ClaimsPath(layers[i], focus.settingKeys) and ContextMatches(layers[i], context) then
+            if found then return nil end
+            found = layers[i]
+        end
+    end
+    return found
+end
+
+--- The selected element leads its list; outside the page's context its own
+--- area becomes the context, so its neighbours are what the popup shows.
+local function FocusContext(selected, context)
+    if not selected or ContextMatches(selected, context) then return context end
+    return { key = "layer-focus", label = selected.area, areas = { [selected.area] = true }, order = { selected.area } }
+end
+local function Lead(rows, selected)
+    for i = 1, #rows do
+        if rows[i] == selected then
+            table.remove(rows, i)
+            table.insert(rows, 1, selected)
+            return
+        end
+    end
 end
 
 local function SearchMatches(row, query)
@@ -1175,7 +1241,7 @@ local function LayoutDataRow(row, width, strataMode)
     row._label:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 end
 
-local function ConfigureDataRow(row, data, y, width, alternate, strataMode)
+local function ConfigureDataRow(row, data, y, width, alternate, strataMode, selected)
     PlaceRow(row, y, width, 22, "data")
     row._strataMode = strataMode and true or false
     row._data = data
@@ -1186,7 +1252,12 @@ local function ConfigureDataRow(row, data, y, width, alternate, strataMode)
     row._label:SetJustifyH("LEFT")
     row._editTag:Hide()
     row._strataEdit:Hide()
-    row._bg:SetColorTexture(0.035, 0.080, 0.145, alternate and 0.25 or 0.10)
+    row._selected = selected == true
+    if selected then
+        row._bg:SetColorTexture(0.10, 0.34, 0.56, 0.62)
+    else
+        row._bg:SetColorTexture(0.035, 0.080, 0.145, alternate and 0.25 or 0.10)
+    end
     LayoutDataRow(row, width, strataMode)
     if strataMode then
         row._value:SetText(data.strata)
@@ -1254,12 +1325,16 @@ RebuildPopupRows = function(popup, preserveScroll)
     for i = 1, #rows do rows[i]:Hide() end
     local width = popup._contentWidth or math.max(414, (popup:GetWidth() or 548) - 56)
     local context = CurrentLayerContext()
+    local selected = ResolveFocus(popup._focus, layers, context)
+    context = FocusContext(selected, context)
+    popup._selected = selected
     local query = popup._search and tostring(popup._search:GetText() or ""):lower() or ""
     query = query:match("^%s*(.-)%s*$") or ""
     local relevantLayers, moreLayers = PartitionForContext(layers, context)
     if #relevantLayers == 0 then
         relevantLayers, moreLayers = layers, {}
     end
+    Lead(relevantLayers, selected)
     local rowIndex, y = 0, 0
     local layerEditHint = Tr("EDIT: click green number")
     local function Section(text)
@@ -1270,7 +1345,8 @@ RebuildPopupRows = function(popup, preserveScroll)
     local function DataRows(dataRows)
         for i = 1, #dataRows do
             rowIndex = rowIndex + 1
-            ConfigureDataRow(AcquireVisualRow(popup, rowIndex), dataRows[i], y, width, i % 2 == 0, false)
+            ConfigureDataRow(AcquireVisualRow(popup, rowIndex), dataRows[i], y, width, i % 2 == 0, false,
+                dataRows[i] == selected)
             y = y + 22
         end
     end
@@ -1465,6 +1541,7 @@ local function CreatePopup()
     end)
     grip:SetScript("OnHide", function() popup:StopMovingOrSizing() end)
     popup._resizeGrip = grip
+    if MSUF.MenuSkin and MSUF.MenuSkin.TrackWindowGrip then MSUF.MenuSkin.TrackWindowGrip(grip) end
     LayoutPopupWidth(popup)
     Overview.popup = popup
     return popup
@@ -1473,7 +1550,7 @@ end
 function Overview.HideForAnchor(anchor)
     local popup = Overview.popup
     if not (popup and popup._anchor == anchor) then return end
-    popup._anchor = nil
+    popup._anchor, popup._focus = nil, nil
     if not (M.frame and M.frame.IsShown and M.frame:IsShown()) then popup:Hide() end
 end
 
@@ -1490,12 +1567,15 @@ function Overview.Hide()
     if popup then popup:Hide() end
 end
 
-function Overview.Show(anchor)
+--- Opens the overview at anchor; focus (optional, see ResolveFocus) selects
+--- the anchor's element. The same anchor again closes it.
+function Overview.Show(anchor, focus)
     local popup = Overview.popup or CreatePopup()
     if popup:IsShown() and popup._anchor == anchor then
         popup:Hide()
         return popup
     end
+    popup._focus = focus
     popup._showMore = false
     if popup._search and popup._search:GetText() ~= "" then popup._search:SetText("") end
     RebuildPopupRows(popup)

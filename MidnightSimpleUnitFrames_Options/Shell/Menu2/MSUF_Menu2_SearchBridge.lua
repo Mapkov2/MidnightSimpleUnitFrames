@@ -104,6 +104,59 @@ end
 function Bridge.BumpSearchInputSerial()
     SearchCall("BumpInputSerial")
 end
+
+-- Session search history: the searches a reader finished (opened a result,
+-- pressed Enter, asked for every result or left the field with matches on
+-- screen), newest first. It lives in memory only, so a reload starts empty,
+-- and it is independent of the index caches that menu close and data changes
+-- clear. The search field accepts 60 letters.
+local SEARCH_HISTORY_LIMIT = 5
+local SEARCH_HISTORY_MAX_LETTERS = 60
+local searchHistory = {}
+
+local function HistoryKey(query)
+    return (query:lower():gsub("%s+", " "))
+end
+
+-- "Where > Label" of a search result, as both result lists show its place.
+local function OpenedName(rec)
+    if type(rec) ~= "table" then return nil end
+    local TrimText = M.TrimText
+    local crumb, label = TrimText(rec.hint), TrimText(rec.label or rec.title)
+    if crumb == "" then crumb = TrimText(rec.group) end
+    if crumb ~= "" and label ~= "" then return crumb .. " > " .. label end
+    return crumb ~= "" and crumb or label
+end
+
+--- Records a finished search. `rec` is the result it opened, if any; a later
+--- record of the same search without one keeps the earlier result's name.
+function Bridge.RememberSearchQuery(query, rec)
+    query = M.TrimText(query)
+    local opened = OpenedName(rec)
+    -- UTF-8 continuation bytes do not start a letter.
+    local letters = #(query:gsub("[\128-\191]", ""))
+    if letters < 2 or letters > SEARCH_HISTORY_MAX_LETTERS then return false end
+    local key = HistoryKey(query)
+    local entry
+    for i = 1, #searchHistory do
+        if searchHistory[i].key == key then
+            entry = table.remove(searchHistory, i)
+            break
+        end
+    end
+    entry = entry or { key = key }
+    entry.query = query
+    if opened and opened ~= "" then entry.opened = opened end
+    table.insert(searchHistory, 1, entry)
+    searchHistory[SEARCH_HISTORY_LIMIT + 1] = nil
+    return true
+end
+
+--- Returns the recorded searches, newest first. Callers read the entries
+--- ({ query, opened }) and must not change the list.
+function Bridge.RecentSearchQueries()
+    return searchHistory
+end
 function Bridge.ClearSearchRegistryPage(pageKey)
     SearchCall("ClearRegistryPage", pageKey)
 end

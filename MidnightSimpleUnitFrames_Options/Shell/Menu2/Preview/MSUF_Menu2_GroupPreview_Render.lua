@@ -275,7 +275,6 @@ BuildScene = M.GroupRenderFactories.Plan(
         AuraTextAvailable = SceneAuraLaneTextAvailable, SampleLayerSections = Render.SAMPLE_LAYER_SECTIONS }
 )
 Render.Components = { Plan = BuildScene, Auras = RenderAuras, Finalize = FinalizeScene }
-Render.ComponentOrder = { "Plan", "FrameAndText", "Auras", "Indicators", "Finalize" }
 local KEY_NUDGE = { LEFT = { -1, 0 }, RIGHT = { 1, 0 }, UP = { 0, 1 }, DOWN = { 0, -1 } }
 
 --- Installs the group preview renderer into the preview host. Native.lua owns

@@ -159,6 +159,7 @@ local nudge = "MSUF_FixtureNudge" .. dir
 CreateFrame("Button", nudge, UIParent)
 CreateFrame("Frame", "MSUF_FixtureDyn_" .. kind, UIParent)
 ExportPublic("MSUF_FixtureExp" .. n, 1)
+T.Panel(UIParent, "MSUF_FromThemePanel", colors.bg, colors.border)
 '''
 
 EXPECTED = {
@@ -169,7 +170,13 @@ EXPECTED = {
     "BINDING_NAME_MSUF_FIXTURE": "value", "MSUF_FromCreateFrame": "frame", "MSUF_FIXTURE_POPUP": "popup",
     "MSUF_FromSpecialFrames": "frame", "MSUF_FromNamespaceField": "value",
     "MSUF_FixtureButton": "frame", "MSUF_FixtureAnchorA": "frame", "MSUF_FixtureAnchorB": "frame",
+    "MSUF_FromThemePanel": "frame",
 }
+# A table fetched through MSUF.Require or MSUF.Optional is the exported table: a write on it is the field's writer.
+REQUIRED_TABLE = ('local EM2 = MSUF.Require("MSUF_EM2", CALLER)\nEM2.State = {}\n'
+                  'local st = MSUF.Optional("MSUF_EditState")\nst.active = true\nlocal other = MSUF.Require("MSUF_Other", CALLER)\n'
+                  'other.field = 1\n'
+                  'local third = MSUF.Require("MSUF_EM2", CALLER, OWNER)\nthird.Kept = 1\n')
 # Names a run-time site builds from a literal part: (prefix, suffix) of each family the scanner must list.
 FAMILIES = (("MSUF_FixtureNudge", ""), ("MSUF_FixtureDyn_", ""), ("MSUF_FixtureExp", ""), ("MSUF_NotAnExport_", ""))
 ABSENT = ("MSUF_InsideConstructor", "MSUF_LocalOnly", "MSUF_InComment", "MSUF_InBlockComment", "MSUF_InString",
@@ -187,6 +194,11 @@ def scanner_mechanisms(tool):
             name, sorted(entry.kinds), kind))
     for name in ABSENT:
         expect(name not in exports, "the scanner invented the export %s" % name)
+    written = {(table, field) for table, field, _line in
+               tool.writes_in_file("MidnightSimpleUnitFrames/Fixture.lua", REQUIRED_TABLE, {"MSUF_EM2", "MSUF_EditState"})}
+    expect(written == {("MSUF_EM2", "State"), ("MSUF_EditState", "active")},
+           "a table fetched through MSUF.Require or MSUF.Optional was not followed (the three-argument form hands out "
+           "a field of its owner, not the table): %s" % sorted(written))
     expect(exports["MSUF_FromNamespaceField"].namespace_only(), "a MSUF.MSUF_X field is not a global")
     expect(not exports["MSUF_FromGField"].namespace_only(), "a _G write is a global")
     listed = [(f.prefix, f.suffix) for f in dynamic.get("MidnightSimpleUnitFrames/Fixture.lua", []) if not f.passthrough]
@@ -215,7 +227,7 @@ def scanner_mechanisms(tool):
 # 3. The scan on the real tree
 # --------------------------------------------------------------------------------------
 
-EXPORT_LITERAL = re.compile(r"\bExportPublic\([ \t]*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']")
+EXPORT_LITERAL = re.compile(r"\bExportPublic\([ \t]*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"'](?![ \t]*\.\.)")
 SETGLOBAL = re.compile(rb"(?m)^\t\d+\t\[\d+\]\tSETGLOBAL\t[^\t]*\t; (\S+)\r?$")
 
 
@@ -348,6 +360,51 @@ def check_on_fixtures(tool):
         cases.append(root)
         passed, _output = run_check(tool, root)
         expect(not passed, "a listed export mentioned only in a comment stayed green")
+
+        # A name a loop adds under a prefix is spelled bare in its list: dropping it from the list is a removal, and
+        # an identifier or a function of the same name elsewhere in the file does not vouch for it.
+        forwarded = ('local ExportPublic = MSUF.ExportPublic\nlocal NAMES = { "Kept", "Other" }\n'
+                     'for _, n in ipairs(NAMES) do ExportPublic("MSUF_" .. n, function() end) end\n')
+        root = build_tree({"MidnightSimpleUnitFrames/A.lua": forwarded}, [row("MSUF_Kept", note="listed")])
+        cases.append(root)
+        passed, output = run_check(tool, root)
+        expect(passed, "a name in its forwarding list was refused:\n" + output)
+        dropped = forwarded.replace('"Kept", ', "") + "function MSUF.Kept() end\nlocal function Kept() end\n"
+        root = build_tree({"MidnightSimpleUnitFrames/A.lua": dropped}, [row("MSUF_Kept", note="listed")])
+        cases.append(root)
+        passed, output = run_check(tool, root)
+        expect(not passed and "MSUF_Kept" in output, "a name dropped from its forwarding list stayed green:\n" + output)
+        # The same for a table field a loop copies by name out of a word list.
+        history_owner = 'local _, MSUF = ...\n_G.MSUF_NS = MSUF\n'
+        words = history_owner + 'for _, name in ipairs(Words [[\n    Redo Undo\n]]) do MSUF[name] = H[name] end\n'
+        word_table = row("MSUF_NS", kind="table", exporter="MidnightSimpleUnitFrames/A.lua:2")
+        word_field = row("MSUF_NS.Undo", kind="nsfield", exporter="MidnightSimpleUnitFrames/A.lua:3",
+                         consumers="MSUF_Suite:Core/X.lua:3", note="listed")
+        root = build_tree({"MidnightSimpleUnitFrames/A.lua": words}, [word_table, word_field])
+        cases.append(root)
+        passed, output = run_check(tool, root)
+        expect(passed, "a field in its word list was refused:\n" + output)
+        root = build_tree({"MidnightSimpleUnitFrames/A.lua": words.replace(" Undo", "") + "-- Undo\nlocal Undo = 1\n"},
+                          [word_table, word_field])
+        cases.append(root)
+        passed, output = run_check(tool, root)
+        expect(not passed and "MSUF_NS.Undo" in output and "MSUF_Suite:Core/X.lua:3" in output,
+               "a field dropped from its word list stayed green:\n" + output)
+
+        # A function declared on the search parts' table (`local M = Parts.M`) is a write of MSUF2.
+        parts_owner = {"MidnightSimpleUnitFrames/A.lua": "local _, MSUF = ...\n_G.MSUF2 = {}\n"}
+        parts_rows = [row("MSUF2", kind="table", exporter="MidnightSimpleUnitFrames/A.lua:2"),
+                      row("MSUF2.Kept", kind="nsfield", exporter="MidnightSimpleUnitFrames/B.lua:4")]
+        parts_file = "local _, MSUF = ...\nlocal Parts = MSUF.SearchIndexParts\nlocal M = Parts.M\nfunction M.Kept() end\n"
+        root = build_tree(dict(parts_owner, **{"MidnightSimpleUnitFrames/B.lua": parts_file}), parts_rows)
+        cases.append(root)
+        passed, output = run_check(tool, root)
+        expect(passed, "a function written through the search parts alias was refused:\n" + output)
+        root = build_tree(dict(parts_owner, **{"MidnightSimpleUnitFrames/B.lua": parts_file.replace("M.Kept", "M.Renamed")}),
+                          parts_rows)
+        cases.append(root)
+        passed, output = run_check(tool, root)
+        expect(not passed and "MSUF2.Kept" in output, "a renamed function on the search parts alias stayed green:\n" + output)
 
         # An XML handler function: gone from the Lua side, the client can no longer resolve it.
         handler_xml = '<Ui><Button name="MSUF_T" virtual="true"><Scripts><OnLoad function="MSUF_OnLoadFn"/></Scripts></Button></Ui>'

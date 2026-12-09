@@ -235,7 +235,12 @@ local function PaintSample(frame, unit, sample, layout, animate, barOnly, elapse
   end
   local tempMax = elements.TempMaxHealth
   if tempMax and active.TempMaxHealth == true then
-    tempMax.Update(frame, "UNIT_MAX_HEALTH_MODIFIERS_CHANGED", unit, sample.reducedMax or 0)
+    local cfg = frame.MSUFSpec and frame.MSUFSpec.tempMaxHealth
+    if cfg and cfg.test == true then
+      tempMax.Update(frame)
+    else
+      tempMax.ApplySample(frame, sample.reducedMax or 0)
+    end
   end
   if barOnly then return end
   local text = MSUF.UFText
@@ -265,7 +270,7 @@ local function PaintSample(frame, unit, sample, layout, animate, barOnly, elapse
 end
 
 local LAYER_REGIONS = {
-  health = { "hpBar", "healthBackgroundBar", "healthLossTrail" },
+  health = { "hpBar", "healthBackgroundBar", "healthLossTrail", "healthGainFlash", "healthGhostBar", "healthEdgeFx" },
   border = { "border" },
   power = { "targetPowerBar", "powerBarBG", "powerLossTrail" },
   nameText = { "nameText", "totInlineSep", "totInlineText", "_msufNameDotsFS", "_msufInlineDotsFS" },
@@ -392,22 +397,36 @@ local function SettingsChanged(source, saved)
   end
   return changed
 end
-function Scene:Compile()
-  local db = UF.Config.GetDB()
+local function InputsChanged(self, db, unitDB)
   local inputs = self.inputs or {}
   self.inputs = inputs
-  inputs.unit = UF.Config.GetUnitDB(self.unit)
+  inputs.unit = unitDB
   inputs.general, inputs.bars = db.general, db.bars
   inputs.classColors, inputs.powerColors = db.classColors, db.powerColors
-  inputs.auras = db.auras3
+  inputs.auras = not self.barOnly and db.auras3 or nil
   inputs.shortenNames = db.shortenNames
   inputs.inlineTarget = self.unit == "target" and db.targettarget or nil
   local saved = self.savedInputs or {}
   self.savedInputs = saved
-  local changed = SettingsChanged(inputs, saved)
+  return SettingsChanged(inputs, saved)
+end
+-- Every announced write of a saved setting moves the write stamp (ApplyService.NoteWrite), so the same stamp, profile
+-- tables and config serial mean nothing this scene compiles from changed. The walk decides while a write may still be
+-- unannounced (History.IsHistoryWriteOpen) and in a world without the apply service (a fixture that loads the engine alone).
+function Scene:Compile()
+  local db = UF.Config.GetDB()
+  local unitDB = UF.Config.GetUnitDB(self.unit)
+  local apply, history = MSUF.ApplyService, MSUF.History
+  local stamp = apply and history and apply.writeSerial
+  local changed = stamp ~= nil and (stamp ~= self.stamp or db ~= self.db or unitDB ~= self.unitDB)
+  local walked = not changed and (stamp == nil or history.IsHistoryWriteOpen())
+  if walked then changed = InputsChanged(self, db, unitDB) end
   if not self.spec or changed or self.serial ~= UF.Config.serial then
+    -- A compile the walk did not see leaves its copy behind: the next walk starts over instead of trusting it.
+    if not walked then self.savedInputs = nil end
+    self.stamp, self.db, self.unitDB = stamp, db, unitDB
     self.serial = UF.Config.serial
-    self.spec = UF.Config.CompileSpec(self.unit, self.spec)
+    self.spec = UF.Config.CompileSpec(self.unit, self.spec, self.barOnly)
     -- The private scene previews configured icons even outside their live context.
     local status = self.spec and self.spec.status
     if status and status.pvp then
@@ -478,8 +497,25 @@ local function RefreshScene(self)
 end
 
 function Scene:Refresh()
-  local ok, applied = MSUF.RunUnitFrameApply(RefreshScene, FinishSceneRefresh, self)
-  return ok and applied
+  local applied = RefreshScene(self)
+  FinishSceneRefresh(nil, self)
+  return applied
+end
+
+--- Move only the sample health to fraction, animated with the frame's health change style
+--- (menu dropdown previews step it on a timer of their own). Other layers keep their paint.
+function Scene:StepHealth(fraction)
+  local frame, health = self.frame, UF.elements.Health
+  if InCombat() or self.shown ~= true or not (frame and health and health.PaintSample) then return false end
+  -- A hidden Health layer stays hidden: its style parts would show over nothing.
+  local visible = self.layerVisible
+  if visible and visible.health == false then return false end
+  local sample = self.sample or {}
+  local hpMax = sample.hpMax or UnitScene.HEALTH_MAX
+  OpenWindow(frame, self.unit, sample)
+  health.PaintSample(frame, self.unit, floor(hpMax * min(1, max(0, fraction)) + 0.5), hpMax, true)
+  CloseWindow(frame)
+  return true
 end
 
 --- Paint the sample again; no spec and no layout.
@@ -495,15 +531,18 @@ function Scene:RefreshData(layout)
     for key in pairs(animated) do animated[key] = nil end
     for key, value in pairs(sample) do animated[key] = value end
     -- UnitScene loads before the animation provider; resolve its namespace at use.
+    -- Stepped health shows each health change style whole.
+    local stepped = spec.health and spec.health.stepped == true
     local state = MSUF.PreviewAnimation.BuildFrameState(frame, 1, unit, self.animationState or {},
-      self.root.elapsed, spec.health and spec.health.chunked == true, spec.power and spec.power.chunked == true)
+      self.root.elapsed, stepped, spec.power and spec.power.chunked == true)
     self.animationState = state
     animated.hp, animated.power = state.hpPct, state.powerPct
     animated.hpCur, animated.powerCur = nil, nil
     sample = animated
   end
   local auraEnabled = spec.auras and spec.auras.enabled == true or false
-  if not self.barOnly and (layout == true or (layout ~= false and self.auraEnabled ~= auraEnabled)) then
+  local paintUnitAuras = not self.barOnly and not sample.omitUnitAuras
+  if paintUnitAuras and (layout == true or (layout ~= false and self.auraEnabled ~= auraEnabled)) then
     self.auraEnabled = auraEnabled
     local gf = MSUF.GF
     if gf and gf.PreviewUnitFrameAuras then gf.PreviewUnitFrameAuras(frame, unit, spec, 1) end
@@ -547,7 +586,7 @@ function Scene:RefreshData(layout)
   local elapsed = self.root.animating and self.root.elapsed or nil
   PaintSample(frame, unit, sample, layout, layout == false and self.root.animating == true, self.barOnly, elapsed)
   local gf = MSUF.GF
-  if not self.barOnly and gf and gf.AnimateUnitFrameAuras then gf.AnimateUnitFrameAuras(frame, self.root.animating and self.root.elapsed or nil) end
+  if paintUnitAuras and gf and gf.AnimateUnitFrameAuras then gf.AnimateUnitFrameAuras(frame, self.root.animating and self.root.elapsed or nil) end
   CloseWindow(frame)
   if not self.barOnly and MSUF.TextureLayer and MSUF.TextureLayer.PaintSample then
     MSUF.TextureLayer.PaintSample(frame, unit, sample.hpCur or (sample.hp or 1) * (sample.hpMax or UnitScene.HEALTH_MAX),

@@ -1,6 +1,7 @@
 --- Public registration bridge for frames owned by other addons.
 --- positionFields advertises host screen X/Y controls for readable frames.
 --- relativePositionSteps identifies the screen row that uses relative steps.
+--- positionLock lets an element remain selectable while its owner fixes its position.
 local _, MSUF = ...
 
 local EM2 = MSUF.Optional("MSUF_EM2")
@@ -14,6 +15,7 @@ local sessionActive, sessionSnapshot, sessionNotificationPending = false, nil, f
 EM2.ExternalElements = External
 
 local Export = MSUF.ExportPublic
+local RunEach = MSUF.RunEach
 
 local function ValidName(value)
     return type(value) == "string" and value ~= "" and #value <= 80
@@ -75,23 +77,28 @@ local function Report(record, name, err)
     ReportError("EditMode.ExternalAPI", message)
 end
 
+-- Each owner callback runs in its own turn (MSUF.RunEach): a raise goes to the
+-- error handler, the call answers false, and MSUF's loop around it goes on.
 -- Keep secondary callback returns across the host boundary without allocating
--- a closure/table per call. Nested calls use separate reusable depth slots.
+-- a closure/table per call. Nested calls use separate reusable depth slots; a
+-- call that returns lowers the depth, one that raised leaves it.
+local ONE_CALL = { true }
+
 local function PrepareInvoker(record)
-    local depth, callbacks, details = 0, {}, {}
-    local label = "EditMode.ExternalAPI " .. tostring(record.owner)
-    local function step(...)
-        local result, detail = callbacks[depth](...)
-        details[depth] = detail
-        return result
+    local depth, results, details = 0, {}, {}
+    local function Call(_, _, callback, ...)
+        local level = depth
+        results[level], details[level] = callback(...)
+        depth = level - 1
     end
-    record._invoke = function(name, callback, ...)
-        depth = depth + 1
-        callbacks[depth] = callback
-        local ok, result = MSUF.RunHostAPIStep(label .. "/" .. name, step, ...)
-        local detail = details[depth]
-        callbacks[depth], details[depth] = nil, nil
-        depth = depth - 1
+    record._invoke = function(callback, ...)
+        local level = depth + 1
+        depth = level
+        RunEach(ONE_CALL, Call, callback, ...)
+        local ok = depth ~= level
+        depth = level - 1
+        local result, detail = results[level], details[level]
+        results[level], details[level] = nil, nil
         return ok, result, detail
     end
 end
@@ -99,7 +106,7 @@ end
 local function Invoke(record, name, ...)
     local callback = record and record[name]
     if type(callback) ~= "function" then return false, "callback_missing" end
-    local ok, result, detail = record._invoke(name, callback, ...)
+    local ok, result, detail = record._invoke(callback, ...)
     if not ok then return false, "callback_error" end
     if result == false then return false, detail or "callback_rejected" end
     return true, result, detail
@@ -150,7 +157,7 @@ end
 
 local CALLBACKS = {
     "isEnabled", "getPosition", "setPosition", "captureState", "restoreState", "movePosition",
-    "resetPosition", "getInspectorValues", "onSelect", "openSettings", "onSessionChanged",
+    "resetPosition", "getInspectorValues", "onSelect", "openSettings", "onSessionChanged", "isPositionLocked",
 }
 
 --- Optional owner-defined quick controls rendered inside the MSUF external
@@ -256,6 +263,15 @@ local function Frame(record)
     return ok and frame or nil
 end
 
+local function CanMove(record)
+    if not record then return false end
+    if not record.isPositionLocked then return true end
+    -- A false predicate means the position is unlocked.
+    local ok, locked = record._invoke(record.isPositionLocked)
+    if not ok or (issecretvalue and issecretvalue(locked)) then return false end
+    return locked == false
+end
+
 local function Add(record)
     records[record.key] = record
     owners[record.owner] = owners[record.owner] or {}
@@ -264,6 +280,7 @@ local function Add(record)
         key = record.key, label = record.label, group = record.group, order = record.order,
         popupType = "external", canResize = false, canNudge = true,
         externalPublicElement = true, externalRecord = record,
+        canMove = record.isPositionLocked and function() return CanMove(record) end,
         canReset = type(record.resetPosition) == "function",
         canOpenSettings = type(record.openSettings) == "function",
         getFrame = function() return Frame(record) end,
@@ -301,7 +318,7 @@ function API.GetCapabilities()
     return { registration = true, drag = true, gridSnap = true, nudge = true,
         undoRedo = true, saveDiscard = true, reset = true, inspector = true,
         settingsLink = true, popup = true, positionFields = true, relativePositionSteps = true,
-        sessionCallbacks = true, choiceControls = true,
+        sessionCallbacks = true, choiceControls = true, positionLock = true,
         resize = false, polling = false }
 end
 
@@ -312,15 +329,16 @@ end
 function API.GetElementCapabilities(owner, id)
     local record = Record(owner, id)
     if not record then return nil, "not_registered" end
+    local movable = CanMove(record)
     return {
         available = Frame(record) ~= nil,
-        reset = type(record.resetPosition) == "function",
+        reset = movable and type(record.resetPosition) == "function",
         settings = type(record.openSettings) == "function",
         inspector = true,
-        positionFields = true,
-        relativePositionSteps = true,
-        drag = true,
-        nudge = true,
+        positionFields = movable,
+        relativePositionSteps = movable,
+        drag = movable,
+        nudge = movable,
         undoRedo = true,
         saveDiscard = true,
         resize = false,
@@ -382,14 +400,27 @@ function API.UnregisterSessionListener(owner)
 end
 
 function API.IsActive() return IsActive() end
+
+local function RefreshPositionLockPopup(owner, key)
+    local popup = EM2.ExternalPopup
+    if not (popup and popup.IsOpen()) then return end
+    local activeKey = popup.GetKey()
+    if key and key ~= activeKey then return end
+    local record = records[activeKey]
+    if record and record.owner == owner and record.isPositionLocked then popup.Sync() end
+end
+
 function API.RefreshElement(owner, id)
-    if not (ValidName(owner) and ValidName(id) and records[Key(owner, id)]) then return false, "not_registered" end
+    local record = Record(owner, id)
+    if not record then return false, "not_registered" end
     Refresh()
+    if record.isPositionLocked then RefreshPositionLockPopup(record.owner, record.key) end
     return true
 end
 function API.RefreshOwner(owner)
     if not owners[owner] then return false, "not_registered" end
     Refresh()
+    RefreshPositionLockPopup(owner)
     return true
 end
 
@@ -455,8 +486,9 @@ function External.CaptureState(key) return Capture(records[key]) end
 
 --- Position fields only consume readable geometry. Check before the shared
 --- geometry helpers do arithmetic, including on 12.x restricted frames.
-function External.GetPositionFrame(key)
+function External.GetPositionFrame(key, inspect)
     local record = records[key]
+    if not inspect and not CanMove(record) then return nil end
     local frame = record and Frame(record)
     if issecretvalue and issecretvalue(frame) then return nil end
     if type(frame) ~= "table" and type(frame) ~= "userdata" then return nil end
@@ -473,7 +505,7 @@ end
 function External.ApplyMove(key, startState, dx, dy, centerX, centerY, phase)
     local record = records[key]
     dx, dy = tonumber(dx), tonumber(dy)
-    if not record or not IsActive() or InCombat() or not Finite(dx) or not Finite(dy) then return false end
+    if not IsActive() or InCombat() or not Finite(dx) or not Finite(dy) or not CanMove(record) then return false end
     phase = phase == "commit" and "commit" or "preview"
     local state = SafeCopy(startState)
     if type(state) ~= "table" then return false end
@@ -492,8 +524,9 @@ function External.ApplyMove(key, startState, dx, dy, centerX, centerY, phase)
 end
 
 function External.Nudge(key, dx, dy)
+    if InCombat() or not CanMove(records[key]) then return false end
     local state, undo = External.CaptureState(key), EM2.Undo
-    if InCombat() or not state or not (undo and undo.BeginChange and undo.CommitChange and undo.CancelChange)
+    if not state or not (undo and undo.BeginChange and undo.CommitChange and undo.CancelChange)
         or undo.BeginChange("external", key, "Nudge") ~= true then return false end
     if not External.ApplyMove(key, state, dx, dy, nil, nil, "commit") then
         undo.CancelChange()
@@ -524,7 +557,7 @@ function External.GetControlValue(key, id)
     local record = records[key]
     local spec = ControlSpec(record, id)
     if not spec then return nil end
-    local ok, value = spec._invoke("get", spec.get)
+    local ok, value = spec._invoke(spec.get)
     if ok then return value end
 end
 
@@ -533,7 +566,7 @@ end
 function External.GetControlChoices(key, id)
     local spec = ControlSpec(records[key], id)
     if not spec or spec.kind ~= "choice" then return nil end
-    local ok, values = spec._invoke("values", spec.values)
+    local ok, values = spec._invoke(spec.values)
     if issecretvalue and issecretvalue(values) then return nil end
     if not ok or type(values) ~= "table" or #values > 512 then return nil end
     for i = 1, #values do
@@ -563,6 +596,7 @@ function External.ApplyControl(key, id, value)
     local spec = ControlSpec(record, id)
     if not spec or not IsActive() or InCombat()
         or not (undo and undo.BeginChange and undo.CommitChange and undo.CancelChange) then return false end
+    if spec.positionAxis and not CanMove(record) then return false end
     if spec.kind == "number" then
         value = tonumber(value)
         if not Finite(value) then return false end
@@ -596,7 +630,7 @@ end
 
 function External.Reset(key)
     local record, undo = records[key], EM2.Undo
-    if not record or not record.resetPosition or not IsActive() or InCombat()
+    if not record or not record.resetPosition or not IsActive() or InCombat() or not CanMove(record)
         or not (undo and undo.BeginChange and undo.CommitChange and undo.CancelChange)
         or undo.BeginChange("external", key, "Reset") ~= true then return false end
     if not Invoke(record, "resetPosition", "commit") then
@@ -622,7 +656,8 @@ function External.CanOpenSettings(key)
 end
 
 function External.CanReset(key)
-    return type(records[key] and records[key].resetPosition) == "function"
+    local record = records[key]
+    return record ~= nil and record.resetPosition ~= nil and CanMove(record)
 end
 
 --- An owner whose quick controls already set the size can drop the popup's
@@ -636,7 +671,7 @@ function External.GetDisplayInfo(key)
     local record = records[key]
     if not record then return nil end
     return record.label, record.group, record.settingsLabel,
-        type(record.openSettings) == "function", type(record.resetPosition) == "function"
+        type(record.openSettings) == "function", External.CanReset(key)
 end
 
 function External.OpenSettings(key, source)
@@ -656,7 +691,7 @@ end
 function External.GetInspectorValues(key)
     local record = records[key]
     if not record then return nil end
-    local frame = External.GetPositionFrame(key)
+    local frame = External.GetPositionFrame(key, true)
     if frame then
         local x, y, width, height = Util.FramePositionValues(frame)
         if x ~= nil then return record.label, x, y, width, height end

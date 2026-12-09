@@ -67,9 +67,12 @@ end
 rows[1] = Row("Diagnostic first option", "diag.first", {"my fixture", "muéstrame la primera", "opción compartida", "where is my fixture", "the ambiguous fixture", "shared diagnostic phrase"})
 rows[2] = Row("Diagnostic second option", "diag.second", {"opción compartida", "where is my fixture", "the ambiguous fixture", "shared diagnostic phrase"})
 rows[3] = Row("Diagnostic third option", "diag.first", {"SHARED diagnostic phrase"})
+rows[1].queryAliases = {"gathering", "overlapping"}
+rows[2].queryAliases = {"overlapping"}
 assert(M.RegisterSearchProvider("phrase-test", function() return rows end))
 Ready()
 assert(Promoted("my fixture") == "diag.first")
+assert(Promoted("gathering") == "diag.first" and not Promoted("overlapping"))
 assert(Promoted("¿Muéstrame la primera?") == "diag.first" and not Promoted("¡Opción compartida!"))
 assert(not Promoted("where is my fixture") and not Promoted("please the ambiguous fixture"))
 assert(not Promoted("shared diagnostic phrase") and not Promoted("ordinary diagnostic keywords"))

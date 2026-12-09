@@ -1,0 +1,238 @@
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local W, Schema = M.Widgets, M.ControlSchema
+local Rows = {}
+M.EditorRows = Rows
+
+local function Toggle(parent, label, old, width)
+    if old._msuf2SwitchTrack or old._msuf2SwitchKnob then
+        local x, y = W.NextRow(parent, 32)
+        return W.SwitchAt(parent, label, x, y, width)
+    end
+    return W.Toggle(parent, label)
+end
+
+local function Slider(parent, label, old, width)
+    local low, high = old:GetMinMaxValues()
+    local row = W.Slider(parent, label, low, high, old._msuf2Step or old:GetValueStep(), width)
+    if old._msuf2ValueFormatter then row:SetValueFormatter(old._msuf2ValueFormatter) end
+    if old._msuf2ValueParser then row:SetValueParser(old._msuf2ValueParser) end
+    return row
+end
+
+-- A segment whose choices do not fit its row offers the same choices in a dropdown field. The segment
+-- stays the bound control: a pick runs that choice's own click, so value, gate and history are unchanged.
+local function FitSegment(segment)
+    local tight = segment._msuf2TabNaturalWidth + 8 * (#segment.buttons - 1) > segment:GetWidth() + 0.5
+    local face = segment._msuf2DropdownFace
+    if tight and not face then
+        local row = segment:GetParent()
+        local cursor = row._msuf2CursorY
+        face = W.Dropdown(row, "", segment.values, segment:GetWidth())
+        row._msuf2CursorY = cursor
+        face._msuf2Title:Hide()
+        face:ClearAllPoints()
+        face:SetPoint("TOPLEFT", segment, "TOPLEFT", 0, 0)
+        face:SetPoint("TOPRIGHT", segment, "TOPRIGHT", 0, 0)
+        face:SetOnValueChanged(function(value)
+            for _, button in ipairs(segment.buttons) do
+                if button._msuf2Value == value and button:IsEnabled() then button:GetScript("OnClick")(button, "LeftButton") end
+            end
+            face:SetValue(segment:GetValue())
+        end)
+        segment._msuf2DropdownFace = face
+        W.SetControlEnabled(face, segment._msuf2AppliedEnabled ~= false)
+    end
+    if not face then return end
+    for _, button in ipairs(segment.buttons) do button:SetShown(not tight) end
+    face:SetShown(tight)
+    if tight then face:SetValue(segment:GetValue()) end
+end
+local function Segment(parent, label, old, width)
+    -- In the clipped inspector a separate selection surface can cover the caption.
+    local segment = W.Segment(parent, label, old.values, width, {
+        compact = old._msuf2CompactTabs, wrap = old._msuf2WrapTabs, staticSelection = true,
+    })
+    if old._msuf2WrapTabs then return segment end
+    local SetValue, SetEnabled, Remeasure = segment.SetValue, segment.SetEnabled, segment._msuf2TabLayoutRefresh
+    function segment:SetValue(value)
+        SetValue(self, value)
+        if self._msuf2DropdownFace then self._msuf2DropdownFace:SetValue(value) end
+    end
+    -- W.SetControlEnabled reaches the field through the bound segment.
+    function segment:SetEnabled(enabled)
+        if SetEnabled then SetEnabled(self, enabled) end
+        if self._msuf2DropdownFace then W.SetControlEnabled(self._msuf2DropdownFace, enabled) end
+    end
+    M.Theme.TrackTabLayout(segment, function(self)
+        Remeasure(self)
+        FitSegment(self)
+    end, true)
+    segment:HookScript("OnShow", FitSegment)
+    segment:HookScript("OnSizeChanged", FitSegment)
+    FitSegment(segment)
+    return segment
+end
+
+local factories = {
+    toggle = Toggle,
+    slider = Slider,
+    dropdown = function(parent, label, old, width, invoke, isActive)
+        local values = old.values
+        if invoke and type(values) == "function" then
+            local nativeValues = values
+            values = function(...)
+                if isActive() then return invoke(nativeValues, ...) end
+            end
+        end
+        return W.Dropdown(parent, label, values, width, { searchable = old._msuf2DropdownSearchable })
+    end,
+    segment = Segment,
+    textinput = function(parent, label, _, width) return W.TextInput(parent, label, width) end,
+    color = function(parent, label)
+        local swatch = W.Color(parent, label)
+        swatch:ClearAllPoints()
+        swatch:SetPoint("RIGHT", parent, "RIGHT", -4, 0)
+        local title = swatch._msuf2Title
+        title:ClearAllPoints()
+        title:SetPoint("LEFT", parent, "LEFT", 4, 0)
+        title:SetPoint("RIGHT", swatch, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        parent:SetHeight(math.max(30, title:GetStringHeight() + 8))
+        return swatch
+    end,
+}
+-- The spec row builder (MSUF_Menu2_EditorSpecRows.lua) creates its widgets from a trait table.
+Rows.factories = factories
+-- A color row gives the palette its read, write and gate straight from its spec. The picker can outlive a page, slot
+-- or profile change, so its setters check their original scope and context (the corner slot) again. A row's access stays for
+-- the session once the specs gave it (Specs.rowAccess), so every refresh asks only its gate again.
+local colorAccess = setmetatable({}, { __mode = "k" })
+-- Nearly all colors of a palette wait for the same frame: its switch is read once for a run of them (Rows.InPalette starts the
+-- run; an open picker's isEnabled is a run of one), not once per color, and each color then asks only its own rule.
+local frameAsked, frameOn
+local function PaletteAccess(ui, setting)
+    local Specs = M.EditorSpecs
+    local scope, known = Specs.ScopeOf(ui, setting), colorAccess[setting]
+    local access = known and known[scope]
+    if not access then
+        access = Specs.RowAccess(setting, scope)
+        if not access or access.kind ~= "color" then return end
+        if not known then known = {} colorAccess[setting] = known end
+        known[scope] = access
+    end
+    if setting.ownerFlag and not M.UnitEditorOverrides.CanEdit(ui.scope, setting) then return end
+    local decl, unit = access.decl, access.unit
+    if not decl.alwaysOn then
+        if frameAsked ~= unit then frameAsked, frameOn = unit, Specs.FrameOn(unit) end
+        if not frameOn then return end
+    end
+    return Specs.Gate(decl, unit, nil, true) and access or nil
+end
+-- The colors a palette sets now, combat aside: the first editable row of each saved key, in order and by row (its spec access).
+-- The inspector lists none of them as a row (ui.inPalette), so no color shows twice; one that waits for a switch keeps its row.
+function Rows.InPalette(ui, colors)
+    local rows, seen = {}, {}
+    frameAsked = nil
+    for _, row in ipairs(colors) do
+        local access = not seen[row.savedKey] and PaletteAccess(ui, row)
+        if access then rows[#rows + 1], rows[row], seen[row.savedKey] = row, access, true end
+    end
+    return rows
+end
+local function PaletteTarget(ui, part, setting, access)
+    local scope, db, page, Specs = ui.scope, MSUF_DB, M.activeKey, M.EditorSpecs
+    local contextKey = access.decl.contextKey
+    local context = contextKey and contextKey()
+    -- A Cancel puts the captured state back; it names its own corner and was written while the row was on, so the slot and the
+    -- row's gate no longer apply: the same profile and scope, out of combat.
+    local function Restorable() return MSUF_DB == db and ui.scope == scope and not M.IsConfigCombatLocked() end
+    local function Enabled()
+        frameAsked = nil
+        if not Restorable() or M.activeKey ~= page or ui.inspectedKey ~= part.key or contextKey and contextKey() ~= context then return false end
+        return PaletteAccess(ui, setting) ~= nil
+    end
+    local _, _, _, alpha = access.get()
+    -- The undo step keeps the name the color's row gave it.
+    local target = { label = access.decl.colorLabel or setting.label, getRGB = access.get, hasOpacity = type(alpha) == "number",
+        isEnabled = Enabled, historyLabel = setting.localizedLabel and setting.label or M.Tr(setting.label) }
+    function target.getOpacity() return select(4, access.get()) end
+    function target.setRGB(r, g, b, a)
+        if not Enabled() then return end
+        if a == nil and target.hasOpacity then a = target.getOpacity() end
+        access.set(r, g, b, a)
+        if ui.sharedSample then ui.sharedSample:RequestRefresh() end
+        if ui.prioritySample and ui.prioritySample:IsVisible() then ui.prioritySample:Refresh() end
+    end
+    local decl = access.decl
+    local painted = decl.painter and decl.painter.getTargets()[1]
+    if painted then
+        -- A painter hands the picker its own capture and restores it in the row's scope, as the page's palette does.
+        function target.captureState() return Specs.Run(decl, painted.captureState) end
+        function target.restoreState(state) if Restorable() then Specs.RunWrite(decl, painted.restoreState, state) end end
+    elseif decl.state then
+        function target.captureState() return Specs.CaptureColor(decl) end
+        function target.restoreState(state) if Restorable() then Specs.RestoreColor(decl, state) end end
+    end
+    return target
+end
+-- own: the part's own rows among the settings of a palette that also sets colors of other parts. The inspector asks only for
+-- those (the action's `colors`); the other parts' colors are asked when the palette opens.
+function Rows.PartPalette(ui, part, settings, own)
+    local adapter = ui.mod.adapter
+    local colors = {}
+    for _, setting in ipairs(settings or part.settings or {}) do
+        if setting.color and (not adapter.IsAvailable or adapter.IsAvailable(setting, ui.scope)) then
+            colors[#colors + 1] = setting
+        end
+    end
+    if #colors == 0 then return end
+    local scope = ui.scope
+    return { label = "Colors", header = true, palette = true, colors = own or colors, click = function(button)
+        if ui.scope ~= scope or ui.inspectedKey ~= part.key or M.IsConfigCombatLocked() then return end
+        local targets, offered = {}, Rows.InPalette(ui, colors)
+        for _, row in ipairs(offered) do targets[#targets + 1] = PaletteTarget(ui, part, row, offered[row]) end
+        if #targets == 0 then return ui:Reveal(scope, part.key, colors[1]) end
+        return W.OpenContextColors(button, { title = part.label or part.key, maxTargets = #targets,
+            historySource = "editor:colors:" .. scope .. ":" .. part.key }, targets)
+    end }
+end
+local hasRows
+function Rows.Owns(widget)
+    if not hasRows then return false end
+    local parent = widget
+    while parent do
+        if parent._msuf2EditorRow then return true end
+        parent = parent.GetParent and parent:GetParent()
+    end
+    return false
+end
+
+-- W.Dropdown, W.Segment and W.TextInput give their title no width (the 7.0 pages sized it through W.MoveWidget). An unsized title
+-- keeps the width its text had before the menu font applied, and a longer title is cut. In a row a title has the row's width,
+-- and reads from the left, where the editor row always drew it.
+local UNSIZED_TITLES = { dropdown = true, segment = true, textinput = true }
+local function FitTitles(row)
+    for _, control in ipairs({ row:GetChildren() }) do
+        local title = UNSIZED_TITLES[control._msuf2ControlKind] and control._msuf2Title
+        if title then
+            title:SetWidth(row:GetWidth())
+            title:SetJustifyH("LEFT")
+        end
+    end
+end
+
+-- The spec row builder (MSUF_Menu2_EditorSpecRows.lua) supplies the owning factory of the row's control.
+function Rows.BuildRow(parent, setting)
+    local ctx = assert(setting.context, "editor row requires its native context")
+    local width = setting.width or 280
+    local row = CreateFrame("Frame", nil, parent)
+    row._msuf2EditorRow, hasRows = true, true
+    row._msuf2Width, row._msuf2ContentX, row._msuf2CursorY = width + 14, 0, 0
+    row:SetSize(width, setting.height or 48)
+    local widget = assert(setting.build, "editor row requires its builder")(ctx, row)
+    FitTitles(row)
+    local spec = assert(widget._msuf2ControlSchema, "editor row requires a setting declaration")
+    if not spec.setting and spec.ephemeralReason then return widget, row end
+    return Schema.SetSetting(widget, assert(spec.setting, "editor row must declare a saved setting")), row
+end

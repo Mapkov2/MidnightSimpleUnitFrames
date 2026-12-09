@@ -60,7 +60,7 @@ function NativeBuild.Handles(state)
     Deps.RegisterPreviewControl = state.RegisterPreviewControl
     local handles = M.GroupPreviewHandles.Install(box, Deps)
     state.handles = handles
-    if M.PreviewSelectionBar then GroupSelection.Create(box, state.stage, handles) end
+    if M.PreviewSelectionBar then GroupSelection.Create(box, state.stage, handles, state.ctx.key) end
 end
 function NativeBuild.Render(state)
     local box, handles = state.box, state.handles
@@ -73,6 +73,14 @@ function NativeBuild.Render(state)
         Interaction = state.R.Interaction, Handles = handles,
         width = state.width, mock = state.mock,
     })
+    -- The cell's live values (BuildScene samples the player) for the live-state driver. A refresh the combat or text-drag
+    -- guard held back drew none, and the animation shows its own.
+    local render = box.Refresh
+    function box:Refresh(reason)
+        render(self, reason)
+        local drawn = not (self._msufGFTextDragActive or PreviewAnimationInCombat() or PreviewAnimationActive(self))
+        PreviewHelpers.NoteLiveShown(self, drawn and "player" or nil)
+    end
 end
 -- The page that owns this preview has hidden it: callers release the runtime preview instead of painting.
 local function PreviewHostHidden(box)
@@ -144,6 +152,7 @@ function NativeBuild.Lifecycle(state)
         -- The cell is not on screen while the preview is suspended: the scene root goes quiet with it.
         PreviewHelpers.RestoreGroupSceneHandles(self, true)
         if self._scene then self._scene:Deactivate() end
+        PreviewHelpers.NoteLiveShown(self)
         -- This is the one place the runtime preview is suspended - page switches,
         -- the fixed-preview expander and window hides all funnel through here,
         -- repeatedly and in any order - so it is also the one place the selection
@@ -230,6 +239,9 @@ function NativeBuild.LiveState(state)
             return
         end
         if PreviewAnimationInCombat() then return end
+        -- A queued render reads the values anyway, and a text drag or the animation shows other ones.
+        if not (box._msufGFRefreshQueued or box._msufGFTextDragActive or PreviewAnimationActive(box))
+            and PreviewHelpers.LiveValuesShown(box, event, "player") then return end
         box:RequestRefresh("GROUP_PREVIEW_LIVE_STATE")
     end)
     box:HookScript("OnShow", box.ArmLiveStateDriver)

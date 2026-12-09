@@ -1,0 +1,693 @@
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local Editor = {}
+M.GroupEditor = Editor
+local PAGE = "gf_editor"
+local Sections, Overrides = M.GroupEditorSections, M.UnitEditorOverrides
+local scopes, tabs, byScope = {}, {}, {}
+for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
+    scopes[#scopes + 1], tabs[#tabs + 1] = tab.value, tab
+    byScope[tab.value] = tab.text
+end
+scopes[#scopes + 1] = "priority"
+tabs[#tabs + 1] = { value = "priority", text = "Priority Frames" }
+byScope.priority = "Priority Frames"
+for _, id in ipairs({ "pets", "friendlyBoss" }) do
+    if id == "pets" or MSUF.Client.SupportsUnit("boss1") then
+        scopes[#scopes + 1], byScope[id] = id, Sections.Titles[id]
+        tabs[#tabs + 1] = { value = id, text = Sections.Titles[id] }
+    end
+end
+
+local masters = {
+    ["Whole group"] = "enabled", Name = "showName", Power = "powerBarEnabled", Portrait = "portraitMode",
+    ["Corner indicators"] = "ciEnabled", ["Range fade"] = "rangeFadeEnabled", ["Spell indicators"] = "spellIndicators.enabled",
+    Auras = "auras.enabled", ["Name bar"] = "nameBarEnabled", Opacity = "opacityEnabled",
+}
+local lanes = { buff = "Buffs", debuff = "Debuffs", externals = "Externals" }
+local subparts = {
+    { "friendlyBoss", "Allied boss frames", "friendlyBossEnabled" }, { "pets", "Pet frames", "petsEnabled" },
+    { "targets", "Member targets", "targetsEnabled" }, { "healerMana", "Healer mana bars", "healerManaEnabled" },
+    { "dispelOverlay", "Dispel Overlay", "dispelOverlayEnabled" }, { "dispelSymbol", "Dispel Symbol", "dispelSymbolEnabled" },
+    { "debuffStripe", "Debuff Stripe", "debuffStripeEnabled" }, { "groupBorder", "Group Border", "groupBorderEnabled" },
+    { "hlFocus", "Focus Highlight", "hlFocusEnabled" }, { "bossTargetHighlight", "Boss target border", "bossTargetHighlightEnabled" },
+    { "powerBarBorder", "Show power bar border", "powerBarBorderEnabled" },
+    { "targetIndicator", "Target Highlight", "targetIndicator" }, { "groupNumber", "Group Number", "showGroupNumber" },
+    { "hpText", "Health text", "showHPText" }, { "powerText", "Power text", "showPower" },
+    { "buffCoverage", "Buff coverage", "buffCoverageEnabled" },
+}
+-- A row belongs to a sub-part when its field is the sub-part's switch or starts with its name: either way the two share their
+-- first letter, so Parts tries only the sub-parts of the field's letter, in the order above.
+local subsByLetter, noSubs = {}, {}
+for _, sub in ipairs(subparts) do
+    masters[sub[2]] = sub[3]
+    for letter in pairs({ [sub[1]:sub(1, 1)] = true, [sub[3]:sub(1, 1)] = true }) do
+        subsByLetter[letter] = subsByLetter[letter] or {}
+        table.insert(subsByLetter[letter], sub)
+    end
+end
+local absorbParts = { positive = "Absorb (positive)", negative = "Absorb (negative)", heal = "Heal Prediction" }
+local markerControls = {
+    { "enabled", "selected.enabled", "toggle", "Enabled" }, { "size", "selected.size", "slider", "Size" },
+    { "anchor", "selected.anchor", "dropdown", "Anchor" }, { "layer", "selected.layer.extended", "slider", "Layer" },
+    { "iconStyle", "selected.iconstyle", "dropdown", "Indicator style" },
+    { "customIcon", "selected.customicon", "dropdown", "Custom icon" }, { "anchor", "selected.reset", "button", "Reset selected" },
+}
+local function IsMarkerControl(control)
+    local suffix = control:match("^menu2%.gf_indicators%.group%.status%.(.+)$")
+    if not suffix then return false end
+    for _, row in ipairs(markerControls) do if row[2] == suffix then return true end end
+    return suffix == "advanced.reset"
+end
+-- The catalog names a class priority row for every class; the page lists the classes this client has, and so does the editor.
+local clientClasses
+local function IsAbsentClass(control)
+    if not clientClasses then clientClasses = select(2, M.GroupLayoutParts.ClassPriorityDefinitions()) end
+    return clientClasses[control:match("[^.]+$"):upper()] == nil
+end
+local cachedParts = {}
+-- The rows the preview moves or sizes (width, height, offsets): a part reset leaves them alone. A table beside the rows, as one more field
+-- would double the size of every row.
+local geometry = {}
+-- An override switch is a row of one part: the bars switch of Health, the fonts switch of Name.
+local function SwitchRow(part, control)
+    for _, setting in ipairs(part and part.settings or {}) do
+        if setting.control == control then return setting end
+    end
+end
+local function Parts(scope)
+    if cachedParts[scope] then return cachedParts[scope] end
+    if Sections.Titles[scope] then
+        local parts = Sections.Companions(scope, Parts)
+        cachedParts[scope] = parts
+        return parts
+    end
+    local parts, lookup, seen = {}, {}, {}
+    local function Part(key, section)
+        local part = lookup[key]
+        if not part then
+            part = { key = key, label = key, category = section, settings = {} }
+            lookup[key], parts[#parts + 1] = part, part
+        end
+        return part
+    end
+    local prefix = "gf_" .. scope .. "."
+    local statusFields = {}
+    if scope ~= "priority" then
+        for _, status in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
+            for _, field in ipairs({ "enabled", "iconStyle", "size", "anchor", "x", "y", "layer", "customIcon" }) do
+                if status[field] then statusFields[prefix .. status[field]] = status end
+            end
+        end
+    end
+    local function Add(part, row, status)
+        local id = row.control .. "\031" .. row.key .. "\031" .. (row.prepareValue or "")
+        if seen[id] then return end
+        seen[id] = true
+        local setting = { key = id, control = row.control, savedKey = row.key, page = row.page, section = row.section,
+            prepareKind = row.prepareKind, prepareValue = row.prepareValue, label = M.UnitEditorRows.SwitchLabel(row), kind = row.kind,
+            basics = row.basics, group = row.group, status = status, color = row.kind == "color",
+            previewSize = status and status.size and row.key == prefix .. status.size or row.key == prefix .. "groupNumberSize",
+            layer = row.geometry == "layer" or row.group == "layer", aliases = row.aliases }
+        setting.plainLabel = setting.label ~= row.label or nil
+        if row.geometry then geometry[setting] = true end
+        part.settings[#part.settings + 1] = setting
+        M.UnitEditorRows.AddTextSlots(part, setting)
+        if row.kind == "toggle" and (row.key == prefix .. (masters[part.key] or "") or status and row.key == prefix .. status.enabled
+            or part.lane and row.key == prefix .. "auras." .. part.lane .. ".enabled") then part.presence = setting end
+        return setting
+    end
+    for _, source in ipairs(M.EditorCatalog.Scope("Party/Raid", scope)) do
+        for _, group in ipairs(source.groups) do
+            for _, row in ipairs(group.rows) do
+                local lane = source.id == "Auras" and row.key:match("^gf_[^.]+%.auras%.([^.]+)%.")
+                if source.id == "Auras" and not lanes[lane] then lane = row.control:match("%.lane%.([a-z]+)%.") end
+                local toggleLane = row.control:match("%.group%-workspace%.lane%.([a-z]+)%.enabled$")
+                if lanes[toggleLane] then lane, row.key = toggleLane, prefix .. "auras." .. toggleLane .. ".enabled" end
+                if row.prepareKind == "groupAuraWorkspace" or row.prepareKind == "groupStatus" then
+                    row.prepareValue = row.prepareValue:gsub("^[^_]+_", scope .. "_")
+                end
+                local status = source.id == "Status icons" and statusFields[row.key]
+                local key = status and status.text or lanes[lane] or source.id
+                local field = row.key:sub(#prefix + 1)
+                for _, sub in ipairs(subsByLetter[field:sub(1, 1)] or noSubs) do
+                    if field == sub[3] or field:sub(1, #sub[1]) == sub[1] then key = sub[2] break end
+                end
+                local absorb = row.prepareKind == "barsAbsorbTab" and absorbParts[row.prepareValue]
+                if absorb then key = absorb end
+                key = Sections.Destination(scope, key, field, row)
+                local part = Part(key, key ~= source.id and source.id or nil)
+                if absorb then part.absorb = true end
+
+                if lanes[lane] then part.lane = lane end
+                row.group = group.id
+                if not IsMarkerControl(row.control) and not (field == "classOrder" and IsAbsentClass(row.control)) then
+                    local setting = Add(part, row, status)
+                    local test = setting and M.EditorSpecs.BorderTestSetting(row.control, scope)
+                    if test then part.settings[#part.settings + 1] = test end
+                    if setting and absorb and row.control:match("%.enabled$") then
+                        -- The positive absorb switch is found by search under either of its two saved keys.
+                        if row.prepareValue == "positive" then
+                            setting.companionKey, setting.savedKey = setting.savedKey, prefix .. "enableAbsorbBar"
+                        end
+                        part.presence = setting
+                    end
+                end
+            end
+        end
+    end
+    if scope ~= "priority" then
+        for _, spec in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
+            local part = Part(spec.text, "Status icons")
+            local controlPrefix = "menu2.gf_indicators.group.status."
+            for _, item in ipairs(markerControls) do
+                local field, suffix, kind, label = unpack(item)
+                if spec[field] and (field ~= "iconStyle" or M.GroupPage.StatusIconStyleAvailable(spec, scope)) then
+                    Add(part, { key = prefix .. spec[field], control = controlPrefix .. suffix, page = "gf_indicators",
+                        section = "sicons", prepareKind = "groupStatus", prepareValue = scope .. "_" .. spec.value,
+                        kind = kind, label = label, basics = field == "enabled", group = field,
+                        aliases = field == "enabled" and { controlPrefix .. "indicator." .. scope .. "." .. spec.value:lower() }
+                            or kind == "button" and { controlPrefix .. "advanced.reset" } or nil }, spec)
+                end
+            end
+        end
+    end
+    M.GroupFrameAppearance.Add(scope, function(name, row) Add(Part(name), row) end)
+    local opacity = lookup.Opacity
+    if opacity then
+        Add(opacity, { control = "menu2.gf_layout.group.field.opacityenabled", key = prefix .. "opacityEnabled",
+            page = "gf_layout", section = "transparency", label = "Opacity", kind = "toggle", group = "shown" })
+        opacity.presence.factoryValue = true
+        for _, row in ipairs(opacity.settings) do row.opacityControl = row ~= opacity.presence end
+    end
+    local barOverridePart = lookup.Health
+    local barOverride = SwitchRow(barOverridePart, "menu2.opt.bars.global.scope.override.enabled")
+    local fontOverride = SwitchRow(lookup.Name, "menu2.opt.fonts.global.scope.override.enabled")
+    -- Every part a flag governs opens with that flag's switch: the bar parts and Power with Health's, Text settings with Name's.
+    local governed = { lookup.Power }
+    for index = #parts, 1, -1 do
+        local part = parts[index]
+        if part.absorb or part.key == "Textures" or part.key == "Frame Outline" then
+            part.barOverride, part.barOverridePart = barOverride, barOverride and barOverridePart
+            governed[#governed + 1] = part
+        end
+        if Sections.TakeCompanion(part, scope) then table.remove(parts, index) end
+        Sections.Prepare(part, scope)
+    end
+    if barOverride then
+        Overrides.Switch(barOverride, "hlOverride")
+        for _, part in ipairs(governed) do
+            if part ~= barOverridePart then Overrides.Copy(barOverride, part) end
+        end
+    end
+    if fontOverride then
+        Overrides.Switch(fontOverride, "fontOverride")
+        if lookup["Text settings"] then Overrides.Copy(fontOverride, lookup["Text settings"]) end
+    end
+    M.AuraLists.AddPart(parts, scope)
+    if parts[#parts] and parts[#parts].key == "Aura lists" then parts[#parts].utility = true end
+    cachedParts[scope] = parts
+    return parts
+end
+
+function Editor.PriorityTarget(ui, control)
+    local tools = ui and ui.priorityTools
+    if not tools or not tools:IsVisible() then return end
+    if control:match("%.open_edit_mode$") then return tools.editMode end
+    if control:match("%.binding%.capture$") then return tools.binding end
+    local pins = tools.pins
+    if control:match("%.pins%.clear_all$") then return pins.clearPins:IsVisible() and pins.clearPins or pins.emptyPins end
+    local index, action = control:match("%.pins%.row%.(%d+)%.([%w_]+)$")
+    local row = pins.rows[tonumber(index)]
+    if row and row[action] then return row[action]:IsVisible() and row[action] or pins.status end
+end
+
+-- The scope a row's spec resolves in ("gf_<group>"); a companion tab's row belongs to its owner group.
+local function SpecScope(ui, setting) return "gf_" .. (setting.groupOwner or ui.scope) end
+
+-- What every group row does after a write: the selection repaints, a companion keeps its owner, the priority sample redraws.
+local function AfterWrite(ui, setting)
+    ui:RefreshSelection()
+    if setting.groupOwner then ui.mod.adapter.Select(ui, ui.partByKey[setting.groupOwner]) end
+    if ui.prioritySample and ui.prioritySample:IsVisible() then ui.prioritySample:Refresh() end
+end
+
+-- Every row is built from its spec, in the group its scope names (a companion tab's row belongs to its owner group).
+local function BuildRow(parent, setting, ui, width)
+    return M.UnitEditorRows.BuildRow(parent, setting, ui, width, SpecScope(ui, setting))
+end
+
+local adapter = { Parts = Parts, BuildRow = BuildRow, SpecScope = SpecScope, AfterWrite = AfterWrite }
+-- The part reset. The catalog flags no group row for it and bakes no factory value, so a part brings its own rows (plain value rows of its
+-- own group that the preview does not move or size) and its spec scope, and the count reads the factory profile, as the unit editor's
+-- prompt does. A session that cannot decode it (no codec) offers no part reset: the shell stops asking.
+local Reset = M.UnitEditorReset
+local PLAIN = { toggle = true, slider = true, dropdown = true, segment = true, textinput = true }
+local function ResetRows(ui, part)
+    local scope = "gf_" .. (part.owner or ui.scope)
+    local rows, seen, prefix = {}, {}, scope .. "."
+    for _, s in ipairs(part.settings) do
+        local key = s.savedKey
+        if PLAIN[s.kind] and not (geometry[s] or s.layer or s.previewSize or s.overrideSwitch or s == part.presence) and not seen[key]
+            and key:sub(1, #prefix) == prefix then
+            rows[#rows + 1], seen[key] = s, true
+        end
+    end
+    part.resetScope, part.resetCandidates, part.resetAccess = scope, rows, {}
+end
+-- The factory profile is decoded once a session, a long step: the first paint of the button leaves it to the next frame, which
+-- paints the button of the editor shown then (a rebuilt page shows another one). A cold preview takes that frame: its build asks
+-- for the read again, one frame later (BuildPreview). A step the menu dropped (window hidden, combat) is asked for again by the
+-- page select that shows the editor again, as that select repaints the editor.
+local factoryRead, factoryTask
+local function ShownEditor()
+    local entry = M.activeKey == PAGE and M.cache[PAGE]
+    local ui = entry and entry.editorUI
+    return ui and ui.body:IsVisible() and ui
+end
+local function PreviewQueued(ui) return ui.previewTask ~= nil and ui.previewTask.active end
+local function ReadFactory()
+    local ui = ShownEditor()
+    if not ui or PreviewQueued(ui) then return end
+    factoryRead = true
+    M.EditorShellPanels.Inspector.PaintReset(ui)
+end
+local function ResetPending()
+    if factoryRead then return false end
+    if not (factoryTask and factoryTask.active) then factoryTask = M.MenuTimer.After(0, ReadFactory) end
+    return factoryTask ~= nil
+end
+adapter.ResetPart = {
+    Pending = ResetPending,
+    Count = function(ui, part)
+        local factory = M.UnitSectionsShared.FactoryProfile()
+        if not factory then
+            ui.mod.adapter.ResetPart = nil
+            return 0
+        end
+        if not part.resetCandidates then ResetRows(ui, part) end
+        return Reset.Count(ui, part, nil, factory)
+    end,
+    Prompt = function(ui, part)
+        if not part.resetCandidates then ResetRows(ui, part) end
+        return Reset.Prompt(ui, part)
+    end,
+}
+function adapter.ResetCanEdit(scope, s)
+    local canWrite = M.UnitEditorRows.CanWrite(s, scope)
+    if canWrite and not canWrite() then return false end
+    -- A row whose setter converts what it is given (the opacity rows take percent and store a fraction) cannot take the stored value back.
+    local access = M.EditorSpecs.RowAccess(s, scope)
+    local write = access and access.decl.row and access.decl.row.write
+    return not (write and write.convert)
+end
+function adapter.ScopeTabs() return tabs end
+-- The line under an override switch opens the All frames part that holds the same settings.
+local SHARED = { ["Frame Outline"] = "Outline and borders", Power = "Bar gradients", Name = "Name and texts",
+    ["Text settings"] = "Name and texts" }
+function adapter.OpenShared(_, part)
+    M.EditorPilot.Open("all frames", part.absorb and "Absorb and heal prediction" or SHARED[part.key] or "Health")
+end
+function adapter.AppliesTo(part) return part.companion and part.label or nil end
+local lastOwner = "party"
+local function IsGroupOwner(scope)
+    return byScope[scope] and scope ~= "priority" and not Sections.Titles[scope]
+end
+function adapter.DefaultPart(scope) return Sections.Titles[scope] and lastOwner or "Whole group" end
+function adapter.GroupOrder(scope) return Sections.Titles[scope] and {} or Sections.Order end
+function adapter.PartGroup(part) return part.category or part.key end
+-- One glossary with the unit editor: Health bar, Power bar, Dispel highlight, Dispel icon.
+local partNames = { Health = "Health bar", Power = "Power bar", ["Dispel Overlay"] = "Dispel highlight",
+    ["Dispel Symbol"] = "Dispel icon", ["Show power bar border"] = "Power bar border" }
+function adapter.PartLabel(part)
+    return part.companion and part.label or M.UnitEditorSections.Sentence(partNames[part.key] or part.label)
+end
+-- A list switch is served from its spec in the group it edits: a companion tab's scope is the tab, its group the owner. A list paint asks
+-- this per row, so the part keeps its access until the spec registries are replaced.
+local function SwitchAccess(part, scope)
+    local Specs = M.EditorSpecs
+    local kept = part.switchAccess
+    if not kept or kept.rows ~= Specs.rows or kept.presence ~= Specs.presence then
+        kept = { rows = Specs.rows, presence = Specs.presence,
+            access = part.presence and Specs.Access(part.presence, "gf_" .. (part.owner or scope)) or false }
+        part.switchAccess = kept
+    end
+    return kept.access
+end
+function adapter.Presence(part, scope)
+    local access = SwitchAccess(part, scope)
+    if access then return access.get() end
+end
+-- Asks what SetPresence asks, so a switch that would refuse the click is greyed.
+function adapter.CanToggle(part, scope)
+    if part.companion then return M.GroupPage.Bool(part.owner, "enabled", false) end
+    return not SwitchAccess(part, scope) or M.UnitEditorRows.PresenceEnabled(part.presence, "gf_" .. scope)
+end
+function adapter.SetPresence(part, scope, value)
+    local s = part.presence
+    if not s or M.activeKey ~= PAGE or M.IsConfigCombatLocked() then return false end
+    local ui = M.cache[PAGE].editorUI
+    if ui.scope ~= scope or ui.partByKey[part.key] ~= part then return false end
+    if not part.companion then return M.UnitEditorRows.SetPresence(s, "gf_" .. scope, value) end
+    -- The owner's switch, written from the companion tab: SetPresence would refuse it (the editor's scope is the tab).
+    local access = SwitchAccess(part, scope)
+    if not access or not M.GroupPage.Bool(part.owner, "enabled", false) then return false end
+    return M.EditorSpecs.GroupInvoker("gf_" .. part.owner)(function()
+        if (access.get() and true or false) ~= value then access.write(value) end
+        return (access.get() and true or false) == value
+    end)
+end
+function adapter.BindPresence(ui, part, check)
+    local setting, scope = part.presence, ui.scope
+    local access = SwitchAccess(part, scope)
+    if not access then return end
+    local function Active()
+        local hit = check:GetParent().hit
+        return M.activeKey == PAGE and ui.scope == scope and check:IsVisible() and hit and hit.part == part and not hit.setting
+    end
+    if part.companion then
+        -- A companion tab's switch is its owner's: it carries the owner's command and declaration, and reads and writes through this adapter.
+        local action, schema = {}, {}
+        for k, v in pairs(access.command) do action[k] = v end
+        for k, v in pairs(access.declaration) do schema[k] = v end
+        function action.get() if Active() then return adapter.Presence(part, scope) end end
+        function action.set(v) if Active() then return adapter.SetPresence(part, scope, v == true) end end
+        check._msuf2CommandAction, check._msuf2ControlSchema = action, schema
+        M.ControlSchema.SetSetting(check, schema.setting)
+    else
+        M.EditorSpecs.BindPresence(setting, "gf_" .. scope, check, Active)
+    end
+    ui.unitEditorWidgets = ui.unitEditorWidgets or {}
+    ui.unitEditorWidgets[setting.key], ui.unitEditorWidgets[setting.control] = check, check
+    for _, alias in ipairs(setting.aliases or {}) do ui.unitEditorWidgets[alias] = check end
+    return check
+end
+local paletteParts = { "Whole group", "Health", "Frame Outline" }
+-- Painted again with every control write, so the action is made once per scope.
+local moveActions, textColorActions = {}, {}
+function adapter.Actions(part, scope, ui)
+    if part.key == "Whole group" then
+        -- The palette also sets the health and outline colors, rows of their own parts: this part's list leaves out its own rows only.
+        local colors, own = {}, {}
+        for _, name in ipairs(paletteParts) do
+            for _, row in ipairs(ui.partByKey[name] and ui.partByKey[name].settings or {}) do
+                if row.color and (name == "Whole group" or row.control == "menu2.opt.colors.advanced.group.frame.health.color"
+                    or name == "Frame Outline") then
+                    colors[#colors + 1] = row
+                    if name == part.key then own[#own + 1] = row end
+                end
+            end
+        end
+        local actions = { M.EditorRows.PartPalette(ui, part, colors, own) }
+        local move = moveActions[scope]
+        if not move then
+            move = { label = "Move on screen", click = function() M.SetMSUFEditModeActive(true, "gf_" .. scope) end }
+            moveActions[scope] = move
+        end
+        actions[#actions + 1] = move
+        return actions
+    end
+    if scope == "priority" and part.key == "Frame Outline" and MSUF.GF.GetPriorityConf().barOutlineColor ~= nil then
+        return { { label = "Reset color", click = function()
+            M.GroupFrameAppearance.SetPriorityOption(ui.ctx, "barOutlineColor", nil, "Frame Outline Color")
+            ui:RefreshSelection()
+            if ui.prioritySample and ui.prioritySample:IsVisible() then ui.prioritySample:Refresh() end
+        end } }
+    end
+    local status = part.presence and part.presence.status
+    if status and M.GroupPreviewModel.StatusSpecIsText(status) then
+        local key = scope .. "\031" .. part.key
+        local action = textColorActions[key]
+        if not action then
+            action = { { label = "Status text color", palette = true, header = true, click = function(button)
+                -- Kept across page rebuilds, so it reads the editor of the moment.
+                local current = M.cache[PAGE] and M.cache[PAGE].editorUI
+                if M.activeKey ~= PAGE or not current or current.scope ~= scope or current.inspectedKey ~= part.key
+                    or M.BlockCombatAction() then return end
+                return M.Widgets.OpenTextQuickSettings(button, M.GroupIndicatorsParts.EditorStatusTextOptions(scope, status))
+            end } }
+            textColorActions[key] = action
+        end
+        return action
+    end
+    if part.companion and not adapter.CanToggle(part, scope) then
+        return { note = "Enable the group to use these frames.",
+            { label = part.label, click = function() Editor.Open(part.owner, "Whole group") end } }
+    end
+    -- Painted again with every control write, scope change and page refresh, as the unit editor's castbar note is; 7.0 drew it as a warning.
+    if part.key ~= "Target Highlight" then return end
+    local note, layer = M.GroupIndicatorsParts.OutlineWarning(scope)
+    if not note then return end
+    return { note = note, tone = "warning", { label = M.Format("Set layer to %d", layer), click = function()
+        if M.BlockCombatAction() then return end
+        for _, row in ipairs(part.settings) do
+            if row.savedKey:find("targetIndicatorLayer", 1, true) then M.EditorSpecs.Access(row, "gf_" .. scope).write(layer) end
+        end
+        ui:RefreshSelection()
+    end } }
+end
+function adapter.HeaderAction(scope, ui)
+    if scope == "priority" or Sections.Titles[scope] then return end
+    return { label = M.Format("Copy %s to…", M.Tr(byScope[scope])), localizedLabel = true, click = function(button)
+        if M.BlockCombatAction() then return end
+        M.gfCopyScopes = M.gfCopyScopes or M.GroupPage.NewGFCopyScopes()
+        ui.groupCopy = ui.groupCopy or M.GroupPage.NewScopeCopyPopup(ui.ctx, button)
+        ui.groupCopy.Show(button)
+    end }
+end
+local function FitPriority(ui)
+    local width = ui.groupHost:GetWidth()
+    if not ui.priorityTools or not width or width <= 0 or ui.scope ~= "priority" then return end
+    local scale = math.min(1, width / ui.priorityWidth)
+    ui.priorityTools:SetScale(scale)
+    M.EditorShell.PreviewHeight(ui, math.ceil(ui.priorityHeight * scale))
+end
+-- The preview is the frame only (ShowFrameOnly): what follows the column width is the layer popover and the bar's wrap.
+local function FitGroupTools(box)
+    local width = math.floor((box:GetWidth() or 0) + 0.5)
+    if width < 100 or width == box._editorChromeWidth then return end
+    box._editorChromeWidth = width
+    local bar = box._msuf2SelectionBar
+    box._msuf2LayerPopoverWidth = math.min(268, width - 24)
+    box:LayoutLayerRail(box._msuf2LayerPopoverWidth)
+    bar.editorNarrow = width < 650
+    bar:LayoutFields()
+    if bar.quick then bar.quick.label:SetWidth(bar.editorNarrow and math.max(36, math.min(132, width - 315)) or 132) end
+end
+local function HideCompanion(ui)
+    if ui.companionHost then
+        M.GroupPage.GF().HideAdditionalPreview(ui.companionHost)
+        ui.companionHost:Hide()
+    end
+end
+local companionPreview = { position = false, sampleCount = 8, showDisabled = true }
+local COMPANION_MAX_SCALE = 2.5 -- the All frames sample's cap
+local function ShowCompanion(ui, scope, owner)
+    if not ui.groupHost then return end
+    if ui.groupBox then M.EditorPreview.Detach(ui.groupBox) ui.groupBox:Hide() end
+    if ui.priorityTools then ui.priorityTools:Hide() M.EditorShell.PreviewHeight(ui, 0) end
+    if not ui.companionHost then
+        local host = CreateFrame("Frame", nil, ui.groupHost, "BackdropTemplate")
+        host:SetAllPoints(ui.groupHost)
+        host:SetClipsChildren(true)
+        M.PreviewHelpers.ApplyPreviewChrome(host, "canvas", M.Theme)
+        host:HookScript("OnSizeChanged", function()
+            if host:IsVisible() and Sections.Titles[ui.scope] then ShowCompanion(ui, ui.scope, Editor.CurrentScope()) end
+        end)
+        ui.companionHost = host
+    end
+    local host, gf = ui.companionHost, M.GroupPage.GF()
+    host:Show()
+    if host.prefix ~= scope then gf.HideAdditionalPreview(host) end
+    host.prefix = scope
+    local sample, spec = gf.RenderAdditionalPreview(host, owner, scope, owner == "party" and 5 or 10, companionPreview)
+    if sample then
+        local fit = math.min((host:GetWidth()-20) / spec.totalWidth, (host:GetHeight()-20) / spec.totalHeight)
+        sample:SetScale(math.max(.1, math.min(COMPANION_MAX_SCALE, fit)))
+        sample:ClearAllPoints()
+        sample:SetPoint("CENTER", host, "CENTER")
+    end
+end
+local function CreateBox(ui)
+    ui.groupBox = M.GroupPreview.CreateNative(ui.groupHost, ui.ctx)
+    ui.groupBox:SetAllPoints(ui.groupHost)
+    ui.groupBox:SetClipsChildren(true)
+    M.PreviewSelectionBar.ShowFrameOnly(ui.groupBox, ui.groupBox._stage)
+    ui.groupBox:HookScript("OnSizeChanged", FitGroupTools)
+    local box = ui.groupBox
+    local function ReflowOpenLayers()
+        if box._msuf2LayerPopoverWidth and box._layers:IsVisible() then box:LayoutLayerRail(box._msuf2LayerPopoverWidth) end
+    end
+    box._layers:HookScript("OnShow", ReflowOpenLayers)
+    for _, chip in ipairs(box._layerButtons) do
+        if chip._layerKey == "portrait" then
+            chip:HookScript("OnShow", ReflowOpenLayers)
+            chip:HookScript("OnHide", ReflowOpenLayers)
+        end
+    end
+    M.GroupPreview.RegisterNative(ui.groupBox, ui.ctx)
+    ui.groupBox._msufGFPreviewHostShown = function()
+        return not Sections.Titles[ui.scope] and ui.scope ~= "priority" and M.EditorPreview.Shown(ui.groupHost)
+    end
+end
+local ShowPreview
+-- A cold entry comes in three frames: the page shell, then this build of the preview and its handles (inside the page's fade),
+-- then the factory read (a read that stood aside for this step, or would share its frame, moves to the next one). A pick that
+-- needs the handles sooner builds them at once. A page left, or a tab without the box, drops the step: the next show asks again.
+local function BuildPreview(ui)
+    if ui.previewTask then ui.previewTask:Cancel() end
+    if not factoryRead and factoryTask then
+        factoryTask:Cancel()
+        factoryTask = M.MenuTimer.After(0, ReadFactory)
+    end
+    if ShownEditor() ~= ui or not IsGroupOwner(ui.scope) then return end
+    CreateBox(ui)
+    ShowPreview(ui)
+end
+function ShowPreview(ui)
+    if not ui.groupHost then return end
+    if ui.scope == "priority" and (ui.inspectedKey == "Textures" or ui.inspectedKey == "Frame Outline") then
+        HideCompanion(ui)
+        if ui.groupBox then M.EditorPreview.Detach(ui.groupBox) ui.groupBox:Hide() end
+        if ui.priorityTools then ui.priorityTools:Hide() end
+        M.EditorShell.PreviewHeight(ui, 0)
+        return M.GroupFrameAppearance.ShowSample(ui)
+    end
+    if ui.prioritySample then ui.prioritySample:Hide() end
+    if Sections.Titles[ui.scope] then return ShowCompanion(ui, ui.scope, Editor.CurrentScope()) end
+    HideCompanion(ui)
+    if ui.scope == "priority" then
+        if ui.groupBox then M.EditorPreview.Detach(ui.groupBox) ui.groupBox:Hide() end
+        if not ui.priorityTools then
+            ui.priorityTools, ui.priorityWidth, ui.priorityHeight = M.GroupPage.BuildEditorPriorityTools(ui.ctx, ui.groupHost)
+            ui.groupHost:HookScript("OnSizeChanged", function() FitPriority(ui) end)
+        end
+        ui.priorityTools:Show()
+        FitPriority(ui)
+        return
+    end
+    if ui.priorityTools then ui.priorityTools:Hide() M.EditorShell.PreviewHeight(ui, 0) end
+    if not ui.groupBox then
+        if not PreviewQueued(ui) then ui.previewTask = M.MenuTimer.After(0, function() BuildPreview(ui) end) end
+        return
+    end
+    M.EditorPreview.Attach(ui.groupBox, ui.scope, function(tab, part, handle, source)
+        if ui.scope ~= tab then return false end
+        if handle._statusSpec then part = handle._statusSpec.text
+        elseif handle._key == "external" then part = lanes.externals
+        else part = lanes[handle._key] or part end
+        return M.EditorPreview.InspectPart(ui, part, handle, source)
+    end)
+    ui.groupBox:Show()
+    FitGroupTools(ui.groupBox)
+    ui.groupBox:RequestRefresh("GROUP_EDITOR_SCOPE")
+end
+function adapter.OnShow(ui)
+    if not M.AuraLists.Select(ui, ui.partByKey[ui.inspectedKey]) then ShowPreview(ui) end
+end
+function adapter.OnScope(scope, ui)
+    if IsGroupOwner(scope) then lastOwner = scope end
+    if ui and ui.groupBox then ui.groupBox._msuf2SelectionBar.inspectedStatus = nil end
+    M.AuraLists.Hide(ui)
+    if ui.groupCopy then ui.groupCopy.Hide() end
+    if ui.groupHost and M.EditorPreview.Shown(ui.groupHost) then ShowPreview(ui) end
+end
+function adapter.OnHide(ui)
+    if ui.previewTask then ui.previewTask:Cancel() end
+    if ui.prioritySample then ui.prioritySample:Hide() end
+    HideCompanion(ui)
+    M.AuraLists.Hide(ui)
+    if ui.groupCopy then ui.groupCopy.Hide() end
+    if ui.groupBox then M.EditorPreview.Detach(ui.groupBox) ui.groupBox:Hide() end
+    if ui.priorityTools then ui.priorityTools:Hide() end
+end
+function adapter.PreviewField(ui, _, setting)
+    local box = ui.groupBox
+    if setting.previewSize and box and box:IsVisible() then
+        return box._handles["status_" .. (setting.status and setting.status.value or "showGroupNumber")]
+    end
+end
+function adapter.FocusSetting(ui, part, setting)
+    if PreviewQueued(ui) then BuildPreview(ui) end
+    local handle = adapter.PreviewField(ui, part, setting)
+    if handle then return M.PreviewSelectionBar.InspectStatus(ui.groupBox, handle, true) end
+end
+function adapter.Select(ui, part)
+    if ui.scope == "priority" then return ShowPreview(ui) end
+    if part.companion then return ShowCompanion(ui, part.companion, part.owner) end
+    if M.AuraLists.Select(ui, part) then return end
+    if PreviewQueued(ui) then BuildPreview(ui) end
+    local box = ui.groupBox
+    if not box then return end
+    -- What the pick replaces goes in combat as well (nothing follows then): the mark of the part before, the sample layer of the part
+    -- before, and the selection the list tool left held (SuspendSelection), unless it is that element's own part (Back from the tool).
+    M.EditorPreview.ClearMark(box)
+    M.EditorPreview.SyncSampleLayers(box, part.key)
+    local status = part.presence and part.presence.status
+    local key = status and "status_" .. status.value or part.key == "Group Number" and "status_showGroupNumber"
+        or part.lane == "externals" and "external" or part.lane
+    if box._msufGFSuspendedSelectionKey ~= key then box._msufGFSuspendedSelectionKey = nil end
+    if not M.EditorPreview.Shown(box) or M.IsConfigCombatLocked() then return end
+    box._msuf2SelectionBar.inspectedStatus = nil
+    local handle = key and box._handles[key]
+    if handle and handle._statusSpec and M.PreviewSelectionBar.InspectStatus(box, handle) then return end
+    if handle and handle:IsShown() and handle._msufPlaced ~= false then
+        M.PreviewSelectionBar.SelectHandle(box, handle)
+        -- Selected here: nothing is left held for a repaint to bring back after a deselect.
+        box._msufGFSuspendedSelectionKey = nil
+    elseif not M.EditorPreview.SelectPart(ui.scope, part.key, ui.inspectedSetting) and box._selectedHandle and box._selectedHandle._cfgTextKind then
+        M.PreviewSelectionBar.SelectHandle(box, nil)
+    end
+end
+
+M.EditorShell.Register("groupframes", { scopes = scopes, scopeLabels = byScope, global = "Whole group" }, adapter)
+local nextScope = "party"
+function Editor.CurrentScope()
+    local ui = M.cache[PAGE] and M.cache[PAGE].editorUI
+    local scope = ui and ui.scope or nextScope
+    if Sections.Titles[scope] then
+        local part = ui and ui.partByKey and ui.partByKey[ui.inspectedKey]
+        return part and part.companion == scope and part.owner or lastOwner
+    end
+    return scope ~= "priority" and scope or nil
+end
+local function Build(ctx)
+    if ctx.hiddenBuild then return end
+    if IsGroupOwner(nextScope) then lastOwner = nextScope end
+    local ui = M.EditorShell.Attach(ctx, { module = "groupframes", scope = nextScope, title = "Group Frames",
+        preview = function(editor, parent)
+            editor.groupHost = CreateFrame("Frame", nil, parent)
+            return { frame = editor.groupHost }
+        end })
+    ctx.entry.editorUI = ui
+    M.TrackRefresh(ctx, function()
+        if M.activeKey == PAGE and M.EditorPreview.Shown(ui.groupHost) then
+            if Sections.Titles[ui.scope] then ShowCompanion(ui, ui.scope, Editor.CurrentScope())
+            elseif ui.scope == "priority" then
+                if not ui.priorityTools or not ui.priorityTools:IsVisible() then adapter.OnShow(ui) end
+            elseif ui.groupBox and M.EditorPreview.Shown(ui.groupBox) then ui.groupBox:RequestRefresh("GROUP_EDITOR_SETTINGS")
+            else adapter.OnShow(ui) end
+        end
+    end)
+end
+M.RegisterPage(PAGE, { title = "Group Frames", build = Build, refreshInPlace = true })
+function Editor.ResolveCompanion(owner, page, exact)
+    return Sections.Resolve(owner, page, exact, Parts)
+end
+function Editor.Open(scope, part)
+    local companion = Sections.CompanionKeys[part]
+    if companion then
+        local owner = scope or Editor.CurrentScope() or lastOwner
+        if not byScope[companion] or not IsGroupOwner(owner) then return false end
+        scope, part = companion, owner
+    end
+    if M.BlockCombatAction() then return false end
+    local current = M.cache[PAGE] and M.cache[PAGE].editorUI
+    if not scope and current then scope = part and Editor.CurrentScope() or current.scope end
+    nextScope = byScope[scope] and scope or byScope[M.gfScope] and M.gfScope or "party"
+    if not M.SelectPage(PAGE) then return false end
+    local ui = M.cache[PAGE].editorUI
+    if ui.scope ~= nextScope then ui:SetScope(nextScope) end
+    if part then ui:SelectPart(part, true) end
+    return ui
+end

@@ -378,8 +378,9 @@ do
     end
     local TryDeserialize
     -- Legacy readers may reject bytes by returning nil. Native deflate and
-    -- CBOR can raise on malformed input; their Kernel boundaries return nil
-    -- so a rejected representation does not abort the import.
+    -- CBOR raise on malformed input, so the Kernel checks the bytes first and
+    -- returns nil for bytes native would refuse: a rejected representation
+    -- never reaches native and does not abort the import.
 
     local function TryBlizzardDecompress(E, compressed)
         if type(compressed) ~= "string" or #compressed > MSUF_PROFILE_IMPORT_LIMITS.compressedBytes then return nil end
@@ -460,8 +461,9 @@ do
             return nil
         end
         if type(E.DeserializeCBOR) ~= "function" then return nil end
-        --- Native CBOR rejects malformed bytes by raising (Forever reports
-        --- "unknown cbor value"); the Kernel boundary turns that into nil.
+        --- Native CBOR raises on malformed bytes (Forever reports "unknown
+        --- cbor value"), so the Kernel checks the payload first and returns
+        --- nil instead of passing such bytes on.
         return MSUF.TryDeserializeNativeCBOR(E, payload)
     end
 
@@ -570,6 +572,25 @@ do
             return TryDecodeExternalPrint(E, payload)
         end
      end
+    --- The shipped factory strings are compiled-in data, not a paste, so native reads them without the Kernel's Lua
+    --- byte checks (payload_check_fuzz_smoke proves both pass them). Without native inflate the import's LibDeflate
+    --- fallback stays; its last resort, the blob as raw CBOR, reads nothing from a compressed string.
+    local function DecodeShippedCompactString(str)
+        local E = GetEncodingUtil()
+        local body = E and str:match("^%s*MSUF[34]:(.+)$")
+        local b64 = body and CleanBase64(body)
+        local blob = b64 and E.DecodeBase64(b64)
+        if type(blob) ~= "string" then return nil end
+        local plain
+        if E.DecompressString then
+            plain = E.DecompressString(blob, Enum.CompressionMethod.Deflate)
+        else
+            plain = TryLibDeflateDecompress(blob)
+        end
+        local value = type(plain) == "string" and E.DeserializeCBOR(plain)
+        return type(value) == "table" and value or nil
+    end
+    MSUF.DecodeShippedCompactString = DecodeShippedCompactString
     ExportPublic("MSUF_EncodeCompactTable", EncodeCompactTable)
     ExportPublic("MSUF_EncodeCompactTableMSUF3", EncodeCompactTableMSUF3)
     ExportPublic("MSUF_TryDecodeCompactString", TryDecodeCompactString)

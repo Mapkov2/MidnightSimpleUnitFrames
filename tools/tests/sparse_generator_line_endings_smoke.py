@@ -13,8 +13,7 @@ data = "MidnightSimpleUnitFrames/State/Defaults/MSUF_Defaults_StorageData.lua"
 inputs = (data, "tools/fixtures/defaults/schema.lua", "tools/profile_corpus_golden.lua",
           "tools/tests/profile_state_harness.lua")
 original = {name: (root / name).read_bytes() for name in inputs}
-scratch = Path("C:/tmp/m7")
-with tempfile.TemporaryDirectory(prefix="sparse-eol-", dir=scratch if scratch.is_dir() else None) as directory:
+with tempfile.TemporaryDirectory(prefix="sparse-eol-") as directory:
     checkout = Path(directory)
     for newline in (b"\n", b"\r\n"):
         for name, raw in original.items():

@@ -19,11 +19,16 @@ local SetBossPage = Preview.SetBossPage
 local previewState = Preview.State
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
+-- The Boss and Arena page preview entry points: required here at load, resolved on first use.
+M.RequireGlobals(FILE, {
+    "MSUF_ApplyBossUnitframePreviewState",
+    "MSUF_ApplyArenaUnitframePreviewState",
+})
 local C_Timer = M.MenuTimer or C_Timer
 local Optional = MSUF.Optional
 local PublicGlobals = MSUF.PublicGlobals
 local MAX_ARENA_FRAMES = MSUF.Client.MaxArenaOpponents
-local function BossPagePreviewInCombat()
+local function PagePreviewInCombat()
     return (InCombatLockdown and InCombatLockdown())
         or (UnitAffectingCombat and UnitAffectingCombat("player"))
 end
@@ -31,38 +36,6 @@ end
 local function CallOptional(name, ...)
     local fn = Optional(name)
     if type(fn) == "function" then return fn(...) end
-end
--- Boss and Arena page previews drive the same core entry points under different names.
-local BOSS_FAMILY = {
-    setPage = SetBossPage,
-    reason = "MSUF2_BOSS_PAGE",
-    clear = "MSUF_ClearBossUnitframePreviewForCombat",
-    apply = "MSUF_ApplyBossUnitframePreviewState",
-    sync = "MSUF_SyncBossUnitframePreviewWithUnitEdit",
-}
-local ARENA_FAMILY = {
-    setPage = SetArenaPage,
-    reason = "MSUF2_ARENA_PAGE",
-    clear = "MSUF_ClearArenaUnitframePreviewForCombat",
-    apply = "MSUF_ApplyArenaUnitframePreviewState",
-    sync = "MSUF_SyncArenaUnitframePreviewWithUnitEdit",
-}
-local function ClearPagePreviewForCombat(family)
-    return CallOptional(family.clear) == true
-end
-local function ApplyPagePreviewFallback(family, active, reason)
-    if BossPagePreviewInCombat() then
-        ClearPagePreviewForCombat(family)
-        family.setPage(nil)
-        return
-    end
-    family.setPage(active and true or nil)
-    local apply = Optional(family.apply)
-    if type(apply) == "function" then
-        apply(active and true or false, reason or family.reason)
-        return
-    end
-    CallOptional(family.sync)
 end
 local CoreFrame = MSUF.UF.GetFrame
 local function PreviewFramesVisible(prefix, count)
@@ -80,32 +53,133 @@ end
 local function BossPreviewFramesVisible()
     return PreviewFramesVisible("boss", 5)
 end
+-- Boss and Arena page previews, one state table each, driving the same core entry points under different names. While the
+-- page is open the engine shows its preview frames (stateKey is the page flag in the preview state, unitKey the unit flag);
+-- combat clears them at once and remembers the out-of-combat rebuild. `events` and `pendingCleanup` are the family's own
+-- event frame and rebuild flag, `sync` its shared sync closure. `reasonCore` is a reason the core treats as light: it
+-- only repaints while its readiness test passes and runs the full apply otherwise.
+local BOSS_FAMILY = {
+    stateKey = "bossPage", unitKey = "boss", setPage = SetBossPage, framesVisible = BossPreviewFramesVisible,
+    clear = "MSUF_ClearBossUnitframePreviewForCombat", apply = "MSUF_ApplyBossUnitframePreviewState",
+    reasonOn = "MSUF2_BOSS_PAGE", reasonOff = "MSUF2_BOSS_PAGE_OFF", reasonCore = "MSUF2_BOSS_PAGE_CORE",
+}
+local ARENA_FAMILY = {
+    stateKey = "arenaPage", unitKey = "arena", setPage = SetArenaPage,
+    framesVisible = function() return PreviewFramesVisible("arena", MAX_ARENA_FRAMES) end,
+    clear = "MSUF_ClearArenaUnitframePreviewForCombat", apply = "MSUF_ApplyArenaUnitframePreviewState",
+    reasonOn = "MSUF2_ARENA_PAGE", reasonOff = "MSUF2_ARENA_PAGE_OFF", reasonCore = "MSUF2_ARENA_PAGE_CORE",
+}
+local function ClearPagePreviewForCombat(family)
+    return CallOptional(family.clear) == true
+end
+-- Returns the core's apply result, nil when combat cleared the preview instead.
+local function SyncPagePreview(family, reasonOn)
+    local active = (previewState[family.stateKey] == true)
+    if PagePreviewInCombat() then
+        local cleared = ClearPagePreviewForCombat(family)
+        family.setPage(nil)
+        if active or cleared then family.pendingCleanup = true end
+        return
+    end
+    -- Resolved on first use, so a hook installed on the entry point after load still applies.
+    local apply = family.applyFn or MSUF.Require(family.apply, FILE)
+    family.applyFn = apply
+    return apply(active, active and (reasonOn or family.reasonOn) or family.reasonOff)
+end
+for _, family in ipairs({ BOSS_FAMILY, ARENA_FAMILY }) do
+    -- The timer retries repeat an apply that already ran, so they pass the light reason.
+    family.sync = function() SyncPagePreview(family, family.reasonCore) end
+end
+local function EnsurePagePreviewEvents(family)
+    if family.events then return family.events end
+    local events = CreateFrame("Frame")
+    family.events = events
+    events:SetScript("OnEvent", function(self, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            -- Another Menu2 coordinator may already have cleared the global
+            -- flag. Always run the frame handoff and remember the OOC rebuild.
+            ClearPagePreviewForCombat(family)
+            family.setPage(nil)
+            family.pendingCleanup = true
+            return
+        end
+        if event == "PLAYER_REGEN_ENABLED" and family.pendingCleanup then
+            family.pendingCleanup = nil
+            SyncPagePreview(family)
+            if previewState[family.stateKey] ~= true then self:UnregisterAllEvents() end
+            return
+        end
+        if previewState[family.stateKey] == true then SyncPagePreview(family) end
+    end)
+    return events
+end
+-- Returns the core's apply result when this call applied the preview, nil when it returned before applying.
+local function SetPagePreviewActive(family, active)
+    active = active and true or false
+    if active and PagePreviewInCombat() then
+        ClearPagePreviewForCombat(family)
+        family.setPage(nil)
+        family.pendingCleanup = nil
+        if family.events then family.events:UnregisterAllEvents() end
+        return
+    end
+    local current = previewState[family.stateKey] == true
+    if current == active then
+        if active and not PagePreviewInCombat() and not family.framesVisible() then return SyncPagePreview(family) end
+        if not active and previewState[family.unitKey] == true and not PagePreviewInCombat() then return SyncPagePreview(family) end
+        return
+    end
+    family.setPage(active or nil)
+    local events = EnsurePagePreviewEvents(family)
+    if active then
+        family.pendingCleanup = nil
+        events:RegisterEvent("PLAYER_REGEN_DISABLED")
+        events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    elseif PagePreviewInCombat() then
+        family.pendingCleanup = true
+        events:UnregisterEvent("PLAYER_REGEN_DISABLED")
+        events:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    else
+        family.pendingCleanup = nil
+        events:UnregisterAllEvents()
+    end
+    local applied = SyncPagePreview(family)
+    if active then
+        C_Timer.After(0, family.sync)
+        C_Timer.After(0.12, family.sync)
+    end
+    return applied
+end
+local function SetBossPagePreviewActive(active) return SetPagePreviewActive(BOSS_FAMILY, active) end
+local function SetArenaPagePreviewActive(active) return SetPagePreviewActive(ARENA_FAMILY, active) end
 local lastBossPreviewActive
-local lastBossPreviewFn
 local lastCastbarPagePreviewUnit
 
--- Out-of-menu castbar preview target for the global castbar page: the page's
--- unit segment picks which castbar runs a fake cast on the real frames.
+-- Out-of-menu castbar preview target: while the editor shows an All frames castbar part, the preview's
+-- unit selector picks which castbar runs a fake cast on the real frames. partForScope is the part the
+-- scope shows even before a scope change has finished selecting it, so a stale selection never starts it.
 local function CastbarPagePreviewUnitForKey(key)
-    if key ~= "opt_castbar" then return nil end
+    if key ~= "uf_editor" or M.activeKey ~= key then return nil end
+    local entry = M.cache[key]
+    local ui = entry and entry.editorUI
+    if not (ui and ui.scope == "all frames" and M.GlobalPage.IsEditorCastbarPart(ui.partForScope[ui.scope])) then return nil end
     if not (M.frame and M.frame.IsShown and M.frame:IsShown()) then return nil end
     local unit = tostring(M._msuf2CastbarPreviewUnit or "player"):lower()
     if unit ~= "player" and unit ~= "target" and unit ~= "focus" and unit ~= "boss" and unit ~= "arena" then unit = "player" end
     return unit
 end
 
-local function SyncCastbarPagePreviewForKey(key, force)
+local function SyncCastbarPagePreviewForKey(unit, force)
     local apply = MSUF.Require("MSUF_ApplyCastbarPagePreviewState", FILE)
-    local unit = not BossPagePreviewInCombat() and CastbarPagePreviewUnitForKey(key) or nil
     if not force and lastCastbarPagePreviewUnit == unit then return end
     lastCastbarPagePreviewUnit = apply(unit) or nil
 end
 
 -- Boss and Arena aura lanes render on the out-of-menu preview frames only while
 -- their page owns the preview; Auras3 edit-mode reads these flags. The change
--- test reads the live namespace flag, never a copy.
+-- test reads the live namespace flag, never a copy. Callers pass a boolean and clear it themselves in combat.
 local function SyncPageAuraPreviewFlag(unit, auraActive)
-    auraActive = auraActive == true and not BossPagePreviewInCombat()
     if unit == "boss" then
         if (PublicGlobals.MSUF2_BossPageAuraPreviewActive == true) == auraActive then return end
         MSUF.ExportPublic("MSUF2_BossPageAuraPreviewActive", auraActive or nil)
@@ -120,74 +194,71 @@ end
 --- Arena page preview coordination: mirrors the boss lanes against the arena
 --- preview globals so the same Window call sites drive both stacks.
 local lastArenaPreviewActive
-local lastArenaPreviewFn
-local function SyncArenaPagePreviewForKey(key, force)
-    local frameShown = M.frame and M.frame.IsShown and M.frame:IsShown()
-    local active = (key == "uf_arena") and frameShown
-    if BossPagePreviewInCombat() then
+local function UnitFamilyPage(key)
+    if key == "uf_boss" then return "boss" end
+    if key == "uf_arena" then return "arena" end
+    if key == "uf_editor" and M.activeKey == key then
+        local entry = M.cache[key]
+        local scope = entry and entry.editorUI and entry.editorUI.scope
+        if scope == "boss" or scope == "arena" then return scope end
+    end
+end
+-- The boss sync resolves what both families share: the unit family a shown window page owns and the castbar preview target.
+local function SyncArenaPagePreview(force, inCombat, family, castbarUnit)
+    if inCombat then
         ClearPagePreviewForCombat(ARENA_FAMILY)
         SetArenaPage(nil)
         SyncPageAuraPreviewFlag("arena", false)
         lastArenaPreviewActive = nil
         return
     end
-    SyncPageAuraPreviewFlag("arena", active == true)
+    local active = family == "arena"
+    SyncPageAuraPreviewFlag("arena", active)
     -- The castbar page's arena segment borrows the Arena frame preview so its
     -- three castbar previews keep their live unit-frame-relative anchors.
-    local castbarUnit = CastbarPagePreviewUnitForKey(key)
-    local arenaActive = (active or castbarUnit == "arena") and true or false
-    local fn = M.UnitPage and M.UnitPage.SetArenaPagePreviewActive
+    local arenaActive = active or castbarUnit == "arena"
     local globalActive = (previewState.arenaPage == true)
-    local visible = (not arenaActive) or PreviewFramesVisible("arena", MAX_ARENA_FRAMES)
-    if not force and lastArenaPreviewActive == arenaActive and lastArenaPreviewFn == fn
+    local visible = (not arenaActive) or ARENA_FAMILY.framesVisible()
+    if not force and lastArenaPreviewActive == arenaActive
         and globalActive == arenaActive and visible
         and lastCastbarPagePreviewUnit == castbarUnit then
         return
     end
     lastArenaPreviewActive = arenaActive
-    lastArenaPreviewFn = fn
-    if type(fn) == "function" then
-        fn(arenaActive)
-        if arenaActive and not BossPagePreviewInCombat() then CallOptional(ARENA_FAMILY.apply, true, "MSUF2_ARENA_PAGE_CORE") end
-    else
-        ApplyPagePreviewFallback(ARENA_FAMILY, arenaActive, "MSUF2_ARENA_PAGE_FALLBACK")
-    end
+    -- The direct core call is skipped when the page apply just succeeded in this call.
+    local applied = SetArenaPagePreviewActive(arenaActive)
+    if applied ~= true and arenaActive and not PagePreviewInCombat() then CallOptional(ARENA_FAMILY.apply, true, ARENA_FAMILY.reasonCore) end
 end
 local function SyncBossPagePreviewForKey(key, force)
-    local frameShown = M.frame and M.frame.IsShown and M.frame:IsShown()
-    local active = (key == "uf_boss") and frameShown
+    local family = M.frame and M.frame.IsShown and M.frame:IsShown() and UnitFamilyPage(key)
+    local inCombat = PagePreviewInCombat()
+    local castbarUnit = not inCombat and CastbarPagePreviewUnitForKey(key) or nil
     -- Keep the arena preview in step for every Window-driven page change.
-    SyncArenaPagePreviewForKey(key, force)
-    if BossPagePreviewInCombat() then
+    SyncArenaPagePreview(force, inCombat, family, castbarUnit)
+    if inCombat then
         ClearPagePreviewForCombat(BOSS_FAMILY)
         SetBossPage(nil)
         SyncPageAuraPreviewFlag("boss", false)
         lastBossPreviewActive = nil
-        SyncCastbarPagePreviewForKey(key, false)
+        SyncCastbarPagePreviewForKey(nil, false)
         return
     end
-    SyncPageAuraPreviewFlag("boss", active == true)
+    local active = family == "boss"
+    SyncPageAuraPreviewFlag("boss", active)
     -- The castbar page's boss segment borrows the boss frame preview so its
     -- castbar previews anchor under visible boss frames, exactly like live.
-    local castbarUnit = CastbarPagePreviewUnitForKey(key)
-    local bossActive = (active or castbarUnit == "boss") and true or false
-    local fn = M.UnitPage and M.UnitPage.SetBossPagePreviewActive
+    local bossActive = active or castbarUnit == "boss"
     local globalActive = (previewState.bossPage == true)
     local visible = (not bossActive) or BossPreviewFramesVisible()
-    if not force and lastBossPreviewActive == bossActive and lastBossPreviewFn == fn
+    if not force and lastBossPreviewActive == bossActive
         and globalActive == bossActive and visible
         and lastCastbarPagePreviewUnit == castbarUnit then
         return
     end
     lastBossPreviewActive = bossActive
-    lastBossPreviewFn = fn
-    if type(fn) == "function" then
-        fn(bossActive)
-        if bossActive and not BossPagePreviewInCombat() then CallOptional(BOSS_FAMILY.apply, true, "MSUF2_BOSS_PAGE_CORE") end
-    else
-        ApplyPagePreviewFallback(BOSS_FAMILY, bossActive, "MSUF2_BOSS_PAGE_FALLBACK")
-    end
-    SyncCastbarPagePreviewForKey(key, force)
+    local applied = SetBossPagePreviewActive(bossActive)
+    if applied ~= true and bossActive and not PagePreviewInCombat() then CallOptional(BOSS_FAMILY.apply, true, BOSS_FAMILY.reasonCore) end
+    SyncCastbarPagePreviewForKey(castbarUnit, force)
 end
 -- A newer request (or a cache reset) bumps its serial, which retires a still queued sync.
 local requestSerial = { boss = 0, group = 0 }
@@ -206,16 +277,11 @@ local function RequestPagePreviewSync(which, delay, sync, key, force, immediate)
     end)
 end
 local function RequestBossPagePreviewForKey(key, force)
-    RequestPagePreviewSync("boss", 0.05, SyncBossPagePreviewForKey, key, force, key ~= "uf_boss" and key ~= "uf_arena")
-end
-local function RequestArenaPagePreviewForKey(key, force)
-    return RequestBossPagePreviewForKey(key, force)
+    RequestPagePreviewSync("boss", 0.05, SyncBossPagePreviewForKey, key, force, not UnitFamilyPage(key))
 end
 local function ResetBossPagePreviewCache()
     lastBossPreviewActive = nil
-    lastBossPreviewFn = nil
     lastArenaPreviewActive = nil
-    lastArenaPreviewFn = nil
     lastCastbarPagePreviewUnit = nil
     requestSerial.boss = requestSerial.boss + 1
 end
@@ -335,7 +401,7 @@ local function GFPreviewCount(kind)
     if kind == "raid" then return 30 end
     return 5
 end
-local BARS_MENU_PREVIEW_COUNT = 1
+local BARS_MENU_PREVIEW_OPTIONS = { singleSample = true }
 local function LiveRaidKind(gf)
     local kind = gf and type(gf.GetLiveRaidKind) == "function" and gf.GetLiveRaidKind() or nil
     if kind == "mythicraid" then return "mythicraid" end
@@ -375,9 +441,15 @@ local function RestoreGFHeaders(gf)
     if InCombatLockdown and InCombatLockdown() then return end
     if gf and type(gf.UpdateGroupVisibility) == "function" then gf.UpdateGroupVisibility() end
 end
-local function ShowGFPreviewWhenNoLiveFrames(gf, kind, count)
+local function ShowGFPreviewWhenNoLiveFrames(gf, kind, count, opts)
     if not (gf and type(gf.ShowPreview) == "function" and type(gf.HidePreview) == "function") then return false end
-    if LiveGroupFramesCoverKind(gf, kind) then
+    local useLive
+    if opts == BARS_MENU_PREVIEW_OPTIONS then
+        useLive = gf.WantsLiveGroupHeader(kind)
+    else
+        useLive = LiveGroupFramesCoverKind(gf, kind)
+    end
+    if useLive then
         ApplyGFScalingBreakpointTransform(gf, kind)
         gf.HidePreview(kind)
         -- The preview itself suppresses the matching secure header. Hand live
@@ -386,7 +458,7 @@ local function ShowGFPreviewWhenNoLiveFrames(gf, kind, count)
         RestoreGFHeaders(gf)
         return false
     end
-    local shown = gf.ShowPreview(kind, count or GFPreviewCount(kind)) == true
+    local shown = gf.ShowPreview(kind, count, opts) == true
     ApplyGFScalingBreakpointTransform(gf, kind)
     return shown
 end
@@ -396,9 +468,9 @@ end
 -- needlessly applies unit specs, auras, and spell indicators when the page opens.
 local function ShowGFBarMenuPreviews(gf)
     if not gf then return end
-    ShowGFPreviewWhenNoLiveFrames(gf, "party", BARS_MENU_PREVIEW_COUNT)
-    ShowGFPreviewWhenNoLiveFrames(gf, "raid", BARS_MENU_PREVIEW_COUNT)
     gf.HidePreview("mythicraid")
+    ShowGFPreviewWhenNoLiveFrames(gf, "party", nil, BARS_MENU_PREVIEW_OPTIONS)
+    ShowGFPreviewWhenNoLiveFrames(gf, "raid", nil, BARS_MENU_PREVIEW_OPTIONS)
 end
 local function SetGFPagePreviewFlag(active)
     MSUF.ExportPublic("MSUF2_GFPagePreviewActive", active and true or nil)
@@ -479,38 +551,11 @@ local function SyncGroupPagePreviewForKey(key, force)
     for i = 1, #GF_KINDS do
         if kind ~= GF_KINDS[i] then gf.HidePreview(GF_KINDS[i]) end
     end
-    ShowGFPreviewWhenNoLiveFrames(gf, kind)
+    ShowGFPreviewWhenNoLiveFrames(gf, kind, GFPreviewCount(kind))
 end
 local function RequestGroupPagePreviewForKey(key, force)
     RequestPagePreviewSync("group", 0.09, SyncGroupPagePreviewForKey, key, force,
         not (IsGroupPageKey(key) or IsGFDualMenuPreviewKey(key)))
-end
-function M.SetGFScalingBreakpointPreview(kind, count, scalePct)
-    if kind ~= "party" and kind ~= "raid" and kind ~= "mythicraid" then return false end
-    local previous = gfScalingBreakpointPreview[kind]
-    count, scalePct = tonumber(count), tonumber(scalePct)
-    if count and count > 0 and scalePct and scalePct > 0 then
-        gfScalingBreakpointPreview[kind] = {
-            count = math.floor(count + 0.5),
-            scalePct = scalePct,
-        }
-    else
-        gfScalingBreakpointPreview[kind] = nil
-    end
-    local gf = MSUF and MSUF.GF
-    local current = gfScalingBreakpointPreview[kind]
-    if previous and current and previous.count == current.count then
-        ApplyGFScalingBreakpointTransform(gf, kind)
-        return true
-    end
-    local editMode = M.IsMSUFEditModeActive and M.IsMSUFEditModeActive() and true or false
-    if editMode and gf and type(gf.ShowPreview) == "function" then
-        gf.ShowPreview(kind, GFPreviewCount(kind))
-        ApplyGFScalingBreakpointTransform(gf, kind)
-        return true
-    end
-    RequestGroupPagePreviewForKey(M.activeKey, true)
-    return true
 end
 local previousCollapsibleSectionStateChanged = M.OnCollapsibleSectionStateChanged
 function M.OnCollapsibleSectionStateChanged(pageKey, sectionId, open, entry)
@@ -521,11 +566,7 @@ function M.OnCollapsibleSectionStateChanged(pageKey, sectionId, open, entry)
 end
 M.SyncBossPagePreviewForKey = SyncBossPagePreviewForKey
 M.RequestBossPagePreviewForKey = RequestBossPagePreviewForKey
-M.SyncArenaPagePreviewForKey = SyncArenaPagePreviewForKey
-M.RequestArenaPagePreviewForKey = RequestArenaPagePreviewForKey
 M.ResetBossPagePreviewCache = ResetBossPagePreviewCache
 M.ResetStatusIndicatorTestModeOnMenuExit = ResetStatusIndicatorTestModeOnMenuExit
 M.SyncGFPagePreviewForKey = SyncGroupPagePreviewForKey
 M.RequestGFPagePreviewForKey = RequestGroupPagePreviewForKey
-
-M.BossPreviewFramesVisible = BossPreviewFramesVisible

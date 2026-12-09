@@ -1,4 +1,4 @@
--- Query, enable and disable faults must be isolated and retryable.
+-- Query, enable and disable faults stay in their module's turn, commit nothing and retry.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local errors, ns = {}, { PublicGlobals = {} }
 function ns.ExportPublic(name, value) ns.PublicGlobals[name] = value end
@@ -6,10 +6,14 @@ function ns.Require(name) return assert(ns[name] or ns.PublicGlobals[name], name
 local env = setmetatable({ _G = false }, { __index = _G })
 env._G = env
 env.geterrorhandler = function() return function(message) errors[#errors + 1] = message end end
-env.secureexecuterange = function(list, fn)
+-- The client's secureexecuterange runs each pair in its own turn and reports a raise. No test goes on after a raise
+-- without a catch, so this stand-in is structural: a pair whose module would raise now (Fault) is cut and its fault
+-- reported, and the walk goes on.
+local Fault
+env.secureexecuterange = function(list, fn, ...)
     for i = 1, #list do
-        local ok, err = pcall(fn, i, list[i])
-        if not ok then errors[#errors + 1] = err end
+        local fault = Fault(list[i])
+        if fault then errors[#errors + 1] = fault else fn(i, list[i], ...) end
     end
 end
 for _, name in ipairs({ "MSUF_Boundary.lua", "MSUF_Modules.lua" }) do
@@ -21,10 +25,20 @@ local queryCount, enableCount, following = 0, 0, 0
 local a = { order = 1, IsEnabled = function() queryCount = queryCount + 1 if badQuery then error("query-fault") end return true end,
     Enable = function() enableCount = enableCount + 1 if badEnable then error("enable-fault") end end,
     Disable = function() if badDisable then error("disable-fault") end end }
+local late = { IsEnabled = function() error("late-query-fault") end }
+-- The fault the module's turn would raise now; a cut transition counts as the attempt that raised.
+function Fault(m)
+    if m == late then return "late-query-fault" end
+    if m ~= a then return nil end
+    if badQuery then return "query-fault" end
+    local desired = a.IsEnabled()
+    if desired == (a.__msufEnabled == true) then return nil end
+    if desired and badEnable then enableCount = enableCount + 1 return "enable-fault" end
+    if not desired and badDisable then return "disable-fault" end
+end
 ns.MSUF_RegisterModule("a", a)
 ns.MSUF_RegisterModule("b", { order = 2, Enable = function() following = following + 1 end })
-local ok, err = pcall(ns.MSUF_ApplyModules)
-assert(ok, "IsEnabled escaped the module boundary: " .. tostring(err))
+ns.MSUF_ApplyModules()
 assert(following == 1 and not a.__msufEnabled and a.__msufSwitchTo == nil, "query failure blocked following module or latched")
 badQuery = false
 ns.MSUF_ApplyModules()
@@ -39,7 +53,7 @@ assert(a.__msufEnabled and a.__msufSwitchTo == nil, "disable failure committed s
 badDisable = false
 ns.MSUF_ApplyModules()
 assert(a.__msufEnabled == false and #errors == 3, "disable retry or error reporting failed")
-ns.MSUF_RegisterModule("late", { IsEnabled = function() error("late-query-fault") end })
+ns.MSUF_RegisterModule("late", late)
 assert(#errors == 4 and following == 1, "late registration escaped")
 print("modules_enabled_boundary: PASS")
 

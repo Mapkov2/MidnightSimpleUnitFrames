@@ -50,15 +50,15 @@ for _, unit in ipairs({ "player", "target" }) do
         return SetTexture(self, texture, ...)
     end
 end
-local dropdown
-local Dropdown = M.Widgets.Dropdown
-M.Widgets.Dropdown = function(parent, label, ...)
-    local control = Dropdown(parent, label, ...)
-    if label == "Bar textures (SharedMedia)" then dropdown = control end
-    return control
+local ui = assert(M.EditorPilot.Open("all frames", "Health"))
+ui.body:SetSize(1250, 540)
+ui:Layout()
+local row
+for _, setting in ipairs(ui.partByKey.Health.settings) do
+    if setting.savedKey == "general.barTexture" then row = setting end
 end
-mw:Select("opt_bars")
-M.Widgets.EnsureSectionContent(assert(M.cache.opt_bars.sections.bars_textures))
+assert(ui:Reveal("all frames", "Health", assert(row, "global texture row missing")))
+local dropdown = ui.unitEditorWidgets[row.key]
 Settle()
 Check(dropdown and dropdown._msuf2OnValueChanged, "global texture dropdown missing")
 local function Pick(key)

@@ -25,13 +25,10 @@ function GF.RefreshFrameOverlayScope(base)
   scope.revision = scope.revision + 1
 end
 
-local function OverlayScope(base)
-  local scope = scopes[base]
-  if not scope then
-    scope = { values = {}, revision = 0 }
-    scopes[base] = scope
-    GF.RefreshFrameOverlayScope(base)
-  end
+local function NewOverlayScope(base)
+  local scope = { values = {}, revision = 0 }
+  scopes[base] = scope
+  GF.RefreshFrameOverlayScope(base)
   return scope
 end
 
@@ -69,6 +66,46 @@ local function PatchNameBarHeight(base, spec, metrics, conf, powerHeight)
   spec.group, spec.health, spec.text = ownGroup, health, text
 end
 
+-- Each member inherits the active group spec. Priority owns only the art explicitly
+-- picked for its own frames; overlay tables never modify a sibling member's spec.
+local function ApplyPriorityAppearance(metrics, spec, cfg)
+  local base = metrics.base
+  local texture = MSUF.UF.Shared.ResolveStatusbarTextureKey
+  if cfg.barTexture ~= nil or cfg.barBackgroundTexture ~= nil then
+    local health = OverlayTable(metrics, "priorityHealth", spec.health)
+    spec.texture = cfg.barTexture and texture(cfg.barTexture, base.texture) or nil
+    spec.backgroundTexture = cfg.barBackgroundTexture and texture(cfg.barBackgroundTexture, spec.texture or base.texture) or nil
+    health.texture, health.backgroundTexture = spec.texture, spec.backgroundTexture
+    spec.health = health
+  end
+  if cfg.powerBarTexture ~= nil or cfg.powerBarBgTexture ~= nil then
+    local power = OverlayTable(metrics, "priorityPower", spec.power)
+    power.texture = cfg.powerBarTexture and texture(cfg.powerBarTexture, spec.texture or base.texture) or nil
+    power.backgroundTexture = cfg.powerBarBgTexture and texture(cfg.powerBarBgTexture, spec.backgroundTexture or base.backgroundTexture) or nil
+    spec.power = power
+  end
+  local border = metrics.priorityBorder or {}
+  metrics.priorityBorder = border
+  for k in pairs(border) do border[k] = nil end
+  for k, v in pairs(base.border) do border[k] = v end
+  if cfg.barOutlineThickness ~= nil then
+    border.thickness, border.enabled = cfg.barOutlineThickness, cfg.barOutlineThickness > 0
+  end
+  if cfg.barOutlineTexture ~= nil then
+    border.textureMode, border.textureKey, border.texture = MSUF.BorderStyles.ResolveFrame(cfg.barOutlineTexture)
+  end
+  if cfg.barOutlineLayer ~= nil then border.layer = cfg.barOutlineLayer end
+  if cfg.barOutlineStrata ~= nil then border.strata = cfg.barOutlineStrata end
+  if cfg.barOutlineClassColor ~= nil then border.classColor = cfg.barOutlineClassColor end
+  if cfg.barOutlineInside ~= nil then border.textureInside = cfg.barOutlineInside end
+  if border.textureMode ~= MSUF.BorderStyles.FRAME_BORDER then border.textureInside = false end
+  if type(cfg.barOutlineColor) == "table" then
+    border.r, border.g, border.b = unpack(cfg.barOutlineColor)
+  end
+  if cfg.barOutlineColorA ~= nil then border.a = cfg.barOutlineColorA end
+  spec.border = border
+end
+
 -- metrics is a persistent binding record: base/conf, optional width/height and
 -- reusable overlay tables. unitOrRole accepts a live token or a synthetic role.
 -- Only these tables receive per-frame writes; shared scope data stays untouched.
@@ -82,14 +119,20 @@ function GF.ComputeFrameOverlay(kind, unitOrRole, metrics)
   if conf.powerBarEnabled ~= false then
     powerHeight = GF.GetEffectivePowerHeight and GF.GetEffectivePowerHeight(kind, unit, role, conf) or Num(conf.powerHeight, 4)
   end
-  local scope = OverlayScope(base)
+  local scope = scopes[base] or NewOverlayScope(base)
   local spec = metrics.spec
   local width, height = metrics.width or base.width, metrics.height or base.height
+  local priority = metrics.priority
   if metrics.scope == scope and metrics.revision == scope.revision and spec.unit == unit
+    and metrics.appliedPriority == priority and (not priority or metrics.appearanceRevision == GF.priorityAppearanceRevision)
     and spec.width == width and spec.height == height
     and spec.status.roleValue == role and spec.power.height == powerHeight then return spec end
   spec = OverlayTable(metrics, "spec", scope.values)
   metrics.scope, metrics.revision = scope, scope.revision
+  if priority or metrics.appliedPriority then
+    metrics.appearanceRevision, metrics.appliedPriority = GF.priorityAppearanceRevision, priority
+    spec.texture, spec.backgroundTexture, spec.border = nil, nil, nil
+  end
   spec.width, spec.height = width, height
   spec.scope, spec._msufGFConf = base.scope, base._msufGFConf
   spec.unit, spec.key, spec.groupKind = unit, "gf_" .. kind, kind
@@ -106,5 +149,6 @@ function GF.ComputeFrameOverlay(kind, unitOrRole, metrics)
   end
   spec.status = status
   PatchNameBarHeight(base, spec, metrics, conf, powerHeight)
+  if priority and GF.HasPriorityAppearance(priority) then ApplyPriorityAppearance(metrics, spec, priority) end
   return spec
 end

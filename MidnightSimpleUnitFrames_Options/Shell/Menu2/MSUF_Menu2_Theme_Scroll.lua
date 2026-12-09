@@ -211,7 +211,10 @@ function Scroll.WheelStepper(scroll)
         if IsShiftKeyDown and IsShiftKeyDown() then step = 180 end
         if IsControlKeyDown and IsControlKeyDown() then step = math.max(step, (scroll.GetHeight and scroll:GetHeight()) or step) end
         local current = AccessibleNumber(scroll:GetVerticalScroll() or 0, 0)
-        Scroll.SmoothTo(scroll, (scroll._msuf2SmoothScrollTarget or current) - delta * step)
+        local target = (scroll._msuf2SmoothScrollTarget or current) - delta * step
+        -- A scroll frame whose rows have a fixed top (the editor inspector) lands a step on one.
+        local snap = scroll._msuf2SnapScroll
+        Scroll.SmoothTo(scroll, snap and snap(target, delta) or target)
     end
 end
 function Scroll.CursorY(bar)
@@ -334,6 +337,12 @@ function T.StyleScrollFrame(scroll, anchor)
     end
     Scroll.Refresh(scroll)
     return bar
+end
+
+-- Back to the top. A frame that is there already, with no smooth scroll under way, has nothing to move or repaint.
+function T.ScrollToTop(scroll)
+    if scroll._msuf2SmoothScrollTarget == nil and (scroll:GetVerticalScroll() or 0) == 0 then return end
+    scroll:SetVerticalScroll(0)
 end
 
 T.PixelBarTexture = PixelBarTexture

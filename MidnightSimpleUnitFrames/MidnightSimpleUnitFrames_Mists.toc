@@ -3,7 +3,7 @@
 ## Notes: Mists Classic client support.
 ## Author: Mapko
 ## Category: Combat
-## Version: 7.0.5-beta3
+## Version: 8.0.0-alpha
 ## SavedVariables: MSUF_DB, MSUF_GlobalDB
 ## IconTexture: Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga
 ## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, MapkoSkin
@@ -41,8 +41,6 @@ Kernel\MSUF_Scheduler.lua
 Kernel\MSUF_Lifecycle.lua
 Kernel\MSUF_SuiteLink.lua
 State\MSUF_FirstLoad.lua
-State\MSUF_UpgradeHighlights.lua
-State\MSUF_GuidedTour.lua
 Kernel\MSUF_Libs.lua
 Runtime\MSUF_Fonts.lua
 

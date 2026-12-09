@@ -9,7 +9,7 @@ MSUF = MSUF or {}
 local ExportPublic = MSUF.ExportPublic
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local MENU_STATE_VERSION = 6
+local MENU_STATE_VERSION = 7
 local MENU_STATE_TABLE_FIELDS = M.WordList [[
     accordionState navHeaderState unitTextTabSelection unitTextSlotSelection unitPortraitTabSelection
     unitStatusSelection unitStatusTabSelection gfTextTabSelection gfTextSlotSelection
@@ -32,7 +32,6 @@ local MENU_STATE_SCALAR_DEFAULTS = {
     auraBlacklistPreset = "RAID_BUFFS",
     gfStatusIconSelection = "roleIcon",
     gfCornerSlotSelection = "TL",
-    gfStatusPreviewMode = "all",
     colorsPowerToken = "MANA",
     colorsCPToken = "COMBO_POINTS",
     profileExportKind = "all",
@@ -44,6 +43,9 @@ local MENU_STATE_SCALAR_DEFAULTS = {
     fixedPreviewExpanded = "auto",
     lastPandemicMode = "PULSE",
 }
+-- The group preview shows every active status icon: the editor has no Show all / Preview current choice. It is not a saved state any
+-- more, so the "current" that 7.0 saved is neither read into the menu nor rewritten or deleted.
+M.gfStatusPreviewMode = "all"
 local MenuCharKey = MSUF.Require("MSUF_GetCharKey", "Shell/Menu2/MSUF_Menu2_State.lua")
 local function CopyMissingStateValues(dst, src)
     if type(dst) ~= "table" or type(src) ~= "table" then return end
@@ -69,6 +71,8 @@ local function MigrateMenuState(state, oldVersion)
         state.auraStylePreviewScope = nil
         state.auraStylePreviewMode = nil
     end
+    -- The editor's parts list keeps one open group per scope now (editorOpenGroup).
+    if oldVersion < 7 then state.editorClosedGroups = nil end
 end
 local function EnsurePersistentMenuState()
     local liveDB = MSUF_GlobalDB

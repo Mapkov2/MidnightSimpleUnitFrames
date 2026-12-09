@@ -67,7 +67,8 @@ core.PublicGlobals.MSUF_ExportSelectionToString = export
 
 local box = Control("import.export.buffer")
 local selectionHint = "Choose which frames to include when exporting Selected unitframes."
-assert(Find(chooser, selectionHint), "unit-frame selection is not presented as export-only")
+-- The closed section builds its switches on its first open.
+assert(M.Widgets.EnsureSectionContent(chooser) and Find(chooser, selectionHint), "unit-frame selection is not presented as export-only")
 assert(not Control("import.export.quick.mode"):GetChecked(), "quick mode replaced the default full editor")
 
 local raw = "MSUFS3:MSUF3:" .. string.rep("A", 100000) .. "\r\nMSUFM1:MSUF3:É雪\r\nMSKIN1:" .. string.rep("B", 6000)

@@ -79,6 +79,7 @@ if mode ~= "plain" then
         Load("MSUF_PlayerCastbarRuntime.lua")
         local target, player = bars.Frames.Get("target"), bars.Frames.Get("player")
         player:SetScript("OnEvent", bars.Player.PlayerCastbar_OnEvent)
+        world.env.MSUF_DB.general.castbarHideLongCasts = false
         world.env.MSUF_DB.player.showInterrupt, world.env.MSUF_DB.target.showInterrupt = true, true
         bars.Config.Invalidate()
         target = bars.Driver.CreateCastBar("MSUF_InterruptSweepTarget", "target")

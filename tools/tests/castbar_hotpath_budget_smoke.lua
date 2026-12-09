@@ -73,6 +73,7 @@ end
 -- nothing and the cast colour defaults answer, as in the world these budgets
 -- were frozen on (the palette lookup is a real-client cost on top).
 local world = World.New(root, "timer", { pools = true, setup = function()
+    _G.MSUF_DB.general.castbarHideLongCasts = false
     _G.MSUF_GetColorRGBFromKey = function() return nil end
     _G.MSUF_GetColorFromKey = function() return nil end
 end })

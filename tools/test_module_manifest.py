@@ -17,8 +17,7 @@ FLAGS = ["Mainline", "Forever", "Vanilla", "Mists", "TBC"]
 
 class ModuleManifestTest(unittest.TestCase):
     def setUp(self):
-        scratch = Path("C:/tmp/m7")
-        self.temp = tempfile.TemporaryDirectory(prefix="c9-static-", dir=scratch if scratch.is_dir() else None)
+        self.temp = tempfile.TemporaryDirectory(prefix="c9-static-")
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         matrix = "Suffix\tIsClassic\nMainline\tfalse\nVanilla\ttrue\nMists\ttrue\nTBC\ttrue\n"

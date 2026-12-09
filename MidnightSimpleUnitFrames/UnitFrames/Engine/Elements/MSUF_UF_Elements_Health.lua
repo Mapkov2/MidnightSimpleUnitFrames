@@ -1,5 +1,5 @@
 local _, MSUF = ...
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "MSUF_UF_Elements_Health.lua")
+local PreparePixelLayoutLeaf = MSUF.Util.PreparePixelLayoutLeaf
 
 local C = MSUF.UFBarTextCommon
 local UF = C.UF
@@ -13,7 +13,10 @@ local UnitHealthPercent = C.UnitHealthPercent or UnitHealthPercent
 local WHITE = C.WHITE or "Interface\\Buttons\\WHITE8X8"
 local SCALE_100 = C.SCALE_100
 local REVERSE_TO_100 = CurveConstants and CurveConstants.ReverseTo100
-local CreateLossTrail = C.CreateLossTrail
+local CreateLossTrailPool = C.CreateLossTrailPool
+-- Player health keeps one loss copy per hit in a burst; every other frame
+-- collects a burst into one copy (cheap on group frames).
+local PLAYER_HEALTH_TRAIL_COPIES = 4
 local SnapBarInterpolation = C.SnapBarInterpolation
 local SetBarSmoothing = C.SetBarSmoothing
 local ApplyHealthStatusColor = C.ApplyHealthStatusColor
@@ -186,7 +189,10 @@ local function SetHealthBackgroundValue(frame, unit, percent, percentSecret, ani
   if secret
     or backgroundBar._msufHealthMissingValue ~= missing
     or backgroundBar._msufHealthMissingUnit ~= unit then
-    local interp = animate == true and frame.hpBar and frame.hpBar._msufSmoothInterp or nil
+    local fill = frame.hpBar
+    local interp = animate == true and fill and fill._msufSmoothInterp or nil
+    -- The heal highlight alone only borrows the animate signal; follow the fill's real glide.
+    if interp and fill._msufLossFx and fill._msufChunkedLoss ~= true then interp = fill._msufLiveGlide end
     if interp then backgroundBar:SetValue(missing, interp) else backgroundBar:SetValue(missing) end
     if secret then
       backgroundBar._msufHealthMissingValue = nil
@@ -226,7 +232,7 @@ local function ApplyHealthBackgroundFillMode(frame, health)
   local missing = (health and health.backgroundFillMode) == "missing"
   frame._msufHealthBackgroundFillMissing = missing
   frame._msufHealthBackgroundNeedsValue = missing
-  LayoutBackgroundFill(backgroundBar, bar, frame, missing,
+  LayoutBackgroundFill(backgroundBar, bar, frame._msufBarLayoutAnchor or frame, missing,
     bar._msufOrientation or "HORIZONTAL", bar._msufReverseFill == true)
 
   if missing then
@@ -278,7 +284,8 @@ function Health.Layout(frame, spec, powerEnabled)
   local topInset = tonumber(spec and spec.health and spec.health.topInset) or 0
   if not IsFiniteNumber(topInset) or topInset < 0 then topInset = 0 end
   if spec and type(spec.height) == "number" then topInset = math.max(0, math.min(topInset, spec.height - powerInset - 1)) end
-  if bar._msufHealthPowerInset == powerInset and bar._msufHealthTopInset == topInset and bar._msufHealthLayoutFrame == frame then return end
+  local anchor = frame._msufBarLayoutAnchor or frame
+  if bar._msufHealthPowerInset == powerInset and bar._msufHealthTopInset == topInset and bar._msufHealthLayoutFrame == anchor then return end
   -- A secure click target can protect an otherwise ordinary status bar.
   -- Keep the last committed anchors while the current unit and its art bind.
   if InCombatLockdown and InCombatLockdown() and HealthAnchorsLocked(bar) then
@@ -291,16 +298,28 @@ function Health.Layout(frame, spec, powerEnabled)
     return
   end
   bar:ClearAllPoints()
-  bar:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -topInset)
-  bar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, powerInset)
+  bar:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, -topInset)
+  bar:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 0, powerInset)
   bar._msufHealthTopInset = topInset
   bar._msufHealthPowerInset = powerInset
-  bar._msufHealthLayoutFrame = frame
+  bar._msufHealthLayoutFrame = anchor
+end
+
+function Health.SetLayoutAnchor(frame, anchor)
+  if not frame.hpBar or frame._msufBarLayoutAnchor == anchor then return false end
+  frame._msufBarLayoutAnchor = anchor
+  Health.Layout(frame)
+  local background = frame.healthBackgroundBar
+  if background and not frame._msufHealthBackgroundFillMissing then
+    background:ClearAllPoints()
+    background:SetAllPoints(anchor or frame)
+  end
+  return true
 end
 
 function Health.Create(frame, spec)
   if frame.hpBar then return end
-  local backgroundBar = PixelLayoutRegion(CreateFrame("StatusBar", nil, frame._msufHealthVisualRoot or frame))
+  local backgroundBar = PreparePixelLayoutLeaf(CreateFrame("StatusBar", nil, frame._msufHealthVisualRoot or frame))
   backgroundBar:SetAllPoints(frame)
   backgroundBar:SetMinMaxValues(0, 100)
   backgroundBar:SetValue(100)
@@ -311,6 +330,7 @@ function Health.Create(frame, spec)
     backgroundBar:SetFrameLevel(frame:GetFrameLevel() or 0)
   end
   local bg = backgroundBar:GetStatusBarTexture()
+  bg._msufHealthBackground = true
   if bg.SetDrawLayer then bg:SetDrawLayer("BACKGROUND", -7) end
   bg:SetColorTexture(0.02, 0.02, 0.025, spec and spec.backgroundAlpha or 0.72)
   frame.healthBackgroundBar = backgroundBar
@@ -318,8 +338,12 @@ function Health.Create(frame, spec)
   frame.hpBarBG = bg
   frame.healthBg = bg
 
-  local trail = CreateLossTrail and CreateLossTrail(frame, (spec and spec.texture) or WHITE, 100) or nil
-  local bar = PixelLayoutRegion(CreateFrame("StatusBar", nil, frame._msufHealthVisualRoot or frame))
+  -- Only the Player unit frame: group cells and previews showing the player stay cheap.
+  local playerFrame = frame.MSUFUnitKey == "player" and frame._msufIsGroupFrame ~= true
+    and not (spec and spec.scope == "group")
+  local copies = playerFrame and PLAYER_HEALTH_TRAIL_COPIES or 1
+  local trail = CreateLossTrailPool and CreateLossTrailPool(frame, (spec and spec.texture) or WHITE, 100, copies) or nil
+  local bar = PreparePixelLayoutLeaf(CreateFrame("StatusBar", nil, frame._msufHealthVisualRoot or frame))
   bar:SetMinMaxValues(0, 100)
   bar:SetValue(100)
   bar:SetStatusBarTexture((spec and spec.texture) or WHITE)
@@ -327,15 +351,60 @@ function Health.Create(frame, spec)
   frame.Health = bar
   frame.health = bar
   if trail then
-    trail:SetAllPoints(bar)
-    trail:SetStatusBarColor(1, 0.55, 0.08, 1)
-    if trail.SetFrameLevel and bar.GetFrameLevel then
-      local level = bar:GetFrameLevel() or 1
-      trail:SetFrameLevel(math_max(0, level - 1))
+    local pool = trail._msufLossTrailPool
+    local level = math_max(0, (bar:GetFrameLevel() or 1) - 1)
+    for i = 1, pool and #pool or 1 do
+      local snapshot = pool and pool[i] or trail
+      snapshot:SetAllPoints(bar)
+      snapshot:SetStatusBarColor(1, 0.55, 0.08, 1)
+      snapshot:SetFrameLevel(level)
+      -- Pooled copies overlap from the live edge; blending keeps them as bright as one.
+      if pool then snapshot._msufLossBlendMode = "BLEND" end
     end
+    -- Style parts (MSUF_UF_Elements_LossFx.lua) are created by the first Apply that needs them.
     frame.healthLossTrail = trail
   end
   Health.Layout(frame, spec)
+end
+
+-- Every loss copy (the Player keeps a pool) follows the bar's texture, fill
+-- axis and direction and wears the loss color. Cold path, once per Apply.
+local function ApplyLossTrailVisuals(trail, bar, texture, h)
+  if not trail then return end
+  local pool = trail._msufLossTrailPool
+  local orientation = bar._msufOrientation or "HORIZONTAL"
+  local reverse = bar._msufReverseFill == true
+  local r, g, b = h and h.lossR or 1, h and h.lossG or 0.55, h and h.lossB or 0.08
+  for i = 1, pool and #pool or 1 do
+    local snapshot = pool and pool[i] or trail
+    SetTexture(snapshot, texture)
+    if snapshot._msufOrientation ~= orientation then
+      snapshot:SetOrientation(orientation)
+      snapshot._msufOrientation = orientation
+      snapshot._msufReverseFill = nil
+    end
+    if snapshot._msufReverseFill ~= reverse then
+      snapshot:SetReverseFill(reverse)
+      snapshot._msufReverseFill = reverse
+    end
+    snapshot:SetStatusBarColor(r, g, b, 1)
+  end
+end
+
+-- The frame's reusable health change style table for SetBarSmoothing.
+local function HealthLossFx(frame, h, texture)
+  local fx = frame._msufHealthLossFx
+  if not fx then
+    fx = { frame = frame }
+    frame._msufHealthLossFx = fx
+  end
+  fx.loss = h and h.lossStyle or "instant"
+  fx.gain = h and h.gainStyle or "none"
+  fx.edge = h and h.edgeStyle or "none"
+  fx.texture = texture
+  fx.lossR, fx.lossG, fx.lossB = h and h.lossR or 1, h and h.lossG or 0.55, h and h.lossB or 0.08
+  fx.colors = h and h.fxColors
+  return fx
 end
 
 function Health.Apply(frame, spec)
@@ -382,7 +451,6 @@ function Health.Apply(frame, spec)
   frame._msufHealthRuntimeColorUpdateEnabled = frame._msufHealthRuntimeColorEnabled or backgroundDynamic
   local texture = h and h.texture or spec and spec.texture or WHITE
   SetTexture(frame.hpBar, texture)
-  SetTexture(trail, texture)
   if frame.hpBar.SetOrientation then
     -- Native fill axis; set-once per Apply, no hot-path cost. VERTICAL combines
     -- with SetReverseFill below (reverse flips the direction within the axis).
@@ -393,11 +461,6 @@ function Health.Apply(frame, spec)
       -- Force the reverse-fill block below to re-apply after an axis flip.
       frame.hpBar._msufReverseFill = nil
     end
-    if trail and trail._msufOrientation ~= orientation then
-      trail:SetOrientation(orientation)
-      trail._msufOrientation = orientation
-      trail._msufReverseFill = nil
-    end
   end
   if frame.hpBar.SetReverseFill then
     local reverse = h and h.reverse == true
@@ -405,11 +468,8 @@ function Health.Apply(frame, spec)
       frame.hpBar:SetReverseFill(reverse)
       frame.hpBar._msufReverseFill = reverse
     end
-    if trail and trail._msufReverseFill ~= reverse then
-      trail:SetReverseFill(reverse)
-      trail._msufReverseFill = reverse
-    end
   end
+  ApplyLossTrailVisuals(trail, frame.hpBar, texture, h)
   ApplyHealthBackgroundFillMode(frame, h)
   local bar = frame.hpBar
   bar._msufMinMax = nil
@@ -420,15 +480,8 @@ function Health.Apply(frame, spec)
   bar._msufHealthMaxReady = nil
   bar._msufHealthPercentValue = nil
   bar._msufHealthPercentUnit = nil
-  if trail then
-    trail:SetStatusBarColor(
-      h and h.lossR or 1,
-      h and h.lossG or 0.55,
-      h and h.lossB or 0.08,
-      1)
-  end
   if SetBarSmoothing then
-    SetBarSmoothing(frame.hpBar, h and h.smooth == true, h and h.chunked == true, trail)
+    SetBarSmoothing(frame.hpBar, h and h.smooth == true, h and h.chunked == true, trail, HealthLossFx(frame, h, texture))
   end
   if ApplyBarGradient then ApplyBarGradient(frame, frame.hpBar, h and h.barGradient, "hpGradients") end
   local gloss = h and h.barGloss
@@ -459,7 +512,10 @@ function Health.GetUnitlessEvents(frame, spec)
   return nil
 end
 
-local function UpdateAbsoluteValues(frame, unit, hp, maxHP, refreshMax, animate)
+-- poll: a dependent-target poll tick. Secret values cannot be deduplicated, so
+-- such a tick only moves a styled bar (bar._msufQuietSetValue) and starts no
+-- health change parts; plain values reach the style only when they changed.
+local function UpdateAbsoluteValues(frame, unit, hp, maxHP, refreshMax, animate, poll)
   local hpSecret = issecretvalue(hp) == true
   local maxSecret = issecretvalue(maxHP) == true
   if not hpSecret then
@@ -506,7 +562,11 @@ local function UpdateAbsoluteValues(frame, unit, hp, maxHP, refreshMax, animate)
     or bar._msufHealthValue ~= hp
     or bar._msufHealthValueUnit ~= unit then
     local interp = animate == true and bar._msufSmoothInterp or nil
-    if interp then
+    local quiet = poll and hpSecret and bar._msufQuietSetValue
+    if quiet then
+      quiet(bar, hp)
+      bar._msufInterpolating = bar._msufLiveGlide and true or nil
+    elseif interp then
       bar:SetValue(hp, interp)
       bar._msufInterpolating = true
     else
@@ -541,9 +601,10 @@ local function UpdateAbsolute(frame, event, unit)
   else
     maxHP = bar._msufHealthMax
   end
-  local animate = event == "UNIT_HEALTH" or event == "MSUF_DEPENDENT_TARGET_POLL"
+  local poll = event == "MSUF_DEPENDENT_TARGET_POLL"
+  local animate = event == "UNIT_HEALTH" or poll
   local value, maximum, percentReady, hpSecret, maxSecret =
-    UpdateAbsoluteValues(frame, unit, hp, maxHP, refreshMax, animate)
+    UpdateAbsoluteValues(frame, unit, hp, maxHP, refreshMax, animate, poll)
   if frame._msufHealthBackgroundNeedsValue == true then
     if hpSecret or maxSecret then
       SetHealthBackgroundValue(frame, unit, nil, nil, animate)
@@ -644,7 +705,11 @@ if UnitHealthPercent and SCALE_100 then
     end
     if pctSecret or bar._msufHealthPercentValue ~= pct or bar._msufHealthPercentUnit ~= unit then
       local interp = animate and bar._msufSmoothInterp or nil
-      if interp then
+      local quiet = pctSecret and not healthTick and animate and bar._msufQuietSetValue
+      if quiet then
+        quiet(bar, pct)
+        bar._msufInterpolating = bar._msufLiveGlide and true or nil
+      elseif interp then
         bar:SetValue(pct, interp)
         bar._msufInterpolating = true
       else
@@ -729,13 +794,14 @@ end
 
 -- hot path: kept whole (perf rule)
 local function UpdateSingleAbsolute(frame, event, unit)
+  if not frame then return end
   unit = unit or frame.MSUFUnitKey
-  local rt = frame and frame._msufHealthSample
+  local rt = frame._msufHealthSample
   if rt and rt._dispatchHealthPercentReady == true then
     rt._dispatchHealthPercent = nil
     rt._dispatchHealthPercentReady = nil
   end
-  if not (frame and frame.hpBar and unit) then return end
+  if not (frame.hpBar and unit) then return end
 
   local hp, maxHP, percentReady, hpSecret = UpdateAbsolute(frame, event, unit)
   if frame._msufHealthRuntimeColorUpdateEnabled ~= false
@@ -758,8 +824,7 @@ local function UpdateSingleCurrent(frame, event, unit)
   unit = unit or frame.MSUFUnitKey
   local rt = frame and frame._msufHealthSample
   if rt and rt._dispatchHealthPercentReady == true then
-    rt._dispatchHealthPercent = nil
-    rt._dispatchHealthPercentReady = nil
+    rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = nil, nil
   end
   if not (frame and frame.hpBar and unit) then return end
 
@@ -781,7 +846,6 @@ local function UpdateSingleCurrent(frame, event, unit)
   end
   return hp, nil, false
 end
-
 local function UpdateGroup(frame, event, unit)
   -- Cold/explicit group updates share the generic immediate text handoff.
   -- UNIT_HEALTH selects one of the folded lanes below at route compilation.
@@ -1113,12 +1177,20 @@ function Health.PaintSample(frame, unit, hp, hpMax, animate)
   local bar = frame and frame.hpBar
   if not bar then return false end
   local animateValue = animate == true
-  -- A synthetic gain must not claim the loss snapshot before real damage.
+  -- A synthetic gain must not claim the loss copy before real damage. Sample
+  -- values are plain, so a heal style still plays its heal and edge parts.
+  local play = bar._msufTrailPlay
   if animateValue and bar._msufChunkedLoss == true then
     local previous = bar._msufHealthValue
-    animateValue = bar._msufHealthValueUnit == unit and previous ~= nil and hp < previous
+    local sameUnit = bar._msufHealthValueUnit == unit and previous ~= nil
+    if not sameUnit then
+      animateValue = false
+    elseif hp >= previous then
+      if bar._msufLossFx then bar._msufTrailPlay = nil else animateValue = false end
+    end
   end
   UpdateAbsoluteValues(frame, unit, hp, hpMax, true, animateValue)
+  bar._msufTrailPlay = play
   if animate ~= true and bar._msufChunkedLoss then bar:SetValue(hp) end
   Health.PaintSampleBackgroundValue(frame, hp / hpMax, animateValue)
   local health = frame.MSUFSpec and frame.MSUFSpec.health

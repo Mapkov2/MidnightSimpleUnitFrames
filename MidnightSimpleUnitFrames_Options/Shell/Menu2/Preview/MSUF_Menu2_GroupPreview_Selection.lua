@@ -25,7 +25,11 @@ local Round = Model.Round
 local StatusSpecs = Model.StatusSpecs
 
 local ExportPublic = MSUF.ExportPublic
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Menu2/GroupPreview_Selection")
 local HANDLE_FALLBACK_COLOR = { 0.70, 0.80, 1.00 }
+-- Handle box and select border draw only with the Guides layer on, so the paint that first shows one builds its
+-- backdrop. One shared table: SetBackdrop skips the table a frame already holds (HasBackdropInfo compares identity).
+local GUIDE_BACKDROP = { bgFile = WHITE8X8, edgeFile = WHITE8X8, edgeSize = 1 }
 local NudgeStep = PreviewHelpers.NudgeStep or Fallbacks.One
 local SECTION_PAGE, PAGE_FOCUS = Specs.SECTION_PAGE, Specs.PAGE_FOCUS
 local function PageForGFSection(sectionKey)
@@ -39,7 +43,9 @@ end
 -- The aura lane each aura section drives; the EM2 focus request names the same lane.
 local SECTION_AURA_LANE = { buffs = "buff", debuffs = "debuff", externals = "externals" }
 local SCOPE_PAGE_KEY = { raid = "gf_raid", mythicraid = "gf_mythicraid" }
-local function OpenGFSection(sectionKey)
+local function OpenGFSection(sectionKey, box, handle, editorOnly, source)
+    if M.EditorPreview and M.EditorPreview.Open(box, handle, source or "group-preview") then return true end
+    if editorOnly then return false end
     M.gfPreviewFocus = sectionKey
     local pageKey = PageForGFSection(sectionKey)
     if not (pageKey and M.SelectPage) then return false end
@@ -217,7 +223,8 @@ local function ResumeSelection(box)
     box._selectedHandle = handle
     return handle
 end
-local function RefreshHandleSelection(box)
+-- only: the handle a deselect left, the one handle whose look changes (the pass over every handle is about 49 handles of nothing).
+local function RefreshHandleSelection(box, only)
     if not box then return end
     local selected = box._selectedHandle
     local guidesOn = M.gfPreviewLayerVisible and M.gfPreviewLayerVisible.guides == true
@@ -231,8 +238,8 @@ local function RefreshHandleSelection(box)
         PreviewHelpers.RefreshSelectedLayerButtons(box, selected, "_layerButtons")
     end
     local handles = box._handleList or {}
-    for i = 1, #handles do
-        local handle = handles[i]
+    for i = 1, only and 1 or #handles do
+        local handle = only or handles[i]
         if handle then
             local color = handle._color or HANDLE_FALLBACK_COLOR
             local isSelected = handle == selected
@@ -250,20 +257,25 @@ local function RefreshHandleSelection(box)
                 handle._msufGFSelectionVisualG = g
                 handle._msufGFSelectionVisualB = b
                 if handle._selectFill then handle._selectFill:SetColorTexture(r, g, b, guidesOn and (isDrag and 0.18 or (isHover and 0.14 or 0)) or 0) end
-                if handle._selectBorder then
-                    handle._selectBorder:SetShown(guidesOn and (isSelected or isHover))
-                    handle._selectBorder:SetBackdropBorderColor(r, g, b, isSelected and 0.70 or 0.72)
+                local selectBorder = handle._selectBorder
+                if selectBorder then
+                    local borderShown = guidesOn and (isSelected or isHover)
+                    if borderShown then
+                        PixelLayoutRegion(selectBorder, "SetBackdrop", GUIDE_BACKDROP)
+                        selectBorder:SetBackdropColor(0, 0, 0, 0)
+                    end
+                    selectBorder:SetShown(borderShown)
+                    selectBorder:SetBackdropBorderColor(r, g, b, isSelected and 0.70 or 0.72)
                 end
-                if handle.SetBackdropBorderColor then
+                -- A text handle never shows its own box, only its select border.
+                if not handle._cfgText then
+                    if guidesOn then PixelLayoutRegion(handle, "SetBackdrop", GUIDE_BACKDROP) end
                     local borderAlpha = guidesOn and (isSelected and 0.70 or (isHover and 0.85 or (handle._locked and 0.55 or 0.95))) or 0
-                    if handle._cfgText then borderAlpha = 0 end
                     handle:SetBackdropBorderColor(r, g, b, borderAlpha)
+                    handle:SetBackdropColor(r * 0.12, g * 0.12, b * 0.12, guidesOn and 0.42 or 0)
                 end
-                if handle.SetBackdropColor and not handle._cfgText then
-                    local alpha = guidesOn and 0.42 or 0
-                    handle:SetBackdropColor(r * 0.12, g * 0.12, b * 0.12, alpha)
-                end
-                if handle._cfgText and handle.SetBackdropColor then handle:SetBackdropColor(0, 0, 0, 0) end
+                -- The gear's help tooltip comes with its record, which may still wait for a reader: register it first.
+                if guidesOn and isSelected then M.RuntimeControlCatalog.RunDeferredFor(handle) end
                 if handle._msuf2SettingsGear then handle._msuf2SettingsGear:SetShown(guidesOn and isSelected) end
             end
         end
@@ -349,10 +361,10 @@ end
 function GroupSelection.DefaultOffsets(_, handle)
     return DefaultHandleOffsets(handle)
 end
-function GroupSelection.OpenSettings(_, handle)
+function GroupSelection.OpenSettings(owner, handle)
     local open = M.GroupPreview and M.GroupPreview.OpenSection
     if not (handle._sectionKey and open) then return false end
-    open(handle._sectionKey)
+    open(handle._sectionKey, owner, handle)
     return true
 end
 -- Selection bar edit field, its axis, Search path, label, route note and setting key: the shared X/Y
@@ -413,22 +425,37 @@ local function WriteQuick(handles, handle, row, key, value)
     end)
 end
 
-function GroupSelection.Create(box, stage, handles)
+function GroupSelection.Create(box, stage, handles, pageKey)
     local selectionAPI = M.PreviewSelectionBar
     selectionAPI.Create(box, {
         Tr = Tr,
         Theme = GroupSelection.Theme,
         ApplyBackdrop = ApplyGroupPreviewFlatBackdrop,
         Round = Round,
+        OpenSettings = false,
         HandleList = GroupSelection.HandleList,
         HandleLabel = HandleText,
         IsPlaced = GroupSelection.IsPlaced,
+        ReadStatusSize = function(_, handle)
+            local spec = handle and handle._statusSpec
+            if spec and spec.size then
+                local scope, gp = CurrentScope(), M.GroupPage
+                return gp.Num(scope, spec.size, spec.defaultSize), 6, spec.previewOnly and 24 or 40,
+                    gp.Bool(scope, "enabled", false) and gp.Bool(scope, spec.enabled, false)
+            end
+        end,
+        WriteStatusSize = function(_, handle, value)
+            local spec = handle._statusSpec
+            local scope, label = CurrentScope(), Tr("Size")
+            M.CaptureHistory(label, "group:" .. scope .. ":gf_indicators:slider:" .. label, function()
+                M.GroupPage.Set(scope, spec.size, value, spec.previewOnly and "font" or "visual")
+            end, "gf_" .. scope .. "." .. spec.size)
+        end,
         ReadOffsets = GroupSelection.Read,
         WriteOffsets = GroupSelection.Write,
         ResetOffsets = GroupSelection.Reset,
         NudgeDelta = GroupSelection.NudgeDelta,
         DefaultOffsets = GroupSelection.DefaultOffsets,
-        OpenSettings = GroupSelection.OpenSettings,
         SelectHandle = function(_, handle) return handles.SelectHandle(handle) end,
         Snap = true,
         QuickIdentity = QuickIdentity,
@@ -436,30 +463,30 @@ function GroupSelection.Create(box, stage, handles)
         WriteQuick = function(_, handle, row, key, value) return WriteQuick(handles, handle, row, key, value) end,
         UpdateHint = UpdateHint,
     })
-    selectionAPI.CreatePicker(box, stage)
     local registerControl = box._msuf2RegisterGroupPreviewControl or RegisterGroupPreviewControl
-    registerControl(box._msuf2ElementPicker, "element_picker", "Group Preview Element Picker", "button", "ephemeral")
     local selectionBar = box._msuf2SelectionBar
     if not selectionBar then return end
-    -- Exact offset rows belong to the Group Frames pages; a preview inside
-    -- another page (each Colors category) keeps its fields ephemeral.
-    local offsetClass = tostring(M.activeKey or ""):match("^gf_") and "setting" or "ephemeral"
-    local rows = GroupSelection.OffsetRows
-    for i = 1, #rows do
-        local row = rows[i]
-        local edit = selectionBar[row[1]]
-        selectionAPI.BindExactOffsetSearchTarget(edit, box, "portrait")
-        registerControl(edit, row[3], row[4], "textinput", offsetClass, {
-            searchRouteDisposition = "dynamic",
-            searchRouteDispositionReason = row[5],
-            searchSettingKeys = { row[6] },
-            command = selectionAPI.BuildExactOffsetCommand(box, "portrait", row[2], {
-                previewSurface = "group", previewScope = "party",
-            }),
-        })
+    -- In the multi-scope editor X/Y follow the selected handle. Party portrait search keeps its native page IDs.
+    if pageKey ~= "gf_editor" then
+        -- Exact offset rows belong to the Group Frames pages; a preview inside
+        -- another page (each Colors category) keeps its fields ephemeral.
+        local offsetClass = tostring(pageKey or M.activeKey or ""):match("^gf_") and "setting" or "ephemeral"
+        local rows = GroupSelection.OffsetRows
+        for i = 1, #rows do
+            local row = rows[i]
+            local edit = selectionBar[row[1]]
+            selectionAPI.BindExactOffsetSearchTarget(edit, box, "portrait")
+            registerControl(edit, row[3], row[4], "textinput", offsetClass, {
+                searchRouteDisposition = "dynamic",
+                searchRouteDispositionReason = row[5],
+                searchSettingKeys = { row[6] },
+                command = selectionAPI.BuildExactOffsetCommand(box, "portrait", row[2], {
+                    previewSurface = "group", previewScope = "party",
+                }),
+            })
+        end
     end
     registerControl(selectionBar.resetButton, "selection.reset", "Reset selected preview element offset", "button", "ephemeral")
-    registerControl(selectionBar.openButton, "selection.open_settings", "Open selected preview element settings", "button", "ephemeral")
 end
 
 M.GroupPreviewSelection = {

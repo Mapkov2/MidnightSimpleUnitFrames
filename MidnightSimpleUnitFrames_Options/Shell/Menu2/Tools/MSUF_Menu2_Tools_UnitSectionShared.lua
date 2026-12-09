@@ -1,0 +1,565 @@
+-- Unit and group editor tools with UI: the section header status, the scope copy popup, the health change demo, the 3D
+-- portrait warning, the custom anchor editor and the drag-sort rows. Suite pages open the popup and the rows through
+-- M.UnitSectionsShared (MakeScopeCopyPopup, MakeDragSortRows), the table the model file
+-- (Model/MSUF_Menu2_Model_UnitSectionShared.lua) creates.
+local _, MSUF = ...
+local FILE = "Shell/Menu2/Tools/MSUF_Menu2_Tools_UnitSectionShared.lua"
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
+local M = MSUF.MSUF2
+-- Core functions these tools call by their global names: required here at
+-- load, called through _G so a hook installed on one later still applies.
+M.RequireGlobals(FILE, {
+    "MSUF_EnsureAnchorPicker",
+})
+local W = M.Widgets or {}
+local T = M.Theme or {}
+local Shared = M.UnitSectionsShared
+
+local Schema = M.ControlSchema
+local ROW_OPTIONS = Schema.UnitOptions()
+-- Chrome rows own no setting: one native widget per declaration, nothing to bind.
+local function Chrome(parent, kind, id, args)
+    return Schema.Build(nil, parent, { { kind, id, nil, args } })[id]
+end
+
+local CreateFrame = CreateFrame
+local tostring = tostring
+local type = type
+local PortableControlToken = M.PortableControlToken
+local function SharedControlMeta(opts, suffix, classification)
+    if type(opts) ~= "table" or not opts.controlDomain or not opts.controlPath then return nil end
+    local pageKey = PortableControlToken(opts.controlPageKey or M.activeKey, "unknown")
+    local domain = PortableControlToken(opts.controlDomain, "shared")
+    local path = PortableControlToken(opts.controlPath, "control")
+    local tail = PortableControlToken(suffix, "control")
+    local semantic = domain .. "." .. path .. "." .. tail
+    local resolvedClassification = opts.controlClassification or classification or "ephemeral"
+    local meta = {
+        controlId = "menu2." .. pageKey .. "." .. semantic,
+        pageKey = pageKey,
+        identityKey = semantic,
+        controlPath = semantic:gsub("%.", "/"),
+        classification = resolvedClassification,
+        settingKey = opts.settingKey,
+        setting = opts.setting,
+        actionKey = opts.actionKey,
+        actionFixedArgs = opts.actionFixedArgs,
+        actionInputArg = opts.actionInputArg,
+        searchSettingKeys = opts.searchSettingKeys,
+        searchSettingKeyPatterns = opts.searchSettingKeyPatterns,
+        command = opts.controlCommand,
+    }
+    if resolvedClassification == "action" and (suffix == "run" or tostring(suffix):match("^target%.")) then
+        meta.setting = opts.copySetting or Schema.Record({ "MSUF_DB" })
+    end
+    -- Shared section actions inherit the owning page's live scope; the
+    -- identity must not masquerade as a static Search Registry action.
+    return meta
+end
+local function RegisterSharedControl(widget, opts, suffix, label, kind, classification)
+    local meta = SharedControlMeta(opts, suffix, classification)
+    if not (widget and meta and type(M.RegisterSearchWidget) == "function") then return false end
+    meta.label, meta.kind = label, kind
+    M.RegisterSearchWidget(widget, meta)
+    return true
+end
+function Shared.SetSectionHeaderStatus(sec, opts)
+    local entry = sec and sec._msuf2CollapsibleEntry
+    if not entry then return end
+    T.ApplyCollapseVisual(entry.arrow, entry.hint, entry.open)
+    opts = opts or {}
+    if W.SetCollapsibleHeaderBaseTone then
+        local bg = opts.bg
+        W.SetCollapsibleHeaderBaseTone(entry, bg, bg and (bg[4] or 0.48) or nil)
+    end
+    if entry.label and entry.label.SetTextColor and T and T.colors and T.colors.text then
+        local c = entry._msuf2HeaderDisabled and T.colors.disabled
+            or (T.fontRoleColors and T.fontRoleColors.accordion or T.colors.text)
+        entry.label:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+    end
+    if opts.labelColor and entry.label and entry.label.SetTextColor then
+        local c = opts.labelColor
+        entry.label:SetTextColor(c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1)
+    end
+    if entry.hint and entry.hint.SetText then
+        if opts.hint ~= nil then
+            entry.hint:SetText(opts.hint)
+            if opts.hintColor and entry.hint.SetTextColor then
+                local c = opts.hintColor
+                entry.hint:SetTextColor(c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1)
+            end
+        else
+            T.ApplyCollapseVisual(entry.arrow, entry.hint, entry.open)
+        end
+    end
+    if entry._msuf2UXSummary and entry._msuf2RefreshLayout then entry._msuf2RefreshLayout() end
+end
+local COPY_POPUP_TARGET_STYLE = {
+    bg = T.colors and { T.colors.coreShadow[1], T.colors.coreShadow[2], T.colors.coreShadow[3], 0.96 } or { 0.006, 0.016, 0.032, 0.96 },
+    border = T.colors and { T.colors.borderSoft[1], T.colors.borderSoft[2], T.colors.borderSoft[3], 0.72 } or { 0.026, 0.070, 0.110, 0.72 },
+    textColor = { 0.76, 0.86, 0.98, 1 },
+    hoverBg = T.colors and { T.colors.coreSurface[1], T.colors.coreSurface[2], T.colors.coreSurface[3], 0.98 } or { 0.014, 0.038, 0.072, 0.98 },
+    hoverBorder = T.colors and { T.colors.coreBlue[1], T.colors.coreBlue[2], T.colors.coreBlue[3], 0.60 } or { 0.095, 0.360, 0.560, 0.60 },
+    activeBg = T.colors and { T.colors.coreSurface[1], T.colors.coreSurface[2], T.colors.coreSurface[3], 0.98 } or { 0.014, 0.038, 0.072, 0.98 },
+    activeBorder = T.colors and { T.colors.coreBlue[1], T.colors.coreBlue[2], T.colors.coreBlue[3], 0.60 } or { 0.095, 0.360, 0.560, 0.60 },
+    activeTextColor = { 0.88, 0.94, 1.00, 1 },
+    stripe = false,
+}
+local function CopyPopupButton(parent, text, width, role)
+    local btn
+    if role == "target" then
+        btn = Chrome(parent, "topButton", "copy.popup.target", { text, width, 24, COPY_POPUP_TARGET_STYLE, false })
+    else
+        btn = Chrome(parent, "roleButton", "copy.popup.button",
+            { text, role == "danger" and "danger" or (role == "action" and "primary" or "normal"), width, 24 })
+    end
+    btn:SetHeight(24)
+    -- Popup chrome and selectors only edit transient menu state. Let their
+    -- callbacks run in combat so the owning copy action can report its own
+    -- blocked result instead of being swallowed by T.Button's generic proxy.
+    -- The mutating callbacks still go through RunWithHistory/BlockCombatAction.
+    btn._msuf2AllowCombatClick = true
+    btn._msuf2SkipHistoryCheckpoint = true
+    return btn
+end
+-- Category switches flow top-to-bottom into a fixed number of columns. Pages keep
+-- adding categories, so the grid has to grow rows instead of wrapping back onto
+-- column 1 -- the old "column 1 once past rowsPerColumn" rule stacked entry 11 on
+-- top of entry 6 (the last category drawn over Castbar on the Unit page). Grow the
+-- panel with it so the last row still clears the All/None/run footer.
+local COPY_POPUP_CATEGORY_FOOTER = 66
+local function CopyPopupCategoryLayout(opts, count)
+    local columns = math.max(1, tonumber(opts.categoryColumns) or 2)
+    local rows = math.max(1, tonumber(opts.categoryRowsPerColumn) or 5)
+    if count > rows * columns then rows = math.ceil(count / columns) end
+    local topY = tonumber(opts.categoryY) or -110
+    local rowHeight = tonumber(opts.categoryRowHeight) or 28
+    local height = math.max(tonumber(opts.height) or 276, math.abs(topY) + (rows - 1) * rowHeight + COPY_POPUP_CATEGORY_FOOTER)
+    return rows, topY, rowHeight, height
+end
+-- Migrated popup callers declare actual owners after scripts and metadata exist.
+local function RegisterOwnedControl(widget, opts, suffix, label, kind, classification)
+    local registered = RegisterSharedControl(widget, opts, suffix, label, kind, classification)
+    if opts.declareControl then opts.declareControl(widget)
+    elseif registered and widget._msuf2RuntimeControlRecord then Schema.Owned(widget, opts.controlDomain, "shared") end
+end
+local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, TargetWidth, RefreshTargets, SetAll,
+    rowsPerColumn, categoryTopY, categoryRowHeight)
+    local title = Chrome(popup, "font", "copy.popup.title", { "GameFontNormal", "", T.colors.accent })
+    title:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, -12)
+    popup._title = title
+    local close = CopyPopupButton(popup, "x", 20, "danger")
+    close:SetSize(20, 20)
+    close:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -12, -8)
+    close:SetScript("OnClick", function() popup:Hide() end)
+    RegisterOwnedControl(close, opts, "close", "Close copy popup", "button", "ephemeral")
+    local destLabel = Chrome(popup, "font", "copy.popup.destination",
+        { "GameFontDisableSmall", opts.targetLabel or "Destination", T.colors.dim })
+    destLabel:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, opts.targetLabelY or -40)
+    popup._targetBtns = {}
+    for i = 1, #targets do
+        local item = targets[i]
+        local key = type(item) == "table" and (item.key or item.value) or item
+        local label = type(item) == "table" and (item.text or item.label) or nil
+        label = label or (opts.targetLabelText and opts.targetLabelText(key)) or tostring(key or "")
+        local btn = CopyPopupButton(popup, label, TargetWidth(key), "target")
+        btn._msuf2CopyTarget = key
+        btn:SetScript("OnClick", function()
+            if opts.onTargetClick then opts.onTargetClick(key, api, popup) end
+            RefreshTargets()
+        end)
+        RegisterOwnedControl(btn, opts, "target." .. tostring(key), M.Format("Copy target %s", M.Tr(label)),
+            "button", opts.runLabel and "ephemeral" or "action")
+        popup._targetBtns[key] = btn
+    end
+    local catLabel = Chrome(popup, "font", "copy.popup.categories",
+        { "GameFontDisableSmall", opts.categoryLabel or "Copy categories", T.colors.dim })
+    catLabel:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, opts.categoryLabelY or -90)
+    popup._checks = {}
+    for i = 1, #categories do
+        local cat = categories[i]
+        local col = math.floor((i - 1) / rowsPerColumn)
+        local row = (i - 1) % rowsPerColumn
+        local cb = Schema.Build(nil, popup, {
+            { "switch", cat.key, nil,
+                { cat.label, 16 + col * (opts.categoryColumnWidth or 198), categoryTopY - row * categoryRowHeight, opts.categoryWidth or 140 },
+                bind = function(widget)
+                    widget:SetChecked(scopes[cat.key] == true)
+                    widget:SetScript("OnClick", function(self)
+                        scopes[cat.key] = self:GetChecked() and true or false
+                    end)
+                    RegisterOwnedControl(widget, opts, "category." .. tostring(cat.key), cat.label, "toggle", "ephemeral")
+                end,
+                tip = cat.description and { cat.label, cat.description, { hook = true, titleAsLine = true } } or nil },
+        }, ROW_OPTIONS)[cat.key]
+        popup._checks[i] = cb
+    end
+    local allBtn = CopyPopupButton(popup, "All", 48, "normal")
+    allBtn:SetPoint("BOTTOMLEFT", popup, "BOTTOMLEFT", 16, 12)
+    allBtn:SetScript("OnClick", function()
+        SetAll(true, opts.allFeedback or "All copy categories selected")
+    end)
+    RegisterOwnedControl(allBtn, opts, "categories.all", "All copy categories", "button", "ephemeral")
+    local noneBtn = CopyPopupButton(popup, "None", 58, "normal")
+    noneBtn:SetPoint("LEFT", allBtn, "RIGHT", 8, 0)
+    noneBtn:SetScript("OnClick", function()
+        SetAll(false, opts.noneFeedback or "Copy categories cleared")
+    end)
+    RegisterOwnedControl(noneBtn, opts, "categories.none", "No copy categories", "button", "ephemeral")
+    if opts.runLabel then
+        local runBtn = CopyPopupButton(popup, opts.runLabel, opts.runWidth or 128, "action")
+        runBtn:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -16, 12)
+        runBtn:SetScript("OnClick", function()
+            if opts.onRun then opts.onRun(api, popup) end
+        end)
+        RegisterOwnedControl(runBtn, opts, "run", opts.runLabel, "button", "action")
+        popup._runBtn = runBtn
+    end
+    if type(opts.onPopupCreated) == "function" then opts.onPopupCreated(popup, api) end
+end
+function Shared.MakeScopeCopyPopup(anchorButton, opts)
+    -- Unit and group pages both expose a "copy this scope to another scope" popup.
+    -- Keep the chrome and checkbox bookkeeping here; callers keep the actual copy action
+    -- local so DB writes, history keys, and preview refreshes stay page-specific.
+    opts = opts or {}
+    local popup
+    local categories = opts.categories or {}
+    local scopes = opts.scopes or {}
+    local targets = opts.targets or {}
+    local targetWidths = opts.targetWidths or {}
+    local function SourceKey()
+        return opts.sourceKey and opts.sourceKey()
+    end
+    local function TargetWidth(key, button)
+        return targetWidths[key] or (button and button.GetWidth and button:GetWidth()) or opts.targetWidth or 48
+    end
+    local function SyncChecks()
+        if not (popup and popup._checks) then return end
+        for i = 1, #categories do
+            local cat = categories[i]
+            local widget, available = popup._checks[i], not opts.isCategoryAvailable or opts.isCategoryAvailable(cat.key)
+            if widget then
+                if opts.isCategoryAvailable then W.SetControlEnabled(widget, available) end
+                widget:SetChecked(available and scopes[cat.key] == true)
+            end
+        end
+    end
+    local function SetAll(selected, feedback)
+        for i = 1, #categories do
+            local cat = categories[i]
+            scopes[cat.key] = selected and true or false
+        end
+        SyncChecks()
+        if feedback and M.ShowStatusFeedback then M.ShowStatusFeedback(feedback, "info", 1.15) end
+    end
+    local function RefreshTargets()
+        if not popup then return end
+        SyncChecks()
+        local source = SourceKey()
+        local selected = opts.selectedTarget and opts.selectedTarget(source)
+        if popup._title then T.SetTranslatedText(popup._title, M.Format(opts.titleFormat or "Copy from %s", opts.sourceLabel and opts.sourceLabel(source)
+            or tostring(source or ""))) end
+        local x = opts.targetX or 16
+        for i = 1, #targets do
+            local item = targets[i]
+            local key = type(item) == "table" and (item.key or item.value) or item
+            local btn = popup._targetBtns and popup._targetBtns[key]
+            if btn then
+                local visible = not opts.isTargetVisible or opts.isTargetVisible(key, source) ~= false
+                btn:SetShown(visible)
+                if visible then
+                    btn:ClearAllPoints()
+                    btn:SetPoint("TOPLEFT", popup, "TOPLEFT", x, opts.targetY or -60)
+                    x = x + TargetWidth(key, btn) + (opts.targetGap or 6)
+                end
+                if btn.SetActive then
+                    btn:SetActive(type(selected) == "table" and selected[key] == true or selected == key)
+                end
+            end
+        end
+    end
+    local api = {}
+    function api.GetPopup() return popup end
+    function api.Refresh()
+        RefreshTargets()
+    end
+    function api.Hide()
+        if popup then popup:Hide() end
+    end
+    function api.Show(anchor)
+        if popup and popup:IsShown() then
+            popup:Hide()
+            return
+        end
+        if not popup then
+            local rowsPerColumn, categoryTopY, categoryRowHeight, popupHeight = CopyPopupCategoryLayout(opts, #categories)
+            popup = M.CreateMenuPopupPanel(UIParent)
+            popup:SetSize(opts.width or 420, popupHeight)
+            PopulateCopyPopup(popup, opts, api, scopes, categories, targets, TargetWidth, RefreshTargets, SetAll,
+                rowsPerColumn, categoryTopY, categoryRowHeight)
+        end
+        api.Refresh()
+        M.ApplyPopupFramePriority(popup)
+        popup:ClearAllPoints()
+        popup:SetPoint("TOPRIGHT", anchor or anchorButton, "BOTTOMRIGHT", 0, -8)
+        popup:Show()
+    end
+    return api
+end
+-- After a pick the page preview plays one hit and one heal with the new style,
+-- then repaints its sample. Menu only, skipped while Animate combat runs; the
+-- first step waits for the preview apply the pick queued.
+local HEALTH_DEMO_STEPS = { { .2, .45 }, { 1.3, .85 }, { 2.5, false } }
+local healthDemoToken = 0
+local healthDemoFrame
+local function StopHiddenHealthDemo(frame)
+    if healthDemoFrame == frame then healthDemoFrame = nil end
+end
+function Shared.PlayHealthChangeDemo()
+    local preview = MSUF.UFPreview
+    local box = preview and preview.active
+    local scene = box and box._unitScene
+    if not (scene and scene.StepHealth) or (scene.root and scene.root.animating) then return end
+    local frame = scene:Frame()
+    if not frame or not frame:IsVisible() then return end
+    if not frame._msuf2HealthDemoHooked then
+        frame:HookScript("OnHide", StopHiddenHealthDemo)
+        frame._msuf2HealthDemoHooked = true
+    end
+    healthDemoFrame = frame
+    healthDemoToken = healthDemoToken + 1
+    local token = healthDemoToken
+    -- Menu timers: the window hide cancels the steps that have not run yet.
+    for _, step in ipairs(HEALTH_DEMO_STEPS) do
+        M.MenuTimer.After(step[1], function()
+            if token ~= healthDemoToken or healthDemoFrame ~= frame or preview.active ~= box
+                or box._unitScene ~= scene or (scene.root and scene.root.animating) then return end
+            if step[2] then
+                scene:StepHealth(step[2])
+            else
+                healthDemoFrame = nil
+                scene:RefreshData(false)
+            end
+        end)
+    end
+end
+function Shared.Show3DPortraitWarning(fallsBackInInstanceCombat)
+    local text = M.Tr("3D portraits can severely reduce performance.")
+    if MSUF.Client.IsRetail and fallsBackInInstanceCombat then
+        text = text .. "\n\n" .. M.Tr("During instanced combat, 3D portraits can render unreliably. MSUF automatically uses 2D portraits there.")
+    end
+    M.ShowPrompt("MSUF2_PORTRAIT_3D_WARNING", {
+        text = text, accept = M.Tr("Okay"), single = true, showAlert = true,
+    })
+end
+function Shared.CustomAnchorEditor(ctx, parent, opts)
+    opts = opts or {}
+    local x, y, width = opts.x or 14, opts.y or -104, opts.width or 200
+    local label = Chrome(parent, "font", "anchor.label",
+        { "GameFontHighlightSmall", opts.label or "Custom Anchor Frame", opts.labelColor or { 0.62, 0.74, 0.96, 1 } })
+    label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    label:SetJustifyH("LEFT")
+    local box = PixelLayoutRegion(CreateFrame("EditBox", nil, parent, "InputBoxTemplate"))
+    box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y - 24)
+    box:SetSize(width, 24)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(opts.maxLetters or 100)
+    box:SetJustifyH("LEFT")
+    box._msuf2Title, box._msuf2ControlKind = label, "textinput"
+    T.SkinEditBox(box)
+    local function Attach(widget) if opts.attachFocus then opts.attachFocus(widget) end end
+    Attach(box)
+    local function Refresh()
+        if box and not box:HasFocus() then box:SetText((opts.getValue and opts.getValue()) or "") end
+    end
+    local function WithHistory(title, key, fn)
+        M.RunWithHistory(type(title) == "function" and title() or title, type(key) == "function" and key() or key, fn)
+    end
+    box:SetScript("OnEnterPressed", function(self)
+        if opts.canWrite and not opts.canWrite() then return end
+        local value = self:GetText() or ""
+        WithHistory(opts.commitTitle or "Set Anchor", opts.commitKey, function() if opts.setValue then opts.setValue(value, "commit") end end)
+        self:ClearFocus()
+    end)
+    box:SetScript("OnEscapePressed", function(self)
+        Refresh()
+        self:ClearFocus()
+    end)
+    box:SetScript("OnEditFocusLost", Refresh)
+    -- Only the value box edits a setting; the Pick and Clear buttons never carry its key.
+    local valueOpts = setmetatable({ settingKey = opts.valueSettingKey }, { __index = opts })
+    RegisterSharedControl(box, valueOpts, "value", opts.label or "Custom Anchor Frame", "textinput", "setting")
+    local function SmallButton(after, labelText, widthText, gap, danger)
+        local btn = Schema.Build(ctx, parent, { { "button", "button", nil, { labelText, widthText, 24 } } }).button
+        if danger and T.SkinDangerButton then
+            btn = T.SkinDangerButton(btn)
+        end
+        btn:SetPoint("LEFT", after, "RIGHT", gap, 0)
+        if T.CenterButtonLabel then
+            T.CenterButtonLabel(btn)
+        end
+        Attach(btn)
+        return btn
+    end
+    local pick = SmallButton(box, opts.pickLabel or "Pick", opts.pickWidth or 50, 6)
+    pick:SetScript("OnClick", function()
+        if opts.canWrite and not opts.canWrite() then return end
+        local overlay = MSUF.Require("MSUF_EnsureAnchorPicker", FILE)()
+        if not overlay then return end
+        overlay._isCandidateAllowed = opts.isCandidateAllowed
+        overlay._onPick = function(frameName)
+            if opts.canWrite and not opts.canWrite() then return end
+            WithHistory(opts.pickTitle or opts.commitTitle or "Pick Anchor", opts.pickKey or opts.commitKey,
+                function()
+                    if opts.setValue then opts.setValue(frameName or "", "pick") end
+                    box:SetText(frameName or "")
+                end)
+        end
+        overlay:Show()
+    end)
+    RegisterOwnedControl(pick, opts, "pick", opts.pickLabel or "Pick", "button", "action")
+    if pick._msuf2ControlSchema then Schema.SetSetting(pick, opts.valueSetting or opts.valueSettingKey) end
+    local clear = SmallButton(pick, opts.clearLabel or "Clear", opts.clearWidth or 50, 4, true)
+    clear:SetScript("OnClick", function()
+        if opts.canWrite and not opts.canWrite() then return end
+        if opts.clearValue then opts.clearValue() elseif opts.setValue then opts.setValue("", "clear") end
+        box:SetText("")
+    end)
+    RegisterOwnedControl(clear, opts, "clear", opts.clearLabel or "Clear", "button", "action")
+    if clear._msuf2ControlSchema then Schema.SetSetting(clear, opts.valueSetting or opts.valueSettingKey) end
+    M.TrackRefresh(ctx, Refresh)
+    Schema.Custom(box, { id = (box._msuf2RuntimeControlRecord or {}).controlId or "shared.customAnchor",
+        kind = "textinput", setting = opts.valueSetting or opts.valueSettingKey,
+        labelKey = opts.label or "Custom Anchor Frame", scope = opts.controlDomain or "shared",
+        applyDomain = "anchoring", owner = box, get = opts.getValue })
+    return { label = label, box = box, pick = pick, clear = clear, Refresh = Refresh }
+end
+function Shared.MakeDragSortRows(parent, defs, opts)
+    opts = opts or {}
+    defs = defs or {}
+    local rowW, rowH, rowGap = opts.width or 220, opts.rowHeight or 22, opts.gap or 4
+    local rowCount = opts.maxRows or #defs
+    local holder = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
+    holder:SetPoint("TOPLEFT", parent, "TOPLEFT", opts.x or 0, opts.y or 0)
+    holder:SetSize(rowW, rowCount * (rowH + rowGap))
+    holder.rows, holder._enabled, holder._activeCount = {}, true, rowCount
+    local function SlotY(slot) return -((slot - 1) * (rowH + rowGap)) end
+    function holder:SnapRows()
+        local active = self._activeCount or rowCount
+        for i = 1, #self.rows do
+            local row = self.rows[i]
+            row.frame:ClearAllPoints()
+            row.frame:SetPoint("TOPLEFT", self, "TOPLEFT", 0, SlotY(row.slotIndex))
+            if row.frame._numText then row.frame._numText:SetText(tostring(row.slotIndex)) end
+            if i <= active then row.frame:Show() else row.frame:Hide() end
+        end
+        self:SetHeight(active * (rowH + rowGap))
+    end
+    function holder:SetActiveCount(count)
+        self._activeCount = math.max(0, math.min(rowCount, tonumber(count) or rowCount))
+        self:SnapRows()
+    end
+    function holder:SetRowsEnabled(enabled)
+        self._enabled = enabled and true or false
+        for i = 1, #self.rows do
+            local row = self.rows[i]
+            local frame = row.frame
+            frame:SetAlpha(self._enabled and (opts.enabledAlpha or 1) or (opts.disabledAlpha or 0.42))
+            frame:EnableMouse(self._enabled)
+            if frame._label and frame._label.SetTextColor then
+                local c = self._enabled and (opts.enabledLabelColor or T.colors.text) or (opts.disabledLabelColor or T.colors.dim)
+                frame._label:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+            end
+        end
+    end
+    local function DragAllowed(row) return holder._enabled and (not opts.dragAllowed or opts.dragAllowed(row, holder) ~= false) end
+    local function OnEnter(self)
+        local row = self._msuf2DragRow
+        if not DragAllowed(row) then return end
+        if self.SetBackdropBorderColor then
+            local c = opts.hoverBorder or (T.colors and T.colors.coreBlue) or { 0.095, 0.360, 0.560, 0.95 }
+            self:SetBackdropBorderColor(c[1], c[2], c[3], c[4] or 1)
+        end
+        if opts.tooltip and GameTooltip then opts.tooltip(self, row, GameTooltip) end
+    end
+    local function OnLeave(self)
+        if GameTooltip then GameTooltip:Hide() end
+        if self.SetBackdropBorderColor then
+            local c = opts.border or { 0.210, 0.230, 0.300, 0.78 }
+            self:SetBackdropBorderColor(c[1], c[2], c[3], c[4] or 1)
+        end
+    end
+    local function OnDragStart(self)
+        local row = self._msuf2DragRow
+        if not DragAllowed(row) then return end
+        if GameTooltip then GameTooltip:Hide() end
+        self._msuf2OldStrata = self.GetFrameStrata and self:GetFrameStrata() or nil
+        if self.SetFrameStrata then self:SetFrameStrata("TOOLTIP") end
+        self:StartMoving()
+    end
+    local function OnDragStop(self)
+        local row = self._msuf2DragRow
+        if not row then return end
+        if self.StopMovingOrSizing then self:StopMovingOrSizing() end
+        if self.SetFrameStrata and self._msuf2OldStrata then self:SetFrameStrata(self._msuf2OldStrata) end
+        local _, centerY = self:GetCenter()
+        local top = holder:GetTop()
+        local active, bestSlot, bestDist = holder._activeCount or rowCount, 1, math.huge
+        if centerY and top then
+            for slot = 1, active do
+                local dist = math.abs(centerY - (top + SlotY(slot) - (rowH * 0.5)))
+                if dist < bestDist then bestDist, bestSlot = dist, slot end
+            end
+        end
+        local changed = row.slotIndex ~= bestSlot
+        if changed then
+            for i = 1, #holder.rows do
+                if holder.rows[i] ~= row and holder.rows[i].slotIndex == bestSlot then
+                    holder.rows[i].slotIndex = row.slotIndex
+                    break
+                end
+            end
+            row.slotIndex = bestSlot
+        end
+        holder:SnapRows()
+        if (changed or opts.saveAlways) and opts.onReorder then opts.onReorder(holder.rows, holder) end
+    end
+    for i = 1, rowCount do
+        local def = defs[i] or {}
+        local frame = PixelLayoutRegion(CreateFrame("Frame", nil, holder, T.Template and T.Template() or nil))
+        frame:SetSize(rowW, rowH)
+        frame:SetMovable(true)
+        frame:EnableMouse(true)
+        frame:RegisterForDrag("LeftButton")
+        if frame.SetBackdrop then
+            local bg, border = opts.bg or { 0.055, 0.060, 0.075, 0.88 }, opts.border or { 0.210, 0.230, 0.300, 0.78 }
+            PixelLayoutRegion(frame, "SetBackdrop", { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+            frame:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 1)
+            frame:SetBackdropBorderColor(border[1], border[2], border[3], border[4] or 1)
+        end
+        local stripe = PixelLayoutRegion(frame:CreateTexture(nil, "ARTWORK"))
+        stripe:SetPoint("LEFT", frame, "LEFT", 2, 0)
+        stripe:SetSize(4, rowH - 2)
+        stripe:SetColorTexture(def.r or 0.30, def.g or 0.55, def.b or 0.85, 1)
+        frame._stripe = stripe
+        local label = Chrome(frame, "font", "dragrow.label", { "GameFontHighlightSmall", def.label or "", T.colors.text })
+        label:SetPoint("LEFT", stripe, "RIGHT", opts.labelOffsetX or 8, 0)
+        label:SetJustifyH("LEFT")
+        frame._label = label
+        local number = Chrome(frame, "font", "dragrow.number", { "GameFontNormalSmall", tostring(i), T.colors.dim })
+        number:SetPoint("RIGHT", frame, "RIGHT", -8, 0)
+        number:SetJustifyH("RIGHT")
+        frame._numText = number
+        frame:SetScript("OnEnter", OnEnter)
+        frame:SetScript("OnLeave", OnLeave)
+        frame:SetScript("OnDragStart", OnDragStart)
+        frame:SetScript("OnDragStop", OnDragStop)
+        RegisterOwnedControl(frame, opts, "row." .. tostring(def.key or i), def.label or tostring(def.key or i), "dragrow", "action")
+        local row = { frame = frame, key = def.key or "", slotIndex = i, def = def }
+        frame._msuf2DragRow, holder.rows[i] = row, row
+    end
+    holder:SnapRows()
+    Schema.Custom(holder, { id = (opts.controlPath or "shared") .. ".dragRows", kind = "dragRows",
+        labelKey = "Sorting", scope = opts.controlDomain or "shared", applyDomain = "sorting", owner = holder })
+    return holder
+end

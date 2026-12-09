@@ -7,33 +7,60 @@ local function Read(path)
     file:close()
     return source
 end
-local partial = { MSUF2 = {}, Require = function() return function() end end }
-assert(loadfile(base .. "Pages/MSUF_Menu2_Auras.lua"))("Options", partial)
+local partial = { MSUF2 = {}, Require = function() return function() end end, UFPreview = { RequestRefresh = function() end } }
+assert(loadfile(base .. "Model/MSUF_Menu2_Model_Auras.lua"))("Options", partial)
 assert(partial.MSUF2.AurasParts == nil, "unavailable aura providers published a partial dependency handoff")
 local groups = {
-    { "Pages/MSUF_Menu2_AdvancedClassPower", "Layout" },
-    { "Pages/MSUF_Menu2_Group", "Portrait", "Order" },
-    { "Pages/MSUF_Menu2_Auras_CustomWorkspace", "Lists", "Style", "Setup" },
-    { "Pages/MSUF_Menu2_Auras", "Style", "Layout", "Blacklist", "Workspace" },
-    { "Pages/MSUF_Menu2_GlobalBars", "Textures", "Shapes", "Highlights" },
-    { "Pages/MSUF_Menu2_GroupIndicators", "Spells", "SpellControls" },
+    { "Model/MSUF_Menu2_Model_ClassPower", "Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup" },
+    { "Model/MSUF_Menu2_Model_Group", "Tools/MSUF_Menu2_Tools_Group", "Order" },
+    { "Tools/MSUF_Menu2_Tools_AuraLists", "Blacklists", "Containers" },
+    { "Model/MSUF_Menu2_Model_Auras", "Tools/MSUF_Menu2_Tools_Auras", "Model/MSUF_Menu2_Model_Auras_Group",
+        "Model/MSUF_Menu2_Model_Auras_Custom" },
+    { "Model/MSUF_Menu2_Model_Bars", "Textures", "Shapes" },
+    { "Tools/MSUF_Menu2_Tools_Bars" },
+    { "MSUF_Menu2_EditorRoutes" },
+    { "Model/MSUF_Menu2_Model_GroupIndicators", "Tools/MSUF_Menu2_Tools_GroupIndicators", "Spells",
+        "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells", "Model/MSUF_Menu2_Model_GroupIndicators_SpellControls" },
     { "MSUF_Menu2_Window", "Chrome", "Lifecycle" },
-    { "Pages/MSUF_Menu2_AdvancedColors", "Text", "Frames", "Host" },
+    { "Model/MSUF_Menu2_Model_Colors_Meta", "Model/MSUF_Menu2_Model_Colors", "Public/MSUF_Menu2_Colors",
+        "Model/MSUF_Menu2_Model_Colors_Text", "Public/MSUF_Menu2_Colors_Text", "Model/MSUF_Menu2_Model_Colors_Frames",
+        "Public/MSUF_Menu2_Colors_Frames", "Public/MSUF_Menu2_Colors_Host", "Model/MSUF_Menu2_Model_Colors_Group",
+        "Public/MSUF_Menu2_Colors_Group", "Model/MSUF_Menu2_Model_Colors_Resources", "Public/MSUF_Menu2_Colors_Resources" },
+    { "Model/MSUF_Menu2_Model_Advanced", "Public/MSUF_Menu2_Advanced" },
+    { "Model/MSUF_Menu2_Model_UnitSectionShared", "Tools/MSUF_Menu2_Tools_UnitSectionShared",
+        "Model/MSUF_Menu2_Model_UnitStatusSection", "Preview/MSUF_Menu2_UnitText_NameSample", "Model/MSUF_Menu2_Model_UnitText",
+        "Tools/MSUF_Menu2_Tools_UnitRangeFade", "Model/MSUF_Menu2_Model_UnitTextureLayer",
+        "Tools/MSUF_Menu2_Tools_UnitTextureLayer", "Model/MSUF_Menu2_Model_UnitVisual_Power", "Model/MSUF_Menu2_Model_UnitVisual_Castbar",
+        "Model/MSUF_Menu2_Model_UnitDispel", "Model/MSUF_Menu2_Model_UnitSections_Page", "Tools/MSUF_Menu2_Tools_UnitSections_Page",
+        document = "MSUF_Menu2_AfterUnitPreview.xml" },
+    { "Preview/MSUF_Menu2_UnitArenaTrinket" },
+    { "Model/MSUF_Menu2_Model_Unit", "Model/MSUF_Menu2_Model_UnitCopy", "Tools/MSUF_Menu2_Tools_Unit", document = "MSUF_Menu2_AfterSearch.xml" },
 }
 for _, group in ipairs(groups) do
-    local document = group[1] == "MSUF_Menu2_Window" and "MSUF_Menu2.xml"
-        or group[1]:find("GlobalBars", 1, true) and "MSUF_Menu2_AfterUnitPreview.xml" or "MSUF_Menu2_AfterGroupPreview.xml"
+    local document = group.document or group[1] == "MSUF_Menu2_Window" and "MSUF_Menu2.xml"
+        or group[1]:find("Bars", 1, true) and "MSUF_Menu2_AfterUnitPreview.xml" or "MSUF_Menu2_AfterGroupPreview.xml"
     local manifest, previous = Read(base .. document):gsub("\\", "/"), 0
     for index = 1, #group do
-        local path = group[1] .. (index == 1 and "" or "_" .. group[index]) .. ".lua"
+        local name = group[index]
+        local path = (index > 1 and name:find("/", 1, true) and name or group[1] .. (index == 1 and "" or "_" .. name)) .. ".lua"
         local source = Read(base .. path)
         local _, lines = source:gsub("\n", "")
         assert(lines <= 1200, path .. ": " .. lines .. " lines exceed responsibility budget 1200")
         assert(not source:find("loadfile", 1, true), path .. ": runtime file loading replaced the manifest")
+        assert(not path:find("^Model/") or not (source:find("CreateFrame", 1, true) or source:find("PageBuilder", 1, true)
+            or source:find("%f[%w_]W%.")), path .. ": a Model file builds UI")
         local position = assert(manifest:find('file="' .. path .. '"', 1, true), path .. ": absent from load manifest")
         assert(position > previous, path .. ": responsibility modules changed load order")
         previous = position
     end
+end
+-- The Bars model loads first, then its tools with UI.
+local barsManifest, barsAt = Read(base .. "MSUF_Menu2_AfterUnitPreview.xml"):gsub("\\", "/"), 0
+for _, path in ipairs({ "Model/MSUF_Menu2_Model_Bars.lua", "Model/MSUF_Menu2_Model_Bars_Textures.lua",
+    "Model/MSUF_Menu2_Model_Bars_Shapes.lua", "Tools/MSUF_Menu2_Tools_Bars.lua" }) do
+    local position = assert(barsManifest:find('file="' .. path .. '"', 1, true), path .. ": absent from load manifest")
+    assert(position > barsAt, path .. ": the Bars files load out of order (model, then tools)")
+    barsAt = position
 end
 local function Adler(source)
     local a, b = 1, 0
@@ -41,13 +68,12 @@ local function Adler(source)
     return b * 65536 + a
 end
 local hot = {
-    { "Pages/MSUF_Menu2_Group_Order.lua", "DrawGrowthMiniPreview", 3587444972 },
     -- Source bodies stay byte-for-byte identical; moving them adds no calls,
     -- closures or tables to their event/animation callbacks.
     { "MSUF_Menu2_Window.lua", "AnimateWindowLayout", 31766041 },
     { "MSUF_Menu2_Window.lua", "InstallWindowDragInteractions", 1014960673 },
-    { "Pages/MSUF_Menu2_GroupIndicators_Spells.lua", "SpellTilePendingDragOnUpdate", 3826771942 },
-    { "Pages/MSUF_Menu2_Auras_Blacklist.lua", "EnsureAuraCombatScanner", 1504377539 },
+    { "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells.lua", "SpellTilePendingDragOnUpdate", 3826771942 },
+    { "Tools/MSUF_Menu2_Tools_AuraLists_Blacklists.lua", "EnsureAuraCombatScanner", 1504377539 },
 }
 for _, row in ipairs(hot) do
     local source = Read(base .. row[1])
@@ -72,10 +98,13 @@ end
 -- RC3 includes the Druid form, castbar timer, nameplate and group status controls.
 -- Both current generated indexes retain all 8 relocated action identities below.
 -- 7.0.3: 28 Mainline and 27 Classic additions; all 7.021 identities retained.
+-- 2026-11-24: one earlier row per family plus 30 for 3D portrait background color, opacity and rotation; all identities retained.
+-- 7.0.52 Beta 3 adds the group target highlight thickness and layer controls.
+-- The editor exposes three further native texture directions on each of the nine unit pages.
+-- 8.0 D2: the pins had lagged that growth (5012 / 4342); re-pinned to the current index, the search rebuild pins it again.
 local indexes = {
-    -- Beta 3 adds appearance motion and combat timer controls. Existing identities are retained.
-    { "", 4948, 567043437 },
-    { "_Classic", 4288, 3666908998 },
+    { "", 5040, 3459434916 },
+    { "_Classic", 4368, 1586203155 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },

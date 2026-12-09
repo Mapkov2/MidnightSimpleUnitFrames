@@ -1,6 +1,7 @@
 -- preview_scene_input_contract_smoke.lua <root> <flavor> [source-overlay] [budget]
 local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
 local activeNative, nativeCalls = false, 0
 local liveUnits, portraitRevision = {}, 1
 local mw = MW.Open(root, flavor, { page = "home", beforeCore = function(world)
@@ -184,7 +185,13 @@ player.portraitMode, player.portraitRender, player.portraitShape = "LEFT", "2D",
 player.portraitFlip = true
 liveUnits.player = true
 mw.core.UF.Config.Refresh()
-assert(mw:Select("uf_player"))
+Rows.Open(mw, "player")
+-- The fixture shows a page's frames without their OnShow; the editor body's own show script puts the preview up again.
+local function ReopenPlayer()
+    assert(mw:OpenNativePage("home") ~= false)
+    MW.FireScript(Rows.Open(mw, "player").body, "OnShow")
+    mw:RunTimers()
+end
 local playerBox = assert(Preview.active)
 local playerFrame = playerBox._unitScene:Frame()
 local portrait = assert(playerFrame.portrait)
@@ -226,8 +233,7 @@ Preview.Refresh(playerBox, "TEST_3D")
 local model3D = playerFrame.MSUFPortraitHolder.model3D
 assert(model3D and model3D:IsShown() and not portrait:IsShown(), "3D preview did not show the model")
 assert(model3D.modelUnit == "player", "3D preview did not bind the live player")
-assert(M.Open("uf_player") ~= false)
-mw:RunTimers()
+ReopenPlayer()
 assert(env.MSUF_DB.player.portraitRender == "3D", "opening the preview rewrote the 3D render")
 playerBox = assert(Preview.active)
 playerFrame = playerBox._unitScene:Frame()
@@ -268,8 +274,7 @@ mw:RunTimers()
 assert(portrait.nativePortraitRevision ~= portraitRevision, "portrait refreshed during combat")
 mw.world:LeaveCombat()
 mw:RunTimers()
-assert(M.Open("uf_player") ~= false)
-mw:RunTimers()
+ReopenPlayer()
 playerBox = assert(Preview.active)
 playerFrame = playerBox._unitScene:Frame()
 portrait = assert(playerFrame.portrait)
@@ -282,7 +287,7 @@ if mw.core.Client.SupportsUnit("targettarget") then
     target.portraitMode, target.portraitRender = "LEFT", "2D"
     liveUnits.targettarget = true
     mw.core.UF.Config.Refresh()
-    assert(mw:Select("uf_targettarget"))
+    Rows.Open(mw, "targettarget")
     local dependentBox = assert(Preview.active)
     assert(dependentBox.key == "targettarget", "dependent preview did not open")
     local driver = dependentBox._msufLiveStateDriver

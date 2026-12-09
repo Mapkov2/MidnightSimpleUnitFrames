@@ -7,7 +7,6 @@ local M, core = mw.M, mw.core
 local width, installed, needsSetup, installerCalls = 1480, true, true, 0
 M.GetContentMetrics = function() return width, 900 end
 M.Theme.ReducedMotionEnabled = function() return true end
-core.UpgradeHighlights.ShouldShow = function() return false end
 core.SuiteLink.GetOverview = function()
     if installed then return { version = "0.1.12-alpha", total = 10, enabled = 2, needsSetup = needsSetup, pageKey = "opt_misc" } end
 end
@@ -30,6 +29,11 @@ end
 local function Settle()
     mw:RunTimers()
     M.Theme.StopAllMenuAnimations()
+    -- The harness runs no OnUpdate: build the open bodies the page defers to later frames.
+    local page = M.cache[M.activeKey]
+    for _, body in pairs(page and page.sections or {}) do
+        if body._msuf2CollapsibleEntry.open then M.Widgets.EnsureSectionContent(body) end
+    end
 end
 local function SelectHome(invalidate)
     if invalidate then M.InvalidatePage("home") end
@@ -90,6 +94,9 @@ local function CheckButton(label, inset)
 end
 local function CheckSearch()
     local searchX, _, _, hero = CheckButton("Search", 22)
+    local launcher = assert(Button("Frame Presets")):GetParent()
+    assert(select(5, hero:GetPoint()) - hero:GetHeight() >= select(5, launcher:GetPoint()) + 8,
+        "search must be above setup on the regular dashboard")
     local field = assert(Find(hero, function(child) return child:GetObjectType() == "EditBox" end))
     local left, right = Span(field, width - 44)
     assert(left == 22 and right + 10 == searchX, "search input and submit must resize together")
@@ -166,6 +173,19 @@ if M.IsUnitFrameSetupActive() then
     SelectHome(true)
     assert(Button("Open full settings"), "first-run setup could not exit to Dashboard"):Click()
 end
+-- A closed Changelog card owes no body; resizing the window before its first open must not leave that body at the old width.
+M.SetMenuStateValue("dashboardChangelogOpen", false)
+local closed = SelectHome(true)
+local changelogCard = closed.wrapper._msuf2DashboardState.cards.dashboardChangelogOpen
+assert(changelogCard.body == nil, "a closed Changelog card built its body with the page")
+width = 1040
+assert(SelectHome() == closed and changelogCard.body == nil, "resizing built a closed Changelog body")
+assert(Button("Changelog"), "missing Changelog header"):Click()
+Settle()
+assert(changelogCard.body and changelogCard.open, "the Changelog header did not open its first body")
+CheckChangelog()
+CheckChangelogTabs()
+width = 1480
 M.SetMenuStateValue("dashboardScalingOpen", true)
 M.SetMenuStateValue("dashboardChangelogOpen", true)
 local wide = SelectHome(true)
@@ -184,9 +204,9 @@ local pill = wide.wrapper._msuf2DashboardState.scalePills[3]
 assert(pill:GetText() == M.Format("Frames %d%%", 123), "retained Scaling header shows stale applied scale")
 general.msufUiScale = oldFrameScale
 M.MarkMenuDataDirty("scaling-fixture")
-local _, quickRight, quickY = CheckButton("Setup")
-local suiteLeft, _, suiteY = CheckButton("MSUF Suite Setup")
-assert(quickRight + 8 == suiteLeft and quickY == suiteY, "Suite Setup must sit next to Quick Setup")
+local _, suiteRight, suiteY = CheckButton("MSUF Suite Setup")
+local presetLeft, _, presetY = CheckButton("Frame Presets")
+assert(suiteRight + 8 == presetLeft and presetY == suiteY, "Suite Setup and Frame Presets must sit next to each other")
 CheckButton("Wago Profiles", 16)
 CheckButton("Open Suite Modules", 16)
 needsSetup = false
@@ -205,11 +225,11 @@ for _, nextWidth in ipairs({ 830, 630, 540, 428, 1040 }) do
     CheckScaling()
     CheckChangelog()
     CheckChangelogTabs()
-    local _, quickEdge, actionY = CheckButton("Setup")
-    local setupLeft, _, setupY = CheckButton("Redo Suite Setup")
+    local _, setupEdge, setupY = CheckButton("Redo Suite Setup")
+    local presetLeft, _, presetY = CheckButton("Frame Presets")
     local _, _, wagoY = CheckButton("Wago Profiles")
-    assert(quickEdge + 8 == setupLeft and setupY == actionY, "setup buttons lost their row")
-    assert((wagoY < actionY) == (nextWidth - 44 < 560), "Wago wrapped at the wrong width")
+    assert(setupEdge + 8 == presetLeft and setupY == presetY, "setup buttons lost their row")
+    assert((wagoY < presetY) == (nextWidth - 44 < 506), "Wago wrapped at the wrong width")
     CheckButton("Open Suite Modules")
 end
 assert(M.cache.home == wide, "returning to a width class did not reuse its Dashboard")
@@ -242,106 +262,123 @@ SelectHome(true)
 assert(not Button("MSUF Changelog") and not Button("Suite Changelog"), "changelog tabs appeared without Suite")
 CheckChangelog()
 assert(not Button("MSUF Suite Setup") and not Button("Redo Suite Setup"), "Suite setup appeared without Suite")
-core.FirstLoad6:Reset("upgrade")
+CheckButton("Frame Presets")
+CheckButton("Wago Profiles")
+
+-- The frame setup belongs to a fresh install with the Suite installed; every other record owes no scene and holds
+-- no Suite installer, whatever 7.0 left in the saved lifecycle.
+local FL = core.FirstLoad6
+local forever = core.Client.SupportsOnboardingScenes == false
+assert(forever == (flavor == "Forever"), "fixture client does not match the flavor")
+local originalProfile, originalScale = mw.env.MSUF_ActiveProfile, general.msufUiScale
+local ui = general.UIScale.Enabled
+local function Arm(kind, status, reason)
+    FL:Reset()
+    local state = FL:GetState()
+    state.installKind, state.status, state.installReason = kind, status, reason or "no_saved_variables"
+    FL.deferredThisSession = false
+end
+local function Owed() return FL:ShouldShowDashboard() or FL:IsFirstRunPending() end
+installed = false
+Arm("fresh", "pending")
+assert(not Owed(), "a fresh install without the Suite owes no setup")
+-- The dev replay refuses without a Suite: re-arming would show nothing now and open the setup unasked once a Suite arrives.
+do
+    local printed, print = {}, mw.env.print
+    mw.env.print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") end
+    core.SlashCommands.Dispatch("firstload")
+    mw.env.print = print
+    assert(FL:GetState().installReason == "no_saved_variables", "/msuf firstload re-armed a setup that cannot continue without the Suite")
+    assert(#printed == 1 and printed[1]:find("needs the MSUF Suite", 1, true), "/msuf firstload did not say why it refused")
+end
 SelectHome(true)
-local skip = assert(Button("Skip Guided Setup"), "first-run Skip button missing")
-local prompt
-M.ShowPrompt = function(_, spec) prompt = spec end
-skip:Click()
-assert(prompt and prompt.showAlert and core.FirstLoad6:GetState().status == "pending", "Skip must ask before writing")
-assert(prompt.text == M.Tr("Skip Guided Setup? You can start it again from the Dashboard at any time."),
-    "warning must explain how to restart")
-prompt.onAccept()
-assert(core.FirstLoad6:GetState().status == "dismissed", "confirmed Skip did not dismiss first run")
-assert(M.activeKey == "home" and not Button("Skip Guided Setup"), "confirmed Skip kept the welcome page")
-assert(not core.GuidedTour6:IsActive(), "Skip started the guided tour")
-assert(not core.FirstLoad6:ShouldShowDashboard(), "welcome can still return after Skip")
-
-for attempt = 1, 2 do
-    if attempt == 2 then
-        core.FirstLoad6:Reset("fresh")
-        SelectHome(true)
+assert(not M.IsUnitFrameSetupActive() and Button("Frame Presets") and Button("Wago Profiles"),
+    "a no-Suite install must show the Dashboard, not a setup scene by itself")
+-- Only the Frame Presets button opens the scene without the Suite: one step, no Suite wording, Done applies the chosen
+-- preset and returns to the Dashboard.
+local function SceneTexts()
+    local texts = {}
+    local function Collect(parent)
+        for _, region in ipairs({ parent:GetRegions() }) do
+            if region:GetObjectType() == "FontString" and region:IsShown() and region:GetText() then
+                texts[#texts + 1] = region:GetText()
+            end
+        end
+        for _, child in ipairs({ parent:GetChildren() }) do
+            if child:IsShown() then Collect(child) end
+        end
     end
-    if not M.IsUnitFrameSetupActive() then assert(Button("Setup"), "Setup launcher missing"):Click() end
-    assert(Button("Guided Setup"), "Walkthrough launcher missing"):Click()
-    assert(M.activeKey == "guided_setup" and core.GuidedTour6:IsActive(), "Quick Setup could not restart")
-    prompt = nil
-    assert(Button("Skip Guided Setup"), "guided route Skip button missing"):Click()
-    assert(prompt and core.GuidedTour6:IsActive(), "route Skip dismissed without confirmation")
-    prompt.onAccept()
-    assert(M.activeKey == "home" and core.GuidedTour6:GetState().status == "dismissed", "route Skip did not exit")
-    assert(core.FirstLoad6:GetState().status == "dismissed", "route Skip did not close first-run onboarding")
-    assert(Button("Setup") or Button("Guided Setup"), "setup could not be opened again after Skip")
+    Collect(M.cache.home.wrapper)
+    return table.concat(texts, "\n")
 end
-core.GuidedTour6:Complete()
-M.MarkMenuDataDirty("guided-complete")
-SelectHome()
-prompt = nil
-if not M.IsUnitFrameSetupActive() then assert(Button("Setup"), "Setup missing after completion"):Click() end
-assert(Button("Guided Setup"), "Walkthrough missing after completion"):Click()
-assert(prompt and not core.GuidedTour6:IsActive(), "completed setup must confirm a restart")
-prompt.onAccept()
-assert(M.activeKey == "guided_setup" and core.GuidedTour6:IsActive(), "completed tour could not restart")
-
-local tour = core.GuidedTour6
-local function Start(mode, area)
-    assert(M.StartGuidedTour({ source = "dashboard", restart = true, mode = mode }))
-    tour:SetPreference("setupMode", mode)
-    tour:SetPreference("setupArea", area)
-    assert(M.RunGuidedTourStep("next"))
-    assert(M.activeKey == "guided_setup")
+Button("Frame Presets"):Click()
+Settle()
+assert(M.IsUnitFrameSetupActive() and Button("Done") and Button("Import a profile") and Button("Wago Profiles")
+    and Button("Open full settings"), "the Frame Presets button did not open the no-Suite setup")
+assert(not Button("Preview a complete layout") and not Button("Continue with these frames"),
+    "the Suite-only buttons showed without the Suite")
+local sceneText = SceneTexts()
+assert(not sceneText:find("Suite", 1, true) and not sceneText:find("1 / 2", 1, true),
+    "the no-Suite setup mentions the Suite or counts steps")
+local picker = assert(Find(M.cache.home.wrapper, function(child) return child._msuf2OnValueChanged ~= nil end),
+    "the no-Suite setup has no preset list")
+picker:SetValue("default")
+picker._msuf2OnValueChanged("default")
+-- The fixture has no factory defaults, so it records the profile calls instead of running them.
+local createProfile, switchProfile = mw.env.MSUF_CreateProfile, mw.env.MSUF_SwitchProfile
+local created, switched = {}, {}
+mw.env.MSUF_CreateProfile = function(name) created[#created + 1] = name return true end
+mw.env.MSUF_SwitchProfile = function(name) switched[#switched + 1] = name return true end
+Button("Done"):Click()
+Settle()
+mw.env.MSUF_CreateProfile, mw.env.MSUF_SwitchProfile = createProfile, switchProfile
+assert(#created == 1 and created[1] == "MSUF Default" and switched[1] == "MSUF Default",
+    "Done did not apply the chosen preset as a new profile")
+assert(not M.IsUnitFrameSetupActive() and M.activeKey == "home" and Button("Frame Presets") and not Button("Done"),
+    "Done did not return to the Dashboard")
+assert(FL:GetState().status == "completed", "Done must complete the setup lifecycle")
+for _, status in ipairs({ "pending", "active", "later", "completed", "dismissed" }) do
+    for _, withSuite in ipairs({ false, true }) do
+        installed = withSuite
+        Arm("upgrade", status, "saved_profiles_schema")
+        assert(not Owed(), "an upgrade record (" .. status .. ") owes a setup")
+    end
 end
-local general = M.GetGeneralDB()
-general.msufUiScale = 0.87
-Start("quick", "unitframes")
-assert(tour:GetState().currentStageId == "edit_mode")
-local minus = assert(Button("-"), "Standalone Quick Setup is missing the scale stepper")
-local player = core.UF.frames.player
-if not player then
-    player = mw.env.CreateFrame("Button", nil, mw.env.UIParent)
-    player.MSUFUnitKey = "player"
-    core.UF.frames.player = player
-    core.UF.frameList[#core.UF.frameList + 1] = player
-end
-local db = mw.env.MSUF_DB
-local anchor, x, y, ui = db.player.anchorFrameName, db.player.offsetX, db.player.offsetY, general.UIScale.Enabled
-tour:SetPreference("quickFrameScaleBefore", "invalid")
-assert(M.SelectPage("guided_setup"))
-minus:Click()
-assert(math.abs(general.msufUiScale - 0.82) < 0.00001)
-assert(player and math.abs(player:GetScale()-0.82) < 0.00001, "scale did not reach live player frame")
-assert(Button("Back to 87%"), "reset missing after first edit"):Click()
-assert(general.msufUiScale == 0.87 and not Button("Back to 87%"))
-assert(Button("+")):Click()
-assert(M.RunGuidedTourStep("next"))
-assert(tour:GetState().currentStageId == "uf_player" and not tour:GetPreference("editModeMoved"))
-assert(math.abs(general.msufUiScale-0.92)<0.00001 and general.UIScale.Enabled == ui)
-assert(db.player.offsetX == x and db.player.offsetY == y and db.player.anchorFrameName == anchor)
-assert(M.RunGuidedTourStep("back"))
-assert(Button("Back to 87%"), "original scale lost on revisit"):Click()
-general.msufUiScale = 0.25
-assert(Button("+")):Click()
-assert(Button("-")):Click()
-assert(math.abs(general.msufUiScale - 0.25) < 0.00001)
-assert(not Button("-"):IsEnabled())
-assert(Button("Back to 87%")):Click()
--- Optional group placement is also reachable on its own.
-Start("quick", "groupframes")
-assert(tour:GetState().currentStageId == "group_edit_mode" and not Button("-"))
-assert(M.RunGuidedTourStep("next") and tour:GetState().currentStageId == "gf_layout")
--- The complete route and the Suite quick route retain their practice requirement.
-Start("complete", "unitframes")
-assert(M.RunGuidedTourStep("next"))
-assert(tour:GetState().currentStageId == "edit_mode" and not Button("Edit positions"))
-assert(not M.RunGuidedTourStep("next"))
+installed = true
+Arm("upgrade", "pending", "saved_profiles_schema")
+SelectHome(true)
+assert(not M.IsUnitFrameSetupActive() and Button("Frame Presets") and not Button("Continue with these frames"),
+    "an upgrade showed the setup scene")
+assert(FL:GetState().status == "pending" and FL:GetState().installKind == "upgrade", "an upgrade record was rewritten")
+Arm("fresh", "pending")
+FL.deferredThisSession = true
+assert(not Owed(), "a deferred session still owes the setup")
+Arm("fresh", "active")
+assert(not Owed(), "an active record still owes the setup")
+Arm("fresh", "pending")
+assert(FL:ShouldShowDashboard() == not forever and FL:IsFirstRunPending() == not forever,
+    "a fresh install with the Suite owes the setup, except on Forever")
+core.SlashCommands.Dispatch("firstload")
+assert(FL:GetState().installReason == "debug_forced_fresh", "/msuf firstload did not replay the setup with a Suite installed")
+assert(FL:ShouldShowDashboard() and FL:IsFirstRunPending(), "the debug reset must re-arm the setup on every client")
+SelectHome(true)
+assert(M.IsUnitFrameSetupActive() and Button("Preview a complete layout") and Button("Continue with these frames"),
+    "fresh install with the Suite did not show the frame setup")
+assert(not Button("Done"), "the Suite setup must continue to the Suite, not end in Done")
+assert(Button("Open full settings"), "setup has no exit"):Click()
+Settle()
+assert(FL:GetState().status == "dismissed" and not Owed(), "leaving the setup must persist and return to the dashboard")
+assert(mw.env.MSUF_ActiveProfile == originalProfile and general.msufUiScale == originalScale,
+    "leaving setup changed the existing profile or scale")
+assert(Button("Frame Presets"), "frame presets could not reopen"):Click()
+Settle()
+assert(M.IsUnitFrameSetupActive() and Button("Import a profile") and Button("Wago Profiles"), "frame presets lost a profile action")
+assert(Button("Open full settings")):Click()
+Settle()
+assert(not M.IsUnitFrameSetupActive() and Button("Frame Presets"), "setup did not return to the dashboard")
 installed = true
 mw.env.MSUFSuite = {}
-Start("quick", "unitframes")
-assert(tour:GetState().currentStageId == "edit_mode" and not Button("Edit positions"))
-assert(not M.RunGuidedTourStep("next"))
-tour:Dismiss()
-core.FirstLoad6:Dismiss("scale-check")
-core.UpgradeHighlights.ShouldShow = function() return false end
+FL:Dismiss("scale-check")
 if M.IsUnitFrameSetupActive() then
     SelectHome(true)
     assert(Button("Open full settings"), "Unit Frame Setup could not return to Dashboard"):Click()
@@ -369,9 +406,10 @@ M.SearchBridge.OpenSearchTarget = function(...)
 end
 shortcut:Click()
 assert(ok and focused and exact and M.dashboardScalingOpen, "percentage did not focus the exact frame slider")
-assert(general.msufUiScale == 0.87 and general.UIScale.Enabled == ui)
+assert(general.msufUiScale == originalScale and general.UIScale.Enabled == ui)
 M.SearchBridge.OpenSearchTarget = open
 
+installed = true
 assert(M.OpenUnitFrameSetup())
 assert(Button("Import a profile")):Click()
 Settle()
@@ -389,4 +427,16 @@ assert(M.SelectPage("profiles"))
 Settle()
 assert(M.cache.profiles == profileEntry and Button("Browse Wago Profiles"), "ordinary Profiles did not retain its cached view")
 
-print("PASS Dashboard resize, Changelog tabs, standalone scale and placement, first-run Skip and Suite Setup (" .. flavor .. ")")
+width = 740
+assert(M.OpenUnitFrameSetup())
+Settle()
+local callsBefore = installerCalls
+local fullLayout = assert(Button("Preview a complete layout"))
+assert(Button("Continue with these frames"), "the frame-first route disappeared with Suite")
+fullLayout:Click()
+Settle()
+assert(installerCalls == callsBefore + 1 and not M.IsUnitFrameSetupActive(), "full-layout choice did not open the normal Suite installer")
+assert(mw.env.MSUF_ActiveProfile == originalProfile and general.msufUiScale == originalScale,
+    "previewing Suite layouts applied a Core preset or changed its scale")
+
+print("PASS Dashboard resize, Changelog tabs, frame setup lifecycle, first-run persistence and Suite Setup (" .. flavor .. ")")

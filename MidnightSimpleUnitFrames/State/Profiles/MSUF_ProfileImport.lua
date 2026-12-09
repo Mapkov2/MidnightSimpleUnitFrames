@@ -327,8 +327,8 @@ end
 --- Runs before anything is written. It performs no SavedVariables writes, no
 --- ExportPublic and no prints, so every rejection (including a truncated
 --- string pasted into new-profile import) leaves the stored profiles
---- untouched. The codec returns nil for bytes the native decoders reject
---- (native CBOR raises into the Kernel boundary), so a garbled string is an
+--- untouched. The codec returns nil for bytes the native decoders would
+--- reject (the Kernel checks them before native reads them), so a garbled string is an
 --- ordinary rejection here. mode is "active" (current or new profile) or
 --- "external" (MSUF_ImportExternal). Returns a plan table, or nil plus reason
 --- plus (active mode) the exact chat line the pre-transaction entry points

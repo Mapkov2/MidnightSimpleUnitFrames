@@ -259,6 +259,7 @@ local function SyncDirectIdentityRefreshEvents(frame)
             end
         end
     end
+    Presence.SyncUnitAuraPresenceEvents(hasTarget, hasFocus)
     if not hasAny then return false end
 
     SetDirectIdentityRefreshEvent(frame, "PLAYER_ENTERING_WORLD", true)
@@ -476,6 +477,7 @@ IdentityTopology.RegisterDirectIdentityRefreshContainer = function(container)
     set[container] = true
     container._msufA3DirectIdentityUnit = unit
     if oldUnitIdentityGated and (oldUnit ~= unit or not unitIdentityGated) then
+        if container._msufA3GateAlpha == 0 then container._msufA3GateAlpha = nil end
         IdentityTopology.UnregisterUnitAuraIdentityOwner(container, oldUnit)
     end
     if unitIdentityGated and (not oldUnitIdentityGated or oldUnit ~= unit) then
@@ -590,7 +592,10 @@ IdentityTopology.UnregisterDirectIdentityRefreshContainer = function(container)
     container._msufA3DirectIdentityAssistGated = nil
     container._msufA3DirectIdentityGroupOwner = nil
     container._msufA3DirectIdentityUnitGated = nil
-    if wasUnitIdentityGated then IdentityTopology.UnregisterUnitAuraIdentityOwner(container, unit) end
+    if wasUnitIdentityGated then
+        if container._msufA3GateAlpha == 0 then container._msufA3GateAlpha = nil end
+        IdentityTopology.UnregisterUnitAuraIdentityOwner(container, unit)
+    end
     if wasAssistGated then
         local ownerCounts = A3._groupAuraAssistOwnerCounts
         if ownerCounts then
@@ -659,6 +664,7 @@ IdentityTopology.UnregisterDirectIdentityRefreshContainer = function(container)
         IdentityRefresh.SyncUnitAuraIdentityRefreshRoute()
         local frame = A3._directIdentityAuraFrame
         if frame then frame:UnregisterAllEvents() end
+        Presence.SyncUnitAuraPresenceEvents(false, false)
         IdentityTopology.ClearGroupAuraAssistFlagShards()
         directIdentityRefreshRegisteredEvents = {}
         directIdentityRefreshEventFrame = nil

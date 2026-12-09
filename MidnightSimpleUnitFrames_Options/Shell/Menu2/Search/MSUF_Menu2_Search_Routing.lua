@@ -207,18 +207,17 @@ local function SearchAnchorOffset(wrapper, region, topInset)
     return ClampScrollOffset((wrapperTop - regionTop) - (tonumber(topInset) or SEARCH_ANCHOR_TOP_INSET))
 end
 
-local function HighlightSearchAnchor(wrapper, region, fixedRoot)
+local function HighlightSearchAnchor(wrapper, region, fixedRoot, exactControl)
     local owner = fixedRoot or wrapper
     if not (owner and region and owner.GetTop and region.GetTop) then return end
     local ownerTop = owner:GetTop()
     local regionTop = region:GetTop()
     if not (ownerTop and regionTop) then return end
 
-    local offset = math.max(0, ownerTop - regionTop)
     local highlight = owner._msuf2SearchHighlight
     if not highlight then
         highlight = PixelLayoutRegion(CreateFrame("Frame", nil, owner))
-        highlight:SetFrameLevel((owner.GetFrameLevel and owner:GetFrameLevel() or 1) + 40)
+        highlight:EnableMouse(false)
         local fill = PixelLayoutRegion(highlight:CreateTexture(nil, "BACKGROUND"))
         fill:SetAllPoints()
         fill:SetColorTexture(0.20, 0.58, 1.00, 0.16)
@@ -245,9 +244,20 @@ local function HighlightSearchAnchor(wrapper, region, fixedRoot)
         owner._msuf2SearchHighlight = highlight
     end
     if highlight._msuf2Anim and highlight._msuf2Anim.Stop then highlight._msuf2Anim:Stop() end
+    -- A control can live in a scaled scroll child or a narrow inspector. Native
+    -- anchors follow its rendered rectangle and inherit clipping from that parent.
+    local parent = exactControl and region:GetParent() or owner
+    if highlight:GetParent() ~= parent then highlight:SetParent(parent) end
+    local levelOwner = exactControl and region.GetFrameLevel and region or parent
+    highlight:SetFrameLevel((levelOwner:GetFrameLevel() or 1) + 40)
     highlight:ClearAllPoints()
-    highlight:SetPoint("TOPLEFT", owner, "TOPLEFT", 8, -math.max(0, offset - 8))
-    highlight:SetSize(math.max(220, (owner.GetWidth and owner:GetWidth() or ContentWidth()) - 28), 32)
+    if exactControl then
+        highlight:SetAllPoints(region)
+    else
+        local offset = math.max(0, ownerTop - regionTop)
+        highlight:SetPoint("TOPLEFT", owner, "TOPLEFT", 8, -math.max(0, offset - 8))
+        highlight:SetSize(math.max(220, (owner.GetWidth and owner:GetWidth() or ContentWidth()) - 28), 32)
+    end
     highlight:SetAlpha(1)
     highlight:Show()
     if highlight._msuf2Anim and highlight._msuf2Anim.Play then highlight._msuf2Anim:Play() end
@@ -276,12 +286,6 @@ local function SearchRouteHasAny(normalized, terms)
         if term ~= "" and normalized:find(term, 1, true) then return true end
     end
     return false
-end
-
-local function SearchRouteHasWord(normalized, word)
-    normalized, word = NormalizeSearchText(normalized), NormalizeSearchText(word)
-    if normalized == "" or word == "" then return false end
-    return (" " .. normalized .. " "):find(" " .. word .. " ", 1, true) ~= nil
 end
 
 local function SearchNewRoute()
@@ -318,21 +322,6 @@ end
 local function SearchRouteSetState(route, field, value)
     if not (route and field) then return end
     RouteBucket(route, "state")[field] = value
-end
-
-local function SearchRouteSetTable(route, tableName, key, value)
-    if not (route and tableName and key ~= nil) then return end
-    local tables = RouteBucket(route, "tables")
-    tables[tableName] = tables[tableName] or {}
-    tables[tableName][key] = value
-end
-
-local function SearchRouteSetNestedTable(route, tableName, key1, key2, value)
-    if not (route and tableName and key1 ~= nil and key2 ~= nil) then return end
-    local nestedTables = RouteBucket(route, "nestedTables")
-    nestedTables[tableName] = nestedTables[tableName] or {}
-    nestedTables[tableName][key1] = nestedTables[tableName][key1] or {}
-    nestedTables[tableName][key1][key2] = value
 end
 
 local function SearchRouteSetGeneral(route, key, value)
@@ -393,13 +382,6 @@ local function SearchTermRows(text)
     return rows
 end
 
-local GROUP_SCOPE_TERMS = SearchTermRows [[
-party=mythic plus|myhtic plus|keystone|schluesselstein|schlÃƒÂ¼sselstein|dungeon
-mythicraid=mythic raid|mythicraid|mythic
-raid=raid|raids
-party=party|group|groups
-]]
-
 local GLOBAL_SCOPE_TERMS = SearchTermRows([[
 shared=shared scope|shared style|global scope|global style|baseline
 gf_raid=raid frame|raid frames|raid unit|raid units|raid font|raid fonts|raid texture|raid textures|raid health|raid text|raid power|raid bar|raid bars
@@ -415,79 +397,7 @@ pettarget=pet target|pettarget|pet target frame|pet target font|pet target text
 boss=boss frame|boss frames|boss unit|boss units|boss font|boss text|boss health|boss power|boss bar|boss bars
 ]])
 
-local TEXT_KIND_TERMS = SearchTermRows([[
-hp=hp text|health text|hp slot|health slot|show hp|percent hp|hp percent|left hp|center hp|right hp|hp left|hp center|hp right|left health|]] ..
-[[center health|right health|health left|health center|health right
-power=power text|power slot|mana text|energy text|rage text|show power|left power|center power|right power|power left|power center|power right
-advanced=text layer|advanced text|name layer|hp layer|power layer
-name=name text|show name|name position|name anchor|raid group name|left name|center name|right name
-]])
-
-local TEXT_SLOT_TERMS = SearchTermRows [[
-left=left slot|slot left|left hp|left health|left power|hp left|health left|power left
-right=right slot|slot right|right hp|right health|right power|hp right|health right|power right
-center=center slot|middle slot|slot center|slot middle|center hp|middle hp|center health|center power|middle power|hp center|power center
-]]
-
-local function SearchGroupScopeForText(normalized) return SearchFirstMatch(normalized, GROUP_SCOPE_TERMS) end
 local function SearchGlobalScopeForText(normalized) return SearchFirstMatch(normalized, GLOBAL_SCOPE_TERMS) end
-local function SearchTextKindForText(normalized) return SearchFirstMatch(normalized, TEXT_KIND_TERMS) end
-local function SearchTextSlotForText(normalized) return SearchFirstMatch(normalized, TEXT_SLOT_TERMS) end
-
-local function SearchRouteTextState(route, tabTable, slotTable, scopeKey, normalized)
-    local textKind = SearchTextKindForText(normalized)
-    if not textKind then return end
-    SearchRouteSetTable(route, tabTable, scopeKey, textKind)
-    if textKind == "hp" or textKind == "power" then
-        local slot = SearchTextSlotForText(normalized)
-        if slot then SearchRouteSetNestedTable(route, slotTable, scopeKey, textKind, slot) end
-    end
-end
-
-local UNIT_STATUS_TERMS = SearchTermRows [[
-statusIncomingRes=incoming rez|incoming res|incoming resurrect|incoming resurrection|ress|resurrect
-statusPvp=pvp|pvp flag|pvp icon|pvp indicator|pvp status|war mode|flagged
-statusResting=rested|resting|rest icon
-statusCombat=combat icon|combat state|in combat icon
-statusText=dead text|dead status|offline text|status text
-statusGhostText=ghost|ghost text
-statusAFKText=afk|afk text
-statusAFKTimer=afk timer|afk duration|afk time
-statusDNDText=dnd|dnd text|do not disturb
-statusConsumptionText=eating|drinking|food|drink
-statusPetHappiness=pet happiness|happiness
-stance=stance|stance text|stance indicator|shapeshift form|warrior stance|druid form|paladin aura
-eliteicon=elite|rare|elite icon|rare icon
-raidgroupname=raid group|group number|subgroup
-level=level|level text|level indicator
-raidmarker=raid marker|marker
-assist=assist icon|assist|assistant
-leader=leader|leader icon
-bossNumber=boss number
-raceText=race text
-classText=class text
-statusThreat=threat percent|threat
-statusPetXP=pet xp|pet experience
-]]
-
-local GROUP_STATUS_TERMS = SearchTermRows [[
-readyCheckIcon=ready check
-summonIcon=summon|summoning
-resurrectIcon=resurrect|resurrection|rez|ress
-pvpIcon=pvp|pvp flag|pvp icon|pvp indicator|pvp status|war mode|flagged
-layerStatusText=layer status|different layer|different phase|layerstatus|anderer layer|andere phase
-phaseIcon=phase|phased
-statusGhostText=ghost
-leaderIcon=leader
-assistIcon=assist
-raidMarker=raid marker|marker
-statusText=dead|offline
-statusAFKText=afk
-statusAFKTimer=afk timer|afk duration
-statusDNDText=dnd|do not disturb
-statusConsumptionText=eating|drinking|food|drink
-roleIcon=role icon|tank|healer|dps
-]]
 
 local POWER_COLOR_TERMS = SearchTermRows [[
 RAGE=rage
@@ -534,14 +444,6 @@ ESSENCE=essence
 COMBO_POINTS=combo points|combo point
 ]]
 
-local CORNER_SLOT_TERMS = SearchTermRows [[
-TL=top left|tl
-TR=top right|tr
-BL=bottom left|bl
-BR=bottom right|br
-C=center|middle
-]]
-
 local PROFILE_EXPORT_TERMS = SearchTermRows [[
 unitframe=export unitframe|export unitframes|unitframe export|unitframes export
 castbar=export castbar|export castbars|castbar export|castbars export
@@ -563,138 +465,20 @@ local DASHBOARD_ROUTE_TERMS = {
         "options too small|resize window|groesser|kleiner|skalierung" },
 }
 
-local function SearchRouteUnitStatusSelection(route, unit, normalized)
-    local value = SearchFirstMatch(normalized, UNIT_STATUS_TERMS)
-    local best = 0
-    for _, item in ipairs(M.UnitPage.StatusValues(unit)) do
-        local label = NormalizeSearchText(M.Tr(item.text))
-        if #label > best and (" " .. normalized .. " "):find(" " .. label .. " ", 1, true) then
-            value, best = item.value, #label
-        end
-    end
-    if value then SearchRouteSetTable(route, "unitStatusSelection", unit, value) end
-end
-
-local function SearchRouteGroupStatusSelection(route, normalized)
-    local value = SearchFirstMatch(normalized, GROUP_STATUS_TERMS)
-    if value then SearchRouteSetState(route, "gfStatusIconSelection", value) end
-end
-
 local function SearchPowerColorTokenForText(normalized) return SearchFirstMatch(normalized, POWER_COLOR_TERMS) end
 local function SearchClassPowerTokenForText(normalized) return SearchFirstMatch(normalized, CLASS_POWER_TERMS) end
 
-local function SearchAuraStyleContainer(normalized)
-    if SearchRouteHasAny(normalized, "dots on target|target dots|dot tracker") then return "targetDots" end
-    if SearchRouteHasAny(normalized, "external defensive|external defensives|externals") then return "externals" end
-    if SearchRouteHasAny(normalized,
-        "player defensive|player defensives|defensive buff|defensive buffs|defensive tracker")
-    then
-        return "playerDefensives"
-    end
-    for index = 1, 4 do
-        if SearchRouteHasAny(normalized, "custom " .. index .. "|custom" .. index) then
-            return "custom" .. index
-        end
-    end
-    if SearchRouteHasAny(normalized, "custom aura|custom display|whitelist") then return "custom1" end
-    if SearchRouteHasAny(normalized, "debuff|debuffs") then return "debuff" end
-    if SearchRouteHasAny(normalized, "buff|buffs") then return "buff" end
-end
-
-local SEARCH_UNIT_BY_PAGE = MSUF.History.UnitByPage
-
--- Only the real global Appearance workspaces belong here.  The retired
--- `auras3`/`auras3_rendering` routes no longer exist, while Custom and Filters
--- are compatibility landings that point players back to the owning frame.
--- Feeding any of those through the global-style section router creates a
--- plausible breadcrumb for a section that is not present on the destination.
-local SEARCH_AURA_ROUTE_PAGES = KeySetFromWords "auras3_buffs auras3_debuffs auras3_styling"
-
 local SEARCH_ROUTE_SECTION_ROWS = {
-    unit = [[
-preview=preview|hide preview
-auras=auras|aura|buff|buffs|debuff|debuffs|blacklist|whitelist|aura filter|custom aura
-unit_dispel_overlay=unitframe dispel overlay|unit frame dispel overlay|dispel overlay
-unit_dispel_symbol=unitframe dispel symbol|unit frame dispel symbol|dispel symbol
-frame_basics=frame basics|enable|disable|width|height|scale|frame size|smooth fill|health animation
-anchoring=anchoring|anchor|position|x offset|y offset|custom anchor|global anchor
-text=text|name text|hp text|health text|power text|font size|text anchor|text position|text layer
-inline_text=inline text|inline color|target of target text|tot text|tot color|npc color|npc type color
-transparency=transparency|transparent|alpha|opacity|fade|in combat alpha|out of combat alpha
-portrait=portrait|class icon|2d portrait|avatar|face
-power_bar=power bar|mana bar|energy bar|rage bar|power height|power smooth fill
-castbar=castbar|cast bar|spell name|cast icon|cast time
-status_icons=status icons|status icon|indicator|level|level text|raid group|group number|raid marker|leader|assist|elite|rare|dead|offline|]] ..
-[[combat icon|rested|incoming rez|pet happiness|happiness|advanced status|advanced x offset|advanced y offset|extended x offset|extended y offset
-load_conditions=load conditions|visibility conditions|show conditions|hide conditions|when to show|when to hide
-boss_layout=boss layout|boss preview|boss frames
-boss_target_highlight=boss target highlight|boss target marker|highlight style|only highlight with multiple boss frames|marker anchor|]] ..
-[[arrow direction|marker layout|marker size|marker x offset|marker y offset
-]],
-    gf_layout = [[
-general=general|enable|disable|turn off|off|hide group frames|hide raid frames|hide party frames|group frames off|raid frames off|]] ..
-[[party frames off|use msuf group frames|show player|show solo|solo|visibility|party frames not showing|raid frames not showing|ausschalten|]] ..
-[[deaktivieren|ausblenden
-portrait=portrait|class icon|2d portrait|avatar|face
-text=text|name text|health text|hp text|power text|font size|text slot|delimiter|hide percent
-power=resource bar|power bar|mana bar|role power|smooth fill|tank power|healer power|dps power
-range=range fade|range check|distance check|out of range
-layout_advanced=group layout|layout|growth|direction|columns|rows|collapse empty groups|center solo|small raid
-sorting=sorting|sort|role order|player first|groups first
-scaling=size and scaling|size & scaling|frame scaling|scale|width|height|spacing|group size|raid size|size overrides|resize appearance
-transparency=transparency|alpha|opacity|fade
-anchor=anchoring|anchor|position|move party|move raid|x offset|y offset
-]],
-    gf_bars = [[
-dispel=dispel overlay|overlay style|overlay detects|overlay priority|health bar tint
-dstripe=debuff stripe|stripe edge|stripe height|stripe opacity
-]],
-    gf_auras = [[
-auras=buffs|buff|hots|own buffs|healer buffs|buff position|buff size|buff layer|debuffs|debuff|boss debuff|raid debuff|debuff position|debuff size|debuff layer
-si=spell indicators|custom spell|spell id|indicator spell|healer hots indicators|placed spell icons
-si_style=spell icon style|spell indicator style|spell icon zoom|spell icon scale|spell icon shape|spell icon opacity|spell icon tooltip|]] ..
-[[spell icon cooldown|spell icon swipe|spell icon duration bar|spell icon stack
-]],
-    gf_indicators = [[
-indicators=indicators|focus glow|frame effects
-sicons=status icons|status icon|dead icon|ghost text|offline icon|afk|dnd|ready check|summon|resurrect|phase|leader icon|assist icon|role icon|]] ..
-[[raid marker|advanced status|advanced x offset|advanced y offset|advanced placement|extended x offset|extended y offset
-ci=corner indicators|corner dots|corner indicator|custom spell editor|slot assignments
-]],
-    gf_priority = [[
-overview=priority frames|enable priority|disable priority|important players|priority group frames|priority party frames|duplicate party frames|]] ..
-[[duplicate raid frames|extra party frames|extra raid frames|dungeon priority frames
-who_appears=pin player|pinned players|manual pins|automatic tanks|auto tanks|visible slots|hover hotkey|keybind|remove pin|clear pins
-placement=priority placement|attach priority|right of group|left of group|above group|below group|right of party|left of party|right of raid|]] ..
-[[left of raid|free position|growth|spacing|attachment gap|alignment offset|priority mover|edit mode
-]],
     profiles = [[
 profiles_management=profile management|active profile|rename|copy profile|reset profile
 profiles_specs=spec profiles|specialization|auto switch
 profiles_io=export|import|wago|profile string|backup|share profile
-]],
-    opt_bars = [[
-bars_textures=textures|texture|gradient|bar texture|background texture
-bars_absorb=absorb|heal prediction|incoming heals|shield
-bars_outline=frame outline|outline|bar outline|border thickness|outline texture|border texture
-bars_rounded=rounded|round corners|rounded texture|rounded frames
-bars_highlight=highlight borders|highlight border|dispel border|dispel overlay|aggro border|purge border|boss target border|priority order
-bars_power=bar animation|text accuracy|smooth fill|power animation
 ]],
     opt_fonts = [[
 fonts_global_font=global font|font family|font|font dropdown|sharedmedia|change font|change fonts|where to change font|where change font
 fonts_text_style=text style|outline|shadow|font size
 fonts_name_power_colors=name colors|power colors|name color|power color
 fonts_name_shortening=name shortening|short names|realm names|truncate|names too long
-]],
-    opt_castbar = [[
-castbar_behavior=shake|fill direction|castbar direction|castbar behavior
-castbar_textures=textures|texture|outline|castbar texture
-castbar_empowered=empowered casts|evoker|empower|stage blink|hold cast|release cast
-castbar_name_shortening=name shortening|spell name|cast name|max name length
-castbar_focus_kick=focus kick|target kick|interrupt focus|kick cooldown
-castbar_interrupt_ready=interrupt ready|demon hunter|devour|consume magic|disrupt|kick ready|unavailable fill|unavailable cast fill|]] ..
-[[kick unavailable|interrupt cooldown fill
 ]],
     opt_misc = [[
 misc_language=language|locale|translation|localization|localisation
@@ -704,21 +488,6 @@ misc_startup=startup|welcome|welcome message|version check|versioncheck|notices
 misc_mouseover_highlight=mouseover highlight|hover highlight|hover gradient|hover border|highlight style|highlight size
 misc_tooltips=tooltips|tooltip|unitframe tooltips|group frame tooltips|mouseover tooltip|modifier tooltip
 misc_blizzard_frames=blizzard frames|default frames
-]],
-    classpower = [[
-classpower_display=layout|display|combo points|holy power|soul shards|chi|essence|runes
-classpower_behavior=behavior|prediction|quick actions
-classpower_visuals=style|visual|texture|spacing|colors
-classpower_visibility=auto hide|visibility|hide empty
-classpower_detached_power=detached power|detached power bar|alternate power|dual resource
-classpower_player_hp=player hp bar|second player hp bar|duplicate hp|duplicate health|class resource hp|class resources hp|shared hp text|]] ..
-[[smooth fill|hp shape|follow player power|orb size|hp orb|health orb|hp color|class color|dark mode|hp gradient
-classpower_alt_mana=alternative mana|alt mana|mana bar
-]],
-    auras3_default = [[
-Aura Type=buffs|debuffs|buff|debuff|back|style
-Unit Aura Text=stack size|cooldown size|stack anchor|timer text|unit aura text
-Group Frame Styling=group frame aura style|stack font|cooldown font|cooldown swipe|tooltip|sort by duration|prefer player|aura behavior
 ]],
     opt_colors = [[
 colors_font=global font color|font color
@@ -747,173 +516,6 @@ gameplay_crosshair=combat crosshair|crosshair|targeting|mouse
 ]],
 }
 
-local function SearchRouteApplyPageRows(route, pageKey, normalized)
-    local rows = SEARCH_ROUTE_SECTION_ROWS[SEARCH_UNIT_BY_PAGE[pageKey] and "unit" or pageKey]
-        or (SEARCH_AURA_ROUTE_PAGES[pageKey] and SEARCH_ROUTE_SECTION_ROWS.auras3_default)
-    if rows then SearchRouteApplySectionRows(route, pageKey, normalized, rows) end
-end
-
-local function SearchRouteStatusTab(route, tableName, scope, normalized, advancedTerms, basicTerms)
-    local value = SearchRouteHasAny(normalized, advancedTerms) and "advanced" or (SearchRouteHasAny(normalized, basicTerms) and "basic" or nil)
-    if value then SearchRouteSetTable(route, tableName, scope, value) end
-end
-
-local function SearchRoutePortraitTab(route, unit, normalized)
-    if not SearchRouteHasAny(normalized, "portrait|class icon|avatar|face") then return end
-    local tab
-    if SearchRouteHasAny(normalized,
-        "class portrait style|class icon|portrait background|cast spell icon|portraitclassstyle|portraitbgenabled|portraitcastspellicon")
-    then
-        tab = "advanced"
-    elseif SearchRouteHasAny(normalized,
-        "shape|border|square|circle|rounded|diamond|portraitshape|portraitborderstyle|portraitborderart|portraitborderdirection|" ..
-            "portraitborderthickness|portraitfillborder")
-    then
-        tab = "border"
-    elseif SearchRouteHasAny(normalized,
-        "placement|detached|attach to frame|anchor point|overlay alignment|layer offset|portrait opacity|portraitplacement|portraitdetachedpoint|" ..
-            "portraitdetachedto|portraitoverlayalign|portraitleveloffset|portraitalpha")
-    then
-        tab = "placement"
-    elseif SearchRouteHasAny(normalized,
-        "size override|width override|height override|portrait x|portrait y|portrait zoom|zoom center|portraitsizeoverride|portraitwidth|" ..
-            "portraitheight|portraitoffsetx|portraitoffsety|portraitzoom|portraitpanx|portraitpany")
-    then
-        tab = "geometry"
-    else
-        tab = "general"
-    end
-    SearchRouteSetTable(route, "unitPortraitTabSelection", unit, tab)
-end
-
-local function SearchRouteUnitPage(route, pageKey, normalized)
-    local unit = SEARCH_UNIT_BY_PAGE[pageKey]
-    if not unit then return end
-    if SearchTextKindForText(normalized) then SearchRouteOpenAccordion(route, pageKey, "text") end
-    SearchRouteTextState(route, "unitTextTabSelection", "unitTextSlotSelection", unit, normalized)
-    SearchRoutePortraitTab(route, unit, normalized)
-    SearchRouteStatusTab(route, "unitStatusTabSelection", unit, normalized,
-        "advanced status|status icon advanced|advanced x offset|advanced y offset|extended x offset|extended y offset|wide x offset|wide y offset",
-        "status icons|status icon|indicator|level|raid group|group number|raid marker|leader|assist|elite|rare|dead|offline|combat icon|rested|incoming rez")
-    SearchRouteUnitStatusSelection(route, unit, normalized)
-    local auraQuery = SearchRouteHasAny(normalized,
-        "aura|auras|buff|buffs|debuff|debuffs|defensive|defensives|dot|dots|blacklist|whitelist|filter|custom display|custom aura|spell id|style|" ..
-            "appearance|pandemic|stack|cooldown|timer|duration|tooltip|opacity|icon zoom|icon shape|swipe|full frame|effect|ordering|sort by|" ..
-            "custom priority|fixed priority|dynamic priority")
-    if auraQuery then
-        local container
-        if SearchRouteHasAny(normalized, "dots on target|target dots|dot tracker") then container = "custom4" end
-        if unit == "player" and SearchRouteHasAny(normalized,
-            "defensive buff|defensive buffs|player defensive|player defensives|defensive tracker")
-        then
-            container = "custom4"
-        end
-        for index = 1, 4 do
-            if SearchRouteHasAny(normalized, "custom " .. index .. "|custom" .. index) then
-                container = "custom" .. index
-                break
-            end
-        end
-        if not container and SearchRouteHasAny(normalized, "custom aura|custom display|whitelist") then container = "custom1" end
-        if not container and SearchRouteHasAny(normalized, "debuff|debuffs") then container = "debuff" end
-        if not container and SearchRouteHasAny(normalized, "buff|buffs") then container = "buff" end
-        container = container or (type(M.unitAuraTabSelection) == "table" and M.unitAuraTabSelection[unit]) or "buff"
-        local custom = tostring(container):match("^custom") ~= nil
-        local tool
-        if container == "custom4" then
-            if SearchRouteHasAny(normalized,
-                "style|appearance|pandemic|stack|cooldown|timer|duration|tooltip|opacity|icon zoom|icon shape|swipe|full frame|effect")
-            then tool = "style"
-            elseif SearchRouteHasAny(normalized, "layout|position|anchor|offset|size|strata")
-                or SearchRouteHasWord(normalized, "layer")
-            then tool = "layout"
-            elseif SearchRouteHasAny(normalized,
-                "ordering|sort by|sort order|custom priority|fixed priority|dynamic priority")
-            then tool = "behavior"
-            elseif SearchRouteHasAny(normalized, "filter|only mine|hide permanent") then tool = "filters"
-            elseif unit == "player" and SearchRouteHasAny(normalized,
-                "defensive|defensives|spell|track|list")
-            then tool = "defensives"
-            elseif SearchRouteHasAny(normalized, "dot|dots|spell|track|list") then tool = "dots"
-            else tool = "setup" end
-        elseif custom then
-            if SearchRouteHasAny(normalized,
-                "style|appearance|stack|cooldown|timer|duration|tooltip|opacity|icon zoom|icon shape|swipe|full frame|effect")
-            then tool = "style"
-            elseif SearchRouteHasAny(normalized, "ordering|sort by|sort order") then tool = "behavior"
-            elseif SearchRouteHasAny(normalized, "whitelist|allow list|allowlist") then tool = "whitelist"
-            elseif SearchRouteHasAny(normalized, "filter|only mine|hide permanent") then tool = "filters"
-            -- `layer` must be a whole word: substring matching also finds it in
-            -- `player`, which incorrectly routed "player custom aura setup" to
-            -- the Layout workspace.
-            elseif SearchRouteHasAny(normalized, "layout|position|anchor|offset|size|strata")
-                or SearchRouteHasWord(normalized, "layer")
-            then tool = "layout"
-            else tool = "setup" end
-        else
-            if SearchRouteHasAny(normalized, "blacklist|ignore list|block list") then tool = "blacklist"
-            elseif SearchRouteHasAny(normalized, "filter|only mine|dispellable|stealable|boss aura|hide permanent|no timer|no duration") then tool = "filters"
-            elseif SearchRouteHasAny(normalized, "ordering|sort by|sort order") then tool = "behavior"
-            elseif SearchRouteHasAny(normalized,
-                "style|appearance|stack|cooldown|timer|duration|tooltip|opacity|icon zoom|icon shape|swipe|full frame|effect")
-            then tool = "style"
-            else tool = "layout" end
-        end
-        SearchRouteSetTable(route, "unitAuraTabSelection", unit, container)
-        SearchRouteSetNestedTable(route, "unitAuraToolSelection", unit, container, tool)
-    end
-end
-
-local function SearchRouteGroupPage(route, pageKey, normalized)
-    local scope = pageKey ~= "gf_priority" and SearchGroupScopeForText(normalized) or nil
-    if scope then
-        scope = M.NormalizeGroupScope(scope)
-        SearchRouteSetState(route, "gfScope", scope)
-    end
-    if pageKey == "gf_layout" then
-        if SearchTextKindForText(normalized) then SearchRouteOpenAccordion(route, pageKey, "text") end
-        SearchRouteTextState(route, "gfTextTabSelection", "gfTextSlotSelection", scope or M.gfScope or "party", normalized)
-        if SearchRouteHasAny(normalized, "portrait|class icon|2d portrait|avatar|face") then
-            SearchRouteOpenAccordion(route, pageKey, "portrait")
-            SearchRouteSetState(route, "gfScope", "party")
-            SearchRoutePortraitTab(route, "gf_party", normalized)
-        end
-    elseif pageKey == "gf_indicators" then
-        local tabScope = scope or M.gfScope or "party"
-        SearchRouteStatusTab(route, "gfStatusIconTabSelection", tabScope, normalized,
-            "advanced status|status icon advanced|advanced x offset|advanced y offset|advanced placement|extended x offset|extended y offset|layer",
-            "status icons|status icon|ready check|summon|resurrect|phase|dead|ghost|offline|afk|dnd|leader icon|assist icon|role icon|raid marker")
-        SearchRouteGroupStatusSelection(route, normalized)
-        local cornerSlot = SearchFirstMatch(normalized, CORNER_SLOT_TERMS)
-        if cornerSlot then SearchRouteSetState(route, "gfCornerSlotSelection", cornerSlot) end
-    elseif pageKey == "gf_auras" and SearchRouteHasAny(normalized,
-        "aura|auras|buff|buffs|debuff|debuffs|blacklist|filter|layout|position|anchor|growth|icon size|external defensive|external defensives|" ..
-            "externals|layer|style|appearance|stack|cooldown|timer|duration|tooltip|opacity|icon zoom|icon shape|swipe|ordering|sort by|sort order")
-    then
-        local activeScope = scope or M.gfScope or "party"
-        local lane = SearchRouteHasAny(normalized, "external defensives|external defensive|externals") and "externals"
-            or (SearchRouteHasAny(normalized, "debuff|debuffs") and "debuff"
-            or (SearchRouteHasAny(normalized, "buff|buffs") and "buff" or nil))
-        lane = lane or (type(M.gfAuraLaneSelection) == "table" and M.gfAuraLaneSelection[activeScope]) or "buff"
-        local orderingQuery = SearchRouteHasAny(normalized, "ordering|sort by|sort order")
-        local styleQuery = SearchRouteHasAny(normalized,
-            "style|appearance|stack|cooldown|timer|duration|tooltip|opacity|icon zoom|icon shape|swipe")
-        local tool
-        if lane == "externals" then
-            -- External Defensives deliberately expose only Layout, Ordering
-            -- and Style. Duplicate handling such as Auto-blacklist from Buffs
-            -- remains part of Layout.
-            tool = orderingQuery and "behavior" or (styleQuery and "style" or "layout")
-        else
-            tool = SearchRouteHasAny(normalized, "blacklist|ignore list|block list") and "blacklist"
-                or (SearchRouteHasAny(normalized, "filter|only mine|dispellable|stealable|boss aura|hide permanent|no timer|no duration") and "filters"
-                or (orderingQuery and "behavior" or (styleQuery and "style" or "layout")))
-        end
-        SearchRouteSetTable(route, "gfAuraLaneSelection", activeScope, lane)
-        SearchRouteSetNestedTable(route, "gfAuraToolSelection", activeScope, lane, tool)
-    end
-end
-
 local function SearchRouteGlobalPage(route, pageKey, normalized)
     if pageKey == "profiles" then
         local exportKind = SearchFirstMatch(normalized, PROFILE_EXPORT_TERMS)
@@ -922,34 +524,12 @@ local function SearchRouteGlobalPage(route, pageKey, normalized)
         if importCreateNew ~= nil then SearchRouteSetState(route, "profileImportCreateNew", importCreateNew) end
     elseif pageKey == "modules" then
         SearchRouteOpenAccordion(route, pageKey, "modules_style")
-    elseif pageKey == "opt_bars" then
-        local scope = SearchGlobalScopeForText(normalized)
-        if scope then SearchRouteSetGeneral(route, "hpPowerTextSelectedKey", scope) end
     elseif pageKey == "opt_fonts" then
         local scope = SearchGlobalScopeForText(normalized)
         if scope then SearchRouteSetGeneral(route, "_fontScopeKey", scope) end
         if not scope and SearchRouteHasAny(normalized, "font|fonts|global font|font family|font dropdown|sharedmedia|change font|change fonts|" ..
             "where to change font|where change font|schriftart|schriftart aendern|schrift aendern") then
             SearchRouteSetGeneral(route, "_fontScopeKey", "shared")
-        end
-    elseif SEARCH_AURA_ROUTE_PAGES[pageKey] then
-        local container = SearchAuraStyleContainer(normalized)
-        if pageKey == "auras3_buffs" then container = "buff"
-        elseif pageKey == "auras3_debuffs" then container = "debuff" end
-        -- Global Aura Style exposes five preview contexts. Reserved products
-        -- are preview-only here; their Deep Style controls still route through
-        -- the owning UnitFrame search records.
-        if container ~= "buff" and container ~= "debuff"
-            and container ~= "playerDefensives" and container ~= "targetDots" and container ~= "externals"
-        then
-            container = nil
-        end
-        if container then
-            SearchRouteSetState(route, "auraStyleContainer", container)
-            SearchRouteSetState(route, "auraAppearanceContainer", container)
-            if container == "buff" or container == "debuff" then
-                SearchRouteSetState(route, "auraStyleGFLane", container)
-            end
         end
     elseif pageKey == "opt_colors" then
         local powerToken = SearchPowerColorTokenForText(normalized)
@@ -963,15 +543,15 @@ local function SearchRouteGlobalPage(route, pageKey, normalized)
     end
 end
 local function SearchRouteForTarget(pageKey, query, fallback)
+    if M.editorSources[pageKey] then return end
     local normalized = NormalizeSearchText((query or "") .. " " .. (fallback or ""))
     if normalized == "" then return nil end
     if pageKey == "home" then
         return SearchFirstMatch(normalized, DASHBOARD_ROUTE_TERMS)
     end
     local route = SearchNewRoute()
-    SearchRouteApplyPageRows(route, pageKey, normalized)
-    SearchRouteUnitPage(route, pageKey, normalized)
-    SearchRouteGroupPage(route, pageKey, normalized)
+    local rows = SEARCH_ROUTE_SECTION_ROWS[pageKey]
+    if rows then SearchRouteApplySectionRows(route, pageKey, normalized, rows) end
     SearchRouteGlobalPage(route, pageKey, normalized)
     local selectedValue1
     if not (SearchRouteIsEmpty(route)) then selectedValue1 = route end
@@ -1131,9 +711,6 @@ local function ApplyRouteSectionsInPlace(pageKey, route)
             local section = entry.sections[key:sub(#prefix + 1)]
             local collapsible = section and section._msuf2CollapsibleEntry
             local wanted = value and true or false
-            if wanted and pageKey == "opt_bars" and collapsible and collapsible._msuf2EnsureVisible then
-                collapsible._msuf2EnsureVisible(collapsible)
-            end
             if collapsible and collapsible.SetOpenImmediate and (collapsible.open == true) ~= wanted then
                 collapsible.SetOpenImmediate(wanted)
             end
@@ -1175,7 +752,8 @@ local function ScrollToSearchAnchor(pageKey, query, fallback, preferredAnchor, e
                 M.scrollFrame:SetVerticalScroll(offset)
             end
         end
-        HighlightSearchAnchor(wrapper, region, fixedRoot)
+        local exactControl = exactTarget and (tostring(exactTarget.controlId or "") ~= "" or tostring(exactTarget.settingKey or "") ~= "")
+        HighlightSearchAnchor(wrapper, region, fixedRoot, exactControl)
     end
     if opened then RunSoon(finish) else finish() end
     -- Recheck on the existing bounded 0/0.05-second cycle so accordion growth
@@ -1192,7 +770,7 @@ end
 -- linked view and the widget's prepare hook only confirms the selection;
 -- rebuilding from inside the prepare hook instead would re-register the
 -- control mid-resolution and orphan the anchor widget.
--- Release-link views (M.DeclareExactViewContract and the Bars scope): the
+-- Release-link views (the exact-view contracts and the Bars scope): the
 -- route selects the view before the page builds; the control's hook confirms
 -- it. Returns nil for every other kind.
 local function SearchRouteExactView(route, pageKey, exactTarget)
@@ -1202,67 +780,13 @@ local function SearchRouteExactView(route, pageKey, exactTarget)
         if pageKey == "home" and (value == "dashboardScalingOpen" or value == "dashboardRecoveryOpen"
             or value == "dashboardSupportOpen") then SearchRouteSetState(route, value, true) end
         return route
-    elseif kind == "auraStyleContainer" then
-        route = type(route) == "table" and route or {}
-        if pageKey == "auras3_styling" and value == "buff" then SearchRouteSetState(route, "auraAppearanceContainer", value) end
-        return route
     elseif kind == "fontScope" then
         route = type(route) == "table" and route or {}
         if pageKey == "opt_fonts" and value == "nameplates" then SearchRouteSetGeneral(route, "_fontScopeKey", value) end
         return route
-    elseif kind == "barsScope" then
-        route = type(route) == "table" and route or {}
-        if pageKey == "opt_bars" and value == "shared" then SearchRouteSetGeneral(route, "hpPowerTextSelectedKey", value) end
-        return route
-    elseif kind == "barsAbsorbTab" then
-        route = type(route) == "table" and route or {}
-        if pageKey == "opt_bars" then
-            SearchRouteSetGeneral(route, "hpPowerTextSelectedKey", "shared")
-            SearchRouteSetTable(route, "globalBarsAbsorbTabSelection", "shared", value)
-        end
-        return route
-    elseif kind == "unitStatusIndicator" or (kind == "menuTab" and exactTarget.sectionId == "status_icons") then
-        route = type(route) == "table" and route or {}
-        local unit = SEARCH_UNIT_BY_PAGE[pageKey]
-        local selections = route.tables and route.tables.unitStatusSelection
-        local selected = kind == "unitStatusIndicator" and value or (selections and selections[unit])
-        route = {}
-        if unit then
-            local spec = selected and M.UnitPage.FindStatusSpec(unit, selected)
-            M.unitStatusSelection = M.unitStatusSelection or {}
-            if spec and spec.value == selected then M.unitStatusSelection[unit] = selected end
-            M.unitStatusTabSelection = M.unitStatusTabSelection or {}
-            M.unitStatusTabSelection[unit] = "basic"
-            SearchRouteOpenAccordion(route, pageKey, "status_icons")
-        end
-        return route
-    elseif kind == "unitTextureLayer" then
-        route = type(route) == "table" and route or {}
-        local unit, slot, tab = SEARCH_UNIT_BY_PAGE[pageKey], value:match("^([123])_(%a+)$")
-        if unit and slot then
-            SearchRouteSetTable(route, "unitTexLayerSlot", unit, tonumber(slot))
-            SearchRouteSetTable(route, "unitTexLayerTab", unit, tab)
-        end
-        return route
-    elseif kind == "groupStatus" or kind == "groupCornerSlot" then
-        route = type(route) == "table" and route or {}
-        local scope, view = value:match("^(%a+)_(%w+)$")
-        if pageKey == "gf_indicators" and scope then
-            SearchRouteSetState(route, "gfScope", M.NormalizeGroupScope(scope))
-            if kind == "groupStatus" then
-                route = {}
-                M.SetMenuStateValue("gfScope", M.NormalizeGroupScope(scope))
-                M.SetMenuStateValue("gfStatusIconSelection", view)
-                M.gfStatusIconTabSelection = M.gfStatusIconTabSelection or {}
-                M.gfStatusIconTabSelection[M.NormalizeGroupScope(scope)] = "basic"
-                SearchRouteOpenAccordion(route, pageKey, "sicons")
-            else
-                SearchRouteSetState(route, "gfCornerSlotSelection", view)
-            end
-        end
-        return route
     end
 end
+
 local function SearchRouteApplyExactPrepare(route, pageKey, exactTarget)
     if type(exactTarget) ~= "table" then return route end
     if pageKey == "opt_fonts" and exactTarget.settingKey == "general.characterNameParts" then
@@ -1270,66 +794,9 @@ local function SearchRouteApplyExactPrepare(route, pageKey, exactTarget)
         SearchRouteSetGeneral(route, "_fontScopeKey", "shared")
         return route
     end
-    local workspaceKind = exactTarget.prepareKind == "classPowerStyleTab" and "class"
-        or exactTarget.prepareKind == "classPowerWorkspace" and exactTarget.prepareValue
-        or ("|" .. tostring(exactTarget.prepareContracts or "") .. "|"):match("|classPowerWorkspace=([^=|]+)=%*|")
-    if pageKey == "classpower" and workspaceKind then
-        local kind = workspaceKind
-        if kind == "class" or kind == "power" or kind == "hp" or kind == "mana" or kind == "extras" then
-            -- This page relayouts one graph in place; query-derived routes must
-            -- not invalidate it when the ephemeral resource selection changes.
-            route = {}
-            M.ClassPowerWorkspace.Select(kind)
-            local entry = M.cache and M.cache[pageKey]
-            local section = entry and entry.sections and entry.sections[exactTarget.sectionId]
-            if section then M.Widgets.FocusCollapsibleSection(section, { scroll = false, flash = false })
-            elseif exactTarget.sectionId then SearchRouteOpenAccordion(route, pageKey, exactTarget.sectionId) end
-        end
-        return route
-    end
-    if exactTarget.prepareKind == "groupScope" then
-        local scope = exactTarget.prepareValue
-        if scope == "party" or scope == "raid" or scope == "mythicraid" then
-            route = type(route) == "table" and route or {}
-            SearchRouteSetState(route, "gfScope", M.NormalizeGroupScope(scope))
-        end
-        return route
-    end
-    if exactTarget.prepareKind == "groupSizingTab" then
-        local tab = exactTarget.prepareValue
-        if pageKey == "gf_layout" and exactTarget.sectionId == "scaling"
-            and (tab == "general" or tab == "tier10" or tab == "tier20" or tab == "tier25" or tab == "tier40") then
-            route = type(route) == "table" and route or {}
-            SearchRouteOpenAccordion(route, pageKey, "scaling")
-        end
-        return route
-    end
-    if exactTarget.prepareKind == "groupAuraWorkspace" then
-        local scope, lane, tool = tostring(exactTarget.prepareValue or ""):match("^(%w+)_(%w+)_(%w+)$")
-        if pageKey ~= "gf_auras"
-            or (scope ~= "party" and scope ~= "raid" and scope ~= "mythicraid")
-            or (lane ~= "buff" and lane ~= "debuff" and lane ~= "externals")
-            or not tool
-        then
-            return route
-        end
-        route = type(route) == "table" and route or {}
-        SearchRouteSetState(route, "gfScope", scope)
-        SearchRouteSetTable(route, "gfAuraLaneSelection", scope, lane)
-        SearchRouteSetNestedTable(route, "gfAuraToolSelection", scope, lane, tool)
-        return route
-    end
-    local viewRoute = SearchRouteExactView(route, pageKey, exactTarget)
-    if viewRoute then return viewRoute end
-    if exactTarget.prepareKind ~= "unitAuraWorkspace" then return route end
-    local unit = SEARCH_UNIT_BY_PAGE[pageKey]
-    local tab, tool = tostring(exactTarget.prepareValue or ""):match("^(%w+)_(%w+)$")
-    if not unit or not tab then return route end
-    route = type(route) == "table" and route or {}
-    SearchRouteSetTable(route, "unitAuraTabSelection", unit, tab)
-    SearchRouteSetNestedTable(route, "unitAuraToolSelection", unit, tab, tool)
-    return route
+    return SearchRouteExactView(route, pageKey, exactTarget) or route
 end
+
 local TARGET_RESOLVERS, TARGET_RESOLVER_ORDER = {}, {}
 function M.RegisterSearchTargetResolver(name, resolver)
     assert(type(name) == "string" and name ~= "", "named search resolver required")
@@ -1353,6 +820,16 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
     end
     if SearchCombatLocked() or (not (M.frame and M.frame.IsShown and M.frame:IsShown())) then return false, false, false end
     if M.nav and M.nav.searchBox then M.nav.searchBox:ClearFocus() end
+    if M.editorSources[pageKey] then
+        if not exactTarget then
+            local opened = M.EditorPilot.Navigate(pageKey)
+            return opened and true or false, false, false
+        end
+        local matched, reason = M.EditorPilot.RevealResult(pageKey, exactTarget)
+        -- A cold editor has no width until its first layout, which paints and flashes the row it already selected.
+        local revealed = matched == true or reason == "layout"
+        return revealed, revealed, revealed
+    end
     local routingFallback = fallback
     if type(exactTarget) == "table" and type(exactTarget.settingKey) == "string" then
         routingFallback = tostring(fallback or "") .. " " .. exactTarget.settingKey
@@ -1361,10 +838,14 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
         and (pageKey ~= "profiles" or not M.ProfileSearch.Prepare(exactTarget)) then return false, false, false end
     route = route or SearchRouteForTarget(pageKey, query, routingFallback)
     route = SearchRouteApplyExactPrepare(route, pageKey, exactTarget)
+    local editorScope = exactTarget and exactTarget.editorScope
+    if (editorScope == "shared" or editorScope == "target") and pageKey == "opt_fonts" then
+        route = route or {}
+        SearchRouteSetGeneral(route, "_fontScopeKey", editorScope)
+    end
     if exactTarget and exactTarget.sectionId then
         route = type(route) == "table" and route or {}
         SearchRouteOpenAccordion(route, pageKey, exactTarget.sectionId)
-        if exactTarget.prepareKind == "unitAuraWorkspace" then SearchRouteOpenAccordion(route, pageKey, "auras") end
     end
     local routeChanged = ApplySearchRoute(pageKey, route)
     if routeChanged then preferredAnchor = nil end
@@ -1375,14 +856,6 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
         local entry = M.cache and M.cache[pageKey]
         if entry and entry.wrapper then
             region, exactMatched = FindCurrentSearchAnchor(pageKey, query, fallback, preferredAnchor, exactTarget)
-        end
-        -- A cached aura view can predate a lazily materialized style section.
-        -- Repair that incomplete view once; ordinary exact opens keep its tree.
-        if not region and exactTarget and exactTarget.prepareKind == "unitAuraWorkspace"
-            and exactTarget.controlId and not M.RuntimeControlCatalog.Get(exactTarget.controlId) then
-            M.RepaintPageAfterDataChange(pageKey, "exact-aura-view", { rebuild = true })
-            ApplyRouteSectionsInPlace(pageKey, route)
-            region, exactMatched = FindCurrentSearchAnchor(pageKey, query, fallback, nil, exactTarget)
         end
     end
     RunSoon(function() ScrollToSearchAnchor(pageKey, query, fallback, preferredAnchor, exactTarget) end)

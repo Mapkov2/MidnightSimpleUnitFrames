@@ -18,12 +18,10 @@ local requiredFunctions = {
     "BuildPageEntry",
     "InvalidatePage",
     "QueueVisiblePageLayoutSettle",
-    "ResumeClassPowerPreview",
     "ResumeGFNativePreviews",
     "ResumePinnedPreviews",
     "ReleaseGFNativePreviews",
     "ReleasePinnedPreviews",
-    "GuidedTourOnPageSelected",
     "OpenExactSettingControl",
     "ShowLocaleReloadRequired",
 }

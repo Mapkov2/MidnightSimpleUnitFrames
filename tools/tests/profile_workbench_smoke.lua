@@ -1,5 +1,11 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
+-- Stock Lua 5.1 accepts a zero divisor. WoW 12.2 raises before the checkpoint can be saved.
+local source = assert(io.open(root .. "/MidnightSimpleUnitFrames/State/MSUF_ProfileWorkbench.lua", "rb"))
+local compare = assert(source:read("*a"):match("local function ShareTable%b()(.-)\nend"))
+source:close()
+assert(not compare:match("1%s*/"), "snapshot comparison must not take the reciprocal of zero")
+
 local Open = assert(loadfile(root .. "/tools/tests/menu_l4_world.lua"))()
 local mw = Open(root, flavor, { page = "home", clientScriptBindings = true, tocMetadata = true,
     beforeCore = function(world)
@@ -19,6 +25,7 @@ do
     local function MakePoint(id, width, zero, extra)
         return { id = id, label = "Version " .. id, profile = F.ProfileName(db), bytes = 128,
             snapshot = { core = { player = { width = width }, layout = { [0] = false, name = "Layout" },
+                zeros = { positive = 0, negative = -1 / math.huge },
                 signed = { value = zero }, unknown = extra and { [7] = "" } or {} },
                 providers = { test = { nested = { [false] = true } } } } }
     end
@@ -32,6 +39,7 @@ do
     assert(newer.snapshot.core.layout == older.snapshot.core.layout, "exact layouts did not share storage")
     assert(newer.snapshot.providers == older.snapshot.providers, "exact providers did not share storage")
     assert(newer.snapshot.core.player ~= older.snapshot.core.player, "differing settings were shared")
+    assert(newer.snapshot.core.zeros == older.snapshot.core.zeros, "zeros with matching signs did not share storage")
     assert(newer.snapshot.core.signed ~= older.snapshot.core.signed, "signed zero was merged")
     assert(newer.snapshot.core.unknown ~= older.snapshot.core.unknown, "missing and explicit values were merged")
     assert(H.Literal(meta) == originalText, "saved restore points changed during compaction")
@@ -90,9 +98,16 @@ assert(W.ApplySnapshot(restore, "Provider failure") == false)
 assert(external.color == 1, "failed provider is rolled back")
 for i = 1, 16 do assert(W.Checkpoint("Version " .. i)) end
 assert(#W.Points() <= 12, "history is bounded")
+-- The harness runs no OnUpdate: build the open bodies the page defers to later frames, as the client's next frames do.
+local function BuildDeferred()
+    for _, body in pairs(M.cache.profiles.sections) do
+        if body._msuf2CollapsibleEntry.open then M.Widgets.EnsureSectionContent(body) end
+    end
+end
 assert(mw:Select("profiles"))
 mw:RunTimers()
 M.Theme.StopAllMenuAnimations()
+BuildDeferred()
 local page = assert(M.cache.profiles)
 assert(#page.searchWidgets > 20, "normal menu exposes actionable workbench controls")
 local function Control(suffix)
@@ -123,6 +138,38 @@ assert(variants.MatchSignature(db) == (flavor == "Forever" and 2 or 0))
 mode = true
 assert(variants.MatchSignature(db) == (flavor == "Forever" and 1 or 0))
 db.profileVariants, mw.env.InputUtil = original, input
+do
+    local base = db.player.width
+    local partyX = db.gf_party.offsetX or 0
+    local activeSpec = variants.Context(db).spec
+    local otherTankSpec = tostring(activeSpec == 66 and 73 or 66)
+    db.profileVariants = assert(variants.Validate({ version = 1, entries = {
+        { name = "Healer", conditions = { manual = true }, patch = {
+            { path = { "player", "width" }, value = base + 20 },
+            { path = { "gf_party", "offsetX" }, value = partyX + 180 },
+        } },
+        { name = "Tank", conditions = { specs = { [otherTankSpec] = true } }, patch = {
+            { path = { "gf_party", "offsetX" }, value = partyX - 120 },
+        } },
+        { name = "DPS", patch = {
+            { path = { "player", "width" }, value = base + 10 },
+            { path = { "gf_party", "offsetX" }, value = partyX + 40 },
+        } },
+    } }))
+    assert(variants.ApplyEquipmentVariant("Healer"))
+    assert(db.player.width == base + 20 and db.gf_party.offsetX == partyX + 180,
+        "the assigned equipment variant must win an automatic layout")
+    assert(variants.ApplyEquipmentVariant("Healer") and db.player.width == base + 20,
+        "re-equipping the set toggled its variant off")
+    assert(variants.ApplyEquipmentVariant("Tank") and db.gf_party.offsetX == partyX - 120,
+        "the Tank equipment variant could not override a different native specialization")
+    assert(variants.Context(db).spec == activeSpec, "an equipment variant changed the native specialization")
+    assert(variants.ApplyEquipmentVariant(nil) and db.player.width == base + 10 and db.gf_party.offsetX == partyX + 40,
+        "clearing the equipment override did not resume the normal variant conditions")
+    variants.Restore()
+    db.profileVariants = original
+    variants.ResolveCurrent()
+end
 local saved = W.Points()[1]
 mw.world:LoadFile(root .. "/MidnightSimpleUnitFrames/State/MSUF_ProfileWorkbench.lua", "MidnightSimpleUnitFrames", mw.core)
 assert(mw.core.ProfileWorkbench.Points()[1] == saved, "restore points survive module reload through SavedVariables")
@@ -220,6 +267,7 @@ assert(W.CommitReview(nestedReview), "an unchanged valid deep snapshot must not 
 -- Repeated editor actions retain their page, sections and row widgets.
 assert(mw:Select("profiles"))
 mw:RunTimers()
+BuildDeferred()
 page = assert(M.cache.profiles)
 local retained = #mw.world.widgets.frames
 for i = 1, 4 do
@@ -256,6 +304,7 @@ W.ReviewImport = function() return uiReview end
 assert(M.ProfileWorkbenchUI.ReviewImport("pooled-review-fixture"))
 W.ReviewImport = prepareImport
 mw:RunTimers()
+BuildDeferred()
 page = assert(M.cache.profiles)
 retained = #mw.world.widgets.frames
 for i = 1, 20 do

@@ -29,18 +29,6 @@ local IsConfigCombatLocked   = U.IsConfigCombatLocked
 local GetFrameEdgesUI        = EM2.Snap.GetFrameEdgesUI
 local GetCastbarOffsetKeys   = EM2.Nudge.GetCastbarOffsetKeys
 
-local function NotifyGuidedEditModeMoved(key)
-    local menu = MSUF.MSUF2
-    if menu and type(menu.NotifyGuidedEditModeMoved) == "function" then
-        return menu.NotifyGuidedEditModeMoved(key)
-    end
-    local tour = MSUF.GuidedTour6
-    if tour and type(tour.MarkEditModePlacementComplete) == "function" then
-        return tour:MarkEditModePlacementComplete(key)
-    end
-    return false
-end
-
 --- Group drag commits re-apply their kind's geometry (EditMode_Core Util).
 local function RefreshGroupGeometryScoped(kind)
     return U.RefreshGroupGeometryScoped(kind, "EM2_LAYOUT_GROUP_GEOMETRY")
@@ -425,7 +413,6 @@ local tickerActive = false
 local activeDrag
 local idleMoverDirty = false
 local idleHUDDirty = false
-local C_Timer = C_Timer
 local dirtyFlushScheduled = false
 local dirtyFlushGeneration = 0
 
@@ -617,13 +604,9 @@ end
 local function ScheduleDirtyFlush(delay)
     if not tickerActive or dirtyFlushScheduled or activeDrag then return end
     if IsConfigCombatLocked and IsConfigCombatLocked() then return end
-    if not (C_Timer and C_Timer.After) then
-        FlushDirty()
-        return
-    end
     dirtyFlushScheduled = true
     local generation = dirtyFlushGeneration
-    C_Timer.After(delay or 0, function()
+    EM2.State.After("EditMode.DirtyFlush", delay or 0, function()
         dirtyFlushScheduled = false
         if generation ~= dirtyFlushGeneration then return end
         FlushDirty()
@@ -989,7 +972,7 @@ local function BuildDrag(mover, key, cfg, start)
 end
 
 local function ScheduleMoverSyncAfterDrag()
-    C_Timer.After(0.06, function()
+    EM2.State.After("EditMode.MoverSyncAfterDrag", 0.06, function()
         if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
     end)
 end
@@ -1138,7 +1121,6 @@ function Ticker.SetExternalPosition(key, axis, value, relative)
     end
     if applied then
         undo.CommitChange()
-        NotifyGuidedEditModeMoved(key)
     else
         undo.CancelChange()
     end
@@ -1218,7 +1200,6 @@ function Ticker.EndDrag()
 
     if moved then
         moved = d.strategy:commit(d, cx, cy, uiScale) ~= false
-        if moved then NotifyGuidedEditModeMoved(d.key) end
     end
 
     if tickerFrame then

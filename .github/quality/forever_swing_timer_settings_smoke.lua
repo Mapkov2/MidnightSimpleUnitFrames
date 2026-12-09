@@ -655,6 +655,58 @@ assert(profile:find("MSUF.SwingTimer.Apply()",1,true), "profile fanout includes 
 print("PASS Forever Swing Timer module: simultaneous hands, native ownership, equipment, native timers, appearance and profile lifecycle")
 
 assert(swing.SetEnabled(false) and swing.SetEnabled(true))
+do
+    -- Queued-attack cue colors: the common cue color stays the default, and the
+    -- optional per-attack colors follow whichever attack is queued.
+    local queued
+    local isCurrent = C_Spell.IsCurrentSpell
+    C_Spell.IsCurrentSpell = function(name) return name == queued end
+    local main = named.MSUF_SwingTimer_main
+    function main:SetBackdropBorderColor(...) self.border = { ... } end
+    function main.Title:SetTextColor(...) self.color = { ... } end
+    assert(swing.Get("main", "nextSwingAttackColors") == false, "per-attack cue colors must be opt-in")
+    assert(swing.Set("main", "display", "bar") and swing.Set("main", "nextSwingCue", true)
+        and swing.Set("main", "nextSwingText", true))
+    assert(driver.events.CURRENT_SPELL_CAST_CHANGED, "the cue listens for queued attacks")
+    local common = swing.Get("main", "nextSwingColor")
+    queued = "Cleave"
+    event("CURRENT_SPELL_CAST_CHANGED")
+    assert(main.Cue:IsShown() and main.border[1] == common[1] and main.border[3] == common[3]
+        and main.Title.text == "Cleave" and main.Title.color[1] == common[1], "default cue keeps the common color")
+    assert(swing.Set("main", "nextSwingColor845", { 0.1, 0.2, 0.3 }))
+    assert(main.border[2] == common[2], "an attack color applied while per-attack colors were off")
+    assert(swing.Set("main", "nextSwingAttackColors", true))
+    assert(main.border[2] == 0.2 and main.Title.color[3] == 0.3, "queued Cleave did not take its own color")
+    queued = "Heroic Strike"
+    event("ACTIONBAR_UPDATE_STATE")
+    local heroic = swing.Get("main", "nextSwingColor78")
+    assert(main.Title.text == "Heroic Strike" and main.border[1] == heroic[1] and main.border[2] == heroic[2],
+        "switching the queued attack kept the previous attack color")
+    assert(not swing.Set("main", "nextSwingColor78", { 2, 0, 0 }), "an invalid attack color was stored")
+    queued = Secrets.New("boolean")
+    C_Spell.IsCurrentSpell = function() return queued end
+    event("CURRENT_SPELL_CAST_CHANGED")
+    assert(not main.Cue:IsShown(), "a secret queued state must stay neutral")
+    C_Spell.IsCurrentSpell = function(name) return name == queued end
+    queued = "Cleave"
+    assert(swing.Set("main", "nextSwingAttackColors", false))
+    assert(main.border[1] == common[1] and main.border[2] == common[2], "turning per-attack colors off restores the common color")
+    queued = nil
+    event("CURRENT_SPELL_CAST_CHANGED")
+    local frameBorder = swing.Get("main", "borderColor")
+    assert(not main.Cue:IsShown() and main.border[1] == frameBorder[1], "the cleared cue restores the bar border")
+    assert(swing.Set("main", "nextSwingText", false))
+    main.SetBackdropBorderColor, main.Title.SetTextColor = nil, nil
+    C_Spell.IsCurrentSpell = isCurrent
+    local legacyDB = _G.MSUF_DB
+    _G.MSUF_DB = { swingTimers = { enabled = true, main = { nextSwingColor = { 0.5, 0.5, 0.5 } } } }
+    swing.RefreshSettings()
+    assert(swing.Get("main", "nextSwingAttackColors") == false and swing.Get("main", "nextSwingColor")[1] == 0.5,
+        "an old profile keeps its common cue color and no per-attack colors")
+    _G.MSUF_DB = legacyDB
+    swing.RefreshSettings()
+    print("PASS Swing cue colors: common fallback by default, opt-in per-attack colors, secret-neutral queued state, old profiles unchanged")
+end
 local controls,sections,shortcuts={}, {}, {}
 local function bind(_,widget,get,set,meta)
     widget.get,widget.set=get,set
@@ -669,6 +721,11 @@ function W.PageBuilder()
             kind="toggle",label=(title or id).." section",command={get=function() return entry.open==true end,
                 set=function(value) entry.open=value end}}
         section._msuf2CollapsibleEntry=entry
+        return section
+    end, LazyCollapsibleSection=function(self,id,title,_,_,build,opts)
+        local section=self:CollapsibleSection(id,title)
+        opts.shell(section,section._msuf2CollapsibleEntry)
+        build(section,section._msuf2CollapsibleEntry)
         return section
     end }
 end
@@ -696,6 +753,7 @@ end
 function W.Color() error("inline swing color widgets must not be allocated") end
 function W.AttachContextColorShortcut(section,options) shortcuts[section]=options end
 local page
+local menuCombatLocked=false
 local kernelRequire=ns.Require
 ns.Require=function(name,...)
     if name=="MSUF_NormalizeProfileDefaults" then
@@ -726,6 +784,7 @@ ns.MSUF2={
         return {path=path,controlId="menu2.swingtimers.swing."..path, classification=classification, settingKey=options.settingKey}
     end},
     RegisterControlMetadata=noop,
+    BlockCombatAction=function() return menuCombatLocked end,
     StatusBarTextureItems=ns.UI.StatusBarTextureItems,
     GlobalPage={FontValues=function() return {} end},
     ValueTextList=function(...) local list={}; local args={...}; for i=1,#args,2 do list[#list+1]={value=args[i],text=args[i+1]} end; return list end,
@@ -763,12 +822,14 @@ local supportFile=assert(io.open(supportPath,"rb"))
 local supportSource=supportFile:read("*a") supportFile:close()
 assert(loadstring("local M=...\n"..Slice.Function(supportSource,"function M.BindTextInputWidget",supportPath)))(ns.MSUF2)
 assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlSchema.lua"))("MSUF",ns)
-assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_SwingTimersPreview.lua"))("MSUF",ns)
-assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_SwingTimers.lua"))("MSUF",ns)
+assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_SwingTimersPreview.lua"))("MSUF",ns)
+assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_SwingTimers.lua"))("MSUF",ns)
 assert(swing.SetEnabled(false))
-local swingContext = { SetContentHeight = noop, refreshers = {} }
+local swingContext = { SetContentHeight = noop, refreshers = {}, entry = { sections = sections } }
 page.build(swingContext)
 local swingPreview = assert(swingContext._msuf2SwingTimerPreview)
+assert(sections.swing_main and sections.swing_next and not sections.swing_off and not sections.swing_ranged,
+    "only the selected hand builds with the page")
 local function AssertAccordionAlpha(expected)
     for id, section in pairs(sections) do
         local alpha = section._msuf2CollapsibleEntry.outer.alpha or 1
@@ -782,18 +843,26 @@ assert(swing.GetEnabled())
 AssertAccordionAlpha(1)
 controls.enabled.set(false)
 AssertAccordionAlpha(0.48)
+menuCombatLocked=true
+assert(not swingPreview.SelectHand("off") and not sections.swing_off and swingPreview.selected == "main",
+    "a hand not built yet is refused in combat and the selection stays")
+menuCombatLocked=false
 assert(swingPreview.SelectHand("off"))
 AssertAccordionAlpha(0.48)
 controls.enabled.set(true)
 AssertAccordionAlpha(1)
+local resolved = swingContext.entry._msuf2ResolveMissingSection("swing_ranged_text")
+assert(resolved and resolved == sections.swing_ranged_text and swingPreview.selected == "ranged",
+    "a search or Edit Mode link builds and selects the hand of its section")
+AssertAccordionAlpha(1)
 for _, hand in ipairs({ "main", "off", "ranged" }) do
+    assert(swingPreview.SelectHand(hand))
     local width, height = controls[hand .. ".width"], controls[hand .. ".height"]
     assert(width.min == 4 and width.max == 1200 and width.step == 1, hand .. " width slider range")
     assert(height.min == 4 and height.max == 400 and height.step == 1, hand .. " height slider range")
 
     local oldWidth, oldHeight = width.get(), height.get()
     local oldDirection = swing.Get(hand, "direction")
-    assert(swingPreview.SelectHand(hand))
     assert(swing.Set(hand, "direction", "UP"))
     width.set(width.min)
     height.set(height.max)
@@ -876,14 +945,22 @@ for id,name in pairs({[78]="Heroic Strike",[845]="Cleave",[6807]="Maul",[2973]="
     input.set("Go");assert(input.get()=="Go" and swing.Get("main","nextSwingLabel"..id)=="Go", "cue text roundtrip "..id)
     input.set("");assert(swing.Get("main","nextSwingLabel"..id)=="", "clearing a cue text "..id)
 end
-assert(#shortcuts[sections.swing_next].getTargets()==1, "main-hand cue context owns its color")
+local cueTargets=shortcuts[sections.swing_next].getTargets()
+assert(#cueTargets==5, "main-hand cue context owns its common color and one color per queued attack")
+assert(cueTargets[1].getRGB()==swing.Get("main","nextSwingColor")[1], "the first cue target is the common cue color")
+assert(cueTargets[3].label:find("Cleave",1,true), "the attack cue colors are labelled with their attacks")
+cueTargets[3].setRGB(.3,.6,.9)
+assert(swing.Get("main","nextSwingColor845")[2]==.6 and select(2,cueTargets[3].getRGB())==.6, "attack cue color roundtrip")
+local perAttack=assert(controls["main.nextSwingAttackColors"], "the per-attack cue color switch is missing")
+perAttack.set(true);assert(perAttack.get()==true and swing.Get("main","nextSwingAttackColors")==true, "per-attack switch roundtrip")
+perAttack.set(false);assert(swing.Get("main","nextSwingAttackColors")==false)
 print("PASS Swing menu: scoped appearance, text, reach and main-hand cue color menus, real shared media paths, number-only/direction, off-hand lane, reach, next-swing and per-attack cue text controls")
 
 local function CheckSizeHistory()
     local statePath = root .. "/MidnightSimpleUnitFrames/State/"
     assert(loadfile(statePath .. "MSUF_ProfileFields.lua"))("MSUF", ns)
     ns.Util = { DeepCopy = ns.ProfileFields.CopySnapshot }
-    ns.ApplyService = { UnitKeys = {} }
+    ns.ApplyService = { UnitKeys = {}, NoteWrite = noop }
     ns.Public.IsConfigCombatLocked = InCombatLockdown
     ns.PublicGlobals.MSUF_GetCharKey = noop
     ns.PublicGlobals.MSUF_EM_RefreshHistoryControls = noop

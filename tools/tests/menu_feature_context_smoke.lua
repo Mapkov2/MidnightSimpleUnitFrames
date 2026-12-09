@@ -23,29 +23,29 @@ local function Select(page)
     Settle()
 end
 local function Control(page, suffix)
+    -- The closed Import & Export section builds its cards on its first open; a review rebuilds the page.
+    if page == "profiles" then M.Widgets.EnsureSectionContent(M.cache.profiles.sections.profiles_io) end
     for _, widget in ipairs(M.cache[page].searchWidgets or {}) do
         local record = widget._msuf2RuntimeControlRecord
         if record and record.controlId:sub(-#suffix) == suffix then return widget end
     end
     error("control missing: " .. page .. " " .. suffix)
 end
-Select("uf_player")
-M.Search._CoreAPI.OpenSearchTarget("uf_player", "Width", nil, nil, nil, { sectionId = "layout", settingKey = "player.width" })
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local enable = { controlId = "menu2.uf_player.unit.basics.enable_now", settingKey = "player.enabled" }
+Check(M.Search._CoreAPI.OpenSearchTarget("uf_player", "Enable", nil, nil, nil, enable) and M.activeKey == "uf_editor",
+    "search did not reveal the player enable row in the editor")
 Settle()
-local width
-for _, widget in ipairs(M.cache.uf_player.searchWidgets or {}) do
-    local target = widget._msuf2RuntimeControlRecord
-    if target and target.settingKey == "player.enabled" then width = widget break end
-end
+local ui = Rows.Open(mw, "player")
+local width = ui.unitEditorWidgets[ui.inspectedSetting.key]
 Check(width ~= nil, "physical player enable not discoverable")
 local db = M.EnsureDB()
 local factory = assert(core.ProfileFields.CopySnapshot(db))
 core.MSUF_CreateFactoryDefaultProfile = function() return assert(core.ProfileFields.CopySnapshot(factory)) end
 core.PublicGlobals.MSUF_CreateFactoryDefaultProfile = core.MSUF_CreateFactoryDefaultProfile
 db.player.enabled = not factory.player.enabled
-local target = width._msuf2RuntimeControlRecord
-Check(target.pageKey == "uf_player" and target.settingKey == "player.enabled", "setting record captured wrong owner")
-local inspection = core.ProfileWorkbench.InspectSetting(target.settingKey)
+Check(ui.scope == "player" and ui.inspectedSetting.savedKey == enable.settingKey, "setting row captured wrong owner")
+local inspection = core.ProfileWorkbench.InspectSetting(enable.settingKey)
 Check(inspection.effective == db.player.enabled and inspection.default == factory.player.enabled, "inspection values differ")
 local menuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 -- Native tooltip methods needed by the real OnEnter chain.

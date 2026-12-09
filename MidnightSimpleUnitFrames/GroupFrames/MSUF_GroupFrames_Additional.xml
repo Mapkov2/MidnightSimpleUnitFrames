@@ -19,4 +19,19 @@
     </Frames>
     <Scripts><OnLoad function="MSUF_GroupAdditionalUnitOnLoad"/></Scripts>
   </Button>
+  <!-- The party header's child: a member frame plus one nested target bar. The bar's unit is its parent's plus "target"
+       (useparent-unit + unitsuffix: SecureTemplates.lua SecureButton_GetUnit), for clicks and RegisterUnitWatch alike.
+       It stays hidden, unwatched and silent until MSUF_GroupFrames_Additional.lua attaches the member targets. -->
+  <Button name="MSUF_GroupPartyUnitButtonTemplate" inherits="MSUF_GroupHeaderUnitButtonTemplate" virtual="true">
+    <Frames>
+      <Button parentKey="MSUFTarget" inherits="MSUF_GroupAdditionalUnitTemplate" hidden="true">
+        <KeyValues><KeyValue key="_msufMemberTarget" value="true" type="boolean"/></KeyValues>
+        <Attributes>
+          <Attribute name="useparent-unit" type="boolean" value="true"/>
+          <Attribute name="unitsuffix" value="target"/>
+          <Attribute name="type1" value="target"/>
+        </Attributes>
+      </Button>
+    </Frames>
+  </Button>
 </Ui>

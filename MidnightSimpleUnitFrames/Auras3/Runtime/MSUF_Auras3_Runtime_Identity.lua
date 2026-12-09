@@ -7,6 +7,8 @@ MSUF.Auras3RuntimeFactories = MSUF.Auras3RuntimeFactories or {}
 MSUF.Auras3RuntimeFactories.Identity = function(addonName, MSUF, A3, UF, ExportPublic, dependencies)
 local Runtime = A3.Runtime
 local Identity = Runtime.Identity
+-- Filled by the Presence factory, which runs after this one; read at call time.
+local Presence = Runtime.Presence
 local SpellIndicatorsRuntime = A3.SpellIndicators
 local next = next
 local pairs = pairs
@@ -25,14 +27,12 @@ local issecretvalue = dependencies.Platform.issecretvalue
 -- A result the region already shows costs no native call: the last result is
 -- cached on the region (2026-10-26 raid trace: 1,710 writes, 29 ms, in refresh
 -- passes that mostly re-asserted a settled state). Hide and reveal transitions
--- still write whenever the shown alpha changes. A hidden result is cached only
--- on owners whose alpha nothing but these gates writes. ButtonVisuals'
--- SyncContainerGeometry restores lane.alpha on plain lane containers behind
--- this cache; that equals every visible gate value, so a cached visible result
--- stays true there and a cached hidden one would not.
+-- still write whenever the shown alpha changes. Managed unit lanes also
+-- cache zero. Their geometry writer invalidates it when restoring opacity.
 local function GatesOwnAlpha(region)
     local config = region._msufA3NativeLaneConfig
     return region._msufA3GroupSlotsRoot == true or region._msufA3SpellIndicatorRoot == true
+        or region._msufA3DirectIdentityUnitGated == true
         or config ~= nil and config.sensorRoot == true
 end
 
@@ -355,8 +355,10 @@ Identity.SetUnitAuraIdentityOwnerReady = function(container, canAssist, ready)
     -- the registration, SetEnabled(true) is Blizzard's full reparse, and the
     -- reveal above still owns the visible alpha. Only live registered owners
     -- take this path; creation keeps enabling inside RegisterNativeContainer.
+    -- A target/focus that is out of view or phased keeps its owners off
+    -- whatever the polarity (Presence.UnitAuraOwnerPresent).
     if container._msufA3NativeRegistered == true and type(container.SetEnabled) == "function" then
-        container:SetEnabled(polarityVisible == true)
+        container:SetEnabled(polarityVisible == true and Presence.UnitAuraOwnerPresent(container))
     end
     if container._msufA3SpellIndicatorRoot == true then
         any = SpellIndicatorsRuntime.ApplyUnitIdentityGate(

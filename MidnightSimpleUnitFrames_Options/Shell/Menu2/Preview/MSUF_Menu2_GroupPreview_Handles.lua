@@ -17,12 +17,11 @@ local max = math.max
 local HandleStorage = RequireFields("GroupHandles.HandleStorage", M.GroupPreviewHandleStorage,
     "BindSelection BindRefresh BindPositionWriters BindNudge "
     .. "BindExactNudge ManagerCombatLocked RequestBoxRefresh SelectSpellAura")
-local HandleDrag = RequireFields("GroupHandles.HandleDrag", M.GroupPreviewHandleDrag, "BindTextDrag BindDrag BindDragStart ResolveTextDragPixelDelta")
+local HandleDrag = RequireFields("GroupHandles.HandleDrag", M.GroupPreviewHandleDrag, "BindTextDrag BindDrag BindDragStart")
 local HandleView = RequireFields("GroupHandles.HandleView", M.GroupPreviewHandleView,
     "BindHandleFactory CreateLayerHandles BindSpellDrop CreateTextHandles BuildBundle InteractionLevel")
 local InteractionLevel = HandleView.InteractionLevel
 local ManagerCombatLocked = HandleStorage.ManagerCombatLocked
-Handles._ResolveTextDragPixelDelta = HandleDrag.ResolveTextDragPixelDelta
 function Handles.Install(box, deps)
     if not box then return nil end
     local Config = RequireFields("GroupHandles.Config", deps.Config,

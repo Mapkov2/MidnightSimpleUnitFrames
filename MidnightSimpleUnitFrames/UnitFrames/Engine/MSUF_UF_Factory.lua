@@ -317,7 +317,8 @@ local function ResolveConfig(refresh)
   return config
 end
 
-local function ApplyPosition(frame, spec)
+local function ApplyPosition(frame, spec, placement)
+  local viewportPixel = placement and placement.viewportPixel
   if frame._msufDragActive == true then return true end
   if InCombat() then return DeferApply(frame.MSUFUnitKey) end
 
@@ -335,9 +336,11 @@ local function ApplyPosition(frame, spec)
     if not missingCooldownAnchor then
       ScheduleLateAnchorReanchor()
     end
-    if ApplyCachedUnitFrameScreenPosition(frame, key, frame.MSUFUnitKey) then
+    local applied, frameScale = ApplyCachedUnitFrameScreenPosition(frame, key, frame.MSUFUnitKey, placement)
+    if applied then
       SetFrameUnitExternalAnchorProxy(frame, nil)
       frame._msufStableExternalAnchor = nil
+      if MSUF.Client.IsRetail then UF.elements.Borders.RefreshPixelGeometry(frame, nil, viewportPixel, frameScale) end
       return true
     end
     if frame._msufPositionInitialized == true then return true end
@@ -368,9 +371,10 @@ local function ApplyPosition(frame, spec)
       -- otherwise use the safe UIParent fallback and retry on the normal
       -- bounded late-anchor lifecycle.
       externalAnchor = false
-      if ApplyCachedUnitFrameScreenPosition(frame, key, frame.MSUFUnitKey) then
+      if ApplyCachedUnitFrameScreenPosition(frame, key, frame.MSUFUnitKey, placement) then
         SetFrameUnitExternalAnchorProxy(frame, nil)
         frame._msufStableExternalAnchor = nil
+        if MSUF.Client.IsRetail then UF.elements.Borders.RefreshPixelGeometry(frame, nil, viewportPixel) end
         return true
       end
       frame:ClearAllPoints()
@@ -400,6 +404,7 @@ local function ApplyPosition(frame, spec)
     frame._msufLoadedFromScreenCache = nil
   end
   ApplyBossPhysicalBarGeometry(frame)
+  if MSUF.Client.IsRetail then UF.elements.Borders.RefreshPixelGeometry(frame, nil, viewportPixel) end
   frame._msufExternalAnchorFrozen = nil
   return true
 end
@@ -425,7 +430,8 @@ local function IsBossFrame(frame)
   end
   -- Arena frames share the boss stacked-container model, so they inherit the
   -- same physical pixel-snap geometry to keep odd/even stacks phase-identical.
-  return unit:match("^boss%d+$") ~= nil or unit:match("^arena%d+$") ~= nil
+  local family = unit:match("^(%a+)%d+$")
+  return family == "boss" or family == "arena"
 end
 
 -- Boss unitframes are CENTER anchored. At fractional UI scales, odd and even
@@ -528,6 +534,7 @@ local function RefreshBossPhysicalGeometry()
   return changed
 end
 
+Factory.IsBossFrame = IsBossFrame
 Factory.ApplyBossPhysicalBarGeometry = ApplyBossPhysicalBarGeometry
 Factory.RefreshBossPhysicalGeometry = RefreshBossPhysicalGeometry
 ExportPublic("MSUF_ApplyBossPhysicalBarGeometry", ApplyBossPhysicalBarGeometry, false)
@@ -588,24 +595,25 @@ ApplyOne = BuildFactorySpawn(
     UnitWatchRegistered, UnregisterUnitWatch, VariantSwitchesFrame, clickCastRegistered, type, SupportsPlayerResourcePing
 )
 
-local function RunApplyBatch(state, applyOne)
-  local units = state.units
-  for i = 1, #units do
-    if applyOne(units[i], state.config, state.applyMask) == false then state.applied = false end
-  end
+-- The flush and the late-anchor replay are one-item turns of MSUF.RunEach, and the apply batch is one turn per unit,
+-- so a raise cannot leave Surface.batch or the replay latch stuck, and cannot keep the later units of a batch from
+-- their apply. Each step lowers turnDepth as its last statement (after turnResult where the site reads one): a turn
+-- that leaves the count raised did not finish. A count, not a flag: turns nest.
+local ONE_TURN, turnDepth, turnResult = { true }, 0, nil
+
+local function RunApplyUnit(_, _, state, applyOne, unit)
+  if applyOne(unit, state.config, state.applyMask) == false then state.applied = false end
+  turnDepth = turnDepth - 1
 end
 
-local function EndApplyBatch(_, state)
-  UF.Surface.EndBatch(state.unit)
-end
-
-local function FlushApplyBatch(state)
+local function FlushApplyBatch(_, _, state)
   if UF.FlushDeferredRefreshes and UF.FlushDeferredRefreshes() == false then state.applied = false end
   if EnsureCooldownWidthObservers then EnsureCooldownWidthObservers() end
+  if MSUF.Client.IsRetail then UF.elements.Borders.RefreshAttachedUnits() end
+  turnDepth = turnDepth - 1
 end
 
-local function FinishApplyBatch(ok, state)
-  if not ok then state.applied = false end
+local function FinishApplyBatch(state)
   if state.unit == nil then
     local spawned = true
     for i = 1, #UF.unitOrder do
@@ -615,14 +623,38 @@ local function FinishApplyBatch(ok, state)
     UF.spawned = spawned
     UF.initialized = spawned
   end
-  -- EndBatch also runs if a deferred refresh or width observer raises. The
-  -- outer boundary restores the batch before propagating a raising reporter.
-  if not MSUF.RunUnitFrameApply(FlushApplyBatch, EndApplyBatch, state) then state.applied = false end
+  -- EndBatch also runs if a deferred refresh or width observer raises: the flush is its own turn.
+  local depth = turnDepth
+  turnDepth = depth + 1
+  MSUF.RunEach(ONE_TURN, FlushApplyBatch, state)
+  UF.Surface.EndBatch(state.unit)
+  if turnDepth ~= depth then
+    turnDepth = depth
+    state.applied = false
+  end
   if state.spawning then
     Dep("MSUF_FocusKickDriver_ForceUpdate")()
     Dep("MSUF_KickReady_RefreshAll")()
   end
   Dep("MSUF_ArenaTrinkets_RefreshLayout")(state.unit)
+end
+
+local function ApplyBatch(state)
+  UF.Surface.BeginBatch()
+  local units = state.units
+  for i = 1, #units do
+    local depth = turnDepth
+    turnDepth = depth + 1
+    MSUF.RunEach(ONE_TURN, RunApplyUnit, state, ApplyOne, units[i])
+    if turnDepth ~= depth then
+      -- The unit that raised keeps its retry; the batch goes on with the next unit.
+      turnDepth = depth
+      state.applied = false
+      RetryApply(units[i])
+    end
+  end
+  FinishApplyBatch(state)
+  return state.applied
 end
 
 function Factory.SpawnAll(applyMask)
@@ -641,11 +673,9 @@ function Factory.SpawnAll(applyMask)
   end
   if UF.DisableBlizzardFrames then UF.DisableBlizzardFrames() end
   Factory.spawnPending = true
-  local state = { units = UF.unitOrder, config = config, applyMask = applyMask, spawning = true, applied = true }
-  UF.Surface.BeginBatch()
-  local ok = MSUF.RunUnitFrameApply(RunApplyBatch, FinishApplyBatch, state, ApplyOne)
-  if ok and state.applied then Factory.spawnPending = nil end
-  return ok and state.applied
+  local applied = ApplyBatch({ units = UF.unitOrder, config = config, applyMask = applyMask, spawning = true, applied = true })
+  if applied then Factory.spawnPending = nil end
+  return applied
 end
 
 function Factory.Apply(unit, applyMask)
@@ -656,19 +686,11 @@ function Factory.Apply(unit, applyMask)
 
   local units = unit and UF.UnitsForConfigKey and UF.UnitsForConfigKey(unit)
   if unit and not units then return true end
-  local state = { unit = unit, units = units or UF.unitOrder, config = config, applyMask = applyMask, applied = true }
-  UF.Surface.BeginBatch()
-  local ok = MSUF.RunUnitFrameApply(RunApplyBatch, FinishApplyBatch, state, ApplyOne)
-  return ok and state.applied
+  return ApplyBatch({ unit = unit, units = units or UF.unitOrder, config = config, applyMask = applyMask, applied = true })
 end
 
-local function FinishForcedPosition(ok, frame)
-  if not ok then RetryApply(frame.MSUFUnitKey) end
-end
-
-local function ForceFramePosition(frame, spec)
-  local ok, applied = MSUF.RunUnitFrameApply(ApplyPosition, FinishForcedPosition, frame, spec)
-  if not ok or applied == false then
+local function ForceFramePosition(frame, spec, placement)
+  if ApplyPosition(frame, spec, placement) == false then
     RetryApply(frame.MSUFUnitKey)
     return false
   end
@@ -688,20 +710,22 @@ function Factory.ForceReanchor(unit)
   local units = unit and UF.UnitsForConfigKey and UF.UnitsForConfigKey(unit)
   if unit and not units then return false end
   local success = true
+  local placement = { viewportPixel = MSUF.Client.IsRetail and UF.GetScreenPixelSize() }
   if units then
     for i = 1, #units do
       local frame = UF.frames[units[i]]
       local spec = frame and config.GetSpec(units[i])
-      if spec and ForceFramePosition(frame, spec) == false then success = false end
+      if spec and ForceFramePosition(frame, spec, placement) == false then success = false end
     end
   else
     for i = 1, #UF.unitOrder do
       local managedUnit = UF.unitOrder[i]
       local frame = UF.frames[managedUnit]
       local spec = frame and config.GetSpec(managedUnit)
-      if spec and ForceFramePosition(frame, spec) == false then success = false end
+      if spec and ForceFramePosition(frame, spec, placement) == false then success = false end
     end
   end
+  if MSUF.Client.IsRetail then UF.elements.Borders.RefreshAttachedUnits(placement.viewportPixel) end
   return success
 end
 
@@ -880,6 +904,7 @@ local function ThawFrozenExternalAnchors()
       end
     end
   end
+  if did and MSUF.Client.IsRetail then UF.elements.Borders.RefreshAttachedUnits() end
   return did
 end
 
@@ -918,8 +943,8 @@ local deferredDriverArmed = false
 
 local function DeferredOnEvent(self)
   if InCombat() then return end
-  -- Keep the driver armed until the real drains complete, including a raising
-  -- reporter. A retained job must be reachable on the next combat end.
+  -- Keep the driver armed until the real drains complete, also when one of them
+  -- raises. A retained job must be reachable on the next combat end.
   if UF.ApplyDirty then UF.ApplyDirty() end
   ThawFrozenExternalAnchors()
   FlushExternalAnchorRefreshAfterCombat()
@@ -976,9 +1001,7 @@ local cooldownWidthRegenDriver
 
 local cooldownWidthRegenArmed = false
 
-local function EnsureCooldownWidthRegenDriver(batchSucceeded)
-  -- Also the cold batch's boundary finish: success needs no retry route.
-  if batchSucceeded == true then return true end
+local function EnsureCooldownWidthRegenDriver()
   if cooldownWidthRegenArmed then return true end
   if not cooldownWidthRegenDriver then
     cooldownWidthRegenDriver = CreateFrame("Frame")
@@ -1094,12 +1117,6 @@ local function FlushCooldownWidthRefresh()
   return true
 end
 
--- This cold geometry batch may abort in any native width writer. Register its
--- resume before reporting, since even the client's error handler can raise.
-local function RunCooldownWidthRefresh()
-  MSUF.RunUnitFrameApply(FlushCooldownWidthRefresh, EnsureCooldownWidthRegenDriver)
-end
-
 ScheduleCooldownWidthRefresh = function(source, castbarOnly, trustedConfig, skipAnchorSchedule)
   local requestedMask = NormalizeCooldownWidthMask(source)
   if requestedMask == 0 then return false end
@@ -1149,9 +1166,9 @@ ScheduleCooldownWidthRefresh = function(source, castbarOnly, trustedConfig, skip
   if cooldownWidthRefreshPending then return true end
   cooldownWidthRefreshPending = true
   if C_Timer and C_Timer.After then
-    C_Timer.After(0, RunCooldownWidthRefresh)
+    C_Timer.After(0, FlushCooldownWidthRefresh)
   else
-    RunCooldownWidthRefresh()
+    FlushCooldownWidthRefresh()
   end
   return true
 end
@@ -1250,12 +1267,13 @@ ExportPublic("MSUF_EnsureCooldownWidthObservers", EnsureCooldownWidthObservers)
 -- During combat the request is queued and replayed once after regen.
 local function RunExternalAnchorRefresh(frameName)
   local refreshed
+  local placement = { viewportPixel = MSUF.Client.IsRetail and UF.GetScreenPixelSize() }
   if UF.spawned then
     for i = 1, #UF.unitOrder do
       local frame = UF.frames and UF.frames[UF.unitOrder[i]]
       local spec = frame and frame.MSUFSpec
       if spec and (frame._msufRequestedAnchorName == frameName or spec.anchorFrameName == frameName) then
-        if ApplyPosition(frame, spec) == false then refreshed = false
+        if ApplyPosition(frame, spec, placement) == false then refreshed = false
         elseif refreshed == nil then refreshed = true end
       end
     end
@@ -1289,11 +1307,8 @@ local function RunExternalAnchorRefresh(frameName)
       if refreshed == nil then refreshed = true end
     end
   end
+  if MSUF.Client.IsRetail then UF.elements.Borders.RefreshAttachedUnits(placement.viewportPixel) end
   return refreshed
-end
-
-local function FinishExternalAnchorRefresh(ok)
-  if not ok then Factory.EnsureDeferredDriver() end
 end
 
 function Factory.RefreshExternalAnchor(frameName)
@@ -1304,8 +1319,8 @@ function Factory.RefreshExternalAnchor(frameName)
     Factory.EnsureDeferredDriver()
     return false
   end
-  local ok, result = MSUF.RunUnitFrameApply(RunExternalAnchorRefresh, FinishExternalAnchorRefresh, frameName)
-  if not ok or result == false then
+  local result = RunExternalAnchorRefresh(frameName)
+  if result == false then
     Factory.EnsureDeferredDriver()
     return false
   end
@@ -1429,8 +1444,12 @@ local function DeferLateAnchorReanchorForCombat(forcePosition)
   return false
 end
 
-local function FlushLateAnchorReanchor(forcePosition)
-  if InCombat() then return DeferLateAnchorReanchorForCombat(forcePosition) end
+local function FlushLateAnchorReanchor(_, _, forcePosition)
+  if InCombat() then
+    turnResult = DeferLateAnchorReanchorForCombat(forcePosition)
+    turnDepth = turnDepth - 1
+    return
+  end
   local success = true
   if forcePosition then
     if Factory.ForceReanchor() == false then success = false end
@@ -1455,7 +1474,8 @@ local function FlushLateAnchorReanchor(forcePosition)
     local _, applied = GF.RefreshHeaderLayout()
     if applied == false then success = false end
   end
-  return success
+  turnResult = success
+  turnDepth = turnDepth - 1
 end
 
 local LATE_ANCHOR_RETRY_DELAYS = { 0, 0.05, 0.15, 0.35, 0.75, 1.5 }
@@ -1477,16 +1497,6 @@ local function QueueLateAnchorReanchor(state, delay)
   return false
 end
 
-local function FinishLateAnchorReplay(ok, force, state)
-  state.flushing = false
-  if not ok then
-    state.forcePosition = force or state.forcePosition
-    state.failed = true
-    UF.MarkDirty(nil)
-    Factory.EnsureDeferredDriver()
-  end
-end
-
 FlushScheduledLateAnchorReanchor = function(state)
   if not state.pending or state.flushing then return false end
   local force = state.forcePosition == true
@@ -1494,10 +1504,15 @@ FlushScheduledLateAnchorReanchor = function(state)
   state.pending = false
   state.retryRequested = false
   state.flushing = true
-  -- Release the cold replay latch before reporting, even when the client's
-  -- error handler raises. Reentrant requests still use the bounded retry below.
-  local ok, flushed = MSUF.RunUnitFrameApply(FlushLateAnchorReanchor, FinishLateAnchorReplay, force, state)
-  if not ok or flushed == false then
+  -- The replay is its own turn, so the cold replay latch is released after it
+  -- also when it raised. Reentrant requests still use the bounded retry below.
+  local depth = turnDepth
+  turnDepth = depth + 1
+  MSUF.RunEach(ONE_TURN, FlushLateAnchorReanchor, force)
+  local flushed = turnDepth == depth and turnResult
+  turnDepth = depth
+  state.flushing = false
+  if flushed == false then
     state.failed = true
     state.forcePosition = force or state.forcePosition
     UF.MarkDirty(nil)
@@ -1507,7 +1522,7 @@ FlushScheduledLateAnchorReanchor = function(state)
     state.attempt = (state.attempt or 1) + 1
     QueueLateAnchorReanchor(state, LATE_ANCHOR_RETRY_DELAYS[state.attempt])
   end
-  return ok and flushed
+  return flushed
 end
 
 ScheduleLateAnchorReanchor = function(forcePosition)
@@ -1607,6 +1622,8 @@ do
     UF.RefreshBorders("arena")
     Dep("MSUF_ApplyBossCastbarPositionSetting")(false)
     Dep("MSUF_ApplyArenaCastbarPositionSetting")(false)
+    local auras = MSUF.MSUF_Auras3
+    if auras and auras.RefreshPixelLayout then auras.RefreshPixelLayout() end
   end)
 end
 

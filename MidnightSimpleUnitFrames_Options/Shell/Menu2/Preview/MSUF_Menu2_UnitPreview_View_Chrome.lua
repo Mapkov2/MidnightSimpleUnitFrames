@@ -183,10 +183,17 @@ local function UnitPreviewLiveStateEvent(driver, event)
         return
     end
     if PreviewAnimationInCombat() then return end
+    -- A queued render reads the values anyway, and the animation shows its own.
+    if not (box._refreshQueued or PreviewAnimationActive(box))
+        and PreviewHelpers.LiveValuesShown(box, event, box.key, box._playerManaSourcePreviewActive) then return end
     if box.RequestRefresh then box:RequestRefresh("UNIT_PREVIEW_LIVE_STATE") end
 end
 SyncUnitPreviewLiveState = function(box, key, reason)
     if not (box and CreateFrame) then return end
+    -- The render calls this without a reason, after it read the live values it shows.
+    if not reason then
+        PreviewHelpers.NoteLiveShown(box, not PreviewAnimationActive(box) and key or nil, box._playerManaSourcePreviewActive)
+    end
     local driver = box._msufLiveStateDriver
     if not driver then
         driver = CreateFrame("Frame")
@@ -234,6 +241,8 @@ local function ReleaseUnitPreviewLiveState(box)
     if not driver then return end
     driver:UnregisterAllEvents()
     driver._msufLiveArmed = false
+    -- The hidden preview's scene goes quiet: it shows no live values until a render draws them again.
+    PreviewHelpers.NoteLiveShown(box)
 end
 --- One animation frame: the light tick advances fills, texts, cast progress
 --- and aura timers on the scene the last full refresh built. Only when there

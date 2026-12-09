@@ -158,13 +158,9 @@ local function Unit(mw, case, Regions)
 end
 
 local function Group(mw, case)
-    mw.M.SetMenuStateValue("gfScope", case.scope)
-    assert(mw.M.Open("gf_auras") ~= false, "group page did not open")
+    local ui = assert(mw.M.GroupEditor.Open(case.scope))
     mw:RunTimers()
-    local box
-    for _, candidate in ipairs(mw.M._gfNativePreviews or {}) do
-        if candidate:IsShown() then assert(not box, "ambiguous active group preview") box = candidate end
-    end
+    local box = ui.groupBox
     assert(box and box._mock, "group preview missing")
     if case.hidden then
         for _, key in ipairs({ "power", "portrait", "buff", "debuff", "trackedBuff", "external", "text", "status" }) do
@@ -179,16 +175,14 @@ local function Group(mw, case)
     aliases.group = box._mock
     Hosts(aliases, box._stage.parent, "host")
     return { canvas = box._stage }, aliases, { render = Source(mw.world.root, box.Refresh),
-        entry = "SetMenuStateValue(gfScope); Open(gf_auras); native preview box:Refresh" }
+        entry = "GroupEditor.Open(scope); native preview box:Refresh" }
 end
 
 local function Castbar(mw, case)
-    assert(mw.M.Open("opt_castbar") ~= false, "castbar page did not open")
-    mw:RunTimers()
+    local preview = mw:OpenCastbarPreview()
     assert(mw.M.SetCastbarPreviewUnit(case.unit), "castbar unit selection failed")
     assert(mw.M.SetCastbarPreviewType(case.castType, case.progress), "castbar type selection failed")
     mw:RunTimers()
-    local preview = assert(mw.M._msuf2CastbarPreview)
     mw.world.widgets:SetTime(100)
     preview:Refresh()
     if case.interrupted then
@@ -216,11 +210,15 @@ local function Castbar(mw, case)
     end
     Hosts(aliases, preview.castRow.parent, "host")
     return { castbar = preview.castRow }, aliases, { render = Source(mw.world.root, preview.Refresh),
-        entry = "Open(opt_castbar); SetCastbarPreviewUnit; SetCastbarPreviewType; preview:Refresh -> root:Castbar scene; optional interrupt" }
+        entry = "EditorPilot.Open(all frames, Castbar); SetCastbarPreviewUnit; SetCastbarPreviewType; preview:Refresh -> root:Castbar scene; optional interrupt" }
 end
 
 local function ClassPower(mw, case)
-    assert(mw.M.Open("classpower") ~= false, "class resource page did not open")
+    local ui = assert(mw.M.EditorPilot.Open("player", "Class resource"))
+    ui.body:SetSize(1250, 540)
+    ui:Layout()
+    assert(mw.M.EditorPilot.OpenTool(ui, { page = "classpower", section = "preview",
+        control = "menu2.classpower.class-power-preview.animation.toggle", savedKey = "general.classPowerPreviewAnimate" }))
     mw:RunTimers()
     local workspace = assert(mw.M.ClassPowerWorkspace.current)
     workspace:Select("class")
@@ -247,6 +245,7 @@ function Adapter.Render(root, flavor, case, Regions, Cases)
     math.randomseed(1701)
     local mw = Adapter.Open(root, flavor, Regions, { curves = case.surface == "group" })
     Cases.Configure(mw, case)
+    if case.surface ~= "unit" then assert(mw.M.Open("home")) end
     local roots, aliases, provenance = assert(PAINTERS[case.surface])(mw, case, Regions)
     return mw, roots, aliases, provenance
 end

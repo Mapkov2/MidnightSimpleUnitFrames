@@ -85,6 +85,8 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
     world:Advance(.5)
     for i = #world.errors, 1, -1 do world.errors[i] = nil end
     world.secretCasts = false
+    world.env.MSUF_DB.general.castbarHideLongCasts = false
+    world.core.Castbars.Config.Invalidate()
     local player = assert(world.core.Castbars.Frames.Get("player"))
     if legacy then player.statusBar.SetTimerDuration = false end
     Load(world)

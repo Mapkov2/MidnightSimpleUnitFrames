@@ -384,24 +384,12 @@ end
 
 -- Tri-state: true applied, false failed, nil not applicable (unsupported or
 -- unmanaged unit, disabled/variant-off frame, or re-enable awaiting reload).
-local function RunApplyOne(unit, config, applyMask)
+local function ApplyOne(unit, config, applyMask)
   if not (UF.IsManagedUnit and UF.IsManagedUnit(unit)) then return nil end
   local frame = UF.frames[unit] or SpawnFrame(unit)
-  if not frame then return false end
-  return ApplyFrame(frame, config.GetSpec(unit), applyMask)
-end
-
-local function FinishApplyOne(ok, unit)
-  if not ok then
-    RetryApply(unit)
-  end
-end
-
-local function ApplyOne(unit, config, applyMask)
-  -- Geometry and secure setup precede ApplySpec's element boundary. Isolate a
-  -- failure there too, so the batch still applies every independent unit.
-  local ok, result = MSUF.RunUnitFrameApply(RunApplyOne, FinishApplyOne, unit, config, applyMask)
-  if not ok or result == false then
+  local result = false
+  if frame then result = ApplyFrame(frame, config.GetSpec(unit), applyMask) end
+  if result == false then
     RetryApply(unit)
     return false
   end

@@ -63,12 +63,19 @@ local function PackedValue(column, id)
     return column.values[low + high * 256]
 end
 
-local function RowIdentity(store, id)
+local function StoredIdentity(store, id)
     local offsets = store.columns[5]
     if not store.identities then return offsets[id] end
     local i = (id - 1) * 2 + 1
     local a, b, c, d = offsets:byte(i, i + 3)
     return store.identities:sub(a + b * 256, c + d * 256 - 1)
+end
+
+-- Store the repeated page/control prefix once and preserve other identity formats verbatim.
+local function RowIdentity(store, id)
+    local value = StoredIdentity(store, id)
+    if store.rawIdentities[id] then return value end
+    return store.columns[3][id][3].identityPrefix .. value
 end
 
 -- A row is just its numeric ID. All immutable fields live in dense columns;
@@ -147,10 +154,13 @@ local function BuildPageInfo()
     local function Ensure(pageKey)
         local entry = info[pageKey]
         if not entry then
-            local spec = M.pages and M.pages[pageKey]
+            local spec = M.PageDescriptor(pageKey)
             local title = Translate((spec and spec.title) or pageKey)
+            local prefix = "id\031" .. pageKey .. "\031menu2%2E"
+            if pageKey:match("^uf_") then prefix = prefix .. pageKey .. "%2E" end
             entry = {
                 key = pageKey,
+                identityPrefix = prefix,
                 title = title,
                 titleNorm = Normalize(title),
                 group = "",
@@ -464,7 +474,7 @@ local function DecodeLine(decoder, line)
             -- Lua doubles a dense array when it fills. Limit the unused tail to the final block.
             -- Each group of rows owns its columns while keeping the public row IDs consecutive.
             local columns = { {}, PackedColumn(), {}, {}, {}, {}, {}, {}, {}, PackedColumn() }
-            rowMeta = { __index = RecordField, columns = columns, preparations = PackedColumn(), invalidControls = {},
+            rowMeta = { __index = RecordField, columns = columns, preparations = PackedColumn(), invalidControls = {}, rawIdentities = {},
                 offset = count - 1, _staticColumns = true }
             decoder.rowMeta = rowMeta
         end
@@ -477,6 +487,12 @@ local function DecodeLine(decoder, line)
         columns[1][id] = labelInfo
         PutPackedValue(columns[2], id, kind ~= "" and kind or "control")
         columns[3][id] = hintInfo
+        local prefix = page.identityPrefix
+        if searchIdentity:sub(1, #prefix) == prefix then
+            searchIdentity = searchIdentity:sub(#prefix + 1)
+        else
+            rowMeta.rawIdentities[id] = true
+        end
         columns[5][id], columns[7][id] = searchIdentity, haystack
         columns[8][id] = settingKey ~= "" and settingKey or nil
         columns[9][id] = actionKey ~= "" and actionKey or nil

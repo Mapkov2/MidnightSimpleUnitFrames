@@ -77,20 +77,10 @@ end
 --- clicks). All mid-session reads and writes therefore run on ONE cached
 --- info table: fetched once at a save-free moment, mutated in place, saved
 --- from — never re-fetched between saves.
-local cachedLayoutInfo
+local cachedLayoutInfo, cachedFrameTime
 
 local function InvalidateLayoutCache()
     cachedLayoutInfo = nil
-end
-
-local function LayoutInfo()
-    if cachedLayoutInfo then return cachedLayoutInfo end
-    local api = Blizzard()
-    if not api then return nil end
-    local info = api.GetLayouts()
-    if type(info) ~= "table" or type(info.layouts) ~= "table" then return nil end
-    cachedLayoutInfo = info
-    return info
 end
 
 --- The cache must not outlive a layout change made outside MSUF: Blizzard's
@@ -114,6 +104,22 @@ end
 local function NoteOwnLayoutWrite()
     ownSavesPending = ownSavesPending + 1
     ownSaveExpiry = Now() + OWN_SAVE_ECHO_SECONDS
+end
+
+--- EDIT_MODE_LAYOUTS_UPDATED is watched only during an MSUF session. Outside
+--- one the cache holds for the frame that read it (one operation works on one
+--- table) or while an MSUF save awaits its echo (a fresh read is one behind);
+--- any later read fetches again, so a foreign change is never missed.
+local function LayoutInfo()
+    if cachedLayoutInfo and (sessionActive or cachedFrameTime == Now() or OwnSaveInFlight()) then
+        return cachedLayoutInfo
+    end
+    local api = Blizzard()
+    if not api then return nil end
+    local info = api.GetLayouts()
+    if type(info) ~= "table" or type(info.layouts) ~= "table" then return nil end
+    cachedLayoutInfo, cachedFrameTime = info, Now()
+    return info
 end
 
 --- The only C_EditMode.SaveLayouts call. Blizzard may answer it with
@@ -703,6 +709,14 @@ local function SplitStaged(systemId, entry, changes)
     return rest, changed == true
 end
 
+-- The client's save in its own turn (MSUF.RunEach): a raise goes to the error
+-- handler and leaves saveResult nil. Read and reset at once, since the save
+-- can dispatch EDIT_MODE_LAYOUTS_UPDATED, and a nested commit, synchronously.
+local ONE_SAVE, saveResult = { true }, nil
+local function SaveTurn(_, _, api, info)
+    saveResult = SaveLayouts(api, info)
+end
+
 --- Save staged settings for this layout. An import only commits the settings
 --- it supplied, leaving other pending edits for their own confirmation.
 local function CommitStaged(expectedLayout, importedSettings)
@@ -738,10 +752,10 @@ local function CommitStaged(expectedLayout, importedSettings)
         for _, pending in pairs(entries) do pending.entry.settings = pending.original end
         ownSavesPending, ownSaveExpiry = pendingSaves, pendingExpiry
     end
-    local ok, saved = MSUF.RunLabeledStep("save staged Blizzard Edit Mode settings", SaveLayouts, function(succeeded)
-        if not succeeded then RestoreUncommitted() end
-    end, api, info)
-    if not ok then return false end
+    saveResult = nil
+    MSUF.RunEach(ONE_SAVE, SaveTurn, api, info)
+    local saved = saveResult
+    saveResult = nil
     if not saved then RestoreUncommitted() return false end
     for systemId, pending in pairs(entries) do
         -- SaveLayouts can dispatch EDIT_MODE_LAYOUTS_UPDATED synchronously.
@@ -1221,13 +1235,31 @@ local function TooltipIsBlizzardControlled()
     return MSUF.Require("MSUF_Tooltip_IsBlizzardControlled", CALLER)() == true
 end
 
+local layoutEvents
+local function SetLayoutEventsEnabled(enabled)
+    local client = MSUF.Client
+    if not client.SupportsEvent("EDIT_MODE_LAYOUTS_UPDATED") then return end
+    if not layoutEvents then
+        if not enabled or type(CreateFrame) ~= "function" then return end
+        layoutEvents = CreateFrame("Frame")
+        layoutEvents:SetScript("OnEvent", OnLayoutsUpdated)
+    end
+    if enabled then
+        layoutEvents:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
+    else
+        layoutEvents:UnregisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
+    end
+end
+
 local function SessionChanged(enabled)
     sessionActive = enabled == true
     if not enabled then
         if layoutDialog then layoutDialog:Hide() end
         SnapshotAll()
+        SetLayoutEventsEnabled(false)
         InvalidateLayoutCache()
     else
+        SetLayoutEventsEnabled(true)
         --- Session start is save-free, so this is the safe moment to drop
         --- the cache and see layout switches made outside MSUF. With a
         --- preset active, surface the create-layout dialog immediately so
@@ -1253,28 +1285,10 @@ end
 
 local Add = MSUF.Require("MSUF_EM2", CALLER).ExternalProviders.CreateElementRegistrar(API, OWNER, registered)
 
-local layoutEvents
-local function SetLayoutEventsEnabled(enabled)
-    local client = MSUF.Client
-    if not client.SupportsEvent("EDIT_MODE_LAYOUTS_UPDATED") then return end
-    if not layoutEvents then
-        if not enabled or type(CreateFrame) ~= "function" then return end
-        layoutEvents = CreateFrame("Frame")
-        layoutEvents:SetScript("OnEvent", OnLayoutsUpdated)
-    end
-    if enabled then
-        layoutEvents:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
-    else
-        layoutEvents:UnregisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
-        InvalidateLayoutCache()
-    end
-end
-
 local function Activate()
     if active or not Enabled() then return false end
     if not Blizzard() then return false end
     active = true
-    SetLayoutEventsEnabled(true)
     local minimapSetting = Enum.EditModeMinimapSetting or {}
     local chatSetting = Enum.EditModeChatFrameSetting or {}
     local microSetting = Enum.EditModeMicroMenuSetting or {}
@@ -1298,7 +1312,6 @@ local function Activate()
                 "Header underneath", minimapHeader),
         }, { minimapSize, minimapRotate, minimapHeader })) then
         active = false
-        SetLayoutEventsEnabled(false)
         return false
     end
     Add(Element(systemEnum.ChatFrame, "chat",
@@ -1423,7 +1436,6 @@ local function Deactivate()
     if not active then return false end
     SessionChanged(false)
     active = false
-    SetLayoutEventsEnabled(false)
     if next(registered) then API.UnregisterOwner(OWNER) end
     --- Wiped in place: the element registrar keeps this table.
     for id in pairs(registered) do registered[id] = nil end

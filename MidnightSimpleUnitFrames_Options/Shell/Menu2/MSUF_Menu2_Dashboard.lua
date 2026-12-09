@@ -383,12 +383,13 @@ local function BuildChangelogTabs(body, scroll, child, msufEntries, suiteEntries
     return LayoutNotes
 end
 
-local function BuildDashboardChangelog(parent, body, cardWidth, opts, ctx)
+-- The header is built with the card; the release notes (up to four entries, the scroll and the tabs) are the returned
+-- body builder, which ShowDashboardBody runs at the first open like the Scaling and Recovery bodies.
+local function BuildDashboardChangelog(parent, opts, ctx)
     opts = opts or {}
     local msufEntries = GetBundledChangelogEntries()
     local top = opts.top or -130
     local headerH = 44
-    local scrollW = max(80, (cardWidth or 420) - 60)
     local contentTop = top - headerH - 12
     local bottom = opts.bottom or 72
     local header, arrow, PaintHeaderTone, title = AccordionHead(parent, top, false, opts.title or "Changelog")
@@ -406,28 +407,7 @@ local function BuildDashboardChangelog(parent, body, cardWidth, opts, ctx)
         parent._msuf2PaintDisclosure = PaintHeaderTone
         return
     end
-    local scroll = PixelLayoutRegion(CreateFrame("ScrollFrame", nil, body))
-    scroll:SetPoint("TOPLEFT", body, "TOPLEFT", 16, contentTop)
-    scroll:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -36, bottom)
-    local child = PixelLayoutRegion(CreateFrame("Frame", nil, scroll))
-    child:SetSize(scrollW, 1)
-    scroll:SetScrollChild(child)
-    local suiteEntries = ChangelogEntries(MSUF.SuiteLink.GetChangelog())
-    local layout
-    if suiteEntries then
-        layout = BuildChangelogTabs(body, scroll, child, msufEntries, suiteEntries, ctx, contentTop, bottom)
-    else
-        layout = FillChangelog(child, scrollW, msufEntries)
-    end
-    T.StyleScrollFrame(scroll, body)
     local open = M.dashboardChangelogOpen == true
-    ctx:AddResizeCallback(function()
-        local width = max(80, ctx.width - 72)
-        if width ~= scrollW then
-            scrollW = width
-            layout(width)
-        end
-    end)
     RegisterDashboardControl(header, DashboardMeta("changelog.disclosure", "ephemeral", {
         help = "Shows or hides the bundled MSUF release notes.",
     }), opts.title or "Changelog", "button")
@@ -446,27 +426,30 @@ local function BuildDashboardChangelog(parent, body, cardWidth, opts, ctx)
         PaintHeader(parent._msuf2DashboardOpen)
     end)
     PaintHeader(open, false)
-end
-local function StartGuidedSetupFromDashboard(restart)
-    if type(M.StartGuidedTour) ~= "function" then return false end
-    return M.StartGuidedTour({ source = "dashboard", restart = restart == true, mode = "quick" })
-end
--- Setup stays available after onboarding, but a stray click on the completed
--- card should not drop the user back into the walkthrough. Only the restart
--- path asks; resuming an active tour and the very first run stay one click.
-local function ConfirmGuidedSetupRestart()
-    M.ShowPrompt("MSUF2_GUIDED_SETUP_RESTART_CONFIRM", {
-        text = M.Tr("Run the guided setup again? The walkthrough starts over at the first step."),
-        onAccept = function() StartGuidedSetupFromDashboard(true) end,
-    })
-    return true
-end
-function M.StartSetupWalkthrough()
-    local tour = MSUF.GuidedTour6
-    local state = tour and tour:GetState()
-    if state and state.status == "active" then return M.ResumeGuidedTour() end
-    if state and state.status == "completed" then return ConfirmGuidedSetupRestart() end
-    return StartGuidedSetupFromDashboard(false)
+    return function(body)
+        local scrollW = max(80, ctx.width - 72)
+        local scroll = PixelLayoutRegion(CreateFrame("ScrollFrame", nil, body))
+        scroll:SetPoint("TOPLEFT", body, "TOPLEFT", 16, contentTop)
+        scroll:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -36, bottom)
+        local child = PixelLayoutRegion(CreateFrame("Frame", nil, scroll))
+        child:SetSize(scrollW, 1)
+        scroll:SetScrollChild(child)
+        local suiteEntries = ChangelogEntries(MSUF.SuiteLink.GetChangelog())
+        local layout
+        if suiteEntries then
+            layout = BuildChangelogTabs(body, scroll, child, msufEntries, suiteEntries, ctx, contentTop, bottom)
+        else
+            layout = FillChangelog(child, scrollW, msufEntries)
+        end
+        T.StyleScrollFrame(scroll, body)
+        ctx:AddResizeCallback(function()
+            local width = max(80, ctx.width - 72)
+            if width ~= scrollW then
+                scrollW = width
+                layout(width)
+            end
+        end)
+    end
 end
 
 -- The home page is assembled by Dashboard.Build from one stage per card. Stages
@@ -778,12 +761,6 @@ local function GlobalState()
     ui.Scale = DirectClamp(ui.Scale, 0.3, 1.5)
     return g, ui
 end
---- Kicker, title and action label of the setup launcher for the tour status.
-local function LauncherTexts(active, completed)
-    if active then return "GUIDED SETUP IN PROGRESS", "Continue your MSUF setup", "Resume setup" end
-    if completed then return "GUIDED SETUP COMPLETE", "Review or run setup again", "Setup" end
-    return "GUIDED SETUP", "Get the essentials right in a few minutes", "Setup"
-end
 local function OpenSuiteSetup()
     if M.BlockCombatAction and M.BlockCombatAction() then return end
     if MSUF.SuiteLink.OpenInstaller() == true then
@@ -792,67 +769,75 @@ local function OpenSuiteSetup()
         M.ShowStatusFeedback(M.Tr("Suite setup unavailable"), "danger", 1.4, true)
     end
 end
-function Dashboard.BuildGuidedSetupLauncher(state, mainTop, ctx)
+--- The setup card: the MSUF Suite setup (when the Suite is installed), the unit frame presets
+--- and the community profiles on Wago.
+function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
     local root, x0, mainW = state.root, state.x0, state.mainW
-    -- Setup remains available after onboarding. Quick Setup is the default;
-    -- the first route screen still offers the complete learning tour.
-    -- launcher deliberately compact; the persistent progress bar itself lives
-    -- in the window chrome while the tour is active.
-    local tour = MSUF.GuidedTour6
-    local tourState = type(tour) == "table" and type(tour.GetState) == "function" and tour:GetState() or nil
-    local tourActive = type(tourState) == "table" and tourState.status == "active"
-    local tourCompleted = type(tourState) == "table" and tourState.status == "completed"
-    local firstLoad = MSUF.FirstLoad6
-    local highlightGuidedSetup = type(firstLoad) == "table"
-        and type(firstLoad.ShouldHighlightGuidedSetup) == "function"
-        and firstLoad:ShouldHighlightGuidedSetup()
     local canOpenSuite = MSUF.SuiteLink.CanOpenInstaller()
-    local wide = mainW >= 800
-    local wrapWago = canOpenSuite and mainW < 560
-    local launcherH = wide and 92 or (wrapWago and 174 or 136)
+    local suiteW, presetW, wagoW, gap = 168, 140, 150, 8
+    local widths = { presetW, wagoW }
+    if canOpenSuite then table.insert(widths, 1, suiteW) end
+    local rowW = -gap
+    for i = 1, #widths do rowW = rowW + widths[i] + gap end
+    local wide = mainW >= rowW + 300
+    -- Narrow cards put the buttons in rows under the title instead of beside it.
+    local rows, used = 1, -gap
+    for i = 1, #widths do
+        if used > 0 and used + gap + widths[i] > mainW - 32 then rows, used = rows + 1, widths[i]
+        else used = used + gap + widths[i] end
+    end
+    local launcherH = wide and 92 or (136 + (rows - 1) * 38)
     local launcher = Card(root, "", x0, mainTop, mainW, launcherH, T.colors.panel2, T.colors.borderSoft)
-    local kickerText, launcherTitle, actionText = LauncherTexts(tourActive, tourCompleted)
-    local kicker = Kicker(launcher, kickerText, 16, -14)
-    local actionW, suiteW, wagoW, gap = 168, 168, 150, 8
-    local rowW = actionW + wagoW + gap + (canOpenSuite and suiteW + gap or 0)
+    Kicker(launcher, "GET STARTED", 16, -14)
     local titleInset = wide and rowW + 32 or 16
-    local title = Label(launcher, "GameFontNormal", launcherTitle, T.colors.text, 16, -34,
+    local titleText = canOpenSuite and "Set up the MSUF Suite, pick a frame preset or start from a community profile"
+        or "Pick a frame preset or start from a community profile"
+    local title = Label(launcher, "GameFontNormal", titleText, T.colors.text, 16, -34,
         mainW - 16 - titleInset, "LEFT")
     title:SetPoint("TOPRIGHT", launcher, "TOPRIGHT", -titleInset, -34)
+    T.SetTranslatedText(title, M.Tr(titleText))
     WordWrap(title)
-    local step = Label(launcher, "GameFontDisableSmall", "", T.colors.muted, 16, -68)
     local actionY = wide and -31 or -88
-    local action = Button(launcher, actionText, 16, actionY, actionW, 34, function()
-        if M.BlockCombatAction and M.BlockCombatAction() then return end
-        if tourActive and type(M.ResumeGuidedTour) == "function" then
-            M.ResumeGuidedTour()
-        else
-            M.OpenUnitFrameSetup()
-        end
-    end, highlightGuidedSetup and "success" or "primary", "guided_setup.start_or_resume", "action", { actionKey = "guided_setup" })
-    T.AttachNavIcon(action, "home", false, true)
-    WordWrap(action._msuf2Label)
-    if wide then AnchorRight(action, launcher, 16 + rowW - actionW, actionY) end
+    local placed = {}
     local suite
     if canOpenSuite then
-        suite = Button(launcher, "MSUF Suite Setup", 16 + actionW + gap, actionY, suiteW, 34,
+        suite = Button(launcher, "MSUF Suite Setup", 16, actionY, suiteW, 34,
             OpenSuiteSetup, nil, "suite.setup", "ephemeral",
             { help = "Opens the MSUF Suite setup: profile, modules and UI scaling." },
             "Opens the MSUF Suite setup: profile, modules and UI scaling.")
         suite._msuf2Label:SetWidth(suiteW - 16)
         WordWrap(suite._msuf2Label)
-        if wide then AnchorRight(suite, launcher, 16 + wagoW + gap, actionY) end
+        placed[#placed + 1] = { suite, suiteW }
     end
-    local wago = Button(launcher, "Wago Profiles",
-        wrapWago and 16 or 16 + rowW - wagoW,
-        wrapWago and -126 or actionY,
-        wagoW, 34,
+    local presets = Button(launcher, "Frame Presets", 16, actionY, presetW, 34, M.OpenUnitFrameSetup,
+        nil, "dashboard.frame_presets", "ephemeral",
+        { keywords = { "Unit frame presets", "Choose a preset", "Frame setup" },
+          help = "Choose a ready-made look for your unit frames, or keep your current profile." },
+        "Choose a ready-made look for your unit frames, or keep your current profile.")
+    placed[#placed + 1] = { presets, presetW }
+    local wago = Button(launcher, "Wago Profiles", 16, actionY, wagoW, 34,
         function() CopyLink("Wago MSUF Profiles", "https://wago.io/search/imports/wow/msuf") end,
         nil, "guided_setup.browse_wago_profiles", "action",
         { actionKey = "copy_wago_profiles_link",
           keywords = { "Browse Wago profiles", "Wago profile imports" },
           help = "Opens a copyable link to the MSUF profile imports on Wago." }, "Browse Wago profiles")
-    if wide then AnchorRight(wago, launcher, 16, actionY) end
+    placed[#placed + 1] = { wago, wagoW }
+    if wide then
+        local right = 16
+        for i = #placed, 1, -1 do
+            AnchorRight(placed[i][1], launcher, right, actionY)
+            right = right + placed[i][2] + gap
+        end
+    else
+        local x, y = 16, actionY
+        for i = 1, #placed do
+            local button, width = placed[i][1], placed[i][2]
+            if x > 16 and x - 16 + width > mainW - 32 then x, y = 16, y - 38 end
+            button:ClearAllPoints()
+            button:SetPoint("TOPLEFT", launcher, "TOPLEFT", x, y)
+            x = x + width + gap
+        end
+    end
     local wagoIcon = PixelLayoutRegion(wago:CreateTexture(nil, "ARTWORK", nil, 3))
     wagoIcon:SetTexture(ICON_DIR .. "Wago.png")
     wagoIcon:SetSize(22, 22)
@@ -864,31 +849,14 @@ function Dashboard.BuildGuidedSetupLauncher(state, mainTop, ctx)
         wago._msuf2Label:SetJustifyH("CENTER")
         WordWrap(wago._msuf2Label)
     end
-    local function RefreshLauncher()
-        local currentState = tour and tour:GetState()
-        tourActive = currentState and currentState.status == "active"
-        tourCompleted = currentState and currentState.status == "completed"
-        local kickerNow, titleNow, actionNow = LauncherTexts(tourActive, tourCompleted)
-        T.SetTranslatedText(kicker, string.upper(M.Tr(kickerNow)))
-        T.SetTranslatedText(title, M.Tr(titleNow))
-        action:SetText(M.Tr(actionNow), true)
-        if suite then
+    if suite then
+        local function RefreshSuiteLabel()
             local overview = M.GetSuiteOverview()
             suite:SetText(M.Tr(overview and overview.needsSetup == false and "Redo Suite Setup" or "MSUF Suite Setup"), true)
         end
-        local highlighted = firstLoad and firstLoad.ShouldHighlightGuidedSetup and firstLoad:ShouldHighlightGuidedSetup()
-        T.ApplyButtonRole(action, highlighted and "success" or "primary")
-        step:SetShown(tourActive == true)
-        if tourActive then
-            local current, total = M.GetGuidedTourStageProgress()
-            total = max(1, tonumber(total) or 1)
-            current = min(total, max(1, tonumber(current) or 1))
-            T.SetTranslatedText(step, M.Format("Step %d of %d", current, total))
-        end
+        ctx:AddRefresher(RefreshSuiteLabel)
+        RefreshSuiteLabel()
     end
-    ctx:AddRefresher(RefreshLauncher)
-    ctx.entry.guidedSetupLauncher = action
-    RefreshLauncher()
     return launcherH
 end
 --- The Dashboard's own search field: typed into directly, the way the Assistant
@@ -1184,12 +1152,14 @@ function Dashboard.BuildScalingCard(state, ctx)
         if recoveryW < 520 and not standalone then return end
         local frames = Pill(scaleHead, "", 14, -11, 84, standalone and T.colors.accent or nil)
         state.scalePills = { [3] = frames._msuf2Label }
+        local uiPill, menuPill
         if recoveryW >= 520 then
-            state.scalePills[1] = Pill(scaleHead, "", 186, -11, 64)._msuf2Label
-            state.scalePills[2] = Pill(scaleHead, "", 104, -11, 76)._msuf2Label
+            uiPill = Pill(scaleHead, "", 186, -11, 64)
+            menuPill = Pill(scaleHead, "", 104, -11, 76)
+            state.scalePills[1], state.scalePills[2] = uiPill._msuf2Label, menuPill._msuf2Label
         end
         if standalone then
-            local button = CreateFrame("Button", nil, frames)
+            local button = PixelLayoutRegion(CreateFrame("Button", nil, frames))
             button:SetAllPoints(frames)
             button:SetScript("OnClick", function()
                 local target = DashboardMeta("scaling.msuf_frames.percent", "setting")
@@ -1425,16 +1395,14 @@ function Dashboard.BuildChangelogCard(state)
     local recoveryW = state.recoveryW
     local height = state.changelogOpen and 420 or 42
     local changelog = Card(state.root, "", state.x0, state.changelogTop, recoveryW, height, T.colors.panel2, T.colors.borderSoft)
-    local card = RegisterDashboardCard(state, "dashboardChangelogOpen", changelog, 420)
-    card.body = CreateDashboardBody(card)
-    card.body:SetShown(card.open)
-    BuildDashboardChangelog(changelog, card.body, recoveryW, {
+    local build = BuildDashboardChangelog(changelog, {
         title = "Changelog",
         sectionHeader = true,
         top = 0,
         bottom = 18,
         hideSummaryWhenClosed = true,
     }, state.ctx)
+    RegisterDashboardCard(state, "dashboardChangelogOpen", changelog, 420, build)
 end
 local SUPPORT_LINKS = {
     { key = "discord", texture = "Discord.png", title = "Discord", tooltip = "Copy Discord Link", url = "https://discord.gg/2Gf9b2Wprz" },
@@ -1526,7 +1494,6 @@ function Dashboard.BuildSupportCard(state)
     return Layout(recoveryW)
 end
 function Dashboard.Build(ctx)
-    if M.BuildUpgradeHighlightDashboardScene(ctx) == true then return end
     if M.BuildFirstLoadDashboardScene(ctx) == true then return end
     local x0, y0 = 12, -12
     local layoutW = max(1, (ctx.width or 760) - x0)
@@ -1539,10 +1506,10 @@ function Dashboard.Build(ctx)
     M.dashboardEditModeButton = nil
     M.TrackRefresh(ctx, RefreshDashboardEditModeButtonSafe)
     local mainTop = y0
-    local launcherH = Dashboard.BuildGuidedSetupLauncher(state, mainTop, ctx)
-    mainTop = mainTop - launcherH - 10
     local heroH = Dashboard.BuildSearchHero(state, mainTop, ctx)
-    local featureBlockBottom = mainTop - heroH
+    mainTop = mainTop - heroH - 10
+    local launcherH = Dashboard.BuildSetupLauncher(state, mainTop, ctx)
+    local featureBlockBottom = mainTop - launcherH
     local suiteH = Dashboard.BuildSuiteCard(state, ctx, featureBlockBottom - 10)
     if suiteH > 0 then featureBlockBottom = featureBlockBottom - 10 - suiteH end
     Dashboard.ResolveCardStack(state, featureBlockBottom)

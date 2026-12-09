@@ -43,6 +43,17 @@ local function FireButtonScript(frame, name, ...)
     if result then return unpack(result, 1, result.n) end
 end
 MenuWorld.FireScript = FireScript
+-- The full list of an editor part opens with its sections closed: a test that reads every row of the part opens them first.
+function MenuWorld.OpenSections(ui)
+    for _ = 1, 4 do
+        local shut = false
+        for _, entry in ipairs(ui.entries) do
+            if entry.heading and entry.disclosure and not entry.expanded then ui.currentRows.openDetails[entry.heading], shut = true, true end
+        end
+        if not shut then return end
+        ui:RefreshSelection()
+    end
+end
 
 local function FireVisibilityScripts(frame)
     if not frame or frame._menuCoreWorldVisibility then return end
@@ -211,11 +222,11 @@ end
 -- it answers the framework's own TOC field (a field the world already answers keeps its value). Other
 -- X-MSUF-* fields (the version) stay unanswered: answering them would change unrelated menu paths.
 local FRAMEWORK_TOC_FIELDS = { ["X-MSUF-UnitFrames-Prefix"] = true }
-function MenuWorld.ApplyCoreTocMetadata(world)
+function MenuWorld.ApplyCoreTocMetadata(world, sourceRoot)
     local env = world.env
     local fields = {}
     local suffix = world.client.tocSuffix or world.flavor
-    local handle = io.open(world.root .. "/MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_" .. suffix .. ".toc", "rb")
+    local handle = io.open((sourceRoot or world.root) .. "/MidnightSimpleUnitFrames/MidnightSimpleUnitFrames_" .. suffix .. ".toc", "rb")
     if handle then
         for line in handle:lines() do
             local key, value = line:match("^##%s*(X%-MSUF%-[%w%-]+):%s*(.-)%s*$")
@@ -292,6 +303,25 @@ function Handle:Fire(event, ...)
         end
     end
     return fired
+end
+
+-- A named fixture page exercises the original control or renderer hosting that tool.
+-- Tests for public routes call M.Open or click the navigation rail themselves.
+function Handle:OpenNativePage(key)
+    local M = self.M
+    if key == "home" then return M.Open(key) end
+    if not M.frame or not M.frame:IsShown() then assert(M.Open("home")) end
+    return M.SelectPage(key)
+end
+
+function Handle:OpenCastbarPreview()
+    local ui = assert(self.M.EditorPilot.Open("all frames", "Castbar"))
+    -- The widget fixture does not calculate anchor-driven viewport dimensions.
+    ui.body:SetSize(1250, 540)
+    ui:Layout()
+    ui:RefreshSelection()
+    self:RunTimers()
+    return assert(self.M.GlobalPage.ActiveCastbarPreview())
 end
 
 function Handle:Select(key)
@@ -388,7 +418,7 @@ function MenuWorld.Open(root, flavor, options)
     if options.keepFlush ~= true then M.ApplyService.Flush = function() return true end end
     local handle = setmetatable({ world = world, env = env, core = core, M = M }, Handle)
     if options.open == false then return handle end
-    assert(M.Open(options.page or "home") ~= false, "menu_core_world: the menu did not open")
+    assert(handle:OpenNativePage(options.page or "home") ~= false, "menu_core_world: the menu did not open")
     world.widgets:RunTimers()
     local win = assert(M.frame, "menu_core_world: the menu window was not built")
     FireVisibilityScripts(win)
@@ -396,7 +426,7 @@ function MenuWorld.Open(root, flavor, options)
     -- Reopen through the real show path so the window's OnShow lifecycle runs.
     M.HideSlashMenuAndMinibar(win)
     world.widgets:RunTimers()
-    assert(M.Open(options.page or "home") ~= false, "menu_core_world: the menu did not reopen")
+    assert(handle:OpenNativePage(options.page or "home") ~= false, "menu_core_world: the menu did not reopen")
     world.widgets:RunTimers()
     handle.win = win
     return handle

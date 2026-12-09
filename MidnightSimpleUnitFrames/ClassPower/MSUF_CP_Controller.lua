@@ -128,7 +128,7 @@ local CP_BuilderContracts = {
         .. "AnyFeatureEnabled EnsureDefaults GetClassPowerType GetModeEventProfile ComputeStructuralSignature "
         .. "ResolveTexture ResolveClassPowerHeight DruidFormVisibility",
     CONTROLLER_COLORS = "ResolveMWAbove5Color ResolveClassPowerColor ResolveClassPowerBgColor InvalidateCaches ResetTokens "
-        .. "ResolveChargedColor ResolveSlotColorMode ResolveSlotColor ResolveFullResourceColor",
+        .. "ResolveChargedColor ResolveChargedBgColor ResolveSlotColorMode ResolveSlotColor ResolveFullResourceColor",
     CONTROLLER_AURAS = "Get Rebuild ProcessUnitAuraUpdate RefreshActive bySpell:table",
     BUILD = "CP_EnsureBars CP_Create CP_EnsureRuneText CP_EnsureMainText",
     LAYOUT = "CP_Layout",
@@ -136,7 +136,7 @@ local CP_BuilderContracts = {
     CONTROLLER_SURFACE = "ClearAugCompositeState ApplyRuneSortOrder ResolveEbonHost GetEbonStyle EnsureHiddenAnchorGeometry",
     EBON_MIGHT = "ApplyTextStyle RefreshStyle SetActive",
     CONTROLLER_TICKER = "Stop SyncRuntimeOnUpdates IsActive",
-    ALT_MANA = "NeedsAltManaBar AM_Create AM_Layout AM_ApplyColor AM_UpdateValue AM_RefreshTexture",
+    ALT_MANA = "NeedsAltManaBar AM_Create AM_Layout AM_ApplyColor AM_UpdateValue AM_RefreshTexture AM_ApplyText",
     PLAYER_HP = "PHP:table Refresh ApplyFont RefreshTextures Hide",
     PLAYER_HP_REQUIRE = "",
     CONTROLLER_EVENTS = "SetStructuralEventsBound RefreshEventBindings ShouldUseFrequentPowerEvents ShouldUseLiteBindings StructuralEventsBound",
@@ -341,6 +341,8 @@ return function(powerType, renderMode, maxP)
     end
     visual.bgR, visual.bgG, visual.bgB = bgR, bgG, bgB
     visual.chargedR, visual.chargedG, visual.chargedB = chargedR, chargedG, chargedB
+    visual.chargedBgR, visual.chargedBgG, visual.chargedBgB, visual.chargedBgA =
+        CPColors.ResolveChargedBgColor(chargedR, chargedG, chargedB)
     visual.runeShowTime = b.runeShowTime ~= false
     visual.timerShowText = b.classPowerShowText == true
     local slotMode = CPColors.ResolveSlotColorMode(visual.powerToken)
@@ -391,24 +393,49 @@ local CP_RefreshTexture
 -- Only combat, Edit Mode and Class Resource lifecycle changes can flip this
 -- flag. The Power element owns the visual surfaces; it never reads power values
 -- or adds an event/ticker for this preference.
+-- The Power element's one alpha lane serves two requests: this out-of-combat
+-- sync and the WoW Forever Druid form arrangement (a form without Player Power).
+local function CP_ApplyPlayerPowerGate(frame, sync)
+    local hidden = CP._playerPowerOocHidden == true or CP._formPowerHidden == true
+    if CP._playerPowerGateHidden == hidden and CP._playerPowerOocFrame == frame then return end
+    CP._playerPowerGateHidden = hidden
+    CP._playerPowerOocFrame = frame
+    sync(frame, hidden)
+end
+
+local function PlayerPowerVisibilitySetter()
+    local sync = MSUF.UF and MSUF.UF.SetPlayerPowerClassResourceHidden
+    if type(sync) == "function" then return sync end
+end
+
 local function CP_SyncPlayerPowerOOC(hidden)
     hidden = hidden == true
     local frame = CoreUnitFrame("player")
     if not frame then return end
     if CP._playerPowerOocHidden == hidden and CP._playerPowerOocFrame == frame then return end
-    local sync = MSUF.UF and MSUF.UF.SetPlayerPowerClassResourceHidden
-    if type(sync) ~= "function" then return end
+    local sync = PlayerPowerVisibilitySetter()
+    if not sync then return end
     CP._playerPowerOocHidden = hidden
-    CP._playerPowerOocFrame = frame
-    sync(frame, hidden)
+    CP_ApplyPlayerPowerGate(frame, sync)
+end
+
+function CP.SetFormPlayerPowerHidden(hidden)
+    hidden = hidden == true or nil
+    if CP._formPowerHidden == hidden then return end
+    CP._formPowerHidden = hidden
+    local frame = CoreUnitFrame("player")
+    local sync = PlayerPowerVisibilitySetter()
+    if frame and sync then CP_ApplyPlayerPowerGate(frame, sync) end
 end
 
 -- Form rules compose with the container's normal Auto-Hide rules. Their
--- two owned child layers never need a power event or an OnUpdate.
+-- two owned child layers never need a power event or an OnUpdate. A Forever
+-- form arrangement that leaves the Class Resource out hides bar and text.
 function CP.RefreshDruidFormVisibility(editMode)
     if not CP.druidVisual then return end
     if editMode == nil then editMode = MSUF_UnitEditModeActive == true end
-    local mode = (editMode or CP.isVehicle == true) and 1 or CPConfig.DruidFormVisibility()
+    local mode = (editMode or CP.isVehicle == true) and 1
+        or (CP.formClassHidden and 4) or CPConfig.DruidFormVisibility()
     if CP.druidVisibilityMode == mode then return end
     CP.druidVisibilityMode = mode
     local barAlpha = (mode == 2 or mode == 4) and 0 or 1
@@ -772,6 +799,7 @@ local AM_Layout
 local AM_ApplyColor
 local AM_UpdateValue
 local AM_RefreshTexture
+local AM_ApplyText
 
 do
     local altMana = CP_CallBuilder(CPCoreBuilders, "ALT_MANA", {
@@ -798,6 +826,7 @@ do
     AM_ApplyColor = altMana.AM_ApplyColor
     AM_UpdateValue = altMana.AM_UpdateValue
     AM_RefreshTexture = altMana.AM_RefreshTexture
+    AM_ApplyText = altMana.AM_ApplyText
 end
 
 --- Master show/hide + layout integration
@@ -827,6 +856,23 @@ function CP.RefreshSyncedPowerWidth(playerFrame)
     local refresh = element and element.RefreshDetachedSyncedWidth
     if type(refresh) ~= "function" then return false end
     return refresh(playerFrame, power) and true or false
+end
+
+--- WoW Forever Druid form arrangement (Game/Forever/ClassPower.lua). Every
+--- other client and class has no stack and returns at once.
+function CP.RefreshDruidFormStack(relaid, editMode)
+    local stack = CP.formStack
+    if stack == nil then
+        local provider = MSUF.CPClient
+        stack = provider and provider.CreateDruidFormStack and provider.CreateDruidFormStack({
+            CP = CP, AM = AM, GetPlayerFrame = GetPlayerFrame, SetPowerHidden = CP.SetFormPlayerPowerHidden,
+            Resume = function() CP.RefreshDruidFormStack() end,
+        }) or false
+        CP.formStack = stack
+    end
+    if not stack then return end
+    stack.Apply(relaid, editMode)
+    CP.RefreshDruidFormVisibility(editMode)
 end
 
 local PHP
@@ -1276,6 +1322,7 @@ local function FullRefresh()
     end
 
     Refresh.ApplyAltMana(playerFrame, amEnabled, inEditMode)
+    CP.RefreshDruidFormStack("all", inEditMode)
 
     if not CP.resourceExtras and MSUF.CPBuilders and MSUF.CPBuilders.ResourceExtras
         and MSUF.CPBuilders.ResourceExtrasWanted(b) then
@@ -1523,7 +1570,10 @@ local function ClassPowerOnRareEvent(event, arg1)
     or event == "UPDATE_SHAPESHIFT_FORM"
     then
         if event == "PLAYER_SPECIALIZATION_CHANGED" and arg1 ~= "player" then return end
-        if event == "UPDATE_SHAPESHIFT_FORM" then CP.RefreshDruidFormVisibility() end
+        if event == "UPDATE_SHAPESHIFT_FORM" then
+            CP.RefreshDruidFormVisibility()
+            CP.RefreshDruidFormStack()
+        end
         CP_HandleRareStructuralEvent(true)
         return
     end
@@ -1816,6 +1866,7 @@ CP.RefreshLayoutCurrent = function(refreshScale)
             b, "classPower", "class")
     end
     if not CP_Layout(playerFrame, maxP, cpHeight, CP.powerType) then return false end
+    CP.RefreshDruidFormStack("class")
     if CP.ironfur and CP.ironfur.InvalidateLayout then
         CP.ironfur.InvalidateLayout()
     end
@@ -1883,6 +1934,8 @@ CP.ApplyFontsPublic = function()
     if PHP.visible then
         CP_PlayerHPApplyFont()
     end
+    --- Alternative Mana Power Text follows the shared font face and outline.
+    if AM.visible then AM_ApplyText() end
     if CP.resourceExtras then CP.resourceExtras.Refresh() end
 end
 ExportPublic("MSUF_ClassPower_ApplyFonts", CP.ApplyFontsPublic)
@@ -1987,6 +2040,7 @@ do
             local playerFrame = GetPlayerFrame()
             if playerFrame then Refresh.ApplyAltMana(playerFrame, true, false) end
         end
+        CP.RefreshDruidFormStack(nil, active == true)
         if not (CP.visible and CP.container) then return end
         CP.RefreshDruidFormVisibility(active == true)
         if active == true then

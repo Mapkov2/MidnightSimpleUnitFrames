@@ -2,6 +2,15 @@ local _, MSUF = ...
 local Providers, registry, aliases = {}, {}, {}
 MSUF.HistoryProviders = Providers
 local Copy = MSUF.Util.DeepCopy
+-- A callback in its own turn (MSUF.RunEach): a raise goes to the error handler with its own
+-- stack and the reader gets ok = false, as from a refusal. History has already popped an entry
+-- or set its restore flag when it captures or restores, so a raise must not end its turn.
+-- Every reader clears turnOK: an outer step that raises after an inner turn reads false.
+local TURN, turnOK, turnResult = { true }, false, nil
+local function Turn(_, _, callback, ...)
+    turnResult = callback(...)
+    turnOK = true
+end
 local function IsFunction(value) return type(value) == "function" end
 local function Assign(key, provider)
     local previous = registry[key]
@@ -52,14 +61,18 @@ function Providers.Unregister(key) Assign(key, nil) end
 function Providers.CoveredRoots(key, value)
     local provider = registry[key]
     if not provider or not provider.roots or not provider.covers then return nil, true end
-    local ok, covered, why = MSUF.RunIntegrationCall({ label = "history provider ownership " .. key }, provider.covers, value)
-    if not ok or covered == nil then return nil, false, why end
+    MSUF.RunEach(TURN, Turn, provider.covers, value)
+    local ok, covered = turnOK, turnResult
+    turnOK = false
+    if not ok or covered == nil then return nil, false end
     return covered == true and provider.roots or nil, true
 end
 function Providers.CaptureOne(key, copy)
     local provider = registry[key]
     if not provider then return nil, false end
-    local ok, value = MSUF.RunIntegrationCall({ label = "history provider capture " .. key }, provider.capture)
+    MSUF.RunEach(TURN, Turn, provider.capture)
+    local ok, value = turnOK, turnResult
+    turnOK = false
     if not ok or value == false then return nil, false end
     if copy == false then return value, true end
     local copied, valid = MSUF.ProfileFields.CopySnapshot(value)
@@ -117,8 +130,9 @@ function Providers.Prepare(snapshot)
                 if not copiedOK then return nil end
                 local projection, projectionOK = Providers.CopyRoots(profile, roots)
                 if not projectionOK then return nil end
-                local ok, merged = MSUF.RunIntegrationCall({ label = "history provider root merge " .. key }, merge, copied, projection)
-                if not ok or not merged then return nil end
+                -- Direct: Prepare writes nothing, and a restore runs it inside the Transaction's turn.
+                local merged = merge(copied, projection)
+                if not merged then return nil end
                 selected[key] = merged
                 roots, valid = Providers.CoveredRoots(key, merged)
                 if not valid or not roots then return nil end
@@ -140,8 +154,10 @@ function Providers.Restore(snapshot, reason, source, restoreAll, plan)
         local provider = plan.providers[key]
         local ok, result = false, false
         if provider and registry[key] == provider then
-            ok, result = MSUF.RunIntegrationCall({ label = "history provider restore " .. key },
-                provider.restore, Copy(value), reason, source)
+            -- One turn per provider: a rollback goes on to the next one past a raise.
+            MSUF.RunEach(TURN, Turn, provider.restore, Copy(value), reason, source)
+            ok, result = turnOK, turnResult
+            turnOK = false
         end
         if not ok or result == false then
             restored = false
@@ -150,18 +166,23 @@ function Providers.Restore(snapshot, reason, source, restoreAll, plan)
     end
     return restored
 end
--- Capture the live state, not the cursor already staged by Undo/Redo. Both
--- attempts cross the callback boundary, so a provider cannot leak restore flags.
+-- Capture the live state, not the cursor already staged by Undo/Redo. Each step
+-- is its own turn, so a raise cannot skip the rollback or leak the restore flag.
 function Providers.Transaction(snapshot, reason, source, capture, restore)
-    local ok, before = MSUF.RunIntegrationCall({ label = "history restore capture" }, capture)
+    MSUF.RunEach(TURN, Turn, capture)
+    local ok, before = turnOK, turnResult
+    turnOK = false
     if not ok or type(before) ~= "table" then return false, "history_snapshot_failed" end
-    local applied, result = MSUF.RunIntegrationCall({ label = "history restore" }, restore, snapshot, reason, source)
+    MSUF.RunEach(TURN, Turn, restore, snapshot, reason, source)
+    local applied, result = turnOK, turnResult
+    turnOK = false
     if applied and result ~= false then return true end
-    local rolledBack, restored = MSUF.RunIntegrationCall({ label = "history rollback" }, restore,
-        before, reason, source, true)
-    local why = rolledBack and restored ~= false and "history_restore_failed" or "history_rollback_failed"
+    MSUF.RunEach(TURN, Turn, restore, before, reason, source, true)
+    local why = turnOK and turnResult ~= false and "history_restore_failed" or "history_rollback_failed"
+    turnOK = false
     local message = why == "history_restore_failed" and "The settings could not be restored; the history entry was kept."
         or "The previous settings could not be restored; the history entry was kept."
-    MSUF.RunIntegrationCall({ label = "history failure report" }, MSUF.ReportError, "history restore", MSUF.Translate(message))
+    MSUF.RunEach(TURN, Turn, MSUF.ReportError, "history restore", MSUF.Translate(message))
+    turnOK = false
     return false, why
 end

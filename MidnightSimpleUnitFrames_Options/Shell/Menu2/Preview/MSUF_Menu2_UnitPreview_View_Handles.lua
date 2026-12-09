@@ -84,6 +84,33 @@ local function UnitPreviewHandleNavigationKey(handle, pageKey)
     if Preview.ResolveUnitHandleSection(handle, pageKey) == "classPower" then return "classpower" end
     return pageKey or M2.activeKey
 end
+-- Class power belongs to the Player preview, the PvP trinket to Arena.
+local function ExposesHandle(handle, previewUnitKey)
+    local fields = handle._fields or {}
+    return not (fields.classPower == true and previewUnitKey ~= "player")
+        and not (handle._key == "arenaTrinket" and previewUnitKey ~= "arena")
+end
+-- A handle's records: the handle and its open-settings gear, built here when no hover or selection built it yet.
+local function RegisterHandleRecords(handle, pageKey)
+    local key = handle._key
+    -- Drag handles are direct-manipulation surfaces, not deterministic
+    -- one-shot actions. Their underlying offsets remain Search-visible
+    -- through the bound sliders; the adjacent gear is navigation.
+    RegisterUnitPreviewControl(handle, "handle." .. tostring(key), handle._label or key, "button", "ephemeral", nil, pageKey)
+    local gear = MSUF.UFPreviewSelection.EnsureGear(handle)
+    if not gear then return end
+    local path = "handle." .. tostring(key) .. ".open_settings"
+    local label = GearOpenLabel(handle, M2.TranslateText)
+    -- An action only on the preview's own unit page: a preview shown inside
+    -- another page (each Colors category) keeps its gears as navigation,
+    -- so search does not list every element's gear once per category.
+    if gear._msuf2UnitPreviewOpenCommand and tostring(pageKey or ""):match("^uf_") then
+        RegisterUnitPreviewControl(gear, path, label, "button", "action", GearActionExtra(gear), pageKey)
+    else
+        RegisterUnitPreviewControl(gear, path, label, "button", "navigation",
+            { navigationKey = UnitPreviewHandleNavigationKey(handle, pageKey) }, pageKey)
+    end
+end
 local function RegisterUnitPreviewRuntimeControls(box, pageKey)
     if not box then return 0 end
     pageKey = pageKey or M2.activeKey
@@ -140,35 +167,18 @@ local function RegisterUnitPreviewRuntimeControls(box, pageKey)
                 "button", "ephemeral")
         end
     end
+    local Catalog = M2.RuntimeControlCatalog
+    local recordBatch = Catalog.DeferBatch(pageKey, RegisterHandleRecords)
     for i = 1, #(box.handles or {}) do
         local handle = box.handles[i]
-        local key = handle and handle._key
-        local fields = handle and handle._fields or {}
-        local exposeHandle = handle and not (fields.classPower == true and previewUnitKey ~= "player")
-            and not (key == "arenaTrinket" and previewUnitKey ~= "arena")
-        if exposeHandle and handle._msuf2CommandAction then handle._msuf2CommandAction.previewUnitKey = previewUnitKey end
-        -- Drag handles are direct-manipulation surfaces, not deterministic
-        -- one-shot actions. Their underlying offsets remain Search-visible
-        -- through the bound sliders; the adjacent gear is navigation.
-        if exposeHandle then Register(handle, "handle." .. tostring(key), handle._label or key, "button", "ephemeral") end
-        local gear = exposeHandle and handle._msuf2SettingsGear
-        if gear then
-            local path = "handle." .. tostring(key) .. ".open_settings"
-            local label = GearOpenLabel(handle, M2.TranslateText)
-            -- An action only on the preview's own unit page: a preview shown inside
-            -- another page (each Colors category) keeps its gears as navigation,
-            -- so search does not list every element's gear once per category.
-            if gear._msuf2UnitPreviewOpenCommand and tostring(pageKey or ""):match("^uf_") then
-                Register(gear, path, label, "button", "action", GearActionExtra(gear))
-            else
-                Register(gear, path, label, "button", "navigation", { navigationKey = UnitPreviewHandleNavigationKey(handle, pageKey) })
-            end
+        if ExposesHandle(handle, previewUnitKey) then
+            if handle._msuf2CommandAction then handle._msuf2CommandAction.previewUnitKey = previewUnitKey end
+            if not Catalog.Defer(recordBatch, handle) then RegisterHandleRecords(handle, pageKey) end
         end
     end
     -- Selection chrome. Most X/Y edits remain ephemeral because they follow the
     -- current handle. The Player Dispel Symbol has no duplicate scalar sliders,
     -- so its two exact fields are reviewed dynamic setting surfaces.
-    Register(box._msuf2ElementPicker, "element_picker", "Unit Preview Element Picker", "button", "ephemeral")
     local selectionBar = box._msuf2SelectionBar
     if selectionBar then
         if previewUnitKey == "player" and M2.PreviewSelectionBar then
@@ -198,9 +208,6 @@ local function RegisterUnitPreviewRuntimeControls(box, pageKey)
                 })
         end
         Register(selectionBar.resetButton, "selection.reset", "Reset selected preview element offset", "button", "ephemeral")
-        Register(selectionBar.openButton, "selection.open_settings", "Open selected preview element settings", "button", "navigation", {
-            navigationKey = UnitPreviewHandleNavigationKey(box._selectedHandle, pageKey),
-        })
     end
     box._msuf2RuntimeControlsPageKey = pageKey
     return count
@@ -370,6 +377,7 @@ local function PostMenuFocusRequest(request, source)
     ExportPublic("MSUF_EM2_MenuFocusRequest", request)
 end
 local function OpenAuraHandleSettings(handle, box, unit, fields, source)
+    if box and box._msuf2PinnedPreviewPageKey == "uf_editor" then return false end
     local lane = fields.auraPreviewKind
     if not AURA_PREVIEW_LANES[lane] then lane = "buff" end
     local laneSelection = SubTable(M2, "unitAuraTabSelection")
@@ -430,6 +438,7 @@ end
 local function OpenPreviewHandleSettings(handle, source)
     if not handle then return false end
     local box = handle._preview or Preview.active
+    if M2.EditorPreview and M2.EditorPreview.Open(box, handle, source) then return true end
     local fields = handle._fields or {}
     local unit = box and box.key or "player"
     local section = Preview.ResolveUnitHandleSection(handle, unit)

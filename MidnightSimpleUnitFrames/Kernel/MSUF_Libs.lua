@@ -96,9 +96,9 @@ local function MSUF_FontApplicationMatches(fs, expectedPath, expectedSize)
 end
 
 local function MSUF_ApplyFontScaleAnimationMode(fs, flags)
-    if not (fs and type(fs.SetScaleAnimationMode) == "function") then return end
+    if not fs then return end
     local modes = _G.FontStringScaleAnimationMode
-    if type(modes) ~= "table" then return end
+    if type(modes) ~= "table" or type(fs.SetScaleAnimationMode) ~= "function" then return end
     local useSlug = type(flags) == "string" and flags:upper():find("SLUG", 1, true) ~= nil
     local mode = useSlug and modes.Vertex or modes.FontSize
     if mode == nil or fs._msufFontScaleAnimationMode == mode then return end
@@ -240,8 +240,9 @@ end
 
 local _MSUF_StatusbarMediaRefreshPending = false
 local _MSUF_StatusIconMediaRefreshPending = false
-local _MSUF_FontMediaRefreshPending = false
 local _MSUF_BundledMediaRegistrationPending = false
+local registeredBars, registeredFonts
+local forceStatusbars, forceFonts = false, false
 
 local RegisterBundledFonts
 
@@ -251,9 +252,6 @@ end
 
 local function RunStatusbarMediaRefresh()
     _MSUF_StatusbarMediaRefreshPending = false
-
-    local clearTextureCache = Optional("MSUF_ClearResolvedStatusbarTextureCache")
-    if clearTextureCache then clearTextureCache() end
 
     local updateBars = MSUF.PublicGlobals.MSUF_UpdateAllBarTextures_Immediate or MSUF.PublicGlobals.MSUF_UpdateAllBarTextures
     if type(updateBars) == "function" then updateBars() end
@@ -282,7 +280,6 @@ local function RunStatusIconMediaRefresh()
 end
 
 local function RunFontMediaRefresh()
-    _MSUF_FontMediaRefreshPending = false
     local recoverFonts = Optional("MSUF_RequestFontRecovery")
     if recoverFonts then
         recoverFonts("LSM_FONT_REGISTERED")
@@ -301,6 +298,39 @@ local function RefreshMediaGroupVisuals(statusbars)
         local refresh = MSUF.Optional(statusbars and "MSUF_GF_RefreshOverlays" or "MSUF_GF_RefreshVisuals")
         if type(refresh) == "function" then refresh() end
     end
+end
+
+-- Only registration callbacks collect these names. Compare a whole registration burst with the
+-- active profile once, including group, class-power, castbar and scoped font overrides.
+local function SelectedMedia()
+    local bars, fonts = registeredBars, registeredFonts
+    local needsBars, needsFonts = forceStatusbars, forceFonts
+    registeredBars, registeredFonts, forceStatusbars, forceFonts = nil, nil, false, false
+    local normalizeFont = MSUF.PublicGlobals.MSUF_NormalizeFontKey
+    if fonts and normalizeFont then
+        local aliases = {}
+        for key in pairs(fonts) do aliases[normalizeFont(key)] = true end
+        for key in pairs(aliases) do fonts[key] = true end
+    end
+    local seen = {}
+    local function Visit(scope)
+        if type(scope) ~= "table" or seen[scope] then return end
+        seen[scope] = true
+        for field, value in pairs(scope) do
+            if (not bars or needsBars) and (not fonts or needsFonts) then return end
+            if type(value) == "table" then
+                Visit(value)
+            elseif type(value) == "string" and type(field) == "string" then
+                if bars and bars[value] and field:find("[Tt]exture") then needsBars = true end
+                if fonts and not needsFonts and field:find("[Ff]ont") then
+                    local name = normalizeFont and normalizeFont(value) or value
+                    if fonts[name] or fonts[MSUF_FileAssetPathKey(value)] then needsFonts = true end
+                end
+            end
+        end
+    end
+    Visit(_G.MSUF_DB)
+    return needsBars, needsFonts
 end
 
 -- One coalesced flush owns all changed media kinds, and it is the only combat
@@ -324,11 +354,18 @@ local function FlushMediaRefresh()
     if mediaRefreshFrame then mediaRefreshFrame:UnregisterEvent("PLAYER_REGEN_ENABLED") end
     -- Bundled media that could not register in combat; it raises its own flags.
     if _MSUF_BundledMediaRegistrationPending then RegisterBundledFonts() end
-    local statusbars, icons = _MSUF_StatusbarMediaRefreshPending, _MSUF_StatusIconMediaRefreshPending
+    local statusbars, fonts = SelectedMedia()
+    local icons = _MSUF_StatusIconMediaRefreshPending
+    if _MSUF_StatusbarMediaRefreshPending then
+        -- A replaced texture can still be cached from a previously selected profile.
+        local clear = Optional("MSUF_ClearResolvedStatusbarTextureCache")
+        if clear then clear() end
+    end
+    _MSUF_StatusbarMediaRefreshPending = false
     if statusbars then RunStatusbarMediaRefresh() end
     if icons then RunStatusIconMediaRefresh() end
     if statusbars or icons then RefreshMediaGroupVisuals(statusbars) end
-    if _MSUF_FontMediaRefreshPending then RunFontMediaRefresh() end
+    if fonts then RunFontMediaRefresh() end
 end
 
 local function ScheduleMediaRefresh()
@@ -348,22 +385,26 @@ end
 --- Menu2 lists LibSharedMedia fonts live when a font dropdown opens, so a newly
 --- registered font needs no choice-list rebuild here.
 local function RefreshFontMedia(key, forceApply, registeredPath)
-    local needsFontRefresh = forceApply == true
-    if not needsFontRefresh and key ~= nil then
-        local normalizeFontKey = MSUF.PublicGlobals.MSUF_NormalizeFontKey
-        local general = _G.MSUF_DB and _G.MSUF_DB.general
-        local configured = general and general.fontKey
-        needsFontRefresh = configured ~= nil
-            and (normalizeFontKey(configured) == normalizeFontKey(key)
-                or MSUF_FileAssetPathsEqual(configured, registeredPath))
+    if forceApply then
+        forceFonts = true
+    elseif key then
+        registeredFonts = registeredFonts or {}
+        registeredFonts[key] = true
+        local path = MSUF_FileAssetPathKey(registeredPath)
+        if path then registeredFonts[path] = true end
+    else
+        return
     end
-    if needsFontRefresh then
-        _MSUF_FontMediaRefreshPending = true
-        ScheduleMediaRefresh()
-    end
+    ScheduleMediaRefresh()
 end
 
-local function RefreshStatusbarMedia()
+local function RefreshStatusbarMedia(key)
+    if key then
+        registeredBars = registeredBars or {}
+        registeredBars[key] = true
+    else
+        forceStatusbars = true
+    end
     _MSUF_StatusbarMediaRefreshPending = true
     ScheduleMediaRefresh()
 end
@@ -382,10 +423,13 @@ local function OnLSMRegistered(_, mediatype, key)
         -- metadata and lets the refresh bypass a stale negative file probe. A
         -- font that arrives in combat refreshes unconditionally afterwards.
         RefreshFontMedia(key, IsCombatLocked(), MSUF_GetLSMFontAsset(MSUF.LSM, key))
-    elseif mediatype == "statusbar" then
-        RefreshStatusbarMedia()
-        RefreshStatusIconMedia()
-    elseif mediatype == "background" or mediatype == "msuf_statusicon" then
+    elseif mediatype == "statusbar" or mediatype == "background" then
+        if mediatype == "statusbar" then RefreshStatusbarMedia(key) end
+        -- Only named MSUF packs in these two general-purpose categories feed the icon catalog.
+        if type(key) == "string" and (key:match("^MSUF%s+Status") or key:match("^MSUF:StatusIcon:")) then
+            RefreshStatusIconMedia()
+        end
+    elseif mediatype == "msuf_statusicon" then
         RefreshStatusIconMedia()
     end
 end
@@ -458,6 +502,26 @@ local function AddStatusbarItem(out, used, value, text, texture, translate)
     }
 end
 
+local function StatusbarNameLess(a, b)
+    return tostring(a):lower() < tostring(b):lower()
+end
+
+-- LibSharedMedia's own list, sorted in place as other readers have always seen it. It only changes when a texture
+-- registers or another addon reorders it, so the sort runs only when the list differs from the order it last left.
+local sortedStatusbarNames = {}
+local function SortStatusbarNames(names)
+    local count = #names
+    if count == #sortedStatusbarNames then
+        local i = 1
+        while i <= count and names[i] == sortedStatusbarNames[i] do i = i + 1 end
+        if i > count then return end
+    end
+    table.sort(names, StatusbarNameLess)
+    local copy = {}
+    for i = 1, count do copy[i] = names[i] end
+    sortedStatusbarNames = copy
+end
+
 local function StatusBarTextureItems(followText)
     local out, used = {}, {}
     local lsm = GetStatusbarLSM()
@@ -479,9 +543,7 @@ local function StatusBarTextureItems(followText)
             if type(h) == "table" then hash = h end
         end
         if type(names) == "table" then
-            table.sort(names, function(a, b)
-                return tostring(a):lower() < tostring(b):lower()
-            end)
+            SortStatusbarNames(names)
             for i = 1, #names do
                 local name = names[i]
                 if type(name) == "string" and name ~= "" then

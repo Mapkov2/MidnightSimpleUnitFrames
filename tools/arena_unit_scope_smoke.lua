@@ -272,7 +272,9 @@ end
 
 -- Mainline, TBC, and Mists load the same Unit page. It must expose the Arena
 -- page/castbar/aura/preview surface on every client that has arena units.
-local unitMenu = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Unit.lua")
+local unitMenu = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Unit.lua")
+    .. Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_UnitCopy.lua")
+    .. Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_Unit.lua")
 for _, marker in ipairs({
     'uf_arena = { unit = "arena"',
     "arena = {",
@@ -305,7 +307,7 @@ Check(searchRouting:find('uf_arena = "arena",', 1, true),
 -- Colors > Castbar text colors: the target-name color applies to every castbar
 -- unit except the player's own, so it stays enabled for Arena castbars. (This
 -- pin lived in the retired Assistant scope smoke until 2026-10-01.)
-local advancedColors = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua")
+local advancedColors = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Frames.lua")
 Check(advancedColors:find('SetControlEnabled(detailTargetColor, DetailUnit() ~= "player")', 1, true),
     "Advanced Colors disables the castbar target-name color for Arena castbars again")
 

@@ -236,12 +236,4 @@ local SetEnabled = External.CreateEnabledSetter(General, SETTING, Activate, Deac
 Export("MSUF_DetailsEditMode_IsAvailable", function() return GetDetailsAddon() ~= nil end)
 Export("MSUF_DetailsEditMode_SetEnabled", SetEnabled)
 
-local eventFrame = CreateFrame and CreateFrame("Frame")
-if eventFrame then
-    eventFrame:RegisterEvent("ADDON_LOADED")
-    eventFrame:SetScript("OnEvent", function(_, _, addon)
-        if addon == "Details" and Enabled() then Activate() end
-    end)
-end
-
-External.ActivateAtLogin(Enabled, Activate)
+External.ActivateAtLogin(Enabled, Activate, "Details")

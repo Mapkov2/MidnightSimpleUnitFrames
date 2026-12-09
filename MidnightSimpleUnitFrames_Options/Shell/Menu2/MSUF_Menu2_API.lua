@@ -14,7 +14,13 @@ local Fmt = M.Format
 local ExportPublic = MSUF.ExportPublic
 
 local function OpenPageKey(pageKey) M.Open(pageKey) end
-local function SelectPageKey(pageKey) return M.SelectPage(pageKey or "home") end
+local function SelectPageKey(pageKey)
+    pageKey = pageKey or "home"
+    if M.OpenEditModeEditor and M.OpenEditModeEditor(pageKey) then return true end
+    local focus = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
+    if not (focus and not focus.consumed and focus.pageKey == pageKey) and M.EditorPilot.Navigate(pageKey) then return true end
+    return M.SelectPage(pageKey)
+end
 ExportPublic("MSUF2_Open", OpenPageKey)
 ExportPublic("MSUF2_Toggle", function(pageKey) M.Toggle(pageKey) end)
 ExportPublic("MSUF_OpenStandaloneOptionsWindow", OpenPageKey)
@@ -30,7 +36,7 @@ ExportPublic("MSUF_GetMirrorPages", function() return M.pages end)
 -- public navigation entry point. It never invokes the setting's action.
 local function OpenExactSettingControl(settingKey, label, pageKey)
     if type(settingKey) ~= "string" or settingKey == ""
-        or type(pageKey) ~= "string" or not M.pages[pageKey] then return false end
+        or type(pageKey) ~= "string" or not M.PageDescriptor(pageKey) then return false end
     if M.BlockCombatAction and M.BlockCombatAction() then return false end
     local bridge = M.SearchBridge
     if not (bridge and type(bridge.OpenSearchTarget) == "function") then return false end
@@ -188,6 +194,8 @@ local function RegisterMenuCommand(entry)
     for i = 1, #newWords do byWord[newWords[i]] = existing end
     return true
 end
+-- Later Options files (the stutter monitor) replace their cold entry the same way.
+M.RegisterMenuCommand = RegisterMenuCommand
 
 if type(Commands) == "table" and type(Commands.Register) == "function" then
 RegisterMenuCommand({
@@ -242,26 +250,6 @@ RegisterMenuCommand({
     end,
 })
 
-RegisterMenuCommand({
-    name = "tour",
-    aliases = { "guide", "setup" },
-    group = "general",
-    usage = "/msuf tour",
-    help = "Start or resume the guided setup.",
-    run = function()
-        if M.BlockCombatAction and M.BlockCombatAction() then return end
-        local tour = MSUF.GuidedTour6
-        local active = type(tour) == "table" and type(tour.IsActive) == "function" and tour:IsActive()
-        if active and type(M.ResumeGuidedTour) == "function" then
-            M.ResumeGuidedTour()
-        elseif type(M.StartGuidedTour) == "function" then
-            M.StartGuidedTour({ source = "slash" })
-        else
-            M.Open("home")
-        end
-    end,
-})
-
 do
 local localeCommand = M.LocaleCommandDescriptor()
 localeCommand.run = function()
@@ -286,8 +274,8 @@ RegisterMenuCommand({
     name = "firstload",
     group = "diagnostics",
     dev = true,
-    usage = "/msuf firstload [fresh/upgrade/status]",
-    help = "Replay the first-start flow or the upgrade highlights.",
+    usage = "/msuf firstload [status]",
+    help = "Replay the first-start frame setup.",
     run = function(rest)
         local msg = rest:lower()
         local firstLoad = MSUF.FirstLoad6
@@ -306,36 +294,22 @@ RegisterMenuCommand({
                 tostring(shows), tostring(detection.reason), tostring(detection.existingProfile),
                 tostring(detection.legacyProfile), tostring(detection.profileSchema or "none"),
                 tostring(detection.rawDB), tostring(detection.rawProfiles)))
-            local highlights = MSUF.UpgradeHighlights
-            if type(highlights) == "table" and type(highlights.GetDebugSummary) == "function" then
-                local releaseKey, status, index, count = highlights:GetDebugSummary()
-                print(string.format("|cff00b7ebMSUF|r upgrade-highlights: release=%s status=%s index=%s count=%s shows=%s",
-                    tostring(releaseKey), tostring(status), tostring(index), tostring(count),
-                    tostring(type(highlights.ShouldShow) == "function" and highlights:ShouldShow() or false)))
-            end
             return
         end
-        if arg ~= "" and arg ~= "fresh" and arg ~= "upgrade" then
-            print("|cff00b7ebMSUF|r: " .. Fmt("Usage: %s", "/msuf firstload [fresh|upgrade|status]"))
+        if arg ~= "" then
+            print("|cff00b7ebMSUF|r: " .. Fmt("Usage: %s", "/msuf firstload [status]"))
             return
         end
         if M.BlockCombatAction and M.BlockCombatAction() then return end
-        -- A clean preview also needs the guided tour parked, otherwise an
-        -- active tour would take over the next menu open.
-        local tour = MSUF.GuidedTour6
-        if type(tour) == "table" and type(tour.Reset) == "function" then tour:Reset() end
-        firstLoad:Reset(arg ~= "" and arg or nil)
-        local highlights = MSUF.UpgradeHighlights
-        if type(highlights) == "table" then
-            if firstLoad:GetInstallKind() == "fresh" and type(highlights.BaselineKnownReleases) == "function" then
-                highlights:BaselineKnownReleases()
-            elseif type(highlights.ResetCurrent) == "function" then
-                highlights:ResetCurrent()
-            end
+        -- Re-arming without a Suite to continue into would show nothing and open the setup unasked once one is installed.
+        if not MSUF.SuiteLink.CanContinueSetup() then
+            print("|cff00b7ebMSUF|r: " .. M.Tr("The first-start setup needs the MSUF Suite."))
+            return
         end
+        firstLoad:Reset()
         M.InvalidatePage("home")
         M.Open("home")
-        print(Fmt("|cff00b7ebMSUF|r: First-start preview re-armed (%s). Guided-tour progress was reset.", tostring(firstLoad:GetInstallKind())))
+        print(Fmt("|cff00b7ebMSUF|r: First-start preview re-armed (%s).", tostring(firstLoad:GetInstallKind())))
     end,
 })
 
@@ -349,7 +323,7 @@ Commands.SetFallback(function(msg)
     local aliases = M.ALIASES or {}
     local word = msg:lower()
     local pageKey = aliases[word] or word
-    if type(M.pages) == "table" and M.pages[pageKey] then return M.Open(pageKey) end
+    if M.PageDescriptor(pageKey) then return M.Open(pageKey) end
     return SlashOpenSearch(msg)
 end)
 end
@@ -379,12 +353,3 @@ then
     SlashCmdList["MSUFOPTIONS"] = optionsSlashHandler
 end
 MSUF.OptionsLODMSUFOptionsStub = nil
-
--- Stable integration points for Edit Mode and external launchers. Resolve the
--- controller at click time because it is loaded after all Menu2 pages.
-ExportPublic("MSUF_StartGuidedTour", function(opts)
-    return type(M.StartGuidedTour) == "function" and M.StartGuidedTour(opts)
-end)
-ExportPublic("MSUF_ResumeGuidedTour", function()
-    return type(M.ResumeGuidedTour) == "function" and M.ResumeGuidedTour()
-end)

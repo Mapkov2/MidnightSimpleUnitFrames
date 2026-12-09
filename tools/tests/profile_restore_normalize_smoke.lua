@@ -36,7 +36,8 @@ W.RegisterProvider("normalization-order", {
 local failure = assert(W.Snapshot())
 local points = #W.Points()
 local normalize = mw.core.ProfileImportReview.PrepareSnapshot
-mw.core.ProfileImportReview.PrepareSnapshot = function() error("Deliberate normalization refusal") end
+-- Normalization is a direct call: a raise now reaches the error handler, so the stub refuses.
+mw.core.ProfileImportReview.PrepareSnapshot = function() return nil, "Deliberate normalization refusal" end
 assert(W.ApplySnapshot(failure, "Refused legacy restore") == false)
 mw.core.ProfileImportReview.PrepareSnapshot = normalize
 assert(providerRestores == 0 and #W.Points() == points, "failed normalization touched providers or restore-point history")

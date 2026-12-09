@@ -28,14 +28,15 @@
 local addonName, MSUF = ...
 local FILE = "Runtime/MSUF_BorderStyles.lua"
 local Require, Optional = MSUF.Require, MSUF.Optional
-local PixelLayoutRegion = Require("MSUF_PixelLayoutRegion", FILE)
+local PreparePixelLayoutLeaf = MSUF.Util.PreparePixelLayoutLeaf
+local SetRoundLayout = Require("MSUF_SetRoundLayoutToNearestPixel", FILE)
 MSUF.BorderStyles = MSUF.BorderStyles or {}
 local B = MSUF.BorderStyles
 
 local type, tonumber, tostring = type, tonumber, tostring
 local ipairs, pairs = ipairs, pairs
 local math_max, math_min, math_floor = math.max, math.min, math.floor
-local math_sqrt, math_atan2 = math.sqrt, math.atan2
+local math_sqrt, math_atan2, math_abs = math.sqrt, math.atan2, math.abs
 local table_sort = table.sort
 local issecretvalue = issecretvalue
 
@@ -220,6 +221,13 @@ function B.EdgeSize(key, thickness)
     return math_max(minEdge, thickness * scale)
 end
 
+-- Inset art on short frames keeps adjacent corner cells from crossing.
+function B.FitFrameEdge(edge, width, height)
+    if width > 0 then edge = math_min(edge, math_max(1, width * 0.5)) end
+    if height > 0 then edge = math_min(edge, math_max(1, height * 0.5)) end
+    return edge
+end
+
 -------------------------------------------------------------------------------
 --  8-piece edge renderer
 -------------------------------------------------------------------------------
@@ -285,11 +293,12 @@ end
 
 --- Create the eight textures for one owner. `layer`/`subLayer` place the whole
 --- border at the requested owner layer; `texture` is the resolved edgeFile.
-function B.Create(owner, layer, subLayer, texture)
+function B.Create(owner, layer, subLayer, texture, framePixelGeometry)
     if not (owner and owner.CreateTexture) then return nil end
     local pieces = {}
     for i = 1, 8 do
-        local tex = PixelLayoutRegion(owner:CreateTexture(nil, layer or "OVERLAY", nil, subLayer or 0))
+        local tex = PreparePixelLayoutLeaf(owner:CreateTexture(nil, layer or "OVERLAY", nil, subLayer or 0), framePixelGeometry)
+        if framePixelGeometry then SetRoundLayout(tex, false) end
         if texture then SetPieceTexture(tex, texture, i > 4) end
         pieces[i] = tex
     end
@@ -324,6 +333,31 @@ local function AnchorTopBottomStrips(pieces, edge)
     pieces[6]:SetHeight(edge)
 end
 
+function B.AnchorFramePieces(pieces, target, edge, out, snappedEdge)
+    -- Adjacent pieces share coordinates from the same owner so native
+    -- rounding gives them the same seam at each corner.
+    local bands = target._msufBorderBands
+    if bands then edge, out = bands[edge] or edge, bands[out] or out end
+    edge = snappedEdge or edge
+    local inner = edge - out
+    pieces[1]:SetPoint("TOPLEFT", target, "TOPLEFT", -out, out)
+    pieces[1]:SetPoint("BOTTOMRIGHT", target, "TOPLEFT", inner, -inner)
+    pieces[2]:SetPoint("TOPLEFT", target, "TOPRIGHT", -inner, out)
+    pieces[2]:SetPoint("BOTTOMRIGHT", target, "TOPRIGHT", out, -inner)
+    pieces[3]:SetPoint("TOPLEFT", target, "BOTTOMLEFT", -out, inner)
+    pieces[3]:SetPoint("BOTTOMRIGHT", target, "BOTTOMLEFT", inner, -out)
+    pieces[4]:SetPoint("TOPLEFT", target, "BOTTOMRIGHT", -inner, inner)
+    pieces[4]:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", out, -out)
+    pieces[5]:SetPoint("TOPLEFT", target, "TOPLEFT", inner, out)
+    pieces[5]:SetPoint("BOTTOMRIGHT", target, "TOPRIGHT", -inner, -inner)
+    pieces[6]:SetPoint("TOPLEFT", target, "BOTTOMLEFT", inner, inner)
+    pieces[6]:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", -inner, -out)
+    pieces[7]:SetPoint("TOPLEFT", target, "TOPLEFT", -out, -inner)
+    pieces[7]:SetPoint("BOTTOMRIGHT", target, "BOTTOMLEFT", inner, inner)
+    pieces[8]:SetPoint("TOPLEFT", target, "TOPRIGHT", -inner, -inner)
+    pieces[8]:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", out, inner)
+end
+
 --- Lay the border out around `target`, `edge` pixels wide, centred on the
 --- target rect edge -- the placement every edgeFile is authored for.
 ---
@@ -331,7 +365,7 @@ end
 --- `inset` pushes the band inward: 0 (default) straddles the edge, `edge / 2`
 --- puts the band wholly inside the target with its outer boundary exactly on
 --- the target edge, which is what an "inner" style wants.
-function B.Apply(pieces, target, edge, width, height, r, g, b, a, inset)
+function B.Apply(pieces, target, edge, width, height, r, g, b, a, inset, nativeFrameOutline, snappedEdge)
     if not (pieces and target) then return end
     width, height = tonumber(width) or 0, tonumber(height) or 0
     -- A band wider than the target is allowed: the corners then overlap and the
@@ -342,21 +376,24 @@ function B.Apply(pieces, target, edge, width, height, r, g, b, a, inset)
 
     for i = 1, 8 do pieces[i]:ClearAllPoints() end
 
-    -- Corners hang `out` pixels past each target corner.
-    pieces[1]:SetPoint("TOPLEFT", target, "TOPLEFT", -out, out)
-    pieces[2]:SetPoint("TOPRIGHT", target, "TOPRIGHT", out, out)
-    pieces[3]:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT", -out, -out)
-    pieces[4]:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", out, -out)
-    for i = 1, 4 do pieces[i]:SetSize(edge, edge) end
+    if nativeFrameOutline then
+        B.AnchorFramePieces(pieces, target, edge, out, snappedEdge)
+    else
+        -- Corners hang `out` pixels past each target corner.
+        pieces[1]:SetPoint("TOPLEFT", target, "TOPLEFT", -out, out)
+        pieces[2]:SetPoint("TOPRIGHT", target, "TOPRIGHT", out, out)
+        pieces[3]:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT", -out, -out)
+        pieces[4]:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", out, -out)
+        for i = 1, 4 do pieces[i]:SetSize(edge, edge) end
 
-    -- Edges span between the corners.
-    AnchorTopBottomStrips(pieces, edge)
-    pieces[7]:SetPoint("TOPLEFT", pieces[1], "BOTTOMLEFT")
-    pieces[7]:SetPoint("BOTTOMLEFT", pieces[3], "TOPLEFT")
-    pieces[7]:SetWidth(edge)
-    pieces[8]:SetPoint("TOPRIGHT", pieces[2], "BOTTOMRIGHT")
-    pieces[8]:SetPoint("BOTTOMRIGHT", pieces[4], "TOPRIGHT")
-    pieces[8]:SetWidth(edge)
+        AnchorTopBottomStrips(pieces, edge)
+        pieces[7]:SetPoint("TOPLEFT", pieces[1], "BOTTOMLEFT")
+        pieces[7]:SetPoint("BOTTOMLEFT", pieces[3], "TOPLEFT")
+        pieces[7]:SetWidth(edge)
+        pieces[8]:SetPoint("TOPRIGHT", pieces[2], "BOTTOMRIGHT")
+        pieces[8]:SetPoint("BOTTOMRIGHT", pieces[4], "TOPRIGHT")
+        pieces[8]:SetWidth(edge)
+    end
 
     -- Repeat coords tile the edge art along its run, following
     -- BackdropTemplateMixin:SetupTextureCoordinates. The effective-scale factor
@@ -437,31 +474,41 @@ end
 --- corners and the side strips rotate to join them. With every inset zero
 --- this is Apply. Slanted points are offsets from the target's TOPLEFT, so a
 --- resize needs a new call; the caller re-lays the pieces out of combat.
-function B.ApplySlanted(pieces, target, edge, width, height, lt, lb, rt, rb, r, g, b, a)
+function B.ApplySlanted(pieces, target, edge, width, height, lt, lb, rt, rb, r, g, b, a, inset)
     if not (pieces and target) then return end
     if pieces._msufSlanted then
         for i = 1, 8 do pieces[i]:SetRotation(0) end
         pieces._msufSlanted = nil
     end
     if lt == 0 and lb == 0 and rt == 0 and rb == 0 then
-        return B.Apply(pieces, target, edge, width, height, r, g, b, a)
+        return B.Apply(pieces, target, edge, width, height, r, g, b, a, inset)
     end
     width, height = tonumber(width) or 0, tonumber(height) or 0
     edge = math_max(1, edge)
     pieces._msufSlanted = true
     for i = 1, 8 do pieces[i]:ClearAllPoints() end
 
-    -- Corners: piece order TL, TR, BL, BR, centred like Apply's straddle.
+    -- Inset the corners along the horizontal and slanted edges. The slant
+    -- clearance accounts for the full width of each axis-aligned corner tile.
     local cornerX = { lt, width - rt, lb, width - rb }
+    inset = inset or 0
+    if inset > 0 and height > 0 then
+        local leftSlope, rightSlope = (lb - lt) / height, (rt - rb) / height
+        local leftClearance = inset * (1 + math_abs(leftSlope))
+        local rightClearance = inset * (1 + math_abs(rightSlope))
+        cornerX[1], cornerX[3] = lt + leftClearance + inset * leftSlope, lb + leftClearance - inset * leftSlope
+        cornerX[2] = width - rt - rightClearance + inset * rightSlope
+        cornerX[4] = width - rb - rightClearance - inset * rightSlope
+    end
     for i = 1, 4 do
         pieces[i]:SetSize(edge, edge)
-        pieces[i]:SetPoint("CENTER", target, "TOPLEFT", cornerX[i], i <= 2 and 0 or -height)
+        pieces[i]:SetPoint("CENTER", target, "TOPLEFT", cornerX[i], i <= 2 and -inset or inset - height)
     end
 
     -- Top and bottom stay horizontal between their corners.
     AnchorTopBottomStrips(pieces, edge)
-    local topRun = (width - lt - rt) - edge
-    local bottomRun = (width - lb - rb) - edge
+    local topRun = cornerX[2] - cornerX[1] - edge
+    local bottomRun = cornerX[4] - cornerX[3] - edge
     SetRepeatEdgeCoords(pieces[5], 5, topRun, edge)
     SetRepeatEdgeCoords(pieces[6], 6, bottomRun, edge)
 
@@ -469,14 +516,15 @@ function B.ApplySlanted(pieces, target, edge, width, height, lt, lb, rt, rb, r, 
     -- end; a positive rotation is counter-clockwise, which moves the strip's
     -- bottom end to the right.
     local runs = { [5] = topRun, [6] = bottomRun }
+    local sideHeight = math_max(0, height - 2 * inset)
     for i = 7, 8 do
         local top, bottom = cornerX[i == 7 and 1 or 2], cornerX[i == 7 and 3 or 4]
         local dx = bottom - top
-        local run = math_sqrt(height * height + dx * dx) - edge
+        local run = math_sqrt(sideHeight * sideHeight + dx * dx) - edge
         runs[i] = run
         pieces[i]:SetSize(edge, math_max(0, run))
         pieces[i]:SetPoint("CENTER", target, "TOPLEFT", (top + bottom) * 0.5, -height * 0.5)
-        pieces[i]:SetRotation(math_atan2(dx, height))
+        pieces[i]:SetRotation(math_atan2(dx, sideHeight))
         SetRepeatEdgeCoords(pieces[i], i, run, edge)
     end
 

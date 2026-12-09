@@ -1,0 +1,380 @@
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local Aura = {}
+M.UnitEditorAuraRows = Aura
+
+local appearanceParts = { buff = "Buffs", debuff = "Debuffs", playerDefensives = "Defensive Buffs",
+    targetDots = "Dots on target", externals = "External Defensives" }
+local function AppearanceLane(kind)
+    return (kind == "debuff" or kind == "targetDots") and "debuff" or "buff"
+end
+
+-- The buttons that ended the 7.0 aura pages led to another screen of the menu. Each is a link row of the part that stands for
+-- that page: { control, 7.0 page, label, the page key its click opens }. The row writes nothing (its click is Aura.OpenLink, run by
+-- Specs/MSUF_Menu2_Specs_Tools.lua); its saved key is the menu's own.
+local SKINS, UNIT_LINK = "auras.style.appearance.icon-skin.open", "auras.unit-workspace.open-aura-style"
+local GROUP_LINK = "menu2.gf_auras.auras.group-workspace.open-aura-style"
+local STYLING_SKINS = { "menu2.auras3_styling." .. SKINS, "auras3_styling", "Open Icon Skins", "icon_skins" }
+local SHARED_LINKS = {
+    Buffs = { { "menu2.auras3_buffs." .. SKINS, "auras3_buffs", "Open Icon Skins", "icon_skins" } },
+    Debuffs = { { "menu2.auras3_debuffs." .. SKINS, "auras3_debuffs", "Open Icon Skins", "icon_skins" } },
+    Auras = { STYLING_SKINS, { "menu2.auras3_custom.auras.moved-page.open.gf-auras", "auras3_custom", "Group Frames", "gf_auras" } },
+    ["Defensive Buffs"] = { STYLING_SKINS },
+    ["Dots on target"] = { STYLING_SKINS },
+    ["External Defensives"] = { STYLING_SKINS },
+}
+-- Where the Global Aura Appearance button of each aura workspace part leads: { the All frames part, the lane it makes current }.
+-- A Custom container has no appearance of its own: as in 7.0 its button opens the lane that was current ("last").
+local WORKSPACE_APPEARANCE = {
+    Buffs = { "Buffs", "buff" }, Debuffs = { "Debuffs", "debuff" }, Externals = { "External Defensives", "buff" },
+    ["Defensive Buffs"] = { "Defensive Buffs" }, ["Dots on target"] = { "Dots on target" },
+    ["Custom container 1"] = { "last" }, ["Custom container 2"] = { "last" }, ["Custom container 3"] = { "last" },
+}
+-- The spec keys of the link rows (a unit page's key drops "menu2.uf_<unit>.").
+function Aura.LinkKeys()
+    local keys, seen = { UNIT_LINK, GROUP_LINK }, {}
+    for _, links in pairs(SHARED_LINKS) do
+        for _, link in ipairs(links) do
+            if not seen[link[1]] then
+                seen[link[1]] = true
+                keys[#keys + 1] = link[1]
+            end
+        end
+    end
+    return keys
+end
+-- A link stays in the Full list: the Basics of a unit's Buffs part hold the six rows the all-units test allows.
+local function AddLink(part, control, page, label, opens, target)
+    part.settings[#part.settings + 1] = { key = control .. "\031" .. part.key, control = control, savedKey = "menu.auraLinks",
+        page = page, kind = "button", label = label, group = "look", detailGroup = "Appearance", opens = opens,
+        openPart = target and target[1], openLane = target and target[2] }
+end
+-- The Global Aura Appearance button of a unit's or group's aura workspace, on every part that led from it in 7.0.
+function Aura.AddAppearanceLinks(parts, page)
+    local control = page:find("^gf_") and GROUP_LINK or "menu2." .. page .. "." .. UNIT_LINK
+    for _, part in ipairs(parts) do
+        local target = WORKSPACE_APPEARANCE[part.key]
+        if target then AddLink(part, control, page, "Global Aura Appearance", "auras3_styling", target) end
+    end
+end
+-- The click of a link row: the screen its 7.0 button led to. An aura workspace's button opens the All frames part of its container
+-- (and makes the lane current, as the 7.0 button did); the other buttons open a page.
+function Aura.OpenLink(setting)
+    local part = setting.openPart
+    if not part then return M.SelectPage(setting.opens) ~= false end
+    if setting.openLane then M.SetMenuStateValue("auraStyleGFLane", setting.openLane) end
+    if part == "last" then part = M.AuraSettings.CurrentLane("auraStyleGFLane") == "buff" and "Buffs" or "Debuffs" end
+    return M.EditorPilot.Open("all frames", part) ~= false
+end
+
+-- The old style page reused the same seven control IDs for five distinct sets of saved colors and borders.
+function Aura.ArrangeAppearance(parts)
+    local byKey, styles, shapes = {}, {}, {}
+    for _, part in ipairs(parts) do
+        byKey[part.key] = part
+        local remaining = {}
+        for _, row in ipairs(part.settings) do
+            if row.control:find(".auras.style.appearance.icon-style.", 1, true) then
+                if row.page == "auras3_styling" then styles[#styles + 1] = row end
+            else
+                if row.savedKey:find("auras3.shared.appearanceIconShapes.", 1, true) == 1 then shapes[row.prepareValue] = row end
+                remaining[#remaining + 1] = row
+            end
+        end
+        part.settings = remaining
+    end
+    for _, choice in ipairs(M.SHARED_AURA_STYLE_CONTAINER_VALUES) do
+        local kind, key = choice.value, appearanceParts[choice.value]
+        local part = byKey[key]
+        if not part then
+            part = { key = key, label = choice.text, settings = {} }
+            parts[#parts + 1] = part
+            byKey[key] = part
+        end
+        part.appearanceKind = kind
+        local lane = AppearanceLane(kind)
+        if not shapes[kind] and shapes.buff then
+            local shape = {}
+            for k, v in pairs(shapes.buff) do shape[k] = v end
+            shape.control = shape.control:gsub("%.lane%.buff%.", ".lane." .. kind:lower() .. ".")
+            shape.key, shape.prepareValue, shape.aliases = shape.control, kind, nil
+            -- A derived binding has no audited factory value for the new physical key.
+            shape.scalarReset, shape.factoryValue = nil, nil
+            shape.section = "aura_style_appearance_" .. lane .. "_appearance_shape"
+            shape.savedKey, shape.label = "auras3.shared.appearanceIconShapes." .. kind, "Icon Shape"
+            part.settings[#part.settings+1] = shape
+        end
+        for _, row in ipairs(styles) do
+            local field = assert(row.savedKey:match("%%%.(%w+)%$$"))
+            local style = {}
+            for k, v in pairs(row) do style[k] = v end
+            style.key = row.control .. "\031" .. kind
+            style.prepareKind, style.prepareValue, style.aliases = "auraStyleContainer", kind, nil
+            style.section = "aura_style_appearance_" .. lane .. "_icon_style"
+            style.companionKey, style.savedKey = row.savedKey, "auras3.shared.appearanceIconStyles." .. kind .. "." .. field
+            part.settings[#part.settings+1] = style
+        end
+    end
+    for key, links in pairs(SHARED_LINKS) do
+        for _, link in ipairs(byKey[key] and links or {}) do AddLink(byKey[key], unpack(link)) end
+    end
+end
+
+function Aura.AppearanceTarget(page, control, exact)
+    local lane = page == "auras3_buffs" and "buff" or page == "auras3_debuffs" and "debuff"
+    if not lane and page ~= "auras3_styling" then return end
+    local prefix = "menu2." .. page .. ".auras.style."
+    if control:sub(1, #prefix) ~= prefix then return end
+    local suffix = control:sub(#prefix + 1)
+    local shape = suffix:match("^lane%.(%a+)%.auras3%-icon%-shape$")
+    local motion = suffix:match("^appearance%.(%a+)%.animate%-new%-icons$")
+    local style = suffix:find("appearance.icon-style.", 1, true) == 1
+    local hide = suffix == "appearance.blizzard-aura-frames.hide-buffs" or suffix == "appearance.blizzard-aura-frames.hide-debuffs"
+    local weapon = suffix == "appearance.native-flow.weapon-enchants"
+    if not shape and not motion and not style and not hide and not weapon then return end
+    if exact.prepareKind and exact.prepareKind ~= "auraStyleContainer" then return false end
+    if hide or weapon then
+        local selected = exact.prepareValue or lane
+        if lane and selected ~= lane or selected and selected ~= "buff" and selected ~= "debuff"
+            or weapon and selected == "debuff" then return false end
+        return "menu2.auras3_styling.auras.style." .. suffix, weapon and "buff" or nil
+    end
+    local selected = exact.prepareValue or lane
+    if shape or motion then
+        local product
+        for kind in pairs(appearanceParts) do if kind:lower() == (shape or motion) then product = kind break end end
+        if not product or selected and selected ~= product then return false end
+        selected = product
+    elseif not selected then
+        selected = (exact.settingKey or ""):match("^auras3%.shared%.appearanceIconStyles%.(%a+)%.") or M.AurasParts.CurrentAuraStyleContainer("appearance")
+    end
+    if not appearanceParts[selected] or lane and lane ~= selected then return false end
+    if motion then return "menu2.auras3_styling.auras.style.appearance.buff.animate-new-icons", "buff" end
+    return "menu2.auras3_styling.auras.style." .. suffix, selected
+end
+
+function Aura.AppearanceActions(ui, part)
+    local setting
+    for _, s in ipairs(part.settings) do if s.section and s.section:match("_icon_style$") then setting = s break end end
+    if not setting then return end
+    local function Open(button)
+        if ui.scope ~= "all frames" or M.activeKey ~= "uf_editor" or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
+        return M.Widgets.OpenContextColors(button, M.AurasParts.IconStyleColorOptions(part.appearanceKind))
+    end
+    return { { label = "Icon Border & Shadow Colors", palette = true, header = true, click = Open } }
+end
+
+local snapshot, stale, sourceProfile, sourceAuras, sourceGeneration
+local ROOTS = { "auras3", "auras2", "general" }
+-- Makes `target` equal a deep copy of `source` in the tables it already has: a drag rewrites the read copy on every tick, and a
+-- fresh copy each time left about 100 KB of garbage per tick.
+local function Mirror(source, target)
+    for key in pairs(target) do
+        if source[key] == nil then target[key] = nil end
+    end
+    for key, value in pairs(source) do
+        if type(value) == "table" then
+            local held = target[key]
+            if type(held) ~= "table" then
+                held = {}
+                target[key] = held
+            end
+            Mirror(value, held)
+        else
+            target[key] = value
+        end
+    end
+    return target
+end
+local function ReadProfile()
+    local db = MSUF_DB
+    local generation = MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3._runtimeConfigGen
+    if not snapshot or stale or sourceProfile ~= db or sourceAuras ~= db.auras3 or generation ~= sourceGeneration then
+        snapshot = snapshot or {}
+        for _, root in ipairs(ROOTS) do
+            local source, held = db[root], snapshot[root]
+            snapshot[root] = type(source) == "table" and Mirror(source, type(held) == "table" and held or {}) or source
+        end
+        -- The copy is as a new one again: the model normalizes it and seeds its defaults anew, though its tables are the old ones.
+        snapshot.normalized = nil
+        M.AurasParts.Model.InvalidateDefaultSeedCache()
+        -- Marked current last: a rewrite that raised half way is done again by the next read.
+        sourceProfile, sourceAuras, sourceGeneration, stale = db, db.auras3, generation, false
+    end
+    return snapshot
+end
+
+function Aura.Release()
+    snapshot, stale, sourceProfile, sourceAuras, sourceGeneration = nil, nil, nil, nil, nil
+end
+
+-- The saved aura settings changed: the next read rewrites the copy it holds.
+function Aura.Invalidate() stale = true end
+
+-- The editor row guard's next frame (UnitEditorRows): a row call that raised left the aura view or the read profile set.
+-- A write may have raised half way, so the next read rewrites the copy.
+function Aura.Heal()
+    local model = M.AurasParts.Model
+    if M.editorAuraView == nil and model.editorReadProfile == nil then return end
+    M.editorAuraView, model.editorReadProfile = nil, nil
+    Aura.Invalidate()
+end
+
+-- The read copy the aura rows answer from, or nil while none is current (the part reset reads a row with one key cleared).
+-- A table put into it must be a copy: the next read after a write writes into the tables the copy holds.
+function Aura.Snapshot() return not stale and snapshot or nil end
+
+function Aura.PreviewProfile()
+    local profile = ReadProfile()
+    if not profile.normalized then
+        MSUF.MSUF_Auras3.NormalizeProfileDB(profile)
+        profile.normalized = true
+    end
+    return profile
+end
+
+function Aura.PaintPreviewAuras(profile, paint, ...)
+    local model, guard = M.AurasParts.Model, M.UnitEditorRows.Guard
+    local prior = model.editorReadProfile
+    model.editorReadProfile = profile
+    if not guard.on then guard.Watch() end
+    paint(...)
+    model.editorReadProfile = prior
+end
+
+local function StoredItem(unit, index)
+    local a = MSUF_DB and MSUF_DB.auras3
+    local perUnit = a and a.customContainers and a.customContainers.perUnit
+    local record = perUnit and perUnit[unit]
+    return record and record.items and record.items[index]
+end
+
+local function CustomType(setting)
+    local value = setting.prepareValue
+    local index, tool = (value or ""):match("^custom([123])_(%a+)$")
+    if not index or (tool ~= "filters" and tool ~= "style" and tool ~= "behavior") then return end
+    local unit = setting.page:match("^uf_(.+)$")
+    local item = StoredItem(unit, tonumber(index))
+    return item and item.auraType == "DEBUFF" and "DEBUFF" or "BUFF"
+end
+
+function Aura.IsAvailable(setting)
+    if setting.prepareKind ~= "unitAuraWorkspace" then return true end
+    -- Defensive Buffs (player container 4) has no duration ceiling: the model clears it on every read
+    -- (EnforcePlayerDefensiveContainer), so the slider could never keep a value.
+    if setting.page == "uf_player" and setting.prepareValue == "custom4_filters" and setting.control:find("%.max%-duration$") then
+        return false
+    end
+    local auraType = CustomType(setting)
+    if setting.auraType then return auraType == setting.auraType end
+    local field = auraType and setting.control:match("%.custom%-container%.filters%.([^%.]+)$")
+    return not field or M.CustomAuraWorkspaceParts.EditorFilterAvailable(field, auraType)
+end
+
+local preparedFilters = setmetatable({}, { __mode = "k" })
+-- The aura model keeps the boss and arena rules in the record of the first frame.
+local STORED_UNIT = { boss = "boss1", arena = "arena1" }
+function Aura.PrepareFilterHistory(setting)
+    if setting.prepareKind ~= "unitAuraWorkspace" then return end
+    local lane = setting.prepareValue:match("^(%a+)_filters$")
+    local unit = setting.page:match("^uf_(.+)$")
+    if (lane ~= "buff" and lane ~= "debuff") or not unit then return end
+    local stored = STORED_UNIT[unit] or unit
+    return function()
+        local perUnit = MSUF_DB.auras3.perUnit
+        local owner = perUnit and perUnit[stored]
+        local ready = owner and preparedFilters[owner]
+        if ready and ready[lane] and ready.filters == owner.filters and ready.blacklist == owner.blacklist then return end
+        MSUF.History.MaterializeHistoryDefaults({ "auras3", "perUnit", stored }, function()
+            local model = M.AurasParts.Model
+            model.LaneFiltersEnabled(unit, lane)
+            model.ReadBlacklistHidePermanent(unit, lane)
+        end)
+        perUnit = MSUF_DB.auras3.perUnit
+        owner = perUnit and perUnit[stored]
+        -- A client whose model keeps no record for this unit (pet on Classic) has no defaults to settle.
+        if not owner then return end
+        if not ready or ready.filters ~= owner.filters or ready.blacklist ~= owner.blacklist then
+            ready = { filters = owner.filters, blacklist = owner.blacklist }
+            preparedFilters[owner] = ready
+        end
+        ready[lane] = true
+    end
+end
+
+-- Compact custom widgets keep the container they were built for. Resolve its
+-- storage inside the native read/write callback so passive getters can read a
+-- sparse profile without materializing a new container in SavedVariables.
+function Aura.Item(unit, index)
+    local children = {}
+    local function Target()
+        local view = M.editorAuraView
+        if view and view.item then return view.item end
+        local item = M.AurasParts.Model.CustomContainer(unit, index, true)
+        M.CustomAuraWorkspaceParts.EnsureItemFields(item)
+        if view then view.item = item end
+        return item
+    end
+    for _, key in ipairs({ "filters", "placed", "frame" }) do
+        children[key] = setmetatable({}, {
+            __index = function(_, k) return Target()[key][k] end,
+            __newindex = function(_, k, v) Target()[key][k] = v end,
+        })
+    end
+    return setmetatable({}, {
+        __index = function(_, k) return children[k] or Target()[k] end,
+        __newindex = function(_, k, v) Target()[k] = v end,
+    })
+end
+
+local function View(setting)
+    local value = setting.prepareValue
+    if setting.prepareKind == "auraStyleContainer" then
+        return { appearance = value, lane = AppearanceLane(value) }
+    end
+    local unit = setting.page:match("^uf_(.+)$")
+    local tab, tool = (value or ""):match("^([%w]+)_([%w]+)$")
+    if unit and tab and tool then
+        return { unit = unit, tab = tab, tool = tool, lane = (tab == "buff" or tab == "debuff") and tab or nil }
+    end
+end
+
+-- mode "read" or "write" fixes what every call does (an editor spec knows which it is); without a mode a call
+-- is a write when it runs the setter or action found on the native control. (The second argument is the editor
+-- scope that ResolveReset passes; the view does not use it.)
+function Aura.Invoker(setting, _, mode)
+    local view = View(setting)
+    if not view then
+        if setting.page ~= "auras3_styling" and setting.page ~= "opt_colors" then return end
+        -- Page-wide aura controls share the native builder without a container selector.
+        view = {}
+    end
+    local model, guard = M.AurasParts.Model, M.UnitEditorRows.Guard
+    return function(fn, ...)
+        local prior, priorProfile = M.editorAuraView, model.editorReadProfile
+        local writing = fn == view.setter or fn == view.action
+        if mode then writing = mode == "write" end
+        if not guard.on then guard.Watch() end
+        -- Also dropped on entry: the item of a call that raised is never read.
+        view.item = nil
+        M.editorAuraView = view
+        model.editorReadProfile = nil
+        if not writing then model.editorReadProfile = ReadProfile() end
+        if writing and view.unit then
+            local index = tonumber(view.tab:match("^custom(%d+)$"))
+            if index then
+                view.item = model.CustomContainer(view.unit, index, true)
+                M.CustomAuraWorkspaceParts.EnsureItemFields(view.item)
+            end
+        end
+        local a, b, c, d = fn(...)
+        if not view.setter and type(a) == "table" and a._msuf2CommandAction then
+            view.setter = a._msuf2CommandAction.set
+            view.action = a._msuf2ControlSchema and a._msuf2ControlSchema.action
+        end
+        view.item = nil
+        M.editorAuraView, model.editorReadProfile = prior, priorProfile
+        if writing then Aura.Invalidate() end
+        return a, b, c, d
+    end
+end

@@ -578,6 +578,32 @@ end
 
 local RegisterFrameEvent
 
+local function RegisterCompoundUnitEvent(frame, event, source)
+  local alias = frame._msufDependentEventAlias
+  if alias then
+    frame:RegisterUnitEvent(event, alias)
+    return
+  end
+  -- Compound filters can silently subscribe to every unit. Check each bind,
+  -- including a reshow, because the client's current acceptance can change.
+  if frame.IsEventRegistered then
+    local recipe, unit, visible = frame._msufEventReg, frame.MSUFUnitKey, frame._msufCoreVisible
+    frame:RegisterUnitEvent(event, source)
+    local registered, filter = frame:IsEventRegistered(event)
+    if registered and issecretvalue(filter) ~= true and filter == source then return end
+    -- A synchronous hide, rebind or alias change owns the event now. Do not
+    -- replace its registration with this failed attempt's global fallback.
+    if frame._msufCoreEventsSuspended == true or frame._msufEventReg ~= recipe
+      or frame.MSUFUnitKey ~= unit or frame._msufDependentEventAlias ~= alias
+      or (visible ~= false and frame._msufCoreVisible == false) then return end
+  end
+  if event == "UNIT_PORTRAIT_UPDATE" or event == "UNIT_MODEL_CHANGED" then
+    frame:RegisterEvent(event)
+  else
+    frame:UnregisterEvent(event)
+  end
+end
+
 local function HeaderLayoutRebindActive(frame)
   local GF = MSUF and MSUF.GF
   local isActive = GF and GF.IsHeaderLayoutRebindActive
@@ -643,11 +669,40 @@ local function FrameOnShow(frame)
     local names = frame._msufEventNames
     local reg = frame._msufEventReg
     if names and reg and RegisterFrameEvent then
+      local unit = frame.MSUFUnitKey
+      local compiled = frame.RegisterEvent and frame.RegisterUnitEvent and IsUnitToken(unit)
+        and unit == frame._msufEventRouteUnit
+      local sources = frame._msufFrameUnitEvents
+      local dependent = compiled and UF.dependentUnitParents[unit] ~= nil
       for i = 1, #names do
+        -- A nested route rebuild or hide already owns the native registrations.
+        if frame._msufEventReg ~= reg or frame._msufCoreEventsSuspended == true then break end
         local e = names[i]
-        RegisterFrameEvent(frame, e, reg[e] == true)
+        local unfiltered = reg[e]
+        if compiled and frame.MSUFUnitKey == unit then
+          -- The compiler already resolved this frame's native registrations.
+          -- A missing recipe belongs to the shared group lifecycle driver.
+          if unfiltered == false then
+            local source = sources and sources[e]
+            if source and UF.dependentUnitParents[source] then
+              RegisterCompoundUnitEvent(frame, e, source)
+            elseif dependent and not source then
+              -- The range event can have been skipped when compiling a hidden
+              -- frame. Its first bind must also establish the dispatch source.
+              RegisterFrameEvent(frame, e, false)
+            else
+              frame:RegisterUnitEvent(e, source or unit)
+            end
+          elseif unfiltered == true then
+            frame:RegisterEvent(e)
+          end
+        else
+          -- A rebind during delivery takes the current unit's ordinary route.
+          RegisterFrameEvent(frame, e, unfiltered == true)
+        end
       end
     end
+    if frame._msufCoreVisible == false or frame._msufCoreEventsSuspended == true then return end
     frame._msufCoreRangeEventSuspended = nil
   elseif frame._msufCoreRangeEventConfigured == true
     and frame._msufCoreRangeEventSuspended == true
@@ -1106,8 +1161,9 @@ RegisterFrameEvent = function(frame, event, unitless)
     reg = {}
     frame._msufEventReg = reg
   end
-  reg[event] = unitless == true
-  if unitless == true or not IsUnitEvent(event) or not frame.RegisterUnitEvent then
+  local unfiltered = unitless == true or not IsUnitEvent(event)
+  reg[event] = unfiltered
+  if unfiltered or not frame.RegisterUnitEvent then
     frame:RegisterEvent(event)
     return
   end
@@ -1121,23 +1177,7 @@ RegisterFrameEvent = function(frame, event, unitless)
     frame._msufFrameUnitEventTargets[event] = unit
   end
   if dependent then
-    local alias = frame._msufDependentEventAlias
-    if alias then
-      frame:RegisterUnitEvent(event, alias)
-      return
-    end
-    -- Compound filters can silently subscribe to every unit. Keep the
-    -- subscription only when the client reports the requested filter.
-    if frame.IsEventRegistered then
-      frame:RegisterUnitEvent(event, source)
-      local registered, filter = frame:IsEventRegistered(event)
-      if registered and issecretvalue(filter) ~= true and filter == source then return end
-    end
-    if event == "UNIT_PORTRAIT_UPDATE" or event == "UNIT_MODEL_CHANGED" then
-      frame:RegisterEvent(event)
-    else
-      frame:UnregisterEvent(event)
-    end
+    RegisterCompoundUnitEvent(frame, event, source)
   elseif IsUnitToken(source) then
     frame:RegisterUnitEvent(event, source)
   else
@@ -1989,16 +2029,14 @@ function UF.RunLeanIdentity(frame, event)
     EndFrameEvent(frame)
     return false
   end
-  local hp, hpMax, healthPercentReady
-  local power, powerMax, powerType, powerToken, powerMetaChanged
-  if barPath then
-    hp, hpMax, healthPercentReady,
-      power, powerMax, powerType, powerToken, powerMetaChanged = barPath(frame, event, unit)
-  end
   if path then
-    path(frame, event, unit,
-      hp, hpMax, healthPercentReady,
-      power, powerMax, powerType, powerToken, powerMetaChanged)
+    if barPath then
+      path(frame, event, unit, barPath(frame, event, unit))
+    else
+      path(frame, event, unit, nil, nil, nil, nil, nil, nil, nil, nil)
+    end
+  else
+    barPath(frame, event, unit)
   end
   EndFrameEvent(frame)
   return true
@@ -2207,7 +2245,12 @@ function UF.OnUnitChanged(frame, oldUnit, newUnit)
   return true
 end
 
-local function RunDetachFrame(frame, wasApplying)
+-- The three applies below are one-item turns of MSUF.RunEach, so a raise cannot leave UF._msufApplyingSpec or a
+-- frame's batch flag or held unit stuck. Each step lowers turnDepth as its last statement: a turn that leaves the
+-- count raised did not finish, and the site restores in the same turn. A count, not a flag: applies nest.
+local ONE_TURN, turnDepth = { true }, 0
+
+local function RunDetachFrame(_, _, frame, wasApplying)
   if frame._msufActiveElements then
     for name in pairs(frame._msufActiveElements) do
       FrameDisableElement(frame, name, true)
@@ -2242,18 +2285,20 @@ local function RunDetachFrame(frame, wasApplying)
   if SyncGroupLifecycleDriver then SyncGroupLifecycleDriver() end
   UF._msufApplyingSpec = wasApplying
   if wasApplying ~= true and UF.SyncRuntimeDriver then UF.SyncRuntimeDriver(frame) end
-  return true
-end
-
-local function FinishDetachFrame(_, frame, wasApplying)
-  UF._msufApplyingSpec = wasApplying
+  turnDepth = turnDepth - 1
 end
 
 function UF.DetachFrame(frame)
   if not frame then return false end
   local wasApplying = UF._msufApplyingSpec
   UF._msufApplyingSpec = true
-  return (MSUF.RunUnitFrameApply(RunDetachFrame, FinishDetachFrame, frame, wasApplying))
+  local depth = turnDepth
+  turnDepth = depth + 1
+  MSUF.RunEach(ONE_TURN, RunDetachFrame, frame, wasApplying)
+  if turnDepth == depth then return true end
+  turnDepth = depth
+  UF._msufApplyingSpec = wasApplying
+  return false
 end
 
 function UF.GetFrame(unit)
@@ -2318,7 +2363,7 @@ function UF.ApplyElementToFrame(frame, name, spec, updateReason)
   return true
 end
 
-local function RunElementSelection(frame, wasApplying, wasBatching, selection, spec, updateReason, selectionIsMask)
+local function RunElementSelection(_, _, frame, wasApplying, wasBatching, selection, spec, updateReason, selectionIsMask)
   if spec then UF.SetFrameSpec(frame, spec) end
 
   if selectionIsMask == true then
@@ -2347,28 +2392,24 @@ local function RunElementSelection(frame, wasApplying, wasBatching, selection, s
     UF.SyncRuntimeDriver(frame)
   end
   if Compiler.AfterApply then Compiler.AfterApply(frame) end
-  return true
+  turnDepth = turnDepth - 1
 end
 
-local function FinishElementSelection(succeeded, frame, wasApplying, wasBatching)
+-- Failure-only recovery: a partial frame cannot keep a valid routing signature, and
+-- the full owning selection stays queued. Success pays no extra call.
+local function FinishElementSelection(frame, wasApplying, wasBatching)
   frame._msufElementApplyBatch = wasBatching
   UF._msufApplyingSpec = wasApplying
-  if succeeded then
-    frame._msufElementApplyFailed = nil
-  else
-    frame._msufElementApplyFailed = true
-    frame._msufEventRouteUnit = nil
-    frame._msufElementEventRoutes = nil
-    frame._msufEventRouteSelections = nil
-    -- Failure-only recovery: retain the full owning selection before the
-    -- boundary invokes a possibly throwing reporter. Success pays no extra call.
-    if frame._msufIsGroupFrame and not frame._msufGFIsPreviewFrame then
-      frame._msufGFRoleOverlayEnabled = nil
-      MSUF.GF.DeferGroupRuntime("refresh", frame._msufGFKind, MSUF.GF.DIRTY_ALL)
-    elseif UF.Factory and UF.MarkDirty and frame.MSUFUnitKey then
-      UF.MarkDirty(frame.MSUFUnitKey)
-      UF.Factory.EnsureDeferredDriver()
-    end
+  frame._msufElementApplyFailed = true
+  frame._msufEventRouteUnit = nil
+  frame._msufElementEventRoutes = nil
+  frame._msufEventRouteSelections = nil
+  if frame._msufIsGroupFrame and not frame._msufGFIsPreviewFrame then
+    frame._msufGFRoleOverlayEnabled = nil
+    MSUF.GF.DeferGroupRuntime("refresh", frame._msufGFKind, MSUF.GF.DIRTY_ALL)
+  elseif UF.Factory and UF.MarkDirty and frame.MSUFUnitKey then
+    UF.MarkDirty(frame.MSUFUnitKey)
+    UF.Factory.EnsureDeferredDriver()
   end
 end
 
@@ -2381,10 +2422,17 @@ local function ApplyElementSelection(frame, selection, spec, updateReason, selec
   end
   UF._msufApplyingSpec = true
   frame._msufElementApplyBatch = true
-  -- Cold apply only: restore before the Kernel reports, even if its error
-  -- handler raises. A partial frame cannot keep a valid routing signature.
-  return (MSUF.RunUnitFrameApply(RunElementSelection, FinishElementSelection,
-    frame, wasApplying, wasBatching, selection, spec, updateReason, selectionIsMask))
+  local depth = turnDepth
+  turnDepth = depth + 1
+  MSUF.RunEach(ONE_TURN, RunElementSelection,
+    frame, wasApplying, wasBatching, selection, spec, updateReason, selectionIsMask)
+  if turnDepth == depth then
+    frame._msufElementApplyFailed = nil
+    return true
+  end
+  turnDepth = depth
+  FinishElementSelection(frame, wasApplying, wasBatching)
+  return false
 end
 
 --- Apply an ordered element list as one frame transaction. Element layout and
@@ -2426,7 +2474,7 @@ end
 --- show/hide hooks, no attached-frame registry entry, no event routing and no update on apply (this function never
 --- calls the routing refresh or an element's Update). An element whose apply asks the client something or joins a
 --- registry names its scene form SceneApply. A unit scene passes scope "single" and the unit it stands for (IsEnabled only).
-local function RunSceneSpec(frame, wasApplying, heldUnit, spec, mask, scope, standsFor)
+local function RunSceneSpec(_, _, frame, wasApplying, spec, mask, scope, standsFor)
   if not frame._msufPixelLayoutTemplateVisited then PixelLayoutRegion(frame) end
   scope = scope or "group"
   frame._msufCoreScope = scope
@@ -2463,21 +2511,23 @@ local function RunSceneSpec(frame, wasApplying, heldUnit, spec, mask, scope, sta
   end
   UF._msufApplyingSpec = wasApplying
   if Compiler.AfterApply then Compiler.AfterApply(frame) end
-  return true
-end
-
-local function FinishSceneSpec(ok, frame, wasApplying, heldUnit, _, _, _, _, failureCleanup, owner)
-  frame.MSUFUnitKey = heldUnit
-  UF._msufApplyingSpec = wasApplying
-  if not ok and failureCleanup then failureCleanup(false, owner) end
+  turnDepth = turnDepth - 1
 end
 
 function UF.ApplySceneSpec(frame, spec, mask, scope, standsFor, failureCleanup, owner)
   if not (frame and spec) then return false end
-  local wasApplying = UF._msufApplyingSpec
+  local wasApplying, heldUnit = UF._msufApplyingSpec, frame.MSUFUnitKey
   UF._msufApplyingSpec = true
-  return (MSUF.RunUnitFrameApply(RunSceneSpec, FinishSceneSpec,
-    frame, wasApplying, frame.MSUFUnitKey, spec, mask, scope, standsFor, failureCleanup, owner))
+  local depth = turnDepth
+  turnDepth = depth + 1
+  MSUF.RunEach(ONE_TURN, RunSceneSpec, frame, wasApplying, spec, mask, scope, standsFor)
+  -- An element's apply can set the spec's unit (UF.SetFrameSpec); a scene frame keeps the unit it held.
+  frame.MSUFUnitKey = heldUnit
+  if turnDepth == depth then return true end
+  turnDepth = depth
+  UF._msufApplyingSpec = wasApplying
+  if failureCleanup then failureCleanup(false, owner) end
+  return false
 end
 
 function UF.BeginEventRegistrationBatch()

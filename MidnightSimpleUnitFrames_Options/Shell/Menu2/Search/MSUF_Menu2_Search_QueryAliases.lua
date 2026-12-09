@@ -582,6 +582,20 @@ Data.CONTROL_QUERY_TARGETS = {
 }
 
 
+for _, scope in ipairs({ "party", "raid" }) do
+    for _, lane in ipairs({ "buff", "debuff" }) do
+        local target = { pageKey = "gf_auras", controlSuffix = ".lane." .. lane .. ".layout.size",
+            prepareKind = "groupAuraWorkspace", prepareValue = scope .. "_" .. lane .. "_layout" }
+        local subject = scope .. " " .. lane
+        for _, suffix in ipairs({ " size", "s size", " icon size", "s bigger", "s größer", "s groesser", " größe" }) do
+            Data.CONTROL_QUERY_TARGETS[subject .. suffix] = target
+        end
+    end
+end
+local targetCastTime = { settingKey = "general.castbarTargetTimePosition" }
+Data.CONTROL_QUERY_TARGETS["target cast time"] = targetCastTime
+Data.CONTROL_QUERY_TARGETS["ziel zauberzeit"] = targetCastTime
+
 -- Native search subjects share the registered Core targets. Keep each language
 -- packed until the search menu selects it; # marks the complete subject.
 Data.CONTROL_QUERY_LANGUAGES = {
@@ -1521,6 +1535,14 @@ Data.QUERY_COMPOUNDS = {
     ["目标框体大小"] = "目标 框体 大小", ["目標框架大小"] = "目標 框架 大小",
     ["施法条颜色"] = "施法条 颜色", ["施法條顏色"] = "施法條 顏色",
     ["隐藏小队框体"] = "隐藏 小队 框体", ["隱藏小隊框架"] = "隱藏 隊伍 框架",
+}
+
+-- Words the menu shows only as an abbreviation. Typed, a word counts like its
+-- abbreviation where a label shows it ("health text" finds "Show HP Text"),
+-- not like a weaker alias. The lexicon folds both sides like typed text.
+Data.QUERY_EQUIVALENTS = {
+    health = "hp", gesundheit = "hp", leben = "hp", vie = "pv", salud = "hp", salute = "hp",
+    ["saúde"] = "hp", ["здоровье"] = "hp", ["생명력"] = "hp",
 }
 
 AddLocalizedAlias("调大", "target size|width|height|scale")

@@ -1,0 +1,223 @@
+-- Usage: lua5.1 menu_editor_border_test_smoke.lua <root> <client> [nosetter]
+-- The border test modes (aggro, dispel, purge, boss target) are rows of the editor part that owns the border: a toggle right under
+-- its mode row, in every unit and group scope that lists the mode (7.0: highlight.preview.<kind>). The row is ephemeral: a click
+-- calls the core setter with the editor's scope, writes no profile value and records no undo step. It waits for its border mode and
+-- says why it is grey, it stops when its scope is left or its mode goes off, and a client without the core setter lists no row.
+local root, client, variant = ...
+assert(root and client, "usage: <root> <client> [nosetter]")
+local noSetter = variant == "nosetter"
+assert(variant == nil or noSetter, "unknown variant " .. tostring(variant))
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local mw = World.Open(root, client, {
+    beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        local env = world.env
+        env.GetCurrentKeyBoardFocus = function() return nil end
+        env.IsControlKeyDown = function() return false end
+        env.IsShiftKeyDown = function() return false end
+        env.GetCursorPosition = function() return 360, 240 end
+    end,
+    clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+})
+local M, core, env = mw.M, mw.core, mw.env
+local G, History, W = core.PublicGlobals, core.History, M.Widgets
+assert(M.EditorSpecs.BorderTestSetting, "the border test rows are not in this tree")
+assert(M.Open("home")) mw:RunTimers()
+
+local PREFIX = "menu2.opt.bars.global."
+local KINDS = {
+    { id = "aggro", setter = "MSUF_SetAggroBorderTestMode", flag = "MSUF_AggroBorderTestMode", label = "Aggro border",
+        mode = "highlight.border.mode.aggro.outline.mode" },
+    { id = "dispel", setter = "MSUF_SetDispelBorderTestMode", flag = "MSUF_DispelBorderTestMode", label = "Dispel border",
+        mode = "highlight.border.mode.dispel.outline.mode" },
+    { id = "purge", setter = "MSUF_SetPurgeBorderTestMode", flag = "MSUF_PurgeBorderTestMode", label = "Purge border",
+        mode = "highlight.border.mode.purge.outline.mode" },
+    { id = "boss_target", setter = "MSUF_SetBossTargetBorderTestMode", flag = "MSUF_BossTargetBorderTestMode",
+        label = "Boss target border", mode = "highlight.boss.target.mode" },
+}
+local BY_ID = {}
+for _, kind in ipairs(KINDS) do BY_ID[kind.id] = kind end
+
+-- The setters record their calls (the editor resolves each once, so they are wrapped before the first editor opens).
+local calls = {}
+for _, kind in ipairs(KINDS) do
+    local original = G[kind.setter]
+    local wrapped = not noSetter and original and function(...)
+        calls[#calls + 1] = kind.id .. "(" .. table.concat({ tostring((...)), tostring((select(2, ...))) }, ",") .. ")"
+        return original(...)
+    end or nil
+    rawset(G, kind.setter, wrapped)
+    if rawget(env, kind.setter) ~= nil then rawset(env, kind.setter, wrapped) end
+end
+local function Settle() mw:RunTimers() M.ApplyService.Flush() mw:RunTimers() end
+local function Control(id) return PREFIX .. id end
+-- The part and the setting of one control in an open editor, and how often the editor lists it.
+local function Find(ui, control)
+    local hits, part, setting, index = 0, nil, nil, nil
+    for _, candidate in ipairs(ui.parts) do
+        for at, row in ipairs(candidate.settings) do
+            if row.control == control then hits, part, setting, index = hits + 1, candidate, row, at end
+        end
+    end
+    return part, setting, hits, index
+end
+
+-- The scopes this client offers, from both editors.
+local offered, scopes = {}, {}
+for _, editor in ipairs({ "player", "party" }) do
+    for _, tab in ipairs(Rows.Open(mw, editor).selector.values) do offered[tab.value] = true end
+end
+for _, scope in ipairs({ "all frames", "player", "target", "focus", "boss", "party", "raid" }) do
+    if offered[scope] then scopes[#scopes + 1] = scope end
+end
+
+-- The rows: one test row per mode row, directly under it in the same part, and none where the client has no core setter.
+local listed = 0
+for _, scope in ipairs(scopes) do
+    local ui = Rows.Open(mw, scope)
+    for _, kind in ipairs(KINDS) do
+        local modePart, _, modes = Find(ui, Control(kind.mode))
+        local part, setting, tests, index = Find(ui, Control("highlight.preview." .. kind.id))
+        local want = G[kind.setter] and modes or 0
+        assert(tests == want, ("%s %s: %d test rows for %d mode rows"):format(scope, kind.id, tests, modes))
+        if tests > 0 then
+            listed = listed + 1
+            assert(part == modePart, scope .. " " .. kind.id .. ": the test row is not in the part of its mode row")
+            assert(part.settings[index - 1].control == Control(kind.mode), scope .. " " .. kind.id .. ": the test row is not under its mode row")
+            assert(setting.kind == "toggle" and setting.savedKey:find("BorderTest$"), scope .. " " .. kind.id .. ": the test setting lost its identity")
+        end
+    end
+end
+if noSetter then
+    assert(listed == 0 and #calls == 0, "a test row or a setter call without the core setters")
+    print("PASS border test rows are absent without the core setters: " .. client)
+    return
+end
+assert(listed >= 6, "only " .. listed .. " border test rows")
+
+-- The full list folds into sections (owner 2026-12-06): the dispel and purge tests stay in the section of their mode rows,
+-- each listed directly under its mode.
+do
+    local ui = Rows.Open(mw, "player")
+    local part = Find(ui, Control(KINDS[1].mode))
+    assert(ui:SelectPart(part.key, true, nil, "all"))
+    ui:RefreshSelection() mw:RunTimers()
+    World.OpenSections(ui)
+    local under = 0
+    for index, entry in ipairs(ui.entries) do
+        for _, id in ipairs({ "dispel", "purge" }) do
+            if entry.setting and entry.setting.control == Control("highlight.preview." .. id) then
+                local above = ui.entries[index - 1].setting
+                assert(above and above.control == Control(BY_ID[id].mode), "the " .. id .. " test row is not listed under its mode row")
+                under = under + 1
+            end
+        end
+    end
+    assert(under > 0, "the player's border part lists no dispel or purge test row")
+end
+
+-- One row at work in one scope; `other` is the scope that takes the editor away from it. Returns whether the scope can run the test.
+local function Flat(value, prefix, out, seen)
+    if type(value) ~= "table" then out[#out + 1] = prefix .. "=" .. tostring(value) return end
+    if seen[value] then return end
+    seen[value] = true
+    for k, v in pairs(value) do Flat(v, prefix .. "." .. tostring(k), out, seen) end
+end
+local function Saved() local out = {} Flat(M.EnsureDB(), "db", out, {}) table.sort(out) return table.concat(out, "\n") end
+local function Running(kind) return G[kind.flag] == true end
+local function Behave(scope, other, kind, runs)
+    local name = scope .. " " .. kind.id
+    -- A turned-off group greys every row under its own reason alone (menu_editor_frame_off_smoke), so the group is on before it opens.
+    if scope == "party" or scope == "raid" then core.GF.GetConf(scope).enabled = true end
+    local ui = Rows.Open(mw, scope)
+    local part, mode = Find(ui, Control(kind.mode))
+    local _, test = Find(ui, Control("highlight.preview." .. kind.id))
+    local function Widget(setting)
+        assert(ui:Reveal(scope, part.key, setting), name .. ": the " .. tostring(setting.label) .. " row did not reveal")
+        mw:RunTimers()
+        return ui.unitEditorWidgets[setting.key]
+    end
+    if M.EnsureDB()[scope] then M.EnsureDB()[scope].hlOverride = true end
+    -- A pick of the mode repaints the selection (its test row depends on it), which builds the controls anew.
+    local function Mode() return Widget(mode)._msuf2CommandAction end
+    local previous = Mode().get()
+
+    -- The border mode off: the test is grey and says why, naming the mode switch where the scope itself allows the test.
+    Mode().set(0) Settle()
+    local widget = Widget(test)
+    local reason = W.DisabledReasonText(widget)
+    assert(widget._msuf2AppliedEnabled == false and reason and (not runs or reason:find(kind.label, 1, true)),
+        name .. ": the test is not grey with its mode off, or does not name it: " .. tostring(reason))
+    -- The mode on: the test is enabled, or the scope itself rules it out and says so.
+    Mode().set(1) Settle()
+    widget = Widget(test)
+    if widget._msuf2AppliedEnabled == false then
+        reason = W.DisabledReasonText(widget)
+        assert(reason and not reason:find("Turn on", 1, true), name .. ": grey with its mode on and no scope reason: " .. tostring(reason))
+        Mode().set(previous) Settle()
+        return false
+    end
+
+    local steps, before, click = History.GetHistoryState().undoCount, Saved(), widget._msuf2CommandAction
+    calls = {}
+    click.set(true) Settle()
+    assert(Running(kind) and click.get() == true, name .. ": the test did not start")
+    local expected = kind.id == "boss_target" and "boss_target(true,nil)" or kind.id .. "(true," .. (scope == "all frames" and "shared" or scope) .. ")"
+    assert(calls[1] == expected, name .. ": setter call " .. tostring(calls[1]) .. ", expected " .. expected)
+    assert(History.GetHistoryState().undoCount == steps and Saved() == before, name .. ": the test wrote a value or an undo step")
+    click.set(false) Settle()
+    assert(not Running(kind) and click.get() == false, name .. ": the test did not stop")
+
+    -- The row leaves with its scope (the stub keeps a child shown with its parent, so the frame is hidden by hand), or with its mode.
+    click.set(true) Settle()
+    ui:SetScope(other) mw:RunTimers()
+    local gone = ui.unitEditorWidgets[test.key]
+    World.FireVisibilityScripts(gone) gone:Hide() mw:RunTimers()
+    assert(not Running(kind), name .. ": the test runs on after its scope was left")
+    ui:SetScope(scope) mw:RunTimers()
+    Widget(test):Show()
+    Widget(test)._msuf2CommandAction.set(true) Settle()
+    assert(Running(kind), name .. ": the test did not start again")
+    Mode().set(0) Settle()
+    assert(not Running(kind), name .. ": the test runs on after its mode went off")
+
+    -- The row hidden first (scrolled out, or off the Basics list) leaves the test running; leaving the part, the scope or the inspector
+    -- then still ends it, though that row never hides again.
+    local sibling = ui.parts[1].key == part.key and ui.parts[2].key or ui.parts[1].key
+    for _, leave in ipairs({ "part", "scope", "inspector" }) do
+        ui:SetScope(scope) mw:RunTimers()
+        ui:SelectPart(part.key, false) mw:RunTimers()
+        Mode().set(1) Settle()
+        local box = Widget(test)
+        box._msuf2CommandAction.set(true) Settle()
+        assert(Running(kind), name .. ": the test did not start before its row hid")
+        World.FireVisibilityScripts(box) box:Hide() mw:RunTimers()
+        assert(Running(kind), name .. ": the test stopped when its row scrolled out")
+        if leave == "scope" then ui:SetScope(other)
+        elseif leave == "inspector" then World.FireVisibilityScripts(ui.inspector) ui.inspector:Hide()
+        else ui:SelectPart(sibling, false) end
+        mw:RunTimers()
+        assert(not Running(kind), name .. ": the test runs on after its row hid and the " .. leave .. " was left")
+        ui:SetScope(scope) mw:RunTimers()
+        Widget(test):Show()
+    end
+    Mode().set(previous) Settle()
+    return true
+end
+
+local ran, ruledOut = 0, 0
+for _, case in ipairs({ { "all frames", "player", "aggro", true }, { "all frames", "player", "dispel", true },
+    { "all frames", "player", "purge", true }, { "all frames", "player", "boss_target", true }, { "player", "target", "aggro", true },
+    { "target", "player", "purge", true }, { "player", "target", "purge", false }, { "player", "target", "boss_target", false },
+    { "party", "raid", "aggro", true }, { "party", "raid", "purge", false } }) do
+    local scope, other, id, runs = case[1], case[2], case[3], case[4]
+    local kind = BY_ID[id]
+    if Find(Rows.Open(mw, scope), Control("highlight.preview." .. id)) then
+        assert(Behave(scope, other, kind, runs) == runs, scope .. " " .. id .. ": the scope " .. (runs and "refused" or "allowed") .. " the test")
+        if runs then ran = ran + 1 else ruledOut = ruledOut + 1 end
+    end
+end
+assert(ran >= 4 and ruledOut >= 2, ("only %d running rows and %d ruled out"):format(ran, ruledOut))
+print(("PASS border test rows: %d under their mode rows, %d run (setter scope, no value, no undo step, stop on leave and mode off), %d say why not: %s")
+    :format(listed, ran, ruledOut, client))

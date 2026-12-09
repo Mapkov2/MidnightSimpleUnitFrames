@@ -1,9 +1,13 @@
 -- UF border element: applies border, outline, and dispel visuals from compiled specs.
 -- Live updates must avoid secret payload comparisons and keep expensive scans outside hotpaths.
 local _, MSUF = ...
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "MSUF_UF_Elements_Borders.lua")
+local PreparePixelLayoutLeaf = MSUF.Util.PreparePixelLayoutLeaf
 local ExportPublic = MSUF.ExportPublic
 local PublicGlobals = MSUF.PublicGlobals
+local MODERN_OUTLINE = MSUF.Client.IsRetail == true
+local SetRoundLayout = MSUF.Require("MSUF_SetRoundLayoutToNearestPixel", "MSUF_UF_Elements_Borders.lua")
+local GetPhysicalScreenSize, GetScreenHeight = GetPhysicalScreenSize, GetScreenHeight
+local InCombat = MSUF.Util.InCombat
 local IS_CLASSIC = MSUF.Client.IsClassic == true
 
 local Visuals = MSUF.UFVisuals or {}
@@ -22,6 +26,7 @@ local type = Visuals.type or type
 local IsNil = Visuals.IsNil
 local NotSecretValue = Visuals.NotSecretValue
 local IsSecretValue = issecretvalue
+local floor, max = math.floor, math.max
 local EMPTY_EVENTS = Visuals.EMPTY_EVENTS or {}
 local BORDER_THREAT_EVENTS = Visuals.BORDER_THREAT_EVENTS or { "UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE" }
 local GROUP_THREAT_EVENTS = UF.Metadata.GroupThreatEvents
@@ -142,7 +147,9 @@ local BORDER_LEVEL_OVER_NATIVE_DISPEL = Layers.FRAME_BORDER_OVER_NATIVE_DISPEL_O
 local function EnsureBorderOverlay(parent)
   local overlay = parent.MSUFBorderOverlay
   if not overlay then
-    overlay = PixelLayoutRegion(CreateFrame("Frame", nil, parent._msufHealthVisualRoot or parent))
+    -- The carrier needs the fractional offset that cancels the owner's screen phase.
+    overlay = PreparePixelLayoutLeaf(CreateFrame("Frame", nil, parent._msufHealthVisualRoot or parent), MODERN_OUTLINE)
+    if MODERN_OUTLINE then SetRoundLayout(overlay, false) end
     overlay:SetAllPoints(parent)
     overlay:EnableMouse(false)
     parent.MSUFBorderOverlay = overlay
@@ -192,9 +199,8 @@ local function SetBorderOverlayLevel(frame, offset, strata, layer)
   SetBorderOverlayStrata(frame, EnsureBorderOverlay(frame), strata)
 end
 
-local function EnsureEdge(parent, key)
+local function EnsureEdge(parent, overlay, key)
   parent.MSUFBorderEdges = parent.MSUFBorderEdges or {}
-  local overlay = EnsureBorderOverlay(parent)
   local edge = parent.MSUFBorderEdges[key]
   if edge and edge.GetParent and edge:GetParent() ~= overlay then
     edge:Hide()
@@ -204,7 +210,8 @@ local function EnsureEdge(parent, key)
   if edge then
     return edge
   end
-  edge = PixelLayoutRegion(overlay:CreateTexture(nil, "OVERLAY"))
+  edge = PreparePixelLayoutLeaf(overlay:CreateTexture(nil, "OVERLAY"), MODERN_OUTLINE)
+  if MODERN_OUTLINE then SetRoundLayout(edge, false) end
   edge:SetColorTexture(0, 0, 0, 1)
   -- A rebuilt edge starts as a plain color texture; drop the applied-texture
   -- cache so the next SetBorder pass restores the configured outline texture.
@@ -226,7 +233,7 @@ local function EnsureTexturedBorderPieces(frame, texture)
   if not frame then return nil end
   local pieces = frame.MSUFBorderTexturePieces
   if not pieces then
-    pieces = BorderStyles.Create(EnsureBorderOverlay(frame), "OVERLAY", 0, texture)
+    pieces = BorderStyles.Create(EnsureBorderOverlay(frame), "OVERLAY", 0, texture, MODERN_OUTLINE)
     frame.MSUFBorderTexturePieces = pieces
     if pieces then BorderStyles.Hide(pieces) end
   elseif texture and frame._msufBorderPiecesTexture ~= texture then
@@ -236,7 +243,7 @@ local function EnsureTexturedBorderPieces(frame, texture)
   return pieces
 end
 
-local function LayoutPhysicalBossBorder(frame, thickness)
+local function LayoutPhysicalBossBorder(frame, overlay, thickness)
   if not (frame and frame._msufBossPhysicalGeometryApplied == true) then return false end
   local left = frame._msufBossPhysicalLeft
   local bottom = frame._msufBossPhysicalBottom
@@ -272,10 +279,10 @@ local function LayoutPhysicalBossBorder(frame, thickness)
     return true
   end
 
-  local topEdge = EnsureEdge(frame, "top")
-  local bottomEdge = EnsureEdge(frame, "bottom")
-  local leftEdge = EnsureEdge(frame, "left")
-  local rightEdge = EnsureEdge(frame, "right")
+  local topEdge = EnsureEdge(frame, overlay, "top")
+  local bottomEdge = EnsureEdge(frame, overlay, "bottom")
+  local leftEdge = EnsureEdge(frame, overlay, "left")
+  local rightEdge = EnsureEdge(frame, overlay, "right")
   if frame._msufRUFModernBorderSuppressed == true then
     topEdge:Hide()
     bottomEdge:Hide()
@@ -302,12 +309,12 @@ local function LayoutPhysicalBossBorder(frame, thickness)
 end
 
 local function LayoutBorder(frame, thickness)
-  EnsureBorderOverlay(frame)
+  local overlay = frame.MSUFBorderOverlay or EnsureBorderOverlay(frame)
   thickness = tonumber(thickness) or 1
   if thickness < 1 then
     thickness = 1
   end
-  if LayoutPhysicalBossBorder(frame, thickness) then
+  if not MODERN_OUTLINE and LayoutPhysicalBossBorder(frame, overlay, thickness) then
     return
   end
   local edges = frame.MSUFBorderEdges
@@ -317,33 +324,341 @@ local function LayoutBorder(frame, thickness)
     and edges and edges.top and edges.bottom and edges.left and edges.right then
     return
   end
-  local top = EnsureEdge(frame, "top")
-  local bottom = EnsureEdge(frame, "bottom")
-  local left = EnsureEdge(frame, "left")
-  local right = EnsureEdge(frame, "right")
+  local top = EnsureEdge(frame, overlay, "top")
+  local bottom = EnsureEdge(frame, overlay, "bottom")
+  local left = EnsureEdge(frame, overlay, "left")
+  local right = EnsureEdge(frame, overlay, "right")
   top:ClearAllPoints()
   bottom:ClearAllPoints()
   left:ClearAllPoints()
   right:ClearAllPoints()
-  top:SetPoint("TOPLEFT", frame, "TOPLEFT", -thickness, thickness)
-  top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", thickness, thickness)
-  top:SetHeight(thickness)
-  bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -thickness, -thickness)
-  bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", thickness, -thickness)
-  bottom:SetHeight(thickness)
-  left:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
-  left:SetPoint("BOTTOMLEFT", bottom, "TOPLEFT", 0, 0)
-  left:SetWidth(thickness)
-  right:SetPoint("TOPRIGHT", top, "BOTTOMRIGHT", 0, 0)
-  right:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT", 0, 0)
-  right:SetWidth(thickness)
+  if MODERN_OUTLINE then
+    -- Both directions use the same positive, whole-pixel band. The carrier
+    -- absorbs the fractional screen phase without moving the unit button.
+    local band = overlay._msufBorderBands and overlay._msufBorderBands[thickness] or thickness
+    top:SetPoint("TOPLEFT", overlay, "TOPLEFT", -band, band)
+    top:SetPoint("BOTTOMRIGHT", overlay, "TOPRIGHT", band, 0)
+    bottom:SetPoint("TOPLEFT", overlay, "BOTTOMLEFT", -band, 0)
+    bottom:SetPoint("BOTTOMRIGHT", overlay, "BOTTOMRIGHT", band, -band)
+    left:SetPoint("TOPLEFT", overlay, "TOPLEFT", -band, 0)
+    left:SetPoint("BOTTOMRIGHT", overlay, "BOTTOMLEFT", 0, 0)
+    right:SetPoint("TOPLEFT", overlay, "TOPRIGHT", 0, 0)
+    right:SetPoint("BOTTOMRIGHT", overlay, "BOTTOMRIGHT", band, 0)
+  else
+    top:SetPoint("TOPLEFT", frame, "TOPLEFT", -thickness, thickness)
+    top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", thickness, thickness)
+    top:SetHeight(thickness)
+    bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -thickness, -thickness)
+    bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", thickness, -thickness)
+    bottom:SetHeight(thickness)
+    left:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
+    left:SetPoint("BOTTOMLEFT", bottom, "TOPLEFT", 0, 0)
+    left:SetWidth(thickness)
+    right:SetPoint("TOPRIGHT", top, "BOTTOMRIGHT", 0, 0)
+    right:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT", 0, 0)
+    right:SetWidth(thickness)
+  end
   frame._msufBorderThickness = thickness
   frame._msufBorderLayoutReady = true
   frame._msufBorderPhysicalLayout = nil
 end
 
+-- Called by placement/scale owners after layout. Threat, health, aura and
+-- sample animation painters never read screen coordinates.
+local function PixelBand(size, step, zoom)
+  if not step then return size end
+  local pixels = math.max(1, math.floor(size / (step * zoom) + 0.5))
+  return math.max(1, math.floor(pixels * zoom + 0.5)) * step
+end
+
+local function NotifyCastbarOutline(frame)
+  if not MSUF.Client.IsRetail or not frame or frame._msufPreviewScene then return end
+  local unit = frame.MSUFUnitKey
+  if unit ~= "player" and unit ~= "target" and unit ~= "focus" then return end
+  local anchors = MSUF.Castbars and MSUF.Castbars.Anchors
+  if anchors and anchors.OnUnitframeOutlineChanged then anchors.OnUnitframeOutlineChanged(frame) end
+end
+
+local function UpdateBandSizes(frame, overlay, step)
+  local cfg = frame.MSUFSpec and frame.MSUFSpec.border
+  local normal = math.max(1, tonumber(cfg and cfg.thickness) or 1)
+  local highlight = math.max(1, tonumber(cfg and cfg.highlightThickness) or 3)
+  local zoom = frame._msufBorderPreviewZoom or 1
+  local textureKey = cfg and cfg.textureMode == BorderStyles.FRAME_BORDER and cfg.textureKey
+  local inside = cfg and cfg.textureInside == true
+  if overlay._msufBorderPixel == step and overlay._msufBorderNormal == normal and overlay._msufBorderZoom == zoom
+    and overlay._msufBorderHighlight == highlight and overlay._msufBorderMedia == textureKey
+    and overlay._msufBorderInside == inside then return end
+  local bands = overlay._msufBorderBands or {}
+  local oldOutset = overlay._msufNormalOutset
+  local normalOutset = normal
+  wipe(bands)
+  bands[1], bands[normal], bands[highlight] = PixelBand(1, step, zoom), PixelBand(normal, step, zoom), PixelBand(highlight, step, zoom)
+  if textureKey then
+    local normalEdge = BorderStyles.EdgeSize(textureKey, normal)
+    local highlightEdge = BorderStyles.EdgeSize(textureKey, highlight)
+    bands[normalEdge], bands[highlightEdge] = PixelBand(normalEdge, step, zoom), PixelBand(highlightEdge, step, zoom)
+    normalOutset = inside and 0 or normalEdge * 0.5
+    if not inside then
+      bands[normalOutset] = PixelBand(normalOutset, step, zoom)
+      bands[highlightEdge * 0.5] = PixelBand(highlightEdge * 0.5, step, zoom)
+    end
+  end
+  overlay._msufBorderZoom, overlay._msufBorderMedia, overlay._msufBorderInside = zoom, textureKey, inside
+  overlay._msufBorderBands = bands
+  overlay._msufNormalOutset = normalOutset == 0 and 0 or bands[normalOutset]
+  overlay._msufRuntimeNormalOutset = normalOutset > 0 and step and zoom ~= 1 and PixelBand(normalOutset, step * zoom, 1)
+    or overlay._msufNormalOutset
+  if oldOutset and oldOutset ~= overlay._msufNormalOutset then NotifyCastbarOutline(frame) end
+  overlay._msufBorderPixel, overlay._msufBorderNormal, overlay._msufBorderHighlight = step, normal, highlight
+  frame._msufBorderLayoutReady = nil
+  if frame._msufBorderThickness then LayoutBorder(frame, frame._msufBorderThickness) end
+  if textureKey and frame._msufBorderAppliedEdge and frame.MSUFBorderTexturePieces then
+    local edge = frame._msufBorderAppliedEdge
+    local out = frame._msufBorderAppliedInside and 0 or edge * 0.5
+    local snappedEdge = frame._msufBorderAppliedInside and PixelBand(edge, step, zoom) or nil
+    BorderStyles.AnchorFramePieces(frame.MSUFBorderTexturePieces, overlay, edge, out, snappedEdge)
+  end
+end
+
+local function PixelOffset(coord, step)
+  return math.floor(coord / step + 0.5) * step - coord
+end
+
+local function PublicRect(region)
+  local x, y, w, h = region:GetRect()
+  if IsSecretValue(x) or IsSecretValue(y) or IsSecretValue(w) or IsSecretValue(h) then return end
+  if x and y and w and h and w > 0 and h > 0 then return x, y, w, h end
+end
+
+local function BossPaintedRect(frame, scale)
+  -- Boss/Arena HP and embedded power are placed individually by the factory.
+  -- Read the resulting bar edges, including any native rounding of its offsets.
+  local hp = frame.hpBar
+  local l, b, w, h = PublicRect(hp)
+  local s = hp:GetEffectiveScale()
+  if not l or IsSecretValue(s) or not s or s <= 0 then return end
+  s = s / scale
+  local bottom = b * s
+  local power = frame.MSUFSpec and frame.MSUFSpec.power
+  if power and power.enabled and not power.detached and power.embed ~= false
+    and not frame._msufPowerResourceMissing and frame.targetPowerBar then
+    local pl, pb = PublicRect(frame.targetPowerBar)
+    local ps = frame.targetPowerBar:GetEffectiveScale()
+    if not pl or IsSecretValue(ps) or not ps or ps <= 0 then return end
+    bottom = pb * ps / scale
+  end
+  return l * s, bottom, (l + w) * s, (b + h) * s
+end
+
+-- GetRect and GetScreenHeight share the UI coordinate space. Convert its
+-- full height to pixels only when laying out the border, including scaled windows.
+local function ScreenPixelSize()
+  if not GetPhysicalScreenSize or not UIParent then return end
+  local _, height = GetPhysicalScreenSize()
+  if IsSecretValue(height) or type(height) ~= "number" or height <= 0 then return end
+  local rootScale = UIParent:GetEffectiveScale()
+  if IsSecretValue(rootScale) or not rootScale or rootScale <= 0 then return end
+  local logicalHeight = GetScreenHeight and GetScreenHeight()
+  if IsSecretValue(logicalHeight) or type(logicalHeight) ~= "number" or logicalHeight <= 0 then return 768 / height end
+  local rootHeight = UIParent:GetHeight()
+  if IsSecretValue(rootHeight) or not rootHeight or math.abs(rootHeight - logicalHeight) > 0.01 then
+    -- UIParent can be inset for a display notch or a debugging bar. Its
+    -- reduced viewport must never change the scale of an existing profile.
+    return 768 / height
+  end
+  local screenUnits = logicalHeight * rootScale
+  if math.abs(screenUnits - 768) < 0.01 then screenUnits = 768 end
+  return screenUnits / height
+end
+
+-- Optional host service for attached Suite bars. Scale-1 UI units per pixel.
+if MODERN_OUTLINE then UF.GetScreenPixelSize = ScreenPixelSize end
+
 local function BorderNormalEnabled(cfg)
   return cfg and cfg.enabled == true and (tonumber(cfg.thickness) or 0) > 0
+end
+
+-- Consumers watch this stable rectangle. Health, threat and transient highlights
+-- never change it. Only owners with a docked element need the extra frame.
+local function SyncNormalBounds(frame, step, width, height, left, bottom, right, top, runtimeOutset, scale)
+  local bounds = frame.MSUFNormalOutlineBounds
+  if not bounds then return end
+  if bounds.pixelSize == step and bounds.effectiveScale == scale and bounds.frameWidth == width and bounds.frameHeight == height
+    and bounds.leftOffset == left and bounds.bottomOffset == bottom
+    and bounds.rightOffset == right and bounds.topOffset == top and bounds.runtimeOutset == runtimeOutset then return end
+  bounds.revision = (bounds.revision or 0) + 1
+  bounds.pixelSize, bounds.frameWidth, bounds.frameHeight = step, width, height
+  bounds.runtimeOutset, bounds.effectiveScale = runtimeOutset, scale
+  bounds.leftOffset, bounds.bottomOffset = left, bottom
+  bounds.rightOffset, bounds.topOffset = right, top
+  bounds:ClearAllPoints()
+  if step then
+    bounds:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", left, bottom)
+    bounds:SetPoint("TOPRIGHT", frame, "TOPRIGHT", right, top)
+  else
+    bounds:SetAllPoints(frame)
+  end
+  local auras = MSUF.MSUF_Auras3
+  if auras and auras.RefreshOutlineLaneAnchors then auras.RefreshOutlineLaneAnchors(frame) end
+end
+
+-- Reuse the outline's snapped inner rectangle for ordinary unit bars and
+-- group previews. Live secure group children paint on their own native rect.
+local function SyncBarLayout(frame, overlay)
+  local spec = frame.MSUFSpec
+  if not (spec and spec.scope == "group") and UF.Factory.IsBossFrame(frame) then return end
+  if overlay and (not spec or (spec.scope == "group" or frame._msufIsGroupFrameShell) and not frame._msufGFPreviewScene
+    or frame._msufRUFModernBorderSuppressed or not Borders.IsEnabled(frame, spec)) then
+    overlay = nil
+  end
+  if not UF.elements.Health.SetLayoutAnchor(frame, overlay) then return end
+  local power = spec and spec.power
+  if frame.targetPowerBar and power and not power.detached then
+    UF.elements.Power.LayoutInline(frame, frame.targetPowerBar, power, tonumber(power.height) or 3)
+  end
+end
+
+local function RememberScreenFallback(frame, left, bottom, width, height, step, disabled)
+  frame._msufFallbackOutlineX, frame._msufFallbackOutlineY = left, bottom
+  frame._msufFallbackOutlineW, frame._msufFallbackOutlineH = width, height
+  frame._msufFallbackOutlineStep = step
+  frame._msufFallbackOutlineSpec = frame.MSUFSpec
+  frame._msufFallbackOutlineSuppressed = frame._msufRUFModernBorderSuppressed
+  frame._msufFallbackOutlinePowerMissing = frame._msufPowerResourceMissing
+  frame._msufFallbackOutlineDisabled = disabled
+end
+
+function Borders.RefreshPixelGeometry(frame, disabled, viewportPixel, fallbackScale, deferBarLayout)
+  local overlay = frame.MSUFBorderOverlay
+  if not MODERN_OUTLINE or not (overlay or frame.MSUFNormalOutlineBounds) or InCombat() then return end
+  local scale, step, pixel
+  if fallbackScale and viewportPixel then
+    scale, step, pixel = fallbackScale, viewportPixel / fallbackScale, viewportPixel
+  else
+    scale = fallbackScale or frame:GetEffectiveScale()
+    if not IsSecretValue(scale) and type(scale) == "number" and scale > 0 and GetPhysicalScreenSize then
+      pixel = viewportPixel or ScreenPixelSize()
+      if pixel then step = pixel / scale end
+    end
+  end
+  local liveGroup = frame._msufIsGroupFrameShell and not frame._msufGFPreviewScene
+  -- Secure group children always paint on their native rectangle. Read it only
+  -- when a docked aura or castbar actually consumes the physical bounds.
+  if liveGroup and not frame.MSUFNormalOutlineBounds then
+    if overlay then
+      UpdateBandSizes(frame, overlay, step)
+      overlay._msufGroupPixel = pixel
+      overlay._msufGroupScale = not IsSecretValue(scale) and scale or nil
+      if overlay._msufBorderLeft ~= nil then
+        overlay:ClearAllPoints()
+        overlay:SetAllPoints(frame)
+        overlay._msufBorderLeft = nil
+      end
+    end
+    return
+  end
+  local left, bottom, width, height = PublicRect(frame)
+  if fallbackScale and step and left and frame._msufFallbackOutlineStep == step
+    and frame._msufFallbackOutlineX == left and frame._msufFallbackOutlineY == bottom
+    and frame._msufFallbackOutlineW == width and frame._msufFallbackOutlineH == height
+    and frame._msufFallbackOutlineSpec == frame.MSUFSpec
+    and frame._msufFallbackOutlineSuppressed == frame._msufRUFModernBorderSuppressed
+    and frame._msufFallbackOutlinePowerMissing == frame._msufPowerResourceMissing
+    and frame._msufFallbackOutlineDisabled == disabled then return end
+  if overlay then UpdateBandSizes(frame, overlay, step) end
+  if not step or not left then
+    frame._msufFallbackOutlineX = nil
+    if not deferBarLayout then SyncBarLayout(frame) end
+    SyncNormalBounds(frame)
+    if overlay and overlay._msufBorderLeft ~= nil then
+      overlay:ClearAllPoints()
+      overlay:SetAllPoints(frame)
+      overlay._msufBorderLeft = nil
+    end
+    if deferBarLayout then return false end
+    return
+  end
+  local right, top = left + width, bottom + height
+  -- A live secure header can recenter or reflow its child in lockdown.
+  -- Keep the painted bar and whole-pixel bands on the same native anchors.
+  local x, y, dx, dy = 0, 0, 0, 0
+  if not liveGroup then
+    x, y = PixelOffset(left, step), PixelOffset(bottom, step)
+    dx, dy = PixelOffset(right, step), PixelOffset(top, step)
+  end
+  if not liveGroup and frame._msufBossPhysicalGeometryApplied then
+    local l, b, r, t = BossPaintedRect(frame, scale)
+    if l then
+      x, y = l - left + PixelOffset(l, step), b - bottom + PixelOffset(b, step)
+      dx, dy = r - right + PixelOffset(r, step), t - top + PixelOffset(t, step)
+    else
+      -- Bars without a resolved rect still follow the factory's rounded size.
+      dx, dy = x + PixelOffset(width, step), y + PixelOffset(height, step)
+    end
+  end
+  if frame.MSUFNormalOutlineBounds then
+    local cfg = frame.MSUFSpec and frame.MSUFSpec.border
+    local band, runtimeBand = 0, 0
+    if overlay and disabled ~= true and not frame._msufRUFModernBorderSuppressed and BorderNormalEnabled(cfg) and cfg.a ~= 0 then
+      band = overlay._msufNormalOutset or 0
+      runtimeBand = overlay._msufRuntimeNormalOutset or band
+    end
+    SyncNormalBounds(frame, step, width, height, x - band, y - band, dx + band, dy + band, runtimeBand, scale)
+  end
+  if overlay and (overlay._msufBorderLeft ~= x or overlay._msufBorderBottom ~= y
+    or overlay._msufBorderRight ~= dx or overlay._msufBorderTop ~= dy) then
+    overlay:ClearAllPoints()
+    overlay:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, y)
+    overlay:SetPoint("TOPRIGHT", frame, "TOPRIGHT", dx, dy)
+    overlay._msufBorderLeft, overlay._msufBorderBottom = x, y
+    overlay._msufBorderRight, overlay._msufBorderTop = dx, dy
+  end
+  if overlay and not deferBarLayout then SyncBarLayout(frame, disabled ~= true and overlay or nil) end
+  if frame._msufLoadedFromScreenCache then
+    RememberScreenFallback(frame, left, bottom, width, height, step, disabled)
+  else
+    frame._msufFallbackOutlineX = nil
+  end
+  if deferBarLayout then return (disabled ~= true and overlay) or false end
+end
+
+-- Live group outlines follow the secure header through native anchors. A roster
+-- reflow needs fresh numerical bounds only for consumers, or a new scale/pixel size.
+Borders.ScreenPixelSize = ScreenPixelSize
+function Borders.RefreshMovedGroup(frame, _, _, pixel)
+  local overlay = frame.MSUFBorderOverlay
+  if not frame.MSUFNormalOutlineBounds then
+    if not overlay then return end
+    local scale = frame:GetEffectiveScale()
+    if not IsSecretValue(scale) and overlay._msufGroupScale == scale and overlay._msufGroupPixel == pixel then return end
+  end
+  Borders.RefreshPixelGeometry(frame, nil, pixel)
+end
+
+-- Moving a parent can move Target of Target (or another user-anchored unit)
+-- without applying its spec. Read the final rectangles after the layout batch.
+function Borders.RefreshAttachedUnits(viewportPixel)
+  if not MODERN_OUTLINE then return end
+  for i = 1, #UF.unitOrder do
+    local frame = UF.frames[UF.unitOrder[i]]
+    if frame and (frame.MSUFBorderOverlay or frame.MSUFNormalOutlineBounds) and frame._msufAnchor and frame._msufAnchor ~= UIParent then
+      viewportPixel = viewportPixel or ScreenPixelSize()
+      Borders.RefreshPixelGeometry(frame, nil, viewportPixel)
+    end
+  end
+end
+
+function UF.GetNormalOutlineBounds(frame)
+  if not MODERN_OUTLINE or not (frame and frame.MSUFSpec) then return nil end
+  local bounds = frame.MSUFNormalOutlineBounds
+  if bounds or InCombat() then return bounds end
+  bounds = CreateFrame("Frame", nil, frame)
+  SetRoundLayout(bounds, false)
+  bounds:SetAllPoints(frame)
+  frame.MSUFNormalOutlineBounds = bounds
+  Borders.RefreshPixelGeometry(frame)
+  return bounds
 end
 
 IsBossUnit = UF.IsBossUnit
@@ -384,7 +699,8 @@ end
 
 local function RefreshBorderTestFrames()
   if UF and UF.RefreshBorders then
-    UF.RefreshBorders()
+    -- A test mode is a runtime flag this element reads at apply: no saved setting moved, so no spec is recompiled.
+    UF.RefreshBorders(nil, true)
   end
   local gf = MSUF and MSUF.GF
   if gf then
@@ -552,6 +868,7 @@ local function SetBorder(frame, show, r, g, b, a)
   local textureThickness = frame._msufBorderVisualThickness or frame._msufBorderRuntimeNormalThickness or 1
   local trueOutline = texture and textureMode == BorderStyles.FRAME_BORDER
   local stretchedTexture = textureMode == BorderStyles.FRAME_TEXTURE
+  local inside = frame._msufBorderRuntimeCfg and frame._msufBorderRuntimeCfg.textureInside == true or false
   local outlineWidth, outlineHeight
   if trueOutline then
     outlineWidth = frame.GetWidth and frame:GetWidth() or 0
@@ -562,6 +879,7 @@ local function SetBorder(frame, show, r, g, b, a)
   local texturedLayoutChanged = texture and trueOutline
     and (textureKeyChanged
       or frame._msufBorderTextureThickness ~= textureThickness
+      or frame._msufBorderAppliedInside ~= inside
       or frame._msufBorderTrueOutlineWidth ~= outlineWidth
       or frame._msufBorderTrueOutlineHeight ~= outlineHeight)
   local secretColor = IsSecretValue(r) or IsSecretValue(g) or IsSecretValue(b) or IsSecretValue(a)
@@ -603,7 +921,15 @@ local function SetBorder(frame, show, r, g, b, a)
     pieces = EnsureTexturedBorderPieces(frame, texture)
     if pieces then
       local edgeSize = BorderStyles.EdgeSize(textureKey, textureThickness) or textureThickness
-      BorderStyles.Apply(pieces, frame, edgeSize, outlineWidth, outlineHeight, r, g, b, a)
+      local anchor = MODERN_OUTLINE and frame.MSUFBorderOverlay or frame
+      local inset, snappedEdge
+      if inside then
+        edgeSize = BorderStyles.FitFrameEdge(edgeSize, outlineWidth, outlineHeight)
+        inset = edgeSize * 0.5
+        if MODERN_OUTLINE then snappedEdge = PixelBand(edgeSize, anchor._msufBorderPixel, anchor._msufBorderZoom or 1) end
+      end
+      BorderStyles.Apply(pieces, anchor, edgeSize, outlineWidth, outlineHeight, r, g, b, a, inset, MODERN_OUTLINE, snappedEdge)
+      frame._msufBorderAppliedEdge, frame._msufBorderAppliedInside = edgeSize, inside
       frame._msufBorderTextureThickness = textureThickness
       frame._msufBorderTrueOutlineWidth = outlineWidth
       frame._msufBorderTrueOutlineHeight = outlineHeight
@@ -612,7 +938,8 @@ local function SetBorder(frame, show, r, g, b, a)
     if frame.MSUFBorderTexturePieces then
       BorderStyles.Hide(frame.MSUFBorderTexturePieces)
     end
-    frame._msufBorderTextureThickness = nil
+    frame._msufBorderTextureThickness, frame._msufBorderAppliedEdge = nil, nil
+    frame._msufBorderAppliedInside = nil
     frame._msufBorderTrueOutlineWidth = nil
     frame._msufBorderTrueOutlineHeight = nil
   end
@@ -817,6 +1144,10 @@ end
 local function ApplyResolvedBorder(frame, cfg, source, level, thickness, r, g, b, a)
   r, g, b, a = r or 0, g or 0, b or 0, a or 1
   thickness = thickness or 1
+  -- At the same user layer, the target indicator sits between the normal and aggro outlines.
+  if frame._msufBorderRuntimeGroup and source == "aggro" and level == BORDER_LEVEL_NORMAL then
+    level = Layers.FRAME_BORDER_GROUP_HIGHLIGHT_OFFSET
+  end
   local layer = cfg and cfg.layer or 0
   local offset = BorderLevelOffset(frame, level or BORDER_LEVEL_DEFAULT, layer)
   local strata = cfg and cfg.strata or nil
@@ -941,13 +1272,17 @@ end
 function Borders.Apply(frame, spec)
   -- UnitFrames/Engine/MSUF_UF_Factory.lua owns the boss bar geometry and loads
   -- after the elements; a spec applies only once the core has loaded.
-  MSUF.Require("ApplyBossPhysicalBarGeometry", "UnitFrames/Engine/Elements/MSUF_UF_Elements_Borders.lua", MSUF.UF.Factory)(frame)
+  local group = spec and spec.scope == "group"
+  if not group then UF.Factory.ApplyBossPhysicalBarGeometry(frame) end
+  local wasSuppressed = frame._msufRUFModernBorderSuppressed
+  local barLayout
+  if MODERN_OUTLINE then barLayout = Borders.RefreshPixelGeometry(frame, nil, nil, nil, true) end
   local cfg = spec and spec.border
   if frame then
     local customPriority = cfg and cfg.prioEnabled == true and type(cfg.prioOrder) == "table"
     frame._msufBorderRuntimeCfg = cfg
-    frame._msufBorderRuntimeGroup = spec and spec.scope == "group" or nil
-    frame._msufBorderRuntimeBossUnit = IsBossUnit(frame.MSUFUnitKey) == true
+    frame._msufBorderRuntimeGroup = group or nil
+    frame._msufBorderRuntimeBossUnit = not group and IsBossUnit(frame.MSUFUnitKey) == true
     frame._msufBorderRuntimeAggroMode = cfg and NormalizeAggroMode(cfg.aggroMode) or nil
     frame._msufBorderRuntimeHighlightThickness = tonumber(cfg and cfg.highlightThickness) or 3
     frame._msufBorderRuntimeNormalThickness = BorderNormalThickness(cfg)
@@ -965,10 +1300,10 @@ function Borders.Apply(frame, spec)
     RefreshNormalBorderColor(frame, cfg)
     frame._msufBorderRuntimeHighlight = BorderHighlightEnabled(frame, cfg) or nil
     frame._msufBorderVisualCfg = nil
-    if BossIndicator then
+    if BossIndicator and (frame._msufBorderRuntimeBossUnit or frame._msufBossTargetIndicator) then
       BossIndicator.Apply(frame, frame._msufBorderRuntimeBossUnit and cfg or nil)
     end
-    ConfigureBossPresence(frame, cfg)
+    if not group or bossPresenceFrames[frame] then ConfigureBossPresence(frame, cfg) end
   end
   if not (frame and (frame._msufBorderRuntimeNormal or frame._msufBorderRuntimeHighlight)) then
     LayoutBorder(frame, 1)
@@ -989,6 +1324,12 @@ function Borders.Apply(frame, spec)
     NotifyRoundedBorder(frame, frame._msufBorderShown == true, frame._msufBorderVisualSource,
       frame._msufBorderVisualThickness, r, g, b, a, true)
   end
+  if MODERN_OUTLINE and wasSuppressed ~= frame._msufRUFModernBorderSuppressed then
+    Borders.RefreshPixelGeometry(frame)
+  elseif barLayout ~= nil then
+    SyncBarLayout(frame, barLayout or nil)
+  end
+  if not group then NotifyCastbarOutline(frame) end
 end
 
 function Borders.IsEnabled(frame, spec)
@@ -1068,6 +1409,10 @@ function Borders.Disable(frame)
   end
   SetBorder(frame, false)
   NotifyRoundedBorder(frame, false, "hidden", 0, 0, 0, 0, 0)
+  if frame and (frame.MSUFNormalOutlineBounds or frame._msufBarLayoutAnchor) then
+    Borders.RefreshPixelGeometry(frame, true)
+  end
+  NotifyCastbarOutline(frame)
 end
 
 local function UpdateResolved(frame, threatKnown, threat)

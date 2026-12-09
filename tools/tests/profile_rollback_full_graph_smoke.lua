@@ -137,7 +137,8 @@ local function Roundtrip()
                 local listener = env.CreateFrame("Frame")
                 listener:RegisterEvent("PLAYER_LOGOUT")
                 listener:SetScript("OnEvent", function()
-                    world.core.RunUnitFrameApply(function() error("injected-logout-apply-error") end, function() end)
+                    -- A report made during logout, shaped as error() shapes it; the harness drops the line number.
+                    world.core.ReportError("unit-frame apply", "profile_rollback_full_graph_smoke.lua:0: injected-logout-apply-error")
                 end)
             end
             -- Capture full bytes while each profile is bound. Switching may

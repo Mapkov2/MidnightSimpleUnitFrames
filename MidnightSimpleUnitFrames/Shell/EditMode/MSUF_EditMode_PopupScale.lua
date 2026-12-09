@@ -321,6 +321,7 @@ function EM2.AttachPopupScaleGrip(frame)
         finish(true)
     end)
     grip:SetScript("OnHide", function() finish(false) end)
+    if MSUF.MenuSkin and MSUF.MenuSkin.TrackWindowGrip then MSUF.MenuSkin.TrackWindowGrip(grip) end
 
     local function SavePosition()
         if frame._msufEM2CenterOnShow then return end

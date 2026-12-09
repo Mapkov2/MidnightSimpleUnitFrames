@@ -16,7 +16,7 @@ local Kit = MSUF.RoundedSurfaceKit
 -- colors runtime, the defaults, the unit-frame and group engines with their
 -- elements, and the class power controller.
 local ROUNDED_FILE = "UnitFrames/Effects/MSUF_UF_RoundedFrames.lua"
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", ROUNDED_FILE)
+local PreparePixelLayoutLeaf = MSUF.Util.PreparePixelLayoutLeaf
 local GetBarOutlineColor = MSUF.Require("MSUF_GetBarOutlineColor", ROUNDED_FILE)
 local RefreshSquareFrameBorderVisual = MSUF.Require("MSUF_RefreshSquareFrameBorderVisual", ROUNDED_FILE)
 local CurrentFrameBorderColor = MSUF.Require("MSUF_CurrentFrameBorderColor", ROUNDED_FILE)
@@ -182,7 +182,7 @@ local function ApplyUnitRoundedEdge(f, enabled)
   local thickness = ResolveUnitOutlineThickness(f)
   if not edge then
     if not CanCreateRoundedRegion(edge) then return end
-    edge = PixelLayoutRegion((f._msufHealthVisualRoot or f):CreateTexture(nil, "BACKGROUND", nil, -7), true)
+    edge = PreparePixelLayoutLeaf((f._msufHealthVisualRoot or f):CreateTexture(nil, "BACKGROUND", nil, -7), true)
     SE_SnapOff(edge)
     f._msufRUF_Edge = edge
   end
@@ -231,7 +231,7 @@ local function ApplyUnitRoundedHoverEdge(f, enabled)
   if not container then return nil end
   if not edge then
     if not CanCreateRoundedRegion(edge) then return nil end
-    edge = PixelLayoutRegion(container:CreateTexture(nil, "OVERLAY", nil, 7), true)
+    edge = PreparePixelLayoutLeaf(container:CreateTexture(nil, "OVERLAY", nil, 7), true)
     SE_SnapOff(edge)
     f._msufRUF_HoverEdge = edge
   end
@@ -317,7 +317,7 @@ local function ApplyEmbeddedPowerSeparator(f, bar, thickness)
   local separator = f._msufRUF_EmbeddedPowerSeparator
   if not separator then
     if not CanCreateRoundedRegion(separator) then return false end
-    separator = PixelLayoutRegion(bar:CreateTexture(nil, "OVERLAY", nil, 6), true)
+    separator = PreparePixelLayoutLeaf(bar:CreateTexture(nil, "OVERLAY", nil, 6), true)
     SE_SnapOff(separator)
     f._msufRUF_EmbeddedPowerSeparator = separator
   end
@@ -384,7 +384,7 @@ local function ApplyPowerRoundedEdge(f, enabled)
   HideEmbeddedPowerSeparator(f)
   if not edge then
     if not CanCreateRoundedRegion(edge) then return nil end
-    edge = PixelLayoutRegion(bar:CreateTexture(nil, "OVERLAY", nil, 6), true)
+    edge = PreparePixelLayoutLeaf(bar:CreateTexture(nil, "OVERLAY", nil, 6), true)
     SE_SnapOff(edge)
     f._msufRUF_DetachedPowerEdge = edge
   end
@@ -465,7 +465,7 @@ ApplyGroupRoundedEdge = function(f, enabled)
   local active = f._msufGFHighlightBorder and f._msufGFHighlightBorder._msufHLActivePrio
   if not edge then
     if not CanCreateRoundedRegion(edge) then return end
-    edge = PixelLayoutRegion((parent._msufHealthVisualRoot or parent):CreateTexture(nil, "BACKGROUND", nil, -8), true)
+    edge = PreparePixelLayoutLeaf((parent._msufHealthVisualRoot or parent):CreateTexture(nil, "BACKGROUND", nil, -8), true)
     SE_SnapOff(edge)
     f._msufRGF_Edge = edge
   end
@@ -538,15 +538,20 @@ local function ApplyGroupRoundedIndicator(f, kind, enabled, shown, thickness, r,
     return true
   end
 
-  local parent = f.barGroup or f
+  local anchor = f.barGroup or f
+  local parent = anchor
+  if kind == "target" then
+    parent = f._msufGFTargetHighlightHost
+    if not parent then return false end
+  end
   if not edge then
     if not CanCreateRoundedRegion(edge) then return false end
-    edge = PixelLayoutRegion((parent._msufHealthVisualRoot or parent):CreateTexture(nil, "OVERLAY", nil, kind == "target" and 7 or 6), true)
+    edge = PreparePixelLayoutLeaf((parent._msufHealthVisualRoot or parent):CreateTexture(nil, "OVERLAY", nil, kind == "target" and 7 or 6), true)
     SE_SnapOff(edge)
     f[edgeKey] = edge
   end
   local size = state.thickness or 2
-  if not ApplyRoundedEdgeStack(f, parent, edge, parent, size, stackKey,
+  if not ApplyRoundedEdgeStack(f, parent, edge, anchor, size, stackKey,
       "_msufRGF_MaskedTextures", "OVERLAY", kind == "target" and 7 or 6) then
     return false
   end
@@ -574,9 +579,11 @@ end
 local function PrepareCurrentGroupRoundedIndicators(f)
   local cfg = f and f.MSUFSpec and f.MSUFSpec.group
   if not cfg then return end
-  local targetHandled = ApplyGroupRoundedIndicator(f, "target", cfg.targetIndicator == true,
-    f._msufGFTargetVisualShown == true, 2, cfg.targetR or 1, cfg.targetG or 1, cfg.targetB or 1, 1)
-  if targetHandled then HideGroupIndicatorSquareEdges(f.MSUFGFTargetEdges) end
+  if f._msufGFTargetHighlightHost then
+    local targetHandled = ApplyGroupRoundedIndicator(f, "target", cfg.targetIndicator == true,
+      f._msufGFTargetVisualShown == true, cfg.targetIndicatorSize or 2, cfg.targetR or 1, cfg.targetG or 1, cfg.targetB or 1, 1)
+    if targetHandled then HideGroupIndicatorSquareEdges(f.MSUFGFTargetEdges) end
+  end
 
   local focusSize = math.max(1, math.floor((tonumber(cfg.focusSize) or 2) + 0.5))
     + (tonumber(cfg.focusOffset) or 0)
@@ -640,7 +647,7 @@ local function ApplyGroupBlockRoundedBorder(host, conf, enabled)
   local anchor = host._msufRGFBlockBorderAnchor
   if not anchor then
     if not (CreateFrame and CanCreateRoundedRegion(anchor)) then return false end
-    anchor = PixelLayoutRegion(CreateFrame("Frame", nil, host))
+    anchor = PreparePixelLayoutLeaf(CreateFrame("Frame", nil, host))
     if anchor.EnableMouse then anchor:EnableMouse(false) end
     host._msufRGFBlockBorderAnchor = anchor
   end
@@ -652,7 +659,7 @@ local function ApplyGroupBlockRoundedBorder(host, conf, enabled)
   local edge = host._msufRGFBlockBorderEdge
   if not edge then
     if not CanCreateRoundedRegion(edge) then return false end
-    edge = PixelLayoutRegion(host:CreateTexture(nil, "OVERLAY"), true)
+    edge = PreparePixelLayoutLeaf(host:CreateTexture(nil, "OVERLAY"), true)
     SE_SnapOff(edge)
     host._msufRGFBlockBorderEdge = edge
   end
@@ -718,7 +725,7 @@ local function ApplySpellIndicatorRoundedEdge(button, frame, target, shown, thic
   local edge = button._msufRUFSpellIndicatorEdge
   if not edge then
     if not CanCreateRoundedRegion(edge) then return false end
-    edge = PixelLayoutRegion((root._msufHealthVisualRoot or root):CreateTexture(nil, "OVERLAY"), true)
+    edge = PreparePixelLayoutLeaf((root._msufHealthVisualRoot or root):CreateTexture(nil, "OVERLAY"), true)
     SE_SnapOff(edge)
     button._msufRUFSpellIndicatorEdge = edge
   end
@@ -791,6 +798,9 @@ local function SetModernBorderEdgesSuppressed(f, suppressed)
   local edges = f and f.MSUFBorderEdges
   if type(edges) ~= "table" then return end
   if suppressed then
+    -- Borders paints new edges hidden while Rounded owns them. A threat or
+    -- dispel colour can change without another square-edge ownership transfer.
+    if f._msufRUFModernBorderSuppressed == true then return end
     f._msufRUFModernBorderSuppressed = true
   elseif f._msufRUFModernBorderSuppressed ~= true then
     return
@@ -850,8 +860,9 @@ local function ApplyModernRoundedBorderVisual(f, shown, thickness, source, r, g,
   -- stack, and failing that the square renderer, instead of going blank.
   -- Every style uses the resolved outline or highlight colour.
   local styleMode = f._msufBorderRuntimeTextureMode
+  local cfg = f._msufBorderRuntimeCfg
   if styleMode and ApplyStyledEdgeRings(f, parent, anchor, STYLED_BORDER_POOL_KEY, thickness, styleMode,
-      f._msufBorderRuntimeTexture, f._msufBorderRuntimeTextureKey, nil, layer, subLevel, r, g, b, a) then
+      f._msufBorderRuntimeTexture, f._msufBorderRuntimeTextureKey, nil, layer, subLevel, r, g, b, a, cfg and cfg.textureInside) then
     HideRoundedEdgeStack(f, edge, stackKey)
     SetModernBorderEdgesSuppressed(f, true)
     return true
@@ -862,7 +873,7 @@ local function ApplyModernRoundedBorderVisual(f, shown, thickness, source, r, g,
       SetModernBorderEdgesSuppressed(f, false)
       return false
     end
-    edge = PixelLayoutRegion((parent._msufHealthVisualRoot or parent):CreateTexture(nil, layer, nil, subLevel), true)
+    edge = PreparePixelLayoutLeaf((parent._msufHealthVisualRoot or parent):CreateTexture(nil, layer, nil, subLevel), true)
     SE_SnapOff(edge)
     f[edgeKey] = edge
   end
@@ -920,7 +931,7 @@ local function ApplyGroupRoundedHoverEdge(f, enabled)
   if not container then return nil end
   if not edge then
     if not CanCreateRoundedRegion(edge) then return nil end
-    edge = PixelLayoutRegion(container:CreateTexture(nil, "OVERLAY", nil, 7), true)
+    edge = PreparePixelLayoutLeaf(container:CreateTexture(nil, "OVERLAY", nil, 7), true)
     SE_SnapOff(edge)
     f._msufRGF_HoverEdge = edge
   end
@@ -982,7 +993,9 @@ ResolveGroupOutlineThickness = function(f)
   local kind = ResolveGroupKind(f)
   local thickness
   if GF then
-    thickness = GF.ScaleFrameValue(kind, GF.GetBarOutlineThickness(kind) or 0, 0)
+    local border = f and f._msufGFSpec and f._msufGFSpec.border
+    local source = border and border.thickness or GF.GetBarOutlineThickness(kind)
+    thickness = GF.ScaleFrameValue(kind, source or 0, 0)
   end
   return ClampEdgeSize(thickness, 0, 8)
 end
@@ -992,8 +1005,7 @@ local function ResolveGroupBackdropColor(f, kind)
   kind = ResolveGroupKind(f, kind)
   local conf = GF and GF.GetConf and GF.GetConf(kind) or nil
   if not conf then return 0.1, 0.1, 0.1, 0.85 end
-  local a = tonumber(conf.hpBgAlpha)
-  if a == nil then a = 0.85 end
+  local a = conf.opacityEnabled == false and 1 or tonumber(conf.hpBgAlpha) or 0.85
   return conf.bgR or 0.1, conf.bgG or 0.1, conf.bgB or 0.1, a
 end
 
@@ -1002,7 +1014,7 @@ local function EnsureGroupBackground(f)
   local bg = f._msufRGF_Background
   if not bg then
     if not CanCreateRoundedRegion(bg) then return nil end
-    bg = PixelLayoutRegion(f.barGroup:CreateTexture(nil, "BACKGROUND", nil, -8), true)
+    bg = PreparePixelLayoutLeaf(f.barGroup:CreateTexture(nil, "BACKGROUND", nil, -8), true)
     bg:SetTexture(WHITE8)
     bg:SetAllPoints(f.barGroup)
     SE_SnapOff(bg)
@@ -1060,11 +1072,21 @@ end
 local function MaskLossTrailPool(f, trail, group, anchor)
   if not trail then return end
   local pool = trail._msufLossTrailPool
-  if pool then
-    for i = 1, #pool do MaskStatusBarFill(f, pool[i], group, anchor) end
-    return
+  for i = 1, pool and #pool or 1 do MaskStatusBarFill(f, pool and pool[i] or trail, group, anchor) end
+end
+
+-- Health change style parts (MSUF_UF_Elements_LossFx.lua lists every texture it
+-- creates) share the health fill's shape: glows, heal light and band, the heal
+-- ghost and the edge flare or wave. Free parts (the falling piece, sparks) fly
+-- off the bar on purpose and stay unshaped.
+local function MaskHealthFx(f, group, anchor)
+  local parts = f._msufHealthFxRegions
+  for i = 1, parts and #parts or 0 do
+    local part = parts[i]
+    if not part._msufFxFree then
+      if group then MaskGroupTexture(f, part, anchor) else MaskTexture(f, part, anchor) end
+    end
   end
-  MaskStatusBarFill(f, trail, group, anchor)
 end
 
 local GRADIENT_KEYS = { "left", "right", "up", "down" }
@@ -1123,7 +1145,7 @@ local function PrepareFrozenDispelBorder(f, owner, thickness)
   local anchor = FrameIsGroup(f) and (f.barGroup or f) or f
   local regions = {}
   for i = 1, ClampEdgeSize(thickness, 1, MAX_HIGHLIGHT_BORDER_THICKNESS) do
-    local edge = PixelLayoutRegion((owner._msufHealthVisualRoot or owner):CreateTexture(nil, "OVERLAY"), true)
+    local edge = PreparePixelLayoutLeaf((owner._msufHealthVisualRoot or owner):CreateTexture(nil, "OVERLAY"), true)
     SE_SnapOff(edge)
     SetRoundedEdgeTexture(edge, SurfaceEdgePath(f))
     LayoutRoundedEdge(edge, anchor, i, i)
@@ -1311,6 +1333,7 @@ local function ApplyToUnitFrame(f)
     if hbFill then MaskTexture(f, hbFill, healthMaskAnchor) end
   end
   MaskLossTrailPool(f, f.healthLossTrail, false, healthMaskAnchor)
+  MaskHealthFx(f, false, healthMaskAnchor)
   if f.hpBarBG then
     MaskTexture(f, f.hpBarBG, sharedFrameMaskAnchor or f.hpBar or f.hpBarBG)
   end
@@ -1429,6 +1452,7 @@ ApplyToGroupFrame = function(f, kind)
 
   MaskStatusBarFill(f, f.health, true, sharedFrameMaskAnchor)
   MaskLossTrailPool(f, f.healthLossTrail, true, sharedFrameMaskAnchor)
+  MaskHealthFx(f, true, sharedFrameMaskAnchor or f.health)
   if roundPower then MaskStatusBarFill(f, f.power, true, sharedFrameMaskAnchor) end
   if roundPower then MaskLossTrailPool(f, f.powerLossTrail, true, sharedFrameMaskAnchor) end
   if f.tempMaxHealthBackground then
@@ -1476,6 +1500,17 @@ local function ForEachGroupFrame(fn)
       end
     end
   end
+end
+
+-- One cold shape apply. When it flips the square-edge suppression, the
+-- standard bars re-seat on the outline in the same pass.
+local function ApplyFrameShape(f, group, kind)
+  local wasSuppressed = f._msufRUFModernBorderSuppressed
+  if group then ApplyToGroupFrame(f, kind) else ApplyToUnitFrame(f) end
+  if wasSuppressed == f._msufRUFModernBorderSuppressed then return end
+  if f.MSUFNormalOutlineBounds or f.MSUFBorderOverlay then MSUF.UF.elements.Borders.RefreshPixelGeometry(f) end
+  local anchors = not group and MSUF.Client.IsRetail and MSUF.Castbars and MSUF.Castbars.Anchors
+  if anchors and anchors.OnUnitframeOutlineChanged then anchors.OnUnitframeOutlineChanged(f) end
 end
 
 local function UpdateMouseoverHotState(enabled)
@@ -1530,14 +1565,8 @@ local function ApplyAll()
   end
   local restoreKinds = bulkGF and type(bulkGF.RefreshVisuals) == "function" and {} or nil
   roundedBulkRestoreKinds = restoreKinds
-  ForEachUnitFrame(function(f)
-    if IsGroupFrame(f) then
-      ApplyToGroupFrame(f)
-    else
-      ApplyToUnitFrame(f)
-    end
-  end)
-  ForEachGroupFrame(ApplyToGroupFrame)
+  ForEachUnitFrame(function(f) ApplyFrameShape(f, IsGroupFrame(f)) end)
+  ForEachGroupFrame(function(f, kind) ApplyFrameShape(f, true, kind) end)
   RefreshGroupBlockRoundedBorders(groupIndicatorHotEnabled)
   roundedBulkRestoreKinds = nil
   if restoreKinds and next(restoreKinds) then
@@ -1839,6 +1868,24 @@ RoundedDecorator.Visuals.barGloss = function(frame)
   if IsCombatLocked() then DeferApply() return end
   if IsGroupFrame(frame) then return ApplyToGroupFrame(frame) end
   return ApplyToUnitFrame(frame)
+end
+-- A health change style created its parts after the last mask pass.
+RoundedDecorator.Visuals.healthFx = RoundedDecorator.Visuals.barGloss
+-- The bulk apply never reaches a pooled isolated scene frame. Once the group
+-- hook retires, its next structural apply releases leftover masks and
+-- suppressed square edges; a clean frame costs two field reads.
+-- Synthetic preview frames only: apply the active shape, or release a reused frame's leftover shape.
+RoundedDecorator.ApplyGroupScene = function(frame, kind)
+  if not frame then return end
+  if roundedSurfaceActive then
+    if IsCombatLocked() then
+      DeferApply()
+      return
+    end
+  elseif not (frame._msufRGF_MaskedTextures or frame._msufRUFModernBorderSuppressed) then
+    return
+  end
+  ApplyFrameShape(frame, true, kind)
 end
 RoundedDecorator.OwnsMask = function(frame, texture)
   if roundedSurfaceActive or (RoundedDecorator.active and IsEnabled()) then return true end

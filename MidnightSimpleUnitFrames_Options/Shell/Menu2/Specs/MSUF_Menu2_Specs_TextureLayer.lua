@@ -1,0 +1,254 @@
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local Specs = M.EditorSpecs
+
+-- The Texture Layer parts of a unit (7.0 page: Model/MSUF_Menu2_Model_UnitTextureLayer.lua, one set of controls per
+-- texture slot). One row per control and slot: the 23 value controls of the three cards (Setup, HP & Visibility,
+-- Advanced), the enable switch, the SharedMedia texture picker (a dropdown whose items carry a bar preview), the
+-- custom texture path (a text input that commits on Enter or blur) and the four arrows of the gradient direction pad.
+-- The page binds each control to the slot it was built for; so does this file, and
+-- tools/tests/menu_editor_spec_equiv.lua holds every row to the page's control.
+local FILE = "Shell/Menu2/Specs/MSUF_Menu2_Specs_TextureLayer.lua"
+local SLOT_PREFIXES = { "texLayer", "texLayer2", "texLayer3" }
+local PAD = { up = "GradientDirUp", left = "GradientDirLeft", right = "GradientDirRight", down = "GradientDirDown" }
+local PAD_DEFAULT = { up = false, left = false, right = true, down = false }
+local REASON, OPTS = "MSUF2_TEXLAYER", { preview = true }
+local NOTE = "This control edits the texture-layer slot selected in the accordion's slot bar."
+local COMPOSITE = "Executes the existing composite command, conversion or selection-dependent policy."
+local NORMALIZES = "Normalizes values or coordinates dependent profile writes and their runtime side effects."
+
+-- The runtime provider resolves on its first write and is kept, so a slider drag does not pay a lookup per step.
+local refreshLayers
+local function Refresh(unit)
+    refreshLayers = refreshLayers or MSUF.Require("MSUF_RefreshUnitTextureLayers", FILE)
+    refreshLayers(unit)
+end
+local function Meta(ctx, slot, path, base, unit, step)
+    local meta = M.UnitPage.ReviewedMeta(ctx, "texture_layer." .. path, "setting", "dynamic", NOTE)
+    meta.settingKey = unit .. "." .. SLOT_PREFIXES[slot] .. base
+    meta.searchSettingKeys = {}
+    for i, prefix in ipairs(SLOT_PREFIXES) do meta.searchSettingKeys[i] = unit .. "." .. prefix .. base end
+    if step then meta.step, meta.roundStep = step, true end
+    return meta
+end
+local function On(unit, slot) return M.UnitPage.ReadBool(unit, SLOT_PREFIXES[slot] .. "Enabled", false) end
+local function PadActive(unit, slot, direction)
+    return M.UnitPage.ReadBool(unit, SLOT_PREFIXES[slot] .. PAD[direction], PAD_DEFAULT[direction])
+end
+local function Choices() return M.TextureLayerChoices end
+
+-- The page's RefreshConditional rules: which of the HP rows apply under the slot's color mode and health condition.
+local function Conditions(unit, slot)
+    local conf, prefix = M.UnitPage.GetConf(unit), SLOT_PREFIXES[slot]
+    local mode, condition = conf[prefix .. "ColorMode"] or "CUSTOM", conf[prefix .. "HealthCondition"] or "ANY"
+    local aboveMode, lowAlpha = conf[prefix .. "HealthAboveMode"] or "HEALTH", conf[prefix .. "HealthLowAlphaEnabled"] == true
+    local showAbove = mode == "HEALTH" and condition ~= "BELOW"
+    return showAbove, condition == "BELOW" or lowAlpha or (showAbove and aboveMode ~= "HEALTH"), lowAlpha
+end
+
+-- Whole-number readout shared by the layer size sliders.
+local function WholeNumber(control)
+    if control.SetValueFormatter then
+        control:SetValueFormatter(function(v) return tostring(math.floor((tonumber(v) or 0) + 0.5)) end)
+    end
+end
+-- MSUF textures fit themselves around the frame; moving Width or Height sizes that slot by hand from then on.
+local function KeepManualSize(unit, slot)
+    local UP, prefix = M.UnitPage, SLOT_PREFIXES[slot]
+    local conf = UP.GetConf(unit)
+    if conf[prefix .. "SizeMode"] == "MANUAL" or (conf[prefix .. "SizeMode"] == nil and conf[prefix .. "ResponsiveSize"] ~= true) then return end
+    UP.SetString(unit, prefix .. "SizeMode", "MANUAL", REASON, OPTS)
+    UP.SetBool(unit, prefix .. "ResponsiveSize", false, REASON, OPTS)
+    Refresh(unit)
+end
+
+-- Toggles and sliders write their value as is; the text kinds fall back to the row's default.
+local function TextFallback(kind, default)
+    if kind ~= "toggle" and kind ~= "slider" then return default end
+end
+
+-- A value row, bound to its slot like the page builds it: the read is the saved value (or the default), the write
+-- is the unit setter named by the kind and then the layer refresh.
+-- extra: values (a dropdown's own list) or choices (its name in M.TextureLayerChoices),
+-- slider = { low, high, step, whole }, get / set (a composite row), reason / companion (what that composite names),
+-- convert (a write that maps the value first), afterSet (runs after the layer refresh),
+-- master (the Enabled switch, gated by the frame only), dependents (a write re-reads the sibling rows),
+-- enabled (the rule that enables the row, besides the slot being on), commitOnBlur, tip.
+local function ValueRow(slot, tab, path, base, kind, default, label, extra)
+    extra = extra or {}
+    Specs.AddRow(("unit.texture_layer.%s\031%d_%s"):format(path, slot, tab), function(env)
+        local unit, UP = env.unit, M.UnitPage
+        local key = SLOT_PREFIXES[slot] .. base
+        local slider = extra.slider
+        local values = extra.values or extra.choices and Choices()[extra.choices]
+        local args = slider and { label, slider[1], slider[2], slider[3], env.width } or { label, values, env.width }
+        local row = { kind, base, default, args, meta = Meta(env.ctx, slot, path, base, unit, slider and slider[4] and 1),
+            scope = unit, domain = "textureLayer", commitOnBlur = extra.commitOnBlur, tip = extra.tip }
+        row.customSetReason = "Writes the texture-layer slot bound to this build and refreshes that selected layer."
+        row.get = function()
+            if extra.get then return extra.get(unit, slot) end
+            if kind == "toggle" then return UP.ReadBool(unit, key, default) end
+            if kind == "slider" then return UP.ReadNumber(unit, key, default) end
+            local value = UP.GetConf(unit)[key]
+            if value == nil or value == "" then value = default end
+            return value
+        end
+        if extra.set then
+            row.customSetReason = extra.reason or COMPOSITE
+            row.companionWrites = { unit .. "." .. SLOT_PREFIXES[slot] .. extra.companion }
+            row.set = function(value) extra.set(unit, slot, value) Refresh(unit) end
+        else
+            local call = extra.convert and UP.SetString or kind == "toggle" and UP.SetBool or kind == "slider" and UP.SetNumber or UP.SetString
+            row.write = { call = call, args = { REASON, OPTS }, convert = extra.convert, fallback = TextFallback(kind, default),
+                after = function()
+                    Refresh(unit)
+                    if extra.afterSet then extra.afterSet(unit, slot) end
+                end } --[[schema setter: H4.UnitTextureLayer.1, H4.UnitTextureLayer.3]]
+            if extra.convert then row.customSetReason = COMPOSITE end
+        end
+        return { kind = kind, row = row, values = values, dependents = extra.dependents, switch = extra.switch, silent = true,
+            beforeBind = slider and (slider[4] and WholeNumber or M.UsePercentInput) or nil,
+            enabled = not extra.master and function()
+                return On(unit, slot) and (not extra.enabled or extra.enabled(unit, slot))
+            end or nil }
+    end)
+end
+
+-- The custom path draws the typed texture (a bundled MSUF texture is the PACK source); clearing it returns to the
+-- SharedMedia texture.
+local function SetCustomPath(unit, slot, value)
+    local UP, path = M.UnitPage, tostring(value or "")
+    local mode = path == "" and "SHAREDMEDIA" or "CUSTOM"
+    if mode == "CUSTOM" then
+        for _, item in ipairs(M.TextureLayerPackItems) do
+            if item.texturePreview == path then mode = "PACK" break end
+        end
+    end
+    UP.SetString(unit, SLOT_PREFIXES[slot] .. "SourceMode", mode, REASON, OPTS)
+    UP.SetString(unit, SLOT_PREFIXES[slot] .. "CustomTexturePath", path, REASON, OPTS)
+end
+-- Combat state and Current target only share the legacy TARGET visibility: each one retires it on its own write.
+local function ReadVisibility(unit, slot)
+    local value = M.UnitPage.GetConf(unit)[SLOT_PREFIXES[slot] .. "Visibility"]
+    if value ~= "COMBAT" and value ~= "OOC" then return "ALWAYS" end
+    return value
+end
+local function SetVisibility(unit, slot, value)
+    local UP, prefix = M.UnitPage, SLOT_PREFIXES[slot]
+    local conf = UP.GetConf(unit)
+    if conf[prefix .. "Visibility"] == "TARGET" and conf[prefix .. "TargetOnly"] == nil then
+        UP.SetBool(unit, prefix .. "TargetOnly", true, REASON, OPTS)
+    end
+    UP.SetString(unit, prefix .. "Visibility", value or "ALWAYS", REASON, OPTS)
+end
+local function ReadTargetOnly(unit, slot)
+    local conf, prefix = M.UnitPage.GetConf(unit), SLOT_PREFIXES[slot]
+    return conf[prefix .. "TargetOnly"] == true or conf[prefix .. "Visibility"] == "TARGET"
+end
+local function SetTargetOnly(unit, slot, enabled)
+    local UP, prefix = M.UnitPage, SLOT_PREFIXES[slot]
+    if UP.GetConf(unit)[prefix .. "Visibility"] == "TARGET" then UP.SetString(unit, prefix .. "Visibility", "ALWAYS", REASON, OPTS) end
+    UP.SetBool(unit, prefix .. "TargetOnly", enabled, REASON, OPTS)
+end
+
+-- A slot's gradient direction pad (the cross of Specs.Bars.PadRows, drawn by the up row): an arrow flips its edge, and the
+-- gradient never loses its last one.
+local function PadRows(slot)
+    Specs.Bars.PadRows(function(value)
+        return ("unit.texture_layer.gradient_direction.%s\031%d_advanced"):format(value:lower(), slot)
+    end, function(env)
+        local unit, UP = env.unit, M.UnitPage
+        local function Key(value) return SLOT_PREFIXES[slot] .. PAD[value:lower()] end
+        local function Any()
+            for edge in pairs(PAD) do if PadActive(unit, slot, edge) then return true end end
+        end
+        return { title = "Gradient direction", silent = true,
+            enabled = function() return On(unit, slot) and UP.ReadBool(unit, SLOT_PREFIXES[slot] .. "GradientEnabled", false) end,
+            lit = function()
+                local lit = {}
+                for edge in pairs(PAD) do lit[edge:upper()] = PadActive(unit, slot, edge) end
+                return lit
+            end,
+            declaration = function(value)
+                local field = unit .. "." .. Key(value)
+                return { id = "menu2." .. field, kind = "button", scope = unit, applyDomain = "textureLayer", setting = field }
+            end,
+            click = function(value)
+                return function()
+                    UP.SetBool(unit, Key(value), not PadActive(unit, slot, value:lower()), REASON, OPTS)
+                    if not Any() then UP.SetBool(unit, Key(value), true, REASON, OPTS) end
+                    Refresh(unit)
+                end
+            end }
+    end)
+end
+
+local function BlendModeGet(unit, slot) return M.UnitPage.GetConf(unit)[SLOT_PREFIXES[slot] .. "BlendMode"] == "ADD" end
+local function BlendModeConvert(value) return value and "ADD" or "BLEND" end
+
+for slot = 1, 3 do
+    -- Setup
+    ValueRow(slot, "setup", "enabled", "Enabled", "toggle", false, "Enable Texture Layer", { master = true, dependents = true })
+    ValueRow(slot, "setup", "texture", "Texture", "dropdown", "", "Texture (SharedMedia)",
+        { values = function() return M.StatusBarTextureItems("Use bar texture") end })
+    ValueRow(slot, "setup", "customtexturepath", "CustomTexturePath", "textinput", "", "Custom texture path",
+        { commitOnBlur = true, set = SetCustomPath, companion = "SourceMode" })
+    ValueRow(slot, "setup", "colormode", "ColorMode", "dropdown", "CUSTOM", "Color mode", {
+        choices = "colorMode",
+        dependents = true,
+        tip = { "Color mode", "Single color uses this layer's configured tint. HP gradient follows the shared low, mid and high HP colors.",
+            { hook = true } },
+    })
+    ValueRow(slot, "setup", "colortreatment", "ColorTreatment", "dropdown", "ORIGINAL", "Source color",
+        { choices = "colorTreatment" })
+    ValueRow(slot, "setup", "anchortarget", "AnchorTarget", "dropdown", "FRAME", "Anchor to", { choices = "anchorTarget" })
+    ValueRow(slot, "setup", "anchor", "Anchor", "dropdown", "TOP", "Anchor", { choices = "anchor" })
+    ValueRow(slot, "setup", "width", "Width", "slider", 0, "Width", { slider = { 0, 600, 1, true }, afterSet = KeepManualSize })
+    ValueRow(slot, "setup", "height", "Height", "slider", 16, "Height (0 = auto)",
+        { slider = { 0, 220, 1, true }, afterSet = KeepManualSize })
+    ValueRow(slot, "setup", "alpha", "Alpha", "slider", 1, "Opacity", { slider = { 0, 1, 0.05 } })
+    -- HP & Visibility
+    ValueRow(slot, "rules", "healthcondition", "HealthCondition", "dropdown", "ANY", "Show by health", {
+        choices = "healthCondition",
+        dependents = true,
+        tip = { "Show by health", "Below threshold hides this texture until the unit reaches the configured HP threshold.",
+            { hook = true } },
+    })
+    ValueRow(slot, "rules", "healththreshold", "HealthThreshold", "slider", 0.35, "HP threshold", {
+        slider = { 0.01, 1, 0.01 },
+        enabled = function(unit) local _, used = Conditions(unit, slot) return used end,
+    })
+    ValueRow(slot, "rules", "healthabovemode", "HealthAboveMode", "dropdown", "HEALTH", "Color above threshold", {
+        choices = "aboveThreshold",
+        dependents = true,
+        enabled = function(unit) return (Conditions(unit, slot)) end,
+        tip = { "Color above threshold",
+            "With HP gradient selected, choose what the texture uses after it passes the threshold.", { hook = true } },
+    })
+    ValueRow(slot, "rules", "healthlowalphaenabled", "HealthLowAlphaEnabled", "toggle", false, "Change opacity below threshold", {
+        dependents = true,
+        tip = { "Change opacity below threshold",
+            "Uses a separate texture opacity below the HP threshold. The normal Opacity from Setup remains active above it.",
+            { hook = true } },
+    })
+    ValueRow(slot, "rules", "healthlowalpha", "HealthLowAlpha", "slider", 1, "Opacity below threshold", {
+        slider = { 0, 1, 0.05 },
+        enabled = function(unit) local _, _, low = Conditions(unit, slot) return low end,
+    })
+    ValueRow(slot, "rules", "combat_state", "Visibility", "dropdown", "ALWAYS", "Combat state",
+        { choices = "visibility", get = ReadVisibility, set = SetVisibility, companion = "TargetOnly", reason = NORMALIZES })
+    ValueRow(slot, "rules", "current_target_only", "TargetOnly", "toggle", false, "Current target only",
+        { get = ReadTargetOnly, set = SetTargetOnly, companion = "Visibility", reason = NORMALIZES })
+    -- Advanced
+    ValueRow(slot, "advanced", "level", "Level", "slider", 1, "Layer (0-30)", { slider = { 0, 30, 1, true } })
+    ValueRow(slot, "advanced", "cropmode", "CropMode", "dropdown", "FULL", "Texture region", { choices = "cropMode" })
+    ValueRow(slot, "advanced", "followframealpha", "FollowFrameAlpha", "toggle", true, "Follow frame transparency")
+    ValueRow(slot, "advanced", "roundedclip", "RoundedClip", "toggle", false, "Clip to rounded frame")
+    ValueRow(slot, "advanced", "gradientenabled", "GradientEnabled", "toggle", false, "Gradient", { dependents = true, switch = true })
+    ValueRow(slot, "advanced", "blendmode", "BlendMode", "toggle", false, "Additive glow",
+        { convert = BlendModeConvert, get = BlendModeGet })
+    ValueRow(slot, "advanced", "mirrorh", "MirrorH", "toggle", false, "Mirror horizontally")
+    ValueRow(slot, "advanced", "mirrorv", "MirrorV", "toggle", false, "Mirror vertically")
+    ValueRow(slot, "advanced", "edgesoftness", "EdgeSoftness", "slider", 0, "Edge softness", { slider = { 0, 0.30, 0.02 } })
+    PadRows(slot)
+end

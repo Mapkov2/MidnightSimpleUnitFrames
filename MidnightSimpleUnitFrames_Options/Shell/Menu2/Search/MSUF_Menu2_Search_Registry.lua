@@ -391,6 +391,7 @@ end
 
 function M.RegisterSearchWidget(widget, meta)
     if not widget or type(meta) ~= "table" then return end
+    if M.EditorRows and M.EditorRows.Owns(widget) then return end
     if widget._msuf2ControlPartOf ~= nil then
         if type(M.UnregisterSearchWidget) == "function" then M.UnregisterSearchWidget(widget) end
         return

@@ -183,7 +183,7 @@ _G.MSUF_ArenaCastbars = { arenaLive[1], arenaLive[2], arenaLive[3] }
 _G.MSUF_ArenaCastbarPreview = arenaPreview[1]
 
 -- Global Bars Dispel sensor -------------------------------------------------
-local globalBars = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars.lua")
+local globalBars = Read("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Bars.lua")
 local dispelUnits = assert(globalBars:match("local UNITFRAME_DISPEL_AURA_UNITS = %{[^\n]+%}"),
     "missing UnitFrame Dispel sensor unit declaration")
 -- The scope resolver reads the client-supported subset through a cached

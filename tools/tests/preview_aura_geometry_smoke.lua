@@ -1,7 +1,7 @@
 -- preview_aura_geometry_smoke.lua <repoRoot>
 -- Exercise the shipped config adapter before the shared runtime workbench sees it.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
-local f = assert(io.open(arg[2] or (root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_Preview.lua"), "rb"))
+local f = assert(io.open(arg[2] or (root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_Auras_Preview.lua"), "rb"))
 local source = f:read("*a"):gsub("\r\n", "\n")
 f:close()
 local body = assert(source:match("local function FitMiniAuraPreview%([^\n]+\n(.-)\nend"))
@@ -26,5 +26,5 @@ for _, spacing in ipairs({ 12, 64, 0, 2, 10 }) do
         end
     end
 end
-assert(source:find("workbench:Fit(scale)", 1, true), "whole-canvas fitting disappeared")
+assert(source:find("workbench:Fit(min(1, size / width, size / height))", 1, true), "whole-canvas fitting disappeared")
 print("preview_aura_geometry_smoke: PASS " .. cases .. " configured geometries")

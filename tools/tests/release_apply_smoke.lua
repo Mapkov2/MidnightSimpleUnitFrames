@@ -47,42 +47,18 @@ local player = assert(ns.UF.GetFrame("player"), "factory created no player")
 local group = assert(h:Children(assert(GF.headers.party))[1], "header created no group child")
 assert(player.MSUFSpec and group.MSUFSpec, "live frames have no compiled spec")
 local failures, passed = {}, 0
+-- A case that raises stops the run there. One that only reported errors at a boundary fails, and the cases after it still run.
 local function Case(name, callback)
     local firstError = #boundaryErrors + 1
-    local ok, err = pcall(callback)
-    if #boundaryErrors >= firstError then
-        local collected = table.concat(boundaryErrors, "\n", firstError)
-        ok, err = false, (err and tostring(err) .. "\n" or "") .. collected
-    end
-    if ok then passed = passed + 1 print("PASS apply:" .. name)
-    else failures[#failures + 1] = name .. ": " .. tostring(err) print("FAIL apply:" .. failures[#failures]) end
+    callback()
+    if #boundaryErrors < firstError then passed = passed + 1 print("PASS apply:" .. name)
+    else failures[#failures + 1] = name .. ": " .. table.concat(boundaryErrors, "\n", firstError) print("FAIL apply:" .. failures[#failures]) end
 end
-local function Expand(page)
-    assert(mw:Select(page), "page selection refused: " .. page)
-    for _ = 1, 3 do
-        for _, section in pairs(M.cache[page].sections or {}) do
-            local entry = section._msuf2CollapsibleEntry
-            if entry then entry.SetOpenImmediate(true) end
-        end
-        mw:RunTimers()
-    end
-end
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+-- The editor row is the setter: Bars rows live in All frames, group rows in the party editor.
 local function Widget(page, id)
-    Expand(page)
-    local record = M.RuntimeControlCatalog.Get(id)
-    if not record then
-        for _, row in ipairs(M.Search._CoreAPI.GetSearchRecords()) do
-            if row.exactTarget and row.exactTarget.controlId == id then
-                assert(M.Search.OpenTarget(row.key, row.label, row.anchorFallback or row.label,
-                    row.anchor, row.route, row.exactTarget), "exact view preparation refused")
-                mw:RunTimers()
-                break
-            end
-        end
-        record = M.RuntimeControlCatalog.Get(id)
-    end
-    assert(record, "missing control: " .. id)
-    local widget = assert(record.widget)
+    local scope = page:match("^uf_(.+)$") or page:match("^gf_") and "party" or "all frames"
+    local widget = Rows.Show(mw, scope, function(row) return row.control == id end)
     assert(widget._msuf2ControlSchema, "setter has no schema declaration")
     return widget, assert(widget._msuf2CommandAction)
 end
@@ -200,37 +176,87 @@ Case("colors", function()
     local restored = { Health(player):GetStatusBarColor() }
     assert(restored[1] == before[1] and restored[2] == before[2] and restored[3] == before[3], "undo lost health color")
 end)
+Case("color-drag", function()
+    -- A color drag writes on every tick: the ticks of one frame end in one all-unit refresh, and the live border then has the last color.
+    -- The part's palette sets this color and the editor lists no row for it: the drag runs on the palette's swatch, as the picker's does.
+    local ui = Rows.Open(mw, "all frames")
+    local part, row = Rows.Find(ui, function(candidate) return candidate.control == "menu2.opt.colors.advanced.bar.outline.color" end)
+    assert(ui:Reveal("all frames", part.key, row), "the editor did not reveal the bar outline color")
+    mw:RunTimers()
+    local index
+    for i, offered in ipairs(ui.inPalette) do
+        if offered == row then index = i end
+    end
+    assert(index, "the part's palette does not set the bar outline color")
+    local owners, openPicker = nil, M.Widgets.OpenColorContextPicker
+    M.Widgets.OpenColorContextPicker = function(_, opened) owners = opened end
+    MenuWorld.FireScript(ui.headerPalette, "OnClick", "LeftButton")
+    M.Widgets.OpenColorContextPicker = openPicker
+    assert(owners and #owners == #ui.inPalette, "the palette did not open one swatch per color it sets")
+    local swatch = owners[index]
+    local r, g, b = swatch:GetRGB()
+    local compiles, compile = 0, ns.UF.Config.Refresh
+    ns.UF.Config.Refresh = function(...) compiles = compiles + 1 return compile(...) end
+    for tick = 1, 5 do
+        swatch:SetRGB(tick / 10, 0.5, 0.25)
+        swatch._msuf2OnColorChanged(tick / 10, 0.5, 0.25)
+    end
+    assert(compiles == 0, "a color tick refreshed every unit before its frame ended")
+    Settle()
+    ns.UF.Config.Refresh = compile
+    assert(compiles == 1, "5 color ticks of one frame ended in " .. compiles .. " all-unit refreshes")
+    assert(player._msufBorderR == 0.5 and player._msufBorderG == 0.5 and player._msufBorderB == 0.25,
+        "the live border does not have the last color: " .. tostring(player._msufBorderR) .. " " .. tostring(player._msufBorderG))
+    swatch:SetRGB(r, g, b)
+    swatch._msuf2OnColorChanged(r, g, b)
+    Settle()
+end)
 Case("border-test-modes", function()
+    -- A failed check is raised after the loop: every kind still runs, and puts its mode and the compiler back, before the run stops.
+    local failed
+    local function Check(ok, message)
+        if not ok and not failed then failed = message end
+    end
     for _, kind in ipairs({ "aggro", "dispel", "purge" }) do
+        local frame = kind == "purge" and assert(ns.UF.GetFrame("target")) or player
         local _, mode = Widget("opt_bars", "menu2.opt.bars.global.highlight.border.mode." .. kind .. ".outline.mode")
         local previousMode = mode.get()
         mode.set(1)
         Settle()
         local _, command = Widget("opt_bars", "menu2.opt.bars.global.highlight.preview." .. kind)
-        local frame = kind == "purge" and assert(ns.UF.GetFrame("target")) or player
         local before = { frame._msufBorderR, frame._msufBorderG, frame._msufBorderB }
         local source, shown = frame._msufBorderVisualSource, frame._msufBorderShown
+        -- A test mode is a runtime flag and no setting: starting and stopping it recompiles no unit spec.
+        local compiles, compile = 0, ns.UF.Config.Refresh
+        ns.UF.Config.Refresh = function(...) compiles = compiles + 1 return compile(...) end
         command.set(true)
         Settle()
-        assert(command.get() == true, kind .. " test did not activate")
+        Check(command.get() == true, kind .. " test did not activate")
         local visible = 0
         for _, edge in pairs(frame.MSUFBorderEdges or {}) do
             if edge:IsShown() then visible = visible + 1 end
         end
-        assert(frame._msufBorderShown == true and visible > 0, kind .. " test painted no live border")
-        assert(frame._msufBorderVisualSource == kind, kind .. " test did not change the active border source")
+        Check(frame._msufBorderShown == true and visible > 0, kind .. " test painted no live border")
+        Check(frame._msufBorderVisualSource == kind, kind .. " test did not change the active border source")
         command.set(false)
         Settle()
-        assert(command.get() == false, kind .. " test did not stop")
-        assert(frame._msufBorderVisualSource == source and frame._msufBorderShown == shown,
+        ns.UF.Config.Refresh = compile
+        Check(compiles == 0, kind .. " test recompiled every unit spec " .. compiles .. " times")
+        Check(command.get() == false, kind .. " test did not stop")
+        Check(frame._msufBorderVisualSource == source and frame._msufBorderShown == shown,
             kind .. " test did not restore border ownership/visibility")
-        assert(frame._msufBorderR == before[1] and frame._msufBorderG == before[2] and frame._msufBorderB == before[3],
+        Check(frame._msufBorderR == before[1] and frame._msufBorderG == before[2] and frame._msufBorderB == before[3],
             kind .. " test did not restore border color")
         mode.set(previousMode)
         Settle()
     end
+    assert(not failed, failed)
 end)
 Case("auras", function()
+    -- The factory profile shows no player auras: the case turns the buff lane on through its own row.
+    local _, visible = Widget("uf_player", "menu2.uf_player.auras.unit-workspace.lane.buff.layout.visible")
+    visible.set(true)
+    Settle()
     local _, cap = Widget("uf_player", "menu2.uf_player.auras.unit-workspace.lane.buff.layout.max-icons")
     cap.set(3)
     Settle()

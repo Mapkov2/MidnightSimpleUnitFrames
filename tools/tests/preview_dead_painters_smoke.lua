@@ -32,7 +32,7 @@ end
 assert(#remaining == 0, "retired painters remain: " .. table.concat(remaining, ", "))
 assert(preview.active and preview.active._msufPreviewScene.complete, "live scene preview did not render")
 mw.M.HideSlashMenuAndMinibar(mw.win)
-assert(mw.M.Open("uf_player") ~= false)
+assert(mw:OpenNativePage("uf_player") ~= false)
 mw:RunTimers()
 assert(preview.active._msufPreviewScene.complete, "live scene preview did not resume")
 print("preview_dead_painters_smoke " .. flavor .. ": retired family absent; scene renders and resumes")

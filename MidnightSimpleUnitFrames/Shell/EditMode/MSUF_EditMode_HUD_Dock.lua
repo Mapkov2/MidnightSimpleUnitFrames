@@ -1,6 +1,6 @@
 --- EditMode/MSUF_EditMode_HUD_Dock.lua - where the Edit Mode toolbar sits
---- The per-character dock state, auto-hide, the entry slide, the guided tour
---- bridge, the Position popup and dragging the toolbar to a screen edge.
+--- The per-character dock state, auto-hide, the entry slide, the Position popup
+--- and dragging the toolbar to a screen edge.
 local _, MSUF = ...
 local ExportPublic = MSUF.ExportPublic
 local EM2 = MSUF.Optional("MSUF_EM2")
@@ -82,10 +82,7 @@ end
 
 local autoHideGeneration = 0
 function DockUI.ScheduleLayoutSettle()
-    DockUI.layoutGeneration = (DockUI.layoutGeneration or 0) + 1
-    local generation = DockUI.layoutGeneration
-    C_Timer.After(0, function()
-        if generation ~= DockUI.layoutGeneration then return end
+    EM2.State.After("EditMode.DockSettle", 0, function()
         if not (hudFrame and hudFrame:IsShown()) then return end
         if InCombatLockdown and InCombatLockdown() then return end
         --- Let the entry finish before settling the measured dock widths.
@@ -121,7 +118,7 @@ ScheduleDockAutoHide = function()
         SetDockExpanded(true)
         return
     end
-    C_Timer.After(0.45, function()
+    EM2.State.After("EditMode.DockAutoHide", 0.45, function()
         if generation ~= autoHideGeneration then return end
         if not (hudFrame and hudFrame:IsShown()) then return end
         if InCombatLockdown and InCombatLockdown() then return end
@@ -226,48 +223,16 @@ end
 --- entry, and combat cannot reach any of it.
 DockUI.ArmDockIntro = function()
     if not (DockUI.introGroup and hudFrame and hudFrame:IsShown() and EM2.Util.EntryMotionEnabled()) then return false end
-    if not (C_Timer and C_Timer.After) then return DockUI.PlayDockIntro() end
     local token = (DockUI.introSerial or 0) + 1
     DockUI.introSerial, DockUI.introArmed = token, token
     hudFrame:SetAlpha(0)
-    C_Timer.After(0, function()
+    EM2.State.After("EditMode.DockIntro", 0, function()
         if token ~= DockUI.introArmed then return end
         DockUI.introArmed = nil
         DockUI.PlayDockIntro()
     end)
     return true
 end
-
---- The full guided tour now lives inside the native MSUF menu.  Keep this
---- bridge late-bound because Menu2 can be installed after the Edit Mode HUD.
-local function ResolveMenu2()
-    local menu = MSUF.MSUF2
-    return type(menu) == "table" and menu or nil
-end
-
-local function OpenMenuGuidedTourAtEditMode()
-    local menu = ResolveMenu2()
-    local menuOpened = false
-    if menu and type(menu.Open) == "function" then
-        local result = menu.Open()
-        menuOpened = result ~= false
-    else
-        local result = MSUF.Require("MSUF2_Open", "Shell/EditMode/MSUF_EditMode_HUD_Dock.lua")()
-        menuOpened = result ~= false
-    end
-
-    -- Resolve again after opening: lazy menu installation may have populated
-    -- MSUF.MSUF2 during the call above.
-    menu = ResolveMenu2()
-    local openStage = menu and menu.OpenGuidedTourAtStage
-    if type(openStage) == "function" then
-        if openStage("edit_mode") ~= false then return true end
-    end
-    return menuOpened
-end
-
---- Help opens the menu-native guided tour at its Edit Mode chapter.
-DockUI.OpenGuidedTour = OpenMenuGuidedTourAtEditMode
 
 local function UpdateDockSwitch(row, enabled)
     if not row then return end

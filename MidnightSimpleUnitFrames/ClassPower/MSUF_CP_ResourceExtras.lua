@@ -104,6 +104,7 @@ local function NoSampleEvent() end
 local SAMPLE_MANA_CLASSES = { DRUID = true, MONK = true, PALADIN = true, PRIEST = true, SHAMAN = true,
     MAGE = true, WARLOCK = true, EVOKER = true, HUNTER = MSUF.Client.IsVanilla or MSUF.Client.IsTBC or MSUF.Client.IsForever }
 function MSUF.CPBuilders.SampleHasMana(class) return SAMPLE_MANA_CLASSES[class] == true end
+local SAMPLE_MANA_MAX = 240000
 local SAMPLE_EVENTS = { RegisterEvent = NoSampleEvent, RegisterUnitEvent = NoSampleEvent,
     UnregisterAllEvents = NoSampleEvent, UnregisterEvent = NoSampleEvent, SetScript = NoSampleEvent }
 local function SampleFrame(kind, _, parent, template) return CreateFrame(kind, nil, parent, template) end
@@ -158,7 +159,15 @@ function MSUF.CPBuilders.NewAuxiliarySurface(owner)
     end
     self.compileConfig = MSUF.ClassPowerConfig.CreateCompiler(self.db)
     self.env = env
-    self.health, self.mana = core.PLAYER_HP_VISUAL(env), core.ALT_MANA(env)
+    -- The Alternative Mana painter alone reads a representative Mana pool (the
+    -- unit preview's Mana sample, MSUF_UF_UnitScene.lua) and its percent, so its
+    -- Power Text shows sample Mana; the shared readers above keep their scale.
+    local manaEnv = setmetatable({
+        UnitPower = function() return math.floor(self.sample.mana * SAMPLE_MANA_MAX + .5) end,
+        UnitPowerMax = function() return MSUF.CPBuilders.SampleHasMana(self.class) and SAMPLE_MANA_MAX or 0 end,
+        UnitPowerPercent = function() return self.sample.mana * 100 end,
+    }, { __index = env })
+    self.health, self.mana = core.PLAYER_HP_VISUAL(env), core.ALT_MANA(manaEnv)
     self.manaExtras, self.marks = MSUF.CPBuilders.ManaExtras(env), MSUF.CPBuilders.ResourceMarks(env)
     return self
 end

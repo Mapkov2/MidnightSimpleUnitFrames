@@ -15,7 +15,10 @@ local EnsurePersistentMenuState = Parts.EnsurePersistentMenuState
 local ExportPublic = Parts.ExportPublic
 local FEEDBACK_COLOR_KEYS = Parts.FEEDBACK_COLOR_KEYS
 local FILE = Parts.FILE
-local GetAddonVersion = Parts.GetAddonVersion
+--- One shared accessor, MSUF.GetAddonVersion from Game/Shared/Initialize.lua:
+--- the core resolves it once from the TOC this client loaded, so the Options
+--- package never reports its own "## Version" here.
+local GetAddonVersion = MSUF.Require("GetAddonVersion", FILE, MSUF)
 local IsEditModeActive = Parts.IsEditModeActive
 local IsEditModeCombatLocked = Parts.IsEditModeCombatLocked
 local MENU_SCALE_MAX_PERCENT = Parts.MENU_SCALE_MAX_PERCENT
@@ -101,10 +104,12 @@ local function BuildWindowShell()
     subtitle:Hide()
     f.subtitle = subtitle
     local windowControls = M.CreateWindowControlGroup(f, 3)
-    -- The authored texture extends three pixels beyond the clickable group on
-    -- the horizontal axis. Offset the anchor by 11 so the visible right edge,
-    -- like the visible top edge, observes the rail's 8px outer spacing.
-    windowControls:SetPoint("TOPRIGHT", f, "TOPRIGHT", -11, -7)
+    if windowControls._msuf2CaptionGroup then
+        windowControls:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -3)
+    else
+        -- The segmented strip extends 3 units past the hit area. Leave 8 units of outer spacing.
+        windowControls:SetPoint("TOPRIGHT", f, "TOPRIGHT", -11, -7)
+    end
     f.windowControls = windowControls
     local function AddControl(anchor, anchorPoint, kind, tooltipTitle, tooltipText, segment, onClick, path, label, meta)
         local btn = M.CreateWindowControlButton(windowControls, kind, tooltipTitle, tooltipText, segment)
@@ -378,9 +383,7 @@ local function HistoryNavButton(status, rotation, hitLeft, hitRight, onClick)
         local disabled = self.IsEnabled and not self:IsEnabled()
         -- fill color/alpha, edge color/alpha, icon color/alpha for the resting state.
         local fillC, fillA, edgeC, edgeA, iconC, iconA = CLEAR, 0, CLEAR, 0, c.muted, 0.96
-        if self._msuf2TourCue then
-            fillC, fillA, edgeC, edgeA, iconC, iconA = c.pillActive, 0.90, c.pillEdgeActive, 0.92, c.pillTextActive, 1
-        elseif disabled then
+        if disabled then
             iconC, iconA = c.disabled, 0.55
         elseif down then
             fillC, fillA, edgeC, edgeA, iconC, iconA = c.pillActive, 0.90, c.pillEdgeActive, 0.85, c.pillTextActive, 1
@@ -411,31 +414,6 @@ local function HistoryNavButton(status, rotation, hitLeft, hitRight, onClick)
     btn:SetScript("OnEnable", function(self) Paint(self, self._msuf2Hover, self._msuf2Down) end)
     btn:SetScript("OnDisable", function(self) Paint(self, false, false) end)
     btn:SetScript("OnClick", onClick)
-    -- The first upgrade-tour stop deliberately makes this impossible to
-    -- miss. A native animation group flashes the complete button quickly;
-    -- there is no Lua OnUpdate, and MenuRuntime quiescence tracks/stops it
-    -- with every other menu animation.
-    local tourBlink
-    if btn.CreateAnimationGroup then
-        tourBlink = btn:CreateAnimationGroup()
-        if T.TrackMenuAnimationGroup then T.TrackMenuAnimationGroup(tourBlink) end
-        if tourBlink.SetLooping then tourBlink:SetLooping("BOUNCE") end
-        local fade = tourBlink:CreateAnimation("Alpha")
-        fade:SetFromAlpha(1)
-        fade:SetToAlpha(0.08)
-        fade:SetDuration(0.16)
-        btn._msuf2TourBlink = tourBlink
-    end
-    btn._msuf2SetTourCue = function(enabled)
-        btn._msuf2TourCue = enabled == true or nil
-        Paint(btn, btn._msuf2Hover, btn._msuf2Down)
-        if btn._msuf2TourCue then
-            if tourBlink and (not tourBlink.IsPlaying or not tourBlink:IsPlaying()) then tourBlink:Play() end
-        else
-            if tourBlink and tourBlink.Stop then tourBlink:Stop() end
-            btn:SetAlpha(1)
-        end
-    end
     -- Disabled arrows keep their tooltip so the affordance stays learnable.
     if btn.SetMotionScriptsWhileDisabled then btn:SetMotionScriptsWhileDisabled(true) end
     Paint(btn, false, false)
@@ -663,6 +641,10 @@ local function BuildWindowToolbar(state)
         local key = M.activeKey
         local scoped = key and M.BuildScopedPageResetWarning and M.BuildScopedPageResetWarning(key)
         if scoped then return scoped end
+        -- The breadcrumb only names the page; the group editor's reset reaches every group scope.
+        if key == "gf_editor" then
+            return M.Tr("Resets every group scope (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins.")
+        end
         local route = key and M.GetMenuBreadcrumb(key) or ""
         if route == "" then return nil end
         return M.Format("Resets all settings on %s to their defaults. Asks for confirmation first.", route)
@@ -778,6 +760,7 @@ local function InstallWindowLifecycle(state)
         -- once per real Menu2 visit without persisting acknowledgement state.
         M._msuf2MenuSessionSerial = (tonumber(M._msuf2MenuSessionSerial) or 0) + 1
         if type(MenuRuntime.Resume) == "function" then MenuRuntime:Resume("menu-show") end
+        M.AttachRuntimeUI(true)
         self._msuf2Closing = nil
         if self.SetAlpha then self:SetAlpha(1) end
         ApplyMenuFramePriority(self)
@@ -792,9 +775,7 @@ local function InstallWindowLifecycle(state)
         local activeEntry = M.activeKey and M.cache and M.cache[M.activeKey]
         M.SetActivePageHeader(activeEntry)
         if activeEntry then QueueVisiblePageLayoutSettle(M.activeKey, activeEntry) end
-        M.RefreshGuidedTourChrome("WINDOW_SHOW")
         M.ResumePinnedPreviews("WINDOW_SHOW")
-        M.ResumeClassPowerPreview("WINDOW_SHOW", M.activeKey)
         M.ResumeGFNativePreviews("WINDOW_SHOW", M.activeKey)
         -- Reopening the window is a page-show for the docked previews too: the
         -- window frame is visible here, so their ownership gates pass again.
@@ -826,7 +807,6 @@ local function InstallWindowLifecycle(state)
         M.HideNavSearchPalette()
         M.HideMenuPreviewPopups()
         M.HideMenuCopyLinkPopup()
-        if W and type(W.CloseMenuOwnedColorPicker) == "function" then W.CloseMenuOwnedColorPicker() end
         M.ResetFocusVeil(nil, { force = true })
         M.EndHistorySession("menu")
         ResetStatusIndicatorTestModeOnMenuExit()
@@ -843,6 +823,7 @@ local function InstallWindowLifecycle(state)
             local reason = M.IsConfigCombatLocked and M.IsConfigCombatLocked() and "combat" or "menu-hide"
             MenuRuntime:Quiesce(reason)
         end
+        M.AttachRuntimeUI(false)
         f._msuf2Closing = nil
     end)
 end

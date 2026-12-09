@@ -39,6 +39,11 @@ end
 local function Settle()
     mw:RunTimers()
     M.Theme.StopAllMenuAnimations()
+    -- The harness runs no OnUpdate: build the open bodies the page defers to later frames.
+    local page = M.activeKey == "icon_skins" and M.cache.icon_skins
+    for _, body in pairs(page and page.sections or {}) do
+        if body._msuf2CollapsibleEntry.open then M.Widgets.EnsureSectionContent(body) end
+    end
 end
 
 local function CheckBounds(width)

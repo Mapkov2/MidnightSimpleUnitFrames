@@ -60,6 +60,8 @@ function Stage.BindSelection(st)
     -- Resolved once here, never per drag frame: only used when the GF table has no SpellIndicators registry.
     local spellRegistryFallback = MSUF.Require("MSUF_GF_SpellIndicators", FILE)
     local function SelectHandle(handle)
+        if box._msuf2SelectionBar then box._msuf2SelectionBar.inspectedStatus = nil end
+        local previous = box._selectedHandle
         box._selectedHandle = handle
         if box.SetFocus then box:SetFocus() end
         if handle then
@@ -90,7 +92,8 @@ function Stage.BindSelection(st)
                 end
             end
         end
-        st.RefreshHandleSelection(box)
+        -- A deselect repaints the handle it left; a held selection (SuspendSelection) comes back in the full pass.
+        st.RefreshHandleSelection(box, not handle and box._msufGFSuspendedSelectionKey == nil and previous or nil)
     end
     local function SpellConfigForHandle(handle, create)
         local item = handle and handle._cfgSpellItem
@@ -138,10 +141,11 @@ function Stage.BindSelection(st)
         if not create and type(rendered) == "table" then return rendered end
         return nil
     end
-    local function OpenHandleSettings(handle)
+    local function OpenHandleSettings(handle, editorOnly, source)
+        editorOnly = editorOnly == true
         if handle and handle._sectionKey and type(OpenSection) == "function" then
-            OpenSection(handle._sectionKey)
-            return true
+            local opened = OpenSection(handle._sectionKey, box, handle, editorOnly, source)
+            return not editorOnly or opened == true
         end
         return false
     end

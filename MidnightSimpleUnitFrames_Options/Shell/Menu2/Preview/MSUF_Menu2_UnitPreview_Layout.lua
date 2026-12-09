@@ -158,8 +158,8 @@ function Stage.ResolveFrameGeometry(st)
     local castDetached = castEnabled and st.CastbarDetached(key, g)
     -- Projected position of a detached castbar, from the live layout.
     box._detachedCastProjectedX, box._detachedCastProjectedY = nil, nil
-    if castDetached and RenderState.DetachedCastbarOffsetForPreviewKey then
-        box._detachedCastProjectedX, box._detachedCastProjectedY = RenderState.DetachedCastbarOffsetForPreviewKey(key)
+    if castDetached and RenderState.LiveOffsetForPreviewKey then
+        box._detachedCastProjectedX, box._detachedCastProjectedY = RenderState.LiveOffsetForPreviewKey(key, MSUF.UFPreviewCastbar.RuntimeFrame(key))
         if tonumber(box._detachedCastProjectedX) and tonumber(box._detachedCastProjectedY) then
             castOffsetX, castOffsetY = box._detachedCastProjectedX, box._detachedCastProjectedY
         end
@@ -380,9 +380,10 @@ local function CastbarFootprint(st, minX, maxX, minY, maxY)
         cLeft = (w - castW) * 0.5 + castOffsetX
         cBottom = h + castOffsetY
     elseif key == "boss" or key == "arena" then
-        cLeft = castOffsetX - box._bossBorderInset
-        cBottom = castOffsetY - box._bossBorderInset - box._bossCastbarGap - castBarH
-            + (box._runtimePowerEmbedded == true and PowerBarFootprintHeight(st) or 0)
+        local left, top = MSUF.UFPreviewCastbar.PoolOutlineOrigin(key, st.g, castOffsetX, castOffsetY)
+        cLeft = left or castOffsetX - box._bossBorderInset
+        cBottom = (top or (castOffsetY - box._bossBorderInset - box._bossCastbarGap
+            + (box._runtimePowerEmbedded == true and PowerBarFootprintHeight(st) or 0))) - castBarH
     else
         cLeft = castOffsetX
         cBottom = h + castOffsetY
@@ -511,7 +512,8 @@ function Stage.ResolveScaleAndLevels(st)
     local mock = box.mock
     local baseLevel = (canvas.GetFrameLevel and canvas:GetFrameLevel() or 0) + 2
     if mock.SetFrameLevel then mock:SetFrameLevel(baseLevel + 4) end
-    if canvas._msufPreviewElementLevelBias ~= baseLevel + 4 then
+    local relevel = canvas._msufPreviewElementLevelBias ~= baseLevel + 4
+    if relevel then
         canvas._msufPreviewElementLevelBias = baseLevel + 4
         for _, handle in pairs(box.handles) do
             local priority = tonumber(handle._fields and handle._fields.interactionPriority) or 0
@@ -520,8 +522,11 @@ function Stage.ResolveScaleAndLevels(st)
         end
     end
     local body = mock._body
-    local geometryChanged = body:GetScale() ~= scale or box._sceneCanvasX ~= mockOffsetX + panX
-        or box._sceneCanvasY ~= mockOffsetY + panY
+    -- ResolveInputs drew the scene at the body's last scale, border zoom, levels and canvas place. The scale compares the
+    -- number set last, because GetScale() returns the client's float32 copy of it.
+    local geometryChanged = relevel or body._msufSceneScale ~= scale or body._msufBorderPreviewZoom ~= previewScale
+        or box._sceneCanvasX ~= mockOffsetX + panX or box._sceneCanvasY ~= mockOffsetY + panY
+    body._msufBorderPreviewZoom, body._msufSceneScale = previewScale, scale
     body:SetScale(scale)
     body:SetFrameLevel(baseLevel + 4)
     body:ClearAllPoints()
@@ -533,6 +538,11 @@ function Stage.ResolveScaleAndLevels(st)
         box._sceneCanvasX, box._sceneCanvasY = mockOffsetX + panX, mockOffsetY + panY
         -- Boss/arena snapping and shaped masks consume the owner's final effective scale and position.
         box._unitScene:Refresh()
+    elseif MSUF.Client.IsRetail then
+        local bounds = body.MSUFNormalOutlineBounds
+        local revision = bounds and bounds.revision
+        MSUF.UF.elements.Borders.RefreshPixelGeometry(body)
+        if bounds and bounds.revision ~= revision then box._unitScene:RefreshData(true) end
     end
     if mock.sizeTag then mock.sizeTag:SetText(st.format("%d x %d", w, h)) end
     if mock.bounds then mock.bounds:SetFrameLevel(Layers.ElementLevel(30, 30, 31) + 16) end

@@ -134,7 +134,7 @@ local function MSUF_ProfileIO_EnsureProfileRoots()
     return MSUF_GlobalDB.profiles, MSUF_GlobalDB.char
 end
 --- Account-wide preferences that must survive a profile switch live beside the
---- other `MSUF_GlobalDB.global` state (first-load, guided tour). Keeping this
+--- other `MSUF_GlobalDB.global` state (first-load). Keeping this
 --- out of the profile tables is deliberate: switching, resetting, or importing
 --- a profile must never rewrite which profile future characters start on.
 local function MSUF_ProfileIO_EnsureGlobalMeta()
@@ -642,7 +642,6 @@ local function MSUF_RenameProfile(sourceName, destName)
     profiles[destName] = src
     profiles[sourceName] = nil
     MSUF.DefaultsSchema.RenameProfileRecovery(sourceName, destName)
-    MSUF.GuidedTour6:RenameProfile(sourceName, destName)
     if chars then
         for _, char in pairs(chars) do
             if type(char) == "table" then

@@ -25,7 +25,8 @@ local function check(condition, label)
     checks = checks + 1
     if not condition then failures[#failures + 1] = label; print('FAIL ' .. label) end
 end
-local function settle() mw:RunTimers(20000); M.Theme.StopAllMenuAnimations() end
+-- The cases write saved settings directly, so each settle announces a write to the preview (a menu control does it through the history).
+local function settle() mw.core.ApplyService.NoteWrite(); mw:RunTimers(20000); M.Theme.StopAllMenuAnimations() end
 local function gray(color) return color and color[1] == color[2] and color[2] == color[3] end
 local function exerciseDisabledPaint()
     local H, T = M.PreviewHelpers, M.Theme
@@ -84,6 +85,56 @@ local function unitSetup()
     db.bars.showClassPower = true
     U.active:RequestRefresh('SETTINGS'); settle()
     return U.active, db.player
+end
+local function checkTargetAuraPadding()
+    local model = mw.core.MSUF_Auras3.MenuModel
+    local db = M.EnsureDB()
+    db.target.hlOverride = false
+    model.SetUnitEnabled('target', true)
+    for _, kind in ipairs({ 'buff', 'debuff' }) do
+        model.SetGroupShown('target', kind, true)
+        model.WriteNumber('target', kind .. 'GroupOffsetX', -4, -4096, 4096)
+        model.WriteNumber('target', kind .. 'GroupOffsetY', 29, -4096, 4096)
+        model.WriteValue('target', kind .. 'Anchor', kind == 'buff' and 'TOPLEFT' or 'TOPRIGHT')
+    end
+    assert(mw:Select('uf_target') ~= false)
+    settle()
+    local box = assert(U.active)
+    box._manualZoom = 4
+    box.layerVisibility.buff, box.layerVisibility.debuff = true, true
+    for _, case in ipairs({ {0, 0}, {2, 0}, {0, 3}, {2, 3} }) do
+        local thickness, padding = case[1], case[2]
+        db.bars.showBarBorder, db.bars.barOutlineThickness = true, thickness
+        model.WriteNumber('target', 'buffStylePadding', padding, 0, 16)
+        model.WriteNumber('target', 'debuffStylePadding', padding, 0, 16)
+        mw.core.UF.Config.RefreshUnit('target')
+        U.Refresh(box, 'SETTINGS')
+        local body = box.mock._body
+        local outline = body.MSUFSpec.border
+        local label = ' at outline ' .. thickness .. ', padding ' .. padding
+        check((outline.enabled == true) == (thickness > 0) and (thickness == 0 or outline.thickness == thickness),
+            'preview uses the requested outline' .. label)
+        local seen = {}
+        for _, icon in ipairs(body._msufGFFrameAuraPreviews or {}) do
+            local kind = icon._sceneAuraKind
+            local host = body._msufGFFrameAuraPreviewHosts and body._msufGFFrameAuraPreviewHosts[kind]
+            if shown(icon) and host == icon._sceneAuraLayoutHost and icon._sceneAuraIndex == 1 then
+                local lane = icon._sceneAuraLane
+                local padX, padY = mw.core.MSUF_Auras3.PaddingInset(lane.initialAnchor, padding)
+                local _, relative, _, x, y = icon:GetPoint(1)
+                local _, owner, _, anchorX, anchorY = host:GetPoint(1)
+                local reflow = icon._msufPreviewAuraReflow
+                check(lane.padding == padding and relative == host and x == padX and y == padY,
+                    kind .. ' preview applies padding once' .. label)
+                check(reflow and reflow.x == padX and reflow.y == padY,
+                    kind .. ' reflow uses the same inset' .. label)
+                check(owner == body and anchorX == -4 and anchorY == 29,
+                    kind .. ' preview retains profile offsets' .. label)
+                seen[kind] = true
+            end
+        end
+        check(seen.buff and seen.debuff, 'target buff and debuff samples exist' .. label)
+    end
 end
 local function groupSetup()
     assert(mw:Select('gf_layout') ~= false); settle()
@@ -180,6 +231,7 @@ if mode == 'unit_layers' then
     U.SetStatusPreviewMode('all'); settle()
     exerciseLayers(box, box.layerButtons, box.layerVisibility, box.layerAvailable,
         function(b) return b.key end, function(reason) box:RequestRefresh(reason) end, unitRegions, U.RefreshAnimation)
+    if mw.core.Client.IsRetail then checkTargetAuraPadding() end
 elseif mode == 'group_layers' then
     local box = groupSetup()
     M.SetMenuStateValue('gfStatusPreviewMode', 'all'); box:Refresh('SETTINGS'); settle()

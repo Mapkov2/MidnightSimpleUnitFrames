@@ -167,7 +167,14 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
     --- UnitFrames backend after Model.Apply invalidates it.
     function Model.EnsureDB()
         local auras, shared
-        if A3.EnsureDB then
+        local readProfile = Model.editorReadProfile
+        if readProfile then
+            if not readProfile.normalized then
+                A3.NormalizeProfileDB(readProfile)
+                readProfile.normalized = true
+            end
+            auras, shared = readProfile.auras3, readProfile.auras3.shared
+        elseif A3.EnsureDB then
             auras, shared = A3.EnsureDB()
         else
             local db = MSUF_DB
@@ -232,7 +239,7 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
     end
 
     local function EnsureGeneralDB()
-        local db = MSUF_DB
+        local db = Model.editorReadProfile or MSUF_DB
         if type(db) ~= "table" then
             db = {}
             ExportPublic("MSUF_DB", db)

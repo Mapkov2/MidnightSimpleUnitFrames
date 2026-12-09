@@ -1,0 +1,1012 @@
+local root, client = ...
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local mw = World.Open(root, client, {
+    beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        local env = world.env
+        env.GetCurrentKeyBoardFocus = function() return nil end
+        env.IsControlKeyDown = function() return false end
+        env.IsShiftKeyDown = function() return false end
+        env.GetCursorPosition = function() return 360, 240 end
+        local meta, units = getmetatable(env), { target=true, player=true }
+        local index = meta.__index
+        meta.__index = function(t, key)
+            if units[key:match("^MSUF_(.+)$")] then return nil end
+            return index(t, key)
+        end
+    end,
+    clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+})
+
+local M, db = mw.M, mw.env.MSUF_DB
+assert(M.Open("home"))
+mw:RunTimers()
+World.FireScript(assert(M.navButtons.uf_player), "OnClick", "LeftButton")
+mw:RunTimers()
+local ui = assert(M.cache.uf_editor.editorUI)
+-- R3 U3: the editor opens on Player > Health; All frames (with its sample) is one tab away.
+assert(M.activeKey == "uf_editor" and ui.scope == "player" and ui.inspectedKey == "Health", "first open is not Player > Health")
+-- Owner 2026-12-06: every parts-list group starts closed when the editor opens and on a scope switch, but the one the player
+-- opened last in the scope by hand; a group the player opens stays open while they stay on the scope, and a part picked
+-- another way opens just its own group (menu_editor_fold_memory_smoke.lua covers the resize, the rebuild and the reload).
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+ui.listScroll:SetHeight(310)
+ui:Layout()
+local function Groups()
+    local groups = {}
+    for _, hit in ipairs(ui.listEntries) do
+        if hit.heading then groups[#groups + 1] = hit end
+    end
+    return groups
+end
+local function AssertAllClosed(label)
+    local headed, groups = {}, Groups()
+    assert(#groups > 0, label .. ": no group in the list")
+    for _, group in ipairs(groups) do
+        assert(group.folded == true, label .. ": group " .. group.heading .. " starts open")
+        headed[group.heading] = true
+    end
+    for _, hit in ipairs(ui.listEntries) do
+        if not hit.heading then
+            assert(not headed[ui.mod.adapter.PartGroup(hit.part, ui.scope)], label .. ": " .. hit.part.key .. " is listed under a closed group")
+        end
+    end
+end
+local function OpenGroups()
+    local open = {}
+    for _, group in ipairs(Groups()) do
+        if not group.folded then open[#open + 1] = group.heading end
+    end
+    return table.concat(open, ",")
+end
+local function ClickGroup(name)
+    for _, header in ipairs(ui.listHeaders) do
+        if header:IsShown() and header.heading == name then
+            World.FireScript(header, "OnClick")
+            M.Theme.StopAllMenuAnimations()
+            return true
+        end
+    end
+    error("no heading " .. name .. " in the " .. ui.scope .. " list")
+end
+AssertAllClosed("player first open")
+assert(OpenGroups() == "", "a group was open on the first open")
+-- The player opens a group: it stays open through repaints and part picks inside it, and nothing else opens.
+ClickGroup("Bars")
+assert(OpenGroups() == "Bars", "the clicked group did not open")
+ui:RefreshSelection()
+assert(ui:SelectPart("Power") ~= false)
+assert(OpenGroups() == "Bars", "a repaint or a pick inside the group changed the fold: " .. OpenGroups())
+-- A pick elsewhere (preview click, jump) opens just that part's group; the player's open group stays.
+local picked = assert(ui.partByKey["Class resource"] or ui.partByKey.Buffs, "no part in another group")
+assert(ui:SelectPart(picked.key) ~= false)
+assert(OpenGroups():find("Bars", 1, true) and OpenGroups():find(ui.mod.adapter.PartGroup(picked, ui.scope), 1, true)
+    and not OpenGroups():find("Castbar", 1, true), "a part pick opened more than its own group: " .. OpenGroups())
+-- A search still lists the hits inside closed groups, and clearing it returns to the folds.
+ClickGroup("Bars")
+assert(ui.partByKey.Health and not OpenGroups():find("Bars", 1, true))
+ui.search:SetText("health")
+World.FireScript(ui.search, "OnTextChanged")
+assert(#ui.matches > 0 and ui.matches[1].part.key ~= nil, "the search skipped the closed groups")
+ui.search:SetText("")
+World.FireScript(ui.search, "OnTextChanged")
+assert(not OpenGroups():find("Bars", 1, true), "clearing the search reopened a closed group")
+-- A scope switch and an editor open keep the group opened last by hand and the one that shows the row of the part the
+-- inspector still shows; a group opened for a pick closes again once the inspector shows another part.
+ClickGroup("Bars")
+local both = OpenGroups()
+assert(both ~= "Bars", "the picked part's group is not open any more")
+assert(ui:SetScope("target") and ui.scope == "target")
+AssertAllClosed("target scope switch")
+assert(ui:SetScope("player"))
+assert(ui.inspectedKey == picked.key and OpenGroups() == both, "a scope switch back shows " .. OpenGroups() .. " of " .. both)
+assert(ui:SelectPart("Health") ~= false and OpenGroups() == both)
+World.FireScript(ui.body, "OnHide")
+World.FireScript(ui.body, "OnShow")
+assert(OpenGroups() == "Bars", "an editor reopen did not keep just the group opened last: " .. OpenGroups())
+-- A group the player closes again is not remembered.
+ClickGroup("Bars")
+assert(ui:SetScope("target") and ui:SetScope("player"))
+AssertAllClosed("player after its last group was closed")
+assert(ui:SetScope("all frames") and ui.scope == "all frames" and ui.sharedSample)
+AssertAllClosed("all frames")
+ClickGroup("Bars")
+assert(ui:SetScope("player") and ui:SetScope("all frames"))
+assert(OpenGroups() == "Bars", "All frames did not keep just the group opened last: " .. OpenGroups())
+ClickGroup("Bars")
+-- Owner 2026-12-06: All frames has the same "Search this page" parts search as the unit scopes. The header with its All / On
+-- filter and the search box show above the list there, and the search narrows the shared parts and clears again.
+for _, scope in ipairs({ "player", "all frames" }) do
+    assert(ui:SetScope(scope))
+    for name, widget in pairs({ title = ui.partsTitle, search = ui.search, all = ui.allFilter, on = ui.onFilter }) do
+        assert(widget:IsShown(), scope .. ": the parts header lost its " .. name)
+    end
+    local _, _, _, _, listY = ui.listScroll:GetPoint(1)
+    assert(listY and listY <= -60, scope .. ": the list starts over the header at " .. tostring(listY))
+    local function Search(text)
+        ui.search:SetText(text)
+        World.FireScript(ui.search, "OnTextChanged", true)
+    end
+    local all = #ui.listEntries
+    Search("castbar")
+    assert(#ui.matches > 0, scope .. ": the search found nothing for a castbar")
+    Search("zzzz-no-such-part")
+    assert(#ui.matches == 0 and ui.empty:IsShown(), scope .. ": a search without a hit still listed parts")
+    Search("")
+    assert(#ui.listEntries == all and not ui.empty:IsShown(), scope .. ": clearing the search did not bring the parts back")
+end
+assert(ui.scope == "all frames")-- Owner 2026-12-06: "Status indicator test mode" and "Status options" drew over the "Parts" header. The list's two text
+-- measurers sat at the panel corner under nothing but alpha 0. Nothing the editor shows may be a stray: every shown text
+-- has a point, lives in the inspector, the list or the preview, and the list panel's own texts are its known labels.
+local function ShownUnder(region, ancestor)
+    local inside, frame = false, region
+    while frame do
+        if frame.shown == false then return false end
+        if frame == ancestor then inside = true end
+        frame = frame.parent
+    end
+    return inside
+end
+local function AssertNoStrayText(label)
+    local known = { [ui.partsTitle] = true, [ui.empty] = true, [ui.searchKeys] = true }
+    local width = ui.elementPanel:GetWidth()
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        for _, region in ipairs(frame.regions or {}) do
+            local text = region.objectType == "FontString" and region.text
+            if text and text ~= "" and ShownUnder(region, ui.body) then
+                local where = label .. ": " .. tostring(text)
+                assert(#region.points > 0 or region.allPoints, where .. " has no point")
+                if frame == ui.elementPanel and not known[region] then
+                    local point = region.points[1]
+                    assert(point and point.x <= -width, where .. " sits on the parts panel's corner (alpha " .. tostring(region.alpha) .. ")")
+                elseif frame ~= ui.elementPanel and (region.alpha or 1) > 0 then
+                    assert(ShownUnder(region, ui.inspector) or ShownUnder(region, ui.elementPanel) or ShownUnder(region, ui.previewColumn),
+                        where .. " is shown outside the inspector, the list and the preview")
+                end
+            end
+        end
+    end
+end
+for _, scope in ipairs({ "player", "all frames" }) do
+    assert(ui:SetScope(scope))
+    for _, part in ipairs(ui.parts) do
+        if not part.sidebarParent then
+            assert(ui:SelectPart(part.key) ~= false)
+            if part.key == "Status icons" or part.key == "Health" then AssertNoStrayText(scope .. " on " .. part.key) end
+        end
+    end
+    assert(ui:SelectPart("Status icons") ~= false)
+    assert(ui:SelectPart(ui.mod.spec.global) ~= false)
+    AssertNoStrayText(scope .. " after Status icons")
+end
+-- No title of any unit part is cut (menu_editor_unit_rows.lua holds the contract; menu_editor_group_scopes_smoke.lua checks the groups).
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local checked = 0
+    for _, scope in ipairs({ "player", "all frames" }) do
+        assert(ui:SetScope(scope))
+        for _, part in ipairs(ui.parts) do
+            if not part.sidebarParent then
+                assert(ui:SelectPart(part.key, true, nil, "all") ~= false)
+                checked = checked + Rows.AssertTitlesFit(mw, ui, scope .. " on " .. part.key)
+            end
+        end
+    end
+    assert(checked > 0, "the unit editor built no titled row")
+end
+assert(ui.scope == "all frames")
+-- R6: a part picked again lists the entries it listed before. A refresh, a scope change, the page showing again, another tab and
+-- a revealed setting end them, and a unit part whose rows follow the preview (geometry) never keeps them.
+do
+    local global = ui.mod.spec.global
+    local function Pick(key, mode, setting)
+        assert(ui:SelectPart(key, false, setting, mode) ~= false)
+        return ui.entries
+    end
+    local function Shape(entries)
+        local out = {}
+        for i, entry in ipairs(entries) do out[i] = tostring(entry.heading or entry.setting.key or entry.setting.savedKey) end
+        return table.concat(out, "|")
+    end
+    ui:RefreshSelection() -- the first pick below is a build, whatever the loop above kept
+    local health = Pick("Health")
+    local basics, total, shape = ui.basicButton:IsShown(), ui.allButton._msuf2Label:GetText(), Shape(health)
+    -- Whole frame has no tabs and Power counts fewer settings: the marks of the build come back with the entries.
+    for _, other in ipairs({ global, "Power" }) do
+        Pick(other)
+        assert(Pick("Health") == health, "a part picked again built its entries anew")
+        assert(Shape(ui.entries) == shape and ui.basicButton:IsShown() == basics and ui.allButton._msuf2Label:GetText() == total,
+            "the entries or the tab buttons of a part picked again changed after " .. other)
+    end
+    local all = Pick("Health", "all")
+    assert(all ~= health, "another tab reused the entries of this one")
+    Pick(global)
+    assert(Pick("Health", "all") == all and Pick("Health", "basics") ~= all, "the entries did not follow the tab")
+    -- What re-reads the saved state ends the entries kept.
+    local before = Pick("Health")
+    ui:RefreshSelection()
+    assert(ui.entries ~= before and Shape(ui.entries) == Shape(before), "a refresh kept the entries")
+    before = ui.entries
+    assert(ui:SetScope("player") and ui:SetScope("all frames") and ui.inspectedKey == "Health" and ui.entries ~= before,
+        "a scope change kept the entries")
+    before = ui.entries
+    World.FireScript(ui.body, "OnHide")
+    World.FireScript(ui.body, "OnShow")
+    Pick(global)
+    assert(Pick("Health") ~= before, "the page showing again kept the entries")
+    -- A menu data change no refresh reached (the Suite loading after the menu) ends them as well.
+    before = Pick("Health")
+    Pick(global)
+    assert(Pick("Health") == before, "a part picked again built its entries anew")
+    M.MarkMenuDataDirty()
+    Pick(global)
+    assert(Pick("Health") ~= before, "a menu data change kept the entries")
+    -- A refresh drops a row the page no longer lists; until then the part keeps the list it had.
+    local function Lists(entries, setting)
+        for _, entry in ipairs(entries) do
+            if entry.setting == setting then return true end
+        end
+        return false
+    end
+    local gone
+    for _, entry in ipairs(ui.entries) do
+        if entry.setting then gone = entry.setting break end
+    end
+    assert(gone, "the part lists no setting")
+    local adapter = ui.mod.adapter
+    local available = adapter.IsAvailable
+    adapter.IsAvailable = function(setting, scope) return setting ~= gone and available(setting, scope) end
+    Pick(global)
+    assert(Lists(Pick("Health"), gone), "the part did not keep its list until a refresh")
+    ui:RefreshSelection()
+    assert(not Lists(ui.entries, gone), "a refresh listed a row that is no longer available")
+    adapter.IsAvailable = available
+    ui:RefreshSelection()
+    assert(Shape(ui.entries) == shape, "the entries did not come back with the row")
+    -- A build under an inspected setting is never the plain one, even when nothing announced the setting.
+    local row
+    local bare = Pick("Health", "all")
+    for _, entry in ipairs(bare) do
+        if entry.setting then row = entry.setting break end
+    end
+    assert(row, "the part lists no setting under All")
+    Pick(global)
+    ui.inspectedSetting = row
+    assert(Pick("Health", "all", row) ~= bare, "an inspected setting got the plain entries")
+    assert(Pick(global) and ui.inspectedSetting == nil)
+    -- Unit scopes list a geometry row by what its preview shows, which no refresh announces.
+    assert(ui:SetScope("player"))
+    local geometry, plain
+    for _, part in ipairs(ui.parts) do
+        if not part.sidebarParent and part.settings and #part.settings > 0 then
+            local follows = false
+            for _, setting in ipairs(part.settings) do follows = follows or setting.geometry end
+            if follows then geometry = geometry or part else plain = plain or part end
+        end
+    end
+    assert(geometry and plain, "no unit part with and without a geometry row")
+    local first = Pick(geometry.key)
+    Pick(plain.key)
+    assert(Pick(geometry.key) ~= first, "a part whose rows follow the preview kept its entries")
+    local kept = Pick(plain.key)
+    Pick(geometry.key)
+    assert(Pick(plain.key) == kept, "a unit part with no geometry row built its entries anew")
+    assert(ui:SetScope("all frames"))
+    -- The folds of the session live on the module: a part pick never resolves the saved menu state.
+    ClickGroup("Bars")
+    local ensure, ensured = M.EnsurePersistentMenuState, 0
+    M.EnsurePersistentMenuState = function(...)
+        ensured = ensured + 1
+        return ensure(...)
+    end
+    Pick("Health")
+    Pick(global)
+    assert(ensured == 0 and OpenGroups():find("Bars", 1, true), "a part pick resolved the saved menu state")
+    M.EnsurePersistentMenuState = ensure
+    -- A part pick sends the inspector to the top, and one that is there already moves nothing.
+    local scroll, moved, set = ui.inspectorPanel, 0, ui.inspectorPanel.SetVerticalScroll
+    scroll.SetVerticalScroll = function(self, value)
+        moved = moved + 1
+        return set(self, value)
+    end
+    ui.inspectorChild:SetHeight(2000)
+    scroll:_msuf2RefreshScrollBar()
+    set(scroll, 150)
+    assert(scroll:GetVerticalScroll() == 150)
+    Pick("Health")
+    assert(scroll:GetVerticalScroll() == 0 and moved == 1, "a part pick did not send the inspector to the top")
+    Pick(global)
+    assert(moved == 1, "a part pick at the top still scrolled the inspector")
+    scroll._msuf2SmoothScrollTarget = 90
+    M.Theme.ScrollToTop(scroll)
+    assert(moved == 2 and scroll._msuf2SmoothScrollTarget == nil, "a smooth scroll under way was not stopped at the top")
+    scroll.SetVerticalScroll = set
+    -- A row, and the outline of the shared dummy, that come back to the spot they hold are not anchored again.
+    local cleared = 0
+    local function Count(frame)
+        local clear = frame.ClearAllPoints
+        frame.ClearAllPoints = function(self, ...)
+            cleared = cleared + 1
+            return clear(self, ...)
+        end
+    end
+    Pick("Health")
+    local rows = 0
+    for frame in pairs(ui.currentRows.visible) do
+        rows = rows + 1
+        Count(frame)
+    end
+    assert(rows > 0, "the part shows no row")
+    ui:RefreshSelection()
+    assert(cleared == 0, "a row that kept its spot was anchored again")
+    local sample = ui.sharedSample
+    sample:ShowPart("Health")
+    Count(sample.outline)
+    sample:ShowPart("Health")
+    assert(cleared == 0, "the outline was anchored again on the frame it outlines")
+end
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+ui.listScroll:SetHeight(310)
+function ui.listScroll:GetVerticalScrollRange()
+    return math.max(0, ui.listChild:GetHeight() - self:GetHeight())
+end
+
+for _, tab in ipairs(ui.selector.values) do
+    local scope = tab.value
+    if scope ~= "all frames" then
+        assert(M.Open("uf_" .. scope))
+        mw:RunTimers()
+        assert(ui.scope == scope and M.activeKey == "uf_editor")
+        assert(M.CastbarGCDBarSupported() or not ui.partByKey["GCD bar"], "empty GCD section")
+        assert(ui.unitBox:IsVisible() and ui.unitBox.key == scope, "wrong native preview for " .. scope)
+        for _, name in ipairs({ "Anchor", "Visibility", "Opacity", "HP Text", "Power Text", "Texture layer", "Texture 2", "Texture 3" }) do
+            assert(ui.partByKey[name], "missing scoped inspector " .. scope .. "/" .. name)
+        end
+        if scope == "target" then
+            for _, kind in ipairs({ "hp", "power" }) do
+                for _, slot in ipairs({ "Left", "Center", "Right" }) do
+                    local handle = assert(mw.core.UFPreviewSelection.FindHandle(ui.unitBox, kind .. slot))
+                    assert(M.EditorPreview.Open(ui.unitBox, handle, "click"))
+                    local row = ui.inspectedSetting
+                    assert(row and row.savedKey == scope .. "." .. kind .. "Text" .. slot .. "FontSize",
+                        "wrong unit slot " .. kind .. slot)
+                    local first
+                    -- R3 U5: the override switch of a governed part leads it; the clicked slot's slider is the first real setting.
+                    for _, entry in ipairs(ui.entries) do
+                        if entry.setting and not entry.setting.ownLookCopy then first = entry.setting break end
+                    end
+                    assert(first == row and ui.partTitle:GetText():find(M.Tr(slot), 1, true), "wrong first unit slider")
+                    if slot == "Right" then
+                        local left = mw.core.UFPreviewSelection.FindHandle(ui.unitBox, kind .. "Left")
+                        left:Show()
+                        handle:Show()
+                        assert(M.PreviewSelectionBar.SelectHandle(ui.unitBox, left))
+                        assert(ui:Reveal(scope, ui.inspectedKey, row) and ui.unitBox._selectedHandle == handle,
+                            "search marked the wrong unit slot")
+                    end
+                end
+            end
+            -- A part with no preview route clears the selection instead of keeping the last element.
+            local left = assert(mw.core.UFPreviewSelection.FindHandle(ui.unitBox, "hpLeft"))
+            local bar = ui.unitBox._msuf2SelectionBar
+            for _, key in ipairs({ "Whole frame", "Anchor", "Opacity", "Visibility", "Health" }) do
+                left:Show() -- a part switch can zoom the preview back to Fit, and that re-render hides a handle shown by hand
+                assert(M.PreviewSelectionBar.SelectHandle(ui.unitBox, left) and ui.unitBox._selectedHandle == left)
+                assert(ui:SelectPart(key) ~= false)
+                assert(ui.unitBox._selectedHandle == nil, "the preview kept HP left text on " .. key)
+                assert(bar.label:GetText() == M.Tr(key == "Whole frame" and "Whole frame" or "No element selected"),
+                    "wrong selection bar name on " .. key)
+                assert((bar.axisX.title:GetText() == "W") == (key == "Whole frame"), "W/H outside Whole frame: " .. key)
+            end
+            -- Combat refuses the selection change; SelectPart's nil there is not an answer about the route.
+            left:Show()
+            assert(M.PreviewSelectionBar.SelectHandle(ui.unitBox, left))
+            M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED")
+            ui:SelectPart("Anchor")
+            M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED")
+            assert(ui.unitBox._selectedHandle == left, "a part change in combat cleared the selection")
+        end
+        if scope == "targettarget" or scope == "focustarget" or scope == "pettarget" then
+            -- These frames have no aura parts: a click on an aura handle neither posts a request nor re-opens the scope.
+            local request, inspected, found = mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest, ui.inspectedKey, 0
+            for _, key in ipairs({ "auraBuffs", "auraDebuffs", "auraCustom1" }) do
+                local handle = mw.core.UFPreviewSelection.FindHandle(ui.unitBox, key)
+                if handle then
+                    found = found + 1
+                    assert(mw.core.UFPreviewViewHandles.OpenPreviewHandleSettings(handle, "click") == false,
+                        scope .. ": an aura handle click opened settings")
+                    assert(mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest == request and ui.inspectedKey == inspected
+                        and M.activeKey == "uf_editor" and not (M.unitAuraTabSelection and M.unitAuraTabSelection[scope]),
+                        scope .. ": an aura handle click posted a request or moved the editor")
+                end
+            end
+            assert(found > 0, scope .. ": no aura handle to click")
+        end
+        local part = assert(ui.partByKey["Whole frame"])
+        assert(part.presence.savedKey == scope .. ".enabled")
+        assert(ui:Reveal(scope, part.key, part.presence))
+        local button = assert(ui.unitEditorWidgets[part.presence.key])
+        assert(button:GetParent() == ui.pinned and button:IsVisible() and button:IsEnabled())
+        local old = button._msuf2CommandAction.get()
+        local sibling = scope == "target" and "player" or "target"
+        local before = db[sibling].enabled
+        button:Click("LeftButton")
+        mw:RunTimers()
+        assert(db[scope].enabled == not old and db[sibling].enabled == before, "left frame switch wrote another scope")
+        button:Click("LeftButton")
+        mw:RunTimers()
+        assert(db[scope].enabled == old)
+        if old == false then
+            local texts = assert(ui.partByKey["Name and texts"])
+            local name
+            for _, row in ipairs(texts.settings) do if row.savedKey == scope .. ".showName" then name = row break end end
+            assert(name and ui:Reveal(scope, texts.key, name))
+            mw:RunTimers()
+            local widget = assert(ui.unitEditorWidgets[name.key])
+            local original = db[scope].showName
+            assert(not widget:IsEnabled() or widget._msuf2AppliedEnabled == false, "disabled frame allowed editing")
+            widget._msuf2CommandAction.set(not original)
+            assert(db[scope].showName == original, "disabled frame changed a saved setting")
+        end
+        World.FireScript(ui.headerAction, "OnClick", "LeftButton")
+        assert(ui.copyPopup.GetPopup():IsVisible(), "missing copy popup for " .. scope)
+        ui.copyPopup.Hide()
+    end
+end
+
+-- Scroll the real element list so the normal row-pool and click handlers are exercised.
+local function LeftSwitch(part, setting)
+    M.EditorShellPanels.List.ShowPart(ui, part)
+    for i, hit in ipairs(ui.listEntries) do
+        if hit.part == part and (hit.switch == setting or setting == part.presence and not hit.setting) then
+            local y = math.max(0, (i - 2) * 24)
+            ui.listScroll:SetVerticalScroll(y)
+            World.FireScript(ui.listScroll, "OnVerticalScroll", y)
+            for _, row in ipairs(ui.listRows) do
+                if row:IsVisible() and row.hit == hit and row.presence:IsVisible() then return row.presence end
+            end
+        end
+    end
+    error("missing left switch: " .. setting.key)
+end
+
+local remembered = M.SupportsFrameScope("focus") and "focus" or "target"
+assert(ui:SetScope(remembered))
+assert(M.Open("home") and M.Open("unitframes"))
+assert(ui.scope == remembered and M.activeKey == "uf_editor", "frame selection lost when opening the editor again")
+assert(M.EditorPilot.Open("target"))
+mw:RunTimers()
+local layers = { ui.partByKey["Texture layer"], ui.partByKey["Texture 2"], ui.partByKey["Texture 3"] }
+local fields = {}
+for _, part in ipairs(layers) do
+    local setting = assert(part.presence)
+    local field = assert(setting.savedKey:match("^target%.(.+)$"))
+    fields[#fields + 1] = field
+    local before = mw.core.ProfileFields.CopySnapshot(db.target)
+    local button = LeftSwitch(part, setting)
+    assert(button:IsEnabled())
+    local shown = button:GetChecked() == true
+    button:Click("LeftButton")
+    mw:RunTimers()
+    assert(db.target[field] == not shown, "wrong texture slot: " .. field)
+    for _, sibling in ipairs(layers) do
+        local key = sibling.presence.savedKey:match("^target%.(.+)$")
+        assert(key == field or db.target[key] == before[key], "changed sibling slot " .. key)
+    end
+    assert(M.Undo())
+    mw:RunTimers()
+    assert(mw.env.MSUF_DB.target[field] == before[field], "undo did not restore " .. field)
+    assert(M.Redo())
+    mw:RunTimers()
+    db = mw.env.MSUF_DB
+    assert(db.target[field] == not shown, "redo did not restore " .. field)
+end
+assert(#fields == 3)
+for _, lane in ipairs({ "Buffs", "Debuffs" }) do
+    local part = assert(ui.partByKey[lane])
+    local setting = assert(part.presence, "missing lane visibility for " .. lane)
+    local button = LeftSwitch(part, setting)
+    local before = ui.mod.adapter.Presence(part, "target")
+    button:Click("LeftButton")
+    mw:RunTimers()
+    assert(ui.mod.adapter.Presence(part, "target") == not before, "native lane toggle: " .. lane)
+end
+local statuses = assert(ui.partByKey["status:raidmarker"] or ui.partByKey["status:leader"])
+local status = assert(statuses.presence)
+local switch = LeftSwitch(statuses, status)
+local old = switch:GetChecked() == true
+switch:Click("LeftButton")
+mw:RunTimers()
+assert(ui.mod.adapter.Presence(statuses, "target", status) == not old, "wrong status switch")
+
+assert(M.EditorPilot.RevealResult("uf_target", { controlId = "menu2.uf_target.unit.basics.enabled", settingKey = "target.enabled" }))
+assert(M.activeKey == "uf_editor" and ui.scope == "target" and ui.inspectedKey == "Whole frame")
+assert(mw.core.PublicGlobals.MSUF_OpenPage("uf_player") and M.activeKey == "uf_editor" and ui.scope == "player")
+assert(mw.core.PublicGlobals.MSUF_SwitchMirrorPage("uf_target") and M.activeKey == "uf_editor" and ui.scope == "target")
+
+-- R3 U10: a group of one part is a plain list row (no heading, no counts); the ON filter keeps it while its switch is on.
+local function Listed(part)
+    for _, hit in ipairs(ui.listEntries) do if hit.part == part and not hit.heading then return hit end end
+end
+for _, key in ipairs({ "Power", "Portrait" }) do
+    local part = assert(ui.partByKey[key])
+    local setting = assert(part.presence)
+    local button = LeftSwitch(part, setting)
+    if not button:GetChecked() then button:Click("LeftButton"); mw:RunTimers() end
+    assert(ui:SelectPart(part.key))
+    World.FireScript(ui.onFilter, "OnClick", "LeftButton")
+    assert(Listed(part), "ON lost " .. key)
+    button = LeftSwitch(part, setting)
+    assert(button:IsVisible() and button:GetChecked(), key .. " could not be switched off")
+    button:Click("LeftButton")
+    mw:RunTimers()
+    assert(ui.onOnly and not Listed(part) and ui.inspectedKey == "Whole frame", key .. " left an empty row or old inspector")
+    World.FireScript(ui.allFilter, "OnClick", "LeftButton")
+    assert(Listed(part), "All lost " .. key)
+    button = LeftSwitch(part, setting)
+    assert(button:IsVisible() and not button:GetChecked())
+    button:Click("LeftButton")
+    mw:RunTimers()
+end
+
+World.FireScript(ui.onFilter, "OnClick", "LeftButton")
+assert(ui:SelectPart("Health", false, nil, "basics"))
+assert(ui.onOnly and ui.inspectedKey == "Health" and ui.inspector:IsVisible(), "off gloss hid the active Health part")
+World.FireScript(ui.allFilter, "OnClick", "LeftButton")
+
+-- R5 U18: the parts list filter reads "On" (the saved key is onOnly, which the word does not touch).
+assert(ui.onFilter._msuf2Label:GetText() == M.Tr("On") and ui.allFilter._msuf2Label:GetText() == M.Tr("All"))
+-- R5 U7: the editor's search lists the hits under their part's heading; a part's literal label matches come before its
+-- synonym-only ones, which stop at three; Up, Down and Enter walk the hits and never stop on a heading.
+do
+    local LITERAL = 4500
+    local function Search(text)
+        ui.search:SetText(text)
+        World.FireScript(ui.search, "OnTextChanged", true)
+    end
+    local function Walk(query)
+        Search(query)
+        local current, synonyms, seen, literals, headings = nil, {}, {}, {}, 0
+        for index, entry in ipairs(ui.listEntries) do
+            if entry.heading then
+                headings = headings + 1
+                local lead = ui.listEntries[index + 1]
+                assert(entry.partKey and ui.partByKey[entry.partKey] and lead and not lead.heading and lead.part.key == entry.partKey,
+                    query .. ": a heading does not lead its part's hits")
+                current = entry.partKey
+            else
+                assert(entry.row == index, query .. ": a hit does not know its list row")
+                if entry.setting then
+                    assert(entry.part.key == current, query .. ": a hit sits outside its part's heading")
+                    if entry.score >= LITERAL then
+                        assert(not seen[current], query .. ": a literal hit follows a synonym-only hit in " .. current)
+                        literals[current] = (literals[current] or 0) + 1
+                    else
+                        seen[current], synonyms[current] = true, (synonyms[current] or 0) + 1
+                        assert(synonyms[current] <= 3, query .. ": more than three synonym-only hits in " .. current)
+                    end
+                end
+            end
+        end
+        for index, hit in ipairs(ui.matches) do
+            assert(not hit.heading and ui.listEntries[hit.row] == hit and (index == 1 or ui.matches[index - 1].row < hit.row))
+        end
+        return headings, synonyms, literals
+    end
+    local headings, _, literals = Walk("font size")
+    assert(headings > 3 and literals["HP Text"] == 3 and literals["Power Text"] == 3, "font size is not grouped under its parts")
+    assert(ui.searchKeys:GetText() == M.Tr("Up/Down, Enter, Esc"), "key hint: " .. tostring(ui.searchKeys:GetText()))
+    local _, synonyms = Walk("font")
+    local capped
+    for _, count in pairs(synonyms) do capped = capped or count == 3 end
+    assert(capped, "no part reached the three synonym-only hits")
+
+    Search("font size")
+    local hits, crossed = ui.matches, 0
+    assert(ui.cursor == 1 and #hits > 4)
+    local function Current(i)
+        assert(ui.cursor == i and ui.matches[i] == hits[i], "the arrow keys left the hit list")
+        local lit = 0
+        for _, row in ipairs(ui.listRows) do
+            if row:IsShown() and row.active then
+                lit = lit + 1
+                assert(row.hit == hits[i], "the highlight sits on another row")
+            end
+        end
+        assert(lit == 1, "the highlight is not on exactly one row")
+    end
+    for i = 2, #hits do
+        World.FireScript(ui.search, "OnArrowPressed", "DOWN")
+        Current(i)
+        if hits[i].row - hits[i - 1].row > 1 then crossed = crossed + 1 end
+    end
+    World.FireScript(ui.search, "OnArrowPressed", "DOWN")
+    assert(crossed > 3 and ui.cursor == #hits, "Down stopped short of the last hit or never crossed a heading: " .. crossed)
+    for i = #hits - 1, 1, -1 do
+        World.FireScript(ui.search, "OnArrowPressed", "UP")
+        Current(i)
+    end
+    -- Enter opens the hit's part on its row.
+    local wanted
+    for index, hit in ipairs(hits) do if hit.part.key == "Power Text" and hit.setting and not wanted then wanted = index end end
+    for _ = 2, assert(wanted) do World.FireScript(ui.search, "OnArrowPressed", "DOWN") end
+    World.FireScript(ui.search, "OnEnterPressed")
+    assert(ui.inspectedKey == "Power Text" and ui.inspectedSetting == hits[wanted].setting, "Enter opened another part or row")
+    -- A search heading opens its part and shows no fold arrow; the list's own group headings keep theirs.
+    Search("font size")
+    local header
+    for _, candidate in ipairs(ui.listHeaders) do
+        if candidate:IsShown() and candidate.partKey == "HP Text" then header = candidate end
+    end
+    assert(header and not header.arrow:IsShown(), "the search heading is missing or folds")
+    World.FireScript(header, "OnClick", "LeftButton")
+    assert(ui.inspectedKey == "HP Text", "a search heading did not open its part")
+    Search("")
+    for _, candidate in ipairs(ui.listHeaders) do
+        if candidate:IsShown() then assert(not candidate.partKey and candidate.arrow:IsShown(), "a group heading lost its fold arrow") end
+    end
+    assert(ui:SelectPart("Whole frame", false))
+end
+
+local function CheckAccordion(unit)
+    assert(ui:SetScope(unit))
+    local parts = ui.partByKey
+    for _, name in ipairs({ "HP Text", "Power Text", "Texture layer", "Texture 2", "Texture 3" }) do
+        assert(parts[name] and parts[name].presence, unit .. "/" .. name)
+    end
+    local dispel = unit == "player" or unit == "target" or unit == "focus" or unit == "boss" or unit == "arena"
+    assert((parts.Dispel and parts.Dispel.presence ~= nil or false) == dispel)
+    assert((parts["Dispel Symbol"] and parts["Dispel Symbol"].presence ~= nil or false) == dispel)
+    for _, s in ipairs(parts["Whole frame"].settings) do
+        assert(s.section ~= "transparency" and s.section ~= "load_conditions" and s.section ~= "anchoring")
+    end
+    local owners = {}
+    for _, part in ipairs(ui.parts) do
+        for _, s in ipairs(part.settings) do
+            if s.section == "transparency" then assert(part.key == "Opacity") end
+            if s.prepareKind == "unitTextureLayer" then assert(part.textureSlot == tonumber(s.prepareValue:sub(1,1))) end
+            if s.control:match("%.status%.selected%.enabled$") then assert(part.status == s.status and part.presence == s) end
+            assert(not owners[s], "duplicate editor row")
+            owners[s] = part
+        end
+    end
+    assert(ui:SelectPart("Portrait", true, nil, "basics"))
+    local placement
+    for _, e in ipairs(ui.entries) do
+        placement = placement or e.setting and e.setting.savedKey == unit .. ".portraitPlacement"
+        assert(not e.setting or not e.setting.layer)
+    end
+    assert(placement, "portrait placement missing from Basics: " .. unit)
+    assert(ui:SelectPart("Portrait", true, nil, "all"))
+    local collapsed
+    for _, e in ipairs(ui.entries) do if e.disclosure and not e.expanded then collapsed = true end end
+    assert(collapsed and ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText():find("^" .. M.Tr("Full list") .. " %(%d+%)$"),
+        "R3 U6: the tab reads Full list (N)")
+    local function Basics(name)
+        assert(ui:SelectPart(name, false, nil, "basics"))
+        local fields, n = {}, 0
+        for _, entry in ipairs(ui.entries) do
+            local row = entry.setting
+            -- R3 U5: the override switch leading a governed part is not one of the promoted Basics fields.
+            if row and not row.ownLookCopy then
+                n = n + 1
+                fields[row.savedKey:match("([^.]+)$")] = true
+                fields[row.control:match("([^.]+)$")] = true
+                if ui.allButton:IsShown() then assert(row.basicRank and not row.layer, name .. " promoted an advanced control") end
+            end
+        end
+        assert(n <= 6, unit .. "/" .. name .. " Basics has " .. n .. " fields")
+        return fields
+    end
+    local fonts = Basics("Text settings")
+    assert(fonts.fontKey and not fonts.fontShadowDistance and not fonts.fontBaselineOffset)
+    for _, key in ipairs({ "HP Text", "Power Text" }) do
+        local text = Basics(key)
+        assert(text.mode and text.size and not text.separator and not text.hide_percent)
+    end
+    if parts.Buffs and parts.Buffs.presence then
+        local auras = Basics("Buffs")
+        assert(auras["icon-size"] and auras["max-icons"] and auras["per-row"] and not auras.layer)
+    end
+    if parts.Castbar and parts.Castbar.presence then
+        local cast = Basics("Castbar")
+        assert(cast.height and cast.width_mode and not cast.frame_layer and not cast.show_interrupt_source)
+    end
+    if parts["Castbar icon"] then
+        local icon = Basics("Castbar icon")
+        assert(icon.msuf2_castbar_icon_size and icon.msuf2_castbar_icon_position and not icon.msuf2_castbar_icon_zoom)
+    end
+    assert(ui:SelectPart("Whole frame", false))
+    local actions = {}
+    for _, button in ipairs(ui.actionButtons) do
+        if button:IsShown() then actions[button.action.label] = button end
+    end
+    assert(actions["Move on screen"])
+    World.FireScript(assert(actions["Health bar"]), "OnClick", "LeftButton")
+    assert(ui.inspectedKey == "Health")
+    for _, item in ipairs(ui.listEntries) do assert(not item.part or item.part.key ~= "Aura lists") end
+end
+for _, tab in ipairs(ui.selector.values) do if tab.value ~= "all frames" then CheckAccordion(tab.value) end end
+-- R4-F U14: Status icons lists one test switch (the advanced twin stays hidden for search), and a status handle opens its own part.
+local function CheckStatusRouting(unit)
+    assert(ui:SetScope(unit))
+    local box = assert(ui.unitBox, unit .. ": no unit preview")
+    local icons = ui.partByKey["Status icons"]
+    if icons then
+        local shown, twins = 0, 0
+        for _, s in ipairs(icons.settings) do
+            if s.savedKey == unit .. ".stateIconsTestMode" then
+                if s.editorTwin then twins = twins + 1 else shown = shown + 1 end
+            end
+        end
+        assert(shown == 1 and twins >= 1, unit .. ": Status icons shows " .. shown .. " test rows, " .. twins .. " hidden twins")
+    end
+    local clicked = 0
+    for key, handle in pairs(box.statusHandles) do
+        local id = mw.core.UFPreview.Model.NormalizeStatusPreviewId(key)
+        local wanted = id == "elite" and "eliteicon" or id
+        local spec = M.UnitPage.FindStatusSpec(unit, wanted) -- falls back to the first status when this unit has none
+        if spec and spec.value == wanted and ui.partByKey["status:" .. wanted] then
+            ui:SelectPart("Whole frame", false)
+            assert(M.EditorPreview.Open(box, handle, "click"), unit .. "/" .. key .. ": the handle opened nothing")
+            assert(ui.inspectedKey == "status:" .. spec.value, unit .. "/" .. key .. " opened " .. tostring(ui.inspectedKey))
+            clicked = clicked + 1
+            if key == "elite" then assert(ui.inspectedKey == "status:eliteicon", unit .. ": Elite handle skipped its part") end
+        end
+    end
+    return clicked
+end
+local eliteUnits = 0
+for _, tab in ipairs(ui.selector.values) do
+    if tab.value ~= "all frames" then
+        local count = CheckStatusRouting(tab.value)
+        if tab.value == "target" or tab.value == "focus" or tab.value == "boss" then
+            assert(count > 0 and ui.partByKey["status:eliteicon"], tab.value .. ": no routed status handles")
+            eliteUnits = eliteUnits + 1
+        end
+    end
+end
+-- Vanilla has no focus frame and Vanilla and TBC have no boss frames: the units this client has must all be checked.
+local eliteWanted = (client == "Vanilla" and 1) or (client == "TBC" and 2) or 3
+assert(eliteUnits == eliteWanted, "Elite routing checked " .. eliteUnits .. " of target, focus and boss")
+assert(not M.navButtons.auras3_styling, "duplicate Auras rail item")
+assert(ui:SetScope("all frames"))
+assert(ui:SelectPart("Health", true, nil, "basics"))
+assert(ui.allButton._msuf2Label:GetText():find("^" .. M.Tr("Full list") .. " %(%d+%)$"))
+local basicHealth = {}
+for _, entry in ipairs(ui.entries) do if entry.setting then basicHealth[#basicHealth + 1] = entry.setting.key end end
+assert(ui:SelectPart("Health", true, nil, "all"))
+-- R3 U6: the full list has the Basics rows first and flat, then the rest, each row once.
+local seen, listed = {}, 0
+for _, entry in ipairs(ui.entries) do
+    if entry.setting then
+        listed = listed + 1
+        assert(not seen[entry.setting.key], "the full list repeats a row")
+        seen[entry.setting.key] = true
+        if listed <= #basicHealth then assert(entry.setting.key == basicHealth[listed], "the full list did not lead with Basics") end
+    end
+end
+assert(listed >= #basicHealth)
+local function CheckCastbarTextures(mode)
+    assert(ui:SelectPart("Castbar", true, nil, mode))
+    if mode == "all" then
+        ui.currentRows.openDetails["Textures & Outline"] = true
+        ui.currentRows.openDetails.Colors = true
+        ui:RefreshSelection()
+    end
+    local previous, fill, background
+    for _, entry in ipairs(ui.entries) do
+        local row = entry.setting
+        if row and row.savedKey == "general.castbarTexture" then fill = row end
+        if row and row.savedKey == "general.castbarBackgroundTexture" then
+            assert(fill and previous == fill, "castbar textures are split in " .. mode)
+            background = row
+        end
+        previous = row
+    end
+    assert(fill and background, "both castbar textures must be present in " .. mode)
+    for _, setting in ipairs({fill, background}) do
+        ui.revealSetting = setting.key
+        M.EditorShellPanels.Inspector.PaintRows(ui)
+        local button = assert(ui.unitEditorWidgets[setting.key])
+        assert(button._msuf2Title:GetText() == M.Tr(setting == fill and "Foreground texture" or "Castbar background texture"))
+        if mode == "all" then
+            local field = setting == fill and "castbarTexture" or "castbarBackgroundTexture"
+            local other = setting == fill and "castbarBackgroundTexture" or "castbarTexture"
+            local prior = db.general[other]
+            local choice = button._msuf2CommandAction.get() == "Blizzard" and "Solid" or "Blizzard"
+            button._msuf2OnValueChanged(choice)
+            assert(db.general[field] == choice and db.general[other] == prior, "wrong castbar texture changed")
+        end
+    end
+    if mode == "all" then
+        -- The part's palette sets every castbar color, so the list has none and no empty Colors section (EditorRows.InPalette). The
+        -- castbar has more than 20 available rows, those colors counted, so the 20 it lists still fold.
+        local folds = false
+        for _, entry in ipairs(ui.entries) do
+            assert(not (entry.setting and entry.setting.color) and entry.heading ~= "Colors", "a castbar color is listed beside its palette")
+            folds = folds or entry.disclosure
+        end
+        assert(folds, "the castbar does not fold while its palette sets its colors")
+        assert(#ui.inPalette > 0 and ui.headerPalette:IsVisible())
+        -- A color no palette sets now keeps its row: with none offered, the rows lie under their section as before.
+        local inPalette = M.EditorRows.InPalette
+        M.EditorRows.InPalette = function() return {} end
+        ui:RefreshSelection()
+        local firstColor
+        for _, entry in ipairs(ui.entries) do
+            if entry.setting and entry.setting.color then firstColor = entry.setting break end
+        end
+        ui.revealSetting = assert(firstColor).key
+        M.EditorShellPanels.Inspector.PaintRows(ui)
+        -- With the colors' rows listed it folds as well; the reveal opened the Colors section.
+        local header = assert(ui.currentRows.disclosures and ui.currentRows.disclosures.Colors, "no Colors section over the castbar colors")
+        local holder = assert(ui.currentRows.widgets[firstColor.key])
+        local _,_,_,_,hy = header:GetPoint()
+        local _,_,_,_,ry = holder:GetPoint()
+        assert(hy - header:GetHeight() - ry >= 4, "the Colors heading overlaps the first color")
+        assert(ui.unitEditorWidgets[firstColor.key]._msuf2Title:GetJustifyH() == "LEFT")
+        M.EditorRows.InPalette = inPalette
+        ui:RefreshSelection()
+    end
+end
+CheckCastbarTextures("basics")
+CheckCastbarTextures("all")
+local appearanceModel = M.AurasParts.Model
+local appearanceId = "menu2.auras3_styling.auras.style.appearance.icon-style.styleborderenabled"
+for _, name in ipairs({ "Buffs", "Debuffs", "Defensive Buffs", "Dots on target", "External Defensives" }) do
+    local part = assert(ui.partByKey[name])
+    M.EditorShellPanels.List.ShowPart(ui, part)
+    local button
+    for _, row in ipairs(ui.listRows) do
+        if row:IsVisible() and row.hit.part == part and not row.hit.setting then button = row break end
+    end
+    World.FireScript(assert(button, name), "OnClick", "LeftButton")
+    assert(ui.inspectedKey == name)
+    local count, shape = 0, nil
+    for _, setting in ipairs(part.settings) do
+        if setting.control:find(".appearance.icon-style.", 1, true) then
+            assert(setting.prepareValue == part.appearanceKind)
+            count = count + 1
+        elseif setting.control:match("auras3%-icon%-shape$") then shape = setting end
+    end
+    assert(count == 7 and shape and ui:Reveal("all frames", name, shape))
+    assert(ui.unitEditorWidgets[shape.key] and not ui.unitEditorWidgets[shape.key]._msuf2EditorTool)
+    local palette = ui.actionButtons[1]
+    assert(palette.action.label == "Icon Border & Shadow Colors" and palette._msuf2ThreeDotTextures[3]:IsShown()
+        and not palette._msuf2Label:IsShown())
+    assert(M.EditorPilot.RevealResult("auras3_styling", {controlId=appearanceId, prepareKind="auraStyleContainer", prepareValue=part.appearanceKind}))
+    local previous = appearanceModel.ReadSharedAppearanceBool(part.appearanceKind, "styleBorderEnabled", false)
+    local stored = mw.core.ProfileFields.CopySnapshot(db.auras3.shared.appearanceIconStyles or {})
+    local toggle = ui.unitEditorWidgets[ui.inspectedSetting.key]
+    World.FireScript(toggle, "OnClick", "LeftButton")
+    local styles = db.auras3.shared.appearanceIconStyles
+    assert(styles[part.appearanceKind].styleBorderEnabled == not previous)
+    for _, choice in ipairs(M.SHARED_AURA_STYLE_CONTAINER_VALUES) do
+        local kind = choice.value
+        if kind ~= part.appearanceKind then
+            local old, current = stored[kind] or {}, styles[kind] or {}
+            assert(old.styleBorderEnabled == current.styleBorderEnabled, name .. " edited " .. kind)
+        end
+    end
+    World.FireScript(toggle, "OnClick", "LeftButton")
+end
+assert(not M.EditorPilot.RevealResult("auras3_styling", {controlId=appearanceId, prepareKind="auraStyleContainer", prepareValue="unknown"}))
+assert(not M.EditorPilot.RevealResult("auras3_buffs", {controlId=appearanceId:gsub("auras3_styling", "auras3_buffs"),
+    prepareKind="auraStyleContainer", prepareValue="debuff"}))
+for _, kind in ipairs({ "buff", "debuff" }) do
+    local page = "auras3_" .. kind .. "s"
+    assert(M.EditorPilot.RevealResult(page, {controlId="menu2." .. page .. ".auras.style.lane." .. kind .. ".auras3-icon-shape"}))
+    assert(ui.inspectedSetting.prepareValue == kind)
+    for _, frame in ipairs({ "buffs", "debuffs" }) do
+        assert(M.EditorPilot.RevealResult(page, {controlId="menu2." .. page .. ".auras.style.appearance.blizzard-aura-frames.hide-" .. frame}))
+    end
+    if kind == "buff" then
+        assert(M.EditorPilot.RevealResult(page, {controlId="menu2." .. page .. ".auras.style.appearance.native-flow.weapon-enchants"}))
+    end
+end
+local motion = "menu2.auras3_styling.auras.style.appearance."
+assert(not M.EditorPilot.RevealResult("auras3_styling", {controlId=motion .. "debuff.animate-new-icons", prepareKind="auraStyleContainer", prepareValue="buff"}))
+if client == "Mainline" then
+    assert(M.EditorPilot.RevealResult("auras3_styling", {controlId=motion .. "externals.animate-new-icons"}))
+    assert(ui.inspectedSetting.savedKey == "auras3.shared.animateNewIcons")
+end
+assert(M.EditorPilot.Open("player"))
+local cfg = mw.env.MSUF_DB.player
+cfg.hpBarAlpha, cfg.hpBgAlpha, cfg.powerBarAlpha, cfg.powerBarBgAlpha = .85, .44, .65, .35
+cfg.oocFadeEnabled, cfg.oocFadeAlpha = true, .45
+local opacity = assert(ui.partByKey.Opacity)
+assert(ui.mod.adapter.Presence(opacity, "player") and cfg.opacityEnabled == nil, "existing profile did not inherit opacity")
+local function CompareAlpha(on)
+    local spec = assert(mw.core.UF.Config.CompileSpec("player", {}))
+    assert(spec.alpha.hpAlpha == (on and .85 or 1) and spec.power.alpha == (on and .65 or 1))
+    assert(spec.health.background.a == (on and .44 or 1) and spec.power.background.a == (on and .35 or 1))
+    assert(spec.alpha.oocFade == on)
+end
+CompareAlpha(true)
+local check = LeftSwitch(opacity, opacity.presence)
+check:Click("LeftButton")
+assert(ui.inspectedKey == "Opacity" and cfg.opacityEnabled == false)
+CompareAlpha(false)
+assert(ui.headingActions["Health bar"] == ui.actionButtons[1] and ui.headingActions["Power bar"] == ui.actionButtons[2])
+assert(cfg.hpBarAlpha == .85 and cfg.hpBgAlpha == .44 and cfg.powerBarAlpha == .65 and cfg.oocFadeAlpha == .45)
+-- Off: the part says so once, and its "Turn on" brings the switch back as one undo step.
+local turnOn = assert(ui.turnOnButton, "the off part has no Turn on button")
+assert(ui.actionsNote:IsShown() and ui.actionsNote:GetText() == "Opacity is off." and ui.actionsHeight > 0, "the off note is missing")
+assert(turnOn._msuf2Label:GetText() == "Turn on" and turnOn:IsShown() and turnOn:IsEnabled())
+for _, button in ipairs(ui.actionButtons) do assert(button ~= turnOn, "Turn on took a shared action slot") end
+local steps = M.GetHistoryState().undoCount
+turnOn:Click("LeftButton")
+assert(cfg.opacityEnabled == true and M.GetHistoryState().undoCount == steps + 1, "Turn on is not one undo step")
+assert(not ui.actionsNote:IsShown() and not turnOn:IsShown() and ui.actionsHeight == 0, "the off note stayed after Turn on")
+assert(M.Undo() and cfg.opacityEnabled == false and ui.actionsNote:IsShown(), "undo of Turn on did not bring the note back")
+LeftSwitch(opacity, opacity.presence):Click("LeftButton")
+CompareAlpha(true)
+assert(ui.actionsHeight == 0, "opacity colors added a separate button row")
+local function CheckOpacityLinks(scope)
+    local opened, picker = nil, M.Widgets.OpenContextColors
+    M.Widgets.OpenContextColors = function(_, opts) opened = opts end
+    for _, spec in ipairs({ { "health", "Health bar" }, { "resource", "Power bar" } }) do
+        local id = "menu2.uf_" .. scope .. ".section.transparency.colors." .. spec[1]
+        assert(M.EditorPilot.RevealResult("uf_" .. scope, { controlId = id }))
+        local link = assert(ui.headingActions[spec[2]])
+        assert(link:IsVisible() and link._msuf2ThreeDotTextures[3]:IsShown() and not link._msuf2Label:IsShown())
+        assert(link.action.control == id and link:GetPoint(1) == "TOPRIGHT" and ui.actionsHeight == 0)
+        opened = nil
+        link:Click("LeftButton")
+        assert(opened and opened.historySource == "menu:unit-alpha-" .. spec[1] .. "-colors" and opened.context().unit == scope)
+        assert(#opened.getTargets() > 0)
+    end
+    M.Widgets.OpenContextColors = picker
+end
+CheckOpacityLinks("pet")
+CheckOpacityLinks("player")
+local function CheckWholePalette(scope)
+    assert(ui:SetScope(scope) and ui:SelectPart("Whole frame"))
+    local palette = assert(ui.headerPalette, "missing whole frame palette " .. scope)
+    assert(palette:IsVisible() and palette:GetParent() == ui.inspector and palette._msuf2ThreeDotTextures[3]:IsShown())
+    local targets, open = nil, M.Widgets.OpenColorContextPicker
+    M.Widgets.OpenColorContextPicker = function(_, colors) targets = colors end
+    palette:Click("LeftButton")
+    M.Widgets.OpenColorContextPicker = open
+    assert(targets and #targets >= 2 and ui.scope == scope and ui.inspectedKey == "Whole frame", "whole palette did not open for " .. scope)
+end
+CheckWholePalette("all frames")
+CheckWholePalette("pet")
+CheckWholePalette("player")
+assert(M.EditorPilot.RevealResult("uf_player", {controlId="menu2.uf_player.auras.unit-workspace.lane.buff.blacklist.add-manual",
+    prepareKind="unitAuraWorkspace", prepareValue="buff_blacklist"}))
+assert(ui.inspectedKey == "Buffs" and ui.auraListEntry and ui.auraListTool.scroll:IsVisible())
+local palette = M.CreateNavSearchPalette(M.frame, M.nav.searchBox)
+local function Result(page, exact)
+    return palette:OpenResult({ key = page, label = "exact setting", exactTarget = exact }, "exact setting")
+end
+M.gfScope = "party"
+local bars = { controlId = "menu2.opt.bars.global.gloss.health.enabled", settingKey = "gf_raid.healthGlossEnabled",
+    prepareKind = "barsScope", prepareValue = "gf_raid" }
+assert(Result("opt_bars", bars))
+local groupUI = M.cache.gf_editor.editorUI
+assert(M.activeKey == "gf_editor" and groupUI.scope == "raid" and groupUI.inspectedSetting.savedKey == bars.settingKey)
+assert(Result("gf_layout", { controlId = "menu2.gf_layout.group.field.width", prepareKind = "groupScope", prepareValue = "raid" }))
+assert(groupUI.scope == "raid" and groupUI.inspectedSetting.savedKey == "gf_raid.width")
+local invalidGroup = { controlId = "menu2.gf_layout.group.field.petswidth", settingKey = "gf_raid.petsWidth",
+    prepareKind = "groupScope", prepareValue = "bogus" }
+assert(not Result("gf_layout", invalidGroup) and groupUI.scope == "raid")
+bars.prepareValue = "gf_party"
+assert(not Result("opt_bars", bars), "conflicting exact search result opened a setting")
+assert(M.activeKey == "gf_editor" and groupUI.scope == "raid" and groupUI.inspectedSetting.savedKey == "gf_raid.width")
+-- R4-F: a cold editor opened onto a part selects that part's preview handle at once; the first render must not trail the select.
+M.InvalidatePage()
+assert(M.Open("uf_player"))
+local coldUI = assert(M.cache.uf_editor.editorUI)
+for _, pair in ipairs({ { "HP Text", "hp" }, { "Class resource", "classPower" }, { "Portrait", "portrait" }, { "Castbar", "castbar" } }) do
+    local part, handle = pair[1], pair[2]
+    assert(coldUI:SelectPart(part, true))
+    local selected = coldUI.unitBox._selectedHandle
+    assert(selected and selected._key == handle, "cold open of " .. part .. " selected " .. tostring(selected and selected._key))
+end
+print("PASS native frame tabs, left switches, scope isolation, copy, texture undo and exact search: " .. client)

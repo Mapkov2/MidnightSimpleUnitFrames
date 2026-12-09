@@ -1,5 +1,6 @@
 -- Auras3 runtime: Presence.
 -- Group token generation, connection/phase and out-of-combat presence state. Presence hides output without interrupting native incremental tracking.
+-- Target and focus owners take a separate visibility/phase gate on Blizzard's enable flag.
 -- The factory runs once at addon load; dependency bindings are local upvalues on live paths.
 local _, MSUF = ...
 MSUF.Auras3RuntimeFactories = MSUF.Auras3RuntimeFactories or {}
@@ -447,6 +448,164 @@ Presence.SeedGroupAuraPresenceGate = function(frame, fallbackUnit, cachedOnly)
         any = Presence.ApplyGroupAuraPresenceStateToUnit(unit, present, revision) or any
     end
     return any
+end
+
+-- Unit-frame presence for target and focus. A target or focus out of the
+-- client's view (another zone, past the visibility range) or in another phase
+-- can still deliver aura data that no longer matches the native buttons, so
+-- their icons and tooltips disagree. Such a unit's owners are switched off with
+-- Blizzard's own enable flag: SetEnabled(false) drops their UNIT_AURA
+-- registration and releases every button (no icon, no tooltip, no parse while
+-- away); SetEnabled(true) on return is Blizzard's full reparse. Only a plain
+-- negative hides: a cleared token or a secret answer keeps the owners as they
+-- are. Group frames keep their own gate above; Spell Indicator roots are left
+-- alone because their reminder placeholders would read an emptied container as
+-- a missing aura. The reader runs on target/focus/world edges and on rare unit
+-- events only; UNIT_AURA is observed just for a unit that is away, as its
+-- return probe, so a present unit adds nothing per aura.
+-- UNIT_CTR_OPTIONS carries Chromie Time phase edges, as on Blizzard's phase icons.
+local UNIT_PRESENCE_EVENTS = {
+    "UNIT_PHASE", "UNIT_CTR_OPTIONS", "UNIT_CONNECTION", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED",
+}
+local CreateFrame = dependencies.Platform.CreateFrame
+
+local function UnitPresenceGatesOwner(container)
+    return container._msufA3SpellIndicatorRoot ~= true
+        and not IsLiveGroupAuraFrame(container._msufA3ParentFrame)
+end
+
+local function UnitPresenceAbsent(unit)
+    local absent = A3._unitAuraPresenceAbsent
+    return absent ~= nil and absent[unit] == true
+end
+
+-- False only for a unit that exists and is plainly out of view or phased.
+Presence.ReadUnitAuraPresent = function(unit)
+    local visible = UnitIsVisible(unit)
+    if issecretvalue(visible) == true then return true end
+    if visible ~= false then
+        -- UnitPhaseReason is SecretWhenUnitIdentityRestricted.
+        local phaseReason = UnitPhaseReason(unit)
+        return issecretvalue(phaseReason) == true or phaseReason == nil
+    end
+    local exists = UnitExists(unit)
+    return issecretvalue(exists) == true or exists ~= true
+end
+
+-- The enable flag every registration path gives a native owner of a unit.
+Presence.UnitAuraOwnerPresent = function(container)
+    local unit = container and container.unit
+    if unit == nil or not UnitPresenceAbsent(unit) then return true end
+    return not UnitPresenceGatesOwner(container)
+end
+
+local function ApplyUnitAuraPresence(unit)
+    local byUnit = A3._directIdentityAuraContainers
+    local containers = byUnit and byUnit[unit]
+    if not containers then return false end
+    local present = not UnitPresenceAbsent(unit)
+    -- A returning unit re-reads its identity: the cached UnitCanAssist answer
+    -- was taken while it was away and may be unknown or stale. Exact-ID owners
+    -- then take the same hide/enable/reveal pass as a target change.
+    local identityState = present and Identity.RefreshUnitAuraIdentityState(unit) or nil
+    local any = false
+    for container in pairs(containers) do
+        if container._msufA3NativeRegistered == true and UnitPresenceGatesOwner(container) then
+            if present and container._msufA3DirectIdentityUnitGated == true then
+                Identity.SetUnitAuraIdentityOwnerReady(container, identityState and identityState.canAssist, false)
+            else
+                container:SetEnabled(present)
+            end
+            any = true
+        end
+    end
+    if identityState and identityState.assistKnown == true then
+        Identity.ScheduleUnitAuraIdentityReveal(unit, identityState.revision)
+    end
+    return any
+end
+
+local function UnitPresenceKey(hasTarget, hasFocus)
+    if hasTarget then return hasFocus and "both" or "target" end
+    return hasFocus and "focus" or nil
+end
+
+local function RegisterUnitPresenceEvent(frame, event, key)
+    frame:UnregisterEvent(event)
+    if key == "both" then
+        frame:RegisterUnitEvent(event, "target", "focus")
+    elseif key ~= nil then
+        frame:RegisterUnitEvent(event, key)
+    end
+end
+
+local function SyncUnitAuraPresenceProbe()
+    local frame = A3._unitAuraPresenceFrame
+    if not frame then return false end
+    local key = UnitPresenceKey(UnitPresenceAbsent("target"), UnitPresenceAbsent("focus"))
+    if A3._unitAuraPresenceProbeKey == key then return false end
+    A3._unitAuraPresenceProbeKey = key
+    RegisterUnitPresenceEvent(frame, "UNIT_AURA", key)
+    return true
+end
+
+Presence.UpdateUnitAuraPresence = function(unit)
+    if unit ~= "target" and unit ~= "focus" then return false end
+    local byUnit = A3._directIdentityAuraContainers
+    if not (byUnit and byUnit[unit]) then return false end
+    local away = not Presence.ReadUnitAuraPresent(unit)
+    if away == UnitPresenceAbsent(unit) then return false end
+    local absent = A3._unitAuraPresenceAbsent
+    if not absent then
+        absent = {}
+        A3._unitAuraPresenceAbsent = absent
+    end
+    absent[unit] = away or nil
+    ApplyUnitAuraPresence(unit)
+    SyncUnitAuraPresenceProbe()
+    return true
+end
+
+Presence.UpdateAllUnitAuraPresence = function()
+    local any = Presence.UpdateUnitAuraPresence("target")
+    return Presence.UpdateUnitAuraPresence("focus") or any
+end
+
+local function OnUnitPresenceEvent(_, _, unit)
+    if issecretvalue(unit) == true then
+        Presence.UpdateAllUnitAuraPresence()
+        return
+    end
+    Presence.UpdateUnitAuraPresence(unit)
+end
+
+-- Follows the identity topology: the rare unit events stay registered exactly
+-- while target or focus have native owners, and a unit that loses its owners
+-- drops its presence state.
+Presence.SyncUnitAuraPresenceEvents = function(hasTarget, hasFocus)
+    hasTarget, hasFocus = hasTarget == true, hasFocus == true
+    local key = UnitPresenceKey(hasTarget, hasFocus)
+    if A3._unitAuraPresenceEventKey == key then return false end
+    local frame = A3._unitAuraPresenceFrame
+    if not frame then
+        if key == nil then return false end
+        frame = CreateFrame("Frame")
+        frame:SetScript("OnEvent", OnUnitPresenceEvent)
+        A3._unitAuraPresenceFrame = frame
+    end
+    A3._unitAuraPresenceEventKey = key
+    for i = 1, #UNIT_PRESENCE_EVENTS do
+        RegisterUnitPresenceEvent(frame, UNIT_PRESENCE_EVENTS[i], key)
+    end
+    local absent = A3._unitAuraPresenceAbsent
+    if absent then
+        if not hasTarget then absent.target = nil end
+        if not hasFocus then absent.focus = nil end
+    end
+    if hasTarget then Presence.UpdateUnitAuraPresence("target") end
+    if hasFocus then Presence.UpdateUnitAuraPresence("focus") end
+    SyncUnitAuraPresenceProbe()
+    return true
 end
 
 local function SyncCuratedBigDefensiveContainer(container)

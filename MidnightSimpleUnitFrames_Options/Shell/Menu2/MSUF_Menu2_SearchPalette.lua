@@ -49,6 +49,10 @@ end
 local function ResultBreadcrumb(rec)
     if type(rec) ~= "table" then return "" end
     local hint = TrimText(rec.hint)
+    local scope = M.EditorPilot and M.EditorPilot.ResultGroupLabel(rec.key, rec.exactTarget)
+    if scope and hint ~= "" and not (" > " .. hint .. " > "):find(" > " .. scope .. " > ", 1, true) then
+        return scope .. " > " .. hint
+    end
     if hint ~= "" then return hint end
     local group, title = TrimText(rec.group), TrimText(rec.title)
     if group ~= "" and title ~= "" and group ~= title then return group .. " > " .. title end
@@ -80,6 +84,23 @@ local function SearchBridge()
     return M.SearchBridge or {}
 end
 
+-- Row font strings translate what they are given; `typed` text (a reader's own
+-- search and the composed name it opened) is shown exactly as it is.
+local function PaintRow(row, rec, label, kind, breadcrumb, typed)
+    row._msuf2PaletteResult = rec
+    row._msuf2PaletteHovered = nil
+    label, breadcrumb = ShortText(label, 50), ShortText(breadcrumb, 72)
+    if typed then
+        T.SetTranslatedText(row._msuf2PaletteLabel, label)
+        T.SetTranslatedText(row._msuf2PaletteBreadcrumb, breadcrumb)
+    else
+        row._msuf2PaletteLabel:SetText(label)
+        row._msuf2PaletteBreadcrumb:SetText(breadcrumb)
+    end
+    row._msuf2PaletteKind:SetText(kind)
+    row:Show()
+end
+
 local function RefreshRowVisuals(self)
     for i = 1, #(self.rows or {}) do
         local row = self.rows[i]
@@ -93,7 +114,7 @@ function M.CreateSearchBusyIndicator(parent)
     local indicator = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
     indicator:SetSize(20, 20)
     indicator:Hide()
-    local icon = indicator:CreateTexture(nil, "ARTWORK")
+    local icon = PixelLayoutRegion(indicator:CreateTexture(nil, "ARTWORK"))
     icon:SetAllPoints()
     icon:SetTexture("Interface\\COMMON\\StreamCircle")
     local accent = T.colors.accent
@@ -137,6 +158,7 @@ local function EnsurePalette(self, parent, searchBox)
     local heading = T.Font(palette, "GameFontNormalSmall", "Best matches", T.colors.text)
     T.StyleFontString(heading, T.colors.text, 2)
     heading:SetPoint("TOPLEFT", palette, "TOPLEFT", 12, -9)
+    self.heading = heading
 
     local keyHint = T.Font(palette, "GameFontDisableSmall", "Up/Down  Enter", T.colors.dim)
     T.StyleFontString(keyHint, T.colors.dim, 2)
@@ -209,6 +231,7 @@ local function EnsurePalette(self, parent, searchBox)
     moreResults:SetPoint("BOTTOMRIGHT", palette, "BOTTOMRIGHT", -PANEL_PAD, 7)
     moreResults:SetScript("OnClick", function()
         local query = TrimText(searchBox:GetText() or "")
+        M.SearchBridge.RememberSearchQuery(query)
         self:Hide()
         if searchBox.ClearFocus then searchBox:ClearFocus() end
         local bridge = SearchBridge()
@@ -234,6 +257,64 @@ local function EnsurePalette(self, parent, searchBox)
     return palette
 end
 
+local function HideRow(row)
+    row._msuf2PaletteResult, row._msuf2PaletteHovered = nil, nil
+    row:Hide()
+end
+
+local function PaletteBlocked()
+    return (M.IsConfigCombatLocked and M.IsConfigCombatLocked())
+        or (M.frame and M.frame.IsShown and not M.frame:IsShown())
+end
+
+-- Choosing a recent search types it into the field; the field's own text
+-- handler then shows that search's suggestions in this palette.
+local function UseRecent(self, rec)
+    local box = self.searchBox
+    box:SetText(rec.recentQuery)
+    if box.SetCursorPosition then box:SetCursorPosition(#rec.recentQuery) end
+    if box.SetFocus then box:SetFocus() end
+    return true
+end
+
+--- Lists this session's recent searches while the field is empty.
+--- Returns false (and stays hidden) when there are none to show.
+local function ShowRecent(self)
+    local entries = M.SearchBridge.RecentSearchQueries()
+    if #entries == 0 or PaletteBlocked() then
+        self:Hide()
+        return false
+    end
+    local palette = EnsurePalette(self, self.parent, self.searchBox)
+    self.query, self.recentMode, self.selectedIndex = nil, true, 1
+    self.heading:SetText("Recent searches")
+    self.visibleResults = {}
+    for i = 1, MAX_VISIBLE_RESULTS do
+        local row, entry = self.rows[i], entries[i]
+        if entry then
+            local rec = { recentQuery = entry.query }
+            self.visibleResults[i] = rec
+            PaintRow(row, rec, entry.query, "Recent", entry.opened or "", true)
+        else
+            HideRow(row)
+        end
+    end
+    palette:SetHeight(HEADER_H + #self.visibleResults * ROW_H + PANEL_PAD * 2)
+    self.status:Hide()
+    self.busyIndicator:SetPending(false)
+    self.moreResults:Hide()
+    palette:Show()
+    RefreshRowVisuals(self)
+    return true
+end
+
+--- Enter on an empty field: uses the selected recent search, if listed.
+local function SubmitRecent(self)
+    if not (self.recentMode and self:IsShown()) then return false end
+    local rec = self.visibleResults[self.selectedIndex]
+    return rec ~= nil and UseRecent(self, rec)
+end
+
 -- The window hides the navigation palette when it closes. A standalone palette
 -- (the Dashboard search field) hides with its own owner and leaves that hook alone.
 local function CreatePaletteController(parent, searchBox, standalone)
@@ -257,7 +338,7 @@ local function CreatePaletteController(parent, searchBox, standalone)
     function controller:Hide()
         if self.busyIndicator then self.busyIndicator:SetPending(false) end
         if self.frame then self.frame:Hide() end
-        self.query, self.visibleResults = nil, {}
+        self.query, self.visibleResults, self.recentMode = nil, {}, nil
         for _, row in ipairs(self.rows or {}) do row._msuf2PaletteResult = nil end
         self.selectedIndex = 1
         local bridge = SearchBridge()
@@ -268,18 +349,21 @@ local function CreatePaletteController(parent, searchBox, standalone)
 
     function controller:OpenResult(rec, query)
         if type(rec) ~= "table" then return false end
+        if rec.recentQuery then return UseRecent(self, rec) end
+        M.SearchBridge.RememberSearchQuery(query, rec)
         self:Hide()
         if self.searchBox and self.searchBox.ClearFocus then self.searchBox:ClearFocus() end
         if rec.noOpen then return true end
         local bridge = SearchBridge()
         if type(bridge.OpenSearchTarget) ~= "function" then return false end
-        bridge.OpenSearchTarget(rec.key, query, rec.anchorFallback or rec.label or rec.title,
+        local called, opened = bridge.OpenSearchTarget(rec.key, query, rec.anchorFallback or rec.label or rec.title,
             rec.anchor, rec.route, rec.exactTarget)
-        return true
+        return called and opened ~= false
     end
 
     function controller:Submit(query)
         local bridge = SearchBridge()
+        bridge.RememberSearchQuery(query)
         local selected = self:IsShown() and self.query == query and self.visibleResults[self.selectedIndex]
         bridge.ScheduleSearchInputQuery(self.searchBox, query, false, function(latest)
             self:Refresh(latest, false)
@@ -309,8 +393,7 @@ local function CreatePaletteController(parent, searchBox, standalone)
 
     function controller:Refresh(query, pending)
         query = TrimText(query)
-        if (M.IsConfigCombatLocked and M.IsConfigCombatLocked())
-            or (M.frame and M.frame.IsShown and not M.frame:IsShown()) or not QueryReady(query) then
+        if PaletteBlocked() or not QueryReady(query) then
             self:Hide()
             return false
         end
@@ -324,20 +407,17 @@ local function CreatePaletteController(parent, searchBox, standalone)
         if M.searchResultsQuery ~= query then results = {} end
         pending = pending == true or M.searchResultsPending == true
 
+        self.recentMode = nil
+        self.heading:SetText("Best matches")
         self.visibleResults = {}
         for i = 1, MAX_VISIBLE_RESULTS do
             local row, rec = self.rows[i], results[i]
-            row._msuf2PaletteResult = rec
-            row._msuf2PaletteHovered = nil
             if rec then
                 self.visibleResults[i] = rec
-                row._msuf2PaletteLabel:SetText(ShortText(rec.label or rec.title, 50))
                 local kind = KIND_LABELS[rec.kind or ""] or rec.kind or ""
-                row._msuf2PaletteKind:SetText(kind ~= "" and Tr(kind) or "")
-                row._msuf2PaletteBreadcrumb:SetText(ShortText(ResultBreadcrumb(rec), 72))
-                row:Show()
+                PaintRow(row, rec, rec.label or rec.title, kind ~= "" and Tr(kind) or "", ResultBreadcrumb(rec))
             else
-                row:Hide()
+                HideRow(row)
             end
         end
 
@@ -360,6 +440,7 @@ local function CreatePaletteController(parent, searchBox, standalone)
         return true
     end
 
+    controller.UseRecent, controller.ShowRecent, controller.SubmitRecent = UseRecent, ShowRecent, SubmitRecent
     M.MenuRuntime:SetQuiesceSettler(controller, function() controller:Hide() end)
     if not standalone then M.HideNavSearchPalette = function() controller:Hide() end end
     return controller

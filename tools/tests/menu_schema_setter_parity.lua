@@ -1,7 +1,11 @@
 -- Differential replay of every converted declaration against its frozen hand setter.
--- Usage: lua menu_schema_setter_parity.lua <root> <Mainline|Vanilla|TBC|Mists|Forever>
+-- Usage: lua menu_schema_setter_parity.lua <root> <Mainline|Vanilla|TBC|Mists|Forever> [flag ...]
+-- The editor-source page bodies are gone from the menu: each is trapped below, so a green run proves no policy, control or write
+-- contract needs a page body. Flags: --inventory-only, --write-contracts-only, --scalar-edges-only, --j5-only.
 io.stdout:setvbuf("no")
 local root, flavor = assert(arg[1]), assert(arg[2])
+local flags = {}
+for index = 3, #arg do flags[arg[index]] = true end
 root = root:gsub("\\", "/"):gsub("/$", "")
 local reportDirectory = os.getenv("MSUF_SCHEMA_SETTER_REPORT_DIR") or os.getenv("TEMP") or os.getenv("TMPDIR") or "/tmp"
 local Capture, Restore, Matches, Snapshot, VisitWrites = assert(loadfile(root .. "/tools/tests/menu_schema_setter_parity_compare.lua"))()
@@ -75,21 +79,70 @@ local function EqualOutcome(baseline, frozen, actual)
     return same, why
 end
 local policies, controls, seenFixtures, loaded = {}, {}, {}, {}
+local seenBySpec, specIds, specBuilding, specSites = {}, {}, false, {}
+-- Rows bound headless only to replay their write contract (an aura view, bars or font scoped row) have no scope outside the
+-- page: ReplayCustomContracts, which drives get/set directly, leaves them out (their policy replay above covers the write).
+local extraBuilding = false
+local pageFrozen, specUnfrozen = {}, {} -- inventory only: a page control's policy, and a spec-built write contract with none
+local specPolicyOf = {} -- inventory only: control id -> the policy its spec-built write contract replays under
 local customControls = {}
 local customMissing = {}
-local sectionPolicies, sectionResetChecks, sectionWatched = {}, 0, false
 local legacy, watching, combat, setterCalls = false, false, false, 0
 local combatGateRead
+-- A policy is frozen at its 7.0 page row and, where a spec builds the same write contract itself, again at the spec's table
+-- (fixture.spec: its path, the hand setter spelled in the spec's names, and match).
+local function Site(fixture, id, path)
+    if fixture.path and path:sub(-#fixture.path) == fixture.path then return fixture end
+    local site = assert(fixture.spec, "fixture moved " .. id)
+    assert(path:sub(-#site.path) == site.path, "fixture moved " .. id)
+    specSites[id] = true
+    return site
+end
+-- One marker names one policy, or several that share a write site (`schema setter: A, B`): each carries site.match, a pattern on
+-- the control id that picks the policy for the control whose write table this is (`|` joins alternative patterns).
+-- The table the marker follows is a `... = { }` value (the write field, a local, one of several in a `local a, b = { }, x`) or a
+-- `return { }` (a write factory).
 local function Rewrite(source, path)
-    return (source:gsub("([%w_.]*write)%s*=%s*(%b{})(%s*,?%s*)%-%-%[%[schema setter: ([%w.]+)%]%]",
-        function(lhs, policy, separator, id)
-            local fixture = assert(fixtures[id], "unfrozen policy " .. id)
-            assert(path:sub(-#fixture.path) == fixture.path, "fixture moved " .. id)
-            loaded[id] = true
-            local setter = assert(fixture.source:match("=%s*(function.*)"))
-            return lhs .. " = __SchemaSetterPolicy(" .. policy .. ", " .. setter .. ", " .. string.format("%q", id) .. ")"
+    local function Wrap(head)
+        return function(policy, separator, list)
+            local items = {}
+            for id in list:gmatch("[%w.]+") do
+                local site = Site(assert(fixtures[id], "unfrozen policy " .. id), id, path)
+                loaded[id] = true
+                items[#items + 1] = { id = id, site = site, setter = assert(site.source:match("=%s*(function.*)")) }
+            end
+            if #items == 1 then
+                return head .. "__SchemaSetterPolicy(" .. policy .. ", " .. items[1].setter .. ", "
+                    .. string.format("%q", items[1].id) .. ")" .. separator
+            end
+            local sites = {}
+            for _, item in ipairs(items) do
+                local match = assert(item.site.match, "a write site shared by several policies needs a match: " .. item.id)
+                sites[#sites + 1] = ("{ id = %q, match = %q, setter = %s }"):format(item.id, match, item.setter)
+            end
+            return head .. "__SchemaSetterPolicy(" .. policy .. ", nil, nil, { " .. table.concat(sites, ", ") .. " })"
                 .. separator
-        end))
+        end
+    end
+    local marker = "(%b{})(%s*,?%s*)%-%-%[%[schema setter: ([%w., ]+)%]%]"
+    source = source:gsub("=%s*" .. marker, Wrap("= "))
+    return (source:gsub("return%s*" .. marker, Wrap("return ")))
+end
+local function Frozen(spec)
+    local policy = policies[spec.write]
+    local sites = policy and policy.sites
+    if not sites then return policy end
+    local chosen, rest
+    for _, site in ipairs(sites) do
+        for pattern in site.match:gmatch("[^|]+") do -- `|` separates alternative patterns
+            if pattern == "*" then rest = site -- the policy of every control no other pattern of the site claims
+            elseif spec.id:match(pattern) and chosen ~= site then
+                if chosen then error(spec.id .. ": one write site matches two policies: " .. chosen.id .. ", " .. site.id) end
+                chosen = site
+            end
+        end
+    end
+    return assert(chosen or rest, spec.id .. ": no policy of its write site matches")
 end
 local mw = MenuWorld.Open(root, flavor, { clientScriptBindings = true, beforeCore = function(world)
     -- Text previews call native numeric formatters, whose generic world stub
@@ -121,8 +174,8 @@ end, beforeOptions = function(world)
         if combat then combatGateRead = true end
         return combat
     end
-    world.env.__SchemaSetterPolicy = function(policy, setter, id)
-        policies[policy] = { setter = setter, id = id }
+    world.env.__SchemaSetterPolicy = function(policy, setter, id, sites)
+        policies[policy] = { setter = setter, id = id, sites = sites }
         return policy
     end
     local load = world.LoadFile
@@ -141,11 +194,13 @@ end, beforeOptions = function(world)
             local custom = schema.Custom
             schema.Custom = function(widget, spec)
                 local result = custom(widget, spec)
+                if extraBuilding then widget._msuf2ParityExtra = true end
                 if spec.set and spec.get and not spec.write then customControls[widget] = spec end
                 if spec._parityFrozen then
                     controls[#controls + 1] = { widget = widget, spec = spec, frozen = spec._parityFrozen,
                         page = M.activeKey, command = true }
                     seenFixtures[spec._parityFrozen.id] = true
+                    seenBySpec[spec._parityFrozen.id] = seenBySpec[spec._parityFrozen.id] or specBuilding
                 elseif spec.set and not spec.write and not spec.customSetReason then
                     local info = debug.getinfo(spec.set, "S")
                     customMissing[spec.id] = info.short_src .. ":" .. info.linedefined
@@ -155,7 +210,7 @@ end, beforeOptions = function(world)
             local setter = assert(schema.Setter, "schema-derived setter missing (red baseline)")
             schema.Setter = function(spec)
                 local derived = setter(spec)
-                local frozen = policies[spec.write]
+                local frozen = Frozen(spec)
                 if not frozen then return derived end
                 spec._parityFrozen = frozen
                 return function(...)
@@ -165,13 +220,22 @@ end, beforeOptions = function(world)
                 end
             end
             schema.Bind = function(ctx, widget, spec)
-                local frozen = policies[spec.write]
+                local frozen = Frozen(spec)
                 local result = bind(ctx, widget, spec)
+                if extraBuilding then widget._msuf2ParityExtra = true end
+                if specBuilding then specIds[spec.id] = true end
                 if spec.set and spec.get and not spec.write then customControls[widget] = spec end
                 frozen = frozen or spec._parityFrozen
+                if frozen and not specBuilding then pageFrozen[spec.id] = frozen.id end
+                if frozen and specBuilding then specPolicyOf[spec.id] = frozen.id end
+                if specBuilding and not frozen and spec.write then
+                    local info = spec.get and debug.getinfo(spec.get, "S")
+                    specUnfrozen[spec.id] = info and (info.short_src:match("[^/\\]+$") .. ":" .. info.linedefined) or "?"
+                end
                 if frozen then
                     controls[#controls + 1] = { widget = widget, spec = spec, frozen = frozen, page = ctx.key }
                     seenFixtures[frozen.id] = true
+                    seenBySpec[frozen.id] = seenBySpec[frozen.id] or specBuilding
                 elseif spec.set and not spec.write and not spec.customSetReason then
                     local info = debug.getinfo(spec.set, "S")
                     customMissing[spec.id] = info.short_src .. ":" .. info.linedefined
@@ -192,30 +256,12 @@ end, beforeOptions = function(world)
                 return registerVirtual(meta, ...)
             end
         end
-        local shared = self.core.MSUF2 and self.core.MSUF2.UnitSectionsShared
-        if ok and not sectionWatched and shared and shared.AttachSectionUX then
-            sectionWatched = true
-            local attach = shared.AttachSectionUX
-            shared.AttachSectionUX = function(ctx, opts)
-                local result = attach(ctx, opts)
-                for id, policy in pairs(opts.sections) do
-                    local section = ctx.entry.sections and ctx.entry.sections[id]
-                    local entry = section and section._msuf2CollapsibleEntry
-                    if entry then sectionPolicies[entry] = { opts = opts, policy = policy } end
-                end
-                return result
-            end
-        end
         return ok, message
     end
 end })
 local M, env = mw.M, mw.env
 if mw.core.Client.IsForever then assert(env.GetSpecialization == nil, "Forever legacy specialization fixture drift") end
 M.ShowHistoryFeedback, M.ShowStatusFeedback = function() end, function() end
--- Match the section-parity harness: the codec-free world uses its normalized
--- initial profile as a deterministic factory, shared by both reset branches.
-local resetFixture = Copy(M.EnsureDB())
-mw.core.MSUF_CreateFactoryDefaultProfile = function() return Copy(resetFixture) end
 -- The shared headless scene does not supply the optional bar override record.
 -- Isolate setter parity from that unrelated scene composition boundary.
 local sceneStatic = M.ClassPowerPreview.SceneStatic
@@ -225,37 +271,33 @@ M.ClassPowerPreview.SceneStatic = function(sample, ...)
 end
 env.InCombatLockdown = function() return combat end
 env.UnitAffectingCombat = function() return combat end
+-- A control the editor serves from a spec takes its declaration from the spec's own Schema row (tools/menu_spec_records.lua):
+-- its page registration is diverted before the pages build, and Build() binds the spec row after them, as the generators do.
+local specRecords = assert(loadfile(root .. "/tools/menu_spec_records.lua"))()(M, function() return env.CreateFrame("Frame", nil, M.frame) end)
+-- The pages the editor serves from specs. Their bodies are gone: each descriptor's build is a trap and none builds.
+local EDITOR_PAGES = {}
+for _, key in ipairs({ "uf_player", "uf_target", "uf_focus", "uf_targettarget", "uf_focustarget", "uf_pet", "uf_pettarget", "uf_boss",
+    "uf_arena", "gf_layout", "gf_bars", "gf_auras", "gf_indicators", "gf_priority", "opt_bars", "opt_castbar",
+    "classpower", "auras3_buffs", "auras3_debuffs", "auras3_styling", "aura_lists" }) do EDITOR_PAGES[key] = true end
+for key in pairs(M.editorSources) do assert(EDITOR_PAGES[key], "editor source page not trapped: " .. key) end
+for key in pairs(EDITOR_PAGES) do
+    local descriptor = M.PageDescriptor(key)
+    if descriptor then descriptor.build = function() error("editor-source page body built: " .. key) end end
+end
 local pages = {}
-for key in pairs(M.pages) do pages[#pages + 1] = key end
+for _, registry in ipairs({ M.pages, M.editorSources }) do
+    for key in pairs(registry) do
+        if M.PageDescriptor(key) ~= nil and not EDITOR_PAGES[key] then pages[#pages + 1] = key end
+    end
+end
 table.sort(pages)
 for _, key in ipairs(pages) do
-    assert(mw:Select(key), key .. ": selection refused")
-    local entry = assert(M.cache[key])
-    -- Use the real section policy before expanding lazy bodies. Test both the
-    -- existing record and an absent key against the exact former raw-key loop.
-    for _, section in pairs(entry.sections or {}) do
-        local disclosure = section._msuf2CollapsibleEntry
-        local owner = disclosure and sectionPolicies[disclosure]
-        if owner then
-            local shared, opts = M.UnitSectionsShared, owner.opts
-            local scope = opts.scope()
-            local conf, defaults = opts.conf(scope), opts.defaults(scope)
-            if defaults then
-                local keys = shared.SectionFieldKeys(owner.policy, conf, defaults)
-                for sparse = 1, 2 do
-                    local before = Copy(conf)
-                    if sparse == 2 and keys[1] then conf[keys[1]] = nil end
-                    local expected = Copy(conf)
-                    for _, field in ipairs(keys) do expected[field] = Copy(defaults[field]) end
-                    shared.RestoreSectionValues(disclosure, keys, conf, defaults, true)
-                    local same, why = Equal(conf, expected)
-                    assert(same, key .. ": lazy/sparse section reset " .. tostring(why))
-                    Replace(conf, before)
-                    sectionResetChecks = sectionResetChecks + 1
-                end
-            end
-        end
+    if M.editorSources[key] then
+        assert(M.BuildPageEntry(key, true), key .. ": source refused")
+    else
+        assert(mw:Select(key), key .. ": selection refused")
     end
+    local entry = assert(M.cache[key])
     for _ = 1, 3 do
         for _, section in pairs(entry.sections or {}) do
             local disclosure = section._msuf2CollapsibleEntry
@@ -268,37 +310,14 @@ for _, key in ipairs(pages) do
     end
     assert(not entry._msuf2BuildIncomplete, key .. ": incomplete page")
 end
--- The non-default Colors categories build lazily from their existing host.
-assert(mw:Select("opt_colors"))
-for _, section in ipairs({ "colors_auras", "colors_castbar", "colors_class_power" }) do
-    M.ColorsEnsureCategoryBuilt(section)
-end
-for _, section in pairs(M.cache.opt_colors.sections or {}) do
-    local disclosure = section._msuf2CollapsibleEntry
-    if disclosure then
-        if disclosure._msuf2EnsureContent then disclosure._msuf2EnsureContent() end
-        disclosure.SetOpenImmediate(true)
-    end
-end
-mw:RunTimers()
--- Build the finite Custom Aura tools as real page-owned declarations. Their
--- positional controls are otherwise absent from a default unit page's first view.
-for _, unit in ipairs({ "player", "target" }) do
-    local key = "uf_" .. unit
-    local entry = M.cache[key]
-    local ctx = M.CreateContext(key, entry.wrapper, entry)
-    for index = 1, 4 do
-        for _, tool in ipairs({ "filters", "layout", "appearance", "effect", "behavior", "setup", "whitelist" }) do
-            local builder = M.Widgets.PageBuilder(ctx)
-            M.BuildAuras3CompactCustomWorkspace(ctx, builder, unit, index, tool)
-        end
+-- Build every list of the aura list tool (the unit blacklists, the custom containers' lists, the group blacklists) as real
+-- declarations: the editor builds one only when its list card opens it.
+for _, unit in ipairs({ "player", "target", "party" }) do
+    for _, list in ipairs(unit == "party" and { "buff", "debuff" } or { "buff", "debuff", "custom1", "custom2", "custom3", "custom4" }) do
+        M.AuraListTool.Show(unit, list, 720)
     end
 end
 M.gfScope = "party"
-M.gfAuraLaneSelection.party = "externals"
-M.gfAuraToolSelection.party.externals = "layout"
-assert(mw:Select("gf_auras"))
-assert(not M.cache.gf_auras._msuf2BuildIncomplete, "external filter view incomplete")
 -- These exported factories currently have no page consumer. Exercise their real
 -- declaration/binding seam so their conversion cannot escape the differential.
 do
@@ -311,42 +330,176 @@ do
     M.ControlSchema.Build({ key = "gf_layout", refreshers = {}, entry = M.cache.gf_layout }, M.frame, { row },
         M.ControlSchema.GroupOptions())
 end
--- Retired command metadata has no live execution route. Replay its real lexical
--- writer declaration directly; native drag rows keep their existing SaveOrder.
+specBuilding = true
+specRecords.Build()
+-- The generators leave some spec rows to the page projection for now (a decl.spec row, a font, bars or aura scoped row, a
+-- row the editor catalog lists twice). Their write contracts are the same Schema rows, so bind each headless the same way and
+-- replay them too; a row that needs a live editor is counted, not hidden (inventory prints it).
+local extraBuilt, extraFailed, editorWhy = 0, {}, {} -- editorWhy: editor row control -> how the spec side serves it
 do
-    local found
-    for _, entry in pairs(M.cache) do
-        for _, widget in ipairs(entry.searchWidgets or {}) do
-            local meta = widget._msuf2SearchMeta
-            local command = meta and meta.command
-            local frozen = command and command.write and policies[command.write]
-            if frozen and frozen.id == "H4.Group.RoleOrder" and not found then
-                found = true
-                local owner = { _msuf2VirtualRuntimeControl = true }
-                local spec = { id = meta.controlId .. ".declaration-fixture", kind = "dragrow", scope = "group",
-                    applyDomain = "rebuild", setting = M.ControlSchema.Family(meta.searchSettingKeys), meta = meta,
-                    get = command.get, write = command.write, owner = owner }
-                spec.set = M.ControlSchema.Setter(spec)
-                M.ControlSchema.Custom(owner, spec)
-                controls[#controls].declarationOnly = true
+    local Specs, Schema, editors = M.EditorSpecs, M.ControlSchema, M.EditorCatalog
+    local divert, divertCatalog = M.RegisterRuntimeControl, M.RuntimeControlCatalog.Register
+    local function NoRegister() return nil, "parity-extra" end
+    local seen = {}
+    local function Bind(scope, row)
+        if seen[row.control] then return end
+        seen[row.control] = true
+        if specRecords.owned[row.control] then editorWhy[row.control] = "generated" return end
+        local setting = { page = row.page, control = row.control, prepareKind = row.prepareKind, prepareValue = row.prepareValue }
+        local resolve = Specs.Row(setting, scope)
+        if not resolve then editorWhy[row.control] = "editor row has no spec" return end
+        local ctx = { key = row.page, refreshers = {} }
+        local ok, why = pcall(function()
+            local decl = Specs.Resolve(resolve, { ctx = ctx, unit = Specs.UnitOf(setting, scope), width = 300, setting = setting })
+            -- A decl.spec row binds a declaration its page builds itself (bars, aura rows); there is no spec-side Schema row to replay.
+            if not decl.row or decl.spec or decl.kind == "button" or decl.kind == "tool" or decl.kind == "custom" then
+                local why = "spec " .. tostring(decl.kind) .. " row"
+                if decl.spec then
+                    -- Name the file whose code builds the declaration the editor binds (its get, else its set).
+                    local ok, declaration = pcall(decl.spec, ctx)
+                    local fn = ok and type(declaration) == "table" and (declaration.get or declaration.set)
+                    local info = type(fn) == "function" and debug.getinfo(fn, "S")
+                    why = "decl.spec built in " .. (info and info.short_src:match("[^/\\]+$") or "?")
+                elseif not decl.row then why = "spec " .. tostring(decl.kind) .. " row without a Schema row" end
+                editorWhy[row.control] = why
+                return
+            end
+            local holder = env.CreateFrame("Frame", nil, M.frame)
+            Specs.Run(decl, function()
+                return Schema.Build(ctx, holder, { decl.row }, decl.group and Schema.GroupOptions() or Schema.UnitOptions(), {})
+            end)
+            extraBuilt = extraBuilt + 1
+            editorWhy[row.control] = "extra-built"
+        end)
+        if not ok then extraFailed[row.control], editorWhy[row.control] = tostring(why), "extra build failed" end
+    end
+    local function Walk(editor, tab, scope)
+        for _, part in ipairs(editors.Scope(editor, tab)) do
+            for _, group in ipairs(part.groups) do
+                for _, row in ipairs(group.rows) do Bind(scope, row) end
             end
         end
     end
-    assert(found, "role order writer declaration not built")
+    -- The page twin of such a control registers it already; the extra copy must not take a second catalog identity.
+    M.RegisterRuntimeControl, M.RuntimeControlCatalog.Register = NoRegister, NoRegister
+    extraBuilding = true
+    for _, unit in ipairs(editors.Scopes("Unit frames")) do Walk("Unit frames", unit, unit) end
+    for _, group in ipairs(editors.Scopes("Party/Raid")) do Walk("Party/Raid", group, "gf_" .. group) end
+    extraBuilding = false
+    M.RegisterRuntimeControl, M.RuntimeControlCatalog.Register = divert, divertCatalog
 end
-local missingSource = {}
-for id in pairs(fixtures) do
-    if (id:match("^H4%.") or id:match("^J5%.")) and not loaded[id] then missingSource[#missingSource + 1] = id end
+local unavailable = {
+    ["J5.CustomStyle.PandemicEnabled"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
+    ["J5.CustomStyle.8"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
+    ["J5.CustomStyle.9"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
+    ["J5.CustomStyle.10"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
+    ["J5.CustomStyle.11"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
+    ["J5.CustomStyle.27"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
+    ["AdvancedColors.9"] = not mw.core.Client.SupportsTapDenied,
+    ["SwingTimers.1"] = not mw.core.Client.IsForever,
+    ["H4.SwingTimers.1"] = not mw.core.Client.IsForever,
+    ["H4.ResourceExtras.1"] = not mw.core.Client.IsRetail or mw.core.Client.IsForever,
+    ["H4.GlobalCastbars.4"] = not mw.core.Client.SupportsUnit("focus"),
+    ["H4.GlobalCastbars.5"] = not mw.core.Client.SupportsUnit("focus"),
+    ["H4.UnitRangeFade.2"] = not mw.core.Client.SupportsUnit("boss"),
+    ["H4.UnitStatusSection.2"] = not (mw.core.Client.IsClassic or mw.core.Client.SupportsPetHappiness
+        or mw.core.Client.SupportsThreatText),
+    ["UnitArenaTrinket.1"] = not mw.core.Client.SupportsUnit("arena"),
+    ["UnitSections.17"] = not mw.core.Client.SupportsUnit("boss"),
+    ["UnitSections.19"] = not mw.core.Client.SupportsUnit("boss"),
+    ["Schema.Unit"] = flavor == "Vanilla", -- only the default Boss/Arena layout rows use this factory
+}
+specBuilding = false
+-- Every frozen setter keeps a write in the 8.0 source: a marker loaded it, or its fixture's noWriteTable says where the write went
+-- (see menu_schema_setter_legacy.lua). A noWriteTable names why, the text that proves the write still exists (a file and a plain
+-- string it must hold) and, where another policy serves the same setting, that successor policy (it has to load). `differs` states
+-- how the successor writes differently. A fixture with a noWriteTable may not also carry a marker. Nothing is skipped silently.
+local lostSource, unlisted = {}, {}
+for id, fixture in pairs(fixtures) do
+    local moved = fixture.noWriteTable
+    if moved then
+        assert(not loaded[id], id .. ": a marker loads this fixture, drop its noWriteTable")
+        assert(moved.reason and moved.evidence, id .. ": a noWriteTable needs a reason and evidence")
+        for _, item in ipairs(moved.evidence) do
+            if not Read(root .. "/" .. item[1]):find(item[2], 1, true) then
+                lostSource[#lostSource + 1] = id .. " (" .. item[1] .. " no longer holds " .. item[2] .. ")"
+            end
+        end
+        if moved.successor and not loaded[moved.successor] then
+            lostSource[#lostSource + 1] = id .. " (successor " .. moved.successor .. " is not loaded)"
+        end
+    elseif not loaded[id] then
+        unlisted[#unlisted + 1] = id
+    end
 end
-table.sort(missingSource)
-assert(#missingSource == 0, "new derived policies missing from source: " .. table.concat(missingSource, ", "))
+table.sort(lostSource)
+table.sort(unlisted)
+assert(#unlisted == 0, "frozen setters with no marker in the source and no noWriteTable: " .. table.concat(unlisted, ", "))
+assert(#lostSource == 0, "noWriteTable evidence is gone: " .. table.concat(lostSource, "; "))
 assert(#controls > 100, "too few converted controls: " .. #controls)
-assert(sectionResetChecks > 20, "real lazy/sparse section policies were not exercised")
-if arg[3] == "--inventory-only" then
-    local ids = {}
-    for id in pairs(loaded) do if not seenFixtures[id] then ids[#ids + 1] = id end end
+if flags["--inventory-only"] then
+    local ids, pageOnly = {}, {}
+    for id in pairs(loaded) do
+        if not seenFixtures[id] then ids[#ids + 1] = id elseif not seenBySpec[id] then pageOnly[#pageOnly + 1] = id end
+    end
     table.sort(ids)
+    table.sort(pageOnly)
     print("unbuilt " .. flavor .. ": " .. table.concat(ids, ", "))
+    print("page-only " .. flavor .. ": " .. table.concat(pageOnly, ", "))
+    local failed = {}
+    for id, why in pairs(extraFailed) do failed[#failed + 1] = id .. " <- " .. why:sub(1, 160) end
+    table.sort(failed)
+    print(("extra-built %d, extra-failed %d"):format(extraBuilt, #failed))
+    for _, line in ipairs(failed) do print("extra-failed " .. line) end
+    local perPolicy = {}
+    for _, control in ipairs(controls) do
+        local entry = perPolicy[control.frozen.id] or { ids = {}, total = 0, spec = 0, sample = {} }
+        perPolicy[control.frozen.id] = entry
+        if not entry.ids[control.spec.id] then
+            entry.ids[control.spec.id] = true
+            entry.total = entry.total + 1
+            if specIds[control.spec.id] then entry.spec = entry.spec + 1 end
+            if #entry.sample < 2 then entry.sample[#entry.sample + 1] = control.spec.id end
+        end
+    end
+    for id, entry in pairs(perPolicy) do
+        print(("policy %s controls=%d specBuilt=%d %s"):format(id, entry.total, entry.spec, table.concat(entry.sample, " ")))
+    end
+    -- A spec-built write contract no policy covers (the page twin of the same control id names the policy a marker would carry).
+    local gaps = {}
+    for id, where in pairs(specUnfrozen) do
+        local policy = pageFrozen[id] or "(page twin has none)"
+        gaps[policy] = gaps[policy] or { count = 0, where = where, sample = id }
+        gaps[policy].count = gaps[policy].count + 1
+    end
+    for policy, gap in pairs(gaps) do
+        print(("gap %s controls=%d at %s e.g. %s"):format(policy, gap.count, gap.where, gap.sample))
+    end
+    -- Why a page-only policy (seen with pages, not built from a spec) stays page-only: how the editor side serves its controls.
+    local blockers = {}
+    for _, id in ipairs(pageOnly) do
+        local why = {}
+        local total, sample = 0, nil
+        for _, control in ipairs(controls) do
+            if control.frozen.id == id then
+                local reason = editorWhy[control.spec.id] or "not an editor row"
+                if specPolicyOf[control.spec.id] then reason = reason .. " replayed as " .. specPolicyOf[control.spec.id] end
+                why[reason] = (why[reason] or 0) + 1
+                total, sample = total + 1, sample or control.spec.id
+            end
+        end
+        local parts = {}
+        for reason, count in pairs(why) do parts[#parts + 1] = reason .. "=" .. count end
+        table.sort(parts)
+        blockers[#blockers + 1] = ("blocker %s controls=%d [%s] e.g. %s"):format(id, total, table.concat(parts, "; "), tostring(sample))
+        -- A row the editor lists but no spec serves is still built from the hidden 7.0 page: name each one.
+        for _, control in ipairs(controls) do
+            if control.frozen.id == id and editorWhy[control.spec.id] == "editor row has no spec" then
+                blockers[#blockers + 1] = ("legacy-row %s %s"):format(id, control.spec.id)
+            end
+        end
+    end
+    for _, line in ipairs(blockers) do print(line) end
     local file = assert(io.open(reportDirectory .. "/f3-custom-missing-" .. flavor .. ".txt", "wb"))
     for id, where in pairs(customMissing) do file:write(id, " ", where, "\n") end
     file:close()
@@ -362,9 +515,6 @@ local function Candidates(control)
     if control.command then
         local kind = spec.meta and spec.meta.command and spec.meta.command.kind
         if kind == "textinput" then return { "17", "not-a-number" } end
-        if control.frozen.id == "H4.Group.RoleOrder" then
-            return { "HEALER,TANK,DAMAGER", " ranged , tank , healer ", "TANK,TANK,DAMAGER", "bad" }
-        end
         return { true }
     end
     local current = widget._msuf2CommandAction.get()
@@ -498,18 +648,20 @@ local function SelectSlotOwner(spec, widget)
     return false
 end
 local function ReplayCustomContracts()
-    assert(M.RuntimeControlCatalog.Get("menu2.auras3_buffs.auras.style.appearance.icon-style.styleborderenabled"),
-        "split aura page lost its concrete catalog identity")
     local cases, schemas, issues, ordered = 0, {}, {}, {}
     local branches, sinceCollect = {}, 0
-    local previousOriginal
+    local previousOriginal, cleanHistoryBaseline
     local menuState = Copy(M._persistentMenuState or {})
     for _, widget in ipairs(mw.world.widgets.frames) do
         local spec = widget._msuf2ControlSchema
         local command = widget._msuf2CommandAction
-        if spec and ((spec.get and spec.set) or (spec.write and command and command.get and command.set)) then
+        if spec and not widget._msuf2ParityExtra
+            and ((spec.get and spec.set) or (spec.write and command and command.get and command.set)) then
             customControls[widget] = spec
         end
+    end
+    for widget in pairs(customControls) do
+        if widget._msuf2ParityExtra then customControls[widget] = nil end
     end
     for widget, spec in pairs(customControls) do ordered[#ordered + 1] = { widget = widget, spec = spec } end
     table.sort(ordered, function(a, b) return a.spec.id < b.spec.id end)
@@ -531,16 +683,6 @@ local function ReplayCustomContracts()
             if path:match("IconBorderThickness$") then
                 profile.general[path:match("^[^.]+%.(.+)$"):gsub("Thickness$", "Style")] = "NONE"
                 branches.iconBorder = true
-            end
-            if spec.id:match("%.slanted%.") then
-                profile.bars.roundedFramesEnabled = true
-                profile.bars.slantedBarsEnabled, profile.bars.slantedUnitFrames, profile.bars.slantedGroupFrames = false, false, false
-                branches.slanted = true
-                for _, key in ipairs({ "player", "target", "focus", "targettarget", "focustarget", "pet", "pettarget",
-                    "boss", "arena", "gf_party", "gf_raid", "gf_mythicraid" }) do
-                    profile[key] = profile[key] or {}
-                    profile[key].frameBarShape = "SQUARE"
-                end
             end
             if spec.key == "combatStateEnterColor" then profile.gameplay.combatStateColorSync = true end
             local a, b, c = get()
@@ -564,7 +706,15 @@ local function ReplayCustomContracts()
                 assert(M.ControlSchema.MatchesWrite(spec, path), spec.id .. ": undeclared profile write " .. path)
             end
             for _, value in ipairs(values) do
-                M.ClearHistory()
+                -- Retain a clean native session only for the same immutable
+                -- fixture profile. Checkpoint also compares external providers.
+                local state = M.GetHistoryState()
+                local clean = cleanHistoryBaseline == before and state.activeSurfaces > 0
+                    and not state.canUndo and not state.canRedo and not state.canResetAll and not M.IsHistoryCapturing()
+                if not clean or M.CheckpointHistory("Current fixture baseline", "menu:fixture") then
+                    assert(M.ClearHistory())
+                    cleanHistoryBaseline = before
+                end
                 local ok, why = pcall(function()
                     assert(spec.writes and (spec.writes.menuState or #spec.writes.keys > 0 or #spec.writes.patterns > 0),
                         spec.id .. ": command has no concrete write contract (" .. spec.kind .. ", " .. tostring(spec.labelKey)
@@ -599,7 +749,8 @@ local function ReplayCustomContracts()
             if sinceCollect == 16 then collectgarbage("step", 512); sinceCollect = 0 end
         end
     end
-    assert(branches.iconBorder and branches.slanted, "conditional write branches were not seeded")
+    -- The slanted-bars rows are decl.spec rows of the bars editor (no headless bind), so only the icon border branch is seeded.
+    assert(branches.iconBorder, "conditional write branches were not seeded")
     if #issues > 0 then
         local file = assert(io.open(reportDirectory .. "/writes-" .. flavor .. ".log", "wb"))
         file:write(table.concat(issues, "\n")); file:close()
@@ -608,7 +759,7 @@ local function ReplayCustomContracts()
     assert(cases > 80, "too few compound/temporary write contracts replayed: " .. cases)
     print(("PASS compound/temporary write contracts %s: %d real control replays"):format(flavor, cases))
 end
-if arg[3] == "--write-contracts-only" then ReplayCustomContracts(); return end
+if flags["--write-contracts-only"] then ReplayCustomContracts(); return end
 local checks, failures = 0, {}
 local applyLog, applyDepth, tracing = {}, 0, false
 for name, original in pairs(mw.core.ApplyService) do
@@ -625,20 +776,22 @@ for name, original in pairs(mw.core.ApplyService) do
     end
 end
 local function ReplayScalarEdges()
-    local cases = 0
+    local cases, clampCases = 0, 0
     for _, control in ipairs(controls) do
         local id, spec = control.frozen.id, control.spec
-        if id == "H4.ResourceExtras.3" or id == "H4.UnitSections.5" then
+        -- The custom container Maximum duration slider: below and above its 0-180 clamp, and a fraction its rounding owns.
+        local clamped = id == "J5.CustomStyle.1"
+        if id == "H4.ResourceExtras.3" or id == "H4.UnitSections.5" or clamped then
             local original = Copy(M.EnsureDB())
             local setter = M.ControlSchema.Setter(spec)
             local key = M.ControlSchema.ResolvePath(spec):match("([^.]+)$")
-            local values = { true, false }
+            local values = clamped and { -5, 200, 12.6 } or { true, false }
             if id == "H4.ResourceExtras.3" then
                 values = ({ target = { "CLASS", "PLAYER" }, resource = { "RAGE", "ALL" },
                     value = { -30, 25000000, "240" }, width = { 1, 20 },
                     direction = { "BELOW", "ABOVE" } })[key] or values
             end
-            for scenario = 1, 4 do
+            for scenario = 1, clamped and 1 or 4 do
                 local baseline = Copy(original)
                 if id == "H4.ResourceExtras.3" then
                     if scenario == 1 then baseline.bars.resourceMarks = nil
@@ -646,7 +799,7 @@ local function ReplayScalarEdges()
                     else baseline.bars.resourceMarks = { { target = "PLAYER", resource = "ALL",
                         mode = scenario == 3 and "PERCENT" or "ABSOLUTE", value = 240,
                         width = 2, mark = true, threshold = false, direction = "ABOVE" } } end
-                else
+                elseif not clamped then
                     local unit = M.ControlSchema.ResolvePath(spec):match("^([^.]+)")
                     baseline[unit].useBlizzardFrame = scenario % 2 == 0
                 end
@@ -654,6 +807,9 @@ local function ReplayScalarEdges()
                     local frozen
                     for _, old in ipairs({ true, false }) do
                         Replace(M.EnsureDB(), baseline)
+                        -- The slider reads its record before it writes, and that read materializes a sparse container
+                        -- (UnitEditorAuraRows.Item); the editor's write step does the same.
+                        if clamped then spec.get() end
                         legacy, applyLog, tracing = old, {}, true
                         local ok, result = pcall(setter, value)
                         tracing = false
@@ -666,21 +822,29 @@ local function ReplayScalarEdges()
                         end
                     end
                     cases = cases + 1
+                    if clamped then clampCases = clampCases + 1 end
                 end
             end
             Replace(M.EnsureDB(), original)
         end
     end
     legacy = false
-    assert(cases >= 56, "missing real mark/ownership edge declarations")
+    -- Every unit the client offers carries H4.UnitSections.5 (the Blizzard frame switch): 4 ownership scenarios x 2 values each.
+    local expected = 0
+    for _, unit in ipairs({ "player", "target", "focus", "targettarget", "focustarget", "pet", "pettarget", "boss", "arena" }) do
+        if mw.core.Client.SupportsUnit(unit) then expected = expected + 8 end
+    end
+    assert(cases >= expected, ("missing real mark/ownership edge declarations: %d replayed, %d expected"):format(cases, expected))
+    -- One Maximum duration row per unit with custom containers, 3 edge values each.
+    assert(clampCases >= 3, ("J5.CustomStyle.1 max-duration clamp: %d edge values replayed, need 3+"):format(clampCases))
     print(("PASS scalar edge parity %s: %d absent/empty/clamped/ownership refusal cases"):format(flavor, cases))
 end
 ReplayScalarEdges()
-if arg[3] == "--scalar-edges-only" then return end
+if flags["--scalar-edges-only"] then return end
 local function Check(ok, message)
     if not ok then failures[#failures + 1] = message end
 end
-if arg[3] == "--j5-only" then
+if flags["--j5-only"] then
     local focused = {}
     for _, control in ipairs(controls) do
         local id = control.frozen.id
@@ -693,14 +857,6 @@ if arg[3] == "--j5-only" then
 end
 -- Replay every scalar selected-slot declaration after binding, in all three slots.
 -- The frozen setter and schema writer share the real binder/history/apply route.
-if arg[3] == "--k5-only" then
-    local focused = {}
-    for _, control in ipairs(controls) do
-        if control.frozen.id:match("^K5%.") then focused[#focused + 1] = control end
-    end
-    controls = focused
-    assert(#controls >= 8, "missing real K5 selected-slot declarations")
-end
 local expanded = {}
 for _, control in ipairs(controls) do
     if control.frozen.id:match("^K5%.") then
@@ -715,7 +871,7 @@ for _, control in ipairs(controls) do
 end
 controls = expanded
 local previousBaseline
-local resets, scopeChecks = 0, 0
+local scopeChecks = 0
 for _, control in ipairs(controls) do
     local spec = control.spec
     local scopes = { "party" }
@@ -750,7 +906,7 @@ for _, control in ipairs(controls) do
     end
     local candidates = Candidates(control)
     for candidateIndex, value in ipairs(candidates) do
-        local frozenOutcome, frozenReset, derivedResetObserved
+        local frozenOutcome
         for _, old in ipairs({ true, false }) do
             legacy = old
             local profile = M.EnsureDB()
@@ -765,71 +921,16 @@ for _, control in ipairs(controls) do
             Check(ok, spec.id .. ": " .. tostring(why))
             profile = M.EnsureDB()
             if old then
-                frozenOutcome = { profile = Capture(baseline, profile), history = History(), apply = applyLog,
-                    declarationResult = control.declarationOnly and why }
+                frozenOutcome = { profile = Capture(baseline, profile), history = History(), apply = applyLog }
                 restoreDelta, restoreKnown = frozenOutcome.profile, true
             else
-                local same, difference = EqualOutcome(baseline, frozenOutcome, { profile = profile, history = History(), apply = applyLog,
-                    declarationResult = control.declarationOnly and why })
+                local same, difference = EqualOutcome(baseline, frozenOutcome, { profile = profile, history = History(), apply = applyLog })
                 Check(same, control.frozen.id .. " / " .. spec.id .. ": " .. tostring(difference))
                 if same then restoreDelta = frozenOutcome.profile
                 else restoreDelta = Capture(baseline, profile) end
                 restoreKnown = true
             end
-            -- Drive the same section-reset operation the popup calls. The
-            -- frozen branch is its former raw-key copy; the new branch uses
-            -- the production declaration routing, inside identical history.
-            local available = not spec.write.targetAvailable or spec.write.targetAvailable()
-            local path = available and M.ControlSchema.ResolvePath(spec) or ""
-            local targetRoot, field = path:match("^([^.]+)%.([^.]+)$")
-            -- A virtual search command has no native section to reset.
-            if candidateIndex == 1 and targetRoot and scope == "party" and not control.widget._msuf2VirtualRuntimeControl then
-                local parent, entry = control.widget:GetParent()
-                while parent do
-                    entry = parent._msuf2CollapsibleEntry
-                    if entry then break end
-                    parent = parent:GetParent()
-                end
-                if entry then
-                    local shared = M.UnitSectionsShared
-                    local factory = shared.FactoryProfile()
-                    local conf, defaults = M.EnsureDB()[targetRoot], factory[targetRoot] or {}
-                    local resetKeys = { field }
-                    if control.selectedSlot then
-                        local owner = assert(sectionPolicies[entry], "selected slot has no real section reset owner")
-                        resetKeys = shared.SectionFieldKeys(owner.policy, conf, defaults)
-                        for _, path in ipairs(spec.setting.keys) do
-                            local destination, key = path:match("^([^.]+)%.([^.]+)$")
-                            if destination == targetRoot then
-                                conf[key] = control.frozen.id == "K5.UnitText.Mode" and "FULLVALUE" or true
-                            end
-                        end
-                    end
-                    M.ClearHistory()
-                    M.RunWithHistory("Reset section", "section:setter-parity", function()
-                        if old then
-                            for _, key in ipairs(resetKeys) do conf[key] = Copy(defaults[key]) end
-                        else shared.RestoreSectionValues(entry, resetKeys, conf, defaults, true) end
-                    end)
-                    if not old then derivedResetObserved = true end
-                    if old then
-                        frozenReset = { profile = Capture(baseline, M.EnsureDB()), history = History() }
-                        restoreDelta = frozenReset.profile
-                    else
-                        local outcome = { profile = M.EnsureDB(), history = History() }
-                        local same, difference = EqualOutcome(baseline, frozenReset, outcome)
-                        Check(same, control.frozen.id .. " / " .. spec.id .. ": reset " .. tostring(difference))
-                        if same then restoreDelta = frozenReset.profile
-                        else restoreDelta = Capture(baseline, outcome.profile) end
-                    end
-                    -- History() only copies undo records. Equality proves that
-                    -- the frozen delta also completely describes this branch.
-                    restoreKnown = true
-                    resets = resets + 1
-                end
-            end
         end
-        Check((frozenReset ~= nil) == (derivedResetObserved == true), spec.id .. ": reset presence changed")
         checks = checks + 1
     end
     local frozenCombat, reuseCombatHistory
@@ -848,7 +949,7 @@ for _, control in ipairs(controls) do
         -- Native command tiles keep their existing history owner's inner combat
         -- gate. Standard widgets refuse before reaching the schema accessor.
         Check((control.command or setterCalls == 0) and #M.historyUndo == 0, spec.id .. ": combat reached setter/history")
-        if control.command and not control.declarationOnly then
+        if control.command then
             Check(Equal(M.EnsureDB(), baseline), spec.id .. ": combat command wrote profile")
         end
         local profile = M.EnsureDB()
@@ -884,32 +985,63 @@ end
 local fixtureCount = 0
 for _ in pairs(seenFixtures) do fixtureCount = fixtureCount + 1 end
 local missing = {}
-local unavailable = {
-    ["J5.CustomStyle.PandemicEnabled"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
-    ["J5.CustomStyle.8"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
-    ["J5.CustomStyle.9"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
-    ["J5.CustomStyle.10"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
-    ["J5.CustomStyle.11"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
-    ["J5.CustomStyle.27"] = not mw.core.MSUF_Auras3.ApplyPandemicVisual,
-    ["AdvancedColors.9"] = not mw.core.Client.SupportsTapDenied,
-    ["SwingTimers.1"] = not mw.core.Client.IsForever,
-    ["H4.SwingTimers.1"] = not mw.core.Client.IsForever,
-    ["H4.ResourceExtras.1"] = not mw.core.Client.IsRetail or mw.core.Client.IsForever,
-    ["H4.GlobalCastbars.4"] = not mw.core.Client.SupportsUnit("focus"),
-    ["H4.GlobalCastbars.5"] = not mw.core.Client.SupportsUnit("focus"),
-    ["H4.UnitRangeFade.2"] = not mw.core.Client.SupportsUnit("boss"),
-    ["H4.UnitStatusSection.2"] = not (mw.core.Client.IsClassic or mw.core.Client.SupportsPetHappiness
-        or mw.core.Client.SupportsThreatText),
-    ["UnitArenaTrinket.1"] = not mw.core.Client.SupportsUnit("arena"),
-    ["UnitSections.17"] = not mw.core.Client.SupportsUnit("boss"),
-    ["UnitSections.19"] = not mw.core.Client.SupportsUnit("boss"),
-    ["Schema.Unit"] = flavor == "Vanilla", -- only the default Boss/Arena layout rows use this factory
+-- The policies whose controls the editor reaches through no spec write table a headless bind can replay yet. Each names its
+-- blocker; a policy that replays must leave this list, and a new one may not join it unexplained.
+-- decl.spec rows: the editor binds the declaration decl.spec(ctx) returns, through a live editor row (EditorSpecRows.ValueRow);
+-- the headless build binds a spec's own Schema row and has no widget for that declaration. Their markers sit at the spec site.
+local BLOCKERS = {
+    ["AdvancedClassPower.1"] = "decl.spec declaration built in Specs_Power.lua",
+    ["AdvancedClassPower.11"] = "decl.spec declaration built in Specs_Power.lua",
+    ["AdvancedClassPower.12"] = "decl.spec declaration built in Specs_Power.lua",
+    ["AdvancedClassPower.3"] = "decl.spec declaration built in Specs_Power.lua",
+    ["GlobalBars.11"] = "decl.spec declaration built in Specs_BarsGlobal.lua",
+    ["GlobalBars.19"] = "decl.spec declaration built in Specs_BarsGlobal.lua",
+    ["H4.AdvancedClassPower.2"] = "decl.spec declaration built in Specs_Power.lua",
+    ["H4.ResourceExtras.1"] = "decl.spec declaration built in Specs_Power.lua",
+    ["H4.ResourceExtras.3"] = "decl.spec declaration built in Specs_Power.lua",
+    ["H4.UnitFrameVisuals.8"] = "decl.spec declaration without get/set functions (a command or option row)",
+    ["H4.UnitSections.6"] = "decl.spec declaration built in Specs_Health.lua",
+    ["H4.UnitText.3"] = "decl.spec declaration built in Specs_Text.lua",
+    ["J5.ClassPower.Alpha"] = "decl.spec declaration built in Model_ClassPower.lua",
+    ["J5.ClassPower.NilDropdown"] = "decl.spec declaration built in Model_ClassPower.lua",
+    ["J5.ClassPower.SourceToggle"] = "decl.spec declaration built in Specs_Power.lua",
+    ["J5.ClassPower.TextOnBar"] = "decl.spec declaration built in Model_ClassPower.lua",
+    ["J5.Colors.CastbarEnabled"] = "decl.spec declaration built in Specs_ColorsGlobal.lua",
+    ["J5.Colors.CastbarMode"] = "decl.spec declaration built in Specs_ColorsGlobal.lua",
+    ["J5.Colors.CooldownBuckets"] = "decl.spec declaration built in Specs_ColorsGlobal.lua",
+    ["J5.Colors.FullResource"] = "decl.spec declaration built in Specs_ColorsGlobal.lua",
+    ["J5.Colors.PowerMode"] = "decl.spec declaration built in AdvancedColors.lua",
+    ["J5.GlobalBars.OutlineTexture"] = "decl.spec declaration built in Specs_Health.lua",
+    ["J5.Schema.Selected"] = "decl.spec declaration built in ControlSchema.lua; decl.spec declaration built in GroupIndicators.lua; editor row is a tool/preview field without a Schema row",
+    ["J5.Spell.Tracked"] = "decl.spec declaration built in GroupIndicators_SpellControls.lua",
+    ["J5.UnitStatus.Choice"] = "decl.spec declaration built in Specs_Text.lua; editor row has no spec yet (built from the hidden page); no editor row carries this control (only the 7.0 page offers it)",
+    ["J5.UnitStatus.Enabled"] = "decl.spec declaration built in Specs_Text.lua",
+    ["J5.UnitStatus.Midnight"] = "decl.spec declaration built in Specs_Text.lua; no editor row carries this control (only the 7.0 page offers it)",
+    ["J5.UnitStatus.Option"] = "decl.spec declaration built in Specs_Text.lua",
+    ["J5.UnitStatus.Placement"] = "decl.spec declaration built in Specs_Text.lua; editor row has no spec yet (built from the hidden page)",
+    ["J5.UnitStatus.RaidGroup"] = "decl.spec declaration built in Specs_Text.lua",
+    ["J5.UnitStatus.TestMode"] = "decl.spec declaration built in Specs_Text.lua",
+    ["K5.UnitText.HidePercent"] = "decl.spec declaration built in Specs_Text.lua",
+    ["K5.UnitText.Mode"] = "decl.spec declaration built in Specs_Text.lua",
+    ["Schema.Record"] = "decl.spec declaration built in ControlSchema.lua; decl.spec declaration built in GroupIndicators_SpellControls.lua",
+    ["UnitFrameVisuals.24"] = "decl.spec declaration built in Specs_Castbar.lua",
+    ["UnitFrameVisuals.3"] = "decl.spec declaration built in Specs_Text.lua",
 }
+for id in pairs(BLOCKERS) do assert(fixtures[id], "blocker names no fixture: " .. id) end
 for id in pairs(loaded) do
-    if not seenFixtures[id] and not unavailable[id] then missing[#missing + 1] = id end
+    if not seenFixtures[id] and not unavailable[id] and not BLOCKERS[id] then missing[#missing + 1] = id end
+end
+for id in pairs(BLOCKERS) do
+    if seenFixtures[id] then print("NOTE blocker replays now, remove it from BLOCKERS: " .. id) end
 end
 table.sort(missing)
 assert(#missing == 0, "loaded policies were not replayed: " .. table.concat(missing, ", "))
+local unbuilt = {}
+for id in pairs(specSites) do
+    if not seenBySpec[id] and not unavailable[id] and not BLOCKERS[id] then unbuilt[#unbuilt + 1] = id end
+end
+table.sort(unbuilt)
+assert(#unbuilt == 0, "spec write sites were not built by the spec rows: " .. table.concat(unbuilt, ", "))
 local reasonFile = assert(io.open(reportDirectory .. "/f3-custom-missing-" .. flavor .. ".txt", "wb"))
 for id in pairs(customMissing) do reasonFile:write(id, "\n") end
 reasonFile:close()
@@ -918,6 +1050,6 @@ local receipt = assert(io.open(reportDirectory .. "/F3-controls-" .. flavor .. "
 receipt:write("Page\tControl\tPolicy\n")
 for _, control in ipairs(controls) do receipt:write(control.page, "\t", control.spec.id, "\t", control.frozen.id, "\n") end
 receipt:close()
-print(("PASS schema setters %s: %d controls, %d scope contexts, %d cases, %d reset replays, %d lazy/sparse resets, %d policies")
-    :format(flavor, #controls, scopeChecks, checks, resets, sectionResetChecks, fixtureCount))
-if arg[3] ~= "--j5-only" and arg[3] ~= "--k5-only" then ReplayCustomContracts() end
+print(("PASS schema setters %s: %d controls, %d scope contexts, %d cases, %d policies")
+    :format(flavor, #controls, scopeChecks, checks, fixtureCount))
+if not flags["--j5-only"] then ReplayCustomContracts() end

@@ -326,7 +326,7 @@ local function InstallClientFacts(target)
 
     -- Capability probes the Menu2 pages make while building. The GCD Bar section is
     -- offered only when the client can drive the bar C-side, which
-    -- MSUF_Menu2_GlobalCastbars.lua probes as C_Spell.GetSpellCooldownDuration plus
+    -- MSUF_Menu2_Tools_CastbarActions.lua probes as C_Spell.GetSpellCooldownDuration plus
     -- StatusBar:SetTimerDuration; the permissive region stub already answers the
     -- widget half. Every index carries the GCD rows: search drops them on a client
     -- whose own probe fails (M.CastbarGCDBarSupported in the static row filter), so
@@ -364,7 +364,7 @@ local function InstallClientFacts(target)
         Fail(target .. ": the client model placed this build as " .. tostring(client.Flavor)
             .. (client.IsForever and " (WoW Forever)" or ""))
     end
-    -- The regeneration pause and return pulse (MSUF_Menu2_ResourceExtras.lua) follow
+    -- The regeneration pause and return pulse (MSUF_Menu2_Model_ResourceExtras.lua) follow
     -- MSUF.CPBuilders.ManaRegenTimersSupported, which this flavor's class power file
     -- defines (definitions only at load) and which needs C_DurationUtil.CreateDuration.
     -- Every client has that API (Blizzard_APIDocumentationGenerated/
@@ -562,10 +562,8 @@ local function EnsureTable(owner, key)
 end
 
 --- Rebuilds one page in whatever view the menu state now selects. Menu2 slices hidden
---- lazy sections through construction timers, and a unit page reaches them two ways
---- (inline sections through UnitPage.BuildSectionLazy, registered sections through
---- spec.lazy). Both are forced eager for the rebuild, or the page would come back
---- without every lazily built section.
+--- lazy sections through construction timers; they run eagerly for the rebuild, or the
+--- page would come back without every lazily built section.
 local function RebuildPage(M, pageKey)
     local timer, menuTimer = _G.C_Timer, M.MenuTimer
     local after = timer and timer.After
@@ -579,15 +577,6 @@ local function RebuildPage(M, pageKey)
             return { Cancel = function() end }
         end
     end
-    local unitPage = type(M.UnitPage) == "table" and M.UnitPage or nil
-    local lazyBuilder = unitPage and unitPage.BuildSectionLazy
-    local registry = unitPage and type(unitPage._sectionRegistry) == "table" and unitPage._sectionRegistry or {}
-    local specLazy = {}
-    if unitPage then unitPage.BuildSectionLazy = nil end
-    for index = 1, #registry do
-        local spec = registry[index]
-        if type(spec) == "table" then specLazy[index] = spec.lazy; spec.lazy = false end
-    end
     M.InvalidatePage(pageKey)
     -- In game the page being built is the active one. Descriptions that register
     -- under the active page would otherwise stay under "home", outlive every
@@ -596,11 +585,6 @@ local function RebuildPage(M, pageKey)
     M.activeKey = pageKey
     local ok, result = pcall(M.BuildPageEntry, pageKey, true)
     M.activeKey = activeKey
-    for index = 1, #registry do
-        local spec = registry[index]
-        if type(spec) == "table" then spec.lazy = specLazy[index] end
-    end
-    if unitPage then unitPage.BuildSectionLazy = lazyBuilder end
     if timer then timer.After = after end
     if menuTimer then menuTimer.After, menuTimer.NewTimer = menuAfter, menuNewTimer end
     if not ok or result == nil then
@@ -621,7 +605,7 @@ local function VisitWorkspaceStates(M, capture)
     if type(M.InvalidatePage) ~= "function" or type(M.BuildPageEntry) ~= "function" then
         Fail("the Menu2 page lifecycle API did not load")
     end
-    local pages, visited = M.pages or {}, 0
+    local pages, visited = setmetatable({}, { __index = function(_, k) return M.PageDescriptor(k) end }), 0
     local laneTools = WORKSPACE_LANE_TOOLS
     if namespace.Client.IsRetail == true then
         laneTools = { unpack(WORKSPACE_LANE_TOOLS) }

@@ -49,7 +49,7 @@ local function ShareTable(current, previous, depth, budget)
         elseif kind ~= "string" and kind ~= "number" and kind ~= "boolean" then
             equal = false
         elseif IsSecret(value) or IsSecret(older) or value ~= older
-            or (kind == "number" and value == 0 and 1 / value ~= 1 / older) then
+            or (kind == "number" and value == 0 and string.format("%g", value) ~= string.format("%g", older)) then
             equal = false
         end
     end
@@ -172,9 +172,8 @@ end
 local function Invoke(id, method, value, roots)
     local provider = providers[id]
     if not provider or type(provider[method]) ~= "function" then return false, "Profile provider unavailable." end
-    local state = { label = "profile workbench " .. id .. " " .. method }
-    local ok, result, why = MSUF.RunIntegrationCall(state, provider[method], value, roots)
-    if not ok or result == false or result == nil then return false, why or "Profile provider failed." end
+    local result, why = provider[method](value, roots)
+    if result == false or result == nil then return false, why or "Profile provider failed." end
     return result
 end
 function W.Snapshot()
@@ -267,6 +266,9 @@ function W.DeletePoint(id)
     return false
 end
 local RestoreProviders
+-- ApplySnapshot's apply in its own turn (MSUF.RunEach): a raise goes to the error handler
+-- and ApplySnapshot still rolls back the providers and core the apply may have half-written.
+local APPLY_TURN = { true }
 function W.Rollback(snapshot)
     local restored, why = RestoreProviders(snapshot)
     if not restored then return false, why end
@@ -310,13 +312,12 @@ function W.ApplySnapshot(snapshot, label)
     if not valid or type(candidate.core) ~= "table" then return false, "Invalid restore point." end
     -- Saved versions can outlive a profile schema. Repair a private core
     -- before the checkpoint or any provider restore touches live settings.
-    local staged, normalized, normalizeWhy = MSUF.RunIntegrationCall({ label = "profile restore normalization" },
-        MSUF.ProfileImportReview.PrepareSnapshot, candidate.core)
-    if not staged or not normalized then return false, normalizeWhy or "Invalid restore point." end
+    local normalized, normalizeWhy = MSUF.ProfileImportReview.PrepareSnapshot(candidate.core)
+    if not normalized then return false, normalizeWhy or "Invalid restore point." end
     local checkpoint, checkpointWhy = W.Checkpoint(label or "Before profile change", true)
     if not checkpoint then return false, checkpointWhy end
     local prepared = MSUF.History.PrepareHistoryChange(label, "profile-workbench")
-    local completed, failure, rollback = false, nil, true
+    local completed, failure = false, nil
     local nativeAttempted = false
     local oldLayout = before.core.general and before.core.general.blizzardEditModeSnapshot
     local newLayout = normalized.general and normalized.general.blizzardEditModeSnapshot
@@ -325,21 +326,20 @@ function W.ApplySnapshot(snapshot, label)
     local function Apply()
         local restored, restoreWhy = RestoreProviders(candidate)
         if not restored then failure = restoreWhy return end
-        completed, failure = MSUF.ProfileImportReview.Commit(normalized, true)
-        if completed and applyLayout then
+        local committed
+        committed, failure = MSUF.ProfileImportReview.Commit(normalized, true)
+        if committed and applyLayout then
             nativeAttempted = true
             MSUF.PublicGlobals.MSUF_BlizzardEditMode_ApplyProfileSnapshot()
         end
+        completed = committed -- last: a raise above leaves it false
     end
-    local function Finish(success)
-        if success and completed then return end
-        rollback = RestoreProviders(before)
+    MSUF.RunEach(APPLY_TURN, Apply)
+    if not completed then
+        local rollback = RestoreProviders(before)
         Fields.StripExternal(before.core)
         rollback = MSUF.ProfileImportReview.Commit(before.core, true) and rollback
         if nativeAttempted then MSUF.PublicGlobals.MSUF_BlizzardEditMode_ApplyProfileSnapshot() end
-    end
-    local committed = MSUF.RunLabeledStep("profile restore transaction", Apply, Finish)
-    if not committed or not completed then
         return false, rollback and failure or "Profile provider rollback failed. Use the saved restore point."
     end
     MSUF.History.CommitPreparedHistory(prepared)

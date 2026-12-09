@@ -347,9 +347,8 @@ function W.AttachEditFocus(widget, key, component, slot, opts)
     end
     return widget
 end
-local UNIT_EDIT_FOCUS_OPTS, GROUP_EDIT_FOCUS_OPTS = { source = "menu2-unit" }, { source = "menu2-group" }
+local UNIT_EDIT_FOCUS_OPTS = { source = "menu2-unit" }
 function W.AttachUnitEditFocus(widget, unit, component, slot) return W.AttachEditFocus(widget, unit, component, slot, UNIT_EDIT_FOCUS_OPTS) end
-function W.AttachGroupEditFocus(widget, key, component, slot) return W.AttachEditFocus(widget, key, component, slot, GROUP_EDIT_FOCUS_OPTS) end
 -- Private hand-off to the other widget files (see the file header). They load
 -- right after this file and read these once at load.
 local Shared = {
@@ -525,93 +524,7 @@ function W.ControlCardBackdrop(parent, x, y, width, height, bg, border)
     if card.SetHitRectInsets then card:SetHitRectInsets(0, 0, 0, 0) end
     return card
 end
--- Screenshot preview used by the onboarding tours. The art is plain, so the
--- well only has to letterbox it at `spec.aspect` (2:1 by default) into the
--- width the caller has left, and match the rim of the card it sits in.
--- Returns the well plus the height it consumed so callers can size the card.
-function W.PreviewImage(parent, spec, x, y, width)
-    if not (parent and type(spec) == "table" and type(spec.texture) == "string" and spec.texture ~= "") then
-        return nil, 0
-    end
-    local frameWidth = max(80, floor((tonumber(width) or 200) + 0.5))
-    local aspect = tonumber(spec.aspect) or 2
-    if aspect <= 0 then aspect = 2 end
-    local frameHeight = max(40, floor(frameWidth / aspect + 0.5))
-    local well = T.Panel(parent, nil, T.colors.coreShadow or T.colors.bg, T.colors.pillEdge or T.colors.borderSoft)
-    well:SetPoint("TOPLEFT", parent, "TOPLEFT", floor((tonumber(x) or 0) + 0.5), floor((tonumber(y) or 0) + 0.5))
-    well:SetSize(frameWidth, frameHeight)
-    T.ApplySurface(well, "card")
-    if well.EnableMouse then well:EnableMouse(false) end
-    local image = PixelLayoutRegion(well:CreateTexture(nil, "ARTWORK", nil, 2))
-    image:SetPoint("TOPLEFT", well, "TOPLEFT", 3, -3)
-    image:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -3, 3)
-    image:SetTexture(spec.texture)
-    local coords = spec.texCoord
-    if type(coords) == "table" and #coords >= 4 then
-        image:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
-    end
-    well.image = image
-    return well, frameHeight
-end
 -- W.Color and W.ParseHexColor: MSUF_Menu2_ColorPicker.lua, loaded next.
-
-local function SetTileVisual(btn, active, hover)
-    if not btn then return end
-    if btn.SetBackdropColor then
-        if active then
-            btn:SetBackdropColor(0.100, 0.180, 0.300, hover and 0.98 or 0.92)
-            btn:SetBackdropBorderColor(0.260, 0.620, 1.000, 1.00)
-        elseif hover then
-            btn:SetBackdropColor(0.115, 0.135, 0.185, 0.95)
-            btn:SetBackdropBorderColor(0.380, 0.450, 0.620, 0.95)
-        else
-            btn:SetBackdropColor(0.045, 0.052, 0.076, 0.92)
-            btn:SetBackdropBorderColor(0.190, 0.220, 0.310, 0.85)
-        end
-    end
-    if btn._label then
-        if active then
-            btn._label:SetTextColor(0.95, 1.00, 1.00, 1)
-        else
-            btn._label:SetTextColor(0.74, 0.80, 0.90, 0.95)
-        end
-    end
-end
-W.SetTileVisual = SetTileVisual
-
--- The client's standard font (FrameXML sets it before any addon loads).
-local TILE_BADGE_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
--- Growth and layout tiles (unit Boss layout, group Growth) mark the first
--- frame of their mini preview with a "1" badge and the growth direction with
--- an arrow. Both are built on first use and reused on every repaint.
-function W.EnsureTileFirstBadge(btn)
-    if not btn._firstText then
-        btn._firstText = PixelLayoutRegion(btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-        if btn._firstText.SetFont then btn._firstText:SetFont(TILE_BADGE_FONT, T.FontSize("micro"), "OUTLINE") end
-        btn._firstText:SetText("1")
-        btn._firstText:SetTextColor(0, 0, 0, 1)
-    end
-    return btn._firstText
-end
-function W.PaintTileDirectionArrow(btn, info, labelH)
-    if not btn._arrow then
-        btn._arrow = PixelLayoutRegion(btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-        if btn._arrow.SetFont then btn._arrow:SetFont(TILE_BADGE_FONT, T.FontSize("caption"), "OUTLINE") end
-        btn._arrow:SetTextColor(T.colors.accent[1], T.colors.accent[2], T.colors.accent[3], 0.95)
-    end
-    btn._arrow:SetText(info.arrow)
-    btn._arrow:ClearAllPoints()
-    if info.dy == -1 then
-        btn._arrow:SetPoint("BOTTOM", btn, "BOTTOM", 0, labelH + 1)
-    elseif info.dy == 1 then
-        btn._arrow:SetPoint("TOP", btn, "TOP", 0, -4)
-    elseif info.dx == 1 then
-        btn._arrow:SetPoint("RIGHT", btn, "RIGHT", -4, labelH * 0.5)
-    else
-        btn._arrow:SetPoint("LEFT", btn, "LEFT", 4, labelH * 0.5)
-    end
-    btn._arrow:Show()
-end
 
 local function ToggleBadge(label, enabled)
     return { text = M.Format(enabled and "%s On" or "%s Off", M.TranslateText(label)), kind = enabled and "accent" or "muted", showWhenClosed = true }
@@ -647,28 +560,4 @@ function W.PickerInput(parent, width, numeric)
     -- Numeric channel values use the checkbox "control" role; hex stays as is.
     if numeric and T.ApplyMenuFont then T.ApplyMenuFont(edit, 0, "control") end
     return edit
-end
-
-function W.PaintNavigationTexture(icon, theme, key)
-    local grid = theme.navIconGrid and theme.navIconGrid[key]
-    if grid and theme.media and theme.media.navIcons then
-        icon:SetTexture(theme.media.navIcons)
-        icon:SetTexCoord(grid[1] / 8, (grid[1] + 1) / 8, grid[2] / 8, (grid[2] + 1) / 8)
-    elseif theme.media and theme.media.logo then
-        icon:SetTexture(theme.media.logo)
-        icon:SetTexCoord(0.075, 0.925, 0.075, 0.925)
-    end
-end
-
-function W.OnboardingScene(parent, theme, x, top, width, washHeight)
-    local scene = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
-    scene:SetPoint("TOPLEFT", parent, "TOPLEFT", x, top)
-    scene:SetWidth(width)
-    local wash = PixelLayoutRegion(scene:CreateTexture(nil, "BACKGROUND", nil, 0))
-    wash:SetPoint("TOPLEFT", scene, "TOPLEFT", 0, 0)
-    wash:SetPoint("TOPRIGHT", scene, "TOPRIGHT", 0, 0)
-    wash:SetHeight(washHeight)
-    wash:SetTexture((theme.media and theme.media.gradV) or "Interface\\Buttons\\WHITE8X8")
-    wash:SetVertexColor(theme.colors.coreBlue[1], theme.colors.coreBlue[2], theme.colors.coreBlue[3], 0.055)
-    return scene
 end

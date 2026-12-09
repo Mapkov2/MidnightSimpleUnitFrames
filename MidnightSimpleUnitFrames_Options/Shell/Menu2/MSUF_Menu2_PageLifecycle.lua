@@ -247,9 +247,24 @@ end
 ---                   that changes only these switches the view instead of rebuilding;
 ---   rebuildsItself  true when the page's frame structure follows its saved data
 ---                   from the first build on (see M.PageRebuildsItself).
----   refreshInPlace  true when pooled rows handle keep-scroll editor refreshes.
+---   refreshInPlace  true when pooled rows handle keep-scroll editor refreshes;
+---   copyLink        true for a unit page whose editor owns its rows: the hidden build
+---                   only registers the page's copy link (EditorPilot.RegisterCopyLink).
+M.editorSources = {}
+-- Castbars is an editor source without a navigation page of its own; code that looks pages up by key (titles) still finds its descriptor.
+setmetatable(M.pages, { __index = function(_, key)
+    if key == "opt_castbar" then return M.editorSources[key] end
+end })
+function M.RegisterEditorSource(key, spec)
+    UnitTexturePageView(key, spec)
+    M.editorSources[key] = spec
+end
+function M.PageDescriptor(key)
+    return M.pages[key] or M.editorSources[key]
+end
 function M.RegisterPage(key, spec)
     if type(key) ~= "string" or type(spec) ~= "table" then return end
+    if M.editorSources[key] then M.editorSources[key] = spec return end
     UnitTexturePageView(key, spec)
     if not M.pages[key] then M.pageOrder[#M.pageOrder + 1] = key end
     M.pages[key] = spec
@@ -271,6 +286,8 @@ local function MenuShown()
 end
 local InvalidatePageEntries
 local BUILD_LAYOUT_ONLY_RELAYOUT = { skipStateRefresh = true }
+-- The content height of a copy-link page (spec.copyLink), whose hidden build holds no rows.
+local COPY_LINK_PAGE_HEIGHT = 42
 local function RelayoutBuiltPageBuilders(ctx)
     local builders = ctx._msuf2PageBuilders
     if type(builders) ~= "table" then return end
@@ -299,7 +316,8 @@ local function BuildPageEntry(key, hidden)
     local CONTENT_W, CONTENT_H = M.GetContentMetrics()
     if not M.scrollChild then return nil end
     key = ALIASES[key or ""] or key or "home"
-    local spec = M.pages[key]
+    local spec = M.PageDescriptor(key)
+    if M.editorSources[key] and not hidden then return nil end
     local specVersion = spec and spec.version
     local layoutVersion = M._msuf2LayoutVersion or 0
     local layoutSlot = M.CurrentPageLayoutSlot(key)
@@ -334,7 +352,7 @@ local function BuildPageEntry(key, hidden)
             cached = nil
         end
     end
-    if cached and cached.hiddenBuild == true and not hidden then
+    if cached and cached.hiddenBuild and not hidden then
         M.DisposePageHeader(cached)
         if cached.wrapper and cached.wrapper.Hide then cached.wrapper:Hide() end
         if cached.wrapper and cached.wrapper.SetParent then cached.wrapper:SetParent(nil) end
@@ -346,10 +364,7 @@ local function BuildPageEntry(key, hidden)
         cached = nil
     end
     if cached then
-        if cached.layoutSlot ~= layoutSlot then
-            M.RefreshPageAreas(cached)
-            cached.layoutSlot = layoutSlot
-        end
+        cached.layoutSlot = layoutSlot
         return cached
     end
     if not registryCleared then ClearSearchRegistryPage(key) end
@@ -372,19 +387,23 @@ local function BuildPageEntry(key, hidden)
         layoutSlot = layoutSlot,
         layoutWidth = CONTENT_W,
         layoutHeight = CONTENT_H,
-        hiddenBuild = hidden and true or false,
+        hiddenBuild = hidden == true,
     }
     M.cache[key] = entry
     M.RememberPageLayoutVariant(key, entry)
     local ctx = M.CreateContext(key, wrapper, entry)
-    M.BuildSecondaryPageNav(ctx, key)
     entry._msuf2PendingContentHeight = nil
     ctx._msuf2DeferContentHeight = true
     local result
-    if spec and type(spec.build) == "function" then
+    if spec and (spec.copyLink or type(spec.build) == "function") then
         entry._msuf2Building = true
         ctx._msuf2Building = true
-        result = spec.build(ctx)
+        if spec.copyLink then
+            ctx:SetContentHeight(COPY_LINK_PAGE_HEIGHT)
+            M.EditorPilot.RegisterCopyLink(key)
+        else
+            result = spec.build(ctx)
+        end
         ctx._msuf2Building = nil
         entry._msuf2Building = nil
         RelayoutBuiltPageBuilders(ctx)
@@ -429,7 +448,10 @@ function M.SelectPage(key)
     -- Unknown slash/deep-link targets must never hide the current page and
     -- leave an empty content area. Removed legacy pages and typos safely land
     -- on the Dashboard instead.
-    if not (M.pages and M.pages[key]) then key = "home" end
+    if M.editorSources[key] or M.EditorRoutes.Workspace(key) then
+        return M.EditorPilot.Navigate(key)
+    end
+    if not M.pages[key] then key = "home" end
     if key ~= "profiles" then M.resumeUnitFrameSetupOnImport = nil end
     local restoreExpandedFixedPreview = M.ConsumeFixedPreviewExpansionForSelection(key)
     if M.activeKey and key ~= M.activeKey then M.ClearPendingFixedPreviewExpansion() end
@@ -465,14 +487,12 @@ function M.SelectPage(key)
         cached.wrapper:Show()
         M.RunEntryRefreshers(cached)
         QueueVisiblePageLayoutSettle(key, cached)
-        M.ResumeClassPowerPreview("SELECT_CACHED", key)
         M.ResumeGFNativePreviews("SELECT_CACHED", key)
         M.RunStickyHeaderActivation()
         M.RequestBossPagePreviewForKey(key)
         M.RequestGFPagePreviewForKey(key)
         if hasPendingFocus then M.FocusRequestedSection(key, { flash = true }) end
         if M.RefreshToolbarPageReset then M.RefreshToolbarPageReset() end
-        M.GuidedTourOnPageSelected(key)
         M.RefreshLayerOverviewContext()
         return true
     end
@@ -522,7 +542,6 @@ function M.SelectPage(key)
     M.RememberPrimaryNavPage(key)
     M.RunEntryRefreshers(entry)
     QueueVisiblePageLayoutSettle(key, entry)
-    M.ResumeClassPowerPreview("SELECT_PAGE", key)
     M.ResumeGFNativePreviews("SELECT_PAGE", key)
     M.SetTitle(key)
     M.UpdateNav(key)
@@ -530,7 +549,6 @@ function M.SelectPage(key)
     M.RequestBossPagePreviewForKey(key)
     M.RequestGFPagePreviewForKey(key)
     if hasPendingFocus then M.FocusRequestedSection(key, { flash = true }) end
-    M.GuidedTourOnPageSelected(key)
     -- A spec-version invalidation may have occurred inside this SelectPage.
     -- The local restore decision already owns that transition, so do not leave
     -- a second one-shot intent behind for an unrelated later navigation.
@@ -570,8 +588,8 @@ InvalidatePageEntries = function(key)
         -- Invalidated wrappers are released (hidden and unparented), never
         -- pooled: the next SelectPage builds the page from scratch, and WoW
         -- never frees a frame. So invalidation stays rare and deliberate: a
-        -- page that rebuilds itself, a page spec version bump, a search
-        -- re-index or guided-tour transitions.
+        -- page that rebuilds itself, a page spec version bump or a search
+        -- re-index.
         -- Undo, redo and page resets repaint in place instead
         -- (M.RepaintPageAfterDataChange), and declared views switch between
         -- cached entries (variantKey).

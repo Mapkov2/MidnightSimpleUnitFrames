@@ -10,7 +10,6 @@ login.activeProfile = "Profile01"
 login.boundDBIsActiveProfile = true
 login.character = "Char01-Realm01"
 login.pool[1] = "Profile01"
-login.rebindChangedPaths = 0
 exists.account[1] = "char"
 exists.account[2] = "classPowerLayoutCache"
 exists.account[3] = "global"
@@ -27,6 +26,7 @@ profile["Profile01"].focus.portraitBlizzardDirection = nil
 profile["Profile01"].focus.screenPositionHeight = 1080
 profile["Profile01"].focustarget.portraitBlizzardDirection = nil
 profile["Profile01"].focustarget.screenPositionHeight = 1080
+profile["Profile01"].general.castbarHideLongCasts = nil
 profile["Profile01"].gf_mythicraid.screenPositionHeight = nil
 profile["Profile01"].gf_party.screenPositionHeight = nil
 profile["Profile01"].gf_raid.screenPositionHeight = nil
@@ -95,6 +95,7 @@ roundtrip.Profile01.excepted[".general.blizzardEditModeSnapshot.tooltip.relative
 roundtrip.Profile01.excepted[".general.blizzardEditModeSnapshot.tooltip.relativeTo"] = "editModeOptIn dropped: \"UIParent\" -> nil"
 roundtrip.Profile01.excepted[".general.blizzardEditModeSnapshot.tooltip.x"] = "editModeOptIn dropped: -83.5 -> nil"
 roundtrip.Profile01.excepted[".general.blizzardEditModeSnapshot.tooltip.y"] = "editModeOptIn dropped: 440.5 -> nil"
+roundtrip.Profile01.excepted[".general.castbarHideLongCasts"] = "filledOnImport added: nil -> true"
 roundtrip.Profile01.excepted[".gf_mythicraid.screenPositionHeight"] = "screenReference added: nil -> 1080"
 roundtrip.Profile01.excepted[".gf_party.screenPositionHeight"] = "screenReference added: nil -> 1080"
 roundtrip.Profile01.excepted[".gf_raid.screenPositionHeight"] = "screenReference added: nil -> 1080"
@@ -267,7 +268,10 @@ roundtrip.Profile01.excepted[".suiteModules.xpBar.customFill"] = "suiteOwned dro
 roundtrip.Profile01.excepted[".suiteModules.xpBar.customPanel"] = "suiteOwned dropped: \"111820\" -> nil"
 roundtrip.Profile01.excepted[".targettarget.portraitBlizzardDirection"] = "filledOnImport added: nil -> \"AUTO\""
 [Forever]
+login.rebindChangedPaths = 39
 profile["Profile01"].arena.screenPositionHeight = nil
 roundtrip.Profile01.excepted[".arena.screenPositionHeight"] = "screenReference added: nil -> 1080"
 [Mainline]
+login.rebindChangedPaths = 0
 profile["Profile01"].arena.screenPositionHeight = 1080
+profile["Profile01"].auras3.shared.animateNewIcons = nil

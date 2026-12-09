@@ -1,0 +1,575 @@
+-- Colors page: Frames sections (bar gradients, background tint, global coloring, unit, bar, castbar, highlight and
+-- combat feedback colors) and the painter categories, over the Frames model (Model/MSUF_Menu2_Model_Colors_Frames.lua).
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local Parts = M.AdvancedColorsParts
+local ApiCall = Parts.ApiCall
+local ApiRGB = Parts.ApiRGB
+local ApiValue = Parts.ApiValue
+-- The frozen J5.Colors.CastbarMode / CastbarEnabled setters (tools/tests/menu_schema_setter_legacy.lua) run at their
+-- marked write sites below and name this apply.
+local ApplyCastbarColors = Parts.ApplyCastbarColors
+local ApplyColors = Parts.ApplyColors
+local ApplyGameplayColors = Parts.ApplyGameplayColors
+local ApplyUnitframeColorWithReload = Parts.ApplyUnitframeColorWithReload
+local BAR_MODE_CARDS = Parts.BAR_MODE_CARDS
+local BossHighlightRow = Parts.BossHighlightRow
+local Build = Parts.Build
+local ButtonAt = Parts.ButtonAt
+local COLOR_DATA = Parts.COLOR_DATA
+local ClearRGB = Parts.ClearRGB
+local ColorAPI = Parts.ColorAPI
+local ColorValueAt = Parts.ColorValueAt
+local ColorsSection = Parts.ColorsSection
+local CurrentBarsScope = Parts.CurrentBarsScope
+local DB = Parts.DB
+local G = Parts.G
+local GP = Parts.GP
+local GRADIENT_RESET = Parts.GRADIENT_RESET
+local Gameplay = Parts.Gameplay
+local GradientColorRow = Parts.GradientColorRow
+local HEALTH_FX_COLOR_ROWS = Parts.HEALTH_FX_COLOR_ROWS
+local LabelAt = Parts.LabelAt
+local LaterColorsSection = Parts.LaterColorsSection
+local Meta = Parts.Meta
+local MoveWidget = Parts.MoveWidget
+local NormalizeScopeKey = Parts.NormalizeScopeKey
+local Owned = Parts.Owned
+local RegisterControl = Parts.RegisterControl
+local ResetAt = Parts.ResetAt
+local ResetGradientColors = Parts.ResetGradientColors
+local ResetNPCColors = Parts.ResetNPCColors
+local ResetUnitframeColors = Parts.ResetUnitframeColors
+local RowColorAt = Parts.RowColorAt
+local RowMeta = Parts.RowMeta
+local Schema = Parts.Schema
+local SchemaRows = Parts.SchemaRows
+local ScopeHasOverride = Parts.ScopeHasOverride
+local SetControlEnabled = Parts.SetControlEnabled
+local SetControlsEnabled = Parts.SetControlsEnabled
+local SetGeneralRGB = Parts.SetGeneralRGB
+local SetTableRGB = Parts.SetTableRGB
+local SliderAt = Parts.SliderAt
+local SwitchAt = Parts.SwitchAt
+local T = Parts.T
+local TableRGB = Parts.TableRGB
+local TrText = Parts.TrText
+local UnitColorRows = Parts.UnitColorRows
+local ValueDropdownAt = Parts.ValueDropdownAt
+local ValueSliderAt = Parts.ValueSliderAt
+local ValueSwitchAt = Parts.ValueSwitchAt
+local ValueTextPairs = Parts.ValueTextPairs
+local ValueToggleAt = Parts.ValueToggleAt
+local W = Parts.W
+local floor = Parts.floor
+local max = Parts.max
+local min = Parts.min
+
+function Build.BarGradients(ctx, b)
+    local values, sectionW = GP.SCOPE_VALUES or {}, ctx.width or 720
+    local function HasOverride(value) return value ~= "shared" and ScopeHasOverride(value, "hlOverride") end
+    local scopeMetrics = W.MeasureScopeOverrideBar(values, { width = sectionW, hasOverride = HasOverride })
+    local scopeBottom = (scopeMetrics and scopeMetrics.bottomY) or -40
+    local colorY = math.min(-104, scopeBottom - 54)
+    local compact = sectionW < 560
+    local resetY = compact and (colorY - 86) or (colorY - 44)
+    return LaterColorsSection(b, "colors_bar_gradients", "Bar Gradient Colors", math.abs(resetY) + 54, true, function(section)
+        local scopeSpec = { id = Meta("bar_gradient.scope.selector", "ephemeral").controlId,
+            kind = "segment", scope = "colors", applyDomain = "selection", scopeOwner = true,
+            setting = "general.hpPowerTextSelectedKey", get = CurrentBarsScope, values = values,
+            write = { source = G, convert = NormalizeScopeKey,
+                after = function()
+                    if M.RequestRefresh then M.RequestRefresh(ctx, "bar-gradient-color-scope")
+                    elseif M.Refresh then M.Refresh(ctx) end
+                end
+            } --[[schema setter: J5.Colors.Scope]] }
+        scopeSpec.set = Schema.Setter(scopeSpec)
+        local scopeBar = W.ScopeOverrideBar(ctx, section, {
+            values = values, width = sectionW, getValue = CurrentBarsScope,
+            setValue = scopeSpec.set,
+            hasOverride = HasOverride,
+        })
+        RegisterControl(scopeBar, Meta("bar_gradient.scope.selector", "ephemeral"), "Editing:", "segment", values)
+        Schema.ScopeOwner(scopeBar, "colors", nil, "general.hpPowerTextSelectedKey")
+        Schema.Custom(scopeBar, scopeSpec)
+        local hint = W.Text(section, "Health and Power use separate gradient colors. Choosing a color creates a custom Bars override for the selected scope.",
+            14, colorY + 28, sectionW - 28, T.colors.muted)
+        hint:SetJustifyH("LEFT")
+        SchemaRows(ctx, section, {
+            GradientColorRow("health", { 14, colorY, compact and 180 or 190, 52 }),
+            GradientColorRow("power", { compact and 14 or math.max(360, floor(sectionW * 0.50)),
+                compact and (colorY - 38) or colorY, compact and 180 or 190, 52 }),
+        })
+        Owned(ButtonAt(section, GRADIENT_RESET.label, 14, resetY, 180, ResetGradientColors, GRADIENT_RESET.path), "barGradients")
+    end)
+end
+
+function Build.Background(ctx, b)
+    local background = ColorsSection(b, "colors_background", "Bar Background Tint", 384, false)
+    LabelAt(background, "Fill and color mode affect only the health background; foreground health coloring stays independent.", 12, -8, 660,
+        "GameFontHighlightSmall", T.colors.muted)
+    LabelAt(background, "Texture comes from Bars; preview uses Player background opacity multiplied by tint opacity.", 12, -24, 660, "GameFontHighlightSmall",
+        T.colors.muted)
+    local refreshBackgroundPreview
+    -- A mode setter of ColorsBackgroundMode (looked up when it runs) that repaints the preview afterwards.
+    local function ThenRefresh(name)
+        return function(value)
+            M.ColorsBackgroundMode[name](value)
+            if refreshBackgroundPreview then refreshBackgroundPreview() end
+        end
+    end
+    ValueDropdownAt(ctx, background, "Background Fill", 12, -46,
+        ValueTextPairs "full=Full bar|missing=Missing health only", 300,
+        M.ColorsBackgroundMode.GetFill, ThenRefresh("SetFill"), Meta("background.fill_mode"))
+    ValueDropdownAt(ctx, background, "Background Color", 340, -46,
+        ValueTextPairs "custom=Custom tint|match_health=Match health bar|class=Class color|health_gradient=Health gradient", 320,
+        M.ColorsBackgroundMode.GetColor, ThenRefresh("SetColor"), Meta("background.color_mode"))
+    local previewWidth = max(300, min(648, (background._msuf2Width or ctx.width or 720) - 24))
+    local previewPanel = T.Panel(background, nil, T.colors.panel2 or { 0.014, 0.038, 0.072, 0.92 }, T.colors.borderSoft)
+    previewPanel:SetPoint("TOPLEFT", background, "TOPLEFT", 12, -104)
+    previewPanel:SetSize(previewWidth, 66)
+    local previewLabel = T.Font(previewPanel, "GameFontNormalSmall", "Preview", T.colors.muted)
+    previewLabel:SetPoint("TOPLEFT", previewPanel, "TOPLEFT", 12, -8)
+    local previewMode = T.Font(previewPanel, "GameFontHighlightSmall", "", T.colors.muted)
+    previewMode:SetPoint("TOPRIGHT", previewPanel, "TOPRIGHT", -12, -8)
+    previewMode:SetJustifyH("RIGHT")
+    local previewTrack = T.Panel(previewPanel, nil, { 0.006, 0.012, 0.024, 1 }, T.colors.borderSoft)
+    previewTrack:SetPoint("TOPLEFT", previewPanel, "TOPLEFT", 12, -28)
+    previewTrack:SetPoint("TOPRIGHT", previewPanel, "TOPRIGHT", -12, -28)
+    previewTrack:SetHeight(22)
+    local previewState = { mode = previewMode, healthFraction = .62 }
+    previewState.surface = M.PreviewHelpers.NewRuntimeUnitSurface(previewTrack, "player", { hp = .62 })
+
+    local opacityWarning = LabelAt(background,
+        "Background opacity is set to 0%.\nColor changes are invisible. Increase Opacity under More Options in the tint color picker.",
+        12, -222, previewWidth, "GameFontHighlightSmall", T.colors.warning)
+    opacityWarning:SetHeight(42)
+    local backgroundEntry = background._msuf2CollapsibleEntry
+    local warningVisible, warningSummary
+    refreshBackgroundPreview = function()
+        local _, _, _, alpha = ApiRGB("GetClassBarBgColor", 0, 0, 0)
+        local transparent = alpha == 0
+        if warningVisible ~= transparent then
+            warningVisible = transparent
+            opacityWarning:SetShown(transparent)
+            if transparent then
+                backgroundEntry._msuf2UXSummary = warningSummary
+                W.SetCollapsibleSummary(background, TrText("Background opacity is set to 0%."))
+                warningSummary = backgroundEntry._msuf2UXSummary
+                warningSummary:SetTextColor(T.colors.warning[1], T.colors.warning[2], T.colors.warning[3])
+            elseif warningSummary then
+                warningSummary:Hide()
+                backgroundEntry._msuf2UXSummary = nil
+                backgroundEntry._msuf2RefreshLayout()
+            end
+        end
+        if previewPanel.IsVisible and not previewPanel:IsVisible() then return false end
+        return M.RefreshHealthBackgroundInlinePreview(previewState)
+    end
+    local function ApplyBackgroundColorPreview()
+        ApplyColors()
+        refreshBackgroundPreview()
+    end
+    Owned(ColorValueAt(ctx, background, "Bar background tint", 12, -188,
+        function() return ApiRGB("GetClassBarBgColor", 0, 0, 0) end,
+        function(r, g, c, a)
+            local nextAlpha = type(a) == "number" and a or nil
+            local ok = nextAlpha ~= nil and ApiCall("SetClassBarBgColor", r, g, c, nextAlpha)
+                or ApiCall("SetClassBarBgColor", r, g, c)
+            if not ok then
+                SetGeneralRGB("classBarBg", r, g, c, nextAlpha)
+                ApplyColors()
+            end
+            refreshBackgroundPreview()
+        end,
+        nil, nil, Meta("general.classBarBg"), { 0, 0, 0 }), "unitColors")
+    ValueToggleAt(ctx, background, "Custom color in Dark Mode", 12, -280,
+        function() return G().darkBgCustomColor == true end,
+        { write = { source = G, boolean = true, after = ApplyBackgroundColorPreview
+        } --[[schema setter: J5.Colors.DarkBackground]] },
+        Meta("background.dark_mode_custom_color"))
+    Owned(ButtonAt(background, "Reset to black", 12, -326, 140, function()
+        if not ApiCall("ResetClassBarBgColor") then
+            ClearRGB(G(), "classBarBg")
+            ApplyUnitframeColorWithReload()
+        end
+        refreshBackgroundPreview()
+    end, "background.reset_to_black"), "unitColors")
+    if M.TrackCollapsibleRefresh then M.TrackCollapsibleRefresh(ctx, background, refreshBackgroundPreview)
+    elseif M.TrackRefresh then M.TrackRefresh(ctx, refreshBackgroundPreview) end
+    if ctx.entry then ctx.entry._msuf2HealthBackgroundInlinePreviewRefresh = refreshBackgroundPreview end
+end
+
+function Build.Appearance(ctx, b)
+    local appearance = ColorsSection(b, "colors_appearance", "Unitframe Global Coloring", 290, true)
+    local refreshBarModeControls
+    -- The leading mode row retains the canonical Search/input owner.
+    local appearanceW = appearance._msuf2Width or ctx.width or 720
+    local modeRowW = min(appearanceW, 740) - 24
+    local mode, dark, strength, switch = Parts.BAR_MODE, Parts.DARK_TONE, Parts.GRADIENT_STRENGTH, Parts.HEALTH_GRADIENT
+    -- The row's own write (the one the editor runs), then this page's controls at once.
+    local function SetBarMode(value)
+        mode.set(value)
+        if refreshBarModeControls then refreshBarModeControls() end
+    end
+    local modeRow = W.Segment(appearance, mode.label, mode.values, modeRowW)
+    MoveWidget(modeRow, appearance, 12, -10, modeRowW)
+    local modeMeta = RowMeta(mode)
+    Schema.Bind(ctx, modeRow, { id = modeMeta.controlId, kind = mode.kind, labelKey = mode.label, scope = mode.scope,
+        applyDomain = mode.domain, settingPath = modeMeta.settingKey, meta = modeMeta, get = mode.get,
+            customSetReason = "Writes color channels and coordinates dependent color modes and runtime state.", set = SetBarMode })
+    for i = 1, #BAR_MODE_CARDS do
+        local btn = modeRow.buttons[i]
+        if btn and M.AddTooltip then M.AddTooltip(btn, TrText(BAR_MODE_CARDS[i].title), TrText(BAR_MODE_CARDS[i].desc), { hook = true }) end
+    end
+    local modeDescLabel = LabelAt(appearance, "", 12, -64, appearanceW - 24, "GameFontHighlightSmall", T.colors.muted)
+    local unifiedColor = RowColorAt(ctx, appearance, Parts.UNIFIED_COLOR, 12, -94)
+    local darkColor = ValueSliderAt(ctx, appearance, dark.label, 12, -136, dark.range[1], dark.range[2], dark.range[3], 300,
+        dark.get, dark.set, Meta(dark.path))
+    local gradientStrength = SliderAt(ctx, appearance, strength.label, 360, -94, strength.range[1], strength.range[2],
+        strength.range[3], 250, strength.source, strength.key, strength.default, strength.apply, Meta(strength.path))
+    local healthGradient = SwitchAt(ctx, appearance, switch.label, 360, -142, 230, switch.source, switch.key, switch.default, function()
+        switch.apply()
+        if refreshBarModeControls then refreshBarModeControls() end
+    end, Meta(switch.path))
+    modeRow._msuf2RefreshEditorDependents = true
+    healthGradient._msuf2RefreshEditorDependents = true
+    local gradientStopsLabel = LabelAt(appearance, "Health gradient stops", 12, -190, 220, "GameFontNormalSmall", T.colors.muted)
+    local stops = Parts.GRADIENT_STOPS
+    local gradientLow = RowColorAt(ctx, appearance, stops[1], 12, -220, 58, 34)
+    local gradientMid = RowColorAt(ctx, appearance, stops[2], 170, -220, 58, 34)
+    local gradientHigh = RowColorAt(ctx, appearance, stops[3], 328, -220, 58, 34)
+    local gradientReset = ResetAt(appearance, Parts.GRADIENT_STOPS_RESET, 486, -220, 150)
+    Owned(modeRow, mode.domain)
+    local gradientEditControls = { gradientStrength, gradientStopsLabel, gradientLow, gradientMid, gradientHigh, gradientReset }
+    if M.AddTooltip then
+        M.AddTooltip(gradientStrength, strength.label, strength.tip, { hook = true, labelHit = true })
+    end
+    refreshBarModeControls = function()
+        -- The rows' own gates, the same the editor runs; the stops share the strength's.
+        local current = mode.get()
+        SetControlEnabled(unifiedColor, Parts.UNIFIED_COLOR.enabled())
+        SetControlEnabled(darkColor, dark.enabled())
+        SetControlEnabled(healthGradient, switch.enabled())
+        SetControlsEnabled(gradientEditControls, strength.enabled())
+        if modeRow and modeRow.SetValue then modeRow:SetValue(current) end
+        for i = 1, #BAR_MODE_CARDS do
+            if BAR_MODE_CARDS[i].mode == current and modeDescLabel and modeDescLabel.SetText then
+                modeDescLabel:SetText(BAR_MODE_CARDS[i].desc)
+            end
+        end
+    end
+    M.TrackRefresh(ctx, refreshBarModeControls)
+    refreshBarModeControls()
+end
+
+function Build.Unit(ctx, b)
+    local unit = ColorsSection(b, "colors_unit", "Unitframe Colors", 230, false)
+    -- One UnitColorRows row built on its own; the result is the widget.
+    local function UnitRow(parent, row) return Schema.Build(ctx, parent, { row }, UnitColorRows)[row[2]] end
+    local function NPCColors(section, values, columns, xStep, y, yStep)
+        local rows = {}
+        for i, value in ipairs(values) do
+            rows[i] = { "color", value.key, { value.dr, value.dg, value.db }, { value.label },
+                position = { 12 + ((i - 1) % columns) * xStep, y - floor((i - 1) / columns) * yStep },
+                apiGet = "GetNPCColor", apiSet = "SetNPCColor", arg = value.key, path = "npc.color." .. tostring(value.key) }
+        end
+        return Schema.Build(ctx, section, rows, UnitColorRows)
+    end
+    NPCColors(unit, COLOR_DATA.NPC_ROWS, 1, 0, -10, 36)
+    local petColor = UnitRow(unit, { "color", "pet", { 0, 0.8, 0 }, { "Pet Frame Color" }, position = { 360, -10 },
+        apiGet = "GetPetFrameColor", apiSet = "SetPetFrameColor", path = "api.SetPetFrameColor" })
+    local function RefreshPetColorControl() SetControlEnabled(petColor, G().petFrameUsePlayerClassColor ~= true) end
+    local petPlayerClass = UnitRow(unit, { "flowToggle", "petPlayerClass", false, { "Use player's class color for Pet Frame" }, { 360, -54 },
+        path = "unit.pet.use_player_class_color", get = function() return G().petFrameUsePlayerClassColor == true end,
+        write = { source = G, boolean = true, after = function()
+                M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
+                RefreshPetColorControl()
+            end } --[[schema setter: AdvancedColors.7]] })
+    M.TrackRefresh(ctx, RefreshPetColorControl)
+    RefreshPetColorControl()
+    if M.AddTooltip then M.AddTooltip(petPlayerClass, "Use player's class color for Pet Frame",
+        "Colors the Pet health bar with your class color while its Health Color Scheme is Class / Reaction.", { hook = true }) end
+    UnitRow(unit, { "flowToggle", "npcClassColorBar", false,
+        { "Friendly NPC class colors on HP bars (Class Color mode only)" }, { 360, -82 }, path = "npc.class_color_bar",
+        get = function() return ApiValue("GetNPCClassColorBar", function() return G().npcClassColorBar == true end) end,
+        apiSet = "SetNPCClassColorBar" })
+    -- Tagged colors read their own stored kind: the general getter falls back to enemy red.
+    if MSUF.Client.SupportsTapDenied == true then
+        local tappedColor = UnitRow(unit, { "color", "tapped", { 0.5, 0.5, 0.5 }, { "Tagged by others" }, position = { 12, -154 },
+            path = "npc.color.tapped",
+            get = function()
+                local colors = DB().npcColors
+                local stored = type(colors) == "table" and colors.tapped or nil
+                if type(stored) == "table" then return stored.r or 0.5, stored.g or 0.5, stored.b or 0.5 end
+                return 0.5, 0.5, 0.5
+            end,
+            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.", set = function(r, g, c)
+                if not ApiCall("SetNPCColor", "tapped", r, g, c) then
+                    local db = DB()
+                    db.npcColors = db.npcColors or {}
+                    db.npcColors.tapped = { r = r, g = g, b = c }
+                    ApplyUnitframeColorWithReload()
+                end
+            end })
+        UnitRow(unit, { "flowToggle", "tappedGray", true, { "Gray out mobs tagged by others" }, { 360, -110 }, path = "npc.tap_denied_gray",
+            get = function() return G().tapDeniedGray ~= false end,
+            write = { source = G, boolean = true, after = function(value)
+                    ApplyUnitframeColorWithReload() SetControlEnabled(tappedColor, value)
+                end } --[[schema setter: AdvancedColors.9]], tip = { "Gray out mobs tagged by others",
+                "A mob another player hit first gives you no loot or experience. Its health bar and name turn gray, like on the default target frame.",
+                { hook = true } } })
+        M.TrackRefresh(ctx, function() SetControlEnabled(tappedColor, G().tapDeniedGray ~= false) end)
+        SetControlEnabled(tappedColor, G().tapDeniedGray ~= false)
+    end
+    Owned(ButtonAt(unit, "Reset Unitframe Colors", 12, -190, 190, ResetUnitframeColors, "unitframe.reset"), "unitColors")
+    local npcType = ColorsSection(b, "colors_npc_type", "NPC Type Colors", 330, false)
+    local npcControls, npcMaster = {}, nil
+    local function RefreshNPCTypeControls(enabled)
+        if enabled == nil then enabled = npcMaster and npcMaster:GetChecked() and true or false end
+        SetControlsEnabled(npcControls, enabled)
+    end
+    local function NPCTypeToggle(label, x, y, apiGet, apiSet, key, apiArg)
+        npcControls[#npcControls + 1] = UnitRow(npcType, { "flowToggle", key, true, { label }, { x, y },
+            apiGet = apiGet, apiSet = apiSet, arg = apiArg, path = "npc_type.option." .. tostring(key) })
+    end
+    NPCTypeToggle("Color HP bar (Class Color mode only)", 32, -38, "GetNPCTypeColorBar", "SetNPCTypeColorBar", "npcTypeColorBar")
+    NPCTypeToggle("Color name text", 32, -62, "GetNPCTypeColorText", "SetNPCTypeColorText", "npcTypeColorText")
+    npcMaster = UnitRow(npcType, { "switch", "master", false, { "NPC Type Colors", 12, -10, 260 }, path = "npc_type.enabled",
+        get = function() return ApiValue("GetNPCColorMode", function() return G().npcColorMode end) == "type" end,
+        customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
+        write = { source = G, convert = function(v) return v and "type" or "reaction" end,
+            call = function(record, key, mode)
+                if not ApiCall("SetNPCColorMode", mode) then
+                    record[key] = mode
+                    ApplyUnitframeColorWithReload()
+                end
+            end,
+            after = function(mode) RefreshNPCTypeControls(mode == "type") end
+        } --[[schema setter: H4.AdvancedColors.10]] })
+    LabelAt(npcType, "Apply to:", 12, -94, 120, "GameFontNormalSmall", T.colors.muted)
+    local units = ColorAPI().NPC_TYPE_UNITS
+    if not (type(units) == "table" and #units > 0) then
+        units = M.KeyLabelRows [[npcTypeTarget=Target
+npcTypeFocus=Focus
+npcTypeBoss=Boss
+npcTypeToT=Target of Target]]
+    end
+    for i, info in ipairs(units) do
+        NPCTypeToggle(info.label or info.key, 32 + ((i - 1) % 2) * 180, -114 - floor((i - 1) / 2) * 24,
+            "GetNPCTypePerUnit", "SetNPCTypePerUnit", info.key, info.key)
+    end
+    local typeColors = NPCColors(npcType, COLOR_DATA.NPC_TYPE_ROWS, 2, 330, -174, 38)
+    for _, row in ipairs(COLOR_DATA.NPC_TYPE_ROWS) do npcControls[#npcControls + 1] = typeColors[row.key] end
+    Owned(ButtonAt(npcType, "Reset NPC Type Colors", 12, -292, 190,
+        function() ResetNPCColors("ResetNPCTypeColors") end, "npc_type.reset"), "unitColors")
+    M.TrackRefresh(ctx, RefreshNPCTypeControls)
+end
+
+-- Colors that write one shared setting used by unit AND group frames get a
+-- small inline tag so the duplication reads as intentional, not as two
+-- separate settings.
+local function MarkSharedColor(control)
+    if not control then return end
+    local tag = T.Font(control, "GameFontDisableSmall", "Shared with group frames", T.colors.muted)
+    tag:SetPoint("LEFT", control, "RIGHT", 8, 0)
+    control._msuf2SharedColorTag = tag
+end
+local function FillBarColors(ctx, barColors)
+    local barLeftX = 30
+    local barRightX = max(430, floor((barColors._msuf2Width or ctx.width or 720) * 0.50))
+    LabelAt(barColors, "Bar overlays", barLeftX, -8, 180, "GameFontNormalSmall", T.colors.text)
+    LabelAt(barColors, "Borders & matching", barRightX, -8, 220, "GameFontNormalSmall", T.colors.text)
+    local overlays, colors, match = {}, Parts.BAR_COLORS, Parts.POWER_BG_MATCH
+    for i, at in ipairs({ { barLeftX, -38 }, { barLeftX, -74 }, { barLeftX, -110 }, { barRightX, -38 } }) do
+        overlays[i] = RowColorAt(ctx, barColors, Parts.BAR_OVERLAY_COLORS[i], at[1], at[2])
+    end
+    local powerBg = overlays[3]
+    MarkSharedColor(overlays[1])
+    MarkSharedColor(overlays[2])
+    MarkSharedColor(RowColorAt(ctx, barColors, colors.heal, barLeftX, -146))
+    RowColorAt(ctx, barColors, colors.healthLoss, barLeftX, -182)
+    RowColorAt(ctx, barColors, colors.purge, barRightX, -74)
+    RowColorAt(ctx, barColors, colors.outline, barRightX, -110)
+    local powerBgMatch = ValueToggleAt(ctx, barColors, match.label, barRightX, -148, match.get,
+        { write = { source = G, call = match.write.call,
+            after = function(value) SetControlEnabled(powerBg, not (value and true or false)) end
+        } --[[schema setter: J5.Colors.PowerBackground]] },
+        Meta(match.path))
+    RowColorAt(ctx, barColors, colors.powerLoss, barRightX, -182)
+    -- The colors the health loss, heal and fill edge styles paint with.
+    LabelAt(barColors, "Health change effects", barLeftX, -222, 220, "GameFontNormalSmall", T.colors.text)
+    for i, row in ipairs(HEALTH_FX_COLOR_ROWS) do
+        RowColorAt(ctx, barColors, colors.fx[i], row[4] == 1 and barLeftX or barRightX, -252 - (row[5] - 1) * 36)
+    end
+    ResetAt(barColors, Parts.BAR_RESET, barLeftX, -414, 160)
+    M.BindGateGroup(ctx, nil, {
+        { controls = powerBg, on = function() return not (powerBgMatch:GetChecked() and true or false) end },
+    })
+end
+function Build.BarColors(ctx, b)
+    return LaterColorsSection(b, "colors_bar_colors", "Bar & Prediction Colors", 460, false,
+        function(barColors) FillBarColors(ctx, barColors) end)
+end
+
+local function BuildFocusCastbarColor(ctx, castbar)
+    local switch, row = Parts.FOCUS_OVERRIDE, Parts.FOCUS_OVERRIDE_COLOR
+    local color = RowColorAt(ctx, castbar, row, 300, -440, 230)
+    local function Refresh() SetControlEnabled(color, row.enabled()) end
+    Owned(ValueSwitchAt(ctx, castbar, switch.label, 12, -440, 260, switch.get,
+        { write = { source = G, call = switch.call, after = Refresh } }, Meta(switch.path)), "castbar")
+    M.TrackRefresh(ctx, Refresh)
+end
+
+-- The cast color rows (Parts.CAST_COLORS) by setter name, where the page places them.
+local CAST_AT = { { "SetInterruptibleCastColor", 12, -10 }, { "SetNonInterruptibleCastColor", 12, -46 },
+    { "SetInterruptFeedbackCastColor", 12, -82 }, { "SetCastbarTextColor", 360, -10 }, { "SetCastbarTargetNameColor", 360, -118 } }
+local CAST_GENERAL_AT = { { 12, -118 }, { 360, -46 }, { 360, -82 } }
+function Build.Castbar(ctx, b)
+    local castbar = ColorsSection(b, "colors_castbar", "Castbar Colors", 580, false)
+    local castW = castbar._msuf2Width or ctx.width or 720
+    local castColors = Parts.CAST_COLORS
+    for _, at in ipairs(CAST_AT) do RowColorAt(ctx, castbar, castColors[at[1]], at[2], at[3]) end
+    for i, at in ipairs(CAST_GENERAL_AT) do RowColorAt(ctx, castbar, Parts.CAST_GENERAL_COLORS[i], at[1], at[2]) end
+    BuildFocusCastbarColor(ctx, castbar)
+    LabelAt(castbar, "Player castbar override", 12, -170, 260, "GameFontNormal", T.colors.text)
+    local overrideModeX, overrideModeW = 300, 190
+    local overrideColorX = min(max(overrideModeX + overrideModeW + 36, floor(castW * 0.56)), castW - 236)
+    local overrideColorLabelW = max(120, min(168, castW - overrideColorX - 76))
+    local overrideColorY = -190
+    if overrideColorX < overrideModeX + overrideModeW + 24 then
+        overrideColorX = overrideModeX
+        overrideColorY = -246
+        overrideColorLabelW = max(120, min(230, castW - overrideColorX - 76))
+    end
+    local enable, mode = Parts.PLAYER_OVERRIDE, Parts.PLAYER_OVERRIDE_MODE
+    local overrideColor = RowColorAt(ctx, castbar, Parts.PLAYER_OVERRIDE_COLOR, overrideColorX, overrideColorY, overrideColorLabelW)
+    local overrideEnable
+    local overrideMode = ValueDropdownAt(ctx, castbar, mode.label, overrideModeX, -190, mode.values, overrideModeW, mode.get,
+        { write = { source = G, call = mode.call,
+            after = function(value)
+                SetControlEnabled(overrideColor, (overrideEnable and overrideEnable:GetChecked() and true or false) and value == "CUSTOM")
+            end
+        } --[[schema setter: J5.Colors.CastbarMode]] },
+        Meta(mode.path))
+    local function RefreshCastbarOverrideControls(enabled)
+        if enabled == nil then enabled = overrideEnable and overrideEnable:GetChecked() and true or false end
+        SetControlEnabled(overrideMode, enabled)
+        SetControlEnabled(overrideColor, enabled and ((overrideMode.GetValue and overrideMode:GetValue()) == "CUSTOM"))
+    end
+    overrideEnable = ValueSwitchAt(ctx, castbar, enable.label, 12, -190, 260, enable.get,
+        { write = { source = G, call = enable.call,
+            after = function(value) RefreshCastbarOverrideControls(value and true or false) end
+        } --[[schema setter: J5.Colors.CastbarEnabled]] },
+        Meta(enable.path))
+    LabelAt(castbar, "Interrupt Ready Indicator", 12, -280, 260, "GameFontNormal", T.colors.text)
+    RowColorAt(ctx, castbar, Parts.KICK_COLORS[1], 12, -310)
+    RowColorAt(ctx, castbar, Parts.KICK_COLORS[2], 12, -346)
+    RowColorAt(ctx, castbar, castColors.SetInterruptUnavailableCastColor, 12, -382)
+    ResetAt(castbar, Parts.CAST_RESET, 12, -506, 170)
+    M.TrackRefresh(ctx, RefreshCastbarOverrideControls)
+
+    local detail = ColorsSection(b, "colors_castbar_text", "Castbar Text Colors", 280, false)
+    local detailW = detail._msuf2Width or ctx.width or 720
+    local DetailUnit = Parts.CastDetailUnit
+    LabelAt(detail, "Each castbar text can override the shared castbar text color. Target text exists on Target, Focus, Boss, and Arena.",
+        12, -8, detailW - 28, "GameFontHighlightSmall", T.colors.muted)
+    local detailMeta = Meta("castbar.text_color.unit", "ephemeral")
+    local detailUnitDropdown = Schema.Render(ctx, detail, {
+        id = detailMeta.controlId, kind = "dropdown", labelKey = "Editing:", scope = "colors", applyDomain = "menuState", meta = detailMeta,
+        values = M.FilterSupportedUnitValues(
+            ValueTextPairs "player=Player|target=Target|focus=Focus|boss=Boss|arena=Arena"),
+        get = DetailUnit, customSetReason = "Changes editor selection or input state rather than a fixed profile field.", set = function(value)
+            M._colorsCastbarDetailUnit = value
+            if M.RequestRefresh then M.RequestRefresh(ctx, "castbar-text-color-unit") elseif M.Refresh then M.Refresh(ctx) end
+        end }, { x = 12, y = -44, width = min(260, detailW - 32) })
+    RegisterControl(detailUnitDropdown, Meta("castbar.text_color.unit", "ephemeral"), "Editing:", "dropdown")
+    local detailColors = Parts.CAST_DETAIL_COLORS
+    RowColorAt(ctx, detail, detailColors[1], 12, -100)
+    RowColorAt(ctx, detail, detailColors[2], 12, -136)
+    local detailTargetColor = RowColorAt(ctx, detail, detailColors[3], 12, -172)
+    ResetAt(detail, Parts.CAST_DETAIL_RESET, 12, -218, 190)
+    M.TrackRefresh(ctx, function()
+        SetControlEnabled(detailTargetColor, detailColors[3].enabled())
+    end)
+end
+
+function Build.Highlight(ctx, b)
+    local highlight = ColorsSection(b, "colors_highlight", "Highlight Colors", 154, false)
+    SchemaRows(ctx, highlight, { Parts.HighlightColorRow({ 12, -10 }), BossHighlightRow({ 12, -66 }) })
+    local texLayer = ColorsSection(b, "colors_texture_layer", "Texture Layer Colors", 340, false)
+    for i, slot in ipairs(Parts.TEXTURE_LAYER_SLOTS) do
+        SchemaRows(ctx, texLayer, Parts.TextureLayerColorRows(slot, -10 - (i - 1) * 108))
+    end
+end
+function Build.Gameplay(ctx, b)
+    local gameplay = ColorsSection(b, "colors_gameplay", "Combat Feedback", 310, false)
+    local colors = SchemaRows(ctx, gameplay, {
+        { "color", "combatTimerColor", { 1, 1, 1 }, { "Combat timer text color" }, position = { 12, -10 },
+            path = "table.combatTimerColor", source = Gameplay, apply = ApplyGameplayColors },
+        { "color", "combatStateEnterColor", { 1, 1, 1 }, { "Combat Enter text color" }, position = { 12, -46 },
+            path = "gameplay.combat_enter_color", source = Gameplay,
+            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
+            companionWrites = { "gameplay.combatStateLeaveColor" },
+            set = function(r, g, c)
+                local gp = Gameplay()
+                SetTableRGB(gp, "combatStateEnterColor", r, g, c)
+                if gp.combatStateColorSync then SetTableRGB(gp, "combatStateLeaveColor", r, g, c) end
+                ApplyGameplayColors()
+            end },
+        { "color", "combatStateLeaveColor", { 0.7, 0.7, 0.7 }, { "Combat Leave text color" }, position = { 12, -82 },
+            path = "table.combatStateLeaveColor", source = Gameplay, apply = ApplyGameplayColors },
+        { "color", "crosshairInRangeColor", { 0, 1, 0 }, { "Crosshair in-range color" }, position = { 12, -142 },
+            path = "table.crosshairInRangeColor", source = Gameplay, apply = ApplyGameplayColors },
+        { "color", "crosshairOutRangeColor", { 1, 0, 0 }, { "Crosshair out-of-range color" }, position = { 12, -178 },
+            path = "table.crosshairOutRangeColor", source = Gameplay, apply = ApplyGameplayColors },
+    })
+    SchemaRows(ctx, gameplay, {
+        { "flowToggle", "combatStateColorSync", false, { "Sync" }, { 360, -82 },
+            path = "gameplay.combat_state_color_sync", source = Gameplay, apply = function()
+                local gp = Gameplay()
+                if gp.combatStateColorSync then
+                    local r, g, c = TableRGB(gp, "combatStateEnterColor", 1, 1, 1)
+                    SetTableRGB(gp, "combatStateLeaveColor", r, g, c)
+                end
+                ApplyGameplayColors()
+                SetControlEnabled(colors.combatStateLeaveColor, not (gp.combatStateColorSync == true))
+            end },
+    })
+    Owned(ButtonAt(gameplay, "Reset gameplay colors", 12, -254, 170, function()
+        local gp = Gameplay()
+        gp.combatTimerColor, gp.combatStateEnterColor = { 1, 1, 1 }, { 1, 1, 1 }
+        gp.combatStateLeaveColor = gp.combatStateColorSync and { 1, 1, 1 } or { 0.7, 0.7, 0.7 }
+        gp.crosshairInRangeColor, gp.crosshairOutRangeColor = { 0, 1, 0 }, { 1, 0, 0 }
+        ApplyGameplayColors()
+    end, "gameplay.reset"), "unitColors")
+    M.BindGateGroup(ctx, nil, {
+        { controls = colors.combatStateLeaveColor, on = function() return not (Gameplay().combatStateColorSync == true) end },
+    })
+end
+
+-- The painter paints through the real bound controls of the sections below
+-- (each section's color-context owner list), so every color has exactly one
+-- source of truth. This shared spec drives the painter tabs, the description
+-- line under them AND the headline above the filtered section list, so users
+-- see that one tab controls both.
+local COLOR_PAINTER_CATEGORIES = {
+    { key = "unit", title = "Player & Target Frames", shortTitle = "Player & Target",
+        subtitle = "Bars, text, portraits, NPC colors and combat feedback for unit frames.",
+        pickerNote = "HP, name and power text share Font Coloring and remain editable here." },
+    { key = "group", title = "Party & Raid Frames", shortTitle = "Party & Raid",
+        subtitle = "Shared by Party, Raid and Mythic Raid.",
+        pickerNote = "Shared by Party, Raid and Mythic Raid." },
+    { key = "cast", title = "Castbars", shortTitle = "Castbar",
+        subtitle = "Interrupt states, text, border and kick feedback.",
+        pickerNote = "Cast states, feedback, text, border and background." },
+    { key = "auras", title = "Auras & Icons", shortTitle = "Auras",
+        subtitle = "Cooldown timer urgency, global Dispel types, icon borders and shadows.",
+        pickerNote = "Safe, Warning, Urgent, Magic, Curse, Disease, Poison, Bleed, icon border and icon shadow." },
+    { key = "resources", title = "Power & Class Resources", shortTitle = "Resources",
+        subtitle = "Power bar colors and Class Resource colors (combo points, holy power, ...).",
+        pickerNote = "Power and Class Resource colors." },
+}
+
+-- Explicit load-time exports for the following responsibility modules.
+Parts.COLOR_PAINTER_CATEGORIES = COLOR_PAINTER_CATEGORIES

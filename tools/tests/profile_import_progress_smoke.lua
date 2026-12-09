@@ -1,10 +1,28 @@
+-- profile_import_progress_smoke.lua <repo root> [client] [baseline] [child case]
+-- Child import-raise (arg[4]; arg[3] "" for no baseline): an import step that raises, uncaught.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
+local baseline = arg[3] ~= "" and arg[3] or nil
+local case = arg[4]
+local Kit = dofile(root .. "/tools/tests/armed_test_kit.lua")
 local Open = assert(loadfile(root .. "/tools/tests/menu_l4_world.lua"))()
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = Open(root, flavor, { page = "home", clientScriptBindings = true, tocMetadata = true,
-    beforeCore = MenuWorld.InstallNativeUnitInputs }, arg[3])
+    beforeCore = MenuWorld.InstallNativeUnitInputs }, baseline)
 local M, core, env = mw.M, mw.core, mw.env
+-- The import's step turns (MSUF.RunEach's one item, from MSUF_Menu2_Profiles.lua): stepping holds the import while
+-- one runs. skipStep ends the next one without its item, as the client goes on after an item that raised.
+local runEach, stepping, skipStep = core.RunEach, nil, false
+core.RunEach = function(list, fn, ...)
+    if not debug.getinfo(fn, "S").source:find("MSUF_Menu2_Profiles.lua", 1, true) then return runEach(list, fn, ...) end
+    if skipStep then
+        skipStep = false
+        return
+    end
+    stepping = ...
+    runEach(list, fn, ...)
+    stepping = nil
+end
 local clock, prompts = 100, 0
 local ShowPrompt = M.ShowPrompt
 env.ReloadUI = function() error("reload before import confirmation") end
@@ -39,12 +57,12 @@ end
 local function OpenImport()
     assert(mw:Select("profiles") ~= false)
     Drain()
-    local import = Control("import.execute")
-    local card = import:GetParent()
-    local section = card:GetParent()
-    assert(M.Widgets.FocusCollapsibleSection(section))
+    -- The import cards build on the section's first open; a saved open section waits for a frame the harness never runs.
+    local section = M.cache.profiles.sections.profiles_io
+    assert(M.Widgets.FocusCollapsibleSection(section) and M.Widgets.EnsureSectionContent(section))
     Drain()
-    return import, Control("import.export.buffer"), card
+    local import = Control("import.execute")
+    return import, Control("import.export.buffer"), import:GetParent()
 end
 local function Progress(card)
     for _, child in ipairs({ card:GetChildren() }) do
@@ -78,7 +96,7 @@ local db = M.EnsureDB()
 local oldWidth, newWidth = db.player.width, db.player.width + 19
 local harness = assert(loadfile(root .. "/tools/tests/profile_state_harness.lua"))()
 local source = harness.Literal({ addon = "MSUF", fmt = 2, schema = 600, kind = "unitframe", payload = { player = { width = newWidth } } })
-local begun, steps = 0, 0
+local begun, steps, stepCheck = 0, 0, nil
 local begin = core.ProfileImportReview.BeginImport
 core.ProfileImportReview.BeginImport = function(...)
     begun = begun + 1
@@ -87,6 +105,7 @@ core.ProfileImportReview.BeginImport = function(...)
     local step = job.Step
     job.Step = function(self)
         steps = steps + 1
+        if stepCheck then stepCheck() end
         return step(self)
     end
     return job
@@ -257,6 +276,11 @@ CheckQuickMode()
 Control("import.export.quick.mode"):Click()
 Text(box, source)
 local started = clock
+-- Each step runs in a turn of its own on the running import, its progress shown.
+local stepInTurn
+stepCheck = function()
+    stepInTurn = stepInTurn ~= false and stepping ~= nil and stepping.running == true and progress:IsShown()
+end
 assert(import:Click() == true, "click did not queue import")
 assert(progress and progress:IsShown() and not import:IsEnabled(), "import did not show and lock progress immediately")
 assert(begun == 0 and steps == 0 and db.player.width == oldWidth, "import ran in the click")
@@ -269,6 +293,8 @@ assert(progress.label:GetText():find(string.format("%.1f s", clock - started), 1
 Until(function() return not progress:IsShown() end)
 assert(import:IsEnabled() and db.player.width == newWidth and prompts == 1, "completed import did not apply and restore controls")
 assert(M.profileImportString == source and box:GetText() == source, "completed import discarded the input")
+stepCheck = nil
+assert(stepInTurn == true, "an import step ran outside its turn, not running or without progress")
 Drain()
 Control("import.export.quick.mode"):Click()
 Drain()
@@ -303,6 +329,13 @@ env.MSUF_ActiveProfile = originalName
 CancelAfterStart(function() M.HideSlashMenuAndMinibar(M.frame) end)
 assert(M.Open("profiles") ~= false)
 Drain()
+-- A step whose turn ended in a raise: the import stops in that tick, its progress lock goes and nothing stays queued.
+CancelAfterStart(function()
+    skipStep = true
+    Until(function() return not progress:IsShown() end)
+    assert(not skipStep and import:IsEnabled() and M.MenuRuntime:PendingTaskCount() == 0,
+        "an import step that raised kept the import running or queued")
+end)
 
 import, box, card = OpenImport()
 progress = assert(Progress(card))
@@ -445,7 +478,7 @@ core.SuiteLink.Profiles = function()
     return { BeginImport = function()
         return {
             completed = 0, total = 2, phase = "validate",
-            Step = function() error("injected profile step error") end,
+            Step = function() error("injected profile step error") end, -- raise: import
         }
     end }
 end
@@ -453,14 +486,13 @@ Text(box, "MSUFM2:error")
 -- Switch back to current profile mode to reach the injected module error.
 Control("import.create.new.mode"):Click()
 Drain()
-local report = env.geterrorhandler
-env.geterrorhandler = function() return error end
-assert(import:Click() == true)
-local ok, errorText = pcall(function() Until(function() return not progress:IsShown() end) end)
-env.geterrorhandler = report
-assert(not ok and tostring(errorText):find("injected profile step error", 1, true), "raising import did not report the error")
-assert(not progress:IsShown() and import:IsEnabled(), "raising import kept the progress lock")
-assert(M.MenuRuntime:PendingTaskCount() == 0, "raising import retained a queued callback")
+-- Child import-raise: a step that raises is not caught. Here MSUF.RunEach walks its item in this turn, so the raise
+-- leaves the timer turn; on the client the turn ends there and the tick stops the import (the case above).
+if case == "import-raise" then
+    assert(import:Click() == true)
+    Until(function() return not progress:IsShown() end)
+    error("the import step did not raise")
+end
 core.SuiteLink.Profiles = oldSuite
 
 if flavor == "Forever" then
@@ -507,4 +539,7 @@ if flavor == "Forever" then
     assert(not retailSource:GetChecked(), "legacy source followed an unrelated new paste")
 end
 
+local script = assert(arg[0], "script path required")
+local raise = "profile_import_progress_smoke.lua:" .. Kit.LineOf(script, "-- raise: " .. "import") .. ": injected profile step error"
+Kit.Child(script, { root, flavor, baseline or "", "import-raise" }, raise)
 print("profile_import_progress_smoke: " .. flavor .. " normal and quick paste, phased Core and Suite imports, time, cancellation and legacy fallback passed")

@@ -235,7 +235,7 @@ updateSlanted()
 
 -- Execute the actual preset action: one history step, every frame scope, and
 -- no reset of existing frame colors or portrait options.
-local menuPath = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GlobalBars.lua"
+local menuPath = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Bars.lua"
 local menuSource = Slice.Read(menuPath)
 local roundedSetter = Slice.Function(menuSource, "local function SetRoundedBool", menuPath)
 local roundedHarness = [[
@@ -245,6 +245,7 @@ local M = { RequestRefresh = function() refreshed = refreshed + 1 end }
 local function Bars() return db.bars end
 local function ApplyRoundedRuntime() applied = applied + 1 end
 local function ShowRoundedReloadRequiredPopup() popup = popup + 1 end
+local Parts = { ShowRoundedReloadRequiredPopup = ShowRoundedReloadRequiredPopup }
 ]] .. roundedSetter .. "\n" .. [[
 return SetRoundedBool, db, function() return applied, refreshed, popup end
 ]]
@@ -256,7 +257,6 @@ assert(select(1, roundedState()) == 1 and select(2, roundedState()) == 1 and sel
 local presetStart = assert(menuSource:find("local function BuildSlantedSection", 1, true))
 local presetEnd = assert(menuSource:find("\n-- Upgrade-tour playground", presetStart, true))
 local buildPreset = menuSource:sub(presetStart, presetEnd - 1)
-local rowOptions = Slice.Function(menuSource, "function Rows.Options", menuPath)
 local selectedStyles = Slice.Function(menuSource, "local function SlantedStylesSelected", menuPath)
 local switchOn = Slice.Function(menuSource, "local function SlantedSwitchOn", menuPath)
 local applyCount = 0
@@ -269,7 +269,7 @@ local pageNamespace = {}
 assert(loadfile("tools/tests/require_fixture.lua"))().InstallKernel(".", pageNamespace, nil, nil, true)
 local presetHarness = [[
 local MSUF = ...
-local FILE = "Shell/Menu2/Pages/MSUF_Menu2_GlobalBars.lua"
+local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_Bars.lua"
 local db = { player = { healthColorMode = "class" }, gf_party = { portraitMode = "LEFT" } }
 local presetButton, historySource, refreshCount, directionSetter, previewCount, switchGet, switchSet
 local scopeControls = {}
@@ -342,7 +342,7 @@ M.Widgets, M.Theme = W, T
 assert(loadfile("MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlSchema.lua"))(
     "shape-fixture", { MSUF2 = M, CPBuilders = { ExtraAuraDefaults = {} } })
 local Rows = { Schema = M.ControlSchema }
-]] .. rowOptions .. "\nRows.Commands = Rows.Options()\n" .. selectedStyles .. "\n" .. switchOn .. "\n" .. directionGet .. "\n" .. directionSet .. "\n" .. buildPreset .. [[
+]] .. "\nRows.Commands = {}\n" .. selectedStyles .. "\n" .. switchOn .. "\n" .. directionGet .. "\n" .. directionSet .. "\n" .. buildPreset .. [[
 return BuildSlantedSection, function()
     return presetButton, historySource, refreshCount, directionSetter, previewCount, switchGet, switchSet, scopeControls
 end, db

@@ -17,7 +17,7 @@ for _, sample in ipairs({{40,2,40,2}, {20,1,20,1}, {80,10,80,10}, {999,-1,80,1}}
     assert(frame.horiz.w == sample[3] and frame.horiz.h == sample[4] and frame.vert.w == sample[4] and frame.vert.h == sample[3], "geometry differs")
     assert(calls-before == 2, "runtime geometry native-call budget grew")
 end
-local preview = Slice.Read(root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedGameplay.lua")
+local preview = Slice.Read(root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Gameplay.lua")
 assert(preview:find("MSUF.Gameplay.PaintCrosshairGeometry(preview", 1, true), "preview does not use runtime painter")
 assert(source:find("GameplayHelpers.PaintCrosshairGeometry(crosshairFrame, size, thickness)", 1, true), "runtime bypasses shared painter")
 assert(not preview:find("size * 0.28", 1, true), "preview retains four-arm geometry")
@@ -65,7 +65,7 @@ if arg[3] then
         return writes
     end
     local before = PreviewWrites(Slice.Read(arg[3]), arg[3])
-    local after = PreviewWrites(preview, "AdvancedGameplay")
+    local after = PreviewWrites(preview, "Gameplay")
     assert(before == 12 and after == 2, "preview geometry write budget changed")
     print("preview geometry writes: " .. before .. " -> " .. after)
 end

@@ -478,15 +478,6 @@ local function ButtonVisual(btn, active, hover)
         SetLabelColor(btn._msuf2Label, c.disabled)
         return
     end
-    if btn._msuf2NavHeader then
-        HideNavPillArt(btn)
-        SetNavActiveFX(btn, false)
-        SetSuperellipsePartsShown(fill, false)
-        SetSuperellipsePartsShown(edge, false)
-        local tx = hover and (c.navHeaderHover or c.navHeaderText) or c.navHeaderText
-        SetLabelColor(btn._msuf2Label, tx)
-        return
-    end
     local rolePaint = btn._msuf2Danger and ROLE_PAINT.danger or btn._msuf2Primary and ROLE_PAINT.primary
         or btn._msuf2Success and ROLE_PAINT.success
     if rolePaint then
@@ -685,8 +676,6 @@ function T.Button(parent, text, width, height, opts)
     local nav = opts and opts.nav
     if nav == "item" then
         btn._msuf2NavItem = true
-    elseif nav == "header" then
-        btn._msuf2NavHeader = true
     else
         CreateButtonParts(btn)
     end

@@ -4,8 +4,8 @@
 ---
 --- Foreign symbols this file depends on: none. This is the inbound side of
 --- the integration: third-party addons (and MSUF_Integration_NSRTNicknames.lua)
---- register resolvers through MSUF.API.Nicknames. Failing resolvers are
---- quarantined through the Kernel boundary until explicitly registered again. Only Blizzard API is read here (UnitName,
+--- register resolvers through MSUF.API.Nicknames. A raising resolver is
+--- quarantined until explicitly registered again. Only Blizzard API is read here (UnitName,
 --- UnitFullName, UnitIsPlayer, GetNormalizedRealmName, InCombatLockdown,
 --- issecretvalue).
 
@@ -25,9 +25,10 @@ local issecretvalue = issecretvalue
 local type = type
 local pairs = pairs
 local sort = table.sort
--- Providers are foreign code; registration-owned handlers report and quarantine
--- failures before the resolver's stack unwinds.
-local RunIntegrationCall = MSUF.RunIntegrationCall
+-- Providers are foreign code inside every name update: a record is marked
+-- failed before its resolver runs and cleared when it returns, so one that
+-- raised stays quarantined and cuts no later update.
+local CallQuarantined = MSUF.CallQuarantined
 
 local API = { VERSION = 1 }
 local providers = {}
@@ -253,8 +254,8 @@ local function ResolveDisplayName(unit, frame)
   local displayName = nativeName
   for i = 1, providerCount do
     local record = orderedProviders[i]
-    if record and not record.failed then
-      local ok, result = RunIntegrationCall(record, record.resolve, unit, nativeName, fullName,
+    if record then
+      local ok, result = CallQuarantined(record, record.resolve, unit, nativeName, fullName,
         playerOnlyPrevalidated == true and record.playerOnly == true or nil, true)
       if ok and issecretvalue(result) ~= true
         and type(result) == "string"
@@ -481,7 +482,7 @@ function API.RegisterProvider(owner, provider, priority)
     resolve = resolve,
     priority = priority,
     playerOnly = playerOnly,
-    label = "NicknameProvider " .. owner,
+    failed = false,
   }
   providers[ownerKey] = record
   orderDirty = true

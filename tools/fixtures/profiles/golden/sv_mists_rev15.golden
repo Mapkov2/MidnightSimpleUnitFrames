@@ -24,6 +24,7 @@ resolve["Char01-Realm01"] = "Default <- Default"
 resolve["NewChar-NewRealm"] = "Default <- Default"
 profile["Default"]._msufDefaultsRevision = 17
 profile["Default"].arena.healPredAllHealers = nil
+profile["Default"].auras3.shared.animateNewIcons = nil
 profile["Default"].auras3.showPet = nil
 profile["Default"].boss.healPredAllHealers = nil
 profile["Default"].focus.healPredAllHealers = nil

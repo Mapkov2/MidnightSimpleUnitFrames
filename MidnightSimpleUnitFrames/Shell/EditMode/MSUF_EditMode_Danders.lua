@@ -34,8 +34,26 @@ local function CopyAnchor(anchor)
     for key, value in pairs(anchor) do copy[key] = value end
     return copy
 end
+--- Combat edge, still pre-lockdown: the MSUF-owned unlock is locked so no
+--- preview engine or animation ticker survives into combat. The event is
+--- registered only while MSUF holds an unlock; a user unlock stays theirs.
+local combatFrame
+local ReleaseUnlock
+local function SetUnlockedScope(scope)
+    unlockedScope = scope
+    if scope and not combatFrame then
+        combatFrame = CreateFrame("Frame")
+        combatFrame:SetScript("OnEvent", ReleaseUnlock)
+    end
+    if not combatFrame then return end
+    if scope then
+        combatFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    else
+        combatFrame:UnregisterEvent("PLAYER_REGEN_DISABLED")
+    end
+end
 local function MoverLocked()
-    unlockedScope = nil
+    SetUnlockedScope(nil)
 end
 local function SessionMover()
     local libStub = LibStub
@@ -267,10 +285,10 @@ local function ScopeUnlocked(df, scope)
     return type(mover) == "table" and mover.IsShown and mover:IsShown() == true
 end
 
-local function ReleaseUnlock()
+ReleaseUnlock = function()
     local df = unlockedScope and Danders()
     local scope = unlockedScope
-    unlockedScope = nil
+    SetUnlockedScope(nil)
     if not df then return end
     local session = SessionMover()
     if session then
@@ -302,7 +320,7 @@ local function UnlockScope(scope)
     --- The cached scope goes stale whenever DandersFrames ends the session
     --- itself (their Lock button, /df lock): trust only the live overlay, or
     --- re-selecting that element would silently skip the unlock.
-    if unlockedScope and not ScopeUnlocked(df, unlockedScope) then unlockedScope = nil end
+    if unlockedScope and not ScopeUnlocked(df, unlockedScope) then SetUnlockedScope(nil) end
     if unlockedScope == scope then
         EnsurePreview(df, scope)
         return
@@ -318,7 +336,7 @@ local function UnlockScope(scope)
     if type(unlock) ~= "function" then return end
     unlock(df)
     if ScopeUnlocked(df, scope) then
-        unlockedScope = scope
+        SetUnlockedScope(scope)
         EnsurePreview(df, scope)
     end
     API.RefreshOwner(OWNER)
@@ -465,20 +483,4 @@ local SetEnabled = External.CreateEnabledSetter(General, SETTING, Activate, Deac
 Export("MSUF_DandersEditMode_IsAvailable", function() return Danders() ~= nil end)
 Export("MSUF_DandersEditMode_SetEnabled", SetEnabled)
 
-local eventFrame = CreateFrame and CreateFrame("Frame")
-if eventFrame then
-    eventFrame:RegisterEvent("ADDON_LOADED")
-    eventFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
-    eventFrame:SetScript("OnEvent", function(_, event, addon)
-        if event == "PLAYER_REGEN_DISABLED" then
-            --- Combat edge, still pre-lockdown: lock the MSUF-owned unlock so
-            --- no preview engine or animation ticker survives into combat.
-            --- A no-op when nothing is claimed; a user unlock stays theirs.
-            ReleaseUnlock()
-        elseif addon == "DandersFrames" and Enabled() then
-            Activate()
-        end
-    end)
-end
-
-External.ActivateAtLogin(Enabled, Activate)
+External.ActivateAtLogin(Enabled, Activate, "DandersFrames")

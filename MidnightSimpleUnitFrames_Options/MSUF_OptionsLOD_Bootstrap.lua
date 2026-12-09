@@ -76,6 +76,8 @@ end
 function menu.SupportsSearchTarget(pageKey, settingKey, prepareKind, prepareValue)
     if not menu.SupportsUnitPage(pageKey, settingKey) then return false end
     if settingKey == "pettarget.useBlizzardFrame" then return false end
+    if (settingKey == "general.kickReadyTimeMarker" or settingKey == "general.kickReadyTimeSegment")
+        and main.KickReady and main.KickReady.timeProjectionSupported == false then return false end
     local targetScope = type(settingKey) == "string" and settingKey:match("^gf_(%w+)%.targets")
     if targetScope and targetScope ~= "party" then return false end
     if settingKey == "general.kickReadyShowNameplates"

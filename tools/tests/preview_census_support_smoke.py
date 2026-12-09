@@ -19,6 +19,7 @@ with tempfile.TemporaryDirectory() as tmp:
             'runtime_owner':'shared scene', 'reviewed_ranges':[[1,1]], 'baseline_line_count':1,
             'before_physical':1, 'before_code':1, 'remaining_physical':0, 'remaining_code':0})
     support = menu / 'Pages/MovedAdapter.lua'
+    support.parent.mkdir(parents=True, exist_ok=True)
     support.write_text('return true\n', encoding='utf-8')
     rows[0]['support_sources'] = [{'file':'Pages/MovedAdapter.lua', 'source_sha256':hashlib.sha256(support.read_text().encode()).hexdigest()}]
     count = len(rows)

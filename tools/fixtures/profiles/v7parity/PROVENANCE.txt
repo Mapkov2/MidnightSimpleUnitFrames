@@ -1,0 +1,10 @@
+Fixtures of tools/tests/profile_7_parity_smoke.lua: what shipped MSUF 7.0 does with profiles.
+
+Release tag: classic-v7.06 (commit ceb9d38f2b2c05177f71ee896759102e4cd7d68c)
+Source tree: git archive of that tag (remote msuf, Mapkov2/MidnightSimpleUnitFrames)
+Harness: this repository's tools/profile_corpus_golden.lua, tools/tests/client_world.lua and
+tools/tests/encoding_util_emulator.lua; the 7.0 core TOC graph is loaded from the source tree.
+Clients: Mainline, Forever, Vanilla, TBC, Mists
+Generator (64-bit Lua 5.1, from the repository root):
+  lua tools/tests/profile_7_parity_smoke.lua <root>/ all --write <7.0 tree>/ classic-v7.06 ceb9d38f2b2c05177f71ee896759102e4cd7d68c
+Never regenerate from this tree: the files must stay what 7.0 wrote.

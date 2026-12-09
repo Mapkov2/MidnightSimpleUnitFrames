@@ -14,20 +14,20 @@ local function Find(key)
         if action and action.settingKey == key then return frame end
     end
 end
-local entry = assert(M.cache.uf_player)
-M.Widgets.EnsureSectionContent(assert(entry.sections.castbar))
-Settle()
-assert(Find("general.castbarPlayerShowTargetName"), "player cast-target control missing")
+-- The target-name switch is the Cast target text part's presence, toggled in CheckEditorDetails below; the rank row is
+-- only offered on clients that have spell ranks.
+local rankUI = assert(M.EditorPilot.Open("player", "Castbar text"))
+rankUI.body:SetSize(1250, 540)
+rankUI:Layout()
+local rankRow
+for _, row in ipairs(rankUI.partByKey["Castbar text"].settings) do
+    if row.savedKey == "general.castbarPlayerShowSpellRank" then rankRow = row end
+end
 local ranked = flavor == "Forever" or flavor == "TBC" or flavor == "Vanilla"
-assert((Find("general.castbarPlayerShowSpellRank") ~= nil) == ranked, "spell-rank control has wrong client visibility")
-MW.FireScript(Find("general.castbarPlayerShowTargetName"), "OnClick", "LeftButton")
-Settle()
-assert(env.MSUF_DB.general.castbarPlayerShowTargetName == true, "Player target toggle did not save the real setting")
-MW.FireScript(Find("general.castbarPlayerShowTargetName"), "OnClick", "LeftButton")
-Settle()
-assert(env.MSUF_DB.general.castbarPlayerShowTargetName == false, "Player target toggle did not disable")
+assert((rankRow ~= nil) == ranked, "spell-rank control has wrong client visibility")
 if ranked then
-    MW.FireScript(Find("general.castbarPlayerShowSpellRank"), "OnClick", "LeftButton")
+    assert(rankUI:Reveal("player", "Castbar text", rankRow))
+    MW.FireScript(assert(rankUI.unitEditorWidgets[rankRow.key]), "OnClick", "LeftButton")
     Settle()
     assert(env.MSUF_DB.general.castbarPlayerShowSpellRank == true, "Player rank toggle did not save the real setting")
 end
@@ -39,7 +39,26 @@ Settle()
 -- A closed timer editor must not build the controls for every timer on a normal
 -- visit. An exact result still opens its section, selects the tab and reveals
 -- the bound widget before any timer editor has been visited.
-local timerSection = assert(M.cache.opt_castbar.sections.timer_bars)
+local ui = assert(M.EditorPilot.Open("all frames", "Castbar"))
+ui.body:SetSize(1250, 540)
+ui:Layout()
+local function Setting(part, key)
+    for _, setting in ipairs(ui.partByKey[part].settings) do
+        if setting.savedKey == key then
+            assert(ui:Reveal("all frames", part, setting))
+            return assert(ui.unitEditorWidgets[setting.key])
+        end
+    end
+end
+local longCasts = assert(Setting("Castbar", "general.castbarHideLongCasts"), "long-cast filter missing from global castbars")
+assert(g.castbarHideLongCasts == true, "global long-cast filter default was not enabled")
+MW.FireScript(longCasts, "OnClick", "LeftButton")
+Settle()
+assert(g.castbarHideLongCasts == false, "global long-cast filter could not be disabled")
+MW.FireScript(longCasts, "OnClick", "LeftButton")
+Settle()
+assert(g.castbarHideLongCasts == true, "global long-cast filter could not be re-enabled")
+
 local timerKey = "general.castbarTimers.fatigue.width"
 local originalWidth = core.TimerBars.Get("fatigue", "width")
 assert(not Find(timerKey), "closed timer section built its hidden tab controls")
@@ -59,40 +78,30 @@ end
 assert(exact and exact.sectionId == "timer_bars", "timer width lost its indexed route")
 local selected, anchored, matched = api.OpenSearchTarget("opt_castbar", "Width", "Width", nil, nil, exact)
 assert(selected and anchored and matched, "cold timer search did not reach its control")
-local width = assert(Find(timerKey))
-for _, id in ipairs(core.TimerBars.Order) do
-    assert(id == "fatigue" or not Find("general.castbarTimers." .. id .. ".width"), "opening a timer built another tab: " .. id)
-end
-assert(M.castbarTimerSelection == "fatigue" and width:IsVisible(), "exact timer search did not select the correct tab")
+local selectedTimer = assert(ui.inspectedSetting)
+assert(selectedTimer.savedKey == timerKey and ui.inspectedKey == "timer:fatigue")
+local width = assert(ui.unitEditorWidgets[selectedTimer.key])
+assert(width:IsVisible() and not width._msuf2EditorTool, "timer search failed to expose a writable width")
 assert(not core.TimerBars.IsPreview() and core.TimerBars.Get("fatigue", "width") == originalWidth,
     "search changed the timer preference or enabled the in-world preview")
-M.Widgets.EnsureSectionContent(timerSection)
-assert(width == Find(timerKey), "opening the same timer section rebuilt its controls")
-timerSection._msuf2CollapsibleEntry.SetOpenImmediate(false)
-M.TimerBarPreview.Select("breath")
-assert(not Find("general.castbarTimers.breath.width"), "preview built a tab while the editor was collapsed")
-timerSection._msuf2CollapsibleEntry.SetOpenImmediate(true)
-assert(Find("general.castbarTimers.breath.width"), "reopened editor did not build its selected tab")
-local tabs = assert(M.RuntimeControlCatalog.Get(M.GlobalPage.CastbarControlMeta("timers.selected", "ephemeral").controlId).widget)
 local shown = {}
-for _, button in ipairs(tabs.buttons) do
-    local id = button._msuf2Value
-    MW.FireScript(button, "OnClick", "LeftButton")
-    local widget = assert(Find("general.castbarTimers." .. id .. ".width"), "timer tab did not build: " .. id)
-    assert(M.castbarTimerSelection == id and widget:IsVisible(), "timer click selected another tab")
-    shown[id] = widget
-end
 for _, id in ipairs(core.TimerBars.Order) do
-    assert((shown[id] ~= nil) == (core.TimerBars.IsAvailable(id) == true), "wrong client availability for " .. id)
+    local widget = ui.partByKey["timer:" .. id] and Setting("timer:" .. id, "general.castbarTimers." .. id .. ".width")
+    assert((widget ~= nil) == (core.TimerBars.IsAvailable(id) == true), "wrong client availability for " .. id)
+    if widget then
+        assert(widget:IsVisible() and ui.inspectedSetting.prepareValue == id, "selected another timer")
+        shown[id] = widget
+    end
 end
 core.TimerBars.SetPreview(false)
-timerSection._msuf2CollapsibleEntry.SetOpenImmediate(false)
-timerSection._msuf2CollapsibleEntry.SetOpenImmediate(true)
+assert(ui:SelectPart("Castbar"))
+M.TimerBarPreview.Select("breath")
+assert(ui.inspectedKey == "Castbar", "preview opened the timer inspector")
 for id, widget in pairs(shown) do
-    M.TimerBarPreview.Select(id)
-    assert(widget:IsVisible() and widget == Find("general.castbarTimers." .. id .. ".width"), "reopening rebuilt timer " .. id)
+    assert(widget == Setting("timer:" .. id, "general.castbarTimers." .. id .. ".width") and widget:IsVisible(),
+        "reopening rebuilt timer " .. id)
 end
-local preview = assert(M._msuf2CastbarPreview)
+local preview = mw:OpenCastbarPreview()
 M.SetCastbarPreviewUnit("player")
 M.SetCastbarPreviewType("normal")
 preview:Refresh()
@@ -201,8 +210,9 @@ assert(r == .13 and green == .27 and b == .49 and a == .65, "latency context did
 mw:Select("opt_castbar")
 Settle()
 M.SetCastbarPreviewUnit("player")
-M._msuf2CastbarPreview:Refresh()
-local zone = assert(M._msuf2CastbarPreview.frame.latencyBar.colorTexture)
+preview = mw:OpenCastbarPreview()
+preview:Refresh()
+local zone = assert(preview.frame.latencyBar.colorTexture)
 assert(zone[1] == .13 and zone[2] == .27 and zone[3] == .49 and zone[4] == .65, "global preview ignored latency RGBA")
 mw:Select("uf_player")
 Settle()
@@ -229,4 +239,190 @@ assert(g.reduceMotion == true and core.Castbars.Config.fadeEnabled, "reducing me
 MW.FireScript(reduce, "OnClick", "LeftButton")
 Settle()
 assert(g.reduceMotion == false and core.Castbars.Config.fadeEnabled, "restoring menu motion changed the live castbar fade")
+local function CheckEditorDetails()
+    ui = assert(M.EditorPilot.Open("player", "Castbar"))
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout()
+    local function Action(label, id)
+        for _, button in ipairs(ui.actionButtons or {}) do
+            local action = button:IsVisible() and button.action
+            if action and (label and action.label == label or id and action.control == id) then return button end
+        end
+        error("Castbar action missing: " .. tostring(label or id))
+    end
+    local expected = {
+        { "Castbar icon", "ShowIcon", "castbarIcon" }, { "Castbar text", "ShowSpellName", "castbarText", "cast.spell_text.current" },
+        { "Cast target text", "ShowTargetName", "castbarTarget", "cast.target_text.current" },
+        { "Castbar time", "showPlayerCastTime", "castbarTime", "cast.time_text.current" },
+    }
+    for _, spec in ipairs(expected) do
+        local part = assert(ui.partByKey[spec[1]], spec[1])
+        local field = spec[2] == "showPlayerCastTime" and spec[2] or "castbarPlayer" .. spec[2]
+        assert(part.presence and part.presence.savedKey == "general." .. field and part.presence.label == spec[1])
+        local original = ui.mod.adapter.Presence(part, "player")
+        assert(ui.mod.adapter.SetPresence(part, "player", not original) and g[field] == not original)
+        assert(ui.mod.adapter.SetPresence(part, "player", original) and g[field] == original)
+        local handle = assert(core.UFPreviewSelection.FindHandle(ui.unitBox, spec[3]))
+        assert(M.EditorPreview.Open(ui.unitBox, handle, "settings") and ui.inspectedKey == spec[1], "wrong castbar gear target")
+        if spec[4] then
+            local opened, show = nil, M.Widgets.OpenTextQuickSettings
+            M.Widgets.OpenTextQuickSettings = function(_, opts) opened = opts.textSettings end
+            local title = { ["Castbar text"] = "Cast Spell Text Color", ["Cast target text"] = "Cast Target Text Color",
+                ["Castbar time"] = "Cast Time Text Color" }
+            MW.FireScript(Action(title[spec[1]]), "OnClick", "LeftButton")
+            M.Widgets.OpenTextQuickSettings = show
+            assert(opened and opened.unit == "player" and #opened.colorReferences == 1 and opened.colorReferences[1] == spec[4], spec[4])
+            MW.FireScript(Action("Global Font"), "OnClick", "LeftButton")
+            assert(ui.scope == "all frames" and ui.inspectedSetting.savedKey == "general.fontKey")
+            assert(ui:SetScope("player"))
+        end
+    end
+    local iconPart, borderStyle = ui.partByKey["Castbar icon"]
+    for _, row in ipairs(iconPart.settings) do
+        if row.savedKey == "general.castbarPlayerIconBorderStyle" then borderStyle = row break end
+    end
+    assert(borderStyle and ui:Reveal("player", iconPart.key, borderStyle))
+    local style = assert(ui.unitEditorWidgets[borderStyle.key])
+    local originalStyle = style._msuf2CommandAction.get()
+    style._msuf2OnValueChanged("CASTBAR")
+    local border = Action("Castbar Icon Border Color")
+    local iconColors, dialog = nil, M.Widgets.OpenColorContextPicker
+    M.Widgets.OpenColorContextPicker = function(_, items) iconColors = items end
+    assert(border.action.click(border) and #iconColors == 1, "Castbar border style failed to open the icon color")
+    M.Widgets.OpenColorContextPicker = dialog
+    style._msuf2OnValueChanged("DARK")
+    for _, button in ipairs(ui.actionButtons) do
+        assert(not (button:IsVisible() and button.action.label == "Castbar Icon Border Color"), "stale icon color action")
+    end
+    style._msuf2OnValueChanged(originalStyle)
+    local function Native(id)
+        for _, row in ipairs(ui.partByKey.Castbar.settings) do
+            if row.control == "menu2.uf_player.unit.castbar." .. id then return row end
+        end
+    end
+    local function WidthGate(part, modeId, widthId, locked, manual)
+        ui:SelectPart(part, true, nil, "basics")
+        local prefix = "menu2.uf_player.unit.castbar."
+        local mode, width = assert(ui.unitEditorWidgets[prefix .. modeId]), assert(ui.unitEditorWidgets[prefix .. widthId])
+        local initial = mode._msuf2CommandAction.get()
+        mode._msuf2OnValueChanged(locked)
+        assert(not width:IsEnabled(), "manual width stayed enabled for " .. modeId)
+        mode._msuf2OnValueChanged(manual)
+        assert(width:IsEnabled(), "manual width stayed locked for " .. modeId)
+        mode._msuf2OnValueChanged(initial)
+    end
+    WidthGate("Castbar text", "spell_text_width_mode", "spell_text_manual_width", "AUTO", "CLIP")
+    WidthGate("Castbar", "width_mode", "manual_width", "unitframe", "manual")
+    local provider, restore = assert(Native("provider")), assert(Native("use_msuf"))
+    assert(ui:Reveal("player", "Castbar", provider))
+    local control = assert(ui.unitEditorWidgets[provider.key])
+    control._msuf2OnValueChanged("BLIZZARD")
+    Settle()
+    assert(core.Castbars.Backend.Resolve("player", g) == "BLIZZARD" and ui.mod.adapter.IsAvailable(restore, "player"))
+    assert(ui:Reveal("player", "Castbar", restore))
+    MW.FireScript(ui.unitEditorWidgets[restore.key], "OnClick", "LeftButton")
+    Settle()
+    assert(core.Castbars.Backend.Resolve("player", g) == "MSUF" and not ui.mod.adapter.IsAvailable(restore, "player"))
+    ui:SelectPart("Castbar")
+    MW.FireScript(Action("Edit in All frames"), "OnClick", "LeftButton")
+    assert(ui.scope == "all frames" and ui.inspectedKey == "Castbar")
+    -- Exercise the real quick picker and count the owners it passes to the color dialog.
+    local owners, picker = nil, M.Widgets.OpenColorContextPicker
+    M.Widgets.OpenColorContextPicker = function(_, items) owners = items end
+    MW.FireScript(Action("Castbar Colors"), "OnClick", "LeftButton")
+    M.Widgets.OpenColorContextPicker = picker
+    assert(owners and #owners == 6, "shared Castbar palette lost the five surface swatches or the cast text color")
+    local opened, originalPicker = nil, M.Widgets.OpenContextColors
+    M.Widgets.OpenContextColors = function(_, opts) opened = opts end
+    MW.FireScript(Action("Castbar Colors"), "OnClick", "LeftButton")
+    assert(opened and #opened.getTargets() > 0, "missing shared surface colors")
+    assert(M.EditorPilot.RevealResult("opt_castbar", { controlId = "menu2.opt.castbar.global.timers.preview" }))
+    assert(ui.partByKey[ui.inspectedKey].timer and ui.castPreview.typeButton:IsVisible() and not core.TimerBars.IsPreview())
+    assert(M.EditorPilot.RevealResult("opt_castbar", { controlId = "menu2.opt.castbar.global.timers.selected",
+        prepareKind = "menuTab", prepareValue = "fatigue" }))
+    assert(ui.inspectedKey == "timer:fatigue" and ui.castPreview.timerKind == "fatigue")
+    for _, id in ipairs(core.TimerBars.Order) do
+        if core.TimerBars.IsAvailable(id) then
+            opened = nil
+            local colorId = "menu2.opt.castbar.global.timers." .. id .. ".colors"
+            assert(M.EditorPilot.RevealResult("opt_castbar", { controlId = colorId }))
+            assert(ui.inspectorPanel:GetVerticalScroll() == 0, "timer action stayed clipped below the scroll area")
+            assert(not opened, "revealing a palette opened the picker")
+            local button = Action(nil, colorId)
+            assert(ui.inspectedKey == "timer:" .. id and button._msuf2ThreeDotTextures[3]:IsShown() and not button._msuf2Label:IsShown())
+            MW.FireScript(button, "OnClick", "LeftButton")
+            assert(opened and opened.historySource == "menu:timer-color:" .. id)
+            local target = opened.getTargets()[1]
+            local r, green, b = target.getRGB()
+            target.setRGB(.42, .61, .83)
+            assert(core.TimerBars.Get(id, "r") == .42 and core.TimerBars.Get(id, "b") == .83)
+            assert(ui.castPreview.timerSample.id == id and ui.castPreview.timerSample.r == .42 and ui.castPreview.timerSample.b == .83,
+                "changing a timer palette did not repaint its selected sample immediately")
+            target.setRGB(r, green, b)
+        end
+    end
+    M.Widgets.OpenContextColors = originalPicker
+    local function BasicField(field)
+        for _, entry in ipairs(ui.entries) do
+            if entry.setting and entry.setting.savedKey == "general.castbarTimers.breath." .. field then return true end
+        end
+    end
+    local oldSize = core.TimerBars.Get("breath", "ownSize")
+    assert(ui:SelectPart("timer:breath", true, nil, "basics"))
+    local size
+    assert(BasicField("enabled") and BasicField("ownSize") and not BasicField("timeFont"))
+    local castbarRows = 0
+    for _, hit in ipairs(ui.listEntries) do
+        assert(not (hit.part and hit.part.sidebarParent), "a cast example appeared as a separate sidebar entry")
+        if hit.part and hit.part.key == "Castbar" and not hit.setting then castbarRows = castbarRows + 1 end
+    end
+    assert(castbarRows == 1 and ui.partTitle:GetText():find("Castbar", 1, true))
+    ui.onOnly, ui.matchesDirty = true, true
+    ui:RefreshSelection()
+    assert(ui.castPreview:SelectExample("timer:fatigue") and ui.onOnly and ui.inspectedKey == "timer:fatigue",
+        "selecting a disabled example changed the sidebar filter")
+    ui.onOnly, ui.matchesDirty = false, true
+    assert(ui.castPreview:SelectExample("timer:breath"))
+    local own = ui.partByKey["timer:breath"]
+    for _, row in ipairs(own.settings) do
+        if row.savedKey == "general.castbarTimers.breath.ownSize" then size = assert(ui.unitEditorWidgets[row.key]) end
+    end
+    for _ = 1, 2 do
+        MW.FireScript(size, "OnClick", "LeftButton")
+        assert((BasicField("width") == true) == core.TimerBars.Get("breath", "ownSize"), "own size did not refresh the timer Basics")
+    end
+    assert(core.TimerBars.Get("breath", "ownSize") == oldSize)
+    for _, id in ipairs(core.TimerBars.Order) do
+        if core.TimerBars.IsAvailable(id) then
+            local part = ui.partByKey["timer:" .. id]
+            assert(part.presence.savedKey == "general.castbarTimers." .. id .. ".enabled")
+            for _, row in ipairs(part.settings) do
+                if row.previewPlacement then
+                    assert(M.EditorPilot.RevealResult("opt_castbar", { controlId = row.control, settingKey = row.savedKey }))
+                    local grip = ui.mod.adapter.PreviewField(ui, part, row)
+                    assert(grip and grip:IsVisible(), "timer search lost its drag handle " .. row.control)
+                    local widget = ui.unitEditorWidgets[row.key]
+                    assert(not widget or not widget:IsVisible(), "timer placement leaked an inspector slider")
+                end
+            end
+        end
+    end
+    assert(not core.TimerBars.IsPreview(), "opening a timer started live on-screen previews")
+    if M.SupportsFrameScope("focus") then
+        assert(M.EditorPilot.RevealResult("opt_castbar", { controlId = "menu2.opt.castbar.global.focus.kick.preview" }))
+        local wasEnabled = g.enableFocusKickIcon
+        g.enableFocusKickIcon = true
+        ui:RefreshSelection()
+        MW.FireScript(Action("Show on-screen preview"), "OnClick", "LeftButton")
+        local isPreview = core.Require("MSUF_FocusKick_IsPreviewEnabled", "editor castbars test")
+        assert(isPreview())
+        assert(mw:Select("home") and not M.cache.uf_editor.wrapper:IsShown())
+        MW.FireScript(ui.body, "OnHide") -- The fixture dispatches inherited visibility events explicitly.
+        assert(not isPreview(), "focus-kick preview remained after leaving the menu")
+        g.enableFocusKickIcon = wasEnabled
+    end
+end
+CheckEditorDetails()
+dofile(root .. "/tools/tests/castbar_timer_placement_cases.lua")(MW, mw)
 print("castbar_options_menu_smoke " .. flavor .. ": controls, shared preview, context RGBA, Cancel and export owner passed")

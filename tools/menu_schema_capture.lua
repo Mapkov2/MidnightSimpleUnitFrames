@@ -293,7 +293,8 @@ _G.__MSUF_ProjectSchema = function(M, Catalog)
         -- Includes declarations never registered by search (short/noisy labels,
         -- widgetless composites and deliberately hidden controls).
         for widget, page in pairs(declarations) do
-            if not widget._msuf2RuntimeControlRecord then
+            -- A spec-owned page widget never registers; its record is the spec's own (tools/menu_spec_records.lua).
+            if not widget._msuf2RuntimeControlRecord and not widget._msuf2SpecTwin then
                 local spec = widget._msuf2ControlSchema
                 if not ObservePresentation(widget, spec, page) then
                     Project({ controlId = "schema:" .. page .. ":" .. spec.id, pageKey = page,

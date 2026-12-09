@@ -1475,7 +1475,6 @@ local function RuntimeFootprintPadding(kind, conf, anchor)
     local outline = GF.GetBarOutlineThickness(kind)
     if issecretvalue(outline) == true then return nil, true end
     outline = math.max(0, tonumber(outline) or 0)
-    padding = math.max(padding, outline)
     local bars = MSUF_DB and MSUF_DB.bars
     local textureKey = conf.hlOverride == true and conf.barOutlineTexture ~= nil
       and conf.barOutlineTexture or (bars and bars.barOutlineTexture)
@@ -1485,9 +1484,14 @@ local function RuntimeFootprintPadding(kind, conf, anchor)
       if mode == styles.FRAME_BORDER and texture then
         local edgeSize = styles.EdgeSize(resolvedKey, outline)
         if issecretvalue(edgeSize) == true then return nil, true end
-        padding = math.max(padding, (tonumber(edgeSize) or outline * 2) * 0.5)
+        if UF.ConfigScopedValue(conf, bars, "barOutlineInside", false) == true then
+          outline = 0
+        else
+          outline = math.max(outline, (tonumber(edgeSize) or outline * 2) * 0.5)
+        end
       end
     end
+    padding = math.max(padding, outline)
   end
   if RuntimeGroupBorderActive(kind, conf, anchor) then
     local groupPadding = conf.groupBorderPadding

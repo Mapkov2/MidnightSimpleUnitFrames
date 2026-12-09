@@ -2,11 +2,13 @@
 local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
+local Rows = dofile(root .. "/tools/tests/menu_editor_unit_rows.lua")
 local current, maximum, hasResource = 0, 100, false
 local presenceReads, valueReads = 0, 0
 local secret, displayType, displayToken = {}, 0, "MANA"
 local function TestUnit(unit) return unit == "target" or unit == "targettarget" end
-local mw = MenuWorld.Open(root, flavor, { page = "uf_target", beforeCore = function(world)
+local mw = MenuWorld.Open(root, flavor, { clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+    beforeCore = function(world)
     MenuWorld.InstallNativeUnitInputs(world)
     local env = world.env
     local powerType, power, maxPower = env.UnitPowerType, env.UnitPower, env.UnitPowerMax
@@ -52,7 +54,8 @@ target.powerTextLeft, target.powerTextCenter, target.powerTextRight = "NONE", "N
 
 local frame = env.CreateFrame("Button", nil, env.UIParent)
 frame:SetSize(160, 40)
-frame.unit, frame.MSUFUnitKey = "target", "target"
+-- A spawned unit frame carries its activate method (Factory_Spawn SpawnFrame); the factory calls it on apply.
+frame.unit, frame.MSUFUnitKey, frame._msufActivate = "target", "target", function() end
 UF.AttachFrame(frame, { scope = "single" })
 UF.frames.target = frame
 local function Apply()
@@ -132,26 +135,20 @@ assert(frame.hpBar._msufHealthPowerInset == 0, "detached power altered health la
 target.powerHideMissingResource = false
 Apply()
 CheckVisibility(true)
-for _, section in pairs(mw.M.cache.uf_target.sections) do
-    local entry = section._msuf2CollapsibleEntry
-    if entry then entry.SetOpenImmediate(true) end
-end
-mw:RunTimers()
-local function PowerToggle(unit, suffix)
-    local id = "menu2.uf_" .. unit .. ".unit.power." .. suffix
-    for _, widget in ipairs(mw.world.widgets.frames) do
-        local command = widget._msuf2CommandAction
-        if command and command.controlId == id then return widget end
-    end
-    error("missing toggle " .. id)
-end
+-- The editor stacks each row in its own holder: the two toggles must not share one or overflow it.
 local function CheckToggleSpacing(unit)
-    local detach = PowerToggle(unit, "detached")
-    local hide = PowerToggle(unit, "powerhidemissingresource")
-    local _, card, _, _, detachY = detach:GetPoint(1)
-    local _, hideCard, _, _, hideY = hide:GetPoint(1)
-    assert(card == hideCard and detachY - hideY >= 28, "resource visibility toggle overlaps Detach from frame for " .. unit)
-    assert(card:GetHeight() + hideY >= hide:GetHeight() + 8, "resource visibility toggle clips the card bottom for " .. unit)
+    local hide, _, ui = Rows.Show(mw, unit, unit .. ".powerHideMissingResource")
+    local _, detachRow = Rows.Find(ui, unit .. ".powerBarDetached")
+    local detach = assert(ui.unitEditorWidgets[detachRow.key], "missing Detach from frame for " .. unit)
+    local holder, hideHolder = detach:GetParent(), hide:GetParent()
+    local _, column, _, _, detachY = holder:GetPoint(1)
+    local _, hideColumn, _, _, hideY = hideHolder:GetPoint(1)
+    assert(column == hideColumn and math.abs(detachY - hideY) >= hideHolder:GetHeight(),
+        "resource visibility toggle overlaps Detach from frame for " .. unit)
+    -- Toggle rows are 32 high on purpose (second look polish): the control only has to start inside its holder and end inside it.
+    local _, anchor, _, _, hideTop = hide:GetPoint(1)
+    assert(anchor == hideHolder and hideTop <= 0, "resource visibility toggle sits above its row for " .. unit)
+    assert(hideHolder:GetHeight() >= hide:GetHeight() - hideTop, "resource visibility toggle clips its row for " .. unit)
     return hide
 end
 local control = CheckToggleSpacing("target")
@@ -172,7 +169,7 @@ local dependent = env.MSUF_DB.targettarget
 dependent.enabled, dependent.showPowerBar, dependent.powerHideMissingResource = true, true, true
 local child = env.CreateFrame("Button", nil, env.UIParent)
 child:SetSize(100, 30)
-child.unit, child.MSUFUnitKey = "targettarget", "targettarget"
+child.unit, child.MSUFUnitKey, child._msufActivate = "targettarget", "targettarget", function() end
 UF.AttachFrame(child, { scope = "single" })
 UF.frames.targettarget = child
 assert(UF.ApplySpec(child, UF.Config.RefreshUnit("targettarget"), "MSUF_POWER_LAYOUT"))

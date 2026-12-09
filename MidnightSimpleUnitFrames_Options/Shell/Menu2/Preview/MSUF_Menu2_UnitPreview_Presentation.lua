@@ -58,8 +58,9 @@ local function PlaceValueTextHandles(st, kind, together, mainHandle, leftHandle,
         st.SetShownSafe(leftHandle, false)
         st.SetShownSafe(centerHandle, false)
         st.SetShownSafe(rightHandle, false)
+        mainHandle._slotRegions = HandleRegionList(box, kind, leftRegion, centerRegion, rightRegion)
         if st.UnitPreviewText.PlaceHandleAroundRegions(mainHandle, st.canvas,
-            HandleRegionList(box, kind, leftRegion, centerRegion, rightRegion), 3, TextHandleOptions(box, st.scale)) then
+            mainHandle._slotRegions, 3, TextHandleOptions(box, st.scale)) then
             return
         end
         if not ((leftRegion and leftRegion:IsShown()) or (centerRegion and centerRegion:IsShown())
@@ -117,7 +118,7 @@ function Stage.AnimateClassPower(st)
 end
 --- The class resource: a slot sized and anchored like the live container, around the engine's ClassPower scene.
 --- The scene lays the container out inside a player-frame stand-in over the unit body, as the live layout does.
-function Stage.RenderClassPower(st)
+local function RenderClassPowerScene(st)
     local S, box, bars, cpH, max, mock = st.S, st.box, st.bars, st.cpH, st.max, st.mock
     local scene = box._cpScene
     if not (st.classPowerOn and PreviewLayerWanted(box, "classPower")) then
@@ -159,6 +160,28 @@ function Stage.RenderClassPower(st)
     local container = scene.CP.container
     box.handleClassPower:SetSize(max(36, container:GetWidth() * st.scale), max(18, max(2, container:GetHeight() * st.scale) + 8))
     st.PlaceHandle(box.handleClassPower, container)
+end
+--- The live class power container, projected onto the body. A class-anchored detached bar keeps its live place this way
+--- when the live container does not follow the frame (Cooldown Manager); without a projection it hangs under the body.
+local function PlaceClassPowerAnchor(st)
+    if not st.detachedPowerManagedByClassPreview then return end
+    local stand, body, S = st.mock.classPowerAnchor, st.mock._body, st.S
+    local live = MSUF.Optional("MSUF_ClassPowerContainer")
+    local x, y, ratio = st.R.LiveOffsetForPreviewKey(st.key, live)
+    stand:ClearAllPoints()
+    if not x then
+        stand:SetAllPoints(body)
+        return
+    end
+    stand:SetSize(S(live:GetWidth() * ratio), S(live:GetHeight() * ratio))
+    stand:SetPoint("CENTER", body, "CENTER", S(x), S(y))
+end
+--- The resource extras (Ignore Pain, Arcane window, mana spend, marks) are the shared auxiliary painter's samples on this frame.
+function Stage.RenderClassPower(st)
+    PlaceClassPowerAnchor(st)
+    RenderClassPowerScene(st)
+    local extras = MenuState.ResourceExtrasPreview
+    if extras then extras.PaintOnFrame(st) end
 end
 
 --- The castbar slot: a sized, anchored holder (layers, colour painter, selection) around the engine's castbar
@@ -300,14 +323,8 @@ function Stage.FinalizeLayersAndHandles(st)
     available.trinket = st.trinketAvailable == true
     available.texLayer = conf.texLayerEnabled == true or conf.texLayer2Enabled == true or conf.texLayer3Enabled == true
     available.bounds = true
-    for i = 1, #(box.layerButtons or {}) do
-        local button = box.layerButtons[i]
-        if button.key == "classPower" and button.SetShown then button:SetShown(key == "player") end
-        if button.key == "trinket" and button.SetShown then button:SetShown(key == "arena") end
-        if button.refresh then button:refresh() end
-    end
+    if box.sidebar:IsShown() then box:PaintLayerRail() else box._msuf2LayerRailStale = true end
     PreviewHelpers.RefreshSampleEffectHint(box)
-    if box.LayoutLayerRail then box:LayoutLayerRail((box.GetWidth and box:GetWidth() or 0) - 24) end
     local nameHandleW = mock.nameText:GetStringWidth() + 10
     if mock.totInlineSep and mock.totInlineSep:IsShown() then
         nameHandleW = nameHandleW + mock.totInlineSep:GetStringWidth() + mock.totInlineText:GetStringWidth() + st.S(8)

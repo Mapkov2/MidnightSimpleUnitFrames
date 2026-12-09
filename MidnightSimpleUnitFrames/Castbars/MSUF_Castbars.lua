@@ -83,10 +83,7 @@ local function AfterZero(callback)
     if C_Timer and C_Timer.After then C_Timer.After(0, callback) end
 end
 
-local function Now()
-    local now = GetTimePreciseSec or GetTime
-    return now()
-end
+local Now = GetTimePreciseSec or GetTime
 
 local EnsureGeneralDB = Utils.EnsureCastbarGeneralDB
 
@@ -132,7 +129,7 @@ local function SetCastTimeTextIfChanged(frame, remaining, total)
         and (format == "CURRENT" or (format == "CURRENT_MAX" or format == "MAX_CURRENT")
             and (not total or total <= 0 or total > CASTBAR_REMAINING_TIME_LIMIT))
     then
-        -- All capped values share one cache key. 30.0 still needs its own paint.
+        -- All capped values share one cache key. The exact cutoff still needs its own paint.
         remainingDecimal = CASTBAR_LONG_REMAINING_TEXT
     end
     if remainingDecimal == frame._msufLastTimeDecimal
@@ -477,6 +474,9 @@ local managerDriverMode = "IDLE"
 local WORK_UNIT_FAILSAFE = castbarRuntime and castbarRuntime.WorkMask
     and castbarRuntime.WorkMask.UNIT_FAILSAFE or 32
 
+local hasUnitExists = type(UnitExists) == "function"
+local hasUnitIsDeadOrGhost = type(UnitIsDeadOrGhost) == "function"
+
 local function StopCastbarIfUnitMissing(frame)
     if not frame or frame.unit == "player" or frame.interrupted then return false end
 
@@ -488,8 +488,8 @@ local function StopCastbarIfUnitMissing(frame)
     local unit = frame.unit
     local missing = unit and unit ~= ""
         and (
-            (type(UnitExists) == "function" and not UnitExists(unit))
-            or (type(UnitIsDeadOrGhost) == "function" and UnitIsDeadOrGhost(unit))
+            (hasUnitExists and not UnitExists(unit))
+            or (hasUnitIsDeadOrGhost and UnitIsDeadOrGhost(unit))
         )
     if not missing then return false end
 

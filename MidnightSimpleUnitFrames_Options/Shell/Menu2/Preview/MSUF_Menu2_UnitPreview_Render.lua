@@ -26,6 +26,10 @@ local UnitFrameSizeBounds = MSUF.Require("MSUF_UnitFrameSizeBounds", FILE)
 -- Preview scale and resolved FULL extents are inputs to the runtime painter.
 
 
+-- While an aura part is open (box._msuf2AuraSamples) each lane paints as many samples as its own max, up to the first cap: the
+-- group preview's rule (Preview_Scenes.lua). Every other part keeps the second: the extra icons cost a cold open and each render.
+local AURA_SAMPLE_LIMIT, AURA_SAMPLE_QUICK = 40, 4
+
 -- The settings section that owns each sample-effect layer: it switches the layer on while it is open.
 Render.SAMPLE_LAYER_SECTIONS = { dispelOverlay = "unit_dispel_overlay", dispelSymbol = "unit_dispel_symbol" }
 
@@ -167,7 +171,7 @@ local SKIP_CONTROL_REFRESH_REASONS = {
     OPTIONS_APPLY_DB = true, UNIT_MENU_ENTER = true, UNIT_MENU_REENTER = true, UNIT_PREVIEW_DRAG = true,
     UNIT_PREVIEW_ANIMATE = true, UNIT_PREVIEW_ANIMATE_TOGGLE = true, UNIT_PREVIEW_COMBAT_ANIMATE = true,
     UNIT_PREVIEW_ZOOM = true, UNIT_PREVIEW_ZOOM_STEP = true, UNIT_PREVIEW_ZOOM_FIT = true, UNIT_PREVIEW_ZOOM_1TO1 = true,
-    MENU_TEXT_FOCUS = true, MENU_TEXT_CLEAR_FOCUS = true,
+    MENU_TEXT_FOCUS = true, MENU_TEXT_CLEAR_FOCUS = true, EDITOR_PART_ZOOM = true,
 }
 
 --- Resolves deps, the previewed unit, its config, live or mock data and the
@@ -187,7 +191,7 @@ function Stage.ResolveInputs(st)
         box.layerVisibility.guides = g.unitPreviewGuidesEnabled == true
         -- The sample-effect layers follow their open settings section (an edge, so a chip click in between sticks).
         PreviewHelpers.SyncSampleLayerSections(box, box.layerVisibility, box._msuf2PinnedPreviewPageKey,
-            Render.SAMPLE_LAYER_SECTIONS, MenuState.accordionState)
+            Render.SAMPLE_LAYER_SECTIONS, box._msuf2SampleSections or MenuState.accordionState)
     end
     -- Live snapshot first so the preview mirrors the real frame's current
     -- state (exact name/class/HP/power); stylized mock only as fallback.
@@ -233,11 +237,14 @@ function Stage.ResolveInputs(st)
     sample.frameEffect, sample.frameEffectLayer, sample.auraStyleKey = Auras.SampleEffect(key)
     sample.auraForceStandard = box._msuf2ColorPainterForceAuras == true
     sample.bossTargetPreview = true
-    sample.raidTarget, sample.raidGroup, sample.pvp = 8, 2, "Alliance"
+    sample.raidTarget, sample.raidGroup = MSUF.UFPreview.StatusSample("raidTarget"), 2
+    sample.pvp = MSUF.UFPreview.StatusSample("pvp")
     root:SetClock(box._animationEnabled == true and box._animationElapsed or nil, true)
-    scene.auraSampleCount = 4
+    scene.auraSampleCount = box._msuf2AuraSamples and AURA_SAMPLE_LIMIT or AURA_SAMPLE_QUICK
     scene.level = (box.canvas:GetFrameLevel() or 0) + 6
     scene:Frame():SetFrameLevel(scene.level)
+    -- A class-anchored detached bar hangs on this stand-in (Power ResolveDetachedAnchor), placed by RenderClassPower.
+    scene:Frame()._msufSceneClassPowerAnchor = box.mock.classPowerAnchor
     sample.portraitUnit = data.liveUnit
     scene:SetSample(sample, true)
     scene:Show()
@@ -291,6 +298,8 @@ function InstallStage.Refreshers(s)
         if not box or not box:IsShown() then return end
         local Deps = Preview.RefreshDeps
         if Deps.PreviewInCombat() then return end
+        -- The editor's part zoom is a transform of the last render: the real layout is drawn from the zoom state instead.
+        if box._msuf2OverlayData then MenuState.EditorPreview.ClearView(box) end
         local st = box._msufPreviewScene
         if st then
             for field in pairs(st) do st[field] = nil end
@@ -323,6 +332,12 @@ function InstallStage.Refreshers(s)
         box = box or Preview.active
         local st = box and box._msufPreviewScene
         if not (st and st.complete == true and st.box == box and box._animationEnabled == true) then return false end
+        -- A tick moves value text handles: the part zoom's measure goes stale, and a transformed frame needs the full render.
+        local view = box._msuf2OverlayData
+        if view then
+            if box._msuf2Overlay then return false end
+            view.valid = nil
+        end
         if not (box.IsShown and box:IsShown()) or st.key ~= box.key then return false end
         if st.D.PreviewInCombat() then return true end
         local data, powerFrac, animState = AnimatedPreviewData(st, st.baseData, st.basePowerFrac)
@@ -354,7 +369,7 @@ function Render.Install(Preview, deps)
     deps = deps or Preview.RefreshDeps or {}
     Preview.RefreshDeps = deps
     local renderState = PickFallbackTable(deps, UNIT_RENDER_FALLBACKS, [[
-        RuntimeAppliedPortraitSizeForPreviewKey DetachedCastbarOffsetForPreviewKey RuntimeVisualScaleForPreviewKey
+        RuntimeAppliedPortraitSizeForPreviewKey LiveOffsetForPreviewKey RuntimeVisualScaleForPreviewKey
         RuntimeCastbarVisualScaleForPreviewKey ClampPreviewZoom ResolveDefaultPreviewZoomLock UpdatePreviewZoomControls
         CastbarShowIcon CastbarShowText ReadCastbarNum
         TextScopeGet ]])

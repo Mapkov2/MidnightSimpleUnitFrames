@@ -470,12 +470,12 @@ function FirstLoad.ArmProfileCheck()
     return true
 end
 
--- A fresh install opens the menu once by itself, on its one-time welcome: the
--- chat line alone gave a new player no first step, and an installed Suite holds
--- its own installer until that welcome is answered. The open is recorded, so
--- closing the menu without a choice keeps the welcome for the next /msuf and
--- nothing opens by itself again. Upgrades and clients without onboarding
--- scenes never get it.
+-- A fresh install with an installed Suite opens the menu once by itself, on its
+-- one-time frame setup: the chat line alone gave a new player no first step, and
+-- the Suite holds its own installer until that setup is answered. The open is
+-- recorded, so closing the menu without a choice keeps the setup for the next
+-- /msuf and nothing opens by itself again. Upgrades, installs without a Suite
+-- and clients without onboarding scenes never get it.
 local FIRST_OPEN_KEY = "MSUF_FIRST_OPEN_70"
 local function ShowFirstOpen()
     if state.firstOpenAt or state.installKind ~= "fresh" or not FirstLoad:ShouldShowDashboard() then return false end
@@ -547,22 +547,24 @@ local function ClientShowsOnboarding()
     return type(client) ~= "table" or client.SupportsOnboardingScenes ~= false
 end
 
+-- The frame setup is the only scene left. It belongs to a fresh install whose
+-- Suite can take over after it: an upgrade, a Suite-less install and a client
+-- without onboarding scenes have none, and the Suite installer is never held.
+local function SetupSceneOwed()
+    if FirstLoad.deferredThisSession or state.installKind ~= "fresh" then return false end
+    if not MSUF.SuiteLink.CanContinueSetup() then return false end
+    return ClientShowsOnboarding() or state.installReason == "debug_forced_fresh"
+end
+
 function FirstLoad:ShouldShowDashboard()
     SyncLiveState()
-    if self.deferredThisSession then
-        return false
-    end
-    if not ClientShowsOnboarding()
-        and state.installReason ~= "debug_forced_fresh"
-        and state.installReason ~= "debug_forced_upgrade" then
-        return false
-    end
-    -- Successful imports persist an independent receipt so the welcome cannot
+    if not SetupSceneOwed() then return false end
+    -- Successful imports persist an independent receipt so the setup cannot
     -- reappear if an older/stale lifecycle table survived the profile switch.
     -- Fresh installs that already have a named active profile predate that
     -- receipt; treat that explicit setup choice as completed as well. An
     -- explicit debug reset must bypass this recovery, otherwise
-    -- `/msuf firstload fresh` immediately completes itself again for the very
+    -- `/msuf firstload` immediately completes itself again for the very
     -- imported profile it is supposed to preview.
     local activeProfile = rawget(_G, "MSUF_ActiveProfile")
     local importReceipt = globalDB.global.firstLoad6ProfileImported == true
@@ -575,42 +577,17 @@ function FirstLoad:ShouldShowDashboard()
     if importReceipt or recoveredNamedProfile then
         self:CompleteProfileImport(recoveredNamedProfile and "import_recovered" or "import")
     end
-    -- Any explicit route choice (guided tour, import, defaults, changelog,
-    -- "not now", full settings) moves the status away from "pending" and
-    -- retires this one-time welcome scene for good. The normal Dashboard keeps
-    -- its own Guided Setup entry point, so nothing is lost permanently.
+    -- Any explicit route choice (import, defaults, "not now", full settings)
+    -- moves the status away from "pending" and retires this one-time setup
+    -- for good.
     return state.status == "pending"
 end
 
--- Fresh players who close the one-time welcome with the default setup still
--- benefit from a clear next step on the normal Dashboard. Keep that cue until
--- they either import a profile or finish Guided Setup; neither path is allowed
--- to revive the welcome scene itself.
-function FirstLoad:ShouldHighlightGuidedSetup()
-    SyncLiveState()
-    if state.installKind ~= "fresh" or state.status ~= "completed" or state.step ~= "defaults" then
-        return false
-    end
-    if globalDB.global.firstLoad6ProfileImported == true then
-        return false
-    end
-    local tour = MSUF and MSUF.GuidedTour6
-    local tourState = type(tour) == "table" and type(tour.GetState) == "function" and tour:GetState() or nil
-    return not (type(tourState) == "table" and tourState.status == "completed")
-end
-
--- MSUF's own first run still owns the screen: the one-time welcome would show,
--- or the Quick Setup it started is still running (it resumes after a reload).
+-- MSUF's own first run still owns the screen: the one-time setup would show.
 -- Unlike ShouldShowDashboard this never writes, because Transition asks it in
--- the middle of a change. Clients without onboarding scenes never report it.
+-- the middle of a change.
 local function FirstRunPending()
-    if FirstLoad.deferredThisSession then return false end
-    if not ClientShowsOnboarding()
-        and state.installReason ~= "debug_forced_fresh"
-        and state.installReason ~= "debug_forced_upgrade" then
-        return false
-    end
-    return state.status == "pending" or (state.status == "active" and state.step == "guided_tour")
+    return SetupSceneOwed() and state.status == "pending"
 end
 
 --- The optional MSUF Suite reads this at login and holds its own installer
@@ -659,9 +636,7 @@ local function Transition(status, step)
 end
 
 function FirstLoad:Start(step)
-    -- Completion/dismissal closes only the one-time onboarding lifecycle. The
-    -- independent Guided Setup controller may still start again from the
-    -- normal Dashboard without reviving this welcome scene.
+    -- Completion/dismissal closes the one-time onboarding lifecycle for good.
     if self:IsTerminal() then return false, state.status end
     self.deferredThisSession = false
     return Transition("active", step or "personalize")
@@ -682,8 +657,8 @@ function FirstLoad:Complete(step)
 end
 
 -- A player can import from the Profiles page without first choosing the import
--- card on the welcome scene. Treat that successful direct import as the same
--- explicit setup choice, but do not interrupt an unrelated active guided tour.
+-- route of the setup. Treat that successful direct import as the same explicit
+-- setup choice.
 function FirstLoad:CompleteProfileImport(step)
     SyncLiveState()
     globalDB.global.firstLoad6ProfileImported = true
@@ -701,26 +676,22 @@ function FirstLoad:Dismiss(step)
     return Transition("dismissed", step or "full_settings")
 end
 
---- Testing/preview helper (`/msuf firstload`): re-arms the one-time welcome
---- scene as if the addon had just been installed, optionally forcing the
---- fresh or upgrade variant. Deliberately bypasses the terminal-status guard.
-function FirstLoad:Reset(installKind)
+--- Testing/preview helper (`/msuf firstload`): re-arms the one-time frame setup
+--- as if the addon had just been installed. Deliberately bypasses the
+--- terminal-status guard.
+function FirstLoad:Reset()
     SyncLiveState()
-    if installKind ~= "fresh" and installKind ~= "upgrade" then
-        installKind = state.installKind
-    end
     state = {
         schema = 1,
         revision = REVISION,
-        installKind = installKind == "fresh" and "fresh" or "upgrade",
+        installKind = "fresh",
         status = "pending",
         step = "welcome",
         firstSeenVersion = AddonVersion(),
         firstSeenAt = Now(),
-        installReason = installKind == "upgrade" and "debug_forced_upgrade" or "debug_forced_fresh",
-        existingProfileDetected = installKind == "upgrade" and installEvidence.hasProfile or false,
-        legacyProfileDetected = installKind == "upgrade" and installEvidence.legacyProfile or false,
-        detectedProfileSchema = installKind == "upgrade" and installEvidence.profileSchema or nil,
+        installReason = "debug_forced_fresh",
+        existingProfileDetected = false,
+        legacyProfileDetected = false,
     }
     globalDB.global.firstLoad6 = state
     globalDB.global.firstLoad6ProfileImported = nil

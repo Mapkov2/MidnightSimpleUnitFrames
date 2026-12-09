@@ -95692,6 +95692,7 @@ return {
         },
         ["bars_13"] = {
             ["fields"] = {
+                ["castbarHideLongCasts"] = {[1]="boolean",[2]=true},
                 ["castbarPlayerShowSpellRank"] = {[1]="boolean",[2]=false},
                 ["castbarPlayerShowTargetName"] = {[1]="boolean",[2]=false},
                 ["castbarFocusShowIcon"] = {[1]="boolean",[2]=true},

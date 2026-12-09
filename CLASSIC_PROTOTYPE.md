@@ -189,15 +189,14 @@ lane's default set) key on the page's `M.CLASSIC_AURA_FILTERS_REDUCED`, and
 `tools/tests/classic_aura_page_client_gates_smoke.lua` pins both sides. Raw
 Retail filter tokens are compiled once into a Classic-safe plan.
 
-The Aura Appearance menu also accepts optional providers through
-`M.AurasPage.RegisterAppearanceType(value, spec)`. With a compatible Suite,
-Blizzard player auras receive their own view containing the existing host
-visibility switches and Suite-owned layout/skin controls. The corresponding
-Suite QoL entries disappear; old links resolve to the new view. Without that
-provider, the original four Aura types, visibility controls and reset scope
-remain unchanged. Page resets follow the selected owner through the existing
-history/combat boundary. The Suite's layout/skin settings keep their stored
-keys and runtime owners; this menu integration adds no aura listeners.
+The 7.0 Aura Appearance menu accepts optional providers through
+`M.AurasPage.RegisterAppearanceType(value, spec)`; there a compatible Suite
+gives Blizzard player auras their own view and its QoL entries disappear. The
+8.0 editor renders only the original Aura types and offers no such slot
+(`RegisterAppearanceType` is absent), so the Suite keeps its Player aura layout
+and skins on its own Quality of Life page; the host visibility switches stay in
+the editor's Appearance group. The Suite's layout/skin settings keep their
+stored keys and runtime owners; this menu integration adds no aura listeners.
 
 Vanilla/Mists/TBC scan only with tokens
 their AuraUtil accepts; `IMPORTANT`, `DISPELLABLE`, `BOSS`, `STEALABLE`,
@@ -1016,14 +1015,13 @@ scale, sample identity and chrome stay local. See
 remaining scene boundaries and validation limits. No TOC/XML load order changes
 are needed: each provider already loads in core before the Options addon.
 
-### Optional Nameplates scope on Bars
+### Nameplates slanted preset target
 
-Menu2 accepts a Bars scope from a loaded settings provider through
-`RegisterBarsScope(key, label, provider)`. Suite registers its native health
-textures there when supported. Bars keeps the extra tab last and owns its
-layout, search reveal and reset dispatch. The provider owns its controls and
-profile values. Selecting the extra tab leaves the last unit-frame scope
-intact. Without the provider, Bars shows only its native scopes.
+Menu2 accepts a nameplate target for the Slanted bars preset and switch through
+`RegisterSlantedPresetTarget(key, target)`, where `target` carries `getEnabled`
+and `setEnabled`. Suite registers its native health bars there when supported.
+The preset and the switch drive the target without core UI: it has no row, scope
+entry or preview sample. Registering a key again replaces its target.
 
 ## Regenerating the Menu2 search index
 

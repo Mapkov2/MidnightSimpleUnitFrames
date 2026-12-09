@@ -55,6 +55,7 @@ with tempfile.TemporaryDirectory(prefix='release-inventory-') as directory:
     assert any('unknown execution phase' in p for p in inventory.check(root, data)[0])
     data['runs'][0]['phase'] = 'generated'
     (root / 'tools/tests/helper.lua').unlink()
+    assert 'tools/tests/helper.lua' not in inventory.discover(root), 'pending deletion counted as an executable candidate'
     assert any('stale excluded helper' in p for p in inventory.check(root, data)[0])
 
 data = json.loads((ROOT / 'tools/release-test-inventory.json').read_text())
@@ -65,6 +66,7 @@ clients = {'Mainline', 'Vanilla', 'TBC', 'Mists', 'Forever'}
 for oracle in ('profile_corpus_golden_smoke.lua', 'profile_defaults_oracle_smoke.lua'):
     rows = [row for row in data['runs'] if row['test'] == 'tools/tests/' + oracle]
     assert len(rows) == 1 and rows[0]['phase'] == 'profiles' and set(rows[0]['clients']) == clients, oracle + ' missing five-client release oracle'
+
 print('release inventory: fresh checkout and unregistered/stale/invalid mutations passed')
 
 # Execute the real queue/worker functions against isolated leaf commands. A
@@ -141,8 +143,8 @@ $runs = @(Order-ContractRuns $runs)
 if (($runs[0..5].Id -join ',') -ne '0,1,2,3,4,5') { throw 'Fast-check did not share the first six slots' }
 # Keep the probe's mutexes separate from an active gate on the same machine.
 $startWorker = ${function:Start-ContractWorker}
-function Start-ContractWorker($Name, $Runs, $Queue, $Epoch) {
-    & $startWorker ((Split-Path -Leaf $Fixture) + '-' + $Name) $Runs $Queue $Epoch
+function Start-ContractWorker($Name, $Runs, $Queue, $Epoch, $SharedQueue) {
+    & $startWorker ((Split-Path -Leaf $Fixture) + '-' + $Name) $Runs $Queue $Epoch $SharedQueue
 }
 $receipts = @(Invoke-ContractWorkers $runs $queue $true 2)
 if (Test-Path -LiteralPath $queue) { throw 'Controller retained its queue' }

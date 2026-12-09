@@ -11,7 +11,7 @@ end
 if arg[3] == "positions" then
     local flavor = arg[2] or "Mainline"
     local w = World.New(root, flavor)
-    local env, ns = w.env, w.core
+    local env, ns = NamespaceView(w), w.core
     env.GetCursorPosition = function() return 300, 400 end
     env.IsShiftKeyDown = function() return false end
     env.IsControlKeyDown = function() return false end
@@ -145,7 +145,7 @@ if arg[3] == "positions" then
             world.env.IsShiftKeyDown = function() return false end
             world.env.IsControlKeyDown = function() return false end
         end })
-    local M, menv, core = mw.M, mw.env, mw.core
+    local M, menv, core = mw.M, NamespaceView(mw.world), mw.core
     local mem, mg = menv.MSUF_EM2, menv.MSUF_DB.gameplay
     -- Native unit rendering has its own worlds; this menu fixture covers setters.
     menv.MSUF_UFCore_NotifyConfigChanged = function() return true end
@@ -200,7 +200,13 @@ if arg[3] == "positions" then
     for _, frame in ipairs(mw.world.widgets.frames) do if frame._msufPositionKey == "gf_priority" then pf = frame end end
     pf.settingsBtn:Click()
     mw:RunTimers()
-    Check(M.cache.gf_priority and M.cache.gf_priority.sections.placement and not pf:IsShown(), "Priority full placement page lost")
+    local ui = M.cache.gf_editor and M.cache.gf_editor.editorUI
+    Check(M.activeKey == "gf_editor" and ui and ui.scope == "priority" and not pf:IsShown(), "Priority full placement editor lost")
+    local placement
+    for _, row in ipairs(ui.partByKey[ui.inspectedKey].settings) do
+        if row.savedKey == "gf_priority.anchorMode" then placement = row end
+    end
+    Check(placement, "Priority placement setting is not on the opened editor part")
     print("PASS native position popup core: " .. flavor .. " / " .. checks .. " checks")
     return
 end

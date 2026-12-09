@@ -1,4 +1,5 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
-    <Script file="Pages\MSUF_Menu2_Unit.lua"/>
-    <Script file="Pages\MSUF_Menu2_UnitLazy.lua"/>
+    <Script file="Model\MSUF_Menu2_Model_Unit.lua"/>
+    <Script file="Model\MSUF_Menu2_Model_UnitCopy.lua"/>
+    <Script file="Tools\MSUF_Menu2_Tools_Unit.lua"/>
 </Ui>

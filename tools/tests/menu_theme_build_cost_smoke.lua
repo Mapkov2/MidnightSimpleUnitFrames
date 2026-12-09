@@ -122,8 +122,20 @@ Case("navigation only builds the procedural fallback when used", function()
     local accent = T.MenuAccentActive
     T.MenuAccentActive = function() return true end
     local nav = T.Button(env.UIParent, "Nav", 140, 24, { nav = "item", noSearch = true })
-    local header = T.Button(env.UIParent, "Header", 140, 24, { nav = "header", noSearch = true })
-    assert(not nav._msuf2Fill and not header._msuf2Fill, "idle navigation allocated standard button art")
+    assert(not nav._msuf2Fill, "idle navigation allocated standard button art")
+    -- The rail itself: a page row is a navigation item, a group title is a plain row of its title and caret.
+    local pages, titles = 0, 0
+    for key, row in pairs(M.navButtons) do
+        pages = pages + 1
+        assert(row._msuf2NavItem and (key == M.activeKey or not row._msuf2Fill), "idle rail page row allocated standard button art: " .. key)
+    end
+    for id, title in pairs(M.navTitles) do
+        titles = titles + 1
+        local row = title:GetParent()._msuf2ControlPartOf
+        assert(row._msuf2NavTitleText == title and not row._msuf2Fill and #row.regions == 2,
+            "rail group title allocated more than its title and caret: " .. id)
+    end
+    assert(pages > 0 and titles > 0, "the rail built no rows to measure")
     nav:SetEnabled(false)
     local fill = assert(nav._msuf2Fill, "disabled navigation lacks the standard painter")
     assert(not fill.L:IsShown(), "disabling idle navigation revealed its pill")

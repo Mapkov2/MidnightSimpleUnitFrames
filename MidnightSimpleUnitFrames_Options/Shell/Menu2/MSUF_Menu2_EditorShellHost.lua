@@ -1,0 +1,207 @@
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local W = M.Widgets
+local panels = M.EditorShellPanels
+local modules = {}
+local host = {
+    M = M, W = W, Tr = M.TranslateText, ElementList = panels.List, NativeInspector = panels.Inspector,
+    Suite = { PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "MSUF_Menu2_EditorShellHost.lua") },
+    EditorTopBar = {}, EditorRegistry = {},
+}
+function host.EditorRegistry.Register(id, spec)
+    assert(type(id) == "string" and spec.scopes and #spec.scopes > 0, "missing editor module or scopes")
+    local mod = { id = id, spec = spec, adapter = {}, registry = {} }
+    modules[id] = mod
+    function mod.registry.Scopes() return spec.scopes end
+    return mod.registry
+end
+function host.EditorRegistry.Module(id) return assert(modules[id], "unknown editor " .. tostring(id)) end
+function host.EditorRegistry.Scope(mod) return mod.scope end
+function host.HasScope(mod, scope)
+    for _, value in ipairs(mod.spec.scopes) do if value == scope then return true end end
+    return false
+end
+
+function host.EditorPreviewUnits(frame)
+    if not (frame and GetPhysicalScreenSize and UIParent) then return 420 end
+    local physical, logical, scale = GetPhysicalScreenSize(), UIParent:GetWidth(), frame:GetEffectiveScale()
+    if type(physical) ~= "number" or type(logical) ~= "number" or type(scale) ~= "number"
+        or physical <= 0 or logical <= 0 or scale <= 0 then return 420 end
+    return math.ceil(420 * logical * UIParent:GetEffectiveScale() / (physical * scale))
+end
+
+local function ActionCaption(action)
+    return action.localizedLabel and action.label or M.TranslateText(action.label)
+end
+local function HeaderAction(ui)
+    local button = ui.headerAction
+    if not button then return end
+    local action = ui.mod.adapter.HeaderAction(ui.scope, ui)
+    button.action = action
+    button:SetShown(action ~= nil)
+    if action then
+        M.Theme.SetTranslatedText(button._msuf2Label, ActionCaption(action))
+        M.Theme.FitButtonWidth(button, 120)
+        button:SetEnabled(action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()))
+    end
+end
+local function ClickHeaderAction(button)
+    if button.action then button.action.click(button) end
+end
+
+function host.EditorTopBar.Header(ctx, builder, mod, opts)
+    local ui = opts.ui
+    local width = builder.width or ctx.width or 720
+    local actionWidth = 0
+    if mod.adapter.HeaderAction then
+        for _, scope in ipairs(mod.spec.scopes) do
+            local action = mod.adapter.HeaderAction(scope, ui)
+            if action then actionWidth = math.max(actionWidth, M.Theme.MeasureTabWidth(ActionCaption(action), 120)) end
+        end
+    end
+    local rightWidth = actionWidth + 8
+    local values = mod.adapter.ScopeTabs(ui)
+    local selector = { values = values, width = width, maxRight = width - rightWidth - 28, label = "",
+        labelWidth = 0, startX = 12, gap = 4, getValue = opts.get, setValue = opts.set, compactWhenWrapped = true }
+    local metrics = W.MeasureScopeOverrideBar(values, selector)
+    local head = builder:Section(opts.title or "Settings", math.max(54, math.abs(metrics.bottomY) + 10))
+    if head.title then head.title:Hide() end
+    -- Changing editor tabs is navigation and must never checkpoint a profile.
+    ui.selector = W.ScopeOverrideBar(ctx, head, selector)
+    for i, tab in ipairs(ui.selector.buttons) do
+        local entry = values[i]
+        tab:SetScript("OnClick", function()
+            if entry.page then M.SelectPage(entry.page) else ui:SetScope(entry.value) end
+        end)
+        if entry.compactText then M.AddTooltip(tab, entry.text) end
+    end
+    ui.head = head
+    if mod.adapter.HeaderAction then
+        local action = W.RoleButton(head, "", "success", actionWidth, 24)
+        action._msuf2SkipHistoryCheckpoint = true
+        action:SetScript("OnClick", ClickHeaderAction)
+        action:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -14)
+        ui.headerAction = action
+        HeaderAction(ui)
+    end
+    if W.AttachStickyPageHeader then W.AttachStickyPageHeader(head, { ctx = ctx, builder = builder, gap = 8 }) end
+    return ui
+end
+
+local function SetParts(ui)
+    ui.modeByScope[ui.scope] = ui.modeByScope[ui.scope] or {}
+    local parts = ui.mod.adapter.Parts(ui.scope, ui)
+    ui.parts, ui.partByKey, ui.searchRecords = parts, {}, {}
+    for _, part in ipairs(parts) do ui.partByKey[part.key] = part end
+    if not ui.partByKey[ui.inspectedKey] then
+        local default = ui.mod.adapter.DefaultPart and ui.mod.adapter.DefaultPart(ui.scope) or ui.mod.spec.global
+        ui.inspectedKey = ui.partByKey[default] and default or parts[1] and parts[1].key
+    end
+    ui.matchesDirty = true
+end
+function host.ScopeChanged(ui)
+    if not ui then return end
+    ui.inspectedKey, ui.inspectorMode = ui.partForScope[ui.scope], "basics"
+    ui.inspectedSetting, ui.revealSetting = nil, nil
+    panels.Inspector.Invalidate(ui)
+    panels.List.Enter(ui)
+    SetParts(ui)
+    if ui.inspectorPanel then M.Theme.ScrollToTop(ui.inspectorPanel) end
+    HeaderAction(ui)
+    if not ui:SelectPart(ui.inspectedKey, nil, nil, nil, true) then ui:Paint() end
+end
+function host.InitEditor(ui, spec, setScope)
+    ui.partForScope, ui.modeByScope = {}, {}
+    ui.inspectedKey = spec.part
+    ui.inspectorMode = "basics"
+    function ui:RefreshPartReset() panels.Inspector.RefreshReset(self) end
+    function ui:RefreshSelection()
+        self.controlRevision = (self.controlRevision or 0) + 1
+        self.refreshEditorControls = true
+        if self.onOnly or (self.query ~= "" and self.query and self.mod.adapter.IsAvailable) then self.matchesDirty = true end
+        self:Paint()
+    end
+    function ui:SetScope(scope)
+        if not host.HasScope(self.mod, scope) then return false end
+        setScope(self.mod, self, scope)
+        return true
+    end
+    function ui:SelectPart(key, show, setting, mode, keepFilter)
+        local part = self.partByKey[key]
+        if not part then return false end
+        if self.auraListEntry then M.AuraLists.Hide(self) end
+        if not keepFilter and not panels.List.AllowsPart(self, part, setting) then
+            self.onOnly, self.matchesDirty = false, true
+        end
+        local changed = self.inspectedKey ~= key
+        if setting or changed then panels.List.OpenGroup(self, part) end
+        if mode or changed then self.inspectorMode = mode or self.modeByScope[self.scope][key] or "basics" end
+        if not setting then self.revealSetting = nil end
+        if self.inspectedSetting ~= setting then self.refreshEditorControls = true end
+        self.inspectedKey, self.inspectedSetting, self.partForScope[self.scope] = key, setting, key
+        if show ~= false and self.mod.adapter.Select then self.mod.adapter.Select(self, part, true) end
+        if changed and self.inspectorPanel then M.Theme.ScrollToTop(self.inspectorPanel) end
+        if self.inspector then self:Paint() end
+        if show == false and self.listScroll then panels.List.ShowPart(self, part) end
+        return true
+    end
+    function ui:Reveal(scope, key, setting)
+        if not self:SetScope(scope) or not self.partByKey[key] then return false end
+        -- Reading the landing part's settings places it, so a record found in its waiting list carries its layer and detail group.
+        local settings = self.partByKey[key].settings or {}
+        local record = type(setting) == "table" and setting
+        if setting and not record then
+            for _, item in ipairs(settings) do
+                if item.key == setting then record = item break end
+            end
+        end
+        if record and self.mod.adapter.IsAvailable and not self.mod.adapter.IsAvailable(record, scope) then return false end
+        local mode = record and record.layer and "layer" or "all"
+        if record then self.refreshEditorControls = true end
+        self.revealSetting = record and record.key or nil
+        local ok = self:SelectPart(key, true, record, mode)
+        -- A color the part's palette sets has no row to show: the reveal ends on the palette's button.
+        if ok and record and self.inPalette and self.inPalette[record] then
+            self.revealSetting = nil
+            M.EditorPilot.Flash(self.headerPalette)
+            return true
+        end
+        if ok and record and record == self.partByKey[key].presence and not self.partByKey[key].sidebarParent then
+            self.revealSetting = nil
+            return panels.List.RevealPresence(self, self.partByKey[key])
+        end
+        local focus = self.mod.adapter.FocusSetting
+        if ok and record and focus then
+            local focused = focus(self, self.partByKey[key], record)
+            if focused then self.revealSetting = nil end
+            if record.previewSize then return focused == true end
+        end
+        return ok
+    end
+    SetParts(ui)
+end
+function host.Activate(ui)
+    local mod, adapter = ui.mod, ui.mod.adapter
+    local body = ui.body
+    body:HookScript("OnHide", function()
+        -- A resize or a re-layout hides the page with no page active and shows it again (Window.lua's RebuildActivePageForResize);
+        -- a page rebuild hides an invalidated entry; a minimized window (the button, Edit Mode parking it) hides with its page and
+        -- comes back to it. Every other hide leaves the editor.
+        local entry, window = ui.ctx.entry, M.frame
+        mod.left = M.activeKey ~= nil and not (entry and entry._msuf2Invalidated) and not (window and window._msuf2Minimized)
+        if adapter.OnHide then adapter.OnHide(ui) end
+        if ui.search and ui.search:HasFocus() then ui.search:ClearFocus() end
+    end)
+    body:HookScript("OnShow", function()
+        panels.Inspector.Invalidate(ui)
+        if mod.left then
+            mod.left = nil
+            panels.List.Enter(ui)
+        end
+        if adapter.OnShow then adapter.OnShow(ui) end
+        if ui.inspector then ui:Paint() end
+    end)
+    if ui.inspectedKey and adapter.Select then adapter.Select(ui, ui.partByKey[ui.inspectedKey], true) end
+end
+
+M.EditorShell = M.CreateEditorShell(host)

@@ -1,7 +1,7 @@
 -- UF bars common element helpers: shared statusbar setup, textures, and geometry utilities.
 -- Keep live unit-event code allocation-light; cold spec/application work belongs in callers.
 local _, MSUF = ...
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "MSUF_UF_Elements_BarsCommon.lua")
+local PreparePixelLayoutLeaf = MSUF.Util.PreparePixelLayoutLeaf
 local ExportPublic = MSUF.ExportPublic
 
 local UF = MSUF.UF
@@ -361,9 +361,37 @@ local function SnapBarInterpolation(bar)
   return true
 end
 
+-- WoW 12.2 (SimpleStatusBarAPIDocumentation.lua): SetValue and SetMinMaxValues
+-- are AllowedWhenTaintedIfTagged. While addon code runs they take a secret only
+-- with the Quantity tag the unit APIs put on theirs. A bar that ever took a
+-- secret (BarValue aspect) answers GetValue/GetMinMaxValues with secrets that
+-- lack the tag, so a bar is never copied into another part through its getters:
+-- a part takes the original values the writers below are handed. These cold
+-- helpers read or seed only while the bar answers plain; a secret range or
+-- value reaches the part with the next write (Apply clears the element caches).
+function Common.PlainBarRange(bar)
+  local minValue, maxValue = bar:GetMinMaxValues()
+  if not (issecretvalue(minValue) or issecretvalue(maxValue)) then return minValue, maxValue end
+end
+
+function Common.CopyBarRange(part, bar)
+  local minValue, maxValue = Common.PlainBarRange(bar)
+  if minValue ~= nil then part:SetMinMaxValues(minValue, maxValue) end
+end
+
+function Common.PlainBarValue(bar)
+  local value = bar:GetValue()
+  if not issecretvalue(value) then return value end
+end
+
+function Common.CopyBarValue(part, bar)
+  local value = Common.PlainBarValue(bar)
+  if value ~= nil then part:SetValue(value) end
+end
+
 local function CreateLossTrail(parent, texture, initialValue)
   if not parent then return nil end
-  local trail = PixelLayoutRegion(CreateFrame("StatusBar", nil, parent._msufHealthVisualRoot or parent))
+  local trail = PreparePixelLayoutLeaf(CreateFrame("StatusBar", nil, parent._msufHealthVisualRoot or parent))
   trail:SetMinMaxValues(0, 100)
   trail:SetValue(initialValue or 0)
   trail:SetStatusBarTexture(texture or WHITE)
@@ -382,6 +410,11 @@ local function CreateLossTrail(parent, texture, initialValue)
     fade:SetDuration(0.2)
     fade:SetOrder(2)
     animation:SetScript("OnFinished", function()
+      -- Style groups riding on this timeline (rising sparks) end with it.
+      local groups = trail._msufFxGroups
+      if groups then
+        for i = 1, #groups do groups[i]:Stop() end
+      end
       trail._msufLossAnimating = nil
       trail:Hide()
       trail:SetAlpha(1)
@@ -411,6 +444,17 @@ local function StopSingleLossTrailAnimation(trail)
   if not trail then return end
   local animation = trail._msufLossAnimation
   if animation and animation.Stop then animation:Stop() end
+  -- Health change styles (MSUF_UF_Elements_LossFx.lua) add native groups.
+  local emberHold = trail._msufEmberHold
+  if emberHold then
+    emberHold:Stop()
+    trail._msufEmberFade:Stop()
+    trail._msufEmberPhase = nil
+  end
+  local groups = trail._msufFxGroups
+  if groups then
+    for i = 1, #groups do groups[i]:Stop() end
+  end
   trail._msufLossAnimating = nil
   trail:SetAlpha(1)
   trail:Hide()
@@ -451,6 +495,29 @@ local function SetLossTrailValue(trail, value)
   SetSingleLossTrailValue(trail, value)
 end
 
+-- Anchor a mask over the part of the bar past a fill texture's growing edge.
+-- The edge is native StatusBar geometry, so no opaque value is read in Lua.
+local function AnchorMaskPastFill(mask, bar, fill)
+  mask:ClearAllPoints()
+  local orientation = bar._msufPowerOrientation or bar._msufOrientation or "HORIZONTAL"
+  local reverse = bar._msufReverseFill == true
+  if orientation == "VERTICAL" then
+    if reverse then
+      mask:SetPoint("TOPRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+      mask:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
+    else
+      mask:SetPoint("BOTTOMLEFT", fill, "TOPLEFT", 0, 0)
+      mask:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
+    end
+  elseif reverse then
+    mask:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+    mask:SetPoint("BOTTOMRIGHT", fill, "BOTTOMLEFT", 0, 0)
+  else
+    mask:SetPoint("TOPLEFT", fill, "TOPRIGHT", 0, 0)
+    mask:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+  end
+end
+
 -- Clip the old-value StatusBar at the live fill edge. The mask follows the
 -- native StatusBar texture geometry, so the visible region is exactly the
 -- old/new delta without reading or doing arithmetic on opaque combat values.
@@ -464,7 +531,9 @@ local function AnchorSingleLossTrailMask(bar, trail)
   local mask = trail._msufLossClipMask
   if not mask and trail.CreateMaskTexture then
     mask = trail:CreateMaskTexture()
-    mask:SetTexture(WHITE)
+    -- Clamp to black: a WHITE mask clamped to white hides nothing outside its
+    -- rect, and the copy would show from the bar start to the old value.
+    mask:SetTexture(WHITE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     trail._msufLossClipMask = mask
   end
   if not mask then return end
@@ -475,25 +544,7 @@ local function AnchorSingleLossTrailMask(bar, trail)
     trailFill:AddMaskTexture(mask)
     trail._msufLossMaskedFill = trailFill
   end
-
-  mask:ClearAllPoints()
-  local orientation = bar._msufPowerOrientation or bar._msufOrientation or "HORIZONTAL"
-  local reverse = bar._msufReverseFill == true
-  if orientation == "VERTICAL" then
-    if reverse then
-      mask:SetPoint("TOPRIGHT", liveFill, "BOTTOMRIGHT", 0, 0)
-      mask:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
-    else
-      mask:SetPoint("BOTTOMLEFT", liveFill, "TOPLEFT", 0, 0)
-      mask:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
-    end
-  elseif reverse then
-    mask:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
-    mask:SetPoint("BOTTOMRIGHT", liveFill, "BOTTOMLEFT", 0, 0)
-  else
-    mask:SetPoint("TOPLEFT", liveFill, "TOPRIGHT", 0, 0)
-    mask:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
-  end
+  AnchorMaskPastFill(mask, bar, liveFill)
 end
 
 local function AnchorLossTrailMask(bar, trail)
@@ -532,13 +583,24 @@ end
 -- keep the old/new delta for 0.4s, then fade it by 0.6s while the real bar
 -- snaps immediately. Native StatusBar geometry and the mask above avoid
 -- inspecting, comparing, or subtracting opaque Midnight values in Lua.
+-- The old value is the one the bar was last handed (kept for forwarding only,
+-- never compared): on 12.2 bar:GetValue() answers an untagged secret that
+-- SetValue refuses while tainted.
 local function ChunkedSetValue(bar, value, interpolation)
   local nativeSetValue = bar._msufNativeSetValue
   local trail = bar._msufLossTrail
+  local shown = bar._msufShownValue
+  bar._msufShownValue = value
+  if bar._msufShownUnknown then
+    -- The first write after a rebind on a bar that held a secret has no old
+    -- value to trail from: it snaps (a plain flag, a secret is never compared).
+    bar._msufShownUnknown = nil
+    interpolation = nil
+  end
   if interpolation == SMOOTH_INTERP and trail then
     local snapshot = AcquireLossTrailSnapshot(trail)
     local startTrail = trail._msufLossTrailPool ~= nil or snapshot._msufLossAnimating ~= true
-    if startTrail then SetSingleLossTrailValue(snapshot, bar:GetValue()) end
+    if startTrail then SetSingleLossTrailValue(snapshot, shown) end
     nativeSetValue(bar, value)
     -- A Player power pool gives every dense Energy tick its own native
     -- snapshot. Gain snapshots stay clipped away while a subsequent spend
@@ -581,56 +643,86 @@ local function RestoreNativeBarMethods(bar)
   end
 end
 
-local function SetBarSmoothing(bar, enabled, chunked, lossTrail)
+-- fx (optional, health only): the frame's reusable health change style table
+-- (loss, gain and edge style). MSUF_UF_Elements_LossFx.lua publishes its writer;
+-- plain instant, smooth and chunked keep the writers below. Any style change
+-- releases every part and rebinds from scratch.
+local function SetBarSmoothing(bar, enabled, chunked, lossTrail, fx)
   if not bar then
     return
   end
+  local fxSetValue, fxActive = Common.LossFxSetValue, Common.LossFxActive
+  local effects = fx and fxSetValue and fxActive and SMOOTH_INTERP ~= nil and fxActive(fx) and fx or nil
   local useChunked = chunked == true and lossTrail ~= nil and SMOOTH_INTERP ~= nil
-  local interp = (enabled == true or useChunked) and SMOOTH_INTERP or nil
+  local interp = (enabled == true or useChunked or effects ~= nil) and SMOOTH_INTERP or nil
+  local fxLoss, fxGain, fxEdge = effects and effects.loss, effects and effects.gain, effects and effects.edge
   if useChunked then AnchorLossTrailMask(bar, lossTrail) end
   if bar._msufSmoothInterp ~= interp
     or bar._msufChunkedLoss ~= useChunked
+    or bar._msufLossFx ~= effects
+    or bar._msufFxLoss ~= fxLoss or bar._msufFxGain ~= fxGain or bar._msufFxEdge ~= fxEdge
     or (useChunked and bar._msufLossTrail ~= lossTrail) then
     SnapBarInterpolation(bar)
     local oldTrail = bar._msufLossTrail
     StopLossTrailAnimation(oldTrail)
+    if bar._msufLossFx then Common.LossFxRelease(bar) end
     RestoreNativeBarMethods(bar)
     if oldTrail and oldTrail ~= lossTrail then oldTrail:Hide() end
     bar._msufLossTrail = useChunked and lossTrail or nil
     bar._msufChunkedLoss = useChunked
     bar._msufSmoothInterp = interp
+    bar._msufLossFx = effects
+    bar._msufFxLoss, bar._msufFxGain, bar._msufFxEdge = fxLoss, fxGain, fxEdge
+    -- Seed the copies from a plain bar; one that holds a secret reaches them
+    -- through the writers below with its next write (see Common.CopyBarRange).
+    -- Its shown value stays nil and _msufShownUnknown is set until then: that write
+    -- is a snap, no gain, no trail. shown is plain here, so the flag compares it freely.
+    local shown = (useChunked or effects) and Common.PlainBarValue(bar) or nil
     if useChunked then
       local pool = lossTrail._msufLossTrailPool
       for i = 1, pool and #pool or 1 do
-        local snapshot = pool and pool[i] or lossTrail
-        snapshot:SetMinMaxValues(bar:GetMinMaxValues())
+        Common.CopyBarRange(pool and pool[i] or lossTrail, bar)
       end
-      SetLossTrailValue(lossTrail, bar:GetValue())
+      if shown ~= nil then SetLossTrailValue(lossTrail, shown) end
+    end
+    if useChunked or effects then
+      local pool = useChunked and lossTrail._msufLossTrailPool
+      bar._msufShownValue = shown
+      bar._msufShownUnknown = shown == nil or nil
       bar._msufNativeSetValue = bar.SetValue
       bar._msufNativeSetMinMaxValues = bar.SetMinMaxValues
-      bar.SetValue = ChunkedSetValue
-      bar.SetMinMaxValues = pool and ChunkedSetPooledMinMaxValues or ChunkedSetMinMaxValues
+      bar.SetValue = effects and fxSetValue or ChunkedSetValue
+      bar.SetMinMaxValues = effects and Common.LossFxSetMinMaxValues
+        or (pool and ChunkedSetPooledMinMaxValues or ChunkedSetMinMaxValues)
     end
   end
+  -- Whether the live fill really glides: Smooth fill, or a style that glides.
+  -- Chunked snaps the fill, so a missing-health background and the effects
+  -- follow this rather than the animate signal above.
+  local glide
+  if effects then glide = effects.glide == true else glide = enabled == true and not useChunked end
+  bar._msufLiveGlide = glide and SMOOTH_INTERP or nil
+  bar._msufQuietSetValue = effects and Common.LossFxQuietSetValue or nil
+  if effects then Common.LossFxBind(bar, useChunked and lossTrail or nil, effects) end
   if lossTrail and not useChunked then StopLossTrailAnimation(lossTrail) end
 end
 
-local function ApplyTextureColor(region, texture, r, g, b, a, force)
+local function ApplyTextureColor(region, texture, r, g, b, a, forceColor, forceTexture)
   if not region then
     return
   end
   r, g, b, a = r or 0, g or 0, b or 0, a or 1
   if texture then
-    if force == true or region._msufBgTexture ~= texture or region._msufBgColorTexture == true then
-      region:SetTexture(texture)
-      region._msufBgTexture = texture
-      region._msufBgColorTexture = nil
+    -- Dynamic dead/offline tint can overwrite live color without rebinding its art.
+    if forceTexture == true or region._msufBgTexture ~= texture or region._msufBgColorTexture == true then
+      MSUF.Bars.BindBackgroundTexture(region, texture)
+      forceColor = true
     end
-    if force == true or region._msufBgR ~= r or region._msufBgG ~= g or region._msufBgB ~= b or region._msufBgA ~= a then
+    if forceColor == true or region._msufBgR ~= r or region._msufBgG ~= g or region._msufBgB ~= b or region._msufBgA ~= a then
       region:SetVertexColor(r, g, b, a)
       region._msufBgR, region._msufBgG, region._msufBgB, region._msufBgA = r, g, b, a
     end
-  elseif force == true or region._msufBgColorTexture ~= true or region._msufBgR ~= r or region._msufBgG ~= g
+  elseif forceColor == true or region._msufBgColorTexture ~= true or region._msufBgR ~= r or region._msufBgG ~= g
       or region._msufBgB ~= b or region._msufBgA ~= a then
     region:SetColorTexture(r, g, b, a)
     region._msufBgColorTexture = true
@@ -743,7 +835,7 @@ local function EnsureGradientTexture(textureOwner, grads, direction)
   if not (textureOwner and textureOwner.CreateTexture) then
     return nil
   end
-  tex = PixelLayoutRegion(textureOwner:CreateTexture(nil, "OVERLAY", nil, 0))
+  tex = PreparePixelLayoutLeaf(textureOwner:CreateTexture(nil, "OVERLAY", nil, 0))
   tex:SetTexture(WHITE)
   tex:SetBlendMode("BLEND")
   grads[direction] = tex
@@ -1957,8 +2049,7 @@ local function ApplyBackgrounds(frame, health, power, force)
         r, g, b = resolveClass(frame, r, g, b)
       end
     end
-    ApplyTextureColor(frame.bg, spec.health.backgroundTexture, r, g, b, hb.a or spec.backgroundAlpha or 0.9, force)
-    frame._msufHPBgTex = spec.health.backgroundTexture
+    ApplyTextureColor(frame.bg, spec.health.backgroundTexture, r, g, b, hb.a or spec.backgroundAlpha or 0.9, force, force)
     if frame._msufHealthBgDynamic == true then
       -- ApplyTextureColor owns the cold texture/fallback pass and has its own
       -- cache. Force the dynamic runtime owner afterwards so a matching old
@@ -1976,8 +2067,7 @@ local function ApplyBackgrounds(frame, health, power, force)
         r, g, b = cr, cg, cb
       end
     end
-    ApplyTextureColor(frame.powerBarBG, spec.power.backgroundTexture, r, g, b, pb.a or spec.backgroundAlpha or 0.9, force)
-    frame._msufPowerBgTex = spec.power.backgroundTexture
+    ApplyTextureColor(frame.powerBarBG, spec.power.backgroundTexture, r, g, b, pb.a or spec.backgroundAlpha or 0.9, force, force)
   end
 end
 
@@ -2082,6 +2172,12 @@ Common.SnapBarInterpolation = SnapBarInterpolation
 Common.StopLossTrailAnimation = StopLossTrailAnimation
 Common.CreateLossTrail = CreateLossTrail
 Common.CreateLossTrailPool = CreateLossTrailPool
+-- Loss and heal effects (MSUF_UF_Elements_LossFx.lua) build on the trail parts.
+Common.StopSingleLossTrailAnimation = StopSingleLossTrailAnimation
+Common.AcquireLossTrailSnapshot = AcquireLossTrailSnapshot
+Common.SetLossTrailValue = SetLossTrailValue
+Common.AnchorMaskPastFill = AnchorMaskPastFill
+Common.ChunkedSetValue = ChunkedSetValue
 Common.SetBarSmoothing = SetBarSmoothing
 Common.ApplyTextureColor = ApplyTextureColor
 Common.SetShownCached = SetShownCached

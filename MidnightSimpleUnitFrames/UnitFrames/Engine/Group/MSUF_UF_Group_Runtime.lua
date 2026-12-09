@@ -382,6 +382,13 @@ local function WantRaid()
   return ConfEnabled(kind)
 end
 
+-- The Bars sample shares the same Party/Raid headers as the live layouts.
+-- Ask whether runtime needs that header even while a preview is borrowing it.
+function GF.WantsLiveGroupHeader(kind)
+  if kind == "party" then return WantParty() end
+  return WantRaid()
+end
+
 local function PreviewSuppressesHeader(key)
   if MSUF_UnitEditModeActive == true then return false end
   local active = GF._previewActive
@@ -459,7 +466,7 @@ local function FinishOwnershipHandoff()
   return true
 end
 
-local function SetupWantedHeaders(kind)
+local function SetupWantedHeaders(kind, enteringCombat)
   local scope = HeaderScope(kind)
   local raidKind = LiveRaidKind()
   -- "Hide in Housing" retires a block the way a preview does. Remember what this
@@ -518,6 +525,12 @@ local function SetupWantedHeaders(kind)
   local _, prioritySuccess = SetupWantedPriority()
   if prioritySuccess == false then success = false end
   FinishOwnershipHandoff()
+  -- The secure header has finished placing its existing and recycled slots.
+  if IS_MAINLINE and not enteringCombat then
+    local borders = UF.elements.Borders
+    GF.ForEachFrame(borders.RefreshMovedGroup, false, borders.ScreenPixelSize())
+    UF.elements.Borders.RefreshAttachedUnits()
+  end
   return true, success
 end
 
@@ -725,18 +738,13 @@ local pendingCombatBindings
 local difficultyLayoutPending = false
 local difficultyLayoutGroupKind, difficultyLayoutRaidKind
 
-local function FinishCombatRosterBinding(succeeded, _, kind)
-  if not succeeded then GF.DeferGroupRuntime("roster", kind) end
-end
-
 local function FlushCombatRosterBindings(bindings)
   local did = false
   for child, kind in pairs(bindings) do
     -- The native header may have recycled the slot before the timer ran.
     -- ApplyButton reads its current secure unit and ignores an unbound child.
     if child:IsShown() then
-      local ok, applied = MSUF.RunUnitFrameApply(GF.ApplyButton, FinishCombatRosterBinding, child, kind, ROSTER_IDENTITY_REASON)
-      if ok and applied == true then
+      if GF.ApplyButton(child, kind, ROSTER_IDENTITY_REASON) == true then
         if child._msufCoreVisible == false and not UF.ReconcileGroupFrameShow(child) then
           UF.RefreshGroupFrameState(child, ROSTER_IDENTITY_REASON)
         end
@@ -1114,7 +1122,7 @@ local function RuntimeOnEvent(self, event, unit)
     -- REGEN_DISABLED fires before InCombatLockdown() is true, and once lockdown
     -- begins the header could not come back before regen.
     if GF.HidePreviewsForCombat() == true then
-      SetupWantedHeaders()
+      SetupWantedHeaders(nil, true)
     end
     StartGroupRosterCombat()
     -- Frozen headers already have a one-shot name observer. Priority pins keep their own interest.

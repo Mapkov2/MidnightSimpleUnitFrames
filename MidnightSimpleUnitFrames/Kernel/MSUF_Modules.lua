@@ -34,6 +34,9 @@ local function SortModulesIfNeeded()
     end)
 end
 
+--- Passes started (ids) and passes running.
+local pass, passDepth = 0, 0
+
 --- Public: Register a module.
 --- key: unique string
 --- module: table with optional fields:
@@ -43,6 +46,14 @@ function MSUF.MSUF_RegisterModule(key, module)
     if type(module) ~= "table" then module = {} end
 
     module.key = key
+
+    --- A running pass keeps walking its own list: a registration from inside
+    --- it inserts into (and sorts) a copy.
+    if passDepth > 0 then
+        local list, copy = MSUF.MSUF_Modules, {}
+        for i = 1, #list do copy[i] = list[i] end
+        MSUF.MSUF_Modules = copy
+    end
 
     --- Replace existing module entry if re-registered (keeps array position stable if possible)
     local existing = MSUF.MSUF_ModulesByKey[key]
@@ -85,18 +96,21 @@ local function GetDesiredEnabled(module)
     return true
 end
 
---- Query and transition share the Kernel boundary. Commit state only after
---- the transition returns; release the lock and isolate a raising error reporter.
-local RunModuleStep = MSUF.RunModuleStep
-local function FinishModuleStep(_, m)
-    m.__msufSwitchTo = nil
-end
-local function ApplyModule(m)
+--- Each module is its own item, so one that raises stops only itself. State
+--- is committed only after the transition returns. The lock carries the id
+--- of the pass that took it: a raise keeps it, and that pass releases it.
+local RunEach = MSUF.RunEach
+local function ApplyModule(_, m, id)
+    if m.__msufSwitchTo ~= nil then return end
+    -- Guard the query too: it may re-enter Apply or raise.
+    m.__msufSwitchTo = id
     local desired = GetDesiredEnabled(m)
-    if desired == not not m.__msufEnabled then return end
-    local fn = desired and m.Enable or m.Disable
-    if type(fn) == "function" then fn(m) end
-    m.__msufEnabled = desired
+    if desired ~= not not m.__msufEnabled then
+        local fn = desired and m.Enable or m.Disable
+        if type(fn) == "function" then fn(m) end
+        m.__msufEnabled = desired
+    end
+    m.__msufSwitchTo = nil
 end
 
 --- Public: Apply desired enabled/disabled states to all modules.
@@ -105,13 +119,14 @@ end
 function MSUF.MSUF_ApplyModules()
     SortModulesIfNeeded()
 
-    for i = 1, #MSUF.MSUF_Modules do
-        local m = MSUF.MSUF_Modules[i]
-        if m and m.__msufSwitchTo == nil then
-            -- Guard the query too: it may re-enter Apply or raise.
-            m.__msufSwitchTo = true
-            RunModuleStep("module " .. m.key, ApplyModule, FinishModuleStep, m)
-        end
+    pass = pass + 1
+    local id, list = pass, MSUF.MSUF_Modules
+    passDepth = passDepth + 1
+    RunEach(list, ApplyModule, id)
+    passDepth = passDepth - 1
+    -- Only a module that raised in this pass still holds its id.
+    for i = 1, #list do
+        if list[i].__msufSwitchTo == id then list[i].__msufSwitchTo = nil end
     end
 
     MSUF.__MSUF_ModulesApplied = true

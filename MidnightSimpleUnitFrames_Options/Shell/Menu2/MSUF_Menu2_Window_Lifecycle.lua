@@ -200,8 +200,8 @@ local function BuildWindowScrollHost(state)
         local ownerBottom = ReadFrameCoordinate(topOwner, "GetBottom")
         local hostBottom = ReadFrameCoordinate(layoutHost, "GetBottom")
         if ownerBottom and hostBottom and ownerBottom > hostBottom then return ownerBottom - hostBottom end
-        -- Construction-test and first-layout fallback. Guided chrome is
-        -- anchored below status, while the normal top owner is status itself.
+        -- Construction-test and first-layout fallback. The normal top owner is
+        -- status itself; any other owner sits below it.
         local available = (tonumber(layoutHost and layoutHost.GetHeight and layoutHost:GetHeight()) or 0)
             - (tonumber(topOwner and topOwner.GetHeight and topOwner:GetHeight()) or 0)
         if topOwner ~= status then
@@ -243,8 +243,6 @@ local function BuildWindowScrollHost(state)
         layoutHost = activeLayoutHost or host
         local stackHeight, clipped = StickyHeaderStackHeight(topOwner, layoutHost)
         AnchorPageHeaderHost(pageHeaderHost, scroll, topOwner, layoutHost, stackHeight, clipped)
-        scroll._msuf2TourAnchorOwner = topOwner
-        scroll._msuf2TourAnchorHost = layoutHost
         scroll._msuf2MaxScroll = nil
         scroll._msuf2SmoothScrollTarget = nil
     end
@@ -262,7 +260,6 @@ local function BuildWindowScrollHost(state)
     pageHeaderHost:SetScript("OnMouseWheel", function(_, delta)
         ForwardMenuScrollWheel(delta)
     end)
-    M.InstallGuidedTourChrome(f, status, host, scroll)
 end
 
 local function BuildWindow()
@@ -308,21 +305,21 @@ function M.Open(pageKey)
     -- the visible page from the current MSUF_DB instead of reusing stale UI.
     M.MarkMenuDataDirty("menu-open")
     f:Show()
-    -- An unqualified open resumes an active guided setup before considering the
-    -- one-time welcome. Explicit deep links always keep their requested page.
+    -- An unqualified open shows the one-time frame setup while it is pending.
+    -- Explicit deep links always keep their requested page.
     if pageKey == nil then
-        local guided = MSUF and MSUF.GuidedTour6
-        if guided and type(guided.IsActive) == "function" and guided:IsActive() then
-            local current = type(M.GetGuidedTourCurrentPage) == "function" and M.GetGuidedTourCurrentPage() or nil
-            pageKey = current or "guided_setup"
-        else
-            local firstLoad = MSUF and MSUF.FirstLoad6
-            if firstLoad and type(firstLoad.ShouldShowDashboard) == "function" and firstLoad:ShouldShowDashboard() then
-                pageKey = "home"
-            end
+        local firstLoad = MSUF and MSUF.FirstLoad6
+        if firstLoad and type(firstLoad.ShouldShowDashboard) == "function" and firstLoad:ShouldShowDashboard() then
+            pageKey = "home"
         end
     end
-    M.SelectPage(pageKey or M.sessionLastPage or "home")
+    local page = pageKey or M.sessionLastPage or "home"
+    local opened = M.OpenEditModeEditor and M.OpenEditModeEditor(page)
+    if not opened then
+        local focus = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
+        local exact = focus and not focus.consumed and focus.pageKey == page
+        if exact or not M.EditorPilot.Navigate(page) then M.SelectPage(page) end
+    end
     RaiseForeverPadCursor()
     return true
 end

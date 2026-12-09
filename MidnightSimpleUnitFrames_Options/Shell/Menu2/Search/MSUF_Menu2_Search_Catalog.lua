@@ -61,7 +61,7 @@ local STATIC_ROW_CLIENT_CAPABILITY = {
     ["id\031uf_boss\031menu2%2Euf_boss%2Eunit%2Estatus%2Ethreat%2Ebackground"] = "SupportsThreatText",
     ["id\031gf_indicators\031menu2%2Egf_indicators%2Egroup%2Efield%2Ethreattextbackground"] = "SupportsThreatText",
     -- Group Frames > Layout > Buff coverage, built on WoW Forever only
-    -- (MSUF_Menu2_GroupLayoutAdditional.lua); Midnight shares the index file.
+    -- (Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua); Midnight shares the index file.
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Ebuffcoverageenabled"] = "IsForever",
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Ebuffcoveragewild"] = "IsForever",
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Ebuffcoveragethorns"] = "IsForever",
@@ -98,25 +98,25 @@ local STATIC_ROW_CLIENT_CAPABILITY = {
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Ebuffcoveragelayer"] = "IsForever",
     -- Miscellaneous > Blizzard Frames: native Player resource pings need the ping
     -- system, which only the Mainline family (Midnight and WoW Forever) has; the
-    -- page builds the switch there only (MSUF_Menu2_GlobalMisc.lua).
+    -- page builds the switch there only (MSUF_Menu2_Misc.lua).
     ["id\031opt_misc\031menu2%2Eopt%2Emisc%2Eglobal%2Esetting%2Eplayer%2Eresource%2Eping%2Eenabled"] = "IsRetail",
-    -- Castbar > Empowered Casts, built on Midnight only (MSUF_Menu2_GlobalCastbars.lua);
+    -- Castbar > Empowered Casts, built on Midnight only (Specs/MSUF_Menu2_Specs_CastbarGlobal.lua);
     -- WoW Forever shares the index file.
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Eempowered%2Eempower%2Ecolor%2Estages"] = "HasEmpoweredCasts",
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Eempowered%2Eempower%2Estage%2Eblink"] = "HasEmpoweredCasts",
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Eempowered%2Eempower%2Estage%2Eblink%2Etime"] = "HasEmpoweredCasts",
     -- Colors > Unit colors: the tagged-mob color and its toggle, built where mobs
-    -- can be tagged (MSUF_Menu2_AdvancedColors.lua); Midnight shares the index file.
+    -- can be tagged (Public/MSUF_Menu2_Colors_Frames.lua); Midnight shares the index file.
     ["id\031opt_colors\031menu2%2Eopt%2Ecolors%2Eadvanced%2Enpc%2Ecolor%2Etapped"] = "SupportsTapDenied",
     ["id\031opt_colors\031menu2%2Eopt%2Ecolors%2Eadvanced%2Enpc%2Etap%2Edenied%2Egray"] = "SupportsTapDenied",
     -- Fonts > Name shortening: Character names, built where characters carry a
-    -- surname (MSUF_Menu2_GlobalFonts.lua); Midnight shares the index file.
+    -- surname (MSUF_Menu2_Model_Fonts.lua); Midnight shares the index file.
     ["id\031opt_fonts\031menu2%2Eopt%2Efonts%2Eglobal%2Ename%2Eshortening%2Echaracter%2Ename%2Eparts"] = "HasCharacterSurnames",
 }
 -- Rows of controls a client builds only where it has the unit or group scope
 -- (M.SupportsFrameScope): Group Frames > Layout > Friendly bosses needs boss
--- units (MSUF_Menu2_GroupLayoutAdditional.lua), the Mythic raid group cap the
--- Mythic Raid scope (MSUF_Menu2_GroupLayout.lua).
+-- units (Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua), the Mythic raid group cap the
+-- Mythic Raid scope (Specs/MSUF_Menu2_Specs_GroupLayout.lua).
 local STATIC_ROW_FRAME_SCOPE = {
     ["id\031icon_skins\031menu2%2Eicon_skins%2Eicon_skins%2Ecastbar_shape%2Efocus"] = "focus",
     ["id\031icon_skins\031menu2%2Eicon_skins%2Eicon_skins%2Ecastbar_shape%2Eboss"] = "boss",
@@ -134,7 +134,7 @@ local STATIC_ROW_FRAME_SCOPE = {
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Efriendlybosstextsize"] = "boss",
     ["id\031gf_layout\031menu2%2Egf_layout%2Egroup%2Efield%2Ehidemythicgroupsfivetoeight"] = "mythicraid",
     -- Castbar > Interrupt Ready: one toggle per castbar unit, and Focus Kick
-    -- (MSUF_Menu2_GlobalCastbars.lua).
+    -- (Specs/MSUF_Menu2_Specs_CastbarGlobal.lua).
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Einterrupt%2Eready%2Ekick%2Eready%2Eshow%2Efocus"] = "focus",
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Einterrupt%2Eready%2Ekick%2Eready%2Eshow%2Eboss"] = "boss",
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Einterrupt%2Eready%2Ekick%2Eready%2Eshow%2Earena"] = "arena",
@@ -315,7 +315,7 @@ SearchProviders.QUERY_PHRASE_LIMIT, SearchProviders.QUERY_PHRASE_MIN_LEN, Search
 --- outright, unlike keywords, which only add haystack text. A phrase needs two
 --- words, or CJK text. The same phrase on different settings promotes neither;
 --- the false entry keeps a third repeat ambiguous as well.
-function SearchProviders.QueryPhrases(cache, phrases, settingKey)
+function SearchProviders.QueryPhrases(cache, phrases, settingKey, allowSingleWord)
     if type(phrases) ~= "table" or not settingKey then return end
     local target
     for i = 1, math.min(#phrases, SearchProviders.QUERY_PHRASE_LIMIT) do
@@ -323,7 +323,7 @@ function SearchProviders.QueryPhrases(cache, phrases, settingKey)
         local normalized = type(phrase) == "string" and #phrase <= SearchProviders.QUERY_PHRASE_MAX_LEN
             and NormalizeSearchText(phrase)
         if normalized and #normalized >= SearchProviders.QUERY_PHRASE_MIN_LEN
-            and (normalized:find(" ", 1, true) or normalized:find("[\227-\237]")) then
+            and (allowSingleWord or normalized:find(" ", 1, true) or normalized:find("[\227-\237]")) then
             local targets = cache.queryTargets
             if not targets then
                 targets = {}
@@ -403,7 +403,7 @@ function SearchProviders.AddRow(cache, row, pageInfoByKey)
     if type(row) ~= "table" then return false end
     local pageKey = row.pageKey
     if type(pageKey) ~= "string" or pageKey == "" or pageKey == "search"
-        or not (M.pages and M.pages[pageKey])
+        or not M.PageDescriptor(pageKey)
         or (M.SupportsUnitPage and M.SupportsUnitPage(pageKey) == false) then
         return false
     end
@@ -414,6 +414,11 @@ function SearchProviders.AddRow(cache, row, pageInfoByKey)
         cache.pageKeys[pageKey] = true
         if row.queryPhrases and rec.exactTarget then
             SearchProviders.QueryPhrases(cache, row.queryPhrases, rec.exactTarget.settingKey)
+        end
+        -- Explicit feature aliases share the bounded, collision-checked dictionary.
+        -- Keywords and natural phrases retain their ordinary ranking rules.
+        if row.queryAliases and rec.exactTarget then
+            SearchProviders.QueryPhrases(cache, row.queryAliases, rec.exactTarget.settingKey, true)
         end
         if row.queryConcepts and rec.exactTarget and rec.exactTarget.settingKey and cache.compact ~= false then
             local rules = cache.compact or {}
@@ -611,7 +616,7 @@ function SearchProviders.FilterAvailable(records, job, deadline)
     for _, isAvailable in pairs(SEARCH_STATE.availability) do predicates[#predicates + 1] = isAvailable end
     for read = job and job.index or 1, #records do
         local rec = records[read]
-        local available = rec.easterEgg or (M.pages and M.pages[rec.key]) ~= nil
+        local available = rec.easterEgg or M.PageDescriptor(rec.key) ~= nil
         if available and not rec.easterEgg then
             local settingKey = Search.StaticIndex.TargetField(rec, "settingKey")
             for p = 1, #predicates do
@@ -640,7 +645,7 @@ end
 --- predicates get the page key and a page-shaped record, as for page records.
 local pageAvailabilityProbe = { kind = "page" }
 local function IsSearchPageAvailable(pageKey)
-    if type(pageKey) ~= "string" or not (M.pages and M.pages[pageKey]) then return false end
+    if type(pageKey) ~= "string" or not M.PageDescriptor(pageKey) then return false end
     if M.SupportsUnitPage and not M.SupportsUnitPage(pageKey) then return false end
     pageAvailabilityProbe.key = pageKey
     for _, isAvailable in pairs(SEARCH_STATE.availability) do
@@ -687,10 +692,12 @@ local SearchNaming = {}
 --- other page shares stay out: "Castbar" in "castbar color" names no page choice.
 --- Built with the records, so it follows the language.
 function SearchNaming.BuildPageNames(pageInfos)
-    local names = {}
-    for i = 1, #pageInfos do
-        local key = pageInfos[i].key
-        local spec = M.pages[key]
+    local names, keys = {}, {}
+    for i = 1, #pageInfos do keys[pageInfos[i].key] = true end
+    -- The editor serves the unit, group and aura pages without a page record: their rows still carry the page key a query names.
+    for key in pairs(M.editorSources) do keys[key] = true end
+    for key in pairs(keys) do
+        local spec = M.PageDescriptor(key)
         local sources = { M.navSubpageLabels[key], spec and spec.title }
         for k = 1, 2 do
             local source = sources[k]

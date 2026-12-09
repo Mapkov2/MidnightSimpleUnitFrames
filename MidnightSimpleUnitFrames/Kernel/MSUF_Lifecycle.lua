@@ -62,6 +62,23 @@ bus:Register("PLAYER_LOGIN", "MSUF_LIFECYCLE_RUNNING", function()
     Lifecycle.Phase = "running"
 end, nil, true)
 
+-- The heals, each in its own turn, put back MSUF-owned state a raise left
+-- behind, before any logout handler changes or stores the profile.
+-- ProfileVariantsRuntime and ProfileSync register their logout frames at login or
+-- later, so this one registers when the file loads, ahead of them; the late
+-- frames below come last.
+local logoutHeals = {}
+function Lifecycle.AddLogoutHeal(heal)
+    logoutHeals[#logoutHeals + 1] = heal
+end
+local function RunHeal(_, heal) heal() end
+local healFrame = CreateFrame("Frame")
+healFrame:Hide()
+healFrame:RegisterEvent("PLAYER_LOGOUT")
+healFrame:SetScript("OnEvent", function()
+    MSUF.RunEach(logoutHeals, RunHeal)
+end)
+
 -- The profile stays public through logout restoration and synchronization.
 -- Separate native handlers preserve error isolation, including the final clear.
 local logoutOrder = {

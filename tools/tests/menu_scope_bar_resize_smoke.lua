@@ -3,7 +3,7 @@
 -- A retained page only reflows when the menu window is resized
 -- (Shell/Menu2/MSUF_Menu2_Window_PageEntry.lua). The Editing scope bar
 -- (MSUF_Menu2_Widgets_Controls.lua) wraps its buttons again on that reflow, so
--- a Bars page built wide and shown narrow no longer keeps one long row of
+-- a Fonts page built wide and shown narrow no longer keeps one long row of
 -- scope buttons past the window edge. On the client's real menu:
 --   * the narrowed page is the same retained entry, every scope button ends
 --     inside its bar, and the section's controls below the buttons moved down
@@ -56,9 +56,9 @@ end
 -- Every scope button ends inside its bar; nothing in the section overlaps the
 -- button rows, and the section is tall enough for what it places.
 local function CheckBars(label)
-    local entry = Check(M.cache.opt_bars, label .. ": the Bars page did not build")
+    local entry = Check(M.cache.opt_fonts, label .. ": the Fonts page did not build")
     local bars = CollectBars(entry.wrapper, {})
-    Check(#bars > 0, label .. ": the Bars page has no scope bar")
+    Check(#bars > 0, label .. ": the Fonts page has no scope bar")
     local rows, layouts = 0, {}
     for _, bar in ipairs(bars) do
         local barWidth = bar:GetWidth()
@@ -83,21 +83,21 @@ local function CheckBars(label)
 end
 
 SetContentWidth(1180)
-Check(mw:Select("opt_bars"), "the Bars page did not open")
+Check(mw:Select("opt_fonts"), "the Fonts page did not open")
 local wide, wideRows, wideLayouts = CheckBars("built wide")
 
 -- Another page, a narrower window, then back: the retained entry reflows.
 Check(mw:Select("home"), "the Dashboard did not open")
 SetContentWidth(620)
-Check(mw:Select("opt_bars"), "the Bars page did not reopen")
+Check(mw:Select("opt_fonts"), "the Fonts page did not reopen")
 local narrow, narrowRows = CheckBars("reopened narrow")
-Check(narrow == wide, "narrowing rebuilt the Bars page instead of reflowing it")
-Check(narrowRows > wideRows, "the narrow Bars page kept the wide scope rows")
+Check(narrow == wide, "narrowing rebuilt the Fonts page instead of reflowing it")
+Check(narrowRows > wideRows, "the narrow Fonts page kept the wide scope rows")
 
 -- The active page's resize path (Window.lua RebuildActivePageForResize).
 SetContentWidth(1180)
 M.activeKey = nil
-Check(mw:Select("opt_bars"), "the active Bars page did not reselect after widening")
+Check(mw:Select("opt_fonts"), "the active Fonts page did not reselect after widening")
 local widened, widenedRows, widenedLayouts = CheckBars("widened in place")
 Check(widened == wide and widenedRows == wideRows, "widening left the scope buttons on " .. widenedRows .. " rows")
 for bar, layout in pairs(wideLayouts) do

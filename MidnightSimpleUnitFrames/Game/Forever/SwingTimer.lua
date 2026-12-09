@@ -26,6 +26,9 @@ local DEFAULTS = {
     offhandLane = false, nextSwingCue = true, nextSwingColor = { 0.35, 0.8, 1 },
     nextSwingText = false, nextSwingLabel78 = "", nextSwingLabel845 = "",
     nextSwingLabel6807 = "", nextSwingLabel2973 = "",
+    -- Optional cue color per attack; off keeps the common cue color above.
+    nextSwingAttackColors = false, nextSwingColor78 = { 1, 0.6, 0.2 }, nextSwingColor845 = { 1, 0.3, 0.3 },
+    nextSwingColor6807 = { 0.85, 0.55, 0.25 }, nextSwingColor2973 = { 0.45, 0.9, 0.4 },
     -- Every hand: grey the bar while the target is out of that weapon's reach.
     reachCheck = false, reachOpacity = 70, reachColor = { 0.55, 0.55, 0.6 },
 }
@@ -53,7 +56,7 @@ local NEXT_SWING = { WARRIOR = { 78, 845 }, DRUID = { 6807 }, HUNTER = { 2973 } 
 -- Every next-swing attack in menu order, for the per-attack cue texts.
 local NEXT_SWING_ORDER = { 78, 845, 6807, 2973 }
 local CUE_LABEL_LIMIT, MAX_CUE_SIZE = 40, 100
-local cueNames, cueIcons, cueLabelKeys, cueSpell, cueTitled = {}, {}, {}, nil, false
+local cueNames, cueIcons, cueLabelKeys, cueColorKeys, cueSpell, cueTitled = {}, {}, {}, {}, nil, false
 local cueEventsBound, reachEventsBound, equippedOff, equippedRanged = false, false, nil, nil
 local function Public(value)
     return not (issecretvalue and issecretvalue(value))
@@ -569,8 +572,15 @@ local function ResolveCue()
             cueNames[#cueNames + 1] = name
             cueIcons[name] = spellAPI.GetSpellTexture and spellAPI.GetSpellTexture(list[i]) or nil
             cueLabelKeys[name] = "nextSwingLabel" .. list[i]
+            cueColorKeys[name] = "nextSwingColor" .. list[i]
         end
     end
+end
+-- The common cue color, or the queued attack's own color when that is chosen.
+local function CueColor(c, current)
+    local color = c.nextSwingAttackColors == true and c[cueColorKeys[current]]
+    if type(color) == "table" then return color end
+    return c.nextSwingColor
 end
 -- A queued next-swing attack shows its icon beside the main-hand bar and
 -- tints the bar's border; with the cue text on, the bar's title names it in
@@ -593,13 +603,14 @@ local function UpdateCue()
     if current == cueSpell then return end
     cueSpell = current
     if current then
+        local color = CueColor(c, current)
         main.Cue:SetTexture(cueIcons[current])
         main.Cue:Show()
-        main:SetBackdropBorderColor(unpack(c.nextSwingColor))
+        main:SetBackdropBorderColor(unpack(color))
         if c.nextSwingText then
             local label = c[cueLabelKeys[current]]
             main.Title:SetText(type(label) == "string" and label ~= "" and label or current)
-            main.Title:SetTextColor(unpack(c.nextSwingColor))
+            main.Title:SetTextColor(unpack(color))
             main.Title:Show()
             cueTitled = true
         end
@@ -947,14 +958,15 @@ function Swing.SetPreview(value)
 end
 function Swing.GetPreview() return manualPreview == true end
 -- The next-swing attacks with a cue text, in menu order: spell ID, the
--- client's spell name (nil when the client has none) and the setting key.
+-- client's spell name (nil when the client has none), the text setting key
+-- and the attack's own cue color key.
 function Swing.CueAttacks()
     local list, spellAPI = {}, C_Spell
     for i = 1, #NEXT_SWING_ORDER do
         local id = NEXT_SWING_ORDER[i]
         local name = spellAPI and spellAPI.GetSpellName and spellAPI.GetSpellName(id)
         if not (Public(name) and type(name) == "string") then name = nil end
-        list[i] = { id = id, name = name, key = "nextSwingLabel" .. id }
+        list[i] = { id = id, name = name, key = "nextSwingLabel" .. id, colorKey = "nextSwingColor" .. id }
     end
     return list
 end

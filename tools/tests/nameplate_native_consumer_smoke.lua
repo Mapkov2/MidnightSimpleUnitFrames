@@ -1,6 +1,12 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local World = dofile(root .. "/tools/tests/castbar_secret_world.lua")
-local world = World.New(root, { flavor = "Mainline", playerClass = "PALADIN" })
+local world = World.New(root, {
+    flavor = "Mainline",
+    playerClass = "PALADIN",
+    setup = function(env)
+        env.GetBuildInfo = function() return "12.2.0", "71269", "Dec 3 2026", 120200 end
+    end,
+})
 local ns, env = world.core, world.env
 ns.Require("MSUF_EnsureDB", "nameplate consumer test")(true)
 local before = ns.ProfileFields.Copy(env.MSUF_DB.general)
@@ -33,7 +39,8 @@ assert(ok, "nameplate switch application failed: " .. tostring(report))
 assert(env.MSUF_DB.nameplates == nil, "a retired nameplate look survived an apply")
 local look = ns.KickReady.Look()
 assert(look.show == true, "nameplate switch did not reach the consumer")
-assert(look.style == "fill" and look.marker and look.segment and look.outline == 5, "native consumer missed the castbar menu's style")
+assert(look.style == "fill" and look.outline == 5, "native consumer missed the castbar menu's style")
+assert(not look.marker and not look.segment, "the PTR consumer still offers disabled time projections")
 assert(look.boxSize == 31 and look.boxAnchor == "LEFT" and look.boxOffsetX == 17 and look.boxOffsetY == -9,
     "native consumer missed the castbar menu's geometry")
 assert(look.readyR == 0.2 and look.readyG == 0.3 and look.readyB == 0.4, "native consumer missed the castbar menu's ready color")

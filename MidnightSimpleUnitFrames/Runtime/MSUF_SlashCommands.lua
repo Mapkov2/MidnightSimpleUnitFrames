@@ -55,6 +55,9 @@ local function MSUF_Chat_RunApplyAllSettings()
     local UF = MSUF and MSUF.UF
     if UF and UF.Apply then
         UF.Apply(nil)
+        -- An open editor repaints only the parts-list rows that scroll into view, so it must hear about these writes.
+        local menu = Optional("MSUF2")
+        if menu and menu.RequestRefresh and menu.frame and menu.frame:IsShown() then menu.RequestRefresh(nil, "slash-write") end
         return true
     end
     return false
@@ -317,7 +320,7 @@ end
 --- ==========================================================================
 --- Generic command registrations
 ---
---- Menu-owned commands (edit mode, search, guided setup, page navigation) are
+--- Menu-owned commands (edit mode, search, page navigation) are
 --- registered from the Options addon's Shell/Menu2/MSUF_Menu2_API.lua, which
 --- loads on first configuration demand.
 --- ==========================================================================

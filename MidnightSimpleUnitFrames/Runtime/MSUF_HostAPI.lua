@@ -27,6 +27,11 @@
 --       Auras3/MSUF_Auras3_IconSkins_Host.lua, with its own version (1).
 --       Added 2026-10-17 without a version change, so callers test for the
 --       function. nil on Classic clients and on a build without icon skins.
+--   MSUF_HostAPI.GetStutterMonitor(load)      -> table | nil
+--       The stutter monitor (MSUF_Menu2_StutterMonitor.lua in the Options
+--       addon, its own version 1): Start(), Stop(), IsRunning(), ShowReport()
+--       and GetReport(). load = true loads the Options addon first. Added
+--       2026-11-28 without a version change, so callers test for the function.
 --
 -- The same table is MSUF.HostAPI, and its functions are on the addon
 -- namespace too. Every owner below loads before this file; they are resolved
@@ -39,8 +44,16 @@ local UtilInCombat = MSUF.Util.InCombat
 local UnitAffectingCombat = UnitAffectingCombat
 local pairs, tonumber = pairs, tonumber
 local Optional = MSUF.Optional
--- Kernel/MSUF_Boundary.lua: a raising step is reported and returns false.
-local RunHostAPIStep = MSUF.RunHostAPIStep
+-- Each scale step runs in its own turn (MSUF.RunEach): a raise goes to the
+-- error handler and the apply goes on. The write sets scaleWritten last, so it
+-- stays false after a raise; read and reset at once, so a nested apply cannot
+-- answer for this one.
+local RunEach = MSUF.RunEach
+local ONE_STEP = { true }
+local scaleWritten = false
+local function RunStep(_, _, step, ...)
+    step(...)
+end
 
 local HOST_API_FILE = "Runtime/MSUF_HostAPI.lua"
 -- The clamps of ApplyMsufScale and SetGlobalUiScale (Runtime/MSUF_UIScaleRuntime.lua).
@@ -130,7 +143,7 @@ local function PutScaleSettingsBack(general)
 end
 
 -- The fields and the applier order of the Suite's former Installer code.
-local function WriteScaleProfile(general, msufScale, global)
+local function WriteScaleProfile(_, _, general, msufScale, global)
     general.msufUiScale = msufScale
     general.uiScale = nil
     applyMsufScale(msufScale)
@@ -143,6 +156,7 @@ local function WriteScaleProfile(general, msufScale, global)
         general.globalUiScaleValue = global.scale
         setGlobalScale(global.scale, true)
     end
+    scaleWritten = true
 end
 
 local function ApplyUIScaleProfile(spec)
@@ -164,7 +178,11 @@ local function ApplyUIScaleProfile(spec)
         if not setGlobalScale then return false, "unavailable" end
     end
     SaveScaleSettings(general)
-    if RunHostAPIStep("ApplyUIScaleProfile", WriteScaleProfile, general, msufScale, global) then
+    scaleWritten = false
+    RunEach(ONE_STEP, WriteScaleProfile, general, msufScale, global)
+    local written = scaleWritten
+    scaleWritten = false
+    if written then
         savedUIScale = nil
         return true
     end
@@ -173,8 +191,8 @@ local function ApplyUIScaleProfile(spec)
     -- profile load applies it, each tried on its own); the settings go back once
     -- more, since the re-apply itself writes UIScale and disableScaling.
     PutScaleSettingsBack(general)
-    RunHostAPIStep("ApplyUIScaleProfile restore", applyMsufScale, tonumber(savedMsufUiScale) or tonumber(savedUiScale) or 1)
-    if applyProfileGlobalScale then RunHostAPIStep("ApplyUIScaleProfile restore", applyProfileGlobalScale) end
+    RunEach(ONE_STEP, RunStep, applyMsufScale, tonumber(savedMsufUiScale) or tonumber(savedUiScale) or 1)
+    if applyProfileGlobalScale then RunEach(ONE_STEP, RunStep, applyProfileGlobalScale) end
     PutScaleSettingsBack(general)
     savedUIScale = nil
     return false, "failed"
@@ -345,6 +363,16 @@ local function SetPlayerSpellCastColors(text)
     return false
 end
 
+-- The monitor lives in the load-on-demand Options addon; load loads it
+-- (outside combat, through the normal Options loader) when it is absent.
+local function GetStutterMonitor(load)
+    if load == true and not MSUF.StutterMonitor then
+        local ensure = MSUF.PublicGlobals.MSUF_EnsureOptionsLoaded
+        if ensure then ensure("stutter monitor") end
+    end
+    return MSUF.StutterMonitor
+end
+
 local function TargetHealthAnchor()
     local frame = MSUF.UF.GetFrame("target")
     return frame and frame.Health
@@ -363,11 +391,13 @@ local API = {
     TargetHealthAnchor = TargetHealthAnchor,
     PartyCastAnchor = PartyCastAnchor,
     SetPlayerSpellCastColors = SetPlayerSpellCastColors,
+    GetNativeUnitFrameTooltip = function() return MSUF.Tooltips.NativeUnitTooltip end,
     GetUnitFrameTooltipSetting = GetUnitFrameTooltipSetting,
     SetUnitFrameTooltipSetting = SetUnitFrameTooltipSetting,
     SetUnitFrameTooltipPanelStyler = function(styler) return MSUF.Tooltips.SetPanelStyler(styler) end,
     -- Optional v1 diagnostic shared by the slash command and Suite Dev Mode.
     GetTaintReport = function() return MSUF.TaintReport end,
+    GetStutterMonitor = GetStutterMonitor,
     GetProfileWorkbench = function() return MSUF.ProfileWorkbench end,
     Profiles_BeginImport = function(text, name, legacyRetail)
         return MSUF.ProfileImportReview.BeginImport(text, name, legacyRetail)

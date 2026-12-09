@@ -142,8 +142,9 @@ RegisterNativeContainer = function(container, forceRefresh)
             and type(container.SetEnabled) == "function"
             and not IsLiveGroupAuraFrame(container._msufA3ParentFrame) then
             -- A Unit owner that lost its identity polarity keeps the disabled
-            -- flag written by its last gate pass; ungated owners stay enabled.
-            container:SetEnabled(true)
+            -- flag written by its last gate pass; ungated owners stay enabled
+            -- unless their target/focus is out of view (Presence).
+            container:SetEnabled(Presence.UnitAuraOwnerPresent(container))
         end
         return true
     end
@@ -159,8 +160,9 @@ RegisterNativeContainer = function(container, forceRefresh)
     -- not, so content goes stale. Enabling routes all steady-state updates
     -- through the container's cheap incremental delta path (added/updated/
     -- removed) instead of an MSUF forced reparse. SetEnabled is a secure
-    -- delegate (safe to call directly) and is idempotent.
-    container:SetEnabled(true)
+    -- delegate (safe to call directly) and is idempotent. A target/focus that
+    -- is out of view or phased registers its owners switched off (Presence).
+    container:SetEnabled(Presence.UnitAuraOwnerPresent(container))
     -- The identity seed runs inside registration and may immediately disable an
     -- ineligible exact-ID owner. Mark lifecycle ownership first so that initial
     -- seed uses the same SetEnabled gate as every later identity refresh.
@@ -232,6 +234,7 @@ end
 
 NativeApply.HideLane = function(lane)
     if lane then
+        lane._msufA3OutlineRetired = true
         NativeApply.UnregisterNativeContainer(lane)
         lane:Hide()
         if lane._msufA3LayoutHost and lane._msufA3LayoutHost.Hide then
@@ -291,6 +294,18 @@ local function RetireNativeLane(root, key, container, _, discard)
     root[key] = nil
 end
 
+local function RestoreOutlineHosts(owner, frame)
+    owner._msufA3OutlineRetired = nil
+    local layoutHost = owner._msufA3LayoutHost
+    if layoutHost and layoutHost._msufA3OutlineLane then
+        dependencies.Platform.BindLaneHost(layoutHost, frame, layoutHost._msufA3OutlineLane)
+    end
+    local slots = owner._msufA3OutlineSlotLanes
+    if slots then
+        for key, slot in pairs(slots) do A3.ResolveOutlineSlotAnchor(frame, slot, key, owner) end
+    end
+end
+
 -- Swaps the container parked under `signature` in for `current`, which
 -- `retire` parks. Returns `current` when it already fits or none is parked.
 local function ReviveNativeLane(root, key, current, signature, retire, parentFrame, forceRecreate)
@@ -302,6 +317,7 @@ local function ReviveNativeLane(root, key, current, signature, retire, parentFra
     pool[signature] = nil
     retire(root, key, current, parentFrame)
     root[key] = parked
+    RestoreOutlineHosts(parked, parentFrame)
     -- The host carries the lane's geometry; showing it lets the reuse path register the container.
     if parked._msufA3LayoutHost then parked._msufA3LayoutHost:Show() end
     if parked._msufA3SpellIndicatorRoot == true then SpellIndicatorsRuntime.RelistContainerEffects(parked, parentFrame) end
@@ -344,6 +360,9 @@ ApplyLane = function(root, lane, parentFrame, forceRecreate)
     local current = ReviveNativeLane(root, key, root[key], structuralSignature, RetireNativeLane, parentFrame, forceRecreate)
     if forceRecreate ~= true and current and current._msufA3StructuralSignature == structuralSignature then
         NativeApply.RebindNativeContainerUnit(current, lane.unit)
+        if current._msufA3ManagedAuraGroups == true and Containers.FlowPixelRefreshDue(current, current) then
+            Containers.RefreshFlowOwner(current, lane)
+        end
         if current._msufA3StandaloneAuraSlot == true then
             UpdateGroupLaneSlot(current, lane)
         elseif current._msufA3PriorityAuraGroups == true then
@@ -436,6 +455,7 @@ local function ApplyGroupSlots(root, groupSlots, parentFrame, forceRecreate)
         current = parked
         current._msufA3Root = root
         root[rootKey] = current
+        RestoreOutlineHosts(current, parentFrame)
     end
     local headerContainer = parentFrame and parentFrame.AuraContainer
     if rootKey == "GroupSlots"
@@ -446,6 +466,7 @@ local function ApplyGroupSlots(root, groupSlots, parentFrame, forceRecreate)
         current = headerContainer
         current._msufA3Root = root
         root[rootKey] = current
+        RestoreOutlineHosts(current, parentFrame)
     end
     if forceRecreate ~= true and current and current._msufA3StructuralSignature == structuralSignature then
         NativeApply.RebindNativeContainerUnit(current, groupSlots.unit)
@@ -458,6 +479,9 @@ local function ApplyGroupSlots(root, groupSlots, parentFrame, forceRecreate)
         local slotLanes = groupSlots.slotLanes
         if slotLanes then
             for i = 1, #slotLanes do UpdateGroupLaneSlot(current, slotLanes[i]) end
+        end
+        if groupSlots.flowLane and Containers.FlowPixelRefreshDue(current, current) then
+            Containers.RefreshFlowOwner(current, groupSlots)
         end
         if groupSlots.flowLane then UpdateGroupFlowLane(current, groupSlots.flowLane) end
         if groupSlots.trailingFlowLane then

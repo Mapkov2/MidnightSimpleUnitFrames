@@ -10,23 +10,32 @@ if arg[3] == "selection" then
     model.SetUnitEnabled("player", true)
     model.SetGroupShown("player", "buff", true)
     model.SetGroupShown("player", "debuff", true)
+    -- The model wrote the saved settings directly: announce it to the preview, as a menu control does through the history.
+    mw.core.ApplyService.NoteWrite()
     preview.Refresh(box, "AURA_ROUTE_TEST")
 end
-assert(M.unitAuraTabSelection.player == nil or M.unitAuraTabSelection.player == "buff")
+-- A handle click selects its aura lane as a part of the open unit editor; no lane state or restore request is left behind.
+local function Editor() return assert(M.cache[M.activeKey].editorUI, "the unit editor is not open") end
+assert(M.activeKey == "uf_editor" and Editor().inspectedKey ~= "Buffs")
 assert(handles.OpenPreviewHandleSettings(assert(box.handleAuraBuffs), "click"))
 mw:RunTimers()
+assert(Editor().inspectedKey == "Buffs", "aura handle did not select its lane part")
 assert(preview._restoreHandleKey == nil, "same-view route left a stale handle restore request")
 M.HideSlashMenuAndMinibar(mw.win)
-assert(M.Open("uf_player") ~= false)
+assert(mw:OpenNativePage("uf_player") ~= false)
 mw:RunTimers()
 assert(preview._restoreHandleKey == nil, "reopen retained a stale handle restore request")
 if arg[3] == "selection" then
+    local lanes = { handleAuraDebuffs = "Debuffs", handleAuraBuffs = "Buffs" }
     for _, field in ipairs({ "handleAuraDebuffs", "handleAuraBuffs", "handleAuraDebuffs", "handleAuraBuffs" }) do
         local handle = assert(preview.active[field])
         assert(handle:IsShown() and handle._msufPlaced ~= false, "test requires a placed aura handle")
+        -- A click selects the handle on mouse down and opens its settings on release.
+        assert(M.PreviewSelectionBar.SelectHandle(preview.active, handle), "aura handle was not selectable")
         assert(handles.OpenPreviewHandleSettings(handle, "click"))
         mw:RunTimers()
-        assert(preview.active._selectedHandle == preview.active[field], "changed view did not restore its selected aura handle")
+        assert(Editor().inspectedKey == lanes[field], "changed view did not open its aura lane part")
+        assert(preview.active._selectedHandle == preview.active[field], "changed view lost its selected aura handle")
         assert(preview._restoreHandleKey == nil, "changed view left its restore request pending")
     end
 end

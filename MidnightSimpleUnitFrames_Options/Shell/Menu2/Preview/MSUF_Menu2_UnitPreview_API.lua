@@ -92,7 +92,7 @@ local function RequestRefreshForBox(box, reason)
     if InstallPreviewHooks then InstallPreviewHooks() end
     local refresh = Preview.Refresh
     if type(refresh) ~= "function" then return end
-    if reason == "OPTIONS_APPLY_DB_IMMEDIATE" then
+    if reason == "OPTIONS_APPLY_DB_IMMEDIATE" or reason == "MSUF2_UNIT_EDITOR_SCOPE" then
         CancelQueuedRefresh(box)
         refresh(box, reason)
         return
@@ -145,9 +145,6 @@ end
 function Preview.RequestRefreshForBox(box, reason)
     RequestRefreshForBox(box, reason)
 end
-ExportPublic("MSUF_UFPreview_RequestRefresh", function(reason)
-    Preview.RequestRefresh(reason)
-end)
 ExportPublic("MSUF_UFPreview_SetStatusPreviewMode", function(mode)
     Preview.SetStatusPreviewMode(mode)
 end)
@@ -167,6 +164,8 @@ UninstallPreviewHooks = function()
     if not subscribed then return end
     bus:Unregister("CONFIG_APPLIED", CONFIG_SUBSCRIBER)
     subscribed = false
+    -- Runtime callers find the refresh export only while a shown preview listens.
+    ExportPublic("MSUF_UFPreview_RequestRefresh", nil)
 end
 Preview.UninstallRefreshHooks = UninstallPreviewHooks
 local function ConfigApplied(_, reason)
@@ -189,6 +188,7 @@ InstallPreviewHooks = function()
     end
     if subscribed then return end
     subscribed = bus:Register("CONFIG_APPLIED", CONFIG_SUBSCRIBER, ConfigApplied)
+    if subscribed then ExportPublic("MSUF_UFPreview_RequestRefresh", Preview.RequestRefresh) end
 end
 
 function MSUF.MSUF_Menu2_CreateUnitPreviewBox(parent, panel, width, height)

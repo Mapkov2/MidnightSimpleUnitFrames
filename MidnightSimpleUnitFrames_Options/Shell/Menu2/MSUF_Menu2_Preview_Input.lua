@@ -36,12 +36,17 @@ function H.ShouldSkipDuplicateNudge(owner, dx, dy, opts)
     owner[atKey] = now
     return false
 end
-local function SetKeyboardPropagate(frame, propagate)
-    if frame and frame.SetPropagateKeyboardInput then frame:SetPropagateKeyboardInput(propagate == true) end
-end
 local function InCombatLocked()
     return (InCombatLockdown and InCombatLockdown()) and true or false
 end
+local function Propagate(frame, propagate)
+    if frame and frame.SetPropagateKeyboardInput then frame:SetPropagateKeyboardInput(propagate == true) end
+end
+-- Every preview key path (arrows, Tab, Esc) sets the propagation through here: addon code may not call it in combat.
+local function SetKeyboardPropagate(frame, propagate)
+    if not InCombatLocked() then Propagate(frame, propagate) end
+end
+H.SetKeyboardPropagate = SetKeyboardPropagate
 -- Reuse the set between releases. A hooked keyboard setter can enter this path
 -- again while an outer release is still visiting its handles.
 local idleKeyboardSet
@@ -51,16 +56,17 @@ local function ReleaseHandles(handles, seen)
         local frame = handles[i]
         if frame and not seen[frame] then
             seen[frame] = true
-            SetKeyboardPropagate(frame, true)
+            Propagate(frame, true)
         end
     end
 end
 function H.ReleaseKeyboardCapture(owner)
-    if not owner then return end
+    -- One combat check for the whole release: it makes a call per handle.
+    if not owner or InCombatLocked() then return end
     local seen = idleKeyboardSet or {}
     idleKeyboardSet = nil
     seen[owner] = true
-    SetKeyboardPropagate(owner, true)
+    Propagate(owner, true)
     ReleaseHandles(owner.handles, seen)
     ReleaseHandles(owner._handleList, seen)
     wipe(seen)
@@ -74,9 +80,9 @@ function H.FocusKeyboardTarget(owner, handle, defer, opts)
     H.ReleaseKeyboardCapture(owner)
     if InCombatLocked() then return end
     if owner.EnableKeyboard then owner:EnableKeyboard(true) end
-    SetKeyboardPropagate(owner, handle and false or true)
+    Propagate(owner, handle and false or true)
     if handle and handle.EnableKeyboard then handle:EnableKeyboard(true) end
-    SetKeyboardPropagate(handle, false)
+    Propagate(handle, false)
     if handle and handle.SetFocus then
         handle:SetFocus()
     elseif owner.SetFocus then
@@ -210,6 +216,57 @@ local function RegionScaleRatio(region, parentScale)
     if not regionScale or regionScale <= 0 then regionScale = parentScale end
     return regionScale / parentScale
 end
+local function FitTextBounds(region, l, r, t, b, scaleRatio)
+    local regionW = r - l
+    if region.GetStringWidth and regionW > 0 then
+        local textW = (tonumber(region:GetStringWidth()) or 0) * scaleRatio
+        if textW > 0 and textW < regionW then
+            local justify = (region.GetJustifyH and region:GetJustifyH()) or region._msufPreviewJustifyH or "LEFT"
+            if justify == "RIGHT" then
+                l = r - textW
+            elseif justify == "CENTER" then
+                local cx = (l + r) * 0.5
+                l, r = cx - (textW * 0.5), cx + (textW * 0.5)
+            else
+                r = l + textW
+            end
+        end
+    end
+    local regionH = t - b
+    if region.GetStringHeight and regionH > 0 then
+        local textH = (tonumber(region:GetStringHeight()) or 0) * scaleRatio
+        if textH > 0 and textH < regionH then
+            local cy = (t + b) * 0.5
+            t, b = cy + (textH * 0.5), cy - (textH * 0.5)
+        end
+    end
+    return l, r, t, b
+end
+
+local function TextScreenBounds(region)
+    local scale = RegionScaleRatio(region, 1)
+    if region.GetScaledRect then
+        local left, bottom, width, height = region:GetScaledRect()
+        if left and bottom and width and height then
+            return FitTextBounds(region, left, left + width, bottom + height, bottom, scale)
+        end
+    end
+    local left, right, top, bottom = region:GetLeft(), region:GetRight(), region:GetTop(), region:GetBottom()
+    if left and right and top and bottom then
+        return FitTextBounds(region, left * scale, right * scale, top * scale, bottom * scale, scale)
+    end
+end
+local slotNames = { "left", "center", "right" }
+function H.TextSlotAtCursor(regions)
+    local x, y = GetCursorPosition()
+    for i, slot in ipairs(slotNames) do
+        local region = regions[i]
+        if region and region:IsVisible() and region:GetStringWidth() > 0 then
+            local left, right, top, bottom = TextScreenBounds(region)
+            if left and x >= left and x <= right and y >= bottom and y <= top then return slot end
+        end
+    end
+end
 function H.PlaceHandleAroundRegions(handle, parent, regions, pad, opts)
     if not (handle and parent and parent.GetLeft and regions) then return false end
     handle._msufPreviewSnapInsetX, handle._msufPreviewSnapInsetY = nil, nil
@@ -255,29 +312,7 @@ function H.PlaceHandleAroundRegions(handle, parent, regions, pad, opts)
             end
             if l and r and t and b then
                 if opts.fitText then
-                    local regionW = r - l
-                    if region.GetStringWidth and regionW > 0 then
-                        local textW = (tonumber(region:GetStringWidth()) or 0) * scaleRatio
-                        if textW > 0 and textW < regionW then
-                            local justify = (region.GetJustifyH and region:GetJustifyH()) or region._msufPreviewJustifyH or "LEFT"
-                            if justify == "RIGHT" then
-                                l = r - textW
-                            elseif justify == "CENTER" then
-                                local cx = (l + r) * 0.5
-                                l, r = cx - (textW * 0.5), cx + (textW * 0.5)
-                            else
-                                r = l + textW
-                            end
-                        end
-                    end
-                    local regionH = t - b
-                    if region.GetStringHeight and regionH > 0 then
-                        local textH = (tonumber(region:GetStringHeight()) or 0) * scaleRatio
-                        if textH > 0 and textH < regionH then
-                            local cy = (t + b) * 0.5
-                            t, b = cy + (textH * 0.5), cy - (textH * 0.5)
-                        end
-                    end
+                    l, r, t, b = FitTextBounds(region, l, r, t, b, scaleRatio)
                 end
                 left = left and min(left, l) or l
                 right = right and max(right, r) or r

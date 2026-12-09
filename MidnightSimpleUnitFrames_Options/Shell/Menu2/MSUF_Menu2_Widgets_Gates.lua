@@ -95,6 +95,7 @@ local function HasDisableGate(control)
     end
     return false
 end
+W.HasDisableGate = HasDisableGate
 -- An input part (value box, step button, segment button) follows its control:
 -- same enabled state, and a slightly faded look while disabled.
 local function ApplyPartEnabled(part, enabled)
@@ -137,7 +138,7 @@ local function ApplyControlEnabled(control)
     local enabled = (control._msuf2DesiredEnabled ~= false) and not HasDisableGate(control)
     if control._msuf2AppliedEnabled == enabled then return end
     control._msuf2AppliedEnabled = enabled
-    if control._msuf2ControlKind == "slider" then
+    if control._msuf2ControlKind == "slider" and not control._msuf2PreviewRange then
         HideSliderTemplateParts(control)
         if T.StyleSlider then T.StyleSlider(control) end
         if control._msuf2UpdateFill then control:_msuf2UpdateFill() end
@@ -256,9 +257,11 @@ function W.SetGateDisabledReason(gateKey, reason)
     if reason == "" then reason = nil end
     reasons[tostring(gateKey)] = reason
 end
-function W.DisabledReasonText(control)
+-- The reason text, then the switch it names when the reason is a TurnOn/TurnOffReason: its untranslated label, true for off.
+-- linkOnly: the caller wants the switch a reason names, not its words (the reason link), so a value gate has nothing to say.
+function W.DisabledReasonText(control, linkOnly)
     if not control or control._msuf2AppliedEnabled ~= false then return nil end
-    local reason
+    local reason, label, off
     if HasDisableGate(control) then
         local reasons = W._msuf2GateReasons
         if not reasons then return nil end
@@ -271,9 +274,9 @@ function W.DisabledReasonText(control)
     else
         reason = control._msuf2DisabledReason
     end
-    if type(reason) == "function" then reason = reason(control) end
+    if type(reason) == "function" then reason, label, off = reason(control, linkOnly) end
     if type(reason) ~= "string" or reason == "" then return nil end
-    return reason
+    return reason, label, off
 end
 function W.ShowDisabledReason(self)
     -- A page tooltip on this frame appends the reason itself (M.AddTooltip).
@@ -298,17 +301,39 @@ function W.HideDisabledReason(self)
 end
 --- Standard wording for a dependent control: 'Turn on "<label>" to change
 --- this.' `isOn` (optional) returns true while the toggle is on; then the
---- reason does not apply and the caller's other gates speak instead.
+--- reason does not apply and the caller's other gates speak instead. Besides the text the reason returns the switch it names
+--- (the untranslated label, and true when it must be turned off), so a caller never parses the wording.
 function W.TurnOnReason(label, isOn)
     return function()
         if isOn and isOn() then return nil end
-        return M.Format("Turn on \"%s\" to change this.", Tr(label or ""))
+        return M.Format("Turn on \"%s\" to change this.", Tr(label or "")), label
     end
 end
 function W.TurnOffReason(label, isOff)
     return function()
         if isOff and isOff() then return nil end
-        return M.Format("Turn off \"%s\" to change this.", Tr(label or ""))
+        return M.Format("Turn off \"%s\" to change this.", Tr(label or "")), label, true
+    end
+end
+-- A row a dropdown value gates: "Needs Width behavior: Clip" (owner: as short as it gets). The label of the dropdown rides along
+-- like a switch's, and "value" in the place of on/off keeps the editor from printing a link: the words stay on the hover.
+function W.SetValueReason(label, value, isMet)
+    return function()
+        if isMet and isMet() then return nil end
+        return M.Format("Needs %s: %s", Tr(label or ""), Tr(value or "")), label, "value"
+    end
+end
+-- The first of several reason functions that has something to say (its switch included); a nil entry is skipped.
+function W.ReasonChain(...)
+    local reasons, count = { ... }, select("#", ...)
+    return function(control)
+        for i = 1, count do
+            local reason = reasons[i]
+            if reason then
+                local text, label, off = reason(control)
+                if text then return text, label, off end
+            end
+        end
     end
 end
 local function ClampPlacedControlWidth(widget, parent, x)

@@ -1,0 +1,1827 @@
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local W, T, Tr = M.Widgets, M.Theme, M.TranslateText
+local Pixel = MSUF.Require("MSUF_PixelLayoutRegion", "MSUF_Menu2_EditorShellPanels.lua")
+local List, Inspector = {}, {}
+local Panels = { List = List, Inspector = Inspector }
+M.EditorShellPanels = Panels
+
+function Panels.Button(parent, label, click, width)
+    local button = T.StyleTabButton(T.Button(parent, label, width or 68, 24, { history = false, noSearch = true }))
+    -- The width is a minimum: 51 cut "Active" by three units.
+    if label ~= "" then button:SetWidth(T.MeasureTabWidth(button:GetText(), width or 68, button._msuf2Label)) end
+    button:SetScript("OnClick", click)
+    return button
+end
+local function Title(parent, text)
+    local label = T.Font(parent, "GameFontNormal", text, T.colors.text, "body")
+    label:SetJustifyH("LEFT")
+    label:SetWordWrap(false)
+    return label
+end
+local function NewPanel(body)
+    local panel = Pixel(CreateFrame("Frame", nil, body, "BackdropTemplate"))
+    panel:SetClipsChildren(true)
+    M.PreviewHelpers.ApplyPreviewChrome(panel, "sidebar", T)
+    -- Match the Nameplates rails even when the host skin uses a translucent sidebar.
+    local fill = panel:CreateTexture(nil, "BACKGROUND", nil, -8)
+    local color = T.colors.coreShadow
+    fill:SetAllPoints(panel)
+    fill:SetColorTexture(color[1], color[2], color[3], 1)
+    return panel
+end
+local function ScrollPanel(parent, top)
+    local scroll = Pixel(CreateFrame("ScrollFrame", nil, parent))
+    scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 6, -top)
+    scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 6)
+    local child = Pixel(CreateFrame("Frame", nil, scroll))
+    child:SetSize(1, 1)
+    scroll:SetScrollChild(child)
+    T.StyleScrollFrame(scroll, scroll)
+    scroll:HookScript("OnSizeChanged", function(self, width) child:SetWidth(math.max(1, width)) end)
+    return scroll, child
+end
+local function PartLabel(ui, part)
+    local label = ui.mod.adapter.PartLabel
+    return (label and label(part, ui.scope)) or part.label or part.key
+end
+-- Use the sidebar's locale normalization, synonyms and spelling matcher on this scope's records only.
+local function Match(ui, label, query, clauses, fuzzy, localized)
+    local engine = M.Search.Text
+    local record = ui.searchRecords[label]
+    if not record then
+        local norm = engine.NormalizeSearchText(localized and label or Tr(label))
+        local source = engine.NormalizeSearchText(label)
+        record = { labelNorm = norm, sourceLabelNorm = source, titleNorm = "", groupNorm = "", haystack = norm .. " " .. source }
+        ui.searchRecords[label] = record
+    end
+    if record.labelNorm == query or record.sourceLabelNorm == query then return 10000 end
+    if record.haystack:find(query, 1, true) then return 5000 end
+    if #clauses == 0 then return end
+    local score = 0
+    for _, clause in ipairs(clauses) do
+        local found, clauseScore = engine.ClauseScore(record, clause, fuzzy)
+        if not found then return end
+        score = score + clauseScore
+    end
+    return score
+end
+local function SettingLabel(setting)
+    local label = setting.label or setting.key
+    return setting.localizedLabel and label or Tr(label)
+end
+local function AddHit(hits, part, setting, score, switch)
+    hits[#hits + 1] = { part = part, setting = setting, switch = switch, score = score, order = #hits + 1 }
+end
+local function BestMatch(a, b)
+    if a.score == b.score then return a.order < b.order end
+    return a.score > b.score
+end
+local function PartOrder(a, b)
+    if a.rank == b.rank then return a.order < b.order end
+    return a.rank < b.rank
+end
+-- The open groups of the scope, each with the order it was opened in (0: opened for a picked part, not by hand). They live on the
+-- module for the session with a revision, so a page that a resize builds anew, or its other window layout, shows the same folds. A new
+-- session and List.Enter start from the one group the menu state remembers for the scope; List.Enter also keeps the group that
+-- showed the inspected part's row.
+local opened = 0
+local function RememberedGroup(ui)
+    return M.GetPersistentMenuStateTable("editorOpenGroup"), ui.ctx.key .. "/" .. ui.scope
+end
+-- The group whose rows hold the part; the pinned part is in none.
+local function GroupOf(ui, part)
+    if not part or part.key == ui.mod.spec.global then return end
+    local group = ui.mod.adapter.PartGroup
+    return group and group(part, ui.scope)
+end
+local function OpenGroups(ui)
+    local mod = ui.mod
+    local byScope = mod.openGroups
+    if not byScope then byScope = {} mod.openGroups = byScope end
+    local open = byScope[ui.scope]
+    if not open then
+        open = {}
+        byScope[ui.scope] = open
+        local saved, key = RememberedGroup(ui)
+        if saved[key] then
+            opened = opened + 1
+            open[saved[key]] = opened
+        end
+        -- Entering never hides the row of the part the inspector shows: its group, open when the editor was left (List.Enter),
+        -- stays open as after a pick. Entering opens no group by itself, so the first open builds no rows for it.
+        local left = mod.leftGroups and mod.leftGroups[ui.scope]
+        if left then
+            mod.leftGroups[ui.scope] = nil
+            local group = GroupOf(ui, ui.partByKey[ui.inspectedKey])
+            if group and left[group] and not open[group] then open[group] = 0 end
+        end
+    end
+    return open
+end
+local function SetGroupOpen(ui, heading, on, byHand)
+    local open = OpenGroups(ui)
+    if on and not byHand and open[heading] then return end
+    if byHand and on then opened = opened + 1 end
+    open[heading] = on and (byHand and opened or 0) or nil
+    ui.mod.foldRevision = (ui.mod.foldRevision or 0) + 1
+    if not byHand then return end
+    -- The menu state keeps one group per scope: the one the player opened last that is still open.
+    local last
+    for name, order in pairs(open) do
+        if order > 0 and (not last or order > open[last]) then last = name end
+    end
+    local saved, key = RememberedGroup(ui)
+    saved[key] = last
+end
+local function PartState(ui, part)
+    local adapter = ui.mod.adapter
+    local on = adapter.Presence and adapter.Presence(part, ui.scope)
+    local known, enabled = on ~= nil and 1 or 0, on and 1 or 0
+    local children, switchState = {}, {}
+    if part.presence then switchState[part.presence] = on end
+    for _, switch in ipairs(part.switches or {}) do
+        if not adapter.IsAvailable or adapter.IsAvailable(switch, ui.scope) then
+            local shown = adapter.Presence(part, ui.scope, switch)
+            if shown ~= nil then
+                known = known + 1
+                if shown then enabled = enabled + 1 end
+            end
+            switchState[switch] = shown == true
+            if not ui.onOnly or shown then
+                children[#children + 1] = { part = part, setting = switch, switch = switch }
+            end
+        end
+    end
+    local main = not ui.onOnly or part.alwaysOn or part.key == ui.mod.spec.global
+        or on == true or on == nil and (known == 0 or enabled > 0)
+    return { main = main, known = known, enabled = enabled, children = children, switchState = switchState }
+end
+local function CanInspect(state, setting)
+    return (state.main or #state.children > 0) and not (setting and state.switchState[setting] == false)
+end
+function List.AllowsPart(ui, part, setting)
+    if part.sidebarParent then part, setting = ui.partByKey[part.sidebarParent], nil end
+    return not ui.onOnly or part.utility or CanInspect(PartState(ui, part), setting)
+end
+local function GroupParts(ui, hits, states)
+    local adapter = ui.mod.adapter
+    if not adapter.PartGroup then return hits end
+    local output, groups, order = {}, {}, {}
+    local function Group(key)
+        if not groups[key] then
+            local bucket = { heading = key, enabled = 0, known = 0 }
+            groups[key], order[#order + 1] = bucket, bucket
+        end
+        return groups[key]
+    end
+    if adapter.GroupOrder then
+        local keys = type(adapter.GroupOrder) == "function" and adapter.GroupOrder(ui.scope) or adapter.GroupOrder
+        for _, key in ipairs(keys) do Group(key) end
+    end
+    for _, hit in ipairs(hits) do
+        if hit.part.key == ui.mod.spec.global then output[1] = hit
+        else
+            local key = adapter.PartGroup(hit.part, ui.scope)
+            local group = Group(key or "")
+            group[#group + 1] = hit
+            local state = states[hit.part]
+            group.known = group.known + state.known
+            group.enabled = group.enabled + state.enabled
+            group.hasRows = group.hasRows or CanInspect(state)
+        end
+    end
+    local open, fold = OpenGroups(ui), ui.listFold
+    -- A group of one part is that part's plain row, with no header or fold. Those rows come first, right under
+    -- the pinned part, so they never read as members of the group above them.
+    local plain, grouped = {}, {}
+    for _, group in ipairs(order) do
+        if group.hasRows then
+            local single = #group == 1 and group.heading ~= ""
+            group.folded = not single and group.heading ~= "" and not open[group.heading]
+            local target = single and plain or grouped
+            if group.heading ~= "" and not single then target[#target + 1] = group end
+            -- A group that is closing keeps its rows until the fold has shut.
+            if not group.folded or fold and fold.heading == group.heading then
+                -- Only the rows that are listed are ranked and put in order: most groups are closed.
+                if adapter.PartRank and #group > 1 then
+                    for _, hit in ipairs(group) do hit.rank = adapter.PartRank(hit.part, ui.scope) or 99 end
+                    table.sort(group, PartOrder)
+                end
+                for _, hit in ipairs(group) do
+                    local state = states[hit.part]
+                    if state.main then target[#target + 1] = hit end
+                    for _, child in ipairs(state.children) do target[#target + 1] = child end
+                end
+            end
+        end
+    end
+    for _, list in ipairs({ plain, grouped }) do
+        for _, entry in ipairs(list) do output[#output + 1] = entry end
+    end
+    return output
+end
+-- Scores from LITERAL up are label matches (a part-and-label context match caps there); a synonym or typo scores far below.
+local LITERAL, SYNONYM_CAP = 4500, 3
+-- A search lists its hits under the part that holds them: a heading names the part, its literal matches come first (the hits
+-- arrive best first) and its synonym-only matches stop at SYNONYM_CAP. A part that matched alone stays a plain row.
+-- Returns the hits in list order (the arrow keys walk these, so a heading is never picked) and the list entries.
+local function GroupHits(ui, hits)
+    local groups, byPart = {}, {}
+    for _, hit in ipairs(hits) do
+        local group = byPart[hit.part]
+        if not group then
+            group = { part = hit.part, synonyms = 0 }
+            byPart[hit.part], groups[#groups + 1] = group, group
+        end
+        if not hit.setting then table.insert(group, 1, hit)
+        elseif hit.score >= LITERAL then group[#group + 1] = hit
+        elseif group.synonyms < SYNONYM_CAP then
+            group.synonyms = group.synonyms + 1
+            group[#group + 1] = hit
+        end
+    end
+    -- Every hit was handed to a group above, so `hits` itself takes the list order.
+    local entries, count = {}, 0
+    for _, group in ipairs(groups) do
+        if group[1].setting or group[2] then
+            entries[#entries + 1] = { heading = PartLabel(ui, group.part), partKey = group.part.key }
+        end
+        for _, hit in ipairs(group) do
+            entries[#entries + 1] = hit
+            count = count + 1
+            hits[count] = hit
+            hit.row = #entries
+        end
+    end
+    for i = #hits, count + 1, -1 do hits[i] = nil end
+    return hits, entries
+end
+local function Search(ui)
+    local query, hits, states = ui.query or "", {}, {}
+    local adapter = ui.mod.adapter
+    local clauses, fuzzy
+    if query ~= "" then
+        query, clauses = M.Search.Text.BuildQueryClauses(query)
+        fuzzy = {}
+    end
+    for _, part in ipairs(ui.parts) do
+        if not part.utility and (query ~= "" or not part.sidebarParent) then
+            local state = PartState(ui, part)
+            states[part] = state
+            -- An empty query lists every part: it reads no label and matches nothing.
+            local partLabel, partScore = nil, 0
+            if query ~= "" then
+                partLabel = PartLabel(ui, part)
+                partScore = Match(ui, partLabel, query, clauses, fuzzy)
+            end
+            if partScore and (state.main or query == "" and adapter.PartGroup) then
+                AddHit(hits, part, nil, partScore)
+            end
+            if query ~= "" and CanInspect(state) then
+                -- A unit part that was never read keeps its rows in part.pending: a search places no part (UnitEditorSections).
+                local presence = part.presence
+                for _, setting in ipairs(part.pending or part.settings or {}) do
+                    local available = not adapter.IsAvailable or adapter.IsAvailable(setting, ui.scope)
+                    if available and (not ui.onOnly or CanInspect(state, setting)) then
+                        local switch = setting ~= presence and state.switchState[setting] ~= nil and setting
+                        local score = Match(ui, switch and setting.switchLabel or setting.label or setting.key,
+                            query, clauses, fuzzy, not (switch and setting.switchLabel) and setting.localizedLabel)
+                        if not score and not partScore and #clauses > 1 then
+                            local context = Tr(partLabel) .. " " .. (switch and Tr(setting.switchLabel) or SettingLabel(setting))
+                            local match = Match(ui, context, query, clauses, fuzzy, true)
+                            if match then score = math.min(match, LITERAL) end
+                        end
+                        if score then AddHit(hits, part, setting, score, switch) end
+                    end
+                end
+            end
+        end
+    end
+    local entries
+    if ui.query and ui.query ~= "" then
+        table.sort(hits, BestMatch)
+        hits, entries = GroupHits(ui, hits)
+        ui.cursor = math.min(ui.cursor or 1, math.max(1, #hits))
+    else entries = GroupParts(ui, hits, states) end
+    ui.matches, ui.listEntries, ui.matchesDirty = hits, entries, false
+    ui.partStates, ui.foldRevision = states, ui.mod.foldRevision
+    return states
+end
+
+local function OpenHit(row)
+    local hit, ui = row.hit, row.ui
+    if not hit or hit.heading then return end
+    if hit.setting then ui:Reveal(ui.scope, hit.part.key, hit.setting)
+    else ui:SelectPart(hit.part.key) end
+end
+-- A list switch or the actions note's "Turn on" writes the part's switch; the part's rows repaint in `mode`.
+local function SetPart(ui, part, switch, on, mode)
+    ui.mod.adapter.SetPresence(part, ui.scope, on, switch)
+    ui.matchesDirty = ui.onOnly or ui.mod.adapter.PartGroup ~= nil
+    if (part.unitSection or part.sharedSection) and List.AllowsPart(ui, part) then
+        ui.controlRevision = (ui.controlRevision or 0) + 1
+        ui.refreshEditorControls = true
+        ui:SelectPart(part.key, true, nil, mode)
+    else
+        -- The switch row is the one that changed: the list is not current any more.
+        ui.listRevision = nil
+        ui:Paint()
+    end
+end
+local function ToggleHit(button)
+    local row = button:GetParent()
+    local ui = row.ui
+    if M.IsConfigCombatLocked() or not row.hit or (row.hit.setting and not row.hit.switch) or not button:IsVisible() then return end
+    local part, switch = row.hit.part, row.hit.switch
+    local on = ui.mod.adapter.Presence(part, ui.scope, switch)
+    if on == nil then return end
+    SetPart(ui, part, switch, not on, "basics")
+end
+-- Is the editor's frame (or group) switched off, and the scope that switch lives in. The whole-frame part holds the switch; the answer
+-- is read once per editor refresh, as the parts' own off state is (Rows.PartOff).
+local function FrameOff(ui)
+    local revision = ui.controlRevision or 0
+    if ui.frameOffRevision ~= revision or ui.frameOffFor ~= ui.scope then
+        local whole = ui.partByKey[ui.mod.spec.global]
+        local scope = whole and whole.presence and M.EditorSpecs.ScopeOf(ui, whole.presence)
+        ui.frameOffRevision, ui.frameOffFor, ui.frameOffScope, ui.frameWhole = revision, ui.scope, scope, whole
+        ui.frameOffNow = scope and not M.EditorSpecs.FrameOn(scope, ui) or false
+    end
+    return ui.frameOffNow, ui.frameOffScope
+end
+local function ListSwitch(row)
+    local switch = Pixel(CreateFrame("CheckButton", nil, row))
+    switch:SetSize(26, 14)
+    switch:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    switch.track = switch:CreateTexture(nil, "BACKGROUND")
+    switch.track:SetAllPoints(switch)
+    switch.knob = switch:CreateTexture(nil, "ARTWORK")
+    switch.knob:SetSize(10, 10)
+    switch.knob:SetColorTexture(1, 1, 1, 1)
+    switch:SetScript("OnClick", ToggleHit)
+    row.presence = switch
+    return switch
+end
+local LIST_ROW, LIST_TOP, HEAD_AIR = 24, 60, 6
+-- Label width in a list `width` wide: a part or switch row keeps the switch column free, a plain search hit uses it.
+local function LabelRoom(hit, width) return width - (hit.setting and 10 or 0) - ((hit.switch or not hit.setting) and 44 or 14) end
+local function HitLabel(ui, hit)
+    return hit.switch and hit.switch.switchLabel and Tr(hit.switch.switchLabel)
+        or hit.setting and SettingLabel(hit.setting) or Tr(PartLabel(ui, hit.part))
+end
+-- An unseen twin of the row or heading text measures a label at the list's width. It is a real, shown text, so it stays
+-- transparent AND far off the panel: at the panel's corner (where it sat) it drew over "Parts" as soon as its alpha was lost.
+local MEASURE_X = -20000
+local function Measurer(panel, template, role)
+    local text = T.Font(panel, template, "", T.colors.text, role)
+    text:SetPoint("TOPLEFT", panel, "TOPLEFT", MEASURE_X, 0)
+    text:SetAlpha(0)
+    text:SetJustifyH("LEFT")
+    return text
+end
+-- An entry is as tall as its label needs at this width: a long name wraps instead of ending in "...".
+local function EntryHeight(ui, hit, width)
+    local measure, text, room = ui.rowMeasure, nil, nil
+    if hit.heading then measure, text, room = ui.headingMeasure, Tr(hit.heading), width - 34
+    else
+        text, room = HitLabel(ui, hit), LabelRoom(hit, width)
+        hit.text = text
+    end
+    if room < 40 then return LIST_ROW end
+    local heights = measure.heights
+    if not heights or heights.font ~= measure._msuf2AppliedFontKey then
+        heights = { font = measure._msuf2AppliedFontKey }
+        measure.heights = heights
+    end
+    local known = heights[room]
+    if not known then
+        known = {}
+        heights[room] = known
+    end
+    local height = known[text]
+    if not height then
+        measure:SetWidth(room)
+        T.SetTranslatedText(measure, text)
+        local lines = measure:GetStringHeight()
+        if lines <= 0 then
+            -- A font that is not ready measures 0: one line now, measured again on the next layout.
+            ui.listY.entries = nil
+            return LIST_ROW
+        end
+        height = math.max(LIST_ROW, math.ceil(lines) + 10)
+        known[text] = height
+    end
+    return height
+end
+local function MakeRow(ui, parent)
+    local row = Pixel(CreateFrame("Button", nil, parent))
+    row:SetHeight(LIST_ROW)
+    row.ui = ui
+    row._msuf2Label = Title(row, "")
+    -- PaintListRow sets the width: a long label wraps inside the row, whose height came from the same width.
+    row._msuf2Label:SetPoint("LEFT", row, "LEFT", 8, 0)
+    row._msuf2Label:SetWordWrap(true)
+    row:SetScript("OnClick", OpenHit)
+    row.selected = row:CreateTexture(nil, "BACKGROUND")
+    row.selected:SetAllPoints(row)
+    local hover = row:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints(row)
+    hover:SetColorTexture(1, 1, 1, 0.06)
+    return row
+end
+local function ReleasePresence(row)
+    local check = row and row.presence
+    if not check or not check._msuf2ControlSchema then return end
+    local widgets = row.ui.unitEditorWidgets
+    local setting = row.hit and row.hit.part and row.hit.part.presence
+    if widgets and setting then
+        if widgets[setting.key] == check then widgets[setting.key] = nil end
+        if widgets[setting.control] == check then widgets[setting.control] = nil end
+        for _, alias in ipairs(setting.aliases or {}) do if widgets[alias] == check then widgets[alias] = nil end end
+    end
+    check._msuf2ControlSchema, check._msuf2CommandAction = nil, nil
+end
+-- A pooled row flips between the two colours as parts come and go, so this skips the page registration T.StyleFontString
+-- repeats; the skin still repaints the label with the colour it was last given. A tone names a theme colour (the warning note).
+local function TintLabel(label, off, tone)
+    local roles = T.fontRoleColors
+    local c = tone and T.colors[tone] or off and T.colors.muted or roles and roles[label._msuf2FontRole] or T.colors.text
+    MSUF.MenuSkin.TrackText(label, c)
+    label:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+end
+local function SetActive(row, active)
+    if row.active == active then return end
+    local c = T.colors.accent
+    row.selected:SetColorTexture(c[1], c[2], c[3], active and 0.28 or 0)
+    row.active = active
+end
+-- A button repaints its whole surface on every SetActive, so an unchanged state skips the call.
+local function Lit(button, active)
+    if button._msuf2Active ~= (active and true or false) then button:SetActive(active) end
+end
+local function PaintListRow(ui, row, hit, active)
+    if row.hit and (row.hit.part ~= hit.part or row.scope ~= ui.scope or hit.setting) then ReleasePresence(row) end
+    local label = row._msuf2Label
+    -- The layout measured the text of this entry; an unchanged row keeps it.
+    if row.hit ~= hit or row.scope ~= ui.scope then
+        T.SetTranslatedText(label, hit.text or HitLabel(ui, hit))
+        ui.lockDirty = true
+    end
+    row.hit, row.scope = hit, ui.scope
+    SetActive(row, active)
+    local adapter, on = ui.mod.adapter, nil
+    if (hit.switch or not hit.setting) and adapter.Presence and adapter.SetPresence then on = adapter.Presence(hit.part, ui.scope, hit.switch) end
+    -- An off part or sub-switch reads muted, also while selected (the muted colour stays readable on the accent fill); so does every
+    -- entry of a turned-off frame but the part that holds its switch.
+    local locked = ui.frameOff and hit.part ~= ui.frameWhole
+    local off = on == false or locked or nil
+    if row.off ~= off then
+        row.off = off
+        TintLabel(label, off)
+    end
+    if on ~= nil then
+        local check = row.presence or ListSwitch(row)
+        -- A turned-off frame locks every switch of the parts but its own, so those are not asked (LockListRows covers them).
+        local enabled = false
+        if not locked then enabled = (not adapter.CanToggle or adapter.CanToggle(hit.part, ui.scope, hit.switch)) and true or false end
+        -- A new switch is enabled already; the shared gate state runs only when the answer changes.
+        if (check._msuf2AppliedEnabled ~= false) ~= enabled then
+            W.SetControlEnabled(check, enabled)
+            check:SetAlpha(enabled and 1 or 0.45)
+        end
+        check:SetChecked(on)
+        if check.on ~= on then
+            local c = on and T.colors.accent or T.colors.checkInactiveEdge
+            check.track:SetColorTexture(c[1], c[2], c[3], 0.90)
+            check.knob:ClearAllPoints()
+            check.knob:SetPoint(on and "RIGHT" or "LEFT", check, on and "RIGHT" or "LEFT", on and -2 or 2, 0)
+            check.on = on
+        end
+        check:Show()
+    elseif row.presence then row.presence:Hide() end
+    local room = math.max(40, LabelRoom(hit, ui.listWidth))
+    if row.labelRoom ~= room then
+        label:SetWidth(room)
+        row.labelRoom = room
+    end
+    row:Show()
+end
+local function SetPin(ui, pin, height)
+    if ui.hasPin == pin and ui.pinHeight == height then return end
+    ui.hasPin, ui.pinHeight = pin, height
+    ui.listScroll:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", 6, -LIST_TOP - (height or 0))
+    if pin and not ui.pinned then
+        ui.pinned = MakeRow(ui, ui.elementPanel)
+        ui.pinned:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", 6, -LIST_TOP)
+        ui.pinned:SetPoint("TOPRIGHT", ui.elementPanel, "TOPRIGHT", -12, -LIST_TOP)
+    end
+    if ui.pinned then
+        if pin then ui.pinned:SetHeight(height) else ReleasePresence(ui.pinned) end
+        ui.pinned:SetShown(pin)
+    end
+end
+-- A heading of the parts list or of the inspector: its title over a rule. One that folds has a caret before the title and
+-- the rule in the accent colour, so it reads as a section that opens and closes, never as a row or a plain label.
+local function HeadingFrame(parent, heading)
+    local frame = CreateFrame("Button", nil, parent)
+    frame:SetHeight(16)
+    -- One unit is under a pixel at small menu scales: the Pixel region snaps the rule to whole pixels, so none is lost.
+    frame.rule = Pixel(frame:CreateTexture(nil, "BORDER"))
+    frame.rule:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    frame.rule:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    frame.rule:SetHeight(1)
+    frame.title = T.Font(frame, "GameFontNormalSmall", heading, T.colors.title, "accordion")
+    frame.title:SetJustifyH("LEFT")
+    local hover = frame:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints(frame)
+    hover:SetColorTexture(1, 1, 1, 0.06)
+    frame.heading = heading
+    return frame
+end
+local function SetFolds(frame, folds)
+    if frame.folds == folds then return end
+    frame.folds = folds
+    if folds and not frame.arrow then
+        frame.arrow = Pixel(frame:CreateTexture(nil, "OVERLAY"))
+        frame.arrow:SetSize(10, 10)
+        frame.arrow:SetPoint("LEFT", frame, "LEFT", 2, 1)
+        frame.arrow:SetTexture(T.media.collapseArrow)
+    end
+    if frame.arrow then frame.arrow:SetShown(folds) end
+    local c = folds and T.colors.accent or T.colors.borderSoft
+    frame.rule:SetColorTexture(c[1], c[2], c[3], folds and 0.55 or 0.65)
+    frame.title:SetPoint("LEFT", frame, "LEFT", folds and 14 or 2, 1)
+end
+-- Groups of the parts list and sections of the inspector open and close with the menu's fold motion: the accordion curve of
+-- W.PlayLayoutMotion, which "Reduce menu motion" snaps. The driver comes with the first click and has no OnUpdate at rest; while
+-- it runs, fold.heading names what moves and fold.at.value is how far it is open (0 to 1). What folds is laid out open, once
+-- (fold.entries: the entries that layout is for): its rows show as the fold passes them, and what follows hangs under a tail whose
+-- height is the open part. So a motion frame sizes the tail and shows or hides the rows at the fold's edge; it lays nothing out.
+local function PlayFold(ui, slot, parent, paint, heading, opening)
+    local fold = ui[slot]
+    if not fold then
+        fold = { driver = W.CreateLayoutMotion(parent, paint), at = { value = 0, velocity = 0, target = 0 } }
+        fold.driver.ui, fold.driver.channels[1], ui[slot] = ui, fold.at, fold
+    end
+    -- A second click on the heading that still moves turns it around where it is.
+    if fold.heading ~= heading then fold.at.value = opening and 0 or 1 end
+    fold.heading, fold.at.target, fold.entries = heading, opening and 1 or 0, nil
+    W.PlayLayoutMotion(fold.driver)
+    if fold.heading then paint(fold.driver) end
+end
+-- The tail is plain geometry: it keeps its logical height (the rows under it round to pixels themselves).
+local function Tail(ui, slot, child)
+    local tail = ui[slot]
+    if not tail then
+        tail = CreateFrame("Frame", nil, child)
+        ui[slot] = tail
+    end
+    return tail
+end
+-- The rows of the list's moving group: fold.first to fold.last of these entries (none when no heading of the list moves).
+local function FoldRange(fold, entries)
+    local n = #entries
+    fold.entries, fold.first, fold.last = entries, n + 1, n
+    for index = 1, n do
+        local entry = entries[index]
+        if entry.heading == fold.heading and not entry.partKey then
+            fold.first, fold.last = index + 1, index
+            while fold.last < n and not entries[fold.last + 1].heading do fold.last = fold.last + 1 end
+            return
+        end
+    end
+end
+local function FoldStep(ui, fold)
+    local offsets, rows, scroll = ui.listY, ui.listRows, ui.listScroll
+    local full = offsets[fold.last + 1] - offsets[fold.first]
+    local open = full * fold.at.value
+    local edge = offsets[fold.first] + open + 0.01
+    ui.listTail:SetHeight(math.max(0.01, open))
+    -- A row of the group shows once the fold has passed it.
+    for slot = fold.rowFrom, fold.rowTo do
+        local row = rows[slot]
+        local shown = offsets[row.index + 1] <= edge
+        if row:IsShown() ~= shown then row:SetShown(shown) end
+    end
+    local height = math.max(1, offsets[#fold.entries + 1] - full + open)
+    ui.listChild:SetHeight(height)
+    local limit = math.max(0, height - scroll:GetHeight())
+    if scroll:GetVerticalScroll() > limit then scroll:SetVerticalScroll(limit) end
+end
+-- What a list paint keeps: none (a layout) paints every entry in view. A fold's own paint and a scroll keep the last layout's entries,
+-- whose rows and headings stay bound to them while they are in view, so only an entry that comes into view is painted; a fold also
+-- paints the headings again (the caret of the group that moves turns).
+local FOLD_PAINT, SCROLL_PAINT = 1, 2
+local RenderList
+-- The first paint after the click lays the list out for the fold, every later one is a step of it; at rest a closed group leaves
+-- the list.
+local function PaintListFold(driver)
+    local ui = driver.ui
+    local fold = ui.listFold
+    -- Every menu animation is stopped at once (T.StopAllMenuAnimations): a driver at rest has nothing to paint.
+    if not fold.heading then return end
+    local rest = not driver:GetScript("OnUpdate")
+    if rest then
+        fold.heading = nil
+        if driver.channels[1].target == 0 then ui.foldRevision = nil end
+    end
+    if ui.matchesDirty or ui.foldRevision ~= ui.mod.foldRevision then return List.Layout(ui.elementPanel) end
+    -- A group that has opened pushed the rows and headings it had pulled into view out of it again: the paint at rest hides them.
+    if rest or fold.entries ~= ui.listEntries then return RenderList(ui, FOLD_PAINT) end
+    FoldStep(ui, fold)
+end
+local function ListHeading(ui)
+    local header = HeadingFrame(ui.listChild, "")
+    header:SetScript("OnClick", function(self)
+        -- A search heading names a part and opens it; it never folds the list's own groups.
+        if self.partKey then return ui:SelectPart(self.partKey) end
+        local mod, fold = ui.mod, ui.listFold
+        -- The rows of a group that closes are in the list already: its entry says "closed" while the fold shuts, and the list is
+        -- built once, at rest. A list that is not current, or one another group still moves in, is built now.
+        local listed = not self.folded and not ui.matchesDirty and ui.foldRevision == mod.foldRevision
+            and ui.listRevision == (ui.controlRevision or 0) and not (fold and fold.heading and fold.heading ~= self.heading)
+        SetGroupOpen(ui, self.heading, self.folded, true)
+        if listed then self.group.folded, ui.foldRevision = true, mod.foldRevision end
+        PlayFold(ui, "listFold", ui.listScroll, PaintListFold, self.heading, self.folded)
+    end)
+    return header
+end
+-- held: the group of the inspected part. Entering the editor opens no group, so that part's row may not be listed: its closed
+-- group then reads in the accent (ui.litHeader, the one heading that does).
+local function PaintHeading(ui, header, group, held)
+    local room = math.max(40, ui.listWidth - 34)
+    if header.titleRoom ~= room then
+        header.title:SetWidth(room)
+        header.titleRoom = room
+    end
+    T.SetTranslatedText(header.title, Tr(group.heading))
+    header.heading, header.folded, header.partKey, header.group = group.heading, group.folded, group.partKey, group
+    -- A pooled heading flips between a group that folds and a search heading that names a part.
+    SetFolds(header, group.partKey == nil)
+    local fold = ui.listFold
+    if header.folds then T.ApplyCollapseVisual(header.arrow, nil, not group.folded, not (fold and fold.heading == group.heading)) end
+    local lit = group.folded and group.heading == held or nil
+    if header.lit ~= lit then
+        header.lit = lit
+        TintLabel(header.title, nil, lit and "accent" or "title")
+    end
+    if lit then ui.litHeader = header end
+    header:Show()
+    return header
+end
+local function SelectedKey(ui)
+    local selected = ui.partByKey[ui.inspectedKey]
+    return selected and (selected.sidebarParent or selected.key)
+end
+-- The list switches of a turned-off frame are covered, so a click on one leads to the frame's own switch (Rows.FrameCover). It runs
+-- when the frame goes off or on and when a row is given another entry, so an editor whose frame stays on pays nothing per row.
+local function LockListRows(ui, used)
+    local off = ui.frameOff
+    for i = ui.hasPin and 0 or 1, off and used or #ui.listRows do
+        local row = i == 0 and ui.pinned or ui.listRows[i]
+        local hit, check = row and row.hit, row and row.presence
+        if hit then
+            local locked = off and check and check:IsShown() and hit.part ~= ui.frameWhole or false
+            if locked ~= (row.coverOn or false) then M.UnitEditorRows.FrameCover(row, check, ui, locked) end
+        end
+    end
+    ui.frameLocked, ui.lockDirty = off, nil
+end
+-- The covers follow the frame when it went off or on, or when a row of a turned-off frame was given another entry.
+local function Relock(ui)
+    return ui.frameOff ~= (ui.frameLocked or false) or ui.lockDirty and ui.frameOff
+end
+-- A scroll that keeps the entries of the last paint in view (from `index` to the first one at or past `bottom`) finds every row
+-- and heading as that paint left them.
+local function SameView(ui, hits, index, bottom)
+    if hits ~= ui.listDrawn or index ~= ui.listFrom or Relock(ui) then return false end
+    local offsets = ui.listY
+    while index <= #hits and offsets[index] < bottom do index = index + 1 end
+    return index == ui.listTo
+end
+-- The row or heading that showed an entry (ui.listAt[index]) keeps it while the entry stays in view: it moves to `slot` of its
+-- pool, and the frame there takes its old slot. A frame that shows another entry is free.
+local function Claim(ui, hit, index, slot)
+    local frame = ui.listAt[index]
+    if not frame or (hit.heading and frame.group or frame.hit) ~= hit then return end
+    local pool, from = hit.heading and ui.listHeaders or ui.listRows, frame.slot
+    if from ~= slot then
+        pool[from], pool[slot] = pool[slot], frame
+        if pool[from] then pool[from].slot = from end
+        frame.slot = slot
+    end
+    return frame
+end
+-- The frame in `slot` of the entry's pool, or a new one past its end.
+local function Take(ui, hit, slot)
+    local pool = hit.heading and ui.listHeaders or ui.listRows
+    local frame = pool[slot] or (hit.heading and ListHeading(ui) or MakeRow(ui, ui.listChild))
+    pool[slot], frame.slot = frame, slot
+    return frame
+end
+-- A row is lit for the search hit under the cursor, else for the inspected part.
+local function PaintEntry(ui, frame, hit, held, searched, selectedKey)
+    if hit.heading then return PaintHeading(ui, frame, hit, held) end
+    local active = (searched and ui.matches[ui.cursor or 1] == hit) or (not searched and not hit.setting and selectedKey == hit.part.key)
+    PaintListRow(ui, frame, hit, active == true)
+end
+-- An entry's place in the list: past the rows of the group that folded last (`last`) it hangs under the tail, `under` units down.
+local function PlaceEntry(ui, frame, hit, index, last, under, tail)
+    local offsets = ui.listY
+    -- A heading sits low in its slot, clear of the group above it, and keeps two units of air above the next row.
+    local air, gap = 0, 0
+    if hit.heading then air, gap = HEAD_AIR, HEAD_AIR + 2 end
+    local indent, y = hit.setting and 10 or 0, -offsets[index] - air
+    local height = offsets[index + 1] - offsets[index] - gap
+    if index > last then
+        y = y + under
+        if frame.indent ~= indent or frame.tailY ~= y then
+            frame:ClearAllPoints()
+            frame:SetPoint("TOPLEFT", tail, "BOTTOMLEFT", indent, y)
+            frame:SetPoint("TOPRIGHT", tail, "BOTTOMRIGHT", 0, y)
+            frame.indent, frame.tailY, frame.rowY = indent, y, nil
+        end
+    elseif frame.indent ~= indent or frame.rowY ~= y then
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", ui.listChild, "TOPLEFT", indent, y)
+        frame:SetPoint("TOPRIGHT", ui.listChild, "TOPRIGHT", 0, y)
+        frame.indent, frame.rowY, frame.tailY = indent, y, nil
+    end
+    if frame.rowHeight ~= height then
+        frame:SetHeight(height)
+        frame.rowHeight = height
+    end
+    frame.index, ui.listAt[index] = index, frame
+end
+-- moved: FOLD_PAINT or SCROLL_PAINT (what a paint keeps), nil for a layout's paint.
+function RenderList(ui, moved)
+    if not ui.listScroll then return end
+    local hits, offsets = ui.listEntries or {}, ui.listY
+    local top = math.max(0, ui.listScroll:GetVerticalScroll())
+    -- Two rows past the view, as the fixed-height list drew.
+    local bottom = top + ui.listScroll:GetHeight() + 2 * LIST_ROW
+    local index = ui.hasPin and 2 or 1
+    while index < #hits and offsets[index + 1] <= top do index = index + 1 end
+    local from, fold = index, ui.listFold
+    ui.frameOff = FrameOff(ui)
+    local pinned = ui.hasPin and hits[1]
+    if pinned and not (moved and ui.pinned.hit == pinned and ui.pinned:IsShown()) then
+        PaintListRow(ui, ui.pinned, pinned, ui.inspectedKey == pinned.part.key)
+    end
+    if moved == SCROLL_PAINT and not (fold and fold.heading) and SameView(ui, hits, index, bottom) then
+        -- A group at rest still holds the scroll within the list's height, as every paint does last.
+        if fold and fold.entries == hits then FoldStep(ui, fold) end
+        return
+    end
+    local used, headers, holes, open = 0, 0, ui.listHoles, 0
+    local searched = ui.query and ui.query ~= ""
+    local selectedKey = SelectedKey(ui)
+    local held = GroupOf(ui, ui.partByKey[selectedKey])
+    ui.litHeader = nil
+    -- The group that folded last in these entries: what follows its rows (past `last`) hangs under the tail, `under` units down the
+    -- list. The tail stays where it settled until the entries change.
+    local first, last, under, tail, reach = 1, #hits, 0, nil, nil
+    if fold and fold.heading and fold.entries ~= hits then FoldRange(fold, hits) end
+    if fold and fold.entries == hits then
+        first, last, under, tail = fold.first, fold.last, offsets[fold.last + 1], Tail(ui, "listTail", ui.listChild)
+        fold.rowFrom, fold.rowTo = 1, 0
+        -- While the group moves, the rows it pulls into view are painted as well: `reach` is how far down they start.
+        if fold.heading then reach = bottom + under - offsets[first] end
+    else fold = nil end
+    repeat
+        while index <= #hits and offsets[index] < bottom do
+            local hit, frame, slot = hits[index], nil, nil
+            if hit.heading then headers, slot = headers + 1, headers + 1 else used, slot = used + 1, used + 1 end
+            if not moved then
+                -- A layout paints every entry in view, on the frames in list order.
+                frame = Take(ui, hit, slot)
+                PaintEntry(ui, frame, hit, held, searched, selectedKey)
+            else
+                frame = Claim(ui, hit, index, slot)
+                -- A bound row that shows keeps its paint; a bound heading keeps it on a scroll (a fold turns the carets) and, if it
+                -- is the lit one (only a heading is), stays lit.
+                local keeps = frame and frame:IsShown() and (moved == SCROLL_PAINT or not hit.heading)
+                if keeps and frame.lit then ui.litHeader = frame
+                elseif frame and not keeps then PaintEntry(ui, frame, hit, held, searched, selectedKey) end
+            end
+            -- fold.first to fold.last are rows of the moving group.
+            if fold and index >= first and index <= last then
+                if fold.rowTo < fold.rowFrom then fold.rowFrom = used end
+                fold.rowTo = used
+            end
+            if frame then PlaceEntry(ui, frame, hit, index, last, under, tail)
+            else
+                -- No frame showed this entry: one is free once every entry in view has taken back its own.
+                holes[open + 1], holes[open + 2] = index, slot
+                open = open + 2
+            end
+            index = index + 1
+        end
+        -- The view ended in the moving group or under it: its rows below the view stay unpainted, what hangs under them goes on.
+        local on = reach and index >= first
+        if on then index, bottom, reach = math.max(index, last + 1), reach, nil end
+    until not on
+    for k = 1, open, 2 do
+        local at, slot = holes[k], holes[k + 1]
+        local hit = hits[at]
+        local frame = Take(ui, hit, slot)
+        PaintEntry(ui, frame, hit, held, searched, selectedKey)
+        PlaceEntry(ui, frame, hit, at, last, under, tail)
+    end
+    for i = headers + 1, #ui.listHeaders do ui.listHeaders[i]:Hide() end
+    for i = used + 1, #ui.listRows do
+        ReleasePresence(ui.listRows[i])
+        ui.listRows[i]:Hide()
+    end
+    if Relock(ui) then LockListRows(ui, used) end
+    -- Kept before the fold's step: its hold on the scroll can paint the list again, and that paint's view is the one shown.
+    ui.listDrawn, ui.listFrom, ui.listTo = hits, from, index
+    if fold then
+        local y = -offsets[first]
+        if tail.at ~= y then
+            tail:ClearAllPoints()
+            tail:SetPoint("TOPLEFT", ui.listChild, "TOPLEFT", 0, y)
+            tail:SetPoint("TOPRIGHT", ui.listChild, "TOPRIGHT", 0, y)
+            tail.at = y
+        end
+        FoldStep(ui, fold)
+    end
+end
+local function RestoreInspection(ui, states)
+    local part = ui.partByKey[ui.inspectedKey]
+    local state = states[part]
+    if part and (not ui.onOnly or not state or CanInspect(state, ui.inspectedSetting)) then return end
+    if part and state and CanInspect(state) then return ui:SelectPart(part.key) end
+    local fallback = ui.partByKey[ui.mod.spec.global]
+    if not fallback then
+        for _, candidate in ipairs(ui.parts) do
+            if states[candidate] and CanInspect(states[candidate]) then
+                fallback = candidate
+                break
+            end
+        end
+    end
+    if fallback then return ui:SelectPart(fallback.key) end
+    if part then
+        ui.inspectedKey, ui.inspectedSetting, ui.revealSetting = nil, nil, nil
+        Inspector.Refresh(ui)
+    end
+end
+function List.Layout(panel)
+    local ui = panel.ui
+    -- The scroll frame is inset by 6 and 12.
+    local width = math.floor(panel:GetWidth() + 0.5) - 18
+    ui.listWidth = width
+    if ui.matchesDirty then
+        if RestoreInspection(ui, Search(ui)) then return end
+    elseif ui.foldRevision ~= ui.mod.foldRevision then
+        -- A fold changes the entries only: the hits and part states of the last search hold, and a search ignores the folds.
+        ui.foldRevision = ui.mod.foldRevision
+        if (ui.query or "") == "" then ui.listEntries = GroupParts(ui, ui.matches, ui.partStates) end
+    end
+    local entries = ui.listEntries
+    local n = #entries
+    local first = entries[1]
+    local pin = (not ui.query or ui.query == "") and first and first.part and first.part.key == ui.mod.spec.global or false
+    local offsets = ui.listY
+    local rowFont, headFont = ui.rowMeasure._msuf2AppliedFontKey, ui.headingMeasure._msuf2AppliedFontKey
+    -- The offsets hold while the entries, the width and the fonts stay: an unchanged layout measures nothing.
+    if offsets.entries ~= entries or offsets.width ~= width or offsets.rowFont ~= rowFont or offsets.headFont ~= headFont then
+        offsets.entries, offsets.width, offsets.rowFont, offsets.headFont = entries, width, rowFont, headFont
+        offsets.pin = pin and EntryHeight(ui, first, width) or nil
+        local y = 0
+        for index = pin and 2 or 1, n do
+            local entry = entries[index]
+            offsets[index] = y
+            y = y + EntryHeight(ui, entry, width)
+            if entry.heading then y = y + HEAD_AIR end
+        end
+        offsets[n + 1] = y
+        ui.listChild:SetHeight(math.max(1, y))
+    end
+    SetPin(ui, pin, offsets.pin)
+    ui.empty:SetShown(n == 0)
+    ui.searchEverywhere:SetShown(n == 0 and ui.query ~= "" and M.nav and M.nav.searchBox ~= nil)
+    local keys, bottom = ui.searchKeys, 6
+    if keys:IsShown() then
+        keys:SetWidth(math.max(40, width + 2))
+        bottom = math.ceil(keys:GetStringHeight()) + 10
+    end
+    if ui.listBottom ~= bottom then
+        ui.listScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, bottom)
+        ui.listBottom = bottom
+    end
+    local limit = math.max(0, ui.listChild:GetHeight() - ui.listScroll:GetHeight())
+    if ui.listScroll:GetVerticalScroll() > limit then ui.listScroll:SetVerticalScroll(limit) end
+    Lit(ui.allFilter, not ui.onOnly)
+    Lit(ui.onFilter, ui.onOnly)
+    RenderList(ui)
+    ui.listRevision, offsets.height = ui.controlRevision or 0, ui.listScroll:GetHeight()
+end
+-- A repaint or a part pick moves the highlight only. The last layout painted every label and switch for this width, height
+-- and font, and no write, refresh, filter or search has changed them since; false leaves the full layout to the caller.
+function List.Select(ui)
+    local offsets = ui.listY
+    if ui.matchesDirty or ui.foldRevision ~= ui.mod.foldRevision or ui.listRevision ~= (ui.controlRevision or 0) or ui.query and ui.query ~= ""
+        or offsets.entries ~= ui.listEntries or offsets.height ~= ui.listScroll:GetHeight()
+        or offsets.width ~= math.floor(ui.elementPanel:GetWidth() + 0.5) - 18
+        or offsets.rowFont ~= ui.rowMeasure._msuf2AppliedFontKey or offsets.headFont ~= ui.headingMeasure._msuf2AppliedFontKey then
+        return false
+    end
+    local key, pinned = SelectedKey(ui), ui.hasPin and ui.pinned.hit
+    if pinned then SetActive(ui.pinned, ui.inspectedKey == pinned.part.key) end
+    -- A pick on this path is the pinned part or a row of an open group (any other pick opens its group and lays the list out): the
+    -- accent of a closed group can only go.
+    local accented = ui.litHeader
+    if accented and accented.heading ~= GroupOf(ui, ui.partByKey[key]) then
+        accented.lit, ui.litHeader = nil, nil
+        TintLabel(accented.title, nil, "title")
+    end
+    for _, row in ipairs(ui.listRows) do
+        local hit = row.hit
+        local lit = hit and not hit.setting and key == hit.part.key
+        if hit and row.active ~= lit and row:IsShown() then SetActive(row, lit) end
+    end
+    return true
+end
+local function Arrow(ui, key)
+    if (key ~= "UP" and key ~= "DOWN") or not ui.query or ui.query == "" or #ui.matches == 0 then return end
+    local i = math.min(#ui.matches, math.max(1, (ui.cursor or 1) + (key == "UP" and -1 or 1)))
+    ui.cursor = i
+    -- The hit's own entry, plus the heading right above it so the part's name scrolls into view with its first hit.
+    local row = ui.matches[i].row
+    local above = ui.listEntries[row - 1]
+    local y, rowBottom = ui.listY[above and above.heading and row - 1 or row], ui.listY[row + 1]
+    local offset, height = ui.listScroll:GetVerticalScroll(), ui.listScroll:GetHeight()
+    if y < offset then ui.listScroll:SetVerticalScroll(y)
+    elseif rowBottom > offset + height then ui.listScroll:SetVerticalScroll(math.max(0, rowBottom - height)) end
+    RenderList(ui)
+end
+-- Entering the editor (the menu opens, another page is left for it, the scope changes) closes every group but the one the player
+-- opened last in the scope and the one that showed the inspected part's row (OpenGroups reads what was open from leftGroups). A
+-- resize, a minimized window, a re-layout and a page refresh are no entry: they never come here.
+function List.Enter(ui)
+    local mod = ui.mod
+    -- A group still moving belongs to the list that is left: its rows go at once.
+    if ui.listFold then ui.listFold.heading = nil end
+    local open = mod.openGroups and mod.openGroups[ui.scope]
+    if open then
+        mod.leftGroups = mod.leftGroups or {}
+        mod.leftGroups[ui.scope], mod.openGroups[ui.scope], mod.foldRevision = open, nil, (mod.foldRevision or 0) + 1
+    end
+end
+function List.OpenGroup(ui, part)
+    local group = GroupOf(ui, part)
+    if group then SetGroupOpen(ui, group, true) end
+end
+function List.ShowPart(ui, part)
+    if part.sidebarParent then part = ui.partByKey[part.sidebarParent] end
+    List.OpenGroup(ui, part)
+    if ui.search:GetText() ~= "" then ui.search:SetText("") end
+    ui.query, ui.cursor, ui.matchesDirty = "", 1, true
+    if not List.AllowsPart(ui, part) then ui.onOnly = false end
+    List.Layout(ui.elementPanel)
+    local row = ui.hasPin and ui.pinned.hit.part == part and ui.pinned
+    if not row then
+        for index, hit in ipairs(ui.listEntries) do
+            if hit.part == part and not hit.setting then
+                local y, rowBottom = ui.listY[index], ui.listY[index + 1]
+                local offset, height = ui.listScroll:GetVerticalScroll(), ui.listScroll:GetHeight()
+                if y < offset or rowBottom > offset + height then
+                    -- A direct jump can arrive before WoW delivers the new scroll range.
+                    ui.listScroll:_msuf2RefreshScrollBar()
+                    ui.listScroll:SetVerticalScroll(math.min(y, math.max(0, ui.listChild:GetHeight() - height)))
+                    RenderList(ui)
+                end
+                break
+            end
+        end
+        for _, button in ipairs(ui.listRows) do
+            if button:IsShown() and button.hit.part == part and not button.hit.setting then row = button break end
+        end
+    end
+    return row
+end
+function List.RevealPresence(ui, part)
+    local row = List.ShowPart(ui, part)
+    if not row or not row.presence then return false end
+    if ui.mod.adapter.BindPresence then ui.mod.adapter.BindPresence(ui, part, row.presence) end
+    return true
+end
+local function Filter(ui, value)
+    ui.onOnly, ui.matchesDirty, ui.cursor = value, true, 1
+    ui.listScroll:SetVerticalScroll(0)
+    List.Layout(ui.elementPanel)
+end
+
+local function SearchEverywhere(ui)
+    local query, field = ui.search:GetText(), M.nav and M.nav.searchBox
+    if not field or ui.query == "" or M.IsConfigCombatLocked() then return end
+    ui.search:SetText("")
+    ui.search:ClearFocus()
+    field:SetText(query)
+    field:SetFocus()
+    return true
+end
+
+local function FindKey(self, key)
+    if M.IsConfigCombatLocked() then return end
+    local find = key == "F" and IsControlKeyDown()
+    self:SetPropagateKeyboardInput(not find)
+    if find then
+        self.ui.search:SetFocus()
+        self.ui.search:HighlightText()
+        M.MenuTimer.After(0, function() if not M.IsConfigCombatLocked() then self:SetPropagateKeyboardInput(true) end end)
+    end
+end
+function List.Build(body, ui)
+    local panel = NewPanel(body)
+    ui.elementPanel, panel.ui = panel, ui
+    ui.partsTitle = Title(panel, "Parts")
+    ui.partsTitle:SetPoint("TOPLEFT", 12, -8)
+    local search = W.PickerInput(panel, 140)
+    search:SetMaxLetters(120)
+    search:SetJustifyH("LEFT")
+    search:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -32)
+    search:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -10, -32)
+    local hint = Title(search, "")
+    T.SetTranslatedText(hint, Tr("Search this page"))
+    hint:SetPoint("LEFT", search, "LEFT", 22, 0)
+    hint:SetPoint("RIGHT", search, "RIGHT", -3, 0)
+    M.AddTooltip(search, "Search parts and settings", "Ctrl+F", { hook = true })
+    search:SetTextInsets(22, 20, 0, 0)
+    local icon = search:CreateTexture(nil, "OVERLAY")
+    icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+    icon:SetSize(12, 12)
+    icon:SetPoint("LEFT", search, "LEFT", 5, 0)
+    local clear = T.Button(search, "×", 16, 16, { noSearch = true, history = false })
+    clear:SetPoint("RIGHT", search, "RIGHT", -2, 0)
+    clear:SetScript("OnClick", function() search:SetText("") search:SetFocus() end)
+    clear:Hide()
+    ui.search = search
+    ui.allFilter = Panels.Button(panel, "All", function() Filter(ui, false) end, 42)
+    ui.onFilter = Panels.Button(panel, "On", function() Filter(ui, true) end, 42)
+    M.AddTooltip(ui.onFilter, "Show only parts that are on", nil, { hook = true })
+    ui.onFilter:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -3)
+    ui.allFilter:SetPoint("RIGHT", ui.onFilter, "LEFT", -2, 0)
+    ui.listScroll, ui.listChild = ScrollPanel(panel, LIST_TOP)
+    ui.listRows, ui.listHeaders, ui.listY, ui.listAt, ui.listHoles = {}, {}, {}, {}, {}
+    ui.rowMeasure = Measurer(panel, "GameFontNormal", "body")
+    ui.headingMeasure = Measurer(panel, "GameFontNormalSmall", "accordion")
+    ui.empty = Title(panel, "No results")
+    ui.empty:SetPoint("TOPLEFT", ui.listScroll, "TOPLEFT", 4, -4)
+    ui.empty:Hide()
+    local everywhere = Panels.Button(ui.listScroll, "Search all settings", function() SearchEverywhere(ui) end)
+    everywhere:SetPoint("TOPLEFT", ui.empty, "BOTTOMLEFT", 0, -6)
+    T.FitButtonWidth(everywhere, 84, 138)
+    everywhere:Hide()
+    ui.searchEverywhere = everywhere
+    local keys = T.Font(panel, "GameFontHighlightSmall", "Up/Down, Enter, Esc", T.colors.muted, "control")
+    -- List.Layout gives it the list's width and ends the rows above its lines.
+    keys:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 8, 5)
+    keys:SetJustifyH("LEFT")
+    keys:Hide()
+    ui.searchKeys = keys
+    search:SetScript("OnTextChanged", function(self)
+        local text = self:GetText() or ""
+        hint:SetShown(text == "")
+        clear:SetShown(text ~= "")
+        keys:SetShown(text ~= "")
+        ui.query, ui.matchesDirty, ui.cursor = text:lower():match("^%s*(.-)%s*$"), true, 1
+        ui.listScroll:SetVerticalScroll(0)
+        List.Layout(panel)
+    end)
+    search:SetScript("OnArrowPressed", function(_, key) Arrow(ui, key) end)
+    search:SetScript("OnEnterPressed", function(self)
+        local hit = ui.matches and ui.matches[ui.cursor or 1]
+        if hit then OpenHit({ ui = ui, hit = hit })
+        elseif SearchEverywhere(ui) then return end
+        self:ClearFocus()
+    end)
+    search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+    panel:EnableKeyboard(true)
+    panel:SetPropagateKeyboardInput(true)
+    panel:SetScript("OnKeyDown", FindKey)
+    ui.listScroll:HookScript("OnVerticalScroll", function() RenderList(ui, SCROLL_PAINT) end)
+end
+
+local function Mode(ui, mode)
+    ui.modeByScope[ui.scope][ui.inspectedKey] = mode
+    ui.inspectorMode = mode
+    T.ScrollToTop(ui.inspectorPanel)
+    Inspector.Refresh(ui)
+end
+local function ModeButton(ui, mode, label, prev, width)
+    local button = Panels.Button(ui.inspector, label, function() Mode(ui, mode) end, width)
+    if prev then button:SetPoint("LEFT", prev, "RIGHT", 4, 0)
+    else button:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 8, -61) end
+    return button
+end
+-- A wheel step ends on the top of an entry, so the first visible row always shows its label: down to the next top at or
+-- past the target, up to the last top at or before it.
+local function SnapScroll(ui, target, delta)
+    local snapped = target
+    for _, top in ipairs(ui.entryTops or {}) do
+        if delta < 0 then
+            if top >= target - 0.01 then return top end
+        elseif top <= target + 0.01 then snapped = top
+        else break end
+    end
+    return snapped
+end
+-- A live preview whose row was hidden inside the shown part (scrolled out, or off the Basics list) keeps running and is remembered
+-- in ui.hiddenPreviews (Specs.DispelPreviewLifecycle): that row never hides again, so the shell ends the preview where the part or the
+-- scope is left (the row cache swaps) or the inspector hides. keepPart and keepScope name what stays shown.
+local function StopHiddenPreviews(ui, keepPart, keepScope)
+    local hidden = ui.hiddenPreviews
+    if not hidden then return end
+    -- A stop can reach back into the editor, so none runs while the table is walked.
+    local stops
+    for control, record in pairs(hidden) do
+        if record.part ~= keepPart or record.scope ~= keepScope then
+            hidden[control] = nil
+            stops = stops or {}
+            stops[control] = record.stop
+        end
+    end
+    if not next(hidden) then ui.hiddenPreviews = nil end
+    if stops then for control, stop in pairs(stops) do stop(control) end end
+end
+function Inspector.Build(ui)
+    local panel = NewPanel(ui.body)
+    ui.inspector = panel
+    panel:HookScript("OnHide", function() StopHiddenPreviews(ui) end)
+    ui.partTitle = Title(panel, "")
+    ui.partTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", 9, -9)
+    ui.partTitle:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -9)
+    local badge = Pixel(CreateFrame("Frame", nil, panel))
+    badge:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -33)
+    badge:SetHeight(20)
+    local fill = badge:CreateTexture(nil, "BACKGROUND")
+    fill:SetAllPoints(badge)
+    local c = T.colors.accent
+    fill:SetColorTexture(c[1], c[2], c[3], 0.18)
+    badge.label = T.Font(badge, "GameFontHighlightSmall", "", T.colors.text, "control")
+    badge.label:SetPoint("LEFT", badge, "LEFT", 5, 0)
+    badge.label:SetPoint("RIGHT", badge, "RIGHT", -5, 0)
+    badge.label:SetJustifyH("LEFT")
+    badge.label:SetWordWrap(false)
+    ui.scopeBadge = badge
+    ui.basicButton = ModeButton(ui, "basics", "Basics", nil, 68)
+    ui.allButton = ModeButton(ui, "all", "Full list", ui.basicButton, 108)
+    ui.inspectorPanel, ui.inspectorChild = ScrollPanel(panel, 92)
+    ui.rowCaches = {}
+    ui.inspectorPanel:HookScript("OnVerticalScroll", function() Inspector.PaintRows(ui) end)
+    ui.inspectorPanel._msuf2SnapScroll = function(target, delta) return SnapScroll(ui, target, delta) end
+end
+local function LayerButton(ui)
+    ui.layerButton = ModeButton(ui, "layer", "", nil, 28)
+    ui.layerButton:ClearAllPoints()
+    ui.layerButton:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -8, -31)
+    MSUF.UI.AddLayerSymbol(ui.layerButton)
+    ui.layerButton:HookScript("OnClick", function(self)
+        local setting = ui.inspectedSetting
+        if not (setting and setting.layer) then
+            local part = ui.partByKey[ui.inspectedKey]
+            for _, item in ipairs(part.settings or {}) do
+                if item.layer and (not ui.mod.adapter.IsAvailable or ui.mod.adapter.IsAvailable(item, ui.scope)) then
+                    setting = item
+                    break
+                end
+            end
+        end
+        local path = setting and setting.layer and setting.savedKey
+        M.ShowLayerOverview(self, path and { settingKeys = { path } })
+    end)
+    ui.layerButton:HookScript("OnHide", function(self) M.HideLayerOverviewForAnchor(self) end)
+    M.AddTooltip(ui.layerButton, "Layer overview")
+end
+
+local function RowsForPart(ui, part, width)
+    local byScope = ui.rowCaches[ui.scope] or {}
+    ui.rowCaches[ui.scope] = byScope
+    local byPart = byScope[part.key] or {}
+    byScope[part.key] = byPart
+    if not byPart[width] then
+        -- The open sections of a part belong to the editor, not to one width or window layout: a resize keeps them.
+        local open, key = ui.mod.openSections or {}, ui.scope .. "/" .. part.key
+        ui.mod.openSections, open[key] = open, open[key] or {}
+        byPart[width] = { widgets = {}, headers = {}, heights = {}, visible = {}, openDetails = open[key] }
+    end
+    return byPart[width]
+end
+local GROUP_TITLES = { look = "Appearance", shown = "Visibility", colors = "Colors", size = "Size", text = "Text", layer = "Layer" }
+-- Headings only help a part of more than six rows, and only over two or more of them; single rows stay loose on top.
+local function TrimHeadings(entries)
+    -- Nothing to trim (the common repaint) returns the list untouched, without allocating.
+    local count, headings, length, thin = 0, 0, 0, false
+    for _, entry in ipairs(entries) do
+        if entry.heading then
+            thin = thin or headings > 0 and length < 2
+            headings, length = headings + 1, 0
+        else
+            count, length = count + 1, length + 1
+        end
+    end
+    if headings == 0 or not (thin or length < 2 or count <= 6) then return entries end
+    local rows, loose, headed, run = 0, {}, {}, nil
+    for _, entry in ipairs(entries) do
+        if entry.setting then rows = rows + 1 end
+        if entry.heading then run = { entry } headed[#headed + 1] = run
+        elseif run then run[#run + 1] = entry
+        else loose[#loose + 1] = entry end
+    end
+    local out = {}
+    for _, entry in ipairs(rows <= 6 and entries or loose) do
+        if entry.setting then out[#out + 1] = entry end
+    end
+    if rows <= 6 then return out end
+    for _, group in ipairs(headed) do
+        if #group == 2 then out[#out + 1] = group[2] end
+    end
+    for _, group in ipairs(headed) do
+        if #group > 2 then for _, entry in ipairs(group) do out[#out + 1] = entry end end
+    end
+    return out
+end
+-- "Full list (N)" counts every row the part lists, Basics included ("All settings" read like the All frames scope);
+-- the width is the one the button was fitted to.
+function Panels.AllCount(ui, total)
+    local button = ui.allButton
+    if button._msuf2AllTotal == total and button._msuf2AllWidth == ui.inspectWidth then return end
+    button._msuf2AllTotal, button._msuf2AllWidth = total, ui.inspectWidth
+    T.SetTranslatedText(button._msuf2Label, M.Format("Full list (%d)", total))
+    T.FitButtonWidth(button, 96, ui.inspectWidth - 80)
+end
+local function BuildEntries(ui, part, mode)
+    if part.unitSection then return M.UnitEditorSections.Entries(ui, part, mode) end
+    local entries, lastGroup, basics = {}, nil, 0
+    local eligible, ordinary, previewFields = {}, {}, {}
+    local explicit, layers, count = false, false, 0
+    local adapter, offered = ui.mod.adapter, ui.inPalette
+    local IsAvailable, scope, presence, size = adapter.IsAvailable, ui.scope, part.presence, 0
+    for _, setting in ipairs(part.settings or {}) do
+        if not (offered and offered[setting]) and (not IsAvailable or IsAvailable(setting, scope)) then
+            size = size + 1
+            eligible[size] = setting
+            local inPreview = setting.previewPlacement or setting.previewSize
+                or setting.geometry and ui.preview and adapter.PreviewField and adapter.PreviewField(ui, part, setting)
+            if inPreview then previewFields[setting] = inPreview end
+            if setting ~= presence and not (setting.layer or inPreview) then
+                ordinary[setting], count = true, count + 1
+                explicit = explicit or setting.basics
+            end
+            layers = layers or setting.layer
+        end
+    end
+    local compact = #eligible <= 5
+    local showModes = count > 5
+    ui.basicButton:SetShown(showModes)
+    ui.allButton:SetShown(showModes)
+    if not part.sharedSection and not showModes and (mode == "basics" or compact) then mode = "all" end
+    if compact then layers = false end
+    if layers and not ui.layerButton then LayerButton(ui) end
+    if ui.layerButton then ui.layerButton:SetShown(layers == true) end
+    if mode == "layer" and not layers then mode = "all" end
+    if part.sharedSection then return M.UnitEditorSections.Entries(ui, part, mode, eligible, previewFields) end
+    ui.inspectorMode = mode
+    for _, s in ipairs(eligible) do
+        local inList = ordinary[s] or compact and not previewFields[s]
+        local basic = ordinary[s] and (s.basics or not explicit) and basics < 8
+        if basic then basics = basics + 1 end
+        local chip = mode == "layer" and s.layer
+        if (mode == "all" and inList) or (mode == "basics" and basic) or chip then
+            if s.group and s.group ~= lastGroup then
+                entries[#entries + 1] = { heading = GROUP_TITLES[s.group] or s.group }
+                lastGroup = s.group
+            end
+            entries[#entries + 1] = { setting = s }
+        end
+    end
+    Panels.AllCount(ui, count)
+    return TrimHeadings(entries)
+end
+local function HideVisible(cache)
+    if cache then
+        for frame in pairs(cache.visible) do frame:Hide() cache.visible[frame] = nil end
+    end
+end
+-- A block row sits BLOCK_INDENT under its switch, and a switch that heads a block takes BLOCK_GAP above it.
+local BLOCK_INDENT, BLOCK_GAP = 8, 16
+-- One step of a section's fold (PlayFold): its rows from fold.top to fold.bottom, as PaintRows laid them out.
+local function SectionStep(ui, fold)
+    local cache, entries, tops = ui.currentRows, ui.entries, ui.entryTops
+    local full = fold.bottom - fold.top
+    local open = full * fold.at.value
+    local edge = fold.top + open + 0.01
+    ui.sectionTail:SetHeight(math.max(0.01, open))
+    for index = fold.first, fold.last do
+        local frame = cache.widgets[entries[index].setting.key]
+        -- A row of the section that is painted shows once the fold has passed it.
+        if frame and cache.visible[frame] then
+            local shown = (index < fold.last and tops[index + 2] or fold.bottom) <= edge
+            if frame:IsShown() ~= shown then frame:SetShown(shown) end
+        end
+    end
+    ui.inspectorChild:SetHeight(math.max(1, fold.height - full + open))
+end
+-- The first paint after the click lists and lays out the rows for the fold, every later one is a step of it; at rest a closed
+-- section leaves the entries.
+local function PaintSectionFold(driver)
+    local ui = driver.ui
+    local fold = ui.sectionFold
+    -- Every menu animation is stopped at once (T.StopAllMenuAnimations): a driver at rest has nothing to paint.
+    if not fold.heading then return end
+    local moving = driver:GetScript("OnUpdate") ~= nil
+    if not moving then
+        fold.heading = nil
+        if driver.channels[1].target == 0 then ui.refreshEditorControls = true end
+    end
+    if ui.refreshEditorControls then return Inspector.Refresh(ui) end
+    if moving and fold.entries == ui.entries then return SectionStep(ui, fold) end
+    Inspector.PaintRows(ui)
+end
+-- A section of the full list folds (entry.disclosure); a heading of Basics is a label.
+local function InspectorHeading(ui, cache, entry)
+    -- The frames of fold-able entries keep their own table, the one the editor tests read.
+    local store = cache.headers
+    if entry.disclosure then
+        cache.disclosures = cache.disclosures or {}
+        store = cache.disclosures
+    end
+    local frame = store[entry.heading]
+    if not frame then
+        frame = HeadingFrame(ui.inspectorChild, entry.heading)
+        frame.title:SetPoint("RIGHT", frame, "RIGHT", 0, 1)
+        frame.title:SetWordWrap(false)
+        frame:SetScript("OnClick", function(self)
+            local open, fold = ui.currentRows.openDetails, ui.sectionFold
+            local opening = not open[self.heading]
+            open[self.heading] = opening
+            -- The rows of a section that closes are listed already: its entry says "closed" while the fold shuts, and the entries
+            -- are listed once, at rest. A section that opens, or one clicked while another still moves, lists them now.
+            if opening or fold and fold.heading and fold.heading ~= self.heading then ui.refreshEditorControls = true
+            else self.entry.expanded = false end
+            PlayFold(ui, "sectionFold", ui.inspectorPanel, PaintSectionFold, self.heading, opening)
+        end)
+        store[entry.heading] = frame
+    end
+    frame.entry = entry
+    local folds = entry.disclosure or false
+    if frame.folds ~= folds then
+        SetFolds(frame, folds)
+        frame:EnableMouse(folds)
+    end
+    if folds and frame.open ~= entry.expanded then
+        frame.open = entry.expanded
+        local fold = ui.sectionFold
+        T.ApplyCollapseVisual(frame.arrow, nil, entry.expanded, not (fold and fold.heading == entry.heading))
+    end
+    local shortcut = ui.headingActions and ui.headingActions[entry.heading]
+    frame:SetWidth(ui.inspectWidth - 8 - (shortcut and shortcut:GetWidth() + 4 or 0))
+    return frame
+end
+local function PaintEntry(ui, entry, top, cache)
+    local child, frame = ui.inspectorChild
+    if entry.setting then
+        local s = entry.setting
+        frame = cache.widgets[s.key]
+        local controls = cache.controls
+        if frame == nil then
+            -- A block row is built narrower by its indent, so its right edge stays in the common column.
+            local indent = entry.block == "row" and BLOCK_INDENT or 0
+            local widget, holder = ui.mod.adapter.BuildRow(child, s, ui, ui.inspectWidth - indent)
+            frame = holder or widget or false
+            if frame then frame._msuf2Indent = indent end
+            cache.widgets[s.key] = frame
+            controls = controls or {}
+            cache.controls, controls[s.key] = controls, widget
+        elseif controls and controls[s.key] and ui.unitEditorWidgets then
+            -- The same control key exists in other scopes; a reused row must become the one the editor looks up again.
+            local map, widget = ui.unitEditorWidgets, controls[s.key]
+            map[s.key] = widget
+            if s.control then map[s.control] = widget end
+            local aliases = s.aliases
+            if aliases then for _, alias in ipairs(aliases) do map[alias] = widget end end
+        end
+    else
+        frame = InspectorHeading(ui, cache, entry)
+    end
+    if not frame then return 0 end
+    -- A heading sits low in its slot: the air is above it, and the rows below read as its own.
+    local x, y = 4 + (frame._msuf2Indent or 0), entry.setting and top or top + 4
+    -- Only PaintEntry anchors a row or heading to the child, so a row that comes back to the same spot keeps its anchor.
+    if frame._msuf2AtX ~= x or frame._msuf2AtY ~= y then
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", child, "TOPLEFT", x, -y)
+        frame._msuf2AtX, frame._msuf2AtY = x, y
+    end
+    frame:Show()
+    if frame.RefreshEditorRow and frame.editorControlRevision ~= ui.controlRevision then
+        frame:RefreshEditorRow()
+        frame.editorControlRevision = ui.controlRevision
+    end
+    local shortcut = entry.heading and ui.headingActions and ui.headingActions[entry.heading]
+    if shortcut then
+        shortcut:ClearAllPoints()
+        shortcut:SetPoint("TOPRIGHT", child, "TOPRIGHT", -4, -top)
+        shortcut:Show()
+        cache.visible[shortcut] = true
+    end
+    cache.visible[frame] = true
+    return math.max(1, (frame:GetHeight() or 0) + 4)
+end
+-- An entry painted under the section that moves hangs under the tail (`under`: the section's lower edge, down the list);
+-- PaintEntry places it anew once the fold is over.
+local function Hang(ui, cache, entry, under)
+    local s = entry.setting
+    local frame
+    if s then frame = cache.widgets[s.key] else frame = (entry.disclosure and cache.disclosures or cache.headers)[entry.heading] end
+    if not (frame and cache.visible[frame]) then return end
+    local tail, y = ui.sectionTail, frame._msuf2AtY
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", tail, "BOTTOMLEFT", frame._msuf2AtX, under - y)
+    frame._msuf2AtY = nil
+    local shortcut = not s and ui.headingActions and ui.headingActions[entry.heading]
+    if shortcut then
+        shortcut:ClearAllPoints()
+        shortcut:SetPoint("TOPRIGHT", tail, "BOTTOMRIGHT", -4, under - y + 4)
+    end
+end
+function Inspector.PaintRows(ui, settling)
+    local cache = ui.currentRows
+    if not cache or ui.paintingRows then return end
+    ui.paintingRows = true
+    local scroll = ui.inspectorPanel
+    local y = ui.actionsHeight or 0
+    local offset, height = scroll:GetVerticalScroll(), scroll:GetHeight()
+    local oldVisible = cache.visible
+    cache.visible = cache.spare or {}
+    cache.spare = oldVisible
+    local revealAt
+    -- The top of every entry, where a wheel step may land (see SnapScroll); the toolbar above the first entry is one too.
+    local tops, count, entries = ui.entryTops or {}, 1, ui.entries
+    ui.entryTops, tops[1] = tops, 0
+    local above, below = offset - 64, offset + height + 64
+    -- A section that opens or closes is laid out open (PlayFold): SectionStep shows its rows and moves what hangs under it.
+    local fold, inside, under = ui.sectionFold, false, nil
+    if fold and fold.heading then
+        fold.entries, fold.first, fold.last, fold.top, fold.bottom = entries, 1, 0, 0, 0
+        Tail(ui, "sectionTail", ui.inspectorChild)
+    else fold = nil end
+    for index, entry in ipairs(entries) do
+        local s = entry.setting
+        local size = s and (cache.heights[s.key] or s.height or s.kind == "toggle" and 32 or 48) or 24
+        local top = y + (entry.block == "head" and index > 1 and entries[index - 1].setting and BLOCK_GAP or 0)
+        local reveal = s and s.key == ui.revealSetting
+        count = count + 1
+        tops[count] = y
+        if reveal then revealAt = y end
+        if fold and not s then
+            -- What the closing section pulls into view is painted as well; its own rows below the view never come into it.
+            if inside then inside, under, fold.bottom, below = false, y, y, below + y - fold.top end
+            if entry.heading == fold.heading then inside, fold.first, fold.top = true, index + 1, y + size end
+        end
+        if reveal or (top + size >= above and y <= below) then
+            local actual = PaintEntry(ui, entry, top, cache)
+            if s then cache.heights[s.key], size = actual, actual end
+            if under then Hang(ui, cache, entry, under) end
+        end
+        y = top + size
+        if inside and s then fold.last = index end
+    end
+    if inside then fold.bottom = y end
+    for i = #tops, count + 1, -1 do tops[i] = nil end
+    for frame in pairs(oldVisible) do
+        if not cache.visible[frame] then frame:Hide() end
+        oldVisible[frame] = nil
+    end
+    -- The end of the list is an entry top as well: pad below the last row up to the next top, so a list scrolled to its end
+    -- still starts on a row's label.
+    local last = y + 6
+    if last > height then
+        local need, pick = last - height - 0.01, nil
+        for i = count, 1, -1 do
+            if tops[i] < need then break end
+            pick = tops[i]
+        end
+        if pick then last = pick + height end
+    end
+    if fold then
+        local tail, child = ui.sectionTail, ui.inspectorChild
+        tail:ClearAllPoints()
+        tail:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -fold.top)
+        tail:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -fold.top)
+        fold.height = last
+        SectionStep(ui, fold)
+    else
+        ui.inspectorChild:SetHeight(math.max(1, last))
+    end
+    if revealAt then
+        local desired = math.max(0, math.min(revealAt, last - height))
+        if math.abs(desired - offset) < 1 then
+            ui.revealSetting = nil
+        elseif not settling then
+            -- A programmatic scroll can deliver its OnVerticalScroll after the navigation call returns. The range is still the
+            -- one of the list shown before: read it again, or the jump stops where that list ended.
+            scroll:_msuf2RefreshScrollBar()
+            scroll:SetVerticalScroll(desired)
+            ui.paintingRows = nil
+            Inspector.PaintRows(ui, true)
+            return
+        end
+    end
+    ui.paintingRows = nil
+end
+local function ActionClick(button) if button.action then button.action.click(button) end end
+-- Both states are made together, so the first switch to a part in the other state does not pay for a button.
+local function NewTurnOn(ui, canToggle)
+    local buttons = {}
+    for _, enabled in ipairs({ true, false }) do
+        local button = Panels.Button(ui.inspectorChild, "", function(self)
+            if not M.BlockCombatAction() then SetPart(ui, self.part, nil, true, ui.inspectorMode) end
+        end)
+        T.SetTranslatedText(button._msuf2Label, Tr("Turn on"))
+        button:SetEnabled(enabled)
+        button:Hide()
+        buttons[enabled] = button
+    end
+    ui.turnOnButtons = buttons
+    return buttons[canToggle]
+end
+-- A part without actions walks this one table at every paint; nothing ever writes it.
+local NO_ACTIONS = {}
+-- The part's actions: its adapter's, and the colors palette of a part whose adapter names none. They are known before the rows
+-- are listed: a color a palette sets now (the second result names the palette's colors) is not listed a second time as a row.
+local function PartActions(ui, part)
+    local hook = ui.mod.adapter.Actions
+    local actions = hook and hook(part, ui.scope, ui)
+    local hasPalette, colors
+    for _, action in ipairs(actions or NO_ACTIONS) do
+        hasPalette, colors = hasPalette or action.palette, action.colors or colors
+    end
+    if not hasPalette then
+        local palette = M.EditorRows.PartPalette(ui, part)
+        if palette then
+            actions = actions or {}
+            actions[#actions + 1], colors = palette, palette.colors
+        end
+    end
+    return actions, colors
+end
+local function Actions(ui, part, actions)
+    local buttons = ui.actionButtons or {}
+    ui.actionButtons, ui.headingActions, ui.headerPalette = buttons, nil, nil
+    -- A part whose own list switch is off says so once, in place of a reason line on every greyed row (Rows.NeedsText). The hook may
+    -- hand back a table it keeps across paints (the group editor's status text), so the off note is held in locals, never written to it.
+    local noteText, noteKey, tone = actions and actions.note
+    if noteText then noteKey, tone = actions.noteKey, actions.tone end
+    local off = part.presence and not noteText and M.UnitEditorRows.PartOff(ui, part)
+    if off then
+        -- The words depend on the part and its scope only (the locale is fixed for the session).
+        if part.offNoteScope ~= ui.scope then
+            part.offNote, part.offNoteScope = M.Format("%s is off.", Tr(PartLabel(ui, part))), ui.scope
+        end
+        noteText, noteKey = part.offNote, part
+    end
+    local x, y, toolbar = 4, 2, false
+    local bar = ui.actionsBar
+    -- A turned-off frame leaves only its own switch live: every button waits for it, the "Turn on" of the frame itself apart.
+    local locked
+    if off or actions and actions[1] then locked = FrameOff(ui) end
+    if noteText then
+        -- An off part keeps its own line (noteKey), so a switch between two of them only shows one and hides the other.
+        local lines, key = ui.noteLines, noteKey or "shared"
+        if not lines then lines = {} ui.noteLines = lines end
+        local note = lines[key]
+        if not note then
+            note = Title(ui.inspectorChild, "")
+            lines[key] = note
+        end
+        if ui.actionsNote and ui.actionsNote ~= note then ui.actionsNote:Hide() end
+        ui.actionsNote = note
+        -- Laid out once per text, width and tone.
+        if note.laidText ~= noteText or note.laidWidth ~= ui.inspectWidth or note.laidTone ~= tone then
+            -- A toned note (a warning) carries a bar at its left, so it does not read as one more link line.
+            local indent = tone and 8 or 0
+            note:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4 + indent, -2)
+            note:SetWidth(ui.inspectWidth - 8 - indent)
+            note:SetWordWrap(true)
+            T.SetTranslatedText(note, Tr(noteText))
+            TintLabel(note, nil, tone)
+            note.laidText, note.laidWidth, note.laidTone = noteText, ui.inspectWidth, tone
+            note.laidHeight = math.ceil(note:GetStringHeight() or 0)
+        end
+        note:Show()
+        local height = note.laidHeight
+        y = math.max(22, height + 6)
+        if tone then
+            if not bar then
+                bar = Pixel(ui.inspectorChild:CreateTexture(nil, "ARTWORK"))
+                bar:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4, -2)
+                bar:SetWidth(2)
+                ui.actionsBar = bar
+            end
+            local c = T.colors[tone]
+            bar:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+            bar:SetHeight(height)
+            bar:Show()
+        end
+    elseif ui.actionsNote then ui.actionsNote:Hide() end
+    if bar and not (noteText and tone) then bar:Hide() end
+    for i, action in ipairs(actions or NO_ACTIONS) do
+        local b = buttons[i] or Panels.Button(ui.inspectorChild, "", ActionClick)
+        buttons[i] = b
+        b.action = action
+        local home = action.header and ui.inspector or ui.inspectorChild
+        if b:GetParent() ~= home then b:SetParent(home) end
+        Lit(b, action.active and action.active() or false)
+        -- The locale is fixed for the session, so a button that keeps its label keeps its text.
+        if b.labelOf ~= action.label then b.labelOf = action.label T.SetTranslatedText(b._msuf2Label, Tr(action.label)) end
+        if action.palette and not b._msuf2ThreeDotTextures then
+            M.Widgets.StyleColorActionButton(b)
+            M.AddTooltip(b, function(self) return self.action.label end, nil, {
+                hook = true, enabled = function(self) return self.action and self.action.palette end })
+        end
+        if b._msuf2ThreeDotTextures then
+            for _, dot in ipairs(b._msuf2ThreeDotTextures) do dot:SetShown(action.palette == true) end
+            b._msuf2Label._msuf2AlwaysHidden = action.palette
+            b._msuf2Label:SetShown(not action.palette)
+        end
+        -- An outline color the palette lists in place of its row keeps that row's gear, beside the button.
+        if action.colors or b._msuf2OutlineGear then M.PaletteOutlineGear(b, action.colors and ui.inPalette) end
+        local width = action.palette and 36 or T.MeasureButtonWidth(b, 44, ui.inspectWidth)
+        b:SetWidth(width)
+        local enabled = not locked and action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()) and true or false
+        if b._msuf2Enabled ~= enabled then b:SetEnabled(enabled) end
+        if locked ~= (b.coverOn or false) then M.UnitEditorRows.FrameCover(b, b, ui, locked) end
+        if action.advancedOnly and ui.inspectorMode == "basics" and ui.basicButton:IsShown() then
+            b:Hide()
+        elseif action.header then
+            b:ClearAllPoints()
+            if ui.layerButton and ui.layerButton:IsShown() then b:SetPoint("RIGHT", ui.layerButton, "LEFT", -3, 0)
+            else b:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -8, -31) end
+            b:Show()
+            ui.headerPalette = b
+        elseif action.heading then
+            ui.headingActions = ui.headingActions or {}
+            ui.headingActions[action.heading] = b
+            b:Hide()
+        else
+            if x > 4 and x + width > ui.inspectWidth then x, y = 4, y + 28 end
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", x, -y)
+            b:Show()
+            x, toolbar = x + width + 4, true
+        end
+    end
+    for i = #(actions or NO_ACTIONS) + 1, #buttons do buttons[i]:Hide() end
+    -- "Turn on" is not an action slot, and one button per enabled state: a button whose state flips between two parts repaints its
+    -- gradient on every flip, so a part switch only shows one and hides the other.
+    if off or ui.turnOnButton then
+        local canToggle = off and M.UnitEditorRows.CanTurnOn(ui, part)
+        local turnOn = off and (ui.turnOnButtons and ui.turnOnButtons[canToggle] or NewTurnOn(ui, canToggle)) or nil
+        if ui.turnOnButton and ui.turnOnButton ~= turnOn then ui.turnOnButton:Hide() end
+        ui.turnOnButton = turnOn
+        if turnOn then
+            turnOn.part = part
+            if turnOn.fitWidth ~= ui.inspectWidth then
+                turnOn.fitWidth = ui.inspectWidth
+                turnOn:SetWidth(T.MeasureButtonWidth(turnOn, 44, ui.inspectWidth))
+            end
+            local width = turnOn:GetWidth()
+            if x > 4 and x + width > ui.inspectWidth then x, y = 4, y + 28 end
+            if turnOn.atX ~= x or turnOn.atY ~= y then
+                turnOn.atX, turnOn.atY = x, y
+                turnOn:ClearAllPoints()
+                turnOn:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", x, -y)
+            end
+            local lock = locked and part.key ~= ui.mod.spec.global or false
+            if lock ~= (turnOn.coverOn or false) then M.UnitEditorRows.FrameCover(turnOn, turnOn, ui, lock) end
+            turnOn:Show()
+            toolbar = true
+        end
+    end
+    ui.actionsHeight = toolbar and y + 30 or noteText and y or 0
+end
+function Inspector.RefreshReset(ui)
+    local api, part = ui.mod.adapter.ResetPart, ui.partByKey[ui.inspectedKey]
+    -- A turned-off frame resets nothing (its rows refuse every write), so the button is not offered. A count the adapter reads on a
+    -- later frame (Pending) is painted by the adapter then.
+    local changed = api and part and not FrameOff(ui) and not (api.Pending and api.Pending(ui)) and api.Count(ui, part) or 0
+    if changed == 0 then
+        if ui.resetPart then ui.resetPart:Hide() end
+        return
+    end
+    if not ui.resetPart then
+        local button = Panels.Button(ui.inspector, "", function() api.Prompt(ui, ui.partByKey[ui.inspectedKey]) end)
+        button:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -8, -61)
+        M.AddTooltip(button, "Reset to defaults")
+        ui.resetPart = button
+    end
+    local button = ui.resetPart
+    if button.count ~= changed then
+        T.SetTranslatedText(button._msuf2Label, M.Format("Reset %d", changed))
+        T.FitButtonWidth(button, 60, 120)
+        button.count = changed
+    end
+    button:Show()
+end
+-- The part reset and the rows under it: they start below the Basics and All buttons or the reset, whichever shows.
+function Inspector.PaintReset(ui)
+    Inspector.RefreshReset(ui)
+    local top = (ui.basicButton:IsShown() or ui.resetPart and ui.resetPart:IsShown()) and 92 or 60
+    ui.inspectorPanel:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 6, -top)
+end
+-- Whatever re-reads the saved state (a refresh, a scope change, the page showing again) ends the entries kept for the parts.
+function Inspector.Invalidate(ui) ui.entriesEpoch = (ui.entriesEpoch or 0) + 1 end
+-- Rows whose place is a handle of the preview are listed by what that preview shows, which no refresh announces.
+local function FollowsPreview(ui, part)
+    local adapter = ui.mod.adapter
+    if not adapter.PreviewField or adapter.PreviewBound and not adapter.PreviewBound(ui) then return false end
+    for _, setting in ipairs(part.settings or {}) do
+        if setting.geometry then return true end
+    end
+    return false
+end
+-- A part picked again lists the entries it listed last time: the build's marks on the tab buttons are replayed. A revealed or
+-- inspected setting, and a part whose rows follow the preview (geometry), always build anew. A menu data change no refresh reached
+-- (the Suite loading after the menu, a write that only marks the menu dirty) ends them too. The colors the part's palette sets
+-- (ui.inPalette, of the palette's `colors`) follow the same saved state: they are asked with the build and kept with the entries.
+local function PartEntries(ui, part, cache, colors)
+    local mode, epoch, built, rev = ui.inspectorMode, ui.entriesEpoch or 0, cache.built, M._msuf2MenuDataRevision
+    local plain = not (ui.revealSetting or ui.inspectedSetting)
+    if plain and built and built.part == part and built.epoch == epoch and built.mode == mode and built.rev == rev then
+        ui.inspectorMode, ui.inPalette = built.shownMode, built.offered
+        ui.basicButton:SetShown(built.basic)
+        ui.allButton:SetShown(built.all)
+        if ui.layerButton then ui.layerButton:SetShown(built.layer) end
+        if built.total then Panels.AllCount(ui, built.total) end
+        return built.entries
+    end
+    local offered = colors and M.EditorRows.InPalette(ui, colors) or nil
+    ui.inPalette = offered
+    local entries = BuildEntries(ui, part, mode)
+    cache.built = nil
+    if plain and not FollowsPreview(ui, part) then
+        cache.built = { part = part, epoch = epoch, rev = rev, mode = mode, entries = entries, offered = offered, shownMode = ui.inspectorMode,
+            basic = ui.basicButton:IsShown(), all = ui.allButton:IsShown(),
+            layer = ui.layerButton and ui.layerButton:IsShown() or false, total = ui.allButton._msuf2AllTotal }
+    end
+    return entries
+end
+function Inspector.Refresh(ui)
+    if not (ui.columns and ui.inspectorPanel) then return end
+    if ui.auraListEntry then
+        ui.inspector:Hide()
+        return
+    end
+    local part = ui.partByKey[ui.inspectedKey]
+    local column = ui.columns.inspector
+    local width = column >= 432 and 402 or column >= 400 and 370 or column >= 360 and 330 or 290
+    ui.inspector:SetShown(part ~= nil)
+    if not part then HideVisible(ui.currentRows) return end
+    local scopeLabels = ui.mod.spec.scopeLabels
+    local scope = type(scopeLabels) == "function" and scopeLabels(ui.scope) or scopeLabels and scopeLabels[ui.scope] or ui.scope
+    local path = Tr(PartLabel(ui, part))
+    if part.sidebarParent then path = Tr(PartLabel(ui, ui.partByKey[part.sidebarParent])) .. "  ›  " .. path end
+    local setting = ui.inspectedSetting
+    if setting and setting.textSlot and setting.detailGroup then path = path .. "  ›  " .. Tr(setting.detailGroup) end
+    T.SetTranslatedText(ui.partTitle, Tr(scope) .. "  ›  " .. path)
+    local applies = ui.mod.adapter.AppliesTo and ui.mod.adapter.AppliesTo(part, ui.scope, ui.inspectedSetting) or scope
+    local badgeText = Tr("Applies to: %s"):format(Tr(applies))
+    if ui.scopeBadge.text ~= badgeText or ui.scopeBadge.column ~= column then
+        T.SetTranslatedText(ui.scopeBadge.label, badgeText)
+        ui.scopeBadge:SetWidth(math.min(column - 85, T.MeasureTabWidth(badgeText, 72, ui.scopeBadge.label)))
+        ui.scopeBadge.text, ui.scopeBadge.column = badgeText, column
+    end
+    local refresh = ui.refreshEditorControls
+    if refresh or ui.shownPart ~= part or ui.inspectWidth ~= width or ui.shownMode ~= ui.inspectorMode then
+        if refresh then Inspector.Invalidate(ui) end
+        ui.refreshEditorControls = nil
+        local cache = RowsForPart(ui, part, width)
+        if ui.currentRows ~= cache then
+            -- A section still moving belongs to the rows that are left (another part, scope or width): its fold ends there. Those
+            -- rows are listed anew when they come back, and the rows shown now list their own sections at rest.
+            local fold = ui.sectionFold
+            if fold and fold.heading then
+                fold.heading = nil
+                fold.driver:Stop()
+                if ui.currentRows then ui.currentRows.built = nil end
+            end
+            HideVisible(ui.currentRows)
+            if ui.hiddenPreviews then StopHiddenPreviews(ui, ui.inspectedKey, ui.scope) end
+        end
+        ui.shownPart, ui.inspectWidth, ui.currentRows = part, width, cache
+        local actions, colors = PartActions(ui, part)
+        ui.entries = PartEntries(ui, part, cache, colors)
+        ui.shownMode = ui.inspectorMode
+        Actions(ui, part, actions)
+        Inspector.PaintReset(ui)
+    end
+    Lit(ui.basicButton, ui.inspectorMode == "basics")
+    Lit(ui.allButton, ui.inspectorMode == "all")
+    if ui.layerButton then Lit(ui.layerButton, ui.inspectorMode == "layer") end
+    Inspector.PaintRows(ui)
+end

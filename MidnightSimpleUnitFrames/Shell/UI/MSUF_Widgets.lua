@@ -173,6 +173,28 @@ local function Tr(text)
 end
 UI.Tr = UI.Tr or Tr
 
+-- MSUF's layer symbol, drawn by every layer shortcut (Menu2's layer sliders,
+-- the Edit Mode popups, the host API): two stacked squares, the back one muted
+-- and the front one in the accent colour of Menu2's theme when it is loaded.
+-- Colour textures, so every font and client draws it the same.
+local LAYER_SQUARES = { { "BORDER", -2, 2, "muted", 0.9 }, { "ARTWORK", 2, -2, "accent", 1 } }
+local LAYER_COLORS = { muted = { 0.62, 0.70, 0.82 }, accent = { 0.42, 0.78, 1.00 } }
+function UI.AddLayerSymbol(button)
+    local theme = UI.GetMenu2Theme()
+    local colors = theme and theme.colors or LAYER_COLORS
+    local squares = {}
+    for i, spec in ipairs(LAYER_SQUARES) do
+        local color = colors[spec[4]] or LAYER_COLORS[spec[4]]
+        local square = PixelLayoutRegion(button:CreateTexture(nil, spec[1], nil, 4), true)
+        square:SetSize(9, 9)
+        square:SetPoint("CENTER", button, "CENTER", spec[2], spec[3])
+        square:SetColorTexture(color[1], color[2], color[3], spec[5])
+        squares[i] = square
+    end
+    button._msuf2LayerSquares = squares
+    return squares
+end
+
 function UI.Color(key, fallback)
     local theme = UI.GetMenu2Theme()
     local c = theme and theme.colors and theme.colors[key]

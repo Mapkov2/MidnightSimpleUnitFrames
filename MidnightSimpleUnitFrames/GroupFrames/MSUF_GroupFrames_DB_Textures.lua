@@ -780,7 +780,8 @@ function GF.GetStatusIconTexture(style, iconType, variant, useMidnight)
         local path = CustomIconPath(style, file, useMidnight == true)
         if path then return path, 0, 1, 0, 1 end
     end
-    local external = ExternalIconPackByKey(style)
+    -- Only a pack key (always prefixed) names a pack: a built-in style never pays the installed-addon scan.
+    local external = not folder and style ~= "BLIZZARD" and ExternalIconPackByKey(style)
     if external and file then
         local path = ExternalIconPath(external, file, useMidnight == true)
         if path then return path, 0, 1, 0, 1 end

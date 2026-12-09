@@ -261,7 +261,10 @@ local ACTION_TARGETS = {
     reset_bar_colors = ColorTargets({ "general.absorbBarColor", "general.healAbsorbBarColor", "general.powerBarBgColor",
         "general.aggroBorder", "general.purgeBorderColor", "general.barOutlineColor" }, "RGBA",
         ColorTargets({ "general.healPredictionColor", "general.healthLossColor", "general.powerLossColor",
-            "general.hlAggroColor", "general.hlPurgeColor", "general.aggroBorderColor" }, "RGB",
+            "general.hlAggroColor", "general.hlPurgeColor", "general.aggroBorderColor",
+            "general.healthFxEmberColor", "general.healthFxSparkColor", "general.healthFxFlareColor",
+            "general.healthFxSplashColor", "general.healthFxGlowColor", "general.healthFxFlashColor",
+            "general.healthFxSweepColor", "general.healthFxGhostColor" }, "RGB",
             { "general.barOutlineColorMode", "general.powerBarBgMatchBarColor" })),
     reset_castbar_colors = ColorTargets({ "general.castbarFont", "general.castbarTargetName", "general.castbarInterruptible",
         "general.castbarNonInterruptible", "general.castbarInterruptFeedback", "general.castbarInterruptUnavailable",
@@ -540,67 +543,6 @@ function Schema.ProfileRecord(spec, initialize)
     end
     return record
 end
--- Section ownership decides which controls reset. Their destination is the
--- accessor's declaration; unopened sections retain the existing field policy.
-local function WriteTargetAvailable(spec)
-    local write = spec.write
-    if write.targetAvailable and not write.targetAvailable() then return false end
-    if write.selected then
-        local selected = write.selected.get()
-        return selected and selected[write.selected.key] ~= nil
-    end
-    return true
-end
-local function RegisterResetTarget(widget, spec)
-    if not WriteTargetAvailable(spec) then return end
-    local path = Schema.ResolvePath(spec)
-    local root, key = path:match("^([^.]+)%.([^.]+)")
-    if not root then return end
-    local parent = widget:GetParent()
-    while parent do
-        local entry = parent._msuf2CollapsibleEntry
-        if entry then
-            local targets = entry._msuf2SchemaResetTargets
-            if not targets then
-                targets = {}
-                entry._msuf2SchemaResetTargets = targets
-            end
-            targets[widget] = { spec = spec, root = root, key = key,
-                nested = path:match("^[^.]+%.[^.]+%.") ~= nil }
-            return
-        end
-        parent = parent:GetParent()
-    end
-end
-function Schema.ResetSection(entry, keys, conf, defaults, factory, nested)
-    local eligible, claimed = {}, {}
-    for _, key in ipairs(keys) do eligible[key] = true end
-    for _, target in pairs(entry._msuf2SchemaResetTargets or {}) do
-        local root = target.root
-        if target.spec.scope == "group" then root = "gf_" .. M.GroupPage.CurrentScope() end
-        local available = WriteTargetAvailable(target.spec)
-        local path = available and Schema.ResolvePath(target.spec)
-        local key = path and path:match("^[^.]+%.([^.]+)")
-        if available and (target.nested == true) == (nested == true)
-            and eligible[key] and M.EnsureDB()[root] == conf then
-            local destination, field = Schema.ProfileRecord(target.spec, false), path:match("([^.]+)$")
-            if destination then
-                local source, defaultPath = factory, path
-                local destinationRoot = path:match("^([^.]+)")
-                if M.EnsureDB()[destinationRoot] == conf then
-                    source, defaultPath = defaults, path:match("^[^.]+%.(.*)$")
-                end
-                for part in defaultPath:gmatch("[^.]+") do
-                    if type(source) == "table" then source = source[tonumber(part) or part]
-                    else source = nil end
-                end
-                destination[field] = M.DeepCopy(source)
-                if not target.nested then claimed[key] = true end
-            end
-        end
-    end
-    return claimed
-end
 local function TargetParts(spec)
     local path = Schema.ResolvePath(spec)
     return path:match("^([^.]+)"), assert(path:match("([^.]+)$"), "schema field missing")
@@ -670,7 +612,8 @@ local function UnitAccessors(spec)
         return owner.GetConf(unit)[key] or spec.defaultSource()
     end
     spec.write = { unitDomain = spec.applyDomain, reason = spec.reason, after = spec.after } --[[schema setter: Schema.Unit]]
-    return Get, Schema.Setter(spec)
+    -- A row may read through a fallback (a newer key over legacy ones); the write stays derived.
+    return spec.get or Get, Schema.Setter(spec)
 end
 local function Accessors(spec)
     if spec.write then return assert(spec.get, "schema writer getter missing"), Schema.Setter(spec) end
@@ -696,10 +639,11 @@ function Schema.Bind(ctx, widget, spec)
     assert(spec.scope and spec.applyDomain, "schema scope/apply domain missing")
     Declare(spec)
     local get, set = Accessors(spec)
+    -- The editor guards a row's read and write with its own scope and gate state.
+    if spec.wrapAccess then get, set = spec.wrapAccess(get, set) end
     local meta
     if spec.nativeMetadata then meta = spec.nativeMetadata[1]
     else meta = Metadata(spec) end
-    if spec.write then RegisterResetTarget(widget, spec) end
     widget._msuf2ControlSchema = spec
     if spec.workspace == "classpower" then
         local fallback = spec.defaultSource and spec.defaultSource()
@@ -861,7 +805,7 @@ local ROW_CREATORS = {
     sectionSwitch = "SectionSwitch", segment = "Segment", flowToggle = "Toggle",
     text = "Text", topButton = "TopButton", roleButton = "RoleButton",
 }
-local ROW_KINDS = { switch = "toggle", toggle = "toggle",
+local ROW_KINDS = { previewSize = "slider", switch = "toggle", toggle = "toggle",
     slider = "slider", dropdown = "dropdown", textinput = "textinput", color = "color",
     sectionSwitch = "toggle", flowToggle = "toggle", segment = "segment" }
 local ROW_CHROME = { text = "text", font = "font", card = "card",
@@ -926,6 +870,11 @@ function Schema.UnitBinding(ctx, widget, row, kind)
         return Schema.Custom(widget, { id = row[2], kind = kind, labelKey = row[4][1],
             scope = row.scope or "shared", applyDomain = "menuState", owner = widget, setting = row.setting })
     end
+    return Schema.Bind(ctx, widget, Schema.UnitSpec(ctx, row, kind))
+end
+-- The declaration a unit row binds, without a widget. The editor reads a row's get and set from it
+-- for list switches and palettes (Schema.Access) before, or without, building the row's widget.
+function Schema.UnitSpec(ctx, row, kind)
     local meta = assert(row.meta, "unit row metadata missing")
     local spec = { id = meta.controlId, kind = kind, key = row[2], labelKey = row[4][1],
         meta = meta, scope = row.scope or ctx.key, applyDomain = row.domain or "unit",
@@ -936,7 +885,11 @@ function Schema.UnitBinding(ctx, widget, row, kind)
         reason = row.reason, commitOnBlur = row.commitOnBlur, textAdapter = row.textAdapter,
         defaultSource = function() return row[3] end, roundStep = row.roundStep }
     if kind == "slider" then spec.range = { row[4][2], row[4][3], row[4][4] } end
-    return Schema.Bind(ctx, widget, spec)
+    return spec
+end
+function Schema.Access(spec)
+    Declare(spec)
+    return Accessors(spec)
 end
 function Schema.UnitOptions()
     return { bind = Schema.UnitBinding }
@@ -945,7 +898,14 @@ function Schema.Build(ctx, parent, rows, opts, refs)
     opts, refs = opts or {}, refs or {}
     for _, row in ipairs(rows) do
         local widget, args, rowParent = nil, row[4], row.parent or parent
-        if row[1] == "button" then widget = M.Theme.Button(rowParent, unpack(args))
+        if row[1] == "previewSize" then
+            -- Search and profile commands keep their numeric contract. The editable field lives on the preview.
+            widget = CreateFrame("Button", nil, rowParent)
+            widget._msuf2PreviewRange = { args[2], args[3], args[4] }
+            widget._msuf2ControlKind = "slider"
+            W.RegisterSearchObject(widget, args[1], "slider")
+            widget:Hide()
+        elseif row[1] == "button" then widget = M.Theme.Button(rowParent, unpack(args))
         elseif ROW_CREATORS[row[1]] then widget = W[ROW_CREATORS[row[1]]](rowParent, unpack(args))
         else widget = CreateCompositeRow(ctx, rowParent, row) end
         refs[row[2]] = widget
@@ -987,6 +947,10 @@ end
 -- Group scope resolves at input time. The existing group and central bindings
 -- retain sole ownership of history, combat refusal, rounding and apply requests.
 function Schema.GroupBinding(ctx, widget, row, kind)
+    return Schema.Bind(ctx, widget, Schema.GroupSpec(ctx, row, kind))
+end
+-- The declaration a group row binds, without a widget (the group twin of Schema.UnitSpec).
+function Schema.GroupSpec(ctx, row, kind)
     local gp = M.GroupPage
     local key, default, domain = row[2], row[3], row.domain or "visual"
     local meta = row.meta or gp.ControlMeta(ctx, row.path or "field." .. tostring(key), row.classification)
@@ -1004,10 +968,9 @@ function Schema.GroupBinding(ctx, widget, row, kind)
     end
     spec.write = { call = gp.Set, group = true, args = { domain }, boolean = kind == "toggle",
         numberDefault = kind == "slider" and (default or 0) or nil, round = kind == "slider",
-        fallback = kind == "dropdown" and default or nil,
         after = kind == "toggle" and function() gp.RefreshContext(ctx) end or nil } --[[schema setter: Schema.Group]]
     if kind == "dropdown" then spec.write.fallback = default end
-    return Schema.Bind(ctx, widget, spec)
+    return spec
 end
 
 -- Record rows retain the selected scope and nested-record owners at input time.
@@ -1099,13 +1062,8 @@ local function RecordAccessors(owner, row, kind, widget, ctx, spec)
     return row.get or Get, Set, row[3]
 end
 local function GroupBindingOptions(owner, accessors)
-    return { bind = function(ctx, widget, row, kind)
-        if row.bind then
-            row.bind(ctx, widget, row)
-            Schema.Owned(widget, "group", row.domain or "visual")
-            M.ControlSchema.SetSetting(widget, row.setting or widget._msuf2ControlSchema.setting)
-            return
-        end
+    -- A row's declaration without its widget (the editor specs bind it themselves); afterBind runs once the page has bound it.
+    local function Spec(ctx, row, kind, widget)
         local get, set, fallback, afterBind = accessors(owner, row, kind, widget, ctx)
         local path = row.path or owner.path .. tostring(row[2])
         if row.identitySuffix then path = path .. "." .. row.identitySuffix end
@@ -1119,6 +1077,16 @@ local function GroupBindingOptions(owner, accessors)
         if kind == "slider" then
             spec.range, spec.defaultSource = { row[4][2], row[4][3], row[4][4] }, function() return fallback end
         end
+        return spec, afterBind
+    end
+    return { spec = Spec, bind = function(ctx, widget, row, kind)
+        if row.bind then
+            row.bind(ctx, widget, row)
+            Schema.Owned(widget, "group", row.domain or "visual")
+            M.ControlSchema.SetSetting(widget, row.setting or widget._msuf2ControlSchema.setting)
+            return
+        end
+        local spec, afterBind = Spec(ctx, row, kind, widget)
         Schema.Bind(ctx, widget, spec)
         if afterBind then afterBind() end
         local command = widget._msuf2CommandAction
@@ -1237,6 +1205,11 @@ local function ScopeAccessors(owner, row, kind)
     return Get, Set, row.fallback or default
 end
 local SCOPE_OPTIONS = GroupBindingOptions({ path = "field.", meta = ScopeMeta, stepMeta = ScopeMeta }, ScopeAccessors)
+-- The scope-value row's declaration without its widget (the group editor specs).
+function Schema.GroupScopeSpec(ctx, row, kind)
+    row.setting = row.setting or Schema.GroupKeys(row.target and row.target() or row[2])
+    return (SCOPE_OPTIONS.spec(ctx, row, kind))
+end
 function Schema.GroupOptions()
     return { bind = function(ctx, widget, row, kind)
         if row.binding == "scopeValue" then
@@ -1244,7 +1217,4 @@ function Schema.GroupOptions()
             SCOPE_OPTIONS.bind(ctx, widget, row, kind)
         else Schema.GroupBinding(ctx, widget, row, kind) end
     end }
-end
-function Schema.GroupNestedBinding(ctx, widget, row)
-    M.GroupPage.BindNestedSlider(ctx, widget, row.source, row[2], row[3], row.domain or "visual", row.path)
 end

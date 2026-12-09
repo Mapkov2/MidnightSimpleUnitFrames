@@ -19,12 +19,6 @@ local ExportPublic = MSUF.ExportPublic
 local unpack = table.unpack or unpack
 local floor = math.floor
 
-local function Clamp(value, minValue, maxValue)
-    value = tonumber(value) or minValue
-    if value < minValue then return minValue end
-    if value > maxValue then return maxValue end
-    return value
-end
 local Tr = MSUF.Translate
 M.TranslateText = Tr
 -- The core (Kernel/MSUF_Util.lua) owns the combat lock and its throttled,
@@ -379,7 +373,6 @@ function M.SetPreviewArrowBindings(box, enabled, spec)
         end
     end
 end
-local STATIC_POPUP_DEFAULTS = { timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3 }
 -- StaticPopup_Show puts every dialog on DIALOG (StaticPopup_SetUpPosition), the
 -- menu's normal strata. In MSUF Edit Mode the window sits higher (Window
 -- priority), so a menu prompt would open behind it: lift it to the window's
@@ -418,40 +411,6 @@ end
 function M.IsPromptShown(key)
     return MSUF.UI.IsPromptShown(key)
 end
---- Host API kept for callers outside this addon that register a named dialog
---- and call StaticPopup_Show themselves: the MSUF Suite's page-reset, copy-bars
---- and run-history prompts. Without it
---- the Suite would either raise in StaticPopup_Show or run those actions
---- without asking. Nothing in the Options addon calls it (menu_prompt_ownership
---- smoke); the menu's own prompts use M.ShowPrompt.
-function M.InstallStaticPopup(key, spec, defaults)
-    if not (StaticPopupDialogs and key and type(spec) == "table") then return nil end
-    local existing = StaticPopupDialogs[key]
-    if existing then return existing end
-    for field, value in pairs(defaults or STATIC_POPUP_DEFAULTS) do
-        if spec[field] == nil then spec[field] = value end
-    end
-    local onShow = spec.OnShow
-    spec.OnShow = function(dialog, data)
-        RaisePopupOverMenuWindow(dialog)
-        if onShow then return onShow(dialog, data) end
-    end
-    StaticPopupDialogs[key] = spec
-    return spec
-end
-local function LeftJustifyButtonText(btn, leftPad)
-    leftPad = leftPad or 10
-    if not (btn and btn.GetFontString) then return end
-    local fontString = btn:GetFontString()
-    if not fontString then return end
-    if fontString.SetJustifyH then fontString:SetJustifyH("LEFT") end
-    if fontString.ClearAllPoints and fontString.SetPoint then
-        fontString:ClearAllPoints()
-        fontString:SetPoint("LEFT", btn, "LEFT", leftPad, 0)
-        fontString:SetPoint("RIGHT", btn, "RIGHT", -8, 0)
-    end
-end
-ExportPublic("MSUF_LeftJustifyButtonText", MSUF.Optional("MSUF_LeftJustifyButtonText") or LeftJustifyButtonText)
 function M.ValueTextList(...)
     local out = {}
     local n = select("#", ...)
@@ -595,16 +554,9 @@ local COMMON_FALLBACKS = {
     Empty = function() return "" end,
     Identity = function(v) return v end,
     Round = function(value) return floor((tonumber(value) or 0) + 0.5) end,
-    WhiteRGB = function() return 1, 1, 1 end,
-    BlackRGBA = function() return 0, 0, 0, 1 end,
-    DarkRGBA = function() return 0.02, 0.03, 0.04, 0.9 end,
-    HealthRGB = function() return 0.2, 0.8, 0.2 end,
-    PowerRGB = function() return 0.2, 0.45, 1.0 end,
     Center = function() return "CENTER" end,
     Right = function() return "RIGHT" end,
     Status = function() return "Status" end,
-    QuestionIcon = function() return "Interface\\Icons\\INV_Misc_QuestionMark" end,
-    ZeroPair = function() return 0, 0 end,
 }
 M.Fallbacks = M.Fallbacks or COMMON_FALLBACKS
 function M.SetMenuStateValue(field, value)
@@ -711,16 +663,6 @@ function M.AppendValues(target, ...)
     end
     for i = 1, select("#", ...) do
         target[#target + 1] = select(i, ...)
-    end
-    return target
-end
-function M.AppendNamedValues(target, source, names)
-    if type(target) ~= "table" then
-        target = {}
-    end
-    source = source or {}
-    for name in tostring(names or ""):gmatch("%S+") do
-        target[#target + 1] = source[name]
     end
     return target
 end
@@ -1077,80 +1019,6 @@ function M.BindSliderLiveLabel(ctx, widget, readValue, labelFn, percentInput)
     M.TrackRefresh(ctx, RefreshLabel)
     return widget
 end
-function M.BindSliderDragPreview(widget, callback)
-    if not (widget and type(callback) == "function") then return widget end
-    local active = false
-    local function Begin(_, value)
-        active = true
-        callback(true, tonumber(value) or (widget.GetValue and widget:GetValue()) or 0)
-    end
-    local function Finish()
-        if not active then return end
-        active = false
-        callback(false)
-    end
-    if type(widget.SetInteractionCallbacks) == "function" then
-        widget:SetInteractionCallbacks(Begin, Finish)
-    elseif widget.HookScript then
-        widget:HookScript("OnMouseDown", function(self, button)
-            if button and button ~= "LeftButton" then return end
-            if self.IsEnabled and not self:IsEnabled() then return end
-            Begin(self, self.GetValue and self:GetValue())
-        end)
-        widget:HookScript("OnMouseUp", Finish)
-    end
-    if widget.HookScript then
-        widget:HookScript("OnValueChanged", function(_, value)
-            if active then callback(true, tonumber(value) or 0) end
-        end)
-        widget:HookScript("OnHide", Finish)
-    end
-    return widget
-end
-
-local rangeFadePreviewOwners = { unit = {}, group = {} }
-local function RefreshRangeFadePreviewBox(surface, box)
-    if not box then return end
-    local shown = not box.IsShown or box:IsShown()
-    if shown and type(box.RequestRefresh) == "function" then
-        box:RequestRefresh(surface == "group" and "GROUP_PREVIEW_RANGE_FADE_SLIDER"
-            or "MSUF2_RANGE_FADE_SLIDER_PREVIEW")
-        return
-    end
-    if shown and surface == "unit" then
-        local preview = MSUF and MSUF.UFPreview
-        if preview and type(preview.RequestRefreshForBox) == "function" then
-            preview.RequestRefreshForBox(box, "MSUF2_RANGE_FADE_SLIDER_PREVIEW")
-        end
-    end
-end
-function M.SetRangeFadePreviewState(surface, active, alpha, layerMode)
-    surface = surface == "group" and "group" or "unit"
-    local owners = rangeFadePreviewOwners[surface]
-    local candidates = {}
-    local function Add(box)
-        if not box or candidates[box] then return end
-        candidates[box] = true
-        if active then owners[box] = true end
-    end
-    if surface == "unit" then
-        local preview = MSUF and MSUF.UFPreview
-        Add(preview and preview.active)
-        Add(M.UnitPage and M.UnitPage._sharedUnitPreviewBox)
-    else
-        for i = 1, #(M._gfNativePreviews or {}) do Add(M._gfNativePreviews[i]) end
-        Add(M.GroupPreview and M.GroupPreview._sharedNativeBox)
-    end
-    for box in pairs(owners) do candidates[box] = true end
-    local previewAlpha = active and Clamp(alpha, 0, 1) or nil
-    local previewLayer = active and (layerMode == "health" and "health" or "frame") or nil
-    for box in pairs(candidates) do
-        box._msuf2RangeFadePreviewAlpha = previewAlpha
-        box._msuf2RangeFadePreviewLayerMode = previewLayer
-        RefreshRangeFadePreviewBox(surface, box)
-        if not active then owners[box] = nil end
-    end
-end
 function M.TruncateUtf8Chars(value, maxChars)
     value = tostring(value or "")
     maxChars = tonumber(maxChars) or 0
@@ -1342,12 +1210,6 @@ function M.TrackCollapsibleRefresh(ctx, section, refresh)
     end
     return refresh
 end
-function M.TrackMethodRefresh(ctx, object, method)
-    return M.TrackRefresh(ctx, function()
-        local fn = object and object[method]
-        if type(fn) == "function" then return fn(object) end
-    end)
-end
 local tips = {}
 for tip in ([[
 Bigger steps: Hold SHIFT while adjusting sliders to change values faster.|Fine tuning: Hold CTRL while adjusting sliders for smaller steps.|]] ..
@@ -1518,25 +1380,6 @@ local function ShowCopyLink(title, url)
     if frame._msufOkButton and frame._msufOkButton.Raise then frame._msufOkButton:Raise() end
 end
 ExportPublic("MSUF_ShowCopyLink", ShowCopyLink)
--- The alpha-build notice. Alpha builds used to register it as the named dialog
--- MSUF_ALPHA_DISCORD, which nothing ever showed (no StaticPopup_Show of it in
--- Classic, Retail or the Suite, nor in their history). It is a prompt now and
--- stays unwired, as before; showing it on alpha builds is the owner's call.
--- One shared accessor, MSUF.GetAddonVersion from Game/Shared/Initialize.lua:
--- the core resolves it once from the TOC this client loaded, so the Options
--- package never reports its own "## Version" here.
-function M.ShowAlphaDiscordPrompt()
-    local getVersion = MSUF.GetAddonVersion
-    local version = type(getVersion) == "function" and getVersion() or nil
-    if not (type(version) == "string" and version:lower():find("alpha", 1, true)) then return nil end
-    return M.ShowPrompt("MSUF_ALPHA_DISCORD", {
-        text = Tr("|cffb088f0MSUF Alpha Build|r\n\nThis is an early Alpha version.\nPlease report bugs and share feedback on our Discord!\n\n" ..
-            "|cff7289dahttps://discord.gg/2Gf9b2Wprz|r"),
-        accept = Tr("Copy Discord Link"),
-        cancel = CLOSE or Tr("Close"),
-        onAccept = function() ShowCopyLink("Discord", "https://discord.gg/2Gf9b2Wprz") end,
-    })
-end
 
 local function PlayerDisplayName()
     local name
@@ -1567,14 +1410,4 @@ end
 function M.PageKeyForWidget(widget)
     local entry = M.FindPageEntry(widget)
     return entry and entry.key
-end
-
-function M.CreateGuidedCopyOpener(copyPopup, copy)
-    return function()
-        local popup = copyPopup and copyPopup.GetPopup and copyPopup.GetPopup()
-        if popup and popup.IsShown and popup:IsShown() then return true end
-        if copyPopup then copyPopup.Show(copy) end
-        popup = copyPopup and copyPopup.GetPopup and copyPopup.GetPopup()
-        return popup and popup.IsShown and popup:IsShown() or false
-    end
 end

@@ -738,7 +738,7 @@ local EDGE_TILE_U_OUTER, EDGE_TILE_U_INNER, EDGE_TILE_V = 0.0078125, 0.1171875, 
 
 --- The inclusive pad range a style covers at this thickness, then the band
 --- width and the outermost pad that each ring's tile depth is measured from.
-local function ResolveStyledBand(mode, textureKey, thickness)
+local function ResolveStyledBand(mode, textureKey, thickness, inside)
   thickness = ClampEdgeSize(thickness, 0, MAX_HIGHLIGHT_BORDER_THICKNESS)
   if thickness <= 0 then return nil end
   if mode == STYLED_MODE_TEXTURE then
@@ -749,8 +749,8 @@ local function ResolveStyledBand(mode, textureKey, thickness)
   local styles = MSUF.BorderStyles
   local edge = styles and styles.EdgeSize(textureKey, thickness) or thickness
   edge = ClampEdgeSize(edge, 1, MAX_HIGHLIGHT_BORDER_THICKNESS)
-  -- The square renderer centres an edgeFile band on the frame edge.
-  local outer = math.ceil(edge / 2)
+  -- Match the square renderer's inside or centred placement.
+  local outer = inside and 0 or math.ceil(edge / 2)
   return outer - edge + 1, outer, edge, outer
 end
 
@@ -872,7 +872,7 @@ local function HideStyledArt(pool)
 end
 
 local function ApplyStyledEdgeArt(pool, parent, anchor, thickness, texture, textureKey, edgePath,
-    layer, subLevel, r, g, b, a)
+    layer, subLevel, r, g, b, a, inside)
   local styles = MSUF.BorderStyles
   local edge = styles.EdgeSize(textureKey, thickness)
   local sets = pool._msufArt
@@ -894,7 +894,7 @@ local function ApplyStyledEdgeArt(pool, parent, anchor, thickness, texture, text
   local direction = SLANTED_EDGE_DIRECTION[edgePath]
   if IsCombatLocked() then
     if pieces._msufArtAnchor ~= anchor or pieces._msufArtTexture ~= texture
-      or pieces._msufArtDirection ~= direction then
+      or pieces._msufArtDirection ~= direction or pieces._msufArtInside ~= inside then
       DeferApply()
       return false
     end
@@ -906,12 +906,13 @@ local function ApplyStyledEdgeArt(pool, parent, anchor, thickness, texture, text
       pieces._msufArtTexture = texture
     end
     if pieces._msufArtAnchor ~= anchor or pieces._msufArtWidth ~= width or pieces._msufArtHeight ~= height
-      or pieces._msufArtDirection ~= direction then
+      or pieces._msufArtDirection ~= direction or pieces._msufArtInside ~= inside then
       local corners = SLANTED_ART_CORNERS[direction] or RECTANGLE_ART_CORNERS
       local cut = (tonumber(width) or 0) * SLANTED_ART_CUT
-      styles.ApplySlanted(pieces, anchor, edge, width, height,
-        corners[1] * cut, corners[2] * cut, corners[3] * cut, corners[4] * cut, r, g, b, a)
-      pieces._msufArtAnchor, pieces._msufArtDirection = anchor, direction
+      local fittedEdge = inside and styles.FitFrameEdge(edge, tonumber(width) or 0, tonumber(height) or 0) or edge
+      styles.ApplySlanted(pieces, anchor, fittedEdge, width, height,
+        corners[1] * cut, corners[2] * cut, corners[3] * cut, corners[4] * cut, r, g, b, a, inside and fittedEdge * 0.5 or nil)
+      pieces._msufArtAnchor, pieces._msufArtDirection, pieces._msufArtInside = anchor, direction, inside
       pieces._msufArtWidth, pieces._msufArtHeight = width, height
       -- A strip too short to draw stays hidden; later swaps honour the layout.
       for i = 1, 8 do pieces[i]._msufArtVisible = pieces[i]:IsShown() end
@@ -963,11 +964,12 @@ end
 --- laying out during combat; the caller then keeps its solid stack.
 --- Both Texture and True Outline styles use the supplied colour.
 local function ApplyStyledEdgeRings(owner, parent, anchor, poolKey, thickness, mode, texture, textureKey,
-    edgePath, layer, subLevel, r, g, b, a)
+    edgePath, layer, subLevel, r, g, b, a, inside)
   if not (owner and parent and anchor) then return false end
   if mode ~= STYLED_MODE_BORDER and mode ~= STYLED_MODE_TEXTURE then return false end
   if type(texture) ~= "string" or texture == "" then return false end
-  local lo, hi, edge, outer = ResolveStyledBand(mode, textureKey, thickness)
+  inside = inside == true
+  local lo, hi, edge, outer = ResolveStyledBand(mode, textureKey, thickness, inside)
   if not lo then return false end
   local pool = owner[poolKey]
   if not pool then
@@ -981,7 +983,7 @@ local function ApplyStyledEdgeRings(owner, parent, anchor, poolKey, thickness, m
   local styles = MSUF.BorderStyles
   if mode == STYLED_MODE_BORDER and styles and styles.IsBlizzardArt(texture) then
     if not ApplyStyledEdgeArt(pool, parent, anchor, thickness, texture, textureKey, edgePath,
-        layer, subLevel, r, g, b, a) then
+        layer, subLevel, r, g, b, a, inside) then
       return false
     end
     HideStyledRingBand(pool)

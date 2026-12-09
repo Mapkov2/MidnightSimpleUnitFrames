@@ -85,11 +85,13 @@ local function HideField(owner, key)
 end
 
 local function OpenResultRow(row)
+    M.SearchBridge.RememberSearchQuery(row.query, row.rec)
     if row.noOpen then
         if M.nav and M.nav.searchBox then M.nav.searchBox:ClearFocus() end
         return
     end
-    OpenSearchTarget(row.pageKey, row.query, row.fallback, row.anchor, row.route, row.rec and row.rec.exactTarget)
+    local exact = row.rec and row.rec.exactTarget
+    OpenSearchTarget(row.pageKey, row.query, row.fallback, row.anchor, row.route, exact)
 end
 local function EnsureResultRow(view, index)
     local row = view.rows[index]
@@ -241,6 +243,17 @@ local function CreateExampleButton(view, shortcut, slot, width)
     view.exampleButtons[shortcut] = button
     return button
 end
+local function GridButtonWidth(width)
+    return math.floor((width - 56) / EXAMPLE_COLUMNS)
+end
+local function PlaceGridButton(button, section, slot, buttonW)
+    local col = (slot - 1) % EXAMPLE_COLUMNS
+    local row = math.floor((slot - 1) / EXAMPLE_COLUMNS)
+    button:SetWidth(buttonW)
+    button:ClearAllPoints()
+    button:SetPoint("TOPLEFT", section, "TOPLEFT", 16 + col * (buttonW + 16), -40 - row * 28)
+    button:Show()
+end
 -- An example tied to a page shows only where search offers that page;
 -- asking never builds the index before anything was typed.
 local function PaintExamples(view, width)
@@ -252,23 +265,75 @@ local function PaintExamples(view, width)
         view.exampleCandidates = candidates
     end
     local IsSearchPageAvailable = Search._CoreAPI.IsSearchPageAvailable
-    local buttonW = math.floor((width - 56) / EXAMPLE_COLUMNS)
+    local buttonW = GridButtonWidth(width)
     local shown = 0
     for _, shortcut in ipairs(candidates) do
         local button = view.exampleButtons[shortcut]
         if not shortcut[3] or IsSearchPageAvailable(shortcut[3]) then
             shown = shown + 1
             button = button or CreateExampleButton(view, shortcut, shown, buttonW)
-            local col = (shown - 1) % EXAMPLE_COLUMNS
-            local row = math.floor((shown - 1) / EXAMPLE_COLUMNS)
-            button:SetWidth(buttonW)
-            button:ClearAllPoints()
-            button:SetPoint("TOPLEFT", view.examples, "TOPLEFT", 16 + col * (buttonW + 16), -40 - row * 28)
-            button:Show()
+            PlaceGridButton(button, view.examples, shown, buttonW)
         elseif button then
             button:Hide()
         end
     end
+end
+
+-- One pooled button per history slot; its search changes with the history.
+local function RecentButton(view, slot, buttonW)
+    local button = view.recentButtons[slot]
+    if button then return button end
+    button = T.Button(view.recent, "", buttonW, 22)
+    button:SetScript("OnClick", function(self)
+        local searchQuery = self._msuf2RecentQuery
+        if not searchQuery then return end
+        M.SearchBridge.RememberSearchQuery(searchQuery)
+        RunExampleQuery(searchQuery)
+    end)
+    view.recentButtons[slot] = button
+    return button
+end
+local function PaintRecentButton(button, slot, searchQuery)
+    button._msuf2SearchText = searchQuery
+    button._msuf2Label._msuf2SearchText = searchQuery
+    -- A reader's own words are no translation key.
+    T.SetTranslatedText(button._msuf2Label, ShortLabel(searchQuery, 34))
+    if button._msuf2RecentQuery == searchQuery then return end
+    button._msuf2RecentQuery = searchQuery
+    M.RegisterMenuChromeControl(button, "search.recent." .. slot, M.Format("Search for %s", searchQuery), "action", {
+        actionKey = "menu_search_query",
+        actionFixedArgs = { query = searchQuery },
+        historyMode = "none",
+        help = "Runs this search again from this session's recent searches.",
+    })
+end
+--- Lists this session's other recent searches below the results; returns the
+--- y the next section starts at (unchanged while there is nothing to list).
+local function PaintRecent(view, query, width, topY)
+    local key = query:lower()
+    local buttonW, shown = GridButtonWidth(width), 0
+    for _, entry in ipairs(M.SearchBridge.RecentSearchQueries()) do
+        if entry.query:lower() ~= key then
+            shown = shown + 1
+            local button = RecentButton(view, shown, buttonW)
+            PaintRecentButton(button, shown, entry.query)
+            PlaceGridButton(button, view.recent, shown, buttonW)
+        end
+    end
+    for i = shown + 1, #view.recentButtons do
+        view.recentButtons[i]._msuf2RecentQuery = nil
+        view.recentButtons[i]:Hide()
+    end
+    if shown == 0 then
+        view.recent:Hide()
+        return topY
+    end
+    local height = math.ceil(shown / EXAMPLE_COLUMNS) * 28 + 48
+    view.recent:SetHeight(height)
+    view.recent:ClearAllPoints()
+    view.recent:SetPoint("TOPLEFT", view.builder.parent, "TOPLEFT", view.builder.x, topY)
+    view.recent:Show()
+    return topY - height - SECTION_GAP
 end
 
 local function BuildSkeleton(view)
@@ -277,8 +342,9 @@ local function BuildSkeleton(view)
     view.header = b:Header("Smart Search", EMPTY_SUBTITLE, HEADER_HEIGHT)
     view.resultsY = b.y
     view.results = b:Section("Best matches", 160)
+    view.recent = b:Section("Recent searches", 76)
     view.examples = b:Section("Search Examples", EXAMPLES_HEIGHT)
-    view.rows, view.exampleButtons = {}, {}
+    view.rows, view.exampleButtons, view.recentButtons = {}, {}, {}
     local help = view.header.subtitle and view.header.subtitle._msuf2HelpTarget
     if help and M.AddTooltip then
         M.AddTooltip(help, "Smart Search", function() return view.subtitleText end)
@@ -338,7 +404,7 @@ local function PaintSearchPage(view)
     else
         HideField(view, "more")
     end
-    local examplesY = view.resultsY - sectionH - SECTION_GAP
+    local examplesY = PaintRecent(view, query, width, view.resultsY - sectionH - SECTION_GAP)
     view.examples:ClearAllPoints()
     view.examples:SetPoint("TOPLEFT", view.builder.parent, "TOPLEFT", view.builder.x, examplesY)
     PaintExamples(view, width)

@@ -5,12 +5,7 @@ local Driver = {}
 MSUF.EditModeDragDriver = Driver
 local frame
 local listeners, owners = {}, {}
-local RunEach = secureexecuterange
-if type(RunEach) ~= "function" then
-    RunEach = function(list, callback, ...)
-        for i = 1, #list do MSUF.RunHostAPIStep("EditMode.Drag", callback, i, list[i], ...) end
-    end
-end
+local RunEach = MSUF.RunEach
 local Refresh, HasVisibleOwner
 local hookedOwners = setmetatable({}, { __mode = "k" })
 

@@ -16,7 +16,6 @@ local MSUF_Defaults_GetMenuFontDefault = Parts.MSUF_Defaults_GetMenuFontDefault
 local MSUF_Defaults_GetProfilePayload = Parts.MSUF_Defaults_GetProfilePayload
 local MSUF_Defaults_NormalizePortraitRenderDB = Parts.MSUF_Defaults_NormalizePortraitRenderDB
 local MSUF_Defaults_NormalizeProfileTo60Defaults = Parts.MSUF_Defaults_NormalizeProfileTo60Defaults
-local MSUF_Defaults_TryDecodeCompactString = Parts.MSUF_Defaults_TryDecodeCompactString
 local MSUF_FACTORY_DEFAULT_PLAYER_DEFENSIVES_ENABLED = Parts.MSUF_FACTORY_DEFAULT_PLAYER_DEFENSIVES_ENABLED
 local MSUF_FACTORY_DEFAULT_PROFILE_COMPACT = Parts.MSUF_FACTORY_DEFAULT_PROFILE_COMPACT
 local fresh = Parts.fresh
@@ -235,13 +234,8 @@ local function MSUF_Defaults_MuteForeverHealth(profileDB, freshFactory)
 end
 
 local function MSUF_Defaults_CreateFactoryProfile()
-    -- Prefer the shared codec once it has loaded: it inflates before CBOR, the
-    -- same order Blizzard uses. The local decoder is only the pre-codec fallback.
-    local decode = _G.MSUF_TryDecodeCompactString
-    if type(decode) ~= "function" then
-        decode = MSUF_Defaults_TryDecodeCompactString
-    end
-    local tbl = decode(MSUF_FACTORY_DEFAULT_PROFILE_COMPACT)
+    -- State/MSUF_ProfileCodec.lua loads before any profile is created.
+    local tbl = MSUF.DecodeShippedCompactString(MSUF_FACTORY_DEFAULT_PROFILE_COMPACT)
     if not tbl then  return nil end
     if MSUF.Client.IsForever then
         if tbl.addon ~= "MSUF" or tonumber(tbl.fmt) ~= 2

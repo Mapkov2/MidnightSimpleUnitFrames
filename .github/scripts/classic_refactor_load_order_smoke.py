@@ -123,30 +123,28 @@ for client in client_suffixes():
           < options.index(menu + "MSUF_Menu2_Widgets_PageBuilder.lua"),
           client, "Menu2 color picker must load right after the widgets")
     suffix = "" if client == "Mainline" else "_Classic"
-    # Every client loads the Retail aura page and its Group and Preview siblings:
+    # Every client loads the Retail aura model and its Group and Preview siblings:
     # the siblings read M.AurasPage, and the preview reads M.AuraGroupSettings.
-    workspace = menu + "Pages/MSUF_Menu2_Auras_CustomWorkspace.lua"
+    workspace = menu + "Model/MSUF_Menu2_Model_Auras_Custom.lua"
     check(options.count(workspace) == 1, client, "shared Custom workspace must load exactly once")
-    auraPage = menu + "Pages/MSUF_Menu2_Auras.lua"
-    auraGroup = menu + "Pages/MSUF_Menu2_Auras_Group.lua"
-    auraPreview = menu + "Pages/MSUF_Menu2_Auras_Preview.lua"
+    auraPage = menu + "Model/MSUF_Menu2_Model_Auras.lua"
+    auraGroup = menu + "Model/MSUF_Menu2_Model_Auras_Group.lua"
+    auraPreview = menu + "Preview/MSUF_Menu2_Auras_Preview.lua"
     for page in (auraPage, auraGroup, auraPreview):
         check(options.count(page) == 1, client, page, "must load exactly once")
     check(options.index(auraPage) < options.index(auraGroup) < options.index(auraPreview) < options.index(workspace),
           client, "the aura page, its Group and Preview siblings and the shared Custom workspace must load in that order")
     for helper in ("AuraSettings", "AuraControls"):
-        check(options.index(menu + f"Pages/MSUF_Menu2_{helper}.lua") < options.index(auraPage),
+        check(options.index(menu + f"Model/MSUF_Menu2_Model_{helper}.lua") < options.index(auraPage),
               client, helper, "must load before the aura page")
     for provider, consumer in (
-        ("Pages/MSUF_Menu2_Group_SpellModel.lua", "Pages/MSUF_Menu2_GroupAuras.lua"),
-        ("Pages/MSUF_Menu2_GlobalCastbars_Preview.lua", "Pages/MSUF_Menu2_GlobalCastbars.lua"),
-        ("Pages/MSUF_Menu2_AdvancedColors_Meta.lua", "Pages/MSUF_Menu2_AdvancedColors.lua"),
-        ("Preview/MSUF_Menu2_ClassPowerPreview_Lifecycle.lua", "Preview/MSUF_Menu2_ClassPowerPreview.lua"),
-        ("Preview/MSUF_Menu2_ClassPowerPreview_Interaction.lua", "Preview/MSUF_Menu2_ClassPowerPreview.lua"),
+        ("Model/MSUF_Menu2_Model_Group_SpellModel.lua", "Model/MSUF_Menu2_Model_GroupAuras.lua"),
+        ("Preview/MSUF_Menu2_GlobalCastbars_Preview.lua", "Tools/MSUF_Menu2_Tools_CastbarActions.lua"),
+        ("Model/MSUF_Menu2_Model_Colors_Meta.lua", "Model/MSUF_Menu2_Model_Colors.lua"),
     ):
         check(options.index(menu + provider) < options.index(menu + consumer), client, provider, "must load before", consumer)
     for part in ("Group", "Resources", "Context"):
-        check(menu + f"Pages/MSUF_Menu2_AdvancedColors_{part}.lua" in options, client, f"AdvancedColors_{part} is not loaded")
+        check(menu + f"Model/MSUF_Menu2_Model_Colors_{part}.lua" in options, client, f"Model_Colors_{part} is not loaded")
     for helper in ("Handles", "Chrome"):
         check(options.index(menu + f"Preview/MSUF_Menu2_UnitPreview_View_{helper}.lua") < options.index(menu + "Preview/MSUF_Menu2_UnitPreview_View.lua"),
               client, f"UnitPreview_View_{helper} must load before the unit preview view")

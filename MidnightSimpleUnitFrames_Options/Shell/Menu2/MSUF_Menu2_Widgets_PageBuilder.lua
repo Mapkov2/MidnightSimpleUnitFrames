@@ -207,9 +207,18 @@ function W.FocusCollapsibleSection(section, opts)
     end
     local function FinishFocus()
         if opts.scroll ~= false then ScrollToCollapsibleEntry(entry) end
-        if opts.flash ~= false then FlashCollapsibleHeader(entry) end
+        if opts.flash ~= false then
+            FlashCollapsibleHeader(entry)
+        end
     end
-    C_Timer.After(0, FinishFocus)
+    -- Open sections still building one per frame move the target: scroll once they are done.
+    local ctx = entry.builder and entry.builder.ctx
+    local frame = ctx and ctx._msuf2OpenSectionFrame
+    if frame and frame:IsVisible() then
+        frame.afterLayout = FinishFocus
+    else
+        C_Timer.After(0, FinishFocus)
+    end
     return true
 end
 function M.FocusRequestedSection(pageKey, opts)
@@ -264,53 +273,6 @@ local function NextGuidedTourOrder(ctx)
     if type(entry) ~= "table" then return nil end
     entry._msuf2GuidedTourOrder = (tonumber(entry._msuf2GuidedTourOrder) or 0) + 1
     return entry._msuf2GuidedTourOrder
-end
-
-local function RegisterGuidedTourRegion(ctx, frame, title, stableId)
-    local pageEntry = ctx and ctx.entry
-    if type(pageEntry) ~= "table" or not frame then return nil end
-    local order = NextGuidedTourOrder(ctx)
-    if not order then return nil end
-    local region = {
-        id = tostring(stableId or "") ~= "" and tostring(stableId) or ("region_" .. tostring(order)),
-        pageKey = tostring(ctx.key or ""),
-        label = tostring(title or "") ~= "" and tostring(title) or "Scope and overrides",
-        body = frame,
-        outer = frame,
-        guidedOrder = order,
-        kind = "region",
-    }
-    pageEntry.guidedRegions = pageEntry.guidedRegions or {}
-    pageEntry.guidedRegions[region.id] = region
-    pageEntry._msuf2GuidedSortedSections = nil
-    frame._msuf2GuidedRegion = region
-    return region
-end
-
-function W.RegisterGuidedRegion(ctx, frame, title, stableId)
-    if frame and frame._msuf2GuidedRegion then
-        local region = frame._msuf2GuidedRegion
-        local changed = false
-        if tostring(title or "") ~= "" and region.label ~= tostring(title) then
-            region.label = tostring(title)
-            changed = true
-        end
-        stableId = tostring(stableId or "")
-        if stableId ~= "" and region.id ~= stableId then
-            local regions = ctx and ctx.entry and ctx.entry.guidedRegions
-            if type(regions) == "table" then
-                for key, value in pairs(regions) do
-                    if value == region then regions[key] = nil end
-                end
-                region.id = stableId
-                regions[stableId] = region
-                changed = true
-            end
-        end
-        if changed and ctx and ctx.entry then ctx.entry._msuf2GuidedSortedSections = nil end
-        return region
-    end
-    return RegisterGuidedTourRegion(ctx, frame, title, stableId)
 end
 
 local function WatchSectionActionHover(frame, refresh)
@@ -586,8 +548,6 @@ function PageBuilderStages.InstallLayoutMethods(b, ctx, UpdateContentHeight)
                     end
                     y = y - h - (entry.gap or SECTION_FLOW_GAP)
                 end
-            elseif entry.kind == "spacer" then
-                y = y - (entry.height or 10)
             else
                 local open = entry.open and true or false
                 local openChanged = entry._msuf2RelayoutOpen ~= open
@@ -663,7 +623,6 @@ function PageBuilderStages.InstallLayoutMethods(b, ctx, UpdateContentHeight)
         self.y = self.y - (height or 120) - SECTION_FLOW_GAP
         UpdateContentHeight(math.abs(self.y) + 28)
         AddSectionLayoutEntry(self, section, height or 120)
-        W.RegisterGuidedRegion(ctx, section, title)
         return section
     end
 end
@@ -904,7 +863,6 @@ function PageBuilderStages.InstallCollapsibleSection(b, ctx)
         if ctx.entry then
             ctx.entry.sections = ctx.entry.sections or {}
             ctx.entry.sections[sectionId] = body
-            ctx.entry._msuf2GuidedSortedSections = nil
         end
         self.collapsibles[#self.collapsibles + 1] = entry
         local RefreshHeaderTone = PageBuilderStages.InstallHeaderTone(entry)
@@ -927,10 +885,10 @@ function PageBuilderStages.InstallCollapsibleSection(b, ctx)
     end
 end
 --- Lazy accordion content. b:LazyCollapsibleSection builds a closed section's
---- content when it first opens instead of during the page build. Open sections,
---- hidden (search index) builds, opts.eager and M.EagerSections build at once,
---- exactly like a CollapsibleSection followed by its content. A closed section
---- arms three triggers and nothing else (no timer, no queue, no event): its
+--- content when it first opens instead of during the page build. Open sections
+--- build at once unless opts.deferOpen spreads them over the page's visible
+--- frames. Hidden (search index) builds and opts.eager build at once, exactly
+--- like a CollapsibleSection followed by its content. A closed section arms its
 --- chained state refresher, a body OnShow hook and entry._msuf2EnsureContent
 --- (W.EnsureSectionContent). A trigger under the configuration combat lock
 --- builds nothing and stays armed for the next show or refresh.
@@ -948,6 +906,12 @@ end
 function LazySection.RunContent(lazy)
     lazy.build(lazy.body, lazy.entry)
     if lazy.onBuilt then lazy.onBuilt(lazy.body) end
+end
+-- MSUF.RunEach's one item: ok only once the content returned.
+local ONE = { true }
+local function ContentTurn(_, _, lazy)
+    LazySection.RunContent(lazy)
+    lazy.ok = true
 end
 --- Builders inside the new content queued their relayout while it was built.
 --- Settle them first, so the owner lays out once with their final heights.
@@ -985,12 +949,13 @@ function LazySection.Build(lazy)
     if page then page._msuf2Building, page._msuf2BuildIncomplete = true, true end
     local refreshers = ctx.refreshers or (page and page.refreshers)
     local first = refreshers and #refreshers or 0
-    -- Kernel/MSUF_Boundary.lua: a raising build is reported and leaves no
-    -- building state behind. The page stays incomplete, so its next selection
-    -- rebuilds it, as after a raise in the page build itself.
-    local runStep = MSUF.RunHostAPIStep
-    local ok = true
-    if runStep then ok = runStep("Menu2 section content", LazySection.RunContent, lazy) else LazySection.RunContent(lazy) end
+    -- The content builds in a turn of its own: a raise goes to the error
+    -- handler with its own file:line and leaves no building state behind. The
+    -- page stays incomplete, so its next selection rebuilds it, as after a
+    -- raise in the page build itself.
+    lazy.ok = false
+    MSUF.RunEach(ONE, ContentTurn, lazy)
+    local ok = lazy.ok
     local owner = lazy.entry.builder
     if not enclosed then LazySection.SettleNested(ctx, owner) end
     if not ok then wasIncomplete = true end
@@ -1010,25 +975,79 @@ function LazySection.Build(lazy)
     if owner and owner.RelayoutCollapsibles then owner:RelayoutCollapsibles() end
     return lazy.ok
 end
+-- Builds one queued open body per visible frame. The frame is a child of the
+-- page wrapper, so a hidden page pauses the queue; it hides itself when empty.
+function LazySection.NextFrame(frame)
+    if M.IsConfigCombatLocked and M.IsConfigCombatLocked() then frame:Hide() return end
+    local pending = frame.pending
+    while #pending > 0 do
+        local lazy = table.remove(pending, 1)
+        lazy.queued = nil
+        if not lazy.built and LazySection.Wanted(lazy) then
+            LazySection.Build(lazy)
+            break
+        end
+    end
+    if #pending == 0 then
+        local afterLayout = frame.afterLayout
+        frame:Hide()
+        if afterLayout then afterLayout() end
+    end
+end
+-- Click handlers run before the OnUpdate pass: the game frame that showed the
+-- queue (the click that built or showed the page) builds nothing. Only the
+-- script waits; Ensure calls NextFrame directly and must never skip.
+function LazySection.OnUpdate(frame)
+    if frame.shownAt == GetTime() then return end
+    LazySection.NextFrame(frame)
+end
+function LazySection.Request(lazy)
+    if lazy.built or not LazySection.Wanted(lazy) then return end
+    if not lazy.deferOpen then return LazySection.Build(lazy) end
+    local ctx = lazy.ctx
+    local frame = ctx._msuf2OpenSectionFrame
+    if not frame then
+        frame = CreateFrame("Frame", nil, ctx.wrapper)
+        -- Created shown: hidden first, so the Show below fires OnShow on a visible page.
+        frame:Hide()
+        frame.pending = {}
+        frame:SetScript("OnUpdate", LazySection.OnUpdate)
+        frame:SetScript("OnShow", function(self) self.shownAt = GetTime() end)
+        frame:SetScript("OnHide", function(self) self.afterLayout = nil end)
+        ctx._msuf2OpenSectionFrame = frame
+    end
+    if not lazy.queued then
+        lazy.queued = true
+        frame.pending[#frame.pending + 1] = lazy
+    end
+    frame:Show()
+end
+--- An explicit request (exact search, a page resolver) scrolls right after it:
+--- the open bodies still queued on the shown page build first, in order, so
+--- nothing above the target grows later.
+function LazySection.Ensure(lazy)
+    local frame = lazy.ctx._msuf2OpenSectionFrame
+    while frame and frame:IsVisible() do LazySection.NextFrame(frame) end
+    return LazySection.Build(lazy)
+end
 function LazySection.Arm(ctx, body, entry, build, opts)
     local previous = entry._msuf2RefreshState
     local lazy = {
         ctx = ctx, body = body, entry = entry, build = build, onBuilt = opts.onBuilt,
-        deferWhileHidden = opts.deferWhileHidden, previous = previous,
+        deferWhileHidden = opts.deferWhileHidden, deferOpen = opts.deferOpen and entry.open, previous = previous,
         tracked = previous ~= nil and entry._msuf2TrackedRefreshState == previous,
     }
     lazy.refresh = function(state)
-        if not lazy.built and LazySection.Wanted(lazy) then LazySection.Build(lazy) end
+        LazySection.Request(lazy)
         if previous then return previous(state) end
     end
     entry._msuf2RefreshState = lazy.refresh
     if lazy.tracked then entry._msuf2TrackedRefreshState = lazy.refresh end
-    entry._msuf2EnsureContent = function() return LazySection.Build(lazy) end
+    entry._msuf2EnsureContent = function() return LazySection.Ensure(lazy) end
     if body.HookScript then
-        body:HookScript("OnShow", function()
-            if not lazy.built and LazySection.Wanted(lazy) then LazySection.Build(lazy) end
-        end)
+        body:HookScript("OnShow", function() LazySection.Request(lazy) end)
     end
+    if lazy.deferOpen then LazySection.Request(lazy) end
 end
 --- Builds a lazy section's content now (exact search, page resolvers). Takes
 --- the body (or outer) or its collapsible entry. True when the content exists:
@@ -1045,6 +1064,7 @@ end
 ---   build(body, entry)       the content; ends with FinishSection as usual
 ---   opts.shell(body, entry)  runs now: everything a closed header shows
 ---   opts.eager               true, or fn(ctx) returning true: build now
+---   opts.deferOpen           spread initially open bodies across visible frames
 ---   opts.deferWhileHidden    open, but the owning builder's panel is hidden:
 ---                            build on its first show
 ---   opts.onBuilt(body)       post-processing that needs the content widgets
@@ -1062,8 +1082,8 @@ function PageBuilderStages.InstallLazySection(b, ctx)
         if eager and eager ~= true then eager = eager(ctx) end
         -- A body this call did not create belongs to a build already running.
         local created = entry and (entry.guidedOrder == nil or entry.guidedOrder > before)
-        if eager or not created or M.EagerSections or ctx.hiddenBuild or (page and page.hiddenBuild)
-            or (entry.open and not (opts.deferWhileHidden and LazySection.ParentHidden(entry)))
+        if eager or not created or ctx.hiddenBuild or (page and page.hiddenBuild)
+            or (entry.open and not opts.deferOpen and not (opts.deferWhileHidden and LazySection.ParentHidden(entry)))
         then
             build(body, entry)
             if opts.onBuilt then opts.onBuilt(body) end
@@ -1098,16 +1118,6 @@ function PageBuilderStages.InstallSectionMethods(b, ctx, UpdateContentHeight)
     end
     function b:GlobalStyleHeader(title, subtitle, height)
         return W.GlobalStyleHeader(ctx, self, title, subtitle, height)
-    end
-    function b:Spacer(height)
-        self.y = self.y - (height or 10)
-        UpdateContentHeight(math.abs(self.y) + 28)
-        if self._collapsibleStartY then
-            self.layoutEntries[#self.layoutEntries + 1] = {
-                kind = "spacer",
-                height = height or 10,
-            }
-        end
     end
     --- Auto-height: derives a section's height from its content cursor instead of a
     --- hand-declared constant. Call after the section content is built. Works for
@@ -1383,32 +1393,3 @@ function W.SettingsRows(ctx, parent, spec)
     if col > 0 then y = y - rowH - rowGap end
     return { controls = controls, list = list, resets = resets, bottomY = y }
 end
-
--- Nested aura sections share height ownership and deferred parent relayout.
-local function CreateNestedAuraBuilder(ctx, parentBuilder, body)
-    local entry = body and body._msuf2CollapsibleEntry
-    if not (entry and W.PageBuilder) then return parentBuilder end
-    local bodyWidth = body._msuf2Width or parentBuilder.width or 720
-    local nestedCtx = setmetatable({
-        wrapper = body,
-        width = max(320, bodyWidth - 24),
-        key = ctx and ctx.key,
-        entry = ctx and ctx.entry,
-        _msuf2ContentX = 12,
-        _msuf2TopInset = 0,
-    }, { __index = ctx })
-    function nestedCtx:SetContentHeight(height, layoutOpts)
-        height = max(80, math.ceil(tonumber(height) or 80))
-        if entry.contentHeight == height then return end
-        entry.contentHeight = height
-        body:SetHeight(height)
-        if parentBuilder.RequestRelayoutCollapsibles then parentBuilder:RequestRelayoutCollapsibles(layoutOpts) end
-    end
-    local nestedBuilder = W.PageBuilder(nestedCtx)
-    entry._msuf2SettleContentLayout = function()
-        if nestedBuilder.RelayoutCollapsibles then nestedBuilder:RelayoutCollapsibles() end
-        nestedCtx:SetContentHeight(math.abs(nestedBuilder.y) + 42)
-    end
-    return nestedBuilder
-end
-W.CreateNestedAuraBuilder = CreateNestedAuraBuilder

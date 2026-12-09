@@ -7,7 +7,11 @@ f:close()
 source = assert(source:match("^(.-)function Engine:AdvanceGeneration"))
 local engine = {}
 local castbars = { Engine = engine, Utils = {}, PublicAPI = {} }
-assert(loadstring(source, "@" .. path))("test", { Require = function() return { Castbars = castbars } end })
+assert(loadstring(source, "@" .. path))("test", {
+    Require = function() return { Castbars = castbars } end,
+    Util = { IsSecret = function() return false end },
+    MSUF_Util = { CastbarRemainingTimeLimit = 300 },
+})
 local function Noop() end
 local a, b, c = function() end, function() end, function() end
 engine:Subscribe("budget", a)

@@ -1,5 +1,5 @@
 local _, MSUF = ...
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "MSUF_UF_Elements_Power.lua")
+local PreparePixelLayoutLeaf = MSUF.Util.PreparePixelLayoutLeaf
 
 local C = MSUF.UFBarTextCommon
 local UF = C.UF
@@ -369,7 +369,7 @@ local function EnsurePowerBorder(bar)
   if not parent then return nil end
   local host = bar.MSUFPowerBorderHost
   if not host then
-    host = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
+    host = PreparePixelLayoutLeaf(CreateFrame("Frame", nil, parent))
     if host.EnableMouse then host:EnableMouse(false) end
     bar.MSUFPowerBorderHost = host
   elseif host.GetParent and host:GetParent() ~= parent then
@@ -379,7 +379,7 @@ local function EnsurePowerBorder(bar)
   if edges and edges._host == host then return edges, host end
   edges = {}
   for i = 1, 4 do
-    local edge = PixelLayoutRegion(host:CreateTexture(nil, "OVERLAY", nil, 6))
+    local edge = PreparePixelLayoutLeaf(host:CreateTexture(nil, "OVERLAY", nil, 6))
     edge:SetColorTexture(0, 0, 0, 1)
     edges[i] = edge
   end
@@ -562,10 +562,12 @@ local function ResolveDetachedWidth(frame, power)
 end
 Power.ResolveDetachedWidth = ResolveDetachedWidth
 
-local function ResolveDetachedAnchor(power)
+local function ResolveDetachedAnchor(frame, power, sample)
   local anchor = MSUF.Optional("MSUF_ClassPowerContainer")
   if power.detachedAnchorClass == true and ClassPowerAnchorWidth() then
-    return anchor, "TOP", "BOTTOM"
+    -- A preview scene hangs on its owner's stand-in for the live container, never on a live frame.
+    if sample then anchor = frame._msufSceneClassPowerAnchor end
+    if anchor then return anchor, "TOP", "BOTTOM" end
   end
   if power.detachedAnchorMode == "LEGACY_TOPLEFT" then
     return nil, "TOPLEFT", "BOTTOMLEFT"
@@ -590,7 +592,7 @@ local function ApplyShapeMedia(frame, power, texture)
     end
     local edge = bar._msufDetachedShapeEdge
     if not edge then
-      edge = PixelLayoutRegion(bar:CreateTexture(nil, "OVERLAY", nil, 1))
+      edge = PreparePixelLayoutLeaf(bar:CreateTexture(nil, "OVERLAY", nil, 1))
       bar._msufDetachedShapeEdge = edge
     end
     if edge._msufPowerShapeAnchor ~= bar then
@@ -690,7 +692,7 @@ local function SetPowerFrameLevel(bar, level)
   bar._msufPowerFrameLevel = level
 end
 
-local function LayoutDetached(frame, bar, power, defaultHeight)
+local function LayoutDetached(frame, bar, power, defaultHeight, sample)
   local shape = NormalizeShape(power.shape)
   local size = shape == "ORB"
     and RoundPositive(power.orbSize, power.detachedHeight or defaultHeight or 6) or nil
@@ -698,7 +700,7 @@ local function LayoutDetached(frame, bar, power, defaultHeight)
   local height = size or RoundPositive(power.detachedHeight, defaultHeight or 6)
   local x = math_floor(Number(power.detachedX, 0) + 0.5)
   local y = math_floor(Number(power.detachedY, -4) + 0.5)
-  local anchor, point, relativePoint = ResolveDetachedAnchor(power)
+  local anchor, point, relativePoint = ResolveDetachedAnchor(frame, power, sample)
 
   bar:ClearAllPoints()
   bar:SetSize(math_max(1, width), math_max(1, height))
@@ -886,7 +888,7 @@ function Power.Create(frame, spec)
   local snapshotCount = frame.MSUFUnitKey == "player" and 12 or 1
   local createTrail = CreateLossTrailPool or CreateLossTrail
   local trail = createTrail and createTrail(frame, (spec and spec.texture) or WHITE, 0, snapshotCount) or nil
-  local bar = PixelLayoutRegion(CreateFrame("StatusBar", nil, frame._msufHealthVisualRoot or frame))
+  local bar = PreparePixelLayoutLeaf(CreateFrame("StatusBar", nil, frame._msufHealthVisualRoot or frame))
   bar:SetMinMaxValues(0, 100)
   bar:SetValue(0)
   bar:SetStatusBarTexture((spec and spec.texture) or WHITE)
@@ -912,7 +914,7 @@ function Power.Create(frame, spec)
 
   -- Keep the background below the sibling loss trail. Anchoring still follows
   -- the StatusBar for embedded and detached geometry.
-  local bg = PixelLayoutRegion((frame._msufHealthVisualRoot or frame):CreateTexture(nil, "BACKGROUND", nil, -1))
+  local bg = PreparePixelLayoutLeaf((frame._msufHealthVisualRoot or frame):CreateTexture(nil, "BACKGROUND", nil, -1))
   bg:SetAllPoints(bar)
   bg:SetColorTexture(0, 0, 0, spec and spec.backgroundAlpha or 0.72)
   frame.powerBarBG = bg
@@ -957,6 +959,19 @@ local function ApplyPowerMedia(frame, bar, power, spec, detached)
   return trail
 end
 
+function Power.LayoutInline(frame, bar, power, height)
+  local anchor = frame._msufBarLayoutAnchor or frame
+  bar:ClearAllPoints()
+  if power.embed == false then
+    bar:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -1)
+    bar:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -1)
+  else
+    bar:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 0, 0)
+    bar:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 0, 0)
+  end
+  bar:SetHeight(height)
+end
+
 function Power.Apply(frame, spec, sample)
   if not frame.targetPowerBar then Power.Create(frame, spec) end
   local bar = frame.targetPowerBar
@@ -974,22 +989,13 @@ function Power.Apply(frame, spec, sample)
   local detached = power.detached == true and true or nil
   frame._msufPowerBarDetached = detached
   if detached then
-    LayoutDetached(frame, bar, power, h)
+    LayoutDetached(frame, bar, power, h, sample)
   else
     bar._msufDetached = nil
     bar._msufDetachedWidth = nil
     local inlineLevel = frame.GetFrameLevel and ((frame:GetFrameLevel() or 1) + 1) or nil
     if inlineLevel then SetPowerFrameLevel(bar, inlineLevel) end
-    bar:ClearAllPoints()
-    if power.embed == false then
-      bar:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -1)
-      bar:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, -1)
-      bar:SetHeight(h)
-    else
-      bar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-      bar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-      bar:SetHeight(h)
-    end
+    Power.LayoutInline(frame, bar, power, h)
   end
   local trail = ApplyPowerMedia(frame, bar, power, spec, detached)
   -- Native fill axis for the inline/embedded bar. ApplyShapeMedia owns

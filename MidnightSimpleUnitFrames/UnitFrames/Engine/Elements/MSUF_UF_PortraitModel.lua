@@ -10,13 +10,11 @@ local EventBusUnregister = MSUF.Require("MSUF_EventBus_Unregister", "MSUF_UF_Por
 -- stay with MSUF_UF_Elements_Portrait.lua; this module only binds, sizes and
 -- frames the model and owns the instanced-combat rule.
 --
--- The only 2D fallback is instanced combat (dungeon, raid, PvP) on Midnight
--- and WoW Forever, and only for the units whose identity Blizzard restricts
--- there: target, target of target, pet target, focus, focus target, boss and
--- arena frames, plus party frames unless their option keeps 3D. Player and pet
--- always keep 3D. Bind answers false and the element resolves the native 2D
--- portrait exactly as it would for a 2D spec. Everywhere else the model stays,
--- including open-world combat and out-of-range or offline units.
+-- Midnight and WoW Forever use a native 2D portrait when Blizzard withholds
+-- the current unit's identity or refuses its PlayerModel binding. This can
+-- occur in the open world too. The instanced-combat setting also selects 2D
+-- for target, target of target, pet target, focus, focus target, boss, arena
+-- and party unless its option keeps 3D. Player and pet skip that setting.
 --
 -- Cost contract: SetUnit runs only when the bound unit token or identity
 -- changes or the element forces a model refresh (model/portrait events of the
@@ -37,9 +35,8 @@ local floor = math.floor
 local pairs = pairs
 local tonumber = tonumber
 
--- Midnight and WoW Forever make NPC identities secret in instanced combat.
--- Classic has no such restriction, so 3D stays on everywhere there.
-local INSTANCE_COMBAT_RULE = MSUF.Client.IsRetail == true
+-- Midnight and WoW Forever share the model API's unit identity restrictions.
+local RETAIL = MSUF.Client.IsRetail == true
 
 -- Pan travel at +-100 %: a quarter of the model box on each axis.
 local PAN_TRAVEL = 0.25
@@ -239,7 +236,7 @@ end
 
 --- A frame with a 3D spec. Registers the combat rule on first use only.
 function Model.Track(frame)
-  if not INSTANCE_COMBAT_RULE or not frame or tracked[frame] then return end
+  if not RETAIL or not frame or tracked[frame] then return end
   tracked[frame] = true
   trackedCount = trackedCount + 1
   if ruleRegistered then return end
@@ -266,28 +263,36 @@ end
 
 -- ---------------------------------------------------------------- binding
 
---- SetUnit's result is ignored on purpose: instanced combat is the only reason
---- for the 2D portrait, so a refused or slow load keeps the model frame.
 local function BindUnit(model, unit, guid, generation, visible)
   if visible ~= false then SetShown(model, true) end
-  model:SetUnit(unit)
+  local accepted = model:SetUnit(unit)
+  if RETAIL and (IsSecret(accepted) or accepted == false) then
+    -- A refused request can leave the previously bound model on screen.
+    model._msufUnit, model._msufGUID, model._msufGeneration = nil, nil, nil
+    SetShown(model, false)
+    return false
+  end
   model._msufUnit, model._msufGUID, model._msufGeneration = unit, guid, generation
   ApplyCamera(model)
+  return true
 end
 
 --- Live frames. `guid` may be passed when the caller already read a plain one.
 --- `generation` is the element's identity counter for target, focus and their
 --- targets; while a GUID is secret it is the only proof of an unchanged unit.
---- Returns false only under the instanced-combat rule (or without a model).
+--- Returns false when the unit needs the native 2D portrait.
 --- `visible` false binds without showing (an active cast icon covers it).
 function Model.Bind(frame, holder, unit, p, guid, force, visible, generation)
   if not unit or RuleBlocks(frame, p) then return false end
-  local model = holder.model3D or Model.Ensure(holder)
-  if not model then return false end
   if guid == nil then
     guid = UnitGUID and UnitGUID(unit)
-    if IsSecret(guid) then guid = nil end
+    if IsSecret(guid) then
+      if RETAIL then return false end
+      guid = nil
+    end
   end
+  local model = holder.model3D or Model.Ensure(holder)
+  if not model then return false end
   local same = model._msufUnit == unit
   if same then
     if guid ~= nil then
@@ -297,7 +302,7 @@ function Model.Bind(frame, holder, unit, p, guid, force, visible, generation)
     end
   end
   if force == true or not same then
-    BindUnit(model, unit, guid, generation, visible)
+    if not BindUnit(model, unit, guid, generation, visible) then return false end
   elseif guid ~= nil then
     model._msufGeneration = generation
   end
@@ -317,7 +322,7 @@ function Model.BindScene(holder, unit, p)
     if IsSecret(guid) then guid = nil end
   end
   if model._msufUnit ~= unit or model._msufGUID ~= guid then
-    BindUnit(model, unit, guid, nil, true)
+    if not BindUnit(model, unit, guid, nil, true) then return false end
   end
   SetShown(model, true)
   return true

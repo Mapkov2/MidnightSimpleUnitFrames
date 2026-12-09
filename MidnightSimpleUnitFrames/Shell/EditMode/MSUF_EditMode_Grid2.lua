@@ -275,13 +275,8 @@ local SetEnabled = External.CreateEnabledSetter(General, SETTING, Activate, Deac
 Export("MSUF_Grid2EditMode_IsAvailable", function() return Layout() ~= nil end)
 Export("MSUF_Grid2EditMode_SetEnabled", SetEnabled)
 
+--- Registered only while a scale restore waits for combat to end.
 eventFrame = CreateFrame and CreateFrame("Frame")
-if eventFrame then
-    eventFrame:RegisterEvent("ADDON_LOADED")
-    eventFrame:SetScript("OnEvent", function(_, event, addon)
-        if event == "ADDON_LOADED" and addon == "Grid2" and Enabled() then Activate()
-        elseif event == "PLAYER_REGEN_ENABLED" then RestoreAfterScale() end
-    end)
-end
+if eventFrame then eventFrame:SetScript("OnEvent", RestoreAfterScale) end
 
-External.ActivateAtLogin(Enabled, Activate)
+External.ActivateAtLogin(Enabled, Activate, "Grid2")

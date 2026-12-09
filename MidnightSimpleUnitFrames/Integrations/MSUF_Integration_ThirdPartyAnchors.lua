@@ -68,17 +68,6 @@ local function RunOptional(name, ...)
 end
 local format = string.format
 
--- Cold discovery and source-change callbacks may enter another addon's code.
--- Isolate each provider independently; later events and bounded retries can
--- acquire it again. Retain both refresh results for combat deferral.
-local function IsolateAnchorProvider(label, callback)
-    local state = { label = label }
-    return function(...)
-        local ok, result, detail = MSUF.RunIntegrationCall(state, callback, ...)
-        if ok then return result, detail end
-    end
-end
-
 local ARCUI_ANCHOR_EVENT = "ArcUI.AnchorProxy.SizeChanged"
 local SKIRON_ANCHOR_EVENT = "SkironCooldownManager.AnchorProxy.SizeChanged"
 local SKIRON_RETRY_DELAYS = { 0, 0.05, 0.20, 0.60, 1.20, 2.00 }
@@ -136,6 +125,9 @@ local suiteCooldownResolveState = { generation = 0 }
 local suiteCooldownActiveSources = {}
 -- [frame] = observer progress and the viewer name its hooks refresh.
 local observedSuiteCooldownSources = setmetatable({}, { __mode = "k" })
+-- [frame] = true while a geometry read of it runs. A read that raised leaves it
+-- set: that frame answers nil until /reload or a provider switch clears it.
+local brokenAnchorFrames = setmetatable({}, { __mode = "k" })
 local automaticCooldownProviderId
 local automaticCooldownProviderLabel
 local automaticCooldownProviderResolved = false
@@ -211,8 +203,9 @@ local function RefreshAutomaticCooldownAnchorConsumers(reanchor)
     end
 
     local editMode = Optional("MSUF_EM2")
+    -- HUD.Show refreshes its controls, and a closed menu's pages refresh on show once the data is dirty.
     local hud = editMode and editMode.HUD
-    if hud and type(hud.RefreshControls) == "function" then hud.RefreshControls(true) end
+    if hud and hud.IsShown and hud.IsShown() then hud.RefreshControls(true) end
 
     local menu = MSUF.MSUF2 or Optional("MSUF2")
     if menu and type(menu.RequestRefresh) == "function" then
@@ -239,6 +232,7 @@ local function RefreshAutomaticCooldownProvider(notify)
     if changed then
         cooldownConsentPromptProviderId = nil
         HideCooldownConsentPrompts()
+        for frame in pairs(brokenAnchorFrames) do brokenAnchorFrames[frame] = nil end
     end
     if changed and notify ~= false then
         local general = GeneralDB()
@@ -429,15 +423,12 @@ local function ShowFirstCooldownConsent(data)
     })
 end
 
-local suiteConsentState = { label = "Suite anchor consent" }
-
 local function MaybeShowCooldownConsent()
     local providerId, providerLabel = MSUF.GetAutomaticCooldownAnchorProvider()
     -- Consent offers the Cooldown Manager layout; a client that cannot host
     -- the anchor has nothing to ask about.
     if not cooldownAnchorSupported then return false end
-    local ok, busy = MSUF.RunIntegrationCall(suiteConsentState, MSUF.SuiteLink.InstallerBusy)
-    if not ok or busy then return false end
+    if MSUF.SuiteLink.InstallerBusy() then return false end
     if not providerId or cooldownConsentPromptProviderId == providerId then return false end
     local general = GeneralDB()
     if type(general) ~= "table" then return false end
@@ -478,11 +469,7 @@ end
 -- Cooldown providers may anchor their public frame to a restricted AuraContainer
 -- child. On 12.1 that makes geometry accessors return secret numbers, which must
 -- never enter Lua comparisons or arithmetic. Restrictions precede native reads.
-local function GetUsableCooldownAnchorSize(frame, requireHeight, requireSetPoint)
-    if not frame or IsSecretValue(frame) or frame == UIParent or frame == WorldFrame then
-        return nil
-    end
-
+local function ReadCooldownAnchorSize(frame, requireHeight, requireSetPoint)
     -- Access restrictions are checked before reading geometry. They describe
     -- unavailable input; an exception from an allowed accessor still propagates.
     local forbidden = ReadOptionalFrameFlag(frame, "IsForbidden")
@@ -507,6 +494,21 @@ local function GetUsableCooldownAnchorSize(frame, requireHeight, requireSetPoint
     return width, height
 end
 
+-- These exported layout probes also read cached provider frames after login.
+-- A broken geometry method must leave the caller free to try another anchor:
+-- the frame is marked before its reads and unmarked after them, so a raise
+-- cuts this pass and that frame reads as nil from the next pass on.
+local function GetUsableCooldownAnchorSize(frame, requireHeight, requireSetPoint)
+    if not frame or IsSecretValue(frame) or frame == UIParent or frame == WorldFrame
+        or brokenAnchorFrames[frame] then
+        return nil
+    end
+    brokenAnchorFrames[frame] = true
+    local width, height = ReadCooldownAnchorSize(frame, requireHeight, requireSetPoint)
+    brokenAnchorFrames[frame] = false
+    return width, height
+end
+
 local function ProbeCooldownAnchorScales(frame, targetFrame)
     local sourceScale, targetScale = 1, 1
     local getSourceScale = frame.GetEffectiveScale
@@ -521,9 +523,16 @@ end
 local function GetCooldownAnchorScaledWidth(frame, targetFrame, knownWidth)
     if IsSecretValue(knownWidth) then return nil end
     local width = knownWidth
-    if width == nil then width = GetUsableCooldownAnchorSize(frame) end
+    -- A width the size read answered means its frame is a valid, unmarked key.
+    if width ~= nil then
+        if not frame or IsSecretValue(frame) or brokenAnchorFrames[frame] then return nil end
+    else
+        width = GetUsableCooldownAnchorSize(frame)
+    end
     if type(width) ~= "number" or width <= 0 then return nil end
+    brokenAnchorFrames[frame] = true
     local sourceScale, targetScale = ProbeCooldownAnchorScales(frame, targetFrame)
+    brokenAnchorFrames[frame] = false
     if IsSecretValue(sourceScale) or IsSecretValue(targetScale)
         or type(sourceScale) ~= "number" or type(targetScale) ~= "number" then
         return nil
@@ -532,11 +541,6 @@ local function GetCooldownAnchorScaledWidth(frame, targetFrame, knownWidth)
     if targetScale <= 0 then targetScale = 1 end
     return width * sourceScale / targetScale
 end
-
--- These exported layout probes also read cached provider frames after login.
--- A broken geometry method must leave the caller free to try another anchor.
-GetUsableCooldownAnchorSize = IsolateAnchorProvider("cooldown anchor geometry", GetUsableCooldownAnchorSize)
-GetCooldownAnchorScaledWidth = IsolateAnchorProvider("cooldown anchor scale", GetCooldownAnchorScaledWidth)
 
 MSUF.GetUsableCooldownAnchorSize = GetUsableCooldownAnchorSize
 MSUF.GetCooldownAnchorScaledWidth = GetCooldownAnchorScaledWidth
@@ -1057,7 +1061,6 @@ refreshArcUIAnchor = function(sizeChanged)
     NotifyCooldownAnchorTransition(transition ~= nil, transition, sizeChanged)
     return source ~= nil
 end
-refreshArcUIAnchor = IsolateAnchorProvider("ArcUI anchor", refreshArcUIAnchor)
 
 refreshSkironAnchorProxy = function(source, isActiveProxy, sizeChanged)
     local proxy, changed, transition, deferred = EnsureSkironAnchorProxy(source, isActiveProxy)
@@ -1065,7 +1068,6 @@ refreshSkironAnchorProxy = function(source, isActiveProxy, sizeChanged)
     NotifyCooldownAnchorTransition(changed, transition, sizeChanged)
     return proxy ~= nil
 end
-refreshSkironAnchorProxy = IsolateAnchorProvider("Skiron anchor", refreshSkironAnchorProxy)
 
 refreshCoolinatorAnchor = function(sizeChanged)
     local source, changed, transition, deferred = EnsureCoolinatorAnchorSource()
@@ -1073,7 +1075,6 @@ refreshCoolinatorAnchor = function(sizeChanged)
     NotifyCooldownAnchorTransition(changed, transition, sizeChanged)
     return source ~= nil
 end
-refreshCoolinatorAnchor = IsolateAnchorProvider("Coolinator anchor", refreshCoolinatorAnchor)
 
 refreshSuiteCooldownAnchor = function(viewerName, sizeChanged)
     local source, changed, transition, deferred = EnsureSuiteCooldownAnchorSource(viewerName)
@@ -1085,7 +1086,6 @@ refreshSuiteCooldownAnchor = function(viewerName, sizeChanged)
     end
     return source ~= nil
 end
-refreshSuiteCooldownAnchor = IsolateAnchorProvider("Suite anchor", refreshSuiteCooldownAnchor)
 
 -- Every Suite bar MSUF follows, Essential first. True once all are acquired,
 -- so the retry ladder runs all its steps while a Suite bar is switched off.
@@ -1097,13 +1097,22 @@ local function refreshSuiteCooldownAnchors(sizeChanged)
     return all
 end
 
+-- list: the one-item list for a step in its own turn (MSUF.RunEach). The
+-- Ellesmere ladder's refresh is such a step and writes its result here last:
+-- after a raise (reported) both stay nil, so the ladder still steps on and
+-- releases ellesmereCooldownResolvePending. One ladder runs at a time (that flag).
+local anchorTurn = { list = { true }, acquired = nil, deferred = nil }
+
 local function refreshEllesmereCooldownAnchor()
+    local step = anchorTurn
     local source, changed, transition, deferred = EnsureEllesmereCooldownAnchorSource()
-    if deferred then return source ~= nil, true end
+    if deferred then
+        step.acquired, step.deferred = source ~= nil, true
+        return
+    end
     NotifyCooldownAnchorTransition(changed, transition, nil)
-    return source ~= nil, false
+    step.acquired, step.deferred = source ~= nil, false
 end
-refreshEllesmereCooldownAnchor = IsolateAnchorProvider("EllesmereUI anchor", refreshEllesmereCooldownAnchor)
 
 -- One bounded retry ladder: try now, then after each SKIRON_RETRY_DELAYS step until
 -- refresh() reports success. A newer ladder on the same state supersedes this one.
@@ -1153,8 +1162,10 @@ local function ScheduleEllesmereCooldownAnchorResolve()
             DeferEllesmereCooldownResolve()
             return
         end
-        local acquired, deferred = refreshEllesmereCooldownAnchor()
-        if acquired or deferred then
+        local step = anchorTurn
+        step.acquired, step.deferred = nil, nil
+        MSUF.RunEach(step.list, refreshEllesmereCooldownAnchor)
+        if step.acquired or step.deferred then
             ellesmereCooldownResolvePending = false
             return
         end
@@ -1249,20 +1260,27 @@ local function RegisterSuiteCooldownAnchor()
     return true
 end
 
-RegisterSuiteCooldownAnchor = IsolateAnchorProvider("Suite anchor registration", RegisterSuiteCooldownAnchor)
-RegisterArcUIAnchor = IsolateAnchorProvider("ArcUI anchor registration", RegisterArcUIAnchor)
-RegisterSkironAnchorProxy = IsolateAnchorProvider("Skiron anchor registration", RegisterSkironAnchorProxy)
-RegisterCoolinatorAnchor = IsolateAnchorProvider("Coolinator anchor registration", RegisterCoolinatorAnchor)
-RegisterEllesmereCooldownAnchor = IsolateAnchorProvider("EllesmereUI anchor registration", RegisterEllesmereCooldownAnchor)
+-- Provider work that runs each step in its own turn: a provider that raises
+-- does not stop the next one. register: in this order at login and each
+-- loading screen. regen: the refreshes deferred by combat, cleared up front.
+local ANCHOR_PASSES = {
+    register = { RegisterSuiteCooldownAnchor, RegisterArcUIAnchor, RegisterSkironAnchorProxy,
+        RegisterCoolinatorAnchor, RegisterEllesmereCooldownAnchor },
+    regen = {
+        suite = function() refreshSuiteCooldownAnchors() end,
+        arcUI = function() refreshArcUIAnchor(true) end,
+        skiron = function() refreshSkironAnchorProxy(nil, false, true) end,
+        coolinator = function() refreshCoolinatorAnchor() end,
+    },
+}
+
+local function RunPassStep(_, step)
+    step()
+end
 
 local function RegisterThirdPartyAnchors()
-    if not loginReached then return false end
-    local suite = RegisterSuiteCooldownAnchor()
-    local arcUI = RegisterArcUIAnchor()
-    local skiron = RegisterSkironAnchorProxy()
-    local coolinator = RegisterCoolinatorAnchor()
-    local ellesmere = RegisterEllesmereCooldownAnchor()
-    return suite or arcUI or skiron or coolinator or ellesmere
+    if not loginReached then return end
+    MSUF.RunEach(ANCHOR_PASSES.register, RunPassStep)
 end
 
 MSUF.RegisterThirdPartyAnchors = RegisterThirdPartyAnchors
@@ -1294,18 +1312,20 @@ watcher:SetScript("OnEvent", function(self, event, addon)
         coolinatorSourceHookPending = false
         coolinatorRefreshAfterCombat = false
         ellesmereCooldownRefreshAfterCombat = false
-        if refreshSuite then refreshSuiteCooldownAnchors() end
-        if refreshArcUI then refreshArcUIAnchor(true) end
-        if refreshSkiron then refreshSkironAnchorProxy(nil, false, true) end
-        if refreshCoolinator then refreshCoolinatorAnchor() end
+        local one, regen = anchorTurn.list, ANCHOR_PASSES.regen
+        if refreshSuite then MSUF.RunEach(one, regen.suite) end
+        if refreshArcUI then MSUF.RunEach(one, regen.arcUI) end
+        if refreshSkiron then MSUF.RunEach(one, regen.skiron) end
+        if refreshCoolinator then MSUF.RunEach(one, regen.coolinator) end
         if refreshEllesmere then ScheduleEllesmereCooldownAnchorResolve() end
         if showCooldownConsent then MaybeShowCooldownConsent() end
         return
     end
+    -- The consent prompt comes last: a raising Suite query then skips nothing
+    -- else in this event.
     if event == "ADDON_LOADED" then
         if not AUTOMATIC_COOLDOWN_ADDON_IDS[addon] then return end
         RefreshAutomaticCooldownProvider(true)
-        MaybeShowCooldownConsent()
         if addon == SUITE_COOLDOWN_ADDON then
             RegisterSuiteCooldownAnchor()
         elseif addon == "ArcUI" then
@@ -1317,12 +1337,13 @@ watcher:SetScript("OnEvent", function(self, event, addon)
         elseif addon == "EllesmereUICooldownManager" then
             RegisterEllesmereCooldownAnchor()
         end
+        MaybeShowCooldownConsent()
         return
     end
     RefreshAutomaticCooldownProvider(true)
-    MaybeShowCooldownConsent()
     RegisterThirdPartyAnchors()
     if event == "PLAYER_LOGIN" then ScheduleMissingCooldownAnchorWarning() end
+    MaybeShowCooldownConsent()
 end)
 
 if cooldownAnchorClientSupported and EventRegistry then

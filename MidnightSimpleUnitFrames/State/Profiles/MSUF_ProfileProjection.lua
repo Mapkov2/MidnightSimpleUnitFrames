@@ -73,6 +73,7 @@ aurasOwnBuffHighlightColor = true,
 -- opacity, and opt-in exclusions for informational elements. They are unit
 -- frame settings, not colours (the registry declares them unitframes).
 local MSUF_UNITFRAME_ALPHA_KEYS = {
+    opacityEnabled = true,
     fadeInOnShow = true,
     hpBarAlpha = true,
     powerBarAlpha = true,
@@ -490,7 +491,7 @@ local NO_CARRIED = {}
 local PORTABLE_STYLE = {
     "iconSize", "spacing", "iconZoom", "iconHeightPercent", "iconShape", "buffGroupIconSize", "debuffGroupIconSize",
     "buffSpacing", "debuffSpacing", "styleBorderEnabled", "styleBorderStyle", "styleBorderThickness", "styleBorderColor",
-    "styleShadowEnabled", "styleShadowSize", "styleShadowColor",
+    "styleShadowEnabled", "styleShadowSize", "styleShadowColor", "animateNewIcons",
 }
 
 local function IsAuraVariantField(field)

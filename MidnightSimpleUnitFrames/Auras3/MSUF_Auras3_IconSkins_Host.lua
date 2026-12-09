@@ -7,8 +7,8 @@ local _, MSUF = ...
 local type, select = type, select
 local A3 = assert(MSUF.MSUF_Auras3)
 local Skins = assert(A3.IconSkins)
--- Kernel/MSUF_Boundary.lua: a raising listener is reported and the next runs.
-local RunHostAPIStep = assert(MSUF.RunHostAPIStep)
+-- The fallback serves the read-only Suite contract fixtures, which load this file without the Kernel.
+local RunEach = MSUF.RunEach or function(list, fn, ...) for key, value in pairs(list) do fn(key, value, ...) end end
 local Shape = A3.IconShape
 local RECTANGLE = Shape.RECTANGLE
 local CUSTOM = Skins.CUSTOM
@@ -227,16 +227,19 @@ local function DefaultSignature()
     return concat(PARTS, ":", 1, 11)
 end
 
+local function NotifyListener(_, key, reason)
+    local fn = listeners[key]
+    if fn then fn(reason) end
+end
+
 function Skins.NotifyChanged(reason)
     -- Reading the committed default releases a freeze whose edits applied.
     local signature = #keys > 0 and DefaultSignature() or nil
     if Skins.TakeProfileSwitch() then reason = "profile" end
     if #keys == 0 or signature == told then return end
     told = signature
-    for i = 1, #keys do
-        local fn = listeners[keys[i]]
-        if fn then RunHostAPIStep("icon skin listener", fn, reason) end
-    end
+    -- A subscribe from a listener appends a key this walk may reach; told is already set.
+    RunEach(keys, NotifyListener, reason)
 end
 
 Skins.Host = {

@@ -87,7 +87,7 @@ if painter then
 end
 animation.enabled, animation.Elapsed = enabled, elapsed
 mw.M.HideSlashMenuAndMinibar(mw.win)
-assert(mw.M.Open("uf_player") ~= false)
+assert(mw:OpenNativePage("uf_player") ~= false)
 mw:RunTimers()
 assert(preview.active._msufPreviewScene.complete, "unit scene did not resume")
 assert(legacyCalls == 0, "runtime preview still depends on compatibility animation exports")

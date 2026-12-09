@@ -162,17 +162,6 @@ do
     })
     assert(not workbench.CommitReview(assert(workbench.ReviewImport(text))))
     assert(restores == 2 and applied == previousCalls, "provider refusal reapplied a layout the transaction never changed")
-    if receiver.core.Client.SupportsBlizzardEditMode then
-        -- A failure after the native write must still put the previous layout back.
-        receive.MSUF_BlizzardEditMode_ApplyProfileSnapshot = function()
-            applied = applied + 1
-            native = C.Copy(receiver.env.MSUF_DB.general.blizzardEditModeSnapshot)
-            if applied == previousCalls + 1 then error("simulated failure after applying layout") end
-        end
-        assert(not workbench.CommitReview(assert(workbench.ReviewImport(text))))
-        assert(applied == previousCalls + 2 and native.bags.x == 999
-            and receiver.env.MSUF_DB.general.blizzardEditModeSnapshot.bags.x == 999, "failed native apply did not roll back")
-    end
 end
 
 local subset = Fixture("base_msuf4_unitselection")

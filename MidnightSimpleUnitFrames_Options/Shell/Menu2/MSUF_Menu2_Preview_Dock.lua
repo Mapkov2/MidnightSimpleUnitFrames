@@ -3,7 +3,7 @@ local M = MSUF.MSUF2
 local H = M.PreviewHelpers
 local FILE = "Shell/Menu2/MSUF_Menu2_Preview_Dock.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
-local Fallbacks, floor, min = M.Fallbacks, math.floor, math.min
+local Fallbacks, floor, min, wipe = M.Fallbacks, math.floor, math.min, wipe
 local shared = H._Shared
 local ThemedFont, FlatBackdrop = shared.ThemedFont, shared.FlatBackdrop
 local SetShownText, PREVIEW_CHROME_FALLBACK = shared.SetShownText, shared.PREVIEW_CHROME_FALLBACK
@@ -92,13 +92,23 @@ end
 function H.RefreshSelectedLayerButtons(owner, selectedHandle, buttonsField)
     if not owner then return end
     local selectedKey = selectedHandle and selectedHandle._previewLayerKey or nil
-    if owner._msuf2SelectedPreviewLayerKey == selectedKey then return end
+    local previousKey = owner._msuf2SelectedPreviewLayerKey
+    if previousKey == selectedKey then return end
     owner._msuf2SelectedPreviewLayerKey = selectedKey
+    -- A chip only reads "selected" for its own key: just the one that lost the selection and the one that gained it change.
     local buttons = owner[buttonsField or "layerButtons"] or {}
+    -- A closed rail repaints every chip when it opens (the unit preview's PaintLayerRail).
+    local rail = owner.PaintLayerRail and buttons[1] and buttons[1]:GetParent()
+    if rail and not rail:IsShown() then
+        owner._msuf2LayerRailStale = true
+        return
+    end
     for i = 1, #buttons do
         local button = buttons[i]
-        if button and button.Refresh then button:Refresh()
-        elseif button and button.refresh then button:refresh() end
+        if button and (button.key == previousKey or button.key == selectedKey) then
+            if button.Refresh then button:Refresh()
+            elseif button.refresh then button:refresh() end
+        end
     end
 end
 --- Chip rows measure themselves so a caller can flow them horizontally; the
@@ -222,6 +232,48 @@ function H.LiveStateDriverGate(driver, event, box)
         return true
     end
     return false
+end
+
+-- The live-state events that only change values a render reads through LiveUnitData.
+local LIVE_VALUE_EVENTS = { UNIT_HEALTH = true, UNIT_MAXHEALTH = true, UNIT_POWER_UPDATE = true, UNIT_MAXPOWER = true,
+    UNIT_ABSORB_AMOUNT_CHANGED = true }
+-- The group render's guard (GroupPreview_Plan BuildScene): the unit preview model owns the sample, nil in combat or without the unit.
+local function LiveSample(key, manaSource)
+    local preview = MSUF.UFPreview
+    return preview and preview.LiveUnitData and preview.LiveUnitData(key, manaSource) or nil
+end
+-- The target preview also shows its target's name (UnitPreview_Render ResolveInputs).
+local function LiveInlineName(key)
+    local inline = key == "target" and LiveSample("targettarget")
+    return inline and inline.name or nil
+end
+--- Keeps a copy of the live values the preview's render just read for key, with manaSource as it passed it: the
+--- live-state drivers compare their value events with it. A nil key keeps none: an animated render, a hidden preview.
+function H.NoteLiveShown(box, key, manaSource)
+    local shown = box._msuf2LiveShown
+    if shown then wipe(shown) else
+        shown = {}
+        box._msuf2LiveShown = shown
+    end
+    local live = key and LiveSample(key, manaSource)
+    if live then
+        for field, value in pairs(live) do shown[field] = value end
+    end
+    box._msuf2LiveShownInline = live and LiveInlineName(key) or nil
+end
+--- True when event only changes live values and each one the last render read for key is still the same: no repaint needed.
+function H.LiveValuesShown(box, event, key, manaSource)
+    local shown = box._msuf2LiveShown
+    if not (LIVE_VALUE_EVENTS[event] and shown) then return false end
+    local live = LiveSample(key, manaSource)
+    if not live then return false end
+    for field, value in pairs(live) do
+        if shown[field] ~= value then return false end
+    end
+    for field in pairs(shown) do
+        if live[field] == nil then return false end
+    end
+    return LiveInlineName(key) == box._msuf2LiveShownInline
 end
 
 --- A region list kept on owner (owner[cacheField][field]) and refilled with
@@ -496,7 +548,6 @@ function H.ApplyDockedPreviewLayout(box, rail, surface, bottomInset, raiseRail)
     else
         surface:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -12, bottomInset)
     end
-    if box._msuf2ElementPicker then box._msuf2ElementPicker:Show() end
 end
 
 --- Flows measured layer chips into `rail`, wrapping when a row is full.

@@ -77,7 +77,8 @@ if supported then
     end
     for _, unit in ipairs(units) do
         local frame = env.CreateFrame("Button", nil, env.UIParent)
-        frame.MSUFUnitKey = unit
+        -- A spawned unit frame carries its activate method (Factory_Spawn SpawnFrame); the factory calls it on apply.
+        frame.MSUFUnitKey, frame._msufActivate = unit, function() end
         UF.frames[unit] = frame
     end
     Apply()
@@ -138,40 +139,48 @@ if supported then
     assert(removals == count * 2, "profile replacement did not disable focus")
 end
 
--- Exercise the 7.0 schema row, its setter and the actual section reset.
+-- The focus option is a Whole frame row of the Boss and Arena editors, not of any other unit.
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor, { page = "home", clientScriptBindings = true })
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+local mw = MenuWorld.Open(root, flavor, { clientScriptBindings = true, tocMetadata = true,
+    beforeCore = function(menuWorld)
+        MenuWorld.InstallNativeUnitInputs(menuWorld)
+        local menuEnv = menuWorld.env
+        menuEnv.C_EncodingUtil = codec.New()
+        menuEnv.Enum = setmetatable({ CompressionMethod = codec.CompressionMethod, CompressionLevel = codec.CompressionLevel },
+            { __index = menuEnv.Enum })
+    end })
 local M = mw.M
-local function Build(page)
-    assert(mw:Select(page) ~= false)
-    mw:RunTimers(20000)
-    local entry = assert(M.cache[page])
-    local section = assert(entry.sections.frame_basics)
-    section._msuf2CollapsibleEntry.SetOpenImmediate(true)
-    mw:RunTimers(20000)
-    return entry, section
-end
-local function Find(entry)
-    for _, widget in ipairs(entry.searchWidgets or {}) do
-        local spec = widget._msuf2ControlSchema
-        if spec and spec.key == "rightClickFocusInCombat" then return widget end
-    end
-end
-local target = Build("uf_target")
-assert(not Find(target), "focus toggle leaked onto target")
+assert(not Rows.Find(Rows.Open(mw, "target"), "target.rightClickFocusInCombat"), "focus toggle leaked onto target")
 if supported then
-    local entry, section = Build("uf_" .. scope)
-    local toggle = assert(Find(entry), "focus schema row missing")
-    local set = M.ControlSchema.Setter(toggle._msuf2ControlSchema)
+    M.EnsureDB()[scope].enabled = true
+    local toggle = Rows.Show(mw, scope, scope .. ".rightClickFocusInCombat")
+    local set = toggle._msuf2CommandAction.set
     set(true)
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "schema setter did not enable focus")
+    assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "editor row did not enable focus")
     set(false)
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat == false, "schema setter did not disable focus")
+    assert(M.EnsureDB()[scope].rightClickFocusInCombat == false, "editor row did not disable focus")
+
+    -- The factory profile has no value for this key, so the part reset puts the key back to absent (as 7.0's section reset did),
+    -- which the row reads as off, and one Undo brings the saved value back.
+    local ui, Reset = Rows.Open(mw, scope), M.UnitEditorReset
+    local part = assert(ui.partByKey["Whole frame"], "no Whole frame part")
+    Rows.Show(mw, scope, scope .. ".rightClickFocusInCombat")
+    local quiet = Reset.Count(ui, part)
     set(true)
-    M.UnitSectionsShared.FactoryProfile = function() return { [scope] = { rightClickFocusInCombat = false } } end
-    local more = assert(section._msuf2CollapsibleEntry._msuf2SectionActions)
-    more:GetScript("OnClick")(more)
-    assert(more._msuf2GetSectionPopup()._msuf2ResetSection(), "section reset refused")
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat ~= true, "section reset left focus enabled")
+    assert(Reset.Count(ui, part) == quiet + 1, "the part reset does not count the focus option")
+    local prompt, shown = M.ShowPrompt, nil
+    M.ShowPrompt = function(_, spec) shown = spec end
+    assert(Reset.Prompt(ui, part), "the part reset lists no change")
+    M.ShowPrompt = prompt
+    assert(shown.text:find("Right-click focus in combat", 1, true), "the part reset does not name the focus option")
+    M.SyncExternalHistoryState()
+    assert(shown.onAccept() == true, "the part reset refused")
+    assert(M.EnsureDB()[scope].rightClickFocusInCombat == nil, "the part reset did not clear the focus option")
+    assert(Reset.Count(ui, part) == quiet, "the part reset still counts the focus option")
+    assert(M.Undo(), "the part reset left no undo step")
+    mw:RunTimers()
+    assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "one Undo did not bring the focus option back")
 end
 print(scope .. " right-click focus: PASS (" .. flavor .. ")")

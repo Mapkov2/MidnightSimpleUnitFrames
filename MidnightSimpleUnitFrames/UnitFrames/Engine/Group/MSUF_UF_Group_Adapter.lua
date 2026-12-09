@@ -13,7 +13,7 @@ local next = next
 local InCombatLockdown = InCombatLockdown
 local issecretvalue = issecretvalue
 -- Kernel/MSUF_Util.lua export; the Kernel loads before every group file.
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "UnitFrames/Engine/Group/MSUF_UF_Group_Adapter.lua")
+local PixelLayoutRegion = MSUF.Client.IsRetail and MSUF.Require("MSUF_PixelLayoutRegion", "UnitFrames/Engine/Group/MSUF_UF_Group_Adapter.lua")
 -- The rounded frames module publishes its group callbacks only while it is
 -- enabled; Public mirrors each export, so a read sees the live toggle.
 local Public = MSUF.Public
@@ -108,18 +108,29 @@ function GF.EndHeaderLayoutRebind(header)
   return true
 end
 
-local function RestoreHeaderLayoutRebind(_, header, active, previousHeader, previousDepth)
-  headerLayoutRebindHeader = previousHeader
-  headerLayoutRebindDepth = previousDepth
+-- The header layout, child rebind and header scan run as one-item turns of MSUF.RunEach, so a raise cannot leave
+-- the layout ownership, the rebind depth, the aura topology batch or UF._msufApplyingSpec stuck. A step whose site
+-- must know stores turnResult as its last statement; the site reads it right after the turn and puts ONE_TURN back,
+-- so ONE_TURN still there means the turn did not finish, also when turns nest.
+local ONE_TURN = { true }
+local turnResult = ONE_TURN
+
+local function RunHeaderLayoutStep(_, _, step, ...)
+  turnResult = step(...)
 end
 
---- Cold protected-header layout only. Restore exact enclosing ownership before
---- the Boundary reports, including when Show or a native attribute write raises.
+--- Cold protected-header layout only. Restore exact enclosing ownership after
+--- the turn, also when Show or a native attribute write raised in it.
 function GF.RunHeaderLayoutRebind(header, coalesce, step, ...)
   local previousHeader, previousDepth = headerLayoutRebindHeader, headerLayoutRebindDepth
   local active = coalesce and GF.BeginHeaderLayoutRebind(header) == true
-  return MSUF.RunUnitFrameApply(step, RestoreHeaderLayoutRebind,
-    header, active, previousHeader, previousDepth, ...)
+  local unfinished = ONE_TURN
+  MSUF.RunEach(unfinished, RunHeaderLayoutStep, step, header, active, previousHeader, previousDepth, ...)
+  headerLayoutRebindHeader, headerLayoutRebindDepth = previousHeader, previousDepth
+  local result = turnResult
+  if result == unfinished then return false end
+  turnResult = unfinished
+  return true, result
 end
 
 function GF.IsHeaderLayoutRebindActive(frame)
@@ -787,7 +798,9 @@ function GF.ApplySceneButton(frame, kind, dirtyMask, ignoreOocFade)
     return false
   end
   GF.RebindGroupHotRuntime(frame, spec)
-  local rounded = MSUF.Optional("MSUF_RoundedUF_OnGroupFrameApplied")
+  -- The Rounded owner applies the active shape or releases a reused frame's leftover shape.
+  local decorator = UF.Decorators and UF.Decorators.RoundedFrames
+  local rounded = decorator and decorator.ApplyGroupScene
   if rounded then rounded(frame, kind) end
   return true
 end
@@ -809,7 +822,7 @@ function GF.RefreshFrameRoleOverlay(frame, withoutRoleIcon)
   return applied
 end
 
-local function RunChildUnitRebind(self, visual, rawUnit, oldUnit, kind)
+local function RunChildUnitRebind(_, _, self, visual, rawUnit, oldUnit, kind)
   if rawUnit == NO_UNIT then
     SuspendUnitBinding(self)
     return
@@ -870,14 +883,14 @@ local function RunChildUnitRebind(self, visual, rawUnit, oldUnit, kind)
   TrackFrame(visual, rawUnit)
 end
 
-local function RunOpenWorldChildUnitRebind(self, visual, rawUnit, oldUnit, kind)
+local function RunOpenWorldChildUnitRebind(_, _, self, visual, rawUnit, oldUnit, kind)
   -- Retired children still carry a spec, but DetachFrame removed their live
   -- elements and routing. A first apply that failed also has no applied serial.
   if rawUnit ~= NO_UNIT and appliedSerial[visual] == nil and not IsPriorityFrame(visual) then
     GF.QueueCombatRosterBinding(self, kind or "party")
     return
   end
-  return RunChildUnitRebind(self, visual, rawUnit, oldUnit, kind)
+  return RunChildUnitRebind(nil, nil, self, visual, rawUnit, oldUnit, kind)
 end
 
 -- A loading screen can discard a pending first paint while the secure button
@@ -907,10 +920,6 @@ function GF.SetOpenWorldCombatRoster(enabled)
   if suspendConsumptionAuraScan then suspendConsumptionAuraScan(enabled) end
 end
 
-local function FinishChildUnitRebind(_, self, visual, rawUnit, oldUnit, kind, previousDepth)
-  unitIndexRebindDepth = previousDepth
-end
-
 local function OnChildAttributeChanged(self, name, value)
   if name ~= UNIT_ATTR then return end
   local visual = EnsureGroupVisual(self)
@@ -919,14 +928,16 @@ local function OnChildAttributeChanged(self, name, value)
   local oldUnit = StoredAttrUnit(self)
   local kind = childKind[self] or self._msufGFKind
   -- An unchanged non-priority raid child has no catch-up work or callbacks.
-  -- Keep this frequent header rewrite outside the cold apply boundary.
+  -- Keep this frequent header rewrite outside the rebind turn.
   if oldUnit == rawUnit and visual and visual.MSUFSpec and appliedUnit[visual] == rawUnit
     and (kind or visual._msufGFKind) ~= "party" and not IsPriorityFrame(visual) then return end
   local previousDepth = unitIndexRebindDepth
   unitIndexRebindDepth = previousDepth + 1
   -- A cold rebind can fail after changing the visual but before indexing it.
-  -- Keep the exact route locked only for this scope, including nested children.
-  MSUF.RunUnitFrameApply(rebindChild, FinishChildUnitRebind, self, visual, rawUnit, oldUnit, kind, previousDepth)
+  -- Keep the exact route locked only for this scope, including nested children:
+  -- the rebind is its own turn, so the depth comes back also after a raise.
+  MSUF.RunEach(ONE_TURN, rebindChild, self, visual, rawUnit, oldUnit, kind)
+  unitIndexRebindDepth = previousDepth
 end
 
 local function InstallChildAttrHook(child, kind)
@@ -966,13 +977,13 @@ local function ScanOneChild(child, kind)
   -- refused and the regen rescan finds it applied. This scan is the "next normal
   -- configuration pass" the Kernel pixel-layout policy retries on; a done child
   -- returns after two field reads, and the Classic clients return at once.
-  PixelLayoutRegion(child)
+  if PixelLayoutRegion and child._msufPixelLayoutTemplateVisited ~= "ready" then PixelLayoutRegion(child) end
   local unit = child:GetAttribute("unit")
   if not IsUnitToken(unit) then
     SuspendUnitBinding(child)
     return false
   end
-  return GF.ApplyButton(child, kind, "MSUF_GF_SCAN"), true
+  return ApplyUnitFrame(child, kind or child._msufGFKind or "party", unit, "MSUF_GF_SCAN"), true
 end
 
 --- One GetChildren() expansion per header: re-running it per child was
@@ -987,14 +998,17 @@ local function ScanChildList(kind, ...)
   return found, failed
 end
 
-local function RunHeaderScan(batch, key, kind)
+local function RunHeaderScan(_, _, batch, key, kind)
   if batch.auras then
     batch.auras.BeginTopologyBatch()
     batch.auraStarted = true
   end
   UF.BeginEventRegistrationBatch()
   local first = GF.headers[key]
-  if not first then return false end
+  if not first then
+    turnResult = false
+    return
+  end
   local grouped = key == "raid" and first._msufRaidGroupIndex
   local found, failed = false, false
   for i = 1, grouped and first._msufRaidGroupCount or 1 do
@@ -1005,26 +1019,26 @@ local function RunHeaderScan(batch, key, kind)
     end
   end
   batch.failed = failed
-  return found and not failed
+  turnResult = found and not failed
 end
 
-local function EndHeaderScan(batch)
+local function EndHeaderScan(_, _, batch)
   if batch.auraStarted then
     -- EndTopologyBatch releases its depth before syncing native registrations.
     batch.auraStarted = false
     batch.auras.EndTopologyBatch()
   end
   UF.EndEventRegistrationBatch(batch.wasApplying)
+  turnResult = true
 end
 
-local function RestoreHeaderScan(_, batch)
+local function FinishHeaderScan(batch)
+  -- Closing aura topology can raise too: its own turn, so the outer
+  -- registration flag comes back after it either way.
+  MSUF.RunEach(ONE_TURN, EndHeaderScan, batch)
   UF._msufApplyingSpec = batch.wasApplying
-end
-
-local function FinishHeaderScan(_, batch)
-  -- Closing aura topology can raise too. Restore the outer registration flag
-  -- before either transaction reports, including a throwing error handler.
-  batch.finished = MSUF.RunUnitFrameApply(EndHeaderScan, RestoreHeaderScan, batch)
+  batch.finished = turnResult ~= ONE_TURN
+  turnResult = ONE_TURN
 end
 
 function GF.ScanHeader(key, kind)
@@ -1038,10 +1052,14 @@ function GF.ScanHeader(key, kind)
     and type(auras.BeginTopologyBatch) == "function"
     and type(auras.EndTopologyBatch) == "function"
   local batch = { wasApplying = UF._msufApplyingSpec, auras = batchAuraTopology and auras, failed = false }
-  local ok, found = MSUF.RunUnitFrameApply(RunHeaderScan, FinishHeaderScan, batch, key, kind)
-  local success = ok and batch.finished and not batch.failed
+  MSUF.RunEach(ONE_TURN, RunHeaderScan, batch, key, kind)
+  local found = turnResult
+  turnResult = ONE_TURN
+  FinishHeaderScan(batch)
+  local ok = found ~= ONE_TURN and batch.finished
+  local success = ok and not batch.failed
   if priorityHeader then priorityHeader._msufGFScanFailed = not success end
-  return ok and batch.finished and found, success
+  return ok and found, success
 end
 
 function GF.ForEachFrame(fn, includeHidden, a, b, c)

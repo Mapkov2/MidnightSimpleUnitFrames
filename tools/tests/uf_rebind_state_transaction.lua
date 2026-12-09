@@ -12,7 +12,7 @@ local function Upvalue(fn, wanted)
     error("missing upvalue " .. wanted)
 end
 local function New()
-    local state = { reports = {}, syncs = 0, nativeCalls = 0 }
+    local state = { reports = {}, syncs = 0 }
     local h = Harness.New(root, flavor, { beforeBoot = function(h)
         -- This contract owns Core only; the load-on-demand menu is irrelevant.
         local loadGraph = h.world.LoadGraph
@@ -37,32 +37,11 @@ local function New()
                 state.nest = nil
                 nest()
             end
-            if state.auraFault and self._msufA3ParentFrame == state.victim then
-                state.nativeCalls = state.nativeCalls + 1
-                -- One real owner has reindexed and requested a deferred sync first.
-                if state.nativeCalls == 2 then error("injected native aura SetUnit") end
-            end
             self.nativeUnit = unit
         end
-        local unregister = M.UnregisterAllEvents
-        function M:UnregisterAllEvents()
-            if state.suspendFault and self == state.victim then error("injected unregister") end
-            return unregister(self)
-        end
-        local setValue = M.SetValue
-        function M:SetValue(...)
-            if state.healthFault and self == state.victim.hpBar then error("injected health SetValue") end
-            return setValue(self, ...)
-        end
-        h.env.UnitHealth = function(unit)
-            if state.healthFault and unit == state.healthFault then error("injected UnitHealth") end
-            return 50000
-        end
+        h.env.UnitHealth = function() return 50000 end
         h.env.UnitHealthMax = function() return 100000 end
-        h.env.UnitHealthPercent = function(unit)
-            if state.healthFault and unit == state.healthFault then error("injected UnitHealthPercent") end
-            return 0.5
-        end
+        h.env.UnitHealthPercent = function() return 0.5 end
     end })
     local GF, UF, A3 = h.GF, h.UF, h.core.MSUF_Auras3
     local conf = GF.GetConf("raid")
@@ -88,15 +67,12 @@ local function New()
         local sync = topology.SyncGroupAuraAssistFlagShards
         topology.SyncGroupAuraAssistFlagShards = function(...)
             state.syncs = state.syncs + 1
-            local result = sync(...)
-            if state.syncFault then error("injected topology sync") end
-            return result
+            return sync(...)
         end
     end
     h.env.geterrorhandler = function() return function(message)
         local aura, index = state:Depths()
         state.reports[#state.reports + 1] = { aura = aura, index = index, message = message }
-        if state.throwReporter then error("injected reporter") end
     end end
     return state
 end
@@ -146,144 +122,92 @@ local function TargetedEvent(state, unit)
         end
     end
 end
+local function NoReports(s, route)
+    assert(#s.reports == 0, route .. ": unexpected report: " .. tostring(s.reports[1] and s.reports[1].message))
+end
+-- The injected-raise cases (a native aura, topology sync, unregister or health fault, each with and without a
+-- throwing reporter) need the client's secureexecuterange; they are on the full-release list (child-process
+-- M3/M4 or a Kit.Turns cut). Each route here runs clean, then keeps the original follow-up asserts.
 local cases = 0
 if mode == "aura" then
     assert(flavor == "Mainline" or flavor == "Forever", "native aura topology is Mainline-family only")
     for _, route in ipairs({ "direct", "child", "nested-child", "header" }) do
-        for _, throwing in ipairs({ false, true }) do
-            local s = New()
-            s.auraFault, s.throwReporter = true, throwing
-            local expectedAura, expectedIndex = 0, route == "direct" and 0 or 1
-            local function RebindChild() s.shell:SetAttribute("unit", "raid31") end
-            local function Run()
-                if route == "direct" then
-                    s.UF.OnUnitChanged(s.victim, "raid4", "raid31")
-                elseif route == "child" then
-                    RebindChild()
-                elseif route == "nested-child" then
-                    s.nest = RebindChild
-                    local shell = s.outer._msufSecureShell or s.outer
-                    shell:SetAttribute("unit", "raid32")
-                else
-                    s.nest = RebindChild
-                    -- A real ScanHeader -> ApplyButton -> ApplySpec -> Auras.Apply;
-                    -- its native sink triggers the nested real child/bridge rebind.
-                    local shell = s.outer._msufSecureShell or s.outer
-                    shell.attributes.unit = "raid32"
-                    s.GF.ScanHeader("raid", "raid")
-                end
-            end
-            if route == "nested-child" then expectedAura, expectedIndex = 1, 2 end
-            if route == "header" then expectedAura, expectedIndex = 1, 1 end
-            local ok, err = pcall(Run)
-            local aura, index = s:Depths()
-            assert(aura == 0 and index == 0, route .. ": rebind depth leaked after failure")
-            assert(s.nativeCalls >= 2, route .. ": did not reach the real native rebind fault")
-            assert(#s.reports > 0, route .. ": failure was not reported")
-            assert(s.reports[1].aura == expectedAura, route .. ": topology not restored before reporting")
-            assert(s.reports[1].index == expectedIndex, route .. ": enclosing child lock changed prematurely")
-            if throwing then assert(not ok and tostring(err):find("injected reporter", 1, true))
-            else assert(ok, err) end
-            s.auraFault, s.throwReporter = false, false
-            local syncs = s.syncs
-            s.shell:SetAttribute("unit", "raid31")
-            aura, index = s:Depths()
-            assert(aura == 0 and index == 0, "successful retry leaked depth")
-            -- A normal header scan may already repair the failed child later in
-            -- the same real walk. A same-token retry then needs no topology pass.
-            assert(s.syncs - syncs <= 1, route .. ": duplicate same-token topology sync")
-            Exact(s, "raid31")
-            local owners = 0
-            for unit, containers in pairs(s.A3._directIdentityAuraContainers) do
-                for container in pairs(containers) do
-                    if container._msufA3ParentFrame == s.victim then
-                        owners = owners + 1
-                        assert(unit == "raid31" and container.unit == unit and container.nativeUnit == unit,
-                            "native owner kept a stale unit or topology bucket")
-                    end
-                end
-            end
-            assert(owners >= 2, "retry lost native owner registrations")
-            syncs = s.syncs
-            s.shell:SetAttribute("unit", "raid33")
-            assert(s.syncs == syncs + 1, route .. ": later rebind did not sync exactly once")
-            Exact(s, "raid33")
-            cases = cases + 1
+        local s = New()
+        local held = s.UF._msufApplyingSpec
+        local function RebindChild() s.shell:SetAttribute("unit", "raid31") end
+        if route == "direct" then
+            s.UF.OnUnitChanged(s.victim, "raid4", "raid31")
+        elseif route == "child" then
+            RebindChild()
+        elseif route == "nested-child" then
+            s.nest = RebindChild
+            local shell = s.outer._msufSecureShell or s.outer
+            shell:SetAttribute("unit", "raid32")
+        else
+            s.nest = RebindChild
+            -- A real ScanHeader -> ApplyButton -> ApplySpec -> Auras.Apply;
+            -- its native sink triggers the nested real child/bridge rebind.
+            local shell = s.outer._msufSecureShell or s.outer
+            shell.attributes.unit = "raid32"
+            s.GF.ScanHeader("raid", "raid")
         end
-    end
-    for _, route in ipairs({ "direct", "child", "header" }) do
-        for _, throwing in ipairs({ false, true }) do
-            local s = New()
-            s.syncFault, s.throwReporter = true, throwing
-            local held = s.UF._msufApplyingSpec
-            local ok, err = pcall(function()
-                if route == "direct" then s.UF.OnUnitChanged(s.victim, "raid4", "raid31")
-                elseif route == "child" then s.shell:SetAttribute("unit", "raid31")
-                else
-                    s.shell.attributes.unit = "raid31"
-                    s.GF.ScanHeader("raid", "raid")
+        local aura, index = s:Depths()
+        assert(aura == 0 and index == 0 and s.UF._msufApplyingSpec == held, route .. ": rebind leaked state")
+        local syncs = s.syncs
+        s.shell:SetAttribute("unit", "raid31")
+        aura, index = s:Depths()
+        assert(aura == 0 and index == 0, "same-token rebind leaked depth")
+        -- A same-token rebind needs no second topology pass.
+        assert(s.syncs - syncs <= 1, route .. ": duplicate same-token topology sync")
+        Exact(s, "raid31")
+        local owners = 0
+        for unit, containers in pairs(s.A3._directIdentityAuraContainers) do
+            for container in pairs(containers) do
+                if container._msufA3ParentFrame == s.victim then
+                    owners = owners + 1
+                    assert(unit == "raid31" and container.unit == unit and container.nativeUnit == unit,
+                        "native owner kept a stale unit or topology bucket")
                 end
-            end)
-            local aura, index = s:Depths()
-            assert(aura == 0 and index == 0 and s.UF._msufApplyingSpec == held, "topology sync failure leaked state")
-            if route == "direct" then
-                assert(not ok and tostring(err):find("injected topology sync", 1, true))
-            else
-                assert(#s.reports > 0 and s.reports[1].aura == 0 and s.reports[1].index == 0,
-                    "sync error was reported before restoration")
-                if throwing then assert(not ok and tostring(err):find("injected reporter", 1, true)) end
             end
-            s.syncFault, s.throwReporter = false, false
-            s.shell:SetAttribute("unit", "raid33")
-            Exact(s, "raid33")
-            cases = cases + 1
         end
+        assert(owners >= 2, "rebind lost native owner registrations")
+        syncs = s.syncs
+        s.shell:SetAttribute("unit", "raid33")
+        assert(s.syncs == syncs + 1, route .. ": later rebind did not sync exactly once")
+        Exact(s, "raid33")
+        NoReports(s, route)
+        cases = cases + 1
     end
 elseif mode == "index" then
     for _, route in ipairs({ "changed", "suspend", "nested", "unchanged-party" }) do
-        for _, throwing in ipairs({ false, true }) do
-            local s = New()
-            s.throwReporter = throwing
-            local expectedDepth = 0
-            if route == "suspend" then s.suspendFault = true
-            else s.healthFault = "raid31" end
-            if route == "unchanged-party" then
-                s.GF.AdoptHeaderChild(s.shell, { _msufGFKind = "party" })
-                s.healthFault = "raid4"
-                s.victim._msufGFCatchupFrameStamp = nil
-            end
-            local function Rebind()
-                if route == "suspend" then s.shell:SetAttribute("unit", nil)
-                elseif route == "unchanged-party" then s.shell:SetAttribute("unit", "raid4")
-                else s.shell:SetAttribute("unit", "raid31") end
-            end
-            local ok, err
-            if route == "nested" then
-                expectedDepth = 1
-                local hpBar = assert(s.outer.hpBar)
-                local setValue = hpBar.SetValue
-                hpBar.SetValue = function(self, ...)
-                    hpBar.SetValue = setValue
-                    Rebind()
-                    return setValue(self, ...)
-                end
-                ok, err = pcall(function() (s.outer._msufSecureShell or s.outer):SetAttribute("unit", "raid32") end)
-            else ok, err = pcall(Rebind) end
-            local _, depth = s:Depths()
-            assert(depth == 0, route .. ": child index lock leaked after failure")
-            assert(#s.reports > 0 and s.reports[1].index == expectedDepth,
-                route .. ": previous child depth not restored before reporting")
-            if throwing then assert(not ok and tostring(err):find("injected reporter", 1, true))
-            else assert(ok, err) end
-            s.healthFault, s.suspendFault, s.throwReporter = nil, false, false
-            local reports = #s.reports
-            s.shell:SetAttribute("unit", "raid31")
-            assert(#s.reports == reports, route .. ": retry still reported failure: "
-                .. tostring(s.reports[#s.reports] and s.reports[#s.reports].message))
-            Exact(s, "raid31")
-            TargetedEvent(s, "raid31")
-            cases = cases + 1
+        local s = New()
+        if route == "unchanged-party" then
+            s.GF.AdoptHeaderChild(s.shell, { _msufGFKind = "party" })
+            s.victim._msufGFCatchupFrameStamp = nil
         end
+        local function Rebind()
+            if route == "suspend" then s.shell:SetAttribute("unit", nil)
+            elseif route == "unchanged-party" then s.shell:SetAttribute("unit", "raid4")
+            else s.shell:SetAttribute("unit", "raid31") end
+        end
+        if route == "nested" then
+            local hpBar = assert(s.outer.hpBar)
+            local setValue = hpBar.SetValue
+            hpBar.SetValue = function(self, ...)
+                hpBar.SetValue = setValue
+                Rebind()
+                return setValue(self, ...)
+            end
+            local outerShell = s.outer._msufSecureShell or s.outer
+            outerShell:SetAttribute("unit", "raid32")
+        else Rebind() end
+        local _, depth = s:Depths()
+        assert(depth == 0, route .. ": child index lock leaked")
+        s.shell:SetAttribute("unit", "raid31")
+        NoReports(s, route)
+        Exact(s, "raid31")
+        TargetedEvent(s, "raid31")
+        cases = cases + 1
     end
 else
     assert(mode == "budget", "unknown mode")

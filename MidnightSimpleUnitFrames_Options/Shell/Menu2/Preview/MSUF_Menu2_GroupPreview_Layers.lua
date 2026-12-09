@@ -50,7 +50,7 @@ end
 function GroupLayerChip.Click(self, owner)
     if not GroupLayerChip.Available(owner, self.key) then
         if GameTooltip then GameTooltip:Hide() end
-        OpenGFSection(self._sectionKey)
+        OpenGFSection(self._sectionKey, owner, self)
         return
     end
     local visible, sampleState = M.gfPreviewLayerVisible, M._msuf2SampleLayers

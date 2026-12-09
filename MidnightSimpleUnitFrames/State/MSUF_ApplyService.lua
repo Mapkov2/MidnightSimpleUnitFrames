@@ -21,6 +21,12 @@ end
 local Apply = {}
 MSUF.ApplyService = Apply
 function Apply.AttachUI(bridge) uiBridge = bridge end
+-- Moves at every announced write of a saved setting: a history step, an undo or redo, any apply request. A cache of
+-- compiled settings compares it instead of the settings themselves (the menu's preview scene). A writer that changes a
+-- saved setting with neither calls NoteWrite after the write.
+Apply.writeSerial = 0
+local function NoteWrite() Apply.writeSerial = Apply.writeSerial + 1 end
+Apply.NoteWrite = NoteWrite
 Apply.Domains = {
     TEXT = "text",
     POWER = "power",
@@ -154,38 +160,29 @@ local function MergeFailedApplyOptions(target, source)
     end
     return target
 end
-local function RunQueuedUnitFrames(state, applyMask)
-    local opt = state.options
+local function ApplyQueuedUnitFrames(unit, opt, applyMask, general)
     local notify = opt.notify ~= false
-    if state.general then
+    if general then
         if opt.applyAll == false then return false end
         if opt.fullNotify ~= nil then notify = opt.fullNotify end
     elseif not notify and opt.applyUnit ~= true then
         return false
     end
-    state.requested = true
+    local applied
     if notify then
-        local reason = opt.reason or (state.general and "MSUF2_GENERAL" or "MSUF2")
-        local result = _G.MSUF_UFCore_NotifyConfigChanged(state.unit, true, true, reason, applyMask)
-        state.applied = result ~= false
+        local reason = opt.reason or (general and "MSUF2_GENERAL" or "MSUF2")
+        applied = _G.MSUF_UFCore_NotifyConfigChanged(unit, true, true, reason, applyMask) ~= false
     else
-        state.applied = ApplyUnitFrame(state.unit, applyMask)
+        applied = ApplyUnitFrame(unit, applyMask)
     end
-    return state.applied
-end
-local function FinishQueuedUnitFrames(_, state)
-    if not state.requested or state.applied then return end
-    if state.general then
-        pendingGeneral = MergeFailedApplyOptions(pendingGeneral, state.options)
+    if applied then return true end
+    if general then
+        pendingGeneral = MergeFailedApplyOptions(pendingGeneral, opt)
     else
-        pendingUnits[state.unit] = true
-        pendingOpts[state.unit] = MergeFailedApplyOptions(pendingOpts[state.unit], state.options)
+        pendingUnits[unit] = true
+        pendingOpts[unit] = MergeFailedApplyOptions(pendingOpts[unit], opt)
     end
-end
-local function ApplyQueuedUnitFrames(unit, options, applyMask, general)
-    local state = { unit = unit, options = options, general = general }
-    local ok, applied = MSUF.RunUnitFrameApply(RunQueuedUnitFrames, FinishQueuedUnitFrames, state, applyMask)
-    return ok and applied
+    return false
 end
 local function ApplyAuraScope(scope, reason)
     return MSUF.MSUF_Auras3.MenuModel.Apply(scope, reason or "MSUF2_AURAS") ~= false
@@ -1030,6 +1027,7 @@ FlushApply = function()
     end
 end
 function Apply.QueueFlush()
+    NoteWrite()
     if flushQueued then return true end
     flushQueued = true
     if InCombat() then return DeferApplyFlushUntilCombatEnds() end
@@ -1183,6 +1181,7 @@ function Apply.RequestGeneralDomains(reason, opts, legacy)
     return Apply.QueueFlush()
 end
 function Apply.RequestColors(reason, scope)
+    NoteWrite()
     MSUF.Castbars.Config.Invalidate()
     local globalScope = IsGlobalApplyScope(scope)
     if globalScope and PushVisualUpdates() then return true end

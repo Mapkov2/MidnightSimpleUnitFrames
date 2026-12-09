@@ -9,11 +9,8 @@
 # stub; frame is a Blizzard UI frame; thirdparty is an addon MSUF detects;
 # defect marks a read that is a bug in the addon, reported and not fixed here.
 Global	Flavors	Kind	Reason
-AbbreviateLargeNumbers	*	api	Blizzard client API the harness does not model
-AbbreviateNumbers	*	api	Blizzard client API the harness does not model
 AuraUtil	Vanilla,Mists,TBC	table	Blizzard aura helper table
 BackdropTemplateMixin	*	table	Blizzard backdrop mixin applied to template frames
-BreakUpLargeNumbers	*	api	Blizzard client API the harness does not model
 CLASS_ICON_TCOORDS	*	constant	Blizzard UI constant the harness does not model
 C_ChatInfo	*	namespace	Blizzard C_* namespace the harness does not model
 C_ClassColor	*	namespace	Blizzard C_* namespace the harness does not model
@@ -65,6 +62,7 @@ GetRaidRosterInfo	*	api	Blizzard client API the harness does not model
 GetRaidTargetIndex	*	api	Blizzard client API the harness does not model
 GetReadyCheckStatus	*	api	Blizzard client API the harness does not model
 GetRuneCooldown	*	api	Blizzard client API the harness does not model
+GetScreenHeight	*	api	Blizzard logical screen height used with GetRect to scale the selection border
 GetShapeshiftForm	*	api	Blizzard client API the harness does not model
 GetShapeshiftFormID	*	api	Blizzard client API the harness does not model
 GetShapeshiftFormInfo	*	api	Blizzard client API the harness does not model

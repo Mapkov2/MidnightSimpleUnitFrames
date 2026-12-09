@@ -68,4 +68,3 @@ local function ClearRetiredProfilerData()
     return true
 end
 MSUF.ClearRetiredProfilerData = ClearRetiredProfilerData
-

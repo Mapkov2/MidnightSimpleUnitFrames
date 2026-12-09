@@ -1,4 +1,5 @@
 local _, MSUF = ...
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Menu2/OutlineOverview")
 local M = MSUF.MSUF2
 local W, T = M.Widgets, M.Theme
 local providers = {}
@@ -227,7 +228,7 @@ local function BuildPopup()
             RefreshApply(panel)
         end)
     end)
-    panel.matchHost = CreateFrame("Frame", nil, panel)
+    panel.matchHost = PixelLayoutRegion(CreateFrame("Frame", nil, panel))
     panel.matchHost:SetPoint("BOTTOMLEFT", 16, 12)
     panel.matchHost:SetSize(260, 24)
     panel.match = W.SwitchAt(panel.matchHost, "Match tooltip border", 0, -2, 230)
@@ -306,7 +307,7 @@ function M.AttachOutlineOverview(control, focus, placement, describe)
         gear:SetShown(control:IsShown())
     end
     gear:SetFrameLevel(control:GetFrameLevel() + 4)
-    local icon = gear:CreateTexture(nil, "ARTWORK")
+    local icon = PixelLayoutRegion(gear:CreateTexture(nil, "ARTWORK"))
     icon:SetSize(12, 12)
     icon:SetPoint("CENTER")
     icon:SetTexture("Interface\\Buttons\\UI-OptionsButton")
@@ -323,12 +324,14 @@ function M.CloseOutlineOverview()
 end
 
 local function IsFrameBorder(key, label)
+    -- The name test comes first: most rows carry no border name, and the exclusions below only narrow the rows that do.
+    if not (key:find("border", 1, true) or key:find("outerframe", 1, true) or key:match("%.rim$") or key:find("outline", 1, true)) then
+        return false
+    end
     if label:find("text outline", 1, true) or label:find("font outline", 1, true) then return false end
     if key:find("nooutline", 1, true) or key:find("fontoutline", 1, true)
         or key:find("textoutline", 1, true) or key:find("text.outline", 1, true) then return false end
-    if key:match("castoutline$") or (key:find("font", 1, true) and not key:find("border", 1, true)) then return false end
-    return key:find("border", 1, true) or key:find("outerframe", 1, true) or key:match("%.rim$")
-        or key:find("outline", 1, true)
+    return not (key:match("castoutline$") or (key:find("font", 1, true) and not key:find("border", 1, true)))
 end
 
 local function CoreFocus(key)
@@ -421,4 +424,82 @@ function M.ConsiderOutlineOverview(control, info, anchor, offsetX)
     return M.AttachOutlineOverview(control, resolveFocus, placement, info.describeOutline or function(id)
         return DescribeControl(control, id, label, actualKey)
     end)
+end
+
+-- The editor's rows (Bindings.lua) bind a family of saved keys, not a settingKey: the first written key stands for the setting, and
+-- ConsiderOutlineOverview decides on it as it did for the 7.0 page rows. The keys carry no scope, so a row a provider covers
+-- (which the rule would not find by name) reads the editor's scope when the gear is clicked.
+local EDITOR_PROVIDER = {
+    barOutlineThickness = "frames", barOutlineColorR = "frames", barOutlineColorMode = "frames",
+    targetIndicatorSize = "target", hlFocusSize = "focus", hlFocusColorR = "focus", groupBorderSize = "border", groupBorderR = "border",
+}
+
+local function EditorFocus(provider)
+    return function()
+        if M.activeKey == "gf_editor" then
+            local scope = M.GroupPage.CurrentScope()
+            return provider == "frames" and "core.frame.gf_" .. scope or "core.group." .. provider .. "." .. scope
+        end
+        local entry = M.cache[M.activeKey]
+        local ui = entry and entry.editorUI
+        if ui then return "core.frame." .. (ui.scope == "all frames" and "shared" or ui.scope) end
+    end
+end
+
+-- kind is the command kind, or "painter" for a color shortcut that has no command.
+function M.AttachEditorOutlineGear(control, kind)
+    local schema = control._msuf2ControlSchema
+    if not schema then return end
+    local key = schema.writes.keys[1]
+    local provider = key and EDITOR_PROVIDER[key:match("([%w_]+)$")]
+    local info = { settingKey = key, label = schema.labelKey, controlId = schema.id, outlineFocus = provider and EditorFocus(provider) }
+    if kind == "slider" then return M.ConsiderOutlineOverview(control, info) end
+    if kind == "painter" then
+        info.describeOutline = function(id)
+            return { id = id, group = "Frame Outline", label = schema.labelKey, open = function() control:Click() end }
+        end
+    end
+    return M.ConsiderOutlineOverview(control, info, control, -(control:GetWidth() + 6))
+end
+
+-- An outline color that left the editor's list for the part's palette (EditorRows.InPalette: rows, each with its spec access) keeps
+-- its gear beside the palette's button, as a page's color shortcut does. The first such color decides. An access is asked once
+-- for its first written key (a painter's declaration names its setting only) and keeps it while the rule gives it a gear.
+-- Rows a part keeps with its entries name that color once (rows.outline: its access, false for none), and the button is bound
+-- again only when it carries another color's gear.
+local paletteOutline = setmetatable({}, { __mode = "k" })
+function M.PaletteOutlineGear(button, rows)
+    local outline = rows and rows.outline
+    if rows and (outline == nil or outline and button._msuf2PaletteOutline ~= outline) then
+        outline = false
+        for _, row in ipairs(rows) do
+            local access = rows[row]
+            local key = paletteOutline[access]
+            if key == nil then
+                local schema = access.declaration
+                local writes = schema.writes or schema.setting and M.ControlSchema.Writes(schema.setting)
+                key = writes and writes.keys[1] or false
+            end
+            local provider = key and EDITOR_PROVIDER[key:match("([%w_]+)$")]
+            local shown = key and M.ConsiderOutlineColorShortcut(button, key, row.label, function()
+                return { label = row.label, get = access.get, set = access.set, isEnabled = access.enabled }
+            end, provider and EditorFocus(provider)) ~= nil
+            paletteOutline[access] = shown and key
+            if shown then
+                outline, button._msuf2PaletteOutline = access, access
+                break
+            end
+        end
+        rows.outline = outline
+    end
+    local gear = button._msuf2OutlineGear
+    if not gear then return end
+    local shown = outline and true or false
+    gear:SetShown(shown)
+    if shown and not gear._msuf2BesidePalette then
+        -- The shortcut's own offset fits a page's narrower button.
+        gear._msuf2BesidePalette = true
+        gear:ClearAllPoints()
+        gear:SetPoint("RIGHT", button, "LEFT", -4, 0)
+    end
 end

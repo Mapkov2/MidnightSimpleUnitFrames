@@ -2,7 +2,8 @@
 -- function-valued choice providers follow the current editor state.
 local root, flavor, locale = assert(arg[1]), arg[2] or "Mainline", arg[3] or "enUS"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor, { page = "uf_player", locale = locale })
+-- The editor's rows answer search from its own registry; a page that stays (Colors) still registers its dropdowns live.
+local mw = MenuWorld.Open(root, flavor, { page = "opt_colors", locale = locale })
 local M, api = mw.M, mw.M.Search._CoreAPI
 local function Ready()
     api.GetSearchRecords()
@@ -13,14 +14,13 @@ local function Ready()
     error("search did not settle")
 end
 Ready()
-assert(api.OpenSearchTarget("uf_player", "player status icons"))
-Ready()
-local id = "menu2.uf_player.unit.status.selected.iconstyle"
-local catalog = assert(M.RuntimeControlCatalog.Get(id))
-local widget, label = catalog.widget, "Visual style for this indicator"
+local id = "menu2.opt.colors.advanced.status.text.color.indicator"
+local catalog = assert(M.RuntimeControlCatalog.Get(id), "the Colors page did not register its indicator dropdown")
+local widget, label = catalog.widget, "Indicator"
 assert(catalog.label == label, "selected value replaced the control catalog label")
 local meta = assert(widget._msuf2SearchMeta)
 local controlId, identityKey, help, keywords = meta.controlId, meta.identityKey, meta.help, meta.keywords
+assert(controlId == id and identityKey, "the dropdown carries no authored identity to preserve")
 local choice = "SearchFirstChoice"
 local function Values()
     return { { value = "TEST", text = "Stable selected label" }, { value = "OTHER", text = choice } }

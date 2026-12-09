@@ -486,44 +486,6 @@ function M.DeclareExactSearchPreparation(widget, meta)
     end
 end
 
---- Exact links into a control that edits one setting per selectable view (a
---- slot, an indicator, a scope): values maps each prepareValue to the setting
---- that view edits, and select(value) shows that view in place and answers
---- whether it is shown. Another kind's hook on the same control is kept.
-function M.DeclareExactViewContract(widget, kind, values, select)
-    if not (widget and kind and select and type(values) == "table" and next(values) ~= nil) then return widget end
-    local previous = widget._msuf2PrepareExactSearchTarget
-    widget._msuf2ExactTargetKinds = widget._msuf2ExactTargetKinds or {}
-    widget._msuf2ExactTargetKinds[kind] = true
-    widget._msuf2ExactTargetContracts = widget._msuf2ExactTargetContracts or {}
-    widget._msuf2ExactTargetContracts[kind] = values
-    widget._msuf2PrepareExactSearchTarget = function(self, target)
-        if type(target) ~= "table" or target.prepareKind ~= kind then
-            return previous ~= nil and previous(self, target) or false
-        end
-        local value = tostring(target.prepareValue or "")
-        local settingKey = values[value]
-        if not settingKey or (settingKey ~= true and settingKey ~= "*"
-            and tostring(target.settingKey or "") ~= settingKey) then return false end
-        return select(value) == true
-    end
-    return widget
-end
-
---- An exact link to a control that sits on a tab also shows that tab, after the
---- control's own preparation (a scope, a view) succeeded.
-function M.ShowTabOnExactOpen(widget, showTab)
-    local prepare = widget and widget._msuf2PrepareExactSearchTarget
-    if prepare then
-        widget._msuf2PrepareExactSearchTarget = function(self, target)
-            if prepare(self, target) ~= true then return false end
-            showTab()
-            return true
-        end
-    end
-    return widget
-end
-
 -- A declared source text replaces the record's field; otherwise the earlier
 -- cleaned value stays (or the empty string on a first registration).
 local function DeclaredText(current, declared)
@@ -547,6 +509,7 @@ end
 function Catalog.Register(widget, meta, registrationSource)
     if not widget or type(meta) ~= "table" then return nil, "widget and metadata are required" end
     if widget._msuf2ControlPartOf ~= nil then return nil, "component controls are owned by their logical parent" end
+    if M.EditorRows and M.EditorRows.Owns(widget) then return nil, "editor controls use the editor registry" end
 
     local command = type(meta.command) == "table" and meta.command or nil
     local pageKey = CleanText(meta.pageKey or (command and command.ctxKey) or M.PageKeyForWidget(widget) or M.activeKey)
@@ -691,12 +654,67 @@ end
 -- Bindings and Search share this registration entry point.
 M.RegisterRuntimeControl = Catalog.Register
 
+-- Registrations a preview puts off until this catalog or the search index is read: its handles and their gears are
+-- a fifth of an editor's first open and only search asks for them. A batch belongs to the page entry built for its
+-- page key and registers under that key on the first read made while that entry is the built one. A parked layout
+-- keeps it waiting and a released one drops it, the way their registered controls are cleared and restored.
+local deferred, deferredBatchOf = {}, {}
+--- A batch for register(subject, pageKey); nil when pageKey has no built entry to tie it to.
+function Catalog.DeferBatch(pageKey, register)
+    local entry = M.cache[pageKey]
+    if not entry then return nil end
+    local batch = { entry = entry, register = register }
+    deferred[#deferred + 1] = batch
+    return batch
+end
+--- Queues subject on batch while the batch waits and its page is the active, built one. False: register it now.
+function Catalog.Defer(batch, subject)
+    if not batch or batch.done or M.cache[M.activeKey] ~= batch.entry then return false end
+    batch[#batch + 1] = subject
+    deferredBatchOf[subject] = batch
+    return true
+end
+local function RunDeferredSubject(batch, subject)
+    if deferredBatchOf[subject] ~= batch then return end
+    deferredBatchOf[subject] = nil
+    batch.register(subject, batch.entry.key)
+end
+--- Registers one waiting subject ahead of its batch, for a caller that must see its records now.
+function Catalog.RunDeferredFor(subject)
+    local batch = deferredBatchOf[subject]
+    if batch and M.cache[batch.entry.key] == batch.entry then RunDeferredSubject(batch, subject) end
+end
+function Catalog.RunDeferred()
+    if not deferred[1] then return end
+    local batches = deferred
+    deferred = {}
+    for i = 1, #batches do
+        local batch = batches[i]
+        local entry = batch.entry
+        if M.cache[entry.key] == entry then
+            batch.done = true
+            for k = 1, #batch do RunDeferredSubject(batch, batch[k]) end
+        elseif entry.wrapper:GetParent() then
+            deferred[#deferred + 1] = batch
+        else
+            -- A released page drops its waiting subjects, so the subject map keeps no released entry alive.
+            batch.done = true
+            for k = 1, #batch do
+                if deferredBatchOf[batch[k]] == batch then deferredBatchOf[batch[k]] = nil end
+            end
+        end
+    end
+end
+local RunDeferred = Catalog.RunDeferred
+
 function Catalog.Get(controlId)
+    RunDeferred()
     return STATE.byId[controlId]
 end
 -- Query on demand: search enumeration does not copy every command's full
 -- physical write family. Each caller gets an independent snapshot.
 function Catalog.GetWriteContract(controlId)
+    RunDeferred()
     local record = STATE.byId[controlId]
     local writes = record and record.writes
     if not writes then return nil end
@@ -761,6 +779,7 @@ local function PublicRecord(record)
 end
 
 function Catalog.GetRecords()
+    RunDeferred()
     local records = SortedRecords()
     local out = {}
     for i = 1, #records do
@@ -774,6 +793,7 @@ end
 --- or setting-key inference. Changelog links use this path so a renamed label or
 --- a second similarly named control can never redirect the click elsewhere.
 function Catalog.ResolveExactTarget(pageKey, descriptor)
+    RunDeferred()
     pageKey = CleanText(pageKey)
     descriptor = type(descriptor) == "table" and descriptor or nil
     local controlId = descriptor and CleanText(descriptor.controlId) or ""
@@ -826,6 +846,7 @@ end
 -- setting index: exact navigation is a cold user action and should not add idle
 -- memory for thousands of controls.
 function Catalog.FindBySettingKey(settingKey, pageKey)
+    RunDeferred()
     settingKey = CleanText(settingKey)
     pageKey = CleanText(pageKey)
     if settingKey == "" then return nil end
@@ -939,10 +960,8 @@ function M.MarkRuntimeControlComponent(widget, owner)
         STATE.revision = STATE.revision + 1
     end
     local componentPageKey = CleanText(M.PageKeyForWidget(widget) or M.activeKey or "unknown")
-    STATE.components[widget] = {
-        owner = owner,
-        pageKey = componentPageKey,
-    }
+    -- No owner here: it holds the widget (the weak key), and Lua 5.1 never frees a key its own value reaches.
+    STATE.components[widget] = { pageKey = componentPageKey }
     STATE.componentPages[componentPageKey] = (STATE.componentPages[componentPageKey] or 0) + 1
     widget._msuf2RuntimeControlComponent = true
     if type(M.UnregisterSearchWidget) == "function" then M.UnregisterSearchWidget(widget) end

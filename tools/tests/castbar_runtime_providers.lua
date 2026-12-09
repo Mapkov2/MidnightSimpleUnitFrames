@@ -20,7 +20,7 @@ end
 -- their state, and the mock native text-formatting costs remain in the sample.
 -- Lua 5.1 strings have the same payload but a 16- or 24-byte header. Each
 -- distinct channel second produces ten timer display strings on modern clients.
--- The static Classic >30 label removes those timer strings, leaving the ten
+-- The static Classic >300 label removes those timer strings, leaving the ten
 -- suffixes and ten composed names for distinct Classic casts.
 -- The x86 limits below already charge the 16-byte header on every string.
 string.rep("b", 129) -- Warm the calibration call before counting its payload.
@@ -94,38 +94,86 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
     Load(world)
     local id = not legacy and 501 or nil
     local function Fire(event) world:Fire(frame, event, "player", nil, nil, id) end
+    general = world.env.MSUF_DB.general
+    local config = world.core.Castbars.Config
+    local applyCastbars = world.core.Require("MSUF_ApplyAllCastbarsAndSync", "castbar providers test")
+    if not measure then
+        assert(general.castbarHideLongCasts == true, flavor .. " default did not enable the duration filter")
+        general.castbarHideLongCasts = nil
+        config.Invalidate()
+        local function CheckLimit(start, casts, event)
+            local reads = world.counts.UnitDuration
+            start(world, "player", "Over five minutes", 300.001, id)
+            Fire(event)
+            assert(not frame.MSUF_castActive and not frame:IsShown(), flavor .. " showed a cast longer than five minutes")
+            assert(world.counts.UnitDuration == reads, flavor .. " requested a native timer for a filtered cast")
+            general.castbarHideLongCasts = false
+            config.Invalidate()
+            applyCastbars(true)
+            general = world.env.MSUF_DB.general
+            assert(frame.MSUF_castActive and frame:IsShown(), flavor .. " disabling the filter did not restore the cast")
+            general.castbarHideLongCasts = true
+            config.Invalidate()
+            applyCastbars(true)
+            general = world.env.MSUF_DB.general
+            assert(not frame.MSUF_castActive and not frame:IsShown(), flavor .. " enabling the filter left the cast visible")
+            start(world, "player", "Exactly five minutes", 300, id)
+            Fire(event)
+            assert(frame.MSUF_castActive and frame:IsShown(), flavor .. " hid a cast at the inclusive boundary")
+            casts.player = nil
+            world.core.Castbars.Runtime:Stop(frame, "HARDHIDE")
+        end
+        CheckLimit(world.StartCast, world.casting, "UNIT_SPELLCAST_START")
+        CheckLimit(world.StartChannel, world.channeling, "UNIT_SPELLCAST_CHANNEL_START")
+
+        local target = assert(world.core.Castbars.Frames.Get("target"))
+        local reads = world.counts.UnitDuration
+        world:StartCast("target", "Filtered target cast", 300.001, 801)
+        world:Fire(target, "UNIT_SPELLCAST_START", "target", nil, nil, 801)
+        assert(not target.MSUF_castActive and not target:IsShown(), flavor .. " showed a filtered target cast")
+        assert(not target._msufStartRetryPending and world.counts.UnitDuration == reads,
+            flavor .. " scheduled work for a filtered target cast")
+        world:StartCast("target", "Visible target cast", 60, 802)
+        world:Fire(target, "UNIT_SPELLCAST_START", "target", nil, nil, 802)
+        assert(target.MSUF_castActive and target:IsShown(), flavor .. " did not recover after a filtered cast")
+        world.casting.target = nil
+        world.core.Castbars.Runtime:Stop(target, "HARDHIDE")
+    end
+    -- These 600-second paths exercise the renderer and its frozen budgets.
+    general.castbarHideLongCasts = false
+    config.Invalidate()
     local cast = world:StartCast("player", "Provider cast", 600, id, { delayMS = 400 })
     Fire("UNIT_SPELLCAST_START")
     assert(frame.MSUF_castActive == true and frame._msufCountsDown == false, flavor .. " cast did not start")
     if not measure then
         local format = world.core.MSUF_Util.FormatCastbarTimeText
-        assert(format("CURRENT", 60, nil) == ">30", "long casts need the default remaining-time cap")
-        assert(format("CURRENT", 30, 60) == "30.0" and format("CURRENT", 29.9, 60) == "29.9")
-        assert(format("CURRENT_MAX", 30.001, 60) == ">30 / 60.0")
-        assert(format("MAX_CURRENT", 45, 60) == "60.0 / >30")
+        assert(format("CURRENT", 360, nil) == ">300" and format("CURRENT", 60, nil) == "60.0", "long casts need the default remaining-time cap")
+        assert(format("CURRENT", 300, 360) == "300.0" and format("CURRENT", 299.9, 360) == "299.9")
+        assert(format("CURRENT_MAX", 300.001, 360) == ">300 / 360.0")
+        assert(format("MAX_CURRENT", 345, 360) == "360.0 / >300")
         assert(format("ELAPSED", 32, 75) == "43.0")
         assert(format("ELAPSED_MAX", 32, 75) == "43.0 / 75.0")
         assert(format("MAX_ELAPSED", 32, 75) == "75.0 / 43.0")
         local setTime = world.core.MSUF_Util.SetCastTimeText
-        setTime(frame, 30.001, 60)
-        assert(frame.timeText:GetText() == ">30", "live Lua renderer lost the long-cast cap")
+        setTime(frame, 300.001, 360)
+        assert(frame.timeText:GetText() == ">300", "live Lua renderer lost the long-cast cap")
         local writes = world.counts.SetText
-        setTime(frame, 59, 60)
-        assert(world.counts.SetText == writes, "a static >30 label caused another write")
-        setTime(frame, 30, 60)
-        assert(frame.timeText:GetText() == "30.0", "live Lua renderer lost the cutoff transition")
+        setTime(frame, 359, 360)
+        assert(world.counts.SetText == writes, "a static >300 label caused another write")
+        setTime(frame, 300, 360)
+        assert(frame.timeText:GetText() == "300.0", "live Lua renderer lost the cutoff transition")
         if not legacy then
             local binding = assert(frame._msufDurationTextBinding)
             local rules = binding.properties[1].formatter.breakpoints
-            assert(rules[1].format == "%.1f" and rules[2] and rules[2].format == ">30"
-                and rules[2].threshold > 30 and rules[2].threshold <= 30.001,
+            assert(rules[1].format == "%.1f" and rules[2] and rules[2].format == ">300"
+                and rules[2].threshold > 300 and rules[2].threshold <= 300.001,
                 "native binding did not use the capped remaining-duration formatter")
             local runtime = world.core.Castbars.Runtime
             for _, spec in ipairs({ { "CURRENT_MAX", 1, 2 }, { "MAX_CURRENT", 2, 1 } }) do
                 assert(runtime:BindNativeTimeText(frame, frame.MSUF_durationObj, spec[1]))
                 local remaining = binding.properties[spec[2]].formatter
                 assert(remaining == runtime:GetRemainingTimeFormatter(), "remaining-duration format was not shared")
-                assert(#remaining.breakpoints == 2 and remaining.breakpoints[2].format == ">30")
+                assert(#remaining.breakpoints == 2 and remaining.breakpoints[2].format == ">300")
                 assert(#binding.properties[spec[3]].formatter.breakpoints == 1, "total duration was capped")
             end
             for _, mode in ipairs({ "ELAPSED", "ELAPSED_MAX", "MAX_ELAPSED" }) do
@@ -205,23 +253,25 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
         local runtime = world.core.Castbars.Runtime
         runtime:Stop(frame)
         world.casting.player = nil
-        world:StartChannel("player", "Readable long channel", 32, 709)
+        world:StartChannel("player", "Readable long channel", 302, 709)
         world:Fire(frame, "UNIT_SPELLCAST_CHANNEL_START", "player", nil, nil, 709)
         local update = world.core.Castbars.Manager.UpdateCastbarFrame
         local deadline = assert(frame._msufPlainEndTime)
-        update(frame, 0, deadline - 30.05)
-        assert(frame.timeText:GetText() == ">30", "a long channel lost its cap")
-        update(frame, 0, deadline - 30)
-        assert(frame.timeText:GetText() == "30.0", "the Lua cache hid the cutoff transition")
+        update(frame, 0, deadline - 300.05)
+        assert(frame.timeText:GetText() == ">300", "a long channel lost its cap")
+        update(frame, 0, deadline - 300)
+        assert(frame.timeText:GetText() == "300.0", "the Lua cache hid the cutoff transition")
 
         runtime:Stop(frame)
+        world.env.MSUF_DB.general.castbarHideLongCasts = true
+        config.Invalidate()
         world.secretCasts = true
         local watch = world:Watch(world:CastbarPaths())
-        world:StartChannel("player", "Restricted long channel", 31, 710)
+        world:StartChannel("player", "Restricted long channel", 301, 710)
         world:Fire(frame, "UNIT_SPELLCAST_CHANNEL_START", world:Payload("UNIT_SPELLCAST_CHANNEL_START", "player", 710))
         world:Advance(0.2)
         local duration = assert(frame.MSUF_durationObj, "protected channel did not get a duration")
-        assert(duration.lastRemainingFormat == ">30" and world.env.issecretvalue(frame.timeText:GetText()),
+        assert(duration.lastRemainingFormat == ">300" and world.env.issecretvalue(frame.timeText:GetText()),
             "a protected channel did not use the native remaining-time formatter")
         world:Advance(1)
         assert(duration.lastRemainingFormat == "%.1f" and world.env.issecretvalue(frame.timeText:GetText()),

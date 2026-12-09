@@ -2,6 +2,7 @@ local _, MSUF = ...
 local Fields, Variants = MSUF.ProfileFields, {}
 MSUF.ProfileVariants = Variants
 local activeDB, journal, manual = nil, {}, nil
+local equipmentDB, equipmentVariant
 local DARK_PATH = { "general", "darkMode" }
 local DARK_ID = Fields.ID(DARK_PATH)
 local NO_CONDITIONS, NO_ENTRIES = {}, {}
@@ -144,6 +145,22 @@ local function Matches(entry, context)
     return MatchValues(entry, context.location, context.spec, context.dark, context.inputMode)
 end
 
+local function EquipmentVariant(db)
+    if db ~= equipmentDB or not equipmentVariant then return end
+    local entry = Entry(db, equipmentVariant)
+    if entry and entry.enabled ~= false then return entry end
+end
+
+local function OrderedMatches(db, entries, context)
+    local equipped = EquipmentVariant(db)
+    local matches = {}
+    for _, entry in ipairs(entries) do
+        if entry ~= equipped and Matches(entry, context) then matches[#matches + 1] = entry end
+    end
+    if equipped then matches[#matches + 1] = equipped end
+    return matches
+end
+
 -- Capture edits of an overlaid setting back into its owning variant. An ordinary
 -- menu slider must never silently overwrite the remembered base value.
 local function CaptureEdits()
@@ -212,10 +229,9 @@ function Variants.Resolve(db, context)
     activeDB = db
     context = context or Variants.Context(db)
     local applied = false
-    for _, entry in ipairs(entries) do
-        if Matches(entry, context) then
-            for _, field in ipairs(entry.patch) do
-              if not Fields.ExternalAvailable or Fields.ExternalAvailable(db,field.path) then
+    for _, entry in ipairs(OrderedMatches(db, entries, context)) do
+        for _, field in ipairs(entry.patch) do
+            if not Fields.ExternalAvailable or Fields.ExternalAvailable(db,field.path) then
                 local id = Fields.ID(field.path)
                 local record = journal[id]
                 if not record then
@@ -250,7 +266,6 @@ function Variants.Resolve(db, context)
                 Fields.Write(db,field.path,value)
                 record.applied, record.owner = Fields.Copy(value), entry.name
                 applied = true
-              end
             end
         end
     end
@@ -287,12 +302,13 @@ function Variants.MatchSignature(db)
     local entries = Entries(db)
     if not entries then return 0 end
     local location, spec, dark = Variants.ContextValues(db)
+    local equipped = EquipmentVariant(db)
     local signature, bit, inputMode = 0, 1, nil
     for i = 1, #entries do
         local entry = entries[i]
         local condition = inputMode == nil and type(entry) == "table" and entry.conditions
         if type(condition) == "table" and condition.inputMode then inputMode = InputMode() or false end
-        if MatchValues(entry, location, spec, dark, inputMode) then signature = signature + bit end
+        if entry == equipped or MatchValues(entry, location, spec, dark, inputMode) then signature = signature + bit end
         bit = bit * 2
     end
     return signature
@@ -427,7 +443,23 @@ end
 
 function Variants.SetManual(name)
     if name ~= nil and not Entry(MSUF_DB,name) then return false end
+    equipmentDB, equipmentVariant = nil, nil
     if manual == name then manual=nil else manual=name end
+    return true
+end
+
+-- An explicit equipment choice wins overlapping patches for this profile.
+-- Clearing it resumes the normal conditions without changing the saved schema.
+function Variants.ApplyEquipmentVariant(name)
+    if MSUF.Util.InCombat() then return false, "combat" end
+    if Variants.IsRecording() then return false, "finish editing the variant first" end
+    local db = MSUF_DB
+    local entry = name and Entry(db, name)
+    if name and (not entry or entry.enabled == false) then return false, "unknown profile variant" end
+    if equipmentVariant == name and (not name or equipmentDB == db) then return true end
+    if name then manual = nil end
+    equipmentDB, equipmentVariant = name and db, name
+    Variants.RequestApply("PROFILE_VARIANT_EQUIPMENT", true)
     return true
 end
 function Variants.GetManual() return manual end

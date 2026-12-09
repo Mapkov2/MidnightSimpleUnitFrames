@@ -5,11 +5,12 @@ local rows, scopeOptions = {}, nil
 local mw = MenuWorld.Open(root, flavor, { page = "opt_fonts", beforeCore = function(world)
     local load = world.LoadFile
     function world:LoadFile(path, addon, ns)
-        if arg[3] and (path:match("MSUF_Menu2_Global.lua$") or path:match("MSUF_Menu2_GlobalFonts.lua$")) then
+        if arg[3] and (path:match("MSUF_Menu2_Model_Global.lua$") or path:match("MSUF_Menu2_Model_Fonts.lua$")
+            or path:match("MSUF_Menu2_Fonts_Scope.lua$") or path:match("MSUF_Menu2_Fonts.lua$")) then
             local relative = path:match("(MidnightSimpleUnitFrames_Options/.*)$")
             path = arg[3] .. "/" .. relative
         end
-        if path:match("MSUF_Menu2_GlobalFonts.lua$") then
+        if path:match("MSUF_Menu2_Fonts.lua$") then
             self.core.SuiteLink.HasNameplateFonts = function() return true end
             local gp, schema = self.core.MSUF2.GlobalPage, self.core.MSUF2.ControlSchema
             local buildScope, buildRows = gp.BuildScopeOverrideSection, schema.Build

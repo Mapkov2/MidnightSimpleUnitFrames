@@ -1,35 +1,40 @@
+-- The Class resource part's "Mana return pulse" example draws the regeneration indicator on the editor's frame preview.
 local root, flavor = assert(arg[1]), arg[2] or "Forever"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor, {page="classpower",beforeOptions=function(world)
+local mw = MenuWorld.Open(root, flavor, {page="home",beforeOptions=function(world)
     world.env.C_DurationUtil = {CreateDuration=function() return MenuWorld.Stub end}
 end})
 local M, env = mw.M, mw.env
-local ui = assert(M.ClassPowerWorkspace.current)
-local box = ui.page.ctx.entry.classPowerPreview
 local bars = env.MSUF_DB.bars
-ui:Select("extras")
-for _, entry in ipairs(ui.entries.extras) do entry.SetOpenImmediate(true) end
+local ui = assert(M.EditorPilot.Open("player", "Class resource"))
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
 mw:RunTimers()
 M.ResourceExtrasPreview.Select("pulse")
-local function Control(path)
-    for _, frame in ipairs(mw.world.widgets.frames) do
-        local meta = frame._msuf2SearchMeta
-        if meta and meta.settingKey == path then return frame end
+local part = assert(ui.partByKey["Class resource"])
+local function Control(key)
+    for _, row in ipairs(part.settings) do
+        if row.savedKey == key then
+            assert(ui:Reveal("player", part.key, row), "unreachable " .. key)
+            return assert(ui.unitEditorWidgets[row.key], "missing actual control " .. key)
+        end
     end
-    error("missing actual control "..path)
+    error("missing actual control " .. key)
 end
-local styleControl = Control("bars.manaRegenStyle")
-local widthControl, glowControl = Control("bars.manaRegenSparkWidth"), Control("bars.manaRegenSparkAlpha")
-widthControl:GetScript("OnValueChanged")(widthControl,5)
-glowControl:GetScript("OnValueChanged")(glowControl,.6)
+local box = ui.unitBox
+local function Write(key, value) Control(key)._msuf2CommandAction.set(value) end
+Write("bars.manaRegenSparkWidth", 5)
+Write("bars.manaRegenSparkAlpha", .6)
 assert(bars.manaRegenSparkWidth==5 and bars.manaRegenSparkAlpha==.6,"sliders did not persist")
 local function Under(frame, parent)
     while frame do if frame == parent then return true end frame=frame:GetParent() end
 end
 for _, style in ipairs({"spark","bars","spark"}) do
-    styleControl._msuf2OnValueChanged(style)
+    Write("bars.manaRegenStyle", style)
     assert(bars.manaRegenStyle==style,"style control did not persist")
-    box:Refresh()
+    box:RequestRefresh("MSUF2_UNIT_EDITOR_EXTRAS")
+    mw:RunTimers()
     local found = false
     for _, frame in ipairs(mw.world.widgets.frames) do
         if frame.markerReady and frame:IsShown() and Under(frame,box) then

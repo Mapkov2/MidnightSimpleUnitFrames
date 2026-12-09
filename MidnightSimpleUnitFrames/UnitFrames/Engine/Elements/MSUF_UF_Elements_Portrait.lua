@@ -1048,8 +1048,8 @@ function ModelPath.Drop(frame)
   return true
 end
 
---- 3D half of ApplyUnitPortrait; false (instanced combat only) keeps the 2D
---- path. A visible frame without its unit is either a preview (Edit Mode,
+--- 3D half of ApplyUnitPortrait; false keeps the native 2D path. A visible
+--- frame without its unit is either a preview (Edit Mode,
 --- boss/arena test), where the player model stands in, or a live frame about to
 --- be hidden by its unit watch, which simply keeps the model it shows.
 function ModelPath.Apply(texture, unit, frame, p, force, guid, exists)

@@ -26,6 +26,9 @@ local function Shipped(path, declaration, name)
 end
 local PROVIDERS = {
     MSUF_PixelLayoutRegion = function(region) return region end,
+    MSUF_SetRoundLayoutToNearestPixel = function(region, enabled)
+        if region and region.SetRoundLayoutToNearestPixel then region:SetRoundLayoutToNearestPixel(enabled) end
+    end,
     MSUF_EventBus_Register = function() end,
     MSUF_EventBus_Unregister = function() end,
     MSUF_GetSharedMedia = function() return nil end,
@@ -209,12 +212,12 @@ end
 Check(Source("MidnightSimpleUnitFrames/Auras3/Runtime/MSUF_Auras3_Runtime_LaneConfig.lua")
     :find('kind == "external" and "externals"', 1, true) ~= nil,
     "the Retail external group lane does not compile the Externals Appearance")
-Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras.lua")
+Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Auras.lua")
     :find("externals=External Defensives", 1, true) ~= nil,
     "Aura Appearance does not offer External Defensives")
-Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_GroupAuras.lua")
-    :find('lane == "externals" and "externals"', 1, true) ~= nil,
-    "the External Defensives workspace does not open their Appearance")
+Check(Source("MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupAuras.lua")
+    :find('lane ~= "buff" and lane ~= "debuff" and lane ~= "externals"', 1, true) ~= nil,
+    "the Group Auras workspace does not keep the External Defensives lane")
 
 if failures > 0 then
     io.stderr:write(("aura_externals_appearance_smoke: %d failure(s)\n"):format(failures))

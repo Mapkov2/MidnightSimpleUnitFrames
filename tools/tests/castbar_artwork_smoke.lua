@@ -16,7 +16,7 @@ local style = assert(core.MSUF_CastbarStyle)
 assert(type(style.ApplyCastbarArtwork) == "function", "native castbar artwork is missing")
 assert(g.castbarArtworkEnabled ~= true, "artwork must be opt-in")
 assert(g.castbarArtworkNamePanel ~= false, "name panel default lost")
-local preview = assert(M._msuf2CastbarPreview)
+local preview = mw:OpenCastbarPreview()
 local function Paint()
     if core.Castbars.Config then core.Castbars.Config.Compile("style") end
     preview:Refresh()
@@ -57,22 +57,14 @@ Paint()
 assert(art.name:IsShown(), "restored spell name did not restore its panel")
 
 -- Drive real controls while animation is stopped: setters must repaint immediately.
-local entry = assert(M.cache.opt_castbar)
-M.Widgets.EnsureSectionContent(assert(entry.sections.castbar_textures))
-mw:RunTimers()
-local function Find(setting)
-    local found
-    local function Walk(frame)
-        local command = frame._msuf2CommandAction
-        if command and command.settingKey == setting then found = frame end
-        for _, child in ipairs(frame.children or {}) do
-            if child.parent == frame then Walk(child) end
-        end
-    end
-    Walk(entry.wrapper)
-    return assert(found, "missing control: " .. setting)
+local ui = assert(M.cache.uf_editor.editorUI)
+local row
+for _, setting in ipairs(ui.partByKey.Castbar.settings) do
+    if setting.savedKey == "general.castbarArtworkEnabled" then row = setting end
 end
-local toggle = Find("general.castbarArtworkEnabled")
+assert(ui:Reveal("all frames", "Castbar", assert(row, "missing control: general.castbarArtworkEnabled")))
+mw:RunTimers()
+local toggle = assert(ui.unitEditorWidgets[row.key], "artwork switch was not built")
 toggle:SetChecked(false)
 toggle:Click()
 assert(g.castbarArtworkEnabled == false and not art.border:IsShown() and not art.name:IsShown(),
@@ -106,7 +98,6 @@ assert(Texture():find("CastFill.tga", 1, true), "native fill choice does not res
 g.castbarArtworkEnabled = true
 if core.Castbars.Config then core.Castbars.Config.Compile("style") end
 assert(mw:Select("uf_player") ~= false, "player page did not open")
-M.Refresh(M.cache.uf_player.ctx)
 mw:RunTimers()
 local unitPreview
 for _, box in ipairs(mw.world.widgets.frames) do

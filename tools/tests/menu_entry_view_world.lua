@@ -4,7 +4,7 @@ local owned = {}
 for _, file in ipairs({ "MSUF_Menu2_TextQuickSettings.lua", "MSUF_Menu2_PageLifecycle.lua",
     "Preview/MSUF_Menu2_UnitPreview_View_Handles.lua", "Preview/MSUF_Menu2_GroupPreview_Native.lua",
     "Preview/MSUF_Menu2_UnitPreview_Render.lua", "Preview/MSUF_Menu2_UnitPreview_Model.lua",
-    "Pages/MSUF_Menu2_GlobalFonts.lua" }) do
+    "Model/MSUF_Menu2_Model_Fonts.lua", "Public/MSUF_Menu2_Fonts.lua" }) do
     owned["/MidnightSimpleUnitFrames_Options/Shell/Menu2/" .. file] = true
 end
 local l3Owned = {
@@ -12,7 +12,7 @@ local l3Owned = {
     ["/MidnightSimpleUnitFrames/Shell/UI/MSUF_EditPopupUI.lua"] = true,
     ["/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_PageLifecycle.lua"] = true,
     ["/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_PageEntry.lua"] = true,
-    ["/MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Auras_Layout.lua"] = true,
+    ["/MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Auras.lua"] = true,
 }
 return function(root, flavor, options)
     local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()

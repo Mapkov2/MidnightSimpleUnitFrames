@@ -3,7 +3,7 @@
 -- Offline bindings and painter inputs do not prove live rendering or taint.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor, parentPage, candidatePage = arg[2] or "Mainline", arg[3], arg[4]
-local target = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_AdvancedColors.lua"
+local target = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Colors_Text.lua"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local function Pack(...) return { n = select("#", ...), ... } end
 local function Encode(value, ids, seen)

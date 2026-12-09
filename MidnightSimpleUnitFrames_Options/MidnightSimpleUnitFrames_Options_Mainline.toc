@@ -1,10 +1,10 @@
-## Interface: 120007, 120100, 120105, 120107, 16001
+## Interface: 120007, 120100, 120105, 120107, 120200, 16001
 ## Title: |cff38c7f0Midnight|r |cffcce0ffSimple Unit Frames|r - Options
 ## Notes: Load-on-demand configuration UI for Midnight Simple Unit Frames.
 ## Author: Mapko
 ## Category: MSUF
-## Version: 7.0.5-beta3 [AllowLoadGameType standard]
-## Version: 7.0.5-beta3 [ExcludeLoadGameType standard]
+## Version: 8.0.0-alpha3 [AllowLoadGameType standard]
+## Version: 8.0.0-alpha3 [ExcludeLoadGameType standard]
 ## IconTexture: Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga
 ## Dependencies: MidnightSimpleUnitFrames
 ## LoadOnDemand: 1

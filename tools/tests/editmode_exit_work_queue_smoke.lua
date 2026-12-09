@@ -1,4 +1,4 @@
--- Real State owner + real Scheduler: exit stages keep their lifecycle guards.
+-- Real State owner + real Scheduler: the exit call restores the runtime and cancels the session timers.
 local root=assert(arg[1]):gsub("\\","/"):gsub("/$","")
 local env=setmetatable({}, {__index=_G}); env._G=env
 local frames,timers,combat={}, {},false
@@ -16,7 +16,7 @@ end
 local NS={PublicGlobals={},UF={Preview={}}}
 NS.ExportPublic=function(name,value) NS.PublicGlobals[name]=value; env[name]=value end
 NS.EventBus={DefineEvent=function() end,Publish=function() end}
-NS.RunHostAPIStep=function(_,fn,...) return fn(...) end
+NS.RunEach=function(list,fn,...) for key,value in next,list do fn(key,value,...) end end
 env.MSUF_DB={general={}}
 local flags=NS.UF.Preview
 flags.Validate=function() end
@@ -33,7 +33,8 @@ local EM={Util={
 }}
 local providers={MSUF=NS,MSUF_EM2=EM,MSUF_EnableArrowKeyNudge=Noop,
     MSUF_PlayEditModeLogoIntro=Noop,MSUF_StopEditModeLogoIntro=Noop,MSUF_HideAllCastbarPreviews=Noop,
-    MSUF_GF_EM2_HidePreview=Noop,MSUF_RefreshAllUnitVisibilityDrivers=Noop,
+    MSUF_GF_EM2_HidePreview=Noop,
+    MSUF_RefreshAllUnitVisibilityDrivers=function(want) if want then calls[#calls+1]='enter' end end,
     MSUF_SyncAllUnitPreviewsAsync=Noop,MSUF_EM2_ReforcePreviewFrames=Noop,
     MSUF_SyncArenaUnitframePreviewWithUnitEdit=function() calls[#calls+1]='restore' end,
     MSUF_UpdateBossCastbarPreview=Noop,MSUF_ArenaMatch_SyncPrepDisplay=Noop}
@@ -70,18 +71,24 @@ end
 local function Enter()
     assert(S.Enter('player')); Drain(); calls={}
 end
-Enter(); S.Exit()
-assert(#calls==0,'exit performed deferred work synchronously')
-Tick(); assert(Count('apply')==1 and Count('restore')==0,'first exit stage did not apply only')
-Tick(); assert(Count('restore')==1,'second exit stage did not restore runtime')
-Drain(); assert(Count('apply')==1 and Count('restore')==1,'exit stages repeated')
-Enter(); S.Exit(); Tick(); assert(S.Enter('target')); Drain()
-assert(Count('restore')==0 and S.IsActive(),'old exit restored over a new edit session')
-S.Exit(); Drain()
-Enter(); S.Exit(); Tick(); combat=true; Tick()
-assert(Count('apply')==1 and Count('restore')==0,'pending restore ran in combat')
+local function Session()
+    Enter()
+    S.Exit()
+end
+Session()
+assert(Count('apply')==1 and Count('restore')==1,'exit did not restore the runtime in the exit call')
+assert(#timers==0 and not NS.Scheduler.frame:GetScript('OnUpdate'),'exit left deferred work behind')
+calls={}
+assert(S.Enter('player'))
+S.Exit()
+Drain()
+assert(Count('enter')==0,'entry work ran after an exit inside its deferral window')
+Enter()
+combat=true
+S.Exit()
+assert(Count('apply')==0 and Count('restore')==0,'exit in combat applied protected work')
 combat=false; Event('PLAYER_REGEN_ENABLED'); Drain()
-assert(Count('apply')==2 and Count('restore')==1,'combat-end replay lost complete restoration')
+assert(Count('apply')==1 and Count('restore')==1,'combat-end replay lost complete restoration')
 Enter(); S.Exit('combat')
 assert(Count('apply')==0 and Count('restore')==0,'combat event edge applied protected work')
 Event('PLAYER_REGEN_ENABLED'); Drain()
@@ -90,6 +97,26 @@ Enter(); onApply=function() onApply=nil; assert(S.Enter('target')) end
 S.Exit(); Drain()
 assert(S.IsActive() and Count('apply')==1 and Count('restore')==0,'reentrant entry lost to old continuation')
 S.Exit(); Drain()
-Enter(); local savedTimer=env.C_Timer; env.C_Timer=nil; S.Exit(); env.C_Timer=savedTimer
-assert(Count('apply')==1 and Count('restore')==1,'missing-timer fallback did not restore synchronously')
-print('PASS editmode_exit_work_queue_smoke: staged restore, reentry, combat replay, reentrant apply, fallback')
+-- An adapter whose addon was not loaded at login activates at a later session start, without an addon-load event.
+local loaded,activations={},0
+env.C_AddOns={IsAddOnLoaded=function(name) return loaded[name]==true end}
+NS.Castbars={UNIT_CASTBAR={}}
+NS.Geometry={ExternalRect=Noop}
+providers.MSUF_GetGeneralDB=function() return env.MSUF_DB.general end
+local provider=assert(loadfile(root..'/MidnightSimpleUnitFrames/Shell/EditMode/MSUF_EditMode_ExternalProvider.lua'))
+setfenv(provider,env)('MidnightSimpleUnitFrames',NS)
+EM.ExternalProviders.ActivateAtLogin(function() return true end,function()
+    if not loaded.Late then return false end
+    activations=activations+1
+    return true
+end,'Late')
+Event('PLAYER_LOGIN')
+for _,frame in ipairs(frames) do assert(not frame.events.ADDON_LOADED,'an adapter watches addon loads') end
+Session()
+assert(activations==0,'an adapter activated before its addon loaded')
+loaded.Late=true
+Session()
+Session()
+assert(activations==1,'a late-loaded addon did not activate exactly once at session start')
+print('PASS editmode_exit_work_queue_smoke: exit-call restore, cancelled entry work, combat replay, reentrant apply,'
+    ..' late adapter activation at session start')

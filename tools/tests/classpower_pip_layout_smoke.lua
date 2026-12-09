@@ -213,6 +213,98 @@ if flavor == "Mainline" or flavor == "Forever" then
     resize(true)
     assert(h.comboReads == reads, "refused protected relayout still repainted")
     h.widgets:SetCombat(false)
+    container.IsProtected = nil
+
+    -- Empowered combo points: the fill and the empty background are styled
+    -- separately. Profiles without the custom mode keep the darkened fill.
+    if flavor == "Mainline" then
+        local function Near(x, y) return math.abs(x - y) < 1e-6 end
+        local db = h.UF.Config.GetDB()
+        db.general = db.general or {}
+        local general = db.general
+        local invalidate = h.core.Require("MSUF_ClassPower_InvalidateColors", "class resources pip test")
+        local chargedPip = liveCP.bars[2]
+        local function Background() return chargedPip._bg:GetVertexColor() end
+        local br, bgc, bb, ba = Background()
+        assert(Near(br, .27) and Near(bgc, .09) and Near(bb, .36) and ba == 1,
+            "the default empowered background is no longer the darkened fill")
+        general.classPowerBgColorOverrides = general.classPowerBgColorOverrides or {}
+        general.classPowerBgColorOverrides.CHARGED = { .1, .2, .3 }
+        refresh()
+        br, bgc, bb, ba = Background()
+        assert(Near(br, .27) and ba == 1, "a stored background without the custom mode changed an old profile")
+        liveBars.chargedComboPointBgMode, liveBars.chargedComboPointBgAlpha = "custom", .5
+        refresh()
+        br, bgc, bb, ba = Background()
+        assert(Near(br, .1) and Near(bgc, .2) and Near(bb, .3) and Near(ba, .5), "the custom empowered background was ignored")
+        general.classPowerColorOverrides = general.classPowerColorOverrides or {}
+        general.classPowerColorOverrides.CHARGED = { .9, .8, .7 }
+        invalidate()
+        local fr, fg, fb = chargedPip:GetStatusBarColor()
+        br, bgc, bb, ba = Background()
+        assert(Near(fr, .9) and Near(fg, .8) and Near(fb, .7), "the empowered fill color was not applied")
+        assert(Near(br, .1) and Near(ba, .5), "changing the empowered fill moved the custom background")
+        general.classPowerBgColorOverrides.CHARGED = nil
+        refresh()
+        br, bgc, bb, ba = Background()
+        assert(Near(br, .405) and Near(bgc, .36) and Near(bb, .315) and Near(ba, .5),
+            "custom mode without a background color must darken the fill at its own opacity")
+        liveBars.chargedComboPointBgMode, liveBars.chargedComboPointBgAlpha = nil, nil
+        general.classPowerColorOverrides.CHARGED = nil
+        invalidate()
+        br, bgc, bb, ba = Background()
+        assert(Near(br, .27) and ba == 1, "resetting empowered styling did not restore the default")
+
+        -- The menu sample paints through the same compiler.
+        scene.opts.sample.charged, scene.opts.sample.count = { [5] = true }, 3
+        scene.opts.sample.bars.chargedComboPointBgMode, scene.opts.sample.bars.chargedComboPointBgAlpha = "custom", .25
+        general.classPowerBgColorOverrides.CHARGED = { .4, .5, .6 }
+        surface.Paint(scene)
+        local sr, sg, sb, sa = scene.CP.bars[5]._bg:GetVertexColor()
+        assert(Near(sr, .4) and Near(sg, .5) and Near(sb, .6) and Near(sa, .25), "the preview missed the empowered background")
+        scene.opts.sample.bars.chargedComboPointBgMode = nil
+        surface.Paint(scene)
+        sr, sg, sb, sa = scene.CP.bars[5]._bg:GetVertexColor()
+        assert(Near(sr, .27) and sa == 1, "the preview default differs from the runtime default")
+        general.classPowerBgColorOverrides.CHARGED = nil
+        scene.opts.sample.charged, scene.opts.sample.bars.chargedComboPointBgAlpha = nil, nil
+
+        -- Colors page: the Empowered / Charged background writers change the
+        -- color only; the mode stays with its own control, so a color cancel or
+        -- undo that restores the RGB cannot leave the custom mode behind.
+        local Slice = assert(loadfile(root .. "/.github/scripts/msuf_source_slice.lua"))()
+        local pagePath = root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Resources.lua"
+        local pageSource = Slice.Read(pagePath)
+        local chunk = "local MSUF, G, Bars, TableRGB, GetClassPowerRGB, EnsureClassPowerOverrides, ApplyClassPowerColors = ...\n"
+            .. Slice.Table(pageSource, "local CHARGED_BG_DEFAULTS", pagePath) .. "\n"
+            .. Slice.Function(pageSource, "local function ClassPowerBgDefaultRGB", pagePath) .. "\n"
+            .. Slice.Function(pageSource, "local function GetClassPowerBgRGB", pagePath) .. "\n"
+            .. Slice.Function(pageSource, "local function SetClassPowerBgRGB", pagePath) .. "\n"
+            .. Slice.Function(pageSource, "local function ResetClassPowerRGB", pagePath) .. "\n"
+            .. "return GetClassPowerBgRGB, SetClassPowerBgRGB, ResetClassPowerRGB\n"
+        local menuBars, menuGeneral, applied = { chargedComboPointBgAlpha = .4 }, { classPowerColorOverrides = {}, classPowerBgColorOverrides = {} }, 0
+        local function TableRGB(source, key, r, g, b)
+            local value = type(source) == "table" and source[key]
+            if type(value) == "table" then return value[1], value[2], value[3] end
+            return r, g, b
+        end
+        local GetBg, SetBg, ResetColor = assert(loadstring(chunk))({ ClassPowerColors = h.core.ClassPowerColors },
+            function() return menuGeneral end, function() return menuBars end, TableRGB,
+            function() return .6, .2, .8 end, function() return menuGeneral end, function() applied = applied + 1 end)
+        local gr, gg, gb = GetBg("CHARGED")
+        assert(Near(gr, .27) and Near(gg, .09) and Near(gb, .36), "the Colors page hides the darkened default background")
+        SetBg("CHARGED", .1, .2, .3)
+        assert(menuBars.chargedComboPointBgMode == nil and applied == 1 and menuGeneral.classPowerBgColorOverrides.CHARGED[2] == .2,
+            "choosing a background color changed the empowered background mode")
+        ResetColor("CHARGED", true)
+        assert(menuBars.chargedComboPointBgMode == nil and menuGeneral.classPowerBgColorOverrides.CHARGED == nil,
+            "resetting the background changed the empowered background mode")
+        local contextPath = root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Context.lua"
+        local contextSource = Slice.Read(contextPath)
+        local stored = contextSource:match('ContextFactory%("class_power%.current".-ContextStoredState%(Bars, (%b{})')
+        assert(stored and stored:find('"chargedComboPointBgMode"', 1, true),
+            "the class resource color context snapshot misses the empowered background mode")
+    end
 end
 
 print("PASS classpower_pip_layout_smoke " .. flavor)

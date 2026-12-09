@@ -502,9 +502,14 @@ if UF.RouteCompiler then
   Compiler.RefreshIdentitySurface = RefreshIdentityHealthBackground
   Compiler.CompileIdentityPath = CompileIdentityRuntimePath
   Compiler.CompileIdentityBars = CompileIdentityBarPath
-  local function FinishAuraUnitRebind(_, frame, oldUnit, newUnit, auras, previousDepth)
-    -- End restores depth before its native topology sync can raise.
-    auras.EndTopologyBatch(previousDepth)
+  -- The rebind is a one-item turn of MSUF.RunEach, so a raise cannot leave the
+  -- aura topology batch open. Its step lowers auraTurnDepth when it returns: a
+  -- turn that leaves the count raised did not finish (a count: rebinds nest).
+  local AURA_TURN, auraTurnDepth = { true }, 0
+
+  local function RebindAuraUnit(_, _, auras, frame, oldUnit, newUnit)
+    auras.OnFrameUnitChanged(frame, oldUnit, newUnit)
+    auraTurnDepth = auraTurnDepth - 1
   end
 
   Compiler.OnUnitChanged = function(frame, oldUnit, newUnit)
@@ -519,8 +524,14 @@ if UF.RouteCompiler then
       if batchTopology then
         local depth = A3.BeginTopologyBatch()
         local previousDepth = depth and (depth - 1)
-        return (MSUF.RunUnitFrameApply(A3.OnFrameUnitChanged, FinishAuraUnitRebind,
-          frame, oldUnit, newUnit, A3, previousDepth))
+        local turn = auraTurnDepth
+        auraTurnDepth = turn + 1
+        MSUF.RunEach(AURA_TURN, RebindAuraUnit, A3, frame, oldUnit, newUnit)
+        local finished = auraTurnDepth == turn
+        auraTurnDepth = turn
+        -- End restores depth before its native topology sync can raise.
+        A3.EndTopologyBatch(previousDepth)
+        return finished
       else
         A3.OnFrameUnitChanged(frame, oldUnit, newUnit)
       end

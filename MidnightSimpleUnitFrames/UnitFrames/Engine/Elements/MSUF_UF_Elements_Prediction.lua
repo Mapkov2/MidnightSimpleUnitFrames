@@ -1069,6 +1069,8 @@ function Prediction.Apply(frame, spec)
   local healMode = frame._msufPredictionHealMode or NormalizeAnchorMode(cfg.healAnchorMode, FOLLOW_HP)
   local absorbMode = frame._msufPredictionAbsorbMode or NormalizeAnchorMode(cfg.absorbAnchorMode, ABSORB_ANCHOR.RIGHT)
 
+  Layout.PreparePredictionClip(frame, healMode, absorbMode, MSUF.Client.IsRetail)
+
   ApplyPredictionBar(frame, cfg, spec, frame.incomingHealBar, cfg.heal,
     1, healMode, frame._msufPredictionHealReverse,
     "texture", "healR", "healG", "healB", "healA", nil,
@@ -1459,11 +1461,12 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
   if refreshHeal then
     frame._msufPredictionIncoming = ReadIncomingHeals(frame, unit)
   end
+  local absorbSecret
   if refreshAbsorb then
     local readAbsorb = frame._msufPredictionReadAbsorb or ReadDamageAbsorbs
     local absorb = readAbsorb(frame, unit)
     frame._msufPredictionAbsorb = absorb
-    local absorbSecret = issecretvalue(absorb) == true
+    absorbSecret = issecretvalue(absorb) == true
     frame._msufPredictionAbsorbSecret = absorbSecret and true or nil
     local absorbPositive = not absorbSecret and type(absorb) == "number" and absorb > 0
     frame._msufPredictionHealthVisualActive = (absorbPositive
@@ -1513,13 +1516,15 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
       -- This settles the glow from fresh inputs: a deferred health tick is done.
       frame._msufPredictionGlowDeferred = nil
       local glowAbsorb = frame._msufPredictionAbsorb
+      local glowAbsorbSecret = absorbSecret
       if refreshAbsorb == true and frame._msufPredictionMixedFollowClamp == true then
         glowAbsorb = ReadDamageAbsorbs(frame, unit)
+        glowAbsorbSecret = issecretvalue(glowAbsorb) == true
       end
       local holder = frame.overAbsorbGlowBar
       local knownInactive = refreshAbsorb == true
         and frame._msufPredictionFullHealthStripe ~= true
-        and issecretvalue(glowAbsorb) ~= true
+        and not glowAbsorbSecret
         and (type(glowAbsorb) ~= "number" or glowAbsorb <= 0)
         and (holder == nil or (holder._msufShown == false
           and holder._msufOverAbsorbValuePlain == true
@@ -1527,7 +1532,7 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
             or holder._msufOverAbsorbValue <= 0)))
       if not knownInactive then
         UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, glowAbsorb,
-          event == "UNIT_MAXHEALTH" or event == "UNIT_CONNECTION", refreshAbsorb == true)
+          event == "UNIT_MAXHEALTH" or event == "UNIT_CONNECTION", refreshAbsorb == true, glowAbsorbSecret)
       end
     end
   end

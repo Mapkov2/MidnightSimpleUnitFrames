@@ -1,7 +1,8 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Forever"
 local MW = dofile(root .. "/tools/tests/menu_core_world.lua")
-local mw = MW.Open(root, flavor, { page = "uf_player", clientScriptBindings = true, tocMetadata = true,
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local mw = MW.Open(root, flavor, { clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
     beforeCore = function(world) MW.InstallNativeUnitInputs(world) end })
 local core, M, env = mw.core, mw.M, mw.env
 local function Settle() mw:RunTimers(20000) M.Theme.StopAllMenuAnimations() end
@@ -18,11 +19,9 @@ local count = 0
 for _, unit in ipairs(units) do
     local token = (unit == "boss" or unit == "arena") and (unit .. "1") or unit
     if core.UF.IsManagedUnit(token) then
-        mw:Select("uf_" .. unit)
+        env.MSUF_DB[unit].enabled = true
+        local toggle = Rows.Show(mw, unit, unit .. ".fadeInOnShow")
         Settle()
-        M.Widgets.EnsureSectionContent(assert(M.cache["uf_" .. unit].sections.transparency))
-        Settle()
-        local toggle = assert(Find(unit .. ".fadeInOnShow"), unit .. " lacks an appearance toggle")
         assert(env.MSUF_DB[unit].fadeInOnShow == false, unit .. " must default off")
         MW.FireScript(toggle, "OnClick", "LeftButton")
         Settle()
@@ -31,7 +30,7 @@ for _, unit in ipairs(units) do
         count = count + 1
     end
 end
-mw:Select("uf_target")
+Rows.Open(mw, "target")
 Settle()
 local conf = env.MSUF_DB.target
 conf.hpBarAlpha, conf.powerBarAlpha, conf.hpBgAlpha = .6, .4, .25
@@ -58,11 +57,10 @@ assert(preview._msufAppearance.value == progress, "opacity edit restarted previe
 Motion.Cancel(preview)
 assert(math.abs(preview.hpBar:GetAlpha() * preview.hpBar:GetStatusBarTexture():GetAlpha() - .4) < .0001,
     "real unit preview delayed or squared foreground opacity")
-mw:Select("gf_layout")
+core.GF.EnsureDB()
+env.MSUF_DB.gf_party.enabled = true
+local toggle = Rows.Show(mw, "party", "gf_party.fadeInOnShow")
 Settle()
-M.Widgets.EnsureSectionContent(assert(M.cache.gf_layout.sections.transparency))
-Settle()
-local toggle = assert(Find("gf_party.fadeInOnShow"), "Party transparency toggle missing")
 assert(env.MSUF_DB.gf_party.fadeInOnShow == false, "Party default must be off")
 MW.FireScript(toggle, "OnClick", "LeftButton")
 Settle()

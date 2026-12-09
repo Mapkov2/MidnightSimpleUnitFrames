@@ -430,6 +430,13 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
         return changed
     end
 
+    function Model.GroupBlacklistCount(scope, groupKey)
+        local primary = GroupScopeKinds(NormalizeGroupScope(scope))
+        local conf = MSUF_DB and MSUF_DB["gf_" .. primary]
+        local group = conf and conf.auras and conf.auras[NormalizeKind(groupKey)]
+        return CountBlacklistSpells(group and EnsureBlacklistSpells(group, false))
+    end
+
     function Model.GroupBlacklistEntries(scope, groupKey)
         scope = NormalizeGroupScope(scope)
         groupKey = NormalizeKind(groupKey)

@@ -14,6 +14,8 @@ local Backend = Castbars.Backend
 local FocusKick = Castbars.FocusKick
 local Frames = Castbars.Frames
 local KickReady = Castbars.KickReady
+-- StatusBars on 12.2 require Quantity for secret values. Duration timestamps provide FrameTime.
+KickReady.timeProjectionSupported = not MSUF.Client.TaggedSecrets
 local PublicAPI = Castbars.PublicAPI
 local Rounded = Castbars.Rounded
 local Style = Castbars.Style
@@ -1097,6 +1099,7 @@ end
 local function CreateProjectionPainter(SlotCooldown, slots, state)
 local slotCount = 0
 local function RefreshTimeProjection(frame, castState, general, active)
+    if not KickReady.timeProjectionSupported then return end
     if not active or frame.isNotInterruptible == true or frame.MSUF_kickInterruptibleConfirmed == false
         or (castState and castState.isNotInterruptible == true) or not ShouldShow(general, frame.unit)
         or not (general.kickReadyTimeMarker or general.kickReadyTimeSegment) then
@@ -1187,6 +1190,7 @@ RefreshTimeProjection, UpdateProjectionSlots = CreateProjectionPainter(SlotCoold
 -- A cooldown reset or reduction moves the recovery point without changing
 -- the displayed readiness; re-seat the projections of active casts only.
 local function RefreshActiveProjections()
+    if not KickReady.timeProjectionSupported then return end
     local general = GeneralDB()
     if not (general.kickReadyTimeMarker or general.kickReadyTimeSegment) then return end
     for frame in pairs(activeIndicatorFrames) do
@@ -1496,17 +1500,27 @@ end
 --   "projection"  readiness is unchanged, a cooldown's end may have moved (active)
 --   "settings"    MSUF's indicator settings were applied (every consumer)
 -- An inactive consumer reads readiness fresh when its next cast starts.
--- Each callback is another addon's code inside the engine's pass, so it runs
--- through the host API boundary (Kernel/MSUF_Boundary.lua, resolved here at
--- use): a raising one is reported, the others are still told, and the
--- displayed readiness it never painted cannot dedupe the next event.
+-- Each callback is another addon's code, so each runs in its own turn
+-- (MSUF.RunEach, Kernel/MSUF_Boundary.lua, resolved here at use): a raising
+-- one goes to the error handler, the others are still told, and the displayed
+-- readiness it never painted cannot dedupe the next event. consumersOpen
+-- counts callbacks entered and not yet returned: a pass that leaves it higher
+-- had a raise, and puts it back, so a notify from inside a callback still
+-- balances.
+local consumersOpen = 0
+local function NotifyConsumer(owner, onChange, reason, everyone)
+    if not (everyone or activeConsumers[owner]) then return end
+    consumersOpen = consumersOpen + 1
+    onChange(reason)
+    consumersOpen = consumersOpen - 1
+end
+
 local function NotifyConsumers(reason)
-    local runStep = MSUF.RunHostAPIStep
-    local everyone = reason == "settings"
-    for owner, onChange in pairs(consumers) do
-        if (everyone or activeConsumers[owner]) and not runStep("KickReady consumer", onChange, reason) then
-            state.cooldownDisplayReady = nil
-        end
+    local open = consumersOpen
+    MSUF.RunEach(consumers, NotifyConsumer, reason, reason == "settings")
+    if consumersOpen ~= open then
+        consumersOpen = open
+        state.cooldownDisplayReady = nil
     end
 end
 
@@ -1868,6 +1882,7 @@ end
 -- The adapter owns its public look and the v2 slot selectors; the engine
 -- keeps its private spell resolution, cooldown snapshots and wake lifecycle.
 local consumerAPI = KickReady.CreateConsumerAPI({
+    timeProjectionSupported = KickReady.timeProjectionSupported,
     Host = MSUF, General = GeneralDB, Style = IndicatorStyle, ReadyRGBA = RGBAForReady,
     EvaluateRGBA = EvaluateIndicatorRGBA, Status = InterruptStatus, IsSecret = plainIsSecret,
     SelectNative = EvaluateColorFromBoolean, Color = CreateColor, Slots = slots, SlotReady = ConsumerSlotReady,

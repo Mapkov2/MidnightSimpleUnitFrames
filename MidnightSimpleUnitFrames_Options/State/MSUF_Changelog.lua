@@ -8,43 +8,96 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "9308434E62350FD828FC88B355403D139749D0749A4B7E154CDA199C6F10D372",
-    currentVersion = "7.0.5-beta3",
-    historyFromVersion = "7.021",
-    previousVersion = "7.0.4",
-    rangeLabel = "7.0.4 -> 7.0.5-beta3",
+    sourceSha256 = "3BAC9AFD3B0B9E4B969A7CC118FD9C81BC7367E8100DAFF56B2DC1081A315532",
+    currentVersion = "7.0.52-beta3",
+    historyFromVersion = "7.0.4",
+    previousVersion = "7.0.51",
+    rangeLabel = "7.0.51 -> 7.0.52-beta3",
     entries = {
         {
-            version = "7.0.5-beta3",
-            date = "2026-11-27",
+            version = "7.0.52-beta3",
+            date = "2026-12-02",
             sections = {
                 {
-                    title = "Unit frames and resources",
+                    title = "Highlights",
                     bullets = {
-                        "Fixed the missing-health background on Retail unit, party and raid frames. It now stays opaque at full opacity, including while health animates.",
-                        "Class resource pips now use physical pixel spacing and realign after UI scale changes. Combo points clear stale charged colors when resource data becomes restricted and restore the correct colors when it becomes readable.",
-                        "Fixed inline Target of Target positioning when using direct text layouts. The name anchor selector now updates those layouts too.",
-                        "Group frames use their configured NPC name colors, and long names leave room for visible health text.",
-                        "Fixed Blizzard Raid Manager visibility when opened from a shortcut or gamepad in automatic mode.",
-                        "The 3D portrait performance warning now appears whenever 3D is selected from the render dropdown.",
+                        {
+                            text = "Group target highlight. Set the selected unit's border thickness and layer separately for party, raid, and Mythic Raid frames under Group Frames > Frame Indicators. A warning appears when the frame outline can cover the highlight.",
+                            linkless = true,
+                        },
                     },
                 },
                 {
-                    title = "Castbars and combat timer",
+                    title = "Fixes",
                     bullets = {
-                        "Fixed player castbar placement and width when attached to the Utility cooldown row. Options and Edit Mode show the same anchor, and the castbar keeps the row's width when space is tight.",
-                        "Cast timers show >30 while more than 30 seconds remain on supported timer displays.",
-                        "The combat timer can anchor to the top-right of the chat window. Its timer format can also display brackets.",
+                        "The target highlight now draws above the normal frame outline at the same layer. Aggro and dispel borders retain priority at the same layer.",
+                        "Group frame setup skips redundant border alpha updates. Preview frames create a target border only where they display one.",
+                    },
+                },
+            },
+        },
+        {
+            version = "7.0.51",
+            date = "2026-11-28",
+            sections = {
+                {
+                    title = "Fixes",
+                    bullets = {
+                        "Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.",
+                    },
+                },
+            },
+        },
+        {
+            version = "7.0.5",
+            date = "2026-11-28",
+            sections = {
+                {
+                    title = "Highlights",
+                    bullets = {
+                        {
+                            text = "3D portraits. Open Unit Frames > Player > Portrait to try them. They're also available on other supported unit frames and party frames. On Retail and WoW Forever, affected portraits switch to 2D automatically during instanced combat. Player and pet portraits can stay in 3D.",
+                            link = {
+                                pageKey = "uf_player",
+                                query = "3D portrait",
+                                label = "Player Portrait Render",
+                                sectionId = "portrait",
+                                controlId = "menu2.uf_player.unit.portrait.portraitrender",
+                                settingKey = "player.portraitRender",
+                                prepareKind = "menuTab",
+                                prepareValue = "general",
+                            },
+                        },
+                        {
+                            text = "Pixel-perfect alignment. Frame outlines, attached auras, castbars, castbar icons, and class resource pips line up on the physical pixel grid. Options and Edit Mode previews follow the same placement rules.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Cast timer. Long casts show >30 while more than 30 seconds remain on supported timer displays, then switch to the countdown.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Combat timer. Anchor it to the top-right corner of the chat window and choose plain text or square, round, curly, or angle brackets.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Edit Mode pop-ups. When editable elements overlap, click to choose which settings pop-up opens. Hover a choice to highlight its element.",
+                            linkless = true,
+                        },
                     },
                 },
                 {
-                    title = "Auras and options",
+                    title = "Fixes and improvements",
                     bullets = {
-                        "Aura previews now fade expired icons and slide the remaining icons into place. Aura Style exposes the shared new-icon animation option, and custom auras can override it. Reduce menu motion affects the preview, while Aura Style controls animation in the game.",
-                        "Fixed custom aura icon dimensions in previews and kept the Resources color preview clear of aura icons.",
-                        "Fixed clipped tab labels at different menu zoom levels and fixed the Icon Skins preview so captions and icons stay within their section.",
-                        "The menu can inherit the global font and refreshes when that font changes.",
-                        "Reduce menu motion leaves in-game unit-frame and castbar fades under their own settings.",
+                        "Fixed missing-health backgrounds at full opacity and cleaned up the first visible pixel along the frame outline. Class resource pips realign after UI scale changes.",
+                        "Fixed rare party layout and portrait issues when joining in combat, and party sorting when names arrive late in a dungeon.",
+                        "Fixed 3D portraits showing the previous target when Blizzard withholds the current target identity. That unit uses its own 2D portrait until the client can display a 3D model.",
+                        "Player castbars attached to the Utility cooldown row match its width and position. Boss castbars retain their saved positions.",
+                        "Aura previews follow in-game spacing and expiry. External defensive auras can use their own icon style and shape.",
+                        "On WoW Forever, improved health and power updates for dependent unit frames and added Riptide ranks to group spell indicators.",
+                        "The Bars page places its Party and Raid samples in the same position as the first live group frame and keeps visible groups in place.",
+                        "Fixed unreadable separators in the Edit Mode movement hint.",
+                        "Updated the Modern Dark preset.",
                     },
                 },
             },
@@ -127,123 +180,6 @@ local data = {
                         "Profiles. Inactive profiles stay compact, and restore points share identical settings to use less memory. Existing profiles retain supported aura-bar appearance options.",
                         "Options. Settings search uses less memory. Options and Edit Mode previews reflect the selected aura-bar layout and appearance. Choice popups and themed color fields render correctly.",
                         "Textures. The Blizzard-style unit frame texture is included in MSUF Core.",
-                    },
-                },
-            },
-        },
-        {
-            version = "7.0.3",
-            date = "2026-11-18",
-            sections = {
-                {
-                    title = "Highlights",
-                    bullets = {
-                        {
-                            text = "PvP countdown. See your remaining PvP flag time next to the Player PvP icon on WoW Forever.",
-                            link = {
-                                pageKey = "uf_player",
-                                query = "show pvp countdown",
-                                label = "Show PvP countdown",
-                                sectionId = "status_icons",
-                                controlId = "menu2.uf_player.unit.status.pvp.countdown",
-                                settingKey = "player.pvpIndicatorCountdownEnabled",
-                                prepareKind = "unitStatus",
-                                prepareValue = "statusPvp",
-                            },
-                        },
-                        {
-                            text = "Weakened Soul. Track it on WoW Forever under Party/Raid Frames > Auras > Spell Indicators > Choose spell. Similar debuffs and duplicate icons can appear.",
-                            linkless = true,
-                        },
-                        {
-                            text = "Player cast recipient. Show who receives your cast, including mouseover casts.",
-                            link = {
-                                pageKey = "uf_player",
-                                query = "target name",
-                                label = "Enable",
-                                sectionId = "castbar",
-                                controlId = "menu2.uf_player.unit.castbar.show_target_name",
-                                settingKey = "general.castbarPlayerShowTargetName",
-                                prepareKind = "menuTab",
-                                prepareValue = "spell",
-                            },
-                        },
-                        {
-                            text = "Castbar fades. Make castbars fade in and out.",
-                            link = {
-                                pageKey = "opt_castbar",
-                                query = "fade castbars in and out",
-                                label = "Fade castbars in and out",
-                                sectionId = "castbar_behavior",
-                                controlId = "menu2.opt.castbar.global.behavior.castbar.fade.enabled",
-                                settingKey = "general.castbarFadeEnabled",
-                            },
-                        },
-                        {
-                            text = "Frame fades. Fade in unit frames as they appear.",
-                            link = {
-                                pageKey = "uf_target",
-                                query = "fade in when shown",
-                                label = "Fade in when shown",
-                                sectionId = "transparency",
-                                controlId = "menu2.uf_target.unit.transparency.fade_in_on_show",
-                                settingKey = "target.fadeInOnShow",
-                                prepareKind = "unitAlphaTab",
-                                prepareValue = "combat",
-                            },
-                        },
-                        {
-                            text = "Short numbers for Power Text. Choose full or abbreviated resource values.",
-                            link = {
-                                pageKey = "uf_player",
-                                query = "power text short numbers",
-                                label = "Short numbers",
-                                sectionId = "text",
-                                controlId = "menu2.uf_player.unit.text.power.full_value_short",
-                                settingKey = "player.powerFullValueShort",
-                                prepareKind = "menuTab",
-                                prepareValue = "power",
-                            },
-                        },
-                    },
-                },
-                {
-                    title = "General",
-                    bullets = {
-                        "Start Setup with your current profile, a preset, or an import.",
-                        "Settings search handles common questions and typos.",
-                        "Show spell ranks on Forever, Classic Era and TBC Anniversary.",
-                        "Set the Player castbar latency color and opacity.",
-                        "Give Party and Raid frames their own appearance fade.",
-                        "Hide the resource bar and text when its resource is unavailable.",
-                        "Edit health text gradient stops from the Fonts shortcut.",
-                        "Copy To Settings makes room for translated labels.",
-                    },
-                },
-                {
-                    title = "Fixes",
-                    bullets = {
-                        "Fixed blank preview portraits and stale Target and Focus portraits.",
-                        "Party frames update when you accept an invite during outdoor combat.",
-                        "Party, Raid and Priority frames keep their positions during instance combat.",
-                        "Reused group frames refresh their text and clear the old absorb value.",
-                        "Group health bars recover their class color after resurrection.",
-                        "Fixed Blizzard player castbar handoff and late channel-stop events.",
-                        "Fixed the AFK timer and corrected Penance tick markers on WoW Forever.",
-                        "Includes the 7.021 fix for Castbars settings and Timer Bar tabs on Classic.",
-                    },
-                },
-            },
-        },
-        {
-            version = "7.021",
-            date = "2026-11-15",
-            title = "Classic Menu Hotfix",
-            sections = {
-                {
-                    title = "Fixes",
-                    bullets = {
-                        "Fixed a Lua error that could prevent the Castbars settings from opening. Timer bar tabs now open and can be selected on all three Classic clients.",
                     },
                 },
             },

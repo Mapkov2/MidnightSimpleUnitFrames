@@ -391,16 +391,6 @@ local function SetPreviewClass(frame, class, sample)
   return classPinned
 end
 
-local function SetPreviewClass(frame, class, sample)
-  local classPinned = sample and sample.class and frame._msufPortraitSampleClass ~= class
-  if classPinned then frame._msufPortraitSampleClass = class end
-  if frame._msufGFPreviewClass ~= class then
-    frame._msufGFPreviewClass = class
-    if frame._msufBorderRuntimeClassColor then MSUF.UF.elements.Borders.RefreshClassColor(frame) end
-  end
-  return classPinned
-end
-
 local function PaintSampleAuras(frame, kind, index, scene, sample, animation)
   if not GF.PreviewFrameAuras then return end
   GF.PreviewFrameAuras(frame, kind, index, nil, nil, scene, sample)
@@ -463,8 +453,9 @@ local function ApplyPreviewData(frame, slot, kind, scene)
   if isolatedScene then
     -- The scene's own clock, not the shared preview animation: scenes animate only while their owner hands one over.
     if elapsed then
+      local health = frame.MSUFSpec.health
       animState = Animation.BuildFrameState(frame, index, kind, frame._msufGFPreviewAnimState or {},
-        elapsed, frame.MSUFSpec.health.chunked == true, frame.MSUFSpec.power.chunked == true)
+        elapsed, health.stepped == true, frame.MSUFSpec.power.chunked == true)
     end
   elseif PreviewAnimationActive() then
     animState = GetPreviewAnimationFrameState(frame, index, kind, frame._msufGFPreviewAnimState or {})

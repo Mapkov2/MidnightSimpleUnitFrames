@@ -7,6 +7,7 @@ local events
 local loginReached = false
 local appearance = {}
 local records = setmetatable({}, { __mode = "k" })
+local windowGrips = setmetatable({}, { __mode = "k" })
 local texts = setmetatable({}, { __mode = "k" })
 local palettes = setmetatable({}, { __mode = "k" })
 local groups = setmetatable({}, { __mode = "k" })
@@ -197,6 +198,15 @@ end
 function Skin.TrackPaint(target, paint, a, b)
     Record(target, "native", paint, a, b)
 end
+function Skin.TrackWindowGrip(button)
+    windowGrips[button] = true
+    MSUF.SuiteLink.BindWindowGrip(button)
+end
+
+local function BindWindowGrips()
+    for button in pairs(windowGrips) do MSUF.SuiteLink.BindWindowGrip(button) end
+end
+
 function Skin.TrackText(fs, color)
     if not api or not fs or not palettes[color] then return end
     texts[fs] = color
@@ -237,6 +247,24 @@ function Skin.Owns(target) return active == true and records[target] and records
 local function Repaint(target, record)
     record.paint(target, record.a, record.b)
 end
+local function RepaintOnShow(target)
+    local record = records[target]
+    if not (record and record.stale and record.paint) then return end
+    record.stale = nil
+    Repaint(target, record)
+end
+--- A hidden target repaints when it next shows, so an appearance change while
+--- the menu and Edit Mode are closed runs no painter.
+local function RepaintWhenShown(target, record)
+    if not (target.HookScript and target.IsVisible) or target:IsVisible() then
+        record.stale = nil
+        return Repaint(target, record)
+    end
+    record.stale = true
+    if record.showHooked then return end
+    record.showHooked = true
+    target:HookScript("OnShow", RepaintOnShow)
+end
 
 function Skin.Refresh(_, domain, key)
     if not api then return end
@@ -269,7 +297,7 @@ function Skin.Refresh(_, domain, key)
     end
     for target, record in pairs(records) do
         target._msuf2SliderVisualReady = nil
-        if record.paint then Repaint(target, record) end
+        if record.paint then RepaintWhenShown(target, record) end
     end
     Skin.pending = nil
     if events then events:UnregisterEvent("PLAYER_REGEN_ENABLED") end
@@ -295,9 +323,12 @@ events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", function(_, event, name)
     if event == "PLAYER_LOGIN" then
         loginReached = true
+        BindWindowGrips()
         events:UnregisterEvent(event)
         Connect()
         if api then events:UnregisterEvent("ADDON_LOADED") end
+    elseif event == "ADDON_LOADED" and name == "MSUF_Suite" then
+        BindWindowGrips()
     elseif event == "ADDON_LOADED" and (name == "MapkoSkin" or name == "MSUF_Suite_Skin") then
         Connect()
         if api then events:UnregisterEvent("ADDON_LOADED") end

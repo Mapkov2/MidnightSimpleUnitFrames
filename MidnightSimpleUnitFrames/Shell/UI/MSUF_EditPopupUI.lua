@@ -696,8 +696,9 @@ function Quick.RefreshPopupFocus()
     end
 end
 
+--- A popup hidden by an exit listener needs no refresh: State.Exit has reset the popup and focus state.
 function Quick.DeferPopupFocusRefresh()
-    C_Timer.After(0, Quick.RefreshPopupFocus)
+    if EM2.State.IsActive() then EM2.State.After(Quick.RefreshPopupFocus, 0, Quick.RefreshPopupFocus) end
 end
 
 function Quick.CreateShell(name, opts)

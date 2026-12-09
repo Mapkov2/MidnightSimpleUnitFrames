@@ -206,7 +206,9 @@ local function DefaultHintText(hasSelection)
         return HelpText("EM_HINT_POPUP")
     end
     if hasSelection then
-        return HelpText("EM_HINT_SELECTED")
+        -- The vertical dock's hint box is 145 px wide and one 34 px row high: it keeps the short line.
+        if EM2.HUDDock.inspectorCompact then return HelpText("EM_HINT_SELECTED") end
+        return HelpText("Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Right-click or double-click for settings.")
     end
     return HelpText("EM_HINT_NONE")
 end

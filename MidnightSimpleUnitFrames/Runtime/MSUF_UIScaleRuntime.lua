@@ -145,6 +145,8 @@ local function FlushUnitframeReanchorAfterScale()
     ExportPublic("MSUF_ExternalAnchorForceReanchor", previous)
     MSUF.Require("MSUF_ClassPower_RefreshLayout", "Runtime/MSUF_UIScaleRuntime.lua")(true)
     RefreshGroupFrameGeometryAfterScale()
+    local auras = MSUF.MSUF_Auras3
+    if auras and auras.RefreshPixelLayout then auras.RefreshPixelLayout() end
 end
 local function ScheduleUnitframeReanchorAfterScale()
     if PublicGlobals.MSUF_ScaleReanchorPending then return end
@@ -503,8 +505,8 @@ local function ResetStandaloneWindowGeometry(frame, silent)
     if not uiScale or uiScale == 0 then uiScale = 1 end
     g.flashFullXpx = -60 * uiScale
     g.flashFullYpx = 10 * uiScale
-    g.msuf2WindowW = 900
-    g.msuf2WindowH = 700
+    -- No stored size means the menu's own default, clamped to this screen (Menu2 ReadSavedWindowSize).
+    g.msuf2WindowW, g.msuf2WindowH = nil, nil
     -- Menu2's calibrated 100% reference preserves the historical 80% size.
     g.slashMenuScale = 0.8
     local menu = Optional("MSUF2")
@@ -513,7 +515,8 @@ local function ResetStandaloneWindowGeometry(frame, silent)
         local scale = 1.0
         if menu and type(menu.GetEffectiveMenuScale) == "function" then scale = menu.GetEffectiveMenuScale(0.8) end
         if win.SetScale then win:SetScale(scale) end
-        if win.SetSize then win:SetSize(900, 700) end
+        local parts = menu and menu.WindowParts
+        if win.SetSize and parts and parts.ReadSavedWindowSize then win:SetSize(parts.ReadSavedWindowSize()) end
         if win.ClearAllPoints then win:ClearAllPoints() end
         if win.SetPoint then win:SetPoint("CENTER", UIParent, "CENTER", -60, 12) end
     end

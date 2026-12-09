@@ -80,6 +80,10 @@ MSUF.Client = Client
 -- The interface number of the running build, read once above. Nothing else may
 -- call GetBuildInfo for it: the value cannot change while the client runs.
 Client.Interface = interfaceNumber
+-- Midnight 12.2 and later (never Forever, whose interface number is lower): restricted values arrive
+-- tagged, a status bar takes a secret only with that tag, the unit tooltip belongs to the addon and the
+-- cast time projection is gone. Every file that branches on this reads the one flag.
+Client.TaggedSecrets = isRetail and (interfaceNumber or 0) >= 120200
 Client.Flavor = isVanilla and "Vanilla" or isMists and "Mists" or isTBC and "TBC"
     or isRetail and "Mainline" or "Unknown"
 Client.IsRetail = isRetail
@@ -220,6 +224,8 @@ function Client.SupportsClassResource(resource)
 end
 local classResourceSettings = {
     ["bars.showChargedComboPoints"] = "CHARGED",
+    ["bars.chargedComboPointBgMode"] = "CHARGED",
+    ["bars.chargedComboPointBgAlpha"] = "CHARGED",
     ["bars.runeShowTime"] = "RUNES",
     ["bars.showSweepingStrikes"] = "SWEEPING_STRIKES",
     ["bars.showEleMaelstrom"] = "MAELSTROM_POWER",

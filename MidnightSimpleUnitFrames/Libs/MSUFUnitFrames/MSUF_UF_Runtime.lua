@@ -87,7 +87,8 @@ local function DeferredList(entry)
 end
 
 -- true: applied work; nil: no eligible work; false: failed/deferred work.
-function UF.RefreshElements(unit, names, reason)
+-- keepSpecs: the caller changed no saved setting (a runtime test flag), so every unit's compiled spec is still current.
+function UF.RefreshElements(unit, names, reason, keepSpecs)
   if type(names) ~= "table" then return false end
   if #names == 0 then return nil end
   if InCombat() then return QueueDeferredElementRefresh(unit, names, reason) end
@@ -95,7 +96,7 @@ function UF.RefreshElements(unit, names, reason)
   if unit and not units then return nil end
   local config = UF.Config
   local refreshedAll = not unit and config and type(config.Refresh) == "function"
-  if refreshedAll then config.Refresh() end
+  if refreshedAll and not keepSpecs then config.Refresh() end
   local result
   local frames = UF.frames
   local list = units or UF.frameList
@@ -122,6 +123,9 @@ end
 
 local deferredRefreshActive = false
 local deferredKeys, deferredEntries = {}, {}
+-- The flush is a one-item turn of MSUF.RunEach, so a raise cannot leave deferredRefreshActive stuck. Its step stores
+-- turnResult and lowers turnDepth as its last statements: a turn that leaves the count raised did not finish.
+local ONE_TURN, turnDepth, turnResult = { true }, 0, nil
 
 local function RunDeferredRefreshes()
   local result
@@ -140,7 +144,7 @@ local function RunDeferredRefreshes()
       if #list > 0 then
         applied = UF.RefreshElements(key ~= DEFERRED_REFRESH_ALL and key or nil, list, entry.reason)
       end
-      -- Leave the original names/reason reachable even if an error reporter raises.
+      -- A failed entry keeps its names and reason pending for the next flush.
       -- A global failed selection stays global; retrying successful siblings is safe.
       if applied == false then
         result = false
@@ -150,7 +154,8 @@ local function RunDeferredRefreshes()
       end
     end
   end
-  return result
+  turnResult = result
+  turnDepth = turnDepth - 1
 end
 
 local function FinishDeferredRefreshes()
@@ -163,9 +168,13 @@ function UF.FlushDeferredRefreshes()
   if InCombat() then return false end
   if deferredRefreshActive or next(UF.pendingElementRefreshes) == nil then return nil end
   deferredRefreshActive = true
-  local ok, result = MSUF.RunUnitFrameApply(RunDeferredRefreshes, FinishDeferredRefreshes)
-  if not ok then return false end
-  return result
+  local depth = turnDepth
+  turnDepth = depth + 1
+  MSUF.RunEach(ONE_TURN, RunDeferredRefreshes)
+  FinishDeferredRefreshes()
+  if turnDepth == depth then return turnResult end
+  turnDepth = depth
+  return false
 end
 
 function UF.MarkDirty(unit)
@@ -179,17 +188,6 @@ function UF.MarkDirty(unit)
     return
   end
   for i = 1, #UF.unitOrder do UF.pendingApply[UF.unitOrder[i]] = true end
-end
-
-local function RunDirtyUnitApply(unit, factory)
-  UF.pendingApply[unit] = nil
-  local applied = factory.Apply(unit)
-  if applied ~= true then UF.pendingApply[unit] = true end
-  return applied
-end
-
-local function FinishDirtyUnitApply(ok, unit)
-  if not ok then UF.pendingApply[unit] = true end
 end
 
 function UF.ApplyDirty()
@@ -208,8 +206,12 @@ function UF.ApplyDirty()
   for unit in pairs(UF.pendingApply) do units[#units + 1] = unit end
   local applied = true
   for i = 1, #units do
-    local ok, result = MSUF.RunUnitFrameApply(RunDirtyUnitApply, FinishDirtyUnitApply, units[i], factory)
-    if not ok or result ~= true then applied = false end
+    local unit = units[i]
+    UF.pendingApply[unit] = nil
+    if factory.Apply(unit) ~= true then
+      UF.pendingApply[unit] = true
+      applied = false
+    end
   end
   return #units > 0 and applied
 end
@@ -226,9 +228,14 @@ end
 
 local function GetUnitFrameScreenCacheKey(key, unit)
   local k = tostring(key or "")
-  local u = tostring(unit or "")
-  if k == "" then return u ~= "" and u or nil end
-  if (k == "boss" or k == "arena") and u ~= "" then return k .. ":" .. u end
+  if k == "" then
+    local u = tostring(unit or "")
+    return u ~= "" and u or nil
+  end
+  if k == "boss" or k == "arena" then
+    local u = tostring(unit or "")
+    if u ~= "" then return k .. ":" .. u end
+  end
   return k
 end
 
@@ -290,9 +297,13 @@ local function CacheUnitFrameScreenPosition(frame, key, unit, point, allowLocked
   return true
 end
 
-local function ApplyCachedUnitFrameScreenPosition(frame, key, unit)
+local function ApplyCachedUnitFrameScreenPosition(frame, key, unit, placement)
   local uiParent = UIParent
-  local bucket = GetUnitFrameScreenCacheBucket()
+  local bucket = placement and placement.screenCache
+  if not bucket then
+    bucket = GetUnitFrameScreenCacheBucket()
+    if placement then placement.screenCache = bucket end
+  end
   local id = GetUnitFrameScreenCacheKey(key, unit)
   local cached = bucket and id and bucket[id]
   if not (frame and uiParent and type(cached) == "table" and (cached.v == 2 or cached.v == 3)) then
@@ -300,14 +311,17 @@ local function ApplyCachedUnitFrameScreenPosition(frame, key, unit)
   end
   local x, y = tonumber(cached.x), tonumber(cached.y)
   if not (x and y) then return false end
-  if cached.v == 3 and frame.SetScale and tonumber(cached.scale) then
-    frame:SetScale(tonumber(cached.scale))
-  end
+  local scale = cached.v == 3 and frame.SetScale and tonumber(cached.scale)
+  if scale then frame:SetScale(scale) end
   local point = type(cached.point) == "string" and cached.point ~= "" and cached.point or "CENTER"
   -- Both cache versions store UIParent-space offsets. SetPoint consumes
   -- offsets in the restored frame's coordinate space, after SetScale above.
   local frameScale = frame:GetEffectiveScale()
-  local parentScale = uiParent:GetEffectiveScale()
+  local parentScale = placement and placement.parentScale
+  if not parentScale then
+    parentScale = uiParent:GetEffectiveScale()
+    if placement then placement.parentScale = parentScale end
+  end
   if frameScale <= 0 or parentScale <= 0 then return false end
   local ratio = parentScale / frameScale
   frame:ClearAllPoints()
@@ -316,7 +330,7 @@ local function ApplyCachedUnitFrameScreenPosition(frame, key, unit)
   frame._msufHardLockedToUIParent = true
   frame._msufHardLockPoint = point
   frame._msufLoadedFromScreenCache = true
-  return true
+  return true, frameScale
 end
 
 local function RuntimeFrame(frame)
@@ -368,19 +382,22 @@ end
 
 function UF.SyncRuntimeDriver(changedFrame)
   local frames = UF.frames
+  local targetFrame, focusFrame, petFrame = frames.targettarget, frames.focustarget, frames.pettarget
+  local driver = UF.driver
+  if not (targetFrame or focusFrame or petFrame or driver) then return true end
   local rebound
   if changedFrame then
+    if not UF.dependentUnitParents[changedFrame.MSUFUnitKey] then return true end
     rebound = UF.RefreshDependentEventAlias(changedFrame)
   else
-    UF.RefreshDependentEventAlias(frames.targettarget)
-    UF.RefreshDependentEventAlias(frames.focustarget)
-    UF.RefreshDependentEventAlias(frames.pettarget)
+    if targetFrame then UF.RefreshDependentEventAlias(targetFrame) end
+    if focusFrame then UF.RefreshDependentEventAlias(focusFrame) end
+    if petFrame then UF.RefreshDependentEventAlias(petFrame) end
   end
 
-  local targetTarget = NeedsVitalsFallback(frames.targettarget)
-  local petTarget = NeedsVitalsFallback(frames.pettarget)
+  local targetTarget = NeedsVitalsFallback(targetFrame)
+  local petTarget = NeedsVitalsFallback(petFrame)
   local active = targetTarget ~= nil or petTarget ~= nil
-  local driver = UF.driver
   if not driver then
     if not active then return true, rebound end
     driver = {}
@@ -509,8 +526,8 @@ function UF.RefreshAlphas(unit)
   return result
 end
 
-function UF.RefreshBorders(unit)
-  return UF.RefreshElements(unit, BORDER_ELEMENTS, "MSUF_BORDER_LAYOUT")
+function UF.RefreshBorders(unit, keepSpecs)
+  return UF.RefreshElements(unit, BORDER_ELEMENTS, "MSUF_BORDER_LAYOUT", keepSpecs)
 end
 
 function UF.RefreshHealthLayout()
@@ -558,36 +575,27 @@ local function ApplyGroupTempMaxHealthSpec(frame, spec, unit, reason)
   return UF.ApplyElementsToFrame(frame, TEMP_MAX_HEALTH_ELEMENTS, spec, reason)
 end
 
-local function RefreshGroupSpecFrame(frame, unit, kind, state)
-  if GroupPredictionScopeMatches(kind, state.scope) ~= true then return end
+local function RefreshGroupSpecFrame(frame, unit, kind, scope, apply, reason)
+  if GroupPredictionScopeMatches(kind, scope) ~= true then return end
   if issecretvalue(unit) == true or type(unit) ~= "string" or unit == "" then return end
   local spec = MSUF.GF.CompileSpec(kind, frame, unit)
   if not spec then return false end
-  return state.apply(frame, spec, unit, state.reason)
-end
-
-local function RunGroupSpecs(state)
-  local GF = MSUF.GF
-  InvalidateGroupPredictionSpecs(GF, state.scope)
-  state.did, state.success = GF.ForEachFrame(RefreshGroupSpecFrame, true, state)
-end
-
-local function FinishGroupSpecs(ok, state)
-  if ok and state.success ~= false then return end
-  -- The normal group replay is a superset of this selection. Keep it reachable
-  -- before reporting, including when the client's error reporter itself raises.
-  local scope = state.scope
-  if scope == "party" or scope == "gf_party" then scope = "party"
-  elseif scope == "mythicraid" or scope == "gf_mythicraid" then scope = "mythicraid"
-  else scope = nil end
-  MSUF.GF.DeferGroupRuntime("refresh", scope, MSUF.GF.DIRTY_VISUAL)
+  return apply(frame, spec, unit, reason)
 end
 
 local function RefreshGroupSpecs(scope, reason, apply)
-  local state = { scope = scope, reason = reason, apply = apply }
-  local ok = MSUF.RunUnitFrameApply(RunGroupSpecs, FinishGroupSpecs, state)
-  if not ok or state.success == false then return false end
-  if state.did then return true end
+  local GF = MSUF.GF
+  InvalidateGroupPredictionSpecs(GF, scope)
+  local did, success = GF.ForEachFrame(RefreshGroupSpecFrame, true, scope, apply, reason)
+  if success == false then
+    -- The normal group replay is a superset of this selection.
+    if scope == "party" or scope == "gf_party" then scope = "party"
+    elseif scope == "mythicraid" or scope == "gf_mythicraid" then scope = "mythicraid"
+    else scope = nil end
+    GF.DeferGroupRuntime("refresh", scope, GF.DIRTY_VISUAL)
+    return false
+  end
+  if did then return true end
 end
 
 function UF.RefreshPredictionBars(scope, reason, skipUnitFrames)

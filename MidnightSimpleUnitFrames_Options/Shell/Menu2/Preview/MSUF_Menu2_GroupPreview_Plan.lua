@@ -148,8 +148,10 @@ local function BuildScene(box, reason)
     scene.focus = H.PreviewFocusForPage(RenderState.ctx.key)
     scene.layerVisible = type(M.gfPreviewLayerVisible) == "table" and M.gfPreviewLayerVisible or {}
     -- The sample-effect layers follow their open settings section on the Group Bars page (an edge, so a chip click sticks).
-    M.PreviewHelpers.SyncSampleLayerSections(M, scene.layerVisible, "gf_bars", SAMPLE_LAYER_SECTIONS,
-        M.accordionState, M.activeKey)
+    -- The editor opens a layer by inspecting the part that owns it (EditorPreview.SyncSampleLayers).
+    local editorSections = box._msuf2SampleSections
+    M.PreviewHelpers.SyncSampleLayerSections(M, scene.layerVisible, editorSections and "gf_editor" or "gf_bars",
+        SAMPLE_LAYER_SECTIONS, editorSections or M.accordionState, M.activeKey)
     scene.soloLayer = M.gfPreviewSoloLayer
     scene.textHandles = box._textHandles or {}
     scene.previewRole = H.PreviewRole and H.PreviewRole(kind) or RenderState.GF_PREVIEW_ROLE
