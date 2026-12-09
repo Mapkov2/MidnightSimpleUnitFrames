@@ -952,9 +952,12 @@ function SB.SetShown(box, shown)
     if bar then bar:SetShown(shown) end
 end
 
---- The editors show the frame only: the host's compact presentation (no title, zoom bar, Animate, hints or layer
---- rail; "Preview Layers" stays as one button), then the bar on the bottom edge with the canvas above it.
+--- The editors show the frame only: the host's compact presentation (no title, zoom bar, hints or layer rail; "Preview
+--- Layers" stays as one button), then the bar on the bottom edge with the canvas above it. A unit preview keeps Animate,
+--- beside Snap: the window's own switch for its clock (compact tools leave it shown, Preview_Dock SetCanvasToolsShown).
 function SB.ShowFrameOnly(box, canvas)
+    local animate = box.animateCombatButton
+    if animate then animate._msuf2BesideSnap = true end
     box:ApplyCompactPreviewPresentation(true)
     -- Fit, not the compact 150%: the editor column sizes the frame. This is SetZoom's state without its refresh; the caller renders once.
     box._manualZoom, box._zoomPanX, box._zoomPanY = nil, 0, 0
@@ -969,6 +972,13 @@ function SB.ShowFrameOnly(box, canvas)
     canvas:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -8)
     canvas:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 6)
     SB.SetShown(box, true)
+    if animate and bar.snap then
+        animate:ClearAllPoints()
+        animate:SetPoint("RIGHT", bar.snap, "LEFT", -6, 0)
+        animate:SetHeight(bar.snap:GetHeight())
+        animate:SetFrameLevel(bar.snap:GetFrameLevel())
+        animate:Show()
+    end
 end
 
 SB.PlacedHandles = PlacedHandles

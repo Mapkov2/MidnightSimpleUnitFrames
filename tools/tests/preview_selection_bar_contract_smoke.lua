@@ -70,7 +70,10 @@ local function FrameOnly(box, fields, what)
     Check(onBar == 1 and canvas:GetNumPoints() == 2 and bar:GetNumPoints() == 2 and select(2, bar:GetPoint(1)) == box,
         what .. " canvas is not stacked above the selection bar")
 end
-FrameOnly(editorBox, { "title", "hint", "zoomBar", "animateCombatButton", "_msuf2PreviewControlsHint", "sidebar" }, "the unit editor")
+FrameOnly(editorBox, { "title", "hint", "zoomBar", "_msuf2PreviewControlsHint", "sidebar" }, "the unit editor")
+-- Animate stays in the unit editor's window, beside Snap.
+local animate, snap = editorBox.animateCombatButton, editorBox._msuf2SelectionBar.snap
+Check(animate:IsShown() and select(2, animate:GetPoint(1)) == snap, "the unit editor lost Animate beside Snap")
 for _, key in ipairs({ "Health", "Anchor", "Opacity", "Visibility", "Name and texts" }) do
     assert(ui:SelectPart(key) ~= false)
     Settle()
