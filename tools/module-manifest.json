@@ -251,6 +251,66 @@
         ],
         [
           22,
+          "  <!-- The party header's child: a member frame plus one nested target bar. The bar's unit is its parent's plus \"target\"\n"
+        ],
+        [
+          23,
+          "       (useparent-unit + unitsuffix: SecureTemplates.lua SecureButton_GetUnit), for clicks and RegisterUnitWatch alike.\n"
+        ],
+        [
+          24,
+          "       It stays hidden, unwatched and silent until MSUF_GroupFrames_Additional.lua attaches the member targets. -->\n"
+        ],
+        [
+          25,
+          "  <Button name=\"MSUF_GroupPartyUnitButtonTemplate\" inherits=\"MSUF_GroupHeaderUnitButtonTemplate\" virtual=\"true\">\n"
+        ],
+        [
+          26,
+          "    <Frames>\n"
+        ],
+        [
+          27,
+          "      <Button parentKey=\"MSUFTarget\" inherits=\"MSUF_GroupAdditionalUnitTemplate\" hidden=\"true\">\n"
+        ],
+        [
+          28,
+          "        <KeyValues><KeyValue key=\"_msufMemberTarget\" value=\"true\" type=\"boolean\"/></KeyValues>\n"
+        ],
+        [
+          29,
+          "        <Attributes>\n"
+        ],
+        [
+          30,
+          "          <Attribute name=\"useparent-unit\" type=\"boolean\" value=\"true\"/>\n"
+        ],
+        [
+          31,
+          "          <Attribute name=\"unitsuffix\" value=\"target\"/>\n"
+        ],
+        [
+          32,
+          "          <Attribute name=\"type1\" value=\"target\"/>\n"
+        ],
+        [
+          33,
+          "        </Attributes>\n"
+        ],
+        [
+          34,
+          "      </Button>\n"
+        ],
+        [
+          35,
+          "    </Frames>\n"
+        ],
+        [
+          36,
+          "  </Button>\n"
+        ],
+        [
+          37,
           "</Ui>\n"
         ]
       ]
