@@ -857,6 +857,10 @@
       "phase": "runtime"
     },
     {
+      "test": "tools/tests/player_channel_local_countdown_smoke.lua",
+      "phase": "runtime"
+    },
+    {
       "test": "tools/tests/modules_enabled_boundary.lua",
       "phase": "runtime"
     },
