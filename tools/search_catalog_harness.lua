@@ -64,6 +64,8 @@ local CORE = Join(ROOT, "MidnightSimpleUnitFrames")
 local OPTIONS = Join(ROOT, "MidnightSimpleUnitFrames_Options")
 local MSUF = assert(_G.MSUF_NS, "WoW stubs did not create MSUF_NS")
 local M = assert(MSUF.MSUF2, "WoW stubs did not create MSUF2")
+-- Catalog builds have no login or logout; scoped editor rows still register their cleanup.
+MSUF.Lifecycle = MSUF.Lifecycle or { AddLogoutHeal = function() end }
 -- The menu observes scale changes on owned windows and UIParent.
 _G.hooksecurefunc = function(owner, method, callback)
     if type(owner) == "string" then owner, method, callback = _G, owner, method end
