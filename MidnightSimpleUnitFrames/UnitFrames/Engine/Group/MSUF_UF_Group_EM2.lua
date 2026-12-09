@@ -1791,14 +1791,16 @@ local function ShowGFPopup(mode)
   if EM2.Focus and EM2.Focus.SetPopupFocus then EM2.Focus.SetPopupFocus(KIND_TO_KEY[mode], popup) end
 end
 
+local function RefreshFocus()
+  if EM2.Focus and EM2.Focus.RefreshPopupFocus then EM2.Focus.RefreshPopupFocus() end
+end
+
 local function HideGFPopup(mode)
   mode = NormalizeKind(mode)
   if not mode then return end
   if _popups[mode] then _popups[mode]:Hide() end
-  local function RefreshFocus()
-    if EM2.Focus and EM2.Focus.RefreshPopupFocus then EM2.Focus.RefreshPopupFocus() end
-  end
-  C_Timer.After(0, RefreshFocus)
+  -- Edit Mode exit cancels the pending refresh and resets the popup focus itself.
+  if EM2.State and EM2.State.IsActive() then EM2.State.After(RefreshFocus, 0, RefreshFocus) end
 end
 
 SyncGFPopups = function()

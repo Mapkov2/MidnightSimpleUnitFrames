@@ -133,7 +133,29 @@ assert(style.get() == 'violet' and general.mapkoSkinMenus == false,
 CheckSuite()
 opacity.set(89)
 assert(opacity.get() == 89 and general.menuBackgroundOpacity == 89)
-print('PASS ' .. flavor .. ': menu-only materials and accents, renderer ownership, custom color preservation, opacity')
+
+-- A skin change while the menu is closed paints no hidden target; it repaints once when it next shows.
+do
+    local paints, hooks, onShow = 0, 0, nil
+    local target = { visible = false }
+    function target:IsVisible() return self.visible end
+    function target:HookScript(script, callback)
+        assert(script == 'OnShow')
+        hooks, onShow = hooks + 1, callback
+    end
+    skin.TrackPaint(target, function() paints = paints + 1 end)
+    skin.Refresh()
+    skin.Refresh()
+    assert(paints == 0 and hooks == 1, 'a skin change painted a hidden target or hooked it twice')
+    target.visible = true
+    onShow(target)
+    onShow(target)
+    assert(paints == 1, 'a stale target did not repaint exactly once when shown')
+    skin.Refresh()
+    assert(paints == 2 and hooks == 1, 'a shown target missed the skin change')
+end
+print('PASS ' .. flavor .. ': menu-only materials and accents, renderer ownership, custom color preservation, opacity,'
+    .. ' hidden-target repaint on show')
 
 -- Classic Glass uses the thin caption artwork without a Suite renderer.
 do

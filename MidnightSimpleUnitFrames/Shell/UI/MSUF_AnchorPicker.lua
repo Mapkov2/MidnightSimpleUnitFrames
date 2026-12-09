@@ -233,11 +233,20 @@ local function EnsureAnchorPicker()
 
     local ov, accent, ok, danger = CreateAnchorPicker()
 
+    -- The picker's openers are the menu and Edit Mode; once both are closed the pick ends.
+    local function OpenerShown()
+        local editMode = MSUF.Optional("MSUF_EM2")
+        if editMode and editMode.State and editMode.State.IsActive() then return true end
+        local menu = MSUF.MSUF2
+        return menu and menu.frame and menu.frame:IsShown() or false
+    end
+
     local function AnchorPickerOnUpdate(self, elapsed)
         -- Mouse focus is cheap, but 30 Hz is ample for responsive hover feedback.
         self._elapsed = (self._elapsed or 0) + elapsed
         if self._elapsed < 0.03 then return end
         self._elapsed = 0
+        if not OpenerShown() then return self:Hide() end
 
         local ctrlDown = IsControlKeyDown and IsControlKeyDown()
         if ctrlDown then

@@ -83,7 +83,7 @@ function HUD.SetStatus(text, kind, seconds)
     hudStatusKind = kind
     hudStatusUntil = (GetTime and GetTime() or 0) + seconds
     HUD.RefreshControls()
-    C_Timer.After(seconds, function()
+    EM2.State.After("EditMode.HUDStatus", seconds, function()
         if HUD.IsShown and HUD.IsShown() then HUD.RefreshControls() end
     end)
 end
@@ -547,7 +547,7 @@ local function BuildToolsCluster()
             SetActive(cdmBtn, HUD.CooldownAnchorEnabled(db.general))
             ApplyAllSettingsSafe()
             HUD.SetStatus(HelpText(enabled and "EM_CDM_ON" or "EM_CDM_OFF"), "info")
-            C_Timer.After(0.1, function()
+            EM2.State.After("EditMode.CooldownAnchorSync", 0.1, function()
                 if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
                 MSUF.Require("MSUF_EM2_ReforcePreviewFrames", CALLER)()
             end)
@@ -576,7 +576,7 @@ local function BuildToolsCluster()
             SetActive(cdmBtn, false)
             ApplyAllSettingsSafe()
             HUD.SetStatus(string.format(HelpText("Anchor set: %s"), tostring(frameName or "")), "ok")
-            C_Timer.After(0.1, function()
+            EM2.State.After("EditMode.AnchorPickSync", 0.1, function()
                 if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
             end)
         end

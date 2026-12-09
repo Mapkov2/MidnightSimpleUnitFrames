@@ -413,7 +413,6 @@ local tickerActive = false
 local activeDrag
 local idleMoverDirty = false
 local idleHUDDirty = false
-local C_Timer = C_Timer
 local dirtyFlushScheduled = false
 local dirtyFlushGeneration = 0
 
@@ -605,13 +604,9 @@ end
 local function ScheduleDirtyFlush(delay)
     if not tickerActive or dirtyFlushScheduled or activeDrag then return end
     if IsConfigCombatLocked and IsConfigCombatLocked() then return end
-    if not (C_Timer and C_Timer.After) then
-        FlushDirty()
-        return
-    end
     dirtyFlushScheduled = true
     local generation = dirtyFlushGeneration
-    C_Timer.After(delay or 0, function()
+    EM2.State.After("EditMode.DirtyFlush", delay or 0, function()
         dirtyFlushScheduled = false
         if generation ~= dirtyFlushGeneration then return end
         FlushDirty()
@@ -977,7 +972,7 @@ local function BuildDrag(mover, key, cfg, start)
 end
 
 local function ScheduleMoverSyncAfterDrag()
-    C_Timer.After(0.06, function()
+    EM2.State.After("EditMode.MoverSyncAfterDrag", 0.06, function()
         if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
     end)
 end

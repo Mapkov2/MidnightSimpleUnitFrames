@@ -20,7 +20,9 @@ NS.UF={Preview={State=state,Validate=function() end,Bind=function(key,value)
 end}}
 local function Record(name) phases[#phases+1]=name end
 local EM={Registry={}, Util={IsConfigCombatLocked=function() return combat end},
-    State={IsActive=function() return active end},
+    State={IsActive=function() return active end,
+        After=function(key,delay,fn) return NS.Scheduler.ScheduleAfter(key,delay,fn) end,
+        IsTimerPending=function(key) return NS.Scheduler.IsScheduled(key) end},
     Movers={RefreshUFPreview=function() end,SyncAll=function() Record('movers') end}}
 local providers={MSUF=NS,MSUF_EM2=EM,MSUF_UF_FrameRectToUI=function() end,MSUF_RoundOffset=function(v) return v end,
     MSUF_SyncBossUnitframePreviewWithUnitEdit=function() Record('boss') end,
@@ -30,6 +32,7 @@ local providers={MSUF=NS,MSUF_EM2=EM,MSUF_UF_FrameRectToUI=function() end,MSUF_R
     MSUF_EndBossCastbarPreviewBatch=function() end,
     MSUF_UpdatePlayerCastbarPreview=function() end,
     MSUF_HideAllCastbarPreviews=function() Record('hide') end,
+    MSUF_RegisterAnyEditModeListener=function() end,
     MSUF_RunNextFrame=function(callback) nextFrames[#nextFrames+1]=callback end}
 NS.Require=function(name) return assert(providers[name] or NS.PublicGlobals[name],name) end
 providers.MSUF_Scheduler={RunWorkNextFrame=providers.MSUF_RunNextFrame}

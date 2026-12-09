@@ -270,7 +270,8 @@ function Controller:DetachAllProxies()
 end
 
 function Controller:OnProxySetPoint(proxy, arg1, arg2, arg3, arg4, arg5, arg6)
-    if proxy[self:Field("ProxySyncing")] or not self.sessionActive or InCombat() then return end
+    -- The proxy keeps this hook for life, so a closed session returns before any other work.
+    if not self.sessionActive or proxy[self:Field("ProxySyncing")] or InCombat() then return end
     local point, relativeTo, relativePoint, x, y
     if arg1 == proxy then
         point, relativeTo, relativePoint, x, y = arg2, arg3, arg4, arg5, arg6

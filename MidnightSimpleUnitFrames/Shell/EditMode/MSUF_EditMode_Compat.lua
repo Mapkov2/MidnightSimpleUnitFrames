@@ -149,19 +149,16 @@ local CASTBAR_TEST_FUNCS = {
     "MSUF_SetBossCastbarTestMode",
     "MSUF_SetArenaCastbarTestMode",
 }
-local previewMoverSyncQueued = false
-local previewReforceQueued = false
 local SyncCastbarEditModeWithUnitEdit
 
+local function SyncPreviewMovers()
+    if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
+end
+
+--- The first request's delay stands: later requests join the pending sync.
 local function SchedulePreviewMoverSync(delay)
-    if not (EM2.Movers and EM2.Movers.SyncAll) then return end
-    if previewMoverSyncQueued then return end
-    previewMoverSyncQueued = true
-    local function Run()
-        previewMoverSyncQueued = false
-        if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
-    end
-    C_Timer.After(delay or 0.08, Run)
+    if not (EM2.Movers and EM2.Movers.SyncAll) or EM2.State.IsTimerPending(SyncPreviewMovers) then return end
+    EM2.State.After(SyncPreviewMovers, delay or 0.08, SyncPreviewMovers)
 end
 
 local function GetPreviewFrame(unitKey)
@@ -203,20 +200,15 @@ local function MSUF_EM2_ReforcePreviewFrames()
     ForPreviewFrames(ReforcePreviewFrame, true)
     if EM2.Movers and EM2.Movers.SyncAll then
         EM2.Movers.SyncAll()
-        C_Timer.After(0, SyncMoversAfterReforce)
+        EM2.State.After(SyncMoversAfterReforce, 0, SyncMoversAfterReforce)
     end
 end
 ExportPublic("MSUF_EM2_ReforcePreviewFrames", MSUF_EM2_ReforcePreviewFrames)
 
-local function RunQueuedPreviewReforce()
-    previewReforceQueued = false
-    MSUF_EM2_ReforcePreviewFrames()
-end
-
+--- A colour drag calls this per value: the pending reforce keeps its first deadline.
 local function MSUF_EM2_SchedulePreviewReforce()
-    if previewReforceQueued then return end
-    previewReforceQueued = true
-    C_Timer.After(0.1, RunQueuedPreviewReforce)
+    if EM2.State.IsTimerPending(MSUF_EM2_ReforcePreviewFrames) then return end
+    EM2.State.After(MSUF_EM2_ReforcePreviewFrames, 0.1, MSUF_EM2_ReforcePreviewFrames)
 end
 
 --- Combat lockdown stops every unit preview: the test flags go off and the
@@ -314,15 +306,11 @@ do
     local wrappers = {}
     local unpackResults = table.unpack or unpack
 
+    -- One key per settle delay, so a newer sync moves both passes instead of stacking them.
     local function ScheduleReforce(delay)
         if not previewState.all then return end
         if IsConfigCombatLocked() then return end
-        -- Closures made per sync read the namespace output mirror, the same table the wrappers below read.
-        C_Timer.After(delay or 0, function()
-            if not PublicGlobals.MSUF_PreviewTestMode then return end
-            if IsConfigCombatLocked() then return end
-            MSUF_EM2_ReforcePreviewFrames()
-        end)
+        EM2.State.After("EditMode.Reforce" .. delay, delay, MSUF_EM2_ReforcePreviewFrames)
     end
 
     --- Wrappers go in and out through ExportPublic, so MSUF.Public,
@@ -339,6 +327,10 @@ do
             wrappers[name] = nil
         end
     end
+    -- Edit Mode exit puts the originals back at once instead of on their next call.
+    MSUF.Require("MSUF_RegisterAnyEditModeListener", CALLER)(function(previewActive)
+        if not previewActive then UninstallPipelineWrappers() end
+    end)
 
     local function InstallPipelineWrappers()
         if not previewState.all then return end

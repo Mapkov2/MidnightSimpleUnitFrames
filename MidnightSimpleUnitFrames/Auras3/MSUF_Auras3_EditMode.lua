@@ -16,7 +16,6 @@ local MAX_ARENA_FRAMES = tonumber(MSUF.Client.MaxArenaOpponents) or 3
 
 local type, tonumber, tostring, pairs = type, tonumber, tostring, pairs
 local InCombatLockdown = InCombatLockdown
-local C_Timer = C_Timer
 local RunNextFrame = MSUF.Require("MSUF_Scheduler", "Auras3/MSUF_Auras3_EditMode.lua").RunWorkNextFrame
 
 -- SetOnUpdateMode takes an Enum.OnUpdateMode value, not a name; a string argument leaves the
@@ -150,24 +149,21 @@ local function RequestEditModeAurasRefresh(delay)
         return
     end
     local serial = editRefreshSerial
-    if C_Timer and C_Timer.After then
-        local index = 1
-        local function Step()
-            if serial ~= editRefreshSerial or IsConfigBlocked() then return end
-            if not UnitPreviewActive() then
-                EM.HideAll()
-                return
-            end
-            EM.RefreshUnit(config.AURA_UNITS[index])
-            index = index + 1
-            if serial == editRefreshSerial and index <= #config.AURA_UNITS then RunNextFrame(Step, EM) end
+    local index = 1
+    local function Step()
+        if serial ~= editRefreshSerial or IsConfigBlocked() then return end
+        if not UnitPreviewActive() then
+            EM.HideAll()
+            return
         end
-        C_Timer.After(delay or 0, function()
-            if serial == editRefreshSerial then RunNextFrame(Step, EM) end
-        end)
-    else
-        EM.RefreshAll()
+        EM.RefreshUnit(config.AURA_UNITS[index])
+        index = index + 1
+        if serial == editRefreshSerial and index <= #config.AURA_UNITS then RunNextFrame(Step, EM) end
     end
+    -- Edit Mode exit drops the pending start; the exit listener below requests the page lanes again.
+    MSUF.EditMode.After(EM, delay or 0, function()
+        if serial == editRefreshSerial then RunNextFrame(Step, EM) end
+    end)
 end
 
 local CoreRefreshAll = A3.RefreshAll
@@ -300,6 +296,7 @@ local function OnEditModeChanged(active)
         RequestEditModeAurasRefresh(0.12)
     else
         CancelQueuedEditRefresh()
+        drag.StopAuraDrags()
         EM.HideAll()
         ExportPublic("MSUF_EM2_ActiveAuraGroup", nil)
         ExportPublic("MSUF_EM2_ActiveAuraUnit", nil)

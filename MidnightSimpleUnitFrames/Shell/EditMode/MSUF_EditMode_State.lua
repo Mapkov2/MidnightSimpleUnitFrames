@@ -24,7 +24,7 @@ local function PublishCompat(name, value)
     return ExportPublic(name, value)
 end
 local CALLER = "Shell/EditMode/MSUF_EditMode_State.lua"
-local RunNextFrame = MSUF.Require("MSUF_Scheduler", CALLER).RunWorkNextFrame
+local Scheduler = MSUF.Require("MSUF_Scheduler", CALLER)
 local EM2 = MSUF.Require("MSUF_EM2", CALLER)
 local Util = EM2.Util
 
@@ -48,11 +48,32 @@ local externalPreviewSuspended = false
 local combatFrame = nil
 local combatEventMode = nil
 local pendingCombatExitApply = false
-local enterGeneration = 0
-local externalResumeGeneration = 0
 
 local IsConfigCombatLocked = Util.IsConfigCombatLocked
 local ShowConfigCombatLockMessage = Util.ShowConfigCombatLockMessage
+
+--- One owner for the session's one-shot timers. Keys are stable identities
+--- (the Scheduler's rule) and the last call per key wins; Exit and Cancel All
+--- drop every pending timer, so none runs after Edit Mode closes.
+local sessionTimerKeys = {}
+function State.After(key, delay, fn)
+    sessionTimerKeys[key] = true
+    return Scheduler.ScheduleAfter(key, delay, fn)
+end
+
+function State.IsTimerPending(key)
+    return Scheduler.IsScheduled(key)
+end
+
+--- Called after the popups closed: their OnHide focus refresh is one of the
+--- dropped timers, and its result (no popup open) is set here instead.
+local function CancelSessionTimers()
+    for key in pairs(sessionTimerKeys) do
+        Scheduler.CancelScheduled(key)
+        sessionTimerKeys[key] = nil
+    end
+    State.SetPopupOpen(false)
+end
 
 --- Legacy global sync (contract with 30+ external files)
 local function SyncLegacy()
@@ -286,6 +307,8 @@ local function StartEditSession(requestedProvider)
     local hasHistory = history and type(history.StartHistorySession) == "function"
     _snapshot, _snapshotProfile = nil, nil
     if not hasHistory then SnapshotDB() end
+    local providers = EM2.ExternalProviders
+    if providers and providers.RetryActivations then providers.RetryActivations() end
     local api = requestedProvider == "msuf" and ExternalEditModeAPI()
     if api and type(api._BeginSession) == "function" then api._BeginSession(true) end
     local historyStarted = hasHistory and history.StartHistorySession("edit_mode") == true
@@ -316,7 +339,7 @@ function State.Enter(key, opts)
     end
     if not EnsureDB() then return end
 
-    -- Reentry supersedes deferred exit work; reconcile against the current profile.
+    -- Reconcile gameplay anchors against the current profile before the previews show.
     RestoreGameplayAnchors()
     StartEditSession(requestedProvider)
 
@@ -325,8 +348,6 @@ function State.Enter(key, opts)
     provider = requestedProvider
     externalPreviewSuspended = false
     local ownsNativeShell = provider == "msuf"
-    enterGeneration = enterGeneration + 1
-    local enterToken = enterGeneration
     SyncLegacy()
     if ownsNativeShell then PlayLogoIntro() end
     if State.UpdateCombatListenerRegistration then State.UpdateCombatListenerRegistration() end
@@ -348,12 +369,11 @@ function State.Enter(key, opts)
     end
 
     local function EntryPreviewReady()
-        return enterGeneration == enterToken and active
-            and not externalPreviewSuspended and not IsConfigCombatLocked()
+        return active and not externalPreviewSuspended and not IsConfigCombatLocked()
     end
 
     --- Let the logo and shell paint before the heavier preview/listener work.
-    C_Timer.After(ENTER_DEFER_DELAY, function()
+    State.After("EditMode.Enter", ENTER_DEFER_DELAY, function()
         if not EntryPreviewReady() then return end
 
         --- (Auras3 is refreshed inside MSUF_SyncAllUnitPreviews below; calling it
@@ -382,13 +402,9 @@ function State.Enter(key, opts)
         --- that opens edit mode stays responsive. Later settle passes only re-force
         --- preview frames and mover bounds; repeating the full sync reruns Auras3,
         --- castbar previews, visibility drivers, and boss preview work.
-        C_Timer.After(0, SyncUnitPreviewsAfterEnter)
-        C_Timer.After(0.1, function()
-            ReforceUnitPreviewsAfterEnter()
-        end)
-        C_Timer.After(0.25, function()
-            ReforceUnitPreviewsAfterEnter()
-        end)
+        State.After("EditMode.EnterSync", 0, SyncUnitPreviewsAfterEnter)
+        State.After("EditMode.EnterReforce", 0.1, ReforceUnitPreviewsAfterEnter)
+        State.After("EditMode.EnterReforceLate", 0.25, ReforceUnitPreviewsAfterEnter)
 
         --- Notify listeners (Auras3 previews etc.)
         NotifyListeners()
@@ -396,7 +412,7 @@ function State.Enter(key, opts)
         --- Movers can create a frame per registered element on first entry; defer
         --- that to the next frame so it doesn't pile onto the entry spike. Guard
         --- against an immediate exit before the timer fires.
-        C_Timer.After(0, function()
+        State.After("EditMode.EnterMovers", 0, function()
             if not EntryPreviewReady() then return end
             if ownsNativeShell and EM2.Movers and EM2.Movers.Show then EM2.Movers.Show() end
         end)
@@ -409,11 +425,9 @@ end
 function State.Exit(source)
     if not active then return end
     local exitingProvider = provider
-    enterGeneration = enterGeneration + 1
-    local exitToken = enterGeneration
     --- PLAYER_REGEN_DISABLED is delivered before InCombatLockdown() turns
     --- true, so a combat exit takes the combat path on the source alone; the
-    --- deferred restore below would otherwise run one frame into combat.
+    --- restore below would otherwise run protected work at the combat edge.
     local combatLocked = source == "combat" or ((InCombatLockdown and InCombatLockdown()) and true or false)
 
     --- Combat start cannot apply a half-typed popup value (protected writes)
@@ -464,33 +478,8 @@ function State.Exit(source)
     --- cannot be safely re-shown/re-anchored, so defer the full restore until
     --- PLAYER_REGEN_ENABLED.
     HardHideEditModePreviews()
-    if combatLocked then
-        pendingCombatExitApply = true
-    else
-        local applyPending = true
-        local function RestoreAfterExitFrame()
-            if enterGeneration ~= exitToken or active then return end
-            --- Combat began before this frame ran: restore after combat.
-            if InCombatLockdown and InCombatLockdown() then
-                pendingCombatExitApply = true
-                if State.UpdateCombatListenerRegistration then State.UpdateCombatListenerRegistration() end
-                return
-            end
-            if applyPending then
-                applyPending = false
-                ApplyAllSettingsSafe()
-                if enterGeneration == exitToken and not active then RunNextFrame(RestoreAfterExitFrame, State) end
-                return
-            end
-            RestoreRuntimeAfterEditModeExit()
-        end
-        if C_Timer and C_Timer.After then
-            RunNextFrame(RestoreAfterExitFrame, State)
-        else
-            ApplyAllSettingsSafe()
-            RestoreRuntimeAfterEditModeExit()
-        end
-    end
+    if combatLocked then pendingCombatExitApply = true end
+    CancelSessionTimers()
 
     --- Notify listeners
     NotifyListeners()
@@ -504,6 +493,11 @@ function State.Exit(source)
     end
     if State.UpdateCombatListenerRegistration then State.UpdateCombatListenerRegistration() end
     PublishState()
+    --- The runtime restore runs in this call, after the listeners as before.
+    --- A listener that opened a new session owns the runtime from then on.
+    if combatLocked or active then return end
+    ApplyAllSettingsSafe()
+    if not active then RestoreRuntimeAfterEditModeExit() end
 end
 
 --- Profile boundary (MSUF.ProfileRuntime.BeforeMutation): profile storage is
@@ -521,7 +515,6 @@ end
 function State.CancelAll()
     if not active then return end
     local exitingProvider = provider
-    enterGeneration = enterGeneration + 1
 
     --- Drop half-typed popup text before the restore: closing the popups
     --- afterwards would commit it on top of the restored profile.
@@ -562,6 +555,7 @@ function State.CancelAll()
     StopLogoIntro()
 
     MSUF.Require("MSUF_EnableArrowKeyNudge", CALLER)(false)
+    CancelSessionTimers()
 
     if restored then
         --- Apply synchronously - the async path can silently drop when a
@@ -659,20 +653,8 @@ function State.EnsureCombatListener()
             RestoreAfterCombatExit()
         elseif event == "PLAYER_REGEN_ENABLED" and active
             and provider == "ellesmere" and externalPreviewSuspended then
-            local token = enterGeneration
-            externalResumeGeneration = externalResumeGeneration + 1
-            local resumeToken = externalResumeGeneration
-            local function resume()
-                if token ~= enterGeneration or resumeToken ~= externalResumeGeneration
-                    or not active or provider ~= "ellesmere" then return end
-                State.ResumeExternalPreview()
-            end
-            if C_Timer and C_Timer.After then
-                -- EllesmereUI restores its own Unlock Mode movers after 0.5s.
-                C_Timer.After(0.55, resume)
-            else
-                resume()
-            end
+            -- EllesmereUI restores its own Unlock Mode movers after 0.5s.
+            State.After("EditMode.ExternalResume", 0.55, State.ResumeExternalPreview)
         end
         if State.UpdateCombatListenerRegistration then State.UpdateCombatListenerRegistration() end
     end)

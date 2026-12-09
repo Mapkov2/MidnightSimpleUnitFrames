@@ -82,10 +82,7 @@ end
 
 local autoHideGeneration = 0
 function DockUI.ScheduleLayoutSettle()
-    DockUI.layoutGeneration = (DockUI.layoutGeneration or 0) + 1
-    local generation = DockUI.layoutGeneration
-    C_Timer.After(0, function()
-        if generation ~= DockUI.layoutGeneration then return end
+    EM2.State.After("EditMode.DockSettle", 0, function()
         if not (hudFrame and hudFrame:IsShown()) then return end
         if InCombatLockdown and InCombatLockdown() then return end
         --- Let the entry finish before settling the measured dock widths.
@@ -121,7 +118,7 @@ ScheduleDockAutoHide = function()
         SetDockExpanded(true)
         return
     end
-    C_Timer.After(0.45, function()
+    EM2.State.After("EditMode.DockAutoHide", 0.45, function()
         if generation ~= autoHideGeneration then return end
         if not (hudFrame and hudFrame:IsShown()) then return end
         if InCombatLockdown and InCombatLockdown() then return end
@@ -226,11 +223,10 @@ end
 --- entry, and combat cannot reach any of it.
 DockUI.ArmDockIntro = function()
     if not (DockUI.introGroup and hudFrame and hudFrame:IsShown() and EM2.Util.EntryMotionEnabled()) then return false end
-    if not (C_Timer and C_Timer.After) then return DockUI.PlayDockIntro() end
     local token = (DockUI.introSerial or 0) + 1
     DockUI.introSerial, DockUI.introArmed = token, token
     hudFrame:SetAlpha(0)
-    C_Timer.After(0, function()
+    EM2.State.After("EditMode.DockIntro", 0, function()
         if token ~= DockUI.introArmed then return end
         DockUI.introArmed = nil
         DockUI.PlayDockIntro()

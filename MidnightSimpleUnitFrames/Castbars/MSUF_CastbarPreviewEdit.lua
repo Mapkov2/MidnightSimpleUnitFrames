@@ -82,21 +82,9 @@ local function PulsePreview(unit)
 
     setTestMode(true, true)
 
-    local timers = PreviewEdit.CastbarPreviewPulseTimers
-    if not timers then
-        timers = {}
-        PreviewEdit.CastbarPreviewPulseTimers = timers
-    end
-
-    if type(timers[unit]) == "table" then
-        timers[unit].cancelled = true
-    end
-
-    local token = {}
-    timers[unit] = token
-
-    C_Timer.After(8, function()
-        if token.cancelled or timers[unit] ~= token or not MSUF_UnitEditModeActive or InCombat() then
+    -- Keyed by the unit's config: a newer pulse replaces the pending one, and Edit Mode exit drops it.
+    EM2.State.After(config, 8, function()
+        if not MSUF_UnitEditModeActive or InCombat() then
             return
         end
 
@@ -111,12 +99,11 @@ local function PulsePreview(unit)
             return
         end
 
-        local popup = EM2 and EM2.CastPopup
+        local popup = EM2.CastPopup
         if popup and popup.IsOpen and popup:IsOpen() then
             return
         end
 
-        timers[unit] = nil
         setTestMode(false, true)
     end)
 end

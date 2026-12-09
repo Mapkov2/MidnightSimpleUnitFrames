@@ -657,24 +657,37 @@ end
 --- loads saw no profile and turned on an integration the player had turned
 --- off. Profile changes arrive through the adapter's SetEnabled
 --- (State/MSUF_ProfileRuntime.lua). With watchedAddon, an Activate that
---- reports false (the addon is not loaded yet) is retried when that addon
---- loads; once an activation happened the watcher is released.
+--- reports false (the addon is not loaded yet) is retried at the next Edit
+--- Mode session start once that addon has loaded, so no addon-load event is
+--- watched while Edit Mode is closed.
+local pendingActivations = {}
 function External.ActivateAtLogin(Enabled, Activate, watchedAddon)
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("PLAYER_LOGIN")
-    frame:SetScript("OnEvent", function(self, event, addon)
-        local atLogin = event == "PLAYER_LOGIN"
-        if atLogin then self:UnregisterEvent("PLAYER_LOGIN")
-        elseif addon ~= watchedAddon then return end
+    frame:SetScript("OnEvent", function(self)
+        self:UnregisterEvent("PLAYER_LOGIN")
+        self:SetScript("OnEvent", nil)
         local activated = Enabled() and Activate() ~= false
-        if not watchedAddon then
-            self:SetScript("OnEvent", nil)
-        elseif atLogin and not activated then
-            self:RegisterEvent("ADDON_LOADED")
-        elseif activated then
-            self:UnregisterEvent("ADDON_LOADED")
+        if watchedAddon and not activated then
+            pendingActivations[Activate] = { enabled = Enabled, addon = watchedAddon }
         end
     end)
+end
+
+local function AddOnLoaded(name)
+    local addOns = C_AddOns
+    if addOns and addOns.IsAddOnLoaded then return addOns.IsAddOnLoaded(name) and true or false end
+    return IsAddOnLoaded ~= nil and IsAddOnLoaded(name) and true or false
+end
+
+--- Session start, before the entry snapshot: a late-loaded addon's elements
+--- are registered in time for Cancel All to restore them.
+function External.RetryActivations()
+    for Activate, pending in pairs(pendingActivations) do
+        if AddOnLoaded(pending.addon) and pending.enabled() and Activate() ~= false then
+            pendingActivations[Activate] = nil
+        end
+    end
 end
 
 function External.CreateElementRegistrar(API, OWNER, registered)

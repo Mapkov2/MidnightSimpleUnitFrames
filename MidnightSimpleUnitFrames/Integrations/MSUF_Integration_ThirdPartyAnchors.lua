@@ -203,8 +203,9 @@ local function RefreshAutomaticCooldownAnchorConsumers(reanchor)
     end
 
     local editMode = Optional("MSUF_EM2")
+    -- HUD.Show refreshes its controls, and a closed menu's pages refresh on show once the data is dirty.
     local hud = editMode and editMode.HUD
-    if hud and type(hud.RefreshControls) == "function" then hud.RefreshControls(true) end
+    if hud and hud.IsShown and hud.IsShown() then hud.RefreshControls(true) end
 
     local menu = MSUF.MSUF2 or Optional("MSUF2")
     if menu and type(menu.RequestRefresh) == "function" then

@@ -34,6 +34,7 @@ env.OfferReload = function() end
 env.SystemFrame = function() end
 env.systemEnum = {}
 env.PresetCount = function() return 2 end
+env.SetLayoutEventsEnabled = function() end
 local chunk = assert(loadstring(text:sub(first, activeEnd - 1) .. text:sub(sessionStart, sessionEnd - 1)
     .. "\nreturn LayoutInfo, ValidateLayoutCache, OnLayoutsUpdated, SaveLayouts, InvalidateLayoutCache, SessionChanged"))
 setfenv(chunk, env)
@@ -88,6 +89,21 @@ Validate()
 assert(Info().activeLayout == 5, "missing manager fallback lost active layout")
 Invalidate()
 assert(Info().activeLayout == 5)
+-- Outside a session no layout event is watched: one frame reads one table, a later frame
+-- fetches again, and only an unanswered own save keeps its in-flight table.
+env.sessionActive = false
+reads, now = 0, now + 1
+local outside = Info()
+assert(Info() == outside and reads == 1, "one frame read two layout tables")
+now = now + 1
+outside = Info()
+assert(reads == 2, "a later frame reused an unwatched cache")
+assert(Save(api, outside))
+now = now + 1
+assert(Info() == outside and reads == 2, "an unanswered own save lost its in-flight table")
+now = now + 5
+assert(Info() ~= outside and reads == 3, "an expired own save kept an unwatched cache")
+env.sessionActive = true
 
 -- Drive the real staged commit in a layout with two imported systems. Reload
 -- is protected even outside combat, and the staged rows must survive a save error.

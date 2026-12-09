@@ -247,6 +247,24 @@ function Skin.Owns(target) return active == true and records[target] and records
 local function Repaint(target, record)
     record.paint(target, record.a, record.b)
 end
+local function RepaintOnShow(target)
+    local record = records[target]
+    if not (record and record.stale and record.paint) then return end
+    record.stale = nil
+    Repaint(target, record)
+end
+--- A hidden target repaints when it next shows, so an appearance change while
+--- the menu and Edit Mode are closed runs no painter.
+local function RepaintWhenShown(target, record)
+    if not (target.HookScript and target.IsVisible) or target:IsVisible() then
+        record.stale = nil
+        return Repaint(target, record)
+    end
+    record.stale = true
+    if record.showHooked then return end
+    record.showHooked = true
+    target:HookScript("OnShow", RepaintOnShow)
+end
 
 function Skin.Refresh(_, domain, key)
     if not api then return end
@@ -279,7 +297,7 @@ function Skin.Refresh(_, domain, key)
     end
     for target, record in pairs(records) do
         target._msuf2SliderVisualReady = nil
-        if record.paint then Repaint(target, record) end
+        if record.paint then RepaintWhenShown(target, record) end
     end
     Skin.pending = nil
     if events then events:UnregisterEvent("PLAYER_REGEN_ENABLED") end

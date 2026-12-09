@@ -376,12 +376,4 @@ local SetEnabled = External.CreateEnabledSetter(General, SETTING, Activate, Deac
 Export("MSUF_DominosEditMode_IsAvailable", function() return GetDominosAddon() ~= nil end)
 Export("MSUF_DominosEditMode_SetEnabled", SetEnabled)
 
-local eventFrame = CreateFrame and CreateFrame("Frame")
-if eventFrame then
-    eventFrame:RegisterEvent("ADDON_LOADED")
-    eventFrame:SetScript("OnEvent", function(_, _, addon)
-        if addon == "Dominos" and Enabled() then Activate() end
-    end)
-end
-
-External.ActivateAtLogin(Enabled, Activate)
+External.ActivateAtLogin(Enabled, Activate, "Dominos")

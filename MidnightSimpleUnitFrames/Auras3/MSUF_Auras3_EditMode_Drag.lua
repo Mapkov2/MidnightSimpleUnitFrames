@@ -421,6 +421,15 @@ local function EndAuraGroupDrag(self, button, suppressClick)
     return false
 end
 
+--- Edit Mode exit already cleared the drag driver; a held drag keeps its
+--- position and history, and the full-screen capture must not outlive it.
+local function StopAuraDrags()
+    pressedGroup = nil
+    if activeAuraDragGroup then EndAuraGroupDrag(activeAuraDragGroup, "LeftButton", true) end
+    StopAuraDragCapture()
+    StopAuraPendingDrag()
+end
+
 
 local function AuraGroupMouseDown(group, button)
     if button ~= "LeftButton" and button ~= "RightButton" then return end
@@ -715,6 +724,7 @@ return {
     AuraGroupMouseDown = AuraGroupMouseDown,
     AuraGroupMouseUp = AuraGroupMouseUp,
     EndAuraGroupDrag = EndAuraGroupDrag,
+    StopAuraDrags = StopAuraDrags,
     SetRuntimeAuraHidden = SetRuntimeAuraHidden,
     BeginAuraGroupDrag = BeginAuraGroupDrag,
 }
