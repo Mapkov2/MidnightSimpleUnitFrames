@@ -394,7 +394,7 @@ local function ApplyPanelUnit(panel, key, reason)
         NotifyConfigChanged(key, true, true, reason or "UNIT_OPTIONS")
     end
     SyncUnitPositionPopup(key, M.EnsureDB()[key])
-    -- API.lua exports MSUF_UFPreview_RequestRefresh as a forwarder to this method.
+    -- API.lua exports this method as MSUF_UFPreview_RequestRefresh only while a preview listens.
     local requestRefresh = Preview.RequestRefresh
     if requestRefresh then requestRefresh(reason or "UNIT_OPTIONS") end
 end

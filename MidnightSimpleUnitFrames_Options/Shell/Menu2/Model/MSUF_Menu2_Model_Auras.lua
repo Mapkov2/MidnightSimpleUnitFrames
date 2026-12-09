@@ -5,9 +5,9 @@ MSUF = MSUF or {}
 local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_Auras.lua"
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
--- The shared UnitFrame preview refresh is required at load and kept: unit style
+-- The shared UnitFrame preview refresh is taken at load and kept: unit style
 -- previews refresh on every slider tick, so the hot path never resolves it.
-local RequestUFPreviewRefresh = MSUF.Require("MSUF_UFPreview_RequestRefresh", FILE)
+local RequestUFPreviewRefresh = MSUF.UFPreview.RequestRefresh
 local ApplyService = MSUF.Require("MSUF_Menu2_ApplyService", FILE)
 local EnsureDB = M.EnsureDB
 local VTP = M.ValueTextPairs

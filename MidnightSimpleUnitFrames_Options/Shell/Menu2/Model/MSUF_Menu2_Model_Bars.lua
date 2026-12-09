@@ -9,7 +9,7 @@ local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_Bars.lua"
 -- Core functions the Bars model calls by their global names: required here at load.
 M.RequireGlobals(FILE, { "MSUF_ApplyRoundedUnitframes" })
 local RefreshTempMaxHealthBars = MSUF.Require("MSUF_RefreshTempMaxHealth", FILE)
-local RequestPreviewRefresh = MSUF.Require("MSUF_UFPreview_RequestRefresh", FILE)
+local RequestPreviewRefresh = MSUF.UFPreview.RequestRefresh
 
 -- Bars model: the scope rules, saved-key routes, shared row declaration, gradient and outline writes behind the editor's
 -- Bars rows. It updates DB through GlobalPage helpers and lets runtime refreshers repaint live frames.

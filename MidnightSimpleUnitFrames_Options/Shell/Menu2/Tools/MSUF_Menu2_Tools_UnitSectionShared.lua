@@ -319,7 +319,7 @@ function Shared.PlayHealthChangeDemo()
     local preview = MSUF.UFPreview
     local box = preview and preview.active
     local scene = box and box._unitScene
-    if not (scene and scene.StepHealth and C_Timer and C_Timer.After) or (scene.root and scene.root.animating) then return end
+    if not (scene and scene.StepHealth) or (scene.root and scene.root.animating) then return end
     local frame = scene:Frame()
     if not frame or not frame:IsVisible() then return end
     if not frame._msuf2HealthDemoHooked then
@@ -329,8 +329,9 @@ function Shared.PlayHealthChangeDemo()
     healthDemoFrame = frame
     healthDemoToken = healthDemoToken + 1
     local token = healthDemoToken
+    -- Menu timers: the window hide cancels the steps that have not run yet.
     for _, step in ipairs(HEALTH_DEMO_STEPS) do
-        C_Timer.After(step[1], function()
+        M.MenuTimer.After(step[1], function()
             if token ~= healthDemoToken or healthDemoFrame ~= frame or preview.active ~= box
                 or box._unitScene ~= scene or (scene.root and scene.root.animating) then return end
             if step[2] then

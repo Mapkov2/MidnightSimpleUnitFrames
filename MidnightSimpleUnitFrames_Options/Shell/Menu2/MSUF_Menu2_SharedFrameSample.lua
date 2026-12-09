@@ -115,7 +115,7 @@ local function CreateAuras(sample)
     end
 end
 function Sample:Refresh()
-    self.refreshPending = false
+    self.paintTask = nil
     if self.ui.scope ~= "all frames" or not self.host:IsVisible() or M.IsConfigCombatLocked() then return end
     if self.hasDetail and self.cast.want then self.cast:Hide() end
     self.root:Activate()
@@ -124,11 +124,12 @@ function Sample:Refresh()
     if self.hasDetail then self.ui.castPreview:ShowPart(self.part) else self.cast:Show() end
     PaintLinks(self, self.unit:Frame())
 end
--- Coalesce slider and color-picker writes until the next visible paint.
+-- Coalesce slider and color-picker writes until the next visible paint. The queued paint is the menu timer
+-- task itself: the window hide cancels it, and a cancelled task never refuses the next request.
 function Sample:RequestRefresh()
-    if self.refreshPending or not self.host:IsVisible() or self.ui.scope ~= "all frames" then return end
-    self.refreshPending = true
-    C_Timer.After(0, self.paintPending)
+    local queued = self.paintTask
+    if queued and queued.active or not self.host:IsVisible() or self.ui.scope ~= "all frames" then return end
+    self.paintTask = M.MenuTimer.After(0, self.paintPending)
 end
 function Sample:ShowPart(part)
     local detail, wasDetail = M.GlobalPage.IsEditorCastbarPart(part), self.hasDetail
@@ -145,7 +146,7 @@ function Sample:ShowPart(part)
         if wasDetail or detail then M.RequestBossPagePreviewForKey("uf_editor") end
     end
     self.host:Show()
-    if not self.root:IsActive() or self.refreshPending then self:Refresh() return end
+    if not self.root:IsActive() or self.paintTask then self:Refresh() return end
     if not self.host:IsVisible() or M.IsConfigCombatLocked() then return end
     if self.fitDirty then Fit(self) end
     if detail then
@@ -185,7 +186,7 @@ function Sample.Attach(parent, ui)
     detail:SetFrameLevel(host:GetFrameLevel() + 50)
     local sample = setmetatable({ ui = ui, host = host, body = body, detail = detail, castSlot = slot,
         links = {}, firstLink = {}, fitDirty = true }, { __index = Sample })
-    function sample.paintPending() if sample.refreshPending then sample:Refresh() end end
+    function sample.paintPending() if sample.paintTask then sample:Refresh() end end
     local outline = CreateFrame("Frame", nil, body, "BackdropTemplate")
     outline:EnableMouse(false)
     outline:SetFrameLevel(host:GetFrameLevel() + 48)

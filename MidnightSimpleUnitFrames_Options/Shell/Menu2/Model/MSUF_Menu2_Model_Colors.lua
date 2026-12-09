@@ -192,7 +192,7 @@ local function ApplyPortraitColors(reason)
         return apply.RequestGeneralDomains(reason, { preview = true, applyAll = true, colors = true })
     end
     Req.MSUF_UFCore_NotifyConfigChanged(nil, true, true, reason)
-    Req.MSUF_UFPreview_RequestRefresh(reason)
+    MSUF.UFPreview.RequestRefresh(reason)
 end
 -- Resource editors list only what this client can show; Mists adds three resources of its own.
 local function ClientResourceTokens(tokens)
@@ -516,7 +516,7 @@ end
 --- its own frame. Refreshes are cold path (one re-stamp per frame).
 function M._ApplyTextureLayerColors()
     Req.MSUF_RefreshUnitTextureLayers()
-    Req.MSUF_UFPreview_RequestRefresh("MSUF2_TEXLAYER")
+    MSUF.UFPreview.RequestRefresh("MSUF2_TEXLAYER")
 end
 function M._SetAllTextureLayerRGB(prefix, r, g, b)
     SetGeneralAndUnitRGB(prefix, r, g, b)

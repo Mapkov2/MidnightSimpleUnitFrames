@@ -17,7 +17,7 @@ function M.ApplyPlayerPowerSource(reason)
     reason = reason or "MSUF2_PLAYER_POWER_SOURCE"
     MSUF.Require("MSUF_ApplyModules", FILE)()
     MSUF.Require("MSUF_ClassPower_Apply", FILE)(CLASSPOWER_FULL_RUNTIME)
-    MSUF.Require("MSUF_UFPreview_RequestRefresh", FILE)(reason)
+    MSUF.UFPreview.RequestRefresh(reason)
     local preview = M._msuf2ClassPowerInlinePreview
     if preview and type(preview.Refresh) == "function" then preview.Refresh(preview) end
     return true
@@ -188,10 +188,13 @@ end
 local function TaskPending(task)
     return task ~= nil and task.active == true
 end
+local function MenuShown()
+    return M.frame ~= nil and M.frame:IsShown() == true
+end
 local function RunMenuRefresh()
     refreshTask = nil
     if IsConfigCombatLocked() then return end
-    if M.frame and M.frame.IsShown and M.frame:IsShown() and M.Refresh then M.Refresh() end
+    if MenuShown() and M.Refresh then M.Refresh() end
 end
 local function QueueMenuRefresh()
     if TaskPending(refreshTask) then return end
@@ -289,6 +292,12 @@ local function RunActiveRefresh()
     if active then M.RunEntryRefreshers(active) end
 end
 function M.RequestRefresh(ctx, reason)
+    -- A closed menu only marks its data stale: every show path runs the page
+    -- refreshers against the newer revision, so nothing wakes while it is hidden.
+    if not MenuShown() then
+        M.MarkMenuDataDirty(reason or "request-refresh")
+        return true
+    end
     local entry = ResolveRefreshEntry(ctx)
     if entry then
         if TaskPending(entry._msuf2RefreshQueued) then return true end

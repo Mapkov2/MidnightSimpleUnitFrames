@@ -128,7 +128,7 @@ function handlers.RefreshPlayerPowerSource()
     if preview and preview.Refresh then preview:Refresh() end
 end
 function handlers.RefreshUnitPreview(reason)
-    MSUF.Require("MSUF_UFPreview_RequestRefresh", "Shell/Menu2/MSUF_Menu2_Bindings_History.lua")(reason)
+    MSUF.UFPreview.RequestRefresh(reason)
 end
 function handlers.ApplyMenuScale()
     if M.ApplyMenuFrameScale and M.frame then
@@ -164,10 +164,38 @@ function handlers.ResyncMenuSettings(before, g)
         if before[key] ~= g[key] then apply() end
     end
 end
-H.AttachUI(function(name, ...)
+local function HistoryUIBridge(name, ...)
     local handler = handlers[name] or M[name]
     if handler then return handler(...) end
-end)
+end
+-- A history restore is a user action, also while closed: a language change it brings back prompts for the reload at
+-- once, and a Gameplay step it restores reaches the runtime (History asks its bridge for both whenever one is attached).
+local function ClosedHistoryUIBridge(name)
+    if name == "ApplyLocaleSelection" then return handlers.ApplyLocaleSelection() end
+    if name == "ApplyGameplay" then return M.ApplyGameplay() end
+end
+H.AttachUI(ClosedHistoryUIBridge)
+-- The core calls back into the menu only while its window is shown: OnShow
+-- attaches both bridges, OnHide detaches them but for the language prompt and
+-- the Gameplay runtime apply. A history restore while closed cannot resync the
+-- menu look, so the next show applies what changed meanwhile.
+local closedMenuSettings
+function M.AttachRuntimeUI(attached)
+    local g, before = H.EnsureDB().general, closedMenuSettings
+    M.AttachApplyUI(attached)
+    H.AttachUI(attached and HistoryUIBridge or ClosedHistoryUIBridge)
+    if not attached then
+        -- A show that combat refused never attached: the look from the last real close stays the base.
+        if before then return end
+        closedMenuSettings = handlers.CaptureMenuSettings(g)
+        closedMenuSettings.slashMenuScale = g.slashMenuScale
+        return
+    end
+    closedMenuSettings = nil
+    if not before then return end
+    handlers.ResyncMenuSettings(before, g)
+    if before.slashMenuScale ~= g.slashMenuScale then handlers.ApplyMenuScale() end
+end
 -- The core history surface the menu republishes on M under the same names.
 for _, name in ipairs(M.WordList [[
     ApplyScopedFeatureRuntime BeginHistoryTransaction BeginPreparedHistory COLOR_CLASSPOWER_RUNTIME

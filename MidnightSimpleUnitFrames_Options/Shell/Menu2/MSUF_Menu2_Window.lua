@@ -537,6 +537,8 @@ local function RestoreMinimizedSlashMenu(frame)
         if frame.SetAlpha then frame:SetAlpha(1) end
         frame._msuf2PreMinimizeLayout = nil
     end
+    -- A minimized menu is closed: writes meanwhile only marked its data stale.
+    M.RequestRefresh(nil, "menu-restore")
     M.UpdateMenuCombatListener()
     RefreshWindowControls(frame)
     return true
@@ -755,14 +757,12 @@ local function EnsureEditModeUIHook()
         RefreshMenuFramePriority()
         local frame = M.frame
         if frame then ReturnMenuAfterEditMode(frame) end
-        if frame and frame:IsShown() then
-            if frame.RefreshStatus then frame:RefreshStatus() end
-            M.RequestOrRefresh(nil, "edit-mode-ui")
-            RequestBossPagePreviewForKey(M.activeKey)
-            RequestGroupPagePreviewForKey(M.activeKey)
-        else
-            RefreshDashboardEditModeButton()
-        end
+        -- A hidden window repaints its Edit Mode buttons in OnShow (RefreshStatus).
+        if not (frame and frame:IsShown()) then return end
+        if frame.RefreshStatus then frame:RefreshStatus() end
+        M.RequestOrRefresh(nil, "edit-mode-ui")
+        RequestBossPagePreviewForKey(M.activeKey)
+        RequestGroupPagePreviewForKey(M.activeKey)
     end)
     editModeUIHooked = true
 end

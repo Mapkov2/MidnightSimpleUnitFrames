@@ -7,7 +7,7 @@ local function Read(path)
     file:close()
     return source
 end
-local partial = { MSUF2 = {}, Require = function() return function() end end }
+local partial = { MSUF2 = {}, Require = function() return function() end end, UFPreview = { RequestRefresh = function() end } }
 assert(loadfile(base .. "Model/MSUF_Menu2_Model_Auras.lua"))("Options", partial)
 assert(partial.MSUF2.AurasParts == nil, "unavailable aura providers published a partial dependency handoff")
 local groups = {
