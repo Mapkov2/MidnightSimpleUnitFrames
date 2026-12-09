@@ -515,6 +515,13 @@ local function DisableBlizzardFrames()
         for i = 1, MAX_BOSS_FRAMES do
             HandleFrame(_G["Boss" .. i .. "TargetFrame"], true, "boss")
         end
+        --- Retail 12.2 shows the CompactUnitFrame BossFrameContainer unless the
+        --- useLegacyBossFrames CVar selects the frames above
+        --- (Blizzard_UnitFrame/Mainline/BossFrame/BossFrame.lua). Dropping its
+        --- only events (INSTANCE_ENCOUNTER_ENGAGE_UNIT, PLAYER_ENTERING_WORLD)
+        --- stops it building hidden per-boss frames, as for the legacy
+        --- container above. Absent before 12.2.
+        HandleFrame("BossFrameContainer", nil, "boss")
     end
 
     --- CompactArenaFrame is a secure CompactUnitFrame system parented to
