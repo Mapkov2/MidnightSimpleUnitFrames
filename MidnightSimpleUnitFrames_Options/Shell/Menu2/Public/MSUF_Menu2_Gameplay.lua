@@ -211,11 +211,14 @@ local function Columns(stacked, g)
     if stacked then return 30, 30, g.controlW end
     return g.left, g.right, g.colW
 end
-local function OpenSection(env, id, title, stackedHeight, wideHeight, expanded)
+local function OpenSection(env, opts, id, title, stackedHeight, wideHeight, expanded, fill)
     local stacked = GameplayContentWidth(env.ctx) < 620
-    local section = env.b:CollapsibleSection(id, title, stacked and stackedHeight or wideHeight, expanded)
-    Schema.Section(section, "gameplay")
-    return section, stacked
+    env.b:LazyCollapsibleSection(id, title, stacked and stackedHeight or wideHeight, expanded,
+        function(section) fill(env, section, stacked) end, opts)
+end
+-- A body builds lazily, so its gate group binds with it; ApplyGameplayUI refreshes every bound group.
+local function BindSectionGates(env, entries, also)
+    env.gates[#env.gates + 1] = M.BindGateGroup(env.ctx, Gameplay, entries, { also = also })
 end
 local function AddCards(section, cardW, ys)
     for i = 1, #ys, 2 do W.ControlCardBackdrop(section, 14, ys[i], cardW, ys[i + 1]) end
@@ -307,9 +310,8 @@ local TIMER_OFFSET_ROWS = {
     { "combatOffsetX", 1, -402, -270 },
     { "combatOffsetY", 2, -472, -270 },
 }
-local function BuildGameplayTimer(env, controls)
-    --- Old order: Combat Timer, Combat Enter/Leave, Class-specific toggles, Combat Crosshair.
-    local timer, stacked = OpenSection(env, "gameplay_timer", "Combat Timer", 656, 484, true)
+local function BuildGameplayTimer(env, timer, stacked)
+    local controls = {}
     AttachTextShortcut(timer, "Combat Timer Text Settings", "Combat timer color", "menu:gameplay-timer-color",
         "gameplay_timer", { "gameplay.timer" }, "Combat Timer Color", "Combat Timer text follows the shared Fonts settings.")
     local geo = SectionGeometry(env.ctx, timer, 300)
@@ -324,7 +326,7 @@ local function BuildGameplayTimer(env, controls)
     -- controls[3] is the timer's "Lock position" toggle in both layouts above.
     AddLockTooltip(controls[3], "While unlocked, the Combat Timer stays visible out of combat as a movable 0:00 placeholder. Drag it with the mouse or nudge "
         .. "it with the arrow keys - with click-through enabled, hold ALT to drag. Lock it to freeze the position.")
-    return enable
+    BindSectionGates(env, { { enable = enable, controls = controls, on = function(g) return g.enableCombatTimer == true end } })
 end
 
 local STATE_ROWS = {
@@ -333,8 +335,8 @@ local STATE_ROWS = {
     { "combatStateOffsetX", 1, -398, -238 },
     { "combatStateOffsetY", 2, -468, -238 },
 }
-local function BuildGameplayState(env, controls)
-    local state, stacked = OpenSection(env, "gameplay_state", "Combat Enter/Leave", 580, 340, false)
+local function BuildGameplayState(env, state, stacked)
+    local controls = {}
     AttachTextShortcut(state, "Combat State Text Settings", "Combat state colors", "menu:gameplay-state-colors",
         "gameplay_state", { "gameplay.enter", "gameplay.leave" }, "Combat State Colors",
         "Combat Enter/Leave text follows the shared Fonts settings.")
@@ -352,7 +354,7 @@ local function BuildGameplayState(env, controls)
         .. "with the arrow keys. Lock it so the text only appears when entering or leaving combat.")
     AddGameplayTextInput(env, controls, enterInput, "combatStateEnterText")
     AddGameplayTextInput(env, controls, leaveInput, "combatStateLeaveText")
-    return enable
+    BindSectionGates(env, { { enable = enable, controls = controls, on = function(g) return g.enableCombatStateText == true end } })
 end
 
 local TOTEM_ROWS = {
@@ -360,9 +362,8 @@ local TOTEM_ROWS = {
     { "playerTotemsOffsetX", 2, -308, -168 },
     { "playerTotemsOffsetY", 2, -378, -252 },
 }
-local function BuildGameplayTotems(env, controls)
-    local ctx = env.ctx
-    local sec, stacked = OpenSection(env, "gameplay_class_specific", "Class-specific toggles", 620, 390, false)
+local function BuildGameplayTotems(env, sec, stacked)
+    local ctx, controls = env.ctx, {}
     local geo = SectionGeometry(ctx, sec, 300)
     local x1, _, w = Columns(stacked, geo)
     local description = TotemFrameAvailable()
@@ -410,16 +411,20 @@ local function BuildGameplayTotems(env, controls)
     AddRow(env, controls, sec, "playerTotemsAnchorTo", stacked and 30 or x1 + anchorW + anchorGap,
         stacked and -502 or fromY, anchorW)
     local SyncTotemPreviewButton = BindTotemActions(ctx, previewBtn, resetTotemBtn, env.apply)
-    return enable, SyncTotemPreviewButton, { previewBtn, resetTotemBtn }
+    -- TotemFrame availability follows the same native frame as the runtime owner.
+    BindSectionGates(env, {
+        { enable = enable, controls = { previewBtn, resetTotemBtn }, enableOn = TotemFrameAvailable, on = TotemFrameAvailable,
+            reason = "Blizzard TotemFrame is not available on this client." },
+        { controls = controls, on = function(g) return TotemFrameAvailable() and g.enablePlayerTotems == true end },
+    }, SyncTotemPreviewButton)
 end
 
 local CROSS_ROWS = {
     { "crosshairThickness", 2, -560, -378 },
     { "crosshairSize", 2, -630, -448 },
 }
-local function BuildGameplayCrosshair(env, controls, meleeControls)
-    local ctx = env.ctx
-    local cross, stacked = OpenSection(env, "gameplay_crosshair", "Combat Crosshair", 800, 588, false)
+local function BuildGameplayCrosshair(env, cross, stacked)
+    local ctx, controls, meleeControls = env.ctx, {}, {}
     if W.AttachContextColorReferences then
         W.AttachContextColorReferences(cross, { "gameplay.crosshair_in", "gameplay.crosshair_out" }, {
             title = "Combat Crosshair Colors",
@@ -498,19 +503,23 @@ local function BuildGameplayCrosshair(env, controls, meleeControls)
             bar:SetVertexColor(r or 1, gr or 0, b or 0, g.enableCombatCrosshair and 1 or 0.35)
         end
     end
-    return enable, specSpellToggle, previewRefresh
+    -- The rows combine client availability and the user's master toggle.
+    BindSectionGates(env, {
+        { enable = enable, controls = controls, on = function(g) return g.enableCombatCrosshair == true end },
+        { controls = meleeControls, on = MeleeRangeEnabled },
+        { controls = specSpellToggle, on = MeleeSpecEnabled,
+            reason = "Specialization data is not available for this character yet." },
+    }, previewRefresh)
 end
 
 local function BuildGameplay(ctx)
     local b = W.PageBuilder(ctx)
-    local disabledRefresh
-    local previewRefresh
+    local gates = {}
     local function ApplyGameplayUI()
         -- Gameplay edits often change both enabled state and preview visibility. Apply the
-        -- runtime once, then refresh page-local controls. disabledRefresh (BindGateGroup)
-        -- also runs previewRefresh via its `also` hook, so one call covers both.
+        -- runtime once, then refresh the gate groups of the built sections; each also refreshes its preview.
         ApplyGameplay()
-        if disabledRefresh then disabledRefresh() end
+        for i = 1, #gates do gates[i]() end
     end
     -- Only frames this client has (Classic Era has no Focus); a stored one stays listed, read-only.
     local anchorItems = VT("none", "None", "player", "Player", "target", "Target", "focus", "Focus")
@@ -521,32 +530,17 @@ local function BuildGameplay(ctx)
     end
     local frameAnchors = VT("TOPLEFT", "TOPLEFT", "TOP", "TOP", "TOPRIGHT", "TOPRIGHT", "LEFT", "LEFT", "CENTER", "CENTER", "RIGHT", "RIGHT", "BOTTOMLEFT",
         "BOTTOMLEFT", "BOTTOM", "BOTTOM", "BOTTOMRIGHT", "BOTTOMRIGHT")
-    local env = { ctx = ctx, b = b, apply = ApplyGameplayUI,
+    local env = { ctx = ctx, b = b, apply = ApplyGameplayUI, gates = gates,
         declarations = GameplayDeclarations(anchorValues, frameAnchors) }
-    local timerControls, stateControls, totemControls = {}, {}, {}
-    local crossControls, meleeControls = {}, {}
-
-    local timerEnable = BuildGameplayTimer(env, timerControls)
-    local stateEnable = BuildGameplayState(env, stateControls)
-    local totemEnable, SyncTotemPreviewButton, totemActionControls = BuildGameplayTotems(env, totemControls)
-    local crossEnable, specSpellToggle
-    crossEnable, specSpellToggle, previewRefresh = BuildGameplayCrosshair(env, crossControls, meleeControls)
-    -- TotemFrame availability follows the same native frame as the runtime owner.
-    -- The remaining rows combine client availability and the user's master toggle.
-    disabledRefresh = M.BindGateGroup(ctx, Gameplay, {
-        { enable = timerEnable, controls = timerControls, on = function(g) return g.enableCombatTimer == true end },
-        { enable = stateEnable, controls = stateControls, on = function(g) return g.enableCombatStateText == true end },
-        { enable = totemEnable, controls = totemActionControls, enableOn = TotemFrameAvailable, on = TotemFrameAvailable,
-            reason = "Blizzard TotemFrame is not available on this client." },
-        { controls = totemControls, on = function(g) return TotemFrameAvailable() and g.enablePlayerTotems == true end },
-        { enable = crossEnable, controls = crossControls, on = function(g) return g.enableCombatCrosshair == true end },
-        { controls = meleeControls, on = MeleeRangeEnabled },
-        { controls = specSpellToggle, on = MeleeSpecEnabled,
-            reason = "Specialization data is not available for this character yet." },
-    }, { also = function()
-        if previewRefresh then previewRefresh() end
-        SyncTotemPreviewButton()
-    end })
+    -- The click frame builds every header and the Combat Timer body only: each later open body builds in a visible
+    -- frame of its own after the page (under the Suite Skin's content fade when it runs), a closed body on its first open.
+    local function Shell(body) Schema.Section(body, "gameplay") end
+    local first, later = { shell = Shell }, { shell = Shell, deferOpen = true }
+    --- Old order: Combat Timer, Combat Enter/Leave, Class-specific toggles, Combat Crosshair.
+    OpenSection(env, first, "gameplay_timer", "Combat Timer", 656, 484, true, BuildGameplayTimer)
+    OpenSection(env, later, "gameplay_state", "Combat Enter/Leave", 580, 340, false, BuildGameplayState)
+    OpenSection(env, later, "gameplay_class_specific", "Class-specific toggles", 620, 390, false, BuildGameplayTotems)
+    OpenSection(env, later, "gameplay_crosshair", "Combat Crosshair", 800, 588, false, BuildGameplayCrosshair)
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
 M.RegisterPage("gameplay", { title = "MSUF Gameplay", build = BuildGameplay, version = 10 })

@@ -273,6 +273,12 @@ end
 local function ColorsSection(b, id, title, height, open)
     return Schema.Section(b:CollapsibleSection(id, title, height, open), "colors")
 end
+-- A section whose body builds after the click frame: open, in a visible frame of its own; closed, in a later build
+-- stage of its category (Colors_Host), so its header still counts the modified colors.
+local LATER_SECTION = { shell = function(body) Schema.Section(body, "colors") end, deferOpen = true }
+local function LaterColorsSection(b, id, title, height, open, fill)
+    return b:LazyCollapsibleSection(id, title, height, open, fill, LATER_SECTION)
+end
 local Build = {}
 -- Only the reaction/type sections use this row policy. Existing API fallbacks,
 -- central input/history binding and canonical swatch completion keep their owners.
@@ -330,6 +336,7 @@ Parts.ColorValueAt = ColorValueAt
 Parts.ColorsSection = ColorsSection
 Parts.FONT = FONT
 Parts.LabelAt = LabelAt
+Parts.LaterColorsSection = LaterColorsSection
 Parts.MoveWidget = MoveWidget
 Parts.Owned = Owned
 Parts.PixelLayoutRegion = PixelLayoutRegion

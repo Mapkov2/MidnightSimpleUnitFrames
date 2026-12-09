@@ -30,6 +30,7 @@ local Gameplay = Parts.Gameplay
 local GradientColorRow = Parts.GradientColorRow
 local HEALTH_FX_COLOR_ROWS = Parts.HEALTH_FX_COLOR_ROWS
 local LabelAt = Parts.LabelAt
+local LaterColorsSection = Parts.LaterColorsSection
 local Meta = Parts.Meta
 local MoveWidget = Parts.MoveWidget
 local NormalizeScopeKey = Parts.NormalizeScopeKey
@@ -72,34 +73,35 @@ function Build.BarGradients(ctx, b)
     local colorY = math.min(-104, scopeBottom - 54)
     local compact = sectionW < 560
     local resetY = compact and (colorY - 86) or (colorY - 44)
-    local section = ColorsSection(b, "colors_bar_gradients", "Bar Gradient Colors", math.abs(resetY) + 54, true)
-    local scopeSpec = { id = Meta("bar_gradient.scope.selector", "ephemeral").controlId,
-        kind = "segment", scope = "colors", applyDomain = "selection", scopeOwner = true,
-        setting = "general.hpPowerTextSelectedKey", get = CurrentBarsScope, values = values,
-        write = { source = G, convert = NormalizeScopeKey,
-            after = function()
-                if M.RequestRefresh then M.RequestRefresh(ctx, "bar-gradient-color-scope")
-                elseif M.Refresh then M.Refresh(ctx) end
-            end
-        } --[[schema setter: J5.Colors.Scope]] }
-    scopeSpec.set = Schema.Setter(scopeSpec)
-    local scopeBar = W.ScopeOverrideBar(ctx, section, {
-        values = values, width = sectionW, getValue = CurrentBarsScope,
-        setValue = scopeSpec.set,
-        hasOverride = HasOverride,
-    })
-    RegisterControl(scopeBar, Meta("bar_gradient.scope.selector", "ephemeral"), "Editing:", "segment", values)
-    Schema.ScopeOwner(scopeBar, "colors", nil, "general.hpPowerTextSelectedKey")
-    Schema.Custom(scopeBar, scopeSpec)
-    local hint = W.Text(section, "Health and Power use separate gradient colors. Choosing a color creates a custom Bars override for the selected scope.",
-        14, colorY + 28, sectionW - 28, T.colors.muted)
-    hint:SetJustifyH("LEFT")
-    SchemaRows(ctx, section, {
-        GradientColorRow("health", { 14, colorY, compact and 180 or 190, 52 }),
-        GradientColorRow("power", { compact and 14 or math.max(360, floor(sectionW * 0.50)),
-            compact and (colorY - 38) or colorY, compact and 180 or 190, 52 }),
-    })
-    Owned(ButtonAt(section, GRADIENT_RESET.label, 14, resetY, 180, ResetGradientColors, GRADIENT_RESET.path), "barGradients")
+    return LaterColorsSection(b, "colors_bar_gradients", "Bar Gradient Colors", math.abs(resetY) + 54, true, function(section)
+        local scopeSpec = { id = Meta("bar_gradient.scope.selector", "ephemeral").controlId,
+            kind = "segment", scope = "colors", applyDomain = "selection", scopeOwner = true,
+            setting = "general.hpPowerTextSelectedKey", get = CurrentBarsScope, values = values,
+            write = { source = G, convert = NormalizeScopeKey,
+                after = function()
+                    if M.RequestRefresh then M.RequestRefresh(ctx, "bar-gradient-color-scope")
+                    elseif M.Refresh then M.Refresh(ctx) end
+                end
+            } --[[schema setter: J5.Colors.Scope]] }
+        scopeSpec.set = Schema.Setter(scopeSpec)
+        local scopeBar = W.ScopeOverrideBar(ctx, section, {
+            values = values, width = sectionW, getValue = CurrentBarsScope,
+            setValue = scopeSpec.set,
+            hasOverride = HasOverride,
+        })
+        RegisterControl(scopeBar, Meta("bar_gradient.scope.selector", "ephemeral"), "Editing:", "segment", values)
+        Schema.ScopeOwner(scopeBar, "colors", nil, "general.hpPowerTextSelectedKey")
+        Schema.Custom(scopeBar, scopeSpec)
+        local hint = W.Text(section, "Health and Power use separate gradient colors. Choosing a color creates a custom Bars override for the selected scope.",
+            14, colorY + 28, sectionW - 28, T.colors.muted)
+        hint:SetJustifyH("LEFT")
+        SchemaRows(ctx, section, {
+            GradientColorRow("health", { 14, colorY, compact and 180 or 190, 52 }),
+            GradientColorRow("power", { compact and 14 or math.max(360, floor(sectionW * 0.50)),
+                compact and (colorY - 38) or colorY, compact and 180 or 190, 52 }),
+        })
+        Owned(ButtonAt(section, GRADIENT_RESET.label, 14, resetY, 180, ResetGradientColors, GRADIENT_RESET.path), "barGradients")
+    end)
 end
 
 function Build.Background(ctx, b)
@@ -373,8 +375,7 @@ local function MarkSharedColor(control)
     tag:SetPoint("LEFT", control, "RIGHT", 8, 0)
     control._msuf2SharedColorTag = tag
 end
-function Build.BarColors(ctx, b)
-    local barColors = ColorsSection(b, "colors_bar_colors", "Bar & Prediction Colors", 460, false)
+local function FillBarColors(ctx, barColors)
     local barLeftX = 30
     local barRightX = max(430, floor((barColors._msuf2Width or ctx.width or 720) * 0.50))
     LabelAt(barColors, "Bar overlays", barLeftX, -8, 180, "GameFontNormalSmall", T.colors.text)
@@ -405,6 +406,10 @@ function Build.BarColors(ctx, b)
     M.BindGateGroup(ctx, nil, {
         { controls = powerBg, on = function() return not (powerBgMatch:GetChecked() and true or false) end },
     })
+end
+function Build.BarColors(ctx, b)
+    return LaterColorsSection(b, "colors_bar_colors", "Bar & Prediction Colors", 460, false,
+        function(barColors) FillBarColors(ctx, barColors) end)
 end
 
 local function BuildFocusCastbarColor(ctx, castbar)

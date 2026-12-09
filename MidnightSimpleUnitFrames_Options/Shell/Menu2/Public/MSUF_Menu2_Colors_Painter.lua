@@ -925,6 +925,8 @@ function PainterBuild.PaintTargets(state)
             sections = cache.sections
             target = sections and sections[sectionId]
         end
+        -- A lazy body not built yet builds now, so the first paint click finds its color owners.
+        W.EnsureSectionContent(target)
         return target
     end
     local function SectionPaintOwners(sectionId)

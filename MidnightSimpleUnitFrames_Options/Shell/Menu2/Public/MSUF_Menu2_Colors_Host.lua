@@ -53,22 +53,28 @@ end
 -- Colors entry view and was the single largest chunk of the entry frame; its
 -- later stages hold only default-collapsed sections, so they can fill in
 -- below the visible content without moving anything the user already sees.
+-- Its first stage builds the Appearance body only: the other two headers
+-- defer their bodies, and a stage of their own builds any still missing, so
+-- every closed header counts its modified colors. Added to the next stage,
+-- they made it the heaviest frame after the click.
 local COLOR_CATEGORY_BUILDERS = {
     accessibility = function(ctx, inner) M.ProfileWorkbenchUI.Colors(ctx, inner) end,
     unit = function(ctx, inner)
         Build.Appearance(ctx, inner)
-        Build.BarColors(ctx, inner)
-        Build.BarGradients(ctx, inner)
+        local later = { Build.BarColors(ctx, inner), Build.BarGradients(ctx, inner) }
         return function()
-            Build.Background(ctx, inner)
-            Build.Font(ctx, inner)
-            Build.StatusText(ctx, inner)
-            Build.Classes(ctx, inner)
+            for i = 1, #later do W.EnsureSectionContent(later[i]) end
             return function()
-                Build.Unit(ctx, inner)
-                Build.Highlight(ctx, inner)
-                Build.Gameplay(ctx, inner)
-                Build.Portrait(ctx, inner)
+                Build.Background(ctx, inner)
+                Build.Font(ctx, inner)
+                Build.StatusText(ctx, inner)
+                Build.Classes(ctx, inner)
+                return function()
+                    Build.Unit(ctx, inner)
+                    Build.Highlight(ctx, inner)
+                    Build.Gameplay(ctx, inner)
+                    Build.Portrait(ctx, inner)
+                end
             end
         end
     end,
