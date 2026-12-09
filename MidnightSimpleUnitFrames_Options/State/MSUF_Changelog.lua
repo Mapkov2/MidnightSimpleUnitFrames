@@ -8,12 +8,24 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "F7C5AC1EBEE3806E316CAB140B1A909D3B3E9B1D5B8608D7F0B807C717C81D16",
-    currentVersion = "7.06",
-    historyFromVersion = "7.0.4",
-    previousVersion = "7.0.4",
-    rangeLabel = "7.0.4 -> 7.06",
+    sourceSha256 = "D86E724145BA35D90164B031794153411094E3CEFD454DB81824719ACA4BAA46",
+    currentVersion = "7.07-beta1",
+    historyFromVersion = "7.0.5",
+    previousVersion = "7.06",
+    rangeLabel = "7.06 -> 7.07-beta1",
     entries = {
+        {
+            version = "7.07-beta1",
+            date = "2026-12-09",
+            sections = {
+                {
+                    title = "Fixes",
+                    bullets = {
+                        "Fixed the player castbar not showing channeled spells for some players while cast time text was enabled.",
+                    },
+                },
+            },
+        },
         {
             version = "7.06",
             date = "2026-12-05",
@@ -128,88 +140,6 @@ local data = {
                         "The Bars page places its Party and Raid samples in the same position as the first live group frame and keeps visible groups in place.",
                         "Fixed unreadable separators in the Edit Mode movement hint.",
                         "Updated the Modern Dark preset.",
-                    },
-                },
-            },
-        },
-        {
-            version = "7.0.4",
-            date = "2026-11-20",
-            sections = {
-                {
-                    title = "Highlights",
-                    bullets = {
-                        {
-                            text = "Aura Lanes and Bars. Icons or bars per buff and debuff lane. Retail and WoW Forever.",
-                            link = {
-                                pageKey = "uf_player",
-                                query = "show as bars",
-                                label = "Player Buffs: Show as Bars",
-                                sectionId = "auras",
-                                controlId = "menu2.uf_player.auras.unit-workspace.lane.buff.layout.show-as-bars",
-                                settingKey = "",
-                                prepareKind = "unitAuraWorkspace",
-                                prepareValue = "buff_bars",
-                            },
-                        },
-                        {
-                            text = "Player castbar Force Off. Hide Blizzard's castbar for Quartz or similar addons.",
-                            link = {
-                                pageKey = "uf_player",
-                                query = "castbar provider",
-                                label = "Castbar provider",
-                                sectionId = "castbar",
-                                controlId = "menu2.uf_player.unit.castbar.provider",
-                                settingKey = "general.castbarPlayerBackend",
-                                prepareKind = "unitCastbarTab",
-                                prepareValue = "general",
-                            },
-                        },
-                        {
-                            text = "Party frames in raids. Keep your own subgroup visible.",
-                            link = {
-                                pageKey = "gf_layout",
-                                query = "Show Party Frames in Raid",
-                                label = "Show Party Frames in Raid",
-                                sectionId = "layout_advanced",
-                                controlId = "menu2.gf_layout.group.field.showpartyinraid",
-                                settingKey = "gf_party.showPartyInRaid",
-                                prepareKind = "groupScope",
-                                prepareValue = "party",
-                            },
-                        },
-                        {
-                            text = "Outline Settings gear. Edit individual borders or use All outlines. Supports compatible Suite borders.",
-                            link = {
-                                pageKey = "opt_bars",
-                                query = "bar outline thickness",
-                                label = "Frame Outline gear",
-                                sectionId = "bars_outline",
-                                controlId = "menu2.opt.bars.global.outline.thickness",
-                                settingKey = "",
-                            },
-                        },
-                    },
-                },
-                {
-                    title = "Aura Bar Layout options",
-                    bullets = {
-                        "Growth and fill. Four growth directions. Independent fill direction.",
-                        "Combined bars. Buffs first, debuffs next. Shared Buff anchor and growth. Separate filters, sorting and limits.",
-                        "Appearance. Textures, icon position and size, spacing, colors and outlines.",
-                    },
-                },
-                {
-                    title = "Fixes and improvements",
-                    bullets = {
-                        "See New Features. Unread notes are highlighted in the toolbar. Clicking the button takes you to the top of the latest notes, with links to highlighted settings.",
-                        "Player channels. Penance and other casts that transition to channels keep their recipient names and spell ranks where ranks are supported.",
-                        "WoW Forever range fading. Hostile targets recover when the initial range check has no result. Warlocks use the highest known Shadow Bolt rank, with Drain Life as a fallback.",
-                        "Combined aura bars. Dragging joined buff and debuff bars in Edit Mode keeps the preview under the cursor until you release it.",
-                        "Party and raid class colors. Health bars recover their class color after resurrection in instances, including when a frame reaches full health before combat ends.",
-                        "Profiles. Inactive profiles stay compact, and restore points share identical settings to use less memory. Existing profiles retain supported aura-bar appearance options.",
-                        "Options. Settings search uses less memory. Options and Edit Mode previews reflect the selected aura-bar layout and appearance. Choice popups and themed color fields render correctly.",
-                        "Textures. The Blizzard-style unit frame texture is included in MSUF Core.",
                     },
                 },
             },

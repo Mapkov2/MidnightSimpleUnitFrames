@@ -8,12 +8,24 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "F7C5AC1EBEE3806E316CAB140B1A909D3B3E9B1D5B8608D7F0B807C717C81D16",
-    currentVersion = "7.06",
+    sourceSha256 = "D86E724145BA35D90164B031794153411094E3CEFD454DB81824719ACA4BAA46",
+    currentVersion = "7.07-beta1",
     historyFromVersion = "6.02",
-    previousVersion = "6.02",
-    rangeLabel = "6.02 -> 7.06",
+    previousVersion = "7.06",
+    rangeLabel = "7.06 -> 7.07-beta1",
     entries = {
+        {
+            version = "7.07-beta1",
+            date = "2026-12-09",
+            sections = {
+                {
+                    title = "Fixes",
+                    bullets = {
+                        "Fixed the player castbar not showing channeled spells for some players while cast time text was enabled.",
+                    },
+                },
+            },
+        },
         {
             version = "7.06",
             date = "2026-12-05",
