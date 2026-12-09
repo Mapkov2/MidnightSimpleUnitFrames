@@ -235,7 +235,7 @@ end
 
 local function MSUF_Defaults_CreateFactoryProfile()
     -- State/MSUF_ProfileCodec.lua loads before any profile is created.
-    local tbl = _G.MSUF_TryDecodeCompactString(MSUF_FACTORY_DEFAULT_PROFILE_COMPACT)
+    local tbl = MSUF.DecodeShippedCompactString(MSUF_FACTORY_DEFAULT_PROFILE_COMPACT)
     if not tbl then  return nil end
     if MSUF.Client.IsForever then
         if tbl.addon ~= "MSUF" or tonumber(tbl.fmt) ~= 2

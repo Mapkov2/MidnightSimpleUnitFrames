@@ -136,11 +136,17 @@ local function RefreshGFPreview(kind, opts)
         RequestGFPagePreview()
     end
 end
+-- The profile root Conf(kind) reads and writes.
+local function ConfKey(kind)
+    local gf = GF()
+    if gf and gf.GetConfigDBKey then return gf.GetConfigDBKey(kind) end
+    return kind == "raid" and "gf_raid" or (kind == "mythicraid" and "gf_mythicraid" or "gf_party")
+end
 local function Conf(kind)
     local gf = GF()
     if gf and type(gf.GetConf) == "function" then return gf.GetConf(kind) end
     local db = M.EnsureDB()
-    local key = kind == "raid" and "gf_raid" or (kind == "mythicraid" and "gf_mythicraid" or "gf_party")
+    local key = ConfKey(kind)
     db[key] = db[key] or {}
     return db[key]
 end
@@ -176,8 +182,9 @@ local function Set(kind, key, value, mode)
         if key == "enabled" then ShowGroupFrameReloadRequiredPopup() end
         return true
     end
+    -- Write touches only Conf(kind), so the undo step compares that one root (MSUF_History CaptureHistory scope).
     return M.RunWithHistory(M.TranslatedHistoryLabel(M.Format("Group %s", tostring(key))),
-        "group:" .. tostring(kind) .. ":" .. tostring(key), Write)
+        "group:" .. tostring(kind) .. ":" .. tostring(key), Write, ConfKey(kind))
 end
 local function Bool(kind, key, default)
     local value = Val(kind, key, default and true or false)

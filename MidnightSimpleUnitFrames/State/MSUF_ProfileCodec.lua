@@ -572,6 +572,25 @@ do
             return TryDecodeExternalPrint(E, payload)
         end
      end
+    --- The shipped factory strings are compiled-in data, not a paste, so native reads them without the Kernel's Lua
+    --- byte checks (payload_check_fuzz_smoke proves both pass them). Without native inflate the import's LibDeflate
+    --- fallback stays; its last resort, the blob as raw CBOR, reads nothing from a compressed string.
+    local function DecodeShippedCompactString(str)
+        local E = GetEncodingUtil()
+        local body = E and str:match("^%s*MSUF[34]:(.+)$")
+        local b64 = body and CleanBase64(body)
+        local blob = b64 and E.DecodeBase64(b64)
+        if type(blob) ~= "string" then return nil end
+        local plain
+        if E.DecompressString then
+            plain = E.DecompressString(blob, Enum.CompressionMethod.Deflate)
+        else
+            plain = TryLibDeflateDecompress(blob)
+        end
+        local value = type(plain) == "string" and E.DeserializeCBOR(plain)
+        return type(value) == "table" and value or nil
+    end
+    MSUF.DecodeShippedCompactString = DecodeShippedCompactString
     ExportPublic("MSUF_EncodeCompactTable", EncodeCompactTable)
     ExportPublic("MSUF_EncodeCompactTableMSUF3", EncodeCompactTableMSUF3)
     ExportPublic("MSUF_TryDecodeCompactString", TryDecodeCompactString)

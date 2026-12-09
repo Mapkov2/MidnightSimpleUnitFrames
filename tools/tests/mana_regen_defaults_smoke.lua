@@ -57,7 +57,7 @@ for _, flavor in ipairs({ "Forever", "Mainline", "Vanilla", "TBC", "Mists" }) do
         normalize(previous, true)
         Check(previous.bars.manaRegenPause == false, "the pulse update overwrote the earlier FSR choice")
         Check(previous.bars.manaGainPulse == false, "the pulse migration overwrote an unstamped Off")
-        env.MSUF_TryDecodeCompactString = function()
+        ns.DecodeShippedCompactString = function()
             return { addon = "MSUF", fmt = 2, msuf6 = { schema = 600,
                 payload = { general = {}, bars = { manaRegenPause = false, manaGainPulse = false } } } }
         end

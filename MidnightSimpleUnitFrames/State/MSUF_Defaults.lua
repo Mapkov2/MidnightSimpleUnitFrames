@@ -288,7 +288,7 @@ local function MSUF_Defaults_NormalizeProfileTo60Defaults(db)
         --- This pass only sees stored and factory profiles; imports run the
         --- untrusted pass on their payload first. Without the trust flag it wiped
         --- the dispel migration stamp and forced showNavigationIcons back on.
-        local _, translated = sharedTranslator(db, {
+        local _, translated, status = sharedTranslator(db, {
             source = "defaults", markProfile = true, trustProfileMetadata = true,
         })
         changed = translated == true or changed
@@ -300,7 +300,8 @@ local function MSUF_Defaults_NormalizeProfileTo60Defaults(db)
             db.auras2 = nil
             changed = true
         end
-        changed = MSUF_Defaults_NormalizeNumericLayers(db) or changed
+        -- Every other return of the translator ran this same layer pass last; removing the two subtrees adds no layer.
+        if status == "rejected" then changed = MSUF_Defaults_NormalizeNumericLayers(db) or changed end
         return changed == true
     end
     changed = MSUF_Defaults_NormalizeUnitPositionAliases(db) or changed

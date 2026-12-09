@@ -112,6 +112,8 @@ MSUF_TryDecodeCompactString = function(str)
         msuf6 = { schema = 600, payload = { focustarget = { width = 123, enabled = true } } },
     }
 end
+-- The factory path decodes through its own trusted seam (MSUF_ProfileCodec.lua); the global stays the import decoder.
+ns.DecodeShippedCompactString = MSUF_TryDecodeCompactString
 ns.ProfileRuntime = { Apply = function() end }
 ns.ExportPublic("MSUF_GF_InvalidateConfCache", function() end)
 assert(loadfile(repo .. "/MidnightSimpleUnitFrames/State/MSUF_ProfileNormalize.lua"))("MidnightSimpleUnitFrames", ns)

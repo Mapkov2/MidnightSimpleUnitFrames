@@ -504,7 +504,7 @@ local function FontSelectionValue(key, path)
     end
     return key
 end
-local function FontValues(includeGlobalDefault)
+local function BuildFontValues(includeGlobalDefault, LSM, names)
     local out, used = {}, {}
     if includeGlobalDefault then
         out[#out + 1] = { value = "", text = "(Global Default)" }
@@ -521,22 +521,18 @@ local function FontValues(includeGlobalDefault)
             if key then usedKeys[key] = true end
         end
     end
-    local LSM = MSUF.LSM or MSUF.Require("MSUF_LSM", FILE)
-    if type(LSM.List) == "function" then
-        local names = LSM:List("font")
+    if type(names) == "table" then
         local hash = type(LSM.HashTable) == "function" and LSM:HashTable("font") or nil
-        if type(names) == "table" then
-            table.sort(names)
-            for i = 1, #names do
-                local name = names[i]
-                local key = NormalizeFontKey(name)
-                local path = type(hash) == "table" and hash[name] or nil
-                local value = FontSelectionValue(key, path)
-                if value and not used[value] and not usedKeys[key] then
-                    out[#out + 1] = { value = value, text = name, fontKey = key, fontPath = value }
-                    used[value] = true
-                    if key then usedKeys[key] = true end
-                end
+        table.sort(names)
+        for i = 1, #names do
+            local name = names[i]
+            local key = NormalizeFontKey(name)
+            local path = type(hash) == "table" and hash[name] or nil
+            local value = FontSelectionValue(key, path)
+            if value and not used[value] and not usedKeys[key] then
+                out[#out + 1] = { value = value, text = name, fontKey = key, fontPath = value }
+                used[value] = true
+                if key then usedKeys[key] = true end
             end
         end
     end
@@ -544,6 +540,23 @@ local function FontValues(includeGlobalDefault)
         local value = FontSelectionValue("FRIZQT", "Fonts\\FRIZQT___CYR.TTF")
         out[1] = { value = value or "FRIZQT", text = "Friz Quadrata", fontKey = "FRIZQT", fontPath = value }
     end
+    return out
+end
+-- The built items per includeGlobalDefault. The catalog is static and LibSharedMedia only adds fonts (no unregister,
+-- no overwrite), so a changed font count is the only way a list goes stale. Callers get a fresh array of the items.
+local fontItems, fontItemCounts = {}, {}
+local function FontValues(includeGlobalDefault)
+    local LSM = MSUF.LSM or MSUF.Require("MSUF_LSM", FILE)
+    local names = type(LSM.List) == "function" and LSM:List("font") or nil
+    local count = type(names) == "table" and #names or 0
+    local key = includeGlobalDefault and true or false
+    local items = fontItems[key]
+    if not items or fontItemCounts[key] ~= count then
+        items = BuildFontValues(includeGlobalDefault, LSM, names)
+        fontItems[key], fontItemCounts[key] = items, count
+    end
+    local out = {}
+    for i = 1, #items do out[i] = items[i] end
     return out
 end
 local function ClearUFFontKeyOverrides()

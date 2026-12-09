@@ -1281,8 +1281,8 @@ function M.CaptureHistory(label, source, fn, scope)
     if (pushed or not snapshotted) and M.MarkMenuDataDirty then M.MarkMenuDataDirty("history") end
     return result
 end
-function M.RunWithHistory(label, source, fn)
-    if M.CaptureHistory and not (M.IsHistoryCapturing and M.IsHistoryCapturing()) then return M.CaptureHistory(label, source, fn) end
+function M.RunWithHistory(label, source, fn, scope)
+    if M.CaptureHistory and not (M.IsHistoryCapturing and M.IsHistoryCapturing()) then return M.CaptureHistory(label, source, fn, scope) end
     return type(fn) == "function" and fn() or nil
 end
 function M.SetAdvancedValue(tbl, key, value, apply)
