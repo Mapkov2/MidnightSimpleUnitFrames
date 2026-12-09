@@ -502,6 +502,26 @@ local function AddStatusbarItem(out, used, value, text, texture, translate)
     }
 end
 
+local function StatusbarNameLess(a, b)
+    return tostring(a):lower() < tostring(b):lower()
+end
+
+-- LibSharedMedia's own list, sorted in place as other readers have always seen it. It only changes when a texture
+-- registers or another addon reorders it, so the sort runs only when the list differs from the order it last left.
+local sortedStatusbarNames = {}
+local function SortStatusbarNames(names)
+    local count = #names
+    if count == #sortedStatusbarNames then
+        local i = 1
+        while i <= count and names[i] == sortedStatusbarNames[i] do i = i + 1 end
+        if i > count then return end
+    end
+    table.sort(names, StatusbarNameLess)
+    local copy = {}
+    for i = 1, count do copy[i] = names[i] end
+    sortedStatusbarNames = copy
+end
+
 local function StatusBarTextureItems(followText)
     local out, used = {}, {}
     local lsm = GetStatusbarLSM()
@@ -523,9 +543,7 @@ local function StatusBarTextureItems(followText)
             if type(h) == "table" then hash = h end
         end
         if type(names) == "table" then
-            table.sort(names, function(a, b)
-                return tostring(a):lower() < tostring(b):lower()
-            end)
+            SortStatusbarNames(names)
             for i = 1, #names do
                 local name = names[i]
                 if type(name) == "string" and name ~= "" then

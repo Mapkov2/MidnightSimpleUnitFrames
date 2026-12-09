@@ -722,6 +722,11 @@ function W.PageBuilder()
                 set=function(value) entry.open=value end}}
         section._msuf2CollapsibleEntry=entry
         return section
+    end, LazyCollapsibleSection=function(self,id,title,_,_,build,opts)
+        local section=self:CollapsibleSection(id,title)
+        opts.shell(section,section._msuf2CollapsibleEntry)
+        build(section,section._msuf2CollapsibleEntry)
+        return section
     end }
 end
 function W.Toggle() return object() end
@@ -748,6 +753,7 @@ end
 function W.Color() error("inline swing color widgets must not be allocated") end
 function W.AttachContextColorShortcut(section,options) shortcuts[section]=options end
 local page
+local menuCombatLocked=false
 local kernelRequire=ns.Require
 ns.Require=function(name,...)
     if name=="MSUF_NormalizeProfileDefaults" then
@@ -778,6 +784,7 @@ ns.MSUF2={
         return {path=path,controlId="menu2.swingtimers.swing."..path, classification=classification, settingKey=options.settingKey}
     end},
     RegisterControlMetadata=noop,
+    BlockCombatAction=function() return menuCombatLocked end,
     StatusBarTextureItems=ns.UI.StatusBarTextureItems,
     GlobalPage={FontValues=function() return {} end},
     ValueTextList=function(...) local list={}; local args={...}; for i=1,#args,2 do list[#list+1]={value=args[i],text=args[i+1]} end; return list end,
@@ -818,9 +825,11 @@ assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_
 assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_SwingTimersPreview.lua"))("MSUF",ns)
 assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_SwingTimers.lua"))("MSUF",ns)
 assert(swing.SetEnabled(false))
-local swingContext = { SetContentHeight = noop, refreshers = {} }
+local swingContext = { SetContentHeight = noop, refreshers = {}, entry = { sections = sections } }
 page.build(swingContext)
 local swingPreview = assert(swingContext._msuf2SwingTimerPreview)
+assert(sections.swing_main and sections.swing_next and not sections.swing_off and not sections.swing_ranged,
+    "only the selected hand builds with the page")
 local function AssertAccordionAlpha(expected)
     for id, section in pairs(sections) do
         local alpha = section._msuf2CollapsibleEntry.outer.alpha or 1
@@ -834,18 +843,26 @@ assert(swing.GetEnabled())
 AssertAccordionAlpha(1)
 controls.enabled.set(false)
 AssertAccordionAlpha(0.48)
+menuCombatLocked=true
+assert(not swingPreview.SelectHand("off") and not sections.swing_off and swingPreview.selected == "main",
+    "a hand not built yet is refused in combat and the selection stays")
+menuCombatLocked=false
 assert(swingPreview.SelectHand("off"))
 AssertAccordionAlpha(0.48)
 controls.enabled.set(true)
 AssertAccordionAlpha(1)
+local resolved = swingContext.entry._msuf2ResolveMissingSection("swing_ranged_text")
+assert(resolved and resolved == sections.swing_ranged_text and swingPreview.selected == "ranged",
+    "a search or Edit Mode link builds and selects the hand of its section")
+AssertAccordionAlpha(1)
 for _, hand in ipairs({ "main", "off", "ranged" }) do
+    assert(swingPreview.SelectHand(hand))
     local width, height = controls[hand .. ".width"], controls[hand .. ".height"]
     assert(width.min == 4 and width.max == 1200 and width.step == 1, hand .. " width slider range")
     assert(height.min == 4 and height.max == 400 and height.step == 1, hand .. " height slider range")
 
     local oldWidth, oldHeight = width.get(), height.get()
     local oldDirection = swing.Get(hand, "direction")
-    assert(swingPreview.SelectHand(hand))
     assert(swing.Set(hand, "direction", "UP"))
     width.set(width.min)
     height.set(height.max)

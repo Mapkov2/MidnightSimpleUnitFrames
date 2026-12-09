@@ -140,38 +140,46 @@ end
 local function BindHeader(ctx, section, hand, key, label, ui)
     Schema.Build(ctx, section, { HandRow(hand, key, "sectionSwitch", { label }, ui) }, ROW_OPTIONS)
 end
-local function AddHandSection(ctx, b, hand, id, title, height, open, ui)
-    local section = b:CollapsibleSection(id, title, height, open)
-    Schema.Section(section, hand)
-    local entry = section._msuf2CollapsibleEntry
-    ui.handEntries[hand][#ui.handEntries[hand] + 1] = entry
-    entry._msuf2EnsureVisible = function() ui.SelectHand(hand) end
-    return section
+-- The header (switch, color menu) builds with its section, the rows when the body first shows. As on Misc, the first
+-- group's open body builds at once and each later open body in a visible frame of its own.
+local function HandSectionOpts(hand, ui, header, later)
+    return { deferOpen = later, shell = function(section, entry)
+        Schema.Section(section, hand)
+        local entries = ui.handEntries[hand]
+        entries[#entries + 1] = entry
+        entry._msuf2EnsureVisible = function() ui.SelectHand(hand) end
+        header(section)
+    end }
 end
 local function BuildHand(ctx, b, hand, ui, layout)
+    ui.handEntries[hand] = {}
     for i = 1, #GROUPS do
         local group = GROUPS[i]
         local extra = group.key == "behavior" and hand == "main" and 1 or 0
         local count = #group.indices + extra
         local id = group.key == "behavior" and ("swing_" .. hand) or ("swing_" .. hand .. "_" .. group.key)
-        local section = AddHandSection(ctx, b, hand, id, group.title or LABELS[hand],
-            50 + math.ceil(count / layout.columns) * 58, i == 1, ui)
-        if group.colors then AttachColors(section, hand, group.colors, ui) end
-        ui.handSections[hand][group.key] = section
-        if group.key == "behavior" then
-            BindHeader(ctx, section, hand, "enabled", LABELS[hand], ui)
-        elseif group.key == "reach" then
-            BindHeader(ctx, section, hand, "reachCheck", "Grey out while the target is out of range", ui)
+        local function Header(section)
+            if group.colors then AttachColors(section, hand, group.colors, ui) end
+            ui.handSections[hand][group.key] = section
+            if group.key == "behavior" then
+                BindHeader(ctx, section, hand, "enabled", LABELS[hand], ui)
+            elseif group.key == "reach" then
+                BindHeader(ctx, section, hand, "reachCheck", "Grey out while the target is out of range", ui)
+            end
         end
-        local rows = {}
-        for j = 1, #group.indices do
-            rows[#rows + 1] = SettingRow(hand, SPECS[group.indices[j]], ui, layout, j)
+        local function Rows(section)
+            local rows = {}
+            for j = 1, #group.indices do
+                rows[#rows + 1] = SettingRow(hand, SPECS[group.indices[j]], ui, layout, j)
+            end
+            if extra > 0 then
+                rows[#rows + 1] = HandRow("main", "offhandLane", "flowToggle",
+                    { "Show the off-hand timer as a lane in the main-hand bar" }, ui, Position(count, layout))
+            end
+            Schema.Build(ctx, section, rows, ROW_OPTIONS)
         end
-        if extra > 0 then
-            rows[#rows + 1] = HandRow("main", "offhandLane", "flowToggle",
-                { "Show the off-hand timer as a lane in the main-hand bar" }, ui, Position(count, layout))
-        end
-        Schema.Build(ctx, section, rows, ROW_OPTIONS)
+        b:LazyCollapsibleSection(id, group.title or LABELS[hand], 50 + math.ceil(count / layout.columns) * 58, i == 1,
+            Rows, HandSectionOpts(hand, ui, Header, i > 1))
     end
 end
 -- The common cue color first, then one color per queued attack. The attack
@@ -201,30 +209,35 @@ local function AttachCueColors(section, attacks, ui)
 end
 local function BuildCue(ctx, b, ui, width)
     local attacks = Swing.CueAttacks()
-    local cue = AddHandSection(ctx, b, "main", "swing_next", "Next-swing attacks", 126 + #attacks * 58, false, ui)
-    BindHeader(ctx, cue, "main", "nextSwingCue", "Show the queued next-swing attack", ui)
-    AttachCueColors(cue, attacks, ui)
-    local text = HandRow("main", "nextSwingText", "flowToggle",
-        { "Name the queued attack on the main-hand bar" }, ui, { 28, -42 })
-    text.tip = { "Name the queued attack on the main-hand bar",
-        "While an attack waits for your next swing, the main-hand bar's title shows its name in the cue color, or the text you set for that attack below." }
-    local colors = HandRow("main", "nextSwingAttackColors", "flowToggle",
-        { "Use a separate cue color for each attack" }, ui, { 28, -78 })
-    colors.tip = { "Use a separate cue color for each attack",
-        "Off: every queued attack uses the next-swing cue color. On: each attack uses its own color from this section's color menu." }
-    local rows = { text, colors }
-    for i, attack in ipairs(attacks) do
-        local label = M.Format("Text for %s (empty: spell name)", attack.name or tostring(attack.id))
-        local row = HandRow("main", attack.key, "textinput", { label, math.min(400, width - 80), true },
-            ui, { 28, -118 - (i - 1) * 58 })
-        row.commitOnBlur = true
-        -- Keep the Support text adapter's empty-string policy in the row's own accessors.
-        local get = row.get
-        row.get = function() return get() or "" end
-        row.write.fallback = ""
-        rows[#rows + 1] = row
+    local function Header(cue)
+        BindHeader(ctx, cue, "main", "nextSwingCue", "Show the queued next-swing attack", ui)
+        AttachCueColors(cue, attacks, ui)
     end
-    Schema.Build(ctx, cue, rows, ROW_OPTIONS)
+    local function Rows(cue)
+        local text = HandRow("main", "nextSwingText", "flowToggle",
+            { "Name the queued attack on the main-hand bar" }, ui, { 28, -42 })
+        text.tip = { "Name the queued attack on the main-hand bar",
+            "While an attack waits for your next swing, the main-hand bar's title shows its name in the cue color, or the text you set for that attack below." }
+        local colors = HandRow("main", "nextSwingAttackColors", "flowToggle",
+            { "Use a separate cue color for each attack" }, ui, { 28, -78 })
+        colors.tip = { "Use a separate cue color for each attack",
+            "Off: every queued attack uses the next-swing cue color. On: each attack uses its own color from this section's color menu." }
+        local rows = { text, colors }
+        for i, attack in ipairs(attacks) do
+            local label = M.Format("Text for %s (empty: spell name)", attack.name or tostring(attack.id))
+            local row = HandRow("main", attack.key, "textinput", { label, math.min(400, width - 80), true },
+                ui, { 28, -118 - (i - 1) * 58 })
+            row.commitOnBlur = true
+            -- Keep the Support text adapter's empty-string policy in the row's own accessors.
+            local get = row.get
+            row.get = function() return get() or "" end
+            row.write.fallback = ""
+            rows[#rows + 1] = row
+        end
+        Schema.Build(ctx, cue, rows, ROW_OPTIONS)
+    end
+    b:LazyCollapsibleSection("swing_next", "Next-swing attacks", 126 + #attacks * 58, false, Rows,
+        HandSectionOpts("main", ui, Header, true))
 end
 local function CopySettings(ctx, ui, target, scopes)
     if (target ~= "all" and not LABELS[target]) or target == ui.selected then return false end
@@ -304,7 +317,7 @@ local function Build(ctx)
     local width = b.width or ctx.width or 700
     local columns = width >= 660 and 2 or 1
     local layout = { columns = columns, controlWidth = math.min(300, (width - 80) / columns) }
-    ui.handEntries = { main = {}, off = {}, ranged = {} }
+    ui.handEntries = {}
     ui.selected = LABELS[M.swingTimerHand] and M.swingTimerHand or "main"
     local module = b:CollapsibleSection("swing_module", "Swing Timers (Forever)", 90, false)
     Schema.Section(module, "swing")
@@ -327,16 +340,28 @@ local function Build(ctx)
                     .. "Main Hand and Off Hand can be shown together. Positions are saved in this MSUF profile." } },
     }, ROW_OPTIONS)
     ui.section:HookScript("OnHide", function() Swing.SetPreview(false) end)
+    local function RefreshAlpha()
+        local alpha = Swing.GetEnabled() and 1 or 0.48
+        for _, entries in pairs(ui.handEntries) do
+            for i = 1, #entries do entries[i].outer:SetAlpha(alpha) end
+        end
+    end
     local function SelectHand(hand)
         if not LABELS[hand] then return false end
+        if not ui.handEntries[hand] then
+            -- A hand not built with the page builds now; in combat it is refused, as that page build would be.
+            if M.BlockCombatAction() then return false end
+            BuildHand(ctx, b, hand, ui, layout)
+            if hand == "main" then BuildCue(ctx, b, ui, width) end
+            RefreshAlpha()
+        end
         if ui.HideCopy and ui.selected ~= hand then ui.HideCopy() end
         ui.selected = hand
         M.swingTimerHand = hand
         local visible = { module._msuf2CollapsibleEntry }
-        for i = 1, #HANDS do
-            local key = HANDS[i]
-            for j = 1, #ui.handEntries[key] do
-                local entry = ui.handEntries[key][j]
+        for key, entries in pairs(ui.handEntries) do
+            for j = 1, #entries do
+                local entry = entries[j]
                 entry.outer:SetShown(key == hand)
                 if key == hand then visible[#visible + 1] = entry end
             end
@@ -348,8 +373,11 @@ local function Build(ctx)
         return true
     end
     ui.SelectHand = SelectHand
-    for i = 1, #HANDS do BuildHand(ctx, b, HANDS[i], ui, layout) end
-    BuildCue(ctx, b, ui, width)
+    -- A shown page builds the selected hand only; the search index (a hidden build) needs every hand's controls.
+    for i = 1, #HANDS do
+        if ctx.hiddenBuild or HANDS[i] == ui.selected then BuildHand(ctx, b, HANDS[i], ui, layout) end
+    end
+    if ui.handEntries.main then BuildCue(ctx, b, ui, width) end
     ui.selector = Schema.Build(ctx, ui.section, {
         { "segment", "hand", nil, { "Swing Timers (Forever)",
             M.ValueTextList("main", "Main Hand", "off", "Off Hand", "ranged", "Ranged"), math.min(420, width - 150) },
@@ -362,13 +390,14 @@ local function Build(ctx)
     BuildCopy(ctx, ui, width)
     ui.builder = b
     SelectHand(ui.selected)
-    M.TrackRefresh(ctx, function()
-        local alpha = Swing.GetEnabled() and 1 or 0.48
-        for i = 1, #HANDS do
-            for _, entry in ipairs(ui.handEntries[HANDS[i]]) do
-                entry.outer:SetAlpha(alpha)
-            end
+    M.TrackRefresh(ctx, RefreshAlpha)
+    if ctx.entry then
+        -- Search and Edit Mode links name a section of a hand that may not be selected or built yet.
+        ctx.entry._msuf2ResolveMissingSection = function(sectionId)
+            local hand = sectionId == "swing_next" and "main" or sectionId:match("^swing_(%a+)")
+            if LABELS[hand] and hand ~= ui.selected then SelectHand(hand) end
+            return ctx.entry.sections[sectionId]
         end
-    end)
+    end
 end
 M.RegisterPage("swingtimers", { title = "Swing Timers (Forever)", build = Build, version = 4 })
