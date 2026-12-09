@@ -513,6 +513,13 @@ local function UpdateFastTextFrame(frame, elapsed)
     frame._msufRemaining = remaining
 
     if remaining <= 0.001 then
+        -- This countdown is a local estimate. A channel ends by its stop event
+        -- or by the duration and hard-stop checks of the heavy path, which
+        -- also reseeds the countdown from the duration object.
+        if frame.MSUF_isChanneled then
+            frame._msufRemaining = nil
+            return false
+        end
         if frame.SetSucceeded then frame:SetSucceeded() else Runtime.CB_ResetStateOnStop(frame, "STOPPED") end
         return true
     end
