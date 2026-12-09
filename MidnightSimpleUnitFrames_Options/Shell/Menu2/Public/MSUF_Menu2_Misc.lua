@@ -161,9 +161,9 @@ local function BindIntegrationToggle(s, parent, label, key, reason, y, setter, t
     if not setter then W.SetControlEnabled(toggle, false) end
     M.AddTooltip(toggle, tipTitle, tipText, { hook = true })
 end
--- The Miscellaneous page builds its sections in page order through these
--- functions; s carries the page context, the builder, the binders and the
--- few values a later section reads.
+-- Each of these functions fills one section body of the Miscellaneous page;
+-- BuildMisc creates the sections in page order. s carries the page context,
+-- the binders and the few values the page build settles for a body.
 local MiscSection = {}
 function MiscSection.Binders(s)
     local ctx = s.ctx
@@ -200,9 +200,8 @@ function MiscSection.Binders(s)
     end
     s.BindMiscToggle, s.BindMiscDropdown = BindMiscToggle, BindMiscDropdown
 end
-function MiscSection.Language(s)
-    local ctx, b, BindMiscDropdown = s.ctx, s.b, s.BindMiscDropdown
-    local language = Schema.Section(b:CollapsibleSection("misc_language", "Language", 268, true), ctx.key)
+function MiscSection.Language(s, language)
+    local ctx, BindMiscDropdown = s.ctx, s.BindMiscDropdown
     local languageW = language._msuf2Width or ctx.width or 720
     local languageDropW = max(260, min(360, languageW - 70))
     local write = { call = SetG, keyOnly = true, fallback = "auto",
@@ -279,10 +278,8 @@ function MiscSection.Language(s)
         end)
     end
 end
-function MiscSection.MenuBehavior(s)
-    local ctx, b, BindMiscToggle, BindMiscDropdown = s.ctx, s.b, s.BindMiscToggle, s.BindMiscDropdown
-    local hasAppearancePresets = type(T.GetMenuAppearancePreset) == "function"
-    local menuBehavior = Schema.Section(b:CollapsibleSection("misc_menu_behavior", "Menu behavior", hasAppearancePresets and 542 or 414, true), ctx.key)
+function MiscSection.MenuBehavior(s, menuBehavior)
+    local ctx, BindMiscToggle, BindMiscDropdown = s.ctx, s.BindMiscToggle, s.BindMiscDropdown
     -- This section's only color already has a visible, searchable swatch.
     menuBehavior._msuf2SuppressContextColorShortcuts = true
     local menuBehaviorW = menuBehavior._msuf2Width or ctx.width or 720
@@ -334,8 +331,10 @@ function MiscSection.MenuBehavior(s)
         kind = "preview", scope = ctx.key, applyDomain = "preview" })
     if menuFontPreview.SetHeight then menuFontPreview:SetHeight(24) end
     if menuFontPreview.SetJustifyV then menuFontPreview:SetJustifyV("MIDDLE") end
-    s.hasAppearancePresets, s.menuBehavior, s.menuBehaviorW = hasAppearancePresets, menuBehavior, menuBehaviorW
+    s.menuBehavior, s.menuBehaviorW = menuBehavior, menuBehaviorW
     s.menuFontRightX, s.menuFontW = menuFontRightX, menuFontW
+    -- The accent rows share this body.
+    MiscSection.MenuAccent(s)
 end
 local function MenuSkinAvailable()
     return MSUF.MenuSkin and MSUF.MenuSkin.IsAvailable()
@@ -477,9 +476,8 @@ function MiscSection.MenuAccent(s)
         W.SetControlEnabled(opacity, T.classicAtlas == true)
     end
 end
-function MiscSection.Integrations(s)
-    local ctx, b, BindMiscToggle, menuBehaviorW = s.ctx, s.b, s.BindMiscToggle, s.menuBehaviorW
-    local mapkoSkin = Schema.Section(b:CollapsibleSection("misc_mapkoskin", "MapkoSkin", 108, true), ctx.key)
+function MiscSection.MapkoSkin(s, mapkoSkin)
+    local ctx, BindMiscToggle = s.ctx, s.BindMiscToggle
     BindMiscToggle(mapkoSkin, "Use MapkoSkin for MSUF menus", "mapkoSkinMenus", true,
         "MSUF2_MAPKOSKIN_MENUS", 14, -42, 360, MENU_WRITE_OPTS,
         function()
@@ -489,34 +487,33 @@ function MiscSection.Integrations(s)
     Schema.Build(ctx, mapkoSkin, {
         { "text", "menu2.opt_misc.mapkoSkin.mapkoSkinHelp", nil,
             { "Requires MapkoSkin API 2.1. Disabling restores the MSUF look; unit frames and profile colors are unchanged.",
-            30, -76, menuBehaviorW - 70, T.colors.muted } },
+            30, -76, (mapkoSkin._msuf2Width or ctx.width or 720) - 70, T.colors.muted } },
     })
-    local startup = Schema.Section(b:CollapsibleSection("misc_startup", "Startup", 124, true), ctx.key)
+end
+function MiscSection.Startup(s, startup)
+    local BindMiscToggle = s.BindMiscToggle
     BindMiscToggle(startup, "Show welcome message", "showWelcomeMessage", true, "MSUF2_WELCOME", 14, -42, 320)
     BindMiscToggle(startup, "Enable version check (peer-to-peer)", "versionCheckEnabled", true, "MSUF2_VERSION_CHECK", 14, -76, 360, nil,
         function() Core.MSUF_ApplyModules() end)
-    local nicknameIntegration = Schema.Section(b:CollapsibleSection("misc_nickname_integration", "Nickname Integration", 124, true), ctx.key)
+end
+function MiscSection.NicknameIntegration(s, nicknameIntegration)
     BindIntegrationToggle(s, nicknameIntegration, "Use NSRT nicknames on MSUF frames", "nsrtNicknameIntegration",
         "MSUF2_NSRT_NICKNAMES", -42, "MSUF_NSRTNicknames_ApplySetting", "NSRT nickname integration",
         "On (default): names supplied by Northern Sky Raid Tools replace character names on MSUF unit and group frames. Turn this off to always show " ..
             "character names in MSUF. NSRT and its settings are not modified.")
-    -- The EllesmereUI bridge loads on the Mainline TOC only (Midnight and WoW
-    -- Forever); the section exists only where it does and EllesmereUI is loaded.
-    local ellesmereAvailable = MSUF.Optional("MSUF_EllesmereEditMode_IsAvailable")
-    if ellesmereAvailable and ellesmereAvailable() then
-        local ellesmere = Schema.Section(b:CollapsibleSection("misc_ellesmere_ui", "EllesmereUI", 138, true), ctx.key)
-        BindIntegrationToggle(s, ellesmere, "Use EllesmereUI Unlock Mode for MSUF", "ellesmereEditModeIntegration",
-            "MSUF2_ELLESMERE_EDIT_MODE", -42, "MSUF_EllesmereEditMode_SetEnabled", "EllesmereUI Unlock Mode",
-            "On (default): MSUF frames appear in EllesmereUI Unlock Mode. Turn this off to keep using the native MSUF Edit Mode. MSUF profile " ..
-                "positions remain the source of truth.")
-        HelpText(ctx, ellesmere, "menu2.opt_misc.ellesmere.ellesmereHelp",
-            "This switch is shown only while EllesmereUI is loaded. Disabling it immediately returns MSUF to its own Edit Mode.",
-            30, -88, (ellesmere._msuf2Width or ctx.width or 720) - 70)
-    end
 end
-function MiscSection.ExternalEditMode(s)
-    local ctx, b = s.ctx, s.b
-    local external = Schema.Section(b:CollapsibleSection("misc_external_edit_mode", "External Edit Mode", 298, true), ctx.key)
+function MiscSection.Ellesmere(s, ellesmere)
+    local ctx = s.ctx
+    BindIntegrationToggle(s, ellesmere, "Use EllesmereUI Unlock Mode for MSUF", "ellesmereEditModeIntegration",
+        "MSUF2_ELLESMERE_EDIT_MODE", -42, "MSUF_EllesmereEditMode_SetEnabled", "EllesmereUI Unlock Mode",
+        "On (default): MSUF frames appear in EllesmereUI Unlock Mode. Turn this off to keep using the native MSUF Edit Mode. MSUF profile " ..
+            "positions remain the source of truth.")
+    HelpText(ctx, ellesmere, "menu2.opt_misc.ellesmere.ellesmereHelp",
+        "This switch is shown only while EllesmereUI is loaded. Disabling it immediately returns MSUF to its own Edit Mode.",
+        30, -88, (ellesmere._msuf2Width or ctx.width or 720) - 70)
+end
+function MiscSection.ExternalEditMode(s, external)
+    local ctx = s.ctx
     BindIntegrationToggle(s, external, "Show Grid2 in MSUF Edit Mode", "grid2EditModeIntegration",
         "MSUF2_GRID2_EDIT_MODE", -42, "MSUF_Grid2EditMode_SetEnabled", "Grid2 Edit Mode integration",
         "On (default): MSUF Edit Mode can move the Grid2 layout and its active detached groups. Grid2 remains the owner of its layout and saved positions.")
@@ -540,9 +537,8 @@ function MiscSection.ExternalEditMode(s)
         "Turn any of these switches off to remove only those external movers. The third-party addons and their settings are not modified.",
         30, -232, (external._msuf2Width or ctx.width or 720) - 70)
 end
-function MiscSection.FrameHighlights(s)
-    local ctx, b, BindMiscToggle, BindMiscDropdown = s.ctx, s.b, s.BindMiscToggle, s.BindMiscDropdown
-    local mouseover = Schema.Section(b:CollapsibleSection("misc_mouseover_highlight", "Frame Highlights", 210, true), ctx.key)
+function MiscSection.FrameHighlights(s, mouseover)
+    local ctx, BindMiscToggle, BindMiscDropdown = s.ctx, s.BindMiscToggle, s.BindMiscDropdown
     if W.AttachContextColorReferences then
         W.AttachContextColorReferences(mouseover, { "highlight.mouseover" }, {
             title = "Mouseover Highlight Color",
@@ -632,11 +628,8 @@ local function BindUnitTooltipControls(s, tooltips, tooltipW)
         tooltipLeftX, -174, tooltipW - 68)
 end
 
-function MiscSection.Tooltips(s)
-    local ctx, b, BindMiscToggle = s.ctx, s.b, s.BindMiscToggle
-    local moved = MSUF.SuiteLink.HasUnitFrameTooltipSettings()
-    local height = moved and 146 or IS_MAINLINE and 290 or 226
-    local tooltips = Schema.Section(b:CollapsibleSection("misc_tooltips", "Unitframe tooltips", height, false), ctx.key)
+function MiscSection.Tooltips(s, tooltips)
+    local ctx, BindMiscToggle, moved = s.ctx, s.BindMiscToggle, s.tooltipsMoved
     if moved then
         local button = T.Button(tooltips, "Skinning", 220, 26)
         button:SetPoint("TOPLEFT", 30, -39)
@@ -670,12 +663,11 @@ function MiscSection.Tooltips(s)
             { hook = true })
     end
 end
-function MiscSection.BlizzardFrames(s)
-    local ctx, b, BindMiscToggle = s.ctx, s.b, s.BindMiscToggle
-    --- Blizzard frame ownership is per unit ("Force Blizzard frame on" in each
-    --- unit's Basics), so this section only carries the remaining
-    --- Blizzard-adjacent chrome toggles.
-    local blizzard = Schema.Section(b:CollapsibleSection("misc_blizzard_frames", "Blizzard Frames", IS_MAINLINE and 170 or 138, false), ctx.key)
+--- Blizzard frame ownership is per unit ("Force Blizzard frame on" in each
+--- unit's Basics), so this section only carries the remaining
+--- Blizzard-adjacent chrome toggles.
+function MiscSection.BlizzardFrames(s, blizzard)
+    local BindMiscToggle = s.BindMiscToggle
     BindMiscToggle(blizzard, "Show MSUF minimap icon", "showMinimapIcon", true, "MSUF2_MINIMAP_ICON", nil, nil, nil, nil,
         function(v) Core.MSUF_SetMinimapIconEnabled(v) end)
     BindMiscToggle(blizzard, "Play sound on Target/Target Lost", "playTargetSelectLostSounds", false, "MSUF2_TARGET_SOUNDS", nil, nil, nil, nil,
@@ -702,16 +694,31 @@ end
 local function BuildMisc(ctx)
     local b = W.PageBuilder(ctx)
     b:GlobalStyleHeader("Miscellaneous", "Language, menu behavior, frame highlights, tooltips and Blizzard frames.", 72)
-    local s = { ctx = ctx, b = b }
+    local s = { ctx = ctx, hasAppearancePresets = type(T.GetMenuAppearancePreset) == "function" }
     MiscSection.Binders(s)
-    MiscSection.Language(s)
-    MiscSection.MenuBehavior(s)
-    MiscSection.MenuAccent(s)
-    MiscSection.Integrations(s)
-    MiscSection.ExternalEditMode(s)
-    MiscSection.FrameHighlights(s)
-    MiscSection.Tooltips(s)
-    MiscSection.BlizzardFrames(s)
+    -- The click frame builds every header and the Language body only: each later open body builds in a visible
+    -- frame of its own after the page (under the Suite Skin's content fade when it runs), a closed body on its first open.
+    local function Shell(body) Schema.Section(body, ctx.key) end
+    local first, later = { shell = Shell }, { shell = Shell, deferOpen = true }
+    local function Section(id, title, height, open, fill, opts)
+        b:LazyCollapsibleSection(id, title, height, open, function(body) fill(s, body) end, opts or later)
+    end
+    Section("misc_language", "Language", 268, true, MiscSection.Language, first)
+    Section("misc_menu_behavior", "Menu behavior", s.hasAppearancePresets and 542 or 414, true, MiscSection.MenuBehavior)
+    Section("misc_mapkoskin", "MapkoSkin", 108, true, MiscSection.MapkoSkin)
+    Section("misc_startup", "Startup", 124, true, MiscSection.Startup)
+    Section("misc_nickname_integration", "Nickname Integration", 124, true, MiscSection.NicknameIntegration)
+    -- The EllesmereUI bridge loads on the Mainline TOC only (Midnight and WoW
+    -- Forever); the section exists only where it does and EllesmereUI is loaded.
+    local ellesmereAvailable = MSUF.Optional("MSUF_EllesmereEditMode_IsAvailable")
+    if ellesmereAvailable and ellesmereAvailable() then
+        Section("misc_ellesmere_ui", "EllesmereUI", 138, true, MiscSection.Ellesmere)
+    end
+    Section("misc_external_edit_mode", "External Edit Mode", 298, true, MiscSection.ExternalEditMode)
+    Section("misc_mouseover_highlight", "Frame Highlights", 210, true, MiscSection.FrameHighlights)
+    s.tooltipsMoved = MSUF.SuiteLink.HasUnitFrameTooltipSettings()
+    Section("misc_tooltips", "Unitframe tooltips", s.tooltipsMoved and 146 or IS_MAINLINE and 290 or 226, false, MiscSection.Tooltips)
+    Section("misc_blizzard_frames", "Blizzard Frames", IS_MAINLINE and 170 or 138, false, MiscSection.BlizzardFrames)
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
 M.RegisterPage("opt_misc", { title = "MSUF Miscellaneous", build = BuildMisc, version = 17 })

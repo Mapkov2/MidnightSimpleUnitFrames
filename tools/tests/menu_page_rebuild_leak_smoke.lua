@@ -110,7 +110,13 @@ end
 local function Select(key)
     Check(M.SelectPage(key) ~= false, "could not open " .. key)
     Settle()
-    return Check(M.cache[key], key .. " was not built")
+    local entry = Check(M.cache[key], key .. " was not built")
+    -- Open bodies deferred to later visible frames (deferOpen) build as those frames would build them.
+    for _, section in pairs(entry.sections or {}) do
+        local disclosure = section._msuf2CollapsibleEntry
+        if disclosure and disclosure.open then M.Widgets.EnsureSectionContent(section) end
+    end
+    return entry
 end
 
 ---------------------------------------------------------------------------

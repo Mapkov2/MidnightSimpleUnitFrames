@@ -35,11 +35,13 @@ for _, key in ipairs(pages) do
             assert(M.BuildPageEntry(key, true), "source refused")
         else assert(mw:Select(key), "selection refused") end
         local entry = assert(M.cache[key], "selected page built no entry")
-        -- Expanding one section may create more nested lazy sections.
+        -- Expanding one section may create more nested lazy sections; an open body
+        -- deferred to a later frame (deferOpen) builds as an exact search builds it.
         for _ = 1, 3 do
             for _, section in pairs(entry.sections or {}) do
                 local disclosure = section._msuf2CollapsibleEntry
                 if disclosure then disclosure.SetOpenImmediate(true) end
+                M.Widgets.EnsureSectionContent(section)
             end
             mw:RunTimers()
         end
