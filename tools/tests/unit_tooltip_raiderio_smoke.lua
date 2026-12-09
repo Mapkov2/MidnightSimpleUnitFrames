@@ -28,16 +28,37 @@ end
 local SECRET = newproxy(false)
 local UNIT_TYPE = 2
 
-local function Boot(flavor, withRaiderIO)
+local function Boot(flavor, withRaiderIO, ptr)
     local world = World.New(root, flavor)
     local env = world.env
     -- MSUF_UnitTooltips captures issecretvalue while it loads.
     env.issecretvalue = function(value) return value == SECRET end
+    if flavor == "Mainline" then
+        env.GetBuildInfo = function()
+            if ptr then return "12.2.0", "71269", "Dec 3 2026", 120200 end
+            return "12.1.5", "70340", "Nov 25 2026", 120105
+        end
+    end
+    local owned
+    if ptr then
+        local createFrame = env.CreateFrame
+        env.CreateFrame = function(kind, name, parent, template, ...)
+            local frame = createFrame(kind, name, parent, template, ...)
+            if kind == "GameTooltip" and template == "GameTooltipTemplate" then
+                Check(not owned and name and parent == env.UIParent, "native tooltip factory parameters")
+                owned = frame
+            end
+            return frame
+        end
+        env.GameTooltip_OnUpdate = function() end
+    end
     world:Boot()
     local failure = world:FirstFailure()
     Check(failure == nil, flavor .. ": load failed in " .. tostring(failure and failure.file) .. ": "
         .. tostring(failure and failure.message))
     local Tooltips = assert(world.core.Tooltips, flavor .. ": no MSUF.Tooltips")
+    -- The one client flag every 12.2 branch reads: on only for Midnight 12.2 and later, never on Forever.
+    Check(world.core.Client.TaggedSecrets == (ptr == true), flavor .. ": the 12.2 client flag is " .. tostring(world.core.Client.TaggedSecrets))
 
     local state = { postCalls = {}, drawn = {}, guid = SECRET, players = { party1 = true }, modifier = false }
     -- The world's Enum is a stub that drops writes; layer the tooltip type on it.
@@ -64,7 +85,12 @@ local function Boot(flavor, withRaiderIO)
 
     -- GameTooltip as the client owns it; SetUnit runs the Unit post-calls the
     -- way TooltipDataHandlerMixin:ProcessInfo does.
-    local gt = env.GameTooltip
+    local gt = ptr and assert(owned, "12.2 created no dedicated native unit tooltip") or env.GameTooltip
+    if ptr then
+        for _, name in ipairs({ "IsForbidden", "CanBeAccessedInContext", "SetOwner", "SetUnit", "Show", "Hide", "IsShown", "IsOwned" }) do
+            env.GameTooltip[name] = function() error("shared protected tooltip accessed: " .. name) end
+        end
+    end
     gt.owner, gt.shown = nil, false
     function gt:SetOwner(owner) self.owner = owner end
     function gt:IsOwned(frame) return self.owner == frame end
@@ -76,9 +102,12 @@ local function Boot(flavor, withRaiderIO)
         end
     end
     function gt:SetUnit(unit)
+        state.unitCalls = (state.unitCalls or 0) + 1
+        if state.rejectUnit then return false end
         self.unit = unit
         self.data = { type = UNIT_TYPE, guid = state.guid }
         self:RunPostCalls()
+        if ptr then self:Show(); return true end
     end
     function gt:IsShown() return self.shown end
     function gt:Show() self.shown = true end
@@ -171,11 +200,61 @@ local function RunWithRaiderIO(flavor)
     Check(#state.drawn == count + 1, flavor .. ": another tooltip got a profile")
 end
 
+local function RunPTR()
+    local world, env, tooltips, tip, owner, state = Boot("Mainline", true, true)
+    Check(world.core.HostAPI.GetNativeUnitFrameTooltip() == tip, "the Core host API did not expose its native frame")
+    world:EnterCombat()
+    Check(tooltips.ShowUnit(owner, "party1") and tip:IsShown() and tip.unit == "party1", "PTR native unit tooltip did not show")
+    Check(#state.drawn == 1, "PTR native Unit post-call did not retain the Raider.IO profile")
+    Check(tooltips.ShowUnit(owner, "party1") and state.unitCalls == 1, "PTR repeated an identical native build")
+    state.rejectUnit = true
+    Check(not tooltips.ShowUnit(owner, "target") and not tip:IsShown(), "PTR showed stale contents after native denial")
+    state.rejectUnit = false
+    Check(tooltips.ShowUnit(owner, "target") and tip.unit == "target", "PTR native unit tooltip did not recover")
+    -- A world cursor update may arrive without a unit-button OnLeave, or
+    -- indicate leaving the world as the cursor enters the unit button.
+    local worldFocus, focusForbidden, focusReads = false, false, 0
+    env.Enum.ForbiddenAspect = { QueryFocus = 1 }
+    env.WorldFrame.CanBeAccessedInContext = function() return true end
+    env.WorldFrame.HasAnyForbiddenAspects = function(_, aspect)
+        Check(aspect == env.Enum.ForbiddenAspect.QueryFocus, 'the world focus guard checked a different aspect')
+        return focusForbidden
+    end
+    env.WorldFrame.IsMouseMotionFocus = function() focusReads = focusReads + 1; return worldFocus end
+    world:FireEvent("WORLD_CURSOR_TOOLTIP_UPDATE", 1)
+    Check(tip:IsShown(), "a world-leave update dismissed the unit-frame tooltip")
+    worldFocus = SECRET
+    world:FireEvent("WORLD_CURSOR_TOOLTIP_UPDATE", 1)
+    Check(tip:IsShown(), "a secret focus result dismissed the unit-frame tooltip")
+    focusForbidden = true
+    worldFocus = true
+    local before = focusReads
+    world:FireEvent("WORLD_CURSOR_TOOLTIP_UPDATE", 1)
+    Check(tip:IsShown() and focusReads == before, "the restricted world focus API was queried")
+    focusForbidden = false
+    worldFocus = true
+    world:FireEvent("WORLD_CURSOR_TOOLTIP_UPDATE", 1)
+    Check(not tip:IsShown() and tip._msufUnitTooltipOwner == nil, "the native world hover did not release a stale unit-frame tooltip")
+    before = focusReads
+    world:FireEvent("WORLD_CURSOR_TOOLTIP_UPDATE", 1)
+    Check(focusReads == before, "the hidden unit-frame tooltip kept watching world cursor updates")
+    worldFocus = false
+    Check(tooltips.ShowUnit(owner, "target") and tip:IsShown(), "the next unit-frame hover did not reopen its tooltip")
+    tooltips.HideUnit(owner)
+    Check(not tip:IsShown(), "PTR tooltip survived OnLeave")
+    env.MSUF_DB.general.unitTooltipMode = "OOC"
+    tooltips.Refresh()
+    Check(not tooltips.ShowUnit(owner, "target"), "PTR out-of-combat mode showed in combat")
+    world:LeaveCombat()
+    Check(tooltips.ShowUnit(owner, "target"), "PTR native unit tooltip did not resume outside combat")
+end
+
 local function RunWithoutRaiderIO(flavor)
     local world, _, Tooltips, _, frame, state = Boot(flavor, false)
     Check(Tooltips.ShowUnit(frame, "party1") == true, flavor .. ": the hover built no tooltip")
     Check(#state.postCalls == 0, flavor .. ": a post-call was added without Raider.IO")
     local api, styled = world.core.HostAPI, nil
+    Check(api.GetNativeUnitFrameTooltip() == nil, "the old client offered the shared Blizzard tooltip as Core-owned")
     Check(api.SetUnitFrameTooltipPanelStyler(function(panel) styled = panel end), "panel styler registration failed")
     Check(api.SetUnitFrameTooltipSetting("unitTooltipProvider", "MSUF"), "could not choose the custom tooltip")
     Check(Tooltips.ShowUnit(frame, "party1") and styled and styled.name and styled.line2,
@@ -188,5 +267,6 @@ end
 for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanilla" }) do
     RunWithRaiderIO(flavor)
     RunWithoutRaiderIO(flavor)
+    if flavor == "Mainline" then RunPTR() end
     print("unit_tooltip_raiderio_smoke: ok (" .. flavor .. ")")
 end

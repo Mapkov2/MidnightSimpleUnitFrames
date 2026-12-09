@@ -37,7 +37,8 @@ end
 local MSUF_PlayerInfoFrame, panelStyler
 local function StyleCustomPanel()
     if panelStyler and MSUF_PlayerInfoFrame then
-        MSUF.RunHostAPIStep("MSUF unit tooltip appearance", panelStyler, MSUF_PlayerInfoFrame)
+        -- The frame and the styler are stored before: a raise leaves the panel unstyled only.
+        panelStyler(MSUF_PlayerInfoFrame)
     end
 end
 local function MSUF_GetPlayerInfoFrame()
@@ -272,10 +273,31 @@ local function MSUF_ApplyTooltipFixedPoint(frame, g, defaultOffsetY)
     end
 end
 
-local function MSUF_AnchorGameTooltip(owner, g, anchor)
-    local gt = GameTooltip
-    if not gt or gt:IsForbidden() then return nil end
+local MSUF_IsSecretValueAPI = issecretvalue
+local function MSUF_UnitInfo_IsSecret(value)
+    return MSUF_IsSecretValueAPI and MSUF_IsSecretValueAPI(value) == true
+end
 
+local useOwnedUnitTooltip = MSUF.Client.TaggedSecrets
+local unitGameTooltip = GameTooltip
+if useOwnedUnitTooltip then
+    -- The shared tooltip is protected in combat. Use Blizzard's native unit data on a frame we own.
+    unitGameTooltip = CreateFrame("GameTooltip", "MSUF_UnitGameTooltip", UIParent, "GameTooltipTemplate")
+    Tooltips.NativeUnitTooltip = unitGameTooltip
+    if type(GameTooltip_OnUpdate) == "function" then unitGameTooltip:SetScript("OnUpdate", GameTooltip_OnUpdate) end
+end
+
+local function MSUF_CanAccessUnitTooltip(gt)
+    if not gt then return false end
+    if gt.CanBeAccessedInContext then
+        local accessible = gt:CanBeAccessedInContext()
+        return not MSUF_UnitInfo_IsSecret(accessible) and accessible == true
+    end
+    local forbidden = gt:IsForbidden()
+    return not MSUF_UnitInfo_IsSecret(forbidden) and forbidden == false
+end
+
+local function MSUF_AnchorGameTooltip(gt, owner, g, anchor)
     if anchor == TOOLTIP_ANCHOR_CURSOR then
         gt:SetOwner(UIParent, "ANCHOR_CURSOR", 0, -100)
     elseif anchor == TOOLTIP_ANCHOR_FIXED then
@@ -290,37 +312,26 @@ local function MSUF_AnchorGameTooltip(owner, g, anchor)
             gt:SetOwner(UIParent, "ANCHOR_NONE")
         end
     end
-
-    return gt
 end
 
-local function MSUF_ClearTrackedGameTooltip(owner, force)
-    local gt = GameTooltip
-    if not gt or gt:IsForbidden() then return end
-    if gt._msufUnitTooltipOwner == nil then return end
-    if (not force) and gt._msufUnitTooltipOwner ~= owner then return end
-    if (not force)
-        and gt._msufUnitTooltipOwner == nil
-        and gt._msufUnitTooltipUnit == nil
-        and gt.IsShown
-        and not gt:IsShown() then
-        return
+local function MSUF_ReleaseTrackedUnitTooltip(gt)
+    if useOwnedUnitTooltip and gt._msufUnitTooltipOwner and tooltipModifierWatcher then
+        tooltipModifierWatcher:UnregisterEvent("WORLD_CURSOR_TOOLTIP_UPDATE")
     end
     gt._msufUnitTooltipOwner = nil
     gt._msufUnitTooltipUnit = nil
     gt._msufUnitTooltipAnchor = nil
-    if gt.IsShown and not gt:IsShown() then return end
-    gt:Hide()
 end
 
--- Hooked once at file load (the file runs once per UI load), so no marker is
--- written onto the Blizzard frame.
-if GameTooltip then
-    GameTooltip:HookScript("OnHide", function(tip)
-        tip._msufUnitTooltipOwner = nil
-        tip._msufUnitTooltipUnit = nil
-    end)
+local function MSUF_ClearTrackedGameTooltip(owner, force)
+    local gt = unitGameTooltip
+    if not MSUF_CanAccessUnitTooltip(gt) or gt._msufUnitTooltipOwner == nil then return end
+    if not force and gt._msufUnitTooltipOwner ~= owner then return end
+    MSUF_ReleaseTrackedUnitTooltip(gt)
+    if gt:IsShown() then gt:Hide() end
 end
+
+if unitGameTooltip then unitGameTooltip:HookScript("OnHide", MSUF_ReleaseTrackedUnitTooltip) end
 
 local function MSUF_PositionPlayerInfoFrame(frame)
     local g = MSUF_GetTooltipGeneral()
@@ -337,11 +348,6 @@ local function MSUF_PositionPlayerInfoFrame(frame)
     end
  end
 --- Tooltip helpers (unified; keeps behavior, reduces copy/paste)
-local MSUF_IsSecretValueAPI = issecretvalue
-local function MSUF_UnitInfo_IsSecret(value)
-    return MSUF_IsSecretValueAPI and MSUF_IsSecretValueAPI(value) == true
-end
-
 local function MSUF_UnitInfo_PlainString(value)
     if MSUF_UnitInfo_IsSecret(value) then return nil end
     if type(value) == "string" and value ~= "" then return value end
@@ -669,11 +675,11 @@ Tooltips.ShowUnit = function(owner, unit, opts)
     -- resolves it through UnitTokenFromGUID, which is secret for an
     -- identity-restricted unit (an enemy player in an arena or battleground),
     -- and comparing that secret raises.
-    local gt = GameTooltip
+    local gt = unitGameTooltip
+    if not MSUF_CanAccessUnitTooltip(gt) then return false end
     local tooltipOwner = owner or UIParent
     if anchor == TOOLTIP_ANCHOR_CURSOR or anchor == TOOLTIP_ANCHOR_FIXED then tooltipOwner = UIParent end
-    if gt
-        and gt._msufUnitTooltipOwner == owner
+    if gt._msufUnitTooltipOwner == owner
         and gt._msufUnitTooltipUnit == unit
         and gt._msufUnitTooltipAnchor == anchor
         and gt.IsShown and gt:IsShown()
@@ -681,15 +687,23 @@ Tooltips.ShowUnit = function(owner, unit, opts)
         return true
     end
     HidePlayerInfoTooltip()
-    gt = MSUF_AnchorGameTooltip(owner, g, anchor)
-    if not gt or type(gt.SetUnit) ~= "function" then return false end
+    MSUF_AnchorGameTooltip(gt, owner, g, anchor)
     gt._msufUnitTooltipOwner = owner
     gt._msufUnitTooltipUnit = unit
     gt._msufUnitTooltipAnchor = anchor
     MSUF_PrepareRaiderIOTooltip(gt)
-    gt:SetUnit(unit)
-    gt:Show()
-    return true
+    local shown = gt:SetUnit(unit)
+    if MSUF_UnitInfo_IsSecret(shown) or shown == false then
+        MSUF_ClearTrackedGameTooltip(owner)
+        return false
+    end
+    -- Legacy SetUnit builds the lines without a success result or calling Show.
+    if not useOwnedUnitTooltip and shown == nil then gt:Show() end
+    local visible = gt:IsShown()
+    if useOwnedUnitTooltip and visible == true and tooltipModifierWatcher then
+        tooltipModifierWatcher:RegisterEvent("WORLD_CURSOR_TOOLTIP_UPDATE")
+    end
+    return visible
 end
 Tooltips.HideUnit = function(owner)
     MSUF_ClearUnitTooltipHover(owner)
@@ -717,10 +731,7 @@ local function MSUF_HandleTooltipModifier()
     elseif cache.provider == TOOLTIP_PROVIDER_MSUF then
         HidePlayerInfoTooltip()
     else
-        local gt = GameTooltip
-        if gt and not gt:IsForbidden() and gt._msufUnitTooltipOwner == owner then
-            MSUF_ClearTrackedGameTooltip(owner)
-        end
+        MSUF_ClearTrackedGameTooltip(owner)
     end
 end
 
@@ -743,12 +754,17 @@ MSUF_RecomputeHoverInert = function(event)
     if inert == Tooltips.hoverInert then return end
     Tooltips.hoverInert = inert
     if inert then
-        local gt = GameTooltip
-        if gt and not gt:IsForbidden() and gt._msufUnitTooltipOwner ~= nil then
-            MSUF_ClearTrackedGameTooltip(gt._msufUnitTooltipOwner)
-        end
+        MSUF_ClearTrackedGameTooltip(nil, true)
         HidePlayerInfoTooltip()
     end
+end
+
+local function MSUF_ReleaseTooltipForWorldCursor()
+    if not MSUF_CanAccessUnitTooltip(WorldFrame) then return end
+    local forbidden = WorldFrame:HasAnyForbiddenAspects(Enum.ForbiddenAspect.QueryFocus)
+    if MSUF_UnitInfo_IsSecret(forbidden) or forbidden then return end
+    local focused = WorldFrame:IsMouseMotionFocus()
+    if not MSUF_UnitInfo_IsSecret(focused) and focused == true then MSUF_ClearTrackedGameTooltip(nil, true) end
 end
 
 do
@@ -759,10 +775,12 @@ do
         watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
         watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
         watcher:SetScript("OnEvent", function(_, event)
-            if event ~= "MODIFIER_STATE_CHANGED" then
-                MSUF_RecomputeHoverInert(event)
-            else
+            if event == "WORLD_CURSOR_TOOLTIP_UPDATE" then
+                MSUF_ReleaseTooltipForWorldCursor()
+            elseif event == "MODIFIER_STATE_CHANGED" then
                 MSUF_HandleTooltipModifier()
+            else
+                MSUF_RecomputeHoverInert(event)
             end
         end)
     end
