@@ -25,7 +25,11 @@ local Round = Model.Round
 local StatusSpecs = Model.StatusSpecs
 
 local ExportPublic = MSUF.ExportPublic
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Menu2/GroupPreview_Selection")
 local HANDLE_FALLBACK_COLOR = { 0.70, 0.80, 1.00 }
+-- Handle box and select border draw only with the Guides layer on, so the paint that first shows one builds its
+-- backdrop. One shared table: SetBackdrop skips the table a frame already holds (HasBackdropInfo compares identity).
+local GUIDE_BACKDROP = { bgFile = WHITE8X8, edgeFile = WHITE8X8, edgeSize = 1 }
 local NudgeStep = PreviewHelpers.NudgeStep or Fallbacks.One
 local SECTION_PAGE, PAGE_FOCUS = Specs.SECTION_PAGE, Specs.PAGE_FOCUS
 local function PageForGFSection(sectionKey)
@@ -253,20 +257,23 @@ local function RefreshHandleSelection(box, only)
                 handle._msufGFSelectionVisualG = g
                 handle._msufGFSelectionVisualB = b
                 if handle._selectFill then handle._selectFill:SetColorTexture(r, g, b, guidesOn and (isDrag and 0.18 or (isHover and 0.14 or 0)) or 0) end
-                if handle._selectBorder then
-                    handle._selectBorder:SetShown(guidesOn and (isSelected or isHover))
-                    handle._selectBorder:SetBackdropBorderColor(r, g, b, isSelected and 0.70 or 0.72)
+                local selectBorder = handle._selectBorder
+                if selectBorder then
+                    local borderShown = guidesOn and (isSelected or isHover)
+                    if borderShown then
+                        PixelLayoutRegion(selectBorder, "SetBackdrop", GUIDE_BACKDROP)
+                        selectBorder:SetBackdropColor(0, 0, 0, 0)
+                    end
+                    selectBorder:SetShown(borderShown)
+                    selectBorder:SetBackdropBorderColor(r, g, b, isSelected and 0.70 or 0.72)
                 end
-                if handle.SetBackdropBorderColor then
+                -- A text handle never shows its own box, only its select border.
+                if not handle._cfgText then
+                    if guidesOn then PixelLayoutRegion(handle, "SetBackdrop", GUIDE_BACKDROP) end
                     local borderAlpha = guidesOn and (isSelected and 0.70 or (isHover and 0.85 or (handle._locked and 0.55 or 0.95))) or 0
-                    if handle._cfgText then borderAlpha = 0 end
                     handle:SetBackdropBorderColor(r, g, b, borderAlpha)
+                    handle:SetBackdropColor(r * 0.12, g * 0.12, b * 0.12, guidesOn and 0.42 or 0)
                 end
-                if handle.SetBackdropColor and not handle._cfgText then
-                    local alpha = guidesOn and 0.42 or 0
-                    handle:SetBackdropColor(r * 0.12, g * 0.12, b * 0.12, alpha)
-                end
-                if handle._cfgText and handle.SetBackdropColor then handle:SetBackdropColor(0, 0, 0, 0) end
                 -- The gear's help tooltip comes with its record, which may still wait for a reader: register it first.
                 if guidesOn and isSelected then M.RuntimeControlCatalog.RunDeferredFor(handle) end
                 if handle._msuf2SettingsGear then handle._msuf2SettingsGear:SetShown(guidesOn and isSelected) end

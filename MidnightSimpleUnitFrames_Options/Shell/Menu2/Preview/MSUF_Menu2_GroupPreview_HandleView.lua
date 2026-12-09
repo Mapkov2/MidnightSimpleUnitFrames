@@ -142,7 +142,7 @@ local function RegisterHandleControls(st, handle, key, label)
 end
 
 function Stage.BindHandleFactory(st)
-    local box, M, T, Tr, WHITE8X8, PreviewHelpers, mock = st.box, st.M, st.T, st.TR, st.WHITE8X8, st.PreviewHelpers, st.mock
+    local box, M, T, Tr, PreviewHelpers, mock = st.box, st.M, st.T, st.TR, st.PreviewHelpers, st.mock
     local HandleText, RefreshHandleSelection, SelectHandle = st.HandleText, st.RefreshHandleSelection, st.SelectHandle
     local OpenHandleSettings, StartHandleDrag, StopHandleDrag = st.OpenHandleSettings, st.StartHandleDrag, st.StopHandleDrag
     -- Every handle of this install shares these scripts; each one only uses the frame it is called on.
@@ -205,9 +205,6 @@ function Stage.BindHandleFactory(st)
         if handle.SetPropagateMouseWheel then handle:SetPropagateMouseWheel(false) end
         if handle.RegisterForClicks then handle:RegisterForClicks("LeftButtonDown", "LeftButtonUp", "RightButtonUp") end
         if handle.RegisterForDrag then handle:RegisterForDrag("LeftButton") end
-        PixelLayoutRegion(handle, "SetBackdrop", { bgFile = WHITE8X8, edgeFile = WHITE8X8, edgeSize = 1 })
-        handle:SetBackdropColor(color[1] * 0.12, color[2] * 0.12, color[3] * 0.12, 0.42)
-        handle:SetBackdropBorderColor(color[1], color[2], color[3], locked and 0.55 or 0.95)
         handle._key = key
         handle._sectionKey = sectionKey
         handle._previewLayerKey = GROUP_HANDLE_LAYER_BY_KEY[key] or GROUP_SECTION_LAYER[sectionKey]
@@ -217,12 +214,10 @@ function Stage.BindHandleFactory(st)
         selectFill:SetAllPoints()
         selectFill:SetColorTexture(color[1], color[2], color[3], 0)
         handle._selectFill = selectFill
+        -- Built here so it stays below the gear; Selection adds its backdrop, and the handle's, when Guides first shows them.
         local selectBorder = PixelLayoutRegion(CreateFrame("Frame", nil, handle, T.Template()))
         selectBorder:SetPoint("TOPLEFT", handle, "TOPLEFT", -2, 2)
         selectBorder:SetPoint("BOTTOMRIGHT", handle, "BOTTOMRIGHT", 2, -2)
-        PixelLayoutRegion(selectBorder, "SetBackdrop", { bgFile = WHITE8X8, edgeFile = WHITE8X8, edgeSize = 1 })
-        selectBorder:SetBackdropColor(0, 0, 0, 0)
-        selectBorder:SetBackdropBorderColor(color[1], color[2], color[3], 1)
         selectBorder:Hide()
         handle._selectBorder = selectBorder
         local fs = T.Font(handle, "GameFontDisableSmall", label or key, { color[1], color[2], color[3], 0.95 })
@@ -448,8 +443,6 @@ function Stage.CreateTextHandles(st)
         handle._cfgTextKind = kind
         handle._cfgTextSlot = slot
         handle._previewText = H.TextLabel(kind, slot)
-        if handle.SetBackdropColor then handle:SetBackdropColor(0, 0, 0, 0) end
-        if handle.SetBackdropBorderColor then handle:SetBackdropBorderColor(color[1], color[2], color[3], 0) end
         if handle._label then handle._label:Hide() end
         textHandles[row[1]] = handle
     end
