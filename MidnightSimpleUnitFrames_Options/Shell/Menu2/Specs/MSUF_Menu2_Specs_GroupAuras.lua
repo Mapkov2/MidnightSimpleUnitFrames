@@ -469,7 +469,20 @@ local function OwnershipFilterRow(lane, token, label, saved, tip)
     end)
 end
 
+-- 12.2: Blizzard marks the debuffs its own party and raid frames leave out, and its aura containers filter on that mark.
+local function BlizzardHiddenRow()
+    Group("group-workspace.lane.debuff.filters.hide-blizzard-hidden", function(scope)
+        return { kind = "toggle", label = "Hide debuffs Blizzard hides", fallback = false,
+            route = Route(scope, ".auras.debuff.hideBlizzardHidden"),
+            tip = Tip("Hide debuffs Blizzard hides", "Leaves out the debuffs Blizzard's own party and raid frames leave out. "
+                .. "Blizzard picks them, and the list can change with patches. Works together with the other filters."),
+            get = function() return Read(scope, "debuff").hideBlizzardHidden == true end,
+            set = function(value) Settings().GFWriteGroupValue(scope, "debuff", "hideBlizzardHidden", value == true, "visual") end }
+    end)
+end
+
 local function FilterRows()
+    if MSUF.Client.SupportsPartyFrameDebuffFilter then BlizzardHiddenRow() end
     for _, lane in ipairs({ "buff", "debuff" }) do
         HidePermanentRow(lane)
         if Reduced() then

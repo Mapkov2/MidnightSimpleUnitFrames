@@ -75,6 +75,22 @@ local function SwitchRow(part, control)
         if setting.control == control then return setting end
     end
 end
+-- The catalog has one client mask for all of Mainline, so it cannot hold a row only 12.2 has while 12.1.7 is supported:
+-- the switch for Blizzard's own party-frame debuff mark is added here, right below Hide permanent.
+local DEBUFF_FILTERS = "menu2.gf_auras.auras.group-workspace.lane.debuff.filters."
+local BLIZZARD_HIDDEN = DEBUFF_FILTERS .. "hide-blizzard-hidden"
+local function AddBlizzardHiddenRow(part, prefix, add)
+    local anchor = MSUF.Client.SupportsPartyFrameDebuffFilter and SwitchRow(part, DEBUFF_FILTERS .. "hide-permanent")
+    if not anchor or SwitchRow(part, BLIZZARD_HIDDEN) then return end
+    local setting = add(part, { control = BLIZZARD_HIDDEN, key = prefix .. "auras.debuff.hideBlizzardHidden",
+        page = anchor.page, section = anchor.section, prepareKind = anchor.prepareKind, prepareValue = anchor.prepareValue,
+        kind = "toggle", label = "Hide debuffs Blizzard hides", group = anchor.group })
+    local settings = part.settings
+    table.remove(settings) -- add() appended it last; move it below its anchor
+    for index, row in ipairs(settings) do
+        if row == anchor then table.insert(settings, index + 1, setting) return end
+    end
+end
 local function Parts(scope)
     if cachedParts[scope] then return cachedParts[scope] end
     if Sections.Titles[scope] then
@@ -173,6 +189,7 @@ local function Parts(scope)
         end
     end
     M.GroupFrameAppearance.Add(scope, function(name, row) Add(Part(name), row) end)
+    AddBlizzardHiddenRow(lookup.Debuffs, prefix, Add)
     local opacity = lookup.Opacity
     if opacity then
         Add(opacity, { control = "menu2.gf_layout.group.field.opacityenabled", key = prefix .. "opacityEnabled",

@@ -83,7 +83,10 @@ Client.Interface = interfaceNumber
 -- Midnight 12.2 and later (never Forever, whose interface number is lower): restricted values arrive
 -- tagged, a status bar takes a secret only with that tag, the unit tooltip belongs to the addon and the
 -- cast time projection is gone. Every file that branches on this reads the one flag.
-Client.TaggedSecrets = isRetail and (interfaceNumber or 0) >= 120200
+local isMidnight122 = isRetail and (interfaceNumber or 0) >= 120200
+Client.TaggedSecrets = isMidnight122
+-- Midnight 12.2 and later: Blizzard's aura containers filter on the debuffs its own party frames leave out.
+Client.SupportsPartyFrameDebuffFilter = isMidnight122
 Client.Flavor = isVanilla and "Vanilla" or isMists and "Mists" or isTBC and "TBC"
     or isRetail and "Mainline" or "Unknown"
 Client.IsRetail = isRetail

@@ -6,9 +6,9 @@ MSUF.Auras3RuntimeFactories = MSUF.Auras3RuntimeFactories or {}
 MSUF.Auras3RuntimeFactories.LaneConfig = function(addonName, MSUF, A3, UF, ExportPublic, dependencies)
 local math_max = math.max
 local type = type
+local AddFalseCandidateFilter = dependencies.ConfigValues.AddFalseCandidateFilter
 local AddHidePermanentCandidateFilter = dependencies.ConfigValues.AddHidePermanentCandidateFilter
 local AddMaxDurationCandidateFilter = dependencies.ConfigValues.AddMaxDurationCandidateFilter
-local AddNonPlayerCandidateFilter = dependencies.ConfigValues.AddNonPlayerCandidateFilter
 local ButtonAnchor = dependencies.ConfigValues.ButtonAnchor
 local CandidateFiltersFromBlacklistHash = dependencies.ConfigValues.CandidateFiltersFromBlacklistHash
 local CandidateFiltersFromIncludeAndExcludeSpellIDs = dependencies.ConfigValues.CandidateFiltersFromIncludeAndExcludeSpellIDs
@@ -53,8 +53,8 @@ local function CompileUnitLane(unit, laneLayout, layout, filtersRoot, kind, cand
         candidateFilters, candidateFilterSignature,
         kind == "buff" and type(filtersRoot) == "table"
             and (filtersRoot.hidePermanent == true or (filters and filters.hidePermanent == true)))
-    candidateFilters, candidateFilterSignature = AddNonPlayerCandidateFilter(
-        candidateFilters, candidateFilterSignature,
+    candidateFilters, candidateFilterSignature = AddFalseCandidateFilter(
+        candidateFilters, candidateFilterSignature, "isFromPlayerOrPlayerPet",
         kind == "debuff" and filtersEnabled and filters and filters.nonPlayer == true)
     local sizeDefault = ReadRaw(layout, nil, spec.sizeKey) or DEFAULT_SHARED.iconSize
     local size = ClampNumber(sizeDefault, DEFAULT_SHARED.iconSize, 1, 128)
@@ -184,9 +184,13 @@ local function CompileGroupLane(unit, source, kind, groupKind, portraitShape, sh
     candidateFilters, candidateFilterSignature = AddMaxDurationCandidateFilter(
         candidateFilters, candidateFilterSignature,
         spec.maxDurationKey and source[spec.maxDurationKey], source[spec.hidePermanentKey] == true)
-    candidateFilters, candidateFilterSignature = AddNonPlayerCandidateFilter(
-        candidateFilters, candidateFilterSignature,
+    candidateFilters, candidateFilterSignature = AddFalseCandidateFilter(
+        candidateFilters, candidateFilterSignature, "isFromPlayerOrPlayerPet",
         spec.nonPlayerKey and source[spec.nonPlayerKey] == true)
+    -- Blizzard's matcher also drops an aura whose mark is nil, so the in-game check watches for all debuffs vanishing.
+    candidateFilters, candidateFilterSignature = AddFalseCandidateFilter(
+        candidateFilters, candidateFilterSignature, "hideOnPartyFrames",
+        spec.blizzardHiddenKey and source[spec.blizzardHiddenKey] == true)
     local size = ClampNumber(source[spec.sizeKey] or source.iconSize, spec.defaultSize, 1, 256)
     -- Externals have their own Appearance (following Buffs until set).
     local sharedLane = kind == "debuff" and "debuff" or kind == "external" and "externals" or "buff"
