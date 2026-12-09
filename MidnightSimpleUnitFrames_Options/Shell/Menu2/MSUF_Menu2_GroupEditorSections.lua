@@ -90,7 +90,8 @@ local common = {
     ["Dispel Symbol"] = "dispelSymbolTrigger dispelSymbolStyle dispelSymbolAnchor dispelSymbolMode",
     ["Dispel Overlay"] = "dispelOverlayTrigger dispelOverlayMode dispelOverlayAlpha",
     ["Healer mana bars"] = "healerManaWidth healerManaHeight healerManaShowValue healerManaTextSize",
-    ["Member targets"] = "targetsIncludePlayer targetsWidth targetsHeight targetsColumns",
+    ["Member targets"] = "targetsIncludePlayer targetsAttach targetsAttachPoint targetsWidth targetsHeight targetsSpacing targetsColumns "
+        .. "targetsBarTexture targetsColorMode targetsColorR",
     ["Corner indicators"] = "ciSize ciSlotTL ciSlotTR ciSlotBL ciSlotBR",
     ["Absorb (positive)"] = "absorbBarTexture absorbAnchorMode absorbBarOpacity",
     ["Absorb (negative)"] = "healAbsorbBarTexture healAbsorbAnchorMode healAbsorbBarOpacity",

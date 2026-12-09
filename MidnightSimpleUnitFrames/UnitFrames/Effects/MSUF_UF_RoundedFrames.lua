@@ -985,7 +985,7 @@ end
 local function ResolveGroupKind(f, kind)
   if kind then return kind end
   local GF = ResolveGF()
-  return (f and f._msufGFKind) or (GF and GF.frames and GF.frames[f]) or "party"
+  return (f and (f._msufGFKind or f._msufAdditionalKind)) or (GF and GF.frames and GF.frames[f]) or "party"
 end
 
 ResolveGroupOutlineThickness = function(f)
@@ -1481,6 +1481,28 @@ ApplyToGroupFrame = function(f, kind)
   EndMaskRefresh(f, "_msufRGF_Mask", "_msufRGF_MaskedTextures")
 end
 
+-- The extra blocks' bars (member targets, also attached, pets, allied bosses: GroupFrames/MSUF_GroupFrames_Additional.lua
+-- StyleHealth) take their scope's frame shape. Rounded masks the fill and background and draws the outline in the
+-- frames' border colour and thickness; square leaves them as they are, and slanted stays square for now.
+local function ApplyToAdditionalBar(bar, kind)
+  local conf = ResolveGF().GetConf(kind)
+  bar._msufCoreScope, bar._msufRUFDirectionConfig = "group", conf
+  if IsCombatLocked() then
+    DeferApply()
+    return
+  end
+  if not RoundedFrameEnabled(bar) or conf.frameBarShape == "SLANTED" and Kit.SlantedScopeEnabled(true) then
+    ClearGroupMasks(bar)
+    ApplyGroupRoundedEdge(bar, false)
+    return
+  end
+  BeginMaskRefresh(bar, "_msufRGF_MaskedTextures")
+  MaskStatusBarFill(bar, bar.Health, true)
+  MaskGroupTexture(bar, bar.bg, bar.Health)
+  EndMaskRefresh(bar, "_msufRGF_Mask", "_msufRGF_MaskedTextures")
+  ApplyGroupRoundedEdge(bar, true)
+end
+
 local function ForEachUnitFrame(fn)
   if type(fn) ~= "function" then return end
   MSUF.UF.ForEachFrame(fn)
@@ -1567,6 +1589,7 @@ local function ApplyAll()
   roundedBulkRestoreKinds = restoreKinds
   ForEachUnitFrame(function(f) ApplyFrameShape(f, IsGroupFrame(f)) end)
   ForEachGroupFrame(function(f, kind) ApplyFrameShape(f, true, kind) end)
+  if bulkGF and bulkGF.ForEachAdditionalBar then bulkGF.ForEachAdditionalBar(ApplyToAdditionalBar) end
   RefreshGroupBlockRoundedBorders(groupIndicatorHotEnabled)
   roundedBulkRestoreKinds = nil
   if restoreKinds and next(restoreKinds) then
@@ -1688,6 +1711,7 @@ local function HookOnce()
   ExportPublic("MSUF_RoundedUF_OnGroupBlockBorder", function(host, conf, enabled)
     return ApplyGroupBlockRoundedBorder(host, conf, enabled)
   end)
+  ExportPublic("MSUF_RoundedUF_OnAdditionalBar", ApplyToAdditionalBar)
   ExportPublic("MSUF_RoundedUF_OnModulesApplied", function()
     UpdateSlantedBarState()
     ApplyAll()
@@ -1723,6 +1747,7 @@ local ROUNDED_CALLBACK_NAMES = {
   "MSUF_RoundedUF_OnGroupAuraVisualCreated",
   "MSUF_RoundedUF_OnSpellIndicatorEdge",
   "MSUF_RoundedUF_OnGroupBlockBorder",
+  "MSUF_RoundedUF_OnAdditionalBar",
   "MSUF_RoundedUF_OnModulesApplied",
   "MSUF_RoundedUF_OnRareVisualsRefreshed",
 }

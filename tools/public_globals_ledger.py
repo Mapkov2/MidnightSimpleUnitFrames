@@ -595,7 +595,8 @@ def scan_xml(rel, text, exports):
     for match in XML_ELEMENT.finditer(text):
         name = match.group("name")
         tag = match.group("tag")
-        if tag == "Binding" or name.startswith("$parent") or not re.match(r"^%s$" % NAME, name):
+        # <Attribute name="..."> names a frame attribute, not a global.
+        if tag in ("Binding", "Attribute") or name.startswith("$parent") or not re.match(r"^%s$" % NAME, name):
             continue
         entry = exports.setdefault(name, Entry(name))
         entry.add(RANK["xml"], rel, lines.of(match.start()), "xml", "frame")

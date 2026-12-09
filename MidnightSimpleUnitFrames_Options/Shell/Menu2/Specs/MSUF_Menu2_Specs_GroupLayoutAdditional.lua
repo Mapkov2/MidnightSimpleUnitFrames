@@ -6,7 +6,7 @@ local max, min, floor = math.max, math.min, math.floor
 -- The additional group layout rows (7.0 page gf_layout: Pages/MSUF_Menu2_GroupLayoutAdditional.lua): the member targets, pet, allied boss
 -- and healer mana frames, the name strip and the Forever buff coverage and blessing sections. Each section is a master switch and the rows
 -- that wait for it. The plain rows use the table form of MSUF_Menu2_Specs_GroupLayout.lua. The lists, the label and the rows with their own
--- read and write (the strip's opacity and color) are below; every row reads the group its editor scope names (env.unit).
+-- read and write (the strip's opacity and color, the targets' color) are below; every row reads the group its editor scope names (env.unit).
 -- The HP and power text rows of the page's Text section (7.0: Pages/MSUF_Menu2_GroupBars.lua) are here too, below the buff rows.
 local ID = "menu2.gf_layout.group."
 local FIELD = ID .. "field."
@@ -31,20 +31,22 @@ local function PercentSliderRow(env, label, key, default)
             } --[[schema setter: H4.GroupLayoutAdditional.1]],
         meta = metadata, domain = "rebuild", scope = "group" }
 end
--- The strip's color row (a record of three keys), bound by the editor spec row below.
-local function NameBarColorRow(env)
+-- A color row over a record of three keys (<prefix>R/G/B: the name strip's, the member targets' custom color), bound by an
+-- editor spec row below.
+local function ColorRow(env, prefix, label, dr, dg, db)
     local gp, group = Page(), env.unit:sub(4)
-    return { "color", "nameBarColor", nil, { "Strip color" }, setting = Schema.Record({
-        "gf_{scope}.nameBarR", "gf_{scope}.nameBarG", "gf_{scope}.nameBarB" }),
+    local r, g, b = prefix .. "R", prefix .. "G", prefix .. "B"
+    return { "color", prefix .. "Color", nil, { label }, setting = Schema.Record({
+        "gf_{scope}." .. r, "gf_{scope}." .. g, "gf_{scope}." .. b }),
         get = function()
-            return gp.Num(group, "nameBarR", .05), gp.Num(group, "nameBarG", .05), gp.Num(group, "nameBarB", .05)
+            return gp.Num(group, r, dr), gp.Num(group, g, dg), gp.Num(group, b, db)
         end,
-        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.", set = function(r, g, b)
+        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.", set = function(vr, vg, vb)
             local conf = gp.Conf(group)
-            conf.nameBarR, conf.nameBarG, conf.nameBarB = r, g, b
+            conf[r], conf[g], conf[b] = vr, vg, vb
             gp.QueueGF(group, "rebuild")
         end,
-        meta = gp.ResolveControlMeta(env.ctx, nil, "color.nameBar"), domain = "rebuild", scope = "group" }
+        meta = gp.ResolveControlMeta(env.ctx, nil, "color." .. prefix), domain = "rebuild", scope = "group" }
 end
 
 -- Buff coverage (WoW Forever). A toggle shows the client's own name for the
@@ -106,9 +108,32 @@ local function Master(env, e)
             meta = gp.ControlMeta(ctx, "field." .. key) } }
 end
 
+-- The member targets can ride their members' frames instead: a side from the group anchor list, then the gap, texture and color.
+local TARGETS_ON = On("targetsEnabled")
+local EDGES = { LEFT = true, RIGHT = true, TOP = true, BOTTOM = true }
+local function SideValues()
+    local values = {}
+    for _, item in ipairs(Page().GF_ANCHOR_POINTS) do
+        if EDGES[item.value] then values[#values + 1] = item end
+    end
+    return values
+end
+local TARGET_COLOR_MODES = { { value = "GROUP", text = "Use group settings" }, { value = "CUSTOM", text = "Custom color" } }
+local function TargetColorModes() return TARGET_COLOR_MODES end
+-- Empty follows the party's bar texture (the group power bar texture rows' pattern).
+local function TargetTextures() return M.GlobalPage.TextureValues("Use bar texture") end
+-- Frames per row lays out the block only; the custom color waits for its mode.
+local function TargetsInBlock(scope) return TARGETS_ON(scope) and not Flag(scope:sub(4), "targetsAttach") end
+local function TargetsCustom(scope) return TARGETS_ON(scope) and MSUF.GF.GetConf(scope:sub(4)).targetsColorMode == "CUSTOM" end
+
 -- Member targets, pets, allied bosses and healer mana: a frame of its own, sized and placed from the middle of the screen.
 local SECTIONS = {
-    { prefix = "targets", columns = true, { "toggle", "targetsIncludePlayer", false, "Include your own target" } },
+    { prefix = "targets", columns = true, inBlock = TargetsInBlock, { "toggle", "targetsIncludePlayer", false, "Include your own target" },
+        { "toggle", "targetsAttach", false, "Attach to member frames" },
+        { "dropdown", "targetsAttachPoint", "RIGHT", "Side", values = SideValues },
+        { "slider", "targetsSpacing", 2, "Gap", 0, 40, 1 },
+        { "dropdown", "targetsBarTexture", "", "Bar texture", values = TargetTextures },
+        { "dropdown", "targetsColorMode", "GROUP", "Bar color", values = TargetColorModes } },
     { prefix = "pets", columns = true, { "toggle", "petsHoTsEnabled", false, "Show HoTs" }, { "toggle", "petsHoTsOnlyMine", false, "Only mine" },
         { "slider", "petsMaxCount", 40, "Pet limit", 1, 40, 1 } },
     { prefix = "friendlyBoss", columns = true, { "toggle", "friendlyBossHealerOnly", true, "Only while you are a healer" } },
@@ -119,7 +144,7 @@ for _, section in ipairs(SECTIONS) do
     local prefix = section.prefix
     local master = prefix .. "Enabled"
     local function Add(entry)
-        entry.domain, entry.enabled = "rebuild", On(master)
+        entry.domain, entry.enabled = "rebuild", entry.enabled or On(master)
         PLAIN[#PLAIN + 1] = entry
     end
     for _, entry in ipairs(section) do Add(entry) end
@@ -127,7 +152,7 @@ for _, section in ipairs(SECTIONS) do
     Add({ "slider", prefix .. "Height", 24, "Height", 10, 200, 1 })
     Add({ "slider", prefix .. "X", 0, "Horizontal position", -2000, 2000, 1 })
     Add({ "slider", prefix .. "Y", -220, "Vertical position", -2000, 2000, 1 })
-    if section.columns then Add({ "slider", prefix .. "Columns", 1, "Frames per row", 1, 8, 1 }) end
+    if section.columns then Add({ "slider", prefix .. "Columns", 1, "Frames per row", 1, 8, 1, enabled = section.inBlock }) end
     Add({ "slider", prefix .. "TextSize", 11, "Text size", 7, 32, 1 })
 end
 -- The name strip: its height here, its opacity and color as the page's own rows.
@@ -267,11 +292,16 @@ Specs.Late(function()
             return Kit.Row(env, Blessing("buffCoverageBlessing" .. class, 0, ClassLabel(class)))
         end)
     end
-    -- The strip's opacity (percent on a 0-1 record) and color have their own read and write.
+    -- The strip's opacity (percent on a 0-1 record) and the two colors have their own read and write.
     Specs.AddRow(FIELD .. "namebaralpha", function(env)
         return { kind = "slider", enabled = NAME_BAR_ON, row = PercentSliderRow(env, "Strip opacity", "nameBarAlpha", 0.95) }
     end)
-    Specs.AddRow(ID .. "color.namebar", function(env) return { kind = "color", enabled = NAME_BAR_ON, row = NameBarColorRow(env) } end)
+    Specs.AddRow(ID .. "color.namebar", function(env)
+        return { kind = "color", enabled = NAME_BAR_ON, row = ColorRow(env, "nameBar", "Strip color", .05, .05, .05) }
+    end)
+    Specs.AddRow(ID .. "color.targetscolor", function(env)
+        return { kind = "color", enabled = TargetsCustom, row = ColorRow(env, "targetsColor", "Custom color", .18, .65, .38) }
+    end)
     -- The power switch writes through the page's own function: it keeps its two saved keys together.
     Specs.AddRow(ID .. "text.power.show", function(env)
         local Bars = M.GroupBarsParts

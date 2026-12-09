@@ -1219,6 +1219,9 @@ end
 --- (GroupFrames/MSUF_GroupFrames_Additional.xml). The header births children in
 --- combat too and RegisterForClicks is protected, so the template carries it.
 local SECURE_UNIT_BUTTON_TEMPLATE = "MSUF_GroupHeaderUnitButtonTemplate"
+--- The party header's children also carry one nested member target bar (same XML file; Additional.lua runs it).
+--- The header picks the template before it births a child, and party keeps its own header, so no init version bump.
+local PARTY_UNIT_BUTTON_TEMPLATE = "MSUF_GroupPartyUnitButtonTemplate"
 -- Mainline 12.1 births native AuraContainers inside the restricted header.
 -- Classic has no such template; its addon-owned UNIT_AURA backend attaches
 -- after the secure child exists, so keep this header attribute cleared.
@@ -1597,7 +1600,8 @@ local function ConfigureHeader(header, key, kind, conf, w, h, spacing, layoutCou
     if preservedGroupIndex then groupFilter = tostring(preservedGroupIndex) end
   end
   local values = HeaderValues(header)
-  values.auraContainerTemplate, values.template = SECURE_AURA_CONTAINER_TEMPLATE, SECURE_UNIT_BUTTON_TEMPLATE
+  values.auraContainerTemplate = SECURE_AURA_CONTAINER_TEMPLATE
+  values.template = key == "party" and PARTY_UNIT_BUTTON_TEMPLATE or SECURE_UNIT_BUTTON_TEMPLATE
   values.templateType, values["oUF-headerType"] = "Button", "group"
   values["initial-width"], values["initial-height"] = floor((w or 80) + 0.5), floor((h or 32) + 0.5)
   values._msufSecureInitVersion = SECURE_INIT_VERSION

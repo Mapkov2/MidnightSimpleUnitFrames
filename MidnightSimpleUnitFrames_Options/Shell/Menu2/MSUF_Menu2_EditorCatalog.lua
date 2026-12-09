@@ -811,13 +811,19 @@ Power	size	gf_~.healerManaTextSize	menu2.gf_layout.group.field.healermanatextsiz
 Power	size	gf_~.healerManaWidth	menu2.gf_layout.group.field.healermanawidth	gf_layout	healer_mana	groupScope	party	slider	group	Width	width			
 Status icons	text	gf_~.levelText	menu2.gf_indicators.group.status.selected.enabled	gf_indicators	sicons	groupStatus	party_levelText	toggle	group	Enabled				
 Whole group	colors	gf_~.targetR	menu2.opt.colors.advanced.group.frame.color.target	opt_colors	colors_group_frames_highlights	colorsPainterCategory	group	color	colors	Target Highlight Color				
+Whole group	colors	gf_~.targetsColorR	menu2.gf_layout.group.color.targetscolor	gf_layout	party_targets	groupScope	party	color	group	Custom color				
 ]=],
     [=[
 Whole group	look	gf_~.gfBarMode	menu2.opt.colors.advanced.group.frame.health.mode	opt_colors	colors_group_frames	colorsPainterCategory	group	dropdown	colors	Bar Color Mode				
 Whole group	look	gf_~.smallRaidAsParty	menu2.gf_layout.group.field.smallraidas~	gf_layout	layout_advanced	groupScope	party	toggle	group	Use Party layout for raids up to 5 players				
 Whole group	look	gf_~.sortClassPriority	menu2.gf_layout.group.field.sortclasspriority	gf_layout	sorting	groupScope	party	toggle	group	Use class priority				
+Whole group	look	gf_~.targetsAttach	menu2.gf_layout.group.field.targetsattach	gf_layout	party_targets	groupScope	party	toggle	group	Attach to member frames				
+Whole group	look	gf_~.targetsAttachPoint	menu2.gf_layout.group.field.targetsattachpoint	gf_layout	party_targets	groupScope	party	dropdown	group	Side				
+Whole group	look	gf_~.targetsBarTexture	menu2.gf_layout.group.field.targetsbartexture	gf_layout	party_targets	groupScope	party	dropdown	group	Bar texture				
+Whole group	look	gf_~.targetsColorMode	menu2.gf_layout.group.field.targetscolormode	gf_layout	party_targets	groupScope	party	dropdown	group	Bar color				
 Whole group	look	gf_~.targetsColumns	menu2.gf_layout.group.field.targetscolumns	gf_layout	party_targets	groupScope	party	slider	group	Frames per row				
 Whole group	look	gf_~.targetsIncludePlayer	menu2.gf_layout.group.field.targetsincludeplayer	gf_layout	party_targets	groupScope	party	toggle	group	Include your own target				
+Whole group	look	gf_~.targetsSpacing	menu2.gf_layout.group.field.targetsspacing	gf_layout	party_targets	groupScope	party	slider	group	Gap				
 Whole group	look	gf_~.targetsX	menu2.gf_layout.group.field.targetsx	gf_layout	party_targets	groupScope	party	slider	group	Horizontal position				
 Whole group	look	gf_~.targetsY	menu2.gf_layout.group.field.targetsy	gf_layout	party_targets	groupScope	party	slider	group	Vertical position				
 ]=],
