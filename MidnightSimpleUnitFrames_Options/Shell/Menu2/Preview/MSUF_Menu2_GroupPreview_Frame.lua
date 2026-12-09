@@ -237,7 +237,7 @@ function Stage.RenderAdditionalSamples(st, additional, mock, previewScale)
             local prefix = prefixes[i]
             local item = additional and additional[prefix]
             local root = self._additionalPreviewRoots[prefix]
-            if item and gf.RenderAdditionalPreview then
+            if item and not item.attached and gf.RenderAdditionalPreview then
                 if not root then
                     root = PixelLayoutRegion(CreateFrame("Frame", nil, self._stage))
                     root:EnableMouse(false)
@@ -260,6 +260,8 @@ function Stage.RenderAdditionalSamples(st, additional, mock, previewScale)
                 root:Hide()
             end
         end
+        -- Attached member targets: one sample bar on the mock (it hides itself while they are not attached).
+        if gf and gf.RenderAttachedTargetSample then gf.RenderAttachedTargetSample(mock, kind, previewScale) end
         if gf and gf.RenderBuffCoveragePreview then
             if conf.enabled == false then gf.HideBuffCoveragePreview(mock)
             else gf.RenderBuffCoveragePreview(mock, conf, previewScale) end

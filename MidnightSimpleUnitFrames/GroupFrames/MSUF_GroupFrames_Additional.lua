@@ -1,7 +1,9 @@
 --- GroupFrames/MSUF_GroupFrames_Additional.lua
 --- Extra blocks of a group scope: the party members' targets, group pets,
 --- allied boss units and healer mana bars. The first three are small secure
---- buttons outside the group headers; the mana bars are plain rows.
+--- buttons outside the group headers; the mana bars are plain rows. With
+--- "Attach to member frames" the targets are instead the target bars nested in
+--- the party header's member buttons (MSUF_GroupFrames_Additional.xml).
 ---
 --- Protected writes (attributes, unit watches, state drivers, points and the
 --- visibility of secure buttons and their holders) only happen out of combat; a
@@ -12,8 +14,8 @@
 --- colour only where it follows the value, or when the bar empties or refills);
 --- the identity path also writes the name, colours and background, for unit,
 --- name, connection and target changes. Compound tokens such as party1target
---- raise no unit events, so their values come from one 0.2 s ticker on the block
---- while it is shown.
+--- raise no unit events, so their values come from a 0.2 s ticker: the block's
+--- while it is shown, or the attached bars' own while one of them shows.
 local _, MSUF = ...
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "GroupFrames")
 local GF = MSUF.GF
@@ -27,9 +29,12 @@ local UnitHealth, UnitHealthMax, UnitPower, UnitPowerMax = UnitHealth, UnitHealt
 -- Names read like the engine frames' (UnitFrames/Engine/Elements/MSUF_UF_Text_Runtime.lua):
 -- WoW Forever character names and nickname providers apply here too.
 local ReadDisplayName = MSUF.UFText.ReadDisplayName
+local ResolveTextureKey = MSUF.UF.Shared.ResolveStatusbarTextureKey
 local issecretvalue = issecretvalue or MSUF.Util.NoSecret
+local Public = MSUF.Public
 local holders, targetButtons, bossButtons, manaRows = {}, {}, {}, {}
 local previewPools = setmetatable({}, {__mode = "k"})
+local shapedBars = setmetatable({}, {__mode = "k"})
 local screenPreviews, previewRequests = {}, {}
 local pending, activeKind, refreshQueued = false, nil, false
 local rosterRefreshQueued = false
@@ -75,7 +80,9 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
     local health = spec and spec.health or {}
     local colorUnit = button._msufAdditionalColorUnit or unit
     local r, g, b = .18, .65, .38
+    local custom = button._msufCustomR ~= nil
     if prefix == "healerMana" then r, g, b = .15, .35, .8
+    elseif custom then r, g, b = button._msufCustomR, button._msufCustomG, button._msufCustomB
     elseif unit and common and common.ApplyHealthStatusColor then
         common.ApplyHealthStatusColor(button.Health, button, health.mode == "class" and colorUnit or unit, hp, maxHP, nil, event)
         r, g, b = button.Health:GetStatusBarColor()
@@ -85,7 +92,7 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
         r, g, b = health.r, health.g, health.b
     elseif prefix ~= "friendlyBoss" and class and common and common.ClassColorForToken then r, g, b = common.ClassColorForToken(class)
     elseif common and common.NPCColor then r, g, b = common.NPCColor("friendly") end
-    if not unit or prefix == "healerMana" then button.Health:SetStatusBarColor(r, g, b) end
+    if not unit or prefix == "healerMana" or custom then button.Health:SetStatusBarColor(r, g, b) end
     if not rawget(button, "bg") then
         button.bg = PixelLayoutRegion(button.Health:CreateTexture(nil, "BACKGROUND"))
         button.bg:SetAllPoints()
@@ -228,10 +235,58 @@ local function StyleHealth(button, kind, conf, prefix)
     button._msufAdditionalKind, button._msufAdditionalPrefix = kind, prefix
     Appearance.Configure(button, conf)
     CacheColorUnit(button)
-    button.Health:SetStatusBarTexture(GF.ResolveBarTexture(kind))
+    local texture, targets = GF.ResolveBarTexture(kind), prefix == "targets"
+    -- Member targets: an own texture ("" follows the party's, the group power bar texture rule) and a fixed CUSTOM colour.
+    if targets then texture = ResolveTextureKey(conf.targetsBarTexture, texture) end
+    if targets and conf.targetsColorMode == "CUSTOM" then
+        button._msufCustomR, button._msufCustomG = Number(conf, "targetsColorR", .18, 0, 1), Number(conf, "targetsColorG", .65, 0, 1)
+        button._msufCustomB = Number(conf, "targetsColorB", .38, 0, 1)
+    else
+        button._msufCustomR, button._msufCustomG, button._msufCustomB = nil, nil, nil
+    end
+    button.Health:SetStatusBarTexture(texture)
     button.Name:SetFont(GF.ResolveFontPath(kind), Number(conf, prefix .. "TextSize", 11, 7, 32), GF.ResolveFontFlags(kind))
     PaintColors(button, kind, prefix, nil, .7, button.unit, button.unit and UnitHealth(button.unit), button.unit and UnitHealthMax(button.unit),
         "GROUP_ROSTER_UPDATE")
+    -- The scope's frame shape (MSUF_UF_RoundedFrames.lua, while its module runs); healer mana stays plain like its live rows.
+    if prefix ~= "healerMana" then
+        shapedBars[button] = kind
+        local shape = Public.RoundedUF_OnAdditionalBar
+        if shape then shape(button, kind) end
+    end
+end
+-- Every bar StyleHealth shapes, for the rounded module to re-apply on a switch, profile or shape change.
+function GF.ForEachAdditionalBar(fn)
+    for bar, kind in pairs(shapedBars) do fn(bar, kind) end
+end
+-- A ticker paints the values of the shown compound-token buttons of its list (_msufTickList) every 0.2 s.
+local function TickTargets(ticker, elapsed)
+    local wait = (ticker._msufTickWait or 0) - elapsed
+    if wait > 0 then
+        ticker._msufTickWait = wait
+        return
+    end
+    ticker._msufTickWait = TARGET_TICK
+    local list = ticker._msufTickList
+    for i = 1, #list do
+        local button = list[i]
+        local unit = button.unit
+        if unit and IsCompound(unit) and button:IsVisible() then PaintValue(button, "UNIT_MAXHEALTH") end
+    end
+end
+-- The attached member target bars (one nested in each party member button, XML) share a ticker that runs only while one
+-- of them shows.
+local attachedButtons = {}
+local attachTicker = CreateFrame("Frame")
+attachTicker:Hide()
+attachTicker._msufTickList = attachedButtons
+attachTicker:SetScript("OnUpdate", TickTargets)
+local function AttachedShown() attachTicker:Show() end
+local function AttachedHidden()
+    for i = 1, #attachedButtons do
+        if attachedButtons[i]:IsVisible() then return end
+    end
+    attachTicker:Hide()
 end
 -- The XML template names this function as its OnLoad handler. Its regions sit
 -- on the health bar under parentKeys; the painters use them from the button.
@@ -242,36 +297,34 @@ function GF.AdditionalUnitOnLoad(button)
     button:SetScript("OnEvent", OnUnitEvent)
     button:HookScript("OnAttributeChanged", HealthAttribute)
     button:HookScript("OnShow", HealthShown)
-    local header = button:GetParent()
-    local kind = header._msufAdditionalKind or activeKind or "party"
-    StyleHealth(button, kind, GF.GetConf(kind), header._msufAdditionalPrefix or "pets")
-    if button._msufAdditionalPrefix == "pets" then
-        button:HookScript("OnHide", PetHidden)
-        ReservePetHoTSpace(button, header._msufPetHoTReservedWidth or 0)
+    if button._msufMemberTarget then
+        -- A party member button's own target bar: ApplyAttached styles, places and watches it once the targets attach.
+        attachedButtons[#attachedButtons + 1] = button
+        button:HookScript("OnShow", AttachedShown)
+        button:HookScript("OnHide", AttachedHidden)
+    else
+        local header = button:GetParent()
+        local kind = header._msufAdditionalKind or activeKind or "party"
+        StyleHealth(button, kind, GF.GetConf(kind), header._msufAdditionalPrefix or "pets")
+        if button._msufAdditionalPrefix == "pets" then
+            button:HookScript("OnHide", PetHidden)
+            ReservePetHoTSpace(button, header._msufPetHoTReservedWidth or 0)
+        end
+        button._msufStyleSerial = styleSerial
     end
-    button._msufStyleSerial = styleSerial
     -- Click-cast addons (ClickCastFrames) bind the same way as on the group frames.
     if GF.RegisterClickCastFrame then GF.RegisterClickCastFrame(button) end
 end
 MSUF.ExportPublic("MSUF_GroupAdditionalUnitOnLoad", GF.AdditionalUnitOnLoad)
 
-local function TickTargets(holder, elapsed)
-    local wait = (holder._msufTickWait or 0) - elapsed
-    if wait > 0 then
-        holder._msufTickWait = wait
-        return
-    end
-    holder._msufTickWait = TARGET_TICK
-    for i = 1, 4 do
-        local button = targetButtons[i]
-        if button and button.unit and button:IsVisible() then PaintValue(button, "UNIT_MAXHEALTH") end
-    end
-end
 local function Holder(key)
     local frame = holders[key]
     if not frame then
         frame = MSUF.ExportPublic("MSUF_GroupAdditional_" .. key, PixelLayoutRegion(CreateFrame("Frame", nil, UIParent)))
-        if key == "Targets" then frame:SetScript("OnUpdate", TickTargets) end
+        if key == "Targets" then
+            frame._msufTickList = targetButtons
+            frame:SetScript("OnUpdate", TickTargets)
+        end
         holders[key] = frame
     end
     return frame
@@ -289,11 +342,33 @@ local function PetLimit(kind, conf, columns)
     local remainder = cap - full
     return cap, cap < maximum and full > 0 and remainder > 0, full, remainder
 end
+-- The last value is the gap between frames: the member targets have their own, the other blocks keep 2 px.
 local function Geometry(conf, prefix, count)
     local width = Number(conf, prefix .. "Width", 100, 20, 500)
     local height = Number(conf, prefix .. "Height", 24, 10, 200)
     local columns = floor(Number(conf, prefix .. "Columns", 1, 1, 8))
-    return width, height, columns, min(columns, count) * (width + 2) - 2, math.ceil(count / columns) * (height + 2) - 2
+    local gap = prefix == "targets" and Number(conf, "targetsSpacing", 2, 0, 40) or 2
+    return width, height, columns, min(columns, count) * (width + gap) - gap, math.ceil(count / columns) * (height + gap) - gap, gap
+end
+-- An attached target bar: two points on its member's facing edge, pushed out by the gap; the other size is the bar's own.
+local ATTACH = {
+    RIGHT = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT", 1, 0 },
+    LEFT = { "TOPRIGHT", "TOPLEFT", "BOTTOMRIGHT", "BOTTOMLEFT", -1, 0 },
+    TOP = { "BOTTOMLEFT", "TOPLEFT", "BOTTOMRIGHT", "TOPRIGHT", 0, 1 },
+    BOTTOM = { "TOPLEFT", "BOTTOMLEFT", "TOPRIGHT", "BOTTOMRIGHT", 0, -1 },
+}
+local function AttachSide(conf)
+    return ATTACH[conf.targetsAttachPoint] and conf.targetsAttachPoint or "RIGHT"
+end
+local function PlaceAttached(button, member, side, gap, width, height)
+    if button._msufSide == side and button._msufGap == gap and button._msufW == width and button._msufH == height then return end
+    local points = ATTACH[side]
+    local x, y = points[5] * gap, points[6] * gap
+    button:ClearAllPoints()
+    button:SetPoint(points[1], member, points[2], x, y)
+    button:SetPoint(points[3], member, points[4], x, y)
+    if points[5] ~= 0 then button:SetWidth(width) else button:SetHeight(height) end
+    button._msufSide, button._msufGap, button._msufW, button._msufH = side, gap, width, height
 end
 -- Visual-only samples never join a secure header or subscribe to unit events.
 function GF.GetAdditionalPreviewSpec(kind, prefix, count, options)
@@ -311,13 +386,16 @@ function GF.GetAdditionalPreviewSpec(kind, prefix, count, options)
         count = min(count, cap)
     end
     if options and tonumber(options.sampleCount) then count = min(count, max(1, floor(tonumber(options.sampleCount)))) end
-    local width, height, columns, totalW, totalH = Geometry(conf, prefix, count)
+    local width, height, columns, totalW, totalH, gap = Geometry(conf, prefix, count)
     if split and not (options and tonumber(options.sampleCount)) then _, _, _, totalW, totalH = Geometry(conf, prefix, cap) end
     if prefix == "healerMana" then columns, totalW, totalH = 1, width, count * (height + 2) - 2 end
+    local on = conf.enabled == true and conf[prefix .. "Enabled"] == true and (prefix ~= "targets" or kind == "party")
+    -- Attached member targets ride the member frames: no block of their own (GF.RenderAttachedTargetSample draws them).
+    local attach = on and prefix == "targets" and conf.targetsAttach == true and AttachSide(conf) or nil
     return {
-        enabled = conf.enabled == true and conf[prefix .. "Enabled"] == true and (prefix ~= "targets" or kind == "party"),
+        enabled = on and not attach, attach = attach,
         kind = kind, prefix = prefix, count = count, width = width, height = height, columns = columns,
-        totalWidth = totalW, totalHeight = totalH, spacing = 2,
+        totalWidth = totalW, totalHeight = totalH, spacing = gap,
         point = "CENTER", relativePoint = "CENTER",
         x = Number(conf, prefix .. "X", DEFAULT_X[prefix], -2000, 2000), y = Number(conf, prefix .. "Y", DEFAULT_Y[prefix], -2000, 2000),
         textSize = Number(conf, prefix .. "TextSize", 11, 7, 32),
@@ -329,6 +407,46 @@ function GF.HideAdditionalPreview(parent, prefix)
     for key, holder in pairs(pools) do
         if not prefix or key == prefix then holder:Hide() end
     end
+end
+-- A sample bar: the regions the painters use, without a secure template or unit events.
+local function SampleButton(parent)
+    local button = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
+    button._msufIsPreview = true
+    button.Health = PixelLayoutRegion(CreateFrame("StatusBar", nil, button))
+    button.Health:SetAllPoints()
+    local bg = PixelLayoutRegion(button.Health:CreateTexture(nil, "BACKGROUND"))
+    button.bg = bg
+    bg:SetAllPoints()
+    bg:SetColorTexture(.04, .04, .04, .95)
+    button.Name = PixelLayoutRegion(button.Health:CreateFontString(nil, "OVERLAY"))
+    button.Name:SetPoint("LEFT", 3, 0)
+    button.Name:SetPoint("RIGHT", -3, 0)
+    return button
+end
+-- One sample target bar riding a member-sized frame (an Edit Mode party sample, the menu's mock frame) by the live attach
+-- rule; `scale` sizes it to a mock drawn at a zoom. It hides while the member targets are not attached.
+local targetSamples = setmetatable({}, {__mode = "k"})
+function GF.RenderAttachedTargetSample(frame, kind, scale)
+    local bar = targetSamples[frame]
+    -- The switch first: no spec table per preview refresh while the targets are not attached.
+    local spec = not InCombat() and GF.GetConf(kind).targetsAttach == true and GF.GetAdditionalPreviewSpec(kind, "targets")
+    if not (spec and spec.attach) then
+        if bar then bar:Hide() end
+        return nil
+    end
+    if not bar then
+        bar = SampleButton(frame)
+        targetSamples[frame] = bar
+    end
+    StyleHealth(bar, kind, GF.GetConf(kind), "targets")
+    bar:SetScale(scale or 1)
+    PlaceAttached(bar, frame, spec.attach, spec.spacing, spec.width, spec.height)
+    bar.Health:SetMinMaxValues(0, 100)
+    bar.Health:SetValue(70)
+    PaintColors(bar, kind, "targets", "HUNTER", .7)
+    bar.Name:SetText(TARGET or "Target")
+    bar:Show()
+    return bar
 end
 function GF.RenderAdditionalPreview(parent, kind, prefix, count, options)
     if not parent then return nil end
@@ -358,23 +476,14 @@ function GF.RenderAdditionalPreview(parent, kind, prefix, count, options)
     for i = 1, spec.count do
         local button = holder.buttons[i]
         if not button then
-            button = PixelLayoutRegion(CreateFrame("Frame", nil, holder))
-            button._msufIsPreview = true
-            button.Health = PixelLayoutRegion(CreateFrame("StatusBar", nil, button))
-            button.Health:SetAllPoints()
-            local bg = PixelLayoutRegion(button.Health:CreateTexture(nil, "BACKGROUND"))
-            button.bg = bg
-            bg:SetAllPoints()
-            bg:SetColorTexture(.04, .04, .04, .95)
-            button.Name = PixelLayoutRegion(button.Health:CreateFontString(nil, "OVERLAY"))
-            button.Name:SetPoint("LEFT", 3, 0)
-            button.Name:SetPoint("RIGHT", -3, 0)
+            button = SampleButton(holder)
             holder.buttons[i] = button
         end
         StyleHealth(button, kind, conf, prefix)
         button:SetSize(spec.width, spec.height)
         button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", holder, "TOPLEFT", ((i - 1) % spec.columns) * (spec.width + 2), -floor((i - 1) / spec.columns) * (spec.height + 2))
+        button:SetPoint("TOPLEFT", holder, "TOPLEFT", ((i - 1) % spec.columns) * (spec.width + spec.spacing),
+            -floor((i - 1) / spec.columns) * (spec.height + spec.spacing))
         button.Health:SetMinMaxValues(0, 100)
         button.Health:SetValue(80 - (i % 4) * 10)
         PaintColors(button, kind, prefix, "HUNTER", (80 - (i % 4) * 10) / 100)
@@ -404,6 +513,15 @@ function GF.RenderAdditionalPreview(parent, kind, prefix, count, options)
     holder:Show()
     return holder, spec
 end
+-- Edit Mode: one attached target sample on each party sample frame (MSUF_UF_Group_Preview_Scenes.lua GF._previewFrames).
+local function ShowTargetSamples(kind, on)
+    local frames = kind == "party" and GF._previewFrames and GF._previewFrames.party
+    for i = 1, frames and #frames or 0 do
+        local frame = frames[i]
+        if on then GF.RenderAttachedTargetSample(frame, kind)
+        elseif targetSamples[frame] then targetSamples[frame]:Hide() end
+    end
+end
 local function RefreshScreenPreviews()
     for kind, count in pairs(previewRequests) do
         local parent = screenPreviews[kind]
@@ -420,6 +538,7 @@ local function RefreshScreenPreviews()
             local holder, spec = GF.RenderAdditionalPreview(parent, kind, prefix, count, {position = false})
             if holder then Place(holder, GF.GetConf(kind), prefix, spec.totalWidth, spec.totalHeight) end
         end
+        ShowTargetSamples(kind, true)
     end
 end
 function GF.GetAdditionalEditPreviewFrame(kind, prefix)
@@ -439,6 +558,7 @@ end
 function GF.HideAdditionalGroupPreview(kind)
     if previewRequests[kind] == nil then return end
     previewRequests[kind] = nil
+    ShowTargetSamples(kind, false)
     if screenPreviews[kind] then
         GF.HideAdditionalPreview(screenPreviews[kind])
         screenPreviews[kind]:Hide()
@@ -458,8 +578,8 @@ local function StaticUnit(list, holder, index, unit, bind)
     elseif bind and button.unit ~= unit then BindHealth(button, unit) end
     return button
 end
-local function PlaceButton(button, holder, index, width, height, columns)
-    local x, y = ((index - 1) % columns) * (width + 2), -floor((index - 1) / columns) * (height + 2)
+local function PlaceButton(button, holder, index, width, height, columns, gap)
+    local x, y = ((index - 1) % columns) * (width + gap), -floor((index - 1) / columns) * (height + gap)
     if button._msufX == x and button._msufY == y and button._msufW == width and button._msufH == height then return end
     button:SetSize(width, height)
     button:ClearAllPoints()
@@ -485,27 +605,77 @@ local function SuspendButtons(list)
             button._msufDriver = nil
         end
         button:UnregisterAllEvents()
-        button._msufIdentityEvent = nil
+        button._msufIdentityEvent, button._msufIdentityUnit = nil, nil
         button:Hide()
         button.unit = nil
+    end
+end
+local attachOn, attachPlayer = false, false
+-- The secure side already shows the member's unit plus "target" (useparent-unit); the painters and the identity event
+-- follow the same member. The own row waits for "Include your own target"; its unit watch cannot change in combat, so
+-- a row that became yours there keeps showing (and painting) your target until combat ends.
+local function BindAttached(button)
+    local member = button:GetParent():GetAttribute("unit")
+    local excluded = member == "player" and not attachPlayer
+    if not InCombat() then Watch(button, not excluded) end
+    if excluded and not button._msufWatched then member = nil end
+    if button._msufIdentityUnit ~= member then
+        button._msufIdentityUnit = member
+        button:UnregisterEvent("UNIT_TARGET")
+        button:UnregisterEvent("PLAYER_TARGET_CHANGED")
+        if member == "player" then button:RegisterEvent("PLAYER_TARGET_CHANGED")
+        elseif member then button:RegisterUnitEvent("UNIT_TARGET", member) end
+    end
+    local unit = member and member .. "target"
+    if button.unit ~= unit then BindHealth(button, unit) end
+end
+-- The member-unit hook: the party header rewrites a member button's unit on roster and sort changes, in combat too.
+local function MemberUnitChanged(member, name)
+    if name == "unit" and attachOn then BindAttached(member.MSUFTarget) end
+end
+-- Out of combat only (RefreshAdditionalGroups). Off: no watch, no events, hidden.
+local function ApplyAttached(kind, conf, on)
+    if not on then
+        if attachOn then
+            attachOn = false
+            SuspendButtons(attachedButtons)
+            attachTicker:Hide()
+        end
+        return
+    end
+    attachOn, attachPlayer = true, conf.targetsIncludePlayer == true
+    local width, height, _, _, _, gap = Geometry(conf, "targets", 1)
+    local side = AttachSide(conf)
+    for i = 1, #attachedButtons do
+        local button = attachedButtons[i]
+        local member = button:GetParent()
+        Restyle(button, kind, conf, "targets")
+        PlaceAttached(button, member, side, gap, width, height)
+        if not button._msufMemberHooked then
+            member:HookScript("OnAttributeChanged", MemberUnitChanged)
+            button._msufMemberHooked = true
+        end
+        BindAttached(button)
     end
 end
 local function ApplyTargets(kind, conf, enabled)
     local holder = Holder("Targets")
     holder._msufAdditionalKind, holder._msufAdditionalPrefix = kind, "targets"
-    if not enabled or conf.targetsEnabled ~= true or kind ~= "party" or IsInRaid() then
+    local on = enabled and conf.targetsEnabled == true and kind == "party" and not IsInRaid()
+    ApplyAttached(kind, conf, on and conf.targetsAttach == true)
+    if not on or conf.targetsAttach == true then
         SuspendButtons(targetButtons)
         holder:Hide()
         return
     end
     local includePlayer = conf.targetsIncludePlayer == true
     local count = includePlayer and 5 or 4
-    local width, height, columns, totalW, totalH = Geometry(conf, "targets", count)
+    local width, height, columns, totalW, totalH, gap = Geometry(conf, "targets", count)
     Place(holder, conf, "targets", totalW, totalH)
     for i = 1, 5 do
         local button = StaticUnit(targetButtons, holder, i, i == 5 and "target" or PARTY_TARGETS[i], i < 5 or includePlayer)
         Restyle(button, kind, conf, "targets")
-        PlaceButton(button, holder, i, width, height, columns)
+        PlaceButton(button, holder, i, width, height, columns, gap)
         if i < 5 then
             if button._msufIdentityEvent ~= "UNIT_TARGET" then
                 button:RegisterUnitEvent("UNIT_TARGET", PARTY_UNITS[i])
@@ -665,12 +835,12 @@ local function ApplyBosses(kind, conf, enabled)
     end
     ListenBossIdentity(holder, true)
     local count = min(5, MAX_BOSS_FRAMES or 5)
-    local width, height, columns, totalW, totalH = Geometry(conf, "friendlyBoss", count)
+    local width, height, columns, totalW, totalH, gap = Geometry(conf, "friendlyBoss", count)
     Place(holder, conf, "friendlyBoss", totalW, totalH)
     for i = 1, count do
         local button = StaticUnit(bossButtons, holder, i, BOSS_TOKENS[i], true)
         Restyle(button, kind, conf, "friendlyBoss")
-        PlaceButton(button, holder, i, width, height, columns)
+        PlaceButton(button, holder, i, width, height, columns, gap)
         if button._msufDriver ~= BOSS_DRIVERS[i] then
             RegisterStateDriver(button, "visibility", BOSS_DRIVERS[i])
             button._msufDriver = BOSS_DRIVERS[i]
@@ -801,6 +971,7 @@ end
 local RefreshEngineGroupNames = GF.RefreshGroupNames
 function GF.RefreshGroupNames(unit)
     RefreshButtonNames(targetButtons)
+    RefreshButtonNames(attachedButtons)
     RefreshButtonNames(bossButtons)
     RefreshPetNames(holders.Pets)
     RefreshPetNames(holders.PetsRest)
@@ -866,6 +1037,7 @@ local function OnEvent(_, event)
     InCombat(event)
     if event == "PLAYER_REGEN_DISABLED" then
         for parent in pairs(previewPools) do GF.HideAdditionalPreview(parent) end
+        for _, bar in pairs(targetSamples) do bar:Hide() end
         pending = true
         return
     end

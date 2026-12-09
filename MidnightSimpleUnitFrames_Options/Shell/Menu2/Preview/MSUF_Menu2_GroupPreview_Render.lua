@@ -50,6 +50,26 @@ Render.SAMPLE_LAYER_SECTIONS = { dispelOverlay = "dispel", dispelSymbol = "dispe
 -- live/Edit Mode layout; projecting them here would hide the group or samples.
 -- `out` (optional) is the caller's reused result table, so a settings repaint
 -- allocates nothing once the layout exists.
+local function Item(items, prefix)
+    local item = items[prefix]
+    if not item then
+        item = {}
+        items[prefix] = item
+    end
+    return item
+end
+-- Attached member targets ride the mock frame by the live rule (LEFT/RIGHT take its height, TOP/BOTTOM its width); the
+-- item is the bar's centre offset from the mock's, and the scene bounds grow to hold it.
+local ATTACH_DIRECTION = { RIGHT = { 1, 0 }, LEFT = { -1, 0 }, TOP = { 0, 1 }, BOTTOM = { 0, -1 } }
+local function AttachedItem(result, item, spec, liveW, liveH)
+    local dx, dy = ATTACH_DIRECTION[spec.attach][1], ATTACH_DIRECTION[spec.attach][2]
+    local w, h = dx ~= 0 and spec.width or liveW, dx ~= 0 and liveH or spec.height
+    item.spec, item.attached = spec, true
+    item.x, item.y = dx * ((liveW + w) / 2 + spec.spacing), dy * ((liveH + h) / 2 + spec.spacing)
+    result.minX, result.maxX = math.min(result.minX, item.x - w / 2), math.max(result.maxX, item.x + w / 2)
+    result.minY, result.maxY = math.min(result.minY, item.y - h / 2), math.max(result.maxY, item.y + h / 2)
+    result.targets = item
+end
 function Render.AdditionalPreviewLayout(gf, kind, conf, liveW, liveH, out)
     if not (gf and gf.GetAdditionalPreviewSpec) or conf.enabled == false
         or (conf.petsEnabled ~= true and (kind ~= "party" or conf.targetsEnabled ~= true)
@@ -62,23 +82,23 @@ function Render.AdditionalPreviewLayout(gf, kind, conf, liveW, liveH, out)
         result._items = items
     end
     result.minX, result.maxX, result.minY, result.maxY = -liveW / 2, liveW / 2, -liveH / 2, liveH / 2
-    local left = liveW / 2 + 18
+    result.targets = nil
+    local targets = gf.GetAdditionalPreviewSpec(kind, "targets", count, MENU_EXTRA_OPTIONS)
+    if targets and targets.attach then AttachedItem(result, Item(items, "targets"), targets, liveW, liveH) end
+    -- The blocks start past the mock, and past a bar attached on its right.
+    local left = result.maxX + 18
     for i = 1, #ADDITIONAL_PREVIEW_PREFIXES do
         local prefix = ADDITIONAL_PREVIEW_PREFIXES[i]
-        local spec = gf.GetAdditionalPreviewSpec(kind, prefix, count, MENU_EXTRA_OPTIONS)
+        local spec = prefix == "targets" and targets or gf.GetAdditionalPreviewSpec(kind, prefix, count, MENU_EXTRA_OPTIONS)
         if spec and spec.enabled then
             local x, y = left + spec.totalWidth / 2, liveH / 2 - spec.totalHeight / 2
-            local item = items[prefix]
-            if not item then
-                item = {}
-                items[prefix] = item
-            end
-            item.spec, item.x, item.y = spec, x, y
+            local item = Item(items, prefix)
+            item.spec, item.x, item.y, item.attached = spec, x, y, nil
             result[prefix] = item
             result.maxX = x + spec.totalWidth / 2
             result.minY = math.min(result.minY, y - spec.totalHeight / 2)
             left = result.maxX + 18
-        else
+        elseif prefix ~= "targets" then
             result[prefix] = nil
         end
     end

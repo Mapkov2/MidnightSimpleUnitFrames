@@ -263,12 +263,16 @@ MSUF.Compat.GlobalKeep = {
     -- XML/TOC contract
     -- reviewed blizzard-contract
     MSUF_GroupAdditionalUnitOnLoad = true,
+    -- XML reference
     -- XML/TOC contract
     -- reviewed blizzard-contract
     MSUF_GroupAdditionalUnitTemplate = true,
+    -- XML reference
     -- XML/TOC contract
     -- reviewed blizzard-contract
     MSUF_GroupHeaderUnitButtonTemplate = true,
+    -- XML/TOC contract
+    MSUF_GroupPartyUnitButtonTemplate = true,
     -- Suite reader
     -- reviewed suite
     MSUF_HostAPI = true,
