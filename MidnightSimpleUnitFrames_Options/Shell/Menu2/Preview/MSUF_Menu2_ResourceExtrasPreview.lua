@@ -4,8 +4,10 @@ local W, T = M.Widgets, M.Theme
 local Extras = {}
 M.ResourceExtrasPreview = Extras
 
--- Only the preview choices live here. Runtime enablement stays in the profile.
+-- Only the preview choices live here. Runtime enablement stays in the profile. The first, the default, draws what the profile has
+-- on (marks included), as every other Player part does; the others draw one effect as an example.
 local EFFECTS = {
+    { key = "own", label = "Your setup" },
     { key = "pain", label = "Ignore Pain", setting = "showIgnorePain" },
     { key = "arcane", label = "Arcane Window", setting = "showArcaneWindow" },
     { key = "cost", label = "Mana spend preview", setting = "manaUpcomingCost" },
@@ -206,6 +208,24 @@ function Extras.PartChanged(ui, part)
         box:RequestRefresh("MSUF2_UNIT_EDITOR_EXTRAS")
     end
 end
+-- The profile's Extra health bar and Alternative Mana bar, drawn by the live painters on a second sample surface so the Class
+-- resource example never changes them, on every Player part. The marks of their parts find them on the frame
+-- (EditorPreview REGION_PARTS).
+-- shortcut: the preview's fit does not measure these two bars, which sit inside its margin next to the frame; measure them
+-- (UnitPreview_Layout MeasureLayerFootprint) if a layout can put them far from it.
+local barsAux, barsShown
+local function PaintBars(frame, cp, bars, player, specIndex)
+    -- With both off, one paint hides what an earlier one showed; after it nothing runs.
+    local wanted = bars.playerHPBarEnabled == true or bars.showAltMana == true
+    if not (wanted or barsShown) then return end
+    barsShown = wanted
+    barsAux = barsAux or MSUF.CPBuilders.NewAuxiliarySurface(frame)
+    local _, class = UnitClass("player")
+    local powerType, token = UnitPowerType("player")
+    barsAux:Configure(frame, cp, bars, player, class, specIndex, 0, 1, powerType or 0, token or "MANA", true)
+    frame._msufSceneExtraHealth = barsAux:PaintHP(.74)
+    frame._msufSceneAltMana = barsAux:PaintMana(.68)
+end
 function Extras.PaintOnFrame(st)
     local box = st.box
     local entry = M.cache and M.cache.uf_editor
@@ -213,10 +233,13 @@ function Extras.PaintOnFrame(st)
     if not (ui and ui.unitBox == box) then return end
     local part = ui.scope == "player" and ui.inspectedKey
     local bars, player = st.bars, st.conf or NONE
-    local example = part == "Class resource" or part == "Resource marks"
-    if not (part and (example or MSUF.CPBuilders.ResourceExtrasWanted(bars))) then return Extras.ClearOnFrame() end
+    if ui.scope == "player" then
+        PaintBars(st.mock._body, box._cpScene and box._cpScene.CP, bars, player, st.cpSpec and st.cpSpec.specIndex or 1)
+    end
     local effect, state = "marks", "active"
     if part == "Class resource" then effect, state = Extras.Selection() end
+    local example = part == "Resource marks" or part == "Class resource" and effect ~= "own"
+    if not (part and (example or MSUF.CPBuilders.ResourceExtrasWanted(bars))) then return Extras.ClearOnFrame() end
     local class, powerType, token, pain, arcane
     carrier._resourceExtraExample = nil
     if example and effect ~= "marks" then

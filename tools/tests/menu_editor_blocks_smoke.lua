@@ -63,7 +63,7 @@ end
 -- rows (owner 2026-12-07: only long lists are split; menu_editor_fold_motion_smoke.lua pins the count); a shorter one shows them
 -- all under plain headings.
 local blockParts = { Health = true, Power = true, ["Absorb and heal prediction"] = true, ["Texture layer"] = true,
-    ["Texture 2"] = true, ["Texture 3"] = true, ["Name and texts"] = true, Opacity = true }
+    ["Texture 2"] = true, ["Texture 3"] = true, ["Name and texts"] = true, Opacity = true, ["Class resource"] = true }
 local function CheckStructure(scope)
     for _, part in ipairs(ui.parts) do
         for _, mode in ipairs(part.utility and {} or { "basics", "all" }) do -- a utility part (Aura lists) has no entries

@@ -350,9 +350,53 @@ local function ClassPowerPreviewClassTokenForSpec(spec)
     local prefix = key:match("^([^_]+)")
     return prefix and CLASS_POWER_PREVIEW_CLASS_BY_PREFIX[prefix] or nil
 end
+-- The character's own class resource, as the game shows it: the runtime resolver picks it from class, spec, form,
+-- talents and the resource options, and the list above only supplies the preview counts. A spec without a class
+-- resource shows its class's plain segmented sample (a Druid's combo points), else the saved pick: the part keeps a
+-- bar to place and edit in the preview. Option-gated samples (Whirlwind, Sweeping Strikes) would draw nothing.
+local PLAYER_CLASS = select(2, UnitClass("player"))
+-- A resource the list has no sample for: the scene still draws the class's own resource, with these counts.
+local OWN_RESOURCE = { key = "player", mode = "segmented", segments = 5, value = 3, classToken = PLAYER_CLASS }
+-- The class's sample with this token (nil: a plain segmented one), the spec's own first; anyClass: another class's.
+local function ClassSample(token, spec, anyClass)
+    local first
+    for _, entry in ipairs(CLASS_POWER_PREVIEW_SPECS) do
+        if (token and entry.token == token or not token and entry.mode == "segmented") and CLASS_POWER_PREVIEW_BY_KEY[entry.key]
+            and (anyClass or ClassPowerPreviewClassTokenForSpec(entry) == PLAYER_CLASS) then
+            if entry.specIndex == spec then return entry end
+            first = first or entry
+        end
+    end
+    return first
+end
+local function PlayerClassPowerPreviewSpec()
+    local builders = MSUF.CPBuilders
+    local resolve = builders and builders.ClassPowerType
+    if not (resolve and PLAYER_CLASS) then return nil end
+    local K = MSUF.Require("MSUF_CP_CONST", FILE)
+    local power, mode = resolve()
+    local spec = builders.Spec and builders.Spec()
+    if power == nil or mode == K.CPK.MODE.NONE then return ClassSample(nil, spec) end
+    local token = power == K.PT_STAGGER and "STAGGER_YELLOW" or K.POWER_TYPE_TOKENS[power] or power
+    -- Mists Balance draws its Eclipse bar, which the list samples under the solar token.
+    if token == "BALANCE" then token = "ECLIPSE_SOLAR" end
+    -- A resource only another class samples: that sample; one nobody samples: the class's own (OWN_RESOURCE).
+    local first = ClassSample(token, spec) or ClassSample(token, nil, true)
+    if first then return first end
+    OWN_RESOURCE.specIndex = spec or 1
+    return OWN_RESOURCE
+end
 function M.GetClassPowerPreviewSpecKey() return NormalizeClassPowerPreviewSpecKey(M._msuf2ClassPowerPreviewSpecKey or "rogue_combo") end
-function M.GetClassPowerPreviewSpec() return CLASS_POWER_PREVIEW_BY_KEY[M.GetClassPowerPreviewSpecKey()] end
+-- An explicit pick (a test, a tool) wins; otherwise the preview shows the character's own resource.
+function M.GetClassPowerPreviewSpec()
+    if M._msuf2ClassPowerPreviewSpecKey == nil then
+        local own = PlayerClassPowerPreviewSpec()
+        if own then return own end
+    end
+    return CLASS_POWER_PREVIEW_BY_KEY[M.GetClassPowerPreviewSpecKey()]
+end
 function M.GetClassPowerPreviewClassToken() return ClassPowerPreviewClassTokenForSpec(M.GetClassPowerPreviewSpec()) end
+M.ClassPowerPreviewClassTokenForSpec = ClassPowerPreviewClassTokenForSpec
 M.ClassPowerPreviewSpecValues = CLASS_POWER_PREVIEW_VALUES
 M.ClassPowerPreviewSpecs = CLASS_POWER_PREVIEW_BY_KEY
 RefreshClassPowerInlinePreview = RefreshClassPowerInlinePreview(function()

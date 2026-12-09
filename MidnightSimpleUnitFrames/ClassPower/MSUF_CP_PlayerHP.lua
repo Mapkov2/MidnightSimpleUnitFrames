@@ -767,7 +767,7 @@ local function ApplyLayout(playerFrame)
         end
         PHP.frame:SetSize(width, h)
         local layers = MSUF.UF and MSUF.UF.Layers
-        PHP.frame:SetFrameLevel(layers and layers.ElementLevel and layers.ElementLevel(levelOffset, 7, 0)
+        PHP.frame:SetFrameLevel(layers and layers.FrameElementLevel and layers.FrameElementLevel(playerFrame, levelOffset, 7, 0)
             or (baseLevel + levelOffset))
         if PHP.textFrame then PHP.textFrame:SetFrameLevel(PHP.frame:GetFrameLevel() + 5) end
     end

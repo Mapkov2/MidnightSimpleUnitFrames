@@ -1134,7 +1134,9 @@ function PainterBuild.ResourcesStrip(state)
             for _, candidate in pairs(M.ClassPowerPreviewSpecs) do
                 if candidate.token == selected and (not spec or candidate.key < spec.key) then spec = candidate end
             end
-            spec = spec or M.GetClassPowerPreviewSpec()
+            -- A spec without a class bar has no sample of its own: the default one stands in.
+            local own = M.GetClassPowerPreviewSpec()
+            spec = spec or own.mode ~= "none" and own or M.ClassPowerPreviewSpecs[M.GetClassPowerPreviewSpecKey()]
             ResourceScene(1, spec, false)
             if preview.fullEnabled() then ResourceScene(2, spec, true)
             elseif roots[2] then roots[2]:Deactivate() end

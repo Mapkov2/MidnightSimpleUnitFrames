@@ -88,7 +88,7 @@ builders.LAYOUT = function(E)
         local levelOffset = CP_LevelOffset(b.classPowerFrameLevelOffset, 5)
         if playerFrame.GetFrameLevel and CP.container.SetFrameLevel then
             local layers = MSUF.UF and MSUF.UF.Layers
-            local targetLevel = layers and layers.ElementLevel and layers.ElementLevel(levelOffset, 5, 0)
+            local targetLevel = layers and layers.FrameElementLevel and layers.FrameElementLevel(playerFrame, levelOffset, 5, 0)
                 or ((playerFrame:GetFrameLevel() or 0) + levelOffset)
             if CP.container._msufFrameLevelStamp ~= targetLevel then
                 CP.container:SetFrameLevel(targetLevel)

@@ -184,8 +184,9 @@ function Layers.HealthLevel(frameOrLevel)
   return base + Layers.HEALTH_OFFSET
 end
 
+-- A frame of a preview scene carries its band base; any other frame (or a level) reads the absolute slot.
 function Layers.TextLevel(frameOrLevel, layer, fallback)
-  return Layers.ElementLevel(layer, fallback, 8)
+  return Layers.FrameElementLevel(type(frameOrLevel) == "table" and frameOrLevel or nil, layer, fallback, 8)
 end
 
 function Layers.StatusLevel(frameOrLevel, layer, fallback)

@@ -233,6 +233,14 @@ function Surface.Paint(scene)
     cfg.showText = cfg.bars.classPowerShowText ~= false
   end
   local b = cfg.bars
+  -- The editor's frame preview hands over its unit frame's band base, so the scene layers like the live frame does.
+  frame._msufPreviewLevelBase, CP.container._msufPreviewLevelBase = opts.levelBase, opts.levelBase
+  -- Its slot's level, before the layout levels the container: a parent's move shifts its children past their stamps.
+  if opts.frameLevel and frame:GetFrameLevel() ~= opts.frameLevel then
+    frame:SetFrameLevel(opts.frameLevel)
+    CP.container._msufFrameLevelStamp = nil
+    if CP.textFrame then CP.textFrame._msufFrameLevelStamp = nil end
+  end
   frame:SetScale(opts.scale or 1)
   frame:SetSize(opts.playerWidth or (MSUF_DB.player and MSUF_DB.player.width) or 275, opts.playerHeight or 40)
   frame:ClearAllPoints()
@@ -274,6 +282,11 @@ function Surface.Paint(scene)
   scene.colors.InvalidateCaches()
   scene.compileVisual(power, mode, slots)
   scene.layout.CP_Layout(frame, slots, shared.ResolveHeight(b), power)
+  -- A class resource on the Cooldown Manager: the preview passes where the live container sits on the player frame.
+  if opts.centerX then
+    CP.container:ClearAllPoints()
+    CP.container:SetPoint("CENTER", frame, "CENTER", opts.centerX, opts.centerY)
+  end
   scene.presentation.CP_RefreshTexture()
   scene.presentation.CP_ApplyFont()
   local paint = assert(scene.runners[descriptor.updateKey], "missing class resource sample painter")

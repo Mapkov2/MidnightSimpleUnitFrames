@@ -197,6 +197,9 @@ function Auxiliary:PaintHP(fraction)
     if not self.db.bars.playerHPBarEnabled then self.health.Hide() return nil end
     self.health.Create(self.owner)
     self.health.Layout(self.owner)
+    -- The sample values never change: forget the last ones so a text option repaints, as the live ApplyResource does.
+    local PHP = self.PHP
+    PHP._hp, PHP._maxHP, PHP._textMaxHP = nil, nil, nil
     self.health.Update("FULL_REFRESH")
     return self.PHP.frame, self.PHP
 end

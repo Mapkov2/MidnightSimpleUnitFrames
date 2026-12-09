@@ -132,10 +132,14 @@ local function RenderClassPowerScene(st)
     local cpW = box._runtimeClassPowerW or PreviewClassPowerWidth(bars, st.w, cpH, st.classPowerSegCount)
     mock.classPower:SetSize(S(cpW), max(2, S(cpH)))
     mock.classPower:ClearAllPoints()
-    -- Same anchor as the live container (ClassPower Layout.Position).
-    mock.classPower:SetPoint("TOPLEFT", mock._body, "TOPLEFT",
-        S(CPPreview.ContainerInsetX(bars) + (tonumber(bars.classPowerOffsetX) or 0)),
-        S((tonumber(bars.classPowerOffsetY) or 0) - 2))
+    -- Same anchor as the live container (ClassPower Layout.Position), or its projected place on the Cooldown Manager.
+    if st.cpProjX then
+        mock.classPower:SetPoint("CENTER", mock._body, "CENTER", S(st.cpProjX), S(st.cpProjY))
+    else
+        mock.classPower:SetPoint("TOPLEFT", mock._body, "TOPLEFT",
+            S(CPPreview.ContainerInsetX(bars) + (tonumber(bars.classPowerOffsetX) or 0)),
+            S((tonumber(bars.classPowerOffsetY) or 0) - 2))
+    end
     local root = box._cpSceneRoot
     if not root then
         root = MSUF.GF.NewPreviewScene(mock)
@@ -150,11 +154,11 @@ local function RenderClassPowerScene(st)
     CPPreview.SceneValues(sample, spec, animated and CPPreview.AnimatedValue(spec, elapsed) or nil, elapsed, animated)
     local opts = box._cpOpts
     opts.scale, opts.playerWidth, opts.playerHeight = st.scale, st.w, st.h
+    opts.levelBase, opts.centerX, opts.centerY = mock._body._msufPreviewLevelBase, st.cpProjX, st.cpProjY
+    opts.frameLevel = mock.classPower:GetFrameLevel()
     opts.cooldowns = CPPreview.ProjectCooldowns(box._cpCooldowns)
     scene = root:ClassPower(opts)
     box._cpScene = scene
-    local frame = scene:Frame()
-    if frame then frame:SetFrameLevel(mock.classPower:GetFrameLevel()) end
     Stage.PlaceClassPowerTextHandle(st)
     -- The handle follows the container the scene actually laid out (an outline can widen it past the slot).
     local container = scene.CP.container
@@ -166,8 +170,7 @@ end
 local function PlaceClassPowerAnchor(st)
     if not st.detachedPowerManagedByClassPreview then return end
     local stand, body, S = st.mock.classPowerAnchor, st.mock._body, st.S
-    local live = MSUF.Optional("MSUF_ClassPowerContainer")
-    local x, y, ratio = st.R.LiveOffsetForPreviewKey(st.key, live)
+    local live, x, y, ratio = st.cpLive, st.cpLiveX, st.cpLiveY, st.cpLiveRatio
     stand:ClearAllPoints()
     if not x then
         stand:SetAllPoints(body)
