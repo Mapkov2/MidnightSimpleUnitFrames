@@ -108,6 +108,7 @@ assert(loadfile(Join(CORE, "Libs/MSUFUnitFrames/MSUF_UF_Layers.lua")))("Midnight
 if not _G.MSUF_EventBus_Register then
     assert(loadfile(Join(CORE, "Kernel/MSUF_EventBus.lua")))("MidnightSimpleUnitFrames", MSUF)
 end
+assert(loadfile(Join(CORE, "Kernel/MSUF_Lifecycle.lua")))("MidnightSimpleUnitFrames", MSUF)
 assert(loadfile(Join(CORE, "Features/Gameplay/MSUF_Feature_ArenaTrinkets.lua")))("MidnightSimpleUnitFrames", MSUF)
 _G.SlashCmdList = _G.SlashCmdList or {}
 _G.floor, _G.ceil = _G.floor or math.floor, _G.ceil or math.ceil

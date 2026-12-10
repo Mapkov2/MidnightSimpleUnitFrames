@@ -1,46 +1,46 @@
 {
   "clients": {
     "Forever": {
-      "declarations": 7394,
-      "initialDeclarations": 4946,
-      "profileControls": 4160,
-      "proven": 4160
+      "declarations": 3226,
+      "initialDeclarations": 2887,
+      "profileControls": 2004,
+      "proven": 2004
     },
     "Mainline": {
-      "declarations": 7955,
-      "initialDeclarations": 5176,
-      "profileControls": 4513,
-      "proven": 4513
+      "declarations": 3201,
+      "initialDeclarations": 2868,
+      "profileControls": 2053,
+      "proven": 2053
     },
     "Mists": {
-      "declarations": 7321,
-      "initialDeclarations": 5123,
-      "profileControls": 4016,
-      "proven": 4016
+      "declarations": 3171,
+      "initialDeclarations": 2839,
+      "profileControls": 2023,
+      "proven": 2023
     },
     "TBC": {
-      "declarations": 6705,
-      "initialDeclarations": 4726,
-      "profileControls": 3630,
-      "proven": 3630
+      "declarations": 3019,
+      "initialDeclarations": 2679,
+      "profileControls": 1855,
+      "proven": 1855
     },
     "Vanilla": {
-      "declarations": 5137,
-      "initialDeclarations": 3626,
-      "profileControls": 2667,
-      "proven": 2667
+      "declarations": 2567,
+      "initialDeclarations": 2227,
+      "profileControls": 1412,
+      "proven": 1412
     }
   },
   "generatorVersion": "menu-schema-coverage/4",
   "issueCount": 0,
-  "projectionSha256": "1bfad740375882154eef207f3b7039ae2a526a03507329f3ce5a5759f96eed84",
+  "projectionSha256": "42a6aec27c50475f3baffb780e7a5b8e51543dd6e5dde7aa67d1ec7ada1131b9",
   "projectionVersion": 2,
-  "sourceSha256": "18D914FD961416703FE0D0EAE4B6BAA335BB837CABC1796149637C388280AB76",
+  "sourceSha256": "6CE48133A3931E32FE88F1F546C36C626D9922A69140C2821F1D597C9E2E13C5",
   "totals": {
-    "declarations": 34512,
-    "initialDeclarations": 23597,
-    "profileControls": 18986,
-    "proven": 18986
+    "declarations": 15184,
+    "initialDeclarations": 13500,
+    "profileControls": 9347,
+    "proven": 9347
   },
   "version": 1
 }

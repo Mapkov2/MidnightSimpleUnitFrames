@@ -698,7 +698,7 @@ end
 local function SearchMetadata(M, Catalog, record)
     local raw = Catalog.Get(tostring(record.controlId or ""))
     local widget = raw and raw.widget
-    local meta = widget and (widget._msuf2SearchMeta or (widget._msuf2ControlSchema and widget._msuf2ControlSchema.meta)) or {}
+    local meta = record.searchMeta or widget and (widget._msuf2SearchMeta or (widget._msuf2ControlSchema and widget._msuf2ControlSchema.meta)) or {}
     local parts, seen, localized, localeSeen = {}, {}, {}, {}
     local function Add(text, limit, literal)
         if text == nil then return end
@@ -755,13 +755,13 @@ local function SearchMetadata(M, Catalog, record)
     local values = meta.values or (widget and widget.values)
     if type(values) == "function" then values = values() end
     if type(values) == "table" then
-        for i = 1, math.min(#values, 32) do Value(values[i]) end
+        for i = 1, #values do Value(values[i]) end
         local keys = {}
         for key in pairs(values) do
             if type(key) ~= "number" or key < 1 or key > #values then keys[#keys + 1] = key end
         end
         table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-        for i = 1, math.min(#keys, 12) do
+        for i = 1, #keys do
             Add(keys[i])
             Value(values[keys[i]])
         end
@@ -770,6 +770,12 @@ local function SearchMetadata(M, Catalog, record)
         for i = 1, #meta.keywords do Add(meta.keywords[i]) end
     elseif type(meta.keywords) == "string" then
         Add(meta.keywords)
+    end
+    if record.editorAliases then
+        local aliases = {}
+        for alias in pairs(record.editorAliases) do aliases[#aliases + 1] = alias end
+        table.sort(aliases)
+        for _, alias in ipairs(aliases) do Add(alias) end
     end
     Add(meta.help or meta.description or record.help)
     if widget then
@@ -782,6 +788,20 @@ end
 --- Called from inside the crosswalk harness, where every page has been built with the
 --- real product builders and the real search text utilities are loaded. Returns this
 --- flavor's encoded rows; the caller merges and writes them.
+local function JoinedTerms(first, second, separator)
+    if not first or first == "" or first == second then return second or "" end
+    if not second or second == "" then return first end
+    local seen, terms = {}, {}
+    for _, list in ipairs({ first, second }) do
+        for term in list:gmatch("[^" .. separator .. "]+") do
+            if not seen[term] then terms[#terms + 1], seen[term] = term, true end
+        end
+    end
+    table.sort(terms)
+    return table.concat(terms, separator)
+end
+
+local nativeEditorRecords
 local function Collect(M, Catalog, buildFailures)
     local Normalize = M.Search and M.Search.Text and M.Search.Text.NormalizeSearchText
     if type(Normalize) ~= "function" then Fail("NormalizeSearchText did not load") end
@@ -798,7 +818,7 @@ local function Collect(M, Catalog, buildFailures)
         sources[#sources + 1] = record
         metadata[record] = SearchMetadata(M, Catalog, record)
         origin[record] = ORIGIN_RUNTIME
-        built[BuiltKey(record)] = true
+        built[BuiltKey(record)] = record
     end
     -- A workspace view's controls carry no exact section: one identity serves every
     -- Custom container, so the collapsible that holds it differs per view, and search
@@ -808,7 +828,7 @@ local function Collect(M, Catalog, buildFailures)
             local key = BuiltKey(record)
             if not built[key] then
                 record.exactSectionId, record.exactTargetKinds, record.exactTargetContracts = RuntimeExactContract(M, Catalog, record)
-                built[key] = true
+                built[key] = record
                 sources[#sources + 1] = record
                 metadata[record] = SearchMetadata(M, Catalog, record)
                 origin[record] = ORIGIN_STATE
@@ -820,6 +840,44 @@ local function Collect(M, Catalog, buildFailures)
     end
     io.stderr:write(string.format("search static index: %d workspace views built from current menu controls\n", views))
 
+    for _, record in ipairs(nativeEditorRecords or {}) do
+        local current = built[BuiltKey(record)]
+        if current then
+            if record.settingKey == "general.anchorToCooldown" and record.fromEditor then current.nativeAnchor = true end
+            if record.help or record.editorAliases then
+                current.editorAliases = record.editorAliases
+                current.help = record.help or current.help
+                metadata[current] = SearchMetadata(M, Catalog, current)
+            end
+            if record.settingKey and current.settingKey and current.settingKey ~= ""
+                and current.settingKey ~= record.settingKey and record.owners[record.settingKey] and not record.preparedKeys[record.settingKey] then
+                record.exactTargetKinds = JoinedTerms(record.exactTargetKinds, "editorScope", ",")
+                record.exactTargetContracts = JoinedTerms(record.exactTargetContracts,
+                    "editorScope=" .. record.owners[record.settingKey] .. "=" .. record.settingKey, "|")
+            end
+            if record.exactTargetContracts ~= "" then
+                current.exactTargetContracts = JoinedTerms(current.exactTargetContracts, record.exactTargetContracts, "|")
+                current.exactTargetKinds = JoinedTerms(current.exactTargetKinds, record.exactTargetKinds, ",")
+            end
+            if not current.settingKey or current.settingKey == "" then current.settingKey = record.settingKey end
+            if record.fromEditor then current.editorHint = record.editorHint end
+        else
+            record.nativeAnchor = record.settingKey == "general.anchorToCooldown" and record.fromEditor
+            sources[#sources + 1] = record
+            metadata[record] = SearchMetadata(M, Catalog, record)
+            origin[record] = ORIGIN_RUNTIME
+        end
+    end
+    -- IDs, breadcrumbs and saved keys often repeat the entire page or label. Keep complete
+    -- phrases once, so large translated descriptions fit the same cold-index heap budget.
+    local function BaseText(...)
+        local text = " "
+        for i = 1, select("#", ...) do
+            local phrase = Normalize((select(i, ...)))
+            if phrase ~= "" and not text:find(" " .. phrase .. " ", 1, true) then text = text .. phrase .. " " end
+        end
+        return text:sub(2, -2)
+    end
     local rows, seen = {}, {}
     for _, record in ipairs(sources) do
         local hasExactTarget = tostring(record.exactTargetKinds or "") ~= ""
@@ -829,12 +887,13 @@ local function Collect(M, Catalog, buildFailures)
             local label = tostring(record.label or "")
             if pageKey ~= "" and pageKey ~= "search" and label ~= ""
                 and (record.settingKey == "general.kickReadyShowNameplates"
+                    or record.settingKey == "general.anchorToCooldown" and record.nativeAnchor
                     or M.SupportsSearchTarget(pageKey, record.settingKey, record.searchPrepareKind, record.searchPrepareValue)) then
                 local controlPath = tostring(record.controlPath or "")
                 local settingKey = tostring(record.settingKey or "")
                 local actionKey = tostring(record.actionKey or "")
                 local kind = tostring(record.kind or "control")
-                local hint = HintFromControlPath(controlPath, pageKey)
+                local hint = record.editorHint or HintFromControlPath(controlPath, pageKey)
                 if pageKey == "gf_layout" and record.exactSectionId == "scaling" then
                     local tab = tostring(record.exactTargetContracts or ""):match("groupSizingTab=([^=|]+)=")
                     local tabLabel = ({ general = "General", tier10 = "1-10 players", tier20 = "11-20 players",
@@ -851,9 +910,7 @@ local function Collect(M, Catalog, buildFailures)
                             labelNorm, identity,
                             tostring(record.exactSectionId or ""), tostring(record.exactTargetKinds or ""),
                             tostring(record.exactTargetContracts or ""),
-                            Normalize(table.concat({
-                                label, hint, controlPath, pageKey, kind, settingKey, actionKey,
-                            }, " ")) .. "|" .. metadata[record],
+                            BaseText(controlPath, hint, label, pageKey, kind, settingKey, actionKey) .. "|" .. metadata[record],
                         }
                     end
                 end
@@ -900,17 +957,17 @@ local function MergeMetadata(first, second)
     return a .. "\031" .. table.concat(keys, "\031")
 end
 
-local function MergeSelectorContracts(first, second)
+local function MergeSelectorContracts(first, second, keepDisplay)
     local a, b = {}, {}
     for field in (first .. "\t"):gmatch("(.-)\t") do a[#a + 1] = field end
     for field in (second .. "\t"):gmatch("(.-)\t") do b[#b + 1] = field end
     if #a ~= 12 or #b ~= 12 then return nil end
     for i = 1, 12 do
-        if i ~= 10 and i ~= 11 and i ~= 12 and a[i] ~= b[i] then return nil end
+        if not keepDisplay and i ~= 10 and i ~= 11 and i ~= 12 and a[i] ~= b[i] then return nil end
     end
     local baseA, extraA = a[12]:match("^(.-)|(.*)$")
     local baseB, extraB = b[12]:match("^(.-)|(.*)$")
-    if baseA ~= baseB then return nil end
+    if not keepDisplay and baseA ~= baseB then return nil end
     a[12] = baseA .. "|" .. MergeMetadata(extraA, extraB)
     for _, column in ipairs({ 10, 11 }) do
         local separator = column == 10 and "," or "|"
@@ -926,7 +983,7 @@ local function MergeSelectorContracts(first, second)
     return table.concat(a, "\t")
 end
 
-local function Render(lines)
+local function Render(lines, membership)
     local byIdentity, order, conflicts = {}, {}, 0
     for _, line in ipairs(lines) do
         local origin, rest = line:match("^([^\t]*)\t(.*)$")
@@ -943,18 +1000,21 @@ local function Render(lines)
             local extra = rest:match("|([^|]*)$") or ""
             previous.metadata = MergeMetadata(previous.metadata, extra)
             if ORIGIN_RANK[origin] > ORIGIN_RANK[previous.origin] then
-                previous.origin, previous.line = origin, rest
+                previous.origin, previous.line = origin, MergeSelectorContracts(rest, previous.line, true)
             elseif previous.origin == origin then
                 local merged = MergeSelectorContracts(previous.line, rest)
                 if merged then
                     previous.line = merged
                 else
+                    previous.line = MergeSelectorContracts(previous.line, rest, true)
                     conflicts = conflicts + 1
                     local page, label = rest:match("^([^\t]*)\t([^\t]*)\t")
                     io.stderr:write(string.format(
                         "search static index: clients disagree about %s / %s; keeping the first client's row\n",
                         tostring(page), tostring(label)))
                 end
+            else
+                previous.line = MergeSelectorContracts(previous.line, rest, true)
             end
         end
     end
@@ -969,7 +1029,7 @@ local function Render(lines)
     end
     table.sort(unique)
     -- Repeated context is stored once; decoded rows keep their original fields.
-    local contextRows, contextIds = {}, {}
+    local contextRows, contextIds, masks = {}, {}, {}
     local contextColumns = { 1, 2, 3, 6, 7, 9, 10, 11 }
     local function ContextId(value)
         local id = contextIds[value]
@@ -986,6 +1046,7 @@ local function Render(lines)
             end
         end
         local identity, at, edge = fields[8], 1, 0
+        masks[i] = string.char(96 + assert(membership[identity], "missing client membership"))
         for _ = 1, 4 do
             local _, last = identity:find("%2E", at, true)
             if not last then break end
@@ -1043,6 +1104,7 @@ local function Render(lines)
         "M.Search = Search\n",
         "Search.StaticIndexSourceSha256 = \"" .. SOURCE_SHA256 .. "\"\n",
         "Search.StaticIndexRecordCount = " .. tostring(#unique) .. "\n",
+        "Search.StaticIndexClientMasks = \"" .. table.concat(masks) .. "\"\n",
         "Search.StaticIndexContextBlob = [==[" .. contextBlob .. "]==]\n",
         "Search.StaticIndexLocaleKeys = [==[" .. localeBlob .. "]==]\n",
         "Search.StaticIndexMetadataBlob = [==[" .. metadataBlob .. "]==]\n",
@@ -1059,6 +1121,7 @@ local function BuildFlavor(target)
     -- WoW Forever reads the Mainline TOCs, so every manifest follows the matrix row,
     -- not the build target name.
     local suffix = (TargetRow(target)).Suffix
+    nativeEditorRecords = assert(loadfile("tools/menu_native_search_records.lua"))()(target)
     local collected
     _G.__MSUF_EmitSearchStaticIndex = function(M, Catalog, buildFailures)
         collected = Collect(M, Catalog, buildFailures)
@@ -1203,14 +1266,23 @@ if ROWS_ONLY then
     return
 end
 local rowsDirectory = ArgumentValue("--merge-rows")
+local membership = {}
+local clientBits = { Mainline = 1, Forever = 2, Vanilla = 4, TBC = 8, Mists = 16 }
 for _, target in ipairs(BUILD_FLAVORS) do
     local flavorRows = rowsDirectory and ReadFlavorRows(rowsDirectory, target) or BuildFlavorInChild(target)
-    for _, line in ipairs(flavorRows) do rows[#rows + 1] = line end
+    local seen = {}
+    for _, line in ipairs(flavorRows) do
+        rows[#rows + 1] = line
+        local identity = assert(line:match(("^[^\t]*\t" .. ("[^\t]*\t"):rep(7)) .. "([^\t]+)"))
+        if not seen[identity] then
+            membership[identity], seen[identity] = (membership[identity] or 0) + clientBits[target], true
+        end
+    end
     -- Only encoded rows survive a client; release the child pipe/merge temporaries.
     collectgarbage("collect")
 end
 
-local count, text = Render(rows)
+local count, text = Render(rows, membership)
 local toStdout, checkOnly = false, false
 for i = 1, #(arg or {}) do
     if arg[i] == "--stdout" then toStdout = true end

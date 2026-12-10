@@ -10,12 +10,14 @@ does not execute setters or prove in-game rendering.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import csv
 import hashlib
 from functools import lru_cache
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,6 +28,7 @@ from search_static_format import decode_context_rows
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATOR_VERSION = "menu-schema-coverage/4"
+PROJECTION = "tools/menu_schema_coverage.json"
 RECEIPT = "tools/menu_schema_coverage_receipt.json"
 MENU = "MidnightSimpleUnitFrames_Options/Shell/Menu2/"
 INDEXES = ("Search/MSUF_Menu2_Search_StaticIndex_Data_Classic.lua",
@@ -72,6 +75,7 @@ def source_hash(root, include_indexes=True):
     paths.update(root / name for name in (
         "tools/menu_schema_coverage.py", "tools/menu_schema_project.lua", "tools/menu_schema_harness.lua",
         "tools/menu_schema_capture.lua", "tools/search_catalog_harness.lua", "tools/search_static_format.py",
+        "tools/fixtures/menu-7-parity/manifest.tsv", "tools/fixtures/menu-7-parity/exceptions.tsv",
         "tools/classic-client-matrix.tsv", "tools/load-graph.lock"))
     # Follow the generation harness' actual Lua helper references. Deleting an
     # unrelated frozen smoke cannot stale a declaration projection.
@@ -113,8 +117,11 @@ def index_data(root, name, current=True):
         raise ValueError("incomplete search inventory: " + name)
     if current and stamp[1] != menu_hash(root, name == INDEXES[0]):
         raise ValueError("stale search inventory: " + name)
+    masks = re.search(r'StaticIndexClientMasks = "([a-z{|}~]+)"', text)
+    if current and (not masks or len(masks[1]) != len(rows)):
+        raise ValueError("incomplete search client membership: " + name)
     rows = decode_context_rows(text, rows)
-    return {"sourceSha256": stamp[1], "blobSha256": hashlib.sha256(blob[1].encode()).hexdigest(),
+    return {"clientMasksSha256": hashlib.sha256((masks[1] if masks else "").encode()).hexdigest(), "sourceSha256": stamp[1], "blobSha256": hashlib.sha256(blob[1].encode()).hexdigest(),
             "rowCount": len(rows), "identities": sorted(row[7] for row in rows)}, rows
 
 
@@ -194,6 +201,11 @@ def audit(evidence, root):
         if name == INDEXES[1]:
             family.add("Forever")
         built = {row["controlId"] for flavor, client in clients.items() if flavor in family for row in client.get("controls", [])}
+        for flavor in family:
+            editor_ids = clients.get(flavor, {}).get("editorControlIds", [])
+            if not editor_ids or len(set(editor_ids)) != len(editor_ids):
+                issues.append("incomplete native editor declaration inventory: " + flavor)
+            built.update(editor_ids)
         for row in search_rows:
             if row[2] not in SETTING_KINDS:
                 continue
@@ -294,7 +306,7 @@ def load_stream(path):
     return rows
 
 
-def lost_search_identities(previous, current):
+def lost_search_identities(previous, current, migrated=()):
     current = set(current)
     lost = []
     for identity in sorted(set(previous) - current):
@@ -309,12 +321,12 @@ def lost_search_identities(previous, current):
             r"\1%2Ehealthlossstyle",
             replacement,
         )
-        if replacement not in current:
+        if replacement not in current and identity not in migrated:
             lost.append(identity)
     return lost
 
 
-def generate(root, lua, refresh_indexes=False):
+def build_projection(root, lua, refresh_indexes=False):
     before = source_hash(root, include_indexes=False)
     matrix = list(csv.DictReader(read(root / "tools/classic-client-matrix.tsv").splitlines(), delimiter="\t"))
     families = {classic: [row["Suffix"] for row in matrix if (row["IsClassic"] == "true") == classic]
@@ -342,7 +354,17 @@ def generate(root, lua, refresh_indexes=False):
             print(" ".join(command), flush=True)
             subprocess.run(command, cwd=root, env=env, check=True)
             current, _ = index_data(root, name)
-            lost = lost_search_identities(baseline[name]["identities"], current["identities"])
+            # Only the frozen 7.0 controls whose feature, removal or replacement the current
+            # 8.0 menu walk proved may retire. An offered control must still have a search row.
+            migration = {}
+            for flavor in families[classic]:
+                for line in (Path(directory) / (flavor + "-migration.tsv")).read_text(encoding="utf-8").splitlines():
+                    page, control, result = line.split("\t")
+                    identity = "id\x1f" + page + "\x1f" + control.replace("%", "%25").replace(".", "%2E")
+                    migration.setdefault(identity, set()).add(result)
+            retired = {identity for identity, states in migration.items()
+                       if states <= {"layout", "approved", "replaced", "replacement", "hidden"}}
+            lost = lost_search_identities(baseline[name]["identities"], current["identities"], retired)
             print("%s: %d -> %d rows; %d lost" % (name, baseline[name]["rowCount"], current["rowCount"], len(lost)), flush=True)
             if lost:
                 raise ValueError("search rows lost: " + repr(lost))
@@ -368,7 +390,7 @@ def generate(root, lua, refresh_indexes=False):
             initial_env = dict(os.environ)
             initial_env.pop('LUA_INIT', None)
             initial_env['MSUF_SCHEMA_INITIAL_CAPTURE_DIR'] = directory
-            initial = subprocess.run([lua, 'tools/menu_schema_project.lua', '--release-menu', str(root), flavor],
+            initial = subprocess.run([lua, 'tools/menu_schema_project.lua', '--release-menu', '.', flavor],
                                      cwd=root, env=initial_env, capture_output=True, text=True)
             if initial.returncode:
                 raise ValueError(flavor + ': initial schema projection failed: ' + initial.stderr)
@@ -384,7 +406,8 @@ def generate(root, lua, refresh_indexes=False):
             known = {row['controlId'] for row in controls}
             controls.extend(row for key, row in initial_controls.items() if key not in known)
             controls.sort(key=lambda row: row["controlId"])
-            evidence["clients"][flavor] = {"allDeclarationsCaptured": True, "controls": controls}
+            editor_ids = (Path(directory) / (flavor + "-editor.ids")).read_text(encoding="utf-8").splitlines()
+            evidence["clients"][flavor] = {"allDeclarationsCaptured": True, "controls": controls, "editorControlIds": editor_ids}
             # Keep the all-workspace inventory and the default-page inventory
             # distinct. release_menu builds the latter in the real core world.
             evidence["clients"][flavor]["initialControlIds"] = sorted(initial_controls)
@@ -393,6 +416,86 @@ def generate(root, lua, refresh_indexes=False):
     if before != source_hash(root, include_indexes=False):
         raise ValueError("sources changed during page builds; regenerate the projection")
     evidence["sourceSha256"] = source_hash(root)
+    return evidence
+
+
+def write_json(path, value, **options):
+    path.write_bytes((json.dumps(value, indent=2, **options) + "\n").replace("\n", "\r\n").encode())
+
+
+@contextmanager
+def publication_lock(root):
+    # The OS releases this advisory lock if the writer dies. Keep its file
+    # outside the checkout so deleting it cannot split two active writers.
+    checkout = os.path.normcase(str(root.resolve())).encode()
+    lock = Path(tempfile.gettempdir()) / ("msuf-schema-" + hashlib.sha256(checkout).hexdigest() + ".lock")
+    with lock.open("a+b") as handle:
+        if os.name == "nt":
+            import msvcrt
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def publish_refresh(root, stage):
+    # The indexes, projection and receipt have passed the same audit. Replace
+    # from the destination volume and restore every prior file if a write fails.
+    paths = [Path(MENU) / name for name in INDEXES] + [Path(PROJECTION), Path(RECEIPT)]
+    with tempfile.TemporaryDirectory(prefix=".index-refresh-", dir=root) as directory:
+        changes = []
+        for i, relative in enumerate(paths):
+            target = root / relative
+            prior = Path(directory) / f"{i}.prior" if target.exists() else None
+            candidate = Path(directory) / f"{i}.candidate"
+            if prior is not None:
+                shutil.copyfile(target, prior)
+            shutil.copyfile(stage / relative, candidate)
+            changes.append((target, prior, candidate))
+        installed = []
+        try:
+            for target, prior, candidate in changes:
+                candidate.replace(target)
+                installed.append((prior, target))
+        except BaseException:
+            for prior, target in reversed(installed):
+                if prior is None:
+                    target.unlink()
+                else:
+                    prior.replace(target)
+            raise
+
+
+def generate(root, lua, refresh_indexes=False):
+    if not refresh_indexes:
+        return build_projection(root, lua)
+    # Mainline's projection reads the newly generated Classic data. Give both
+    # families and the final full audit the same isolated copy of the checkout.
+    lua = shutil.which(lua) or lua
+    if os.path.isfile(lua):
+        lua = os.path.abspath(lua)
+    original = source_hash(root)
+    with tempfile.TemporaryDirectory(prefix="menu-index-refresh-") as directory:
+        stage = Path(directory)
+        for name in (".github", "tools", "MidnightSimpleUnitFrames", "MidnightSimpleUnitFrames_Options",
+                     "MidnightSimpleUnitFrames_Locales"):
+            shutil.copytree(root / name, stage / name,
+                            ignore=shutil.ignore_patterns("__pycache__", "menu_schema_coverage.json"))
+        if source_hash(stage) != original:
+            raise ValueError("sources changed while staging the search refresh")
+        evidence = build_projection(stage, lua, refresh_indexes=True)
+        _, _, issues = audit(evidence, stage)
+        if issues:
+            raise ValueError("cannot publish invalid search projection: " + "; ".join(issues[:8]))
+        receipt = receipt_from_audit(evidence, stage)
+        write_json(stage / PROJECTION, evidence, ensure_ascii=False)
+        write_json(stage / RECEIPT, receipt, sort_keys=True)
+        with publication_lock(root):
+            if source_hash(root) != original:
+                raise ValueError("sources changed before publishing the search refresh")
+            publish_refresh(root, stage)
     return evidence
 
 
@@ -416,7 +519,7 @@ def main():
             print(issue)
         print("schema receipt: %d/%d proven; %d issues" % (proven, total, len(issues)))
         return bool(issues)
-    path = ROOT / "tools/menu_schema_coverage.json"
+    path = ROOT / PROJECTION
     evidence = json.loads(read(path)) if path.exists() and not args.write else {}
     regenerate = args.write
     checked = None
@@ -431,7 +534,9 @@ def main():
         checked = None
     proven, total, issues = checked if checked is not None else audit(evidence, ROOT)
     if regenerate:
-        path.write_bytes((json.dumps(evidence, ensure_ascii=False, indent=2) + "\n").replace("\n", "\r\n").encode())
+        if not args.refresh_indexes:
+            with publication_lock(ROOT):
+                write_json(path, evidence, ensure_ascii=False)
         counts = {flavor: len(client["initialControlIds"]) for flavor, client in evidence["clients"].items()}
         print("initial declaration counts: " + json.dumps(counts, sort_keys=True))
     if not issues and args.ensure:
@@ -439,9 +544,10 @@ def main():
         receipt = json.loads(read(committed)) if committed.exists() else {}
         if receipt != receipt_from_audit(evidence, ROOT):
             issues.append("committed coverage receipt differs from the full projection")
-    if not issues and (args.write or args.write_receipt):
+    if not issues and not args.refresh_indexes and (args.write or args.write_receipt):
         receipt = receipt_from_audit(evidence, ROOT)
-        (ROOT / RECEIPT).write_bytes((json.dumps(receipt, indent=2, sort_keys=True) + "\n").replace("\n", "\r\n").encode())
+        with publication_lock(ROOT):
+            write_json(ROOT / RECEIPT, receipt, sort_keys=True)
     for issue in issues:
         print(issue)
     print("menu schema: %d/%d proven; %d issues" % (proven, total, len(issues)))
