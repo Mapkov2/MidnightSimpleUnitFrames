@@ -232,31 +232,60 @@ end
 -- The GCD strip: status bar, background, spell and time texts and the spell icon.
 -- The GCD owner supplies both the detached surface and the ordinary player
 -- castbar surface. Only placement/fitting belongs to this workbench.
-local function ApplyGcdSample(mock, canvas, g, key, width, height, S, scale)
+local function HideGcdPreview(mock, box)
+    local samples = mock.cast._featureSamples
+    if samples and samples.gcd then samples.gcd:Hide() end
+    if box.handleGcdBar then box.handleGcdBar:Hide() end
+end
+local function ApplyGcdSample(st, width, height)
+    local mock, canvas, box, g, key, S, scale = st.mock, st.canvas, st.box, st.g, st.key, st.S, st.scale
     local samples = mock.cast._featureSamples
     if not samples then samples = {} mock.cast._featureSamples = samples end
     if key ~= "player" or g.showGCDBar ~= true then
-        if samples.gcd then samples.gcd:Hide() end
+        HideGcdPreview(mock, box)
+        return
+    end
+    local detached = g.gcdBarDetached == true
+    if detached and not st.gcdDetachedVisible then
+        HideGcdPreview(mock, box)
+        return
+    end
+    if not detached and not st.castPreviewVisible then
+        HideGcdPreview(mock, box)
         return
     end
     local runtime = MSUF.Castbars.GCD
-    local detached = g.gcdBarDetached == true
     local field = detached and "gcdDetached" or "gcdAttached"
     local gcd = samples[field]
     if samples.gcd then samples.gcd:Hide() end
     if not gcd then gcd = runtime.CreateSurface(canvas, detached) samples[field] = gcd end
     samples.gcd = gcd
-    if detached then runtime.LayoutSurface(gcd, g, canvas)
-    else gcd:SetSize(width / scale, height / scale) end
-    gcd:SetScale(scale)
-    local cw, ch = canvas:GetWidth(), canvas:GetHeight()
-    local w, h = gcd:GetWidth() * scale, gcd:GetHeight() * scale
-    local x = detached and (cw * .5 + S(tonumber(g.gcdBarX) or 0) - w * .5) or S(12)
-    local y = detached and (ch * .5 + S(tonumber(g.gcdBarY) or -180) - h * .5) or S(8)
-    gcd:ClearAllPoints()
-    gcd:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", max(S(12), min(cw - w - S(12), x)) / scale,
-        max(S(8), min(ch - h - S(8), y)) / scale)
-    runtime.PaintSample(gcd, g)
+    if detached then
+        runtime.LayoutSurface(gcd, g, canvas)
+        local ratio = st.gcdScaleRatio or 1
+        local gcdScale = scale * ratio
+        if gcdScale <= 0 then gcdScale = scale end
+        gcd:SetScale(gcdScale)
+        gcd:SetFrameLevel((mock.cast:GetFrameLevel() or 0) + 1)
+        gcd:ClearAllPoints()
+        gcd:SetPoint("CENTER", mock._body, "CENTER", S(st.gcdOffsetX) / gcdScale, S(st.gcdOffsetY) / gcdScale)
+        runtime.PaintSample(gcd, g)
+        if box.handleGcdBar then
+            local iconPad = g.showGCDBarSpell ~= false and (st.gcdH + 2) * gcdScale or 0
+            box.handleGcdBar:SetSize(max(36, st.gcdW * gcdScale + iconPad), max(18, st.gcdH * gcdScale + 8))
+            st.PlaceHandle(box.handleGcdBar, gcd, -iconPad * 0.5)
+        end
+    else
+        gcd:SetSize(width / scale, height / scale)
+        gcd:SetScale(scale)
+        local cw, ch = canvas:GetWidth(), canvas:GetHeight()
+        local w, h = gcd:GetWidth() * scale, gcd:GetHeight() * scale
+        gcd:ClearAllPoints()
+        gcd:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", max(S(12), min(cw - w - S(12), S(12))) / scale,
+            max(S(8), min(ch - h - S(8), S(8))) / scale)
+        runtime.PaintSample(gcd, g)
+        if box.handleGcdBar then box.handleGcdBar:Hide() end
+    end
 end
 
 -- Everything below that the 20 Hz animation tick reaches (the text handle placers) stays inline: no helper or
@@ -312,13 +341,13 @@ function Castbar.ComposeScene(st)
     if not st.castPreviewVisible then
         if scene then scene:Hide() end
         mock.cast:Hide()
-        if mock.cast._featureSamples and mock.cast._featureSamples.gcd then mock.cast._featureSamples.gcd:Hide() end
         if mock.cast.sizeTag then mock.cast.sizeTag:Hide() end
         box.handleCastbar:Hide()
         box.handleCastbarIcon:Hide()
         box.handleCastbarText:Hide()
         box.handleCastbarTarget:Hide()
         box.handleCastbarTime:Hide()
+        ApplyGcdSample(st, 0, 0)
         return
     end
     mock.cast:Show()
@@ -343,7 +372,9 @@ function Castbar.ComposeScene(st)
         if mock.cast._msufAnchor then mock.cast._msufAnchor.point = nil end
         if st.castDetached then
             box._detachedCastPreview = true
-            box._detachedCastBaseOffsetX, box._detachedCastBaseOffsetY = S(castOffsetX), S(castOffsetY)
+            local castScale = box._mockCastFrameScale or 1
+            if castScale <= 0 then castScale = 1 end
+            box._detachedCastBaseOffsetX, box._detachedCastBaseOffsetY = S(castOffsetX) / castScale, S(castOffsetY) / castScale
             mock.cast:SetPoint("CENTER", mock._body, "CENTER", box._detachedCastBaseOffsetX, box._detachedCastBaseOffsetY)
         elseif key == "player" then
             mock.cast:SetPoint("BOTTOM", mock._body, "TOP", S(castOffsetX), S(castOffsetY))
@@ -402,7 +433,9 @@ function Castbar.ComposeScene(st)
         frame:SetFrameLevel(mock.cast:GetFrameLevel() + 1)
         PlaceCastbarHandles(st, frame)
         local bar = frame.statusBar
-        ApplyGcdSample(mock, st.canvas, g, key, bar:GetWidth() * st.scale, max(1, bar:GetHeight() * st.scale), S, st.scale)
+        ApplyGcdSample(st, bar:GetWidth() * st.scale, max(1, bar:GetHeight() * st.scale))
+    else
+        ApplyGcdSample(st, 0, 0)
     end
     box.handleCastbar:SetSize(
         max(36, scw * (box._mockCastFrameScale or 1)),

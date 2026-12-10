@@ -373,7 +373,7 @@ function Render.Install(Preview, deps)
     deps = deps or Preview.RefreshDeps or {}
     Preview.RefreshDeps = deps
     local renderState = PickFallbackTable(deps, UNIT_RENDER_FALLBACKS, [[
-        RuntimeAppliedPortraitSizeForPreviewKey LiveOffsetForPreviewKey RuntimeVisualScaleForPreviewKey
+        RuntimeAppliedPortraitSizeForPreviewKey LiveOffsetForPreviewKey GcdOffsetForPreviewKey RuntimeVisualScaleForPreviewKey
         RuntimeCastbarVisualScaleForPreviewKey ClampPreviewZoom ResolveDefaultPreviewZoomLock UpdatePreviewZoomControls
         CastbarShowIcon CastbarShowText ReadCastbarNum
         TextScopeGet ]])

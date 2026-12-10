@@ -172,9 +172,20 @@ function Stage.ResolveFrameGeometry(st)
         box._bossBorderInset = max(1, st.floor((tonumber(runtimeSpec.border.thickness) or 1) + 0.5))
     end
     box._bossCastbarGap = 3
+    local gcdDetachedEnabled = key == "player" and g.showGCDBar == true and g.gcdBarDetached == true
+    local gcdDetachedVisible = gcdDetachedEnabled and PreviewLayerWanted(box, "castbar")
+    local gcdW = max(40, min(600, tonumber(g.gcdBarWidth) or 180))
+    local gcdH = max(4, min(50, tonumber(g.gcdBarHeight) or 12))
+    local gcdOffsetX, gcdOffsetY, gcdScaleRatio = 0, -180, 1
+    if gcdDetachedEnabled and RenderState.GcdOffsetForPreviewKey then
+        gcdOffsetX, gcdOffsetY, gcdScaleRatio = RenderState.GcdOffsetForPreviewKey(key, g, conf)
+    end
+    box._mockGcdScaleRatio = gcdScaleRatio
     st.canvas, st.cw, st.ch, st.w, st.h, st.mode, st.hasPortrait = canvas, cw, ch, w, h, mode, hasPortrait
     st.castEnabled, st.castDetached, st.castPreviewVisible = castEnabled, castDetached, castEnabled and PreviewLayerWanted(box, "castbar")
     st.castW, st.castBarH, st.castOffsetX, st.castOffsetY = castW, castBarH, castOffsetX, castOffsetY
+    st.gcdDetachedEnabled, st.gcdDetachedVisible = gcdDetachedEnabled, gcdDetachedVisible
+    st.gcdW, st.gcdH, st.gcdOffsetX, st.gcdOffsetY, st.gcdScaleRatio = gcdW, gcdH, gcdOffsetX, gcdOffsetY, gcdScaleRatio
 end
 
 --- Class power preview spec, embedded/attached/detached power bar geometry,
@@ -458,6 +469,16 @@ function Stage.MeasureLayerFootprint(st)
         wideW = max(wideW, st.castW)
         minX, maxX, minY, maxY = CastbarFootprint(st, minX, maxX, minY, maxY)
     end
+    if st.gcdDetachedVisible then
+        local ratio = st.gcdScaleRatio or 1
+        local gw, gh = st.gcdW * ratio, st.gcdH * ratio
+        local iconPad = st.g.showGCDBarSpell ~= false and (st.gcdH + 2) * ratio or 0
+        local gLeft = (w - gw) * 0.5 + st.gcdOffsetX - iconPad
+        local gBottom = (h - gh) * 0.5 + st.gcdOffsetY
+        wideW = max(wideW, gw + iconPad)
+        minX, maxX = min(minX, gLeft), max(maxX, gLeft + gw + iconPad)
+        minY, maxY = min(minY, gBottom), max(maxY, gBottom + gh)
+    end
     local arenaTrinket = MenuState.ArenaTrinketPreview
     if key == "arena" and arenaTrinket and PreviewLayerWanted(box, "trinket") then
         minX, maxX, minY, maxY = arenaTrinket.Footprint(minX, maxX, minY, maxY, w, h, ExpandAnchoredRect)
@@ -483,7 +504,7 @@ function Stage.MeasureLayerFootprint(st)
     if Auras and Auras.ExpandDispelFootprint then
         minX, maxX, minY, maxY = Auras.ExpandDispelFootprint(runtimeSpec, w, h, minX, maxX, minY, maxY, dispelSymbolWanted)
     end
-    if classPowerWanted or detachedWanted or st.castPreviewVisible or auraFootprintState or box._statusFootprintVisible
+    if classPowerWanted or detachedWanted or st.castPreviewVisible or st.gcdDetachedVisible or auraFootprintState or box._statusFootprintVisible
         or dispelSymbolWanted then
         minX, maxX = minX - 18, maxX + 18
         minY, maxY = minY - 18, maxY + 18

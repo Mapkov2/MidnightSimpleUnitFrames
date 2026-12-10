@@ -27,6 +27,10 @@ local function ClampEffectiveScaleRatio(scale)
 end
 local LiveCastbarFrame = MSUF.UFPreviewCastbar.RuntimeFrame
 local RUNTIME_UNIT = { boss = "boss1", arena = "arena1" }
+local function LiveUnitFrame(key)
+    local runtimeUnit = RUNTIME_UNIT[key] or key
+    return CoreFrame(runtimeUnit) or (runtimeUnit and _G["MSUF_" .. runtimeUnit])
+end
 local function ScaledCenter(frame)
     if not (frame and frame.GetCenter and frame.GetEffectiveScale) then return nil end
     local x, y = frame:GetCenter()
@@ -62,8 +66,7 @@ function Runtime.SpecForPreviewKey(key)
     return type(specs) == "table" and specs[runtimeUnit] or nil
 end
 function Runtime.AppliedPortraitSizeForPreviewKey(key)
-    local runtimeUnit = RUNTIME_UNIT[key] or key
-    local frame = CoreFrame(runtimeUnit) or (runtimeUnit and _G["MSUF_" .. runtimeUnit])
+    local frame = LiveUnitFrame(key)
     local portrait = frame and frame.MSUFSpec and frame.MSUFSpec.portrait
     local holder = frame and frame.MSUFPortraitHolder
     -- Edit Mode displays this applied holder. Only trust it after Portrait.Apply
@@ -81,8 +84,7 @@ function Runtime.AppliedPortraitSizeForPreviewKey(key)
     return width, height
 end
 function Runtime.VisualScaleForPreviewKey(key, targetFrame)
-    local runtimeUnit = RUNTIME_UNIT[key] or key
-    local frame = CoreFrame(runtimeUnit) or (runtimeUnit and _G["MSUF_" .. runtimeUnit])
+    local frame = LiveUnitFrame(key)
     local runtimeEffective = frame and frame.GetEffectiveScale and tonumber(frame:GetEffectiveScale())
     local targetEffective = targetFrame and targetFrame.GetEffectiveScale and tonumber(targetFrame:GetEffectiveScale())
     if runtimeEffective and runtimeEffective > 0 and targetEffective and targetEffective > 0 then
@@ -119,11 +121,31 @@ end
 --- a class power container can hang on the Cooldown Manager. Projecting the applied live geometry mirrors the real
 --- relationship without rewriting the user's saved position.
 function Runtime.LiveOffsetForPreviewKey(key, frame)
-    local runtimeUnit = RUNTIME_UNIT[key] or key
-    local unitFrame = CoreFrame(runtimeUnit) or (runtimeUnit and _G["MSUF_" .. runtimeUnit])
+    local unitFrame = LiveUnitFrame(key)
     local unitX, unitY = ScaledCenter(unitFrame)
     local x, y = ScaledCenter(frame)
     if not (unitX and unitY and x and y) then return nil end
     local unitScale = tonumber(unitFrame:GetEffectiveScale())
     return (x - unitX) / unitScale, (y - unitY) / unitScale, tonumber(frame:GetEffectiveScale()) / unitScale
+end
+--- Where the detached GCD bar sits relative to the live unit frame of `key`: its centre offset in unit-frame units and
+--- its effective-scale ratio against the unit frame. Live detached GCD is anchored CENTER to UIParent at (gcdBarX, gcdBarY)
+--- with scale 1, so computing directly from UIParent + saved offsets matches runtime even while the bar is hidden (idle off)
+--- and tracks drag ticks with zero lag.
+function Runtime.GcdOffsetForPreviewKey(key, g, conf)
+    local gx = tonumber(g and g.gcdBarX) or 0
+    local gy = tonumber(g and g.gcdBarY) or -180
+    local unitFrame = LiveUnitFrame(key)
+    local unitX, unitY = ScaledCenter(unitFrame)
+    local unitScale = unitFrame and unitFrame.GetEffectiveScale and tonumber(unitFrame:GetEffectiveScale())
+    local uiX, uiY = ScaledCenter(UIParent)
+    local uiScale = UIParent and UIParent.GetEffectiveScale and tonumber(UIParent:GetEffectiveScale())
+    if unitX and unitY and unitScale and unitScale > 0 and uiX and uiY and uiScale and uiScale > 0 then
+        local barX = uiX + gx * uiScale
+        local barY = uiY + gy * uiScale
+        return (barX - unitX) / unitScale, (barY - unitY) / unitScale, ClampEffectiveScaleRatio(uiScale / unitScale)
+    end
+    local px = tonumber(conf and conf.offsetX) or 0
+    local py = tonumber(conf and conf.offsetY) or 0
+    return gx - px, gy - py, 1
 end

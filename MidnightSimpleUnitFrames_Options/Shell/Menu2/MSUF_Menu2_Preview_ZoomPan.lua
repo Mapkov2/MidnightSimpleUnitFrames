@@ -218,11 +218,6 @@ local function InstallZoomState(ZoomPan, ctx)
         if oldPoint == "CENTER" and oldRelative == box.canvas and oldRelativePoint == "CENTER" then
             H.ShiftPreviewPanFollowers(box, expectedX - (tonumber(oldX) or 0), expectedY - (tonumber(oldY) or 0))
         end
-        if box._detachedCastPreview and box.mock.cast and box.mock.cast:IsShown() then
-            box.mock.cast:ClearAllPoints()
-            box.mock.cast:SetPoint("CENTER", box.canvas, "CENTER",
-                (tonumber(box._detachedCastBaseOffsetX) or 0) + panX, (tonumber(box._detachedCastBaseOffsetY) or 0) + panY)
-        end
         local point, relative, relativePoint, actualX, actualY = box.mock:GetPoint(1)
         return point == "CENTER" and relative == box.canvas and relativePoint == "CENTER"
             and SameOffset(actualX, expectedX) and SameOffset(actualY, expectedY)

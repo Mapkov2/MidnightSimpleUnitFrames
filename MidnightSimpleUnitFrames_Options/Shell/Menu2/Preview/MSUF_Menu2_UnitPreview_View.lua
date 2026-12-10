@@ -509,11 +509,15 @@ function BoxBuild.Handles(box, s)
             classPower = true, readOffsets = ViewHandles.ReadBarsHandleOffsets, writeOffsets = ViewHandles.WriteBarsHandleOffsets,
             section = "classPower" }, spec[3], COLOR_CLASS_POWER)
     end
-    box.handleCastbar = MakeHandle(box, "castbar", { castbar = true, global = true, section = "castbar" }, "Castbar", COLOR_CAST)
+    box.handleCastbar = MakeHandle(box, "castbar", { castbar = true, global = true,
+        resolveOffsetDelta = ViewHandles.CastbarHandleOffsetDelta, section = "castbar" }, "Castbar", COLOR_CAST)
     for i = 1, #CASTBAR_SUB_HANDLES do
         local spec = CASTBAR_SUB_HANDLES[i]
         box[spec[1]] = MakeHandle(box, spec[2], CastbarSubHandleFields(spec[3], spec[6], spec[7], spec[8]), spec[4], spec[5])
     end
+    box.handleGcdBar = MakeHandle(box, "gcdBar", { gcdBar = true, global = true, defaultX = 0, defaultY = -180,
+        readOffsets = ViewHandles.ReadGcdHandleOffsets, writeOffsets = ViewHandles.WriteGcdHandleOffsets,
+        resolveOffsetDelta = ViewHandles.GcdHandleOffsetDelta, section = "gcdBar" }, "GCD bar", COLOR_CAST)
     if PreviewAuras.CreateHandles then PreviewAuras.CreateHandles(box, MakeHandle) end
     box.statusHandles = { raidgroupname = box.handleRaidGroupName }
     if HAS_BOSS_UNITS then
@@ -633,6 +637,7 @@ do
         RuntimeSpecForPreviewKey = PreviewRuntime.SpecForPreviewKey or Fallbacks.Nil,
         RuntimeAppliedPortraitSizeForPreviewKey = PreviewRuntime.AppliedPortraitSizeForPreviewKey or Fallbacks.Nil,
         LiveOffsetForPreviewKey = PreviewRuntime.LiveOffsetForPreviewKey,
+        GcdOffsetForPreviewKey = PreviewRuntime.GcdOffsetForPreviewKey,
         RuntimeVisualScaleForPreviewKey = RuntimeVisualScaleForPreviewKey,
         RuntimeCastbarVisualScaleForPreviewKey = PreviewRuntime.CastbarVisualScaleForPreviewKey or RuntimeVisualScaleForPreviewKey,
         ClampPreviewZoom = ClampPreviewZoom,

@@ -103,7 +103,7 @@ if MSUF.Client.SupportsPetHappiness == true then
             .. "MSUF_RequestPetHappinessIndicatorRefresh||pet|")
     table.insert(specs.StatusPreview, #specs.StatusPreview, happiness[1])
 end
-if MSUF.Client.IsClassic == true then
+if MSUF.UF.elements.PetXPBar then
     local petXP = StatusRows(
         "statusPetXP|showPetXPBar|petXPBarSize|petXPBarAnchor|petXPBarOffsetX|petXPBarOffsetY|petXPBarLayer|"
             .. "7|8|BOTTOM|0|-5||0.68,0.42,0.95|Pet XP Bar|MSUF_RequestPetXPBarRefresh||pet|")

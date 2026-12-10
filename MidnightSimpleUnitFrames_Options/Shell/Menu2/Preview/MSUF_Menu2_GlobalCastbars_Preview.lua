@@ -88,7 +88,7 @@ local function ResetEmpowerBlinkState(target)
     target._lastEmpowerStageTick, target._lastEmpowerProgress = nil, nil
 end
 function GP.ActiveCastbarPreview()
-    local entry = M.cache and M.cache.uf_editor
+    local entry = M.cache and M.cache.frame_defaults
     local ui = entry and entry.editorUI
     local preview = ui and ui.castPreview
     if preview and preview.editorHost:IsVisible() then return preview end
@@ -107,7 +107,7 @@ function M.SetCastbarPreviewUnit(unit)
         end
     end
     -- The unit also retargets the out-of-menu castbar preview, as the 7.0 page's unit segment did.
-    if M.activeKey == "uf_editor" then M.RequestBossPagePreviewForKey("uf_editor") end
+    if M.activeKey == "frame_defaults" then M.RequestBossPagePreviewForKey("frame_defaults") end
     return true, unit
 end
 function M.SetCastbarPreviewType(kind, progress)
@@ -309,6 +309,87 @@ local function PaintScene(self, kind, unit, width, height, scale, now)
     self.scene, self.frame = scene, scene:Frame()
     self.paintedUnit, self.paintedKind, self.paintedInterrupt = unit, kind, sample.interrupted
 end
+local EXTRA_CAST_SPECS = {
+    { key = "target", kind = "CAST", name = "Dark Ritual", icon = 136197, duration = 2.6, phaseOffset = 0.28, notInterruptible = true },
+    { key = "player", kind = "CHANNEL", name = "Mind Flay", icon = 136208, duration = 3.6, phaseOffset = 0.56, notInterruptible = false },
+}
+local function HideExtraCastbars(self)
+    local extras = self.extraCastbars
+    if not extras then return end
+    for i = 1, #extras do
+        local entry = extras[i]
+        if entry.root and entry.root:IsActive() then entry.root:Deactivate() end
+        if entry.row then entry.row:Hide() end
+    end
+end
+local function EnsureExtraCastbars(self)
+    if self.extraCastbars then return self.extraCastbars end
+    local extras = {}
+    for i = 1, #EXTRA_CAST_SPECS do
+        local row = PixelLayoutRegion(CreateFrame("Frame", nil, self.editorHost))
+        row:SetSize(max(1, self.castRow:GetWidth()), 26)
+        row:Hide()
+        local root = MSUF.GF.NewPreviewScene(row)
+        row:HookScript("OnHide", function() root:Deactivate() end)
+        extras[i] = { row = row, root = root, sample = {}, tick = {},
+            opts = { point = "CENTER", x = 0, y = 0 } }
+        extras[i].opts.sample = extras[i].sample
+    end
+    self.extraCastbars = extras
+    return extras
+end
+local function PaintExtraCastbars(self, width, height, scale)
+    if self.part ~= "Castbar" or not self.castRow:IsVisible() then
+        HideExtraCastbars(self)
+        return
+    end
+    local extras = EnsureExtraCastbars(self)
+    local barVisualH = max(16, floor(height * scale + 0.5))
+    local step = barVisualH + max(8, floor(6 * scale + 0.5))
+    local rowW = max(1, self.castRow:GetWidth())
+    local baseProgress = max(0, min(1, self.progress or 0))
+    local pClass = PlayerClass()
+    for i = 1, #EXTRA_CAST_SPECS do
+        local spec = EXTRA_CAST_SPECS[i]
+        local entry = extras[i]
+        entry.row:SetSize(rowW, barVisualH + 8)
+        entry.row:ClearAllPoints()
+        entry.row:SetPoint("CENTER", self.castRow, "CENTER", 0, -i * step)
+        entry.row:Show()
+        if not entry.root:IsActive() then entry.root:Activate() end
+        local sample = entry.sample
+        for field in pairs(sample) do sample[field] = nil end
+        local progress = baseProgress + spec.phaseOffset
+        if progress > 1 then progress = progress - floor(progress) end
+        sample.class = pClass
+        sample.kind = spec.kind
+        sample.name = M.Tr(spec.name)
+        sample.icon = spec.icon
+        sample.duration = spec.duration
+        sample.progress = progress
+        sample.notInterruptible = spec.notInterruptible
+        sample.targetName = M.Tr("Cleave Training Dummy")
+        if spec.key == "player" then sample.latency, sample.latencyMS = 0.12, 50 end
+        entry.opts.width, entry.opts.height, entry.opts.scale = width, height, scale
+        local scene = entry.root:Castbar(spec.key, entry.opts)
+        entry.scene = scene
+        local castRounded = MSUF.Castbars and MSUF.Castbars.Rounded and MSUF.Castbars.Rounded.RoundedCastbar_RefreshFrame
+        if castRounded and scene and scene:Frame() then castRounded(scene:Frame()) end
+    end
+end
+local function TickExtraCastbars(self)
+    if self.part ~= "Castbar" or not self.extraCastbars then return end
+    local baseProgress = max(0, min(1, self.progress or 0))
+    for i = 1, #EXTRA_CAST_SPECS do
+        local entry = self.extraCastbars[i]
+        if entry and entry.scene and entry.row:IsVisible() then
+            local progress = baseProgress + EXTRA_CAST_SPECS[i].phaseOffset
+            if progress > 1 then progress = progress - floor(progress) end
+            entry.tick.progress = progress
+            entry.scene:Tick(entry.tick)
+        end
+    end
+end
 --- An animation tick moves the fill and the time text only; a change of unit, type or interrupt, and the empower
 --- stage blink, repaint the scene.
 local function PreviewAnimate(self)
@@ -330,12 +411,13 @@ local function PreviewAnimate(self)
                     scene.blinking = stage ~= nil
                 end
             end
+            TickExtraCastbars(self)
             return
         end
     end
     self:Refresh()
 end
-local function FittedCastbarSize(row, unit, g)
+local function FittedCastbarSize(row, unit, g, maxScale)
     local width, height = ReadPreviewCastbarSize(unit, g)
     local span = width
     if CastbarPreview.ShowIcon(unit, g) then
@@ -343,7 +425,8 @@ local function FittedCastbarSize(row, unit, g)
         local icon = CastbarPreview.ReadNumber(g, unit, "IconSize", "bossCastIconSize", height)
         span = span + max(0, -x) + max(0, x + min(128, max(6, icon)) - width)
     end
-    return width, height, min(1, max(1, row:GetWidth() - 8) / max(1, span))
+    local cap = max(1, tonumber(maxScale) or 1)
+    return width, height, min(cap, max(1, row:GetWidth() - 8) / max(1, span))
 end
 local function PaintGCD(self)
     local g, gcd = G(), MSUF.Castbars.GCD
@@ -374,8 +457,12 @@ end
 local function PreviewRefresh(self)
     if not self.editorHost:IsVisible() or M.IsConfigCombatLocked() then return end
     if self.gcdFrame and self.part ~= "GCD bar" then self.gcdFrame:Hide() end
-    if M.TimerBarPreview.Refresh(self) then return end
+    if M.TimerBarPreview.Refresh(self) then
+        HideExtraCastbars(self)
+        return
+    end
     if self.part == "GCD bar" then
+        HideExtraCastbars(self)
         if self.scene then self.scene:Hide() end
         PaintGCD(self)
         return
@@ -384,8 +471,12 @@ local function PreviewRefresh(self)
     local kind = self.castType or "normal"
     local unit = self.layoutUnit or "player"
     local g = (type(G) == "function" and G()) or {}
-    local realW, realH, scale = FittedCastbarSize(self.castRow, unit, g)
+    local maxScale = self.zoomScale or 1
+    local realW, realH, scale = FittedCastbarSize(self.castRow, unit, g, maxScale)
     PaintScene(self, kind, unit, realW, realH, scale, now)
+    local castRounded = MSUF.Castbars and MSUF.Castbars.Rounded and MSUF.Castbars.Rounded.RoundedCastbar_RefreshFrame
+    if castRounded and self.frame then castRounded(self.frame) end
+    PaintExtraCastbars(self, realW, realH, scale)
 end
 local function BuildPreviewCastRow(box, preview, barW)
     local castRow = PixelLayoutRegion(CreateFrame("Frame", nil, box))
@@ -458,7 +549,12 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     end
     local units = M.FilterSupportedUnitValues({ { key = "player", text = "Player" }, { key = "target", text = "Target" },
         { key = "focus", text = "Focus" }, { key = "boss", text = "Boss" }, { key = "arena", text = "Arena" } })
-    for _, item in ipairs(units) do item.value = item.key end
+    local unitWidth = 140
+    for _, item in ipairs(units) do
+        item.value = item.key
+        item.text = M.Format("Preview as %s", M.Tr(item.text))
+        unitWidth = max(unitWidth, T.MeasureTabWidth(item.text, 92) + 10)
+    end
     local function Selector(title, values, width)
         local selector = W.Dropdown(host, title, values, width)
         selector._msuf2Title:Hide()
@@ -470,7 +566,7 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     end
     local choice = Selector("Preview", choices, 156)
     choice:SetPoint("TOPLEFT", 8, -8)
-    local unit = Selector("Frame", units, 84)
+    local unit = Selector("Preview as:", units, unitWidth)
     local replay = T.Button(host, "Interrupt", 74, 24, { noSearch = true, history = false })
     replay:SetScript("OnClick", function() preview:PlayShake(nil, true) end)
     preview.typeButton, preview.unitButton = choice, unit
@@ -481,21 +577,20 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     hint:SetJustifyH("LEFT")
     timerCanvas:SetPoint("LEFT", castSlot, "LEFT")
     timerCanvas:SetPoint("RIGHT", castSlot, "RIGHT")
-    local _, _, _, _, slotY = castSlot:GetPoint(1)
     local function Layout(_, w, h)
-        -- Both timer axes use the very same cast slot at their default position.
+        -- Both timer axes use the very same cast slot at their default position (y = -42).
         -- Keep the canvas symmetric about that slot even when the editor resizes.
-        timerCanvas:SetHeight(max(1, (h or host:GetHeight()) - 2 * (math.abs(slotY) + 8)))
+        timerCanvas:SetHeight(max(1, (h or host:GetHeight()) - 100))
         local width = max(1, (w or host:GetWidth()) - 16)
         choice:SetWidth(min(156, width))
-        unit:SetWidth(min(84, width))
+        unit:SetWidth(min(unitWidth, width))
         replay:SetWidth(min(74, width))
         unit:ClearAllPoints()
-        if width >= 246 then unit:SetPoint("LEFT", choice, "RIGHT", 6, 0)
+        if width >= 162 + unitWidth then unit:SetPoint("LEFT", choice, "RIGHT", 6, 0)
         else unit:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -4) end
         replay:ClearAllPoints()
-        if width >= 326 or (width >= 164 and width < 246) then replay:SetPoint("LEFT", unit, "RIGHT", 6, 0)
-        elseif width >= 246 then replay:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -4)
+        if width >= 242 + unitWidth or (width >= 80 + unitWidth and width < 162 + unitWidth) then replay:SetPoint("LEFT", unit, "RIGHT", 6, 0)
+        elseif width >= 162 + unitWidth then replay:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -4)
         else replay:SetPoint("TOPLEFT", unit, "BOTTOMLEFT", 0, -4) end
     end
     Layout()
@@ -536,6 +631,7 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     host:SetScript("OnHide", function()
         box:SetScript("OnUpdate", nil)
         if preview.root then preview.root:Deactivate() end
+        HideExtraCastbars(preview)
         preview.part = nil
     end)
     function preview:ShowPart(part)

@@ -60,6 +60,14 @@ function EditorPreview.Open(box, handle, source)
     return part ~= nil and onSelect(tab, part, handle, source) ~= false
 end
 
+-- The preview and Edit Mode shortcuts both open the size control of the picked text slot.
+function EditorPreview.TextSlotSetting(part, slot)
+    if not (part and slot) then return end
+    for _, row in ipairs(part.settings) do
+        if row.textSlot == slot and row.control:match("%.slot%.size$") then return row end
+    end
+end
+
 -- Keep the preview's current drag selection while the inspector shows its text size.
 function EditorPreview.InspectPart(ui, part, handle, source)
     local kind, slot, sizeRow
@@ -72,16 +80,8 @@ function EditorPreview.InspectPart(ui, part, handle, source)
         if not slot and source == "click" and handle._slotRegions then
             slot = M.PreviewHelpers.TextSlotAtCursor(handle._slotRegions)
         end
-        local section = ui.partByKey[part]
-        if slot and section then
-            for _, row in ipairs(section.settings) do
-                if row.textSlot == slot and row.control:match("%.slot%.size$") then
-                    ui.inspectorPanel:SetVerticalScroll(0)
-                    sizeRow = row
-                    break
-                end
-            end
-        end
+        sizeRow = EditorPreview.TextSlotSetting(ui.partByKey[part], slot)
+        if sizeRow then ui.inspectorPanel:SetVerticalScroll(0) end
     end
     local selected = ui:SelectPart(part, false, sizeRow, sizeRow and "basics")
     -- A pick from the preview does not go through adapter.Select: the sample layers follow the inspected part here.
@@ -168,7 +168,7 @@ local function MeasureView(box)
     AddViewFrame(ov, mock.classPower, canvas, false)
     local samples = mock.cast._featureSamples
     local gcd = samples and samples.gcd
-    if gcd and gcd:IsShown() then AddViewFrame(ov, gcd, canvas, true) end
+    if gcd and gcd:IsShown() then AddViewFrame(ov, gcd, canvas, not gcd._msufDetachedGCD) end
     local handles = box.handles
     for i = 1, #handles do
         local handle = handles[i]

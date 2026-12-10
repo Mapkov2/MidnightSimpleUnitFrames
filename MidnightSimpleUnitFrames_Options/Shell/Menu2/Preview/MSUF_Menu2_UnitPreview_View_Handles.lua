@@ -84,10 +84,11 @@ local function UnitPreviewHandleNavigationKey(handle, pageKey)
     if Preview.ResolveUnitHandleSection(handle, pageKey) == "classPower" then return "classpower" end
     return pageKey or M2.activeKey
 end
--- Class power belongs to the Player preview, the PvP trinket to Arena.
+-- Class power and GCD bar belong to the Player preview, the PvP trinket to Arena.
 local function ExposesHandle(handle, previewUnitKey)
     local fields = handle._fields or {}
     return not (fields.classPower == true and previewUnitKey ~= "player")
+        and not (fields.gcdBar == true and previewUnitKey ~= "player")
         and not (handle._key == "arenaTrinket" and previewUnitKey ~= "arena")
 end
 -- A handle's records: the handle and its open-settings gear, built here when no hover or selection built it yet.
@@ -312,6 +313,43 @@ local function WriteCastbarSubOffsets(handle, x, y, reason)
     RefreshCastbarRuntime(box, key, reason)
     return true
 end
+local function ReadGcdHandleOffsets(handle)
+    local box = handle and handle._preview
+    local _, g = UnitDB(box and box.key)
+    local x = g and tonumber(g.gcdBarX) or 0
+    local y = g and tonumber(g.gcdBarY) or -180
+    return x, y, "gcdBarX", "gcdBarY"
+end
+local function WriteGcdHandleOffsets(handle, x, y, reason)
+    local box = handle and handle._preview
+    local clampedX = math.max(-2000, math.min(2000, RoundOffset(x)))
+    local clampedY = math.max(-1500, math.min(1500, RoundOffset(y)))
+    local gcd = MSUF.Castbars and MSUF.Castbars.GCD
+    if gcd and gcd.SetDetachedPosition then
+        if not gcd.SetDetachedPosition({ x = clampedX, y = clampedY }) then return false end
+    else
+        local _, g = UnitDB(box and box.key)
+        if not g then return false end
+        g.gcdBarX, g.gcdBarY = clampedX, clampedY
+    end
+    ApplyPanelUnit(box and box._msufPanel, "player", reason or "UNIT_PREVIEW_GCD_MOVE")
+    return true
+end
+local function GcdHandleOffsetDelta(handle, dx, dy)
+    if not (handle and handle._dragging) then return dx, dy end
+    local box = handle._preview
+    local ratio = tonumber(box and box._mockGcdScaleRatio) or 1
+    if ratio <= 0 then ratio = 1 end
+    return dx / ratio, dy / ratio
+end
+local function CastbarHandleOffsetDelta(handle, dx, dy)
+    if not (handle and handle._dragging) then return dx, dy end
+    local box = handle._preview
+    if not (box and box._detachedCastPreview) then return dx, dy end
+    local ratio = tonumber(box._mockCastFrameScale) or 1
+    if ratio <= 0 then ratio = 1 end
+    return dx / ratio, dy / ratio
+end
 local function MenuHistoryLabel(handle, action)
     local label = handle and (handle._label or handle._key) or "Preview element"
     return tostring(action or "Move") .. ": " .. tostring(label or "Preview element")
@@ -522,7 +560,7 @@ local function UnitPreviewLayerForHandle(key, fields)
     if fields.portrait then return "portrait" end
     if fields.detachedPower then return "power" end
     if fields.classPower then return "classPower" end
-    if fields.castbar or fields.section == "castbar" then return "castbar" end
+    if fields.castbar or fields.gcdBar or fields.section == "castbar" or fields.section == "gcdBar" then return "castbar" end
     if fields.statusRefresh or fields.section == "status" then return "status" end
     if key == "name" then return "nameText" end
     if tostring(key or ""):match("^hp") then return "hpText" end
@@ -533,7 +571,9 @@ M2.Assign(Handles, {
     UnitPreviewTextMovesTogether = UnitPreviewTextMovesTogether,
     ApplyCastbarRuntimeForKey = ApplyCastbarRuntimeForKey, ReadBarsHandleOffsets = ReadBarsHandleOffsets,
     WriteBarsHandleOffsets = WriteBarsHandleOffsets, ReadCastbarSubOffsets = ReadCastbarSubOffsets,
-    WriteCastbarSubOffsets = WriteCastbarSubOffsets, BeginMenuHistory = BeginMenuHistory,
+    WriteCastbarSubOffsets = WriteCastbarSubOffsets, ReadGcdHandleOffsets = ReadGcdHandleOffsets,
+    WriteGcdHandleOffsets = WriteGcdHandleOffsets, GcdHandleOffsetDelta = GcdHandleOffsetDelta,
+    CastbarHandleOffsetDelta = CastbarHandleOffsetDelta, BeginMenuHistory = BeginMenuHistory,
     CommitMenuHistory = CommitMenuHistory, CheckpointMenuHistory = CheckpointMenuHistory,
     OpenPreviewHandleSettings = OpenPreviewHandleSettings, NameHandleOffsetDelta = NameHandleOffsetDelta,
     PreviewTextKindSlotForKey = PreviewTextKindSlotForKey, StorePreviewTextSelection = StorePreviewTextSelection,

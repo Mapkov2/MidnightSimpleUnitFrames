@@ -310,7 +310,7 @@ function Stage.FinalizeLayersAndHandles(st)
     available.portrait = st.hasPortrait
     available.power = st.powerEnabled == true
     available.classPower = st.classPowerOn
-    available.castbar = st.castEnabled
+    available.castbar = st.castEnabled or st.gcdDetachedEnabled == true
     local lanes = st.auraPreviewState
     available.buff, available.debuff = AuraLaneAvailable(lanes, "buff"), AuraLaneAvailable(lanes, "debuff")
     available.auras = false

@@ -3,12 +3,12 @@ local M = MSUF.MSUF2
 local Sample = {}
 M.SharedFrameSample = Sample
 
-local appearances = { { "buff", "Buffs" }, { "debuff", "Debuffs" },
-    { "playerDefensives", "Defensive Buffs" }, { "targetDots", "Dots on target" } }
+local appearances = { { "buff", "Auras" }, { "debuff", "Auras" },
+    { "playerDefensives", "Auras" }, { "targetDots", "Auras" } }
 local regions = {
     { "hpBar", "Health", 1 }, { "targetPowerBar", "Power", 2 },
     { "incomingHealBar", "Absorb and heal prediction", 3 }, { "absorbBar", "Absorb and heal prediction", 3 },
-    { "healAbsorbBar", "Absorb and heal prediction", 3 }, { "MSUFPortraitHolder", "Portrait", 4 },
+    { "healAbsorbBar", "Absorb and heal prediction", 3 },
     { "nameText", "Name and texts", 5 }, { "hpText", "Name and texts", 5 },
     { "hpTextLeft", "Name and texts", 5 }, { "hpTextCenter", "Name and texts", 5 },
     { "powerText", "Name and texts", 5 }, { "powerTextLeft", "Name and texts", 5 },
@@ -20,9 +20,23 @@ local regions = {
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local CAST_SLOT_Y = -42
 local STRIP_Y, STRIP_H = 37, 23
+local GROUP_TOP_Y, GROUP_STRIP_H = -54, 48
+local GROUP_BOTTOM = math.abs(GROUP_TOP_Y) + GROUP_STRIP_H
+local GROUP_TILE_W, GROUP_TILE_H = 114, 32
 local MAX_SCALE = 2.5
--- The frame, its aura strip and its cast scale as one, so their gaps hold. The strip's top edge is the farthest
--- point from the frame's centre (the cast sits closer), so it sets the height one scale step needs.
+local EMPTY_CONF = {}
+local function IsTimerOrGCDPart(part)
+    return part == "GCD bar" or part == "Timer bars"
+        or (type(part) == "string" and part:sub(1, 6) == "timer:")
+end
+local function PositionCastSlot(self, y)
+    if self.castSlotY == y then return end
+    self.castSlotY = y
+    self.castSlot:ClearAllPoints()
+    self.castSlot:SetPoint("LEFT", self.host, "LEFT", 12, y)
+    self.castSlot:SetPoint("RIGHT", self.host, "RIGHT", -12, y)
+end
+-- The frame, its aura strip, its cast and the compact Party/Raid sample strip scale as one, so their gaps hold.
 -- Only a new host size or another detail mode changes the fit; a repaint after a setting write skips it.
 local function Fit(self)
     self.fitDirty = false
@@ -30,13 +44,19 @@ local function Fit(self)
     -- The portrait sits outside the frame's own width: reserve it on both sides so the centred dummy never clips.
     local portrait = frame.MSUFPortraitHolder
     local width = frame:GetWidth() + (portrait and portrait:IsShown() and 2 * portrait:GetWidth() or 0)
+    local timerMode = self.hasDetail and self.isTimerDetail
+    local halfHeight = timerMode and (STRIP_Y + STRIP_H) or GROUP_BOTTOM
     local fit = math.min(math.max(1, self.host:GetWidth() - 24) / width,
-        math.max(1, self.host:GetHeight() - 16) / (2 * (STRIP_Y + STRIP_H)))
-    -- A castbar part keeps the dummy at 1:1 above its cast editor.
-    local scale = math.min(self.hasDetail and 1 or MAX_SCALE, fit)
+        math.max(1, self.host:GetHeight() - (timerMode and 16 or 44)) / (2 * halfHeight))
+    -- Keep the zoomed-in view on Castbars so clicking Castbar never jumps out; only 1:1 Timer/GCD drag modes use scale 1.
+    local scale = math.min(timerMode and 1 or MAX_SCALE, fit)
     if self.scale ~= scale then
         self.scale = scale
         self.body:SetScale(scale)
+    end
+    PositionCastSlot(self, timerMode and CAST_SLOT_Y or (CAST_SLOT_Y * scale))
+    if self.ui.castPreview then
+        self.ui.castPreview.zoomScale = timerMode and 1 or scale
     end
 end
 local function Click(button)
@@ -44,6 +64,21 @@ local function Click(button)
     if sample.ui.scope ~= "all frames" or not button:IsVisible() or M.IsConfigCombatLocked() then return end
     sample.picked = button
     if sample.ui:SelectPart(button.part, false) then sample:ShowPart(button.part) end
+end
+local function EnterLink(button)
+    local sample = button.sample
+    local ui = sample and sample.ui
+    local part = ui and ui.partByKey and ui.partByKey[button.part]
+    if not part or not GameTooltip then return end
+    local adapter = ui.mod and ui.mod.adapter
+    local label = (adapter and adapter.PartLabel and adapter.PartLabel(part, ui.scope)) or part.label or part.key
+    GameTooltip:SetOwner(button, "ANCHOR_CURSOR")
+    GameTooltip:SetText(M.Format("Click to edit: %s", M.Tr(label)), 1, 1, 1)
+    GameTooltip:AddLine(M.Tr("Style preview only. Move frames in Unitframes or Party/Raid Frames."), 0.72, 0.76, 0.82, true)
+    GameTooltip:Show()
+end
+local function LeaveLink()
+    if GameTooltip then GameTooltip:Hide() end
 end
 local function Link(sample, key, part, visual, level)
     local button = sample.links[key]
@@ -55,6 +90,8 @@ local function Link(sample, key, part, visual, level)
         button = CreateFrame("Button", nil, sample.body)
         button.part, button.sample = part, sample
         button:SetScript("OnClick", Click)
+        button:SetScript("OnEnter", EnterLink)
+        button:SetScript("OnLeave", LeaveLink)
         local hover = button:CreateTexture(nil, "HIGHLIGHT")
         local c = M.Theme.colors.accent
         hover:SetColorTexture(c[1], c[2], c[3], 0.18)
@@ -87,6 +124,34 @@ local function Highlight(sample)
     sample.outline:SetPoint("TOPLEFT", anchor, "TOPLEFT", -2, 2)
     sample.outline:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 2, -2)
 end
+local groupTileRegions = {
+    { "hpBar", "Health", 1 }, { "targetPowerBar", "Power", 2 },
+    { "incomingHealBar", "Absorb and heal prediction", 3 }, { "absorbBar", "Absorb and heal prediction", 3 },
+    { "nameText", "Name and texts", 5 }, { "hpText", "Name and texts", 5 },
+}
+local function PaintGroupLinks(sample)
+    local tiles = sample.groupTiles
+    if not tiles then return end
+    for i = 1, #tiles do
+        local tf = tiles[i]:Frame()
+        for _, spec in ipairs(groupTileRegions) do
+            local key, part, level = spec[1], spec[2], spec[3]
+            local visual = tf[key]
+            if visual and level == 3 then visual = visual:GetStatusBarTexture() end
+            Link(sample, "gf" .. i .. "_" .. key, part, sample.hasDetail and nil or visual, level)
+        end
+    end
+end
+local function HideGroupLinks(sample)
+    local tiles = sample.groupTiles
+    if not tiles then return end
+    for i = 1, #tiles do
+        for _, spec in ipairs(groupTileRegions) do
+            local btn = sample.links["gf" .. i .. "_" .. spec[1]]
+            if btn then btn:Hide() end
+        end
+    end
+end
 local function PaintLinks(sample, frame)
     wipe(sample.firstLink)
     for _, spec in ipairs(regions) do
@@ -95,10 +160,120 @@ local function PaintLinks(sample, frame)
         if visual and level == 3 then visual = visual:GetStatusBarTexture() end
         Link(sample, key, part, visual, level)
     end
-    Link(sample, "body", "Whole frame", frame, 0)
+    Link(sample, "body", "Health", frame, 0)
     M.UnitEditorAuraRows.PaintPreviewAuras(M.UnitEditorAuraRows.PreviewProfile(), PaintAuraLinks, sample)
     Link(sample, "cast", "Castbar", sample.cast:Frame(), 1)
+    if sample.hasDetail then HideGroupLinks(sample) else PaintGroupLinks(sample) end
     if not sample.hasDetail then Highlight(sample) end
+end
+local function ResolveSharedUnitShape()
+    local db = MSUF.UF.Config.GetDB()
+    local bars = db and db.bars
+    if type(bars) ~= "table" then return "SQUARE" end
+    if bars.slantedBarsEnabled == true and bars.slantedUnitFrames ~= false then
+        return "SLANTED"
+    end
+    if bars.roundedFramesEnabled == true and bars.roundedUnitFrames ~= false then
+        return "ROUNDED"
+    end
+    return "SQUARE"
+end
+local function ResolveSharedGroupShape()
+    local db = MSUF.UF.Config.GetDB()
+    local bars = db and db.bars
+    if type(bars) ~= "table" then return "SQUARE" end
+    if bars.slantedBarsEnabled == true and bars.slantedGroupFrames ~= false then
+        return "SLANTED"
+    end
+    if bars.roundedFramesEnabled == true and bars.roundedGroupFrames ~= false then
+        return "ROUNDED"
+    end
+    return "SQUARE"
+end
+local function SharedShapeSig(db, shape)
+    local bars = db and db.bars
+    if not bars then return shape end
+    return shape .. ":" .. tostring(bars.roundedCornerStrength or 3)
+        .. ":" .. tostring(bars.slantedBarDirection or "RIGHT_DOWN")
+        .. ":" .. tostring(bars.roundedPowerBars ~= false)
+        .. ":" .. tostring(bars.slantedPowerBars ~= false)
+end
+local GROUP_TILE_MASK = {
+    Health = true, Power = true, Prediction = true, Borders = true,
+    Text = true, NameText = true, HealthText = true, Alpha = true,
+}
+local function CreateGroupStrip(sample)
+    local strip = CreateFrame("Frame", nil, sample.body)
+    strip:SetSize(232, GROUP_STRIP_H)
+    strip:SetPoint("TOP", sample.body, "CENTER", 0, GROUP_TOP_Y)
+    local caption = M.Theme.Font(strip, "GameFontHighlightSmall", M.Tr("Party / Raid"), M.Theme.colors.muted, "body")
+    caption:SetPoint("TOP", strip, "TOP", 0, 0)
+    caption:SetJustifyH("CENTER")
+    sample.groupStrip, sample.groupCaption = strip, caption
+    local specs = {
+        { unit = "targettarget", point = "BOTTOMLEFT",
+            sample = { name = "Aelin", player = true, class = "WARRIOR", hp = 0.84, power = 0.36,
+                powerType = 1, powerToken = "RAGE", powerMax = 100, incoming = 0.10, absorb = 0.08,
+                inline = false, omitUnitAuras = true } },
+        { unit = "target", point = "BOTTOMRIGHT",
+            sample = { name = "Bram", player = true, class = "PRIEST", hp = 0.62, power = 0.78,
+                powerType = 0, powerToken = "MANA", powerMax = 240000, incoming = 0.14, absorb = 0.10,
+                reaction = "friendly", inline = false, omitUnitAuras = true } },
+    }
+    sample.groupTiles = {}
+    for i, info in ipairs(specs) do
+        local tile = sample.root:Unit(info.unit, { sample = info.sample })
+        if tile then
+            tile.elementMask = GROUP_TILE_MASK
+            local frame = tile:Frame()
+            frame:SetParent(strip)
+            frame:ClearAllPoints()
+            frame:SetPoint(info.point, strip, info.point, 0, 0)
+            frame._msufScenePlaced = true
+            frame._msufRUFDirectionConfig = EMPTY_CONF
+            frame._msufRUFScopeGroup = true
+            local tileConf = {
+                width = GROUP_TILE_W, height = GROUP_TILE_H, portraitMode = "OFF",
+                showPowerBar = true, powerBarHeight = 4, showName = true, showHP = true, showPower = false,
+                nameTextAnchor = "LEFT", nameOffsetX = 4, nameOffsetY = 0,
+                textLeft = "NONE", textCenter = "NONE", textRight = "PERCENT", hpTextMode = "PERCENT",
+                hpOffsetX = -4, hpOffsetY = 0,
+                nameFontSize = 10, hpFontSize = 10, hpTextRightFontSize = 10,
+                showLeaderIcon = false, showRaidMarker = false, showLevel = false, showCombatIndicator = false,
+                showRestingIndicator = false, showPvPIndicator = false, showIncomingRes = false,
+                showStatusText = false, showThreat = false, showInlineToT = false,
+            }
+            local tileMeta = {}
+            local tileProfile = setmetatable({ [info.unit] = tileConf }, tileMeta)
+            function tile:Compile()
+                local db = MSUF.UF.Config.GetDB()
+                local apply, history = MSUF.ApplyService, MSUF.History
+                local stamp = apply and history and apply.writeSerial
+                local serial = MSUF.UF.Config.serial
+                local shape = ResolveSharedGroupShape()
+                local sig = SharedShapeSig(db, shape)
+                local f = self:Frame()
+                f._msufRUFDirectionConfig = EMPTY_CONF
+                f._msufRUFScopeGroup = true
+                f._msufRUFForcedStyle = shape
+                if self.spec and stamp ~= nil and stamp == self._tileStamp and db == self._tileDB
+                    and serial == self._tileSerial and sig == self._tileShape
+                    and not (history and history.IsHistoryWriteOpen()) then
+                    return self.spec
+                end
+                local generalSize = db and db.general and tonumber(db.general.fontSize) or 14
+                local compactSize = math.max(8, math.min(11, generalSize - 3))
+                tileConf.nameFontSize = compactSize
+                tileConf.hpFontSize = compactSize
+                tileConf.hpTextRightFontSize = compactSize
+                tileMeta.__index = db
+                self._tileStamp, self._tileDB, self._tileSerial, self._tileShape = stamp, db, serial, sig
+                self.spec = MSUF.UF.Config.CompileSpec(info.unit, self.spec, true, tileProfile)
+                return self.spec
+            end
+            sample.groupTiles[#sample.groupTiles + 1] = tile
+        end
+    end
 end
 local function CreateAuras(sample)
     local strip = CreateFrame("Frame", nil, sample.body)
@@ -118,10 +293,33 @@ function Sample:Refresh()
     self.paintTask = nil
     if self.ui.scope ~= "all frames" or not self.host:IsVisible() or M.IsConfigCombatLocked() then return end
     if self.hasDetail and self.cast.want then self.cast:Hide() end
+    if self.modeHint then self.modeHint:SetShown(not self.hasDetail) end
+    if self.groupStrip then self.groupStrip:SetShown(not self.hasDetail) end
+    if self.hasDetail and self.groupTiles then
+        for i = 1, #self.groupTiles do
+            if self.groupTiles[i].want then self.groupTiles[i]:Hide() end
+        end
+    end
+    local wasActive = self.root:IsActive()
     self.root:Activate()
-    self.unit:Show()
+    if not wasActive and self.unit.want then
+        -- RootActivate already painted every wanted scene in one pass.
+    else
+        self.unit:Show()
+    end
     if self.fitDirty then Fit(self) end
-    if self.hasDetail then self.ui.castPreview:ShowPart(self.part) else self.cast:Show() end
+    if self.hasDetail then
+        self.ui.castPreview:ShowPart(self.part)
+    else
+        if wasActive or not self.cast.want then self.cast:Show() end
+        local castRounded = MSUF.Castbars and MSUF.Castbars.Rounded and MSUF.Castbars.Rounded.RoundedCastbar_RefreshFrame
+        if castRounded and self.cast:Frame() then castRounded(self.cast:Frame()) end
+        if self.groupTiles then
+            for i = 1, #self.groupTiles do
+                if wasActive or not self.groupTiles[i].want then self.groupTiles[i]:Show() end
+            end
+        end
+    end
     PaintLinks(self, self.unit:Frame())
 end
 -- Coalesce slider and color-picker writes until the next visible paint. The queued paint is the menu timer
@@ -133,17 +331,20 @@ function Sample:RequestRefresh()
 end
 function Sample:ShowPart(part)
     local detail, wasDetail = M.GlobalPage.IsEditorCastbarPart(part), self.hasDetail
-    self.part, self.hasDetail = part, detail
+    local timerDetail, wasTimerDetail = IsTimerOrGCDPart(part), self.isTimerDetail
+    self.part, self.hasDetail, self.isTimerDetail = part, detail, timerDetail
     if detail and not self.ui.castPreview then
         self.ui.castPreview = M.GlobalPage.BuildEditorCastbarPreview(self.detail, self.ui, self.castSlot)
     end
     if self.ui.castPreview and not detail then self.ui.castPreview.editorHost:Hide() end
-    if wasDetail ~= detail then
+    if wasDetail ~= detail or wasTimerDetail ~= timerDetail then
         self.detail:SetShown(detail)
         self.outline:SetShown(not detail)
+        if self.modeHint then self.modeHint:SetShown(not detail) end
+        if self.groupStrip then self.groupStrip:SetShown(not detail) end
         self.fitDirty = true
         -- Only the castbar parts run the out-of-menu cast: the page preview follows each change into or out of them.
-        if wasDetail or detail then M.RequestBossPagePreviewForKey("uf_editor") end
+        if wasDetail ~= detail and (wasDetail or detail) then M.RequestBossPagePreviewForKey(self.ui.ctx.key) end
     end
     self.host:Show()
     if not self.root:IsActive() or self.paintTask then self:Refresh() return end
@@ -154,11 +355,21 @@ function Sample:ShowPart(part)
             self.cast:Hide()
             if self.links.cast then self.links.cast:Hide() end
         end
+        if self.groupTiles then
+            for i = 1, #self.groupTiles do
+                if self.groupTiles[i].want then self.groupTiles[i]:Hide() end
+            end
+            HideGroupLinks(self)
+        end
         self.ui.castPreview:ShowPart(part)
     else
         if wasDetail then
             self.cast:Show()
             Link(self, "cast", "Castbar", self.cast:Frame(), 1)
+            if self.groupTiles then
+                for i = 1, #self.groupTiles do self.groupTiles[i]:Show() end
+                PaintGroupLinks(self)
+            end
         end
         Highlight(self)
     end
@@ -194,14 +405,55 @@ function Sample.Attach(parent, ui)
     local c = M.Theme.colors.accent
     outline:SetBackdropBorderColor(c[1], c[2], c[3], 0.9)
     sample.outline = outline
+    local hint = CreateFrame("Frame", nil, host, "BackdropTemplate")
+    hint:SetPoint("TOPLEFT", host, "TOPLEFT", 12, -8)
+    hint:SetPoint("TOPRIGHT", host, "TOPRIGHT", -12, -8)
+    hint:SetHeight(24)
+    hint:SetFrameLevel(host:GetFrameLevel() + 45)
+    hint:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    local bg = M.Theme.colors.panelBg or { 0.08, 0.09, 0.12 }
+    local br = M.Theme.colors.border or { 0.25, 0.28, 0.35 }
+    hint:SetBackdropColor(bg[1], bg[2], bg[3], 0.78)
+    hint:SetBackdropBorderColor(br[1], br[2], br[3], 0.55)
+    local hintText = M.Theme.Font(hint, "GameFontHighlightSmall",
+        M.Tr("Style preview — click any part to edit. Move frames in Unitframes or Party/Raid Frames."),
+        M.Theme.colors.muted, "body")
+    hintText:SetPoint("LEFT", hint, "LEFT", 10, 0)
+    hintText:SetPoint("RIGHT", hint, "RIGHT", -10, 0)
+    hintText:SetJustifyH("CENTER")
+    hintText:SetWordWrap(false)
+    sample.modeHint, sample.modeHintText = hint, hintText
     sample.root = MSUF.GF.NewPreviewScene(body)
-    sample.unit = sample.root:Unit("player", { sample = { omitUnitAuras = true } })
+    sample.unit = sample.root:Unit("player", { sample = { omitUnitAuras = true, resting = false, pvp = nil, leader = false } })
     -- Compile only the dummy geometry over the active shared profile. Player overrides never enter the sample.
     local meta = {}
-    local profile = setmetatable({ player = { width = 232, height = 50, portraitMode = "LEFT",
-        showPowerBar = true, showName = true, showHP = true, showLeaderIcon = true, showRaidMarker = true } }, meta)
+    local profile = setmetatable({ player = {
+        width = 232, height = 50, portraitMode = "OFF",
+        showPowerBar = true, showName = true, showHP = true,
+        nameTextAnchor = "LEFT", nameOffsetX = 6, nameOffsetY = 0,
+        textLeft = "NONE", textCenter = "NONE", textRight = "CURPERCENT", hpOffsetX = -6, hpOffsetY = 0,
+        showLeaderIcon = false, showRaidMarker = true,
+        raidMarkerAnchor = "TOPLEFT", raidMarkerOffsetX = -6, raidMarkerOffsetY = 9, raidMarkerSize = 15,
+        showCombatStateIndicator = false, showRestingIndicator = false, showPvpIndicator = false,
+        showLevelIndicator = false, showIncomingResIndicator = false, showStatusText = false,
+    } }, meta)
     function sample.unit:Compile()
-        meta.__index = MSUF.UF.Config.GetDB()
+        local db = MSUF.UF.Config.GetDB()
+        local apply, history = MSUF.ApplyService, MSUF.History
+        local stamp = apply and history and apply.writeSerial
+        local serial = MSUF.UF.Config.serial
+        local shape = ResolveSharedUnitShape()
+        local sig = SharedShapeSig(db, shape)
+        local f = self:Frame()
+        f._msufRUFDirectionConfig = EMPTY_CONF
+        f._msufRUFForcedStyle = shape
+        if self.spec and stamp ~= nil and stamp == self._unitStamp and db == self._unitDB
+            and serial == self._unitSerial and sig == self._unitShape
+            and not (history and history.IsHistoryWriteOpen()) then
+            return self.spec
+        end
+        meta.__index = db
+        self._unitStamp, self._unitDB, self._unitSerial, self._unitShape = stamp, db, serial, sig
         -- The four shared aura workbenches own their paint. Skip private player aura configuration.
         self.spec = MSUF.UF.Config.CompileSpec("player", self.spec, true, profile)
         return self.spec
@@ -211,6 +463,7 @@ function Sample.Attach(parent, ui)
             icon = "Interface\\Icons\\Spell_Frost_FrostBolt02", class = "MAGE" } }
     sample.cast = sample.root:Castbar("player", sample.castOptions)
     CreateAuras(sample)
+    CreateGroupStrip(sample)
     host:SetScript("OnHide", function() sample.root:Deactivate() end)
     host:SetScript("OnSizeChanged", function()
         sample.fitDirty = true
