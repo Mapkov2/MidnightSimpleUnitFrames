@@ -338,6 +338,7 @@ local function ApplyPosition(frame, spec, placement)
     end
     local applied, frameScale = ApplyCachedUnitFrameScreenPosition(frame, key, frame.MSUFUnitKey, placement)
     if applied then
+      InvalidateFramePositionCache(frame)
       SetFrameUnitExternalAnchorProxy(frame, nil)
       frame._msufStableExternalAnchor = nil
       if MSUF.Client.IsRetail then UF.elements.Borders.RefreshPixelGeometry(frame, nil, viewportPixel, frameScale) end
@@ -372,6 +373,7 @@ local function ApplyPosition(frame, spec, placement)
       -- bounded late-anchor lifecycle.
       externalAnchor = false
       if ApplyCachedUnitFrameScreenPosition(frame, key, frame.MSUFUnitKey, placement) then
+        InvalidateFramePositionCache(frame)
         SetFrameUnitExternalAnchorProxy(frame, nil)
         frame._msufStableExternalAnchor = nil
         if MSUF.Client.IsRetail then UF.elements.Borders.RefreshPixelGeometry(frame, nil, viewportPixel) end

@@ -547,12 +547,9 @@ local function ClientShowsOnboarding()
     return type(client) ~= "table" or client.SupportsOnboardingScenes ~= false
 end
 
--- The frame setup is the only scene left. It belongs to a fresh install whose
--- Suite can take over after it: an upgrade, a Suite-less install and a client
--- without onboarding scenes have none, and the Suite installer is never held.
+-- Fresh installs offer the frame setup on supported clients, including standalone MSUF.
 local function SetupSceneOwed()
     if FirstLoad.deferredThisSession or state.installKind ~= "fresh" then return false end
-    if not MSUF.SuiteLink.CanContinueSetup() then return false end
     return ClientShowsOnboarding() or state.installReason == "debug_forced_fresh"
 end
 

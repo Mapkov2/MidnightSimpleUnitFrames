@@ -121,14 +121,8 @@ local function CreateEbonStyle(CP, _cpDB, ResolveClassPowerColor)
     --- Same precedence the Text element uses for ordinary power slots: a frame
     --- font override may flip colour-by-type, otherwise the shared Fonts scope
     --- decides. Colour-by-type on this bar means the Ebon Might colour.
-    local colorByType = general ~= nil and general.colorPowerTextByType == true
-    if p and p.fontOverride == true then
-        if p.powerTextColorByType ~= nil then
-            colorByType = p.powerTextColorByType == true
-        elseif p.colorPowerTextByType ~= nil then
-            colorByType = p.colorPowerTextByType == true
-        end
-    end
+    local colorByType = MSUF.UF and MSUF.UF.Shared and MSUF.UF.Shared.ResolvePowerTextColorByType(general, p)
+        or (general ~= nil and general.colorPowerTextByType == true)
     local textR, textG, textB, textA = 1, 1, 1, 1
     if colorByType then
         textR, textG, textB = r, g, blue

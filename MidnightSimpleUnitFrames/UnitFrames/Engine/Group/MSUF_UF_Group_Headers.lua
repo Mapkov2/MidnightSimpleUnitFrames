@@ -1479,8 +1479,7 @@ local function RuntimeFootprintPadding(kind, conf, anchor)
     if issecretvalue(outline) == true then return nil, true end
     outline = math.max(0, tonumber(outline) or 0)
     local bars = MSUF_DB and MSUF_DB.bars
-    local textureKey = conf.hlOverride == true and conf.barOutlineTexture ~= nil
-      and conf.barOutlineTexture or (bars and bars.barOutlineTexture)
+    local textureKey = UF.ConfigScopedValue(conf, bars, "barOutlineTexture", nil)
     local styles = MSUF.BorderStyles or MSUF.Require("MSUF_BorderStyles", HEADERS_FILE)
     if outline > 0 and issecretvalue(textureKey) ~= true and type(textureKey) == "string" then
       local mode, resolvedKey, texture = styles.ResolveFrame(textureKey)

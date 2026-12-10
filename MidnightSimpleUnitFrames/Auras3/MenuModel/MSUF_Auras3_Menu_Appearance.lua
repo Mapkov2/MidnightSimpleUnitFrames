@@ -10,6 +10,32 @@ local Factories = MSUF.Auras3MenuModelFactories
 -- runtime reads it (Runtime_ConfigValues APPEARANCE_KIND). A write stores only
 -- the edited value.
 local APPEARANCE_PARENT = { externals = "buff" }
+local ALL_APPEARANCE_KINDS = { "buff", "debuff", "playerDefensives", "targetDots", "externals" }
+
+local function AttachGlobalAppearanceWriters(Model)
+    Model.ALL_APPEARANCE_KINDS = ALL_APPEARANCE_KINDS
+    function Model.WriteAllSharedAppearanceIconShape(value)
+        local changed = false
+        for i = 1, #ALL_APPEARANCE_KINDS do
+            if Model.WriteSharedAppearanceIconShape(ALL_APPEARANCE_KINDS[i], value) then changed = true end
+        end
+        return changed
+    end
+    function Model.WriteAllSharedAppearanceValue(key, value)
+        local changed = false
+        for i = 1, #ALL_APPEARANCE_KINDS do
+            if Model.WriteSharedAppearanceValue(ALL_APPEARANCE_KINDS[i], key, value) then changed = true end
+        end
+        return changed
+    end
+    function Model.WriteAllSharedAppearanceBool(key, value)
+        return Model.WriteAllSharedAppearanceValue(key, value == true)
+    end
+    function Model.WriteAllSharedAppearanceBorderStyle(value)
+        local B = MSUF.BorderStyles
+        return Model.WriteAllSharedAppearanceValue("styleBorderStyle", B.Normalize(value))
+    end
+end
 
 function Factories.Appearance(A3, Model, Schema, Common, Storage)
     local type = type
@@ -237,6 +263,7 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
         value = B.Normalize(value)
         return Model.WriteSharedAppearanceValue(kind, "styleBorderStyle", value)
     end
+    AttachGlobalAppearanceWriters(Model)
 
     function Model.DurationBarDisplayValues()
         return DURATION_BAR_DISPLAY_VALUES

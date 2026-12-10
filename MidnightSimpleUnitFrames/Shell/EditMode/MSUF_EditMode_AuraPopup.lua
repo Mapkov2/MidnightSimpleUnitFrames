@@ -554,11 +554,12 @@ local function OpenUnitAuras()
         end
     end
     if EM2.Focus and EM2.Focus.SetSelection then
-        EM2.Focus.SetSelection(key, "auras", nil, { source = "aura-popup", menu = false })
+        EM2.Focus.SetSelection(key, "auras", activeGroup, { source = "aura-popup", menu = false })
     end
     if Util.SetMenuFocusRequest then Util.SetMenuFocusRequest({
         key = key,
-        component = spec and spec.customIndex and activeGroup or "auras",
+        component = "auras",
+        slot = activeGroup,
         pageKey = pageKey,
         sectionId = "auras3",
         source = "aura-popup",
@@ -569,14 +570,7 @@ end
 local function OpenGeneralAuras()
     if not (pf and pf.unit) then return end
     CommitFields()
-    if Util.SetMenuFocusRequest then Util.SetMenuFocusRequest({
-        key = "auras3",
-        component = "auras",
-        pageKey = "auras3",
-        sectionId = "a2_layout",
-        source = "aura-popup",
-    }) end
-    Quick.OpenPage("auras3", pf)
+    Quick.OpenPage("auras3_styling", pf)
 end
 
 local function WirePopupFocus(btn)

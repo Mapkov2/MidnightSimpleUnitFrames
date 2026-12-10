@@ -1330,7 +1330,7 @@ Require("MSUF_RegisterModule", FILE)("Gameplay", {
 do
     local api, em = EditModeAPI, MSUF.EditModeController
     if api and em then
-        local function RegisterPosition(id, title, enabledKey, xKey, yKey, resolve)
+        local function RegisterPosition(id, sectionId, title, enabledKey, xKey, yKey, resolve)
             local function Read()
                 local db = GetGameplayDB()
                 return { x = db[xKey], y = db[yKey] }
@@ -1350,15 +1350,19 @@ do
                 id = id, label = title, group = "MSUF Gameplay", order = 90,
                 getFrame = resolve, isEnabled = function() return GetGameplayDB()[enabledKey] == true end,
                 getPosition = Read, setPosition = Write,
-                openSettings = function() MSUF.Require("MSUF_OpenStandaloneOptionsWindow", "Gameplay position")("gameplay") end,
+                openSettings = function(_, context)
+                    em.Util.SetMenuFocusRequest({ key = context.key, pageKey = "gameplay",
+                        sectionId = sectionId, source = context.source })
+                    MSUF.Require("MSUF_OpenStandaloneOptionsWindow", "Gameplay position")("gameplay")
+                end,
             })
             local cfg = em.Registry.Get("external:msuf_gameplay:" .. id)
             if cfg then cfg.positionPopup = { dbKey = "gameplay", xKey = xKey, yKey = yKey,
                 limit = 800, title = title, page = "gameplay" } end
         end
-        RegisterPosition("combat_timer", "Combat Timer", "enableCombatTimer", "combatOffsetX", "combatOffsetY",
+        RegisterPosition("combat_timer", "gameplay_timer", "Combat Timer", "enableCombatTimer", "combatOffsetX", "combatOffsetY",
             function() return combatFrame end)
-        RegisterPosition("combat_state", "Combat Enter/Leave", "enableCombatStateText", "combatStateOffsetX", "combatStateOffsetY",
+        RegisterPosition("combat_state", "gameplay_state", "Combat Enter/Leave", "enableCombatStateText", "combatStateOffsetX", "combatStateOffsetY",
             function() return stateFrame end)
     end
 end

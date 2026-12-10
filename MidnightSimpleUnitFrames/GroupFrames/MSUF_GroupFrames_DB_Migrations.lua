@@ -256,11 +256,12 @@ end
 
 --- Ensure spell filter fields exist on each aura sub-group.
 local function RepairAuraFilters(conf)
-    --- Remove absorb keys that shadow general when hlOverride is off
+    --- Remove absorb keys that shadow general when hlOverride is off and no per-field barStyle owns them
     if not conf.hlOverride then
-        conf.absorbEnabled = nil
-        conf.absorbTextMode = nil
-        conf.enableAbsorbBar = nil
+        local keys = type(conf.barStyle) == "table" and conf.barStyle or nil
+        if not (keys and keys.absorbEnabled) then conf.absorbEnabled = nil end
+        if not (keys and keys.absorbTextMode) then conf.absorbTextMode = nil end
+        if not (keys and keys.enableAbsorbBar) then conf.enableAbsorbBar = nil end
     end
     if type(conf.auras) == "table" then
         for _, gk in ipairs(GF_AURA_GROUP_KEYS) do

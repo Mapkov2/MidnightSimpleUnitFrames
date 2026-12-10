@@ -7,8 +7,7 @@ local _, MSUF = ...
 local type, select = type, select
 local A3 = assert(MSUF.MSUF_Auras3)
 local Skins = assert(A3.IconSkins)
--- The fallback serves the read-only Suite contract fixtures, which load this file without the Kernel.
-local RunEach = MSUF.RunEach or function(list, fn, ...) for key, value in pairs(list) do fn(key, value, ...) end end
+local RunEach = MSUF.RunEach
 local Shape = A3.IconShape
 local RECTANGLE = Shape.RECTANGLE
 local CUSTOM = Skins.CUSTOM

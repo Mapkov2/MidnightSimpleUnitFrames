@@ -166,11 +166,14 @@ function Runtime.UpdateRaidMarker(frame, status)
   if issecretvalue(index) == true then
     tex._msufRaidMarkerIndex = nil
     -- A custom icon override is one fixed texture for all eight markers, so it renders without
-    -- knowing the secret index; only the default sheet needs the C-side sprite-cell helper.
+    -- knowing the secret index. On 12.2 the sheet requires a Quantity-tagged index.
     local custom = cfg.customIcon
     if type(custom) == "string" and custom ~= "" then
       SetTexture(tex, custom)
       SetTexCoord(tex, 0, 1, 0, 1)
+    elseif MSUF.Client.TaggedSecrets then
+      SetShown(tex, false)
+      return
     else
       ApplyDefaultRaidMarkerTexture(tex, index)
     end

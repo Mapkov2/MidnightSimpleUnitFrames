@@ -342,11 +342,12 @@ function Health.Create(frame, spec)
   local playerFrame = frame.MSUFUnitKey == "player" and frame._msufIsGroupFrame ~= true
     and not (spec and spec.scope == "group")
   local copies = playerFrame and PLAYER_HEALTH_TRAIL_COPIES or 1
-  local trail = CreateLossTrailPool and CreateLossTrailPool(frame, (spec and spec.texture) or WHITE, 100, copies) or nil
+  local texture = (spec and spec.health and spec.health.texture) or (spec and spec.texture) or WHITE
+  local trail = CreateLossTrailPool and CreateLossTrailPool(frame, texture, 100, copies) or nil
   local bar = PreparePixelLayoutLeaf(CreateFrame("StatusBar", nil, frame._msufHealthVisualRoot or frame))
   bar:SetMinMaxValues(0, 100)
   bar:SetValue(100)
-  bar:SetStatusBarTexture((spec and spec.texture) or WHITE)
+  bar:SetStatusBarTexture(texture)
   frame.hpBar = bar
   frame.Health = bar
   frame.health = bar

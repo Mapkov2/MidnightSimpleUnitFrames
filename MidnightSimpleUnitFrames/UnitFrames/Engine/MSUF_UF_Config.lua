@@ -32,6 +32,7 @@ local NormalizeRangeFadeLayerMode = UF.NormalizeRangeFadeLayerMode
 local NormalizeAbsorbTestScope = UF.NormalizeAbsorbTestScope
 local AbsorbTextureTestEnabledForScope = UF.AbsorbTextureTestEnabledForScope
 local ScopedValue = UF.ConfigScopedValue
+local FontKeyOwned = UF.FontKeyOwned
 local CompileBorderPriority = UF.CompileBorderPriority
 local CompileBarMaterials = UF.CompileBarMaterials
 local FillPredictionColors = UF.FillPredictionColors
@@ -587,18 +588,28 @@ local function ResolveNameShortening(db, general, conf, unit, text)
   local dots = general and general.shortenNameShowDots
   dots = dots == nil or dots == true
 
-  if conf and conf.fontOverride == true then
-    if conf.shortenNames ~= nil then
+  if conf then
+    if FontKeyOwned(conf, "shortenNames") and conf.shortenNames ~= nil then
       shorten = conf.shortenNames == true
-    elseif conf.nameShortenEnabled ~= nil then
+    elseif FontKeyOwned(conf, "nameShortenEnabled") and conf.nameShortenEnabled ~= nil then
       shorten = conf.nameShortenEnabled == true
     end
-    maxChars = Number(conf.shortenNameMaxChars or conf.nameMaxChars, maxChars)
-    side = tostring(conf.shortenNameClipSide or conf.nameClipSide or side):upper()
-    maskPx = Number(conf.shortenNameFrontMaskPx, maskPx)
-    if conf.shortenNameShowDots ~= nil then
+    if FontKeyOwned(conf, "shortenNameMaxChars") and conf.shortenNameMaxChars ~= nil then
+      maxChars = Number(conf.shortenNameMaxChars, maxChars)
+    elseif FontKeyOwned(conf, "nameMaxChars") and conf.nameMaxChars ~= nil then
+      maxChars = Number(conf.nameMaxChars, maxChars)
+    end
+    if FontKeyOwned(conf, "shortenNameClipSide") and conf.shortenNameClipSide ~= nil then
+      side = tostring(conf.shortenNameClipSide):upper()
+    elseif FontKeyOwned(conf, "nameClipSide") and conf.nameClipSide ~= nil then
+      side = tostring(conf.nameClipSide):upper()
+    end
+    if FontKeyOwned(conf, "shortenNameFrontMaskPx") and conf.shortenNameFrontMaskPx ~= nil then
+      maskPx = Number(conf.shortenNameFrontMaskPx, maskPx)
+    end
+    if FontKeyOwned(conf, "shortenNameShowDots") and conf.shortenNameShowDots ~= nil then
       dots = conf.shortenNameShowDots == true
-    elseif conf.nameNoEllipsis ~= nil then
+    elseif FontKeyOwned(conf, "nameNoEllipsis") and conf.nameNoEllipsis ~= nil then
       dots = conf.nameNoEllipsis ~= true
     end
   end
@@ -621,7 +632,7 @@ local function ResolveNameShortening(db, general, conf, unit, text)
   end
 
   local format = general and general.nameFormat
-  if conf and conf.fontOverride == true and conf.nameFormat ~= nil then format = conf.nameFormat end
+  if conf and FontKeyOwned(conf, "nameFormat") and conf.nameFormat ~= nil then format = conf.nameFormat end
   text.nameFormat = format and MSUF.UFText.ResolveNameFormat(format) or nil
   text.nameShorten = shorten == true and text.nameFormat == nil
   text.nameShortenMax = maxChars
@@ -638,37 +649,40 @@ local function ResolveNameColorFlags(general, conf)
   local classColor = general and general.nameClassColor == true
   local npcColor = general and general.npcNameRed == true
   local npcClassColor = general and general.nameNpcClassColor == true
-  if conf and conf.fontOverride == true then
+  local ownPlayerColor = conf and (FontKeyOwned(conf, "nameColorMode") or FontKeyOwned(conf, "nameClassColor"))
+  if ownPlayerColor then
     -- A CUSTOM name color is a full replacement, resolved exactly as group
     -- frames resolve theirs: the runtime's nameColor override short-circuits
     -- every class/NPC rule, so no flag may survive next to it. Components are
     -- returned loose; the caller owns the reusable color table.
-    if conf.nameColorMode == "CUSTOM" then
+    if FontKeyOwned(conf, "nameColorMode") and conf.nameColorMode == "CUSTOM" then
       return false, false, false,
         Clamp01(conf.nameColorR, 1), Clamp01(conf.nameColorG, 1), Clamp01(conf.nameColorB, 1)
     end
-    if conf.nameClassColor ~= nil then
+    if FontKeyOwned(conf, "nameClassColor") and conf.nameClassColor ~= nil then
       classColor = conf.nameClassColor == true
-    end
-    if conf.npcNameRed ~= nil then
-      npcColor = conf.npcNameRed == true
-    end
-    if conf.nameNpcClassColor ~= nil then
-      npcClassColor = conf.nameNpcClassColor == true
     end
   elseif general and general.nameColorMode == "CUSTOM" then
     -- The shared Fonts scope stores its mode on general. A frame with its own
-    -- font override never reaches here, so an explicit per-frame DEFAULT still
-    -- beats a shared CUSTOM instead of being overridden by it.
+    -- player-name color override never reaches here, so an explicit per-frame
+    -- DEFAULT still beats a shared CUSTOM instead of being overridden by it.
     return false, false, false,
       Clamp01(general.nameColorR, 1), Clamp01(general.nameColorG, 1), Clamp01(general.nameColorB, 1)
+  end
+  if conf then
+    if FontKeyOwned(conf, "npcNameRed") and conf.npcNameRed ~= nil then
+      npcColor = conf.npcNameRed == true
+    end
+    if FontKeyOwned(conf, "nameNpcClassColor") and conf.nameNpcClassColor ~= nil then
+      npcClassColor = conf.nameNpcClassColor == true
+    end
   end
   return classColor, npcColor, npcClassColor
 end
 
 local function ResolveHealthTextColorMode(general, conf)
   local value = general and general.colorHealthTextByHealth
-  if conf and conf.fontOverride == true and conf.colorHealthTextByHealth ~= nil then
+  if conf and FontKeyOwned(conf, "colorHealthTextByHealth") and conf.colorHealthTextByHealth ~= nil then
     value = conf.colorHealthTextByHealth
   end
   if value == "CLASS" then return "CLASS" end
@@ -836,8 +850,7 @@ local function BackgroundTextureFromGlobal()
 end
 
 local function TextureFromScope(conf, general)
-  -- Unit-frame textures are shared-only. Party/Raid texture overrides are
-  -- resolved by the GroupFrames compiler path.
+  -- Power and Prediction can also inherit this common artwork.
   local key = general and general.barTexture
   if key ~= nil then
     return Shared.ResolveStatusbarTextureKey(key, TextureFromGlobal())
@@ -951,20 +964,21 @@ local function ResolveFontFlags(general, conf)
   elseif general and general.boldText then
     outline = "THICKOUTLINE"
   end
-  if conf and conf.fontOverride == true then
-    if conf.noOutline ~= nil or conf.boldText ~= nil then
-      if conf.noOutline then outline = "NONE"
-      elseif conf.boldText then outline = "THICKOUTLINE"
-      else outline = "OUTLINE" end
-    end
-    if conf.fontMonochrome ~= nil then
-      monochrome = conf.fontMonochrome == true
-    end
-    if conf.fontSlug ~= nil then
-      slug = conf.fontSlug == true
-    end
+  local ownOutline = conf and (FontKeyOwned(conf, "noOutline") or FontKeyOwned(conf, "boldText"))
+  local ownMonochrome = conf and FontKeyOwned(conf, "fontMonochrome")
+  local ownSlug = conf and FontKeyOwned(conf, "fontSlug")
+  if ownOutline and (conf.noOutline ~= nil or conf.boldText ~= nil) then
+    if conf.noOutline then outline = "NONE"
+    elseif conf.boldText then outline = "THICKOUTLINE"
+    else outline = "OUTLINE" end
   end
-  if not (conf and conf.fontOverride == true)
+  if ownMonochrome and conf.fontMonochrome ~= nil then
+    monochrome = conf.fontMonochrome == true
+  end
+  if ownSlug and conf.fontSlug ~= nil then
+    slug = conf.fontSlug == true
+  end
+  if not (ownOutline or ownMonochrome or ownSlug)
     and not (general and (general.noOutline or general.boldText or general.fontMonochrome or general.fontSlug)) then
     return FontFlagsFromGlobal()
   end
@@ -974,7 +988,7 @@ end
 
 local function ResolveFontTextAlpha(general, conf)
   local value = general and general.fontTextAlpha
-  if conf and conf.fontOverride == true and conf.fontTextAlpha ~= nil then
+  if conf and FontKeyOwned(conf, "fontTextAlpha") and conf.fontTextAlpha ~= nil then
     value = conf.fontTextAlpha
   end
   value = tonumber(value) or 1
@@ -985,7 +999,7 @@ end
 
 local function ResolveFontBaselineOffset(general, conf)
   local value = general and general.fontBaselineOffset
-  if conf and conf.fontOverride == true and conf.fontBaselineOffset ~= nil then
+  if conf and FontKeyOwned(conf, "fontBaselineOffset") and conf.fontBaselineOffset ~= nil then
     value = conf.fontBaselineOffset
   end
   value = tonumber(value) or 0
@@ -1000,11 +1014,13 @@ local function ResolveFontShadow(general, conf, flags)
   local enabled = not (general and general.textBackdrop == false)
   local alpha, x, y = ResolveFontShadowMetrics(general and general.fontShadowOpacity,
     general and general.fontShadowDistance, general and general.fontShadowStrength)
-  if conf and conf.fontOverride == true then
-    if conf.textBackdrop ~= nil then enabled = conf.textBackdrop == true end
-    if conf.fontShadowOpacity ~= nil or conf.fontShadowDistance ~= nil or conf.fontShadowStrength ~= nil then
-      alpha, x, y = ResolveFontShadowMetrics(conf.fontShadowOpacity, conf.fontShadowDistance,
-        conf.fontShadowStrength, alpha, x)
+  if conf then
+    if FontKeyOwned(conf, "textBackdrop") and conf.textBackdrop ~= nil then enabled = conf.textBackdrop == true end
+    local ownOpacity = FontKeyOwned(conf, "fontShadowOpacity") and conf.fontShadowOpacity or nil
+    local ownDistance = FontKeyOwned(conf, "fontShadowDistance") and conf.fontShadowDistance or nil
+    local ownStrength = FontKeyOwned(conf, "fontShadowStrength") and conf.fontShadowStrength or nil
+    if ownOpacity ~= nil or ownDistance ~= nil or ownStrength ~= nil then
+      alpha, x, y = ResolveFontShadowMetrics(ownOpacity, ownDistance, ownStrength, alpha, x)
     end
   end
   if tostring(flags or ""):upper():find("SLUG", 1, true) then enabled = false end
@@ -1485,8 +1501,10 @@ end
 local function CompileUnitHealth(out, db, conf, general, bars, gloss)
   local health = out.health or {}
   out.health = health
-  health.texture = out.texture
-  health.backgroundTexture = out.backgroundTexture
+  -- A unit health texture is independent of the shared art used by its other bars.
+  health.texture = Shared.ResolveUnitHealthTexture(conf, out.texture)
+  local backgroundKey = general.barBackgroundTexture or general.barBgTexture
+  health.backgroundTexture = conf.healthBarTexture and (backgroundKey == nil or backgroundKey == "") and health.texture or out.backgroundTexture
   health.reverse = conf.reverseFillBars == true
   health.vertical = conf.verticalFillBars == true
   -- Loss, heal and edge style with the legacy fill switches as fallback, and
@@ -1744,21 +1762,21 @@ end
 local function CompileUnitBorder(out, conf, general, bars)
   local border = out.border or {}
   out.border = border
-  local outlineThickness = conf.hlOverride == true and conf.barOutlineThickness ~= nil and conf.barOutlineThickness or bars.barOutlineThickness
+  local outlineThickness = ScopedValue(conf, bars, "barOutlineThickness")
   if outlineThickness == nil then
     outlineThickness = general.useBarBorder == false and 0 or 1
   end
   border.thickness = Number(outlineThickness, 1)
   border.enabled = bars.showBarBorder ~= false and border.thickness > 0
-  local outlineLayer = conf.hlOverride == true and conf.barOutlineLayer ~= nil and conf.barOutlineLayer or bars.barOutlineLayer
+  local outlineLayer = ScopedValue(conf, bars, "barOutlineLayer")
   border.layer = max(0, min(30, floor((tonumber(outlineLayer) or 0) + 0.5)))
   border.strata = Shared.NormalizeFrameOutlineStrata(
-    conf.hlOverride == true and conf.barOutlineStrata ~= nil and conf.barOutlineStrata or bars.barOutlineStrata)
+    ScopedValue(conf, bars, "barOutlineStrata"))
   -- Optional typed outline media. True borders use eight-piece edgeFile
   -- geometry; statusbar textures keep the historic four stretched edges.
   -- Rounded and slanted frames draw both as masked rings along their shape.
   border.textureMode, border.textureKey, border.texture = nil, nil, nil
-  local outlineTextureKey = conf.hlOverride == true and conf.barOutlineTexture ~= nil and conf.barOutlineTexture or bars.barOutlineTexture
+  local outlineTextureKey = ScopedValue(conf, bars, "barOutlineTexture")
   local styles = MSUF.BorderStyles or MSUF.Require("MSUF_BorderStyles", CONFIG_FILE)
   if type(outlineTextureKey) == "string" and outlineTextureKey ~= "" then
     border.textureMode, border.textureKey, border.texture = styles.ResolveFrame(outlineTextureKey)
@@ -1874,13 +1892,13 @@ function Config.ResolveSharedFont(out, scope)
   local db = EnsureDB()
   local general = db.general or {}
   local conf = scope == "nameplates" and db.nameplates or nil
-  out.font = conf and conf.fontOverride == true and conf.fontKey
+  out.font = conf and FontKeyOwned(conf, "fontKey") and conf.fontKey
     and MSUF.MSUF_GetFontPathForKey(conf.fontKey) or FontFromGlobal()
   out.fontFlags = ResolveFontFlags(general, conf)
   out.characterNameParts = general.characterNameParts
-  out.fontBaselineOffset = Number(conf and conf.fontOverride and conf.fontBaselineOffset, Number(general.fontBaselineOffset, 0))
-  out.fontSize = Number(conf and conf.fontOverride == true and conf.fontSize, Number(general.fontSize, 12))
-  out.nameFontSize = Number(conf and conf.fontOverride == true and conf.nameFontSize, Number(general.nameFontSize, out.fontSize))
+  out.fontBaselineOffset = Number(conf and FontKeyOwned(conf, "fontBaselineOffset") and conf.fontBaselineOffset, Number(general.fontBaselineOffset, 0))
+  out.fontSize = Number(conf and FontKeyOwned(conf, "fontSize") and conf.fontSize, Number(general.fontSize, 12))
+  out.nameFontSize = Number(conf and FontKeyOwned(conf, "nameFontSize") and conf.nameFontSize, Number(general.nameFontSize, out.fontSize))
   out.fontTextAlpha = ResolveFontTextAlpha(general, conf)
   out.fontShadow, out.fontShadowAlpha, out.fontShadowX, out.fontShadowY = ResolveFontShadow(general, conf, out.fontFlags)
   ResolveNameShortening(db, general, conf, "nameplates", out)
@@ -1889,7 +1907,7 @@ function Config.ResolveSharedFont(out, scope)
     MSUF.UFText.DescribeNameFormat(mode, out.nameShortenMax, out.nameShortenDots, out.nameShortenSide)
   out.textColor = out.textColor or {}
   ResolveTextColor(general, out.textColor)
-  if conf and conf.fontOverride == true and conf.fontColorR ~= nil then
+  if conf and FontKeyOwned(conf, "fontColorR") and conf.fontColorR ~= nil then
     CopyColor(out.textColor, Number(conf.fontColorR, 1), Number(conf.fontColorG, 1), Number(conf.fontColorB, 1), 1)
   end
   out.textColor.a = out.fontTextAlpha

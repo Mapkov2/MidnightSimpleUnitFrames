@@ -1351,7 +1351,7 @@ local GROUP_PAGE_COMPONENT = { gf_bars = "dispel", gf_auras = "auras", gf_indica
 local GROUP_PAGE_SECTION = { gf_auras = "buffs", gf_indicators = "sicons" }
 local GROUP_PAGE_BUTTONS = {
   { "Layout", "gf_layout", "layout" },
-  { "Bars", "gf_bars", "dispel" },
+  { "Dispel", "gf_bars", "dispel" },
   { "Auras", "gf_auras", "auras" },
   { "Status", "gf_indicators", "status" },
 }

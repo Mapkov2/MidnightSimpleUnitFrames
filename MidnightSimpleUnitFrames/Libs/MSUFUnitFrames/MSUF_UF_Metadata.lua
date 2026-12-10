@@ -318,12 +318,37 @@ end
 UF.AbsorbTextureTestEnabledForScope = AbsorbTextureTestEnabledForScope
 UF.PREDICTION_TEST_CATEGORIES = PREDICTION_TEST_CATEGORIES
 
+-- Older profiles selected one style for the whole frame. An explicit choice in
+-- the unit editor owns just one field, including an explicit return to defaults.
+local function BarKeyOwned(conf, key)
+  if not conf then return false end
+  local keys = conf.barStyle
+  if type(keys) == "table" and keys[key] ~= nil then return keys[key] == true end
+  return conf.hlOverride == true
+end
+UF.BarKeyOwned = BarKeyOwned
+
 local function ConfigScopedValue(conf, general, key, fallback)
-  if conf and conf.hlOverride == true and conf[key] ~= nil then return conf[key] end
+  if BarKeyOwned(conf, key) and conf[key] ~= nil then return conf[key] end
   if general and general[key] ~= nil then return general[key] end
   return fallback
 end
 UF.ConfigScopedValue = ConfigScopedValue
+
+local function FontKeyOwned(conf, key)
+  if not conf then return false end
+  local keys = conf.fontStyle
+  if type(keys) == "table" and keys[key] ~= nil then return keys[key] == true end
+  return conf.fontOverride == true
+end
+UF.FontKeyOwned = FontKeyOwned
+
+local function FontScopedValue(conf, general, key, fallback)
+  if FontKeyOwned(conf, key) and conf[key] ~= nil then return conf[key] end
+  if general and general[key] ~= nil then return general[key] end
+  return fallback
+end
+UF.FontScopedValue = FontScopedValue
 
 local BORDER_PRIORITY_DEFAULTS = { "dispel", "aggro", "purge", "bossTarget" }
 local BORDER_PRIORITY_ALLOWED = { dispel = true, aggro = true, purge = true, bossTarget = true }
@@ -338,10 +363,8 @@ local BORDER_PRIORITY_ALIAS = {
 }
 
 local function ScopedAliasValue(conf, general, key, legacyKey, fallback)
-  if conf and conf.hlOverride == true then
-    if conf[key] ~= nil then return conf[key] end
-    if legacyKey and conf[legacyKey] ~= nil then return conf[legacyKey] end
-  end
+  if BarKeyOwned(conf, key) and conf[key] ~= nil then return conf[key] end
+  if legacyKey and BarKeyOwned(conf, legacyKey) and conf[legacyKey] ~= nil then return conf[legacyKey] end
   if general then
     if general[key] ~= nil then return general[key] end
     if legacyKey and general[legacyKey] ~= nil then return general[legacyKey] end
@@ -375,40 +398,61 @@ local function CompileBorderPriority(conf, general)
 end
 UF.CompileBorderPriority = CompileBorderPriority
 
-local function GradientKeyActive(conf, key)
+local function GradientKeyActive(conf, key, legacyOnly)
+  if not conf then return false end
+  local keys = conf.barStyle
+  if type(keys) == "table" and keys[key] ~= nil then return not legacyOnly and keys[key] == true end
+  if conf.hlOverride ~= true or conf.gradientOverride ~= true then return false end
   if conf.gradientOverrideVersion ~= 2 then return conf[key] ~= nil end
   return type(conf.gradientOverrideKeys) == "table" and conf.gradientOverrideKeys[key] == true
 end
 
-local function GradientScopedValue(conf, general, key, fallback, legacyKey)
-  if conf and GradientKeyActive(conf, key) and conf[key] ~= nil then return conf[key] end
-  if conf and legacyKey and GradientKeyActive(conf, legacyKey) and conf[legacyKey] ~= nil then return conf[legacyKey] end
+UF.GradientKeyActive = GradientKeyActive
+
+local function GradientScopedValue(conf, general, key, fallback, legacyKey, legacyOnly)
+  if conf and GradientKeyActive(conf, key, legacyOnly) and conf[key] ~= nil then return conf[key] end
+  local keys = conf and conf.barStyle
+  if legacyKey and not (type(keys) == "table" and keys[key] == false)
+    and GradientKeyActive(conf, legacyKey, true) and conf[legacyKey] ~= nil then return conf[legacyKey] end
   if general and general[key] ~= nil then return general[key] end
   if legacyKey and general and general[legacyKey] ~= nil then return general[legacyKey] end
   return fallback
 end
 
-local function ResolveBarGradient(conf, general, enabledKey)
-  if not (conf and conf.hlOverride == true and conf.gradientOverride == true) then conf = nil end
-  local power = enabledKey == "enablePowerGradient"
-  local useLegacyDirections = false
-  if power then
-    local scopedPower = conf and (GradientKeyActive(conf, "powerGradientDirLeft") or GradientKeyActive(conf, "powerGradientDirRight")
-      or GradientKeyActive(conf, "powerGradientDirUp") or GradientKeyActive(conf, "powerGradientDirDown"))
-    local scopedLegacy = conf and (GradientKeyActive(conf, "gradientDirLeft") or GradientKeyActive(conf, "gradientDirRight")
-      or GradientKeyActive(conf, "gradientDirUp") or GradientKeyActive(conf, "gradientDirDown"))
-    local generalPower = general and (general.powerGradientDirLeft ~= nil or general.powerGradientDirRight ~= nil
-      or general.powerGradientDirUp ~= nil or general.powerGradientDirDown ~= nil)
-    useLegacyDirections = not scopedPower and (scopedLegacy or not generalPower)
+UF.GradientScopedValue = GradientScopedValue
+
+-- Legacy profiles could borrow Health directions for Power. A per-setting Power
+-- reset follows the shared directions, including old shared profiles with just the Health direction.
+local function PowerDirectionSource(conf, general)
+  local scopedPower = GradientKeyActive(conf, "powerGradientDirLeft") or GradientKeyActive(conf, "powerGradientDirRight")
+    or GradientKeyActive(conf, "powerGradientDirUp") or GradientKeyActive(conf, "powerGradientDirDown")
+  if scopedPower then return false, conf, false end
+  local generalPower = general and (general.powerGradientDirLeft ~= nil or general.powerGradientDirRight ~= nil
+    or general.powerGradientDirUp ~= nil or general.powerGradientDirDown ~= nil)
+  local keys = conf and conf.barStyle
+  if type(keys) == "table" and keys.powerGradientDirection == false then
+    -- A shared legacy profile may store just the Power direction enum.
+    return not (generalPower or general and general.powerGradientDirection ~= nil), nil, false
   end
+  local scopedLegacy = GradientKeyActive(conf, "gradientDirLeft", true) or GradientKeyActive(conf, "gradientDirRight", true)
+    or GradientKeyActive(conf, "gradientDirUp", true) or GradientKeyActive(conf, "gradientDirDown", true)
+  local legacy = scopedLegacy or not generalPower
+  return legacy, conf, legacy and (scopedLegacy or GradientKeyActive(conf, "gradientDirection", true))
+end
+UF.PowerDirectionSource = PowerDirectionSource
+
+local function ResolveBarGradient(conf, general, enabledKey)
+  local power = enabledKey == "enablePowerGradient"
+  local useLegacyDirections, dirConf = false, conf
+  if power then useLegacyDirections, dirConf = PowerDirectionSource(conf, general) end
   local prefix = power and not useLegacyDirections and "powerGradientDir" or "gradientDir"
-  local left = GradientScopedValue(conf, general, prefix .. "Left", false) == true
-  local right = GradientScopedValue(conf, general, prefix .. "Right", false) == true
-  local up = GradientScopedValue(conf, general, prefix .. "Up", false) == true
-  local down = GradientScopedValue(conf, general, prefix .. "Down", false) == true
+  local left = GradientScopedValue(dirConf, general, prefix .. "Left", false, nil, useLegacyDirections) == true
+  local right = GradientScopedValue(dirConf, general, prefix .. "Right", false, nil, useLegacyDirections) == true
+  local up = GradientScopedValue(dirConf, general, prefix .. "Up", false, nil, useLegacyDirections) == true
+  local down = GradientScopedValue(dirConf, general, prefix .. "Down", false, nil, useLegacyDirections) == true
   if not (left or right or up or down) then
     local directionKey = power and not useLegacyDirections and "powerGradientDirection" or "gradientDirection"
-    local legacy = GradientScopedValue(conf, general, directionKey, "RIGHT")
+    local legacy = GradientScopedValue(dirConf, general, directionKey, "RIGHT", nil, useLegacyDirections)
     left = legacy == "LEFT"
     up = legacy == "UP"
     down = legacy == "DOWN"

@@ -1002,10 +1002,17 @@ do
     -- Templates may create their own regions, so visit those once at creation.
     local VisitPixelLayout
     local function PixelLayoutChildren(fill, ...)
+        local pending = false
         for i = 1, select("#", ...) do
             local child = select(i, ...)
-            if child and child ~= fill then VisitPixelLayout(child, false) end
+            if IsSecretValue(child) then
+                pending = true
+            elseif child and child ~= fill then
+                local _, retry = VisitPixelLayout(child, false)
+                pending = pending or retry
+            end
         end
+        return pending
     end
     VisitPixelLayout = function(region, preserveLogicalGeometry)
         if not mainlinePixelLayout or not region then return region end
@@ -1023,7 +1030,7 @@ do
         -- Follow Blizzard_TextureInfoGenerator: ask before inspecting or touching the widget.
         if region.CanBeAccessedInContext then
             local accessible = region:CanBeAccessedInContext()
-            if IsSecretValue(accessible) or accessible ~= true then return region end
+            if IsSecretValue(accessible) or accessible ~= true then return region, true end
         end
         local objectType = region.GetObjectType and region:GetObjectType()
         region._msufPixelLayoutOwned = true
@@ -1040,12 +1047,17 @@ do
         -- A protected template skipped in combat may be retried by the next
         -- normal configuration pass. Never mark its unfinished children done.
         if InCombatLockdown and InCombatLockdown()
-            and region.IsProtected and region:IsProtected() then return region end
+            and region.IsProtected and region:IsProtected() then return region, true end
         if not region._msufPixelLayoutTemplateVisited then
             region._msufPixelLayoutTemplateVisited = true
             local fill = objectType == "StatusBar" and region.GetStatusBarTexture and region:GetStatusBarTexture()
-            if region.GetRegions then PixelLayoutChildren(fill, region:GetRegions()) end
-            if region.GetChildren then PixelLayoutChildren(fill, region:GetChildren()) end
+            local pendingRegions = region.GetRegions and PixelLayoutChildren(fill, region:GetRegions())
+            local pendingChildren = region.GetChildren and PixelLayoutChildren(fill, region:GetChildren())
+            if pendingRegions or pendingChildren then
+                -- Hierarchy references can become readable on a later pass.
+                region._msufPixelLayoutTemplateVisited = nil
+                return region, true
+            end
         end
         -- Keep partial visits retryable without another per-region table field.
         if region._msufPixelLayoutEnabled or region._msufPixelLayoutExcluded then
@@ -1112,7 +1124,7 @@ do
             end
             return PixelLayoutAfterSetter(region, policy, region[policy](region, ...))
         end
-        return VisitPixelLayout(region, policy == true)
+        return (VisitPixelLayout(region, policy == true))
     end
     ExportPublic("MSUF_PixelLayoutRegion", PixelLayoutRegion)
 

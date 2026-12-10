@@ -69,6 +69,12 @@ function Shared.ResolveStatusbarTextureKey(key, fallback)
   return fallback or WHITE
 end
 
+-- Keep the shared art when a profile refers to media that is unavailable on this client.
+function Shared.ResolveUnitHealthTexture(conf, fallback)
+  local key = conf and conf.healthBarTexture
+  return key and MSUF.Media.ResolveTextureCandidate(key) or fallback
+end
+
 function Shared.ResolveTextSlotHidePercentSymbol(conf, general, key)
   if conf and conf[key] ~= nil then
     return conf[key] == true
@@ -88,10 +94,10 @@ end
 
 function Shared.ResolvePowerTextColorByType(general, conf)
   local enabled = general and general.colorPowerTextByType == true
-  if conf and conf.fontOverride == true then
-    if conf.powerTextColorByType ~= nil then
+  if conf then
+    if UF.FontKeyOwned(conf, "powerTextColorByType") and conf.powerTextColorByType ~= nil then
       enabled = conf.powerTextColorByType == true
-    elseif conf.colorPowerTextByType ~= nil then
+    elseif UF.FontKeyOwned(conf, "colorPowerTextByType") and conf.colorPowerTextByType ~= nil then
       enabled = conf.colorPowerTextByType == true
     end
   end

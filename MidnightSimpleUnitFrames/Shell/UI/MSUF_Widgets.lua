@@ -498,10 +498,15 @@ local function PromptButtonClick(button)
     local handler = spec[field]
     if handler then handler() end
 end
-local function PromptReloadClick()
+local function PromptReloadClick(button)
     -- Forever can block ReloadUI if the click has already closed the dialog
     -- or applied settings. Keep this click dedicated to the reload.
-    if not InCombatLockdown() then ReloadUI() end
+    if InCombatLockdown() then
+        local warning = button:GetParent()._msufPromptSpec.reloadCombatMessage
+        if warning then print(warning) end
+        return
+    end
+    ReloadUI()
 end
 local function PromptKeyDown(frame, key)
     if InCombatLockdown() then return end

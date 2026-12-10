@@ -1881,6 +1881,8 @@ RoundedDecorator.Apply = function(frame)
   -- The group adapter owns its apply edge, including the combat deferral.
   if not frame or IsGroupFrame(frame) then return end
   if IsCombatLocked() then DeferApply() return end
+  UpdateSlantedBarState()
+  UpdateRoundedMediaState()
   return ApplyToUnitFrame(frame)
 end
 RoundedDecorator.OnVisualChanged = function(frame, event, ...)

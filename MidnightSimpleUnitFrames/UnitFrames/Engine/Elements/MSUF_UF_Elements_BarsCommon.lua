@@ -1106,6 +1106,11 @@ local function NPCEliteKind(unit)
     return "npcBoss"
   end
   local level = UnitEffectiveLevel and SafeNumber(UnitEffectiveLevel(unit)) or nil
+  -- Forever may hide the effective level of a higher-level elite with a readable real level.
+  if level == -1 and MSUF.Client.IsForever and UnitLevel then
+    local actual = SafeNumber(UnitLevel(unit))
+    if actual and actual > 0 then level = actual end
+  end
   if level == -1 then
     return "npcBoss"
   end

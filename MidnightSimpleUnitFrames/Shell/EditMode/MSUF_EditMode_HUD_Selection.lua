@@ -113,7 +113,7 @@ local function CurrentFocusSelection()
         local unit = PublicGlobals.MSUF_EM2_ActiveAuraUnit
         if type(unit) == "string" then
             local key = (unit:match("^boss%d+$") and "boss") or (unit:match("^arena%d+$") and "arena") or unit
-            if UNIT_KEYS[key] then return key, "auras", nil end
+            if UNIT_KEYS[key] then return key, "auras", PublicGlobals.MSUF_EM2_ActiveAuraGroup end
         end
     end
     if EM2.Focus and EM2.Focus.GetSelection then

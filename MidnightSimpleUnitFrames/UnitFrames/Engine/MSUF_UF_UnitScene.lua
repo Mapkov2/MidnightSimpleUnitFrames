@@ -481,17 +481,21 @@ local function RefreshScene(self)
   -- A paint that failed left its window open; the apply must not hold the unit.
   CloseWindow(frame)
   frame._msufPreviewLevelBase = UF.Layers.ELEMENT_LEVEL_BASE + (self.level or 0)
-  local mask = self.barOnly and BAR_MASK or SCENE_MASK
+  local mask = self.elementMask or (self.barOnly and BAR_MASK or SCENE_MASK)
   if UF.ApplySceneSpec(frame, spec, mask, "single", unit, FinishSceneRefresh, self) ~= true then
     return false
   end
+  self:RefreshData(true)
   local rounded = UF.Decorators.RoundedFrames
-  if rounded and rounded.active then
+  local forced = frame._msufRUFForcedStyle
+  local wantShape = rounded and (rounded.active or forced == "ROUNDED" or forced == "SLANTED") or false
+  if rounded and (wantShape or frame._msufRUF_Applied
+      or frame._msufRUF_MaskedTextures or frame._msufRUFModernBorderSuppressed) then
     OpenWindow(frame, unit, sample)
     rounded.Apply(frame)
+    frame._msufRUF_Applied = wantShape or nil
     CloseWindow(frame)
   end
-  self:RefreshData(true)
   frame:Show()
   return true
 end

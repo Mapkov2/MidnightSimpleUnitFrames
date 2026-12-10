@@ -83,18 +83,26 @@ function GF.ResolveFontPath(kind)
     return GetFontPath()
 end
 
+local function FontKeyOwned(conf, key)
+    local fn = MSUF.UF and MSUF.UF.FontKeyOwned
+    if fn then return fn(conf, key) end
+    return conf ~= nil and conf.fontOverride == true
+end
+
 --- Resolve font outline flags
 function GF.ResolveFontFlags(kind)
     local conf = GF.GetConf(kind)
     local gen = MSUF_DB and MSUF_DB.general
     local monochrome = gen and gen.fontMonochrome == true
     local slug = gen and gen.fontSlug == true
-    --- When override active: use GF-local fontOutline
-    if conf.fontOverride then
+    local ownMonochrome = FontKeyOwned(conf, "fontMonochrome")
+    local ownSlug = FontKeyOwned(conf, "fontSlug")
+    local ownOutline = FontKeyOwned(conf, "fontOutline")
+    if ownMonochrome and conf.fontMonochrome ~= nil then monochrome = conf.fontMonochrome == true end
+    if ownSlug and conf.fontSlug ~= nil then slug = conf.fontSlug == true end
+    if slug then monochrome = false end
+    if ownOutline then
         local v = conf.fontOutline
-        if conf.fontMonochrome ~= nil then monochrome = conf.fontMonochrome == true end
-        if conf.fontSlug ~= nil then slug = conf.fontSlug == true end
-        if slug then monochrome = false end
         if v ~= nil then
             if v == "" then v = "NONE" end
             if v == "NONE" or v == "OUTLINE" or v == "THICKOUTLINE" then return ComposeFontFlags(v, monochrome, slug) end
@@ -107,14 +115,15 @@ function GF.ResolveFontFlags(kind)
         elseif gen.noOutline then outline = "NONE" end
     end
     local fn = MSUF.Castbars and MSUF.Castbars._GetFontFlags
-    if type(fn) == "function" and not (gen and (gen.boldText or gen.noOutline or gen.fontMonochrome or gen.fontSlug)) then return fn() end
+    if type(fn) == "function" and not (ownOutline or ownMonochrome or ownSlug)
+        and not (gen and (gen.boldText or gen.noOutline or gen.fontMonochrome or gen.fontSlug)) then return fn() end
     if slug then monochrome = false end
     return ComposeFontFlags(outline, monochrome, slug)
 end
 
 function GF.ResolveFontTextAlpha(kind)
     local conf = GF.GetConf(kind)
-    if conf.fontOverride and conf.fontTextAlpha ~= nil then
+    if FontKeyOwned(conf, "fontTextAlpha") and conf.fontTextAlpha ~= nil then
         return ClampTextAlpha(conf.fontTextAlpha)
     end
     local gen = MSUF_DB and MSUF_DB.general
@@ -123,7 +132,7 @@ end
 
 function GF.ResolveFontBaselineOffset(kind)
     local conf = GF.GetConf(kind)
-    if conf.fontOverride and conf.fontBaselineOffset ~= nil then
+    if FontKeyOwned(conf, "fontBaselineOffset") and conf.fontBaselineOffset ~= nil then
         return ClampBaselineOffset(conf.fontBaselineOffset)
     end
     local gen = MSUF_DB and MSUF_DB.general
@@ -136,12 +145,14 @@ function GF.ResolveFontShadow(kind)
     local enabled = not (gen and gen.textBackdrop == false)
     local alpha, x, y = ShadowMetrics(gen and gen.fontShadowOpacity, gen and gen.fontShadowDistance,
         gen and gen.fontShadowStrength)
-    if conf.fontOverride then
-        if conf.textBackdrop ~= nil then enabled = conf.textBackdrop == true end
-        if conf.fontShadowOpacity ~= nil or conf.fontShadowDistance ~= nil or conf.fontShadowStrength ~= nil then
-            alpha, x, y = ShadowMetrics(conf.fontShadowOpacity, conf.fontShadowDistance,
-                conf.fontShadowStrength, alpha, x)
-        end
+    if FontKeyOwned(conf, "textBackdrop") and conf.textBackdrop ~= nil then
+        enabled = conf.textBackdrop == true
+    end
+    local ownOpacity = FontKeyOwned(conf, "fontShadowOpacity") and conf.fontShadowOpacity or nil
+    local ownDistance = FontKeyOwned(conf, "fontShadowDistance") and conf.fontShadowDistance or nil
+    local ownStrength = FontKeyOwned(conf, "fontShadowStrength") and conf.fontShadowStrength or nil
+    if ownOpacity ~= nil or ownDistance ~= nil or ownStrength ~= nil then
+        alpha, x, y = ShadowMetrics(ownOpacity, ownDistance, ownStrength, alpha, x)
     end
     if tostring(GF.ResolveFontFlags(kind) or ""):upper():find("SLUG", 1, true) then enabled = false end
     return enabled, alpha, x, y
@@ -151,7 +162,7 @@ end
 function GF.ResolveFontColor(kind)
     local conf = GF.GetConf(kind)
     --- Override with local color only when override + useGlobalFontColor=false
-    if conf.fontOverride and conf.useGlobalFontColor == false then
+    if FontKeyOwned(conf, "useGlobalFontColor") and conf.useGlobalFontColor == false then
         if conf.fontR then
             return conf.fontR, conf.fontG or 1, conf.fontB or 1
         end
@@ -181,7 +192,7 @@ function GF.ResolveNameColor(kind, classToken)
     local conf = GF.GetConf(kind)
 
     --- When override active: use GF-local nameColorMode
-    if conf.fontOverride then
+    if FontKeyOwned(conf, "nameColorMode") then
         local mode = conf.nameColorMode or "DEFAULT"
         if mode == "CLASS" and classToken then
             local r, g, b = ClassNameColor(classToken)
@@ -210,7 +221,9 @@ function GF.ResolveNameTruncation(kind)
     local conf = GF.GetConf(kind)
     local localMax = tonumber(conf.nameMaxChars) or 0
 
-    if conf.fontOverride == true then
+    if FontKeyOwned(conf, "nameShortenEnabled") or FontKeyOwned(conf, "nameFormat")
+        or FontKeyOwned(conf, "nameMaxChars") or FontKeyOwned(conf, "nameClipSide")
+        or FontKeyOwned(conf, "nameNoEllipsis") then
         local enabled = conf.nameShortenEnabled
         if enabled == nil then enabled = localMax > 0 end
         if enabled ~= true then

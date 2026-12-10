@@ -778,10 +778,10 @@ local function Build()
     pf.ratioBtn = Quick.ToggleAt(sizeCard, "Lock ratio", 208, -80, 80, 32, ToggleSizeRatio, toggleOpts)
 
     WirePopupFocus(Quick.ButtonAt(pf, "Frame", 20, -204, 96, 34, OpenMenu2Settings, { active = true }), "frame")
-    WirePopupFocus(Quick.ButtonAt(pf, "Bars", 124, -204, 96, 34, function() OpenMenu2Page(nil, "powerbar") end), "powerbar")
-    WirePopupFocus(Quick.ButtonAt(pf, "Text", 228, -204, 96, 34, function() OpenMenu2Page(nil, "name") end), "name")
-    WirePopupFocus(Quick.ButtonAt(pf, "Auras", 332, -204, 96, 34, function() OpenMenu2Page(nil, "auras") end), "auras")
-    WirePopupFocus(Quick.ButtonAt(pf, "Cast", 436, -204, 104, 34, function() OpenMenu2Page(nil, "castbar") end), "castbar")
+    WirePopupFocus(Quick.ButtonAt(pf, "Power", 124, -204, 96, 34, function() OpenMenu2Page(nil, "powerbar") end), "powerbar")
+    WirePopupFocus(Quick.ButtonAt(pf, "Text", 228, -204, 96, 34, function() OpenMenu2Page(nil, "text") end), "text")
+    pf.auraSettingsBtn = WirePopupFocus(Quick.ButtonAt(pf, "Auras", 332, -204, 96, 34, function() OpenMenu2Page(nil, "auras") end), "auras")
+    pf.castSettingsBtn = WirePopupFocus(Quick.ButtonAt(pf, "Cast", 436, -204, 104, 34, function() OpenMenu2Page(nil, "castbar") end), "castbar")
 
     Quick.ButtonAt(pf, "Open detailed settings", 20, -250, 334, 36, OpenMenu2Settings, { variant = "primary" })
     Quick.MenuButtonAt(pf, "Copy size to...", 366, -250, 174, 36, CopyMenuEntries, CopyMenuSelect, { palette = C })
@@ -863,10 +863,13 @@ end
 local UnitPopup = {}
 EM2.UnitPopup = UnitPopup
 function UnitPopup.Open(u, parent)
-    if BlockConfigCombatLocked() then return false end
+    local key = CK(u)
+    if not key or BlockConfigCombatLocked() then return false end
     Build()
     pf.unit = u
     pf.parent = parent
+    pf.auraSettingsBtn:SetShown(U.NormalizeSimpleUnit(key) ~= nil)
+    pf.castSettingsBtn:SetShown(EM2.Registry.Get("castbar_" .. key) ~= nil)
     Sync()
     if pf._lockRatio then Quick.CaptureSizeRatio(pf) end
     pf:Show()

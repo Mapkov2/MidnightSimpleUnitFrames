@@ -30,6 +30,8 @@ local NormalizeRangeFadeLayerMode = UF.NormalizeRangeFadeLayerMode
 
 local AbsorbTextureTestEnabledForScope = UF.AbsorbTextureTestEnabledForScope
 local ScopedValue = UF.ConfigScopedValue
+local BarKeyOwned = UF.BarKeyOwned
+local FontKeyOwned = UF.FontKeyOwned
 local CompileBorderPriority = UF.CompileBorderPriority
 -- The UF metadata owner precedes both compilers in the real TOC.
 local CompileBarMaterials = UF.CompileBarMaterials
@@ -327,7 +329,7 @@ local function ResolveNameTextOptions(kind, conf)
   conf = conf or {}
   local text = {}
   local general = GeneralDB()
-  if conf.fontOverride == true then
+  if FontKeyOwned(conf, "nameColorMode") then
     local mode = conf.nameColorMode or "DEFAULT"
     if mode == "CUSTOM" then
       text.nameColor = {
@@ -338,7 +340,8 @@ local function ResolveNameTextOptions(kind, conf)
       }
     else
       text.nameClassColor = mode == "CLASS"
-      text.nameNpcColor, text.nameNpcClassColor = conf.npcNameRed, conf.nameNpcClassColor
+      text.nameNpcColor = FontKeyOwned(conf, "npcNameRed") and conf.npcNameRed or nil
+      text.nameNpcClassColor = FontKeyOwned(conf, "nameNpcClassColor") and conf.nameNpcClassColor or nil
       if general then
         if text.nameNpcColor == nil then text.nameNpcColor = general.npcNameRed end
         if text.nameNpcClassColor == nil then text.nameNpcClassColor = general.nameNpcClassColor end
@@ -355,11 +358,13 @@ local function ResolveNameTextOptions(kind, conf)
     }
   else
     text.nameClassColor = general and general.nameClassColor == true
-    text.nameNpcColor = general and general.npcNameRed == true
-    text.nameNpcClassColor = general and general.nameNpcClassColor == true
+    text.nameNpcColor = FontKeyOwned(conf, "npcNameRed") and conf.npcNameRed ~= nil and conf.npcNameRed == true
+      or not (FontKeyOwned(conf, "npcNameRed") and conf.npcNameRed ~= nil) and (general and general.npcNameRed == true)
+    text.nameNpcClassColor = FontKeyOwned(conf, "nameNpcClassColor") and conf.nameNpcClassColor ~= nil and conf.nameNpcClassColor == true
+      or not (FontKeyOwned(conf, "nameNpcClassColor") and conf.nameNpcClassColor ~= nil) and (general and general.nameNpcClassColor == true)
   end
   local healthTextColorMode = general and general.colorHealthTextByHealth
-  if conf.fontOverride == true and conf.colorHealthTextByHealth ~= nil then
+  if FontKeyOwned(conf, "colorHealthTextByHealth") and conf.colorHealthTextByHealth ~= nil then
     healthTextColorMode = conf.colorHealthTextByHealth
   end
   text.healthColorByHealth = healthTextColorMode == true or healthTextColorMode == "HEALTH"
@@ -658,7 +663,7 @@ end
 local function CompilePrediction(kind, conf, texture, out)
   local general = ProfileSection("general") or {}
   local absorbEnabled = ScopedValue(conf, general, "enableAbsorbBar", nil)
-  if absorbEnabled == nil and conf and conf.hlOverride == true and conf.absorbEnabled ~= nil then
+  if absorbEnabled == nil and conf and BarKeyOwned(conf, "absorbEnabled") and conf.absorbEnabled ~= nil then
     absorbEnabled = conf.absorbEnabled
   end
   if absorbEnabled == nil then
@@ -1493,17 +1498,18 @@ end
 
 local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOptions)
   local format = general and general.nameFormat
-  if conf.fontOverride == true and conf.nameFormat ~= nil then format = conf.nameFormat end
+  if FontKeyOwned(conf, "nameFormat") and conf.nameFormat ~= nil then format = conf.nameFormat end
   format = format and MSUF.UFText.ResolveNameFormat(format) or nil
   local formatMax
   local nameSide, nameDots = nameTextOptions.nameShortenSide, nameTextOptions.nameShortenDots
   if format == "CUT" or format == "ABBREV_CUT" then
-    if conf.fontOverride == true then
-      formatMax, nameSide, nameDots = Num(conf.nameMaxChars, 6), conf.nameClipSide or "RIGHT", conf.nameNoEllipsis ~= true
-    else
-      formatMax = Num(general.shortenNameMaxChars, 6)
-      nameSide, nameDots = general.shortenNameClipSide or "LEFT", general.shortenNameShowDots ~= false
-    end
+    local ownMax = FontKeyOwned(conf, "nameMaxChars") or FontKeyOwned(conf, "nameFormat")
+    local ownSide = FontKeyOwned(conf, "nameClipSide") or FontKeyOwned(conf, "nameFormat")
+    local ownDots = FontKeyOwned(conf, "nameNoEllipsis") or FontKeyOwned(conf, "nameFormat")
+    formatMax = ownMax and conf.nameMaxChars ~= nil and Num(conf.nameMaxChars, 6) or Num(general.shortenNameMaxChars, 6)
+    nameSide = ownSide and conf.nameClipSide ~= nil and conf.nameClipSide or (general.shortenNameClipSide or "LEFT")
+    if ownDots and conf.nameNoEllipsis ~= nil then nameDots = conf.nameNoEllipsis ~= true
+    else nameDots = general.shortenNameShowDots ~= false end
   end
   local healthLeft, healthCenter, healthRight = TextSlots(conf)
   local nameRightInset = Num(conf.nameRightInset, 0)
@@ -1617,13 +1623,12 @@ local function CompileBorderSpec(kind, conf, general)
   local prioEnabled, prioOrder = CompileBorderPriority(conf, general)
   local borderThickness = GF.GetBarOutlineThickness and GF.GetBarOutlineThickness(kind) or Num(conf.borderSize, 1)
   local bars = ProfileSection("bars") or nil
-  local borderStrata = NormalizeFrameOutlineStrata(conf.hlOverride == true and conf.barOutlineStrata ~= nil and conf.barOutlineStrata
-      or (bars and bars.barOutlineStrata))
-  local borderLayer = Layer(conf.hlOverride == true and conf.barOutlineLayer ~= nil and conf.barOutlineLayer or (bars and bars.barOutlineLayer), 0)
+  local borderStrata = NormalizeFrameOutlineStrata(ScopedValue(conf, bars, "barOutlineStrata", nil))
+  local borderLayer = Layer(ScopedValue(conf, bars, "barOutlineLayer", nil), 0)
   -- Optional typed outline media, same scope rails as thickness/layer. True
   -- borders use edgeFile geometry; textures use the historic stretched edges.
   local borderTextureMode, borderTextureKeyResolved, borderTexture
-  local borderTextureKey = conf.hlOverride == true and conf.barOutlineTexture ~= nil and conf.barOutlineTexture or (bars and bars.barOutlineTexture)
+  local borderTextureKey = ScopedValue(conf, bars, "barOutlineTexture", nil)
   local styles = MSUF.BorderStyles or MSUF.Require("MSUF_BorderStyles", CONFIG_FILE)
   if type(borderTextureKey) == "string" and borderTextureKey ~= "" then
     borderTextureMode, borderTextureKeyResolved, borderTexture = styles.ResolveFrame(borderTextureKey)

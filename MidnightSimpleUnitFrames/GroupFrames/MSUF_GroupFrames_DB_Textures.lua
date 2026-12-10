@@ -34,17 +34,23 @@ local function OutlineModeToEnabled(mode)
     return nil
 end
 
+local function BarKeyOwned(conf, key)
+    local fn = MSUF.UF and MSUF.UF.BarKeyOwned
+    if fn then return fn(conf, key) end
+    return conf ~= nil and conf.hlOverride == true
+end
+
 function GF.GetHighlightVal(kind, key)
     local conf = GF.GetConf(kind)
     local modeKey = _HL_OUTLINE_MODE_KEYS[key]
     local db = MSUF_DB
     local gen = db and db.general
-    if conf.hlOverride then
-        if modeKey then
+    if conf then
+        if modeKey and BarKeyOwned(conf, modeKey) then
             local enabled = OutlineModeToEnabled(conf[modeKey])
             if enabled ~= nil then return enabled end
         end
-        if conf[key] ~= nil then
+        if BarKeyOwned(conf, key) and conf[key] ~= nil then
             if modeKey then
                 local enabled = OutlineModeToEnabled(conf[key])
                 if enabled ~= nil then return enabled end
@@ -77,7 +83,7 @@ function GF.GetBarOutlineThickness(kind)
     local db = MSUF_DB
     local bars = db and db.bars
     local raw = nil
-    if conf and conf.hlOverride and conf.barOutlineThickness ~= nil then
+    if conf and BarKeyOwned(conf, "barOutlineThickness") and conf.barOutlineThickness ~= nil then
         raw = conf.barOutlineThickness
     elseif bars then
         raw = bars.barOutlineThickness
@@ -104,10 +110,12 @@ local function TextureExports()
     return ResolveTextureKey, GetBarTexture, GetBarBackgroundTexture
 end
 
---- Texture ownership can be selected independently when copying Health & Bars.
+--- Texture ownership can be selected per-field (barStyle) or independently when copying Health & Bars.
 --- Absent flags preserve the existing profile-wide highlight override contract.
-local function HasTextureOverride(conf)
+local function HasTextureOverride(conf, key)
     if not conf then return false end
+    local keys = key and conf.barStyle
+    if type(keys) == "table" and keys[key] ~= nil then return keys[key] == true end
     if conf.barTextureOverride ~= nil then return conf.barTextureOverride == true end
     return conf.hlOverride == true
 end
@@ -115,7 +123,7 @@ end
 --- Resolve bar texture path (falls through to global MSUF bar texture)
 function GF.ResolveBarTexture(kind)
     local conf = GF.GetConf(kind)
-    local key = HasTextureOverride(conf) and conf.barTexture or nil
+    local key = HasTextureOverride(conf, "barTexture") and conf.barTexture or nil
     local resolve, barTexture = TextureExports()
     if key and key ~= "" then return resolve(key) end
     return barTexture()
@@ -125,7 +133,7 @@ end
 function GF.ResolveBarBgTexture(kind)
     local conf = GF.GetConf(kind)
     local key
-    if HasTextureOverride(conf) then
+    if HasTextureOverride(conf, "barBackgroundTexture") then
         key = conf.barBackgroundTexture
         if key == nil then key = conf.barBgTexture end
     end

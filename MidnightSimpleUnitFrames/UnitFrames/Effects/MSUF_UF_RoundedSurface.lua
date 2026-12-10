@@ -1,6 +1,7 @@
 local addonName, MSUF = ...
 local ExportPublic = MSUF.ExportPublic
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "UnitFrames/Effects/MSUF_UF_RoundedSurface.lua")
+local PreparePixelLayoutLeaf = MSUF.Util.PreparePixelLayoutLeaf
 
 -- Rounded and slanted surface layer shared by every rounded renderer: the mask
 -- and edge media, the frame shape each scope resolves to, the combat gate and
@@ -214,9 +215,10 @@ ResolveFrameStyle = function(f, conf)
   if not f then return "SQUARE" end
   local group = FrameIsGroup(f)
   if f._msufRUFForcedStyle then
-    if f._msufRUFForcedStyle == "SLANTED" and not SlantedScopeEnabled(group) then
+    local scopeGroup = f._msufRUFScopeGroup == true or group
+    if f._msufRUFForcedStyle == "SLANTED" and not SlantedScopeEnabled(scopeGroup) then
       if ReadRoundedBool("roundedFramesEnabled", false)
-        and ReadRoundedBool(group and "roundedGroupFrames" or "roundedUnitFrames", true) then
+        and ReadRoundedBool(scopeGroup and "roundedGroupFrames" or "roundedUnitFrames", true) then
         return "ROUNDED", false
       end
       return "SQUARE", true
@@ -354,12 +356,22 @@ local function LayoutRoundedEdge(edge, anchor, thickness, padOverride)
   return true
 end
 
+local function DisableTexelSnapping(tex)
+  tex:SetSnapToPixelGrid(false)
+  if tex.SetTexelSnappingBias then tex:SetTexelSnappingBias(0) end
+end
+
 local function SE_SnapOff(tex)
   if tex and tex.SetSnapToPixelGrid then
     PixelLayoutRegion(tex, true)
-    tex:SetSnapToPixelGrid(false)
-    if tex.SetTexelSnappingBias then tex:SetTexelSnappingBias(0) end
+    DisableTexelSnapping(tex)
   end
+end
+
+local function PrepareRoundedTexture(tex)
+  PreparePixelLayoutLeaf(tex, true)
+  if tex and tex.SetSnapToPixelGrid then DisableTexelSnapping(tex) end
+  return tex
 end
 
 local function ResolveMaskPath(maskPath)
@@ -426,8 +438,7 @@ local function EnsureMaskForAnchor(f, maskKey, anchor, tex, maskPath)
   local m = masksByOwner[cacheKey]
   if not m then
     if not CanCreateRoundedRegion(m) then return nil end
-    m = owner:CreateMaskTexture(nil, "ARTWORK")
-    SE_SnapOff(m)
+    m = PrepareRoundedTexture(owner:CreateMaskTexture(nil, "ARTWORK"))
     masksByOwner[cacheKey] = m
   end
 
@@ -652,7 +663,7 @@ local function EnsureRoundedHoverContainer(owner, parent, key)
   local container = owner[key]
   if not container then
     if not (CreateFrame and CanCreateRoundedRegion(container)) then return nil end
-    container = PixelLayoutRegion(CreateFrame("Frame", nil, parent._msufHealthVisualRoot or parent))
+    container = PreparePixelLayoutLeaf(CreateFrame("Frame", nil, parent._msufHealthVisualRoot or parent))
     container:SetAllPoints(parent)
     if container.EnableMouse then container:EnableMouse(false) end
     container:Hide()
@@ -701,8 +712,7 @@ local function ApplyRoundedEdgeStack(owner, parent, baseEdge, anchor, thickness,
     local edge = (i == 1) and baseEdge or stack[i]
     if not edge then
       if not CanCreateRoundedRegion(edge) then return false end
-      edge = PixelLayoutRegion((parent._msufHealthVisualRoot or parent):CreateTexture(nil, layer, nil, subLevel or 0), true)
-      SE_SnapOff(edge)
+      edge = PrepareRoundedTexture((parent._msufHealthVisualRoot or parent):CreateTexture(nil, layer, nil, subLevel or 0))
       stack[i] = edge
     end
     ClearMaskForTexture(owner, maskedKey, edge)
@@ -769,10 +779,8 @@ local function EnsureStyledRing(pool, parent, pad, layer, subLevel)
   if ring then return ring end
   if not CanCreateRoundedRegion(ring) then return nil end
   local host = parent._msufHealthVisualRoot or parent
-  ring = PixelLayoutRegion(host:CreateTexture(nil, layer, nil, subLevel or 0), true)
-  SE_SnapOff(ring)
-  local mask = host:CreateMaskTexture(nil, "ARTWORK")
-  SE_SnapOff(mask)
+  ring = PrepareRoundedTexture(host:CreateTexture(nil, layer, nil, subLevel or 0))
+  local mask = PrepareRoundedTexture(host:CreateMaskTexture(nil, "ARTWORK"))
   ring._msufStyledMask = mask
   ring:Hide()
   pool[pad] = ring

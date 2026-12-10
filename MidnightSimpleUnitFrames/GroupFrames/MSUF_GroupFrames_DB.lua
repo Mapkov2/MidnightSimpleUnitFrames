@@ -1137,7 +1137,9 @@ end
 
 function GF.IsHealPredictionEnabled(kind, conf)
     conf = conf or GF.GetConf(kind)
-    if conf and conf.hlOverride == true and conf.healPredEnabled ~= nil then
+    local barOwned = MSUF.UF and MSUF.UF.BarKeyOwned
+    if conf and (barOwned and barOwned(conf, "healPredEnabled") or not barOwned and conf.hlOverride == true)
+        and conf.healPredEnabled ~= nil then
         return conf.healPredEnabled == true
     end
     return ResolveLegacyHealPredictionEnabled()
