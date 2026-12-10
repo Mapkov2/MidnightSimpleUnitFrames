@@ -3,8 +3,8 @@
 ## Notes: Load-on-demand menu language packs for Midnight Simple Unit Frames.
 ## Author: Mapko
 ## Category: MSUF
-## Version: 8.0.0-alpha [AllowLoadGameType standard]
-## Version: 8.0.0-alpha [ExcludeLoadGameType standard]
+## Version: 8.0.0-alpha6
+## Version: 8.0.0-alpha6
 ## IconTexture: Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga
 ## Dependencies: MidnightSimpleUnitFrames
 ## LoadOnDemand: 1

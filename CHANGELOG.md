@@ -1,5 +1,41 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-alpha6 - 2026-12-10
+
+Changes since 8.0.0 Alpha 4 (including internal Alpha 5 work).
+
+### Highlights
+
+- **Redesigned Frame Defaults.** Frame Defaults now organizes all shared Unitframe and Party/Raid defaults into four clear collapsible groups (**Bars**, **Power, Absorbs & FX**, **Text, Auras & Icons**, and **Castbar & Anchoring**) with direct preview clicking, a zoomed 3-bar Castbar preview, global Aura icon style & Icon Skins integration, and a live Party/Raid bar sample.
+<!-- msuf-menu-link: none -->
+- **Detached Player GCD bar & Castbar preview.** When placed separately, the Player GCD bar now renders at its exact runtime position relative to the Player frame in the Unitframe preview, can be clicked, dragged 1:1, and nudged directly in the preview, and stays synchronized with Edit Mode. Fixed detached Castbar scaling and canvas panning.
+<!-- msuf-menu-link: none -->
+- **Modern pill On/Off switches.** Replaced the boxy sidebar toggles across the 8.0 editors with rounded pill switches matching Gameplay and Quality of Life, with improved dark-skin contrast in the Off state.
+<!-- msuf-menu-link: none -->
+
+### Editors, Previews & UX
+
+- **Gradients & Animation.** Bar shading gradients lead in Basics; Health color gradient (HP%) is directly clickable and switches Bar mode to Gradient automatically. Animation now combines Aura animations with Bar & Power FX.
+- **Frame shapes in Frame Defaults.** Fixed Rounded frame texture and Slanted bars applying cleanly to the Frame Defaults preview.
+- **Edit Mode & Blizzard frame toggle.** Moving a frame via "Move on screen" now parks the menu cleanly without jumping; renamed Whole frame / Whole group to clearer On/Off labels and restored **Force Blizzard frame on** prominently in Basics.
+- **Colors & Suite integration.** Colors page supports inline, synchronized Suite color controls alongside MSUF's frame and castbar color settings.
+- **Locales & Search.** Updated all 12 locale catalogs and regenerated the Menu2 static search indexes.
+
+## 8.0.0-alpha4 - 2026-12-09
+
+Changes since the public 8.0.0 Alpha 1. This alpha includes the work from the internal Alpha 2 and Alpha 3 builds.
+
+### Highlights
+
+- **Unit and group frame editors.** Pick a part to edit next to the live-style preview. The inspector groups related settings, explains disabled controls and links to the option that enables them. It remembers open groups, shows search hits under the part they edit and scrolls the active part into view.
+<!-- msuf-menu-link: none -->
+- **Party member targets.** Attach each target bar to any side of its party member, or use the separate target block. Set the gap, texture and color. The attached bars follow their members in both the editor and Edit Mode previews. Rounded group styling also reaches member targets, group pets and allied boss bars.
+<!-- msuf-menu-link: none -->
+- **Player resources.** The player preview defaults to the character's own class resource and shows configured extra health and Alternative Mana bars. The Class resource inspector groups appearance, colors, text, placement, visibility and class-specific controls. Detached power and class resource previews follow their live anchors, including when anchored to the Cooldown Manager.
+<!-- msuf-menu-link: none -->
+- **Faster Options.** Options preloads during the login loading screen. Heavy sections and part lists build as they come into view. Search can still open a setting directly, and Options and Edit Mode pause background work while closed.
+<!-- msuf-menu-link: none -->
+
 ## 7.0.52-beta3 - 2026-12-02
 
 ### Highlights
