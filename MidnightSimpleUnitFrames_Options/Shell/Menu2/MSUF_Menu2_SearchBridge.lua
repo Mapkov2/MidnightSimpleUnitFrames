@@ -111,7 +111,7 @@ end
 -- and it is independent of the index caches that menu close and data changes
 -- clear. The search field accepts 60 letters.
 local SEARCH_HISTORY_LIMIT = 5
-local SEARCH_HISTORY_MAX_LETTERS = 60
+local SEARCH_HISTORY_MAX_LETTERS = 120
 local searchHistory = {}
 
 local function HistoryKey(query)

@@ -103,6 +103,8 @@ local function ColumnField(row, key)
     if pageField then return store.columns[3][id][3][pageField] end
 end
 function StaticIndex.TargetField(row, key)
+    local exact = rawget(row, "exactTarget")
+    if exact and (key == "controlId" or key == "pageKey" or key == "label" or (FIELD[key] or 0) > 7) then return exact[key] end
     if getmetatable(row) and getmetatable(row)._staticColumns then return ColumnField(row, key) end
     local target = row.exactTarget
     return target and target[key]
@@ -143,7 +145,9 @@ end
 local function Translate(text)
     if type(M.Tr) ~= "function" then return text end
     local translated = M.Tr(text)
-    if type(translated) == "string" and translated ~= "" then return translated end
+    if type(translated) == "string" and translated ~= "" and translated ~= text then return translated end
+    local left, right = text:match("^(.-) · (.+)$")
+    if left then return Translate(left) .. " · " .. Translate(right) end
     return text
 end
 
@@ -305,6 +309,41 @@ function Search.ResolveExactPreparation(contracts, settingKey)
     end
 end
 
+-- Shared rows can name an unavailable unit first. Keep an actual supported
+-- declaration as the default destination, including for a cold Classic menu.
+local function SupportedPreparation(page, contracts, key, rowKind)
+    local kind, value, setting = Search.ResolveExactPreparation(contracts, key)
+    local supports = M.SupportsSearchTarget
+    local actual = key ~= "" and key or setting
+    if not supports or contracts == "" then return kind, value, actual end
+    local valid = supports(page, actual, kind, value)
+    local choose = not valid or (not actual and contracts:find("editorScope=", 1, true))
+        or (key == "" and kind and setting and contracts:find("|", 1, true))
+    if not choose then return kind, value, actual end
+    local requiredKind, requiredValue = valid and kind, value
+    local best = 0
+    for k, v, s in contracts:gmatch("([^|=]+)=([^|=]+)=([^|]+)") do
+        if s ~= "*" and (not requiredKind or k == requiredKind and v == requiredValue) and supports(page, s, k, v) then
+            local prefix = s:match("^([%a_]+)%.")
+            local rank = (prefix == "general" or prefix == "bars") and 4 or prefix == "player" and 3 or prefix == "gf_party" and 2 or 1
+            if rank > best then best, kind, value, actual = rank, k, v, s end
+        end
+    end
+    if best == 0 and not valid and rowKind == "button" then
+        -- An action's wildcard belongs to its actual view even when a unit-specific
+        -- color stored on another client cannot be the action's default setting.
+        for k, v in contracts:gmatch("([^|=]+)=([^|=]+)=%*") do
+            if supports(page, nil, k, v) then return k, v, nil end
+        end
+    end
+    return kind, value, actual
+end
+
+local function IncludePhrase(haystack, phrase)
+    if phrase ~= "" and not haystack:find(phrase, 1, true) then return haystack .. " " .. phrase end
+    return haystack
+end
+
 local function DescriptionPrefix(text, limit)
     if #text <= limit then return text end
     local last = limit
@@ -440,7 +479,7 @@ local function DecodeLine(decoder, line)
             local localizedNorm = Normalize(displayLabel)
             if localizedNorm ~= "" and localizedNorm ~= labelNorm then
                 labelNorm = localizedNorm
-                haystack = haystack .. " " .. localizedNorm
+                haystack = IncludePhrase(haystack, localizedNorm)
             end
         end
         local pageHints = decoder.hints[pageKey]
@@ -461,11 +500,11 @@ local function DecodeLine(decoder, line)
         -- title, so page/group words have to be present here too.
         -- The baked base already contains the English breadcrumb. Retain it
         -- once; append only page/group names and genuinely translated segments.
-        haystack = haystack .. " " .. page.titleNorm .. " " .. page.groupNorm
-        if localizedHint ~= hint then haystack = haystack .. " " .. Normalize(localizedHint) end
+        haystack = IncludePhrase(IncludePhrase(haystack, page.titleNorm), page.groupNorm)
+        if localizedHint ~= hint then haystack = IncludePhrase(haystack, Normalize(localizedHint)) end
 
-        local prepareKind, prepareValue, declaredSetting = Search.ResolveExactPreparation(exactTargetContracts, settingKey)
-        if settingKey == "" then settingKey = declaredSetting or "" end
+        local prepareKind, prepareValue, declaredSetting = SupportedPreparation(pageKey, exactTargetContracts, settingKey, kind)
+        settingKey = declaredSetting or ""
         local count = decoder.count + 1
         decoder.count = count
         local rowMeta = decoder.rowMeta

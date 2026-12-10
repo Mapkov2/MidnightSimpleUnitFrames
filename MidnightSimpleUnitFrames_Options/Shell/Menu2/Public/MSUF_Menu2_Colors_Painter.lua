@@ -462,16 +462,26 @@ end
 -- resources strip, the click-target list) are read through the table so the
 -- closures of earlier stages see them at call time.
 local PainterBuild = {}
+local function NormalizeCategory(key, valid, fallback)
+    if type(key) == "string" and key:sub(1, 13) == "colors_suite_" and valid.suite then
+        return "suite"
+    end
+    return valid[key] and key or fallback
+end
+local function SelectorChoices(categories)
+    local values, valid = {}, {}
+    for _, category in ipairs(categories) do
+        valid[category.key] = category
+        values[#values + 1] = { value = category.key, text = category.shortTitle or category.title }
+    end
+    return values, valid
+end
 function PainterBuild.Selector(state)
     local ctx, builder, categories = state.ctx, state.builder, state.categories
-    local valid = {}
-    local selectorValues = {}
-    for i = 1, #categories do
-        local category = categories[i]
-        valid[category.key] = true
-        selectorValues[i] = { value = category.key, text = category.shortTitle or category.title }
+    local selectorValues, valid = SelectorChoices(categories)
+    local function Current()
+        return NormalizeCategory(M.colorsPainterCategory, valid, categories[1].key)
     end
-    local function Current() return valid[M.colorsPainterCategory] and M.colorsPainterCategory or categories[1].key end
 
     -- Category choice is page navigation, not preview chrome.  Keep it outside
     -- the collapsible preview so the active settings remain reachable even
@@ -505,10 +515,11 @@ function PainterBuild.Selector(state)
         "Editing", "segment", selectorValues)
     if categoryBar and categoryBar._msuf2RuntimeControlRecord then M.ControlSchema.ScopeOwner(categoryBar, "colors") end
     if categoryBar and categoryBar.buttons and M.AddTooltip then
-        for i = 1, #categories do
-            local category = categories[i]
-            M.AddTooltip(categoryBar.buttons[i], Tr(category.title or category.shortTitle or ""),
-                Tr(category.subtitle or ""), { hook = true })
+        for i, item in ipairs(selectorValues) do
+            local category, button = valid[item.value], categoryBar.buttons[i]
+            if category and button then
+                M.AddTooltip(button, Tr(category.title or category.shortTitle or ""), Tr(category.subtitle or ""), { hook = true })
+            end
         end
     end
     if W.AttachStickyPageHeader then
@@ -524,9 +535,11 @@ function PainterBuild.PreviewShell(state)
     local section, _, fixedPreview = W.FixedPreviewSection(ctx, builder, {
         title = "Color Preview",
         height = 180,
+        shouldShow = function() return not state.compactSuitePreview end,
     })
     -- Palette and usage guidance belong to the settings flow. Keeping them out
     -- of the fixed shell leaves that slot exclusively to the compact preview.
+    if not builder._collapsibleStartY then builder._collapsibleStartY = builder.y end
     local paletteSection = builder:Section("Quick Palette", 82)
     local width = section._msuf2Width or ctx.width or 720
     local innerW = width - 32
@@ -904,6 +917,7 @@ function PainterBuild.Palette(state)
     end
     RefreshPaletteSlots()
     M.TrackRefresh(ctx, RefreshPaletteSlots)
+    state.paletteHint = hintLine
     state.SetHintStatus, state.PaletteHexToRGB = SetHintStatus, PaletteHexToRGB
 end
 function PainterBuild.PaintTargets(state)
@@ -1154,8 +1168,28 @@ function PainterBuild.ResourcesStrip(state)
     end)
     state.EnsureResourcesStrip = EnsureResourcesStrip
 end
+-- Suite colors live in their own hub and live module editors. Hide both the
+-- Color Preview header and the preview-only Quick Palette while Suite is active.
+function PainterBuild.SuitePreview(state, category)
+    local hideChrome = category.key == "suite"
+    if hideChrome == (state.compactSuitePreview == true) then return end
+    state.compactSuitePreview = hideChrome
+    state.host:SetShown(not hideChrome)
+    if state.paletteHint then state.paletteHint:SetShown(not hideChrome) end
+    local paletteSection = state.paletteSection
+    if paletteSection then
+        paletteSection._msuf2FlowHidden = hideChrome or nil
+        paletteSection:SetShown(not hideChrome)
+    end
+    if state.fixedPreview and state.fixedPreview.active and M.RelayoutPageHeaderHost then
+        M.RelayoutPageHeaderHost()
+    end
+    if state.builder and state.builder.RequestRelayoutCollapsibles then
+        state.builder:RequestRelayoutCollapsibles()
+    end
+end
 function PainterBuild.Category(state)
-    local valid, categories, unitBoxes, categoryBar = state.valid, state.categories, state.unitBoxes, state.categoryBar
+    local valid, unitBoxes, categoryBar = state.valid, state.unitBoxes, state.categoryBar
     local EnsureCastBox, EnsureGroupBox, EnsureResourcesStrip = state.EnsureCastBox, state.EnsureGroupBox, state.EnsureResourcesStrip
     local tabDescription, RebuildClickTargets, RaiseZoomBars = state.tabDescription, state.RebuildClickTargets, state.RaiseZoomBars
     local function BoxCount()
@@ -1166,28 +1200,17 @@ function PainterBuild.Category(state)
     -- already requested the renders. It requests none again, unless it had to
     -- create a box, which still needs its first render.
     local function ShowCategory(key, reassertOnly)
-        if not valid[key] then key = categories[1].key end
+        key = NormalizeCategory(key, valid, state.categories[1].key)
+        local category = valid[key]
         local boxes = BoxCount()
         if M.SetMenuStateValue then M.SetMenuStateValue("colorsPainterCategory", key) else M.colorsPainterCategory = key end
-        local category
-        for i = 1, #categories do
-            if categories[i].key == key then
-                category = categories[i]
-                break
-            end
-        end
-        if key == "suite" and not state.suiteColorNote then
-            local note = PixelLayoutRegion(state.host:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
-            note:SetPoint("CENTER", state.host, "CENTER", 0, 0)
-            note:SetText(Tr("Suite colors are in the sections below.\nOpen the Minimap preview to position its elements."))
-            state.suiteColorNote = note
-        end
-        if state.suiteColorNote then state.suiteColorNote:SetShown(key == "suite") end
+        local suiteColors = key == "suite"
+        PainterBuild.SuitePreview(state, category)
         local castPanel = key == "cast" and EnsureCastBox() or nil
         local strip = key == "resources" and EnsureResourcesStrip(category) or nil
         if key == "group" then EnsureGroupBox() end
         local castBox, resourcesStrip, groupBox = state.castBox, state.resourcesStrip, state.groupBox
-        local useUnitBoxes = key ~= "group" and key ~= "suite" and not castPanel and not strip
+        local useUnitBoxes = key ~= "group" and not suiteColors and not castPanel and not strip
         state.wantsUnitBoxes = useUnitBoxes
         if useUnitBoxes then state.EnsureUnitBoxes(true) end
         local noRender = reassertOnly and BoxCount() == boxes
@@ -1195,7 +1218,7 @@ function PainterBuild.Category(state)
         if castBox then castBox:SetShown(castPanel and true or false) end
         if resourcesStrip and resourcesStrip ~= false then resourcesStrip:SetShown(strip and true or false) end
         if groupBox then groupBox:SetShown(key == "group") end
-        if key ~= "group" and key ~= "suite" and not strip then
+        if key ~= "group" and not suiteColors and not strip then
             local boxes = castPanel and { castPanel } or unitBoxes
             for i = 1, #boxes do
                 local unitBox = boxes[i]
@@ -1212,7 +1235,7 @@ function PainterBuild.Category(state)
         if categoryBar and categoryBar.Refresh then categoryBar:Refresh() end
         if category then
             tabDescription:SetText(category.subtitle or "")
-            if strip or key == "suite" then
+            if strip or suiteColors then
                 ReleaseClickTargets(state.clickTargets)
                 state.clickTargets = {}
                 if strip then strip.Update() end
@@ -1239,6 +1262,7 @@ function PainterBuild.Lifecycle(state)
         if not record or record.pageKey ~= pageKey or record.pageWrapper ~= wrapper then
             W.AttachPinnedPreview(section, host, {
                 stateKey = "colorPreview",
+                shouldShow = function() return not state.compactSuitePreview end,
                 pageKey = pageKey,
                 wrapper = wrapper,
             })
@@ -1254,7 +1278,7 @@ function PainterBuild.Lifecycle(state)
         -- host's local shown state and its pin record before touching children.
         -- Showing only Player/Target here cannot make them visible below a
         -- released (hidden) host.
-        if host.Show then host:Show() end
+        if not state.compactSuitePreview and host.Show then host:Show() end
         EnsurePreviewAttachment()
         local category = Current()
         local width, height, scale = host:GetWidth(), host:GetHeight(), host:GetEffectiveScale()

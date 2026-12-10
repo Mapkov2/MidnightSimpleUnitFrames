@@ -4,18 +4,36 @@ local M = MSUF.MSUF2
 local Pilot = {}
 M.EditorPilot = Pilot
 local pageKey = "uf_editor"
+local defaultsPageKey = "frame_defaults"
 -- A new player wants their own frame first: Player > Health, not the shared layer.
 local nextScope = "player"
 local function Build(ctx)
     if ctx.hiddenBuild then return end
     ctx.entry.editorUI = M.UnitEditor.Attach(ctx, nextScope)
 end
+local function BuildDefaults(ctx)
+    if ctx.hiddenBuild then return end
+    ctx.entry.editorUI = M.UnitEditor.AttachDefaults(ctx)
+end
+function Pilot.RegisterDefaultsPage()
+    if not M.pages[defaultsPageKey] then
+        M.RegisterPage(defaultsPageKey, { title = "Frame Defaults", build = BuildDefaults, refreshInPlace = true })
+    end
+end
 
 function Pilot.Open(scope, part)
     if M.BlockCombatAction() then return false end
+    if scope == "all frames" then
+        Pilot.RegisterDefaultsPage()
+        if not M.SelectPage(defaultsPageKey) then return false end
+        local ui = M.cache[defaultsPageKey].editorUI
+        if part == "Timer bars" then part = M.GlobalPage.EditorCastbarActionPart("menu2.opt.castbar.global.timers.preview") end
+        if part then ui:SelectPart(part, true) end
+        return ui
+    end
     local current = M.cache[pageKey] and M.cache[pageKey].editorUI
     scope = scope or (current and current.scope) or nextScope
-    if scope ~= "all frames" and (not M.editorSources["uf_" .. scope] or not M.SupportsFrameScope(scope)) then return false end
+    if not M.editorSources["uf_" .. scope] or not M.SupportsFrameScope(scope) then return false end
     nextScope = scope
     if not M.pages[pageKey] then
         M.RegisterPage(pageKey, { title = "Unitframes", build = Build, refreshInPlace = true })
@@ -23,7 +41,6 @@ function Pilot.Open(scope, part)
     if not M.SelectPage(pageKey) then return false end
     local ui = M.cache[pageKey].editorUI
     if ui.scope ~= nextScope then ui:SetScope(nextScope) end
-    if scope == "all frames" and part == "Timer bars" then part = M.GlobalPage.EditorCastbarActionPart("menu2.opt.castbar.global.timers.preview") end
     if part then ui:SelectPart(scope == "player" and part == "Player power bar" and "Power" or part, true) end
     return ui
 end
@@ -106,6 +123,7 @@ function Pilot.Navigate(page)
     if page ~= "player" and M.ALIASES[page] == "uf_player" then return Pilot.Open() end
     page = M.ALIASES[page] or page
     local scope = page:match("^uf_(%a+)$")
+    if page == defaultsPageKey then return Pilot.Open("all frames") end
     if page == pageKey then return Pilot.Open() end
     if scope then return Pilot.Open(scope) end
     return M.EditorRoutes.Open(page)
@@ -114,7 +132,7 @@ end
 
 local groups = { party = true, raid = true, mythicraid = true, priority = true }
 Pilot.GROUP_SCOPES = groups
-local scopeSelectors = { barsScope = true, fontScope = true, groupScope = true }
+local scopeSelectors = { barsScope = true, fontScope = true, groupScope = true, editorScope = true }
 local auraWorkspaceKinds = { unitAuraWorkspace = true, groupAuraWorkspace = true }
 local function ScopeName(token)
     if not token then return end
@@ -125,7 +143,7 @@ end
 -- A unit tab lists a row of this page under this saved key (the Target of Target inline text is copied onto the Target tab).
 -- A unit part that was never read keeps its rows in part.pending: reading part.settings would place them (UnitEditorSections).
 local function ListsKey(unit, page, key)
-    local mod = M.EditorShell.Module("unitframes")
+    local mod = M.EditorShell.Module(unit == "all frames" and "framedefaults" or "unitframes")
     for _, part in ipairs(mod and mod.adapter.Parts(unit) or {}) do
         for _, row in ipairs(part.pending or part.settings) do
             if row.page == page and (row.savedKey == key or row.companionKey == key) then return true end
@@ -137,8 +155,9 @@ local function ResultScope(page, exact)
     local unit = page:match("^uf_(%a+)$")
     local groupPage = page:match("^gf_")
     local results = M.EditorRoutes.Results(page)
-    if not unit and not groupPage and not results then return end
+    if not unit and not groupPage and not results and not (page == "opt_colors" and exact.editorScope) then return end
     local fixed = unit or results and results.fixed
+    if unit and exact.settingKey == "general.anchorToCooldown" and ListsKey("all frames", page, exact.settingKey) then fixed = "all frames" end
     local stored = ScopeName((exact.settingKey or ""):match("^([%a_]+)%."))
     if stored and unit and stored ~= unit and ListsKey(unit, page, exact.settingKey) then stored = nil end
     local prepared
@@ -195,11 +214,12 @@ end
 -- while an explicit key for another owner must never turn a shared or sibling setting into a match.
 -- A page's own rules for its controls (EditorRoutes.Reveal) come first; the row match below is the same for every page.
 function Pilot.RevealResult(page, exact)
-    if not exact or not M.PageDescriptor(page) then return false end
+    if not exact or not (M.PageDescriptor(page) or M.EditorRoutes.Results(page)) then return false end
     local scope, why = ResultScope(page, exact)
     if not scope then return false, why end
     local control = exact.controlId or ""
     local kind = exact.prepareKind
+    if kind == "editorScope" then kind = nil end  -- The observed editor tab has already been selected above.
     if control:find(".status.indicator.", 1, true) and kind then
         local accepted = groups[scope] and kind == "groupStatus" or not groups[scope] and (kind == "unitStatus" or kind == "unitStatusIndicator")
         if not accepted then return false end
@@ -217,7 +237,7 @@ function Pilot.RevealResult(page, exact)
     if landed ~= nil then return landed, reason end
     page, scope, kind = state.page, state.scope, state.kind
     local requestedId, viewValue, requestedKey = state.id, state.view, state.key
-    local mod = M.EditorShell.Module(groups[scope] and "groupframes" or "unitframes")
+    local mod = M.EditorShell.Module(groups[scope] and "groupframes" or scope == "all frames" and "framedefaults" or "unitframes")
     if not mod then return false end
     local companion = groups[scope] and M.GroupEditor.ResolveCompanion and M.GroupEditor.ResolveCompanion(scope, page, exact)
     local tab = companion or scope
@@ -240,6 +260,12 @@ function Pilot.RevealResult(page, exact)
                 and (not requestedKey or requestedKey == row.savedKey or requestedKey == row.companionKey)
                 and (not mod.adapter.IsAvailable or mod.adapter.IsAvailable(row, tab)) then
                 local viewMatch = kind and row.prepareKind == kind and row.prepareValue == viewValue
+                -- A size tier and its group are independent preparations of the same
+                -- control. The editor catalog stores one, while a search result can name the other.
+                if kind == "groupSizingTab" and page == "gf_layout" and row.prepareKind == "groupScope"
+                    and row.prepareValue == scope and M.EditorSpecs.GroupSizingTab(row.control) == viewValue and viewValue then
+                    viewMatch = true
+                end
                 local legacyTab = kind == "menuTab" and (exact.prepareValue == "basic" or exact.prepareValue == "advanced")
                 local legacyMarker = row.status and (exact.settingKey and legacyTab
                     or exact.prepareKind == "unitStatusIndicator" and exact.prepareValue == row.status)

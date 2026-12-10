@@ -1374,6 +1374,8 @@ local function ResolveDropdownValues(owner)
     return valuesTable, dynamic
 end
 local function FindDropdownItem(owner, value)
+    -- A dynamic default can display its current label without building the entire media list on every paint.
+    if value == "" and owner._msuf2EmptyChoice then return owner._msuf2EmptyChoice(), true end
     local valuesTable, dynamic = ResolveDropdownValues(owner)
     for i = 1, #valuesTable do
         local item = valuesTable[i]
@@ -1412,6 +1414,7 @@ function W.Dropdown(section, label, values, width, opts)
     btn._msuf2Chevron:SetVertexColor(T.colors.muted[1], T.colors.muted[2], T.colors.muted[3], 0.95)
     btn._msuf2ChoiceBorderLeft, btn._msuf2ChoiceBorderAlpha = 9, 0.90
     function btn:SetValues(nextValues)
+        if self.values ~= nextValues then self._msuf2EmptyChoice = nil end
         self.values = nextValues or {}
         if type(M.RegisterSearchWidget) == "function" then
             local meta = self._msuf2SearchMeta or { label = self._msuf2SearchText,

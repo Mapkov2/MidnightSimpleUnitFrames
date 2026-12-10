@@ -600,20 +600,22 @@ Data.CONTROL_QUERY_TARGETS["ziel zauberzeit"] = targetCastTime
 -- packed until the search menu selects it; # marks the complete subject.
 Data.CONTROL_QUERY_LANGUAGES = {
     enUS = {
-        frames = "how do I set up #|where is the # option",
+        frames = "how do I set up #|where is the # option|how can I adjust #|how do I adjust #|I want to change #|" ..
+            "I would like to change #|I\x27d like to change #|where can I adjust #",
         sync = "profile sync|profile syncing",
         mana = "mana cost preview|spell cost preview",
         variants = "profile variants|profile variations",
     },
     deDE = {
-        frames = "wo finde ich die Einstellung für #|wo ist die Option für #|wo kann ich # einstellen|wie stelle ich # ein",
+        frames = "wo finde ich die Einstellung für #|wo ist die Option für #|wo kann ich # einstellen|wie stelle ich # ein|" ..
+            "wo kann ich # ändern|wo ändere ich #|wie kann ich # ändern|ich möchte # ändern|ich will # ändern|wo stelle ich # ein",
         sync = "Profilsynchronisierung|Profilabgleich",
         mana = "Manakostenvorschau|Vorschau der Manakosten",
         variants = "Profilvarianten",
     },
     esES = {
         frames = "dónde encuentro #|dónde está la opción de #|dónde se configura #|dónde puedo ajustar #|cómo configuro #|cómo cambio #|" ..
-            "dónde puedo encontrar #",
+            "dónde puedo encontrar #|quiero cambiar #|cómo puedo cambiar #|me gustaría cambiar #|cómo le cambio #",
         articles = "el|la|los|las",
         sync = "sincronización de perfiles|sincronización del perfil",
         mana = "vista previa del coste de maná|vista previa del costo de maná|previsualización de maná",
@@ -621,21 +623,23 @@ Data.CONTROL_QUERY_LANGUAGES = {
     },
     frFR = {
         frames = "où se trouve #|où trouver #|où puis-je régler #|où sont les réglages pour #|comment configurer #|comment modifier #|où est #|" ..
-            "où puis-je trouver #",
+            "où puis-je trouver #|je voudrais modifier #|je veux changer #|comment changer #",
         articles = "le|la|les|l",
         sync = "synchronisation des profils|synchro des profils",
         mana = "prévisualisation du coût en mana|aperçu du coût en mana",
         variants = "variantes de profil|variantes du profil",
     },
     itIT = {
-        frames = "dove trovo #|dove si trova #|dove trovo la voce #|dove posso modificare #|come imposto #|come configuro #|dove posso trovare #",
+        frames = "dove trovo #|dove si trova #|dove trovo la voce #|dove posso modificare #|come imposto #|come configuro #|dove posso trovare #|" ..
+            "vorrei modificare #|come posso cambiare #|voglio cambiare #|come cambio #",
         articles = "il|lo|la|i|gli|le|l",
         sync = "sincronizzazione dei profili|sincronizzazione profili",
         mana = "anteprima del costo in mana|previsione del costo in mana",
         variants = "varianti del profilo|varianti dei profili",
     },
     ptBR = {
-        frames = "onde encontro #|onde fica #|onde fica a opção de #|onde posso ajustar #|como configuro #|como altero #|onde posso encontrar #",
+        frames = "onde encontro #|onde fica #|onde fica a opção de #|onde posso ajustar #|como configuro #|como altero #|onde posso encontrar #|" ..
+            "quero mudar #|como faço para mudar #|como posso alterar #",
         articles = "o|a|os|as",
         sync = "sincronização de perfis|sincronização de perfil",
         mana = "prévia do custo de mana|pré-visualização do custo de mana",
@@ -643,26 +647,27 @@ Data.CONTROL_QUERY_LANGUAGES = {
     },
     ruRU = {
         frames = "где найти #|где в настройках #|где включить #|как настроить #|как изменить #|" ..
-            "где находится #",
+            "где находится #|как мне изменить #|хочу изменить #|как поменять #",
         sync = "синхронизацию профилей|синхронизация профилей",
         mana = "предпросмотр затрат маны|предпросмотр стоимости маны",
         variants = "варианты профиля|варианты профилей",
     },
     koKR = {
         frames = "# 설정은 어디에 있나요|# 설정이 어디 있나요|#은 어디서 설정하나요|#는 어디서 설정하나요|" ..
-            "어디서 #을 설정하나요|어디서 #를 설정하나요|# 설정은 어디 있나요|# 설정 어디서 해요",
+            "어디서 #을 설정하나요|어디서 #를 설정하나요|# 설정은 어디 있나요|# 설정 어디서 해요|" ..
+            "# 바꾸고 싶어요|#을 바꾸고 싶어요|#를 바꾸고 싶어요|# 어떻게 바꾸나요",
         sync = "프로필 동기화|프로필 연동",
         mana = "마나 소모량 미리보기|마나 비용 미리보기",
         variants = "프로필 변형|프로필 변형판",
     },
     zhCN = {
-        frames = "#在哪里设置|#在哪里|#设置在哪|哪里可以设置#|怎么设置#|如何更改#|在哪里可以设置#|我在哪里设置#",
+        frames = "#在哪里设置|#在哪里|#设置在哪|哪里可以设置#|怎么设置#|如何更改#|在哪里可以设置#|我在哪里设置#|我想调整#|我想更改#|怎么调整#|怎么修改#|怎么更改#",
         sync = "配置同步|配置文件同步",
         mana = "法力消耗预览|蓝耗预览",
         variants = "配置变体|配置文件变体",
     },
     zhTW = {
-        frames = "#在哪裡設定|#在哪裡|#設定在哪|哪裡可以設定#|怎麼設定#|如何變更#|在哪裡可以設定#|我要去哪裡設定#",
+        frames = "#在哪裡設定|#在哪裡|#設定在哪|哪裡可以設定#|怎麼設定#|如何變更#|在哪裡可以設定#|我要去哪裡設定#|我想調整#|我想更改#|怎麼調整#|怎麼修改#|怎麼更改#",
         sync = "設定檔同步|同步設定檔",
         mana = "法力消耗預覽|耗魔預覽",
         variants = "設定檔變體|設定檔變化版",
@@ -873,13 +878,19 @@ AddAliasTerms("施法條顏色", "castbar|cast bar|interrupt")
 
 -- Natural sentence grammar and compact domain nouns for localized questions.
 local localizedHardStops = [[
-estan mis sono dove sont mes le la les du des ma mia mie miei onde estao minhas meus где мои 를 을 은 는 이 가 에서 에 어디에 있나요 설정은 设置在哪里 設定在哪裡 在哪里 在哪裡 我想
+al estan mis sono dove sont mes le la les du des ma mia mie miei onde estao minhas meus где мои 를 을 은 는 이 가 에서 에 어디에 있나요 설정은 设置在哪里 設定在哪裡 在哪里 在哪裡 我想
 ]]
 for word in localizedHardStops:gmatch("%S+") do Data.STOP_WORDS[word] = true end
 local localizedSoftStops = [[ quiero cambiar je veux changer voglio cambiare quero mudar хочу изменить 변경하고 싶어요 ]]
 for word in localizedSoftStops:gmatch("%S+") do Data.QUERY_SOFT_STOP_WORDS[word] = true end
 local AddLocalizedAlias = AddAliasTerms
 AddLocalizedAlias("borse", "bags|backpack|inventory")
+AddLocalizedAlias("camelot", "round level badge|medallion")
+AddLocalizedAlias("medallion", "round level badge")
+AddLocalizedAlias("borde", "border|edge")
+AddLocalizedAlias("borda", "border|edge")
+AddLocalizedAlias("bordersize", "border size|border width|border thickness")
+AddLocalizedAlias("randstaerke", "border size|border thickness|randdicke|rahmendicke")
 AddLocalizedAlias("borsa", "bags|backpack|inventory")
 AddLocalizedAlias("bolsa", "bags|backpack|inventory")
 AddLocalizedAlias("bolsas", "bags|backpack|inventory")
@@ -1182,7 +1193,7 @@ local NATIVE_QUERY_WORDS = {
         castbar = "полоса заклинаний|полосу заклинаний|полоса произнесения|полосу произнесения",
         portrait = "портрет|портрета",
         background = "фон|фона",
-        chat = "чат|чата",
+        chat = "чат|чата|чате|чатом",
         minimap = "миникарта|миникарту|миникарты|мини карта|мини карту",
         bags = "сумки|сумку|сумок|рюкзак|инвентарь",
         nameplates = "индикаторы здоровья|именные пластины",

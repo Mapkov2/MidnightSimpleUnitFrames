@@ -93,13 +93,16 @@ local function ContextStoredState(getTable, keys, apply)
         end,
     }
 end
-local function ContextDBRowsState(rowKeys, keys, apply)
+local function ContextDBRowsState(rowKeys, keys, apply, barFields)
     return {
         captureState = function()
             local db, state = DB(), {}
             for i = 1, #rowKeys do
                 local row = db[rowKeys[i]]
                 state[i] = { rowKeys[i], type(row) == "table", CaptureKeys(row, keys) }
+                if barFields and M.GlobalPage.UNIT_SCOPE_KEYS[rowKeys[i]] then
+                    state[i].owners = M.GlobalPage.CaptureBarOwners(row, barFields)
+                end
             end
             return state
         end,
@@ -113,6 +116,7 @@ local function ContextDBRowsState(rowKeys, keys, apply)
                     db[rowState[1]] = row
                 end
                 RestoreKeys(row, rowState[3])
+                if rowState.owners then M.GlobalPage.RestoreBarOwners(row, barFields, rowState.owners) end
                 if rowState[2] ~= true and next(row) == nil then db[rowState[1]] = nil end
             end
             if apply ~= false then RunApply(apply) end
@@ -163,7 +167,7 @@ local function ContextStoredApiScopedOpacity(id, label, getName, setName, prefix
     local scopedState
     local globalPage = M.GlobalPage or {}
     if scope ~= "shared" and type(globalPage.ScopeDBKeys) == "function" then
-        scopedState = ContextDBRowsState(globalPage.ScopeDBKeys(scope) or {}, { opacityKey, "hlOverride" }, false)
+        scopedState = ContextDBRowsState(globalPage.ScopeDBKeys(scope) or {}, { opacityKey, "hlOverride" }, false, { opacityKey })
     end
     local target = ContextTarget(id, label,
         function() return ApiRGB(getName, dr, dg, db) end,
@@ -1086,7 +1090,7 @@ local function RegisterPowerContextFactories()
         local function Channel(conf, general, suffix)
             local own = tonumber(conf["powerBarBorderColor" .. suffix])
             if own then return own end
-            local outline = conf.hlOverride == true and conf["barOutlineColor" .. suffix]
+            local outline = MSUF.UF.ConfigScopedValue(conf, general, "barOutlineColor" .. suffix)
             if outline == nil or outline == false then outline = general["barOutlineColor" .. suffix] end
             if outline == nil then outline = general["barBorder" .. suffix] end
             return tonumber(outline) or 0
@@ -1196,7 +1200,7 @@ local function RegisterGradientContextFactories()
                 ContextDBRowsState(rows, {
                     prefix .. "R", prefix .. "G", prefix .. "B", "hlOverride", "gradientOverride",
                     "gradientOverrideVersion", "gradientOverrideKeys",
-                }, function() ApplyScopedBarGradientColors(reason) end))
+                }, function() ApplyScopedBarGradientColors(reason) end, { prefix .. "R", prefix .. "G", prefix .. "B" }))
         end)
     end
     ContextGradientFactory("gradient.health", "Health bar gradient", "healthBarGradientColor", "MSUF2_HP_GRADIENT_COLOR")

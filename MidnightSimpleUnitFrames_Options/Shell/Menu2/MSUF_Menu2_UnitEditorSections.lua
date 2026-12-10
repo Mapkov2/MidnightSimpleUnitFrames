@@ -11,14 +11,15 @@ local labels = { ["Name and texts"] = "Name", Power = "Power bar", Dispel = "Dis
 local groups = { Anchor = "Frame", Visibility = "Frame", Opacity = "Frame", Health = "Bars", ["Stack spacing"] = "Frame",
     ["Borders and highlights"] = "Bars", ["Absorb and heal prediction"] = "Bars", ["Name and texts"] = "Text",
     ["HP Text"] = "Text", ["Power Text"] = "Text", ["Text settings"] = "Text", Portrait = "Portrait",
-    Power = "Power", ["Player power bar"] = "Power", Dispel = "Auras", ["Dispel Symbol"] = "Auras",
+    Power = "Bars", ["Player power bar"] = "Bars", Dispel = "Auras", ["Dispel Symbol"] = "Auras",
     ["Texture layer"] = "Texture layer", ["Texture 2"] = "Texture layer", ["Texture 3"] = "Texture layer",
     ["Status icons"] = "Status icons", ["Focus kick"] = "Castbar", ["GCD bar"] = "Castbar" }
-local ranks = { Anchor = 1, Visibility = 2, Opacity = 3, Health = 1, Power = 1, ["Player power bar"] = 2, ["Name and texts"] = 1,
+local ranks = { Anchor = 1, Visibility = 2, Opacity = 3, Health = 1, Power = 2, ["Borders and highlights"] = 3,
+    ["Absorb and heal prediction"] = 4, ["Player power bar"] = 5, ["Name and texts"] = 1,
     ["HP Text"] = 2, ["Power Text"] = 3, ["Text settings"] = 4, ["Texture layer"] = 1, ["Texture 2"] = 2, ["Texture 3"] = 3,
     ["Custom container 1"] = 4, ["Custom container 2"] = 5, ["Custom container 3"] = 6, ["Defensive Buffs"] = 7,
     ["Dots on target"] = 7, Dispel = 8, ["Dispel Symbol"] = 9 }
-Sections.Order = { "Frame", "Bars", "Auras", "Text", "Portrait", "Power", "Class resources", "Castbar", "Status icons", "Texture layer" }
+Sections.Order = { "Frame", "Bars", "Text", "Auras", "Portrait", "Status icons", "Class resources", "Castbar", "Texture layer" }
 local function Destination(source, s)
     local id = s.control
     -- The first four rules name ".unit." and a segment that starts with r, i or p, the next two ".basics.f": most rows skip them.
@@ -29,7 +30,6 @@ local function Destination(source, s)
         if id:match("%.unit%.portrait%.portraitcastspellicon$") then return "Portrait" end
     end
     local basics = id:find(".basics.f", 1, true)
-    if basics and id:match("%.basics%.force_blizzard_frame$") then return "Visibility" end
     if id == "menu2.opt.bars.global.scope.override.enabled" or basics and id:match("%.basics%.fill_direction$") then return "Health" end
     if id:find(".preview.selection.dispel_symbol_offset_", 1, true) then return "Dispel Symbol" end
     if source == "Player power bar" then return "Power" end
@@ -84,6 +84,7 @@ function Sections.PadStub(control)
 end
 
 function Sections.HandlePart(scope, part, section, key)
+    if scope == "player" and section == "gcdBar" then return "GCD bar" end
     if scope == "all frames" or not part or not key then return part end
     if section == "text" then
         local lane = key:match("^(%l+)")
@@ -177,14 +178,15 @@ end
 
 -- Rank native fields by the task people open each part to do. Unlisted controls stay in More Options.
 local common = {
+    ["Whole frame"] = "useBlizzardFrame rightClickFocusInCombat",
     Anchor = "anchorToUnitframe point",
     Visibility = "loadCondHideNoTarget loadCondHideOutOfCombat loadCondHideInCombat loadCondHideSolo",
     Opacity = "hpBarAlpha powerBarAlpha oocFadeEnabled oocFadeAlpha",
-    Health = "healthColorMode hlOverride enableGradient verticalFillBars healthLossStyle",
+    Health = "healthColorMode healthBarTexture enableGradient verticalFillBars healthLossStyle",
     ["Borders and highlights"] = "barOutlineThickness barOutlineClassColor aggroOutlineMode",
     ["Absorb and heal prediction"] = "positive.enabled negative.enabled prediction.enabled healPredAllHealers",
     ["Name and texts"] = "nameFontSize nameTextAnchor shortening.format shortenNames",
-    ["Text settings"] = "fontOverride fontKey fontMonochrome textBackdrop",
+    ["Text settings"] = "outline fontMonochrome textBackdrop fontTextAlpha fontBaselineOffset",
     Portrait = "portraitRender portraitPlacement portraitMode portraitShape portraitSizeOverride",
     Power = "powerBarDetached powerBarHeight playerPowerSource embedPowerBarIntoHealth",
     ["Class resource"] = "classPowerHeight classPowerWidthMode classPowerWidth classPowerAnchorToCooldown classPowerShape classPowerTexture"
@@ -205,7 +207,9 @@ local common = {
 }
 
 local shared = {
-    Health = "barMode enableHealthGradient barTexture barOutlineThickness",
+    Health = "barMode barTexture barOutlineThickness",
+    ["Bar gradients"] = "enableGradient gradientStrength gradientDirUp enablePowerGradient powerGradientStrength powerGradientDirUp enableHealthGradient",
+    ["Bar animation"] = "animateNewIcons realtimePowerText",
     ["Frame shape"] = "roundedFramesEnabled roundedCornerStrength slantedBarsEnabled slantedBarDirection",
     ["Name and texts"] = "fontKey boldText shortenNames shortening.format",
     Castbar = "castbarTexture castbarBackgroundTexture castbarFillDirection castbarOutlineThickness castbarFadeEnabled",
@@ -213,8 +217,8 @@ local shared = {
     ["Timer bars"] = "enabled hideBlizzard ownSize width height lowWarning warningPercent",
     Power = "powerColorMode powerBarBgMatchBarColor colorPowerTextByType",
     ["GCD bar"] = "showGCDBar gcdBarDetached gcdBarHeight gcdBarWidth gcdBarTexture",
-    Auras = "animateNewIcons showWeaponEnchants aurasCooldownTextUseBuckets",
-    Appearance = "auras3-icon-shape styleBorderEnabled styleShadowEnabled hideBlizzardBuffFrame hideBlizzardDebuffFrame",
+    Auras = "styleSkin auras3-icon-shape styleBorderEnabled styleShadowEnabled",
+    Appearance = "styleSkin auras3-icon-shape styleBorderEnabled styleShadowEnabled",
     ["Texture layer"] = "texLayerColorR texLayer2ColorR texLayer3ColorR",
 }
 local function Priorities(spec)
@@ -244,13 +248,14 @@ local layerGradient = { { head = "gradientenabled", rows = "gradient_direction.u
     .. " gradient_direction.right gradient_direction.down" } }
 local blocks = {
     Health = {
-        { title = "Color and fill", rows = "healthColorMode verticalFillBars slantedBarDirection" },
+        { title = "Color and fill", rows = "healthColorMode healthBarTexture verticalFillBars slantedBarDirection" },
         { title = "Health change", rows = "healthLossStyle healthGainStyle healthEdgeStyle" },
         { title = "Gradient and gloss", head = "enableGradient", promote = true,
             rows = "gradientStrength gradientDirUp gradientDirLeft gradientDirRight gradientDirDown" },
         { title = "Gradient and gloss", head = "healthGlossEnabled", rows = "healthGlossStrength" },
         { title = "Maximum-health loss", head = "tempMaxHealthEnabled",
             rows = "tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity tempMaxHealthColor" },
+        { title = "Frame Defaults", rows = "hlOverride" },
     },
     Power = {
         { head = "powerBarDetached", rows = "" },
@@ -290,6 +295,18 @@ local blocks = {
         { title = "11–20 players", under = true, rows = "scaleAt20 tier20Width tier20Height tier20Growth tier20Position tier20X tier20Y" },
         { title = "21–25 players", under = true, rows = "scaleAt25 tier25Width tier25Height tier25Growth tier25Position tier25X tier25Y" },
         { title = "26+ players", under = true, rows = "scaleOver25 tier40Width tier40Height tier40Growth tier40Position tier40X tier40Y" },
+    },
+    ["Bar gradients"] = {
+        { title = "Bar shading gradient", head = "enableGradient", promote = true,
+            rows = "gradientStrength gradientDirUp gradientDirLeft gradientDirRight gradientDirDown" },
+        { title = "Bar shading gradient", head = "enablePowerGradient", promote = true,
+            rows = "powerGradientStrength powerGradientDirUp powerGradientDirLeft powerGradientDirRight powerGradientDirDown" },
+        { title = "Health color by HP%", head = "enableHealthGradient", promote = true,
+            rows = "appearance.gradient.reset" },
+    },
+    ["Bar animation"] = {
+        { title = "Aura animations", rows = "animateNewIcons" },
+        { title = "Bar & power animations", rows = "realtimePowerText" },
     },
     ["Absorb and heal prediction"] = {
         { title = "Absorbs", head = "positive.enabled", rows = "absorbBarTexture absorbBarOpacity absorbAnchorMode absorbBarHeight absorbBarOffsetY"
@@ -505,9 +522,43 @@ local function SplitBarLook(parts)
         end
     end
 end
+local SHARED_REDUNDANT_PARTS = { ["Texture layer"] = true, Portrait = true, Dispel = true, ["Borders and highlights"] = true }
+local SHARED_HIDDEN_TWINS = {
+    ["general.hpPowerTextSelectedKey"] = true,
+    ["general._fontScopeKey"] = true,
+    ["arena.hlOverride"] = true,
+    ["arena.fontOverride"] = true,
+}
 function Sections.PrepareShared(parts)
     SplitSharedCastbars(parts)
     SplitBarLook(parts)
+    local outlinePart, bordersPart, animationPart, aurasPart
+    for _, part in ipairs(parts) do
+        if part.key == "Outline and borders" then outlinePart = part
+        elseif part.key == "Borders and highlights" then bordersPart = part
+        elseif part.key == "Bar animation" then animationPart = part
+        elseif part.key == "Auras" then aurasPart = part end
+    end
+    if animationPart and aurasPart then
+        for i = #aurasPart.settings, 1, -1 do
+            local row = aurasPart.settings[i]
+            if row.savedKey == "auras3.shared.animateNewIcons" then
+                table.remove(aurasPart.settings, i)
+                row.detailGroup = "Aura animations"
+                animationPart.settings[#animationPart.settings + 1] = row
+            end
+        end
+    end
+    if outlinePart and bordersPart then
+        for _, row in ipairs(bordersPart.settings) do
+            if row.savedKey ~= "general.barOutlineColorA" then
+                outlinePart.settings[#outlinePart.settings + 1] = row
+            end
+        end
+    end
+    for i = #parts, 1, -1 do
+        if SHARED_REDUNDANT_PARTS[parts[i].key] then table.remove(parts, i) end
+    end
     for _, part in ipairs(parts) do
         part.sharedSection = true
         if part.timer or part.key == "Channel ticks" or part.key == "Empowered Casts" or part.key == "Interrupt and latency" or part.key == "GCD bar" then
@@ -516,11 +567,18 @@ function Sections.PrepareShared(parts)
         -- Glow, spark and latency toggles describe optional effects on these shared settings.
         part.alwaysOn = part.key == "Health" or part.barLook or part.key == "Castbar" or part.key == "Interrupt and latency"
         local ranks = part.timer and shared["Timer bars"] or part.appearanceKind and shared.Appearance
-            or part.barLook and shared.Health or shared[part.key] or common[part.key]
+            or shared[part.key] or part.barLook and shared.Health or common[part.key]
         for _, s in ipairs(part.settings) do
             if part.key == "GCD bar" then s.previewPlacement = M.TimerBarPreview.IsPlacementKey(s.savedKey) end
+            if SHARED_HIDDEN_TWINS[s.savedKey] then s.editorTwin = true end
             s.basicRank = Rank(ranks, s)
-            s.detailGroup = s.detailGroup or groupTitles[s.group] or s.group
+            if part.key == "Bar gradients" then
+                s.detailGroup = s.section == "colors_appearance" and "Health color by HP%" or "Bar shading gradient"
+            elseif part.key == "Bar animation" then
+                s.detailGroup = s.savedKey == "auras3.shared.animateNewIcons" and "Aura animations" or "Bar & power animations"
+            else
+                s.detailGroup = s.detailGroup or groupTitles[s.group] or s.group
+            end
         end
     end
 end

@@ -14,6 +14,17 @@ local function RegisterUnitControl(widget, ctx, semanticPath, label, kind, class
     if type(M.RegisterSearchWidget) == "function" then M.RegisterSearchWidget(widget, meta) end
     return widget
 end
+-- New editor rows also need to be findable before their unit tab has been opened.
+M.RegisterSearchProvider("unit-health-textures", function()
+    local rows = {}
+    for page, data in pairs(UnitPage.UNIT_PAGES) do
+        local section, frame = M.Tr("Health bar"), M.Tr(UnitPage.UnitTopLabelKey(data.unit))
+        rows[#rows + 1] = { pageKey = page, kind = "dropdown", label = M.Tr("Health bar texture"), section = section,
+            hint = frame .. " > " .. section, keywords = { data.unit, "Health bar texture" },
+            settingKey = data.unit .. ".healthBarTexture", controlId = "menu2." .. page .. ".unit.basics.health_texture" }
+    end
+    return rows
+end)
 local function ConfirmCopyToAll(callback)
     if type(callback) ~= "function" then return end
     M.ShowPrompt("MSUF2_COPY_TO_ALL_CONFIRM", {

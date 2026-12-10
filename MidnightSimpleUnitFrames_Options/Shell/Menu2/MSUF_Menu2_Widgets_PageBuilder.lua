@@ -533,7 +533,7 @@ function PageBuilderStages.InstallLayoutMethods(b, ctx, UpdateContentHeight)
             local entry = entries[i]
             if entry.kind == "section" then
                 local section = entry.frame
-                if section then
+                if section and not section._msuf2FlowHidden then
                     local h = (section.GetHeight and section:GetHeight()) or entry.height or 120
                     -- Compared field by field: a relayout runs on every
                     -- disclosure and settle and must not build key strings.

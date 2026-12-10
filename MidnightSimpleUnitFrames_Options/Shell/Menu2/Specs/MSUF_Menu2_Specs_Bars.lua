@@ -146,9 +146,13 @@ local function LeadBuild(env, decl, pad)
     return function(ctx, row, width, Active, Enabled)
         local frame
         local function Sync() SyncPad(frame, decl, pad, Active, Enabled) end
+        local function AfterClick()
+            Sync()
+            if row.NotifyStyleEdit then row.NotifyStyleEdit() end
+        end
         local clicks = {}
         for _, arrow in ipairs(ARROWS) do
-            clicks[arrow[1]] = GuardedClick(env, decl, pad.click(arrow[1]), Active, Enabled, Sync)
+            clicks[arrow[1]] = GuardedClick(env, decl, pad.click(arrow[1]), Active, Enabled, AfterClick)
         end
         frame = DrawPad(row, width, pad, clicks)
         WireArrowReasons(frame, decl)

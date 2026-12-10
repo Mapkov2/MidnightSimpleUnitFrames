@@ -803,6 +803,140 @@ local function BuildFocusShape(P, b, section)
     M.TrackRefresh(P.ctx, M.BindGateGroup(P.ctx, nil, { { controls = { dropdown, reset }, on = Enabled } }))
 end
 
+local function CustomBorderActive()
+    return Page.DefaultSkin() == CUSTOM
+end
+local function BuildCustomLook(P, b, section)
+    local ctx = P.ctx
+    local width = section._msuf2Width or b.width or 720
+    local col = max(140, floor((width - 68) / 2))
+    local BORDER_DEFAULT = { 0, 0, 0, 1 }
+    local SHADOW_DEFAULT = { 0, 0, 0, 0.8 }
+    W.Text(section, "Used when Default Skin is set to No skin. Applies globally to all aura icons and stays synced with Frame Defaults > Auras.",
+        24, -16, width - 48, T.colors.muted)
+    local y = -50
+    local shapeDrop = BindDropdown(ctx, section, "Icon Shape", 24, y, M.AURA_ICON_SHAPE_VALUES, width - 48,
+        function() return Model.ReadSharedAppearanceIconShape("buff") end,
+        function(value)
+            if Model.WriteAllSharedAppearanceIconShape then
+                Model.WriteAllSharedAppearanceIconShape(value or RECTANGLE)
+            else
+                Model.WriteSharedAppearanceIconShape("buff", value or RECTANGLE)
+            end
+            Page.Apply("AURAS3_ICON_SHAPE")
+        end,
+        Meta("custom-look.icon-shape", nil, "auras3.shared.appearanceIconShapes.buff"))
+    y = y - 58
+    local borderOn = BindSwitch(ctx, section, "Icon Border", 24, y, col,
+        function() return Model.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false) end,
+        function(value)
+            if Model.WriteAllSharedAppearanceBool then Model.WriteAllSharedAppearanceBool("styleBorderEnabled", value == true)
+            else Model.WriteSharedAppearanceBool("buff", "styleBorderEnabled", value == true) end
+            Page.Apply("AURAS3_ICON_STYLE_BORDER")
+        end,
+        Meta("custom-look.border-enabled", nil, "auras3.shared.appearanceIconStyles.buff.styleBorderEnabled"))
+    local shadowOn = BindSwitch(ctx, section, "Icon Shadow", 34 + col, y, col,
+        function() return Model.ReadSharedAppearanceBool("buff", "styleShadowEnabled", false) end,
+        function(value)
+            if Model.WriteAllSharedAppearanceBool then Model.WriteAllSharedAppearanceBool("styleShadowEnabled", value == true)
+            else Model.WriteSharedAppearanceBool("buff", "styleShadowEnabled", value == true) end
+            Page.Apply("AURAS3_ICON_STYLE_SHADOW")
+        end,
+        Meta("custom-look.shadow-enabled", nil, "auras3.shared.appearanceIconStyles.buff.styleShadowEnabled"))
+    y = y - 48
+    local borderStyle = BindDropdown(ctx, section, "Border Style", 24, y, function() return Model.BorderStyleValues() end, col,
+        function() return Model.ReadSharedAppearanceBorderStyle("buff") end,
+        function(value)
+            if Model.WriteAllSharedAppearanceBorderStyle then Model.WriteAllSharedAppearanceBorderStyle(value)
+            else Model.WriteSharedAppearanceBorderStyle("buff", value) end
+            Page.Apply("AURAS3_ICON_STYLE_BORDER")
+        end,
+        Meta("custom-look.border-style", nil, "auras3.shared.appearanceIconStyles.buff.styleBorderStyle"))
+    local borderThick
+    borderThick = BindSlider(ctx, section, "Border Thickness", 34 + col, y + 4, 1, 8, 1, col,
+        function() return Model.ReadSharedAppearanceNumber("buff", "styleBorderThickness", 1, 1, 8) end,
+        function(value)
+            local v = tonumber(value) or 1
+            if Model.WriteAllSharedAppearanceValue then Model.WriteAllSharedAppearanceValue("styleBorderThickness", v)
+            else Model.WriteSharedAppearanceValue("buff", "styleBorderThickness", v) end
+            P.Queue(borderThick, "AURAS3_ICON_STYLE_BORDER")
+        end,
+        Meta("custom-look.border-thickness", nil, "auras3.shared.appearanceIconStyles.buff.styleBorderThickness"))
+    borderThick:HookScript("OnMouseUp", P.Flush)
+    borderThick:HookScript("OnHide", P.Flush)
+    y = y - 58
+    local borderAlpha
+    borderAlpha = BindSlider(ctx, section, "Border Alpha (%)", 24, y + 4, 0, 100, 1, col,
+        function()
+            local c = Model.ReadSharedAppearanceValue("buff", "styleBorderColor", BORDER_DEFAULT)
+            return floor(((tonumber(type(c) == "table" and c[4] or 1) or 1) * 100) + 0.5)
+        end,
+        function(value)
+            local c = Model.ReadSharedAppearanceValue("buff", "styleBorderColor", BORDER_DEFAULT)
+            c = type(c) == "table" and c or BORDER_DEFAULT
+            local nextColor = { c[1] or 0, c[2] or 0, c[3] or 0, (tonumber(value) or 100) / 100 }
+            if Model.WriteAllSharedAppearanceValue then Model.WriteAllSharedAppearanceValue("styleBorderColor", nextColor)
+            else Model.WriteSharedAppearanceValue("buff", "styleBorderColor", nextColor) end
+            P.Queue(borderAlpha, "AURAS3_ICON_STYLE_BORDER_COLOR")
+        end,
+        Meta("custom-look.border-alpha", nil, "auras3.shared.appearanceIconStyles.buff.styleBorderColor"))
+    borderAlpha:HookScript("OnMouseUp", P.Flush)
+    borderAlpha:HookScript("OnHide", P.Flush)
+    local shadowSize
+    shadowSize = BindSlider(ctx, section, "Shadow Size", 34 + col, y + 4, 1, 16, 1, col,
+        function() return Model.ReadSharedAppearanceNumber("buff", "styleShadowSize", 4, 1, 16) end,
+        function(value)
+            local v = tonumber(value) or 4
+            if Model.WriteAllSharedAppearanceValue then Model.WriteAllSharedAppearanceValue("styleShadowSize", v)
+            else Model.WriteSharedAppearanceValue("buff", "styleShadowSize", v) end
+            P.Queue(shadowSize, "AURAS3_ICON_STYLE_SHADOW")
+        end,
+        Meta("custom-look.shadow-size", nil, "auras3.shared.appearanceIconStyles.buff.styleShadowSize"))
+    shadowSize:HookScript("OnMouseUp", P.Flush)
+    shadowSize:HookScript("OnHide", P.Flush)
+    y = y - 58
+    local shadowAlpha
+    shadowAlpha = BindSlider(ctx, section, "Shadow Alpha (%)", 24, y + 4, 0, 100, 1, col,
+        function()
+            local c = Model.ReadSharedAppearanceValue("buff", "styleShadowColor", SHADOW_DEFAULT)
+            return floor(((tonumber(type(c) == "table" and c[4] or 0.8) or 0.8) * 100) + 0.5)
+        end,
+        function(value)
+            local c = Model.ReadSharedAppearanceValue("buff", "styleShadowColor", SHADOW_DEFAULT)
+            c = type(c) == "table" and c or SHADOW_DEFAULT
+            local nextColor = { c[1] or 0, c[2] or 0, c[3] or 0, (tonumber(value) or 80) / 100 }
+            if Model.WriteAllSharedAppearanceValue then Model.WriteAllSharedAppearanceValue("styleShadowColor", nextColor)
+            else Model.WriteSharedAppearanceValue("buff", "styleShadowColor", nextColor) end
+            P.Queue(shadowAlpha, "AURAS3_ICON_STYLE_SHADOW_COLOR")
+        end,
+        Meta("custom-look.shadow-alpha", nil, "auras3.shared.appearanceIconStyles.buff.styleShadowColor"))
+    shadowAlpha:HookScript("OnMouseUp", P.Flush)
+    shadowAlpha:HookScript("OnHide", P.Flush)
+    local function SkinReason()
+        if not CustomBorderActive() then
+            return M.Format("Drawn by icon skin (%s). Select No skin above to customize.", Page.SkinName(Page.DefaultSkin()))
+        end
+    end
+    local function BorderEnabled() return CustomBorderActive() and Model.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false) end
+    local function ShadowEnabled() return CustomBorderActive() and Model.ReadSharedAppearanceBool("buff", "styleShadowEnabled", false) end
+    W.SetControlsDisabledReason({ borderOn, shadowOn }, SkinReason)
+    W.SetControlsDisabledReason({ borderStyle, borderThick, borderAlpha },
+        W.ReasonChain(SkinReason, W.TurnOnReason("Icon Border", function() return Model.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false) end)))
+    W.SetControlsDisabledReason({ shadowSize, shadowAlpha },
+        W.ReasonChain(SkinReason, W.TurnOnReason("Icon Shadow", function() return Model.ReadSharedAppearanceBool("buff", "styleShadowEnabled", false) end)))
+    M.TrackRefresh(ctx, M.BindGateGroup(ctx, nil, {
+        { controls = { shapeDrop }, on = function() return true end },
+        { controls = { borderOn, shadowOn }, on = CustomBorderActive },
+        { controls = { borderStyle, borderThick, borderAlpha }, on = BorderEnabled },
+        { controls = { shadowSize, shadowAlpha }, on = ShadowEnabled },
+    }))
+    if W.AttachContextColorShortcut and M.AurasParts and M.AurasParts.IconStyleColorOptions then
+        W.AttachContextColorShortcut(section, M.AurasParts.IconStyleColorOptions("all"))
+    end
+    section._msuf2CursorY = y - 50
+    b:FinishSection(section, 14)
+end
+
 local function BuildIconSkins(ctx)
     local b = W.PageBuilder(ctx)
     b:GlobalStyleHeader("Icon Skins", #areas > 0 and "One look for all your icons. Each icon type follows it or keeps its own."
@@ -822,6 +956,7 @@ local function BuildIconSkins(ctx)
     end
     Section("icon_skins_strip", "Your Icons", nil, true, BuildStrip, first)
     Section("icon_skins_default", "Default Skin", 120, true, BuildDefault, { deferOpen = true, shell = DefaultHeight })
+    Section("icon_skins_custom", "Custom Border & Shadow", 336, Page.DefaultSkin() == CUSTOM, BuildCustomLook)
     Section("icon_skins_areas", "Where It Applies", AreasHeight(P.groups), true, BuildAreas)
     if MSUF.Client.MaxArenaOpponents ~= 0 then
         Section("icon_skins_trinket_shape", "PvP Trinket", 118, false, BuildTrinketShape)

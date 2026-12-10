@@ -76,6 +76,10 @@ end
 function menu.SupportsSearchTarget(pageKey, settingKey, prepareKind, prepareValue)
     if not menu.SupportsUnitPage(pageKey, settingKey) then return false end
     if settingKey == "pettarget.useBlizzardFrame" then return false end
+    if settingKey == "general.anchorToCooldown" and menu.UnitPage and menu.UnitPage.CooldownAnchorSupported
+        and not menu.UnitPage.CooldownAnchorSupported() then return false end
+    if type(settingKey) == "string" and settingKey:match("^gf_%w+%.auras%.debuff%.hideBlizzardHidden$")
+        and not main.Client.SupportsPartyFrameDebuffFilter then return false end
     if (settingKey == "general.kickReadyTimeMarker" or settingKey == "general.kickReadyTimeSegment")
         and main.KickReady and main.KickReady.timeProjectionSupported == false then return false end
     local targetScope = type(settingKey) == "string" and settingKey:match("^gf_(%w+)%.targets")
@@ -85,11 +89,16 @@ function menu.SupportsSearchTarget(pageKey, settingKey, prepareKind, prepareValu
     if prepareKind == "unitAuraWorkspace" and (prepareValue == "buff_bars" or prepareValue == "debuff_bars") then
         return main.Client.IsRetail == true
     end
-    if prepareKind == "unitStatusIndicator" then
+    if prepareKind == "unitStatusIndicator" or prepareKind == "unitStatus" then
         local unit = pageKey:match("^uf_(.+)$")
         local spec = unit and menu.UnitPage.FindStatusSpec(unit, prepareValue)
         return spec ~= nil and spec.value == prepareValue
     end
+    if prepareKind == "colorsPainterCategory" and type(settingKey) == "string" then
+        local unit = settingKey:match("^general%.([a-z]+)Cast%u")
+        if unit and not menu.SupportsFrameScope(unit) then return false end
+    end
+    if prepareKind == "editorScope" then return prepareValue == "all frames" or menu.SupportsFrameScope(prepareValue) end
     local scope
     if prepareKind == "groupStatus" then
         local value

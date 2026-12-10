@@ -16,19 +16,16 @@ local SKINS, UNIT_LINK = "auras.style.appearance.icon-skin.open", "auras.unit-wo
 local GROUP_LINK = "menu2.gf_auras.auras.group-workspace.open-aura-style"
 local STYLING_SKINS = { "menu2.auras3_styling." .. SKINS, "auras3_styling", "Open Icon Skins", "icon_skins" }
 local SHARED_LINKS = {
-    Buffs = { { "menu2.auras3_buffs." .. SKINS, "auras3_buffs", "Open Icon Skins", "icon_skins" } },
-    Debuffs = { { "menu2.auras3_debuffs." .. SKINS, "auras3_debuffs", "Open Icon Skins", "icon_skins" } },
-    Auras = { STYLING_SKINS, { "menu2.auras3_custom.auras.moved-page.open.gf-auras", "auras3_custom", "Group Frames", "gf_auras" } },
-    ["Defensive Buffs"] = { STYLING_SKINS },
-    ["Dots on target"] = { STYLING_SKINS },
-    ["External Defensives"] = { STYLING_SKINS },
+    Auras = {
+        STYLING_SKINS,
+        { "menu2.auras3_custom.auras.moved-page.open.gf-auras", "auras3_custom", "Group Frames", "gf_auras" },
+    },
 }
--- Where the Global Aura Appearance button of each aura workspace part leads: { the All frames part, the lane it makes current }.
--- A Custom container has no appearance of its own: as in 7.0 its button opens the lane that was current ("last").
+-- Where the Global Aura Appearance button of each aura workspace part leads: the single global Auras part on Frame Defaults.
 local WORKSPACE_APPEARANCE = {
-    Buffs = { "Buffs", "buff" }, Debuffs = { "Debuffs", "debuff" }, Externals = { "External Defensives", "buff" },
-    ["Defensive Buffs"] = { "Defensive Buffs" }, ["Dots on target"] = { "Dots on target" },
-    ["Custom container 1"] = { "last" }, ["Custom container 2"] = { "last" }, ["Custom container 3"] = { "last" },
+    Buffs = { "Auras", "buff" }, Debuffs = { "Auras", "debuff" }, Externals = { "Auras", "buff" },
+    ["Defensive Buffs"] = { "Auras" }, ["Dots on target"] = { "Auras" },
+    ["Custom container 1"] = { "Auras" }, ["Custom container 2"] = { "Auras" }, ["Custom container 3"] = { "Auras" },
 }
 -- The spec keys of the link rows (a unit page's key drops "menu2.uf_<unit>.").
 function Aura.LinkKeys()
@@ -63,60 +60,103 @@ function Aura.OpenLink(setting)
     local part = setting.openPart
     if not part then return M.SelectPage(setting.opens) ~= false end
     if setting.openLane then M.SetMenuStateValue("auraStyleGFLane", setting.openLane) end
-    if part == "last" then part = M.AuraSettings.CurrentLane("auraStyleGFLane") == "buff" and "Buffs" or "Debuffs" end
     return M.EditorPilot.Open("all frames", part) ~= false
 end
 
--- The old style page reused the same seven control IDs for five distinct sets of saved colors and borders.
+-- Consolidate global Aura Icon Style into the single Auras part on Frame Defaults (synced with Style > Icon Skins).
+-- Legacy per-type appearance subparts are merged here so all aura types share one clean global look.
+local LEGACY_APPEARANCE_PARTS = {
+    Buffs = true, Debuffs = true, ["Defensive Buffs"] = true, ["Dots on target"] = true, ["External Defensives"] = true,
+}
 function Aura.ArrangeAppearance(parts)
-    local byKey, styles, shapes = {}, {}, {}
+    local byKey, styles, shapes, extraRows = {}, {}, {}, {}
     for _, part in ipairs(parts) do
         byKey[part.key] = part
         local remaining = {}
+        local isLegacy = LEGACY_APPEARANCE_PARTS[part.key] == true
         for _, row in ipairs(part.settings) do
             if row.control:find(".auras.style.appearance.icon-style.", 1, true) then
                 if row.page == "auras3_styling" then styles[#styles + 1] = row end
+            elseif row.savedKey:find("auras3.shared.appearanceIconShapes.", 1, true) == 1 then
+                shapes[row.prepareValue] = row
+            elseif isLegacy then
+                extraRows[#extraRows + 1] = row
             else
-                if row.savedKey:find("auras3.shared.appearanceIconShapes.", 1, true) == 1 then shapes[row.prepareValue] = row end
                 remaining[#remaining + 1] = row
             end
         end
         part.settings = remaining
     end
-    for _, choice in ipairs(M.SHARED_AURA_STYLE_CONTAINER_VALUES) do
-        local kind, key = choice.value, appearanceParts[choice.value]
-        local part = byKey[key]
-        if not part then
-            part = { key = key, label = choice.text, settings = {} }
-            parts[#parts + 1] = part
-            byKey[key] = part
+    local aurasPart = byKey.Auras
+    if not aurasPart then
+        aurasPart = { key = "Auras", label = "Auras", settings = {} }
+        parts[#parts + 1] = aurasPart
+        byKey.Auras = aurasPart
+    end
+    aurasPart.appearanceKind = "all"
+    -- 1. Global Icon Skin quick picker synced with Style > Icon Skins.
+    local skinControl = "menu2.auras3_styling.auras.style.appearance.icon-skin.default"
+    aurasPart.settings[#aurasPart.settings + 1] = {
+        key = skinControl, control = skinControl, page = "auras3_styling",
+        savedKey = "auras3.shared.iconSkinDefault.styleSkin", kind = "dropdown",
+        label = "Icon Skin", group = "look", detailGroup = "Icon style",
+        section = "aura_style_appearance_buff_icon_style", globalAuraStyle = true,
+    }
+    -- 2. Single global Icon Shape (writes across all aura types; legacy per-type shape controls alias to it).
+    if shapes.buff then
+        local shape = {}
+        for k, v in pairs(shapes.buff) do shape[k] = v end
+        local aliases = {
+            "menu2.auras3_buffs.auras.style.lane.buff.auras3-icon-shape",
+            "menu2.auras3_debuffs.auras.style.lane.debuff.auras3-icon-shape",
+        }
+        for _, choice in ipairs(M.SHARED_AURA_STYLE_CONTAINER_VALUES) do
+            if choice.value ~= "buff" then
+                aliases[#aliases + 1] = shape.control:gsub("%.lane%.buff%.", ".lane." .. choice.value:lower() .. ".")
+            end
         end
-        part.appearanceKind = kind
-        local lane = AppearanceLane(kind)
-        if not shapes[kind] and shapes.buff then
-            local shape = {}
-            for k, v in pairs(shapes.buff) do shape[k] = v end
-            shape.control = shape.control:gsub("%.lane%.buff%.", ".lane." .. kind:lower() .. ".")
-            shape.key, shape.prepareValue, shape.aliases = shape.control, kind, nil
-            -- A derived binding has no audited factory value for the new physical key.
-            shape.scalarReset, shape.factoryValue = nil, nil
-            shape.section = "aura_style_appearance_" .. lane .. "_appearance_shape"
-            shape.savedKey, shape.label = "auras3.shared.appearanceIconShapes." .. kind, "Icon Shape"
-            part.settings[#part.settings+1] = shape
-        end
-        for _, row in ipairs(styles) do
-            local field = assert(row.savedKey:match("%%%.(%w+)%$$"))
-            local style = {}
-            for k, v in pairs(row) do style[k] = v end
-            style.key = row.control .. "\031" .. kind
-            style.prepareKind, style.prepareValue, style.aliases = "auraStyleContainer", kind, nil
-            style.section = "aura_style_appearance_" .. lane .. "_icon_style"
-            style.companionKey, style.savedKey = row.savedKey, "auras3.shared.appearanceIconStyles." .. kind .. "." .. field
-            part.settings[#part.settings+1] = style
-        end
+        shape.key = shape.control .. "\031buff"
+        shape.prepareKind, shape.prepareValue = "auraStyleContainer", "buff"
+        shape.aliases = aliases
+        shape.companionKey = "^auras3%.shared%.appearanceIconShapes%.[%w]+$"
+        shape.label, shape.globalAuraStyle = "Icon Shape", true
+        shape.section = "aura_style_appearance_buff_appearance_shape"
+        shape.detailGroup = "Icon style"
+        aurasPart.settings[#aurasPart.settings + 1] = shape
+    end
+    -- 3. Global Icon Border & Shadow controls (write across all aura types in 1 undo step).
+    for _, row in ipairs(styles) do
+        local field = assert(row.savedKey:match("%%%.(%w+)%$$"))
+        local style = {}
+        for k, v in pairs(row) do style[k] = v end
+        style.key = row.control .. "\031buff"
+        style.prepareKind, style.prepareValue, style.aliases = "auraStyleContainer", "buff", nil
+        style.section = "aura_style_appearance_buff_icon_style"
+        style.detailGroup, style.globalAuraStyle = "Icon style", true
+        style.companionKey, style.savedKey = row.savedKey, "auras3.shared.appearanceIconStyles.buff." .. field
+        aurasPart.settings[#aurasPart.settings + 1] = style
+    end
+    -- 4. Keep Blizzard Buff/Debuff frame visibility toggles under the single Auras part.
+    for _, row in ipairs(extraRows) do
+        row.detailGroup = "Blizzard frames"
+        aurasPart.settings[#aurasPart.settings + 1] = row
+    end
+    -- Remove the five duplicated per-type appearance parts from Frame Defaults.
+    for i = #parts, 1, -1 do
+        if LEGACY_APPEARANCE_PARTS[parts[i].key] then table.remove(parts, i) end
     end
     for key, links in pairs(SHARED_LINKS) do
-        for _, link in ipairs(byKey[key] and links or {}) do AddLink(byKey[key], unpack(link)) end
+        for _, link in ipairs(byKey[key] and links or {}) do
+            AddLink(byKey[key], unpack(link))
+            if link[3] == "Open Icon Skins" then
+                local added = byKey[key].settings[#byKey[key].settings]
+                added.aliases = {
+                    "menu2.auras3_buffs." .. SKINS,
+                    "menu2.auras3_debuffs." .. SKINS,
+                }
+                added.detailGroup = "Icon style"
+            end
+        end
     end
 end
 
@@ -131,6 +171,8 @@ function Aura.AppearanceTarget(page, control, exact)
     local style = suffix:find("appearance.icon-style.", 1, true) == 1
     local hide = suffix == "appearance.blizzard-aura-frames.hide-buffs" or suffix == "appearance.blizzard-aura-frames.hide-debuffs"
     local weapon = suffix == "appearance.native-flow.weapon-enchants"
+    local skinOpen = suffix == "appearance.icon-skin.open"
+    if skinOpen then return "menu2.auras3_styling.auras.style.appearance.icon-skin.open", nil end
     if not shape and not motion and not style and not hide and not weapon then return end
     if exact.prepareKind and exact.prepareKind ~= "auraStyleContainer" then return false end
     if hide or weapon then
@@ -150,7 +192,8 @@ function Aura.AppearanceTarget(page, control, exact)
     end
     if not appearanceParts[selected] or lane and lane ~= selected then return false end
     if motion then return "menu2.auras3_styling.auras.style.appearance.buff.animate-new-icons", "buff" end
-    return "menu2.auras3_styling.auras.style." .. suffix, selected
+    if shape then return "menu2.auras3_styling.auras.style.lane.buff.auras3-icon-shape", "buff" end
+    return "menu2.auras3_styling.auras.style." .. suffix, "buff"
 end
 
 function Aura.AppearanceActions(ui, part)
@@ -158,7 +201,7 @@ function Aura.AppearanceActions(ui, part)
     for _, s in ipairs(part.settings) do if s.section and s.section:match("_icon_style$") then setting = s break end end
     if not setting then return end
     local function Open(button)
-        if ui.scope ~= "all frames" or M.activeKey ~= "uf_editor" or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
+        if ui.scope ~= "all frames" or M.activeKey ~= ui.ctx.key or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
         return M.Widgets.OpenContextColors(button, M.AurasParts.IconStyleColorOptions(part.appearanceKind))
     end
     return { { label = "Icon Border & Shadow Colors", palette = true, header = true, click = Open } }

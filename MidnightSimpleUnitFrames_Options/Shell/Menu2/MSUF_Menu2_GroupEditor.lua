@@ -197,30 +197,12 @@ local function Parts(scope)
         opacity.presence.factoryValue = true
         for _, row in ipairs(opacity.settings) do row.opacityControl = row ~= opacity.presence end
     end
-    local barOverridePart = lookup.Health
-    local barOverride = SwitchRow(barOverridePart, "menu2.opt.bars.global.scope.override.enabled")
-    local fontOverride = SwitchRow(lookup.Name, "menu2.opt.fonts.global.scope.override.enabled")
-    -- Every part a flag governs opens with that flag's switch: the bar parts and Power with Health's, Text settings with Name's.
-    local governed = { lookup.Power }
     for index = #parts, 1, -1 do
         local part = parts[index]
-        if part.absorb or part.key == "Textures" or part.key == "Frame Outline" then
-            part.barOverride, part.barOverridePart = barOverride, barOverride and barOverridePart
-            governed[#governed + 1] = part
-        end
         if Sections.TakeCompanion(part, scope) then table.remove(parts, index) end
         Sections.Prepare(part, scope)
     end
-    if barOverride then
-        Overrides.Switch(barOverride, "hlOverride")
-        for _, part in ipairs(governed) do
-            if part ~= barOverridePart then Overrides.Copy(barOverride, part) end
-        end
-    end
-    if fontOverride then
-        Overrides.Switch(fontOverride, "fontOverride")
-        if lookup["Text settings"] then Overrides.Copy(fontOverride, lookup["Text settings"]) end
-    end
+    if Overrides then Overrides.Decorate(parts, "gf_" .. scope) end
     M.AuraLists.AddPart(parts, scope)
     if parts[#parts] and parts[#parts].key == "Aura lists" then parts[#parts].utility = true end
     cachedParts[scope] = parts
@@ -333,9 +315,10 @@ end
 function adapter.DefaultPart(scope) return Sections.Titles[scope] and lastOwner or "Whole group" end
 function adapter.GroupOrder(scope) return Sections.Titles[scope] and {} or Sections.Order end
 function adapter.PartGroup(part) return part.category or part.key end
+adapter.PartRank = Sections.PartRank
 -- One glossary with the unit editor: Health bar, Power bar, Dispel highlight, Dispel icon.
-local partNames = { Health = "Health bar", Power = "Power bar", ["Dispel Overlay"] = "Dispel highlight",
-    ["Dispel Symbol"] = "Dispel icon", ["Show power bar border"] = "Power bar border" }
+local partNames = { ["Whole group"] = "Group (On / Off)", Health = "Health bar", Power = "Power bar",
+    ["Dispel Overlay"] = "Dispel highlight", ["Dispel Symbol"] = "Dispel icon", ["Show power bar border"] = "Power bar border" }
 function adapter.PartLabel(part)
     return part.companion and part.label or M.UnitEditorSections.Sentence(partNames[part.key] or part.label)
 end
@@ -401,7 +384,7 @@ function adapter.BindPresence(ui, part, check)
 end
 local paletteParts = { "Whole group", "Health", "Frame Outline" }
 -- Painted again with every control write, so the action is made once per scope.
-local moveActions, textColorActions = {}, {}
+local moveActions, syncLookActions, textColorActions = {}, {}, {}
 function adapter.Actions(part, scope, ui)
     if part.key == "Whole group" then
         -- The palette also sets the health and outline colors, rows of their own parts: this part's list leaves out its own rows only.
@@ -418,10 +401,39 @@ function adapter.Actions(part, scope, ui)
         local actions = { M.EditorRows.PartPalette(ui, part, colors, own) }
         local move = moveActions[scope]
         if not move then
-            move = { label = "Move on screen", click = function() M.SetMSUFEditModeActive(true, "gf_" .. scope) end }
+            move = { label = "Move on screen", click = function()
+                if M.SetMSUFEditModeActive(true, "gf_" .. scope) and M.ParkMenuForEditMode then M.ParkMenuForEditMode() end
+            end }
             moveActions[scope] = move
         end
         actions[#actions + 1] = move
+        if IsGroupOwner(scope) and #(M.GroupSpecs.SCOPE_VALUES or {}) > 1 then
+            local sync = syncLookActions[scope]
+            if not sync then
+                sync = {
+                    label = "Sync look to all groups",
+                    tip = {
+                        "Sync look to all groups",
+                        "Copy visual, text, aura, indicator and highlight settings to all other group frames "
+                            .. "while keeping each group's size, grid and position.",
+                    },
+                    click = function()
+                        if M.BlockCombatAction() then return end
+                        local current = M.cache[PAGE] and M.cache[PAGE].editorUI
+                        M.RunWithHistory(M.Tr("Sync look to all groups"), "group:sync-look:" .. scope, function()
+                            M.GroupPage.SyncLookToAllGroups(scope)
+                        end)
+                        if current then
+                            M.GroupPage.RefreshContext(current.ctx)
+                            current:RefreshSelection()
+                        end
+                        if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Tr("Synced look to all groups"), "ok", 1.5, true) end
+                    end,
+                }
+                syncLookActions[scope] = sync
+            end
+            actions[#actions + 1] = sync
+        end
         return actions
     end
     if scope == "priority" and part.key == "Frame Outline" and MSUF.GF.GetPriorityConf().barOutlineColor ~= nil then
@@ -691,6 +703,25 @@ M.RegisterPage(PAGE, { title = "Group Frames", build = Build, refreshInPlace = t
 function Editor.ResolveCompanion(owner, page, exact)
     return Sections.Resolve(owner, page, exact, Parts)
 end
+-- "Party Raid Marker" names the marker on Party, including when both nouns translate
+-- to the same words used for the Raid scope. The menu owns the client-filtered list.
+function Editor.StatusQueryTarget(query, normalize)
+    for _, scope in ipairs(M.GroupPage.SCOPE_VALUES) do
+        if MSUF.Client.SupportsGroupKind(scope.value) then
+            local prefix = normalize(M.Tr(scope.text)) .. " "
+            if query:sub(1, #prefix) ~= prefix then prefix = normalize(scope.text) .. " " end
+            if query:sub(1, #prefix) == prefix then
+                local name = query:sub(#prefix + 1)
+                for _, item in ipairs(M.GroupPage.GF_STATUS_ICON_SPECS) do
+                    if name == normalize(item.text) or name == normalize(M.Tr(item.text)) then
+                        return { pageKey = "gf_indicators", controlSuffix = ".status.indicator." .. scope.value .. "." .. item.value:lower() }
+                    end
+                end
+            end
+        end
+    end
+end
+
 function Editor.Open(scope, part)
     local companion = Sections.CompanionKeys[part]
     if companion then

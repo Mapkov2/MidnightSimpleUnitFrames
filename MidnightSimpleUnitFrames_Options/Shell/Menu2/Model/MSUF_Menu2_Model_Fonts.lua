@@ -349,6 +349,7 @@ local function ApplyNameShortening(reason)
 end
 local function CurrentFontScopeCanEdit()
     local scope = CurrentFontScope()
+    if M.editorFontScope and GP.IsFrameScope(scope) then return true end
     return scope == "shared" or ScopeHasOverride(scope, "fontOverride")
 end
 local function GFNameScopeGet(key, default)
@@ -366,6 +367,7 @@ local function GFNameScopeSet(key, value)
     for i = 1, #(keys or {}) do
         local scopeKey = keys[i]
         db[scopeKey] = db[scopeKey] or {}
+        if M.editorFontScope then GP.SetFontKeyOwner(db[scopeKey], key, true) end
         db[scopeKey][key] = value
         db[scopeKey].nameShortenOverride = nil
         db[scopeKey]._msufGFNameTruncationOverride = nil
@@ -386,8 +388,23 @@ local function SharedNameShorteningNoEllipsis()
     local g = G()
     return not (g and g.shortenNameShowDots ~= false)
 end
-local function GFNameUsesLocalScope()
-    return IsGFScope(CurrentFontScope()) and ScopeHasOverride(CurrentFontScope(), "fontOverride")
+local function GFNameUsesLocalScope(key)
+    local scope = CurrentFontScope()
+    if not IsGFScope(scope) then return false end
+    local db, keys = DB(), ScopeDBKeys(scope)
+    local owned = MSUF.UF.FontKeyOwned
+    for i = 1, #(keys or {}) do
+        local entry = db[keys[i]]
+        if entry then
+            if key then
+                if owned(entry, key) or owned(entry, "nameFormat") then return true end
+            elseif owned(entry, "nameFormat") or owned(entry, "nameShortenEnabled")
+                or owned(entry, "nameMaxChars") or owned(entry, "nameClipSide") or owned(entry, "nameNoEllipsis") then
+                return true
+            end
+        end
+    end
+    return false
 end
 local NAME_LENGTH_PRESETS = { VERYSHORT = 4, SHORT = 10, MEDIUM = 15,
     ABBREV_VERYSHORT = 4, ABBREV_SHORT = 10, ABBREV_MEDIUM = 15 }
@@ -440,20 +457,20 @@ end
 -- and the editor rows (Specs/MSUF_Menu2_Specs_Text.lua) read them here; the length starts at MIN.
 local GroupName = { MIN = 1 }
 function GroupName.Enabled()
-    if GFNameUsesLocalScope() then return GFNameScopeGet("nameShortenEnabled",
+    if GFNameUsesLocalScope("nameShortenEnabled") then return GFNameScopeGet("nameShortenEnabled",
         (tonumber(GFNameScopeGet("nameMaxChars", 0)) or 0) > 0) and true or false end
     return SharedNameShorteningEnabled()
 end
 function GroupName.Side()
-    if GFNameUsesLocalScope() then return GFNameScopeGet("nameClipSide", "RIGHT") end
+    if GFNameUsesLocalScope("nameClipSide") then return GFNameScopeGet("nameClipSide", "RIGHT") end
     return SharedNameShorteningSide()
 end
 function GroupName.Chars()
-    if GFNameUsesLocalScope() then return tonumber(GFNameScopeGet("nameMaxChars", 6)) or 6 end
+    if GFNameUsesLocalScope("nameMaxChars") then return tonumber(GFNameScopeGet("nameMaxChars", 6)) or 6 end
     return SharedNameShorteningMax()
 end
 function GroupName.NoEllipsis()
-    if GFNameUsesLocalScope() then return GFNameScopeGet("nameNoEllipsis", false) and true or false end
+    if GFNameUsesLocalScope("nameNoEllipsis") then return GFNameScopeGet("nameNoEllipsis", false) and true or false end
     return SharedNameShorteningNoEllipsis()
 end
 function GroupName.Format(v) return tostring(floor((tonumber(v) or 6) + 0.5)) end
@@ -477,9 +494,17 @@ end
 -- Reset: every unit and group scope follows Shared again. The Fonts page's Reset button and the editor's row
 -- (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) both run it; `ctx` is the one to repaint, `scopeValues` the scopes to reset.
 local function ResetFontOverrides(ctx, scopeValues)
+    local db = DB()
     for i = 1, #scopeValues do
         local key = scopeValues[i].value
-        if key ~= "shared" then ScopeSetOverride(key, "fontOverride", false) end
+        if key ~= "shared" then
+            ScopeSetOverride(key, "fontOverride", false)
+            local keys = ScopeDBKeys(key)
+            for j = 1, #(keys or {}) do
+                local entry = db[keys[j]]
+                if entry then entry.fontStyle = nil end
+            end
+        end
     end
     ApplyFonts("MSUF2_FONT_RESET_OVERRIDES")
     M.RequestRefresh(ctx, "fonts-reset-overrides")

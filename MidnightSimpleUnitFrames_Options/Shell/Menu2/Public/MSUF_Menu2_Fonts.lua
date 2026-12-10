@@ -320,13 +320,13 @@ local function BuildGlobalFont(ctx, font, sample)
                     return M.Tr("This scope follows Shared font settings. " ..
                         "Turn on custom settings here only when this scope needs different fonts.")
                 end
-                return M.Tr("Set in All frames (the Shared tab). Every frame uses the same font.")
+                return M.Tr("Set in Frame Defaults. Every frame uses the same font.")
             end)
         end
     end
     local fontDrop = Schema.Build(ctx, font, { familyRow }, ROW_OPTIONS)[family.path]
     local fontScopeInfo = Schema.Build(ctx, font, {
-        { "text", "menu2.opt_fonts.font.fontScopeInfo", nil, { "Set in All frames (the Shared tab). Every frame uses the same font.",
+        { "text", "menu2.opt_fonts.font.fontScopeInfo", nil, { "Set in Frame Defaults. Every frame uses the same font.",
             374, -42, ctx.width - 402, T.colors.muted } },
     })["menu2.opt_fonts.font.fontScopeInfo"]
     if fontScopeInfo.SetShown then fontScopeInfo:SetShown(CurrentFontScope() ~= "shared" and CurrentFontScope() ~= "nameplates") end

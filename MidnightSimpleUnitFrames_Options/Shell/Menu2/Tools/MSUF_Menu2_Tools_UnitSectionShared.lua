@@ -156,6 +156,7 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
     local destLabel = Chrome(popup, "font", "copy.popup.destination",
         { "GameFontDisableSmall", opts.targetLabel or "Destination", T.colors.dim })
     destLabel:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, opts.targetLabelY or -40)
+    if opts.onlyCategories then destLabel:Hide() end
     popup._targetBtns = {}
     for i = 1, #targets do
         local item = targets[i]
@@ -187,6 +188,7 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
                     widget:SetChecked(scopes[cat.key] == true)
                     widget:SetScript("OnClick", function(self)
                         scopes[cat.key] = self:GetChecked() and true or false
+                        if opts.onlyCategories then api.Refresh() end
                     end)
                     RegisterOwnedControl(widget, opts, "category." .. tostring(cat.key), cat.label, "toggle", "ephemeral")
                 end,
@@ -235,14 +237,17 @@ function Shared.MakeScopeCopyPopup(anchorButton, opts)
     end
     local function SyncChecks()
         if not (popup and popup._checks) then return end
+        local any = false
         for i = 1, #categories do
             local cat = categories[i]
             local widget, available = popup._checks[i], not opts.isCategoryAvailable or opts.isCategoryAvailable(cat.key)
             if widget then
                 if opts.isCategoryAvailable then W.SetControlEnabled(widget, available) end
                 widget:SetChecked(available and scopes[cat.key] == true)
+                any = any or available and scopes[cat.key] == true
             end
         end
+        if opts.onlyCategories and popup._runBtn then W.SetControlEnabled(popup._runBtn, any == true) end
     end
     local function SetAll(selected, feedback)
         for i = 1, #categories do
@@ -295,6 +300,7 @@ function Shared.MakeScopeCopyPopup(anchorButton, opts)
             local rowsPerColumn, categoryTopY, categoryRowHeight, popupHeight = CopyPopupCategoryLayout(opts, #categories)
             popup = M.CreateMenuPopupPanel(UIParent)
             popup:SetSize(opts.width or 420, popupHeight)
+            if opts.onlyCategories then popup:SetClampedToScreen(true) end
             PopulateCopyPopup(popup, opts, api, scopes, categories, targets, TargetWidth, RefreshTargets, SetAll,
                 rowsPerColumn, categoryTopY, categoryRowHeight)
         end
@@ -314,6 +320,10 @@ local healthDemoToken = 0
 local healthDemoFrame
 local function StopHiddenHealthDemo(frame)
     if healthDemoFrame == frame then healthDemoFrame = nil end
+end
+function Shared.StopHealthChangeDemo()
+    healthDemoFrame = nil
+    healthDemoToken = healthDemoToken + 1
 end
 function Shared.PlayHealthChangeDemo()
     local preview = MSUF.UFPreview

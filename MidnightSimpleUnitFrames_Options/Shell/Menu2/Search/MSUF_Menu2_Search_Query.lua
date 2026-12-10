@@ -592,7 +592,7 @@ end
 
 local function BuildSearchQueryClauses(query)
     EnsureSearchLexicon()
-    local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(tostring(query or ""), 256))
+    local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(tostring(query or ""), 480))
     if normalized == SEARCH_STATE.queryClauseCacheNorm and SEARCH_STATE.queryClauseCacheClauses then
         return normalized, SEARCH_STATE.queryClauseCacheClauses
     end

@@ -152,8 +152,22 @@ local function RevealBarsResult(state)
     end
     state.scope = scope
 end
+-- Detached and attached Player power text use the same delimiter field and choices.
+local function RevealClassPowerResult(state)
+    if state.control ~= "menu2.classpower.advanced.detached.power.text.sep" then return end
+    if state.key ~= "player.powerTextSeparator" or state.kind and
+        (state.kind ~= "classPowerWorkspace" or state.view ~= "power") then return false end
+    state.page, state.id = "uf_player", "menu2.uf_player.unit.text.power.separator"
+    state.kind, state.view = "menuTab", "power"
+end
 -- The page's own rule for a search result of its controls (nil when the page has none).
 function Routes.Reveal(state)
+    if not state.exact.settingKey and (state.control == "menu2." .. state.page .. ".unit.status.section"
+        or state.control == "menu2.gf_indicators.group.status.section." .. state.scope) then
+        local editor = GROUPS[state.scope] and M.GroupEditor or Pilot
+        local ui = editor.Open(state.scope, "Status icons")
+        return ui and ui.inspectedKey == "Status icons" or false
+    end
     local results = Routes.Results(state.page)
     local rule = results and results.reveal
     if rule then return rule(state) end
@@ -181,16 +195,16 @@ Route("gf_indicators", { title = "MSUF Group Status & Indicators", version = 20 
 Route("gf_priority", { title = "MSUF Priority Frames", version = 1 },
     { owner = "GroupEditor", scope = PRIORITY, results = { fixed = PRIORITY, reveal = RevealPriorityControl } })
 Route("classpower", { title = "MSUF Class Resources", version = 23 },
-    { owner = "EditorPilot", scope = PLAYER, part = "Class resource", results = { fixed = PLAYER } })
+    { owner = "EditorPilot", scope = PLAYER, part = "Class resource", results = { fixed = PLAYER, reveal = RevealClassPowerResult } })
 -- The aura pages need the aura model: without it their keys stay unregistered.
 local AurasParts = M.AurasParts
 if AurasParts then
     local CurrentAuraStyleContainer = AurasParts.CurrentAuraStyleContainer
     local AURA_RESULTS = { fixed = ALL_FRAMES, reveal = RevealAuraAppearance }
     Route("auras3_buffs", { title = "Global Aura Appearance: Buffs", version = 25 },
-        { owner = "EditorPilot", scope = ALL_FRAMES, part = "Buffs", results = AURA_RESULTS })
+        { owner = "EditorPilot", scope = ALL_FRAMES, part = "Auras", results = AURA_RESULTS })
     Route("auras3_debuffs", { title = "Global Aura Appearance: Debuffs", version = 25 },
-        { owner = "EditorPilot", scope = ALL_FRAMES, part = "Debuffs", results = AURA_RESULTS })
+        { owner = "EditorPilot", scope = ALL_FRAMES, part = "Auras", results = AURA_RESULTS })
     -- Each container is a declared view: the Aura type selector shows its cached entry (spec.variantKey).
     Route("auras3_styling", { title = "Aura Style", version = 53,
         variantKey = function() return CurrentAuraStyleContainer("appearance") end,
@@ -204,5 +218,6 @@ ROUTES.opt_fonts = { results = {} }
 ROUTES.party = { owner = "GroupEditor", scope = "party", unaliased = true }
 ROUTES.raid = { owner = "GroupEditor", scope = "raid", unaliased = true }
 ROUTES.gf_editor = { owner = "GroupEditor" }
-ROUTES.auras3_custom = { workspace = { unit = "Custom container 1", group = "Spell indicators" } }
+ROUTES.auras3_custom = { workspace = { unit = "Custom container 1", group = "Spell indicators" }, results = { fixed = ALL_FRAMES } }
 ROUTES.auras3_filters = { workspace = { unit = "Buffs", group = "Buffs" } }
+Pilot.RegisterDefaultsPage()

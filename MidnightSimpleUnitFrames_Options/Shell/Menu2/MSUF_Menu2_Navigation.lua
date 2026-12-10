@@ -30,6 +30,7 @@ end
 M.navItems = NavRows [[
 P|home|Dashboard
 T|Frames|frames
+P|frame_defaults|Frame Defaults|frames
 P|uf_player|Unitframes|frames
 P|gf_layout|Party/Raid Frames|frames
 T|Combat|combat
@@ -66,9 +67,9 @@ local function AliasRows(rows)
 end
 M.navPrimaryForKey = AliasRows [[
 home=home
-uf_player=uf_player|opt_bars|opt_castbar|classpower|uf_editor|uf_target|uf_boss|uf_arena|uf_focus|uf_pet|uf_pettarget|uf_targettarget|uf_focustarget
+frame_defaults=frame_defaults|opt_bars|opt_castbar|auras3_styling|auras3_buffs|auras3_debuffs
+uf_player=uf_player|classpower|uf_editor|uf_target|uf_boss|uf_arena|uf_focus|uf_pet|uf_pettarget|uf_targettarget|uf_focustarget|auras3_filters|auras3_custom
 gf_layout=gf_layout|gf_editor|gf_bars|gf_indicators|gf_auras|gf_priority
-uf_player=auras3_styling|auras3_filters|auras3_buffs|auras3_debuffs|auras3_custom
 icon_skins=icon_skins
 opt_colors=opt_colors
 opt_fonts=opt_fonts
@@ -81,6 +82,7 @@ profiles=profiles|modules|profile_tools
 -- a workspace tab. Search directions consume this same navigation
 -- model so menu moves do not require a second companion-addon breadcrumb map.
 M.navSubpageLabels = {
+    frame_defaults = "Frame Defaults",
     uf_player = "Player",
     uf_editor = "Unitframes",
     uf_target = "Target",
@@ -183,6 +185,7 @@ function M.NavPath(pageKey, subLabel)
 end
 M.ALIASES = AliasRows [[
 home=<empty>|home|menu|main|options|opt
+frame_defaults=framedefaults|frame_defaults|defaults|framestyle|frame_style
 uf_player=player|frames|frame|unitframes|unit_frames|unitframe|unit_frame
 uf_target=target
 uf_targettarget=tot|targettarget

@@ -231,7 +231,8 @@ if MSUF.Client.SupportsPetHappiness == true then
         24, "RIGHT", STATUS_CORNER_ANCHORS, -7, -4, 7, "MSUF_RequestPetHappinessIndicatorRefresh",
         { allowed = function(unit) return unit == "pet" end, statusRuntime = true })
 end
-if MSUF.Client.IsClassic == true then
+-- Classic registers the element only when the native pet experience API exists.
+if MSUF.UF.elements.PetXPBar then
     STATUS_CONTROLS[#STATUS_CONTROLS + 1] = StatusControl("statusPetXP", "Pet XP Bar", "showPetXPBar", true, "petXPBar", 8, "BOTTOM", STATUS_CORNER_ANCHORS,
         0, -5, 7, "MSUF_RequestPetXPBarRefresh",
         { allowed = function(unit) return unit == "pet" end, statusRuntime = true, width = "petXPBarWidth", defaultWidth = 80 })

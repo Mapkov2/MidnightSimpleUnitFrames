@@ -82,7 +82,7 @@ local common = {
     ["Name bar"] = "nameBarHeight nameBarAlpha",
     ["Health text"] = "textLeft hpTextLeftFontSize textCenter hpTextCenterFontSize textRight hpTextRightFontSize",
     ["Power text"] = "powerTextLeft powerTextLeftFontSize powerTextCenter powerTextCenterFontSize powerTextRight powerTextRightFontSize",
-    ["Text settings"] = "fontKey fontOutline fontMonochrome textBackdrop",
+    ["Text settings"] = "fontOutline fontMonochrome textBackdrop fontTextAlpha fontBaselineOffset",
     Portrait = "portraitRender portraitPlacement portraitShape portraitSizeMode portraitSizeOverride",
     Highlights = "aggroOutlineMode",
     Textures = "barTexture barBackgroundTexture powerBarTexture powerBarBgTexture",
@@ -109,16 +109,28 @@ for key, list in pairs(common) do
 end
 local groupTitles = { shown = "Visibility", look = "Appearance", colors = "Colors", size = "Size", text = "Text", layer = "Layer" }
 local categories = {
-    ["Whole group"]="Frame", ["Member frame"]="Frame", Visibility="Frame", Anchor="Frame", Opacity="Frame", Sorting="Frame", Scaling="Frame",
-    Textures="Bars", ["Frame Outline"]="Bars", Power="Bars", Health="Bars",
-    ["Healer mana bars"]="Bars", ["Show power bar border"]="Bars", ["Range fade"]="Frame",
-    ["Absorb (positive)"]="Absorb and heal prediction", ["Absorb (negative)"]="Absorb and heal prediction", ["Heal Prediction"]="Absorb and heal prediction",
+    ["Whole group"]="Frame", ["Member frame"]="Frame", Anchor="Frame", Visibility="Frame", Opacity="Frame", ["Range fade"]="Frame",
+    Sorting="Frame", Scaling="Frame",
+    Health="Bars", Power="Bars", Textures="Bars", ["Frame Outline"]="Bars",
+    Highlights="Bars", ["Target Highlight"]="Bars", ["Focus Highlight"]="Bars", ["Boss target border"]="Bars", ["Group Border"]="Bars",
+    ["Absorb (positive)"]="Bars", ["Absorb (negative)"]="Bars", ["Heal Prediction"]="Bars",
+    ["Show power bar border"]="Bars", ["Healer mana bars"]="Bars",
     Name="Text", ["Name bar"]="Text", ["Health text"]="Text", ["Power text"]="Text", ["Text settings"]="Text",
     Auras="Auras", Buffs="Auras", Debuffs="Auras", Externals="Auras", ["Spell indicators"]="Auras", ["Buff coverage"]="Auras",
     Dispel="Auras", ["Dispel Overlay"]="Auras", ["Dispel Symbol"]="Auras", ["Debuff Stripe"]="Auras",
-    Highlights="Highlights", ["Member targets"]="Extra frames", ["Group Number"]="Status icons",
+    Portrait="Portrait", ["Group Number"]="Status icons", ["Member targets"]="Member targets",
 }
-Sections.Order = { "Frame", "Bars", "Text", "Portrait", "Auras", "Absorb and heal prediction", "Status icons", "Highlights", "Extra frames" }
+local ranks = {
+    ["Member frame"] = 1, Anchor = 2, Visibility = 3, Opacity = 4, ["Range fade"] = 5, Sorting = 6, Scaling = 7,
+    Health = 1, Power = 2, Textures = 3, ["Frame Outline"] = 4, Highlights = 5, ["Target Highlight"] = 6, ["Focus Highlight"] = 7,
+    ["Boss target border"] = 8, ["Group Border"] = 9, ["Show power bar border"] = 10,
+    ["Absorb (positive)"] = 11, ["Absorb (negative)"] = 12, ["Heal Prediction"] = 13, ["Healer mana bars"] = 14,
+    Name = 1, ["Name bar"] = 2, ["Health text"] = 3, ["Power text"] = 4, ["Text settings"] = 5,
+    Auras = 1, Buffs = 2, Debuffs = 3, Externals = 4, ["Spell indicators"] = 5, ["Buff coverage"] = 6,
+    Dispel = 7, ["Dispel Overlay"] = 8, ["Dispel Symbol"] = 9, ["Debuff Stripe"] = 10,
+}
+function Sections.PartRank(part) return ranks[part.key] or 99 end
+Sections.Order = { "Frame", "Bars", "Text", "Auras", "Portrait", "Status icons", "Member targets" }
 local laneTitles = { layout = "Layout", filters = "Filters", ordering = "Ordering" }
 -- Long sections of single parts, split by what their rows are for: the row's saved field names its section.
 local regroup = {

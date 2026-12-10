@@ -167,6 +167,11 @@ function Schema.ScopedFields(fields, shared, flag, groupFields, extraRoots)
     local function Add(root, names, scoped)
         for _, field in ipairs(names) do
             keys[#keys + 1] = root == "" and field or root .. "." .. field
+            if scoped and flag == "hlOverride" and field ~= flag then
+                keys[#keys + 1] = root .. ".barStyle." .. field
+            elseif scoped and flag == "fontOverride" and field ~= flag then
+                keys[#keys + 1] = root .. ".fontStyle." .. field
+            end
             if scoped and (field:match("^[Pp]owerGradient") or field:match("^gradient")
                 or field:match("BarGradientColor") or field == "enableGradient" or field == "enablePowerGradient") then
                 for _, name in ipairs({ "gradientOverride", "gradientOverrideVersion", "gradientOverrideKeys." .. field }) do
@@ -411,11 +416,11 @@ local function ActionDeclaration(spec, meta)
     if key == "reset_unit_status_indicator" then return StatusResetTargets(false, spec.scope) end
     if key and key:match("^first_load%.") then paths = { "MSUF_GlobalDB.global.firstLoad6" } end
     if key == "reset_all_scoped_global_font_overrides" then
-        return Schema.ScopedFields({ "fontOverride" }, nil, nil, nil, { "nameplates" })
+        return Schema.ScopedFields({ "fontOverride", "fontStyle" }, nil, nil, nil, { "nameplates" })
     end
     if key == "reset_all_scoped_global_bars_overrides" then
-        return Schema.ScopedFields({ "hlOverride", "slantedBarDirection" }, nil, nil,
-            { "hlOverride", "slantedBarDirection", "barTextureOverride" })
+        return Schema.ScopedFields({ "hlOverride", "slantedBarDirection", "barStyle", "healthBarTexture" }, nil, nil,
+            { "hlOverride", "slantedBarDirection", "barStyle", "barTextureOverride" })
     end
     if key == "reset_bar_gradient_colors" then
         return Schema.ScopedFields({ "healthBarGradientColorR", "healthBarGradientColorG", "healthBarGradientColorB",

@@ -42,42 +42,66 @@ local function HeaderAction(ui)
     if action then
         M.Theme.SetTranslatedText(button._msuf2Label, ActionCaption(action))
         M.Theme.FitButtonWidth(button, 120)
-        button:SetEnabled(action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()))
+        local enabled = action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled())
+        W.SetControlEnabled(button, enabled == true)
+        if action.tip and not button._msuf2HeaderTipSet then
+            button._msuf2HeaderTipSet = true
+            M.AddTooltip(button, action.tip[1], action.tip[2], { hook = true })
+        end
     end
 end
 local function ClickHeaderAction(button)
-    if button.action then button.action.click(button) end
+    if button.action and button:IsEnabled() then button.action.click(button) end
 end
 
 function host.EditorTopBar.Header(ctx, builder, mod, opts)
     local ui = opts.ui
     local width = builder.width or ctx.width or 720
-    local actionWidth = 0
+    local actionWidth, actionRole = 0, "success"
     if mod.adapter.HeaderAction then
         for _, scope in ipairs(mod.spec.scopes) do
             local action = mod.adapter.HeaderAction(scope, ui)
-            if action then actionWidth = math.max(actionWidth, M.Theme.MeasureTabWidth(ActionCaption(action), 120)) end
+            if action then
+                actionWidth = math.max(actionWidth, M.Theme.MeasureTabWidth(ActionCaption(action), 120))
+                if action.role then actionRole = action.role end
+            end
         end
     end
     local rightWidth = actionWidth + 8
     local values = mod.adapter.ScopeTabs(ui)
-    local selector = { values = values, width = width, maxRight = width - rightWidth - 28, label = "",
-        labelWidth = 0, startX = 12, gap = 4, getValue = opts.get, setValue = opts.set, compactWhenWrapped = true }
-    local metrics = W.MeasureScopeOverrideBar(values, selector)
-    local head = builder:Section(opts.title or "Settings", math.max(54, math.abs(metrics.bottomY) + 10))
-    if head.title then head.title:Hide() end
-    -- Changing editor tabs is navigation and must never checkpoint a profile.
-    ui.selector = W.ScopeOverrideBar(ctx, head, selector)
-    for i, tab in ipairs(ui.selector.buttons) do
-        local entry = values[i]
-        tab:SetScript("OnClick", function()
-            if entry.page then M.SelectPage(entry.page) else ui:SetScope(entry.value) end
-        end)
-        if entry.compactText then M.AddTooltip(tab, entry.text) end
+    local subtitle = mod.adapter.HeaderSubtitle and mod.adapter.HeaderSubtitle(ui) or nil
+    local head
+    if subtitle and #values <= 1 then
+        head = builder:Section(opts.title or "Settings", 54)
+        if head.title then head.title:Hide() end
+        local T = M.Theme
+        local heading = T.Font(head, "GameFontNormalLarge", M.TranslateText(opts.title or "Settings"), T.colors.title, "section")
+        heading:SetPoint("TOPLEFT", head, "TOPLEFT", 14, -8)
+        heading:SetJustifyH("LEFT")
+        local sub = T.Font(head, "GameFontHighlightSmall", M.TranslateText(subtitle), T.colors.muted, "body")
+        sub:SetPoint("TOPLEFT", head, "TOPLEFT", 14, -30)
+        sub:SetJustifyH("LEFT")
+        ui.headerTitle, ui.headerSubtitle = heading, sub
+        ui.selector = { values = values, buttons = {}, Refresh = function() end }
+    else
+        local selector = { values = values, width = width, maxRight = width - rightWidth - 28, label = "",
+            labelWidth = 0, startX = 12, gap = 4, getValue = opts.get, setValue = opts.set, compactWhenWrapped = true }
+        local metrics = W.MeasureScopeOverrideBar(values, selector)
+        head = builder:Section(opts.title or "Settings", math.max(54, math.abs(metrics.bottomY) + 10))
+        if head.title then head.title:Hide() end
+        -- Changing editor tabs is navigation and must never checkpoint a profile.
+        ui.selector = W.ScopeOverrideBar(ctx, head, selector)
+        for i, tab in ipairs(ui.selector.buttons) do
+            local entry = values[i]
+            tab:SetScript("OnClick", function()
+                if entry.page then M.SelectPage(entry.page) else ui:SetScope(entry.value) end
+            end)
+            if entry.compactText then M.AddTooltip(tab, entry.text) end
+        end
     end
     ui.head = head
     if mod.adapter.HeaderAction then
-        local action = W.RoleButton(head, "", "success", actionWidth, 24)
+        local action = W.RoleButton(head, "", actionRole, actionWidth, 24)
         action._msuf2SkipHistoryCheckpoint = true
         action:SetScript("OnClick", ClickHeaderAction)
         action:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -14)
@@ -119,6 +143,7 @@ function host.InitEditor(ui, spec, setScope)
         self.controlRevision = (self.controlRevision or 0) + 1
         self.refreshEditorControls = true
         if self.onOnly or (self.query ~= "" and self.query and self.mod.adapter.IsAvailable) then self.matchesDirty = true end
+        HeaderAction(self)
         self:Paint()
     end
     function ui:SetScope(scope)
@@ -199,6 +224,7 @@ function host.Activate(ui)
             panels.List.Enter(ui)
         end
         if adapter.OnShow then adapter.OnShow(ui) end
+        HeaderAction(ui)
         if ui.inspector then ui:Paint() end
     end)
     if ui.inspectedKey and adapter.Select then adapter.Select(ui, ui.partByKey[ui.inspectedKey], true) end

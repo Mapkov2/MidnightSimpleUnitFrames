@@ -427,7 +427,10 @@ end
 
 -- A native aura control displayed in the inspector must repaint its visible owner.
 local function RefreshContext(ctx)
-    if M.editorAuraView and M.activeKey == "uf_editor" then return M.cache.uf_editor.editorUI.ctx end
+    if M.editorAuraView and (M.activeKey == "uf_editor" or M.activeKey == "frame_defaults") then
+        local entry = M.cache[M.activeKey]
+        if entry and entry.editorUI then return entry.editorUI.ctx end
+    end
     return ctx
 end
 

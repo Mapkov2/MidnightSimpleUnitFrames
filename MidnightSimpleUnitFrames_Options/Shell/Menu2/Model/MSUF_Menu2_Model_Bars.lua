@@ -430,7 +430,11 @@ local function PurgeScopeSupported()
     local scope = CurrentBarsScope()
     return scope == "shared" or scope == "target" or scope == "focus"
 end
-local function ScopedControls() return SharedScope() or ScopeHasOverride(CurrentBarsScope(), "hlOverride") end
+local function ScopedControls()
+    local scope = CurrentBarsScope()
+    return scope == "shared" or GP.UNIT_SCOPE_KEYS[scope] or (M.editorBarsScope ~= nil and IsGFScope(scope))
+        or ScopeHasOverride(scope, "hlOverride")
+end
 local function HighlightControls() return CurrentBarsScope() ~= nil end
 local function HighlightPriorityEnabled()
     local value = BarScopeGet("hlPrioEnabled", nil)
@@ -499,7 +503,13 @@ local function RequestDispelPurgeBorderRuntime()
     return result
 end
 local function ApplyRoundedRuntime()
-    return RequestApply("RequestRoundedBars", "MSUF2_ROUNDED", CurrentBarsScope())
+    local apply = MSUF.Optional and MSUF.Optional("MSUF_ApplyRoundedUnitframes")
+    if apply then apply() end
+    local result = RequestApply("RequestRoundedBars", "MSUF2_ROUNDED", CurrentBarsScope())
+    local defaults = M.cache and M.cache.frame_defaults
+    local sample = defaults and defaults.editorUI and defaults.editorUI.sharedSample
+    if sample then sample:RequestRefresh() end
+    return result
 end
 
 local function SetRoundedBool(key, value, requireReload)
@@ -510,7 +520,7 @@ local function SetRoundedBool(key, value, requireReload)
     bars[key] = value
     if switchStyle then bars.slantedBarsEnabled = false end
     ApplyRoundedRuntime()
-    if switchStyle and M.RequestRefresh then M.RequestRefresh(nil, "rounded-style-selected") end
+    if M.RequestRefresh then M.RequestRefresh(nil, switchStyle and "rounded-style-selected" or "rounded-style-changed") end
     if requireReload then Parts.ShowRoundedReloadRequiredPopup() end
 end
 
@@ -535,6 +545,13 @@ local function GradientDirectionKeys(kind)
 end
 local function CurrentGradientDirectionsForScope(kind)
     local keys = GradientDirectionKeys(kind)
+    local scope = CurrentBarsScope()
+    local scopeKeys = GP.IsFrameScope(scope) and ScopeDBKeys(scope)
+    local conf = scopeKeys and DB()[scopeKeys[1]]
+    if kind == "power" and conf then
+        local gradient = MSUF.UF.ResolveBarGradient(conf, G(), "enablePowerGradient")
+        return { LEFT = gradient.left, RIGHT = gradient.right, UP = gradient.up, DOWN = gradient.down }
+    end
     if kind == "power" then
         local hasPower, hasLegacy = false, false
         for direction, key in pairs(POWER_GRADIENT_DIR_KEYS) do
@@ -556,7 +573,28 @@ local function CurrentGradientDirectionsForScope(kind)
     end
     return directions
 end
-local function FreezePowerGradientScope()
+local function FreezePowerGradientScope(part)
+    local scope = CurrentBarsScope()
+    if GP.IsFrameScope(scope) then
+        local keys = ScopeDBKeys(scope)
+        local conf = keys and DB()[keys[1]]
+        if not conf or not conf.hlOverride then return end
+        -- Older styles could use local Health values for Power. Detach just
+        -- that previously linked value when Health is edited or reset.
+        if part == "strength" then
+            if GradientScopeHasExplicit("gradientStrength", true) and not GradientScopeHasExplicit("powerGradientStrength")
+                and not (type(conf.barStyle) == "table" and conf.barStyle.powerGradientStrength == false) then
+                GradientScopeSet("powerGradientStrength", GradientScopeGet("powerGradientStrength", 0.45, "gradientStrength"))
+            end
+        else
+            local _, _, linked = MSUF.UF.PowerDirectionSource(conf, G())
+            if linked then
+                local current = CurrentGradientDirectionsForScope("power")
+                for direction, key in pairs(POWER_GRADIENT_DIR_KEYS) do GradientScopeSet(key, current[direction]) end
+            end
+        end
+        return
+    end
     local current = CurrentGradientDirectionsForScope("power")
     for direction, key in pairs(POWER_GRADIENT_DIR_KEYS) do
         if not GradientScopeHasExplicit(key) then GradientScopeSet(key, current[direction] == true) end
@@ -567,7 +605,7 @@ local function FreezePowerGradientScope()
 end
 local function ToggleGradientDirectionForScope(kind, direction)
     direction = GRADIENT_DIR_KEYS[direction] and direction or "RIGHT"
-    if kind == "health" then FreezePowerGradientScope() end
+    if kind == "health" then FreezePowerGradientScope("direction") end
     local keys = GradientDirectionKeys(kind)
     local directions = CurrentGradientDirectionsForScope(kind)
     directions[direction] = not directions[direction]
@@ -595,11 +633,12 @@ local function ApplyGradientRuntime(reason, kind)
     local enabledKey = kind == "power" and "enablePowerGradient" or "enableGradient"
     local strengthKey = kind == "power" and "powerGradientStrength" or "gradientStrength"
     local legacyStrengthKey = kind == "power" and "gradientStrength" or nil
-    if GradientScopeGet(enabledKey, false) == true then
+    local scope = CurrentBarsScope()
+    if not GP.IsFrameScope(scope) and GradientScopeGet(enabledKey, false) == true then
         local strength = tonumber(GradientScopeGet(strengthKey, 0.45, legacyStrengthKey))
         if not (strength and strength > 0) then GradientScopeSet(strengthKey, 0.45) end
     end
-    return RequestApply("RequestBarGradients", reason or "MSUF2_GRADIENT", CurrentBarsScope())
+    return RequestApply("RequestBarGradients", reason or "MSUF2_GRADIENT", scope)
 end
 
 -- Color targets are built only when the quiet three-dot shortcut is clicked,
@@ -632,6 +671,7 @@ local function CaptureBarsScopeFields(fields)
     for i = 1, #keys do
         local key, entry = keys[i], db[keys[i]]
         local saved = { key = key, existed = type(entry) == "table", values = {} }
+        if GP.IsFrameScope(key) then saved.owners = GP.CaptureBarOwners(entry, fields) end
         for j = 1, #fields do
             local field = fields[j]
             if saved.existed then saved.values[field] = entry[field] end
@@ -661,11 +701,13 @@ local function RestoreBarsScopeFields(state)
                 entry = {}
                 db[saved.key] = entry
             end
+            GP.RestoreBarOwners(entry, state.fields, saved.owners)
             for j = 1, #state.fields do
                 local field = state.fields[j]
                 entry[field] = saved.values[field]
             end
         elseif type(entry) == "table" then
+            GP.RestoreBarOwners(entry, state.fields, saved.owners)
             for j = 1, #state.fields do entry[state.fields[j]] = nil end
             if next(entry) == nil then db[saved.key] = nil end
         end
@@ -693,10 +735,21 @@ local function SetOutlineColorForScope(r, g, b, scope)
     if scope == "shared" or not keys then return SetOutlineRGB(G(), r, g, b) end
     local db, changed = DB(), false
     for i = 1, #keys do
-        db[keys[i]] = db[keys[i]] or {}
-        changed = SetOutlineRGB(db[keys[i]], r, g, b) or db[keys[i]].hlOverride ~= true or changed
+        local key = keys[i]
+        db[key] = db[key] or {}
+        local entry = db[key]
+        changed = SetOutlineRGB(entry, r, g, b) or changed
+        if GP.IsFrameScope(key) then
+            for j = 2, #OUTLINE_COLOR_STATE_FIELDS do
+                local field = OUTLINE_COLOR_STATE_FIELDS[j]
+                changed = not MSUF.UF.BarKeyOwned(entry, field) or changed
+                GP.SetBarKeyOwner(entry, field, true)
+            end
+        else
+            changed = not entry.hlOverride or changed
+            entry.hlOverride = true
+        end
     end
-    ScopeSetOverride(scope, "hlOverride", true)
     return changed
 end
 -- The temp-max-health rows refresh the bar of the bars scope and the previews after each of their writes.
@@ -748,7 +801,12 @@ local function CollectFrameOutlines(rows)
         end
         rows[#rows + 1] = {
             id = "core.frame." .. scope, group = "Unit Frames", label = item.text, min = 0, max = 8,
-            batch = function() return scope == "shared" or ScopeHasOverride(scope, "hlOverride") end,
+            batch = function()
+                if not GP.IsFrameScope(scope) then return scope == "shared" or ScopeHasOverride(scope, "hlOverride") end
+                local keys = ScopeDBKeys(scope)
+                local conf = keys and DB()[keys[1]]
+                return MSUF.UF.BarKeyOwned(conf, "barOutlineThickness") and conf.barOutlineThickness ~= nil
+            end,
             getWidth = GetWidth,
             setWidth = function(width)
                 if GetWidth() == width then return true end
@@ -792,7 +850,7 @@ local function BarBackgroundTextureForScope()
         local db, keys = DB(), ScopeDBKeys(scope)
         for i = 1, #(keys or {}) do
             local entry = db[keys[i]]
-            if GP.GroupEntryOwnsTextures(entry) then
+            if GP.GroupEntryOwnsTextures(entry, "barBackgroundTexture") then
                 if entry.barBackgroundTexture ~= nil then return entry.barBackgroundTexture end
                 if entry.barBgTexture ~= nil then return entry.barBgTexture end
             end
@@ -810,14 +868,20 @@ local function SetBarBackgroundTextureForScope(value)
         general.barBackgroundTexture = value
         return true
     end
-    -- Taking ownership alone changes what the frames draw (an explicit false wins).
-    local db, changed = DB(), not GP.GroupTexturesOwned(scope)
-    GP.SetGroupTextureOwner(scope, true)
-    ScopeSetOverride(scope, "hlOverride", true)
+    local db, changed = DB(), not GP.GroupTexturesOwned(scope, "barBackgroundTexture")
+    if not M.editorBarsScope then
+        GP.SetGroupTextureOwner(scope, true)
+        ScopeSetOverride(scope, "hlOverride", true)
+    end
     for i = 1, #keys do
         db[keys[i]] = db[keys[i]] or {}
-        changed = db[keys[i]].barBackgroundTexture ~= value or db[keys[i]].barBgTexture ~= value or changed
-        db[keys[i]].barBackgroundTexture, db[keys[i]].barBgTexture = value, value
+        local entry = db[keys[i]]
+        if M.editorBarsScope then
+            GP.SetBarKeyOwner(entry, "barBackgroundTexture", true)
+            GP.SetBarKeyOwner(entry, "barBgTexture", true)
+        end
+        changed = entry.barBackgroundTexture ~= value or entry.barBgTexture ~= value or changed
+        entry.barBackgroundTexture, entry.barBgTexture = value, value
     end
     return changed
 end

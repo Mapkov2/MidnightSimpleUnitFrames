@@ -97,8 +97,8 @@ end)
 local Core = { ShowReloadPopup = MSUF.Require("MSUF_ShowReloadRecommendedPopup", FILE) }
 local function BlizzardFrameTip(unit)
     if unit == "pettarget" then return M.Format("Blizzard has no native Pet Target frame.") end
-    local tooltip = M.Format("Keeps Blizzard's native frame active independently of the MSUF frame. Leave MSUF Enable on to show both, or turn " ..
-        "MSUF Enable off to use only Blizzard. A UI reload is required.")
+    local tooltip = M.Format("Turning an MSUF unit frame off hides it completely — Blizzard's frame stays hidden by default. " ..
+        "Turn this on to keep Blizzard's native frame active (alone or alongside MSUF). A UI reload is required.")
     if unit == "targettarget" then
         tooltip = tooltip .. " " .. M.Format("Blizzard Target of Target is a child of Blizzard Target, so both native frames must remain active.")
     elseif unit == "focustarget" then
@@ -146,7 +146,7 @@ function HEALTH_COLOR.Options()
         mode = g and g.useClassColors == true and "class" or "dark"
     end
     if mode == "gradient" and g and g.enableHealthGradient == false then mode = "class" end
-    HEALTH_COLOR.options[1].text = M.Format("All frames (%s)", M.Tr(labels[mode] or labels.dark))
+    HEALTH_COLOR.options[1].text = M.Format("Use frame default (%s)", M.Tr(labels[mode] or labels.dark))
     return HEALTH_COLOR.options
 end
 local function HealthColorRow(ctx, unit, width)
@@ -163,9 +163,30 @@ local function HealthColorRow(ctx, unit, width)
                 M.Refresh(ctx)
             end
         } --[[schema setter: H4.UnitSections.1]],
-        tip = Specs.Tip("Health Color Scheme", "Choose All frames to follow the shared health color scheme, or pick a scheme for this frame.",
+        tip = Specs.Tip("Health Color Scheme", "Use the frame default or choose a color scheme for this frame.",
             Specs.TipOpts.right),
         meta = UP.SettingMeta(ctx, "basics.health_color_mode", unit, "healthColorMode"), scope = unit }
+end
+local function DefaultHealthTextureChoice()
+    local shared = M.GlobalPage.ReadG("barTexture", "Blizzard")
+    if type(shared) ~= "string" or shared == "" then shared = "Blizzard" end
+    return { value = "", text = M.Format("Use frame default (%s)", shared) }
+end
+local function HealthTextureChoices()
+    return M.StatusBarTextureItems(DefaultHealthTextureChoice().text)
+end
+local function HealthTextureRow(ctx, unit, width)
+    local UP = M.UnitPage
+    return { "dropdown", "healthBarTexture", "", { "Health bar texture", HealthTextureChoices, width },
+        beforeBind = function(widget) widget._msuf2EmptyChoice = DefaultHealthTextureChoice end,
+        get = function() return UP.GetConf(unit).healthBarTexture or "" end,
+        set = function(value)
+            local conf = UP.GetConf(unit)
+            conf.healthBarTexture = value ~= "" and value or nil
+            M.RequestUnitDomains(unit, "MSUF2_HEALTH_TEXTURE", { preview = true, applyUnit = true })
+        end,
+        customSetReason = "An empty media choice restores the shared health texture.",
+        meta = UP.SettingMeta(ctx, "basics.health_texture", unit, "healthBarTexture"), scope = unit }
 end
 -- Fill Direction merges the fill axis (verticalFillBars) with the in-axis direction (reverseFillBars) into one control. Compiled
 -- by CompileUnitHealth/CompileUnitPower (MSUF_UF_Config.lua) and applied via the SetOrientation + SetReverseFill blocks in the
@@ -202,11 +223,11 @@ local function FillDirectionRow(ctx, unit, width)
         meta = UP.SettingMeta(ctx, "basics.fill_direction", unit, "verticalFillBars"), scope = unit }
 end
 -- A turned-off frame locks the Basics rows with the page's frame reason alone (the page's basicsDependentControls).
-for _, item in ipairs({ { "health_color_mode", HealthColorRow }, { "fill_direction", FillDirectionRow } }) do
+for _, item in ipairs({ { "health_color_mode", HealthColorRow }, { "health_texture", HealthTextureRow }, { "fill_direction", FillDirectionRow } }) do
     local Row = item[2]
     Specs.AddRow("unit.basics." .. item[1], function(env)
         local row = Row(env.ctx, env.unit, env.width)
-        return { kind = "dropdown", values = row[4][2], row = row, reason = true }
+        return { kind = "dropdown", values = row[4][2], row = row, beforeBind = row.beforeBind, reason = true }
     end)
 end
 
@@ -463,7 +484,7 @@ BarsRow("gradient.health.strength", function(GB, env)
     return { kind = "slider", enabled = enabled, reason = reason,
         row = { "slider", "gradientStrength", 0.45, { "Health strength", 0, 1, 0.05, env.width },
             path = "gradient.health.strength", reason = "MSUF2_HP_GRADIENT_STRENGTH", gradientKind = "health",
-            beforeWrite = GB.FreezePowerGradientScope,
+            beforeWrite = function() GB.FreezePowerGradientScope("strength") end,
             tip = "How dark the health bar shade gets at its strongest edge. 0 shows no shade, 1 uses the full shade color." },
         options = { read = GB.GradientScopeGet, write = GB.GradientScopeSet, changed = GB.ApplyGradientRuntime, direct = true } }
 end)
@@ -904,7 +925,7 @@ function BOSS_HIGHLIGHT.Style(ctx, unit)
         get = function()
             local g = UP.GetGeneral()
             local conf = UP.GetConf(unit)
-            local mode = conf.hlOverride == true and conf.bossTargetOutlineMode or nil
+            local mode = MSUF.UF.ConfigScopedValue(conf, nil, "bossTargetOutlineMode")
             if mode == nil then mode = g.bossTargetOutlineMode end
             if mode == 0 or (mode == nil and g.bossTargetHighlightEnabled == false) then return "OFF" end
             return MSUF.BossTargetIndicator.Style(g)

@@ -624,7 +624,7 @@ local CLASS_RESOURCE_ROWS = {
 --- Outline value of a bar scope: its own override when set, else the shared bars value.
 local function BarOutlineValue(bars, scope, conf, key)
     if scope.key == "shared" then return bars[key], false end
-    if conf and conf.hlOverride == true and conf[key] ~= nil then return conf[key], false end
+    if MSUF.UF.BarKeyOwned(conf, key) and conf[key] ~= nil then return conf[key], false end
     return bars[key], true
 end
 
@@ -711,8 +711,9 @@ local function WriteBarOutlineScope(scope, key, value)
     for i = 1, #keys do
         local conf = EnsureChild(db, keys[i])
         if conf then
-            if conf.hlOverride ~= true or conf[key] ~= value then changed = true end
-            conf.hlOverride = true
+            if not MSUF.UF.BarKeyOwned(conf, key) or conf[key] ~= value then changed = true end
+            if M.GlobalPage.UNIT_SCOPE_KEYS[scope] then M.GlobalPage.SetBarKeyOwner(conf, key, true)
+            else conf.hlOverride = true end
             conf[key] = value
         end
     end

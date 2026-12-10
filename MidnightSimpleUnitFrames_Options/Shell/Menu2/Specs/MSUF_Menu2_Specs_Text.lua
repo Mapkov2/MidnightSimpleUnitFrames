@@ -616,7 +616,7 @@ function Inline.NPCColorAvailable()
     local gen = db and db.general
     local wantNpc = gen and gen.npcNameRed
     local conf = M.UnitPage.GetConf("targettarget")
-    if conf and conf.fontOverride and conf.npcNameRed ~= nil then wantNpc = conf.npcNameRed end
+    if conf and MSUF.UF.FontKeyOwned(conf, "npcNameRed") and conf.npcNameRed ~= nil then wantNpc = conf.npcNameRed end
     if wantNpc ~= true then return false end
     if not gen then return false end
     if gen.npcColorMode ~= "type" then return false end
@@ -1070,7 +1070,7 @@ end)
 FontRow("font.family", function(P, Meta)
     return FontDecl(P, P.Rows.family, Meta, function()
         if P.Rows.family.enabled() then return nil end
-        return M.Tr("Set in All frames. Every frame uses the same font.")
+        return M.Tr("Set in Frame Defaults. Every frame uses the same font.")
     end)
 end)
 -- id, definition, and whether a write changes other rows' gates (the editor lists them again).

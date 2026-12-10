@@ -830,6 +830,10 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
         local revealed = matched == true or reason == "layout"
         return revealed, revealed, revealed
     end
+    if pageKey == "opt_colors" and exactTarget and exactTarget.editorScope then
+        local matched, reason = M.EditorPilot.RevealResult(pageKey, exactTarget)
+        if matched or reason == "layout" then return true, true, true end
+    end
     local routingFallback = fallback
     if type(exactTarget) == "table" and type(exactTarget.settingKey) == "string" then
         routingFallback = tostring(fallback or "") .. " " .. exactTarget.settingKey

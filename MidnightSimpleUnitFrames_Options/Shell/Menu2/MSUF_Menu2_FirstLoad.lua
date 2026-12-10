@@ -1,15 +1,14 @@
 -- Menu2 frame setup scene: the one-time setup of a fresh install with the MSUF Suite installed, and the
 -- Dashboard's Frame Presets button on any install. Without the Suite it is a single step ending in "Done".
 --
--- This module owns presentation and navigation only. Install classification and
--- lifecycle persistence stay in MSUF.FirstLoad6; profile/runtime mutations stay
--- in their existing pages and APIs.
+-- Install classification and lifecycle persistence stay in MSUF.FirstLoad6.
 local _, MSUF = ...
 MSUF = MSUF or {}
 
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 
+local LEVEL_UP_SOUND = 888
 local floor = math.floor
 local max = math.max
 local min = math.min
@@ -103,7 +102,24 @@ local function CreateFooterButton(parent, T, label, point, x, top, width, onClic
     return button
 end
 
-local setupRequested, chosenPreset = false, "current"
+local setupRequested, chosenPreset = false, nil
+local unitStyle, groupStyle = "profile", "profile"
+local STYLES = {
+    { value = "profile", label = "Profile colors" },
+    { value = "dark", label = "Dark Mode" },
+    { value = "class", label = "Class Colors" },
+    { value = "gradient", label = "Health Gradient" },
+}
+local GROUP_KEYS = { "gf_party", "gf_raid", "gf_mythicraid", "gf_priority" }
+local GRADIENT = {
+    healthGradientLowR = 1, healthGradientLowG = 0, healthGradientLowB = 0,
+    healthGradientMidR = 1, healthGradientMidG = 1, healthGradientMidB = 0,
+    healthGradientHighR = 0, healthGradientHighG = 1, healthGradientHighB = 0,
+}
+
+local function ResetChoices(preset)
+    chosenPreset, unitStyle, groupStyle = preset, "profile", "profile"
+end
 
 local function OpenProfileImport()
     -- The setup is a one-time route chooser, not the import workflow itself.
@@ -141,7 +157,7 @@ function M.OpenUnitFrameSetup()
     setupRequested = true
     M.resumeUnitFrameSetupOnImport = nil
     if M.frame and not M.frame:IsShown() then
-        return MSUF.OpenOptionsFromLauncher("home", InvalidateHome)
+        return MSUF.OpenOptionsFromLauncher("home", InvalidateHome) ~= false
     end
     InvalidateHome()
     return true
@@ -153,7 +169,7 @@ end
 
 function M.ResumeUnitFrameSetupAfterImport()
     if M.resumeUnitFrameSetupOnImport then
-        chosenPreset = "current"
+        ResetChoices("current")
         M.OpenUnitFrameSetup()
     end
 end
@@ -163,38 +179,102 @@ local function SetupChoices()
         { value = "current", label = Tr("Current profile") .. "  ·  " .. ActiveProfileName(), translate = false },
         { value = "default", label = "MSUF Default", name = "MSUF Default", translate = false },
     }
+    local recommended
     for _, preset in ipairs(MSUF.SuiteLink.SetupFramePresets() or {}) do
         if type(preset.compact) == "string" and preset.compact ~= "" then
+            if preset.recommended then recommended = preset.name end
             choices[#choices + 1] = { value = preset.name, label = preset.name, name = preset.name,
                 compact = preset.compact, translate = false }
         end
     end
+    if not chosenPreset then
+        local firstLoad = Lifecycle()
+        local fresh = firstLoad and firstLoad:GetInstallKind() == "fresh" and not firstLoad:IsTerminal()
+        chosenPreset = fresh and ActiveProfileName() == "Default" and recommended or "current"
+    end
     return choices
 end
 
-local function ApplySetupPreset(preset)
+local function ApplySetupPreset(preset, copyCurrent)
     local name, index, taken = preset.name, 2, {}
     for _, existing in ipairs(MSUF.Require("MSUF_GetAllProfiles", FILE)()) do taken[existing] = true end
     while taken[name] do
         name, index = preset.name .. " " .. index, index + 1
     end
     if preset.compact then return MSUF.Require("MSUF_ImportIntoNewProfile", FILE)(name, preset.compact) end
-    local created = MSUF.Require("MSUF_CreateProfile", FILE)(name)
+    local created
+    if copyCurrent then
+        created = MSUF.Require("MSUF_CopyProfile", FILE)(ActiveProfileName(), name)
+    else
+        created = MSUF.Require("MSUF_CreateProfile", FILE)(name)
+    end
     if not created then return false end
     if MSUF.Require("MSUF_SwitchProfile", FILE)(name) == true then return true end
     MSUF.Require("MSUF_DeleteProfile", FILE)(name)
     return false
 end
 
+local function SetSetupColors()
+    if unitStyle == "profile" and groupStyle == "profile" then return end
+    local general, db = M.GetGeneralDB()
+    for _, key in ipairs(GROUP_KEYS) do
+        local group = db[key]
+        if group then
+            if groupStyle ~= "profile" then
+                group.gfBarMode = groupStyle == "dark" and "dark" or groupStyle:upper()
+                if groupStyle == "gradient" then
+                    for channel, value in pairs(GRADIENT) do group[channel] = value end
+                end
+            elseif unitStyle == "gradient" then
+                local mode = type(group.gfBarMode) == "string" and group.gfBarMode:lower() or "global"
+                local global = type(general.barMode) == "string" and general.barMode:lower()
+                if mode == "global" and global == "gradient" and general.enableHealthGradient == false then
+                    group.gfBarMode = "CLASS"
+                elseif mode == "gradient" or (mode == "global" and global == "gradient") then
+                    for channel, value in pairs(GRADIENT) do group[channel] = group[channel] or general[channel] or value end
+                end
+            end
+        end
+    end
+    if unitStyle ~= "profile" then
+        local mode = unitStyle:upper()
+        for unit in pairs(M.UNIT_KEYS) do
+            if db[unit] then db[unit].healthColorMode = mode end
+        end
+        for index = 1, 5 do
+            local boss, arena = db["boss" .. index], db["arena" .. index]
+            if boss then boss.healthColorMode = mode end
+            if arena then arena.healthColorMode = mode end
+        end
+        if unitStyle == "gradient" then
+            general.enableHealthGradient = true
+            for channel, value in pairs(GRADIENT) do general[channel] = value end
+        end
+    end
+    M.RequestGeneralDomains("MSUF2_SETUP_HEALTH_COLOR", { colors = true, preview = true, applyAll = false })
+    M.ApplyService.RequestGroup("group", "visual", "MSUF2_SETUP_HEALTH_COLOR")
+    M.FlushApplyServiceNow()
+end
+
 local function ContinueUnitFrameSetup(choices)
     if BlockedByCombat() then return end
     for _, preset in ipairs(choices) do
-        if preset.name and preset.value == chosenPreset and ApplySetupPreset(preset) ~= true then
-            M.ShowStatusFeedback(Tr("Import failed."), "danger", 3)
-            return
+        if preset.value == chosenPreset then
+            local ok = true
+            if preset.name then
+                ok = ApplySetupPreset(preset)
+            elseif unitStyle ~= "profile" or groupStyle ~= "profile" then
+                ok = ApplySetupPreset({ name = "MSUF Frame Setup" }, true)
+            end
+            if not ok then
+                M.ShowStatusFeedback(Tr("Import failed."), "danger", 3)
+                return
+            end
+            SetSetupColors()
+            break
         end
     end
-    chosenPreset = "current"
+    ResetChoices("current")
     local firstLoad = Lifecycle()
     if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Complete", "unitframes") end
     if MSUF.SuiteLink.CanContinueSetup() then
@@ -202,17 +282,22 @@ local function ContinueUnitFrameSetup(choices)
             M.ShowStatusFeedback(Tr("Suite setup unavailable"), "danger", 3)
             return
         end
+        M.Widgets.PlayMenuSound(LEVEL_UP_SOUND)
         setupRequested = false
         InvalidateHomeCache()
         CloseMenu()
         return
     end
+    M.Widgets.PlayMenuSound(LEVEL_UP_SOUND)
     setupRequested = false
-    InvalidateHome()
+    InvalidateHomeCache()
+    CloseMenu()
+    ReloadUI()
 end
 
 local function LeaveUnitFrameSetup()
-    setupRequested, chosenPreset = false, "current"
+    setupRequested = false
+    ResetChoices(nil)
     local firstLoad = Lifecycle()
     if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Dismiss", "full_settings") end
     InvalidateHome()
@@ -226,13 +311,30 @@ local function PreviewFullLayout()
     end
     local firstLoad = Lifecycle()
     if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Complete", "unitframes") end
-    setupRequested, chosenPreset = false, "current"
+    M.Widgets.PlayMenuSound(LEVEL_UP_SOUND)
+    setupRequested = false
+    ResetChoices(nil)
     InvalidateHomeCache()
     CloseMenu()
 end
 
 local function BrowseSetupProfiles()
     MSUF.Require("MSUF_ShowCopyLink", FILE)("Wago MSUF Profiles", "https://wago.io/search/imports/wow/msuf")
+end
+
+local function BuildColorChoices(scene, width, top)
+    local sideBySide = width >= 490
+    local controlWidth = sideBySide and (width - 52) / 2 or width - 40
+    scene._msuf2CursorY = top
+    local units = M.Widgets.Dropdown(scene, "Unit Frame Colors", STYLES, controlWidth)
+    units:SetValue(unitStyle)
+    units:SetOnValueChanged(function(value) unitStyle = value end)
+    scene._msuf2ContentX = sideBySide and (32 + controlWidth) or 20
+    scene._msuf2CursorY = sideBySide and top or top - 48
+    local groups = M.Widgets.Dropdown(scene, "Group Frame Colors", STYLES, controlWidth)
+    groups:SetValue(groupStyle)
+    groups:SetOnValueChanged(function(value) groupStyle = value end)
+    return top - (sideBySide and 50 or 98)
 end
 
 local function BuildUnitFrameSetup(ctx)
@@ -243,13 +345,12 @@ local function BuildUnitFrameSetup(ctx)
     scene:SetPoint("TOP", ctx.wrapper, "TOP", 0, -18)
     scene:SetWidth(width)
     local withSuite = MSUF.SuiteLink.CanContinueSetup()
-    Text(scene, T, "GameFontNormalLarge", "Set up your interface", T.colors.text, "TOPLEFT", 20, -18, width - 98, "LEFT")
+    Text(scene, T, "GameFontNormalLarge", "Set up your frames", T.colors.text, "TOPLEFT", 20, -18, width - 98, "LEFT")
     if withSuite then
         Text(scene, T, "GameFontHighlightSmall", "1 / 2", T.colors.muted, "TOPRIGHT", -20, -23, 58, "RIGHT")
     end
     local body = Text(scene, T, "GameFontHighlight",
-        withSuite and "Keep your current frames or choose a preset, then preview your Suite layout."
-            or "Choose a unitframe preset or import a community profile from Wago.",
+        "Choose a profile, then set health bar colors for unit frames and group frames.",
         T.colors.muted, "TOPLEFT", 20, -54, width - 40, "LEFT")
     local y = -64 - max(18, body:GetStringHeight() or 18)
     scene._msuf2ContentX, scene._msuf2CursorY = 20, y
@@ -258,8 +359,8 @@ local function BuildUnitFrameSetup(ctx)
     picker:SetValue(chosenPreset)
     picker:SetOnValueChanged(function(value) chosenPreset = value end)
 
-    y = y - 54
-    local hint = Text(scene, T, "GameFontHighlightSmall", "Presets are saved as new profiles.",
+    y = BuildColorChoices(scene, width, y - 50)
+    local hint = Text(scene, T, "GameFontHighlightSmall", "Presets and new colors are saved in a new profile.",
         T.colors.muted, "TOPLEFT", 20, y, width - 40, "LEFT")
     y = y - max(22, hint:GetStringHeight() or 22) - 12
     local buttonWidth = min(225, floor((width - 50) / 2))
@@ -277,7 +378,7 @@ local function BuildUnitFrameSetup(ctx)
         primary:SetHeight(32)
         top = top - 40
     end
-    local nextButton = CreateFooterButton(scene, T, withSuite and "Continue with these frames" or "Done",
+    local nextButton = CreateFooterButton(scene, T, withSuite and "Continue with these frames" or "Apply and reload",
         "TOPRIGHT", width / 2 - 20, top, actionWidth, function() ContinueUnitFrameSetup(choices) end, "setup_continue")
     nextButton:SetHeight(32)
     if T.ApplyNeonEdge then T.ApplyNeonEdge(primary or nextButton, "ambient", { variant = "card" }) end

@@ -419,8 +419,13 @@ local function MinimizedBarTargetLayout(frame, bar)
     end
     local scale = WindowVisualScale(frame)
     if scale <= 0 then scale = 1 end
-    layout.w = max(1, (layout.w or MINIMIZED_WINDOW_W) / scale)
-    layout.h = max(1, (layout.h or MINIMIZED_WINDOW_H) / scale)
+    local barScale = WindowVisualScale(bar)
+    if barScale <= 0 then barScale = 1 end
+    local ratio = barScale / scale
+    layout.x = (layout.x or 16) * ratio
+    layout.yTop = (layout.yTop or (16 + MINIMIZED_WINDOW_H)) * ratio
+    layout.w = max(1, (layout.w or MINIMIZED_WINDOW_W) * ratio)
+    layout.h = max(1, (layout.h or MINIMIZED_WINDOW_H) * ratio)
     return layout
 end
 local function ApplyWindowLayout(frame, layout, rebuild, rebuildOptions)
@@ -514,6 +519,7 @@ local function RestoreMinimizedSlashMenu(frame)
     frame._msuf2EditModeParked = nil
     ApplyMenuFramePriority(frame)
     if start and target then
+        local sizeChanged = math.abs((target.w or WINDOW_W) - WINDOW_W) >= 1 or math.abs((target.h or WINDOW_H) - WINDOW_H) >= 1
         ApplyRawFrameLayout(frame, start)
         if frame.SetAlpha then frame:SetAlpha(0.08) end
         frame:Show()
@@ -527,7 +533,9 @@ local function RestoreMinimizedSlashMenu(frame)
             onFinished = function()
                 frame._msuf2PreMinimizeLayout = nil
                 if frame.SetAlpha then frame:SetAlpha(1) end
-                ApplyWindowLayout(frame, target, true)
+                ApplyWindowLayout(frame, target, sizeChanged)
+                -- A minimized menu is closed: refresh once restored at full geometry, never mid-shrink.
+                M.RequestRefresh(nil, "menu-restore")
                 M.UpdateMenuCombatListener()
                 RefreshWindowControls(frame)
             end,
@@ -536,9 +544,8 @@ local function RestoreMinimizedSlashMenu(frame)
         frame:Show()
         if frame.SetAlpha then frame:SetAlpha(1) end
         frame._msuf2PreMinimizeLayout = nil
+        M.RequestRefresh(nil, "menu-restore")
     end
-    -- A minimized menu is closed: writes meanwhile only marked its data stale.
-    M.RequestRefresh(nil, "menu-restore")
     M.UpdateMenuCombatListener()
     RefreshWindowControls(frame)
     return true
@@ -728,15 +735,22 @@ end
 -- The unit whose page is open, so that Edit Mode started from the toolbar
 -- lands on that frame instead of always on the player frame.
 function M.ActiveEditUnitKey()
+    if M.activeKey == "uf_editor" then
+        local ui = M.cache and M.cache.uf_editor and M.cache.uf_editor.editorUI
+        if ui and ui.scope and ui.scope ~= "all frames" then return ui.scope end
+    elseif M.activeKey == "gf_editor" then
+        local ui = M.cache and M.cache.gf_editor and M.cache.gf_editor.editorUI
+        if ui and ui.scope then return "gf_" .. ui.scope end
+    end
     local unitPage = M.UnitPage
     local page = unitPage and unitPage.UNIT_PAGES[M.activeKey]
     return page and page.unit or nil
 end
--- Edit Mode started from the toolbar parks the window in its minimized bar, so
--- the frames are free to drag, and the window returns when Edit Mode ends.
+-- Edit Mode started from the toolbar or Move on screen parks the window in its
+-- minimized bar, so the frames are free to drag, and the window returns when Edit Mode ends.
 function M.ParkMenuForEditMode()
     local frame = M.frame
-    if not (frame and frame:IsShown() and IsEditModeActive()) then return false end
+    if not (frame and frame:IsShown() and IsEditModeActive()) or frame._msuf2Minimized then return false end
     if not MinimizeSlashMenuWindow(frame) then return false end
     frame._msuf2EditModeParked = true
     return true
@@ -757,8 +771,8 @@ local function EnsureEditModeUIHook()
         RefreshMenuFramePriority()
         local frame = M.frame
         if frame then ReturnMenuAfterEditMode(frame) end
-        -- A hidden window repaints its Edit Mode buttons in OnShow (RefreshStatus).
-        if not (frame and frame:IsShown()) then return end
+        -- A hidden or parking/minimized window repaints its Edit Mode buttons on restore.
+        if not (frame and frame:IsShown()) or frame._msuf2Minimized then return end
         if frame.RefreshStatus then frame:RefreshStatus() end
         M.RequestOrRefresh(nil, "edit-mode-ui")
         RequestBossPagePreviewForKey(M.activeKey)

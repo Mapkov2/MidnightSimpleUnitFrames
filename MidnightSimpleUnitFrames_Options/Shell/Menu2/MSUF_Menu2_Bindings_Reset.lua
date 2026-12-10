@@ -106,7 +106,8 @@ local BARS_GENERAL_KEYS = KSW [[
 ]]
 local BARS_SCOPE_KEYS = KSW [[
     healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength
-    hlOverride hpPowerTextOverride barTextureOverride barTexture barBackgroundTexture barBgTexture enableAbsorbBar absorbTextMode absorbAnchorMode
+    hlOverride barStyle healthBarTexture hpPowerTextOverride barTextureOverride barTexture barBackgroundTexture barBgTexture
+    enableAbsorbBar absorbTextMode absorbAnchorMode
     absorbBarHeight absorbBarOffsetY healAbsorbEnabled healAbsorbAnchorMode healAbsorbBarHeight healAbsorbBarOffsetY
     healPredEnabled healPredAllHealers healPredAnchorMode healPredictionBarHeight healPredictionBarOffsetY healPredictionBarOpacity healPredictionBarTexture
     overAbsorbOverlay fullHealthAbsorbStripe absorbBarOpacity healAbsorbBarOpacity barOutlineThickness barOutlineLayer barOutlineStrata
@@ -135,7 +136,7 @@ local FONT_GENERAL_KEYS = KSW [[
     shortenNameMaxChars shortenNameShowDots nameFormat nameColorMode nameColorR nameColorG nameColorB characterNameParts
 ]]
 local FONT_SCOPE_KEYS = KSW [[
-    fontOverride fontKey boldText noOutline textBackdrop fontMonochrome fontSlug fontShadowStrength fontShadowOpacity fontShadowDistance fontTextAlpha
+    fontOverride fontStyle fontKey boldText noOutline textBackdrop fontMonochrome fontSlug fontShadowStrength fontShadowOpacity fontShadowDistance fontTextAlpha
     fontBaselineOffset nameClassColor npcNameRed nameNpcClassColor colorPowerTextByType colorHealthTextByHealth
     fontOutline useGlobalFontColor fontR fontG fontB nameColorMode nameColorR nameColorG nameColorB nameShortenEnabled nameClipSide
     nameMaxChars nameNoEllipsis nameFormat shortenNames shortenNameClipSide shortenNameMaxChars shortenNameShowDots

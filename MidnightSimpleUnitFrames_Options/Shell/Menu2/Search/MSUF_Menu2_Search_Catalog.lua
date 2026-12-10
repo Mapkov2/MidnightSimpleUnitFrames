@@ -185,6 +185,7 @@ end
 --- Static inventory for controls whose page has never been built. A live widget
 --- record for the exact same semantic route always wins: it carries the real
 --- anchor and exact identity. Equal labels on different controls stay intact.
+local CLIENT_MASK_BITS = { Mainline = 1, Forever = 2, Vanilla = 4, TBC = 8, Mists = 16 }
 local function AddStaticIndexSearchRecords(job, deadline)
     local staticIndex = Search.StaticIndex
     local staticRecords = staticIndex.GetRecords()
@@ -195,6 +196,9 @@ local function AddStaticIndexSearchRecords(job, deadline)
         job.nameplatesHidden = probe ~= nil and not probe() or false
         job.nameplateFontsHidden = not MSUF.SuiteLink.HasNameplateFonts()
     end
+    local client = MSUF.Client
+    local bit = client and CLIENT_MASK_BITS[client.IsForever and "Forever" or client.Flavor]
+    local masks = Search.StaticIndexClientMasks
     local records, covered = job.records, job.covered
     for i = job.index, #staticRecords do
         local rec = staticRecords[i]
@@ -204,7 +208,15 @@ local function AddStaticIndexSearchRecords(job, deadline)
             or (job.nameplatesHidden and key == "general.kickReadyShowNameplates")
             or (job.nameplateFontsHidden and key and key:match("^nameplates%."))
             or (config.supportsSetting and not config.supportsSetting(key))
-        if not covered[identity] and not unsupported[identity] and not hidden
+        local mask = masks and masks:byte(i)
+        local onClient = not bit or not mask or math.floor((mask - 96) / bit) % 2 == 1
+        local live = covered[identity]
+        if onClient and live and live.exactTarget then
+            -- A live widget describes its current tab. The same control can be
+            -- searched from another tab even after the player has visited it.
+            live.exactTarget.prepareContracts = staticIndex.TargetField(rec, "prepareContracts")
+        end
+        if onClient and not live and not unsupported[identity] and not hidden
             and M.SupportsSearchTarget(rec.key, key, staticIndex.TargetField(rec, "prepareKind"), staticIndex.TargetField(rec, "prepareValue")) then
             rec.order = #records + 1
             records[#records + 1] = rec
@@ -245,6 +257,24 @@ function SearchProviders.Keywords(out, keywords)
     end
 end
 
+-- Dropdowns can share large translated lists across many rows (notably DataTexts).
+-- Keep real option captions outside the free-text budget and normalize each list once.
+local choiceText = setmetatable({}, { __mode = "k" })
+local function ChoiceText(labels)
+    if type(labels) ~= "table" then return end
+    if choiceText[labels] then return choiceText[labels] end
+    local words, seen = {}, {}
+    for i = 1, math.min(#labels, 256) do
+        local label = SearchProviders.Text(labels[i], 256)
+        local word = label and NormalizeSearchText(label)
+        if word and word ~= "" and not seen[word] then
+            words[#words + 1], seen[word] = word, true
+        end
+    end
+    choiceText[labels] = { text = table.concat(words, " "), exact = seen }
+    return choiceText[labels]
+end
+
 function SearchProviders.Record(row, info)
     local label = SearchProviders.Text(row.label)
     if not (label and IsSearchableDisplayText(label)) then return nil end
@@ -281,10 +311,10 @@ function SearchProviders.Record(row, info)
         if section and NormalizeSearchText(section) ~= labelNorm then hint = hint .. " > " .. section end
     end
     local parts = { label, hint, info.label, info.group, info.title }
+    parts[#parts + 1] = help
+    SearchProviders.Keywords(parts, row.keywords)
     if kind == "toggle" then AddToggleQuestionSearchText(parts, label) end
     AddControlQuestionSearchText(parts, label, kind, nil)
-    SearchProviders.Keywords(parts, row.keywords)
-    parts[#parts + 1] = help
     local haystack = {}
     for i = 1, #parts do AddSearchText(haystack, parts[i]) end
     local haystackText = table.concat(haystack, " ")
@@ -299,6 +329,11 @@ function SearchProviders.Record(row, info)
         anchorFallback = anchorText or label,
         providerRow = row, sectionId = sectionId, controlId = controlId,
     }
+    local choices = kind == "dropdown" and ChoiceText(row.choiceLabels)
+    if choices and choices.text ~= "" then
+        rec.haystack = rec.haystack .. " " .. choices.text
+        rec.choiceSet, rec.choiceLabels = choices.exact, row.choiceLabels
+    end
     rec.searchIdentity = controlId and CatalogSearchIdentity("id", info.key, controlId)
         or CatalogSearchIdentity("provided", info.key, settingKey or kind, labelNorm, hint)
     if controlId or settingKey or sectionId then

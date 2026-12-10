@@ -18,13 +18,14 @@ local IDLE_GATES = { Apply = Idle }
 
 -- One aura type's writes share the page's apply timing: a switch applies at once, a slider drag applies once, on release.
 local applies = {}
-local function Apply(kind)
-    local apply = applies[kind]
+local function Apply(kind, writeAll)
+    local key = writeAll and "all" or kind
+    local apply = applies[key]
     if not apply then
         local run, write, flush, release, queue = Parts().CreateIconStyleApply(
-            { appearanceKind = kind, RefreshStylePreview = Idle }, IDLE_GATES)
+            { appearanceKind = kind, writeAll = writeAll, RefreshStylePreview = Idle }, IDLE_GATES)
         apply = { run = run, write = write, flush = flush, release = release, queue = queue }
-        applies[kind] = apply
+        applies[key] = apply
     end
     return apply
 end
@@ -34,7 +35,7 @@ end
 -- below the page's style tree and the route to the saved key.
 local function Register(key, def, build)
     Specs.AddRow(key, function(env)
-        local r = build and build(def, env.setting.prepareValue, env.ctx) or def
+        local r = build and build(def, env.setting.prepareValue, env.ctx, env.setting) or def
         local args = { r.label }
         if r.kind == "slider" then args = { r.label, r.min, r.max, 1 }
         elseif r.kind == "dropdown" then args = { r.label, r.values } end
@@ -46,36 +47,45 @@ local function Register(key, def, build)
     end)
 end
 
--- Global icon shape of one aura type.
+-- Global icon shape of all aura types (or one aura type for legacy callers).
 local SHAPE_NAMES = { playerDefensives = "Player Defensives", targetDots = "Dots on Target", externals = "External Defensive" }
-local function ShapeRow(_, kind, ctx)
-    return { kind = "dropdown", label = M.Format("%s Icon Shape", M.Tr(SHAPE_NAMES[kind] or M.AuraSettings.LaneTitle(kind))),
-        path = "lane." .. kind:lower() .. ".auras3-icon-shape", values = M.AURA_ICON_SHAPE_VALUES,
-        tip = Specs.Tip("Global icon shape", "Applies to every UnitFrame and GroupFrame icon of this Aura type. Spell Icons use the Buff appearance.", TIP),
-        get = function() return Model().ReadSharedAppearanceIconShape(kind) end,
+local function ShapeRow(_, kind, ctx, setting)
+    local globalAll = setting and setting.globalAuraStyle == true
+    local readKind = kind or "buff"
+    local label = globalAll and "Icon Shape"
+        or M.Format("%s Icon Shape", M.Tr(SHAPE_NAMES[readKind] or M.AuraSettings.LaneTitle(readKind)))
+    return { kind = "dropdown", label = label,
+        path = "lane." .. readKind:lower() .. ".auras3-icon-shape", values = M.AURA_ICON_SHAPE_VALUES,
+        tip = Specs.Tip("Global icon shape",
+            "Applies to every UnitFrame and GroupFrame aura icon. Round, rounded and hex icon skins set this shape automatically.", TIP),
+        get = function() return Model().ReadSharedAppearanceIconShape(readKind) end,
         set = function(value)
-            Model().WriteSharedAppearanceIconShape(kind, value or "RECTANGLE")
+            if globalAll and Model().WriteAllSharedAppearanceIconShape then
+                Model().WriteAllSharedAppearanceIconShape(value or "RECTANGLE")
+            else
+                Model().WriteSharedAppearanceIconShape(readKind, value or "RECTANGLE")
+            end
             M.AuraControls.ApplyUnit(ctx, "shared", "AURAS3_ICON_SHAPE")
             Parts().ApplyService.Flush()
         end }
 end
 
--- Icon Border & Shadow (saved per aura type in appearanceIconStyles). access reads and writes one field; a detail row
--- is enabled while its switch (gate) is on and no icon skin draws the icons.
-local function Toggle(def, kind)
+-- Icon Border & Shadow (saved globally across aura types when globalAuraStyle is set). access reads and writes one field;
+-- a detail row is enabled while its switch (gate) is on and no icon skin draws the icons.
+local function Toggle(def, kind, _, writeAll)
     return function() return Model().ReadSharedAppearanceBool(kind, def.field, false) end,
-        function(value) Apply(kind).write(def.field, value == true, def.reason) end
+        function(value) Apply(kind, writeAll).write(def.field, value == true, def.reason) end
 end
-local function Range(def, kind, drag)
+local function Range(def, kind, drag, writeAll)
     return function() return Model().ReadSharedAppearanceNumber(kind, def.field, def.default, def.min, def.max) end,
         function(value)
-            local apply = Apply(kind)
+            local apply = Apply(kind, writeAll)
             apply.write(def.field, tonumber(value) or def.default, def.reason, true)
             apply.queue(drag.control, def.reason)
         end
 end
 -- The alpha slider of a color: the swatch's RGB lives on the Colors page, only the alpha is edited here, as a percentage.
-local function Alpha(def, kind, drag)
+local function Alpha(def, kind, drag, writeAll)
     local fallback = def.color
     local function Read()
         local color = Model().ReadSharedAppearanceValue(kind, def.field, fallback)
@@ -83,17 +93,21 @@ local function Alpha(def, kind, drag)
     end
     return function() return math.floor(((tonumber(Read()[4]) or fallback[4]) * 100) + 0.5) end,
         function(value)
-            local c, apply = Read(), Apply(kind)
+            local c, apply = Read(), Apply(kind, writeAll)
             apply.write(def.field, { c[1] or fallback[1], c[2] or fallback[2], c[3] or fallback[3], (tonumber(value) or 100) / 100 },
                 def.reason, true)
             apply.queue(drag.control, def.reason)
         end
 end
-local function BorderStyle(def, kind)
+local function BorderStyle(def, kind, _, writeAll)
     return function() return Model().ReadSharedAppearanceBorderStyle(kind) end,
         function(value)
-            Model().WriteSharedAppearanceBorderStyle(kind, value)
-            Apply(kind).run(def.reason)
+            if writeAll and Model().WriteAllSharedAppearanceBorderStyle then
+                Model().WriteAllSharedAppearanceBorderStyle(value)
+            else
+                Model().WriteSharedAppearanceBorderStyle(kind, value)
+            end
+            Apply(kind, writeAll).run(def.reason)
         end
 end
 
@@ -117,24 +131,36 @@ local ICON_STYLE = {
         reason = "AURAS3_ICON_STYLE_SHADOW_COLOR", gate = SHADOW, min = 0, max = 100, color = { 0, 0, 0, 0.8 } },
 }
 -- A drag writes the preview only: the slider's release (or hiding it) applies the runtime once, as on the page.
-local function HookRelease(drag, kind)
+local function HookRelease(drag, kind, writeAll)
     return function(control)
-        local apply = Apply(kind)
+        local apply = Apply(kind, writeAll)
         drag.control = control
         control:HookScript("OnMouseUp", apply.release)
         control:HookScript("OnHide", apply.flush)
     end
 end
-local function IconStyleRow(def, kind)
+local function SkinGateReason(kind)
+    return function()
+        if M.IconSkinsPage and M.IconSkinsPage.SkinDraws(kind) then
+            local skin = M.IconSkinsPage.EffectiveSkin(kind)
+            return M.Format("Drawn by icon skin (%s). Set Icon Skin to No skin to customize.", M.IconSkinsPage.SkinName(skin))
+        end
+    end
+end
+local function IconStyleRow(def, kind, _, setting)
+    local writeAll = setting and setting.globalAuraStyle == true
+    local readKind = kind or "buff"
     local drag = {}
-    local get, set = def.access(def, kind, drag)
+    local get, set = def.access(def, readKind, drag, writeAll)
     local gate = def.gate
-    local switchOn = gate and function() return Model().ReadSharedAppearanceBool(kind, gate, false) end
+    local switchOn = gate and function() return Model().ReadSharedAppearanceBool(readKind, gate, false) end
+    local skinReason = SkinGateReason(readKind)
     return { kind = def.kind, label = def.label, path = "appearance.icon-style." .. (def.token or M.AuraCatalogToken(def.field)),
         values = def.kind == "dropdown" and Model().BorderStyleValues or nil, min = def.min, max = def.max, tip = def.tip,
-        get = get, set = set, dependents = not gate, beforeBind = def.kind == "slider" and HookRelease(drag, kind) or nil,
-        enabled = gate and function() return switchOn() and not M.IconSkinsPage.SkinDraws(kind) end,
-        reason = gate and W.TurnOnReason(SWITCH_LABEL[gate], switchOn) }
+        get = get, set = set, dependents = not gate, beforeBind = def.kind == "slider" and HookRelease(drag, readKind, writeAll) or nil,
+        enabled = gate and function() return switchOn() and not M.IconSkinsPage.SkinDraws(readKind) end
+            or function() return not M.IconSkinsPage.SkinDraws(readKind) end,
+        reason = gate and W.ReasonChain(skinReason, W.TurnOnReason(SWITCH_LABEL[gate], switchOn)) or skinReason }
 end
 
 -- The switches that are one shared setting for every aura type: path, label, read, write, help.
@@ -165,6 +191,17 @@ local SHARED = {
             Model().WriteSharedBool("animateNewIcons", value == true)
             Request("AURAS3_NEW_ICON_ANIMATION")
             Parts().ApplyService.Flush()
+        end },
+    { path = "appearance.icon-skin.default", kind = "dropdown", label = "Icon Skin", dependents = true,
+        values = function()
+            local skins = MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3.IconSkins
+            return skins and skins.List() or {}
+        end,
+        tip = Specs.Tip("Global icon skin", "Synced with Style > Icon Skins. Choose a skin for all icons, or No skin to use your own border and shadow.", TIP),
+        route = { settingKey = "auras3.shared.iconSkinDefault.styleSkin", setting = "auras3.shared.iconSkinDefault.styleSkin" },
+        get = function() return M.IconSkinsPage and M.IconSkinsPage.DefaultSkin() or "CUSTOM" end,
+        set = function(value)
+            if M.IconSkinsPage then M.IconSkinsPage.SelectDefault(value) end
         end },
 }
 

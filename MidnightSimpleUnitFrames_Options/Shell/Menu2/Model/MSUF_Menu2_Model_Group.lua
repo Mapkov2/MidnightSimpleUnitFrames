@@ -343,7 +343,7 @@ local GF_COPY_CATEGORIES = {
             buffCoverageThornsTankOnly buffCoverageGlow buffCoverageCombat buffCoverageSize buffCoverageAnchor
             buffCoverageX buffCoverageY buffCoverageLayer]] },
     { key = "health", label = "Health & Bars", keys = WL [[gfBarMode healthColorMode healthCustomR healthCustomG
-            healthCustomB gfDarkR gfDarkG gfDarkB gfUnifiedR gfUnifiedG gfUnifiedB barTextureOverride barTexture
+            healthCustomB gfDarkR gfDarkG gfDarkB gfUnifiedR gfUnifiedG gfUnifiedB barTextureOverride barStyle barTexture
             barBackgroundTexture barBgTexture powerBarTexture powerBarBgTexture opacityEnabled hpBarAlpha hpBgAlpha
             alphaExcludeTextPortrait alphaExcludePredictionBars
             powerBarEnabled powerHeight showPower showPowerText powerTextLeft powerTextCenter powerTextRight
@@ -366,7 +366,7 @@ local GF_COPY_CATEGORIES = {
             hpTextLeftFontSize hpTextCenterFontSize hpTextRightFontSize hpTextLeftOffsetX hpTextLeftOffsetY
             hpTextCenterOffsetX hpTextCenterOffsetY hpTextRightOffsetX hpTextRightOffsetY]] },
     -- Every key the group font override resolves (GroupFrames/MSUF_GroupFrames_DB_Text.lua).
-    { key = "font", label = "Font Override", keys = WL [[fontOverride fontOutline fontMonochrome fontSlug fontTextAlpha fontBaselineOffset
+    { key = "font", label = "Font Override", keys = WL [[fontOverride fontStyle fontOutline fontMonochrome fontSlug fontTextAlpha fontBaselineOffset
         textBackdrop fontShadowOpacity fontShadowDistance fontShadowStrength useGlobalFontColor fontR fontG fontB
         colorHealthTextByHealth colorPowerTextByType powerTextColorByType]] },
     { key = "range", label = "Range Fade", keys = WL [[rangeFadeEnabled rangeFadeAlpha rangeFadeLayerMode offlineFadeEnabled offlineAlpha]] },
@@ -503,14 +503,21 @@ local GF_BARS_GATED_COPY_SKIP = M.KeySetFromWords [[
 local GF_BARS_GATED_COPY_EXTRA = WL [[absorbBarTexture healAbsorbBarTexture]]
 local GF_GRADIENT_OWNERSHIP_KEYS = WL [[gradientOverride gradientOverrideVersion gradientOverrideKeys]]
 local function CopyGroupBarsGatedValues(srcConf, dstConf)
-    if srcConf.hlOverride ~= true then return end
+    local srcStyle = type(srcConf.barStyle) == "table" and srcConf.barStyle or nil
+    if srcConf.hlOverride ~= true and not srcStyle then return end
+    if srcStyle then dstConf.barStyle = DeepCopy(srcStyle) end
     for key in pairs(M.BarsScopeKeys) do
-        if not GF_BARS_GATED_COPY_SKIP[key] then dstConf[key] = DeepCopy(srcConf[key]) end
+        if not GF_BARS_GATED_COPY_SKIP[key] and (srcConf.hlOverride == true or srcStyle and srcStyle[key] == true) then
+            dstConf[key] = DeepCopy(srcConf[key])
+        end
     end
     for i = 1, #GF_BARS_GATED_COPY_EXTRA do
         local key = GF_BARS_GATED_COPY_EXTRA[i]
-        dstConf[key] = DeepCopy(srcConf[key])
+        if srcConf.hlOverride == true or srcStyle and srcStyle[key] == true then
+            dstConf[key] = DeepCopy(srcConf[key])
+        end
     end
+    if srcConf.hlOverride ~= true then return end
     for i = 1, #GF_GRADIENT_OWNERSHIP_KEYS do
         local key = GF_GRADIENT_OWNERSHIP_KEYS[i]
         dstConf[key] = DeepCopy(srcConf[key])
@@ -627,6 +634,25 @@ local function CopyGroupSettings(srcKind, dstKind, scopes)
     RefreshGFPreview()
     return true
 end
+-- Sync every visual, text, aura, indicator and highlight category from srcKind to every other
+-- supported group scope (Party, Raid, Mythic Raid), keeping each group's own size, columns,
+-- growth, spacing, sorting, scaling tiers and placement untouched.
+local function SyncLookScopes()
+    local scopes = NewGFCopyScopes()
+    scopes.general = false
+    return scopes
+end
+local function SyncLookToAllGroups(srcKind)
+    if not srcKind then return false end
+    local scopes, changed = SyncLookScopes(), false
+    for _, item in ipairs(SCOPE_VALUES) do
+        local dst = item.value
+        if dst and dst ~= srcKind then
+            changed = CopyGroupSettings(srcKind, dst, scopes) or changed
+        end
+    end
+    return changed
+end
 local function RefreshContext(ctx)
     if M.RequestRefresh then return M.RequestRefresh(ctx, "gf-context") end
     if not (ctx and ctx.refreshers) then return end
@@ -644,6 +670,7 @@ M.Assign(GroupPage, {
     FrameProvider = FrameProvider, FrameProviderTooltip = FrameProviderTooltip, SetFrameProvider = SetFrameProvider,
     RaidManagerMode = RaidManagerMode, SetRaidManagerMode = SetRaidManagerMode,
     GF_COPY_CATEGORIES = GF_COPY_CATEGORIES, NewGFCopyScopes = NewGFCopyScopes, CopyGroupSettings = CopyGroupSettings,
+    SyncLookToAllGroups = SyncLookToAllGroups,
     ResolveControlMeta = ResolveGroupControlMeta,
 })
 

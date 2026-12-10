@@ -28,6 +28,10 @@ local function ResetScopeOverrides(ctx)
             local keys, db = ScopeDBKeys(key), DB()
             for j = 1, #(keys or {}) do
                 local entry = db[keys[j]]
+                if entry and GP.IsFrameScope(key) then
+                    entry.barStyle = nil
+                    if GP.UNIT_SCOPE_KEYS[key] then entry.healthBarTexture = nil end
+                end
                 if entry and entry.slantedBarDirection ~= nil then
                     entry.slantedBarDirection = nil
                     resetDirections = true
@@ -75,6 +79,9 @@ local function AnchorPreview(category)
     return function(item)
         local foregroundKey = BarTextureForScope()
         local backgroundKey = BarBackgroundTextureForScope()
+        local shared = ResolveBarPreviewTexture(foregroundKey, "Blizzard")
+        local scope = GP.CurrentBarsScope()
+        local health = GP.UNIT_SCOPE_KEYS[scope] and MSUF.UF.Shared.ResolveUnitHealthTexture(DB()[scope], shared) or shared
         local mode = tonumber(item and item.value) or 3
         local textureKey, opacity, color, showAbsorbEdgeGlow
         if category == "negative" then
@@ -114,8 +121,8 @@ local function AnchorPreview(category)
             showAbsorbEdgeGlow = showAbsorbEdgeGlow,
             healthFraction = mode == 4 and 0.84 or 0.68,
             overlayFraction = category == "negative" and 0.16 or 0.22,
-            healthTexture = ResolveBarPreviewTexture(foregroundKey, "Blizzard"),
-            backgroundTexture = ResolveBarPreviewTexture(backgroundKey, foregroundKey),
+            healthTexture = health,
+            backgroundTexture = backgroundKey ~= "" and backgroundKey and ResolveBarPreviewTexture(backgroundKey, foregroundKey) or health,
             overlayTexture = ResolveBarPreviewTexture(textureKey, foregroundKey),
             healthColor = { 0.12, 0.62, 0.25, 1 },
             backgroundColor = { 0.025, 0.075, 0.045, 0.92 },

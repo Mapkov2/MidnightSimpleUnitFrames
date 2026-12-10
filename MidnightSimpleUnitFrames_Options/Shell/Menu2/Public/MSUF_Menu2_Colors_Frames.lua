@@ -228,10 +228,13 @@ function Build.Appearance(ctx, b)
         dark.get, dark.set, Meta(dark.path))
     local gradientStrength = SliderAt(ctx, appearance, strength.label, 360, -94, strength.range[1], strength.range[2],
         strength.range[3], 250, strength.source, strength.key, strength.default, strength.apply, Meta(strength.path))
-    local healthGradient = SwitchAt(ctx, appearance, switch.label, 360, -142, 230, switch.source, switch.key, switch.default, function()
-        switch.apply()
+    local healthGradient = ValueSwitchAt(ctx, appearance, switch.label, 360, -142, 250, switch.get, function(value)
+        switch.set(value)
         if refreshBarModeControls then refreshBarModeControls() end
-    end, Meta(switch.path))
+    end, RowMeta(switch))
+    if M.AddTooltip and switch.tip then
+        M.AddTooltip(healthGradient, switch.label, switch.tip, { hook = true, labelHit = true })
+    end
     modeRow._msuf2RefreshEditorDependents = true
     healthGradient._msuf2RefreshEditorDependents = true
     local gradientStopsLabel = LabelAt(appearance, "Health gradient stops", 12, -190, 220, "GameFontNormalSmall", T.colors.muted)
@@ -251,6 +254,7 @@ function Build.Appearance(ctx, b)
         SetControlEnabled(unifiedColor, Parts.UNIFIED_COLOR.enabled())
         SetControlEnabled(darkColor, dark.enabled())
         SetControlEnabled(healthGradient, switch.enabled())
+        if healthGradient and healthGradient.SetChecked then healthGradient:SetChecked(switch.get() == true) end
         SetControlsEnabled(gradientEditControls, strength.enabled())
         if modeRow and modeRow.SetValue then modeRow:SetValue(current) end
         for i = 1, #BAR_MODE_CARDS do

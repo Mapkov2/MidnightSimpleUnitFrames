@@ -1172,7 +1172,9 @@ function M.SetMSUFEditModeActive(active, unitKey, opts)
     opts = opts or {}
     active = active and true or false
     local before = M.EditModeLifecycleStatus(opts.includeBlizzard)
-    if before.active == active then return true, active and "already_enabled" or "already_disabled", before end
+    if before.active == active and not (active and unitKey) then
+        return true, active and "already_enabled" or "already_disabled", before
+    end
     if active and before.combatLocked then
         MSUF.Require("MSUF_ShowConfigCombatLockMessage", SELF)()
         return false, "combat_locked", before
@@ -1268,13 +1270,8 @@ local function ShowGroupFrameReloadRequiredPopup()
         accept = RELOAD or Tr("Reload"),
         cancel = CANCEL or Tr("Not now"),
         hideOnEscape = false,
-        onAccept = function()
-            if InCombatLockdown() then
-                print(Tr("|cffff5555MSUF|r: Can't reload UI in combat. Leave combat, then type /reload."))
-                return
-            end
-            ReloadUI()
-        end,
+        reload = true,
+        reloadCombatMessage = Tr("|cffff5555MSUF|r: Can't reload UI in combat. Leave combat, then type /reload."),
     })
 end
 ExportPublic("MSUF_ShowGroupFrameReloadRequiredPopup", ShowGroupFrameReloadRequiredPopup)

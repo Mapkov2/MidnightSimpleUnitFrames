@@ -3,37 +3,15 @@ local M = MSUF.MSUF2
 local Editor = {}
 M.UnitEditor = Editor
 local SCOPES = M.EditorCatalog.Scopes("Unit frames")
-local labels = { ["all frames"] = "All frames", player = "Player", target = "Target", targettarget = "Target of Target",
-    focus = "Focus", focustarget = "Focus Target", pet = "Pet", pettarget = "Pet Target", boss = "Boss", arena = "Arena" }
--- Search the same available indicator names as the sidebar, including translated captions.
-function Editor.StatusQueryTarget(query, normalize)
-    local subject, field = query:match("^(.-) (%S+)$")
-    if not field then return end
-    local suffix
-    if field == "size" or field == normalize(M.Tr("Size")) then suffix = "size"
-    elseif field == "color" or field == "colour" or field == normalize(M.Tr("Color")) then suffix = "text_settings"
-    else return end
-    for _, scope in ipairs(SCOPES) do
-        if scope ~= "all frames" and M.SupportsFrameScope(scope) then
-            local prefix = normalize(M.Tr(labels[scope])) .. " "
-            if subject:sub(1, #prefix) ~= prefix then prefix = scope .. " " end
-            if subject:sub(1, #prefix) == prefix then
-                local requested = subject:sub(#prefix + 1)
-                for _, item in ipairs(M.UnitPage.StatusValues(scope)) do
-                    local name, localName = normalize(item.text), normalize(M.Tr(item.text))
-                    if requested == name or requested == localName or requested == name .. " icon" then
-                        local spec = M.UnitPage.FindStatusSpec(scope, item.value)
-                        if suffix == "size" and spec.size or suffix == "text_settings" and (spec.textIndicator or spec.inlineName or spec.statusTextState) then
-                            return { pageKey = "uf_" .. scope, controlSuffix = ".unit.status.selected." .. suffix,
-                                indicator = item.value, statusKey = suffix == "size" and scope .. "." .. spec.size or nil }
-                        end
-                    end
-                end
-            end
-        end
-    end
+local UNIT_SCOPES = {}
+for _, scope in ipairs(SCOPES) do
+    if scope ~= "all frames" then UNIT_SCOPES[#UNIT_SCOPES + 1] = scope end
 end
-local SPEC = { scopes = SCOPES, scopeLabels = labels, global = "Whole frame" }
+local DEFAULTS_SCOPES = { "all frames" }
+local labels = { ["all frames"] = "Frame Defaults", player = "Player", target = "Target", targettarget = "Target of Target",
+    focus = "Focus", focustarget = "Focus Target", pet = "Pet", pettarget = "Pet Target", boss = "Boss", arena = "Arena" }
+local SPEC = { scopes = UNIT_SCOPES, scopeLabels = labels, global = "Whole frame" }
+local DEFAULTS_SPEC = { scopes = DEFAULTS_SCOPES, scopeLabels = labels, global = "Whole frame" }
 local cachedParts = {}
 local markerControls = {
     ["selected.enabled"] = { "show", "Shown", "shown" }, ["selected.size"] = { "size", "Size", "size" },
@@ -43,6 +21,55 @@ local markerControls = {
     ["placement.msuf2_pet_xp_width"] = { "width", "Bar width", "size" },
     ["selected.reset"] = { "anchor", "Reset selected", "look" },
 }
+-- An indicator's properties share controls across several icons. Resolve the
+-- exact spec used by the inspector, including client-only indicators and translations.
+function Editor.StatusQueryTarget(query, normalize)
+    local icon = normalize(M.Tr("Icon"))
+    local candidates = {}
+    local function Qualifier(suffix, field, title)
+        for _, name in ipairs({ normalize(title), normalize(M.Tr(title)) }) do
+            local tail = " " .. name
+            if query:sub(-#tail) == tail then
+                candidates[#candidates + 1] = { query:sub(1, -#tail - 1), suffix, field, title }
+                return
+            end
+        end
+    end
+    Qualifier("selected.text_settings", "color", "Color")
+    for suffix, descriptor in pairs(markerControls) do Qualifier(suffix, descriptor[1], descriptor[2]) end
+    if #candidates == 0 and (query:find("icon", 1, true) or icon ~= "" and query:find(icon, 1, true)) then
+        candidates[1] = { query, "presence", "show", "Icon" }
+    end
+    for _, candidate in ipairs(candidates) do
+        local subject, suffix, field, title = unpack(candidate)
+        for _, scope in ipairs(SCOPES) do
+            if scope ~= "all frames" and M.SupportsFrameScope(scope) then
+                local prefix = normalize(M.Tr(labels[scope])) .. " "
+                if subject:sub(1, #prefix) ~= prefix then prefix = scope .. " " end
+                local named = subject:sub(1, #prefix) == prefix
+                if named or suffix == "presence" and scope == "player" then
+                    local requested = named and subject:sub(#prefix + 1) or subject
+                    for _, item in ipairs(M.UnitPage.StatusValues(scope)) do
+                        local name, localName = normalize(item.text), normalize(M.Tr(item.text))
+                        if requested == name or requested == localName or requested == name .. " icon"
+                            or requested == localName .. " " .. icon or requested == localName .. icon
+                            or requested == icon .. " " .. localName or requested == icon .. " de " .. localName then
+                            local spec = M.UnitPage.FindStatusSpec(scope, item.value)
+                            if field == "color" and (spec.textIndicator or spec.inlineName or spec.statusTextState) or spec[field] then
+                                local presence = suffix == "presence"
+                                local control = presence and M.UnitPage.StatusIndicatorPath(spec.value) or "status." .. suffix
+                                return { pageKey = "uf_" .. scope, controlSuffix = ".unit." .. control,
+                                    indicator = item.value, statusKey = field ~= "color" and scope .. "." .. spec[field] or nil,
+                                    displayLabel = presence and M.Tr(item.text) or M.Tr(item.text) .. " · " .. M.Tr(title) }
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
 local function AddMarkerRows(part, scope, row, seen)
     local suffix = row.control:match("%.unit%.status%.(.+)$")
     if suffix == "selected.iconstyle" or suffix == "advanced.reset" or suffix == "placement.msuf2_status_adv_layer" then return true end
@@ -153,6 +180,12 @@ local function Parts(scope)
                         part.switches[#part.switches + 1] = setting
                     end
                     part.settings[#part.settings + 1] = setting
+                    if suffix == "unit.basics.health_color_mode" and scope ~= "all frames" then
+                        local id = "menu2.uf_" .. scope .. ".unit.basics.health_texture"
+                        part.settings[#part.settings + 1] = { key = id, control = id, page = "uf_" .. scope,
+                            savedKey = scope .. ".healthBarTexture", group = "look", section = setting.section,
+                            kind = "dropdown", label = "Health bar texture", barField = "healthBarTexture" }
+                    end
                     M.UnitEditorRows.AddTextSlots(part, setting)
                     local test = M.EditorSpecs.BorderTestSetting(control, scope)
                     if test then part.settings[#part.settings + 1] = test end
@@ -238,6 +271,7 @@ local function ShowPreview(ui, quiet)
     local container = ui.previewHost
     if not container then return end
     if ui.scope == "all frames" then
+        if M.UnitSectionsShared and M.UnitSectionsShared.StopHealthChangeDemo then M.UnitSectionsShared.StopHealthChangeDemo() end
         M.EditorPreview.Attach(nil)
         if ui.unitBox then ui.unitBox:Hide() end
         ui.sharedSample = ui.sharedSample or M.SharedFrameSample.Attach(container, ui)
@@ -284,7 +318,7 @@ adapter.ResetCanEdit = M.UnitEditorOverrides.CanEdit
 local scopeTabs
 function adapter.ScopeTabs()
     if scopeTabs then return scopeTabs end
-    scopeTabs = { { value = "all frames", text = "All frames" } }
+    scopeTabs = {}
     local compact = { targettarget = "ToT", focustarget = "FT", pettarget = "PT" }
     for _, unit in ipairs({ "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }) do
         local page = "uf_" .. unit
@@ -297,18 +331,35 @@ function adapter.ScopeTabs()
 end
 -- A new player wants their own frame first: Player > Health, not the shared layer or an empty overview.
 function adapter.DefaultPart() return "Health" end
-local sharedLabels = { Health = "Textures", Power = "Power bar", Castbar = "Castbar", ["Name and texts"] = "Fonts and shadow", ["GCD bar"] = "Player GCD bar" }
-local targetLabels = { Health = "Health bar", Power = "Power bar" }
+local sharedLabels = {
+    ["Whole frame"] = "Anchoring", Health = "Bar look & textures", Power = "Power bar", Castbar = "Castbar",
+    ["Name and texts"] = "Fonts and shadow", ["GCD bar"] = "Player GCD bar",
+}
+local targetLabels = { ["Whole frame"] = "Frame (On / Off)", Health = "Health bar", Power = "Power bar" }
 function adapter.PartLabel(part, scope)
     return M.UnitEditorSections.Sentence(scope == "all frames" and (sharedLabels[part.key] or part.label)
-        or part.key == "Health" and targetLabels.Health or part.label)
+        or targetLabels[part.key] or part.label)
 end
 local groups = { ["Whole frame"] = "Whole frame", Health = "Bars", ["Frame shape"] = "Bars", Power = "Bars", ["Texture layer"] = "Bars",
     ["Borders and highlights"] = "Bars", ["Absorb and heal prediction"] = "Bars", ["Name and texts"] = "Texts",
     Portrait = "Portrait and icons", ["Status icons"] = "Status", ["Interrupt and latency"] = "Castbars",
     ["Channel ticks"] = "Castbars", ["Timer bars"] = "Castbars", ["GCD bar"] = "Castbars",
     ["Castbar icon"] = "Castbar", ["Castbar text"] = "Castbar", ["Cast target text"] = "Castbar", ["Castbar time"] = "Castbar" }
-local sharedGroups = { "Bars", "Castbars", "Auras", "Texts", "Portrait and icons", "Status" }
+local sharedPartGroup = {
+    Health = "Bars", ["Bar gradients"] = "Bars", ["Outline and borders"] = "Bars", ["Frame shape"] = "Bars",
+    Power = "Power, Absorbs & FX", ["Absorb and heal prediction"] = "Power, Absorbs & FX", ["Bar animation"] = "Power, Absorbs & FX",
+    ["Name and texts"] = "Text, Auras & Icons", Auras = "Text, Auras & Icons", ["Status icons"] = "Text, Auras & Icons",
+    Castbar = "Castbar & Anchoring", ["Whole frame"] = "Castbar & Anchoring",
+    ["Interrupt and latency"] = "Castbar & Anchoring", ["Channel ticks"] = "Castbar & Anchoring",
+    ["Empowered Casts"] = "Castbar & Anchoring", ["Timer bars"] = "Castbar & Anchoring", ["GCD bar"] = "Castbar & Anchoring",
+}
+local sharedGroups = { "Bars", "Power, Absorbs & FX", "Text, Auras & Icons", "Castbar & Anchoring" }
+local sharedRanks = {
+    Health = 1, ["Bar gradients"] = 2, ["Outline and borders"] = 3, ["Frame shape"] = 4,
+    Power = 1, ["Absorb and heal prediction"] = 2, ["Bar animation"] = 3,
+    ["Name and texts"] = 1, Auras = 2, ["Status icons"] = 3,
+    Castbar = 1, ["Whole frame"] = 2,
+}
 for _, key in ipairs({ "Class resource", "Player power bar", "Extra health bar", "Alt mana bar", "Resource marks" }) do groups[key] = "Class resources" end
 function adapter.GroupOrder(scope)
     return scope == "all frames" and sharedGroups or M.UnitEditorSections.Order
@@ -316,9 +367,22 @@ end
 local ranks = { Health = 1, Power = 2, ["Absorb and heal prediction"] = 3, Castbar = 1, ["Interrupt and latency"] = 2, ["Channel ticks"] = 3,
     ["GCD bar"] = 5, Auras = 1, Buffs = 2, Debuffs = 3,
     ["Castbar icon"] = 2, ["Castbar text"] = 3, ["Cast target text"] = 4, ["Castbar time"] = 5 }
-function adapter.PartRank(part) return part.rank or ranks[part.key] or 99 end
+function adapter.AppliesTo(part, scope)
+    if scope ~= "all frames" then return labels[scope] end
+    if part.timer or part.key == "GCD bar" then return "Player" end
+    if part.key == "Castbar" or part.sidebarParent == "Castbar" then return "All frames" end
+    return "Unitframes & Party/Raid"
+end
+function adapter.PartRank(part, scope)
+    if scope == "all frames" and sharedRanks[part.key] then return sharedRanks[part.key] end
+    return part.rank or ranks[part.key] or 99
+end
 function adapter.PartGroup(part, scope)
-    if part.key == "Castbar" then return scope == "all frames" and "Castbars" or "Castbar" end
+    if scope == "all frames" then
+        if part.timer then return "Castbar & Anchoring" end
+        return sharedPartGroup[part.key] or "Text, Auras & Icons"
+    end
+    if part.key == "Castbar" then return "Castbar" end
     return part.category or groups[part.key] or "Auras"
 end
 function adapter.HeaderAction(scope, ui)
@@ -422,13 +486,14 @@ function adapter.FocusSetting(ui, part, setting)
     end
 end
 function adapter.OnScope(_, ui)
+    if M.UnitSectionsShared and M.UnitSectionsShared.StopHealthChangeDemo then M.UnitSectionsShared.StopHealthChangeDemo() end
     if ui and ui.scope ~= "all frames" then M.GlobalPage.CloseEditorCastbarPreview(ui) end
     if ui and ui.unitBox then ui.unitBox._msuf2SelectionBar.inspectedStatus = nil end
     M.AuraLists.Hide(ui)
     if ui and ui.copyPopup then ui.copyPopup.Hide() end
     if ui and ui.previewHost and M.EditorPreview.Shown(ui.previewHost) then
         ShowPreview(ui, true)
-        if M.activeKey == "uf_editor" then M.RequestBossPagePreviewForKey(M.activeKey) end
+        if M.activeKey == ui.ctx.key then M.RequestBossPagePreviewForKey(M.activeKey) end
     end
 end
 -- A preview never built comes one frame after the page shell, inside the page's content fade. MenuTimer drops that step in combat
@@ -446,6 +511,7 @@ function adapter.OnShow(ui)
     if not ui.previewTask then ShowPreview(ui) end
 end
 function adapter.OnHide(ui)
+    if M.UnitSectionsShared and M.UnitSectionsShared.StopHealthChangeDemo then M.UnitSectionsShared.StopHealthChangeDemo() end
     if ui.previewTask then DropQueuedPreview(ui) end
     M.GlobalPage.CloseEditorCastbarPreview(ui)
     M.AuraLists.Hide(ui)
@@ -500,7 +566,7 @@ local inspectorTools = {
 }
 local function WholeFramePalette(ui, scope, part)
     return { label = "Colors", palette = true, header = true, click = function(button)
-        if M.activeKey ~= "uf_editor" or ui.scope ~= scope or ui.inspectedKey ~= "Whole frame" or M.BlockCombatAction() then return end
+        if M.activeKey ~= ui.ctx.key or ui.scope ~= scope or ui.inspectedKey ~= "Whole frame" or M.BlockCombatAction() then return end
         local shared = scope == "all frames"
         local sources = { { getTargets = function()
             if not shared then return M.Widgets.UnitFrameTextColorTargets(scope) end
@@ -517,13 +583,18 @@ end
 local function ScopedActions(ui, part, scope)
     if part.key == "Health" and scope ~= "all frames" then
         return { { label = "Shared health colors", palette = true, header = true, click = function()
-            if M.activeKey ~= "uf_editor" or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
+            if M.activeKey ~= ui.ctx.key or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
             local opts = M.EditorSpecs.Palette(part)({ unit = scope, ui = ui }).frame
             local targets = opts.getTargets()
             local dark = opts.context().healthMode == "dark"
-            if dark then M.UnitEditorOverrides.RevealShared(ui, "menu2.opt.colors.advanced.appearance.dark.mode.tone")
-            else ui:Reveal("all frames", "Health") end
-            if ui.scope == "all frames" and #targets > 0 then M.Widgets.OpenContextColors(ui.inspectorPanel, opts, targets) end
+            local owner
+            if dark then
+                M.UnitEditorOverrides.RevealShared(ui, "menu2.opt.colors.advanced.appearance.dark.mode.tone")
+                owner = M.cache.frame_defaults and M.cache.frame_defaults.editorUI
+            else
+                owner = M.EditorPilot.Open("all frames", "Health")
+            end
+            if owner and owner.scope == "all frames" and #targets > 0 then M.Widgets.OpenContextColors(owner.inspectorPanel, opts, targets) end
         end } }
     end
     local tools = inspectorTools[part.key]
@@ -538,7 +609,7 @@ local function ScopedActions(ui, part, scope)
             if row.color and row.control:find(".override.custom.color", 1, true) and adapter.IsAvailable(row, scope) then own[#own + 1] = row end
         end
         actions[1] = { label = "Castbar Colors", palette = true, header = true, colors = own, click = function(button)
-            if M.activeKey ~= "uf_editor" or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
+            if M.activeKey ~= ui.ctx.key or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
             local sources = {}
             for _, key in ipairs(tools) do
                 if options[key] then sources[#sources + 1] = options[key] end
@@ -546,7 +617,7 @@ local function ScopedActions(ui, part, scope)
             return M.Widgets.OpenEditorPalette(button, "Castbar Colors", sources, M.Tr(labels[scope]), "menu:unit-castbar-colors")
         end }
         actions.note = M.UnitPage.EditorCastbarNotice(scope)
-        actions[2] = { label = "Edit in All frames", click = function() ui:Reveal("all frames", "Castbar") end }
+        actions[2] = { label = "Edit in Frame Defaults", click = function() M.EditorPilot.Open("all frames", "Castbar") end }
         return actions
     end
     for _, key in ipairs(tools) do
@@ -555,7 +626,7 @@ local function ScopedActions(ui, part, scope)
             local heading = part.key == "Opacity" and (key == "health" and "Health bar" or "Power bar") or nil
             local control = heading and ("menu2.uf_" .. scope .. ".section.transparency.colors." .. key)
             actions[#actions + 1] = { label = opts.title, control = control, palette = true, header = not heading, heading = heading, click = function(button)
-                if M.activeKey ~= "uf_editor" or ui.scope ~= scope or ui.inspectedKey ~= part.key
+                if M.activeKey ~= ui.ctx.key or ui.scope ~= scope or ui.inspectedKey ~= part.key
                     or M.BlockCombatAction() or opts.isRelevant and not opts.isRelevant() then return end
                 if opts.textSettings then return M.Widgets.OpenTextQuickSettings(button, opts) end
                 return M.Widgets.OpenContextColors(button, opts)
@@ -578,7 +649,7 @@ function adapter.Actions(part, scope, ui)
     if indicator and (indicator.textIndicator or indicator.inlineName or indicator.statusTextState) then
         local control = "menu2.uf_" .. scope .. ".unit.status.selected.text_settings"
         actions = { { label = "Status text color", palette = true, header = true, control = control, click = function(button)
-            if M.activeKey ~= "uf_editor" or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
+            if M.activeKey ~= ui.ctx.key or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
             return M.Widgets.OpenTextQuickSettings(button, M.UnitPage.EditorStatusTextOptions(scope, indicator))
         end } }
     end
@@ -590,7 +661,9 @@ function adapter.Actions(part, scope, ui)
         actions = {
             note = M.UnitPage.FrameSizeSummary(M.UnitPage.GetConf(scope)),
             WholeFramePalette(ui, scope, part),
-            { label = "Move on screen", click = function() M.SetMSUFEditModeActive(true, scope) end },
+            { label = "Move on screen", click = function()
+                if M.SetMSUFEditModeActive(true, scope) and M.ParkMenuForEditMode then M.ParkMenuForEditMode() end
+            end },
         }
         for _, key in ipairs({ "Health", "Text settings", "Visibility" }) do
             local dest = ui.partByKey[key]
@@ -608,9 +681,71 @@ function adapter.Actions(part, scope, ui)
     return actions
 end
 
+local function HasAnyFrameOverrides()
+    local db = M.EnsureDB()
+    if type(db) ~= "table" then return false end
+    local function CheckEntry(entry, isUnit)
+        if type(entry) ~= "table" then return false end
+        if entry.hlOverride == true or entry.fontOverride == true
+            or entry.barTextureOverride == true or entry.barBgTextureOverride == true
+            or entry.slantedBarDirection ~= nil then
+            return true
+        end
+        if isUnit and type(entry.healthBarTexture) == "string" and entry.healthBarTexture ~= "" then return true end
+        if type(entry.barStyle) == "table" and next(entry.barStyle) ~= nil then return true end
+        if type(entry.fontStyle) == "table" and next(entry.fontStyle) ~= nil then return true end
+        return false
+    end
+    for _, unit in ipairs(UNIT_SCOPES) do
+        if CheckEntry(db[unit], true) then return true end
+    end
+    for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
+        if CheckEntry(db[key], false) then return true end
+    end
+    return false
+end
+
+local function ResetAllFrameOverrides(ui)
+    if M.BlockCombatAction() or not HasAnyFrameOverrides() then return end
+    M.ShowPrompt("MSUF2_RESET_ALL_FRAME_OVERRIDES", {
+        text = M.Tr("Reset all custom bar and text overrides on Unitframes and Party/Raid frames back to Frame Defaults?"),
+        onAccept = function()
+            M.RunWithHistory(M.Tr("Reset all overrides"), "framedefaults:reset-all-overrides", function()
+                M.GlobalBarsParts.ResetScopeOverrides(ui.ctx)
+                M.GlobalFontsParts.ResetFontOverrides(ui.ctx, M.GlobalPage.SCOPE_VALUES)
+                M.GroupPage.QueueGF(nil, "visual")
+                M.GroupPage.QueueGF(nil, "font")
+                M.GroupPage.RefreshGFPreview()
+            end)
+            ui:RefreshSelection()
+            if ui.sharedSample then ui.sharedSample:RequestRefresh() end
+            if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Tr("Reset all overrides"), "ok", 1.5, true) end
+            return true
+        end,
+    })
+end
+
+local defaultsTabs = { { value = "all frames", text = labels["all frames"] } }
+local defaultsAdapter = {}
+for key, value in pairs(adapter) do defaultsAdapter[key] = value end
+defaultsAdapter.KeepGroupOrder = true
+defaultsAdapter.NoPinGlobal = true
+function defaultsAdapter.ScopeTabs() return defaultsTabs end
+function defaultsAdapter.HeaderSubtitle() return "Shared defaults for Unitframes & Party/Raid" end
+function defaultsAdapter.HeaderAction(_, ui)
+    return {
+        label = "Reset all overrides",
+        role = "reset",
+        enabled = HasAnyFrameOverrides,
+        tip = { "Reset all overrides", "Reset custom bar and text overrides on all Unitframes and Party/Raid frames back to Frame Defaults." },
+        click = function() ResetAllFrameOverrides(ui) end,
+    }
+end
+
 M.EditorShell.Register("unitframes", SPEC, adapter)
-function Editor.Attach(ctx, scope, part)
-    local ui = M.EditorShell.Attach(ctx, { module = "unitframes", scope = scope or SCOPES[1], part = part, preview = Preview, title = "Unit Frames" })
+M.EditorShell.Register("framedefaults", DEFAULTS_SPEC, defaultsAdapter)
+
+local function BindRefresh(ctx, ui)
     -- A preview the show queued is left to its own frame, which renders the saved state then. A task MenuTimer dropped is no
     -- longer live: it never holds the build back.
     M.TrackRefresh(ctx, function()
@@ -621,5 +756,16 @@ function Editor.Attach(ctx, scope, part)
             ShowPreview(ui)
         end
     end)
+end
+
+function Editor.Attach(ctx, scope, part)
+    local ui = M.EditorShell.Attach(ctx, { module = "unitframes", scope = scope or UNIT_SCOPES[1], part = part, preview = Preview, title = "Unit Frames" })
+    BindRefresh(ctx, ui)
+    return ui
+end
+
+function Editor.AttachDefaults(ctx, part)
+    local ui = M.EditorShell.Attach(ctx, { module = "framedefaults", scope = "all frames", part = part, preview = Preview, title = "Frame Defaults" })
+    BindRefresh(ctx, ui)
     return ui
 end

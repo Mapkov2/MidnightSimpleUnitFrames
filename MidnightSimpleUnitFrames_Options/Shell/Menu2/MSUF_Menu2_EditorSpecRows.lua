@@ -60,6 +60,7 @@ local function ValueRow(parent, decl, ctx, width, Active, Enabled, after)
                 if not Active() then return end
                 Specs.RestoreColor(decl, captured)
                 self:SetRGB(self._msuf2CommandAction.get())
+                if row.NotifyStyleEdit then row.NotifyStyleEdit() end
             end
         end
         -- A dropdown row that acts on a pick of the current value too (the page's SetOnOptionSelected).
@@ -93,7 +94,10 @@ local function ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sam
         return function(...)
             if not Allowed() then return end
             if writes and sample then sample() end
-            return (writes and Specs.RunWrite or Specs.Run)(decl, fn, ...)
+            if not writes then return Specs.Run(decl, fn, ...) end
+            local result = Specs.RunWrite(decl, fn, ...)
+            if holder.NotifyStyleEdit then holder.NotifyStyleEdit() end
+            return result
         end
     end
     function declaration.action(_, mouse)
@@ -118,7 +122,7 @@ end
 function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     local Rows, Specs = M.UnitEditorRows, M.EditorSpecs
     local editorScope = ui.scope
-    local editorPage = scope:find("^gf_") and "gf_editor" or "uf_editor"
+    local editorPage = ui.ctx.key
     local ctx = { key = setting.page, refreshers = {} }
     local unit = Specs.UnitOf(setting, scope)
     local decl = Specs.Resolve(resolve, { ctx = ctx, unit = unit, width = width, setting = setting, ui = ui, scope = scope })
@@ -143,6 +147,13 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
         after = function() ui:RefreshSelection() end
     elseif setting.scalarReset then
         after = function() if ui.RefreshPartReset then ui:RefreshPartReset() end end
+    end
+    if setting.barField or setting.fontField then
+        local refresh = after
+        after = function()
+            if refresh then refresh() end
+            if holder and holder.NotifyStyleEdit then holder.NotifyStyleEdit() end
+        end
     end
     if sample then
         local refresh = after
@@ -195,6 +206,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     -- The row's help tooltip ({ title, body, opts }, Specs.Tip), as Schema.Build gives the 7.0 row; a tool row has no row.
     local tip = decl.tip or decl.row and decl.row.tip
     if widget and tip then M.AddTooltip(widget, unpack(tip)) end
+    if setting.barField or setting.fontField then M.UnitEditorOverrides.StyleActions(holder, widget, ui, setting, scope, Enabled) end
     Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, reason and widget or nil, decl.invoke, not decl.alwaysOn and unit, decl.frame)
     building = false
     return widget, holder

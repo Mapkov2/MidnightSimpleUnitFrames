@@ -58,6 +58,15 @@ local function StickyActivate(self, headerHost, stackOffset)
     if self.disposed or not headerHost or not self:Registered() then return false end
     local section = self.section
     stackOffset = tonumber(stackOffset) or 0
+    if self.shouldShow and not self.shouldShow(self) then
+        self.hostHeight = 0
+        self.stackOffset = stackOffset
+        self._activating = true
+        if section.Hide then section:Hide() end
+        self.active = true
+        self._activating = nil
+        return true
+    end
     local activeHeight = self:ResolveHeight()
     self.hostHeight = max(0, self.headerTopInset + activeHeight + self.stickyGap)
     self.stackOffset = stackOffset
@@ -195,6 +204,7 @@ local function NewStickyRecord(section, opts, ctx, entry)
         -- never during Activate, whose geometry pass can precede wrapper:Show().
         onActivate = opts.onActivate,
         heightResolver = opts.heightResolver,
+        shouldShow = opts.shouldShow,
         ResolveHeight = StickyResolveHeight,
         Registered = StickyRegistered,
         Activate = StickyActivate,
@@ -304,6 +314,7 @@ function W.FixedPreviewSection(ctx, builder, spec)
         heightResolver = function()
             return tonumber(section._msuf2FixedPreviewActiveHeight) or fixedHeight
         end,
+        shouldShow = spec.shouldShow,
         onActivate = spec.onActivate,
     })
     if record then
@@ -890,7 +901,7 @@ function W.AttachPinnedPreview(body, box, opts)
 
     local function Sync()
         if box._msuf2PinnedPreviewRecord ~= record then return end
-        if not PageOwnsFrame(pageKey, pageWrapper, body) then
+        if not PageOwnsFrame(pageKey, pageWrapper, body) or (opts.shouldShow and not opts.shouldShow()) then
             if pageKey and box.Hide then box:Hide() end
             return
         end

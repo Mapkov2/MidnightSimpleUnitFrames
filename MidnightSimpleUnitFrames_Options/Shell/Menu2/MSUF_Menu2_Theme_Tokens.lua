@@ -171,6 +171,7 @@ end
 T.navIconAtlasVersion = 2
 T.navIconGrid = NavIconGrid [[
 home 0 0
+frame_defaults 7 0
 uf_player 1 0
 uf_target 3 0
 uf_targettarget 2 0
@@ -205,7 +206,7 @@ profiles 5 2
 ]]
 T.navIconColors = NavIconColors [[
 home=0.231,0.510,0.965
-uf_player uf_target uf_targettarget uf_focustarget uf_focus uf_boss uf_pet uf_pettarget=0.231,0.510,0.965
+frame_defaults uf_player uf_target uf_targettarget uf_focustarget uf_focus uf_boss uf_pet uf_pettarget=0.231,0.510,0.965
 opt_bars opt_fonts auras3 auras3_buffs auras3_debuffs auras3_custom auras3_styling auras3_filters opt_castbar opt_misc opt_colors=0.659,0.706,0.780
 icon_skins=0.659,0.706,0.780
 swingtimers=0.659,0.706,0.780

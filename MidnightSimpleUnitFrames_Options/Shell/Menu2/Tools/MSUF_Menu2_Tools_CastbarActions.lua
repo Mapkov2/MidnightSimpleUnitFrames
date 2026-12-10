@@ -134,7 +134,7 @@ end
 function GP.EditorCastbarActionPart(control, timerId)
     if control == "menu2.opt.castbar.global.timers.preview" or control == "menu2.opt.castbar.global.timers.selected" then
         if timerId then return MSUF.TimerBars.IsAvailable(timerId) and ("timer:" .. timerId) or nil end
-        local ui = M.cache.uf_editor and M.cache.uf_editor.editorUI
+        local ui = M.cache.frame_defaults and M.cache.frame_defaults.editorUI
         local selected = ui and ui.scope == "all frames" and ui.partByKey[ui.inspectedKey]
         if selected and selected.timer then return selected.key end
         for _, id in ipairs(MSUF.TimerBars.Order) do
@@ -155,7 +155,7 @@ end
 function GP.EditorCastbarActions(ui, part, timer)
     local actions = {}
     local function Active()
-        return M.activeKey == "uf_editor" and ui.scope == "all frames" and ui.inspectedKey == part and not M.IsConfigCombatLocked()
+        return M.activeKey == ui.ctx.key and ui.scope == "all frames" and ui.inspectedKey == part and not M.IsConfigCombatLocked()
     end
     local sections = editorColorSections[part]
     if sections then
@@ -165,7 +165,7 @@ function GP.EditorCastbarActions(ui, part, timer)
             local sources = {}
             for _, item in ipairs(sections) do sources[#sources + 1] = Options(item[1]) end
             local history = part == "Castbar" and "menu:castbars-texture-colors" or "menu:castbars-interrupt-colors"
-            return W.OpenEditorPalette(button, "Castbar Colors", sources, M.Tr("All frames"), history)
+            return W.OpenEditorPalette(button, "Castbar Colors", sources, M.Tr("Frame Defaults"), history)
         end }
         local text = part == "Castbar" and sections[2] or M.SupportsFrameScope("focus") and sections[3]
         if text then

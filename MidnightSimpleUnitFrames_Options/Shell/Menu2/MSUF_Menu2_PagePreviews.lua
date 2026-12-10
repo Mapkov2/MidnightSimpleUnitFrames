@@ -160,7 +160,7 @@ local lastCastbarPagePreviewUnit
 -- unit selector picks which castbar runs a fake cast on the real frames. partForScope is the part the
 -- scope shows even before a scope change has finished selecting it, so a stale selection never starts it.
 local function CastbarPagePreviewUnitForKey(key)
-    if key ~= "uf_editor" or M.activeKey ~= key then return nil end
+    if key ~= "frame_defaults" or M.activeKey ~= key then return nil end
     local entry = M.cache[key]
     local ui = entry and entry.editorUI
     if not (ui and ui.scope == "all frames" and M.GlobalPage.IsEditorCastbarPart(ui.partForScope[ui.scope])) then return nil end

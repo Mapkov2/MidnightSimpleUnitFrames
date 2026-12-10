@@ -236,10 +236,9 @@ local COMPOSITE = "Executes the existing composite command, conversion or select
 -- the Health Gradient switch in Gradient, and its stops, strength and reset while that switch is on too.
 local function GradientMode() return CurrentBarMode() == "gradient" end
 local function GradientOn() return GradientMode() and G().enableHealthGradient ~= false end
-local BAR_GRADIENT = { "Bar mode", "Gradient" }
-local GRADIENT_SWITCH = { "Health Gradient", function() return GradientOn() or not GradientMode() end }
+local GRADIENT_SWITCH = { "Health color gradient (HP%)", GradientOn }
 local function GradientRow(row)
-    row.enabled, row.value, row.turnOn = GradientOn, BAR_GRADIENT, GRADIENT_SWITCH
+    row.enabled, row.turnOn = GradientOn, GRADIENT_SWITCH
     return row
 end
 local BAR_MODE_VALUES = {}
@@ -283,9 +282,22 @@ local function KeyRow(def)
     def.write = { call = AP.SetValue, source = def.source, args = { def.apply } }
     return def
 end
-local HEALTH_GRADIENT = KeyRow({ path = "appearance.gradient.enabled", kind = "toggle", label = "Health Gradient", switch = true,
-    dependents = true, enabled = GradientMode, value = BAR_GRADIENT, source = G, key = "enableHealthGradient", default = true,
-    apply = ApplyUnitframeColorWithReload })
+local function SetHealthGradientSwitch(value)
+    local on = value == true
+    G().enableHealthGradient = on
+    if on and CurrentBarMode() ~= "gradient" then
+        SetGlobalBarMode("gradient")
+    else
+        ApplyUnitframeColorWithReload()
+        M.RequestRefresh(nil, "colors-health-gradient")
+    end
+end
+local HEALTH_GRADIENT = { path = "appearance.gradient.enabled", kind = "toggle", label = "Health color gradient (HP%)", switch = true,
+    dependents = true, wholeProfile = true, reapplySelection = true, scope = "colors", domain = "unitColors",
+    source = G, key = "enableHealthGradient", default = true, enabled = function() return true end,
+    customSetReason = COMPOSITE, get = GradientOn, set = SetHealthGradientSwitch,
+    tip = "Colors health bars by remaining HP% (Low / Mid / High). Turning this on switches Bar mode to Gradient.",
+    tipLabel = true }
 local GRADIENT_STRENGTH = GradientRow(KeyRow({ path = "appearance.gradient.strength", kind = "slider", label = "Health strength",
     range = { 0, 1, 0.05 }, source = G, key = "gradientStrength", default = 0.45, apply = ApplyUnitframeColorWithReload,
     tip = "How dark the health bar shade gets at its strongest edge. 0 shows no shade, 1 uses the full shade color.",

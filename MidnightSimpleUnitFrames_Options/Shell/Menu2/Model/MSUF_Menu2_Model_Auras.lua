@@ -130,9 +130,7 @@ local function UnitDispelRequested(unit)
     local symbol = conf and conf.unitDispelSymbolEnabled
     if symbol == nil then symbol = general and general.unitDispelSymbolEnabled end
     if overlay == true or symbol == true then return true end
-    local mode
-    if conf and conf.hlOverride == true then mode = conf.dispelOutlineMode end
-    if mode == nil then mode = general and general.dispelOutlineMode end
+    local mode = MSUF.UF.ConfigScopedValue(conf, general, "dispelOutlineMode")
     local legacy = general and (general.dispelBorderEnabled == true or general.hlDispelBorderEnabled == true)
     if general and general.dispelBorderEnabled == nil and general.hlDispelBorderEnabled == nil then legacy = true end
     return ModeEnabled(mode, legacy)
@@ -287,7 +285,10 @@ local function CreateIconStyleApply(StyleState, iconStyleGates)
         return ok
     end
     local function IconStyleWrite(key, value, reason, previewOnly)
-        if type(Model.WriteSharedAppearanceValue) == "function" then
+        local writeAll = StyleState.writeAll and Model.WriteAllSharedAppearanceValue
+        if writeAll then
+            writeAll(key, value)
+        elseif type(Model.WriteSharedAppearanceValue) == "function" then
             Model.WriteSharedAppearanceValue(appearanceKind, key, value)
         end
         if previewOnly ~= true then ApplyIconStyleRuntime(reason) end
@@ -372,10 +373,12 @@ local function Idle() end
 local ICON_STYLE_BORDER_DEFAULT = { 0, 0, 0, 1 }
 local ICON_STYLE_SHADOW_DEFAULT = { 0, 0, 0, 0.8 }
 function Parts.IconStyleColorOptions(kind)
-    local _, IconStyleWrite = CreateIconStyleApply({ appearanceKind = kind, RefreshStylePreview = Idle }, { Apply = Idle })
+    local writeAll = kind == "all" or kind == nil
+    local readKind = writeAll and "buff" or kind
+    local _, IconStyleWrite = CreateIconStyleApply({ appearanceKind = readKind, writeAll = writeAll, RefreshStylePreview = Idle }, { Apply = Idle })
     local function ReadColor(colorKey, defaultColor)
         local c = type(Model.ReadSharedAppearanceValue) == "function"
-            and Model.ReadSharedAppearanceValue(kind, colorKey, defaultColor) or defaultColor
+            and Model.ReadSharedAppearanceValue(readKind, colorKey, defaultColor) or defaultColor
         if type(c) ~= "table" then c = defaultColor end
         return c
     end

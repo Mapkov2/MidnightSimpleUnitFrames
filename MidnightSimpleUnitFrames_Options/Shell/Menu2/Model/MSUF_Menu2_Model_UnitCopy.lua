@@ -68,7 +68,7 @@ local COPY_TEXT_FIELDS = WL [[
     hpTextLeftOffsetX hpTextLeftOffsetY hpTextCenterOffsetX hpTextCenterOffsetY hpTextRightOffsetX hpTextRightOffsetY
     powerTextLeftOffsetX powerTextLeftOffsetY powerTextCenterOffsetX powerTextCenterOffsetY powerTextRightOffsetX powerTextRightOffsetY
     hpPowerTextOverride
-    fontOverride fontKey boldText noOutline textBackdrop fontMonochrome fontSlug fontOutline
+    fontOverride fontStyle fontKey boldText noOutline textBackdrop fontMonochrome fontSlug fontOutline
     fontShadowStrength fontShadowOpacity fontShadowDistance fontTextAlpha fontBaselineOffset
     useGlobalFontColor fontR fontG fontB nameColorMode nameColorR nameColorG nameColorB nameClassColor npcNameRed nameNpcClassColor
     colorPowerTextByType colorHealthTextByHealth
@@ -107,7 +107,8 @@ local COPY_STATUSICON_FIELDS = M.CopyFieldsFromSpecs(STATUS_CONTROLS,
 --- the source/destination units regardless of the Bars override. powerSmoothFill is
 --- owned by the Power Bar category, hpPowerTextOverride by Text.
 local COPY_FRAME_BASIC_FIELDS = WL [[
-    enabled showName showHP showPower reverseFillBars verticalFillBars smoothFill chunkedFill healthColorMode frameBarShape slantedBarDirection
+    enabled showName showHP showPower reverseFillBars verticalFillBars smoothFill chunkedFill healthColorMode healthBarTexture barStyle frameBarShape
+    slantedBarDirection
     healthLossStyle healthGainStyle healthEdgeStyle emberFill healFlash hlOverride barTexture barBackgroundTexture barBgTexture
     barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor barOutlineInside
     barOutlineColorR barOutlineColorG barOutlineColorB barOutlineColorA
@@ -116,7 +117,8 @@ local COPY_FRAME_BASIC_FIELDS = WL [[
     unitDispelSymbolEnabled unitDispelSymbolStyle unitDispelSymbolMode unitDispelSymbolTrigger
     unitDispelSymbolSize unitDispelSymbolSpacing unitDispelSymbolGrowth unitDispelSymbolAnchor
     unitDispelSymbolX unitDispelSymbolY unitDispelSymbolAlpha unitDispelSymbolLayer unitDispelSymbolStrata
-    hlPrioEnabled hlPrioOrder
+    hlPrioEnabled hlPrioOrder highlightPrioEnabled highlightPrioOrder barOutlineColorMode
+    healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength absorbBarTexture healAbsorbBarTexture
     enableAbsorbBar absorbTextMode absorbAnchorMode absorbBarHeight absorbBarOffsetY absorbBarOpacity
     healAbsorbEnabled healAbsorbAnchorMode healAbsorbBarHeight healAbsorbBarOffsetY healAbsorbBarOpacity
     healPredEnabled healPredAllHealers healPredAnchorMode healPredictionBarHeight healPredictionBarOffsetY healPredictionBarOpacity healPredictionBarTexture
@@ -125,6 +127,7 @@ local COPY_FRAME_BASIC_FIELDS = WL [[
     powerGradientStrength aggroMode tempMaxHealthEnabled tempMaxHealthTexture tempMaxHealthOpacity
     tempMaxHealthBackgroundOpacity tempMaxHealthColorR tempMaxHealthColorG tempMaxHealthColorB
     gradientDirRight gradientDirLeft gradientDirUp gradientDirDown
+    powerGradientDirection powerGradientDirRight powerGradientDirLeft powerGradientDirUp powerGradientDirDown
     gradientOverride gradientOverrideVersion gradientOverrideKeys
     healthBarGradientColorR healthBarGradientColorG healthBarGradientColorB
     powerBarGradientColorR powerBarGradientColorG powerBarGradientColorB

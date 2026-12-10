@@ -159,8 +159,13 @@ for _, tier in ipairs({ "tier10", "tier20", "tier25", "tier40" }) do
     Entry("slider", "Y", 0, "Vertical position", -2000, 2000, Placed)
 end
 
+local sizingTabs = {}
+function Specs.GroupSizingTab(control)
+    return sizingTabs[control]
+end
 for _, e in ipairs(SIZING) do
     local tab = e.tab or "general"
+    sizingTabs[ID .. (e.path or "field." .. e[2]):lower()] = tab
     e.meta = function(meta, decl)
         meta.searchPrepareKind, meta.searchPrepareValue = "groupSizingTab", tab
         meta.keywords = "size scaling " .. TAB[tab]

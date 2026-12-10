@@ -88,20 +88,29 @@ local COLOR_CATEGORY_BUILDERS = {
     end,
 }
 
+local function CategoryForSection(sectionId)
+    local id = tostring(sectionId or "")
+    local category = COLOR_SECTION_CATEGORY[id]
+    if category then return category end
+    if COLOR_CATEGORY_BUILDERS.suite and id:sub(1, 13) == "colors_suite_" then return "suite" end
+    return nil
+end
+
 local function PendingColorFocusCategory(ctx)
     local request = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
     if type(request) ~= "table" or request.explicit ~= true or request.consumed == true then return nil end
     if request.pageKey and tostring(request.pageKey) ~= tostring(ctx and ctx.key or "") then return nil end
-    return COLOR_SECTION_CATEGORY[tostring(request.sectionId or "")]
+    return CategoryForSection(request.sectionId)
 end
 
 -- The category host is one frame under the painter tabs that holds a lazily built
 -- container per category; H carries the page build state the steps share.
 local Host = {}
--- The Suite category exists only while the Suite addon offers Colors sections.
+-- The Suite owns one combined category tab so the top Editing bar stays on a single row.
 function Host.RegisterSuite()
     local suiteLink = MSUF.SuiteLink
-    if not suiteLink.HasColorsCategory() or COLOR_CATEGORY_BUILDERS.suite then return end
+    if Host.suiteRegistered or not suiteLink.HasColorsCategory() then return end
+    Host.suiteRegistered = true
     COLOR_PAINTER_CATEGORIES[#COLOR_PAINTER_CATEGORIES + 1] = {
         key = "suite", title = "UI Suite", shortTitle = "Suite",
         subtitle = "Minimap, action bars, damage meter and skin colors.",
@@ -109,6 +118,8 @@ function Host.RegisterSuite()
     }
     COLOR_CATEGORY_ORDER[#COLOR_CATEGORY_ORDER + 1] = "suite"
     COLOR_CATEGORY_SECTIONS.suite = {
+        "colors_suite_editors", "colors_suite_cooldownManager", "colors_suite_buffReminders",
+        "colors_suite_combat", "colors_suite_indicators", "colors_suite_navigation",
         "colors_suite_minimap", "colors_suite_actionbars", "colors_suite_damageMeter", "colors_suite_skin",
     }
     for _, sectionId in ipairs(COLOR_CATEGORY_SECTIONS.suite) do COLOR_SECTION_CATEGORY[sectionId] = "suite" end
@@ -280,7 +291,7 @@ local function BuildColors(ctx)
     H.painter = painter
     local function ActivateCategory(categoryKey) Host.Activate(H, categoryKey) end
     local function EnsureCategory(sectionId)
-        local categoryKey = COLOR_SECTION_CATEGORY[tostring(sectionId or "")]
+        local categoryKey = CategoryForSection(sectionId)
         if categoryKey then Host.Ensure(H, categoryKey, true) end
     end
     if painter then painter.OnCategory = ActivateCategory end
@@ -296,7 +307,7 @@ local function BuildColors(ctx)
     M.TrackRefresh(ctx, BindColorPage)
     if ctx.entry then
         ctx.entry._msuf2ResolveMissingSection = function(sectionId)
-            local categoryKey = COLOR_SECTION_CATEGORY[tostring(sectionId or "")]
+            local categoryKey = CategoryForSection(sectionId)
             if not categoryKey then return nil end
             Host.Select(H, categoryKey)
             Host.Ensure(H, categoryKey, true)
@@ -310,6 +321,9 @@ local function BuildColors(ctx)
     local initialKey = PendingColorFocusCategory(ctx)
     if not initialKey then
         local persisted = M.colorsPainterCategory
+        if type(persisted) == "string" and persisted:sub(1, 13) == "colors_suite_" and H.categories.suite then
+            persisted = "suite"
+        end
         initialKey = H.categories[persisted] and persisted or COLOR_CATEGORY_ORDER[1]
     end
     -- The painter's ShowCategory ends in ActivateCategory itself.
@@ -317,7 +331,9 @@ local function BuildColors(ctx)
     b:RelayoutCollapsibles()
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
-M.RegisterPage("opt_colors", { title = "MSUF Colors", build = BuildColors, version = 23 })
+M.RegisterPage("opt_colors", { title = "MSUF Colors", build = BuildColors, version = 25, variantKey = function()
+    if MSUF.SuiteLink.HasColorsCategory() then return "suite" end
+end })
 -- The page helpers the Resources sections (Public/MSUF_Menu2_Colors_Resources.lua) pick from M.ColorsPage.
 CP.ColorValueAt = ColorValueAt
 CP.COLOR_PAINTER_CATEGORIES = COLOR_PAINTER_CATEGORIES

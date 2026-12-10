@@ -509,16 +509,17 @@ function Lists.OpenSetting(ui, setting)
 end
 
 local editSources = { ["open-settings"] = true, ["unit-popup"] = true, ["cast-popup"] = true, ["aura-popup"] = true,
-    ["mover-inspect"] = true }
+    ["mover-inspect"] = true, ["group-popup"] = true }
 local castParts = { casttime = "Castbar time", casttext = "Castbar text", casttarget = "Cast target text", casticon = "Castbar icon" }
 local auraParts = { buff = "Buffs", debuff = "Debuffs" }
-local textSlots = { left = "Left", center = "Center", right = "Right" }
+
 local unitParts = { frame = "Whole frame", bounds = "Whole frame", hp = "HP Text", name = "Name and texts",
-    text = "Name and texts", power = "Power Text", health = "Health", healthbar = "Health", powerbar = "Power", castbar = "Castbar",
-    portrait = "Portrait", trinket = "Status icons", auras = "Auras", buff = "Buffs", debuff = "Debuffs" }
-local groupParts = { frame = "Whole group", name = "Name", health = "Health", hp = "Health", power = "Power",
-    powerbar = "Power", portrait = "Portrait", auras = "Auras", range = "Range fade" }
-local groupInspectParts = { healthbar = "Health", hp = "Health text", power = "Power text", targethighlight = "Target Highlight" }
+    text = "Text settings", power = "Power Text", health = "Health", healthbar = "Health", powerbar = "Power", castbar = "Castbar",
+    portrait = "Portrait", trinket = "Status icons", auras = "Buffs", buff = "Buffs", debuff = "Debuffs" }
+local groupParts = { frame = "Whole group", name = "Name", healthbar = "Health", hp = "Health text", power = "Power text",
+    powerbar = "Power", portrait = "Portrait", auras = "Auras", range = "Range fade", targethighlight = "Target Highlight",
+    dispel = "Dispel", stripe = "Debuff Stripe", dstripe = "Debuff Stripe", status = "Status icons",
+    indicators = "Status icons", sicons = "Status icons" }
 
 function M.OpenEditModeEditor(page)
     local req = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
@@ -528,7 +529,7 @@ function M.OpenEditModeEditor(page)
     local scope = page:match("^uf_(%a+)$")
     local open, part
     if scope and M.SupportsFrameScope(scope) then
-        local aura = req.source == "mover-inspect" and req.component == "auras" and req.slot
+        local aura = req.component == "auras" and req.slot
         open, part = M.EditorPilot.Open, castParts[req.component] or auraParts[aura] or unitParts[req.component] or "Whole frame"
         local custom = (aura or req.component or ""):match("^custom([1-4])$")
         if custom then
@@ -542,21 +543,18 @@ function M.OpenEditModeEditor(page)
     elseif M.GroupEditor and page:match("^gf_") then
         scope = (req.key or ""):match("^gf_(%a+)$")
         if scope ~= "priority" and not groups[scope] then return end
-        local exact = req.source == "mover-inspect" and groupInspectParts[req.component]
-        part, open = exact or groupParts[req.component] or "Whole group", M.GroupEditor.Open
+        part, open = groupParts[req.component] or "Whole group", M.GroupEditor.Open
     end
     if not open then return end
     req.consumed = true
     local ui = open(scope, part)
     if ui then
-        local suffix = req.source == "mover-inspect" and textSlots[req.slot]
-        local text = req.component == "hp" and "hp" or req.component == "power" and "power"
-        if suffix and text and ui.inspectedKey == part then
-            local key = text .. suffix
-            local box = ui.unitBox or ui.groupBox
-            local handle = ui.unitBox and MSUF.UFPreviewSelection.FindHandle(box, key)
-                or ui.groupBox and box._handles[key]
-            if handle then M.PreviewSelectionBar.SelectHandle(box, handle) end
+        if req.slot and (req.component == "hp" or req.component == "power") and ui.inspectedKey == part then
+            local row = M.EditorPreview.TextSlotSetting(ui.partByKey[part], req.slot)
+            if row then
+                ui:SelectPart(part, true, row, "basics")
+                ui.inspectorPanel:SetVerticalScroll(0)
+            end
         end
         return ui
     end

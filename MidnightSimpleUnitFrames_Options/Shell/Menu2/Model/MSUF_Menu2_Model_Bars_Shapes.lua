@@ -98,22 +98,29 @@ end
 local ApplyRoundedUnitframes = MSUF.Require("MSUF_ApplyRoundedUnitframes", FILE)
 local function RefreshSlanted(ctx, reason)
     ApplyRoundedUnitframes()
+    local defaults = M.cache and M.cache.frame_defaults
+    local sample = defaults and defaults.editorUI and defaults.editorUI.sharedSample
+    if sample then sample:RequestRefresh() end
     if M.RequestRefresh then M.RequestRefresh(ctx, reason) end
 end
--- Turning the switch on restyles every unit and group frame, and replaces the rounded style.
+-- Turning the switch on restyles every enabled unit and group family, and replaces the rounded style.
 local function SetSlantedEnabled(ctx, value)
     value = value == true
     local bars = Bars()
     local switchStyle = value and bars.roundedFramesEnabled == true
-    if bars.slantedBarsEnabled == value and not switchStyle then return end
+    local needsApply = value and not SlantedStylesSelected()
+    if bars.slantedBarsEnabled == value and not switchStyle and not needsApply then return end
     bars.slantedBarsEnabled = value
     if switchStyle then bars.roundedFramesEnabled = false end
-    if value and not SlantedStylesSelected() then ApplySlantedToAll() end
+    if value then
+        if bars.slantedUnitFrames ~= false then ApplySlantedToScope(SLANTED_PRESET_UNITS) end
+        if bars.slantedGroupFrames ~= false then ApplySlantedToScope(SLANTED_PRESET_GROUPS) end
+    end
     RefreshSlanted(ctx, "slanted-bar-enabled")
 end
--- A frame family's switch: turning it on applies the shape to the family's frames when none has it yet.
+-- A frame family's switch: turning it on applies the shape to every frame in that family.
 local function SlantedChoiceChanged(ctx, row, value)
-    if value and row.presetKeys and not SlantedStylesSelected(row.presetKeys) then ApplySlantedToScope(row.presetKeys) end
+    if value and row.presetKeys then ApplySlantedToScope(row.presetKeys) end
     RefreshSlanted(ctx, "slanted-" .. row.id)
 end
 -- One click turns slanted bars on for every unit and group frame, and for the Suite's registered targets: one undo step.

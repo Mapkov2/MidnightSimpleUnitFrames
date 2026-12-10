@@ -208,9 +208,9 @@ local function SwitchNamed(ui, label)
         local part, setting = Find({ home }, label)
         if not part then part, setting = Find(ui.parts, label) end
         if not part and scope ~= "all frames" then
-            -- The group editor has no All frames of its own; its shared switches live in the unit editor's.
+            -- The unit and group editors share Frame Defaults; its switches live in the framedefaults module.
             scope = "all frames"
-            part, setting = Find(M.EditorShell.Module("unitframes").adapter.Parts(scope), label)
+            part, setting = Find(M.EditorShell.Module("framedefaults").adapter.Parts(scope), label)
         end
         -- A hidden twin (same saved key, no row in the list) is named and revealed as the row that stands for it.
         local shown = part and type(setting.editorTwin) == "table" and setting.editorTwin or setting
@@ -221,7 +221,7 @@ local function SwitchNamed(ui, label)
 end
 -- Where the switch is when it is not in the row's own part: "(All frames)", or the part of this scope.
 local function Where(ui, goal)
-    if goal.scope ~= ui.scope then return M.Tr("All frames") end
+    if goal.scope ~= ui.scope then return M.Tr("Frame Defaults") end
     if goal.part ~= ui.inspectedKey then
         local label = ui.mod.adapter.PartLabel
         return M.Tr(label and label(ui.partByKey[goal.part], ui.scope) or goal.part)
@@ -295,7 +295,10 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
             local target = self.goal
             if not target or M.BlockCombatAction() then return end
             local owner = target.scope == ui.scope and ui or M.EditorPilot.Open(target.scope)
-            if owner and owner:Reveal(target.scope, target.part, target.key) then M.EditorPilot.Flash(owner.unitEditorWidgets[target.key]) end
+            if owner and owner:Reveal(target.scope, target.part, target.key) then
+                local widget = owner.unitEditorWidgets and owner.unitEditorWidgets[target.key]
+                if widget then M.EditorPilot.Flash(widget) end
+            end
         end)
     end
     link.goal, link.color = goal, goal and T.colors.accent or T.colors.muted
@@ -368,6 +371,7 @@ function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, 
     local function Refresh()
         if not Active() then return end
         for _, refresh in ipairs(ctx.refreshers) do refresh() end
+        if holder.RefreshStyleActions then holder.RefreshStyleActions() end
         local locked = frameScope and widget._msuf2AppliedEnabled ~= true and not M.EditorSpecs.FrameOn(frameScope, ui) or false
         if frameScope == (ownFrame or scope) and locked ~= (holder.coverOn or false) then
             Rows.FrameCover(holder, holder, ui, locked, widget._msuf2AppliedEnabled == nil, frameScope)
@@ -380,6 +384,8 @@ function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, 
             needs = Rows.NeedsLine(holder, needs, text, goal, ui, widget)
             holder.needsLine = needs
         end
+        -- PaintEntry can immediately reuse the values read by construction or OnShow.
+        holder.editorControlRevision = ui.controlRevision
     end
     Refresh()
     holder:SetScript("OnShow", Refresh)
@@ -478,7 +484,8 @@ function Rows.PresenceEnabled(setting, scope)
     if setting.page == "opt_bars" then
         local field = setting.savedKey:match("%.([%w]+)$")
         if barSwitchDefaults[field] ~= nil or field == "healPredEnabled" then
-            return M.EditorSpecs.Bars.Invoker(M.EditorSpecs.UnitOf(setting, scope))(M.GlobalBarsParts.ScopedControls)
+            return M.EditorSpecs.FrameOn(scope)
+                and M.EditorSpecs.Bars.Invoker(M.EditorSpecs.UnitOf(setting, scope))(M.GlobalBarsParts.ScopedControls)
         end
     end
     if not scope:find("^gf_") and (setting.prepareKind == "unitTextureLayer" or setting.control:match("%.unit%.text%.%a+%.show$")
@@ -493,22 +500,27 @@ end
 
 function Rows.SetPresence(setting, scope, enabled)
     local group = scope:match("^gf_(.+)$")
-    local page = group and "gf_editor" or "uf_editor"
+    local page = group and "gf_editor" or scope == "all frames" and "frame_defaults" or "uf_editor"
     if M.activeKey ~= page or M.IsConfigCombatLocked() then return false end
     if not group and (not M.cache[page] or M.cache[page].editorUI.scope ~= scope) then return false end
     if group and (not M.cache[page] or M.cache[page].editorUI.scope ~= group) then return false end
     if not M.UnitEditorOverrides.CanEdit(scope, setting) then return false end
     if setting.prepareKind == "unitTextureLayer" and setting.control:match("%.texture_layer%.enabled$") then
         local slot = tonumber(setting.prepareValue:match("^(%d)_"))
-        return M.UnitPage.SetTextureLayerShown(scope, slot, enabled, M.cache.uf_editor.editorUI.ctx)
+        return M.UnitPage.SetTextureLayerShown(scope, slot, enabled, M.cache[page].editorUI.ctx)
     end
     local access = M.EditorSpecs.Access(setting, scope)
     if not access or not Rows.PresenceEnabled(setting, scope) then return false end
     if access.get() ~= enabled then access.write(enabled) end
     local applied = Rows.ReadPresence(setting, scope) == enabled
     if applied and scope == "all frames" then
-        local sample = M.cache.uf_editor.editorUI.sharedSample
-        if sample then sample:RequestRefresh() end
+        local ui = M.cache[page].editorUI
+        if ui.sharedSample then ui.sharedSample:RequestRefresh() end
+        local field = setting.savedKey and setting.savedKey:match("%.([%w]+)$")
+        if field == "roundedFramesEnabled" or field == "slantedBarsEnabled" then
+            ui:Paint()
+            ui:RefreshSelection()
+        end
     end
     return applied
 end
@@ -518,7 +530,7 @@ function Rows.BindPresence(ui, part, check)
     if not setting then return end
     local function Active()
         local hit = check:GetParent().hit
-        return M.activeKey == "uf_editor" and ui.scope == scope and check:IsVisible() and hit and hit.part == part and not hit.setting
+        return M.activeKey == ui.ctx.key and ui.scope == scope and check:IsVisible() and hit and hit.part == part and not hit.setting
     end
     if not M.EditorSpecs.BindPresence(setting, scope, check, Active) then return end
     ui.unitEditorWidgets = ui.unitEditorWidgets or {}

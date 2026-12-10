@@ -36,7 +36,7 @@ W.spacing = T and T.spacing or W.spacing
 W.Space = T and T.Space or W.Space
 
 function W.PlayMenuSound(soundKey)
-    local sound = SOUNDKIT and SOUNDKIT[soundKey]
+    local sound = type(soundKey) == "number" and soundKey or SOUNDKIT and SOUNDKIT[soundKey]
     if PlaySound and sound and M.GetGeneralDB().muteMenuSounds ~= true then
         PlaySound(sound)
     end

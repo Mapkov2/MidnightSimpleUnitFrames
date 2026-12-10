@@ -91,7 +91,7 @@ local function RememberedGroup(ui)
 end
 -- The group whose rows hold the part; the pinned part is in none.
 local function GroupOf(ui, part)
-    if not part or part.key == ui.mod.spec.global then return end
+    if not part or (part.key == ui.mod.spec.global and not ui.mod.adapter.NoPinGlobal) then return end
     local group = ui.mod.adapter.PartGroup
     return group and group(part, ui.scope)
 end
@@ -180,7 +180,7 @@ local function GroupParts(ui, hits, states)
         for _, key in ipairs(keys) do Group(key) end
     end
     for _, hit in ipairs(hits) do
-        if hit.part.key == ui.mod.spec.global then output[1] = hit
+        if hit.part.key == ui.mod.spec.global and not ui.mod.adapter.NoPinGlobal then output[1] = hit
         else
             local key = adapter.PartGroup(hit.part, ui.scope)
             local group = Group(key or "")
@@ -195,9 +195,10 @@ local function GroupParts(ui, hits, states)
     -- A group of one part is that part's plain row, with no header or fold. Those rows come first, right under
     -- the pinned part, so they never read as members of the group above them.
     local plain, grouped = {}, {}
+    local keepOrder = adapter.KeepGroupOrder == true
     for _, group in ipairs(order) do
         if group.hasRows then
-            local single = #group == 1 and group.heading ~= ""
+            local single = not keepOrder and #group == 1 and group.heading ~= ""
             group.folded = not single and group.heading ~= "" and not open[group.heading]
             local target = single and plain or grouped
             if group.heading ~= "" and not single then target[#target + 1] = group end
@@ -262,7 +263,7 @@ local function Search(ui)
     local adapter = ui.mod.adapter
     local clauses, fuzzy
     if query ~= "" then
-        query, clauses = M.Search.Text.BuildQueryClauses(query)
+        query, clauses = M.Search.Text.ScopedQuery(query)
         fuzzy = {}
     end
     for _, part in ipairs(ui.parts) do
@@ -350,16 +351,102 @@ local function FrameOff(ui)
     end
     return ui.frameOffNow, ui.frameOffScope
 end
+local LIST_SWITCH_BG_ON = { 0.020, 0.090, 0.135, 0.96 }
+local LIST_SWITCH_BG_OFF = { 0.085, 0.105, 0.145, 0.96 }
+local LIST_SWITCH_EDGE_ON = { 0.160, 0.560, 0.760, 0.86 }
+local LIST_SWITCH_EDGE_OFF = { 0.250, 0.310, 0.420, 0.90 }
+local LIST_SWITCH_KNOB_ON = { 0.380, 0.760, 0.900, 1.00 }
+local LIST_SWITCH_KNOB_OFF = { 0.720, 0.780, 0.900, 1.00 }
+local LIST_ACCENT_BG, LIST_ACCENT_EDGE, LIST_ACCENT_KNOB = { 0, 0, 0, 0.96 }, { 0, 0, 0, 0.86 }, { 0, 0, 0, 1.00 }
+local LIST_SKIN_BG_OFF, LIST_SKIN_EDGE_OFF = { 0, 0, 0, 0.96 }, { 0, 0, 0, 0.90 }
+local function PrepareListSwitchTexture(tex, path)
+    if not path then return false end
+    tex:SetTexture(path)
+    if tex.SetTexCoord then tex:SetTexCoord(0, 1, 0, 1) end
+    if tex.SetSnapToPixelGrid then tex:SetSnapToPixelGrid(false) end
+    if tex.SetTexelSnappingBias then tex:SetTexelSnappingBias(0) end
+    return true
+end
+local function ListSwitchColors(on, enabled)
+    if not enabled then
+        return T.colors.disabledSurface or LIST_SWITCH_BG_OFF, T.colors.disabledEdge or LIST_SWITCH_EDGE_OFF,
+            T.colors.disabled or LIST_SWITCH_KNOB_OFF
+    end
+    if MSUF.MenuSkin and MSUF.MenuSkin.IsActive() then
+        if on then
+            return T.colors.checkActive or LIST_SWITCH_BG_ON,
+                T.colors.checkActiveEdge or LIST_SWITCH_EDGE_ON,
+                T.colors.title or LIST_SWITCH_KNOB_ON
+        end
+        local bg = T.colors.checkInactive or LIST_SWITCH_BG_OFF
+        local br = T.colors.checkInactiveEdge or LIST_SWITCH_EDGE_OFF
+        LIST_SKIN_BG_OFF[1], LIST_SKIN_BG_OFF[2], LIST_SKIN_BG_OFF[3], LIST_SKIN_BG_OFF[4] =
+            math.max(bg[1] or 0, 0.09), math.max(bg[2] or 0, 0.10), math.max(bg[3] or 0, 0.12), math.max(bg[4] or 1, 0.92)
+        LIST_SKIN_EDGE_OFF[1], LIST_SKIN_EDGE_OFF[2], LIST_SKIN_EDGE_OFF[3], LIST_SKIN_EDGE_OFF[4] =
+            math.max(br[1] or 0, 0.28), math.max(br[2] or 0, 0.30), math.max(br[3] or 0, 0.34), math.max(br[4] or 1, 0.88)
+        return LIST_SKIN_BG_OFF, LIST_SKIN_EDGE_OFF, T.colors.muted or LIST_SWITCH_KNOB_OFF
+    end
+    if not on then return LIST_SWITCH_BG_OFF, LIST_SWITCH_EDGE_OFF, LIST_SWITCH_KNOB_OFF end
+    if T.MenuAccentActive and T.MenuAccentActive() then
+        local a = T.colors.accent or LIST_SWITCH_EDGE_ON
+        LIST_ACCENT_BG[1], LIST_ACCENT_BG[2], LIST_ACCENT_BG[3] = a[1] * 0.16, a[2] * 0.16, a[3] * 0.16
+        LIST_ACCENT_EDGE[1], LIST_ACCENT_EDGE[2], LIST_ACCENT_EDGE[3] = a[1] * 0.78, a[2] * 0.78, a[3] * 0.78
+        LIST_ACCENT_KNOB[1] = math.min(a[1] + (1 - a[1]) * 0.35, 1)
+        LIST_ACCENT_KNOB[2] = math.min(a[2] + (1 - a[2]) * 0.35, 1)
+        LIST_ACCENT_KNOB[3] = math.min(a[3] + (1 - a[3]) * 0.35, 1)
+        return LIST_ACCENT_BG, LIST_ACCENT_EDGE, LIST_ACCENT_KNOB
+    end
+    return LIST_SWITCH_BG_ON, LIST_SWITCH_EDGE_ON, LIST_SWITCH_KNOB_ON
+end
+local function PaintListSwitch(check, on, enabled, force)
+    on, enabled = on == true, enabled ~= false
+    if not force and check.on == on and check.paintedEnabled == enabled then return end
+    check.on, check.paintedEnabled = on, enabled
+    local bg, br, kb = ListSwitchColors(on, enabled)
+    local mul = enabled and check.hovered and 1.10 or 1
+    local alpha = enabled and 1 or 0.58
+    if check.hasPill then
+        check.edge:SetVertexColor(math.min(br[1] * mul, 1), math.min(br[2] * mul, 1), math.min(br[3] * mul, 1), (br[4] or 1) * alpha)
+        check.track:SetVertexColor(math.min(bg[1] * mul, 1), math.min(bg[2] * mul, 1), math.min(bg[3] * mul, 1), (bg[4] or 1) * alpha)
+    else
+        check.edge:SetColorTexture(br[1], br[2], br[3], (br[4] or 1) * alpha)
+        check.track:SetColorTexture(bg[1], bg[2], bg[3], (bg[4] or 1) * alpha)
+    end
+    check.knob:ClearAllPoints()
+    check.knob:SetPoint(on and "RIGHT" or "LEFT", check, on and "RIGHT" or "LEFT", on and -2 or 2, 0)
+    if check.hasKnob then
+        check.knob:SetVertexColor(kb[1], kb[2], kb[3], (kb[4] or 1) * alpha)
+    else
+        check.knob:SetColorTexture(kb[1], kb[2], kb[3], (kb[4] or 1) * alpha)
+    end
+end
+local function OnListSwitchEnter(self)
+    self.hovered = true
+    PaintListSwitch(self, self.on, self.paintedEnabled, true)
+end
+local function OnListSwitchLeave(self)
+    self.hovered = nil
+    PaintListSwitch(self, self.on, self.paintedEnabled, true)
+end
 local function ListSwitch(row)
+    local media = T.media
+    local trackTex = media and (media.switchTrack or media.superellipse) or nil
+    local knobTex = media and (media.switchKnob or media.sliderThumb or media.superellipse) or nil
     local switch = Pixel(CreateFrame("CheckButton", nil, row))
-    switch:SetSize(26, 14)
+    switch:SetSize(30, 16)
     switch:SetPoint("RIGHT", row, "RIGHT", -6, 0)
-    switch.track = switch:CreateTexture(nil, "BACKGROUND")
-    switch.track:SetAllPoints(switch)
-    switch.knob = switch:CreateTexture(nil, "ARTWORK")
-    switch.knob:SetSize(10, 10)
-    switch.knob:SetColorTexture(1, 1, 1, 1)
+    switch.edge = switch:CreateTexture(nil, "BACKGROUND", nil, 0)
+    switch.edge:SetAllPoints(switch)
+    switch.track = switch:CreateTexture(nil, "BACKGROUND", nil, 1)
+    switch.track:SetPoint("TOPLEFT", switch, "TOPLEFT", 1, -1)
+    switch.track:SetPoint("BOTTOMRIGHT", switch, "BOTTOMRIGHT", -1, 1)
+    switch.knob = switch:CreateTexture(nil, "ARTWORK", nil, 1)
+    switch.knob:SetSize(12, 12)
+    switch.hasPill = PrepareListSwitchTexture(switch.edge, trackTex) and PrepareListSwitchTexture(switch.track, trackTex)
+    switch.hasKnob = PrepareListSwitchTexture(switch.knob, knobTex)
     switch:SetScript("OnClick", ToggleHit)
+    switch:SetScript("OnEnter", OnListSwitchEnter)
+    switch:SetScript("OnLeave", OnListSwitchLeave)
     row.presence = switch
     return switch
 end
@@ -488,16 +575,9 @@ local function PaintListRow(ui, row, hit, active)
         -- A new switch is enabled already; the shared gate state runs only when the answer changes.
         if (check._msuf2AppliedEnabled ~= false) ~= enabled then
             W.SetControlEnabled(check, enabled)
-            check:SetAlpha(enabled and 1 or 0.45)
         end
         check:SetChecked(on)
-        if check.on ~= on then
-            local c = on and T.colors.accent or T.colors.checkInactiveEdge
-            check.track:SetColorTexture(c[1], c[2], c[3], 0.90)
-            check.knob:ClearAllPoints()
-            check.knob:SetPoint(on and "RIGHT" or "LEFT", check, on and "RIGHT" or "LEFT", on and -2 or 2, 0)
-            check.on = on
-        end
+        PaintListSwitch(check, on, enabled)
         check:Show()
     elseif row.presence then row.presence:Hide() end
     local room = math.max(40, LabelRoom(hit, ui.listWidth))
@@ -883,7 +963,7 @@ function List.Layout(panel)
     local entries = ui.listEntries
     local n = #entries
     local first = entries[1]
-    local pin = (not ui.query or ui.query == "") and first and first.part and first.part.key == ui.mod.spec.global or false
+    local pin = (not ui.query or ui.query == "") and not ui.mod.adapter.NoPinGlobal and first and first.part and first.part.key == ui.mod.spec.global or false
     local offsets = ui.listY
     local rowFont, headFont = ui.rowMeasure._msuf2AppliedFontKey, ui.headingMeasure._msuf2AppliedFontKey
     -- The offsets hold while the entries, the width and the fonts stay: an unchanged layout measures nothing.
@@ -1644,6 +1724,12 @@ local function Actions(ui, part, actions)
             M.AddTooltip(b, function(self) return self.action.label end, nil, {
                 hook = true, enabled = function(self) return self.action and self.action.palette end })
         end
+        if action.tip and not b._msuf2ActionTipHooked then
+            b._msuf2ActionTipHooked = true
+            M.AddTooltip(b, function(self) return self.action and self.action.tip and self.action.tip[1] end,
+                function(self) return self.action and self.action.tip and self.action.tip[2] end,
+                { hook = true, enabled = function(self) return self.action and self.action.tip ~= nil end })
+        end
         if b._msuf2ThreeDotTextures then
             for _, dot in ipairs(b._msuf2ThreeDotTextures) do dot:SetShown(action.palette == true) end
             b._msuf2Label._msuf2AlwaysHidden = action.palette
@@ -1790,11 +1876,12 @@ function Inspector.Refresh(ui)
     if setting and setting.textSlot and setting.detailGroup then path = path .. "  ›  " .. Tr(setting.detailGroup) end
     T.SetTranslatedText(ui.partTitle, Tr(scope) .. "  ›  " .. path)
     local applies = ui.mod.adapter.AppliesTo and ui.mod.adapter.AppliesTo(part, ui.scope, ui.inspectedSetting) or scope
-    local badgeText = Tr("Applies to: %s"):format(Tr(applies))
-    if ui.scopeBadge.text ~= badgeText or ui.scopeBadge.column ~= column then
-        T.SetTranslatedText(ui.scopeBadge.label, badgeText)
-        ui.scopeBadge:SetWidth(math.min(column - 85, T.MeasureTabWidth(badgeText, 72, ui.scopeBadge.label)))
-        ui.scopeBadge.text, ui.scopeBadge.column = badgeText, column
+    local badge = ui.scopeBadge
+    if badge.applies ~= applies or badge.column ~= column then
+        local badgeText = Tr("Applies to: %s"):format(Tr(applies))
+        T.SetTranslatedText(badge.label, badgeText)
+        badge:SetWidth(math.min(column - 85, T.MeasureTabWidth(badgeText, 72, badge.label)))
+        badge.applies, badge.column = applies, column
     end
     local refresh = ui.refreshEditorControls
     if refresh or ui.shownPart ~= part or ui.inspectWidth ~= width or ui.shownMode ~= ui.inspectorMode then

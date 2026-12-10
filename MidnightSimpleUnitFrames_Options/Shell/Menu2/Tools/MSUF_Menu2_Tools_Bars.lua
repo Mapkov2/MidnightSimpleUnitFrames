@@ -15,21 +15,14 @@ local RequestHighlightPriorityRuntime = Parts.RequestHighlightPriorityRuntime
 local C_Timer = M.MenuTimer or C_Timer
 local ROUNDED_STRENGTH_APPLY_DELAY = 0.12
 
-local ReloadAfterCombatCheck = function()
-    if InCombatLockdown and InCombatLockdown() then
-        if print then print(M.Tr("|cffff5555MSUF|r: Can't reload UI in combat. Leave combat, then type /reload.")) end
-    elseif type(ReloadUI) == "function" then
-        ReloadUI()
-    end
-end
-
 -- One Reload button, and Escape does not answer: menu-owned prompts
 -- (M.ShowPrompt), which also take the menu's popup priority.
 local function ShowDispelBorderReloadRequiredPopup()
     M.ShowPrompt("MSUF2_DISPEL_BORDER_RELOAD_REQUIRED", {
         text = M.Tr("Dispel border") .. "\n\n" .. M.Tr("Requires a UI reload."),
         accept = RELOAD or M.Tr("Reload"), single = true, hideOnEscape = false,
-        onAccept = ReloadAfterCombatCheck,
+        reload = true,
+        reloadCombatMessage = M.Tr("|cffff5555MSUF|r: Can't reload UI in combat. Leave combat, then type /reload."),
     })
 end
 
@@ -38,7 +31,8 @@ local function ShowRoundedReloadRequiredPopup()
         text = M.Tr("Rounded frame texture was changed.\n\nA UI reload is required because this " ..
             "style rebuilds frame masks and protected frame visuals.\n\nReload now?"),
         accept = RELOAD or M.Tr("Reload"), single = true, hideOnEscape = false,
-        onAccept = ReloadAfterCombatCheck,
+        reload = true,
+        reloadCombatMessage = M.Tr("|cffff5555MSUF|r: Can't reload UI in combat. Leave combat, then type /reload."),
     })
 end
 
@@ -121,6 +115,7 @@ local function BuildOrder(parent, x, y, width, invoke, active)
             RequestHighlightPriorityRuntime()
         end
         M.RunWithHistory("Highlight Priority Order", "global:highlightPriorityOrder", WritePriorityRows)
+        if parent.NotifyStyleEdit then parent.NotifyStyleEdit() end
     end
     local function CanOrder() return HighlightControls() and HighlightPriorityEnabled() end
     local function Allowed()
