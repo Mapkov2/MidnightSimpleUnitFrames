@@ -8,7 +8,7 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "C71D28667B95F6BBE59090719CDDDAEB89FB44016B8F96862C3EDFEEFDBB8FDB",
+    sourceSha256 = "401735D283D815578019331CCAA9DFA79D106492BFA374504489F5A0B81835C5",
     currentVersion = "8.0.0-alpha4",
     historyFromVersion = "6.02",
     previousVersion = "8.0.0-alpha1",
@@ -52,6 +52,7 @@ local data = {
                     title = "Castbars, auras and Retail 12.2",
                     bullets = {
                         "The player castbar waits for a channel's stop event or verified duration to end it when a local countdown reaches zero. Castbar previews are available outside the Options menu.",
+                        "On Retail 12.2, interrupt-ready time markers and shaded segments are unavailable. Normal castbars and interrupt-ready colors remain available.",
                         "On Retail 12.2, MSUF uses an owned unit tooltip. Status bars use readable values or quantities that Blizzard marks as safe for native bar widgets. Restricted resource counts remain available as text where supported, and restricted mana cost previews stay hidden.",
                         "On Retail 12.2, group aura filters can follow Blizzard's party-frame debuff exclusions. Restricted raid markers use the matching icon artwork. MSUF also handles the new Blizzard boss-frame container when its own boss frames replace it.",
                     },

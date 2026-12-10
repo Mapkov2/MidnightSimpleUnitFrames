@@ -517,10 +517,10 @@ local function DisableBlizzardFrames()
         end
         --- Retail 12.2 shows the CompactUnitFrame BossFrameContainer unless the
         --- useLegacyBossFrames CVar selects the frames above
-        --- (Blizzard_UnitFrame/Mainline/BossFrame/BossFrame.lua). Dropping its
-        --- only events (INSTANCE_ENCOUNTER_ENGAGE_UNIT, PLAYER_ENTERING_WORLD)
-        --- stops it building hidden per-boss frames, as for the legacy
-        --- container above. Absent before 12.2.
+        --- (Blizzard_UnitFrame/Mainline/BossFrame/BossFrame.lua). Unregistering
+        --- its events stops encounter/world refreshes. Edit Mode and CVar
+        --- changes can still refresh its members; the hidden parent keeps
+        --- those members invisible too. Absent before 12.2.
         HandleFrame("BossFrameContainer", nil, "boss")
     end
 

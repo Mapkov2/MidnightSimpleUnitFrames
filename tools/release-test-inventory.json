@@ -2,6 +2,36 @@
   "version": 1,
   "runs": [
     {
+      "test": "tools/tests/menu_closed_state_contract_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_preview_detached_anchor_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/blizzard_boss_container_ownership_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/unit_inline_target_position_smoke.lua",
       "phase": "runtime",
       "clients": [
