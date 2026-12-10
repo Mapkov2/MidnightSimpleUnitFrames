@@ -30,7 +30,7 @@ for _, row in ipairs(part.settings) do
 end
 assert(setting and ui:Reveal(scope, part.key, setting))
 local button = assert(ui.unitEditorWidgets[setting.key])
-assert(M.activeKey == "uf_editor" and ui.scope == scope and button:IsVisible())
+assert(M.activeKey == "frame_defaults" and ui.scope == scope and button:IsVisible())
 assert(not button._msuf2EditorTool and button._msuf2CommandAction.kind == "dropdown")
 assert(M.colorsPainterCategory == "auras", "editing a color initialized a different Palette tab")
 local resolved = button
@@ -39,7 +39,7 @@ choose("CLASS")
 assert(mw.env.MSUF_DB.general.colorHealthTextByHealth == "CLASS", "the native HP text dropdown did not write the chosen mode")
 choose("HEALTH")
 assert(mw.env.MSUF_DB.general.colorHealthTextByHealth == "HEALTH" or mw.env.MSUF_DB.general.colorHealthTextByHealth == true)
-assert(M.activeKey == "uf_editor" and ui.inspectedKey == part.key)
+assert(M.activeKey == "frame_defaults" and ui.inspectedKey == part.key)
 -- The editor row writes through its own control now: the Palette entry must stay the one retained entry.
 assert(M.cache.opt_colors == palette and not palette.editorSource, "editing a color replaced the retained Palette page")
 assert(mw:Select("opt_colors") and M.cache.opt_colors == palette and M.colorsPainterCategory == "auras")
@@ -47,6 +47,10 @@ assert(M.EditorPilot.Open(scope):Reveal(scope, part.key, setting) and M.cache.op
 print("Retained Palette and editor dropdown keep their controls and selected category for " .. client)
 
 local textureUI = assert(M.EditorPilot.Open("target"))
+textureUI.body:SetSize(1250, 540)
+textureUI.inspectorPanel:SetSize(380, 470)
+textureUI:Layout()
+textureUI:RefreshSelection()
 local rows, textureOwner = {}, {}
 for slot, key in ipairs({ "Texture layer", "Texture 2", "Texture 3" }) do
     local texture = assert(textureUI.partByKey[key])
@@ -275,42 +279,45 @@ for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
     local parts = editor.partByKey
     local pos, neg, heal = assert(parts["Absorb (positive)"]), assert(parts["Absorb (negative)"]), assert(parts["Heal Prediction"])
     assert(#pos.settings >= 8 and #neg.settings >= 6 and #heal.settings >= 7)
-    assert(pos.presence and neg.presence and heal.presence and pos.barOverride)
+    assert(pos.presence and neg.presence and heal.presence)
     for _, field in ipairs({ "enableAbsorbBar", "absorbTextMode" }) do
         assert(M.EditorPilot.RevealResult("opt_bars", { controlId = pos.presence.control, settingKey = "gf_" .. scopeName .. "." .. field,
             prepareKind = "barsAbsorbTab", prepareValue = "positive" }), field)
     end
     local owner = editor.mod.adapter
-    assert(owner.Presence(pos, scopeName) == true and not owner.CanToggle(pos, scopeName))
-    assert(not owner.SetPresence(pos, scopeName, false), "edited an inherited bar")
-    assert(editor:Reveal(scopeName, pos.barOverridePart.key, pos.barOverride))
-    local own = assert(editor.unitEditorWidgets[pos.barOverride.key])
-    assert(own:IsVisible() and not own._msuf2EditorTool, "group bar override is not editable")
+    -- Per-field barStyle: inherited prediction bars show Frame Defaults values and can be toggled directly without a master switch.
+    assert(owner.Presence(pos, scopeName) == true and owner.CanToggle(pos, scopeName))
     local function HealthCount()
         for _, entry in ipairs(editor.listEntries) do if entry.heading == pos.category then return entry.enabled, entry.known end end
     end
     local config = mw.env.MSUF_DB["gf_" .. scopeName]
     mw.env.MSUF_DB.general.healAbsorbEnabled, mw.env.MSUF_DB.general.healPredEnabled = true, true
+    config.barStyle = nil
     config.enableAbsorbBar, config.healAbsorbEnabled, config.healPredEnabled = false, false, false
     editor.matchesDirty = true
     editor:Paint()
     local beforeEnabled, total = HealthCount()
-    own:Click("LeftButton")
+    assert(beforeEnabled >= 3 and total >= 3, "all three prediction bars inherit Frame Defaults")
+    assert(owner.SetPresence(pos, scopeName, false) and owner.SetPresence(neg, scopeName, false) and owner.SetPresence(heal, scopeName, false))
+    editor.matchesDirty = true
+    editor:Paint()
     local afterEnabled, afterTotal = HealthCount()
     assert(afterTotal == total and afterEnabled == beforeEnabled - 3, "stale absorb heading count: " .. scopeName)
-    assert(afterEnabled == 0 and total == 3, "all three prediction bars must start off")
     World.FireScript(editor.onFilter, "OnClick", "LeftButton")
-    assert(HealthCount() == nil, "On kept the empty prediction heading")
+    if afterEnabled == 0 then assert(HealthCount() == nil, "On kept the empty prediction heading") end
     assert(owner.SetPresence(pos, scopeName, true), scopeName)
     editor:RefreshSelection()
     local filteredEnabled, filteredTotal = HealthCount()
-    assert(filteredEnabled == 1 and filteredTotal == total, "On filter changed the enabled count")
+    assert(filteredEnabled == afterEnabled + 1 and filteredTotal == total, "On filter changed the enabled count")
     World.FireScript(editor.allFilter, "OnClick", "LeftButton")
     local restoredEnabled, restoredTotal = HealthCount()
     assert(restoredEnabled == filteredEnabled and restoredTotal == total, "All filter changed the enabled count")
-    assert(config.hlOverride == true and owner.CanToggle(pos, scopeName), scopeName)
+    assert(config.barStyle and config.barStyle.enableAbsorbBar == true and owner.CanToggle(pos, scopeName), scopeName)
     for _, other in ipairs({ "party", "raid", "mythicraid" }) do
-        if other ~= scopeName then assert(mw.env.MSUF_DB["gf_" .. other].hlOverride ~= true, other) end
+        if other ~= scopeName then
+            local o = mw.env.MSUF_DB["gf_" .. other]
+            assert(not (o.barStyle and o.barStyle.enableAbsorbBar) and o.hlOverride ~= true, other)
+        end
     end
     assert(owner.SetPresence(pos, scopeName, true) and config.enableAbsorbBar == true and config.absorbTextMode == 2, scopeName)
     assert(owner.SetPresence(pos, scopeName, false) and config.enableAbsorbBar == false and config.absorbTextMode == 1, scopeName)
@@ -319,6 +326,8 @@ for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
     assert(owner.SetPresence(pos, scopeName, true))
     assert(opacity and editor:Reveal(scopeName, pos.key, opacity))
     local slider = assert(editor.unitEditorWidgets[opacity.key])
+    -- Reset local per-field overrides so the next group scope loop starts clean.
+    config.barStyle = nil
     assert(slider:IsVisible() and not slider._msuf2EditorTool)
     slider._msuf2CommandAction.set(0.45)
     assert(math.abs(config.absorbBarOpacity - 0.45) < 0.001, scopeName)
@@ -349,3 +358,29 @@ for _, part in ipairs(auraUI.mod.adapter.Parts("party")) do
     end
 end
 assert((checkedFill == true) == (client == "Mainline" or client == "Forever"), "wrong client availability for group aura bar color")
+
+-- Open the shipped Class Resources result and exercise the visible native Power Text dropdown.
+do
+    local player = assert(M.EditorPilot.Open("player"))
+    player.body:SetSize(1250, 540)
+    player.inspectorPanel:SetSize(380, 470)
+    player:Layout()
+    local index = M.Search.StaticIndex
+    while not index.Advance() do end
+    local found
+    for _, record in ipairs(index.GetRecords()) do
+        if index.TargetField(record, "controlId") == "menu2.classpower.advanced.detached.power.text.sep" then
+            local opened, _, matched = M.Search._RoutingAPI.OpenSearchTarget("classpower", record.label, nil, nil, nil, record.exactTarget)
+            assert(opened and matched and player.inspectedKey == "Power Text")
+            local row = player.inspectedSetting
+            assert(row.control == "menu2.uf_player.unit.text.power.separator" and row.savedKey == "player.powerTextSeparator")
+            local dropdown = assert(player.unitEditorWidgets[row.key])
+            assert(dropdown:IsVisible())
+            dropdown._msuf2CommandAction.set("~")
+            assert(mw.env.MSUF_DB.player.powerTextSeparator == "~")
+            found = true
+            break
+        end
+    end
+    assert(found, "the shipped detached player power separator result was missing")
+end

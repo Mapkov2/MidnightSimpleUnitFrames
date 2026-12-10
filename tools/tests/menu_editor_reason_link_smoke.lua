@@ -90,20 +90,27 @@ local gradient = select(2, Row("Health gradient"))
 assert(ui.scope == "player" and ui.inspectedKey == "Health" and ui.inspectedSetting == gradient, "the link missed the switch in its own part")
 assert(flashed[#flashed] == ui.unitEditorWidgets[gradient.key] and flashed[#flashed]:IsVisible(), "the switch was not flashed")
 
--- 3. A switch that exists only in another scope: Cut direction waits for All frames > Frame shape > Slanted bars.
+-- 3. A switch that exists only in another scope: Cut direction waits for Frame Defaults > Frame shape > Slanted bars.
+local defaults = assert(M.EditorPilot.Open("all frames"))
+defaults.body:SetSize(1250, 540)
+defaults.inspectorPanel:SetSize(380, 470)
+defaults:Layout()
 Show("player", "Health")
 local cut = assert(Line("Cut direction"), "Cut direction names no switch")
-assert(cut.needs == "needs Slanted bars (All frames) ›", "unexpected reason: " .. tostring(cut.needs))
+assert(cut.needs == "needs Slanted bars (Frame Defaults) ›", "unexpected reason: " .. tostring(cut.needs))
 flashed = {}
 Click(cut)
-assert(ui.scope == "all frames" and ui.inspectedKey == "Frame shape", "the link did not reach All frames > Frame shape")
-assert(ui.inspectedSetting.control == "menu2.opt.bars.global.slanted.enabled", "the link opened another setting")
-assert(flashed[#flashed] == ui.unitEditorWidgets[ui.inspectedSetting.key] and flashed[#flashed]:IsVisible(), "the switch was not flashed")
+assert(M.activeKey == "frame_defaults" and defaults.scope == "all frames" and defaults.inspectedKey == "Frame shape",
+    "the link did not reach Frame Defaults > Frame shape")
+assert(defaults.inspectedSetting.control == "menu2.opt.bars.global.slanted.enabled", "the link opened another setting")
+assert(flashed[#flashed] == defaults.unitEditorWidgets[defaults.inspectedSetting.key] and flashed[#flashed]:IsVisible(),
+    "the switch was not flashed")
+assert(M.EditorPilot.Open("player"))
 
 -- 4. No reason under the part's override switch; the row says it once. Up leads the gradient pad (Down/Left/Right are its stubs).
 db.player.hlOverride = false
 Show("player", "Health")
-assert(not Line("Health strength") and not Line("Up"), "a row greyed by its override switch repeats it")
+assert(Line("Health strength") and Line("Up"), "the actual gradient prerequisite is missing")
 db.player.hlOverride = true
 Show("player", "Health")
 assert(Line("Health strength") and Line("Up"), "the reasons did not return with the override switch")

@@ -66,9 +66,8 @@ local PINS = {
     ["player|Castbar icon|general.castbarPlayerIconBorderThickness"] = "outline.general.castbarPlayerIconBorderThickness",
     ["all frames|Outline and borders|bars.barOutlineThickness"] = "core.frame.shared",
     ["all frames|Outline and borders|general.barOutlineColorA"] = "core.frame.shared",
-    ["all frames|Borders and highlights|general.barOutlineColorA"] = "core.frame.shared",
     ["all frames|Castbar|general.castbarOutlineThickness"] = "core.castbar.outline",
-    ["all frames|Buffs|auras3.shared.appearanceIconStyles.buff.styleBorderThickness"] =
+    ["all frames|Auras|auras3.shared.appearanceIconStyles.buff.styleBorderThickness"] =
         "outline.menu2.auras3_styling.auras.style.appearance.icon-style.styleborderthickness",
 }
 local GROUP_PINS = {
@@ -84,7 +83,7 @@ local GROUP_PINS = {
 local NO_GEAR = "party|Group Border|gf_party.groupBorderPadding"
 -- Rows that carry a gear, per client; a change here is a change of what the rule finds. Counted with every section of the full
 -- list open (the counts before, 76 51 65 69 64, left out the rows of sections that opened closed).
-local COUNTS = { Mainline = 90, Vanilla = 59, TBC = 76, Mists = 83, Forever = 77 }
+local COUNTS = { Mainline = 85, Vanilla = 54, TBC = 71, Mists = 78, Forever = 72 }
 
 local popup
 local function Popup(gear)
@@ -170,6 +169,11 @@ end
 
 assert(M.Open("home"))
 mw:RunTimers()
+Click(assert(M.navButtons.frame_defaults))
+mw:RunTimers()
+local dui = assert(M.cache.frame_defaults.editorUI)
+Size(dui)
+CheckScope(dui, "all frames", false)
 Click(assert(M.navButtons.uf_player))
 mw:RunTimers()
 local ui = assert(M.cache.uf_editor.editorUI)
@@ -185,7 +189,7 @@ local wantedPins = 0
 for _, pins in ipairs({ PINS, GROUP_PINS }) do
     for name in pairs(pins) do
         local scope = name:match("^([^|]+)|")
-        local known = false
+        local known = pins == PINS and scope == "all frames"
         for _, tab in ipairs((pins == PINS and ui or gui).selector.values) do known = known or tab.value == scope end
         if known then wantedPins = wantedPins + 1 end
     end
@@ -195,11 +199,11 @@ assert(not rows[NO_GEAR], NO_GEAR .. " carries a gear")
 
 -- One apply is one undo step, on a provider row and on a row that describes itself.
 local function Apply(ui, scope, part, saved)
-    assert(M.Open("home") and M.EditorPilot.Open("player"))
+    assert(M.Open("home") and M.EditorPilot.Open(scope))
     mw:RunTimers()
-    ui = assert(M.cache.uf_editor.editorUI)
+    ui = assert(M.cache[scope == "all frames" and "frame_defaults" or "uf_editor"].editorUI)
     Size(ui)
-    assert(ui:SetScope(scope) and ui:SelectPart(part, true, nil, "all"))
+    assert(ui:SelectPart(part, true, nil, "all"))
     mw:RunTimers()
     local row
     for _, setting in ipairs(ui.partByKey[part].settings) do

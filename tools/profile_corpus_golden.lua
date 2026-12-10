@@ -43,6 +43,14 @@
 
 local Corpus = {}
 
+-- d260f39a2a added these defaults after both frozen profile corpora. Keep the
+-- expected values independent of the product so a missing or changed setting fails.
+Corpus.TargetGroups = { gf_party = true, gf_raid = true, gf_mythicraid = true }
+Corpus.TargetDefaults = {
+    targetsAttach = false, targetsAttachPoint = "RIGHT", targetsBarTexture = "", targetsSpacing = 2,
+    targetsColorMode = "GROUP", targetsColorR = 0.18, targetsColorG = 0.65, targetsColorB = 0.38,
+}
+
 local FIXTURES = "tools/fixtures/profiles"
 -- The harness clock. FirstLoad, the guided tour and the upgrade highlights
 -- stamp time(); a fixed clock keeps a run deterministic.
@@ -504,6 +512,13 @@ function Corpus.NewWorld(root, flavor, character, beforeLoad, sourceRoot, gameTy
     env.time = function() return FROZEN_TIME end
     env.GetServerTime = env.time
     env.C_EncodingUtil = Emulator.New()
+    -- WoW runs each pair in its own protected turn and sends the original error to its handler.
+    env.secureexecuterange = function(list, callback, ...)
+        for key, value in next, list do
+            local ok, message = pcall(callback, key, value, ...)
+            if not ok then env.geterrorhandler()(message) end
+        end
+    end
     env.Enum = setmetatable({
         CompressionMethod = Emulator.CompressionMethod,
         CompressionLevel = Emulator.CompressionLevel,
@@ -1217,6 +1232,14 @@ local function Compare(run, lines, useSecond)
         deltas[#deltas + 1] = subtree.name
         if lines then
             local expected = reference
+            if subtree.name == "resetActive" or subtree.name:match("^profile%[") then
+                for group in pairs(Corpus.TargetGroups) do
+                    for key, default in pairs(Corpus.TargetDefaults) do
+                        local path = "." .. group .. "." .. key
+                        if expected[path] == nil then expected[path] = FormatScalar(default) end
+                    end
+                end
+            end
             for path, literal in pairs(bySubtree[subtree.name] or {}) do
                 if literal == "nil" then expected[path] = nil else expected[path] = literal end
             end

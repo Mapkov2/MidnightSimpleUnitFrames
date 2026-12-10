@@ -16,6 +16,7 @@ with tempfile.TemporaryDirectory(prefix="schema-order-") as directory:
                  "tools/menu_schema_coverage.py", "tools/menu_schema_project.lua", "tools/menu_schema_harness.lua",
                  "tools/menu_schema_capture.lua", "tools/search_catalog_harness.lua", "tools/search_static_format.py",
                  "tools/classic-client-matrix.tsv", "tools/load-graph.lock",
+                 "tools/fixtures/menu-7-parity/manifest.tsv", "tools/fixtures/menu-7-parity/exceptions.tsv",
                  "tools/fixtures/a/provenance.lua", "tools/fixtures/b/provenance.lua"):
         path = fixture / name
         path.parent.mkdir(parents=True, exist_ok=True)

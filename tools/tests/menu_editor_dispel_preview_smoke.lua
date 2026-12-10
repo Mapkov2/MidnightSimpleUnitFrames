@@ -188,9 +188,9 @@ for _, unit in ipairs(UNITS) do
     end
 
     -- the shared scope offers no unit preview
-    ui:SetScope("all frames") mw:RunTimers()
-    for _, kind in ipairs(KINDS) do AssertNoRow(ui, ControlId(unit, kind), "all frames") end
-    ui:SetScope(unit) mw:RunTimers()
+    local defaults = assert(M.EditorPilot.Open("all frames")) mw:RunTimers()
+    for _, kind in ipairs(KINDS) do AssertNoRow(defaults, ControlId(unit, kind), "all frames") end
+    ui = OpenUnit(unit) mw:RunTimers()
 
     for _, kind in ipairs(KINDS) do
         local def, row = DEF[kind], rows[kind]

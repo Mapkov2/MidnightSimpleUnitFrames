@@ -130,12 +130,12 @@ local function Same(got, expected, label) assert(got == expected, label .. ": " 
 
 -- Player > Health bar, as the look review draws it (section 4).
 Expect(Tokens("Health", "basics"),
-    "hlOverride healthColorMode verticalFillBars healthLossStyle enableGradient:head gradientStrength:row gradientDir:row", "Health Basics")
+    "healthColorMode healthBarTexture verticalFillBars healthLossStyle enableGradient:head gradientStrength:row gradientDir:row", "Health Basics")
 Expect(Tokens("Health", "all"),
-    "hlOverride == Color and fill healthColorMode verticalFillBars slantedBarDirection == Health change healthLossStyle"
+    "== Color and fill healthColorMode healthBarTexture verticalFillBars slantedBarDirection == Health change healthLossStyle"
     .. " healthGainStyle healthEdgeStyle == Gradient and gloss enableGradient:head gradientStrength:row gradientDir:row"
     .. " healthGlossEnabled:head healthGlossStrength:row == Maximum-health loss tempMaxHealthEnabled:head tempMaxHealthTexture:row"
-    .. " tempMaxHealthOpacity:row tempMaxHealthBackgroundOpacity:row tempMaxHealthColor:row", "Health All settings")
+    .. " tempMaxHealthOpacity:row tempMaxHealthBackgroundOpacity:row tempMaxHealthColor:row == Frame Defaults hlOverride", "Health All settings")
 -- Power: its gradient and gloss switch lead their rows; the detach switch stays in sight above the three sections of its rows.
 -- Basics keeps its rows, with the detach switch as the head that closes the list (the detached rows wait in All settings).
 local power = Tokens("Power", "all")
@@ -154,7 +154,7 @@ ui:RefreshSelection()
 for _, entry in ipairs(ui.entries) do
     assert(not (entry.setting and Name(entry.setting) == "detachedPowerBarTextOnBar"), "a closed section lists its rows")
 end
-Expect(Tokens("Power", "basics"), "hlOverride powerBarHeight playerPowerSource embedPowerBarIntoHealth powerBarDetached:head", "Power Basics")
+Expect(Tokens("Power", "basics"), "powerBarHeight playerPowerSource embedPowerBarIntoHealth powerBarDetached:head", "Power Basics")
 Same(AfterHead(Tokens("Name and texts", "all"), "nameTextMouseover"), "nameTextMouseoverFadeIn nameTextMouseoverFadeOut", "name fade block")
 -- Absorb and heal prediction: three switches, each with its own rows.
 local absorb = Tokens("Absorb and heal prediction", "all")
@@ -165,7 +165,7 @@ Same(AfterHead(absorb, "healAbsorbEnabled"), "healAbsorbBarTexture healAbsorbBar
 Same(AfterHead(absorb, "healPredEnabled"), "healPredAllHealers healPredictionBarTexture healPredictionBarOpacity healPredAnchorMode"
     .. " healPredictionBarHeight healPredictionBarOffsetY", "heal prediction block")
 Expect(Tokens("Absorb and heal prediction", "basics"),
-    "hlOverride absorbTextMode:head healAbsorbEnabled:head healPredEnabled:head healPredAllHealers:row", "Absorb Basics")
+    "absorbTextMode:head healAbsorbEnabled:head healPredEnabled:head healPredAllHealers:row", "Absorb Basics")
 -- Texture layers: the gradient switch leads its arrows in every slot.
 for slot, part in ipairs({ "Texture layer", "Texture 2", "Texture 3" }) do
     if ui.partByKey[part] then
@@ -204,7 +204,7 @@ local function Write(row, value)
     return before
 end
 local ownLook = Row("Health", "hlOverride")
-local ownBefore = Write(ownLook, true)
+local ownBefore = Write(ownLook, false)
 local gradient = Row("Health", "enableGradient")
 local gradientBefore = Write(gradient, false)
 local strength = Row("Health", "gradientStrength")

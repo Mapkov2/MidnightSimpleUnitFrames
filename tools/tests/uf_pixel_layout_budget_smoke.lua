@@ -30,6 +30,31 @@ local function CheckRestrictedHeaderChildren(w)
     assert(overlay.roundLayout == true and not fill.roundLayout, "status-bar fill or overlay rounding changed")
     assert(not blockedChild._msufPixelLayoutOwned and not blockedRegion._msufPixelLayoutOwned,
         "restricted artwork was marked as owned")
+
+    -- PTR 12.2 can restrict the hierarchy reference itself before a method on
+    -- the child or region can be read. Accessible siblings still get rounded.
+    local owner = w.env.CreateFrame("Frame", nil, w.env.UIParent)
+    local container = w.env.CreateFrame("Frame", nil, owner)
+    local laterChild = w.env.CreateFrame("Frame", nil, container)
+    local laterRegion, publicRegion = container:CreateTexture(), container:CreateTexture()
+    local secretRef = w.Secrets.New("object")
+    local restricted = true
+    function container:GetChildren() return restricted and secretRef or laterChild end
+    function container:GetRegions() return publicRegion, restricted and secretRef or laterRegion end
+    local pixel = w.core.PublicGlobals.MSUF_PixelLayoutRegion
+    stop = w.Secrets.Watch(root .. "/MidnightSimpleUnitFrames/Kernel/MSUF_Util.lua", { strict = true })
+    pixel(owner)
+    violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    assert(publicRegion.roundLayout and not laterChild.roundLayout and not laterRegion.roundLayout,
+        "partial hierarchy setup skipped accessible artwork or touched a restricted reference")
+    restricted = false
+    pixel(owner)
+    assert(laterChild.roundLayout and laterRegion.roundLayout, "revealed descendants did not receive pixel layout")
+    blockedChild.CanBeAccessedInContext, blockedRegion.CanBeAccessedInContext = nil, nil
+    blockedChild.GetObjectType, blockedRegion.GetObjectType = nil, nil
+    pixel(group)
+    assert(blockedChild.roundLayout and blockedRegion.roundLayout, "newly accessible artwork was skipped on retry")
 end
 
 local function Run()

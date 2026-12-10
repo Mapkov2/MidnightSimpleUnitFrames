@@ -110,16 +110,44 @@ assert(OpenGroups() == "Bars", "an editor reopen did not keep just the group ope
 ClickGroup("Bars")
 assert(ui:SetScope("target") and ui:SetScope("player"))
 AssertAllClosed("player after its last group was closed")
-assert(ui:SetScope("all frames") and ui.scope == "all frames" and ui.sharedSample)
+local defaultsUI = assert(M.EditorPilot.Open("all frames"))
+defaultsUI.body:SetSize(1250, 540)
+defaultsUI.inspectorPanel:SetSize(380, 470)
+defaultsUI.listScroll:SetHeight(310)
+defaultsUI:Layout()
+mw:RunTimers()
+local function SwitchScope(scope)
+    local prev = ui
+    if scope == "all frames" then
+        ui = assert(M.EditorPilot.Open("all frames"))
+    else
+        ui = assert(M.EditorPilot.Open(scope))
+    end
+    if prev and prev ~= ui then
+        World.FireScript(prev.body, "OnHide")
+        World.FireScript(ui.body, "OnShow")
+    end
+    if ui.body:GetWidth() < 200 then
+        ui.body:SetSize(1250, 540)
+        ui.inspectorPanel:SetSize(380, 470)
+        ui.listScroll:SetHeight(310)
+        ui:Layout()
+    end
+    mw:RunTimers()
+    return ui
+end
+SwitchScope("all frames")
+assert(ui.scope == "all frames" and ui.sharedSample)
 AssertAllClosed("all frames")
 ClickGroup("Bars")
-assert(ui:SetScope("player") and ui:SetScope("all frames"))
+SwitchScope("player")
+SwitchScope("all frames")
 assert(OpenGroups() == "Bars", "All frames did not keep just the group opened last: " .. OpenGroups())
 ClickGroup("Bars")
 -- Owner 2026-12-06: All frames has the same "Search this page" parts search as the unit scopes. The header with its All / On
 -- filter and the search box show above the list there, and the search narrows the shared parts and clears again.
 for _, scope in ipairs({ "player", "all frames" }) do
-    assert(ui:SetScope(scope))
+    SwitchScope(scope)
     for name, widget in pairs({ title = ui.partsTitle, search = ui.search, all = ui.allFilter, on = ui.onFilter }) do
         assert(widget:IsShown(), scope .. ": the parts header lost its " .. name)
     end
@@ -170,7 +198,7 @@ local function AssertNoStrayText(label)
     end
 end
 for _, scope in ipairs({ "player", "all frames" }) do
-    assert(ui:SetScope(scope))
+    SwitchScope(scope)
     for _, part in ipairs(ui.parts) do
         if not part.sidebarParent then
             assert(ui:SelectPart(part.key) ~= false)
@@ -186,7 +214,7 @@ do
     local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
     local checked = 0
     for _, scope in ipairs({ "player", "all frames" }) do
-        assert(ui:SetScope(scope))
+        SwitchScope(scope)
         for _, part in ipairs(ui.parts) do
             if not part.sidebarParent then
                 assert(ui:SelectPart(part.key, true, nil, "all") ~= false)
@@ -229,8 +257,10 @@ do
     ui:RefreshSelection()
     assert(ui.entries ~= before and Shape(ui.entries) == Shape(before), "a refresh kept the entries")
     before = ui.entries
-    assert(ui:SetScope("player") and ui:SetScope("all frames") and ui.inspectedKey == "Health" and ui.entries ~= before,
-        "a scope change kept the entries")
+    SwitchScope("player")
+    SwitchScope("all frames")
+    assert(ui.inspectedKey == "Health" and ui.entries ~= before,
+        "a page switch kept the entries")
     before = ui.entries
     World.FireScript(ui.body, "OnHide")
     World.FireScript(ui.body, "OnShow")
@@ -277,7 +307,7 @@ do
     assert(Pick("Health", "all", row) ~= bare, "an inspected setting got the plain entries")
     assert(Pick(global) and ui.inspectedSetting == nil)
     -- Unit scopes list a geometry row by what its preview shows, which no refresh announces.
-    assert(ui:SetScope("player"))
+    SwitchScope("player")
     local geometry, plain
     for _, part in ipairs(ui.parts) do
         if not part.sidebarParent and part.settings and #part.settings > 0 then
@@ -293,7 +323,7 @@ do
     local kept = Pick(plain.key)
     Pick(geometry.key)
     assert(Pick(plain.key) == kept, "a unit part with no geometry row built its entries anew")
-    assert(ui:SetScope("all frames"))
+    SwitchScope("all frames")
     -- The folds of the session live on the module: a part pick never resolves the saved menu state.
     ClickGroup("Bars")
     local ensure, ensured = M.EnsurePersistentMenuState, 0
@@ -475,10 +505,10 @@ local function LeftSwitch(part, setting)
 end
 
 local remembered = M.SupportsFrameScope("focus") and "focus" or "target"
-assert(ui:SetScope(remembered))
+SwitchScope(remembered)
 assert(M.Open("home") and M.Open("unitframes"))
 assert(ui.scope == remembered and M.activeKey == "uf_editor", "frame selection lost when opening the editor again")
-assert(M.EditorPilot.Open("target"))
+SwitchScope("target")
 mw:RunTimers()
 local layers = { ui.partByKey["Texture layer"], ui.partByKey["Texture 2"], ui.partByKey["Texture 3"] }
 local fields = {}
@@ -703,7 +733,7 @@ local function CheckAccordion(unit)
         return fields
     end
     local fonts = Basics("Text settings")
-    assert(fonts.fontKey and not fonts.fontShadowDistance and not fonts.fontBaselineOffset)
+    assert(fonts.fontMonochrome and fonts.textBackdrop and fonts.fontTextAlpha and not fonts.fontShadowDistance)
     for _, key in ipairs({ "HP Text", "Power Text" }) do
         local text = Basics(key)
         assert(text.mode and text.size and not text.separator and not text.hide_percent)
@@ -774,7 +804,8 @@ end
 local eliteWanted = (client == "Vanilla" and 1) or (client == "TBC" and 2) or 3
 assert(eliteUnits == eliteWanted, "Elite routing checked " .. eliteUnits .. " of target, focus and boss")
 assert(not M.navButtons.auras3_styling, "duplicate Auras rail item")
-assert(ui:SetScope("all frames"))
+assert(M.navButtons.frame_defaults, "missing Frame Defaults rail item")
+SwitchScope("all frames")
 assert(ui:SelectPart("Health", true, nil, "basics"))
 assert(ui.allButton._msuf2Label:GetText():find("^" .. M.Tr("Full list") .. " %(%d+%)$"))
 local basicHealth = {}
@@ -858,40 +889,39 @@ CheckCastbarTextures("basics")
 CheckCastbarTextures("all")
 local appearanceModel = M.AurasParts.Model
 local appearanceId = "menu2.auras3_styling.auras.style.appearance.icon-style.styleborderenabled"
-for _, name in ipairs({ "Buffs", "Debuffs", "Defensive Buffs", "Dots on target", "External Defensives" }) do
-    local part = assert(ui.partByKey[name])
+do
+    local part = assert(ui.partByKey.Auras)
+    for _, removed in ipairs({ "Buffs", "Debuffs", "Defensive Buffs", "Dots on target", "External Defensives" }) do
+        assert(not ui.partByKey[removed], "Frame Defaults must consolidate " .. removed .. " into Auras")
+    end
     M.EditorShellPanels.List.ShowPart(ui, part)
     local button
     for _, row in ipairs(ui.listRows) do
         if row:IsVisible() and row.hit.part == part and not row.hit.setting then button = row break end
     end
-    World.FireScript(assert(button, name), "OnClick", "LeftButton")
-    assert(ui.inspectedKey == name)
-    local count, shape = 0, nil
+    World.FireScript(assert(button, "Auras"), "OnClick", "LeftButton")
+    assert(ui.inspectedKey == "Auras")
+    local count, shape, skin = 0, nil, nil
     for _, setting in ipairs(part.settings) do
         if setting.control:find(".appearance.icon-style.", 1, true) then
-            assert(setting.prepareValue == part.appearanceKind)
+            assert(setting.prepareValue == "buff" and setting.globalAuraStyle == true)
             count = count + 1
-        elseif setting.control:match("auras3%-icon%-shape$") then shape = setting end
+        elseif setting.control:match("auras3%-icon%-shape$") then shape = setting
+        elseif setting.control:match("%.icon%-skin%.default$") then skin = setting end
     end
-    assert(count == 7 and shape and ui:Reveal("all frames", name, shape))
+    assert(count == 7 and shape and skin and ui:Reveal("all frames", "Auras", shape))
     assert(ui.unitEditorWidgets[shape.key] and not ui.unitEditorWidgets[shape.key]._msuf2EditorTool)
     local palette = ui.actionButtons[1]
     assert(palette.action.label == "Icon Border & Shadow Colors" and palette._msuf2ThreeDotTextures[3]:IsShown()
         and not palette._msuf2Label:IsShown())
-    assert(M.EditorPilot.RevealResult("auras3_styling", {controlId=appearanceId, prepareKind="auraStyleContainer", prepareValue=part.appearanceKind}))
-    local previous = appearanceModel.ReadSharedAppearanceBool(part.appearanceKind, "styleBorderEnabled", false)
-    local stored = mw.core.ProfileFields.CopySnapshot(db.auras3.shared.appearanceIconStyles or {})
+    assert(M.EditorPilot.RevealResult("auras3_styling", {controlId=appearanceId, prepareKind="auraStyleContainer", prepareValue="buff"}))
+    local previous = appearanceModel.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false)
     local toggle = ui.unitEditorWidgets[ui.inspectedSetting.key]
     World.FireScript(toggle, "OnClick", "LeftButton")
     local styles = db.auras3.shared.appearanceIconStyles
-    assert(styles[part.appearanceKind].styleBorderEnabled == not previous)
     for _, choice in ipairs(M.SHARED_AURA_STYLE_CONTAINER_VALUES) do
         local kind = choice.value
-        if kind ~= part.appearanceKind then
-            local old, current = stored[kind] or {}, styles[kind] or {}
-            assert(old.styleBorderEnabled == current.styleBorderEnabled, name .. " edited " .. kind)
-        end
+        assert(styles[kind] and styles[kind].styleBorderEnabled == not previous, "global Icon Border must sync " .. kind)
     end
     World.FireScript(toggle, "OnClick", "LeftButton")
 end
@@ -901,7 +931,7 @@ assert(not M.EditorPilot.RevealResult("auras3_buffs", {controlId=appearanceId:gs
 for _, kind in ipairs({ "buff", "debuff" }) do
     local page = "auras3_" .. kind .. "s"
     assert(M.EditorPilot.RevealResult(page, {controlId="menu2." .. page .. ".auras.style.lane." .. kind .. ".auras3-icon-shape"}))
-    assert(ui.inspectedSetting.prepareValue == kind)
+    assert(ui.inspectedSetting.prepareValue == "buff" and ui.inspectedSetting.globalAuraStyle)
     for _, frame in ipairs({ "buffs", "debuffs" }) do
         assert(M.EditorPilot.RevealResult(page, {controlId="menu2." .. page .. ".auras.style.appearance.blizzard-aura-frames.hide-" .. frame}))
     end
@@ -915,7 +945,7 @@ if client == "Mainline" then
     assert(M.EditorPilot.RevealResult("auras3_styling", {controlId=motion .. "externals.animate-new-icons"}))
     assert(ui.inspectedSetting.savedKey == "auras3.shared.animateNewIcons")
 end
-assert(M.EditorPilot.Open("player"))
+SwitchScope("player")
 local cfg = mw.env.MSUF_DB.player
 cfg.hpBarAlpha, cfg.hpBgAlpha, cfg.powerBarAlpha, cfg.powerBarBgAlpha = .85, .44, .65, .35
 cfg.oocFadeEnabled, cfg.oocFadeAlpha = true, .45
@@ -966,7 +996,8 @@ end
 CheckOpacityLinks("pet")
 CheckOpacityLinks("player")
 local function CheckWholePalette(scope)
-    assert(ui:SetScope(scope) and ui:SelectPart("Whole frame"))
+    SwitchScope(scope)
+    assert(ui:SelectPart("Whole frame"))
     local palette = assert(ui.headerPalette, "missing whole frame palette " .. scope)
     assert(palette:IsVisible() and palette:GetParent() == ui.inspector and palette._msuf2ThreeDotTextures[3]:IsShown())
     local targets, open = nil, M.Widgets.OpenColorContextPicker

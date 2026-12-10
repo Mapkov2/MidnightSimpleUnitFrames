@@ -115,7 +115,9 @@ function Test-ForbiddenArtifactPath {
     $normalized = $RelativePath.Replace('\', '/').Trim('/')
     if (-not $normalized) { return $false }
 
-    $segments = @($normalized -split '/')
+    # The editor loads this Tools directory as addon code.
+    $policyPath = $normalized -creplace '^(MidnightSimpleUnitFrames_Options/Shell/Menu2)/Tools(?=/|$)', '$1'
+    $segments = @($policyPath -split '/')
     $forbiddenDirectories = @(
         "_local_workflows", "graphify-out", "docs", "doc", "test", "tests",
         "tools", "scripts", "__pycache__", "_backups", "backups"

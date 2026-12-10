@@ -49,6 +49,18 @@ if flavor == "Mainline" then
     local first = api.SearchPages(query)[1]
     assert(first and first.exactTarget and first.exactTarget.settingKey == setting, "whole-label typo: " .. query)
 end
+if flavor == "Mainline" and locale == "enUS" then
+    Ready()
+    for query, key in pairs({ ["player health bar texture"] = "player.healthBarTexture",
+        ["target health gradient strength"] = "target.gradientStrength", ["target.gradientStrength"] = "target.gradientStrength",
+        ["party member targets bar texture"] = "gf_party.targetsBarTexture" }) do
+        local first = api.SearchPages(query)[1]
+        assert(first and first.exactTarget and first.exactTarget.settingKey == key, "wrong cold editor destination: " .. query)
+    end
+    for _, row in ipairs(api.SearchPages("raid member targets bar texture")) do
+        assert(not row.exactTarget or row.exactTarget.settingKey ~= "gf_party.targetsBarTexture", "Raid query opened Party")
+    end
+end
 local keys = { "general.classPowerPreviewGuidesEnabled", "general.classPowerPreviewAnimate" }
 for _, key in ipairs(keys) do local row=assert(Find(key), "cold setting missing: "..key); assert(Ranked(row), "cold query rank: "..key) end
 for _, suffix in ipairs({ "castbar.text.color.reset", "status.text.color.reset", "spell.custom.add" }) do
@@ -101,6 +113,42 @@ for _, suffix in ipairs({ "castbar.text.color.reset", "status.text.color.reset",
     Ready()
     assert(selected and anchored and exact, "action route failed: " .. suffix)
     assert(Visible(row.exactTarget.controlId), "action target hidden: " .. suffix)
+end
+if flavor == "Mainline" and locale == "enUS" then
+    for _, target in ipairs({ { "player add custom buff", "player", "Aura lists" },
+        { "anchor to cooldown manager", "all frames", "Whole frame" } }) do
+        Ready()
+        local result = assert(api.SearchPages(target[1])[1], target[1])
+        local opened, anchored, exact = api.OpenSearchTarget(result.key, target[1], result.label, nil, result.route, result.exactTarget)
+        Ready()
+        local editor = M.cache[target[2] == "all frames" and "frame_defaults" or "uf_editor"].editorUI
+        assert(opened and anchored and exact and editor.scope == target[2], "wrong editor for " .. target[1])
+        assert(target[3] == "Aura lists" and editor.auraListEntry or editor.inspectedKey == target[3], "wrong part for " .. target[1])
+    end
+end
+if locale == "enUS" then
+    local examples = {
+        { "target health gradient strength", "target", "target.gradientStrength" },
+        { "target.gradientStrength", "target", "target.gradientStrength" },
+    }
+    if flavor == "Forever" then
+        examples[#examples + 1] = { "Highlight priority order", "all frames", "general.hlPrioOrder" }
+        examples[#examples + 1] = { "player eating drinking text anchor", "player", "player.statusConsumptionTextAnchor" }
+        examples[#examples + 1] = { "player eating drinking text layer", "player", "player.statusConsumptionTextLayer" }
+    elseif flavor == "TBC" or flavor == "Mists" then
+        examples[#examples + 1] = { "arena spell text color", "arena", "general.arenaCastSpellNameColorB" }
+        if flavor == "Mists" then examples[#examples + 1] = { "boss portrait background color", "boss", "boss.portraitBgColorB" } end
+    end
+    for _, sample in ipairs(examples) do
+        Ready()
+        local result = assert(api.SearchPages(sample[1])[1], sample[1])
+        assert(result.exactTarget and result.exactTarget.settingKey == sample[3], "first hit: " .. sample[1])
+        local opened, anchored, exact = api.OpenSearchTarget(result.key, sample[1], result.label, nil, result.route, result.exactTarget)
+        Ready()
+        local editor = (sample[2] == "all frames" and M.cache.frame_defaults or M.cache.uf_editor).editorUI
+        assert(opened and anchored and exact and editor.scope == sample[2]
+            and editor.inspectedSetting.savedKey == sample[3], "wrong editor control: " .. sample[1])
+    end
 end
 assert(general.classPowerPreviewGuidesEnabled == false and general.classPowerPreviewAnimate == false, "navigation changed preview preferences")
 print("search_open_gaps_smoke " .. flavor .. " " .. locale .. ": cold controls and navigation passed")

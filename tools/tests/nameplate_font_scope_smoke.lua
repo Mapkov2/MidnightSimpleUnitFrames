@@ -27,12 +27,18 @@ local mw = MenuWorld.Open(root, flavor, { page = "opt_fonts", beforeCore = funct
     end
 end })
 local M, db = mw.M, mw.env.MSUF_DB
+local function ShowNameShortening()
+    local section = assert(M.cache.opt_fonts.sections.fonts_name_shortening)
+    assert(M.Widgets.EnsureSectionContent(section) ~= false)
+end
+ShowNameShortening()
 local globalKey, globalSize = db.general.fontKey, db.general.fontSize
 local characterParts = "name_shortening.character_name_parts"
 assert((rows[characterParts] ~= nil) == (flavor == "Forever"), "wrong Shared character-name visibility")
 rows[characterParts], rows["menu2.opt_fonts.name_shortening.scopeNotice"] = nil, nil
 scopeOptions.setValue("nameplates")
 mw:RunTimers()
+ShowNameShortening()
 assert(M.GlobalPage.CurrentFontScope() == "nameplates", "nameplate font scope not selectable")
 assert(not rows[characterParts], "Nameplates duplicates Shared character names")
 assert(not rows["menu2.opt_fonts.name_shortening.scopeNotice"], "Nameplates repeats the scope notice in Name Shortening")

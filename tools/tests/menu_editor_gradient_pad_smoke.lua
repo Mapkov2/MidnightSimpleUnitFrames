@@ -42,8 +42,13 @@ local function Open(scope)
         mw:RunTimers()
         ui = M.cache.gf_editor and M.cache.gf_editor.editorUI
         if not ui then return end
+    elseif scope == "all frames" then
+        if not M.Open("frame_defaults") then return end
+        mw:RunTimers()
+        ui = assert(M.cache.frame_defaults.editorUI)
+        mw:RunTimers()
     else
-        if not M.Open(scope == "all frames" and "unitframes" or "uf_" .. scope) then return end
+        if not M.Open("uf_" .. scope) then return end
         mw:RunTimers()
         ui = assert(M.cache.uf_editor.editorUI)
         if not ui:SetScope(scope) then return end
@@ -192,14 +197,15 @@ local function CheckReveal(ui, pad, label)
             { controlId = arm.control, prepareKind = kind, prepareValue = view } }) do
             local shared = not exact.settingKey and arm.page == "opt_bars" and home ~= "all frames"
             local target, partKey = ui, pad.part.key
-            if shared then target, partKey = assert(M.cache.uf_editor.editorUI), "Bar gradients" end
-            if ui.scope ~= home then assert(ui:SetScope(home)) end
+            if shared then target, partKey = Open("all frames"), "Bar gradients" end
+            if ui.scope ~= home or M.activeKey ~= ui.ctx.key then ui = Open(home) end
             assert(ui:SelectPart(pad.part.key, true, nil, "basics"))
             ui.revealSetting = nil
             mw:RunTimers()
             local how = label .. ": reveal of " .. edge .. " by " .. (exact.controlId and "id" or "") .. (exact.settingKey and "key" or "")
             assert(M.EditorPilot.RevealResult(arm.page, exact), how .. " failed")
             mw:RunTimers()
+            if shared then target = assert(M.cache.frame_defaults.editorUI) end
             assert(target.inspectedKey == partKey and target.scope == (shared and "all frames" or home), how .. " opened " ..
                 tostring(target.inspectedKey) .. "/" .. tostring(target.scope))
             local key, leadKey = arm.key, pad.lead.key
@@ -215,7 +221,7 @@ local function CheckReveal(ui, pad, label)
             assert(lead:IsVisible() and lead:GetParent().arms, how .. " did not open the pad")
         end
     end
-    if ui.scope ~= home then assert(ui:SetScope(home)) end
+    if ui.scope ~= home or M.activeKey ~= ui.ctx.key then Open(home) end
     -- A shared control revealed from a group editor opens All frames of the unit editor; the group editor opens again for the
     -- checks that follow, as a user returns to it.
     if M.cache.gf_editor and M.cache.gf_editor.editorUI == ui and M.activeKey ~= "gf_editor" then

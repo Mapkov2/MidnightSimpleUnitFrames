@@ -211,14 +211,19 @@ if only == nil or only == 2 then
     local hp = assert(HandleOf(box, "unit", "hp"), "no hp handle on target")
     assert(M.PreviewSelectionBar.SelectHandle(box, hp, "click"))
     assert(ui.inspectedKey == "HP Text", "target tab opened over the list tool, a click on its HP text inspects " .. tostring(ui.inspectedKey))
-    -- All frames shows the shared sample, not the unit box
+    -- Frame Defaults shows the shared sample on its own page, not the unit box
     ui, box = OpenEditor("unit", "player")
     ui:SelectPart("Buffs") mw:RunTimers()
     Tool(ui, "Buffs")
-    assert(ui:SetScope("all frames")) mw:RunTimers()
-    assert(ui.sharedSample and not box:IsShown(), "All frames opened over the list tool, the unit preview stayed on screen")
-    assert(ui.sharedSample.part == ui.inspectedKey, "All frames opened over the list tool, the sample shows " .. tostring(ui.sharedSample.part)
-        .. " and the part is " .. tostring(ui.inspectedKey))
+    local defaults = assert(M.EditorPilot.Open("all frames"))
+    World.FireScript(ui.body, "OnHide")
+    defaults.body:SetSize(1250, 540)
+    defaults.inspectorPanel:SetSize(380, 470)
+    defaults:Layout()
+    mw:RunTimers()
+    assert(defaults.sharedSample and not box:IsShown(), "Frame Defaults opened over the list tool, the unit preview stayed on screen")
+    assert(defaults.sharedSample.part == defaults.inspectedKey, "Frame Defaults opened over the list tool, the sample shows "
+        .. tostring(defaults.sharedSample.part) .. " and the part is " .. tostring(defaults.inspectedKey))
     -- A status icon picked in the click the list tool is left by: its size row opens even for an icon that is not placed.
     ui, box = OpenEditor("unit", "player")
     assert(ui.mod.adapter.SetPresence(ui.partByKey["status:statusPvp"], "player", false) ~= false)

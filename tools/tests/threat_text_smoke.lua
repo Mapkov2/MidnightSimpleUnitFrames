@@ -1061,7 +1061,7 @@ local function LoadUnitPage(pageFile, client)
         -- other Menu2 file does; in game MSUF.UF is published long before
         -- the LoadOnDemand Options addon loads this page.
         -- The copy engine also reads the PvP badge rule of the status compile at load (d49a9119bf).
-        UF = { GetFrame = function() return nil end,
+        UF = { elements = {}, GetFrame = function() return nil end,
             Config = { Status = { SupportsPVPFactionBadge = function() return false end } } },
         ExportPublic = function() end,
         Translate = function(text) return text end,
@@ -1148,7 +1148,7 @@ do
         return out
     end
     local function PreviewRows(client)
-        local main = { Client = client, MSUF2 = { PipeRows = PipeRows } }
+        local main = { Client = client, UF = { elements = {} }, MSUF2 = { PipeRows = PipeRows } }
         -- The preview family reads the namespace through the client's _G.MSUF alias.
         local clientAlias = rawget(_G, "MSUF")
         _G.MSUF = main
@@ -1248,6 +1248,8 @@ do
         box:Show(); box.canvas:SetSize(600, 260)
         Preview.statusPreviewMode = "all"
         local function Paint()
+            -- The fixture edits the DB directly. Settings setters announce those writes to the scene compiler.
+            mw.core.ApplyService.NoteWrite()
             Preview.Refresh(box, "SETTINGS")
             return box.mock._body
         end

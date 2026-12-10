@@ -265,8 +265,7 @@ assert(not Button("MSUF Suite Setup") and not Button("Redo Suite Setup"), "Suite
 CheckButton("Frame Presets")
 CheckButton("Wago Profiles")
 
--- The frame setup belongs to a fresh install with the Suite installed; every other record owes no scene and holds
--- no Suite installer, whatever 7.0 left in the saved lifecycle.
+-- Fresh installs offer the compact frame setup on supported clients.
 local FL = core.FirstLoad6
 local forever = core.Client.SupportsOnboardingScenes == false
 assert(forever == (flavor == "Forever"), "fixture client does not match the flavor")
@@ -281,21 +280,16 @@ end
 local function Owed() return FL:ShouldShowDashboard() or FL:IsFirstRunPending() end
 installed = false
 Arm("fresh", "pending")
-assert(not Owed(), "a fresh install without the Suite owes no setup")
--- The dev replay refuses without a Suite: re-arming would show nothing now and open the setup unasked once a Suite arrives.
-do
-    local printed, print = {}, mw.env.print
-    mw.env.print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") end
-    core.SlashCommands.Dispatch("firstload")
-    mw.env.print = print
-    assert(FL:GetState().installReason == "no_saved_variables", "/msuf firstload re-armed a setup that cannot continue without the Suite")
-    assert(#printed == 1 and printed[1]:find("needs the MSUF Suite", 1, true), "/msuf firstload did not say why it refused")
-end
+assert(Owed() == not forever, "standalone fresh setup ignored client onboarding support")
+core.SlashCommands.Dispatch("firstload")
+assert(FL:GetState().installReason == "debug_forced_fresh" and Owed(), "standalone setup could not be replayed")
 SelectHome(true)
+assert(M.IsUnitFrameSetupActive() and Button("Apply and reload"), "standalone first run did not offer frame setup")
+Button("Open full settings"):Click()
+Settle()
 assert(not M.IsUnitFrameSetupActive() and Button("Frame Presets") and Button("Wago Profiles"),
-    "a no-Suite install must show the Dashboard, not a setup scene by itself")
--- Only the Frame Presets button opens the scene without the Suite: one step, no Suite wording, Done applies the chosen
--- preset and returns to the Dashboard.
+    "leaving standalone setup did not return to the Dashboard")
+Arm("fresh", "pending")
 local function SceneTexts()
     local texts = {}
     local function Collect(parent)
@@ -313,7 +307,7 @@ local function SceneTexts()
 end
 Button("Frame Presets"):Click()
 Settle()
-assert(M.IsUnitFrameSetupActive() and Button("Done") and Button("Import a profile") and Button("Wago Profiles")
+assert(M.IsUnitFrameSetupActive() and Button("Apply and reload") and Button("Import a profile") and Button("Wago Profiles")
     and Button("Open full settings"), "the Frame Presets button did not open the no-Suite setup")
 assert(not Button("Preview a complete layout") and not Button("Continue with these frames"),
     "the Suite-only buttons showed without the Suite")
@@ -326,17 +320,23 @@ picker:SetValue("default")
 picker._msuf2OnValueChanged("default")
 -- The fixture has no factory defaults, so it records the profile calls instead of running them.
 local createProfile, switchProfile = mw.env.MSUF_CreateProfile, mw.env.MSUF_SwitchProfile
-local created, switched = {}, {}
+local created, switched, reloads, cues = {}, {}, 0, 0
+local reload, playSound = mw.env.ReloadUI, mw.env.PlaySound
+mw.env.ReloadUI = function() reloads = reloads + 1 end
+mw.env.PlaySound = function(id) if id == 888 then cues = cues + 1 end end
+general.muteMenuSounds = false
 mw.env.MSUF_CreateProfile = function(name) created[#created + 1] = name return true end
 mw.env.MSUF_SwitchProfile = function(name) switched[#switched + 1] = name return true end
-Button("Done"):Click()
+Button("Apply and reload"):Click()
 Settle()
 mw.env.MSUF_CreateProfile, mw.env.MSUF_SwitchProfile = createProfile, switchProfile
 assert(#created == 1 and created[1] == "MSUF Default" and switched[1] == "MSUF Default",
     "Done did not apply the chosen preset as a new profile")
-assert(not M.IsUnitFrameSetupActive() and M.activeKey == "home" and Button("Frame Presets") and not Button("Done"),
-    "Done did not return to the Dashboard")
-assert(FL:GetState().status == "completed", "Done must complete the setup lifecycle")
+assert(not M.IsUnitFrameSetupActive() and reloads == 1 and cues == 1,
+    "standalone setup did not finish with a reload and the level-up cue")
+assert(FL:GetState().status == "completed", "Apply and reload must complete the setup lifecycle")
+SelectHome(true)
+assert(Button("Frame Presets") and not Button("Apply and reload"), "reopening the menu still shows completed setup")
 for _, status in ipairs({ "pending", "active", "later", "completed", "dismissed" }) do
     for _, withSuite in ipairs({ false, true }) do
         installed = withSuite
@@ -364,7 +364,7 @@ assert(FL:ShouldShowDashboard() and FL:IsFirstRunPending(), "the debug reset mus
 SelectHome(true)
 assert(M.IsUnitFrameSetupActive() and Button("Preview a complete layout") and Button("Continue with these frames"),
     "fresh install with the Suite did not show the frame setup")
-assert(not Button("Done"), "the Suite setup must continue to the Suite, not end in Done")
+assert(not Button("Apply and reload"), "the Suite setup must continue to the Suite, not end in Done")
 assert(Button("Open full settings"), "setup has no exit"):Click()
 Settle()
 assert(FL:GetState().status == "dismissed" and not Owed(), "leaving the setup must persist and return to the dashboard")
@@ -438,5 +438,69 @@ Settle()
 assert(installerCalls == callsBefore + 1 and not M.IsUnitFrameSetupActive(), "full-layout choice did not open the normal Suite installer")
 assert(mw.env.MSUF_ActiveProfile == originalProfile and general.msufUiScale == originalScale,
     "previewing Suite layouts applied a Core preset or changed its scale")
+
+-- Verify live settings, profile isolation, and the inherited group-color edge through the real setup and profile APIs.
+installed = false
+local function SelectStyle(label, mode)
+    local dropdown = assert(Find(M.cache.home.wrapper, function(widget)
+        return widget._msuf2OnValueChanged and widget._msuf2Title:GetText() == M.Tr(label)
+    end), label)
+    dropdown:SetValue(mode)
+    dropdown._msuf2OnValueChanged(mode)
+    return dropdown
+end
+-- This menu fixture does not simulate the unrelated native modules the full profile switch starts.
+-- Copying and color application use the real profile storage and apply service.
+mw.env.MSUF_SwitchProfile = function(name)
+    local profile = assert(mw.env.MSUF_GlobalDB.profiles[name])
+    local key = core.Require("MSUF_GetCharKey", "dashboard setup test")()
+    mw.env.MSUF_GlobalDB.char[key].activeProfile = name
+    mw.env.MSUF_ActiveProfile, mw.env.MSUF_DB = name, profile
+    return true
+end
+local before = mw.env.MSUF_DB
+before.general.barMode, before.general.enableHealthGradient, before.gf_party.gfBarMode = "gradient", false, nil
+before.general.healthGradientLowR = .2
+local oldUnitMode = before.player.healthColorMode
+assert(M.Open("home"))
+assert(M.OpenUnitFrameSetup())
+Settle()
+SelectStyle("Preset", "current")
+local unit = SelectStyle("Unit Frame Colors", "gradient")
+local group = SelectStyle("Group Frame Colors", "profile")
+local unitLeft, unitRight = Span(unit, unit:GetParent():GetWidth())
+local groupLeft, groupRight = Span(group, group:GetParent():GetWidth())
+assert(unitLeft >= 20 and unitRight < groupLeft and groupRight <= unit:GetParent():GetWidth() - 20,
+    "health color dropdowns overlap at desktop width")
+assert(mw.env.MSUF_DB == before and not before.general.enableHealthGradient and before.player.healthColorMode == oldUnitMode,
+    "changing the selection wrote into the active profile before applying")
+Button("Apply and reload"):Click()
+Settle()
+local styled = mw.env.MSUF_DB
+assert(styled ~= before and before.general.healthGradientLowR == .2 and before.player.healthColorMode == oldUnitMode,
+    "colors were written into the original saved profile")
+assert(styled.player.healthColorMode == "GRADIENT" and styled.general.enableHealthGradient
+    and styled.general.healthGradientLowR == 1 and styled.general.healthGradientMidG == 1
+    and styled.general.healthGradientHighR == 0 and styled.general.healthGradientHighG == 1,
+    "unit frames did not receive the staged red/yellow/green gradient")
+assert(styled.gf_party.gfBarMode == "CLASS", "unit gradient changed a group left on its effective profile colors")
+assert(reloads == 2 and cues == 3, "standalone and shared launch feedback did not fire exactly once per success")
+
+width = 428
+assert(M.Open("home"))
+assert(M.OpenUnitFrameSetup())
+Settle()
+unit = SelectStyle("Unit Frame Colors", "dark")
+group = SelectStyle("Group Frame Colors", "gradient")
+assert(select(5, unit:GetPoint()) - select(5, group:GetPoint()) == 48, "compact setup did not stack the color choices")
+Button("Apply and reload"):Click()
+Settle()
+styled = mw.env.MSUF_DB
+assert(styled.player.healthColorMode == "DARK"
+    and styled.gf_party.gfBarMode == "GRADIENT" and styled.gf_party.healthGradientLowR == 1
+    and styled.gf_party.healthGradientMidG == 1 and styled.gf_party.healthGradientHighG == 1,
+    "global frame preset failed to apply independent group and unit styles")
+assert(reloads == 3 and cues == 4, "a completed compact setup did not reload once")
+mw.env.ReloadUI, mw.env.PlaySound, mw.env.MSUF_SwitchProfile = reload, playSound, switchProfile
 
 print("PASS Dashboard resize, Changelog tabs, frame setup lifecycle, first-run persistence and Suite Setup (" .. flavor .. ")")

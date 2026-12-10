@@ -30,8 +30,8 @@ local ROUTES = {
     opt_bars = { title = "MSUF Bars", version = 19, owner = "EditorPilot", scope = ALL, part = "Health" },
     opt_castbar = { title = "MSUF Castbar", version = 6, owner = "EditorPilot", scope = ALL, part = "Castbar" },
     classpower = { title = "MSUF Class Resources", version = 23, owner = "EditorPilot", scope = "player", part = "Class resource" },
-    auras3_buffs = { title = "Global Aura Appearance: Buffs", version = 25, owner = "EditorPilot", scope = ALL, part = "Buffs" },
-    auras3_debuffs = { title = "Global Aura Appearance: Debuffs", version = 25, owner = "EditorPilot", scope = ALL, part = "Debuffs" },
+    auras3_buffs = { title = "Global Aura Appearance: Buffs", version = 25, owner = "EditorPilot", scope = ALL, part = "Auras" },
+    auras3_debuffs = { title = "Global Aura Appearance: Debuffs", version = 25, owner = "EditorPilot", scope = ALL, part = "Auras" },
     auras3_styling = { title = "Aura Style", version = 53, views = AURA_VIEW, owner = "EditorPilot", scope = ALL, part = "Auras" },
     gf_layout = { title = "MSUF Group Layout", version = 31, views = { "gfScope" }, owner = "GroupEditor" },
     gf_bars = { title = "MSUF Group Dispel Overlay", version = 22, owner = "GroupEditor", part = "Dispel" },
@@ -170,6 +170,36 @@ for page, request in pairs(EDIT_MODE) do
 end
 mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest = nil
 
+-- A sizing result stores the tier as its primary preparation. The editor row for
+-- the chosen group's real setting may instead carry its group selector.
+for _, example in ipairs({
+    { field = "scaleat10", key = "gf_party.scaleAt10", tier = "tier10", tab = "party" },
+    { field = "excludehiddengroups", key = "gf_raid.excludeHiddenGroups", tier = "general", tab = "raid" },
+}) do
+    local exact = { controlId = "menu2.gf_layout.group.field." .. example.field, settingKey = example.key,
+        prepareKind = "groupSizingTab", prepareValue = example.tier }
+    calls = {}
+    M.EditorPilot.RevealResult("gf_layout", exact)
+    Check(#calls == 1 and calls[1].owner == "GroupEditor" and calls[1].scope == example.tab,
+        "an exact sizing result failed to reach " .. example.key)
+    exact.prepareValue = "tier40"
+    calls = {}
+    M.EditorPilot.RevealResult("gf_layout", exact)
+    Check(#calls == 0, "a sizing result accepted the wrong tier for " .. example.key)
+end
+
+-- Detached player power text now shares its delimiter with the native Player Power Text control.
+local oldDelimiter = { controlId = "menu2.classpower.advanced.detached.power.text.sep",
+    settingKey = "player.powerTextSeparator", prepareKind = "classPowerWorkspace", prepareValue = "power" }
+calls = {}
+M.EditorPilot.RevealResult("classpower", oldDelimiter)
+Check(#calls == 1 and calls[1].owner == "EditorPilot" and calls[1].scope == "player",
+    "the detached power delimiter search result missed the Player editor")
+oldDelimiter.settingKey = "player.textSeparator"
+calls = {}
+M.EditorPilot.RevealResult("classpower", oldDelimiter)
+Check(#calls == 0, "the detached power delimiter accepted the health text setting")
+
 -- Section 3: a search result of a control reveals on the scope its page picks. The first row of each editor source's page opens the
 -- editor tab it was found on (a unit page always its own unit); the recorders stop the reveal there.
 local function Tabs(moduleName, tabs)
@@ -178,27 +208,40 @@ local function Tabs(moduleName, tabs)
         for _, tab in ipairs(tabs) do
             for _, part in ipairs(mod.adapter.Parts(tab)) do
                 for _, row in ipairs(part.settings) do
-                    if row.page == page and row.control and not row.ownLookCopy then coroutine.yield(tab, row) end
+                    if row.page == page and row.control and not row.ownLookCopy then
+                        coroutine.yield(tab, row)
+                    elseif row.aliases and not row.ownLookCopy then
+                        local prefix = "menu2." .. page .. "."
+                        for _, alias in ipairs(row.aliases) do
+                            if alias:sub(1, #prefix) == prefix then coroutine.yield(tab, { control = alias, savedKey = row.savedKey }) end
+                        end
+                    end
                 end
             end
         end
     end
 end
-local unitTabs, groupTabs = { ALL }, {}
+local unitTabs, groupTabs = {}, {}
 for _, unit in pairs(unitOf) do unitTabs[#unitTabs + 1] = unit end
 table.sort(unitTabs)
 for scope in pairs(M.EditorShell.Module("groupframes").spec.scopeLabels) do groupTabs[#groupTabs + 1] = scope end
 table.sort(groupTabs)
-local scanners = { { Tabs("unitframes", unitTabs), "EditorPilot" }, { Tabs("groupframes", groupTabs), "GroupEditor" } }
+local scanners = {
+    { Tabs("unitframes", unitTabs), "EditorPilot", function(p) return unitOf[p] ~= nil or p == "classpower" end },
+    { Tabs("framedefaults", { ALL }), "EditorPilot", function(p) return unitOf[p] == nil and p ~= "classpower" end },
+    { Tabs("groupframes", groupTabs), "GroupEditor" },
+}
 local function RevealOne(page)
     for _, scanner in ipairs(scanners) do
-        local rows = coroutine.wrap(function() scanner[1](page) end)
-        for tab, row in rows do
-            calls = {}
-            M.EditorPilot.RevealResult(page, { controlId = row.control, settingKey = row.savedKey })
-            if #calls == 1 then
-                SameRoute(page .. " result " .. row.control, calls[1], { owner = scanner[2], scope = unitOf[page] or tab })
-                return true
+        if not scanner[3] or scanner[3](page) then
+            local rows = coroutine.wrap(function() scanner[1](page) end)
+            for tab, row in rows do
+                calls = {}
+                M.EditorPilot.RevealResult(page, { controlId = row.control, settingKey = row.savedKey })
+                if #calls == 1 then
+                    SameRoute(page .. " result " .. row.control, calls[1], { owner = scanner[2], scope = unitOf[page] or tab })
+                    return true
+                end
             end
         end
     end

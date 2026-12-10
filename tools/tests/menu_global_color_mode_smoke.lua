@@ -31,11 +31,10 @@ local EDITOR_MODE_ID = "menu2.opt.colors.advanced.appearance.bar.mode"
 local editor
 local function EditorModeControl()
     if not editor then
-        editor = assert(M.EditorPilot.Open("target"))
+        editor = assert(M.EditorPilot.Open("all frames"))
         editor.body:SetSize(1250, 540)
         editor.inspectorPanel:SetSize(380, 470)
         editor:Layout()
-        assert(editor:SetScope("all frames"))
         assert(editor:SelectPart("Health", true, nil, "basics"))
         Settle()
     end

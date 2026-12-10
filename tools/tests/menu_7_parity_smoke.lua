@@ -10,8 +10,10 @@
 -- the control stays reachable in another place, the route to it), and the controls 8.0 replaced, each with the route to the
 -- same destination that this test walks.
 -- "report" also prints the kept-by-another-control, renamed and not-compared lists.
-local root = assert(arg[1], "root required"):gsub("\\", "/"):gsub("/$", "")
-local flavor = arg[2] or "Mainline"
+local observe = ...
+if type(observe) ~= "table" then observe = nil end
+local root = assert(observe and observe.root or arg[1], "root required"):gsub("\\", "/"):gsub("/$", "")
+local flavor = observe and observe.flavor or arg[2] or "Mainline"
 local report = arg[3] == "report"
 local FIXTURE = root .. "/tools/fixtures/menu-7-parity/"
 local CLIENT_BITS = { Mainline = 1, Forever = 2, Vanilla = 4, TBC = 8, Mists = 16 }
@@ -53,8 +55,14 @@ local manifest, provenance = LoadManifest()
 -- 2. The 8.0 side.
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = World.Open(root, flavor, { open = false, clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
-    beforeCore = World.InstallNativeUnitInputs })
+    beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        if world.client.isClassic then world.env.GetPetExperience = function() return 0, 100 end end
+    end })
 local M, env, core = mw.M, mw.env, mw.core
+if observe then observe.start(M) end
+-- The 7.0 manifest records the regular Dashboard after the first-run choice.
+core.FirstLoad6:Dismiss("existing_installation")
 local Specs, Schema, Records = M.EditorSpecs, M.ControlSchema, M.RuntimeControlCatalog
 -- The manifest was built on a client that can drive a GCD bar: 7.0's index build gives every client the probe's API and
 -- lets the client's own probe drop the rows in game (.github/scripts/search_static_index_project.lua). The same here.
@@ -145,6 +153,7 @@ local function Declared(scope, part)
         local spec, record = widget._msuf2ControlSchema, Records.GetForWidget(widget)
         local where = scope and "editor" or entry.page and "page:" .. entry.page
         if spec and spec.id and where then
+            if observe then observe.widget(scope, part, widget, record, spec, entry.page) end
             if part then Member(scope, part, spec.id) end
             Offer(scope or where, spec.id, record and record.label or spec.labelKey, where)
             Writes(scope or where, record and record.settingKey, widget)
@@ -188,6 +197,7 @@ local function WalkEditor(ui, rows)
                     local built = (not adapter.IsAvailable or adapter.IsAvailable(s, scope)) and (s.ephemeral or s.kind == "tool"
                         or Specs.Row(s, Specs.ScopeOf(ui, s)) ~= nil)
                     if built and s.control then
+                        if observe then observe.row(ui, part, s) end
                         unbuilt[scope .. "\t" .. BareId(s.control)] = nil
                         Member(scope, part.key, s.control)
                         Offer(scope, s.control, s.label, "editor")
@@ -236,7 +246,8 @@ local function WalkEditor(ui, rows)
 end
 core.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(env.MSUF_DB) end
 local function WalkEditors(rows)
-    WalkEditor(assert(M.EditorPilot.Open(GLOBAL), "the unit editor did not open"), rows)
+    WalkEditor(assert(M.EditorPilot.Open(GLOBAL), "the frame defaults editor did not open"), rows)
+    WalkEditor(assert(M.EditorPilot.Open("player"), "the unit editor did not open"), rows)
     WalkEditor(assert(M.GroupEditor.Open("party"), "the group editor did not open"), rows)
 end
 WalkEditors(true)
@@ -284,7 +295,7 @@ ReadKeptPages()
 -- of a custom aura group that holds debuffs. Asked again in that state.
 local function ReadOtherStates()
     local Backend = core.Castbars.Backend
-    for _, tab in ipairs(M.EditorPilot.Open(GLOBAL).mod.adapter.ScopeTabs()) do
+    for _, tab in ipairs(M.EditorPilot.Open("player").mod.adapter.ScopeTabs()) do
         local unit = tab.value
         local backendKey = unit ~= GLOBAL and Backend.BackendKey(unit)
         if backendKey then env.MSUF_DB.general[backendKey] = "HIDE" end
@@ -481,6 +492,7 @@ local function Lost(row)
     local exception = Excepted(row)
     local route = exception and exception.proof ~= "-" and (exception.proof:gsub("{scope}", row.scope):gsub("{page}", row.page))
     if exception and (not route or Proven(route)) then
+        if observe then observe.migration(row, exception.class, route or exception.reason) end
         if exception.class == "approved" then
             approved[#approved + 1] = row.line .. "\t" .. exception.reason .. (route and "\t8.0: " .. route or "")
         else
@@ -510,6 +522,7 @@ local function Compare(row)
     local label = HasId(row)
     if label ~= nil then
         kept = kept + 1
+        if observe then observe.migration(row, "control", label) end
         if label ~= "" and row.label ~= "" and label ~= row.label and M.Tr(row.label) ~= label then
             renamed[#renamed + 1] = row.line .. "\t8.0: " .. label
         end
@@ -526,21 +539,33 @@ local function Compare(row)
     end
     if covered then
         kept = kept + 1
+        if observe then observe.migration(row, "replacement", row.action ~= "" and row.action or table.concat(row.keys, "|")) end
         changed[#changed + 1] = row.line
     else
         Lost(row)
     end
 end
--- 7.0 builds the Cooldown Manager anchor switch for every client and hides it where the client can never host a Cooldown
--- Manager (the probe the unit editor asks too: UnitPage.CooldownAnchorSupported), so a player there never reached it.
 local function HiddenHere(row)
-    return row.keys[1] == "general.anchorToCooldown" and not M.UnitPage.CooldownAnchorSupported()
+    local key = row.keys[1]
+    -- The 7.0 manifest predates 12.2. Tagged FrameTime values cannot drive the Quantity status bar used by the projection.
+    if key == "general.kickReadyTimeMarker" or key == "general.kickReadyTimeSegment" then
+        local supported = not core.Client.TaggedSecrets
+        assert(M.SupportsSearchTarget(row.page, key) == supported, "wrong search availability for " .. key)
+        if not supported then
+            assert(not HasId(row) and not HasKeys(row), "unsupported interrupt time projection offered by the editor: " .. key)
+            return true
+        end
+    end
+    -- 7.0 hides the anchor switch on clients that cannot host the Cooldown Manager.
+    return key == "general.anchorToCooldown" and not M.UnitPage.CooldownAnchorSupported()
 end
 for _, row in ipairs(manifest) do
     local target = row.page == "menu_chrome" and row.control:match("navigation%-(.+)$")
     if row.class == "menu" and not keptPages[row.page] and not IsFeature(row) or target and M.editorSources[target:gsub("-", "_")] then
+        if observe then observe.migration(row, "layout", row.class) end
         skipped[row.class] = skipped[row.class] + 1
     elseif HiddenHere(row) then
+        if observe then observe.migration(row, "hidden", row.keys[1]) end
         skipped.hidden = skipped.hidden + 1
     else
         compared = compared + 1
@@ -572,7 +597,7 @@ local function Finish()
         end
         Print("kept by another control that writes the same keys", changed)
         Print("renamed labels", renamed)
-        print(("not compared: %d menu-state controls of 7.0 pages the editor replaced, %d rail links to such a page, %d switches 7.0 hides on this client")
+        print(("not compared: %d menu-state controls of 7.0 pages the editor replaced, %d rail links to such a page, %d switches unavailable on this client build")
             :format(skipped.menu, skipped.link, skipped.hidden))
         Print("exceptions that match nothing on this client", stale)
     end
@@ -580,4 +605,8 @@ local function Finish()
     if lost > 0 then error("menu_7_parity_smoke: " .. flavor .. ": " .. lost .. " controls of the 7.0 menu are missing in 8.0 (listed above)", 0) end
     print("menu_7_parity_smoke: " .. flavor .. " passed (" .. compared .. " checks)")
 end
-Finish()
+if observe then
+    assert(not next(losses), "current menu failed its client-scoped parity check: " .. flavor)
+else
+    Finish()
+end

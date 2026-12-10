@@ -353,11 +353,13 @@ mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest = {
 }
 local raidEditor = assert(M.OpenEditModeEditor("gf_layout"))
 assert(raidEditor.scope == "raid" and raidEditor.inspectedKey == "Target Highlight", "mover opened the wrong raid indicator")
-assert(M.Open("auras") and M.activeKey == "uf_editor" and editor.scope == "all frames" and editor.inspectedKey == "Auras")
+assert(M.Open("auras") and M.activeKey == "frame_defaults")
+local defaultsEditor = assert(M.cache.frame_defaults.editorUI)
+assert(defaultsEditor.scope == "all frames" and defaultsEditor.inspectedKey == "Auras")
 for _, page in ipairs({ "auras3_buffs", "auras3_debuffs" }) do
-    assert(M.Open(page) and M.activeKey == "uf_editor" and editor.scope == "all frames")
+    assert(M.Open(page) and M.activeKey == "frame_defaults" and defaultsEditor.scope == "all frames")
     local lane = page == "auras3_buffs" and "Buffs" or "Debuffs"
-    assert(editor.inspectedKey == lane, "old appearance link lost its lane")
+    assert(defaultsEditor.inspectedKey == lane, "old appearance link lost its lane")
 end
 assert(M.EditorPilot.Open("target"))
 assert(M.Open("auras3_filters") and editor.scope == "target" and editor.inspectedKey == "Buffs")

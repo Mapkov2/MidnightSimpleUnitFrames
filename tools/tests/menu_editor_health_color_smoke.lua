@@ -31,7 +31,13 @@ disabled._msuf2CommandAction.set("CLASS")
 assert(world.core.ProfileFields.Equal(previous, db.targettarget), "disabled Target of Target lost its stored settings")
 
 local function Select(scope)
-    assert(ui:SetScope(scope))
+    ui = assert(M.EditorPilot.Open(scope))
+    if ui.body:GetWidth() < 1250 then
+        ui.body:SetSize(1250, 540)
+        ui.inspectorPanel:SetSize(380, 470)
+        ui:Layout()
+    end
+    menu:RunTimers()
     if scope ~= "all frames" and not M.UnitPage.FrameEnabled(scope) then
         local whole = ui.partByKey["Whole frame"]
         local row = assert(M.EditorShellPanels.List.ShowPart(ui, whole))
@@ -157,7 +163,7 @@ end
 -- The widget harness normally drains its timers in insertion order. Hold the
 -- demo callbacks while the options apply and the first scene paint settle.
 local function DeferredPick(widget)
-    local timer, pending = menu.env.C_Timer, {}
+    local timer, pending = M.MenuTimer, {}
     local after = timer.After
     timer.After = function(delay, callback)
         if debug.getinfo(callback, "S").source:find("MSUF_Menu2_Tools_UnitSectionShared.lua", 1, true) then
@@ -219,6 +225,7 @@ M.Widgets.OpenColorContextPicker = function(_, owners)
 end
 assert(paletteButton):Click("LeftButton")
 M.Widgets.OpenColorContextPicker = picker
+ui = assert(M.cache.frame_defaults and M.cache.frame_defaults.editorUI)
 assert(ui.scope == "all frames" and ember, "shared palette lost the selected unit's Ember swatch")
 ember._msuf2OnColorChanged(.27, .61, .83)
 menu:RunTimers()
@@ -246,4 +253,18 @@ name.setRGB(.62, .54, .12)
 assert(db.player.nameColorR == .62 and db.target.nameColorR == otherName)
 name.restoreState(saved)
 assert(db.player.nameColorR == .31 and db.player.nameColorG == .27 and db.player.nameColorMode == "CUSTOM")
-print("PASS " .. client .. " " .. fixture .. ": painted HP colors follow global choices and individual overrides")
+Select("target")
+local texture = assert(ui.unitEditorWidgets["menu2.uf_target.unit.basics.health_texture"])
+PickDropdown(texture, "RaidHP")
+local sample = ui.unitBox._unitScene:Frame()
+local expected = world.core.Media.ResolveStatusbarTextureKey("RaidHP")
+assert(sample.MSUFSpec.health.texture == expected and sample.hpBar._msufTexture == expected, "the preview did not repaint its health texture")
+PickDropdown(texture, "")
+assert(db.target.healthBarTexture == nil and sample.hpBar._msufTexture == sample.MSUFSpec.texture)
+local originalTexture, textureItems = db.general.barTexture, M.StatusBarTextureItems
+db.general.barTexture = "Flat"
+M.StatusBarTextureItems = function() error("displaying the default rebuilt the full texture picker") end
+texture:SetValue("")
+assert(texture._msuf2Label:GetText() == M.Format("Use frame default (%s)", "Flat"))
+M.StatusBarTextureItems, db.general.barTexture = textureItems, originalTexture
+print("PASS " .. client .. " " .. fixture .. ": painted health colors and texture follow frame defaults and individual overrides")

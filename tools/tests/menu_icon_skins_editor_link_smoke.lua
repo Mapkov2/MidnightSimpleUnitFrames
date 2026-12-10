@@ -28,9 +28,8 @@ local Parts, Specs, Page = assert(M.AurasParts), assert(M.EditorSpecs), assert(M
 local Model, Skins = Parts.Model, assert(mw.core.MSUF_Auras3 and mw.core.MSUF_Auras3.IconSkins, "the skin engine is not loaded")
 local CUSTOM, DEFAULT = Skins.CUSTOM, "DEFAULT"
 
-local ui = assert(M.EditorPilot.Open("target"))
+local ui = assert(M.EditorPilot.Open("all frames"))
 mw:RunTimers()
-ui:SetScope("all frames")
 
 -- The editor's row of one aura type: its control id ends with the token below the page's style tree.
 local function StyleRow(kind, token)

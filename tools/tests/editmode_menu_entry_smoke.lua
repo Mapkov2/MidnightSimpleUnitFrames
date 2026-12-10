@@ -60,7 +60,7 @@ if route == "focus" then
     config.getFrame, config.isEnabled = function() return cast end, function() return true end
     local scale = env.UIParent:GetEffectiveScale()
     env.GetCursorPosition = function() return 180 * scale, 20 * scale end
-    em.State.IsActive = function() return true end
+    assert(em.State.Enter("player"))
     em.Movers.Show()
     local mover = assert(em.Movers.Get("castbar_player"))
     mover:GetScript("OnClick")(mover, "RightButton")
@@ -68,5 +68,107 @@ if route == "focus" then
     assert(M.cache.uf_editor.editorUI.inspectedKey == "Castbar time", "right-clicking the displayed timer did not open its component")
     assert(core.PublicGlobals.MSUF_EM2_MenuFocusRequest.consumed, "the Options route did not consume the exact component")
     em.Movers.Hide()
+
+    local scope = M.SupportsFrameScope("boss") and "boss" or "target"
+    local function CheckEditor(page, unit, part)
+        Settle()
+        local editor = M.cache[page] and M.cache[page].editorUI
+        assert(M.activeKey == page and editor.scope == unit and editor.inspectedKey == part,
+            unit .. " > " .. part .. " opened " .. M.activeKey .. " > " .. tostring(editor and editor.inspectedKey))
+        return editor
+    end
+    for _, lane in ipairs({ "debuff", "buff" }) do
+        local part = lane == "debuff" and "Debuffs" or "Buffs"
+        em.Focus.SetSelection(scope, "auras", lane, { menu = false })
+        em.HUD.OpenSelectedSettings()
+        CheckEditor("uf_editor", scope, part)
+        core.ExportPublic("MSUF_EM2_ActiveAuraGroup", lane)
+        assert(em.AuraPopup.Open(scope))
+        core.ExportPublic("MSUF_EM2_ActiveAuraUnit", scope)
+        em.Focus.SetSelection("player", "frame", nil, { menu = false })
+        em.HUD.OpenSelectedSettings()
+        CheckEditor("uf_editor", scope, part)
+        env.MSUF_EM2_AuraPopup.unitAurasBtn:Click()
+        CheckEditor("uf_editor", scope, part)
+    end
+    assert(em.AuraPopup.Open(scope))
+    env.MSUF_EM2_AuraPopup.generalAurasBtn:Click()
+    CheckEditor("frame_defaults", "all frames", "Auras")
+
+    for _, detail in ipairs({ { "hp", "right", "Health text", "HP Text" }, { "power", "left", "Power text", "Power Text" } }) do
+        em.Focus.SetSelection(scope, detail[1], detail[2], { menu = false })
+        em.HUD.OpenSelectedSettings()
+        local unit = CheckEditor("uf_editor", scope, detail[4])
+        assert(unit.inspectedSetting and unit.inspectedSetting.textSlot == detail[2], "HUD lost unit text slot")
+        em.Focus.SetSelection("gf_raid", detail[1], detail[2], { menu = false })
+        em.HUD.OpenSelectedSettings()
+        local group = CheckEditor("gf_editor", "raid", detail[3])
+        assert(group.inspectedSetting and group.inspectedSetting.textSlot == detail[2], "HUD lost group text slot")
+    end
+    local function ClickGroup(label, part)
+        core.PublicGlobals.MSUF_EM2_ShowGFPopup("raid")
+        for _, frame in ipairs(mw.world.widgets.frames) do
+            if frame.frameName == "MSUF_EM2_GFPopup_raid" then
+                for _, button in ipairs({ frame:GetChildren() }) do
+                    if button:GetText() == label then
+                        button:Click("LeftButton")
+                        CheckEditor("gf_editor", "raid", part)
+                        return
+                    end
+                end
+            end
+        end
+        error("missing raid popup button " .. label)
+    end
+    ClickGroup("Dispel", "Dispel")
+    ClickGroup("Layout", "Whole group")
+    ClickGroup("Status", "Status icons")
+    ClickGroup("Auras", "Auras")
+    ClickGroup("Open detailed settings", "Whole group")
+
+    for _, id in ipairs({ "combat_state", "combat_timer", "combat_state" }) do
+        local key = "external:msuf_gameplay:" .. id
+        em.Focus.SetSelection(key, nil, nil, { menu = false })
+        assert(em.Focus.OpenFullSettings(), key .. " settings unavailable")
+        Settle()
+        local section = M.cache.gameplay.sections["gameplay_" .. id:match("_(%a+)$")]
+        assert(M.activeKey == "gameplay" and section._msuf2CollapsibleEntry.open and section:IsVisible()
+            and core.PublicGlobals.MSUF_EM2_MenuFocusRequest.consumed, key .. " did not reveal its options")
+    end
+elseif route == "quick" then
+    local scope = M.SupportsFrameScope("boss") and "boss" or "target"
+    assert(em.State.Enter("player"))
+    local function FrameAction(label)
+        local editor = M.EditorPilot.Open(scope, "Whole frame")
+        editor.body:SetSize(1250, 540)
+        editor.inspectorPanel:SetSize(380, 470)
+        editor:Layout()
+        editor:RefreshSelection()
+        for _, button in ipairs(editor.actionButtons) do
+            if button:IsShown() and button.action.label == label then
+                button:Click("LeftButton")
+                return editor
+            end
+        end
+        error(scope .. " missing Whole frame action " .. label)
+    end
+    for _, link in ipairs({ { "Health bar", "Health" }, { "Text settings", "Text settings" }, { "Visibility", "Visibility" } }) do
+        local editor = FrameAction(link[1])
+        assert(editor.scope == scope and editor.inspectedKey == link[2], scope .. " shortcut lost " .. link[2])
+    end
+    FrameAction("Move on screen")
+    assert(em.State.GetUnitKey() == scope and em.Focus.GetSelection() == scope, "active Edit Mode kept the previous mover")
+
+    assert(em.UnitPopup.Open("targettarget"))
+    local popup = env.MSUF_EM2_UnitPopup
+    assert(not popup.auraSettingsBtn:IsShown() and not popup.castSettingsBtn:IsShown(), "unsupported shortcuts shown")
+    assert(em.UnitPopup.Open("pet"))
+    assert(popup.auraSettingsBtn:IsShown() and not popup.castSettingsBtn:IsShown(), "pet shortcut availability")
+    popup.auraSettingsBtn:Click()
+    assert(M.cache.uf_editor.editorUI.scope == "pet" and M.cache.uf_editor.editorUI.inspectedKey == "Buffs")
+    assert(em.UnitPopup.Open(scope))
+    assert(popup.castSettingsBtn:IsShown())
+    popup.castSettingsBtn:Click()
+    assert(M.cache.uf_editor.editorUI.scope == scope and M.cache.uf_editor.editorUI.inspectedKey == "Castbar")
 end
 print(string.format("editmode_menu_entry_smoke %s %s: profile replacement x4; %d frames, 0 growth", flavor, route, frames))

@@ -1,0 +1,186 @@
+-- The shipped ownership bridge against the real per-client core graph.
+-- Native widget probes add parent-aware visibility and reject protected writes
+-- in combat; they do not model WoW's secure execution or prove taint freedom.
+local root, flavor = assert(arg[1]), arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
+local world = World.New(root, flavor)
+local env, widgets = world.env, world.widgets
+env.MAX_BOSS_FRAMES = 5
+
+local probes = {}
+local hook = env.hooksecurefunc
+env.hooksecurefunc = function(target, method, callback)
+    local probe = probes[target]
+    if probe and method == "SetParent" then probe.hooks = probe.hooks + 1 end
+    return hook(target, method, callback)
+end
+world:Boot()
+local failure = world:FirstFailure()
+assert(not failure, failure and failure.message)
+local core = world.core
+core.Require("MSUF_EnsureDB", "boss container ownership smoke")()
+local db = env.MSUF_DB
+for _, unit in ipairs({ "player", "pet", "target", "targettarget", "focus", "focustarget", "boss", "arena" }) do
+    db[unit] = db[unit] or {}
+    db[unit].useBlizzardFrame = true
+end
+
+-- Unlike client_world's permissive unknown-API stub, an unavailable native
+-- container must really read nil on older clients.
+local optional = { BossFrameContainer = true, CompactArenaFrame = true }
+local lookup = getmetatable(env).__index
+getmetatable(env).__index = function(t, key)
+    if optional[key] then return nil end
+    return lookup(t, key)
+end
+
+local function NativeFrame(name, parent)
+    local frame = env.CreateFrame("Frame", name, parent or env.UIParent)
+    if name then env[name] = frame end
+    local probe = { hooks = 0, hides = 0, parents = 0, unregisters = 0 }
+    probes[frame] = probe
+    frame.IsProtected = function() return true end
+    function frame:IsVisible()
+        local owner = self:GetParent()
+        return self:IsShown() and (not owner or owner:IsVisible())
+    end
+    local hide, setParent, unregister = frame.Hide, frame.SetParent, frame.UnregisterAllEvents
+    function frame:Hide()
+        assert(not env.InCombatLockdown(), "protected native Hide during combat: " .. tostring(name))
+        probe.hides = probe.hides + 1
+        return hide(self)
+    end
+    function frame:SetParent(owner)
+        local native = probe.nativeParentWrite
+        probe.nativeParentWrite = nil
+        assert(native or not env.InCombatLockdown(), "protected native SetParent during combat: " .. tostring(name))
+        probe.parents = probe.parents + 1
+        return setParent(self, owner)
+    end
+    function frame:UnregisterAllEvents()
+        probe.unregisters = probe.unregisters + 1
+        return unregister(self)
+    end
+    frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+    return frame
+end
+
+local legacy = NativeFrame("BossTargetFrameContainer")
+local legacyMembers = {}
+for i = 1, env.MAX_BOSS_FRAMES do legacyMembers[i] = NativeFrame("Boss" .. i .. "TargetFrame", legacy) end
+local compact, arena, member
+if flavor == "Mainline" then
+    compact = NativeFrame("BossFrameContainer")
+    compact:RegisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
+    member = NativeFrame(nil, compact)
+    member:SetAttribute("unit", "boss1")
+    member:RegisterUnitEvent("UNIT_HEALTH", "boss1")
+    local activeMembers = { [member] = true }
+    compact.unitFramePool = { EnumerateActive = function() return next, activeMembers end }
+    arena = NativeFrame("CompactArenaFrame")
+    arena:RegisterEvent("ARENA_OPPONENT_UPDATE")
+end
+local roots = { legacy }
+if compact then roots[#roots + 1], roots[#roots + 2] = compact, arena end
+local apply = core.UF.DisableBlizzardFrames
+local after, timers, tickers = widgets.afterCount, widgets.newTimerCount, widgets.newTickerCount
+local onUpdate = {}
+for _, frame in ipairs(widgets.frames) do onUpdate[frame] = frame:GetScript("OnUpdate") end
+
+-- Native ownership is selected before the first apply. Hand-back after MSUF
+-- suppression is intentionally /reload-only, as in the existing arena bridge.
+apply()
+for _, frame in ipairs(roots) do
+    local p = probes[frame]
+    assert(frame:IsVisible() and frame:GetParent() == env.UIParent, "native owner lost its container")
+    assert(p.hides == 0 and p.parents == 0 and p.unregisters == 0 and p.hooks == 0,
+        "native owner was mutated or hooked")
+end
+
+db.boss.useBlizzardFrame = false
+apply()
+assert(not legacy:IsVisible() and legacy:GetParent() ~= env.UIParent, "legacy boss container remained visible")
+for _, frame in ipairs(legacyMembers) do assert(not frame:IsVisible(), "legacy boss member remained visible") end
+if compact then
+    assert(not compact:IsVisible() and compact:GetParent() ~= env.UIParent, "12.2 compact boss container remained visible")
+    assert(not compact:IsEventRegistered("PLAYER_ENTERING_WORLD")
+        and not compact:IsEventRegistered("INSTANCE_ENCOUNTER_ENGAGE_UNIT"),
+        "hidden compact boss root retained its encounter-building events")
+    assert(member:IsShown() and not member:IsVisible() and member:GetParent() == compact,
+        "compact boss member was modified instead of hiding its container")
+    assert(member:GetAttribute("unit") == "boss1" and member:IsEventRegistered("UNIT_HEALTH")
+        and probes[member].unregisters == 0 and probes[member].hooks == 0,
+        "compact boss member's native bindings were changed")
+    assert(arena:IsVisible() and probes[arena].hooks == 0, "boss ownership changed native arena ownership")
+end
+db.arena.useBlizzardFrame = false
+apply()
+if arena then
+    assert(not arena:IsVisible() and arena:IsEventRegistered("ARENA_OPPONENT_UPDATE")
+        and probes[arena].unregisters == 0, "compact arena suppression lost its passive event contract")
+end
+
+-- Repeated profile applies may do bounded root work, but must not accumulate
+-- hooks, helper frames, timers or OnUpdate callbacks.
+local frameCount = #widgets.frames
+local parentWrites = {}
+for _, frame in ipairs(roots) do parentWrites[frame] = probes[frame].parents end
+for _ = 1, 25 do apply() end
+assert(#widgets.frames == frameCount, "repeated ownership apply allocated helper frames")
+assert(widgets.afterCount == after and widgets.newTimerCount == timers and widgets.newTickerCount == tickers,
+    "ownership suppression added recurring or deferred timer work")
+for _, frame in ipairs(widgets.frames) do
+    assert(frame:GetScript("OnUpdate") == onUpdate[frame], "ownership suppression installed an OnUpdate")
+end
+for _, frame in ipairs(roots) do
+    assert(probes[frame].hooks == 1, "repeated apply accumulated SetParent hooks")
+    assert(probes[frame].parents - parentWrites[frame] <= 50, "repeated apply caused parent-hook churn")
+    frame:SetShown(true)
+    assert(not frame:IsVisible(), "native SetShown escaped the hidden parent")
+    local writes = probes[frame].parents
+    frame:SetParent(env.UIParent)
+    assert(not frame:IsVisible() and probes[frame].parents - writes <= 2,
+        "native parent reset escaped suppression or recursed")
+end
+
+-- A second addon may already have hidden the root; the hook must accept its
+-- hidden parent instead of bouncing between two competing SetParent hooks.
+local otherHidden = env.CreateFrame("Frame", nil, env.UIParent)
+otherHidden:Hide()
+for _, frame in ipairs(roots) do
+    local writes = probes[frame].parents
+    frame:SetParent(otherHidden)
+    assert(frame:GetParent() == otherHidden and probes[frame].parents == writes + 1,
+        "ownership hook fought another addon's hidden parent")
+end
+
+-- A native reparent in combat is allowed by the client. Only that original
+-- write is exempted in the fixture; an immediate addon write in its post-hook
+-- still fails. Regen must replay the pending parent change exactly once.
+widgets:SetCombat(true)
+for _, frame in ipairs(roots) do
+    probes[frame].nativeParentWrite = true
+    frame:SetParent(env.UIParent)
+    assert(frame:GetParent() == env.UIParent, "protected reparent was not deferred")
+end
+widgets:SetCombat(false)
+world:FireEvent("PLAYER_REGEN_ENABLED")
+for _, frame in ipairs(roots) do assert(not frame:IsVisible(), "regen did not suppress the restored native root") end
+for _, frame in ipairs(roots) do parentWrites[frame] = probes[frame].parents end
+world:FireEvent("PLAYER_REGEN_ENABLED")
+for _, frame in ipairs(roots) do
+    assert(probes[frame].parents == parentWrites[frame], "ownership watcher kept running after the queue drained")
+end
+
+-- Initial suppression can also arrive from a combat-deferred profile apply.
+-- Newly encountered protected roots retain their state until regen.
+local fresh = NativeFrame(flavor == "Mainline" and "BossFrameContainer" or "BossTargetFrameContainer")
+widgets:SetCombat(true)
+apply()
+assert(fresh:IsVisible() and probes[fresh].hides == 0 and probes[fresh].parents == 0,
+    "initial protected hide/reparent ran during combat")
+widgets:SetCombat(false)
+world:FireEvent("PLAYER_REGEN_ENABLED")
+assert(not fresh:IsVisible() and probes[fresh].hooks == 1, "initial combat suppression was lost at regen")
+local scope = compact and "native/legacy/compact, arena" or "native/legacy, absent compact containers"
+print("PASS Blizzard boss container ownership " .. flavor .. ": " .. scope .. ", combat, reparent and bounded apply")

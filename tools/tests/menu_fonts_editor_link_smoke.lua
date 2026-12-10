@@ -146,8 +146,8 @@ local function SameGate(id, wanted, label)
     assert(PageEnabled(id) == wanted, client .. ": the page does not answer " .. tostring(wanted) .. " for " .. label)
 end
 
--- 1. All frames: always editable, saved on general.
-ui:SetScope("all frames")
+-- 1. Frame Defaults: always editable, saved on general.
+ui = assert(M.EditorPilot.Open("all frames"))
 OpenPage("shared")
 SameGate("text.style.baseline", true, "Baseline in All frames")
 PageWrites("text.style.baseline", 3, "Baseline in All frames", true)
@@ -156,12 +156,13 @@ PageWrites("text.style.opacity", 0.85, "Text opacity in All frames", true)
 EditorWrites("text.style.opacity", 0.7, "Text opacity in All frames", true, true)
 EditorWrites("text.style.outline", "THICKOUTLINE", "Outline in All frames")
 
--- 2. A unit without custom settings: both sides are locked, the page's switch frees the editor's rows.
-ui:SetScope("target")
-db.target.fontOverride = false
+-- 2. A unit without legacy fontOverride: standalone Global Font gates on its switch, while the Unitframes editor
+-- allows direct per-field overrides (fontStyle) and both stay in sync.
+ui = assert(M.EditorPilot.Open("target"))
+db.target.fontOverride, db.target.fontStyle = false, nil
 OpenPage("target")
-SameGate("text.style.baseline", false, "Baseline of a Target without custom settings")
-SameGate("text.style.opacity", false, "Text opacity of a Target without custom settings")
+assert(PageEnabled("text.style.baseline") == false, client .. ": Global Font page did not gate Target baseline")
+assert(select(2, EditorRow("text.style.baseline")).enabled() == true, client .. ": editor Target baseline should be directly editable")
 local switchRow, switch = EditorRow("scope.override.enabled")
 assert(switch.get() == false and PageValue("scope.override.enabled") == false,
     client .. ": the custom-settings switch differs between the page and the editor")
@@ -199,33 +200,32 @@ Settle()
 assert(format.get() == "CUT", client .. ": the editor does not read the page's name format")
 SameGate("name.shortening.max.length", true, "Max name length under the Shorten to length format")
 
--- 4. The editor's switch locks the page's rows again.
+-- 4. The editor's legacy switch locks the standalone Fonts page's rows again.
 local _, off = EditorRow("scope.override.enabled")
 off.write(false)
 Settle()
 OpenPage("target")
 assert(PageValue("scope.override.enabled") == false, client .. ": the page does not read the editor's custom-settings switch")
-SameGate("text.style.baseline", false, "Baseline after the editor turned the custom settings off")
+assert(PageEnabled("text.style.baseline") == false, client .. ": Global Font page stayed unlocked after legacy switch off")
 
 -- 5. Reset: the page's Reset turns off the custom settings the editor turned on, and the editor's Reset those the page turned on.
 local function EditorButton(id)
     -- A button answers only while its editor is the page on screen, laid out.
-    assert(M.EditorPilot.Open("target") == ui, client .. ": the unit editor did not come back")
-    assert(ui:SetScope("all frames"))
-    ui.body:SetSize(1250, 540)
-    ui.inspectorPanel:SetSize(380, 470)
-    ui:Layout()
+    local defaults = assert(M.EditorPilot.Open("all frames"), client .. ": Frame Defaults did not open")
+    defaults.body:SetSize(1250, 540)
+    defaults.inspectorPanel:SetSize(380, 470)
+    defaults:Layout()
     Settle()
-    for _, part in ipairs(ui.parts) do
+    for _, part in ipairs(defaults.parts) do
         for _, row in ipairs(part.settings) do
             if row.control == PREFIX .. id and not row.key:find("/", 1, true) then
-                assert(ui:Reveal(ui.scope, part.key, row), client .. ": the editor cannot show " .. id)
+                assert(defaults:Reveal(defaults.scope, part.key, row), client .. ": the editor cannot show " .. id)
                 Settle()
-                return assert(ui.unitEditorWidgets[row.key], client .. ": the editor built no button " .. id)
+                return assert(defaults.unitEditorWidgets[row.key], client .. ": the editor built no button " .. id)
             end
         end
     end
-    error(client .. ": the editor has no button " .. id .. " in scope " .. ui.scope)
+    error(client .. ": the editor has no button " .. id .. " in scope " .. defaults.scope)
 end
 local _, targetSwitch = EditorRow("scope.override.enabled")
 M.ClearHistory()
@@ -259,7 +259,7 @@ assert(db.target.fontOverride == true and PageValue("scope.override.enabled") ==
     client .. ": one Undo did not restore the Target's custom settings")
 
 -- 6. Shadow distance and opacity, and two text colour modes, in a Target with custom settings.
-ui:SetScope("target")
+ui = assert(M.EditorPilot.Open("target"))
 local function Other(id, a, b)
     local _, access = EditorRow(id)
     return Near(access.get(), a) and b or a
@@ -301,9 +301,10 @@ ui = assert(M.cache.gf_editor and M.cache.gf_editor.editorUI, client .. ": the g
 assert(ui:SetScope("party") and ui.scope == "party", client .. ": the group editor refused Party")
 Settle()
 -- The group editor greys every row of a group whose frames are off; the test's profile starts with Party on.
-db.gf_party.enabled, db.gf_party.fontOverride = true, false
+db.gf_party.enabled, db.gf_party.fontOverride, db.gf_party.fontStyle = true, false, nil
 OpenPage("gf_party")
-SameGate("name.shortening.format", false, "Name format of Party without custom settings")
+assert(PageEnabled("name.shortening.format") == false, client .. ": Global Font page did not gate Party name format")
+assert(select(2, EditorRow("name.shortening.format")).enabled() == true, client .. ": Party name format should be directly editable in editor")
 World.FireScript(PageControl("scope.override.enabled"), "OnClick", "LeftButton")
 Settle()
 OpenPage("gf_party")

@@ -2,6 +2,17 @@
   "version": 1,
   "runs": [
     {
+      "test": "tools/tests/blizzard_boss_container_ownership_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/unit_inline_target_position_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -578,6 +589,44 @@
         "{root}",
         "{client}",
         "resources"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_reload_click_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/npc_elite_level_smoke.lua",
+      "phase": "runtime"
+    },
+    {
+      "test": "tools/tests/raid_marker_secret_texture_smoke.lua",
+      "phase": "runtime"
+    },
+    {
+      "test": "tools/tests/menu_closed_state_contract_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_preview_detached_anchor_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever"
       ]
     },
     {

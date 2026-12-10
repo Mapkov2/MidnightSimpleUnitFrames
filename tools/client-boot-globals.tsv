@@ -44,6 +44,7 @@ EnableAddOn	Vanilla,Mists,TBC	api	Blizzard Classic addon-toggle global
 Enum	*	table	Blizzard Enum table; MSUF probes Enum.EditModeSystem to place Blizzard Edit Mode
 EssentialCooldownViewer_MSA_Container	*	thirdparty	third-party addon global MSUF probes to detect that addon
 EventRegistry	*	table	Blizzard EventRegistry callback registry
+GameTooltip_OnUpdate	Mainline	api	Blizzard's tooltip update handler used by the addon-owned unit tooltip on Retail clients with tagged secrets
 GetCameraZoom	*	api	Blizzard client API the harness does not model
 GetCollapsingStarCost	*	api	Blizzard client API the harness does not model; the shared ClassPower AURA mode builder binds it on every client, and only the Devourer path calls it after a type check
 GetComboPoints	*	api	Blizzard client API the harness does not model; Game/Shared/ClassPower/MSUF_CP_TargetCombo.lua binds it at load on every client and calls it only where the provider routes target-owned combo points

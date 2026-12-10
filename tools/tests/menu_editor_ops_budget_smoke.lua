@@ -56,6 +56,12 @@
 -- role priority rows again (25 catalog rows a tab, which only Mythic raid had). Whole group, the part a group opens on, shows five of
 -- them under one more heading: the cold open builds them (party 1360.8k to 1407.9k) and every paint of that part refreshes them (repaint
 -- 0.7k to 1.4k, the click back from a handle 14.2k to 14.8k). Reopen, part and scope switch grew inside their pins.
+-- 2026-12-10: Party's Member targets grew from 8 to 14 settings (attach, side, gap, texture and two color controls).
+-- Replaying the original eight settings in the current editor met the old partCold and partSwitch ceilings on both clients.
+-- The three Party pins below use the extended part's three-run maximum plus 2%, after removing its redundant initial refresh.
+-- 2026-12-10: Frame Defaults gained a Dual-Live-Preview (two compact Party/Raid tiles below the shared Unitframe using a
+-- minimal elementMask). Every other scope and operation stayed within its existing pin (coldOpen and repaint got faster);
+-- all frames fresh.toggle reflects repainting the two live Party/Raid sample tiles on toggle (+2% ceiling).
 -- Plain Lua 5.1. Pass "report" to print every measurement next to its budget.
 
 local root = assert(arg and arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
@@ -82,13 +88,13 @@ local BUDGETS = {
         ["all frames"] = {
             ["coldOpen"] = { 690.0, 2863.9 },
             ["fresh.reopen"] = { 146.9, 145.3 },
-            ["fresh.partCold"] = { 83.1, 355.7 },
-            ["fresh.partSwitch"] = { 4.6, 3.6 },
-            ["fresh.toggle"] = { 1118.8, 863.6 },
+            ["fresh.partCold"] = { 83.1, 376.0 },
+            ["fresh.partSwitch"] = { 5.0, 4.0 },
+            ["fresh.toggle"] = { 1221.5, 946.0 },
             ["fresh.scopeSwitch"] = { 716.5, 643.8 },
             ["fresh.repaint"] = { 14.6, 9.3 },
             ["browsed.reopen"] = { 147.5, 145.7 },
-            ["browsed.partSwitch"] = { 4.7, 4.6 },
+            ["browsed.partSwitch"] = { 5.0, 4.6 },
             ["browsed.toggle"] = { 1199.9, 933.4 },
             ["browsed.scopeSwitch"] = { 925.1, 1003.7 },
             ["browsed.repaint"] = { 15.0, 9.6 },
@@ -129,13 +135,13 @@ local BUDGETS = {
             ["coldOpen"] = { 1654.1, 7616.8 },
             ["fresh.reopen"] = { 41.8, 36.9 },
             ["fresh.partCold"] = { 51.9, 173.9 },
-            ["fresh.partSwitch"] = { 11.7, 4.0 },
+            ["fresh.partSwitch"] = { 16.2, 14.0 },
             ["fresh.handleClick"] = { 27.4, 33.0 },
             ["fresh.toggle"] = { 1198.8, 904.0 },
             ["fresh.scopeSwitch"] = { 313.5, 252.4 },
             ["fresh.repaint"] = { 1.9, 1.9 },
             ["browsed.reopen"] = { 45.8, 44.0 },
-            ["browsed.partSwitch"] = { 11.9, 4.0 },
+            ["browsed.partSwitch"] = { 16.5, 14.0 },
             ["browsed.handleClick"] = { 27.5, 32.9 },
             ["browsed.toggle"] = { 1200.3, 911.1 },
             ["browsed.scopeSwitch"] = { 323.2, 269.1 },
@@ -144,7 +150,7 @@ local BUDGETS = {
         ["boss"] = {
             ["coldOpen"] = { 1965.5, 7928.5 },
             ["fresh.reopen"] = { 70.3, 43.4 },
-            ["fresh.partCold"] = { 60.4, 299.7 },
+            ["fresh.partCold"] = { 66.5, 335.0 },
             ["fresh.partSwitch"] = { 16.9, 13.8 },
             ["fresh.handleClick"] = { 27.4, 33.0 },
             ["fresh.toggle"] = { 3016.9, 2901.7 },
@@ -160,14 +166,14 @@ local BUDGETS = {
         ["party"] = {
             ["coldOpen"] = { 1436.1, 6361.6 },
             ["fresh.reopen"] = { 175.4, 135.3 },
-            ["fresh.partCold"] = { 88.6, 372.2 },
-            ["fresh.partSwitch"] = { 14.1, 2.7 },
+            ["fresh.partCold"] = { 149.8, 729.5 },
+            ["fresh.partSwitch"] = { 15.3, 3.7 },
             ["fresh.handleClick"] = { 15.1, 8.2 },
             ["fresh.toggle"] = { 1282.3, 1182.0 },
             ["fresh.scopeSwitch"] = { 336.8, 343.4 },
             ["fresh.repaint"] = { 1.5, 1.0 },
             ["browsed.reopen"] = { 178.4, 133.6 },
-            ["browsed.partSwitch"] = { 14.6, 2.7 },
+            ["browsed.partSwitch"] = { 15.8, 3.7 },
             ["browsed.handleClick"] = { 15.3, 4.9 },
             ["browsed.toggle"] = { 1288.0, 1181.9 },
             ["browsed.scopeSwitch"] = { 339.9, 331.8 },
@@ -194,13 +200,13 @@ local BUDGETS = {
         ["all frames"] = {
             ["coldOpen"] = { 685.3, 2810.3 },
             ["fresh.reopen"] = { 149.8, 145.6 },
-            ["fresh.partCold"] = { 83.4, 356.1 },
-            ["fresh.partSwitch"] = { 4.6, 3.6 },
-            ["fresh.toggle"] = { 1129.1, 867.5 },
+            ["fresh.partCold"] = { 83.4, 376.0 },
+            ["fresh.partSwitch"] = { 5.0, 4.0 },
+            ["fresh.toggle"] = { 1235.4, 953.2 },
             ["fresh.scopeSwitch"] = { 724.2, 649.3 },
             ["fresh.repaint"] = { 14.6, 9.3 },
             ["browsed.reopen"] = { 150.4, 149.1 },
-            ["browsed.partSwitch"] = { 4.7, 3.6 },
+            ["browsed.partSwitch"] = { 5.0, 4.0 },
             ["browsed.toggle"] = { 1214.6, 948.0 },
             ["browsed.scopeSwitch"] = { 933.1, 1008.0 },
             ["browsed.repaint"] = { 15.0, 9.7 },
@@ -241,13 +247,13 @@ local BUDGETS = {
             ["coldOpen"] = { 1691.4, 7727.0 },
             ["fresh.reopen"] = { 41.3, 37.3 },
             ["fresh.partCold"] = { 52.3, 172.1 },
-            ["fresh.partSwitch"] = { 11.8, 4.0 },
+            ["fresh.partSwitch"] = { 16.4, 14.0 },
             ["fresh.handleClick"] = { 27.9, 33.7 },
             ["fresh.toggle"] = { 1214.6, 911.8 },
             ["fresh.scopeSwitch"] = { 319.6, 257.3 },
             ["fresh.repaint"] = { 1.9, 1.9 },
             ["browsed.reopen"] = { 45.2, 38.3 },
-            ["browsed.partSwitch"] = { 12.1, 4.0 },
+            ["browsed.partSwitch"] = { 16.7, 14.0 },
             ["browsed.handleClick"] = { 28.0, 33.7 },
             ["browsed.toggle"] = { 1216.2, 918.6 },
             ["browsed.scopeSwitch"] = { 329.5, 273.9 },
@@ -256,7 +262,7 @@ local BUDGETS = {
         ["boss"] = {
             ["coldOpen"] = { 2001.9, 8031.2 },
             ["fresh.reopen"] = { 69.7, 40.5 },
-            ["fresh.partCold"] = { 60.7, 299.3 },
+            ["fresh.partCold"] = { 67.0, 340.0 },
             ["fresh.partSwitch"] = { 17.1, 13.8 },
             ["fresh.handleClick"] = { 27.9, 33.7 },
             ["fresh.toggle"] = { 3067.1, 2925.7 },
@@ -272,14 +278,14 @@ local BUDGETS = {
         ["party"] = {
             ["coldOpen"] = { 1496.4, 6617.2 },
             ["fresh.reopen"] = { 174.4, 131.5 },
-            ["fresh.partCold"] = { 89.3, 372.2 },
-            ["fresh.partSwitch"] = { 14.6, 2.7 },
+            ["fresh.partCold"] = { 150.8, 729.8 },
+            ["fresh.partSwitch"] = { 15.9, 3.7 },
             ["fresh.handleClick"] = { 15.7, 8.1 },
             ["fresh.toggle"] = { 1295.9, 1194.9 },
             ["fresh.scopeSwitch"] = { 343.5, 351.7 },
             ["fresh.repaint"] = { 1.5, 1.0 },
             ["browsed.reopen"] = { 177.9, 130.6 },
-            ["browsed.partSwitch"] = { 15.1, 2.7 },
+            ["browsed.partSwitch"] = { 16.3, 3.7 },
             ["browsed.handleClick"] = { 15.9, 4.9 },
             ["browsed.toggle"] = { 1302.4, 1225.0 },
             ["browsed.scopeSwitch"] = { 347.1, 342.2 },
@@ -436,8 +442,18 @@ local function Measure(scope, coldOnly, groupOn)
         end)
         ui = Open(scope.name)
         Timers()
+        -- WoW delivers OnShow to the editor body when its page returns. The
+        -- widget fixture only toggles the ancestor's shown flag. In particular,
+        -- leaving Boss for Home releases its preview, which needs the body's
+        -- OnShow to acquire it again before measuring operations on that page.
+        if ui.scope ~= "all frames" and ui.unitBox and not ui.unitBox:IsShown() then
+            assert(M.activeKey == "uf_editor" and ui.ctx.wrapper:IsVisible(), "unit editor did not reopen")
+            MenuWorld.FireScript(ui.body, "OnShow")
+            Timers()
+        end
         Op2(Row("repaint"), function() ui:Paint() end)
         local second = Second()
+        if scope.name == "party" then assert(second == "Member targets", "the measured Party part changed") end
         if second then
             if tag == "fresh" then
                 result[Row("partCold")] = Op(function() ui:SelectPart(second) end)

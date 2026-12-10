@@ -38,7 +38,7 @@ for _, case in ipairs(numericCases) do
         "profile corpus failed canonical round trip for " .. text)
 end
 
--- Exercise the real registry and Boundary report path, then the corpus driver.
+-- Exercise the real registry and the client's per-module error handler, then the corpus driver.
 -- A successfully caught/reported module exception must still fail the entry.
 -- Any saved-variables entry reaches the same path; skip the costly factory build.
 local probe = entries[1]
@@ -46,6 +46,8 @@ for _, entry in ipairs(entries) do
     if entry.kind ~= "factory" then probe = entry break end
 end
 local injected = Corpus.RunEntry(root, probe, flavor)
+assert(#Corpus.Check(root, probe, injected) == 0 and #injected.roundTripFailures == 0
+    and #Corpus.UnexpectedErrors(injected, {}) == 0, "module fault probe did not start clean")
 local attempts = 0
 injected.world.core.MSUF_RegisterModule("corpus-injected-fault", {
     order = -1000, Enable = function() attempts = attempts + 1; error("injected-real-module-error") end,
@@ -57,13 +59,12 @@ Corpus.RunEntry = function() return injected end
 print("Expected corpus rejection of injected module on " .. flavor .. ":")
 local rejected = Corpus.CheckClient(root, flavor, { entry = probe.id })
 Corpus.RunEntry = runEntry
-assert(rejected == 1, "corpus accepted a real Boundary-reported module error")
+assert(rejected == 1, "corpus accepted an error reported by the client's module dispatch")
 local found = false
 for _, message in ipairs(Corpus.UnexpectedErrors(injected, {})) do
-    if message:find("module corpus-injected-fault", 1, true)
-        and message:find("injected-real-module-error", 1, true) then found = true end
+    if message == "errorhandler | profile_corpus_golden_smoke.lua | injected-real-module-error" then found = true end
 end
-assert(found, "corpus lost the module label or the reported error")
+assert(found, "corpus lost the original file or message of the reported error")
 
 local failures = Corpus.CheckClient(root, flavor)
 if failures > 0 then

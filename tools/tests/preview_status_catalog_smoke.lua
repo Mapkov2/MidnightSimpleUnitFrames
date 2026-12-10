@@ -14,6 +14,38 @@ local function check(value, why)
     checks = checks + 1
     if not value then failures[#failures + 1] = why; print('FAIL ' .. why) end
 end
+local function checkPetXP(menu, expected)
+    local control, preview = false, false
+    for _, row in ipairs(menu.M.UnitPage.StatusValues('pet')) do
+        if row.value == 'statusPetXP' then control = true end
+    end
+    for _, row in ipairs(menu.core.UFPreviewSpecs.StatusPreview) do
+        if row.id == 'statusPetXP' then preview = true end
+    end
+    check((menu.core.UF.elements.PetXPBar ~= nil) == expected, 'pet XP runtime availability')
+    check(control == expected, 'pet XP menu availability')
+    check(preview == expected, 'pet XP preview availability')
+    local api, found = menu.M.Search._CoreAPI, {}
+    api.GetSearchRecords()
+    menu:RunTimers(20000)
+    for _, row in ipairs(api.GetSearchRecords()) do
+        local id = menu.M.Search.StaticIndex.TargetField(row, 'controlId')
+        if id then found[id] = true end
+    end
+    for _, suffix in ipairs({ 'indicator.pet_xp', 'placement.msuf2_pet_xp_width' }) do
+        local id = 'menu2.uf_pet.unit.status.' .. suffix
+        check((found[id] == true) == expected, id .. ' search availability expected ' .. tostring(expected))
+    end
+end
+checkPetXP(mw, mw.core.Client.IsClassic == true)
+if mw.core.Client.IsClassic then
+    local withoutXP = MenuWorld.Open(root, flavor, { page = 'uf_pet', clientScriptBindings = true,
+        tocMetadata = true, beforeCore = function(world)
+            MenuWorld.InstallNativeUnitInputs(world)
+            world.env.GetPetExperience = nil
+        end })
+    checkPetXP(withoutXP, false)
+end
 -- The cases write saved settings directly, so each settle announces a write to the preview (a menu control does it through the history).
 local function settle() mw.core.ApplyService.NoteWrite(); mw:RunTimers(20000); M.Theme.StopAllMenuAnimations() end
 local function shown(region)

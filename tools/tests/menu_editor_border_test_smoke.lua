@@ -169,13 +169,26 @@ local function Behave(scope, other, kind, runs)
     click.set(false) Settle()
     assert(not Running(kind) and click.get() == false, name .. ": the test did not stop")
 
+    local function LeaveScope(target)
+        if ui:SetScope(target) then return end
+        Rows.Open(mw, target)
+        World.FireScript(ui.body, "OnHide")
+        World.FireVisibilityScripts(ui.inspector)
+        ui.inspector:Hide()
+    end
+    local function ReturnScope()
+        if M.activeKey == ui.ctx.key and ui:SetScope(scope) then return end
+        ui = Rows.Open(mw, scope)
+        ui.inspector:Show()
+    end
+
     -- The row leaves with its scope (the stub keeps a child shown with its parent, so the frame is hidden by hand), or with its mode.
     click.set(true) Settle()
-    ui:SetScope(other) mw:RunTimers()
     local gone = ui.unitEditorWidgets[test.key]
+    LeaveScope(other) mw:RunTimers()
     World.FireVisibilityScripts(gone) gone:Hide() mw:RunTimers()
     assert(not Running(kind), name .. ": the test runs on after its scope was left")
-    ui:SetScope(scope) mw:RunTimers()
+    ReturnScope() mw:RunTimers()
     Widget(test):Show()
     Widget(test)._msuf2CommandAction.set(true) Settle()
     assert(Running(kind), name .. ": the test did not start again")
@@ -186,7 +199,7 @@ local function Behave(scope, other, kind, runs)
     -- then still ends it, though that row never hides again.
     local sibling = ui.parts[1].key == part.key and ui.parts[2].key or ui.parts[1].key
     for _, leave in ipairs({ "part", "scope", "inspector" }) do
-        ui:SetScope(scope) mw:RunTimers()
+        ReturnScope() mw:RunTimers()
         ui:SelectPart(part.key, false) mw:RunTimers()
         Mode().set(1) Settle()
         local box = Widget(test)
@@ -194,12 +207,12 @@ local function Behave(scope, other, kind, runs)
         assert(Running(kind), name .. ": the test did not start before its row hid")
         World.FireVisibilityScripts(box) box:Hide() mw:RunTimers()
         assert(Running(kind), name .. ": the test stopped when its row scrolled out")
-        if leave == "scope" then ui:SetScope(other)
+        if leave == "scope" then LeaveScope(other)
         elseif leave == "inspector" then World.FireVisibilityScripts(ui.inspector) ui.inspector:Hide()
         else ui:SelectPart(sibling, false) end
         mw:RunTimers()
         assert(not Running(kind), name .. ": the test runs on after its row hid and the " .. leave .. " was left")
-        ui:SetScope(scope) mw:RunTimers()
+        ReturnScope() mw:RunTimers()
         Widget(test):Show()
     end
     Mode().set(previous) Settle()

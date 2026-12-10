@@ -9,8 +9,9 @@ local function Check(value, message)
     checks = checks + 1
 end
 
-local function NewWorld(preciseOffset)
+local function NewWorld(preciseOffset, noNativeText)
     local world = World.New(root, { setup = function(env, w)
+        if noNativeText then env.C_DurationUtil.CreateDurationTextBinding = nil end
         if preciseOffset then
             env.GetTimePreciseSec = function() return w.clock + preciseOffset end
         end
@@ -36,8 +37,25 @@ local function Running(frame, label)
         label .. ": the running channel lost its bar")
 end
 
+-- UnitCastingInfo uses GetTime for its timestamps. A precise clock with a
+-- different origin must neither end a running cast nor delay its completion.
+for _, offset in ipairs({ 3.5, -3.5 }) do
+    local world, frame = NewWorld(offset, true)
+    world:StartCast("player", "Test cast", 3, 503)
+    Fire(world, frame, "UNIT_SPELLCAST_START", 503)
+    world:Advance(0.5)
+    Check(frame:IsShown() and frame.MSUF_castActive, "running cast disappeared with clock offset " .. offset)
+    local remaining = tonumber(frame.timeText.text)
+    Check(remaining and remaining > 2.3 and remaining < 2.7,
+        "cast countdown with clock offset " .. offset .. ": " .. tostring(remaining))
+    world.casting.player = nil
+    world:Advance(3)
+    Check(not frame:IsShown(), "finished cast kept its bar with clock offset " .. offset)
+    Check(#world.errors == 0, "offset cast: " .. table.concat(world.errors, " | "))
+end
+
 -- The precise clock runs ahead of GetTime() by more than the channel lasts, so
--- the countdown is seeded at zero. The bar stays until the stop event.
+-- the bar must still follow the channel until its stop event.
 for _, offset in ipairs({ 3.5, 60 }) do
     local label = "precise clock +" .. offset .. "s"
     local world, frame = NewWorld(offset)

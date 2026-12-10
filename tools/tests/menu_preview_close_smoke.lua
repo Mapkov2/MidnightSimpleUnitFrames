@@ -52,10 +52,9 @@ for _, family in ipairs({ "boss", "arena" }) do
         assert(preview.State[family .. "Page"] == true, family .. " page did not acquire its preview")
         local auraFlag = family == "arena" and "MSUF2_ArenaPageAuraPreviewActive" or "MSUF2_BossPageAuraPreviewActive"
         assert(core.PublicGlobals[auraFlag] == true, family .. " page did not acquire its aura preview")
-        local ui = M.cache.uf_editor.editorUI
-        ui:SetScope("all frames"); Settle()
+        assert(M.EditorPilot.Open("all frames")); Settle()
         assert(preview.State[family .. "Page"] ~= true and not core.PublicGlobals[auraFlag], family .. " survived tab switch")
-        ui:SetScope(family); Settle()
+        assert(M.EditorPilot.Open(family)); Settle()
         assert(preview.State[family .. "Page"] == true, family .. " tab did not reacquire its preview")
         Close()
         assert(preview.State[family .. "Page"] ~= true, family .. " page survived close")
@@ -75,11 +74,11 @@ if core.Client.SupportsUnit("boss") and core.Client.SupportsUnit("arena") then
     ui:SetScope("arena"); Settle()
     assert(preview.State.arenaPage and not preview.State.bossPage, "stacked family ownership crossed tabs")
     ui:SetScope("boss")
-    ui:SetScope("all frames"); Settle()
+    assert(M.EditorPilot.Open("all frames")); Settle()
     assert(not preview.State.bossPage and not preview.State.arenaPage, "queued family reappeared on All frames")
     Close()
 end
--- The editor's All frames castbar parts run a fake cast on the real castbar of the unit their preview selects (boss and arena
+-- The editor's Frame Defaults castbar parts run a fake cast on the real castbar of the unit their preview selects (boss and arena
 -- borrow their frame preview so the castbar anchors as live). It has to stop with the part, the scope, the window and combat.
 local apply = core.PublicGlobals.MSUF_ApplyCastbarPagePreviewState
 local lastUnit, castCalls
@@ -88,8 +87,8 @@ core.ExportPublic("MSUF_ApplyCastbarPagePreviewState", function(unit)
     return unit
 end)
 assert(M.Open("opt_castbar")); Settle()
-local ui = M.cache.uf_editor.editorUI
-assert(M.activeKey == "uf_editor" and ui.scope == "all frames" and ui.inspectedKey == "Castbar", "opt_castbar missed the Castbar part")
+local ui = M.cache.frame_defaults.editorUI
+assert(M.activeKey == "frame_defaults" and ui.scope == "all frames" and ui.inspectedKey == "Castbar", "opt_castbar missed the Castbar part")
 assert(lastUnit == "player", "castbar part did not acquire its preview")
 ui.castPreview.unitButton._msuf2OnValueChanged("target")
 assert(lastUnit == "target", "unit selector did not retarget the castbar preview")
@@ -112,15 +111,15 @@ ui.sharedSample.links.hpBar:Click("LeftButton")
 assert(ui.inspectedKey == "Health" and lastUnit == nil, "sample click on the frame kept the castbar preview")
 ui.sharedSample.links.cast:Click("LeftButton")
 assert(ui.inspectedKey == "Castbar" and lastUnit == "player", "sample click on the cast did not start the castbar preview")
-ui:SetScope("player"); Settle()
+assert(M.EditorPilot.Open("player")); Settle()
 assert(lastUnit == nil, "another scope kept the castbar preview")
-ui:SetScope("all frames"); Settle()
-assert(ui.inspectedKey == "Castbar" and lastUnit == "player", "back on All frames the castbar preview did not return")
--- A scope change must not start it from the part the previous scope had open (the unit scope has a Castbar part too).
+assert(M.EditorPilot.Open("all frames")); Settle()
+assert(ui.inspectedKey == "Castbar" and lastUnit == "player", "back on Frame Defaults the castbar preview did not return")
+-- Leaving Unitframes' Castbar part must not start the Frame Defaults castbar preview when Frame Defaults is on Health.
 assert(ui:SelectPart("Health")); Settle()
-ui:SetScope("player"); assert(ui:SelectPart("Castbar")); Settle()
+local unitUI = assert(M.EditorPilot.Open("player")); assert(unitUI:SelectPart("Castbar")); Settle()
 castCalls = 0
-ui:SetScope("all frames"); Settle()
+assert(M.EditorPilot.Open("all frames")); Settle()
 assert(ui.inspectedKey == "Health" and lastUnit == nil and castCalls == 0, "the unit scope's Castbar part started the castbar preview")
 assert(ui:SelectPart("Castbar")); Settle()
 assert(lastUnit == "player")

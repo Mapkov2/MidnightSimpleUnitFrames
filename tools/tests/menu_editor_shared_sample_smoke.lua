@@ -28,33 +28,46 @@ ui:Layout()
 mw:RunTimers()
 local sample = assert(ui.sharedSample, "missing common dummy")
 assert(ui:SelectPart("Health"))
+assert(ui.scopeBadge.label:GetText() == M.Format("Applies to: %s", M.Tr("Unitframes & Party/Raid")), "shared health styling scope")
 assert(H.Literal(db.auras3) == originalAuras, "opening shared dummy materialized private aura settings")
 assert(sample.host:IsVisible() and sample.root:IsActive())
 local spec = assert(sample.unit:Frame().MSUFSpec)
 assert(spec.enabled and spec.width == 232 and spec.fontSize ~= db.player.fontSize, "sample used a Player override")
--- The dummy, its aura strip and its cast scale as one to fill the preview column (cap 2.5) and sit on the scene background.
+-- Dual-Live-Preview: compact Party/Raid strip sits below the castbar and compiles purely from shared defaults.
+assert(sample.groupStrip and sample.groupStrip:IsVisible(), "missing Party / Raid sample strip")
+assert(sample.groupTiles and #sample.groupTiles == 2, "expected 2 Party / Raid sample tiles")
+assert(sample.modeHint and sample.modeHint:IsVisible(), "missing Frame Defaults style-preview hint")
+for i = 1, 2 do
+    local tSpec = assert(sample.groupTiles[i]:Frame().MSUFSpec)
+    assert(tSpec.enabled and tSpec.width == 114 and tSpec.height == 32 and tSpec.fontSize == db.general.fontSize,
+        "Party / Raid sample tile " .. i .. " leaked private overrides")
+    assert(tSpec.text.nameAnchor == "TOPLEFT" and tSpec.text.healthRight == "PERCENT" and tSpec.text.healthLeft == "NONE",
+        "Party / Raid sample tile " .. i .. " must keep non-overlapping left name and right percent text")
+end
+-- The dummy, its aura strip, its cast and its Party/Raid tiles scale as one to fill the preview column (cap 2.5).
 -- The offline frame keeps the default size of a SetAllPoints host: size the host the way the layout sizes the column.
 local function Fill(width, height)
     sample.host:SetSize(width, height)
     World.FireScript(sample.host, "OnSizeChanged", width, height)
 end
--- The attached portrait sits outside the frame's own width; the centred dummy reserves it on both sides.
+-- Shared Frame Defaults does not edit portraits, so the dummy hides its portrait and keeps a clean 232px width.
 local frame0 = sample.unit:Frame()
-local across = frame0:GetWidth() + 2 * frame0.MSUFPortraitHolder:GetWidth()
-assert(across > 232, "the sample shows no portrait to reserve room for")
+local across = frame0:GetWidth()
+assert(across == 232 and (not frame0.MSUFPortraitHolder or not frame0.MSUFPortraitHolder:IsShown()),
+    "shared Frame Defaults dummy must not show uneditable portrait")
 local function Fits(label)
     local frame = sample.unit:Frame()
     assert(across * sample.scale <= sample.host:GetWidth() - 24 + 1e-6
-        and 120 * sample.scale <= sample.host:GetHeight() - 16 + 1e-6, label .. ": the whole sample must stay visible")
-    assert(sample.body:GetScale() == sample.scale and frame:GetScale() == 1, label .. ": frame, auras and cast scale as one")
+        and 204 * sample.scale <= sample.host:GetHeight() - 44 + 1e-6, label .. ": the whole sample must stay visible")
+    assert(sample.body:GetScale() == sample.scale and frame:GetScale() == 1, label .. ": frame, auras, cast and group tiles scale as one")
 end
-Fill(900, 540); Fits("wide")
+Fill(900, 600); Fits("wide")
 assert(sample.scale == 2.5, "the dummy stayed small in a wide column")
-Fill(300, 540); Fits("narrow")
+Fill(300, 600); Fits("narrow")
 assert(sample.scale == (300 - 24) / across, "the dummy did not fill a narrow column")
-Fill(900, 150); Fits("short")
-assert(sample.scale == (150 - 16) / 120, "the dummy did not fill a short column")
-Fill(900, 540)
+Fill(900, 180); Fits("short")
+assert(sample.scale == (180 - 44) / 204, "the dummy did not fill a short column")
+Fill(900, 600)
 assert(sample.host._msuf2PreviewCanvasImage and sample.host._msuf2PreviewCanvasGradient, "the dummy sits on no scene background")
 local background = M.PreviewHelpers.GetPreviewBackground()
 M.PreviewHelpers.SetPreviewBackground("dark_stone")
@@ -81,10 +94,10 @@ local function Visible(region)
 end
 for _, link in ipairs({
     { "hpBar", "Health" }, { "targetPowerBar", "Power" }, { "nameText", "Name and texts" },
-    { "body", "Whole frame" }, { "MSUFPortraitHolder", "Portrait" }, { "raidTargetIcon", "Status icons" },
+    { "body", "Health" }, { "raidTargetIcon", "Status icons" },
     { "incomingHealBar", "Absorb and heal prediction" },
-    { "buff", "Buffs" }, { "debuff", "Debuffs" }, { "playerDefensives", "Defensive Buffs" },
-    { "targetDots", "Dots on target" }, { "cast", "Castbar" },
+    { "buff", "Auras" }, { "debuff", "Auras" }, { "playerDefensives", "Auras" },
+    { "targetDots", "Auras" }, { "gf1_hpBar", "Health" }, { "gf2_nameText", "Name and texts" }, { "cast", "Castbar" },
 }) do
     local button = assert(sample.links[link[1]], link[1])
     assert(button:IsVisible(), link[1])
@@ -92,21 +105,24 @@ for _, link in ipairs({
     assert(ui.scope == "all frames" and ui.inspectedKey == link[2] and sample.part == link[2], link[2])
     local _, visual = sample.outline:GetPoint(1)
     if link[2] == "Castbar" then
-        assert(not Visible(sample.outline) and not Visible(button), "static hit region covers the cast editor")
+        assert(not Visible(sample.outline) and not Visible(button) and not sample.groupStrip:IsShown() and not sample.modeHint:IsShown(),
+            "static hit region, mode hint or group strip covers the cast editor")
     else
         assert(visual == button, "click did not highlight sampled " .. link[2])
     end
 end
 local preview = assert(ui.castPreview)
-assert(sample.scale == 1 and sample.body:GetScale() == 1, "a castbar part must keep the dummy 1:1 above its cast editor")
+assert(sample.scale == 2.5 and sample.body:GetScale() == 2.5, "Castbar part must keep the zoomed-in dummy without zooming out")
 World.FireVisibilityScripts(preview.editorHost)
 local dummy = assert(sample.unit:Frame())
 assert(preview.editorHost:IsVisible() and Visible(preview.frame) and sample.root:IsActive() and Visible(dummy))
 assert(not sample.cast:IsActive(), "original generic cast was left below the selected cast")
+assert(preview.extraCastbars and #preview.extraCastbars == 2 and Visible(preview.extraCastbars[1].row) and Visible(preview.extraCastbars[2].row),
+    "Castbar preview must display multiple castbar examples (interruptible, non-interruptible, channeled)")
 local _, castSlot = preview.castRow:GetPoint()
 local _, slotParent, _, _, slotY = castSlot:GetPoint()
-assert(castSlot == sample.castSlot and slotParent == sample.host and slotY == sample.castOptions.y,
-    "selecting a cast left the original UnitFrame cast slot")
+assert(castSlot == sample.castSlot and slotParent == sample.host and math.abs(slotY - sample.castOptions.y * sample.scale) < 1e-4,
+    "selecting a cast must align with the zoomed UnitFrame cast slot")
 local function RevealGCD(axis)
     return M.EditorPilot.RevealResult("opt_castbar", { settingKey = "general.gcdBar" .. axis,
         controlId = "menu2.opt.castbar.global.gcd.gcd.bar." .. axis:lower() })
@@ -124,7 +140,9 @@ local function Pick(button, value)
     error("missing visible dropdown choice " .. value)
 end
 Pick(preview.unitButton, "target")
-assert(preview.paintedUnit == "target" and ui.inspectedKey == "Castbar")
+assert(preview.paintedUnit == "target" and ui.inspectedKey == "Castbar" and ui.scope == "all frames")
+assert(preview.unitButton._msuf2Label:GetText() == M.Format("Preview as %s", M.Tr("Target")))
+assert(ui.scopeBadge.label:GetText() == M.Format("Applies to: %s", M.Tr("All frames")), "preview choice changed shared castbar scope")
 Pick(preview.typeButton, "Channel ticks")
 assert(ui.inspectedKey == "Channel ticks" and preview.typeButton:GetValue() == "Channel ticks" and preview.paintedKind == "channel")
 assert(ui:SelectPart("Interrupt and latency"))
@@ -160,6 +178,7 @@ if ui.partByKey["GCD bar"] then
     local width, height = cast:GetSize()
     local scale = cast:GetScale()
     Pick(preview.typeButton, "GCD bar")
+    assert(ui.scopeBadge.label:GetText() == M.Format("Applies to: %s", M.Tr("Player")), "global cooldown applies to the player")
     assert(preview.gcdFrame:IsVisible() and not preview.root:IsActive() and not preview.box:GetScript("OnUpdate"))
     local gcdSide, gcdParent, gcdAnchor, gcdX, gcdY = preview.gcdFrame:GetPoint()
     assert(castSide == gcdSide and castParent == gcdParent and castAnchor == gcdAnchor and castX == gcdX and castY == gcdY,
@@ -192,7 +211,7 @@ for _, id in ipairs(mw.core.TimerBars.Order) do
     end
 end
 sample.links.targetPowerBar:Click("LeftButton")
-assert(ui.inspectedKey == "Power" and sample.cast:IsActive() and Visible(sample.cast:Frame()),
+assert(ui.inspectedKey == "Power" and sample.cast:IsActive() and Visible(sample.cast:Frame()) and Visible(sample.groupStrip),
     "clicking the shared UnitFrame while editing a timer failed to return to its settings")
 assert(sample.scale == 2.5, "leaving the castbar parts did not scale the dummy up again")
 assert(not preview.box:GetScript("OnUpdate") and not preview.root:IsActive(), "hidden detail retained its driver")
@@ -226,14 +245,20 @@ assert(switched and sample.unit:Frame().MSUFSpec.health.barGloss.enabled == enab
 db.general.fontSize = 21
 sample:Refresh()
 assert(sample.unit:Frame().MSUFSpec.fontSize == 21 and db.player.fontSize == 39, "shared font edit did not reach sample")
+assert(sample.groupTiles[1]:Frame().MSUFSpec.fontSize == 21 and sample.groupTiles[2]:Frame().MSUFSpec.fontSize == 21,
+    "shared font edit did not reach Party / Raid sample tiles")
 local sampleCast = sample.cast:Frame().castText:GetText()
-ui:SetScope("target")
+local targetUI = assert(M.EditorPilot.Open("target"))
+World.FireScript(ui.body, "OnHide")
+targetUI.body:SetSize(1250, 540)
+targetUI.inspectorPanel:SetSize(380, 470)
+targetUI:Layout()
 mw:RunTimers() -- R4-F: the unit preview renders once, on its requested refresh, not also while it is built
 assert(not sample.host:IsVisible() and not sample.root:IsActive(), "hidden sample retained its scene")
-assert(ui.unitBox._castScene and sampleCast == ui.unitBox._castScene:Frame().castText:GetText(),
+assert(targetUI.unitBox._castScene and sampleCast == targetUI.unitBox._castScene:Frame().castText:GetText(),
     "the dummy's cast does not carry the unit preview's sample name")
 if client == "Mainline" then
-    assert(ui:SetScope("all frames") and ui:SelectPart("GCD bar"))
+    assert(M.EditorPilot.Open("all frames", "GCD bar") == ui)
     local function General() return mw.env.MSUF_DB.general end
     local g = General()
     g.gcdBarDetached, g.gcdBarX, g.gcdBarY = true, 0, -180
@@ -329,5 +354,54 @@ if client == "Mainline" then
     assert(preview.gcdFrame == preview.attachedGCD and not GCDWidget("Width"):IsEnabled())
     Switch(originalProfile)
     assert(not GCDWidget("Detached"):IsEnabled() and not GCDWidget("Width"):IsEnabled())
+end
+-- Frame Defaults > Frame shape: Rounded and Slanted toggles apply immediately to both live Frame Defaults
+-- previews (Unitframe dummy + Party/Raid tiles, ignoring private player.frameBarShape) and clean up cleanly to Square.
+do
+    local defaultsUI = assert(M.EditorPilot.Open("all frames", "Frame shape"))
+    mw:RunTimers()
+    local s = assert(defaultsUI.sharedSample)
+    local kit = assert(mw.core.RoundedSurfaceKit)
+    local unitFrame = s.unit:Frame()
+    local tileFrame = s.groupTiles[1]:Frame()
+    db.player.frameBarShape = "SQUARE"
+    db.gf_party = db.gf_party or {}
+    db.gf_party.frameBarShape = "SLANTED"
+    -- 1. Turn on Rounded frame texture: both unit and group sample tiles resolve to ROUNDED and activate RoundedFrames.
+    local roundedRow = assert(defaultsUI.partByKey["Frame shape"].switches[1])
+    local slantedRow = assert(defaultsUI.partByKey["Frame shape"].switches[2])
+    assert(defaultsUI.mod.adapter.SetPresence(defaultsUI.partByKey["Frame shape"], "all frames", true, roundedRow))
+    mw:RunTimers()
+    assert(db.bars.roundedFramesEnabled == true and db.bars.slantedBarsEnabled == false)
+    assert(mw.core.UF.Decorators.RoundedFrames.active == true, "RoundedFrames decorator did not activate on Rounded enable")
+    assert(kit.RoundedFrameEnabled(unitFrame) and kit.RoundedFrameEnabled(tileFrame),
+        "Frame Defaults preview did not apply ROUNDED to unit and group tiles")
+    assert(unitFrame._msufRUFForcedStyle == "ROUNDED" and tileFrame._msufRUFForcedStyle == "ROUNDED",
+        "Frame Defaults preview forced style must be ROUNDED")
+    -- 2. Switch to Slanted bars: replaces Rounded, updates player & party frameBarShape even when party was already SLANTED.
+    assert(defaultsUI.mod.adapter.SetPresence(defaultsUI.partByKey["Frame shape"], "all frames", true, slantedRow))
+    mw:RunTimers()
+    assert(db.bars.slantedBarsEnabled == true and db.bars.roundedFramesEnabled == false)
+    assert(db.player.frameBarShape == "SLANTED", "Slanted bars did not apply to player when another frame was already SLANTED")
+    local slantPath = kit.SLANTED_MASK_PATHS[kit.SlantedDirection(nil, {})]
+    assert(kit.RoundedFrameEnabled(unitFrame) and kit.RoundedFrameEnabled(tileFrame),
+        "Frame Defaults preview did not apply SLANTED to unit and group tiles")
+    assert(kit.SurfaceMaskPath(unitFrame) == slantPath and kit.SurfaceMaskPath(tileFrame) == slantPath,
+        "Frame Defaults preview did not switch mask texture to slanted")
+    -- 3. Disable slantedUnitFrames only: unit dummy returns to SQUARE while Party/Raid tile stays SLANTED.
+    db.bars.slantedUnitFrames = false
+    mw.core.PublicGlobals.MSUF_ApplyRoundedUnitframes()
+    s:Refresh()
+    assert(not kit.RoundedFrameEnabled(unitFrame) and kit.RoundedFrameEnabled(tileFrame)
+        and kit.SurfaceMaskPath(tileFrame) == slantPath,
+        "Group tile must respect slantedGroupFrames independently of slantedUnitFrames")
+    -- 4. Turn Slanted off completely: decorator deactivates and UnitScene cleans up leftover masks on the preview frames.
+    db.bars.slantedUnitFrames = true
+    assert(defaultsUI.mod.adapter.SetPresence(defaultsUI.partByKey["Frame shape"], "all frames", false, slantedRow))
+    mw:RunTimers()
+    assert(mw.core.UF.Decorators.RoundedFrames.active == false, "RoundedFrames decorator stayed active after disabling Slanted")
+    assert(not kit.RoundedFrameEnabled(unitFrame) and not kit.RoundedFrameEnabled(tileFrame))
+    assert(not unitFrame._msufRUF_Applied and not tileFrame._msufRUF_Applied,
+        "UnitScene failed to clear rounded/slanted state when turning Frame shape off")
 end
 print("PASS " .. client .. ": shared dummy, single selected cast/timer, two-way navigation, unchanged profile and hidden lifecycle")

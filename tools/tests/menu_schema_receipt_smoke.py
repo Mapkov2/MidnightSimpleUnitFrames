@@ -17,7 +17,7 @@ control = {'controlId': 'width', 'schemaId': 'width', 'pageKey': 'uf_player', 's
            'applyDomain': 'layout', 'kind': 'slider', 'schemaKind': 'slider', 'classification': 'setting',
            'setting': 'player.width', 'settingDeclarations': {'default': 'player.width'}}
 client = {'allDeclarationsCaptured': True, 'controls': [control], 'initialControlIds': ['width'],
-          'initialControls': [copy.deepcopy(control)]}
+          'initialControls': [copy.deepcopy(control)], 'editorControlIds': ['width']}
 evidence = {'version': 2, 'sourceSha256': 'A' * 64,
             'clients': {flavor: copy.deepcopy(client) for flavor in ('Mainline', 'Vanilla', 'TBC', 'Mists', 'Forever')},
             'indexes': {name: index for name in coverage.INDEXES}}

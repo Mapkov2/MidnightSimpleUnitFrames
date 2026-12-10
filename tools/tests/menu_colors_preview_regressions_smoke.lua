@@ -179,5 +179,83 @@ else
     Check(powerSurface.root:IsActive(), "returning to resources did not reactivate its scene")
     Check(powerSurface.scene.sample.powerToken == "RAGE", "cached resources lost selected power")
 end
+
+-- The optional Suite attaches as one combined Suite tab whose preview chrome and Quick Palette stay hidden.
+if mode == "resize" and (flavor == "Mainline" or flavor == "Forever") then
+    local link = mw.world.core.SuiteLink
+    local builds = 0
+    link.HasColorsCategory = function() return true end
+    link.BuildColorsCategory = function(_, builder)
+        builds = builds + 1
+        builder:CollapsibleSection("colors_suite_editors", "Edited in Module Previews", 42, true)
+        builder:CollapsibleSection("colors_suite_combat", "Combat Text & Alerts", 42, false)
+    end
+    local function FindSuiteTab()
+        for _, widget in ipairs(M.cache.opt_colors.searchWidgets) do
+            if widget.buttons and widget.values then
+                for i, value in ipairs(widget.values) do
+                    if value.value == "suite" then return widget, widget.buttons[i] end
+                end
+            end
+        end
+        error("missing single Suite tab on the Colors page")
+    end
+    local function FindSectionFrame(title)
+        local stack = { M.cache.opt_colors.wrapper }
+        while #stack > 0 do
+            local frame = table.remove(stack)
+            if frame.title and frame.title.GetText and frame.title:GetText() == title then return frame end
+            for _, child in ipairs(frame.GetChildren and { frame:GetChildren() } or {}) do stack[#stack + 1] = child end
+        end
+    end
+    local function ReopenAt(w)
+        mw:Select("home")
+        width = w
+        mw:Select("opt_colors")
+        Settle()
+        return FindSuiteTab()
+    end
+    -- A persisted split key from an older session falls back onto the single Suite tab.
+    M.SetMenuStateValue("colorsPainterCategory", "colors_suite_announcements")
+    local wide, suiteBtn = ReopenAt(1450)
+    Check(M.colorsPainterCategory == "suite", "legacy split Suite selection did not normalize to suite")
+    Check(#wide.values == 7, "Editing bar must stay on one row with 7 tabs, got " .. tostring(#wide.values))
+    Check(builds == 1, "Suite colors did not build on Suite selection")
+    SectionSelected("colors_suite_editors", true)
+    local palette = FindSectionFrame("Quick Palette")
+    Check(palette and not palette:IsShown() and palette._msuf2FlowHidden == true,
+        "Quick Palette stayed visible on the Suite tab")
+    local previewHeader = M.cache.opt_colors.pageHeaders and M.cache.opt_colors.pageHeaders[2]
+    Check(previewHeader and previewHeader.hostHeight == 0 and not previewHeader.section:IsShown(),
+        "Color Preview header stayed visible on the Suite tab")
+    local function PreviewBox()
+        M.RefreshPinnedPreviews(M.scrollFrame)
+        Settle()
+        for _, record in ipairs(M._dockedPreviews) do
+            if record.stateKey == "colorPreview" and record.pageWrapper == M.cache.opt_colors.wrapper then return record.box end
+        end
+        error("missing color preview attachment")
+    end
+    Check(not PreviewBox():IsShown(), "pin refresh reopened the hidden Suite preview")
+    Category("unit")
+    Check(PreviewBox():IsShown(), "unit preview did not recover after the Suite tab")
+    Check(previewHeader and previewHeader.hostHeight > 0 and previewHeader.section:IsShown(),
+        "Color Preview header did not recover after the Suite tab")
+    Check(palette and palette:IsShown() and not palette._msuf2FlowHidden,
+        "Quick Palette did not recover after the Suite tab")
+    SectionSelected("colors_suite_editors", false)
+    -- Search/deep-link resolution for any colors_suite_* section activates the single Suite tab.
+    local resolved = M.cache.opt_colors._msuf2ResolveMissingSection("colors_suite_combat")
+    Check(resolved ~= nil and M.colorsPainterCategory == "suite",
+        "resolving a Suite color section did not open the Suite tab")
+    SectionSelected("colors_suite_combat", true)
+    -- Narrow windows keep the exact same 7-tab selector with no overflow menu.
+    local narrow = ReopenAt(500)
+    Check(#narrow.values == 7 and M.colorsPainterCategory == "suite",
+        "narrow resize broke the single Suite tab")
+    Category("unit")
+    MenuWorld.FireScript(suiteBtn, "OnClick", "LeftButton")
+    Check(M.colorsPainterCategory == "suite", "clicking the Suite tab did not switch to Suite")
+end
 Check(#mw.world.reported == 0, "menu reported errors")
 print("menu_colors_preview_regressions_smoke " .. flavor .. " " .. mode .. ": " .. checks .. " checks pass")

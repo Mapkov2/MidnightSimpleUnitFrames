@@ -65,14 +65,14 @@ local function PageEnabled(widget) return widget._msuf2AppliedEnabled ~= false a
 
 -- The editor: the target editor in its All frames scope (the focus scope for the focus castbar rows), wide enough to list every
 -- row of a part.
-local ui, editorScope = assert(M.EditorPilot.Open("target")), "all frames"
+local ui, editorScope = assert(M.EditorPilot.Open("all frames")), "all frames"
 local function ShowEditor(partKey)
-    assert(M.EditorPilot.Open("target") == ui, client .. ": the editor opened another instance")
+    ui = assert(M.EditorPilot.Open(editorScope), client .. ": the editor has no " .. editorScope .. " scope")
     ui.body:SetSize(1250, 540)
     ui.inspectorPanel:SetSize(380, 20000)
     ui:Layout()
     mw:RunTimers()
-    assert(ui:SetScope(editorScope) or ui.scope == editorScope, client .. ": the editor has no " .. editorScope .. " scope")
+    assert(ui.scope == editorScope, client .. ": the editor has no " .. editorScope .. " scope")
     if partKey then
         assert(ui:SelectPart(partKey, true, nil, "all"), client .. ": the editor has no part " .. partKey)
         mw:RunTimers()
@@ -202,7 +202,7 @@ end
 local function Stops(mode) return mode == "gradient" and GradientSwitchOn() end
 local GATED = {
     { "general.unifiedBar", function(mode) return mode == "unified" end },
-    { "appearance.gradient.enabled", function(mode) return mode == "gradient" end },
+    { "appearance.gradient.enabled", function() return true end },
     { "appearance.gradient.strength", Stops }, { "general.healthGradientLow", Stops }, { "general.healthGradientMid", Stops },
     { "general.healthGradientHigh", Stops }, { "appearance.gradient.reset", Stops, action = true },
     { "appearance.dark_mode_tone", function(mode) return mode == "dark" or FrameDark() end },

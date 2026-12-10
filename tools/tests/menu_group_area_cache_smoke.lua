@@ -62,6 +62,8 @@ assert(M.SelectPage("gf_auras"))
 Settle()
 assert(M.activeKey == "gf_editor", "the aura page did not route into the group editor")
 local first = assert(M.cache.gf_editor.editorUI)
+assert(M.GroupPage.AuraWorkspaceView():match("^" .. M.GroupPage.CurrentScope() .. ":"),
+    "group aura search view must use the active group scope")
 local function Walk()
     local combinations = 0
     for _, scope in ipairs(M.GroupSpecs.SCOPE_VALUES) do

@@ -250,6 +250,7 @@ local function Sweep(ui, name, states)
     end
 end
 
+Sweep(Editor("frame_defaults", "frame_defaults"), "frame defaults", { "default", "off", "on" })
 Sweep(Editor("uf_player", "uf_editor"), "unit editor", { "default", "off", "on" })
 Sweep(Editor("raid", "gf_editor"), "group editor", { "default", "frame", "off" })
 assert(checked > 200 and greyed > 20 and spoke > 10 and pads > 0,

@@ -28,125 +28,252 @@ ui:Layout()
 
 -- R3 U3: a frame opens on its Health part ("Health bar" in the list).
 assert(ui.inspectedKey == "Health" and ui.partTitle:GetText() == "Target  ›  Health bar", "Target did not open on its Health part")
-local function CheckHeader(scope)
-    local expected = { "all frames" }
+local function CheckUnitHeader(scope)
+    local expected = {}
     for _, unit in ipairs({ "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }) do
         if M.SupportsFrameScope(unit) and M.editorSources["uf_" .. unit] then expected[#expected + 1] = unit end
     end
-    assert(#expected == #ui.selector.values)
+    assert(#expected == #ui.selector.values, "Unitframes bar must list only real unit scopes (no Frame Defaults tab)")
     for i, unit in ipairs(expected) do assert(ui.selector.values[i].value == unit) end
-    assert(ui.headerAction:IsShown() == (scope == "target") and ui.headerAction:GetParent() == ui.head)
+    assert(ui.headerAction:IsShown() and ui.headerAction:GetParent() == ui.head)
     assert(ui.pinned.hit.part.key == "Whole frame")
-    -- R3 U10: single-part groups are plain rows above the first accordion.
     local first
     for _, hit in ipairs(ui.listEntries) do if hit.heading then first = hit.heading break end end
-    assert(first == (scope == "all frames" and "Bars" or "Frame"), "unexpected first accordion: " .. tostring(first))
+    assert(first == "Frame", "unexpected first accordion: " .. tostring(first))
     assert(ui.columns.previewX > 0 and ui.columns.inspectorX > ui.columns.previewX)
 end
-CheckHeader("target")
+CheckUnitHeader("target")
 World.FireScript(ui.headerAction, "OnClick", "LeftButton")
 assert(ui.copyPopup, "header button did not open the native copy popup")
 local copyPopup = assert(ui.copyPopup.GetPopup())
 assert(copyPopup:IsVisible())
-assert(ui:SetScope("all frames"))
-assert(not copyPopup:IsShown(), "Target copy popup remained interactive after changing frame scope")
-CheckHeader("all frames")
-assert(ui.inspectedKey == "Health" and ui.partTitle:GetText() == "All frames  ›  Textures")
-assert(ui:SetScope("target") and ui.inspectedKey == "Health")
+-- Frame Defaults is now a dedicated top-level page under FRAMES with its own subtitle & Reset all overrides action.
+assert(not ui:SetScope("all frames"), "Unitframes editor should not accept Frame Defaults as an inline tab")
+local defaultsUI = assert(M.EditorPilot.Open("all frames"))
+defaultsUI.body:SetSize(1250, 540)
+defaultsUI.inspectorPanel:SetSize(380, 470)
+defaultsUI:Layout()
+mw:RunTimers()
+World.FireScript(ui.body, "OnHide")
+assert(not copyPopup:IsShown(), "Target copy popup remained interactive after switching to Frame Defaults")
+assert(M.activeKey == "frame_defaults" and defaultsUI.scope == "all frames")
+assert(defaultsUI.headerSubtitle and defaultsUI.headerSubtitle:GetText() == M.Tr("Shared defaults for Unitframes & Party/Raid"))
+assert(defaultsUI.headerAction and defaultsUI.headerAction:IsShown() and defaultsUI.headerAction._msuf2Label:GetText() == M.Tr("Reset all overrides"))
+assert(defaultsUI.inspectedKey == "Health" and defaultsUI.partTitle:GetText() == "Frame Defaults  ›  Bar look & textures")
+assert(M.EditorPilot.Open("target") == ui and ui.inspectedKey == "Health")
 
-local function Find(id)
-    for _, part in ipairs(ui.parts) do
+local function FindOn(editor, id)
+    for _, part in ipairs(editor.parts) do
         for _, setting in ipairs(part.settings) do
             if setting.control == id then return part, setting end
         end
     end
     error("unmapped control " .. id)
 end
-local function Reveal(id)
-    local part, setting = Find(id)
-    assert(ui:Reveal(ui.scope, part.key, setting))
+local function Find(id) return FindOn(ui, id) end
+local function RevealOn(editor, id)
+    local part, setting = FindOn(editor, id)
+    assert(editor:Reveal(editor.scope, part.key, setting))
     mw:RunTimers()
-    local widget = assert(ui.unitEditorWidgets[setting.key], "missing visible widget for " .. id)
+    local widget = assert(editor.unitEditorWidgets[setting.key], "missing visible widget for " .. id)
     assert(widget:IsVisible() and not widget._msuf2EditorTool, id)
     return widget, setting
 end
-local function VerifyFamily(flag, masterId, rowId, field, sharedValue, ownValue, name)
-    db.target[flag], db.target[field], db.general[field] = false, ownValue, sharedValue
-    local master, meta = Reveal(masterId)
-    -- ownlook: the switch says which style it frees from All frames, and its tooltip says what on and off do.
-    assert(meta.overrideSwitch == flag and meta.label == name and master._msuf2Label:GetText() == name, "switch label: " .. tostring(meta.label))
-    assert(meta.tip[1] == name and meta.tip[2]:find("All frames", 1, true) and master._msuf2TooltipTarget, "the switch lost its help")
-    local widget, record = Reveal(rowId)
-    assert(record.ownerFlag == flag and not M.UnitEditorOverrides.CanEdit("target", record))
-    local binding = assert(widget._msuf2CommandAction)
-    assert(not widget:IsEnabled() or widget._msuf2AppliedEnabled == false)
-    -- ownlook: a greyed row says where its value is set and names the switch that frees it.
-    assert(M.Widgets.DisabledReasonText(widget) == 'Set in All frames. Turn on "' .. name .. '" to change it here.',
-        "locked row hover: " .. tostring(M.Widgets.DisabledReasonText(widget)))
-    local inherited = binding.get()
-    binding.set(inherited)
-    assert(db.target[field] == ownValue and db.target[flag] == false, "inherited widget wrote a unit value")
-    -- R3 U5: no per-row button; the switch row of the part says where the greyed settings are set and opens the shared row.
-    for _, button in ipairs(ui.actionButtons) do
-        assert(not (button:IsShown() and button.action.label == "Edit in All frames"), "per-row shared button came back")
+local function Reveal(id) return RevealOn(ui, id) end
+
+-- Per-field text overrides on Unitframes: no greyed-out Custom text style gate; editing one field sets fontStyle[field]
+-- and surfaces Use frame default / Copy to… / Apply to all right below the row.
+db.target.fontOverride, db.target.fontStyle, db.target.fontTextAlpha, db.general.fontTextAlpha = false, nil, 0.70, 0.85
+local opacityWidget, opacityRec = Reveal("menu2.opt.fonts.global.text.style.opacity")
+assert(not opacityRec.ownerFlag and opacityRec.fontField == "fontTextAlpha" and opacityWidget:IsEnabled(),
+    "text opacity must be directly editable without a master switch")
+assert(math.abs(opacityWidget._msuf2CommandAction.get() - 0.85) < 1e-6, "inherited text opacity must read Frame Defaults")
+local legacyFont, legacyFontRec = Find("menu2.opt.fonts.global.scope.override.enabled")
+assert(not legacyFontRec.basics and not legacyFontRec.overrideSwitch and legacyFontRec.label == "Use saved text style")
+opacityWidget, opacityRec = Reveal("menu2.opt.fonts.global.text.style.opacity")
+opacityWidget._msuf2CommandAction.set(0.70)
+mw:RunTimers()
+assert(db.target.fontStyle and db.target.fontStyle.fontTextAlpha == true and math.abs(db.target.fontTextAlpha - 0.70) < 1e-6
+    and db.target.fontOverride == false, "per-field text write must own fontStyle without flipping fontOverride")
+local textRow = assert(ui.currentRows.widgets[opacityRec.key])
+assert(textRow.styleDefault:IsVisible() and textRow.styleCopy:IsVisible() and textRow.styleApplyAll:IsVisible(),
+    "customized text row must expose Use frame default, Copy to… and Apply to all")
+-- Apply to all promotes Target's 0.70 text opacity to Frame Defaults and clears Target's local override in 1 Undo step.
+M.ClearHistory()
+World.FireScript(textRow.styleApplyAll, "OnClick", "LeftButton")
+mw:RunTimers()
+assert(math.abs(db.general.fontTextAlpha - 0.70) < 1e-6 and not (db.target.fontStyle and db.target.fontStyle.fontTextAlpha),
+    "Apply to all did not promote fontTextAlpha to Frame Defaults")
+assert(not textRow.styleDefault:IsShown(), "Apply to all left local style actions visible")
+assert(M.Undo())
+mw:RunTimers()
+assert(math.abs(db.general.fontTextAlpha - 0.85) < 1e-6 and db.target.fontStyle and db.target.fontStyle.fontTextAlpha == true,
+    "Undo did not restore prior Frame Default and Target override")
+-- Use frame default restores Target to follow Frame Defaults.
+World.FireScript(ui.currentRows.widgets[opacityRec.key].styleDefault, "OnClick", "LeftButton")
+mw:RunTimers()
+assert(math.abs(opacityWidget._msuf2CommandAction.get() - 0.85) < 1e-6 and not ui.currentRows.widgets[opacityRec.key].styleDefault:IsShown())
+-- Legacy fontOverride frame: returning one field to default keeps other saved values via explicit false in fontStyle.
+db.target.fontStyle = nil
+db.target.fontOverride, db.target.fontTextAlpha, db.target.fontBaselineOffset = true, 0.70, 3
+opacityWidget, opacityRec = Reveal("menu2.opt.fonts.global.text.style.opacity")
+ui:RefreshSelection()
+assert(math.abs(opacityWidget._msuf2CommandAction.get() - 0.70) < 1e-6)
+World.FireScript(ui.currentRows.widgets[opacityRec.key].styleDefault, "OnClick", "LeftButton")
+mw:RunTimers()
+assert(math.abs(opacityWidget._msuf2CommandAction.get() - 0.85) < 1e-6 and db.target.fontStyle.fontTextAlpha == false)
+assert(mw.core.UF.FontScopedValue(db.target, db.general, "fontBaselineOffset", 0) == 3)
+db.target.fontOverride, db.target.fontStyle = false, nil
+-- A disabled legacy master must never revive dormant values when one bar setting changes.
+db.target.hlOverride, db.target.healthGlossEnabled, db.general.healthGlossEnabled = false, true, false
+local gloss, record = Reveal("menu2.opt.bars.global.gloss.health.enabled")
+assert(not record.ownerFlag and record.barField == "healthGlossEnabled" and gloss:IsEnabled())
+assert(gloss._msuf2CommandAction.get() == false)
+gloss._msuf2CommandAction.set(true)
+assert(db.target.barStyle.healthGlossEnabled and not db.target.hlOverride)
+db.general.healthGlossEnabled = true
+gloss._msuf2CommandAction.set(false)
+assert(gloss._msuf2CommandAction.get() == false and db.target.barStyle.healthGlossEnabled)
+local row = assert(ui.currentRows.widgets[record.key])
+assert(row.styleDefault:IsVisible())
+World.FireScript(row.styleDefault, "OnClick", "LeftButton")
+assert(gloss._msuf2CommandAction.get() == true and not db.target.hlOverride and not row.styleDefault:IsShown())
+
+-- On an existing custom frame, one explicit return to default keeps the other old settings.
+db.target.barStyle = nil
+db.target.hlOverride, db.target.healthGlossEnabled, db.target.healthGlossStrength = true, false, .65
+gloss, record = Reveal("menu2.opt.bars.global.gloss.health.enabled")
+ui:RefreshSelection()
+assert(gloss._msuf2CommandAction.get() == false)
+World.FireScript(ui.currentRows.widgets[record.key].styleDefault, "OnClick", "LeftButton")
+local UF = mw.core.UF
+assert(gloss._msuf2CommandAction.get() == true and db.target.barStyle.healthGlossEnabled == false)
+assert(UF.ConfigScopedValue(db.target, db.general, "healthGlossStrength") == .65)
+db.target.hlOverride = false
+
+-- The texture dropdown, shared updates, one-value multi-copy, undo and following defaults again.
+db.general.barTexture, db.target.healthBarTexture = "Blizzard", nil
+local texture, texRecord = Reveal("menu2.uf_target.unit.basics.health_texture")
+local binding = texture._msuf2CommandAction
+db.target.healthBarTexture = ""
+ui:RefreshSelection()
+assert(not ui.currentRows.widgets[texRecord.key].styleActionsShown, "inheritance exposed a custom texture copy action")
+assert(texture:IsEnabled() and binding.get() == "" and texture.values()[1].text == "Use frame default (Blizzard)")
+binding.set("Flat")
+mw:RunTimers()
+local texRow = ui.currentRows.widgets[texRecord.key]
+assert(db.target.healthBarTexture == "Flat" and db.target.hlOverride == false and texRow.styleCopy:IsVisible())
+db.general.barTexture = "RaidHP"
+db.bars.barOutlineThickness = 4
+local spec = assert(UF.Config.CompileSpec("target", {}))
+assert(spec.health.texture == mw.core.Media.ResolveStatusbarTextureKey("Flat"))
+assert(spec.texture == mw.core.Media.ResolveStatusbarTextureKey("RaidHP"))
+assert(spec.border.thickness == 4, "custom texture stopped following shared border")
+local second = M.SupportsFrameScope("focus") and "focus" or "targettarget"
+db.player.enabled, db[second].enabled, db.gf_party.enabled = true, true, true
+db.player.healthBarTexture, db[second].healthBarTexture = "Skills", nil
+db[second].healthGlossStrength = .32
+M.SyncExternalHistoryState()
+World.FireScript(texRow.styleCopy, "OnClick", "LeftButton")
+local picker = assert(ui.styleCopy.popup.GetPopup())
+assert(picker:IsVisible())
+for i, category in ipairs(ui.styleCopy.categories) do
+    local check = picker._checks[i]
+    if category.key == "target" then assert(check._msuf2AppliedEnabled == false or not check:IsEnabled()) end
+    if category.key == "player" or category.key == second or category.key == "gf_party" then
+        assert(check:IsEnabled())
+        check:SetChecked(true)
+        World.FireScript(check, "OnClick", "LeftButton")
     end
-    local ownPart, ownRow = Find(rowId)
-    for _, s in ipairs(ownPart.settings) do if s.overrideSwitch == flag then ownRow = s break end end
-    assert(ownRow and ownRow.label == name, "governed part has no override switch")
-    local function Link() return ui.currentRows.widgets[ownRow.key].inheritedSource end
-    local source = assert(Link(), "override switch row lost its All frames link")
-    assert(source:IsShown() and source:GetRegions():GetText() == "Greyed settings are set in All frames ›", "link wording")
-    -- The reveal scrolled down to the governed row; the switch's line answers while its row is on screen, so scroll back up to it.
-    ui.inspectorPanel:SetVerticalScroll(0)
-    World.FireScript(ui.inspectorPanel, "OnVerticalScroll", 0)
-    World.FireScript(source, "OnClick", "LeftButton")
-    assert(ui.scope == "all frames" and ui.inspectedSetting.control == rowId, "shared link missed the corresponding field")
-    assert(Reveal(rowId)._msuf2CommandAction.get() == inherited, "disabled field does not show the inherited value")
-    ui:SetScope("target")
-    master = Reveal(masterId)
-    World.FireScript(master, "OnClick", "LeftButton")
-    assert(db.target[flag] == true and db.target[field] == ownValue, "enabling ownership destroyed an old per-unit value")
-    -- ownlook: the undo step carries the name the player clicked.
-    assert(M.GetHistoryState().undoLabel == name, "undo step name: " .. tostring(M.GetHistoryState().undoLabel))
-    widget = Reveal(rowId)
-    assert(M.UnitEditorOverrides.CanEdit("target", record) and widget._msuf2CommandAction.get() ~= inherited)
-    -- ownlook: while on, the same line says the frame keeps its own style and leads nowhere.
-    local line = Link()
-    assert(line:IsShown() and line:GetRegions():GetText() == "This frame keeps its own " .. name:match("^Custom (.+)$"),
-        "on line: " .. tostring(line:GetRegions():GetText()))
-    World.FireScript(line, "OnClick", "LeftButton")
-    assert(ui.scope == "target", "the line of a switch that is on must not be a link")
-    master = Reveal(masterId)
-    World.FireScript(master, "OnClick", "LeftButton")
-    assert(db.target[flag] == false and db.target[field] == ownValue, "disabling ownership discarded saved settings")
 end
-VerifyFamily("fontOverride", "menu2.opt.fonts.global.scope.override.enabled",
-    "menu2.opt.fonts.global.text.style.opacity", "fontTextAlpha", 0.9, 0.4, "Custom text style")
-VerifyFamily("hlOverride", "menu2.opt.bars.global.scope.override.enabled",
-    "menu2.opt.bars.global.gloss.health.enabled", "healthGlossEnabled", false, true, "Custom bar style")
+World.FireScript(picker._runBtn, "OnClick", "LeftButton")
+assert(not picker:IsShown() and db.player.healthBarTexture == "Flat" and db[second].healthBarTexture == "Flat")
+assert(db.gf_party.barTexture == "Flat" and db.gf_party.barStyle and db.gf_party.barStyle.barTexture == true,
+    "cross-scope Copy to… did not translate Target healthBarTexture to Party barTexture")
+assert(db[second].healthGlossStrength == .32 and db.general.barTexture == "RaidHP")
+assert(M.Undo())
+assert(db.player.healthBarTexture == "Skills" and db[second].healthBarTexture == nil and db.target.healthBarTexture == "Flat")
+assert(not (db.gf_party.barStyle and db.gf_party.barStyle.barTexture), "Undo did not revert cross-scope Party texture copy")
+assert(M.Redo() and db.player.healthBarTexture == "Flat" and db[second].healthBarTexture == "Flat" and db.gf_party.barTexture == "Flat")
+db.gf_party.barStyle, db.gf_party.barTexture = nil, nil
+texture, texRecord = Reveal("menu2.uf_target.unit.basics.health_texture")
+texture._msuf2CommandAction.set("")
+assert(db.target.healthBarTexture == nil and UF.Config.CompileSpec("target", {}).health.texture == mw.core.Media.ResolveStatusbarTextureKey("RaidHP"))
+assert(db.player.healthBarTexture == "Flat")
+
+-- An unavailable imported media key falls back to the shared art while keeping the profile choice.
+db.target.healthBarTexture = "Addon texture not installed"
+assert(UF.Config.CompileSpec("target", {}).health.texture == spec.texture and db.target.healthBarTexture == "Addon texture not installed")
+db.target.healthBarTexture = nil
+
+-- A migrated profile could use local Health strength for Power. A one-setting copy preserves that visible Power value.
+local gb, xu = M.GlobalBarsParts, M.EditorSpecs.Bars.Invoker
+db.general.enableGradient, db.general.gradientStrength, db.general.powerGradientStrength = true, .4, .2
+local dst = db[second]
+dst.hlOverride, dst.gradientOverride, dst.gradientOverrideVersion, dst.gradientOverrideKeys = true, true, nil, nil
+dst.barStyle, dst.gradientStrength, dst.powerGradientStrength = nil, .8, nil
+assert(UF.ResolveBarGradient(dst, db.general, "enablePowerGradient").strength == .8)
+local strength, strengthRecord = Reveal("menu2.opt.bars.global.gradient.health.strength")
+strength._msuf2CommandAction.set(.5)
+local clean = db.player
+clean.hlOverride, clean.gradientOverride, clean.gradientOverrideVersion, clean.gradientOverrideKeys = true, false, nil, nil
+clean.gradientStrength, clean.barStyle = .36, nil
+local styleRow = ui.currentRows.widgets[strengthRecord.key]
+World.FireScript(styleRow.styleCopy, "OnClick", "LeftButton")
+assert(not clean.gradientOverride and clean.gradientOverrideKeys == nil and clean.barStyle == nil, "opening Copy changed an unselected legacy frame")
+picker = ui.styleCopy.popup.GetPopup()
+for i, category in ipairs(ui.styleCopy.categories) do
+    if category.key == second then
+        local check = picker._checks[i]
+        check:SetChecked(true)
+        World.FireScript(check, "OnClick", "LeftButton")
+    end
+end
+World.FireScript(picker._runBtn, "OnClick", "LeftButton")
+assert(UF.ResolveBarGradient(dst, db.general, "enableGradient").strength == .5)
+assert(UF.ResolveBarGradient(dst, db.general, "enablePowerGradient").strength == .8)
+assert(not db.target.barStyle.powerGradientStrength, "a health edit pinned an unrelated power setting")
+dst.barStyle.powerGradientStrength = false
+assert(UF.ResolveBarGradient(dst, db.general, "enablePowerGradient").strength == .2)
+assert(xu(second)(gb.GradientScopeGet, "powerGradientStrength", .45, "gradientStrength") == .2)
+-- Sparse legacy pads used only the old direction enum. Editing Health keeps that Power direction.
+local legacy = { hlOverride = true, gradientOverride = true, gradientDirection = "LEFT" }
+local defaults = { gradientDirection = "RIGHT" }
+local _, _, linked = UF.PowerDirectionSource(legacy, defaults)
+assert(linked and UF.ResolveBarGradient(legacy, defaults, "enablePowerGradient").left)
+legacy.barStyle = { powerGradientDirection = false }
+assert(UF.ResolveBarGradient(legacy, defaults, "enablePowerGradient").right)
+defaults.powerGradientDirection = "UP"
+assert(UF.ResolveBarGradient(legacy, defaults, "enablePowerGradient").up, "reset ignored the shared Power direction")
+legacy.barStyle.powerGradientDirUp, legacy.powerGradientDirUp = true, true
+assert(UF.ResolveBarGradient(legacy, defaults, "enablePowerGradient").up)
+dst.hlOverride, dst.gradientOverride, dst.gradientStrength, dst.powerGradientStrength, dst.barStyle = true, true, 0, nil, nil
+xu(second)(gb.GradientScopeSet, "enableGradient", true)
+xu(second)(gb.ApplyGradientRuntime, "TEST", "health")
+assert(UF.ResolveBarGradient(dst, db.general, "enablePowerGradient").strength == 0 and dst.gradientStrength == 0)
 -- Compound shape presets used to be indexed under every unit they might restyle.
 local master = "menu2.opt.bars.global.slanted.enabled"
 local shape = "menu2.opt.bars.global.rounded.rounded.class.resources"
 db.target.frameBarShape, db.target.slantedBarDirection = "SLANTED", "LEFT_UP"
-for _, tab in ipairs(ui.selector.values) do
-    ui:SetScope(tab.value)
-    for _, part in ipairs(ui.parts) do
-        for _, setting in ipairs(part.settings) do
-            if setting.control == master or setting.control == shape then
-                assert(tab.value == "all frames" and part.key == "Frame shape", "global shape leaked into " .. tab.value)
+    for _, tab in ipairs(ui.selector.values) do
+        ui:SetScope(tab.value)
+        for _, part in ipairs(ui.parts) do
+            for _, setting in ipairs(part.settings) do
+                if setting.control == master or setting.control == shape then
+                    error("global shape leaked into " .. tab.value)
+                end
             end
         end
     end
-end
-ui:SetScope("all frames")
-local shapes = Find(master)
-assert(shapes.key == "Frame shape" and Find(shape) == shapes and #shapes.switches == 2)
-assert(M.EditorPilot.RevealResult("opt_bars", {controlId=master, settingKey="target.frameBarShape",
-    prepareKind="barsScope", prepareValue="target"}), "old scoped shape link missed its global switch")
-assert(ui.scope == "all frames" and ui.inspectedKey == "Frame shape")
-assert(not M.EditorPilot.RevealResult("opt_bars", {controlId=master, settingKey="target.fontKey"}))
-assert(not M.EditorPilot.RevealResult("opt_bars", {controlId=master, settingKey="gf_priority.frameBarShape"}))
-ui:SetScope("target")
+    assert(M.EditorPilot.Open("all frames") == defaultsUI)
+    local shapes = FindOn(defaultsUI, master)
+    assert(shapes.key == "Frame shape" and FindOn(defaultsUI, shape) == shapes and #shapes.switches == 2)
+    assert(M.EditorPilot.RevealResult("opt_bars", {controlId=master, settingKey="target.frameBarShape",
+        prepareKind="barsScope", prepareValue="target"}), "old scoped shape link missed its global switch")
+    assert(M.activeKey == "frame_defaults" and defaultsUI.scope == "all frames" and defaultsUI.inspectedKey == "Frame shape")
+    assert(not M.EditorPilot.RevealResult("opt_bars", {controlId=master, settingKey="target.fontKey"}))
+    assert(not M.EditorPilot.RevealResult("opt_bars", {controlId=master, settingKey="gf_priority.frameBarShape"}))
+    assert(M.EditorPilot.Open("target") == ui)
 assert(db.target.frameBarShape == "SLANTED" and db.target.slantedBarDirection == "LEFT_UP")
 local health, color = Find("menu2.uf_target.unit.basics.health_color_mode")
 assert(health.key == "Health" and color.basicRank == 1 and not color.ownerFlag)
@@ -157,12 +284,12 @@ local scheme = ui.unitEditorWidgets[color.key]
 assert(scheme:IsEnabled())
 db.general.barMode = "unified"
 local inheritedChoice = scheme.values()[1]
-assert(inheritedChoice.value == "GLOBAL" and inheritedChoice.text == M.Format("All frames (%s)", M.Tr("Unified Color")))
+assert(inheritedChoice.value == "GLOBAL" and inheritedChoice.text == M.Format("Use frame default (%s)", M.Tr("Unified Color")))
 -- R3 U5: the sentence under the part is gone; the switch row names the source instead.
 assert(not ui.actionsNote or not ui.actionsNote:IsShown(), "the old inheritance sentence came back")
 local _, ownLook = Find("menu2.opt.bars.global.scope.override.enabled")
-assert(ui.currentRows.widgets[ownLook.key].inheritedSource:IsShown(), "the override switch row does not name its source")
--- ownlook: the tab that lists every row no longer reads like the All frames scope.
+assert(not ownLook.basics and not ownLook.overrideSwitch and ownLook.label == "Use saved bar style")
+-- ownlook: the tab that lists every row no longer reads like the Frame Defaults scope.
 assert(ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText():find("^Full list %(%d+%)$"), "tab label")
 db.general.barMode, db.target.healthColorMode = "class", "DARK"
 local openPalette
@@ -177,25 +304,25 @@ M.Widgets.OpenColorContextPicker = picker
 assert(palette and #palette > 0)
 mw:RunTimers()
 local tone = "menu2.opt.colors.advanced.appearance.dark.mode.tone"
-assert(ui.scope == "all frames" and ui.inspectedSetting.control == tone, "unit palette missed dark tone")
-local slider = ui.unitEditorWidgets[tone]
+assert(M.activeKey == "frame_defaults" and defaultsUI.scope == "all frames" and defaultsUI.inspectedSetting.control == tone, "unit palette missed dark tone")
+local slider = defaultsUI.unitEditorWidgets[tone]
 assert(slider:IsEnabled(), "shared dark tone must remain editable for a Dark unit")
 World.FireScript(slider, "OnValueChanged", 21)
 assert(slider._msuf2CommandAction.get() == 21, "the native dark tone writer did not apply")
 assert(db.general.barMode == "class" and db.target.healthColorMode == "DARK" and db.target.hlOverride == false)
-ui:SetScope("target")
+assert(M.EditorPilot.Open("target") == ui)
 local _, size = Find("menu2.uf_target.unit.portrait.portraitsizeoverride")
 assert(not size.overrideSwitch and not size.ownerFlag, "numeric portrait size was converted into a flag")
 print("PASS native inherited style, protected writes, shared link and old values: " .. client)
 
--- The standalone Style page and the All frames inspector edit one global family.
+-- The standalone Style page and the Frame Defaults inspector edit one global family.
 assert(M.NavPath("opt_fonts") == "Style > Global Font")
 assert(M.ALIASES.fonts == "opt_fonts" and M.ALIASES.globalfont == "opt_fonts")
 db.general._fontScopeKey = "focus"
 db.target.fontOverride, db.target.fontTextAlpha = true, 0.4
-ui:SetScope("all frames")
+assert(M.EditorPilot.Open("all frames") == defaultsUI)
 local family = "menu2.opt.fonts.global.font.family"
-local picker, setting = Reveal(family)
+local picker, setting = RevealOn(defaultsUI, family)
 assert(setting.savedKey == "general.fontKey")
 local binding = assert(picker._msuf2CommandAction)
 local chosen
@@ -208,7 +335,7 @@ mw:RunTimers()
 assert(db.general.fontKey == chosen and db.general._fontScopeKey == "focus", "shared family changed the wrong scope")
 assert(db.target.fontOverride and db.target.fontTextAlpha == 0.4, "global font family reset the Target text style")
 assert(mw:Select("opt_fonts") and M.GlobalPage.CurrentFontScope() == "focus", "classic Fonts lost its previous scope")
-assert(M.GlobalPage.FontKeyGet() == chosen, "Style and All frames disagree about the font family")
+assert(M.GlobalPage.FontKeyGet() == chosen, "Style and Frame Defaults disagree about the font family")
 -- D1 (owner, 2026-12-05): Fonts is the public global font page; the sidebar opens it, the editor keeps its own font part.
 World.FireScript(assert(M.navButtons.opt_fonts), "OnClick", "LeftButton")
 mw:RunTimers()
@@ -216,67 +343,123 @@ assert(M.activeKey == "opt_fonts", "Global Font sidebar did not open the Fonts p
 assert(db.general._fontScopeKey == "focus", "opening the shared family rewrote the saved compatibility selector")
 assert(M.GlobalPage.FontKeyGet() == chosen and db.target.fontOverride and db.target.fontTextAlpha == 0.4,
     "opening the shared family changed Target typography")
-print("PASS Global Font from Style and All frames with the Suite absent: " .. client)
+print("PASS Global Font from Style and Frame Defaults with the Suite absent: " .. client)
 
 -- Opening the original absorb sub-tab must preserve the editor scope in either direction.
 ui = assert(M.EditorPilot.Open("target"))
 for _, scope in ipairs({ "target", "all frames" }) do
-    ui:SetScope(scope)
-    local _, row = Find("menu2.opt.bars.global.absorb.heal.prediction.enabled")
+    local editor = scope == "target" and M.EditorPilot.Open("target") or M.EditorPilot.Open("all frames")
+    local _, row = FindOn(editor, "menu2.opt.bars.global.absorb.heal.prediction.enabled")
     local nativeScope = scope == "target" and "target" or "shared"
     db.general.hpPowerTextSelectedKey = nativeScope == "shared" and "target" or "shared"
     local exact = { controlId = row.control, sectionId = row.section, settingKey = row.savedKey, label = row.label,
         prepareKind = row.prepareKind, prepareValue = row.prepareValue, editorScope = nativeScope }
     assert(M.EditorPilot.RevealResult(row.page, exact), "absorb control did not focus")
-    assert(M.activeKey == "uf_editor" and ui.scope == scope)
-    assert(ui.unitEditorWidgets[row.key]:IsVisible() and not ui.unitEditorWidgets[row.key]._msuf2EditorTool)
+    local expectedPage = scope == "all frames" and "frame_defaults" or "uf_editor"
+    assert(M.activeKey == expectedPage and editor.scope == scope)
+    assert(editor.unitEditorWidgets[row.key]:IsVisible() and not editor.unitEditorWidgets[row.key]._msuf2EditorTool)
     assert(db.general.hpPowerTextSelectedKey ~= nativeScope, "inspector changed the saved compatibility selector")
 end
 
--- ownlook: a group's bar and text parts open with the same two switches (Power, Name and Text settings greyed rows for a switch
--- their part did not show), and the line under each opens the All frames part that holds those settings.
-local groupParts = { { "Health", "hlOverride", "Custom bar style", "Health" }, { "Power", "hlOverride", "Custom bar style", "Bar gradients" },
-    { "Name", "fontOverride", "Custom text style", "Name and texts" }, { "Text settings", "fontOverride", "Custom text style", "Name and texts" } }
--- The groups are on: a turned-off group greys its rows under its own reason alone (menu_editor_frame_off_smoke).
+-- Unified per-field bar & text overrides on Party / Raid / Mythic Raid: no greyed-out Custom bar/text style switches;
+-- editing any bar or text row writes barStyle/fontStyle directly, exposes Use frame default / Copy to… / Apply to all,
+-- and Font (SharedMedia) keeps its clear Frame Defaults hover.
 for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
-    db["gf_" .. tab.value].hlOverride, db["gf_" .. tab.value].fontOverride, db["gf_" .. tab.value].enabled = false, false, true
+    local c = db["gf_" .. tab.value]
+    c.hlOverride, c.fontOverride, c.barStyle, c.fontStyle, c.enabled = false, false, nil, nil, true
 end
 for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
-    for _, want in ipairs(groupParts) do
-        local where = tab.value .. " " .. want[1]
-        local group = assert(M.GroupEditor.Open(tab.value))
-        mw:RunTimers()
-        group.body:SetSize(1250, 540)
-        group.inspectorPanel:SetSize(380, 470)
-        group:Layout()
-        assert(group:SelectPart(want[1], true, nil, "basics"))
-        mw:RunTimers()
-        local switch = group.entries[1].setting
-        assert(switch.overrideSwitch == want[2] and switch.label == want[3], where .. " does not open with its switch")
-        local link = assert(group.currentRows.widgets[switch.key].inheritedSource, where)
-        assert(link:IsShown() and group.unitEditorWidgets[switch.key]._msuf2TooltipTarget, where .. " switch lost its line or its help")
-        if want[1] == "Text settings" then
-            local hover = {}
-            for _, entry in ipairs(group.entries) do
-                local widget = entry.setting and group.unitEditorWidgets[entry.setting.key]
-                if widget then hover[entry.setting.label] = M.Widgets.DisabledReasonText(widget) end
-            end
-            assert(hover.Outline == 'Set in All frames. Turn on "Custom text style" to change it here.', where .. " locked row hover")
-            -- The font is never a frame's own: its hover says so in the same words, with no switch to send the player to.
-            assert(hover["Font (SharedMedia)"] == "Set in All frames. Every frame uses the same font.", where .. " font hover")
+    local group = assert(M.GroupEditor.Open(tab.value))
+    mw:RunTimers()
+    group.body:SetSize(1250, 540)
+    group.inspectorPanel:SetSize(380, 470)
+    group:Layout()
+    assert(group:SelectPart("Text settings", true, nil, "basics"))
+    mw:RunTimers()
+    local widgetsByLabel, rowsByLabel = {}, {}
+    for _, entry in ipairs(group.entries) do
+        local s = entry.setting
+        if s and group.unitEditorWidgets[s.key] then
+            widgetsByLabel[s.label] = group.unitEditorWidgets[s.key]
+            rowsByLabel[s.label] = s
         end
-        World.FireScript(link, "OnClick", "LeftButton")
-        mw:RunTimers()
-        assert(M.activeKey == "uf_editor" and ui.scope == "all frames" and ui.inspectedKey == want[4], where .. " link opened " .. ui.inspectedKey)
     end
+    assert(widgetsByLabel.Outline and widgetsByLabel.Outline:IsEnabled(), tab.value .. " Outline must be directly editable")
+    -- Font (SharedMedia) stays global in Full list with its explanatory hover.
+    local _, fontRec = FindOn(group, "menu2.opt.fonts.global.font.family")
+    assert(group:Reveal(tab.value, "Text settings", fontRec))
+    mw:RunTimers()
+    local fontWidget = assert(group.unitEditorWidgets[fontRec.key])
+    assert(M.Widgets.DisabledReasonText(fontWidget) == "Set in Frame Defaults. Every frame uses the same font.",
+        tab.value .. " font hover: " .. tostring(M.Widgets.DisabledReasonText(fontWidget)))
 end
--- A group, like Boss and Arena, is several frames: its on line says so.
-db.gf_party.hlOverride = true
+
+-- Party bar & text per-field edit + cross-scope Copy to… + Frame Defaults Reset all overrides + Raid Sync.
 local party = assert(M.GroupEditor.Open("party"))
 mw:RunTimers()
-assert(party:SelectPart("Health", true, nil, "basics"))
+local pGloss, pGlossRec = RevealOn(party, "menu2.opt.bars.global.gloss.health.enabled")
+db.general.healthGlossEnabled = false
+party:RefreshSelection()
+assert(pGloss:IsEnabled() and pGloss._msuf2CommandAction.get() == false)
+pGloss._msuf2CommandAction.set(true)
 mw:RunTimers()
-local partyLine = party.currentRows.widgets[party.entries[1].setting.key].inheritedSource
-assert(partyLine:IsShown() and partyLine:GetRegions():GetText() == "These frames keep their own bar style", "group on line")
-assert(M.UnitEditorOverrides.Line("fontOverride", "boss", true) == "These frames keep their own text style", "boss on line")
-print("PASS group override switches lead Health, Power, Name and Text settings and open their All frames part: " .. client)
+assert(db.gf_party.healthGlossEnabled == true and db.gf_party.barStyle and db.gf_party.barStyle.healthGlossEnabled == true
+    and db.gf_party.hlOverride == false, "Party per-field bar override failed")
+local pRow = assert(party.currentRows.widgets[pGlossRec.key])
+assert(pRow.styleDefault:IsVisible() and pRow.styleCopy:IsVisible() and pRow.styleApplyAll:IsVisible())
+
+-- Frame Defaults header "Reset all overrides" clears barStyle & fontStyle across Unitframes + Party/Raid in 1 Undo step.
+db.target.fontStyle = { fontTextAlpha = true }
+db.target.fontTextAlpha = 0.55
+assert(M.EditorPilot.Open("all frames") == defaultsUI)
+mw:RunTimers()
+defaultsUI:RefreshSelection()
+assert(defaultsUI.headerAction:IsEnabled(), "Reset all overrides should be enabled when overrides exist")
+local origPrompt = M.ShowPrompt
+M.ShowPrompt = function(_, opts) if opts and opts.onAccept then opts.onAccept() end end
+M.ClearHistory()
+World.FireScript(defaultsUI.headerAction, "OnClick", "LeftButton")
+M.ShowPrompt = origPrompt
+mw:RunTimers()
+assert(db.gf_party.barStyle == nil and db.target.fontStyle == nil and db.target.fontOverride ~= true,
+    "Reset all overrides did not clear unit and group overrides")
+assert(not defaultsUI.headerAction:IsEnabled(), "Reset all overrides should disable after clearing all overrides")
+assert(M.Undo())
+mw:RunTimers()
+assert(db.gf_party.barStyle and db.gf_party.barStyle.healthGlossEnabled == true and db.target.fontStyle.fontTextAlpha == true,
+    "Undo did not restore Reset all overrides")
+
+-- Sync look to all groups: copies visual/style/text/aura/highlight/font categories across Party/Raid/Mythic Raid
+-- in 1 Undo step while preserving each group's Width, Height, Growth, Spacing, Columns and Position.
+if #(M.GroupSpecs.SCOPE_VALUES or {}) > 1 then
+    db.gf_party.width, db.gf_party.height, db.gf_party.offsetX = 148, 52, -210
+    db.gf_raid.width, db.gf_raid.height, db.gf_raid.offsetX = 92, 38, 120
+    db.gf_party.healthGlossEnabled = true
+    db.gf_party.barStyle = { healthGlossEnabled = true }
+    db.gf_raid.healthGlossEnabled = false
+    db.gf_raid.barStyle = nil
+    db.gf_party.fontTextAlpha = 0.65
+    db.gf_party.fontStyle = { fontTextAlpha = true }
+    db.gf_raid.fontTextAlpha = 0.95
+    db.gf_raid.fontStyle = nil
+    party = assert(M.GroupEditor.Open("party", "Whole group"))
+    mw:RunTimers()
+    local syncBtn
+    for _, btn in ipairs(party.actionButtons or {}) do
+        if btn:IsShown() and btn.action and btn.action.label == "Sync look to all groups" then syncBtn = btn break end
+    end
+    assert(syncBtn, "missing Sync look to all groups action on Whole group")
+    M.ClearHistory()
+    World.FireScript(syncBtn, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(db.gf_raid.healthGlossEnabled == true and db.gf_raid.barStyle and db.gf_raid.barStyle.healthGlossEnabled == true,
+        "Sync look to all groups did not sync bar style to Raid")
+    assert(math.abs(db.gf_raid.fontTextAlpha - 0.65) < 1e-6 and db.gf_raid.fontStyle and db.gf_raid.fontStyle.fontTextAlpha == true,
+        "Sync look to all groups did not sync text style to Raid")
+    assert(db.gf_raid.width == 92 and db.gf_raid.height == 38 and db.gf_raid.offsetX == 120,
+        "Sync look to all groups overwrote Raid size or position")
+    assert(M.Undo())
+    assert(db.gf_raid.healthGlossEnabled == false and db.gf_raid.barStyle == nil and db.gf_raid.width == 92,
+        "Undo did not revert Sync look to all groups")
+end
+print("PASS unified per-field overrides, cross-scope Copy to…, Apply to all, Frame Defaults page and Raid Sync: " .. client)

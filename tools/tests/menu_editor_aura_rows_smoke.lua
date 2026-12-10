@@ -43,7 +43,14 @@ local ui = assert(M.EditorPilot.Open("target"))
 mw:RunTimers()
 local profile, accounts = core.ProfileFields.CopySnapshot(db), core.ProfileFields.CopySnapshot(mw.env.MSUF_GlobalDB.char)
 local function Find(suffix, value, scope)
-    if scope and scope ~= ui.scope then ui:SetScope(scope) end
+    if scope and scope ~= ui.scope then
+        ui = assert(M.EditorPilot.Open(scope))
+        if ui.body:GetWidth() < 1250 then
+            ui.body:SetSize(1250, 540)
+            ui.inspectorPanel:SetSize(380, 470)
+            ui:Layout()
+        end
+    end
     for _, part in ipairs(ui.parts) do
         for _, row in ipairs(part.settings) do
             if row.prepareValue == value and row.control:sub(-#suffix) == suffix then return row, part.key end
@@ -248,7 +255,7 @@ end
 local function Reads()
     local out = {}
     for _, scope in ipairs({ "all frames", "target" }) do
-        ui:SetScope(scope)
+        ui = assert(M.EditorPilot.Open(scope))
         local first = #out
         for _, part in ipairs(ui.parts) do
             for _, row in ipairs(part.settings) do
@@ -257,7 +264,8 @@ local function Reads()
                 if access then out[#out + 1] = scope .. " " .. row.key .. " = " .. Snapshot({ access.get() }) end
             end
         end
-        assert(#out - first > 20, "only " .. #out - first .. " aura rows answer in " .. scope)
+        local minRows = scope == "all frames" and 10 or 20
+        assert(#out - first >= minRows, "only " .. #out - first .. " aura rows answer in " .. scope)
     end
     return table.concat(out, "\n"), Snapshot(assert(Aura.Snapshot(), "no read copy after a read"))
 end

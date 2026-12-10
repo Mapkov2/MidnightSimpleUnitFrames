@@ -18,8 +18,19 @@ local mw = World.Open(root, client, {
     clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
 })
 local M, core, db = mw.M, mw.core, mw.env.MSUF_DB
+local function EnsureLaidOut(editor)
+    if editor.body:GetWidth() < 200 then
+        editor.body:SetSize(1250, 540)
+        editor.inspectorPanel:SetSize(380, 470)
+        editor:Layout()
+    end
+    return editor
+end
 local function ShowSetting(ui, scope, id, key)
-    if ui.scope ~= scope then assert(ui:SetScope(scope)) end
+    if ui.scope ~= scope or M.activeKey ~= ui.ctx.key then
+        ui = EnsureLaidOut(assert(M.EditorPilot.Open(scope)))
+        mw:RunTimers()
+    end
     for _, part in ipairs(ui.parts) do
         for _, row in ipairs(part.settings) do
             if row.control == id and (not key or row.savedKey == key) then
@@ -30,7 +41,7 @@ local function ShowSetting(ui, scope, id, key)
                     or row.previewSize and ui.unitBox._msuf2SelectionBar.editSize or ui.unitEditorWidgets and ui.unitEditorWidgets[row.key]
                 assert(widget and widget:IsVisible(), "inspector did not display " .. id)
                 assert(not widget._msuf2EditorTool, "expected a native editor binding for " .. id)
-                return widget
+                return widget, ui
             end
         end
     end
@@ -38,15 +49,16 @@ local function ShowSetting(ui, scope, id, key)
 end
 
 local function Click(widget) World.FireScript(widget, "OnClick", "LeftButton") end
-local function CheckAuraAppearanceGates(ui)
-    for _, page in ipairs({ "auras3_buffs", "auras3_debuffs", "auras3_styling" }) do
-        local prefix = "menu2." .. page .. ".auras.style.appearance.icon-style."
-        local function Show(suffix)
-            assert(M.EditorPilot.RevealResult(page, { controlId = prefix .. suffix }))
-            local control = assert(ui.unitEditorWidgets[ui.inspectedSetting.key])
-            World.FireVisibilityScripts(control:GetParent())
-            return control
-        end
+    local function CheckAuraAppearanceGates(ui)
+        for _, page in ipairs({ "auras3_buffs", "auras3_debuffs", "auras3_styling" }) do
+            local prefix = "menu2." .. page .. ".auras.style.appearance.icon-style."
+            local function Show(suffix)
+                assert(M.EditorPilot.RevealResult(page, { controlId = prefix .. suffix }))
+                local owner = EnsureLaidOut(M.cache.frame_defaults.editorUI)
+                local control = assert(owner.unitEditorWidgets[owner.inspectedSetting.key])
+                World.FireVisibilityScripts(control:GetParent())
+                return control
+            end
         for _, group in ipairs({
             { "styleborderenabled", "styleborderthickness", "border-style", "stylebordercolor-alpha" },
             { "styleshadowenabled", "styleshadowsize", "styleshadowcolor-alpha" },
@@ -149,6 +161,7 @@ local function CheckBarLook(ui)
     for _, part in ipairs(ui.parts) do for _, row in ipairs(part.settings) do shared[row.control] = true end end
     assert(shared[power .. "realtime.text"] and not shared[power .. "smooth.fill"] and not shared[power .. "chunked.fill"])
     local previousSmooth, previousChunked = db.player.powerSmoothFill, db.player.powerChunkedFill
+    EnsureLaidOut(assert(M.EditorPilot.Open("player")))
     for _, fill in ipairs({ "smooth", "chunked" }) do
         local field = fill == "smooth" and "powerSmoothFill" or "powerChunkedFill"
         assert(M.EditorPilot.RevealResult("opt_bars", { controlId = power .. fill .. ".fill", settingKey = "player." .. field }))
@@ -162,7 +175,7 @@ local function CheckBarLook(ui)
     g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient, target.healthColorMode = unpack(previous, 1, 5)
     assert(M.EditorPilot.RevealResult("opt_bars", { controlId = "menu2.opt.bars.global.gradient.health.strength",
         settingKey = "general.gradientStrength" }))
-    assert(ui.scope == "all frames")
+    assert(M.activeKey == "frame_defaults" and ui.scope == "all frames")
 end
 
 local function CheckPilot()
@@ -199,7 +212,7 @@ local function CheckPilot()
             assert(ui:Reveal("all frames", dispel.key, row))
             mw:RunTimers()
             local source = M.cache.opt_colors
-            assert(M.activeKey == "uf_editor" and not source,
+            assert(M.activeKey == "frame_defaults" and not source,
                 "inspecting a shared color opened the native color painter")
             break
         end
@@ -270,20 +283,19 @@ local function CheckPilot()
     local resetFonts = ShowSetting(ui, "all frames", "menu2.opt.fonts.global.scope.overrides.reset")
     Click(resetFonts)
     assert(db.target.fontOverride ~= true and db.general._fontScopeKey == "focus")
-    local target = ShowSetting(ui, "target", name)
+    local target, unitUI = ShowSetting(ui, "target", name)
+    ui = unitUI
     assert(ui.unitBox and ui.unitBox:IsVisible() and core.UFPreview.active == ui.unitBox)
-    db.general.fontTextAlpha, db.target.fontTextAlpha = .9, .8
-    local opacityId, ownFontId = "menu2.opt.fonts.global.text.style.opacity", "menu2.opt.fonts.global.scope.override.enabled"
+    db.general.fontTextAlpha, db.target.fontTextAlpha, db.target.fontStyle = .9, .8, nil
+    local opacityId = "menu2.opt.fonts.global.text.style.opacity"
     local opacity = ShowSetting(ui, "target", opacityId)
-    assert(not opacity:IsEnabled())
-    Click(ShowSetting(ui, "target", ownFontId))
-    opacity = ShowSetting(ui, "target", opacityId)
-    assert(opacity:IsEnabled())
+    assert(opacity:IsEnabled(), "per-field text opacity should be directly editable without master switch")
     for _, button in ipairs(opacity.buttons) do if button._msuf2Value == .70 then Click(button) end end
-    assert(db.target.fontTextAlpha == .70 and db.general.fontTextAlpha == .9 and db.general._fontScopeKey == "focus")
-    Click(ShowSetting(ui, "target", ownFontId))
-    assert(not ShowSetting(ui, "target", opacityId):IsEnabled())
+    assert(db.target.fontTextAlpha == .70 and db.target.fontStyle and db.target.fontStyle.fontTextAlpha == true
+        and db.general.fontTextAlpha == .9 and db.general._fontScopeKey == "focus")
+    db.target.fontStyle = nil
     target = ShowSetting(ui, "target", name)
+    local adapter = ui.mod.adapter
     local power = assert(ui.partByKey.Power)
     local initialPower = adapter.Presence(power, "target")
     assert(type(initialPower) == "boolean")

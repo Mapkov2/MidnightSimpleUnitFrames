@@ -103,13 +103,28 @@ local captionQuestions = {
     zhCN = "%s在哪里设置？", zhTW = "哪裡可以設定%s？",
 }
 
-local function CheckCaptions(api, locale, targetField)
+local misspelledQuestions = {
+    enUS = "I'd like to change the shake strenght", enGB = "How can I adjust the shake strenght?",
+    deDE = "Wo kann ich die Rüttelstäkre ändern?", esES = "Quiero cambiar la intensidad de la sacuddia",
+    esMX = "Cómo puedo cambiar la intensidad de la sacuddia?", frFR = "Je voudrais modifier l’intensité du tremblemnet",
+    itIT = "Vorrei modificare scuoti la froza", ptBR = "Quero mudar a força de agitaçõa",
+    ruRU = "Как мне изменить Встряхнтие силу?", koKR = "쉐이크 강또 바꾸고 싶어요",
+    zhCN = "我想调整震动强渡", zhTW = "我想調整震動強渡",
+}
+
+local function CheckCaptions(api, locale, targetField, displayedLocale)
     local wanted = { ["general.fontKey"] = true, ["gf_priority.attachGap"] = true,
         ["general.castbarShakeStrength"] = true }
     if locale == "deDE" then
         local title = "Wie ändere ich die Zauberleisten?"
         local faq = api.SearchPages(title)[1]
         assert(faq and faq.kind == "faq" and faq.key == "opt_castbar" and faq.label == title, "castbar FAQ lost to its subject")
+    end
+    local questionWithTypo = assert(misspelledQuestions[displayedLocale or locale])
+    if not displayedLocale then
+        local best = api.SearchPages(questionWithTypo)[1]
+        assert(best and targetField(best, "settingKey") == "general.castbarShakeStrength",
+            locale .. " lost the setting in a conversational typo: " .. questionWithTypo)
     end
     local found, question = 0, assert(captionQuestions[locale])
     for _, record in ipairs(api.GetSearchRecords()) do
@@ -137,7 +152,7 @@ local function CheckCaptions(api, locale, targetField)
 end
 
 
-local function CheckNative(api, locale, targetField)
+local function CheckNative(api, locale, targetField, displayedLocale)
     local questions = assert(native[locale], locale)
     local nativeCases = { { questions[1], nil, ".sync.group.select" }, { questions[2], "bars.manaUpcomingCost" },
         { questions[3], nil, ".variant.select" } }
@@ -145,7 +160,7 @@ local function CheckNative(api, locale, targetField)
         local row = api.SearchPages(case[1])[1]
         assert(row and Matches(row, case) and row.exactQueryHit, locale .. " native question missed: " .. case[1])
     end
-    CheckCaptions(api, locale, targetField)
+    CheckCaptions(api, locale, targetField, displayedLocale)
     for _, row in ipairs(api.SearchPages(questions[4])) do
         assert(not row.exactQueryHit, locale .. " problem report forced a setting: " .. questions[4])
     end
@@ -163,7 +178,7 @@ if locale == "--other-locales" then
             -- warm search state. The character menu normally requests a reload.
             world.core.LOCALE = "zhTW"
             WaitForIndex(world)
-            CheckNative(api, "zhTW", world.M.Search.StaticIndex.TargetField)
+            CheckNative(api, "zhTW", world.M.Search.StaticIndex.TargetField, "frFR")
             for _, row in ipairs(api.SearchPages(native.frFR[1])) do
                 assert(not row.exactQueryHit, "stale French query target after switching locale")
             end

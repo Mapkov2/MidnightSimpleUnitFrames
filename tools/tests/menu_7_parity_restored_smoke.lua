@@ -176,30 +176,24 @@ local function PartNames(scope)
     return names
 end
 local SKINS = ".auras.style.appearance.icon-skin.open"
-local SKIN_PAGE = { Buffs = "auras3_buffs", Debuffs = "auras3_debuffs" }
 local skinParts = {}
 for key, part in pairs(PartNames(GLOBAL)) do
     if part.appearanceKind or key == "Auras" then skinParts[#skinParts + 1] = key end
 end
-assert(#skinParts == #M.SHARED_AURA_STYLE_CONTAINER_VALUES + 1, "All frames lists " .. #skinParts .. " appearance parts")
-for _, part in ipairs(skinParts) do
-    local page = SKIN_PAGE[part] or "auras3_styling"
-    Leads(GLOBAL, part, "menu2." .. page .. SKINS, "Open Icon Skins", function() return M.activeKey == "icon_skins" end)
-end
+assert(#skinParts == 1 and skinParts[1] == "Auras", "All frames consolidates appearance into Auras, got " .. #skinParts)
+Leads(GLOBAL, "Auras", "menu2.auras3_styling" .. SKINS, "Open Icon Skins", function() return M.activeKey == "icon_skins" end)
 Leads(GLOBAL, "Auras", "menu2.auras3_custom.auras.moved-page.open.gf-auras", "Group Frames", function()
     return M.activeKey == "gf_editor" and M.GroupEditor.Open() and M.cache.gf_editor.editorUI.inspectedKey == "Auras"
 end)
 
--- 4. Global Aura Appearance, on every part of a tab with an aura workspace: the part of All frames that holds its container's
--- appearance, and the lane the button makes current (7.0 set it on the Buffs and Debuffs lanes and on Externals, which use the
--- Buffs lane). A Custom container has no appearance of its own: its button opens the lane that was current.
-local WORKSPACE = { Buffs = { "Buffs", "buff" }, Debuffs = { "Debuffs", "debuff" }, Externals = { "External Defensives", "buff" },
-    ["Defensive Buffs"] = { "Defensive Buffs" }, ["Dots on target"] = { "Dots on target" } }
+-- 4. Global Aura Appearance, on every part of a tab with an aura workspace: opens the single global Auras part on Frame Defaults.
+local WORKSPACE = { Buffs = { "Auras", "buff" }, Debuffs = { "Auras", "debuff" }, Externals = { "Auras", "buff" },
+    ["Defensive Buffs"] = { "Auras" }, ["Dots on target"] = { "Auras" } }
 local CUSTOM = { { "Custom container 1", "buff" }, { "Custom container 2", "debuff" }, { "Custom container 3", "buff" } }
 local function Opened(part)
     return function()
-        local ui = M.cache.uf_editor and M.cache.uf_editor.editorUI
-        return M.activeKey == "uf_editor" and ui.scope == GLOBAL and ui.inspectedKey == part
+        local ui = M.cache.frame_defaults and M.cache.frame_defaults.editorUI
+        return M.activeKey == "frame_defaults" and ui.scope == GLOBAL and ui.inspectedKey == part
     end
 end
 local covered = {}
@@ -217,7 +211,7 @@ local function Appearance(scope, control)
         if names[custom[1]] then
             covered[custom[1]] = true
             M.SetMenuStateValue("auraStyleGFLane", custom[2])
-            Leads(scope, custom[1], control, "Global Aura Appearance", Opened(custom[2] == "buff" and "Buffs" or "Debuffs"))
+            Leads(scope, custom[1], control, "Global Aura Appearance", Opened("Auras"))
         end
     end
 end
@@ -269,9 +263,11 @@ local function Finds(target, family)
     mw:RunTimers()
     local ok, why = M.EditorPilot.RevealResult(target.pageKey, target)
     mw:RunTimers()
-    local ui = (M.activeKey == "uf_editor" or M.activeKey == "gf_editor") and M.cache[M.activeKey].editorUI
+    local ui = (M.activeKey == "uf_editor" or M.activeKey == "gf_editor" or M.activeKey == "frame_defaults") and M.cache[M.activeKey].editorUI
     local what = ("the search record of %s (page %s, key %s)"):format(target.controlId, target.pageKey, tostring(target.settingKey))
     assert(ok == true or why == "layout", what .. " finds nothing: " .. tostring(why))
+    if family == "skins" and M.activeKey == "icon_skins" then return end
+    if family == "groups" and M.activeKey == "gf_editor" and ui and ui.inspectedKey == "Auras" then return end
     local scope = target.pageKey:match("^uf_(%a+)$") or (target.prepareValue or ""):match("^(%a+)_")
     assert(ui and (ui.scope == scope or family == "link" and ui.scope == GLOBAL), what .. " opened the editor on " .. tostring(ui and ui.scope))
     local lists = false

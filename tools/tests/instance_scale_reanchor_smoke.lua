@@ -145,6 +145,19 @@ h:Event("PLAYER_ENTERING_WORLD")
 h:RunTimers()
 assert(proxy._msufExternalAnchorSource == replacement and proxy.allPoints == replacement,
     "world-entry repair retained the old external provider")
+
+-- A temporary provider loss changes the real point without changing the saved layout.
+env.InstanceTestAnchor = nil
+assert(core.UF.Factory.Apply("player"))
+local _, cachedAnchor = player:GetPoint(1)
+assert(cachedAnchor == env.UIParent and player._msufLoadedFromScreenCache,
+    "missing provider did not use the cached screen position")
+env.InstanceTestAnchor = replacement
+assert(core.UF.Factory.Apply("player"))
+local _, restoredAnchor = player:GetPoint(1)
+assert(restoredAnchor == proxy and not player._msufLoadedFromScreenCache,
+    "returning provider left the live frame anchored to the cached screen position")
+
 assert(#h.eventErrors == 0, table.concat(h.eventErrors, "\n"))
 assert(#h.violations == 0, table.concat(h.violations, "\n"))
 print("PASS instance_scale_reanchor_smoke " .. flavor .. ": unchanged, drift, new frame, explicit apply, combat replay and world repair")

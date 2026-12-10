@@ -80,9 +80,39 @@ local function Logout(world)
     return H.Literal({ MSUF_DB = rawget(world.env, "MSUF_DB"), MSUF_GlobalDB = world.env.MSUF_GlobalDB })
 end
 
+-- d260f39a2a added these eight defaults after classic-v7.06. Project just their
+-- unmodified values out of the legacy comparison. A different value is still a failure.
+local groups, targetDefaults = C.TargetGroups, C.TargetDefaults
+local function LegacyProfile(profile)
+    if writing or type(profile) ~= "table" or not (profile.gf_party or profile.gf_raid or profile.gf_mythicraid) then
+        return profile, 0
+    end
+    local legacy, bytes = C.Copy(profile), 0
+    for group in pairs(groups) do
+        local settings = legacy[group]
+        for key, default in pairs(targetDefaults) do
+            if settings and settings[key] == default then
+                settings[key] = nil
+                -- ProfileWorkbench.Snapshot charges 64 bytes per field plus string keys and values.
+                bytes = bytes + 64 + #key + (type(default) == "string" and #default or 0)
+            end
+        end
+    end
+    return legacy, bytes
+end
+
 -- A SavedVariables literal as one map; account paths drop the leading dot so C.VOLATILE applies.
-local function DiskMap(text)
+local function DiskMap(text, project)
     local disk, map = Thaw(text), {}
+    if project then
+        for name, profile in pairs(disk.MSUF_GlobalDB.profiles) do
+            disk.MSUF_GlobalDB.profiles[name] = LegacyProfile(profile)
+        end
+        for _, point in ipairs(disk.MSUF_GlobalDB.global.profileWorkbench.points) do
+            local core, bytes = LegacyProfile(point.snapshot.core)
+            point.snapshot.core, point.bytes = core, point.bytes - bytes
+        end
+    end
     for path, literal in pairs(C.Flatten(disk.MSUF_GlobalDB)) do map[path:sub(2)] = literal end
     for path, literal in pairs(C.Flatten(disk.MSUF_DB)) do map["MSUF_DB" .. path] = literal end
     return map
@@ -90,7 +120,7 @@ end
 
 -- Paths of one profile that differ from 7.0's fresh profile; "nil" marks a fresh path it lacks.
 local function Delta(out, prefix, profile, defaults)
-    local map = C.Flatten(profile)
+    local map = C.Flatten((LegacyProfile(profile)))
     for path, literal in pairs(map) do
         if defaults[path] ~= literal then out[prefix .. path] = literal end
     end
@@ -101,7 +131,7 @@ end
 
 -- Count and Adler-32 of the canonical lines of each root of a profile.
 local function Digest(out, prefix, profile)
-    local map, order = C.Flatten(profile)
+    local map, order = C.Flatten((LegacyProfile(profile)))
     local groups, names = {}, {}
     for _, path in ipairs(order) do
         local head = path:match("^%.[%a_][%w_]*") or path:match("^%b[]") or path
@@ -166,14 +196,16 @@ end
 -- Every stride-th number or boolean leaf in canonical key order changes; internal and version keys stay.
 local function Edit(profile, stride, offset)
     local count = 0
-    local function Visit(node)
+    local function Visit(node, group)
         for _, key in ipairs(C.SortedKeys(node)) do
             local value = node[key]
             local name = tostring(key):lower()
-            local kept = name:sub(1, 1) == "_" or name:find("version", 1, true) or name:find("revision", 1, true)
+            -- The same ordinal must edit the same legacy setting on both releases.
+            local kept = (not writing and group and targetDefaults[key] ~= nil)
+                or name:sub(1, 1) == "_" or name:find("version", 1, true) or name:find("revision", 1, true)
                 or name:find("schema", 1, true) or name:find("migrat", 1, true)
             if not kept and type(value) == "table" then
-                Visit(value)
+                Visit(value, node == profile and groups[key])
             elseif not kept and (type(value) == "number" or type(value) == "boolean") then
                 count = count + 1
                 if count % stride == offset then
@@ -225,7 +257,15 @@ end
 -- 7.0's fresh profile and account, and the export owner of every general key (3d).
 local function Keys(out)
     local world = World({}, CHARACTER)
-    local defaults = C.Flatten(world.env.MSUF_DB)
+    local profile = world.env.MSUF_DB
+    if not writing then
+        for group in pairs(groups) do
+            for key, default in pairs(targetDefaults) do
+                assert(profile[group][key] == default, "unexpected fresh default: " .. group .. "." .. key)
+            end
+        end
+    end
+    local defaults = C.Flatten((LegacyProfile(profile)))
     for path, literal in pairs(defaults) do out["default" .. path] = literal end
     for _, key in ipairs({ "global", "char" }) do
         for path, literal in pairs(C.Flatten(world.env.MSUF_GlobalDB[key])) do out["account." .. key .. path] = literal end
@@ -403,7 +443,7 @@ local function Run()
     end
     local failures = {}
     Compare("keys", fixture.keys, record.keys, failures)
-    Compare("ops", DiskMap(disk), DiskMap(record.ops), failures)
+    Compare("ops", DiskMap(disk), DiskMap(record.ops, true), failures)
     Compare("load", fixture.load, record.load, failures, defaults)
     Compare("import", fixture.imports, record.imports, failures, defaults)
     Compare("own-export", fixture.imports, record.own, failures, defaults)

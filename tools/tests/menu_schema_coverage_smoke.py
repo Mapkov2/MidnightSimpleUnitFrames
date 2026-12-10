@@ -14,11 +14,14 @@ control = {'controlId': 'width', 'schemaId': 'width', 'pageKey': 'uf_player', 's
            'applyDomain': 'layout', 'kind': 'slider', 'schemaKind': 'slider', 'classification': 'setting',
            'setting': 'player.width', 'settingDeclarations': {'default': 'player.width'}}
 client = {'allDeclarationsCaptured': True, 'controls': [control], 'initialControlIds': ['width'],
-          'initialControls': [copy.deepcopy(control)]}
+          'initialControls': [copy.deepcopy(control)], 'editorControlIds': ['width']}
 evidence = {'version': 2, 'sourceSha256': 'source',
             'clients': {flavor: copy.deepcopy(client) for flavor in ('Mainline', 'Vanilla', 'TBC', 'Mists', 'Forever')},
             'indexes': {name: index for name in coverage.INDEXES}}
 assert coverage.audit(evidence, root)[2] == [], 'valid shared-ID declaration failed'
+no_editor = copy.deepcopy(evidence)
+no_editor['clients']['Forever']['editorControlIds'] = []
+assert coverage.audit(no_editor, root)[2], 'missing native editor evidence passed'
 evidence['clients']['Mainline']['initialControls'][0]['observationIssues'] = {'missing schema in a live build': True}
 issues = coverage.audit(evidence, root)[2]
 assert any('missing schema in a live build' in issue for issue in issues), 'headless row hid an actual-core defect'
@@ -187,6 +190,8 @@ with tempfile.TemporaryDirectory(prefix="schema-parallel-") as directory:
                         raise subprocess.CalledProcessError(1, command)
                     capture = Path(env['MSUF_SCHEMA_CAPTURE_DIR']) / (flavor + '.ndjson')
                     capture.write_text(json.dumps(control) + '\n')
+                    (capture.parent / (flavor + '-editor.ids')).write_text('width\n')
+                    (capture.parent / (flavor + '-migration.tsv')).write_text('')
                     kwargs['stdout'].write(flavor.encode())
                     with lock:
                         built.add(flavor)
@@ -217,7 +222,7 @@ with tempfile.TemporaryDirectory(prefix="schema-parallel-") as directory:
                 patch.object(coverage, 'menu_hash', menu_digest), \
                 patch.object(coverage.subprocess, 'run', run):
             try:
-                projected = coverage.generate(fixture, 'lua-fixture', refresh_indexes=refresh)
+                projected = coverage.build_projection(fixture, 'lua-fixture', refresh_indexes=refresh)
             except (ValueError, subprocess.CalledProcessError) as error:
                 assert failure, str(error)
                 expected = {'index': 'non-zero exit', 'merge': 'non-zero exit', 'initial': 'initial schema projection failed',
@@ -239,3 +244,56 @@ for modes in (['--ensure'], ['--check'], ['--write', '--ensure'], ['--write', '-
     refused = subprocess.run([sys.executable, str(root / 'tools/menu_schema_coverage.py'), *modes, '--refresh-indexes'], capture_output=True, text=True)
     assert refused.returncode != 0 and '--refresh-indexes requires --write alone' in refused.stderr
 print('schema generation: explicit index refresh preserves Classic-to-Mainline digest order; read-only checks reject refresh')
+
+# Refresh builds both files in isolation. Rejection at either family, at the
+# full audit, or while replacing the second file must preserve both originals.
+for fault in ("classic", "mainline", "audit", "replace", "receipt", "locked", None):
+    with tempfile.TemporaryDirectory() as directory:
+        fixture = Path(directory)
+        for name in (".github", "tools", "MidnightSimpleUnitFrames", "MidnightSimpleUnitFrames_Locales"):
+            (fixture / name).mkdir()
+        targets = [fixture / coverage.MENU / name for name in coverage.INDEXES]
+        targets[0].parent.mkdir(parents=True)
+        originals = [b"old classic\r\n", b"old mainline\n"]
+        candidates = [b"new classic\r\n", b"new mainline\n"]
+        for target, old in zip(targets, originals):
+            target.write_bytes(old)
+
+        projection, receipt = fixture / coverage.PROJECTION, fixture / coverage.RECEIPT
+        receipt.write_bytes(b"old receipt\r\n")
+
+        def build(stage, lua, refresh_indexes):
+            assert stage != fixture and refresh_indexes
+            for i, name in enumerate(coverage.INDEXES):
+                (stage / coverage.MENU / name).write_bytes(candidates[i])
+                assert [path.read_bytes() for path in targets] == originals
+                if fault == ("classic", "mainline")[i]:
+                    raise ValueError("search rows lost")
+            return {"version": 2}
+
+        replace = Path.replace
+        def replace_file(source, dest):
+            if source.suffix == ".candidate" and (fault == "replace" and dest == targets[1] or fault == "receipt" and dest == receipt):
+                raise OSError("injected replacement failure")
+            return replace(source, dest)
+
+        with patch.object(coverage, "source_hash", return_value="source"), patch.object(coverage, "build_projection", build), \
+                patch.object(coverage, "audit", return_value=(0, 0, ["bad crosswalk"] if fault == "audit" else [])), \
+                patch.object(coverage, "receipt_from_audit", return_value={"receipt": True}), patch.object(Path, "replace", replace_file):
+            try:
+                if fault == "locked":
+                    with coverage.publication_lock(fixture):
+                        coverage.generate(fixture, "lua", refresh_indexes=True)
+                else:
+                    coverage.generate(fixture, "lua", refresh_indexes=True)
+            except (ValueError, OSError):
+                assert fault is not None
+            else:
+                assert fault is None
+        assert [path.read_bytes() for path in targets] == (originals if fault else candidates)
+        if fault:
+            assert not projection.exists() and receipt.read_bytes() == b"old receipt\r\n"
+        else:
+            assert json.loads(projection.read_bytes()) == {"version": 2}
+            assert json.loads(receipt.read_bytes()) == {"receipt": True}
+print("schema refresh preserves both indexes, projection and receipt on rejection, failed replacement or a concurrent writer")

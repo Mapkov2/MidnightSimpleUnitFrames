@@ -361,6 +361,7 @@ local function Sweep(editor, name)
         end
     end
 end
+Sweep(M.EditorPilot.Open("all frames"), "defaults")
 Sweep(M.EditorPilot.Open("player"), "unit")
 Sweep(M.GroupEditor.Open("party"), "group")
 assert(swept > 100 and long > 20 and short > 20, ("the sweep saw %d full lists, %d long and %d short"):format(swept, long, short))
