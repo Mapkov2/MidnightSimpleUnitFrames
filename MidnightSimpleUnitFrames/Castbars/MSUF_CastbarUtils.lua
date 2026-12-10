@@ -759,7 +759,7 @@ local function ApplyCastbarGlowFade(frame, remainingSeconds, totalSeconds)
     if frame.interrupted then return end
 
     if frame.interruptFeedbackEndTime then
-        local now = (GetTimePreciseSec and GetTimePreciseSec()) or GetTime()
+        local now = GetTime()
         if now < frame.interruptFeedbackEndTime then return end
     end
 

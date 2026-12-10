@@ -24,7 +24,7 @@ ns.Castbars.Runtime = Runtime
 Castbars.Runtime = Runtime
 
 -- File-level aliases for the per-cast/per-tick paths. GetTime,
--- GetTimePreciseSec, C_Timer and issecretvalue deliberately stay late-bound in
+-- C_Timer and issecretvalue deliberately stay late-bound in
 -- this file: the hotpath harness re-stubs them per scenario after load.
 local type = type
 local tostring = tostring
@@ -158,10 +158,6 @@ local function CancelTimerHandle(timer)
     if type(cancel) == "function" then
         cancel(timer)
     end
-end
-
-local function Now()
-    return (GetTimePreciseSec and GetTimePreciseSec()) or GetTime()
 end
 
 local function DurationHasSecretValues(durationObj)
@@ -606,7 +602,7 @@ local function NativeCompletionCallback(frame)
     end
 
     if remaining and remaining > 0.001 then
-        frame._msufPlainEndTime = Now() + remaining
+        frame._msufPlainEndTime = GetTime() + remaining
         Runtime:ArmNativeCompletion(frame)
         return
     end
@@ -651,7 +647,7 @@ function Runtime:ArmNativeCompletion(frame)
         frame._msufNativeCompletionCallback = callback
     end
 
-    local delay = deadline - Now()
+    local delay = deadline - GetTime()
     if delay < 0.05 then delay = 0.05 end
     Scheduler.ScheduleAfter(callback, delay, callback)
     frame._msufNativeCompletionTimer = true
@@ -846,7 +842,7 @@ function Runtime:SnapshotDuration(frame, durationObj, nativeTimerOwned)
     total = PlainNumber(total)
 
     if remaining and remaining > 0 then
-        frame._msufPlainEndTime = Now() + remaining
+        frame._msufPlainEndTime = GetTime() + remaining
         frame._msufRemaining = remaining
     else
         frame._msufPlainEndTime = nil

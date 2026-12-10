@@ -207,6 +207,10 @@ local function SetDetachedPosition(position)
     if position.height then g.gcdBarHeight = position.height end
     Config.Refresh()
     RefreshDetached(true)
+    RegisterDetachedMover()
+    if detachedFrame and detachedFrame._moverRegistered then
+        EditModeAPI.RefreshElement("MSUF.GCD", "bar")
+    end
     return true
 end
 local function Text(label) return ns.Translate and ns.Translate(label) or label end

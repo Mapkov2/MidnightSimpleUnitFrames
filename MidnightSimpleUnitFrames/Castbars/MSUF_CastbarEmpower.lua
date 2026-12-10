@@ -557,7 +557,7 @@ local function PlayerCastbarEmpowerStart(frame)
     end
 
     local timeline = BuildEmpowerTimeline("player", castState)
-    local now = ((GetTimePreciseSec and GetTimePreciseSec()) or GetTime())
+    local now = GetTime()
     frame.empowerStartTime = timeline.castStartSec or now
     frame.empowerStageEnds = timeline.stageEnds
     frame.empowerTotalBase = timeline.totalBase

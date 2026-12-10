@@ -45,7 +45,6 @@ local math_max = math.max
 local issecretvalue = issecretvalue
 -- Per-event/per-cast API aliases; RAID_CLASS_COLORS stays late-bound.
 local GetTime = GetTime
-local GetTimePreciseSec = GetTimePreciseSec
 local GetCVar = GetCVar
 local GetNetStats = GetNetStats
 local UnitClass = UnitClass
@@ -988,8 +987,7 @@ local function ApplyActiveCast(
     if Config.fadeEnabled or frame._msufFadeDriver then Fade.Show(frame) else frame:Show() end
     if Manager.RegisterCastbar then Manager.RegisterCastbar(frame) end
     if Manager.UpdateCastbarFrame then
-        local now = (GetTimePreciseSec and GetTimePreciseSec()) or GetTime()
-        Manager.UpdateCastbarFrame(frame, 0, now)
+        Manager.UpdateCastbarFrame(frame, 0, GetTime())
     end
 
     if isChannel then

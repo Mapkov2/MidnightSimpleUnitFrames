@@ -27,8 +27,8 @@ local tostring = tostring
 local next = next
 local math_floor = math.floor
 local math_abs = math.abs
-local GetTime = GetTime
-local GetTimePreciseSec = GetTimePreciseSec
+-- UnitCastingInfo and UnitChannelInfo return timestamps on the GetTime clock.
+local Now = GetTime
 local C_Timer = C_Timer
 local GetCVar = GetCVar
 local UnitExists = UnitExists
@@ -82,8 +82,6 @@ local UpdateCastbarFrame
 local function AfterZero(callback)
     if C_Timer and C_Timer.After then C_Timer.After(0, callback) end
 end
-
-local Now = GetTimePreciseSec or GetTime
 
 local EnsureGeneralDB = Utils.EnsureCastbarGeneralDB
 

@@ -288,11 +288,15 @@ local function ResolveFontShadow(g, unit)
     local alpha, x, y = ResolveFontShadowMetrics(
         g.fontShadowOpacity, g.fontShadowDistance, g.fontShadowStrength)
     local conf = unit and Config.Read()[unit]
-    if type(conf) == "table" and conf.fontOverride == true then
-        if conf.textBackdrop ~= nil then enabled = conf.textBackdrop == true end
-        if conf.fontShadowOpacity ~= nil or conf.fontShadowDistance ~= nil or conf.fontShadowStrength ~= nil then
-            alpha, x, y = ResolveFontShadowMetrics(conf.fontShadowOpacity,
-                conf.fontShadowDistance, conf.fontShadowStrength, alpha, x)
+    if type(conf) == "table" then
+        local own = MSUF.UF and MSUF.UF.FontKeyOwned
+        local function Owned(key) return own and own(conf, key) or not own and conf.fontOverride == true end
+        if Owned("textBackdrop") and conf.textBackdrop ~= nil then enabled = conf.textBackdrop == true end
+        local ownOpacity = Owned("fontShadowOpacity") and conf.fontShadowOpacity or nil
+        local ownDistance = Owned("fontShadowDistance") and conf.fontShadowDistance or nil
+        local ownStrength = Owned("fontShadowStrength") and conf.fontShadowStrength or nil
+        if ownOpacity ~= nil or ownDistance ~= nil or ownStrength ~= nil then
+            alpha, x, y = ResolveFontShadowMetrics(ownOpacity, ownDistance, ownStrength, alpha, x)
         end
     end
     return enabled, alpha, x, y
