@@ -8,15 +8,15 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "D86E724145BA35D90164B031794153411094E3CEFD454DB81824719ACA4BAA46",
-    currentVersion = "7.07-beta1",
+    sourceSha256 = "021B361AE6E828BC6A90A361FFA587B386533E3DD03332C98D486DF71160EFA4",
+    currentVersion = "7.06.1",
     historyFromVersion = "7.0.5",
-    previousVersion = "7.06",
-    rangeLabel = "7.06 -> 7.07-beta1",
+    previousVersion = "7.0.5",
+    rangeLabel = "7.0.5 -> 7.06.1",
     entries = {
         {
-            version = "7.07-beta1",
-            date = "2026-12-09",
+            version = "7.06.1",
+            date = "2026-12-11",
             sections = {
                 {
                     title = "Fixes",

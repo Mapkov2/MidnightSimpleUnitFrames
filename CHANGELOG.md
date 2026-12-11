@@ -1,5 +1,11 @@
 # Midnight Simple Unit Frames Changelog
 
+## 7.06.1 - 2026-12-11
+
+### Fixes
+
+- Fixed the player castbar not showing channeled spells for some players while cast time text was enabled.
+
 ## 7.07-beta1 - 2026-12-09
 
 ### Fixes
