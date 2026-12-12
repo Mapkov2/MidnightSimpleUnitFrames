@@ -13,7 +13,6 @@ ns.MSUF_CastbarStyle = Castbars.Style
 
 local floor, ceil = math.floor, math.ceil
 local WHITE8 = "Interface\\Buttons\\WHITE8X8"
-local OUTLINE_BACKDROPS = {}
 
 -- Kernel/MSUF_Util.lua and State/MSUF_Defaults.lua load before this file.
 local PixelLayoutRegion = ns.Require("MSUF_PixelLayoutRegion", "Castbars/MSUF_CastbarStyle.lua")
@@ -78,31 +77,38 @@ function Style:OutlineInset(frame, general)
     return edge
 end
 
-local function BackdropForEdge(edge)
-    local key = tostring(edge)
-    local backdrop = OUTLINE_BACKDROPS[key]
-    if not backdrop then
-        backdrop = {
-            bgFile = WHITE8,
-            edgeFile = WHITE8,
-            edgeSize = edge,
-            insets = { left = 0, right = 0, top = 0, bottom = 0 },
-        }
-        OUTLINE_BACKDROPS[key] = backdrop
+local function EnsureOutline(frame)
+    if not frame then
+        return
     end
-    return backdrop
-end
 
-local function EnsureOutlineHost(frame)
-    local host = frame and frame._msufOutlineHost
-    if host and not host.SetBackdrop then
-        host:Hide()
-        host = nil
-    end
-    if not host then
-        host = PixelLayoutRegion(CreateFrame("Frame", nil, frame, "BackdropTemplate"))
+    local host = frame._msufOutlineHost
+    local outline = frame._msufOutline
+    if not (host and outline and outline._host == host and outline.top) then
+        if host then host:Hide() end
+        host = PixelLayoutRegion(CreateFrame("Frame", nil, frame))
         host:EnableMouse(false)
         frame._msufOutlineHost = host
+        local top = PixelLayoutRegion(host:CreateTexture(nil, "OVERLAY"))
+        local bottom = PixelLayoutRegion(host:CreateTexture(nil, "OVERLAY"))
+        local left = PixelLayoutRegion(host:CreateTexture(nil, "OVERLAY"))
+        local right = PixelLayoutRegion(host:CreateTexture(nil, "OVERLAY"))
+        top:SetTexture(WHITE8)
+        bottom:SetTexture(WHITE8)
+        left:SetTexture(WHITE8)
+        right:SetTexture(WHITE8)
+        top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+        top:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, 0)
+        bottom:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, 0)
+        bottom:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, 0)
+        outline = { _host = host, top = top, bottom = bottom, left = left, right = right }
+        frame._msufOutline = outline
+        frame._msufOutlineT = nil
+        frame._msufOutlineEdge = nil
+        frame._msufOutlineR = nil
+        frame._msufOutlineG = nil
+        frame._msufOutlineB = nil
+        frame._msufOutlineA = nil
     end
 
     host:ClearAllPoints()
@@ -122,33 +128,20 @@ local function EnsureOutlineHost(frame)
         end
     end
 
-    return host
+    return host, outline
 end
 
-local function EnsureOutline(frame)
-    if not frame then
-        return
-    end
-
-    local host = EnsureOutlineHost(frame)
-    if not host then
-        return
-    end
-
-    local old = frame._msufOutline
-    if old and old._host ~= host then
-        if old.top then old.top:Hide() end
-        if old.bottom then old.bottom:Hide() end
-        if old.left then old.left:Hide() end
-        if old.right then old.right:Hide() end
-        frame._msufOutlineT = nil
-        frame._msufOutlineR = nil
-        frame._msufOutlineG = nil
-        frame._msufOutlineB = nil
-        frame._msufOutlineA = nil
-    end
-
-    frame._msufOutline = { _host = host }
+local function LayoutOutlineEdges(outline, host, edge)
+    outline.top:SetHeight(edge)
+    outline.bottom:SetHeight(edge)
+    outline.left:ClearAllPoints()
+    outline.left:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -edge)
+    outline.left:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, edge)
+    outline.left:SetWidth(edge)
+    outline.right:ClearAllPoints()
+    outline.right:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, -edge)
+    outline.right:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, edge)
+    outline.right:SetWidth(edge)
 end
 
 local function RefreshInterruptOutline(frame)
@@ -180,7 +173,6 @@ function Style:ApplyOutline(frame, force)
     if thickness <= 0 then
         local host = frame._msufOutlineHost
         if host then
-            host:SetBackdrop(nil)
             host:Hide()
         end
         frame._msufOutlineT = 0
@@ -194,28 +186,26 @@ function Style:ApplyOutline(frame, force)
         return
     end
 
-    EnsureOutline(frame)
-    local host = frame._msufOutlineHost
+    local host, outline = EnsureOutline(frame)
     if not host then return end
 
-    local backdropChanged = force or frame._msufOutlineT ~= thickness or frame._msufOutlineEdge ~= edge
-    if backdropChanged then
-        PixelLayoutRegion(host, "SetBackdrop", BackdropForEdge(edge))
-        host:SetBackdropColor(0, 0, 0, 0)
+    local sizeChanged = force or frame._msufOutlineT ~= thickness or frame._msufOutlineEdge ~= edge
+    if sizeChanged then
+        LayoutOutlineEdges(outline, host, edge)
         frame._msufOutlineT = thickness
         frame._msufOutlineEdge = edge
     end
 
-    -- BackdropTemplateMixin:ApplyBackdrop resets every edge piece to white.
-    -- Reapply the configured color whenever SetBackdrop rebuilt the outline,
-    -- even when our RGB cache itself did not change.
-    local colorChanged = backdropChanged
+    local colorChanged = sizeChanged
         or frame._msufOutlineR ~= red
         or frame._msufOutlineG ~= green
         or frame._msufOutlineB ~= blue
         or frame._msufOutlineA ~= alpha
     if colorChanged then
-        host:SetBackdropBorderColor(red, green, blue, alpha)
+        outline.top:SetVertexColor(red, green, blue, alpha)
+        outline.bottom:SetVertexColor(red, green, blue, alpha)
+        outline.left:SetVertexColor(red, green, blue, alpha)
+        outline.right:SetVertexColor(red, green, blue, alpha)
 
         frame._msufOutlineR = red
         frame._msufOutlineG = green

@@ -116,11 +116,11 @@ local function AttachTimeDriver(state)
     if general.showFocusCastTime == false then
         DetachTimeDriver()
         iconFrame.timeText:SetText("")
-        iconFrame.timeText:SetAlpha(0)
+        iconFrame.timeText:Hide()
         return
     end
 
-    iconFrame.timeText:SetAlpha(1)
+    iconFrame.timeText:Show()
     -- Kernel/MSUF_Util.lua owns the castbar time format.
     local format = GetCastbarTimeFormat("focus", general) or "CURRENT"
 
@@ -148,7 +148,7 @@ local function AttachTimeDriver(state)
     if not (source and source.timeText) then
         DetachTimeDriver()
         iconFrame.timeText:SetText("")
-        iconFrame.timeText:SetAlpha(0)
+        iconFrame.timeText:Hide()
         return
     end
 
@@ -333,7 +333,7 @@ end
 local function EnsureIconFrame()
     if iconFrame then return iconFrame end
 
-    iconFrame = PixelLayoutRegion(CreateFrame("Frame", "MSUF_FocusKickIcon", ParentFrame, "BackdropTemplate"))
+    iconFrame = PixelLayoutRegion(CreateFrame("Frame", "MSUF_FocusKickIcon", ParentFrame))
     Frames.Register("focusKick", nil, iconFrame)
     iconFrame:SetFrameStrata("HIGH")
     iconFrame:SetFrameLevel(50)
@@ -360,7 +360,7 @@ local function EnsureIconFrame()
     iconFrame.timeText:SetPoint("BOTTOM", iconFrame, "BOTTOM", 0, 2)
     iconFrame.timeText:SetJustifyH("CENTER")
     iconFrame.timeText:SetText("")
-    iconFrame.timeText:SetAlpha(0)
+    iconFrame.timeText:Hide()
 
     iconFrame:EnableMouse(true)
     iconFrame:SetMovable(true)
@@ -516,7 +516,7 @@ end
 local function EnsurePreviewFrame()
     if previewFrame then return previewFrame end
 
-    previewFrame = PixelLayoutRegion(CreateFrame("Frame", "MSUF_FocusKickPreviewFrame", ParentFrame, "BackdropTemplate"))
+    previewFrame = PixelLayoutRegion(CreateFrame("Frame", "MSUF_FocusKickPreviewFrame", ParentFrame))
     previewFrame:SetFrameStrata("HIGH")
     previewFrame:SetFrameLevel(70)
     previewFrame:SetMovable(true)
@@ -546,10 +546,10 @@ local function EnsurePreviewFrame()
     animationGroup:SetLooping("REPEAT")
     local animation = animationGroup:CreateAnimation("Animation")
     animation:SetDuration(0.08)
-    animation:SetScript("OnUpdate", function()
+    animationGroup:SetScript("OnLoop", function()
         if previewFrame and previewFrame:IsShown() and previewFrame.timeText then
             local remaining = 8.0 - (((GetTime and GetTime()) or 0) % 8.0)
-            previewFrame.timeText:SetText(string.format("%.1f", remaining))
+            previewFrame.timeText:SetFormattedText("%.1f", remaining)
         end
     end)
     previewFrame._msufFakeTimerAG = animationGroup
@@ -649,16 +649,19 @@ end
 
 local function SetPreviewEnabled(enabled)
     previewEnabled = enabled and true or false
-    EnsurePreviewFrame()
 
     if not previewEnabled then
-        if previewFrame._msufFakeTimerAG and previewFrame._msufFakeTimerAG.Stop then
-            previewFrame._msufFakeTimerAG:Stop()
+        if previewFrame then
+            if previewFrame._msufFakeTimerAG and previewFrame._msufFakeTimerAG.Stop then
+                previewFrame._msufFakeTimerAG:Stop()
+            end
+            SetPreviewSelected(false)
+            previewFrame:Hide()
         end
-        SetPreviewSelected(false)
-        previewFrame:Hide()
         return
     end
+
+    EnsurePreviewFrame()
 
     if not IsFocusKickEnabled() then
         previewEnabled = false
@@ -712,7 +715,7 @@ local function ApplyCastState(state)
             iconFrame._msufFocusCastActive = nil
             if iconFrame.timeText then
                 iconFrame.timeText:SetText("")
-                iconFrame.timeText:SetAlpha(0)
+                iconFrame.timeText:Hide()
             end
             iconFrame:Hide()
         end
@@ -724,7 +727,7 @@ local function ApplyCastState(state)
         iconFrame._msufFocusCastActive = nil
         if iconFrame.timeText then
             iconFrame.timeText:SetText("")
-            iconFrame.timeText:SetAlpha(0)
+            iconFrame.timeText:Hide()
         end
         if not feedbackActive then iconFrame:Hide() end
         return

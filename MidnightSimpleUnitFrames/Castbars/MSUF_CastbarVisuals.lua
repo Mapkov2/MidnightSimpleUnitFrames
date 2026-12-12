@@ -382,8 +382,6 @@ local function EnsureIconHost(frame)
     return host
 end
 
-local ICON_BORDER_BACKDROPS = {}
-
 local function IconBorderEdge(host, thickness)
     local scale = host and host.GetEffectiveScale and host:GetEffectiveScale() or 1
     if scale <= 0 then scale = 1 end
@@ -394,34 +392,27 @@ local function IconBorderEdge(host, thickness)
     return thickness
 end
 
-local function IconBorderBackdrop(edge)
-    local key = tostring(edge)
-    local backdrop = ICON_BORDER_BACKDROPS[key]
-    if not backdrop then
-        backdrop = {
-            bgFile = "Interface\\Buttons\\WHITE8X8",
-            edgeFile = "Interface\\Buttons\\WHITE8X8",
-            edgeSize = edge,
-            insets = { left = 0, right = 0, top = 0, bottom = 0 },
-        }
-        ICON_BORDER_BACKDROPS[key] = backdrop
-    end
-    return backdrop
+local function EnsureIconBorderEdges(border)
+    if border.top then return end
+    local top = PixelLayoutRegion(border:CreateTexture(nil, "OVERLAY"))
+    local bottom = PixelLayoutRegion(border:CreateTexture(nil, "OVERLAY"))
+    local left = PixelLayoutRegion(border:CreateTexture(nil, "OVERLAY"))
+    local right = PixelLayoutRegion(border:CreateTexture(nil, "OVERLAY"))
+    top:SetPoint("TOPLEFT", border, "TOPLEFT", 0, 0)
+    top:SetPoint("TOPRIGHT", border, "TOPRIGHT", 0, 0)
+    bottom:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 0, 0)
+    bottom:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", 0, 0)
+    border.top, border.bottom, border.left, border.right = top, bottom, left, right
 end
 
 local function EnsureIconBorder(frame, iconHost)
     local border = frame._msufDetailIconBorder
-    if border and not border.SetBackdrop then
-        for _, key in ipairs({ "top", "bottom", "left", "right" }) do
-            if border[key] then border[key]:Hide() end
-        end
-        border = nil
-    end
     if not border then
-        border = PixelLayoutRegion(CreateFrame("Frame", nil, frame, "BackdropTemplate"))
+        border = PixelLayoutRegion(CreateFrame("Frame", nil, frame))
         border:EnableMouse(false)
         frame._msufDetailIconBorder = border
     end
+    EnsureIconBorderEdges(border)
     border:ClearAllPoints()
     border:SetAllPoints(iconHost)
     if border.SetFrameLevel and iconHost.GetFrameLevel then
@@ -435,7 +426,6 @@ local function HideIconBorder(frame)
     if not border then return end
     frame._msufDetailIconBorderKey = nil
     border._msufIconBorderKey = nil
-    if border.SetBackdrop then border:SetBackdrop(nil) end
     border:Hide()
 end
 
@@ -443,23 +433,48 @@ local function PaintIconBorder(border, host, style, thickness, g, edge, keepShow
     style = tostring(style or "NONE"):upper()
     thickness = Num(thickness, 0)
     if style == "NONE" or style == "" or thickness <= 0 then
-        PixelLayoutRegion(border, "SetBackdrop", nil)
+        if border.top then
+            border.top:Hide()
+            border.bottom:Hide()
+            border.left:Hide()
+            border.right:Hide()
+        end
         if not keepShown then border:Hide() end
         border._msufIconBorderKey = nil
+        border._msufIconBorderEdge = nil
         return
     end
+    EnsureIconBorderEdges(border)
     local r, green, b, a = 0, 0, 0, 0.95
     if style == "CASTBAR" then
         r, green, b, a = Num(g.castbarBorderR, 0), Num(g.castbarBorderG, 0), Num(g.castbarBorderB, 0), Num(g.castbarBorderA, 1)
     end
     edge = edge or IconBorderEdge(host, thickness)
+    if border._msufIconBorderEdge ~= edge then
+        border.top:SetHeight(edge)
+        border.bottom:SetHeight(edge)
+        border.left:ClearAllPoints()
+        border.left:SetPoint("TOPLEFT", border, "TOPLEFT", 0, -edge)
+        border.left:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 0, edge)
+        border.left:SetWidth(edge)
+        border.right:ClearAllPoints()
+        border.right:SetPoint("TOPRIGHT", border, "TOPRIGHT", 0, -edge)
+        border.right:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", 0, edge)
+        border.right:SetWidth(edge)
+        border._msufIconBorderEdge = edge
+    end
     local key = edge .. "|" .. r .. "|" .. green .. "|" .. b .. "|" .. a
     if border._msufIconBorderKey ~= key then
-        PixelLayoutRegion(border, "SetBackdrop", IconBorderBackdrop(edge))
-        border:SetBackdropColor(0, 0, 0, 0)
-        border:SetBackdropBorderColor(r, green, b, a)
+        border.top:SetColorTexture(r, green, b, a)
+        border.bottom:SetColorTexture(r, green, b, a)
+        border.left:SetColorTexture(r, green, b, a)
+        border.right:SetColorTexture(r, green, b, a)
         border._msufIconBorderKey = key
     end
+    border.top:Show()
+    border.bottom:Show()
+    border.left:Show()
+    border.right:Show()
     if not keepShown then border:Show() end
 end
 Visuals.PaintIconBorder = PaintIconBorder

@@ -486,6 +486,16 @@ function Runtime:RefreshWorkConfig(frame, force)
     return frame._msufCastTimeEnabled, format, configMask
 end
 
+local function TryStartNativeGlow(frame)
+    local plainEnd = frame._msufPlainEndTime
+    local total = frame._msufPlainTotal or frame.castDuration
+    if not plainEnd or not total or total <= 0 then
+        return false
+    end
+    local startGlow = Utils.StartNativeCastbarGlow
+    return startGlow ~= nil and startGlow(frame, plainEnd - GetTime(), total) == true
+end
+
 function Runtime:PrepareWork(frame)
     if not frame then return WORK_DURATION_FALLBACK end
 
@@ -537,6 +547,17 @@ function Runtime:PrepareWork(frame)
         mask = mask - WORK_GLOW
     end
 
+    local nativeGlowActive
+    if canUseNativeText
+        and not durationSnapshotUnsafe
+        and not Utils.nativeGlowUnsupported
+        and MaskHas(mask, WORK_GLOW)
+        and TryStartNativeGlow(frame)
+    then
+        mask = mask - WORK_GLOW
+        nativeGlowActive = true
+    end
+
     if not nativeSecretDurationOwned
         and not isChanneled
         and not isEmpower
@@ -557,9 +578,11 @@ function Runtime:PrepareWork(frame)
         )
     if unitNeedsFailsafe then mask = MaskAdd(mask, WORK_UNIT_FAILSAFE) end
 
+    local hadAnyGlow = hadGlowTick or frame._msufNativeGlowActive == true
     frame._msufCastbarWorkMask = mask
     frame._msufCastbarGlowTick = MaskHas(mask, WORK_GLOW) or nil
-    if hadGlowTick and frame._msufCastbarGlowTick ~= true then
+    frame._msufNativeGlowActive = nativeGlowActive
+    if hadAnyGlow and frame._msufCastbarGlowTick ~= true and not nativeGlowActive then
         local resetGlow = Utils.ResetCastbarGlowFade
         if type(resetGlow) == "function" then resetGlow(frame) end
     end
@@ -659,6 +682,11 @@ function Runtime:DeactivateNative(frame)
     if not frame then return end
     self:CancelNativeCompletion(frame)
     DisableNativeTimeText(frame)
+    if frame._msufNativeGlowActive == true then
+        frame._msufNativeGlowActive = nil
+        local resetGlow = Utils.ResetCastbarGlowFade
+        if resetGlow then resetGlow(frame) end
+    end
 end
 
 --- End active-duration ownership without changing interrupt/hold visuals.
@@ -1143,6 +1171,7 @@ function Runtime:Stop(frame, reasonOrOptions)
         if frame._msufNativeTimeBound == true
             or frame._msufNativeCompletionTimer == true
             or frame._msufNativeCompletionDeadline
+            or frame._msufNativeGlowActive == true
         then
             self:DeactivateNative(frame)
         end

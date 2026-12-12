@@ -89,10 +89,10 @@ end
 local function DetachedWanted()
     return DetachedWantedFromGeneral(GeneralDB())
 end
-local function DetachedVisible()
-    local g = GeneralDB()
-    return DetachedWanted() and ((detachedPreview and not InCombatLockdown())
-        or (IsGCDBarEnabled() and (not g.gcdBarCombatOnly or PlayerInCombat())))
+local function DetachedVisible(g)
+    g = g or GeneralDB()
+    return DetachedWantedFromGeneral(g) and ((detachedPreview and not InCombatLockdown())
+        or (IsGCDBarEnabled(g) and (not g.gcdBarCombatOnly or PlayerInCombat())))
 end
 local function CreateDetachedSurface(parent, name)
     local frame = PixelLayoutRegion(CreateFrame("Frame", name, parent))
@@ -135,7 +135,10 @@ local function LayoutDetached(frame, g, parent)
     frame:SetSize(math.max(40, math.min(600, tonumber(g.gcdBarWidth) or 180)), height)
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", parent or UIParent, "CENTER", tonumber(g.gcdBarX) or 0, tonumber(g.gcdBarY) or -180)
-    frame:SetAlpha((tonumber(g.gcdBarOpacity) or 100) / 100)
+    local baseAlpha = (tonumber(g.gcdBarOpacity) or 100) / 100
+    frame._msufBaseAlpha = baseAlpha
+    frame._msufDetachedAlpha = nil
+    if frame ~= detachedFrame then frame:SetAlpha(baseAlpha) end
     frame.icon:SetSize(height, height)
     -- The castbars' configured font; the size follows the bar height.
     -- Castbars/MSUF_Castbars_Core.lua (loads before this file) owns both.
@@ -160,18 +163,31 @@ local function BindIdleDuration(statusBar)
     idleDuration:Reset()
     statusBar:SetTimerDuration(idleDuration)
 end
-RefreshDetached = function(layout)
-    local g = GeneralDB()
+RefreshDetached = function(layout, general)
+    local g = general or GeneralDB()
     if not g then return end
-    if not DetachedWanted() then
-        if detachedFrame then detachedFrame:Hide() end
+    if not DetachedWantedFromGeneral(g) then
+        if detachedFrame then
+            detachedFrame:Hide()
+            detachedFrame._msufDetachedShown = false
+            detachedFrame._msufDetachedAlpha = nil
+        end
         return
     end
     local frame = EnsureDetached()
     if layout == true or not frame._msufLaidOut then LayoutDetached(frame, g) end
+    local visible = DetachedVisible(g)
     local active = frame._msufGCDActive == true
     local iconShown = g.showGCDBarSpell ~= false and (active or detachedPreview == true)
-    if frame.icon:IsShown() ~= iconShown then frame.icon:SetShown(iconShown) end
+    if not frame._msufIconShown then
+        frame.icon:Show()
+        frame._msufIconShown = true
+    end
+    local iconAlpha = iconShown and 1 or 0
+    if frame._msufIconAlpha ~= iconAlpha then
+        frame.icon:SetAlpha(iconAlpha)
+        frame._msufIconAlpha = iconAlpha
+    end
     if active then
         frame._msufIdleState = nil
     else
@@ -188,8 +204,24 @@ RefreshDetached = function(layout)
             if detachedPreview then frame.icon:SetTexture(136243) end
         end
     end
-    local shown = DetachedVisible() and (active or detachedPreview or g.gcdBarIdle == true) and true or false
-    if frame:IsShown() ~= shown then frame:SetShown(shown) end
+    if not visible then
+        if frame._msufDetachedShown ~= false or frame:IsShown() then
+            frame:Hide()
+            frame._msufDetachedShown = false
+        end
+        frame._msufDetachedAlpha = nil
+        return
+    end
+    local shown = (active or detachedPreview or g.gcdBarIdle == true) and true or false
+    local targetAlpha = shown and (frame._msufBaseAlpha or 1) or 0
+    if frame._msufDetachedAlpha ~= targetAlpha then
+        frame:SetAlpha(targetAlpha)
+        frame._msufDetachedAlpha = targetAlpha
+    end
+    if not frame._msufDetachedShown or not frame:IsShown() then
+        frame:Show()
+        frame._msufDetachedShown = true
+    end
 end
 -- The shared edit bridge owns dragging, nudging and history. Keep dimensions in
 -- the captured state so its popup controls also participate in undo/discard.
@@ -537,7 +569,7 @@ local function StartGCDBar(frame, spellName, iconID, durationObj, general)
         frame.latencyBar:Hide()
     end
 
-    if frame._msufDetachedGCD then RefreshDetached() else frame:Show() end
+    if frame._msufDetachedGCD then RefreshDetached(nil, g) else frame:Show() end
     ArmFinish(stable)
 end
 
@@ -582,7 +614,7 @@ local function OnSucceeded(spellID)
     if not spellID or spellSkip[spellID] then return end
 
     local detached = DetachedWantedFromGeneral(general)
-    if detached and (detachedPreview or not DetachedVisible()) then return end
+    if detached and (detachedPreview or not DetachedVisible(general)) then return end
     local frame = detached and EnsureDetached() or Frames.player
     if frame then
         if BarOwnedByRealCast(frame) then return end

@@ -655,41 +655,55 @@ end
 --- the target-name contract above.
 local CASTBAR_DETAIL_PREFIX = {
     player = "castbarPlayer", target = "castbarTarget", focus = "castbarFocus", boss = "bossCast",
-    arena = "arenaCast",
+    boss1 = "bossCast", boss2 = "bossCast", boss3 = "bossCast", boss4 = "bossCast", boss5 = "bossCast",
+    arena = "arenaCast", arena1 = "arenaCast", arena2 = "arenaCast", arena3 = "arenaCast",
+    arena4 = "arenaCast", arena5 = "arenaCast",
 }
-local function CastbarDetailColorKey(unit, detail)
+local CASTBAR_DETAIL_KEYS = {}
+local function CastbarDetailColorKeys(unit, detail)
     if type(unit) ~= "string" or type(detail) ~= "string" or detail == "" then return nil end
-    -- Boss/arena frames arrive as boss1..boss5/arena1..arena3 from the driver
+    -- Boss/arena frames arrive as boss1..boss5/arena1..arena5 from the driver
     -- but share one config row per family.
     local prefix = CASTBAR_DETAIL_PREFIX[unit]
         or (unit:match("^boss%d*$") and "bossCast")
         or (unit:match("^arena%d*$") and "arenaCast")
         or nil
     if not prefix then return nil end
-    return prefix .. detail .. "Color"
+    local byDetail = CASTBAR_DETAIL_KEYS[prefix]
+    if not byDetail then
+        byDetail = {}
+        CASTBAR_DETAIL_KEYS[prefix] = byDetail
+    end
+    local entry = byDetail[detail]
+    if not entry then
+        local key = prefix .. detail .. "Color"
+        entry = { key, key .. "R", key .. "G", key .. "B" }
+        byDetail[detail] = entry
+    end
+    return entry
 end
 local function GetCastbarDetailTextColor(unit, detail)
     local g = _general()
     if not g then return 1, 1, 1, false end
-    local key = CastbarDetailColorKey(unit, detail)
-    if not key then return 1, 1, 1, false end
-    local r, green, b = tonumber(g[key .. "R"]), tonumber(g[key .. "G"]), tonumber(g[key .. "B"])
+    local keys = CastbarDetailColorKeys(unit, detail)
+    if not keys then return 1, 1, 1, false end
+    local r, green, b = tonumber(g[keys[2]]), tonumber(g[keys[3]]), tonumber(g[keys[4]])
     if r ~= nil and green ~= nil and b ~= nil then return r, green, b, true end
     return 1, 1, 1, false
 end
 ExportPublic("MSUF_GetCastbarDetailTextColor", GetCastbarDetailTextColor)
 local function SetCastbarDetailTextColor(unit, detail, r, g, b)
-    local key = CastbarDetailColorKey(unit, detail)
-    if not key then return end
-    _setRGB(key .. "R", key .. "G", key .. "B", r, g, b, 1, 1, 1, PushCastbarVisualUpdates)
+    local keys = CastbarDetailColorKeys(unit, detail)
+    if not keys then return end
+    _setRGB(keys[2], keys[3], keys[4], r, g, b, 1, 1, 1, PushCastbarVisualUpdates)
 end
 ExportPublic("MSUF_SetCastbarDetailTextColor", SetCastbarDetailTextColor)
 local function ResetCastbarDetailTextColor(unit, detail)
     local gen = _general()
     if not gen then return end
-    local key = CastbarDetailColorKey(unit, detail)
-    if not key then return end
-    gen[key .. "R"], gen[key .. "G"], gen[key .. "B"] = nil, nil, nil
+    local keys = CastbarDetailColorKeys(unit, detail)
+    if not keys then return end
+    gen[keys[2]], gen[keys[3]], gen[keys[4]] = nil, nil, nil
     PushCastbarVisualUpdates()
 end
 ExportPublic("MSUF_ResetCastbarDetailTextColor", ResetCastbarDetailTextColor)

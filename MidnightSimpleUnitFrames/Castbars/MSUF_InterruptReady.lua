@@ -828,6 +828,9 @@ local function TintOutline(frame, red, green, blue, alpha)
     end
 
     -- Compatibility with frames created by an older in-session implementation.
+    if host and host.IsShown and not host:IsShown() then
+        return
+    end
     local top, bottom, left, right = OutlineTextures(frame)
     if not top then
         return

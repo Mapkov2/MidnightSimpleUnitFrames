@@ -922,6 +922,7 @@ local function PlaceRegisteredFrame(frame, workMask)
         and frame._msufPlainEndTime ~= nil
         and (frame._msufPlainTotal or 0) > 0) or nil
     frame._msufLuaFillValue = nil
+    frame._msufInferSecretObj = nil
 
     local oldBucket = frame._msufManagerBucket
     local newBucket = failsafeOnly and CastbarManager.failsafe
@@ -1023,6 +1024,7 @@ UnregisterCastbar = function(frame)
     frame._msufFastText = nil
     frame._msufLuaFill = nil
     frame._msufLuaFillValue = nil
+    frame._msufInferSecretObj = nil
     frame._msufRemaining = nil
     frame._msufGlowIn = nil
     frame._msufCastTimeWasEnabled = nil
@@ -1247,6 +1249,7 @@ local function UpdateDurationObjectFrame(frame, now)
         frame._msufPlainTotal = nil
         frame._msufRemaining = nil
         frame._msufZeroCount = nil
+        frame._msufInferSecretObj = nil
     end
 
     local plainEndTime = frame._msufPlainEndTime
@@ -1267,8 +1270,12 @@ local function UpdateDurationObjectFrame(frame, now)
         end
         remaining = ToPlainNumber(rawRemaining)
 
-        if not remaining and frame.statusBar and frame.MSUF_timerDriven then
+        local inferKey = frame._msufLastIncomingDuration or durationObj
+        if not remaining and frame.statusBar and frame.MSUF_timerDriven and frame._msufInferSecretObj ~= inferKey then
             remaining, inferredTotal = InferRemainingFromStatusBar(frame)
+            if not remaining and issecretvalue(rawRemaining) == true then
+                frame._msufInferSecretObj = inferKey
+            end
         end
 
         if not remaining and not remainingFromEnd then

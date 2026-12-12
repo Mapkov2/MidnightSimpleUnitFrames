@@ -728,9 +728,12 @@ end
 local function ResetCastbarGlowFade(frame)
     local statusBar = frame and frame.statusBar
     if not statusBar then return end
+    local group = statusBar._msufGlowAnimGroup
+    if group and group.Stop then group:Stop() end
     if statusBar._msufGlowOverlay then statusBar._msufGlowOverlay:Hide() end
     statusBar._msufGlowApplied = nil
     statusBar._msufGlowLastP = nil
+    frame._msufNativeGlowActive = nil
 end
 Utils.ResetCastbarGlowFade = ResetCastbarGlowFade
 Publish("MSUF_ResetCastbarGlowFade", Utils.ResetCastbarGlowFade)
@@ -799,12 +802,79 @@ local function ApplyCastbarGlowFade(frame, remainingSeconds, totalSeconds)
         overlay:SetAllPoints(texture)
         statusBar._msufGlowTexture = texture
     end
+    local group = statusBar._msufGlowAnimGroup
+    if group and group.Stop then group:Stop() end
     overlay:SetAlpha(progress)
     overlay:Show()
     statusBar._msufGlowApplied = true
 end
 Utils.ApplyCastbarGlowFade = ApplyCastbarGlowFade
 Publish("MSUF_ApplyCastbarGlowFade", Utils.ApplyCastbarGlowFade)
+
+-- Drive the castbar glow on the C++ animation timeline (quadratic ease-in from
+-- current progress^2 to 1 over remaining seconds) so timer-driven casts need no
+-- 10 Hz Lua ticker just for glow updates. Callers supply plain remaining/total
+-- after verifying glow is enabled. Returns true when C++ owns the fade.
+local function StartNativeCastbarGlow(frame, remaining, total)
+    local statusBar = frame and frame.statusBar
+    if not statusBar or frame.interrupted then return false end
+    if (frame._msufIsPreview or frame.MSUF_testMode) and not MSUF_UnitEditModeActive then return false end
+    if frame.interruptFeedbackEndTime and GetTime() < frame.interruptFeedbackEndTime then return false end
+
+    local overlay = statusBar._msufGlowOverlay
+    local group = statusBar._msufGlowAnimGroup
+    local anim = statusBar._msufGlowAnim
+    if not group then
+        if not overlay then
+            overlay = EnsureCastbarGlowOverlay(statusBar, true)
+            local maskGlow = MSUF.Castbars.MaskGlowOverlay
+            if maskGlow then maskGlow(frame) end
+        end
+        if not overlay or not overlay.CreateAnimationGroup then
+            Utils.nativeGlowUnsupported = true
+            return false
+        end
+        group = overlay:CreateAnimationGroup()
+        if not (group and group.CreateAnimation and group.Play and group.Stop) then
+            Utils.nativeGlowUnsupported = true
+            return false
+        end
+        anim = group:CreateAnimation("Alpha")
+        if not (anim and anim.SetFromAlpha and anim.SetToAlpha and anim.SetDuration and anim.SetSmoothing) then
+            Utils.nativeGlowUnsupported = true
+            return false
+        end
+        if group.SetToFinalAlpha then group:SetToFinalAlpha(true) end
+        anim:SetToAlpha(1)
+        anim:SetSmoothing("IN")
+        statusBar._msufGlowAnimGroup = group
+        statusBar._msufGlowAnim = anim
+    end
+    local texture = statusBar.GetStatusBarTexture and statusBar:GetStatusBarTexture()
+    if not texture then return false end
+    if statusBar._msufGlowTexture ~= texture then
+        overlay:ClearAllPoints()
+        overlay:SetAllPoints(texture)
+        statusBar._msufGlowTexture = texture
+    end
+
+    if remaining < 0 then remaining = 0 elseif remaining > total then remaining = total end
+    local progress = 1 - (remaining / total)
+    progress = progress * progress
+    if statusBar._msufGlowApplied then group:Stop() else overlay:Show() end
+    if remaining > 0.01 then
+        overlay:SetAlpha(progress)
+        anim:SetFromAlpha(progress)
+        anim:SetDuration(remaining)
+        group:Play()
+    else
+        overlay:SetAlpha(1)
+    end
+    statusBar._msufGlowApplied = true
+    statusBar._msufGlowLastP = progress
+    return true
+end
+Utils.StartNativeCastbarGlow = StartNativeCastbarGlow
 
 local function ApplyCastbarColor(frame, reason)
     if not (frame and frame.UpdateColorForInterruptible) then return end

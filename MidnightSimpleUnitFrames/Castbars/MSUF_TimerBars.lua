@@ -32,7 +32,9 @@ Bars.Labels = { breath = "Breath", fatigue = "Fatigue", feign = "Feign Death",
     battle = "Battle Start", countdown = "Group Countdown" }
 Bars.States = {}
 local byTimer, byCountdown = {}, {}
-local driver = CreateFrame("Frame")
+local driver = CreateFrame("Frame", nil, UIParent)
+driver:Hide()
+local tickGroup
 local enabled, editing, manualPreview, nativeQueued, ticking = false, false, false, false, false
 local elapsedSinceUpdate = 0
 local Apply, Resync, SyncDriver, SyncEvents, SyncNative
@@ -219,10 +221,7 @@ local function QueueNative()
     nativeQueued = true
     C_Timer.After(0, NativeLater)
 end
-local function Tick(_, elapsed)
-    elapsedSinceUpdate = elapsedSinceUpdate + elapsed
-    if elapsedSinceUpdate < 0.05 then return end
-    elapsedSinceUpdate = 0
+local function RunTick()
     local now = Clock()
     for _, id in ipairs(Bars.Order) do
         local state = Bars.States[id]
@@ -242,6 +241,36 @@ local function Tick(_, elapsed)
     SyncNative()
     SyncDriver()
 end
+local function Tick(_, elapsed)
+    elapsedSinceUpdate = elapsedSinceUpdate + elapsed
+    if elapsedSinceUpdate < 0.05 then return end
+    elapsedSinceUpdate = 0
+    RunTick()
+end
+local function OnDriverShow()
+    if ticking and tickGroup and (not tickGroup.IsPlaying or not tickGroup:IsPlaying()) then
+        tickGroup:Play()
+    end
+end
+local function EnsureTickGroup()
+    if tickGroup ~= nil then return tickGroup or nil end
+    tickGroup = false
+    if driver and driver.CreateAnimationGroup then
+        local group = driver:CreateAnimationGroup()
+        if group and group.SetLooping and group.CreateAnimation and group.SetScript and group.Play and group.Stop then
+            local anim = group:CreateAnimation("Animation")
+            if anim and anim.SetDuration then
+                group:SetLooping("REPEAT")
+                anim:SetDuration(0.05)
+                group:SetScript("OnLoop", RunTick)
+                driver:SetScript("OnShow", OnDriverShow)
+                tickGroup = group
+                return group
+            end
+        end
+    end
+    return nil
+end
 SyncDriver = function()
     local running = false
     for _, id in ipairs(Bars.Order) do
@@ -250,7 +279,22 @@ SyncDriver = function()
     end
     if running == ticking then return end
     ticking, elapsedSinceUpdate = running, 0
-    driver:SetScript("OnUpdate", running and Tick or nil)
+    if running then
+        local group = EnsureTickGroup()
+        driver:Show()
+        if group then
+            if not group.IsPlaying or not group:IsPlaying() then group:Play() end
+        else
+            driver:SetScript("OnUpdate", Tick)
+        end
+    else
+        if tickGroup then
+            tickGroup:Stop()
+        else
+            driver:SetScript("OnUpdate", nil)
+        end
+        driver:Hide()
+    end
 end
 Resync = function(world)
     for _, id in ipairs(Bars.Order) do
@@ -424,7 +468,9 @@ local function Shutdown()
     enabled, editing, manualPreview, ticking = false, false, false, false
     driver:UnregisterAllEvents()
     for event in pairs(registeredEvents) do registeredEvents[event] = nil end
+    if tickGroup then tickGroup:Stop() end
     driver:SetScript("OnUpdate", nil)
+    driver:Hide()
     MSUF.EventBus:Unregister("CONFIG_APPLIED", "TimerBars")
     for _, id in ipairs(Bars.Order) do Clear(Bars.States[id]) end
     SyncNative()
