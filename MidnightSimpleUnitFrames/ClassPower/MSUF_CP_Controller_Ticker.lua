@@ -22,11 +22,28 @@ local _runeRuntimeTick, _essenceRuntimeTick, _staggerRuntimeTick
 
 --- Central CP runtime tick for Stagger and guarded degraded fallbacks.
 local _cpTickFrame
+local _cpTickGroup
 local _cpTickActive = false
 local _cpTickFn = nil
 local _cpTickElapsed = 0
 local CP_TICK_INTERVAL = 1 / 30
 local CP_StopCentralTick
+
+local function CP_CentralTickOnLoop()
+    if not _cpTickFn then
+        CP_StopCentralTick()
+        return
+    end
+    if _cpTickFn(CP_TICK_INTERVAL) == false then
+        CP_StopCentralTick()
+    end
+end
+
+local function CP_CentralTickOnShow()
+    if _cpTickActive and _cpTickGroup and (not _cpTickGroup.IsPlaying or not _cpTickGroup:IsPlaying()) then
+        _cpTickGroup:Play()
+    end
+end
 
 local function CP_CentralTickOnUpdate(_, elapsed)
     if not _cpTickFn then return end
@@ -47,10 +64,30 @@ local function CP_StartCentralTick(tickFn)
         _cpTickElapsed = 0
         if not _cpTickFrame then
             _cpTickFrame = PixelLayoutRegion(CreateFrame("Frame", nil, UIParent))
+            if _cpTickFrame.CreateAnimationGroup then
+                local group = _cpTickFrame:CreateAnimationGroup()
+                if group and group.SetLooping and group.CreateAnimation and group.SetScript and group.Play and group.Stop then
+                    local anim = group:CreateAnimation("Animation")
+                    if anim and anim.SetDuration then
+                        group:SetLooping("REPEAT")
+                        anim:SetDuration(CP_TICK_INTERVAL)
+                        group:SetScript("OnLoop", CP_CentralTickOnLoop)
+                        _cpTickFrame:SetScript("OnShow", CP_CentralTickOnShow)
+                        _cpTickGroup = group
+                    end
+                end
+            end
         end
-        _cpTickFrame:SetScript("OnUpdate", CP_CentralTickOnUpdate)
-        _cpTickFrame:Show()
         _cpTickActive = true
+        if _cpTickGroup then
+            _cpTickFrame:Show()
+            if not _cpTickGroup.IsPlaying or not _cpTickGroup:IsPlaying() then
+                _cpTickGroup:Play()
+            end
+        else
+            _cpTickFrame:SetScript("OnUpdate", CP_CentralTickOnUpdate)
+            _cpTickFrame:Show()
+        end
     elseif previousTickFn ~= tickFn then
         --- Mode switch mid-tick: swap function and restart its elapsed budget.
         _cpTickElapsed = 0
@@ -61,7 +98,11 @@ CP_StopCentralTick = function()
     if not _cpTickActive then return end
     _cpTickFn = nil
     _cpTickElapsed = 0
-    _cpTickFrame:SetScript("OnUpdate", nil)
+    if _cpTickGroup then
+        _cpTickGroup:Stop()
+    else
+        _cpTickFrame:SetScript("OnUpdate", nil)
+    end
     _cpTickFrame:Hide()
     _cpTickActive = false
 end

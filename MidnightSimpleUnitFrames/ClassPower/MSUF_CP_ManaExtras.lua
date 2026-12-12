@@ -137,7 +137,7 @@ local function LayoutMarker(bar, host, key)
     bar.markerReady = true
 end
 local function MarkerAlpha()
-    if not state.fullCurve or not UnitPowerPercent then return end
+    if not (state.rule or state.ticks) or not state.fullCurve or not UnitPowerPercent then return end
     local alpha = UnitPowerPercent("player", 0, true, state.fullCurve)
     if E.NotSecret(alpha) and type(alpha) ~= "number" then return end
     for _, bar in ipairs(state.markers) do
@@ -161,18 +161,24 @@ local function PaintSampleBars(host)
     if not Editing() or not PublicRegion(host) then return end
     state.samples = state.samples or {}
     state.samples.five, state.samples.tick, state.samples.cost = state.five, state.tick, state.prediction
-    Color(state.five, "manaRegenPauseColor", 1, .65, .2)
-    Color(state.tick, "manaGainPulseColor", .3, 1, .7)
-    for _, bar in ipairs(state.markers) do
-        if bar.markerStyle == "spark" then bar.manaSpark:SetAlpha(1) bar.manaGlow:SetAlpha(1)
-        else bar:GetStatusBarTexture():SetAlpha(1) end
+    if state.five then
+        Color(state.five, "manaRegenPauseColor", 1, .65, .2)
+        state.five:SetMinMaxValues(0, 1)
+        state.five:SetValue(.6)
+        state.five:SetShown(state.rule == true)
     end
-    state.five:SetMinMaxValues(0, 1)
-    state.tick:SetMinMaxValues(0, 1)
-    state.five:SetValue(.6)
-    state.tick:SetValue(.5)
-    state.five:SetShown(state.rule == true)
-    state.tick:SetShown(state.ticks == true)
+    if state.tick then
+        Color(state.tick, "manaGainPulseColor", .3, 1, .7)
+        state.tick:SetMinMaxValues(0, 1)
+        state.tick:SetValue(.5)
+        state.tick:SetShown(state.ticks == true)
+    end
+    if state.markers then
+        for _, bar in ipairs(state.markers) do
+            if bar.markerStyle == "spark" then bar.manaSpark:SetAlpha(1) bar.manaGlow:SetAlpha(1)
+            else bar:GetStatusBarTexture():SetAlpha(1) end
+        end
+    end
     if state.prediction then
         Color(state.prediction, "manaCostColor", .7, .7, 1)
         state.prediction:SetMinMaxValues(0, 1)
@@ -319,34 +325,41 @@ local function EnsurePrediction(host)
 end
 local function Ensure(host)
     HideSamples()
-    if not state.five then
-        state.five=PixelLayoutRegion(CreateFrame("StatusBar",nil,host))
-        state.tick=PixelLayoutRegion(CreateFrame("StatusBar",nil,host))
-        state.markers = {state.five, state.tick}
-        for _,bar in ipairs({state.five,state.tick}) do
-            bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-            bar:Hide()
-        end
-        if C_DurationUtil and C_DurationUtil.CreateDuration then
-            state.fiveDuration=C_DurationUtil.CreateDuration()
-            state.tickDuration=C_DurationUtil.CreateDuration()
-        end
-    end
     state.host=host
     if not host._msufManaExtrasSizeHook and host.HookScript then
         host._msufManaExtrasSizeHook=true
         host:HookScript("OnSizeChanged",function(self) if state.host==self and E.RequestRefresh then E.RequestRefresh() end end)
     end
-    LayoutMarker(state.five, host, "five")
-    LayoutMarker(state.tick, host, "tick")
-    if not state.fullCurve and C_CurveUtil and C_CurveUtil.CreateCurve then
-        state.fullCurve = C_CurveUtil.CreateCurve()
-        state.fullCurve:SetType(Enum.LuaCurveType.Step)
-        state.fullCurve:AddPoint(0, 1)
-        state.fullCurve:AddPoint(1, 0)
+    if state.rule or state.ticks then
+        if not state.five then
+            state.five=PixelLayoutRegion(CreateFrame("StatusBar",nil,host))
+            state.tick=PixelLayoutRegion(CreateFrame("StatusBar",nil,host))
+            state.markers = {state.five, state.tick}
+            for _,bar in ipairs({state.five,state.tick}) do
+                bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+                bar:Hide()
+            end
+            if C_DurationUtil and C_DurationUtil.CreateDuration then
+                state.fiveDuration=C_DurationUtil.CreateDuration()
+                state.tickDuration=C_DurationUtil.CreateDuration()
+            end
+        end
+        LayoutMarker(state.five, host, "five")
+        LayoutMarker(state.tick, host, "tick")
+        if not state.fullCurve and C_CurveUtil and C_CurveUtil.CreateCurve then
+            state.fullCurve = C_CurveUtil.CreateCurve()
+            state.fullCurve:SetType(Enum.LuaCurveType.Step)
+            state.fullCurve:AddPoint(0, 1)
+            state.fullCurve:AddPoint(1, 0)
+        end
     end
     state.predictionReady=false
-    EnsurePrediction(host)
+    if state.preview then
+        EnsurePrediction(host)
+    else
+        if state.predictionMask then state.predictionMask:Hide() end
+        if state.shapeMask then state.shapeMask:Hide() end
+    end
 end
 local function Timer(bar,duration,seconds,start)
     if not bar.markerReady or not duration or not bar.SetTimerDuration then return false end
@@ -618,8 +631,8 @@ Refresh = function()
             Refresh()
         end) == true
     end
-    Color(state.five,"manaRegenPauseColor",1,.65,.2)
-    Color(state.tick,"manaGainPulseColor",.3,1,.7)
+    if state.five then Color(state.five,"manaRegenPauseColor",1,.65,.2) end
+    if state.tick then Color(state.tick,"manaGainPulseColor",.3,1,.7) end
     if state.prediction then Color(state.prediction,"manaCostColor",.7,.7,1) end
     if not state.rule then HideFive() end
     if not state.ticks then HideTick() end
@@ -646,9 +659,9 @@ Refresh = function()
     end
     Samples(host)
     if MSUF.ResourceVisibility then
-        MSUF.ResourceVisibility.BindExtra(state.five, host, b)
-        MSUF.ResourceVisibility.BindExtra(state.tick, host, b)
-        MSUF.ResourceVisibility.BindExtra(state.prediction, host, b)
+        if state.five then MSUF.ResourceVisibility.BindExtra(state.five, host, b) end
+        if state.tick then MSUF.ResourceVisibility.BindExtra(state.tick, host, b) end
+        if state.prediction then MSUF.ResourceVisibility.BindExtra(state.prediction, host, b) end
         for _, bar in pairs(state.samples or {}) do MSUF.ResourceVisibility.BindExtra(bar, host, b) end
     end
     if not Editing() then

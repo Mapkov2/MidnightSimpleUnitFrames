@@ -35,7 +35,20 @@ local cachedWidth, cachedHeight
 local layoutDirty, staticDirty, configDirty
 local showHashes, baseDuration, guardianOfEluneKnown
 local cachedVisual, visualVersion, lastCount
-local eventFrame, motionFrame
+local eventFrame, motionFrame, motionGroup
+
+local function StartMotion()
+    if not motionFrame then return end
+    motionFrame:Show()
+    if motionGroup and (not motionGroup.IsPlaying or not motionGroup:IsPlaying()) then
+        motionGroup:Play()
+    end
+end
+
+local function StopMotion()
+    if motionGroup then motionGroup:Stop() end
+    if motionFrame then motionFrame:Hide() end
+end
 
 local function ResetTrackerState()
     active, eventsBound, elapsed, goeUntil = false, false, 0, 0
@@ -102,7 +115,7 @@ local function ClearState()
     lastCount = -1
     ClearSeenGUIDs()
     HideHashes(1)
-    motionFrame:Hide()
+    StopMotion()
 end
 
 local function ApplyState(bar, visual, count, force)
@@ -148,7 +161,7 @@ local function Update()
     local bar = CP and CP.bars and CP.bars[1]
     if not (active and CP.visible and CP.renderMode == CPK.MODE.IRONFUR and bar) then
         HideHashes(1)
-        motionFrame:Hide()
+        StopMotion()
         return false
     end
 
@@ -233,8 +246,18 @@ local function Update()
         ApplyState(bar, cachedVisual, tickCount, forceState)
     end
     bar:SetValue(maxFraction)
-    if tickCount == 0 then motionFrame:Hide() end
+    if tickCount == 0 then StopMotion() end
     return tickCount > 0
+end
+
+local function OnMotionLoop()
+    Update()
+end
+
+local function OnMotionShow()
+    if tickCount > 0 and motionGroup and (not motionGroup.IsPlaying or not motionGroup:IsPlaying()) then
+        motionGroup:Play()
+    end
 end
 
 local function OnMotionUpdate(_, delta)
@@ -273,7 +296,7 @@ local function OnTrackerEvent(_, event, unit, castGUID, spellID)
         end
         tickEnds[tickCount] = now + duration
         tickDurations[tickCount] = duration
-        motionFrame:Show()
+        StartMotion()
         Update()
     elseif spellID == MANGLE_SPELL and guardianOfEluneKnown then
         goeUntil = now + GOE_WINDOW
@@ -391,7 +414,22 @@ local API = {
     eventFrame = CreateFrame("Frame")
     motionFrame = CreateFrame("Frame")
     motionFrame:Hide()
-    motionFrame:SetScript("OnUpdate", OnMotionUpdate)
+    if motionFrame.CreateAnimationGroup then
+        local group = motionFrame:CreateAnimationGroup()
+        if group and group.SetLooping and group.CreateAnimation and group.SetScript and group.Play and group.Stop then
+            local anim = group:CreateAnimation("Animation")
+            if anim and anim.SetDuration then
+                group:SetLooping("REPEAT")
+                anim:SetDuration(MOTION_INTERVAL)
+                group:SetScript("OnLoop", OnMotionLoop)
+                motionFrame:SetScript("OnShow", OnMotionShow)
+                motionGroup = group
+            end
+        end
+    end
+    if not motionGroup then
+        motionFrame:SetScript("OnUpdate", OnMotionUpdate)
+    end
     eventFrame:SetScript("OnEvent", OnTrackerEvent)
     return API
 end

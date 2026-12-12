@@ -286,9 +286,21 @@ builders.LAYOUT = function(E)
             if CP._outline then CP._outline:Hide() end
         elseif outlineThick > 0 and CP._msufRoundedOutlineSuppressed ~= true then
             if not CP._outline then
-                local tpl = (BackdropTemplateMixin and "BackdropTemplate") or nil
-                local ol = PixelLayoutRegion(CreateFrame("Frame", nil, CP.druidVisual or CP.container, tpl))
+                local ol = PixelLayoutRegion(CreateFrame("Frame", nil, CP.druidVisual or CP.container))
                 ol:EnableMouse(false)
+                local top = PixelLayoutRegion(ol:CreateTexture(nil, "OVERLAY"))
+                local bottom = PixelLayoutRegion(ol:CreateTexture(nil, "OVERLAY"))
+                local left = PixelLayoutRegion(ol:CreateTexture(nil, "OVERLAY"))
+                local right = PixelLayoutRegion(ol:CreateTexture(nil, "OVERLAY"))
+                top:SetColorTexture(0, 0, 0, 1)
+                bottom:SetColorTexture(0, 0, 0, 1)
+                left:SetColorTexture(0, 0, 0, 1)
+                right:SetColorTexture(0, 0, 0, 1)
+                top:SetPoint("TOPLEFT", ol, "TOPLEFT", 0, 0)
+                top:SetPoint("TOPRIGHT", ol, "TOPRIGHT", 0, 0)
+                bottom:SetPoint("BOTTOMLEFT", ol, "BOTTOMLEFT", 0, 0)
+                bottom:SetPoint("BOTTOMRIGHT", ol, "BOTTOMRIGHT", 0, 0)
+                ol._top, ol._bottom, ol._left, ol._right = top, bottom, left, right
                 CP._outline = ol
                 CP._outlineEdge = -1
             end
@@ -299,9 +311,17 @@ builders.LAYOUT = function(E)
                 --- Frame level above bars (bars inherit container+1, outline must be higher)
                 CP._outline:SetFrameLevel(CP.container:GetFrameLevel() + 3)
                 if CP._outlineEdge ~= edge then
-                    PixelLayoutRegion(CP._outline, "SetBackdrop", { edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = edge })
-                    CP._outline:SetBackdropColor(0, 0, 0, 0)
-                    CP._outline:SetBackdropBorderColor(0, 0, 0, 1)
+                    local ol = CP._outline
+                    ol._top:SetHeight(edge)
+                    ol._bottom:SetHeight(edge)
+                    ol._left:ClearAllPoints()
+                    ol._left:SetPoint("TOPLEFT", ol, "TOPLEFT", 0, -edge)
+                    ol._left:SetPoint("BOTTOMLEFT", ol, "BOTTOMLEFT", 0, edge)
+                    ol._left:SetWidth(edge)
+                    ol._right:ClearAllPoints()
+                    ol._right:SetPoint("TOPRIGHT", ol, "TOPRIGHT", 0, -edge)
+                    ol._right:SetPoint("BOTTOMRIGHT", ol, "BOTTOMRIGHT", 0, edge)
+                    ol._right:SetWidth(edge)
                     CP._outlineEdge = edge
                 end
                 CP._outline:ClearAllPoints()

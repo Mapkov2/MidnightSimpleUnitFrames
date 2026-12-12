@@ -306,34 +306,24 @@ local function ApplyCachedColor(bar, r, g, b)
     bar._msufStatusR, bar._msufStatusG, bar._msufStatusB, bar._msufStatusA = r, g, b, 1
 end
 
-local function ModeText(mode, hp, maxHP, delimiter, hidePercentSymbol)
-    mode = tostring(mode or "NONE"):upper()
-    if mode == "NONE" then return "" end
-    local current = ShortValue(hp)
-    local maxText = ShortValue(maxHP)
-    local pctText = PercentText(Percent(hp, maxHP), hidePercentSymbol == true)
-    delimiter = Delimiter(delimiter)
-    if mode == "CURRENT" then return current end
-    if mode == "MAX" then return maxText end
-    if mode == "DEFICIT" then
-        local missing = (tonumber(maxHP) or 0) - (tonumber(hp) or 0)
-        return missing > 0 and ("-" .. ShortValue(missing)) or ""
-    end
-    if mode == "PERCENT" then return pctText end
-    if mode == "CURMAX" then return current .. delimiter .. maxText end
-    if mode == "MAXCUR" then return maxText .. delimiter .. current end
-    if mode == "CURPERCENT" then return current .. delimiter .. pctText end
-    if mode == "PERCENTCUR" then return pctText .. delimiter .. current end
-    if mode == "MAXPERCENT" then return maxText .. delimiter .. pctText end
-    if mode == "PERCENTMAX" then return pctText .. delimiter .. maxText end
-    if mode == "CURMAXPERCENT" then return current .. delimiter .. maxText .. delimiter .. pctText end
-    if mode == "PERCENTCURMAX" then return pctText .. delimiter .. current .. delimiter .. maxText end
-    if mode == "PERCENTMAXCUR" then return pctText .. delimiter .. maxText .. delimiter .. current end
-    return current .. delimiter .. maxText
+local UPPER_MODES = {
+    NONE = "NONE", CURRENT = "CURRENT", MAX = "MAX", DEFICIT = "DEFICIT", PERCENT = "PERCENT",
+    CURMAX = "CURMAX", MAXCUR = "MAXCUR", CURPERCENT = "CURPERCENT", PERCENTCUR = "PERCENTCUR",
+    MAXPERCENT = "MAXPERCENT", PERCENTMAX = "PERCENTMAX", CURMAXPERCENT = "CURMAXPERCENT",
+    PERCENTCURMAX = "PERCENTCURMAX", PERCENTMAXCUR = "PERCENTMAXCUR",
+}
+local function UpperMode(value, fallback)
+    if not value then return fallback end
+    local cached = UPPER_MODES[value]
+    if cached then return cached end
+    local upper = tostring(value):upper()
+    if type(value) == "string" then UPPER_MODES[value] = upper end
+    return upper
 end
 
 local function SetText(fs, text)
     if not fs then return end
+    fs._msufPHPMode = nil
     if IsSecretValue(text) == true then
         fs._msufPHPText = nil
         fs:SetText(text)
@@ -345,10 +335,76 @@ local function SetText(fs, text)
     fs:SetText(text)
 end
 
+local function SetFormatted2(fs, mode, pattern, a, b, c)
+    if fs._msufPHPMode == mode and fs._msufPHPA == a and fs._msufPHPB == b and fs._msufPHPC == c then return end
+    fs._msufPHPText = nil
+    fs._msufPHPMode, fs._msufPHPA, fs._msufPHPB, fs._msufPHPC, fs._msufPHPD = mode, a, b, c, nil
+    if c ~= nil then fs:SetFormattedText(pattern, a, b, c)
+    elseif b ~= nil then fs:SetFormattedText(pattern, a, b)
+    else fs:SetFormattedText(pattern, a) end
+end
+
+local function SetFormatted5(fs, mode, a, b, c, d, e)
+    if fs._msufPHPMode == mode and fs._msufPHPA == a and fs._msufPHPB == c and fs._msufPHPC == e and fs._msufPHPD == b then return end
+    fs._msufPHPText = nil
+    fs._msufPHPMode, fs._msufPHPA, fs._msufPHPB, fs._msufPHPC, fs._msufPHPD = mode, a, c, e, b
+    fs:SetFormattedText("%s%s%s%s%s", a, b, c, d, e)
+end
+
+local function WriteModeText(fs, mode, hp, maxHP, delimiter, hidePercentSymbol)
+    if not fs then return end
+    mode = UpperMode(mode, "NONE")
+    if mode == "NONE" then SetText(fs, "") return end
+    if mode == "CURRENT" then SetText(fs, ShortValue(hp)) return end
+    if mode == "MAX" then SetText(fs, ShortValue(maxHP)) return end
+    if mode == "PERCENT" then SetText(fs, PercentText(Percent(hp, maxHP), hidePercentSymbol == true)) return end
+    if mode == "DEFICIT" then
+        local missing = (tonumber(maxHP) or 0) - (tonumber(hp) or 0)
+        if missing <= 0 then SetText(fs, "") return end
+        local text = ShortValue(missing)
+        if fs.SetFormattedText then SetFormatted2(fs, "DEFICIT", "-%s", text) else SetText(fs, "-" .. text) end
+        return
+    end
+    local sep = Delimiter(delimiter)
+    local useFmt = fs.SetFormattedText ~= nil
+    if mode == "CURMAX" then
+        local c, m = ShortValue(hp), ShortValue(maxHP)
+        if useFmt then SetFormatted2(fs, mode, "%s%s%s", c, sep, m) else SetText(fs, c .. sep .. m) end
+    elseif mode == "MAXCUR" then
+        local m, c = ShortValue(maxHP), ShortValue(hp)
+        if useFmt then SetFormatted2(fs, mode, "%s%s%s", m, sep, c) else SetText(fs, m .. sep .. c) end
+    elseif mode == "CURPERCENT" then
+        local c, p = ShortValue(hp), PercentText(Percent(hp, maxHP), hidePercentSymbol == true)
+        if useFmt then SetFormatted2(fs, mode, "%s%s%s", c, sep, p) else SetText(fs, c .. sep .. p) end
+    elseif mode == "PERCENTCUR" then
+        local p, c = PercentText(Percent(hp, maxHP), hidePercentSymbol == true), ShortValue(hp)
+        if useFmt then SetFormatted2(fs, mode, "%s%s%s", p, sep, c) else SetText(fs, p .. sep .. c) end
+    elseif mode == "MAXPERCENT" then
+        local m, p = ShortValue(maxHP), PercentText(Percent(hp, maxHP), hidePercentSymbol == true)
+        if useFmt then SetFormatted2(fs, mode, "%s%s%s", m, sep, p) else SetText(fs, m .. sep .. p) end
+    elseif mode == "PERCENTMAX" then
+        local p, m = PercentText(Percent(hp, maxHP), hidePercentSymbol == true), ShortValue(maxHP)
+        if useFmt then SetFormatted2(fs, mode, "%s%s%s", p, sep, m) else SetText(fs, p .. sep .. m) end
+    elseif mode == "CURMAXPERCENT" then
+        local c, m, p = ShortValue(hp), ShortValue(maxHP), PercentText(Percent(hp, maxHP), hidePercentSymbol == true)
+        if useFmt then SetFormatted5(fs, mode, c, sep, m, sep, p) else SetText(fs, c .. sep .. m .. sep .. p) end
+    elseif mode == "PERCENTCURMAX" then
+        local p, c, m = PercentText(Percent(hp, maxHP), hidePercentSymbol == true), ShortValue(hp), ShortValue(maxHP)
+        if useFmt then SetFormatted5(fs, mode, p, sep, c, sep, m) else SetText(fs, p .. sep .. c .. sep .. m) end
+    elseif mode == "PERCENTMAXCUR" then
+        local p, m, c = PercentText(Percent(hp, maxHP), hidePercentSymbol == true), ShortValue(maxHP), ShortValue(hp)
+        if useFmt then SetFormatted5(fs, mode, p, sep, m, sep, c) else SetText(fs, p .. sep .. m .. sep .. c) end
+    else
+        local c, m = ShortValue(hp), ShortValue(maxHP)
+        if useFmt then SetFormatted2(fs, "CURMAX", "%s%s%s", c, sep, m) else SetText(fs, c .. sep .. m) end
+    end
+end
+
 local function SetPercentText(fs, pct, secretPct, hidePercentSymbol)
     if IsSecretValue(secretPct) == true then
         if not fs then return end
         fs._msufPHPText = nil
+        fs._msufPHPMode = nil
         fs:SetFormattedText(hidePercentSymbol and "%.0f" or "%.0f%%", secretPct)
         return
     end
@@ -906,18 +962,18 @@ local function UpdateText(hp, maxHP)
     if UsePlayerText(b) then
         local player = PlayerConfig()
         player = player or {}
-        left = tostring(player.textLeft or "NONE"):upper()
-        center = tostring(player.textCenter or "NONE"):upper()
-        right = tostring(player.textRight or player.hpTextMode or "CURPERCENT"):upper()
+        left = UpperMode(player.textLeft, "NONE")
+        center = UpperMode(player.textCenter, "NONE")
+        right = UpperMode(player.textRight or player.hpTextMode, "CURPERCENT")
         delimiter = player.hpTextSeparator or ""
         reverse = player.hpTextReverse == true
         hideLeft = ReadHidePercentSymbol(player, "hpTextLeftHidePercentSymbol")
         hideCenter = ReadHidePercentSymbol(player, "hpTextCenterHidePercentSymbol")
         hideRight = ReadHidePercentSymbol(player, "hpTextRightHidePercentSymbol")
     else
-        left = tostring(b.playerHPBarTextLeft or "NONE"):upper()
-        center = tostring(b.playerHPBarTextCenter or "NONE"):upper()
-        right = tostring(b.playerHPBarTextRight or "CURPERCENT"):upper()
+        left = UpperMode(b.playerHPBarTextLeft, "NONE")
+        center = UpperMode(b.playerHPBarTextCenter, "NONE")
+        right = UpperMode(b.playerHPBarTextRight, "CURPERCENT")
         delimiter = b.playerHPBarTextSeparator or ""
         reverse = b.playerHPBarTextReverse == true
         hideLeft = ReadHidePercentSymbol(b, "playerHPBarTextLeftHidePercentSymbol")
@@ -944,7 +1000,7 @@ local function UpdateText(hp, maxHP)
             local pct, secretPct = UnitPercent()
             SetPercentText(PHP.center, pct, secretPct, compactHide)
         else
-            SetText(PHP.center, ModeText(compactMode, hp, maxHP, delimiter, compactHide))
+            WriteModeText(PHP.center, compactMode, hp, maxHP, delimiter, compactHide)
         end
         return
     end
@@ -967,9 +1023,9 @@ local function UpdateText(hp, maxHP)
         end
         return
     end
-    SetText(PHP.left, ModeText(left, hp, maxHP, delimiter, hideLeft))
-    SetText(PHP.center, ModeText(center, hp, maxHP, delimiter, hideCenter))
-    SetText(PHP.right, ModeText(right, hp, maxHP, delimiter, hideRight))
+    WriteModeText(PHP.left, left, hp, maxHP, delimiter, hideLeft)
+    WriteModeText(PHP.center, center, hp, maxHP, delimiter, hideCenter)
+    WriteModeText(PHP.right, right, hp, maxHP, delimiter, hideRight)
 end
 
 local function Update(event)

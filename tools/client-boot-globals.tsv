@@ -10,7 +10,6 @@
 # defect marks a read that is a bug in the addon, reported and not fixed here.
 Global	Flavors	Kind	Reason
 AuraUtil	Vanilla,Mists,TBC	table	Blizzard aura helper table
-BackdropTemplateMixin	*	table	Blizzard backdrop mixin applied to template frames
 CLASS_ICON_TCOORDS	*	constant	Blizzard UI constant the harness does not model
 C_ChatInfo	*	namespace	Blizzard C_* namespace the harness does not model
 C_ClassColor	*	namespace	Blizzard C_* namespace the harness does not model
