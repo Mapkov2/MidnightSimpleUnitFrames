@@ -15,6 +15,35 @@ local mw = MW.Open(root, flavor, { clientScriptBindings = true, nativeButtonLife
     end })
 local M, core, db = mw.M, mw.core, mw.env.MSUF_DB
 local text = core.UFText
+-- Public health can be paired with a restricted absorb. The combined writer must
+-- forward the suffix to the font string without testing or caching its value.
+if flavor == "Mainline" or flavor == "Forever" then
+    local Secrets = assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))()
+    local function RestrictedText() return Secrets.New("string") end
+    local env = setmetatable({ issecretvalue = Secrets.IsSecret,
+        C_StringUtil = { TruncateWhenZero = RestrictedText, WrapString = RestrictedText } }, { __index = mw.env })
+    local isolated = { UFText = setmetatable({ BreakUpLargeNumbers = function(value)
+        if Secrets.IsSecret(value) then return RestrictedText() end
+        return tostring(value)
+    end }, { __index = text }) }
+    local folder = root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/"
+    local path = folder .. "MSUF_UF_Text_Format.lua"
+    setfenv(assert(loadfile(folder .. "MSUF_UF_Text_SlotCompile.lua")), env)("MSUF", isolated)
+    setfenv(assert(loadfile(path)), env)("MSUF", isolated)
+    local slots, writes = {}, 0
+    local fs = { SetFormattedText = function(_, _, _, suffix)
+        assert(Secrets.IsSecret(suffix), "restricted absorb suffix was lost")
+        writes = writes + 1
+    end }
+    isolated.UFText.AddTextSlot(slots, 1, fs, "CURRENTABSORB", " ", false, false, 0, false)
+    local stop = Secrets.Watch(path, { strict = true })
+    for i = 1, 2 do
+        slots[1].writer(slots[1], 50, 100, nil, false, { healthAbsorb = Secrets.New("number") })
+    end
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    assert(writes == 2 and not Secrets.IsSecret(fs._aFmtS), "restricted absorb was cached")
+end
 local function CheckPowerFormatting(scope, conf, getSpec, legacyShort)
     conf.enabled, conf.powerFullValueShort, conf.hpFullValueShort = true, nil, true
     conf.showPowerText, conf.powerTextLeft, conf.powerTextCenter, conf.powerTextRight = true, "NONE", "CURMAXPERCENT", "NONE"

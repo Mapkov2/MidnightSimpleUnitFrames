@@ -116,7 +116,8 @@ function FMT_CACHE.SlotFormattedPlain(slot, pattern, a, b, c, d, e)
   local fs = slot and slot.fs
   if not fs then return end
   local hasSuffix = slot.appendSuffix == true
-  local suffix = hasSuffix and slot.suffix or nil
+  local suffix
+  if hasSuffix then suffix = slot.suffix end
   local suffixSecret = hasSuffix and issecretvalue(suffix) == true
   local fullPattern = hasSuffix and FMT_CACHE.WithSuffix(pattern) or pattern
   if not suffixSecret and fs._aFmtP == fullPattern and fs._aFmt1 == a and fs._aFmt2 == b
