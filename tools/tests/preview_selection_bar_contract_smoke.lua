@@ -91,6 +91,8 @@ for _, key in ipairs({ "Health", "Anchor", "Opacity", "Visibility", "Name and te
     Check(key == "Whole frame" and FrameLive(editorBar) or key ~= "Whole frame" and FrameIdle(editorBar),
         "W/H are not in place, or live off the frame, on " .. key)
 end
+-- UX12 E18: a part without a handle of its own (Health draws on a region) is named on the bar, not "No element selected".
+Check(editorBar.label:GetText() == "Health" and not editorBar.resetButton:IsEnabled(), "a picked part without a handle is not named")
 -- Whole frame makes the frame the selection: a selected element does not stay behind it.
 local element = SB.PlacedHandles(editorBox)[1]
 assert(element and SB.SelectHandle(editorBox, element), "the unit editor preview has no element to select")
@@ -695,7 +697,20 @@ local deps = {
         return true
     end,
 }
+local tips, addTooltip = {}, M.AddTooltip
+M.AddTooltip = function(widget, title, body, ...)
+    tips[widget] = { title, body }
+    return addTooltip(widget, title, body, ...)
+end
 local bar = assert(SB.Create(box, deps), "the selection bar was not built")
+M.AddTooltip = addTooltip
+-- UX12 L33 / C8-27: the bar's reset says what it resets (N9). L38: X/Y speak of the part, not of a local offset (N16).
+Check(bar.resetButton._msuf2Label:GetText() == "Reset position" and tips[bar.resetButton][1] == "Reset position",
+    "the bar's reset button is not labelled Reset position")
+Check(tips[bar.editX][2]:find("^Moves the selected part left or right%. Positive values move right%.")
+    and tips[bar.editY][2]:find("^Moves the selected part up or down%. Positive values move up%."),
+    "the X/Y tooltips do not say what they move")
+for _, tip in pairs(tips) do Check(not (tip[1] .. " " .. tip[2]):lower():find("offset"), "a bar tooltip still says offset: " .. tip[1]) end
 local function Select(handle)
     box._selectedHandle = handle
     SB.Refresh(box)
@@ -762,6 +777,19 @@ Check(bar.label:GetText() == "Map" and bar.editX:GetText() == "7" and Axes(true)
 bar:MSUF2SetNamesAnySelection(false)
 Select(window)
 Check(bar.label:GetText() == NONE, "the bar kept naming after the option was cleared")
+
+-- UX12 E18: a part the surface picked without a handle of its own is named, with X/Y and Reset off, until a handle takes the bar.
+Select(nil)
+SB.NamePart(box, "Shadow")
+Check(bar.label:GetText() == "Shadow" and Axes(false) and not bar.resetButton:IsEnabled(),
+    "a part without a handle is not named, or it offers X/Y or Reset")
+Select(map)
+Check(bar.label:GetText() == "Map" and Axes(true), "a selected handle did not take the bar from the named part")
+SB.NamePart(box, "Shadow")
+Check(bar.label:GetText() == "Map", "a part named while a handle holds the bar took the handle's name")
+SB.NamePart(box, nil)
+Select(nil)
+Check(bar.label:GetText() == NONE, "the part's name came back after a handle took the selection")
 
 -- Frame size: a provider gives the bar W/H fields of their own beside X/Y (the editors' Whole frame and member frame); they
 -- answer while the frame is the selection and stay in place, blank and off, while an element is.

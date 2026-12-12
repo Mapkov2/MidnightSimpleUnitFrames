@@ -36,7 +36,8 @@ for _, banned in ipairs({ "pcall", "COMBAT_LOG", "hooksecurefunc", "C_Timer", "S
     assert(not source:find(banned, 1, true), "monitor uses " .. banned)
 end
 local loader = Read("MidnightSimpleUnitFrames/Kernel/MSUF_OptionsLoader.lua")
-local help = "Start or stop the stutter monitor. Add report to open its copyable report."
+local help = "Start or stop the stutter monitor (on and off work too), or open its report."
+assert(loader:find('usage = "/msuf stutter start/stop/report"', 1, true), "cold /msuf stutter usage differs")
 assert(loader:find('name = "stutter",\n            group = "diagnostics",', 1, true)
     and loader:find(help, 1, true) and source:find(help, 1, true), "cold /msuf stutter entry is missing or differs")
 assert(not loader:match('name = "stutter",[^}]-dev = true'), "/msuf stutter must be a normal command")
@@ -188,6 +189,7 @@ local registered
 MSUF = {
     MSUF2 = { RegisterMenuCommand = function(entry) registered = entry return true end },
     L = setmetatable({}, { __index = function(_, key) return key end }),
+    Chat = function(_, text, ...) print(select("#", ...) > 0 and text:format(...) or text) end,
     Util = { IsSecret = issecretvalue, InCombat = function() return false end },
     Client = { SupportsEvent = function() return true end, IsForever = flavor == "Forever", Flavor = toc, Interface = 1 },
     GetAddonVersion = function() return "7.0-test" end,
@@ -222,6 +224,7 @@ assert(#created == 0 and reads == 0, "loading the monitor created a frame or rea
 AssertOriginal("after load")
 assert(registered and registered.name == "stutter" and registered.group == "diagnostics" and not registered.dev
     and registered.help == help, "the /msuf stutter command was not registered as a normal command")
+assert(registered.usage == "/msuf stutter start/stop/report", "the /msuf stutter usage differs from its cold entry")
 Dispatch(unitFrame, "UNIT_HEALTH", "player")
 auras.OnFrameUnitChanged(unitFrame)
 assert(reads == 0, "an unarmed slot read the clock")
@@ -295,7 +298,7 @@ local function Notices()
     return found
 end
 assert(Notices() == 1 and prints[#prints]:find("Stutter: 116.0 ms frame", 1, true)
-    and prints[#prints]:find("largest Group frames: UNIT_AURA", 1, true), "a recorded spike gave no chat notice")
+    and prints[#prints]:find(", most in Group frames: UNIT_AURA. Details", 1, true), "a recorded spike gave no chat notice")
 
 -- A raise past its wrapper is flagged; the next window counts calls again. The raise ends the process, so it runs
 -- in child route-raise, whose exit probe plays these windows; here they run without it.
@@ -442,8 +445,8 @@ Warm()
 local noticesBefore = Notices()
 for _ = 1, 25 do Tick(200) end
 assert(not Monitor.IsRunning() and driver.scripts.OnUpdate == nil, "the spike limit did not stop the monitor")
-assert(Notices() == noticesBefore + 1 and prints[#prints]:find("the time is unclassified", 1, true),
-    "a spike without measured scopes was not called unclassified once")
+assert(Notices() == noticesBefore + 1 and prints[#prints]:find("No measured MSUF or Suite code ran in it.", 1, true),
+    "a spike without measured code was not reported once")
 assert(Monitor.GetReport():find("stopped at the spike limit", 1, true))
 AssertOriginal("after the spike limit")
 
@@ -537,6 +540,8 @@ assert(not Monitor.IsRunning() and prints[#prints]:find("stopped", 1, true))
 registered.run("start")
 registered.run("off")
 assert(not Monitor.IsRunning())
+registered.run("pause")
+assert(not Monitor.IsRunning() and prints[#prints] == "Usage: /msuf stutter start/stop/report", "an unknown word gave no usage")
 AssertOriginal("after the command")
 
 local violations = stopWatching()

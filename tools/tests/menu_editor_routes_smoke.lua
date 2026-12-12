@@ -318,15 +318,16 @@ Check(Result("uf_player", blacklist) == "listed", "the blacklist add button with
 blacklist.settingKey = "auras3.perUnit.player.blacklist.debuffs"
 Check(Result("uf_player", blacklist) == false and listed == nil, "the blacklist add button took another list's key")
 
--- The priority frames' edit mode and binding controls flash the priority editor's own target.
-for _, suffix in ipairs({ "open_edit_mode", "binding.capture" }) do
-    local control = "menu2.gf_priority.priority.frame." .. suffix
-    Check(Result("gf_priority", { controlId = control }) == true and targeted.ui == stub and targeted.control == control,
-        "the priority control " .. suffix .. " did not reach the priority editor's target")
-    Opened("the priority control " .. suffix, "GroupEditor", "priority")
+-- The priority frames' binding control flashes the priority editor's own target.
+local BINDING = "menu2.gf_priority.priority.frame.binding.capture"
+Check(Result("gf_priority", { controlId = BINDING }) == true and targeted.ui == stub and targeted.control == BINDING,
+    "the priority binding control did not reach the priority editor's target")
+Opened("the priority binding control", "GroupEditor", "priority")
+-- UX12 D2: the Priority panel's Edit Mode button is gone, so its old control has no edit target there either.
+for _, suffix in ipairs({ "other", "open_edit_mode" }) do
+    Result("gf_priority", { controlId = "menu2.gf_priority.priority.frame." .. suffix })
+    Check(targeted == nil, "a priority control without an edit target reached the priority editor's target: " .. suffix)
 end
-Result("gf_priority", { controlId = "menu2.gf_priority.priority.frame.other" })
-Check(targeted == nil, "a priority control without an edit target reached the priority editor's target")
 
 -- The spell add button hands the group's spell grid to the aura lists.
 local SPELL_ADD = "menu2.gf_auras.group.spell.custom.add"

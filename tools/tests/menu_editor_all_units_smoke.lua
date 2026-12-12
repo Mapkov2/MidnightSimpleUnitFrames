@@ -755,7 +755,8 @@ local function CheckAccordion(unit)
     for _, button in ipairs(ui.actionButtons) do
         if button:IsShown() then actions[button.action.label] = button end
     end
-    assert(actions["Move on screen"])
+    -- UX12 D2: the toolbar's Edit Mode Off/On is the one way into Edit Mode.
+    assert(not actions["Move on screen"], unit .. ": Whole frame still offers Move on screen")
     World.FireScript(assert(actions["Health bar"]), "OnClick", "LeftButton")
     assert(ui.inspectedKey == "Health")
     for _, item in ipairs(ui.listEntries) do assert(not item.part or item.part.key ~= "Aura lists") end
@@ -825,7 +826,7 @@ assert(listed >= #basicHealth)
 local function CheckCastbarTextures(mode)
     assert(ui:SelectPart("Castbar", true, nil, mode))
     if mode == "all" then
-        ui.currentRows.openDetails["Textures & Outline"] = true
+        ui.currentRows.openDetails["Textures and outline"] = true
         ui.currentRows.openDetails.Colors = true
         ui:RefreshSelection()
     end
@@ -913,7 +914,7 @@ do
     assert(count == 7 and shape and skin and ui:Reveal("all frames", "Auras", shape))
     assert(ui.unitEditorWidgets[shape.key] and not ui.unitEditorWidgets[shape.key]._msuf2EditorTool)
     local palette = ui.actionButtons[1]
-    assert(palette.action.label == "Icon Border & Shadow Colors" and palette._msuf2ThreeDotTextures[3]:IsShown()
+    assert(palette.action.label == "Icon border and shadow colors" and palette._msuf2ThreeDotTextures[3]:IsShown()
         and not palette._msuf2Label:IsShown())
     assert(M.EditorPilot.RevealResult("auras3_styling", {controlId=appearanceId, prepareKind="auraStyleContainer", prepareValue="buff"}))
     local previous = appearanceModel.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false)

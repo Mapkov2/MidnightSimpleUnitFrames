@@ -16,6 +16,12 @@ for _, section in pairs(M.cache.gameplay.sections) do
 end
 w:RunTimers()
 M.Refresh(M.cache.gameplay.ctx)
+-- UX12 C8-16: the totem From/To choices name their point for the player, never the raw anchor word.
+for _, key in ipairs({ "gameplay.playerTotemsAnchorFrom", "gameplay.playerTotemsAnchorTo" }) do
+    local _, list = M.RuntimeControlCatalog.FindBySettingKey(key, "gameplay")
+    assert(list and #list.values == 9 and list.values[1].text == "Top left" and list.values[9].text == "Bottom right",
+        key .. " shows raw anchor words")
+end
 local _, dropdown = M.RuntimeControlCatalog.FindBySettingKey("gameplay.combatTimerAnchor", "gameplay")
 assert(dropdown, "Combat timer anchor dropdown missing")
 dropdown._msuf2CommandAction.set("chat")

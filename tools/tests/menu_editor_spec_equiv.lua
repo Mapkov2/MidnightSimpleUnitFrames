@@ -178,7 +178,7 @@ end
 
 -- What each spec-side check took, for the PASS line.
 local taken = { previewField = 0, groupButton = 0, groupNeeds = 0, hidden = 0, segment = 0, spellPainter = 0, selector = 0,
-    noNativeFrame = 0, previewSwitch = 0, hiddenShape = 0, owed = 0, ephemeral = 0, greyed = 0 }
+    previewSwitch = 0, hiddenShape = 0, owed = 0, ephemeral = 0, greyed = 0 }
 
 local function Describe(widget, holder, reason)
     local out = { type = widget:GetObjectType(), kind = widget._msuf2ControlKind, height = holder:GetHeight() }
@@ -1104,20 +1104,6 @@ local function CheckInlineList(setting, out)
     if not setting.control:find("%.inline_text%.color$") then return end
     assert(out.preview == "function", "the inline colour list changed its holder: " .. Canon(out.preview))
 end
--- Pet Target's Force Blizzard frame. Blizzard has no native Pet Target frame: the row spec is the switch, greyed (its gate is the unit,
--- not the frame switch), and a click on it writes nothing, as the accept refuses.
-local function NoNativeFrame(setting)
-    return ui.scope == "pettarget" and setting.control:find("%.basics%.force_blizzard_frame$") ~= nil
-end
-local function CheckNoNativeFrame(setting)
-    if not NoNativeFrame(setting) then return end
-    local widget = Build(setting)
-    assert(widget:GetObjectType() == "CheckButton" and not widget:IsEnabled() and widget._msuf2AppliedEnabled == false,
-        "the Pet Target spec switch must be the page's switch, greyed: " .. setting.control)
-    local write = Write(widget, setting)
-    assert(write:find("^{}|{}|"), "a click on the greyed Pet Target switch wrote: " .. write)
-    taken.noNativeFrame = taken.noNativeFrame + 1
-end
 -- A fade slider's live label repaints from the editor's refresh, which runs outside its row's group scope (the page scope may be another
 -- group's). Two groups hold two values and the repaint runs with the other group scoped: the label must still show the row's own.
 local FADE_LABEL = { rangefadealpha = { "rangeFadeAlpha", "Out of range" }, offlinealpha = { "offlineAlpha", "Offline" } }
@@ -1158,7 +1144,7 @@ end
 -- each shape.
 local function Compared(setting, state)
     if SPELL.painter[setting.control] or SPELL.selector[setting.control] or setting.previewSize and not GROUPS[ui.scope]
-        or NoNativeFrame(setting) or setting.opens then return false end
+        or setting.opens then return false end
     local only = ONLY[setting.control]
     return not only or state.match == SPELL.match and only[state.name] == true
 end
@@ -1288,6 +1274,38 @@ local function CheckWritten(setting, out, write, hiddenByShape)
         taken.ephemeral = taken.ephemeral + 1
     end
 end
+-- A 0-1 value shown in % (M.UsePercentInput): typing 40 in the value box saves 0.4 and the box reads 40%. Each of these rows the run
+-- lists must meet that in some state (target lists all but the Colors and group ones).
+local PERCENT_ROWS = { "gradient%.health%.strength$", "gradient%.power%.strength$", "appearance%.gradient%.strength$",
+    "shadow%.opacity$", "unitdispeloverlayalpha$", "unitdispelsymbolalpha$", "field%.dispeloverlayalpha$", "field%.dispelsymbolalpha$" }
+local percentListed, percentSeen = {}, {}
+local function CheckPercent(setting, widget, out)
+    local tail
+    for _, pattern in ipairs(PERCENT_ROWS) do tail = tail or setting.control:find(pattern) and pattern end
+    if tail then percentListed[tail] = true end
+    if not tail or out.enabled == false then return end
+    assert(widget._msuf2ValueParser == M.ParsePercentValue and widget._msuf2ValueFormatter == M.PercentValue,
+        "the row does not show its value in %: " .. setting.control)
+    -- Click into the box, type, press Enter. The stub reports neither the slider's change nor the focus loss the client sends then.
+    local edit = widget.editBox
+    World.FireScript(edit, "OnEditFocusGained")
+    edit:SetText("40")
+    World.FireScript(edit, "OnEnterPressed")
+    World.FireScript(widget, "OnValueChanged", widget:GetValue())
+    World.FireScript(edit, "OnEditFocusLost")
+    mw:RunTimers()
+    local saved = tonumber(Specs.RowAccess(setting, SpecScope(setting)).get())
+    assert(saved and math.abs(saved - 0.4) < 1e-6 and edit:GetText() == "40%",
+        ("typing 40 in the percent row %s saved %s and shows %s"):format(setting.control, tostring(saved), tostring(edit:GetText())))
+    percentSeen[tail] = true
+end
+-- Every layer slider (W.Slider gave it the layer overview button) has a tip: its own or the shared one.
+local LAYER_TIP, sharedLayerTips = "Higher numbers draw on top.", 0
+local function CheckLayerTip(setting, widget)
+    if not widget._msuf2LayerShortcutButton then return end
+    assert(widget._msuf2SearchTooltipBody, "a layer slider has no tip: " .. setting.control)
+    if widget._msuf2SearchTooltipBody == LAYER_TIP then sharedLayerTips = sharedLayerTips + 1 end
+end
 local function RunScope(SCOPE)
 local home = ui.inspectedKey
 for _, part in ipairs(ui.parts) do
@@ -1299,7 +1317,6 @@ for _, part in ipairs(ui.parts) do
         if Specs.Row(setting, SpecScope(setting)) and (not ui.mod.adapter.IsAvailable or ui.mod.adapter.IsAvailable(setting, SCOPE)) then
             rows = rows + 1
             CheckUnitSize(setting)
-            CheckNoNativeFrame(setting)
             -- Drop the throwaway rows of the previous comparison, or the 32-bit test heap runs out once every family is in.
             local frames = mw.world.widgets.frames
             frameMark = frameMark or #frames
@@ -1350,6 +1367,8 @@ for _, part in ipairs(ui.parts) do
                 end
                 CheckWorkspacePart(setting, WorkspacePart(setting))
                 CheckWritten(setting, out, write, hiddenByShape)
+                CheckPercent(setting, widget, out)
+                CheckLayerTip(setting, widget)
                 checks = checks + 1
                 local shape = (widget._msuf2CommandAction and widget._msuf2CommandAction.kind) or (widget._msuf2EditorTool and "tool")
                     or (widget:GetObjectType() == "EditBox" and "composite") or "button"
@@ -1729,13 +1748,13 @@ end
 local function Totals()
     return { rows, presences, checks, stepCases.renamed, stepCases.added, stepCases.status, resets, resetsLive, resetsCleared, palettes,
         partPalettes, taken.greyed, taken.owed, taken.ephemeral, taken.previewField, taken.groupButton, taken.groupNeeds, taken.hidden,
-        taken.segment, taken.spellPainter, taken.selector, taken.noNativeFrame, taken.previewSwitch, taken.hiddenShape, fadeLabels }
+        taken.segment, taken.spellPainter, taken.selector, taken.previewSwitch, taken.hiddenShape, fadeLabels }
 end
 local function Counts(values)
     return ("%d row specs, %d presence specs, %d state checks (undo step cases: %d renamed, " ..
         "%d added, %d status), %d part resets (%d settings put back, %d of them cleared to an absent key), %d palettes, %d part palettes, taken: " ..
         "%d greyed rows without a write, %d owed saved keys, %d menu state rows, %d preview fields, %d group buttons, %d group needs lines, " ..
-        "%d hidden spell states, %d workspace selectors, %d spell painters, %d spell selectors, %d Pet Target native-frame switches, " ..
+        "%d hidden spell states, %d workspace selectors, %d spell painters, %d spell selectors, " ..
         "%d preview switches, %d hidden class power rows; %d fade labels read in their group"):format(unpack(values))
 end
 local filterNote = filter and " (filter " .. filter .. ")" or ""
@@ -1780,6 +1799,17 @@ for index, scope in ipairs(SCOPES) do
     end
 end
 for key in pairs(owedRows) do assert(owedWrote[key], "no row owing the saved key " .. key .. " wrote it under any state") end
+local typed = {}
+for tail in pairs(percentListed) do
+    assert(percentSeen[tail], "the percent row " .. tail .. " was never typed into")
+    typed[#typed + 1] = tail
+end
+table.sort(typed)
+print("percent rows typed: " .. table.concat(typed, " "))
+-- Target lists layer rows without a tip of their own (the castbar icon's), so a run over it must meet the shared tip.
+local ranTarget = false
+for _, scope in ipairs(SCOPES) do ranTarget = ranTarget or scope == "target" end
+assert(filter or not ranTarget or sharedLayerTips > 0, "no layer slider showed the shared layer tip")
 local names = {}
 for shape, seen in pairs(allShapes) do
     local count = 0

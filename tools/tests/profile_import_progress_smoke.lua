@@ -390,7 +390,8 @@ M.ShowPrompt = function(id, spec)
     reloadPrompt = ShowPrompt(id, spec)
     return reloadPrompt
 end
-env.RELOADUI, env.OKAY = "Reload UI", "Okay"
+-- The client's shared button strings. The import offers "Reload" (RELOAD) like every menu reload prompt (N11).
+env.RELOAD, env.OKAY = "Reload", "Okay"
 local reloads = 0
 env.ReloadUI = function()
     assert(clickInProgress and reloadPrompt:IsShown(), "ReloadUI must be called by the click before the dialog closes")
@@ -457,8 +458,11 @@ if staged then
     assert(reloads == 0 and commitsToBlizzard == 1 and reloadPrompt:IsShown(),
         "Apply did not commit once before offering reload")
 end
-local reloadLabel = env.RELOADUI or "Reload"
-assert(reloadPrompt._msufPromptButtons[1]:GetText() == reloadLabel, "the confirmation does not offer a one-click reload")
+local reloadText = reloadPrompt._msufPromptText:GetText()
+assert(reloadText:find("Imported profile 'Imported Suite'.", 1, true) and reloadText:sub(-11) == "Reload now?"
+    and reloadPrompt._msufPromptButtons[1]:GetText() == M.Tr("Reload")
+    and reloadPrompt._msufPromptButtons[2]:GetText() == M.Tr("Not now"),
+    "the import must say why and ask \"Reload now?\" with Reload and Not now: " .. tostring(reloadText))
 local previousCommitCount = commitsToBlizzard
 mw.world.widgets:EnterCombat()
 ClickPrompt(1)
@@ -467,8 +471,9 @@ mw.world.widgets:LeaveCombat()
 ClickPrompt(1)
 assert(reloads == 1 and commitsToBlizzard == previousCommitCount and reloadPrompt:IsShown(),
     "reload should perform no save work and remain retryable if the native call returns")
-ClickPrompt(2)
-assert(reloads == 1 and not reloadPrompt:IsShown(), "Not now triggered a reload or left the prompt open")
+-- Escape answers "Not now": the imported profile stays saved and live without a reload.
+reloadPrompt:GetScript("OnKeyDown")(reloadPrompt, "ESCAPE")
+assert(reloads == 1 and not reloadPrompt:IsShown(), "Escape (Not now) triggered a reload or left the prompt open")
 assert(M.Open("profiles") ~= false)
 Drain()
 

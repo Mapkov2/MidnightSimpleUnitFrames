@@ -30,7 +30,7 @@ for _, mode in ipairs({ "pool", "standalone", "empty-pool", "missing-active" }) 
     local notices = #world.prints
     local sawNotice = false
     for _, text in ipairs(world.prints) do
-        if text:find("session copy", 1, true) then sawNotice = true end
+        if text:find("could not be backed up", 1, true) then sawNotice = true end
     end
     assert(sawNotice, "backup refusal was silent")
     local active = env.MSUF_DB

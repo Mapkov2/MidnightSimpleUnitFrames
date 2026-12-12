@@ -268,14 +268,18 @@ local function CheckEditorDetails()
         if spec[4] then
             local opened, show = nil, M.Widgets.OpenTextQuickSettings
             M.Widgets.OpenTextQuickSettings = function(_, opts) opened = opts.textSettings end
-            local title = { ["Castbar text"] = "Cast Spell Text Color", ["Cast target text"] = "Cast Target Text Color",
-                ["Castbar time"] = "Cast Time Text Color" }
+            local title = { ["Castbar text"] = "Cast spell text color", ["Cast target text"] = "Cast target text color",
+                ["Castbar time"] = "Cast time text color" }
             MW.FireScript(Action(title[spec[1]]), "OnClick", "LeftButton")
             M.Widgets.OpenTextQuickSettings = show
             assert(opened and opened.unit == "player" and #opened.colorReferences == 1 and opened.colorReferences[1] == spec[4], spec[4])
-            MW.FireScript(Action("Global Font"), "OnClick", "LeftButton")
-            assert(ui.scope == "all frames" and ui.inspectedSetting.savedKey == "general.fontKey")
-            assert(ui:SetScope("player"))
+            MW.FireScript(Action("Set in Frame Defaults ›"), "OnClick", "LeftButton")
+            -- The link opens the Frame Defaults editor, a page of its own, at the shared font.
+            local defaults = M.cache.frame_defaults.editorUI
+            assert(M.activeKey == "frame_defaults" and defaults.scope == "all frames" and defaults.inspectedSetting.savedKey == "general.fontKey")
+            assert(M.EditorPilot.Open("player", "Castbar") == ui and M.activeKey == "uf_editor")
+            -- The world does not pass a page's hide and show on to the editor body as the game does: the body's show runs here.
+            MW.FireScript(ui.body, "OnShow")
         end
     end
     local iconPart, borderStyle = ui.partByKey["Castbar icon"]
@@ -286,14 +290,14 @@ local function CheckEditorDetails()
     local style = assert(ui.unitEditorWidgets[borderStyle.key])
     local originalStyle = style._msuf2CommandAction.get()
     style._msuf2OnValueChanged("CASTBAR")
-    local border = Action("Castbar Icon Border Color")
+    local border = Action("Castbar icon border color")
     local iconColors, dialog = nil, M.Widgets.OpenColorContextPicker
     M.Widgets.OpenColorContextPicker = function(_, items) iconColors = items end
     assert(border.action.click(border) and #iconColors == 1, "Castbar border style failed to open the icon color")
     M.Widgets.OpenColorContextPicker = dialog
     style._msuf2OnValueChanged("DARK")
     for _, button in ipairs(ui.actionButtons) do
-        assert(not (button:IsVisible() and button.action.label == "Castbar Icon Border Color"), "stale icon color action")
+        assert(not (button:IsVisible() and button.action.label == "Castbar icon border color"), "stale icon color action")
     end
     style._msuf2OnValueChanged(originalStyle)
     local function Native(id)
@@ -325,17 +329,19 @@ local function CheckEditorDetails()
     Settle()
     assert(core.Castbars.Backend.Resolve("player", g) == "MSUF" and not ui.mod.adapter.IsAvailable(restore, "player"))
     ui:SelectPart("Castbar")
-    MW.FireScript(Action("Edit in All frames"), "OnClick", "LeftButton")
-    assert(ui.scope == "all frames" and ui.inspectedKey == "Castbar")
+    MW.FireScript(Action("Set in Frame Defaults ›"), "OnClick", "LeftButton")
+    -- The Frame Defaults editor is a page of its own: the shared Castbar part opens there.
+    ui = assert(M.cache.frame_defaults.editorUI)
+    assert(M.activeKey == "frame_defaults" and ui.scope == "all frames" and ui.inspectedKey == "Castbar")
     -- Exercise the real quick picker and count the owners it passes to the color dialog.
     local owners, picker = nil, M.Widgets.OpenColorContextPicker
     M.Widgets.OpenColorContextPicker = function(_, items) owners = items end
-    MW.FireScript(Action("Castbar Colors"), "OnClick", "LeftButton")
+    MW.FireScript(Action("Castbar colors"), "OnClick", "LeftButton")
     M.Widgets.OpenColorContextPicker = picker
     assert(owners and #owners == 6, "shared Castbar palette lost the five surface swatches or the cast text color")
     local opened, originalPicker = nil, M.Widgets.OpenContextColors
     M.Widgets.OpenContextColors = function(_, opts) opened = opts end
-    MW.FireScript(Action("Castbar Colors"), "OnClick", "LeftButton")
+    MW.FireScript(Action("Castbar colors"), "OnClick", "LeftButton")
     assert(opened and #opened.getTargets() > 0, "missing shared surface colors")
     assert(M.EditorPilot.RevealResult("opt_castbar", { controlId = "menu2.opt.castbar.global.timers.preview" }))
     assert(ui.partByKey[ui.inspectedKey].timer and ui.castPreview.typeButton:IsVisible() and not core.TimerBars.IsPreview())

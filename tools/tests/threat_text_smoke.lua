@@ -1348,6 +1348,8 @@ do
             MSUF2 = { Widgets = {}, FilterSupportedUnitValues = function(values) return values end } }
         RequireFixture.Install(root, namespace)
         assert(loadfile(options .. "Shell/Menu2/MSUF_Menu2_Support.lua"))("MidnightSimpleUnitFrames_Options", namespace)
+        -- GroupSpecs takes its anchor point list from the shared unit section model, which the game loads before it.
+        assert(loadfile(options .. "Shell/Menu2/Model/MSUF_Menu2_Model_UnitSectionShared.lua"))("MidnightSimpleUnitFrames_Options", namespace)
         assert(loadfile(options .. "Shell/Menu2/Model/MSUF_Menu2_Model_GroupSpecs.lua"))("MidnightSimpleUnitFrames_Options", namespace)
         local specs = namespace.MSUF2.GroupSpecs
         local found

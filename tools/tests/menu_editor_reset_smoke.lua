@@ -162,6 +162,18 @@ db.target.oocFadeEnabled, db.target.alphaExcludeTextPortrait = true, false
 accept = Prompt()
 db.target.alphaExcludeTextPortrait = true
 assert(not accept() and db.target.oocFadeEnabled, "a changed candidate applied a stale multi-field reset")
+-- UX12 C8-31: the prompt names each change once; a label two blocks share carries its block.
+do
+    local hp, power = db.target.hpBarAlpha, db.target.powerBarAlpha
+    db.target.hpBarAlpha, db.target.powerBarAlpha = 0.5, 0.5
+    message = nil
+    assert(M.UnitEditorReset.Prompt(ui, part) and message, "the Opacity reset showed no prompt")
+    local fg = M.Tr("Foreground")
+    assert(message.text:find(M.Format("%s (%s)", fg, M.Tr("Health bar")), 1, true)
+        and message.text:find(M.Format("%s (%s)", fg, M.Tr("Power bar")), 1, true)
+        and not message.text:find(fg .. ", " .. fg, 1, true), "the reset prompt repeats a label: " .. message.text)
+    db.target.hpBarAlpha, db.target.powerBarAlpha = hp, power
+end
 -- A slider whose key the factory profile leaves absent: the part reset clears the saved key (as 7.0's section reset did), the row reads
 -- the value of an absent key again, and one Undo brings the saved value back. On one unit and on All frames.
 local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()

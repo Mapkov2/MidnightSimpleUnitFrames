@@ -296,6 +296,24 @@ mw:RunTimers()
 assert(draftWrites == 0 and draft:GetText() == "Pooled draft", "an unchanged draft was rewritten and lost its cursor state")
 assert(#draft._clientHooks.OnTextChanged == draftHooks, "pooled input accumulated text-change handlers")
 draft.SetText = setText
+-- Deleting a restore point asks first; only the answer deletes it.
+local function HasPoint(id)
+    for _, point in ipairs(W.Points(true)) do if point.id == id then return true end end
+    return false
+end
+local savedPoints = W.Points(true)
+local victim = assert(savedPoints[#savedPoints], "no restore point to delete")
+Control("version.select")._msuf2OnValueChanged(victim.id)
+mw:RunTimers()
+local showPrompt, asked = M.ShowPrompt, nil
+M.ShowPrompt = function(_, spec) asked = spec end
+Control("version.delete"):Click()
+mw:RunTimers()
+M.ShowPrompt = showPrompt
+assert(asked and asked.cancel and HasPoint(victim.id), "Delete restore point deleted without asking")
+asked.onAccept()
+mw:RunTimers()
+assert(not HasPoint(victim.id), "the delete answer kept the restore point")
 local reviewAfter = assert(W.Snapshot())
 reviewAfter.core.player.width = db.player.width + 1
 local uiReview = assert(W.ReviewSnapshot(reviewAfter, "Pooled review"))
@@ -313,7 +331,7 @@ for i = 1, 20 do
     mw:RunTimers()
     assert(Control("review.toggle"):GetText() == M.Tr(expected), "review toggle label did not repaint")
     local item = Control("review.change").values[1]
-    local marker = uiReview.changes[1].selected and "[+] " or "[–] "
+    local marker = uiReview.changes[1].selected and "Accept: " or "Keep: "
     assert(item and item.text:sub(1, #marker) == marker,
         "review picker did not repaint its selected marker")
     assert(M.cache.profiles == page, "review action discarded the pooled Profiles page")
@@ -369,5 +387,12 @@ Control("inspector.revert"):Click()
 mw:RunTimers()
 assert(reverted == inspectorChanges[2] and revertCalls == 1, "inspector revert retained an obsolete or duplicate callback")
 assert(#mw.world.widgets.frames == inspectorFrameCount, "inspector setting changes allocated replacement frames")
+-- Colors and switches read as a short summary, never as a saved-table dump.
+inspectorChanges[1].effective, inspectorChanges[1].default = { r = 1, g = 0.5, b = 0 }, true
+Control("inspector.select")._msuf2OnValueChanged(1)
+mw:RunTimers()
+assert(rows["workbench.text.-92"].widget:GetText() == M.Format("Effective value: %s", "#FF8000")
+    and rows["workbench.text.-122"].widget:GetText() == M.Format("Factory value: %s", M.Tr("On")),
+    "inspector shows a raw value dump instead of a player-readable summary")
 W.Changes, W.Revert = changesOwner, revertOwner
 print("profile_workbench_smoke: " .. flavor .. " passed")

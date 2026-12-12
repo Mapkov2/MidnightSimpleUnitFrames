@@ -182,7 +182,7 @@ for key, part in pairs(PartNames(GLOBAL)) do
 end
 assert(#skinParts == 1 and skinParts[1] == "Auras", "All frames consolidates appearance into Auras, got " .. #skinParts)
 Leads(GLOBAL, "Auras", "menu2.auras3_styling" .. SKINS, "Open Icon Skins", function() return M.activeKey == "icon_skins" end)
-Leads(GLOBAL, "Auras", "menu2.auras3_custom.auras.moved-page.open.gf-auras", "Party/Raid Frames", function()
+Leads(GLOBAL, "Auras", "menu2.auras3_custom.auras.moved-page.open.gf-auras", "Group Frames", function()
     return M.activeKey == "gf_editor" and M.GroupEditor.Open() and M.cache.gf_editor.editorUI.inspectedKey == "Auras"
 end)
 
@@ -203,7 +203,7 @@ local function Appearance(scope, control)
         if names[key] then
             covered[key] = true
             if target[2] then M.SetMenuStateValue("auraStyleGFLane", target[2] == "buff" and "debuff" or "buff") end
-            Leads(scope, key, control, "Global Aura Appearance", Opened(target[1]))
+            Leads(scope, key, control, "Set in Frame Defaults ›", Opened(target[1]))
             assert(not target[2] or M.auraStyleGFLane == target[2], key .. " on " .. scope .. " did not make its lane current")
         end
     end
@@ -211,7 +211,7 @@ local function Appearance(scope, control)
         if names[custom[1]] then
             covered[custom[1]] = true
             M.SetMenuStateValue("auraStyleGFLane", custom[2])
-            Leads(scope, custom[1], control, "Global Aura Appearance", Opened("Auras"))
+            Leads(scope, custom[1], control, "Set in Frame Defaults ›", Opened("Auras"))
         end
     end
 end

@@ -237,10 +237,8 @@ local function Sweep(name, page, start, scope, whole)
                 local widget = s and ui.unitEditorWidgets[s.key]
                 if widget and Outside(s) then
                     outsideSeen[s.label] = true
-                    -- Pet Target has no native frame to keep: the row's own rule greys it, and no cover lies on it.
-                    local own = scope == "pettarget" and s.label == "Force Blizzard frame on"
                     local cover = ui.currentRows.widgets[s.key].frameCover
-                    if widget._msuf2AppliedEnabled == false and not own or cover and cover:IsShown() then
+                    if widget._msuf2AppliedEnabled == false or cover and cover:IsShown() then
                         live[#live + 1] = part.key .. " / " .. tostring(s.label) .. " is locked"
                     end
                 elseif widget and s ~= wholePart.presence then

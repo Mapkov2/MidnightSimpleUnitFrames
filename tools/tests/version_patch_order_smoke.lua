@@ -18,6 +18,7 @@ local function World(version)
     local ns = {
         ExportPublic = function() end,
         Translate = function(text) return text end,
+        Chat = function(_, text, ...) messages[#messages + 1] = text:format(...) end,
         GetAddonVersion = function() return version end,
         MSUF_EventBus = bus,
         MSUF_RegisterModule = function() end,
@@ -46,6 +47,7 @@ for _, payload in ipairs({ "V:7.021", "V2:" .. oldEpoch .. ":7.021" }) do
     assert(world.ns.VersionCheck.GetNewestSeen() == "7.0.3-beta1", "older hotfix replaced newest label")
     world:Receive("V:7.0.3-beta2")
     assert(#world.messages == 1 and world.messages[1]:find("7.0.3-beta2", 1, true), "next Beta was suppressed")
+    assert(world.messages[1]:find("CurseForge, Wago", 1, true), "the update notice does not say where to update")
 end
 for _, label in ipairs({ "7.0.2", "7.021" }) do
     local world = World(label)

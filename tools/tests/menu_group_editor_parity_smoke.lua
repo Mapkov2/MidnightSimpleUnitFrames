@@ -99,7 +99,7 @@ function tooltip:SetText(text) shown[#shown + 1] = text end
 function tooltip:AddLine(text) shown[#shown + 1] = text end
 function tooltip:Show() end
 World.FireScript(button, "OnEnter")
-Check(shown[2] == "Resets every group scope (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins.",
+Check(shown[2] == "Resets every group (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins.",
     "the Reset page tooltip does not say what the group reset covers: " .. table.concat(shown, " | "))
 -- The header resets one group, so the toolbar names all of them; other pages keep "Reset page".
 Check(button._msuf2Label:GetText() == "Reset all groups" and shown[1] == "Reset all groups",
@@ -114,7 +114,7 @@ World.FireScript(button, "OnClick", "LeftButton")
 Check(prompt and prompt.name == "MSUF2_PAGE_RESET_CONFIRM" and prompt.notice.onAccept, "Reset page asked for no confirmation")
 local text = prompt.notice.text
 Check(text == M.BuildPageResetWarning("gf_editor"), "the confirmation is not the page reset warning")
-Check(text:find("Reset Party/Raid Frames to defaults?", 1, true), "the confirmation names another page")
+Check(text:find("Reset Group Frames to defaults?", 1, true), "the confirmation names another page")
 Check(text:find("Party, Raid, Mythic Raid, and Priority Frame layout, bars, auras, indicators, scope overrides and positions; "
     .. "character-specific Priority pins are retained", 1, true), "the confirmation lost the 7.0 summary")
 CheckAll(AllEdited, "showing the confirmation wrote settings")

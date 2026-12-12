@@ -57,9 +57,9 @@ mw:RunTimers()
 World.FireScript(ui.body, "OnHide")
 assert(not copyPopup:IsShown(), "Target copy popup remained interactive after switching to Frame Defaults")
 assert(M.activeKey == "frame_defaults" and defaultsUI.scope == "all frames")
-assert(defaultsUI.headerSubtitle and defaultsUI.headerSubtitle:GetText() == M.Tr("Defaults for Unitframes and Party/Raid"))
-assert(defaultsUI.headerAction and defaultsUI.headerAction:IsShown() and defaultsUI.headerAction._msuf2Label:GetText() == M.Tr("Reset all own values"))
-assert(defaultsUI.inspectedKey == "Health" and defaultsUI.partTitle:GetText() == "Frame Defaults  ›  Bar look & textures")
+assert(defaultsUI.headerSubtitle and defaultsUI.headerSubtitle:GetText() == M.Tr("Defaults for Unit Frames and Group Frames"))
+assert(defaultsUI.headerAction and defaultsUI.headerAction:IsShown() and defaultsUI.headerAction._msuf2Label:GetText() == M.Tr("Use Frame Defaults everywhere"))
+assert(defaultsUI.inspectedKey == "Health" and defaultsUI.partTitle:GetText() == "Frame Defaults  ›  Bar look and textures")
 assert(M.EditorPilot.Open("target") == ui and ui.inspectedKey == "Health")
 
 local function FindOn(editor, id)
@@ -178,19 +178,29 @@ local second = M.SupportsFrameScope("focus") and "focus" or "targettarget"
 db.player.enabled, db[second].enabled, db.gf_party.enabled = true, true, true
 db.player.healthBarTexture, db[second].healthBarTexture = "Skills", nil
 db[second].healthGlossStrength = .32
+local petOn = db.pet.enabled
+db.pet.enabled = false
 M.SyncExternalHistoryState()
 World.FireScript(texRow.styleCopy, "OnClick", "LeftButton")
 local picker = assert(ui.styleCopy.popup.GetPopup())
 assert(picker:IsVisible())
+-- UX12 C8-29: a destination that cannot take the copy is listed greyed with its reason, not left out without a word.
+local sawOff
 for i, category in ipairs(ui.styleCopy.categories) do
     local check = picker._checks[i]
     if category.key == "target" then assert(check._msuf2AppliedEnabled == false or not check:IsEnabled()) end
+    if category.key == "pet" then
+        sawOff = M.Widgets.DisabledReasonText(check) == M.Tr("Frame is off")
+        assert(sawOff, "an off frame is greyed in Copy to… without a reason: " .. tostring(M.Widgets.DisabledReasonText(check)))
+    end
     if category.key == "player" or category.key == second or category.key == "gf_party" then
         assert(check:IsEnabled())
         check:SetChecked(true)
         World.FireScript(check, "OnClick", "LeftButton")
     end
 end
+assert(sawOff, "Copy to… does not list the Pet frame")
+db.pet.enabled = petOn
 World.FireScript(picker._runBtn, "OnClick", "LeftButton")
 assert(not picker:IsShown() and db.player.healthBarTexture == "Flat" and db[second].healthBarTexture == "Flat")
 assert(db.gf_party.barTexture == "Flat" and db.gf_party.barStyle and db.gf_party.barStyle.barTexture == true,

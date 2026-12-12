@@ -13,6 +13,39 @@
       ]
     },
     {
+      "test": "tools/tests/ux12_outside_commands_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
+      "test": "tools/tests/editmode_popup_grammar_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
+      "test": "tools/tests/analytics_consent_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/unit_inline_target_position_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -618,6 +651,14 @@
         "Vanilla",
         "TBC",
         "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_preview_combat_quiesce_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
         "Forever"
       ]
     },
@@ -1482,6 +1523,21 @@
     },
     {
       "test": "tools/tests/menu_editor_native_handoff_cold_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_editor_names_smoke.lua",
       "phase": "menu",
       "clients": [
         "Mainline",

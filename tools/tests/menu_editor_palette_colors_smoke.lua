@@ -304,10 +304,10 @@ group.unitEditorWidgets[slotTR.key]._msuf2CommandAction.set("none")
 mw:RunTimers()
 World.OpenSections(group)
 assert(not group.inPalette[custom] and Listed(group)[custom] ~= nil, "the corner color has no row after another slot was picked")
--- The picker's commit has the editor read again, as the row's own write did: Priority's "Reset color" shows once its palette set
+-- The picker's commit has the editor read again, as the row's own write did: Priority's "Reset to default" shows once its palette set
 -- the frame outline color.
 assert(group:SetScope("priority") and group:SelectPart("Frame Outline", true, nil, "all"))
-assert(group.actionButtons[1].action.label ~= "Reset color", "Priority starts with an outline color of its own")
+assert(group.actionButtons[1].action.label ~= "Reset to default", "Priority starts with an outline color of its own")
 local outline
 for index, s in ipairs(group.inPalette) do
     if s.savedKey:find("barOutlineColor", 1, true) then outline = index end
@@ -316,7 +316,7 @@ World.FireScript(group.headerPalette, "OnClick", "LeftButton")
 picked[assert(outline, "Priority's palette does not set the frame outline color")]._msuf2OnColorChanged(0.2, 0.3, 0.4, 1)
 picked[outline]:_msuf2CommitColorInteraction()
 mw:RunTimers()
-assert(group.actionButtons[1].action.label == "Reset color" and group.actionButtons[1]:IsShown(), "no Reset color after the palette set it")
+assert(group.actionButtons[1].action.label == "Reset to default" and group.actionButtons[1]:IsShown(), "no Reset to default after the palette set it")
 
 assert(totals.hidden > 0 and totals.kept > 0 and totals.gears > 0 and totals.bespoke > 0 and totals.routes > 0, "the walk met no palette color")
 assert(totals.shared > 0, "the walk met no palette of three colors that wait for one frame")

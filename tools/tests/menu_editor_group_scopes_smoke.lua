@@ -75,15 +75,11 @@ local function Scope(scope)
     w:RunTimers()
     assert(M.activeKey == "gf_editor" and ui.scope == scope and ui.partByKey["Whole group"])
     assert(ui.groupBox:IsVisible() == (scope ~= "priority"), "native preview scope " .. scope)
-    -- Whole group moves on screen like a unit's Whole frame: Edit Mode opens on this group.
+    -- UX12 D2: the toolbar's Edit Mode Off/On is the one way into Edit Mode; Whole group offers no second one.
     assert(ui:SelectPart("Whole group", false))
-    local moved, original = nil, M.SetMSUFEditModeActive
-    M.SetMSUFEditModeActive = function(active, key) moved = active and key end
     for _, button in ipairs(ui.actionButtons) do
-        if button:IsShown() and button.action.label == "Move on screen" then Click(button) end
+        assert(not (button:IsShown() and button.action.label == "Move on screen"), "Whole group still offers Move on screen for " .. scope)
     end
-    M.SetMSUFEditModeActive = original
-    assert(moved == "gf_" .. scope, "Whole group lost Move on screen for " .. scope)
 end
 for _, scope in ipairs(scopes) do Scope(scope) end
 -- A group status text keeps 7.0's text color palette: a curved Level Text and Threat % list the colors they are painted with.
@@ -181,6 +177,8 @@ local function Width(scope)
     for _, row in ipairs(part.settings) do
         if row.savedKey == "gf_" .. scope .. ".width" then
             assert(ui:Reveal(scope, part.key, row))
+            -- While the frame is on, the selection bar's W field holds the width (UX12 C8-15): no slider then.
+            if ui.mod.adapter.PreviewField(ui, part, row) then return nil, ui.groupBox._msuf2SelectionBar.editW end
             local slider = assert(ui.unitEditorWidgets[row.key])
             assert(slider:IsVisible() and slider._msuf2CommandAction.kind == "slider")
             return slider
@@ -400,13 +398,18 @@ for _, scope in ipairs(scopes) do
         end
         assert(count == 8, "missing a scoped health or power gradient arrow")
     end
-    local slider = Width(scope)
+    local slider, field = Width(scope)
     local value = db["gf_" .. scope].width
     if previous then
         World.FireScript(previous, "OnValueChanged", 193)
         assert(db["gf_" .. previousScope].width ~= 193 and db["gf_" .. scope].width == value, "recycled slider wrote")
     end
-    World.FireScript(slider, "OnValueChanged", value + 1)
+    if slider then World.FireScript(slider, "OnValueChanged", value + 1)
+    else
+        World.FireScript(field, "OnEditFocusGained")
+        field:SetText(tostring(value + 1))
+        World.FireScript(field, "OnEnterPressed")
+    end
     assert(db["gf_" .. scope].width == value + 1, "wrong width destination " .. scope)
     previous, previousScope = slider, scope
 end
@@ -654,6 +657,10 @@ Scope(scopes[#scopes])
 local pane = assert(ui.priorityTools)
 World.FireVisibilityScripts(pane)
 assert(pane:IsVisible() and pane.binding:IsVisible() and pane.pins.rows[1].name:GetText() == "Alpha-Realm")
+-- UX12 D2: the Priority panel has no Edit Mode button of its own any more.
+for _, child in ipairs({ pane:GetChildren() }) do
+    assert(not (child.GetText and child:GetText() == M.Tr("Open Edit Mode")), "the Priority panel still offers Open Edit Mode")
+end
 -- The panel's hints stay within 80 characters.
 local function Longest(frame)
     local longest = 0
@@ -813,6 +820,65 @@ do
     for _, axis in ipairs({ "X", "Y" }) do offsets["edit" .. axis].SetFocus = nil end
     Portrait(unpack(saved, 1, 4))
 end
+-- The member frame size is the bar's W/H (UX12 C8-15): no Width/Height row while the frame is on, the row back with its reason
+-- while the frame is off. Row, bar and Edit Mode take one set of bounds: Edit Mode's GroupPopup.ClampWidth/ClampHeight.
+do
+    local conf, adapter, part = db.gf_party, ui.mod.adapter, assert(ui.partByKey["Member frame"])
+    local saved = { conf.enabled, conf.width, conf.height }
+    local bounds, rows, focused = { W = { 40, 400 }, H = { 16, 200 } }, {}, nil
+    for _, s in ipairs(part.settings) do
+        if s.savedKey == "gf_party.width" then rows.W = s elseif s.savedKey == "gf_party.height" then rows.H = s end
+    end
+    assert(rows.W and rows.H, "the Member frame part lost its size rows")
+    local function Frame(enabled)
+        conf.enabled = enabled
+        core.GF.InvalidateConfCache()
+        box:Refresh("SETTINGS")
+        ui:RefreshSelection()
+    end
+    for _, axis in ipairs({ "W", "H" }) do offsets["edit" .. axis].SetFocus = function(self) focused = self end end
+    Frame(true)
+    for axis, row in pairs(rows) do
+        focused = nil
+        assert(adapter.PreviewField(ui, part, row), "the member frame " .. axis .. " has no bar field")
+        assert(M.EditorPilot.RevealResult(row.page, { controlId = row.control, settingKey = row.savedKey }))
+        local edit = offsets["edit" .. axis]
+        assert(ui.inspectedKey == "Member frame" and not box._selectedHandle and focused == edit,
+            "a search hit on the member frame " .. axis .. " did not land on its bar field")
+        local widget = ui.currentRows.widgets[row.key]
+        assert(not (widget and ui.currentRows.visible[widget]), "the member frame " .. axis .. " kept a slider beside the bar field")
+        for _, case in ipairs({ { "999", bounds[axis][2] }, { "1", bounds[axis][1] } }) do
+            World.FireScript(edit, "OnEditFocusGained")
+            edit:SetText(case[1])
+            World.FireScript(edit, "OnEnterPressed")
+            local value = conf[axis == "W" and "width" or "height"]
+            assert(value == case[2], ("the bar's %s took %s for %s, Edit Mode takes %d"):format(axis, tostring(value), case[1], case[2]))
+        end
+    end
+    conf.width, conf.height = saved[2], saved[3]
+    Frame(false)
+    for axis, row in pairs(rows) do
+        assert(not adapter.PreviewField(ui, part, row), "the bar took the size of a frame that is off")
+        assert(ui:Reveal("party", part.key, row))
+        local widget = ui.unitEditorWidgets[row.key]
+        assert(widget and widget:IsVisible() and widget._msuf2CommandAction.kind == "slider",
+            "the member frame " .. axis .. " row did not come back while the frame is off")
+        local low, high = widget:GetMinMaxValues()
+        assert(low == bounds[axis][1] and high == bounds[axis][2],
+            ("the %s row runs %s..%s, Edit Mode and the bar %d..%d"):format(axis, tostring(low), tostring(high), bounds[axis][1],
+                bounds[axis][2]))
+    end
+    for _, axis in ipairs({ "W", "H" }) do offsets["edit" .. axis].SetFocus = nil end
+    Frame(saved[1])
+end
+-- UX12 C8-12: WoW Classic keeps 3D portraits in every fight, so the instanced-combat switch is no row there (it could never work).
+do
+    local found = false
+    for _, s in ipairs(assert(ui.partByKey.Portrait).settings) do
+        found = found or s.control == "menu2.gf_layout.group.portrait.portraitmodelinstancecombat"
+    end
+    assert(found == (core.Client.IsRetail == true), client .. ": Keep 3D in instanced combat shown=" .. tostring(found))
+end
 local marker = assert(box._handles.status_roleIcon)
 assert(M.EditorPreview.Open(box, marker, "contract") and ui.inspectedKey == marker._statusSpec.text)
 if marker:IsVisible() and marker._msufPlaced ~= false then
@@ -967,7 +1033,7 @@ do
     local preview = assert(ui.prioritySample:Refresh())
     assert(preview._msufGFSpec.border.thickness == 0 and preview._msufGFSpec.border.b == .4)
     local swatch = assert(ui.actionButtons[1])
-    assert(swatch.action.label == "Reset color")
+    assert(swatch.action.label == "Reset to default")
     swatch:Click("LeftButton")
     assert(priority.barOutlineColor == nil and priority.barOutlineThickness == 0 and priority.barOutlineClassColor == false)
     local alpha = AppearanceField("priority", "Frame Outline", "barOutlineColorA")

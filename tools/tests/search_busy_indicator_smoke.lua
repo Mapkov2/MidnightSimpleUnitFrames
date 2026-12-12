@@ -41,7 +41,7 @@ Type("castbar")
 local spinner = palette.busyIndicator
 Busy(spinner, true, "cold keystroke before timers")
 assert(M.searchResultsPending and not M.Search.StaticIndex.IsDecoded(), "test warmed the index before feedback")
-assert(palette.status:IsShown() and palette.status:GetText() == M.Tr("Searching settings..."), "pending label missing")
+assert(palette.status:IsShown() and palette.status:GetText() == M.Tr("Searching settings…"), "pending label missing")
 assert(spinner.animation.looping == "REPEAT", "loading animation must repeat")
 local rotation = spinner.animation.animations[1]
 assert(rotation.degrees == -360 and rotation.duration == 1, "loading circle must rotate continuously")

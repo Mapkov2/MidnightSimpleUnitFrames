@@ -1,0 +1,372 @@
+-- One grammar for Edit Mode popups and the toolbar: no read-only numbers on the
+-- toolbar, greyed rows say why, "Reset position" in every popup footer with the
+-- toolbar's Reset following it, the anchor button's set and clear state, the
+-- Discard question, the Suite seam (settingsLabel, positionLockReason), one
+-- notice when combat closes Edit Mode, and the Blizzard layout prompts.
+local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
+local flavor = arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
+local world = World.New(root, flavor)
+local env, core = world.env, world.core
+for _, name in ipairs({ "EnableKeyboard", "SetPropagateKeyboardInput", "SetNumeric", "SetTextInsets",
+    "SetMaxLetters", "SetCursorPosition", "HighlightText", "SetAutoFocus", "ClearFocus" }) do
+    world.widgets.Methods[name] = function() end
+end
+world.widgets.Methods.HasFocus = function() return false end
+env.UnitExists = function() return true end
+env.UnitIsConnected = function() return true end
+env.UnitHealth, env.UnitHealthMax = function() return 800 end, function() return 1000 end
+env.UnitPower, env.UnitPowerMax = function() return 50 end, function() return 100 end
+env.MAX_BOSS_FRAMES = 5
+env.TotemFrame = false
+local errors = {}
+env.UIErrorsFrame = { AddMessage = function(_, text) errors[#errors + 1] = tostring(text) end }
+world:Boot()
+local failure = world:FirstFailure()
+assert(not failure, failure and (failure.file .. ": " .. failure.message))
+
+local failures = {}
+local function Check(ok, message) if not ok then failures[#failures + 1] = flavor .. ": " .. message end end
+local function Public(name) return core.PublicGlobals and core.PublicGlobals[name] or env[name] end
+for _, unit in ipairs(core.UF.unitOrder) do env[core.UF.FrameName(unit)] = false end
+Public("MSUF_InitProfiles")()
+local db = env.MSUF_DB
+db.general.anchorToCooldown, db.general.anchorName = false, "UIParent"
+core.UF.Factory.SpawnAll()
+local EM2 = core.EditModeController or Public("MSUF_EM2")
+local Selection = EM2.HUDSelection
+local ResetTarget = Selection.ResetTarget or function() end
+local ui = env.UIParent
+ui.width, ui.height, ui.left, ui.bottom = 1366, 768, 0, 0
+
+local function Settle() world.widgets:RunTimers() end
+local function Text(widget)
+    local label = widget and (widget._label or widget._msuf2Label)
+    if label then return label:GetText() end
+    return widget and widget.GetText and widget:GetText() or nil
+end
+local function Named(name)
+    local found
+    for _, frame in ipairs(world.widgets.frames) do
+        if frame.frameName == name then found = frame end
+    end
+    return found
+end
+local function Walk(frame, visit)
+    visit(frame)
+    for _, region in ipairs(frame.regions or {}) do visit(region) end
+    for _, child in ipairs(frame.children or {}) do Walk(child, visit) end
+end
+local function ChildByText(frame, text)
+    local found
+    Walk(frame, function(widget)
+        if not found and widget ~= frame and widget.GetScript and widget:GetScript("OnClick") and Text(widget) == text then
+            found = widget
+        end
+    end)
+    return found
+end
+local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+-- A reason line's text while it shows (nil also when the popup has none).
+local function LineText(line) return line and line:IsShown() and line._label:GetText() or nil end
+local function Field(widget, name) return widget and widget[name] end
+
+assert(EM2.State.Enter("player"))
+Settle()
+local hud = assert(Named("MSUF_EM2_HUD"), "toolbar missing")
+EM2.Focus.SetSelection("player", "frame", nil, { menu = false })
+EM2.HUD.RefreshControls(true)
+
+-- 1. The toolbar shows no number it cannot edit (the old X/Y/W/H cells).
+Walk(assert(Named("MSUF_EM2_HUD_Row2"), "toolbar status row missing"), function(region)
+    local text = region.GetText and region:GetText()
+    Check(not (type(text) == "string" and text:match("^[XYWH] ")), "toolbar shows a read-only number: " .. tostring(text))
+end)
+local groupsCaptions = 0
+Walk(hud, function(widget) if Text(widget) == "Groups" then groupsCaptions = groupsCaptions + 1 end end)
+Check(groupsCaptions <= 1, "two toolbar controls share the caption Groups")
+Check(Selection.LABEL_BY_KEY.targettarget == "Target of Target", "the toolbar still writes ToT")
+local classpower = EM2.Registry.Get("classpower")
+Check(not classpower or classpower.label == "Class resource", "class resource label differs from the menu")
+
+-- 2. "Reset position" in every popup footer; the toolbar's Reset runs it.
+local resetBtn = assert(ChildByText(hud, "Reset"), "toolbar Reset missing")
+local footers = {}
+local function CheckFooter(label, popup)
+    Check(popup ~= nil, label .. ": popup did not open")
+    if not popup then return end
+    footers[#footers + 1] = label
+    local button = popup._resetPosBtn
+    Check(button ~= nil and Text(button) == "Reset position" and button:IsShown(), label .. ": no Reset position in the footer")
+    if not button then return end
+    local kind, target = ResetTarget()
+    Check(kind == "popup" and target == popup, label .. ": the toolbar Reset does not follow the popup")
+    EM2.HUD.RefreshControls(true)
+    Check(resetBtn._msufControlEnabled == true, label .. ": the toolbar Reset is greyed while the popup can reset")
+    local original, calls = popup._onResetPosition, 0
+    popup._onResetPosition = function() calls = calls + 1 end
+    EM2.HUD.ResetCurrentPosition()
+    popup._onResetPosition = original
+    Check(calls == 1, label .. ": the toolbar Reset did not run the popup's reset")
+end
+
+assert(EM2.UnitPopup.Open("player"))
+local unitPopup = Named("MSUF_EM2_UnitPopup")
+CheckFooter("unit", unitPopup)
+Check(Text(unitPopup.settingsBtn) == "Open Player settings", "unit popup settings caption: " .. tostring(Text(unitPopup.settingsBtn)))
+Check(ChildByText(unitPopup, "Frame") == nil, "unit popup keeps a second button for the same settings")
+EM2.Popups.CloseAll()
+
+if EM2.CastPopup.Open("player") then
+    local castPopup = Named("MSUF_EM2_CastPopup")
+    CheckFooter("castbar", castPopup)
+    Check(Text(castPopup.unitCastbarBtn) == "Open Player settings", "castbar popup settings caption")
+    EM2.Popups.CloseAll()
+end
+
+core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
+if EM2.AuraPopup.Open("player") then
+    CheckFooter("aura", Named("MSUF_EM2_AuraPopup"))
+    EM2.Popups.CloseAll()
+end
+
+if classpower then
+    local resourceFrame = env.CreateFrame("Frame", nil, ui)
+    resourceFrame:SetSize(120, 10)
+    local getFrame = classpower.getFrame
+    classpower.getFrame = function() return resourceFrame end
+    if EM2.ResourcePopup.Open("classpower") then
+        local popup
+        for _, frame in ipairs(world.widgets.frames) do
+            if frame.syncBtn and frame.anchorBtn and frame._resetPosBtn then popup = frame end
+        end
+        CheckFooter("class resource", popup)
+        Check(popup and Text(popup.syncBtn) == "Same width as class resource", "class resource: Sync class caption stays")
+        Check(popup and Text(popup.anchorBtn) == "Attach to class resource", "class resource: Anchor class caption stays")
+        EM2.Popups.CloseAll()
+    end
+    classpower.getFrame = getFrame
+end
+
+-- Priority frames: attached ones grey X/Y and say where it is set.
+db.gf_priority = db.gf_priority or {}
+db.gf_priority.anchorMode = "PARTY"
+assert(EM2.PositionPopup.Open("gf_priority"))
+local priority
+for _, frame in ipairs(world.widgets.frames) do
+    if frame._msufPositionKey == "gf_priority" then priority = frame end
+end
+Check(LineText(priority.reasonLine) == "Set in Placement ›", "attached Priority frames grey X/Y without a reason")
+Check(Text(priority.settingsBtn) == "Open Priority settings", "Priority settings caption: " .. tostring(Text(priority.settingsBtn)))
+CheckFooter("priority", priority)
+db.gf_priority.anchorMode = "FREE"
+EM2.PositionPopup.Sync()
+Check(priority.reasonLine and LineText(priority.reasonLine) == nil, "free Priority frames still show a reason")
+EM2.Popups.CloseAll()
+
+Public("MSUF_EM2_ShowGFPopup")("raid")
+local raidPopup = Named("MSUF_EM2_GFPopup_raid")
+if raidPopup and raidPopup:IsShown() then
+    CheckFooter("raid", raidPopup)
+    Check(ChildByText(raidPopup, "Open Raid Frames settings") ~= nil, "raid popup settings caption")
+    Check(ChildByText(raidPopup, "Copy size to…") ~= nil, "raid popup copy caption")
+end
+EM2.Popups.CloseAll()
+
+-- The group footer and the toolbar's Reset store the same value: a fresh profile's position.
+for kind, defaultX in pairs({ party = -400, raid = -500 }) do
+    local key, conf = "gf_" .. kind, core.GF.GetConf(kind)
+    Check(conf == db[key], kind .. ": the group conf is not the profile's")
+    Public("MSUF_EM2_ShowGFPopup")(kind)
+    local popup = Named("MSUF_EM2_GFPopup_" .. kind)
+    Check(popup and popup:IsShown(), kind .. ": group popup did not open")
+    if popup and popup:IsShown() then
+        conf.offsetX, conf.offsetY = 37, 41
+        Click(popup._resetPosBtn)
+        local popupX, popupY = conf.offsetX, conf.offsetY
+        EM2.Popups.CloseAll()
+        conf.offsetX, conf.offsetY = 37, 41
+        EM2.State.SetUnitKey(key)
+        EM2.Focus.SetSelection(key, nil, nil, { menu = false })
+        EM2.HUD.ResetCurrentPosition()
+        Check(popupX == defaultX and popupY == 0, ("%s: the footer reset stored %s, %s"):format(kind, tostring(popupX), tostring(popupY)))
+        Check(conf.offsetX == popupX and conf.offsetY == popupY, ("%s: the toolbar reset stored %s, %s"):format(kind,
+            tostring(conf.offsetX), tostring(conf.offsetY)))
+    end
+end
+EM2.Popups.CloseAll()
+
+-- 3. The Suite seam.
+local API = core.EditModeAPI
+Check(API.GetCapabilities().positionLockReason == true, "GetCapabilities does not announce positionLockReason")
+local function Element(id, label, extra)
+    local frame = env.CreateFrame("Frame", "Grammar_" .. id, ui)
+    frame.left, frame.bottom, frame.width, frame.height = 300, 300, 150, 40
+    local state = { x = 0, y = 0 }
+    local element = {
+        id = id, label = label, getFrame = function() return frame end,
+        captureState = function() return { x = state.x, y = state.y } end,
+        restoreState = function(saved) state.x, state.y = saved.x, saved.y return true end,
+        movePosition = function() return true end,
+    }
+    for field, value in pairs(extra or {}) do element[field] = value end
+    return element, frame
+end
+for _, bad in ipairs({ { "positionLockReason", 7, "invalid_position_lock_reason" },
+    { "positionLockReason", "", "invalid_position_lock_reason" },
+    { "positionLockReason", string.rep("a", 121), "invalid_position_lock_reason" },
+    { "settingsLabel", "", "invalid_settings_label" }, { "settingsLabel", string.rep("a", 121), "invalid_settings_label" } }) do
+    local ok, reason = API.RegisterElement("GrammarBad", Element("bad", "Bad", { [bad[1]] = bad[2] }))
+    Check(not ok and reason == bad[3], bad[1] .. " accepted an invalid value: " .. tostring(reason))
+end
+local function Locked() return true end
+local function Settings() return true end
+local resets = 0
+local function ResetElement() resets = resets + 1 return true end
+assert(API.RegisterElement("GrammarSuite", Element("minimap", "Suite minimap", {
+    group = "MSUF Suite", settingsLabel = "Open Minimap settings", openSettings = Settings, isPositionLocked = Locked,
+    positionLockReason = "Set in Minimap › Placement", resetPosition = ResetElement })))
+assert(API.RegisterElement("GrammarSuite", Element("map", "Suite map", {
+    group = "MSUF Suite", settingsLabel = "Open Minimap settings", openSettings = Settings, isPositionLocked = Locked })))
+assert(API.RegisterElement("GrammarSuite", Element("bags", "Suite bags", {
+    group = "MSUF Suite", isPositionLocked = Locked, positionLockReason = function() return "Turn on Free placement ›" end })))
+local unlockedElement = Element("chat", "Suite chat", { group = "MSUF Suite", resetPosition = ResetElement })
+assert(API.RegisterElement("GrammarSuite", unlockedElement))
+assert(API.RegisterElement("OldAddon", Element("bar", "Old bar", { openSettings = Settings, isPositionLocked = Locked })))
+EM2.Movers.SyncAll()
+
+-- What a click on a mover selects (Movers.lua): the session's key and the focus.
+local function Select(key)
+    EM2.State.SetUnitKey(key)
+    EM2.Focus.SetSelection(key, nil, nil, { menu = false })
+end
+local function OpenExternal(key)
+    Select(key)
+    assert(EM2.Popups.Open(key), key .. " popup did not open")
+    return Named("MSUF_EM2_ExternalPopup")
+end
+local function Pill(popup) return popup._liveStatus and popup._liveStatus._label:GetText() end
+local function Reason(popup) return LineText(popup._lockReason) end
+
+local popup = OpenExternal("external:grammarsuite:minimap")
+Check(Pill(popup) == "Changes apply live", "a Suite element reads as a foreign addon: " .. tostring(Pill(popup)))
+Check(Text(popup._settingsBtn) == "Open Minimap settings", "a full-caption settingsLabel is not shown as given: "
+    .. tostring(Text(popup._settingsBtn)))
+Check(Reason(popup) == "Set in Minimap › Placement", "the element's lock reason is not shown: " .. tostring(Reason(popup)))
+Check(popup._positionRow:GetAlpha() < 1, "a locked X/Y row is not greyed")
+local footerReset = popup._resetPosBtn
+Check(footerReset and footerReset:IsShown() and footerReset._msufResetEnabled == false
+    and footerReset._msufReason == "Set in Minimap › Placement", "a locked reset is not greyed with its reason")
+local kind, _, why = ResetTarget()
+Check(kind == nil and why == "Set in Minimap › Placement", "the toolbar Reset does not mirror a greyed popup reset")
+EM2.HUD.RefreshControls(true)
+Check(resetBtn._msufControlEnabled == false and resetBtn._msufTipText == "Set in Minimap › Placement",
+    "the greyed toolbar Reset does not say why")
+
+popup = OpenExternal("external:grammarsuite:map")
+Check(Text(popup._settingsBtn) == "Open Minimap settings", "full caption without a reason: " .. tostring(Text(popup._settingsBtn)))
+Check(Reason(popup) == "Set in MSUF Suite ›", "the default reason does not name the group: " .. tostring(Reason(popup)))
+
+popup = OpenExternal("external:grammarsuite:bags")
+Check(Reason(popup) == "Turn on Free placement ›", "a lock reason function is not shown: " .. tostring(Reason(popup)))
+Check(Text(popup._settingsBtn) == "Open MSUF Suite settings", "an element without settingsLabel lost the generic caption")
+Check(popup._resetPosBtn and not popup._resetPosBtn:IsShown(), "an element without resetPosition shows Reset position")
+
+popup = OpenExternal("external:oldaddon:bar")
+Check(Pill(popup) == "Managed by its addon", "another addon's element lost its pill")
+Check(Text(popup._settingsBtn) == "Open OldAddon settings", "old element caption: " .. tostring(Text(popup._settingsBtn)))
+Check(Reason(popup) == "Set in OldAddon ›" and popup._lockReason:IsMouseEnabled() == true,
+    "an old element's greyed row has no default reason: " .. tostring(Reason(popup)))
+
+popup = OpenExternal("external:grammarsuite:chat")
+Check(Reason(popup) == nil and popup._positionRow:GetAlpha() == 1, "a movable element shows a lock reason")
+resets = 0
+CheckFooter("external", popup)
+Check(Field(popup._resetPosBtn, "_msufResetEnabled") ~= false, "a movable element's reset is greyed")
+EM2.Popups.CloseAll()
+Select("external:grammarsuite:chat")
+EM2.HUD.ResetCurrentPosition()
+Check(resets == 1, "the toolbar Reset of a selected Suite element did not reset it")
+
+-- 4. Anchor: lit while set, names the frame by its shown name, right-click clears it.
+local anchorBtn = assert(ChildByText(hud, "Anchor"), "toolbar Anchor missing")
+EM2.HUD.RefreshControls(true)
+Check(anchorBtn._msufActive ~= true, "Anchor is lit without an anchor")
+Click(anchorBtn)
+local picker = assert(Public("MSUF_EnsureAnchorPicker")(), "anchor picker missing")
+picker._onPick("Grammar_chat")
+picker:Hide()
+Settle()
+EM2.HUD.RefreshControls(true)
+Check(db.general.anchorName == "Grammar_chat", "the picked anchor was not written")
+Check(anchorBtn._msufActive == true, "Anchor is not lit while an anchor is set")
+Check(tostring(anchorBtn._msufTipText):find("Suite chat", 1, true) ~= nil, "Anchor does not name the frame: "
+    .. tostring(anchorBtn._msufTipText))
+Click(anchorBtn, "RightButton")
+Settle()
+EM2.HUD.RefreshControls(true)
+Check(db.general.anchorName == "UIParent" and anchorBtn._msufActive ~= true, "right-click did not clear the anchor")
+
+-- 5. Discard asks a question that names the loss.
+Click(assert(ChildByText(hud, "Discard"), "toolbar Discard missing"))
+local confirm = assert(Named("MSUF_EM2_CancelConfirm"), "Discard question missing")
+Check(tostring(Text(confirm._message)):find("options settings included?", 1, true) ~= nil,
+    "Discard does not say that options settings go too")
+Check(Text(confirm._discardBtn) == "Discard" and Text(confirm._cancelBtn) == "Cancel", "Discard buttons are not Discard / Cancel")
+if confirm._cancelBtn then Click(confirm._cancelBtn) else confirm:Hide() end
+Check(EM2.State.IsActive() and not confirm:IsShown(), "Cancel left Edit Mode")
+
+-- 6. Combat that closes Edit Mode says so once, after the fight.
+local function Count(list, text)
+    local n = 0
+    for _, line in ipairs(list) do if line:find(text, 1, true) then n = n + 1 end end
+    return n
+end
+world:EnterCombat()
+Check(not EM2.State.IsActive(), "combat did not close Edit Mode")
+world:LeaveCombat()
+Settle()
+Check(Count(errors, "Edit Mode was closed by combat.") == 1, "combat close notice count " .. Count(errors, "closed by combat"))
+Check(Count(errors, "locked in combat") + Count(world.prints, "locked in combat") == 0, "combat close still shows the lock message")
+world:EnterCombat()
+world:LeaveCombat()
+Settle()
+Check(Count(errors, "Edit Mode was closed by combat.") == 1, "a fight without Edit Mode repeated the notice")
+
+-- 7. Blizzard layout: readable failure text, a question, then the reload prompt (N11).
+local source = World.Read(root .. "/MidnightSimpleUnitFrames/Shell/EditMode/MSUF_EditMode_Blizzard.lua")
+local function Slice(first, last)
+    local a = source:find(first, 1, true)
+    local b = a and source:find(last, a, true)
+    Check(b ~= nil, "Blizzard.lua has no " .. first)
+    return b and source:sub(a, b - 1) or ""
+end
+local shown = {}
+local sandbox = {
+    MSUF = { Translate = function(text) return text end, UI = {
+        ShowPrompt = function(_, spec) shown[#shown + 1] = spec end, HidePrompt = function() end } },
+    STAGED_KEYS = { [1] = "minimap" }, reloadLabels = { [1] = "Minimap" }, RELOAD_PROMPT = "test",
+    StagedRows = function() return { [3] = 1 }, nil, nil, nil, "Raid" end,
+    NoteReloadPending = function() end, InCombat = function() return false end,
+    CommitStaged = function() return true end,
+    string = string, table = table, pairs = pairs, next = next, tostring = tostring,
+}
+local chunk = assert(loadstring(Slice("local function LayoutFailureText(", "local function ReportLayoutFailure(")
+    .. Slice("local function OfferReload(", "local SNAPSHOT_KEYS") .. "\nreturn LayoutFailureText, OfferReload"))
+setfenv(chunk, sandbox)
+local FailureText, OfferReload = chunk()
+FailureText = FailureText or tostring
+Check(FailureText("no_preset_source") == "The Blizzard layout could not be created.", "a raw failure reason reaches the player")
+Check(FailureText("combat") == "Not available in combat.", "combat failure text")
+OfferReload(true)
+local ask = shown[1]
+Check(ask and ask.text == 'Apply your changes to Minimap in the Blizzard layout "Raid"?' and ask.accept == "Apply",
+    "the layout prompt is not a question: " .. tostring(ask and ask.text))
+if ask then ask.onAccept() end
+local reload = shown[2]
+Check(reload and reload.reload == true and reload.text:sub(-11) == "Reload now?" and reload.accept == "Reload"
+    and reload.cancel == "Not now", "the reload prompt does not follow N11: " .. tostring(reload and reload.text))
+
+assert(#failures == 0, "editmode_popup_grammar_smoke failed:\n" .. table.concat(failures, "\n"))
+print("editmode_popup_grammar_smoke " .. flavor .. ": footers " .. table.concat(footers, ", ")
+    .. "; toolbar, seam, anchor, discard, combat and layout prompts ok")

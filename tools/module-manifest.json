@@ -355,15 +355,15 @@
         ],
         [
           6,
-          "## Version: 8.0.0-alpha3 [AllowLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha6 [AllowLoadGameType standard]\n"
         ],
         [
           7,
-          "## Version: 8.0.0-alpha3 [ExcludeLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha6 [ExcludeLoadGameType standard]\n"
         ],
         [
           8,
-          "## X-MSUF-Version-Forever: 8.0.0-alpha\n"
+          "## X-MSUF-Version-Forever: 8.0.0-alpha6\n"
         ],
         [
           9,
@@ -661,7 +661,7 @@
         ],
         [
           3,
-          "## Notes: Mists Classic client support.\n"
+          "## Notes: Lightweight unitframes with MSUF Edit Mode.\n"
         ],
         [
           4,
@@ -669,11 +669,11 @@
         ],
         [
           5,
-          "## Category: Combat\n"
+          "## Category: MSUF\n"
         ],
         [
           6,
-          "## Version: 8.0.0-alpha\n"
+          "## Version: 8.0.0-alpha6\n"
         ],
         [
           7,
@@ -971,7 +971,7 @@
         ],
         [
           3,
-          "## Notes: TBC Classic client support.\n"
+          "## Notes: Lightweight unitframes with MSUF Edit Mode.\n"
         ],
         [
           4,
@@ -979,11 +979,11 @@
         ],
         [
           5,
-          "## Category: Combat\n"
+          "## Category: MSUF\n"
         ],
         [
           6,
-          "## Version: 8.0.0-alpha\n"
+          "## Version: 8.0.0-alpha6\n"
         ],
         [
           7,
@@ -1281,7 +1281,7 @@
         ],
         [
           3,
-          "## Notes: Classic Era client support.\n"
+          "## Notes: Lightweight unitframes with MSUF Edit Mode.\n"
         ],
         [
           4,
@@ -1289,11 +1289,11 @@
         ],
         [
           5,
-          "## Category: Combat\n"
+          "## Category: MSUF\n"
         ],
         [
           6,
-          "## Version: 8.0.0-alpha\n"
+          "## Version: 8.0.0-alpha6\n"
         ],
         [
           7,
@@ -1679,15 +1679,15 @@
         ],
         [
           5,
-          "## Category: MSUF\n"
+          "## Category: MSUF\n## Group: MidnightSimpleUnitFrames\n"
         ],
         [
           6,
-          "## Version: 8.0.0-alpha3 [AllowLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha6 [AllowLoadGameType standard]\n"
         ],
         [
           7,
-          "## Version: 8.0.0-alpha3 [ExcludeLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha6 [ExcludeLoadGameType standard]\n"
         ],
         [
           8,
@@ -1733,11 +1733,11 @@
         ],
         [
           5,
-          "## Category: Combat\n"
+          "## Category: MSUF\n## Group: MidnightSimpleUnitFrames\n"
         ],
         [
           6,
-          "## Version: 8.0.0-alpha\n"
+          "## Version: 8.0.0-alpha6\n"
         ],
         [
           7,
@@ -1787,11 +1787,11 @@
         ],
         [
           5,
-          "## Category: Combat\n"
+          "## Category: MSUF\n## Group: MidnightSimpleUnitFrames\n"
         ],
         [
           6,
-          "## Version: 8.0.0-alpha\n"
+          "## Version: 8.0.0-alpha6\n"
         ],
         [
           7,
@@ -1841,11 +1841,11 @@
         ],
         [
           5,
-          "## Category: Combat\n"
+          "## Category: MSUF\n## Group: MidnightSimpleUnitFrames\n"
         ],
         [
           6,
-          "## Version: 8.0.0-alpha\n"
+          "## Version: 8.0.0-alpha6\n"
         ],
         [
           7,
@@ -2015,15 +2015,15 @@
         ],
         [
           5,
-          "## Category: MSUF\n"
+          "## Category: MSUF\n## Group: MidnightSimpleUnitFrames\n"
         ],
         [
           6,
-          "## Version: 8.0.0-alpha [AllowLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha6 [AllowLoadGameType standard]\n"
         ],
         [
           7,
-          "## Version: 8.0.0-alpha [ExcludeLoadGameType standard]\n"
+          "## Version: 8.0.0-alpha6 [ExcludeLoadGameType standard]\n"
         ],
         [
           8,
@@ -2069,11 +2069,11 @@
         ],
         [
           5,
-          "## Category: Combat\n"
+          "## Category: MSUF\n## Group: MidnightSimpleUnitFrames\n"
         ],
         [
           6,
-          "## Version: 8.0.0-alpha\n"
+          "## Version: 8.0.0-alpha6\n"
         ],
         [
           7,
@@ -2123,11 +2123,11 @@
         ],
         [
           5,
-          "## Category: Combat\n"
+          "## Category: MSUF\n## Group: MidnightSimpleUnitFrames\n"
         ],
         [
           6,
-          "## Version: 8.0.0-alpha\n"
+          "## Version: 8.0.0-alpha6\n"
         ],
         [
           7,
@@ -2177,11 +2177,11 @@
         ],
         [
           5,
-          "## Category: Combat\n"
+          "## Category: MSUF\n## Group: MidnightSimpleUnitFrames\n"
         ],
         [
           6,
-          "## Version: 8.0.0-alpha\n"
+          "## Version: 8.0.0-alpha6\n"
         ],
         [
           7,

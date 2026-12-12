@@ -94,7 +94,7 @@ local function CheckButton(label, inset)
 end
 local function CheckSearch()
     local searchX, _, _, hero = CheckButton("Search", 22)
-    local launcher = assert(Button("Frame Presets")):GetParent()
+    local launcher = assert(Button("Frame presets")):GetParent()
     assert(select(5, hero:GetPoint()) - hero:GetHeight() >= select(5, launcher:GetPoint()) + 8,
         "search must be above setup on the regular dashboard")
     local field = assert(Find(hero, function(child) return child:GetObjectType() == "EditBox" end))
@@ -204,8 +204,8 @@ local pill = wide.wrapper._msuf2DashboardState.scalePills[3]
 assert(pill:GetText() == M.Format("Frames %d%%", 123), "retained Scaling header shows stale applied scale")
 general.msufUiScale = oldFrameScale
 M.MarkMenuDataDirty("scaling-fixture")
-local _, suiteRight, suiteY = CheckButton("MSUF Suite Setup")
-local presetLeft, _, presetY = CheckButton("Frame Presets")
+local _, suiteRight, suiteY = CheckButton("Suite Setup")
+local presetLeft, _, presetY = CheckButton("Frame presets")
 assert(suiteRight + 8 == presetLeft and presetY == suiteY, "Suite Setup and Frame Presets must sit next to each other")
 CheckButton("Wago Profiles", 16)
 CheckButton("Open Suite Modules", 16)
@@ -218,6 +218,34 @@ assert(installerCalls == 1 and not mw.win:IsShown(), "Redo did not open the inst
 assert(M.Open("home"))
 Settle()
 
+-- One-click actions that cannot be undone ask first; only the answer runs them.
+local showPrompt, prompt = M.ShowPrompt, nil
+M.ShowPrompt = function(_, spec) prompt = spec end
+local function Answer(what)
+    local asked = assert(prompt, what .. " ran without asking")
+    prompt = nil
+    assert(asked.text:find("?", 1, true) and asked.accept and asked.cancel and not asked.text:find("MSUF2", 1, true),
+        what .. " question lacks its question, action or Cancel")
+    return asked
+end
+do
+    local undo = assert(M.historyControls and M.historyControls.undo, "nav rail has no Undo button")
+    local state, reset, shift = M.GetHistoryState, M.ResetHistorySession, mw.env.IsShiftKeyDown
+    local resets = 0
+    M.GetHistoryState = function() return { canUndo = true, canResetAll = true, undoCount = 3, redoCount = 0 } end
+    M.ResetHistorySession = function() resets = resets + 1 return true end
+    mw.env.IsShiftKeyDown = function() return true end
+    M.RefreshHistoryControls()
+    undo:Click()
+    local asked = Answer("Shift-click on Undo")
+    assert(resets == 0 and asked.text:find("3", 1, true), "Shift-click on Undo must count the changes before undoing them")
+    asked.onAccept()
+    assert(resets == 1, "the Shift-click answer did not undo the session")
+    M.GetHistoryState, M.ResetHistorySession, mw.env.IsShiftKeyDown = state, reset, shift
+    M.RefreshHistoryControls()
+end
+M.ShowPrompt = showPrompt
+
 for _, nextWidth in ipairs({ 830, 630, 540, 428, 1040 }) do
     width = nextWidth
     SelectHome()
@@ -226,7 +254,7 @@ for _, nextWidth in ipairs({ 830, 630, 540, 428, 1040 }) do
     CheckChangelog()
     CheckChangelogTabs()
     local _, setupEdge, setupY = CheckButton("Redo Suite Setup")
-    local presetLeft, _, presetY = CheckButton("Frame Presets")
+    local presetLeft, _, presetY = CheckButton("Frame presets")
     local _, _, wagoY = CheckButton("Wago Profiles")
     assert(setupEdge + 8 == presetLeft and setupY == presetY, "setup buttons lost their row")
     assert((wagoY < presetY) == (nextWidth - 44 < 506), "Wago wrapped at the wrong width")
@@ -253,6 +281,31 @@ assert(select(5, notes:GetPoint()) <= suiteY - suiteTab:GetHeight() - 8, "stacke
 M.Theme.MeasureTabWidth = measureTabWidth
 M.Theme.RefreshTabLayouts()
 CheckChangelogTabs()
+do
+    -- The button asks in its own prompt and then runs the reset itself: /msuf reset would only ask again in chat.
+    local commands, resets = mw.world.core.SlashCommands, 0
+    local resetPositions = commands.ResetPositions
+    commands.ResetPositions = function() resets = resets + 1 end
+    M.ShowPrompt = function(_, spec) prompt = spec end
+    M.SetMenuStateValue("dashboardRecoveryOpen", true)
+    SelectHome(true)
+    assert(Button("Reset positions"), "missing Reset positions"):Click()
+    local asked = Answer("Reset positions")
+    assert(resets == 0, "Reset positions ran before the answer")
+    asked.onAccept()
+    assert(resets == 1, "the Reset positions answer did not reset once")
+    -- The factory reset question names its action on the button, never Yes/No.
+    local stage, staged = M.StageFactoryReset, 0
+    M.StageFactoryReset = function() staged = staged + 1 end
+    mw.env.CANCEL = "Cancel" -- the client's shared button string
+    assert(Button("MSUF Factory Reset"), "missing MSUF Factory Reset"):Click()
+    asked = Answer("MSUF Factory Reset")
+    assert(staged == 0 and asked.accept == M.Tr("Reset") and asked.cancel == M.Tr("Cancel"),
+        "the factory reset question must offer Reset and Cancel and wait for the answer")
+    M.StageFactoryReset = stage
+    commands.ResetPositions, M.ShowPrompt = resetPositions, showPrompt
+    M.SetMenuStateValue("dashboardRecoveryOpen", false)
+end
 
 suiteHasNotes = false
 SelectHome(true)
@@ -261,8 +314,8 @@ installed = false
 SelectHome(true)
 assert(not Button("MSUF Changelog") and not Button("Suite Changelog"), "changelog tabs appeared without Suite")
 CheckChangelog()
-assert(not Button("MSUF Suite Setup") and not Button("Redo Suite Setup"), "Suite setup appeared without Suite")
-CheckButton("Frame Presets")
+assert(not Button("Suite Setup") and not Button("Redo Suite Setup"), "Suite setup appeared without Suite")
+CheckButton("Frame presets")
 CheckButton("Wago Profiles")
 
 -- Fresh installs offer the compact frame setup on supported clients.
@@ -287,7 +340,7 @@ SelectHome(true)
 assert(M.IsUnitFrameSetupActive() and Button("Apply and reload"), "standalone first run did not offer frame setup")
 Button("Open full settings"):Click()
 Settle()
-assert(not M.IsUnitFrameSetupActive() and Button("Frame Presets") and Button("Wago Profiles"),
+assert(not M.IsUnitFrameSetupActive() and Button("Frame presets") and Button("Wago Profiles"),
     "leaving standalone setup did not return to the Dashboard")
 Arm("fresh", "pending")
 local function SceneTexts()
@@ -305,7 +358,7 @@ local function SceneTexts()
     Collect(M.cache.home.wrapper)
     return table.concat(texts, "\n")
 end
-Button("Frame Presets"):Click()
+Button("Frame presets"):Click()
 Settle()
 assert(M.IsUnitFrameSetupActive() and Button("Apply and reload") and Button("Import a profile") and Button("Wago Profiles")
     and Button("Open full settings"), "the Frame Presets button did not open the no-Suite setup")
@@ -336,7 +389,7 @@ assert(not M.IsUnitFrameSetupActive() and reloads == 1 and cues == 1,
     "standalone setup did not finish with a reload and the level-up cue")
 assert(FL:GetState().status == "completed", "Apply and reload must complete the setup lifecycle")
 SelectHome(true)
-assert(Button("Frame Presets") and not Button("Apply and reload"), "reopening the menu still shows completed setup")
+assert(Button("Frame presets") and not Button("Apply and reload"), "reopening the menu still shows completed setup")
 for _, status in ipairs({ "pending", "active", "later", "completed", "dismissed" }) do
     for _, withSuite in ipairs({ false, true }) do
         installed = withSuite
@@ -347,7 +400,7 @@ end
 installed = true
 Arm("upgrade", "pending", "saved_profiles_schema")
 SelectHome(true)
-assert(not M.IsUnitFrameSetupActive() and Button("Frame Presets") and not Button("Continue with these frames"),
+assert(not M.IsUnitFrameSetupActive() and Button("Frame presets") and not Button("Continue with these frames"),
     "an upgrade showed the setup scene")
 assert(FL:GetState().status == "pending" and FL:GetState().installKind == "upgrade", "an upgrade record was rewritten")
 Arm("fresh", "pending")
@@ -370,12 +423,12 @@ Settle()
 assert(FL:GetState().status == "dismissed" and not Owed(), "leaving the setup must persist and return to the dashboard")
 assert(mw.env.MSUF_ActiveProfile == originalProfile and general.msufUiScale == originalScale,
     "leaving setup changed the existing profile or scale")
-assert(Button("Frame Presets"), "frame presets could not reopen"):Click()
+assert(Button("Frame presets"), "frame presets could not reopen"):Click()
 Settle()
 assert(M.IsUnitFrameSetupActive() and Button("Import a profile") and Button("Wago Profiles"), "frame presets lost a profile action")
 assert(Button("Open full settings")):Click()
 Settle()
-assert(not M.IsUnitFrameSetupActive() and Button("Frame Presets"), "setup did not return to the dashboard")
+assert(not M.IsUnitFrameSetupActive() and Button("Frame presets"), "setup did not return to the dashboard")
 installed = true
 mw.env.MSUFSuite = {}
 FL:Dismiss("scale-check")
@@ -466,8 +519,8 @@ assert(M.Open("home"))
 assert(M.OpenUnitFrameSetup())
 Settle()
 SelectStyle("Preset", "current")
-local unit = SelectStyle("Unitframe Colors", "gradient")
-local group = SelectStyle("Party/Raid Colors", "profile")
+local unit = SelectStyle("Unit frame colors", "gradient")
+local group = SelectStyle("Group frame colors", "profile")
 local unitLeft, unitRight = Span(unit, unit:GetParent():GetWidth())
 local groupLeft, groupRight = Span(group, group:GetParent():GetWidth())
 assert(unitLeft >= 20 and unitRight < groupLeft and groupRight <= unit:GetParent():GetWidth() - 20,
@@ -490,8 +543,8 @@ width = 428
 assert(M.Open("home"))
 assert(M.OpenUnitFrameSetup())
 Settle()
-unit = SelectStyle("Unitframe Colors", "dark")
-group = SelectStyle("Party/Raid Colors", "gradient")
+unit = SelectStyle("Unit frame colors", "dark")
+group = SelectStyle("Group frame colors", "gradient")
 assert(select(5, unit:GetPoint()) - select(5, group:GetPoint()) == 48, "compact setup did not stack the color choices")
 Button("Apply and reload"):Click()
 Settle()
@@ -501,6 +554,56 @@ assert(styled.player.healthColorMode == "DARK"
     and styled.gf_party.healthGradientMidG == 1 and styled.gf_party.healthGradientHighG == 1,
     "global frame preset failed to apply independent group and unit styles")
 assert(reloads == 3 and cues == 4, "a completed compact setup did not reload once")
+
+-- With the Suite, both card exits apply the picks first and hand the picked preset's key to Suite Setup.
+installed, needsSetup = true, true
+local suitePresets, importProfile, continueSetup =
+    core.SuiteLink.SetupFramePresets, mw.env.MSUF_ImportIntoNewProfile, core.SuiteLink.ContinueSetup
+local imported, handed = {}, {}
+core.SuiteLink.SetupFramePresets = function() return { { name = "Suite Test Preset", compact = "!test", key = "suite-test" } } end
+mw.env.MSUF_ImportIntoNewProfile = function(name, text) imported[#imported + 1] = name .. "=" .. text return true end
+core.SuiteLink.OpenInstaller = function(key) handed[#handed + 1] = "installer:" .. tostring(key) return true end
+core.SuiteLink.ContinueSetup = function(onBack, key)
+    handed[#handed + 1] = "continue:" .. tostring(key)
+    return onBack == M.OpenUnitFrameSetup
+end
+-- exit, unit pick, stored unit mode, group pick, stored group mode (the group editor's spelling).
+for _, case in ipairs({
+    { "Preview a complete layout", "class", "CLASS", "unified", "unified" },
+    { "Continue with these frames", "unified", "UNIFIED", "dark", "dark" },
+}) do
+    local exit, unitPick, unitMode, groupPick, groupMode = unpack(case)
+    assert(M.Open("home"))
+    assert(M.OpenUnitFrameSetup())
+    Settle()
+    assert(not SceneTexts():find("1 / 2", 1, true), "the Suite card still counts its own step")
+    SelectStyle("Preset", "Suite Test Preset")
+    local labels = {}
+    for _, style in ipairs(SelectStyle("Unit frame colors", unitPick).values) do labels[#labels + 1] = style.label end
+    assert(table.concat(labels, ",") == "Profile colors,Dark mode,Class colors,Health gradient,Unified",
+        "the card must offer Suite Setup's health bar colors: " .. table.concat(labels, ","))
+    SelectStyle("Group frame colors", groupPick)
+    mw.env.MSUF_DB.player.healthColorMode, mw.env.MSUF_DB.gf_party.gfBarMode = "DARK", "CLASS"
+    assert(Button(exit), "missing " .. exit):Click()
+    Settle()
+    assert(not M.IsUnitFrameSetupActive() and mw.env.MSUF_DB.player.healthColorMode == unitMode
+        and mw.env.MSUF_DB.gf_party.gfBarMode == groupMode, exit .. " dropped the picked colors")
+end
+assert(table.concat(imported, ",") == "Suite Test Preset=!test,Suite Test Preset=!test", "a Suite exit dropped the picked preset")
+assert(table.concat(handed, ",") == "installer:suite-test,continue:suite-test", "Suite Setup did not receive the picked preset key")
+assert(reloads == 3 and cues == 6, "a Suite exit reloaded or missed its cue")
+-- Leaving the card while Suite Setup is still owed says where it waits.
+local said, statusFeedback = {}, M.ShowStatusFeedback
+M.ShowStatusFeedback = function(text) said[#said + 1] = text end
+assert(M.Open("home"))
+assert(M.OpenUnitFrameSetup())
+Settle()
+assert(Button("Open full settings")):Click()
+Settle()
+assert(table.concat(said, "\n"):find(M.Tr("Suite Setup is waiting on the Dashboard."), 1, true),
+    "leaving the card did not say where Suite Setup waits")
+M.ShowStatusFeedback, core.SuiteLink.SetupFramePresets, mw.env.MSUF_ImportIntoNewProfile, core.SuiteLink.ContinueSetup =
+    statusFeedback, suitePresets, importProfile, continueSetup
 mw.env.ReloadUI, mw.env.PlaySound, mw.env.MSUF_SwitchProfile = reload, playSound, switchProfile
 
 print("PASS Dashboard resize, Changelog tabs, frame setup lifecycle, first-run persistence and Suite Setup (" .. flavor .. ")")

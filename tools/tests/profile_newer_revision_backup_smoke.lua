@@ -29,7 +29,7 @@ local backups = assert(env.MSUF_GlobalDB._newerRevisionBackups, "newer revision 
 local function NoticeCount()
     local count = 0
     for _, text in ipairs(world.prints) do
-        if text:find("newer MSUF revision", 1, true) then count = count + 1 end
+        if text:find("newer MSUF version", 1, true) then count = count + 1 end
     end
     return count
 end
@@ -57,7 +57,7 @@ local reloaded = C.NewWorld(root, flavor, "Tester-Realm")
 C.Login(reloaded, { MSUF_GlobalDB = persisted })
 assert(H.Literal(reloaded.env.MSUF_GlobalDB._newerRevisionBackups) == bytes, "reload overwrote the backup")
 for _, text in ipairs(reloaded.prints) do
-    assert(not text:find("newer MSUF revision", 1, true), "existing backup repeated its notice")
+    assert(not text:find("newer MSUF version", 1, true), "existing backup repeated its notice")
 end
 -- The legacy standalone SavedVariable is copied before it joins the named
 -- pool. It needs the same protection, under the resolved startup profile name.

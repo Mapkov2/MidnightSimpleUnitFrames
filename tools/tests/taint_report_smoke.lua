@@ -55,10 +55,13 @@ function debugstack()
     return secret
 end
 
+local refusal
 local core = {
     Client = { IsSupported = true, Flavor = toc, IsForever = flavor == "Forever", Interface = 321 },
     Util = { IsSecret = issecretvalue, InCombat = function() return combat end },
     L = setmetatable({}, { __index = function(_, key) return key end }),
+    COMBAT_REFUSAL = "Not available in combat.",
+    Chat = function(tone, text) refusal = tone .. " " .. text end,
     GetAddonVersion = function() return "7.0" end,
     SlashCommands = { Register = function(entry)
         assert(entry.name == "taint")
@@ -70,6 +73,7 @@ assert(#frames == 0 and command, "report touched the frame system on cold load")
 combat = true
 command()
 assert(#frames == 0, "report built a dialog while in combat")
+assert(refusal == "warn Not available in combat.", "report in combat did not give the combat sentence")
 combat = false
 command()
 local panel = frames[1]

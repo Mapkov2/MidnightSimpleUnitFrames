@@ -24,12 +24,52 @@ end
 local function CheckCoreControls(reason)
     local controls = ReadTooltipControls()
     assert(not controls.Skinning, reason .. ": Suite link should be hidden")
-    for _, label in ipairs({ "Tooltip source", "Tooltip anchor", "Show unitframe tooltips", "Modifier key" }) do
+    for _, label in ipairs({ "Tooltip source", "Tooltip anchor", "Show unit frame tooltips", "Modifier key" }) do
         assert(controls[label], reason .. ": missing " .. label)
     end
 end
 
 CheckCoreControls("Suite absent")
+
+-- The MSUF panel has no addon/Blizzard placement: that anchor choice is greyed with its reason, not picked and thrown back.
+local function ExternalAnchorRow(provider)
+    mw.env.MSUF_DB.general.unitTooltipProvider = provider
+    local anchor = assert(ReadTooltipControls()["Tooltip anchor"], "missing Tooltip anchor")
+    anchor:Click()
+    for _, row in ipairs(mw.world.widgets.frames) do
+        if row:IsShown() and row._msuf2Owner == anchor and row._msuf2Value == "EXTERNAL" then
+            local disabled, item = row._msuf2DropdownDisabled, row._msuf2Item
+            M.Widgets.CloseDropdown({ immediate = true })
+            return disabled, item
+        end
+    end
+    error("Tooltip anchor lists no Addon / Blizzard controlled choice")
+end
+local disabled, item = ExternalAnchorRow("MSUF")
+assert(disabled, "Addon / Blizzard controlled can still be picked with the MSUF custom panel")
+local why = type(item.tooltip) == "function" and item.tooltip(item)
+assert(why == M.Format("Needs %s: %s", M.Tr("Tooltip source"), M.Tr("GameTooltip (addon-compatible)")),
+    "the greyed anchor choice does not say what it needs: " .. tostring(why))
+disabled = ExternalAnchorRow("GAME")
+assert(not disabled, "Addon / Blizzard controlled is greyed with GameTooltip")
+mw.env.MSUF_DB.general.unitTooltipProvider = nil
+
+-- A switch the client can never run is not shown there (UX12 C8-12), instead of sitting greyed without a word.
+local function BlizzardSwitch(world)
+    local external = assert(world.M.cache.opt_misc.sections.misc_external_edit_mode, "missing External Edit Mode section")
+    world.M.Widgets.EnsureSectionContent(external)
+    for _, frame in ipairs(world.world.widgets.frames) do
+        if frame:GetParent() == external and frame._msuf2SearchText == "Show Blizzard frames in MSUF Edit Mode" then return frame end
+    end
+end
+local shown = BlizzardSwitch(mw)
+assert(mw.core.Client.SupportsBlizzardEditMode == true and shown and shown:IsEnabled() and M.Widgets.DisabledReasonText(shown) == nil,
+    "Blizzard frames switch is missing or greyed on a client with Edit Mode")
+local bare = MW.Open(root, flavor, { page = "opt_misc", beforeCore = function(world)
+    world.env.Enum = setmetatable({ EditModeSystem = false }, { __index = world.env.Enum })
+end })
+assert(bare.core.Client.SupportsBlizzardEditMode == false and BlizzardSwitch(bare) == nil,
+    "the Blizzard frames switch is shown on a client without Edit Mode, where it can never work")
 local opened = 0
 local api = { version = 1, HasUnitFrameTooltipSettings = function() return true end }
 mw.env.MSUFSuite = { API = api }

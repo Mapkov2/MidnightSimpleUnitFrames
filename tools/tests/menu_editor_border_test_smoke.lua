@@ -73,11 +73,15 @@ for _, scope in ipairs({ "all frames", "player", "target", "focus", "boss", "par
 end
 
 -- The rows: one test row per mode row, directly under it in the same part, and none where the client has no core setter.
+-- UX12 C8-06 / C8-11: where a border can never apply (the shared boss target border outside Frame Defaults, the purge border
+-- outside Target and Focus) the editor lists neither its mode row nor its test row.
+local NEVER = { purge = M.KeySetFromWords "player boss party raid", boss_target = M.KeySetFromWords "player target focus boss party raid" }
 local listed = 0
 for _, scope in ipairs(scopes) do
     local ui = Rows.Open(mw, scope)
     for _, kind in ipairs(KINDS) do
         local modePart, _, modes = Find(ui, Control(kind.mode))
+        assert(not (NEVER[kind.id] and NEVER[kind.id][scope]) or modes == 0, scope .. " still lists the " .. kind.id .. " mode row")
         local part, setting, tests, index = Find(ui, Control("highlight.preview." .. kind.id))
         local want = G[kind.setter] and modes or 0
         assert(tests == want, ("%s %s: %d test rows for %d mode rows"):format(scope, kind.id, tests, modes))
@@ -219,18 +223,15 @@ local function Behave(scope, other, kind, runs)
     return true
 end
 
-local ran, ruledOut = 0, 0
-for _, case in ipairs({ { "all frames", "player", "aggro", true }, { "all frames", "player", "dispel", true },
-    { "all frames", "player", "purge", true }, { "all frames", "player", "boss_target", true }, { "player", "target", "aggro", true },
-    { "target", "player", "purge", true }, { "player", "target", "purge", false }, { "player", "target", "boss_target", false },
-    { "party", "raid", "aggro", true }, { "party", "raid", "purge", false } }) do
-    local scope, other, id, runs = case[1], case[2], case[3], case[4]
-    local kind = BY_ID[id]
+local ran = 0
+for _, case in ipairs({ { "all frames", "player", "aggro" }, { "all frames", "player", "dispel" }, { "all frames", "player", "purge" },
+    { "all frames", "player", "boss_target" }, { "player", "target", "aggro" }, { "target", "player", "purge" }, { "party", "raid", "aggro" } }) do
+    local scope, other, id = case[1], case[2], case[3]
     if Find(Rows.Open(mw, scope), Control("highlight.preview." .. id)) then
-        assert(Behave(scope, other, kind, runs) == runs, scope .. " " .. id .. ": the scope " .. (runs and "refused" or "allowed") .. " the test")
-        if runs then ran = ran + 1 else ruledOut = ruledOut + 1 end
+        assert(Behave(scope, other, BY_ID[id], true), scope .. " " .. id .. ": the scope refused the test")
+        ran = ran + 1
     end
 end
-assert(ran >= 4 and ruledOut >= 2, ("only %d running rows and %d ruled out"):format(ran, ruledOut))
-print(("PASS border test rows: %d under their mode rows, %d run (setter scope, no value, no undo step, stop on leave and mode off), %d say why not: %s")
-    :format(listed, ran, ruledOut, client))
+assert(ran >= 4, ("only %d running rows"):format(ran))
+print(("PASS border test rows: %d under their mode rows, %d run (setter scope, no value, no undo step, stop on leave and mode off): %s")
+    :format(listed, ran, client))

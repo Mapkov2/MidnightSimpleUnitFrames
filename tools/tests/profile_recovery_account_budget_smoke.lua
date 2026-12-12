@@ -78,6 +78,8 @@ registry.MSUF_EnsureOptionsLoaded, registry.MSUF_ShowCopyLink = ensure, show
 assert(commands.Get("recovery"), "/msuf recovery is not registered")
 assert(commands.Dispatch("recovery list") ~= false, "list command failed")
 assert(commands.Dispatch("recovery purge all") ~= false, "purge command failed")
+assert(#schema.ListProfileRecovery() > 0, "purge deleted backups before it was confirmed")
+assert(commands.Dispatch("recovery purge all confirm") ~= false, "purge confirm failed")
 rows, bytes = schema.ListProfileRecovery()
 assert(#rows == 0 and bytes <= limit, "purge retained recovery data")
 -- Old saves without timestamps are migrated and bounded on login as well.

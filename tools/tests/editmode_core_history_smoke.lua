@@ -264,11 +264,27 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
     Check(strategy:commit(drag, drag.startCX + 17, drag.startCY, 1), "real unit drag did not finish")
     em.Undo.CommitChange()
     Check(H.GetHistoryState().undoCount == 1, "drag did not record one diff")
+    Check(H.GetHistoryState().undoLabel == "Move unit frame: Player", "undo label must name the frame as shown, in sentence case")
     Check(em.Undo.DoUndo() and env.MSUF_DB.player.offsetX == initial, "core-only undo failed")
     Check(em.Undo.DoRedo() and env.MSUF_DB.player.offsetX == initial + 17, "core-only redo failed")
     Check(em.Nudge.By(1, 0) and env.MSUF_DB.player.offsetX > initial + 17, "real nudge failed")
     Check(H.GetHistoryState().canUndo, "pending nudge was not undoable")
     Check(em.Undo.DoUndo() and env.MSUF_DB.player.offsetX == initial + 17, "pending nudge undo failed")
+    -- An element of the Suite or another addon is a "frame" to the player, named as its owner shows it.
+    local extX = 0
+    Check(ns.EditModeAPI.RegisterElement("HistoryTest", {
+        id = "minimap", label = "Minimap", getFrame = function() return bar end,
+        captureState = function() return { x = extX, y = 0 } end,
+        restoreState = function(saved) extX = saved.x return true end,
+        movePosition = function(request)
+            if request.phase == "commit" then extX = request.state.x + request.deltaX end
+            return true
+        end,
+    }), "external element refused")
+    Check(em.ExternalElements.Nudge("external:historytest:minimap", 1, 0) and extX == 1, "external nudge failed")
+    Check(H.GetHistoryState().undoLabel == "Nudge frame: Minimap",
+        "an external undo label must read \"Nudge frame: <shown name>\": " .. tostring(H.GetHistoryState().undoLabel))
+    Check(em.Undo.DoUndo() and extX == 0, "external nudge undo failed")
     -- Run the real popup input and its deferred history completion.
     bar.left = env.UIParent:GetWidth() * 0.5 + env.MSUF_DB.player.offsetX - bar:GetWidth()
     bar.bottom = env.UIParent:GetHeight() * 0.5 + env.MSUF_DB.player.offsetY - bar:GetHeight()
@@ -309,6 +325,10 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
     Check(H.GetHistoryState().activeSurfaces == 1, "Cancel All closed the menu surface")
     M.EndHistorySession("menu")
     Check(H.GetHistoryState().activeSurfaces == 0 and loads == 0, "exit leaked a surface or loaded Options")
+    -- A step recorded without a label is stored as "Menu change", never under the addon's internal name.
+    Check(H.CaptureHistory(nil, "test:unlabelled", function() env.MSUF_DB.player.offsetX = initial + 5 return true end)
+        and H.historyUndo[#H.historyUndo].label == "Menu change",
+        "an unlabelled step must be stored as \"Menu change\": " .. tostring((H.historyUndo[#H.historyUndo] or {}).label))
 
 end
 print("PASS core-only Edit Mode history and late Options bridge: " .. checks .. " checks; selected client set")

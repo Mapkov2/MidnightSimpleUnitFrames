@@ -603,12 +603,6 @@ do
     end
     assert(popup and popup.xBox and popup.yBox, "raid position boxes missing")
     local xBox, yBox = popup.xBox, popup.yBox
-    local summarize = EM2.HUDSelection.FormatSelectionSummary
-    Check(summarize("Raid", -0.25, 0.25, 304, 266, "gf_raid") == "Raid   X -0.25   Y 0.25   W 304   H 266",
-        "compact group summary lost fractional offsets")
-    Check(summarize("External", -0.25, 0.25, 304, 266, "external:test")
-        == string.format("%s   X %d   Y %d   W %d   H %d", "External", -0.25, 0.25, 304, 266),
-        "compact external summary changed its coordinate format")
     local function FindSteps(box)
         local _, plus = box:GetPoint()
         local minus

@@ -41,7 +41,9 @@ local switch = assert(Find(entry.wrapper, "Switch profile"))
 local switchButton = switch:GetObjectType() == "Button" and switch or switch:GetParent()
 local hero = switchButton:GetParent()
 assert(not Find(hero, "Export backup"), "old one-click export shortcut is still present")
-local link = assert(Find(hero, "Import & Export"), "import/export shortcut is missing")
+local link = assert(Find(hero, "Import and export"), "import/export shortcut is missing")
+assert(Find(hero, "Active profile") and not Find(hero, "ACTIVE PROFILE") and not Find(hero, "P"),
+    "the hero still shows the upper-case label or the placeholder mark")
 local linkButton = link:GetObjectType() == "Button" and link or link:GetParent()
 local _, relative, point, _, y = linkButton:GetPoint()
 assert(relative == switchButton and point == "BOTTOMRIGHT" and y < 0, "shortcut is not in the second row")
@@ -66,7 +68,7 @@ assert(ioEntry.open and exports == 0 and M.profileImportString == before, "short
 core.PublicGlobals.MSUF_ExportSelectionToString = export
 
 local box = Control("import.export.buffer")
-local selectionHint = "Choose which frames to include when exporting Selected unitframes."
+local selectionHint = "Choose which frames to include when exporting Selected unit frames."
 -- The closed section builds its switches on its first open.
 assert(M.Widgets.EnsureSectionContent(chooser) and Find(chooser, selectionHint), "unit-frame selection is not presented as export-only")
 assert(not Control("import.export.quick.mode"):GetChecked(), "quick mode replaced the default full editor")
@@ -112,4 +114,13 @@ core.PublicGlobals.MSUF_ExportSelectionToString = function(kind, units)
 end
 assert(exportButton:Click() == true and box:GetText() == "selected frame export", "export could not fill the field")
 core.PublicGlobals.MSUF_ExportSelectionToString = export
+
+-- An empty name creates nothing and says why.
+local createProfile, feedback, said, creates = core.PublicGlobals.MSUF_CreateProfile, M.ShowStatusFeedback, {}, 0
+core.PublicGlobals.MSUF_CreateProfile = function() creates = creates + 1 return true end
+M.ShowStatusFeedback = function(text) said[#said + 1] = text end
+Control("draft.create.copy.name"):SetText("  ")
+Control("profile.create"):Click()
+assert(creates == 0 and said[1] == "Enter a name for the new profile first.", "an empty profile name failed without a word")
+core.PublicGlobals.MSUF_CreateProfile, M.ShowStatusFeedback = createProfile, feedback
 print(flavor .. ": beta profile shortcut, full editor, Retail source and selected-frame export passed")

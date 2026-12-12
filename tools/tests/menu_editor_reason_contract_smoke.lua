@@ -8,6 +8,7 @@
 --    block head (entry.block == "row": the head above is the gate), a row only the part's override switch greys (its row says so)
 --    and the rows on the allowlist, each with the one line of why it names no switch. A gradient pad's four arrows are held
 --    to the same rule.
+-- 4. The same sweep holds every dropdown choice to N16: no raw anchor word ("TOPLEFT") and no raw frame name ("UIParent").
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = World.Open(root, client, {
@@ -110,6 +111,122 @@ do
     db.player.hlOverride = false
 end
 
+-- UX12 C8-11: the Texture layer rows speak like every other row (no silent frame gate), each HP rule names what it waits for, and
+-- the Priority gap rows name the placement they wait for.
+do
+    local ui = Editor("uf_player", "uf_editor")
+    local conf = db.player
+    conf.texLayerEnabled, conf.texLayerColorMode, conf.texLayerHealthCondition, conf.texLayerHealthLowAlphaEnabled = true, "CUSTOM", "ANY", false
+    Show(ui, "player", "Texture layer")
+    local function Reason(label, editor)
+        editor = editor or ui
+        return W.DisabledReasonText(editor.unitEditorWidgets[select(2, Row(editor, label)).key])
+    end
+    assert(Reason("HP threshold") == "Needs Show by health: Below threshold", "HP threshold: " .. tostring(Reason("HP threshold")))
+    assert(Reason("Color above threshold") == "Needs Color mode: HP gradient", "Color above threshold: " .. tostring(Reason("Color above threshold")))
+    assert(Reason("Opacity below threshold") == 'Turn on "Change opacity below threshold" to change this.', "Opacity below threshold")
+    conf.texLayerColorMode, conf.texLayerHealthCondition = "HEALTH", "BELOW"
+    Show(ui, "player", "Texture layer")
+    assert(Reason("Color above threshold") == "Needs Show by health: Any health", "Color above threshold under Below threshold")
+    conf.texLayerEnabled, conf.enabled = false, false
+    Show(ui, "player", "Texture layer")
+    assert(Reason("Texture region") == Specs.FrameReason("player"), "a Texture layer row is silent while its frame is off")
+    conf.enabled, conf.texLayerColorMode, conf.texLayerHealthCondition = true, nil, nil
+    local group = Editor("raid", "gf_editor")
+    local priority = core.GF.GetPriorityConf()
+    priority.anchorMode = "FREE"
+    assert(group:SetScope("priority"))
+    mw:RunTimers()
+    local part
+    for _, candidate in ipairs(group.parts) do
+        for _, s in ipairs(candidate.settings) do if s.label == "Alignment offset" then part = candidate end end
+    end
+    Show(group, "priority", assert(part, "Priority lists no Alignment offset").key)
+    assert(Reason("Alignment offset", group) == "Needs Placement: Right of group frames", "the Priority gap rows are silent")
+    priority.anchorMode = nil
+end
+
+-- UX12 C8-03: aura filters that exclude each other stay switches, and the one a click turned off is named in the status line.
+do
+    local said, Feedback = {}, M.ShowStatusFeedback
+    M.ShowStatusFeedback = function(text) said[#said + 1] = text end
+    -- The clicks write the profile; it is put back in place afterwards so the sweep below judges the default state.
+    local function Copy(value)
+        if type(value) ~= "table" then return value end
+        local out = {}
+        for k, v in pairs(value) do out[k] = Copy(v) end
+        return out
+    end
+    local function Restore(t, snap)
+        for k in pairs(t) do if snap[k] == nil then t[k] = nil end end
+        for k, v in pairs(snap) do
+            if type(v) == "table" and type(t[k]) == "table" then Restore(t[k], v) else t[k] = Copy(v) end
+        end
+    end
+    local saved = Copy(db)
+    local function Click(editor, label)
+        local widget, setting = Row(editor, label)
+        widget = editor.unitEditorWidgets[setting.key] or widget
+        widget:Click("LeftButton")
+        mw:RunTimers()
+        return setting
+    end
+    local function Expect(name, off)
+        local want = M.Format("Turned off %s: only one of these filters can be on.", ('"%s"'):format(M.Tr(off)))
+        assert(said[#said] == want, name .. ": the filter switched off is not named: " .. tostring(said[#said]))
+    end
+    local ui = Editor("uf_player", "uf_editor")
+    local first, second = "Important", "Crowd control"
+    Show(ui, "player", "Debuffs")
+    if client ~= "Mainline" and client ~= "Forever" then
+        -- Classic has no Filters switch: Only mine turns the lane's filters on itself.
+        first, second = "Only mine", "Non-Player Auras"
+    else
+        local enable = select(2, Row(ui, "Filters"))
+        if ui.unitEditorWidgets[enable.key]:GetChecked() ~= true then Click(ui, "Filters") end
+        Show(ui, "player", "Debuffs")
+    end
+    Click(ui, first)
+    local before = #said
+    Click(ui, second)
+    assert(#said > before, "unit " .. second .. ": switching a filter off said nothing")
+    Expect("unit " .. second, first)
+    if client == "Mainline" then
+        db.gf_raid = db.gf_raid or {}
+        db.gf_raid.enabled = true
+        local group = Editor("raid", "gf_editor")
+        Show(group, "raid", "Debuffs")
+        Click(group, "Crowd Control")
+        Click(group, "Raid In Combat")
+        Expect("group Raid In Combat", "Crowd Control")
+        -- UX12 C8-04: the one shared Animate new icons greys on each lane and links to its home in Frame Defaults.
+        Show(group, "raid", "Buffs")
+        local holder, animate = Row(group, "Animate new icons")
+        local home = M.Format("Set in %s ›", M.Tr("Frame Defaults"))
+        local why = W.DisabledReasonText(group.unitEditorWidgets[animate.key])
+        assert(why == home, "a lane's Animate new icons does not say it is set in Frame Defaults: " .. tostring(why))
+        local line = holder.needsLine
+        assert(line and line:IsShown() and line.needs == home and line.goal and line.goal.scope == "all frames",
+            "a lane's Animate new icons has no link to Frame Defaults: " .. tostring(line and line.needs))
+        -- UX12 C8-05: a greyed Custom spell row names the corner slot it edits and the choice that slot needs.
+        db.gf_raid.ciEnabled = true
+        M.SetMenuStateValue("gfCornerSlotSelection", "BR")
+        Show(group, "raid", "Corner indicators")
+        local spells = select(2, Row(group, "Spell IDs (comma-separated)"))
+        why = W.DisabledReasonText(group.unitEditorWidgets[spells.key])
+        assert(why == M.Format("Needs %s: %s", M.Format("%s indicator", M.Tr("Bottom right")), M.Tr("Custom Spell")),
+            "a greyed Custom spell row does not name its slot: " .. tostring(why))
+        -- The slot row above the Custom spell rows edits that same slot, and its label says which.
+        local slotRow = group.unitEditorWidgets[select(2, Row(group, "Selected Slot Indicator")).key]
+        local title = slotRow._msuf2Title or slotRow._msuf2Label
+        assert(title and title:GetText() == M.Format("%s indicator (last picked)", M.Tr("Bottom right")),
+            "the last picked slot row does not name its slot: " .. tostring(title and title:GetText()))
+    end
+    M.ShowStatusFeedback = Feedback
+    Restore(db, saved)
+    mw:RunTimers()
+end
+
 -- 3. A greyed row that may speak no reason, and why. A rule names the part keys and the row labels it covers ("|" between
 -- several) and, when it holds for some scopes or states only, those too. A rule that matches nothing on Mainline is stale.
 local function Words(value)
@@ -147,18 +264,15 @@ Allow("the group bar mode gates it with three of its modes, so there is " .. NO_
 Allow("any slot showing a number unlocks it, so there is " .. NO_SINGLE, "Health text", "Short numbers", "mythicraid|party|raid")
 Allow("the slot's format must show a percent; its slot row is a text slot of the preview", "Health text",
     "Hide % sign · Center|Hide % sign · Left|Hide % sign · Right", "mythicraid|party|raid")
-Allow("a shared or group setting: a unit that keeps its own style cannot change it", "Borders and highlights", "Group threat visuals show for")
 Allow("the selected indicator's own switch lives in the indicator list, not in this part", "Status icons",
     "Preview status icons (advanced)|Raid group style|Color by level difficulty|Color by threat|Background|DPS|Healer|Tank")
-Allow("the selected slot indicator must read Custom; that choice lives in the indicator list, not in this part", "Corner indicators",
-    "Custom Color|Filter|Spell IDs (comma-separated)|When")
+-- (UX12 C8-05: the Corner indicators Custom spell rows name the selected slot and its Custom choice, so they need no rule here.)
 Allow("it needs a resource mark (Add resource mark) and that mark's mode, so there is " .. NO_SINGLE, "Resource marks",
     "Mark and threshold color|Resource value|Spell ID, link or name")
--- Does not apply to this frame.
-Allow(NOT_FOR .. " (Target and Focus only)", "Borders and highlights|Highlights", "Purge border")
+-- Does not apply to this frame. (UX12 C8-06 / C8-11: the boss target border, the group threat roles and the purge border are no rows
+-- where they can never apply, so they need no rule here.)
 Allow("these units list no Dispel switch, so the preview has nothing to turn on", "Dispel|Dispel Symbol",
     "Preview dispel highlight|Preview dispel icons (drag)", "focustarget|pet|pettarget|targettarget")
-Allow("Pet Target has no Blizzard frame to keep", "Visibility", "Force Blizzard frame on", "pettarget")
 Allow("preserved raid groups are a Raid and Mythic Raid layout", "Whole group", "Preserve raid groups|Collapse empty preserved raid groups", "party")
 Allow("raid size overrides are a Raid and Mythic Raid layout", "Scaling", "Use raid size overrides", "party")
 Allow("role sorting across the raid is a Raid and Mythic Raid option", "Sorting", "Alphabetize names within roles|Sort roles across entire raid", "party")
@@ -189,7 +303,20 @@ local function Flip(ui, value)
     end
 end
 
-local checked, greyed, spoke, exempt, pads, problems = 0, 0, 0, 0, 0, {}
+local checked, greyed, spoke, exempt, pads, problems, choices, raw = 0, 0, 0, 0, 0, {}, 0, {}
+local RAW_POINT = M.KeySetFromWords "TOPLEFT TOP TOPRIGHT LEFT CENTER RIGHT BOTTOMLEFT BOTTOM BOTTOMRIGHT"
+-- UX12 C8-16: a choice names its point or frame for the player.
+local function JudgeChoices(ui, part, s, widget)
+    local values = widget.values
+    if type(values) == "function" then values = values() end
+    for _, item in ipairs(type(values) == "table" and values or {}) do
+        local text = type(item) == "table" and tostring(item.text) or ""
+        choices = choices + 1
+        if RAW_POINT[text] or text:find("UIParent", 1, true) then
+            raw[#raw + 1] = ("%s/%s/%s: %s"):format(ui.scope, part.key, tostring(s.label), text)
+        end
+    end
+end
 -- One greyed control (a row, or an arrow of a pad): it speaks, or it is exempt, or it is a problem.
 local function Judge(ui, part, entry, control, state, what)
     greyed = greyed + 1
@@ -210,6 +337,7 @@ local function CheckPart(ui, part, state)
         if widget then
             checked = checked + 1
             if widget._msuf2AppliedEnabled == false then Judge(ui, part, entry, widget, state) end
+            if state == "default" and widget._msuf2ControlKind == "dropdown" then JudgeChoices(ui, part, s, widget) end
             local frame = widget:GetParent()
             if frame and frame.arms then
                 pads = pads + 1
@@ -253,8 +381,10 @@ end
 Sweep(Editor("frame_defaults", "frame_defaults"), "frame defaults", { "default", "off", "on" })
 Sweep(Editor("uf_player", "uf_editor"), "unit editor", { "default", "off", "on" })
 Sweep(Editor("raid", "gf_editor"), "group editor", { "default", "frame", "off" })
-assert(checked > 200 and greyed > 20 and spoke > 10 and pads > 0,
-    ("the sweep saw too little: %d rows, %d grey, %d with a reason, %d pads"):format(checked, greyed, spoke, pads))
+assert(checked > 200 and greyed > 20 and spoke > 10 and pads > 0 and choices > 500,
+    ("the sweep saw too little: %d rows, %d grey, %d with a reason, %d pads, %d choices"):format(checked, greyed, spoke, pads, choices))
+table.sort(raw)
+assert(#raw == 0, ("%d dropdown choices show a raw anchor word or frame name:\n  "):format(#raw) .. table.concat(raw, "\n  "))
 -- The sweep opens every section of a full list. Until 2026-12-06 it saw only the sections a part showed open, and the rows of
 -- the others (aura bars while the bar display is off, portrait rows of another portrait mode) were never judged: those
 -- greyed rows give no reason yet. menu_editor_reason_known_gaps.lua names each of them with its clients, so a new one fails here

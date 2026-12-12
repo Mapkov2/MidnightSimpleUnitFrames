@@ -173,7 +173,7 @@ Panels.List.Layout(ui.elementPanel)
 -- of Basics stays a plain label. A reveal opens the section that holds its row. Shift-click folds every section when one is open,
 -- else opens every one, at once and with the clicked heading in place. OPENED is a section of Power, SHARED the name of a section
 -- of Power and of Portrait.
-local OPENED, SHARED = "Gradient and gloss", "Appearance"
+local OPENED, SHARED = "Gradient and gloss", "Look"
 local function Setting(part, name)
     for _, s in ipairs(ui.partByKey[part].settings) do
         if s.savedKey:match("([^.]+)$") == name then return s end

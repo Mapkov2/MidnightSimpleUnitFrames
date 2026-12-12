@@ -121,10 +121,9 @@ if route == "focus" then
         error("missing raid popup button " .. label)
     end
     ClickGroup("Dispel", "Dispel")
-    ClickGroup("Layout", "Whole group")
     ClickGroup("Status", "Status icons")
     ClickGroup("Auras", "Auras")
-    ClickGroup("Open detailed settings", "Whole group")
+    ClickGroup("Open Raid Frames settings", "Whole group")
 
     for _, id in ipairs({ "combat_state", "combat_timer", "combat_state" }) do
         local key = "external:msuf_gameplay:" .. id
@@ -156,8 +155,10 @@ elseif route == "quick" then
         local editor = FrameAction(link[1])
         assert(editor.scope == scope and editor.inspectedKey == link[2], scope .. " shortcut lost " .. link[2])
     end
-    FrameAction("Move on screen")
-    assert(em.State.GetUnitKey() == scope and em.Focus.GetSelection() == scope, "active Edit Mode kept the previous mover")
+    -- UX12 D2: the toolbar's Edit Mode Off/On is the one way into Edit Mode; Whole frame offers no Move on screen.
+    for _, button in ipairs(M.EditorPilot.Open(scope, "Whole frame").actionButtons) do
+        assert(not (button:IsShown() and button.action.label == "Move on screen"), scope .. " Whole frame still offers Move on screen")
+    end
 
     assert(em.UnitPopup.Open("targettarget"))
     local popup = env.MSUF_EM2_UnitPopup

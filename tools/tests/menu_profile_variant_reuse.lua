@@ -94,7 +94,7 @@ local function Rows(stage)
     print("PROFILE_ROWS " .. flavor .. " " .. stage .. " " .. #rows .. " " .. hash)
     -- Original page/provider receipts, including literal names, labels, kinds and paths.
     local expected = { variants = { 28, 1012884891 }, recording = { 28, 194511301 },
-        sync = { 64, 319858610 }, empty = { 8, 1179886473 } }
+        sync = { 64, 1073620772 }, empty = { 8, 1179886473 } }
     if (not arg[5] or arg[5] == "enUS") and arg[6] ~= "specs" then
         local pin = assert(expected[stage])
         assert(#rows == pin[1] and hash == pin[2], "profile search rows changed at " .. stage)
@@ -167,8 +167,32 @@ Sync("Two") Sync("One")
 assert(observe or mw:Frames() == warm, "sync selection created frames")
 -- Removed controls must hide their sibling click proxies, too.
 local variantToggle, memberToggle = Control("variant.enabled"), Control("sync.member.1")
-for _ = 1, 2 do Control("variant.delete"):Click() Settle() end
-for _ = 1, 2 do Control("sync.group.delete"):Click() Settle() end
+-- Deletes and the full copy ask first: nothing changes before the answer, the answer acts once.
+local prompts, showPrompt, flush = {}, M.ShowPrompt, S.Flush
+M.ShowPrompt = function(key, spec) prompts[#prompts + 1] = { key = key, spec = spec } end
+local function Asked(path)
+    Control(path):Click() Settle()
+    local prompt = assert(table.remove(prompts), path .. " acted without asking")
+    assert(prompt.spec.accept and prompt.spec.cancel and prompt.spec.text:find("?", 1, true), path .. " prompt is incomplete")
+    return prompt.spec.onAccept
+end
+local flushed
+S.Flush = function(full) flushed = full return true end
+local accept = Asked("sync.initialize")
+assert(flushed == nil, "copy shared modules ran before the answer")
+accept() Settle()
+assert(flushed == true, "copy shared modules answer did not copy")
+S.Flush = flush
+local function Delete(path, count)
+    local before = count()
+    accept = Asked(path)
+    assert(count() == before, path .. " deleted before the answer")
+    accept() Settle()
+    assert(count() == before - 1, path .. " answer did not delete")
+end
+for _ = 1, 2 do Delete("variant.delete", function() return #M.EnsureDB().profileVariants.entries end) end
+for _ = 1, 2 do Delete("sync.group.delete", function() return #(S.GetGroups() or {}) end) end
+M.ShowPrompt = showPrompt
 Rows("empty")
 assert(observe or not variantToggle._msuf2LabelHit:IsShown(), "removed variant proxy stayed clickable")
 assert(observe or not memberToggle._msuf2LabelHit:IsShown(), "removed sync proxy stayed clickable")
