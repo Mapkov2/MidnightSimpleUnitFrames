@@ -5,82 +5,158 @@
   "locales": {
     "deDE": [
       {
-        "key": "MSUF: Cannot restore the profile safety copy while in combat.",
-        "stub": "L[\"MSUF: Cannot restore the profile safety copy while in combat.\"] = \"MSUF: Cannot restore the profile safety copy while in combat.\""
+        "key": "  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.",
+        "stub": "L[\"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\"] = \"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\""
       },
       {
-        "key": "MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.",
-        "stub": "L[\"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\"] = \"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\""
+        "key": "%s arranges your Essential cooldowns. Attach your unit frames to them?",
+        "stub": "L[\"%s arranges your Essential cooldowns. Attach your unit frames to them?\"] = \"%s arranges your Essential cooldowns. Attach your unit frames to them?\""
       },
       {
-        "key": "MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.",
-        "stub": "L[\"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\"] = \"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\""
+        "key": "'%s' matches more than one profile. Type the full name.",
+        "stub": "L[\"'%s' matches more than one profile. Type the full name.\"] = \"'%s' matches more than one profile. Type the full name.\""
       },
       {
-        "key": "MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.",
-        "stub": "L[\"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\"] = \"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\""
+        "key": "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
+        "stub": "L[\"At the next logout or reload, save every profile so MSUF 6.5 can read it.\"] = \"At the next logout or reload, save every profile so MSUF 6.5 can read it.\""
       },
       {
-        "key": "MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.",
-        "stub": "L[\"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\"] = \"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\""
+        "key": "Attach",
+        "stub": "L[\"Attach\"] = \"Attach\""
       },
       {
-        "key": "MSUF: No pre-7.0 profile safety copy is available.",
-        "stub": "L[\"MSUF: No pre-7.0 profile safety copy is available.\"] = \"MSUF: No pre-7.0 profile safety copy is available.\""
+        "key": "Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.",
+        "stub": "L[\"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\"] = \"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\""
       },
       {
-        "key": "MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.",
-        "stub": "L[\"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\"] = \"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\""
+        "key": "Centered on",
+        "stub": "L[\"Centered on\"] = \"Centered on\""
       },
       {
-        "key": "MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.",
-        "stub": "L[\"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\"] = \"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\""
+        "key": "For the MSUF Suite commands, type /msuite help.",
+        "stub": "L[\"For the MSUF Suite commands, type /msuite help.\"] = \"For the MSUF Suite commands, type /msuite help.\""
       },
       {
-        "key": "MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.",
-        "stub": "L[\"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\"] = \"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\""
+        "key": "List, export or delete the profile backups MSUF keeps for recovery.",
+        "stub": "L[\"List, export or delete the profile backups MSUF keeps for recovery.\"] = \"List, export or delete the profile backups MSUF keeps for recovery.\""
       },
       {
-        "key": "MSUF: The profile safety copy could not be restored; no backup data was changed.",
-        "stub": "L[\"MSUF: The profile safety copy could not be restored; no backup data was changed.\"] = \"MSUF: The profile safety copy could not be restored; no backup data was changed.\""
+        "key": "MSUF Edit Mode is already off.",
+        "stub": "L[\"MSUF Edit Mode is already off.\"] = \"MSUF Edit Mode is already off.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\"] = \"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\""
+        "key": "Not available in combat.",
+        "stub": "L[\"Not available in combat.\"] = \"Not available in combat.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\"] = \"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\""
+        "key": "Old name of /msuf.",
+        "stub": "L[\"Old name of /msuf.\"] = \"Old name of /msuf.\""
       },
       {
-        "key": "MSUF: Usage: /msuf compatsave [off].",
-        "stub": "L[\"MSUF: Usage: /msuf compatsave [off].\"] = \"MSUF: Usage: /msuf compatsave [off].\""
+        "key": "Open setting",
+        "stub": "L[\"Open setting\"] = \"Open setting\""
       },
       {
-        "key": "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.",
-        "stub": "L[\"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\"] = \"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\""
+        "key": "Profile '%s' is already active.",
+        "stub": "L[\"Profile '%s' is already active.\"] = \"Profile '%s' is already active.\""
       },
       {
-        "key": "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.",
-        "stub": "L[\"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\"] = \"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\""
+        "key": "Profile '%s' will be deleted for good.",
+        "stub": "L[\"Profile '%s' will be deleted for good.\"] = \"Profile '%s' will be deleted for good.\""
       },
       {
-        "key": "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        "stub": "L[\"Restore the one-time pre-7.0 account profile safety copy after confirmation.\"] = \"Restore the one-time pre-7.0 account profile safety copy after confirmation.\""
+        "key": "Profiles are not loaded. Type /reload.",
+        "stub": "L[\"Profiles are not loaded. Type /reload.\"] = \"Profiles are not loaded. Type /reload.\""
       },
       {
-        "key": "Save every profile in full 6.50-compatible format at the next logout or reload.",
-        "stub": "L[\"Save every profile in full 6.50-compatible format at the next logout or reload.\"] = \"Save every profile in full 6.50-compatible format at the next logout or reload.\""
+        "key": "Put back the safety copy of your profiles from before MSUF 7.0.",
+        "stub": "L[\"Put back the safety copy of your profiles from before MSUF 7.0.\"] = \"Put back the safety copy of your profiles from before MSUF 7.0.\""
+      },
+      {
+        "key": "Reset frame positions, sizes and visibility to the defaults.",
+        "stub": "L[\"Reset frame positions, sizes and visibility to the defaults.\"] = \"Reset frame positions, sizes and visibility to the defaults.\""
+      },
+      {
+        "key": "Start or stop the stutter monitor (on and off work too), or open its report.",
+        "stub": "L[\"Start or stop the stutter monitor (on and off work too), or open its report.\"] = \"Start or stop the stutter monitor (on and off work too), or open its report.\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\""
+      },
+      {
+        "key": "There is no frame '%s'. Try player, target, focus, pet, boss or priority.",
+        "stub": "L[\"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\"] = \"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\""
+      },
+      {
+        "key": "There is no profile '%s'. Type /msuf profile to list your profiles.",
+        "stub": "L[\"There is no profile '%s'. Type /msuf profile to list your profiles.\"] = \"There is no profile '%s'. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.",
+        "stub": "L[\"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\"] = \"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\""
+      },
+      {
+        "key": "This resets every setting in profile '%s', not just positions.",
+        "stub": "L[\"This resets every setting in profile '%s', not just positions.\"] = \"This resets every setting in profile '%s', not just positions.\""
+      },
+      {
+        "key": "Toggle pin on hovered group member",
+        "stub": "L[\"Toggle pin on hovered group member\"] = \"Toggle pin on hovered group member\""
       },
       {
         "key": "Toggle player cast-event and interrupt-feedback diagnostics.",
         "stub": "L[\"Toggle player cast-event and interrupt-feedback diagnostics.\"] = \"Toggle player cast-event and interrupt-feedback diagnostics.\""
+      },
+      {
+        "key": "Type %s to open MSUF.",
+        "stub": "L[\"Type %s to open MSUF.\"] = \"Type %s to open MSUF.\""
+      },
+      {
+        "key": "Type %s within %d seconds to confirm.",
+        "stub": "L[\"Type %s within %d seconds to confirm.\"] = \"Type %s within %d seconds to confirm.\""
+      },
+      {
+        "key": "Type /msuf help all to also list the developer commands.",
+        "stub": "L[\"Type /msuf help all to also list the developer commands.\"] = \"Type /msuf help all to also list the developer commands.\""
+      },
+      {
+        "key": "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Usage: /msuf load <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.",
+        "stub": "L[\"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\"] = \"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\""
+      },
+      {
+        "key": "Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.",
+        "stub": "L[\"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\"] = \"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\""
       }
     ],
     "enGB": [
       {
-        "key": "  (then /reload OR MSUF Menu > Advanced > Factory Reset)",
-        "stub": "L[\"  (then /reload OR MSUF Menu > Advanced > Factory Reset)\"] = \"  (then /reload OR MSUF Menu > Advanced > Factory Reset)\""
+        "key": "  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.",
+        "stub": "L[\"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\"] = \"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\""
+      },
+      {
+        "key": "%s arranges your Essential cooldowns. Attach your unit frames to them?",
+        "stub": "L[\"%s arranges your Essential cooldowns. Attach your unit frames to them?\"] = \"%s arranges your Essential cooldowns. Attach your unit frames to them?\""
+      },
+      {
+        "key": "'%s' matches more than one profile. Type the full name.",
+        "stub": "L[\"'%s' matches more than one profile. Type the full name.\"] = \"'%s' matches more than one profile. Type the full name.\""
+      },
+      {
+        "key": "Above",
+        "stub": "L[\"Above\"] = \"Above\""
       },
       {
         "key": "Above threshold",
@@ -99,8 +175,24 @@
         "stub": "L[\"Any health\"] = \"Any health\""
       },
       {
+        "key": "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
+        "stub": "L[\"At the next logout or reload, save every profile so MSUF 6.5 can read it.\"] = \"At the next logout or reload, save every profile so MSUF 6.5 can read it.\""
+      },
+      {
+        "key": "Attach",
+        "stub": "L[\"Attach\"] = \"Attach\""
+      },
+      {
         "key": "Below threshold",
         "stub": "L[\"Below threshold\"] = \"Below threshold\""
+      },
+      {
+        "key": "Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.",
+        "stub": "L[\"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\"] = \"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\""
+      },
+      {
+        "key": "Centered on",
+        "stub": "L[\"Centered on\"] = \"Centered on\""
       },
       {
         "key": "Colors the texture from the shared low, mid and high HP gradient as health changes.",
@@ -109,6 +201,10 @@
       {
         "key": "Continue HP gradient",
         "stub": "L[\"Continue HP gradient\"] = \"Continue HP gradient\""
+      },
+      {
+        "key": "For the MSUF Suite commands, type /msuite help.",
+        "stub": "L[\"For the MSUF Suite commands, type /msuite help.\"] = \"For the MSUF Suite commands, type /msuite help.\""
       },
       {
         "key": "HP gradient",
@@ -123,84 +219,52 @@
         "stub": "L[\"HP threshold is configured under General.\"] = \"HP threshold is configured under General.\""
       },
       {
+        "key": "List, export or delete the profile backups MSUF keeps for recovery.",
+        "stub": "L[\"List, export or delete the profile backups MSUF keeps for recovery.\"] = \"List, export or delete the profile backups MSUF keeps for recovery.\""
+      },
+      {
         "key": "Low HP opacity",
         "stub": "L[\"Low HP opacity\"] = \"Low HP opacity\""
       },
       {
-        "key": "MSUF: Cannot restore the profile safety copy while in combat.",
-        "stub": "L[\"MSUF: Cannot restore the profile safety copy while in combat.\"] = \"MSUF: Cannot restore the profile safety copy while in combat.\""
+        "key": "MSUF Edit Mode is already off.",
+        "stub": "L[\"MSUF Edit Mode is already off.\"] = \"MSUF Edit Mode is already off.\""
       },
       {
-        "key": "MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.",
-        "stub": "L[\"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\"] = \"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\""
+        "key": "Not available in combat.",
+        "stub": "L[\"Not available in combat.\"] = \"Not available in combat.\""
       },
       {
-        "key": "MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.",
-        "stub": "L[\"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\"] = \"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\""
+        "key": "Old name of /msuf.",
+        "stub": "L[\"Old name of /msuf.\"] = \"Old name of /msuf.\""
       },
       {
-        "key": "MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.",
-        "stub": "L[\"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\"] = \"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\""
-      },
-      {
-        "key": "MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.",
-        "stub": "L[\"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\"] = \"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\""
-      },
-      {
-        "key": "MSUF: No pre-7.0 profile safety copy is available.",
-        "stub": "L[\"MSUF: No pre-7.0 profile safety copy is available.\"] = \"MSUF: No pre-7.0 profile safety copy is available.\""
-      },
-      {
-        "key": "MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.",
-        "stub": "L[\"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\"] = \"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\""
-      },
-      {
-        "key": "MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.",
-        "stub": "L[\"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\"] = \"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\""
-      },
-      {
-        "key": "MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.",
-        "stub": "L[\"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\"] = \"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\""
-      },
-      {
-        "key": "MSUF: The profile safety copy could not be restored; no backup data was changed.",
-        "stub": "L[\"MSUF: The profile safety copy could not be restored; no backup data was changed.\"] = \"MSUF: The profile safety copy could not be restored; no backup data was changed.\""
-      },
-      {
-        "key": "MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\"] = \"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\""
-      },
-      {
-        "key": "MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\"] = \"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\""
-      },
-      {
-        "key": "MSUF: Usage: /msuf compatsave [off].",
-        "stub": "L[\"MSUF: Usage: /msuf compatsave [off].\"] = \"MSUF: Usage: /msuf compatsave [off].\""
+        "key": "Open setting",
+        "stub": "L[\"Open setting\"] = \"Open setting\""
       },
       {
         "key": "Out of combat",
         "stub": "L[\"Out of combat\"] = \"Out of combat\""
       },
       {
-        "key": "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.",
-        "stub": "L[\"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\"] = \"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\""
+        "key": "Profile '%s' is already active.",
+        "stub": "L[\"Profile '%s' is already active.\"] = \"Profile '%s' is already active.\""
       },
       {
-        "key": "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.",
-        "stub": "L[\"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\"] = \"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\""
+        "key": "Profile '%s' will be deleted for good.",
+        "stub": "L[\"Profile '%s' will be deleted for good.\"] = \"Profile '%s' will be deleted for good.\""
       },
       {
-        "key": "Profiles",
-        "stub": "L[\"Profiles\"] = \"Profiles\""
+        "key": "Profiles are not loaded. Type /reload.",
+        "stub": "L[\"Profiles are not loaded. Type /reload.\"] = \"Profiles are not loaded. Type /reload.\""
       },
       {
-        "key": "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        "stub": "L[\"Restore the one-time pre-7.0 account profile safety copy after confirmation.\"] = \"Restore the one-time pre-7.0 account profile safety copy after confirmation.\""
+        "key": "Put back the safety copy of your profiles from before MSUF 7.0.",
+        "stub": "L[\"Put back the safety copy of your profiles from before MSUF 7.0.\"] = \"Put back the safety copy of your profiles from before MSUF 7.0.\""
       },
       {
-        "key": "Save every profile in full 6.50-compatible format at the next logout or reload.",
-        "stub": "L[\"Save every profile in full 6.50-compatible format at the next logout or reload.\"] = \"Save every profile in full 6.50-compatible format at the next logout or reload.\""
+        "key": "Reset frame positions, sizes and visibility to the defaults.",
+        "stub": "L[\"Reset frame positions, sizes and visibility to the defaults.\"] = \"Reset frame positions, sizes and visibility to the defaults.\""
       },
       {
         "key": "Selected conditions are combined (AND).",
@@ -215,8 +279,60 @@
         "stub": "L[\"Single color (monochrome)\"] = \"Single color (monochrome)\""
       },
       {
+        "key": "Start or stop the stutter monitor (on and off work too), or open its report.",
+        "stub": "L[\"Start or stop the stutter monitor (on and off work too), or open its report.\"] = \"Start or stop the stutter monitor (on and off work too), or open its report.\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\""
+      },
+      {
+        "key": "There is no frame '%s'. Try player, target, focus, pet, boss or priority.",
+        "stub": "L[\"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\"] = \"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\""
+      },
+      {
+        "key": "There is no profile '%s'. Type /msuf profile to list your profiles.",
+        "stub": "L[\"There is no profile '%s'. Type /msuf profile to list your profiles.\"] = \"There is no profile '%s'. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.",
+        "stub": "L[\"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\"] = \"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\""
+      },
+      {
+        "key": "This resets every setting in profile '%s', not just positions.",
+        "stub": "L[\"This resets every setting in profile '%s', not just positions.\"] = \"This resets every setting in profile '%s', not just positions.\""
+      },
+      {
+        "key": "Toggle pin on hovered group member",
+        "stub": "L[\"Toggle pin on hovered group member\"] = \"Toggle pin on hovered group member\""
+      },
+      {
         "key": "Toggle player cast-event and interrupt-feedback diagnostics.",
         "stub": "L[\"Toggle player cast-event and interrupt-feedback diagnostics.\"] = \"Toggle player cast-event and interrupt-feedback diagnostics.\""
+      },
+      {
+        "key": "Type %s to open MSUF.",
+        "stub": "L[\"Type %s to open MSUF.\"] = \"Type %s to open MSUF.\""
+      },
+      {
+        "key": "Type %s within %d seconds to confirm.",
+        "stub": "L[\"Type %s within %d seconds to confirm.\"] = \"Type %s within %d seconds to confirm.\""
+      },
+      {
+        "key": "Type /msuf help all to also list the developer commands.",
+        "stub": "L[\"Type /msuf help all to also list the developer commands.\"] = \"Type /msuf help all to also list the developer commands.\""
+      },
+      {
+        "key": "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Usage: /msuf load <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\""
       },
       {
         "key": "Uses a separate texture opacity below the HP threshold. The normal Opacity remains active above it.",
@@ -227,734 +343,1254 @@
         "stub": "L[\"When HP gradient is selected, choose the color used above the HP threshold. Single color uses this layer's tint and renders the source monochrome.\"] = \"When HP gradient is selected, choose the color used above the HP threshold. Single color uses this layer's tint and renders the source monochrome.\""
       },
       {
-        "key": "|cff00ff00MSUF:|r Absorb bars DISABLED.",
-        "stub": "L[\"|cff00ff00MSUF:|r Absorb bars DISABLED.\"] = \"|cff00ff00MSUF:|r Absorb bars DISABLED.\""
+        "key": "Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.",
+        "stub": "L[\"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\"] = \"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\""
       },
       {
-        "key": "|cff00ff00MSUF:|r Absorb bars ENABLED.",
-        "stub": "L[\"|cff00ff00MSUF:|r Absorb bars ENABLED.\"] = \"|cff00ff00MSUF:|r Absorb bars ENABLED.\""
-      },
-      {
-        "key": "|cff00ff00MSUF:|r Positions and visibility reset to defaults.",
-        "stub": "L[\"|cff00ff00MSUF:|r Positions and visibility reset to defaults.\"] = \"|cff00ff00MSUF:|r Positions and visibility reset to defaults.\""
-      },
-      {
-        "key": "|cffff0000MSUF WARNING:|r This will delete |cffff0000ALL|r MSUF profiles & settings for this account.",
-        "stub": "L[\"|cffff0000MSUF WARNING:|r This will delete |cffff0000ALL|r MSUF profiles & settings for this account.\"] = \"|cffff0000MSUF WARNING:|r This will delete |cffff0000ALL|r MSUF profiles & settings for this account.\""
-      },
-      {
-        "key": "|cffff0000MSUF:|r Analytics module not loaded.",
-        "stub": "L[\"|cffff0000MSUF:|r Analytics module not loaded.\"] = \"|cffff0000MSUF:|r Analytics module not loaded.\""
-      },
-      {
-        "key": "|cffff0000MSUF:|r Cannot do FULL reset while in combat.",
-        "stub": "L[\"|cffff0000MSUF:|r Cannot do FULL reset while in combat.\"] = \"|cffff0000MSUF:|r Cannot do FULL reset while in combat.\""
-      },
-      {
-        "key": "|cffff0000MSUF:|r Cannot reset while in combat.",
-        "stub": "L[\"|cffff0000MSUF:|r Cannot reset while in combat.\"] = \"|cffff0000MSUF:|r Cannot reset while in combat.\""
-      },
-      {
-        "key": "|cffff0000MSUF:|r DB not initialized.",
-        "stub": "L[\"|cffff0000MSUF:|r DB not initialized.\"] = \"|cffff0000MSUF:|r DB not initialized.\""
-      },
-      {
-        "key": "|cffff0000MSUF:|r FULL RESET executed - all MSUF profiles & settings deleted for this account.",
-        "stub": "L[\"|cffff0000MSUF:|r FULL RESET executed - all MSUF profiles & settings deleted for this account.\"] = \"|cffff0000MSUF:|r FULL RESET executed - all MSUF profiles & settings deleted for this account.\""
-      },
-      {
-        "key": "|cffff0000MSUF:|r Factory defaults are not available; nothing was reset.",
-        "stub": "L[\"|cffff0000MSUF:|r Factory defaults are not available; nothing was reset.\"] = \"|cffff0000MSUF:|r Factory defaults are not available; nothing was reset.\""
-      },
-      {
-        "key": "|cffff0000MSUF:|r Usage: /msuf gfhoverdebug on|off|status",
-        "stub": "L[\"|cffff0000MSUF:|r Usage: /msuf gfhoverdebug on|off|status\"] = \"|cffff0000MSUF:|r Usage: /msuf gfhoverdebug on|off|status\""
-      },
-      {
-        "key": "|cffffcc00MSUF:|r Full reset cancelled. If you still want it, type:",
-        "stub": "L[\"|cffffcc00MSUF:|r Full reset cancelled. If you still want it, type:\"] = \"|cffffcc00MSUF:|r Full reset cancelled. If you still want it, type:\""
-      },
-      {
-        "key": "|cffffcc00MSUF:|r Then click: MSUF Menu > Advanced > Factory Reset (or type /reload).",
-        "stub": "L[\"|cffffcc00MSUF:|r Then click: MSUF Menu > Advanced > Factory Reset (or type /reload).\"] = \"|cffffcc00MSUF:|r Then click: MSUF Menu > Advanced > Factory Reset (or type /reload).\""
-      },
-      {
-        "key": "|cffffcc00MSUF:|r Type |cffffff00/msuf fullreset confirm|r to stage the reset.",
-        "stub": "L[\"|cffffcc00MSUF:|r Type |cffffff00/msuf fullreset confirm|r to stage the reset.\"] = \"|cffffcc00MSUF:|r Type |cffffff00/msuf fullreset confirm|r to stage the reset.\""
-      },
-      {
-        "key": "|cffffff00MSUF:|r Reloading UI to rebuild clean defaults...",
-        "stub": "L[\"|cffffff00MSUF:|r Reloading UI to rebuild clean defaults...\"] = \"|cffffff00MSUF:|r Reloading UI to rebuild clean defaults...\""
-      },
-      {
-        "key": "|cffffff00MSUF:|r Reset staged. Please type |cff00ff00/reload|r OR use: MSUF Menu > Advanced > Factory Reset.",
-        "stub": "L[\"|cffffff00MSUF:|r Reset staged. Please type |cff00ff00/reload|r OR use: MSUF Menu > Advanced > Factory Reset.\"] = \"|cffffff00MSUF:|r Reset staged. Please type |cff00ff00/reload|r OR use: MSUF Menu > Advanced > Factory Reset.\""
+        "key": "Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.",
+        "stub": "L[\"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\"] = \"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\""
       }
     ],
     "esES": [
       {
-        "key": "MSUF: Cannot restore the profile safety copy while in combat.",
-        "stub": "L[\"MSUF: Cannot restore the profile safety copy while in combat.\"] = \"MSUF: Cannot restore the profile safety copy while in combat.\""
+        "key": "  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.",
+        "stub": "L[\"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\"] = \"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\""
       },
       {
-        "key": "MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.",
-        "stub": "L[\"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\"] = \"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\""
+        "key": "%s arranges your Essential cooldowns. Attach your unit frames to them?",
+        "stub": "L[\"%s arranges your Essential cooldowns. Attach your unit frames to them?\"] = \"%s arranges your Essential cooldowns. Attach your unit frames to them?\""
       },
       {
-        "key": "MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.",
-        "stub": "L[\"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\"] = \"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\""
+        "key": "'%s' matches more than one profile. Type the full name.",
+        "stub": "L[\"'%s' matches more than one profile. Type the full name.\"] = \"'%s' matches more than one profile. Type the full name.\""
       },
       {
-        "key": "MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.",
-        "stub": "L[\"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\"] = \"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\""
+        "key": "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
+        "stub": "L[\"At the next logout or reload, save every profile so MSUF 6.5 can read it.\"] = \"At the next logout or reload, save every profile so MSUF 6.5 can read it.\""
       },
       {
-        "key": "MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.",
-        "stub": "L[\"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\"] = \"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\""
+        "key": "Attach",
+        "stub": "L[\"Attach\"] = \"Attach\""
       },
       {
-        "key": "MSUF: No pre-7.0 profile safety copy is available.",
-        "stub": "L[\"MSUF: No pre-7.0 profile safety copy is available.\"] = \"MSUF: No pre-7.0 profile safety copy is available.\""
+        "key": "Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.",
+        "stub": "L[\"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\"] = \"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\""
       },
       {
-        "key": "MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.",
-        "stub": "L[\"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\"] = \"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\""
+        "key": "Centered on",
+        "stub": "L[\"Centered on\"] = \"Centered on\""
       },
       {
-        "key": "MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.",
-        "stub": "L[\"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\"] = \"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\""
+        "key": "For the MSUF Suite commands, type /msuite help.",
+        "stub": "L[\"For the MSUF Suite commands, type /msuite help.\"] = \"For the MSUF Suite commands, type /msuite help.\""
       },
       {
-        "key": "MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.",
-        "stub": "L[\"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\"] = \"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\""
+        "key": "List, export or delete the profile backups MSUF keeps for recovery.",
+        "stub": "L[\"List, export or delete the profile backups MSUF keeps for recovery.\"] = \"List, export or delete the profile backups MSUF keeps for recovery.\""
       },
       {
-        "key": "MSUF: The profile safety copy could not be restored; no backup data was changed.",
-        "stub": "L[\"MSUF: The profile safety copy could not be restored; no backup data was changed.\"] = \"MSUF: The profile safety copy could not be restored; no backup data was changed.\""
+        "key": "MSUF Edit Mode is already off.",
+        "stub": "L[\"MSUF Edit Mode is already off.\"] = \"MSUF Edit Mode is already off.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\"] = \"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\""
+        "key": "Not available in combat.",
+        "stub": "L[\"Not available in combat.\"] = \"Not available in combat.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\"] = \"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\""
+        "key": "Old name of /msuf.",
+        "stub": "L[\"Old name of /msuf.\"] = \"Old name of /msuf.\""
       },
       {
-        "key": "MSUF: Usage: /msuf compatsave [off].",
-        "stub": "L[\"MSUF: Usage: /msuf compatsave [off].\"] = \"MSUF: Usage: /msuf compatsave [off].\""
+        "key": "Open setting",
+        "stub": "L[\"Open setting\"] = \"Open setting\""
       },
       {
-        "key": "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.",
-        "stub": "L[\"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\"] = \"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\""
+        "key": "Profile '%s' is already active.",
+        "stub": "L[\"Profile '%s' is already active.\"] = \"Profile '%s' is already active.\""
       },
       {
-        "key": "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.",
-        "stub": "L[\"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\"] = \"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\""
+        "key": "Profile '%s' will be deleted for good.",
+        "stub": "L[\"Profile '%s' will be deleted for good.\"] = \"Profile '%s' will be deleted for good.\""
       },
       {
-        "key": "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        "stub": "L[\"Restore the one-time pre-7.0 account profile safety copy after confirmation.\"] = \"Restore the one-time pre-7.0 account profile safety copy after confirmation.\""
+        "key": "Profiles are not loaded. Type /reload.",
+        "stub": "L[\"Profiles are not loaded. Type /reload.\"] = \"Profiles are not loaded. Type /reload.\""
       },
       {
-        "key": "Save every profile in full 6.50-compatible format at the next logout or reload.",
-        "stub": "L[\"Save every profile in full 6.50-compatible format at the next logout or reload.\"] = \"Save every profile in full 6.50-compatible format at the next logout or reload.\""
+        "key": "Put back the safety copy of your profiles from before MSUF 7.0.",
+        "stub": "L[\"Put back the safety copy of your profiles from before MSUF 7.0.\"] = \"Put back the safety copy of your profiles from before MSUF 7.0.\""
+      },
+      {
+        "key": "Reset frame positions, sizes and visibility to the defaults.",
+        "stub": "L[\"Reset frame positions, sizes and visibility to the defaults.\"] = \"Reset frame positions, sizes and visibility to the defaults.\""
+      },
+      {
+        "key": "Start or stop the stutter monitor (on and off work too), or open its report.",
+        "stub": "L[\"Start or stop the stutter monitor (on and off work too), or open its report.\"] = \"Start or stop the stutter monitor (on and off work too), or open its report.\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\""
+      },
+      {
+        "key": "There is no frame '%s'. Try player, target, focus, pet, boss or priority.",
+        "stub": "L[\"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\"] = \"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\""
+      },
+      {
+        "key": "There is no profile '%s'. Type /msuf profile to list your profiles.",
+        "stub": "L[\"There is no profile '%s'. Type /msuf profile to list your profiles.\"] = \"There is no profile '%s'. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.",
+        "stub": "L[\"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\"] = \"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\""
+      },
+      {
+        "key": "This resets every setting in profile '%s', not just positions.",
+        "stub": "L[\"This resets every setting in profile '%s', not just positions.\"] = \"This resets every setting in profile '%s', not just positions.\""
+      },
+      {
+        "key": "Toggle pin on hovered group member",
+        "stub": "L[\"Toggle pin on hovered group member\"] = \"Toggle pin on hovered group member\""
       },
       {
         "key": "Toggle player cast-event and interrupt-feedback diagnostics.",
         "stub": "L[\"Toggle player cast-event and interrupt-feedback diagnostics.\"] = \"Toggle player cast-event and interrupt-feedback diagnostics.\""
+      },
+      {
+        "key": "Type %s to open MSUF.",
+        "stub": "L[\"Type %s to open MSUF.\"] = \"Type %s to open MSUF.\""
+      },
+      {
+        "key": "Type %s within %d seconds to confirm.",
+        "stub": "L[\"Type %s within %d seconds to confirm.\"] = \"Type %s within %d seconds to confirm.\""
+      },
+      {
+        "key": "Type /msuf help all to also list the developer commands.",
+        "stub": "L[\"Type /msuf help all to also list the developer commands.\"] = \"Type /msuf help all to also list the developer commands.\""
+      },
+      {
+        "key": "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Usage: /msuf load <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.",
+        "stub": "L[\"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\"] = \"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\""
+      },
+      {
+        "key": "Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.",
+        "stub": "L[\"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\"] = \"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\""
       }
     ],
     "esMX": [
       {
-        "key": "MSUF: Cannot restore the profile safety copy while in combat.",
-        "stub": "L[\"MSUF: Cannot restore the profile safety copy while in combat.\"] = \"MSUF: Cannot restore the profile safety copy while in combat.\""
+        "key": "  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.",
+        "stub": "L[\"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\"] = \"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\""
       },
       {
-        "key": "MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.",
-        "stub": "L[\"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\"] = \"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\""
+        "key": "%s arranges your Essential cooldowns. Attach your unit frames to them?",
+        "stub": "L[\"%s arranges your Essential cooldowns. Attach your unit frames to them?\"] = \"%s arranges your Essential cooldowns. Attach your unit frames to them?\""
       },
       {
-        "key": "MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.",
-        "stub": "L[\"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\"] = \"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\""
+        "key": "'%s' matches more than one profile. Type the full name.",
+        "stub": "L[\"'%s' matches more than one profile. Type the full name.\"] = \"'%s' matches more than one profile. Type the full name.\""
       },
       {
-        "key": "MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.",
-        "stub": "L[\"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\"] = \"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\""
+        "key": "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
+        "stub": "L[\"At the next logout or reload, save every profile so MSUF 6.5 can read it.\"] = \"At the next logout or reload, save every profile so MSUF 6.5 can read it.\""
       },
       {
-        "key": "MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.",
-        "stub": "L[\"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\"] = \"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\""
+        "key": "Attach",
+        "stub": "L[\"Attach\"] = \"Attach\""
       },
       {
-        "key": "MSUF: No pre-7.0 profile safety copy is available.",
-        "stub": "L[\"MSUF: No pre-7.0 profile safety copy is available.\"] = \"MSUF: No pre-7.0 profile safety copy is available.\""
+        "key": "Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.",
+        "stub": "L[\"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\"] = \"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\""
       },
       {
-        "key": "MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.",
-        "stub": "L[\"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\"] = \"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\""
+        "key": "Centered on",
+        "stub": "L[\"Centered on\"] = \"Centered on\""
       },
       {
-        "key": "MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.",
-        "stub": "L[\"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\"] = \"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\""
+        "key": "For the MSUF Suite commands, type /msuite help.",
+        "stub": "L[\"For the MSUF Suite commands, type /msuite help.\"] = \"For the MSUF Suite commands, type /msuite help.\""
       },
       {
-        "key": "MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.",
-        "stub": "L[\"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\"] = \"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\""
+        "key": "List, export or delete the profile backups MSUF keeps for recovery.",
+        "stub": "L[\"List, export or delete the profile backups MSUF keeps for recovery.\"] = \"List, export or delete the profile backups MSUF keeps for recovery.\""
       },
       {
-        "key": "MSUF: The profile safety copy could not be restored; no backup data was changed.",
-        "stub": "L[\"MSUF: The profile safety copy could not be restored; no backup data was changed.\"] = \"MSUF: The profile safety copy could not be restored; no backup data was changed.\""
+        "key": "MSUF Edit Mode is already off.",
+        "stub": "L[\"MSUF Edit Mode is already off.\"] = \"MSUF Edit Mode is already off.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\"] = \"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\""
+        "key": "Not available in combat.",
+        "stub": "L[\"Not available in combat.\"] = \"Not available in combat.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\"] = \"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\""
+        "key": "Old name of /msuf.",
+        "stub": "L[\"Old name of /msuf.\"] = \"Old name of /msuf.\""
       },
       {
-        "key": "MSUF: Usage: /msuf compatsave [off].",
-        "stub": "L[\"MSUF: Usage: /msuf compatsave [off].\"] = \"MSUF: Usage: /msuf compatsave [off].\""
+        "key": "Open setting",
+        "stub": "L[\"Open setting\"] = \"Open setting\""
       },
       {
-        "key": "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.",
-        "stub": "L[\"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\"] = \"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\""
+        "key": "Profile '%s' is already active.",
+        "stub": "L[\"Profile '%s' is already active.\"] = \"Profile '%s' is already active.\""
       },
       {
-        "key": "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.",
-        "stub": "L[\"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\"] = \"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\""
+        "key": "Profile '%s' will be deleted for good.",
+        "stub": "L[\"Profile '%s' will be deleted for good.\"] = \"Profile '%s' will be deleted for good.\""
       },
       {
-        "key": "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        "stub": "L[\"Restore the one-time pre-7.0 account profile safety copy after confirmation.\"] = \"Restore the one-time pre-7.0 account profile safety copy after confirmation.\""
+        "key": "Profiles are not loaded. Type /reload.",
+        "stub": "L[\"Profiles are not loaded. Type /reload.\"] = \"Profiles are not loaded. Type /reload.\""
       },
       {
-        "key": "Save every profile in full 6.50-compatible format at the next logout or reload.",
-        "stub": "L[\"Save every profile in full 6.50-compatible format at the next logout or reload.\"] = \"Save every profile in full 6.50-compatible format at the next logout or reload.\""
+        "key": "Put back the safety copy of your profiles from before MSUF 7.0.",
+        "stub": "L[\"Put back the safety copy of your profiles from before MSUF 7.0.\"] = \"Put back the safety copy of your profiles from before MSUF 7.0.\""
+      },
+      {
+        "key": "Reset frame positions, sizes and visibility to the defaults.",
+        "stub": "L[\"Reset frame positions, sizes and visibility to the defaults.\"] = \"Reset frame positions, sizes and visibility to the defaults.\""
+      },
+      {
+        "key": "Start or stop the stutter monitor (on and off work too), or open its report.",
+        "stub": "L[\"Start or stop the stutter monitor (on and off work too), or open its report.\"] = \"Start or stop the stutter monitor (on and off work too), or open its report.\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\""
+      },
+      {
+        "key": "There is no frame '%s'. Try player, target, focus, pet, boss or priority.",
+        "stub": "L[\"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\"] = \"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\""
+      },
+      {
+        "key": "There is no profile '%s'. Type /msuf profile to list your profiles.",
+        "stub": "L[\"There is no profile '%s'. Type /msuf profile to list your profiles.\"] = \"There is no profile '%s'. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.",
+        "stub": "L[\"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\"] = \"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\""
+      },
+      {
+        "key": "This resets every setting in profile '%s', not just positions.",
+        "stub": "L[\"This resets every setting in profile '%s', not just positions.\"] = \"This resets every setting in profile '%s', not just positions.\""
+      },
+      {
+        "key": "Toggle pin on hovered group member",
+        "stub": "L[\"Toggle pin on hovered group member\"] = \"Toggle pin on hovered group member\""
       },
       {
         "key": "Toggle player cast-event and interrupt-feedback diagnostics.",
         "stub": "L[\"Toggle player cast-event and interrupt-feedback diagnostics.\"] = \"Toggle player cast-event and interrupt-feedback diagnostics.\""
+      },
+      {
+        "key": "Type %s to open MSUF.",
+        "stub": "L[\"Type %s to open MSUF.\"] = \"Type %s to open MSUF.\""
+      },
+      {
+        "key": "Type %s within %d seconds to confirm.",
+        "stub": "L[\"Type %s within %d seconds to confirm.\"] = \"Type %s within %d seconds to confirm.\""
+      },
+      {
+        "key": "Type /msuf help all to also list the developer commands.",
+        "stub": "L[\"Type /msuf help all to also list the developer commands.\"] = \"Type /msuf help all to also list the developer commands.\""
+      },
+      {
+        "key": "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Usage: /msuf load <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.",
+        "stub": "L[\"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\"] = \"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\""
+      },
+      {
+        "key": "Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.",
+        "stub": "L[\"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\"] = \"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\""
       }
     ],
     "frFR": [
       {
-        "key": "MSUF: Cannot restore the profile safety copy while in combat.",
-        "stub": "L[\"MSUF: Cannot restore the profile safety copy while in combat.\"] = \"MSUF: Cannot restore the profile safety copy while in combat.\""
+        "key": "  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.",
+        "stub": "L[\"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\"] = \"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\""
       },
       {
-        "key": "MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.",
-        "stub": "L[\"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\"] = \"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\""
+        "key": "%s arranges your Essential cooldowns. Attach your unit frames to them?",
+        "stub": "L[\"%s arranges your Essential cooldowns. Attach your unit frames to them?\"] = \"%s arranges your Essential cooldowns. Attach your unit frames to them?\""
       },
       {
-        "key": "MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.",
-        "stub": "L[\"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\"] = \"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\""
+        "key": "'%s' matches more than one profile. Type the full name.",
+        "stub": "L[\"'%s' matches more than one profile. Type the full name.\"] = \"'%s' matches more than one profile. Type the full name.\""
       },
       {
-        "key": "MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.",
-        "stub": "L[\"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\"] = \"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\""
+        "key": "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
+        "stub": "L[\"At the next logout or reload, save every profile so MSUF 6.5 can read it.\"] = \"At the next logout or reload, save every profile so MSUF 6.5 can read it.\""
       },
       {
-        "key": "MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.",
-        "stub": "L[\"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\"] = \"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\""
+        "key": "Attach",
+        "stub": "L[\"Attach\"] = \"Attach\""
       },
       {
-        "key": "MSUF: No pre-7.0 profile safety copy is available.",
-        "stub": "L[\"MSUF: No pre-7.0 profile safety copy is available.\"] = \"MSUF: No pre-7.0 profile safety copy is available.\""
+        "key": "Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.",
+        "stub": "L[\"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\"] = \"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\""
       },
       {
-        "key": "MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.",
-        "stub": "L[\"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\"] = \"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\""
+        "key": "Centered on",
+        "stub": "L[\"Centered on\"] = \"Centered on\""
       },
       {
-        "key": "MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.",
-        "stub": "L[\"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\"] = \"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\""
+        "key": "For the MSUF Suite commands, type /msuite help.",
+        "stub": "L[\"For the MSUF Suite commands, type /msuite help.\"] = \"For the MSUF Suite commands, type /msuite help.\""
       },
       {
-        "key": "MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.",
-        "stub": "L[\"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\"] = \"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\""
+        "key": "List, export or delete the profile backups MSUF keeps for recovery.",
+        "stub": "L[\"List, export or delete the profile backups MSUF keeps for recovery.\"] = \"List, export or delete the profile backups MSUF keeps for recovery.\""
       },
       {
-        "key": "MSUF: The profile safety copy could not be restored; no backup data was changed.",
-        "stub": "L[\"MSUF: The profile safety copy could not be restored; no backup data was changed.\"] = \"MSUF: The profile safety copy could not be restored; no backup data was changed.\""
+        "key": "MSUF Edit Mode is already off.",
+        "stub": "L[\"MSUF Edit Mode is already off.\"] = \"MSUF Edit Mode is already off.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\"] = \"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\""
+        "key": "Not available in combat.",
+        "stub": "L[\"Not available in combat.\"] = \"Not available in combat.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\"] = \"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\""
+        "key": "Old name of /msuf.",
+        "stub": "L[\"Old name of /msuf.\"] = \"Old name of /msuf.\""
       },
       {
-        "key": "MSUF: Usage: /msuf compatsave [off].",
-        "stub": "L[\"MSUF: Usage: /msuf compatsave [off].\"] = \"MSUF: Usage: /msuf compatsave [off].\""
+        "key": "Open setting",
+        "stub": "L[\"Open setting\"] = \"Open setting\""
       },
       {
-        "key": "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.",
-        "stub": "L[\"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\"] = \"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\""
+        "key": "Profile '%s' is already active.",
+        "stub": "L[\"Profile '%s' is already active.\"] = \"Profile '%s' is already active.\""
       },
       {
-        "key": "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.",
-        "stub": "L[\"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\"] = \"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\""
+        "key": "Profile '%s' will be deleted for good.",
+        "stub": "L[\"Profile '%s' will be deleted for good.\"] = \"Profile '%s' will be deleted for good.\""
       },
       {
-        "key": "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        "stub": "L[\"Restore the one-time pre-7.0 account profile safety copy after confirmation.\"] = \"Restore the one-time pre-7.0 account profile safety copy after confirmation.\""
+        "key": "Profiles are not loaded. Type /reload.",
+        "stub": "L[\"Profiles are not loaded. Type /reload.\"] = \"Profiles are not loaded. Type /reload.\""
       },
       {
-        "key": "Save every profile in full 6.50-compatible format at the next logout or reload.",
-        "stub": "L[\"Save every profile in full 6.50-compatible format at the next logout or reload.\"] = \"Save every profile in full 6.50-compatible format at the next logout or reload.\""
+        "key": "Put back the safety copy of your profiles from before MSUF 7.0.",
+        "stub": "L[\"Put back the safety copy of your profiles from before MSUF 7.0.\"] = \"Put back the safety copy of your profiles from before MSUF 7.0.\""
+      },
+      {
+        "key": "Reset frame positions, sizes and visibility to the defaults.",
+        "stub": "L[\"Reset frame positions, sizes and visibility to the defaults.\"] = \"Reset frame positions, sizes and visibility to the defaults.\""
+      },
+      {
+        "key": "Start or stop the stutter monitor (on and off work too), or open its report.",
+        "stub": "L[\"Start or stop the stutter monitor (on and off work too), or open its report.\"] = \"Start or stop the stutter monitor (on and off work too), or open its report.\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\""
+      },
+      {
+        "key": "There is no frame '%s'. Try player, target, focus, pet, boss or priority.",
+        "stub": "L[\"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\"] = \"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\""
+      },
+      {
+        "key": "There is no profile '%s'. Type /msuf profile to list your profiles.",
+        "stub": "L[\"There is no profile '%s'. Type /msuf profile to list your profiles.\"] = \"There is no profile '%s'. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.",
+        "stub": "L[\"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\"] = \"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\""
+      },
+      {
+        "key": "This resets every setting in profile '%s', not just positions.",
+        "stub": "L[\"This resets every setting in profile '%s', not just positions.\"] = \"This resets every setting in profile '%s', not just positions.\""
+      },
+      {
+        "key": "Toggle pin on hovered group member",
+        "stub": "L[\"Toggle pin on hovered group member\"] = \"Toggle pin on hovered group member\""
       },
       {
         "key": "Toggle player cast-event and interrupt-feedback diagnostics.",
         "stub": "L[\"Toggle player cast-event and interrupt-feedback diagnostics.\"] = \"Toggle player cast-event and interrupt-feedback diagnostics.\""
+      },
+      {
+        "key": "Type %s to open MSUF.",
+        "stub": "L[\"Type %s to open MSUF.\"] = \"Type %s to open MSUF.\""
+      },
+      {
+        "key": "Type %s within %d seconds to confirm.",
+        "stub": "L[\"Type %s within %d seconds to confirm.\"] = \"Type %s within %d seconds to confirm.\""
+      },
+      {
+        "key": "Type /msuf help all to also list the developer commands.",
+        "stub": "L[\"Type /msuf help all to also list the developer commands.\"] = \"Type /msuf help all to also list the developer commands.\""
+      },
+      {
+        "key": "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Usage: /msuf load <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.",
+        "stub": "L[\"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\"] = \"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\""
+      },
+      {
+        "key": "Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.",
+        "stub": "L[\"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\"] = \"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\""
       }
     ],
     "itIT": [
       {
-        "key": "MSUF: Cannot restore the profile safety copy while in combat.",
-        "stub": "L[\"MSUF: Cannot restore the profile safety copy while in combat.\"] = \"MSUF: Cannot restore the profile safety copy while in combat.\""
+        "key": "  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.",
+        "stub": "L[\"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\"] = \"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\""
       },
       {
-        "key": "MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.",
-        "stub": "L[\"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\"] = \"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\""
+        "key": "%s arranges your Essential cooldowns. Attach your unit frames to them?",
+        "stub": "L[\"%s arranges your Essential cooldowns. Attach your unit frames to them?\"] = \"%s arranges your Essential cooldowns. Attach your unit frames to them?\""
       },
       {
-        "key": "MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.",
-        "stub": "L[\"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\"] = \"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\""
+        "key": "'%s' matches more than one profile. Type the full name.",
+        "stub": "L[\"'%s' matches more than one profile. Type the full name.\"] = \"'%s' matches more than one profile. Type the full name.\""
       },
       {
-        "key": "MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.",
-        "stub": "L[\"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\"] = \"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\""
+        "key": "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
+        "stub": "L[\"At the next logout or reload, save every profile so MSUF 6.5 can read it.\"] = \"At the next logout or reload, save every profile so MSUF 6.5 can read it.\""
       },
       {
-        "key": "MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.",
-        "stub": "L[\"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\"] = \"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\""
+        "key": "Attach",
+        "stub": "L[\"Attach\"] = \"Attach\""
       },
       {
-        "key": "MSUF: No pre-7.0 profile safety copy is available.",
-        "stub": "L[\"MSUF: No pre-7.0 profile safety copy is available.\"] = \"MSUF: No pre-7.0 profile safety copy is available.\""
+        "key": "Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.",
+        "stub": "L[\"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\"] = \"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\""
       },
       {
-        "key": "MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.",
-        "stub": "L[\"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\"] = \"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\""
+        "key": "Centered on",
+        "stub": "L[\"Centered on\"] = \"Centered on\""
       },
       {
-        "key": "MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.",
-        "stub": "L[\"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\"] = \"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\""
+        "key": "For the MSUF Suite commands, type /msuite help.",
+        "stub": "L[\"For the MSUF Suite commands, type /msuite help.\"] = \"For the MSUF Suite commands, type /msuite help.\""
       },
       {
-        "key": "MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.",
-        "stub": "L[\"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\"] = \"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\""
+        "key": "List, export or delete the profile backups MSUF keeps for recovery.",
+        "stub": "L[\"List, export or delete the profile backups MSUF keeps for recovery.\"] = \"List, export or delete the profile backups MSUF keeps for recovery.\""
       },
       {
-        "key": "MSUF: The profile safety copy could not be restored; no backup data was changed.",
-        "stub": "L[\"MSUF: The profile safety copy could not be restored; no backup data was changed.\"] = \"MSUF: The profile safety copy could not be restored; no backup data was changed.\""
+        "key": "MSUF Edit Mode is already off.",
+        "stub": "L[\"MSUF Edit Mode is already off.\"] = \"MSUF Edit Mode is already off.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\"] = \"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\""
+        "key": "Not available in combat.",
+        "stub": "L[\"Not available in combat.\"] = \"Not available in combat.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\"] = \"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\""
+        "key": "Old name of /msuf.",
+        "stub": "L[\"Old name of /msuf.\"] = \"Old name of /msuf.\""
       },
       {
-        "key": "MSUF: Usage: /msuf compatsave [off].",
-        "stub": "L[\"MSUF: Usage: /msuf compatsave [off].\"] = \"MSUF: Usage: /msuf compatsave [off].\""
+        "key": "Open setting",
+        "stub": "L[\"Open setting\"] = \"Open setting\""
       },
       {
-        "key": "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.",
-        "stub": "L[\"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\"] = \"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\""
+        "key": "Profile '%s' is already active.",
+        "stub": "L[\"Profile '%s' is already active.\"] = \"Profile '%s' is already active.\""
       },
       {
-        "key": "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.",
-        "stub": "L[\"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\"] = \"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\""
+        "key": "Profile '%s' will be deleted for good.",
+        "stub": "L[\"Profile '%s' will be deleted for good.\"] = \"Profile '%s' will be deleted for good.\""
       },
       {
-        "key": "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        "stub": "L[\"Restore the one-time pre-7.0 account profile safety copy after confirmation.\"] = \"Restore the one-time pre-7.0 account profile safety copy after confirmation.\""
+        "key": "Profiles are not loaded. Type /reload.",
+        "stub": "L[\"Profiles are not loaded. Type /reload.\"] = \"Profiles are not loaded. Type /reload.\""
       },
       {
-        "key": "Save every profile in full 6.50-compatible format at the next logout or reload.",
-        "stub": "L[\"Save every profile in full 6.50-compatible format at the next logout or reload.\"] = \"Save every profile in full 6.50-compatible format at the next logout or reload.\""
+        "key": "Put back the safety copy of your profiles from before MSUF 7.0.",
+        "stub": "L[\"Put back the safety copy of your profiles from before MSUF 7.0.\"] = \"Put back the safety copy of your profiles from before MSUF 7.0.\""
+      },
+      {
+        "key": "Reset frame positions, sizes and visibility to the defaults.",
+        "stub": "L[\"Reset frame positions, sizes and visibility to the defaults.\"] = \"Reset frame positions, sizes and visibility to the defaults.\""
+      },
+      {
+        "key": "Start or stop the stutter monitor (on and off work too), or open its report.",
+        "stub": "L[\"Start or stop the stutter monitor (on and off work too), or open its report.\"] = \"Start or stop the stutter monitor (on and off work too), or open its report.\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\""
+      },
+      {
+        "key": "There is no frame '%s'. Try player, target, focus, pet, boss or priority.",
+        "stub": "L[\"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\"] = \"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\""
+      },
+      {
+        "key": "There is no profile '%s'. Type /msuf profile to list your profiles.",
+        "stub": "L[\"There is no profile '%s'. Type /msuf profile to list your profiles.\"] = \"There is no profile '%s'. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.",
+        "stub": "L[\"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\"] = \"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\""
+      },
+      {
+        "key": "This resets every setting in profile '%s', not just positions.",
+        "stub": "L[\"This resets every setting in profile '%s', not just positions.\"] = \"This resets every setting in profile '%s', not just positions.\""
+      },
+      {
+        "key": "Toggle pin on hovered group member",
+        "stub": "L[\"Toggle pin on hovered group member\"] = \"Toggle pin on hovered group member\""
       },
       {
         "key": "Toggle player cast-event and interrupt-feedback diagnostics.",
         "stub": "L[\"Toggle player cast-event and interrupt-feedback diagnostics.\"] = \"Toggle player cast-event and interrupt-feedback diagnostics.\""
+      },
+      {
+        "key": "Type %s to open MSUF.",
+        "stub": "L[\"Type %s to open MSUF.\"] = \"Type %s to open MSUF.\""
+      },
+      {
+        "key": "Type %s within %d seconds to confirm.",
+        "stub": "L[\"Type %s within %d seconds to confirm.\"] = \"Type %s within %d seconds to confirm.\""
+      },
+      {
+        "key": "Type /msuf help all to also list the developer commands.",
+        "stub": "L[\"Type /msuf help all to also list the developer commands.\"] = \"Type /msuf help all to also list the developer commands.\""
+      },
+      {
+        "key": "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Usage: /msuf load <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.",
+        "stub": "L[\"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\"] = \"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\""
+      },
+      {
+        "key": "Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.",
+        "stub": "L[\"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\"] = \"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\""
       }
     ],
     "koKR": [
       {
-        "key": "MSUF: Cannot restore the profile safety copy while in combat.",
-        "stub": "L[\"MSUF: Cannot restore the profile safety copy while in combat.\"] = \"MSUF: Cannot restore the profile safety copy while in combat.\""
+        "key": "  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.",
+        "stub": "L[\"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\"] = \"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\""
       },
       {
-        "key": "MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.",
-        "stub": "L[\"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\"] = \"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\""
+        "key": "%s arranges your Essential cooldowns. Attach your unit frames to them?",
+        "stub": "L[\"%s arranges your Essential cooldowns. Attach your unit frames to them?\"] = \"%s arranges your Essential cooldowns. Attach your unit frames to them?\""
       },
       {
-        "key": "MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.",
-        "stub": "L[\"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\"] = \"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\""
+        "key": "'%s' matches more than one profile. Type the full name.",
+        "stub": "L[\"'%s' matches more than one profile. Type the full name.\"] = \"'%s' matches more than one profile. Type the full name.\""
       },
       {
-        "key": "MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.",
-        "stub": "L[\"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\"] = \"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\""
+        "key": "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
+        "stub": "L[\"At the next logout or reload, save every profile so MSUF 6.5 can read it.\"] = \"At the next logout or reload, save every profile so MSUF 6.5 can read it.\""
       },
       {
-        "key": "MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.",
-        "stub": "L[\"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\"] = \"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\""
+        "key": "Attach",
+        "stub": "L[\"Attach\"] = \"Attach\""
       },
       {
-        "key": "MSUF: No pre-7.0 profile safety copy is available.",
-        "stub": "L[\"MSUF: No pre-7.0 profile safety copy is available.\"] = \"MSUF: No pre-7.0 profile safety copy is available.\""
+        "key": "Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.",
+        "stub": "L[\"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\"] = \"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\""
       },
       {
-        "key": "MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.",
-        "stub": "L[\"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\"] = \"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\""
+        "key": "Centered on",
+        "stub": "L[\"Centered on\"] = \"Centered on\""
       },
       {
-        "key": "MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.",
-        "stub": "L[\"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\"] = \"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\""
+        "key": "For the MSUF Suite commands, type /msuite help.",
+        "stub": "L[\"For the MSUF Suite commands, type /msuite help.\"] = \"For the MSUF Suite commands, type /msuite help.\""
       },
       {
-        "key": "MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.",
-        "stub": "L[\"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\"] = \"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\""
+        "key": "List, export or delete the profile backups MSUF keeps for recovery.",
+        "stub": "L[\"List, export or delete the profile backups MSUF keeps for recovery.\"] = \"List, export or delete the profile backups MSUF keeps for recovery.\""
       },
       {
-        "key": "MSUF: The profile safety copy could not be restored; no backup data was changed.",
-        "stub": "L[\"MSUF: The profile safety copy could not be restored; no backup data was changed.\"] = \"MSUF: The profile safety copy could not be restored; no backup data was changed.\""
+        "key": "MSUF Edit Mode is already off.",
+        "stub": "L[\"MSUF Edit Mode is already off.\"] = \"MSUF Edit Mode is already off.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\"] = \"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\""
+        "key": "Not available in combat.",
+        "stub": "L[\"Not available in combat.\"] = \"Not available in combat.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\"] = \"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\""
+        "key": "Old name of /msuf.",
+        "stub": "L[\"Old name of /msuf.\"] = \"Old name of /msuf.\""
       },
       {
-        "key": "MSUF: Usage: /msuf compatsave [off].",
-        "stub": "L[\"MSUF: Usage: /msuf compatsave [off].\"] = \"MSUF: Usage: /msuf compatsave [off].\""
+        "key": "Open setting",
+        "stub": "L[\"Open setting\"] = \"Open setting\""
       },
       {
-        "key": "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.",
-        "stub": "L[\"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\"] = \"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\""
+        "key": "Profile '%s' is already active.",
+        "stub": "L[\"Profile '%s' is already active.\"] = \"Profile '%s' is already active.\""
       },
       {
-        "key": "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.",
-        "stub": "L[\"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\"] = \"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\""
+        "key": "Profile '%s' will be deleted for good.",
+        "stub": "L[\"Profile '%s' will be deleted for good.\"] = \"Profile '%s' will be deleted for good.\""
       },
       {
-        "key": "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        "stub": "L[\"Restore the one-time pre-7.0 account profile safety copy after confirmation.\"] = \"Restore the one-time pre-7.0 account profile safety copy after confirmation.\""
+        "key": "Profiles are not loaded. Type /reload.",
+        "stub": "L[\"Profiles are not loaded. Type /reload.\"] = \"Profiles are not loaded. Type /reload.\""
       },
       {
-        "key": "Save every profile in full 6.50-compatible format at the next logout or reload.",
-        "stub": "L[\"Save every profile in full 6.50-compatible format at the next logout or reload.\"] = \"Save every profile in full 6.50-compatible format at the next logout or reload.\""
+        "key": "Put back the safety copy of your profiles from before MSUF 7.0.",
+        "stub": "L[\"Put back the safety copy of your profiles from before MSUF 7.0.\"] = \"Put back the safety copy of your profiles from before MSUF 7.0.\""
+      },
+      {
+        "key": "Reset frame positions, sizes and visibility to the defaults.",
+        "stub": "L[\"Reset frame positions, sizes and visibility to the defaults.\"] = \"Reset frame positions, sizes and visibility to the defaults.\""
+      },
+      {
+        "key": "Start or stop the stutter monitor (on and off work too), or open its report.",
+        "stub": "L[\"Start or stop the stutter monitor (on and off work too), or open its report.\"] = \"Start or stop the stutter monitor (on and off work too), or open its report.\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\""
+      },
+      {
+        "key": "There is no frame '%s'. Try player, target, focus, pet, boss or priority.",
+        "stub": "L[\"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\"] = \"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\""
+      },
+      {
+        "key": "There is no profile '%s'. Type /msuf profile to list your profiles.",
+        "stub": "L[\"There is no profile '%s'. Type /msuf profile to list your profiles.\"] = \"There is no profile '%s'. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.",
+        "stub": "L[\"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\"] = \"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\""
+      },
+      {
+        "key": "This resets every setting in profile '%s', not just positions.",
+        "stub": "L[\"This resets every setting in profile '%s', not just positions.\"] = \"This resets every setting in profile '%s', not just positions.\""
+      },
+      {
+        "key": "Toggle pin on hovered group member",
+        "stub": "L[\"Toggle pin on hovered group member\"] = \"Toggle pin on hovered group member\""
       },
       {
         "key": "Toggle player cast-event and interrupt-feedback diagnostics.",
         "stub": "L[\"Toggle player cast-event and interrupt-feedback diagnostics.\"] = \"Toggle player cast-event and interrupt-feedback diagnostics.\""
+      },
+      {
+        "key": "Type %s to open MSUF.",
+        "stub": "L[\"Type %s to open MSUF.\"] = \"Type %s to open MSUF.\""
+      },
+      {
+        "key": "Type %s within %d seconds to confirm.",
+        "stub": "L[\"Type %s within %d seconds to confirm.\"] = \"Type %s within %d seconds to confirm.\""
+      },
+      {
+        "key": "Type /msuf help all to also list the developer commands.",
+        "stub": "L[\"Type /msuf help all to also list the developer commands.\"] = \"Type /msuf help all to also list the developer commands.\""
+      },
+      {
+        "key": "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Usage: /msuf load <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.",
+        "stub": "L[\"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\"] = \"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\""
+      },
+      {
+        "key": "Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.",
+        "stub": "L[\"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\"] = \"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\""
       }
     ],
     "ptBR": [
       {
-        "key": "MSUF: Cannot restore the profile safety copy while in combat.",
-        "stub": "L[\"MSUF: Cannot restore the profile safety copy while in combat.\"] = \"MSUF: Cannot restore the profile safety copy while in combat.\""
+        "key": "  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.",
+        "stub": "L[\"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\"] = \"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\""
       },
       {
-        "key": "MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.",
-        "stub": "L[\"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\"] = \"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\""
+        "key": "%s arranges your Essential cooldowns. Attach your unit frames to them?",
+        "stub": "L[\"%s arranges your Essential cooldowns. Attach your unit frames to them?\"] = \"%s arranges your Essential cooldowns. Attach your unit frames to them?\""
       },
       {
-        "key": "MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.",
-        "stub": "L[\"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\"] = \"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\""
+        "key": "'%s' matches more than one profile. Type the full name.",
+        "stub": "L[\"'%s' matches more than one profile. Type the full name.\"] = \"'%s' matches more than one profile. Type the full name.\""
       },
       {
-        "key": "MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.",
-        "stub": "L[\"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\"] = \"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\""
+        "key": "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
+        "stub": "L[\"At the next logout or reload, save every profile so MSUF 6.5 can read it.\"] = \"At the next logout or reload, save every profile so MSUF 6.5 can read it.\""
       },
       {
-        "key": "MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.",
-        "stub": "L[\"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\"] = \"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\""
+        "key": "Attach",
+        "stub": "L[\"Attach\"] = \"Attach\""
       },
       {
-        "key": "MSUF: No pre-7.0 profile safety copy is available.",
-        "stub": "L[\"MSUF: No pre-7.0 profile safety copy is available.\"] = \"MSUF: No pre-7.0 profile safety copy is available.\""
+        "key": "Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.",
+        "stub": "L[\"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\"] = \"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\""
       },
       {
-        "key": "MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.",
-        "stub": "L[\"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\"] = \"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\""
+        "key": "Centered on",
+        "stub": "L[\"Centered on\"] = \"Centered on\""
       },
       {
-        "key": "MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.",
-        "stub": "L[\"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\"] = \"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\""
+        "key": "For the MSUF Suite commands, type /msuite help.",
+        "stub": "L[\"For the MSUF Suite commands, type /msuite help.\"] = \"For the MSUF Suite commands, type /msuite help.\""
       },
       {
-        "key": "MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.",
-        "stub": "L[\"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\"] = \"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\""
+        "key": "List, export or delete the profile backups MSUF keeps for recovery.",
+        "stub": "L[\"List, export or delete the profile backups MSUF keeps for recovery.\"] = \"List, export or delete the profile backups MSUF keeps for recovery.\""
       },
       {
-        "key": "MSUF: The profile safety copy could not be restored; no backup data was changed.",
-        "stub": "L[\"MSUF: The profile safety copy could not be restored; no backup data was changed.\"] = \"MSUF: The profile safety copy could not be restored; no backup data was changed.\""
+        "key": "MSUF Edit Mode is already off.",
+        "stub": "L[\"MSUF Edit Mode is already off.\"] = \"MSUF Edit Mode is already off.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\"] = \"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\""
+        "key": "Not available in combat.",
+        "stub": "L[\"Not available in combat.\"] = \"Not available in combat.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\"] = \"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\""
+        "key": "Old name of /msuf.",
+        "stub": "L[\"Old name of /msuf.\"] = \"Old name of /msuf.\""
       },
       {
-        "key": "MSUF: Usage: /msuf compatsave [off].",
-        "stub": "L[\"MSUF: Usage: /msuf compatsave [off].\"] = \"MSUF: Usage: /msuf compatsave [off].\""
+        "key": "Open setting",
+        "stub": "L[\"Open setting\"] = \"Open setting\""
       },
       {
-        "key": "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.",
-        "stub": "L[\"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\"] = \"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\""
+        "key": "Profile '%s' is already active.",
+        "stub": "L[\"Profile '%s' is already active.\"] = \"Profile '%s' is already active.\""
       },
       {
-        "key": "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.",
-        "stub": "L[\"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\"] = \"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\""
+        "key": "Profile '%s' will be deleted for good.",
+        "stub": "L[\"Profile '%s' will be deleted for good.\"] = \"Profile '%s' will be deleted for good.\""
       },
       {
-        "key": "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        "stub": "L[\"Restore the one-time pre-7.0 account profile safety copy after confirmation.\"] = \"Restore the one-time pre-7.0 account profile safety copy after confirmation.\""
+        "key": "Profiles are not loaded. Type /reload.",
+        "stub": "L[\"Profiles are not loaded. Type /reload.\"] = \"Profiles are not loaded. Type /reload.\""
       },
       {
-        "key": "Save every profile in full 6.50-compatible format at the next logout or reload.",
-        "stub": "L[\"Save every profile in full 6.50-compatible format at the next logout or reload.\"] = \"Save every profile in full 6.50-compatible format at the next logout or reload.\""
+        "key": "Put back the safety copy of your profiles from before MSUF 7.0.",
+        "stub": "L[\"Put back the safety copy of your profiles from before MSUF 7.0.\"] = \"Put back the safety copy of your profiles from before MSUF 7.0.\""
+      },
+      {
+        "key": "Reset frame positions, sizes and visibility to the defaults.",
+        "stub": "L[\"Reset frame positions, sizes and visibility to the defaults.\"] = \"Reset frame positions, sizes and visibility to the defaults.\""
+      },
+      {
+        "key": "Start or stop the stutter monitor (on and off work too), or open its report.",
+        "stub": "L[\"Start or stop the stutter monitor (on and off work too), or open its report.\"] = \"Start or stop the stutter monitor (on and off work too), or open its report.\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\""
+      },
+      {
+        "key": "There is no frame '%s'. Try player, target, focus, pet, boss or priority.",
+        "stub": "L[\"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\"] = \"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\""
+      },
+      {
+        "key": "There is no profile '%s'. Type /msuf profile to list your profiles.",
+        "stub": "L[\"There is no profile '%s'. Type /msuf profile to list your profiles.\"] = \"There is no profile '%s'. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.",
+        "stub": "L[\"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\"] = \"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\""
+      },
+      {
+        "key": "This resets every setting in profile '%s', not just positions.",
+        "stub": "L[\"This resets every setting in profile '%s', not just positions.\"] = \"This resets every setting in profile '%s', not just positions.\""
+      },
+      {
+        "key": "Toggle pin on hovered group member",
+        "stub": "L[\"Toggle pin on hovered group member\"] = \"Toggle pin on hovered group member\""
       },
       {
         "key": "Toggle player cast-event and interrupt-feedback diagnostics.",
         "stub": "L[\"Toggle player cast-event and interrupt-feedback diagnostics.\"] = \"Toggle player cast-event and interrupt-feedback diagnostics.\""
+      },
+      {
+        "key": "Type %s to open MSUF.",
+        "stub": "L[\"Type %s to open MSUF.\"] = \"Type %s to open MSUF.\""
+      },
+      {
+        "key": "Type %s within %d seconds to confirm.",
+        "stub": "L[\"Type %s within %d seconds to confirm.\"] = \"Type %s within %d seconds to confirm.\""
+      },
+      {
+        "key": "Type /msuf help all to also list the developer commands.",
+        "stub": "L[\"Type /msuf help all to also list the developer commands.\"] = \"Type /msuf help all to also list the developer commands.\""
+      },
+      {
+        "key": "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Usage: /msuf load <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.",
+        "stub": "L[\"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\"] = \"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\""
+      },
+      {
+        "key": "Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.",
+        "stub": "L[\"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\"] = \"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\""
       }
     ],
     "ruRU": [
       {
-        "key": "MSUF: Cannot restore the profile safety copy while in combat.",
-        "stub": "L[\"MSUF: Cannot restore the profile safety copy while in combat.\"] = \"MSUF: Cannot restore the profile safety copy while in combat.\""
+        "key": "  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.",
+        "stub": "L[\"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\"] = \"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\""
       },
       {
-        "key": "MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.",
-        "stub": "L[\"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\"] = \"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\""
+        "key": "%s arranges your Essential cooldowns. Attach your unit frames to them?",
+        "stub": "L[\"%s arranges your Essential cooldowns. Attach your unit frames to them?\"] = \"%s arranges your Essential cooldowns. Attach your unit frames to them?\""
       },
       {
-        "key": "MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.",
-        "stub": "L[\"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\"] = \"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\""
+        "key": "'%s' matches more than one profile. Type the full name.",
+        "stub": "L[\"'%s' matches more than one profile. Type the full name.\"] = \"'%s' matches more than one profile. Type the full name.\""
       },
       {
-        "key": "MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.",
-        "stub": "L[\"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\"] = \"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\""
+        "key": "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
+        "stub": "L[\"At the next logout or reload, save every profile so MSUF 6.5 can read it.\"] = \"At the next logout or reload, save every profile so MSUF 6.5 can read it.\""
       },
       {
-        "key": "MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.",
-        "stub": "L[\"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\"] = \"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\""
+        "key": "Attach",
+        "stub": "L[\"Attach\"] = \"Attach\""
       },
       {
-        "key": "MSUF: No pre-7.0 profile safety copy is available.",
-        "stub": "L[\"MSUF: No pre-7.0 profile safety copy is available.\"] = \"MSUF: No pre-7.0 profile safety copy is available.\""
+        "key": "Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.",
+        "stub": "L[\"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\"] = \"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\""
       },
       {
-        "key": "MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.",
-        "stub": "L[\"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\"] = \"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\""
+        "key": "Centered on",
+        "stub": "L[\"Centered on\"] = \"Centered on\""
       },
       {
-        "key": "MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.",
-        "stub": "L[\"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\"] = \"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\""
+        "key": "For the MSUF Suite commands, type /msuite help.",
+        "stub": "L[\"For the MSUF Suite commands, type /msuite help.\"] = \"For the MSUF Suite commands, type /msuite help.\""
       },
       {
-        "key": "MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.",
-        "stub": "L[\"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\"] = \"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\""
+        "key": "List, export or delete the profile backups MSUF keeps for recovery.",
+        "stub": "L[\"List, export or delete the profile backups MSUF keeps for recovery.\"] = \"List, export or delete the profile backups MSUF keeps for recovery.\""
       },
       {
-        "key": "MSUF: The profile safety copy could not be restored; no backup data was changed.",
-        "stub": "L[\"MSUF: The profile safety copy could not be restored; no backup data was changed.\"] = \"MSUF: The profile safety copy could not be restored; no backup data was changed.\""
+        "key": "MSUF Edit Mode is already off.",
+        "stub": "L[\"MSUF Edit Mode is already off.\"] = \"MSUF Edit Mode is already off.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\"] = \"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\""
+        "key": "Not available in combat.",
+        "stub": "L[\"Not available in combat.\"] = \"Not available in combat.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\"] = \"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\""
+        "key": "Old name of /msuf.",
+        "stub": "L[\"Old name of /msuf.\"] = \"Old name of /msuf.\""
       },
       {
-        "key": "MSUF: Usage: /msuf compatsave [off].",
-        "stub": "L[\"MSUF: Usage: /msuf compatsave [off].\"] = \"MSUF: Usage: /msuf compatsave [off].\""
+        "key": "Open setting",
+        "stub": "L[\"Open setting\"] = \"Open setting\""
       },
       {
-        "key": "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.",
-        "stub": "L[\"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\"] = \"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\""
+        "key": "Profile '%s' is already active.",
+        "stub": "L[\"Profile '%s' is already active.\"] = \"Profile '%s' is already active.\""
       },
       {
-        "key": "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.",
-        "stub": "L[\"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\"] = \"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\""
+        "key": "Profile '%s' will be deleted for good.",
+        "stub": "L[\"Profile '%s' will be deleted for good.\"] = \"Profile '%s' will be deleted for good.\""
       },
       {
-        "key": "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        "stub": "L[\"Restore the one-time pre-7.0 account profile safety copy after confirmation.\"] = \"Restore the one-time pre-7.0 account profile safety copy after confirmation.\""
+        "key": "Profiles are not loaded. Type /reload.",
+        "stub": "L[\"Profiles are not loaded. Type /reload.\"] = \"Profiles are not loaded. Type /reload.\""
       },
       {
-        "key": "Save every profile in full 6.50-compatible format at the next logout or reload.",
-        "stub": "L[\"Save every profile in full 6.50-compatible format at the next logout or reload.\"] = \"Save every profile in full 6.50-compatible format at the next logout or reload.\""
+        "key": "Put back the safety copy of your profiles from before MSUF 7.0.",
+        "stub": "L[\"Put back the safety copy of your profiles from before MSUF 7.0.\"] = \"Put back the safety copy of your profiles from before MSUF 7.0.\""
+      },
+      {
+        "key": "Reset frame positions, sizes and visibility to the defaults.",
+        "stub": "L[\"Reset frame positions, sizes and visibility to the defaults.\"] = \"Reset frame positions, sizes and visibility to the defaults.\""
+      },
+      {
+        "key": "Start or stop the stutter monitor (on and off work too), or open its report.",
+        "stub": "L[\"Start or stop the stutter monitor (on and off work too), or open its report.\"] = \"Start or stop the stutter monitor (on and off work too), or open its report.\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\""
+      },
+      {
+        "key": "There is no frame '%s'. Try player, target, focus, pet, boss or priority.",
+        "stub": "L[\"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\"] = \"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\""
+      },
+      {
+        "key": "There is no profile '%s'. Type /msuf profile to list your profiles.",
+        "stub": "L[\"There is no profile '%s'. Type /msuf profile to list your profiles.\"] = \"There is no profile '%s'. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.",
+        "stub": "L[\"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\"] = \"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\""
+      },
+      {
+        "key": "This resets every setting in profile '%s', not just positions.",
+        "stub": "L[\"This resets every setting in profile '%s', not just positions.\"] = \"This resets every setting in profile '%s', not just positions.\""
+      },
+      {
+        "key": "Toggle pin on hovered group member",
+        "stub": "L[\"Toggle pin on hovered group member\"] = \"Toggle pin on hovered group member\""
       },
       {
         "key": "Toggle player cast-event and interrupt-feedback diagnostics.",
         "stub": "L[\"Toggle player cast-event and interrupt-feedback diagnostics.\"] = \"Toggle player cast-event and interrupt-feedback diagnostics.\""
+      },
+      {
+        "key": "Type %s to open MSUF.",
+        "stub": "L[\"Type %s to open MSUF.\"] = \"Type %s to open MSUF.\""
+      },
+      {
+        "key": "Type %s within %d seconds to confirm.",
+        "stub": "L[\"Type %s within %d seconds to confirm.\"] = \"Type %s within %d seconds to confirm.\""
+      },
+      {
+        "key": "Type /msuf help all to also list the developer commands.",
+        "stub": "L[\"Type /msuf help all to also list the developer commands.\"] = \"Type /msuf help all to also list the developer commands.\""
+      },
+      {
+        "key": "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Usage: /msuf load <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.",
+        "stub": "L[\"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\"] = \"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\""
+      },
+      {
+        "key": "Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.",
+        "stub": "L[\"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\"] = \"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\""
       }
     ],
     "zhCN": [
       {
-        "key": "MSUF: Cannot restore the profile safety copy while in combat.",
-        "stub": "L[\"MSUF: Cannot restore the profile safety copy while in combat.\"] = \"MSUF: Cannot restore the profile safety copy while in combat.\""
+        "key": "  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.",
+        "stub": "L[\"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\"] = \"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\""
       },
       {
-        "key": "MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.",
-        "stub": "L[\"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\"] = \"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\""
+        "key": "%s arranges your Essential cooldowns. Attach your unit frames to them?",
+        "stub": "L[\"%s arranges your Essential cooldowns. Attach your unit frames to them?\"] = \"%s arranges your Essential cooldowns. Attach your unit frames to them?\""
       },
       {
-        "key": "MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.",
-        "stub": "L[\"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\"] = \"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\""
+        "key": "'%s' matches more than one profile. Type the full name.",
+        "stub": "L[\"'%s' matches more than one profile. Type the full name.\"] = \"'%s' matches more than one profile. Type the full name.\""
       },
       {
-        "key": "MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.",
-        "stub": "L[\"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\"] = \"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\""
+        "key": "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
+        "stub": "L[\"At the next logout or reload, save every profile so MSUF 6.5 can read it.\"] = \"At the next logout or reload, save every profile so MSUF 6.5 can read it.\""
       },
       {
-        "key": "MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.",
-        "stub": "L[\"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\"] = \"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\""
+        "key": "Attach",
+        "stub": "L[\"Attach\"] = \"Attach\""
       },
       {
-        "key": "MSUF: No pre-7.0 profile safety copy is available.",
-        "stub": "L[\"MSUF: No pre-7.0 profile safety copy is available.\"] = \"MSUF: No pre-7.0 profile safety copy is available.\""
+        "key": "Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.",
+        "stub": "L[\"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\"] = \"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\""
       },
       {
-        "key": "MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.",
-        "stub": "L[\"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\"] = \"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\""
+        "key": "Centered on",
+        "stub": "L[\"Centered on\"] = \"Centered on\""
       },
       {
-        "key": "MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.",
-        "stub": "L[\"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\"] = \"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\""
+        "key": "For the MSUF Suite commands, type /msuite help.",
+        "stub": "L[\"For the MSUF Suite commands, type /msuite help.\"] = \"For the MSUF Suite commands, type /msuite help.\""
       },
       {
-        "key": "MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.",
-        "stub": "L[\"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\"] = \"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\""
+        "key": "List, export or delete the profile backups MSUF keeps for recovery.",
+        "stub": "L[\"List, export or delete the profile backups MSUF keeps for recovery.\"] = \"List, export or delete the profile backups MSUF keeps for recovery.\""
       },
       {
-        "key": "MSUF: The profile safety copy could not be restored; no backup data was changed.",
-        "stub": "L[\"MSUF: The profile safety copy could not be restored; no backup data was changed.\"] = \"MSUF: The profile safety copy could not be restored; no backup data was changed.\""
+        "key": "MSUF Edit Mode is already off.",
+        "stub": "L[\"MSUF Edit Mode is already off.\"] = \"MSUF Edit Mode is already off.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\"] = \"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\""
+        "key": "Not available in combat.",
+        "stub": "L[\"Not available in combat.\"] = \"Not available in combat.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\"] = \"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\""
+        "key": "Old name of /msuf.",
+        "stub": "L[\"Old name of /msuf.\"] = \"Old name of /msuf.\""
       },
       {
-        "key": "MSUF: Usage: /msuf compatsave [off].",
-        "stub": "L[\"MSUF: Usage: /msuf compatsave [off].\"] = \"MSUF: Usage: /msuf compatsave [off].\""
+        "key": "Open setting",
+        "stub": "L[\"Open setting\"] = \"Open setting\""
       },
       {
-        "key": "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.",
-        "stub": "L[\"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\"] = \"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\""
+        "key": "Profile '%s' is already active.",
+        "stub": "L[\"Profile '%s' is already active.\"] = \"Profile '%s' is already active.\""
       },
       {
-        "key": "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.",
-        "stub": "L[\"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\"] = \"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\""
+        "key": "Profile '%s' will be deleted for good.",
+        "stub": "L[\"Profile '%s' will be deleted for good.\"] = \"Profile '%s' will be deleted for good.\""
       },
       {
-        "key": "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        "stub": "L[\"Restore the one-time pre-7.0 account profile safety copy after confirmation.\"] = \"Restore the one-time pre-7.0 account profile safety copy after confirmation.\""
+        "key": "Profiles are not loaded. Type /reload.",
+        "stub": "L[\"Profiles are not loaded. Type /reload.\"] = \"Profiles are not loaded. Type /reload.\""
       },
       {
-        "key": "Save every profile in full 6.50-compatible format at the next logout or reload.",
-        "stub": "L[\"Save every profile in full 6.50-compatible format at the next logout or reload.\"] = \"Save every profile in full 6.50-compatible format at the next logout or reload.\""
+        "key": "Put back the safety copy of your profiles from before MSUF 7.0.",
+        "stub": "L[\"Put back the safety copy of your profiles from before MSUF 7.0.\"] = \"Put back the safety copy of your profiles from before MSUF 7.0.\""
+      },
+      {
+        "key": "Reset frame positions, sizes and visibility to the defaults.",
+        "stub": "L[\"Reset frame positions, sizes and visibility to the defaults.\"] = \"Reset frame positions, sizes and visibility to the defaults.\""
+      },
+      {
+        "key": "Start or stop the stutter monitor (on and off work too), or open its report.",
+        "stub": "L[\"Start or stop the stutter monitor (on and off work too), or open its report.\"] = \"Start or stop the stutter monitor (on and off work too), or open its report.\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\""
+      },
+      {
+        "key": "There is no frame '%s'. Try player, target, focus, pet, boss or priority.",
+        "stub": "L[\"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\"] = \"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\""
+      },
+      {
+        "key": "There is no profile '%s'. Type /msuf profile to list your profiles.",
+        "stub": "L[\"There is no profile '%s'. Type /msuf profile to list your profiles.\"] = \"There is no profile '%s'. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.",
+        "stub": "L[\"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\"] = \"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\""
+      },
+      {
+        "key": "This resets every setting in profile '%s', not just positions.",
+        "stub": "L[\"This resets every setting in profile '%s', not just positions.\"] = \"This resets every setting in profile '%s', not just positions.\""
+      },
+      {
+        "key": "Toggle pin on hovered group member",
+        "stub": "L[\"Toggle pin on hovered group member\"] = \"Toggle pin on hovered group member\""
       },
       {
         "key": "Toggle player cast-event and interrupt-feedback diagnostics.",
         "stub": "L[\"Toggle player cast-event and interrupt-feedback diagnostics.\"] = \"Toggle player cast-event and interrupt-feedback diagnostics.\""
+      },
+      {
+        "key": "Type %s to open MSUF.",
+        "stub": "L[\"Type %s to open MSUF.\"] = \"Type %s to open MSUF.\""
+      },
+      {
+        "key": "Type %s within %d seconds to confirm.",
+        "stub": "L[\"Type %s within %d seconds to confirm.\"] = \"Type %s within %d seconds to confirm.\""
+      },
+      {
+        "key": "Type /msuf help all to also list the developer commands.",
+        "stub": "L[\"Type /msuf help all to also list the developer commands.\"] = \"Type /msuf help all to also list the developer commands.\""
+      },
+      {
+        "key": "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Usage: /msuf load <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.",
+        "stub": "L[\"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\"] = \"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\""
+      },
+      {
+        "key": "Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.",
+        "stub": "L[\"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\"] = \"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\""
       }
     ],
     "zhTW": [
       {
-        "key": "MSUF: Cannot restore the profile safety copy while in combat.",
-        "stub": "L[\"MSUF: Cannot restore the profile safety copy while in combat.\"] = \"MSUF: Cannot restore the profile safety copy while in combat.\""
+        "key": "  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.",
+        "stub": "L[\"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\"] = \"  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one.\""
       },
       {
-        "key": "MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.",
-        "stub": "L[\"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\"] = \"MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x.\""
+        "key": "%s arranges your Essential cooldowns. Attach your unit frames to them?",
+        "stub": "L[\"%s arranges your Essential cooldowns. Attach your unit frames to them?\"] = \"%s arranges your Essential cooldowns. Attach your unit frames to them?\""
       },
       {
-        "key": "MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.",
-        "stub": "L[\"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\"] = \"MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.\""
+        "key": "'%s' matches more than one profile. Type the full name.",
+        "stub": "L[\"'%s' matches more than one profile. Type the full name.\"] = \"'%s' matches more than one profile. Type the full name.\""
       },
       {
-        "key": "MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.",
-        "stub": "L[\"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\"] = \"MSUF: Compatibility save off. The next logout or reload uses normal sparse storage.\""
+        "key": "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
+        "stub": "L[\"At the next logout or reload, save every profile so MSUF 6.5 can read it.\"] = \"At the next logout or reload, save every profile so MSUF 6.5 can read it.\""
       },
       {
-        "key": "MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.",
-        "stub": "L[\"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\"] = \"MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full.\""
+        "key": "Attach",
+        "stub": "L[\"Attach\"] = \"Attach\""
       },
       {
-        "key": "MSUF: No pre-7.0 profile safety copy is available.",
-        "stub": "L[\"MSUF: No pre-7.0 profile safety copy is available.\"] = \"MSUF: No pre-7.0 profile safety copy is available.\""
+        "key": "Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.",
+        "stub": "L[\"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\"] = \"Cancel keeps them where they are. You can change this later in Edit Mode or in a unit frame's Anchoring settings.\""
       },
       {
-        "key": "MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.",
-        "stub": "L[\"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\"] = \"MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged.\""
+        "key": "Centered on",
+        "stub": "L[\"Centered on\"] = \"Centered on\""
       },
       {
-        "key": "MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.",
-        "stub": "L[\"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\"] = \"MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost.\""
+        "key": "For the MSUF Suite commands, type /msuite help.",
+        "stub": "L[\"For the MSUF Suite commands, type /msuite help.\"] = \"For the MSUF Suite commands, type /msuite help.\""
       },
       {
-        "key": "MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.",
-        "stub": "L[\"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\"] = \"MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels.\""
+        "key": "List, export or delete the profile backups MSUF keeps for recovery.",
+        "stub": "L[\"List, export or delete the profile backups MSUF keeps for recovery.\"] = \"List, export or delete the profile backups MSUF keeps for recovery.\""
       },
       {
-        "key": "MSUF: The profile safety copy could not be restored; no backup data was changed.",
-        "stub": "L[\"MSUF: The profile safety copy could not be restored; no backup data was changed.\"] = \"MSUF: The profile safety copy could not be restored; no backup data was changed.\""
+        "key": "MSUF Edit Mode is already off.",
+        "stub": "L[\"MSUF Edit Mode is already off.\"] = \"MSUF Edit Mode is already off.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\"] = \"MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel.\""
+        "key": "Not available in combat.",
+        "stub": "L[\"Not available in combat.\"] = \"Not available in combat.\""
       },
       {
-        "key": "MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.",
-        "stub": "L[\"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\"] = \"MSUF: Type /msuf restorebackup first to review and confirm the account profile restore.\""
+        "key": "Old name of /msuf.",
+        "stub": "L[\"Old name of /msuf.\"] = \"Old name of /msuf.\""
       },
       {
-        "key": "MSUF: Usage: /msuf compatsave [off].",
-        "stub": "L[\"MSUF: Usage: /msuf compatsave [off].\"] = \"MSUF: Usage: /msuf compatsave [off].\""
+        "key": "Open setting",
+        "stub": "L[\"Open setting\"] = \"Open setting\""
       },
       {
-        "key": "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.",
-        "stub": "L[\"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\"] = \"Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved.\""
+        "key": "Profile '%s' is already active.",
+        "stub": "L[\"Profile '%s' is already active.\"] = \"Profile '%s' is already active.\""
       },
       {
-        "key": "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.",
-        "stub": "L[\"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\"] = \"Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved.\""
+        "key": "Profile '%s' will be deleted for good.",
+        "stub": "L[\"Profile '%s' will be deleted for good.\"] = \"Profile '%s' will be deleted for good.\""
       },
       {
-        "key": "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        "stub": "L[\"Restore the one-time pre-7.0 account profile safety copy after confirmation.\"] = \"Restore the one-time pre-7.0 account profile safety copy after confirmation.\""
+        "key": "Profiles are not loaded. Type /reload.",
+        "stub": "L[\"Profiles are not loaded. Type /reload.\"] = \"Profiles are not loaded. Type /reload.\""
       },
       {
-        "key": "Save every profile in full 6.50-compatible format at the next logout or reload.",
-        "stub": "L[\"Save every profile in full 6.50-compatible format at the next logout or reload.\"] = \"Save every profile in full 6.50-compatible format at the next logout or reload.\""
+        "key": "Put back the safety copy of your profiles from before MSUF 7.0.",
+        "stub": "L[\"Put back the safety copy of your profiles from before MSUF 7.0.\"] = \"Put back the safety copy of your profiles from before MSUF 7.0.\""
+      },
+      {
+        "key": "Reset frame positions, sizes and visibility to the defaults.",
+        "stub": "L[\"Reset frame positions, sizes and visibility to the defaults.\"] = \"Reset frame positions, sizes and visibility to the defaults.\""
+      },
+      {
+        "key": "Start or stop the stutter monitor (on and off work too), or open its report.",
+        "stub": "L[\"Start or stop the stutter monitor (on and off work too), or open its report.\"] = \"Start or stop the stutter monitor (on and off work too), or open its report.\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report\""
+      },
+      {
+        "key": "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
+        "stub": "L[\"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\"] = \"Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report\""
+      },
+      {
+        "key": "There is no frame '%s'. Try player, target, focus, pet, boss or priority.",
+        "stub": "L[\"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\"] = \"There is no frame '%s'. Try player, target, focus, pet, boss or priority.\""
+      },
+      {
+        "key": "There is no profile '%s'. Type /msuf profile to list your profiles.",
+        "stub": "L[\"There is no profile '%s'. Type /msuf profile to list your profiles.\"] = \"There is no profile '%s'. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.",
+        "stub": "L[\"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\"] = \"They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.\""
+      },
+      {
+        "key": "This resets every setting in profile '%s', not just positions.",
+        "stub": "L[\"This resets every setting in profile '%s', not just positions.\"] = \"This resets every setting in profile '%s', not just positions.\""
+      },
+      {
+        "key": "Toggle pin on hovered group member",
+        "stub": "L[\"Toggle pin on hovered group member\"] = \"Toggle pin on hovered group member\""
       },
       {
         "key": "Toggle player cast-event and interrupt-feedback diagnostics.",
         "stub": "L[\"Toggle player cast-event and interrupt-feedback diagnostics.\"] = \"Toggle player cast-event and interrupt-feedback diagnostics.\""
+      },
+      {
+        "key": "Type %s to open MSUF.",
+        "stub": "L[\"Type %s to open MSUF.\"] = \"Type %s to open MSUF.\""
+      },
+      {
+        "key": "Type %s within %d seconds to confirm.",
+        "stub": "L[\"Type %s within %d seconds to confirm.\"] = \"Type %s within %d seconds to confirm.\""
+      },
+      {
+        "key": "Type /msuf help all to also list the developer commands.",
+        "stub": "L[\"Type /msuf help all to also list the developer commands.\"] = \"Type /msuf help all to also list the developer commands.\""
+      },
+      {
+        "key": "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf delete <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Usage: /msuf load <name>. Type /msuf profile to list your profiles.",
+        "stub": "L[\"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\"] = \"Usage: /msuf load <name>. Type /msuf profile to list your profiles.\""
+      },
+      {
+        "key": "Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.",
+        "stub": "L[\"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\"] = \"Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.\""
+      },
+      {
+        "key": "Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.",
+        "stub": "L[\"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\"] = \"Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.\""
       }
     ]
   },
