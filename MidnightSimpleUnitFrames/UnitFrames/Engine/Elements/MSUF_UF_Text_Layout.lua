@@ -778,6 +778,7 @@ local function EnsureFontString(frame, key, template, layer, fallback, layerFiel
     else
       fs:Hide()
       fs:SetText("")
+      fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
       fs = nil
       changed = true
     end
@@ -1135,6 +1136,7 @@ local function InvalidateCachedText(region)
   if not region then return end
   region._aText = nil
   region._aTextPlain = nil
+  region._aFmtP = nil
   region._msufLastSetT = nil
 end
 

@@ -53,8 +53,111 @@ local issecretvalue = issecretvalue
 local StringUtil = C_StringUtil
 local TruncateWhenZero = StringUtil and StringUtil.TruncateWhenZero
 local WrapString = StringUtil and StringUtil.WrapString
-local ABSORB_ICON_MARKUP = "|TInterface\\Icons\\INV_Shield_06:0|t"
 local ApplyText = Apply.Text
+local ABSORB_ICON_MARKUP = "|TInterface\\Icons\\INV_Shield_06:0|t"
+local FMT_CACHE = {
+  suffix = {},
+  pair = {},
+  triple = {},
+  deficit = { ["%s"] = "-%s", ["%d"] = "-%d" },
+  absorbPrefix = {},
+  absorbIconCombined = " + " .. ABSORB_ICON_MARKUP .. " ",
+  absorbIconSolo = ABSORB_ICON_MARKUP .. " ",
+}
+function FMT_CACHE.WithSuffix(pattern)
+  local cached = FMT_CACHE.suffix[pattern]
+  if not cached then
+    cached = pattern .. "%s"
+    FMT_CACHE.suffix[pattern] = cached
+  end
+  return cached
+end
+function FMT_CACHE.Pair(a, b)
+  local row = FMT_CACHE.pair[a]
+  if not row then
+    row = {}
+    FMT_CACHE.pair[a] = row
+  end
+  local cached = row[b]
+  if not cached then
+    cached = a .. "%s" .. b
+    row[b] = cached
+  end
+  return cached
+end
+function FMT_CACHE.Triple(a, b, c)
+  local r1 = FMT_CACHE.triple[a]
+  if not r1 then
+    r1 = {}
+    FMT_CACHE.triple[a] = r1
+  end
+  local r2 = r1[b]
+  if not r2 then
+    r2 = {}
+    r1[b] = r2
+  end
+  local cached = r2[c]
+  if not cached then
+    cached = a .. "%s" .. b .. "%s" .. c
+    r2[c] = cached
+  end
+  return cached
+end
+function FMT_CACHE.AbsorbLinkPrefix(prefix)
+  if not prefix then return "|h" end
+  local cached = FMT_CACHE.absorbPrefix[prefix]
+  if not cached then
+    cached = "|h" .. prefix
+    FMT_CACHE.absorbPrefix[prefix] = cached
+  end
+  return cached
+end
+function FMT_CACHE.SlotFormattedPlain(slot, pattern, a, b, c, d, e)
+  local fs = slot and slot.fs
+  if not fs then return end
+  local hasSuffix = slot.appendSuffix == true
+  local suffix = hasSuffix and slot.suffix or nil
+  local suffixSecret = hasSuffix and issecretvalue(suffix) == true
+  local fullPattern = hasSuffix and FMT_CACHE.WithSuffix(pattern) or pattern
+  if not suffixSecret and fs._aFmtP == fullPattern and fs._aFmt1 == a and fs._aFmt2 == b
+    and fs._aFmt3 == c and fs._aFmt4 == d and fs._aFmt5 == e and fs._aFmtS == suffix then
+    return
+  end
+  fs._aText = nil
+  fs._aTextPlain = nil
+  if suffixSecret then
+    fs._aFmtP, fs._aFmtS = nil, nil
+  else
+    fs._aFmtP, fs._aFmt1, fs._aFmt2, fs._aFmt3, fs._aFmt4, fs._aFmt5, fs._aFmtS = fullPattern, a, b, c, d, e, suffix
+  end
+  if hasSuffix then
+    if e ~= nil then fs:SetFormattedText(fullPattern, a, b, c, d, e, suffix)
+    elseif d ~= nil then fs:SetFormattedText(fullPattern, a, b, c, d, suffix)
+    elseif c ~= nil then fs:SetFormattedText(fullPattern, a, b, c, suffix)
+    elseif b ~= nil then fs:SetFormattedText(fullPattern, a, b, suffix)
+    else fs:SetFormattedText(fullPattern, a, suffix) end
+  elseif e ~= nil then fs:SetFormattedText(fullPattern, a, b, c, d, e)
+  elseif d ~= nil then fs:SetFormattedText(fullPattern, a, b, c, d)
+  elseif c ~= nil then fs:SetFormattedText(fullPattern, a, b, c)
+  elseif b ~= nil then fs:SetFormattedText(fullPattern, a, b)
+  else fs:SetFormattedText(fullPattern, a) end
+end
+function FMT_CACHE.WritePair(slot, a, b)
+  if slot.fs and slot.fs.SetFormattedText then
+    FMT_CACHE.SlotFormattedPlain(slot, "%s%s%s", a, slot.delimiter, b)
+  else
+    local text = a .. slot.delimiter .. b
+    ApplyText(slot.fs, slot.appendSuffix == true and (text .. slot.suffix) or text)
+  end
+end
+function FMT_CACHE.WriteTriple(slot, a, b, c)
+  if slot.fs and slot.fs.SetFormattedText then
+    FMT_CACHE.SlotFormattedPlain(slot, "%s%s%s%s%s", a, slot.delimiter, b, slot.delimiter, c)
+  else
+    local text = a .. slot.delimiter .. b .. slot.delimiter .. c
+    ApplyText(slot.fs, slot.appendSuffix == true and (text .. slot.suffix) or text)
+  end
+end
 local function IsFiniteNumber(value)
   return type(value) == "number" and value == value and (value - value) == 0
 end
@@ -290,18 +393,28 @@ end
 local SetTextPlainCached = ApplyText
 
 local function SlotText(slot, text)
+  local fs = slot.fs
   if slot.appendSuffix == true then
-    SetTextCached(slot.fs, text .. slot.suffix)
+    if fs and fs.SetFormattedText and issecretvalue(text) ~= true then
+      FMT_CACHE.SlotFormattedPlain(slot, "%s", text)
+    else
+      SetTextCached(fs, text .. slot.suffix)
+    end
   else
-    SetTextCached(slot.fs, text)
+    SetTextCached(fs, text)
   end
 end
 
 local function SlotTextPlain(slot, text)
+  local fs = slot.fs
+  if slot.appendSuffix == true and fs and fs.SetFormattedText then
+    FMT_CACHE.SlotFormattedPlain(slot, "%s", text)
+    return
+  end
   if slot.appendSuffix == true then
-    SetTextPlainCached(slot.fs, text .. slot.suffix)
+    SetTextPlainCached(fs, text .. slot.suffix)
   else
-    SetTextPlainCached(slot.fs, text)
+    SetTextPlainCached(fs, text)
   end
 end
 
@@ -312,11 +425,12 @@ local function SlotFormatted(slot, pattern, ...)
   end
   fs._aText = nil
   fs._aTextPlain = nil
+  fs._aFmtP = nil
   if slot.appendSuffix == true then
     local suffix = slot.suffix
     local argc = select("#", ...)
     local a, b, c, d, e = ...
-    pattern = pattern .. "%s"
+    pattern = FMT_CACHE.WithSuffix(pattern)
     if argc >= 5 then
       fs:SetFormattedText(pattern, a, b, c, d, e, suffix)
     elseif argc == 4 then
@@ -425,20 +539,20 @@ local function WriteCurMax(slot, cur, maxValue)
   if issecretvalue(cur) == true or issecretvalue(maxValue) == true then
     local c, cf = SlotFormattedValue(slot, cur)
     local m, mf = SlotFormattedValue(slot, maxValue)
-    SlotFormatted(slot, cf .. "%s" .. mf, c, slot.delimiter, m)
+    SlotFormatted(slot, FMT_CACHE.Pair(cf, mf), c, slot.delimiter, m)
     return
   end
-  SlotText(slot, SlotValue(slot, cur) .. slot.delimiter .. SlotValue(slot, maxValue))
+  FMT_CACHE.WritePair(slot, SlotValue(slot, cur), SlotValue(slot, maxValue))
 end
 
 local function WriteMaxCur(slot, cur, maxValue)
   if issecretvalue(cur) == true or issecretvalue(maxValue) == true then
     local c, cf = SlotFormattedValue(slot, cur)
     local m, mf = SlotFormattedValue(slot, maxValue)
-    SlotFormatted(slot, mf .. "%s" .. cf, m, slot.delimiter, c)
+    SlotFormatted(slot, FMT_CACHE.Pair(mf, cf), m, slot.delimiter, c)
     return
   end
-  SlotText(slot, SlotValue(slot, maxValue) .. slot.delimiter .. SlotValue(slot, cur))
+  FMT_CACHE.WritePair(slot, SlotValue(slot, maxValue), SlotValue(slot, cur))
 end
 
 local function WritePercent(slot, cur, maxValue, pct, pctKnown)
@@ -456,7 +570,7 @@ local function WriteCurPercent(slot, cur, maxValue, pct, pctKnown)
     local c, cf = SlotFormattedValue(slot, cur)
     if pctKnown then
       local p, pf = SlotFormattedPercent(slot, pct)
-      SlotFormatted(slot, cf .. "%s" .. pf, c, slot.delimiter, p)
+      SlotFormatted(slot, FMT_CACHE.Pair(cf, pf), c, slot.delimiter, p)
     else
       SlotFormatted(slot, cf, c)
     end
@@ -464,7 +578,7 @@ local function WriteCurPercent(slot, cur, maxValue, pct, pctKnown)
   end
   local c = SlotValue(slot, cur)
   local p = pctKnown and SlotPercent(slot, pct) or nil
-  SlotText(slot, p and (c .. slot.delimiter .. p) or c)
+  if p then FMT_CACHE.WritePair(slot, c, p) else SlotText(slot, c) end
 end
 
 local function WritePercentCur(slot, cur, maxValue, pct, pctKnown)
@@ -472,7 +586,7 @@ local function WritePercentCur(slot, cur, maxValue, pct, pctKnown)
     local c, cf = SlotFormattedValue(slot, cur)
     if pctKnown then
       local p, pf = SlotFormattedPercent(slot, pct)
-      SlotFormatted(slot, pf .. "%s" .. cf, p, slot.delimiter, c)
+      SlotFormatted(slot, FMT_CACHE.Pair(pf, cf), p, slot.delimiter, c)
     else
       SlotFormatted(slot, cf, c)
     end
@@ -480,7 +594,7 @@ local function WritePercentCur(slot, cur, maxValue, pct, pctKnown)
   end
   local c = SlotValue(slot, cur)
   local p = pctKnown and SlotPercent(slot, pct) or nil
-  SlotText(slot, p and (p .. slot.delimiter .. c) or c)
+  if p then FMT_CACHE.WritePair(slot, p, c) else SlotText(slot, c) end
 end
 
 local function WriteCurMaxPercent(slot, cur, maxValue, pct, pctKnown)
@@ -489,16 +603,15 @@ local function WriteCurMaxPercent(slot, cur, maxValue, pct, pctKnown)
     local m, mf = SlotFormattedValue(slot, maxValue)
     if pctKnown then
       local p, pf = SlotFormattedPercent(slot, pct)
-      SlotFormatted(slot, cf .. "%s" .. mf .. "%s" .. pf, c, slot.delimiter, m, slot.delimiter, p)
+      SlotFormatted(slot, FMT_CACHE.Triple(cf, mf, pf), c, slot.delimiter, m, slot.delimiter, p)
     else
-      SlotFormatted(slot, cf .. "%s" .. mf, c, slot.delimiter, m)
+      SlotFormatted(slot, FMT_CACHE.Pair(cf, mf), c, slot.delimiter, m)
     end
     return
   end
-  local c = SlotValue(slot, cur)
-  local m = SlotValue(slot, maxValue)
+  local c, m = SlotValue(slot, cur), SlotValue(slot, maxValue)
   local p = pctKnown and SlotPercent(slot, pct) or nil
-  SlotText(slot, p and (c .. slot.delimiter .. m .. slot.delimiter .. p) or (c .. slot.delimiter .. m))
+  if p then FMT_CACHE.WriteTriple(slot, c, m, p) else FMT_CACHE.WritePair(slot, c, m) end
 end
 
 local function WritePercentMaxCur(slot, cur, maxValue, pct, pctKnown)
@@ -507,16 +620,15 @@ local function WritePercentMaxCur(slot, cur, maxValue, pct, pctKnown)
     local m, mf = SlotFormattedValue(slot, maxValue)
     if pctKnown then
       local p, pf = SlotFormattedPercent(slot, pct)
-      SlotFormatted(slot, pf .. "%s" .. mf .. "%s" .. cf, p, slot.delimiter, m, slot.delimiter, c)
+      SlotFormatted(slot, FMT_CACHE.Triple(pf, mf, cf), p, slot.delimiter, m, slot.delimiter, c)
     else
-      SlotFormatted(slot, mf .. "%s" .. cf, m, slot.delimiter, c)
+      SlotFormatted(slot, FMT_CACHE.Pair(mf, cf), m, slot.delimiter, c)
     end
     return
   end
-  local c = SlotValue(slot, cur)
-  local m = SlotValue(slot, maxValue)
+  local c, m = SlotValue(slot, cur), SlotValue(slot, maxValue)
   local p = pctKnown and SlotPercent(slot, pct) or nil
-  SlotText(slot, p and (p .. slot.delimiter .. m .. slot.delimiter .. c) or (m .. slot.delimiter .. c))
+  if p then FMT_CACHE.WriteTriple(slot, p, m, c) else FMT_CACHE.WritePair(slot, m, c) end
 end
 
 local function WriteMaxPercent(slot, cur, maxValue, pct, pctKnown)
@@ -524,7 +636,7 @@ local function WriteMaxPercent(slot, cur, maxValue, pct, pctKnown)
     local m, mf = SlotFormattedValue(slot, maxValue)
     if pctKnown then
       local p, pf = SlotFormattedPercent(slot, pct)
-      SlotFormatted(slot, mf .. "%s" .. pf, m, slot.delimiter, p)
+      SlotFormatted(slot, FMT_CACHE.Pair(mf, pf), m, slot.delimiter, p)
     else
       SlotFormatted(slot, mf, m)
     end
@@ -532,7 +644,7 @@ local function WriteMaxPercent(slot, cur, maxValue, pct, pctKnown)
   end
   local m = SlotValue(slot, maxValue)
   local p = pctKnown and SlotPercent(slot, pct) or nil
-  SlotText(slot, p and (m .. slot.delimiter .. p) or m)
+  if p then FMT_CACHE.WritePair(slot, m, p) else SlotText(slot, m) end
 end
 
 local function WritePercentMax(slot, cur, maxValue, pct, pctKnown)
@@ -540,7 +652,7 @@ local function WritePercentMax(slot, cur, maxValue, pct, pctKnown)
     local m, mf = SlotFormattedValue(slot, maxValue)
     if pctKnown then
       local p, pf = SlotFormattedPercent(slot, pct)
-      SlotFormatted(slot, pf .. "%s" .. mf, p, slot.delimiter, m)
+      SlotFormatted(slot, FMT_CACHE.Pair(pf, mf), p, slot.delimiter, m)
     else
       SlotFormatted(slot, mf, m)
     end
@@ -548,7 +660,7 @@ local function WritePercentMax(slot, cur, maxValue, pct, pctKnown)
   end
   local m = SlotValue(slot, maxValue)
   local p = pctKnown and SlotPercent(slot, pct) or nil
-  SlotText(slot, p and (p .. slot.delimiter .. m) or m)
+  if p then FMT_CACHE.WritePair(slot, p, m) else SlotText(slot, m) end
 end
 
 local function WritePercentCurMax(slot, cur, maxValue, pct, pctKnown)
@@ -557,27 +669,31 @@ local function WritePercentCurMax(slot, cur, maxValue, pct, pctKnown)
     local m, mf = SlotFormattedValue(slot, maxValue)
     if pctKnown then
       local p, pf = SlotFormattedPercent(slot, pct)
-      SlotFormatted(slot, pf .. "%s" .. cf .. "%s" .. mf, p, slot.delimiter, c, slot.delimiter, m)
+      SlotFormatted(slot, FMT_CACHE.Triple(pf, cf, mf), p, slot.delimiter, c, slot.delimiter, m)
     else
-      SlotFormatted(slot, cf .. "%s" .. mf, c, slot.delimiter, m)
+      SlotFormatted(slot, FMT_CACHE.Pair(cf, mf), c, slot.delimiter, m)
     end
     return
   end
-  local c = SlotValue(slot, cur)
-  local m = SlotValue(slot, maxValue)
+  local c, m = SlotValue(slot, cur), SlotValue(slot, maxValue)
   local p = pctKnown and SlotPercent(slot, pct) or nil
-  SlotText(slot, p and (p .. slot.delimiter .. c .. slot.delimiter .. m) or (c .. slot.delimiter .. m))
+  if p then FMT_CACHE.WriteTriple(slot, p, c, m) else FMT_CACHE.WritePair(slot, c, m) end
 end
 
 local function WriteDeficit(slot, cur, maxValue, pct, pctKnown, rt)
   local missing = rt and rt.healthMissing
   if issecretvalue(missing) == true then
     local value, valueFormat = SlotFormattedValue(slot, missing)
-    SlotFormatted(slot, "-" .. valueFormat, value)
+    SlotFormatted(slot, FMT_CACHE.deficit[valueFormat] or ("-" .. valueFormat), value)
     return
   end
   if missing ~= nil then
-    SlotText(slot, "-" .. (FormatValue(missing, slot.short, slot.canSecret) or "0"))
+    local formatted = FormatValue(missing, slot.short, slot.canSecret) or "0"
+    if slot.fs and slot.fs.SetFormattedText then
+      FMT_CACHE.SlotFormattedPlain(slot, "-%s", formatted)
+    else
+      SlotText(slot, "-" .. formatted)
+    end
     return
   end
   SlotText(slot, "")
@@ -588,7 +704,7 @@ local ABSORB_SECRET_LINK = "|Hmsufabsorb:"
 
 local function SecretAbsorbText(slot, absorb, prefix)
   local body = WrapString(FormatValue(absorb, slot.short, slot.canSecret),
-    prefix and ("|h" .. prefix) or "|h", "|h")
+    FMT_CACHE.AbsorbLinkPrefix(prefix), "|h")
   return WrapString(TruncateWhenZero(absorb), ABSORB_SECRET_LINK, body)
 end
 
@@ -597,9 +713,9 @@ local function AbsorbDisplayText(slot, absorb, combined, plain)
   if not secret and absorb == nil then return "" end
   local prefix
   if combined then
-    prefix = slot.absorbIcon and (" + " .. ABSORB_ICON_MARKUP .. " ") or " + "
+    prefix = slot.absorbIcon and FMT_CACHE.absorbIconCombined or " + "
   elseif slot.absorbIcon then
-    prefix = ABSORB_ICON_MARKUP .. " "
+    prefix = FMT_CACHE.absorbIconSolo
   end
   if secret then
     -- Mirrors FormatValue's own secret branch: without the matching C formatter
@@ -661,11 +777,11 @@ local function PlainWriteMax(slot, cur, maxValue)
 end
 
 local function PlainWriteCurMax(slot, cur, maxValue)
-  SlotTextPlain(slot, SlotValuePlain(slot, cur) .. slot.delimiter .. SlotValuePlain(slot, maxValue))
+  FMT_CACHE.WritePair(slot, SlotValuePlain(slot, cur), SlotValuePlain(slot, maxValue))
 end
 
 local function PlainWriteMaxCur(slot, cur, maxValue)
-  SlotTextPlain(slot, SlotValuePlain(slot, maxValue) .. slot.delimiter .. SlotValuePlain(slot, cur))
+  FMT_CACHE.WritePair(slot, SlotValuePlain(slot, maxValue), SlotValuePlain(slot, cur))
 end
 
 local function PlainWritePercent(slot, cur, maxValue, pct, pctKnown)
@@ -675,52 +791,54 @@ end
 local function PlainWriteCurPercent(slot, cur, maxValue, pct, pctKnown)
   local c = SlotValuePlain(slot, cur)
   local p = pctKnown and SlotPercentPlain(slot, pct) or nil
-  SlotTextPlain(slot, p and (c .. slot.delimiter .. p) or c)
+  if p then FMT_CACHE.WritePair(slot, c, p) else SlotTextPlain(slot, c) end
 end
 
 local function PlainWritePercentCur(slot, cur, maxValue, pct, pctKnown)
   local c = SlotValuePlain(slot, cur)
   local p = pctKnown and SlotPercentPlain(slot, pct) or nil
-  SlotTextPlain(slot, p and (p .. slot.delimiter .. c) or c)
+  if p then FMT_CACHE.WritePair(slot, p, c) else SlotTextPlain(slot, c) end
 end
 
 local function PlainWriteCurMaxPercent(slot, cur, maxValue, pct, pctKnown)
-  local c = SlotValuePlain(slot, cur)
-  local m = SlotValuePlain(slot, maxValue)
+  local c, m = SlotValuePlain(slot, cur), SlotValuePlain(slot, maxValue)
   local p = pctKnown and SlotPercentPlain(slot, pct) or nil
-  SlotTextPlain(slot, p and (c .. slot.delimiter .. m .. slot.delimiter .. p) or (c .. slot.delimiter .. m))
+  if p then FMT_CACHE.WriteTriple(slot, c, m, p) else FMT_CACHE.WritePair(slot, c, m) end
 end
 
 local function PlainWritePercentMaxCur(slot, cur, maxValue, pct, pctKnown)
-  local c = SlotValuePlain(slot, cur)
-  local m = SlotValuePlain(slot, maxValue)
+  local c, m = SlotValuePlain(slot, cur), SlotValuePlain(slot, maxValue)
   local p = pctKnown and SlotPercentPlain(slot, pct) or nil
-  SlotTextPlain(slot, p and (p .. slot.delimiter .. m .. slot.delimiter .. c) or (m .. slot.delimiter .. c))
+  if p then FMT_CACHE.WriteTriple(slot, p, m, c) else FMT_CACHE.WritePair(slot, m, c) end
 end
 
 local function PlainWriteMaxPercent(slot, cur, maxValue, pct, pctKnown)
   local m = SlotValuePlain(slot, maxValue)
   local p = pctKnown and SlotPercentPlain(slot, pct) or nil
-  SlotTextPlain(slot, p and (m .. slot.delimiter .. p) or m)
+  if p then FMT_CACHE.WritePair(slot, m, p) else SlotTextPlain(slot, m) end
 end
 
 local function PlainWritePercentMax(slot, cur, maxValue, pct, pctKnown)
   local m = SlotValuePlain(slot, maxValue)
   local p = pctKnown and SlotPercentPlain(slot, pct) or nil
-  SlotTextPlain(slot, p and (p .. slot.delimiter .. m) or m)
+  if p then FMT_CACHE.WritePair(slot, p, m) else SlotTextPlain(slot, m) end
 end
 
 local function PlainWritePercentCurMax(slot, cur, maxValue, pct, pctKnown)
-  local c = SlotValuePlain(slot, cur)
-  local m = SlotValuePlain(slot, maxValue)
+  local c, m = SlotValuePlain(slot, cur), SlotValuePlain(slot, maxValue)
   local p = pctKnown and SlotPercentPlain(slot, pct) or nil
-  SlotTextPlain(slot, p and (p .. slot.delimiter .. c .. slot.delimiter .. m) or (c .. slot.delimiter .. m))
+  if p then FMT_CACHE.WriteTriple(slot, p, c, m) else FMT_CACHE.WritePair(slot, c, m) end
 end
 
 local function PlainWriteDeficit(slot, cur, maxValue, pct, pctKnown, rt)
   local missing = rt and rt.healthMissing
   if missing ~= nil then
-    SlotTextPlain(slot, "-" .. (SlotValuePlain(slot, missing) or "0"))
+    local formatted = SlotValuePlain(slot, missing) or "0"
+    if slot.fs and slot.fs.SetFormattedText then
+      FMT_CACHE.SlotFormattedPlain(slot, "-%s", formatted)
+    else
+      SlotTextPlain(slot, "-" .. formatted)
+    end
     return
   end
   SlotTextPlain(slot, "")
@@ -810,7 +928,7 @@ local function CompileCurrentPercentWriter(slot)
           if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
           cur = curSecret == true and fn(cur, NUM_OPTS) or fn(FiniteNumberOr(cur, 0), NUM_OPTS)
           if pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
-          fs._aText, fs._aTextPlain = nil, nil
+          fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
           if baked then fs:SetFormattedText(pattern, cur, pct)
           else fs:SetFormattedText(pattern, cur, delimiter, pct) end
         end
@@ -821,7 +939,7 @@ local function CompileCurrentPercentWriter(slot)
         if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
         cur = curSecret == true and fn(cur, NUM_OPTS) or fn(FiniteNumberOr(cur, 0), NUM_OPTS)
         if pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
-        fs._aText, fs._aTextPlain = nil, nil
+        fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
         if baked then fs:SetFormattedText(pattern, pct, cur)
         else fs:SetFormattedText(pattern, pct, delimiter, cur) end
       end
@@ -840,13 +958,44 @@ local function CompileCurrentPercentWriter(slot)
         cur = FiniteNumberOr(cur, 0)
       end
       if pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
-      fs._aText, fs._aTextPlain = nil, nil
+      fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
       if baked then
         if currentFirst then fs:SetFormattedText(pattern, cur, pct)
         else fs:SetFormattedText(pattern, pct, cur) end
       elseif currentFirst then fs:SetFormattedText(pattern, cur, delimiter, pct)
       else fs:SetFormattedText(pattern, pct, delimiter, cur) end
     end
+end
+
+local function CompileDirectValueWriter(fs, fn, abbreviates, isMax)
+  local lastNum, lastOpts, lastFormatted
+  local function WriteValue(val, isSecret)
+    if isSecret == nil then isSecret = issecretvalue(val) == true end
+    local opts = abbreviates and NUM_OPTS or nil
+    if isSecret ~= true then
+      local num = FiniteNumberOr(val, 0)
+      if fs._aTextPlain == true and fs._aText == lastFormatted and lastNum == num and lastOpts == opts then
+        return
+      end
+      val = fn(num, opts)
+      if issecretvalue(val) ~= true then
+        lastNum, lastOpts, lastFormatted = num, opts, val
+        if fs._aTextPlain == true and fs._aText == val then return end
+        fs._aText, fs._aTextPlain, fs._aFmtP = val, true, nil
+        fs:SetText(val)
+        return
+      end
+    else
+      val = fn(val, opts)
+    end
+    lastNum, lastOpts, lastFormatted = nil, nil, nil
+    fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
+    fs:SetText(val)
+  end
+  if isMax then
+    return function(_, _, maxValue, _, _, _, _, maxSecret) WriteValue(maxValue, maxSecret) end
+  end
+  return function(_, cur, _, _, _, _, curSecret) WriteValue(cur, curSecret) end
 end
 
 local function CompileSecretWriter(slot)
@@ -869,22 +1018,7 @@ local function CompileSecretWriter(slot)
     -- slot, SetText accepts that same opaque result without formatting it again.
     -- Select this at compile time; numeric fallbacks keep their original writer.
     if fn and pattern == "%s" then
-      if abbreviates then
-        -- This is the common CURRENT slot. Keep style options live while
-        -- selecting the short-number contract only when the slot is compiled.
-        return function(_, cur, _, _, _, _, curSecret)
-          if curSecret == nil then curSecret = issecretvalue(cur) == true end
-          cur = curSecret == true and fn(cur, NUM_OPTS) or fn(FiniteNumberOr(cur, 0), NUM_OPTS)
-          fs._aText, fs._aTextPlain = nil, nil
-          fs:SetText(cur)
-        end
-      end
-      return function(_, cur, _, _, _, _, curSecret)
-        if curSecret == nil then curSecret = issecretvalue(cur) == true end
-        cur = curSecret == true and fn(cur, nil) or fn(FiniteNumberOr(cur, 0), nil)
-        fs._aText, fs._aTextPlain = nil, nil
-        fs:SetText(cur)
-      end
+      return CompileDirectValueWriter(fs, fn, abbreviates, false)
     end
     return function(_, cur, _, _, _, _, curSecret)
       if curSecret == nil then curSecret = issecretvalue(cur) == true end
@@ -894,25 +1028,12 @@ local function CompileSecretWriter(slot)
       elseif curSecret ~= true then
         cur = FiniteNumberOr(cur, 0)
       end
-      fs._aText, fs._aTextPlain = nil, nil
+      fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
       fs:SetFormattedText(pattern, cur)
     end
   elseif code == 2 then
     if fn and pattern == "%s" then
-      if abbreviates then
-        return function(_, _, maxValue, _, _, _, _, maxSecret)
-          if maxSecret == nil then maxSecret = issecretvalue(maxValue) == true end
-          maxValue = maxSecret == true and fn(maxValue, NUM_OPTS) or fn(FiniteNumberOr(maxValue, 0), NUM_OPTS)
-          fs._aText, fs._aTextPlain = nil, nil
-          fs:SetText(maxValue)
-        end
-      end
-      return function(_, _, maxValue, _, _, _, _, maxSecret)
-        if maxSecret == nil then maxSecret = issecretvalue(maxValue) == true end
-        maxValue = maxSecret == true and fn(maxValue, nil) or fn(FiniteNumberOr(maxValue, 0), nil)
-        fs._aText, fs._aTextPlain = nil, nil
-        fs:SetText(maxValue)
-      end
+      return CompileDirectValueWriter(fs, fn, abbreviates, true)
     end
     return function(_, _, maxValue, _, _, _, _, maxSecret)
       if maxSecret == nil then maxSecret = issecretvalue(maxValue) == true end
@@ -922,14 +1043,14 @@ local function CompileSecretWriter(slot)
       elseif maxSecret ~= true then
         maxValue = FiniteNumberOr(maxValue, 0)
       end
-      fs._aText, fs._aTextPlain = nil, nil
+      fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
       fs:SetFormattedText(pattern, maxValue)
     end
   elseif code == 5 then
     return function(_, _, _, pct, _, _, _, _, pctSecret)
       if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
       if pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
-      fs._aText, fs._aTextPlain = nil, nil
+      fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
       fs:SetFormattedText(pattern, pct)
     end
   end
@@ -956,6 +1077,7 @@ local function CompileSecretWriter(slot)
     if needsPct and pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
     fs._aText = nil
     fs._aTextPlain = nil
+    fs._aFmtP = nil
     -- The format mode is fixed when the slot is compiled. Dispatching the
     -- native call here avoids a second Lua function call for every secret text
     -- write while retaining one shared normalization path for all modes.
