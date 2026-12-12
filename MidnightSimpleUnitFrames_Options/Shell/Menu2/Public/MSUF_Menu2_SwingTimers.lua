@@ -32,10 +32,10 @@ local SPECS = {
         values = function() return M.ValueTextList("bar", "Bar and timer", "text", "Number only") end },
     { key = "width", kind = "slider", labelKey = "Width", range = { 4, 1200, 1 } },
     { key = "height", kind = "slider", labelKey = "Height", range = { 4, 400, 1 } },
-    { key = "scale", kind = "slider", labelKey = "Scale %", range = { 50, 200, 1 } },
-    { key = "opacity", kind = "slider", labelKey = "Opacity %", range = { 0, 100, 1 } },
-    { key = "x", kind = "slider", labelKey = "X offset", range = { -2000, 2000, 1 } },
-    { key = "y", kind = "slider", labelKey = "Y offset", range = { -1200, 1200, 1 } },
+    { key = "scale", kind = "slider", labelKey = "Scale (%)", range = { 50, 200, 1 } },
+    { key = "opacity", kind = "slider", labelKey = "Opacity (%)", range = { 0, 100, 1 } },
+    { key = "x", kind = "slider", labelKey = "X", range = { -2000, 2000, 1 } },
+    { key = "y", kind = "slider", labelKey = "Y", range = { -1200, 1200, 1 } },
     { key = "texture", kind = "dropdown", labelKey = "Bar texture", values = function() return TextureItems() end },
     { key = "backgroundTexture", kind = "dropdown", labelKey = "Background texture",
         values = function() return TextureItems("Same as foreground texture") end },
@@ -54,8 +54,8 @@ local SPECS = {
         values = function() return M.ValueTextList("", "None", "OUTLINE", "Outline", "THICKOUTLINE", "Thick outline") end },
     { key = "textAlign", kind = "dropdown", labelKey = "Timer text alignment", values = function() return M.ValueTextList(
             "AUTO", "Automatic", "LEFT", "Left", "CENTER", "Center", "RIGHT", "Right") end },
-    { key = "textX", kind = "slider", labelKey = "Timer text X offset", range = { -300, 300, 1 } },
-    { key = "textY", kind = "slider", labelKey = "Timer text Y offset", range = { -200, 200, 1 } },
+    { key = "textX", kind = "slider", labelKey = "Timer text X", range = { -300, 300, 1 } },
+    { key = "textY", kind = "slider", labelKey = "Timer text Y", range = { -200, 200, 1 } },
     { key = "reachCheck", kind = "toggle", labelKey = "Grey out while the target is out of range" },
     { key = "reachOpacity", kind = "slider", labelKey = "Out-of-range opacity (%)", range = { 0, 100, 1 } },
 }
@@ -78,7 +78,7 @@ local COPY_CATEGORIES = {
 }
 local function AttachColors(section, hand, indices, ui)
     W.AttachContextColorShortcut(section, {
-        title = "Swing Timer colors", historySource = "menu:swing-colors-" .. hand, maxTargets = #indices,
+        title = "Swing timer colors", historySource = "menu:swing-colors-" .. hand, maxTargets = #indices,
         getTargets = function()
             local targets = {}
             for i = 1, #indices do
@@ -197,7 +197,7 @@ local function AttachCueColors(section, attacks, ui)
         }
     end
     W.AttachContextColorShortcut(section, {
-        title = "Swing Timer colors", historySource = "menu:swing-colors-main", maxTargets = 1 + #attacks,
+        title = "Swing timer colors", historySource = "menu:swing-colors-main", maxTargets = 1 + #attacks,
         getTargets = function()
             local targets = { Target("nextSwingColor", COLORS[6][2]) }
             for i = 1, #attacks do

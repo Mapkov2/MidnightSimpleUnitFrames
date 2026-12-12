@@ -391,11 +391,26 @@ local function HistoryTooltipText(kind)
     if canUse and label then
         text = M.Format("%s\nUndo: %d   Redo: %d", ShortLabel(label, 36), undoCount, redoCount)
     else
-        text = M.Format("No %s action in this MSUF2 menu session.\nUndo: %d   Redo: %d",
-            kind == "undo" and "undo" or "redo", undoCount, redoCount)
+        text = M.Format(kind == "undo" and "Nothing to undo since the MSUF menu was opened.\nUndo: %d   Redo: %d"
+            or "Nothing to redo since the MSUF menu was opened.\nUndo: %d   Redo: %d", undoCount, redoCount)
     end
-    if kind == "undo" and s.canResetAll then text = text .. "\n" .. M.Tr("Shift-click: reset all MSUF2 menu changes from this open session.") end
+    if kind == "undo" and s.canResetAll then
+        text = text .. "\n" .. M.Tr("Shift-click: undo all changes since the MSUF menu was opened (asks first).")
+    end
     return text
+end
+-- Shift-click on Undo: every change of the open session is undone and the
+-- history is cleared, so it asks first and says how many steps go.
+local function ConfirmResetHistorySession()
+    local s = M.GetHistoryState and M.GetHistoryState() or {}
+    if not (s.canResetAll and M.ResetHistorySession) then return end
+    M.ShowPrompt("MSUF2_RESET_HISTORY_SESSION_CONFIRM", {
+        text = M.Format("Undo all changes made since the MSUF menu was opened?\n\nChanges undone: %d. Undo and redo are cleared afterwards.",
+            tonumber(s.undoCount) or 0),
+        accept = M.Tr("Undo all"),
+        cancel = CANCEL or M.Tr("Cancel"),
+        onAccept = function() M.ResetHistorySession() end,
+    })
 end
 local function StyleHistoryButton(btn, label, texture)
     btn._msuf2SolidPill = true
@@ -509,8 +524,8 @@ local function CreateHistoryControls(parent)
     local undo = CreateHistoryButton(row, "undo", "Undo", T.media.historyUndo, buttonW, row, "TOPLEFT", 0,
         function() return M.Undo and M.Undo() or false end,
         function()
-            if IsShiftKeyDown and IsShiftKeyDown() and M.ResetHistorySession then
-                M.ResetHistorySession()
+            if IsShiftKeyDown and IsShiftKeyDown() then
+                ConfirmResetHistorySession()
             elseif M.Undo then
                 M.Undo()
             end

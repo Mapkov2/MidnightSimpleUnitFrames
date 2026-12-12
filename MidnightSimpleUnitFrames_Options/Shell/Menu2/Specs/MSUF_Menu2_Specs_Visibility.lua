@@ -72,8 +72,8 @@ Specs.AddRow("unit.range_fade.update_rate", function(env)
     local UP, unit, updateRate = M.UnitPage, env.unit, nil
     local rateRow = { "slider", "rangeFadeUpdateRate", Schema.Default(unit, "rangeFadeUpdateRate"), { "Updates per second", 0, 20, 1, env.width },
         meta = UP.SettingMeta(env.ctx, "range_fade.update_rate", unit, "rangeFadeUpdateRate"), scope = unit, domain = "range",
-        tip = Specs.Tip("Boss range update rate", "Standard keeps the adaptive 0.75 / 2 second checks. Higher values continuously check "
-            .. "visible Boss Frames at the selected rate; 20 per second is a 50 ms interval.", Specs.TipOpts.right) }
+        tip = Specs.Tip("Updates per second", "0 = Standard: a check every 0.75 to 2 seconds. Higher values check the visible boss "
+            .. "frames that many times per second and cost more CPU.", Specs.TipOpts.right) }
     rateRow.meta.step, rateRow.meta.roundStep = 1, true
     rateRow.get = function() return UP.ReadNumber(unit, rateRow[2], rateRow[3]) end
     rateRow.beforeBind = function(control) updateRate = control end

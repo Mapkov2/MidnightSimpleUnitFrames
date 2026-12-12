@@ -456,7 +456,8 @@ end
 --- YES / NO), onAccept(text), onCancel(), showAlert, single (one button),
 --- hideOnEscape (false: Escape does not answer), owned (always the owned
 --- frame), input = { maxLetters = n }, canAnswer() (optional answer gate).
---- reload uses an owned frame with a dedicated ReloadUI accept click.
+--- reload uses an owned frame with a dedicated ReloadUI accept click; in combat
+--- that click prints the combat refusal and leaves the prompt open.
 --- An owned prompt with keepOpenOnAccept lets its accept handler close it.
 --- style (optional): panel(parent) builds the owned frame, text(fontString)
 --- styles its message, priority(frame) sets its strata and level on every
@@ -498,12 +499,11 @@ local function PromptButtonClick(button)
     local handler = spec[field]
     if handler then handler() end
 end
-local function PromptReloadClick(button)
+local function PromptReloadClick()
     -- Forever can block ReloadUI if the click has already closed the dialog
     -- or applied settings. Keep this click dedicated to the reload.
     if InCombatLockdown() then
-        local warning = button:GetParent()._msufPromptSpec.reloadCombatMessage
-        if warning then print(warning) end
+        MSUF.Chat("warn", MSUF.COMBAT_REFUSAL)
         return
     end
     ReloadUI()

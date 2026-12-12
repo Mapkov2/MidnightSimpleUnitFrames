@@ -87,7 +87,7 @@ local function DurationLabel(lane) return IconTimer(lane) and "Show Timer on Ico
 local function AuraTooltip()
     return Tip("Aura tooltip", M.Format("Controls this aura lane independently. Always / Out of Combat / Modifier / Never under %s affect only "
         .. "unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement.",
-        M.NavPath("opt_misc", "Unitframe tooltips")))
+        M.NavPath("opt_misc", "Unit frame tooltips")))
 end
 -- Retail shows the duration bar as a timer on the icon (it turns the OVERLAY display on); its rows follow the lane's bar state.
 local function WriteDurationBar(scope, lane, value, mode)
@@ -108,23 +108,23 @@ local BAR_RULES = {
     fill = function(on, asBars) return on or asBars end,
 }
 local STYLE = {
-    { "iconzoom", "iconZoom", "slider", "Icon Zoom (%)", 100, "visual", min = 100, max = 200, route = true },
+    { "iconzoom", "iconZoom", "slider", "Icon zoom (%)", 100, "visual", min = 100, max = 200, route = true },
     { "showtooltip", "showTooltip", "toggle", "Show Tooltip", true, "visual", help = AuraTooltip },
     { "showcooldown", "showCooldown", "toggle", "Show Cooldown Text", true, "visual" },
     { "showcooldownswipe", "showCooldownSwipe", "toggle", "Show Cooldown Swipe", true, "visual" },
-    { "cooldownsize", "cooldownSize", "slider", "Cooldown Font", 8, "auras", min = 6, max = 24 },
-    { "cooldownanchor", "cooldownAnchor", "dropdown", "Cooldown Anchor", "CENTER", "auras", values = Anchors },
+    { "cooldownsize", "cooldownSize", "slider", "Cooldown text size", 8, "auras", min = 6, max = 24 },
+    { "cooldownanchor", "cooldownAnchor", "dropdown", "Cooldown anchor", "CENTER", "auras", values = Anchors },
     { "cooldownx", "cooldownX", "slider", "Cooldown X", 0, "auras", min = -40, max = 40 },
     { "cooldowny", "cooldownY", "slider", "Cooldown Y", 0, "auras", min = -40, max = 40 },
-    { "cooldown-swipe-direction", "cooldownSwipeReverse", "dropdown", "Swipe Direction", "NORMAL", "visual",
+    { "cooldown-swipe-direction", "cooldownSwipeReverse", "dropdown", "Swipe direction", "NORMAL", "visual",
         values = SettingValues("COOLDOWN_SWIPE_DIRECTION_VALUES"), read = Reverse("cooldownSwipeReverse"), store = IsReverse,
         tip = { "Cooldown swipe direction", "Reverses only the swipe overlay. Icon size and position stay unchanged." } },
-    { "cooldowndecimalseconds", "cooldownDecimalSeconds", "slider", "Decimals below sec", 3, "visual", min = 0, max = 30,
+    { "cooldowndecimalseconds", "cooldownDecimalSeconds", "slider", "Show decimals below (seconds)", 3, "visual", min = 0, max = 30,
         tip = { "Cooldown text format", "Remaining time below this value uses one decimal place. Timers show unitless seconds below 1 minute "
             .. "and localized minutes above it. Set 0 for whole seconds only." } },
     { "showstacks", "showStacks", "toggle", "Show Stack Count", true, "visual" },
-    { "stacksize", "stackSize", "slider", "Stack Font", 10, "auras", min = 6, max = 24 },
-    { "stackanchor", "stackAnchor", "dropdown", "Stack Anchor", "BOTTOMRIGHT", "auras", values = Anchors },
+    { "stacksize", "stackSize", "slider", "Stack text size", 10, "auras", min = 6, max = 24 },
+    { "stackanchor", "stackAnchor", "dropdown", "Stack anchor", "BOTTOMRIGHT", "auras", values = Anchors },
     { "stackx", "stackX", "slider", "Stack X", 0, "auras", min = -40, max = 40 },
     { "stacky", "stackY", "slider", "Stack Y", 0, "auras", min = -40, max = 40 },
     { "showdurationbar", "showDurationBar", "toggle", "Show Duration Bar", false, "auras", label = DurationLabel, on = "timer",
@@ -136,10 +136,10 @@ local STYLE = {
     { "durationbarposition", "durationBarPosition", "dropdown", "Position", "BOTTOM", "visual", on = "bar",
         values = SettingValues("DURATION_BAR_POSITION_VALUES"),
         tip = { "Duration bar position", "Places the duration bar at the top or bottom edge of the aura slot." } },
-    { "durationbardirection", "durationBarDirection", "dropdown", "Fill Mode", "REMAINING", "auras", on = "fill",
+    { "durationbardirection", "durationBarDirection", "dropdown", "Fill mode", "REMAINING", "auras", on = "fill",
         values = SettingValues("DURATION_BAR_DIRECTION_VALUES"),
         tip = { "Duration bar fill mode", "Remaining shrinks as the aura expires. Elapsed grows until the aura expires." } },
-    { "sortmethod", "sortMethod", "dropdown", "Sort By", "DEFAULT", "visual", visible = "ordering.sort-method", route = true,
+    { "sortmethod", "sortMethod", "dropdown", "Sort by", "DEFAULT", "visual", visible = "ordering.sort-method", route = true,
         repaint = false, values = function(lane) return M.AuraSettings.AuraSortMethodValues(lane) end, store = SortMethod,
         read = function(group, lane) return SortMethod(group.sortMethod, lane) end,
         tip = { "Aura sorting", "Only relevant sorting methods are shown for helpful and harmful auras." } },
@@ -208,7 +208,7 @@ end
 local function SpecialStyleRows()
     Group("group-style.lane.debuff.dispel-border-mode", function(scope)
         local G = Settings()
-        return { kind = "dropdown", label = "Dispel-type Border", values = Model().DebuffTypeBorderModeValues(),
+        return { kind = "dropdown", label = "Dispel type border", values = Model().DebuffTypeBorderModeValues(),
             note = "Writes the paired aura scopes and synchronizes the legacy debuff border mode.",
             get = function() return G.ReadGroupDebuffTypeBorderMode(scope, "debuff") end,
             set = function(value)
@@ -226,10 +226,11 @@ local function SpecialStyleRows()
             end }
     end)
     if MSUF.Client.Family ~= "Mainline" then return end
-    local setting = "auras3.shared.animateNewIcons"
+    -- One switch for every aura frame: Frame Defaults is its home, each lane shows it greyed with the link there (UX12 C8-04).
+    local setting, home = "auras3.shared.animateNewIcons", Specs.SetInFrameDefaults("Animate new icons")
     for _, lane in ipairs(LANES) do
         Group("group-style.lane." .. lane .. ".animate-new-icons", function()
-            return { kind = "toggle", label = "Animate new icons", shared = true, note = NOTE,
+            return { kind = "toggle", label = "Animate new icons", shared = true, note = NOTE, enabled = Specs.Never, reason = home,
                 route = { settingKey = setting, setting = setting }, tip = Tip("Animate new icons", "Global Aura Appearance"),
                 get = function() return Model().ReadSharedBool("animateNewIcons", false) end,
                 set = function(value)
@@ -262,7 +263,7 @@ local LAYOUT = {
     { "layer", "Layer (0-30)", "slider", 0, 30, external = true },
     { "perRow", "Per row", "slider", 1, 20 },
     { "spacing", "Gap", "slider", 0, 12 },
-    { "iconScale", "Icon Scale (%)", "slider", 20, 300, token = "icon-scale", fallback = 100, route = true },
+    { "iconScale", "Icon scale (%)", "slider", 20, 300, token = "icon-scale", fallback = 100, route = true },
 }
 
 -- The fixed fallback of each lane's layout the rows show while nothing is saved; saved aura values keep their own owner.
@@ -404,9 +405,8 @@ local function SwitchRows()
         return { kind = "toggle", label = "Auto-blacklist from Buffs", fallback = true, companions = OWN_RENDERER,
             -- One catalog identity covers every scope search captures.
             route = { searchSettingKeys = { "gf_party" .. key, "gf_raid" .. key, "gf_mythicraid" .. key } },
-            tip = Specs.Tip("Auto-blacklist from Buffs", "While External Defensives is visible and Max is above 0, hides every aura Blizzard "
-                .. "classifies as EXTERNAL_DEFENSIVE from the normal Buffs container. If External Defensives is disabled, those auras remain "
-                .. "visible in Buffs.", HOOK_LINE),
+            tip = Specs.Tip("Auto-blacklist from Buffs", "While External Defensives is shown and its Max is above 0, Buffs leaves out every "
+                .. "aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs.", HOOK_LINE),
             get = function() return GP().AuraGroup(scope, "externals").autoBlacklistBuffs ~= false end,
             write = { source = function() return GP().AuraGroup(scope, "externals") end, strictBoolean = true,
                 resolve = function() return "gf_" .. scope .. key end,
@@ -452,9 +452,15 @@ local function NativeFilterRow(lane, item)
             tip = Tip(item.tooltipTitle or item.text or item.value, item.tooltip or item.description or "Only one filter can be active."),
             get = function() return FilterToken(scope, lane) == item.value end,
             set = function(enabled)
-                local current = FilterToken(scope, lane)
+                local current, off = FilterToken(scope, lane), {}
+                if enabled and current ~= item.value then
+                    for _, other in ipairs(Settings().GroupFilterValues(lane)) do
+                        if other.value == current then off[1] = other.text or other.value end
+                    end
+                end
                 Settings().GFWriteGroupValue(scope, lane, "filterToken", enabled and item.value or (current == item.value and "ALL" or current),
                     "visual")
+                M.AuraControls.FiltersTurnedOff(off)
                 M.AuraControls.QueueAurasPageRefresh(ctx, "group-native-filter-choice")
             end }
     end)
@@ -465,7 +471,16 @@ local function OwnershipFilterRow(lane, token, label, saved, tip)
     Group("group-workspace.lane." .. lane .. ".filters." .. token, function(scope)
         return { kind = "toggle", label = label, tip = tip, route = Route(scope, ".auras." .. lane .. ".filterToken"),
             get = function() return FilterToken(scope, lane) == saved end,
-            set = function(value) Settings().GFWriteGroupValue(scope, lane, "filterToken", value == true and saved or "ALL", "auras") end }
+            set = function(value)
+                local current, off = FilterToken(scope, lane), {}
+                if value == true and current ~= saved and current ~= "ALL" then
+                    for _, other in ipairs(Settings().GroupFilterValues(lane)) do
+                        if other.value == current then off[1] = other.text end
+                    end
+                end
+                Settings().GFWriteGroupValue(scope, lane, "filterToken", value == true and saved or "ALL", "auras")
+                M.AuraControls.FiltersTurnedOff(off)
+            end }
     end)
 end
 

@@ -18,8 +18,8 @@ function MSUF_AddonCompartment_OnEnter(_, menuButtonFrame)
     API.BuildTooltip(tt, menuButtonFrame, {
         versionLabel = true,
         blankAfterVersion = false,
-        leftText = "|cffffffffLeft Click:|r Open MSUF Menu",
-        shiftText = false,
+        -- The compartment's click has no Shift action.
+        shiftClick = false,
         show = true,
     })
 end

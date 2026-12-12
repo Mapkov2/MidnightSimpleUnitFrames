@@ -3,8 +3,8 @@
 ## Notes: Lightweight unitframes with MSUF Edit Mode.
 ## Author: Mapko
 ## Category: MSUF
-## Version: 8.0.0-alpha6
-## Version: 8.0.0-alpha6
+## Version: 8.0.0-alpha6 [AllowLoadGameType standard]
+## Version: 8.0.0-alpha6 [ExcludeLoadGameType standard]
 ## X-MSUF-Version-Forever: 8.0.0-alpha6
 ## SavedVariables: MSUF_DB, MSUF_GlobalDB
 ## IconTexture: Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga

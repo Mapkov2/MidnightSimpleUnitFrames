@@ -38,7 +38,6 @@ end
 DockUI.controlH = 36
 DockUI.inspectorH = 40
 DockUI.inspectorLabelW = 176
-DockUI.inspectorMetricW = 60
 local BTN_H   = DockUI.controlH
 local BTN_H2  = DockUI.controlH
 local BTN_GAP = Space("sm", 8)

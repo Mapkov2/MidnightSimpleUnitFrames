@@ -118,8 +118,8 @@ function H.ShowPreviewHandleContext(handle, opts)
             btn:SetPoint("TOPLEFT", popup, "TOPLEFT", 12, y)
             return btn
         end
-        popup._open = MakeButton("Open Settings", -28)
-        popup._keep = MakeButton("Keep Selected", -52)
+        popup._open = MakeButton("Open settings", -28)
+        popup._keep = MakeButton("Keep selected", -52)
         popup._keep:SetScript("OnClick", function(self)
             local p = self:GetParent()
             if p then p:Hide() end
@@ -153,7 +153,7 @@ function H.ShowPreviewHandleContext(handle, opts)
     popup._handle = handle
     popup._openSettings = openSettings
     if popup._title and popup._title.SetText then SetShownText(popup._title, tr(opts.title
-        or (handle._label or handle._previewText or handle._key or "Preview Element"))) end
+        or (handle._label or handle._previewText or handle._key or "Preview element"))) end
     popup._open:SetScript("OnClick", function(self)
         local p = self:GetParent()
         local h = p and p._handle
@@ -238,7 +238,7 @@ function H.EnsurePreviewHandleGear(handle, opts)
             Paint(self, true)
             if GameTooltip then
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(tr("Open Settings"), 1, 1, 1)
+                GameTooltip:SetText(tr("Open settings"), 1, 1, 1)
                 GameTooltip:Show()
             end
         end)

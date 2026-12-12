@@ -14,13 +14,13 @@ local BUTTON_TOP = (FIELD - SINGLE) / 2
 -- position); group = true marks a row the group page binds with Schema.GroupBinding (Schema.GroupSpec finds the group when it
 -- reads or writes). invoke(fn, ...) is the scope the page sets while it reads or writes the row (aura view, bars scope; a group
 -- page row gets its group's from Specs.Resolve).
--- silent: the frame gate greys the row but the 7.0 page registers no frame reason on it (the Texture Layer rows), so it speaks none.
 -- frame: the frame a sibling page's row waits for, which is not the editor's own; its cover leads to that frame's switch.
 -- history: the button records a whole-profile undo step after its click, as the page's { history = true } button does, named
 -- by historyLabel when the page's button text (a glyph) differs from the editor row's label.
 local SpecRows = {}
 M.EditorSpecRows = SpecRows
 local SCOPE_LOCK = "Use custom settings for this scope"
+local LAYER_TIP = "Higher numbers draw on top."
 
 -- What the editor factories read from a page control: range, step, choices and the switch look.
 local function Traits(decl)
@@ -181,7 +181,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     -- alwaysOn is greyed by its frame gate while the frame is off, and the frame's reason speaks alone, as the 7.0 page gate
     -- registers it on every gated control.
     local own = decl.reason ~= true and decl.reason or nil
-    local frameSpeaks = not (decl.alwaysOn or decl.silent)
+    local frameSpeaks = not decl.alwaysOn
     local reason
     if own or frameSpeaks or decl.enabled then
         -- A hover asks outside the row's scope: the page's own reason reads its scope state inside decl.invoke.
@@ -207,7 +207,11 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     end
     if reason and widget then W.SetControlDisabledReason(widget, reason) end
     -- The row's help tooltip ({ title, body, opts }, Specs.Tip), as Schema.Build gives the 7.0 row; a tool row has no row.
+    -- A layer slider (W.Slider gave it the layer overview button) without a tip of its own gets the one layer tip.
     local tip = decl.tip or decl.row and decl.row.tip
+    if not tip and widget and widget._msuf2LayerShortcutButton then
+        tip = Specs.Tip(setting.localizedLabel and setting.label or decl.row and decl.row[4][1] or setting.label, LAYER_TIP)
+    end
     if widget and tip then M.AddTooltip(widget, unpack(tip)) end
     if setting.barField or setting.fontField then M.UnitEditorOverrides.StyleActions(holder, widget, ui, setting, scope, Enabled) end
     Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, reason and widget or nil, decl.invoke, not decl.alwaysOn and unit, decl.frame)

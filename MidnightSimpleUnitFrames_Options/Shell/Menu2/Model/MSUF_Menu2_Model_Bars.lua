@@ -767,7 +767,7 @@ end
 -- The two color shortcuts of the Bars rows. refresh(reason) is what a write of the temp-max-health color runs afterwards:
 -- the editor's row passes RefreshTempMaxHealth, which refreshes the bar and previews.
 local function TempMaxHealthColor(refresh)
-    return { path = "temp_max_health.color", title = "Maximum Health Loss Color", note = "Loss color for the selected Bars scope.",
+    return { path = "temp_max_health.color", title = "Maximum health loss color", note = "Loss color for the selected Bars scope.",
         label = "Loss color", source = "menu:bars-temp-max-health-color",
         get = function() return BarsRGB("tempMaxHealthColor", 0.70, 0.10, 0.10) end,
         set = function(r, g, b)
@@ -783,7 +783,7 @@ local function TempMaxHealthColor(refresh)
         end }
 end
 local function OutlineColor()
-    return { path = "outline.color", title = "Frame Outline Color", note = "Outline color for the selected Bars scope.",
+    return { path = "outline.color", title = "Frame outline color", note = "Outline color for the selected Bars scope.",
         label = "Outline color", source = "menu:bars-outline-color",
         get = function() return BarsRGB("barOutlineColor", 0, 0, 0) end,
         set = function(r, g, b) if SetOutlineColorForScope(r, g, b) then RequestOutlineRuntime() end end,

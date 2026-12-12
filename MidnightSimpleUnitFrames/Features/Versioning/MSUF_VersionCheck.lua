@@ -13,7 +13,6 @@
 
 local addonName, MSUF = ...
 local ExportPublic = MSUF.ExportPublic
-local Tr = MSUF.Translate
 
 --- Constants
 local MSG_PREFIX = "MSUF" --- 4 chars, well within 16-char limit
@@ -104,8 +103,8 @@ local function ReadMyVersion()
 end
 
 local function PrintUpdateMessage(newVer)
-    print("|cff7aa2f7MSUF|r: " .. string_format(Tr("A newer version (%s) is available! You have %s — please update."),
-        "|cffffd100" .. tostring(newVer) .. "|r", "|cffffd100" .. tostring(myVersionStr or "?") .. "|r"))
+    MSUF.Chat("info", "MSUF %s is out; you have %s. Update it in CurseForge, Wago or the addon app you use.",
+        "|cffffd100" .. tostring(newVer) .. "|r", "|cffffd100" .. tostring(myVersionStr or "?") .. "|r")
 end
 
 local function NotifyOnce()
@@ -260,7 +259,7 @@ MSUF.VersionCheck = {
     DebugFakeUpdate = function()
         ReadMyVersion()
         if not myVersionStr then
-            print("|cff7aa2f7MSUF|r: VersionCheck — could not read own version.")
+            MSUF.Chat("error", "Version test: the MSUF version could not be read.")
             return
         end
         local parts = myVersionParts or {}
@@ -271,10 +270,7 @@ MSUF.VersionCheck = {
         else
             fakeStr = string_format("%d.%s.%d", parts.major or 0, parts.minorText or "0", (parts.patch or 0) + 1)
         end
-        print(string_format(
-            "|cff7aa2f7MSUF|r: |cff888888[DEBUG]|r Simulating update from %s → %s",
-            tostring(myVersionStr), tostring(fakeStr)
-        ))
+        MSUF.Chat("info", "Version test: pretending %s was seen while you have %s.", tostring(fakeStr), tostring(myVersionStr))
         PrintUpdateMessage(fakeStr)
     end,
 }

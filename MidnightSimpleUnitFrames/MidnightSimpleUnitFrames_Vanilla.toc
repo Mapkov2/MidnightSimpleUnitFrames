@@ -1,8 +1,8 @@
 ## Interface: 11509
 ## Title: |cff38c7f0Midnight|r |cffcce0ffSimple Unit Frames|r |cff9b9b9b- Classic Era|r
-## Notes: Classic Era client support.
+## Notes: Lightweight unitframes with MSUF Edit Mode.
 ## Author: Mapko
-## Category: Combat
+## Category: MSUF
 ## Version: 8.0.0-alpha6
 ## SavedVariables: MSUF_DB, MSUF_GlobalDB
 ## IconTexture: Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga

@@ -262,9 +262,16 @@ local function SizeHandle(box)
     return box._selectedHandle or bar and bar.inspectedStatus
 end
 
+-- What a field edits: the handle's identity, or with no handle the frame size provider's (a group frame's scope).
+local function Identity(box, handle)
+    if handle then return Call(box, "QuickIdentity", box, handle) end
+    local frame = box._msuf2SelectionBar and box._msuf2SelectionBar.frameSize
+    if frame and frame.Identity then return frame.Identity(box) end
+end
+
 local function MatchesAxisTarget(box, edit)
     return edit.profile == MSUF_DB and edit.unit == box.key and box:IsVisible()
-        and (edit.isSize and edit.handle == SizeHandle(box) and edit.scope == Call(box, "QuickIdentity", box, edit.handle)
+        and (edit.isSize and edit.handle == SizeHandle(box) and edit.scope == Identity(box, edit.handle)
             or not edit.isSize and MatchesSelectedTarget(box, edit.handle, edit.scope, edit.spec, edit.spell))
 end
 
@@ -297,6 +304,19 @@ local function Focused(edit)
     return edit and edit._msuf2Focused and edit
 end
 
+-- The bar's name: a handle's or the frame's label, else the part SB.NamePart named, else "no element" in muted colors.
+local function PaintLabel(box, bar, text, color)
+    if not text and bar.partName then text = Tr(box, bar.partName) end
+    bar.label:SetText(text or HandleLabel(box, nil))
+    if text then
+        bar.swatch:SetColorTexture(color[1], color[2], color[3], 1)
+        bar.label:SetTextColor(0.90, 0.94, 1.00, 1)
+    else
+        bar.swatch:SetColorTexture(0.30, 0.36, 0.46, 0.55)
+        bar.label:SetTextColor(0.55, 0.62, 0.74, 0.90)
+    end
+end
+
 function SB.Refresh(box)
     local bar = box and box._msuf2SelectionBar
     if not bar then return end
@@ -323,15 +343,10 @@ function SB.Refresh(box)
         editing:ClearFocus()
         editing = nil
     end
-    bar.label:SetText(named and HandleLabel(box, named) or frame and Tr(box, frame.label) or HandleLabel(box, nil))
-    if named or frame then
-        local c = named and named._color or SWATCH_DEFAULT
-        bar.swatch:SetColorTexture(c[1], c[2], c[3], 1)
-        bar.label:SetTextColor(0.90, 0.94, 1.00, 1)
-    else
-        bar.swatch:SetColorTexture(0.30, 0.36, 0.46, 0.55)
-        bar.label:SetTextColor(0.55, 0.62, 0.74, 0.90)
-    end
+    -- A part named by SB.NamePart keeps its name until a handle takes the selection, as the region mark does.
+    if handle or bar.inspectedStatus then bar.partName = nil end
+    bar.labelFree = not (named or frame)
+    PaintLabel(box, bar, named and HandleLabel(box, named) or frame and Tr(box, frame.label) or nil, named and named._color or SWATCH_DEFAULT)
     if not editing or editing.isSize then
         local x, y
         if movable then x, y = ReadOffsets(box, handle) end
@@ -528,7 +543,7 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
     if T and T.ApplyMenuFont then T.ApplyMenuFont(edit, 0, "control") end
     edit:SetScript("OnEditFocusGained", function(self)
         self.handle, self.profile, self.unit = self.isSize and SizeHandle(box) or SelectedHandle(box), MSUF_DB, box.key
-        if self.handle then self.scope, self.spec, self.spell = Call(box, "QuickIdentity", box, self.handle) end
+        self.scope, self.spec, self.spell = Identity(box, self.handle)
         self._msuf2Focused = true
     end)
     local function FinishAxis(self, submit)
@@ -684,7 +699,7 @@ local function CreateSnapToggle(box, bar, helpers)
         helpers.TogglePreviewSnap()
         self:RefreshSnap()
     end)
-    if M.AddTooltip then M.AddTooltip(toggle, "Grid & Snap", "Hold Alt to place freely.", { hook = true }) end
+    if M.AddTooltip then M.AddTooltip(toggle, "Grid and snap", "Hold Alt to place freely.", { hook = true }) end
     return toggle
 end
 
@@ -734,16 +749,28 @@ end
 
 local function AttachBarTooltips(box, bar, resetBtn, editX, editY)
     if not M.AddTooltip then return end
-    M.AddTooltip(resetBtn, "Reset position", "Puts the selected element back to its default X/Y offset.", { hook = true })
-    M.AddTooltip(editX, "Exact X offset",
-        "Edits the selected child element's local X offset. Positive values move right. Arrow keys and dragging update the same offset.",
+    M.AddTooltip(resetBtn, "Reset position", "Puts the selected part back to its default position.", { hook = true })
+    M.AddTooltip(editX, "X", "Moves the selected part left or right. Positive values move right. Arrow keys and dragging move it too.",
         { hook = true })
-    M.AddTooltip(editY, "Exact Y offset",
-        "Edits the selected child element's local Y offset. Positive values move up. Arrow keys and dragging update the same offset.",
+    M.AddTooltip(editY, "Y", "Moves the selected part up or down. Positive values move up. Arrow keys and dragging move it too.",
         { hook = true })
     M.AddTooltip(bar, "Preview bar",
         "Click an element to position it, press Tab to cycle overlapping items, or Ctrl+wheel to zoom.",
         { hook = true, enabled = function() return not (SelectedHandle(box) or FrameProvider(box)) end })
+end
+
+-- Reset position: the selected handle goes back to its default offset.
+local function ResetSelectedOffset(box)
+    local handle = SelectedHandle(box)
+    if not handle or ConfigLocked() then return end
+    local reset = Call(box, "ResetOffsets", box, handle, "PREVIEW_RESET_OFFSET")
+    if reset == nil then
+        local dx, dy = Call(box, "DefaultOffsets", box, handle)
+        if dx == nil then return end
+        Call(box, "WriteOffsets", box, handle, dx, dy or 0, "PREVIEW_RESET_OFFSET")
+    end
+    Call(box, "UpdateHint", box, handle)
+    SB.Refresh(box)
 end
 
 function SB.Create(box, deps)
@@ -824,21 +851,11 @@ function SB.Create(box, deps)
         return btn
     end
     local openBtn = box._msuf2SelectionDeps.OpenSettings ~= false and OpenButton(box, bar, BarButton("Open settings", 110)) or nil
-    local resetBtn = BarButton("Reset", 60, { history = true })
+    local resetBtn = BarButton("Reset position", 60, { history = true })
+    if T and T.FitButtonWidth then T.FitButtonWidth(resetBtn, 60, 160) end
     if openBtn and openBtn:IsShown() then resetBtn:SetPoint("RIGHT", openBtn, "LEFT", -6, 0)
     else resetBtn:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -8, -3) end
-    resetBtn:SetScript("OnClick", function()
-        local handle = SelectedHandle(box)
-        if not handle or ConfigLocked() then return end
-        local reset = Call(box, "ResetOffsets", box, handle, "PREVIEW_RESET_OFFSET")
-        if reset == nil then
-            local dx, dy = Call(box, "DefaultOffsets", box, handle)
-            if dx == nil then return end
-            Call(box, "WriteOffsets", box, handle, dx, dy or 0, "PREVIEW_RESET_OFFSET")
-        end
-        Call(box, "UpdateHint", box, handle)
-        SB.Refresh(box)
-    end)
+    resetBtn:SetScript("OnClick", function() ResetSelectedOffset(box) end)
     bar.openButton, bar.resetButton = openBtn, resetBtn
     AttachBarTooltips(box, bar, resetBtn, editX, editY)
     -- A surface with no position to go back to passes ResetOffsets = false (the castbar grips): the button stays hidden.
@@ -898,7 +915,8 @@ function SB.Create(box, deps)
 end
 
 --- Gives the bar the frame's own W/H fields beside X/Y. The provider is
---- { label, Read(box) -> width, height, enabled; Limits(axis) -> min, max; Write(box, axis, value) } for axis "w" or "h";
+--- { label, Read(box) -> width, height, enabled; Limits(axis) -> min, max; Write(box, axis, value) } for axis "w" or "h",
+--- optionally Identity(box) -> what a typed value belongs to (a value typed for one frame never lands on another);
 --- it answers while the frame is the selection. false keeps W/H in place but off, nil removes them. The caller refreshes the bar.
 function SB.SetFrameSize(box, provider)
     local bar = box and box._msuf2SelectionBar
@@ -942,6 +960,16 @@ function SB.Deselect(box)
     local bar = box._msuf2SelectionBar
     if bar then bar.inspectedStatus = nil end
     return Call(box, "SelectHandle", box, nil)
+end
+
+--- A part the surface picked that has no handle of its own: the bar names it (X/Y and Reset stay off) until a handle takes the
+--- selection; nil drops the name. The Suite's editor pages call it for their parts without a preview handle.
+function SB.NamePart(box, name)
+    local bar = box and box._msuf2SelectionBar
+    if not bar or bar.partName == name then return end
+    bar.partName = name
+    -- Only the name changes (X/Y and Reset are already off while no handle or frame holds the bar): no full refresh per pick.
+    if bar.labelFree then PaintLabel(box, bar, nil, SWATCH_DEFAULT) end
 end
 
 -- A hidden marker can still be configured without enabling its layer or binding movement keys.

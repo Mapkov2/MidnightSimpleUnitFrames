@@ -75,7 +75,7 @@ function Variants.ResolveCurrent()
     Variants.Restore()
     local context=Variants.Context(db)
     local result,err=Variants.Resolve(db,context)
-    if err then print("|cffffd700MSUF:|r "..(MSUF.Translate and MSUF.Translate(err) or err)) end
+    if err then MSUF.Chat("warn","Your profile variants could not be applied (%s).",MSUF.Translate(tostring(err))) end
     signature=Variants.MatchSignature(db)
     Variants.RefreshEvents()
     return result,err

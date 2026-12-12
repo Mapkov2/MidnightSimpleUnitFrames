@@ -383,7 +383,7 @@ function Parts.IconStyleColorOptions(kind)
         return c
     end
     return {
-        title = "Icon Border & Shadow Colors",
+        title = "Icon border and shadow colors",
         note = AURA_SHARED_COLOR_NOTE,
         scopeTag = "Frame Defaults",
         historySource = "menu:auras-icon-style-color",

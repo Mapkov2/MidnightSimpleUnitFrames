@@ -691,7 +691,7 @@ local function RecordHistoryStep(label, source, before, diff)
     local stack, redo = EnsureHistoryStacks()
     historyStepSerial = historyStepSerial + 1
     local entry = {
-        label = label or "MSUF2 change",
+        label = label or "Menu change",
         source = source,
         diff = diff,
     }
@@ -1309,7 +1309,7 @@ end
 local function DeferHistoryCommit(label, source, before)
     if deferredHistoryCommit then return true end
     deferredHistoryCommit = {
-        label = label or "MSUF2 change",
+        label = label or "Menu change",
         source = source or "external:change",
         before = before,
     }
@@ -1435,7 +1435,7 @@ function M.CheckpointHistory(label, source)
     local before = CurrentHistorySnapshot()
     local after = SnapshotDB(true)
     if type(before) ~= "table" or type(after) ~= "table" then ReportHistorySnapshotFailure() end
-    local pushed = PushHistory(label or "MSUF2 change", source or "menu:checkpoint", before, after)
+    local pushed = PushHistory(label or "Menu change", source or "menu:checkpoint", before, after)
     if pushed and M.MarkMenuDataDirty then M.MarkMenuDataDirty("history") end
     return pushed
 end
@@ -1448,7 +1448,7 @@ function M.BeginHistoryTransaction(label, source, scope, announced)
     local before = CurrentHistorySnapshot()
     if type(before) ~= "table" then ReportHistorySnapshotFailure() end
     historyTransaction = {
-        label = label or "MSUF2 change",
+        label = label or "Menu change",
         source = source or "menu:transaction",
         before = before,
         scope = scope,

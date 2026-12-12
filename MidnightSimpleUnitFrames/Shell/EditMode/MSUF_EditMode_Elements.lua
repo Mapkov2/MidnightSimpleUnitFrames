@@ -200,7 +200,7 @@ end
 
 local function RegisterResourceMovers()
     Reg.Register({
-        key = "classpower", label = "Class Resources", order = 101,
+        key = "classpower", label = "Class resource", order = 101,
         popupType = "resource", resourceKind = "classpower", canNudge = true,
         historyCategory = "classpower", historyKey = "bars",
         subframeOffsetXKey = "classPowerOffsetX", subframeOffsetYKey = "classPowerOffsetY",

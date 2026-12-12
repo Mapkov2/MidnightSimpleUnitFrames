@@ -64,7 +64,7 @@ end
 -- Health Bar Colors of the Opacity card.
 local function HealthBarOptions(unit)
     return Options(function() return HealthRefs(unit) end, function() return HealthContext(unit) end, {
-        title = "Health Bar Colors", maxTargets = 6, note = "Colors follow this frame's effective Health Color Scheme.",
+        title = "Health bar colors", maxTargets = 6, note = "Colors follow this frame's effective health color scheme.",
         historySource = "menu:unit-alpha-health-colors",
         isRelevant = function()
             local resolver = M.ResolveContextColorReferences
@@ -85,7 +85,7 @@ local function ResourceBarOptions(unit)
         end
         return refs
     end
-    return Options(Refs, function() return { unit = unit } end, { title = "Resource Bar Colors",
+    return Options(Refs, function() return { unit = unit } end, { title = "Resource bar colors",
         note = "A matched resource background is derived from Health instead.", historySource = "menu:unit-alpha-resource-colors" })
 end
 
@@ -105,9 +105,9 @@ Specs.AddPalette("Whole frame", function(env) return { frame = FrameOptions(env.
 -- The castbar color sets of one unit: its own palette, the surface colors, the icon border color and the three texts, whose
 -- picker is the text quick settings. A unit without a castbar has none.
 local CAST_TEXTS = {
-    spell = { ref = "cast.spell_text.current", title = "Cast Spell Text Color", source = "menu:unit-castbar-spell-text-color" },
-    target = { ref = "cast.target_text.current", title = "Cast Target Text Color", source = "menu:unit-castbar-target-text-color" },
-    time = { ref = "cast.time_text.current", title = "Cast Time Text Color", source = "menu:unit-castbar-time-text-color" },
+    spell = { ref = "cast.spell_text.current", title = "Cast spell text color", source = "menu:unit-castbar-spell-text-color" },
+    target = { ref = "cast.target_text.current", title = "Cast target text color", source = "menu:unit-castbar-target-text-color" },
+    time = { ref = "cast.time_text.current", title = "Cast time text color", source = "menu:unit-castbar-time-text-color" },
 }
 
 local function CastbarOptions(env)
@@ -137,16 +137,16 @@ local function CastbarOptions(env)
         local text = CAST_TEXTS[name]
         return { title = text.title, historyLabel = text.title, historySource = text.source, textSettings = { scope = "shared", unit = unit,
             kind = name == "target" and "cast_target" or "cast", colorReferences = { text.ref }, colorContext = Context, colorTitle = text.title,
-            subtitle = "Castbar text follows the shared Fonts settings until this text gets its own color.",
+            subtitle = "Castbar text follows Frame Defaults until this text gets its own color.",
             capabilities = { baseline = false } } }
     end
     return {
-        general = Options(GeneralRefs, Context, { title = M.Format("%s Castbar Colors", UP.UnitTopLabel(unit)),
+        general = Options(GeneralRefs, Context, { title = M.Format("%s castbar colors", UP.UnitTopLabel(unit)),
             note = "Player colors follow the active override mode.", historySource = "menu:unit-castbar-general-colors" }),
         surface = Options(function() return { "cast.background", "cast.border", "cast.latency" } end, function() return {} end,
-            { title = "Castbar Surface Colors", note = "Shared castbar background and outline colors.",
+            { title = "Castbar surface colors", note = "Shared castbar background and outline colors.",
                 historySource = "menu:unit-castbar-surface-colors" }),
-        icon = Options(IconRefs, function() return {} end, { title = "Castbar Icon Border Color",
+        icon = Options(IconRefs, function() return {} end, { title = "Castbar icon border color",
             note = "Used by the Castbar icon-border style.", historySource = "menu:unit-castbar-icon-border-color" }),
         spell = Text("spell"), target = fields.targetName and Text("target") or nil, time = Text("time"),
     }

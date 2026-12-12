@@ -484,8 +484,7 @@ end
 
 local function CreateStyleCopy(ui)
     local state = { selected = {}, categories = BuildCopyCategories(), declarations = {} }
-    local function Available(target)
-        if target == state.scope or not M.EditorSpecs.FrameOn(target) then return false end
+    local function Takes(target)
         local field = state.field
         if BarTextureField(field) then return true end
         if field == "barBackgroundTexture" then return IsGroupScope(target) end
@@ -501,6 +500,13 @@ local function CreateStyleCopy(ui)
             state.declarations[target] = decl
         end
         return decl and M.EditorSpecs.Gate(decl, target)
+    end
+    -- Whether a destination can take the copy, and the reason it greys when it cannot (UX12 C8-29).
+    local function Available(target)
+        if target == state.scope then return false, M.Tr("Copies from this frame.") end
+        if not M.EditorSpecs.FrameOn(target) then return false, M.Tr("Frame is off") end
+        if Takes(target) then return true end
+        return false, M.Tr("Not available on this frame.")
     end
     local rows = math.ceil(#state.categories / 2)
     local height = math.max(220, 108 + rows * 22)

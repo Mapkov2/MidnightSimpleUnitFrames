@@ -145,14 +145,6 @@ local function HelpText(ctx, parent, id, text, x, y, width)
     })[id]
     if help.SetWordWrap then help:SetWordWrap(true) end
 end
-local function ShowReloadPrompt(key, text)
-    M.ShowPrompt(key, {
-        text = text,
-        accept = RELOADUI or M.Tr("Reload"),
-        cancel = CANCEL or M.Tr("Not now"),
-        onAccept = function() ReloadUI() end,
-    })
-end
 -- An integration switch (on by default, no preview refresh) that hands its value to the
 -- core function setter and carries its hover text. A nil setter leaves the switch disabled.
 local function BindIntegrationToggle(s, parent, label, key, reason, y, setter, tipTitle, tipText)
@@ -369,8 +361,8 @@ function MiscSection.MenuAccent(s)
             -- Re-showing an already-visible popup replays its open sound; guard
             -- so live color-picker painting cannot spam it.
             if not M.IsPromptShown("MSUF2_ACCENT_RELOAD_REQUIRED") then
-                ShowReloadPrompt("MSUF2_ACCENT_RELOAD_REQUIRED",
-                    M.Tr("The menu accent color is baked in while the menu is built, so a UI reload is required to apply it.\n\nReload now?"))
+                M.ShowReloadPrompt("MSUF2_ACCENT_RELOAD_REQUIRED",
+                    M.Tr("The menu accent color applies after a reload.\n\nReload now?"))
             end
         else
             M.HidePrompt("MSUF2_ACCENT_RELOAD_REQUIRED")
@@ -459,7 +451,7 @@ function MiscSection.MenuAccent(s)
                 -- Use the MSUF-only skin switch so the chosen material can paint after reload.
                 SetG("mapkoSkinMenus", value == "mapkoSkin", "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
                 M.Refresh(ctx)
-                ShowReloadPrompt("MSUF2_APPEARANCE_RELOAD_REQUIRED", M.Tr("Reload the UI to apply the menu appearance preset?"))
+                M.ShowReloadPrompt("MSUF2_APPEARANCE_RELOAD_REQUIRED", M.Tr("The menu appearance preset applies after a reload.\n\nReload now?"))
             end,
             "setting.menuAppearancePreset")
         local opacity = Schema.Build(ctx, menuBehavior, {
@@ -491,10 +483,26 @@ function MiscSection.MapkoSkin(s, mapkoSkin)
     })
 end
 function MiscSection.Startup(s, startup)
-    local BindMiscToggle = s.BindMiscToggle
+    local ctx, BindMiscToggle = s.ctx, s.BindMiscToggle
     BindMiscToggle(startup, "Show welcome message", "showWelcomeMessage", true, "MSUF2_WELCOME", 14, -42, 320)
-    BindMiscToggle(startup, "Enable version check (peer-to-peer)", "versionCheckEnabled", true, "MSUF2_VERSION_CHECK", 14, -76, 360, nil,
-        function() Core.MSUF_ApplyModules() end)
+    local versionCheck = BindMiscToggle(startup, "Tell me when a newer MSUF is out", "versionCheckEnabled", true, "MSUF2_VERSION_CHECK",
+        14, -76, 360, nil, function() Core.MSUF_ApplyModules() end)
+    M.AddTooltip(versionCheck, "Tell me when a newer MSUF is out",
+        "MSUF users in your guild, party and raid share their version with each other, peer to peer, so a newer one is noticed.")
+    -- Account-wide and off until chosen; the analytics owner stores the choice (Features/Telemetry/MSUF_Analytics.lua).
+    local analytics = Schema.Build(ctx, startup, {
+        { "flowToggle", "telemetry.analytics", false, { "Send anonymous usage data to Wago" },
+            setting = Schema.Record({ "MSUF_GlobalDB.global.analytics.enabled", "MSUF_GlobalDB.global.analytics.chosen" }),
+            get = function() return MSUF.Analytics.IsEnabled() end,
+            customSetReason = "Stores the account-wide telemetry choice through the analytics owner.",
+            set = function(value) MSUF.Analytics.SetEnabled(value == true, true) end,
+            meta = Meta("telemetry.analytics", "setting", { historyMode = "none" }), domain = "global" },
+    }, ROW_OPTIONS)["telemetry.analytics"]
+    W.MoveWidget(analytics, startup, 14, -110, 360, "LEFT")
+    HelpText(ctx, startup, "menu2.opt_misc.startup.analyticsHelp",
+        "Once per session it sends the MSUF version, which frames and features are on, the player and target frame sizes, " ..
+            "the profile count and the scale, but no names, chat or positions.",
+        30, -140, (startup._msuf2Width or ctx.width or 720) - 70)
 end
 function MiscSection.NicknameIntegration(s, nicknameIntegration)
     BindIntegrationToggle(s, nicknameIntegration, "Use NSRT nicknames on MSUF frames", "nsrtNicknameIntegration",
@@ -528,9 +536,10 @@ function MiscSection.ExternalEditMode(s, external)
         "MSUF2_DANDERS_EDIT_MODE", -150, "MSUF_DandersEditMode_SetEnabled", "DandersFrames Edit Mode integration",
         "On (default): MSUF Edit Mode can move the DandersFrames party and raid containers and free pinned sets. Sets glued to the frames follow them, " ..
             "and DandersFrames remains the owner of all saved positions.")
+    -- A client without Blizzard's Edit Mode shows no Blizzard frames switch: it could never work there (UX12 C8-12).
+    if not SUPPORTS_BLIZZARD_EDIT_MODE then return end
     BindIntegrationToggle(s, external, "Show Blizzard frames in MSUF Edit Mode", "blizzardEditModeIntegration",
-        "MSUF2_BLIZZARD_EDIT_MODE", -186, SUPPORTS_BLIZZARD_EDIT_MODE and "MSUF_BlizzardEditMode_SetEnabled" or nil,
-        "Blizzard Edit Mode integration",
+        "MSUF2_BLIZZARD_EDIT_MODE", -186, "MSUF_BlizzardEditMode_SetEnabled", "Blizzard Edit Mode integration",
         "On (default): MSUF Edit Mode can move the Blizzard Minimap, Chat, Micro Menu and Tooltip through the game's own Edit Mode layout. If a " ..
             "Blizzard preset is active, selecting an element creates and activates a saved 'MSUF' layout automatically.")
     HelpText(ctx, external, "menu2.opt_misc.external.externalHelp",
@@ -541,7 +550,7 @@ function MiscSection.FrameHighlights(s, mouseover)
     local ctx, BindMiscToggle, BindMiscDropdown = s.ctx, s.BindMiscToggle, s.BindMiscDropdown
     if W.AttachContextColorReferences then
         W.AttachContextColorReferences(mouseover, { "highlight.mouseover" }, {
-            title = "Mouseover Highlight Color",
+            title = "Mouseover highlight color",
             historySource = "menu:mouseover-highlight-color",
             offsetY = -8,
         })
@@ -579,7 +588,7 @@ function MiscSection.FrameHighlights(s, mouseover)
     local mouseoverHelp = Schema.Build(ctx, mouseover, {
         { "text", "menu2.opt_misc.mouseover.mouseoverHelp", nil,
             { M.Format("Soft gradient gives the whole frame a clear, portrait-safe hover cue. Solid border keeps a crisp edge. Choose its color in %s.",
-            M.NavPath("opt_colors", "Unitframes")), mouseoverLeftX, -142, mouseoverW - 68, T.colors.muted } },
+            M.NavPath("opt_colors", "Unit Frames")), mouseoverLeftX, -142, mouseoverW - 68, T.colors.muted } },
     })["menu2.opt_misc.mouseover.mouseoverHelp"]
     if mouseoverHelp.SetWordWrap then mouseoverHelp:SetWordWrap(true) end
     local function RefreshMouseoverControls()
@@ -601,7 +610,12 @@ local function BindUnitTooltipControls(s, tooltips, tooltipW)
         function() return ReadTooltipProvider() end,
         function(v) WriteTooltipSettings(v, ReadTooltipAnchor()) end,
         "tooltips.provider")
-    BindMiscDropdown(tooltips, "Tooltip anchor", VT("EXTERNAL", "Addon / Blizzard controlled", "FIXED", "MSUF fixed position", "CURSOR", "MSUF cursor"),
+    -- The MSUF panel has no addon/Blizzard placement (WriteTooltipSettings turns it into FIXED), so that choice greys out.
+    local anchors = VT("EXTERNAL", "Addon / Blizzard controlled", "FIXED", "MSUF fixed position", "CURSOR", "MSUF cursor")
+    anchors[1].disabled = function() return ReadTooltipProvider() == "MSUF" end
+    anchors[1].tooltip = W.SetValueReason("Tooltip source", "GameTooltip (addon-compatible)",
+        function() return ReadTooltipProvider() ~= "MSUF" end)
+    BindMiscDropdown(tooltips, "Tooltip anchor", anchors,
         tooltipRightW, tooltipRightX, -44,
         function() return ReadTooltipAnchor() end,
         function(v) WriteTooltipSettings(ReadTooltipProvider(), v) end,
@@ -610,7 +624,7 @@ local function BindUnitTooltipControls(s, tooltips, tooltipW)
     local function RefreshTooltipControls()
         W.SetControlEnabled(tooltipModifier, ReadTooltipMode() == "MODIFIER")
     end
-    BindMiscDropdown(tooltips, "Show unitframe tooltips", TOOLTIP_MODES, tooltipLeftW, tooltipLeftX, -112,
+    BindMiscDropdown(tooltips, "Show unit frame tooltips", TOOLTIP_MODES, tooltipLeftW, tooltipLeftX, -112,
         function() return ReadTooltipMode() end,
         function(v)
             WriteTooltipBehavior(v, ReadTooltipModifier())
@@ -652,7 +666,7 @@ function MiscSection.Tooltips(s, tooltips)
                 Core.MSUF_ApplyTooltipCasterNames(v and true or false)
             end)
         M.AddTooltip(tooltipCasterNames, "Aura tooltip caster names",
-            "On: aura tooltips name who applied the aura, coloured by reaction or class, through the game's own 12.1.5 option, and MSUF re-enables it " ..
+            "On: aura tooltips name who applied the aura, colored by reaction or class, through the game's own 12.1.5 option, and MSUF re-enables it " ..
                 "after every login. Off (default): MSUF never touches the game option, so other addons or a manual console setting keep control; " ..
                     "turning this switch off clears the option once.",
             { hook = true })
@@ -670,7 +684,7 @@ function MiscSection.BlizzardFrames(s, blizzard)
     local BindMiscToggle = s.BindMiscToggle
     BindMiscToggle(blizzard, "Show MSUF minimap icon", "showMinimapIcon", true, "MSUF2_MINIMAP_ICON", nil, nil, nil, nil,
         function(v) Core.MSUF_SetMinimapIconEnabled(v) end)
-    BindMiscToggle(blizzard, "Play sound on Target/Target Lost", "playTargetSelectLostSounds", false, "MSUF2_TARGET_SOUNDS", nil, nil, nil, nil,
+    BindMiscToggle(blizzard, "Play sound on target and target lost", "playTargetSelectLostSounds", false, "MSUF2_TARGET_SOUNDS", nil, nil, nil, nil,
         function(v)
             Core.MSUF_TargetSoundDriver_ResetState()
             if v then Core.MSUF_TargetSoundDriver_Ensure() end
@@ -706,19 +720,19 @@ local function BuildMisc(ctx)
     Section("misc_language", "Language", 268, true, MiscSection.Language, first)
     Section("misc_menu_behavior", "Menu behavior", s.hasAppearancePresets and 542 or 414, true, MiscSection.MenuBehavior)
     Section("misc_mapkoskin", "MapkoSkin", 108, true, MiscSection.MapkoSkin)
-    Section("misc_startup", "Startup", 124, true, MiscSection.Startup)
-    Section("misc_nickname_integration", "Nickname Integration", 124, true, MiscSection.NicknameIntegration)
+    Section("misc_startup", "Startup", 196, true, MiscSection.Startup)
+    Section("misc_nickname_integration", "Nickname integration", 124, true, MiscSection.NicknameIntegration)
     -- The EllesmereUI bridge loads on the Mainline TOC only (Midnight and WoW
     -- Forever); the section exists only where it does and EllesmereUI is loaded.
     local ellesmereAvailable = MSUF.Optional("MSUF_EllesmereEditMode_IsAvailable")
     if ellesmereAvailable and ellesmereAvailable() then
         Section("misc_ellesmere_ui", "EllesmereUI", 138, true, MiscSection.Ellesmere)
     end
-    Section("misc_external_edit_mode", "External Edit Mode", 298, true, MiscSection.ExternalEditMode)
-    Section("misc_mouseover_highlight", "Frame Highlights", 210, true, MiscSection.FrameHighlights)
+    Section("misc_external_edit_mode", "External Edit Mode", SUPPORTS_BLIZZARD_EDIT_MODE and 298 or 262, true, MiscSection.ExternalEditMode)
+    Section("misc_mouseover_highlight", "Frame highlights", 210, true, MiscSection.FrameHighlights)
     s.tooltipsMoved = MSUF.SuiteLink.HasUnitFrameTooltipSettings()
-    Section("misc_tooltips", "Unitframe tooltips", s.tooltipsMoved and 146 or IS_MAINLINE and 290 or 226, false, MiscSection.Tooltips)
-    Section("misc_blizzard_frames", "Blizzard Frames", IS_MAINLINE and 170 or 138, false, MiscSection.BlizzardFrames)
+    Section("misc_tooltips", "Unit frame tooltips", s.tooltipsMoved and 146 or IS_MAINLINE and 290 or 226, false, MiscSection.Tooltips)
+    Section("misc_blizzard_frames", "Blizzard frames", IS_MAINLINE and 170 or 138, false, MiscSection.BlizzardFrames)
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
-M.RegisterPage("opt_misc", { title = "MSUF Miscellaneous", build = BuildMisc, version = 17 })
+M.RegisterPage("opt_misc", { title = "Miscellaneous", build = BuildMisc, version = 17 })

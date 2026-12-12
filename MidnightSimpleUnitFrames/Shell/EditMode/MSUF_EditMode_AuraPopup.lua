@@ -605,6 +605,7 @@ function Sync(committedX)
             and string.format(Quick.Tr("%s: %s"), UnitLabel(pf.unit), Quick.Tr(LaneLabel(pf.unit, activeGroup, spec)))
             or string.format(Quick.Tr("%s Auras"), UnitLabel(pf.unit)))
     end
+    Quick.SetButtonText(pf.unitAurasBtn, Quick.Tr("Open %s settings"):format(UnitLabel(pf.unit)))
     SetLabel(pf.xBoxLabel, "X")
     SetLabel(pf.yBoxLabel, "Y")
     SetLabel(pf.sizeBoxLabel, "Size")
@@ -684,12 +685,12 @@ local function Build()
     local arenaTogetherLabel = (tonumber(MAX_ARENA_FRAMES) or 3) > 3 and "Edit Arena 1-5 together" or "Edit Arena 1-3 together"
     pf.arenaTogetherBtn = Quick.ToggleAt(pf, arenaTogetherLabel, 160, -242, 240, 28, ApplyArenaTogether,
         ButtonOpts(function() if pf and pf:IsShown() then Sync() end end))
-    pf.unitAurasBtn = WirePopupFocus(Quick.ButtonAt(pf, "Open detailed settings", 20, -244, 334, 34, OpenUnitAuras, {
+    pf.unitAurasBtn = WirePopupFocus(Quick.ButtonAt(pf, "Open settings", 20, -244, 334, 34, OpenUnitAuras, {
         variant = "primary", hoverWash = true,
     }))
-    pf.generalAurasBtn = WirePopupFocus(Quick.ButtonAt(pf, "General aura settings", 366, -244, 174, 34, OpenGeneralAuras, ButtonOpts()))
+    pf.generalAurasBtn = WirePopupFocus(Quick.ButtonAt(pf, "Open Aura Style settings", 366, -244, 174, 34, OpenGeneralAuras, ButtonOpts()))
     if Quick.AddFooterControls then
-        Quick.AddFooterControls(pf, { anchor = "BOTTOM", bottomGap = 12, resetLabel = "Reset lane position", onResetPosition = ResetPosition })
+        Quick.AddFooterControls(pf, { anchor = "BOTTOM", bottomGap = 12, onResetPosition = ResetPosition })
     end
     if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(pf) end
     return pf

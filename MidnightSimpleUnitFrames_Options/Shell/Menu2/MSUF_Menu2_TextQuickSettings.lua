@@ -107,8 +107,8 @@ local function CurrentModeKind()
 end
 
 local MODE_LABELS = {
-    group_name = "Group Name Color", player_name = "Player Name Color", npc_name = "NPC / Boss Name Color",
-    hp = "HP Text Color", power = "Power Text Color",
+    group_name = "Group name color", player_name = "Player name color", npc_name = "NPC / boss name color",
+    hp = "Health text color", power = "Power text color",
 }
 local function CurrentColorModeLabel()
     local configured = Resolve(activeSettings and activeSettings.colorModeLabel, nil)
@@ -258,7 +258,7 @@ local function GlobalFontTarget()
         ApplyTextColors()
     end
     return {
-        label = "Global font color", getRGB = GetRGB, setRGB = SetRGB,
+        label = "Default font color", getRGB = GetRGB, setRGB = SetRGB,
         captureState = function()
             local general = GeneralDB() or {}
             return {
@@ -586,7 +586,7 @@ local function TextColorPickerOptions(options, targets)
     return {
         title = Resolve(activeSettings and activeSettings.colorTitle,
             kind == "name" and "Name colors"
-            or (kind == "hp" and "HP text colors"
+            or (kind == "hp" and "Health text colors"
             or (kind == "power" and "Power text colors" or "Text colors"))),
         note = note,
         historyLabel = options and options.historyLabel or "Text color",
@@ -607,9 +607,9 @@ end
 local function RefreshPopup(self)
     local GP, scope = GlobalPage(), CurrentScope()
     local label = SCOPE_LABELS[scope] or tostring(scope)
-    self.title:SetText(Tr("Text Colors") .. " · " .. Tr(label))
+    self.title:SetText(Tr("Text colors") .. " · " .. Tr(label))
     self.subtitle:SetText(Tr(Resolve(activeSettings and activeSettings.colorSubtitle,
-        "Synchronized with Text Colors in the Fonts menu for this scope.")))
+        "The same colors as the text settings named in the title.")))
 
     local shared = scope == "shared"
     local override = shared or (type(GP.FontOverrideGetFor) == "function" and GP.FontOverrideGetFor(scope) == true)

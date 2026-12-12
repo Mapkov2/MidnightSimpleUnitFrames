@@ -48,8 +48,8 @@ local CLIENT_EXTRAS={
     {wanted=ExtraAuras,specs=function() return {
         {key="resourceExtraWidth",kind="slider",labelKey="Resource bar width",range={40,1000,1}},
         {key="resourceExtraHeight",kind="slider",labelKey="Resource bar height",range={2,30,1}},
-        {key="resourceExtraOffsetX",kind="slider",labelKey="Resource bar X offset",range={-1000,1000,1}},
-        {key="resourceExtraOffsetY",kind="slider",labelKey="Resource bar Y offset",range={-1000,1000,1}},
+        {key="resourceExtraOffsetX",kind="slider",labelKey="Resource bar X",range={-1000,1000,1}},
+        {key="resourceExtraOffsetY",kind="slider",labelKey="Resource bar Y",range={-1000,1000,1}},
     } end,colors={}},
 }
 -- Setting keys of every client-only extra and of its color (Colors page,

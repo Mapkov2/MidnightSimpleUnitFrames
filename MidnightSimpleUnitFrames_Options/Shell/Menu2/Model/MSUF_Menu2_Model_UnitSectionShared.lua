@@ -196,15 +196,19 @@ function Shared.DispelSymbolStyles()
         "MSUF_GLYPHS", "MSUF Glyphs",
         "MSUF_MINIMAL", "MSUF Minimal")
 end
+-- The nine points a frame or part sits on, named for the player (never the raw anchor word); each caller gets its own list.
+function Shared.PointValues()
+    return M.ValueTextList(
+        "TOPLEFT", "Top left", "TOP", "Top", "TOPRIGHT", "Top right",
+        "LEFT", "Left", "CENTER", "Center", "RIGHT", "Right",
+        "BOTTOMLEFT", "Bottom left", "BOTTOM", "Bottom", "BOTTOMRIGHT", "Bottom right")
+end
 -- The portrait placement choices the Unit and Group pages offer; each caller gets its own lists.
 function Shared.PortraitPlacementValues()
     local VT = M.ValueTextList
     return {
         modes = VT("ATTACHED", "Attached to bar", "DETACHED", "Detached", "OVERLAY", "Overlay on bar"),
-        points = VT(
-            "TOPLEFT", "Top left", "TOP", "Top", "TOPRIGHT", "Top right",
-            "LEFT", "Left", "CENTER", "Center", "RIGHT", "Right",
-            "BOTTOMLEFT", "Bottom left", "BOTTOM", "Bottom", "BOTTOMRIGHT", "Bottom right"),
+        points = Shared.PointValues(),
         overlay = VT("LEFT", "Left", "CENTER", "Center", "RIGHT", "Right", "FULL", "Fill bar"),
         borderArt = VT("FLAT", "Flat", "RELIEF", "Relief"),
         borderDirection = VT("UP", "Up", "RIGHT", "Right", "DOWN", "Down", "LEFT", "Left"),

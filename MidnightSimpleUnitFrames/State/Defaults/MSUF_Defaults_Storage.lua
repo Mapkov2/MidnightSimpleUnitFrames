@@ -425,7 +425,7 @@ function Schema.Persist(globalDB)
     if globalDB._compatSave == "armed" or globalDB._compatSave == "saved" then
         local ok, count = Schema.PersistCompat(globalDB)
         if ok then globalDB._compatSave = "saved" end
-        if not ok then print(MSUF.Translate("MSUF: Compatibility save failed: a profile cannot be reconstructed. Keep 7.0 installed.")) end
+        if not ok then MSUF.Chat("error", "The save for MSUF 6.5 failed because a profile could not be converted. Stay on this MSUF version.") end
         return ok, count
     end
     -- A failed safety snapshot leaves the live account full. Standalone codec
@@ -433,7 +433,7 @@ function Schema.Persist(globalDB)
     if globalDB == MSUF_GlobalDB and not Schema.HasRollbackBackup(globalDB, true) then
         if not sparseRefusalNotices[globalDB] then
             sparseRefusalNotices[globalDB] = true
-            print(MSUF.Translate("MSUF: No complete safety copy is available. Sparse saving is disabled; your profiles stay full."))
+            MSUF.Chat("warn", "MSUF could not make a safety copy of your profiles, so it saves them in full. They take more space; nothing else changes.")
         end
         return false
     end

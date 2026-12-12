@@ -593,11 +593,11 @@ local function BuildWindowToolbar(state)
         historyMode = "none", help = "Toggles MSUF Edit Mode.",
     })
     M.dashboardToolbarEditModeButton = toolbarEdit
-    local toolbarFeatures = T.Button(status, "See New Features", 132, 24)
+    local toolbarFeatures = T.Button(status, "Changelog", 132, 24)
     toolbarFeatures:SetPoint("RIGHT", toolbarEdit, "LEFT", -12, 0)
     T.CenterButtonLabel(toolbarFeatures)
     toolbarFeatures:SetScript("OnClick", RunToolbarSeeNewFeatures)
-    M.RegisterMenuChromeControl(toolbarFeatures, "toolbar.see-new-features", "See New Features", "ephemeral", {
+    M.RegisterMenuChromeControl(toolbarFeatures, "toolbar.see-new-features", "Changelog", "ephemeral", {
         historyMode = "none", help = "Opens the full changelog with direct links to highlighted features.",
     })
     local FEATURES_BADGE_GAP = 8
@@ -638,8 +638,12 @@ local function BuildWindowToolbar(state)
     toolbarReset:SetPoint("RIGHT", toolbarFeatures, "LEFT", -12, 0)
     T.CenterButtonLabel(toolbarReset)
     T.FitButtonWidth(toolbarReset, 88)
-    -- The group editor's header resets one group, so its toolbar reset names all of them.
-    local function ToolbarResetLabel() return M.activeKey == "gf_editor" and "Reset all groups" or "Reset page" end
+    -- The group editor's header resets one group, so its toolbar reset names all of them; on Profiles it
+    -- resets the whole active profile.
+    local function ToolbarResetLabel()
+        local key = M.activeKey
+        return key == "gf_editor" and "Reset all groups" or key == "profiles" and "Reset profile…" or "Reset page"
+    end
     local shownResetLabel = "Reset page"
     M.AddTooltip(toolbarReset, ToolbarResetLabel, function()
         local key = M.activeKey
@@ -647,7 +651,10 @@ local function BuildWindowToolbar(state)
         if scoped then return scoped end
         -- The breadcrumb only names the page; the group editor's reset reaches every group scope.
         if key == "gf_editor" then
-            return M.Tr("Resets every group scope (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins.")
+            return M.Tr("Resets every group (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins.")
+        end
+        if key == "profiles" then
+            return M.Tr("Resets the entire active profile to the MSUF defaults after you confirm. This cannot be undone.")
         end
         local route = key and M.GetMenuBreadcrumb(key) or ""
         if route == "" then return nil end

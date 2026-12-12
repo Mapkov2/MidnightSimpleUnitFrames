@@ -74,7 +74,7 @@ local function EnterLink(button)
     local label = (adapter and adapter.PartLabel and adapter.PartLabel(part, ui.scope)) or part.label or part.key
     GameTooltip:SetOwner(button, "ANCHOR_CURSOR")
     GameTooltip:SetText(M.Format("Click to edit: %s", M.Tr(label)), 1, 1, 1)
-    GameTooltip:AddLine(M.Tr("Style preview only. Move frames in Unitframes or Party/Raid Frames."), 0.72, 0.76, 0.82, true)
+    GameTooltip:AddLine(M.Tr("Style preview only. Move frames in Unit Frames or Group Frames."), 0.72, 0.76, 0.82, true)
     GameTooltip:Show()
 end
 local function LeaveLink()
@@ -416,7 +416,7 @@ function Sample.Attach(parent, ui)
     hint:SetBackdropColor(bg[1], bg[2], bg[3], 0.78)
     hint:SetBackdropBorderColor(br[1], br[2], br[3], 0.55)
     local hintText = M.Theme.Font(hint, "GameFontHighlightSmall",
-        M.Tr("Style preview — click any part to edit. Move frames in Unitframes or Party/Raid Frames."),
+        M.Tr("Style preview — click any part to edit. Move frames in Unit Frames or Group Frames."),
         M.Theme.colors.muted, "body")
     hintText:SetPoint("LEFT", hint, "LEFT", 10, 0)
     hintText:SetPoint("RIGHT", hint, "RIGHT", -10, 0)

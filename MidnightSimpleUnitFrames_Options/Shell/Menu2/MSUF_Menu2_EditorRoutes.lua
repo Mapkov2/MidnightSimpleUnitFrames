@@ -88,7 +88,7 @@ local function RevealUnitResult(state)
 end
 local function RevealPriorityControl(state)
     local control = state.control
-    if control:match("%.open_edit_mode$") or control:match("%.binding%.capture$") then
+    if control:match("%.binding%.capture$") then
         return Flash(M.GroupEditor.PriorityTarget(M.GroupEditor.Open("priority"), control))
     end
 end

@@ -16,27 +16,33 @@ local function Blocked()
     return Quick.BlockConfigCombatLocked and Quick.BlockConfigCombatLocked() or false
 end
 
--- Quick buttons come in two looks: the plain one keeps its caption in _label,
--- the menu-styled one (Quick.Button with Menu2Style.Button) in _msuf2Label and
--- sets it through its own SetText.
+-- Quick buttons come in two looks (see Quick.SetButtonText).
 local function ButtonLabel(button)
     return button and (button._label or button._msuf2Label) or nil
 end
 
-local function SetButtonText(button, text)
-    if not button then return end
-    if button._label then
-        if button._label.SetText then button._label:SetText(text or "") end
-    elseif button._msuf2Label and button.SetText then
-        button:SetText(text or "", true)
-    end
-end
+local SetButtonText = Quick.SetButtonText
 
 local function SetButtonEnabled(button, enabled)
     if not button then return end
     button._msufExternalEnabled = enabled == true
     button:EnableMouse(enabled == true)
     button:SetAlpha(enabled and 1 or 0.42)
+end
+
+local function Tr(text)
+    return Quick.Tr and Quick.Tr(text) or text
+end
+
+--- Why the X/Y row is greyed: the owner's positionLockReason first; a locked
+--- element otherwise names where it is set, a frame without readable geometry says so.
+local function LockReason(key, label, group, canSettings)
+    local reason = External.GetPositionLockReason(key)
+    if reason then return reason, canSettings end
+    if External.GetPositionFrame(key, true) == nil then return Tr("Not available for this frame right now."), false end
+    local source = group or label
+    if canSettings then return Tr("Set in %s ›"):format(source), true end
+    return Tr("Set in %s"):format(source), false
 end
 
 local function FormatValues(label, x, y, width, height)
@@ -77,7 +83,8 @@ end
 local CONTROLS_TOP, CONTROL_ROW_H, BUTTONS_TOP, BASE_HEIGHT = -144, 40, -150, 264
 --- The W/H readout's line (-76) sits above the generic position row; an
 --- owner without the readout (sizeSummary = false) lifts every row by it.
-local POSITION_TOP, SUMMARY_LIFT = -104, 28
+--- The reason line under a greyed position row pushes the rows below it down.
+local POSITION_TOP, SUMMARY_LIFT, REASON_H = -104, 28, 24
 
 local function ApplyNumberControl(id, box, step)
     if Blocked() or not (frame and frame._key) or frame._syncing then return false end
@@ -342,14 +349,12 @@ local function Build()
         "X", "xBox", function() ApplyPosition("x", frame.xBox) end,
         "Y", "yBox", function() ApplyPosition("y", frame.yBox) end,
         { boxWidth = 48, onStepFirst = StepX })
+    frame._lockReason = Quick.ReasonLine(frame, OpenSettings)
 
-    frame._settingsBtn = Quick.ButtonAt(frame, "Open settings", 20, BUTTONS_TOP, 252, 36, OpenSettings, {
+    frame._settingsBtn = Quick.ButtonAt(frame, "Open settings", 20, BUTTONS_TOP, 380, 36, OpenSettings, {
         variant = "primary", hoverWash = true,
     })
-    frame._resetBtn = Quick.ButtonAt(frame, "Reset position", 284, BUTTONS_TOP, 116, 36, ResetPosition, {
-        hoverWash = true,
-    })
-    Quick.AddFooterControls(frame, { anchor = "BOTTOM", bottomGap = 12 })
+    Quick.AddFooterControls(frame, { anchor = "BOTTOM", bottomGap = 12, onResetPosition = ResetPosition })
     if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(frame) end
     return frame
 end
@@ -363,6 +368,10 @@ function Popup.Sync(committedBox)
     end
     frame._syncing = true
     frame._titleFS:SetText(label)
+    --- The Suite's own frames apply live like MSUF's; another addon's frame is managed by that addon.
+    if frame._liveStatus then
+        frame._liveStatus._label:SetText(Tr(group == "MSUF Suite" and "Changes apply live" or "Managed by its addon"))
+    end
     local title, x, y, width, height = External.GetInspectorValues(frame._key)
     local summary = External.ShowsSizeSummary(frame._key)
     local lift = summary and 0 or SUMMARY_LIFT
@@ -384,18 +393,27 @@ function Popup.Sync(committedBox)
         frame.xBox:ClearFocus()
         frame.yBox:ClearFocus()
     end
-    local set = LayoutControls(frame._key, lift)
+    local record = External.GetRecord(frame._key)
+    local resettable = record ~= nil and record.resetPosition ~= nil -- registration refused a non-function
+    local rowGreyed = not enabled and not ownedPosition
+    local reason, reasonLink
+    if rowGreyed or (resettable and not canReset) then
+        reason, reasonLink = LockReason(frame._key, label, group, canSettings)
+    end
+    frame._lockReason:ClearAllPoints()
+    frame._lockReason:SetPoint("TOPLEFT", frame, "TOPLEFT", 20, POSITION_TOP + lift - 34)
+    frame._lockReason:SetReason(rowGreyed and reason or nil, reasonLink)
+    local rowsLift = lift - (rowGreyed and REASON_H or 0)
+    local set = LayoutControls(frame._key, rowsLift)
     SyncControlValues(set, frame._key, committedBox)
-    local extra = (set and set.height or 0) - (ownedPosition and CONTROL_ROW_H or 0) - lift
+    local extra = (set and set.height or 0) - (ownedPosition and CONTROL_ROW_H or 0) - rowsLift
     frame._settingsBtn:ClearAllPoints()
     frame._settingsBtn:SetPoint("TOPLEFT", frame, "TOPLEFT", 20, BUTTONS_TOP - extra)
-    frame._resetBtn:ClearAllPoints()
-    frame._resetBtn:SetPoint("TOPLEFT", frame, "TOPLEFT", 284, BUTTONS_TOP - extra)
     frame:SetHeight(BASE_HEIGHT + extra)
-    SetButtonText(frame._settingsBtn, settingsLabel or string.format(
-        Quick.Tr and Quick.Tr("Open %s settings") or "Open %s settings", tostring(group or label)))
+    SetButtonText(frame._settingsBtn, settingsLabel or Tr("Open %s settings"):format(tostring(group or label)))
     SetButtonEnabled(frame._settingsBtn, canSettings)
-    SetButtonEnabled(frame._resetBtn, canReset)
+    frame._resetPosBtn:SetShown(resettable)
+    Quick.SetResetState(frame, canReset, reason)
     if frame._refreshUndoRedo then frame._refreshUndoRedo() end
     frame._syncing = nil
     return true

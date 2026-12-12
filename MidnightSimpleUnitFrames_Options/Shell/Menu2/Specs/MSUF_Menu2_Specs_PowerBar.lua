@@ -123,14 +123,14 @@ local ROWS = {
         afterSet = Ensure, read = function(unit) return Specs.Flagged(M.UnitPage.GetConf(unit), "detachedPowerBarSyncClassPower", true) end },
     { id = "detachedPowerBarAnchorToClassPower", kind = "toggle", default = false, args = { "Anchor to Class Resource" },
         reason = "MSUF2_POWER_DETACHED_ANCHOR", opts = DETACHED_OPTS, gate = "detached", needs = "detached", dependents = true },
-    { id = "width", key = "detachedPowerBarWidth", kind = "slider", args = { "Detached width", 10, 800, 1, 300 },
+    { id = "width", key = "detachedPowerBarWidth", kind = "slider", args = { "Detached bar width", 10, 800, 1, 300 },
         default = function(unit) return M.UnitPage.ReadNumber(unit, "width", 250) end,
         reason = "MSUF2_POWER_DETACHED_W", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detached", dependents = true,
-        tip = Tip("Detached width", "Changing this value selects Manual width. For Player, it also turns off Sync width to Class "
+        tip = Tip("Detached bar width", "Changing this value selects Manual width. For Player, it also turns off Sync width to Class "
             .. "Resource so the new width takes effect immediately.") },
-    { id = "height", key = "detachedPowerBarHeight", kind = "slider", default = 6, args = { "Detached height", 2, 800, 1, 300 },
+    { id = "height", key = "detachedPowerBarHeight", kind = "slider", default = 6, args = { "Detached bar height", 2, 800, 1, 300 },
         reason = "MSUF2_POWER_DETACHED_H", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detached" },
-    { id = "detachedPowerBarFrameLevelOffset", kind = "slider", default = 6, args = { "Detached layer", 0, 30, 1, 300 },
+    { id = "detachedPowerBarFrameLevelOffset", kind = "slider", default = 6, args = { "Detached bar layer (0-30)", 0, 30, 1, 300 },
         reason = "MSUF2_POWER_DETACHED_LAYER", opts = DETACHED_OPTS, gate = "detached", needs = "detached" },
     { id = "detachedPowerOrbSize", kind = "slider", default = 54, args = { "Orb size", 20, 160, 1, 300 },
         reason = "MSUF2_POWER_DETACHED_ORB_SIZE", opts = DETACHED_OPTS, gate = "orb", needs = "detached" },
@@ -296,10 +296,10 @@ local POWER_GRADIENT = {
             GB.ApplyGradientRuntime("MSUF2_POWER_GRADIENT", "power")
         end },
     { path = "gradient.power.strength", meta = "gradient.power.strength", kind = "slider", key = "powerGradientStrength",
-        label = "Power strength", default = 0.45, args = { "Power strength", 0, 1, 0.05, 220 }, range = { 0, 1, 0.05 },
+        label = "Power strength (%)", default = 0.45, args = { "Power strength (%)", 0, 1, 0.05, 220 }, range = { 0, 1, 0.05 },
         applyReason = "MSUF2_POWER_GRADIENT_STRENGTH", legacyKey = "gradientStrength", enabled = PowerGradientOn,
-        needsLabel = "Power gradient", needsKey = "enablePowerGradient",
-        tip = "How dark the power bar shade gets at its strongest edge. 0 shows no shade, 1 uses the full shade color.",
+        needsLabel = "Power gradient", needsKey = "enablePowerGradient", beforeBind = M.UsePercentInput,
+        tip = "How dark the power bar shade gets at its strongest edge. 0% shows no shade, 100% uses the full shade color.",
         get = function(GB) return tonumber(GB.GradientScopeGet("powerGradientStrength", 0.45, "gradientStrength")) or 0.45 end,
         set = function(GB, value)
             value = tonumber(value) or 0.45
@@ -324,7 +324,7 @@ for _, def in ipairs(POWER_GRADIENT) do
             meta = meta, get = function() return def.get(GB) end, set = function(value) def.set(GB, value) end,
             customSetReason = BARS_NOTE, range = def.range, defaultSource = def.range and function() return def.default end or nil }
         return { kind = def.kind, switch = def.kind == "toggle" or nil, spec = function() return spec end, enabled = def.enabled,
-            reason = GradientReason(def),
+            reason = GradientReason(def), beforeBind = def.beforeBind,
             invoke = M.UnitEditorRows.ScopedInvoker("editorBarsScope", env.unit),
             row = { def.kind, def.key, def.default, def.args, reason = def.applyReason, gradientKind = "power",
                 legacyKey = def.legacyKey, tip = Specs.Tip(def.label, def.tip, GB.Rows.tipOpts.label) } }

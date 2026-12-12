@@ -78,8 +78,8 @@ end
 local function SearchPlaceholderText()
     -- The placeholder is translated through Menu2, but always has an English fallback so the
     -- search box remains useful when locale data loads late.
-    local text = M.Tr("Search settings...")
-    if type(text) ~= "string" or text == "" then text = "Search settings..." end
+    local text = M.Tr("Search settings…")
+    if type(text) ~= "string" or text == "" then text = "Search settings…" end
     return text
 end
 local function SearchBoxHasText(searchBox)

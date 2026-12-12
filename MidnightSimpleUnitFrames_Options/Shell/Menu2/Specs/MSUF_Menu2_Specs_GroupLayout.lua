@@ -68,11 +68,11 @@ local PLAIN = {
     { "toggle", "clickCastEnabled", true, "Click casting / Clique", domain = "rebuild" },
     { "switch", "hideOfflineEnabled", false, "Offline Members", domain = "visual" },
     { "toggle", "hideOfflineInCombat", false, "Hide offline in combat", domain = "visual", enabled = OfflineOn, needs = "Offline Members" },
-    { "slider", "hideOfflineDelay", 0, "Hide offline after", 0, 120, 1, domain = "visual", enabled = OfflineOn, needs = "Offline Members" },
+    { "slider", "hideOfflineDelay", 0, "Hide offline after (seconds)", 0, 120, 1, domain = "visual", enabled = OfflineOn, needs = "Offline Members" },
     { "toggle", "opacityEnabled", true, "Opacity", domain = "visual" },
     { "toggle", "fadeInOnShow", false, "Fade in when shown", domain = "visual" },
-    { "toggle", "alphaExcludeTextPortrait", false, "Keep text + portrait visible", domain = "visual" },
-    { "toggle", "alphaExcludePredictionBars", false, "Keep Absorbs + Prediction Visible", domain = "visual" },
+    { "toggle", "alphaExcludeTextPortrait", false, "Keep text and portrait visible", domain = "visual" },
+    { "toggle", "alphaExcludePredictionBars", false, "Keep absorbs and prediction visible", domain = "visual" },
     { "toggle", "oocFadeEnabled", false, "Fade frame out of combat", domain = "visual" },
     { "slider", "unitsPerColumn", 5, "Units per column", 1, 40, 1, domain = "rebuild" },
     { "slider", "maxColumns", 8, "Max columns", 1, 8, 1, domain = "rebuild" },
@@ -84,18 +84,18 @@ local PLAIN = {
     { "toggle", "smallRaidAsParty", false, "Use Party layout for raids up to 5 players", domain = "rebuild", enabled = Is("gf_party") },
     { "toggle", "showPartyInRaid", false, "Show Party Frames in Raid", domain = "rebuild", family = "gf_party.showPartyInRaid",
         tip = "Shows your own subgroup in the Party layout alongside the raid frames, including raids of up to 5 players." },
-    { "toggle", "playerFirstInRole", false, "Player first in role", domain = "rebuild", enabled = UsesRoles, value = { "Sort Mode", "By Role" } },
+    { "toggle", "playerFirstInRole", false, "Player first in role", domain = "rebuild", enabled = UsesRoles, value = { "Sort mode", "By Role" } },
     { "toggle", "sortRolesAcrossRaid", false, "Sort roles across entire raid", domain = "rebuild", enabled = RaidRoles,
-        value = { "Sort Mode", "By Role" }, applies = Not("gf_party"),
+        value = { "Sort mode", "By Role" }, applies = Not("gf_party"),
         tip = "Orders tanks, healers, and damage dealers across the whole raid instead of within each raid group. Raid and "
             .. "Mythic Raid only: applies to By Role together with Preserve raid groups, and to Group + Role." },
     { "toggle", "sortAlphabeticalWithinRole", false, "Alphabetize names within roles", domain = "rebuild", enabled = RaidRoles,
-        value = { "Sort Mode", "By Role" }, applies = Not("gf_party"),
+        value = { "Sort mode", "By Role" }, applies = Not("gf_party"),
         tip = "Sorts names alphabetically after role priority. Works within each raid group or across the entire raid, "
             .. "according to the role sorting options above. Raid and Mythic Raid only." },
     { "toggle", "sortClassPriority", false, "Use class priority", domain = "rebuild" },
-    { "dropdown", "anchorPoint", "CENTER", "Anchor Point", domain = "rebuild", values = function() return GP().GF_ANCHOR_POINTS end },
-    { "sectionSwitch", "rangeFadeEnabled", false, "Range Fade" },
+    { "dropdown", "anchorPoint", "CENTER", "Anchor", domain = "rebuild", values = function() return GP().GF_ANCHOR_POINTS end },
+    { "sectionSwitch", "rangeFadeEnabled", false, "Range fade" },
     { "segment", "rangeFadeLayerMode", "frame", "Affects", enabled = RangeOn, values = function()
         FADE_LAYERS = FADE_LAYERS or M.ValueTextList("frame", "Frame", "health", "HP")
         return FADE_LAYERS
@@ -105,7 +105,7 @@ local PLAIN = {
     { "toggle", "hideNameOnDeadOffline", false, "Hide name on dead/offline", enabled = NameOn },
     { "dropdown", "nameAnchor", "LEFT", "Anchor", domain = "font", enabled = NameOn, values = function() return GP().ANCHORS end },
     { "slider", "nameFontSize", 12, "Size", 6, 48, 1, domain = "font", enabled = NameOn },
-    { "slider", "nameTextLayer", 5, "Name layer", 0, 30, 1, domain = "font", enabled = NameOn },
+    { "slider", "nameTextLayer", 5, "Layer (0-30)", 0, 30, 1, domain = "font", enabled = NameOn },
     { "toggle", "embedPowerBarIntoHealth", true, "Embed into health", domain = "geometry", enabled = PowerAttached },
     { "toggle", "powerBarBorderEnabled", false, "Power bar border", domain = "color", enabled = PowerOn },
     { "slider", "powerBarBorderThickness", 1, "Border thickness", 0, 6, 1, domain = "color", enabled = PowerBordered },
@@ -113,25 +113,26 @@ local PLAIN = {
     { "toggle", "powerShowHealer", true, "Healer", enabled = PowerOn },
     { "toggle", "powerShowDamager", false, "DPS", enabled = PowerOn },
     { "toggle", "detachedPowerBarTextOnBar", false, "Text on detached bar", domain = "geometry", enabled = PowerDetached },
-    { "slider", "detachedPowerBarWidth", 80, "Detached width", 20, 800, 1, domain = "geometry", enabled = PowerDetached },
-    { "slider", "detachedPowerBarHeight", 6, "Detached height", 2, 80, 1, domain = "geometry", enabled = PowerDetached },
-    { "slider", "detachedPowerBarFrameLevelOffset", 6, "Detached layer", 0, 30, 1, domain = "geometry", enabled = PowerDetached,
+    { "slider", "detachedPowerBarWidth", 80, "Detached bar width", 20, 800, 1, domain = "geometry", enabled = PowerDetached },
+    { "slider", "detachedPowerBarHeight", 6, "Detached bar height", 2, 80, 1, domain = "geometry", enabled = PowerDetached },
+    { "slider", "detachedPowerBarFrameLevelOffset", 6, "Detached bar layer (0-30)", 0, 30, 1, domain = "geometry", enabled = PowerDetached,
         needs = "Detach from frame", applies = PowerOn },
 }
 
 -- The page binds these through GroupPage.BindScope*; TAB is the label of the Size & Scaling tab the row sits on.
 local TAB = { general = "General", tier10 = "1–10 players", tier20 = "11–20 players", tier25 = "21–25 players",
     tier40 = "26+ players" }
+-- Width and height take Edit Mode's bounds (GroupPopup.ClampWidth/ClampHeight), as the selection bar's W/H do (GroupFrameSize).
 local SIZING = {
-    { "slider", "width", 120, "Width", 40, 300, 1, domain = "rebuild" },
-    { "slider", "height", 40, "Height", 16, 120, 1, domain = "rebuild" },
+    { "slider", "width", 120, "Width", 40, 400, 1, domain = "rebuild" },
+    { "slider", "height", 40, "Height", 16, 200, 1, domain = "rebuild" },
     { "slider", "spacing", 1, "Spacing", 0, 60, 1, domain = "rebuild" },
-    { "dropdown", "frameScaleMode", "off", "Scale Mode", domain = "rebuild", values = function()
+    { "dropdown", "frameScaleMode", "off", "Scale mode", domain = "rebuild", values = function()
         SCALE_MODES = SCALE_MODES or M.ValueTextList("off", "Off", "manual", "Manual", "auto", "By group size")
         return SCALE_MODES
     end },
     { "slider", "frameScaleManual", 100, "Manual scale (%)", 50, 150, 5, domain = "rebuild", enabled = ScaleMode("manual"),
-        value = { "Scale Mode", "Manual" } },
+        value = { "Scale mode", "Manual" } },
     { "toggle", "layoutTiersEnabled", false, "Use raid size overrides", domain = "rebuild", switch = true, enabled = Not("gf_party") },
     { "toggle", "excludeHiddenGroups", false, "Exclude hidden groups from group size", domain = "rebuild", enabled = Not("gf_party") },
     { "toggle", "autoScaleIndicatorsOnResize", false, "Scale indicators with frame dimensions", domain = "rebuild" },
@@ -204,7 +205,7 @@ end
 local ALPHA = {
     { "hpBarAlpha", 1, "Foreground" },
     { "hpBgAlpha", 0.85, "Background" },
-    { "oocFadeAlpha", 0.5, "Out of Combat Opacity", enabled = OocOn },
+    { "oocFadeAlpha", 0.5, "Out of combat opacity", enabled = OocOn },
     { "rangeFadeAlpha", 0.4, "Out of range", enabled = RangeOn, fade = true },
     { "offlineAlpha", 0.5, "Offline", enabled = OfflineAlphaOn, fade = true },
 }
@@ -253,9 +254,9 @@ end)
 Specs.AddRow(ID .. "basics.frame_provider", function(env)
     local gp, ctx, group = GP(), env.ctx, env.unit:sub(4)
     return { kind = "dropdown", alwaysOn = true, outsideFrame = true,
-        tip = Specs.Tip(function() return M.Format("%s frame provider", ScopeLabel(group)) end,
+        tip = Specs.Tip(function() return M.Format("Frames for %s", ScopeLabel(group)) end,
             function() return gp.FrameProviderTooltip(group) end, Specs.TipOpts.right),
-        row = { "dropdown", "frameProvider", nil, { "Frames used in this scope", gp.GROUP_FRAME_PROVIDER_VALUES, env.width },
+        row = { "dropdown", "frameProvider", nil, { "Frames used in this group", gp.GROUP_FRAME_PROVIDER_VALUES, env.width },
             scope = "group", domain = "rebuild", customSetReason = COMPOSITE,
             get = function() return gp.FrameProvider(group) end,
             set = function(value)
@@ -294,7 +295,7 @@ Specs.AddRow(ID .. "basics.raid_manager", function(env)
 end)
 Specs.AddRow(ID .. "field.sortmode", function(env)
     local gp, ctx, scope = GP(), env.ctx, env.unit:sub(4)
-    return { kind = "dropdown", row = { "dropdown", "sortMode", nil, { "Sort Mode", gp.SORT_MODES, env.width },
+    return { kind = "dropdown", row = { "dropdown", "sortMode", nil, { "Sort mode", gp.SORT_MODES, env.width },
         scope = "group", domain = "rebuild", customSetReason = NORMALIZES, companionWrites = Schema.GroupKeys("sortByRole").keys,
         get = function() return Mode(scope) end,
         set = function(value)
@@ -307,7 +308,7 @@ Specs.AddRow(ID .. "field.sortmode", function(env)
 end)
 Specs.AddRow(ID .. "field.sortbyrole", function(env)
     local gp, ctx, scope = GP(), env.ctx, env.unit:sub(4)
-    return { kind = "toggle", row = { "toggle", "roleSort", nil, { "Sort by Role" },
+    return { kind = "toggle", row = { "toggle", "roleSort", nil, { "Sort by role" },
         scope = "group", domain = "rebuild", customSetReason = NORMALIZES, companionWrites = Schema.GroupKeys("sortMode").keys,
         get = function() return Mode(scope) == "ROLE" end,
         set = function(value)
@@ -322,7 +323,7 @@ Specs.AddRow(ID .. "field.anchortoframe", function(env)
     local gp, ctx, group = GP(), env.ctx, env.unit:sub(4)
     local function Conf() return gp.Conf(gp.CurrentScope()) end -- the write names its group when it happens (parity drives one control over every scope)
     return { kind = "dropdown", row = { "dropdown", "anchorTo", nil,
-        { "Anchor To", function() return M.AnchorTargetValues(gp.GF_ANCHOR_TO, gp.Conf(group).anchorToFrame) end, env.width },
+        { "Attach to", function() return M.AnchorTargetValues(gp.GF_ANCHOR_TO, gp.Conf(group).anchorToFrame) end, env.width },
         scope = "group", domain = "rebuild", customSetReason = NORMALIZES, get = function() return gp.Conf(group).anchorToFrame or "FREE" end,
         write = { source = Conf, convert = function(value) if value ~= "FREE" then return value end end,
             after = function() gp.QueueGF(gp.CurrentScope(), "rebuild") end }, --[[schema setter: H4.GroupLayout.7]]
@@ -469,7 +470,7 @@ local ClassPriority = {
     end,
 }
 local RolePriority = {
-    saved = "roleOrder", value = { "Sort Mode", "By Role" },
+    saved = "roleOrder", value = { "Sort mode", "By Role" },
     on = function(group) return UsesRoles("gf_" .. group) end,
     entries = function(group)
         local byKey, list = {}, {}

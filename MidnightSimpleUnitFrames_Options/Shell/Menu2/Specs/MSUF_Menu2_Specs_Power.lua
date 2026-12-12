@@ -237,11 +237,11 @@ local function RegisterClassResource(K)
             gate = "cp", dependents = true },
         { "slider", "width", 0, { "Width", 30, 800, 1 }, field = "classPowerWidth", gate = "cpWidth", needs = false,
             value = { "Width mode", "Custom" } },
-        { "slider", "x", 0, { "Offset X", -800, 800, 1 }, field = "classPowerOffsetX", gate = "cp" },
-        { "slider", "y", 0, { "Offset Y", -800, 800, 1 }, field = "classPowerOffsetY", gate = "cp" },
-        { "slider", "level", 5, { "Class Resource layer", 0, 30, 1 }, field = "classPowerFrameLevelOffset", gate = "cp",
-            tip = Tip("Class Resource Layer", "Orders the Class Resource bar and pips. Its numeric, Rune and Ebon duration text uses "
-                .. "the separate Class Resource text layer under Appearance > Text.") },
+        { "slider", "x", 0, { "X", -800, 800, 1 }, field = "classPowerOffsetX", gate = "cp" },
+        { "slider", "y", 0, { "Y", -800, 800, 1 }, field = "classPowerOffsetY", gate = "cp" },
+        { "slider", "level", 5, { "Layer (0-30)", 0, 30, 1 }, field = "classPowerFrameLevelOffset", gate = "cp",
+            tip = Tip("Layer (0-30)", "Orders the class resource bar and pips. Their numbers, rune times and Ebon Might time "
+                .. "use Text layer (0-30) instead.") },
     }, "cp")
     K.Add("layout.shape_alignment", function()
         return { "segment", "alignment", nil, { "Shape alignment", VT("LEFT", "Left", "CENTER", "Center", "RIGHT", "Right") },
@@ -261,12 +261,12 @@ local function RegisterClassResource(K)
             help = "Arms only. Shows actual aura charges in a segmented bar, using the same native display as Fury Whirlwind. "
                 .. "These two trackers use a bar with static dividers; aura values are never read by the addon. "
                 .. "Appearance changes during combat apply after combat." },
-        { "flowToggle", "ele", false, { "Show Maelstrom bar (Ele)" }, field = "showEleMaelstrom", gate = "cp" },
-        { "flowToggle", "ebon", true, { "Show Ebon Might duration (Aug)" }, field = "showEbonMight", gate = "cp",
+        { "flowToggle", "ele", false, { "Show Maelstrom bar (Elemental)" }, field = "showEleMaelstrom", gate = "cp" },
+        { "flowToggle", "ebon", true, { "Show Ebon Might duration (Augmentation)" }, field = "showEbonMight", gate = "cp",
             helpTitle = "Ebon Might On Player Power",
             help = "Augmentation Evoker only. The Player power bar shows the remaining Ebon Might duration instead of Mana, and "
-                .. "uses the Player Power settings below for width, height, position, textures and text. Essence stays an "
-                .. "ordinary Class Resource, and Mana is available through Alternative Mana. Turn this off to get a normal "
+                .. "uses the Power bar settings for width, height, position, textures and text. Essence stays an "
+                .. "ordinary Class Resource, and Mana is available through the alt mana bar. Turn this off to get a normal "
                 .. "Mana bar back." },
         { "flowToggle", "shadow", false, { "Show Insanity bar (Shadow)" }, field = "showShadowMana", gate = "cp" },
         { "flowToggle", "ironfur", false, { "Show Ironfur tracker (Guardian)" }, field = "showGuardianIronfur", gate = "cp",
@@ -274,9 +274,8 @@ local function RegisterClassResource(K)
             help = "In Bear Form, replaces the empty Guardian class-resource slot with an estimated Ironfur lifetime bar. Each "
                 .. "successful cast adds one moving marker; Ursoc's Endurance and Guardian of Elune are included." },
         { "flowToggle", "ironfurHashes", true, { "Show Ironfur cast markers" }, field = "guardianIronfurShowHashLines", gate = "cpHashes",
-            helpTitle = "Ironfur Cast Markers",
-            help = "Shows one moving marker per tracked Ironfur cast. The 30 Hz motion ticker exists only while the optional "
-                .. "tracker has active casts." },
+            helpTitle = "Ironfur cast markers",
+            help = "Shows one moving marker for each active Ironfur cast." },
         { "flowToggle", "prediction", true, { "Show resource prediction" }, field = "classPowerShowPrediction", gate = "cp" },
         { "flowToggle", "smooth", false, { "Smooth fill" }, field = "classPowerSmoothFill", apply = A.ApplyClassPowerSmoothing,
             gate = "cp", helpTitle = "Class Resource Smooth Fill",
@@ -297,7 +296,7 @@ local function RegisterClassResource(K)
                 .. "chosen for Empowered / Charged in Colors > Class Resource Colors, with its own opacity." },
     }, "cp")
     K.Controls("style.opacity", "bars", A.ApplyClassPowerVisuals, {
-        { "slider", "chargedBgAlpha", 1, { "Empowered BG opacity", 0, 100, 5 }, field = "chargedComboPointBgAlpha", policy = "alpha",
+        { "slider", "chargedBgAlpha", 1, { "Empowered background opacity (%)", 0, 100, 5 }, field = "chargedComboPointBgAlpha", policy = "alpha",
             gate = "cp" },
     }, "cp")
     K.Controls("style.text", "bars", A.ApplyClassPowerText, {
@@ -306,16 +305,16 @@ local function RegisterClassResource(K)
                 .. "Current / Maximum for Vengeance Soul Fragments. The explicit modes override only the central resource value; "
                 .. "Rune timers, Ebon Might duration and the Ironfur stack counter keep their native formats.") },
         { "slider", "font", 16, { "Font size", 6, 32, 1 }, field = "classPowerFontSize", gate = "cp" },
-        { "slider", "layer", 5, { "Class Resource text layer", 0, 30, 1 }, field = "classPowerTextLayer", apply = A.ApplyClassPower,
-            gate = "cp", tip = Tip("Class Resource Text Layer", "Orders Class Resource numeric text, Rune times and the Ebon Might "
+        { "slider", "layer", 5, { "Text layer (0-30)", 0, 30, 1 }, field = "classPowerTextLayer", apply = A.ApplyClassPower,
+            gate = "cp", tip = Tip("Text layer (0-30)", "Orders Class Resource numeric text, Rune times and the Ebon Might "
                 .. "duration text independently from the Class Resource bar and Player Power text.") },
         { "slider", "textX", 0, { "Text X", -200, 200, 1 }, field = "classPowerTextOffsetX", gate = "cp" },
         { "slider", "textY", 0, { "Text Y", -200, 200, 1 }, field = "classPowerTextOffsetY", gate = "cp" },
     })
     K.Controls("style.opacity", "bars", A.ApplyClassPower, {
-        { "slider", "bg", .3, { "BG opacity", 0, 100, 1 }, field = "classPowerBgAlpha", policy = "alpha", gate = "cp" },
-        { "slider", "filled", 1, { "Filled %", 0, 100, 5 }, field = "classPowerFilledAlpha", policy = "alpha", gate = "cp" },
-        { "slider", "empty", .3, { "Empty %", 0, 100, 5 }, field = "classPowerEmptyAlpha", policy = "alpha", gate = "cp" },
+        { "slider", "bg", .3, { "Background opacity (%)", 0, 100, 1 }, field = "classPowerBgAlpha", policy = "alpha", gate = "cp" },
+        { "slider", "filled", 1, { "Filled opacity (%)", 0, 100, 5 }, field = "classPowerFilledAlpha", policy = "alpha", gate = "cp" },
+        { "slider", "empty", .3, { "Empty opacity (%)", 0, 100, 5 }, field = "classPowerEmptyAlpha", policy = "alpha", gate = "cp" },
     }, "cp")
     K.Controls("style.pips", "bars", A.ApplyClassPower, {
         { "slider", "separator", 1, { "Separator", 0, 4, 1 }, field = "classPowerTickWidth", gate = "cpBar" },
@@ -422,18 +421,17 @@ local function RegisterDetachedPower(K)
         { "flowToggle", "sync", true, { "Sync width to Class Resource" }, field = "detachedPowerBarSyncClassPower",
             apply = A.ApplyDetachedPowerSource, gate = "dpb", tip = Tip("Sync Width", "Uses the Class Resource width for detached "
                 .. "Player power without making Class Resources own the Player power controls.") },
-        { "slider", "width", 0, { "Power width", 10, 800, 1 }, field = "detachedPowerBarWidth", policy = "detachedPowerWidth",
+        { "slider", "width", 0, { "Detached bar width", 10, 800, 1 }, field = "detachedPowerBarWidth", policy = "detachedPowerWidth",
             apply = A.ApplyDetachedPowerSource, gate = "dpbWidth", dependents = true,
-            tip = Tip("Power Width", "Manual width for the detached Player power bar. Available while Width mode is Manual; "
+            tip = Tip("Detached bar width", "Manual width for the detached Player power bar. Available while Width mode is Manual; "
                 .. "dragging it releases Sync width to Class Resource, because that sync would otherwise win. Unset, the bar "
                 .. "inherits the Player frame width.") },
         { "slider", "orbSize", 54, { "Orb size", 20, 160, 1 }, field = "detachedPowerOrbSize", gate = "dpbOrb" },
-        { "slider", "x", 0, { "Power X", -1000, 1000, 1 }, field = "detachedPowerBarOffsetX", gate = "dpb" },
-        { "slider", "y", -4, { "Power Y", -1000, 1000, 1 }, field = "detachedPowerBarOffsetY", gate = "dpb" },
-        { "slider", "height", 6, { "Power height", 2, 800, 1 }, field = "detachedPowerBarHeight", gate = "dpbNotOrb" },
-        { "slider", "layer", 6, { "Player Power layer", 0, 30, 1 }, field = "detachedPowerBarFrameLevelOffset", gate = "dpb",
-            tip = Tip("Player Power Layer", "Orders only the normal Player Power bar. It does not control Class Resource pips or "
-                .. "their text.") },
+        { "slider", "x", 0, { "X", -1000, 1000, 1 }, field = "detachedPowerBarOffsetX", gate = "dpb" },
+        { "slider", "y", -4, { "Y", -1000, 1000, 1 }, field = "detachedPowerBarOffsetY", gate = "dpb" },
+        { "slider", "height", 6, { "Detached bar height", 2, 800, 1 }, field = "detachedPowerBarHeight", gate = "dpbNotOrb" },
+        { "slider", "layer", 6, { "Detached bar layer (0-30)", 0, 30, 1 }, field = "detachedPowerBarFrameLevelOffset", gate = "dpb",
+            tip = Tip("Detached bar layer (0-30)", "Orders only the detached power bar, not the class resource pips or their text.") },
     }, "dpb")
     K.Add("layout.independent_powerbar_shape", function()
         local function Normalize(value) return A.NormalizeDetachedPowerShape(value) end
@@ -474,10 +472,10 @@ local function RegisterDetachedPower(K)
             tip = Tip("Selected slot size", "Font size of the slot picked in Text slots only. Slots you never resize keep the "
                 .. "normal text size.") },
         { "slider", "x", -4, { "Text X", -300, 300, 1 }, field = "powerOffsetX", gate = "dpbText",
-            tip = Tip("Text X", "Moves all detached Player power text slots together. Slot X/Y controls below add per-slot offsets.") },
+            tip = Tip("Text X", "Moves all detached Player power text slots together. Slot X and Slot Y move each slot on top of that.") },
         { "slider", "y", 4, { "Text Y", -300, 300, 1 }, field = "powerOffsetY", gate = "dpbText" },
-        { "slider", "layer", 2, { "Player Power text layer", 0, 30, 1 }, field = "powerTextLayer", gate = "dpbText",
-            tip = Tip("Player Power Text Layer", "Orders only the normal Player Power text. The visible Essence count and Ebon "
+        { "slider", "layer", 2, { "Text layer (0-30)", 0, 30, 1 }, field = "powerTextLayer", gate = "dpbText",
+            tip = Tip("Text layer (0-30)", "Orders only the normal Player Power text. The visible Essence count and Ebon "
                 .. "Might time belong to Class Resource text.") },
     }, "dpb")
     for _, slot in ipairs(SLOTS) do
@@ -510,55 +508,55 @@ local function RegisterExtraHealth(K)
     K.Master("player_hp.enabled", "hpUse", "Extra Health Bar", {
         get = function() return A.BoolValue(A.Bars(), "playerHPBarEnabled", false) end,
         write = { call = A.SetValue, source = A.Bars, args = { A.ApplyPlayerHPBar } }, --[[schema setter: AdvancedClassPower.11]]
-        tip = Tip("Second Player HP Bar", "Renders a second native Player health bar. The normal Player unitframe HP bar is "
-            .. "untouched, so you can show HP twice.") }, true)
+        tip = Tip("Extra health bar", "Shows a second player health bar. The player frame keeps its own health bar, so health "
+            .. "can show twice.") }, true)
     K.Controls("player_hp.layout", "bars", A.ApplyPlayerHPBar, {
         { "dropdown", "anchor", "CLASS_TOP", { "Anchor", A.PLAYER_HP_ANCHOR_VALUES }, field = "playerHPBarAnchor", gate = "hp",
-            tip = Tip("Anchor", "Power anchors use the Player power bar when it is visible; otherwise the HP bar falls back to the "
-                .. "Class Resource anchor.") },
+            tip = Tip("Anchor", "Power anchors use the Player power bar when it is visible; otherwise the extra health bar falls back "
+                .. "to the Class Resource anchor.") },
         { "dropdown", "widthMode", "class", { "Width mode", A.PLAYER_HP_WIDTH_VALUES }, field = "playerHPBarWidthMode", gate = "hp",
             dependents = true, tip = Tip("Width Mode", "Class Resource and Player Power follow existing frames. Custom uses the "
                 .. "slider below. Width is resolved only during layout refresh.") },
         { "slider", "manualWidth", 0, { "Custom width", 20, 1200, 1 }, field = "playerHPBarWidth", gate = "hpManual", needs = false,
             value = { "Width mode", "Custom" } },
-        { "dropdown", "shape", "BAR", { "HP shape", A.PLAYER_HP_SHAPE_VALUES }, field = "playerHPBarShape", gate = "hp",
-            dependents = true, tip = Tip("HP Shape", "Bar keeps the normal statusbar. Follow Player Power mirrors the independent "
+        { "dropdown", "shape", "BAR", { "Shape", A.PLAYER_HP_SHAPE_VALUES }, field = "playerHPBarShape", gate = "hp",
+            dependents = true, tip = Tip("Shape", "Bar keeps the normal statusbar. Follow Player Power mirrors the independent "
                 .. "detached Player power shape. Orb uses a single vertical fill.") },
         { "slider", "orbSize", 54, { "Orb size", 20, 160, 1 }, field = "playerHPBarOrbSize", gate = "hpOrb", needs = false,
-            tip = Tip("Orb Size", "Used only when this HP bar is explicitly set to Orb. Follow Player Power inherits the Player "
+            tip = Tip("Orb Size", "Used only when Shape is Orb. Follow Player Power inherits the Player "
                 .. "power orb size instead.") },
         { "slider", "height", 6, { "Height", 2, 80, 1 }, field = "playerHPBarHeight", gate = "hpNotOrb" },
         { "flowToggle", "smooth", false, { "Smooth fill" }, field = "playerHPBarSmoothFill", gate = "hp",
-            tip = Tip("Smooth Fill", "Optional interpolation for this second HP bar. Off keeps direct native SetValue updates.") },
+            tip = Tip("Smooth fill", "The second health bar glides to each new value. Off: it jumps there at once.") },
         { "slider", "gap", 2, { "Gap", 0, 60, 1 }, field = "playerHPBarGap", gate = "hp" },
-        { "slider", "x", 0, { "Offset X", -1000, 1000, 1 }, field = "playerHPBarOffsetX", gate = "hp" },
-        { "slider", "y", 0, { "Offset Y", -1000, 1000, 1 }, field = "playerHPBarOffsetY", gate = "hp" },
-        { "slider", "layer", 7, { "Frame layer", 0, 30, 1 }, field = "playerHPBarFrameLevelOffset", gate = "hp" },
+        { "slider", "x", 0, { "X", -1000, 1000, 1 }, field = "playerHPBarOffsetX", gate = "hp" },
+        { "slider", "y", 0, { "Y", -1000, 1000, 1 }, field = "playerHPBarOffsetY", gate = "hp" },
+        { "slider", "layer", 7, { "Layer (0-30)", 0, 30, 1 }, field = "playerHPBarFrameLevelOffset", gate = "hp" },
     }, "hp")
     K.AutoHide("player_hp.visibility", "playerHPBar", { apply = A.ApplyPlayerHPBar, gate = "hp", needs = "hp",
         independentTip = Tip("Independent of Player Frame visibility", INDEPENDENT_TIP) })
     K.Controls("player_hp.textures", "bars", A.ApplyPlayerHPBar, {
-        { "dropdown", "color", "GLOBAL", { "HP color", A.PLAYER_HP_COLOR_VALUES }, field = "playerHPBarColorMode", gate = "hp",
-            dependents = true, tip = Tip("HP Color", "Global follows the normal MSUF health color mode. Class Color forces your "
-                .. "class color. Dark Mode forces the configured dark bar color. HP Gradient colors only this second HP bar by "
+        { "dropdown", "color", "GLOBAL", { "Color", A.PLAYER_HP_COLOR_VALUES }, field = "playerHPBarColorMode", gate = "hp",
+            dependents = true, tip = Tip("Color", "Global follows the normal MSUF health color mode. Class Color forces your "
+                .. "class color. Dark Mode forces the configured dark bar color. Health gradient colors only this bar by "
                 .. "current health.") },
         { "dropdown", "fg", "", { "Foreground texture", function() return A.TextureValues("Same as Frame Defaults") end },
             field = "playerHPBarTexture", apply = A.ApplyPlayerHPTextures, gate = "hpBar" },
         { "dropdown", "bg", "", { "Background texture", function() return A.TextureValues("Same as foreground texture") end },
             field = "playerHPBarBgTexture", apply = A.ApplyPlayerHPTextures, gate = "hpBar",
-            tip = Tip("Background Texture", "Visible behind the filled HP amount. At 100% HP the fill covers the background; "
+            tip = Tip("Background Texture", "Visible behind the filled health. At full health the fill covers the background; "
                 .. "Outline 0 does not disable this texture.") },
-        { "slider", "bgAlpha", .35, { "BG opacity", 0, 100, 1 }, field = "playerHPBarBgAlpha", policy = "alpha", gate = "hp" },
+        { "slider", "bgAlpha", .35, { "Background opacity (%)", 0, 100, 1 }, field = "playerHPBarBgAlpha", policy = "alpha", gate = "hp" },
         { "slider", "outline", 1, { "Outline", 0, 8, 1 }, field = "playerHPBarOutline", gate = "hp",
-            tip = Tip("HP Outline", "Controls only the second HP bar outline. Bar uses four outside border edges; shapes use their "
+            tip = Tip("Outline", "Controls only the extra health bar outline. Bar uses four outside border edges; shapes use their "
                 .. "fixed edge texture. 0 disables only the outline.") },
     }, "hp")
-    K.Switch("player_hp.text.enabled", "Show HP text", "playerHPBarTextEnabled", { default = true, apply = A.ApplyPlayerHPText,
-        gate = "hp", needs = "hp", dependents = true, tip = Tip("HP Text", "Controls only this second HP bar. The normal Player "
-            .. "unitframe HP text remains separate.") })
-    K.Switch("player_hp.text.use_player_text", "Use Player HP text", "playerHPBarUsePlayerText", { default = true,
-        apply = A.ApplyPlayerHPText, gate = "hpText", dependents = true, tip = Tip("Use Player HP Text", "Uses Player HP text "
-            .. "settings and copies already-rendered Player HP text when it is current. Local Text X/Y still belong to this bar.") })
+    K.Switch("player_hp.text.enabled", "Show health text", "playerHPBarTextEnabled", { default = true, apply = A.ApplyPlayerHPText,
+        gate = "hp", needs = "hp", dependents = true, tip = Tip("Health text", "Controls only the extra health bar. The player "
+            .. "frame's own health text stays separate.") })
+    K.Switch("player_hp.text.use_player_text", "Use player health text", "playerHPBarUsePlayerText", { default = true,
+        apply = A.ApplyPlayerHPText, gate = "hpText", dependents = true, tip = Tip("Use player health text", "Uses the player "
+            .. "frame's health text settings and copies its text when it is current. Text X and Text Y still belong to this bar.") })
     K.Controls("player_hp.text", "bars", A.ApplyPlayerHPText, {
         { "dropdown", "right", "CURPERCENT", { "Right slot", A.PLAYER_HP_TEXT_VALUES }, field = "playerHPBarTextRight",
             gate = "hpCustom", dependents = true },
@@ -590,8 +588,8 @@ local function RegisterAltMana(K)
             dependents = true },
         { "slider", "width", 0, { "Custom width", 20, 1200, 1 }, field = "altManaWidth", gate = "altWidth", value = { "Width mode", "Custom" } },
         { "slider", "height", 4, { "Height", 2, 30, 1 }, field = "altManaHeight", gate = "alt" },
-        { "slider", "x", 0, { "X offset", -1000, 1000, 1 }, field = "altManaOffsetX", gate = "alt" },
-        { "slider", "y", -2, { "Y offset", -50, 50, 1 }, field = "altManaOffsetY", gate = "alt" },
+        { "slider", "x", 0, { "X", -1000, 1000, 1 }, field = "altManaOffsetX", gate = "alt" },
+        { "slider", "y", -2, { "Y", -50, 50, 1 }, field = "altManaOffsetY", gate = "alt" },
     }, "alt")
     K.Switch("alternative_mana.smooth_fill", "Smooth fill", "altManaSmoothFill", { apply = A.ApplyClassPowerSmoothing, gate = "alt",
         needs = "alt" })
@@ -599,7 +597,7 @@ local function RegisterAltMana(K)
         independentTip = Tip("Independent of Player Frame visibility", INDEPENDENT_TIP) })
     K.Controls("alternative_mana.text", "bars", A.ApplyClassPower, {
         { "flowToggle", "enabled", false, { "Show power text" }, field = "altManaTextEnabled", gate = "alt", dependents = true,
-            tip = Tip("Power text", "Off by default. Moves, fades and hides with the Alternative Mana bar and uses the shared "
+            tip = Tip("Power text", "Off by default. Moves, fades and hides with the alt mana bar and uses the Frame Defaults "
                 .. "font and number style.") },
         { "dropdown", "mode", "PERCENT", { "Format", A.Page.ALT_MANA_TEXT_VALUES }, field = "altManaTextMode", gate = "altText",
             dependents = true, needs = "altText" },

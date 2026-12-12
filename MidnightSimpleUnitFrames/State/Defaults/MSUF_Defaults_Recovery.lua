@@ -259,13 +259,11 @@ do
     local function SaveNamed(store, field, name, profile, notice)
         local saved, retained = Save(store, field, name, profile)
         if notice and retained and saved then
-            print("|cffffd700MSUF:|r " .. string.format(MSUF.Translate(
-                "Profile '%s' uses a newer MSUF revision (%s). An untouched backup was saved."),
-                name, tostring(profile._msufDefaultsRevision)))
+            MSUF.Chat("warn", "Profile '%s' was saved by a newer MSUF version. A backup of it as it was has been kept.", name)
         elseif notice and not retained and not refusedNotices[profile] then
             refusedNotices[profile] = true
-            print("|cffffd700MSUF:|r " .. string.format(MSUF.Translate(
-                "Profile '%s' could not be backed up. Its original is unchanged; this temporary session copy will not be saved."), name))
+            MSUF.Chat("warn", "Profile '%s' could not be backed up, so changes you make to it in this session will not be saved. "
+                .. "The saved profile stays as it was.", name)
         end
         return retained
     end
@@ -387,13 +385,15 @@ do
     function Schema.RegisterRecoveryCommands()
         local commands = MSUF.SlashCommands
         if commands.Get("recovery") then return end
-        commands.Register({ name = "recovery", group = "profiles", help = "Profiles",
-            usage = "/msuf recovery list | export <key> | purge <key|all>",
+        -- "/" and not "|" between the choices: help prints the usage inside a colour block.
+        local usage = "/msuf recovery list / export <key> / purge <key or all> [confirm]"
+        commands.Register({ name = "recovery", group = "profiles", dev = true, usage = usage,
+            help = "List, export or delete the profile backups MSUF keeps for recovery.",
             run = function(rest)
                 local action, key = (rest or ""):match("^(%S+)%s*(.-)%s*$")
                 if action == "list" then
                     local rows, bytes, limit = Schema.ListProfileRecovery()
-                    print(string.format("MSUF recovery: %d/%d bytes", bytes, limit))
+                    MSUF.Chat("info", "Profile backups: %d of %d bytes used.", bytes, limit)
                     for _, row in ipairs(rows) do
                         print(string.format("%s %s %s", row.field, tostring(row.name), tostring(row.key or "legacy")))
                     end
@@ -403,8 +403,15 @@ do
                     if not MSUF.Require("MSUF_EnsureOptionsLoaded", "State/Defaults/MSUF_Defaults_Recovery.lua")("recovery") then return false end
                     MSUF.Require("MSUF_ShowCopyLink", "State/Defaults/MSUF_Defaults_Recovery.lua")("Profiles", text)
                 elseif action == "purge" and key ~= "" then
-                    print("MSUF recovery: " .. Schema.PurgeProfileRecovery(key))
-                else print("/msuf recovery list | export <key> | purge <key|all>") end
+                    local target = key:match("^(.-)%s+confirm$")
+                    if target and commands.TakeArmed("recovery") == target then
+                        MSUF.Chat("info", "Profile backups deleted: %d.", Schema.PurgeProfileRecovery(target))
+                    else
+                        target = target or key
+                        commands.AskConfirm("recovery", target, "/msuf recovery purge " .. target .. " confirm", target == "all"
+                            and "This deletes every profile backup for good." or "This deletes the profile backup '%s' for good.", target)
+                    end
+                else MSUF.Chat("warn", "Usage: %s", usage) end
             end,
         })
     end

@@ -15,6 +15,7 @@ local function PublishCompat(name, value)
 end
 
 local Tr = MSUF.Translate
+local Chat = MSUF.Chat
 
 MSUF.Debug = MSUF.Debug or {}
 local Debug = MSUF.Debug
@@ -81,7 +82,6 @@ local function MSUF_ResetCopyKeys(target, source, keys)
     end
 end
 local MSUF_RESET_ANCHOR_UNITS = { "player", "target", "focus", "focustarget", "pet", "pettarget", "targettarget", "boss", "arena" }
-local MSUF_FullResetPending = false
 local function MSUF_ResetPositionAnchorsToScreen()
     local db = MSUF_DB
     if type(db) ~= "table" then return end
@@ -107,18 +107,16 @@ local function MSUF_DoFullReset(opts)
     opts = opts or {}
     local skipReload = (opts.skipReload == true)
     if InCombatLockdown and InCombatLockdown() then
-        print(Tr("|cffff0000MSUF:|r Cannot do FULL reset while in combat."))
+        Chat("warn", MSUF.COMBAT_REFUSAL)
          return
     end
     MSUF_DB = nil
     MSUF_GlobalDB = nil
     ExportPublic("MSUF_ActiveProfile", nil)
-    print(Tr("|cffff0000MSUF:|r FULL RESET executed - all MSUF profiles & settings deleted for this account."))
     if skipReload then
-        print(Tr("|cffffff00MSUF:|r Reset staged. Please type |cff00ff00/reload|r OR use: MSUF Menu > Advanced > Factory Reset."))
+        Chat("info", "Reset done. Type /reload to finish.")
          return
     end
-    print(Tr("|cffffff00MSUF:|r Reloading UI to rebuild clean defaults..."))
 	--- NOTE: C_UI.Reload() is protected; addons may get ADDON_ACTION_BLOCKED.
 	--- ReloadUI() is the safe public API for addons.
 	if type(ReloadUI) == "function" then
@@ -150,6 +148,27 @@ Commands.external = Commands.external or {}
 --- Namespaced mirror of the _G export above; new internal callers should use
 --- this instead of the global.
 Commands.DoFullReset = Commands.DoFullReset or MSUF_DoFullReset
+
+--- A command that deletes or overwrites saved data arms on its first call and
+--- acts on the confirm (N10). The arm lasts CONFIRM_SECONDS: its time is read
+--- again only at the confirm, so nothing runs while it waits.
+local CONFIRM_SECONDS = 30
+local armed = {}
+
+--- Arms `word` for `target` and says in one line what is lost and how to
+--- confirm. Arguments after `loss` format it.
+function Commands.AskConfirm(word, target, confirmCommand, loss, ...)
+    armed[word] = { target = target, at = GetTime() }
+    Chat("warn", Tr(loss):format(...) .. " " .. Tr("Type %s within %d seconds to confirm."):format(confirmCommand, CONFIRM_SECONDS))
+end
+
+--- The target `word` was armed for, or nil when it was not armed or the time
+--- ran out. Either way the arm is used up.
+function Commands.TakeArmed(word)
+    local entry = armed[word]
+    armed[word] = nil
+    if entry and GetTime() - entry.at <= CONFIRM_SECONDS then return entry.target end
+end
 
 local COMMAND_GROUPS = { "general", "frames", "profiles", "diagnostics" }
 local COMMAND_GROUP_TITLES = {
@@ -204,39 +223,41 @@ local function PrintCommandLine(usage, help)
     print("  |cffffff00" .. tostring(usage) .. "|r  " .. Tr(help or ""))
 end
 
-function Commands.PrintHelp(includeDev)
-    print(Tr("|cff00ff00MSUF commands:|r"))
+--- One help section: the registered and the standalone commands `wanted`
+--- accepts, under one heading. Returns how many it listed.
+local function PrintHelpSection(title, wanted)
     local shown = 0
-    for groupIndex = 1, #COMMAND_GROUPS do
-        local group = COMMAND_GROUPS[groupIndex]
-        local header = false
-        for i = 1, #Commands.order do
-            local entry = Commands.order[i]
-            if entry.group == group and (includeDev or not entry.dev) then
-                if not header then
-                    header = true
-                    print("|cff7aa2f7" .. Tr(COMMAND_GROUP_TITLES[group]) .. "|r")
-                end
+    for _, list in ipairs({ Commands.order, Commands.external }) do
+        for i = 1, #list do
+            local entry = list[i]
+            if wanted(entry, list == Commands.external) then
+                if shown == 0 then print("|cff7aa2f7" .. Tr(title) .. "|r") end
                 shown = shown + 1
                 PrintCommandLine(entry.usage, entry.help)
             end
         end
     end
-    local externalHeader = false
-    for i = 1, #Commands.external do
-        local entry = Commands.external[i]
-        if includeDev or not entry.dev then
-            if not externalHeader then
-                externalHeader = true
-                print("|cff7aa2f7" .. Tr("Other commands") .. "|r")
-            end
-            shown = shown + 1
-            PrintCommandLine(entry.usage, entry.help)
-        end
+    return shown
+end
+
+--- Player commands by group, the standalone ones, and with includeDev every
+--- developer command under one "Developer" heading.
+function Commands.PrintHelp(includeDev)
+    print(Tr("|cff00ff00MSUF commands:|r"))
+    local shown = 0
+    for groupIndex = 1, #COMMAND_GROUPS do
+        local group = COMMAND_GROUPS[groupIndex]
+        shown = shown + PrintHelpSection(COMMAND_GROUP_TITLES[group], function(entry, external)
+            return not external and not entry.dev and entry.group == group
+        end)
     end
-    if not includeDev then
-        print(Tr("Type /msuf help all to also list the diagnostic commands."))
+    shown = shown + PrintHelpSection("Other commands", function(entry, external) return external and not entry.dev end)
+    if includeDev then
+        shown = shown + PrintHelpSection("Developer", function(entry) return entry.dev == true end)
+    else
+        print(Tr("Type /msuf help all to also list the developer commands."))
     end
+    if MSUF.SuiteLink.IsLoaded() then print(Tr("For the MSUF Suite commands, type /msuite help.")) end
     return shown
 end
 
@@ -328,6 +349,13 @@ local function CommandsInCombat()
     return (InCombatLockdown and InCombatLockdown()) and true or false
 end
 
+--- The one combat refusal of the commands that write (N15); true when refused.
+local function RefusedInCombat()
+    if not CommandsInCombat() then return false end
+    Chat("warn", MSUF.COMBAT_REFUSAL)
+    return true
+end
+
 --- One shared accessor, MSUF.GetAddonVersion from Game/Shared/Initialize.lua:
 --- the version is resolved once from the TOC this client loaded, so no consumer
 --- asks a TOC again.
@@ -372,7 +400,7 @@ local function CommandsResolveProfile(name)
 end
 
 local function CommandsProfilesUnavailable()
-    print(Tr("|cffff0000MSUF:|r The profile module is not loaded."))
+    Chat("error", "Profiles are not loaded. Type /reload.")
 end
 
 --- CommandsResolveProfile for the commands that act on the typed name: when it
@@ -381,11 +409,11 @@ local function CommandsResolveProfileOrReport(rest)
     local name, reason = CommandsResolveProfile(rest)
     if name then return name end
     if reason == "ambiguous" then
-        print(string.format(Tr("|cffff0000MSUF:|r '%s' matches more than one profile. Type the full name."), rest))
+        Chat("warn", "'%s' matches more than one profile. Type the full name.", rest)
     elseif reason == "unavailable" then
         CommandsProfilesUnavailable()
     else
-        print(string.format(Tr("|cffff0000MSUF:|r Unknown profile '%s'. Type /msuf profile to list them."), rest))
+        Chat("warn", "There is no profile '%s'. Type /msuf profile to list your profiles.", rest)
     end
 end
 
@@ -458,26 +486,19 @@ Commands.Register({
     run = function()
         --- The toggle runs the full apply pipeline, which writes layout. The
         --- old routing leaned on Menu2's blanket combat check for this.
-        if CommandsInCombat() then
-            print(Tr("|cffff0000MSUF:|r Cannot change absorb bars while in combat."))
-            return
-        end
+        if RefusedInCombat() then return end
         MSUF_Chat_RunEnsureDB()
         local db = MSUF_DB
         local g = (type(db) == "table" and type(db.general) == "table") and db.general or nil
         if not g then
-            print(Tr("|cffff0000MSUF:|r DB not initialized."))
+            Chat("error", "Your settings are not loaded yet. Type /reload.")
             return
         end
         g.enableAbsorbBar = not (g.enableAbsorbBar == true)
         g.absorbTextMode = g.enableAbsorbBar and 2 or 1
         g.showTotalAbsorbAmount = false
         MSUF_Chat_RunApplyAllSettings()
-        if g.enableAbsorbBar then
-            print(Tr("|cff00ff00MSUF:|r Absorb bars ENABLED."))
-        else
-            print(Tr("|cff00ff00MSUF:|r Absorb bars DISABLED."))
-        end
+        Chat("info", g.enableAbsorbBar and "Absorb bars are on." or "Absorb bars are off.")
     end,
 })
 
@@ -485,62 +506,49 @@ Commands.Register({
     name = "compatsave",
     group = "profiles",
     usage = "/msuf compatsave [off]",
-    help = "Save every profile in full 6.50-compatible format at the next logout or reload.",
+    help = "At the next logout or reload, save every profile so MSUF 6.5 can read it.",
     run = function(rest)
         rest = rest:lower()
         if rest ~= "" and rest ~= "off" then
-            print(Tr("MSUF: Usage: /msuf compatsave [off]."))
+            Chat("warn", "Usage: /msuf compatsave [off]")
             return
         end
         local enabled = rest ~= "off"
         if not MSUF.DefaultsSchema.SetCompatSave(MSUF_GlobalDB, enabled) then return end
         if enabled then
-            print(Tr("MSUF: Compatibility save armed: next logout/reload saves ALL profiles in full revision-17 format for unchanged 6.50x."))
-            print(Tr("MSUF: Switch versions after that save. Your next 7.0 login resumes sparse saving; /msuf compatsave off cancels."))
+            Chat("info", "At your next logout or /reload, every profile is saved so MSUF 6.5 can read it. "
+                .. "Switch versions after that. Type /msuf compatsave off to cancel.")
         else
-            print(Tr("MSUF: Compatibility save off. The next logout or reload uses normal sparse storage."))
+            Chat("info", "Compatibility save is off. Profiles are saved as usual.")
         end
     end,
 })
 
-do
-    local pending = false
-    Commands.Register({
-        name = "restorebackup",
-        group = "profiles",
-        usage = "/msuf restorebackup [confirm|cancel]",
-        help = "Restore the one-time pre-7.0 account profile safety copy after confirmation.",
-        run = function(rest)
-            rest = rest:lower()
-            if rest == "cancel" then pending = false return end
-            if CommandsInCombat() then
-                pending = false
-                print(Tr("MSUF: Cannot restore the profile safety copy while in combat."))
-                return
-            end
-            if rest == "" then
-                if type(MSUF_GlobalDB) ~= "table" or type(MSUF_GlobalDB._pre70ProfileBackup) ~= "table" then
-                    print(Tr("MSUF: No pre-7.0 profile safety copy is available."))
-                    return
-                end
-                pending = true
-                print(Tr("MSUF: Restore replaces ALL account profiles and character profile bindings. Later edits and profiles will be lost."))
-                print(Tr("MSUF: Type /msuf restorebackup confirm to restore the one-time safety copy, or /msuf restorebackup cancel."))
-                return
-            end
-            if rest ~= "confirm" or not pending then
-                print(Tr("MSUF: Type /msuf restorebackup first to review and confirm the account profile restore."))
-                return
-            end
-            pending = false
+Commands.Register({
+    name = "restorebackup",
+    group = "profiles",
+    usage = "/msuf restorebackup [confirm|cancel]",
+    help = "Put back the safety copy of your profiles from before MSUF 7.0.",
+    run = function(rest)
+        rest = rest:lower()
+        if rest == "cancel" then armed.restorebackup = nil return end
+        if RefusedInCombat() then armed.restorebackup = nil return end
+        if rest == "confirm" and Commands.TakeArmed("restorebackup") then
             if MSUF.RestorePre70ProfileBackup() then
-                print(Tr("MSUF: Profile safety copy restored. Compatibility save is armed for the next logout/reload; the safety copy is unchanged."))
+                Chat("info", "Profiles restored from the safety copy. Your next logout or /reload saves them so MSUF 6.5 can read them.")
             else
-                print(Tr("MSUF: The profile safety copy could not be restored; no backup data was changed."))
+                Chat("error", "The safety copy could not be restored. Nothing was changed.")
             end
-        end,
-    })
-end
+            return
+        end
+        if type(MSUF_GlobalDB) ~= "table" or type(MSUF_GlobalDB._pre70ProfileBackup) ~= "table" then
+            Chat("warn", "There is no safety copy of your profiles from before MSUF 7.0.")
+            return
+        end
+        Commands.AskConfirm("restorebackup", true, "/msuf restorebackup confirm",
+            "This puts back all your profiles from before MSUF 7.0; every later change and profile is lost.")
+    end,
+})
 
 Commands.Register({
     name = "profile",
@@ -561,15 +569,17 @@ Commands.Register({
                     print("    " .. list[i])
                 end
             end
-            print(Tr("  /msuf load <name> switches profile, /msuf profile <name> saves a new one."))
+            print(Tr("  Type /msuf load <name> to load one, or /msuf profile <name> to save your settings as a new one."))
             return
         end
         --- Saving the current settings copies the active profile (as the menu's
         --- "Copy current profile" does), then switches to the copy. Copying only
         --- copies a table, but the switch runs the full apply pipeline, so the
         --- whole command stays out of combat.
-        if CommandsInCombat() then
-            print(Tr("|cffff0000MSUF:|r Cannot change profiles while in combat."))
+        if RefusedInCombat() then return end
+        --- A taken name saves nothing; the player most likely meant to load it.
+        if CommandsResolveProfile(rest) == rest then
+            Chat("warn", "Profile '%s' already exists, so nothing was saved. Type /msuf load %s to load it.", rest, rest)
             return
         end
         if CopyProfile(active, rest) then SwitchProfile(rest) end
@@ -584,24 +594,20 @@ Commands.Register({
     help = "Load one of your saved profiles.",
     run = function(rest)
         if rest == "" then
-            print(Tr("|cffffcc00MSUF:|r Usage: /msuf load <name>. Type /msuf profile to list them."))
+            Chat("warn", "Usage: /msuf load <name>. Type /msuf profile to list your profiles.")
             return
         end
-        if CommandsInCombat() then
-            print(Tr("|cffff0000MSUF:|r Cannot change profiles while in combat."))
-            return
-        end
+        if RefusedInCombat() then return end
         local name = CommandsResolveProfileOrReport(rest)
         if not name then return end
         if name == MSUF_ActiveProfile then
-            print(string.format(Tr("|cffffd700MSUF:|r Profile '%s' is already active."), name))
+            Chat("info", "Profile '%s' is already active.", name)
             return
         end
         SwitchProfile(name)
     end,
 })
 
-local MSUF_PendingProfileDelete
 Commands.Register({
     name = "delete",
     aliases = { "deleteprofile" },
@@ -610,78 +616,82 @@ Commands.Register({
     help = "Delete one of your saved profiles. Repeat the command to confirm.",
     run = function(rest)
         if rest == "" then
-            print(Tr("|cffffcc00MSUF:|r Usage: /msuf delete <name>. Type /msuf profile to list them."))
+            Chat("warn", "Usage: /msuf delete <name>. Type /msuf profile to list your profiles.")
             return
         end
         --- Deleting the active profile switches to a survivor, which runs the
         --- apply pipeline, so this is combat-guarded like every profile write.
-        if CommandsInCombat() then
-            print(Tr("|cffff0000MSUF:|r Cannot change profiles while in combat."))
-            return
-        end
+        if RefusedInCombat() then return end
         local name = CommandsResolveProfileOrReport(rest)
         if not name then return end
-        if MSUF_PendingProfileDelete ~= name then
-            MSUF_PendingProfileDelete = name
-            print(string.format(Tr("|cffffcc00MSUF:|r Repeat |cffffff00/msuf delete %s|r to delete that profile for good."), name))
+        if Commands.TakeArmed("delete") ~= name then
+            Commands.AskConfirm("delete", name, "/msuf delete " .. name, "Profile '%s' will be deleted for good.", name)
             return
         end
-        MSUF_PendingProfileDelete = nil
         DeleteProfile(name)
     end,
 })
 
+--- What /msuf reset does once confirmed: each frame's size, position and
+--- visibility back to the factory default profile. A menu button that asks
+--- first calls this directly.
+function Commands.ResetPositions()
+    if RefusedInCombat() then return end
+    MSUF_Chat_RunEnsureDB()
+    local factory = MSUF.Require("MSUF_CreateFactoryDefaultProfile", "Runtime/MSUF_SlashCommands.lua")()
+    if type(factory) ~= "table" then
+        Chat("error", "The default settings could not be loaded. Nothing was reset.")
+        return
+    end
+    -- The defaults pass gives every frame its code default where the factory
+    -- snapshot has none (Pet Target), exactly as a fresh profile gets it.
+    MSUF.Require("MSUF_NormalizeProfileDefaults", "Runtime/MSUF_SlashCommands.lua")(factory, true)
+    local db = MSUF_DB
+    if db then
+        local client = MSUF.Client
+        for i = 1, #MSUF_RESET_UNITS do
+            local unit = MSUF_RESET_UNITS[i]
+            local defaults = type(factory[unit]) == "table" and factory[unit] or {}
+            -- A unit this client cannot show (arena on Era and Forever, boss
+            -- on Era and TBC) keeps its stored settings.
+            if not (client and client.SupportsUnit) or client.SupportsUnit(unit) then
+                db[unit] = db[unit] or {}
+                local t = db[unit]
+                MSUF_ResetCopyKeys(t, defaults, MSUF_RESET_FRAME_KEYS)
+                if MSUF_RESET_GROUP_UNITS[unit] then MSUF_ResetCopyKeys(t, defaults, MSUF_RESET_GROUP_KEYS) end
+                if MSUF_RESET_FORCES_ENABLED[unit] or t.enabled == nil then
+                    t.enabled = defaults.enabled == true
+                end
+            end
+        end
+        MSUF_ResetPositionAnchorsToScreen()
+    end
+    MSUF_Chat_RunApplyAllSettings()
+    -- UnitFrames/Engine/MSUF_UF_Factory.lua loads after this file.
+    MSUF.Require("MSUF_ForceReanchorAllUnitFrames_Once", "Runtime/MSUF_SlashCommands.lua")()
+    local updateFonts = Optional("MSUF_UpdateAllFonts")
+    if type(updateFonts) == "function" then
+        updateFonts()
+    end
+    Chat("info", "Frame positions, sizes and visibility are back to the defaults.")
+end
+
 Commands.Register({
     name = "reset",
     group = "profiles",
-    usage = "/msuf reset",
-    help = "Reset all frame positions and visibility to the defaults.",
-    run = function()
-        if CommandsInCombat() then
-            print(Tr("|cffff0000MSUF:|r Cannot reset while in combat."))
+    usage = "/msuf reset [confirm]",
+    help = "Reset frame positions, sizes and visibility to the defaults.",
+    run = function(rest)
+        if RefusedInCombat() then return end
+        if rest:lower() == "confirm" and Commands.TakeArmed("reset") then
+            Commands.ResetPositions()
             return
         end
-        MSUF_Chat_RunEnsureDB()
-        local factory = MSUF.Require("MSUF_CreateFactoryDefaultProfile", "Runtime/MSUF_SlashCommands.lua")()
-        if type(factory) ~= "table" then
-            print(Tr("|cffff0000MSUF:|r Factory defaults are not available; nothing was reset."))
-            return
-        end
-        -- The defaults pass gives every frame its code default where the factory
-        -- snapshot has none (Pet Target), exactly as a fresh profile gets it.
-        MSUF.Require("MSUF_NormalizeProfileDefaults", "Runtime/MSUF_SlashCommands.lua")(factory, true)
-        local db = MSUF_DB
-        if db then
-            local client = MSUF.Client
-            for i = 1, #MSUF_RESET_UNITS do
-                local unit = MSUF_RESET_UNITS[i]
-                local defaults = type(factory[unit]) == "table" and factory[unit] or {}
-                -- A unit this client cannot show (arena on Era and Forever, boss
-                -- on Era and TBC) keeps its stored settings.
-                if not (client and client.SupportsUnit) or client.SupportsUnit(unit) then
-                    db[unit] = db[unit] or {}
-                    local t = db[unit]
-                    MSUF_ResetCopyKeys(t, defaults, MSUF_RESET_FRAME_KEYS)
-                    if MSUF_RESET_GROUP_UNITS[unit] then MSUF_ResetCopyKeys(t, defaults, MSUF_RESET_GROUP_KEYS) end
-                    if MSUF_RESET_FORCES_ENABLED[unit] or t.enabled == nil then
-                        t.enabled = defaults.enabled == true
-                    end
-                end
-            end
-            MSUF_ResetPositionAnchorsToScreen()
-        end
-        MSUF_Chat_RunApplyAllSettings()
-        -- UnitFrames/Engine/MSUF_UF_Factory.lua loads after this file.
-        MSUF.Require("MSUF_ForceReanchorAllUnitFrames_Once", "Runtime/MSUF_SlashCommands.lua")()
-        local updateFonts = Optional("MSUF_UpdateAllFonts")
-        if type(updateFonts) == "function" then
-            updateFonts()
-        end
-        print(Tr("|cff00ff00MSUF:|r Positions and visibility reset to defaults."))
+        Commands.AskConfirm("reset", true, "/msuf reset confirm",
+            "This puts the position, size and visibility of every frame back to the defaults.")
     end,
 })
 
-local MSUF_ProfileResetPending = false
 Commands.Register({
     name = "default",
     aliases = { "defaults", "resetprofile" },
@@ -689,23 +699,14 @@ Commands.Register({
     usage = "/msuf default [confirm]",
     help = "Reset every setting in the active profile back to the defaults.",
     run = function(rest)
-        if CommandsInCombat() then
-            print(Tr("|cffff0000MSUF:|r Cannot reset a profile while in combat."))
-            return
-        end
+        if RefusedInCombat() then return end
         local active = tostring(MSUF_ActiveProfile or "")
-        if rest:lower() ~= "confirm" then
-            MSUF_ProfileResetPending = MSUF.ProfileRuntime.Identity()
-            print(string.format(Tr("|cffffcc00MSUF:|r This resets every setting in profile '%s', not just positions."), active))
-            print(Tr("|cffffcc00MSUF:|r Type |cffffff00/msuf default confirm|r to go ahead."))
+        if rest:lower() == "confirm" and MSUF.ProfileRuntime.IsCurrentIdentity(Commands.TakeArmed("default")) then
+            ResetProfile(active ~= "" and active or nil)
             return
         end
-        if not MSUF.ProfileRuntime.IsCurrentIdentity(MSUF_ProfileResetPending) then
-            print(Tr("|cffffcc00MSUF:|r Type |cffffff00/msuf default|r first, then confirm it."))
-            return
-        end
-        MSUF_ProfileResetPending = false
-        ResetProfile(active ~= "" and active or nil)
+        Commands.AskConfirm("default", MSUF.ProfileRuntime.Identity(), "/msuf default confirm",
+            "This resets every setting in profile '%s', not just positions.", active)
     end,
 })
 
@@ -716,23 +717,12 @@ Commands.Register({
     usage = "/msuf fullreset [confirm]",
     help = "Delete every MSUF profile and setting on this account.",
     run = function(rest)
-        if not MSUF_FullResetPending then
-            MSUF_FullResetPending = true
-            print(Tr("|cffff0000MSUF WARNING:|r This will delete |cffff0000ALL|r MSUF profiles & settings for this account."))
-            print(Tr("|cffffcc00MSUF:|r Type |cffffff00/msuf fullreset confirm|r to stage the reset."))
-            print(Tr("|cffffcc00MSUF:|r Then click: MSUF Menu > Advanced > Factory Reset (or type /reload)."))
+        if rest:lower() == "confirm" and Commands.TakeArmed("fullreset") then
+            MSUF_DoFullReset({ skipReload = true })
             return
         end
-        if rest:lower() ~= "confirm" then
-            MSUF_FullResetPending = false
-            print(Tr("|cffffcc00MSUF:|r Full reset cancelled. If you still want it, type:"))
-            print("  /msuf fullreset")
-            print("  /msuf fullreset confirm")
-            print(Tr("  (then /reload OR MSUF Menu > Advanced > Factory Reset)"))
-            return
-        end
-        MSUF_FullResetPending = false
-        MSUF_DoFullReset({ skipReload = true })
+        Commands.AskConfirm("fullreset", true, "/msuf fullreset confirm",
+            "This deletes every MSUF profile and setting on this account.")
     end,
 })
 
@@ -749,7 +739,7 @@ Commands.Register({
         if handleSlash then
             handleSlash(rest)
         else
-            print(Tr("|cffff0000MSUF:|r Analytics module not loaded."))
+            Chat("error", "Analytics is not part of this install.")
         end
     end,
 })
@@ -771,10 +761,10 @@ Commands.Register({
         elseif arg == "status" then
             --- no-op, only print below
         else
-            print(Tr("|cffff0000MSUF:|r Usage: /msuf gfhoverdebug on|off|status"))
+            Chat("warn", "Usage: /msuf gfhoverdebug on/off/status")
             return
         end
-        print(string.format("|cff7aa2f7MSUF|r: Group-frame hover debug is %s.", Debug.gfHover == true and "|cff73dacaON|r" or "|cfff7768eOFF|r"))
+        Chat("info", "Group frame hover debug is %s.", Debug.gfHover == true and "|cff73dacaON|r" or "|cfff7768eOFF|r")
     end,
 })
 
@@ -797,21 +787,19 @@ Commands.Register({
     help = "Toggle player cast-event and interrupt-feedback diagnostics.",
     run = function()
         local enabled = MSUF.Castbars.Player.ToggleCastDebug()
-        print("MSUF castdebug: " .. (enabled and "ON" or "OFF"))
+        Chat("info", "Cast debug is %s.", enabled and "ON" or "OFF")
     end,
 })
 
 --- The old "!msuf help" chat trigger is gone: it kept 12 CHAT_MSG_* events
 --- registered for the whole session (every trade/guild/say line paid string
 --- work) to duplicate what /msuf help already does.
+--- /msufold, the old name of /msuf, runs the same commands straight through
+--- Dispatch (without /msuf's one-frame queue in Kernel/MSUF_OptionsLoader.lua).
+--- The menu's Dashboard runs its buttons through this handler too.
 SLASH_MIDNIGHTSUF1 = "/msufold"
---- Kernel/MSUF_OptionsLoader.lua publishes Commands.Route (the /msuf router), so
---- menu-bound commands leave a macro click before Options loads or builds.
-SlashCmdList["MIDNIGHTSUF"] = function(msg)
-    local route = Commands.Route
-    if route then return route(msg) end
-    return Commands.Dispatch(msg)
-end
+SlashCmdList["MIDNIGHTSUF"] = Commands.Dispatch
+Commands.RegisterExternal({ usage = "/msufold", help = "Old name of /msuf.", dev = true })
 --- "/rl" is a shared convenience token rather than ours: ElvUI and others
 --- register it under their own SlashCmdList key, so a second claim does not
 --- collide at the key level and both survive until Blizzard folds every SLASH_*

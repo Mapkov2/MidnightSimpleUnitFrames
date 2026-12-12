@@ -94,9 +94,11 @@ function Link.CanContinueSetup()
     return current ~= nil and type(current.OpenAfterUnitFrameSetup) == "function"
 end
 
-function Link.ContinueSetup(onBack)
+-- presetKey: the key of the picked SetupFramePresets() entry, nil when none
+-- was picked. A Suite without the argument ignores it.
+function Link.ContinueSetup(onBack, presetKey)
     local current = API()
-    if current and current.OpenAfterUnitFrameSetup then return current.OpenAfterUnitFrameSetup(onBack) end
+    if current and current.OpenAfterUnitFrameSetup then return current.OpenAfterUnitFrameSetup(onBack, presetKey) end
     return false
 end
 
@@ -106,10 +108,11 @@ function Link.SetupFramePresets()
 end
 
 -- -> whatever the installer answers (true when its window opened), nil
--- without one.
-function Link.OpenInstaller()
+-- without one. presetKey as for ContinueSetup; the legacy entry point takes
+-- no preset.
+function Link.OpenInstaller(presetKey)
     local current = API()
-    if current then return current.OpenInstaller() end
+    if current then return current.OpenInstaller(presetKey) end
     local open = LegacyFunction("Installer", "Open")
     if open then return open() end
     return nil

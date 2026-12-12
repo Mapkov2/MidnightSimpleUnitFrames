@@ -205,12 +205,13 @@ end
 -- (dropdown) or a number (slider), gated by the feature switch of their part. def: reason, suffix (or field, a name in
 -- the unit's castbar fields), kind, default, label, values (a name in the kit's value lists) or slider = { low, high,
 -- step }, gate (the feature), before (a slider's hook ahead of the write), after (a dropdown's hook after it),
--- companion (the key suffix the row also writes), dependents.
+-- companion (the key suffix the row also writes), dependents, tip (what 0 means on a size).
 local DETAILS = {
     { reason = "MSUF2_CASTBAR_ICON_POSITION", suffix = "IconPosition", kind = "dropdown", default = "LEFT", label = "Position",
         values = "iconPosition", gate = "icon" },
-    { reason = "MSUF2_CASTBAR_ICON_SIZE", suffix = "IconSize", kind = "slider", default = 0, label = "Size", slider = { 0, 128, 1 }, gate = "icon" },
-    { reason = "MSUF2_CASTBAR_ICON_ZOOM", suffix = "IconZoom", kind = "slider", default = 100, label = "Icon Zoom (%)", slider = { 100, 200, 1 },
+    { reason = "MSUF2_CASTBAR_ICON_SIZE", suffix = "IconSize", kind = "slider", default = 0, label = "Size", slider = { 0, 128, 1 }, gate = "icon",
+        tip = Specs.Tip("Icon size", "0 = same as the castbar height.") },
+    { reason = "MSUF2_CASTBAR_ICON_ZOOM", suffix = "IconZoom", kind = "slider", default = 100, label = "Icon zoom (%)", slider = { 100, 200, 1 },
         gate = "icon" },
     { reason = "MSUF2_CASTBAR_ICON_SPACING", suffix = "IconSpacing", kind = "slider", default = 1, label = "Spacing", slider = { 0, 40, 1 }, gate = "icon" },
     { reason = "MSUF2_CASTBAR_ICON_BORDER_THICKNESS", suffix = "IconBorderThickness", kind = "slider", default = 0, label = "Border thickness",
@@ -225,14 +226,15 @@ local DETAILS = {
                 end
             end
         end },
-    { reason = "MSUF2_CASTBAR_ICON_BORDER_STYLE", suffix = "IconBorderStyle", kind = "dropdown", default = "DARK", label = "Border Style",
+    { reason = "MSUF2_CASTBAR_ICON_BORDER_STYLE", suffix = "IconBorderStyle", kind = "dropdown", default = "DARK", label = "Border style",
         values = "iconBorderStyle", gate = "icon", dependents = true,
         after = function(env) return function() M.RequestRefresh(env.ctx, "castbar-icon-border-style") end end },
     { reason = "MSUF2_CASTBAR_ICON_LAYER", suffix = "IconFrameLevelOffset", kind = "slider", default = 0, label = "Layer (0-30)",
         slider = { 0, 30, 1 }, gate = "icon" },
     { reason = "MSUF2_CASTBAR_SPELL_POSITION", suffix = "SpellNamePosition", kind = "dropdown", default = "LEFT", label = "Position preset",
         values = "textPosition", gate = "text" },
-    { reason = "MSUF2_CASTBAR_SPELL_SIZE", suffix = "SpellNameFontSize", kind = "slider", default = 0, label = "Size", slider = { 0, 48, 1 }, gate = "text" },
+    { reason = "MSUF2_CASTBAR_SPELL_SIZE", suffix = "SpellNameFontSize", kind = "slider", default = 0, label = "Size", slider = { 0, 48, 1 }, gate = "text",
+        tip = Specs.Tip("Spell text size", "0 = default size.") },
     { reason = "MSUF2_CASTBAR_TARGET_NAME_POSITION", suffix = "TargetNamePosition", kind = "dropdown", default = "BELOW", label = "Position preset",
         values = "textPosition", gate = "targetName" },
     { reason = "MSUF2_CASTBAR_TARGET_NAME_SIZE", suffix = "TargetNameFontSize", kind = "slider", default = 10, label = "Size", slider = { 6, 48, 1 },
@@ -243,7 +245,8 @@ local DETAILS = {
         values = "timeFormat", gate = "time" },
     { reason = "MSUF2_CASTBAR_TIME_POSITION", suffix = "TimePosition", kind = "dropdown", default = "RIGHT", label = "Position preset",
         values = "textPosition", gate = "time" },
-    { reason = "MSUF2_CASTBAR_TIME_SIZE", suffix = "TimeFontSize", kind = "slider", default = 0, label = "Size", slider = { 0, 48, 1 }, gate = "time" },
+    { reason = "MSUF2_CASTBAR_TIME_SIZE", suffix = "TimeFontSize", kind = "slider", default = 0, label = "Size", slider = { 0, 48, 1 }, gate = "time",
+        tip = Specs.Tip("Time text size", "0 = same as the spell text size.") },
 }
 for _, def in ipairs(DETAILS) do
     local gate = Gate(def.gate)
@@ -254,7 +257,7 @@ for _, def in ipairs(DETAILS) do
         local values = def.values and Kit().values[def.values]
         local row = { def.kind, key, def.default,
             slider and { def.label, def.slider[1], def.slider[2], def.slider[3], env.width } or { def.label, values, env.width },
-            reason = def.reason, scope = unit, roundStep = slider,
+            reason = def.reason, scope = unit, roundStep = slider, tip = def.tip,
             meta = UP.SettingMeta(env.ctx, "castbar.detail." .. def.reason, "general", key) }
         row.get = function()
             if slider then return ReadNumber(key, def.default) end

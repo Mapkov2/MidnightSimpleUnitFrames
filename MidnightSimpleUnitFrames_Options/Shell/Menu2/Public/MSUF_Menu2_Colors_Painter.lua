@@ -326,19 +326,19 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
     -- One text target per named element of a preview mock, in order.
     local function AddTexts(mock, label, priority, ...)
         for i = 1, select("#", ...) do
-            Add(mock and mock[(select(i, ...))], "colors_font", label, priority, "Global font color")
+            Add(mock and mock[(select(i, ...))], "colors_font", label, priority, "Default font color")
         end
     end
     if categoryKey == "group" then
         local groupMock = groupBox and (groupBox._mock or groupBox.mock)
-        Add(groupMock, "colors_group_frames", "Party/Raid Colors", 0, "Health bar color")
+        Add(groupMock, "colors_group_frames", "Group frame colors", 0, "Health bar color")
         Add(groupMock and groupMock._power, "colors_power", "Power Bar Colors", 20, "Color")
         Add(groupMock and FillAnchor(groupMock._healPred), "colors_bar_colors", "Positive Heal Prediction", 40, "Positive Heal Prediction")
         Add(groupMock and FillAnchor(groupMock._absorb), "colors_bar_colors", "Absorb Overlay", 50, "Absorb Bar Color")
         Add(groupMock and FillAnchor(groupMock._healAbsorb), "colors_bar_colors", "Heal-Absorb (Negative)", 60, "Heal-Absorb / Negative Heal")
-        AddTexts(groupMock, "Name Text Color", 80, "_nameFS")
-        AddTexts(groupMock, "Health Text Color", 90, "_hpLeftFS", "_hpCenterFS", "_hpRightFS")
-        AddTexts(groupMock, "Power Text Color", 90, "_powerLeftFS", "_powerCenterFS", "_powerRightFS")
+        AddTexts(groupMock, "Name text color", 80, "_nameFS")
+        AddTexts(groupMock, "Health text color", 90, "_hpLeftFS", "_hpCenterFS", "_hpRightFS")
+        AddTexts(groupMock, "Power text color", 90, "_powerLeftFS", "_powerCenterFS", "_powerRightFS")
         return Finish()
     end
     for i = 1, #unitBoxes do
@@ -350,16 +350,16 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
                 return unitLabel and (unitLabel .. ": " .. label) or label
             end
             if categoryKey == "unit" then
-                Add(mock.hpBG or mock, "colors_appearance", LabelFor("Unitframe Global Coloring"), 0, "Unified bar color")
+                Add(mock.hpBG or mock, "colors_appearance", LabelFor("Unit frame coloring"), 0, "Unified bar color")
                 Add(mock.powerBG or mock.power, "colors_power", LabelFor("Power Bar Colors"), 20, "Color")
                 Add(mock.detachedPower, "colors_power", LabelFor("Detached Power Bar Colors"), 25, "Color")
                 Add(mock.portrait, "colors_portrait", LabelFor("Portrait Colors"), 30, "Border custom color")
                 Add(mock.healPred, "colors_bar_colors", LabelFor("Positive Heal Prediction"), 40, "Positive Heal Prediction")
                 Add(mock.absorb, "colors_bar_colors", LabelFor("Absorb Overlay"), 50, "Absorb Bar Color")
                 Add(mock.healAbsorb, "colors_bar_colors", LabelFor("Heal-Absorb (Negative)"), 60, "Heal-Absorb / Negative Heal")
-                AddTexts(mock, LabelFor("Name Text Color"), 80, "nameText", "raidGroupNameText", "totInlineText")
-                AddTexts(mock, LabelFor("Health Text Color"), 90, "hpTextLeft", "hpTextCenter", "hpText", "hpTextPct")
-                AddTexts(mock, LabelFor("Power Text Color"), 90, "powerTextLeft", "powerTextCenter", "powerText", "powerTextPct")
+                AddTexts(mock, LabelFor("Name text color"), 80, "nameText", "raidGroupNameText", "totInlineText")
+                AddTexts(mock, LabelFor("Health text color"), 90, "hpTextLeft", "hpTextCenter", "hpText", "hpTextPct")
+                AddTexts(mock, LabelFor("Power text color"), 90, "powerTextLeft", "powerTextCenter", "powerText", "powerTextPct")
             elseif categoryKey == "cast" then
                 Add(mock.cast, "colors_castbar", LabelFor("Castbar Colors"), 30, "Interruptible cast color")
             elseif categoryKey == "auras" then
@@ -490,7 +490,7 @@ function PainterBuild.Selector(state)
     local selectorOpts = {
         values = selectorValues,
         width = pageW,
-        label = "Editing:",
+        label = "Editing",
         labelWidth = 64,
         centerY = -27,
         getValue = Current,
@@ -533,7 +533,7 @@ function PainterBuild.PreviewShell(state)
     local ctx, builder = state.ctx, state.builder
 
     local section, _, fixedPreview = W.FixedPreviewSection(ctx, builder, {
-        title = "Color Preview",
+        title = "Color preview",
         height = 180,
         shouldShow = function() return not state.compactSuitePreview end,
     })
@@ -636,7 +636,7 @@ function PainterBuild.PreviewBoxes(state)
         "Right-click an element to open its section below.",
         "Ctrl + mouse wheel zooms. Ctrl + drag pans. Fit recenters.",
         "Right-click any color swatch below to reset it to default.",
-        "Layout editing lives on the Unitframes and Party/Raid Frames pages.",
+        "Layout editing lives on the Unit Frames and Group Frames pages.",
     }
     local function RewirePreviewHelp(helpButton)
         local helpers = M.PreviewHelpers

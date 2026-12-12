@@ -210,41 +210,62 @@ end
 --- Numeric MSUF element layers share one addon-wide contract. This deliberately
 --- ignores Blizzard draw-layer/FrameStrata strings while catching both the
 --- common `*Layer` fields and frame-level offsets used by detached bars.
-local function MSUF_Defaults_NormalizeNumericLayers(root)
-    if type(root) ~= "table" then return false end
-    local changed = false
-    local seen = {}
-    local function IsLayerKey(key)
-        if type(key) ~= "string" or key:sub(1, 1) == "_" then return false end
-        local lower = string.lower(key)
-        return lower == "layer"
-            or (lower:sub(-5) == "layer" and lower:sub(-6) ~= "player")
-            or lower:sub(-16) == "frameleveloffset"
+local layerKeyCache = {}
+local function IsLayerKey(key)
+    if type(key) ~= "string" then return false end
+    local cached = layerKeyCache[key]
+    if cached ~= nil then return cached end
+    local len = #key
+    local result = false
+    if len >= 5 and key:byte(1) ~= 95 then
+        local last = key:byte(len)
+        if last == 114 or last == 82 then
+            local lower = string.lower(key)
+            result = lower == "layer"
+                or (lower:sub(-5) == "layer" and lower:sub(-6) ~= "player")
+        elseif (last == 116 or last == 84) and len >= 16 then
+            result = string.lower(key:sub(-16)) == "frameleveloffset"
+        end
     end
-    local function Visit(tbl)
-        if seen[tbl] then return end
-        seen[tbl] = true
-        for key, value in pairs(tbl) do
-            if type(value) == "table" then
-                Visit(value)
-            elseif IsLayerKey(key) then
-                local number = tonumber(value)
-                if number ~= nil and (number - number) == 0 then
-                    if number < 0 then
-                        number = 0
-                    elseif number > 30 then
-                        number = 30
-                    end
-                    number = math.floor(number + 0.5)
-                    if value ~= number then
-                        tbl[key] = number
-                        changed = true
-                    end
+    layerKeyCache[key] = result
+    return result
+end
+local function VisitNumericLayers(tbl, seen)
+    if seen[tbl] then return false end
+    seen[tbl] = true
+    local changed = false
+    for key, value in pairs(tbl) do
+        if type(value) == "table" then
+            if VisitNumericLayers(value, seen) then changed = true end
+        elseif IsLayerKey(key) then
+            local number = tonumber(value)
+            if number ~= nil and (number - number) == 0 then
+                if number < 0 then
+                    number = 0
+                elseif number > 30 then
+                    number = 30
+                end
+                number = math.floor(number + 0.5)
+                if value ~= number then
+                    tbl[key] = number
+                    changed = true
                 end
             end
         end
     end
-    Visit(root)
+    return changed
+end
+local numericLayerSeen = {}
+local numericLayerBusy = false
+local function MSUF_Defaults_NormalizeNumericLayers(root)
+    if type(root) ~= "table" then return false end
+    if numericLayerBusy then
+        return VisitNumericLayers(root, {})
+    end
+    numericLayerBusy = true
+    local changed = VisitNumericLayers(root, numericLayerSeen)
+    for k in pairs(numericLayerSeen) do numericLayerSeen[k] = nil end
+    numericLayerBusy = false
     return changed
 end
 ExportPublic("MSUF_NormalizeNumericLayers", MSUF_Defaults_NormalizeNumericLayers)

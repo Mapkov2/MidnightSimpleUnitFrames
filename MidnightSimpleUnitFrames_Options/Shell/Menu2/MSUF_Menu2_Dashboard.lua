@@ -105,8 +105,8 @@ local function ShowFactoryResetConfirm(kind)
                 "The UI will reload."
             or "Factory reset MSUF?\n\nAll MSUF profiles and settings on this account will be deleted. Suite profiles are kept, but the active " ..
                 "Suite profile may follow MSUF back to Default. The UI will reload."),
-        accept = YES or M.Tr("Yes"),
-        cancel = NO or M.Tr("No"),
+        accept = M.Tr("Reset"),
+        cancel = CANCEL or M.Tr("Cancel"),
         onAccept = function()
             if M.BlockCombatAction and M.BlockCombatAction() then return end
             if suiteReset then
@@ -668,7 +668,7 @@ local function AnchorRight(frame, parent, inset, y)
 end
 local function Kicker(parent, text, x, y, color)
     local fs = T.Font(parent, "GameFontDisableSmall", "", color or T.colors.accent)
-    T.SetTranslatedText(fs, string.upper(M.Tr(text or "")))
+    T.SetTranslatedText(fs, M.Tr(text or ""))
     fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x or 16, y or -16)
     return fs
 end
@@ -767,10 +767,10 @@ local function OpenSuiteSetup()
     if MSUF.SuiteLink.OpenInstaller() == true then
         if M.frame and M.frame:IsShown() then M.HideSlashMenuAndMinibar(M.frame) end
     elseif M.ShowStatusFeedback then
-        M.ShowStatusFeedback(M.Tr("Suite setup unavailable"), "danger", 1.4, true)
+        M.ShowStatusFeedback(M.Tr("Suite Setup unavailable"), "danger", 1.4, true)
     end
 end
---- The setup card: the MSUF Suite setup (when the Suite is installed), the unit frame presets
+--- The setup card: Suite Setup (when the Suite is installed), the unit frame presets
 --- and the community profiles on Wago.
 function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
     local root, x0, mainW = state.root, state.x0, state.mainW
@@ -789,7 +789,7 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
     end
     local launcherH = wide and 92 or (136 + (rows - 1) * 38)
     local launcher = Card(root, "", x0, mainTop, mainW, launcherH, T.colors.panel2, T.colors.borderSoft)
-    Kicker(launcher, "GET STARTED", 16, -14)
+    Kicker(launcher, "Get started", 16, -14)
     local titleInset = wide and rowW + 32 or 16
     local titleText = canOpenSuite and "Set up the MSUF Suite, pick a frame preset or start from a community profile"
         or "Pick a frame preset or start from a community profile"
@@ -802,19 +802,19 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
     local placed = {}
     local suite
     if canOpenSuite then
-        suite = Button(launcher, "MSUF Suite Setup", 16, actionY, suiteW, 34,
+        suite = Button(launcher, "Suite Setup", 16, actionY, suiteW, 34,
             OpenSuiteSetup, nil, "suite.setup", "ephemeral",
-            { help = "Opens the MSUF Suite setup: profile, modules and UI scaling." },
-            "Opens the MSUF Suite setup: profile, modules and UI scaling.")
+            { help = "Opens Suite Setup: profile, modules and UI scaling." },
+            "Opens Suite Setup: profile, modules and UI scaling.")
         suite._msuf2Label:SetWidth(suiteW - 16)
         WordWrap(suite._msuf2Label)
         placed[#placed + 1] = { suite, suiteW }
     end
-    local presets = Button(launcher, "Frame Presets", 16, actionY, presetW, 34, M.OpenUnitFrameSetup,
+    local presets = Button(launcher, "Frame presets", 16, actionY, presetW, 34, M.OpenUnitFrameSetup,
         nil, "dashboard.frame_presets", "ephemeral",
         { keywords = { "Unit frame presets", "Choose a preset", "Frame setup" },
-          help = "Choose a ready-made look for your unit frames, or keep your current profile." },
-        "Choose a ready-made look for your unit frames, or keep your current profile.")
+          help = "Choose a preset for your unit frames, or keep your current profile." },
+        "Choose a preset for your unit frames, or keep your current profile.")
     placed[#placed + 1] = { presets, presetW }
     local wago = Button(launcher, "Wago Profiles", 16, actionY, wagoW, 34,
         function() CopyLink("Wago MSUF Profiles", "https://wago.io/search/imports/wow/msuf") end,
@@ -853,7 +853,7 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
     if suite then
         local function RefreshSuiteLabel()
             local overview = M.GetSuiteOverview()
-            suite:SetText(M.Tr(overview and overview.needsSetup == false and "Redo Suite Setup" or "MSUF Suite Setup"), true)
+            suite:SetText(M.Tr(overview and overview.needsSetup == false and "Redo Suite Setup" or "Suite Setup"), true)
         end
         ctx:AddRefresher(RefreshSuiteLabel)
         RefreshSuiteLabel()
@@ -997,7 +997,7 @@ function Dashboard.BuildSuiteCard(state, ctx, top)
     local right = pageKey and not stacked and (openW + 32) or 16
     local textW = mainW - 16 - right
     local card = Card(root, "", x0, top, mainW, 100, T.colors.panel2, T.colors.borderSoft)
-    Kicker(card, "MSUF SUITE", 16, -14)
+    Kicker(card, "MSUF Suite", 16, -14)
     local title = Label(card, "GameFontNormal", "", T.colors.text, 16, -34, textW, "LEFT")
     local status = Label(card, "GameFontHighlightSmall", "", T.colors.ok or T.colors.accent, 16, -56, textW, "LEFT")
     local about = W.Text(card, "Optional modules beyond unit frames: action bars, bags, chat, minimap and more.", 16, -74, textW, T.colors.muted)
@@ -1069,7 +1069,7 @@ function Dashboard.ResolveCardStack(state, featureBlockBottom)
     local scalingOpen = M.dashboardScalingOpen == true
     local scalingColumns = (recoveryW >= 960) and 3 or ((recoveryW >= 680) and 2 or 1)
     local scalingH = (scalingColumns == 3) and 250 or ((scalingColumns == 2) and 382 or 548)
-    --- Card order top to bottom: Changelog, Scaling, Display & recovery, Support. The
+    --- Card order top to bottom: Changelog, Scaling, Display and recovery, Support. The
     --- cards are still built in their old order below, so the whole top chain has to be
     --- resolved here where every height is known.
     local changelogTop = featureBlockBottom - 16
@@ -1090,13 +1090,25 @@ function Dashboard.BuildRecoveryBody(state, recovery)
     local recoveryWrap = state.recoveryWrap
     W.Text(recovery, state.hasSuiteReset and "Fix positions, print help, or reset MSUF or Suite."
         or "Fix positions, print help, or reset MSUF.", 16, -60, recoveryW - 32, T.colors.muted)
-    Button(recovery, "Reset Positions", 16, -94, 118, 22, function()
-        FeedbackUnless(DirectRunSlash("reset"), "Reset unavailable")
-    end, "primary", "display_recovery.reset_positions", nil, nil, "Runs /msuf reset for frame positions and visibility.")
+    -- The reset bypasses the menu history, so it asks first. /msuf reset asks in chat instead; after this prompt
+    -- the button runs the reset itself.
+    Button(recovery, "Reset positions", 16, -94, 118, 22, function()
+        if M.BlockCombatAction and M.BlockCombatAction() then return end
+        M.ShowPrompt("MSUF2_RESET_POSITIONS_CONFIRM", {
+            text = M.Tr("Reset the positions, sizes and visibility of all unit frames to the defaults?\n\nThis cannot be undone."),
+            accept = M.Tr("Reset"),
+            cancel = CANCEL or M.Tr("Cancel"),
+            onAccept = function()
+                if M.BlockCombatAction and M.BlockCombatAction() then return end
+                MSUF.SlashCommands.ResetPositions()
+            end,
+        })
+    end, "primary", "display_recovery.reset_positions", nil, { confirmRequired = true },
+        "Resets the positions, sizes and visibility of all unit frames after you confirm.")
     local factoryY = recoveryWrap and -126 or -94
     --- "all" includes the diagnostic commands: someone who opened this card
     --- is usually troubleshooting and wants the complete list, not a subset.
-    Button(recovery, "Print Help", 146, -94, 86, 22, function()
+    Button(recovery, "Print help", 146, -94, 86, 22, function()
         FeedbackUnless(DirectRunSlash("help all"), "Help unavailable")
     end, nil, "display_recovery.print_help", nil, nil, "Lists every MSUF slash command in chat, diagnostics included.")
     local msufReset = Button(recovery, "MSUF Factory Reset", 16, factoryY, 156, 22, function()
@@ -1119,7 +1131,7 @@ end
 function Dashboard.BuildRecoveryCard(state)
     local width, height, open = state.recoveryW, state.recoveryH, state.recoveryOpen
     local recovery = Card(state.root, "", state.x0, state.recoveryTop, width, open and height or 42)
-    DashboardDisclosure(recovery, "Display & recovery", open, "dashboardRecoveryOpen", width, function(head)
+    DashboardDisclosure(recovery, "Display and recovery", open, "dashboardRecoveryOpen", width, function(head)
         if width >= 520 then
             local pill = Pill(head, "Factory reset hidden", 14, -11, 110, T.colors.accent2)
             pill:SetShown(not open)
@@ -1538,4 +1550,4 @@ function Dashboard.Build(ctx)
     end)
     M.TrackRefresh(ctx, function() RefreshDashboardDisclosures(state) end)
 end
-M.RegisterPage("home", { title = "MSUF Menu", build = Dashboard.Build, version = 10, refreshInPlace = true })
+M.RegisterPage("home", { title = "Dashboard", build = Dashboard.Build, version = 10, refreshInPlace = true })

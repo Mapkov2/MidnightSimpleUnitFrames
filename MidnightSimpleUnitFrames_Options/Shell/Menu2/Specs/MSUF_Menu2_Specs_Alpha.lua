@@ -16,12 +16,12 @@ local ROWS = {
     { key = "powerBarBgAlpha", path = "transparency.powerBarBgAlpha", kind = "slider", labelKey = "Background",
         domain = "powerAlpha", reason = "MSUF2_ALPHA_POWER_BG" },
     { key = "alphaExcludeTextPortrait", path = "transparency.alpha_exclude_text_portrait", kind = "toggle",
-        labelKey = "Keep text + portrait visible", domain = "alpha", reason = "MSUF2_ALPHA_EXCLUDE" },
+        labelKey = "Keep text and portrait visible", domain = "alpha", reason = "MSUF2_ALPHA_EXCLUDE" },
     { key = "alphaExcludePredictionBars", path = "transparency.alpha_exclude_prediction_bars", kind = "toggle",
-        labelKey = "Keep Absorbs + Prediction Visible", domain = "alpha", reason = "MSUF2_ALPHA_EXCLUDE_PREDICTION" },
+        labelKey = "Keep absorbs and prediction visible", domain = "alpha", reason = "MSUF2_ALPHA_EXCLUDE_PREDICTION" },
     { key = "oocFadeEnabled", path = "transparency.ooc_fade_enabled", kind = "toggle", labelKey = "Fade frame out of combat",
         domain = "oocAlpha", reason = "MSUF2_ALPHA_OOC_FADE", dependents = true },
-    { key = "oocFadeAlpha", path = "transparency.ooc_fade_alpha", kind = "slider", labelKey = "Out of Combat Opacity",
+    { key = "oocFadeAlpha", path = "transparency.ooc_fade_alpha", kind = "slider", labelKey = "Out of combat opacity",
         domain = "oocAlpha", reason = "MSUF2_ALPHA_OOC_ALPHA", needs = "oocFadeEnabled" },
 }
 

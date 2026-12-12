@@ -30,7 +30,7 @@ local rows = {
     { "barOutlineTexture", "Outline style", function() return MSUF.BorderStyles.FrameList("None (solid color)") end, "Frame Outline" },
     { "barOutlineInside", "Keep outline on frame", boolValues, "Frame Outline" },
     { "barOutlineClassColor", "Class Color Outline", boolValues, "Frame Outline" },
-    { "barOutlineColor", "Frame Outline Color", nil, "Frame Outline" },
+    { "barOutlineColor", "Frame outline color", nil, "Frame Outline" },
     { "barOutlineColorA", "Opacity", alphaValues, "Frame Outline" },
     { "barOutlineLayer", "Frame outline layer (0-30)", CountValues(30), "Frame Outline" },
     { "barOutlineStrata", "Frame strata", strataValues, "Frame Outline" },

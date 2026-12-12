@@ -137,7 +137,7 @@ function View.Stage(state)
     local zoomControls = {
         { "_zoomOutButton", "zoom.out", "Zoom out" },
         { "_zoomFitButton", "zoom.fit", "Fit preview" },
-        { "_zoomOneButton", "zoom.one_to_one", "Pixel preview" },
+        { "_zoomOneButton", "zoom.one_to_one", "Real size" },
         { "_zoomInButton", "zoom.in", "Zoom in" },
         { "_zoomHelpButton", "zoom.help", "Preview controls help" },
         { "zoomLockButton", "zoom.lock", "Lock preview zoom" },

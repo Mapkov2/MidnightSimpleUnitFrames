@@ -1,8 +1,10 @@
 --- Wago Analytics integration for MSUF beta telemetry.
 --- Cold-path only: one session snapshot, never from combat, no OnUpdate or hot-path hooks.
---- Telemetry is on by default (the existing beta telemetry behaviour; the stored
---- MSUF_GlobalDB.global.analytics.enabled flag turns it off for good), stays defensive and
---- may read coarse configuration state only; it should not observe unit events, frame
+--- Telemetry is off until the player turns it on (the Miscellaneous page switch or
+--- /msuf analytics on). Only a choice counts: SetEnabled stores
+--- MSUF_GlobalDB.global.analytics.chosen next to .enabled, and an .enabled without it is
+--- the old default-on value, which login switches off once. It stays defensive and may
+--- read coarse configuration state only; it should not observe unit events, frame
 --- state, profile import payloads, or user text input.
 local addonName, MSUF = ...
 local ExportPublic, Optional = MSUF.ExportPublic, MSUF.Optional
@@ -31,17 +33,12 @@ local registerAttempted = false
 local sessionSent = false
 local pendingAfterCombat = false
 
---- Chat line; the sentence is translated and formatted after, the coloured tag
---- and the commands to type are not part of it.
+--- Chat line through the one MSUF chat line (Locales/MSUF_Localization.lua); the
+--- commands to type are arguments, not part of the translated sentence.
 local CMD_ON, CMD_OFF = "|cffc0caf5/msuf analytics on|r", "|cffc0caf5/msuf analytics off|r"
 local CMD_STATUS = "|cffc0caf5/msuf analytics status|r"
 local function Print(text, ...)
-    local line = "|cff7aa2f7MSUF|r: " .. string.format(MSUF.Translate(text), ...)
-    if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-        DEFAULT_CHAT_FRAME:AddMessage(line)
-    elseif print then
-        print(line)
-    end
+    MSUF.Chat("info", text, ...)
 end
 
 local function EnsureGlobalAnalytics(create)
@@ -69,20 +66,21 @@ local function EnsureGlobalAnalytics(create)
         global.analytics = analytics
     end
 
-    if analytics.enabled == nil then
-        -- Default-on matches existing beta telemetry behavior, but the flag remains stored in
-        -- GlobalDB so users/builds can disable it persistently.
-        analytics.enabled = true
-    end
-
     return analytics
 end
 
 local function IsEnabled()
     local analytics = EnsureGlobalAnalytics(false)
-    return not (analytics and analytics.enabled == false)
+    return analytics ~= nil and analytics.chosen == true and analytics.enabled == true
 end
 Analytics.IsEnabled = IsEnabled
+
+-- An .enabled = true stored without .chosen is the old default, not a choice: it is
+-- written off once, so an older MSUF reading the same SavedVariables keeps it off too.
+local function SettleOldDefault()
+    local analytics = EnsureGlobalAnalytics(false)
+    if analytics and analytics.chosen ~= true and analytics.enabled == true then analytics.enabled = false end
+end
 
 -- Event-derived combat state (Kernel/MSUF_Util.lua), not the latched MSUF_InCombat
 -- mirror: only the group runtime's own PLAYER_REGEN_ENABLED handler clears that.
@@ -100,6 +98,7 @@ local function EnsureEventFrame()
     eventFrame:SetScript("OnEvent", function(self, event)
         if event == "PLAYER_LOGIN" then
             self:UnregisterEvent("PLAYER_LOGIN")
+            SettleOldDefault()
             if not IsEnabled() then return end
             if IsInCombat() then
                 -- Login can complete during combat reloads. Defer instead of touching analytics
@@ -342,6 +341,7 @@ function Analytics.SetEnabled(enabled, quiet)
     if not analytics then return end
 
     analytics.enabled = enabled and true or false
+    analytics.chosen = true
 
     if not analytics.enabled then
         if eventFrame then
@@ -395,5 +395,5 @@ ExportPublic("MSUF_Analytics_IsEnabled", function()
     return Analytics.IsEnabled()
 end)
 
---- The opt-out is read at login: SavedVariables arrive after every file ran.
+--- The choice is read at login: SavedVariables arrive after every file ran.
 EnsureEventFrame():RegisterEvent("PLAYER_LOGIN")

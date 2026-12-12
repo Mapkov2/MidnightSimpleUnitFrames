@@ -509,8 +509,16 @@ local function ApplyUnit(ctx, unit, reason, refresh)
     if refresh == true then QueueAuraPageControlRefresh(ctx, reason) end
 end
 
+-- Aura filters that exclude each other stay separate switches; the ones a click turned off are named, never silent (UX12 C8-03).
+local function FiltersTurnedOff(labels)
+    if #labels == 0 or not M.ShowStatusFeedback then return end
+    for i = 1, #labels do labels[i] = ("\"%s\""):format(M.Tr(labels[i])) end
+    M.ShowStatusFeedback(M.Format("Turned off %s: only one of these filters can be on.", table.concat(labels, ", ")), "info", 3.0, true)
+end
+
 M.AuraControls = {
     ApplyUnit = ApplyUnit,
+    FiltersTurnedOff = FiltersTurnedOff,
     AuraCatalogToken = AuraCatalogToken,
     AuraControlMeta = AuraControlMeta,
     AuraControlMetaAtVisiblePath = AuraControlMetaAtVisiblePath,

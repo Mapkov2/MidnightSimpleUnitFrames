@@ -170,6 +170,21 @@ local LIVE_STATE_UNIT_EVENTS = {
 local LIVE_PORTRAIT_UNIT_EVENTS = { "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" }
 local LIVE_STATE_UNIT_TOKENS = { player = "player", target = "target", targettarget = "targettarget", focustarget = "focustarget", focus = "focus",
     boss = "boss1", arena = "arena1", pet = "pet", pettarget = "pettarget" }
+local liveStateBoxes = setmetatable({}, { __mode = "k" })
+local function ReleaseUnitPreviewLiveState(box)
+    if box then liveStateBoxes[box] = nil end
+    local driver = box and box._msufLiveStateDriver
+    if not driver then return end
+    driver:UnregisterAllEvents()
+    driver._msufLiveArmed = false
+    -- The hidden preview's scene goes quiet: it shows no live values until a render draws them again.
+    PreviewHelpers.NoteLiveShown(box)
+end
+if M2.MenuRuntime and M2.MenuRuntime.SetQuiesceSettler then
+    M2.MenuRuntime:SetQuiesceSettler("unit-preview-live-state", function()
+        for box in pairs(liveStateBoxes) do ReleaseUnitPreviewLiveState(box) end
+    end)
+end
 local SyncUnitPreviewLiveState
 local function UnitPreviewLiveStateEvent(driver, event)
     local box = driver._msufLiveStateBox
@@ -190,6 +205,12 @@ local function UnitPreviewLiveStateEvent(driver, event)
 end
 SyncUnitPreviewLiveState = function(box, key, reason)
     if not (box and CreateFrame) then return end
+    local visible = box.IsVisible and box:IsVisible()
+        or (not box.IsVisible and box.IsShown and box:IsShown())
+    if not visible then
+        ReleaseUnitPreviewLiveState(box)
+        return
+    end
     -- The render calls this without a reason, after it read the live values it shows.
     if not reason then
         PreviewHelpers.NoteLiveShown(box, not PreviewAnimationActive(box) and key or nil, box._playerManaSourcePreviewActive)
@@ -202,6 +223,7 @@ SyncUnitPreviewLiveState = function(box, key, reason)
         box._msufLiveStateDriver = driver
     end
     local unit = LIVE_STATE_UNIT_TOKENS[CanonKey(key or box.key)] or "player"
+    liveStateBoxes[box] = true
     if PreviewAnimationInCombat() then
         driver:UnregisterAllEvents()
         driver._msufLiveUnit = unit
@@ -235,14 +257,6 @@ SyncUnitPreviewLiveState = function(box, key, reason)
         end
     end
     if reason == "PLAYER_REGEN_ENABLED" and box.RequestRefresh then box:RequestRefresh("UNIT_PREVIEW_LIVE_STATE") end
-end
-local function ReleaseUnitPreviewLiveState(box)
-    local driver = box and box._msufLiveStateDriver
-    if not driver then return end
-    driver:UnregisterAllEvents()
-    driver._msufLiveArmed = false
-    -- The hidden preview's scene goes quiet: it shows no live values until a render draws them again.
-    PreviewHelpers.NoteLiveShown(box)
 end
 --- One animation frame: the light tick advances fills, texts, cast progress
 --- and aura timers on the scene the last full refresh built. Only when there

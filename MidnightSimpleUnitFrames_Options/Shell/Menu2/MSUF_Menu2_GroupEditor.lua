@@ -6,10 +6,10 @@ local PAGE = "gf_editor"
 local Sections, Overrides = M.GroupEditorSections, M.UnitEditorOverrides
 local scopes, tabs, byScope = {}, {}, {}
 -- Scope tabs are sentence case ("Mythic raid"); the shared scope values keep their spelling for the other pages.
-for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
-    local text = M.UnitEditorSections.Sentence(tab.text)
-    scopes[#scopes + 1], tabs[#tabs + 1] = tab.value, { value = tab.value, text = text }
-    byScope[tab.value] = text
+for _, entry in ipairs(M.GroupSpecs.SCOPE_VALUES) do
+    local tab = M.UnitEditorSections.ScopeTab(entry.value, entry.text)
+    scopes[#scopes + 1], tabs[#tabs + 1] = entry.value, tab
+    byScope[entry.value] = tab.text
 end
 scopes[#scopes + 1] = "priority"
 tabs[#tabs + 1] = { value = "priority", text = "Priority frames" }
@@ -71,10 +71,12 @@ local cachedParts = {}
 -- The rows the preview moves or sizes (width, height, offsets): a part reset leaves them alone. A table beside the rows, as one more field
 -- would double the size of every row.
 local geometry = {}
--- The offset rows a preview handle moves, by control: the handle's key. They leave the list while that handle can move (PreviewField).
+-- The rows the preview edits, by control: the key of the handle that moves them, or "frame" for the member frame size, which the
+-- selection bar's W/H fields hold (GroupFrameSize). They leave the list while that field can take them (PreviewField).
 local previewOffsets = {
     ["menu2.gf_layout.group.preview.selection.portrait_offset_x"] = "portrait",
     ["menu2.gf_layout.group.preview.selection.portrait_offset_y"] = "portrait",
+    ["menu2.gf_layout.group.field.width"] = "frame", ["menu2.gf_layout.group.field.height"] = "frame",
 }
 -- An override switch is a row of one part: the bars switch of Health, the fonts switch of Name.
 local function SwitchRow(part, control)
@@ -145,6 +147,7 @@ local function Parts(scope)
             or part.lane and row.key == prefix .. "auras." .. part.lane .. ".enabled") then part.presence = setting end
         return setting
     end
+    local hidden = M.EditorSpecs.HiddenOn(scope)
     for _, source in ipairs(M.EditorCatalog.Scope("Party/Raid", scope)) do
         for _, group in ipairs(source.groups) do
             for _, row in ipairs(group.rows) do
@@ -169,7 +172,8 @@ local function Parts(scope)
 
                 if lanes[lane] then part.lane = lane end
                 row.group = group.id
-                if not IsMarkerControl(row.control) and not (field == "classOrder" and IsAbsentClass(row.control)) then
+                if not IsMarkerControl(row.control) and not (field == "classOrder" and IsAbsentClass(row.control))
+                    and not hidden[row.control] then
                     local setting = Add(part, row, status)
                     local test = setting and M.EditorSpecs.BorderTestSetting(row.control, scope)
                     if test then part.settings[#part.settings + 1] = test end
@@ -224,7 +228,6 @@ end
 function Editor.PriorityTarget(ui, control)
     local tools = ui and ui.priorityTools
     if not tools or not tools:IsVisible() then return end
-    if control:match("%.open_edit_mode$") then return tools.editMode end
     if control:match("%.binding%.capture$") then return tools.binding end
     local pins = tools.pins
     if control:match("%.pins%.clear_all$") then return pins.clearPins:IsVisible() and pins.clearPins or pins.emptyPins end
@@ -322,12 +325,7 @@ function adapter.DefaultPart(scope) return Sections.Titles[scope] and lastOwner 
 function adapter.GroupOrder(scope) return Sections.Titles[scope] and {} or Sections.Order end
 function adapter.PartGroup(part) return part.category or part.key end
 adapter.PartRank = Sections.PartRank
--- One glossary with the unit editor: Health bar, Power bar, Dispel highlight, Dispel icon; one noun with the tab: Friendly boss frames.
-local partNames = { Health = "Health bar", Power = "Power bar", ["Allied boss frames"] = "Friendly boss frames",
-    ["Dispel Overlay"] = "Dispel highlight", ["Dispel Symbol"] = "Dispel icon", ["Show power bar border"] = "Power bar border" }
-function adapter.PartLabel(part)
-    return part.companion and part.label or M.UnitEditorSections.Sentence(partNames[part.key] or part.label)
-end
+function adapter.PartLabel(part) return part.companion and part.label or M.UnitEditorSections.PartName(part) end
 -- A list switch is served from its spec in the group it edits: a companion tab's scope is the tab, its group the owner. A list paint asks
 -- this per row, so the part keeps its access until the spec registries are replaced.
 local function SwitchAccess(part, scope)
@@ -390,13 +388,13 @@ function adapter.BindPresence(ui, part, check)
 end
 local paletteParts = { "Whole group", "Health", "Frame Outline" }
 -- Painted again with every control write, so the action is made once per scope.
-local moveActions, syncLookActions, resetGroupActions, textColorActions = {}, {}, {}, {}
+local syncLookActions, resetGroupActions, textColorActions = {}, {}, {}
 local function ResetSingleGroupScope(scope)
     if M.BlockCombatAction() then return end
     local label = byScope[scope] or scope
     local key = "gf_" .. scope
     M.ShowPrompt("MSUF2_GROUP_SCOPE_RESET_CONFIRM", {
-        text = M.Format("Reset %s to defaults?\n\nOther group scopes stay unchanged.", M.Tr(label)),
+        text = M.Format("Reset %s to defaults?\n\nThe other groups stay unchanged.", M.Tr(label)),
         onAccept = function()
             local defaults = MSUF.MSUF_CreateFactoryDefaultProfile and MSUF.MSUF_CreateFactoryDefaultProfile()
             if type(defaults) ~= "table" then return end
@@ -424,7 +422,7 @@ local function ResetSingleGroupScope(scope)
     })
 end
 
-local GroupFrameSize = { label = "Member frame" }
+local GroupFrameSize = { label = "Member frame", Identity = function() return Editor.CurrentScope() end }
 function GroupFrameSize.Read(box)
     local scope = Editor.CurrentScope()
     if not (scope and IsGroupOwner(scope)) then return nil end
@@ -433,9 +431,10 @@ function GroupFrameSize.Read(box)
     if not conf then return nil end
     return tonumber(conf.width) or 120, tonumber(conf.height) or 46, conf.enabled ~= false
 end
+-- Edit Mode's bounds (GroupPopup.ClampWidth/ClampHeight); the Width/Height rows take the same.
 function GroupFrameSize.Limits(axis)
     if axis == "w" then return 40, 400 end
-    return 12, 200
+    return 16, 200
 end
 function GroupFrameSize.Write(box, axis, value)
     local scope = Editor.CurrentScope()
@@ -465,14 +464,6 @@ function adapter.Actions(part, scope, ui)
             end
         end
         local actions = { M.EditorRows.PartPalette(ui, part, colors, own) }
-        local move = moveActions[scope]
-        if not move then
-            move = { label = "Move on screen", click = function()
-                if M.SetMSUFEditModeActive(true, "gf_" .. scope) and M.ParkMenuForEditMode then M.ParkMenuForEditMode() end
-            end }
-            moveActions[scope] = move
-        end
-        actions[#actions + 1] = move
         if IsGroupOwner(scope) and #(M.GroupSpecs.SCOPE_VALUES or {}) > 1 then
             local sync = syncLookActions[scope]
             if not sync then
@@ -503,8 +494,8 @@ function adapter.Actions(part, scope, ui)
         return actions
     end
     if scope == "priority" and part.key == "Frame Outline" and MSUF.GF.GetPriorityConf().barOutlineColor ~= nil then
-        return { { label = "Reset color", click = function()
-            M.GroupFrameAppearance.SetPriorityOption(ui.ctx, "barOutlineColor", nil, "Frame Outline Color")
+        return { { label = "Reset to default", click = function()
+            M.GroupFrameAppearance.SetPriorityOption(ui.ctx, "barOutlineColor", nil, "Frame outline color")
             ui:RefreshSelection()
             if ui.prioritySample and ui.prioritySample:IsVisible() then ui.prioritySample:Refresh() end
         end } }
@@ -558,7 +549,7 @@ function adapter.HeaderSecondaryAction(scope)
             label = "Reset this group",
             role = "reset",
             minWidth = 96,
-            tip = { "Reset this group", "Resets only this group scope to defaults. Other group tabs stay unchanged." },
+            tip = { "Reset this group", "Resets only this group to defaults. The other groups stay unchanged." },
             click = function() ResetSingleGroupScope(scope) end,
         }
         resetGroupActions[scope] = reset
@@ -718,17 +709,26 @@ function adapter.PreviewField(ui, _, setting)
     if setting.previewSize then
         return box._handles["status_" .. (setting.status and setting.status.value or "showGroupNumber")]
     end
+    -- W/H take the size while the frame is on; a frame turned off keeps its rows, with the reason they are grey.
+    if setting.previewHandle == "frame" then
+        local width, height, on = GroupFrameSize.Read(box)
+        return width and height and on and box or nil
+    end
     -- An offset handle that is hidden or locked (a portrait filling the bar) moves nothing: its row stays.
     local handle = setting.previewHandle and box._handles[setting.previewHandle]
     if handle and M.GroupPreviewSelection.GroupSelection.IsPlaced(handle) then return handle end
 end
+local axisFields = { x = "editX", y = "editY", width = "editW", height = "editH" }
 function adapter.FocusSetting(ui, part, setting)
     if PreviewQueued(ui) then BuildPreview(ui) end
     local handle, box = adapter.PreviewField(ui, part, setting), ui.groupBox
     if not handle then return end
     if setting.previewSize then return M.PreviewSelectionBar.InspectStatus(box, handle, true) end
-    if M.IsConfigCombatLocked() or not M.PreviewSelectionBar.SelectHandle(box, handle) then return end
-    local input = box._msuf2SelectionBar[setting.geometry == "x" and "editX" or "editY"]
+    if M.IsConfigCombatLocked() then return end
+    -- The frame size fields answer while the frame itself is the selection.
+    if handle == box then M.PreviewSelectionBar.Deselect(box)
+    elseif not M.PreviewSelectionBar.SelectHandle(box, handle) then return end
+    local input = box._msuf2SelectionBar[axisFields[setting.geometry]]
     if input:IsVisible() and input:IsEnabled() then input:SetFocus() end
     return true
 end
@@ -774,7 +774,7 @@ end
 local function Build(ctx)
     if ctx.hiddenBuild then return end
     if IsGroupOwner(nextScope) then lastOwner = nextScope end
-    local ui = M.EditorShell.Attach(ctx, { module = "groupframes", scope = nextScope, title = "Party/Raid Frames",
+    local ui = M.EditorShell.Attach(ctx, { module = "groupframes", scope = nextScope, title = "Group Frames",
         preview = function(editor, parent)
             editor.groupHost = CreateFrame("Frame", nil, parent)
             return { frame = editor.groupHost }
@@ -790,7 +790,7 @@ local function Build(ctx)
         end
     end)
 end
-M.RegisterPage(PAGE, { title = "Party/Raid Frames", build = Build, refreshInPlace = true })
+M.RegisterPage(PAGE, { title = "Group Frames", build = Build, refreshInPlace = true })
 function Editor.ResolveCompanion(owner, page, exact)
     return Sections.Resolve(owner, page, exact, Parts)
 end

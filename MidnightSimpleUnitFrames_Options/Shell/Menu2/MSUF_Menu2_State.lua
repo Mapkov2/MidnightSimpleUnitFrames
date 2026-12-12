@@ -47,10 +47,10 @@ local MENU_STATE_SCALAR_DEFAULTS = {
 -- more, so the "current" that 7.0 saved is neither read into the menu nor rewritten or deleted.
 M.gfStatusPreviewMode = "all"
 local MenuCharKey = MSUF.Require("MSUF_GetCharKey", "Shell/Menu2/MSUF_Menu2_State.lua")
-local function CopyMissingStateValues(dst, src)
+local function CopyStateValues(dst, src, overwrite)
     if type(dst) ~= "table" or type(src) ~= "table" then return end
     for k, v in pairs(src) do
-        if dst[k] == nil then dst[k] = v end
+        if overwrite or dst[k] == nil then dst[k] = v end
     end
 end
 local function MigrateMenuState(state, oldVersion)
@@ -85,7 +85,8 @@ local function EnsurePersistentMenuState()
     charDB.menu2State = state
     local oldVersion = tonumber(state.version) or 0
     state.version = MENU_STATE_VERSION
-    local firstLoad = M._persistentMenuState ~= state or M._persistentMenuStateLoaded ~= true
+    local coldPreload = M._persistentMenuStateLoaded ~= true
+    local firstLoad = M._persistentMenuState ~= state or coldPreload
     for i = 1, #MENU_STATE_TABLE_FIELDS do
         local field = MENU_STATE_TABLE_FIELDS[i]
         local saved = state[field]
@@ -93,12 +94,14 @@ local function EnsurePersistentMenuState()
             saved = {}
             state[field] = saved
         end
-        if type(M[field]) == "table" and M[field] ~= saved then CopyMissingStateValues(saved, M[field]) end
+        if type(M[field]) == "table" and M[field] ~= saved then CopyStateValues(saved, M[field], coldPreload) end
         M[field] = saved
     end
     if firstLoad then MigrateMenuState(state, oldVersion) end
     for field, defaultValue in pairs(MENU_STATE_SCALAR_DEFAULTS) do
-        if firstLoad and state[field] ~= nil then
+        if coldPreload and M[field] ~= nil then
+            state[field] = M[field]
+        elseif firstLoad and state[field] ~= nil then
             M[field] = state[field]
         elseif M[field] ~= nil then
             state[field] = M[field]

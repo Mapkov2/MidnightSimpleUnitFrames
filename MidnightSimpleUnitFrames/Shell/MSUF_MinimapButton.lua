@@ -43,8 +43,12 @@ local function ToggleEditMode()
 end
 
 local function ToggleOptionsWindow()
+    if MSUF.OpenOptionsFromLauncher then
+        MSUF.OpenOptionsFromLauncher()
+        return
+    end
     local openStandalone = MSUF.Optional("MSUF_OpenStandaloneOptionsWindow")
-    if type(openStandalone) == "function" then
+    if openStandalone then
         openStandalone()
         return
     end
@@ -84,9 +88,9 @@ local function BuildTooltip(tt, owner, opts)
     end
 
     tt:AddLine(" ")
-    tt:AddLine(Tr(opts.leftText or "|cffffffffLeft Click:|r Open MSUF"), 0.7, 0.7, 0.7)
-    tt:AddLine(Tr(opts.rightText or "|cffffffffRight Click:|r Toggle Edit Mode"), 0.7, 0.7, 0.7)
-    if opts.shiftText ~= false then tt:AddLine(Tr(opts.shiftText or "|cffffffffShift + Click:|r Open Profiles"), 0.7, 0.7, 0.7) end
+    tt:AddLine(Tr("|cffffffffLeft-click:|r Open MSUF"), 0.7, 0.7, 0.7)
+    tt:AddLine(Tr("|cffffffffRight-click:|r Toggle Edit Mode"), 0.7, 0.7, 0.7)
+    if opts.shiftClick ~= false then tt:AddLine(Tr("|cffffffffShift-click:|r Open Profiles"), 0.7, 0.7, 0.7) end
     if opts.show and tt.Show then tt:Show() end
 end
 
@@ -131,9 +135,13 @@ local HandleMinimapClick = function(_, button)
 if button == "RightButton" then
                 ToggleEditMode()
             elseif IsShiftKeyDown() then
-                local openStandalone = MSUF.Optional("MSUF_OpenStandaloneOptionsWindow")
-                if type(openStandalone) == "function" then
-                    openStandalone("profiles")
+                if MSUF.OpenOptionsFromLauncher then
+                    MSUF.OpenOptionsFromLauncher("profiles")
+                else
+                    local openStandalone = MSUF.Optional("MSUF_OpenStandaloneOptionsWindow")
+                    if openStandalone then
+                        openStandalone("profiles")
+                    end
                 end
             else
                 ToggleOptionsWindow()

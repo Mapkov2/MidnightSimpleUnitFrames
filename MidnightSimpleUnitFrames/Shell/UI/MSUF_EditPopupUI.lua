@@ -673,6 +673,10 @@ function Quick.OpenPage(pageKey, owner)
     local M = MSUF.MSUF2
     if M and type(M.MarkMenuDataDirty) == "function" then M.MarkMenuDataDirty("EDIT_MODE_ENTRY") end
     if owner then owner:Hide() end
+    if MSUF.OpenOptionsFromLauncher then
+        MSUF.OpenOptionsFromLauncher(pageKey)
+        return
+    end
     local openWindow = MSUF.Optional("MSUF_OpenStandaloneOptionsWindow")
     local openPage = MSUF.Optional("MSUF_OpenPage")
     if type(openWindow) == "function" then
@@ -782,6 +786,17 @@ function Quick.ButtonAt(parent, text, x, y, w, h, onClick, opts)
     local b = Quick.Button(parent, text, w, h or 32, onClick, opts)
     b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     return b
+end
+
+--- Sets an already translated caption. The plain button keeps it in _label;
+--- the menu-styled one (Menu2Style.Button) in _msuf2Label, set through its own SetText.
+function Quick.SetButtonText(button, text)
+    if not button then return end
+    if button._label then
+        if button._label.SetText then button._label:SetText(text or "") end
+    elseif button._msuf2Label and button.SetText then
+        button:SetText(text or "", true)
+    end
 end
 
 function Quick.MenuButtonAt(parent, text, x, y, w, h, entries, onSelect, opts)
@@ -909,10 +924,60 @@ function Quick.SingleValueAt(owner, parent, x, y, label, key, cb, opts)
     return Quick.SingleValue(owner, parent, y, label, key, cb, opts)
 end
 
+--- One greyed-row reason line (N12). Clickable lines ("Set in <source> ›")
+--- lead to the setting; the others are plain words. Hidden without a reason.
+function Quick.ReasonLine(parent, onClick)
+    local c = Quick.RefreshPalette()
+    local line = PixelLayoutRegion(CreateFrame("Button", nil, parent))
+    line:SetSize(380, 20)
+    line._label = SetReadableSize(FS(line, "caption", c.muted), 13)
+    line._label:SetPoint("LEFT", line, "LEFT", 0, 0)
+    line._label:SetJustifyH("LEFT")
+    line:SetScript("OnClick", function(self) if self._msufClickable and onClick then onClick(self) end end)
+    function line:SetReason(text, clickable)
+        self._msufClickable = clickable == true
+        local color = self._msufClickable and c.title or c.muted
+        self._label:SetTextColor(color[1], color[2], color[3], color[4] or 1)
+        self._label:SetText(text or "")
+        self:EnableMouse(self._msufClickable)
+        self:SetShown(text ~= nil and text ~= "")
+    end
+    line:Hide()
+    return line
+end
+
+--- Popups whose footer carries "Reset position"; the toolbar's Reset follows the shown one.
+local resetPopups = {}
+
+--- Greys the footer reset. The mouse stays on it so its tooltip can say why.
+function Quick.SetResetState(pf, enabled, reason)
+    local btn = pf and pf._resetPosBtn
+    if not btn then return end
+    btn._msufResetEnabled = enabled ~= false
+    btn._msufReason = enabled == false and reason or nil
+    btn:SetAlpha(enabled == false and 0.4 or 1)
+end
+
+--- The footer's "Reset position", clicked on the popup or through the toolbar's Reset.
+function Quick.ResetPopupPosition(pf)
+    local btn = pf and pf._resetPosBtn
+    if not (btn and pf._onResetPosition) or btn._msufResetEnabled == false then return false end
+    pf._onResetPosition(pf)
+    if pf._refreshUndoRedo then pf._refreshUndoRedo() end
+    return true
+end
+
+function Quick.ShownResetPopup()
+    for i = 1, #resetPopups do
+        local pf = resetPopups[i]
+        if pf:IsShown() and pf._resetPosBtn:IsShown() then return pf end
+    end
+    return nil
+end
+
 --- Shared bottom footer: compact history, reset, and a clear Done action. Keeps every quick popup
 --- on the same Menu2 visual system and behavior. The host popup supplies:
 ---   opts.onResetPosition  -> called when "Reset position" is clicked
----   opts.resetLabel       -> button label (default "Reset position")
 ---   opts.onDone           -> optional callback before the popup closes
 ---   opts.y                -> TOPLEFT y of the footer row (negative, from top)
 --- Exposes pf._refreshUndoRedo() to re-evaluate Undo/Redo enabled state, and
@@ -960,17 +1025,28 @@ function Quick.AddFooterControls(pf, opts)
     Quick.AttachIcon(undoBtn, MEDIA .. "msuf_history_undo_red.png", 17)
     Quick.AttachIcon(redoBtn, MEDIA .. "msuf_history_redo_green.png", 17)
 
+    local function AddTooltip(button, label)
+        if not (button and button.HookScript) then return end
+        button:HookScript("OnEnter", function(self)
+            local text = self._msufReason or label
+            if not (text and GameTooltip) then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(Tr(text), 0.86, 0.92, 1.00)
+            GameTooltip:Show()
+        end)
+        button:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    end
+
     if opts.onResetPosition then
-        local resetBtn = Quick.Button(pf, opts.resetLabel or "Reset position", 142, 30, function()
-            opts.onResetPosition(pf)
-            if pf._refreshUndoRedo then pf._refreshUndoRedo() end
-        end, btnOpts)
+        local resetBtn = Quick.Button(pf, "Reset position", 142, 30, function() Quick.ResetPopupPosition(pf) end, btnOpts)
         resetBtn:SetPoint("BOTTOM", pf, "BOTTOM", 0, opts.bottomGap or 12)
         if opts.anchor ~= "BOTTOM" then
             resetBtn:ClearAllPoints()
             resetBtn:SetPoint("TOP", pf, "TOP", 0, y)
         end
-        pf._resetPosBtn = resetBtn
+        pf._resetPosBtn, pf._onResetPosition = resetBtn, opts.onResetPosition
+        AddTooltip(resetBtn)
+        resetPopups[#resetPopups + 1] = pf
     end
 
     local doneBtn = Quick.Button(pf, opts.doneLabel or "Done", 118, 30, function()
@@ -985,16 +1061,6 @@ function Quick.AddFooterControls(pf, opts)
 
     pf._undoBtn, pf._redoBtn, pf._doneBtn = undoBtn, redoBtn, doneBtn
 
-    local function AddTooltip(button, label)
-        if not (button and button.HookScript) then return end
-        button:HookScript("OnEnter", function(self)
-            if not GameTooltip then return end
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(Tr(label), 0.86, 0.92, 1.00)
-            GameTooltip:Show()
-        end)
-        button:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    end
     AddTooltip(undoBtn, "Undo")
     AddTooltip(redoBtn, "Redo")
     function pf._refreshUndoRedo()

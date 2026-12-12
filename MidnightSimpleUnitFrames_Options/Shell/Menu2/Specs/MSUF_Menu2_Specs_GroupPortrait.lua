@@ -133,12 +133,8 @@ local function SeparateSize(conf)
     if mode == "UNIFORM" then return false end
     return (tonumber(conf.portraitWidth) or 0) > 0 or (tonumber(conf.portraitHeight) or 0) > 0
 end
+-- Keep 3D in instanced combat waits for the 3D render; Classic lists no such row (EditorSpecs ONLY_ON: 3D stays in every fight there).
 local function ChooseThreeD() return Tr("Choose the 3D portrait render to change this.") end
--- Classic never restricts unit identity: 3D models stay in every fight there.
-local function InstancedReason()
-    if MSUF.Client.IsRetail ~= true then return Tr("WoW Classic shows 3D portraits in every fight.") end
-    return ChooseThreeD()
-end
 
 local function PartyConf() return Conf("party") end
 local turnOnPortrait
@@ -156,7 +152,7 @@ local function Background(conf) return PortraitOn(conf) and conf.portraitBgEnabl
 local PORTRAIT = {
     { "portraitRender", "dropdown", "2D", "Render", list = "render", on = PortraitOn, turn = true },
     { "portraitClickable", "toggle", false, "Clickable portrait", on = PortraitOn, turn = true },
-    { "portraitModelInstanceCombat", "toggle", false, "Keep 3D in instanced combat", reason = InstancedReason,
+    { "portraitModelInstanceCombat", "toggle", false, "Keep 3D in instanced combat", reason = ChooseThreeD,
         on = function(conf) return PortraitOn(conf) and Render(conf) == "3D" and MSUF.Client.IsRetail == true end },
     { "portraitSizeOverride", "slider", 0, "Size override", 0, 128, 1, turn = true,
         on = function(conf) return Sized(conf) and not SeparateSize(conf) end },
@@ -171,7 +167,7 @@ local PORTRAIT = {
     { "portraitDetachedPoint", "dropdown", "RIGHT", "Portrait anchor point", list = "points", on = function(conf) return Placed(conf, "DETACHED") end },
     { "portraitDetachedTo", "dropdown", "LEFT", "Attach to frame point", list = "points", on = function(conf) return Placed(conf, "DETACHED") end },
     { "portraitOverlayAlign", "dropdown", "LEFT", "Overlay alignment", list = "overlay", on = function(conf) return Placed(conf, "OVERLAY") end },
-    { "portraitLevelOffset", "slider", 7, "Layer offset", 0, 30, 1, on = PortraitOn, turn = true },
+    { "portraitLevelOffset", "slider", 7, "Layer (0-30)", 0, 30, 1, on = PortraitOn, turn = true },
     { "portraitAlpha", "slider", 100, "Portrait opacity", 0, 100, 1, on = PortraitOn, turn = true },
     { "portraitShape", "dropdown", "SQUARE", "Shape", list = "shape", on = PortraitOn, turn = true },
     { "portraitBorderStyle", "dropdown", "NONE", "Border", list = "border", on = PortraitOn, turn = true },
@@ -189,7 +185,7 @@ local PORTRAIT = {
     { "portraitBgEnabled", "toggle", false, "Portrait background", on = PortraitOn, turn = true },
     { "portraitBgColorMode", "dropdown", "CUSTOM", "Background color", list = "bgColorMode", on = Background,
         normalize = function(value) return MSUF.UF.Shared.NormalizePortraitBgColorMode(value) end },
-    { "portraitBgColor", "color", { 0.05, 0.05, 0.05 }, "Portrait Background Color",
+    { "portraitBgColor", "color", { 0.05, 0.05, 0.05 }, "Portrait background color",
         on = function(conf) return Background(conf) and MSUF.UF.Shared.NormalizePortraitBgColorMode(conf.portraitBgColorMode) == "CUSTOM" end },
     { "portraitBgColorA", "slider", 0.85, "Background opacity", 0, 1, 0.05, on = Background, beforeBind = function(control) M.UsePercentInput(control) end },
     { "portraitCastSpellIcon", "toggle", false, "Show cast spell icon in portrait", on = PortraitOn, turn = true },

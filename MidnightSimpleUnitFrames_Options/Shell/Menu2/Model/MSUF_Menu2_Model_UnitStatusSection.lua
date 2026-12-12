@@ -101,14 +101,14 @@ end
 -- The text quick settings of the selected status indicator (its header palette in the editor).
 function UP.EditorStatusTextOptions(unit, indicator)
     return {
-        title = "Selected Status Text Settings",
+        title = "Status text settings",
         historyLabel = "Status text color",
         historySource = "menu:unit-status-text-color",
         textSettings = {
             scope = unit,
             unit = unit,
             kind = "status",
-            subtitle = "Font style follows the Fonts menu for this frame; the color can be set per indicator.",
+            subtitle = "Font style follows this frame's text settings; each indicator can have its own color.",
             colorTitle = "Status text color",
             -- Resolves to the selected indicator's own color, falling back to
             -- the frame font color while that indicator has none.

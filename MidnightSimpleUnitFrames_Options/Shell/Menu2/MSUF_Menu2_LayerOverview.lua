@@ -1148,8 +1148,8 @@ local function AcquireVisualRow(popup, index)
         self._edge:SetColorTexture(0.30, 0.82, 1.00, 1)
         if GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(Tr("Edit FrameStrata"))
-            GameTooltip:AddLine(Tr("Click and choose the Blizzard layer."), 0.78, 0.88, 1.00, true)
+            GameTooltip:SetText(Tr("Screen layer"))
+            GameTooltip:AddLine(Tr("Click to choose the screen layer this part draws in."), 0.78, 0.88, 1.00, true)
             GameTooltip:Show()
         end
     end)
@@ -1337,7 +1337,7 @@ RebuildPopupRows = function(popup, preserveScroll)
     end
     Lead(relevantLayers, selected)
     local rowIndex, y = 0, 0
-    local layerEditHint = Tr("EDIT: click green number")
+    local layerEditHint = Tr("Click a green number to edit")
     local function Section(text)
         rowIndex = rowIndex + 1
         ConfigureSectionRow(AcquireVisualRow(popup, rowIndex), text, y, width)
@@ -1356,13 +1356,13 @@ RebuildPopupRows = function(popup, preserveScroll)
         local foundLayers = {}
         for i = 1, #layers do if SearchMatches(layers[i], query) then foundLayers[#foundLayers + 1] = layers[i] end end
         if #foundLayers > 0 then
-            Section(M.Format("Search results - MSUF Layers 0-30 (%d) | %s", #foundLayers, layerEditHint))
+            Section(M.Format("Search results - Layers 0-30 (%d) | %s", #foundLayers, layerEditHint))
             DataRows(foundLayers)
         end
         if #foundLayers == 0 then Section(Tr("No layers match this search.")) end
     else
         if #relevantLayers > 0 then
-            Section(M.Format("%s - MSUF Layers 0-30 (%d) | %s", Tr(context.label), #relevantLayers, layerEditHint))
+            Section(M.Format("%s - Layers 0-30 (%d) | %s", Tr(context.label), #relevantLayers, layerEditHint))
             DataRows(relevantLayers)
         end
         local moreCount = #moreLayers
@@ -1478,7 +1478,7 @@ local function CreatePopup()
     hintBG:SetPoint("BOTTOMRIGHT", popup, "TOPRIGHT", -10, -86)
     hintBG:SetColorTexture(0.025, 0.22, 0.16, 0.46)
     popup._hintBG = hintBG
-    popup._hint = LeftFont(popup, "GameFontHighlightSmall", Tr("EDITABLE: click a green Layer number, type 0-30, press Enter."),
+    popup._hint = LeftFont(popup, "GameFontHighlightSmall", Tr("Click a green layer number, type 0-30 and press Enter. Higher numbers draw on top."),
         Color("success"), "control")
     popup._hint:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, -58)
     popup._hint:SetPoint("RIGHT", popup, "RIGHT", -14, 0)

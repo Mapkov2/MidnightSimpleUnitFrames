@@ -41,7 +41,7 @@ function Bars.Row(tail, build)
     end)
 end
 
--- A color shortcut (Maximum Health Loss Color, Frame Outline Color): build(GB) returns the definition the three-dot button
+-- A color shortcut (Maximum health loss color, Frame outline color): build(GB) returns the definition the three-dot button
 -- is built from. The editor row is that button, and its click opens the painter with the options built from the definition,
 -- the targets read and written in the unit's bars scope. The declaration is the color one the button leaves (Schema.Owned),
 -- and the part's colors palette lists the row under the painter's own label.
@@ -186,7 +186,7 @@ function Bars.PadRows(keyOf, spec)
         local value, glyph = arrow[1], arrow[2]
         Specs.AddRow(keyOf(value), function(env)
             local pad = spec(env)
-            local decl = { kind = "custom", enabled = pad.enabled, invoke = pad.invoke, silent = pad.silent }
+            local decl = { kind = "custom", enabled = pad.enabled, invoke = pad.invoke }
             if value == "UP" then
                 decl.reason, decl.build = pad.reason, LeadBuild(env, decl, pad)
             else

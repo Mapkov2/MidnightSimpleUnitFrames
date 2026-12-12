@@ -2,7 +2,8 @@
 ## Title: |cff38c7f0Midnight|r |cffcce0ffSimple Unit Frames|r - Locales |cff9b9b9b(Classic Era)|r
 ## Notes: Load-on-demand menu language packs for Midnight Simple Unit Frames.
 ## Author: Mapko
-## Category: Combat
+## Category: MSUF
+## Group: MidnightSimpleUnitFrames
 ## Version: 8.0.0-alpha6
 ## X-MSUF-Client: Vanilla
 ## IconTexture: Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga

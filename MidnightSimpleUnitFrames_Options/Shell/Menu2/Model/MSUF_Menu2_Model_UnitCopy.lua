@@ -172,18 +172,18 @@ local UF_COPY_CATEGORIES = {
     { key = "text",         label = "Text",             default = true, description = "Copies every text slot with its content, size and position, " ..
         "plus this unit's font overrides: font, outline, shadow, text color and name shortening." },
     { key = "portrait",     label = "Portrait",         default = true },
-    { key = "power",        label = "Power Bar",        default = true },
+    { key = "power",        label = "Power bar",        default = true },
     { key = "auras",        label = "Aura Options",     default = true, description = "Copies this UnitFrame's Aura visibility, layout, filters, " ..
         "blacklists, Custom Aura setup and tracked spells. Aura Style and the global Appearance theme remain unchanged." },
     { key = "aurastyle",    label = "Aura Style",       default = true, description = "Copies this UnitFrame's Buff, Debuff, Custom Aura, Player " ..
         "Defensive and Dots on Target presentation, including text, swipe, icon zoom, duration bars, Pandemic and Full-Frame effects. Aura Options " ..
         "and the global Appearance theme remain unchanged." },
     { key = "castbar",      label = "Castbar",          default = true },
-    { key = "status",       label = "Status Icons",     default = true },
+    { key = "status",       label = "Status icons",     default = true },
     { key = "load",         label = "Visibility",  default = true },
-    { key = "transparency", label = "Transparency",     default = true },
-    { key = "texlayer",     label = "Texture Layer",    default = true },
-    { key = "layout",       label = "Frame Size",       default = false,
+    { key = "transparency", label = "Opacity",          default = true },
+    { key = "texlayer",     label = "Texture layer",    default = true },
+    { key = "layout",       label = "Frame size",       default = false,
         description = "Copies the frame width and height only. Position and anchoring never travel with a copy; place frames in MSUF Edit Mode." },
 }
 local function NewCopyScopeDefaults()

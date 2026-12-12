@@ -269,9 +269,9 @@ local function RegisterFocusKick()
                     --[[schema setter: H4.GlobalCastbars.5]]
             end },
         -- Unset reads as 300 (off screen); a write that falls back, and the part reset, use 0.
-        { "focusKickIconOffsetX", "slider", 300, "X offset", "MSUF2_FOCUS_KICK_X", range = { -500, 500, 1 }, writeDefault = 0,
+        { "focusKickIconOffsetX", "slider", 300, "X", "MSUF2_FOCUS_KICK_X", range = { -500, 500, 1 }, writeDefault = 0,
             after = GP.ApplyFocusKickOptions, gate = focus },
-        { "focusKickIconOffsetY", "slider", 0, "Y offset", "MSUF2_FOCUS_KICK_Y", range = { -500, 500, 1 }, after = GP.ApplyFocusKickOptions,
+        { "focusKickIconOffsetY", "slider", 0, "Y", "MSUF2_FOCUS_KICK_Y", range = { -500, 500, 1 }, after = GP.ApplyFocusKickOptions,
             gate = focus },
     })
     Specs.AddRow(CONTROL .. "focus.kick.reset.position", function(env)
@@ -301,7 +301,7 @@ local function RegisterInterruptReady()
     end
     AddRows("interrupt_ready", toggles)
     AddRows("interrupt_ready", {
-        { "kickReadyShowNameplates", "flowToggle", false, "Show on enemy nameplates (MSUF Suite)", "MSUF2_KICK_READY_ENABLE",
+        { "kickReadyShowNameplates", "flowToggle", false, "Show on enemy nameplates · Suite", "MSUF2_KICK_READY_ENABLE",
             after = GP.ApplyKickReady, dependents = true, gate = GATES.nameplates },
         { "kickReadyStyle", "dropdown", "border", "Indicator style", "MSUF2_KICK_READY_STYLE",
             values = M.ValueTextList("border", "Castbar border", "box", "Color box next to cast", "fill", "Unavailable cast fill"),
@@ -318,8 +318,8 @@ local function RegisterInterruptReady()
             after = GP.ApplyKickReady, gate = kick },
         { "kickReadyAnchor", "dropdown", "RIGHT", "Anchor", "MSUF2_KICK_READY_ANCHOR",
             values = M.ValueTextList("RIGHT", "Right", "LEFT", "Left", "TOP", "Top", "BOTTOM", "Bottom"), gate = noFill },
-        { "kickReadyOffsetX", "slider", 4, "X offset", "MSUF2_KICK_READY_X", range = { -50, 50, 1 }, gate = noFill },
-        { "kickReadyOffsetY", "slider", 0, "Y offset", "MSUF2_KICK_READY_Y", range = { -50, 50, 1 }, gate = noFill },
+        { "kickReadyOffsetX", "slider", 4, "X", "MSUF2_KICK_READY_X", range = { -50, 50, 1 }, gate = noFill },
+        { "kickReadyOffsetY", "slider", 0, "Y", "MSUF2_KICK_READY_Y", range = { -50, 50, 1 }, gate = noFill },
     })
 end
 
@@ -350,7 +350,7 @@ local function RegisterGCDBar()
             after = RefreshGCDLayout, gate = detached },
         { "gcdBarY", "slider", -180, "Separate GCD vertical position", "MSUF2_CASTBAR_GCD_Y", range = { -1500, 1500, 1 },
             after = RefreshGCDLayout, gate = detached },
-        { "gcdBarOpacity", "slider", 100, "Separate GCD opacity (percent)", "MSUF2_CASTBAR_GCD_ALPHA", range = { 0, 100, 5 },
+        { "gcdBarOpacity", "slider", 100, "Separate GCD opacity (%)", "MSUF2_CASTBAR_GCD_ALPHA", range = { 0, 100, 5 },
             after = RefreshGCDLayout, gate = detached },
     })
 end
@@ -381,8 +381,8 @@ local function TimerFields(Preview)
         { "warningPercent", "slider", "Warning threshold (%)", range = { 1, 100, 1 }, on = "lowWarning" },
         { "width", "slider", "Width", range = { 40, 1200, 1 }, on = "ownSize" },
         { "height", "slider", "Height", range = { 4, 100, 1 }, on = "ownSize" },
-        { "x", "slider", "X offset", range = { -2000, 2000, 1 } },
-        { "y", "slider", "Y offset", range = { -1200, 1200, 1 } },
+        { "x", "slider", "X", range = { -2000, 2000, 1 } },
+        { "y", "slider", "Y", range = { -1200, 1200, 1 } },
         { "texture", "dropdown", "Timer bar texture", values = TextureItems("Same as castbar texture") },
         { "backgroundTexture", "dropdown", "Timer background texture", values = TextureItems("Same as castbar background texture") },
         { "timeFont", "dropdown", "Timer time text font", values = Preview.TimeFontItems },
@@ -391,10 +391,10 @@ local function TimerFields(Preview)
         { "timePosition", "dropdown", "Timer time position", values = Preview.TEXT_POSITIONS, dependents = true },
         { "labelSize", "slider", "Timer label size", range = { 0, 48, 1 } },
         { "timeSize", "slider", "Timer time size", range = { 0, 48, 1 } },
-        { "labelX", "slider", "Timer label X offset", range = { -300, 300, 1 }, named = "labelPosition" },
-        { "timeX", "slider", "Timer time X offset", range = { -300, 300, 1 }, named = "timePosition" },
-        { "labelY", "slider", "Timer label Y offset", range = { -300, 300, 1 }, named = "labelPosition" },
-        { "timeY", "slider", "Timer time Y offset", range = { -300, 300, 1 }, named = "timePosition" },
+        { "labelX", "slider", "Timer label X", range = { -300, 300, 1 }, named = "labelPosition" },
+        { "timeX", "slider", "Timer time X", range = { -300, 300, 1 }, named = "timePosition" },
+        { "labelY", "slider", "Timer label Y", range = { -300, 300, 1 }, named = "labelPosition" },
+        { "timeY", "slider", "Timer time Y", range = { -300, 300, 1 }, named = "timePosition" },
         { "showUnderNumbers", "flowToggle", "Keep bar during countdown numbers", counts = true },
     }
 end

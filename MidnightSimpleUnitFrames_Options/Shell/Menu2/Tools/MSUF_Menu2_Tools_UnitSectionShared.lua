@@ -240,9 +240,14 @@ function Shared.MakeScopeCopyPopup(anchorButton, opts)
         local any = false
         for i = 1, #categories do
             local cat = categories[i]
-            local widget, available = popup._checks[i], not opts.isCategoryAvailable or opts.isCategoryAvailable(cat.key)
+            local widget, available, why = popup._checks[i], true, nil
+            if opts.isCategoryAvailable then available, why = opts.isCategoryAvailable(cat.key) end
             if widget then
-                if opts.isCategoryAvailable then W.SetControlEnabled(widget, available) end
+                -- A destination that cannot take the copy greys with the reason it gives (UX12 C8-29: "Frame is off").
+                if opts.isCategoryAvailable then
+                    W.SetControlEnabled(widget, available)
+                    W.SetControlDisabledReason(widget, not available and why or nil)
+                end
                 widget:SetChecked(available and scopes[cat.key] == true)
                 any = any or available and scopes[cat.key] == true
             end

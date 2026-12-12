@@ -280,11 +280,19 @@ local function EnsureEditableLayout(name)
     return true, "created"
 end
 
-local function ReportLayoutFailure(reason)
-    if type(print) == "function" then
-        local translate = MSUF.Translate or tostring
-        print(string.format(translate("MSUF Edit Mode: Blizzard layout is not editable (%s)"), tostring(reason)))
+--- The player's words for a failed layout creation; the raw reason never shows.
+local function LayoutFailureText(reason)
+    local translate = MSUF.Translate or tostring
+    if reason == "layout_cap" then
+        return translate("All Edit Mode layout slots are full (5 account + 5 character). Delete a layout in Blizzard's Edit Mode, then try again.")
+    elseif reason == "combat" then
+        return translate("Not available in combat.")
     end
+    return translate("The Blizzard layout could not be created.")
+end
+
+local function ReportLayoutFailure(reason)
+    if type(print) == "function" then print("|cffffd700MSUF:|r " .. LayoutFailureText(reason)) end
 end
 
 --- Small MSUF-styled dialog asking for the new layout's name when a preset
@@ -296,17 +304,7 @@ local layoutDialog
 --- 5-per-pool layout cap.
 local function ShowDialogStatus(reason)
     if not (layoutDialog and layoutDialog._statusFS) then return end
-    local translate = layoutDialog._tr
-    local function Localize(text) return translate and translate(text) or text end
-    local text
-    if reason == "layout_cap" then
-        text = Localize("All Edit Mode layout slots are full (5 account + 5 character). Delete a layout in Blizzard's Edit Mode, then try again.")
-    elseif reason == "combat" then
-        text = Localize("In combat")
-    else
-        text = Localize("Layout creation failed:") .. " " .. tostring(reason)
-    end
-    layoutDialog._statusFS:SetText(text)
+    layoutDialog._statusFS:SetText(LayoutFailureText(reason))
     layoutDialog._statusFS:Show()
 end
 
@@ -340,7 +338,6 @@ local function OpenLayoutDialog()
             y = 190, frameLevel = 960,
             hoverSource = "blizzard-layout-dialog",
         })
-        layoutDialog._tr = Quick.Tr
         local body = Quick.FS(layoutDialog, "body")
         body:SetPoint("TOPLEFT", layoutDialog, "TOPLEFT", 20, -52)
         body:SetPoint("TOPRIGHT", layoutDialog, "TOPRIGHT", -20, -52)
@@ -795,8 +792,11 @@ local function OfferReload(offer)
     if not (ui and ui.ShowPrompt) then return end
     table.sort(names)
     local translate = MSUF.Translate or tostring
+    --- Two clicks stay: Forever can block a ReloadUI whose click also saved the
+    --- layout, so Apply saves and the reload prompt's own click reloads.
     ui.ShowPrompt(RELOAD_PROMPT, {
-        text = layoutName .. "\n" .. table.concat(names, ", ") .. "\n\n" .. translate("Requires a UI reload."),
+        text = string.format(translate("Apply your changes to %s in the Blizzard layout \"%s\"?"),
+            table.concat(names, ", "), layoutName),
         accept = translate("Apply"), cancel = translate("Not now"), owned = true,
         canAnswer = function() return not InCombat() end,
         onAccept = function()
@@ -813,8 +813,8 @@ local function OfferReload(offer)
                 return
             end
             ui.ShowPrompt(RELOAD_PROMPT, {
-                text = translate("Requires a UI reload."),
-                accept = RELOADUI or translate("Reload"), cancel = translate("Not now"),
+                text = translate("Blizzard's Edit Mode uses the saved layout after a UI reload. Reload now?"),
+                accept = translate("Reload"), cancel = translate("Not now"),
                 reload = true,
             })
         end,

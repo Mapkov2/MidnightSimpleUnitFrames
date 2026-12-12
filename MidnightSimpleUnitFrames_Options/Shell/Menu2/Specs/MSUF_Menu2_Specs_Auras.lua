@@ -115,7 +115,7 @@ end
 local function AuraTooltipTip()
     return { "Aura tooltip", M.Format("Controls this aura lane independently. Always / Out of Combat / Modifier / Never under %s affect only "
         .. "unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement.",
-        M.NavPath("opt_misc", "Unitframe tooltips")) }
+        M.NavPath("opt_misc", "Unit frame tooltips")) }
 end
 -- The Classic aura backends mark stealable buffs from their own scan, so the native AuraButton note is not true there.
 local function StealableTip()
@@ -236,7 +236,7 @@ local function OrderingRows(lane)
     end
     Aura("auras.style.lane." .. lane .. ".auras3-sort-method" .. view, function(_, ctx, unit)
         local model, S = Model(), M.AuraSettings
-        return { kind = "dropdown", label = "Sort By", values = S.AuraSortMethodValues(lane),
+        return { kind = "dropdown", label = "Sort by", values = S.AuraSortMethodValues(lane),
             get = function()
                 local read = type(model.ReadLaneStyleString) == "function" and model.ReadLaneStyleString(unit, lane, "sortMethod", "DEFAULT")
                 return S.NormalizeAuraSortMethodForLane(lane, read or "DEFAULT")
@@ -373,9 +373,14 @@ local function FilterRows(lane)
             return { kind = "toggle", label = "Only mine",
                 get = function() return model.LaneFiltersEnabled(unit, lane) and model.ReadFilter(unit, lane, "onlyMine", false) == true end,
                 set = function(value)
-                    if value == true and model.LaneFiltersEnabled(unit, lane) ~= true then model.SetLaneFiltersEnabled(unit, lane, true) end
+                    local shown, off = model.LaneFiltersEnabled(unit, lane) == true, {}
+                    if value == true and lane == "debuff" and shown and model.ReadFilter(unit, lane, "nonPlayer", false) == true then
+                        off[1] = "Non-Player Auras"
+                    end
+                    if value == true and not shown then model.SetLaneFiltersEnabled(unit, lane, true) end
                     if value == true and lane == "debuff" then model.WriteFilter(unit, lane, "nonPlayer", false) end
                     model.WriteFilter(unit, lane, "onlyMine", value == true)
+                    M.AuraControls.FiltersTurnedOff(off)
                     M.AuraControls.ApplyUnit(ctx, unit, "AURAS3_FILTER_" .. lane .. "_onlyMine", true)
                 end,
                 meta = Meta(ctx, Path("only-mine"), nil, "auras3." .. unit .. "." .. lane .. ".filter.onlyMine"),
@@ -385,11 +390,14 @@ local function FilterRows(lane)
             return { kind = "toggle", label = "Non-Player Auras",
                 get = function() return model.LaneFiltersEnabled(unit, lane) and model.ReadFilter(unit, lane, "nonPlayer", false) == true end,
                 set = function(value)
+                    local off = {}
                     if value == true then
+                        if model.LaneFiltersEnabled(unit, lane) and model.ReadFilter(unit, lane, "onlyMine", false) == true then off[1] = "Only mine" end
                         model.SetLaneFiltersEnabled(unit, lane, true)
                         model.WriteFilter(unit, lane, "onlyMine", false)
                     end
                     model.WriteFilter(unit, lane, "nonPlayer", value == true)
+                    M.AuraControls.FiltersTurnedOff(off)
                     M.AuraControls.ApplyUnit(ctx, unit, "AURAS3_FILTER_" .. lane .. "_nonPlayer", true)
                 end,
                 meta = Meta(ctx, "unit-workspace.lane.debuff.filters.non-player", nil, "auras3." .. unit .. ".debuff.filter.nonPlayer") }
@@ -411,18 +419,25 @@ local function FilterRows(lane)
                 end,
                 set = function(value)
                     local modifier = key == "onlyMine" or key == "includeNameplateOnly"
+                    local off = {}
+                    local function Clear(other)
+                        if model.ReadFilter(unit, lane, other, false) == true
+                            or other == "raid" and model.ReadFilter(unit, lane, "exclusive", "none") == "raid" then
+                            for j = 1, #specs do if specs[j][2] == other then off[#off + 1] = specs[j][1] end end
+                        end
+                        model.WriteFilter(unit, lane, other, false)
+                    end
                     -- Blizzard joins native filter tokens as an intersection: classification choices act as one selector.
                     if value == true and not modifier then
                         for j = 1, #specs do
                             local other = specs[j][2]
-                            if other ~= key and other ~= "onlyMine" and other ~= "includeNameplateOnly" then
-                                model.WriteFilter(unit, lane, other, false)
-                            end
+                            if other ~= key and other ~= "onlyMine" and other ~= "includeNameplateOnly" then Clear(other) end
                         end
                     end
                     if value == true and type(spec[4]) == "table" then
-                        for j = 1, #spec[4] do model.WriteFilter(unit, lane, spec[4][j], false) end
+                        for j = 1, #spec[4] do Clear(spec[4][j]) end
                     end
+                    M.AuraControls.FiltersTurnedOff(off)
                     -- Older profiles stored the RAID token in a second Exclusive dropdown; fold it into the Raid switch.
                     if key == "raid" or (value == true and not modifier) then model.WriteFilter(unit, lane, "exclusive", "none") end
                     model.WriteFilter(unit, lane, key, value)
@@ -466,15 +481,15 @@ local STYLE_SWITCHES = {
 }
 -- key, label, range, default, the saved range (read and write), apply reason.
 local STYLE_SLIDERS = {
-    { "iconZoom", "Icon Zoom (%)", 100, 200, 100, 100, 200, "AURAS3_ICON_ZOOM" },
-    { "stylePadding", "Lane Padding", 0, 16, 0, 0, 16, "AURAS3_LANE_PADDING" },
-    { "stackTextSize", "Text Size", 6, 40, 14, 6, 40, "AURAS3_STACK_SIZE" },
-    { "stackTextOffsetX", "X", -40, 40, -1, -2000, 2000, "AURAS3_STACK_X" },
-    { "stackTextOffsetY", "Y", -40, 40, 1, -2000, 2000, "AURAS3_STACK_Y" },
-    { "cooldownTextSize", "Text Size", 6, 40, 14, 6, 40, "AURAS3_COOLDOWN_SIZE" },
-    { "cooldownTextOffsetX", "X", -40, 40, 0, -2000, 2000, "AURAS3_COOLDOWN_X" },
-    { "cooldownTextOffsetY", "Y", -40, 40, 0, -2000, 2000, "AURAS3_COOLDOWN_Y" },
-    { "cooldownDecimalSeconds", "Decimals below sec", 0, 30, 3, 0, 30, "AURAS3_COOLDOWN_FORMAT", tip = COOLDOWN_FORMAT_TIP },
+    { "iconZoom", "Icon zoom (%)", 100, 200, 100, 100, 200, "AURAS3_ICON_ZOOM" },
+    { "stylePadding", "Space around icons", 0, 16, 0, 0, 16, "AURAS3_LANE_PADDING" },
+    { "stackTextSize", "Stack text size", 6, 40, 14, 6, 40, "AURAS3_STACK_SIZE" },
+    { "stackTextOffsetX", "Stack X", -40, 40, -1, -2000, 2000, "AURAS3_STACK_X" },
+    { "stackTextOffsetY", "Stack Y", -40, 40, 1, -2000, 2000, "AURAS3_STACK_Y" },
+    { "cooldownTextSize", "Cooldown text size", 6, 40, 14, 6, 40, "AURAS3_COOLDOWN_SIZE" },
+    { "cooldownTextOffsetX", "Cooldown X", -40, 40, 0, -2000, 2000, "AURAS3_COOLDOWN_X" },
+    { "cooldownTextOffsetY", "Cooldown Y", -40, 40, 0, -2000, 2000, "AURAS3_COOLDOWN_Y" },
+    { "cooldownDecimalSeconds", "Show decimals below (seconds)", 0, 30, 3, 0, 30, "AURAS3_COOLDOWN_FORMAT", tip = COOLDOWN_FORMAT_TIP },
     { "durationBarHeight", "Height", 1, 16, 2, 1, 16, "AURAS3_DURATION_BAR_HEIGHT", on = "bar" },
 }
 local function StealableRead(unit, _, lane)
@@ -493,18 +508,18 @@ local STEALABLE_STYLE_VALUES = M.ValueTextPairs "BORDER=Border|BORDER_ICON=Borde
 -- The apply reason (it names the control id), label, values; read/write, or the page's ReadScope<scope>/WriteScope<scope> pair.
 -- lane, classic (not on Retail, where the Aura Bar Layout tool replaces it), on and tip as for the switches.
 local STYLE_DROPDOWNS = {
-    { "AURAS3_STEALABLE_MARKER_STYLE", "Stealable Marker Style", lane = "buff", values = function() return STEALABLE_STYLE_VALUES end,
+    { "AURAS3_STEALABLE_MARKER_STYLE", "Stealable marker style", lane = "buff", values = function() return STEALABLE_STYLE_VALUES end,
         read = StealableRead, write = StealableWrite, on = function(_, S) return S.ReadScopeBool("showStealable", false) end },
-    { "AURAS3_DEBUFF_TYPE_BORDER_MODE", "Dispel-type Border", lane = "debuff", values = BorderModeValues, scope = "DebuffBorderMode" },
-    { "AURAS3_COOLDOWN_ANCHOR", "Anchor", values = AnchorValues, scope = "CooldownAnchor" },
-    { "AURAS3_COOLDOWN_SWIPE_DIRECTION", "Swipe Direction", scope = "SwipeDirection",
+    { "AURAS3_DEBUFF_TYPE_BORDER_MODE", "Dispel type border", lane = "debuff", values = BorderModeValues, scope = "DebuffBorderMode" },
+    { "AURAS3_COOLDOWN_ANCHOR", "Cooldown anchor", values = AnchorValues, scope = "CooldownAnchor" },
+    { "AURAS3_COOLDOWN_SWIPE_DIRECTION", "Swipe direction", scope = "SwipeDirection",
         values = function() return Parts().COOLDOWN_SWIPE_DIRECTION_VALUES end,
         tip = { "Cooldown swipe direction", "Reverses only the swipe overlay. Icon size and position stay unchanged." } },
     { "AURAS3_DURATION_BAR_DISPLAY", "Display", classic = true, scope = "DurationBarDisplay", tip = DURATION_BAR_TIPS.display,
         values = function() return Parts().DURATION_BAR_DISPLAY_VALUES end },
     { "AURAS3_DURATION_BAR_POSITION", "Position", on = "bar", scope = "DurationBarPosition", tip = DURATION_BAR_TIPS.position,
         values = function() return Parts().DURATION_BAR_POSITION_VALUES end },
-    { "AURAS3_DURATION_BAR_DIRECTION", "Fill Mode", on = "fill", scope = "DurationBarDirection", tip = DURATION_BAR_TIPS.fill,
+    { "AURAS3_DURATION_BAR_DIRECTION", "Fill mode", on = "fill", scope = "DurationBarDirection", tip = DURATION_BAR_TIPS.fill,
         values = function() return Parts().DURATION_BAR_DIRECTION_VALUES end },
 }
 
@@ -608,7 +623,7 @@ local EFFECT_COLOR = { 0.69, 0.50, 0.88, 0.80 }
 -- saved field and control id suffix, label, range, step, fallback, apply reason.
 local EFFECT_SLIDERS = {
     { "Alpha", "Opacity", 5, 100, 5, 0.80, "AURAS3_LANE_FRAME_EFFECT_ALPHA" },
-    { "Layer", "Layer (0-30)", 0, 30, 1, 0, "AURAS3_LANE_FRAME_EFFECT_LAYER" },
+    { "Layer", "Effect layer (0-30)", 0, 30, 1, 0, "AURAS3_LANE_FRAME_EFFECT_LAYER" },
     { "Thickness", "Thickness", 1, 16, 1, 2, "AURAS3_LANE_FRAME_EFFECT_THICKNESS" },
     { "Priority", "Priority", 1, 10, 1, 5, "AURAS3_LANE_FRAME_EFFECT_PRIORITY" },
 }

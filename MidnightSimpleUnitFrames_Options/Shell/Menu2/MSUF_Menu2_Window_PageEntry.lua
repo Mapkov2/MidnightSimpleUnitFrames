@@ -37,6 +37,7 @@ local function ApplyContextContentHeight(entry, wrapper, height)
 end
 local function CreateContext(key, wrapper, entry)
     wrapper._msuf2PageEntry = entry
+    wrapper._msuf2PageRoot = true
     local CONTENT_W = M.GetContentMetrics()
     local ctx = {
         key = key,

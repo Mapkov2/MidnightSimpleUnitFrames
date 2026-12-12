@@ -86,17 +86,24 @@ local function LazyEditor(ctx, builder, width, id, title, height, open, draw)
         Editor(ctx, builder, width, function(editorCtx) draw(editorCtx, section, width) end, section)
     end, { deferOpen = true })
 end
+local function ColorByte(channel)
+    return math.floor(channel * 255 + 0.5)
+end
+-- One short line a player reads: On / Off, a color as #RRGGBB, the size of a
+-- group of settings, or the value itself. Never the saved table's raw keys.
 local function Value(value)
-    if value == nil then return M.Tr("Default / not set") end
+    if value == nil then return M.Tr("Not set (default)") end
+    if type(value) == "boolean" then return M.Tr(value and "On" or "Off") end
     if type(value) == "table" then
-        local keys, parts = {}, {}
-        for key in pairs(value) do keys[#keys + 1] = key end
-        table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-        for i = 1, math.min(6, #keys) do
-            local item = value[keys[i]]
-            parts[#parts + 1] = tostring(keys[i]) .. " = " .. (type(item) == "table" and "{…}" or tostring(item))
+        local r, g, b = value.r or value[1], value.g or value[2], value.b or value[3]
+        -- Three numbers from 0 to 1 are a color; any other table is a group of settings.
+        if type(r) == "number" and type(g) == "number" and type(b) == "number"
+            and math.min(r, g, b) >= 0 and math.max(r, g, b) <= 1 then
+            return string.format("#%02X%02X%02X", ColorByte(r), ColorByte(g), ColorByte(b))
         end
-        return table.concat(parts, ", "):sub(1, 240)
+        local count = 0
+        for _ in pairs(value) do count = count + 1 end
+        return count == 1 and M.Tr("1 setting") or M.Format("%d settings", count)
     end
     return tostring(value):sub(1, 240)
 end
@@ -104,21 +111,33 @@ local function Label(change)
     return M.ProfileVariantPage.FieldLabel(change.path)
 end
 local function Timeline(ctx, section, width)
-    Text(section, "Save a named version of your current settings. The newest 12 versions share an 8 MiB limit.", -16, width)
+    Text(section, "Save a named version of your current settings. Up to 12 versions are kept; the oldest is removed first.", -16, width)
     Input(section, "Restore point name", "version.name", 20, -60, width - 40, state.name,
         function(value) state.name = value end)
     Button(section, "Save restore point", "version.save", 20, -116,
         function() Result(W.Checkpoint(state.name or M.Tr("Restore point"))) end)
     local values = { { value = 0, text = "Choose a restore point" } }
+    local names = {}
     for _, point in ipairs(W.Points(true)) do
         local label = point.automatic and M.Tr(point.label) or point.label
         local stamp = point.time and date("%Y-%m-%d %H:%M", point.time) or tostring(point.id)
+        names[point.id] = label
         values[#values + 1] = { value = point.id, text = stamp .. " · " .. label, translate = false }
     end
     Drop(ctx, section, "Saved versions", "version.select", values, function() return state.point end,
         function(value) state.point = value end, 220, -92, math.max(160, width - 240))
     Button(section, "Restore selected version", "version.restore", 20, -166, function() Result(W.Restore(state.point)) end, 220)
-    Button(section, "Delete restore point", "version.delete", 254, -166, function() Result(W.DeletePoint(state.point)) end)
+    -- Restore saves a checkpoint first; a deleted point is gone, so it asks.
+    Button(section, "Delete restore point", "version.delete", 254, -166, function()
+        local id = state.point
+        if not names[id] then return Result(W.DeletePoint(id)) end
+        M.ShowPrompt("MSUF2_CONFIRM_DELETE_RESTORE_POINT", {
+            text = M.Format("Delete restore point \"%s\"?", names[id]),
+            accept = DELETE or M.Tr("Delete"),
+            cancel = CANCEL or M.Tr("Cancel"),
+            onAccept = function() Result(W.DeletePoint(id)) end,
+        })
+    end)
 end
 local function ImportReviewValid()
     return state.reviewPage == "profiles" and state.review ~= nil and M.profileImportCreateNew ~= true
@@ -132,7 +151,7 @@ local function ReviewRows(ctx, section, width)
     for i, change in ipairs(review.changes) do
         local label = Label(change)
         if query == "" or label:lower():find(query, 1, true) then
-            values[#values + 1] = { value = i, text = (change.selected and "[+] " or "[–] ") .. label, translate = false }
+            values[#values + 1] = { value = i, text = M.Format(change.selected and "Accept: %s" or "Keep: %s", label), translate = false }
             if #values >= 100 then break end
         end
     end
@@ -209,13 +228,13 @@ local function Display(ctx, section, width)
     for _, entry in ipairs((M.EnsureDB().profileVariants or {}).entries or {}) do
         values[#values + 1] = { value = entry.name, text = entry.name, translate = false }
     end
-    Drop(ctx, section, "Existing layout variant", "display.variant", values, function() return state.variant end,
+    Drop(ctx, section, "Profile variant", "display.variant", values, function() return state.variant end,
         function(value) state.variant = value end, 20, -30, width - 40)
-    Input(section, "Minimum display width (pixels)", "display.width", 20, -100, (width - 60) / 2, state.width or "0",
+    Input(section, "Minimum display width (px)", "display.width", 20, -100, (width - 60) / 2, state.width or "0",
         function(value) state.width = value end)
     Input(section, "Minimum aspect ratio (width / height)", "display.aspect", (width + 20) / 2, -100,
         (width - 60) / 2, state.aspect or "0", function(value) state.aspect = value end)
-    Input(section, "Maximum display width (pixels)", "display.maxwidth", 20, -164, (width - 60) / 2, state.maxWidth or "32000",
+    Input(section, "Maximum display width (px)", "display.maxwidth", 20, -164, (width - 60) / 2, state.maxWidth or "32000",
         function(value) state.maxWidth = value end)
     Input(section, "Maximum aspect ratio (width / height)", "display.maxaspect", (width + 20) / 2, -164,
         (width - 60) / 2, state.maxAspect or "8", function(value) state.maxAspect = value end)
@@ -226,9 +245,9 @@ local function Display(ctx, section, width)
         Result(W.DisplayRule(state.variant, w, a, mw, ma))
     end, 230)
     Text(section, "Record frame positions and relative scale in the selected variant. Display changes apply only when its match changes.", -268, width)
-    Input(section, "New display layout name", "display.name", 20, -323, width - 40, state.displayName,
+    Input(section, "New display variant name", "display.name", 20, -323, width - 40, state.displayName,
         function(value) state.displayName = value end)
-    Button(section, "Record a layout for this display", "display.record", 20, -383, function()
+    Button(section, "Record a variant for this display", "display.record", 20, -383, function()
         local ok, why = W.BeginDisplayLayout(state.displayName)
         if ok then
             M.ProfileVariantPage.EditorBar(ctx)
@@ -244,7 +263,7 @@ function UI.Owner(page) PAGE = page end
 function UI.Profiles(ctx, builder, width, part)
     PAGE = "profiles"
     if part == "versions" then LazyEditor(ctx, builder, width, "workbench_versions", "Restore points", 220, true, Timeline)
-    elseif part == "display" then LazyEditor(ctx, builder, width, "workbench_display", "Layouts for your display", 440, false, Display)
+    elseif part == "display" then LazyEditor(ctx, builder, width, "workbench_display", "Variants for your display", 440, false, Display)
     elseif part == "review" then
         importReviewShown = ImportReviewValid()
         if importReviewShown then Editor(ctx, builder, width, Import) end

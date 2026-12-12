@@ -84,11 +84,12 @@ local function MSUF_ProfileIO_CheckLocaleReload()
     local _, reloadRequired = namespace.SetLocale(configured)
     if reloadRequired ~= true then return false end
 
-    local menu = namespace.MSUF2 or _G.MSUF2
+    local isOptionsLoaded = MSUF.PublicGlobals and MSUF.PublicGlobals.MSUF_IsOptionsLoaded
+    local menu = (not isOptionsLoaded or isOptionsLoaded() == true) and (namespace.MSUF2 or _G.MSUF2) or nil
     if menu and type(menu.ShowLocaleReloadRequired) == "function" then
         menu.ShowLocaleReloadRequired()
-    elseif _G.print then
-        _G.print("|cffffd700MSUF:|r " .. MSUF.Translate("Menu language changed with the profile. Reload the UI to apply it."))
+    else
+        MSUF.Chat("warn", "Menu language changed with the profile. Reload the UI to apply it.")
     end
     return true
 end

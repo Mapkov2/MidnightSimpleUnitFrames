@@ -1,6 +1,6 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local Specs = M.EditorSpecs
+local Specs, W = M.EditorSpecs, M.Widgets
 
 -- The Texture Layer parts of a unit (7.0 page: Model/MSUF_Menu2_Model_UnitTextureLayer.lua, one set of controls per
 -- texture slot). One row per control and slot: the 23 value controls of the three cards (Setup, HP & Visibility,
@@ -32,6 +32,8 @@ local function Meta(ctx, slot, path, base, unit, step)
     return meta
 end
 local function On(unit, slot) return M.UnitPage.ReadBool(unit, SLOT_PREFIXES[slot] .. "Enabled", false) end
+-- A row of a slot that is off names the slot's switch first; its own rule speaks once the slot is on.
+local function SlotReason(unit, slot) return W.TurnOnReason("Enable Texture Layer", function() return On(unit, slot) end) end
 local function PadActive(unit, slot, direction)
     return M.UnitPage.ReadBool(unit, SLOT_PREFIXES[slot] .. PAD[direction], PAD_DEFAULT[direction])
 end
@@ -73,7 +75,8 @@ end
 -- slider = { low, high, step, whole }, get / set (a composite row), reason / companion (what that composite names),
 -- convert (a write that maps the value first), afterSet (runs after the layer refresh),
 -- master (the Enabled switch, gated by the frame only), dependents (a write re-reads the sibling rows),
--- enabled (the rule that enables the row, besides the slot being on), commitOnBlur, tip.
+-- enabled (the rule that enables the row, besides the slot being on), why (the reason that rule gives, function(unit, slot)),
+-- commitOnBlur, tip.
 local function ValueRow(slot, tab, path, base, kind, default, label, extra)
     extra = extra or {}
     Specs.AddRow(("unit.texture_layer.%s\031%d_%s"):format(path, slot, tab), function(env)
@@ -106,11 +109,12 @@ local function ValueRow(slot, tab, path, base, kind, default, label, extra)
                 end } --[[schema setter: H4.UnitTextureLayer.1, H4.UnitTextureLayer.3]]
             if extra.convert then row.customSetReason = COMPOSITE end
         end
-        return { kind = kind, row = row, values = values, dependents = extra.dependents, switch = extra.switch, silent = true,
+        return { kind = kind, row = row, values = values, dependents = extra.dependents, switch = extra.switch,
             beforeBind = slider and (slider[4] and WholeNumber or M.UsePercentInput) or nil,
             enabled = not extra.master and function()
                 return On(unit, slot) and (not extra.enabled or extra.enabled(unit, slot))
-            end or nil }
+            end or nil,
+            reason = extra.why and W.ReasonChain(SlotReason(unit, slot), extra.why(unit, slot)) or nil }
     end)
 end
 
@@ -162,8 +166,10 @@ local function PadRows(slot)
         local function Any()
             for edge in pairs(PAD) do if PadActive(unit, slot, edge) then return true end end
         end
-        return { title = "Gradient direction", silent = true,
-            enabled = function() return On(unit, slot) and UP.ReadBool(unit, SLOT_PREFIXES[slot] .. "GradientEnabled", false) end,
+        local function GradientOn() return UP.ReadBool(unit, SLOT_PREFIXES[slot] .. "GradientEnabled", false) end
+        return { title = "Gradient direction",
+            enabled = function() return On(unit, slot) and GradientOn() end,
+            reason = W.ReasonChain(SlotReason(unit, slot), W.TurnOnReason("Gradient", GradientOn)),
             lit = function()
                 local lit = {}
                 for edge in pairs(PAD) do lit[edge:upper()] = PadActive(unit, slot, edge) end
@@ -189,7 +195,7 @@ local function BlendModeConvert(value) return value and "ADD" or "BLEND" end
 for slot = 1, 3 do
     -- Setup
     ValueRow(slot, "setup", "enabled", "Enabled", "toggle", false, "Enable Texture Layer", { master = true, dependents = true })
-    ValueRow(slot, "setup", "texture", "Texture", "dropdown", "", "Texture (SharedMedia)",
+    ValueRow(slot, "setup", "texture", "Texture", "dropdown", "", "Texture",
         { values = function() return M.StatusBarTextureItems("Same as bar texture") end })
     ValueRow(slot, "setup", "customtexturepath", "CustomTexturePath", "textinput", "", "Custom texture path",
         { commitOnBlur = true, set = SetCustomPath, companion = "SourceMode" })
@@ -217,11 +223,19 @@ for slot = 1, 3 do
     ValueRow(slot, "rules", "healththreshold", "HealthThreshold", "slider", 0.35, "HP threshold", {
         slider = { 0.01, 1, 0.01 },
         enabled = function(unit) local _, used = Conditions(unit, slot) return used end,
+        why = function(unit)
+            return W.SetValueReason("Show by health", "Below threshold", function() local _, used = Conditions(unit, slot) return used end)
+        end,
     })
     ValueRow(slot, "rules", "healthabovemode", "HealthAboveMode", "dropdown", "HEALTH", "Color above threshold", {
         choices = "aboveThreshold",
         dependents = true,
         enabled = function(unit) return (Conditions(unit, slot)) end,
+        why = function(unit)
+            local function Read(field, default) return M.UnitPage.GetConf(unit)[SLOT_PREFIXES[slot] .. field] or default end
+            return W.ReasonChain(W.SetValueReason("Color mode", "HP gradient", function() return Read("ColorMode", "CUSTOM") == "HEALTH" end),
+                W.SetValueReason("Show by health", "Any health", function() return Read("HealthCondition", "ANY") ~= "BELOW" end))
+        end,
         tip = { "Color above threshold",
             "With HP gradient selected, choose what the texture uses after it passes the threshold.", { hook = true } },
     })
@@ -234,6 +248,9 @@ for slot = 1, 3 do
     ValueRow(slot, "rules", "healthlowalpha", "HealthLowAlpha", "slider", 1, "Opacity below threshold", {
         slider = { 0, 1, 0.05 },
         enabled = function(unit) local _, _, low = Conditions(unit, slot) return low end,
+        why = function(unit)
+            return W.TurnOnReason("Change opacity below threshold", function() local _, _, low = Conditions(unit, slot) return low end)
+        end,
     })
     ValueRow(slot, "rules", "combat_state", "Visibility", "dropdown", "ALWAYS", "Combat state",
         { choices = "visibility", get = ReadVisibility, set = SetVisibility, companion = "TargetOnly", reason = NORMALIZES })

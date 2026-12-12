@@ -231,14 +231,21 @@ function Reset.Prompt(ui, part)
     if not Active(ui, part, scope, db) then return false end
     local factory = M.UnitSectionsShared.FactoryProfile()
     if not factory then return false end
-    local candidates, changes, names = {}, {}, {}
+    local candidates, changes, names, uses = {}, {}, {}, {}
     Changes(ui, part, candidates, factory)
     for _, change in ipairs(candidates) do
         if Binding(change, part.resetScope or scope) then
             changes[#changes + 1] = change
             local s = change.setting
-            if #names < 7 then names[#names + 1] = s.localizedLabel and s.label or M.Tr(s.label) end
+            uses[s.label] = (uses[s.label] or 0) + 1
         end
+    end
+    -- A label two blocks share ("Foreground" of the health and the power bar) names its block too.
+    for i = 1, math.min(#changes, 7) do
+        local s = changes[i].setting
+        local name = s.localizedLabel and s.label or M.Tr(s.label)
+        if uses[s.label] > 1 and s.detailGroup then name = M.Format("%s (%s)", name, M.Tr(s.detailGroup)) end
+        names[i] = name
     end
     if #changes == 0 then return false end
     if #changes > #names then names[#names + 1] = M.Format("and %d more", #changes - #names) end

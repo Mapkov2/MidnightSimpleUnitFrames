@@ -815,8 +815,6 @@ do
     end
 
     local function MSUF_Tooltip_OpenTooltipSettings()
-        MSUF_Tooltip_OpenMiscSettings()
-
         local function OpenSection()
             local menu = Optional("MSUF2")
             local search = menu and menu.Search
@@ -828,6 +826,11 @@ do
             end
         end
 
+        if MSUF.OpenOptionsFromLauncher then
+            MSUF.OpenOptionsFromLauncher("opt_misc", OpenSection)
+            return
+        end
+        MSUF_Tooltip_OpenMiscSettings()
         C_Timer.After(0, OpenSection)
     end
 

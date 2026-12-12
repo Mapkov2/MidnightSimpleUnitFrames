@@ -197,11 +197,12 @@ local function ClearProfileHistory() if M.ClearHistory then M.ClearHistory() end
 --- translated exactly once here (the status line gets the translated text).
 local function PrintProfileMessage(color, message, ...)
     message = M.Format(tostring(message or ""), ...)
+    local danger = tostring(color or ""):find("ff0000", 1, true) ~= nil
     if M.ShowStatusFeedback then
-        local kind = tostring(color or ""):find("ff0000", 1, true) and "danger" or "info"
-        M.ShowStatusFeedback(message, kind, kind == "danger" and 2.0 or 1.7, true)
+        M.ShowStatusFeedback(message, danger and "danger" or "info", danger and 2.0 or 1.7, true)
     end
-    print((color or "|cffffd700") .. "MSUF:|r " .. message)
+    -- The chat copy in the shared tones: a red caller is an error, every other line is information.
+    MSUF.Chat(danger and "error" or "info", message)
 end
 -- M.BlockCombatAction (MSUF_Menu2_Bindings.lua) loads before every page.
 local function BlockCombatAction()
@@ -460,21 +461,22 @@ end
 -- StaticPopupDialogs.
 local ProfilePrompts = {}
 local RESET_PROFILE_TEXT = "Reset profile '%s' to defaults?\n\n"
-    .. "This resets the entire selected profile to the current MSUF factory defaults. Every menu in that profile will be affected."
+    .. "This resets the entire selected profile to the current MSUF factory defaults. Every menu in that profile will be affected. "
+    .. "This cannot be undone."
 local DELETE_PROFILE_TEXT = "Delete profile '%s'?\n\nThis removes the selected profile from MSUF. Other profiles are not affected, "
     .. "but this profile cannot be restored unless you exported or copied it first."
 function ProfilePrompts.ConfirmReset(name, after)
     M.ShowPrompt("MSUF2_CONFIRM_RESET_PROFILE", {
         text = string.format(M.Tr(RESET_PROFILE_TEXT), name),
-        accept = YES or M.Tr("Yes"),
-        cancel = NO or M.Tr("No"),
+        accept = M.Tr("Reset"),
+        cancel = CANCEL or M.Tr("Cancel"),
         onAccept = function()
             if BlockCombatAction() then return end
             MSUF.Require("MSUF_ResetProfile", FILE)(name)
             ClearProfileHistory()
             if M.RequestGeneralDomains then M.RequestGeneralDomains("MSUF2_PROFILE_RESET", { preview = true, applyAll = false, notify = false }) end
             after()
-            MSUF.Require("MSUF_ShowReloadRecommendedPopup", FILE)("Profile reset")
+            MSUF.Require("MSUF_ShowReloadRecommendedPopup", FILE)("The profile reset")
         end,
     })
 end
@@ -491,12 +493,10 @@ function ProfilePrompts.ConfirmDelete(name, after)
         end,
     })
 end
+-- The profile is saved and applied live already, so "Not now" is safe: the reload only
+-- settles what is built at load time.
 local function ShowProfileRestartPrompt(id, text)
-    M.ShowPrompt(id, {
-        text = text .. "\n\n" .. M.Tr("Requires a UI reload."),
-        accept = RELOADUI or M.Tr("Reload"), cancel = M.Tr("Not now"),
-        reload = true,
-    })
+    M.ShowReloadPrompt(id, text .. "\n\n" .. M.Tr("The profile takes full effect only after a reload.\n\nReload now?"))
 end
 local function ShowImportReloadPrompt(profileName, expectedLayout, failure)
     local text = profileName
@@ -595,7 +595,7 @@ function ProfilesPage.Prepare(ctx)
             local any = false
             for _, enabled in pairs(selected) do if enabled == true then any = true end end
             if not any then
-                if M.ShowStatusFeedback then M.ShowStatusFeedback("Select at least one unitframe.", "danger", 1.8) end
+                if M.ShowStatusFeedback then M.ShowStatusFeedback("Select at least one unit frame.", "danger", 1.8) end
                 return false
             end
         end
@@ -703,16 +703,11 @@ function ProfilesPage.Hero(state)
     accent:SetPoint("BOTTOMLEFT", hero, "BOTTOMLEFT", 0, 2)
     accent:SetWidth(4)
     accent:SetColorTexture(T.colors.accent[1], T.colors.accent[2], T.colors.accent[3], 0.96)
-    local profileMark = T.Panel(hero, nil, T.colors.panel2, T.colors.accent)
-    profileMark:SetSize(54, 54)
-    profileMark:SetPoint("TOPLEFT", hero, "TOPLEFT", 20, -24)
-    local markText = AP.Row(nil, profileMark, { "font", "advancedprofiles.markText.3", nil, { "GameFontNormalLarge", "P", T.colors.text } })
-    markText:SetPoint("CENTER")
-    AP.LabelAt(hero, "ACTIVE PROFILE", 92, -21, 280, "GameFontDisableSmall", T.colors.accent)
+    AP.LabelAt(hero, "Active profile", 20, -21, 280, "GameFontDisableSmall", T.colors.accent)
     local activeName = AP.Row(nil, hero, { "font", "advancedprofiles.activeName.4", nil, { "GameFontNormalLarge", "", T.colors.text, "section" } })
-    activeName:SetPoint("TOPLEFT", hero, "TOPLEFT", 92, -43)
+    activeName:SetPoint("TOPLEFT", hero, "TOPLEFT", 20, -43)
     activeName:SetWidth(300)
-    AP.LabelAt(hero, "Used by this character  \194\183  Account-wide profile", 92, -76, 360,
+    AP.LabelAt(hero, "Used by this character  \194\183  Account-wide profile", 20, -76, 360,
         "GameFontDisableSmall", T.colors.muted)
 
     local profileCountPill = StatusPill(hero, 104, "count")
@@ -724,7 +719,7 @@ function ProfilesPage.Hero(state)
     safetyPill:SetPoint("TOPLEFT", hero, "TOPLEFT", heroPillX, compactHero and -132 or -64)
 
     local heroTransfer = AP.Row(nil, hero, { "button", "advancedprofiles.heroExport.5", nil,
-        { "Import & Export", 168, T.controlHeights.buttonHero, { noSearch = true } } })
+        { "Import and export", 168, T.controlHeights.buttonHero, { noSearch = true } } })
     local heroSwitch = AP.Row(nil, hero, { "button", "advancedprofiles.heroSwitch.6", nil,
         { "Switch profile", 168, T.controlHeights.buttonHero, { noSearch = true } } })
     heroTransfer._msuf2HeightRole, heroSwitch._msuf2HeightRole = "buttonHero", "buttonHero"
@@ -901,15 +896,20 @@ local function BuildCreateRow(state)
         end
         return prepared
     end
+    -- An empty name creates nothing; the click says so instead of doing nothing.
+    local function TypedName()
+        local name = Trim(nameInput:GetText())
+        if name ~= "" then return name end
+        M.ShowStatusFeedback("Enter a name for the new profile first.", "warning", 2)
+    end
     local create = ProfileButton(createCard, "Create profile", function()
         if BlockCombatAction() then return end
-        local name = Trim(nameInput:GetText())
-        if name and name ~= "" then
-            local created = MSUF.Require("MSUF_CreateProfile", FILE)(name)
-            if created == true then
-                MSUF.Require("MSUF_SwitchProfile", FILE)(name)
-                ClearProfileHistory()
-            end
+        local name = TypedName()
+        if not name then return end
+        local created = MSUF.Require("MSUF_CreateProfile", FILE)(name)
+        if created == true then
+            MSUF.Require("MSUF_SwitchProfile", FILE)(name)
+            ClearProfileHistory()
         end
         M.profileCreateCopyName = ""
         nameInput:SetText("")
@@ -917,15 +917,14 @@ local function BuildCreateRow(state)
     end, nil, "profile.create", false, PrepareProfileName, ProfileWasCreated, nil, createButtonW)
     local copy = ProfileButton(createCard, "Copy current profile", function()
         if BlockCombatAction() then return end
-        local name = Trim(nameInput:GetText())
-        if name and name ~= "" then
-            local copied = MSUF.Require("MSUF_CopyProfile", FILE)(ActiveProfileName(), name)
-            if copied then MSUF.Require("MSUF_SwitchProfile", FILE)(name) end
-            ClearProfileHistory()
-            M.profileCreateCopyName = ""
-            nameInput:SetText("")
-            RefreshAfterProfileChange(ctx)
-        end
+        local name = TypedName()
+        if not name then return end
+        local copied = MSUF.Require("MSUF_CopyProfile", FILE)(ActiveProfileName(), name)
+        if copied then MSUF.Require("MSUF_SwitchProfile", FILE)(name) end
+        ClearProfileHistory()
+        M.profileCreateCopyName = ""
+        nameInput:SetText("")
+        RefreshAfterProfileChange(ctx)
     end, nil, "profile.copy_current", false, PrepareProfileName, ProfileWasCreated, nil, createButtonW)
     return nameInput, create, copy, createFieldW
 end
@@ -934,7 +933,7 @@ end
 local function BuildDangerRow(state)
     local ctx, dangerPanel, ProfileButton = state.ctx, state.dangerPanel, state.ProfileButton
     local dangerButtonW = max(140, min(250, floor((state.dangerW - 54) / 2)))
-    local reset = ProfileButton(dangerPanel, "Reset to defaults", function()
+    local reset = ProfileButton(dangerPanel, "Reset this profile", function()
         if BlockCombatAction() then return end
         if M.ShowPageResetConfirm then
             M.ShowPageResetConfirm("profiles")
@@ -1169,14 +1168,14 @@ function ProfilesPage.ImportExport(state, io)
     local stringCard = AP.Row(nil, io, { "card", "advancedprofiles.stringCard.22", nil, { "Profile string",
         "Paste the full profile string here, or use Export to create a string to copy.",
         stringCardX, stringCardY, stringCardW, stringCardH } })
-    local actionsCard = AP.Row(nil, io, { "card", "advancedprofiles.actionsCard.23", nil, { "Export & import",
+    local actionsCard = AP.Row(nil, io, { "card", "advancedprofiles.actionsCard.23", nil, { "Export and import",
         "Choose where to import a profile, or export one to share or save.",
         actionsCardX, actionsCardY, actionsCardW, actionsCardH } })
     local ioButtonW = max(140, min(240, floor((actionsCardW - 40 - buttonGap) / 2)))
     local exportKindW = min(280, max(180, stringCardW - 40))
     local exportValues = ProfileExportValues()
-    for _, item in ipairs(VT("unitframe", "Unitframes", "castbar", "Castbars", "colors", "Colors",
-        "gameplay", "Gameplay", "groupframe", "Party/Raid Frames", "unitselection", "Selected unitframes")) do
+    for _, item in ipairs(VT("unitframe", "Unit frames", "castbar", "Castbars", "colors", "Colors",
+        "gameplay", "Gameplay", "groupframe", "Group frames", "unitselection", "Selected unit frames")) do
         exportValues[#exportValues + 1] = item
     end
     local exportKind = AP.Row(nil, stringCard, { "dropdown", "advancedprofiles.exportKind.24", nil,
@@ -1544,12 +1543,12 @@ local function TrackImportBadges(state, io)
     local EXPORT_KIND_LABELS = {
         all = SuiteExportAvailable() and "MSUF only" or "Full profile",
         suite_all = "MSUF + Suite",
-        unitframe = "Unitframes",
-        unitselection = "Selected unitframes",
+        unitframe = "Unit frames",
+        unitselection = "Selected unit frames",
         castbar = "Castbars",
         colors = "Colors",
         gameplay = "Gameplay",
-        groupframe = "Party/Raid Frames",
+        groupframe = "Group frames",
     }
     local function RefreshImportBadges()
         local createNew = M.profileImportCreateNew == true
@@ -1678,7 +1677,7 @@ function ProfilesPage.ImportSection(state)
         state.io = io
         TrackImportBadges(state, io)
     end
-    state.b:LazyCollapsibleSection("profiles_io", "Import & Export", state.ioWide and 504 or 866, false, function(io)
+    state.b:LazyCollapsibleSection("profiles_io", "Import and export", state.ioWide and 504 or 866, false, function(io)
         ProfilesPage.ImportExport(state, io)
         ProfilesPage.ImportActions(state)
     end, { shell = Shell, deferOpen = true })
@@ -1704,7 +1703,7 @@ function ProfilesPage.UnitSelection(state)
 end
 function ProfilesPage.UnitToggles(state, section, labels, rows)
     AP.Row(nil, section, { "text", "advancedprofiles.text.31", nil,
-        { "Choose which frames to include when exporting Selected unitframes.",
+        { "Choose which frames to include when exporting Selected unit frames.",
         20, -44, max(220, state.contentW - 40), T.colors.muted } })
     M.profileExportUnits = M.profileExportUnits or { player = true }
     local index = 0
@@ -1771,7 +1770,7 @@ local function BuildModules(ctx)
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
 M.RegisterPage("profiles", {
-    title = "MSUF Profiles", build = ProfilesPage.Build, version = 7, refreshInPlace = true,
+    title = "Profiles", build = ProfilesPage.Build, version = 7, refreshInPlace = true,
     variantKey = function() return M.resumeUnitFrameSetupOnImport and "setup-import" or "regular" end,
 })
-M.RegisterPage("modules", { title = "MSUF Modules", build = BuildModules })
+M.RegisterPage("modules", { title = "Modules", build = BuildModules })

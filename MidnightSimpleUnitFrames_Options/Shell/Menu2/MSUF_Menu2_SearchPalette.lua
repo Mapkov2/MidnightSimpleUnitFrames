@@ -431,7 +431,7 @@ local function CreatePaletteController(parent, searchBox, standalone)
         self.busyIndicator:SetPending(pending and visible == 0)
         self.status:SetPoint("TOPLEFT", palette, "TOPLEFT", pending and 40 or 12, -(HEADER_H + 10))
         if visible == 0 then
-            self.status:SetText(pending and Tr("Searching settings...") or Tr("No exact setting found."))
+            self.status:SetText(pending and Tr("Searching settings…") or Tr("No setting matches."))
         end
 
         self.moreResults:SetShown(not pending)

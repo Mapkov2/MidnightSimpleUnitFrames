@@ -189,11 +189,11 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
 
         if type(auras) ~= "table" then return nil, nil end
         if auras.enabled == nil then auras.enabled = true end
-        Default(auras, "showPlayer", false)
-        Default(auras, "showPet", true)
-        Default(auras, "showTarget", true)
-        Default(auras, "showFocus", false)
-        Default(auras, "showBoss", true)
+        if auras.showPlayer == nil then auras.showPlayer = false end
+        if auras.showPet == nil then auras.showPet = true end
+        if auras.showTarget == nil then auras.showTarget = true end
+        if auras.showFocus == nil then auras.showFocus = false end
+        if auras.showBoss == nil then auras.showBoss = true end
         if type(auras.perUnit) ~= "table" then auras.perUnit = {} end
         if type(shared) ~= "table" then
             shared = {}

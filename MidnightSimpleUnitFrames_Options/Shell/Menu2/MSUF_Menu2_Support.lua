@@ -157,72 +157,120 @@ local function EnsureGeneral()
     db.general = type(db.general) == "table" and db.general or {}
     return db.general
 end
+local DEFAULT_TOOLTIP_TITLE_COLOR = { 1, 1, 1 }
+local DEFAULT_TOOLTIP_BODY_COLOR = { 0.80, 0.86, 1.00 }
+local EMPTY_TOOLTIP_OPTS = {}
+local function ResolveTooltipText(value, ownerFrame)
+    if type(value) == "function" then return value(ownerFrame) end
+    return value
+end
+local function ShowTooltipBody(self, widget, title, body, owner, titleColor, bodyColor, enabledFn, titleAsLine)
+    -- A disabled control explains why; the reason rides on this tooltip.
+    local Widgets = M.Widgets
+    local reason = Widgets and Widgets.DisabledReasonText and Widgets.DisabledReasonText(widget)
+    if enabledFn and not enabledFn(self) then
+        if not reason then return end
+        GameTooltip:SetOwner(self, owner)
+        local resolved = ResolveTooltipText(title, self)
+        if resolved and resolved ~= "" then GameTooltip:SetText(Tr(resolved), titleColor[1] or 1, titleColor[2] or 1, titleColor[3] or 1) end
+        GameTooltip:AddLine(reason, 1, 0.82, 0.35, true)
+        GameTooltip:Show()
+        return
+    end
+    local resolvedTitle = ResolveTooltipText(title, self)
+    local resolvedBody = ResolveTooltipText(body, self)
+    GameTooltip:SetOwner(self, owner)
+    if resolvedTitle and resolvedTitle ~= "" then
+        if titleAsLine then
+            GameTooltip:AddLine(Tr(resolvedTitle), titleColor[1] or 1, titleColor[2] or 1, titleColor[3] or 1, titleColor[4])
+        else
+            GameTooltip:SetText(Tr(resolvedTitle), titleColor[1] or 1, titleColor[2] or 1, titleColor[3] or 1, titleColor[4])
+        end
+    end
+    if resolvedBody and resolvedBody ~= "" then GameTooltip:AddLine(Tr(resolvedBody), bodyColor[1] or 0.80, bodyColor[2] or 0.86,
+        bodyColor[3] or 1.00, true) end
+    -- A dropdown value cut short in its field is shown in full here.
+    local overflowValue
+    if Widgets and Widgets.DropdownOverflowText then overflowValue = select(2, Widgets.DropdownOverflowText(widget)) end
+    if overflowValue then GameTooltip:AddLine(overflowValue, 1, 1, 1, true) end
+    if reason then GameTooltip:AddLine(reason, 1, 0.82, 0.35, true) end
+    GameTooltip:Show()
+end
+local function SharedShowTooltip(self)
+    if not GameTooltip then return end
+    local list = self._msuf2TTList
+    if list then
+        for i = 1, #list do
+            local s = list[i]
+            ShowTooltipBody(self, s.widget, s.title, s.body, s.owner, s.titleColor, s.bodyColor, s.enabled, s.titleAsLine)
+        end
+        return
+    end
+    ShowTooltipBody(self, self._msuf2TTWidget or self, self._msuf2TTTitle, self._msuf2TTBody,
+        self._msuf2TTOwner or "ANCHOR_RIGHT", self._msuf2TTTitleColor or DEFAULT_TOOLTIP_TITLE_COLOR,
+        self._msuf2TTBodyColor or DEFAULT_TOOLTIP_BODY_COLOR, self._msuf2TTEnabled, self._msuf2TTTitleAsLine == true)
+end
+local function SharedHideTooltip()
+    if GameTooltip then GameTooltip:Hide() end
+end
+local function WireTooltipTarget(target, widget, title, body, opts)
+    local owner = opts.owner or "ANCHOR_RIGHT"
+    local titleColor = opts.titleColor or DEFAULT_TOOLTIP_TITLE_COLOR
+    local bodyColor = opts.bodyColor or DEFAULT_TOOLTIP_BODY_COLOR
+    local enabled = opts.enabled
+    local titleAsLine = opts.titleAsLine == true
+    if opts.hook and target.HookScript then
+        if target._msuf2TooltipTarget and (enabled ~= nil or target._msuf2TTEnabled ~= nil or target._msuf2TTList ~= nil) then
+            local list = target._msuf2TTList
+            if not list then
+                list = { {
+                    widget = target._msuf2TTWidget, title = target._msuf2TTTitle, body = target._msuf2TTBody,
+                    owner = target._msuf2TTOwner, titleColor = target._msuf2TTTitleColor,
+                    bodyColor = target._msuf2TTBodyColor, enabled = target._msuf2TTEnabled,
+                    titleAsLine = target._msuf2TTTitleAsLine,
+                } }
+                target._msuf2TTList = list
+            end
+            list[#list + 1] = {
+                widget = widget, title = title, body = body, owner = owner,
+                titleColor = titleColor, bodyColor = bodyColor, enabled = enabled, titleAsLine = titleAsLine,
+            }
+        else
+            target._msuf2TTList = nil
+            target._msuf2TTWidget, target._msuf2TTTitle, target._msuf2TTBody = widget, title, body
+            target._msuf2TTOwner, target._msuf2TTTitleColor, target._msuf2TTBodyColor = owner, titleColor, bodyColor
+            target._msuf2TTEnabled, target._msuf2TTTitleAsLine = enabled, titleAsLine
+        end
+        target._msuf2TooltipTarget = true
+        if not target._msuf2TooltipHooked then
+            target._msuf2TooltipHooked = true
+            target:HookScript("OnEnter", SharedShowTooltip)
+            target:HookScript("OnLeave", SharedHideTooltip)
+        end
+    elseif target.SetScript then
+        target._msuf2TooltipTarget = true
+        target._msuf2TTList = nil
+        target._msuf2TTWidget, target._msuf2TTTitle, target._msuf2TTBody = widget, title, body
+        target._msuf2TTOwner, target._msuf2TTTitleColor, target._msuf2TTBodyColor = owner, titleColor, bodyColor
+        target._msuf2TTEnabled, target._msuf2TTTitleAsLine = enabled, titleAsLine
+        target:SetScript("OnEnter", SharedShowTooltip)
+        target:SetScript("OnLeave", SharedHideTooltip)
+    end
+end
 local function AddTooltip(widget, title, body, opts)
     if not (widget and (widget.SetScript or widget.HookScript)) then return widget end
-    opts = opts or {}
+    opts = opts or EMPTY_TOOLTIP_OPTS
     if not opts.autoHelp and M.SetSearchTooltipText then M.SetSearchTooltipText(widget, title, body) end
-    local owner = opts.owner or "ANCHOR_RIGHT"
-    local titleColor = opts.titleColor or { 1, 1, 1 }
-    local bodyColor = opts.bodyColor or { 0.80, 0.86, 1.00 }
-    local function ResolveText(value, ownerFrame)
-        if type(value) == "function" then return value(ownerFrame) end
-        return value
-    end
     -- The first explicit tooltip claims the widget, so the search layer's
     -- automatic help tooltip never doubles it; an automatic one yields to a
     -- later explicit call (its handler then stays silent).
     if opts.autoHelp then
-        widget._msuf2TooltipWired = widget._msuf2TooltipWired or "auto"
+        if widget._msuf2TooltipWired == "manual" then return widget end
+        widget._msuf2TooltipWired = "auto"
     else
         widget._msuf2TooltipWired = "manual"
     end
-    local function ShowTooltip(self)
-        if not GameTooltip then return end
-        -- A disabled control explains why; the reason rides on this tooltip.
-        local Widgets = M.Widgets
-        local reason = Widgets and Widgets.DisabledReasonText and Widgets.DisabledReasonText(widget)
-        if opts.enabled and not opts.enabled(self) then
-            if not reason then return end
-            GameTooltip:SetOwner(self, owner)
-            local resolved = ResolveText(title, self)
-            if resolved and resolved ~= "" then GameTooltip:SetText(Tr(resolved), titleColor[1] or 1, titleColor[2] or 1, titleColor[3] or 1) end
-            GameTooltip:AddLine(reason, 1, 0.82, 0.35, true)
-            GameTooltip:Show()
-            return
-        end
-        local resolvedTitle = ResolveText(title, self)
-        local resolvedBody = ResolveText(body, self)
-        GameTooltip:SetOwner(self, owner)
-        if resolvedTitle and resolvedTitle ~= "" then
-            if opts.titleAsLine then
-                GameTooltip:AddLine(Tr(resolvedTitle), titleColor[1] or 1, titleColor[2] or 1, titleColor[3] or 1, titleColor[4])
-            else
-                GameTooltip:SetText(Tr(resolvedTitle), titleColor[1] or 1, titleColor[2] or 1, titleColor[3] or 1, titleColor[4])
-            end
-        end
-        if resolvedBody and resolvedBody ~= "" then GameTooltip:AddLine(Tr(resolvedBody), bodyColor[1] or 0.80, bodyColor[2] or 0.86,
-            bodyColor[3] or 1.00, true) end
-        -- A dropdown value cut short in its field is shown in full here.
-        local overflowValue
-        if Widgets and Widgets.DropdownOverflowText then overflowValue = select(2, Widgets.DropdownOverflowText(widget)) end
-        if overflowValue then GameTooltip:AddLine(overflowValue, 1, 1, 1, true) end
-        if reason then GameTooltip:AddLine(reason, 1, 0.82, 0.35, true) end
-        GameTooltip:Show()
-    end
-    local function HideTooltip()
-        if GameTooltip then GameTooltip:Hide() end
-    end
-    local function Wire(target)
-        target._msuf2TooltipTarget = true
-        if opts.hook and target.HookScript then
-            target:HookScript("OnEnter", ShowTooltip)
-            target:HookScript("OnLeave", HideTooltip)
-        elseif target.SetScript then
-            target:SetScript("OnEnter", ShowTooltip)
-            target:SetScript("OnLeave", HideTooltip)
-        end
-    end
-    Wire(widget)
+    WireTooltipTarget(widget, widget, title, body, opts)
     if opts.labelHit and widget._msuf2LabelHit and widget._msuf2LabelHit ~= widget then
         if opts.labelHitWhenDisabled then
             widget._msuf2KeepLabelHitMouseWhenDisabled = true
@@ -231,7 +279,7 @@ local function AddTooltip(widget, title, body, opts)
                 widget._msuf2LabelHit:EnableMouse(true)
             end
         end
-        Wire(widget._msuf2LabelHit)
+        WireTooltipTarget(widget._msuf2LabelHit, widget, title, body, opts)
     end
     return widget
 end
@@ -1247,35 +1295,28 @@ local function GetNextTip()
     return tip, index, count
 end
 ExportPublic("MSUF_GetNextTip", GetNextTip)
-local pendingReloadRecommendedLabel
-local function ShowReloadRecommendedPopup(label)
-    if BlockConfigCombatLocked(false) then return end
-    pendingReloadRecommendedLabel = tostring(label or "")
-    if pendingReloadRecommendedLabel == "" then pendingReloadRecommendedLabel = "these changes" end
-    pendingReloadRecommendedLabel = Tr(pendingReloadRecommendedLabel)
-    M.ShowPrompt("MSUF_RELOAD_RECOMMENDED", {
-        text = string.format(Tr("MSUF recommends reloading the UI to ensure all changes apply correctly.\n\nApply: %s\n\nReload now?"),
-            pendingReloadRecommendedLabel),
+-- Every reload offer of the menu: the reason as one sentence, then "Reload now?";
+-- "Reload" and "Not now", and Escape is "Not now". The setting is already saved,
+-- so declining only leaves the full effect for the next reload.
+function M.ShowReloadPrompt(key, text)
+    return M.ShowPrompt(key, {
+        text = text,
         accept = RELOAD or Tr("Reload"),
-        cancel = CANCEL or Tr("Not now"),
-        onAccept = function()
-            pendingReloadRecommendedLabel = nil
-            ReloadUI()
-        end,
-        onCancel = function() pendingReloadRecommendedLabel = nil end,
+        cancel = Tr("Not now"),
+        reload = true,
     })
 end
+-- label: what changed, as the subject of the sentence ("The profile reset").
+local function ShowReloadRecommendedPopup(label)
+    if BlockConfigCombatLocked(false) then return end
+    label = tostring(label or "")
+    M.ShowReloadPrompt("MSUF_RELOAD_RECOMMENDED", string.format(Tr("%s takes full effect only after a reload.\n\nReload now?"),
+        Tr(label ~= "" and label or "This change")))
+end
 ExportPublic("MSUF_ShowReloadRecommendedPopup", ShowReloadRecommendedPopup)
--- Escape does not answer it: a menu-owned prompt (M.ShowPrompt).
 local function ShowGroupFrameReloadRequiredPopup()
-    return M.ShowPrompt("MSUF2_GROUPFRAMES_RELOAD_REQUIRED", {
-        text = Tr("Group frames were enabled or disabled.\n\nA UI reload is required to fully apply this change.\n\nReload now?"),
-        accept = RELOAD or Tr("Reload"),
-        cancel = CANCEL or Tr("Not now"),
-        hideOnEscape = false,
-        reload = true,
-        reloadCombatMessage = Tr("|cffff5555MSUF|r: Can't reload UI in combat. Leave combat, then type /reload."),
-    })
+    return M.ShowReloadPrompt("MSUF2_GROUPFRAMES_RELOAD_REQUIRED",
+        Tr("Turning group frames on or off takes full effect only after a reload.\n\nReload now?"))
 end
 ExportPublic("MSUF_ShowGroupFrameReloadRequiredPopup", ShowGroupFrameReloadRequiredPopup)
 -- One popup for every link: frames are never freed, and a new named frame,
@@ -1400,11 +1441,24 @@ end
 M.TrimText = TrimText
 
 -- Registration-time lookup only; delayed builders keep their own page owner.
+local findPageEntryWalk = {}
 function M.FindPageEntry(widget)
+    local count = 0
     while widget do
         local entry = widget._msuf2PageEntry
-        if entry then return entry end
+        if entry then
+            for i = 1, count do
+                findPageEntryWalk[i]._msuf2PageEntry = entry
+                findPageEntryWalk[i] = nil
+            end
+            return entry
+        end
+        count = count + 1
+        findPageEntryWalk[count] = widget
         widget = widget.GetParent and widget:GetParent()
+    end
+    for i = 1, count do
+        findPageEntryWalk[i] = nil
     end
 end
 function M.PageKeyForWidget(widget)

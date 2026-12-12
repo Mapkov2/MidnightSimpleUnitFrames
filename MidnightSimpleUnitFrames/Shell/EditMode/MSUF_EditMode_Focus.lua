@@ -224,6 +224,9 @@ end
 local function OpenMenuPage(pageKey)
     local M = Menu2()
     if M and type(M.MarkMenuDataDirty) == "function" then M.MarkMenuDataDirty("EDIT_MODE_ENTRY") end
+    if MSUF.OpenOptionsFromLauncher then
+        return MSUF.OpenOptionsFromLauncher(pageKey) ~= false
+    end
     -- Options entry points (load-on-demand; the options loader forwards them).
     local openWindow = MSUF.Optional("MSUF_OpenStandaloneOptionsWindow")
     local openPage = not openWindow and MSUF.Optional("MSUF_OpenPage")

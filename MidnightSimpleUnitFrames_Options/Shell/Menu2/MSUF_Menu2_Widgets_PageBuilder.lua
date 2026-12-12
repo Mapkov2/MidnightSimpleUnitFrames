@@ -861,6 +861,9 @@ function PageBuilderStages.InstallCollapsibleSection(b, ctx)
         body._msuf2SectionId = sectionId
         body._msuf2PageKey = tostring(ctx.key or "")
         if ctx.entry then
+            outer._msuf2PageEntry = ctx.entry
+            header._msuf2PageEntry = ctx.entry
+            body._msuf2PageEntry = ctx.entry
             ctx.entry.sections = ctx.entry.sections or {}
             ctx.entry.sections[sectionId] = body
         end
@@ -1097,6 +1100,7 @@ end
 function PageBuilderStages.InstallSectionMethods(b, ctx, UpdateContentHeight)
     function b:Header(title, subtitle, height)
         local section = T.Panel(self.parent, nil, T.colors.panel2, T.colors.border)
+        if ctx and ctx.entry then section._msuf2PageEntry = ctx.entry end
         SetSearchTitle(section, title)
         RegisterSearchObject(section, title, "section")
         section:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x, self.y)
@@ -1184,6 +1188,7 @@ function W.PageBuilder(ctx, opts)
         layoutEntries = {},
     }
     if type(ctx) == "table" then
+        if ctx.entry and b.parent and not b.parent._msuf2PageEntry then b.parent._msuf2PageEntry = ctx.entry end
         ctx._msuf2PageBuilders = ctx._msuf2PageBuilders or {}
         ctx._msuf2PageBuilders[#ctx._msuf2PageBuilders + 1] = b
     end

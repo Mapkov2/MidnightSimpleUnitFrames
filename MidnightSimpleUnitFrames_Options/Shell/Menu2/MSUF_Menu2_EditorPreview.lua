@@ -360,10 +360,12 @@ local function HideMark(box)
     local mark = box._msuf2RegionMark
     if mark and mark:IsShown() then mark:Hide() end
 end
--- A new pick, a handle selection or a new scope: the mark and the part it follows both go.
+-- A new pick, a handle selection or a new scope: the mark and the part it follows both go, and so does the part the bar names.
 local function ClearMark(box)
     box._msuf2MarkedPart = nil
     HideMark(box)
+    local bar = box._msuf2SelectionBar
+    if bar then bar.partName = nil end
 end
 EditorPreview.ClearMark = ClearMark
 -- The first region of the list that is on show; a prediction or absorb bar is marked where it fills (its bar texture). The last
@@ -487,7 +489,9 @@ function EditorPreview.SelectPart(tab, part, setting)
     for _, handle in ipairs((group and box._handleList or box.handles) or {}) do
         if Matches(tab, part, handle) and M.PreviewSelectionBar.SelectHandle(box, handle) then return EditorPreview.Focus(box, handle) end
     end
-    -- No handle of its own: the selection a previous pick left goes (it would still mark another element), the region takes the mark.
+    -- No handle of its own: the bar names the part, the selection a previous pick left goes (it would still mark another element; its
+    -- repaint shows the name, so the bar paints once), and the region takes the mark.
+    M.PreviewSelectionBar.NamePart(box, part)
     if box._selectedHandle then M.PreviewSelectionBar.Deselect(box) end
     if REGION_PARTS[part] then
         box._msuf2MarkedPart = part

@@ -8,8 +8,8 @@ for _, scope in ipairs(SCOPES) do
     if scope ~= "all frames" then UNIT_SCOPES[#UNIT_SCOPES + 1] = scope end
 end
 local DEFAULTS_SCOPES = { "all frames" }
-local labels = { ["all frames"] = "Frame Defaults", player = "Player", target = "Target", targettarget = "Target of Target",
-    focus = "Focus", focustarget = "Focus Target", pet = "Pet", pettarget = "Pet Target", boss = "Boss", arena = "Arena" }
+local labels = { ["all frames"] = "Frame Defaults", player = "Player", target = "Target", targettarget = "Target of target",
+    focus = "Focus", focustarget = "Focus target", pet = "Pet", pettarget = "Pet target", boss = "Boss", arena = "Arena" }
 local SPEC = { scopes = UNIT_SCOPES, scopeLabels = labels, global = "Whole frame" }
 local DEFAULTS_SPEC = { scopes = DEFAULTS_SCOPES, scopeLabels = labels, global = "Whole frame" }
 local cachedParts = {}
@@ -17,7 +17,8 @@ local markerControls = {
     ["selected.enabled"] = { "show", "Shown", "shown" }, ["selected.size"] = { "size", "Size", "size" },
     ["selected.anchor"] = { "anchor", "Anchor", "size" }, ["selected.symbol"] = { "symbol", "Symbol", "look" },
     ["selected.customicon"] = { "customIcon", "Custom icon", "look" },
-    ["placement.msuf2_status_layer"] = { "layer", "Layer", "layer" },
+    -- The fourth entry is the row's shown name where it differs from the word Search matches.
+    ["placement.msuf2_status_layer"] = { "layer", "Layer", "layer", "Layer (0-30)" },
     ["placement.msuf2_pet_xp_width"] = { "width", "Bar width", "size" },
     ["selected.reset"] = { "anchor", "Reset selected", "look" },
 }
@@ -79,12 +80,12 @@ local function AddMarkerRows(part, scope, row, seen)
     if not descriptor then return false end
     if seen[suffix] then return true end
     seen[suffix] = true
-    local field, title, group = unpack(descriptor)
+    local field, title, group, shown = unpack(descriptor)
     for _, item in ipairs(M.UnitPage.StatusValues(scope)) do
         local spec = M.UnitPage.FindStatusSpec(scope, item.value)
         if spec[field] then
             local label = M.Tr(spec.text)
-            if field ~= "show" then label = label .. " · " .. M.Tr(title) end
+            if field ~= "show" then label = label .. " · " .. M.Tr(shown or title) end
             local setting = { key = row.control .. "\031" .. spec.value, control = row.control,
                 page = row.page, section = row.section, group = group, status = spec.value,
                 savedKey = scope .. "." .. spec[field], prepareKind = "unitStatus", prepareValue = spec.value,
@@ -155,13 +156,13 @@ local function StatusSetting(scope, row)
 end
 local function Parts(scope)
     if cachedParts[scope] then return cachedParts[scope] end
-    local parts, seenMarkers, SwitchLabel = {}, {}, M.UnitEditorRows.SwitchLabel
+    local parts, seenMarkers, SwitchLabel, hidden = {}, {}, M.UnitEditorRows.SwitchLabel, M.EditorSpecs.HiddenOn(scope)
     for _, source in ipairs(M.EditorCatalog.Scope("Unit frames", scope)) do
         local part = { key = source.id, label = source.id, settings = {} }
         if source.id ~= "GCD bar" or M.CastbarGCDBarSupported() then parts[#parts + 1] = part end
         for _, group in ipairs(source.groups) do
             for _, row in ipairs(group.rows) do
-                if not (row.section == "status_icons" and AddMarkerRows(part, scope, row, seenMarkers)) then
+                if not (row.section == "status_icons" and AddMarkerRows(part, scope, row, seenMarkers) or hidden[row.control]) then
                     -- The catalog decodes fresh rows on every call, so a row becomes its setting in place: a thousand tables less
                     -- per scope. It keeps every catalog field but scope (the catalog's native scope, no field of a setting).
                     local setting, control, prepare, label = row, row.control, row.prepareKind, SwitchLabel(row)
@@ -331,27 +332,17 @@ local scopeTabs
 function adapter.ScopeTabs()
     if scopeTabs then return scopeTabs end
     scopeTabs = {}
-    local compact = { targettarget = "ToT", focustarget = "FT", pettarget = "PT" }
     for _, unit in ipairs({ "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }) do
         local page = "uf_" .. unit
         if M.editorSources[page] and M.SupportsFrameScope(unit) then
-            local tab = { value = unit, text = labels[unit], compactText = compact[unit] }
-            scopeTabs[#scopeTabs + 1] = tab
+            scopeTabs[#scopeTabs + 1] = M.UnitEditorSections.ScopeTab(unit, labels[unit])
         end
     end
     return scopeTabs
 end
 -- A new player wants their own frame first: Player > Health, not the shared layer or an empty overview.
 function adapter.DefaultPart() return "Health" end
-local sharedLabels = {
-    ["Whole frame"] = "Anchoring", Health = "Bar look & textures", Power = "Power bar", Castbar = "Castbar",
-    ["Name and texts"] = "Fonts and shadow", ["GCD bar"] = "Player GCD bar",
-}
-local targetLabels = { Health = "Health bar", Power = "Power bar" }
-function adapter.PartLabel(part, scope)
-    return M.UnitEditorSections.Sentence(scope == "all frames" and (sharedLabels[part.key] or part.label)
-        or targetLabels[part.key] or part.label)
-end
+function adapter.PartLabel(part, scope) return M.UnitEditorSections.PartName(part, scope == "all frames") end
 local groups = { ["Whole frame"] = "Whole frame", Health = "Bars", ["Frame shape"] = "Bars", Power = "Bars", ["Texture layer"] = "Bars",
     ["Borders and highlights"] = "Bars", ["Absorb and heal prediction"] = "Bars", ["Name and texts"] = "Texts",
     Portrait = "Portrait and icons", ["Status icons"] = "Status", ["Interrupt and latency"] = "Castbars",
@@ -359,13 +350,13 @@ local groups = { ["Whole frame"] = "Whole frame", Health = "Bars", ["Frame shape
     ["Castbar icon"] = "Castbar", ["Castbar text"] = "Castbar", ["Cast target text"] = "Castbar", ["Castbar time"] = "Castbar" }
 local sharedPartGroup = {
     Health = "Bars", ["Bar gradients"] = "Bars", ["Outline and borders"] = "Bars", ["Frame shape"] = "Bars",
-    Power = "Power, Absorbs & FX", ["Absorb and heal prediction"] = "Power, Absorbs & FX", ["Bar animation"] = "Power, Absorbs & FX",
-    ["Name and texts"] = "Text, Auras & Icons", Auras = "Text, Auras & Icons", ["Status icons"] = "Text, Auras & Icons",
-    Castbar = "Castbar & Anchoring", ["Whole frame"] = "Castbar & Anchoring",
-    ["Interrupt and latency"] = "Castbar & Anchoring", ["Channel ticks"] = "Castbar & Anchoring",
-    ["Empowered Casts"] = "Castbar & Anchoring", ["Timer bars"] = "Castbar & Anchoring", ["GCD bar"] = "Castbar & Anchoring",
+    Power = "Power, absorbs and effects", ["Absorb and heal prediction"] = "Power, absorbs and effects", ["Bar animation"] = "Power, absorbs and effects",
+    ["Name and texts"] = "Text, auras and icons", Auras = "Text, auras and icons", ["Status icons"] = "Text, auras and icons",
+    Castbar = "Castbar and anchoring", ["Whole frame"] = "Castbar and anchoring",
+    ["Interrupt and latency"] = "Castbar and anchoring", ["Channel ticks"] = "Castbar and anchoring",
+    ["Empowered Casts"] = "Castbar and anchoring", ["Timer bars"] = "Castbar and anchoring", ["GCD bar"] = "Castbar and anchoring",
 }
-local sharedGroups = { "Bars", "Power, Absorbs & FX", "Text, Auras & Icons", "Castbar & Anchoring" }
+local sharedGroups = { "Bars", "Power, absorbs and effects", "Text, auras and icons", "Castbar and anchoring" }
 local sharedRanks = {
     Health = 1, ["Bar gradients"] = 2, ["Outline and borders"] = 3, ["Frame shape"] = 4,
     Power = 1, ["Absorb and heal prediction"] = 2, ["Bar animation"] = 3,
@@ -382,8 +373,8 @@ local ranks = { Health = 1, Power = 2, ["Absorb and heal prediction"] = 3, Castb
 function adapter.AppliesTo(part, scope)
     if scope ~= "all frames" then return labels[scope] end
     if part.timer or part.key == "GCD bar" then return "Player" end
-    if part.key == "Castbar" or part.sidebarParent == "Castbar" then return "Unitframes" end
-    return "Unitframes and Party/Raid"
+    if part.key == "Castbar" or part.sidebarParent == "Castbar" then return "Unit Frames" end
+    return "Unit Frames and Group Frames"
 end
 function adapter.PartRank(part, scope)
     if scope == "all frames" and sharedRanks[part.key] then return sharedRanks[part.key] end
@@ -391,8 +382,8 @@ function adapter.PartRank(part, scope)
 end
 function adapter.PartGroup(part, scope)
     if scope == "all frames" then
-        if part.timer then return "Castbar & Anchoring" end
-        return sharedPartGroup[part.key] or "Text, Auras & Icons"
+        if part.timer then return "Castbar and anchoring" end
+        return sharedPartGroup[part.key] or "Text, auras and icons"
     end
     if part.key == "Castbar" then return "Castbar" end
     return part.category or groups[part.key] or "Auras"
@@ -624,16 +615,16 @@ local function ScopedActions(ui, part, scope)
         for _, row in ipairs(part.settings) do
             if row.color and row.control:find(".override.custom.color", 1, true) and adapter.IsAvailable(row, scope) then own[#own + 1] = row end
         end
-        actions[1] = { label = "Castbar Colors", palette = true, header = true, colors = own, click = function(button)
+        actions[1] = { label = "Castbar colors", palette = true, header = true, colors = own, click = function(button)
             if M.activeKey ~= ui.ctx.key or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
             local sources = {}
             for _, key in ipairs(tools) do
                 if options[key] then sources[#sources + 1] = options[key] end
             end
-            return M.Widgets.OpenEditorPalette(button, "Castbar Colors", sources, M.Tr(labels[scope]), "menu:unit-castbar-colors")
+            return M.Widgets.OpenEditorPalette(button, "Castbar colors", sources, M.Tr(labels[scope]), "menu:unit-castbar-colors")
         end }
         actions.note = M.UnitPage.EditorCastbarNotice(scope)
-        actions[2] = { label = "Edit in Frame Defaults", click = function() M.EditorPilot.Open("all frames", "Castbar") end }
+        actions[2] = { label = "Set in Frame Defaults ›", click = function() M.EditorPilot.Open("all frames", "Castbar") end }
         return actions
     end
     for _, key in ipairs(tools) do
@@ -648,7 +639,7 @@ local function ScopedActions(ui, part, scope)
                 return M.Widgets.OpenContextColors(button, opts)
             end }
             if opts.textSettings then
-                actions[#actions + 1] = { label = "Global Font", click = function()
+                actions[#actions + 1] = { label = "Set in Frame Defaults ›", click = function()
                     return M.EditorPilot.RevealResult("opt_fonts", { controlId = "menu2.opt.fonts.global.font.family",
                         settingKey = "general.fontKey", prepareKind = "fontScope", prepareValue = "shared" })
                 end }
@@ -674,12 +665,7 @@ function adapter.Actions(part, scope, ui)
     end
     if scope == "all frames" and part.key == "Whole frame" then actions = { WholeFramePalette(ui, scope, part) } end
     if scope ~= "all frames" and part.key == "Whole frame" then
-        actions = {
-            WholeFramePalette(ui, scope, part),
-            { label = "Move on screen", click = function()
-                if M.SetMSUFEditModeActive(true, scope) and M.ParkMenuForEditMode then M.ParkMenuForEditMode() end
-            end },
-        }
+        actions = { WholeFramePalette(ui, scope, part) }
         for _, key in ipairs({ "Health", "Text settings", "Visibility" }) do
             local dest = ui.partByKey[key]
             if dest then actions[#actions+1] = { label = adapter.PartLabel(dest, scope),
@@ -723,9 +709,9 @@ end
 local function ResetAllFrameOverrides(ui)
     if M.BlockCombatAction() or not HasAnyFrameOverrides() then return end
     M.ShowPrompt("MSUF2_RESET_ALL_FRAME_OVERRIDES", {
-        text = M.Tr("Reset the own bar and text values of all Unitframes and Party/Raid frames back to Frame Defaults?"),
+        text = M.Tr("Reset the own bar and text values of all unit frames and group frames to Frame Defaults?"),
         onAccept = function()
-            M.RunWithHistory(M.Tr("Reset all own values"), "framedefaults:reset-all-overrides", function()
+            M.RunWithHistory(M.Tr("Use Frame Defaults everywhere"), "framedefaults:reset-all-overrides", function()
                 M.GlobalBarsParts.ResetScopeOverrides(ui.ctx)
                 M.GlobalFontsParts.ResetFontOverrides(ui.ctx, M.GlobalPage.SCOPE_VALUES)
                 M.GroupPage.QueueGF(nil, "visual")
@@ -734,7 +720,7 @@ local function ResetAllFrameOverrides(ui)
             end)
             ui:RefreshSelection()
             if ui.sharedSample then ui.sharedSample:RequestRefresh() end
-            if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Tr("Reset all own values"), "ok", 1.5, true) end
+            if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Tr("Use Frame Defaults everywhere"), "ok", 1.5, true) end
             return true
         end,
     })
@@ -757,13 +743,13 @@ defaultsAdapter.HeaderSecondaryAction = nil
 defaultsAdapter.KeepGroupOrder = true
 defaultsAdapter.NoPinGlobal = true
 function defaultsAdapter.ScopeTabs() return defaultsTabs end
-function defaultsAdapter.HeaderSubtitle() return "Defaults for Unitframes and Party/Raid" end
+function defaultsAdapter.HeaderSubtitle() return "Defaults for Unit Frames and Group Frames" end
 function defaultsAdapter.HeaderAction(_, ui)
     return {
-        label = "Reset all own values",
+        label = "Use Frame Defaults everywhere",
         role = "reset",
         enabled = HasAnyFrameOverrides,
-        tip = { "Reset all own values", "Resets the own bar and text values of all Unitframes and Party/Raid frames back to Frame Defaults." },
+        tip = { "Use Frame Defaults everywhere", "Resets the own bar and text values of all unit frames and group frames to Frame Defaults." },
         click = function() ResetAllFrameOverrides(ui) end,
     }
 end
@@ -785,7 +771,7 @@ local function BindRefresh(ctx, ui)
 end
 
 function Editor.Attach(ctx, scope, part)
-    local ui = M.EditorShell.Attach(ctx, { module = "unitframes", scope = scope or UNIT_SCOPES[1], part = part, preview = Preview, title = "Unitframes" })
+    local ui = M.EditorShell.Attach(ctx, { module = "unitframes", scope = scope or UNIT_SCOPES[1], part = part, preview = Preview, title = "Unit Frames" })
     BindRefresh(ctx, ui)
     return ui
 end

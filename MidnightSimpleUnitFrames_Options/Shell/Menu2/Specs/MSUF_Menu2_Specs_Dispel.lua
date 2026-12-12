@@ -16,7 +16,7 @@ local function Shared()
     if shared then return shared end
     local VT = M.ValueTextList
     shared = {
-        trigger = VT("BORDER", "Use Dispel border detects", "BY_ME", "Dispellable by me",
+        trigger = VT("BORDER", "Same as dispel border", "BY_ME", "Dispellable by me",
             "BY_RAID", "Dispellable by group", "DISPEL_TYPE", "Any dispel type"),
         styles = VT("FULL", "Full Frame", "TOP", "Top Fade", "BOTTOM", "Bottom Fade", "LEFT", "Left Fade", "RIGHT", "Right Fade"),
         symbolStyles = M.UnitSectionsShared.DispelSymbolStyles(),
@@ -61,25 +61,28 @@ local function Meta(ctx, unit, path, key)
     return meta
 end
 
--- kind, label, value list (a Shared() field), key, default, apply reason, plus the rule that enables the row.
+-- kind, label, value list (a Shared() field), key, default, apply reason, plus the rule that enables the row. The labels
+-- leave out "highlight" / "icon": each card is its own part, and the part's name says it. An opacity is stored 0-1, shown in %.
 local OVERLAY = "unitDispelOverlayEnabled"
 local SYMBOL = "unitDispelSymbolEnabled"
 local ROWS = {
-    { "overlay", "dropdown", "Overlay detects", "trigger", "unitDispelOverlayTrigger", "BORDER", "MSUF2_UF_DISPEL_OVERLAY_TRIGGER",
+    { "overlay", "dropdown", "Detects", "trigger", "unitDispelOverlayTrigger", "BORDER", "MSUF2_UF_DISPEL_OVERLAY_TRIGGER",
         normalize = NormalizeOverlayTrigger, master = OVERLAY },
-    { "overlay", "dropdown", "Overlay style", "styles", "unitDispelOverlayStyle", "FULL", "MSUF2_UF_DISPEL_OVERLAY_STYLE", master = OVERLAY },
+    { "overlay", "dropdown", "Style", "styles", "unitDispelOverlayStyle", "FULL", "MSUF2_UF_DISPEL_OVERLAY_STYLE", master = OVERLAY },
     { "overlay", "toggle", "Show on current health only", nil, "unitDispelOverlayOnHealth", true, "MSUF2_UF_DISPEL_OVERLAY_HEALTH", master = OVERLAY },
-    { "overlay", "slider", "Overlay opacity", { 0.05, 1, 0.05 }, "unitDispelOverlayAlpha", 0.35, "MSUF2_UF_DISPEL_OVERLAY_ALPHA", master = OVERLAY },
-    { "symbol", "dropdown", "Symbol set", "symbolStyles", "unitDispelSymbolStyle", "BLIZZARD", "MSUF2_UF_DISPEL_SYMBOL_STYLE", master = SYMBOL },
+    { "overlay", "slider", "Opacity (%)", { 0.05, 1, 0.05 }, "unitDispelOverlayAlpha", 0.35, "MSUF2_UF_DISPEL_OVERLAY_ALPHA", master = OVERLAY,
+        percent = true },
+    { "symbol", "dropdown", "Icon set", "symbolStyles", "unitDispelSymbolStyle", "BLIZZARD", "MSUF2_UF_DISPEL_SYMBOL_STYLE", master = SYMBOL },
     { "symbol", "dropdown", "Show", "modes", "unitDispelSymbolMode", "ALL", "MSUF2_UF_DISPEL_SYMBOL_MODE", master = SYMBOL },
-    { "symbol", "dropdown", "Symbol detects", "trigger", "unitDispelSymbolTrigger", "BORDER", "MSUF2_UF_DISPEL_SYMBOL_TRIGGER", master = SYMBOL },
-    { "symbol", "slider", "Symbol size", { 4, 48, 1 }, "unitDispelSymbolSize", 14, "MSUF2_UF_DISPEL_SYMBOL_SIZE", master = SYMBOL },
-    { "symbol", "slider", "Symbol opacity", { 0.05, 1, 0.05 }, "unitDispelSymbolAlpha", 1, "MSUF2_UF_DISPEL_SYMBOL_ALPHA", master = SYMBOL },
-    { "symbol", "dropdown", "Symbol anchor", "anchors", "unitDispelSymbolAnchor", "TOPRIGHT", "MSUF2_UF_DISPEL_SYMBOL_ANCHOR", master = SYMBOL },
+    { "symbol", "dropdown", "Detects", "trigger", "unitDispelSymbolTrigger", "BORDER", "MSUF2_UF_DISPEL_SYMBOL_TRIGGER", master = SYMBOL },
+    { "symbol", "slider", "Size", { 4, 48, 1 }, "unitDispelSymbolSize", 14, "MSUF2_UF_DISPEL_SYMBOL_SIZE", master = SYMBOL },
+    { "symbol", "slider", "Opacity (%)", { 0.05, 1, 0.05 }, "unitDispelSymbolAlpha", 1, "MSUF2_UF_DISPEL_SYMBOL_ALPHA", master = SYMBOL,
+        percent = true },
+    { "symbol", "dropdown", "Anchor", "anchors", "unitDispelSymbolAnchor", "TOPRIGHT", "MSUF2_UF_DISPEL_SYMBOL_ANCHOR", master = SYMBOL },
     { "symbol", "dropdown", "Grow", "growth", "unitDispelSymbolGrowth", "RIGHT", "MSUF2_UF_DISPEL_SYMBOL_GROWTH", master = SYMBOL, allMode = true },
-    { "symbol", "slider", "Symbol spacing", { 0, 32, 1 }, "unitDispelSymbolSpacing", 2, "MSUF2_UF_DISPEL_SYMBOL_SPACING", master = SYMBOL, allMode = true },
-    { "symbol", "slider", "Effect Layer (0-30)", { 0, 30, 1 }, "unitDispelSymbolLayer", 8, "MSUF2_UF_DISPEL_SYMBOL_LAYER", master = SYMBOL },
-    { "symbol", "dropdown", "Symbol strata", "strata", "unitDispelSymbolStrata", "AUTO", "MSUF2_UF_DISPEL_SYMBOL_STRATA", master = SYMBOL },
+    { "symbol", "slider", "Spacing", { 0, 32, 1 }, "unitDispelSymbolSpacing", 2, "MSUF2_UF_DISPEL_SYMBOL_SPACING", master = SYMBOL, allMode = true },
+    { "symbol", "slider", "Layer (0-30)", { 0, 30, 1 }, "unitDispelSymbolLayer", 8, "MSUF2_UF_DISPEL_SYMBOL_LAYER", master = SYMBOL },
+    { "symbol", "dropdown", "Strata", "strata", "unitDispelSymbolStrata", "AUTO", "MSUF2_UF_DISPEL_SYMBOL_STRATA", master = SYMBOL },
 }
 
 for _, def in ipairs(ROWS) do
@@ -109,7 +112,7 @@ for _, def in ipairs(ROWS) do
                 numberDefault = kind == "slider" and default or nil } --[[schema setter: UnitDispel.Rows]]
             if kind == "dropdown" then row.write.fallback = default end
         end
-        return { kind = kind, row = row, enabled = function(u)
+        return { kind = kind, row = row, beforeBind = def.percent and M.UsePercentInput or nil, enabled = function(u)
             if ReadValue(u, def.master, false) ~= true then return false end
             return not def.allMode or ReadValue(u, "unitDispelSymbolMode", "ALL") == "ALL"
         end }

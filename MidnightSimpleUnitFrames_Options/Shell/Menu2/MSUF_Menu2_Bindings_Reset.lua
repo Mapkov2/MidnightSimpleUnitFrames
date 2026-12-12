@@ -58,7 +58,7 @@ local UNIT_CASTBAR_GENERAL_KEYS = {
 local function ResetInfo(label, kind, summary)
     return { label = label, kind = kind, summary = summary }
 end
-local GROUP_RESET_INFO = ResetInfo("Party/Raid Frames", "group",
+local GROUP_RESET_INFO = ResetInfo("Group Frames", "group",
     "Party, Raid, Mythic Raid, and Priority Frame layout, bars, auras, indicators, scope overrides and positions; character-specific Priority pins are retained"
 )
 local PAGE_RESET_INFO = {
@@ -644,7 +644,7 @@ local function ResetProfilePage()
     MSUF.Require("MSUF_ResetProfile", FILE)(ActiveProfileName())
     M.ClearHistory()
     ApplyAfterPageReset("profiles", PAGE_RESET_INFO.profiles)
-    MSUF.Require("MSUF_ShowReloadRecommendedPopup", FILE)("Profile reset")
+    MSUF.Require("MSUF_ShowReloadRecommendedPopup", FILE)("The profile reset")
     return true
 end
 -- A deliberate "Reset to defaults" must leave no stale runtime cache behind, or
@@ -700,7 +700,7 @@ local function ResetPageImpl(pageKey)
         if M.ShowStatusFeedback then
             M.ShowStatusFeedback("Reset failed: defaults unavailable", "danger", 1.8)
         else
-            print("|cffff0000MSUF:|r " .. M.Tr("Reset failed: defaults unavailable"))
+            MSUF.Chat("error", "Reset failed: defaults unavailable")
         end
         return false
     end
@@ -719,7 +719,7 @@ local function ResetPageImpl(pageKey)
     if M.ShowStatusFeedback then
         M.ShowStatusFeedback(Fmt("%s reset", M.Tr(tostring(info.label or pageKey))), "ok", 1.4, true)
     else
-        print("|cffffd700MSUF:|r " .. Fmt("%s reset", M.Tr(tostring(info.label or pageKey))))
+        MSUF.Chat("info", "%s reset", M.Tr(tostring(info.label or pageKey)))
     end
     return true
 end
@@ -751,7 +751,7 @@ function M.BuildPageResetWarning(pageKey)
     if info.kind == "profile" then
         return string.format(
             M.Tr("Reset %s to defaults?\n\nThis resets the entire active profile '%s' to the current MSUF factory defaults. Every menu in that " ..
-                "profile will be affected."),
+                "profile will be affected. This cannot be undone."),
             tostring(title),
             tostring(ActiveProfileName())
         )
@@ -787,6 +787,8 @@ function M.ShowPageResetConfirm(pageKey)
     if not message then return false end
     M.ShowPrompt("MSUF2_PAGE_RESET_CONFIRM", {
         text = message,
+        accept = M.Tr("Reset"),
+        cancel = CANCEL or M.Tr("Cancel"),
         onAccept = function() M.ResetPageToDefaults(pageKey) end,
     })
     return true

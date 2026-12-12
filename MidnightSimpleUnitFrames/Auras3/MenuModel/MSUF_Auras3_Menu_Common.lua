@@ -57,8 +57,8 @@ function Factories.Common(Schema, A3)
             if type(value) == "table" then
                 if type(tbl[key]) ~= "table" then tbl[key] = {} end
                 DefaultsInto(tbl[key], value)
-            else
-                Default(tbl, key, value)
+            elseif tbl[key] == nil then
+                tbl[key] = value
             end
         end
     end

@@ -108,8 +108,8 @@ end, { rows = { "menu2.opt.bars" } })
 
 -- ---- Textures --------------------------------------------------------------------------------------------------------
 
-local POWER_TIP = "Art for every unit's power bar. Leave on Same as bar texture to keep the bar art. Each unit page can override this, "
-    .. "and the Class Resources detached power texture still wins for a detached Player bar."
+local POWER_TIP = "Art for every unit's power bar. Leave on Same as bar texture to keep the bar art. Each unit frame can override this, "
+    .. "and a detached Player power bar keeps its own texture."
 
 Specs.Late(function()
     -- The bar and background textures follow the scope's gate: shared, or a group scope with its own settings.
@@ -118,7 +118,7 @@ Specs.Late(function()
         textureReason = textureReason or function(control)
             if GB.TextureControlsActive() then return nil end
             if GB.GroupScope() then return ScopeReason(GB)(control) end
-            return M.Tr("Textures are shared except Party/Raid group-frame overrides. Gradients can be customized per unit or group scope.")
+            return M.Tr("Textures are shared, except where a group has its own. Gradients can be set for each frame or group.")
         end
         return textureReason
     end
@@ -156,7 +156,7 @@ Specs.Late(function()
             "MSUF2_POWER_BAR_TEXTURE", Specs.Tip("Power Bar Texture", POWER_TIP, Specs.TipOpts.right) },
         { "textures.power.background", "powerBarBgTexture", "Power background texture", "Use bar background texture",
             "textures.power_background", "MSUF2_POWER_BAR_BG_TEXTURE",
-            Specs.Tip("Power Background Texture", "Background art behind every unit's power bar. Overridable per unit on the unit page.",
+            Specs.Tip("Power background texture", "Background art behind every unit's power bar. Each unit frame can override it.",
                 Specs.TipOpts.right) },
     }) do
         local tail, key, label, noneLabel, path, applyReason, tip = unpack(def)

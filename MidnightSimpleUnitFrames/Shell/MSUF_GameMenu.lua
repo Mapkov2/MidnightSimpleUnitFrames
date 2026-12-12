@@ -16,7 +16,7 @@ local function Space(role, fallback)
 end
 
 local BUTTON_NAME = "MSUF_GameMenuButton"
-local BUTTON_LABEL = "MSUF"
+local BUTTON_LABEL = "Open MSUF"
 local ICON_PATH = "Interface\\AddOns\\" .. tostring(addonName or "MidnightSimpleUnitFrames") .. "\\Media\\MSUF_MinimapIcon.tga"
 local ICON_SIZE = 20
 local ICON_GAP = Space("sm", 8)
@@ -86,7 +86,7 @@ end
 local function SetButtonLabel(button, styleSource)
     if not button then return end
 
-    button:SetText(BUTTON_LABEL)
+    button:SetText(MSUF.Translate(BUTTON_LABEL))
 
     local width = button.GetWidth and button:GetWidth()
     local fontString = button.GetFontString and button:GetFontString()

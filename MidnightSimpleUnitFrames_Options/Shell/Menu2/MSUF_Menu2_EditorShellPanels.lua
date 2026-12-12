@@ -1172,7 +1172,7 @@ function List.Build(body, ui)
     ui.listRows, ui.listHeaders, ui.listY, ui.listAt, ui.listHoles = {}, {}, {}, {}, {}
     ui.rowMeasure = Measurer(panel, "GameFontNormal", "body")
     ui.headingMeasure = Measurer(panel, "GameFontNormalSmall", "accordion")
-    ui.empty = Title(panel, "No results")
+    ui.empty = Title(panel, "No setting matches.")
     ui.empty:SetPoint("TOPLEFT", ui.listScroll, "TOPLEFT", 4, -4)
     ui.empty:Hide()
     local everywhere = Panels.Button(ui.listScroll, "Search all settings", function() SearchEverywhere(ui) end)
@@ -1333,7 +1333,6 @@ local function RowsForPart(ui, part, width)
     end
     return byPart[width]
 end
-local GROUP_TITLES = { look = "Look", shown = "When shown", colors = "Colors", size = "Size and position", text = "Text", layer = "Layer" }
 -- Headings only help a part of more than six rows, and only over two or more of them; single rows stay loose on top.
 local function TrimHeadings(entries)
     -- Nothing to trim (the common repaint) returns the list untouched, without allocating.
@@ -1415,7 +1414,7 @@ local function BuildEntries(ui, part, mode)
         local chip = mode == "layer" and s.layer
         if (mode == "all" and inList) or (mode == "basics" and basic) or chip then
             if s.group and s.group ~= lastGroup then
-                entries[#entries + 1] = { heading = GROUP_TITLES[s.group] or s.group }
+                entries[#entries + 1] = { heading = M.UnitEditorSections.GroupTitle(s.group) }
                 lastGroup = s.group
             end
             entries[#entries + 1] = { setting = s }
@@ -1901,7 +1900,7 @@ function Inspector.RefreshReset(ui)
     if not ui.resetPart then
         local button = Panels.Button(ui.inspector, "", function() api.Prompt(ui, ui.partByKey[ui.inspectedKey]) end)
         button:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -Space.sm, -TOOLS_TOP)
-        M.AddTooltip(button, "Reset to defaults")
+        M.AddTooltip(button, "Reset the changed settings of this part to default")
         ui.resetPart = button
     end
     local button = ui.resetPart

@@ -168,9 +168,9 @@ local DETAILS = {
     { "toggle", "buffCoverageCombat", false, "Keep showing during combat" },
     { "slider", "buffCoverageSize", 14, "Icon size", 8, 48, 1 },
     { "dropdown", "buffCoverageAnchor", "BOTTOM", "Icon anchor", values = function() return ICON_ANCHORS end },
-    { "slider", "buffCoverageX", 0, "Horizontal offset", -200, 200, 1 },
-    { "slider", "buffCoverageY", 2, "Vertical offset", -200, 200, 1 },
-    { "slider", "buffCoverageLayer", 6, "Layer", 0, 30, 1 },
+    { "slider", "buffCoverageX", 0, "X", -200, 200, 1 },
+    { "slider", "buffCoverageY", 2, "Y", -200, 200, 1 },
+    { "slider", "buffCoverageLayer", 6, "Layer (0-30)", 0, 30, 1 },
 }
 for _, e in ipairs(DETAILS) do e.domain, e.enabled = "visual", BUFF_ON end
 local BLESSING_ON = On("buffCoverageBlessingPriorities")
@@ -202,10 +202,10 @@ local TEXT_PLAIN = {
     { "toggle", "hpTextReverse", false, "Reverse order", enabled = HpOn },
     { "toggle", "healthTextDecimals", false, "Decimal percent", enabled = HpOn },
     { "toggle", "hpFullValueShort", true, "Short numbers", domain = "font", enabled = Numeric(TEXT.hp) },
-    { "slider", "textLayer", 5, "HP layer", 0, 30, 1, domain = "font", enabled = HpOn },
+    { "slider", "textLayer", 5, "Layer (0-30)", 0, 30, 1, domain = "font", enabled = HpOn },
     { "dropdown", "powerTextDelimiter", " / ", "Delimiter", enabled = PowerTextOn, values = function() return Page().DELIMITER_VALUES end },
     { "toggle", "powerFullValueShort", true, "Short numbers", domain = "font", path = "text.power.full_value_short", enabled = Numeric(TEXT.power) },
-    { "slider", "powerTextLayer", 2, "Power layer", 0, 30, 1, domain = "font", enabled = PowerTextOn },
+    { "slider", "powerTextLayer", 2, "Layer (0-30)", 0, 30, 1, domain = "font", enabled = PowerTextOn },
 }
 local SLOT = "Resolves the currently selected record or text slot at input time."
 local LISTS = { dropdown = true, segment = true }

@@ -238,19 +238,25 @@ local function StepX(amount)
     return true
 end
 
-local function ResetPosition()
-    if Quick.BlockConfigCombatLocked() or not (pf and pf.unit) then return end
+--- The popup's "Reset position", and the toolbar's Reset for a selected castbar.
+local function ResetCastbar(unit)
+    unit = unit and NormalizeUnit(unit)
+    if Quick.BlockConfigCombatLocked() or not unit then return false end
     local g = EditableGeneral()
-    if not g then return end
-    local unit = pf.unit
+    if not g then return false end
     local xKey, yKey = OffsetKeys(unit)
-    if not (xKey and yKey) then return end
+    if not (xKey and yKey) then return false end
     MSUF.Require("MSUF_EM_UndoBeforeChange", CALLER)("castbar", unit)
     local dx, dy = DefaultOffsets(unit)
     if unit == "player" and g.castbarPlayerAnchorToUtility == true then dx, dy = 0, 0 end
     g[xKey], g[yKey] = dx, dy
     ReapplyCastbar(unit)
     if pf and pf:IsShown() then Sync() end
+    return true
+end
+
+local function ResetPosition()
+    if pf then ResetCastbar(pf.unit) end
 end
 
 local function ApplyDetach(checked)
@@ -325,6 +331,7 @@ function Sync(committedX)
     local x, y = FramePositionValues(CastbarFrame(unit))
 
     if pf._titleFS then pf._titleFS:SetText(string.format(Quick.Tr("%s Castbar"), Quick.Tr(UnitLabel(unit)))) end
+    Quick.SetButtonText(pf.unitCastbarBtn, Quick.Tr("Open %s settings"):format(Quick.Tr(UnitLabel(unit))))
     Quick.SetBoxText(pf.xBox, x ~= nil and x or Quick.San(xKey and g[xKey], dx), committedX)
     Quick.SetBoxText(pf.yBox, y ~= nil and y or Quick.San(yKey and g[yKey], dy))
     Quick.SetBoxText(pf.wBox, w)
@@ -375,10 +382,10 @@ local function Build()
     pf.ratioBtn = Quick.ToggleAt(sizeCard, "Lock ratio", 208, -80, 80, 32, ToggleSizeRatio, ButtonOpts())
     pf.detachBtn = Quick.ToggleAt(pf, "Detach castbar from unit frame", 160, -204, 240, 30, ApplyDetach,
         ButtonOpts(function() if pf and pf:IsShown() then Sync() end end))
-    WirePopupFocus(Quick.ButtonAt(pf, "Open detailed settings", 20, -250, 334, 36, OpenUnitCastbar, {
+    pf.unitCastbarBtn = WirePopupFocus(Quick.ButtonAt(pf, "Open settings", 20, -250, 334, 36, OpenUnitCastbar, {
         variant = "primary", hoverWash = true, hoverKey = opts.hoverKey,
     }))
-    WirePopupFocus(Quick.ButtonAt(pf, "General castbar settings", 366, -250, 174, 36, OpenGeneralCastbars, opts))
+    WirePopupFocus(Quick.ButtonAt(pf, "Open Castbar settings", 366, -250, 174, 36, OpenGeneralCastbars, opts))
     if Quick.AddFooterControls then
         Quick.AddFooterControls(pf, { anchor = "BOTTOM", bottomGap = 12, onResetPosition = ResetPosition })
     end
@@ -421,6 +428,8 @@ end
 function CastPopup.GetUnit()
     return pf and pf.unit or nil
 end
+
+CastPopup.ResetPosition = ResetCastbar
 
 function CastPopup.Sync()
     if pf and pf:IsShown() then Sync() end

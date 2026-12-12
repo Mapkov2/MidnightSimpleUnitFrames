@@ -168,15 +168,17 @@ local function Find(parts, label)
 end
 -- Where the switch a reason names lives: the inspected part, the scope's other parts, then All frames (a unit's Cut direction
 -- waits for a switch that exists only there). Kept on the part (the scope's parts are cached); false when no switch has that name.
-local function SwitchNamed(ui, label)
+local function SwitchNamed(ui, label, framesOnly)
     local home = ui.partByKey[ui.inspectedKey]
     local goals = home.reasonGoals
     if not goals then goals = {} home.reasonGoals = goals end
-    local goal = goals[label]
+    local cache = framesOnly and "\031" .. label or label
+    local goal = goals[cache]
     if goal == nil then
         local scope = ui.scope
-        local part, setting = Find({ home }, label)
-        if not part then part, setting = Find(ui.parts, label) end
+        local part, setting
+        if not framesOnly then part, setting = Find({ home }, label) end
+        if not part and not framesOnly then part, setting = Find(ui.parts, label) end
         if not part and scope ~= "all frames" then
             -- The unit and group editors share Frame Defaults; its switches live in the framedefaults module.
             scope = "all frames"
@@ -185,7 +187,7 @@ local function SwitchNamed(ui, label)
         -- A hidden twin (same saved key, no row in the list) is named and revealed as the row that stands for it.
         local shown = part and type(setting.editorTwin) == "table" and setting.editorTwin or setting
         goal = part and { scope = scope, part = part.key, key = shown.key, name = M.Tr(shown.label) } or false
-        goals[label] = goal
+        goals[cache] = goal
     end
     return goal
 end
@@ -210,6 +212,12 @@ end
 -- head of the block the row sits in. A label that names no switch stays plain text.
 function Rows.NeedsText(ui, setting, old, invoke)
     local label, off = NeedsGate(old, invoke)
+    -- A row set in Frame Defaults (Specs.SetInFrameDefaults) links to its switch there.
+    if label and off == "home" then
+        local goal = ui.scope ~= "all frames" and SwitchNamed(ui, M.Tr(label), true)
+        if goal then return M.Format("Set in %s", M.Tr("Frame Defaults")) .. " ›", goal end
+        return
+    end
     -- The page words the unit/group scope lock as "Use custom settings for this scope": the editor's override switch.
     -- A value gate (W.SetValueReason) names a dropdown value, not a switch: its words stay on the hover.
     if not label or off == "value" or label == "Use custom settings for this scope" then return end

@@ -258,6 +258,21 @@ function MSUF.Translate(text)
     return text
 end
 
+--- Every MSUF chat line: one "MSUF:" prefix in the colour of its tone (info,
+--- warn or error), then the translated text. Arguments format the text only
+--- when given, so a plain sentence keeps any "%" it carries.
+local CHAT_PREFIX = { info = "|cff00b7ebMSUF:|r ", warn = "|cffffd700MSUF:|r ", error = "|cffff4040MSUF:|r " }
+function MSUF.ChatLine(tone, text, ...)
+    text = MSUF.Translate(text)
+    if select("#", ...) > 0 then text = string.format(text, ...) end
+    return CHAT_PREFIX[tone] .. text
+end
+function MSUF.Chat(tone, text, ...)
+    print(MSUF.ChatLine(tone, text, ...))
+end
+--- The one combat refusal (N15): slash commands print it, the menu shows it.
+MSUF.COMBAT_REFUSAL = "Not available in combat."
+
 --- Public global handle for external modules / debugging.
 MSUF.ExportPublic("MSUF_L", L)
 
@@ -293,8 +308,10 @@ function MSUF.FinalizeLocale()
         if not LocaleLoaders[requested] then
             local fallback = NormalizeLocale(CLIENT_LOCALE)
             MSUF.LOCALE = LocaleLoaders[fallback] and fallback or "enUS"
-            print("MSUF: menu language " .. requested .. " unavailable; using " .. MSUF.LOCALE
-                .. ". Install/enable MidnightSimpleUnitFrames_Locales and /reload outside combat.")
+            -- Runs before the language pack loads below, so this line prints in English.
+            MSUF.Chat("warn", "The menu language %s could not be loaded, so MSUF uses %s. Turn on "
+                .. "\"Midnight Simple Unit Frames - Locales\" in the AddOns list, then type /reload outside combat.",
+                MSUF.LOCALE_NAMES[requested] or requested, MSUF.LOCALE_NAMES[MSUF.LOCALE] or MSUF.LOCALE)
         end
     end
     -- Companion chunks register synchronously before this seal. Nested

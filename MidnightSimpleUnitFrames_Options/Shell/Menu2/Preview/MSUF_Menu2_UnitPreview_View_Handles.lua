@@ -64,7 +64,7 @@ end
 local UNIT_PREVIEW_ZOOM_CONTROLS = {
     { "zoomOutButton", "zoom.out", "Zoom out" },
     { "zoomFitButton", "zoom.fit", "Fit preview" },
-    { "zoomOneButton", "zoom.one_to_one", "Pixel preview" },
+    { "zoomOneButton", "zoom.one_to_one", "Real size" },
     { "zoomInButton", "zoom.in", "Zoom in" },
     { "zoomHelpButton", "zoom.help", "Preview controls help" },
     { "zoomLockButton", "zoom.lock", "Lock preview zoom" },

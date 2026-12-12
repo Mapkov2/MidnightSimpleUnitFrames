@@ -35,17 +35,19 @@ local preparedDebounce
 local preparedDebounceTimer
 local preparedDebounceDeadline = 0
 
+-- Lower case: the label always sits inside a sentence ("Move unit frame: Player").
 local HISTORY_CATEGORY_LABELS = {
-    unit = "Unit frame",
-    units = "Unit frame",
-    castbar = "Castbar",
-    general = "General layout",
-    classpower = "Class Resources",
-    power = "Detached power bar",
-    aura = "Aura layout",
-    gf = "Group frame",
-    gameplay = "MSUF Gameplay",
-    external = "External frame",
+    unit = "unit frame",
+    units = "unit frame",
+    castbar = "castbar",
+    general = "general layout",
+    classpower = "class resource",
+    power = "detached power bar",
+    aura = "aura layout",
+    gf = "group frame",
+    gameplay = "gameplay",
+    -- A Suite or other addon element is just a frame to the player ("Move frame: Minimap").
+    external = "frame",
 }
 
 --- Whole-sentence keys for the actions Edit Mode records, so each language
@@ -56,9 +58,10 @@ local HISTORY_ACTION_FORMATS = {
 }
 
 --- Menu2's undo surfaces show the label as given, so it is built from
---- translated pieces through translated format strings ("Move Unit frame:
---- player"). The key is a profile identifier and stays as it is. An external
---- provider's own control label has no sentence key; it keeps "%s %s".
+--- translated pieces through translated format strings ("Move unit frame:
+--- Target of Target"). A registered element shows its translated name; any
+--- other key stays as it is. An external provider's own control label has no
+--- sentence key; it keeps "%s %s".
 local function HistoryChangeLabel(category, key, action)
     local tr = Util.Tr or tostring
     local label = tr(HISTORY_CATEGORY_LABELS[tostring(category or "")] or "Edit Mode")
@@ -66,8 +69,9 @@ local function HistoryChangeLabel(category, key, action)
     local format = HISTORY_ACTION_FORMATS[action]
     local phrase = format and string.format(tr(format), label) or string.format(tr("%s %s"), tr(action), label)
     key = tostring(key or "")
-    if key ~= "" then return string.format(tr("%s: %s"), phrase, key) end
-    return phrase
+    if key == "" then return phrase end
+    local cfg = EM2.Registry and EM2.Registry.Get(key)
+    return string.format(tr("%s: %s"), phrase, cfg and Util.ElementLabel(key, cfg) or key)
 end
 
 local function HistoryChangeSource(category, key)

@@ -180,6 +180,11 @@ function P.FieldLabel(path)
     return table.concat(parts," / ")
 end
 local function Put(ctx,schema) return P.Result(ctx,Variants.Replace(M.EnsureDB(),schema)) end
+-- Deletes and copies here cannot be undone, so they ask first; the answer still respects the config lock.
+function P.Confirm(state,key,text,accept,fn)
+    M.ShowPrompt(key,{text=text,accept=accept,cancel=CANCEL or M.Tr("Cancel"),
+        onAccept=function() if not state.ConfigLocked() then fn() end end})
+end
 local function SectionKey(path) return path:match("^sync%.") and "profiles_sync" or "profiles_variants" end
 -- Removes the first row match accepts; the editors delete one named row at a time.
 function P.RemoveFirst(list,match)
@@ -337,11 +342,15 @@ local function DrawVariants(state,specs)
     local y=Conditions(state,section,entry,schema,width,specs)
     P.Button(state,section,"Save conditions","variant.conditions.save",20,y,function() return Put(ctx,schema) end,width)
     P.Button(state,section,"Delete variant","variant.delete",30+width,y,function()
-        local current,err=Schema()
-        if not current then return P.Result(ctx,false,err) end
-        P.RemoveFirst(current.entries,function(v) return v.name==selected end)
-        selected=nil
-        return Put(ctx,current)
+        local name=selected
+        P.Confirm(state,"MSUF2_CONFIRM_DELETE_VARIANT",M.Format("Delete variant \"%s\"?\n\nIts overridden settings are lost.",name),
+            DELETE or M.Tr("Delete"),function()
+                local current,err=Schema()
+                if not current then return P.Result(ctx,false,err) end
+                P.RemoveFirst(current.entries,function(v) return v.name==name end)
+                selected=nil
+                return Put(ctx,current)
+            end)
     end,width)
     y=y-64
     local editing=Variants.IsRecording()

@@ -92,18 +92,14 @@ function Variants.SaveRecording()
     if not ok then return false,reason end
     db.profileVariants=clean
     if skipped and skipped>0 then
-        local translate = MSUF.Translate
-        print("|cffffd700MSUF:|r "..string.format(translate("%d change(s) could not be stored in the variant and were left out."),skipped))
+        MSUF.Chat("warn","%d change(s) could not be stored in the variant and were left out.",skipped)
     end
     MSUF.ProfileRuntime.Apply("PROFILE_VARIANT_EDIT_SAVE",false)
     return true
 end
 function Variants.CanMutateProfile()
     if not recording then return true end
-    local namespace=MSUF.MSUF2
-    local message="Save or cancel the profile variant before changing profiles."
-    if namespace and namespace.Tr then message=namespace.Tr(message) end
-    print("|cffffd700MSUF:|r "..message)
+    MSUF.Chat("warn","Save or cancel the profile variant before changing profiles.")
     return false
 end
 function _G.MSUF_ToggleProfileVariant(slot)

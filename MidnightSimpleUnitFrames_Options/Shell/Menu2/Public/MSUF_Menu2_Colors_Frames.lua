@@ -73,7 +73,7 @@ function Build.BarGradients(ctx, b)
     local colorY = math.min(-104, scopeBottom - 54)
     local compact = sectionW < 560
     local resetY = compact and (colorY - 86) or (colorY - 44)
-    return LaterColorsSection(b, "colors_bar_gradients", "Bar Gradient Colors", math.abs(resetY) + 54, true, function(section)
+    return LaterColorsSection(b, "colors_bar_gradients", "Bar gradient colors", math.abs(resetY) + 54, true, function(section)
         local scopeSpec = { id = Meta("bar_gradient.scope.selector", "ephemeral").controlId,
             kind = "segment", scope = "colors", applyDomain = "selection", scopeOwner = true,
             setting = "general.hpPowerTextSelectedKey", get = CurrentBarsScope, values = values,
@@ -141,7 +141,7 @@ function Build.Background(ctx, b)
     previewState.surface = M.PreviewHelpers.NewRuntimeUnitSurface(previewTrack, "player", { hp = .62 })
 
     local opacityWarning = LabelAt(background,
-        "Background opacity is set to 0%.\nColor changes are invisible. Increase Opacity under More Options in the tint color picker.",
+        "Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity under More options in the tint color picker.",
         12, -222, previewWidth, "GameFontHighlightSmall", T.colors.warning)
     opacityWarning:SetHeight(42)
     local backgroundEntry = background._msuf2CollapsibleEntry
@@ -201,7 +201,7 @@ function Build.Background(ctx, b)
 end
 
 function Build.Appearance(ctx, b)
-    local appearance = ColorsSection(b, "colors_appearance", "Unitframe Global Coloring", 290, true)
+    local appearance = ColorsSection(b, "colors_appearance", "Unit frame coloring", 290, true)
     local refreshBarModeControls
     -- The leading mode row retains the canonical Search/input owner.
     local appearanceW = appearance._msuf2Width or ctx.width or 720
@@ -228,6 +228,7 @@ function Build.Appearance(ctx, b)
         dark.get, dark.set, Meta(dark.path))
     local gradientStrength = SliderAt(ctx, appearance, strength.label, 360, -94, strength.range[1], strength.range[2],
         strength.range[3], 250, strength.source, strength.key, strength.default, strength.apply, Meta(strength.path))
+    M.UsePercentInput(gradientStrength)
     local healthGradient = ValueSwitchAt(ctx, appearance, switch.label, 360, -142, 250, switch.get, function(value)
         switch.set(value)
         if refreshBarModeControls then refreshBarModeControls() end
@@ -275,7 +276,7 @@ function Build.Unit(ctx, b)
     local tap = MSUF.Client.SupportsTapDenied == true
     local rightX, down = stacked and 12 or 360, stacked and (#COLOR_DATA.NPC_ROWS + (tap and 1 or 0)) * 36 or 0
     local resetY = stacked and -(62 + down + (tap and 3 or 2) * 28) or -190
-    local unit = ColorsSection(b, "colors_unit", "Unitframe Colors", 40 - resetY, false)
+    local unit = ColorsSection(b, "colors_unit", "Unit frame colors", 40 - resetY, false)
     -- One UnitColorRows row built on its own; the result is the widget.
     local function UnitRow(parent, row) return Schema.Build(ctx, parent, { row }, UnitColorRows)[row[2]] end
     local function NPCColors(section, values, columns, xStep, y, yStep)
@@ -333,7 +334,7 @@ function Build.Unit(ctx, b)
         M.TrackRefresh(ctx, function() SetControlEnabled(tappedColor, G().tapDeniedGray ~= false) end)
         SetControlEnabled(tappedColor, G().tapDeniedGray ~= false)
     end
-    Owned(ButtonAt(unit, "Reset Unitframe Colors", 12, resetY, 190, ResetUnitframeColors, "unitframe.reset"), "unitColors")
+    Owned(ButtonAt(unit, "Reset unit frame colors", 12, resetY, 190, ResetUnitframeColors, "unitframe.reset"), "unitColors")
     local npcType = ColorsSection(b, "colors_npc_type", "NPC Type Colors", 330, false)
     local npcControls, npcMaster = {}, nil
     local function RefreshNPCTypeControls(enabled)
@@ -428,7 +429,7 @@ end
 function Build.BarColors(ctx, b)
     -- The section's body is as wide as the page, up to the form's width (the page builder's rule).
     local stacked = math.min(b.width or ctx.width or 720, M.formContentMaxWidth or 980) < BAR_TWO_COLUMNS
-    return LaterColorsSection(b, "colors_bar_colors", "Bar & Prediction Colors",
+    return LaterColorsSection(b, "colors_bar_colors", "Bar and prediction colors",
         stacked and 460 + BAR_STACK + #HEALTH_FX_COLOR_ROWS / 2 * 36 or 460, false,
         function(barColors) FillBarColors(ctx, barColors, stacked) end)
 end
@@ -490,14 +491,14 @@ function Build.Castbar(ctx, b)
     ResetAt(castbar, Parts.CAST_RESET, 12, -506, 170)
     M.TrackRefresh(ctx, RefreshCastbarOverrideControls)
 
-    local detail = ColorsSection(b, "colors_castbar_text", "Castbar Text Colors", 280, false)
+    local detail = ColorsSection(b, "colors_castbar_text", "Castbar text colors", 280, false)
     local detailW = detail._msuf2Width or ctx.width or 720
     local DetailUnit = Parts.CastDetailUnit
     LabelAt(detail, "Each castbar text can override the shared castbar text color. Target text exists on Target, Focus, Boss, and Arena.",
         12, -8, detailW - 28, "GameFontHighlightSmall", T.colors.muted)
     local detailMeta = Meta("castbar.text_color.unit", "ephemeral")
     local detailUnitDropdown = Schema.Render(ctx, detail, {
-        id = detailMeta.controlId, kind = "dropdown", labelKey = "Editing:", scope = "colors", applyDomain = "menuState", meta = detailMeta,
+        id = detailMeta.controlId, kind = "dropdown", labelKey = "Editing", scope = "colors", applyDomain = "menuState", meta = detailMeta,
         values = M.FilterSupportedUnitValues(
             ValueTextPairs "player=Player|target=Target|focus=Focus|boss=Boss|arena=Arena"),
         get = DetailUnit, customSetReason = "Changes editor selection or input state rather than a fixed profile field.", set = function(value)
@@ -575,20 +576,20 @@ end
 -- line under them AND the headline above the filtered section list, so users
 -- see that one tab controls both.
 local COLOR_PAINTER_CATEGORIES = {
-    { key = "unit", title = "Unitframes", shortTitle = "Unitframes",
+    { key = "unit", title = "Unit Frames", shortTitle = "Unit Frames",
         subtitle = "Bars, text, portraits, NPC colors and combat feedback for unit frames.",
         pickerNote = "HP, name and power text share Font Coloring and remain editable here." },
-    { key = "group", title = "Party/Raid Frames", shortTitle = "Party/Raid",
+    { key = "group", title = "Group Frames", shortTitle = "Group Frames",
         subtitle = "Shared by Party, Raid and Mythic Raid.",
         pickerNote = "Shared by Party, Raid and Mythic Raid." },
     { key = "cast", title = "Castbars", shortTitle = "Castbar",
         subtitle = "Interrupt states, text, border and kick feedback.",
         pickerNote = "Cast states, feedback, text, border and background." },
-    { key = "auras", title = "Auras & Icons", shortTitle = "Auras",
+    { key = "auras", title = "Auras and icons", shortTitle = "Auras",
         subtitle = "Cooldown timer urgency, global Dispel types, icon borders and shadows.",
         pickerNote = "Safe, Warning, Urgent, Magic, Curse, Disease, Poison, Bleed, icon border and icon shadow." },
-    { key = "resources", title = "Power & Class Resources", shortTitle = "Resources",
-        subtitle = "Power bar colors and Class Resource colors (combo points, holy power, ...).",
+    { key = "resources", title = "Power and class resources", shortTitle = "Resources",
+        subtitle = "Power bar colors and class resource colors (combo points, holy power, …).",
         pickerNote = "Power and Class Resource colors." },
 }
 

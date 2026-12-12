@@ -23,8 +23,6 @@ local UnitAnchor = {
         "UtilityCooldownViewer", "Utility cooldown viewer", "BuffIconCooldownViewer", "Tracked buffs viewer",
         "player", "Player frame", "target", "Target frame", "targettarget", "Target of Target frame",
         "focustarget", "Focus Target frame", "focus", "Focus frame", "pet", "Pet frame"),
-    points = VT("TOPLEFT", "TOPLEFT", "TOP", "TOP", "TOPRIGHT", "TOPRIGHT", "LEFT", "LEFT", "CENTER", "CENTER",
-        "RIGHT", "RIGHT", "BOTTOMLEFT", "BOTTOMLEFT", "BOTTOM", "BOTTOM", "BOTTOMRIGHT", "BOTTOMRIGHT"),
     standard = M.KeySetFromWords("GLOBAL global FREE EssentialCooldownViewer UtilityCooldownViewer BuffIconCooldownViewer player target targettarget " ..
         "focustarget focus pet"),
     listed = M.KeySetFromWords "player target targettarget focustarget focus pet EssentialCooldownViewer UtilityCooldownViewer BuffIconCooldownViewer",
@@ -76,10 +74,15 @@ function UnitAnchor.ValueFor(unit)
         return "GLOBAL"
     end
 end
+-- The named points come from the shared unit model, which loads after this file: resolved on first use.
+function UnitAnchor.Points()
+    UnitAnchor.points = UnitAnchor.points or M.UnitSectionsShared.PointValues()
+    return UnitAnchor.points
+end
 function UnitAnchor.PointValueFor(unit)
     return function()
         local point = GetConf(unit).point or "CENTER"
-        local points = UnitAnchor.points
+        local points = UnitAnchor.Points()
         for i = 1, #points do
             if points[i].value == point then return point end
         end
@@ -94,7 +97,7 @@ function UnitAnchor.Rows(ctx, unit, width)
     local SettingMeta = M.UnitPage.SettingMeta
     local _, provider = AutomaticCooldownProvider()
     return {
-        anchorTo = { "dropdown", "anchorToUnitframe", "GLOBAL", { "Anchor To", UnitAnchor.ValuesFor(unit), width },
+        anchorTo = { "dropdown", "anchorToUnitframe", "GLOBAL", { "Attach to", UnitAnchor.ValuesFor(unit), width },
             get = UnitAnchor.ValueFor(unit),
             customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
             companionWrites = { unit .. ".anchorFrameName" },
@@ -108,7 +111,7 @@ function UnitAnchor.Rows(ctx, unit, width)
             -- Changing the anchor target also clears any custom anchor frame name (same unit root).
             meta = SettingMeta(ctx, "anchoring.anchor_to", unit, "anchorToUnitframe"), scope = unit,
         },
-        point = { "dropdown", "point", "CENTER", { "Anchor Point", UnitAnchor.points, width },
+        point = { "dropdown", "point", "CENTER", { "Anchor", UnitAnchor.Points(), width },
             get = UnitAnchor.PointValueFor(unit),
             customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
             companionWrites = { unit .. ".relativePoint" },

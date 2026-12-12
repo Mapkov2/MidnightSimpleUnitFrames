@@ -70,15 +70,9 @@ local function StyledFont(font, size, role)
     end
     return style
 end
-local function NormalizeAppliedFontPath(path)
-    if type(path) ~= "string" then return nil end
-    return path:gsub("/", "\\"):lower()
-end
 local function FontPathMatches(expected, actual)
     if expected == actual then return true end
-    if CoreFont.PathMatches(expected, actual) == true then return true end
-    expected, actual = NormalizeAppliedFontPath(expected), NormalizeAppliedFontPath(actual)
-    return expected ~= nil and actual ~= nil and expected == actual
+    return CoreFont.PathMatches(expected, actual) == true
 end
 local function FontApplicationMatches(expectedFont, expectedSize, expectedFlags, actualFont, actualSize, actualFlags)
     if not FontPathMatches(expectedFont, actualFont) then return false end
@@ -89,40 +83,50 @@ local function FontApplicationMatches(expectedFont, expectedSize, expectedFlags,
 end
 local function TryApplyStyledFont(fs, font, size, flags)
     if type(font) ~= "string" or font == "" then return false end
-    return SetFontChecked(fs, font, size, flags) and FontApplicationMatches(font, size, flags, fs:GetFont())
+    if not SetFontChecked(fs, font, size, flags) then return false end
+    local actualFont, actualSize, actualFlags = fs:GetFont()
+    if FontApplicationMatches(font, size, flags, actualFont, actualSize, actualFlags) then
+        return true, actualFont, actualSize, actualFlags
+    end
+    return false
 end
 local function ApplyStyledFont(fs, force)
     if not (fs and fs.GetFont and fs.SetFont) then return false end
     local font, size, flags = fs:GetFont()
-    if font and size and not fs._msuf2FontOriginal then fs._msuf2FontOriginal = { font = font, size = size, flags = flags } end
-    local orig = fs._msuf2FontOriginal
-    if not orig then return false end
+    if font and size and not fs._msuf2OrigFont then
+        fs._msuf2OrigFont, fs._msuf2OrigSize, fs._msuf2OrigFlags = font, size, flags
+    end
+    local origFont = fs._msuf2OrigFont
+    if not origFont then return false end
     local role = fs._msuf2FontRole
     local bump = tonumber(fs._msuf2FontBump) or T.fontBump or 0
     local nextSize = role and T.FontSize(role)
-        or T.NormalizeFontSize((tonumber(orig.size) or tonumber(size) or T.FontSize("body")) + bump)
+        or T.NormalizeFontSize((tonumber(fs._msuf2OrigSize) or tonumber(size) or T.FontSize("body")) + bump)
     -- Menu text sits on its own surface; inherited outlines blur small labels.
     local nextFlags = ""
-    local style = StyledFont(orig.font or font, nextSize, role)
+    local style = StyledFont(origFont, nextSize, role)
     local nextFont, fontKey = style.font, style.key
-    if not force and fs._msuf2AppliedFontKey == fontKey and FontApplicationMatches(nextFont, nextSize, nextFlags, font, size, flags) then
-        return true
+    if not force and fs._msuf2AppliedFontKey == fontKey then
+        if font == nextFont and size == nextSize and (flags == nil or flags == "") then
+            return true
+        end
+        if FontApplicationMatches(nextFont, nextSize, nextFlags, font, size, flags) then
+            return true
+        end
     end
-    local applied = TryApplyStyledFont(fs, nextFont, nextSize, nextFlags)
+    local applied, appliedFont, appliedSize, appliedFlags = TryApplyStyledFont(fs, nextFont, nextSize, nextFlags)
     -- Cold font readback can lag the native request. Leave it uncached for the
     -- next layout/font refresh; never abort construction of the options window.
-    if applied and fs._msuf2DropdownDefaultFont then
-        local appliedFont, appliedSize, appliedFlags = fs:GetFont()
-        if appliedFont and appliedSize then
-            fs._msuf2DropdownDefaultFont = { appliedFont, appliedSize, appliedFlags or "" }
-        end
+    if applied and fs._msuf2DropdownDefaultFont and appliedFont and appliedSize then
+        fs._msuf2DropdownDefaultFont = { appliedFont, appliedSize, appliedFlags or "" }
     end
     fs._msuf2AppliedFontKey = applied and fontKey or nil
     return applied
 end
 local function RegisterPageFontString(fs)
+    if fs._msuf2FontCollectionEntry then return end
     local entry = M.FindPageEntry(fs)
-    if type(entry) ~= "table" or fs._msuf2FontCollectionEntry == entry then return end
+    if type(entry) ~= "table" then return end
     local fontStrings = entry.fontStrings
     if type(fontStrings) ~= "table" then
         fontStrings = {}
@@ -177,21 +181,61 @@ function T.StyleFontString(fs, color, bump, role)
     end
     return fs
 end
-local function RefreshMenuFonts(root, seen, force)
+local RefreshMenuFonts
+local function RefreshMenuFontRegionChunk(force, n, r1, r2, r3, r4, r5, r6, r7, r8, ...)
+    if n <= 0 then return end
+    if r1 and r1._msuf2OrigFont then ApplyStyledFont(r1, force) end
+    if n == 1 then return end
+    if r2 and r2._msuf2OrigFont then ApplyStyledFont(r2, force) end
+    if n == 2 then return end
+    if r3 and r3._msuf2OrigFont then ApplyStyledFont(r3, force) end
+    if n == 3 then return end
+    if r4 and r4._msuf2OrigFont then ApplyStyledFont(r4, force) end
+    if n == 4 then return end
+    if r5 and r5._msuf2OrigFont then ApplyStyledFont(r5, force) end
+    if n == 5 then return end
+    if r6 and r6._msuf2OrigFont then ApplyStyledFont(r6, force) end
+    if n == 6 then return end
+    if r7 and r7._msuf2OrigFont then ApplyStyledFont(r7, force) end
+    if n == 7 then return end
+    if r8 and r8._msuf2OrigFont then ApplyStyledFont(r8, force) end
+    if n <= 8 then return end
+    return RefreshMenuFontRegionChunk(force, n - 8, ...)
+end
+local function RefreshMenuFontRegions(force, ...)
+    local n = select("#", ...)
+    if n > 0 then RefreshMenuFontRegionChunk(force, n, ...) end
+end
+local function RefreshMenuFontChildChunk(seen, force, n, c1, c2, c3, c4, c5, c6, c7, c8, ...)
+    if n <= 0 then return end
+    if c1 then RefreshMenuFonts(c1, seen, force) end
+    if n == 1 then return end
+    if c2 then RefreshMenuFonts(c2, seen, force) end
+    if n == 2 then return end
+    if c3 then RefreshMenuFonts(c3, seen, force) end
+    if n == 3 then return end
+    if c4 then RefreshMenuFonts(c4, seen, force) end
+    if n == 4 then return end
+    if c5 then RefreshMenuFonts(c5, seen, force) end
+    if n == 5 then return end
+    if c6 then RefreshMenuFonts(c6, seen, force) end
+    if n == 6 then return end
+    if c7 then RefreshMenuFonts(c7, seen, force) end
+    if n == 7 then return end
+    if c8 then RefreshMenuFonts(c8, seen, force) end
+    if n <= 8 then return end
+    return RefreshMenuFontChildChunk(seen, force, n - 8, ...)
+end
+local function RefreshMenuFontChildren(seen, force, ...)
+    local n = select("#", ...)
+    if n > 0 then RefreshMenuFontChildChunk(seen, force, n, ...) end
+end
+RefreshMenuFonts = function(root, seen, force)
     if not root or seen[root] then return end
     seen[root] = true
-    if root._msuf2FontOriginal then ApplyStyledFont(root, force) end
-    if root.GetRegions then
-        local regions = { root:GetRegions() }
-        for i = 1, #regions do
-            local region = regions[i]
-            if region and region._msuf2FontOriginal then ApplyStyledFont(region, force) end
-        end
-    end
-    if root.GetChildren then
-        local children = { root:GetChildren() }
-        for i = 1, #children do RefreshMenuFonts(children[i], seen, force) end
-    end
+    if root._msuf2OrigFont then ApplyStyledFont(root, force) end
+    if root.GetRegions then RefreshMenuFontRegions(force, root:GetRegions()) end
+    if root.GetChildren then RefreshMenuFontChildren(seen, force, root:GetChildren()) end
 end
 function T.RefreshMenuFonts(root, force, preserveCache)
     if preserveCache ~= true then T.ClearMenuFontCache() end
@@ -209,7 +253,7 @@ function T.RefreshMenuFontStrings(fontStrings, force, preserveCache)
     if type(fontStrings) ~= "table" then return false end
     for i = 1, #fontStrings do
         local fs = fontStrings[i]
-        if fs and fs._msuf2FontOriginal then ApplyStyledFont(fs, force == true) end
+        if fs and fs._msuf2OrigFont then ApplyStyledFont(fs, force == true) end
     end
     return true
 end

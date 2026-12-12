@@ -119,15 +119,15 @@ local BORDER_TIP = "Solid draws a crisp pixel ring around the icon. Soft Glow ad
 local ICON_STYLE = {
     { field = BORDER, kind = "toggle", label = "Icon Border", access = Toggle, reason = "AURAS3_ICON_STYLE_BORDER" },
     { field = SHADOW, kind = "toggle", label = "Icon Shadow", access = Toggle, reason = "AURAS3_ICON_STYLE_SHADOW" },
-    { field = "styleBorderStyle", token = "border-style", kind = "dropdown", label = "Border Style", access = BorderStyle,
+    { field = "styleBorderStyle", token = "border-style", kind = "dropdown", label = "Border style", access = BorderStyle,
         reason = "AURAS3_ICON_STYLE_BORDER", gate = BORDER, tip = Specs.Tip("Icon border style", BORDER_TIP, TIP) },
-    { field = "styleBorderThickness", kind = "slider", label = "Border Thickness", access = Range, reason = "AURAS3_ICON_STYLE_BORDER",
+    { field = "styleBorderThickness", kind = "slider", label = "Border thickness", access = Range, reason = "AURAS3_ICON_STYLE_BORDER",
         gate = BORDER, min = 1, max = 8, default = 1 },
-    { field = "styleBorderColor", token = "stylebordercolor-alpha", kind = "slider", label = "Border Alpha (%)", access = Alpha,
+    { field = "styleBorderColor", token = "stylebordercolor-alpha", kind = "slider", label = "Border opacity (%)", access = Alpha,
         reason = "AURAS3_ICON_STYLE_BORDER_COLOR", gate = BORDER, min = 0, max = 100, color = { 0, 0, 0, 1 } },
-    { field = "styleShadowSize", kind = "slider", label = "Shadow Size", access = Range, reason = "AURAS3_ICON_STYLE_SHADOW",
+    { field = "styleShadowSize", kind = "slider", label = "Shadow size", access = Range, reason = "AURAS3_ICON_STYLE_SHADOW",
         gate = SHADOW, min = 1, max = 16, default = 4 },
-    { field = "styleShadowColor", token = "styleshadowcolor-alpha", kind = "slider", label = "Shadow Alpha (%)", access = Alpha,
+    { field = "styleShadowColor", token = "styleshadowcolor-alpha", kind = "slider", label = "Shadow opacity (%)", access = Alpha,
         reason = "AURAS3_ICON_STYLE_SHADOW_COLOR", gate = SHADOW, min = 0, max = 100, color = { 0, 0, 0, 0.8 } },
 }
 -- A drag writes the preview only: the slider's release (or hiding it) applies the runtime once, as on the page.

@@ -59,25 +59,25 @@ local function KickFill() return tostring(ReadG("kickReadyStyle", "border") or "
 local CASTBAR_COLOR_OPTIONS = {
     castbar_behavior = function()
         return ReferenceColors({ "cast.interrupt_feedback" }, {
-            title = "Interrupt Feedback Color",
+            title = "Interrupt feedback color",
             historySource = "menu:castbars-interrupt-feedback-color",
         })
     end,
     castbar_textures = function()
         return ReferenceColors({ "cast.interruptible", "cast.non_interruptible", "cast.background", "cast.border",
-            "cast.latency" }, { title = "Castbar Colors", maxTargets = 5, historySource = "menu:castbars-texture-colors" })
+            "cast.latency" }, { title = "Castbar colors", maxTargets = 5, historySource = "menu:castbars-texture-colors" })
     end,
     castbar_name_shortening = function()
         return {
-            title = "Cast Text Settings",
+            title = "Cast text settings",
             historyLabel = "Cast text color",
             historySource = "menu:castbars-name-text-color",
             textSettings = {
                 scope = "shared",
                 kind = "cast",
                 colorReferences = { "cast.text" },
-                colorTitle = "Cast Text Color",
-                subtitle = "Castbar font style follows the shared Fonts settings.",
+                colorTitle = "Cast text color",
+                subtitle = "Castbar font style follows Frame Defaults.",
                 capabilities = { baseline = false },
             },
         }
@@ -85,15 +85,15 @@ local CASTBAR_COLOR_OPTIONS = {
     castbar_focus_kick = function()
         if not M.SupportsFrameScope("focus") then return end
         return {
-            title = "Focus Kick Text & Colors",
-            historyLabel = "Focus Kick color",
+            title = "Focus interrupt tracker text and colors",
+            historyLabel = "Focus interrupt tracker color",
             historySource = "menu:castbars-focus-kick-colors",
             textSettings = {
                 scope = "shared",
                 kind = "cast",
                 colorReferences = { "font.global", "cast.kick_ready", "cast.kick_not_ready" },
-                colorTitle = "Focus Kick Colors",
-                subtitle = "Focus Kick text follows the shared Fonts settings.",
+                colorTitle = "Focus interrupt tracker colors",
+                subtitle = "Focus interrupt tracker text follows Frame Defaults.",
                 capabilities = { shadow = false, opacity = false, baseline = false },
             },
         }
@@ -103,7 +103,7 @@ local CASTBAR_COLOR_OPTIONS = {
             if KickFill() then return { "cast.interruptible", "cast.interrupt_unavailable" } end
             return { "cast.kick_ready", "cast.kick_not_ready" }
         end, {
-            title = "Interrupt Ready Colors",
+            title = "Interrupt ready colors",
             note = "The shown colors follow the selected indicator style.",
             historySource = "menu:castbars-interrupt-ready-colors",
         })
@@ -114,9 +114,9 @@ function GP.CastbarColorOptions(sectionId)
     return build and build()
 end
 local editorColorSections = {
-    Castbar = { { "castbar_textures", "Castbar Colors" }, { "castbar_name_shortening", "Cast Text Settings" } },
-    ["Interrupt and latency"] = { { "castbar_behavior", "Interrupt Feedback Color" }, { "castbar_interrupt_ready", "Interrupt Ready Colors" },
-        { "castbar_focus_kick", "Focus Kick Text & Colors" } },
+    Castbar = { { "castbar_textures", "Castbar colors" }, { "castbar_name_shortening", "Cast text settings" } },
+    ["Interrupt and latency"] = { { "castbar_behavior", "Interrupt feedback color" }, { "castbar_interrupt_ready", "Interrupt ready colors" },
+        { "castbar_focus_kick", "Focus interrupt tracker text and colors" } },
 }
 -- The color rows of the part that its palette sets as well, so the list leaves them out (EditorRows.InPalette). The interrupt
 -- colors follow the indicator style and the focus kick texts, as the palette's own list does.
@@ -160,12 +160,12 @@ function GP.EditorCastbarActions(ui, part, timer)
     local sections = editorColorSections[part]
     if sections then
         local Options = GP.CastbarColorOptions
-        actions[#actions + 1] = { label = "Castbar Colors", palette = true, header = true, colors = PaletteRows(ui, part), click = function(button)
+        actions[#actions + 1] = { label = "Castbar colors", palette = true, header = true, colors = PaletteRows(ui, part), click = function(button)
             if not Active() then return end
             local sources = {}
             for _, item in ipairs(sections) do sources[#sources + 1] = Options(item[1]) end
             local history = part == "Castbar" and "menu:castbars-texture-colors" or "menu:castbars-interrupt-colors"
-            return W.OpenEditorPalette(button, "Castbar Colors", sources, M.Tr("Frame Defaults"), history)
+            return W.OpenEditorPalette(button, "Castbar colors", sources, M.Tr("Frame Defaults"), history)
         end }
         local text = part == "Castbar" and sections[2] or M.SupportsFrameScope("focus") and sections[3]
         if text then

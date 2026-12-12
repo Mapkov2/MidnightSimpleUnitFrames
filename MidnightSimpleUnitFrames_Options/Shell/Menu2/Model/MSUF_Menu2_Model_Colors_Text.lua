@@ -81,12 +81,12 @@ for i = 1, #M._statusTextColor.units do M._statusTextColor.unitKeys[M._statusTex
 for i = 1, #M._statusTextColor.indicators do M._statusTextColor.prefixKeys[M._statusTextColor.indicators[i].value] = true end
 local FONT_TEXT_MODE_VALUES = {
     name = {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = FontColorSwatch },
-        { value = "CLASS", text = "Class Color", swatchColor = PlayerClassSwatch },
-        { value = "CUSTOM", text = "Custom Color", swatchColor = ReadNameColor },
+        { value = "DEFAULT", text = "Default font color", swatchColor = FontColorSwatch },
+        { value = "CLASS", text = "Class color", swatchColor = PlayerClassSwatch },
+        { value = "CUSTOM", text = "Custom color", swatchColor = ReadNameColor },
     },
     npc = {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = FontColorSwatch },
+        { value = "DEFAULT", text = "Default font color", swatchColor = FontColorSwatch },
         { value = "NPC", text = "NPC / Reaction Color", swatchColor = function()
             local r, g, b = ApiRGB("GetNPCColor", 0.85, 0.10, 0.10, "enemy")
             return { r, g, b }
@@ -94,12 +94,12 @@ local FONT_TEXT_MODE_VALUES = {
         { value = "CLASS", text = "Class Color (Reaction fallback)", swatchColor = PlayerClassSwatch },
     },
     health = {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = FontColorSwatch },
-        { value = "CLASS", text = "Class Color", swatchColor = PlayerClassSwatch },
+        { value = "DEFAULT", text = "Default font color", swatchColor = FontColorSwatch },
+        { value = "CLASS", text = "Class color", swatchColor = PlayerClassSwatch },
         { value = "HEALTH", text = "Health Gradient", swatchColor = function() return { 1, 0.7, 0 } end },
     },
     power = {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = FontColorSwatch },
+        { value = "DEFAULT", text = "Default font color", swatchColor = FontColorSwatch },
         { value = "RESOURCE", text = "By Power Type", swatchColor = function()
             local token
             if type(UnitPowerType) == "function" then
@@ -131,11 +131,11 @@ local ColorRow, TableColorRow = Parts.ColorRow, Parts.TableColorRow
 local ApplyAuraColors, GeneralRGB = Parts.ApplyAuraColors, Parts.GeneralRGB
 local min, max = Parts.min, Parts.max
 local GLOBAL_FONT_COLOR = Parts.ApiColorRows("fontColors", ApplyColors,
-    { { "Global font color", "GetGlobalFontColor", "SetGlobalFontColor", 1, 1, 1 } })[1]
+    { { "Default font color", "GetGlobalFontColor", "SetGlobalFontColor", 1, 1, 1 } })[1]
 local FONT_PALETTE = { path = "font.use_palette", label = "Use font palette", domain = "fontColors", action = UseFontPalette }
 -- The HP and Power text color modes of the shared font scope (HP reads the older true as Health Gradient).
-local HP_TEXT_MODE = { path = "font.text_mode.hp_text", kind = "dropdown", label = "HP Text Color", classification = "ephemeral",
-    values = FONT_TEXT_MODE_VALUES.health, tip = "HP text color mode for all frames that follow the shared text settings.",
+local HP_TEXT_MODE = { path = "font.text_mode.hp_text", kind = "dropdown", label = "Health text color", classification = "ephemeral",
+    values = FONT_TEXT_MODE_VALUES.health, tip = "Health text color mode for all frames that follow the shared text settings.",
     get = function()
         local value = G().colorHealthTextByHealth
         if value == "CLASS" then return "CLASS" end
@@ -145,7 +145,7 @@ local HP_TEXT_MODE = { path = "font.text_mode.hp_text", kind = "dropdown", label
         convert = function(v) return (v == "CLASS") and "CLASS" or (v == "HEALTH") end,
         after = function() ApplySharedFontTextColors("MSUF2_HP_TEXT_COLOR") end
     } --[[schema setter: J5.Colors.HealthText]] }
-local POWER_TEXT_MODE = { path = "font.text_mode.power_text", kind = "dropdown", label = "Power Text Color",
+local POWER_TEXT_MODE = { path = "font.text_mode.power_text", kind = "dropdown", label = "Power text color",
     classification = "ephemeral", values = FONT_TEXT_MODE_VALUES.power,
     tip = "Power text color mode for all frames that follow the shared text settings.",
     get = function() return G().colorPowerTextByType and "RESOURCE" or "DEFAULT" end,

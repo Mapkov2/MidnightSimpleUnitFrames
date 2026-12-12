@@ -2,6 +2,7 @@
 --- positionFields advertises host screen X/Y controls for readable frames.
 --- relativePositionSteps identifies the screen row that uses relative steps.
 --- positionLock lets an element remain selectable while its owner fixes its position.
+--- positionLockReason: the element's positionLockReason (string or function) explains a greyed X/Y row.
 local _, MSUF = ...
 
 local EM2 = MSUF.Optional("MSUF_EM2")
@@ -221,6 +222,11 @@ local function Prepare(owner, element)
         or element.settingsLabel == "" or #element.settingsLabel > 120) then
         return nil, "invalid_settings_label"
     end
+    local lockReason = element.positionLockReason
+    if lockReason ~= nil and type(lockReason) ~= "function" and (type(lockReason) ~= "string"
+        or lockReason == "" or #lockReason > 120) then
+        return nil, "invalid_position_lock_reason"
+    end
     if element.sizeSummary ~= nil and type(element.sizeSummary) ~= "boolean" then
         return nil, "invalid_size_summary"
     end
@@ -229,10 +235,11 @@ local function Prepare(owner, element)
         local name = CALLBACKS[i]
         if element[name] ~= nil and type(element[name]) ~= "function" then return nil, "invalid_" .. name end
     end
-    local statePair = type(element.captureState) == "function" and type(element.restoreState) == "function"
-    local positionPair = type(element.getPosition) == "function" and type(element.setPosition) == "function"
+    -- The loop above refused every callback that is not a function.
+    local statePair = element.captureState ~= nil and element.restoreState ~= nil
+    local positionPair = element.getPosition ~= nil and element.setPosition ~= nil
     if not statePair and not positionPair then return nil, "capture_restore_or_get_set_required" end
-    if type(element.movePosition) ~= "function" and not positionPair then
+    if element.movePosition == nil and not positionPair then
         return nil, "movePosition_or_get_set_required"
     end
     local controls, controlsReason = PrepareControls(element.extraControls, owner)
@@ -318,7 +325,7 @@ function API.GetCapabilities()
     return { registration = true, drag = true, gridSnap = true, nudge = true,
         undoRedo = true, saveDiscard = true, reset = true, inspector = true,
         settingsLink = true, popup = true, positionFields = true, relativePositionSteps = true,
-        sessionCallbacks = true, choiceControls = true, positionLock = true,
+        sessionCallbacks = true, choiceControls = true, positionLock = true, positionLockReason = true,
         resize = false, polling = false }
 end
 
@@ -672,6 +679,19 @@ function External.GetDisplayInfo(key)
     if not record then return nil end
     return record.label, record.group, record.settingsLabel,
         type(record.openSettings) == "function", External.CanReset(key)
+end
+
+--- The owner's words for a greyed X/Y row (positionLockReason: a string, or a
+--- function answering one). Anything else, a secret or over 120 letters reads as none.
+function External.GetPositionLockReason(key)
+    local record = records[key]
+    local reason = record and record.positionLockReason
+    local called, value = Invoke(record, "positionLockReason")
+    if called then reason = value end
+    if (issecretvalue and issecretvalue(reason)) or type(reason) ~= "string" or reason == "" or #reason > 120 then
+        return nil
+    end
+    return reason
 end
 
 function External.OpenSettings(key, source)

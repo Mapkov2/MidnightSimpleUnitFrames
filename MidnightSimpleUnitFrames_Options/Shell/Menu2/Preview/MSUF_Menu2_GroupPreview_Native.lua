@@ -209,12 +209,28 @@ end
 -- every listener for the whole fight and only the re-arm signal stays.
 local GF_LIVE_STATE_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
     "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_NAME_UPDATE" }
+local liveGroupBoxes = setmetatable({}, { __mode = "k" })
+if M.MenuRuntime and M.MenuRuntime.SetQuiesceSettler then
+    M.MenuRuntime:SetQuiesceSettler("group-preview-live-state", function()
+        for box in pairs(liveGroupBoxes) do
+            if box.ReleaseLiveStateDriver then box:ReleaseLiveStateDriver() end
+        end
+    end)
+end
 function NativeBuild.LiveState(state)
     local box = state.box
     local driver = CreateFrame("Frame")
     box._msufGFLiveStateDriver = driver
     function box:ArmLiveStateDriver()
         driver:UnregisterAllEvents()
+        local visible = box.IsVisible and box:IsVisible()
+            or (not box.IsVisible and box.IsShown and box:IsShown())
+        if not visible then
+            liveGroupBoxes[box] = nil
+            driver._msufLiveArmed = false
+            return
+        end
+        liveGroupBoxes[box] = true
         if PreviewAnimationInCombat() then
             driver._msufLiveArmed = false
             driver:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -229,6 +245,7 @@ function NativeBuild.LiveState(state)
         end
     end
     function box:ReleaseLiveStateDriver()
+        liveGroupBoxes[box] = nil
         driver:UnregisterAllEvents()
         driver._msufLiveArmed = false
     end

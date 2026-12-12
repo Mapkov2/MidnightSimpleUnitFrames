@@ -546,7 +546,7 @@ function H.BuildZoomBar(box, surface, opts)
     box[prefix .. "zoomReadout"] = readout
     local zoomIn = AddZoomButton("zoomInButton", "+", 20, "Zoom in", function() stepZoom(box, 1) end, readout)
     local fitButton = AddZoomButton("zoomFitButton", "Fit", 30, "Fit preview", function() setZoom(box, nil, opts.fitReason) end, zoomIn)
-    local oneButton = AddZoomButton("zoomOneButton", "1:1", 32, "Pixel preview", function() setZoom(box, 1, opts.oneReason) end, fitButton)
+    local oneButton = AddZoomButton("zoomOneButton", "1:1", 32, "Real size", function() setZoom(box, 1, opts.oneReason) end, fitButton)
     local helpButton = AddZoomButton("zoomHelpButton", "?", 20, "Preview controls", function(self)
         H.ShowPreviewControlsHelp(self, {
             M = opts.M or M, T = opts.T, W = opts.W, Tr = tr,

@@ -264,12 +264,23 @@ local function RestoreRuntimeAfterEditModeExit()
     end
 end
 
+--- After combat: restore the runtime. When combat itself closed Edit Mode, say
+--- so once, on the PLAYER_REGEN_ENABLED the pending restore already listens for.
 local function RestoreAfterCombatExit()
+    local closedByCombat = pendingCombatExitApply == "combat"
     pendingCombatExitApply = false
     HardHideEditModePreviews()
     ApplyAllSettingsSafe()
     RestoreRuntimeAfterEditModeExit()
     if State.UpdateCombatListenerRegistration then State.UpdateCombatListenerRegistration() end
+    if not closedByCombat then return end
+    local message = "Edit Mode was closed by combat."
+    local text = "|cffffd700MSUF:|r " .. ((MSUF.Translate or tostring)(message) or message)
+    if UIErrorsFrame and UIErrorsFrame.AddMessage then
+        UIErrorsFrame:AddMessage(text, 1, 0.82, 0.1)
+    else
+        print(text)
+    end
 end
 
 local function RestoreDB()
@@ -478,7 +489,7 @@ function State.Exit(source)
     --- cannot be safely re-shown/re-anchored, so defer the full restore until
     --- PLAYER_REGEN_ENABLED.
     HardHideEditModePreviews()
-    if combatLocked then pendingCombatExitApply = true end
+    if combatLocked then pendingCombatExitApply = source == "combat" and "combat" or true end
     CancelSessionTimers()
 
     --- Notify listeners
@@ -647,7 +658,6 @@ function State.EnsureCombatListener()
                 State.SuspendExternalPreview()
             else
                 State.Exit("combat")
-                ShowConfigCombatLockMessage()
             end
         elseif event == "PLAYER_REGEN_ENABLED" and pendingCombatExitApply then
             RestoreAfterCombatExit()

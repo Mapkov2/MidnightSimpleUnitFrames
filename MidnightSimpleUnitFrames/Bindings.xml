@@ -1,29 +1,29 @@
 <Bindings>
-    <Binding name="CLICK MSUF_UnitMenuTarget:LeftButton" category="Midnight Simple Unitframes (MSUF)"></Binding>
-    <Binding name="CLICK MSUF_UnitMenuPlayer:LeftButton" category="Midnight Simple Unitframes (MSUF)"></Binding>
+    <Binding name="CLICK MSUF_UnitMenuTarget:LeftButton" category="BINDING_HEADER_MSUF_HEADER"></Binding>
+    <Binding name="CLICK MSUF_UnitMenuPlayer:LeftButton" category="BINDING_HEADER_MSUF_HEADER"></Binding>
     <Binding name="MSUF_TOGGLE_OPTIONS"
-             category="Midnight Simple Unitframes (MSUF)"
+             category="BINDING_HEADER_MSUF_HEADER"
              >
         MSUF_Keybind_ToggleOptions()
     </Binding>
 
     <Binding name="MSUF_TOGGLE_EDITMODE"
-             category="Midnight Simple Unitframes (MSUF)"
+             category="BINDING_HEADER_MSUF_HEADER"
              >
         MSUF_Keybind_ToggleEditMode()
     </Binding>
 
     <Binding name="MSUF_PRIORITY_TOGGLE"
-             category="Midnight Simple Unitframes (MSUF)"
+             category="BINDING_HEADER_MSUF_HEADER"
              >
         MSUF_Keybind_TogglePriorityFrame()
     </Binding>
-    <Binding name="MSUF_VARIANT_1" category="Midnight Simple Unitframes (MSUF)">MSUF_ToggleProfileVariant(1)</Binding>
-    <Binding name="MSUF_VARIANT_2" category="Midnight Simple Unitframes (MSUF)">MSUF_ToggleProfileVariant(2)</Binding>
-    <Binding name="MSUF_VARIANT_3" category="Midnight Simple Unitframes (MSUF)">MSUF_ToggleProfileVariant(3)</Binding>
-    <Binding name="MSUF_VARIANT_4" category="Midnight Simple Unitframes (MSUF)">MSUF_ToggleProfileVariant(4)</Binding>
-    <Binding name="MSUF_VARIANT_5" category="Midnight Simple Unitframes (MSUF)">MSUF_ToggleProfileVariant(5)</Binding>
-    <Binding name="MSUF_VARIANT_6" category="Midnight Simple Unitframes (MSUF)">MSUF_ToggleProfileVariant(6)</Binding>
-    <Binding name="MSUF_VARIANT_7" category="Midnight Simple Unitframes (MSUF)">MSUF_ToggleProfileVariant(7)</Binding>
-    <Binding name="MSUF_VARIANT_8" category="Midnight Simple Unitframes (MSUF)">MSUF_ToggleProfileVariant(8)</Binding>
+    <Binding name="MSUF_VARIANT_1" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(1)</Binding>
+    <Binding name="MSUF_VARIANT_2" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(2)</Binding>
+    <Binding name="MSUF_VARIANT_3" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(3)</Binding>
+    <Binding name="MSUF_VARIANT_4" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(4)</Binding>
+    <Binding name="MSUF_VARIANT_5" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(5)</Binding>
+    <Binding name="MSUF_VARIANT_6" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(6)</Binding>
+    <Binding name="MSUF_VARIANT_7" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(7)</Binding>
+    <Binding name="MSUF_VARIANT_8" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(8)</Binding>
 </Bindings>

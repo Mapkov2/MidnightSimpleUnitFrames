@@ -71,10 +71,8 @@ function Sync.Owner(path)
     return Fields.GeneralSyncOwner(key)
 end
 local function Report(message,detail)
-    local translate = MSUF.Translate
-    message=translate(message)
-    if detail~=nil then message=string.format(message,translate(tostring(detail))) end
-    print("|cffffd700MSUF:|r "..message)
+    if detail==nil then return MSUF.Chat("warn",message) end
+    MSUF.Chat("warn",message,MSUF.Translate(tostring(detail)))
 end
 -- Saved groups are repaired, never trusted and never allowed to block a
 -- profile operation: an invalid group, member, module or exclusion is dropped,

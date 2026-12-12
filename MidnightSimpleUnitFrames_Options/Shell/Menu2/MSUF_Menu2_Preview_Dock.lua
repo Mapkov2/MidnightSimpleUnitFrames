@@ -220,15 +220,17 @@ end
 --- every listener but the re-arm signal, a hidden box drops all of them.
 --- Returns true when the event ends here.
 function H.LiveStateDriverGate(driver, event, box)
+    local visible = box and (box.IsVisible and box:IsVisible()
+        or (not box.IsVisible and box.IsShown and box:IsShown()))
+    if not visible then
+        driver:UnregisterAllEvents()
+        driver._msufLiveArmed = false
+        return true
+    end
     if event == "PLAYER_REGEN_DISABLED" then
         driver:UnregisterAllEvents()
         driver._msufLiveArmed = false
         driver:RegisterEvent("PLAYER_REGEN_ENABLED")
-        return true
-    end
-    if not (box.IsShown and box:IsShown()) then
-        driver:UnregisterAllEvents()
-        driver._msufLiveArmed = false
         return true
     end
     return false

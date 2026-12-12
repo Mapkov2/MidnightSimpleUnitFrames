@@ -177,7 +177,7 @@ local function BuildFullChangelog(ctx)
         return button
     end
 
-    AddText("See New Features", "GameFontNormalHuge", T.colors.title or T.colors.text, inset, contentWidth, 8, "title")
+    AddText("Changelog", "GameFontNormalHuge", T.colors.title or T.colors.text, inset, contentWidth, 8, "title")
     if suiteData then
         y = AddSourceTabs(root, contentWidth, y, source)
     end
@@ -357,4 +357,4 @@ local function ChangelogViewKey()
     end
     return view
 end
-M.RegisterPage("changelog", { title = "See New Features", build = BuildFullChangelog, version = 1, variantKey = ChangelogViewKey })
+M.RegisterPage("changelog", { title = "Changelog", build = BuildFullChangelog, version = 1, variantKey = ChangelogViewKey })

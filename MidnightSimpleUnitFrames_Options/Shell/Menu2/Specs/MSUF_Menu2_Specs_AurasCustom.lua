@@ -27,7 +27,7 @@ local PANDEMIC_BLEND_VALUES = VTP "ADD=Additive|BLEND=Normal"
 -- only once set. The portrait icon cap is a slider across the full width.
 local PORTRAIT_SETUP = {
     defensives = {
-        title = "Defensive Buffs Setup", height = 390, resetReason = "AURAS3_PLAYER_DEFENSIVES_RESET",
+        title = "Defensive buffs setup", height = 390, resetReason = "AURAS3_PLAYER_DEFENSIVES_RESET",
         { "Enabled", "enabled", -48, 112, "AURAS3_PLAYER_DEFENSIVES_ENABLE", "custom-container.player-defensives.enabled",
             "Enable defensive buffs",
             "Core feature enabled by default for new profiles and once for existing profiles. It works as a normal defensive buff bar without an enabled "
@@ -56,7 +56,7 @@ local PORTRAIT_SETUP = {
                 .. "entries remain visible there.", true },
     },
     dots = {
-        title = "Dots on target Setup", height = 410, resetReason = "AURAS3_TARGET_DOTS_RESET",
+        title = "Dots on target setup", height = 410, resetReason = "AURAS3_TARGET_DOTS_RESET",
         { "Enabled", "enabled", -48, 112, "AURAS3_TARGET_DOTS_ENABLE", "custom-container.target-dots.enabled",
             "Enable tracked DoTs",
             "Tracks your selected harmful auras on this UnitFrame's unit. Boss frames use their own boss1 through boss5 unit token." },
@@ -162,12 +162,12 @@ end)
 Custom("setup", "reminder.opacity", CUSTOMS, function(ctx, _, item, C, Apply)
     local write = { convert = function(value) return math.max(0.1, math.min(1, (tonumber(value) or 45) / 100)) end,
         after = function() Apply("AURAS3_CUSTOM_REMINDER_ALPHA", true) end } --[[schema setter: J5.CustomSetup.4]]
-    return { kind = "slider", label = "Placeholder opacity", min = 10, max = 100, step = 5,
+    return { kind = "slider", label = "Missing aura opacity (%)", min = 10, max = 100, step = 5,
         enabled = function() return Reminding(item) end,
         get = function() return math.floor(((tonumber(item.placed.reminderAlpha) or 0.45) * 100) + 0.5) end,
         set = Contract(C, item, write),
         meta = CMeta(ctx, "reminder.opacity"),
-        tip = { "Placeholder opacity", "How strongly a missing aura's placeholder is drawn. Lower values keep the frame calm; the running aura always " ..
+        tip = { "Missing aura opacity", "How strongly the icon of a missing aura is drawn. Lower values keep the frame calm; the running aura always " ..
                 "covers it completely either way." } }
 end)
 -- A switch of the placed record; "on" ones read as enabled until turned off.
@@ -180,11 +180,11 @@ local function PlacedSwitch(suffix, label, key, defaultOn, reason, tip)
             meta = CMeta(ctx, suffix) }
     end)
 end
-PlacedSwitch("reminder.desaturate", "Grey out placeholders", "reminderDesaturate", true, "AURAS3_CUSTOM_REMINDER_DESATURATE",
-    { "Grey out placeholders", "Draws the placeholder without colour so a missing aura reads at a glance. Turn this off to keep the spell's own colours " ..
+PlacedSwitch("reminder.desaturate", "Grey out missing auras", "reminderDesaturate", true, "AURAS3_CUSTOM_REMINDER_DESATURATE",
+    { "Grey out missing auras", "Draws a missing aura's icon without color so it reads at a glance. Turn this off to keep the spell's own colors " ..
             "and separate the two states by opacity or tint alone." })
 Custom("setup", "reminder.color", CUSTOMS, function(ctx, _, item, _, Apply)
-    return { kind = "color", label = "Placeholder tint",
+    return { kind = "color", label = "Missing aura tint",
         get = function()
             local c = type(item.placed.reminderColor) == "table" and item.placed.reminderColor or nil
             return c and c[1] or 1, c and c[2] or 1, c and c[3] or 1
@@ -364,7 +364,7 @@ local function Flag(suffix, label, key, default, reason, refresh, tip)
             meta = CMeta(ctx, "appearance." .. suffix) }
     end)
 end
-Number("icon-zoom", "Icon Zoom (%)", 100, 200, "iconZoom", 100)
+Number("icon-zoom", "Icon zoom (%)", 100, 200, "iconZoom", 100)
 Flag("tooltip", "Tooltip", "showTooltip", true, "AURAS3_CUSTOM_TOOLTIP", nil, AuraTooltipTip)
 Custom("style", "appearance.opacity", ALL, function(ctx, _, item, C, Apply)
     local write = { convert = function(value) return (tonumber(value) or 100) / 100 end, after = function() Apply("AURAS3_CUSTOM_ALPHA") end }
@@ -374,8 +374,8 @@ Custom("style", "appearance.opacity", ALL, function(ctx, _, item, C, Apply)
         set = Contract(C, item, write),
         meta = CMeta(ctx, "appearance.opacity") }
 end)
-Number("style-padding", "Lane Padding", 0, 16, "stylePadding", 0, nil, "AURAS3_CUSTOM_STYLE_PADDING")
-Choice("dispel-type-border", "Dispel-type Border", function() return CP().DEBUFF_TYPE_BORDER_MODE_VALUES end, "debuffTypeBorderMode", "OFF",
+Number("style-padding", "Space around icons", 0, 16, "stylePadding", 0, nil, "AURAS3_CUSTOM_STYLE_PADDING")
+Choice("dispel-type-border", "Dispel type border", function() return CP().DEBUFF_TYPE_BORDER_MODE_VALUES end, "debuffTypeBorderMode", "OFF",
     "AURAS3_CUSTOM_DEBUFF_TYPE_BORDER")
 -- Animate new icons is a Mainline switch whose record falls back to the shared setting (7.0: AurasPage.BindAuraAnimation).
 Custom("style", "appearance.animate-new-icons", ALL, function(ctx, unit, item, _, Apply, index)
@@ -395,7 +395,7 @@ end)
 -- Stack count
 Flag("stack-count", "Stack count", "showStacks", true, "AURAS3_CUSTOM_STACKS", true)
 local function StacksOn(item) return item.placed.showStacks ~= false end
-Number("stacksize", "Stack size", 6, 40, "stackSize", 14, StacksOn)
+Number("stacksize", "Stack text size", 6, 40, "stackSize", 14, StacksOn)
 Choice("stack-anchor", "Stack anchor", Anchors, "stackAnchor", "BOTTOMRIGHT", "AURAS3_CUSTOM_STACK_ANCHOR", nil, StacksOn)
 Number("stackx", "Stack X", -40, 40, "stackX", 0, StacksOn)
 Number("stacky", "Stack Y", -40, 40, "stackY", 0, StacksOn)
@@ -403,15 +403,15 @@ Number("stacky", "Stack Y", -40, 40, "stackY", 0, StacksOn)
 local function CooldownOn(item) return item.placed.showCooldown ~= false end
 Flag("cooldown-text", "Cooldown text", "showCooldown", true, "AURAS3_CUSTOM_COOLDOWN", true)
 Flag("cooldown-swipe", "Cooldown swipe", "showCooldownSwipe", true, "AURAS3_CUSTOM_SWIPE", true)
-Number("cooldownsize", "Cooldown size", 6, 40, "cooldownSize", 14, CooldownOn)
+Number("cooldownsize", "Cooldown text size", 6, 40, "cooldownSize", 14, CooldownOn)
 Choice("cooldown-anchor", "Cooldown anchor", Anchors, "cooldownAnchor", "CENTER", "AURAS3_CUSTOM_COOLDOWN_ANCHOR", nil, CooldownOn)
-Number("cooldowndecimalseconds", "Decimals below sec", 0, 30, "cooldownDecimalSeconds", 3, CooldownOn, nil, COOLDOWN_FORMAT_TIP)
+Number("cooldowndecimalseconds", "Show decimals below (seconds)", 0, 30, "cooldownDecimalSeconds", 3, CooldownOn, nil, COOLDOWN_FORMAT_TIP)
 Number("cooldownx", "Cooldown X", -40, 40, "cooldownX", 0, CooldownOn)
 Number("cooldowny", "Cooldown Y", -40, 40, "cooldownY", 0, CooldownOn)
 Custom("style", "appearance.swipe-direction", ALL, function(ctx, _, item, C, Apply)
     local write = { convert = function(value) return value == "REVERSE" end, after = function() Apply("AURAS3_CUSTOM_SWIPE_DIRECTION") end }
     --[[schema setter: J5.CustomStyle.22]]
-    return { kind = "dropdown", label = "Swipe", values = CP().COOLDOWN_SWIPE_DIRECTION_VALUES,
+    return { kind = "dropdown", label = "Swipe direction", values = CP().COOLDOWN_SWIPE_DIRECTION_VALUES,
         enabled = function() return item.placed.showCooldownSwipe ~= false end,
         get = function() return item.placed.cooldownSwipeReverse == true and "REVERSE" or "NORMAL" end,
         set = Contract(C, item, write),
@@ -461,9 +461,9 @@ Custom("style", "appearance.pandemic.color", ALL, function(ctx, _, item, _, Appl
         meta = CMeta(ctx, "appearance.pandemic.color") }
 end)
 Number("pandemicthickness", "Thickness", 1, 12, "pandemicThickness", 2, PandemicOn)
-Number("pandemicpadding", "Padding", -8, 16, "pandemicPadding", 1, PandemicOn)
-for _, def in ipairs({ { "border-opacity", "Border Opacity", "pandemicBorderAlpha", 1, 100, "AURAS3_TARGET_DOT_PANDEMIC_BORDER_ALPHA" },
-    { "tint-opacity", "Tint Opacity", "pandemicTintAlpha", 0.22, 22, "AURAS3_TARGET_DOT_PANDEMIC_TINT_ALPHA" } }) do
+Number("pandemicpadding", "Space around", -8, 16, "pandemicPadding", 1, PandemicOn)
+for _, def in ipairs({ { "border-opacity", "Border opacity (%)", "pandemicBorderAlpha", 1, 100, "AURAS3_TARGET_DOT_PANDEMIC_BORDER_ALPHA" },
+    { "tint-opacity", "Tint opacity (%)", "pandemicTintAlpha", 0.22, 22, "AURAS3_TARGET_DOT_PANDEMIC_TINT_ALPHA" } }) do
     local suffix, label, key, default, percent, reason = def[1], def[2], def[3], def[4], def[5], def[6]
     Custom("style", "appearance.pandemic." .. suffix, ALL, function(ctx, _, item, C, Apply)
         local write = { convert = function(value) return (tonumber(value) or percent) / 100 end, after = function() Apply(reason, true) end }
@@ -508,7 +508,7 @@ end)
 Custom("style", "effect.layer", ALL, function(ctx, _, item, C, Apply)
     local write = { convert = function(value) return math.floor(tonumber(value) or 0) end,
         after = function() Apply("AURAS3_CUSTOM_EFFECT_LAYER") end } --[[schema setter: J5.CustomStyle.24]]
-    return { kind = "slider", label = "Layer (0-30)", min = 0, max = 30, step = 1, get = function() return tonumber(item.frame.layer) or 0 end,
+    return { kind = "slider", label = "Effect layer (0-30)", min = 0, max = 30, step = 1, get = function() return tonumber(item.frame.layer) or 0 end,
         set = Contract(C, item, write),
         meta = CMeta(ctx, "effect.layer") }
 end)
@@ -546,7 +546,7 @@ for _, index in ipairs(ALL) do
         Custom("behavior", "custom" .. index .. ".ordering." .. sortLane .. "-sort-method", { index }, function(ctx, unit, item, _, Apply)
             local P = CP()
             local priority = not (unit == "player" and index == 4)
-            return { kind = "dropdown", label = "Sort By", values = P.AuraSortMethodValues(sortLane, priority),
+            return { kind = "dropdown", label = "Sort by", values = P.AuraSortMethodValues(sortLane, priority),
                 enabled = function() return not Reminding(item) end,
                 get = function() return P.NormalizeAuraSortMethodForLane(sortLane, item.placed.sortMethod, priority) end,
                 set = function(value)

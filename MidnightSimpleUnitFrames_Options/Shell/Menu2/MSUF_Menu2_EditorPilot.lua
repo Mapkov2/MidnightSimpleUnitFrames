@@ -36,7 +36,7 @@ function Pilot.Open(scope, part)
     if not M.editorSources["uf_" .. scope] or not M.SupportsFrameScope(scope) then return false end
     nextScope = scope
     if not M.pages[pageKey] then
-        M.RegisterPage(pageKey, { title = "Unitframes", build = Build, refreshInPlace = true })
+        M.RegisterPage(pageKey, { title = "Unit Frames", build = Build, refreshInPlace = true })
     end
     if not M.SelectPage(pageKey) then return false end
     local ui = M.cache[pageKey].editorUI
@@ -272,7 +272,7 @@ function Pilot.RevealResult(page, exact)
                 if (not kind or viewMatch or legacyMarker or scopeSelectors[kind] or row.opens and auraWorkspaceKinds[kind])
                     and (exact.settingKey or not row.textSlot or row.textSlot == "center") then
                     local score = viewMatch and 1 or 0
-                    -- A link row repeats on every part that offers it (Global Aura Appearance: the copies open different parts of All
+                    -- A link row repeats on every part that offers it (Set in Frame Defaults ›: the copies open different parts of All
                     -- frames, each one a button of its own part): a search result lands on the first copy, Buffs.
                     if not rank or rank < score then rank, owner, found = score, part, row
                     elseif rank == score and not (row.opens and found and found.opens) then found = nil end

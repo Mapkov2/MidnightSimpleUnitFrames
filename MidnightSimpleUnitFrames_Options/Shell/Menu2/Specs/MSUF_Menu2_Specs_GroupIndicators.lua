@@ -38,7 +38,7 @@ local GP, Bars, Icons, CustomOwner, P
 -- The value lists only these rows offer (they load before the group models, so the lists are built here, not read from them).
 local VT = M.ValueTextList
 local GROUP_NUMBER_STYLES = VT("PAREN", "(2)", "BRACKET", "[2]", "NONE", "2")
-local DISPEL_TRIGGERS = VT("BORDER", "Use Dispel border detects", "BY_ME", "Dispellable by me",
+local DISPEL_TRIGGERS = VT("BORDER", "Same as dispel border", "BY_ME", "Dispellable by me",
     "BY_RAID", "Dispellable by group", "DISPEL_TYPE", "Any dispel type")
 local DISPEL_SYMBOL_MODES = VT("TOP", "Highest priority only", "ALL", "One per dispel type")
 local DISPEL_SYMBOL_GROWTH = VT("RIGHT", "Right", "LEFT", "Left", "UP", "Up", "DOWN", "Down")
@@ -318,18 +318,18 @@ local function IndicatorRows()
     local number = { "showGroupNumber", false }
     local rows = {
         { "toggle", "targetIndicator", true, { "Target Highlight" }, switch = true, alwaysOn = true },
-        { "slider", "targetIndicatorSize", 2, { "Border Thickness", 1, 8, 1 }, scope = true, on = { "targetIndicator", true } },
-        { "slider", "targetIndicatorLayer", 0, { "Layer", 0, 30, 1 }, scope = true, on = { "targetIndicator", true } },
+        { "slider", "targetIndicatorSize", 2, { "Border thickness", 1, 8, 1 }, scope = true, on = { "targetIndicator", true } },
+        { "slider", "targetIndicatorLayer", 0, { "Layer (0-30)", 0, 30, 1 }, scope = true, on = { "targetIndicator", true } },
         { "toggle", "showGroupNumber", false, { "Group Number" }, switch = true, alwaysOn = true },
         { "dropdown", "groupNumberStyle", "PAREN", { "Style", GROUP_NUMBER_STYLES }, on = number },
         { "slider", "groupNumberSize", 10, { "Size", 6, 24, 1 }, tool = true },
         { "dropdown", "groupNumberAnchor", "BOTTOMRIGHT", { "Anchor", GP.STATUS_ICON_ANCHORS }, domain = "geometry", on = number },
-        { "slider", "groupNumberLayer", 7, { "Layer", 0, 30, 1 }, on = number },
+        { "slider", "groupNumberLayer", 7, { "Layer (0-30)", 0, 30, 1 }, on = number },
         { "toggle", "hlFocusEnabled", true, { "Focus Highlight" }, switch = true, alwaysOn = true },
-        { "slider", "hlFocusSize", 2, { "Border Thickness", 1, 6, 1 }, on = { "hlFocusEnabled", true } },
+        { "slider", "hlFocusSize", 2, { "Border thickness", 1, 6, 1 }, on = { "hlFocusEnabled", true } },
         { "toggle", "groupBorderEnabled", false, { "Group Border" }, switch = true, alwaysOn = true },
-        { "slider", "groupBorderSize", 1, { "Border Thickness", 1, 12, 1 }, on = { "groupBorderEnabled", false } },
-        { "slider", "groupBorderPadding", 2, { "Padding", 0, 40, 1 }, on = { "groupBorderEnabled", false } },
+        { "slider", "groupBorderSize", 1, { "Border thickness", 1, 12, 1 }, on = { "groupBorderEnabled", false } },
+        { "slider", "groupBorderPadding", 2, { "Space around", 0, 40, 1 }, on = { "groupBorderEnabled", false } },
         { "toggle", "roleIconShowTank", true, { "Tank" }, enabled = roleOn },
         { "toggle", "roleIconShowHealer", true, { "Healer" }, enabled = roleOn },
         { "toggle", "roleIconShowDPS", true, { "DPS" }, enabled = roleOn },
@@ -355,27 +355,46 @@ local function CornerRows()
         local field, fallback = CornerField()
         return GP.Val(group, field, fallback) == "custom"
     end
+    local function SlotName(slot)
+        for _, item in ipairs(GP.CI_SLOT_VALUES) do if item.value == slot then return M.Tr(item.text or slot) end end
+        return slot
+    end
+    -- The Custom spell rows edit the slot chosen last in the slot list: a greyed one names that slot and the choice it needs (C8-05).
+    local function CustomReason()
+        if CustomOn(GP.CurrentScope()) or not GP.Bool(Group(GP.CurrentScope()), "ciEnabled", false) then return nil end
+        local custom = "custom"
+        for _, item in ipairs(GP.CICategoryValues()) do if item.value == "custom" then custom = item.text or custom end end
+        return M.Widgets.SetValueReason(M.Format("%s indicator", SlotName(GP.CurrentCISlot())), custom)()
+    end
+    -- The slot row above the Custom spell rows edits that same slot: its label names it.
+    local function RetitleSlot(control, env)
+        M.TrackRefresh(env.ctx, function()
+            local title = control._msuf2Title or control._msuf2Label
+            if title then M.Theme.SetTranslatedText(title, M.Format("%s indicator (last picked)", SlotName(GP.CurrentCISlot()))) end
+        end)
+    end
     local rows = {
         { "toggle", "ciEnabled", false, { "Corner Indicators" }, switch = true, alwaysOn = true },
-        { "slider", "ciSize", 8, { "Icon Size", 4, 24, 1 }, on = on },
-        { "slider", "ciAlpha", 1, { "Alpha", 10, 100, 5 }, path = "corner.alpha", scope = true, scale = 100, fallback = 100, on = on },
+        { "slider", "ciSize", 8, { "Icon size", 4, 24, 1 }, on = on },
+        { "slider", "ciAlpha", 1, { "Opacity (%)", 10, 100, 5 }, path = "corner.alpha", scope = true, scale = 100, fallback = 100, on = on },
         { "slider", "ciLayer", 7, { "Layer (0-30)", 0, 30, 1 }, on = on },
-        { "dropdown", "category", "none", { "Selected Slot Indicator", GP.CICategoryValues }, path = "corner.editor.category",
-            own = CornerCategory, on = on },
+        { "dropdown", "category", "none", { "Last picked slot indicator", GP.CICategoryValues }, path = "corner.editor.category",
+            own = CornerCategory, on = on, beforeBind = RetitleSlot, tip = Specs.Tip("Last picked slot indicator",
+                "Edits the corner slot whose dropdown below you changed last; this label names it. The custom spell rows edit the same slot.") },
         { "textinput", "spells", "", { "Spell IDs (comma-separated)" }, path = "corner.editor.spell_ids", own = CornerRecord,
-            commitOnBlur = true, enabled = CustomOn },
+            commitOnBlur = true, enabled = CustomOn, reason = CustomReason },
         { "dropdown", "mode", "present", { "When", CornerModeValues }, path = "corner.editor.mode", own = CornerRecord,
-            accept = function(value) return value ~= "missing" or CORNER_MISSING_AVAILABLE end, enabled = CustomOn },
+            accept = function(value) return value ~= "missing" or CORNER_MISSING_AVAILABLE end, enabled = CustomOn, reason = CustomReason },
         { "dropdown", "filter", "HELPFUL|PLAYER", { "Filter", GP.CIFilterValues }, path = "corner.editor.filter", own = CornerRecord,
-            enabled = CustomOn },
+            enabled = CustomOn, reason = CustomReason },
         { "color", "color", { 0.40, 1.00, 0.40 }, { "Custom spell color" }, path = "corner.editor.color", own = CornerRecord,
-            channels = { "r", "g", "b" }, enabled = CustomOn, state = CornerColorState, colorLabel = "Custom spell color",
+            channels = { "r", "g", "b" }, enabled = CustomOn, reason = CustomReason, state = CornerColorState, colorLabel = "Custom spell color",
             contextKey = GP.CurrentCISlot },
     }
     for _, slot in ipairs(GP.CI_SLOT_VALUES) do
         local key = slot.value
         rows[#rows + 1] = { "dropdown", "ciSlot" .. key, GP.CI_SLOT_DEFAULTS[key] or "none",
-            { M.Format("%s Indicator", M.Tr(slot.text or key)), GP.CICategoryValues }, path = "corner.assignment." .. key,
+            { M.Format("%s indicator", M.Tr(slot.text or key)), GP.CICategoryValues }, path = "corner.assignment." .. key,
             own = CornerSlot, slot = key, on = on }
     end
     AddRows("gf_indicators", rows)
@@ -393,25 +412,27 @@ local function BarRows()
         { "dropdown", "debuffStripeEdge", "BOTTOM", { "Stripe edge", GP.DEBUFF_STRIPE_EDGES }, on = { "debuffStripeEnabled", false } },
         { "slider", "debuffStripeHeight", 3, { "Stripe height", 1, 8, 1 }, on = { "debuffStripeEnabled", false } },
         { "toggle", "dispelOverlayEnabled", false, { "Dispel highlight" }, switch = true, tip = Specs.Tip("Dispel highlight") },
-        { "dropdown", "dispelOverlayTrigger", "BORDER", { "Overlay detects", DISPEL_TRIGGERS }, own = dispelTrigger, on = overlay },
-        { "dropdown", "dispelOverlayStyle", "FULL", { "Overlay style", GP.DISPEL_OVERLAY_STYLES }, on = overlay },
+        { "dropdown", "dispelOverlayTrigger", "BORDER", { "Detects", DISPEL_TRIGGERS }, own = dispelTrigger, on = overlay },
+        { "dropdown", "dispelOverlayStyle", "FULL", { "Style", GP.DISPEL_OVERLAY_STYLES }, on = overlay },
         { "toggle", "dispelOverlayOnHealth", true, { "Show on current health only" }, on = overlay },
-        { "slider", "dispelOverlayAlpha", 0.35, { "Overlay opacity", 0.05, 1, 0.05 }, own = scopeNumber, on = overlay },
-        { "slider", "dispelOverlayLayer", 0, { "Effect Layer (0-30)", 0, 30, 1 }, own = scopeNumber, on = overlay },
+        { "slider", "dispelOverlayAlpha", 0.35, { "Opacity (%)", 0.05, 1, 0.05 }, own = scopeNumber, on = overlay,
+            beforeBind = M.UsePercentInput },
+        { "slider", "dispelOverlayLayer", 0, { "Layer (0-30)", 0, 30, 1 }, own = scopeNumber, on = overlay },
         { "toggle", "dispelPreview", nil, { "Preview dispel highlight" }, path = "field.dispelOverlayPreview", domain = "preview",
             own = DispelPreview, enabled = PreviewOn, beforeBind = PreviewLifecycle,
             tip = Specs.Tip("Preview dispel highlight", "Paints a stand-in tint on the Party/Raid frames so the highlight can be judged " ..
                 "without a real dispellable debuff. Turns itself off when this page closes.") },
         { "toggle", "dispelSymbolEnabled", false, { "Dispel icon" }, switch = true, tip = Specs.Tip("Dispel icon") },
-        { "dropdown", "dispelSymbolStyle", "BLIZZARD", { "Symbol set", Bars.DispelSymbolStyles }, on = symbol },
+        { "dropdown", "dispelSymbolStyle", "BLIZZARD", { "Icon set", Bars.DispelSymbolStyles }, on = symbol },
         { "dropdown", "dispelSymbolMode", "ALL", { "Show", DISPEL_SYMBOL_MODES }, on = symbol },
-        { "dropdown", "dispelSymbolTrigger", "BORDER", { "Symbol detects", DISPEL_TRIGGERS }, own = dispelTrigger, on = symbol },
-        { "dropdown", "dispelSymbolAnchor", "TOPRIGHT", { "Symbol anchor", DISPEL_SYMBOL_ANCHORS }, on = symbol },
-        { "slider", "dispelSymbolSize", 12, { "Symbol size", 4, 48, 1 }, own = scopeNumber, on = symbol },
+        { "dropdown", "dispelSymbolTrigger", "BORDER", { "Detects", DISPEL_TRIGGERS }, own = dispelTrigger, on = symbol },
+        { "dropdown", "dispelSymbolAnchor", "TOPRIGHT", { "Anchor", DISPEL_SYMBOL_ANCHORS }, on = symbol },
+        { "slider", "dispelSymbolSize", 12, { "Size", 4, 48, 1 }, own = scopeNumber, on = symbol },
         { "dropdown", "dispelSymbolGrowth", "RIGHT", { "Grow", DISPEL_SYMBOL_GROWTH }, on = symbol, allMode = true },
-        { "slider", "dispelSymbolSpacing", 2, { "Symbol spacing", 0, 32, 1 }, own = scopeNumber, on = symbol, allMode = true },
-        { "slider", "dispelSymbolAlpha", 1, { "Symbol opacity", 0.05, 1, 0.05 }, own = scopeNumber, on = symbol },
-        { "slider", "dispelSymbolLayer", 8, { "Effect Layer (0-30)", 0, 30, 1 }, own = scopeNumber, on = symbol },
+        { "slider", "dispelSymbolSpacing", 2, { "Spacing", 0, 32, 1 }, own = scopeNumber, on = symbol, allMode = true },
+        { "slider", "dispelSymbolAlpha", 1, { "Opacity (%)", 0.05, 1, 0.05 }, own = scopeNumber, on = symbol,
+            beforeBind = M.UsePercentInput },
+        { "slider", "dispelSymbolLayer", 8, { "Layer (0-30)", 0, 30, 1 }, own = scopeNumber, on = symbol },
     })
 end
 
@@ -428,7 +449,7 @@ local function StatusRows()
         { "toggle", "enabled", false, { "Enabled" }, switch = true, alwaysOn = true },
         { "dropdown", "anchor", function(spec) return spec.defaultAnchor end, { "Anchor", GP.STATUS_ICON_ANCHORS }, domain = "geometry",
             enabled = StatusOn },
-        { "slider", "layer", function(spec) return spec.defaultLayer end, { "Layer", 0, 30, 1 }, clamp = true, suffix = "extended",
+        { "slider", "layer", function(spec) return spec.defaultLayer end, { "Layer (0-30)", 0, 30, 1 }, clamp = true, suffix = "extended",
             enabled = StatusOn },
         { "dropdown", "iconStyle", "DEFAULT", { "Indicator style", Icons.IconPackValues }, get = Icons.CurrentIconStyle, enabled = StatusOn,
             after = GP.RefreshGFPreview, title = Icons.StyleLabel },
@@ -546,46 +567,47 @@ local function SpellRows()
     -- Show on Frame: the shape of the placed indicator; the Size slider reads Height for a bar.
     Add(placed, "spell.placed.", { "dropdown", "anchor", "TOPLEFT", { "Anchor", anchors }, enabled = placedOn })
     Add(placed, "spell.placed.", { "slider", "size", 18, { "Size", 1, 48, 1 }, enabled = placedOn, beforeBind = RetitleSize })
-    Add(placed, "spell.placed.", { "slider", "barWidth", 42, { "Bar Width", 8, 120, 1 }, enabled = barOn })
+    Add(placed, "spell.placed.", { "slider", "barWidth", 42, { "Bar width", 8, 120, 1 }, enabled = barOn })
     Add(placed, "spell.placed.", { "dropdown", "growth", "RIGHTDOWN", { "Growth", P.SPELL_GROWTH_VALUES }, enabled = placedOn,
         tip = Specs.Tip("Growth", "For Bar, the first direction controls the fill: Right fills left-to-right; "
             .. "Left fills right-to-left. Up or Down remains the secondary layout direction.", TIP_LINE) })
-    Add(placed, "spell.placed.", { "dropdown", "iconEffect", "none", { "Icon Effect", P.ICON_EFFECT_TYPES }, enabled = When("iconOn") })
+    Add(placed, "spell.placed.", { "dropdown", "iconEffect", "none", { "Icon effect", P.ICON_EFFECT_TYPES }, enabled = When("iconOn") })
     Add(placed, "spell.placed.", { "toggle", "barSmoothFill", false, { "Smooth fill" }, enabled = barOn,
         tip = Specs.Tip("Smooth fill", "Uses Blizzard's native StatusBar interpolation when an active aura duration is refreshed. "
             .. "The countdown itself remains C-side.", TIP_LINE) })
     Add(placed, "spell.placed.", { "toggle", "barShowTimer", false, { "Show Timer Text" }, enabled = barOn })
-    Add(placed, "spell.placed.", { "dropdown", "barTimerAnchor", "CENTER", { "Timer Anchor", anchors }, enabled = When("timerOn") })
+    Add(placed, "spell.placed.", { "dropdown", "barTimerAnchor", "CENTER", { "Timer anchor", anchors }, enabled = When("timerOn") })
     Add(placed, "spell.placed.", { "slider", "barTimerX", 0, { "Timer X", -100, 100, 1 }, enabled = When("timerOn") })
     Add(placed, "spell.placed.", { "slider", "barTimerY", 0, { "Timer Y", -100, 100, 1 }, enabled = When("timerOn") })
     -- Highlight Health Bar.
-    Add(frame, "spell.frame.", { "slider", "priority", 5, { "Priority", 1, 10, 1 }, enabled = frameOn })
-    Add(frame, "spell.frame.", { "slider", "alpha", 25, { "Tint Alpha", 5, 100, 5 }, get = P.FrameAlphaGet, convert = P.FrameAlphaConvert,
+    Add(frame, "spell.frame.", { "slider", "priority", 5, { "Priority", 1, 10, 1 }, enabled = frameOn,
+        tip = Specs.Tip("Priority", "When several spells change the health bar at once, the higher number wins.", TIP_LINE) })
+    Add(frame, "spell.frame.", { "slider", "alpha", 25, { "Tint opacity (%)", 5, 100, 5 }, get = P.FrameAlphaGet, convert = P.FrameAlphaConvert,
         afterWrite = P.FrameAlphaAfterWrite, enabled = frameOn })
     Add(frame, "spell.frame.", { "slider", "thickness", 2, { "Border / Glow Thickness", 1, 8, 1 }, enabled = frameOn })
-    Add(frame, "spell.frame.", { "slider", "layer", 0, { "Effect Layer (0-30)", 0, 30, 1 }, enabled = frameOn })
+    Add(frame, "spell.frame.", { "slider", "layer", 0, { "Effect layer (0-30)", 0, 30, 1 }, enabled = frameOn })
     -- Spell Icon Style: the style table of the group.
-    Add(style, "spell.style.", { "slider", "iconZoom", 100, { "Icon Zoom (%)", 100, 200, 1 }, path = "spell.icon_zoom", enabled = on,
+    Add(style, "spell.style.", { "slider", "iconZoom", 100, { "Icon zoom (%)", 100, 200, 1 }, path = "spell.icon_zoom", enabled = on,
         setting = Schema.GroupKeys("spellIndicators.iconZoom"), source = P.SpellIndicators })
-    Add(style, "spell.style.", { "slider", "iconScale", 100, { "Icon Scale (%)", 20, 300, 1 }, path = "spell.icon_scale", enabled = on,
+    Add(style, "spell.style.", { "slider", "iconScale", 100, { "Icon scale (%)", 20, 300, 1 }, path = "spell.icon_scale", enabled = on,
         setting = Schema.GroupKeys("spellIndicators.iconScale"), lifecycle = P.IconScaleLifecycle })
     Add(style, "spell.style.", { "slider", "alpha", 100, { "Opacity", 10, 100, 5 }, get = P.StyleAlphaGet, convert = P.StyleAlphaConvert, enabled = on })
     Add(style, "spell.style.", { "toggle", "showTooltip", true, { "Show Tooltip" }, enabled = on,
         tip = Specs.Tip("Spell Icon tooltip", "Controls native Aura tooltips for Spell Icons only.") })
     Add(style, "spell.style.", { "toggle", "showCooldownText", true, { "Show Cooldown Text" }, enabled = on })
     Add(style, "spell.style.", { "toggle", "showCooldownSwipe", true, { "Show Cooldown Swipe" }, enabled = on })
-    Add(style, "spell.style.", { "slider", "cooldownSize", 8, { "Cooldown Font", 6, 24, 1 }, enabled = cooldownText })
-    Add(style, "spell.style.", { "dropdown", "cooldownAnchor", "CENTER", { "Cooldown Anchor", anchors }, enabled = cooldownText })
+    Add(style, "spell.style.", { "slider", "cooldownSize", 8, { "Cooldown text size", 6, 24, 1 }, enabled = cooldownText })
+    Add(style, "spell.style.", { "dropdown", "cooldownAnchor", "CENTER", { "Cooldown anchor", anchors }, enabled = cooldownText })
     Add(style, "spell.style.", { "slider", "cooldownX", 0, { "Cooldown X", -40, 40, 1 }, enabled = cooldownText })
     Add(style, "spell.style.", { "slider", "cooldownY", 0, { "Cooldown Y", -40, 40, 1 }, enabled = cooldownText })
-    Add(style, "spell.style.", { "dropdown", "cooldownSwipeReverse", "NORMAL", { "Swipe Direction", VT("NORMAL", "Normal", "REVERSE", "Reverse") },
+    Add(style, "spell.style.", { "dropdown", "cooldownSwipeReverse", "NORMAL", { "Swipe direction", VT("NORMAL", "Normal", "REVERSE", "Reverse") },
         get = P.SwipeDirectionGet, convert = P.SwipeDirectionConvert, enabled = swipe })
-    Add(style, "spell.style.", { "slider", "cooldownDecimalSeconds", 3, { "Decimals below sec", 0, 30, 1 }, enabled = cooldownText,
+    Add(style, "spell.style.", { "slider", "cooldownDecimalSeconds", 3, { "Show decimals below (seconds)", 0, 30, 1 }, enabled = cooldownText,
         tip = Specs.Tip("Cooldown text format", "Below this value, remaining whole seconds may show one decimal place. "
             .. "Set 0 for whole seconds only.") })
     Add(style, "spell.style.", { "toggle", "showStacks", true, { "Show Stack Count" }, enabled = on })
-    Add(style, "spell.style.", { "slider", "stackSize", 10, { "Stack Font", 6, 24, 1 }, enabled = stacks })
-    Add(style, "spell.style.", { "dropdown", "stackAnchor", "BOTTOMRIGHT", { "Stack Anchor", anchors }, enabled = stacks })
+    Add(style, "spell.style.", { "slider", "stackSize", 10, { "Stack text size", 6, 24, 1 }, enabled = stacks })
+    Add(style, "spell.style.", { "dropdown", "stackAnchor", "BOTTOMRIGHT", { "Stack anchor", anchors }, enabled = stacks })
     Add(style, "spell.style.", { "slider", "stackX", 0, { "Stack X", -40, 40, 1 }, enabled = stacks })
     Add(style, "spell.style.", { "slider", "stackY", 0, { "Stack Y", -40, 40, 1 }, enabled = stacks })
     Add(style, "spell.style.", { "toggle", "showDurationBar", false, { "Show Duration Bar" }, enabled = on })
@@ -593,7 +615,7 @@ local function SpellRows()
     Add(style, "spell.style.", { "dropdown", "durationBarDisplay", "BAR_ONLY", { "Display", VT("BAR_ONLY", "Bar Only", "OVERLAY", "Icon + Bar") },
         enabled = duration })
     Add(style, "spell.style.", { "dropdown", "durationBarPosition", "BOTTOM", { "Position", VT("BOTTOM", "Bottom", "TOP", "Top") }, enabled = duration })
-    Add(style, "spell.style.", { "dropdown", "durationBarDirection", "REMAINING", { "Fill Mode", VT("REMAINING", "Remaining", "ELAPSED", "Elapsed") },
+    Add(style, "spell.style.", { "dropdown", "durationBarDirection", "REMAINING", { "Fill mode", VT("REMAINING", "Remaining", "ELAPSED", "Elapsed") },
         enabled = duration })
     AddRows("gf_auras", rows)
 end
@@ -703,11 +725,13 @@ local function SpellExtras()
             return { kind = "tool", open = function(ui) return ui:SelectPart(part, true) end }
         end)
     end
-    -- Animate new icons is the shared Mainline switch of the Global Aura Appearance, shown here beside the style of the Spell Icons.
+    -- Animate new icons is the shared Mainline switch of the Global Aura Appearance, shown here beside the style of the Spell Icons:
+    -- greyed, with the link to its home in Frame Defaults (UX12 C8-04).
     if MSUF.Client.Family == "Mainline" then
+        local home = Specs.SetInFrameDefaults("Animate new icons")
         Specs.AddRow("menu2.gf_auras.auras.spell.style.animate-new-icons", function(env)
             local model, setting = MSUF.MSUF_Auras3.MenuModel, "auras3.shared.animateNewIcons"
-            return { kind = "toggle", row = M.AurasPage.PrepareRow({ "toggle", nil, nil, { "Animate new icons" },
+            return { kind = "toggle", enabled = Specs.Never, reason = home, row = M.AurasPage.PrepareRow({ "toggle", nil, nil, { "Animate new icons" },
                 tip = Specs.Tip("Animate new icons", "Global Aura Appearance", Specs.TipOpts.aura),
                 get = function() return model.ReadSharedBool("animateNewIcons", false) end,
                 set = function(value)

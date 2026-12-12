@@ -240,7 +240,7 @@ local PLAYER_HP_ANCHOR_VALUES = VTP("CLASS_TOP=Above Class Resource|CLASS_BOTTOM
 local PLAYER_HP_WIDTH_VALUES = VTP "class=Class Resource|power=Player Power|player=Player Frame|custom=Custom"
 local ALT_MANA_WIDTH_VALUES = VTP "player=Player Frame|custom=Custom"
 local PLAYER_HP_SHAPE_VALUES = VTP "BAR=Bar|FOLLOW_POWER=Follow Player Power|ROUND=Round|CRYSTAL=Crystal|ORB=Orb"
-local PLAYER_HP_COLOR_VALUES = VTP "GLOBAL=Global|CLASS=Class Color|DARK=Dark Mode|GRADIENT=HP Gradient"
+local PLAYER_HP_COLOR_VALUES = VTP "GLOBAL=Global|CLASS=Class Color|DARK=Dark Mode|GRADIENT=Health gradient"
 local PLAYER_HP_TEXT_VALUES = VTP("PERCENT=Percent|CURRENT=Current|MAX=Max|DEFICIT=Deficit|CURMAX=Current / Max|CURPERCENT=Current / Percent|"
     .. "CURMAXPERCENT=Current / Max / Percent|MAXPERCENT=Max / Percent|PERCENTCUR=Percent / Current|PERCENTMAX=Percent / Max|"
     .. "PERCENTCURMAX=Percent / Current / Max|NONE=None")

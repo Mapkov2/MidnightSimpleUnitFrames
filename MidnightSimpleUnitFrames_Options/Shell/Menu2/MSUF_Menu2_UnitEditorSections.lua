@@ -6,8 +6,18 @@ M.UnitEditorSections = Sections
 local sectionParts = { transparency = "Opacity", load_conditions = "Visibility", anchoring = "Anchor",
     unit_dispel_symbol = "Dispel Symbol", unit_dispel_overlay = "Dispel" }
 local textParts = { hp = "HP Text", power = "Power Text", name = "Name and texts" }
-local labels = { ["Name and texts"] = "Name", ["HP Text"] = "Health text", Power = "Power bar", Dispel = "Dispel highlight", ["Dispel Symbol"] = "Dispel icon",
-    ["Texture layer"] = "Texture 1", ["Player power bar"] = "Detached power bar", ["Status icons"] = "Status options" }
+-- One name per part for the unit editor, the group editor and Frame Defaults: the key stays in code, the name is what shows.
+local partNames = { Health = "Health bar", Power = "Power bar", ["Name and texts"] = "Name", ["HP Text"] = "Health text",
+    ["Dispel Symbol"] = "Dispel icon", ["Dispel Overlay"] = "Dispel highlight", ["Texture layer"] = "Texture 1",
+    ["Player power bar"] = "Detached power bar", ["Status icons"] = "Status options", ["Allied boss frames"] = "Friendly boss frames",
+    ["Show power bar border"] = "Power bar border", ["Absorb (positive)"] = "Absorbs", ["Absorb (negative)"] = "Heal absorbs",
+    ["Heal Prediction"] = "Heal prediction", ["Focus kick"] = "Focus interrupt tracker" }
+-- A Frame Defaults part holds what every frame shares, so it is named for that set.
+local defaultsNames = { ["Whole frame"] = "Anchoring", Health = "Bar look and textures", Power = "Power bar",
+    ["Name and texts"] = "Fonts and shadow", ["GCD bar"] = "Player GCD bar", ["Outline and borders"] = "Borders and highlights" }
+Sections.PartNames, Sections.DefaultsPartNames = partNames, defaultsNames
+-- The unit editor's Dispel part is the highlight alone; the group editor's Dispel part holds the dispel border.
+local labels = setmetatable({ Dispel = "Dispel highlight" }, { __index = partNames })
 local groups = { Anchor = "Frame", Visibility = "Frame", Opacity = "Frame", Health = "Bars", ["Stack spacing"] = "Frame",
     ["Borders and highlights"] = "Bars", ["Absorb and heal prediction"] = "Bars", ["Name and texts"] = "Text",
     ["HP Text"] = "Text", ["Power Text"] = "Text", ["Text settings"] = "Text", Portrait = "Portrait",
@@ -74,6 +84,24 @@ function Sections.Sentence(label)
     end
     return result
 end
+function Sections.PartName(part, defaults)
+    return Sections.Sentence((defaults and defaultsNames or partNames)[part.key] or part.label)
+end
+-- The scope tabs of both editors: the full name in sentence case ("Focus target"), never a short form.
+function Sections.ScopeTab(value, text) return { value = value, text = Sections.Sentence(text) } end
+-- One heading per catalog group in every editor: the six inspector groups by name, a raw catalog id ("Shake & Fill Direction")
+-- in sentence case with "and".
+-- A feature is named as its on/off switch is ("Focus interrupt tracker").
+local groupTitles = { look = "Look", shown = "Visibility", size = "Size", text = "Text", colors = "Colors", layer = "Layer",
+    ["Focus Kick"] = "Focus interrupt tracker" }
+function Sections.GroupTitle(group)
+    local title = groupTitles[group]
+    if not title and group then
+        title = Sections.Sentence((group:gsub(" [&+] ", " and ")))
+        groupTitles[group] = title
+    end
+    return title
+end
 
 -- The up arrow builds a gradient's cross pad; the left, right and down rows only keep their ids for search and stay hidden
 -- like any twin row until a reveal asks for them. The advanced status test switch writes the basic one's key and hides the same way.
@@ -110,7 +138,6 @@ end
 
 local auraTitles = { layout = "Layout", setup = "Setup", appearance = "Appearance", bars = "Bars",
     filters = "Filters", ordering = "Ordering", blacklist = "Blacklist", whitelist = "Whitelist" }
-local groupTitles = { look = "Appearance", shown = "Visibility", size = "Size", text = "Text", colors = "Colors", layer = "Layer" }
 -- The style rows of an aura lane go by the feature they shape: the last word of the row's spec section names it.
 local styleTitles = { cooldown = "Cooldown", stack = "Stack count", bar = "Duration bar", pandemic = "Pandemic" }
 function Sections.StyleFeature(section) return styleTitles[section:match("%l+$")] end
@@ -144,7 +171,7 @@ local function DetailGroup(part, s)
         if field:find("health",1,true) or field == "combat_state" or field == "current_target_only" then return "Visibility" end
         if field:find("alpha",1,true) then return "Opacity" end
         if field:find("anchor",1,true) or field == "width" or field == "height" then return "Placement" end
-        return "Appearance"
+        return "Look"
     end
     if part.key == "Power" then
         if id:find(".detached.",1,true) or s.savedKey:find("detachedPower",1,true) then return "Detached power bar" end
@@ -175,7 +202,7 @@ local function DetailGroup(part, s)
         if field:find("Detached") or field:find("Placement") or field:find("Offset") then return "Placement" end
     end
     if s.textSlot then return s.textSlot == "left" and "Left" or s.textSlot == "right" and "Right" or "Center" end
-    return groupTitles[s.group] or s.group
+    return Sections.GroupTitle(s.group)
 end
 
 -- Rank native fields by the task people open each part to do. Unlisted controls stay in More Options.
@@ -287,7 +314,7 @@ local blocks = {
             .. " buffCoverageBlessingPALADIN"
             .. " buffCoverageBlessingPRIEST buffCoverageBlessingROGUE buffCoverageBlessingSHAMAN buffCoverageBlessingWARLOCK"
             .. " buffCoverageBlessingWARRIOR" },
-        { title = "Appearance", rows = "buffCoverageGlow buffCoverageCombat buffCoverageSize buffCoverageAnchor buffCoverageX"
+        { title = "Look", rows = "buffCoverageGlow buffCoverageCombat buffCoverageSize buffCoverageAnchor buffCoverageX"
             .. " buffCoverageY buffCoverageLayer" },
     },
     Scaling = {
@@ -299,16 +326,16 @@ local blocks = {
         { title = "26+ players", under = true, rows = "scaleOver25 tier40Width tier40Height tier40Growth tier40Position tier40X tier40Y" },
     },
     ["Bar gradients"] = {
-        { title = "Bar shading gradient", head = "enableGradient", promote = true,
+        { title = "Health bar gradient", head = "enableGradient", promote = true,
             rows = "gradientStrength gradientDirUp gradientDirLeft gradientDirRight gradientDirDown" },
-        { title = "Bar shading gradient", head = "enablePowerGradient", promote = true,
+        { title = "Power bar gradient", head = "enablePowerGradient", promote = true,
             rows = "powerGradientStrength powerGradientDirUp powerGradientDirLeft powerGradientDirRight powerGradientDirDown" },
-        { title = "Health color by HP%", head = "enableHealthGradient", promote = true,
+        { title = "Color by remaining health", head = "enableHealthGradient", promote = true,
             rows = "appearance.gradient.reset" },
     },
     ["Bar animation"] = {
         { title = "Aura animations", rows = "animateNewIcons" },
-        { title = "Bar & power animations", rows = "realtimePowerText" },
+        { title = "Bar and power animations", rows = "realtimePowerText" },
     },
     ["Absorb and heal prediction"] = {
         { title = "Absorbs", head = "positive.enabled", rows = "absorbBarTexture absorbBarOpacity absorbAnchorMode absorbBarHeight absorbBarOffsetY"
@@ -530,7 +557,7 @@ end
 local timerGroups = {
     hideBlizzard = "Visibility", showUnderNumbers = "Visibility", ownSize = "Size", width = "Size", height = "Size",
     lowWarning = "Low timer warning", warningPercent = "Low timer warning", labelPosition = "Label", labelSize = "Label",
-    timePosition = "Time Text", timeSize = "Time Text", timeFont = "Time Text", timeFormat = "Time Text",
+    timePosition = "Time text", timeSize = "Time text", timeFont = "Time text", timeFormat = "Time text",
 }
 local timerParents = { width = "ownSize", height = "ownSize", warningPercent = "lowWarning" }
 local interruptColors = { ["general.castbarInterruptFeedbackB"] = true, ["general.castbarInterruptUnavailableB"] = true,
@@ -564,7 +591,7 @@ local function SplitSharedCastbars(parts)
                 if timer then
                     timer.settings[#timer.settings + 1] = row
                     if field == "enabled" then timer.presence = row end
-                    row.detailGroup = timerGroups[field] or "Appearance"
+                    row.detailGroup = timerGroups[field] or "Look"
                     row.timerParent = timerParents[field]
                     row.previewPlacement = M.TimerBarPreview.IsPlacementKey(row.savedKey)
                 end
@@ -651,11 +678,12 @@ function Sections.PrepareShared(parts)
             if SHARED_HIDDEN_TWINS[s.savedKey] then s.editorTwin = true end
             s.basicRank = Rank(ranks, s)
             if part.key == "Bar gradients" then
-                s.detailGroup = s.section == "colors_appearance" and "Health color by HP%" or "Bar shading gradient"
+                s.detailGroup = s.section == "colors_appearance" and "Color by remaining health"
+                    or s.savedKey:lower():find("powergradient", 1, true) and "Power bar gradient" or "Health bar gradient"
             elseif part.key == "Bar animation" then
-                s.detailGroup = s.savedKey == "auras3.shared.animateNewIcons" and "Aura animations" or "Bar & power animations"
+                s.detailGroup = s.savedKey == "auras3.shared.animateNewIcons" and "Aura animations" or "Bar and power animations"
             else
-                s.detailGroup = s.detailGroup or groupTitles[s.group] or s.group
+                s.detailGroup = s.detailGroup or Sections.GroupTitle(s.group)
             end
         end
     end
@@ -817,7 +845,7 @@ local function DetailEntries(ui, rows, full, total, long, led)
         return entries
     end
     for _, s in ipairs(rows) do
-        local name = s.color and "Colors" or s.detailGroup or "Options"
+        local name = s.color and "Colors" or s.detailGroup or "Other settings"
         local list = categories[name]
         if not list then
             list = {}

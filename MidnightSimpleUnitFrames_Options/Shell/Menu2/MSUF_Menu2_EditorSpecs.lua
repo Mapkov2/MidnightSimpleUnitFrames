@@ -163,6 +163,35 @@ end
 function Specs.PresenceFor(setting, scope)
     if Own(setting, scope) then return Find(Specs.presence, setting, "presence") end
 end
+-- A row that can never apply on a scope is no row there (N12), and the border test switch under it goes with it: the boss target
+-- border is one setting for all boss frames (Frame Defaults; Boss sets it as its Highlight style), the group threat roles drive
+-- group frames only, and only Target and Focus show the purge border. WoW Classic keeps 3D portraits in every fight, so the
+-- instanced-combat switch exists on Retail clients only. Pet Target has no Blizzard frame to keep, so it has no Force Blizzard frame row.
+local UNIT_SCOPES = M.KeySetFromWords "player target targettarget focus focustarget pet pettarget boss arena"
+local ONLY_ON = {
+    ["menu2.uf_pettarget.unit.basics.force_blizzard_frame"] = function() return false end,
+    ["menu2.gf_layout.group.portrait.portraitmodelinstancecombat"] = function() return MSUF.Client.IsRetail == true end,
+    ["menu2.opt.bars.global.highlight.boss.target.mode"] = function(scope) return scope == "all frames" end,
+    ["menu2.opt.bars.global.highlight.aggro.roles"] = function(scope) return not UNIT_SCOPES[scope] end,
+    ["menu2.opt.bars.global.highlight.border.mode.purge.outline.mode"] = function(scope)
+        return scope == "all frames" or scope == "target" or scope == "focus"
+    end,
+}
+-- The controls a scope never lists, as a set: the parts list tests each catalog row with one lookup.
+function Specs.HiddenOn(scope)
+    local hidden = {}
+    for control, only in pairs(ONLY_ON) do
+        if not only(scope) then hidden[control] = true end
+    end
+    return hidden
+end
+-- N7: a row whose one home is a Frame Defaults switch greys elsewhere and links there; the row line reads "Set in Frame Defaults ›"
+-- (UnitEditorRows.NeedsText, marker "home"). label is that switch as Frame Defaults lists it.
+function Specs.SetInFrameDefaults(label)
+    return function() return M.Format("Set in %s ›", M.Tr("Frame Defaults")), label, "home" end
+end
+-- The enabled rule of such a row: it never changes here.
+function Specs.Never() return false end
 
 -- write() is a click on the page switch: one undo step labelled and sourced like the page control's.
 local function WriteStep(entry)

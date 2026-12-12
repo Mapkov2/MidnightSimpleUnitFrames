@@ -288,15 +288,15 @@ end
 -- button.
 local function SpellColorOptions()
     return {
-        title = "Selected Spell Color",
+        title = "Selected spell color",
         note = "The selected spell color is shared by its bar, square, and icon glow.",
-        tooltipTitle = "Selected Spell Color",
+        tooltipTitle = "Selected spell color",
         tooltipText = "The selected spell color is shared by its bar, square, and icon glow.",
         historySource = "menu:group-spell-indicator-color",
         getTargets = function()
             local kind = CurrentScope()
             return {{
-                label = "Selected Spell Color",
+                label = "Selected spell color",
                 getRGB = function()
                     local cfg = CurrentSpellConfig(kind, false)
                     local color = cfg and type(cfg.color) == "table" and cfg.color or CurrentAuraColor(kind)
@@ -331,7 +331,7 @@ local function FrameColorOptions()
                 setRGB = function(r, g, bcol)
                     local frame = FrameEffectConfig(kind, true)
                     if frame then
-                        -- Same order as the Tint Alpha slider, which keeps both in step.
+                        -- Same order as the Tint opacity slider, which keeps both in step.
                         local alpha = frame.alpha or (frame.color and frame.color[4]) or 0.8
                         frame.color = { r, g, bcol, alpha }
                     end
@@ -341,7 +341,7 @@ local function FrameColorOptions()
         end,
     }
 end
--- The Tint Alpha slider shows percent, keeps a fraction, and moves the color's own alpha with it.
+-- The Tint opacity slider shows percent, keeps a fraction, and moves the color's own alpha with it.
 local function FrameAlphaGet()
     local frame = FrameEffectConfig(CurrentScope(), false)
     return floor(((frame and (frame.alpha or (frame.color and frame.color[4])) or 0.25) * 100) + 0.5)

@@ -3,8 +3,9 @@
 ## Notes: Load-on-demand configuration UI for Midnight Simple Unit Frames.
 ## Author: Mapko
 ## Category: MSUF
-## Version: 8.0.0-alpha6
-## Version: 8.0.0-alpha6
+## Group: MidnightSimpleUnitFrames
+## Version: 8.0.0-alpha6 [AllowLoadGameType standard]
+## Version: 8.0.0-alpha6 [ExcludeLoadGameType standard]
 ## IconTexture: Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga
 ## Dependencies: MidnightSimpleUnitFrames
 ## LoadOnDemand: 1

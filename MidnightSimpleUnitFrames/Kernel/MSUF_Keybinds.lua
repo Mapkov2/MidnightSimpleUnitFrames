@@ -46,12 +46,14 @@ end
 
 --- Keybinding support (Bindings.xml auto-discovered by WoW, NOT in TOC).
 --- The menu language is known only once the saved locale is read at
---- ADDON_LOADED, so the translated labels are set again then.
+--- ADDON_LOADED, so the translated labels are set again then. Every binding's
+--- category is "BINDING_HEADER_MSUF_HEADER": the key binding UI of every client
+--- shows the global of that name. "Toggle" names a switch, "Open" a window.
 local function ApplyBindingLabels()
     local translate = MSUF.Translate
-    BINDING_HEADER_MSUF_HEADER = translate("Midnight Simple Unit Frames")
-    BINDING_NAME_MSUF_TOGGLE_OPTIONS = translate("Toggle MSUF Options")
-    BINDING_NAME_MSUF_TOGGLE_EDITMODE = translate("Toggle MSUF Edit Mode")
+    BINDING_HEADER_MSUF_HEADER = translate("Midnight Simple Unit Frames (MSUF)")
+    BINDING_NAME_MSUF_TOGGLE_OPTIONS = translate("Open MSUF")
+    BINDING_NAME_MSUF_TOGGLE_EDITMODE = translate("Toggle Edit Mode")
     local variantLabel = translate("Toggle profile variant %d")
     _G.BINDING_NAME_MSUF_VARIANT_1 = variantLabel:format(1)
     _G.BINDING_NAME_MSUF_VARIANT_2 = variantLabel:format(2)
@@ -61,7 +63,7 @@ local function ApplyBindingLabels()
     _G.BINDING_NAME_MSUF_VARIANT_6 = variantLabel:format(6)
     _G.BINDING_NAME_MSUF_VARIANT_7 = variantLabel:format(7)
     _G.BINDING_NAME_MSUF_VARIANT_8 = variantLabel:format(8)
-    BINDING_NAME_MSUF_PRIORITY_TOGGLE = translate("Pin or unpin hovered group member")
+    BINDING_NAME_MSUF_PRIORITY_TOGGLE = translate("Toggle pin on hovered group member")
     _G["BINDING_NAME_CLICK MSUF_UnitMenuTarget:LeftButton"] = translate("Open target menu (self without a target)")
     _G["BINDING_NAME_CLICK MSUF_UnitMenuPlayer:LeftButton"] = translate("Open player menu")
 end

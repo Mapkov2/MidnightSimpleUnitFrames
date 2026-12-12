@@ -741,7 +741,7 @@ local function RegisterUnitContextFactories()
         end)
     end
     FixedContextFactory("font.global", function()
-        return ContextTarget("font.global", "Default font", M._ContextConfiguredGlobalFontRGB,
+        return ContextTarget("font.global", "Default font color", M._ContextConfiguredGlobalFontRGB,
             function(r, g, b)
                 if not ApiSetRGB("SetGlobalFontColor", r, g, b) then
                     local general = G()
@@ -765,8 +765,9 @@ local function RegisterUnitContextFactories()
             end
             local state = ContextDBRowsState({ "nameplates" }, { "fontColorR", "fontColorG", "fontColorB" }, Apply)
             state.isEnabled = Enabled
-            return ContextTarget("font.default.nameplates", "Default font", function()
-                local color = MSUF.UF.Config.ResolveNameplateFont({}).textColor
+            local nameplateFontScratch = {}
+            return ContextTarget("font.default.nameplates", "Default font color", function()
+                local color = MSUF.UF.Config.ResolveNameplateFont(nameplateFontScratch).textColor
                 return color.r, color.g, color.b
             end, function(r, g, b)
                 if not Enabled() then return end

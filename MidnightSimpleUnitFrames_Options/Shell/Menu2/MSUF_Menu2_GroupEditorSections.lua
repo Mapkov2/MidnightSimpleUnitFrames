@@ -107,7 +107,6 @@ for key, list in pairs(common) do
     for name in list:gmatch("%S+") do rank = rank + 1 values[name] = rank end
     common[key] = values
 end
-local groupTitles = { shown = "Visibility", look = "Appearance", colors = "Colors", size = "Size", text = "Text", layer = "Layer" }
 local categories = {
     ["Whole group"]="Frame", ["Member frame"]="Frame", Anchor="Frame", Visibility="Frame", Opacity="Frame", ["Range fade"]="Frame",
     Sorting="Frame", Scaling="Frame",
@@ -163,7 +162,7 @@ function Sections.Prepare(part, scope)
         else
             -- The style rows of an aura lane go by the feature they shape, as in the unit editor.
             s.detailGroup = laneTitles[tool] or tool == "style" and not s.layer and M.UnitEditorSections.StyleFeature(s.section or "")
-                or groupTitles[s.group] or s.group
+                or M.UnitEditorSections.GroupTitle(s.group)
         end
     end
     local split = regroup[part.key]

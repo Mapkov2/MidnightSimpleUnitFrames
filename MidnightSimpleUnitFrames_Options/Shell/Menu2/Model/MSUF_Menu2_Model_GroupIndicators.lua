@@ -251,14 +251,14 @@ end
 -- threat-curved Threat % list the global colors they are painted with; nil keeps the group font color every other status text uses.
 function Parts.EditorStatusTextOptions(scope, spec)
     return {
-        title = "Selected Status Text Settings",
+        title = "Status text settings",
         historyLabel = "Group status text color",
         historySource = "menu:group-status-text-color",
         textSettings = {
             scope = scope,
             group = true,
             kind = "status",
-            subtitle = "Font style and color are synchronized with the Fonts menu for this group scope.",
+            subtitle = "Font style and color follow this group's text settings.",
             colorTitle = "Group status text color",
             colorReferences = function()
                 if spec.value == "levelText" and Bool(scope, "levelTextDifficultyColor", true) then

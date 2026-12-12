@@ -7,10 +7,6 @@ local M = MSUF.MSUF2
 if not M then return end
 local MenuRuntime = M.MenuRuntime or {}
 
--- M.Format is installed by MSUF_Menu2_Theme.lua, which MSUF_Menu2.xml loads
--- before this file.
-local Fmt = M.Format
-
 local ExportPublic = MSUF.ExportPublic
 
 local function OpenPageKey(pageKey) M.Open(pageKey) end
@@ -157,7 +153,7 @@ local function SlashOpenSearch(query)
     local bridge = M.SearchBridge
     if not (bridge and type(bridge.RunSearchQuery) == "function") then return false end
     local ok, err = bridge.RunSearchQuery(query)
-    if not ok and err then print("|cffff0000MSUF:|r " .. tostring(err)) end
+    if not ok and err then MSUF.Chat("error", tostring(err)) end
     return ok
 end
 
@@ -207,7 +203,7 @@ RegisterMenuCommand({
     run = function(rest)
         local unitKey = SlashEditUnitKey(rest)
         if rest ~= "" and not unitKey then
-            print(string.format(M.Tr("|cffff0000MSUF:|r Unknown frame '%s'. Try player, target, focus, pet, boss or priority."), rest))
+            MSUF.Chat("warn", "There is no frame '%s'. Try player, target, focus, pet, boss or priority.", rest)
             return
         end
         if type(M.EditModeLifecycleStatus) ~= "function" then return end
@@ -232,7 +228,7 @@ RegisterMenuCommand({
     run = function()
         if type(M.EditModeLifecycleStatus) ~= "function" then return end
         if not M.EditModeLifecycleStatus().active then
-            print(M.Tr("|cffffd700MSUF:|r MSUF Edit Mode is not running."))
+            MSUF.Chat("info", "MSUF Edit Mode is already off.")
             return
         end
         return M.SetMSUFEditModeActive(false, nil, { source = "slash" })
@@ -256,7 +252,7 @@ localeCommand.run = function()
         local total, missing = 0, 0
         total, missing = M.GetLocaleCoverage()
         local locale = MSUF.LOCALE or ((type(GetLocale) == "function" and GetLocale()) or "enUS")
-        print("|cff00b7ebMSUF|r " .. Fmt("Locale %s: %d keys seen, %d missing translations.", locale, total or 0, missing or 0))
+        MSUF.Chat("info", "Locale %s: %d keys seen, %d missing translations.", locale, total or 0, missing or 0)
 end
 RegisterMenuCommand(localeCommand)
 end
@@ -280,7 +276,7 @@ RegisterMenuCommand({
         local msg = rest:lower()
         local firstLoad = MSUF.FirstLoad6
         if type(firstLoad) ~= "table" or type(firstLoad.Reset) ~= "function" then
-            print("|cff00b7ebMSUF|r: " .. M.Tr("First-load module is not loaded."))
+            MSUF.Chat("error", "First-load module is not loaded.")
             return
         end
         local arg = msg:match("^(%S+)") or ""
@@ -297,14 +293,14 @@ RegisterMenuCommand({
             return
         end
         if arg ~= "" then
-            print("|cff00b7ebMSUF|r: " .. Fmt("Usage: %s", "/msuf firstload [status]"))
+            MSUF.Chat("warn", "Usage: %s", "/msuf firstload [status]")
             return
         end
         if M.BlockCombatAction and M.BlockCombatAction() then return end
         firstLoad:Reset()
         M.InvalidatePage("home")
         M.Open("home")
-        print(Fmt("|cff00b7ebMSUF|r: First-start preview re-armed (%s).", tostring(firstLoad:GetInstallKind())))
+        MSUF.Chat("info", "First-start preview re-armed (%s).", tostring(firstLoad:GetInstallKind()))
     end,
 })
 

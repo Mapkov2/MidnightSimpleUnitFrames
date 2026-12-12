@@ -23,7 +23,7 @@ local KINDS = {
         absorbIconKey = "hpAbsorbIcon", absorbIconReason = "MSUF2_HP_ABSORB_ICON",
         fullValueShortKey = "hpFullValueShort", fullValueShortReason = "MSUF2_HP_FULL_VALUE_SHORT",
         slotSizeReason = "MSUF2_HP_SLOT_SIZE", sizeKey = "hpFontSize",
-        layerLabel = "HP layer", layerKey = "hpTextLayer", layerDefault = 5, layerReason = "MSUF2_HP_TEXT_LAYER_ADV",
+        layerLabel = "Layer (0-30)", layerKey = "hpTextLayer", layerDefault = 5, layerReason = "MSUF2_HP_TEXT_LAYER_ADV",
     },
     power = {
         showKey = "showPowerText", showLabel = "Show Power Text", showReason = "MSUF2_SHOW_POWER_TEXT",
@@ -32,12 +32,12 @@ local KINDS = {
         separatorKey = "powerTextSeparator", separatorReason = "MSUF2_POWER_TEXT_SEPARATOR",
         fullValueShortKey = "powerFullValueShort", fullValueShortReason = "MSUF2_POWER_FULL_VALUE_SHORT",
         slotSizeReason = "MSUF2_POWER_SLOT_SIZE", sizeKey = "powerFontSize",
-        layerLabel = "Power text layer", layerKey = "powerTextLayer", layerDefault = 2, layerReason = "MSUF2_POWER_TEXT_LAYER_ADV",
+        layerLabel = "Layer (0-30)", layerKey = "powerTextLayer", layerDefault = 2, layerReason = "MSUF2_POWER_TEXT_LAYER_ADV",
     },
 }
 local NAME = { showKey = "showName", showLabel = "Show Name", showReason = "MSUF2_SHOW_NAME_TEXT", showDefault = true,
     showTip = "Turns this frame's name text on or off. Its anchor, size and color stay saved while it is off.",
-    mouseoverKey = "nameTextMouseover", layerLabel = "Name layer", layerKey = "nameTextLayer", layerDefault = 5,
+    mouseoverKey = "nameTextMouseover", layerLabel = "Layer (0-30)", layerKey = "nameTextLayer", layerDefault = 5,
     layerReason = "MSUF2_NAME_TEXT_LAYER_ADV" }
 
 local function Meta(ctx, unit, path, key) return M.UnitPage.SettingMeta(ctx, path, unit, key) end
@@ -210,8 +210,8 @@ for kind, cfg in pairs(KINDS) do
                         return mode
                     end }, --[[schema setter: K5.UnitText.Mode]]
                 meta = SlotMeta(env.ctx, unit, kind, "mode"), scope = unit,
-                tip = Specs.Tip(cfg.valueLabel, "What the selected slot shows. None leaves the slot empty; choices with several values are joined by " ..
-                    "the Delimiter.") } })
+                tip = Specs.Tip(cfg.valueLabel, "What the slot picked in Text slots shows. None leaves the slot empty; choices with several "
+                    .. "values are joined by the Delimiter.") } })
     end)
     Specs.AddRow(prefix .. "hide_percent", function(env)
         local unit, slot, Mode, On = Env(env)
@@ -233,7 +233,7 @@ for kind, cfg in pairs(KINDS) do
                 --[[schema setter: K5.UnitText.HidePercent]]
                 meta = SlotMeta(env.ctx, unit, kind, "hide_percent"), scope = unit,
                 tip = Specs.Tip("Hide % sign",
-                    "Shows the percent as a bare number (63 instead of 63%) in the selected slot only. Available when that slot's value "
+                    "Shows the percent as a bare number (63 instead of 63%) in the slot picked in Text slots only. Available when that slot's value "
                     .. "includes a percent.", TIP_TOGGLE) } })
     end)
     Specs.AddRow(prefix .. "size", function(env)
@@ -628,10 +628,10 @@ function Inline.ColorOptions()
     local npcAvailable = Inline.NPCColorAvailable()
     return {
         { value = "AUTO", text = "Auto" },
-        { value = "TOT_NAME", text = "ToT Name Color" },
-        { value = "TARGET_NAME", text = "Target Name Color" },
-        { value = "NPC", text = "NPC / Type Color", disabled = not npcAvailable },
-        { value = "DEFAULT", text = "Default (Font Color)" },
+        { value = "TOT_NAME", text = "Target of target name color" },
+        { value = "TARGET_NAME", text = "Target name color" },
+        { value = "NPC", text = "NPC / type color", disabled = not npcAvailable },
+        { value = "DEFAULT", text = "Default font color" },
     }
 end
 -- The writes of a unit's part: each requests the Target and the Target of Target text; a colour or separator change
@@ -835,7 +835,7 @@ local PORTRAIT_ROWS = {
     { "portraitDetachedTo", "dropdown", "LEFT", "Attach to frame point", "points", "MSUF2_PORTRAIT_DETACHED_TO", "detached" },
     { "portraitOverlayAlign", "dropdown", "LEFT", "Overlay alignment", "overlay", "MSUF2_PORTRAIT_OVERLAY_ALIGN", "overlay", dependents = true,
         value = { "Placement", "Overlay on bar" } },
-    { "portraitLevelOffset", "slider", 7, "Layer offset", { 0, 30, 1 }, "MSUF2_PORTRAIT_LEVEL", "active" },
+    { "portraitLevelOffset", "slider", 7, "Layer (0-30)", { 0, 30, 1 }, "MSUF2_PORTRAIT_LEVEL", "active" },
     { "portraitAlpha", "slider", 100, "Portrait opacity", { 0, 100, 1 }, "MSUF2_PORTRAIT_ALPHA", "active" },
     { "portraitClassStyle", "dropdown", "BLIZZARD", "Class portrait style", ClassStyleValues, "MSUF2_PORTRAIT_CLASS_STYLE", "classRender",
         normalize = function(value) return M.NormalizePortraitClassStyle(value) end, value = { "Render", "Class portrait" } },
@@ -926,10 +926,10 @@ local TRINKET_SIDES = { { value = "RIGHT", text = "Right" }, { value = "LEFT", t
 for _, def in ipairs({
     { "show", "toggle", "showTrinket", "Show PvP trinket" },
     { "size", "slider", "trinketSize", "Size", "size" },
-    { "layer", "slider", "trinketLayer", "Layer", "layer" },
+    { "layer", "slider", "trinketLayer", "Layer (0-30)", "layer" },
     { "anchor", "dropdown", "trinketAnchor", "Anchor", "anchor" },
-    { "offset_x", "slider", "trinketOffsetX", "X offset", "x" },
-    { "offset_y", "slider", "trinketOffsetY", "Y offset", "y" },
+    { "offset_x", "slider", "trinketOffsetX", "X", "x" },
+    { "offset_y", "slider", "trinketOffsetY", "Y", "y" },
 }) do
     local path, kind, key, label, field = def[1], def[2], def[3], def[4], def[5]
     Specs.AddRow("unit.trinket." .. path, function(env)

@@ -5,7 +5,7 @@ local T=M.Theme
 local AP=M.AdvancedPage
 local VariantPage,Fields,Sync= M.ProfileVariantPage,MSUF.ProfileFields,MSUF.ProfileSync
 local selected,selectedField,excludedField
-local labels={unitframes="Unitframes",groupframes="Party/Raid Frames",castbars="Castbars",colors="Colors",
+local labels={unitframes="Unit frames",groupframes="Group frames",castbars="Castbars",colors="Colors",
     auras="Auras",resources="Class resources",gameplay="Gameplay"}
 function M.ProfileSyncModuleLabel(id)
     return labels[id] or (Sync.Labels and Sync.Labels[id]) or id
@@ -147,15 +147,24 @@ local function DrawSync(state)
     y=y-20-math.ceil(#Sync.Modules/2)*32
     VariantPage.Button(state,section,"Save sync group","sync.group.save",20,y,function() return Save(ctx,groups) end,width)
     VariantPage.Button(state,section,"Delete sync group","sync.group.delete",30+width,y,function()
-        local current=Sync.GetGroups() or {}
-        VariantPage.RemoveFirst(current,function(g) return g.name==selected end)
-        selected=nil
-        return Save(ctx,current)
+        local name=selected
+        VariantPage.Confirm(state,"MSUF2_CONFIRM_DELETE_SYNC_GROUP",
+            M.Format("Delete sync group \"%s\"?\n\nIts profiles keep their current settings and stop syncing.",name),
+            DELETE or M.Tr("Delete"),function()
+                local current=Sync.GetGroups() or {}
+                VariantPage.RemoveFirst(current,function(g) return g.name==name end)
+                selected=nil
+                return Save(ctx,current)
+            end)
     end,width)
     y=y-44
     VariantPage.Button(state,section,"Synchronize changes now","sync.flush",20,y,function() return VariantPage.Result(ctx,Sync.Flush()) end,width)
-    VariantPage.Button(state,section,"Copy shared modules now","sync.initialize",30+width,y,
-        function() return VariantPage.Result(ctx,Sync.Flush(true)) end,width)
+    VariantPage.Button(state,section,"Copy shared modules now","sync.initialize",30+width,y,function()
+        VariantPage.Confirm(state,"MSUF2_CONFIRM_COPY_SYNC_MODULES",
+            M.Format("Copy the shared modules of \"%s\" to the other profiles in its sync groups?\n\n"
+                .."Their settings for these modules are replaced. Excluded settings and variant values are kept.",MSUF_ActiveProfile),
+            M.Tr("Copy"),function() return VariantPage.Result(ctx,Sync.Flush(true)) end)
+    end,width)
     y=y-42
     VariantPage.Row(nil, section, { "text", "profilesync.text.8", nil,
         { "Copy shared modules now uses the active profile as the starting point for its groups."

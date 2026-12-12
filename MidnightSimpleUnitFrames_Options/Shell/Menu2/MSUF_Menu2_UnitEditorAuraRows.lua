@@ -18,7 +18,7 @@ local STYLING_SKINS = { "menu2.auras3_styling." .. SKINS, "auras3_styling", "Ope
 local SHARED_LINKS = {
     Auras = {
         STYLING_SKINS,
-        { "menu2.auras3_custom.auras.moved-page.open.gf-auras", "auras3_custom", "Party/Raid Frames", "gf_auras" },
+        { "menu2.auras3_custom.auras.moved-page.open.gf-auras", "auras3_custom", "Group Frames", "gf_auras" },
     },
 }
 -- Where the Global Aura Appearance button of each aura workspace part leads: the single global Auras part on Frame Defaults.
@@ -43,7 +43,7 @@ end
 -- A link stays in the Full list: the Basics of a unit's Buffs part hold the six rows the all-units test allows.
 local function AddLink(part, control, page, label, opens, target)
     part.settings[#part.settings + 1] = { key = control .. "\031" .. part.key, control = control, savedKey = "menu.auraLinks",
-        page = page, kind = "button", label = label, group = "look", detailGroup = "Appearance", opens = opens,
+        page = page, kind = "button", label = label, group = "look", detailGroup = "Look", opens = opens,
         openPart = target and target[1], openLane = target and target[2] }
 end
 -- The Global Aura Appearance button of a unit's or group's aura workspace, on every part that led from it in 7.0.
@@ -51,7 +51,7 @@ function Aura.AddAppearanceLinks(parts, page)
     local control = page:find("^gf_") and GROUP_LINK or "menu2." .. page .. "." .. UNIT_LINK
     for _, part in ipairs(parts) do
         local target = WORKSPACE_APPEARANCE[part.key]
-        if target then AddLink(part, control, page, "Global Aura Appearance", "auras3_styling", target) end
+        if target then AddLink(part, control, page, "Set in Frame Defaults ›", "auras3_styling", target) end
     end
 end
 -- The click of a link row: the screen its 7.0 button led to. An aura workspace's button opens the All frames part of its container
@@ -204,7 +204,7 @@ function Aura.AppearanceActions(ui, part)
         if ui.scope ~= "all frames" or M.activeKey ~= ui.ctx.key or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
         return M.Widgets.OpenContextColors(button, M.AurasParts.IconStyleColorOptions(part.appearanceKind))
     end
-    return { { label = "Icon Border & Shadow Colors", palette = true, header = true, click = Open } }
+    return { { label = "Icon border and shadow colors", palette = true, header = true, click = Open } }
 end
 
 local snapshot, stale, sourceProfile, sourceAuras, sourceGeneration

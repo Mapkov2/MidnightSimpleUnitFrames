@@ -696,7 +696,7 @@ end
 local function MenuFontValues()
     local out = {
         { value = "", text = "Blizzard default" },
-        { value = "GLOBAL", text = "Global Font" },
+        { value = "GLOBAL", text = "Same as Frame Defaults" },
     }
     local fonts = FontValues(false)
     for i = 1, #(fonts or {}) do

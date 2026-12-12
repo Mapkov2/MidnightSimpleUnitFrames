@@ -42,10 +42,10 @@ local function BuildScopeOverrideSection(ctx, builder, opts)
             customSetReason = "Updates scope ownership flags and seeds or clears dependent override fields.",
             meta = opts.overrideMeta or Meta("scope.override.enabled"),
             domain = "global" },
-        { "text", scopeId .. "overrideInfo", nil, { "", T.spacing.lg, overrideY, ctx.width - 130, T.colors.text } },
-        { "button", scopeId .. "reset", nil, { opts.resetLabel or "Reset", opts.resetWidth or 76, 22 },
+        { "text", scopeId .. "overrideInfo", nil, { "", T.spacing.lg, overrideY, ctx.width - 166, T.colors.text } },
+        { "button", scopeId .. "reset", nil, { "Reset all frames", 112, 22 },
             anchor = { "TOPRIGHT", scope, "TOPRIGHT", -16, overrideY + 8 }, center = true, action = type(opts.reset) == "function" and opts.reset or nil,
-            register = true, meta = opts.resetMeta or Meta("scope.overrides.reset", "action"), label = opts.resetLabel or "Reset",
+            register = true, meta = opts.resetMeta or Meta("scope.overrides.reset", "action"), label = "Reset all frames",
             kind = "button" },
         { "text", scopeId .. "hint", nil, { opts.hint or "", T.spacing.lg, hintY, ctx.width - 2 * T.spacing.lg, T.colors.muted } },
     }, rowOptions)

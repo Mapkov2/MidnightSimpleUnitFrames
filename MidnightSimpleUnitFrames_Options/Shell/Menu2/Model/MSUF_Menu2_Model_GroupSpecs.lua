@@ -74,9 +74,8 @@ local Specs = {
     AURA_ANCHORS = VTP "TOPLEFT=Top Left|TOPRIGHT=Top Right|BOTTOMLEFT=Bottom Left|BOTTOMRIGHT=Bottom Right",
     SORT_MODES = VTP "INDEX=Index (Default)|ROLE=By Role|GROUP=By Raid Group|GROUP_ROLE=Group + Role|NAME=Alphabetical",
     GF_BAR_MODES = VTP "GLOBAL=Same as Frame Defaults|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|CUSTOM=Custom Color",
-    GF_ANCHOR_TO = VTP "FREE=Free (UIParent)|player=Player Frame|target=Target Frame|targettarget=Target of Target|focustarget=Focus Target|focus=Focus Frame",
-    GF_ANCHOR_POINTS = VTP("TOPLEFT=TOPLEFT|TOP=TOP|TOPRIGHT=TOPRIGHT|LEFT=LEFT|CENTER=CENTER|RIGHT=RIGHT|BOTTOMLEFT=BOTTOMLEFT|" ..
-        "BOTTOM=BOTTOM|BOTTOMRIGHT=BOTTOMRIGHT"),
+    GF_ANCHOR_TO = VTP "FREE=Screen|player=Player Frame|target=Target Frame|targettarget=Target of Target|focustarget=Focus Target|focus=Focus Frame",
+    GF_ANCHOR_POINTS = M.UnitSectionsShared.PointValues(),
     STATUS_ICON_ANCHORS = VTP("TOPLEFT=Top Left|TOPRIGHT=Top Right|BOTTOMLEFT=Bottom Left|BOTTOMRIGHT=Bottom Right|CENTER=Center|" ..
         "TOP=Top|BOTTOM=Bottom|LEFT=Left|RIGHT=Right"),
     GF_STATUS_ICON_SPECS = StatusIconSpecs [[
@@ -103,7 +102,7 @@ levelText|Level Text|levelText|0|levelTextSize|levelTextAnchor|levelTextX|levelT
     FRAME_EFFECT_TYPES = VTP "none=None|healthtint=Health Tint|border=Border|glow=Glow|pulse=Pulse|namecolor=Name Color",
     ICON_EFFECT_TYPES = VTP "none=None|glow=Animated Glow",
     SPELL_GROWTH_VALUES = VTP "RIGHTDOWN=Right then Down|LEFTDOWN=Left then Down|RIGHTUP=Right then Up|LEFTUP=Left then Up",
-    CI_SLOT_VALUES = VTP "TL=Top Left|TR=Top Right|BL=Bottom Left|BR=Bottom Right|C=Center",
+    CI_SLOT_VALUES = VTP "TL=Top left|TR=Top right|BL=Bottom left|BR=Bottom right|C=Center",
     CI_SLOT_DEFAULTS = {
         TL = "dispel",
         TR = "aggro",

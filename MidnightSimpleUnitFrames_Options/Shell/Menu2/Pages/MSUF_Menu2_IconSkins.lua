@@ -6,7 +6,7 @@ local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Menu2/IconSkin
 
 -- Style > Icon Skins is the ONE place where icon skins are chosen: the default
 -- skin and look (auras3.shared.iconSkinDefault), a live strip of every icon
--- type, the gallery, and where each icon type's skin comes from (Same as Default Skin,
+-- type, the gallery, and where each icon type's skin comes from (Same as default skin,
 -- No skin or its own): MSUF's aura types, then the areas other modules (the
 -- Suite's Cooldown Manager and action bars) register with Page.RegisterArea.
 -- Other pages show only a status row with a link here (Page.StatusRow). The
@@ -29,7 +29,7 @@ local SKIN_COLOR_DEFAULT = { 0, 0, 0, 1 }
 local GLOSS_COLOR_DEFAULT = { 1, 1, 1, 0.12 }
 local GALLERY_ICON = "Interface\\Icons\\Spell_Holy_PowerWordShield"
 local TILE, TILE_STEP, SAMPLE = 32, 42, 36
--- Default Skin body: the gallery starts below the intro line, its skin, family and name rows take GALLERY_HEAD above
+-- Default skin body: the gallery starts below the intro line, its skin, family and name rows take GALLERY_HEAD above
 -- the tiles, and the look rows start LOOK_GAP below the last tile row.
 local GALLERY_TOP, GALLERY_HEAD, LOOK_GAP, LOOK_HEIGHT = -40, 134, 16, 104
 local PRODUCTS = {
@@ -123,15 +123,15 @@ function Page.DefaultSkin()
     return Skins().Normalize(Page.Read("styleSkin", CUSTOM))
 end
 
--- Rows of "Where It Applies" beyond MSUF's aura types, in registration order.
+-- Rows of "Where it applies" beyond MSUF's aura types, in registration order.
 local areas, areaByKey = {}, {}
 
---- Adds an icon type of another module (the Suite) to "Where It Applies". spec:
+--- Adds an icon type of another module (the Suite) to "Where it applies". spec:
 ---   key    unique id (never an aura kind)
 ---   group  header the row sits under ("Cooldown Manager"), menu text
 ---   label  row text ("Essential"), menu text
 ---   order  optional order inside the group
----   read   function() -> "DEFAULT" (Same as Default Skin), "CUSTOM" (No skin) or a skin id
+---   read   function() -> "DEFAULT" (Same as default skin), "CUSTOM" (No skin) or a skin id
 ---   write  function(value): stores and applies the choice
 ---   shape  optional function() -> the icon shape these icons have (RECTANGLE)
 ---   setShape optional function(shape): a skin for another shape sets it, as for
@@ -139,7 +139,7 @@ local areas, areaByKey = {}, {}
 ---   skinVariants optional true: a fixed-shape area draws alternate art for that shape
 ---   refresh optional function(reason): runs after any change on this page (the
 ---          default skin or look changed), so the module repaints its icons
----   icon   optional texture: the row also gets a sample in "Your Icons"
+---   icon   optional texture: the row also gets a sample in "Your icons"
 ---   available optional function() -> true, or false and a reason the caller
 ---          has already translated: while it is false the row is greyed out
 ---          with that reason and the status row shows it (the module that
@@ -249,10 +249,10 @@ function Page.SelectProduct(key, id)
     Page.Apply("AURAS3_ICON_SKIN")
 end
 
---- Dropdown items for one icon type: Same as Default Skin, No skin, then every skin
+--- Dropdown items for one icon type: Same as default skin, No skin, then every skin
 --- (an area that cannot change its shape gets only the skins drawn on it).
 function Page.ProductValues(key)
-    local items = { { value = DEFAULT, text = M.Format("Same as Default Skin (%s)", Page.SkinName(Page.DefaultSkin())),
+    local items = { { value = DEFAULT, text = M.Format("Same as default skin (%s)", Page.SkinName(Page.DefaultSkin())),
         translate = false } }
     local list, area = Skins().List(), key and areaByKey[key]
     local shape = area and not area.setShape and Page.ProductShape(key) or nil
@@ -418,7 +418,7 @@ local function BuildStrip(P, b, section)
             Page.PaintSample(icon, icon.kind, SAMPLE)
             local own = Page.ProductSkin(icon.kind)
             local name = Page.SkinName(Page.EffectiveSkin(icon.kind))
-            T.SetTranslatedText(icon.skin, own == DEFAULT and M.Format("Same as Default Skin (%s)", name) or name)
+            T.SetTranslatedText(icon.skin, own == DEFAULT and M.Format("Same as default skin (%s)", name) or name)
         end
         LayoutStrip()
     end
@@ -529,7 +529,7 @@ local function GalleryGrid(width, top, count)
     return perRow, first, first - ceil(count / perRow) * TILE_STEP
 end
 
--- The Default Skin body's bottom before the body exists: its height must be right while it waits for its frame.
+-- The Default skin body's bottom before the body exists: its height must be right while it waits for its frame.
 local function DefaultSkinBottom(width)
     local _, _, galleryBottom = GalleryGrid(width, GALLERY_TOP, #Skins().List())
     return galleryBottom - LOOK_GAP - LOOK_HEIGHT
@@ -613,7 +613,7 @@ local function BuildDefault(P, b, section)
     M.TrackRefresh(P.ctx, P.RefreshGallery)
 end
 
---- The groups of "Where It Applies": MSUF's aura types, then each module's
+--- The groups of "Where it applies": MSUF's aura types, then each module's
 --- areas under their own header, ordered by spec.order.
 local function AreaGroups()
     local first = { title = "Auras", rows = {} }
@@ -726,7 +726,7 @@ local function BuildTrinketShape(P, b, section)
         M.RequestRefresh(P.ctx, "trinket-shape")
     end
     local meta = M.UnitPage.SettingMeta(P.ctx, "trinket_shape", "arena", "trinketShape")
-    BindDropdown(P.ctx, section, "Icon Shape", 24, -20, M.IconShapeValues(), max(260, (b.width or 720) - 220),
+    BindDropdown(P.ctx, section, "Icon shape", 24, -20, M.IconShapeValues(), max(260, (b.width or 720) - 220),
         function() return M.UnitPage.GetConf("arena").trinketShape or RECTANGLE end, SetShape, meta)
     local reset = W.Button(section, "Reset section", 150)
     W.MoveWidget(reset, section, 24, -78)
@@ -793,7 +793,7 @@ local function BuildFocusShape(P, b, section)
     end
     local meta = Meta("focus_kick_shape")
     meta.settingKey, meta.keywords = "general.focusKickIconShape", { "Focus interrupt tracker", "Icon Shape" }
-    local dropdown = BindDropdown(P.ctx, section, "Icon Shape", 24, -20, M.IconShapeValues(), max(140, (b.width or 720) - 220),
+    local dropdown = BindDropdown(P.ctx, section, "Icon shape", 24, -20, M.IconShapeValues(), max(140, (b.width or 720) - 220),
         function() return A3.IconShape.Resolve(M.GetGeneralDB().focusKickIconShape) end, SetShape, meta)
     local reset = W.Button(section, "Reset section", 140)
     W.MoveWidget(reset, section, 24, -78)
@@ -812,11 +812,11 @@ local function BuildCustomLook(P, b, section)
     local col = max(140, floor((width - 68) / 2))
     local BORDER_DEFAULT = { 0, 0, 0, 1 }
     local SHADOW_DEFAULT = { 0, 0, 0, 0.8 }
-    W.Text(section, "Used when Default Skin is set to No skin. Applies globally to all aura icons and stays synced with Frame Defaults > Auras.",
+    W.Text(section, "Used when the default skin is No skin. Applies to all aura icons. Also in Frame Defaults › Auras.",
         -- 32 less than the row: the section's color shortcut stands in its top right corner.
         24, -16, width - 80, T.colors.muted)
     local y = -50
-    local shapeDrop = BindDropdown(ctx, section, "Icon Shape", 24, y, M.AURA_ICON_SHAPE_VALUES, width - 48,
+    local shapeDrop = BindDropdown(ctx, section, "Icon shape (all icon types)", 24, y, M.AURA_ICON_SHAPE_VALUES, width - 48,
         function() return Model.ReadSharedAppearanceIconShape("buff") end,
         function(value)
             if Model.WriteAllSharedAppearanceIconShape then
@@ -828,7 +828,7 @@ local function BuildCustomLook(P, b, section)
         end,
         Meta("custom-look.icon-shape", nil, "auras3.shared.appearanceIconShapes.buff"))
     y = y - 58
-    local borderOn = BindSwitch(ctx, section, "Icon Border", 24, y, col,
+    local borderOn = BindSwitch(ctx, section, "Icon border", 24, y, col,
         function() return Model.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false) end,
         function(value)
             if Model.WriteAllSharedAppearanceBool then Model.WriteAllSharedAppearanceBool("styleBorderEnabled", value == true)
@@ -836,7 +836,7 @@ local function BuildCustomLook(P, b, section)
             Page.Apply("AURAS3_ICON_STYLE_BORDER")
         end,
         Meta("custom-look.border-enabled", nil, "auras3.shared.appearanceIconStyles.buff.styleBorderEnabled"))
-    local shadowOn = BindSwitch(ctx, section, "Icon Shadow", 34 + col, y, col,
+    local shadowOn = BindSwitch(ctx, section, "Icon shadow", 34 + col, y, col,
         function() return Model.ReadSharedAppearanceBool("buff", "styleShadowEnabled", false) end,
         function(value)
             if Model.WriteAllSharedAppearanceBool then Model.WriteAllSharedAppearanceBool("styleShadowEnabled", value == true)
@@ -845,7 +845,7 @@ local function BuildCustomLook(P, b, section)
         end,
         Meta("custom-look.shadow-enabled", nil, "auras3.shared.appearanceIconStyles.buff.styleShadowEnabled"))
     y = y - 48
-    local borderStyle = BindDropdown(ctx, section, "Border Style", 24, y, function() return Model.BorderStyleValues() end, col,
+    local borderStyle = BindDropdown(ctx, section, "Border style", 24, y, function() return Model.BorderStyleValues() end, col,
         function() return Model.ReadSharedAppearanceBorderStyle("buff") end,
         function(value)
             if Model.WriteAllSharedAppearanceBorderStyle then Model.WriteAllSharedAppearanceBorderStyle(value)
@@ -854,7 +854,7 @@ local function BuildCustomLook(P, b, section)
         end,
         Meta("custom-look.border-style", nil, "auras3.shared.appearanceIconStyles.buff.styleBorderStyle"))
     local borderThick
-    borderThick = BindSlider(ctx, section, "Border Thickness", 34 + col, y + 4, 1, 8, 1, col,
+    borderThick = BindSlider(ctx, section, "Border thickness", 34 + col, y + 4, 1, 8, 1, col,
         function() return Model.ReadSharedAppearanceNumber("buff", "styleBorderThickness", 1, 1, 8) end,
         function(value)
             local v = tonumber(value) or 1
@@ -867,7 +867,7 @@ local function BuildCustomLook(P, b, section)
     borderThick:HookScript("OnHide", P.Flush)
     y = y - 58
     local borderAlpha
-    borderAlpha = BindSlider(ctx, section, "Border Alpha (%)", 24, y + 4, 0, 100, 1, col,
+    borderAlpha = BindSlider(ctx, section, "Border opacity (%)", 24, y + 4, 0, 100, 1, col,
         function()
             local c = Model.ReadSharedAppearanceValue("buff", "styleBorderColor", BORDER_DEFAULT)
             return floor(((tonumber(type(c) == "table" and c[4] or 1) or 1) * 100) + 0.5)
@@ -884,7 +884,7 @@ local function BuildCustomLook(P, b, section)
     borderAlpha:HookScript("OnMouseUp", P.Flush)
     borderAlpha:HookScript("OnHide", P.Flush)
     local shadowSize
-    shadowSize = BindSlider(ctx, section, "Shadow Size", 34 + col, y + 4, 1, 16, 1, col,
+    shadowSize = BindSlider(ctx, section, "Shadow size", 34 + col, y + 4, 1, 16, 1, col,
         function() return Model.ReadSharedAppearanceNumber("buff", "styleShadowSize", 4, 1, 16) end,
         function(value)
             local v = tonumber(value) or 4
@@ -897,7 +897,7 @@ local function BuildCustomLook(P, b, section)
     shadowSize:HookScript("OnHide", P.Flush)
     y = y - 58
     local shadowAlpha
-    shadowAlpha = BindSlider(ctx, section, "Shadow Alpha (%)", 24, y + 4, 0, 100, 1, col,
+    shadowAlpha = BindSlider(ctx, section, "Shadow opacity (%)", 24, y + 4, 0, 100, 1, col,
         function()
             local c = Model.ReadSharedAppearanceValue("buff", "styleShadowColor", SHADOW_DEFAULT)
             return floor(((tonumber(type(c) == "table" and c[4] or 0.8) or 0.8) * 100) + 0.5)
@@ -922,9 +922,9 @@ local function BuildCustomLook(P, b, section)
     local function ShadowEnabled() return CustomBorderActive() and Model.ReadSharedAppearanceBool("buff", "styleShadowEnabled", false) end
     W.SetControlsDisabledReason({ borderOn, shadowOn }, SkinReason)
     W.SetControlsDisabledReason({ borderStyle, borderThick, borderAlpha },
-        W.ReasonChain(SkinReason, W.TurnOnReason("Icon Border", function() return Model.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false) end)))
+        W.ReasonChain(SkinReason, W.TurnOnReason("Icon border", function() return Model.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false) end)))
     W.SetControlsDisabledReason({ shadowSize, shadowAlpha },
-        W.ReasonChain(SkinReason, W.TurnOnReason("Icon Shadow", function() return Model.ReadSharedAppearanceBool("buff", "styleShadowEnabled", false) end)))
+        W.ReasonChain(SkinReason, W.TurnOnReason("Icon shadow", function() return Model.ReadSharedAppearanceBool("buff", "styleShadowEnabled", false) end)))
     M.TrackRefresh(ctx, M.BindGateGroup(ctx, nil, {
         { controls = { shapeDrop }, on = function() return true end },
         { controls = { borderOn, shadowOn }, on = CustomBorderActive },
@@ -944,7 +944,7 @@ local function BuildIconSkins(ctx)
         or "One look for your aura icons. Each aura type follows it or keeps its own.", 72)
     local P = NewPageState(ctx)
     P.groups = AreaGroups()
-    -- The click frame builds every header and the Your Icons body only: each later open body builds in a visible
+    -- The click frame builds every header and the Your icons body only: each later open body builds in a visible
     -- frame of its own after the page (under the Suite Skin's content fade when it runs), a closed body on its first
     -- open. Each body paints its own icons with a refresher of its own.
     local first, later = {}, { deferOpen = true }
@@ -955,10 +955,10 @@ local function BuildIconSkins(ctx)
         body._msuf2CursorY = DefaultSkinBottom(body._msuf2Width or b.width or 720)
         b:FinishSection(body, 14)
     end
-    Section("icon_skins_strip", "Your Icons", nil, true, BuildStrip, first)
-    Section("icon_skins_default", "Default Skin", 120, true, BuildDefault, { deferOpen = true, shell = DefaultHeight })
-    Section("icon_skins_custom", "Custom Border & Shadow", 336, Page.DefaultSkin() == CUSTOM, BuildCustomLook)
-    Section("icon_skins_areas", "Where It Applies", AreasHeight(P.groups), true, BuildAreas)
+    Section("icon_skins_strip", "Your icons", nil, true, BuildStrip, first)
+    Section("icon_skins_default", "Default skin", 120, true, BuildDefault, { deferOpen = true, shell = DefaultHeight })
+    Section("icon_skins_custom", "Custom border and shadow", 336, Page.DefaultSkin() == CUSTOM, BuildCustomLook)
+    Section("icon_skins_areas", "Where it applies", AreasHeight(P.groups), true, BuildAreas)
     if MSUF.Client.MaxArenaOpponents ~= 0 then
         Section("icon_skins_trinket_shape", "PvP Trinket", 118, false, BuildTrinketShape)
     end
@@ -990,12 +990,12 @@ M.RegisterPage(PAGE, { title = "Icon Skins", build = BuildIconSkins, version = 1
 -- Search: the page also answers the names players know from other addons
 -- ("masque"); a page row adds these words to the page's own record.
 -- Every skin is a result of its own (its name in the menu language, the English
--- name as a keyword) that opens the Default Skin section, ranked like any other
+-- name as a keyword) that opens the Default skin section, ranked like any other
 -- control label: page keywords alone lose to other pages' labels ("Pixel").
 if M.RegisterSearchProvider then
     M.RegisterSearchProvider("icon-skins", function()
         local rows, list = { { pageKey = PAGE, kind = "page", keywords = SEARCH_KEYWORDS } }, Skins().List()
-        local section = M.Tr("Default Skin")
+        local section = M.Tr("Default skin")
         for i = 2, #list do
             local name = list[i].text
             rows[#rows + 1] = { pageKey = PAGE, kind = "dropdown", label = M.Tr(name), section = section,
@@ -1005,13 +1005,13 @@ if M.RegisterSearchProvider then
     end)
 end
 
--- Reset: the default skin and look, and every row of Where It Applies back to Same as Default Skin.
+-- Reset: the default skin and look, and every row of Where it applies back to Same as default skin.
 if M.RegisterPageResetProvider then
     M.RegisterPageResetProvider("msuf_icon_skins", {
         pages = { [PAGE] = true },
         canReset = function() return true end,
         warning = function()
-            return M.Tr("Resets the default icon skin and its look, and sets every row of Where It Applies back to Same as Default Skin.")
+            return M.Tr("Resets the default icon skin and its look, and sets every row of Where it applies back to Same as default skin.")
         end,
         reset = function()
             local skins = Skins()

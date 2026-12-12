@@ -15,25 +15,16 @@ local RequestHighlightPriorityRuntime = Parts.RequestHighlightPriorityRuntime
 local C_Timer = M.MenuTimer or C_Timer
 local ROUNDED_STRENGTH_APPLY_DELAY = 0.12
 
--- One Reload button, and Escape does not answer: menu-owned prompts
--- (M.ShowPrompt), which also take the menu's popup priority.
+-- The setting is written before these prompts show (the row's own write), so
+-- "Not now" keeps it and the full effect waits for the next reload.
 local function ShowDispelBorderReloadRequiredPopup()
-    M.ShowPrompt("MSUF2_DISPEL_BORDER_RELOAD_REQUIRED", {
-        text = M.Tr("Dispel border") .. "\n\n" .. M.Tr("Requires a UI reload."),
-        accept = RELOAD or M.Tr("Reload"), single = true, hideOnEscape = false,
-        reload = true,
-        reloadCombatMessage = M.Tr("|cffff5555MSUF|r: Can't reload UI in combat. Leave combat, then type /reload."),
-    })
+    M.ShowReloadPrompt("MSUF2_DISPEL_BORDER_RELOAD_REQUIRED",
+        M.Tr("The dispel border change takes full effect only after a reload.\n\nReload now?"))
 end
 
 local function ShowRoundedReloadRequiredPopup()
-    M.ShowPrompt("MSUF2_ROUNDED_RELOAD_REQUIRED", {
-        text = M.Tr("Rounded frame texture was changed.\n\nA UI reload is required because this " ..
-            "style rebuilds frame masks and protected frame visuals.\n\nReload now?"),
-        accept = RELOAD or M.Tr("Reload"), single = true, hideOnEscape = false,
-        reload = true,
-        reloadCombatMessage = M.Tr("|cffff5555MSUF|r: Can't reload UI in combat. Leave combat, then type /reload."),
-    })
+    M.ShowReloadPrompt("MSUF2_ROUNDED_RELOAD_REQUIRED",
+        M.Tr("Rounded frames are fully redrawn only after a reload.\n\nReload now?"))
 end
 
 -- Corner rounding applies when its drag ends, or a moment after a click or key step; a slider that hides or shows applies what is

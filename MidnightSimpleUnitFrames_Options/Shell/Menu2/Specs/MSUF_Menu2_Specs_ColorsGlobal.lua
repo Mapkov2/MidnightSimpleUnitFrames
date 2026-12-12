@@ -121,7 +121,7 @@ local function Control(def)
     Add(def.path, function()
         local meta = M.AdvancedColorsParts.RowMeta(def)
         return { kind = def.kind, switch = def.switch, dependents = def.dependents, enabled = def.enabled, values = def.values,
-            reason = reason, value = def.value,
+            reason = reason, value = def.value, beforeBind = def.percent and M.UsePercentInput or nil,
             tip = tip, row = { def.kind, meta.controlId, nil, range and { def.label, range[1], range[2], range[3] } or { def.label } },
             spec = function(ctx)
                 return { id = meta.controlId, kind = def.kind, labelKey = def.label, settingPath = meta.settingKey,

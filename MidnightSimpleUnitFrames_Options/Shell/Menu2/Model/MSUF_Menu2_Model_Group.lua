@@ -342,7 +342,7 @@ local GF_COPY_CATEGORIES = {
             buffCoverageBlessingWARLOCK buffCoverageBlessingDRUID buffCoverageStamina buffCoverageSpirit
             buffCoverageThornsTankOnly buffCoverageGlow buffCoverageCombat buffCoverageSize buffCoverageAnchor
             buffCoverageX buffCoverageY buffCoverageLayer]] },
-    { key = "health", label = "Health & Bars", keys = WL [[gfBarMode healthColorMode healthCustomR healthCustomG
+    { key = "health", label = "Health and bars", keys = WL [[gfBarMode healthColorMode healthCustomR healthCustomG
             healthCustomB gfDarkR gfDarkG gfDarkB gfUnifiedR gfUnifiedG gfUnifiedB barTextureOverride barStyle barTexture
             barBackgroundTexture barBgTexture powerBarTexture powerBarBgTexture opacityEnabled hpBarAlpha hpBgAlpha
             alphaExcludeTextPortrait alphaExcludePredictionBars
@@ -357,7 +357,7 @@ local GF_COPY_CATEGORIES = {
             powerTextRightOffsetY]], prefix = WL [[detachedPower]] },
     { key = "dispel", label = "Dispel highlight", keys = WL [[dispelOverlayEnabled dispelOverlayStyle
             dispelOverlayOnHealth dispelOverlayAlpha dispelOverlayTrigger dispelOverlayLayer dispelOverlayStrata]], prefix = WL [[dispelSymbol]] },
-    { key = "text", label = "Text & Name", keys = WL [[showName hideNameOnDeadOffline nameFontSize nameAnchor
+    { key = "text", label = "Text and name", keys = WL [[showName hideNameOnDeadOffline nameFontSize nameAnchor
             nameOffsetX nameOffsetY nameTextLayer nameColorMode nameColorR nameColorG nameColorB npcNameRed nameNpcClassColor
             nameShortenEnabled nameClipSide nameMaxChars nameNoEllipsis nameFormat showHPText hpFontSize textLeft textCenter textRight
             hpTextLeftHidePercentSymbol hpTextCenterHidePercentSymbol hpTextRightHidePercentSymbol
@@ -366,11 +366,11 @@ local GF_COPY_CATEGORIES = {
             hpTextLeftFontSize hpTextCenterFontSize hpTextRightFontSize hpTextLeftOffsetX hpTextLeftOffsetY
             hpTextCenterOffsetX hpTextCenterOffsetY hpTextRightOffsetX hpTextRightOffsetY]] },
     -- Every key the group font override resolves (GroupFrames/MSUF_GroupFrames_DB_Text.lua).
-    { key = "font", label = "Font Override", keys = WL [[fontOverride fontStyle fontOutline fontMonochrome fontSlug fontTextAlpha fontBaselineOffset
+    { key = "font", label = "Font override", keys = WL [[fontOverride fontStyle fontOutline fontMonochrome fontSlug fontTextAlpha fontBaselineOffset
         textBackdrop fontShadowOpacity fontShadowDistance fontShadowStrength useGlobalFontColor fontR fontG fontB
         colorHealthTextByHealth colorPowerTextByType powerTextColorByType]] },
-    { key = "range", label = "Range Fade", keys = WL [[rangeFadeEnabled rangeFadeAlpha rangeFadeLayerMode offlineFadeEnabled offlineAlpha]] },
-    { key = "indicators", label = "Status & Indicators", keys = GF_INDICATOR_COPY_FIELDS, prefix = WL [[si_ statusIcon indicator]] },
+    { key = "range", label = "Range fade", keys = WL [[rangeFadeEnabled rangeFadeAlpha rangeFadeLayerMode offlineFadeEnabled offlineAlpha]] },
+    { key = "indicators", label = "Status and indicators", keys = GF_INDICATOR_COPY_FIELDS, prefix = WL [[si_ statusIcon indicator]] },
     --- No portrait category on purpose: party is the only group scope that owns portrait
     --- settings (CompilePortrait returns a disabled spec for every other kind, and the
     --- Search only registers them for party). There is no second scope to copy them
@@ -380,10 +380,10 @@ local GF_COPY_CATEGORIES = {
         "and dispel options. Aura Style and the global Appearance theme remain unchanged.", tables = WL [[auras]] },
     { key = "aurastyle", label = "Aura Style", default = true, description = "Copies Buff, Debuff, External Defensive and Spell Icon presentation, " ..
         "including icon zoom, text, swipe, duration bars and ordering. Aura Options, tracked Spell Icons and the global Appearance theme remain unchanged." },
-    { key = "highlight", label = "Highlight & Aggro", keys = WL [[targetIndicator targetR targetG targetB aggroEnabled
+    { key = "highlight", label = "Highlight and aggro", keys = WL [[targetIndicator targetR targetG targetB aggroEnabled
             aggroMode dispelEnabled dispelOutlineMode dispelBorderEnabled dispelBorderMode dispelBorderTrigger
             dispelBorderShowOn dispelTrigger]], prefix = WL [[hl]] },
-    { key = "dstripe", label = "Debuff Stripe", prefix = WL [[debuffStripe]] },
+    { key = "dstripe", label = "Debuff stripe", prefix = WL [[debuffStripe]] },
     { key = "features", label = "Corner/Spell", keys = WL [[ciEnabled ciAlpha]], tables = WL [[spellIndicators]], prefix = WL [[ci]] },
 }
 local function DeepCopy(value)
@@ -489,11 +489,11 @@ local function CopyGroupSpellIndicatorStyle(srcKind, dstKind)
     if gf and type(gf.EnsureSpellIndicatorStyle) == "function" then gf.EnsureSpellIndicatorStyle(dstConf) end
     return true
 end
---- The Highlight & Aggro category copies the scope's Custom settings flag (hlOverride,
+--- The Highlight and aggro category copies the scope's Custom settings flag (hlOverride,
 --- prefix hl). The Bars values that flag gates (heal prediction, absorb, outline and
 --- highlight thickness, gradients) have to arrive with it: the destination otherwise
 --- reads its own seeded values under the new flag. Texture, fill and shape keys belong
---- to the Health & Bars and Basics categories. A source without the flag changes none
+--- to the Health and bars and Basics categories. A source without the flag changes none
 --- of the destination's stored values; they are inert under the flag it copies.
 local GF_BARS_GATED_COPY_SKIP = M.KeySetFromWords [[
     hpPowerTextOverride barTextureOverride barTexture barBackgroundTexture barBgTexture

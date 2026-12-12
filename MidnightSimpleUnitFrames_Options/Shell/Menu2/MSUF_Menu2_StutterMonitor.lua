@@ -365,15 +365,13 @@ end
 local function Notice(current, spike, now)
     if spike.monitorWork or now < current.noticeAt then return end
     current.noticeAt, current.notified = now + NOTICE_MS, true
-    local text
     if spike.top then
-        text = L["Stutter: %s frame (typical %s). Measured MSUF and Suite scopes: %s, largest %s. Details: /msuf stutter report"]:format(
+        MSUF.Chat("info", "Stutter: %s frame (typical %s). MSUF and Suite code took %s, most in %s. Details: /msuf stutter report",
             Ms(spike.interval), Ms(spike.typical), Ms(spike.owned), spike.top)
     else
-        text = L["Stutter: %s frame (typical %s). No measured MSUF or Suite scope ran; the time is unclassified. Details: /msuf stutter report"]:format(
+        MSUF.Chat("info", "Stutter: %s frame (typical %s). No measured MSUF or Suite code ran in it. Details: /msuf stutter report",
             Ms(spike.interval), Ms(spike.typical))
     end
-    print("|cff00b7ebMSUF|r " .. text)
 end
 
 local function Record(current, now, interval, typical, elapsed, escaped)
@@ -718,16 +716,16 @@ end
 ------------------------------------------------------------------ slash command
 local function Announce(started)
     if started then
-        print("|cff00b7ebMSUF|r " .. L["Stutter monitor started. It stops by itself after %d minutes or %d spikes."]:format(
+        MSUF.Chat("info", L["Stutter monitor started. It stops by itself after %d minutes or %d spikes."]:format(
             DURATION_MS / 60000, SPIKE_LIMIT))
     else
-        print("|cff00b7ebMSUF|r " .. L["Stutter monitor stopped. Type /msuf stutter report to see the report."])
+        MSUF.Chat("info", L["Stutter monitor stopped. Type /msuf stutter report to see the report."])
     end
 end
 
 local function StartFromCommand()
     if Monitor.Start() then return Announce(true) end
-    print("|cff00b7ebMSUF|r " .. L["The stutter monitor is unavailable on this client."])
+    MSUF.Chat("warn", L["The stutter monitor is unavailable on this client."])
 end
 
 local function StutterCommand(rest)
@@ -738,13 +736,13 @@ local function StutterCommand(rest)
         if Monitor.Stop() then Announce(false) end
         return
     end
-    print("|cff00b7ebMSUF|r /msuf stutter [start | stop | report]")
+    MSUF.Chat("warn", "Usage: /msuf stutter start/stop/report")
 end
 
 M.RegisterMenuCommand({
     name = "stutter",
     group = "diagnostics",
-    usage = "/msuf stutter [start/stop/report]",
-    help = "Start or stop the stutter monitor. Add report to open its copyable report.",
+    usage = "/msuf stutter start/stop/report",
+    help = "Start or stop the stutter monitor (on and off work too), or open its report.",
     run = StutterCommand,
 })

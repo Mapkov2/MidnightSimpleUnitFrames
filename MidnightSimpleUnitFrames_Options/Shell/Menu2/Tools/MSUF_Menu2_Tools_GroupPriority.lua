@@ -1,5 +1,5 @@
---- Menu2 Priority Frames tools: the hover hotkey capture, the manual pin list and the Edit Mode button the group
---- editor shows in the Priority centre column. The option write and the value lists are the priority model's.
+--- Menu2 Priority Frames tools: the hover hotkey capture and the manual pin list the group editor shows in the
+--- Priority centre column (Edit Mode opens from the toolbar). The option write and the value lists are the priority model's.
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local FILE = "Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriority.lua"
@@ -8,7 +8,6 @@ local FILE = "Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriority.lua"
 M.RequireGlobals(FILE, {
     "MSUF_SetManagedBinding",
     "MSUF_ClearManagedBinding",
-    "MSUF_EM2_SetFocusSelection",
 })
 
 local W = M.Widgets
@@ -28,7 +27,7 @@ local floor = math.floor
 local PRIORITY_BINDING = "MSUF_PRIORITY_TOGGLE"
 local PIN_ROWS_PER_PAGE = 5
 local Parts = M.GroupPriorityParts
-local PriorityConf, RequestPageRefresh = Parts.PriorityConf, Parts.RequestPageRefresh
+local RequestPageRefresh = Parts.RequestPageRefresh
 
 local Tr = M.Tr
 
@@ -240,34 +239,6 @@ local function BuildBindingCapture(ctx, parent, x, y, width, compact)
     end
     M.TrackRefresh(ctx, RefreshLabel)
     return button, RefreshLabel, StopListening
-end
-
-local function OpenPriorityEditModeWithFeedback()
-    local enabled = PriorityConf().enabled == true
-    if type(M.SetMSUFEditModeActive) ~= "function" then return false end
-    local ok = M.SetMSUFEditModeActive(true, "gf_priority", { source = "priority-page" })
-    if ok then
-        MSUF.Require("MSUF_EM2_SetFocusSelection", FILE)("gf_priority", "placement", nil, {
-            source = "priority-page",
-            menu = false,
-        })
-        Feedback(enabled and "Priority Frames selected in Edit Mode"
-            or "Priority Frames remain disabled; Edit Mode is showing the placement preview.",
-            enabled and "ok" or "info", 1.8)
-    end
-    return ok
-end
-
--- A button that opens Edit Mode on the Priority Frames placement.
-local function EditModeButton(ctx, parent, text, width, point, x, y, path, label)
-    local button = T.Button(parent, text, width, 26)
-    button:SetPoint(point, parent, point, x, y)
-    CenterLabels(button)
-    button:SetScript("OnClick", OpenPriorityEditModeWithFeedback)
-    return RegisterAction(button, ctx, path, label, {
-        actionKey = "menu.action.editMode.enter",
-        actionFixedArgs = { unit = "gf_priority" },
-    })
 end
 
 -- Snapshot first in the page refresher list. Overview and the pooled pin
@@ -511,8 +482,8 @@ local function RegisterPriorityListener(ctx)
     end
 end
 
--- Priority has no group preview. Its centre column hosts the same binding capture, pooled character
--- pin rows and Edit Mode action as its native page, with a visibility-scoped roster subscription.
+-- Priority has no group preview. Its centre column hosts the same binding capture and pooled character
+-- pin rows as its native page, with a visibility-scoped roster subscription.
 function GP.BuildEditorPriorityTools(pageCtx, parent)
     local host = CreateFrame("Frame", nil, parent)
     local width, height = 420, 522
@@ -524,8 +495,6 @@ function GP.BuildEditorPriorityTools(pageCtx, parent)
     host.binding = BuildBindingCapture(ctx, host, 24, -15, width - 48, true)
     host.pins = BuildPinsCard(ctx, host, width, true)
     BindPriorityPins(ctx, host, snap, host.pins)
-    host.editMode = EditModeButton(ctx, host, "Open Edit Mode", 146, "BOTTOMLEFT", 24, 10,
-        "overview.open_edit_mode", "Open Priority Frames in Edit Mode")
     function host:RefreshTools()
         if not self:IsVisible() then return end
         for _, fn in ipairs(ctx.refreshers) do fn() end

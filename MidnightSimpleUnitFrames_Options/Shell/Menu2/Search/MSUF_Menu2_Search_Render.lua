@@ -172,13 +172,14 @@ local function PaintStatus(view, query, queryReady, results, visible, width)
     elseif not queryReady then
         first, firstTranslated = M.Format("Type at least %d characters to search.", MIN_SEARCH_QUERY_LEN), true
     elseif M.searchResultsPending then
-        first, firstTranslated = M.Format("Searching for \"%s\"...", query), true
+        first, firstTranslated = M.Format("Searching for \"%s\"…", query), true
     elseif #results == 0 then
-        first, firstTranslated = M.Format("No exact setting found for \"%s\".", query), true
-        second = SEARCH_STATE.indexing and "Still indexing menu pages..." or "Try fewer words or a different spelling."
+        first = "No setting matches."
+        second = SEARCH_STATE.indexing and "Still indexing menu pages…" or "Try fewer words or a different spelling."
         secondY = -70
     else
-        first, firstTranslated = M.Format("Best %d match(es). Open one to view its setting or help.", visible), true
+        first, firstTranslated = visible == 1 and M.Tr("Best match. Open it to see its setting or help.")
+            or M.Format("Best %d matches. Open one to see its setting or help.", visible), true
         if SEARCH_STATE.indexing then second, secondY = "Indexing more menu pages in the background.", -62 end
     end
     local status = PooledText(view, "status", view.results, T.colors.muted)
@@ -339,15 +340,15 @@ end
 local function BuildSkeleton(view)
     local b = W.PageBuilder(view.ctx)
     view.builder = b
-    view.header = b:Header("Smart Search", EMPTY_SUBTITLE, HEADER_HEIGHT)
+    view.header = b:Header("Smart search", EMPTY_SUBTITLE, HEADER_HEIGHT)
     view.resultsY = b.y
     view.results = b:Section("Best matches", 160)
     view.recent = b:Section("Recent searches", 76)
-    view.examples = b:Section("Search Examples", EXAMPLES_HEIGHT)
+    view.examples = b:Section("Search examples", EXAMPLES_HEIGHT)
     view.rows, view.exampleButtons, view.recentButtons = {}, {}, {}
     local help = view.header.subtitle and view.header.subtitle._msuf2HelpTarget
     if help and M.AddTooltip then
-        M.AddTooltip(help, "Smart Search", function() return view.subtitleText end)
+        M.AddTooltip(help, "Smart search", function() return view.subtitleText end)
     end
 end
 

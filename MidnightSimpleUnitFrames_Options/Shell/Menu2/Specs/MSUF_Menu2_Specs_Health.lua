@@ -152,7 +152,7 @@ end
 local function HealthColorRow(ctx, unit, width)
     local UP = M.UnitPage
     local GetConf = UP.GetConf
-    return { "dropdown", "healthColorMode", "GLOBAL", { "Health Color Scheme", HEALTH_COLOR.Options, width },
+    return { "dropdown", "healthColorMode", "GLOBAL", { "Health color scheme", HEALTH_COLOR.Options, width },
         get = function()
             return NormalizeHealthColorMode(GetConf(unit).healthColorMode) or "GLOBAL"
         end,
@@ -163,7 +163,7 @@ local function HealthColorRow(ctx, unit, width)
                 M.Refresh(ctx)
             end
         } --[[schema setter: H4.UnitSections.1]],
-        tip = Specs.Tip("Health Color Scheme", "Same as Frame Defaults, or a color scheme for this frame only.",
+        tip = Specs.Tip("Health color scheme", "Same as Frame Defaults, or a color scheme for this frame only.",
             Specs.TipOpts.right),
         meta = UP.SettingMeta(ctx, "basics.health_color_mode", unit, "healthColorMode"), scope = unit }
 end
@@ -199,7 +199,7 @@ local FILL_DIRECTION = {
 }
 local function FillDirectionRow(ctx, unit, width)
     local UP = M.UnitPage
-    return { "dropdown", "verticalFillBars", "lr", { "Fill Direction", FILL_DIRECTION.options, width },
+    return { "dropdown", "verticalFillBars", "lr", { "Fill direction", FILL_DIRECTION.options, width },
         get = function()
             local reverse, vertical = UP.ReadBool(unit, "reverseFillBars", false), UP.ReadBool(unit, "verticalFillBars", false)
             if vertical then return reverse and "tb" or "bt" end
@@ -217,7 +217,7 @@ local function FillDirectionRow(ctx, unit, width)
             M.RequestUnitDomains(unit, "MSUF2_FILL_DIRECTION", { preview = true })
             M.Refresh(ctx)
         end,
-        tip = Specs.Tip("Fill Direction",
+        tip = Specs.Tip("Fill direction",
             "Axis and direction the Health and Power bars fill. Vertical options fill bottom-to-top or top-to-bottom; combines with Smooth fill.",
             Specs.TipOpts.right),
         meta = UP.SettingMeta(ctx, "basics.fill_direction", unit, "verticalFillBars"), scope = unit }
@@ -356,7 +356,7 @@ local ABSORB = {
         "absorb.positive.anchor", "MSUF2_ABSORB_ANCHOR" },
     { "positive", "absorb.positive.height", "slider", "absorbBarHeight", 0, "Bar height (0 = full)", { 0, 100, 1 },
         "absorb.positive.height", "MSUF2_ABSORB_HEIGHT" },
-    { "positive", "absorb.positive.offset.y", "slider", "absorbBarOffsetY", 0, "Vertical offset", { -100, 100, 1 },
+    { "positive", "absorb.positive.offset.y", "slider", "absorbBarOffsetY", 0, "Y", { -100, 100, 1 },
         "absorb.positive.offset_y", "MSUF2_ABSORB_OFFSET" },
     { "positive", "absorb.positive.texture", "dropdown", "absorbBarTexture", "", "Texture", nil,
         "absorb.positive.texture", "MSUF2_ABSORB_TEXTURE" },
@@ -375,7 +375,7 @@ local ABSORB = {
         "absorb.negative.anchor", "MSUF2_HEAL_ABSORB_ANCHOR" },
     { "negative", "absorb.negative.height", "slider", "healAbsorbBarHeight", 0, "Bar height (0 = full)", { 0, 100, 1 },
         "absorb.negative.height", "MSUF2_HEAL_ABSORB_HEIGHT" },
-    { "negative", "absorb.negative.offset.y", "slider", "healAbsorbBarOffsetY", 0, "Vertical offset", { -100, 100, 1 },
+    { "negative", "absorb.negative.offset.y", "slider", "healAbsorbBarOffsetY", 0, "Y", { -100, 100, 1 },
         "absorb.negative.offset_y", "MSUF2_HEAL_ABSORB_OFFSET" },
     { "negative", "absorb.negative.texture", "dropdown", "healAbsorbBarTexture", "", "Texture", nil,
         "absorb.negative.texture", "MSUF2_HEAL_ABSORB_TEXTURE" },
@@ -388,7 +388,7 @@ local ABSORB = {
         "absorb.heal_prediction.anchor", "MSUF2_HEALPRED_ANCHOR" },
     { "heal", "absorb.heal.prediction.height", "slider", "healPredictionBarHeight", 0, "Bar height (0 = full)", { 0, 100, 1 },
         "absorb.heal_prediction.height", "MSUF2_HEALPRED_HEIGHT" },
-    { "heal", "absorb.heal.prediction.offset.y", "slider", "healPredictionBarOffsetY", 0, "Vertical offset", { -100, 100, 1 },
+    { "heal", "absorb.heal.prediction.offset.y", "slider", "healPredictionBarOffsetY", 0, "Y", { -100, 100, 1 },
         "absorb.heal_prediction.offset_y", "MSUF2_HEALPRED_OFFSET" },
     { "heal", "absorb.heal.prediction.texture", "dropdown", "healPredictionBarTexture", "", "Texture", nil,
         "absorb.heal_prediction.texture", "MSUF2_HEALPRED_TEXTURE" },
@@ -481,11 +481,11 @@ end)
 
 BarsRow("gradient.health.strength", function(GB, env)
     local enabled, reason = HealthGradientRules(GB)
-    return { kind = "slider", enabled = enabled, reason = reason,
-        row = { "slider", "gradientStrength", 0.45, { "Health strength", 0, 1, 0.05, env.width },
+    return { kind = "slider", enabled = enabled, reason = reason, beforeBind = M.UsePercentInput,
+        row = { "slider", "gradientStrength", 0.45, { "Health strength (%)", 0, 1, 0.05, env.width },
             path = "gradient.health.strength", reason = "MSUF2_HP_GRADIENT_STRENGTH", gradientKind = "health",
             beforeWrite = function() GB.FreezePowerGradientScope("strength") end,
-            tip = "How dark the health bar shade gets at its strongest edge. 0 shows no shade, 1 uses the full shade color." },
+            tip = "How dark the health bar shade gets at its strongest edge. 0% shows no shade, 100% uses the full shade color." },
         options = { read = GB.GradientScopeGet, write = GB.GradientScopeSet, changed = GB.ApplyGradientRuntime, direct = true } }
 end)
 
@@ -656,7 +656,7 @@ end
 
 BarsRow("highlight.border.thickness", function(GB, env)
     return { kind = "slider", options = HighlightOptions(GB), enabled = GB.HighlightControls,
-        row = { "slider", "highlightBorderThickness", 2, { "Highlight border thickness", 1, 30, 1, env.width },
+        row = { "slider", "highlightBorderThickness", 2, { "Highlight border thickness (px)", 1, 30, 1, env.width },
             path = "highlight.border_thickness", exact = { step = 1, roundStep = true },
             get = function() return tonumber(GB.BarScopeGet("highlightBorderThickness", GB.BarScopeGet("hlAggroSize", 2))) or 2 end,
             customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
@@ -896,8 +896,8 @@ local BOSS_HIGHLIGHT = {
         bossTargetIndicatorDirection = { "dropdown", "Arrow direction", "RIGHT", { VT("RIGHT", "Right", "LEFT", "Left", "UP", "Up",
             "DOWN", "Down") } },
         bossTargetIndicatorSize = { "slider", "Marker size", 24, { 8, 96, 1 } },
-        bossTargetIndicatorOffsetX = { "slider", "Marker X offset", -28, { -500, 500, 1 } },
-        bossTargetIndicatorOffsetY = { "slider", "Marker Y offset", 0, { -500, 500, 1 } },
+        bossTargetIndicatorOffsetX = { "slider", "Marker X", -28, { -500, 500, 1 } },
+        bossTargetIndicatorOffsetY = { "slider", "Marker Y", 0, { -500, 500, 1 } },
         bossTargetIndicatorLayout = { "dropdown", "Marker layout", "SINGLE", { VT("SINGLE", "Single marker",
             "BOTH_IN", "Both sides: > frame <", "BOTH_OUT", "Both sides: < frame >") } },
     },

@@ -277,9 +277,10 @@ local function CommandSource(command, label)
     return ""
 end
 
+local EMPTY_TABLE = {}
 local function SemanticIdentity(meta, command, widget, label)
-    meta = type(meta) == "table" and meta or {}
-    command = type(command) == "table" and command or {}
+    meta = type(meta) == "table" and meta or EMPTY_TABLE
+    command = type(command) == "table" and command or EMPTY_TABLE
 
     local value = CleanText(meta.identityKey)
     if value ~= "" then return value, "identity_key" end
@@ -316,7 +317,7 @@ local function FallbackId(pageKey, kind, identity, command)
 end
 
 local function InferClassification(meta, command, kind)
-    meta = type(meta) == "table" and meta or {}
+    meta = type(meta) == "table" and meta or EMPTY_TABLE
     command = type(command) == "table" and command or nil
     local explicit = meta.classification or meta.controlType or (command and command.classification)
     if CLASSIFICATION[explicit] then return explicit, "explicit" end
@@ -441,12 +442,14 @@ local function InheritTabPreparation(widget, record)
     if widget._msuf2InheritedTabPrepare
         and widget._msuf2InheritedTabPrepare == widget._msuf2PrepareExactSearchTarget then return end
     local node, views = widget:GetParent(), nil
+    local rootFrame = M.frame
     while node do
         local view = node._msuf2ExactTabView
         if type(view) == "table" then
             views = views or {}
             views[#views + 1] = view
         end
+        if node._msuf2PageRoot or node == rootFrame then break end
         node = node.GetParent and node:GetParent() or nil
     end
     if not views then return end

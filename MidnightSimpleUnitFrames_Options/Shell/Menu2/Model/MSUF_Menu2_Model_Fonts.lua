@@ -195,12 +195,13 @@ local function ResolvePreviewFns()
     }
     return previewFns
 end
+local nameplateFontScratch = {}
 local function ConfiguredFontColorPreview(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
     local getFor = GP.FontScopeGetFor
     local overrideFor = GP.FontOverrideGetFor
     if scope == "nameplates" then
-        local color = MSUF.UF.Config.ResolveNameplateFont({}).textColor
+        local color = MSUF.UF.Config.ResolveNameplateFont(nameplateFontScratch).textColor
         return RGB(color.r, color.g, color.b)
     end
     if IsGFScope(scope) and type(overrideFor) == "function" and overrideFor(scope)
@@ -291,15 +292,15 @@ end
 local function NameColorValues(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
     return {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
-        { value = "CLASS", text = "Class Color", swatchColor = PlayerClassColorPreview },
-        { value = "CUSTOM", text = "Custom Color", swatchColor = function() return CustomNameColorPreview(scope) end },
+        { value = "DEFAULT", text = "Default font color", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
+        { value = "CLASS", text = "Class color", swatchColor = PlayerClassColorPreview },
+        { value = "CUSTOM", text = "Custom color", swatchColor = function() return CustomNameColorPreview(scope) end },
     }
 end
 local function NPCColorValues(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
     return {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
+        { value = "DEFAULT", text = "Default font color", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
         { value = "NPC", text = "NPC / Reaction Color", swatchColor = NPCReactionColorPreview },
         { value = "CLASS", text = "Class Color (Reaction fallback)", swatchColor = PlayerClassColorPreview },
     }
@@ -307,15 +308,15 @@ end
 local function HealthColorValues(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
     return {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
-        { value = "CLASS", text = "Class Color", swatchColor = PlayerClassColorPreview },
+        { value = "DEFAULT", text = "Default font color", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
+        { value = "CLASS", text = "Class color", swatchColor = PlayerClassColorPreview },
         { value = "HEALTH", text = "Health Gradient", swatchColor = CurrentHealthGradientPreview },
     }
 end
 local function PowerColorValues(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
     return {
-        { value = "DEFAULT", text = "Default (Font Color)", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
+        { value = "DEFAULT", text = "Default font color", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
         { value = "RESOURCE", text = "By Power Type", swatchColor = CurrentPowerColorPreview },
     }
 end
@@ -612,7 +613,7 @@ local FONT_PREVIEW = "Changes preview or editor selection state through its exis
 local FONT_COMPOSITE = "Executes the existing composite command, conversion or selection-dependent policy."
 local FONT_NAMES = "Updates per-scope font overrides and their matching legacy alias fields."
 local Rows = {
-    family = { kind = "dropdown", path = "font.family", label = "Font (SharedMedia)", width = 340,
+    family = { kind = "dropdown", path = "font.family", label = "Font", width = 340,
         values = function() return GP.FontValues(false) end, get = function() return GP.FontKeyGet() end, reason = FONT_PREVIEW,
         set = function(v)
             GP.FontKeySet(v)
@@ -640,7 +641,7 @@ local Rows = {
         help = "Adds a black drop shadow below and to the right of the text so it stands out from the bar. "
             .. "Unavailable while Slug rendering is active." },
     -- The write only stores the value; ShadowOpacityApply commits it.
-    shadowOpacity = { kind = "slider", path = "text_style.shadow.opacity", label = "Shadow opacity", default = 1, range = { 0.20, 1, 0.05 },
+    shadowOpacity = { kind = "slider", path = "text_style.shadow.opacity", label = "Shadow opacity (%)", default = 1, range = { 0.20, 1, 0.05 },
         width = 300, metaClass = "setting", metaExact = { step = 0.05 }, get = function() return (ShadowMetrics()) end,
         set = function(v) SetShadowValueWithoutApply("fontShadowOpacity", NormalizeShadowOpacity(v)) end, reason = FONT_PREVIEW,
         enabled = ShadowEditable },
@@ -687,14 +688,14 @@ local Rows = {
 }
 -- The text colour modes: saved path, label, value list, kind of text, help.
 for i, info in ipairs({
-    { "colors.player_name", "Player Name Color", NameColorValues, "name",
-        "Class Color tints player character names only; NPC names follow NPC / Boss Name Color. Custom Color gives every name one color." },
-    { "colors.npc_name", "NPC / Boss Name Color", NPCColorValues, "npc",
+    { "colors.player_name", "Player name color", NameColorValues, "name",
+        "Class color tints player character names only; NPC names follow NPC / boss name color. Custom color gives every name one color." },
+    { "colors.npc_name", "NPC / boss name color", NPCColorValues, "npc",
         "Colors names of non-player units. NPC / Reaction uses hostile, neutral and "
-            .. "friendly colors; Class Color uses the NPC's class and falls back to reaction." },
-    { "colors.colorHealthTextByHealth", "HP Text Color", HealthColorValues, "hp",
-        "Health Gradient colors the health text by current health, using the health bar's gradient colors. Class Color uses the unit's class color." },
-    { "colors.colorPowerTextByType", "Power Text Color", PowerColorValues, "power" },
+            .. "friendly colors; Class color uses the NPC's class and falls back to reaction." },
+    { "colors.colorHealthTextByHealth", "Health text color", HealthColorValues, "hp",
+        "Health Gradient colors the health text by current health, using the health bar's gradient colors. Class color uses the unit's class color." },
+    { "colors.colorPowerTextByType", "Power text color", PowerColorValues, "power" },
 }) do
     local kind = info[4]
     Rows.colors[i] = { kind = "dropdown", path = info[1], label = info[2], values = info[3], width = 280, help = info[5],

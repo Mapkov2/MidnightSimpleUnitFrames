@@ -1,5 +1,5 @@
 -- Menu2 frame setup scene: the one-time setup of a fresh install with the MSUF Suite installed, and the
--- Dashboard's Frame Presets button on any install. Without the Suite it is a single step ending in "Done".
+-- Dashboard's "Frame presets" button on any install. Without the Suite it is a single step ending in "Done".
 --
 -- Install classification and lifecycle persistence stay in MSUF.FirstLoad6.
 local _, MSUF = ...
@@ -104,11 +104,13 @@ end
 
 local setupRequested, chosenPreset = false, nil
 local unitStyle, groupStyle = "profile", "profile"
+-- The same choices and words as Suite Setup's health bar colors. Unified uses the profile's unified color.
 local STYLES = {
     { value = "profile", label = "Profile colors" },
-    { value = "dark", label = "Dark Mode" },
-    { value = "class", label = "Class Colors" },
-    { value = "gradient", label = "Health Gradient" },
+    { value = "dark", label = "Dark mode" },
+    { value = "class", label = "Class colors" },
+    { value = "gradient", label = "Health gradient" },
+    { value = "unified", label = "Unified" },
 }
 local GROUP_KEYS = { "gf_party", "gf_raid", "gf_mythicraid", "gf_priority" }
 local GRADIENT = {
@@ -184,7 +186,7 @@ local function SetupChoices()
         if type(preset.compact) == "string" and preset.compact ~= "" then
             if preset.recommended then recommended = preset.name end
             choices[#choices + 1] = { value = preset.name, label = preset.name, name = preset.name,
-                compact = preset.compact, translate = false }
+                compact = preset.compact, key = preset.key, translate = false }
         end
     end
     if not chosenPreset then
@@ -221,7 +223,8 @@ local function SetSetupColors()
         local group = db[key]
         if group then
             if groupStyle ~= "profile" then
-                group.gfBarMode = groupStyle == "dark" and "dark" or groupStyle:upper()
+                -- The group editor's own spellings: "dark" and "unified" lower case, the others upper case.
+                group.gfBarMode = (groupStyle == "dark" or groupStyle == "unified") and groupStyle or groupStyle:upper()
                 if groupStyle == "gradient" then
                     for channel, value in pairs(GRADIENT) do group[channel] = value end
                 end
@@ -256,8 +259,9 @@ local function SetSetupColors()
     M.FlushApplyServiceNow()
 end
 
-local function ContinueUnitFrameSetup(choices)
-    if BlockedByCombat() then return end
+-- Applies the picked preset and colors. -> false after a failed import, else
+-- true and the Suite key of the picked preset (nil for the profile choices).
+local function ApplySetupChoices(choices)
     for _, preset in ipairs(choices) do
         if preset.value == chosenPreset then
             local ok = true
@@ -268,31 +272,43 @@ local function ContinueUnitFrameSetup(choices)
             end
             if not ok then
                 M.ShowStatusFeedback(Tr("Import failed."), "danger", 3)
-                return
+                return false
             end
             SetSetupColors()
-            break
+            return true, preset.key
         end
     end
+    return true
+end
+
+-- Every card exit that goes on applies the picks first. openSuite(presetKey)
+-- opens the next Suite Setup window; without it the UI reloads.
+local function FinishUnitFrameSetup(choices, openSuite)
+    if BlockedByCombat() then return end
+    local ok, presetKey = ApplySetupChoices(choices)
+    if not ok then return end
     ResetChoices("current")
     local firstLoad = Lifecycle()
     if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Complete", "unitframes") end
-    if MSUF.SuiteLink.CanContinueSetup() then
-        if not MSUF.SuiteLink.ContinueSetup(M.OpenUnitFrameSetup) then
-            M.ShowStatusFeedback(Tr("Suite setup unavailable"), "danger", 3)
-            return
-        end
-        M.Widgets.PlayMenuSound(LEVEL_UP_SOUND)
-        setupRequested = false
-        InvalidateHomeCache()
-        CloseMenu()
+    if openSuite and not openSuite(presetKey) then
+        M.ShowStatusFeedback(Tr("Suite Setup unavailable"), "danger", 3)
         return
     end
     M.Widgets.PlayMenuSound(LEVEL_UP_SOUND)
     setupRequested = false
     InvalidateHomeCache()
     CloseMenu()
-    ReloadUI()
+    if not openSuite then ReloadUI() end
+end
+
+local function ContinueUnitFrameSetup(choices)
+    FinishUnitFrameSetup(choices, MSUF.SuiteLink.CanContinueSetup() and function(presetKey)
+        return MSUF.SuiteLink.ContinueSetup(M.OpenUnitFrameSetup, presetKey)
+    end or nil)
+end
+
+local function PreviewFullLayout(choices)
+    FinishUnitFrameSetup(choices, MSUF.SuiteLink.OpenInstaller)
 end
 
 local function LeaveUnitFrameSetup()
@@ -301,21 +317,11 @@ local function LeaveUnitFrameSetup()
     local firstLoad = Lifecycle()
     if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Dismiss", "full_settings") end
     InvalidateHome()
-end
-
-local function PreviewFullLayout()
-    if BlockedByCombat() then return end
-    if not MSUF.SuiteLink.OpenInstaller() then
-        M.ShowStatusFeedback(Tr("Suite setup unavailable"), "danger", 3)
-        return
+    -- The Suite's own setup is not shown again this session (FirstLoad6.ShowSuiteInstaller).
+    local overview = MSUF.SuiteLink.CanContinueSetup() and M.GetSuiteOverview()
+    if overview and overview.needsSetup ~= false then
+        M.ShowStatusFeedback(Tr("Suite Setup is waiting on the Dashboard."), "info", 4)
     end
-    local firstLoad = Lifecycle()
-    if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Complete", "unitframes") end
-    M.Widgets.PlayMenuSound(LEVEL_UP_SOUND)
-    setupRequested = false
-    ResetChoices(nil)
-    InvalidateHomeCache()
-    CloseMenu()
 end
 
 local function BrowseSetupProfiles()
@@ -326,12 +332,12 @@ local function BuildColorChoices(scene, width, top)
     local sideBySide = width >= 490
     local controlWidth = sideBySide and (width - 52) / 2 or width - 40
     scene._msuf2CursorY = top
-    local units = M.Widgets.Dropdown(scene, "Unitframe Colors", STYLES, controlWidth)
+    local units = M.Widgets.Dropdown(scene, "Unit frame colors", STYLES, controlWidth)
     units:SetValue(unitStyle)
     units:SetOnValueChanged(function(value) unitStyle = value end)
     scene._msuf2ContentX = sideBySide and (32 + controlWidth) or 20
     scene._msuf2CursorY = sideBySide and top or top - 48
-    local groups = M.Widgets.Dropdown(scene, "Party/Raid Colors", STYLES, controlWidth)
+    local groups = M.Widgets.Dropdown(scene, "Group frame colors", STYLES, controlWidth)
     groups:SetValue(groupStyle)
     groups:SetOnValueChanged(function(value) groupStyle = value end)
     return top - (sideBySide and 50 or 98)
@@ -349,12 +355,10 @@ local function BuildUnitFrameSetup(ctx)
     scene:SetPoint("TOP", ctx.wrapper, "TOP", 0, -18)
     scene:SetWidth(width)
     local withSuite = MSUF.SuiteLink.CanContinueSetup()
+    -- No step counter: the Suite Setup window that follows counts its own steps.
     Text(scene, T, "GameFontNormalLarge", "Set up your frames", T.colors.text, "TOPLEFT", 20, -18, width - 98, "LEFT")
-    if withSuite then
-        Text(scene, T, "GameFontHighlightSmall", "1 / 2", T.colors.muted, "TOPRIGHT", -20, -23, 58, "RIGHT")
-    end
     local body = Text(scene, T, "GameFontHighlight",
-        "Choose a profile, then set health bar colors for unit frames and group frames.",
+        "Choose a preset, then set health bar colors for unit frames and group frames.",
         T.colors.muted, "TOPLEFT", 20, -54, width - 40, "LEFT")
     local y = -64 - max(18, body:GetStringHeight() or 18)
     scene._msuf2ContentX, scene._msuf2CursorY = 20, y
@@ -378,7 +382,7 @@ local function BuildUnitFrameSetup(ctx)
     local top, primary = y - 78
     if withSuite then
         primary = CreateFooterButton(scene, T, "Preview a complete layout", "TOPRIGHT", width / 2 - 20,
-            top, actionWidth, PreviewFullLayout, "setup_full_layout")
+            top, actionWidth, function() PreviewFullLayout(choices) end, "setup_full_layout")
         primary:SetHeight(T.controlHeights.buttonHero)
         primary._msuf2HeightRole = "buttonHero"
         top = top - 40

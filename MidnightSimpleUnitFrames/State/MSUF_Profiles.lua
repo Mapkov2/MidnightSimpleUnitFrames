@@ -69,15 +69,12 @@ function MSUF.ProfileIOCompleteFirstLoadImport()
     return completed == true
 end
 local ApplyProfileRuntime = MSUF.ProfileRuntime.Apply
---- Chat lines of the profile commands. The sentence is translated first and
---- formatted after, so a language places the names where it needs them; the
---- coloured "MSUF:" tag is not part of the sentence. Locales/MSUF_Localization.lua
---- loads ahead of State/ in every core TOC; the selected pack fills its table
---- at ADDON_LOADED, before any of these lines can print.
-local Translate = MSUF.Translate
-local PROFILE_CHAT_TAG = { error = "|cffff0000MSUF:|r ", ok = "|cff00ff00MSUF:|r ", note = "|cffffd700MSUF:|r " }
+--- Chat lines of the profile commands, through the one MSUF chat line of
+--- Locales/MSUF_Localization.lua (loaded ahead of State/ in every core TOC).
+--- The profile code names its tones ok (info) and note (warn).
+local PROFILE_CHAT_TONE = { error = "error", ok = "info", note = "warn" }
 local function ProfileChatLine(tone, text, ...)
-    return PROFILE_CHAT_TAG[tone] .. string.format(Translate(text), ...)
+    return MSUF.ChatLine(PROFILE_CHAT_TONE[tone], text, ...)
 end
 local function ProfileChat(tone, text, ...)
     print(ProfileChatLine(tone, text, ...))
@@ -88,7 +85,7 @@ end
 --- profile refuses it before anything changes. quiet: the caller reports.
 local function ProfileNameTooLong(name, quiet)
     if type(name) ~= "string" or #name <= 80 then return false end
-    if not quiet then ProfileChat("error", "Profile names can be at most %d bytes long.", 80) end
+    if not quiet then ProfileChat("error", "That profile name is too long. Choose a shorter one.") end
     return true
 end
 local Variants, ProfileSync = MSUF.ProfileVariants, MSUF.ProfileSync
@@ -582,7 +579,7 @@ local function MSUF_CopyProfile(sourceName, destName)
     if ok==false then profiles[destName]=nil
         return false,reason end
     MSUF.DefaultsSchema.CompactInactiveProfile(MSUF_GlobalDB, destName)
-    ProfileChat("ok", "Copied '%s' -> '%s'.", sourceName, destName)
+    ProfileChat("ok", "Copied '%s' to '%s'.", sourceName, destName)
     return true
 end
 local function MSUF_RenameProfile(sourceName, destName)
@@ -626,13 +623,13 @@ local function MSUF_RenameProfile(sourceName, destName)
         if refusal == "profile-exists" then
             ProfileChat("error", "Profile '%s' already exists.", destName)
         elseif InCombatLockdown() then
-            print(Translate("|cffff0000MSUF:|r Cannot change profiles while in combat."))
+            ProfileChat("note", MSUF.COMBAT_REFUSAL)
         elseif refusal == "invalid-profile-name" then
             --- Too long was refused above; the Suite's rule also wants a
             --- visible character and no control characters.
             ProfileChat("error", "Profile names need a visible character and cannot contain control characters.")
         else
-            ProfileChat("error", "Profile names can be at most %d bytes long.", 80)
+            ProfileChat("error", "That profile name is too long. Choose a shorter one.")
         end
         return false, refusal
     end
@@ -672,7 +669,7 @@ local function MSUF_RenameProfile(sourceName, destName)
         MSUF_ActiveProfile = destName
         MSUF_SwitchProfile(destName)
     end
-    ProfileChat("ok", "Renamed '%s' -> '%s'.", sourceName, destName)
+    ProfileChat("ok", "Renamed '%s' to '%s'.", sourceName, destName)
     return true
 end
 local function MSUF_GetAllProfiles()
@@ -915,5 +912,5 @@ Parts.ProfileChatLine = ProfileChatLine
 Parts.ProfileNameTooLong = ProfileNameTooLong
 Parts.ProfileSync = ProfileSync
 Parts.StateHelpers = StateHelpers
-Parts.Translate = Translate
+Parts.Translate = MSUF.Translate
 Parts.Variants = Variants

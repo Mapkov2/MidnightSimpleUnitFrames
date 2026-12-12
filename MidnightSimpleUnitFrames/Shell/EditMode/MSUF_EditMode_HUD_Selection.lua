@@ -53,6 +53,30 @@ function HUD.CooldownAnchorEnabled(general)
     return getter(general) == true
 end
 
+--- The frame all unit frames follow after a pick in Edit Mode; nil while they
+--- follow the screen (UIParent, the default).
+function HUD.GlobalAnchorName()
+    local db = MSUF_DB
+    local name = db and db.general and db.general.anchorName
+    if type(name) ~= "string" or name == "" or name == "UIParent" then return nil end
+    return name
+end
+
+--- A picked anchor by the name the player sees: the Edit Mode label of the
+--- element it is, its frame name otherwise. Runs only when the anchor changes.
+function HUD.AnchorLabel(name)
+    local label
+    if type(name) == "string" then
+        EM2.Registry.ForEach(function(key, cfg)
+            local frame = not label and type(cfg.getFrame) == "function" and cfg.getFrame()
+            if frame and frame.GetName and frame:GetName() == name then
+                label = U.ElementLabel(key, cfg)
+            end
+        end)
+    end
+    return label or tostring(name or "")
+end
+
 local UNIT_KEYS = {
     player = true, target = true, focus = true, focustarget = true, targettarget = true,
     pet = true, pettarget = true, boss = true, arena = true,
@@ -70,7 +94,7 @@ local LABEL_BY_KEY = {
     target = "Target",
     focus = "Focus",
     focustarget = "Focus Target",
-    targettarget = "ToT",
+    targettarget = "Target of Target",
     pet = "Pet",
     pettarget = "Pet Target",
     boss = "Boss",
@@ -94,8 +118,8 @@ local COMPONENT_LABEL = {
     castbar = "Castbar",
     cast = "Castbar",
     bars = "Bars",
-    status = "Status & Indicators",
-    indicators = "Status & Indicators",
+    status = "Status and Indicators",
+    indicators = "Status and Indicators",
     sicons = "Status Icons",
 }
 
@@ -189,18 +213,6 @@ end
     return label, x, y, w and floor(w + 0.5), h and floor(h + 0.5)
 end
 
-local function FormatSelectionSummary(label, x, y, w, h, key)
-    if x == nil or y == nil then return label end
-    local kind = GROUP_KEY_TO_KIND[key]
-    local anchorOffsets = kind and kind ~= "priority"
-    if w and h then
-        local pattern = anchorOffsets and "%s   X %s   Y %s   W %d   H %d" or "%s   X %d   Y %d   W %d   H %d"
-        return string.format(pattern, label, x, y, w, h)
-    end
-    local pattern = anchorOffsets and "%s   X %s   Y %s" or "%s   X %d   Y %d"
-    return string.format(pattern, label, x, y)
-end
-
 local function DefaultHintText(hasSelection)
     if EM2.Popups and EM2.Popups.IsAnyOpen and EM2.Popups.IsAnyOpen() then
         return HelpText("EM_HINT_POPUP")
@@ -236,22 +248,65 @@ function HUD.OpenSelectedSettings()
     end
 end
 
-function HUD.ResetCurrentPosition()
-    if BlockHUDConfigLocked() then return end
+local NOTHING_TO_RESET = "Nothing to reset for this frame."
 
-    local key = CurrentSelectionKey()
-    if not key then
-        HUD.SetStatus(HelpText("EM_SELECT_FIRST"), "warn")
-        return
+--- What the toolbar's Reset does now: the shown popup's "Reset position" first,
+--- then the selected frame's own reset; without one, why not (a HelpText key).
+--- RefreshControls asks at 20 Hz while a frame is dragged: no allocation here.
+local function ResetTarget()
+    local popup = EM2.QuickPopup.ShownResetPopup()
+    if popup then
+        local button = popup._resetPosBtn
+        if button._msufResetEnabled == false then return nil, nil, button._msufReason or NOTHING_TO_RESET end
+        return "popup", popup
     end
+    local key = CurrentSelectionKey()
+    if not key then return nil, nil, "EM_SELECT_FIRST" end
     local cfg = EM2.Registry.Get(key)
     if cfg and cfg.externalPublicElement == true then
         local external = EM2.ExternalElements
-        if external and type(external.Reset) == "function" and external.Reset(key) then
+        if external.CanReset(key) then return "external", key end
+        local record = external.GetRecord(key)
+        if not (record and record.resetPosition) then return nil, nil, NOTHING_TO_RESET end
+        return nil, nil, external.GetPositionLockReason(key) or "This frame's position is locked."
+    end
+    if GROUP_KEY_TO_KIND[key] then return "group", key end
+    if UNIT_KEYS[key] then return "unit", key end
+    if cfg and cfg.popupType == "castbar" then return "castbar", key end
+    if cfg and (cfg.popupType == "resource" or key:sub(1, 5) == "aura_") then
+        return nil, nil, "Reset this part in its popup."
+    end
+    return nil, nil, NOTHING_TO_RESET
+end
+
+function HUD.ResetCurrentPosition()
+    if BlockHUDConfigLocked() then return end
+
+    local kind, key, reason = ResetTarget()
+    if not kind then
+        HUD.SetStatus(HelpText(reason), "warn")
+        return
+    end
+    if kind == "popup" then
+        EM2.QuickPopup.ResetPopupPosition(key)
+        HUD.SetStatus(string.format(HelpText("Reset %s"), key._titleFS:GetText() or ""), "ok")
+        HUD.RefreshControls()
+        return
+    end
+    local cfg = EM2.Registry.Get(key)
+    if kind == "external" then
+        if EM2.ExternalElements.Reset(key) then
             HUD.SetStatus(string.format(HelpText("Reset %s"), HelpText(cfg.label or key)), "ok")
         else
             HUD.SetStatus(HelpText("Reset unavailable"), "warn")
         end
+        HUD.RefreshControls()
+        return
+    end
+    if kind == "castbar" then
+        EM2.CastPopup.ResetPosition(cfg.castbarUnit or key:sub(9))
+        if EM2.Focus and EM2.Focus.NotifyPositionChanged then EM2.Focus.NotifyPositionChanged(key, true) end
+        HUD.SetStatus(string.format(HelpText("Reset %s"), U.ElementLabel(key, cfg)), "ok")
         HUD.RefreshControls()
         return
     end
@@ -265,10 +320,6 @@ function HUD.ResetCurrentPosition()
         return
     end
 
-    if not UNIT_KEYS[key] then
-        HUD.SetStatus(HelpText("Reset unavailable"), "warn")
-        return
-    end
     local db = MSUF_DB
     local conf = db and db[key]
     if not conf then return end
@@ -294,5 +345,5 @@ end
 --- The dock, the frame picker and the toolbar read these.
 Selection.UNIT_KEYS, Selection.GROUP_KEY_TO_KIND, Selection.LABEL_BY_KEY = UNIT_KEYS, GROUP_KEY_TO_KIND, LABEL_BY_KEY
 Selection.CurrentSelectionKey, Selection.CurrentFocusSelection = CurrentSelectionKey, CurrentFocusSelection
-Selection.SelectionValues, Selection.FormatSelectionSummary = SelectionValues, FormatSelectionSummary
+Selection.SelectionValues, Selection.ResetTarget = SelectionValues, ResetTarget
 Selection.DefaultHintText, Selection.BlockHUDConfigLocked = DefaultHintText, BlockHUDConfigLocked

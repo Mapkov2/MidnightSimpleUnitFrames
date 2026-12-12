@@ -298,9 +298,9 @@ local HEALTH_GRADIENT = { path = "appearance.gradient.enabled", kind = "toggle",
     customSetReason = COMPOSITE, get = GradientOn, set = SetHealthGradientSwitch,
     tip = "Colors health bars by remaining HP% (Low / Mid / High). Turning this on switches Bar mode to Gradient.",
     tipLabel = true }
-local GRADIENT_STRENGTH = GradientRow(KeyRow({ path = "appearance.gradient.strength", kind = "slider", label = "Health strength",
-    range = { 0, 1, 0.05 }, source = G, key = "gradientStrength", default = 0.45, apply = ApplyUnitframeColorWithReload,
-    tip = "How dark the health bar shade gets at its strongest edge. 0 shows no shade, 1 uses the full shade color.",
+local GRADIENT_STRENGTH = GradientRow(KeyRow({ path = "appearance.gradient.strength", kind = "slider", label = "Health strength (%)",
+    range = { 0, 1, 0.05 }, percent = true, source = G, key = "gradientStrength", default = 0.45, apply = ApplyUnitframeColorWithReload,
+    tip = "How dark the health bar shade gets at its strongest edge. 0% shows no shade, 100% uses the full shade color.",
     tipLabel = true }))
 local GRADIENT_STOPS_RESET = GradientRow({ path = "appearance.gradient.reset", label = "Reset gradient", domain = "unitColors",
     action = ResetHealthGradientStops })
@@ -344,7 +344,7 @@ local BAR_COLORS = {
     purge = ColorRow("bar.purge_border_color", "Purge Border Color", "unitColors", { 1.00, 0.85, 0.00 },
         function() return Parts.GeneralRGBAlias("hlPurgeColor", "purgeBorderColor", 1.00, 0.85, 0.00) end,
         function(r, g, b) Parts.SetGeneralRGBAlias("hlPurgeColor", "purgeBorderColor", r, g, b) end),
-    outline = ColorRow("bar.outline_color", "Bar Outline Color", "unitColors", { 0, 0, 0 },
+    outline = ColorRow("bar.outline_color", "Frame outline color", "unitColors", { 0, 0, 0 },
         function() return GeneralRGB("barOutlineColor", 0, 0, 0) end,
         function(r, g, b)
             local general = G()

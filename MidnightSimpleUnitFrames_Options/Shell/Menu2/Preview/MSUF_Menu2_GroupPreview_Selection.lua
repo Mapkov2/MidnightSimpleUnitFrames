@@ -380,7 +380,7 @@ GroupSelection.OffsetRows = {
 local QUICK_NAME = { size = "nameFontSize", anchor = "nameAnchor", min = 6, max = 48,
     defaultSize = 12, defaultAnchor = "LEFT", label = "Font size", domain = "font", anchors = "ANCHORS" }
 local QUICK_DISPEL = { size = "dispelSymbolSize", anchor = "dispelSymbolAnchor", min = 4, max = 48,
-    defaultSize = 12, defaultAnchor = "TOPRIGHT", label = "Symbol size", anchors = "STATUS_ICON_ANCHORS" }
+    defaultSize = 12, defaultAnchor = "TOPRIGHT", label = "Size", anchors = "STATUS_ICON_ANCHORS" }
 local QUICK_SPELL = { size = "size", anchor = "anchor", min = 1, max = 48,
     defaultSize = 18, defaultAnchor = "TOPLEFT", label = "Size", anchors = "STATUS_ICON_ANCHORS" }
 local QUICK_SPELL_BAR = { size = "size", anchor = "anchor", min = 1, max = 48,

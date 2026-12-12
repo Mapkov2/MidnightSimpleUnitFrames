@@ -35,9 +35,8 @@ local SetActive, SetControlEnabled, SetHistoryEnabled = Kit.SetActive, Kit.SetCo
 local SetTip, AttachHistoryIcon, ApplyButtonRole = Kit.SetTip, Kit.AttachHistoryIcon, Kit.ApplyButtonRole
 local AddCluster, FinishCluster, AddRowButton, AddAdjustWidget = Kit.AddCluster, Kit.FinishCluster, Kit.AddRowButton, Kit.AddAdjustWidget
 local LayoutClusterRow, LayoutClusterColumn = Kit.LayoutClusterRow, Kit.LayoutClusterColumn
-local UNIT_KEYS, GROUP_KEY_TO_KIND = Selection.UNIT_KEYS, Selection.GROUP_KEY_TO_KIND
 local CurrentFocusSelection, SelectionValues = Selection.CurrentFocusSelection, Selection.SelectionValues
-local FormatSelectionSummary, DefaultHintText = Selection.FormatSelectionSummary, Selection.DefaultHintText
+local ResetTarget, DefaultHintText = Selection.ResetTarget, Selection.DefaultHintText
 local EnsureDockState, ClampDockNumber, IsVerticalDock = DockUI.EnsureDockState, DockUI.ClampDockNumber, DockUI.IsVerticalDock
 local RefreshDockContext, AttachDockHover = DockUI.RefreshDockContext, DockUI.AttachDockHover
 local PlacePositionPopup, EnsurePositionPopup, RefreshPositionPopup = DockUI.PlacePositionPopup, DockUI.EnsurePositionPopup, DockUI.RefreshPositionPopup
@@ -45,6 +44,7 @@ local SetDockExpanded, ScheduleDockAutoHide, StopDockDrag = DockUI.SetDockExpand
 
 local hudFrame, row2Frame
 local previewBtn, previewAnimBtn, auraBtn, snapToggle, resetBtn, settingsBtn, cdmBtn, anchorBtn
+local RESET_TIP = "Reset the position of the selected frame,\nor of the part in the open popup. Size stays unchanged."
 local previewAddonSlot
 
 local previewAnimRefreshRegistered
@@ -109,7 +109,6 @@ local function ApplyDockLayout()
     row2Frame:ClearAllPoints()
     DockUI.inspectorSelection:ClearAllPoints()
     hintFS:ClearAllPoints()
-    for _, cell in ipairs(DockUI.inspectorMetrics or {}) do cell:ClearAllPoints() end
     if DockUI.primaryContainer.SetScale then DockUI.primaryContainer:SetScale(1) end
     if vertical then
         DockUI.inspectorCompact = true
@@ -137,7 +136,6 @@ local function ApplyDockLayout()
         else row2Frame:SetPoint("RIGHT", hudFrame, "LEFT", -8, 0) end
         DockUI.inspectorSelection:SetSize(145, 30)
         DockUI.inspectorSelection:SetPoint("LEFT", row2Frame, "LEFT", 4, 0)
-        for _, cell in ipairs(DockUI.inspectorMetrics or {}) do cell:Hide() end
         hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -12, 0)
         hintFS:SetWidth(145)
     else
@@ -206,15 +204,8 @@ local function ApplyDockLayout()
         else row2Frame:SetPoint("TOP", hudFrame, "BOTTOM", 0, -4) end
         DockUI.inspectorSelection:SetSize(DockUI.inspectorLabelW, BTN_H)
         DockUI.inspectorSelection:SetPoint("LEFT", row2Frame, "LEFT", 4, 0)
-        local previous = DockUI.inspectorSelection
-        for _, cell in ipairs(DockUI.inspectorMetrics or {}) do
-            cell:Show()
-            cell:SetSize(DockUI.inspectorMetricW, BTN_H)
-            cell:SetPoint("LEFT", previous, "RIGHT", 0, 0)
-            previous = cell
-        end
         hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -16, 0)
-        hintFS:SetWidth(max(140, inspectorWidth - DockUI.inspectorLabelW - DockUI.inspectorMetricW * 4 - 36))
+        hintFS:SetWidth(max(140, inspectorWidth - DockUI.inspectorLabelW - 36))
     end
 
     RefreshDockContext()
@@ -333,7 +324,7 @@ local function BuildExitControls()
             return
         end
         cf = DockUI.PixelLayoutRegion(CreateFrame("Frame", "MSUF_EM2_CancelConfirm", UIParent, "BackdropTemplate"))
-        cf:SetSize(320, 120)
+        cf:SetSize(360, 136)
         cf:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
         cf:SetFrameStrata("TOOLTIP")
         cf:SetFrameLevel(1400)
@@ -343,9 +334,12 @@ local function BuildExitControls()
         ApplyHUDMaterial(cf, "popup")
         cf:SetBackdropBorderColor(TH.edge[1], TH.edge[2], TH.edge[3], 0.90)
         cf:EnableMouse(true)
+        --- Discard rolls the whole profile back to the Edit Mode entry snapshot,
+        --- options window changes made meanwhile included: the question says so.
         local msg = MakeFS(cf, "body", TH.textR, TH.textG, TH.textB, 1)
-        msg:SetPoint("TOP", cf, "TOP", 0, -24)
-        msg:SetText(HelpText("Discard all changes and exit?"))
+        msg:SetPoint("TOP", cf, "TOP", 0, -20)
+        msg:SetWidth(320)
+        msg:SetText(HelpText("Discard everything changed since Edit Mode was switched on, options settings included?"))
         local function ConfBtn(text, xOff, role, onClick)
             local ui = SharedUI()
             local b = ui and ui.Button and ui.Button(cf, HelpText(text), 112, 32, {
@@ -376,11 +370,12 @@ local function BuildExitControls()
             end
             return b
         end
-        ConfBtn("Yes, discard", -64, "danger", function()
+        cf._discardBtn = ConfBtn("Discard", -64, "danger", function()
             cf:Hide()
             EM2.State.CancelAll()
         end)
-        ConfBtn("No, keep", 64, "normal", function() cf:Hide() end)
+        cf._cancelBtn = ConfBtn("Cancel", 64, "normal", function() cf:Hide() end)
+        cf._message = msg
         cf:EnableKeyboard(true)
         cf:SetScript("OnKeyDown", function(s, k)
             if k == "ESCAPE" then
@@ -398,7 +393,7 @@ local function BuildExitControls()
     ApplyButtonRole(cancelAllBtn, "normal")
     cancelAllBtn._label:SetTextColor(TH.mutedR, TH.mutedG, TH.mutedB, 0.90)
     cancelAllBtn._dot:Hide()
-    SetTip(cancelAllBtn, "Discard ALL changes made in Edit Mode\nand restore settings to the state\nbefore Edit Mode was opened.")
+    SetTip(cancelAllBtn, "Discard everything changed since Edit Mode was switched on,\noptions settings included, and leave Edit Mode.")
 end
 
 --- The unit-page preview request, read from the canonical state.
@@ -416,7 +411,7 @@ local function BuildPreviewCluster()
     end, "Show placeholder data on unitframes\nwithout real units (target, focus, etc.)")
 
     previewAddonSlot = DockUI.PixelLayoutRegion(CreateFrame("Frame", "MSUF_EM2_HUD_PreviewAddonSlot", previewCluster))
-    previewAddonSlot:SetSize(72, CLUSTER_BTN_H)
+    previewAddonSlot:SetSize(104, CLUSTER_BTN_H)
     previewItems[#previewItems+1] = previewAddonSlot
 
     previewAnimBtn = AddRowButton(previewItems, previewCluster, "Motion", 64, CLUSTER_BTN_H, "caption", function()
@@ -513,13 +508,50 @@ local function BuildLayoutCluster()
 
     resetBtn = AddRowButton(layoutItems, layoutCluster, "Reset", 56, CLUSTER_BTN_H, "caption", function()
         HUD.ResetCurrentPosition()
-    end, "Reset the selected frame position.\nSize stays unchanged.")
+    end, RESET_TIP)
     FinishCluster(layoutCluster, layoutItems, CLUSTER_H, -7)
     layoutCluster._stepFS = stepFS
     layoutCluster._alphaFS = alphaFS
     layoutCluster._gridWidget = gridWidget
     layoutCluster._bgWidget = bgWidget
     ExportPublic("MSUF_EditModeGridTools", layoutCluster)
+end
+
+local COOLDOWN_TIP = "Attach all unit frames to the\nEssential Cooldown Manager."
+local ANCHOR_TIP = "Left-click: pick a frame that all unit frames attach to.\n"
+    .. "Picking one stops attaching them to the Cooldown Manager."
+local ANCHOR_SET_TIP = "Unit frames are attached to %s.\nLeft-click: pick another frame.\n"
+    .. "Right-click: clear the anchor (back to the screen)."
+
+--- Pick and clear write the one global anchor with an undo step; a picked
+--- frame replaces the Cooldown Manager attachment, the screen (UIParent) leaves it.
+local function SetGlobalAnchor(frameName, status)
+    local db = MSUF_DB
+    if not db then return end
+    db.general = db.general or {}
+    local undo = EM2.Undo
+    local tracked = undo and undo.BeginChange and undo.BeginChange("general", "anchor", "Set") == true
+    db.general.anchorName = frameName
+    if frameName ~= "UIParent" then
+        MSUF.Require("MSUF_SetCooldownAnchorEnabled", CALLER)(false, true)
+        SetActive(cdmBtn, false)
+    end
+    if tracked then undo.CommitChange() end
+    ApplyAllSettingsSafe()
+    HUD.SetStatus(status, "ok")
+    EM2.State.After("EditMode.AnchorPickSync", 0.1, function()
+        if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
+    end)
+end
+
+--- Lit while unit frames follow a picked frame; the tooltip names it (cold: only on change).
+local function RefreshAnchorButton(force)
+    local anchorName = HUD.GlobalAnchorName()
+    if not force and anchorBtn._msufAnchorName == anchorName then return end
+    anchorBtn._msufAnchorName = anchorName
+    anchorBtn._msufTipText = anchorName and string.format(HelpText(ANCHOR_SET_TIP), HUD.AnchorLabel(anchorName))
+        or ANCHOR_TIP
+    SetActive(anchorBtn, anchorName ~= nil)
 end
 
 local function BuildToolsCluster()
@@ -533,7 +565,7 @@ local function BuildToolsCluster()
     end, "Open the menu at the selected\nframe or component settings.")
 
     if HUD.CooldownAnchorSupported() then
-        cdmBtn = AddRowButton(linksItems, linksCluster, "Cooldown", 116, CLUSTER_BTN_H, "caption", function()
+        cdmBtn = AddRowButton(linksItems, linksCluster, "Cooldown Manager", 116, CLUSTER_BTN_H, "caption", function()
             local db = MSUF_DB
             if not db then
                 return
@@ -551,10 +583,14 @@ local function BuildToolsCluster()
                 if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
                 MSUF.Require("MSUF_EM2_ReforcePreviewFrames", CALLER)()
             end)
-        end, "Anchor all unitframes to the\nEssential Cooldown Manager.")
+        end, COOLDOWN_TIP)
     end
 
-    anchorBtn = AddRowButton(linksItems, linksCluster, "Anchor", 60, CLUSTER_BTN_H, "caption", function()
+    anchorBtn = AddRowButton(linksItems, linksCluster, "Anchor", 60, CLUSTER_BTN_H, "caption", function(_, button)
+        if button == "RightButton" then
+            if HUD.GlobalAnchorName() then SetGlobalAnchor("UIParent", HelpText("Anchor cleared")) end
+            return
+        end
         local ov = MSUF.Require("MSUF_EnsureAnchorPicker", CALLER)()
         if not ov then return end
         ov._isCandidateAllowed = function(frame)
@@ -563,25 +599,11 @@ local function BuildToolsCluster()
                 or factory.IsAnchorCandidateAllowed(frame)
         end
         ov._onPick = function(frameName)
-            local db = MSUF_DB
-            if not db then
-                return
-            end
-            db.general = db.general or {}
-            local undo = EM2.Undo
-            local tracked = undo and undo.BeginChange and undo.BeginChange("general", "anchor", "Set") == true
-            db.general.anchorName = frameName
-            MSUF.Require("MSUF_SetCooldownAnchorEnabled", CALLER)(false, true)
-            if tracked then undo.CommitChange() end
-            SetActive(cdmBtn, false)
-            ApplyAllSettingsSafe()
-            HUD.SetStatus(string.format(HelpText("Anchor set: %s"), tostring(frameName or "")), "ok")
-            EM2.State.After("EditMode.AnchorPickSync", 0.1, function()
-                if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
-            end)
+            SetGlobalAnchor(frameName, string.format(HelpText("Attached to %s"), HUD.AnchorLabel(frameName)))
         end
         ov:Show()
-    end, "Pick any frame as global anchor\nfor all unitframes.\nOverrides CDM anchor.")
+    end, ANCHOR_TIP)
+    if anchorBtn.RegisterForClicks then anchorBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     FinishCluster(linksCluster, linksItems, CLUSTER_H, -7)
 end
 
@@ -616,26 +638,8 @@ local function BuildInspectorRow()
     selectionChevron:SetPoint("RIGHT", DockUI.inspectorSelection, "RIGHT", -10, 1)
     selectionChevron:SetText("v")
 
-    DockUI.inspectorMetrics = {}
-    DockUI.inspectorMetricFS = {}
-    for i, prefix in ipairs({ "X", "Y", "W", "H" }) do
-        local cell = DockUI.PixelLayoutRegion(CreateFrame("Frame", nil, row2Frame))
-        cell:SetSize(DockUI.inspectorMetricW, BTN_H)
-        local divider = DockUI.PixelLayoutRegion(cell:CreateTexture(nil, "BORDER"))
-        divider:SetSize(1, BTN_H - 8)
-        divider:SetPoint("LEFT", cell, "LEFT", 0, 0)
-        divider:SetColorTexture(TH.edge[1], TH.edge[2], TH.edge[3], 0.70)
-        local valueFS = MakeFS(cell, "caption", TH.textR, TH.textG, TH.textB, 0.90)
-        valueFS:SetPoint("CENTER")
-        valueFS:SetText(prefix .. " --")
-        cell._metricPrefix = prefix
-        cell._valueFS = valueFS
-        DockUI.inspectorMetrics[i] = cell
-        DockUI.inspectorMetricFS[i] = valueFS
-    end
     row2Frame._inspectorSelection = DockUI.inspectorSelection
     row2Frame._inspectorSelectionFS = selectionFS
-    row2Frame._inspectorMetrics = DockUI.inspectorMetrics
 
     hintFS = MakeFS(row2Frame, "caption", TH.mutedR, TH.mutedG, TH.mutedB, 0.78)
     hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -16, 0)
@@ -752,19 +756,11 @@ function HUD.RefreshControls(force)
     if not hudFrame or (not force and not hudFrame:IsShown()) then return end
     RefreshPreviewCluster()
     local key, component, slot = CurrentFocusSelection()
-    local label, x, y, w, h = SelectionValues(key, component, slot)
-    local text = DockUI.inspectorCompact and FormatSelectionSummary(label, x, y, w, h, key) or label
+    --- The toolbar names the selection only; its numbers are the open popup's fields.
+    local text = SelectionValues(key, component, slot)
     if selectionLastText ~= text then
         selectionFS:SetText(text)
         selectionLastText = text
-    end
-    for i, fs in ipairs(DockUI.inspectorMetricFS or {}) do
-        local value = i == 1 and x or (i == 2 and y or (i == 3 and w or h))
-        local rendered = (DockUI.inspectorMetrics[i]._metricPrefix or "") .. " " .. (value == nil and "--" or tostring(value))
-        if force or fs._msufValue ~= rendered then
-            fs._msufValue = rendered
-            fs:SetText(rendered)
-        end
     end
     RefreshDockContext(key)
     --- Keep the open list's highlight on whatever is selected now, even when the
@@ -791,7 +787,7 @@ function HUD.RefreshControls(force)
         local value = floor(EM2.Grid.GetBgAlpha() * 100 + 0.5)
         if force or alphaFS._msufValue ~= value then
             alphaFS._msufValue = value
-            alphaFS:SetText(string.format(HelpText("BG %d%%"), value))
+            alphaFS:SetText(string.format(HelpText("Backdrop %d%%"), value))
         end
     end
     if stepFS and EM2.Grid then
@@ -799,7 +795,7 @@ function HUD.RefreshControls(force)
         local value = floor(EM2.Grid.GetGridStep())
         if force or stepFS._msufValue ~= value then
             stepFS._msufValue = value
-            stepFS:SetText(string.format(HelpText("Grid %dpx"), value))
+            stepFS:SetText(string.format(HelpText("Grid %d px"), value))
         end
         if gridWidget._msufEnabled ~= enabled then
             gridWidget._msufEnabled = enabled
@@ -815,15 +811,12 @@ function HUD.RefreshControls(force)
     if snapToggle and EM2.Snap then SetActive(snapToggle, EM2.Snap.IsEnabled()) end
     local selectedCfg = key and EM2.Registry and EM2.Registry.Get and EM2.Registry.Get(key) or nil
     local external = selectedCfg and selectedCfg.externalPublicElement == true and EM2.ExternalElements or nil
-    SetControlEnabled(resetBtn, key and (UNIT_KEYS[key] == true or GROUP_KEY_TO_KIND[key] ~= nil
-        or (external and external.CanReset and external.CanReset(key))))
+    --- Reset mirrors the open popup's "Reset position"; greyed, its tooltip says why.
+    local resetKind, _, resetReason = ResetTarget()
+    SetControlEnabled(resetBtn, resetKind ~= nil)
+    resetBtn._msufTipText = resetReason or RESET_TIP
     SetControlEnabled(settingsBtn, key ~= nil and (not external
         or (external.CanOpenSettings and external.CanOpenSettings(key))))
-    if settingsBtn then
-        settingsBtn._msufTipText = external
-            and string.format(HelpText("%s settings"), selectedCfg.label or key)
-            or "Choose which frame's settings page to open."
-    end
     RegisterPreviewAnimationRefreshOwner()
     if previewBtn then SetActive(previewBtn, HUD.UnitPageActive()) end
     if previewAnimBtn then
@@ -844,7 +837,7 @@ function HUD.RefreshControls(force)
         local verticalDock = IsVerticalDock(EnsureDockState().dock)
         local providerAnchorText = detected
             and (verticalDock and providerLabel or string.format(HelpText("%s Anchor"), providerLabel))
-            or HelpText("Cooldown")
+            or HelpText("Cooldown Manager")
         if force or cdmBtn._msufProviderAnchorText ~= providerAnchorText then
             cdmBtn._msufProviderAnchorText = providerAnchorText
             if cdmBtn._label and cdmBtn._label.SetText then cdmBtn._label:SetText(providerAnchorText) end
@@ -852,12 +845,12 @@ function HUD.RefreshControls(force)
         if force or cdmBtn._msufAutomaticProviderId ~= providerId then
             cdmBtn._msufAutomaticProviderId = providerId
             cdmBtn._msufTipText = detected
-                and string.format(L["%s detected. Toggle the %s Anchor for all global Unitframes."], providerLabel, providerLabel)
-                or L["Anchor all unitframes to the\nEssential Cooldown Manager."]
+                and string.format(L["%s found. Attach all unit frames to it, or detach them again."], providerLabel)
+                or L[COOLDOWN_TIP]
         end
         SetActive(cdmBtn, HUD.CooldownAnchorEnabled(general))
     end
-    SetControlEnabled(anchorBtn, true)
+    RefreshAnchorButton(force)
     if auraBtn then
         local db = MSUF_DB
         local a2 = db and db.auras3

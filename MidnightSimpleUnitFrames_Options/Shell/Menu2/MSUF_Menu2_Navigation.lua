@@ -31,8 +31,8 @@ M.navItems = NavRows [[
 P|home|Dashboard
 T|Frames|frames
 P|frame_defaults|Frame Defaults|frames
-P|uf_player|Unitframes|frames
-P|gf_layout|Party/Raid Frames|frames
+P|uf_player|Unit Frames|frames
+P|gf_layout|Group Frames|frames
 T|Combat|combat
 T|Interface|interface
 T|Style|style
@@ -84,7 +84,7 @@ profiles=profiles|modules|profile_tools
 M.navSubpageLabels = {
     frame_defaults = "Frame Defaults",
     uf_player = "Player",
-    uf_editor = "Unitframes",
+    uf_editor = "Unit Frames",
     uf_target = "Target",
     uf_targettarget = "Target of Target",
     uf_focustarget = "Focus Target",
@@ -96,7 +96,7 @@ M.navSubpageLabels = {
     opt_bars = "Bars",
     opt_castbar = "Castbar",
     classpower = "Class resource",
-    gf_editor = "Party/Raid Frames",
+    gf_editor = "Group Frames",
     gf_layout = "Layout",
     gf_bars = "Dispel highlight",
     gf_indicators = "Status and Indicators",
@@ -127,7 +127,7 @@ local function NavigationIndex()
 end
 
 local AUXILIARY_PAGE_LABELS = {
-    changelog = "See New Features",
+    changelog = "Changelog",
     search = "Search",
 }
 
@@ -162,7 +162,7 @@ function M.GetMenuBreadcrumb(pageKey)
     pageKey = tostring(pageKey or "")
     if pageKey == "" or pageKey == "menu_chrome" then return "MSUF menu" end
     if pageKey == "search" then return "MSUF menu > Search" end
-    if pageKey == "changelog" then return "MSUF menu > See New Features" end
+    if pageKey == "changelog" then return "MSUF menu > Changelog" end
 
     local parts = NavPathParts(pageKey)
     if not parts then return M.GetMenuPageLabel(pageKey) end

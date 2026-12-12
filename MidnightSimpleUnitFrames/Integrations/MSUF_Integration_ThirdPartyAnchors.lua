@@ -150,7 +150,6 @@ local InCombat
 local cooldownConsentPromptProviderId
 local cooldownConsentPromptAfterCombat = false
 local COOLDOWN_CONSENT_POPUP = "MSUF_COOLDOWN_ANCHOR_CONSENT"
-local COOLDOWN_CONFIRM_POPUP = "MSUF_COOLDOWN_ANCHOR_CONFIRM"
 local COOLDOWN_MISSING_ANCHOR_POPUP = "MSUF_COOLDOWN_ANCHOR_MISSING"
 --- The core prompt layer (Shell/UI/MSUF_Widgets.lua); nothing here writes
 --- Blizzard's StaticPopupDialogs.
@@ -215,7 +214,6 @@ end
 
 local function HideCooldownConsentPrompts()
     UI.HidePrompt(COOLDOWN_CONSENT_POPUP)
-    UI.HidePrompt(COOLDOWN_CONFIRM_POPUP)
 end
 
 local function RefreshAutomaticCooldownProvider(notify)
@@ -331,21 +329,12 @@ function MSUF.SetCooldownAnchorEnabled(enabled, rememberDecision, position)
     return true, changed
 end
 
-local function FirstConsentText(providerLabel)
-    return format(Tr("MSUF detected %s."), providerLabel)
+local function CooldownConsentText(providerLabel)
+    return format(Tr("%s arranges your Essential cooldowns. Attach your unit frames to them?"), providerLabel)
         .. "\n\n"
-        .. Tr("Choose where the Unit Frame layout attaches to CDM: above, centered or below. Keep independent leaves it unattached.")
+        .. Tr("Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.")
         .. "\n\n"
-        .. Tr("Nothing will move unless you confirm again in the next step. If you choose Keep independent, "
-            .. "you can enable CDM anchoring at any time in MSUF Edit Mode or under Unit > Anchoring in the MSUF menu.")
-end
-
-local function FinalConsentText(providerLabel)
-    return format(Tr("Second confirmation for %s."), providerLabel)
-        .. "\n\n"
-        .. Tr("MSUF will now anchor the global Unit Frame layout to Essential Cooldown Manager.")
-        .. "\n\n"
-        .. Tr("Confirm only if you want the whole Unit Frame layout to move with your cooldowns.")
+        .. Tr("Cancel keeps them where they are. You can change this later in Edit Mode or under Whole frame in a unit frame's settings.")
 end
 
 --- The MSUF Suite lays its Essential row out for a class resource bar sitting
@@ -390,35 +379,22 @@ local function ResolveCooldownConsent(data, enabled)
     if classPowerAdopted then RefreshAdoptedSuiteClassPower() end
 end
 
--- Both consent steps store the answer, so they are MSUF-owned prompts: only
--- their buttons or Escape answer them. (Blizzard's generic dialog also cancels
--- when it finds no free dialog frame or another dialog replaces it, which would
--- store a refusal nobody gave.)
+-- The consent stores the answer, so it is an MSUF-owned prompt: only its
+-- buttons or Escape answer it. (Blizzard's generic dialog also cancels when it
+-- finds no free dialog frame or another dialog replaces it, which would store a
+-- refusal nobody gave.) One question (N10): the choice and the answer together.
 local function CanAnswerCooldownConsent()
     return not InCombat()
 end
 
-local function ShowFinalCooldownConsent(data)
-    if data.providerId ~= automaticCooldownProviderId then return end
-    UI.ShowPrompt(COOLDOWN_CONFIRM_POPUP, {
-        text = FinalConsentText(data.providerLabel) .. "\n\n"
-            .. format(Tr("Selected position: %s."), Tr(data.position == "TOP" and "Above CDM"
-                or data.position == "BOTTOM" and "Below CDM" or "Centered on CDM")),
-        accept = Tr("Confirm anchoring"), cancel = CANCEL or Tr("Cancel"),
-        owned = true, canAnswer = CanAnswerCooldownConsent,
-        onAccept = function() ResolveCooldownConsent(data, true) end,
-        onCancel = function() ResolveCooldownConsent(data, false) end,
-    })
-end
-
-local function ShowFirstCooldownConsent(data)
+local function ShowCooldownConsent(data)
     UI.ShowPrompt(COOLDOWN_CONSENT_POPUP, {
-        text = FirstConsentText(data.providerLabel), accept = Tr("Continue"), cancel = Tr("Keep independent"),
+        text = CooldownConsentText(data.providerLabel), accept = Tr("Attach"), cancel = CANCEL or Tr("Cancel"),
         owned = true, canAnswer = CanAnswerCooldownConsent, selectedChoice = data.position,
-        choices = { { label = Tr("Above CDM"), value = "TOP" },
-            { label = Tr("Centered on CDM"), value = "CENTER" }, { label = Tr("Below CDM"), value = "BOTTOM" } },
+        choices = { { label = Tr("Above"), value = "TOP" },
+            { label = Tr("Centered on"), value = "CENTER" }, { label = Tr("Below"), value = "BOTTOM" } },
         onChoice = function(position) data.position = position end,
-        onAccept = function() ShowFinalCooldownConsent(data) end,
+        onAccept = function() ResolveCooldownConsent(data, true) end,
         onCancel = function() ResolveCooldownConsent(data, false) end,
     })
 end
@@ -445,7 +421,7 @@ local function MaybeShowCooldownConsent()
     end
     local position = general.cooldownAnchorPosition
     if position ~= "TOP" and position ~= "BOTTOM" then position = "CENTER" end
-    ShowFirstCooldownConsent({ providerId = providerId, providerLabel = providerLabel, position = position })
+    ShowCooldownConsent({ providerId = providerId, providerLabel = providerLabel, position = position })
     cooldownConsentPromptProviderId = providerId
     return true
 end
@@ -918,14 +894,9 @@ function MSUF.GetActiveCooldownAnchorProvider()
 end
 
 local function MissingCooldownAnchorWarningText()
-    return "|cffff4040" .. Tr("No cooldown anchor found.") .. "|r"
+    return Tr("Your unit frames are set to follow the Essential cooldowns, but no cooldown bar is there to follow.")
         .. "\n\n"
-        .. "|cffffffff" .. Tr("Follow Blizzard's Essential Cooldowns") .. "|r "
-        .. "|cffffd200" .. Tr("is ON, but no supported anchor is active.") .. "|r"
-        .. "\n\n"
-        .. "|cffff8000" .. Tr("This can cause major frame-position errors.") .. "|r"
-        .. "\n\n"
-        .. "|cff40ff80" .. Tr("Open Unit > Anchoring to fix it.") .. "|r"
+        .. Tr("They may sit in the wrong place. Open the setting to turn this off, or turn your cooldown bar back on.")
 end
 
 local function OpenCooldownAnchorSetting()
@@ -959,7 +930,7 @@ local function ShowMissingCooldownAnchorWarning()
 
     -- Blizzard's generic confirmation: Escape and Cancel only close it.
     UI.ShowPrompt(COOLDOWN_MISSING_ANCHOR_POPUP, {
-        text = MissingCooldownAnchorWarningText(), accept = "|cff40ff80" .. Tr("Fix now") .. "|r",
+        text = MissingCooldownAnchorWarningText(), accept = Tr("Open setting"),
         cancel = CANCEL or Tr("Cancel"), onAccept = OpenCooldownAnchorSetting,
     })
     return true

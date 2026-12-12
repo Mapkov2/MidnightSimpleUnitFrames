@@ -20,7 +20,11 @@ end
 -- on just so this can switch it off again.
 local function SmoothTexture(tex)
     if not tex then return end
-    if not tex._msufPixelLayoutExcluded or tex._msufPixelLayoutEnabled then PixelLayoutRegion(tex, true) end
+    if tex._msufPixelLayoutEnabled then
+        PixelLayoutRegion(tex, true)
+    elseif not tex._msufPixelLayoutExcluded then
+        PixelLayoutLeaf(tex, true)
+    end
     if tex.SetSnapToPixelGrid then tex:SetSnapToPixelGrid(false) end
     if tex.SetTexelSnappingBias then tex:SetTexelSnappingBias(0) end
 end

@@ -56,4 +56,4 @@ end
 M.GroupFrameAppearance.SetPriorityOption = SetPriorityOption
 
 -- The reads the priority tools (Tools/MSUF_Menu2_Tools_GroupPriority.lua) share with the option write.
-M.GroupPriorityParts = { PriorityConf = PriorityConf, RequestPageRefresh = RequestPageRefresh }
+M.GroupPriorityParts = { RequestPageRefresh = RequestPageRefresh }

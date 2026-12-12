@@ -62,16 +62,16 @@ local function GameplayDeclarations(anchorValues,frameAnchors)
         lockCombatTimer = { "flowToggle", "lockCombatTimer", nil, { "Lock position" } },
         combatTimerClickThrough = { "flowToggle", "combatTimerClickThrough", nil, { "Click-through (ALT to drag when unlocked)" } },
         combatTimerBrackets = { "dropdown", "combatTimerBrackets", nil, { "Format", timerFormats } },
-        combatOffsetX = { "slider", "combatOffsetX", nil, { "X offset", -800, 800, 1 } },
-        combatOffsetY = { "slider", "combatOffsetY", nil, { "Y offset", -800, 800, 1 } },
+        combatOffsetX = { "slider", "combatOffsetX", nil, { "X", -800, 800, 1 } },
+        combatOffsetY = { "slider", "combatOffsetY", nil, { "Y", -800, 800, 1 } },
         lockCombatState = { "flowToggle", "lockCombatState", nil, { "Lock position" } },
         combatStateFontSize = { "slider", "combatStateFontSize", nil, { "Text size", 10, 64, 1 } },
         combatStateDuration = { "slider", "combatStateDuration", nil, { "Duration (s)", 0.5, 5.0, 0.5 } },
-        combatStateOffsetX = { "slider", "combatStateOffsetX", nil, { "X offset", -800, 800, 1 } },
-        combatStateOffsetY = { "slider", "combatStateOffsetY", nil, { "Y offset", -800, 800, 1 } },
+        combatStateOffsetX = { "slider", "combatStateOffsetX", nil, { "X", -800, 800, 1 } },
+        combatStateOffsetY = { "slider", "combatStateOffsetY", nil, { "Y", -800, 800, 1 } },
         playerTotemsIconSize = { "slider", "playerTotemsIconSize", nil, { "Icon size", 8, 64, 1 } },
-        playerTotemsOffsetX = { "slider", "playerTotemsOffsetX", nil, { "X offset", -200, 200, 1 } },
-        playerTotemsOffsetY = { "slider", "playerTotemsOffsetY", nil, { "Y offset", -200, 200, 1 } },
+        playerTotemsOffsetX = { "slider", "playerTotemsOffsetX", nil, { "X", -200, 200, 1 } },
+        playerTotemsOffsetY = { "slider", "playerTotemsOffsetY", nil, { "Y", -200, 200, 1 } },
         playerTotemsAnchorFrom = { "dropdown", "playerTotemsAnchorFrom", nil, { "From", frameAnchors } },
         playerTotemsAnchorTo = { "dropdown", "playerTotemsAnchorTo", nil, { "To", frameAnchors } },
         enableCombatCrosshairMeleeRangeColor = { "flowToggle", "enableCombatCrosshairMeleeRangeColor", nil,
@@ -322,7 +322,7 @@ local TIMER_OFFSET_ROWS = {
 local function BuildGameplayTimer(env, timer, stacked)
     local controls = {}
     AttachTextShortcut(timer, "Combat Timer Text Settings", "Combat timer color", "menu:gameplay-timer-color",
-        "gameplay_timer", { "gameplay.timer" }, "Combat Timer Color", "Combat Timer text follows the shared Fonts settings.")
+        "gameplay_timer", { "gameplay.timer" }, "Combat Timer Color", "Combat Timer text follows Frame Defaults.")
     local geo = SectionGeometry(env.ctx, timer, 300)
     local x1, _, w = Columns(stacked, geo)
     AddCards(timer, geo.cardW, stacked and { -38, 306, -360, 238 } or { -38, 180, -232, 150 })
@@ -347,7 +347,7 @@ local function BuildGameplayState(env, state, stacked)
     local controls = {}
     AttachTextShortcut(state, "Combat State Text Settings", "Combat state colors", "menu:gameplay-state-colors",
         "gameplay_state", { "gameplay.enter", "gameplay.leave" }, "Combat State Colors",
-        "Combat Enter/Leave text follows the shared Fonts settings.")
+        "Combat Enter/Leave text follows Frame Defaults.")
     local geo = SectionGeometry(env.ctx, state, 260)
     local x1, x2, w = Columns(stacked, geo)
     AddCards(state, geo.cardW, stacked and { -38, 196, -250, 282 } or { -38, 136, -144, 154 })
@@ -435,7 +435,7 @@ local function BuildGameplayCrosshair(env, cross, stacked)
     local ctx, controls, meleeControls = env.ctx, {}, {}
     if W.AttachContextColorReferences then
         W.AttachContextColorReferences(cross, { "gameplay.crosshair_in", "gameplay.crosshair_out" }, {
-            title = "Combat Crosshair Colors",
+            title = "Combat crosshair colors",
             note = "Used when melee-range coloring is enabled.",
             historySource = "menu:gameplay-crosshair-colors",
             offsetY = -8,
@@ -536,10 +536,8 @@ local function BuildGameplay(ctx)
         values[#values + 1] = { value = "chat", text = "Chat" }
         return values
     end
-    local frameAnchors = VT("TOPLEFT", "TOPLEFT", "TOP", "TOP", "TOPRIGHT", "TOPRIGHT", "LEFT", "LEFT", "CENTER", "CENTER", "RIGHT", "RIGHT", "BOTTOMLEFT",
-        "BOTTOMLEFT", "BOTTOM", "BOTTOM", "BOTTOMRIGHT", "BOTTOMRIGHT")
     local env = { ctx = ctx, b = b, apply = ApplyGameplayUI, gates = gates,
-        declarations = GameplayDeclarations(anchorValues, frameAnchors) }
+        declarations = GameplayDeclarations(anchorValues, M.UnitSectionsShared.PointValues()) }
     -- The click frame builds every header and the Combat Timer body only: each later open body builds in a visible
     -- frame of its own after the page (under the Suite Skin's content fade when it runs), a closed body on its first open.
     local function Shell(body) Schema.Section(body, "gameplay") end
@@ -551,4 +549,4 @@ local function BuildGameplay(ctx)
     OpenSection(env, later, "gameplay_crosshair", "Combat Crosshair", 800, 588, false, BuildGameplayCrosshair)
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
-M.RegisterPage("gameplay", { title = "MSUF Gameplay", build = BuildGameplay, version = 10 })
+M.RegisterPage("gameplay", { title = "Gameplay", build = BuildGameplay, version = 10 })

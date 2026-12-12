@@ -169,7 +169,7 @@ end
 
 function Report.Show()
     if InCombat() then
-        print(L["Open the Taint Report outside combat."])
+        MSUF.Chat("warn", MSUF.COMBAT_REFUSAL)
         return
     end
     if not window then window = CreateWindow() end

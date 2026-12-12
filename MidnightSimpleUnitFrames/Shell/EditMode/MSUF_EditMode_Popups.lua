@@ -162,6 +162,8 @@ local PositionPopup, positionFrame = {}, nil
 EM2.PositionPopup = PositionPopup
 local PRIORITY_POSITION = { dbKey = "gf_priority", xKey = "offsetX", yKey = "offsetY",
     limit = 4000, title = "Priority Frames", page = "gf_priority" }
+--- Page names the settings button opens ("Open <page> settings").
+local POSITION_PAGE_LABEL = { gf_priority = "Priority", gameplay = "Gameplay" }
 
 local function PositionSpec(key)
     if key == "gf_priority" then return PRIORITY_POSITION end
@@ -186,7 +188,14 @@ function PositionPopup.Sync(forceAxis)
     if not db then return end
     SetPositionBox(f.xBox, db[spec.xKey], forceAxis == true or forceAxis == "x")
     SetPositionBox(f.yBox, db[spec.yKey], forceAxis == true or forceAxis == "y")
-    f.positionRow:SetAlpha(spec.dbKey == "gf_priority" and db.anchorMode ~= "FREE" and 0.4 or 1)
+    --- Priority frames attached to another group take X/Y only with Placement "Free position".
+    local attached = spec.dbKey == "gf_priority" and db.anchorMode ~= "FREE"
+    f.positionRow:SetAlpha(attached and 0.4 or 1)
+    f.reasonLine:SetReason(attached and Tr("Set in Placement ›") or nil, true)
+    f.settingsBtn:ClearAllPoints()
+    f.settingsBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 20, attached and -148 or -128)
+    f:SetHeight(attached and 244 or 224)
+    f._resetPosBtn:SetShown(spec.dbKey == "gf_priority")
     if f._refreshUndoRedo then f._refreshUndoRedo() end
 end
 
@@ -231,6 +240,15 @@ local function OpenPositionSettings()
     if EM2.Focus.OpenFullSettings(spec.page) then positionFrame:Hide() end
 end
 
+--- Priority frames only: the same reset as the toolbar's for this group.
+local function ResetPositionPopup()
+    local key = positionFrame._msufPositionKey
+    if key ~= "gf_priority" or BlockConfigCombatLocked() then return end
+    MSUF.Require("MSUF_GF_EM2_ResetPosition", CALLER)("priority")
+    if EM2.Focus.NotifyPositionChanged then EM2.Focus.NotifyPositionChanged(key, true) end
+    PositionPopup.Sync(true)
+end
+
 function PositionPopup.Open(key)
     local spec = PositionSpec(key)
     if not spec or BlockConfigCombatLocked() then return false end
@@ -247,12 +265,16 @@ function PositionPopup.Open(key)
             "X", "xBox", function() ApplyPosition("x") end,
             "Y", "yBox", function() ApplyPosition("y") end, { rowWidth = 400, boxWidth = 64 })
         f.xBox._msufStep, f.yBox._msufStep = 1, 1
-        f.settingsBtn = Quick.ButtonAt(f, "Open detailed settings", 20, -128, 400, 32, OpenPositionSettings)
-        Quick.AddFooterControls(f, { anchor = "BOTTOM" })
+        f.reasonLine = Quick.ReasonLine(f, OpenPositionSettings)
+        f.reasonLine:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -118)
+        f.settingsBtn = Quick.ButtonAt(f, "Open settings", 20, -128, 400, 32, OpenPositionSettings)
+        Quick.AddFooterControls(f, { anchor = "BOTTOM", onResetPosition = ResetPositionPopup })
         if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(f) end
     end
     positionFrame._msufPositionKey = key
     positionFrame._titleFS:SetText(Tr(spec.title))
+    Quick.SetButtonText(positionFrame.settingsBtn,
+        Tr("Open %s settings"):format(Tr(POSITION_PAGE_LABEL[spec.page] or spec.title)))
     positionFrame:Show()
     PositionPopup.Sync()
     return true
@@ -280,7 +302,7 @@ do
         { key="target", label="Target" },
         { key="focus", label="Focus" },
         { key="focustarget", label="Focus Target" },
-        { key="targettarget", label="ToT" },
+        { key="targettarget", label="Target of Target" },
         { key="pet", label="Pet" },
         { key="pettarget", label="Pet Target" },
         { key="boss", label="Boss" },
@@ -504,6 +526,7 @@ function Sync(committedX)
         return
     end
     if pf._titleFS then pf._titleFS:SetText(string.format(Tr("%s Frame"), Tr(UnitLabel(key)))) end
+    Quick.SetButtonText(pf.settingsBtn, Tr("Open %s settings"):format(Tr(UnitLabel(key))))
     local frame = FrameForUnitKey(key) or pf.parent
     local x, y, width, height = FramePositionValues(frame)
     Quick.SetBoxText(pf.xBox,x ~= nil and x or San(conf.offsetX,0), committedX)
@@ -638,7 +661,7 @@ local function ApplyDetachPower(checked)
     if pf.parent and pf.parent.ForceUpdate then pf.parent:ForceUpdate("EM2_UNIT_POPUP_DETACH") end
     SyncMovers()
     RefreshUFPreview("EM2_UNIT_POPUP_DETACH", key)
-    SetHUDStatus(checked and "Detached powerbar" or "Embedded powerbar", "ok")
+    SetHUDStatus(checked and "Detached power bar" or "Embedded power bar", "ok")
     Sync()
 end
 
@@ -717,7 +740,7 @@ local function BuildTrinketPanel(toggleOpts)
     title:SetText(Tr("PvP Trinket"))
     pf.trinketShowBtn = Quick.ToggleAt(panel, "Show PvP trinket", 292, -6, 212, 30, ApplyTrinket, toggleOpts)
     Quick.ValuePairAt(pf, panel, 16, -44, "Size", "trinketSizeBox", ApplyTrinket, "Layer", "trinketLayerBox", ApplyTrinket)
-    Quick.ValuePairAt(pf, panel, 16, -80, "X offset", "trinketXBox", ApplyTrinket, "Y offset", "trinketYBox", ApplyTrinket)
+    Quick.ValuePairAt(pf, panel, 16, -80, "X", "trinketXBox", ApplyTrinket, "Y", "trinketYBox", ApplyTrinket)
     panel:Hide()
     pf.trinketPanel = panel
 end
@@ -777,14 +800,14 @@ local function Build()
     }, { height = 132, boxWidth = 64, controlsRightInset = 88 })
     pf.ratioBtn = Quick.ToggleAt(sizeCard, "Lock ratio", 208, -80, 80, 32, ToggleSizeRatio, toggleOpts)
 
-    WirePopupFocus(Quick.ButtonAt(pf, "Frame", 20, -204, 96, 34, OpenMenu2Settings, { active = true }), "frame")
-    WirePopupFocus(Quick.ButtonAt(pf, "Power", 124, -204, 96, 34, function() OpenMenu2Page(nil, "powerbar") end), "powerbar")
-    WirePopupFocus(Quick.ButtonAt(pf, "Text", 228, -204, 96, 34, function() OpenMenu2Page(nil, "text") end), "text")
-    pf.auraSettingsBtn = WirePopupFocus(Quick.ButtonAt(pf, "Auras", 332, -204, 96, 34, function() OpenMenu2Page(nil, "auras") end), "auras")
-    pf.castSettingsBtn = WirePopupFocus(Quick.ButtonAt(pf, "Cast", 436, -204, 104, 34, function() OpenMenu2Page(nil, "castbar") end), "castbar")
+    WirePopupFocus(Quick.ButtonAt(pf, "Power", 20, -204, 124, 34, function() OpenMenu2Page(nil, "powerbar") end), "powerbar")
+    WirePopupFocus(Quick.ButtonAt(pf, "Text", 152, -204, 124, 34, function() OpenMenu2Page(nil, "text") end), "text")
+    pf.auraSettingsBtn = WirePopupFocus(Quick.ButtonAt(pf, "Auras", 284, -204, 124, 34, function() OpenMenu2Page(nil, "auras") end), "auras")
+    pf.castSettingsBtn = WirePopupFocus(Quick.ButtonAt(pf, "Cast", 416, -204, 124, 34, function() OpenMenu2Page(nil, "castbar") end), "castbar")
 
-    Quick.ButtonAt(pf, "Open detailed settings", 20, -250, 334, 36, OpenMenu2Settings, { variant = "primary" })
-    Quick.MenuButtonAt(pf, "Copy size to...", 366, -250, 174, 36, CopyMenuEntries, CopyMenuSelect, { palette = C })
+    pf.settingsBtn = WirePopupFocus(Quick.ButtonAt(pf, "Open settings", 20, -250, 334, 36, OpenMenu2Settings,
+        { variant = "primary" }), "frame")
+    Quick.MenuButtonAt(pf, "Copy size to…", 366, -250, 174, 36, CopyMenuEntries, CopyMenuSelect, { palette = C })
     pf.detachBtn = Quick.ToggleAt(pf, "Detach power bar", 174, -300, 212, 30, ApplyDetachPower, toggleOpts)
 
     pf.dpbPanel = PixelLayoutRegion(CreateFrame("Frame", nil, pf, "BackdropTemplate"))
@@ -799,11 +822,11 @@ local function Build()
     dpbTitle:SetText(Tr("Detached power bar"))
     local dpbHint = FS(pf.dpbPanel, "caption", C.muted)
     dpbHint:SetPoint("LEFT", dpbTitle, "RIGHT", 12, 0)
-    dpbHint:SetText(Tr("offset, size, and layer"))
+    dpbHint:SetText(Tr("position, size and layer"))
     pf.dpbTextBtn = Quick.ToggleAt(pf.dpbPanel, "Text on bar", 16, -36, 112, 30, Apply, toggleOpts)
-    pf.dpbSyncBtn = Quick.ToggleAt(pf.dpbPanel, "Sync class", 140, -36, 112, 30, Apply, toggleOpts)
-    pf.dpbAnchorBtn = Quick.ToggleAt(pf.dpbPanel, "Anchor class", 264, -36, 114, 30, Apply, toggleOpts)
-    pf.dpbXYRow = Quick.ValuePairAt(pf, pf.dpbPanel, 16, -92, "X offset", "dpbXBox", Apply, "Y offset", "dpbYBox", Apply)
+    pf.dpbSyncBtn = Quick.ToggleAt(pf.dpbPanel, "Same width as class resource", 136, -36, 196, 30, Apply, toggleOpts)
+    pf.dpbAnchorBtn = Quick.ToggleAt(pf.dpbPanel, "Attach to class resource", 340, -36, 164, 30, Apply, toggleOpts)
+    pf.dpbXYRow = Quick.ValuePairAt(pf, pf.dpbPanel, 16, -92, "X", "dpbXBox", Apply, "Y", "dpbYBox", Apply)
     pf.dpbWHRow = Quick.ValuePairAt(pf, pf.dpbPanel, 16, -126, "Width", "dpbWBox", Apply, "Height", "dpbHBox", Apply)
     pf.dpbLayerRow = Quick.SingleValueAt(pf, pf.dpbPanel, 16, -160, "Layer", "dpbLevelBox", Apply)
     do
@@ -837,7 +860,7 @@ local function Build()
                     if not GameTooltip then return end
                     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                     GameTooltip:SetText(Tr("Layer overview"), 0.35, 1.00, 0.62)
-                    GameTooltip:AddLine(Tr("Shows all configurable MSUF layers on the unified 0-30 scale."), 0.78, 0.86, 0.96, true)
+                    GameTooltip:AddLine(Tr("Shows all MSUF layers in order. A higher layer sits in front."), 0.78, 0.86, 0.96, true)
                     GameTooltip:Show()
                 end)
                 info:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -907,7 +930,7 @@ function ResourcePopup.Sync()
         ResourcePopup.Close()
         return
     end
-    resourceFrame._titleFS:SetText(cfg.resourceKind == "classpower" and Tr("Class Resources")
+    resourceFrame._titleFS:SetText(cfg.resourceKind == "classpower" and Tr("Class resource")
         or (U.ElementLabel and U.ElementLabel(resourceFrame.resourceKey, cfg)) or Tr("Detached power bar"))
     Quick.SetBoxText(resourceFrame.xBox, conf[cfg.subframeOffsetXKey] or 0)
     Quick.SetBoxText(resourceFrame.yBox, conf[cfg.subframeOffsetYKey] or (cfg.resourceKind == "power" and -4 or 0))
@@ -998,16 +1021,18 @@ end
 local function BuildResourcePopup()
     if resourceFrame then return resourceFrame end
     resourceFrame = Quick.CreateShell("MSUF_EM2_ResourcePopup", {
-        width = 560, height = 285, title = "Class Resources",
+        width = 560, height = 285, title = "Class resource",
         liveStatus = true, hoverSource = "resource-popup", blocker = BlockConfigCombatLocked,
     })
     Quick.ValuePairAt(resourceFrame, resourceFrame, 20, -64,
-        "X offset", "xBox", ApplyResource, "Y offset", "yBox", ApplyResource)
+        "X", "xBox", ApplyResource, "Y", "yBox", ApplyResource)
     Quick.ValuePairAt(resourceFrame, resourceFrame, 20, -112,
         "Width", "wBox", ApplyResource, "Height", "hBox", ApplyResource)
     local toggleOpts = { palette = C, sync = ResourcePopup.Sync }
-    resourceFrame.syncBtn = Quick.ToggleAt(resourceFrame, "Sync class", 20, -165, 155, 30, ApplyResource, toggleOpts)
-    resourceFrame.anchorBtn = Quick.ToggleAt(resourceFrame, "Anchor class", 190, -165, 165, 30, ApplyResource, toggleOpts)
+    resourceFrame.syncBtn = Quick.ToggleAt(resourceFrame, "Same width as class resource", 20, -165, 230, 30,
+        ApplyResource, toggleOpts)
+    resourceFrame.anchorBtn = Quick.ToggleAt(resourceFrame, "Attach to class resource", 262, -165, 210, 30,
+        ApplyResource, toggleOpts)
     if Quick.AddFooterControls then
         Quick.AddFooterControls(resourceFrame, {
             anchor = "BOTTOM", bottomGap = 12,
