@@ -558,10 +558,10 @@ end
 -- line under them AND the headline above the filtered section list, so users
 -- see that one tab controls both.
 local COLOR_PAINTER_CATEGORIES = {
-    { key = "unit", title = "Player & Target Frames", shortTitle = "Player & Target",
+    { key = "unit", title = "Unitframes", shortTitle = "Unitframes",
         subtitle = "Bars, text, portraits, NPC colors and combat feedback for unit frames.",
         pickerNote = "HP, name and power text share Font Coloring and remain editable here." },
-    { key = "group", title = "Party & Raid Frames", shortTitle = "Party & Raid",
+    { key = "group", title = "Party/Raid Frames", shortTitle = "Party/Raid",
         subtitle = "Shared by Party, Raid and Mythic Raid.",
         pickerNote = "Shared by Party, Raid and Mythic Raid." },
     { key = "cast", title = "Castbars", shortTitle = "Castbar",

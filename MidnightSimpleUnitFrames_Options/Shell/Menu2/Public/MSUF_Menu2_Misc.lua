@@ -579,7 +579,7 @@ function MiscSection.FrameHighlights(s, mouseover)
     local mouseoverHelp = Schema.Build(ctx, mouseover, {
         { "text", "menu2.opt_misc.mouseover.mouseoverHelp", nil,
             { M.Format("Soft gradient gives the whole frame a clear, portrait-safe hover cue. Solid border keeps a crisp edge. Choose its color in %s.",
-            M.NavPath("opt_colors", "Player & Target Frames")), mouseoverLeftX, -142, mouseoverW - 68, T.colors.muted } },
+            M.NavPath("opt_colors", "Unitframes")), mouseoverLeftX, -142, mouseoverW - 68, T.colors.muted } },
     })["menu2.opt_misc.mouseover.mouseoverHelp"]
     if mouseoverHelp.SetWordWrap then mouseoverHelp:SetWordWrap(true) end
     local function RefreshMouseoverControls()

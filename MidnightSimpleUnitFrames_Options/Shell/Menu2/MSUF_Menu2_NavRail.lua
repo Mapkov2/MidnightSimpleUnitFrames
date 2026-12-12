@@ -234,7 +234,7 @@ local function FinalizeNavMotion(parent, list, rows)
     end
 end
 local NAV_ITEM_BUTTON, NAV_HEADER_BUTTON = { nav = "item" }, { nav = "header" }
--- A name wider than its row ("Swing Timers (Forever)") takes the row's right padding too, and past that
+-- A name wider than its row (a long translation) takes the row's right padding too, and past that
 -- the supporting text size, instead of ending in "...". Runs again on show: a cold font measures 0.
 local function FitNavLabel(btn)
     if btn._msuf2NavOff then return end

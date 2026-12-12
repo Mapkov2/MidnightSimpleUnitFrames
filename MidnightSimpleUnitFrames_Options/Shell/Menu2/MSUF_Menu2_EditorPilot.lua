@@ -326,7 +326,7 @@ function Pilot.RegisterCopyLink(page)
     end
     M.RegisterVirtualRuntimeControl({
         pageKey = page, controlId = id, identityKey = id, controlPath = id:gsub("%.", "/"),
-        kind = "button", label = M.Tr("Copy To Settings"),
+        kind = "button", label = M.Tr("Copy to settings"),
         classification = "ephemeral", searchIndexed = true, historyMode = "none",
         command = { kind = "button", set = OpenCopy, historyMode = "none", blockCombat = M.BlockCombatAction },
     }, "editor-copy")

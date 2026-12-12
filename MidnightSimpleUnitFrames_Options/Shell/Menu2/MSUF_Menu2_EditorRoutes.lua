@@ -184,17 +184,17 @@ Route("opt_bars", { title = "MSUF Bars", version = 19 },
 Route("opt_castbar", { title = "MSUF Castbar", version = 6 },
     { owner = "EditorPilot", scope = ALL_FRAMES, part = "Castbar", results = { reveal = RevealCastbarResult } })
 -- The group views name the selected scope (and for the auras the lane and tool): each is a cached view of its own.
-Route("gf_layout", { title = "MSUF Group Layout", version = 31, variantKey = GroupPage.CurrentScope,
+Route("gf_layout", { title = "MSUF Party/Raid Layout", version = 31, variantKey = GroupPage.CurrentScope,
     viewStateKeys = { gfScope = true } }, { owner = "GroupEditor" })
-Route("gf_bars", { title = "MSUF Group Dispel Overlay", version = 22 }, { owner = "GroupEditor", part = "Dispel" })
-Route("gf_auras", { title = "MSUF Group Auras", version = 33, variantKey = GroupPage.AuraWorkspaceView,
+Route("gf_bars", { title = "MSUF Party/Raid Dispel highlight", version = 22 }, { owner = "GroupEditor", part = "Dispel" })
+Route("gf_auras", { title = "MSUF Party/Raid Auras", version = 33, variantKey = GroupPage.AuraWorkspaceView,
     viewStateKeys = GroupPage.AURA_WORKSPACE_VIEW_STATE },
     { owner = "GroupEditor", part = "Auras", results = { reveal = RevealSpellAdd } })
-Route("gf_indicators", { title = "MSUF Group Status & Indicators", version = 20 },
+Route("gf_indicators", { title = "MSUF Party/Raid Status and Indicators", version = 20 },
     { owner = "GroupEditor", part = "Status icons" })
 Route("gf_priority", { title = "MSUF Priority Frames", version = 1 },
     { owner = "GroupEditor", scope = PRIORITY, results = { fixed = PRIORITY, reveal = RevealPriorityControl } })
-Route("classpower", { title = "MSUF Class Resources", version = 23 },
+Route("classpower", { title = "MSUF Class resource", version = 23 },
     { owner = "EditorPilot", scope = PLAYER, part = "Class resource", results = { fixed = PLAYER, reveal = RevealClassPowerResult } })
 -- The aura pages need the aura model: without it their keys stay unregistered.
 local AurasParts = M.AurasParts

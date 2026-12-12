@@ -94,7 +94,7 @@ local function RegisterHandleRecords(st, handle)
     st.RegisterPreviewControl(gear, "handle." .. tostring(key) .. ".open_settings",
         M.Format("Open %s settings", M.Tr(label)), "button", GroupGearClassification(), {
             historyMode = "none",
-            help = "Opens the exact Group Frames settings section for this preview element.",
+            help = "Opens the exact Party/Raid Frames settings section for this preview element.",
             command = gear._msuf2GroupPreviewOpenCommand,
         })
 end

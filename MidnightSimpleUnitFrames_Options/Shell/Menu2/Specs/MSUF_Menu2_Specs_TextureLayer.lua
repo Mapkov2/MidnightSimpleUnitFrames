@@ -190,7 +190,7 @@ for slot = 1, 3 do
     -- Setup
     ValueRow(slot, "setup", "enabled", "Enabled", "toggle", false, "Enable Texture Layer", { master = true, dependents = true })
     ValueRow(slot, "setup", "texture", "Texture", "dropdown", "", "Texture (SharedMedia)",
-        { values = function() return M.StatusBarTextureItems("Use bar texture") end })
+        { values = function() return M.StatusBarTextureItems("Same as bar texture") end })
     ValueRow(slot, "setup", "customtexturepath", "CustomTexturePath", "textinput", "", "Custom texture path",
         { commitOnBlur = true, set = SetCustomPath, companion = "SourceMode" })
     ValueRow(slot, "setup", "colormode", "ColorMode", "dropdown", "CUSTOM", "Color mode", {

@@ -37,7 +37,7 @@ local function BuildScopeOverrideSection(ctx, builder, opts)
             writeTargets = opts.selectorWriteTargets,
             meta = opts.selectorMeta or Meta("scope.selector", "ephemeral"), label = opts.selectorLabel or "Editing:", kind = "segment", values = values },
         { "toggle", scopeId .. "override", false,
-            { opts.toggleLabel or "Use custom settings for this scope", 14, overrideY, opts.toggleWidth or 260 },
+            { opts.toggleLabel or "Own text style", 14, overrideY, opts.toggleWidth or 260 },
             get = opts.getOverride, set = opts.setOverride or M.Noop,
             customSetReason = "Updates scope ownership flags and seeds or clears dependent override fields.",
             meta = opts.overrideMeta or Meta("scope.override.enabled"),
@@ -61,7 +61,7 @@ local function BuildScopeOverrideSection(ctx, builder, opts)
         overrideInfo:SetShown(shared)
         reset:SetShown(shared and #active > 0)
         hint:SetShown(not separate)
-        T.SetTranslatedText(overrideInfo, "|cffffffff" .. M.Tr("Overrides:") .. "|r " .. (#active > 0 and table.concat(active, ", ") or M.Tr("None")))
+        T.SetTranslatedText(overrideInfo, "|cffffffff" .. M.Tr("Own text style:") .. "|r " .. (#active > 0 and table.concat(active, ", ") or M.Tr("None")))
         if not separate and type(opts.updateHint) == "function" then opts.updateHint(hint, current, active, shared) end
         if segment and segment.Refresh then segment:Refresh() end
         hint:SetWidth(ctx.width - 28)

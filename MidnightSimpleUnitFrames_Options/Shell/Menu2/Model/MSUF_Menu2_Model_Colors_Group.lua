@@ -23,7 +23,7 @@ local EDITOR_KEYS = { gf_party = { "gf_party" }, gf_raid = { "gf_raid" }, gf_myt
 local function ColorRoots() return EDITOR_KEYS[M.editorGroupColorScope] or GROUP_COLOR_DB_KEYS end
 local GROUP_COLOR_KINDS = { "party", "raid", "mythicraid" }
 local GROUP_BAR_MODES = (M.GroupSpecs and M.GroupSpecs.GF_BAR_MODES)
-    or ValueTextPairs "GLOBAL=Use frame default|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|CUSTOM=Custom Color"
+    or ValueTextPairs "GLOBAL=Same as Frame Defaults|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|CUSTOM=Custom Color"
 local GROUP_HEALTH_MODES = (M.GroupSpecs and M.GroupSpecs.HEALTH_MODES)
     or ValueTextPairs "CLASS=Class|GRADIENT=Gradient|CUSTOM=Custom"
 local function GroupDBConf(dbKey)
@@ -254,10 +254,11 @@ local function GroupColorRows(ctx, cardW, refreshState)
         gradient = GroupGradientRows(cardW),
         background = {
             { "dropdown", "barBgFillMode", "GLOBAL", { "Background Fill",
-                ValueTextPairs "GLOBAL=Use frame default|full=Full bar|missing=Missing health only", min(360, cardW - 32) },
+                ValueTextPairs "GLOBAL=Same as Frame Defaults|full=Full bar|missing=Missing health only", min(360, cardW - 32) },
                 position = { 12, -10 }, path = "group_frame.background.fill_mode", inheritGlobal = true },
             { "dropdown", "barBgColorMode", "GLOBAL", { "Background Color",
-                ValueTextPairs "GLOBAL=Use frame default|custom=Custom tint|match_health=Match health bar|class=Class color|health_gradient=Health gradient",
+                ValueTextPairs("GLOBAL=Same as Frame Defaults|custom=Custom tint|match_health=Match health bar|class=Class color|"
+                    .. "health_gradient=Health gradient"),
                 min(360, cardW - 32) }, position = { 12, -64 }, path = "group_frame.background.color_mode", inheritGlobal = true },
             { "color", "bg", { 0.10, 0.10, 0.10 }, { "Background Color" }, position = { 12, -118 } },
             { "dropdown", "healthColorMode", "CLASS", { "Health color fallback", GROUP_HEALTH_MODES, min(360, cardW - 32) },

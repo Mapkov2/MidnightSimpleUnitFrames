@@ -94,7 +94,7 @@ end
 --- is rendered independently, so Bounds is only the cyan measurement guide and starts off; sample-effect
 --- layers stay off until a chip click or their open settings section asks for them.
 --- A chip whose layer is off in settings turns into a shortcut to the setting that enables it, so the
---- Dispel Symbol chip names its own accordion rather than the overlay's.
+--- Dispel icon chip names its own accordion rather than the overlay's.
 local LAYER_DEFS = {
     { "Guides", { 0.42, 0.72, 1.00 }, "layout", "guides", false },
     { "Text", { 0.70, 0.90, 1.00 }, "text", "text", true },
@@ -107,8 +107,8 @@ local LAYER_DEFS = {
     { "Spells", { 0.86, 0.50, 1.00 }, "si", "si", true },
     { "CD/Stack", { 1.00, 0.82, 0.28 }, "textcolor", "auraText", true },
     { "Status", { 0.95, 0.78, 0.22 }, "sicons", "status", true },
-    { "Dispel Overlay", { 0.25, 0.72, 1.00 }, "dispel", "dispelOverlay", false },
-    { "Dispel Symbol", { 0.34, 0.84, 1.00 }, "dispelSymbol", "dispelSymbol", false },
+    { "Dispel highlight", { 0.25, 0.72, 1.00 }, "dispel", "dispelOverlay", false },
+    { "Dispel icon", { 0.34, 0.84, 1.00 }, "dispelSymbol", "dispelSymbol", false },
     { "Bounds", { 0.25, 0.75, 0.88 }, "layout", "bounds", false },
 }
 function Layers.Build(state)

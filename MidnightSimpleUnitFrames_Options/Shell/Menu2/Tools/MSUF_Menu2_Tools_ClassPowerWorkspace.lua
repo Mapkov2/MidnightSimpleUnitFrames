@@ -78,7 +78,7 @@ local function ShowCopy(ui, button, source)
             end,
             isTargetVisible = function(key, shown) return key ~= shown end,
             onTargetClick = function(key) state.target = key end,
-            runLabel = "Copy Selected", runWidth = 128,
+            runLabel = "Copy selected", runWidth = 128,
             onRun = function(_, frame)
                 local copied, reason = Workspace.CopyResource(state.source, state.target, state.scopes, Resolve,
                     function() ui:RefreshSelection() end)

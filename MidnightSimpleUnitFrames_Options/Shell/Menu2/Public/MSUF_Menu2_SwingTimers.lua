@@ -37,7 +37,8 @@ local SPECS = {
     { key = "x", kind = "slider", labelKey = "X offset", range = { -2000, 2000, 1 } },
     { key = "y", kind = "slider", labelKey = "Y offset", range = { -1200, 1200, 1 } },
     { key = "texture", kind = "dropdown", labelKey = "Bar texture", values = function() return TextureItems() end },
-    { key = "backgroundTexture", kind = "dropdown", labelKey = "Background texture", values = function() return TextureItems("Use foreground texture") end },
+    { key = "backgroundTexture", kind = "dropdown", labelKey = "Background texture",
+        values = function() return TextureItems("Same as foreground texture") end },
     { key = "backgroundOpacity", kind = "slider", labelKey = "Background opacity", range = { 0, 100, 1 } },
     { key = "borderSize", kind = "slider", labelKey = "Border thickness", range = { 0, 8, 1 } },
     { key = "fill", kind = "dropdown", labelKey = "Timer progression",
@@ -270,7 +271,7 @@ local function CopySettings(ctx, ui, target, scopes)
     return true
 end
 local function BuildCopy(ctx, ui, width)
-    local button = M.Theme.Button(ui.section, "Copy To", 92, 24, { history = false })
+    local button = M.Theme.Button(ui.section, "Copy to…", 92, 24, { history = false })
     button:SetPoint("TOPRIGHT", ui.section, "TOPRIGHT", -16, -38)
     local scopes = { layout = true, appearance = true, text = true, behavior = true }
     local target = "off"
@@ -289,7 +290,7 @@ local function BuildCopy(ctx, ui, width)
         end,
         isTargetVisible = function(hand, source) return hand ~= source end,
         onTargetClick = function(hand) target = hand end,
-        runLabel = "Copy Selected", runWidth = 128,
+        runLabel = "Copy selected", runWidth = 128,
         onRun = function(_, frame)
             if M.BlockCombatAction() then return false end
             if CopySettings(ctx, ui, target, scopes) then frame:Hide() return true end
@@ -299,14 +300,14 @@ local function BuildCopy(ctx, ui, width)
     local function ShowCopy() popup.Show(button) end
     button:SetScript("OnClick", ShowCopy)
     Schema.Custom(button, {
-        id = "menu2.swingtimers.swing.copy.button", kind = "button", labelKey = "Copy To",
+        id = "menu2.swingtimers.swing.copy.button", kind = "button", labelKey = "Copy to…",
         scope = "swing", applyDomain = "copyNavigation", action = Schema.ButtonAction(button), owner = button,
         ephemeralReason = "Opens the Swing Timer copy editor; this button does not write a profile setting.",
     })
     ui.section:HookScript("OnHide", popup.Hide)
     ui.HideCopy = popup.Hide
     if M.AddTooltip then
-        M.AddTooltip(button, "Copy To", "Copies selected settings. Positions, enabled states and main-hand-only options stay unchanged.")
+        M.AddTooltip(button, "Copy to…", "Copies selected settings. Positions, enabled states and main-hand-only options stay unchanged.")
     end
     ui.copyButton, ui.copyPopup, ui.copyScopes = button, popup, scopes
 end
@@ -319,7 +320,7 @@ local function Build(ctx)
     local layout = { columns = columns, controlWidth = math.min(300, (width - 80) / columns) }
     ui.handEntries = {}
     ui.selected = LABELS[M.swingTimerHand] and M.swingTimerHand or "main"
-    local module = b:CollapsibleSection("swing_module", "Swing Timers (Forever)", 90, false)
+    local module = b:CollapsibleSection("swing_module", "Swing Timers", 90, false)
     Schema.Section(module, "swing")
     Schema.Build(ctx, module, {
         { "sectionSwitch", "enabled", nil, { "Enable Swing Timer module" },
@@ -329,7 +330,7 @@ local function Build(ctx)
                 write = {
                     call = Swing.SetEnabled, valueOnly = true, after = function() M.Refresh(ctx) end
                 } --[[schema setter: H4.SwingTimers.1]],
-            tip = { "Swing Timers (Forever)",
+            tip = { "Swing Timers",
                 "Replaces all Blizzard swing bars while enabled, even when only one hand is selected. Disabling restores Blizzard's previous visibility." } },
         { "flowToggle", "preview", nil, { "Preview and drag Swing Timers" }, { 28, -42 },
             meta = Meta("preview", nil, "ephemeral"), scope = "swing", domain = "preview",
@@ -379,7 +380,7 @@ local function Build(ctx)
     end
     if ui.handEntries.main then BuildCue(ctx, b, ui, width) end
     ui.selector = Schema.Build(ctx, ui.section, {
-        { "segment", "hand", nil, { "Swing Timers (Forever)",
+        { "segment", "hand", nil, { "Swing Timers",
             M.ValueTextList("main", "Main Hand", "off", "Off Hand", "ranged", "Ranged"), math.min(420, width - 150) },
             { 16, -14, math.min(420, width - 150), "LEFT" },
             meta = Meta("previewHand", nil, "ephemeral"), scope = "swing", domain = "navigation",
@@ -400,4 +401,4 @@ local function Build(ctx)
         end
     end
 end
-M.RegisterPage("swingtimers", { title = "Swing Timers (Forever)", build = Build, version = 4 })
+M.RegisterPage("swingtimers", { title = "Swing Timers", build = Build, version = 4 })

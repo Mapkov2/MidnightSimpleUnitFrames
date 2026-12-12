@@ -326,12 +326,12 @@ local function BuildColorChoices(scene, width, top)
     local sideBySide = width >= 490
     local controlWidth = sideBySide and (width - 52) / 2 or width - 40
     scene._msuf2CursorY = top
-    local units = M.Widgets.Dropdown(scene, "Unit Frame Colors", STYLES, controlWidth)
+    local units = M.Widgets.Dropdown(scene, "Unitframe Colors", STYLES, controlWidth)
     units:SetValue(unitStyle)
     units:SetOnValueChanged(function(value) unitStyle = value end)
     scene._msuf2ContentX = sideBySide and (32 + controlWidth) or 20
     scene._msuf2CursorY = sideBySide and top or top - 48
-    local groups = M.Widgets.Dropdown(scene, "Group Frame Colors", STYLES, controlWidth)
+    local groups = M.Widgets.Dropdown(scene, "Party/Raid Colors", STYLES, controlWidth)
     groups:SetValue(groupStyle)
     groups:SetOnValueChanged(function(value) groupStyle = value end)
     return top - (sideBySide and 50 or 98)

@@ -269,7 +269,7 @@ Specs.Late(function()
         local meta = P.Meta("scope.overrides.reset", "action")
         -- Inside the unit's font scope the click reads it without settling the page's selector in the profile.
         return { kind = "button", history = true, invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", env.unit),
-            tip = Specs.Tip("Reset", "Turns off custom font settings on every unit and group scope at once, so they all follow Shared again."),
+            tip = Specs.Tip("Reset", "Turns off Own text style on every unit and group scope, so they all use Frame Defaults again."),
             spec = function(ctx)
                 return { id = meta.controlId, kind = "button", labelKey = "Reset", scope = ctx.key, applyDomain = "global",
                     meta = meta, actionKey = meta.actionKey, setting = Schema.FromMeta(meta), settingPath = meta.settingKey }

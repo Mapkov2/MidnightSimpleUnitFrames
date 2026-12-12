@@ -1169,7 +1169,7 @@ function ProfilesPage.ImportExport(state, io)
     local exportKindW = min(280, max(180, stringCardW - 40))
     local exportValues = ProfileExportValues()
     for _, item in ipairs(VT("unitframe", "Unitframes", "castbar", "Castbars", "colors", "Colors",
-        "gameplay", "Gameplay", "groupframe", "Group Frames", "unitselection", "Selected unitframes")) do
+        "gameplay", "Gameplay", "groupframe", "Party/Raid Frames", "unitselection", "Selected unitframes")) do
         exportValues[#exportValues + 1] = item
     end
     local exportKind = AP.Row(nil, stringCard, { "dropdown", "advancedprofiles.exportKind.24", nil,
@@ -1542,7 +1542,7 @@ local function TrackImportBadges(state, io)
         castbar = "Castbars",
         colors = "Colors",
         gameplay = "Gameplay",
-        groupframe = "Group Frames",
+        groupframe = "Party/Raid Frames",
     }
     local function RefreshImportBadges()
         local createNew = M.profileImportCreateNew == true

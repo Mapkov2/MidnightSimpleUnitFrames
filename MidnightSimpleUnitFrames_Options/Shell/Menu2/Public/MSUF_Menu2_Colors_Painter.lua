@@ -331,7 +331,7 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
     end
     if categoryKey == "group" then
         local groupMock = groupBox and (groupBox._mock or groupBox.mock)
-        Add(groupMock, "colors_group_frames", "Group Frame Colors", 0, "Health bar color")
+        Add(groupMock, "colors_group_frames", "Party/Raid Colors", 0, "Health bar color")
         Add(groupMock and groupMock._power, "colors_power", "Power Bar Colors", 20, "Color")
         Add(groupMock and FillAnchor(groupMock._healPred), "colors_bar_colors", "Positive Heal Prediction", 40, "Positive Heal Prediction")
         Add(groupMock and FillAnchor(groupMock._absorb), "colors_bar_colors", "Absorb Overlay", 50, "Absorb Bar Color")
@@ -368,7 +368,7 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
             elseif categoryKey == "resources" then
                 Add(mock.powerBG or mock.power, "colors_power", LabelFor("Power Bar Colors"), 20, "Color")
                 Add(mock.detachedPower, "colors_power", LabelFor("Detached Power Bar Colors"), 25, "Color")
-                Add(mock.classPower, "colors_class_power", LabelFor("Class Power Colors"), 30, "Color")
+                Add(mock.classPower, "colors_class_power", LabelFor("Class Resource Colors"), 30, "Color")
             end
         end
     end
@@ -636,7 +636,7 @@ function PainterBuild.PreviewBoxes(state)
         "Right-click an element to open its section below.",
         "Ctrl + mouse wheel zooms. Ctrl + drag pans. Fit recenters.",
         "Right-click any color swatch below to reset it to default.",
-        "Layout editing lives on the Player/Target and Party/Raid pages.",
+        "Layout editing lives on the Unitframes and Party/Raid Frames pages.",
     }
     local function RewirePreviewHelp(helpButton)
         local helpers = M.PreviewHelpers
@@ -1095,7 +1095,7 @@ function PainterBuild.ResourcesStrip(state)
             spec.power.enabled, spec.power.detached, spec.power.height = true, false, 18
             spec.prediction.enabled = false
         end, true)
-        local resourceRow = StripButton(-66, 56, "Class Power Colors", "colors_class_power", "Color")
+        local resourceRow = StripButton(-66, 56, "Class Resource Colors", "colors_class_power", "Color")
         local resourceLabel = Label(resourceRow, "", 12, -4, barW, T.colors.text)
         local resourceHost = PixelLayoutRegion(CreateFrame("Frame", nil, resourceRow))
         resourceHost:SetPoint("TOPLEFT", resourceRow, "TOPLEFT", 12, -28)

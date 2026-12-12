@@ -117,10 +117,9 @@ local function BuildGroupNameShortening(ctx, names, BuildNameShorteningControls,
         SetControlEnabled(shorten, canEdit)
         SetControlsEnabled(gfNameShorteningControls, canEdit and NameFormatHasLimit(enabled))
         if GFNameUsesLocalScope() then
-            scopeNotice:SetText("This group scope uses custom font settings. Shared name-shortening changes will not affect it until the override is reset.")
+            scopeNotice:SetText("This group has its own text style. Name shortening from Frame Defaults does not reach it.")
         else
-            scopeNotice:SetText("This group scope follows Shared name shortening. Turn on custom " ..
-                "settings above only when group names need different truncation.")
+            scopeNotice:SetText("Same as Frame Defaults. Turn on Own text style above only when group names need different truncation.")
         end
     end
     controls.editor.RefreshControls = RefreshGFNameShorteningControls
@@ -194,16 +193,16 @@ local function BuildUnitNameShortening(ctx, names, BuildNameShorteningControls, 
             if current == "shared" then
                 local active = ActiveFontOverrideLabels()
                 if #active > 0 then
-                    T.SetTranslatedText(scopeNotice, "|cffffd200" .. M.Tr("Font overrides active:") .. "|r "
+                    T.SetTranslatedText(scopeNotice, "|cffffd200" .. M.Tr("Own text style:") .. "|r "
                         .. table.concat(active, ", ")
-                        .. M.Tr(". Shared name-shortening changes do not affect those scopes."))
+                        .. M.Tr(". Name shortening here does not reach them."))
                 else
-                    scopeNotice:SetText("Shared name shortening affects all unit names and group frames unless a scope has custom font settings.")
+                    scopeNotice:SetText("Name shortening here reaches every unit and group frame without its own text style.")
                 end
             elseif ScopeHasOverride(current, "fontOverride") then
-                scopeNotice:SetText("This scope uses custom font settings. Shared name-shortening changes will not affect it until the override is reset.")
+                scopeNotice:SetText("This scope has its own text style. Name shortening from Frame Defaults does not reach it.")
             else
-                scopeNotice:SetText("This scope follows Shared name shortening. Turn on custom settings above only when this scope needs different names.")
+                scopeNotice:SetText("Same as Frame Defaults. Turn on Own text style above only when this scope needs different names.")
             end
         end
     end
@@ -271,29 +270,29 @@ local function BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
         activeLabels = ActiveFontOverrideLabels,
         heightPad = 34,
         reset = function() ResetFontOverrides(ctx, scopeValues) end,
-        hint = "Shared baseline plus per-unit and group-frame font overrides.",
+        hint = "Frame Defaults plus each unit's and group's own text style.",
         updateHint = function(hint, current, active, shared)
             if shared then
                 if #active > 0 then
-                    hint:SetText("Shared font settings are the baseline. Active overrides keep their own font and name-shortening settings.")
+                    hint:SetText("Frame Defaults set the baseline. Scopes with their own text style keep their own settings.")
                 else
-                    hint:SetText("Shared font settings are the baseline for units and group frames.")
+                    hint:SetText("Frame Defaults set the baseline for units and group frames.")
                 end
             elseif ScopeHasOverride(current, "fontOverride") then
-                hint:SetText("This scope is using custom font settings. Shared changes will not affect it until the override is reset.")
+                hint:SetText("This scope has its own text style. Frame Defaults changes do not reach it.")
             else
-                hint:SetText("This scope follows Shared font settings. Turn on custom settings here only when this scope needs different fonts.")
+                hint:SetText("Same as Frame Defaults. Turn on Own text style only when this scope needs different fonts.")
             end
         end,
     })
     if M.AddTooltip and scopeUI then
-        M.AddTooltip(scopeUI.override, "Use custom settings for this scope",
+        M.AddTooltip(scopeUI.override, "Own text style",
             CurrentFontScope() == "nameplates"
-                and "This scope is using custom font settings. Shared changes will not affect it until the override is reset."
-                or "Gives this scope its own text style, colors and name shortening, so Shared changes stop reaching it. The font family always stays shared.",
+                and "This scope has its own text style. Frame Defaults changes do not reach it."
+                or "Gives this scope its own text style, colors and name shortening. The font family always comes from Frame Defaults.",
             { hook = true, labelHit = true })
         M.AddTooltip(scopeUI.reset, "Reset",
-            "Turns off custom font settings on every unit and group scope at once, so they all follow Shared again.", { hook = true })
+            "Turns off Own text style on every unit and group scope, so they all use Frame Defaults again.", { hook = true })
     end
 end
 local function BuildGlobalFont(ctx, font, sample)
@@ -309,7 +308,7 @@ local function BuildGlobalFont(ctx, font, sample)
         if M.AddTooltip then
             M.AddTooltip(fontDrop, family.label,
                 CurrentFontScope() == "nameplates"
-                    and "This scope is using custom font settings. Shared changes will not affect it until the override is reset."
+                    and "This scope has its own text style. Frame Defaults changes do not reach it."
                     or family.help,
                 { hook = true })
         end
@@ -317,8 +316,7 @@ local function BuildGlobalFont(ctx, font, sample)
             W.SetControlDisabledReason(fontDrop, function()
                 if family.enabled() then return nil end
                 if CurrentFontScope() == "nameplates" then
-                    return M.Tr("This scope follows Shared font settings. " ..
-                        "Turn on custom settings here only when this scope needs different fonts.")
+                    return M.Tr("Same as Frame Defaults. Turn on Own text style only when this scope needs different fonts.")
                 end
                 return M.Tr("Set in Frame Defaults. Every frame uses the same font.")
             end)
@@ -440,7 +438,7 @@ local function FontNameControls(ctx, parent, label, noticeFallbackY, names, setE
         chars = built["name_shortening.max_length"], noEllipsis = built["name_shortening.no_ellipsis"],
         nameParts = built["name_shortening.character_name_parts"] }
     if W.SetControlDisabledReason and W.TurnOnReason then
-        W.SetControlDisabledReason(format, W.TurnOnReason("Use custom settings for this scope", CurrentFontScopeCanEdit))
+        W.SetControlDisabledReason(format, W.TurnOnReason("Own text style", CurrentFontScopeCanEdit))
     end
     M.TrackRefresh(ctx, function() SetControlEnabled(format, CurrentFontScopeCanEdit()) end)
     if M.AddControlTooltip then M.AddControlTooltip(format, Rows.format.label, Rows.format.help, { hook = true }) end
@@ -487,7 +485,7 @@ local function BuildFontTextColors(ctx, colors, fontScopeReason)
         if defaultColor and CurrentFontScope() == "nameplates" then
             M.TrackRefresh(ctx, function() SetControlEnabled(defaultColor, CurrentFontScopeCanEdit()) end)
             if W.SetControlDisabledReason and W.TurnOnReason then
-                W.SetControlDisabledReason(defaultColor, W.TurnOnReason("Use custom settings for this scope", CurrentFontScopeCanEdit))
+                W.SetControlDisabledReason(defaultColor, W.TurnOnReason("Own text style", CurrentFontScopeCanEdit))
             end
         end
     end
@@ -588,7 +586,7 @@ local function BuildFonts(ctx)
         end
         return active
     end
-    local fontScopeReason = W.TurnOnReason and W.TurnOnReason("Use custom settings for this scope", CurrentFontScopeCanEdit)
+    local fontScopeReason = W.TurnOnReason and W.TurnOnReason("Own text style", CurrentFontScopeCanEdit)
     local function BuildNameShorteningControls(...)
         return FontNameControls(ctx, ...)
     end

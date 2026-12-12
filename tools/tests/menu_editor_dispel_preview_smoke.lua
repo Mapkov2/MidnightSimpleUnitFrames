@@ -1,5 +1,5 @@
 -- Usage: lua5.1 menu_editor_dispel_preview_smoke.lua <root> <client> [nosetter]
--- The unit editor lists a "Runtime Preview" toggle on the Dispel and the Dispel Symbol parts only while the core exports the matching
+-- The unit editor lists a "Preview" toggle on the Dispel and the Dispel Symbol parts only while the core exports the matching
 -- setter. The row is an ephemeral toggle: it starts the live preview on the unit frame and writes no profile value. Its editor setting
 -- carries an identity string (savedKey "<unit>.dispelOverlayPreview" / "<unit>.dispelSymbolPreview") that nothing may ever save.
 -- With the setters: row listed, setter calls and scope, the preview stops when the part, the scope, the inspector or the master switch
@@ -75,7 +75,7 @@ M.RequestUnitDomains = function(unit, reason, opts)
     domains[#domains + 1] = Fmt(unit, reason)
     return requestDomains(unit, reason, opts)
 end
--- the reset and copy-to-all prompts are captured and accepted by hand; the Copy To popup keeps its options to press Copy Selected
+-- the reset and copy-to-all prompts are captured and accepted by hand; the Copy to… popup keeps its options to press Copy selected
 local prompts = {}
 M.ShowPrompt = function(_, spec) prompts[#prompts + 1] = spec end
 local copyOpts, copyPopup

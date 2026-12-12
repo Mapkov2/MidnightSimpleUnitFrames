@@ -446,8 +446,8 @@ local TEXTURE_LAYER_HANDLES = {
 }
 -- box field, handle key (also the offset key prefix), label
 local CLASS_POWER_HANDLES = {
-    { "handleClassPower", "classPower", "Class power" },
-    { "handleClassPowerText", "classPowerText", "Class power text" },
+    { "handleClassPower", "classPower", "Class resource" },
+    { "handleClassPowerText", "classPowerText", "Class resource text" },
 }
 -- box field, handle key, castbar offset key part, label, colour, default X, default Y, extra fields
 local CASTBAR_SUB_HANDLES = {

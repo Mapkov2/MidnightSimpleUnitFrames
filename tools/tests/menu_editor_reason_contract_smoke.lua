@@ -149,7 +149,7 @@ Allow("the slot's format must show a percent; its slot row is a text slot of the
     "Hide % sign · Center|Hide % sign · Left|Hide % sign · Right", "mythicraid|party|raid")
 Allow("a shared or group setting: a unit that keeps its own style cannot change it", "Borders and highlights", "Group threat visuals show for")
 Allow("the selected indicator's own switch lives in the indicator list, not in this part", "Status icons",
-    "Advanced status indicator test mode|Raid group style|Color by level difficulty|Color by threat|Background|DPS|Healer|Tank")
+    "Preview status icons (advanced)|Raid group style|Color by level difficulty|Color by threat|Background|DPS|Healer|Tank")
 Allow("the selected slot indicator must read Custom; that choice lives in the indicator list, not in this part", "Corner indicators",
     "Custom Color|Filter|Spell IDs (comma-separated)|When")
 Allow("it needs a resource mark (Add resource mark) and that mark's mode, so there is " .. NO_SINGLE, "Resource marks",
@@ -157,7 +157,7 @@ Allow("it needs a resource mark (Add resource mark) and that mark's mode, so the
 -- Does not apply to this frame.
 Allow(NOT_FOR .. " (Target and Focus only)", "Borders and highlights|Highlights", "Purge border")
 Allow("these units list no Dispel switch, so the preview has nothing to turn on", "Dispel|Dispel Symbol",
-    "Runtime Preview: live UnitFrame|Runtime Preview: live UnitFrame (drag)", "focustarget|pet|pettarget|targettarget")
+    "Preview dispel highlight|Preview dispel icons (drag)", "focustarget|pet|pettarget|targettarget")
 Allow("Pet Target has no Blizzard frame to keep", "Visibility", "Force Blizzard frame on", "pettarget")
 Allow("preserved raid groups are a Raid and Mythic Raid layout", "Whole group", "Preserve raid groups|Collapse empty preserved raid groups", "party")
 Allow("raid size overrides are a Raid and Mythic Raid layout", "Scaling", "Use raid size overrides", "party")

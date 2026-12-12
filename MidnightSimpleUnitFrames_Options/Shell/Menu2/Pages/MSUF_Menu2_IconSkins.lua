@@ -6,7 +6,7 @@ local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Menu2/IconSkin
 
 -- Style > Icon Skins is the ONE place where icon skins are chosen: the default
 -- skin and look (auras3.shared.iconSkinDefault), a live strip of every icon
--- type, the gallery, and where each icon type's skin comes from (Like default,
+-- type, the gallery, and where each icon type's skin comes from (Same as Default Skin,
 -- No skin or its own): MSUF's aura types, then the areas other modules (the
 -- Suite's Cooldown Manager and action bars) register with Page.RegisterArea.
 -- Other pages show only a status row with a link here (Page.StatusRow). The
@@ -131,7 +131,7 @@ local areas, areaByKey = {}, {}
 ---   group  header the row sits under ("Cooldown Manager"), menu text
 ---   label  row text ("Essential"), menu text
 ---   order  optional order inside the group
----   read   function() -> "DEFAULT" (Like default), "CUSTOM" (No skin) or a skin id
+---   read   function() -> "DEFAULT" (Same as Default Skin), "CUSTOM" (No skin) or a skin id
 ---   write  function(value): stores and applies the choice
 ---   shape  optional function() -> the icon shape these icons have (RECTANGLE)
 ---   setShape optional function(shape): a skin for another shape sets it, as for
@@ -249,10 +249,10 @@ function Page.SelectProduct(key, id)
     Page.Apply("AURAS3_ICON_SKIN")
 end
 
---- Dropdown items for one icon type: Like default, No skin, then every skin
+--- Dropdown items for one icon type: Same as Default Skin, No skin, then every skin
 --- (an area that cannot change its shape gets only the skins drawn on it).
 function Page.ProductValues(key)
-    local items = { { value = DEFAULT, text = M.Format("Like default (%s)", Page.SkinName(Page.DefaultSkin())),
+    local items = { { value = DEFAULT, text = M.Format("Same as Default Skin (%s)", Page.SkinName(Page.DefaultSkin())),
         translate = false } }
     local list, area = Skins().List(), key and areaByKey[key]
     local shape = area and not area.setShape and Page.ProductShape(key) or nil
@@ -418,7 +418,7 @@ local function BuildStrip(P, b, section)
             Page.PaintSample(icon, icon.kind, SAMPLE)
             local own = Page.ProductSkin(icon.kind)
             local name = Page.SkinName(Page.EffectiveSkin(icon.kind))
-            T.SetTranslatedText(icon.skin, own == DEFAULT and M.Format("Like default (%s)", name) or name)
+            T.SetTranslatedText(icon.skin, own == DEFAULT and M.Format("Same as Default Skin (%s)", name) or name)
         end
         LayoutStrip()
     end
@@ -641,7 +641,7 @@ local function BuildAreaRow(P, section, row, y, width)
             not areaByKey[key] and "auras3.shared.appearanceIconStyles." .. key .. ".styleSkin" or nil))
     if M.AuraControls.AddTooltip then
         M.AuraControls.AddTooltip(dropdown, "Icon skin",
-            "Like default follows the Icon Skins page. No skin keeps your own border and shadow. Changes made in combat apply when combat ends.")
+            "No skin keeps your own border and shadow. Changes made in combat apply when combat ends.")
     end
     local area = areaByKey[key]
     if area and area.available then
@@ -663,7 +663,7 @@ end
 local function BuildAreas(P, b, section)
     local groups = P.groups
     local width = section._msuf2Width or b.width or 720
-    W.Text(section, "Like default follows the skin above. No skin keeps the icons' own border and shadow.",
+    W.Text(section, "No skin keeps the icons' own border and shadow.",
         24, -16, width - 48, T.colors.muted)
     local y = -44
     for i = 1, #groups do
@@ -1004,13 +1004,13 @@ if M.RegisterSearchProvider then
     end)
 end
 
--- Reset: the default skin and look, and every row of Where It Applies back to Like default.
+-- Reset: the default skin and look, and every row of Where It Applies back to Same as Default Skin.
 if M.RegisterPageResetProvider then
     M.RegisterPageResetProvider("msuf_icon_skins", {
         pages = { [PAGE] = true },
         canReset = function() return true end,
         warning = function()
-            return M.Tr("Resets the default icon skin and its look, and sets every row of Where It Applies back to Like default.")
+            return M.Tr("Resets the default icon skin and its look, and sets every row of Where It Applies back to Same as Default Skin.")
         end,
         reset = function()
             local skins = Skins()

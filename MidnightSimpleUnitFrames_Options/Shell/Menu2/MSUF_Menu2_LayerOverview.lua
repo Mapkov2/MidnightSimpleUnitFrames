@@ -318,7 +318,7 @@ Overview.RegisterProvider("unit-frames", function(sink)
             UnitLayerRow(sink, db, scope, "Unit Texture Layers", prefix .. "Level", string.format(Tr("Texture Layer %s"), tostring(slot)),
                 1, ReadUnitBool(db, key, prefix .. "Enabled", false), "texture-layer")
         end
-        UnitLayerRow(sink, db, scope, "Unit Status", "unitDispelSymbolLayer", "Dispel Symbol", 8,
+        UnitLayerRow(sink, db, scope, "Unit Status", "unitDispelSymbolLayer", "Dispel icon", 8,
             ReadUnitBool(db, key, "unitDispelSymbolEnabled", false), "dispel-symbol")
     end
 
@@ -445,11 +445,11 @@ local GROUP_PROFILE_ROWS = {
     { "Layer", "Group Status", "groupNumberLayer", "Group Number", 7, function(conf) return conf.showGroupNumber == true end },
     { "Layer", "Group Frames", "detachedPowerBarFrameLevelOffset", "Detached Power Bar", 6,
         function(conf) return conf.powerBarEnabled == true and conf.powerBarDetached == true end },
-    { "Layer", "Group Status", "dispelSymbolLayer", "Dispel Symbol", 8, function(conf) return conf.dispelSymbolEnabled == true end },
+    { "Layer", "Group Status", "dispelSymbolLayer", "Dispel icon", 8, function(conf) return conf.dispelSymbolEnabled == true end },
     { "Layer", "Group Status", "ciLayer", "Corner Indicators", 7, CornerEnabled },
     { "Strata", "Group Status", "ciStrata", "Corner Indicators", "AUTO", CornerEnabled },
-    { "Strata", "Group Bars", "dispelOverlayStrata", "Dispel Overlay", "AUTO", OverlayEnabled },
-    { "Layer", "Group Bars", "dispelOverlayLayer", "Dispel Overlay", 0, OverlayEnabled },
+    { "Strata", "Group Bars", "dispelOverlayStrata", "Dispel highlight", "AUTO", OverlayEnabled },
+    { "Layer", "Group Bars", "dispelOverlayLayer", "Dispel highlight", 0, OverlayEnabled },
 }
 
 --- One group frame row. `key` is the id and setting suffix (and, split at the dots, the edit

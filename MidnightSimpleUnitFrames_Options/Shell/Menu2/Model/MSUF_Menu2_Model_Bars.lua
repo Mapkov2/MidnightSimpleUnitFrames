@@ -25,7 +25,7 @@ local SLANTED_DIRECTION_VALUES = VT(
     "RIGHT_DOWN", "Right edge: lower corner", "RIGHT_UP", "Right edge: upper corner",
     "LEFT_DOWN", "Left edge: lower corner", "LEFT_UP", "Left edge: upper corner",
     "BOTH_DOWN", "Both edges: lower corners", "BOTH_UP", "Both edges: upper corners")
-local SLANTED_SCOPED_DIRECTION_VALUES = VT("DEFAULT", "Use shared style")
+local SLANTED_SCOPED_DIRECTION_VALUES = VT("DEFAULT", "Same as Frame Defaults")
 for i = 1, #SLANTED_DIRECTION_VALUES do
     SLANTED_SCOPED_DIRECTION_VALUES[#SLANTED_SCOPED_DIRECTION_VALUES + 1] = SLANTED_DIRECTION_VALUES[i]
 end

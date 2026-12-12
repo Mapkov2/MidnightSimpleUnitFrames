@@ -385,7 +385,7 @@ function Parts.IconStyleColorOptions(kind)
     return {
         title = "Icon Border & Shadow Colors",
         note = AURA_SHARED_COLOR_NOTE,
-        scopeTag = "Shared",
+        scopeTag = "Frame Defaults",
         historySource = "menu:auras-icon-style-color",
         getTargets = function()
             return {

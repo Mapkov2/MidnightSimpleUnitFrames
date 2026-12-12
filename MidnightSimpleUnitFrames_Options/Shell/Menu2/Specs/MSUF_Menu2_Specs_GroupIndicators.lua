@@ -385,24 +385,24 @@ local function BarRows()
     local overlay, symbol = { "dispelOverlayEnabled", false }, { "dispelSymbolEnabled", false }
     local scopeNumber, dispelTrigger = Command(Bars.ScopeNumberCommand), Command(Bars.DispelTriggerCommand)
     local function PreviewOn(scope) return GP.Bool(Group(scope), overlay[1], overlay[2]) end
-    -- The page drops the stand-in tint with the Dispel Overlay master (its section refresh) and when the page closes: the editor
+    -- The page drops the stand-in tint with the Dispel highlight master (its section refresh) and when the page closes: the editor
     -- does the same (Specs.DispelPreviewLifecycle, shared with the unit Dispel parts).
     local function PreviewLifecycle(control, env) Specs.DispelPreviewLifecycle(control, env, PreviewOn, Bars.StopDispelPreview) end
     AddRows("gf_bars", {
         { "toggle", "debuffStripeEnabled", false, { "Debuff Stripe" }, switch = true, tip = Specs.Tip("Debuff Stripe") },
         { "dropdown", "debuffStripeEdge", "BOTTOM", { "Stripe edge", GP.DEBUFF_STRIPE_EDGES }, on = { "debuffStripeEnabled", false } },
         { "slider", "debuffStripeHeight", 3, { "Stripe height", 1, 8, 1 }, on = { "debuffStripeEnabled", false } },
-        { "toggle", "dispelOverlayEnabled", false, { "Dispel Overlay" }, switch = true, tip = Specs.Tip("Dispel Overlay") },
+        { "toggle", "dispelOverlayEnabled", false, { "Dispel highlight" }, switch = true, tip = Specs.Tip("Dispel highlight") },
         { "dropdown", "dispelOverlayTrigger", "BORDER", { "Overlay detects", DISPEL_TRIGGERS }, own = dispelTrigger, on = overlay },
         { "dropdown", "dispelOverlayStyle", "FULL", { "Overlay style", GP.DISPEL_OVERLAY_STYLES }, on = overlay },
         { "toggle", "dispelOverlayOnHealth", true, { "Show on current health only" }, on = overlay },
         { "slider", "dispelOverlayAlpha", 0.35, { "Overlay opacity", 0.05, 1, 0.05 }, own = scopeNumber, on = overlay },
         { "slider", "dispelOverlayLayer", 0, { "Effect Layer (0-30)", 0, 30, 1 }, own = scopeNumber, on = overlay },
-        { "toggle", "dispelPreview", nil, { "Runtime Preview: live GroupFrames" }, path = "field.dispelOverlayPreview", domain = "preview",
+        { "toggle", "dispelPreview", nil, { "Preview dispel highlight" }, path = "field.dispelOverlayPreview", domain = "preview",
             own = DispelPreview, enabled = PreviewOn, beforeBind = PreviewLifecycle,
-            tip = Specs.Tip("Runtime Preview", "Paints a stand-in tint on the live GroupFrames so the overlay can be judged " ..
+            tip = Specs.Tip("Preview dispel highlight", "Paints a stand-in tint on the Party/Raid frames so the highlight can be judged " ..
                 "without a real dispellable debuff. Turns itself off when this page closes.") },
-        { "toggle", "dispelSymbolEnabled", false, { "Dispel Symbol" }, switch = true, tip = Specs.Tip("Dispel Symbol") },
+        { "toggle", "dispelSymbolEnabled", false, { "Dispel icon" }, switch = true, tip = Specs.Tip("Dispel icon") },
         { "dropdown", "dispelSymbolStyle", "BLIZZARD", { "Symbol set", Bars.DispelSymbolStyles }, on = symbol },
         { "dropdown", "dispelSymbolMode", "ALL", { "Show", DISPEL_SYMBOL_MODES }, on = symbol },
         { "dropdown", "dispelSymbolTrigger", "BORDER", { "Symbol detects", DISPEL_TRIGGERS }, own = dispelTrigger, on = symbol },

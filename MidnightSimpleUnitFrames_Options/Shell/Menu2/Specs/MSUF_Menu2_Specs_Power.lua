@@ -287,14 +287,14 @@ local function RegisterClassResource(K)
         { "flowToggle", "color", true, { "Color by resource type" }, field = "classPowerColorByType", gate = "cp" },
         { "dropdown", "comboColor", "default", { "Combo point colors", VT("default", "Resource color", "ramp", "Combo ramp", "custom",
             "Custom slots") }, field = "classPowerComboPointColorMode", policy = "comboColorMode", gate = "cp" },
-        { "dropdown", "fgTex", "", { "Foreground texture", function() return A.TextureValues("Use global bar texture") end },
+        { "dropdown", "fgTex", "", { "Foreground texture", function() return A.TextureValues("Same as Frame Defaults") end },
             field = "classPowerTexture", gate = "cp" },
-        { "dropdown", "bgTex", "", { "Background texture", function() return A.TextureValues("Use foreground texture") end },
+        { "dropdown", "bgTex", "", { "Background texture", function() return A.TextureValues("Same as foreground texture") end },
             field = "classPowerBgTexture", gate = "cp" },
         { "dropdown", "chargedBg", "auto", { "Empowered point background", VT("auto", "Darkened fill color", "custom", "Custom color") },
             field = "chargedComboPointBgMode", gate = "cp",
             help = "The fill of an empowered combo point uses the Empowered / Charged color. Custom uses the Background color "
-                .. "chosen for Empowered / Charged in Colors > Class Power Colors, with its own opacity." },
+                .. "chosen for Empowered / Charged in Colors > Class Resource Colors, with its own opacity." },
     }, "cp")
     K.Controls("style.opacity", "bars", A.ApplyClassPowerVisuals, {
         { "slider", "chargedBgAlpha", 1, { "Empowered BG opacity", 0, 100, 5 }, field = "chargedComboPointBgAlpha", policy = "alpha",
@@ -542,9 +542,9 @@ local function RegisterExtraHealth(K)
             dependents = true, tip = Tip("HP Color", "Global follows the normal MSUF health color mode. Class Color forces your "
                 .. "class color. Dark Mode forces the configured dark bar color. HP Gradient colors only this second HP bar by "
                 .. "current health.") },
-        { "dropdown", "fg", "", { "Foreground texture", function() return A.TextureValues("Use global bar texture") end },
+        { "dropdown", "fg", "", { "Foreground texture", function() return A.TextureValues("Same as Frame Defaults") end },
             field = "playerHPBarTexture", apply = A.ApplyPlayerHPTextures, gate = "hpBar" },
-        { "dropdown", "bg", "", { "Background texture", function() return A.TextureValues("Use foreground texture") end },
+        { "dropdown", "bg", "", { "Background texture", function() return A.TextureValues("Same as foreground texture") end },
             field = "playerHPBarBgTexture", apply = A.ApplyPlayerHPTextures, gate = "hpBar",
             tip = Tip("Background Texture", "Visible behind the filled HP amount. At 100% HP the fill covers the background; "
                 .. "Outline 0 does not disable this texture.") },

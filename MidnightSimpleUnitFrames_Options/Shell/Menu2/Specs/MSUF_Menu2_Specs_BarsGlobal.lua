@@ -108,7 +108,7 @@ end, { rows = { "menu2.opt.bars" } })
 
 -- ---- Textures --------------------------------------------------------------------------------------------------------
 
-local POWER_TIP = "Art for every unit's power bar. Leave on Use bar texture to keep the shared bar art. Each unit page can override this, "
+local POWER_TIP = "Art for every unit's power bar. Leave on Same as bar texture to keep the bar art. Each unit page can override this, "
     .. "and the Class Resources detached power texture still wins for a detached Player bar."
 
 Specs.Late(function()
@@ -137,7 +137,7 @@ Specs.Late(function()
     for _, def in ipairs({
         { "textures.foreground", "foreground", "Bar textures (SharedMedia)", nil, "textures.foreground", "BarTextureForScope",
             "SetBarTextureForScope", "MSUF2_BAR_TEXTURE" },
-        { "textures.background", "background", "Background texture", "Use foreground texture", "textures.background",
+        { "textures.background", "background", "Background texture", "Same as foreground texture", "textures.background",
             "BarBackgroundTextureForScope", "SetBarBackgroundTextureForScope", "MSUF2_BAR_BG_TEXTURE" },
     }) do
         local tail, key, label, noneLabel, path, getter, setter, applyReason = unpack(def)
@@ -152,7 +152,7 @@ Specs.Late(function()
 
     -- The power bar's own art, listed for every scope; neither follows the texture gate.
     for _, def in ipairs({
-        { "textures.power.foreground", "powerBarTexture", "Power bar texture", "Use bar texture", "textures.power_foreground",
+        { "textures.power.foreground", "powerBarTexture", "Power bar texture", "Same as bar texture", "textures.power_foreground",
             "MSUF2_POWER_BAR_TEXTURE", Specs.Tip("Power Bar Texture", POWER_TIP, Specs.TipOpts.right) },
         { "textures.power.background", "powerBarBgTexture", "Power background texture", "Use bar background texture",
             "textures.power_background", "MSUF2_POWER_BAR_BG_TEXTURE",
@@ -180,7 +180,7 @@ Specs.Late(function()
                     M.RequestUnitDomains("player", "MSUF2_BARS_REALTIME_POWER", { preview = true, power = true, text = true })
                 end }, --[[schema setter: GlobalBars.19]]
                 tip = "Updates the Player power text on every power tick instead of the regular update rate. Only the Player frame "
-                    .. "uses it; set it on the Shared scope.", tipOpts = "power" } }
+                    .. "uses it; set it in Frame Defaults.", tipOpts = "power" } }
     end)
 
     -- The editor shows the "Editing:" scope bar as a tool row (its own header already holds the scope selector).

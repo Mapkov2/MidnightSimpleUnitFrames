@@ -47,7 +47,7 @@ P|profiles|Profiles|general
 if MSUF.Client.IsForever then
     for i, item in ipairs(M.navItems) do
         if item.id == "combat" then
-            table.insert(M.navItems, i + 1, { key = "swingtimers", label = "Swing Timers (Forever)", group = "combat" })
+            table.insert(M.navItems, i + 1, { key = "swingtimers", label = "Swing Timers", group = "combat" })
             break
         end
     end
@@ -95,11 +95,11 @@ M.navSubpageLabels = {
     uf_arena = "Arena",
     opt_bars = "Bars",
     opt_castbar = "Castbar",
-    classpower = "Class Resources",
-    gf_editor = "Party & Raid Frames",
+    classpower = "Class resource",
+    gf_editor = "Party/Raid Frames",
     gf_layout = "Layout",
-    gf_bars = "Dispel Overlay",
-    gf_indicators = "Status & Indicators",
+    gf_bars = "Dispel highlight",
+    gf_indicators = "Status and Indicators",
     gf_auras = "Auras",
     gf_priority = "Priority",
     auras3_buffs = "Buffs",
@@ -170,8 +170,8 @@ function M.GetMenuBreadcrumb(pageKey)
 end
 
 --- Translated menu path for help texts, e.g. NavPath("auras3_styling") gives
---- "Frames > Auras" and NavPath("opt_colors", "Party & Raid Frames") gives
---- "Style > Colors > Party & Raid Frames". Every part is translated on its own,
+--- "Frames > Auras" and NavPath("opt_colors", "Party/Raid Frames") gives
+--- "Style > Colors > Party/Raid Frames". Every part is translated on its own,
 --- exactly as the rail and the page show it, so a help text built from this
 --- names the place the player sees even after the rail changes. A page the
 --- rail cannot reach falls back to its page label.

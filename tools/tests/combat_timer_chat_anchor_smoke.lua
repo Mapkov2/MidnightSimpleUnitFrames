@@ -40,4 +40,11 @@ dropdown._msuf2CommandAction.set("none")
 core.MSUF_ApplyGameplayVisuals()
 local _, resetAnchor, resetPoint = timer:GetPoint()
 assert(resetAnchor == env.UIParent and resetPoint == "CENTER", "Combat timer kept the chat anchor after changing it")
+local link = assert(M.RuntimeControlCatalog.Get(M.ControlMeta("gameplay", "advanced", "timer.open_colors").controlId),
+    "The Combat Timer has no Colors link")
+link.widget:Click()
+w:RunTimers()
+assert(M.activeKey == "opt_colors" and M.colorsPainterCategory == "unit"
+    and M.cache.opt_colors.sections.colors_gameplay._msuf2CollapsibleEntry.open == true,
+    "The Combat Timer colors link did not open Colors > Unitframes > Combat Feedback")
 print("PASS combat timer chat anchor, menu and drag: " .. flavor)

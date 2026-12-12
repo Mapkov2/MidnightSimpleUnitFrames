@@ -19,7 +19,7 @@ local activeSettings
 local GROUP_PREVIEW_CLASS = { gf_party = "DEATHKNIGHT", gf_raid = "HUNTER" }
 local GROUP_PREVIEW_POWER = { gf_party = "RUNIC_POWER", gf_raid = "FOCUS" }
 local SCOPE_LABELS = {
-    shared = "Shared", player = "Player", target = "Target", targettarget = "Target of Target",
+    shared = "Frame Defaults", player = "Player", target = "Target", targettarget = "Target of Target",
     focustarget = "Focus Target", focus = "Focus", pet = "Pet", pettarget = "Pet Target", boss = "Boss",
     gf_party = "Party", gf_raid = "Raid",
 }
@@ -690,7 +690,7 @@ local function EnsurePopup()
     popup.closeButton = popup.close
     popup.close:SetScript("OnClick", function() popup:Hide() end)
 
-    popup.override = W.SwitchAt(popup, "Use custom settings for this frame", 16, -65, 330)
+    popup.override = W.SwitchAt(popup, "Own text style", 16, -65, 330)
     popup.override:SetScript("OnClick", function(self)
         if Blocked() then
             popup:Refresh()

@@ -524,13 +524,13 @@ end
 
 local function BuildToolsCluster()
     local linksCluster, linksItems = AddCluster(DockUI.row1, DockUI.primaryContainer, "Tools", CLUSTER_H, true)
-    DockUI.positionBtn = AddRowButton(linksItems, linksCluster, "Position", 76, CLUSTER_BTN_H, "caption", function()
+    DockUI.positionBtn = AddRowButton(linksItems, linksCluster, "Dock toolbar", 76, CLUSTER_BTN_H, "caption", function()
         local popup = EnsurePositionPopup()
         if popup:IsShown() then popup:Hide() else popup:Show() end
     end, "Dock the Edit Mode toolbar at any screen edge.")
     settingsBtn = AddRowButton(linksItems, linksCluster, "Settings", 76, CLUSTER_BTN_H, "caption", function()
         HUD.OpenSelectedSettings()
-    end, "Open Menu2 at the selected\nframe or component settings.")
+    end, "Open the menu at the selected\nframe or component settings.")
 
     if HUD.CooldownAnchorSupported() then
         cdmBtn = AddRowButton(linksItems, linksCluster, "Cooldown", 116, CLUSTER_BTN_H, "caption", function()

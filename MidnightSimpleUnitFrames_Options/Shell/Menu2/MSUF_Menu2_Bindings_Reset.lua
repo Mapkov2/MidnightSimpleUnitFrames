@@ -58,7 +58,7 @@ local UNIT_CASTBAR_GENERAL_KEYS = {
 local function ResetInfo(label, kind, summary)
     return { label = label, kind = kind, summary = summary }
 end
-local GROUP_RESET_INFO = ResetInfo("Group Frames", "group",
+local GROUP_RESET_INFO = ResetInfo("Party/Raid Frames", "group",
     "Party, Raid, Mythic Raid, and Priority Frame layout, bars, auras, indicators, scope overrides and positions; character-specific Priority pins are retained"
 )
 local PAGE_RESET_INFO = {
@@ -78,7 +78,7 @@ local PAGE_RESET_INFO = {
         "frame colors, group-frame colors, class/NPC colors, power colors, castbar colors, aura colors and gameplay color settings"),
     opt_misc = ResetInfo("Miscellaneous", "misc",
         "language/menu behavior, update pacing, tooltips, Blizzard-frame handling, minimap icon, sounds and range-fade settings"),
-    classpower = ResetInfo("Class Resources", "classpower",
+    classpower = ResetInfo("Class resources", "classpower",
         "class-resource layout, behavior, style, auto-hide, detached power bar and alternative mana settings"),
     gameplay = ResetInfo("Gameplay", "gameplay", "gameplay enhancement settings such as combat text, crosshair and click-cast behavior"),
     modules = ResetInfo("Modules", "modules", "optional style/module settings such as MSUF Style and dropdown style"),

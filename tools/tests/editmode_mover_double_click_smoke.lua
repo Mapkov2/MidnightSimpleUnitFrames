@@ -61,7 +61,7 @@ local function HintShown(text)
         if region.GetText and region:GetText() == text then return true end
     end
 end
-local hintText = "Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Right-click or double-click for settings."
+local hintText = "Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Right-click or double-click for the menu."
 assert(em.HUD.Show())
 skew = skew + 10
 em.HUD.RefreshControls(true)

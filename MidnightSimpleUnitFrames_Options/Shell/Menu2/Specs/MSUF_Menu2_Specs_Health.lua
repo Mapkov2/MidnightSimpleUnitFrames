@@ -146,7 +146,7 @@ function HEALTH_COLOR.Options()
         mode = g and g.useClassColors == true and "class" or "dark"
     end
     if mode == "gradient" and g and g.enableHealthGradient == false then mode = "class" end
-    HEALTH_COLOR.options[1].text = M.Format("Use frame default (%s)", M.Tr(labels[mode] or labels.dark))
+    HEALTH_COLOR.options[1].text = M.Format("Same as Frame Defaults (%s)", M.Tr(labels[mode] or labels.dark))
     return HEALTH_COLOR.options
 end
 local function HealthColorRow(ctx, unit, width)
@@ -163,14 +163,14 @@ local function HealthColorRow(ctx, unit, width)
                 M.Refresh(ctx)
             end
         } --[[schema setter: H4.UnitSections.1]],
-        tip = Specs.Tip("Health Color Scheme", "Use the frame default or choose a color scheme for this frame.",
+        tip = Specs.Tip("Health Color Scheme", "Same as Frame Defaults, or a color scheme for this frame only.",
             Specs.TipOpts.right),
         meta = UP.SettingMeta(ctx, "basics.health_color_mode", unit, "healthColorMode"), scope = unit }
 end
 local function DefaultHealthTextureChoice()
     local shared = M.GlobalPage.ReadG("barTexture", "Blizzard")
     if type(shared) ~= "string" or shared == "" then shared = "Blizzard" end
-    return { value = "", text = M.Format("Use frame default (%s)", shared) }
+    return { value = "", text = M.Format("Same as Frame Defaults (%s)", shared) }
 end
 local function HealthTextureChoices()
     return M.StatusBarTextureItems(DefaultHealthTextureChoice().text)
@@ -440,7 +440,7 @@ for _, def in ipairs(ABSORB) do
         local args = { label }
         if kind == "slider" then args = { label, range[1], range[2], range[3], env.width }
         elseif kind == "dropdown" then
-            args = { label, anchor and GB.AbsorbAnchorValues(tab) or function() return GB.TextureValues("Use foreground texture") end,
+            args = { label, anchor and GB.AbsorbAnchorValues(tab) or function() return GB.TextureValues("Same as foreground texture") end,
                 env.width }
         end
         local initial = default
@@ -521,7 +521,7 @@ for _, def in ipairs(TEMP_MAX) do
     BarsRow(tail, function(GB, env)
         local args = { label, env.width }
         if kind == "slider" then args = { label, range[1], range[2], range[3], env.width }
-        elseif kind == "dropdown" then args = { label, function() return GB.TextureValues("Use foreground texture") end, env.width } end
+        elseif kind == "dropdown" then args = { label, function() return GB.TextureValues("Same as foreground texture") end, env.width } end
         local isSwitch = kind == "toggle"
         local reason = ScopeReason(GB)
         if not isSwitch then reason = ChainReason(GB, TEMP_MAX[1][5], function() return TempMaxOn(GB) end) end
@@ -730,7 +730,7 @@ BarsRow("highlight.boss.target.mode", function(GB, env)
                 GB.Rows.testModes.bossTarget.stop(value == 1)
                 GB.RequestBossTargetBorderRuntime()
             end,
-            tip = "Highlights the Boss frame of the boss you are targeting. It is shared by all boss frames, so it changes only on the Shared scope.",
+            tip = "Highlights the Boss frame of the boss you are targeting. It is shared by all boss frames, so it changes only in Frame Defaults.",
             tipOpts = "plain" } }
 end)
 
@@ -740,14 +740,14 @@ end)
 -- is saved and no undo step is made. A switch sits under its mode row (Specs.BorderTestSetting), stops when its part or scope
 -- is left (Specs.DispelPreviewLifecycle) and waits for its border mode. gate names the scope rule that greys it besides.
 local BORDER_TESTS = {
-    { id = "aggro", kind = "aggro", label = "Test aggro border", border = "Aggro border", key = "aggroOutlineMode", default = 1,
+    { id = "aggro", kind = "aggro", label = "Preview aggro border", border = "Aggro border", key = "aggroOutlineMode", default = 1,
         mode = "highlight.border.mode.aggro.outline.mode" },
-    { id = "dispel", kind = "dispel", label = "Test dispel border", border = "Dispel border", key = "dispelOutlineMode", default = 1,
+    { id = "dispel", kind = "dispel", label = "Preview dispel border", border = "Dispel border", key = "dispelOutlineMode", default = 1,
         mode = "highlight.border.mode.dispel.outline.mode" },
-    { id = "purge", kind = "purge", label = "Test purge border", border = "Purge border", key = "purgeOutlineMode", default = 0,
+    { id = "purge", kind = "purge", label = "Preview purge border", border = "Purge border", key = "purgeOutlineMode", default = 0,
         mode = "highlight.border.mode.purge.outline.mode", gate = "PurgeScopeSupported",
         gateText = "Only Target and Focus frames support it." },
-    { id = "boss_target", kind = "bossTarget", label = "Test boss target border", border = "Boss target border", boss = true,
+    { id = "boss_target", kind = "bossTarget", label = "Preview boss target border", border = "Boss target border", boss = true,
         mode = "highlight.boss.target.mode", gate = "SharedScope", gateText = "Boss target border is a shared boss-frame setting." },
 }
 local BORDER_TEST_OF_MODE = {}

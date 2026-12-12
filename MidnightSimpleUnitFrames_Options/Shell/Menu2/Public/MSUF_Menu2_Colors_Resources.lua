@@ -52,7 +52,7 @@ local function BuildPowerAndClassPowerColors(ctx, b, CH)
         ResetPowerOverride(M.colorsPowerToken or "MANA")
         if powerColor then powerColor:SetRGB(GetPowerOverrideRGB(M.colorsPowerToken or "MANA")) end
     end, "power.editor.reset"), "colors", "powerColors")
-    local classPower = Schema.Section(b:CollapsibleSection("colors_class_power", "Class Power Colors", 430, false), "colors")
+    local classPower = Schema.Section(b:CollapsibleSection("colors_class_power", "Class Resource Colors", 430, false), "colors")
     M.colorsCPToken = M.colorsCPToken or "COMBO_POINTS"
     if MSUF.Client.SupportsClassResource and not MSUF.Client.SupportsClassResource(M.colorsCPToken) then
         M.colorsCPToken = "COMBO_POINTS"

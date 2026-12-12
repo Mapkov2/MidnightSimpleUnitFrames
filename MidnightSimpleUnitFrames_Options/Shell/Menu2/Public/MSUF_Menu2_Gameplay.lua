@@ -278,6 +278,15 @@ local function AddLockTooltip(toggle, text)
         M.AddTooltip(toggle, "Lock position", text, { hook = true, labelHit = true })
     end
 end
+-- The combat colors are edited on the Colors page; the link opens the row it names there.
+local function CombatColorsLink(section, x, y, path, settingKey, rowLabel)
+    local link = T.Button(section, "Colors > Combat Feedback", 200, 22)
+    link:SetPoint("TOPLEFT", section, "TOPLEFT", x, y)
+    T.CenterButtonLabel(link)
+    M.AddTooltip(link, "Colors > Combat Feedback", "Open the Colors page at its Combat Feedback section.", { hook = true })
+    link:SetScript("OnClick", function() M.OpenExactSettingControl(settingKey, rowLabel, "opt_colors") end)
+    RegisterControl(link, Meta(path, "navigation", { navigationKey = "opt_colors" }), "Colors > Combat Feedback", "button")
+end
 local function AddGameplayTextInput(env, list, input, key)
     return BindGameplayText(env.ctx, list, input, function() return Gameplay()[key] or Schema.Default("gameplay", key) end,
         function(v) Gameplay()[key] = tostring(v or "") end, Meta("setting." .. key), env.apply,
@@ -321,8 +330,7 @@ local function BuildGameplayTimer(env, timer, stacked)
     PlaceRows(env, controls, timer, stacked, geo, TIMER_ROWS)
     LabelAt(timer, "Timer position (offset)", 30, stacked and -370 or -242, 260, "GameFontHighlightSmall", T.colors.muted)
     PlaceRows(env, controls, timer, stacked, geo, TIMER_OFFSET_ROWS)
-    LabelAt(timer, "Colors are configured in Colors > Gameplay.", 30, stacked and -578 or -366, min(520, geo.width - 60), "GameFontDisableSmall",
-        T.colors.muted)
+    CombatColorsLink(timer, 30, stacked and -572 or -356, "timer.open_colors", "gameplay.combatTimerColor", "Combat timer text color")
     -- controls[3] is the timer's "Lock position" toggle in both layouts above.
     AddLockTooltip(controls[3], "While unlocked, the Combat Timer stays visible out of combat as a movable 0:00 placeholder. Drag it with the mouse or nudge "
         .. "it with the arrow keys - with click-through enabled, hold ALT to drag. Lock it to freeze the position.")
@@ -467,7 +475,7 @@ local function BuildGameplayCrosshair(env, cross, stacked)
     preview:SetPoint("TOPLEFT", cross, "TOPLEFT", stacked and 32 or x1, stacked and -412 or -50)
     preview:SetSize(stacked and min(260, max(160, geo.cardW - 28)) or spellInputW, 120)
     PlaceRows(env, controls, cross, stacked, geo, CROSS_ROWS)
-    LabelAt(cross, "Colors are configured in Colors > Gameplay.", infoX, stacked and -734 or -514, infoW, "GameFontDisableSmall", T.colors.muted)
+    CombatColorsLink(cross, infoX, stacked and -706 or -514, "crosshair.open_colors", "gameplay.crosshairInRangeColor", "Crosshair in-range color")
     StyleMeleeSpellInput(spellInput, spellInputW)
     BindGameplayText(ctx, controls, spellInput,
         function()

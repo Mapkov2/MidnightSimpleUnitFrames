@@ -487,7 +487,7 @@ AddStatus("unit.status.raid_group.style", "dropdown", function(unit, UP)
 end)
 local function StatusTest(control, reason, search, enabled)
     AddStatus(control, "toggle", function(unit, UP)
-        return { args = { "Test mode", 0, 0, 0 }, search = search, setting = unit .. ".stateIconsTestMode",
+        return { args = { "Preview status icons", 0, 0, 0 }, search = search, setting = unit .. ".stateIconsTestMode",
             enabled = enabled and function()
                 local spec = UP.CurrentStatusSpec(unit)
                 return spec ~= nil and spec.statusRuntime == true and StatusOn(unit)
@@ -501,8 +501,8 @@ local function StatusTest(control, reason, search, enabled)
                 --[[schema setter: J5.UnitStatus.TestMode]] }
     end)
 end
-StatusTest("unit.status.preview.msuf2_status_test", "MSUF2_STATUS_TEST", "Status indicator test mode", false)
-StatusTest("unit.status.preview.msuf2_status_adv_test", "MSUF2_STATUS_ADV_TEST", "Advanced status indicator test mode", true)
+StatusTest("unit.status.preview.msuf2_status_test", "MSUF2_STATUS_TEST", "Preview status icons", false)
+StatusTest("unit.status.preview.msuf2_status_adv_test", "MSUF2_STATUS_ADV_TEST", "Preview status icons (advanced)", true)
 -- The one style switch of every status icon (a general setting; All frames lists it through the arena page).
 AddStatus("unit.status.midnight_style", "toggle", function(_, UP)
     return { args = { "Use Midnight Style", 0, 0, 0 }, search = "Status indicator style", setting = "general.statusIconsUseMidnightStyle",
@@ -1064,7 +1064,7 @@ FontRow("scope.override.enabled", function(P, Meta, _, _, env)
         customSetReason = "Updates scope ownership flags and seeds or clears dependent override fields.",
         meta = Meta("scope.override.enabled"), domain = "global" }
     local spec = Schema.UnitSpec(ctx, row, "toggle")
-    spec.labelKey = "Use custom settings for this scope"
+    spec.labelKey = "Own text style"
     return { kind = "toggle", switch = true, dependents = true, row = row, spec = function() return spec end, tip = env.setting.tip }
 end)
 FontRow("font.family", function(P, Meta)

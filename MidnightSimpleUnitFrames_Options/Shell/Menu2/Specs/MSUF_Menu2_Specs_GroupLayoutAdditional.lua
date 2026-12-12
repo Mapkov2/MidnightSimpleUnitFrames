@@ -121,7 +121,7 @@ end
 local TARGET_COLOR_MODES = { { value = "GROUP", text = "Use group settings" }, { value = "CUSTOM", text = "Custom color" } }
 local function TargetColorModes() return TARGET_COLOR_MODES end
 -- Empty follows the party's bar texture (the group power bar texture rows' pattern).
-local function TargetTextures() return M.GlobalPage.TextureValues("Use bar texture") end
+local function TargetTextures() return M.GlobalPage.TextureValues("Same as bar texture") end
 -- Frames per row lays out the block only; the custom color waits for its mode.
 local function TargetsInBlock(scope) return TARGETS_ON(scope) and not Flag(scope:sub(4), "targetsAttach") end
 local function TargetsCustom(scope) return TARGETS_ON(scope) and MSUF.GF.GetConf(scope:sub(4)).targetsColorMode == "CUSTOM" end

@@ -265,6 +265,6 @@ local originalTexture, textureItems = db.general.barTexture, M.StatusBarTextureI
 db.general.barTexture = "Flat"
 M.StatusBarTextureItems = function() error("displaying the default rebuilt the full texture picker") end
 texture:SetValue("")
-assert(texture._msuf2Label:GetText() == M.Format("Use frame default (%s)", "Flat"))
+assert(texture._msuf2Label:GetText() == M.Format("Same as Frame Defaults (%s)", "Flat"))
 M.StatusBarTextureItems, db.general.barTexture = textureItems, originalTexture
 print("PASS " .. client .. " " .. fixture .. ": painted health colors and texture follow frame defaults and individual overrides")

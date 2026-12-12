@@ -18,7 +18,7 @@ local STYLING_SKINS = { "menu2.auras3_styling." .. SKINS, "auras3_styling", "Ope
 local SHARED_LINKS = {
     Auras = {
         STYLING_SKINS,
-        { "menu2.auras3_custom.auras.moved-page.open.gf-auras", "auras3_custom", "Group Frames", "gf_auras" },
+        { "menu2.auras3_custom.auras.moved-page.open.gf-auras", "auras3_custom", "Party/Raid Frames", "gf_auras" },
     },
 }
 -- Where the Global Aura Appearance button of each aura workspace part leads: the single global Auras part on Frame Defaults.

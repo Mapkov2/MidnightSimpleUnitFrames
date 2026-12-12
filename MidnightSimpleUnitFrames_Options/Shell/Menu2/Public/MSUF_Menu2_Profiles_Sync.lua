@@ -5,8 +5,8 @@ local T=M.Theme
 local AP=M.AdvancedPage
 local VariantPage,Fields,Sync= M.ProfileVariantPage,MSUF.ProfileFields,MSUF.ProfileSync
 local selected,selectedField,excludedField
-local labels={unitframes="Unitframes",groupframes="Group frames",castbars="Castbars",colors="Colors",
-    auras="Auras",resources="Class Resources",gameplay="Gameplay"}
+local labels={unitframes="Unitframes",groupframes="Party/Raid Frames",castbars="Castbars",colors="Colors",
+    auras="Auras",resources="Class resources",gameplay="Gameplay"}
 function M.ProfileSyncModuleLabel(id)
     return labels[id] or (Sync.Labels and Sync.Labels[id]) or id
 end

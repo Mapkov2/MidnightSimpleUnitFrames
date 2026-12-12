@@ -23,8 +23,8 @@ for _, name in ipairs({ "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSC
 end
 local rows = {
     { "barTexture", "Foreground texture", MediaValues(nil), "Textures" },
-    { "barBackgroundTexture", "Background texture", MediaValues("Use foreground texture"), "Textures" },
-    { "powerBarTexture", "Power bar texture", MediaValues("Use bar texture"), "Textures", group = true },
+    { "barBackgroundTexture", "Background texture", MediaValues("Same as foreground texture"), "Textures" },
+    { "powerBarTexture", "Power bar texture", MediaValues("Same as bar texture"), "Textures", group = true },
     { "powerBarBgTexture", "Power background texture", MediaValues("Use bar background texture"), "Textures", group = true },
     { "barOutlineThickness", "Bar outline thickness", CountValues(8), "Frame Outline" },
     { "barOutlineTexture", "Outline style", function() return MSUF.BorderStyles.FrameList("None (solid color)") end, "Frame Outline" },

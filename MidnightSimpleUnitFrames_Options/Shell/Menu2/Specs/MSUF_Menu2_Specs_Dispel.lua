@@ -118,8 +118,8 @@ end
 
 -- The master switch of each card (7.0: PrepareSwitch). Turning one on can also enable the unit's Aura sensor, which lives in
 -- another profile root, so its undo step is a whole-profile one.
-for _, def in ipairs({ { "overlay", "Dispel Overlay", OVERLAY, "MSUF2_UF_DISPEL_OVERLAY" },
-    { "symbol", "Dispel Symbol", SYMBOL, "MSUF2_UF_DISPEL_SYMBOL" } }) do
+for _, def in ipairs({ { "overlay", "Dispel highlight", OVERLAY, "MSUF2_UF_DISPEL_OVERLAY" },
+    { "symbol", "Dispel icon", SYMBOL, "MSUF2_UF_DISPEL_SYMBOL" } }) do
     local section, title, key, reason = def[1], def[2], def[3], def[4]
     Specs.AddRow("unit.dispel." .. section .. ".enabled", function(env)
         local unit = env.unit
@@ -143,13 +143,13 @@ end
 -- without one (false) hides the row.
 local PublicGlobals = MSUF.PublicGlobals
 local PREVIEWS = {
-    overlay = { label = "Runtime Preview: live UnitFrame", master = OVERLAY, setterName = "MSUF_SetDispelOverlayPreview",
+    overlay = { label = "Preview dispel highlight", master = OVERLAY, setterName = "MSUF_SetDispelOverlayPreview",
         mode = "MSUF_DispelOverlayPreviewMode", scope = "MSUF_DispelOverlayPreviewScope", saved = "dispelOverlayPreview",
-        tip = "Paints a stand-in tint on the live UnitFrame so the overlay can be judged without a real dispellable debuff. " ..
+        tip = "Paints a stand-in tint on the frame so the highlight can be judged without a real dispellable debuff. " ..
             "Turns itself off when this page closes." },
-    symbol = { label = "Runtime Preview: live UnitFrame (drag)", master = SYMBOL, setterName = "MSUF_SetDispelSymbolPreview",
+    symbol = { label = "Preview dispel icons (drag)", master = SYMBOL, setterName = "MSUF_SetDispelSymbolPreview",
         mode = "MSUF_DispelSymbolPreviewMode", scope = "MSUF_DispelSymbolPreviewScope", saved = "dispelSymbolPreview",
-        tip = "Shows stand-in symbols on the live UnitFrame and lets you drag them into position without a real debuff. " ..
+        tip = "Shows stand-in icons on the frame and lets you drag them into position without a real debuff. " ..
             "Turns itself off when this page closes." },
 }
 local function PreviewSetter(def)
@@ -216,7 +216,7 @@ for which, def in pairs(PREVIEWS) do
         -- No saved key and so no undo step: the schema declares the row ephemeral (EditorRows.BuildRow accepts that).
         local meta = M.UnitPage.ControlMeta(env.ctx, "dispel." .. which .. ".preview", "ephemeral")
         meta.ephemeralReason = "Starts a live preview on the unit frame; no profile setting is written."
-        return { kind = "toggle", enabled = On, tip = Specs.Tip("Runtime Preview", def.tip),
+        return { kind = "toggle", enabled = On, tip = Specs.Tip(def.label, def.tip),
             beforeBind = function(control) Specs.DispelPreviewLifecycle(control, env, On, function(c) StopPreview(def, unit, c) end) end,
             row = { "toggle", "preview", false, { def.label }, scope = unit, domain = "preview", meta = meta,
                 get = function() return Running(def, unit) end,

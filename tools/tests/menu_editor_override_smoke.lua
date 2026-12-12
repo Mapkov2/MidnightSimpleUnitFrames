@@ -158,7 +158,7 @@ local binding = texture._msuf2CommandAction
 db.target.healthBarTexture = ""
 ui:RefreshSelection()
 assert(not ui.currentRows.widgets[texRecord.key].styleActionsShown, "inheritance exposed a custom texture copy action")
-assert(texture:IsEnabled() and binding.get() == "" and texture.values()[1].text == "Use frame default (Blizzard)")
+assert(texture:IsEnabled() and binding.get() == "" and texture.values()[1].text == "Same as Frame Defaults (Blizzard)")
 binding.set("Flat")
 mw:RunTimers()
 local texRow = ui.currentRows.widgets[texRecord.key]
@@ -284,7 +284,7 @@ local scheme = ui.unitEditorWidgets[color.key]
 assert(scheme:IsEnabled())
 db.general.barMode = "unified"
 local inheritedChoice = scheme.values()[1]
-assert(inheritedChoice.value == "GLOBAL" and inheritedChoice.text == M.Format("Use frame default (%s)", M.Tr("Unified Color")))
+assert(inheritedChoice.value == "GLOBAL" and inheritedChoice.text == M.Format("Same as Frame Defaults (%s)", M.Tr("Unified Color")))
 -- R3 U5: the sentence under the part is gone; the switch row names the source instead.
 assert(not ui.actionsNote or not ui.actionsNote:IsShown(), "the old inheritance sentence came back")
 local _, ownLook = Find("menu2.opt.bars.global.scope.override.enabled")

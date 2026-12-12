@@ -111,7 +111,7 @@ function UnitCopy.MakePopup(ctx, copy, unit)
         selectedTarget = function() return UnitCopy.NormalizeDest(unit) end,
         isTargetVisible = function(key, source) return key ~= source end,
         onTargetClick = function(key) M.unitCopyTarget = key end,
-        runLabel = "Copy Selected",
+        runLabel = "Copy selected",
         runWidth = 128,
         onPopupCreated = function(popup)
             popup._msuf2GuidedNoScroll = true
