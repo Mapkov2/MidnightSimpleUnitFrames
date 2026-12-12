@@ -72,12 +72,14 @@ local function CacheColorUnit(button)
     button._msufAdditionalColorUnit = colorUnit
 end
 
-local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, event)
+local EMPTY_TABLE = {}
+
+local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, event, skipNameColor)
     local spec = GF.GetCompiledSpec and GF.GetCompiledSpec(kind)
     local common = MSUF.UFBarTextCommon
     if button.MSUFSpec ~= spec then button._msufHealthGradientCurve, button._msufHealthGradientChannels = nil, nil end
     button.MSUFSpec = spec
-    local health = spec and spec.health or {}
+    local health = spec and spec.health or EMPTY_TABLE
     local colorUnit = button._msufAdditionalColorUnit or unit
     local r, g, b = .18, .65, .38
     local custom = button._msufCustomR ~= nil
@@ -97,7 +99,7 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
         button.bg = PixelLayoutRegion(button.Health:CreateTexture(nil, "BACKGROUND"))
         button.bg:SetAllPoints()
     end
-    local bg = health.background or {}
+    local bg = health.background or EMPTY_TABLE
     local br, bgc, bb = bg.r or .04, bg.g or .04, bg.b or .04
     if health.backgroundColorMode == "match_health" or health.backgroundMatchHealth then br, bgc, bb = r, g, b
     elseif health.backgroundColorMode == "health_gradient" and common then
@@ -115,11 +117,13 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
         end
         button.bg:SetVertexColor(br, bgc, bb, bg.a or .95)
     else button.bg:SetColorTexture(br, bgc, bb, bg.a or .95) end
-    if unit and type(UnitClass) == "function" then
-        local _, token = UnitClass(colorUnit)
-        if type(token) == "string" and not issecretvalue(token) then class = token end
+    if not skipNameColor then
+        if unit and type(UnitClass) == "function" then
+            local _, token = UnitClass(colorUnit)
+            if type(token) == "string" and not issecretvalue(token) then class = token end
+        end
+        if prefix ~= "healerMana" and GF.ResolveNameColor then button.Name:SetTextColor(GF.ResolveNameColor(kind, class)) end
     end
-    if prefix ~= "healerMana" and GF.ResolveNameColor then button.Name:SetTextColor(GF.ResolveNameColor(kind, class)) end
     -- Bar and background colours that follow the health value need the value path.
     button._msufValueColors = health.mode == "gradient" or health.backgroundColorMode == "health_gradient"
 end
@@ -130,18 +134,31 @@ local function PaintValue(button, event)
     local unit = button.unit
     if not unit then return end
     local hp, maxHP = UnitHealth(unit), button._msufMaxHP
+    local hpSecret = issecretvalue(hp) == true
+    local maxChanged = false
     -- BindHealth seeds the maximum before unit events can run. Never inspect
     -- the cached value: UnitHealthMax can return a secret number.
     if event ~= "UNIT_HEALTH" then
         maxHP = UnitHealthMax(unit)
-        button._msufMaxHP = maxHP
-        button.Health:SetMinMaxValues(0, maxHP)
+        local maxSecret = issecretvalue(maxHP) == true
+        if maxSecret or button._msufMaxHPPlain ~= true or button._msufMaxHP ~= maxHP then
+            button._msufMaxHP = maxHP
+            button._msufMaxHPPlain = not maxSecret
+            button.Health:SetMinMaxValues(0, maxHP)
+            maxChanged = true
+        end
     end
-    button.Health:SetValue(hp)
-    local empty = not issecretvalue(hp) and hp == 0
+    local hpChanged = hpSecret or button._msufHPPlain ~= true or button._msufHP ~= hp
+    if hpChanged then
+        button._msufHP = hp
+        button._msufHPPlain = not hpSecret
+        button.Health:SetValue(hp)
+    end
+    if not hpChanged and not maxChanged then return end
+    local empty = not hpSecret and hp == 0
     if button._msufValueColors or empty ~= (button._msufEmpty == true) then
         button._msufEmpty = empty
-        PaintColors(button, button._msufAdditionalKind or "party", button._msufAdditionalPrefix or "pets", nil, nil, unit, hp, maxHP, event)
+        PaintColors(button, button._msufAdditionalKind or "party", button._msufAdditionalPrefix or "pets", nil, nil, unit, hp, maxHP, event, true)
     end
 end
 -- Identity path: everything, for a new unit, name, connection or target.
@@ -149,10 +166,12 @@ local function PaintIdentity(button, event)
     local unit = button.unit
     if not unit then return end
     local hp, maxHP = UnitHealth(unit), UnitHealthMax(unit)
-    button._msufMaxHP = maxHP
+    local hpSecret, maxSecret = issecretvalue(hp) == true, issecretvalue(maxHP) == true
+    button._msufMaxHP, button._msufMaxHPPlain = maxHP, not maxSecret
+    button._msufHP, button._msufHPPlain = hp, not hpSecret
     button.Health:SetMinMaxValues(0, maxHP)
     button.Health:SetValue(hp)
-    button._msufEmpty = not issecretvalue(hp) and hp == 0
+    button._msufEmpty = not hpSecret and hp == 0
     button.Name:SetText(ReadDisplayName(unit))
     PaintColors(button, button._msufAdditionalKind or "party", button._msufAdditionalPrefix or "pets", nil, nil, unit, hp, maxHP, event or "UNIT_NAME_UPDATE")
 end

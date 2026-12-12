@@ -246,27 +246,62 @@ end
 
 local SyncTargetSpells
 local TargetRefresh
-
-local function RebuildSpells()
-  WipeTable(spellOverrideCache)
-  local class
-  if UnitClass then
-    local _
-    _, class = UnitClass("player")
+local RebuildSpells = (function()
+  local prevFriendlySet, prevOverrides = {}, {}
+  local function SameSpellSet(a, b)
+    for k in pairs(a) do if not b[k] then return false end end
+    for k in pairs(b) do if not a[k] then return false end end
+    return true
   end
-  enemySpell = PickFirstKnown(ENEMY_SPELLS[class])
-  -- Use the ranked Forever probe for the current target's spell events.
-  local foreverProbe = IS_FOREVER and class == "WARLOCK" and PickFirstKnown(FOREVER_WARLOCK_TARGET_SPELLS)
-  targetEnemySpell = foreverProbe or enemySpell
-  friendlySpell = PickFirstKnown(FRIENDLY_SPELLS[class])
-  resSpell = PickFirstKnown(RES_SPELLS[class])
-  targetFriendlySpell = PickKnownSet(TARGET_FRIENDLY_SPELLS[class], targetFriendlySpells) or friendlySpell
-  spellsBuilt = true
-  MarkTargetSpellSyncDirty()
-  if SyncTargetSpells then
-    SyncTargetSpells()
+  local function OverrideChanged(spellID)
+    return spellID and (SpellOverrideID(spellID) or false) ~= (prevOverrides[spellID] or false)
   end
-end
+  return function()
+    local prevBuilt = spellsBuilt
+    local prevEnemy, prevTargetEnemy = enemySpell, targetEnemySpell
+    local prevFriendly, prevRes, prevTargetFriendly = friendlySpell, resSpell, targetFriendlySpell
+    WipeTable(prevFriendlySet)
+    for spellID in pairs(targetFriendlySpells) do prevFriendlySet[spellID] = true end
+    WipeTable(prevOverrides)
+    for spellID, overrideID in pairs(spellOverrideCache) do prevOverrides[spellID] = overrideID end
+    WipeTable(spellOverrideCache)
+    local class
+    if UnitClass then
+      local _
+      _, class = UnitClass("player")
+    end
+    enemySpell = PickFirstKnown(ENEMY_SPELLS[class])
+    -- Use the ranked Forever probe for the current target's spell events.
+    local foreverProbe = IS_FOREVER and class == "WARLOCK" and PickFirstKnown(FOREVER_WARLOCK_TARGET_SPELLS)
+    targetEnemySpell = foreverProbe or enemySpell
+    friendlySpell = PickFirstKnown(FRIENDLY_SPELLS[class])
+    resSpell = PickFirstKnown(RES_SPELLS[class])
+    targetFriendlySpell = PickKnownSet(TARGET_FRIENDLY_SPELLS[class], targetFriendlySpells) or friendlySpell
+    spellsBuilt = true
+    local changed = prevBuilt ~= true
+      or enemySpell ~= prevEnemy
+      or targetEnemySpell ~= prevTargetEnemy
+      or friendlySpell ~= prevFriendly
+      or resSpell ~= prevRes
+      or targetFriendlySpell ~= prevTargetFriendly
+      or not SameSpellSet(prevFriendlySet, targetFriendlySpells)
+    if GetOverrideSpell then
+      if OverrideChanged(enemySpell) then changed = true end
+      if OverrideChanged(targetEnemySpell) then changed = true end
+      if OverrideChanged(friendlySpell) then changed = true end
+      if OverrideChanged(resSpell) then changed = true end
+      if OverrideChanged(targetFriendlySpell) then changed = true end
+      for spellID in pairs(targetFriendlySpells) do
+        if OverrideChanged(spellID) then changed = true end
+      end
+    end
+    if changed or targetSpellSyncDirty == true then
+      MarkTargetSpellSyncDirty()
+      if SyncTargetSpells then SyncTargetSpells() end
+    end
+    return changed
+  end
+end)()
 
 local function FrameForUnit(unit)
   return UF.frames and UF.frames[unit] or nil
@@ -1134,13 +1169,12 @@ local function DriverOnEvent(source, event, unit, a, b, c)
   elseif event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
     QueueBossLifecycleRange()
     return
-  elseif event == "SPELLS_CHANGED"
-    or event == "PLAYER_TALENT_UPDATE"
-    or event == "ACTIVE_PLAYER_SPECIALIZATION_CHANGED"
-    or event == "TRAIT_CONFIG_UPDATED" then
-    MarkPollSetDirty()
+  elseif event == "SPELLS_CHANGED" or event == "PLAYER_TALENT_UPDATE"
+    or event == "ACTIVE_PLAYER_SPECIALIZATION_CHANGED" or event == "TRAIT_CONFIG_UPDATED" then
     local previousTargetSpell = targetEnemySpell
-    RebuildSpells()
+    if not RebuildSpells() and event == "SPELLS_CHANGED"
+      and not (IS_FOREVER and activeUnits.target and targetChecked == 0 and not targetRetryStep) then return end
+    MarkPollSetDirty()
     EvaluateAll(true, IS_FOREVER and (not targetRetryStep or targetEnemySpell ~= previousTargetSpell))
     RebuildPollSet()
     return
