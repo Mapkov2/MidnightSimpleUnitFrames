@@ -8,7 +8,7 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "F526872CA91922B816B34A8E40632ABE33A3E0A3BCC73A6916F556F977299A1A",
+    sourceSha256 = "11F479FED70B900578C93FE8CD9FDA8B10A627BA9EF5DFD02A271466DA46770A",
     currentVersion = "8.0.0-alpha7",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
@@ -26,7 +26,7 @@ local data = {
                             linkless = true,
                         },
                         {
-                            text = "More control in previews. Adjust more X and Y offsets directly on unit and group previews. Drag or nudge a detached player GCD bar in the preview and keep its position in sync with Edit Mode.",
+                            text = "More control in previews. Adjust more X and Y offsets directly on unit and group previews. Frame size now has its own setting.",
                             linkless = true,
                         },
                         {
@@ -38,8 +38,6 @@ local data = {
                 {
                     title = "Frame settings and compatibility",
                     bullets = {
-                        "Frame Defaults groups bar, power, text, aura and castbar options around interactive previews. Frame size has its own setting.",
-                        "Adjust Suite colors alongside frame and castbar colors when the Suite is loaded.",
                         "Reduced repeated range, class resource and aura updates. Health text handles restricted absorb values separately from ordinary health numbers.",
                         "Fixed competing attempts to hide the same Blizzard frames when another unit frame addon is active. Deferred frame moves while Blizzard Edit Mode is open.",
                     },
