@@ -510,6 +510,7 @@ local function PaintDashboardDisclosure(card, open)
     card.open = open
     card.frame._msuf2DashboardOpen = open
     card.frame._msuf2PaintDisclosure(open, false)
+    if card.frame._msuf2ClosedPill then card.frame._msuf2ClosedPill:SetShown(not open) end
 end
 local function PaintDashboardMotion(driver)
     if not driver.active then return end
@@ -971,7 +972,7 @@ function Dashboard.BuildSearchHero(state, mainTop, ctx)
     local function RefreshGreeting() T.SetTranslatedText(title, Dashboard.SearchGreeting()) end
     RefreshGreeting()
     if ctx and ctx.AddRefresher then ctx:AddRefresher(RefreshGreeting) end
-    W.Text(hero, "Search enabled features in your own words.", 22, -72, mainW - 44, T.colors.muted)
+    W.Text(hero, "Search settings and help in your own words.", 22, -72, mainW - 44, T.colors.muted)
     local submitW = 96
     local inputY = -heroH + 52
     local input, submit = Dashboard.BuildSearchInput(hero, 22, inputY, mainW - 54 - submitW, 30)
@@ -1119,7 +1120,11 @@ function Dashboard.BuildRecoveryCard(state)
     local width, height, open = state.recoveryW, state.recoveryH, state.recoveryOpen
     local recovery = Card(state.root, "", state.x0, state.recoveryTop, width, open and height or 42)
     DashboardDisclosure(recovery, "Display & recovery", open, "dashboardRecoveryOpen", width, function(head)
-        if width >= 520 then Pill(head, "Factory reset hidden", 14, -11, 110, T.colors.accent2) end
+        if width >= 520 then
+            local pill = Pill(head, "Factory reset hidden", 14, -11, 110, T.colors.accent2)
+            pill:SetShown(not open)
+            recovery._msuf2ClosedPill = pill
+        end
     end, "display_recovery.disclosure")
     RegisterDashboardCard(state, "dashboardRecoveryOpen", recovery, height, function(body)
         Dashboard.BuildRecoveryBody(state, body)
@@ -1356,7 +1361,7 @@ function Dashboard.BuildScalingColumns(state, ctx, scaling)
     })
     local RefreshMenuScale, LayoutMenuScale = BuildScaleColumn(scaling, colW, {
         index = menuIndex, top = menuTop, label = "MSUF Menu Scale", settingKey = "general.slashMenuScale",
-        help = "Changes only this configuration menu window.",
+        help = "Changes this configuration menu window (also in the bottom-right footer).",
         semanticPath = "scaling.menu",
         minPct = MENU_SCALE_MIN_PERCENT, maxPct = MENU_SCALE_MAX_PERCENT, stepPct = MENU_SCALE_STEP_PERCENT,
         pending = pending, key = "menu", applied = AppliedMenuScale, current = PendingMenuScale,

@@ -63,6 +63,8 @@ local GROUP_RESET_INFO = ResetInfo("Group Frames", "group",
 )
 local PAGE_RESET_INFO = {
     gf_editor = GROUP_RESET_INFO,
+    frame_defaults = ResetInfo("Frame Defaults", "frameDefaults",
+        "shared Frame Defaults (bar textures, gradients, outlines, fonts, castbar and aura appearance defaults) while keeping per-frame positions"),
     opt_bars = ResetInfo("Bars", "bars", "shared bar textures, gradients, rounded frame corners, absorb display, outlines, highlight borders, " ..
         "power smoothing and all per-unit/group bar overrides"),
     opt_fonts = ResetInfo("Fonts", "fonts", "shared font family, text style, name/power text coloring, name shortening and all per-unit/group font overrides"),
@@ -443,9 +445,20 @@ end
 local function ResetModulesPage(db, defaults)
     ResetRootFiltered(db, defaults, "general", function(key) return MODULES_GENERAL_KEYS[key] == true end)
 end
+local function ResetFrameDefaultsPage(db, defaults)
+    ResetRootFiltered(db, defaults, "general", function(key)
+        return BARS_GENERAL_KEYS[key] == true or BARS_SCOPE_KEYS[key] == true
+            or FONT_GENERAL_KEYS[key] == true
+            or CASTBAR_GENERAL_KEYS[key] == true or (IsCastbarKey(key) and not IsColorKey(key))
+    end)
+    ResetRootFiltered(db, defaults, "bars", function(key) return BARS_TABLE_KEYS[key] == true end)
+    ResetKeySet(db, defaults, FONT_ROOT_KEYS)
+    RetireLegacyUnitAliases(db)
+end
 local PAGE_RESET_HANDLERS = {
     unit = function(db, defaults, info) ResetUnitPage(db, defaults, info.unit) end,
     group = ResetGroupFrames,
+    frameDefaults = ResetFrameDefaultsPage,
     bars = ResetBarsPage,
     fonts = ResetFontsPage,
     auraAppearance = ResetAuraAppearancePage,
@@ -619,8 +632,9 @@ local function ApplyAfterPageReset(pageKey, info)
     end
     if kind == "group" then
         ApplyGroupPageResetRuntime(reason)
-    elseif kind == "bars" or kind == "fonts" or kind == "colors" or kind == "misc" then
-        ApplyGroupScopedResetRuntime(kind, reason)
+    elseif kind == "bars" or kind == "fonts" or kind == "colors" or kind == "misc" or kind == "frameDefaults" then
+        ApplyGroupScopedResetRuntime(kind == "frameDefaults" and "bars" or kind, reason)
+        if kind == "frameDefaults" then ApplyGroupScopedResetRuntime("fonts", reason) end
     end
     if kind == "modules" then MSUF.Require("MSUF_ApplyModules", FILE)() end
     FlushApplyServiceNow()

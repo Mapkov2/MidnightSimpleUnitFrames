@@ -615,7 +615,15 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
         local reset = T.Button(holder, "Use frame default", 120, 20, { history = false, noSearch = true })
         local copy = T.Button(holder, "Copy to…", 80, 20, { history = false, noSearch = true })
         local applyAll = T.Button(holder, "Apply to all", 88, 20, { history = false, noSearch = true })
-        M.AddTooltip(applyAll, "Apply to all", "Save this setting as the Frame Default for all frames that follow defaults.", { hook = true })
+        M.AddTooltip(applyAll, "Apply to all",
+            "Promotes this value to Frame Defaults for all frames that follow defaults. Press Undo to revert.", { hook = true })
+        local mark = holder.CreateTexture and holder:CreateTexture(nil, "OVERLAY")
+        if mark then
+            mark:SetColorTexture(0.98, 0.74, 0.26, 0.95)
+            mark:SetWidth(2)
+            mark:SetPoint("TOPLEFT", holder, "TOPLEFT", -6, -2)
+            mark:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", -6, 2)
+        end
         M.MarkRuntimeControlComponent(reset, widget)
         M.MarkRuntimeControlComponent(copy, widget)
         M.MarkRuntimeControlComponent(applyAll, widget)
@@ -634,12 +642,15 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
             M.RunWithHistory(M.Format("Apply %s to all", M.Tr(setting.label)), "style-apply-all:" .. scope .. ":" .. field, function()
                 PromoteToDefault(scope, kind, field)
             end)
+            if M.ShowStatusFeedback then
+                M.ShowStatusFeedback(M.Format("Saved %s as Frame Default (Undo available)", M.Tr(setting.label)), "ok", 2.0, true)
+            end
             ui:RefreshSelection()
         end)
         copy:HookScript("OnHide", function()
             if ui.styleCopy and ui.styleCopy.anchor == copy then ui.styleCopy.popup.Hide() end
         end)
-        holder.styleDefault, holder.styleCopy, holder.styleApplyAll = reset, copy, applyAll
+        holder.styleDefault, holder.styleCopy, holder.styleApplyAll, holder.styleCustomMark = reset, copy, applyAll, mark
     end
     function holder.RefreshStyleActions()
         local show = Available() == true
@@ -649,6 +660,7 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
         holder.styleDefault:SetShown(show)
         holder.styleCopy:SetShown(show)
         holder.styleApplyAll:SetShown(show)
+        if holder.styleCustomMark then holder.styleCustomMark:SetShown(show) end
         local extra = show and LayoutButtons() or 0
         holder:SetHeight(height + extra)
         return true

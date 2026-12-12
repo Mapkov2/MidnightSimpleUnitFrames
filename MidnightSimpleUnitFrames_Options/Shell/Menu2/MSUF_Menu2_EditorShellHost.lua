@@ -33,20 +33,33 @@ end
 local function ActionCaption(action)
     return action.localizedLabel and action.label or M.TranslateText(action.label)
 end
-local function HeaderAction(ui)
-    local button = ui.headerAction
-    if not button then return end
-    local action = ui.mod.adapter.HeaderAction(ui.scope, ui)
+local function PaintHeaderButton(button, action)
     button.action = action
     button:SetShown(action ~= nil)
     if action then
         M.Theme.SetTranslatedText(button._msuf2Label, ActionCaption(action))
-        M.Theme.FitButtonWidth(button, 120)
+        M.Theme.FitButtonWidth(button, action.minWidth or 120)
         local enabled = action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled())
         W.SetControlEnabled(button, enabled == true)
         if action.tip and not button._msuf2HeaderTipSet then
             button._msuf2HeaderTipSet = true
             M.AddTooltip(button, action.tip[1], action.tip[2], { hook = true })
+        end
+    end
+end
+local function HeaderAction(ui)
+    if ui.headerAction and ui.mod.adapter.HeaderAction then
+        PaintHeaderButton(ui.headerAction, ui.mod.adapter.HeaderAction(ui.scope, ui))
+    end
+    if ui.headerSecondaryAction and ui.mod.adapter.HeaderSecondaryAction then
+        PaintHeaderButton(ui.headerSecondaryAction, ui.mod.adapter.HeaderSecondaryAction(ui.scope, ui))
+        if ui.headerSecondaryAction:IsShown() then
+            ui.headerSecondaryAction:ClearAllPoints()
+            if ui.headerAction and ui.headerAction:IsShown() then
+                ui.headerSecondaryAction:SetPoint("RIGHT", ui.headerAction, "LEFT", -6, 0)
+            else
+                ui.headerSecondaryAction:SetPoint("TOPRIGHT", ui.head, "TOPRIGHT", -12, -14)
+            end
         end
     end
 end
@@ -67,7 +80,17 @@ function host.EditorTopBar.Header(ctx, builder, mod, opts)
             end
         end
     end
-    local rightWidth = actionWidth + 8
+    local secondaryWidth, secondaryRole = 0, "reset"
+    if mod.adapter.HeaderSecondaryAction then
+        for _, scope in ipairs(mod.spec.scopes) do
+            local action = mod.adapter.HeaderSecondaryAction(scope, ui)
+            if action then
+                secondaryWidth = math.max(secondaryWidth, M.Theme.MeasureTabWidth(ActionCaption(action), action.minWidth or 90))
+                if action.role then secondaryRole = action.role end
+            end
+        end
+    end
+    local rightWidth = actionWidth + (secondaryWidth > 0 and (secondaryWidth + 6) or 0) + 8
     local values = mod.adapter.ScopeTabs(ui)
     local subtitle = mod.adapter.HeaderSubtitle and mod.adapter.HeaderSubtitle(ui) or nil
     local head
@@ -106,8 +129,14 @@ function host.EditorTopBar.Header(ctx, builder, mod, opts)
         action:SetScript("OnClick", ClickHeaderAction)
         action:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -14)
         ui.headerAction = action
-        HeaderAction(ui)
     end
+    if mod.adapter.HeaderSecondaryAction then
+        local secondary = W.RoleButton(head, "", secondaryRole, secondaryWidth, 24)
+        secondary._msuf2SkipHistoryCheckpoint = true
+        secondary:SetScript("OnClick", ClickHeaderAction)
+        ui.headerSecondaryAction = secondary
+    end
+    if ui.headerAction or ui.headerSecondaryAction then HeaderAction(ui) end
     if W.AttachStickyPageHeader then W.AttachStickyPageHeader(head, { ctx = ctx, builder = builder, gap = 8 }) end
     return ui
 end

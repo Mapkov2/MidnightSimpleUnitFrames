@@ -100,7 +100,7 @@ function Build.Aura(ctx, b)
     CP.BuildDispelColorControls(ctx, dispel)
     local sharedNote = "Timer and Dispel colors are shared by live unit/group auras and every preview. "
         .. "Icon border and shadow colors live in %s, scoped by Aura type."
-    W.Text(auras, M.Format(sharedNote, M.NavPath("auras3_styling")), 24, -786, w - 48, T.colors.muted)
+    W.Text(auras, M.Format(sharedNote, M.NavPath("frame_defaults", "Auras")), 24, -786, w - 48, T.colors.muted)
     ResetAt(auras, Parts.AURA_RESET, 24, -838, 150)
     M.TrackRefresh(ctx, RefreshColorSamples)
 end

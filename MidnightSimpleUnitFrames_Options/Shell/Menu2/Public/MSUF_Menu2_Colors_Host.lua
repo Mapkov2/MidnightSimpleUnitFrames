@@ -118,9 +118,10 @@ function Host.RegisterSuite()
     }
     COLOR_CATEGORY_ORDER[#COLOR_CATEGORY_ORDER + 1] = "suite"
     COLOR_CATEGORY_SECTIONS.suite = {
-        "colors_suite_editors", "colors_suite_cooldownManager", "colors_suite_buffReminders",
-        "colors_suite_combat", "colors_suite_indicators", "colors_suite_navigation",
-        "colors_suite_minimap", "colors_suite_actionbars", "colors_suite_damageMeter", "colors_suite_skin",
+        "colors_suite_skin", "colors_suite_actionbars", "colors_suite_minimap", "colors_suite_nameplates",
+        "colors_suite_chat", "colors_suite_damageMeter", "colors_suite_bags", "colors_suite_dataTexts",
+        "colors_suite_cooldownManager", "colors_suite_buffReminders", "colors_suite_hud", "colors_suite_qol",
+        "colors_suite_editors", "colors_suite_combat", "colors_suite_indicators", "colors_suite_navigation",
     }
     for _, sectionId in ipairs(COLOR_CATEGORY_SECTIONS.suite) do COLOR_SECTION_CATEGORY[sectionId] = "suite" end
     COLOR_CATEGORY_BUILDERS.suite = function(colorCtx, inner)

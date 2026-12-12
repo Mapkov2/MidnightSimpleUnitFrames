@@ -725,9 +725,20 @@ local function ResetAllFrameOverrides(ui)
     })
 end
 
+function adapter.HeaderSecondaryAction(scope)
+    if scope == "all frames" then return nil end
+    return {
+        label = "Reset this frame",
+        role = "reset",
+        minWidth = 100,
+        click = function() M.ShowPageResetConfirm("uf_" .. scope) end,
+    }
+end
+
 local defaultsTabs = { { value = "all frames", text = labels["all frames"] } }
 local defaultsAdapter = {}
 for key, value in pairs(adapter) do defaultsAdapter[key] = value end
+defaultsAdapter.HeaderSecondaryAction = nil
 defaultsAdapter.KeepGroupOrder = true
 defaultsAdapter.NoPinGlobal = true
 function defaultsAdapter.ScopeTabs() return defaultsTabs end
@@ -759,7 +770,7 @@ local function BindRefresh(ctx, ui)
 end
 
 function Editor.Attach(ctx, scope, part)
-    local ui = M.EditorShell.Attach(ctx, { module = "unitframes", scope = scope or UNIT_SCOPES[1], part = part, preview = Preview, title = "Unit Frames" })
+    local ui = M.EditorShell.Attach(ctx, { module = "unitframes", scope = scope or UNIT_SCOPES[1], part = part, preview = Preview, title = "Unitframes" })
     BindRefresh(ctx, ui)
     return ui
 end

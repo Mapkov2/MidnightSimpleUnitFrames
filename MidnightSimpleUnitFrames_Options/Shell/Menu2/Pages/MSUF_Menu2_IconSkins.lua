@@ -770,10 +770,10 @@ local function BuildCastbarShapes(P, b, section)
             local meta = Meta("castbar_shape." .. row.unit)
             meta.settingKey, meta.scope = "general." .. row.key, row.unit
             meta.keywords = { "Castbar", "Icon Shape", row.label }
-            local dropdown = BindDropdown(P.ctx, section, row.label, 24, y, M.IconShapeValues(), max(140, width - 220),
+            local dropdown = BindDropdown(P.ctx, section, row.label, 24, y, M.IconShapeValues(), max(140, width - 170),
                 function() return MSUF.Castbars.Visuals.IconShape(M.GetGeneralDB(), row.prefix) end, SetShape, meta)
-            local reset = W.Button(section, "Reset section", 140)
-            W.MoveWidget(reset, section, max(176, width - 164), y - 18)
+            local reset = W.Button(section, "Reset", 90)
+            W.MoveWidget(reset, section, max(176, width - 114), y - 18)
             reset:SetScript("OnClick", function() SetShape(RECTANGLE) end)
             W.SetControlsDisabledReason({ dropdown, reset }, function() return CastShapeReason(row) end)
             M.TrackRefresh(P.ctx, M.BindGateGroup(P.ctx, nil, {

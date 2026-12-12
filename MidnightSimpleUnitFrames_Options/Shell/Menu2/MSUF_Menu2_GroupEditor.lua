@@ -384,7 +384,67 @@ function adapter.BindPresence(ui, part, check)
 end
 local paletteParts = { "Whole group", "Health", "Frame Outline" }
 -- Painted again with every control write, so the action is made once per scope.
-local moveActions, syncLookActions, textColorActions = {}, {}, {}
+local moveActions, syncLookActions, resetGroupActions, textColorActions = {}, {}, {}, {}
+local function ResetSingleGroupScope(scope)
+    if M.BlockCombatAction() then return end
+    local label = byScope[scope] or scope
+    local key = "gf_" .. scope
+    M.ShowPrompt("MSUF2_GROUP_SCOPE_RESET_CONFIRM", {
+        text = M.Format("Reset %s to defaults?\n\nOther group scopes stay unchanged.", M.Tr(label)),
+        onAccept = function()
+            local defaults = MSUF.MSUF_CreateFactoryDefaultProfile and MSUF.MSUF_CreateFactoryDefaultProfile()
+            if type(defaults) ~= "table" then return end
+            local db = M.EnsureDB()
+            M.RunWithHistory(M.Format("Reset %s", M.Tr(label)), "group:reset-scope:" .. scope, function()
+                local src = defaults[key]
+                db[key] = {}
+                if type(src) == "table" then
+                    for k, v in pairs(src) do db[key][k] = M.DeepCopy(v) end
+                end
+                local gf = MSUF and MSUF.GF
+                if gf and gf.InvalidateConfCache then gf.InvalidateConfCache() end
+                M.GroupPage.QueueGF(scope, "layout")
+                M.GroupPage.QueueGF(scope, "visual")
+                M.GroupPage.QueueGF(scope, "font")
+                M.GroupPage.RefreshGFPreview()
+            end)
+            local current = M.cache[PAGE] and M.cache[PAGE].editorUI
+            if current then
+                M.GroupPage.RefreshContext(current.ctx)
+                current:RefreshSelection()
+            end
+            if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Format("%s reset", M.Tr(label)), "ok", 1.5, true) end
+        end,
+    })
+end
+
+local GroupFrameSize = { label = "Member frame" }
+function GroupFrameSize.Read(box)
+    local scope = Editor.CurrentScope()
+    if not (scope and IsGroupOwner(scope)) then return nil end
+    local gf = M.GroupPage.GF()
+    local conf = gf and gf.GetConf and gf.GetConf(scope)
+    if not conf then return nil end
+    return tonumber(conf.width) or 120, tonumber(conf.height) or 46, conf.enabled ~= false
+end
+function GroupFrameSize.Limits(axis)
+    if axis == "w" then return 40, 400 end
+    return 12, 200
+end
+function GroupFrameSize.Write(box, axis, value)
+    local scope = Editor.CurrentScope()
+    if not (scope and IsGroupOwner(scope)) then return end
+    local field = axis == "w" and "width" or "height"
+    local label = M.Tr(axis == "w" and "Width" or "Height")
+    M.CaptureHistory(label, "gf_" .. scope .. ":frame_size:" .. label, function()
+        local gf = M.GroupPage.GF()
+        local conf = gf and gf.GetConf and gf.GetConf(scope)
+        if not conf then return end
+        conf[field] = value
+        M.GroupPage.QueueGF(scope, "layout")
+        M.GroupPage.RefreshGFPreview()
+    end)
+end
 function adapter.Actions(part, scope, ui)
     if part.key == "Whole group" then
         -- The palette also sets the health and outline colors, rows of their own parts: this part's list leaves out its own rows only.
@@ -484,6 +544,22 @@ function adapter.HeaderAction(scope, ui)
         ui.groupCopy.Show(button)
     end }
 end
+function adapter.HeaderSecondaryAction(scope)
+    if not (IsGroupOwner(scope) or scope == "priority") then return nil end
+    local reset = resetGroupActions[scope]
+    if not reset then
+        reset = {
+            label = M.Format("Reset %s", M.Tr(byScope[scope] or scope)),
+            localizedLabel = true,
+            role = "reset",
+            minWidth = 96,
+            tip = { "Reset this group", "Resets only this group scope to defaults. Other group tabs stay unchanged." },
+            click = function() ResetSingleGroupScope(scope) end,
+        }
+        resetGroupActions[scope] = reset
+    end
+    return reset
+end
 local function FitPriority(ui)
     local width = ui.groupHost:GetWidth()
     if not ui.priorityTools or not width or width <= 0 or ui.scope ~= "priority" then return end
@@ -542,6 +618,7 @@ local function CreateBox(ui)
     ui.groupBox:SetAllPoints(ui.groupHost)
     ui.groupBox:SetClipsChildren(true)
     M.PreviewSelectionBar.ShowFrameOnly(ui.groupBox, ui.groupBox._stage)
+    M.PreviewSelectionBar.SetFrameSize(ui.groupBox, GroupFrameSize)
     ui.groupBox:HookScript("OnSizeChanged", FitGroupTools)
     local box = ui.groupBox
     local function ReflowOpenLayers()
@@ -683,7 +760,7 @@ end
 local function Build(ctx)
     if ctx.hiddenBuild then return end
     if IsGroupOwner(nextScope) then lastOwner = nextScope end
-    local ui = M.EditorShell.Attach(ctx, { module = "groupframes", scope = nextScope, title = "Group Frames",
+    local ui = M.EditorShell.Attach(ctx, { module = "groupframes", scope = nextScope, title = "Party/Raid Frames",
         preview = function(editor, parent)
             editor.groupHost = CreateFrame("Frame", nil, parent)
             return { frame = editor.groupHost }
@@ -699,7 +776,7 @@ local function Build(ctx)
         end
     end)
 end
-M.RegisterPage(PAGE, { title = "Group Frames", build = Build, refreshInPlace = true })
+M.RegisterPage(PAGE, { title = "Party/Raid Frames", build = Build, refreshInPlace = true })
 function Editor.ResolveCompanion(owner, page, exact)
     return Sections.Resolve(owner, page, exact, Parts)
 end

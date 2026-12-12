@@ -1251,6 +1251,14 @@ function Inspector.Build(ui)
     ui.basicButton = ModeButton(ui, "basics", "Basics", nil, 68)
     ui.allButton = ModeButton(ui, "all", "Full list", ui.basicButton, 108)
     ui.inspectorPanel, ui.inspectorChild = ScrollPanel(panel, 92)
+    local hint = T.Font(panel, "GameFontDisableSmall", "", T.colors.muted, "control")
+    hint:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 10, 6)
+    hint:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -10, 6)
+    hint:SetJustifyH("LEFT")
+    hint:SetWordWrap(false)
+    T.SetTranslatedText(hint, Tr("Position and size are edited in the preview bar."))
+    hint:Hide()
+    ui.previewFootHint = hint
     ui.rowCaches = {}
     ui.inspectorPanel:HookScript("OnVerticalScroll", function() Inspector.PaintRows(ui) end)
     ui.inspectorPanel._msuf2SnapScroll = function(target, delta) return SnapScroll(ui, target, delta) end
@@ -1814,23 +1822,40 @@ function Inspector.RefreshReset(ui)
     end
     button:Show()
 end
--- The part reset and the rows under it: they start below the Basics and All buttons or the reset, whichever shows.
-function Inspector.PaintReset(ui)
-    Inspector.RefreshReset(ui)
-    local top = (ui.basicButton:IsShown() or ui.resetPart and ui.resetPart:IsShown()) and 92 or 60
-    ui.inspectorPanel:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 6, -top)
-end
--- Whatever re-reads the saved state (a refresh, a scope change, the page showing again) ends the entries kept for the parts.
-function Inspector.Invalidate(ui) ui.entriesEpoch = (ui.entriesEpoch or 0) + 1 end
 -- Rows whose place is a handle of the preview are listed by what that preview shows, which no refresh announces.
 local function FollowsPreview(ui, part)
     local adapter = ui.mod.adapter
     if not adapter.PreviewField or adapter.PreviewBound and not adapter.PreviewBound(ui) then return false end
-    for _, setting in ipairs(part.settings or {}) do
-        if setting.geometry then return true end
+    local has = part._msufHasGeometry
+    if has == nil then
+        has = false
+        for _, setting in ipairs(part.settings or {}) do
+            if setting.geometry then has = true break end
+        end
+        part._msufHasGeometry = has
     end
-    return false
+    return has
 end
+-- The part reset and the rows under it: they start below the Basics and All buttons or the reset, whichever shows.
+function Inspector.PaintReset(ui)
+    Inspector.RefreshReset(ui)
+    local top = (ui.basicButton:IsShown() or ui.resetPart and ui.resetPart:IsShown()) and 92 or 60
+    if ui.inspectorPanelTop ~= top then
+        ui.inspectorPanelTop = top
+        ui.inspectorPanel:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 6, -top)
+    end
+    if ui.previewFootHint then
+        local part = ui.partByKey and ui.partByKey[ui.inspectedKey]
+        local showHint = part ~= nil and FollowsPreview(ui, part)
+        if ui.previewHintShown ~= showHint then
+            ui.previewHintShown = showHint
+            ui.previewFootHint:SetShown(showHint)
+            ui.inspectorPanel:SetPoint("BOTTOMRIGHT", ui.inspector, "BOTTOMRIGHT", -6, showHint and 22 or 6)
+        end
+    end
+end
+-- Whatever re-reads the saved state (a refresh, a scope change, the page showing again) ends the entries kept for the parts.
+function Inspector.Invalidate(ui) ui.entriesEpoch = (ui.entriesEpoch or 0) + 1 end
 -- A part picked again lists the entries it listed last time: the build's marks on the tab buttons are replayed. A revealed or
 -- inspected setting, and a part whose rows follow the preview (geometry), always build anew. A menu data change no refresh reached
 -- (the Suite loading after the menu, a write that only marks the menu dirty) ends them too. The colors the part's palette sets

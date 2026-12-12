@@ -164,7 +164,10 @@ local function AddTooltip(widget, title, body, opts)
     local owner = opts.owner or "ANCHOR_RIGHT"
     local titleColor = opts.titleColor or { 1, 1, 1 }
     local bodyColor = opts.bodyColor or { 0.80, 0.86, 1.00 }
-    local function ResolveText(value, ownerFrame) return type(value) == "function" and value(ownerFrame) or value end
+    local function ResolveText(value, ownerFrame)
+        if type(value) == "function" then return value(ownerFrame) end
+        return value
+    end
     -- The first explicit tooltip claims the widget, so the search layer's
     -- automatic help tooltip never doubles it; an automatic one yields to a
     -- later explicit call (its handler then stays silent).

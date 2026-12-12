@@ -404,6 +404,18 @@ function Render.Install(box, ctx, deps)
         -- corners cannot all be reached by clicking, so keyboard traversal is
         -- the only way to select what sits underneath. It also works with
         -- nothing selected yet, and never while an edit box has focus.
+        if key == "ESCAPE" and not focusFrame then
+            if self._selectedHandle and M.PreviewSelectionBar then
+                M.PreviewSelectionBar.SelectHandle(self, nil)
+                if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
+                return
+            elseif (self._manualZoom ~= nil or (self._zoomPanX or 0) ~= 0 or (self._zoomPanY or 0) ~= 0) and self._zoomFitButton then
+                local click = self._zoomFitButton.GetScript and self._zoomFitButton:GetScript("OnClick")
+                if click then click(self._zoomFitButton) end
+                if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
+                return
+            end
+        end
         if key == "TAB" and not focusFrame and M.PreviewSelectionBar then
             if M.PreviewSelectionBar.CycleHandle(self, IsShiftKeyDown and IsShiftKeyDown()) then
                 if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end

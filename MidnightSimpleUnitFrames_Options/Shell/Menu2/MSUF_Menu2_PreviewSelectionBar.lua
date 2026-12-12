@@ -288,11 +288,13 @@ local function SetFrameMode(bar, on)
     bar.frameMode = on
     bar.axisX.title:SetText(on and "W" or "X")
     bar.axisY.title:SetText(on and "H" or "Y")
-    for _, edit in ipairs({ bar.editX, bar.editY }) do
-        edit.isSize = on
-        edit:SetNumeric(on)
-        edit:SetMaxLetters(on and 3 or 6)
-    end
+    local limit = on and 3 or 6
+    local ex, ey = bar.editX, bar.editY
+    ex.isSize, ey.isSize = on, on
+    ex:SetNumeric(on)
+    ey:SetNumeric(on)
+    ex:SetMaxLetters(limit)
+    ey:SetMaxLetters(limit)
 end
 
 function SB.Refresh(box)
@@ -718,6 +720,21 @@ local function OpenButton(box, bar, btn)
     return btn
 end
 
+local function AttachBarTooltips(box, bar, resetBtn, editX, editY)
+    if not M.AddTooltip then return end
+    M.AddTooltip(resetBtn, "Reset offset", "Puts the selected element back to its default X/Y offset.", { hook = true })
+    local function Tip(offset, frame) return function() return bar.frameMode and frame or offset end end
+    M.AddTooltip(editX, Tip("Exact X offset", "Frame width"), Tip(
+        "Edits the selected child element's local X offset. Positive values move right. Arrow keys and dragging update the same offset.",
+        "Sets the width of this unit frame, the same value as Edit Mode's size field."), { hook = true })
+    M.AddTooltip(editY, Tip("Exact Y offset", "Frame height"), Tip(
+        "Edits the selected child element's local Y offset. Positive values move up. Arrow keys and dragging update the same offset.",
+        "Sets the height of this unit frame, the same value as Edit Mode's size field."), { hook = true })
+    M.AddTooltip(bar, "Preview bar",
+        "Click an element to position it, press Tab to cycle overlapping items, or Ctrl+wheel to zoom.",
+        { hook = true, enabled = function() return not bar.frameMode and not SelectedHandle(box) end })
+end
+
 function SB.Create(box, deps)
     if not box then return nil end
     box._msuf2SelectionDeps = deps or box._msuf2SelectionDeps or {}
@@ -807,38 +824,32 @@ function SB.Create(box, deps)
         SB.Refresh(box)
     end)
     bar.openButton, bar.resetButton = openBtn, resetBtn
-
-    if M.AddTooltip then
-        M.AddTooltip(resetBtn, "Reset offset", "Puts the selected element back to its default X/Y offset.", { hook = true })
-        -- While the frame provider answers, X/Y read as the frame's W/H.
-        local function Tip(offset, frame) return function() return bar.frameMode and frame or offset end end
-        M.AddTooltip(editX, Tip("Exact X offset", "Frame width"), Tip(
-            "Edits the selected child element's local X offset. Positive values move right. Arrow keys and dragging update the same offset.",
-            "Sets the width of this unit frame, the same value as Edit Mode's size field."), { hook = true })
-        M.AddTooltip(editY, Tip("Exact Y offset", "Frame height"), Tip(
-            "Edits the selected child element's local Y offset. Positive values move up. Arrow keys and dragging update the same offset.",
-            "Sets the height of this unit frame, the same value as Edit Mode's size field."), { hook = true })
-    end
+    AttachBarTooltips(box, bar, resetBtn, editX, editY)
 
     local function Shade(widget, enabled)
         if widget.SetEnabled then widget:SetEnabled(enabled) end
         if widget.SetAlpha then widget:SetAlpha(enabled and 1 or 0.45) end
     end
+    local function ShadeAxis(controls, on)
+        Shade(controls.edit, on)
+        controls:SetAlpha(on and 1 or 0.45)
+        controls.minusButton:SetEnabled(on)
+        controls.plusButton:SetEnabled(on)
+    end
     function bar:MSUF2SetAxesEnabled(enabled)
         enabled = enabled == true
-        for _, controls in ipairs({ stepX, stepY }) do
-            Shade(controls.edit, enabled)
-            controls:SetAlpha(enabled and 1 or 0.45)
-            controls.minusButton:SetEnabled(enabled)
-            controls.plusButton:SetEnabled(enabled)
-        end
+        ShadeAxis(stepX, enabled)
+        ShadeAxis(stepY, enabled)
     end
 
     -- keepAxes: the caller sets X/Y itself (the frame provider's W/H).
     function bar:MSUF2SetEnabled(enabled, keepAxes)
         enabled = enabled == true
         if self.openButton then Shade(self.openButton, enabled) end
-        Shade(self.resetButton, enabled)
+        if self.resetButton then
+            Shade(self.resetButton, enabled)
+            self.resetButton:SetShown(not keepAxes or enabled)
+        end
         if not keepAxes then self:MSUF2SetAxesEnabled(enabled) end
     end
 
@@ -963,7 +974,45 @@ function SB.ShowFrameOnly(box, canvas)
     box._manualZoom, box._zoomPanX, box._zoomPanY = nil, 0, 0
     box._msuf2ZoomLockDefaultPending, box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil, nil
     -- The group stage is a sibling frame over the box: lift the Preview Layers button above the canvas it sits on.
-    box._msuf2LayersButton:SetFrameLevel(canvas:GetFrameLevel() + 90)
+    local topLevel = canvas:GetFrameLevel() + 90
+    box._msuf2LayersButton:SetFrameLevel(topLevel)
+    local fitTarget = box._zoomFitButton or box.zoomFitButton
+    local helpTarget = box._zoomHelpButton or box.zoomHelpButton
+    if (fitTarget or helpTarget) and not box._msuf2CompactToolsBuilt then
+        box._msuf2CompactToolsBuilt = true
+        local T = Theme(box)
+        local function MiniBtn(text, w, tipTitle, tipBody, target)
+            if not target then return nil end
+            local btn = (T and T.Button and T.Button(box, text, w, 20))
+                or PixelLayoutRegion(CreateFrame("Button", nil, box, "BackdropTemplate"))
+            if T and T.CenterButtonLabel then T.CenterButtonLabel(btn) end
+            btn:SetScript("OnClick", function(self)
+                local click = target.GetScript and target:GetScript("OnClick")
+                if click then click(self) end
+            end)
+            if M.AddTooltip then M.AddTooltip(btn, tipTitle, tipBody, { hook = true }) end
+            return btn
+        end
+        local helpBtn = MiniBtn("?", 22, "Preview controls", "Show mouse and keyboard shortcuts for the preview.", helpTarget)
+        local fitBtn = MiniBtn("Fit", 34, "Fit preview", "Reset zoom and pan back to fit the frame.", fitTarget)
+        if helpBtn then
+            helpBtn:SetPoint("TOPRIGHT", box, "TOPRIGHT", -8, -8)
+            box._msuf2CompactHelpButton = helpBtn
+        end
+        if fitBtn then
+            if helpBtn then fitBtn:SetPoint("RIGHT", helpBtn, "LEFT", -4, 0)
+            else fitBtn:SetPoint("TOPRIGHT", box, "TOPRIGHT", -8, -8) end
+            box._msuf2CompactFitButton = fitBtn
+        end
+    end
+    if box._msuf2CompactHelpButton then
+        box._msuf2CompactHelpButton:SetFrameLevel(topLevel)
+        box._msuf2CompactHelpButton:Show()
+    end
+    if box._msuf2CompactFitButton then
+        box._msuf2CompactFitButton:SetFrameLevel(topLevel)
+        box._msuf2CompactFitButton:Show()
+    end
     local bar = box._msuf2SelectionBar
     bar:ClearAllPoints()
     bar:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 8, 8)
