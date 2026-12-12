@@ -206,6 +206,7 @@ local function HideBar(bar)
   if bar._msufShown ~= false then
     bar:SetShown(false)
     bar._msufShown = false
+    Layout.SyncClipHost(bar, false)
   end
 end
 
@@ -324,6 +325,7 @@ local function ShowValue(bar, maxValue, value, forceMax)
   if bar._msufShown ~= true then
     bar:SetShown(true)
     bar._msufShown = true
+    Layout.SyncClipHost(bar, true)
   end
 end
 
@@ -355,15 +357,18 @@ end
 -- existing geometry. Keep Blizzard's MissingHealthWithoutIncomingHeals clamp
 -- solely for that compiled exception; the common follow/follow path never
 -- creates or updates a calculator.
+local sharedMixedClampCalc
+local sharedOverAbsorbCalc
+
 local function ReadMixedFollowAbsorbs(frame, unit)
-  local calc = frame and frame._msufPredictionAbsorbClampCalc
+  local calc = sharedMixedClampCalc
   if not calc and CreateUnitHealPredictionCalculator and UnitGetDetailedHealPrediction then
     calc = CreateUnitHealPredictionCalculator()
     if calc then
       if calc.SetDamageAbsorbClampMode then
         calc:SetDamageAbsorbClampMode(ABSORB_MISSING)
       end
-      frame._msufPredictionAbsorbClampCalc = calc
+      sharedMixedClampCalc = calc
     end
   end
   if not (calc and UnitGetDetailedHealPrediction) then
@@ -546,12 +551,12 @@ end
 -- (UpdateGlowHealthFast), so the token is not probed a second time.
 local function ShowProtectedOverAbsorb(frame, holder, unit, stripeEnabled, unitPublic)
   if (unitPublic ~= true and issecretvalue(unit) == true) or not UnitGetDetailedHealPrediction then return false end
-  local calc = frame._msufPredictionOverAbsorbCalc
+  local calc = sharedOverAbsorbCalc
   if not calc then
     calc = CreateUnitHealPredictionCalculator and CreateUnitHealPredictionCalculator()
     if not (calc and calc.SetDamageAbsorbClampMode and calc.GetDamageAbsorbs) then return false end
     calc:SetDamageAbsorbClampMode(UnitDamageAbsorbClampMode and UnitDamageAbsorbClampMode.MissingHealth or 0)
-    frame._msufPredictionOverAbsorbCalc = calc
+    sharedOverAbsorbCalc = calc
   end
   local glow = holder._msufOverAbsorbGlowTexture
   if not (glow and glow.SetAlphaFromBoolean) then return false end
@@ -806,12 +811,20 @@ local function ClearBarValueCache(bar)
 end
 
 -- Preview writes and restores the native bars outside the live render cache.
+function Prediction.SyncPreviewBarShown(bar, shown)
+  if not bar then return end
+  local flag = shown == true
+  bar._msufShown = flag
+  Layout.SyncClipHost(bar, flag)
+end
+
 function Prediction.InvalidatePreviewBarValues(frame)
   for i = 1, #PREDICTION_BAR_DEFS do
     local bar = frame[PREDICTION_BAR_DEFS[i][2]]
     if bar then
       ClearBarValueCache(bar)
       bar._msufShown = bar:IsShown() == true
+      Layout.SyncClipHost(bar, bar._msufShown)
     end
   end
 end

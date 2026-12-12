@@ -884,19 +884,12 @@ function Power.Disable(frame)
   NotifyRoundedPowerBorder(frame, false)
 end
 
-function Power.Create(frame, spec)
-  if frame.targetPowerBar then return end
+local function EnsurePowerLossTrail(frame, bar, spec)
+  local trail = frame.powerLossTrail
+  if trail then return trail end
   local snapshotCount = frame.MSUFUnitKey == "player" and 12 or 1
   local createTrail = CreateLossTrailPool or CreateLossTrail
-  local trail = createTrail and createTrail(frame, (spec and spec.texture) or WHITE, 0, snapshotCount) or nil
-  local bar = PreparePixelLayoutLeaf(CreateFrame("StatusBar", nil, frame._msufHealthVisualRoot or frame))
-  bar:SetMinMaxValues(0, 100)
-  bar:SetValue(0)
-  bar:SetStatusBarTexture((spec and spec.texture) or WHITE)
-  frame.targetPowerBar = bar
-  frame.powerBar = bar
-  frame.Power = bar
-  frame.power = bar
+  trail = createTrail and createTrail(frame, (spec and spec.texture) or WHITE, 0, snapshotCount) or nil
   if trail then
     local pool = trail._msufLossTrailPool
     if pool then
@@ -912,6 +905,19 @@ function Power.Create(frame, spec)
     bar._msufPowerLossTrail = trail
     frame.powerLossTrail = trail
   end
+  return trail
+end
+
+function Power.Create(frame, spec)
+  if frame.targetPowerBar then return end
+  local bar = PreparePixelLayoutLeaf(CreateFrame("StatusBar", nil, frame._msufHealthVisualRoot or frame))
+  bar:SetMinMaxValues(0, 100)
+  bar:SetValue(0)
+  bar:SetStatusBarTexture((spec and spec.texture) or WHITE)
+  frame.targetPowerBar = bar
+  frame.powerBar = bar
+  frame.Power = bar
+  frame.power = bar
 
   -- Keep the background below the sibling loss trail. Anchoring still follows
   -- the StatusBar for embedded and detached geometry.
@@ -986,6 +992,9 @@ function Power.Apply(frame, spec, sample)
   local enabled = power.enabled == true
   local ebonMight = enabled and PowerShowsEbonMight(frame) or nil
   frame._msufPowerEbonMight = ebonMight
+  if not ebonMight and power.chunked == true and not frame.powerLossTrail then
+    EnsurePowerLossTrail(frame, bar, spec)
+  end
   local h = tonumber(power.height) or 3
   local detached = power.detached == true and true or nil
   frame._msufPowerBarDetached = detached
@@ -1155,8 +1164,15 @@ end
 
 local function UpdateAbsolute(frame, event, unit, animate)
   local bar = frame.targetPowerBar
-  local forceType = animate ~= true
-  local powerType, token, colorType, colorToken = ReadPowerTypeCached(bar, unit, forceType)
+  local powerType, token, colorType, colorToken
+  local displayMana = unit == "player" and ownership.displayMana == true
+  if animate == true and bar and bar._msufPowerTypeKnown == true
+    and bar._msufPowerTypeUnit == unit
+    and bar._msufPowerDisplayMana == displayMana then
+    powerType, token = bar._msufPowerType, bar._msufPowerToken
+  else
+    powerType, token, colorType, colorToken = ReadPowerTypeCached(bar, unit, animate ~= true)
+  end
   if event == "MSUF_DEPENDENT_TARGET_POLL" then
     SetColor(frame, false, powerType or colorType, token or colorToken, true, event)
   end
@@ -1176,12 +1192,10 @@ local function UpdateAbsolute(frame, event, unit, animate)
   local valueSecret = issecretvalue(value) == true
   local maxSecret = issecretvalue(maxValue) == true
   if not valueSecret then
-    value = value or 0
-    if not IsFiniteNumber(value) then value = 0 end
+    if type(value) ~= "number" or value ~= value or (value - value) ~= 0 then value = 0 end
   end
   if not maxSecret then
-    maxValue = maxValue or 1
-    if not IsFiniteNumber(maxValue) or maxValue <= 0 then maxValue = 1 end
+    if type(maxValue) ~= "number" or maxValue ~= maxValue or (maxValue - maxValue) ~= 0 or maxValue <= 0 then maxValue = 1 end
   end
   local cachedMinMax = bar._msufMinMax
   local maxChanged = false

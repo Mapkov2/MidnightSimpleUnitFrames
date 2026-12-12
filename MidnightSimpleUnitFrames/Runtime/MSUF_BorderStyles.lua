@@ -440,6 +440,7 @@ function B.Apply(pieces, target, edge, width, height, r, g, b, a, inset, nativeF
         pieces[7]:Hide()
         pieces[8]:Hide()
     end
+    pieces._msufShown = true
 end
 
 --- Blizzard's own border art (game files, not addon media) gets its look from
@@ -533,13 +534,15 @@ function B.ApplySlanted(pieces, target, edge, width, height, lt, lb, rt, rb, r, 
         pieces[i]:SetVertexColor(r, g, b, a)
         if i <= 4 or runs[i] > 0 then pieces[i]:Show() else pieces[i]:Hide() end
     end
+    pieces._msufShown = true
 end
 
 function B.Hide(pieces)
-    if not pieces then return end
+    if not pieces or pieces._msufShown == false then return end
     for i = 1, 8 do
         if pieces[i] then pieces[i]:Hide() end
     end
+    pieces._msufShown = false
 end
 
 MSUF.ExportPublic("MSUF_BorderStyles", B)

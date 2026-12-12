@@ -113,6 +113,7 @@ function Apply.Text(region, text)
   if issecretvalue(text) == true then
     region._aText = nil
     region._aTextPlain = nil
+    region._aFmtP = nil
     region:SetText(text)
     return
   end
@@ -123,6 +124,7 @@ function Apply.Text(region, text)
   region:SetText(text)
   region._aText = text
   region._aTextPlain = true
+  region._aFmtP = nil
 end
 
 function Apply.StatusColor(bar, r, g, b, a)
@@ -169,6 +171,7 @@ function Apply.Invalidate(region)
   region._aCTA = nil
   region._aText = nil
   region._aTextPlain = nil
+  region._aFmtP = nil
   region._aW = nil
   region._aH = nil
   region._aPt = nil

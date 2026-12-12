@@ -389,6 +389,19 @@ function Common.CopyBarValue(part, bar)
   if value ~= nil then part:SetValue(value) end
 end
 
+Common._OnLossTrailFinished = function(animation)
+  local trail = animation and animation.GetParent and animation:GetParent()
+  if not trail then return end
+  -- Style groups riding on this timeline (rising sparks) end with it.
+  local groups = trail._msufFxGroups
+  if groups then
+    for i = 1, #groups do groups[i]:Stop() end
+  end
+  trail._msufLossAnimating = nil
+  trail:Hide()
+  trail:SetAlpha(1)
+end
+
 local function CreateLossTrail(parent, texture, initialValue)
   if not parent then return nil end
   local trail = PreparePixelLayoutLeaf(CreateFrame("StatusBar", nil, parent._msufHealthVisualRoot or parent))
@@ -409,19 +422,27 @@ local function CreateLossTrail(parent, texture, initialValue)
     fade:SetToAlpha(0)
     fade:SetDuration(0.2)
     fade:SetOrder(2)
-    animation:SetScript("OnFinished", function()
-      -- Style groups riding on this timeline (rising sparks) end with it.
-      local groups = trail._msufFxGroups
-      if groups then
-        for i = 1, #groups do groups[i]:Stop() end
-      end
-      trail._msufLossAnimating = nil
-      trail:Hide()
-      trail:SetAlpha(1)
-    end)
+    animation:SetScript("OnFinished", Common._OnLossTrailFinished)
     trail._msufLossAnimation = animation
   end
   return trail
+end
+
+Common.ExpandLossTrailPool = function(root, parent, texture, initialValue, count)
+  count = tonumber(count) or 1
+  if not root or count <= 1 then return root end
+  local pool = root._msufLossTrailPool
+  if not pool then
+    pool = { root }
+    root._msufLossTrailPool = pool
+  end
+  for i = #pool + 1, count do
+    local trail = CreateLossTrail(parent, texture, initialValue)
+    if not trail then break end
+    trail._msufLossTrailRoot = root
+    pool[i] = trail
+  end
+  return root
 end
 
 local function CreateLossTrailPool(parent, texture, initialValue, count)
@@ -429,15 +450,7 @@ local function CreateLossTrailPool(parent, texture, initialValue, count)
   if count < 1 then count = 1 end
   local root = CreateLossTrail(parent, texture, initialValue)
   if not root or count == 1 then return root end
-  local pool = { root }
-  root._msufLossTrailPool = pool
-  for i = 2, count do
-    local trail = CreateLossTrail(parent, texture, initialValue)
-    if not trail then break end
-    trail._msufLossTrailRoot = root
-    pool[#pool + 1] = trail
-  end
-  return root
+  return Common.ExpandLossTrailPool(root, parent, texture, initialValue, count)
 end
 
 local function StopSingleLossTrailAnimation(trail)

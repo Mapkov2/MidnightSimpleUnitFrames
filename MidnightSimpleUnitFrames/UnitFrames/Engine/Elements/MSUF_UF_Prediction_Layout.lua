@@ -111,14 +111,43 @@ local function VisibleFollowBar(cfg, bar)
   return cfg and cfg.heal == true and bar and bar._msufShown == true and bar or nil
 end
 
+local function SyncClipHost(bar, shown)
+  local oldHost = bar._msufClipHost
+  local newHost = shown and bar._msufCurrentParent or nil
+  if newHost and not newHost._msufIsClipHost then
+    newHost = nil
+  end
+  if oldHost == newHost then
+    return
+  end
+  if oldHost then
+    local n = (oldHost._msufClipActiveCount or 1) - 1
+    if n <= 0 then
+      oldHost._msufClipActiveCount = 0
+      if oldHost.Hide then oldHost:Hide() end
+    else
+      oldHost._msufClipActiveCount = n
+    end
+  end
+  bar._msufClipHost = newHost
+  if newHost then
+    local n = (newHost._msufClipActiveCount or 0) + 1
+    newHost._msufClipActiveCount = n
+    if n == 1 and newHost.Show then newHost:Show() end
+  end
+end
+
 local function SetParentCached(bar, parent)
   if not (bar and parent and bar.GetParent) then
     return false
   end
+  bar._msufCurrentParent = parent
   if bar:GetParent() == parent then
+    if bar._msufShown == true then SyncClipHost(bar, true) end
     return false
   end
   bar:SetParent(parent)
+  if bar._msufShown == true then SyncClipHost(bar, true) end
   return true
 end
 
@@ -171,6 +200,9 @@ local function PreparePredictionClip(frame, healMode, absorbMode, isolateHealth)
     clip:EnableMouse(false)
     clip:SetAllPoints(hpBar)
     clip:SetClipsChildren(true)
+    clip._msufIsClipHost = true
+    clip._msufClipActiveCount = 0
+    if clip.Hide then clip:Hide() end
     frame._msufPredictionClip = clip
   elseif not hpBar._msufPredictionClipsChildren then
     hpBar:SetClipsChildren(true)
@@ -209,6 +241,9 @@ local function EnsureOverflowClip(frame, hpBar, vertical, reverse, alongSize)
     end
     if created.EnableMouse then created:EnableMouse(false) end
     created:SetClipsChildren(true)
+    created._msufIsClipHost = true
+    created._msufClipActiveCount = 0
+    if created.Hide then created:Hide() end
     clip = created
     frame._msufPredictionOverflowClip = clip
   end
@@ -551,6 +586,7 @@ return {
   InvalidateHpGeometry = InvalidateHpGeometry,
   EnsureHpGeometryHook = EnsureHpGeometryHook,
   PreparePredictionClip = PreparePredictionClip,
+  SyncClipHost = SyncClipHost,
   LayoutBar = LayoutBar,
   PredictionLayoutCurrent = PredictionLayoutCurrent,
   LayoutBarIfNeeded = LayoutBarIfNeeded,

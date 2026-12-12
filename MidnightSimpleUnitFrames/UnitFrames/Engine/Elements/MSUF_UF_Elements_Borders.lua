@@ -943,6 +943,7 @@ local function SetBorder(frame, show, r, g, b, a)
     frame._msufBorderTrueOutlineWidth = nil
     frame._msufBorderTrueOutlineHeight = nil
   end
+  local vertexTinted = frame._msufBorderVertexTinted == true
   for i = 1, #EDGE_KEYS do
     local edge = frame.MSUFBorderEdges[EDGE_KEYS[i]]
     if edge then
@@ -956,7 +957,7 @@ local function SetBorder(frame, show, r, g, b, a)
             -- or highlight colour, matching the shaped renderer and preview.
             edge:SetVertexColor(r, g, b, a)
           else
-            edge:SetVertexColor(1, 1, 1, 1)
+            if vertexTinted then edge:SetVertexColor(1, 1, 1, 1) end
             edge:SetColorTexture(r, g, b, a)
           end
         end
@@ -965,6 +966,9 @@ local function SetBorder(frame, show, r, g, b, a)
         end
       end
     end
+  end
+  if not pieces and colorChanged then
+    frame._msufBorderVertexTinted = (texture and stretchedTexture) and true or nil
   end
 end
 

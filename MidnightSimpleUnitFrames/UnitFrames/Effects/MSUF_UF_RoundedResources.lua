@@ -202,6 +202,17 @@ end
 
 RoundedSurface.ApplyClassPower = ApplyClassPowerRounded
 
+local function SetAltManaBorderEdgesShown(border, shown)
+  local edges = border and border._edges
+  if edges then
+    for i = 1, 4 do
+      if shown then edges[i]:Show() else edges[i]:Hide() end
+    end
+  elseif border and border.SetBackdropBorderColor then
+    border:SetBackdropBorderColor(0, 0, 0, shown and 1 or 0)
+  end
+end
+
 local function ClearAltManaRounded(AM)
   local container = AM and AM.container
   if not container then return end
@@ -210,7 +221,7 @@ local function ClearAltManaRounded(AM)
   if edge and edge._msufRAMActive then
     edge._msufRAMActive = nil
     edge:Hide()
-    AM._border:SetBackdropBorderColor(0, 0, 0, 1)
+    SetAltManaBorderEdgesShown(AM._border, true)
     AM._border:Show()
   end
 end
@@ -267,7 +278,7 @@ local function ApplyAltManaRounded(AM, masterEnabled)
           edge._msufRAMActive = true
           edge:SetVertexColor(0, 0, 0, 1)
           edge:Show()
-          border:SetBackdropBorderColor(0, 0, 0, 0)
+          SetAltManaBorderEdgesShown(border, false)
           border:Show()
         end
         return true

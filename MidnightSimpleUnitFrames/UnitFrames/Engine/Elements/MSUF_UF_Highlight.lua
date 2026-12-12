@@ -16,7 +16,6 @@ local Highlight = {}
 MSUF.Highlight = Highlight
 
 local WHITE8 = "Interface\\Buttons\\WHITE8x8"
-local BACKDROP_TEMPLATE = (BackdropTemplateMixin and "BackdropTemplate") or nil
 
 local cfgEnabled = true
 local cfgR, cfgG, cfgB = 1, 1, 1
@@ -168,21 +167,62 @@ local function HideGradient(hb)
   end
 end
 
+local function EnsureBorderEdges(hb)
+  local edges = hb._msufBorderEdges
+  if not edges then
+    edges = {
+      top = PixelLayoutRegion(hb:CreateTexture(nil, "OVERLAY")),
+      bottom = PixelLayoutRegion(hb:CreateTexture(nil, "OVERLAY")),
+      left = PixelLayoutRegion(hb:CreateTexture(nil, "OVERLAY")),
+      right = PixelLayoutRegion(hb:CreateTexture(nil, "OVERLAY")),
+    }
+    edges.top:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0)
+    edges.top:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, 0)
+    edges.bottom:SetPoint("BOTTOMLEFT", hb, "BOTTOMLEFT", 0, 0)
+    edges.bottom:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", 0, 0)
+    hb._msufBorderEdges = edges
+  end
+  if hb._msufBorderEdgeSize ~= cfgSize then
+    edges.top:SetHeight(cfgSize)
+    edges.bottom:SetHeight(cfgSize)
+    edges.left:ClearAllPoints()
+    edges.left:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, -cfgSize)
+    edges.left:SetPoint("BOTTOMLEFT", hb, "BOTTOMLEFT", 0, cfgSize)
+    edges.left:SetWidth(cfgSize)
+    edges.right:ClearAllPoints()
+    edges.right:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, -cfgSize)
+    edges.right:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", 0, cfgSize)
+    edges.right:SetWidth(cfgSize)
+    hb._msufBorderEdgeSize = cfgSize
+  end
+  for _, tex in pairs(edges) do
+    tex:SetColorTexture(cfgR, cfgG, cfgB, 1)
+    tex:Show()
+  end
+end
+
+local function HideBorderEdges(hb)
+  local edges = hb and hb._msufBorderEdges
+  if type(edges) ~= "table" then return end
+  for _, tex in pairs(edges) do
+    if tex and tex.Hide then tex:Hide() end
+  end
+end
+
 local function ApplyHighlightVisual(hb)
   if cfgStyle == "GRADIENT" and hb.CreateTexture then
-    if hb.SetBackdrop then hb:SetBackdrop(nil) end
+    HideBorderEdges(hb)
     EnsureGradient(hb)
-  else
+  elseif hb.CreateTexture then
     HideGradient(hb)
-    if hb.SetBackdrop then PixelLayoutRegion(hb, "SetBackdrop", { edgeFile = WHITE8, edgeSize = cfgSize }) end
-    if hb.SetBackdropBorderColor then hb:SetBackdropBorderColor(cfgR, cfgG, cfgB, 1) end
+    EnsureBorderEdges(hb)
   end
 end
 
 local function EnsureHighlight(frame)
   local hb = frame._msufHL
   if not hb then
-    hb = PixelLayoutRegion(CreateFrame("Frame", nil, frame._msufHealthVisualRoot or frame, BACKDROP_TEMPLATE))
+    hb = PixelLayoutRegion(CreateFrame("Frame", nil, frame._msufHealthVisualRoot or frame))
     hb:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     hb:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
     hb:EnableMouse(false)
@@ -215,7 +255,6 @@ local function EnsureHighlight(frame)
   local h = hb.GetHeight and hb:GetHeight() or 0
   if not (w and h and w >= 1 and h >= 1 and w < 10000 and h < 10000) then
     if hb._appliedGen ~= nil then
-      if hb.SetBackdrop then hb:SetBackdrop(nil) end
       hb._appliedGen = nil
     end
     if hb.Hide then hb:Hide() end

@@ -420,6 +420,7 @@ end
 local function RestoreFontStringState(state)
   local fontString = state and state.region
   if not (fontString and fontString.SetText) then return end
+  fontString._aText, fontString._aTextPlain, fontString._aFmtP = nil, nil, nil
   fontString:SetText(state.text or "")
   if fontString.SetAlpha and state.alpha ~= nil then fontString:SetAlpha(state.alpha) end
   if state.shown ~= nil then SetRegionShown(fontString, state.shown == true) end
@@ -572,14 +573,19 @@ local function ApplyPrediction(frame, hpMax, state)
   local spec = frame and frame.MSUFSpec
   local prediction = spec and spec.prediction
   if not (prediction and prediction.enabled == true) then return end
+  local predElem = MSUF and MSUF.UF and MSUF.UF.Elements and MSUF.UF.Elements.Prediction
+  local syncShown = predElem and predElem.SyncPreviewBarShown
   if prediction.heal == true and frame.incomingHealBar then
     SetBar(frame.incomingHealBar, hpMax * (state.healPct or 0.08), hpMax)
+    if syncShown then syncShown(frame.incomingHealBar, true) end
   end
   if prediction.absorb == true and frame.absorbBar then
     SetBar(frame.absorbBar, hpMax * (state.absorbPct or 0.10), hpMax)
+    if syncShown then syncShown(frame.absorbBar, true) end
   end
   if prediction.healAbsorb == true and frame.healAbsorbBar then
     SetBar(frame.healAbsorbBar, hpMax * 0.07, hpMax)
+    if syncShown then syncShown(frame.healAbsorbBar, true) end
   end
 end
 

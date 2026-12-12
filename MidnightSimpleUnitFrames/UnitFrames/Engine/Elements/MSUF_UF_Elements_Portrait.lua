@@ -571,16 +571,9 @@ local function EnsurePortrait(frame)
 
   local tex = PixelLayoutRegion(holder:CreateTexture(nil, "ARTWORK"))
   tex:SetAllPoints(holder)
+  holder.tex = tex
   frame.portrait = tex
   frame.Portrait = tex
-
-  if holder.CreateMaskTexture and tex.AddMaskTexture then
-    local mask = holder:CreateMaskTexture()
-    mask:SetAllPoints(holder)
-    tex:AddMaskTexture(mask)
-    bg:AddMaskTexture(mask)
-    holder.mask = mask
-  end
 
   local border = PixelLayoutRegion(CreateFrame("Frame", nil, holder))
   border:EnableMouse(false)
@@ -727,7 +720,8 @@ local function EnsureCastPortraitIcon(frame)
   end
   texture = PixelLayoutRegion(holder:CreateTexture(nil, "ARTWORK", nil, 1))
   texture:SetAllPoints(holder)
-  if holder.mask and texture.AddMaskTexture then
+  holder.castIcon = texture
+  if holder._msufMaskActive == true and holder.mask and texture.AddMaskTexture then
     texture:AddMaskTexture(holder.mask)
   end
   SetShown(texture, false)
@@ -737,17 +731,70 @@ end
 
 local ApplyBlizzardPortraitMask
 
-local function ApplyPortraitMask(holder, p)
-  local mask = holder and holder.mask
-  if not mask then
+local function SyncPortraitMaskAttachment(holder, attach)
+  local mask = holder.mask
+  if not mask or holder._msufMaskActive == attach then
     return
   end
-  if p and p.shape == "BLIZZARD" and ApplyBlizzardPortraitMask(mask, p) then
+  holder._msufMaskActive = attach
+  local tex = holder.tex
+  local bg = holder.bg
+  local castIcon = holder.castIcon
+  local overlays = holder._msufMaskOverlayIcons
+  if attach then
+    if tex and tex.AddMaskTexture then tex:AddMaskTexture(mask) end
+    if bg and bg.AddMaskTexture then bg:AddMaskTexture(mask) end
+    if castIcon and castIcon.AddMaskTexture then castIcon:AddMaskTexture(mask) end
+    if overlays then
+      for icon in pairs(overlays) do
+        if icon._msufA3PortraitMask ~= mask then
+          if icon._msufA3PortraitMask and icon.RemoveMaskTexture then icon:RemoveMaskTexture(icon._msufA3PortraitMask) end
+          if icon.AddMaskTexture then icon:AddMaskTexture(mask) end
+          icon._msufA3PortraitMask = mask
+        end
+      end
+    end
+  else
+    if tex and tex.RemoveMaskTexture then tex:RemoveMaskTexture(mask) end
+    if bg and bg.RemoveMaskTexture then bg:RemoveMaskTexture(mask) end
+    if castIcon and castIcon.RemoveMaskTexture then castIcon:RemoveMaskTexture(mask) end
+    if overlays then
+      for icon in pairs(overlays) do
+        local prev = icon._msufA3PortraitMask
+        if prev then
+          if icon.RemoveMaskTexture then icon:RemoveMaskTexture(prev) end
+          icon._msufA3PortraitMask = nil
+        end
+      end
+    end
+    SetMaskTextureCached(mask, WHITE)
+  end
+end
+
+local function ApplyPortraitMask(holder, p)
+  if not holder then
     return
   end
   local shape = p and p.shape or "SQUARE"
+  local blizzard = shape == "BLIZZARD"
   local softMasks = PORTRAIT_SOFT_EDGE_MASKS[shape]
   local softMask = softMasks and softMasks[p and p.edgeSoftnessLevel]
+  local needMask = blizzard or softMask ~= nil or (shape ~= "SQUARE" and PORTRAIT_MASKS[shape] ~= nil)
+  if not needMask then
+    SyncPortraitMaskAttachment(holder, false)
+    return
+  end
+  local mask = holder.mask
+  if not mask then
+    if not holder.CreateMaskTexture then return end
+    mask = holder:CreateMaskTexture()
+    mask:SetAllPoints(holder)
+    holder.mask = mask
+  end
+  SyncPortraitMaskAttachment(holder, true)
+  if blizzard and ApplyBlizzardPortraitMask(mask, p) then
+    return
+  end
   SetMaskTextureCached(mask, softMask or PORTRAIT_MASKS[shape] or WHITE)
 end
 

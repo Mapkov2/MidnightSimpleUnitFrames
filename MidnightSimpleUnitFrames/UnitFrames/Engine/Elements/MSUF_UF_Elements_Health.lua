@@ -338,12 +338,9 @@ function Health.Create(frame, spec)
   frame.hpBarBG = bg
   frame.healthBg = bg
 
-  -- Only the Player unit frame: group cells and previews showing the player stay cheap.
-  local playerFrame = frame.MSUFUnitKey == "player" and frame._msufIsGroupFrame ~= true
-    and not (spec and spec.scope == "group")
-  local copies = playerFrame and PLAYER_HEALTH_TRAIL_COPIES or 1
+  -- Create copy 1 on spawn; extra Player overlap copies expand lazily when chunked loss is enabled.
   local texture = (spec and spec.health and spec.health.texture) or (spec and spec.texture) or WHITE
-  local trail = CreateLossTrailPool and CreateLossTrailPool(frame, texture, 100, copies) or nil
+  local trail = CreateLossTrailPool and CreateLossTrailPool(frame, texture, 100, 1) or nil
   local bar = PreparePixelLayoutLeaf(CreateFrame("StatusBar", nil, frame._msufHealthVisualRoot or frame))
   bar:SetMinMaxValues(0, 100)
   bar:SetValue(100)
@@ -352,16 +349,10 @@ function Health.Create(frame, spec)
   frame.Health = bar
   frame.health = bar
   if trail then
-    local pool = trail._msufLossTrailPool
     local level = math_max(0, (bar:GetFrameLevel() or 1) - 1)
-    for i = 1, pool and #pool or 1 do
-      local snapshot = pool and pool[i] or trail
-      snapshot:SetAllPoints(bar)
-      snapshot:SetStatusBarColor(1, 0.55, 0.08, 1)
-      snapshot:SetFrameLevel(level)
-      -- Pooled copies overlap from the live edge; blending keeps them as bright as one.
-      if pool then snapshot._msufLossBlendMode = "BLEND" end
-    end
+    trail:SetAllPoints(bar)
+    trail:SetStatusBarColor(1, 0.55, 0.08, 1)
+    trail:SetFrameLevel(level)
     -- Style parts (MSUF_UF_Elements_LossFx.lua) are created by the first Apply that needs them.
     frame.healthLossTrail = trail
   end
@@ -468,6 +459,22 @@ function Health.Apply(frame, spec)
     if frame.hpBar._msufReverseFill ~= reverse then
       frame.hpBar:SetReverseFill(reverse)
       frame.hpBar._msufReverseFill = reverse
+    end
+  end
+  if h and h.chunked == true and trail and not trail._msufLossTrailPool
+    and frame.MSUFUnitKey == "player" and frame._msufIsGroupFrame ~= true
+    and not (spec and spec.scope == "group") and C.ExpandLossTrailPool then
+    C.ExpandLossTrailPool(trail, frame, texture, 100, PLAYER_HEALTH_TRAIL_COPIES)
+    local pool = trail._msufLossTrailPool
+    if pool then
+      local level = math_max(0, (frame.hpBar:GetFrameLevel() or 1) - 1)
+      for i = 1, #pool do
+        local snapshot = pool[i]
+        snapshot:SetAllPoints(frame.hpBar)
+        snapshot:SetStatusBarColor(1, 0.55, 0.08, 1)
+        snapshot:SetFrameLevel(level)
+        snapshot._msufLossBlendMode = "BLEND"
+      end
     end
   end
   ApplyLossTrailVisuals(trail, frame.hpBar, texture, h)
