@@ -29,6 +29,7 @@ local applyScheduled
 local hookedSetParent = {}
 local ownedFrames = {}
 local pendingHide = {}
+local unregisteredFrames = {}
 local lastOwnershipSig
 local rosterEventRegistered = false
 local BlizzardRosterEventWanted
@@ -71,6 +72,8 @@ end
 --- manager parents the raid container itself and keeps the single legacy toggle
 --- button. Read once here; Mainline never enters the Classic branches below.
 local IS_CLASSIC_FAMILY = MSUF.Client.Family == "Classic"
+local SUPPORTS_MYTHIC_RAID = MSUF.Client.SupportsGroupKind("mythicraid") == true
+local SUPPORTS_ARENA = MSUF.Client.SupportsUnit("arena") == true
 
 --- Classic: the hidden-parent guard exists for foreign addons that already parked a
 --- frame. Classic's CompactRaidFrameManager is hidden by default and parents the
@@ -209,11 +212,27 @@ local function HookFrame(frame)
   end
 end
 
+local function UnregisterContainerEvents(frame)
+  frame = ResolveFrame(frame)
+  if not frame or IsForbidden(frame) or unregisteredFrames[frame] then
+    return false
+  end
+  if InCombat() and frame.IsProtected and frame:IsProtected() then
+    return false
+  end
+  if frame.UnregisterAllEvents then
+    frame:UnregisterAllEvents()
+    unregisteredFrames[frame] = true
+    return true
+  end
+  return false
+end
+
 --- Hard hide: Hide() and park under the hidden parent. Soft hide (the small-raid
 --- case): park under the proxy and leave the frame's own shown state to Blizzard;
 --- a hard-hidden frame moves over unchanged (no visibility edge), and Blizzard's
 --- next container update shows it from secure code.
-local function HideFrame(frame, soft)
+local function HideFrame(frame, soft, unregister)
   frame = ResolveFrame(frame)
   if not frame or IsForbidden(frame) then
     return nil
@@ -226,6 +245,7 @@ local function HideFrame(frame, soft)
   end
   info.hidden = true
   info.soft = soft == true or nil
+  info.unregister = (not soft and unregister == true) or nil
   if soft then
     softParked = frame
   elseif softParked == frame then
@@ -238,6 +258,9 @@ local function HideFrame(frame, soft)
   end
   if frame.Hide and not soft then
     frame:Hide()
+  end
+  if info.unregister and not soft then
+    UnregisterContainerEvents(frame)
   end
   HookFrame(frame)
   ReparentHidden(frame)
@@ -267,11 +290,15 @@ local function ReleaseSoftHiddenFrame(frame, revealInSmallRaid)
   return true
 end
 
-local function HidePartyFrames()
+local function HidePartyFrames(quietContainers)
   -- CompactPartyFrame and the classic PartyMemberFrame pool are descendants of
-  -- PartyFrame on 12.1. Hide only that owner; touching individual unit buttons
-  -- would taint their secret-aware health/event execution.
-  HideFrame(PartyFrame)
+  -- PartyFrame on 12.1. Hide and quiet only the container owners; touching
+  -- individual unit buttons would taint their secret-aware health/event execution.
+  local quiet = quietContainers == true
+  HideFrame(PartyFrame, false, quiet)
+  if quiet then
+    UnregisterContainerEvents("CompactPartyFrame")
+  end
 end
 
 --- CompactRaidFrameManager is deliberately absent here. The tab is a tool panel
@@ -280,13 +307,16 @@ end
 --- setting -- reparenting it makes later alpha writes ineffective -- so the dropdown did
 --- nothing whenever MSUF owned any group frames. Its AUTO mode reproduces the old "gone
 --- while MSUF owns the frames" behavior.
-local function HideRaidFrames()
+local function HideRaidFrames(quietContainer)
   -- All generated CompactRaidGroup/CompactRaidFrame unit buttons are children
   -- of CompactRaidFrameContainer. Hide only the owner and leave Blizzard's
   -- unit-button scripts, events, colors and secret values completely untouched.
+  -- Unregistering the container's own roster events is gated to full hard-hide
+  -- ownership (party + raid + mythicraid + arena) because TryUpdate also drives
+  -- CompactPartyFrame:RefreshMembers and CompactArenaFrame:RefreshMembers.
   -- (Blizzard_CompactRaidFrameReservationManager.lua is a file of reservation
   -- helpers, CompactRaidFrameReservation_NewManager; it creates no frame.)
-  HideFrame(CompactRaidFrameContainer)
+  HideFrame(CompactRaidFrameContainer, false, quietContainer == true)
 end
 
 --- Blizzard Raid Manager visibility.
@@ -657,10 +687,10 @@ function MSUFOwnsLiveGroupFrames()
   return PartyScopeActive() or RaidScopeActive()
 end
 
-local function ApplyDisabledPartyFallback(mode)
+local function ApplyDisabledPartyFallback(mode, quietContainers)
   mode = NormalizeBlizzardFallbackMode(mode)
   if mode == "NONE" then
-    HidePartyFrames()
+    HidePartyFrames(quietContainers)
   end
   -- AUTO/SHOW deliberately leave Blizzard untouched. Returning a frame that
   -- MSUF hid earlier in this session requires /reload; the provider control
@@ -668,10 +698,23 @@ local function ApplyDisabledPartyFallback(mode)
   -- here would run secret-aware CompactUnitFrame code under addon taint.
 end
 
-local function ApplyDisabledRaidFallback(mode)
+local function ShouldHideBlizzardArena()
+  local uf = MSUF.UF
+  if uf and uf.ShouldHideBlizzardUnitFrame then
+    return uf.ShouldHideBlizzardUnitFrame("arena") == true
+  end
+  local conf = MSUF_DB and MSUF_DB.arena or nil
+  return not (conf and conf.useBlizzardFrame == true)
+end
+
+local function IsScopeHardHidden(conf)
+  return conf ~= nil and (conf.enabled == true or NormalizeBlizzardFallbackMode(conf.blizzardFallbackMode) == "NONE")
+end
+
+local function ApplyDisabledRaidFallback(mode, quietContainer)
   mode = NormalizeBlizzardFallbackMode(mode)
   if mode == "NONE" then
-    HideRaidFrames()
+    HideRaidFrames(quietContainer)
   end
   -- AUTO/SHOW are Blizzard-owned until reload; see the Party path above.
 end
@@ -726,6 +769,20 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
   local raidActive = RaidScopeActive()
   local partyMode = NormalizeBlizzardFallbackMode(partyConf.blizzardFallbackMode)
   local raidMode = NormalizeBlizzardFallbackMode(raidConf.blizzardFallbackMode)
+  local partyHardHidden = partyUsesMSUF or partyMode == "NONE"
+  local profileResolved = not MSUF.Lifecycle or MSUF.Lifecycle.Phase == "running"
+  local quietPartyContainers = not IS_CLASSIC_FAMILY and profileResolved and partyHardHidden
+  local raidBaseConf = GF.GetConf and GF.GetConf("raid") or {}
+  local mythicConf = GF.GetConf and GF.GetConf("mythicraid") or {}
+  local quietRaidContainer = quietPartyContainers
+    and IsScopeHardHidden(raidBaseConf)
+    and (not SUPPORTS_MYTHIC_RAID or IsScopeHardHidden(mythicConf))
+    and (not SUPPORTS_ARENA or ShouldHideBlizzardArena())
+  local compactParty = quietPartyContainers and ResolveFrame("CompactPartyFrame") or nil
+  local compactPartyNeedsQuiet = compactParty ~= nil
+    and not IsForbidden(compactParty)
+    and compactParty.UnregisterAllEvents ~= nil
+    and not unregisteredFrames[compactParty]
   local sig = "on|" .. tostring(groupCount)
     .. "|" .. tostring(inRaid)
     .. "|" .. tostring(raidKind)
@@ -738,27 +795,29 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
     .. "|" .. tostring(raidActive)
     .. "|" .. tostring(partyMode)
     .. "|" .. tostring(raidMode)
+    .. "|" .. tostring(quietPartyContainers)
+    .. "|" .. tostring(quietRaidContainer)
     .. "|" .. tostring(ResolveRaidManagerMode())
 
-  if not force and lastOwnershipSig == sig and not next(pendingHide) then
+  if not force and lastOwnershipSig == sig and not next(pendingHide) and not compactPartyNeedsQuiet then
     return true
   end
   if partyUsesMSUF then
-    HidePartyFrames()
+    HidePartyFrames(quietPartyContainers)
   else
-    ApplyDisabledPartyFallback(partyMode)
+    ApplyDisabledPartyFallback(partyMode, quietPartyContainers)
   end
 
   if raidUsesMSUF then
-    HideRaidFrames()
+    HideRaidFrames(quietRaidContainer)
   elseif raidMode == "NONE" then
-    ApplyDisabledRaidFallback(raidMode)
+    ApplyDisabledRaidFallback(raidMode, quietRaidContainer)
   elseif smallRaidPark then
     SetSmallRaidProxyReveal(nil)
     HideFrame(CompactRaidFrameContainer, true)
   else
     ReleaseSoftHiddenFrame(CompactRaidFrameContainer, partyUsesMSUF and partyConf.showPartyInRaid == true)
-    ApplyDisabledRaidFallback(raidMode)
+    ApplyDisabledRaidFallback(raidMode, quietRaidContainer)
   end
 
   --- The manager tab is independent from the secret-aware unit-frame owners.
@@ -790,6 +849,9 @@ local function FlushPending()
     if info and info.hidden then
       if frame.Hide and not info.soft and not IsForbidden(frame) then
         frame:Hide()
+      end
+      if info.unregister and not info.soft then
+        UnregisterContainerEvents(frame)
       end
       HookFrame(frame)
       ReparentHidden(frame)

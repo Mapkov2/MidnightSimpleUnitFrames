@@ -28,6 +28,8 @@ local looseFrames = {}
 local visibleFrames = {}
 local pendingHide = {}
 local watcher
+local editModeCallbackOwner = {}
+local editModeRegistered = false
 local blizzardAuraHiddenParent
 local buffAuraOriginalParent
 local buffAuraSuppressedByMSUF = false
@@ -146,27 +148,42 @@ local function HiddenParent()
     return hiddenParent
 end
 
+-- A second unitframe addon can own the same Blizzard frame and lock it to its
+-- own hidden parent. Re-asserting ours would bounce the frame between both
+-- SetParent hooks until the stack overflows, so any already-hidden parent is
+-- accepted: the frame stays invisible, which is all this hook has to guarantee.
+-- UIParent is excluded because that is exactly the restore this hook defends
+-- against. Mirrors IsHiddenFrameParent in MSUF_UF_Group_Blizzard.lua.
+local function IsHiddenFrameParent(parent)
+    return parent
+        and parent ~= UIParent
+        and parent.IsShown
+        and not parent:IsShown()
+end
+
 local function FlushLooseFrames()
     -- Protected Blizzard frames cannot always be hidden or reparented while
     -- combat is active. Queue the intended changes and replay them on regen.
     for frame in next, pendingHide do
         pendingHide[frame] = nil
-        if frame and frame.Hide then
-            frame:Hide()
+        if frame and (frame.HideBase or frame.Hide) then
+            local hide = frame.HideBase or frame.Hide
+            hide(frame)
         end
     end
     local parent = HiddenParent()
     for frame in next, looseFrames do
-        if frame and frame.SetParent then
+        looseFrames[frame] = nil
+        if frame and frame.SetParent
+            and not (frame.GetParent and IsHiddenFrameParent(frame:GetParent())) then
             frame:SetParent(parent)
         end
-        looseFrames[frame] = nil
     end
     for frame in next, visibleFrames do
+        visibleFrames[frame] = nil
         if frame and frame.SetParent then
             frame:SetParent(UIParent)
         end
-        visibleFrames[frame] = nil
     end
     if watcher then
         watcher:UnregisterEvent("PLAYER_REGEN_ENABLED")
@@ -182,17 +199,18 @@ local function EnsureWatcher()
     return watcher
 end
 
--- A second unitframe addon can own the same Blizzard frame and lock it to its
--- own hidden parent. Re-asserting ours would bounce the frame between both
--- SetParent hooks until the stack overflows, so any already-hidden parent is
--- accepted: the frame stays invisible, which is all this hook has to guarantee.
--- UIParent is excluded because that is exactly the restore this hook defends
--- against. Mirrors IsHiddenFrameParent in MSUF_UF_Group_Blizzard.lua.
-local function IsHiddenFrameParent(parent)
-    return parent
-        and parent ~= UIParent
-        and parent.IsShown
-        and not parent:IsShown()
+local function FlushEditModeLooseFrames()
+    if editModeRegistered then
+        editModeRegistered = false
+        if EventRegistry and EventRegistry.UnregisterCallback then
+            EventRegistry:UnregisterCallback("EditMode.Exit", editModeCallbackOwner)
+        end
+    end
+    if InCombatLockdown and InCombatLockdown() == true then
+        EnsureWatcher():RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    end
+    FlushLooseFrames()
 end
 
 local function ResetParent(frame, parent)
@@ -203,9 +221,20 @@ local function ResetParent(frame, parent)
     if frame.GetParent and IsHiddenFrameParent(frame:GetParent()) then
         return
     end
+    -- Defer re-parking while Edit Mode is open: Edit Mode's layout pass calls
+    -- SetParent on managed containers, and synchronous re-parenting inside its
+    -- post-hook runs Blizzard layout handlers under addon taint.
+    if EditModeManagerFrame and EditModeManagerFrame.IsShown and EditModeManagerFrame:IsShown() == true then
+        looseFrames[frame] = true
+        if EventRegistry and EventRegistry.RegisterCallback and not editModeRegistered then
+            editModeRegistered = true
+            EventRegistry:RegisterCallback("EditMode.Exit", FlushEditModeLooseFrames, editModeCallbackOwner)
+        end
+        return
+    end
     -- Blizzard code may restore parents after our initial hide. Protected
     -- frames are re-hidden after combat; unprotected frames can be moved now.
-    if InCombatLockdown and InCombatLockdown() and frame.IsProtected and frame:IsProtected() then
+    if InCombatLockdown and InCombatLockdown() == true and frame.IsProtected and frame:IsProtected() == true then
         looseFrames[frame] = true
         EnsureWatcher():RegisterEvent("PLAYER_REGEN_ENABLED")
     else
@@ -232,15 +261,16 @@ local function DeferHide(frame)
 end
 
 local function Hide(frame)
-    if not (frame and frame.Hide) then
+    local hide = frame and (frame.HideBase or frame.Hide)
+    if not hide then
         return
     end
-    if InCombatLockdown and InCombatLockdown() and frame.IsProtected and frame:IsProtected() then
+    if InCombatLockdown and InCombatLockdown() == true and frame.IsProtected and frame:IsProtected() == true then
         DeferHide(frame)
         return
     end
     pendingHide[frame] = nil
-    frame:Hide()
+    hide(frame)
 end
 
 local function KeepBlizzardCastbar(frame)
@@ -267,10 +297,15 @@ local function HideBlizzardCastbar(frame)
     Hide(frame)
 end
 
-local function HandleFrame(frame, doNotReparent, unit)
+local function ResolveFrame(frame)
     if type(frame) == "string" then
-        frame = _G[frame]
+        return _G[frame]
     end
+    return frame
+end
+
+local function HandleFrame(frame, doNotReparent, unit)
+    frame = ResolveFrame(frame)
     if not frame then
         return
     end
@@ -466,6 +501,34 @@ local function ApplyBlizzardAuraVisibility()
     return buffAuraSuppressedByMSUF, debuffAuraSuppressedByMSUF
 end
 
+local PLAYER_CHILD_BARS = {
+    "AlternatePowerBar",
+    "MonkStaggerBar",
+    "EvokerEbonMightBar",
+    "DemonHunterSoulFragmentsBar",
+    "RuneFrame",
+    "DruidComboPointBarFrame",
+    "EssencePlayerFrame",
+    "MageArcaneChargesFrame",
+    "MonkHarmonyBarFrame",
+    "PaladinPowerBarFrame",
+    "RogueComboPointBarFrame",
+    "WarlockPowerFrame",
+}
+
+local function SilencePlayerChildBars()
+    -- Standalone Midnight alt-power bars and PlayerFrame-owned class resource
+    -- frames keep self-registered OnEvent handlers firing even while
+    -- PlayerFrame is parked under HiddenParent. Unregister events only (never
+    -- reparent) to stop background CPU and prevent 12.1 AttachBarToUnitUI ->
+    -- PlayerFrame_ToPlayerArt -> BuffFrame taint cascades.
+    -- PlayerPowerBarAlt belongs to EncounterBar and TotemFrame is owned by
+    -- MSUF_Feature_TotemPreview, so both are intentionally left untouched.
+    for i = 1, #PLAYER_CHILD_BARS do
+        Unregister(ResolveFrame(PLAYER_CHILD_BARS[i]))
+    end
+end
+
 local function DisableBlizzardFrames()
     --- PlayerFrame owns no castbar on 12.x (Blizzard_UnitFrame/Mainline/
     --- PlayerFrame.lua), so suppressing it loses no castbar handling. Keep
@@ -473,8 +536,13 @@ local function DisableBlizzardFrames()
     --- useBlizzardFrame on instead.
     if ShouldHideBlizzardUnitFrame("player") then
         HandleFrame(_G.PlayerFrame, nil, "player")
+        if not IS_CLASSIC then
+            SilencePlayerChildBars()
+        end
     end
-    if ShouldHideBlizzardUnitFrame("pet") then HandleFrame(_G.PetFrame, nil, "pet") end
+    if ShouldHideBlizzardUnitFrame("pet") then
+        HandleFrame(_G.PetFrame, nil, "pet")
+    end
 
     -- Blizzard Target-of-Target and Focus-Target are children of their parent
     -- frames. Keeping either child therefore also keeps its Blizzard parent.
