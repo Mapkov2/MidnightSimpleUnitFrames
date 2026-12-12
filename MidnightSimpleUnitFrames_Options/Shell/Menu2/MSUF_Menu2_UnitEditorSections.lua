@@ -242,7 +242,7 @@ local function Rank(ranks, s)
 end
 
 -- Feature blocks of a part, in the order they are used. A block with a head opens with the switch that gates the rows after
--- it; a title heads a section of the full list, which folds in a long list (blocks of one title share it), and once a part has a title every
+-- it; a title heads a section of the full list (blocks of one title share it), and once a part has a title every
 -- later block has one, so no row reads as part of the section above it; promote keeps a block's rows in Basics. Names are
 -- saved keys, or control tails where rows share one saved key. Unlisted Basics rows lead the part and unlisted rows follow
 -- the blocks in their detail groups.
@@ -404,15 +404,30 @@ local function SplitBlocks(part, basics, details)
     for _, s in ipairs(rest) do others[#others + 1] = s end
     return lead, blocked, rest, view, others
 end
--- The entry of a head row says "head", every row after it in its block says "row". In the full list (titled) a title heads its
--- rows; in a long one (fold) it opens a section that folds: closed until it is opened, but for one that leads the list and the
--- one a reveal points into.
-local function BlockEntries(ui, part, list, titled, fold)
-    local of, entries, current, headed, title, shown = BlockOf(part), {}, nil, nil, nil, true
+-- A heading of the full list: a section of `count` rows. One of more than one row folds. The menu state keeps only what was set
+-- (EditorShellPanels RowsForPart: the part's in every scope); unset, it is open, but one a long list shuts (LongList) starts
+-- folded. A reveal opens the section that holds its row (revealed). listed: its rows are listed, also while the fold that shuts
+-- it still moves.
+local function SectionHeading(ui, name, count, revealed, shut)
     local open, moving = ui.currentRows.openDetails, ui.sectionFold
-    if fold and ui.revealSetting then
+    local folds = count > 1
+    if folds and revealed then open[name] = true end
+    local expanded = not folds or open[name] or open[name] == nil and not shut
+    return { heading = name, section = true, disclosure = folds, expanded = expanded, count = count,
+        listed = expanded or moving ~= nil and moving.heading == name }
+end
+-- The entry of a head row says "head", every row after it in its block says "row". In the full list (titled) a title heads the
+-- section of its rows; in a long one only the section that leads the list starts open.
+local function BlockEntries(ui, part, list, titled, long)
+    local of, entries, current, headed, title, shown = BlockOf(part), {}, nil, nil, nil, true
+    local counts, revealed = {}, nil
+    if titled then
         for _, s in ipairs(list) do
-            if s.key == ui.revealSetting and of[s] and of[s].title then open[of[s].title] = true end
+            local name = of[s] and of[s].title
+            if name then
+                counts[name] = (counts[name] or 0) + 1
+                if s.key == ui.revealSetting then revealed = name end
+            end
         end
     end
     for _, s in ipairs(list) do
@@ -422,13 +437,11 @@ local function BlockEntries(ui, part, list, titled, fold)
                 -- A block that says "under" stays under the head above it (the rows of a raid size sit under its switch).
                 current, headed = info.block, info.under and headed or nil
                 if titled and info.title ~= title then
-                    title = info.title
+                    title, shown = info.title, true
                     if title then
-                        if fold and open[title] == nil then open[title] = #entries == 0 end
-                        entries[#entries + 1] = { heading = title, disclosure = fold, expanded = not fold or open[title] }
+                        local heading = SectionHeading(ui, title, counts[title], revealed == title, long and #entries > 0)
+                        entries[#entries + 1], shown = heading, heading.listed
                     end
-                    -- A section that is closing keeps its rows until the fold has shut.
-                    shown = not (fold and title) or open[title] or moving ~= nil and moving.heading == title
                 end
             end
             if info.head then entry.block, headed = "head", true
@@ -728,12 +741,11 @@ end
 
 -- Headings only help once a part shows more than six rows, and only over two or more of them. Single rows
 -- stay loose above the headed groups.
--- fold: the headings are sections that open and close (the full list of a part with more than FOLD_ROWS rows); led: rows are
--- listed above these entries.
+-- full: the headings are the sections of the full list (SectionHeading); elsewhere (Basics, the layer view) they are plain labels.
+-- long: the full list of a part with more than FOLD_ROWS rows; led: rows are listed above these entries.
 local FOLD_ROWS = 20
-local function DetailEntries(ui, rows, fold, total, led)
+local function DetailEntries(ui, rows, full, total, long, led)
     local entries, categories, ordered, loose = {}, {}, {}, {}
-    local cache, moving = ui.currentRows, ui.sectionFold and ui.sectionFold.heading
     total = total or #rows
     local keep = false
     for _, s in ipairs(rows) do keep = keep or s.keepHeading end
@@ -757,24 +769,23 @@ local function DetailEntries(ui, rows, fold, total, led)
     end
     for _, s in ipairs(loose) do entries[#entries + 1] = { setting = s } end
     for _, name in ipairs(headed) do
-        -- A section starts closed, but for the one that leads the list: a part never opens on headings alone.
-        if fold and cache.openDetails[name] == nil then cache.openDetails[name] = #entries == 0 and not led end
-        for _, s in ipairs(categories[name]) do
-            if s.key == ui.revealSetting then cache.openDetails[name] = true end
+        local list, heading, revealed = categories[name], { heading = name }, false
+        if full then
+            for _, s in ipairs(list) do revealed = revealed or s.key == ui.revealSetting end
+            -- A long list starts with its sections folded, but for the one that leads it: a part never opens on headings alone.
+            heading = SectionHeading(ui, name, #list, revealed, long and (#entries > 0 or led))
         end
-        local expanded = not fold or cache.openDetails[name]
-        entries[#entries + 1] = { heading = name, disclosure = fold, expanded = expanded }
-        -- A section that is closing keeps its rows until the fold has shut.
-        if expanded or moving == name then
-            for _, s in ipairs(categories[name]) do entries[#entries + 1] = { setting = s } end
+        entries[#entries + 1] = heading
+        if not full or heading.listed then
+            for _, s in ipairs(list) do entries[#entries + 1] = { setting = s } end
         end
     end
     return entries
 end
--- Only a long list is split into sections that fold (owner 2026-12-07): one of more than FOLD_ROWS rows. The rows counted are the
--- part's available ones before the palette and the geometry rows that come and go with the preview take theirs. Not counted: the
--- twins a reveal lists (SectionEntries tells them the same way), the placement and size handles (never a row in any mode) and
--- the test switches (as for the six-row rule). A part is the same in every session, so a list never folds or unfolds under the
+-- A long list opens on its lead section only (owner 2026-12-07): one of more than FOLD_ROWS rows. The rows counted are the part's
+-- available ones before the palette and the geometry rows that come and go with the preview take theirs. Not counted: the twins
+-- a reveal lists (SectionEntries tells them the same way), the placement and size handles (never a row in any mode) and the test
+-- switches (as for the six-row rule). A part is the same in every session, so its sections never change their start under the
 -- player's hand.
 local function LongList(ui, part)
     local presence, sidebar, IsAvailable, count = part.presence, part.sidebarParent, ui.mod.adapter.IsAvailable, 0
@@ -873,7 +884,7 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
     if blocked then
         if tabs and mode == "basics" then return BlockEntries(ui, part, basics, false) end
         local long = LongList(ui, part)
-        local detail, loose = #rest > 0 and DetailEntries(ui, rest, long, folds, #lead + #blocked > 0) or {}, 0
+        local detail, loose = #rest > 0 and DetailEntries(ui, rest, true, folds, long, #lead + #blocked > 0) or {}, 0
         -- A row of the rest that gets no section of its own would follow the last block's section and read as one of its rows,
         -- also while that section is closed: such rows go above the blocks.
         local last = blocked[#blocked]
@@ -888,18 +899,19 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
         for index = loose + 1, #detail do entries[#entries + 1] = detail[index] end
         return entries
     end
-    if not tabs then return DetailEntries(ui, rows, LongList(ui, part), folds) end
+    -- A part without the two tabs lists all its rows: its full list.
+    if not tabs then return DetailEntries(ui, rows, true, folds, LongList(ui, part)) end
     if mode == "basics" then return DetailEntries(ui, basics, false, #basics) end
     local long = LongList(ui, part)
     if part.keepHeadings then
         -- Headings name the bar a row belongs to, so Basics and the rest stay one list.
         for _, s in ipairs(details) do basics[#basics + 1] = s end
-        return DetailEntries(ui, basics, long, folds)
+        return DetailEntries(ui, basics, true, folds, long)
     end
     -- The full list: the Basics rows first and flat, then the remaining rows in their groups.
     local entries = {}
     for _, s in ipairs(basics) do entries[#entries + 1] = { setting = s } end
-    for _, entry in ipairs(DetailEntries(ui, details, long, folds, #entries > 0)) do entries[#entries + 1] = entry end
+    for _, entry in ipairs(DetailEntries(ui, details, true, folds, long, #entries > 0)) do entries[#entries + 1] = entry end
     return entries
 end
 function Sections.Entries(ui, part, mode, eligible, previewFields)

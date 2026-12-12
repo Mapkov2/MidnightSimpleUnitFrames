@@ -59,9 +59,8 @@ end
 
 -- Every part of every scope: a governed row has a head or a governed row above it (only the heading of its section may sit
 -- between: the detached power bar), parts without blocks carry no flag, and a part whose rows are all blocked (Health, Absorb)
--- has no heading in Basics and lists each row once. The sections of a full list fold once the part has more than 20 available
--- rows (owner 2026-12-07: only long lists are split; menu_editor_fold_motion_smoke.lua pins the count); a shorter one shows them
--- all under plain headings.
+-- has no heading in Basics and lists each row once. Every heading of a full list is a section, which folds when it holds more
+-- than one row (owner 2026-12-11; menu_editor_fold_motion_smoke.lua pins the rest); a heading of Basics is a plain label.
 local blockParts = { Health = true, Power = true, ["Absorb and heal prediction"] = true, ["Texture layer"] = true,
     ["Texture 2"] = true, ["Texture 3"] = true, ["Name and texts"] = true, Opacity = true, ["Class resource"] = true }
 local function CheckStructure(scope)
@@ -69,7 +68,7 @@ local function CheckStructure(scope)
         for _, mode in ipairs(part.utility and {} or { "basics", "all" }) do -- a utility part (Aura lists) has no entries
             assert(ui:SelectPart(part.key, true, nil, mode))
             World.OpenSections(ui)
-            local where, seen, count, headed, folding = scope .. "/" .. part.key .. " " .. mode, {}, 0, false, {}
+            local where, seen, count, headed, headings = scope .. "/" .. part.key .. " " .. mode, {}, 0, false, {}
             -- Health lists every row in a block on the player; a scope with extra rows (the gradient colors) folds them as before.
             local whole = part.key == "Health" and scope == "player" or part.key == "Absorb and heal prediction"
             for _, entry in ipairs(ui.entries) do
@@ -84,13 +83,14 @@ local function CheckStructure(scope)
                     headed = entry.block ~= nil
                 else
                     assert(not whole or mode == "all", where .. ": a block section sits in Basics")
-                    folding[#folding + 1] = entry.disclosure or false
+                    headings[#headings + 1] = entry
                 end
             end
-            local long = M.UnitEditorSections.LongList(ui, part)
-            for _, folds in ipairs(folding) do
-                assert(folds == (mode == "all" and long), ("%s: %d rows, and a section %s"):format(where, count,
-                    folds and "folds" or "does not fold"))
+            local full = ui.inspectorMode == "all"
+            for _, heading in ipairs(headings) do
+                assert((heading.section or false) == full and (heading.disclosure or false) == (full and (heading.count or 0) > 1),
+                    ("%s: the heading %s %s"):format(where, heading.heading, heading.disclosure and "folds" or heading.section
+                    and "is a section" or "is a label"))
             end
             if mode == "all" and whole and ui.allButton:IsShown() then
                 local total = tonumber(ui.allButton._msuf2Label:GetText():match("%((%d+)%)$"))
@@ -147,7 +147,7 @@ assert(detached:find("powerBarDetached:head == Detached bar size detachedPowerBa
     .. " detachedPowerBarSyncClassPower:row ", 1, true), "detach switch and its first section: " .. detached)
 assert(detached:find(" == Detached bar visibility %S+:row ") and detached:find(" == Detached bar text %S+:row "),
     "the detached sections: " .. detached)
--- A full list starts with its sections closed: the rows of a closed section are not listed, and so not built.
+-- The rows of a folded section are not listed, and so not built.
 assert(ui:SelectPart("Power", true, nil, "all"))
 ui.currentRows.openDetails["Detached bar text"] = false
 ui:RefreshSelection()

@@ -855,8 +855,8 @@ local function CheckCastbarTextures(mode)
         end
     end
     if mode == "all" then
-        -- The part's palette sets every castbar color, so the list has none and no empty Colors section (EditorRows.InPalette). The
-        -- castbar has more than 20 available rows, those colors counted, so the 20 it lists still fold.
+        -- The part's palette sets every castbar color, so the list has none and no empty Colors section (EditorRows.InPalette). Its
+        -- other sections still fold.
         local folds = false
         for _, entry in ipairs(ui.entries) do
             assert(not (entry.setting and entry.setting.color) and entry.heading ~= "Colors", "a castbar color is listed beside its palette")
@@ -879,7 +879,8 @@ local function CheckCastbarTextures(mode)
         local holder = assert(ui.currentRows.widgets[firstColor.key])
         local _,_,_,_,hy = header:GetPoint()
         local _,_,_,_,ry = holder:GetPoint()
-        assert(hy - header:GetHeight() - ry >= 4, "the Colors heading overlaps the first color")
+        -- A section heading leaves the parts list's two units of air under its rule.
+        assert(hy - header:GetHeight() - ry >= 2, "the Colors heading overlaps the first color")
         assert(ui.unitEditorWidgets[firstColor.key]._msuf2Title:GetJustifyH() == "LEFT")
         M.EditorRows.InPalette = inPalette
         ui:RefreshSelection()
