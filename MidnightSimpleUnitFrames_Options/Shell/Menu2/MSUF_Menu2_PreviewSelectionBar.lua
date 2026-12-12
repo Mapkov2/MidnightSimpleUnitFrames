@@ -508,7 +508,8 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
     titleHolder:SetPoint("LEFT", minus, "RIGHT", 4, 0)
     titleHolder:SetSize(8, 18)
     local title = PixelLayoutRegion(titleHolder:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
-    title:SetAllPoints(titleHolder)
+    -- Centred without a width: "W" is wider than the 8 unit slot and was cut.
+    title:SetPoint("CENTER", titleHolder, "CENTER", 0, 0)
     title:SetJustifyH("CENTER")
     title:SetText(caption)
     if T and T.StyleFontString then T.StyleFontString(title, colors.muted or { 0.62, 0.70, 0.82, 1 }, 0) end
@@ -760,7 +761,7 @@ function SB.Create(box, deps)
     swatch:SetPoint("TOPLEFT", bar, "TOPLEFT", 10, -8)
     bar.swatch = swatch
     local label = PixelLayoutRegion(bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-    label:SetPoint("LEFT", swatch, "RIGHT", 7, 0)
+    label:SetPoint("LEFT", swatch, "RIGHT", T and T.spacing and T.spacing.sm or 8, 0)
     label:SetJustifyH("LEFT")
     label:SetWidth(132)
     if label.SetMaxLines then label:SetMaxLines(1) end

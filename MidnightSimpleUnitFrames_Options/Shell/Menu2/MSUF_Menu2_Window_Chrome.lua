@@ -198,7 +198,7 @@ local function InstallMenuScaleControl(f)
         if fill then
             local span = MENU_SCALE_MAX_PERCENT - MENU_SCALE_MIN_PERCENT
             local fraction = span > 0 and ((pct - MENU_SCALE_MIN_PERCENT) / span) or 0
-            fill:SetWidth(max(1, max(1, slider:GetWidth() - 2) * fraction))
+            fill:SetWidth(max(1, T.SliderThumbX(slider, fraction) - 1))
         end
         if slider._msuf2UpdateThumb then slider:_msuf2UpdateThumb() end
     end
@@ -438,7 +438,7 @@ local function BuildWindowChrome(state)
     InstallSupportLinkStrip(f)
     local host = T.Panel(content, nil, T.colors.glassHost or T.colors.panel, T.colors.borderSoft)
     T.ApplySurface(host, "host")
-    host:SetPoint("TOPLEFT", nav, "TOPRIGHT", 4, 0)
+    host:SetPoint("TOPLEFT", nav, "TOPRIGHT", T.spacing.sm, 0)
     host:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
     f.host = host
     f._msufMirrorHost = host

@@ -813,7 +813,8 @@ local function BuildCustomLook(P, b, section)
     local BORDER_DEFAULT = { 0, 0, 0, 1 }
     local SHADOW_DEFAULT = { 0, 0, 0, 0.8 }
     W.Text(section, "Used when Default Skin is set to No skin. Applies globally to all aura icons and stays synced with Frame Defaults > Auras.",
-        24, -16, width - 48, T.colors.muted)
+        -- 32 less than the row: the section's color shortcut stands in its top right corner.
+        24, -16, width - 80, T.colors.muted)
     local y = -50
     local shapeDrop = BindDropdown(ctx, section, "Icon Shape", 24, y, M.AURA_ICON_SHAPE_VALUES, width - 48,
         function() return Model.ReadSharedAppearanceIconShape("buff") end,

@@ -9,6 +9,9 @@ local PREVIEW_COMFORT = 600
 local WHEEL_STEP = 40
 -- The editor's least height, and what the page keeps below it (the section gap and the page's bottom margin).
 local EDITOR_MIN_HEIGHT, PAGE_BOTTOM = 480, 48
+-- A preview narrower than this cannot hold the X and Y fields of its bar side by side: the preview then stands
+-- above the inspector, STACK_PREVIEW tall or as tall as its declared content, and the page grows by that band.
+local STACK_BELOW, STACK_PREVIEW = 268, 224
 
 local Shared = {}
 
@@ -32,7 +35,8 @@ local function Scope(mod) return mod.editorHost.EditorRegistry.Scope(mod) end
 ------------------------------------------------------------------ columns
 -- On preview pages the preview keeps its width first: the list stays at 200 and the inspector at 360 or
 -- less until the preview has PREVIEW_COMFORT menu units, and no step takes the preview below its target
--- of 420 physical pixels. Only a body too narrow for that target ends on the last step with gaps of four.
+-- of 420 physical pixels. Only a body too narrow for that target ends on the last step with gaps of four,
+-- and one too narrow for STACK_BELOW stacks the preview above the inspector (stacked).
 -- Without a preview the inspector takes the remaining width. Column steps let cached panels reuse a width.
 -- Returns { list, inspector, preview, previewX, inspectorX } (px; X: left edges in the body).
 local function Measure(list, inspector, preview, gap)
@@ -66,8 +70,11 @@ local function Columns(P, width, hasPreview, gap, frame)
         if preview >= (step[3] and comfort or minimum) then return Measure(step[1], step[2], preview, gap) end
     end
     local available = width - LIST_MIN - INSPECTOR_MIN
-    gap = math.max(4, math.min(gap, math.floor((available - minimum) / 2)))
-    return Measure(LIST_MIN, INSPECTOR_MIN, math.max(1, available - 2 * gap), gap)
+    local tight = math.max(4, math.min(gap, math.floor((available - minimum) / 2)))
+    if available - 2 * tight >= STACK_BELOW then return Measure(LIST_MIN, INSPECTOR_MIN, available - 2 * tight, tight) end
+    local columns = Plain(width, gap)
+    columns.preview, columns.stacked = columns.inspector, true
+    return columns
 end
 
 ------------------------------------------------------------------ the parts list
@@ -109,6 +116,7 @@ function Shared.PreviewHeight(ui, height)
     height = math.floor((tonumber(height) or 0) + 0.5)
     if not ui or ui.previewContentHeight == height then return end
     ui.previewContentHeight = height
+    if ui.columns and ui.columns.stacked then return ui:Layout() end
     FitPreview(ui)
 end
 
@@ -117,18 +125,27 @@ local function ScrollPreview(ui, delta)
     FitPreview(ui)
 end
 
+-- The stacked preview's height; 0 while the preview stands beside the inspector.
+local function Band(ui, columns)
+    return columns.stacked and math.max(STACK_PREVIEW, ui.previewContentHeight or 0) or 0
+end
+
 local function AnchorPreviewColumn(ui, columns)
     local column = ui.previewColumn
     column:ClearAllPoints()
     column:SetPoint("TOPLEFT", ui.body, "TOPLEFT", columns.previewX, 0)
-    column:SetPoint("BOTTOMLEFT", ui.body, "BOTTOMLEFT", columns.previewX, 0)
+    if columns.stacked then
+        column:SetHeight(Band(ui, columns))
+    else
+        column:SetPoint("BOTTOMLEFT", ui.body, "BOTTOMLEFT", columns.previewX, 0)
+    end
     column:SetWidth(columns.preview)
 end
 
 local function PlacePreview(ui, columns, height)
     if not (ui.previewColumn and ui.preview) then return end
     AnchorPreviewColumn(ui, columns)
-    columns.visible = math.max(0, height)
+    columns.visible = columns.stacked and Band(ui, columns) or math.max(0, height)
     FitPreview(ui)
 end
 
@@ -139,12 +156,14 @@ local function Layout(ui)
     local columns = Columns(ui.mod.editorHost, width, ui.preview ~= nil, nil, ui.body)
     ui.columns = columns
     Shared.PlaceList(ui, columns, 0)
-    local inspector = ui.inspector
+    local inspector, band = ui.inspector, Band(ui, columns)
     inspector:ClearAllPoints()
-    inspector:SetPoint("TOPLEFT", ui.body, "TOPLEFT", columns.inspectorX, 0)
+    inspector:SetPoint("TOPLEFT", ui.body, "TOPLEFT", columns.inspectorX, band > 0 and -(band + GAP) or 0)
     inspector:SetPoint("BOTTOMLEFT", ui.body, "BOTTOMLEFT", columns.inspectorX, 0)
     inspector:SetWidth(columns.inspector)
     PlacePreview(ui, columns, math.floor(ui.body:GetHeight() or 0))
+    -- The page is taller by the band while the preview is stacked.
+    if ui.fitPage then ui.fitPage() end
     ui:Paint()
 end
 
@@ -198,7 +217,8 @@ local function FitPage(P, ctx, ui, builder, section)
     local scroll = P.M.scrollFrame
     local visible = scroll and math.floor(scroll:GetHeight() or 0) or 0
     if visible <= 0 then return end
-    local height = math.max(EDITOR_MIN_HEIGHT, visible - PAGE_BOTTOM)
+    local band = ui.columns and Band(ui, ui.columns) or 0
+    local height = math.max(EDITOR_MIN_HEIGHT, visible - PAGE_BOTTOM) + (band > 0 and band + GAP or 0)
     local old = section:GetHeight() or 0
     if math.floor(old + 0.5) == height then return end
     section:SetHeight(height)
@@ -222,6 +242,7 @@ end
 
 local function FillPage(P, ctx, ui, builder, section, module)
     local function Fit() FitPage(P, ctx, ui, builder, section) end
+    ui.fitPage = Fit
     Fit()
     if ctx.AddResizeCallback then ctx:AddResizeCallback(Fit) end
     section:HookScript("OnShow", Fit)

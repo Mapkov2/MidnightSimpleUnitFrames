@@ -272,15 +272,19 @@ function Scroll.OnHide(scroll)
     Scroll.StopDrag(bar)
     if bar.Hide then bar:Hide() end
 end
-function T.StyleScrollFrame(scroll, anchor)
+-- barX of a scroll frame that ends 12 units before its panel's edge: the bar stands centred in those 12, inside the
+-- panel (the default of 5 suits a frame with a wider lane and put a clipping panel's edge through the thumb).
+T.SCROLLBAR_IN_LANE = -1
+function T.StyleScrollFrame(scroll, anchor, barX)
     if not scroll or scroll._msuf2ScrollStyled then return scroll and scroll._msuf2ScrollBar end
     scroll._msuf2ScrollStyled = true
     local parent = anchor or (scroll.GetParent and scroll:GetParent()) or scroll
     local bar = PixelLayoutLeaf(CreateFrame("Frame", nil, parent))
     -- Keep a generous mouse target while the visible rail stays compact.
     bar:SetWidth(14)
-    bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 5, -8)
-    bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 5, 8)
+    barX = barX or 5
+    bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", barX, -8)
+    bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", barX, 8)
     if bar.EnableMouse then bar:EnableMouse(true) end
     if bar.SetFrameLevel and scroll.GetFrameLevel then bar:SetFrameLevel(scroll:GetFrameLevel() + 8) end
     local track = PixelBarTexture(PixelLayoutLeaf(bar:CreateTexture(nil, "BACKGROUND")))

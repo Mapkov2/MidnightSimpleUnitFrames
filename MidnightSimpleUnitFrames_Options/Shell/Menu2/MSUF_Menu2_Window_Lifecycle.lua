@@ -26,6 +26,8 @@ local RestoreSlashMenuWindow = Parts.RestoreSlashMenuWindow
 local SeedMenuScaleForScreen = Parts.SeedMenuScaleForScreen
 local T = Parts.T
 local max = Parts.max
+-- Centres the 14 wide scrollbar in the 12 px between a section's right border and the host edge.
+local PAGE_SCROLLBAR_X = -5
 
 local function ForwardMenuScrollWheel(delta)
     if not delta or delta == 0 then return false end
@@ -60,9 +62,9 @@ local function AnchorPageHeaderHost(pageHeaderHost, scroll, topOwner, layoutHost
     pageHeaderHost:ClearAllPoints()
     pageHeaderHost:SetPoint("TOPLEFT", topOwner, "BOTTOMLEFT", 0, 0)
     -- The fixed panel keeps the PageBuilder width (content - 32) with
-    -- equal 12 px side insets.  The ScrollFrame remains 16 px narrower
-    -- on the right to reserve its scrollbar gutter.
-    pageHeaderHost:SetPoint("TOPRIGHT", topOwner, "BOTTOMRIGHT", -8, 0)
+    -- equal 12 px side insets.  The ScrollFrame shares its right edge, so
+    -- a section's right border is not clipped; the scrollbar sits in the inset.
+    pageHeaderHost:SetPoint("TOPRIGHT", topOwner, "BOTTOMRIGHT", -T.spacing.sm, 0)
     scroll:ClearAllPoints()
     if stackHeight > 0 then
         pageHeaderHost:SetHeight(stackHeight)
@@ -79,7 +81,7 @@ local function AnchorPageHeaderHost(pageHeaderHost, scroll, topOwner, layoutHost
         -- until a later layout pass repaired their mixed anchors.
         scroll:SetPoint("TOPLEFT", topOwner, "BOTTOMLEFT", 0, 0)
     end
-    scroll:SetPoint("BOTTOMRIGHT", layoutHost, "BOTTOMRIGHT", -24, 0)
+    scroll:SetPoint("BOTTOMRIGHT", layoutHost, "BOTTOMRIGHT", -T.spacing.sm, 0)
 end
 
 local function InstallStickyHeaderActivation(scroll, pageHeaderHost, LayoutPageHeaderHost, RefreshPinnedHeaderGeometry)
@@ -254,7 +256,7 @@ local function BuildWindowScrollHost(state)
     child:SetSize(CONTENT_W - 12, CONTENT_H)
     scroll:SetScrollChild(child)
     M.scrollChild = child
-    T.StyleScrollFrame(scroll, host)
+    T.StyleScrollFrame(scroll, host, PAGE_SCROLLBAR_X)
     pageHeaderHost:EnableMouseWheel(true)
     if pageHeaderHost.SetPropagateMouseWheel then pageHeaderHost:SetPropagateMouseWheel(false) end
     pageHeaderHost:SetScript("OnMouseWheel", function(_, delta)

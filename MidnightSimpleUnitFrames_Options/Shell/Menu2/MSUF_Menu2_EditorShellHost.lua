@@ -58,7 +58,7 @@ local function HeaderAction(ui)
             if ui.headerAction and ui.headerAction:IsShown() then
                 ui.headerSecondaryAction:SetPoint("RIGHT", ui.headerAction, "LEFT", -6, 0)
             else
-                ui.headerSecondaryAction:SetPoint("TOPRIGHT", ui.head, "TOPRIGHT", -12, -14)
+                ui.headerSecondaryAction:SetPoint("TOPRIGHT", ui.head, "TOPRIGHT", -M.Theme.spacing.md, -M.Theme.spacing.lg)
             end
         end
     end
@@ -127,7 +127,8 @@ function host.EditorTopBar.Header(ctx, builder, mod, opts)
         local action = W.RoleButton(head, "", actionRole, actionWidth, 24)
         action._msuf2SkipHistoryCheckpoint = true
         action:SetScript("OnClick", ClickHeaderAction)
-        action:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -14)
+        -- Level with the head's tabs: both are one height and centred on the same line.
+        action:SetPoint("TOPRIGHT", head, "TOPRIGHT", -M.Theme.spacing.md, -M.Theme.spacing.lg)
         ui.headerAction = action
     end
     if mod.adapter.HeaderSecondaryAction then

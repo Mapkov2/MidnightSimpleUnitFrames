@@ -21,8 +21,8 @@ local function BuildScopeOverrideSection(ctx, builder, opts)
         hasOverride = opts.hasOverride,
     }
     local metrics = W.MeasureScopeOverrideBar and W.MeasureScopeOverrideBar(values, scopeOpts)
-    local overrideY = math.min(-58, ((metrics and metrics.bottomY) or -40) - 18)
-    local hintY = overrideY - 34
+    local overrideY = math.min(-56, ((metrics and metrics.bottomY) or -40) - T.spacing.lg)
+    local hintY = overrideY - T.controlHeights.switch - T.spacing.sm
     local scope = builder:Section("", math.max(opts.minHeight or 128, math.abs(hintY) + (opts.heightPad or 42)))
     if scope.title then scope.title:Hide() end
     local rowOptions = Schema.UnitOptions()
@@ -37,17 +37,17 @@ local function BuildScopeOverrideSection(ctx, builder, opts)
             writeTargets = opts.selectorWriteTargets,
             meta = opts.selectorMeta or Meta("scope.selector", "ephemeral"), label = opts.selectorLabel or "Editing:", kind = "segment", values = values },
         { "toggle", scopeId .. "override", false,
-            { opts.toggleLabel or "Own text style", 14, overrideY, opts.toggleWidth or 260 },
+            { opts.toggleLabel or "Own text style", T.spacing.lg, overrideY, opts.toggleWidth or 260 },
             get = opts.getOverride, set = opts.setOverride or M.Noop,
             customSetReason = "Updates scope ownership flags and seeds or clears dependent override fields.",
             meta = opts.overrideMeta or Meta("scope.override.enabled"),
             domain = "global" },
-        { "text", scopeId .. "overrideInfo", nil, { "", 14, overrideY, ctx.width - 130, T.colors.text } },
+        { "text", scopeId .. "overrideInfo", nil, { "", T.spacing.lg, overrideY, ctx.width - 130, T.colors.text } },
         { "button", scopeId .. "reset", nil, { opts.resetLabel or "Reset", opts.resetWidth or 76, 22 },
             anchor = { "TOPRIGHT", scope, "TOPRIGHT", -16, overrideY + 8 }, center = true, action = type(opts.reset) == "function" and opts.reset or nil,
             register = true, meta = opts.resetMeta or Meta("scope.overrides.reset", "action"), label = opts.resetLabel or "Reset",
             kind = "button" },
-        { "text", scopeId .. "hint", nil, { opts.hint or "", 14, hintY, ctx.width - 28, T.colors.muted } },
+        { "text", scopeId .. "hint", nil, { opts.hint or "", T.spacing.lg, hintY, ctx.width - 2 * T.spacing.lg, T.colors.muted } },
     }, rowOptions)
     local segment, override, overrideInfo = controls[scopeId .. "selector"], controls[scopeId .. "override"],
         controls[scopeId .. "overrideInfo"]
@@ -64,7 +64,7 @@ local function BuildScopeOverrideSection(ctx, builder, opts)
         T.SetTranslatedText(overrideInfo, "|cffffffff" .. M.Tr("Own text style:") .. "|r " .. (#active > 0 and table.concat(active, ", ") or M.Tr("None")))
         if not separate and type(opts.updateHint) == "function" then opts.updateHint(hint, current, active, shared) end
         if segment and segment.Refresh then segment:Refresh() end
-        hint:SetWidth(ctx.width - 28)
+        hint:SetWidth(ctx.width - 2 * T.spacing.lg)
     end)
     if W.AttachStickyPageHeader then
         W.AttachStickyPageHeader(scope, {

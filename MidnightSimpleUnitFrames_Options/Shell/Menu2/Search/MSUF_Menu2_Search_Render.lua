@@ -230,7 +230,7 @@ local function RunExampleQuery(searchQuery)
 end
 local function CreateExampleButton(view, shortcut, slot, width)
     local searchQuery = shortcut[2]
-    local button = T.Button(view.examples, shortcut[1], width, 22)
+    local button = T.Button(view.examples, shortcut[1], width, T.controlHeights.button)
     button:SetScript("OnClick", function() RunExampleQuery(searchQuery) end)
     local shortcutToken = tostring(shortcut[1] or slot):lower():gsub("[^%w_]+", "."):gsub("^%.*", ""):gsub("%.*$", "")
     M.RegisterMenuChromeControl(button, "search.shortcut." .. (shortcutToken ~= "" and shortcutToken or tostring(slot)),

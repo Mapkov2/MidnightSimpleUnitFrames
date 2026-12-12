@@ -50,7 +50,7 @@ end
 -- and avoids leaking row frames as pages are rebuilt.
 -- Field and choice text use the "control" type role, the same size as checkbox
 -- labels. Keep the two-unit gap at the end of the reserved 48-unit row.
-local DROPDOWN_FIELD_H = 26
+local DROPDOWN_FIELD_H = T.controlHeights.input
 local DROPDOWN_FIELD_OFFSET = 20
 local DROPDOWN_FIELD_TEXT_LEFT = 12
 local DROPDOWN_FIELD_TEXT_RIGHT = -32

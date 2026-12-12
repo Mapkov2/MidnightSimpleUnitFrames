@@ -421,7 +421,8 @@ function Sample.Attach(parent, ui)
     hintText:SetPoint("LEFT", hint, "LEFT", 10, 0)
     hintText:SetPoint("RIGHT", hint, "RIGHT", -10, 0)
     hintText:SetJustifyH("CENTER")
-    hintText:SetWordWrap(false)
+    -- A column narrower than the text wraps it, and the banner grows with it.
+    hint:SetScript("OnSizeChanged", function(self) self:SetHeight(math.max(24, (hintText:GetStringHeight() or 0) + 10)) end)
     sample.modeHint, sample.modeHintText = hint, hintText
     sample.root = MSUF.GF.NewPreviewScene(body)
     sample.unit = sample.root:Unit("player", { sample = { omitUnitAuras = true, resting = false, pvp = nil, leader = false } })

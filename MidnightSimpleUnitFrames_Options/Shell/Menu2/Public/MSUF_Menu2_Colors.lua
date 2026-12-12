@@ -207,7 +207,7 @@ function ColorValueAt(ctx, section, label, x, y, getRGB, setRGB, labelWidthOverr
     return CP.FinishColorRow(ctx, color, section, x, y, labelWidthOverride, swatchWidth, defaultRGB)
 end
 local function ButtonAt(parent, label, x, y, width, onClick, semanticPath)
-    local btn = T.Button(parent, label, width or 150, 22)
+    local btn = T.Button(parent, label, width or 150, T.controlHeights.button)
     btn:SetPoint("TOPLEFT", parent, "TOPLEFT", x or 0, y or 0)
     if type(onClick) == "function" then
         btn:SetScript("OnClick", function(self, ...)

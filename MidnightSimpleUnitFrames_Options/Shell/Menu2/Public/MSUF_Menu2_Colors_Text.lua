@@ -42,23 +42,25 @@ local floor = Parts.floor
 local max = Parts.max
 local min = Parts.min
 
+-- Two cards side by side still fit the page of the smallest window (636 wide): 310 pushed the right card out of it.
+local CARD_MIN = 288
 function Build.Aura(ctx, b)
     local auras = ColorsSection(b, "colors_auras", "Auras", 900, false)
     local w = auras._msuf2Width or b.width or 720
-    local colW = max(310, floor((w - 58) / 2))
+    local colW = max(CARD_MIN, floor((w - 58) / 2))
     local rightX = 24 + colW + 18
     local cooldown = Card(auras, "Cooldown Timer Colors", nil, 24, -42, colW, 380)
     local markers = Card(auras, "Timer Thresholds", nil, rightX, -42, colW, 380)
-    cooldown._msuf2ResizeColumn = { left = 24, right = 16, gap = 18, count = 2, index = 1, y = -42, min = 310 }
-    markers._msuf2ResizeColumn = { left = 24, right = 16, gap = 18, count = 2, index = 2, y = -42, min = 310 }
+    cooldown._msuf2ResizeColumn = { left = 24, right = 16, gap = 18, count = 2, index = 1, y = -42, min = CARD_MIN }
+    markers._msuf2ResizeColumn = { left = 24, right = 16, gap = 18, count = 2, index = 2, y = -42, min = CARD_MIN }
 
     local preview = T.Panel(cooldown, nil, T.colors.glassPopup or { 0.006, 0.016, 0.032, 0.82 }, T.colors.borderSoft)
     preview:SetPoint("TOPLEFT", cooldown, "TOPLEFT", 16, -60)
     preview:SetSize(colW - 32, 88)
     W.LabelAt(preview, "Preview", 12, -12, 120, "GameFontNormalSmall", T.colors.muted)
     local samples = {}
-    local sampleAreaW = max(180, (colW - 32) - 88)
-    local sampleBoxW = min(64, max(52, floor((sampleAreaW - 16) / 3)))
+    local sampleAreaW = max(168, (colW - 32) - 88)
+    local sampleBoxW = min(64, max(48, floor((sampleAreaW - 16) / 3)))
     local sampleGap = max(8, floor((sampleAreaW - sampleBoxW * 3) / 2))
     for i = 1, 3 do
         local box = T.Panel(preview, nil, T.colors.panel2 or { 0.014, 0.038, 0.072, 0.92 }, T.colors.borderSoft)
@@ -203,7 +205,7 @@ function Build.Font(ctx, b)
     local sharedNote = W.Text(font, "Shared defaults for all frames. Per-frame and group overrides live in Fonts > Text Colors.",
         12, -212, fontW - 28, T.colors.muted)
     sharedNote:SetJustifyH("LEFT")
-    local openFonts = T.Button(font, "Fonts > Text Colors", 190, 22)
+    local openFonts = T.Button(font, "Fonts > Text Colors", 190, T.controlHeights.button)
     openFonts:SetPoint("TOPLEFT", font, "TOPLEFT", 12, -248)
     if T.CenterButtonLabel then T.CenterButtonLabel(openFonts) end
     if M.AddTooltip then

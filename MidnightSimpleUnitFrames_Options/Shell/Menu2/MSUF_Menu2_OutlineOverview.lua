@@ -300,7 +300,8 @@ function M.AttachOutlineOverview(control, focus, placement, describe)
     elseif placement then
         gear:SetPoint("RIGHT", placement.anchor or control, "RIGHT", placement.offsetX, 0)
     else
-        if title:IsShown() then gear:SetPoint("TOPRIGHT", title, "TOPRIGHT", 0, 2)
+        -- Level with the title's top, not two above: the first row of a scroll area cut the gear's top border.
+        if title:IsShown() then gear:SetPoint("TOPRIGHT", title, "TOPRIGHT", 0, 0)
         else gear:SetPoint("RIGHT", control, "LEFT", -5, 0) end
         control:HookScript("OnShow", function() gear:Show() end)
         control:HookScript("OnHide", function() gear:Hide() end)

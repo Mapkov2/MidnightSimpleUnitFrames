@@ -176,7 +176,7 @@ local function BindTotemActions(ctx,previewBtn,resetTotemBtn,ApplyGameplayUI)
 end
 local function StyleMeleeSpellInput(spellInput, spellInputW)
     if spellInput then
-        spellInput:SetSize(spellInputW, 24)
+        spellInput:SetSize(spellInputW, T.controlHeights.input)
         if spellInput._msuf2Title then
             spellInput._msuf2Title:SetTextColor(T.colors.text[1], T.colors.text[2], T.colors.text[3], 1)
             spellInput._msuf2Title:SetWidth(spellInputW)
@@ -280,7 +280,7 @@ local function AddLockTooltip(toggle, text)
 end
 -- The combat colors are edited on the Colors page; the link opens the row it names there.
 local function CombatColorsLink(section, x, y, path, settingKey, rowLabel)
-    local link = T.Button(section, "Colors > Combat Feedback", 200, 22)
+    local link = T.Button(section, "Colors > Combat Feedback", 200, T.controlHeights.button)
     link:SetPoint("TOPLEFT", section, "TOPLEFT", x, y)
     T.CenterButtonLabel(link)
     M.AddTooltip(link, "Colors > Combat Feedback", "Open the Colors page at its Combat Feedback section.", { hook = true })
@@ -381,9 +381,9 @@ local function BuildGameplayTotems(env, sec, stacked)
     LabelAt(sec, "Totem / Statue frame", x1, -38, min(360, stacked and geo.width - 60 or w), "GameFontNormalSmall", T.colors.text)
     LabelAt(sec, description, x1, -60, min(520, stacked and geo.width - 60 or geo.cardW - 32), "GameFontDisableSmall", T.colors.muted)
     local enable = SwitchAt(ctx, sec, "Blizzard TotemFrame", x1, -92, min(300, w), "enablePlayerTotems", env.apply, Meta("totem_frame.enabled"))
-    local previewBtn = T.Button(sec, "Preview", stacked and min(120, w) or 120, 22)
+    local previewBtn = T.Button(sec, "Preview", stacked and min(120, w) or 120, T.controlHeights.button)
     previewBtn:SetPoint("TOPLEFT", sec, "TOPLEFT", stacked and 32 or x1, -128)
-    local resetTotemBtn = T.Button(sec, "Reset TotemFrame layout", stacked and min(190, w) or 190, 22)
+    local resetTotemBtn = T.Button(sec, "Reset TotemFrame layout", stacked and min(190, w) or 190, T.controlHeights.button)
     -- Buttons live in the left column; the sliders own everything from the right column on.
     local btnRowW = max(160, geo.right - geo.left - 12)
     local rowShift = 0

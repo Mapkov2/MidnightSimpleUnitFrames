@@ -585,6 +585,8 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
         item.text = M.Format("Preview as %s", M.Tr(item.text))
         unitWidth = max(unitWidth, T.MeasureTabWidth(item.text, 92) + 10)
     end
+    -- Holds the longest choice, "Interrupt and latency", inside the compact value insets.
+    local CHOICE_WIDTH = 164
     local function Selector(title, values, width)
         local selector = W.Dropdown(host, title, values, width)
         selector._msuf2Title:Hide()
@@ -594,7 +596,7 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
         M.AddTooltip(selector, title, nil, { hook = true })
         return selector
     end
-    local choice = Selector("Preview", choices, 156)
+    local choice = Selector("Preview", choices, CHOICE_WIDTH)
     choice:SetPoint("TOPLEFT", 8, -8)
     local unit = Selector("Preview as:", units, unitWidth)
     local replay = T.Button(host, "Interrupt", 74, 24, { noSearch = true, history = false })
@@ -612,15 +614,16 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
         -- Keep the canvas symmetric about that slot even when the editor resizes.
         timerCanvas:SetHeight(max(1, (h or host:GetHeight()) - 100))
         local width = max(1, (w or host:GetWidth()) - 16)
-        choice:SetWidth(min(156, width))
+        choice:SetWidth(min(CHOICE_WIDTH, width))
         unit:SetWidth(min(unitWidth, width))
         replay:SetWidth(min(74, width))
         unit:ClearAllPoints()
-        if width >= 162 + unitWidth then unit:SetPoint("LEFT", choice, "RIGHT", 6, 0)
+        if width >= CHOICE_WIDTH + 6 + unitWidth then unit:SetPoint("LEFT", choice, "RIGHT", 6, 0)
         else unit:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -4) end
         replay:ClearAllPoints()
-        if width >= 242 + unitWidth or (width >= 80 + unitWidth and width < 162 + unitWidth) then replay:SetPoint("LEFT", unit, "RIGHT", 6, 0)
-        elseif width >= 162 + unitWidth then replay:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -4)
+        if width >= CHOICE_WIDTH + 86 + unitWidth or (width >= 80 + unitWidth and width < CHOICE_WIDTH + 6 + unitWidth) then
+            replay:SetPoint("LEFT", unit, "RIGHT", 6, 0)
+        elseif width >= CHOICE_WIDTH + 6 + unitWidth then replay:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -4)
         else replay:SetPoint("TOPLEFT", unit, "BOTTOMLEFT", 0, -4) end
     end
     Layout()

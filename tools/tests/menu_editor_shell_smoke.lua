@@ -287,4 +287,15 @@ for w, step in pairs(steps) do
     assert(c.preview >= 600 or (c.list <= 200 and c.inspector <= 360), "list or inspector grew before the preview had 600 units")
     assert(c.preview >= 420 or (c.list == 160 and c.inspector == 320), "the preview went under its target while a column had room")
 end
+-- The smallest window's body has no room for a preview beside the inspector: the preview stands above it, 224 tall.
+ui.body:SetSize(612, 530)
+ui:Layout()
+local stacked = ui.columns
+assert(stacked.stacked and stacked.preview == stacked.inspector and stacked.previewX == stacked.inspectorX
+    and stacked.inspectorX + stacked.inspector <= 612, "a narrow body did not stack the preview above the inspector")
+assert(ui.previewColumn:GetHeight() == 224 and select(5, ui.inspector:GetPoint(1)) == -232,
+    "the stacked inspector does not start one gap below the preview band")
+ui.body:SetSize(1440, 530)
+ui:Layout()
+assert(not ui.columns.stacked and select(5, ui.inspector:GetPoint(1)) == 0, "a wide body kept the preview stacked")
 print(("PASS editor shell %s: 400 settings, %d rows built, zero setting writes"):format(client or "Mainline", builds))

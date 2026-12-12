@@ -337,10 +337,14 @@ local function BuildColorChoices(scene, width, top)
     return top - (sideBySide and 50 or 98)
 end
 
+-- The page width of the smallest window (900 wide) less the scene's side margins: the scene is laid out once, so
+-- one built in a wider window must still fit after the window is made smaller.
+local SCENE_MAX_WIDTH = 612
+
 local function BuildUnitFrameSetup(ctx)
     setupRequested = true
     local T, W = M.Theme, M.Widgets
-    local width = min(700, max(280, (ctx.width or 760) - 24))
+    local width = min(SCENE_MAX_WIDTH, max(280, (ctx.width or 760) - 24))
     local scene = T.Panel(ctx.wrapper, nil, T.colors.panel2, T.colors.borderSoft)
     scene:SetPoint("TOP", ctx.wrapper, "TOP", 0, -18)
     scene:SetWidth(width)

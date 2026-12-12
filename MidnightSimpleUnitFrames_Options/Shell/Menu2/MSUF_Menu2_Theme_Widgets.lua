@@ -115,6 +115,13 @@ local function CollapseNativeThumb(slider, nativeThumb)
     if nativeThumb.SetAlpha then nativeThumb:SetAlpha(0.001) end
     if nativeThumb.Show then nativeThumb:Show() end
 end
+-- Half the 18 unit thumb: its centre stops this far from either end, so the thumb never leaves the slider
+-- (a scroll area cut it at the minimum) and sits where the client's own thumb does.
+local SLIDER_THUMB_INSET = 9
+T.SLIDER_THUMB_INSET = SLIDER_THUMB_INSET
+function T.SliderThumbX(slider, pct)
+    return SLIDER_THUMB_INSET + math.max(0, ((slider.GetWidth and slider:GetWidth()) or 0) - 2 * SLIDER_THUMB_INSET) * pct
+end
 local function UpdateSliderThumb(slider)
     local thumb = slider and slider._msuf2Thumb
     if not thumb then return end
@@ -126,11 +133,8 @@ local function UpdateSliderThumb(slider)
         if nativeThumb.SetAlpha then nativeThumb:SetAlpha(0.001) end
         if nativeThumb.Show then nativeThumb:Show() end
     end
-    local width = (slider.GetWidth and slider:GetWidth()) or 0
-    local travel = math.max(1, width - 2)
-    local x = 1 + travel * SliderValuePercent(slider)
     thumb:ClearAllPoints()
-    thumb:SetPoint("CENTER", slider, "LEFT", x, 0)
+    thumb:SetPoint("CENTER", slider, "LEFT", T.SliderThumbX(slider, SliderValuePercent(slider)), 0)
     if thumb.Show then thumb:Show() end
 end
 local SLIDER_STYLE_HOOKS = {

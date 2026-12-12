@@ -396,11 +396,12 @@ function W.MoveWidget(widget, parent, x, y, width, titleJustify)
     end
     widget:ClearAllPoints()
     if kind == "dropdown" or kind == "slider" or kind == "textinput" or kind == "segment" then
-        local titleOffset = widget._msuf2SettingsTitleOffset or (kind == "dropdown" and W.DROPDOWN_FIELD_OFFSET) or 24
+        local titleOffset = widget._msuf2SettingsTitleOffset or (kind == "dropdown" and W.DROPDOWN_FIELD_OFFSET)
+            or (kind == "textinput" and W.TEXT_INPUT_OFFSET) or 24
         widget:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y - titleOffset)
     elseif kind == "color" then
         if widget._msuf2Title then widget._msuf2Title:SetWidth(100) end
-        widget:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 108, y + 2)
+        widget:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 108, y + 1)
     else
         widget:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     end

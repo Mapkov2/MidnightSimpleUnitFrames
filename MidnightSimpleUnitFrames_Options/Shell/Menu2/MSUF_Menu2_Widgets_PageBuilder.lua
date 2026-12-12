@@ -1296,7 +1296,7 @@ local function FitWrappedSettingCaption(widget, kind, parent, x, y, cellH)
         if widget._msuf2UpdateToggleProxyBounds then widget:_msuf2UpdateToggleProxyBounds() end
         return height + 6
     end
-    local baseOffset = (kind == "dropdown" and W.DROPDOWN_FIELD_OFFSET) or 24
+    local baseOffset = (kind == "dropdown" and W.DROPDOWN_FIELD_OFFSET) or (kind == "textinput" and W.TEXT_INPUT_OFFSET) or 24
     local titleOffset = math.max(baseOffset, height + 6)
     if titleOffset > baseOffset then
         widget._msuf2SettingsTitleOffset = titleOffset

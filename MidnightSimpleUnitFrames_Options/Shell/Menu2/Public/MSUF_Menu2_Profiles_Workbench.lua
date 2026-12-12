@@ -40,6 +40,8 @@ local function Input(section, label, id, x, y, width, initial, set)
     local meta = Meta(id)
     local widget = M.ProfileVariantPage.Row(nil, section, { "textinput", meta.controlId, nil, { label, width }, bind = AP.NativeInput, preserveInput = true })
     M.Widgets.MoveWidget(widget, section, x, y, width)
+    -- A title may use the 20 unit gap after its field: "Maximum aspect ratio (width / height)" wrapped onto the field.
+    if widget._msuf2Title then widget._msuf2Title:SetWidth(width + 20) end
     local text = initial or ""
     if widget:GetText() ~= text then widget:SetText(text) end
     widget._msufWorkbenchInputChanged = set

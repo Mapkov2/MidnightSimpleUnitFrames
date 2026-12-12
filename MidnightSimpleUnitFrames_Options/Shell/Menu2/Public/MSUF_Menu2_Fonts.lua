@@ -492,7 +492,7 @@ local function BuildFontTextColors(ctx, colors, fontScopeReason)
     local gradientColors
     if healthColor then
         gradientColors = Schema.Build(ctx, colors, {
-            { "topButton", "gradientColors", nil, { "Health gradient stops", 280, 26 },
+            { "topButton", "gradientColors", nil, { "Health gradient stops", 280, T.controlHeights.button },
                 anchor = { "BOTTOMLEFT", colors, "BOTTOMLEFT", 14, 16 },
                 meta = Meta("colors.health_gradient_stops", "ephemeral", { searchIndexed = true }), domain = "contextColors",
                 action = function()

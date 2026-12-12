@@ -22,6 +22,11 @@ end
 T.NormalizeFontSize = SharedUI.NormalizeFontSize
 T.spacing = SharedUI.spacing
 T.Space = SharedUI.Space
+-- One height per control role (menu units). switch: the click target of a row's check box or pill switch (the
+-- pill's track is drawn 20 high inside it); input: dropdown, segment, edit box and the steppers of a value field;
+-- compact: tools on the preview side and in section headers; mini: steppers and glyph buttons of the preview bar.
+T.controlHeights = { switch = 28, switchList = 16, slider = 24, input = 26, inputCompact = 18, tab = 24, button = 24,
+    buttonCompact = 20, buttonMini = 18, swatch = 18 }
 
 -- Menu2 theme and widget styling layer.
 -- Owns reusable visual primitives, locale-aware labels, and skin helpers for the options UI.

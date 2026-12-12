@@ -549,7 +549,8 @@ function W.SwitchAt(section, label, x, y, labelWidth, labelSide, literal)
     btn:SetSize(switchW, switchH)
     if btn.RegisterForClicks then btn:RegisterForClicks("LeftButtonUp") end
     if btn.EnableMouse then btn:EnableMouse(true) end
-    if btn.SetHitRectInsets then btn:SetHitRectInsets(-2, -2, -3, -3) end
+    local hitGrow = (T.controlHeights.switch - switchH) / 2
+    if btn.SetHitRectInsets then btn:SetHitRectInsets(-2, -2, -hitGrow, -hitGrow) end
     local edge = ControlTexture(btn, "_msuf2SwitchEdge", "BACKGROUND", 0, switchTrackTexture)
     edge:SetAllPoints(btn)
     local fill = ControlTexture(btn, "_msuf2SwitchFill", "BACKGROUND", 1, switchTrackTexture)
@@ -660,13 +661,13 @@ local function MeasureScopeOverrideLayout(values, opts)
     opts = opts or {}
     values = values or opts.values or {}
     local centerY = opts.centerY or -28
-    local labelX = opts.labelX or 14
+    local labelX = opts.labelX or T.spacing.lg
     local labelW = opts.labelWidth or 64
     local gap = opts.gap or 8
-    local buttonH = opts.buttonHeight or 26
-    local rowStep = opts.rowStep or (buttonH + 6)
+    local buttonH = opts.buttonHeight or T.controlHeights.tab
+    local rowStep = opts.rowStep or (buttonH + T.spacing.sm)
     local sectionW = opts.width or (opts.ctx and opts.ctx.width) or 720
-    local maxRight = opts.maxRight or (sectionW - 14)
+    local maxRight = opts.maxRight or (sectionW - T.spacing.lg)
     local startX = opts.startX or (labelX + labelW + 8)
     local flow = { startX = startX, maxRight = maxRight, centerY = centerY, rowStep = rowStep, gap = gap,
         hasOverride = opts.hasOverride }
@@ -832,14 +833,14 @@ function W.ScopeOverrideBar(ctx, section, opts)
     opts = opts or {}
     local values = opts.values or {}
     local centerY = opts.centerY or -28
-    local labelX = opts.labelX or 14
+    local labelX = opts.labelX or T.spacing.lg
     local labelW = opts.labelWidth or 64
     local gap = opts.gap or 8
-    local buttonH = opts.buttonHeight or 26
+    local buttonH = opts.buttonHeight or T.controlHeights.tab
     local sectionW = opts.width or section._msuf2Width or (ctx and ctx.width) or (section.GetWidth and section:GetWidth()) or 720
-    local maxRight = opts.maxRight or (sectionW - 14)
+    local maxRight = opts.maxRight or (sectionW - T.spacing.lg)
     local startX = opts.startX or (labelX + labelW + 8)
-    local rowStep = opts.rowStep or (buttonH + 6)
+    local rowStep = opts.rowStep or (buttonH + T.spacing.sm)
     local metrics = MeasureScopeOverrideLayout(values, {
         centerY = centerY,
         labelX = labelX,
@@ -1174,7 +1175,9 @@ local function WireSliderPointerInput(slider, minus, plus)
         local cursorX = GetCursorPosition()
         local scale = (slider.GetEffectiveScale and slider:GetEffectiveScale()) or 1
         if not scale or scale == 0 then scale = 1 end
-        local pct = ((cursorX / scale) - left) / width
+        -- The inverse of T.SliderThumbX: the thumb stays under the cursor.
+        local inset = T.SLIDER_THUMB_INSET
+        local pct = ((cursorX / scale) - left - inset) / max(1, width - 2 * inset)
         if pct < 0 then pct = 0 elseif pct > 1 then pct = 1 end
         local minV, maxV = slider:GetMinMaxValues()
         minV = tonumber(minV) or 0
@@ -1276,7 +1279,7 @@ function W.Slider(section, label, minVal, maxVal, step, width)
         local span = maxV - minV
         local pct = span > 0 and ((slider:GetValue() - minV) / span) or 0
         if pct < 0 then pct = 0 elseif pct > 1 then pct = 1 end
-        fill:SetWidth(max(1, max(1, slider:GetWidth() - 2) * pct))
+        fill:SetWidth(max(1, T.SliderThumbX(slider, pct) - 1))
         if slider._msuf2UpdateThumb then slider:_msuf2UpdateThumb() end
     end
     slider._msuf2UpdateFill = UpdateFill
@@ -1534,6 +1537,8 @@ local function TextInputBlur(self)
 end
 local function TextInputSetOnValueCommitted(self, fn) self._msuf2OnCommit = fn end
 
+-- A text input's field under its title: the field ends with the 48 unit row.
+W.TEXT_INPUT_OFFSET = 48 - T.controlHeights.input
 --- Text inputs commit on Enter or focus loss; callers attach the actual profile
 --- write through SetOnValueCommitted.
 function W.TextInput(section, label, width, translatedLabel)
@@ -1547,8 +1552,8 @@ function W.TextInput(section, label, width, translatedLabel)
     edit._msuf2Title = title
     edit._msuf2ControlKind = "textinput"
     RegisterSearchObject(edit, label, "textinput", { anchor = title })
-    edit:SetPoint("TOPLEFT", x, y - 24)
-    edit:SetSize(width, 24)
+    edit:SetPoint("TOPLEFT", x, y - W.TEXT_INPUT_OFFSET)
+    edit:SetSize(width, T.controlHeights.input)
     edit:SetAutoFocus(false)
     edit:SetJustifyH("LEFT")
     edit:SetMaxLetters(200000)

@@ -137,8 +137,9 @@ local function BuildFullChangelog(ctx)
     local data = source == "suite" and suiteData or ChangelogData()
     local root = ctx.wrapper
     local width = max(320, tonumber(ctx.width) or 760)
-    local contentWidth = max(280, width - 36)
-    local y = -18
+    local inset = T.spacing.lg
+    local contentWidth = max(280, width - 2 * inset)
+    local y = -inset
 
     local function AddText(text, template, color, x, availableWidth, gap, role)
         local fs = T.Font(root, template or "GameFontHighlightSmall", text, color or T.colors.text, role)
@@ -176,17 +177,17 @@ local function BuildFullChangelog(ctx)
         return button
     end
 
-    AddText("See New Features", "GameFontNormalHuge", T.colors.title or T.colors.text, 18, contentWidth, 8, "title")
+    AddText("See New Features", "GameFontNormalHuge", T.colors.title or T.colors.text, inset, contentWidth, 8, "title")
     if suiteData then
         y = AddSourceTabs(root, contentWidth, y, source)
     end
     if source == "msuf" then
         AddText("Browse releases from 6.02 onward. Highlight links open the matching feature directly in the MSUF menu.",
-            "GameFontHighlightSmall", T.colors.muted, 18, contentWidth, 18, "body")
+            "GameFontHighlightSmall", T.colors.muted, inset, contentWidth, 18, "body")
     end
 
     if not data then
-        AddText("No release notes bundled with this build.", "GameFontHighlight", T.colors.muted, 18, contentWidth, 10, "body")
+        AddText("No release notes bundled with this build.", "GameFontHighlight", T.colors.muted, inset, contentWidth, 10, "body")
         ctx:SetContentHeight(math.abs(y) + 36)
         return
     end
@@ -215,7 +216,7 @@ local function BuildFullChangelog(ctx)
             local detail = type(entry.title) == "string" and entry.title ~= "" and entry.title or date
             local heading = detail ~= "" and (version .. "  -  " .. detail) or version
             local header = T.Button(root, heading, contentWidth, 34)
-            header:SetPoint("TOPLEFT", root, "TOPLEFT", 18, y)
+            header:SetPoint("TOPLEFT", root, "TOPLEFT", inset, y)
             if T.CenterButtonLabel then T.CenterButtonLabel(header) end
             if selected and T.SkinPrimaryButton then T.SkinPrimaryButton(header) end
             header:SetScript("OnClick", function()
