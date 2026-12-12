@@ -1,6 +1,6 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local W = M.Widgets
+local W, Row = M.Widgets, M.Theme.editorRow
 local Rows = {}
 M.UnitEditorRows = Rows
 
@@ -72,12 +72,13 @@ end
 -- A context-color shortcut row (the page's three-dot button): the row's name with the painter button at its right edge.
 function Rows.StylePainterButton(holder, button, label, options)
     W.StyleColorActionButton(button)
+    -- Name and button stand in the middle of the row's line, as a color row's label and swatch do.
     button:ClearAllPoints()
-    button:SetPoint("TOPRIGHT")
-    button:SetSize(36, 22)
+    button:SetPoint("RIGHT", holder, "TOPRIGHT", 0, -Row.single / 2)
+    button:SetSize(36, M.Theme.controlHeights.button)
     local title = M.Theme.Font(holder, "GameFontNormal", label, M.Theme.colors.text, "body")
-    title:SetPoint("LEFT", holder, "LEFT", 4, 0)
-    title:SetPoint("RIGHT", button, "LEFT", -4, 0)
+    title:SetPoint("LEFT", holder, "TOPLEFT", 0, -Row.single / 2)
+    title:SetPoint("RIGHT", button, "LEFT", -M.Theme.spacing.sm, 0)
     title:SetJustifyH("LEFT")
     M.AddTooltip(button, options.title or label)
 end
@@ -231,33 +232,39 @@ local function LineEnd(widget)
     if widget._msuf2ControlKind == "color" then return widget, 8 end
     return widget._msuf2LayerShortcutButton, 6
 end
--- The room left of that end, from the end of the row's label; unknown before the row is laid out (then the old 60% cap holds).
+-- The room left of that end, from the end of the row's label, and where that label starts. Both come from the row's own anchors,
+-- as a row is fitted before it is placed: a switch's label follows the switch, every other label starts with the row, and the
+-- control at the right edge ends with it. A row without a label of its own keeps the old 60% cap; a button as wide as its row
+-- carries its label on its face, so nothing fits beside it.
 local function LineRoom(holder, widget)
     local label, stop = widget._msuf2Title or widget._msuf2Label, LineEnd(widget)
-    local holderLeft, labelLeft = holder:GetLeft(), label and label:GetLeft()
-    if not (holderLeft and labelLeft) then return (holder:GetWidth() or 0) * 0.6 end
-    local right = stop and stop:GetLeft() and stop:GetLeft() - holderLeft - 6 or (holder:GetWidth() or 0) - 4
-    return right - (labelLeft - holderLeft + (label:GetStringWidth() or 0)) - 8
+    local width, gap = holder:GetWidth() or 0, M.Theme.spacing.sm
+    if not label then return width * 0.6 end
+    if not widget._msuf2Title and widget._msuf2ControlKind ~= "toggle" and widget:GetWidth() >= width then return 0, 0 end
+    local left = widget._msuf2ControlKind == "toggle" and widget:GetWidth() + gap or 0
+    local right = stop and width - stop:GetWidth() - 6 or width
+    return right - left - (label:GetStringWidth() or 0) - gap, left
 end
+-- The line stands beside the row's label. One that does not fit there takes a line of its own, spacing.xs under the row's
+-- content, starting where the label starts; it wraps if it must, and the row grows by it (link.grown), so no label and no
+-- reason is cut.
 function Rows.NeedsLine(holder, link, text, goal, ui, widget)
     if not text then
-        if link then link:Hide() end
+        if link then
+            link:Hide()
+            if link.grown then
+                holder:SetHeight(holder:GetHeight() - link.grown)
+                link.grown, link.room = nil, nil
+            end
+        end
         return link
     end
     local T = M.Theme
     if not link then
         link = CreateFrame("Button", nil, holder)
         link:SetFrameLevel(holder:GetFrameLevel() + 8)
-        link:SetHeight(16)
         link.caption = T.Font(link, "GameFontHighlightSmall", "", T.colors.muted, "control")
         link.caption:SetPoint("RIGHT", link, "RIGHT", 0, 0)
-        link.caption:SetJustifyH("RIGHT")
-        link.caption:SetWordWrap(false)
-        local stop, gap = LineEnd(widget)
-        -- A switch row's label sits in the middle of its 32 unit band; the other rows carry theirs at the top.
-        if stop then link:SetPoint("RIGHT", stop, "LEFT", -gap, 0)
-        elseif widget._msuf2ControlKind == "toggle" then link:SetPoint("RIGHT", holder, "TOPRIGHT", -4, -16)
-        else link:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -4, -1) end
         link:SetScript("OnEnter", function(self) if self.goal then self.caption:SetTextColor(1, 1, 1, 1) end end)
         link:SetScript("OnLeave", function(self) local c = self.color self.caption:SetTextColor(c[1], c[2], c[3], c[4] or 1) end)
         link:SetScript("OnClick", function(self)
@@ -273,13 +280,48 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
     link.goal, link.color = goal, goal and T.colors.accent or T.colors.muted
     link:EnableMouse(goal ~= nil)
     link.caption:SetTextColor(link.color[1], link.color[2], link.color[3], link.color[4] or 1)
-    if link.needs ~= text then
-        link.needs = text
-        T.SetTranslatedText(link.caption, text)
+    local font = link.caption._msuf2AppliedFontKey
+    if link.needs ~= text or link.font ~= font or not link.need then
+        -- Measured unbounded, once per text and font: a caption that wraps reports its widest line.
+        link.caption:SetWidth(0)
+        if link.needs ~= text then T.SetTranslatedText(link.caption, text) end
+        link.needs, link.font, link.room = text, font, nil
+        local wide = link.caption:GetStringWidth() or 0
+        link.need = wide > 0 and wide + 6 or nil
     end
-    local width = math.max(24, math.min((link.caption:GetStringWidth() or 0) + 6, LineRoom(holder, widget)))
-    link:SetWidth(width)
-    link.caption:SetWidth(width)
+    local room, left = LineRoom(holder, widget)
+    -- The line is fitted when its text or the room beside the label changes, not on every refresh of the row.
+    if link.room ~= room or link.left ~= left then
+        link.room, link.left = room, left
+        local need = link.need or 6
+        local own = left ~= nil and room < need
+        if link.own ~= own then
+            link.own = own
+            link:ClearAllPoints()
+            link.caption:SetJustifyH(own and "LEFT" or "RIGHT")
+            link.caption:SetWordWrap(own)
+            local stop, gap = LineEnd(widget)
+            -- A single-line row's label sits in the middle of its line; the other rows carry their title at the top, and the line
+            -- stands in the middle of that title's.
+            if own then link:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", left, Row.pad)
+            elseif stop then link:SetPoint("RIGHT", stop, "LEFT", -gap, 0)
+            elseif widget._msuf2ControlKind == "toggle" then link:SetPoint("RIGHT", holder, "TOPRIGHT", 0, -Row.single / 2)
+            else link:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, (Row.needs - Row.text) / 2 - Row.pad) end
+        end
+        local width = own and math.min(need, holder:GetWidth() - left) or math.max(24, math.min(need, room))
+        link:SetWidth(width)
+        link.caption:SetWidth(width)
+        local grown = own and math.max(Row.needs, math.ceil(link.caption:GetStringHeight() or 0) + 2) + T.spacing.xs or nil
+        if grown ~= link.grown then
+            holder:SetHeight(holder:GetHeight() - (link.grown or 0) + (grown or 0))
+            link.grown = grown
+        end
+        local tall = grown and grown - T.spacing.xs or Row.needs
+        if link.tall ~= tall then
+            link.tall = tall
+            link:SetHeight(tall)
+        end
+    end
     link:Show()
     return link
 end

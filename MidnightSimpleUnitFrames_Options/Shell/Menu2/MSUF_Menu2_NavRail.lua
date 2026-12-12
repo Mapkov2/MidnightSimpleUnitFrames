@@ -477,7 +477,7 @@ local function InstallHistoryFeedback(row, feedback, feedbackIcon)
     end
 end
 local function CreateHistoryButton(row, kind, label, texture, buttonW, relativeTo, relativePoint, dx, set, onClick)
-    local btn = T.Button(row, "", buttonW, 22)
+    local btn = T.Button(row, "", buttonW, T.controlHeights.button)
     btn._msuf2SkipHistoryCheckpoint = true
     btn._msuf2HistorySource = "history:" .. kind
     btn._msuf2HistoryLabel = label
@@ -494,7 +494,7 @@ local function CreateHistoryButton(row, kind, label, texture, buttonW, relativeT
 end
 local function CreateHistorySummary(row, x, width)
     local summary = T.Font(row, "GameFontDisableSmall", "", T.colors.muted)
-    summary:SetPoint("TOPLEFT", row, "TOPLEFT", x, -27)
+    summary:SetPoint("TOPLEFT", row, "TOPLEFT", x, -(T.controlHeights.button + T.spacing.xs))
     summary:SetSize(width, 13)
     summary:SetJustifyH("LEFT")
     if summary.SetWordWrap then summary:SetWordWrap(false) end

@@ -24,9 +24,22 @@ T.spacing = SharedUI.spacing
 T.Space = SharedUI.Space
 -- One height per control role (menu units). switch: the click target of a row's check box or pill switch (the
 -- pill's track is drawn 20 high inside it); input: dropdown, segment, edit box and the steppers of a value field;
--- compact: tools on the preview side and in section headers; mini: steppers and glyph buttons of the preview bar.
-T.controlHeights = { switch = 28, switchList = 16, slider = 24, input = 26, inputCompact = 18, tab = 24, button = 24,
-    buttonCompact = 20, buttonMini = 18, swatch = 18 }
+-- compact: tools on the preview side, in section headers, beside a row's title, under a customized row and in the lines of a
+-- spell list; mini: steppers and glyph buttons of the preview bar and the gear beside a row's title; link: a reason link, a line
+-- of small text that can be clicked. A - and + beside a value field are part of that field and as tall as it. Two sizes stand
+-- apart, and their controls name them (_msuf2HeightRole): buttonHero, the entry actions of a head card (Profiles head, first
+-- setup); toolbar, the page back and forward arrows of the status line, a 22 square around the chevron (the click target is larger).
+T.controlHeights = { switch = 28, switchTrack = 20, switchList = 16, slider = 24, input = 26, inputCompact = 18, tab = 24,
+    button = 24, buttonCompact = 20, buttonMini = 18, swatch = 18, link = 16, buttonHero = 32, toolbar = 22 }
+-- The inspector's setting rows. A single-line row (switch, color, button) is one control line; a titled row is its title (one
+-- text line) with its field fieldTop under the title's top. A row's content stands `pad` inside its frame, above and below, and
+-- two frames stand `gap` apart, so the content of two rows is spacing.sm apart. inset: a row's x in its scroll area; indent: a
+-- row under the switch that governs it; needs: the line of a reason link.
+T.editorRow = { line = T.controlHeights.switch, text = 14, pad = T.spacing.optical, gap = T.spacing.xs, inset = T.spacing.xs,
+    indent = T.spacing.sm, needs = T.controlHeights.link }
+T.editorRow.fieldTop = T.editorRow.text + T.spacing.xs
+T.editorRow.single = T.editorRow.line + 2 * T.editorRow.pad
+T.editorRow.titled = T.editorRow.fieldTop + T.controlHeights.input + 2 * T.editorRow.pad
 
 -- Menu2 theme and widget styling layer.
 -- Owns reusable visual primitives, locale-aware labels, and skin helpers for the options UI.

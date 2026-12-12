@@ -83,9 +83,9 @@ end
 function Pilot.ToolRow(parent, setting, width, ui)
     local holder = CreateFrame("Frame", nil, parent)
     holder._msuf2EditorRow = true
-    holder:SetSize(width, 32)
-    local button = M.Theme.Button(holder, M.Tr(setting.label), width, 26)
-    button:SetPoint("TOPLEFT")
+    holder:SetSize(width, M.Theme.editorRow.single)
+    local button = M.Theme.Button(holder, M.Tr(setting.label), width, M.Theme.controlHeights.input)
+    button:SetPoint("LEFT")
     button._msuf2EditorTool = true
     button:SetScript("OnClick", function()
         if button:IsVisible() then Pilot.OpenTool(ui, setting) end

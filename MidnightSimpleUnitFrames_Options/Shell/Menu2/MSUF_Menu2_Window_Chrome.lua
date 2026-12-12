@@ -93,8 +93,8 @@ local function BuildWindowShell()
     f:Hide()
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "MSUF2_Window") end
     local title = T.Font(f, "GameFontDisableSmall", "MSUF", T.colors.accent)
-    title:SetPoint("TOPLEFT", 12, -6)
-    title:SetPoint("TOPRIGHT", f, "TOPRIGHT", -112, -6)
+    title:SetPoint("TOPLEFT", T.spacing.md, -T.spacing.sm)
+    title:SetPoint("TOPRIGHT", f, "TOPRIGHT", -112, -T.spacing.sm)
     title:SetJustifyH("LEFT")
     title:SetAlpha(0.82)
     f.title = title
@@ -368,7 +368,8 @@ end
 -- Drag, snap and resize share transient proxy state but no page/chrome state.
 local function HistoryNavButton(status, rotation, hitLeft, hitRight, onClick)
     local btn = PixelLayoutRegion(CreateFrame("Button", nil, status))
-    btn:SetSize(22, 22)
+    btn:SetSize(T.controlHeights.toolbar, T.controlHeights.toolbar)
+    btn._msuf2HeightRole = "toolbar"
     if btn.SetHitRectInsets then btn:SetHitRectInsets(hitLeft, hitRight, -5, -11) end
     local fill, edge = T.CreateSuperellipseLayers(btn, "_msuf2HistNav", 1, "BACKGROUND", "BORDER")
     local icon = PixelLayoutRegion(btn:CreateTexture(nil, "ARTWORK"))

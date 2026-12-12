@@ -724,8 +724,10 @@ function ProfilesPage.Hero(state)
     safetyPill:SetPoint("TOPLEFT", hero, "TOPLEFT", heroPillX, compactHero and -132 or -64)
 
     local heroTransfer = AP.Row(nil, hero, { "button", "advancedprofiles.heroExport.5", nil,
-        { "Import & Export", 168, 34, { noSearch = true } } })
-    local heroSwitch = AP.Row(nil, hero, { "button", "advancedprofiles.heroSwitch.6", nil, { "Switch profile", 168, 34, { noSearch = true } } })
+        { "Import & Export", 168, T.controlHeights.buttonHero, { noSearch = true } } })
+    local heroSwitch = AP.Row(nil, hero, { "button", "advancedprofiles.heroSwitch.6", nil,
+        { "Switch profile", 168, T.controlHeights.buttonHero, { noSearch = true } } })
+    heroTransfer._msuf2HeightRole, heroSwitch._msuf2HeightRole = "buttonHero", "buttonHero"
     if T.CenterButtonLabel then
         T.CenterButtonLabel(heroTransfer)
         T.CenterButtonLabel(heroSwitch)
@@ -733,6 +735,9 @@ function ProfilesPage.Hero(state)
     if T.ApplyButtonRole then T.ApplyButtonRole(heroSwitch, "primary") end
     heroSwitch:SetPoint("TOPRIGHT", hero, "TOPRIGHT", -20, compactHero and -164 or -18)
     heroTransfer:SetPoint("TOPRIGHT", heroSwitch, "BOTTOMRIGHT", 0, -8)
+    -- Both were 34 high: their click targets still reach as far down as they did.
+    heroSwitch:SetHitRectInsets(0, 0, 0, T.controlHeights.buttonHero - 34)
+    heroTransfer:SetHitRectInsets(0, 0, 0, 2 * (T.controlHeights.buttonHero - 34))
     if not compactHero then
         local combatHint = AP.LabelAt(hero, "Profile actions are blocked in combat.", contentW - 390, -104, 370,
             "GameFontDisableSmall", T.colors.muted)
@@ -988,7 +993,9 @@ function ProfilesPage.ManagementControls(state)
     local currentStatus = AP.LabelAt(currentCard, "", 20, -150, max(180, currentCardW - 40),
         "GameFontDisableSmall", T.colors.muted)
     MoveWidget(nameInput, createCard, 20, -78, createFieldW)
-    StyleProfileInput(nameInput, createFieldW, 28, false)
+    StyleProfileInput(nameInput, createFieldW, T.controlHeights.input, false)
+    -- The name fields were 28 high: their click targets still reach as far down as they did.
+    nameInput:SetHitRectInsets(0, 0, 0, T.controlHeights.input - 28)
     PlaceActionRow(createCard, 20, create, copy, -148)
     local dangerActionsX = max(20, dangerW - (dangerButtonW * 2) - buttonGap - 20)
     local dangerActionsY = managementWide and -70 or (managementMedium and -104 or -138)
@@ -1639,7 +1646,8 @@ function ProfilesPage.ImportActions(state)
     state.AddProfileTooltip(review, "Review changes", "Selective review changes the current profile. Turn off new-profile import to use it.")
     MoveWidget(review, actionsCard, 20 + ioButtonW + state.buttonGap, -126, ioButtonW)
     MoveWidget(importProfileName, actionsCard, 20, -230, importNameW)
-    StyleProfileInput(importProfileName, importNameW, 28, false)
+    StyleProfileInput(importProfileName, importNameW, T.controlHeights.input, false)
+    importProfileName:SetHitRectInsets(0, 0, 0, T.controlHeights.input - 28)
     local legacyLabel = "Old profile is from Retail"
     local legacyMeta = ProfilesMeta("import.legacy_retail_source", "ephemeral")
     state.legacyRetail = AP.Row(nil, actionsCard, { "switch", legacyMeta.controlId, nil,

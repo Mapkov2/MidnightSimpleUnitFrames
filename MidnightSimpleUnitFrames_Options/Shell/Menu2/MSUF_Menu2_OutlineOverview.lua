@@ -290,7 +290,8 @@ function M.AttachOutlineOverview(control, focus, placement, describe)
     local title = control._msuf2Title or control._msuf2Label
     if not (placement or title) then return end
     local parent = placement and control or control:GetParent()
-    gear = T.Button(parent, "", 20, 18, { noSearch = true })
+    gear = T.Button(parent, "", 20, T.controlHeights.buttonMini, { noSearch = true })
+    gear._msuf2HeightRole = "buttonMini"
     control._msuf2OutlineGear = gear
     gear._msuf2OutlineFocus, gear._msuf2OutlineDescribe = focus, describe
     gear._msuf2OutlinePositioned = placement ~= nil
@@ -300,8 +301,10 @@ function M.AttachOutlineOverview(control, focus, placement, describe)
     elseif placement then
         gear:SetPoint("RIGHT", placement.anchor or control, "RIGHT", placement.offsetX, 0)
     else
-        -- Level with the title's top, not two above: the first row of a scroll area cut the gear's top border.
-        if title:IsShown() then gear:SetPoint("TOPRIGHT", title, "TOPRIGHT", 0, 0)
+        -- Level with the title's top, not two above: the first row of a scroll area cut the gear's top border. An editor row keeps
+        -- room above its title (Theme.editorRow.pad), so the gear stands in the middle of the title's line there.
+        local point = parent._msuf2FieldTop and "RIGHT" or "TOPRIGHT"
+        if title:IsShown() then gear:SetPoint(point, title, point, 0, 0)
         else gear:SetPoint("RIGHT", control, "LEFT", -5, 0) end
         control:HookScript("OnShow", function() gear:Show() end)
         control:HookScript("OnHide", function() gear:Hide() end)

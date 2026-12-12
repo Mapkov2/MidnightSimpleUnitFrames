@@ -29,8 +29,11 @@ local function Text(section, label, y, width)
 end
 local function Button(section, label, id, x, y, action, width)
     local meta = Meta(id, "action")
-    local widget = M.ProfileVariantPage.Row(nil, section, { "button", meta.controlId, nil, { label, width or 180, 28 }, meta = meta })
-    widget:SetPoint("TOPLEFT", section, "TOPLEFT", x, y)
+    local widget = M.ProfileVariantPage.Row(nil, section, { "button", meta.controlId, nil,
+        { label, width or 180, T.controlHeights.button }, meta = meta })
+    -- The callers place a line of 28: the button stands in its middle, and the click target stays as tall as the line.
+    widget:SetPoint("TOPLEFT", section, "TOPLEFT", x, y - (28 - T.controlHeights.button) / 2)
+    widget:SetHitRectInsets(0, 0, -(28 - T.controlHeights.button) / 2, -(28 - T.controlHeights.button) / 2)
     widget:SetText(M.Tr(label))
     widget:SetScript("OnClick", action)
     AP.RegisterControl(widget, meta, label, "button")

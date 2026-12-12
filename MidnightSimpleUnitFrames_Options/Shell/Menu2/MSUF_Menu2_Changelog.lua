@@ -249,18 +249,19 @@ local function BuildFullChangelog(ctx)
                         local isHighlights = tostring(section.title or ""):lower() == "highlights"
                         local sectionTitle = source == "suite" and section.title == "Changes" and "Changelog" or section.title
                         AddText(sectionTitle or "", "GameFontNormal", isHighlights and T.colors.accent or T.colors.accent2,
-                            34, contentWidth - 32, 8, "section")
+                            2 * inset, contentWidth - 32, 8, "section")
                         for bulletIndex = 1, #section.bullets do
                             local text, link = M.GetChangelogBullet(section.bullets[bulletIndex])
                             local dot = PixelLayoutRegion(root:CreateTexture(nil, "ARTWORK"))
-                            dot:SetSize(5, 5)
-                            dot:SetPoint("TOPLEFT", root, "TOPLEFT", 44, y - 6)
+                            -- Title, dot and text step in by the grid: the dot spacing.md after the title's edge, the text spacing.sm after it.
+                            dot:SetSize(T.spacing.xs, T.spacing.xs)
+                            dot:SetPoint("TOPLEFT", root, "TOPLEFT", 2 * inset + T.spacing.md, y - 6)
                             local dotColor = isHighlights and T.colors.accent2 or T.colors.accent
                             dot:SetColorTexture(dotColor[1], dotColor[2], dotColor[3], 0.95)
                             if link then
-                                AddLinkedText(text, link, 58, contentWidth - 56, 7)
+                                AddLinkedText(text, link, 56, contentWidth - 56, 7)
                             else
-                                AddText(text, "GameFontHighlightSmall", T.colors.text, 58, contentWidth - 56, 7, "body")
+                                AddText(text, "GameFontHighlightSmall", T.colors.text, 56, contentWidth - 56, 7, "body")
                             end
                         end
                         y = y - 4

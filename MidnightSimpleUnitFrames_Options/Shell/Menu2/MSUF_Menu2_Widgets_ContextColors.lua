@@ -241,7 +241,8 @@ function W.AttachContextColorShortcut(card, opts)
         return existing
     end
 
-    local shortcut = T.Button(card, CONTEXT_COLOR_SHORTCUT_TEXT, 34, 20, { noSearch = true })
+    local shortcut = T.Button(card, CONTEXT_COLOR_SHORTCUT_TEXT, 34, T.controlHeights.buttonCompact, { noSearch = true })
+    shortcut._msuf2HeightRole = "buttonCompact"
     shortcut._msuf2SkipHistoryCheckpoint = true
     shortcut._msuf2ContextColorOptions = opts
     shortcut:ClearAllPoints()

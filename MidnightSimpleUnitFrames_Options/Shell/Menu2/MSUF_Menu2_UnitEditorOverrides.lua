@@ -6,6 +6,9 @@ local M = MSUF.MSUF2
 local Overrides = {}
 M.UnitEditorOverrides = Overrides
 local TIP = { hook = true, labelHit = true }
+local Row, Space, Heights = M.Theme.editorRow, M.Theme.spacing, M.Theme.controlHeights
+-- A line of the actions under a customized row: its buttons and the space to the next line.
+local ACTION_LINE = Heights.buttonCompact + Space.xs
 local families = {
     { control = "menu2.opt.fonts.global.scope.override.enabled", legacyLabel = "Use saved text style",
         legacyTip = "Use this frame's older text settings for values you have not edited individually." },
@@ -560,31 +563,33 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
         holder.styleDefault:SetWidth(rw)
         holder.styleCopy:SetWidth(cw)
         holder.styleApplyAll:SetWidth(aw)
+        -- The first line stands spacing.xs under the row's content: the row's own pad and as much below it.
         holder.styleDefault:ClearAllPoints()
-        holder.styleDefault:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -height)
+        holder.styleDefault:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(height + Row.pad))
         holder.styleCopy:ClearAllPoints()
-        holder.styleCopy:SetPoint("LEFT", holder.styleDefault, "RIGHT", 4, 0)
+        holder.styleCopy:SetPoint("LEFT", holder.styleDefault, "RIGHT", Space.xs, 0)
         holder.styleApplyAll:ClearAllPoints()
-        if rw + 4 + cw + 4 + aw <= w then
-            holder.styleApplyAll:SetPoint("LEFT", holder.styleCopy, "RIGHT", 4, 0)
-            return 24
+        if rw + cw + aw + 2 * Space.xs <= w then
+            holder.styleApplyAll:SetPoint("LEFT", holder.styleCopy, "RIGHT", Space.xs, 0)
+            return ACTION_LINE
         end
-        holder.styleApplyAll:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(height + 24))
-        return 46
+        holder.styleApplyAll:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(height + Row.pad + ACTION_LINE))
+        return 2 * ACTION_LINE
     end
     local function Build()
         local T = M.Theme
-        local reset = T.Button(holder, "Use Frame Defaults", 120, 20, { history = false, noSearch = true })
-        local copy = T.Button(holder, "Copy to…", 80, 20, { history = false, noSearch = true })
-        local applyAll = T.Button(holder, "Set as Frame Default", 120, 20, { history = false, noSearch = true })
+        local reset = T.Button(holder, "Use Frame Defaults", 120, Heights.buttonCompact, { history = false, noSearch = true })
+        local copy = T.Button(holder, "Copy to…", 80, Heights.buttonCompact, { history = false, noSearch = true })
+        local applyAll = T.Button(holder, "Set as Frame Default", 120, Heights.buttonCompact, { history = false, noSearch = true })
         M.AddTooltip(applyAll, "Set as Frame Default",
             "Promotes this value to Frame Defaults for all frames that follow defaults. Press Undo to revert.", { hook = true })
         local mark = holder.CreateTexture and holder:CreateTexture(nil, "OVERLAY")
         if mark then
             mark:SetColorTexture(0.98, 0.74, 0.26, 0.95)
             mark:SetWidth(2)
-            mark:SetPoint("TOPLEFT", holder, "TOPLEFT", -6, -2)
-            mark:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", -6, 2)
+            -- In the row's own left inset: further left it stood outside the list, where the scroll area cuts.
+            mark:SetPoint("TOPLEFT", holder, "TOPLEFT", -Row.inset, -Row.pad)
+            mark:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", -Row.inset, Row.pad)
         end
         M.MarkRuntimeControlComponent(reset, widget)
         M.MarkRuntimeControlComponent(copy, widget)
@@ -624,7 +629,8 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
         holder.styleApplyAll:SetShown(show)
         if holder.styleCustomMark then holder.styleCustomMark:SetShown(show) end
         local extra = show and LayoutButtons() or 0
-        holder:SetHeight(height + extra)
+        -- A reason link on a line of its own (UnitEditorRows) keeps the room it took.
+        holder:SetHeight(height + extra + (holder.needsLine and holder.needsLine.grown or 0))
         return true
     end
     function holder.NotifyStyleEdit()

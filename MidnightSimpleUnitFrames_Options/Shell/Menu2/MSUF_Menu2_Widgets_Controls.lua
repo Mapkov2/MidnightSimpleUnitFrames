@@ -537,7 +537,7 @@ function W.ToggleAt(section, label, x, y, labelWidth)
 end
 -- literal: the label is a name the user typed and is shown as given, never looked up.
 function W.SwitchAt(section, label, x, y, labelWidth, labelSide, literal)
-    local switchW, switchH = 36, 20
+    local switchW, switchH = 36, T.controlHeights.switchTrack
     local knobSize = 16
     local knobPad = 2
     local switchTrackTexture = (T.media and T.media.switchTrack) or (T.media and T.media.superellipse) or "Interface\\Buttons\\WHITE8X8"
@@ -1037,7 +1037,9 @@ end
 local function AttachLayerOverviewButton(section, slider, title, label, minValue, maxValue)
     if not (section and slider and title and IsNumericLayerControl(label, minValue, maxValue)) then return nil end
     local shortcut = W.LayerShortcut(section, SliderLayerFocus(slider))
-    shortcut:SetPoint("TOPRIGHT", title, "TOPRIGHT", 0, 2)
+    -- An editor row keeps room above its title (Theme.editorRow.pad): the shortcut stands in the middle of the title's line there.
+    if section._msuf2FieldTop then shortcut:SetPoint("RIGHT", title, "RIGHT", 0, 0)
+    else shortcut:SetPoint("TOPRIGHT", title, "TOPRIGHT", 0, 2) end
     if shortcut.SetFrameLevel and slider.GetFrameLevel then shortcut:SetFrameLevel(slider:GetFrameLevel() + 4) end
     MarkControlPart(shortcut, slider)
     slider._msuf2LayerShortcutButton = shortcut
@@ -1067,7 +1069,9 @@ local function CreateSliderFrames(section, label, x, y, width, trackW, minVal, m
     slider._msuf2Title = title
     slider._msuf2ControlKind = "slider"
     RegisterSearchObject(slider, label, "slider", { anchor = title })
-    slider:SetPoint("TOPLEFT", x, y - 24)
+    -- The track stands 2 under the top of its value cluster: 22 under the title's top on a page; an editor row names its own
+    -- (Theme.editorRow.fieldTop).
+    slider:SetPoint("TOPLEFT", x, y - (section._msuf2FieldTop or 22) - 2)
     slider:SetSize(trackW, 24)
     if slider.EnableMouse then slider:EnableMouse(true) end
     slider:SetMinMaxValues(minVal or 0, maxVal or 1)
@@ -1431,7 +1435,7 @@ function W.Segment(section, label, values, width, opts)
     title:SetPoint("TOPLEFT", x, y)
     local holder = PixelLayoutRegion(CreateFrame("Frame", nil, section))
     RegisterSearchObject(holder, label, "segment", { anchor = title, values = values })
-    holder:SetPoint("TOPLEFT", x, y - 24)
+    holder:SetPoint("TOPLEFT", x, y - (section._msuf2FieldTop or 24))
     holder:SetSize(width or 360, 26)
     holder._msuf2ControlKind = "segment"
     holder._msuf2Title = title
@@ -1552,7 +1556,7 @@ function W.TextInput(section, label, width, translatedLabel)
     edit._msuf2Title = title
     edit._msuf2ControlKind = "textinput"
     RegisterSearchObject(edit, label, "textinput", { anchor = title })
-    edit:SetPoint("TOPLEFT", x, y - W.TEXT_INPUT_OFFSET)
+    edit:SetPoint("TOPLEFT", x, y - (section._msuf2FieldTop or W.TEXT_INPUT_OFFSET))
     edit:SetSize(width, T.controlHeights.input)
     edit:SetAutoFocus(false)
     edit:SetJustifyH("LEFT")

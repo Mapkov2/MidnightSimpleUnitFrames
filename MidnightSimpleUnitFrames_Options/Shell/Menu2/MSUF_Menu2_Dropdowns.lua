@@ -1398,7 +1398,7 @@ function W.Dropdown(section, label, values, width, opts)
     btn._msuf2ControlKind = "dropdown"
     btn._msuf2DropdownWheelManaged = true
     btn._msuf2DropdownSearchable = opts and opts.searchable
-    btn:SetPoint("TOPLEFT", x, y - DROPDOWN_FIELD_OFFSET)
+    btn:SetPoint("TOPLEFT", x, y - (section._msuf2FieldTop or DROPDOWN_FIELD_OFFSET))
     btn.values = values or {}
     T.ApplyMenuFont(btn._msuf2Label, 0, "control")
     btn._msuf2Label:ClearAllPoints()

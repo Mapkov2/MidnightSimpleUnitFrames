@@ -1,6 +1,7 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local W, T, Tr = M.Widgets, M.Theme, M.TranslateText
+local Row, Space, Heights = T.editorRow, T.spacing, T.controlHeights
 local Pixel = MSUF.Require("MSUF_PixelLayoutRegion", "MSUF_Menu2_EditorShellPanels.lua")
 local List, Inspector = {}, {}
 local Panels = { List = List, Inspector = Inspector }
@@ -32,7 +33,7 @@ local function NewPanel(body)
 end
 local function ScrollPanel(parent, top, barX)
     local scroll = Pixel(CreateFrame("ScrollFrame", nil, parent))
-    scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 6, -top)
+    scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", Space.xs, -top)
     scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 6)
     local child = Pixel(CreateFrame("Frame", nil, scroll))
     child:SetSize(1, 1)
@@ -450,10 +451,23 @@ local function ListSwitch(row)
     row.presence = switch
     return switch
 end
--- A heading of the parts list, and a section of the inspector's full list, keeps HEAD_AIR above it and HEAD_BELOW under its rule.
-local LIST_ROW, LIST_TOP, HEAD_AIR, HEAD_BELOW = 24, 60, 6, 2
+-- The parts list starts spacing.sm under its head: the filters (spacing.xs from the panel's top), spacing.xs, the search field (22).
+local LIST_ROW, LIST_SEARCH = 24, 2 * Space.xs + Heights.tab
+local LIST_TOP = LIST_SEARCH + 22 + Space.sm
+-- A heading keeps air above it. The rows of the parts list touch, so its headings stand LIST_HEAD_AIR under the row above and
+-- on the row below. In the inspector a row's content stands Row.pad inside its frame and the frames Row.gap apart: with
+-- HEAD_AIR above and HEAD_BELOW under a heading, it is spacing.md from the content above and spacing.xs from the content below.
+local LIST_HEAD_AIR, HEAD_AIR, HEAD_BELOW = Space.sm, Space.md - Row.pad - Row.gap, Space.xs - Row.pad
+-- What the layout and paint loops read for every entry, taken from the tokens once. Inspector: a row's x, pad, gap and heights,
+-- and a heading's slot (its frame, HEAD_AIR above, HEAD_BELOW under). Parts list: both side insets, a setting row's indent, the
+-- grid a wrapped label's row grows on, and the air of a label (spacing.xs over and under it).
+local ROW_INSET, ROW_PAD, ROW_GAP, ROW_SINGLE, ROW_TITLED = Row.inset, Row.pad, Row.gap, Row.single, Row.titled
+local HEAD_SLOT = LIST_ROW + HEAD_AIR + HEAD_BELOW
+local LIST_SIDES, LIST_INDENT, GRID, LABEL_AIR = Space.xs + Space.md, Row.indent, Space.xs, 2 * Space.xs
 -- Label width in a list `width` wide: a part or switch row keeps the switch column free, a plain search hit uses it.
-local function LabelRoom(hit, width) return width - (hit.setting and 10 or 0) - ((hit.switch or not hit.setting) and 44 or 14) end
+local function LabelRoom(hit, width)
+    return width - (hit.setting and LIST_INDENT or 0) - ((hit.switch or not hit.setting) and 44 or 14)
+end
 local function HitLabel(ui, hit)
     return hit.switch and hit.switch.switchLabel and Tr(hit.switch.switchLabel)
         or hit.setting and SettingLabel(hit.setting) or Tr(PartLabel(ui, hit.part))
@@ -476,7 +490,9 @@ local function EntryHeight(ui, hit, width)
         text, room = HitLabel(ui, hit), LabelRoom(hit, width)
         hit.text = text
     end
-    if room < 40 then return LIST_ROW end
+    -- No room to wrap in. A list that is not sized yet leaves a part row exactly 40 (its panel's creation width, less the list's
+    -- insets and the switch column): it measures nothing either.
+    if room <= 40 then return LIST_ROW end
     local heights = measure.heights
     if not heights or heights.font ~= measure._msuf2AppliedFontKey then
         heights = { font = measure._msuf2AppliedFontKey }
@@ -497,7 +513,9 @@ local function EntryHeight(ui, hit, width)
             ui.listY.entries = nil
             return LIST_ROW
         end
-        height = math.max(LIST_ROW, math.ceil(lines) + 10)
+        -- The lines with spacing.xs over and under them: one row if they fit it, else the next step of the 4 grid (36 for two lines).
+        local tall = lines + LABEL_AIR
+        height = tall <= LIST_ROW and LIST_ROW or GRID * math.ceil(tall / GRID)
         known[text] = height
     end
     return height
@@ -591,11 +609,11 @@ end
 local function SetPin(ui, pin, height)
     if ui.hasPin == pin and ui.pinHeight == height then return end
     ui.hasPin, ui.pinHeight = pin, height
-    ui.listScroll:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", 6, -LIST_TOP - (height or 0))
+    ui.listScroll:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", Space.xs, -LIST_TOP - (height or 0))
     if pin and not ui.pinned then
         ui.pinned = MakeRow(ui, ui.elementPanel)
-        ui.pinned:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", 6, -LIST_TOP)
-        ui.pinned:SetPoint("TOPRIGHT", ui.elementPanel, "TOPRIGHT", -12, -LIST_TOP)
+        ui.pinned:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", Space.xs, -LIST_TOP)
+        ui.pinned:SetPoint("TOPRIGHT", ui.elementPanel, "TOPRIGHT", -Space.md, -LIST_TOP)
     end
     if ui.pinned then
         if pin then ui.pinned:SetHeight(height) else ReleasePresence(ui.pinned) end
@@ -812,11 +830,10 @@ end
 -- An entry's place in the list: past the rows of the group that folded last (`last`) it hangs under the tail, `under` units down.
 local function PlaceEntry(ui, frame, hit, index, last, under, tail)
     local offsets = ui.listY
-    -- A heading sits low in its slot, clear of the group above it, and keeps a little air above the next row.
-    local air, gap = 0, 0
-    if hit.heading then air, gap = HEAD_AIR, HEAD_AIR + HEAD_BELOW end
-    local indent, y = hit.setting and 10 or 0, -offsets[index] - air
-    local height = offsets[index + 1] - offsets[index] - gap
+    -- A heading sits low in its slot, clear of the group above it.
+    local air = hit.heading and LIST_HEAD_AIR or 0
+    local indent, y = hit.setting and LIST_INDENT or 0, -offsets[index] - air
+    local height = offsets[index + 1] - offsets[index] - air
     if index > last then
         y = y + under
         if frame.indent ~= indent or frame.tailY ~= y then
@@ -953,8 +970,8 @@ local function RestoreInspection(ui, states)
 end
 function List.Layout(panel)
     local ui = panel.ui
-    -- The scroll frame is inset by 6 and 12.
-    local width = math.floor(panel:GetWidth() + 0.5) - 18
+    -- The scroll frame is inset by spacing.xs and, for the scroll bar's lane, spacing.md.
+    local width = math.floor(panel:GetWidth() + 0.5) - LIST_SIDES
     ui.listWidth = width
     if ui.matchesDirty then
         if RestoreInspection(ui, Search(ui)) then return end
@@ -978,7 +995,7 @@ function List.Layout(panel)
             local entry = entries[index]
             offsets[index] = y
             y = y + EntryHeight(ui, entry, width)
-            if entry.heading then y = y + HEAD_AIR end
+            if entry.heading then y = y + LIST_HEAD_AIR end
         end
         offsets[n + 1] = y
         ui.listChild:SetHeight(math.max(1, y))
@@ -992,7 +1009,7 @@ function List.Layout(panel)
         bottom = math.ceil(keys:GetStringHeight()) + 10
     end
     if ui.listBottom ~= bottom then
-        ui.listScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, bottom)
+        ui.listScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -Space.md, bottom)
         ui.listBottom = bottom
     end
     local limit = math.max(0, ui.listChild:GetHeight() - ui.listScroll:GetHeight())
@@ -1008,7 +1025,7 @@ function List.Select(ui)
     local offsets = ui.listY
     if ui.matchesDirty or ui.foldRevision ~= ui.mod.foldRevision or ui.listRevision ~= (ui.controlRevision or 0) or ui.query and ui.query ~= ""
         or offsets.entries ~= ui.listEntries or offsets.height ~= ui.listScroll:GetHeight()
-        or offsets.width ~= math.floor(ui.elementPanel:GetWidth() + 0.5) - 18
+        or offsets.width ~= math.floor(ui.elementPanel:GetWidth() + 0.5) - LIST_SIDES
         or offsets.rowFont ~= ui.rowMeasure._msuf2AppliedFontKey or offsets.headFont ~= ui.headingMeasure._msuf2AppliedFontKey then
         return false
     end
@@ -1122,12 +1139,15 @@ function List.Build(body, ui)
     local panel = NewPanel(body)
     ui.elementPanel, panel.ui = panel, ui
     ui.partsTitle = Title(panel, "Parts")
-    ui.partsTitle:SetPoint("TOPLEFT", 12, -8)
+    ui.partsTitle:SetPoint("TOPLEFT", Space.md, -Space.sm)
+    -- The search field and the filters end where the rows do, at the scroll bar's lane.
     local search = W.PickerInput(panel, 140)
     search:SetMaxLetters(120)
     search:SetJustifyH("LEFT")
-    search:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -32)
-    search:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -T.spacing.sm, -32)
+    search:SetPoint("TOPLEFT", panel, "TOPLEFT", Space.md, -LIST_SEARCH)
+    search:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -Space.md, -LIST_SEARCH)
+    -- The field ended at spacing.sm before: its click target still reaches there.
+    search:SetHitRectInsets(0, Space.sm - Space.md, 0, 0)
     local hint = Title(search, "")
     T.SetTranslatedText(hint, Tr("Search this page"))
     hint:SetPoint("LEFT", search, "LEFT", 22, 0)
@@ -1146,8 +1166,8 @@ function List.Build(body, ui)
     ui.allFilter = Panels.Button(panel, "All", function() Filter(ui, false) end, 42)
     ui.onFilter = Panels.Button(panel, "On", function() Filter(ui, true) end, 42)
     M.AddTooltip(ui.onFilter, "Show only parts that are on", nil, { hook = true })
-    ui.onFilter:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -3)
-    ui.allFilter:SetPoint("RIGHT", ui.onFilter, "LEFT", -2, 0)
+    ui.onFilter:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -Space.md, -Space.xs)
+    ui.allFilter:SetPoint("RIGHT", ui.onFilter, "LEFT", -Space.xs, 0)
     ui.listScroll, ui.listChild = ScrollPanel(panel, LIST_TOP)
     ui.listRows, ui.listHeaders, ui.listY, ui.listAt, ui.listHoles = {}, {}, {}, {}, {}
     ui.rowMeasure = Measurer(panel, "GameFontNormal", "body")
@@ -1189,6 +1209,15 @@ function List.Build(body, ui)
     ui.listScroll:HookScript("OnVerticalScroll", function() RenderList(ui, SCROLL_PAINT) end)
 end
 
+-- The inspector's head, down from the panel's top: the part title, the scope badge (as tall as the tools beside it) and the row of
+-- the mode buttons stand spacing.sm apart, and the rows start as far under the last of them. TITLE_LINE is the title's line.
+local TITLE_LINE = 13
+local BADGE_TOP = 2 * Space.sm + TITLE_LINE
+local TOOLS_TOP = BADGE_TOP + Heights.tab + Space.sm
+local ROWS_TOP = TOOLS_TOP + Heights.tab + Space.sm
+-- The rows start level with the head: their inset from the scroll area and the scroll area's own make spacing.sm. The buttons
+-- over the rows (Actions) stand spacing.xs apart; a line of them is a tab's height and that gap.
+local PANEL_LEFT, ACTION_GAP, ACTION_LINE = Space.sm - Row.inset, Space.xs, Heights.tab + Space.xs
 local function Mode(ui, mode)
     ui.modeByScope[ui.scope][ui.inspectedKey] = mode
     ui.inspectorMode = mode
@@ -1197,8 +1226,8 @@ local function Mode(ui, mode)
 end
 local function ModeButton(ui, mode, label, prev, width)
     local button = Panels.Button(ui.inspector, label, function() Mode(ui, mode) end, width)
-    if prev then button:SetPoint("LEFT", prev, "RIGHT", 4, 0)
-    else button:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 8, -61) end
+    if prev then button:SetPoint("LEFT", prev, "RIGHT", Space.xs, 0)
+    else button:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", Space.sm, -TOOLS_TOP) end
     return button
 end
 -- A wheel step ends on the top of an entry, so the first visible row always shows its label: down to the next top at or
@@ -1239,8 +1268,8 @@ function Inspector.Build(ui)
     ui.partTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", T.spacing.sm, -T.spacing.sm)
     ui.partTitle:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -T.spacing.sm, -T.spacing.sm)
     local badge = Pixel(CreateFrame("Frame", nil, panel))
-    badge:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -33)
-    badge:SetHeight(20)
+    badge:SetPoint("TOPLEFT", panel, "TOPLEFT", Space.sm, -BADGE_TOP)
+    badge:SetHeight(Heights.tab)
     local fill = badge:CreateTexture(nil, "BACKGROUND")
     fill:SetAllPoints(badge)
     local c = T.colors.accent
@@ -1254,7 +1283,7 @@ function Inspector.Build(ui)
     ui.basicButton = ModeButton(ui, "basics", "Basics", nil, 68)
     ui.allButton = ModeButton(ui, "all", "Full list", ui.basicButton, 108)
     -- The inspector's scroll area ends 6 before the panel's edge (Layout below), not 12: six further left keeps the bar inside.
-    ui.inspectorPanel, ui.inspectorChild = ScrollPanel(panel, 92, T.SCROLLBAR_IN_LANE - 6)
+    ui.inspectorPanel, ui.inspectorChild = ScrollPanel(panel, ROWS_TOP, T.SCROLLBAR_IN_LANE - 6)
     local hint = T.Font(panel, "GameFontDisableSmall", "", T.colors.muted, "control")
     hint:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", T.spacing.sm, 6)
     hint:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -T.spacing.sm, 6)
@@ -1270,7 +1299,7 @@ end
 local function LayerButton(ui)
     ui.layerButton = ModeButton(ui, "layer", "", nil, 28)
     ui.layerButton:ClearAllPoints()
-    ui.layerButton:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -8, -31)
+    ui.layerButton:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -Space.sm, -BADGE_TOP)
     MSUF.UI.AddLayerSymbol(ui.layerButton)
     ui.layerButton:HookScript("OnClick", function(self)
         local setting = ui.inspectedSetting
@@ -1401,7 +1430,7 @@ local function HideVisible(cache)
     end
 end
 -- A block row sits BLOCK_INDENT under its switch, and a switch that heads a block takes BLOCK_GAP above it.
-local BLOCK_INDENT, BLOCK_GAP = 8, 16
+local BLOCK_INDENT, BLOCK_GAP = Row.indent, Space.lg
 -- One step of a section's fold (PlayFold): its rows from fold.top to fold.bottom, as PaintRows laid them out.
 local function SectionStep(ui, fold)
     local cache, entries, tops = ui.currentRows, ui.entries, ui.entryTops
@@ -1501,7 +1530,7 @@ local function InspectorHeading(ui, cache, entry)
         frame.title:SetPoint("RIGHT", frame, "RIGHT", section and -24 or 0, 1)
         frame.title:SetWordWrap(false)
         if section then
-            frame:SetHeight(LIST_ROW - HEAD_BELOW)
+            frame:SetHeight(LIST_ROW)
             frame.ui = ui
             frame:SetScript("OnClick", ToggleSection)
             M.AddTooltip(frame, "Click: fold or open this section", "Shift-click: fold or open all sections")
@@ -1521,7 +1550,7 @@ local function InspectorHeading(ui, cache, entry)
     end
     if section then SectionCount(frame, folds and not entry.expanded and entry.count or nil) end
     local shortcut = ui.headingActions and ui.headingActions[entry.heading]
-    frame:SetWidth(ui.inspectWidth - 8 - (shortcut and shortcut:GetWidth() + 4 or 0))
+    frame:SetWidth(ui.inspectWidth - (shortcut and shortcut:GetWidth() + Space.xs or 0))
     return frame
 end
 local function PaintEntry(ui, entry, top, cache)
@@ -1535,7 +1564,7 @@ local function PaintEntry(ui, entry, top, cache)
             local indent = entry.block == "row" and BLOCK_INDENT or 0
             local widget, holder = ui.mod.adapter.BuildRow(child, s, ui, ui.inspectWidth - indent)
             frame = holder or widget or false
-            if frame then frame._msuf2Indent = indent end
+            if frame then frame._msuf2RowX = ROW_INSET + indent end
             cache.widgets[s.key] = frame
             controls = controls or {}
             cache.controls, controls[s.key] = controls, widget
@@ -1552,7 +1581,7 @@ local function PaintEntry(ui, entry, top, cache)
     end
     if not frame then return 0 end
     -- A heading sits low in its slot: the air is above it, and the rows below read as its own.
-    local x, y = 4 + (frame._msuf2Indent or 0), entry.setting and top or top + (entry.section and HEAD_AIR or 4)
+    local x, y = frame._msuf2RowX or ROW_INSET, entry.setting and top or top + HEAD_AIR
     -- Only PaintEntry anchors a row or heading to the child, so a row that comes back to the same spot keeps its anchor.
     if frame._msuf2AtX ~= x or frame._msuf2AtY ~= y then
         frame:ClearAllPoints()
@@ -1566,14 +1595,14 @@ local function PaintEntry(ui, entry, top, cache)
     end
     local shortcut = entry.heading and ui.headingActions and ui.headingActions[entry.heading]
     if shortcut then
-        -- Level with the middle of its heading.
+        -- Level with the middle of its heading, at the rows' right edge.
         shortcut:ClearAllPoints()
-        shortcut:SetPoint("TOPRIGHT", child, "TOPRIGHT", -4, -y - (frame:GetHeight() - shortcut:GetHeight()) / 2)
+        shortcut:SetPoint("TOPRIGHT", child, "TOPLEFT", ROW_INSET + ui.inspectWidth, -y - (frame:GetHeight() - shortcut:GetHeight()) / 2)
         shortcut:Show()
         cache.visible[shortcut] = true
     end
     cache.visible[frame] = true
-    return math.max(1, (frame:GetHeight() or 0) + 4)
+    return (frame:GetHeight() or 0) + ROW_GAP
 end
 -- An entry painted under the section that moves hangs under the tail (`under`: the section's lower edge, down the list);
 -- PaintEntry places it anew once the fold is over.
@@ -1589,7 +1618,7 @@ local function Hang(ui, cache, entry, under)
     local shortcut = not s and ui.headingActions and ui.headingActions[entry.heading]
     if shortcut then
         shortcut:ClearAllPoints()
-        shortcut:SetPoint("TOPRIGHT", tail, "BOTTOMRIGHT", -4, under - y - (frame:GetHeight() - shortcut:GetHeight()) / 2)
+        shortcut:SetPoint("TOPRIGHT", tail, "BOTTOMLEFT", ROW_INSET + ui.inspectWidth, under - y - (frame:GetHeight() - shortcut:GetHeight()) / 2)
     end
 end
 function Inspector.PaintRows(ui, settling)
@@ -1597,7 +1626,8 @@ function Inspector.PaintRows(ui, settling)
     if not cache or ui.paintingRows then return end
     ui.paintingRows = true
     local scroll = ui.inspectorPanel
-    local y = ui.actionsHeight or 0
+    -- The first row's content starts spacing.xs under the scroll area's top: the row's own pad and as much above it.
+    local y = (ui.actionsHeight or 0) + ROW_PAD
     local offset, height = scroll:GetVerticalScroll(), scroll:GetHeight()
     local oldVisible = cache.visible
     cache.visible = cache.spare or {}
@@ -1613,11 +1643,13 @@ function Inspector.PaintRows(ui, settling)
         fold.entries, fold.first, fold.last, fold.top, fold.bottom = entries, 1, 0, 0, 0
         Tail(ui, "sectionTail", ui.inspectorChild)
     else fold = nil end
+    local heights, revealKey = cache.heights, ui.revealSetting
     for index, entry in ipairs(entries) do
         local s = entry.setting
-        local size = s and (cache.heights[s.key] or s.height or s.kind == "toggle" and 32 or 48) or entry.section and LIST_ROW + HEAD_AIR or 24
+        local size = s and (heights[s.key] or s.height or s.kind == "toggle" and ROW_SINGLE or ROW_TITLED)
+            or entry.section and HEAD_SLOT or LIST_ROW
         local top = y + (entry.block == "head" and index > 1 and entries[index - 1].setting and BLOCK_GAP or 0)
-        local reveal = s and s.key == ui.revealSetting
+        local reveal = s and s.key == revealKey
         count = count + 1
         tops[count] = y
         if reveal then revealAt = y end
@@ -1628,7 +1660,7 @@ function Inspector.PaintRows(ui, settling)
         end
         if reveal or (top + size >= above and y <= below) then
             local actual = PaintEntry(ui, entry, top, cache)
-            if s then cache.heights[s.key], size = actual, actual end
+            if s then heights[s.key], size = actual, actual end
             if under then Hang(ui, cache, entry, under) end
         end
         y = top + size
@@ -1728,7 +1760,9 @@ local function Actions(ui, part, actions)
         end
         noteText, noteKey = part.offNote, part
     end
-    local x, y, toolbar = 4, 2, false
+    -- Read once for all buttons: the rows' left edge, the buttons' gap and line, and the width they and the note share.
+    local inset, gap, line, room = ROW_INSET, ACTION_GAP, ACTION_LINE, ui.inspectWidth
+    local x, y, toolbar = inset, gap, false
     local bar = ui.actionsBar
     -- A turned-off frame leaves only its own switch live: every button waits for it, the "Turn on" of the frame itself apart.
     local locked
@@ -1745,24 +1779,24 @@ local function Actions(ui, part, actions)
         if ui.actionsNote and ui.actionsNote ~= note then ui.actionsNote:Hide() end
         ui.actionsNote = note
         -- Laid out once per text, width and tone.
-        if note.laidText ~= noteText or note.laidWidth ~= ui.inspectWidth or note.laidTone ~= tone then
+        if note.laidText ~= noteText or note.laidWidth ~= room or note.laidTone ~= tone then
             -- A toned note (a warning) carries a bar at its left, so it does not read as one more link line.
-            local indent = tone and 8 or 0
-            note:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4 + indent, -2)
-            note:SetWidth(ui.inspectWidth - 8 - indent)
+            local indent = tone and Row.indent or 0
+            note:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", inset + indent, -gap)
+            note:SetWidth(room - indent)
             note:SetWordWrap(true)
             T.SetTranslatedText(note, Tr(noteText))
             TintLabel(note, nil, tone)
-            note.laidText, note.laidWidth, note.laidTone = noteText, ui.inspectWidth, tone
+            note.laidText, note.laidWidth, note.laidTone = noteText, room, tone
             note.laidHeight = math.ceil(note:GetStringHeight() or 0)
         end
         note:Show()
         local height = note.laidHeight
-        y = math.max(22, height + 6)
+        y = gap + height + Space.sm
         if tone then
             if not bar then
                 bar = Pixel(ui.inspectorChild:CreateTexture(nil, "ARTWORK"))
-                bar:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", 4, -2)
+                bar:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", inset, -gap)
                 bar:SetWidth(2)
                 ui.actionsBar = bar
             end
@@ -1800,7 +1834,7 @@ local function Actions(ui, part, actions)
         end
         -- An outline color the palette lists in place of its row keeps that row's gear, beside the button.
         if action.colors or b._msuf2OutlineGear then M.PaletteOutlineGear(b, action.colors and ui.inPalette) end
-        local width = action.palette and 36 or T.MeasureButtonWidth(b, 44, ui.inspectWidth)
+        local width = action.palette and 36 or T.MeasureButtonWidth(b, 44, room)
         b:SetWidth(width)
         local enabled = not locked and action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()) and true or false
         if b._msuf2Enabled ~= enabled then b:SetEnabled(enabled) end
@@ -1809,8 +1843,8 @@ local function Actions(ui, part, actions)
             b:Hide()
         elseif action.header then
             b:ClearAllPoints()
-            if ui.layerButton and ui.layerButton:IsShown() then b:SetPoint("RIGHT", ui.layerButton, "LEFT", -T.spacing.xs, 0)
-            else b:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -8, -31) end
+            if ui.layerButton and ui.layerButton:IsShown() then b:SetPoint("RIGHT", ui.layerButton, "LEFT", -gap, 0)
+            else b:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -Space.sm, -BADGE_TOP) end
             b:Show()
             ui.headerPalette = b
         elseif action.heading then
@@ -1818,11 +1852,11 @@ local function Actions(ui, part, actions)
             ui.headingActions[action.heading] = b
             b:Hide()
         else
-            if x > 4 and x + width > ui.inspectWidth then x, y = 4, y + 28 end
+            if x > inset and x + width > room then x, y = inset, y + line end
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", x, -y)
             b:Show()
-            x, toolbar = x + width + 4, true
+            x, toolbar = x + width + gap, true
         end
     end
     for i = #(actions or NO_ACTIONS) + 1, #buttons do buttons[i]:Hide() end
@@ -1835,12 +1869,12 @@ local function Actions(ui, part, actions)
         ui.turnOnButton = turnOn
         if turnOn then
             turnOn.part = part
-            if turnOn.fitWidth ~= ui.inspectWidth then
-                turnOn.fitWidth = ui.inspectWidth
-                turnOn:SetWidth(T.MeasureButtonWidth(turnOn, 44, ui.inspectWidth))
+            if turnOn.fitWidth ~= room then
+                turnOn.fitWidth = room
+                turnOn:SetWidth(T.MeasureButtonWidth(turnOn, 44, room))
             end
             local width = turnOn:GetWidth()
-            if x > 4 and x + width > ui.inspectWidth then x, y = 4, y + 28 end
+            if x > inset and x + width > room then x, y = inset, y + line end
             if turnOn.atX ~= x or turnOn.atY ~= y then
                 turnOn.atX, turnOn.atY = x, y
                 turnOn:ClearAllPoints()
@@ -1852,7 +1886,8 @@ local function Actions(ui, part, actions)
             toolbar = true
         end
     end
-    ui.actionsHeight = toolbar and y + 30 or noteText and y or 0
+    -- Where the rows start (PaintRows): spacing.sm under the buttons or the note, less the pads above the first row's content.
+    ui.actionsHeight = toolbar and y + line or noteText and y - gap or 0
 end
 function Inspector.RefreshReset(ui)
     local api, part = ui.mod.adapter.ResetPart, ui.partByKey[ui.inspectedKey]
@@ -1865,7 +1900,7 @@ function Inspector.RefreshReset(ui)
     end
     if not ui.resetPart then
         local button = Panels.Button(ui.inspector, "", function() api.Prompt(ui, ui.partByKey[ui.inspectedKey]) end)
-        button:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -8, -61)
+        button:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -Space.sm, -TOOLS_TOP)
         M.AddTooltip(button, "Reset to defaults")
         ui.resetPart = button
     end
@@ -1894,10 +1929,10 @@ end
 -- The part reset and the rows under it: they start below the Basics and All buttons or the reset, whichever shows.
 function Inspector.PaintReset(ui)
     Inspector.RefreshReset(ui)
-    local top = (ui.basicButton:IsShown() or ui.resetPart and ui.resetPart:IsShown()) and 92 or 60
+    local top = (ui.basicButton:IsShown() or ui.resetPart and ui.resetPart:IsShown()) and ROWS_TOP or TOOLS_TOP
     if ui.inspectorPanelTop ~= top then
         ui.inspectorPanelTop = top
-        ui.inspectorPanel:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", 6, -top)
+        ui.inspectorPanel:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", PANEL_LEFT, -top)
     end
     if ui.previewFootHint then
         local part = ui.partByKey and ui.partByKey[ui.inspectedKey]

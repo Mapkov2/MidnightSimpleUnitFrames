@@ -365,12 +365,16 @@ end
 function Shared.CustomAnchorEditor(ctx, parent, opts)
     opts = opts or {}
     local x, y, width = opts.x or 14, opts.y or -104, opts.width or 200
+    -- The label is the box's title, in the title's text role; in an editor row both stand where a titled row's title and
+    -- field do (Theme.editorRow).
+    local field = parent._msuf2FieldTop
+    if field then y = y - T.editorRow.pad end
     local label = Chrome(parent, "font", "anchor.label",
-        { "GameFontHighlightSmall", opts.label or "Custom Anchor Frame", opts.labelColor or { 0.62, 0.74, 0.96, 1 } })
+        { "GameFontHighlightSmall", opts.label or "Custom Anchor Frame", opts.labelColor or { 0.62, 0.74, 0.96, 1 }, "control" })
     label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     label:SetJustifyH("LEFT")
     local box = PixelLayoutRegion(CreateFrame("EditBox", nil, parent, "InputBoxTemplate"))
-    box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y - W.TEXT_INPUT_OFFSET)
+    box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y - (field or W.TEXT_INPUT_OFFSET))
     box:SetSize(width, T.controlHeights.input)
     box:SetAutoFocus(false)
     box:SetMaxLetters(opts.maxLetters or 100)

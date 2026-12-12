@@ -267,8 +267,15 @@ function Build.Appearance(ctx, b)
     refreshBarModeControls()
 end
 
+-- The right column's longest label ("Friendly NPC class colors on HP bars ...") ends 778 from the section's left. A narrower
+-- section puts that column (the pet color and the switches) under the left one, and the reset under both.
+local UNIT_TWO_COLUMNS = 800
 function Build.Unit(ctx, b)
-    local unit = ColorsSection(b, "colors_unit", "Unitframe Colors", 230, false)
+    local stacked = min(b.width or ctx.width or 720, M.formContentMaxWidth or 980) < UNIT_TWO_COLUMNS
+    local tap = MSUF.Client.SupportsTapDenied == true
+    local rightX, down = stacked and 12 or 360, stacked and (#COLOR_DATA.NPC_ROWS + (tap and 1 or 0)) * 36 or 0
+    local resetY = stacked and -(62 + down + (tap and 3 or 2) * 28) or -190
+    local unit = ColorsSection(b, "colors_unit", "Unitframe Colors", 40 - resetY, false)
     -- One UnitColorRows row built on its own; the result is the widget.
     local function UnitRow(parent, row) return Schema.Build(ctx, parent, { row }, UnitColorRows)[row[2]] end
     local function NPCColors(section, values, columns, xStep, y, yStep)
@@ -281,10 +288,10 @@ function Build.Unit(ctx, b)
         return Schema.Build(ctx, section, rows, UnitColorRows)
     end
     NPCColors(unit, COLOR_DATA.NPC_ROWS, 1, 0, -10, 36)
-    local petColor = UnitRow(unit, { "color", "pet", { 0, 0.8, 0 }, { "Pet Frame Color" }, position = { 360, -10 },
+    local petColor = UnitRow(unit, { "color", "pet", { 0, 0.8, 0 }, { "Pet Frame Color" }, position = { rightX, -10 - down },
         apiGet = "GetPetFrameColor", apiSet = "SetPetFrameColor", path = "api.SetPetFrameColor" })
     local function RefreshPetColorControl() SetControlEnabled(petColor, G().petFrameUsePlayerClassColor ~= true) end
-    local petPlayerClass = UnitRow(unit, { "flowToggle", "petPlayerClass", false, { "Use player's class color for Pet Frame" }, { 360, -54 },
+    local petPlayerClass = UnitRow(unit, { "flowToggle", "petPlayerClass", false, { "Use player's class color for Pet Frame" }, { rightX, -54 - down },
         path = "unit.pet.use_player_class_color", get = function() return G().petFrameUsePlayerClassColor == true end,
         write = { source = G, boolean = true, after = function()
                 M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
@@ -295,7 +302,7 @@ function Build.Unit(ctx, b)
     if M.AddTooltip then M.AddTooltip(petPlayerClass, "Use player's class color for Pet Frame",
         "Colors the Pet health bar with your class color while its Health Color Scheme is Class / Reaction.", { hook = true }) end
     UnitRow(unit, { "flowToggle", "npcClassColorBar", false,
-        { "Friendly NPC class colors on HP bars (Class Color mode only)" }, { 360, -82 }, path = "npc.class_color_bar",
+        { "Friendly NPC class colors on HP bars (Class Color mode only)" }, { rightX, -82 - down }, path = "npc.class_color_bar",
         get = function() return ApiValue("GetNPCClassColorBar", function() return G().npcClassColorBar == true end) end,
         apiSet = "SetNPCClassColorBar" })
     -- Tagged colors read their own stored kind: the general getter falls back to enemy red.
@@ -316,7 +323,7 @@ function Build.Unit(ctx, b)
                     ApplyUnitframeColorWithReload()
                 end
             end })
-        UnitRow(unit, { "flowToggle", "tappedGray", true, { "Gray out mobs tagged by others" }, { 360, -110 }, path = "npc.tap_denied_gray",
+        UnitRow(unit, { "flowToggle", "tappedGray", true, { "Gray out mobs tagged by others" }, { rightX, -110 - down }, path = "npc.tap_denied_gray",
             get = function() return G().tapDeniedGray ~= false end,
             write = { source = G, boolean = true, after = function(value)
                     ApplyUnitframeColorWithReload() SetControlEnabled(tappedColor, value)
@@ -326,7 +333,7 @@ function Build.Unit(ctx, b)
         M.TrackRefresh(ctx, function() SetControlEnabled(tappedColor, G().tapDeniedGray ~= false) end)
         SetControlEnabled(tappedColor, G().tapDeniedGray ~= false)
     end
-    Owned(ButtonAt(unit, "Reset Unitframe Colors", 12, -190, 190, ResetUnitframeColors, "unitframe.reset"), "unitColors")
+    Owned(ButtonAt(unit, "Reset Unitframe Colors", 12, resetY, 190, ResetUnitframeColors, "unitframe.reset"), "unitColors")
     local npcType = ColorsSection(b, "colors_npc_type", "NPC Type Colors", 330, false)
     local npcControls, npcMaster = {}, nil
     local function RefreshNPCTypeControls(enabled)
@@ -379,13 +386,18 @@ local function MarkSharedColor(control)
     tag:SetPoint("LEFT", control, "RIGHT", 8, 0)
     control._msuf2SharedColorTag = tag
 end
-local function FillBarColors(ctx, barColors)
+-- A column holds its label (230), its swatch and the "Shared with group frames" tag, to x 450: two of them and spacing.md
+-- between need this width. A narrower section puts the right column under the left one (BAR_STACK down) and the effect
+-- colors in one column.
+local BAR_TWO_COLUMNS, BAR_STACK = 924, 214
+local function FillBarColors(ctx, barColors, stacked)
     local barLeftX = 30
-    local barRightX = max(430, floor((barColors._msuf2Width or ctx.width or 720) * 0.50))
+    local barRightX = stacked and barLeftX or max(430, floor((barColors._msuf2Width or ctx.width or 720) * 0.50))
+    local down = stacked and BAR_STACK or 0
     LabelAt(barColors, "Bar overlays", barLeftX, -8, 180, "GameFontNormalSmall", T.colors.text)
-    LabelAt(barColors, "Borders & matching", barRightX, -8, 220, "GameFontNormalSmall", T.colors.text)
+    LabelAt(barColors, "Borders & matching", barRightX, -8 - down, 220, "GameFontNormalSmall", T.colors.text)
     local overlays, colors, match = {}, Parts.BAR_COLORS, Parts.POWER_BG_MATCH
-    for i, at in ipairs({ { barLeftX, -38 }, { barLeftX, -74 }, { barLeftX, -110 }, { barRightX, -38 } }) do
+    for i, at in ipairs({ { barLeftX, -38 }, { barLeftX, -74 }, { barLeftX, -110 }, { barRightX, -38 - down } }) do
         overlays[i] = RowColorAt(ctx, barColors, Parts.BAR_OVERLAY_COLORS[i], at[1], at[2])
     end
     local powerBg = overlays[3]
@@ -393,27 +405,32 @@ local function FillBarColors(ctx, barColors)
     MarkSharedColor(overlays[2])
     MarkSharedColor(RowColorAt(ctx, barColors, colors.heal, barLeftX, -146))
     RowColorAt(ctx, barColors, colors.healthLoss, barLeftX, -182)
-    RowColorAt(ctx, barColors, colors.purge, barRightX, -74)
-    RowColorAt(ctx, barColors, colors.outline, barRightX, -110)
-    local powerBgMatch = ValueToggleAt(ctx, barColors, match.label, barRightX, -148, match.get,
+    RowColorAt(ctx, barColors, colors.purge, barRightX, -74 - down)
+    RowColorAt(ctx, barColors, colors.outline, barRightX, -110 - down)
+    local powerBgMatch = ValueToggleAt(ctx, barColors, match.label, barRightX, -148 - down, match.get,
         { write = { source = G, call = match.write.call,
             after = function(value) SetControlEnabled(powerBg, not (value and true or false)) end
         } --[[schema setter: J5.Colors.PowerBackground]] },
         Meta(match.path))
-    RowColorAt(ctx, barColors, colors.powerLoss, barRightX, -182)
+    RowColorAt(ctx, barColors, colors.powerLoss, barRightX, -182 - down)
     -- The colors the health loss, heal and fill edge styles paint with.
-    LabelAt(barColors, "Health change effects", barLeftX, -222, 220, "GameFontNormalSmall", T.colors.text)
+    local fxTop, fxRows = -252 - down, #HEALTH_FX_COLOR_ROWS / 2
+    LabelAt(barColors, "Health change effects", barLeftX, fxTop + 30, 220, "GameFontNormalSmall", T.colors.text)
     for i, row in ipairs(HEALTH_FX_COLOR_ROWS) do
-        RowColorAt(ctx, barColors, colors.fx[i], row[4] == 1 and barLeftX or barRightX, -252 - (row[5] - 1) * 36)
+        RowColorAt(ctx, barColors, colors.fx[i], row[4] == 1 and barLeftX or barRightX,
+            fxTop - ((stacked and i or row[5]) - 1) * 36)
     end
-    ResetAt(barColors, Parts.BAR_RESET, barLeftX, -414, 160)
+    ResetAt(barColors, Parts.BAR_RESET, barLeftX, fxTop - ((stacked and 2 or 1) * fxRows - 1) * 36 - 54, 160)
     M.BindGateGroup(ctx, nil, {
         { controls = powerBg, on = function() return not (powerBgMatch:GetChecked() and true or false) end },
     })
 end
 function Build.BarColors(ctx, b)
-    return LaterColorsSection(b, "colors_bar_colors", "Bar & Prediction Colors", 460, false,
-        function(barColors) FillBarColors(ctx, barColors) end)
+    -- The section's body is as wide as the page, up to the form's width (the page builder's rule).
+    local stacked = math.min(b.width or ctx.width or 720, M.formContentMaxWidth or 980) < BAR_TWO_COLUMNS
+    return LaterColorsSection(b, "colors_bar_colors", "Bar & Prediction Colors",
+        stacked and 460 + BAR_STACK + #HEALTH_FX_COLOR_ROWS / 2 * 36 or 460, false,
+        function(barColors) FillBarColors(ctx, barColors, stacked) end)
 end
 
 local function BuildFocusCastbarColor(ctx, castbar)

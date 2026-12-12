@@ -271,14 +271,16 @@ assert(not Entry(gain) and ui.currentRows.widgets[gain.key] == nil, "a folded se
 local held = Held()
 local change = Into(OPENED)
 assert(Entry(gain) and Shown(gain) and not Count(OPENED), "an open section hides its rows or shows a count")
--- The anatomy: the parts list's group heading, its numbers included. Both frames sit as far down their slot and leave as much
--- under their rule, more above than below.
+-- The anatomy: the parts list's group heading, caret, title and height. Each sits low in its slot, more above it than below. The
+-- numbers differ, as the rows around them do: the list's rows touch (8 above its heading, none below), the inspector's rows stand
+-- 2 inside their frames and 4 apart (6 above and 2 below in the slot: 12 from the content above, 4 to the content below).
 local group, index, listAt, tops = Header("Bars"), At(OPENED), Index("Bars"), ui.entryTops
 local above, below = change._msuf2AtY - tops[index + 1], tops[index + 2] - change._msuf2AtY - change:GetHeight()
+local listAbove, listBelow = Top("Bars") - ui.listY[listAt], ui.listY[listAt + 1] - Top("Bars") - group:GetHeight()
 assert(change.folds and change.arrow:IsShown() and PointX(change.arrow, "LEFT") == PointX(group.arrow, "LEFT")
-    and PointX(change.title, "LEFT") == PointX(group.title, "LEFT") and Near(change:GetHeight(), group:GetHeight())
-    and Near(above, Top("Bars") - ui.listY[listAt]) and Near(below, ui.listY[listAt + 1] - Top("Bars") - group:GetHeight())
-    and above > below, ("a section does not have the parts list's heading anatomy (%s above, %s below)"):format(above, below))
+    and PointX(change.title, "LEFT") == PointX(group.title, "LEFT") and change:GetHeight() == 24 and group:GetHeight() == 24
+    and Near(above, 6) and Near(below, 2) and Near(listAbove, 8) and Near(listBelow, 0),
+    ("a section does not have the parts list's heading anatomy (%s above, %s below; list %s, %s)"):format(above, below, listAbove, listBelow))
 -- Folding: the rows stay listed until the fold has shut, then they leave the list and the heading names how many they are.
 local refreshes = built.refresh
 World.FireScript(change, "OnClick")

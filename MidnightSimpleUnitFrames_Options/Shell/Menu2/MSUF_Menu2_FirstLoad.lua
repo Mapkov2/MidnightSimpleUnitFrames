@@ -379,12 +379,14 @@ local function BuildUnitFrameSetup(ctx)
     if withSuite then
         primary = CreateFooterButton(scene, T, "Preview a complete layout", "TOPRIGHT", width / 2 - 20,
             top, actionWidth, PreviewFullLayout, "setup_full_layout")
-        primary:SetHeight(32)
+        primary:SetHeight(T.controlHeights.buttonHero)
+        primary._msuf2HeightRole = "buttonHero"
         top = top - 40
     end
     local nextButton = CreateFooterButton(scene, T, withSuite and "Continue with these frames" or "Apply and reload",
         "TOPRIGHT", width / 2 - 20, top, actionWidth, function() ContinueUnitFrameSetup(choices) end, "setup_continue")
-    nextButton:SetHeight(32)
+    nextButton:SetHeight(T.controlHeights.buttonHero)
+    nextButton._msuf2HeightRole = "buttonHero"
     if T.ApplyNeonEdge then T.ApplyNeonEdge(primary or nextButton, "ambient", { variant = "card" }) end
     local height = -y + (withSuite and 168 or 128)
     scene:SetHeight(height)

@@ -1,6 +1,9 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local W, Schema = M.Widgets, M.ControlSchema
+-- A single-line row's height, and a field's: a button as wide as its row is that tall and stands in the middle of the row's line.
+local SINGLE, FIELD = M.Theme.editorRow.single, M.Theme.controlHeights.input
+local BUTTON_TOP = (FIELD - SINGLE) / 2
 
 -- The editor row of a setting (MSUF_Menu2_EditorSpecs.lua): one control, created once with the editor's widget factory
 -- and bound with Schema.Bind from the spec's own Schema row. The spec resolves to
@@ -35,9 +38,8 @@ end
 -- page row's own read and write (Active scope, Enabled, the row's refresh after a write).
 local function ValueRow(parent, decl, ctx, width, Active, Enabled, after)
     local Specs = M.EditorSpecs
-    -- A switch needs only the 32 units its control uses; the other rows hold a label above their control. A segment's
-    -- buttons are 26 units tall and ran 2 below the 48-unit row, so the next row's control sat 2 units under them.
-    local height = decl.kind == "toggle" and 32 or decl.kind == "segment" and 50 or nil
+    -- A switch is a single-line row; the other rows hold a title above their field (Theme.editorRow).
+    local height = decl.kind == "toggle" and SINGLE or nil
     return M.EditorRows.BuildRow(parent, { context = ctx, width = width, height = height, build = function(_, row)
         local control = M.EditorRows.factories[decl.kind](row, decl.row[4][1], Traits(decl), width, decl.invoke, Active)
         if decl.beforeBind then decl.beforeBind(control) end
@@ -82,10 +84,11 @@ local function ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sam
     local Specs, painter = M.EditorSpecs, decl.painter
     local holder = CreateFrame("Frame", nil, parent)
     holder._msuf2EditorRow = true
-    holder:SetSize(width, 32)
-    local button = M.Theme.Button(holder, M.Tr(setting.label), width, 26, { history = decl.history })
+    holder:SetSize(width, SINGLE)
+    -- The button hangs from the row's top, so a reason link under it leaves it in place.
+    local button = M.Theme.Button(holder, M.Tr(setting.label), width, FIELD, { history = decl.history })
     button._msuf2HistoryLabel = decl.historyLabel
-    button:SetPoint("TOPLEFT")
+    button:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, BUTTON_TOP)
     if painter then M.UnitEditorRows.StylePainterButton(holder, button, setting.label, painter) end
     local declaration = Specs.Declaration(ctx, decl)
     declaration.owner = button

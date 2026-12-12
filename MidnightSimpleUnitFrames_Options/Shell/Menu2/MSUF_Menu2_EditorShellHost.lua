@@ -56,7 +56,7 @@ local function HeaderAction(ui)
         if ui.headerSecondaryAction:IsShown() then
             ui.headerSecondaryAction:ClearAllPoints()
             if ui.headerAction and ui.headerAction:IsShown() then
-                ui.headerSecondaryAction:SetPoint("RIGHT", ui.headerAction, "LEFT", -6, 0)
+                ui.headerSecondaryAction:SetPoint("RIGHT", ui.headerAction, "LEFT", -M.Theme.spacing.sm, 0)
             else
                 ui.headerSecondaryAction:SetPoint("TOPRIGHT", ui.head, "TOPRIGHT", -M.Theme.spacing.md, -M.Theme.spacing.lg)
             end

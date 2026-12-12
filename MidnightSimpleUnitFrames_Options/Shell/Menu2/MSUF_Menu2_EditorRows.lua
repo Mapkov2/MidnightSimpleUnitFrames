@@ -1,13 +1,21 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local W, Schema = M.Widgets, M.ControlSchema
+local Row, Heights, Space = M.Theme.editorRow, M.Theme.controlHeights, M.Theme.spacing
+-- A part's first select builds every one of its rows, so the row geometry is read from the tokens once: a single-line and a titled
+-- row's height, where a row's content and its field start, the middle of a single line, how far a pill drops to stand in that
+-- line, and the air of a color's name (the row's pad and spacing.xs, over and under it).
+local SINGLE, TITLED, CONTENT_TOP, FIELD_TOP = Row.single, Row.titled, -Row.pad, Row.fieldTop
+local MIDDLE, SWITCH_DROP, NAME_AIR = -Row.single / 2, (Row.line - Heights.switchTrack) / 2, 2 * (Row.pad + Space.xs)
 local Rows = {}
 M.EditorRows = Rows
 
 local function Toggle(parent, label, old, width)
     if old._msuf2SwitchTrack or old._msuf2SwitchKnob then
-        local x, y = W.NextRow(parent, 32)
-        return W.SwitchAt(parent, label, x, y, width)
+        -- The pill stands in the middle of the row's line, so its label reads where a check box's does. SwitchAt takes 22 off
+        -- the label width it is given: the label then ends with the row.
+        local x, y = W.NextRow(parent, SINGLE)
+        return W.SwitchAt(parent, label, x, y - SWITCH_DROP, width - 22)
     end
     return W.Toggle(parent, label)
 end
@@ -91,14 +99,22 @@ local factories = {
     textinput = function(parent, label, _, width) return W.TextInput(parent, label, width) end,
     color = function(parent, label)
         local swatch = W.Color(parent, label)
+        -- Label and swatch stand in the middle of the row's own line, on its left and right edge. They hang from the row's top,
+        -- so a row that grows by a line under it (a reason link, the actions of a customized value) keeps them in place.
         swatch:ClearAllPoints()
-        swatch:SetPoint("RIGHT", parent, "RIGHT", -4, 0)
+        swatch:SetPoint("RIGHT", parent, "TOPRIGHT", 0, MIDDLE)
         local title = swatch._msuf2Title
         title:ClearAllPoints()
-        title:SetPoint("LEFT", parent, "LEFT", 4, 0)
-        title:SetPoint("RIGHT", swatch, "LEFT", -8, 0)
+        title:SetPoint("LEFT", parent, "TOPLEFT", 0, MIDDLE)
+        title:SetPoint("RIGHT", swatch, "LEFT", -Space.sm, 0)
         title:SetJustifyH("LEFT")
-        parent:SetHeight(math.max(30, title:GetStringHeight() + 8))
+        local tall = title:GetStringHeight() + NAME_AIR
+        if tall > SINGLE then
+            -- A name of two lines: the row is as tall as the name needs.
+            swatch:SetPoint("RIGHT", parent, "TOPRIGHT", 0, -tall / 2)
+            title:SetPoint("LEFT", parent, "TOPLEFT", 0, -tall / 2)
+        end
+        parent:SetHeight(math.max(SINGLE, tall))
         return swatch
     end,
 }
@@ -212,11 +228,11 @@ end
 -- keeps the width its text had before the menu font applied, and a longer title is cut. In a row a title has the row's width,
 -- and reads from the left, where the editor row always drew it.
 local UNSIZED_TITLES = { dropdown = true, segment = true, textinput = true }
-local function FitTitles(row)
+local function FitTitles(row, width)
     for _, control in ipairs({ row:GetChildren() }) do
         local title = UNSIZED_TITLES[control._msuf2ControlKind] and control._msuf2Title
         if title then
-            title:SetWidth(row:GetWidth())
+            title:SetWidth(width)
             title:SetJustifyH("LEFT")
         end
     end
@@ -228,10 +244,10 @@ function Rows.BuildRow(parent, setting)
     local width = setting.width or 280
     local row = CreateFrame("Frame", nil, parent)
     row._msuf2EditorRow, hasRows = true, true
-    row._msuf2Width, row._msuf2ContentX, row._msuf2CursorY = width + 14, 0, 0
-    row:SetSize(width, setting.height or 48)
+    row._msuf2Width, row._msuf2ContentX, row._msuf2CursorY, row._msuf2FieldTop = width + 14, 0, CONTENT_TOP, FIELD_TOP
+    row:SetSize(width, setting.height or TITLED)
     local widget = assert(setting.build, "editor row requires its builder")(ctx, row)
-    FitTitles(row)
+    FitTitles(row, width)
     local spec = assert(widget._msuf2ControlSchema, "editor row requires a setting declaration")
     if not spec.setting and spec.ephemeralReason then return widget, row end
     return Schema.SetSetting(widget, assert(spec.setting, "editor row must declare a saved setting")), row

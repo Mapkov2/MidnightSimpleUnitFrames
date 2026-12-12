@@ -72,7 +72,7 @@ local strength, holder = Line("Health strength")
 assert(strength and strength:GetParent() == holder, "a greyed row shows no reason")
 assert(strength.needs == "needs Health gradient ›" and strength.caption:GetText() == strength.needs, "unexpected reason: " .. tostring(strength.needs))
 local point, relative, _, x, y = strength:GetPoint(1)
-assert(point == "TOPRIGHT" and relative == holder and x < 0 and y > -holder:GetHeight() / 2, "the reason is not at the right end of the label line")
+assert(point == "TOPRIGHT" and relative == holder and x == 0 and y > -holder:GetHeight() / 2, "the reason is not at the right end of the label line")
 local height = holder:GetHeight()
 assert(height == 48, "the reason changed the row height: " .. height)
 local switch = ui.unitEditorWidgets[select(2, Row("Health gradient")).key]
@@ -82,6 +82,16 @@ assert(not Line("Health strength") and holder:GetHeight() == height, "an open ro
 World.FireScript(switch, "OnClick", "LeftButton")
 mw:RunTimers()
 assert(Line("Health strength") and holder:GetHeight() == height, "the reason did not come back with the gate")
+-- A reason that does not fit beside the label takes a line of its own under the row's content, from the label's left edge, and
+-- the row grows by that line and the gap above it; the short reason puts both back.
+local slider = ui.unitEditorWidgets[select(2, Row("Health strength")).key]
+M.UnitEditorRows.NeedsLine(holder, strength, "needs " .. ("Health gradient "):rep(8) .. "›", strength.goal, ui, slider)
+point, relative, _, x = strength:GetPoint(1)
+assert(point == "BOTTOMLEFT" and relative == holder and x == 0 and holder:GetHeight() == height + strength:GetHeight() + 4,
+    "a reason too long for the label line took no line of its own: " .. point .. " " .. holder:GetHeight())
+assert(strength:GetWidth() <= holder:GetWidth(), "the reason's own line is wider than its row")
+M.UnitEditorRows.NeedsLine(holder, strength, "needs Health gradient ›", strength.goal, ui, slider)
+assert(strength:GetPoint(1) == "TOPRIGHT" and holder:GetHeight() == height, "the short reason did not go back beside the label")
 
 -- 2. A click reveals the switch: same scope, same part.
 flashed = {}

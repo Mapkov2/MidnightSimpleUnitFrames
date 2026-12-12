@@ -223,9 +223,9 @@ measure.heights, ui.matchesDirty = nil, true
 ui:Layout()
 local wrapped
 for _, row in ipairs(ui.listRows) do if row:IsShown() and row.hit.setting == first then wrapped = row end end
-assert(oneLine == 24 and ui.listY[Index(second)] - ui.listY[Index(first)] == 38 and wrapped:GetHeight() == 38
+assert(oneLine == 24 and ui.listY[Index(second)] - ui.listY[Index(first)] == 36 and wrapped:GetHeight() == 36
     and wrapped._msuf2Label.wordWrap == true, "a long list label did not wrap into a taller row")
-assert(wrapped._msuf2Label:GetWidth() == ui.listWidth - 54, "a switch row's label is not as wide as the width its height was measured at")
+assert(wrapped._msuf2Label:GetWidth() == ui.listWidth - 52, "a switch row's label is not as wide as the width its height was measured at")
 assert(ui.listChild:GetHeight() == ui.listY[#ui.listEntries + 1], "the list's scroll height ignores wrapped rows")
 local wide = ui.listWidth
 measure.GetStringHeight = function(self) return self:GetWidth() < wide - 60 and 28 or 12 end
@@ -235,7 +235,7 @@ assert(wrapped:GetHeight() == 24, "a one-line label kept the wrapped height")
 -- The row offsets are kept for one width: a narrower list measures its labels again.
 ui.elementPanel:SetWidth(ui.elementPanel:GetWidth() - 20)
 M.EditorShellPanels.List.Layout(ui.elementPanel)
-assert(wrapped:GetHeight() == 38, "a narrower list kept the row heights of the wider one")
+assert(wrapped:GetHeight() == 36, "a narrower list kept the row heights of the wider one")
 measure.GetStringHeight = nil
 ui:Layout()
 assert(wrapped:GetHeight() == 24, "the list did not measure again at its own width")
