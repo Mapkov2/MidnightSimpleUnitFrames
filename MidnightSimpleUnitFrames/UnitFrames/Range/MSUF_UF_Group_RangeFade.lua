@@ -1206,7 +1206,11 @@ local function BaseAlpha(frame, event)
   local base = CoreAlpha(frame)
   local hideOffline = frame._msufGFHideOfflineEnabled == true
   if not hideOffline and frame._msufGFOfflineFadeEnabled ~= true then
-    ClearOfflineDelay(frame)
+    if frame._msufGFOfflineDelayPending == true
+      or frame._msufGFOfflineDelayReady == true
+      or frame._msufGFOfflineDelayUnit ~= nil then
+      ClearOfflineDelay(frame)
+    end
     return base, false
   end
   if OfflineGone(frame, unit, event == "UNIT_CONNECTION" or event == "MSUF_APPLY") then
@@ -1230,14 +1234,20 @@ local function BaseAlpha(frame, event)
     end
     return offlineAlpha, true
   end
-  ClearOfflineDelay(frame)
+  if frame._msufGFOfflineDelayPending == true
+    or frame._msufGFOfflineDelayReady == true
+    or frame._msufGFOfflineDelayUnit ~= nil then
+    ClearOfflineDelay(frame)
+  end
   return base, false
 end
 
 function ApplyAlpha(frame, event, rangeValue, rangeSecret)
   local baseAlpha, baseLocked = BaseAlpha(frame, event)
   if baseLocked == true then
-    ApplyHealthRangeAlpha(frame, 1)
+    if frame._msufGFRangeHealthAlpha ~= 1 or frame._msufGFRangeHealthBoolSecret == true or frame._msufGFRangeHealthBool ~= nil then
+      ApplyHealthRangeAlpha(frame, 1)
+    end
     ClearFrameRangeBool(frame)
     SetFrameAlphaCached(frame, baseAlpha)
     return
@@ -1266,10 +1276,14 @@ function ApplyAlpha(frame, event, rangeValue, rangeSecret)
         ApplyHealthRangeAlpha(frame, safe and 1 or rangeAlpha)
         return
       end
-      ApplyHealthRangeAlpha(frame, 1)
+      if frame._msufGFRangeHealthAlpha ~= 1 or frame._msufGFRangeHealthBoolSecret == true or frame._msufGFRangeHealthBool ~= nil then
+        ApplyHealthRangeAlpha(frame, 1)
+      end
       return
     end
-    ApplyHealthRangeAlpha(frame, 1)
+    if frame._msufGFRangeHealthAlpha ~= 1 or frame._msufGFRangeHealthBoolSecret == true or frame._msufGFRangeHealthBool ~= nil then
+      ApplyHealthRangeAlpha(frame, 1)
+    end
     -- min-composed out-of-range value (identical to baseAlpha * rangeAlpha
     -- while baseAlpha is 1; with an ooc-faded base the strongest fade wins).
     local outAlpha = rangeAlpha
@@ -1286,7 +1300,9 @@ function ApplyAlpha(frame, event, rangeValue, rangeSecret)
     end
   end
 
-  ApplyHealthRangeAlpha(frame, 1)
+  if frame._msufGFRangeHealthAlpha ~= 1 or frame._msufGFRangeHealthBoolSecret == true or frame._msufGFRangeHealthBool ~= nil then
+    ApplyHealthRangeAlpha(frame, 1)
+  end
   ClearFrameRangeBool(frame)
   SetFrameAlphaCached(frame, baseAlpha)
 end

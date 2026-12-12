@@ -1231,13 +1231,13 @@ local function InstallHUDToggle()
       local slot = MSUF.Optional("MSUF_EM2_HUD_PreviewAddonSlot")
       local parent = slot or hf
       if type(SharedUI.Button) == "function" then
-        _gfButton = SharedUI.Button(parent, "Groups", 72, 36, {
+        _gfButton = SharedUI.Button(parent, "Group preview", 104, 36, {
           align = "CENTER",
           skipHistory = true,
         })
       else
         _gfButton = PixelLayoutRegion(CreateFrame("Button", nil, parent))
-        _gfButton:SetSize(72, 36)
+        _gfButton:SetSize(104, 36)
       end
       if slot then
         _gfButton:SetAllPoints(slot)
@@ -1257,7 +1257,7 @@ local function InstallHUDToggle()
         label:SetFont(STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF", FontSize("body"), "")
         label:SetShadowOffset(1, -1)
         label:SetPoint("CENTER")
-        label:SetText(Translate("Groups"))
+        label:SetText(Translate("Group preview"))
       end
       _gfButton._label = label
 
@@ -1349,8 +1349,8 @@ for i = #GROUP_COPY_TARGETS, 1, -1 do
 end
 local GROUP_PAGE_COMPONENT = { gf_bars = "dispel", gf_auras = "auras", gf_indicators = "status" }
 local GROUP_PAGE_SECTION = { gf_auras = "buffs", gf_indicators = "sicons" }
+--- The group's own page (gf_layout) is the primary "Open <group> settings" button.
 local GROUP_PAGE_BUTTONS = {
-  { "Layout", "gf_layout", "layout" },
   { "Dispel", "gf_bars", "dispel" },
   { "Auras", "gf_auras", "auras" },
   { "Status", "gf_indicators", "status" },
@@ -1444,10 +1444,14 @@ local function GF_EM2_ResetPosition(kind)
   local conf = GetConf(kind)
   if not conf then return false end
   Dep("MSUF_EM_UndoBeforeChange")("gf", kind)
-  local x, y = GetDefaultCenter(kind)
+  -- A fresh profile's values for the shown keys; the stable grid mode keeps them as they are.
+  local gf = GF()
   local xKey, yKey = PositionKeys(kind, conf)
-  conf[xKey] = x
-  conf[yKey] = y
+  if kind == "priority" then
+    conf[xKey], conf[yKey] = gf.PRIORITY_DEFAULTS[xKey], gf.PRIORITY_DEFAULTS[yKey]
+  else
+    conf[xKey], conf[yKey] = gf.GetDefault(kind, xKey), gf.GetDefault(kind, yKey)
+  end
   conf.positionMode = STABLE_GRID_POSITION_MODE
   if kind == "priority" then
     conf.anchorMode = PRIORITY_ANCHOR.RIGHT
@@ -1641,17 +1645,10 @@ function GroupPopup.CopySizeTo(popup, targetMode)
   if popup and popup:IsShown() then GroupPopup.Sync(popup) end
 end
 
---- The footer reset: the shown position keys back to the block's center.
+--- The footer reset: the same profile default the toolbar's Reset writes.
 function GroupPopup.ResetPosition(popup)
-  if BlockConfigLocked() then return end
   local mode = popup._msufGFMode
-  local conf = GetConf(mode)
-  if not conf then return end
-  Dep("MSUF_EM_UndoBeforeChange")("gf", mode)
-  local xKey, yKey = PositionKeys(mode, conf)
-  conf[xKey], conf[yKey] = 0, 0
-  conf.positionMode = STABLE_GRID_POSITION_MODE
-  GroupPopup.RefreshAfterPopupApply(mode)
+  if BlockConfigLocked() or not GF_EM2_ResetPosition(mode) then return end
   GroupPopup.NotifyMoved(mode)
   if popup and popup:IsShown() then GroupPopup.Sync(popup) end
 end
@@ -1719,19 +1716,14 @@ function GroupPopup.BuildControls(popup)
   for i = 1, #GROUP_PAGE_BUTTONS do
     local def = GROUP_PAGE_BUTTONS[i]
     local pageKey, component = def[2], def[3]
-    local x = 20 + (i - 1) * 130
-    local width = (i == #GROUP_PAGE_BUTTONS) and 130 or 122
-    GroupPopup.WireFocus(Q.ButtonAt(popup, def[1], x, -204, width, 34, function() GroupPopup.OpenMenu2Page(popup, pageKey) end, {
-      hoverWash = true,
-      active = i == 1,
-    }), mode, component)
+    GroupPopup.WireFocus(Q.ButtonAt(popup, def[1], 20 + (i - 1) * 176, -204, 168, 34,
+      function() GroupPopup.OpenMenu2Page(popup, pageKey) end, { hoverWash = true }), mode, component)
   end
 
-  Q.ButtonAt(popup, "Open detailed settings", 20, -250, 334, 36, function() GroupPopup.OpenMenu2Page(popup, "gf_layout") end, {
-    variant = "primary",
-    hoverWash = true,
-  })
-  Q.MenuButtonAt(popup, "Copy size to...", 366, -250, 174, 36, function()
+  local settingsBtn = GroupPopup.WireFocus(Q.ButtonAt(popup, "Open settings", 20, -250, 334, 36,
+    function() GroupPopup.OpenMenu2Page(popup, "gf_layout") end, { variant = "primary", hoverWash = true }), mode, "layout")
+  Q.SetButtonText(settingsBtn, GroupPopup.Tr("Open %s settings"):format(GroupPopup.Tr(popup._msufGFTitle)))
+  Q.MenuButtonAt(popup, "Copy size to…", 366, -250, 174, 36, function()
     local entries = {}
     for _, target in ipairs(GROUP_COPY_TARGETS) do
       if target[1] ~= mode then entries[#entries + 1] = { key = target[1], label = target[2] } end
@@ -1766,7 +1758,7 @@ local function BuildGFPopup(mode)
   })
   if not popup then return nil end
 
-  popup._msufGFMode = mode
+  popup._msufGFMode, popup._msufGFTitle = mode, title
   popup.Sync = function() GroupPopup.Sync(popup) end
   popup.Apply = function() GroupPopup.Apply(popup) end
   GroupPopup.BuildControls(popup)

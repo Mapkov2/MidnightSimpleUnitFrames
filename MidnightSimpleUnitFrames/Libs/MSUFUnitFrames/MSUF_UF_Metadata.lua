@@ -15,6 +15,7 @@ UF.Metadata = Metadata
 -- file (ahead of MSUF_UF_Core in the embed order) so the core carries only the
 -- compiled event routes and the frame runtime.
 local type = type
+local tonumber = tonumber
 local string_gmatch = string.gmatch
 local PublicGlobals = MSUF.PublicGlobals
 
@@ -95,7 +96,6 @@ Metadata.refreshElementGroups = {
 -- drivers. The frame engine core reads these through UF at call time only,
 -- so they live here, ahead of it in the embed load order.
 local tostring = tostring
-local tonumber = tonumber
 -- Host flags (test modes, texture previews) are published through ExportPublic.
 
 UF.unitOrder = UF.unitOrder or {
@@ -212,7 +212,7 @@ end
 -- settings through them once per apply, and element files capture the
 -- exported UF.* functions at their own load time. Nothing here runs per event.
 local function Clamp01(value, fallback)
-  value = tonumber(value)
+  if type(value) ~= "number" then value = tonumber(value) end
   if value == nil then value = fallback end
   if value < 0 then return 0 end
   if value > 1 then return 1 end
@@ -221,6 +221,8 @@ end
 UF.Clamp01 = Clamp01
 
 local function NumberWithFallback(value, fallback)
+  if value == nil then return fallback or nil end
+  if type(value) == "number" then return value end
   return tonumber(value) or fallback or nil
 end
 UF.NumberWithFallback = NumberWithFallback
@@ -329,8 +331,22 @@ end
 UF.BarKeyOwned = BarKeyOwned
 
 local function ConfigScopedValue(conf, general, key, fallback)
-  if BarKeyOwned(conf, key) and conf[key] ~= nil then return conf[key] end
-  if general and general[key] ~= nil then return general[key] end
+  if conf then
+    local v = conf[key]
+    if v ~= nil then
+      local keys = conf.barStyle
+      if type(keys) == "table" then
+        local own = keys[key]
+        if own == true or (own == nil and conf.hlOverride == true) then return v end
+      elseif conf.hlOverride == true then
+        return v
+      end
+    end
+  end
+  if general then
+    local gv = general[key]
+    if gv ~= nil then return gv end
+  end
   return fallback
 end
 UF.ConfigScopedValue = ConfigScopedValue
@@ -344,8 +360,22 @@ end
 UF.FontKeyOwned = FontKeyOwned
 
 local function FontScopedValue(conf, general, key, fallback)
-  if FontKeyOwned(conf, key) and conf[key] ~= nil then return conf[key] end
-  if general and general[key] ~= nil then return general[key] end
+  if conf then
+    local v = conf[key]
+    if v ~= nil then
+      local keys = conf.fontStyle
+      if type(keys) == "table" then
+        local own = keys[key]
+        if own == true or (own == nil and conf.fontOverride == true) then return v end
+      elseif conf.fontOverride == true then
+        return v
+      end
+    end
+  end
+  if general then
+    local gv = general[key]
+    if gv ~= nil then return gv end
+  end
   return fallback
 end
 UF.FontScopedValue = FontScopedValue

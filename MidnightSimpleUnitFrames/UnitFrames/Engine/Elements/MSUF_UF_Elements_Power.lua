@@ -183,18 +183,19 @@ local function ResolveDynamicPowerColor(frame, unit, powerType, token, metaKnown
   return c and c.r or 0.2, c and c.g or 0.45, c and c.b or 1
 end
 
+local POWER_TYPE_MANA = Enum and Enum.PowerType and Enum.PowerType.Mana or 0
+
 local function ReadPowerTypeCached(bar, unit, force)
-  local powerType, token, displayMana
-  if unit == "player" and ResolveDisplayedPowerIdentity then
-    powerType, token, displayMana = ResolveDisplayedPowerIdentity(unit)
-  end
-  displayMana = displayMana == true
+  local displayMana = unit == "player" and ownership.displayMana == true
   if force ~= true and bar and bar._msufPowerTypeKnown == true
     and bar._msufPowerTypeUnit == unit
     and bar._msufPowerDisplayMana == displayMana then
     return bar._msufPowerType, bar._msufPowerToken
   end
-  if not displayMana then
+  local powerType, token
+  if displayMana then
+    powerType, token = POWER_TYPE_MANA, "MANA"
+  else
     if not UnitPowerType then return nil, nil end
     powerType, token = UnitPowerType(unit)
   end
@@ -231,9 +232,8 @@ end
 -- PowerText route then skips the text, which shows this same resource.
 local function CachedDisplayPowerIdentityIsCurrent(bar, unit, eventPowerToken)
   if POWER_EVENT_TYPES[eventPowerToken] == nil then return false end
-  if unit ~= "player" or not ResolveDisplayedPowerIdentity then return true end
-  local _, _, displayMana = ResolveDisplayedPowerIdentity(unit)
-  return bar._msufPowerDisplayMana == (displayMana == true)
+  if unit ~= "player" then return true end
+  return bar._msufPowerDisplayMana == (ownership.displayMana == true)
 end
 
 -- Runs fn(snapshot, arg) on a loss trail: every snapshot of a pooled trail, else the trail itself.

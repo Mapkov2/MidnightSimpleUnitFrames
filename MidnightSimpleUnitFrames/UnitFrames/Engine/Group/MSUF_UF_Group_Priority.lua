@@ -591,13 +591,13 @@ local NOTIFY_SUCCESS = { ADDED = true, REMOVED = true, ADDED_AUTO_TANK = true, R
 
 local function Notify(code, name, limit)
   local subject = code == "FULL" and tostring(limit or MAX_PRIORITY_FRAMES) or tostring(name)
-  local message = string_format(Translate(NOTIFY_FORMATS[code] or HOVER_HINT), subject)
+  local text = NOTIFY_FORMATS[code] or HOVER_HINT
+  local success = NOTIFY_SUCCESS[code] == true
   local errors = UIErrorsFrame
   if errors and type(errors.AddMessage) == "function" then
-    local success = NOTIFY_SUCCESS[code] == true
-    errors:AddMessage(message, success and 0.3 or 1, success and 1 or 0.82, 0.2, 1)
-  elseif print then
-    print("|cff60a5ffMSUF:|r " .. message)
+    errors:AddMessage(string_format(Translate(text), subject), success and 0.3 or 1, success and 1 or 0.82, 0.2, 1)
+  else
+    MSUF.Chat(success and "info" or "warn", text, subject)
   end
 end
 

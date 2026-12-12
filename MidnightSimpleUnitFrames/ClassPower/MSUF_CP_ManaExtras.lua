@@ -52,6 +52,18 @@ end
 local function ExpireTick()
     if state.tickUntil and GetTime() >= state.tickUntil - .01 then
         HideTick()
+        if state.last == nil then
+            local silent = (state.silentTicks or 0) + 1
+            -- Stop repeating if mana stayed secret/unchanged for 4 cycles (8 s) so
+            -- full restricted mana never loops forever; the next mana event restarts it.
+            if silent >= 4 then
+                state.silentTicks = nil
+                return
+            end
+            state.silentTicks = silent
+        else
+            state.silentTicks = nil
+        end
         StartTick(state.lastGainAt)
     end
 end
@@ -364,6 +376,7 @@ local function ConfirmTick()
     local at = state.pendingTickAt
     if not at or GetTime() < at + .1 then return end
     state.pendingTickAt = nil
+    state.silentTicks = nil
     if not state.lastSpendAt or math.abs(at - state.lastSpendAt) > .1 then StartTick(at) end
 end
 local function ObserveMana(event)
@@ -372,6 +385,7 @@ local function ObserveMana(event)
         state.last, state.maximum = nil, nil
         return
     end
+    if event then state.silentTicks = 0 end
     local current, maximum = UnitPower("player", 0), UnitPowerMax("player", 0)
     if not E.NotSecret(current) or not E.NotSecret(maximum) then
         state.last, state.maximum = nil, nil
@@ -382,6 +396,7 @@ local function ObserveMana(event)
         return
     end
     state.pendingTickAt = nil
+    state.silentTicks = nil
     if not Number(current) or not Number(maximum) or maximum <= 0 then
         state.last, state.maximum = nil, nil
         HideTick()
@@ -481,12 +496,17 @@ local function FinishCastCost(event, castGUID, first, second)
 end
 
 local function OnEvent(self,event,unit,powerToken,spellID,first,second)
+    if event=="PLAYER_REGEN_ENABLED" then
+        if not state.suspended and state.ticks then ObserveMana() end
+        return
+    end
     if unit~="player" or state.suspended then return end
     if event=="UNIT_SPELLCAST_SUCCEEDED" and (state.rule or state.ticks) then
         local cost=ManaCost(spellID)
         if cost and cost > 0 then
             state.lastSpendAt = GetTime()
             state.pendingTickAt = nil
+    state.silentTicks = nil
         end
         if state.rule and cost and cost>0 and Timer(state.five,state.fiveDuration,5) then
             state.fiveUntil=GetTime()+5
@@ -521,7 +541,7 @@ local function Disable()
     state.last=nil
     state.maximum=nil
     state.host=nil
-    state.pendingTickAt, state.lastGainAt, state.lastSpendAt = nil, nil, nil
+    state.pendingTickAt, state.lastGainAt, state.lastSpendAt, state.silentTicks = nil, nil, nil, nil
     if state.predictionMask then state.predictionMask:Hide() end
     if state.shapeMask then state.shapeMask:Hide() end
     if not (InCombatLockdown and InCombatLockdown()) and state.prediction then
@@ -563,6 +583,7 @@ local function PowerChanged()
         HideFive()
         HideTick()
         state.pendingTickAt = nil
+    state.silentTicks = nil
         HidePrediction()
     end
 end
@@ -605,6 +626,7 @@ Refresh = function()
     if not state.preview then HidePrediction() end
     if state.ticks then
         events:RegisterUnitEvent("UNIT_POWER_FREQUENT","player")
+        if events.RegisterEvent then events:RegisterEvent("PLAYER_REGEN_ENABLED") end
     end
     if state.ticks or state.rule then events:RegisterUnitEvent("UNIT_POWER_UPDATE","player") end
     if state.ticks or state.preview then events:RegisterUnitEvent("UNIT_MAXPOWER","player") end
@@ -620,6 +642,7 @@ Refresh = function()
         HideFive()
         HideTick()
         state.pendingTickAt = nil
+    state.silentTicks = nil
     end
     Samples(host)
     if MSUF.ResourceVisibility then

@@ -454,12 +454,20 @@ local function ApplyRangeBooleanAlpha(frame, cfg, force)
   if cfg and cfg.oocFade == true and cfg.externalOoc ~= true then oocMul = OocMul(cfg) end
   local hp = ConfiguredHPAlpha(cfg)
   local predictionAlpha = cfg and cfg.excludePredictionBars == true and 1 or hp
-  if RangeFadesWholeFrame(frame) then
+  local foregroundAlpha = cfg and cfg.excludeTextPortrait == true and 1 or hp
+  local wholeFrame = RangeFadesWholeFrame(frame)
+  if wholeFrame then
     local frameOut = outAlpha
     if oocMul < frameOut then frameOut = oocMul end
     SetRangeBooleanAlpha(frame, frame, oocMul, frameOut, "_msufLastAlpha")
-    ApplyCoreHealthFillAlpha(frame, hp, force)
-    ApplyPredictionFillAlpha(frame, predictionAlpha, force)
+    if force or frame._msufAlphaLastHP ~= hp then
+      ApplyCoreHealthFillAlpha(frame, hp, force)
+      frame._msufAlphaLastHP = hp
+    end
+    if force or frame._msufAlphaLastPrediction ~= predictionAlpha then
+      ApplyPredictionFillAlpha(frame, predictionAlpha, force)
+      frame._msufAlphaLastPrediction = predictionAlpha
+    end
   else
     SetFrameAlpha(frame, oocMul)
     SetStatusBarFillRangeBoolean(frame.hpBar or frame.Health, frame, hp, "_msufAlphaHealth")
@@ -477,16 +485,18 @@ local function ApplyRangeBooleanAlpha(frame, cfg, force)
       end
     end
     ApplyPredictionFillRangeBoolean(frame, predictionAlpha)
+    frame._msufAlphaLastHP = nil
+    frame._msufAlphaLastPrediction = nil
   end
   ApplyCastbarRangeAlpha(frame, 1, force)
-  SetTextLayerAlpha(frame, cfg and cfg.excludeTextPortrait == true and 1 or hp, force)
-  SetPortraitLayerAlpha(frame, cfg and cfg.excludeTextPortrait == true and 1 or hp, force)
+  if force or frame._msufAlphaLastFG ~= foregroundAlpha then
+    SetTextLayerAlpha(frame, foregroundAlpha, force)
+    SetPortraitLayerAlpha(frame, foregroundAlpha, force)
+    frame._msufAlphaLastFG = foregroundAlpha
+  end
   frame._msufAlphaActive = true
   frame._msufAlphaEffective = nil
   frame._msufAlphaLastFrame = nil
-  frame._msufAlphaLastHP = nil
-  frame._msufAlphaLastPrediction = nil
-  frame._msufAlphaLastFG = nil
 end
 
 local function ApplyAlpha(frame, cfg, force)

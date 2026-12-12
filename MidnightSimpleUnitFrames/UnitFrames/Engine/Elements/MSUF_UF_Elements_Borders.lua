@@ -1097,6 +1097,7 @@ local function RefreshNormalBorderColor(frame, cfg)
   frame._msufBorderNormalR = r or cfg and cfg.r or 0
   frame._msufBorderNormalG = g or cfg and cfg.g or 0
   frame._msufBorderNormalB = b or cfg and cfg.b or 0
+  frame._msufBorderNormalReadyCfg = nil
 end
 
 local function HighlightPriorityOrder(cfg)
@@ -1168,6 +1169,8 @@ local function ApplyResolvedBorder(frame, cfg, source, level, thickness, r, g, b
   end
   frame._msufBorderVisualCfg = cfg
   frame._msufBorderVisualSource = source
+  frame._msufBorderNormalReadyCfg = (source == "normal" and not secret) and cfg or nil
+  frame._msufBorderAggroReadyCfg = (source == "aggro" and not secret) and cfg or nil
   frame._msufBorderVisualOffset = offset
   local selectedValue1
   if not (secret) then selectedValue1 = strata end
@@ -1191,12 +1194,17 @@ local function HideResolvedBorder(frame)
   if frame._msufBorderVisualSource == "hidden" and frame._msufBorderShown == false then return end
   frame._msufBorderVisualCfg = frame._msufBorderRuntimeCfg
   frame._msufBorderVisualSource = "hidden"
+  frame._msufBorderNormalReadyCfg = nil
+  frame._msufBorderAggroReadyCfg = nil
   SetBorder(frame, false)
   NotifyRoundedBorder(frame, false, "hidden", 0, 0, 0, 0, 0)
 end
 
 local function ApplyNormalBorder(frame, cfg)
   if frame and frame._msufBorderRuntimeNormal == true then
+    if frame._msufBorderVisualSource == "normal" and frame._msufBorderNormalReadyCfg == cfg then
+      return true
+    end
     return ApplyResolvedBorder(frame, cfg, "normal", BORDER_LEVEL_NORMAL,
       frame._msufBorderRuntimeNormalThickness,
       frame._msufBorderNormalR, frame._msufBorderNormalG, frame._msufBorderNormalB, cfg and cfg.a or 1)
@@ -1300,6 +1308,8 @@ function Borders.Apply(frame, spec)
     RefreshNormalBorderColor(frame, cfg)
     frame._msufBorderRuntimeHighlight = BorderHighlightEnabled(frame, cfg) or nil
     frame._msufBorderVisualCfg = nil
+    frame._msufBorderNormalReadyCfg = nil
+    frame._msufBorderAggroReadyCfg = nil
     if BossIndicator and (frame._msufBorderRuntimeBossUnit or frame._msufBossTargetIndicator) then
       BossIndicator.Apply(frame, frame._msufBorderRuntimeBossUnit and cfg or nil)
     end
@@ -1406,6 +1416,8 @@ function Borders.Disable(frame)
     frame._msufBorderRuntimeHighlight = nil
     frame._msufBorderVisualCfg = nil
     frame._msufBorderVisualSource = nil
+    frame._msufBorderNormalReadyCfg = nil
+    frame._msufBorderAggroReadyCfg = nil
   end
   SetBorder(frame, false)
   NotifyRoundedBorder(frame, false, "hidden", 0, 0, 0, 0, 0)
@@ -1487,6 +1499,9 @@ function Borders.UpdateGroupThreat(frame, event, unit, threat)
     return UpdateResolved(frame, true, threat == true)
   end
   if threat == true and frame._msufBorderRuntimeHighlight == true then
+    if frame._msufBorderVisualSource == "aggro" and frame._msufBorderAggroReadyCfg == cfg then
+      return true
+    end
     return ApplyResolvedBorder(frame, cfg, "aggro",
       frame._msufBorderRuntimeLevelAggro or BORDER_LEVEL_DEFAULT,
       frame._msufBorderRuntimeHighlightThickness, AggroColor(cfg))

@@ -797,7 +797,8 @@ local function CompileCurrentPercentWriter(slot)
   local fn = slot.secretValueFn
   local abbreviates = slot.short == true
   local code = slot.secretCode
-  local pattern = slot.secretPattern
+  local baked = slot.secretBakedPattern
+  local pattern = baked or slot.secretPattern
   local delimiter = slot.delimiter
     if fn and abbreviates then
       -- Bind the two frequent native formats without adding a dispatch/helper
@@ -810,7 +811,8 @@ local function CompileCurrentPercentWriter(slot)
           cur = curSecret == true and fn(cur, NUM_OPTS) or fn(FiniteNumberOr(cur, 0), NUM_OPTS)
           if pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
           fs._aText, fs._aTextPlain = nil, nil
-          fs:SetFormattedText(pattern, cur, delimiter, pct)
+          if baked then fs:SetFormattedText(pattern, cur, pct)
+          else fs:SetFormattedText(pattern, cur, delimiter, pct) end
         end
       end
       -- hot path: kept whole (perf rule)
@@ -820,7 +822,8 @@ local function CompileCurrentPercentWriter(slot)
         cur = curSecret == true and fn(cur, NUM_OPTS) or fn(FiniteNumberOr(cur, 0), NUM_OPTS)
         if pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
         fs._aText, fs._aTextPlain = nil, nil
-        fs:SetFormattedText(pattern, pct, delimiter, cur)
+        if baked then fs:SetFormattedText(pattern, pct, cur)
+        else fs:SetFormattedText(pattern, pct, delimiter, cur) end
       end
     end
     -- Current + percent is a common two-value slot. Its maximum is unused, so
@@ -838,7 +841,10 @@ local function CompileCurrentPercentWriter(slot)
       end
       if pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
       fs._aText, fs._aTextPlain = nil, nil
-      if currentFirst then fs:SetFormattedText(pattern, cur, delimiter, pct)
+      if baked then
+        if currentFirst then fs:SetFormattedText(pattern, cur, pct)
+        else fs:SetFormattedText(pattern, pct, cur) end
+      elseif currentFirst then fs:SetFormattedText(pattern, cur, delimiter, pct)
       else fs:SetFormattedText(pattern, pct, delimiter, cur) end
     end
 end
@@ -853,7 +859,8 @@ local function CompileSecretWriter(slot)
   -- (instead of binding it here) keeps compiled slots correct after a style
   -- change without a recompile pass.
   local abbreviates = slot.short == true
-  local pattern = slot.secretPattern
+  local baked = slot.secretBakedPattern
+  local pattern = baked or slot.secretPattern
   local delimiter = slot.delimiter
 
   -- A single-value slot has no runtime format dispatch or unused value needs.
@@ -952,7 +959,23 @@ local function CompileSecretWriter(slot)
     -- The format mode is fixed when the slot is compiled. Dispatching the
     -- native call here avoids a second Lua function call for every secret text
     -- write while retaining one shared normalization path for all modes.
-    if code == 3 then
+    if baked then
+      if code == 3 then
+        fs:SetFormattedText(pattern, cur, maxValue)
+      elseif code == 4 then
+        fs:SetFormattedText(pattern, maxValue, cur)
+      elseif code == 8 then
+        fs:SetFormattedText(pattern, cur, maxValue, pct)
+      elseif code == 9 then
+        fs:SetFormattedText(pattern, pct, maxValue, cur)
+      elseif code == 10 then
+        fs:SetFormattedText(pattern, maxValue, pct)
+      elseif code == 11 then
+        fs:SetFormattedText(pattern, pct, maxValue)
+      else
+        fs:SetFormattedText(pattern, pct, cur, maxValue)
+      end
+    elseif code == 3 then
       fs:SetFormattedText(pattern, cur, delimiter, maxValue)
     elseif code == 4 then
       fs:SetFormattedText(pattern, maxValue, delimiter, cur)

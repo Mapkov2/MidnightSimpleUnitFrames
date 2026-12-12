@@ -307,6 +307,7 @@ modeBuilders.SEGMENTED = function(E)
         local comboPoints = powerType == PT.ComboPoints
         if not NotSecret(cur) then
             CP.paintedComboPoints = nil
+            CP._segLastCur = nil
             local enteredComboRestriction = comboPoints and not comboPointsRestricted
             if comboPoints then comboPointsRestricted = true end
             local visual = CP.visual
@@ -348,6 +349,29 @@ modeBuilders.SEGMENTED = function(E)
         --- Read back by the runtime's borrowed-token test (Energy events).
         CP.paintedComboPoints = comboPoints and cur or nil
         local visual = CP.visual
+        local visualVersion = visual and visual.version or 0
+        local chargedAny = CP.chargedAny == true
+        local textMode = _cpDB.textMode
+        local predDelta = PLAYER_CLASS == "WARLOCK" and CP.wlPredDelta or 0
+        if not chargedAny and CP._segLastChargedAny == false
+            and CP._segLastCur == cur
+            and CP._segLastMax == maxPower
+            and CP._segLastPowerType == powerType
+            and CP._segLastVisualVersion == visualVersion
+            and CP._segLastTextMode == textMode
+            and CP._segLastPredDelta == predDelta
+            and CP._segLastBarCount == CP.maxBars then
+            CP_CheckAutoHide(cur, maxPower)
+            return
+        end
+        CP._segLastCur = cur
+        CP._segLastMax = maxPower
+        CP._segLastPowerType = powerType
+        CP._segLastVisualVersion = visualVersion
+        CP._segLastChargedAny = chargedAny
+        CP._segLastTextMode = textMode
+        CP._segLastPredDelta = predDelta
+        CP._segLastBarCount = CP.maxBars
         local smoothInterp = visual and visual.smoothInterp
         local baseR, baseG, baseB = visual and visual.baseR or 1, visual and visual.baseG or 1, visual and visual.baseB or 1
         local chargedMap = CP.chargedAny and CP.chargedMap or nil

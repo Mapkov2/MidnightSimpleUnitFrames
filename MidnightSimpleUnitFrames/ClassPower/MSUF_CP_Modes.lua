@@ -553,7 +553,10 @@ modeBuilders.TIMER = function(E)
             CP_StampAlpha(bar, visual and visual.emptyAlpha or (CP.emptyAlpha or 0.3))
         end
         if CP.text then CP_StampShown(CP.text, false) end
-        if CP.container then CP.container:SetAlpha(1) end
+        if CP.container then
+            CP.container._msufCPAlpha = 1
+            CP.container:SetAlpha(1)
+        end
         CP_CheckAutoHide(nil, nil)
         return false
     end
@@ -593,6 +596,20 @@ modeBuilders.CONTINUOUS = function(E)
     local NotSecret = E.NotSecret
     local CP_CheckAutoHide = E.CP_CheckAutoHide
 
+    local function ResolveContinuousSecret(bar, rawCur, rawMx, curSafe, mxSafe)
+        bar._msufContLastCur = nil
+        local cur, mx
+        if mxSafe then
+            mx = tonumber(rawMx) or 100
+            if mx <= 0 then mx = 100 end
+            CP_StampMinMax(bar, 0, mx)
+        else
+            CP_SetSecretMinMax(bar, 0, rawMx)
+        end
+        if curSafe then cur = tonumber(rawCur) or 0 end
+        return cur, mx
+    end
+
     -- hot path: kept whole (perf rule)
     local function Update(powerType, maxPower)
         local rawCur = UnitPower("player", powerType)
@@ -605,28 +622,34 @@ modeBuilders.CONTINUOUS = function(E)
         local mxSafe = NotSecret(rawMx)
 
         local cur, mx
-        if mxSafe then
+        local visual = CP.visual
+        local visualVersion = visual and visual.version or 0
+        if curSafe and mxSafe then
+            cur = tonumber(rawCur) or 0
             mx = tonumber(rawMx) or 100
             if mx <= 0 then mx = 100 end
+            local textMode = _cpDB.textMode
+            if bar._msufContLastCur == cur and bar._msufContLastMax == mx
+                and CP._singleVisualVersion == visualVersion and CP._singleVisualMode == CP.renderMode
+                and bar._msufContLastTextMode == textMode then
+                CP_CheckAutoHide(cur, mx)
+                return
+            end
+            bar._msufContLastCur, bar._msufContLastMax, bar._msufContLastTextMode = cur, mx, textMode
             CP_StampMinMax(bar, 0, mx)
         else
-            CP_SetSecretMinMax(bar, 0, rawMx)
-            mx = nil
+            cur, mx = ResolveContinuousSecret(bar, rawCur, rawMx, curSafe, mxSafe)
         end
-        local visual = CP.visual
         local smoothInterp = visual and visual.smoothInterp
         if curSafe then
-            cur = tonumber(rawCur) or 0
             CP_SetPowerValue(bar, cur, smoothInterp)
         else
             CP_SetPowerValue(bar, rawCur, smoothInterp, true)
-            cur = nil
         end
 
         CP_StampAlpha(bar, visual and visual.filledAlpha or (CP.filledAlpha or 1))
         CP_StampShown(bar, true)
 
-        local visualVersion = visual and visual.version or 0
         if CP._singleVisualVersion ~= visualVersion or CP._singleVisualMode ~= CP.renderMode then
             CP_StampStatusBarColor(bar, visual and visual.baseR or 1, visual and visual.baseG or 1,
                 visual and visual.baseB or 1, 1)

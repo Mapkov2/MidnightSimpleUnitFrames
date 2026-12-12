@@ -971,15 +971,16 @@ do
     --- Returns false on clients without the API, which leaves MSUF_Snap as the
     --- sole authority there.
     local function MSUF_SetRoundLayoutToNearestPixel(frame, enabled)
-        if not (frame and type(frame.SetRoundLayoutToNearestPixel) == "function") then
+        local setRound = frame and frame.SetRoundLayoutToNearestPixel
+        if not setRound then
             return false
         end
         if InCombatLockdown and InCombatLockdown()
-            and type(frame.IsProtected) == "function" and frame:IsProtected()
+            and frame.IsProtected and frame:IsProtected()
         then
             return false
         end
-        frame:SetRoundLayoutToNearestPixel(enabled ~= false)
+        setRound(frame, enabled ~= false)
         return true
     end
 
@@ -991,7 +992,13 @@ do
     function Util.EnablePixelPerfectLayout(region)
         if not mainlinePixelLayout or not region or region._msufPixelLayoutExcluded then return false end
         if region._msufPixelLayoutEnabled == true then return true end
-        if not MSUF_SetRoundLayoutToNearestPixel(region, true) then return false end
+        local setRound = region.SetRoundLayoutToNearestPixel
+        if not setRound then return false end
+        if InCombatLockdown and InCombatLockdown()
+            and region.IsProtected and region:IsProtected() then
+            return false
+        end
+        setRound(region, true)
         region._msufPixelLayoutEnabled = true
         return true
     end
@@ -1001,20 +1008,42 @@ do
     -- No Blizzard globals, widget methods or profile values are replaced.
     -- Templates may create their own regions, so visit those once at creation.
     local VisitPixelLayout
-    local function PixelLayoutChildren(fill, ...)
-        local pending = false
-        for i = 1, select("#", ...) do
-            local child = select(i, ...)
-            if IsSecretValue(child) then
-                pending = true
-            elseif child and child ~= fill then
-                local _, retry = VisitPixelLayout(child, false)
-                pending = pending or retry
-            end
+    local function VisitPixelChild(inCombat, fill, child, pending, issecret)
+        if issecret and issecret(child) == true then
+            return true
+        end
+        if child and child ~= fill then
+            local _, retry = VisitPixelLayout(child, false, inCombat)
+            if retry then return true end
         end
         return pending
     end
-    VisitPixelLayout = function(region, preserveLogicalGeometry)
+    local function VisitPixelChunk(inCombat, fill, pending, issecret, n, a1, a2, a3, a4, a5, a6, a7, a8, ...)
+        if n <= 0 then return pending end
+        pending = VisitPixelChild(inCombat, fill, a1, pending, issecret)
+        if n == 1 then return pending end
+        pending = VisitPixelChild(inCombat, fill, a2, pending, issecret)
+        if n == 2 then return pending end
+        pending = VisitPixelChild(inCombat, fill, a3, pending, issecret)
+        if n == 3 then return pending end
+        pending = VisitPixelChild(inCombat, fill, a4, pending, issecret)
+        if n == 4 then return pending end
+        pending = VisitPixelChild(inCombat, fill, a5, pending, issecret)
+        if n == 5 then return pending end
+        pending = VisitPixelChild(inCombat, fill, a6, pending, issecret)
+        if n == 6 then return pending end
+        pending = VisitPixelChild(inCombat, fill, a7, pending, issecret)
+        if n == 7 then return pending end
+        pending = VisitPixelChild(inCombat, fill, a8, pending, issecret)
+        if n <= 8 then return pending end
+        return VisitPixelChunk(inCombat, fill, pending, issecret, n - 8, ...)
+    end
+    local function PixelLayoutChildren(inCombat, fill, ...)
+        local n = select("#", ...)
+        if n == 0 then return false end
+        return VisitPixelChunk(inCombat, fill, false, issecretvalue, n, ...)
+    end
+    VisitPixelLayout = function(region, preserveLogicalGeometry, inCombat)
         if not mainlinePixelLayout or not region then return region end
         local visited = region._msufPixelLayoutTemplateVisited
         -- Completed owners/art never need another native type/combat query or
@@ -1034,29 +1063,46 @@ do
         end
         local objectType = region.GetObjectType and region:GetObjectType()
         region._msufPixelLayoutOwned = true
+        if inCombat == nil then
+            inCombat = InCombatLockdown and InCombatLockdown() == true or false
+        end
+        local isProtected = inCombat and region.IsProtected and region:IsProtected() == true
         if preserveLogicalGeometry then
             region._msufPixelLayoutExcluded = true
-            if region._msufPixelLayoutEnabled then
-                if MSUF_SetRoundLayoutToNearestPixel(region, false) then
+            if region._msufPixelLayoutEnabled and not isProtected then
+                local setRound = region.SetRoundLayoutToNearestPixel
+                if setRound then
+                    setRound(region, false)
                     region._msufPixelLayoutEnabled = nil
                 end
             end
-        elseif objectType ~= "MaskTexture" then
-            Util.EnablePixelPerfectLayout(region)
+        elseif objectType ~= "MaskTexture" and not region._msufPixelLayoutExcluded and not isProtected then
+            if region._msufPixelLayoutEnabled ~= true then
+                local setRound = region.SetRoundLayoutToNearestPixel
+                if setRound then
+                    setRound(region, true)
+                    region._msufPixelLayoutEnabled = true
+                end
+            end
         end
         -- A protected template skipped in combat may be retried by the next
         -- normal configuration pass. Never mark its unfinished children done.
-        if InCombatLockdown and InCombatLockdown()
-            and region.IsProtected and region:IsProtected() then return region, true end
+        if isProtected then return region, true end
         if not region._msufPixelLayoutTemplateVisited then
             region._msufPixelLayoutTemplateVisited = true
-            local fill = objectType == "StatusBar" and region.GetStatusBarTexture and region:GetStatusBarTexture()
-            local pendingRegions = region.GetRegions and PixelLayoutChildren(fill, region:GetRegions())
-            local pendingChildren = region.GetChildren and PixelLayoutChildren(fill, region:GetChildren())
-            if pendingRegions or pendingChildren then
-                -- Hierarchy references can become readable on a later pass.
-                region._msufPixelLayoutTemplateVisited = nil
-                return region, true
+            if objectType ~= "Texture" and objectType ~= "FontString"
+                and objectType ~= "MaskTexture" and objectType ~= "Line"
+            then
+                local fill = objectType == "StatusBar" and region.GetStatusBarTexture and region:GetStatusBarTexture()
+                local getRegions = region.GetRegions
+                local pendingRegions = getRegions and PixelLayoutChildren(inCombat, fill, getRegions(region))
+                local getChildren = region.GetChildren
+                local pendingChildren = getChildren and PixelLayoutChildren(inCombat, fill, getChildren(region))
+                if pendingRegions or pendingChildren then
+                    -- Hierarchy references can become readable on a later pass.
+                    region._msufPixelLayoutTemplateVisited = nil
+                    return region, true
+                end
             end
         end
         -- Keep partial visits retryable without another per-region table field.
@@ -1109,7 +1155,17 @@ do
         if preserveLogicalGeometry then
             region._msufPixelLayoutExcluded = true
         else
-            if not Util.EnablePixelPerfectLayout(region) then return region end
+            if region._msufPixelLayoutExcluded then return region end
+            if region._msufPixelLayoutEnabled ~= true then
+                local setRound = region.SetRoundLayoutToNearestPixel
+                if type(setRound) ~= "function" then return region end
+                if InCombatLockdown and InCombatLockdown()
+                    and type(region.IsProtected) == "function" and region:IsProtected() then
+                    return region
+                end
+                setRound(region, true)
+                region._msufPixelLayoutEnabled = true
+            end
         end
         region._msufPixelLayoutTemplateVisited = "ready"
         return region
@@ -1197,9 +1253,7 @@ do
         if now > 0 and (now - _lastConfigCombatMessage) < 1.25 then return end
         _lastConfigCombatMessage = now
 
-        local msg = "|cffffd700MSUF:|r Menu and Edit Mode are locked in combat. Leave combat to configure MSUF."
-        local tr = MSUF.Translate
-        msg = tr(msg) or msg
+        local msg = MSUF.ChatLine("warn", MSUF.COMBAT_REFUSAL)
         local shownInline = false
         local m2 = (MSUF and MSUF.MSUF2) or _G.MSUF2
         if m2 and type(m2.ShowStatusFeedback) == "function" then

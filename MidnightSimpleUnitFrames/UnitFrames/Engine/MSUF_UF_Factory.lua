@@ -119,9 +119,9 @@ local function RequireReloadForReenable(frame, spec)
     -- The reload popup belongs to the load-on-demand options addon.
     local showReload = MSUF.Optional("MSUF_ShowReloadRecommendedPopup")
     if type(showReload) == "function" then
-      showReload("Unit frame enable - reload required")
+      showReload("Turning a unit frame on or off")
     elseif print then
-      print("|cffffd700MSUF:|r " .. MSUF.Translate("A unit frame was enabled. Reload the UI with /reload to apply it."))
+      MSUF.Chat("warn", "The unit frame you turned on appears after a reload. Type /reload.")
     end
   end
   return true

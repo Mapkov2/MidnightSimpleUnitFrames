@@ -1200,12 +1200,14 @@ local function UnitTapDenied(frame, unit, unitState)
   return denied
 end
 
+Common._emptySpec = {}
+
 local function UnitNPCKind(frame, unit, spec, forText, keyOverride)
   if not IsUnitToken(unit) then
     return nil
   end
-  local health = spec and spec.health or {}
-  local text = spec and spec.text or {}
+  local health = spec and spec.health or Common._emptySpec
+  local text = spec and spec.text or Common._emptySpec
   local typeColorEnabled, colorMode
   if forText then
     typeColorEnabled = text.npcTypeColorText
@@ -1247,19 +1249,28 @@ local function UnitNPCKind(frame, unit, spec, forText, keyOverride)
     kind = UnitNPCClassificationKind(unit)
   end
   if not kind then
-    local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit)
-    if issecretvalue(dead) ~= true and dead then
-      kind = "dead"
-    elseif bossDisposition == "friendly" then
-      kind = "friendly"
-    elseif bossDisposition == "hostile" then
-      kind = "enemy"
-    elseif UnitReaction then
-      local reaction = SafeNumber(UnitReaction(unit, "player"))
-      if reaction and reaction >= 5 then
+    if unitState and unitState.deadKnown == true then
+      if unitState.dead == true then
+        kind = "dead"
+      end
+    else
+      local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit)
+      if issecretvalue(dead) ~= true and dead then
+        kind = "dead"
+      end
+    end
+    if not kind then
+      if bossDisposition == "friendly" then
         kind = "friendly"
-      elseif reaction and reaction == 4 then
-        kind = "neutral"
+      elseif bossDisposition == "hostile" then
+        kind = "enemy"
+      elseif UnitReaction then
+        local reaction = SafeNumber(UnitReaction(unit, "player"))
+        if reaction and reaction >= 5 then
+          kind = "friendly"
+        elseif reaction and reaction == 4 then
+          kind = "neutral"
+        end
       end
     end
   end
@@ -1301,6 +1312,58 @@ local IDENTITY_STABLE_HEALTH_EVENTS = {
   UNIT_MAX_HEALTH_MODIFIERS_CHANGED = true,
 }
 
+function Common._RefreshUnitIdentity(state, frame, unit, spec, validUnit, boundMatch, needsIdentity)
+  local cachedIsPlayer, cachedIsPlayerKnown
+  if boundMatch and state.identityIsPlayerRead == true then
+    cachedIsPlayer, cachedIsPlayerKnown = state.isPlayer, state.isPlayerKnown == true
+  end
+  state.isPlayer, state.isPlayerKnown = false, false
+  state.npcKind, state.npcKindKnown = nil, false
+  state.npcClass, state.npcClassRead, state.npcClassEligible, state.npcClassSecret = nil, nil, nil, nil
+  state._npcKindTypeReady, state._npcKindType = nil, nil
+  state._npcKindReactionReady, state._npcKindReaction = nil, nil
+  state._tapDeniedReady, state._tapDenied = nil, nil
+  state._bossDispositionReady, state._bossDisposition = nil, nil
+  state.identityReady = nil
+  if not needsIdentity then
+    if cachedIsPlayerKnown ~= nil then
+      state.isPlayer, state.isPlayerKnown = cachedIsPlayer, cachedIsPlayerKnown
+    else
+      state.identityIsPlayerRead = nil
+    end
+    return
+  end
+  if validUnit then
+    local isPlayer, isPlayerKnown
+    if cachedIsPlayerKnown ~= nil then
+      isPlayer, isPlayerKnown = cachedIsPlayer, cachedIsPlayerKnown
+    elseif UnitIsPlayer then
+      local raw = UnitIsPlayer(unit)
+      if issecretvalue(raw) ~= true then
+        isPlayer, isPlayerKnown = raw == true or raw == 1, true
+      end
+      if boundMatch then state.identityIsPlayerRead = true end
+    end
+    -- Arena unit tokens always identify opponent players. In Midnight the
+    -- UnitIsPlayer result can itself be identity-restricted, so retain that
+    -- token contract instead of misclassifying the opponent as an NPC.
+    if isPlayerKnown ~= true and IsArenaOpponentUnit(unit) then
+      isPlayer, isPlayerKnown = true, true
+    end
+    state.isPlayerKnown = isPlayerKnown == true
+    state.isPlayer = isPlayer == true
+  end
+  if state.isPlayerKnown and not state.isPlayer then
+    state.npcKind = UnitNPCKind(frame, unit, spec)
+    state.npcKindKnown = state.npcKind ~= nil
+    local health = spec and spec.health
+    if health and health.npcClassColorBar == true and spec.key ~= "pet" and spec.key ~= "boss" then
+      FriendlyNPCClassToken(state, frame, unit)
+    end
+  end
+  state.identityReady = true
+end
+
 -- hp: the health value the caller already read for this UNIT_HEALTH, if any.
 local function RefreshUnitState(frame, unit, spec, event, hp)
   if not frame then
@@ -1320,11 +1383,17 @@ local function RefreshUnitState(frame, unit, spec, event, hp)
     end
     if not needsIdentityRefresh and event == "UNIT_CONNECTION" then
       state.dispatchToken = dispatchToken
-      state.connected, state.connectedKnown = ReadUnitBool(UnitIsConnected, unit, true)
+      if not (dispatchToken and state.identityDispatchToken == dispatchToken
+        and state.identityUnit == unit and state.identityConnectedRead == true) then
+        state.connected, state.connectedKnown = ReadUnitBool(UnitIsConnected, unit, true)
+      end
       return state
     elseif not needsIdentityRefresh and event == "UNIT_FLAGS" then
       state.dispatchToken = dispatchToken
-      state.dead, state.deadKnown = ReadUnitBool(UnitIsDeadOrGhost, unit, false)
+      if not (dispatchToken and state.identityDispatchToken == dispatchToken
+        and state.identityUnit == unit and state.identityDeadRead == true) then
+        state.dead, state.deadKnown = ReadUnitBool(UnitIsDeadOrGhost, unit, false)
+      end
       return state
     elseif not needsIdentityRefresh and (event == "UNIT_MAXHEALTH" or event == "UNIT_MAX_HEALTH_MODIFIERS_CHANGED") then
       state.dispatchToken = dispatchToken
@@ -1367,10 +1436,33 @@ local function RefreshUnitState(frame, unit, spec, event, hp)
   -- fresh state while RefreshUnitState itself is rebuilding the table.
   state.ready = false
   local validUnit = IsUnitToken(unit)
+  local boundMatch = validUnit and dispatchToken ~= nil and unit == (frame.MSUFUnitKey or frame.unit)
+  if boundMatch and (state.identityDispatchToken ~= dispatchToken or state.identityUnit ~= unit) then
+    state.identityDispatchToken, state.identityUnit = dispatchToken, unit
+    state.identityExistsRead, state.identityIsPlayerRead, state.identityClassRead = nil, nil, nil
+    state.identityConnectedRead, state.identityDeadRead = nil, nil
+  end
   if validUnit then
-    state.exists, state.existsKnown = ReadUnitExistsCached(frame, unit)
-    state.dead, state.deadKnown = ReadDeadCached(frame, unit)
-    state.connected, state.connectedKnown = ReadConnectedCached(frame, unit)
+    if not (boundMatch and state.identityExistsRead == true) then
+      if not UnitExists then
+        state.exists, state.existsKnown = true, true
+      else
+        local raw = UnitExists(unit)
+        if issecretvalue(raw) == true then state.exists, state.existsKnown = true, false
+        else state.exists, state.existsKnown = raw == true or raw == 1, true end
+      end
+      if boundMatch then state.identityExistsRead = true end
+    end
+    if not (boundMatch and state.identityDeadRead == true) then
+      local dead, deadKnown = ReadKnownUnitBool(UnitIsDeadOrGhost, unit, false)
+      if not deadKnown and UnitIsDead then dead, deadKnown = ReadKnownUnitBool(UnitIsDead, unit, false) end
+      state.dead, state.deadKnown = dead, deadKnown
+      if boundMatch then state.identityDeadRead = true end
+    end
+    if not (boundMatch and state.identityConnectedRead == true) then
+      state.connected, state.connectedKnown = ReadKnownUnitBool(UnitIsConnected, unit, true)
+      if boundMatch then state.identityConnectedRead = true end
+    end
   else
     state.exists, state.existsKnown = true, false
     state.dead, state.deadKnown = false, false
@@ -1389,45 +1481,7 @@ local function RefreshUnitState(frame, unit, spec, event, hp)
   end
 
   if not preserveIdentity then
-    state.isPlayer = false
-    state.isPlayerKnown = false
-    state.npcKind = nil
-    state.npcKindKnown = false
-    state.npcClass = nil
-    state.npcClassRead = nil
-    state.npcClassEligible = nil
-    state.npcClassSecret = nil
-    state._npcKindTypeReady = nil
-    state._npcKindType = nil
-    state._npcKindReactionReady = nil
-    state._npcKindReaction = nil
-    state._tapDeniedReady = nil
-    state._tapDenied = nil
-    state._bossDispositionReady = nil
-    state._bossDisposition = nil
-    state.identityReady = nil
-  end
-  if needsIdentity and not preserveIdentity then
-    if validUnit then
-      local isPlayer, isPlayerKnown = ReadUnitIsPlayerCached(frame, unit)
-      -- Arena unit tokens always identify opponent players. In Midnight the
-      -- UnitIsPlayer result can itself be identity-restricted, so retain that
-      -- token contract instead of misclassifying the opponent as an NPC.
-      if isPlayerKnown ~= true and IsArenaOpponentUnit(unit) then
-        isPlayer, isPlayerKnown = true, true
-      end
-      state.isPlayerKnown = isPlayerKnown == true
-      state.isPlayer = isPlayer == true
-    end
-    if state.isPlayerKnown and not state.isPlayer then
-      state.npcKind = UnitNPCKind(frame, unit, spec)
-      state.npcKindKnown = state.npcKind ~= nil
-      local health = spec and spec.health
-      if health and health.npcClassColorBar == true and spec.key ~= "pet" and spec.key ~= "boss" then
-        FriendlyNPCClassToken(state, frame, unit)
-      end
-    end
-    state.identityReady = true
+    Common._RefreshUnitIdentity(state, frame, unit, spec, validUnit, boundMatch, needsIdentity)
   elseif needsIdentity then
     state.identityReady = true
   end
@@ -1887,7 +1941,7 @@ end
 
 local function HealthColor(frame, unit, hp, maxHP, calc, event, percentReady)
   local spec = frame and frame.MSUFSpec
-  local health = spec and spec.health or {}
+  local health = spec and spec.health or Common._emptySpec
   local state = RefreshUnitState(frame, unit, spec, event or "UNIT_HEALTH", hp)
   if state and state.existsKnown and state.exists == false then
     state.rezzClassUnit, state.rezzClassUntil = nil, nil

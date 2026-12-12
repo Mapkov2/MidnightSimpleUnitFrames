@@ -38,19 +38,22 @@ end
 
 --- The stored status value: the unit's key, then its legacy key, then the
 --- same pair on general. StatusBool and StatusNumber apply their fallback.
-local function StatusRawValue(conf, general, key, legacyKey)
-  local value = conf and conf[key]
-  if value ~= nil then return value end
-  if not legacyKey then return general and general[key] end
-  value = conf and conf[legacyKey]
-  if value ~= nil then return value end
-  value = general and general[key]
-  if value ~= nil then return value end
-  return general and general[legacyKey]
-end
-
 local function StatusBool(conf, general, key, fallback, legacyKey)
-  return Bool(StatusRawValue(conf, general, key, legacyKey), fallback)
+  local value = conf and conf[key]
+  if value ~= nil then return value == true end
+  if legacyKey and conf then
+    value = conf[legacyKey]
+    if value ~= nil then return value == true end
+  end
+  if general then
+    value = general[key]
+    if value ~= nil then return value == true end
+    if legacyKey then
+      value = general[legacyKey]
+      if value ~= nil then return value == true end
+    end
+  end
+  return fallback
 end
 
 local Secrets = MSUF.Secrets or {}
@@ -334,24 +337,37 @@ if not UF.pvpIndicatorContextDriver then
 end
 
 local function StatusNumber(conf, general, key, fallback, legacyKey)
-  return Number(StatusRawValue(conf, general, key, legacyKey), fallback)
+  local value = conf and conf[key]
+  if value == nil then
+    if legacyKey and conf then value = conf[legacyKey] end
+    if value == nil and general then
+      value = general[key]
+      if value == nil and legacyKey then value = general[legacyKey] end
+    end
+  end
+  if value == nil then return fallback or nil end
+  if type(value) == "number" then return value end
+  return tonumber(value) or fallback or nil
 end
 
 local function StatusString(conf, general, key, fallback, legacyKey)
-  local value = conf and conf[key]
-  if (type(value) ~= "string" or value == "") and legacyKey then
-    value = conf and conf[legacyKey]
-  end
-  if type(value) ~= "string" or value == "" then
-    value = general and general[key]
-    if (type(value) ~= "string" or value == "") and legacyKey then
-      value = general and general[legacyKey]
+  if conf then
+    local value = conf[key]
+    if type(value) == "string" and value ~= "" then return value end
+    if legacyKey then
+      value = conf[legacyKey]
+      if type(value) == "string" and value ~= "" then return value end
     end
   end
-  if type(value) ~= "string" or value == "" then
-    value = fallback
+  if general then
+    local value = general[key]
+    if type(value) == "string" and value ~= "" then return value end
+    if legacyKey then
+      value = general[legacyKey]
+      if type(value) == "string" and value ~= "" then return value end
+    end
   end
-  return value or ""
+  return fallback or ""
 end
 
 local function StatusAllowed(key, id)

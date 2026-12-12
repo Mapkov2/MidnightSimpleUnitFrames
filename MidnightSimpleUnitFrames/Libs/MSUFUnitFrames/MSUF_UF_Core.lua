@@ -1187,16 +1187,37 @@ end
 
 local DEPENDENT_EVENT_ALIASES = { "player", "target", "pet" }
 local DEPENDENT_CAN_FOCUS = MSUF.Client.SupportsUnit("focus")
+local DEPENDENT_CAN_BOSS = MSUF.Client.SupportsUnit("boss1")
 if DEPENDENT_CAN_FOCUS then DEPENDENT_EVENT_ALIASES[4] = "focus" end
+local DEPENDENT_PARTY_ALIASES = { "party1", "party2", "party3", "party4" }
+local DEPENDENT_BOSS_ALIASES = { "boss1", "boss2", "boss3", "boss4", "boss5" }
+local DEPENDENT_RAID_ALIASES = {}
+for i = 1, 40 do DEPENDENT_RAID_ALIASES[i] = "raid" .. i end
+
+local function MatchAliasList(list, count, guid)
+  for i = 1, count do
+    local token = list[i]
+    local candidate = UnitGUID(token)
+    if issecretvalue(candidate) ~= true and candidate == guid then return token end
+  end
+end
 
 local function ResolveDependentEventAlias(unit)
   if not UnitGUID then return nil end
   local guid = UnitGUID(unit)
   if issecretvalue(guid) == true or guid == nil then return nil end
-  for i = 1, #DEPENDENT_EVENT_ALIASES do
-    local token = DEPENDENT_EVENT_ALIASES[i]
-    local candidate = UnitGUID(token)
-    if issecretvalue(candidate) ~= true and candidate == guid then return token end
+  local hit = MatchAliasList(DEPENDENT_EVENT_ALIASES, #DEPENDENT_EVENT_ALIASES, guid)
+  if hit then return hit end
+  if DEPENDENT_CAN_BOSS then
+    hit = MatchAliasList(DEPENDENT_BOSS_ALIASES, 5, guid)
+    if hit then return hit end
+  end
+  if IsInRaid and IsInRaid() then
+    local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+    if n > 40 then n = 40 end
+    if n > 0 then return MatchAliasList(DEPENDENT_RAID_ALIASES, n, guid) end
+  elseif IsInGroup and IsInGroup() then
+    return MatchAliasList(DEPENDENT_PARTY_ALIASES, 4, guid)
   end
   return nil
 end
@@ -1408,6 +1429,23 @@ local function DependentAliasChanged(frame)
   if changed then UF.RunDependentVitals(frame, frame._msufDispatchActive == true) end
 end
 
+local DEPENDENT_ALIAS_UNITS = { "targettarget", "focustarget", "pettarget" }
+local function RefreshDependentAliasesOnSharedEvent()
+  for i = 1, 3 do
+    local frame = UF.frames[DEPENDENT_ALIAS_UNITS[i]]
+    if frame and frame._msufCoreVisible == true and frame._msufCoreSpecEnabled == true
+      and frame._msufCoreEventsSuspended ~= true then
+      DependentAliasChanged(frame)
+    end
+  end
+end
+if MSUF.EventBus and MSUF.EventBus.Register then
+  MSUF.EventBus:Register("GROUP_ROSTER_UPDATE", "MSUF_UF_DEPENDENT_ALIAS_ROSTER", RefreshDependentAliasesOnSharedEvent)
+  if DEPENDENT_CAN_BOSS then
+    MSUF.EventBus:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", "MSUF_UF_DEPENDENT_ALIAS_BOSS", RefreshDependentAliasesOnSharedEvent)
+  end
+end
+
 local function DependentWorldIdentityUpdate(frame, event)
   if UF.SyncRuntimeDriver then UF.SyncRuntimeDriver(frame) end
   return IdentityEventUpdate(frame, event)
@@ -1421,7 +1459,8 @@ local function AddIdentityLifecycleHandlers(frame)
   AddEventHandler(frame, "PLAYER_ENTERING_WORLD", worldUpdate, true)
   if dependent then
     -- Own identity edges already rebind the alias. Observe the other direct
-    -- tokens' changes without running the full identity refresh.
+    -- tokens' changes without running the full identity refresh; roster and
+    -- encounter boss slots rebind through the shared EventBus callbacks above.
     if unit ~= "targettarget" then AddEventHandler(frame, "PLAYER_TARGET_CHANGED", DependentAliasChanged, true) end
     if unit ~= "pettarget" then AddEventHandler(frame, "UNIT_PET", DependentAliasChanged, false) end
     if DEPENDENT_CAN_FOCUS and unit ~= "focustarget" then

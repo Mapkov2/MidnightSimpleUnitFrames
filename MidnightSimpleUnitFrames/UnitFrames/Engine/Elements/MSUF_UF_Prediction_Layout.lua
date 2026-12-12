@@ -393,7 +393,7 @@ local function LayoutBar(frame, bar, levelOffset, mode, reverse, followBar, heig
 end
 
 -- hot path: kept whole (perf rule)
-local function PredictionLayoutCurrent(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY)
+local function PredictionLayoutCurrent(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY, skipLayerCheck)
   local hpBar = frame and (frame.hpBar or frame.Health)
   if not (bar and hpBar) then
     return false
@@ -409,23 +409,28 @@ local function PredictionLayoutCurrent(frame, bar, levelOffset, mode, reverse, f
   local parent = (mode == FOLLOW_HP_OVERFLOW) and OverflowParent(frame) or frame._msufPredictionClip or hpBar
   height = height or 0
   offsetY = offsetY or 0
-  return bar._msufPredictionMode == mode
-    and bar._msufPredictionReverse == reverse
-    and bar._msufPredictionFollowBar == followSource
-    and bar._msufPredictionAnchorTarget == anchorTarget
-    and bar._msufPredictionWidth == width
-    and bar._msufPredictionParent == parent
-    and bar._msufPredictionLevelOffset == levelOffset
-    and bar._msufPredictionHeight == height
-    and bar._msufPredictionOffsetY == offsetY
-    and bar._msufPredictionVertical == vertical
-    and bar._msufReverseFill == reverse
-    and (not bar.GetParent or bar:GetParent() == parent)
+  if bar._msufPredictionMode ~= mode
+    or bar._msufPredictionReverse ~= reverse
+    or bar._msufPredictionFollowBar ~= followSource
+    or bar._msufPredictionAnchorTarget ~= anchorTarget
+    or bar._msufPredictionWidth ~= width
+    or bar._msufPredictionParent ~= parent
+    or bar._msufPredictionLevelOffset ~= levelOffset
+    or bar._msufPredictionHeight ~= height
+    or bar._msufPredictionOffsetY ~= offsetY
+    or bar._msufPredictionVertical ~= vertical
+    or bar._msufReverseFill ~= reverse then
+    return false
+  end
+  if skipLayerCheck == true and bar._msufFrameLevel ~= nil then
+    return true
+  end
+  return (not bar.GetParent or bar:GetParent() == parent)
     and PredictionLayerCurrent(frame, hpBar, bar, levelOffset)
 end
 
-local function LayoutBarIfNeeded(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY)
-  if PredictionLayoutCurrent(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY) then
+local function LayoutBarIfNeeded(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY, skipLayerCheck)
+  if PredictionLayoutCurrent(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY, skipLayerCheck) then
     return
   end
   LayoutBar(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY)

@@ -625,10 +625,27 @@ local function ShowFullHealthStripe(frame, holder, unit)
   end
 end
 
+local function WriteOverAbsorbPayload(frame, holder, reverse, absorb, absorbSecret, refreshFullHealthAlpha)
+  if not holder then holder = PositionOverAbsorbGlow(frame, reverse) end
+  if not holder then return nil end
+  local payload = absorb
+  if not absorbSecret and (type(payload) ~= "number" or payload <= 0) then payload = 0 end
+  if absorbSecret or refreshFullHealthAlpha == true
+    or holder._msufOverAbsorbValuePlain ~= true or holder._msufOverAbsorbValue ~= payload then
+    holder:SetValue(payload)
+    if absorbSecret then
+      holder._msufOverAbsorbValue, holder._msufOverAbsorbValuePlain = nil, nil
+    else
+      holder._msufOverAbsorbValue, holder._msufOverAbsorbValuePlain = payload, true
+    end
+  end
+  return holder
+end
+
 -- Existing budget-sensitive painter: no extra phase dispatch on exported Update.
 -- hot path: kept whole (perf rule)
 local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refreshFullHealthAlpha,
-  writeAbsorbValue, knownAbsorbSecret)
+  writeAbsorbValue, knownAbsorbSecret, unitPublic)
   if frame and refreshFullHealthAlpha == true then frame._msufPredictionFullHealthAlphaDirty = true end
   local overAbsorbEnabled = frame and frame._msufPredictionOverAbsorbOverlay == true
   local fullHealthStripeEnabled = frame and frame._msufPredictionFullHealthStripe == true
@@ -642,28 +659,7 @@ local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refresh
   local hpBar = frame.hpBar or frame.Health
   local holder = frame.overAbsorbGlowBar
   if writeAbsorbValue == true then
-    if not holder then holder = PositionOverAbsorbGlow(frame, reverse) end
-    if holder then
-      local payload = absorb
-      local payloadSecret = absorbSecret
-      if not payloadSecret
-        and (type(payload) ~= "number" or payload <= 0) then
-        payload = 0
-      end
-      if payloadSecret
-        or refreshFullHealthAlpha == true
-        or holder._msufOverAbsorbValuePlain ~= true
-        or holder._msufOverAbsorbValue ~= payload then
-        holder:SetValue(payload)
-        if payloadSecret then
-          holder._msufOverAbsorbValue = nil
-          holder._msufOverAbsorbValuePlain = nil
-        else
-          holder._msufOverAbsorbValue = payload
-          holder._msufOverAbsorbValuePlain = true
-        end
-      end
-    end
+    holder = WriteOverAbsorbPayload(frame, holder, reverse, absorb, absorbSecret, refreshFullHealthAlpha)
   end
   if not fullHealthStripeEnabled then
     if not absorbSecret and (type(absorb) ~= "number" or absorb <= 0) then HideOverAbsorbGlow(frame) return end
@@ -673,7 +669,7 @@ local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refresh
           and holder._msufOverAbsorbAnchor == hpBar) then
         holder = PositionOverAbsorbGlow(frame, reverse)
       end
-      if not (holder and ShowProtectedOverAbsorb(frame, holder, unit, false)) then
+      if not (holder and ShowProtectedOverAbsorb(frame, holder, unit, false, unitPublic)) then
         HideOverAbsorbGlow(frame)
       end
       return
@@ -717,6 +713,16 @@ local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refresh
     and holder._msufOverAbsorbAnchor == hpBar then
     ShowFullHealthStripe(frame, holder, unit)
     return
+  end
+  if absorbSecret and overAbsorbEnabled then
+    if not (holder and hpBar
+        and holder._msufOverAbsorbReverse == reverse
+        and holder._msufOverAbsorbAnchor == hpBar) then
+      holder = PositionOverAbsorbGlow(frame, reverse)
+    end
+    if holder and ShowProtectedOverAbsorb(frame, holder, unit, fullHealthStripeEnabled, unitPublic) then
+      return
+    end
   end
   local hpSecret, maxSecret
   hp, maxHP, hpSecret, maxSecret = ReadHealthForOverAbsorb(frame, unit, hp, maxHP)
@@ -1504,7 +1510,7 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
         and frame.incomingHealBar or nil
       LayoutBarIfNeeded(frame, frame.absorbBar, 2, absorbMode,
         frame._msufPredictionAbsorbReverse, follow,
-        frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY)
+        frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY, forceMax ~= true)
     end
     if (forceMax == true or frame.absorbBar._msufMaxReady ~= true)
       and issecretvalue(maxHP) ~= true and maxHP == nil then
@@ -1532,7 +1538,8 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
             or holder._msufOverAbsorbValue <= 0)))
       if not knownInactive then
         UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, glowAbsorb,
-          event == "UNIT_MAXHEALTH" or event == "UNIT_CONNECTION", refreshAbsorb == true, glowAbsorbSecret)
+          event == "UNIT_MAXHEALTH" or event == "UNIT_CONNECTION", refreshAbsorb == true, glowAbsorbSecret,
+          cacheUnit ~= nil)
       end
     end
   end
@@ -1803,7 +1810,7 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
     if followAbsorb then
       LayoutBarIfNeeded(frame, bar, 2, frame._msufPredictionAbsorbMode,
         frame._msufPredictionAbsorbReverse, nil,
-        frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY)
+        frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY, true)
     end
     local maxHP
     if bar._msufMaxReady ~= true then maxHP = ReadHealthMax(frame, unit, false) end
@@ -1817,7 +1824,7 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
           and holder._msufOverAbsorbValuePlain == true
           and (type(holder._msufOverAbsorbValue) ~= "number" or holder._msufOverAbsorbValue <= 0)))
       if not knownInactive then
-        UpdateOverAbsorbGlow(frame, cfg, unit, nil, maxHP, absorb, false, true, absorbSecret)
+        UpdateOverAbsorbGlow(frame, cfg, unit, nil, maxHP, absorb, false, true, absorbSecret, true)
       end
     end
   end

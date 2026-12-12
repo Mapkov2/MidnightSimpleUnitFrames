@@ -9,21 +9,22 @@ MSUF.UFModuleFactories.TextSlotCompile = function(
     SECRET_NEEDS_PCT, SECRET_SETTERS, Text, WriteAbsorbCombined, WriteCurMax, floor, max, nativeSecrets, tonumber
 )
 
-local function BuildSecretPattern(mode, vf, pf)
+local function BuildSecretPattern(mode, vf, pf, sep)
+  sep = sep or "%s"
   if mode == "CURRENT" or mode == "FULLVALUE" or mode == "MAX" then
     return vf
   elseif mode == "PERCENT" then
     return pf
   elseif mode == "CURMAX" or mode == "MAXCUR" then
-    return vf .. "%s" .. vf
+    return vf .. sep .. vf
   elseif mode == "CURPERCENT" or mode == "MAXPERCENT" then
-    return vf .. "%s" .. pf
+    return vf .. sep .. pf
   elseif mode == "PERCENTCUR" or mode == "PERCENTMAX" then
-    return pf .. "%s" .. vf
+    return pf .. sep .. vf
   elseif mode == "CURMAXPERCENT" then
-    return vf .. "%s" .. vf .. "%s" .. pf
+    return vf .. sep .. vf .. sep .. pf
   elseif mode == "PERCENTMAXCUR" or mode == "PERCENTCURMAX" then
-    return pf .. "%s" .. vf .. "%s" .. vf
+    return pf .. sep .. vf .. sep .. vf
   end
   return nil
 end
@@ -74,14 +75,17 @@ local function AddTextSlot(slots, index, fs, mode, delimiter, short, hidePercent
   slot.percentDecimals = NormalizePercentDecimals(percentDecimals)
   if secretCode then
     local secretValueFn = slot.short and AbbreviateSecretNumber or BreakUpLargeNumbers
+    local vf = secretValueFn and "%s" or "%d"
+    local pf = SecretPercentFormat(slot)
+    local escapedDelim = type(slot.delimiter) == "string" and slot.delimiter:gsub("%%", "%%%%") or nil
     slot.secretValueFn = secretValueFn
-    slot.secretPattern = BuildSecretPattern(mode,
-      secretValueFn and "%s" or "%d",
-      SecretPercentFormat(slot))
+    slot.secretPattern = BuildSecretPattern(mode, vf, pf)
+    slot.secretBakedPattern = escapedDelim and BuildSecretPattern(mode, vf, pf, escapedDelim) or nil
     slot.secretWriter = CompileSecretWriter(slot)
   else
     slot.secretValueFn = nil
     slot.secretPattern = nil
+    slot.secretBakedPattern = nil
   end
   slot.suffix = nil
   slot.appendSuffix = false

@@ -1358,7 +1358,7 @@ events:SetScript("OnEvent", function(self, event)
         inCombat = InCombatLockdown() == true
         -- Blizzard's own tooltip switch for the Gamepad UI (read, never written).
         tooltipsHidden = type(GetCVarBool) == "function" and GetCVarBool("GamepadDisableTooltips") == true
-        StartPolling()
+        if PadUIEnabled() then StartPolling() end
         return
     end
     if event == "INPUT_DEVICE_INTERFACE_TRANSITION" then

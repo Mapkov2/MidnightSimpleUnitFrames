@@ -112,16 +112,16 @@ end
 
 local RuntimeColorNeedsIdentityForSpec = MSUF.UFBarTextCommon.HealthModeNeedsIdentity
 
-local function RuntimeColorOnHealthEvent(frame, value, valueSecret, event)
-  local gradient = frame and frame._msufHealthRuntimeGradient
-  if gradient == nil and frame then
+local function RuntimeColorOnHealthEvent(frame, value, valueSecret, event, backgroundApplied)
+  local gradient = frame._msufHealthRuntimeGradient
+  if gradient == nil then
     local health = frame.MSUFSpec and frame.MSUFSpec.health
     gradient = health and health.mode == "gradient" or false
   end
-  if gradient == true or (frame and frame._msufHealthBackgroundGradient == true) then
+  if gradient == true or (backgroundApplied ~= true and frame._msufHealthBackgroundGradient == true) then
     return true
   end
-  if frame and frame._msufHealthStatusGone == true then
+  if frame._msufHealthStatusGone == true then
     return true
   end
   if valueSecret == nil then valueSecret = issecretvalue(value) == true end
@@ -919,14 +919,22 @@ local function UpdateGroupPercentLean(frame, event, unit)
     and frame._msufHealthStatusGone ~= true
     and frame._msufStatusTextValue == nil
     and frame._msufStatusTextHealthRefresh ~= true
-    and frame._msufUpdateGroupVisualsGoneState == nil
     and (secret or pct > 0) then
+    local goneState = frame._msufUpdateGroupVisualsGoneState
+    if goneState then
+      if not secret and frame._msufGFDeadBgState == false and frame._msufGFDeadBgOffline ~= true then
+        return pct, nil, true
+      end
+      local seedHP
+      if not secret then seedHP = pct end
+      goneState(frame, event, unit, seedHP)
+    end
     return pct, nil, true
   end
 
   if (not backgroundApplied or frame._msufHealthRuntimeColorEnabled ~= false)
     and frame._msufHealthRuntimeColorUpdateEnabled ~= false
-    and (not healthTick or RuntimeColorOnHealthEvent(frame, pct, secret)) then
+    and (not healthTick or RuntimeColorOnHealthEvent(frame, pct, secret, event, backgroundApplied)) then
     -- A gone/status consumer can prevent the early return above. Its color
     -- handoff must retain the background-only result without evaluating it twice.
     if not ApplyRuntimeColor(frame, event, unit, pct, 100, nil, backgroundApplied, true) then SetColor(frame) end

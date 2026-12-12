@@ -259,35 +259,66 @@ end
 function GF.ForEachAdditionalBar(fn)
     for bar, kind in pairs(shapedBars) do fn(bar, kind) end
 end
--- A ticker paints the values of the shown compound-token buttons of its list (_msufTickList) every 0.2 s.
-local function TickTargets(ticker, elapsed)
-    local wait = (ticker._msufTickWait or 0) - elapsed
-    if wait > 0 then
-        ticker._msufTickWait = wait
-        return
-    end
-    ticker._msufTickWait = TARGET_TICK
-    local list = ticker._msufTickList
+-- One shared ticker paints the shown compound-token target buttons every 0.2 s,
+-- and cancels completely when zero target buttons are visible (0.0 idle CPU).
+local attachedButtons = {}
+local targetTicker, targetFallbackFrame
+local function HasVisibleTarget(list)
     for i = 1, #list do
         local button = list[i]
         local unit = button.unit
-        if unit and IsCompound(unit) and button:IsVisible() then PaintValue(button, "UNIT_MAXHEALTH") end
+        if unit and IsCompound(unit) and button:IsVisible() then return true end
+    end
+    return false
+end
+local function StopTargetTicker()
+    if targetTicker then
+        targetTicker:Cancel()
+        targetTicker = nil
+    end
+    if targetFallbackFrame then targetFallbackFrame:Hide() end
+end
+local function TickTargetLists()
+    local any = false
+    for listIdx = 1, 2 do
+        local list = listIdx == 1 and attachedButtons or targetButtons
+        for i = 1, #list do
+            local button = list[i]
+            local unit = button.unit
+            if unit and IsCompound(unit) and button:IsVisible() then
+                any = true
+                PaintValue(button, "UNIT_MAXHEALTH")
+            end
+        end
+    end
+    if not any then StopTargetTicker() end
+end
+local function FallbackTickTargets(frame, elapsed)
+    local wait = (frame._msufTickWait or 0) - elapsed
+    if wait > 0 then
+        frame._msufTickWait = wait
+        return
+    end
+    frame._msufTickWait = TARGET_TICK
+    TickTargetLists()
+end
+local function SyncTargetTicker()
+    if HasVisibleTarget(attachedButtons) or HasVisibleTarget(targetButtons) then
+        if C_Timer and C_Timer.NewTicker then
+            if not targetTicker then targetTicker = C_Timer.NewTicker(TARGET_TICK, TickTargetLists) end
+        else
+            if not targetFallbackFrame then
+                targetFallbackFrame = CreateFrame("Frame")
+                targetFallbackFrame:SetScript("OnUpdate", FallbackTickTargets)
+            end
+            targetFallbackFrame:Show()
+        end
+    else
+        StopTargetTicker()
     end
 end
--- The attached member target bars (one nested in each party member button, XML) share a ticker that runs only while one
--- of them shows.
-local attachedButtons = {}
-local attachTicker = CreateFrame("Frame")
-attachTicker:Hide()
-attachTicker._msufTickList = attachedButtons
-attachTicker:SetScript("OnUpdate", TickTargets)
-local function AttachedShown() attachTicker:Show() end
-local function AttachedHidden()
-    for i = 1, #attachedButtons do
-        if attachedButtons[i]:IsVisible() then return end
-    end
-    attachTicker:Hide()
-end
+local AttachedShown = SyncTargetTicker
+local AttachedHidden = SyncTargetTicker
 -- The XML template names this function as its OnLoad handler. Its regions sit
 -- on the health bar under parentKeys; the painters use them from the button.
 function GF.AdditionalUnitOnLoad(button)
@@ -321,10 +352,6 @@ local function Holder(key)
     local frame = holders[key]
     if not frame then
         frame = MSUF.ExportPublic("MSUF_GroupAdditional_" .. key, PixelLayoutRegion(CreateFrame("Frame", nil, UIParent)))
-        if key == "Targets" then
-            frame._msufTickList = targetButtons
-            frame:SetScript("OnUpdate", TickTargets)
-        end
         holders[key] = frame
     end
     return frame
@@ -571,6 +598,10 @@ local function StaticUnit(list, holder, index, unit, bind)
         button = PixelLayoutRegion(CreateFrame("Button", nil, holder, "MSUF_GroupAdditionalUnitTemplate"))
         button:RegisterForClicks("AnyUp")
         button:SetAttribute("type1", "target")
+        if list == targetButtons then
+            button:HookScript("OnShow", SyncTargetTicker)
+            button:HookScript("OnHide", SyncTargetTicker)
+        end
         list[index] = button
     end
     -- The attribute hook binds a changed unit; an unchanged one is bound here.
@@ -617,8 +648,7 @@ local attachOn, attachPlayer = false, false
 local function BindAttached(button)
     local member = button:GetParent():GetAttribute("unit")
     local excluded = member == "player" and not attachPlayer
-    if not InCombat() then Watch(button, not excluded) end
-    if excluded and not button._msufWatched then member = nil end
+    if excluded and (not InCombat() or not button._msufWatched) then member = nil end
     if button._msufIdentityUnit ~= member then
         button._msufIdentityUnit = member
         button:UnregisterEvent("UNIT_TARGET")
@@ -627,7 +657,10 @@ local function BindAttached(button)
         elseif member then button:RegisterUnitEvent("UNIT_TARGET", member) end
     end
     local unit = member and member .. "target"
-    if button.unit ~= unit then BindHealth(button, unit) end
+    local unitChanged = button.unit ~= unit
+    if unitChanged then BindHealth(button, unit) end
+    if not InCombat() then Watch(button, not excluded) end
+    if unitChanged then SyncTargetTicker() end
 end
 -- The member-unit hook: the party header rewrites a member button's unit on roster and sort changes, in combat too.
 local function MemberUnitChanged(member, name)
@@ -639,7 +672,7 @@ local function ApplyAttached(kind, conf, on)
         if attachOn then
             attachOn = false
             SuspendButtons(attachedButtons)
-            attachTicker:Hide()
+            SyncTargetTicker()
         end
         return
     end
@@ -666,6 +699,7 @@ local function ApplyTargets(kind, conf, enabled)
     if not on or conf.targetsAttach == true then
         SuspendButtons(targetButtons)
         holder:Hide()
+        SyncTargetTicker()
         return
     end
     local includePlayer = conf.targetsIncludePlayer == true

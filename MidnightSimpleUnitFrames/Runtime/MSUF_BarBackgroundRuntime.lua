@@ -112,7 +112,7 @@ end
 local EnsureDBSafe = MSUF.Util.EnsureDBSafe
 
 local function MSUF_Clamp01(v)
-    v = tonumber(v)
+    if type(v) ~= "number" then v = tonumber(v) end
     if not v then return 0 end
     if v < 0 then return 0 end
     if v > 1 then return 1 end
@@ -446,6 +446,7 @@ local function CompileHealthBackgroundPlan(frame)
     end
     plan.texture, plan.alpha = frame.hpBarBG, MSUF_Clamp01(alpha)
     plan.readPercent, plan.readOpaque = readPercent, readOpaque
+    plan.linearPercent = frame._msufHealthGradientChannels and frame._msufHealthGradientChannels.linear == true
     plan.readGradient = common and common.GradientColor
     plan.foregroundGradient = health.mode == "gradient"
     frame._msufHealthBackgroundRefresh = RefreshHealthGradientBackgroundCompiled
@@ -558,15 +559,30 @@ end
 -- hot path: kept whole (perf rule)
 RefreshHealthGradientBackgroundValue = function(frame, event, unit, hp, maxHP, calc, force, percentReady, percentSecret)
     local plan = frame._msufHealthBackgroundPlan
-    local read = percentSecret and plan.readOpaque or plan.readPercent
-    local r, gg, b = read(unit, hp)
-    local secret = MSUF_HasAnySecretColor(r, gg, b)
-    if secret ~= true and (type(r) ~= "number" or type(gg) ~= "number" or type(b) ~= "number") then return false end
+    local r, gg, b
+    if percentSecret then
+        r, gg, b = plan.readOpaque(unit, hp)
+        if MSUF_HasAnySecretColor(r, gg, b) == true then
+            plan.texture:SetVertexColor(r, gg, b, plan.alpha)
+            frame._msufHPBgR, frame._msufHPBgG, frame._msufHPBgB, frame._msufHPBgA = nil, nil, nil, nil
+            return true
+        end
+        if type(r) ~= "number" or type(gg) ~= "number" or type(b) ~= "number" then return false end
+    else
+        r, gg, b = plan.readPercent(unit, hp)
+        if plan.linearPercent then
+            if r == nil then return false end
+        else
+            if MSUF_HasAnySecretColor(r, gg, b) == true then
+                plan.texture:SetVertexColor(r, gg, b, plan.alpha)
+                frame._msufHPBgR, frame._msufHPBgG, frame._msufHPBgB, frame._msufHPBgA = nil, nil, nil, nil
+                return true
+            end
+            if type(r) ~= "number" or type(gg) ~= "number" or type(b) ~= "number" then return false end
+        end
+    end
     local a = plan.alpha
-    if secret == true then
-        plan.texture:SetVertexColor(r, gg, b, a)
-        frame._msufHPBgR, frame._msufHPBgG, frame._msufHPBgB, frame._msufHPBgA = nil, nil, nil, nil
-    elseif force == true or frame._msufHPBgR ~= r or frame._msufHPBgG ~= gg
+    if force == true or frame._msufHPBgR ~= r or frame._msufHPBgG ~= gg
         or frame._msufHPBgB ~= b or frame._msufHPBgA ~= a then
         plan.texture:SetVertexColor(r, gg, b, a)
         frame._msufHPBgR, frame._msufHPBgG, frame._msufHPBgB, frame._msufHPBgA = r, gg, b, a

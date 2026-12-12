@@ -19,10 +19,6 @@ local function Clamp(value, minValue, maxValue)
     if value > maxValue then return maxValue end
     return value
 end
---- Chat line: the sentence is translated first and formatted after.
-local function Print(text, ...)
-    if type(print) == "function" then print("|cff00ff00MSUF:|r " .. string.format(MSUF.Translate(text), ...)) end
-end
 local function ForEachCoreFrame(fn)
     local uf = MSUF and MSUF.UF
     if uf and type(uf.ForEachFrame) == "function" then
@@ -332,7 +328,7 @@ local function RestoreBlizzardUiScale(silent)
     ScheduleRestore(0.25)
     ScheduleRestore(1.0)
     lastGlobalUiParentScale = nil
-    if not silent then Print("Global UI scale restored to Blizzard settings.") end
+    if not silent then MSUF.Chat("info", "Global UI scale restored to Blizzard settings.") end
     return true
 end
 Runtime._quiesceScale = function(inCombat)
@@ -374,7 +370,7 @@ local function SetGlobalUiScale(scale, silent)
     EnforceUIParentScale(scale)
     if UpdateGlobalScaleEvents then UpdateGlobalScaleEvents() end
     ScheduleUnitframeReanchorAfterScale()
-    if not silent then Print("Global UI scale set to %.4f", scale) end
+    if not silent then MSUF.Chat("info", "Global UI scale set to %.4f", scale) end
 end
 ResetGlobalUiScale = function(silent)
     if InCombatLockdown and InCombatLockdown() then
@@ -390,7 +386,7 @@ ResetGlobalUiScale = function(silent)
     RestoreBlizzardUiScale(true)
     SetGlobalUiScaleState(false, nil, "auto")
     pendingGlobalScale = nil
-    if not silent then Print("Global UI scale disabled. Restored Blizzard UI scale settings.") end
+    if not silent then MSUF.Chat("info", "Global UI scale disabled. Restored Blizzard UI scale settings.") end
     ScheduleUnitframeReanchorAfterScale()
     return true
 end
@@ -448,7 +444,7 @@ local function SetScalingDisabled(disable, silent)
     ResetGlobalUiScale(true)
     pendingDisableScaling = nil
     pendingGlobalScale = nil
-    if not silent then Print("Global UI scale disabled. Blizzard keeps the current UI size.") end
+    if not silent then MSUF.Chat("info", "Global UI scale disabled. Blizzard keeps the current UI size.") end
 end
 local function GetDesiredGlobalScaleFromDB()
     local g = EnsureGeneral()
@@ -520,7 +516,7 @@ local function ResetStandaloneWindowGeometry(frame, silent)
         if win.ClearAllPoints then win:ClearAllPoints() end
         if win.SetPoint then win:SetPoint("CENTER", UIParent, "CENTER", -60, 12) end
     end
-    if not silent then Print("MSUF menu size reset to default.") end
+    if not silent then MSUF.Chat("info", "MSUF menu size reset to default.") end
 end
 ExportPublic("MSUF_ApplyMsufScale", ApplyMsufScale)
 ExportPublic("MSUF_GetSavedMsufScale", GetSavedMsufScale)

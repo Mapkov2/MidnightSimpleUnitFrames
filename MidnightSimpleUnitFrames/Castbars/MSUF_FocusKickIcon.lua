@@ -453,13 +453,11 @@ local function Translate(text)
     return text
 end
 
-local function PrintMoveError(message)
+local function PrintMoveError(text)
     if UIErrorsFrame and UIErrorsFrame.AddMessage then
-        UIErrorsFrame:AddMessage(message, 1, 0.2, 0.2, 1)
-    elseif DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-        DEFAULT_CHAT_FRAME:AddMessage(message)
+        UIErrorsFrame:AddMessage(Translate(text), 1, 0.2, 0.2, 1)
     else
-        print(message)
+        MSUF.Chat("warn", text)
     end
 end
 
@@ -594,7 +592,7 @@ local function EnsurePreviewFrame()
     previewFrame:SetScript("OnDragStart", function(frame)
         if not previewEnabled then return end
         if InCombatLockdown and InCombatLockdown() then
-            PrintMoveError(Translate("In combat - cannot move Focus Interrupt Tracker preview."))
+            PrintMoveError(MSUF.COMBAT_REFUSAL)
             return
         end
         SetPreviewSelected(true)
@@ -669,7 +667,7 @@ local function SetPreviewEnabled(enabled)
         end
         SetPreviewSelected(false)
         previewFrame:Hide()
-        PrintMoveError(Translate("Enable Focus Interrupt Tracker first to use the on-screen preview."))
+        PrintMoveError("Enable Focus Interrupt Tracker first to use the on-screen preview.")
         return
     end
 

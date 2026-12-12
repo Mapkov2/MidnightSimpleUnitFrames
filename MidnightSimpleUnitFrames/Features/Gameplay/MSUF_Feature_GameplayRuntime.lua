@@ -181,6 +181,8 @@ local CombatStateOnEvent
 local crosshairFrame
 local crosshairEventFrame
 local crosshairZoomHooksInstalled = false
+local MSUF_LastEnabledMeleeRangeSpellID = 0
+local MSUF_LastEnabledMeleeRangeSpellID_Override = 0
 
 local RequestCrosshairRangeRefresh
 local function ResolveCrosshairRangeSpellID(g)
@@ -641,6 +643,7 @@ local function AnchorCombatCrosshair()
     local offsetY  = -20
 
     local personal = PlayerNamePlate()
+    crosshairFrame._msufLastPersonalPlate = personal
     if MSUF_ShouldCrosshairFollowCamera(personal) then
         -- GetHeight is SecretWhenAnchoringSecret (12.1.5, Forever): a secret height
         -- keeps the centered anchor, so the offset below stays a plain number.
@@ -677,13 +680,15 @@ end
 
 local UpdateCrosshairRangeColor
 
+local function RunCombatCrosshairAnchor()
+    if crosshairFrame then crosshairFrame._msufAnchorPending = nil end
+    AnchorCombatCrosshair()
+end
+
 local function ScheduleCombatCrosshairAnchor()
     if not crosshairFrame or crosshairFrame._msufAnchorPending then return end
     crosshairFrame._msufAnchorPending = true
-    C_Timer.After(0, function()
-        if crosshairFrame then crosshairFrame._msufAnchorPending = nil end
-        AnchorCombatCrosshair()
-    end)
+    C_Timer.After(0, RunCombatCrosshairAnchor)
 end
 
 local function InstallCombatCrosshairZoomHooks()
@@ -749,10 +754,18 @@ local function EnsureCombatCrosshair()
                     crosshairFrame:SetShown((UnitAffectingCombat and UnitAffectingCombat("player"))
                         or (MSUF.PublicGlobals.MSUF_InCombat == true))
                     RequestCrosshairRangeRefresh()
-                elseif event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" or event == "DISPLAY_SIZE_CHANGED" then
+                elseif event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
+                    if PlayerNamePlate() ~= crosshairFrame._msufLastPersonalPlate then
+                        ScheduleCombatCrosshairAnchor()
+                    end
+                elseif event == "DISPLAY_SIZE_CHANGED" then
                     ScheduleCombatCrosshairAnchor()
                 elseif event == "SPELL_RANGE_CHECK_UPDATE" then
-                    RequestCrosshairRangeRefresh()
+                    if MSUF.Util.IsSecret(arg1) or arg1 == nil
+                        or arg1 == MSUF_LastEnabledMeleeRangeSpellID
+                        or arg1 == MSUF_LastEnabledMeleeRangeSpellID_Override then
+                        RequestCrosshairRangeRefresh()
+                    end
                 elseif event == "CVAR_UPDATE" and (arg1 == "nameplateShowSelf" or arg1 == "cameraDistanceMaxZoomFactor") then
                     ScheduleCombatCrosshairAnchor()
                 end
@@ -830,11 +843,21 @@ local function CombatTimerAnchorPoint(g, anchor)
     return g.combatTimerAnchor == "chat" and anchor ~= UIParent and "TOPRIGHT" or "CENTER"
 end
 
-local function ApplyCombatTimerAnchor(g)
+local MAX_ANCHOR_RETRIES = 10
+local ApplyCombatTimerAnchor
+local function RetryCombatTimerAnchor()
+    if combatFrame then
+        combatFrame._msufAnchorRetryPending = nil
+        ApplyCombatTimerAnchor(nil, true)
+    end
+end
+
+ApplyCombatTimerAnchor = function(g, fromRetry)
     if not combatFrame then return end
 
     if combatFrame._msufDragging then return end
 
+    if not fromRetry then combatFrame._msufAnchorRetries = 0 end
     g = g or GameplayDefaults()
     local anchor = GetCombatTimerAnchorFrame(g)
     local anchorPoint = CombatTimerAnchorPoint(g, anchor)
@@ -861,15 +884,14 @@ local function ApplyCombatTimerAnchor(g)
     local want = ValidateCombatTimerAnchor(g.combatTimerAnchor)
     if want ~= "none" and anchor == UIParent and g.enableCombatTimer
         and MSUF.Client.SupportsUnit(want) then
-        if not combatFrame._msufAnchorRetryPending then
+        local retries = (combatFrame._msufAnchorRetries or 0) + 1
+        if retries <= MAX_ANCHOR_RETRIES and not combatFrame._msufAnchorRetryPending then
+            combatFrame._msufAnchorRetries = retries
             combatFrame._msufAnchorRetryPending = true
-            C_Timer.After(0.2, function()
-                if combatFrame then
-                    combatFrame._msufAnchorRetryPending = nil
-                    ApplyCombatTimerAnchor()
-                end
-            end)
+            C_Timer.After(0.2, RetryCombatTimerAnchor)
         end
+    else
+        combatFrame._msufAnchorRetries = 0
     end
 end
 
@@ -936,9 +958,6 @@ local function CreateCombatTimerFrame()
 
     return combatFrame
 end
-
-local MSUF_LastEnabledMeleeRangeSpellID = 0
-local MSUF_LastEnabledMeleeRangeSpellID_Override = 0
 
 local function GetOverrideSpellID(spellID)
     if not (C_Spell and C_Spell.GetOverrideSpell) then
@@ -1353,7 +1372,11 @@ do
                 openSettings = function(_, context)
                     em.Util.SetMenuFocusRequest({ key = context.key, pageKey = "gameplay",
                         sectionId = sectionId, source = context.source })
-                    MSUF.Require("MSUF_OpenStandaloneOptionsWindow", "Gameplay position")("gameplay")
+                    if MSUF.OpenOptionsFromLauncher then
+                        MSUF.OpenOptionsFromLauncher("gameplay")
+                    else
+                        MSUF.Require("MSUF_OpenStandaloneOptionsWindow", "Gameplay position")("gameplay")
+                    end
                 end,
             })
             local cfg = em.Registry.Get("external:msuf_gameplay:" .. id)

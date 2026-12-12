@@ -113,28 +113,49 @@ do
     for alias, key in pairs(MSUF_INTERNAL_LSM_FONT_KEYS) do ALIAS_TO_PATH[alias] = ALIAS_TO_PATH[key] end
     Fonts.InternalPaths = ALIAS_TO_PATH
 
+    local normPathCache = {}
     local function NormalizeFontPath(path)
         if type(path) ~= "string" or path == "" then return nil end
-        path = path:gsub("/", "\\")
-        if path:lower() == "interface\\addons\\midnightsimpleunitframes\\media\\fonts\\expressway.ttf" then
-            return ADDON_FONT_BASE .. "Expressway Regular.ttf"
+        local cached = normPathCache[path]
+        if cached ~= nil then return cached end
+        local normalized = path:gsub("/", "\\")
+        if normalized:lower() == "interface\\addons\\midnightsimpleunitframes\\media\\fonts\\expressway.ttf" then
+            normalized = ADDON_FONT_BASE .. "Expressway Regular.ttf"
         end
-        return path
+        normPathCache[path] = normalized
+        return normalized
     end
 
+    local allowedFontPathCache = {}
     local function FontAssetAllowed(path)
-        path = NormalizeFontPath(path)
         if type(path) ~= "string" or path == "" then return nil end
+        local cached = allowedFontPathCache[path]
+        if cached ~= nil then return cached end
+        local normalized = NormalizeFontPath(path)
+        if not normalized then return nil end
+        cached = allowedFontPathCache[normalized]
+        if cached ~= nil then
+            allowedFontPathCache[path] = cached
+            return cached
+        end
         -- An exact LibSharedMedia registration is authoritative metadata for
         -- this session. Skip transient manifest/probe negatives and let the
         -- verified SetFont call remain the final openability check.
-        local registered = MSUF_GetRegisteredLSMFontPath(path)
-        if registered then return registered end
+        local registered = MSUF_GetRegisteredLSMFontPath(normalized)
+        if registered then
+            allowedFontPathCache[path] = registered
+            allowedFontPathCache[normalized] = registered
+            return registered
+        end
         local isKnown = MSUF_IsKnownFileAsset
-        if isKnown(path) == false then return nil end
+        if isKnown(normalized) == false then return nil end
         local isAvailable = Optional("MSUF_IsAvailableFontPath")
-        if type(isAvailable) == "function" and not isAvailable(path) then return nil end
-        return path
+        if type(isAvailable) == "function" then
+            if not isAvailable(normalized) then return nil end
+            allowedFontPathCache[path] = normalized
+            allowedFontPathCache[normalized] = normalized
+        end
+        return normalized
     end
 
 
@@ -149,11 +170,26 @@ do
     end
     Fonts.IsFontPath = IsPath
 
+    local normFlagsCache = {
+        [""] = "",
+        NONE = "",
+        OUTLINE = "OUTLINE",
+        THICKOUTLINE = "THICKOUTLINE",
+        SLUG = "SLUG",
+        ["OUTLINE,SLUG"] = "OUTLINE,SLUG",
+    }
     local function NormalizeFlags(flags)
         if type(flags) ~= "string" then return "" end
-        flags = flags:gsub("^[%s,]+", ""):gsub("[%s,]+$", "")
-        if flags == "NONE" then return "" end
-        return flags:gsub("%s*,%s*", ","):gsub(",+", ","):gsub("^[%s,]+", ""):gsub("[%s,]+$", "")
+        local cached = normFlagsCache[flags]
+        if cached ~= nil then return cached end
+        local out = flags:gsub("^[%s,]+", ""):gsub("[%s,]+$", "")
+        if out == "NONE" then
+            out = ""
+        else
+            out = out:gsub("%s*,%s*", ","):gsub(",+", ","):gsub("^[%s,]+", ""):gsub("[%s,]+$", "")
+        end
+        normFlagsCache[flags] = out
+        return out
     end
 
     local function FetchLSMFontPath(key)
@@ -254,8 +290,11 @@ do
     end
 
     local function MSUF_FontPathEquals(a, b)
+        if a == b and type(a) == "string" and a ~= "" then return true end
         a, b = NormalizeFontPath(a), NormalizeFontPath(b)
-        return a ~= nil and b ~= nil and a:lower() == b:lower()
+        if a == nil or b == nil then return false end
+        if a == b then return true end
+        return a:lower() == b:lower()
     end
 
     local function MSUF_FontLooksLikeBundledExpressway(_, path)
@@ -341,7 +380,8 @@ local function MSUF_GetInternalFontPathByKey(key)
 end
 local function GetFontPathForKey(key)
     local path = Fonts.ResolveKeyPath(key)
-    return Fonts.ResolvePath(path or FONT_LIST[1].path, 14, "", key)
+    if path then return path end
+    return Fonts.ResolvePath(FONT_LIST[1].path, 14, "", key)
 end
 ExportPublic("MSUF_GetInternalFontPathByKey", MSUF_GetInternalFontPathByKey)
 Fonts.InternalPathForKey = MSUF_GetInternalFontPathByKey
@@ -360,8 +400,7 @@ end
 
 local function GetFontPath()
     local general = EnsureDB().general
-    local path = GetFontPathForKey(general.fontKey)
-    return Fonts.ResolvePath(path, general.fontSize or 14, Fonts.GetFontFlags())
+    return GetFontPathForKey(general.fontKey)
 end
 
 local function GetGlobalFontFlags()

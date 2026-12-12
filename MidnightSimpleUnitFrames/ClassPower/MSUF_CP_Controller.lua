@@ -444,6 +444,14 @@ function CP.RefreshDruidFormVisibility(editMode)
     if CP.textFrame then CP.textFrame:SetAlpha((mode == 3 or mode == 4) and 0 or 1) end
 end
 
+local function CP_SetContainerAlpha(alpha)
+    local container = CP.container
+    if container and container._msufCPAlpha ~= alpha then
+        container:SetAlpha(alpha)
+        container._msufCPAlpha = alpha
+    end
+end
+
 local function CP_CheckAutoHide(cur, maxP)
     if not CP.visible or not CP.container then return end
     if not CP.autoHideActive then
@@ -452,7 +460,7 @@ local function CP_CheckAutoHide(cur, maxP)
     end
 
     if MSUF_UnitEditModeActive == true then
-        CP.container:SetAlpha(1)
+        CP_SetContainerAlpha(1)
         if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
         return
     end
@@ -464,7 +472,7 @@ local function CP_CheckAutoHide(cur, maxP)
     if b.classPowerHideOOC and not InCombat() then
         if b.classPowerSyncPlayerPowerOOC then CP_SyncPlayerPowerOOC(true)
         elseif CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
-        CP.container:SetAlpha(0)
+        CP_SetContainerAlpha(0)
         return
     end
     if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
@@ -472,7 +480,7 @@ local function CP_CheckAutoHide(cur, maxP)
     --- Full: hide when all resources are at max
     if b.classPowerHideWhenFull and NotSecret(cur) and NotSecret(maxP) then
         if cur ~= nil and maxP ~= nil and cur >= maxP and maxP > 0 then
-            CP.container:SetAlpha(0)
+            CP_SetContainerAlpha(0)
             return
         end
     end
@@ -480,13 +488,13 @@ local function CP_CheckAutoHide(cur, maxP)
     --- Empty: hide when zero resources
     if b.classPowerHideWhenEmpty and NotSecret(cur) then
         if cur ~= nil and cur <= 0 then
-            CP.container:SetAlpha(0)
+            CP_SetContainerAlpha(0)
             return
         end
     end
 
     --- Visible: restore alpha
-    CP.container:SetAlpha(1)
+    CP_SetContainerAlpha(1)
 end
 
 local CP_Layout
@@ -1141,6 +1149,7 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
     end
 
     --- Reset container alpha before update (auto-hide in updateFn may override)
+    CP.container._msufCPAlpha = 1
     CP.container:SetAlpha(1)
     CP.RefreshDruidFormVisibility()
 
@@ -1994,6 +2003,8 @@ CP.ApplyPublic = function(opts)
         end
         if (opts.fonts == true or opts.text == true) and not visuals then
             CP.ApplyFontsPublic()
+            CP._segLastCur = nil
+            if CP.bars and CP.bars[1] then CP.bars[1]._msufContLastCur = nil end
             if opts.text == true and CP.visible then
                 CP_RunActiveUpdate(CP.powerType, CP.currentMax)
             end
@@ -2045,6 +2056,7 @@ do
         if not (CP.visible and CP.container) then return end
         CP.RefreshDruidFormVisibility(active == true)
         if active == true then
+            CP.container._msufCPAlpha = 1
             CP.container:SetAlpha(1)
             if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
         else

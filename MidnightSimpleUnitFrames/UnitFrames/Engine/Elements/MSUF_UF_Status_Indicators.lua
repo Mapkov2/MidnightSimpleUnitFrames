@@ -492,21 +492,23 @@ local function StatusText(frame, cfg, unitState, seedHP)
       return "OFFLINE", "dead"
     end
   end
-  if healthDead ~= false and cfg and cfg.showGhost and UnitIsGhost then
-    local ghost = UnitIsGhost(unit)
-    if BoolTrue(ghost) then
-      return "GHOST", "ghost"
-    end
-  end
-  if cfg and cfg.showDead then
+  if cfg and (cfg.showDead or cfg.showGhost) then
     local dead, deadKnown
     if healthDead ~= nil then
       dead, deadKnown = healthDead, true
     else
       dead, deadKnown = ReadDeadCached(frame, unit, unitState)
     end
-    if deadKnown == true and dead == true then
-      return "DEAD", "dead"
+    if deadKnown ~= true or dead == true then
+      if healthDead ~= false and cfg.showGhost and UnitIsGhost then
+        local ghost = UnitIsGhost(unit)
+        if BoolTrue(ghost) then
+          return "GHOST", "ghost"
+        end
+      end
+      if cfg.showDead and deadKnown == true and dead == true then
+        return "DEAD", "dead"
+      end
     end
   end
   if cfg and (cfg.showAFK or (cfg.afkTimer and cfg.afkTimer.enabled)) and UnitIsAFK then

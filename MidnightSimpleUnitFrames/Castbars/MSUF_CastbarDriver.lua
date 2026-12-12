@@ -770,7 +770,15 @@ local function InvalidateTargetFocusState(frame)
     InvalidateBuildState(frame.unit)
 end
 
+local CASTBAR_CONFIG_UNIT_KEYS = {
+    player = "player", target = "target", focus = "focus",
+    boss = "boss", boss1 = "boss", boss2 = "boss", boss3 = "boss", boss4 = "boss", boss5 = "boss",
+    arena = "arena", arena1 = "arena", arena2 = "arena", arena3 = "arena", arena4 = "arena", arena5 = "arena",
+}
+
 local function CastbarConfigUnitKey(unit)
+    local mapped = CASTBAR_CONFIG_UNIT_KEYS[unit]
+    if mapped then return mapped end
     if type(unit) ~= "string" then return unit end
     if unit:match("^boss%d+$") then return "boss" end
     if unit:match("^arena%d+$") then return "arena" end
@@ -872,7 +880,7 @@ function Driver.CreateTargetPainter(ResolveCastTargetInfo, CastStateHasSpell)
 local function UpdateCastTargetText(frame, state)
     local fs = frame and frame.castTargetText
     if not fs then return end
-    if not CastTargetTextEnabled(frame) or not CastStateHasSpell(state) then
+    if not CastStateHasSpell(state) or not CastTargetTextEnabled(frame) then
         -- The cast is over: the next one asks for its target's class again.
         if fs._msufCastTargetClassSequence then fs._msufCastTargetClassSequence = false end
         SetCastTargetText(frame, "")
@@ -1328,9 +1336,7 @@ end
 --- is a direct upvalue of this stage (boss_castbar_lifecycle_smoke reaches the
 --- real handler through it).
 local function WireDriverEventScript(frame)
-    frame:SetScript("OnEvent", function(self, event, eventUnit, ...)
-        return HandleDriverEvent(self, event, eventUnit, ...)
-    end)
+    frame:SetScript("OnEvent", HandleDriverEvent)
 end
 
 --- frame:Cast stage 1: the state to show (a missing, empty or other unit's

@@ -530,7 +530,7 @@ end
 -- to sit here had no reader in any of the three addons and were removed; new
 -- code branches on Client.Is* or, better, on a named capability above.
 
--- One English chat line for a client the detection above cannot fully place.
+-- One chat line at login for a client the detection above cannot fully place.
 -- Known clients build no text and create no frame. This file loads before the
 -- Kernel, so the EventBus is not available and a single raw frame is used.
 do
@@ -562,9 +562,14 @@ do
             .. ") is not recognized (" .. ClientDetails() .. "); running the Mainline build."
             .. " Please report /msuf clientinfo."
     end
+    -- The technical line stays for /msuf clientinfo; the login line is plain words.
+    local loginLine = diagnostic and "MSUF does not fully recognize this game client, so some parts may not work right. "
+        .. "Please report it with what /msuf clientinfo prints."
     if not Client.HasSecretValueAPI then
         diagnostic = (diagnostic or ("MSUF: " .. Client.Flavor .. " client (" .. ClientDetails() .. ")."))
             .. " The secret-value API (issecretvalue) is missing; unit frames will raise errors."
+        loginLine = "This game client lacks a feature MSUF needs, so unit frames will show errors. "
+            .. "Please report it with what /msuf clientinfo prints."
     end
     Client.Diagnostic = diagnostic
 
@@ -574,7 +579,8 @@ do
         diagnosticFrame:SetScript("OnEvent", function(self)
             self:UnregisterEvent("PLAYER_LOGIN")
             self:SetScript("OnEvent", nil)
-            print(diagnostic)
+            -- Locales/MSUF_Localization.lua has loaded by login.
+            MSUF.Chat("warn", loginLine)
         end)
     end
 end

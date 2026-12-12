@@ -1,5 +1,5 @@
 --- Zero-idle LoadOnDemand facade for MidnightSimpleUnitFrames_Options. No frame, hook or ticker: one
---- shared-bus subscription preloads Options at the first PLAYER_ENTERING_WORLD and removes itself.
+--- shared-bus subscription honors opt-in preload at the first PLAYER_ENTERING_WORLD and removes itself.
 --- Only a menu-bound /msuf queues one-shot C_Timer.After(0) callbacks, on demand.
 
 local _, MSUF = ...
@@ -34,11 +34,18 @@ local function IsReady()
     return IsAddonLoaded() and MSUF.OptionsLODReady == true
 end
 
+local OptionsEnabled
+
+--- The player line when the menu cannot open: the AddOns-list advice only when
+--- the Options addon really is turned off. The cause stays out of the line and
+--- is kept in MSUF.OptionsLODLastFailure for a bug report.
 local function PrintLoadFailure(detail)
-    -- The technical detail stays English and is not part of the sentence.
-    local suffix = (detail and detail ~= "") and (" (" .. tostring(detail) .. ")") or ""
-    local message = string.format(MSUF.Translate("Please enable MSUF Options in Blizzard's AddOns menu%s."), suffix)
-    if type(_G.print) == "function" then _G.print("|cffff4040MSUF:|r " .. message) end
+    MSUF.OptionsLODLastFailure = detail
+    if OptionsEnabled() then
+        MSUF.Chat("error", "The MSUF menu could not be loaded. Type /reload; if it happens again, please report it.")
+    else
+        MSUF.Chat("error", "The MSUF menu is turned off. Turn on \"Midnight Simple Unit Frames - Options\" in the AddOns list, then type /reload.")
+    end
 end
 
 local ConfigurationLocked = _G.InCombatLockdown
@@ -100,6 +107,7 @@ MSUF.OptionsLODMenuStubs = menuStubs
 local function MakeGlobalForwarder(name)
     local stub
     stub = function(...)
+        if name == "MSUF_HideStandaloneOptionsWindow" and not IsReady() then return false end
         if not EnsureOptionsLoaded(name) then return false end
         local implementation = rawget(_G, name)
         if type(implementation) ~= "function" or implementation == stub then
@@ -207,8 +215,8 @@ local function RegisterDeferredOptionCommands()
         {
             name = "stutter",
             group = "diagnostics",
-            usage = "/msuf stutter [start/stop/report]",
-            help = "Start or stop the stutter monitor. Add report to open its copyable report.",
+            usage = "/msuf stutter start/stop/report",
+            help = "Start or stop the stutter monitor (on and off work too), or open its report.",
         },
         {
             name = "versiontest",
@@ -340,15 +348,19 @@ _G.SlashCmdList.MSUFMENUCHECK = MenuCheckSlash
 
 --- Blizzard_AddOnList (AddonList_InitAddon) reads an enabled LoadOnDemand addon as reason DEMAND_LOADED.
 --- No character argument: the player's GUID can be secret, and LoadAddOn applies this character's switch.
-local function OptionsEnabled()
+OptionsEnabled = function()
     local loadable, reason = C_AddOns.IsAddOnLoadable(OPTIONS_ADDON)
     return loadable or reason == "DEMAND_LOADED"
         and C_AddOns.GetAddOnEnableState(OPTIONS_ADDON) > Enum.AddOnEnableState.None
 end
 
---- The loading screen hides the Options load, so the first open skips it. Disabled Options, or combat
---- (also a login back into a fight), leave it to the first open as before; nothing waits for combat end.
+--- Options stay load-on-demand by default so login and combat memory exclude
+--- the menu, search index and Suite editors until opened. Opt-in via
+--- MSUF_DB.general.preloadOptionsAtLogin == true preloads on the loading screen.
 local function PreloadOptions()
+    local db = MSUF_DB
+    local general = db and db.general
+    if not (general and general.preloadOptionsAtLogin == true) then return end
     if IsAddonLoaded() or MSUF.HostAPIPlayerInCombat() or not OptionsEnabled() then return end
     C_AddOns.LoadAddOn(OPTIONS_ADDON)
 end

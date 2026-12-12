@@ -922,6 +922,10 @@ end
 
 local function EvaluateIndicatorRGBA(isReady, rawNotInterruptible, general)
     local readySecret = plainIsSecret(isReady) == true
+    local rawSecret = plainIsSecret(rawNotInterruptible) == true
+    if not rawSecret and rawNotInterruptible == true then
+        return 0.6, 0.6, 0.6, 1, not readySecret
+    end
     local red, green, blue, alpha
     if readySecret then
         general = general or GeneralDB()
@@ -953,12 +957,7 @@ local function EvaluateIndicatorRGBA(isReady, rawNotInterruptible, general)
         red, green, blue, alpha = RGBAForReady(isReady == true, general)
     end
 
-    local rawSecret = plainIsSecret(rawNotInterruptible) == true
     local cacheable = not readySecret and not rawSecret
-
-    if not rawSecret and rawNotInterruptible == true then
-        return 0.6, 0.6, 0.6, 1, cacheable
-    end
 
     if (rawSecret or (rawNotInterruptible ~= nil and rawNotInterruptible ~= false))
         and EvaluateColorValueFromBoolean
@@ -1040,7 +1039,9 @@ local function SyncProjectionMasks(frame, projection)
     local count = fill and fill.GetNumMaskTextures and fill:GetNumMaskTextures() or 0
     if plainIsSecret(count) == true or type(count) ~= "number" then count = 0 end
     local borrowed = projection._msufBorrowedMasks
-    local same = #borrowed == count
+    local borrowedCount = #borrowed
+    if count == 0 and borrowedCount == 0 then return end
+    local same = borrowedCount == count
     for index = 1, count do
         if same and borrowed[index] ~= fill:GetMaskTexture(index) then same = false end
     end
