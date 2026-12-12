@@ -178,7 +178,7 @@ local NONE, carrier = {}, {}
 local aux
 function Extras.ClearOnFrame()
     if not (aux and aux.painted) then return end
-    aux.painted, aux.example = nil, nil
+    aux.painted, aux.example, aux.owner._msufSceneResourceExtra = nil, nil, nil
     aux:Configure(aux.owner, aux.CP, NONE, aux.player, aux.class, 1, 0, 1, 0, "MANA", true)
     aux:PaintExtras(false, false, 0, false)
 end
@@ -223,8 +223,13 @@ local function PaintBars(frame, cp, bars, player, specIndex)
     local _, class = UnitClass("player")
     local powerType, token = UnitPowerType("player")
     barsAux:Configure(frame, cp, bars, player, class, specIndex, 0, 1, powerType or 0, token or "MANA", true)
-    frame._msufSceneExtraHealth = barsAux:PaintHP(.74)
-    frame._msufSceneAltMana = barsAux:PaintMana(.68)
+    local health, slots = barsAux:PaintHP(.74)
+    frame._msufSceneExtraHealth, frame._msufSceneAltMana = health, barsAux:PaintMana(.68)
+    -- The texts the editor's handles are placed around (UnitPreview_Presentation RESOURCE_HANDLES).
+    slots = health and slots or NONE
+    frame._msufSceneExtraHealthLeft, frame._msufSceneExtraHealthCenter, frame._msufSceneExtraHealthRight = slots.left, slots.center, slots.right
+    -- An off text hides its frame only; the font string keeps its own shown flag. A text mode is set while it is drawn.
+    frame._msufSceneAltManaText = frame._msufSceneAltMana and barsAux.AM._textMode and barsAux.AM.text
 end
 function Extras.PaintOnFrame(st)
     local box = st.box
@@ -261,6 +266,8 @@ function Extras.PaintOnFrame(st)
     aux.sample.hp, aux.sample.mana, aux.sample.power = .74, .68, .72
     aux:Configure(frame, cp, bars, player, class, st.cpSpec and st.cpSpec.specIndex or 1, count.count or 0, count.maximum or 1,
         powerType or 0, token or "MANA", true)
-    aux:PaintExtras(pain, arcane, seconds, soul)
+    local painted = aux:PaintExtras(pain, arcane, seconds, soul)
+    -- The Ignore Pain or Arcane bar the editor's handle is placed over (UnitPreview_Presentation RESOURCE_HANDLES).
+    frame._msufSceneResourceExtra = painted.PAIN or painted.SOUL or painted.ARCANE
     aux.painted, aux.example = true, example or nil
 end

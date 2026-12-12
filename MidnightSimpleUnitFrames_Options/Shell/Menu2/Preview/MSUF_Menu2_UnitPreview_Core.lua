@@ -96,7 +96,7 @@ function Core.ApplyLayerVisibility(box)
     local layers = {
         nameText = { box.handleName }, hpText = { box.handleHP, box.handleHPLeft, box.handleHPCenter, box.handleHPRight },
         powerText = { box.handlePower, box.handlePowerLeft, box.handlePowerCenter, box.handlePowerRight },
-        power = { box.handleDetachedPower }, portrait = { box.handlePortrait },
+        power = { box.handleDetachedPower }, portrait = { box.handlePortrait, box.handlePortraitDragon },
         classPower = { mock.classPower, box.handleClassPower, box.handleClassPowerText },
         castbar = { mock.cast, box.handleCastbar, box.handleCastbarIcon, box.handleCastbarText,
             box.handleCastbarTarget, box.handleCastbarTime, box.handleGcdBar,

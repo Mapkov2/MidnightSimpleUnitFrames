@@ -770,6 +770,49 @@ do
     core.GF.InvalidateCompiledSpecs()
     box:Refresh("SETTINGS")
 end
+-- The portrait offsets are the bar's X/Y fields: no row while the portrait handle can move, the tool row back while it cannot.
+do
+    local conf, adapter, part = db.gf_party, ui.mod.adapter, assert(ui.partByKey.Portrait)
+    local saved = { conf.enabled, conf.portraitMode, conf.portraitPlacement, conf.portraitOverlayAlign }
+    local function Portrait(enabled, mode, placement, align)
+        conf.enabled, conf.portraitMode, conf.portraitPlacement, conf.portraitOverlayAlign = enabled, mode, placement, align
+        core.GF.InvalidateConfCache()
+        core.GF.InvalidateCompiledSpecs("party")
+        box:Refresh("SETTINGS")
+        ui:RefreshSelection()
+    end
+    local rows, focused = {}, nil
+    for _, s in ipairs(part.settings) do
+        if s.savedKey == "gf_party.portraitOffsetX" or s.savedKey == "gf_party.portraitOffsetY" then rows[s.savedKey:sub(-1)] = s end
+    end
+    assert(rows.X and rows.Y, "the Portrait part lost its offset rows")
+    for _, axis in ipairs({ "X", "Y" }) do offsets["edit" .. axis].SetFocus = function(self) focused = self end end
+    Portrait(true, "LEFT", "ATTACHED")
+    local handle = assert(box._handles.portrait)
+    assert(handle:IsShown() and not handle._locked, "fixture: the attached party portrait has no movable handle")
+    for axis, row in pairs(rows) do
+        focused = nil
+        assert(adapter.PreviewField(ui, part, row) == handle, "portrait " .. axis .. " offset did not resolve to its handle")
+        assert(M.EditorPilot.RevealResult(row.page, { controlId = row.control, settingKey = row.savedKey }))
+        assert(ui.inspectedKey == "Portrait" and box._selectedHandle == handle and focused == offsets["edit" .. axis],
+            "a search hit on the portrait " .. axis .. " offset did not select the handle and its bar field")
+        local widget = ui.currentRows.widgets[row.key]
+        assert(not (widget and ui.currentRows.visible[widget]), "portrait " .. axis .. " offset kept a row beside the bar field")
+    end
+    -- Locked (a portrait that fills the bar) or not drawn (turned off): the tool row is the editor again.
+    for _, state in ipairs({ { "LEFT", "OVERLAY", "FULL" }, { "OFF", "ATTACHED" } }) do
+        Portrait(true, unpack(state))
+        for axis, row in pairs(rows) do
+            assert(not adapter.PreviewField(ui, part, row), "portrait " .. axis .. " offset resolved to a handle that cannot move")
+            assert(ui:Reveal("party", "Portrait", row))
+            local widget = ui.unitEditorWidgets[row.key]
+            assert(widget and widget:IsVisible() and widget._msuf2EditorTool,
+                "portrait " .. axis .. " offset lost its editor (" .. state[1] .. "/" .. tostring(state[3]) .. ")")
+        end
+    end
+    for _, axis in ipairs({ "X", "Y" }) do offsets["edit" .. axis].SetFocus = nil end
+    Portrait(unpack(saved, 1, 4))
+end
 local marker = assert(box._handles.status_roleIcon)
 assert(M.EditorPreview.Open(box, marker, "contract") and ui.inspectedKey == marker._statusSpec.text)
 if marker:IsVisible() and marker._msufPlaced ~= false then

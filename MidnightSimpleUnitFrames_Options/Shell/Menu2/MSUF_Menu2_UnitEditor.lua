@@ -128,6 +128,14 @@ local switchControls = {
     ["menu2.opt.castbar.global.textures.castbar.show.glow"] = true, ["menu2.opt.castbar.global.textures.castbar.show.latency"] = true,
 }
 presenceControls["menu2.opt.castbar.global.gcd.show.gcdbar"] = "GCD bar"
+-- Positions the unit preview draws whose catalog rows carry no geometry flag: control -> the box field of the handle and the axis.
+-- PreviewField asks that handle directly; a handle with its own writer (writeOffsets) is not in its offset map.
+local PREVIEW_AXES = {
+    ["menu2.opt.castbar.global.gcd.gcd.bar.x"] = { "handleGcdBar", "x" }, ["menu2.opt.castbar.global.gcd.gcd.bar.y"] = { "handleGcdBar", "y" },
+    ["unit.preview.selection.dispel_symbol_offset_x"] = { "handleDispelSymbol", "x" },
+    ["unit.preview.selection.dispel_symbol_offset_y"] = { "handleDispelSymbol", "y" },
+    ["unit.portrait.portraitdragonx"] = { "handlePortraitDragon", "x" }, ["unit.portrait.portraitdragony"] = { "handlePortraitDragon", "y" },
+}
 local function StatusSetting(scope, row)
     if row.section ~= "status_icons" then return end
     local suffix = row.control:match("%.unit%.(status%..+)$")
@@ -167,6 +175,8 @@ local function Parts(scope)
                         if appearance then setting.prepareKind, setting.prepareValue = "auraStyleContainer", appearance end
                     end
                     local suffix = control:match("^menu2%.uf_[a-z]+%.(.+)$") or control
+                    local axis = scope ~= "all frames" and PREVIEW_AXES[suffix]
+                    if axis then setting.geometry, setting.handleField = axis[2], axis[1] end
                     if suffix == "unit.castbar.use_msuf" then setting.castbarRestore = true end
                     -- Focus Target's own page held this button (the catalog files it under Focus, whose key it writes).
                     if suffix == "unit.basics.enable_now" and row.page == "uf_focustarget" then
@@ -448,34 +458,38 @@ end
 -- All frames has no unit box: PreviewField never answers for a geometry row there.
 function adapter.PreviewBound(ui) return ui.scope ~= "all frames" end
 function adapter.PreviewField(ui, _, setting)
-    if setting.previewPlacement and ui.castPreview then return M.TimerBarPreview.EditorHandle(ui.castPreview, setting.savedKey) end
+    -- Frame Defaults has no unit box: its geometry rows are placed on the castbar preview (the interrupt-ready box).
+    if ui.castPreview and (setting.previewPlacement or setting.geometry and ui.scope == "all frames") then
+        return M.TimerBarPreview.EditorHandle(ui.castPreview, setting.savedKey)
+    end
     local box = ui.scope ~= "all frames" and ui.unitBox
     if not box or not box:IsVisible() then return end
     if setting.previewSize and setting.status then
         return box.statusHandles[MSUF.UFPreview.Model.NormalizeStatusPreviewId(setting.status)]
     end
     if setting.geometry ~= "x" and setting.geometry ~= "y" then return end
-    if not box._msuf2EditorOffsets then
+    -- A handle a render makes later (the resource bars) joins the map then.
+    if not box._msuf2EditorOffsets or box._msuf2EditorOffsetCount ~= #box.handles then
         local offsets = {}
         for _, handle in ipairs(box.handles) do
             local fields = handle._fields
             if fields and fields.x and fields.y and not fields.writeOffsets then
                 local prefix = fields.global and "general." or (ui.scope .. ".")
                 offsets[prefix .. fields.x], offsets[prefix .. fields.y] = handle, handle
-            elseif fields and fields.barsX then -- the class resource and its text (View CLASS_POWER_HANDLES)
+            elseif fields and fields.barsX then -- class resource + text (View CLASS_POWER_HANDLES), resource bars (Presentation RESOURCE_HANDLES)
                 offsets["bars." .. fields.barsX], offsets["bars." .. fields.barsY] = handle, handle
             end
         end
-        box._msuf2EditorOffsets = offsets
+        box._msuf2EditorOffsets, box._msuf2EditorOffsetCount = offsets, #box.handles
     end
-    local handle = box._msuf2EditorOffsets[setting.savedKey]
+    local handle = setting.handleField and box[setting.handleField] or box._msuf2EditorOffsets[setting.savedKey]
     if handle and handle._msufPlaced ~= false and handle:IsShown() then return handle end
 end
 function adapter.FocusSetting(ui, part, setting)
     local handle = adapter.PreviewField(ui, part, setting)
-    if setting.previewPlacement then
+    if setting.previewPlacement or handle and ui.scope == "all frames" then
         if not handle then return false end
-        M.TimerBarPreview.FocusPlacement(handle)
+        M.TimerBarPreview.FocusPlacement(handle, setting.savedKey)
         if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(handle, "info") end
         return true
     end

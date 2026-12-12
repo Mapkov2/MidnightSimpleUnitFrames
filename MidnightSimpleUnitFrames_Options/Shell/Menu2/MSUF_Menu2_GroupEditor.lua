@@ -71,6 +71,11 @@ local cachedParts = {}
 -- The rows the preview moves or sizes (width, height, offsets): a part reset leaves them alone. A table beside the rows, as one more field
 -- would double the size of every row.
 local geometry = {}
+-- The offset rows a preview handle moves, by control: the handle's key. They leave the list while that handle can move (PreviewField).
+local previewOffsets = {
+    ["menu2.gf_layout.group.preview.selection.portrait_offset_x"] = "portrait",
+    ["menu2.gf_layout.group.preview.selection.portrait_offset_y"] = "portrait",
+}
 -- An override switch is a row of one part: the bars switch of Health, the fonts switch of Name.
 local function SwitchRow(part, control)
     for _, setting in ipairs(part and part.settings or {}) do
@@ -128,7 +133,12 @@ local function Parts(scope)
             previewSize = status and status.size and row.key == prefix .. status.size or row.key == prefix .. "groupNumberSize",
             layer = row.geometry == "layer" or row.group == "layer", aliases = row.aliases }
         setting.plainLabel = setting.label ~= row.label or nil
-        if row.geometry then geometry[setting] = true end
+        if row.geometry then
+            geometry[setting] = true
+            local handleKey = previewOffsets[row.control]
+            -- Not in the constructor: one more field there would double every row (see geometry).
+            if handleKey then setting.geometry, setting.previewHandle = row.geometry, handleKey end
+        end
         part.settings[#part.settings + 1] = setting
         M.UnitEditorRows.AddTextSlots(part, setting)
         if row.kind == "toggle" and (row.key == prefix .. (masters[part.key] or "") or status and row.key == prefix .. status.enabled
@@ -704,14 +714,23 @@ function adapter.OnHide(ui)
 end
 function adapter.PreviewField(ui, _, setting)
     local box = ui.groupBox
-    if setting.previewSize and box and box:IsVisible() then
+    if not (box and box:IsVisible()) then return end
+    if setting.previewSize then
         return box._handles["status_" .. (setting.status and setting.status.value or "showGroupNumber")]
     end
+    -- An offset handle that is hidden or locked (a portrait filling the bar) moves nothing: its row stays.
+    local handle = setting.previewHandle and box._handles[setting.previewHandle]
+    if handle and M.GroupPreviewSelection.GroupSelection.IsPlaced(handle) then return handle end
 end
 function adapter.FocusSetting(ui, part, setting)
     if PreviewQueued(ui) then BuildPreview(ui) end
-    local handle = adapter.PreviewField(ui, part, setting)
-    if handle then return M.PreviewSelectionBar.InspectStatus(ui.groupBox, handle, true) end
+    local handle, box = adapter.PreviewField(ui, part, setting), ui.groupBox
+    if not handle then return end
+    if setting.previewSize then return M.PreviewSelectionBar.InspectStatus(box, handle, true) end
+    if M.IsConfigCombatLocked() or not M.PreviewSelectionBar.SelectHandle(box, handle) then return end
+    local input = box._msuf2SelectionBar[setting.geometry == "x" and "editX" or "editY"]
+    if input:IsVisible() and input:IsEnabled() then input:SetFocus() end
+    return true
 end
 function adapter.Select(ui, part)
     if ui.scope == "priority" then return ShowPreview(ui) end

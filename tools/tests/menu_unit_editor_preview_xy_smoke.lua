@@ -1,0 +1,293 @@
+-- Usage: lua5.1 menu_unit_editor_preview_xy_smoke.lua <root> <client>
+-- A position the unit preview draws is edited on its handle (owner order 2026-12-11, "X Y ist immer wenn möglich in der
+-- interaktiven preview"): while the handle is on show the key has no slider row, and a reveal selects the handle and puts the
+-- cursor in the selection bar's field of its axis. While the handle is not on show, the row is back: no key is left without an editor.
+local root, client = ...
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local mw = World.Open(root, client, {
+    beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        local env = world.env
+        env.GetCurrentKeyBoardFocus = function() return nil end
+        env.IsControlKeyDown = function() return false end
+        env.IsShiftKeyDown = function() return false end
+        env.GetCursorPosition = function() return 360, 240 end
+        -- The default API provider is opaque. Model Retail's native GCD capability (menu_editor_shared_sample_smoke does the same).
+        if client == "Mainline" then
+            env.C_Spell = setmetatable({ GetSpellCooldownDuration = function() end }, { __index = env.C_Spell })
+        end
+    end,
+    clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+})
+local M, db = mw.M, mw.env.MSUF_DB
+assert(M.Open("home")) mw:RunTimers()
+assert(M.Open("uf_player")) mw:RunTimers()
+local ui = assert(M.cache.uf_editor.editorUI)
+ui.body:SetSize(1250, 540) ui.inspectorPanel:SetSize(380, 470) ui:Layout() mw:RunTimers()
+local box = assert(ui.unitBox, "the Player editor built no preview")
+local bar = box._msuf2SelectionBar
+local focused
+-- The fake edit boxes take no focus: the one asked for is recorded (the unit bar's fields, Frame Defaults' castbar X/Y strip).
+local function Focus(self) focused = self end
+for _, edit in ipairs({ bar.editX, bar.editY }) do edit.SetFocus = Focus end
+local createBar = M.PreviewSelectionBar.Create
+function M.PreviewSelectionBar.Create(...)
+    local made = createBar(...)
+    made.editX.SetFocus, made.editY.SetFocus = Focus, Focus
+    return made
+end
+local checked = 0
+
+-- The catalog part that holds the row: a part's inspector also lists rows other parts hold (UnitEditorSections' destinations).
+local function Row(key)
+    for _, part in pairs(ui.partByKey) do
+        for _, row in ipairs(part.settings) do
+            if row.savedKey == key then return row end
+        end
+    end
+end
+-- Whether the element's handle is on show: a unit preview handle is placed and shown; a castbar grip answers its placement.
+local function Drawn(handle)
+    if handle.placement then return handle.placement.spec.enabled() end
+    return handle:IsShown() and handle._msufPlaced ~= false
+end
+-- One key in one state; shown: its handle is on show after the render. A handle made on the element's first draw is a function.
+local function Check(part, key, handle, shown)
+    assert(ui:SelectPart(part)) box:RequestRefresh("SMOKE_PREVIEW_XY") mw:RunTimers()
+    if type(handle) == "function" then handle = handle() end
+    local label = client .. " " .. ui.scope .. " " .. key .. (shown and " (handle shown)" or " (handle hidden)")
+    assert(handle and Drawn(handle) == shown, label .. ": the preview did not draw the handle as set up")
+    local row = assert(Row(key), label .. ": no part lists the key")
+    assert(row.geometry == "x" or row.geometry == "y", label .. ": the row carries no axis")
+    assert((ui.mod.adapter.PreviewField(ui, ui.partByKey[part], row) == handle) == shown, label .. ": the preview field does not follow the handle")
+    M.PreviewSelectionBar.SelectHandle(box, nil)
+    focused = nil
+    assert(ui:Reveal(ui.scope, part, row), label .. ": the reveal did not land") mw:RunTimers()
+    -- The fake frames' IsVisible reads only their own flag, so the listed entries tell whether the row stands.
+    local listed = false
+    for _, entry in ipairs(ui.entries or {}) do listed = listed or entry.setting == row end
+    if shown then
+        assert(not listed, label .. ": a slider row stands beside its handle")
+        if handle.placement then
+            assert(handle.placement.selected == handle, label .. ": the reveal did not pick the grip")
+            local strip = handle.preview.editorHost._msuf2SelectionBar
+            assert(strip and strip:IsShown() and focused == (row.geometry == "x" and strip.editX or strip.editY),
+                label .. ": the reveal did not focus the castbar X/Y strip's field")
+        else
+            assert(box._selectedHandle == handle, label .. ": the reveal did not select the handle")
+            assert(focused == (row.geometry == "x" and bar.editX or bar.editY), label .. ": the reveal did not focus the bar's field")
+        end
+    else
+        assert(listed, label .. ": the row did not come back")
+    end
+    checked = checked + 1
+end
+local function Both(part, key, handle, show, hide)
+    show() Check(part, key, handle, true)
+    hide() Check(part, key, handle, false)
+end
+
+-- 1. The separate GCD bar: its handle while the bar is detached; attached, the rows stay (search lands on the detach switch).
+local g = db.general
+if ui.partByKey["GCD bar"] then
+    g.showGCDBar = true
+    for _, key in ipairs({ "general.gcdBarX", "general.gcdBarY" }) do
+        Both("GCD bar", key, box.handleGcdBar, function() g.gcdBarDetached = true end, function() g.gcdBarDetached = false end)
+    end
+end
+
+-- 2. The dispel symbol of every unit that lists its offsets: its handle while the symbol is on (the Dispel Symbol part shows its
+-- sample).
+local symbolScopes = {}
+for _, scope in ipairs({ "player", "target", "focus", "boss", "arena" }) do
+    assert(ui:SetScope(scope)) mw:RunTimers()
+    local conf = db[scope]
+    if Row(scope .. ".unitDispelSymbolX") then
+        symbolScopes[#symbolScopes + 1] = scope
+        -- The switch's write: the saved value, then the unit's runtime and preview apply. The symbol is an aura sensor: it is
+        -- drawn only while the unit shows auras (player and focus do not by default).
+        local function Symbol(on)
+            return function()
+                conf.unitDispelSymbolEnabled = on
+                db.auras3["show" .. scope:sub(1, 1):upper() .. scope:sub(2)] = true
+                M.RequestUnitDomains(scope, "SMOKE_DISPEL_SYMBOL", { applyUnit = true, preview = true }) mw:RunTimers()
+            end
+        end
+        for _, axis in ipairs({ "X", "Y" }) do
+            Both("Dispel Symbol", scope .. ".unitDispelSymbol" .. axis, box.handleDispelSymbol, Symbol(true), Symbol(false))
+        end
+    end
+end
+assert(#symbolScopes > 0, client .. ": no unit lists the dispel symbol offsets")
+
+-- 6. The portrait's dragon: its handle while the portrait shows the always-on dragon artwork.
+local dragonScopes = {}
+for _, scope in ipairs({ "player", "target", "focus", "boss" }) do
+    assert(ui:SetScope(scope)) mw:RunTimers()
+    local conf = db[scope]
+    if Row(scope .. ".portraitDragonX") then
+        dragonScopes[#dragonScopes + 1] = scope
+        local function Dragon(on)
+            return function()
+                conf.portraitMode, conf.portraitDragonArtwork = "LEFT", on
+                M.RequestUnitDomains(scope, "SMOKE_PORTRAIT_DRAGON", { applyUnit = true, preview = true }) mw:RunTimers()
+            end
+        end
+        for _, axis in ipairs({ "X", "Y" }) do
+            Both("Portrait", scope .. ".portraitDragon" .. axis, box.handlePortraitDragon, Dragon(true), Dragon(false))
+        end
+        -- The bar's writer keeps the shift in the setting's own range (-200..200).
+        box._msuf2SelectionDeps.WriteOffsets(box, box.handlePortraitDragon, -999, 999, "SMOKE_PORTRAIT_DRAGON")
+        assert(conf.portraitDragonX == -200 and conf.portraitDragonY == 200, client .. " " .. scope .. ": the dragon shift left its range")
+        conf.portraitDragonX, conf.portraitDragonY = nil, nil
+    end
+end
+assert(#dragonScopes > 0, client .. ": no unit lists the dragon shift")
+
+-- 4. The resource bars beside the Player frame and their texts: a handle while the bar (its text) is drawn, made on that first
+-- draw; while it is off, the rows are back. The selection bar's writer keeps each offset in its row's range.
+assert(ui:SetScope("player")) mw:RunTimers()
+local bars, env = db.bars, mw.env
+assert(box.handleExtraHealth == nil and box.handleAltMana == nil, client .. ": a resource bar handle was made before its bar was drawn")
+local function Bars(values)
+    return function()
+        for key, value in pairs(values) do bars[key] = value end
+        M.RequestUnitDomains("player", "SMOKE_RESOURCE_BARS", { applyUnit = true, preview = true }) mw:RunTimers()
+    end
+end
+local function Handle(field) return function() return box[field] end end
+local function Clamped(field, prefix, x, y)
+    box._msuf2SelectionDeps.WriteOffsets(box, box[field], -9999, 9999, "SMOKE_RESOURCE_BARS")
+    assert(bars[prefix .. "X"] == -x and bars[prefix .. "Y"] == y, client .. ": " .. prefix .. " left its row's range: "
+        .. tostring(bars[prefix .. "X"]) .. " " .. tostring(bars[prefix .. "Y"]))
+    bars[prefix .. "X"], bars[prefix .. "Y"] = nil, nil
+end
+for _, axis in ipairs({ "X", "Y" }) do
+    Both("Extra health bar", "bars.playerHPBarOffset" .. axis, Handle("handleExtraHealth"),
+        Bars({ playerHPBarEnabled = true }), Bars({ playerHPBarEnabled = false }))
+    Both("Extra health bar", "bars.playerHPBarTextOffset" .. axis, Handle("handleExtraHealthText"),
+        Bars({ playerHPBarEnabled = true, playerHPBarTextEnabled = true }), Bars({ playerHPBarTextEnabled = false }))
+end
+Bars({ playerHPBarEnabled = true, playerHPBarTextEnabled = true })()
+Clamped("handleExtraHealth", "playerHPBarOffset", 1000, 1000)
+Clamped("handleExtraHealthText", "playerHPBarTextOffset", 300, 300)
+Bars({ playerHPBarEnabled = false, playerHPBarTextEnabled = nil })()
+-- The alternative mana bar shows the mana of a class whose own power is another: a Feral druid.
+local unitClass, unitPowerType = env.UnitClass, env.UnitPowerType
+env.UnitClass = function() return "Druid", "DRUID", 11 end
+env.UnitPowerType = function() return 3, "ENERGY" end
+for _, axis in ipairs({ "X", "Y" }) do
+    Both("Alt mana bar", "bars.altManaOffset" .. axis, Handle("handleAltMana"), Bars({ showAltMana = true }), Bars({ showAltMana = false }))
+    Both("Alt mana bar", "bars.altManaTextOffset" .. axis, Handle("handleAltManaText"),
+        Bars({ showAltMana = true, altManaTextEnabled = true }), Bars({ altManaTextEnabled = false }))
+end
+Bars({ showAltMana = true, altManaTextEnabled = true })()
+Clamped("handleAltMana", "altManaOffset", 1000, 50)
+Clamped("handleAltManaText", "altManaTextOffset", 300, 300)
+Bars({ showAltMana = false, altManaTextEnabled = nil })()
+env.UnitClass, env.UnitPowerType = unitClass, unitPowerType
+-- The Ignore Pain example bar of the Class resource part (Retail only): its handle while the example draws it.
+local extras = M.ResourceExtrasPreview
+if client == "Mainline" then
+    local function Effect(effect) return function() assert(extras.Select(effect)) box:RequestRefresh("SMOKE_RESOURCE_EXTRA") mw:RunTimers() end end
+    for _, axis in ipairs({ "X", "Y" }) do
+        Both("Class resource", "bars.resourceExtraOffset" .. axis, Handle("handleResourceExtra"), Effect("pain"), Effect("own"))
+    end
+    Effect("pain")()
+    Clamped("handleResourceExtra", "resourceExtraOffset", 1000, 1000)
+    Effect("own")()
+end
+
+-- 5. Frame Defaults' interrupt-ready box: its castbar grip while the "box" style draws it; the other styles keep the rows.
+ui = assert(M.EditorPilot.Open("all frames", "Interrupt and latency"), client .. ": Frame Defaults did not open") mw:RunTimers()
+ui.body:SetSize(1250, 540) ui.inspectorPanel:SetSize(380, 470) ui:Layout() mw:RunTimers()
+local cast = assert(ui.castPreview, client .. ": Frame Defaults built no castbar preview")
+assert(not cast.editorHost._msuf2SelectionBar, client .. ": the castbar X/Y strip was made before a grip was picked")
+-- The rows' write: the saved value, then the castbar preview compiles the castbar config again and repaints.
+local GP = M.GlobalPage
+local function SetKick(key, value)
+    GP.SetG(key, value, "SMOKE_KICK_READY", { castbar = true, preview = true }) GP.RefreshCastPreview() mw:RunTimers()
+end
+-- The box is drawn only on a castbar whose unit shows the indicator (no unit does by default; the player's never does).
+SetKick("kickReadyShowTarget", true)
+assert(M.SetCastbarPreviewUnit("target")) mw:RunTimers()
+local function Kick(style)
+    return function() SetKick("kickReadyStyle", style) end
+end
+local function KickGrip() return cast.kickPlacement and cast.kickPlacement.bar end
+for _, key in ipairs({ "general.kickReadyOffsetX", "general.kickReadyOffsetY" }) do
+    Both("Interrupt and latency", key, KickGrip, Kick("box"), Kick("border"))
+end
+-- The castbar preview's unit decides whether the box is drawn: a unit switch lists the rows anew, with no part picked again.
+local function Listed(key)
+    for _, entry in ipairs(ui.entries or {}) do if entry.setting == Row(key) then return true end end
+    return false
+end
+Kick("box")()
+assert(ui:SelectPart("Interrupt and latency")) mw:RunTimers()
+assert(not Listed("general.kickReadyOffsetX"), client .. ": the interrupt-ready X row stands beside its grip")
+assert(M.SetCastbarPreviewUnit("player")) mw:RunTimers()
+assert(Listed("general.kickReadyOffsetX"), client .. ": the player's castbar draws no box, the interrupt-ready X row did not come back")
+assert(M.SetCastbarPreviewUnit("target")) mw:RunTimers()
+assert(not Listed("general.kickReadyOffsetX"), client .. ": the target's castbar draws the box again, the X row stayed")
+-- Drag and arrow nudge stay inside the rows' range (-50..50) and write through the rows' own setter.
+local grip = KickGrip()
+-- The world's color picker is an opaque stub; a closed one lets the arrow keys through (menu_editor_shared_sample_smoke does the same).
+env.ColorPickerFrame = { IsShown = function() return false end }
+World.FireScript(grip, "OnMouseDown", "LeftButton")
+g.kickReadyOffsetX = 49
+cast.castRow:GetScript("OnKeyDown")(cast.castRow, "RIGHT") mw:RunTimers()
+cast.castRow:GetScript("OnKeyDown")(cast.castRow, "RIGHT") mw:RunTimers()
+assert(g.kickReadyOffsetX == 50, client .. ": the arrow nudge left the interrupt-ready range: " .. tostring(g.kickReadyOffsetX))
+World.FireScript(grip, "OnDragStart")
+env.GetCursorPosition = function() return 360, 240 - 5000 end
+grip:GetScript("OnUpdate")(grip)
+World.FireScript(grip, "OnDragStop") mw:RunTimers()
+env.GetCursorPosition = function() return 360, 240 end
+assert(g.kickReadyOffsetY == -50, client .. ": the drag left the interrupt-ready range: " .. tostring(g.kickReadyOffsetY))
+-- The grips' exact X/Y strip (the unit editor's selection bar): a typed value lands in the grip's range as one undo step, and
+-- with no grip picked the strip is hidden. The interrupt-ready box, then the GCD bar (Retail) and a timer bar with its time text.
+local strip = assert(cast.editorHost._msuf2SelectionBar, client .. ": no castbar X/Y strip after a grip was picked")
+local function Typed(grip, axis, value, read, expected)
+    World.FireScript(grip, "OnMouseDown", "LeftButton") mw:RunTimers()
+    assert(strip:IsShown(), client .. ": the X/Y strip is hidden with a grip picked")
+    local edit, before, steps = axis == "x" and strip.editX or strip.editY, read(), M.GetHistoryState().undoCount
+    World.FireScript(edit, "OnEditFocusGained")
+    edit:SetText(tostring(value))
+    World.FireScript(edit, "OnEnterPressed") mw:RunTimers()
+    assert(read() == expected, ("%s: %s typed as %s landed as %s, expected %s"):format(client, axis, value, tostring(read()), expected))
+    assert(M.GetHistoryState().undoCount == steps + 1 and M.Undo(), client .. ": the typed " .. axis .. " left no single undo step")
+    mw:RunTimers()
+    assert(read() == before, client .. ": the undo did not restore " .. axis .. ": " .. tostring(read()))
+end
+Typed(grip, "x", -999, function() return g.kickReadyOffsetX end, -50)
+Typed(grip, "y", 999, function() return g.kickReadyOffsetY end, 50)
+local typed = 2
+assert(M.SetCastbarPreviewUnit("player")) mw:RunTimers()
+assert(not strip:IsShown(), client .. ": the X/Y strip stayed with the interrupt-ready box gone")
+if client == "Mainline" then
+    g.showGCDBar, g.gcdBarDetached = true, true
+    assert(ui:SelectPart("GCD bar")) mw:RunTimers()
+    cast.timerCanvas:SetSize(520, 360) cast:Refresh()
+    local gcd = assert(M.TimerBarPreview.EditorHandle(cast, "general.gcdBarX"), client .. ": the detached GCD bar has no grip")
+    Typed(gcd, "y", -99999, function() return g.gcdBarY end, -1500)
+    typed = typed + 1
+    g.showGCDBar, g.gcdBarDetached = nil, nil
+end
+local timers = mw.core.TimerBars
+do
+    assert(ui:SelectPart("timer:breath")) mw:RunTimers()
+    cast.timerCanvas:SetSize(520, 360) cast:Refresh()
+    local key = "general.castbarTimers.breath."
+    local timerBar = assert(M.TimerBarPreview.EditorHandle(cast, key .. "x"), client .. ": the timer bar has no grip")
+    Typed(timerBar, "x", 99999, function() return timers.Get("breath", "x") end, 2000)
+    Typed(assert(M.TimerBarPreview.EditorHandle(cast, key .. "timeY")), "y", 999, function() return timers.Get("breath", "timeY") end, 300)
+    typed = typed + 2
+    assert(ui:SelectPart("Interrupt and latency")) mw:RunTimers()
+    assert(not strip:IsShown(), client .. ": the X/Y strip stayed after the timer's canvas was left")
+end
+for _, key in ipairs({ "kickReadyStyle", "kickReadyOffsetX", "kickReadyOffsetY", "kickReadyShowTarget" }) do SetKick(key, nil) end
+
+assert(checked > 0, client .. ": no moved key was checked")
+print(("PASS unit editor preview X/Y %s: %d key states, %d typed castbar strip values (dispel symbol: %s; dragon: %s)"):format(client,
+    checked, typed, table.concat(symbolScopes, " "), table.concat(dragonScopes, " ")))

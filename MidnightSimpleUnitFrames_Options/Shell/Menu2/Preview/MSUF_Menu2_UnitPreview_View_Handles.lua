@@ -262,6 +262,33 @@ local function WriteBarsHandleOffsets(handle, x, y, reason)
     if fields.classPower then RefreshClassPowerRuntime(handle and handle._preview, reason) end
     return true
 end
+-- The resource bars beside the Player frame (Presentation RESOURCE_HANDLES) move through their editor rows: the row's own read
+-- and write, kept in its range, so a move applies and refreshes exactly as the slider does.
+local function RowAccess(handle, axis)
+    local entry = M2.cache and M2.cache.uf_editor
+    local ui = entry and entry.editorUI
+    local _, partKey = M2.EditorPreview.PartForHandle(handle)
+    local part = ui and partKey and ui.partByKey[partKey]
+    local key = "bars." .. handle._fields[axis]
+    for _, setting in ipairs(part and part.settings or {}) do
+        if setting.savedKey == key then return M2.EditorSpecs.RowAccess(setting, "player") end
+    end
+end
+local function ReadRowOffsets(handle)
+    local x, y = RowAccess(handle, "barsX"), RowAccess(handle, "barsY")
+    if x and y then return x.get(), y.get(), handle._fields.barsX, handle._fields.barsY end
+end
+local function WriteRowOffset(handle, axis, value)
+    local access = RowAccess(handle, axis)
+    if not access then return false end
+    local range = access.declaration.range
+    value = math.max(range[1], math.min(range[2], RoundOffset(value)))
+    if access.get() ~= value then access.set(value) end
+    return true
+end
+local function WriteRowOffsets(handle, x, y)
+    return WriteRowOffset(handle, "barsX", x) and WriteRowOffset(handle, "barsY", y)
+end
 local function RefreshCastbarRuntime(box, key, reason)
     ApplyCastbarRuntimeForKey(key)
     ApplyPanelUnit(box and box._msufPanel, key, reason or "UNIT_PREVIEW_CASTBAR_ELEMENT_MOVE")
@@ -570,7 +597,8 @@ M2.Assign(Handles, {
     RegisterUnitPreviewControl = RegisterUnitPreviewControl,
     UnitPreviewTextMovesTogether = UnitPreviewTextMovesTogether,
     ApplyCastbarRuntimeForKey = ApplyCastbarRuntimeForKey, ReadBarsHandleOffsets = ReadBarsHandleOffsets,
-    WriteBarsHandleOffsets = WriteBarsHandleOffsets, ReadCastbarSubOffsets = ReadCastbarSubOffsets,
+    WriteBarsHandleOffsets = WriteBarsHandleOffsets, ReadRowOffsets = ReadRowOffsets, WriteRowOffsets = WriteRowOffsets,
+    ReadCastbarSubOffsets = ReadCastbarSubOffsets,
     WriteCastbarSubOffsets = WriteCastbarSubOffsets, ReadGcdHandleOffsets = ReadGcdHandleOffsets,
     WriteGcdHandleOffsets = WriteGcdHandleOffsets, GcdHandleOffsetDelta = GcdHandleOffsetDelta,
     CastbarHandleOffsetDelta = CastbarHandleOffsetDelta, BeginMenuHistory = BeginMenuHistory,

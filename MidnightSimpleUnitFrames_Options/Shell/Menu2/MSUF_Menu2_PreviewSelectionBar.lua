@@ -840,6 +840,8 @@ function SB.Create(box, deps)
     end)
     bar.openButton, bar.resetButton = openBtn, resetBtn
     AttachBarTooltips(box, bar, resetBtn, editX, editY)
+    -- A surface with no position to go back to passes ResetOffsets = false (the castbar grips): the button stays hidden.
+    if box._msuf2SelectionDeps.ResetOffsets == false then resetBtn:Hide() bar.resetButton = nil end
 
     local function Shade(widget, enabled)
         if widget.SetEnabled then widget:SetEnabled(enabled) end

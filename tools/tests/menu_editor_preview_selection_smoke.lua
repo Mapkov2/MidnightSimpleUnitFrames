@@ -367,11 +367,22 @@ for _, kind in ipairs((only == nil or only == 5) and { "unit", "group" } or {}) 
     assert(M.PreviewSelectionBar.SelectHandle(box, assert(HandleOf(box, kind, info.handleKey)), "click"))
     mw:RunTimers()
     assert(MarkText(box) == nil, kind .. ": a click on " .. info.handle .. " in the preview left the mark of Health: " .. tostring(MarkText(box)))
-    -- a bar the preview does not draw on its own is not marked on the main bar
+    -- a bar the preview does not draw (it is off) is not marked on the main bar; drawn, the pick selects its own handle
     for _, key in ipairs(info.unmarked) do
         ui:SelectPart(info.handle) mw:RunTimers()
         ui:SelectPart(key) mw:RunTimers()
-        assert(box._selectedHandle == nil and MarkText(box) == nil, kind .. ": " .. key .. " has no bar of its own in the preview: nothing is marked")
+        assert(box._selectedHandle == nil and MarkText(box) == nil, kind .. ": " .. key .. " is not drawn in the preview: nothing is marked")
+    end
+    if kind == "unit" then
+        local bars = mw.env.MSUF_DB.bars
+        bars.playerHPBarEnabled = true
+        M.RequestUnitDomains("player", "SMOKE_EXTRA_HEALTH", { applyUnit = true, preview = true }) mw:RunTimers()
+        ui:SelectPart(info.handle) mw:RunTimers()
+        ui:SelectPart("Extra health bar") mw:RunTimers()
+        assert(box._selectedHandle and box._selectedHandle._key == "extraHealth" and MarkText(box) == nil,
+            "unit: the drawn extra health bar, picked, is not selected by its own handle")
+        bars.playerHPBarEnabled = nil
+        M.RequestUnitDomains("player", "SMOKE_EXTRA_HEALTH", { applyUnit = true, preview = true }) mw:RunTimers()
     end
     -- the mark belongs to the frame it marks: it goes with it, and it finds its region again after the repaint that draws it
     local frame = Frame(kind, box)

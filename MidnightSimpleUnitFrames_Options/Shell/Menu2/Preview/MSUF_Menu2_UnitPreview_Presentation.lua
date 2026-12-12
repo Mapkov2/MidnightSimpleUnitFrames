@@ -179,12 +179,60 @@ local function PlaceClassPowerAnchor(st)
     stand:SetSize(S(live:GetWidth() * ratio), S(live:GetHeight() * ratio))
     stand:SetPoint("CENTER", body, "CENTER", S(x), S(y))
 end
+local function PlaceOver(st, handle, region)
+    if region and region:IsShown() then
+        handle:SetSize(st.max(18, region:GetWidth() * st.scale + 6), st.max(18, region:GetHeight() * st.scale + 6))
+        st.PlaceHandle(handle, region)
+        handle:Show()
+    else handle:Hide() end
+end
+-- The bars the resource extras painter draws beside the Player frame and their texts, found by the fields it leaves on the frame
+-- (ResourceExtrasPreview). A handle is made the first time its element is drawn, none at the preview's build; it moves through
+-- the element's editor rows (ViewHandles Read/WriteRowOffsets). box field, handle key, offset key prefix, label, editor section
+-- (UnitEditorSections HandlePart), text, frame fields of the regions.
+local RESOURCE_HANDLES = {
+    { "handleExtraHealth", "extraHealth", "playerHPBar", "Extra health bar", "extraHealth", false, "_msufSceneExtraHealth" },
+    { "handleExtraHealthText", "extraHealthText", "playerHPBarText", "Extra health text", "extraHealth", true,
+        "_msufSceneExtraHealthLeft", "_msufSceneExtraHealthCenter", "_msufSceneExtraHealthRight" },
+    { "handleAltMana", "altMana", "altMana", "Alt mana bar", "altMana", false, "_msufSceneAltMana" },
+    { "handleAltManaText", "altManaText", "altManaText", "Alt mana text", "altMana", true, "_msufSceneAltManaText" },
+    { "handleResourceExtra", "resourceExtra", "resourceExtra", "Resource bar", "resourceExtra", false, "_msufSceneResourceExtra" },
+}
+local COLOR_RESOURCE = { 0.30, 0.78, 0.55 }
+local function Shown(region) return region ~= nil and region:IsShown() end
+local function MakeResourceHandle(box, spec)
+    local views = MSUF.UFPreviewViewHandles
+    local handle = MSUF.UFPreviewInput.MakeHandle(box, spec[2], { barsX = spec[3] .. "OffsetX", barsY = spec[3] .. "OffsetY",
+        readOffsets = views.ReadRowOffsets, writeOffsets = views.WriteRowOffsets, section = spec[5] }, spec[4], COLOR_RESOURCE)
+    box[spec[1]] = handle
+    return handle
+end
+local function PlaceResourceHandles(st)
+    local box, body = st.box, st.mock._body
+    for i = 1, #RESOURCE_HANDLES do
+        local spec = RESOURCE_HANDLES[i]
+        local a, b, c = body[spec[7]], spec[8] and body[spec[8]], spec[9] and body[spec[9]]
+        local handle = box[spec[1]]
+        if st.key ~= "player" or not (Shown(a) or Shown(b) or Shown(c)) then
+            if handle then handle:Hide() end
+        elseif not spec[6] then
+            PlaceOver(st, handle or MakeResourceHandle(box, spec), a)
+        else
+            handle = handle or MakeResourceHandle(box, spec)
+            if not st.UnitPreviewText.PlaceHandleAroundRegions(handle, st.canvas, HandleRegionList(box, spec[2], a, b, c), 3,
+                TextHandleOptions(box, st.scale)) then handle:Hide() end
+        end
+    end
+end
 --- The resource extras (Ignore Pain, Arcane window, mana spend, marks) are the shared auxiliary painter's samples on this frame.
 function Stage.RenderClassPower(st)
     PlaceClassPowerAnchor(st)
     RenderClassPowerScene(st)
     local extras = MenuState.ResourceExtrasPreview
-    if extras then extras.PaintOnFrame(st) end
+    if extras then
+        extras.PaintOnFrame(st)
+        PlaceResourceHandles(st)
+    end
 end
 
 --- The castbar slot: a sized, anchored holder (layers, colour painter, selection) around the engine's castbar
@@ -223,11 +271,7 @@ function Stage.RenderSceneHandles(st, Preview)
     local symbol = body._msufSceneDispelSymbol
     if box.handleDispelSymbol then
         box.handleDispelSymbol._msufAuraDragVisual = symbol
-        if symbol and symbol:IsShown() then
-            box.handleDispelSymbol:SetSize(st.max(18, symbol:GetWidth() * st.scale + 6), st.max(18, symbol:GetHeight() * st.scale + 6))
-            st.PlaceHandle(box.handleDispelSymbol, symbol)
-            box.handleDispelSymbol:Show()
-        else box.handleDispelSymbol:Hide() end
+        PlaceOver(st, box.handleDispelSymbol, symbol)
     end
     -- A sample layer the layer filter hides is hidden, not missing: while its settings are on and the scene built
     -- the region, the chip stays available so a click can bring it back.
@@ -238,14 +282,7 @@ function Stage.RenderSceneHandles(st, Preview)
         and (overlay:IsShown() or (specOn and overlayCfg ~= nil and overlayCfg.enabled == true))
     box._previewDispelSymbolAvailable = symbol ~= nil
         and (symbol:IsShown() or (specOn and symbolCfg ~= nil and symbolCfg.enabled == true))
-    for i, handle in pairs(box.texLayerHandles) do
-        local holder = mock.texLayers and mock.texLayers[i]
-        if holder and holder:IsShown() then
-            handle:SetSize(st.max(18, holder:GetWidth() * st.scale + 6), st.max(18, holder:GetHeight() * st.scale + 6))
-            st.PlaceHandle(handle, holder)
-            handle:Show()
-        else handle:Hide() end
-    end
+    for i, handle in pairs(box.texLayerHandles) do PlaceOver(st, handle, mock.texLayers and mock.texLayers[i]) end
     for _, statusSpec in pairs(st.D.STATUS_PREVIEW) do
         local id = statusSpec.id
         local region, handle = mock.icons[id], box.statusHandles[id]
@@ -270,6 +307,8 @@ function Stage.RenderSceneHandles(st, Preview)
         st.PlaceHandle(box.handlePortrait, portrait)
         box.handlePortrait:Show()
     else box.handlePortrait:Hide() end
+    -- The dragon (the elite ring or the always-on artwork) is a texture of its own on the portrait.
+    PlaceOver(st, box.handlePortraitDragon, portrait and portrait:IsShown() and portrait.blizzElite)
     if st.detachedPower and mock.detachedPower then
         box.handleDetachedPower:SetSize(mock.detachedPower:GetWidth() * st.scale + 6, mock.detachedPower:GetHeight() * st.scale + 6)
         st.PlaceHandle(box.handleDetachedPower, mock.detachedPower)

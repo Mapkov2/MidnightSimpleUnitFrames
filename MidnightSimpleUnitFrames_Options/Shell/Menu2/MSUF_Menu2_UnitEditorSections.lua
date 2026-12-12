@@ -83,8 +83,10 @@ function Sections.PadStub(control)
     return edge ~= nil and edge ~= "up"
 end
 
+-- Player elements with no preview route of their own: the GCD bar and the resource bars (UnitPreview_Presentation RESOURCE_HANDLES).
+local PLAYER_PARTS = { gcdBar = "GCD bar", extraHealth = "Extra health bar", altMana = "Alt mana bar", resourceExtra = "Class resource" }
 function Sections.HandlePart(scope, part, section, key)
-    if scope == "player" and section == "gcdBar" then return "GCD bar" end
+    if scope == "player" and PLAYER_PARTS[section] then return PLAYER_PARTS[section] end
     if scope == "all frames" or not part or not key then return part end
     if section == "text" then
         local lane = key:match("^(%l+)")

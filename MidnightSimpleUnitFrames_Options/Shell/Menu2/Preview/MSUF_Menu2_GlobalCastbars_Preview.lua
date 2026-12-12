@@ -105,6 +105,8 @@ function M.SetCastbarPreviewUnit(unit)
             if preview.layoutUnit == "timers" or preview.part == "GCD bar" then preview:SelectExample("Castbar")
             else preview:ShowPart(preview.part) end
         end
+        -- The unit decides whether the interrupt-ready box is drawn, so whether its offset rows are listed (UnitEditor PreviewField).
+        M.cache.frame_defaults.editorUI:RefreshSelection()
     end
     -- The unit also retargets the out-of-menu castbar preview, as the 7.0 page's unit segment did.
     if M.activeKey == "frame_defaults" then M.RequestBossPagePreviewForKey("frame_defaults") end
@@ -476,6 +478,7 @@ local function PreviewRefresh(self)
     PaintScene(self, kind, unit, realW, realH, scale, now)
     local castRounded = MSUF.Castbars and MSUF.Castbars.Rounded and MSUF.Castbars.Rounded.RoundedCastbar_RefreshFrame
     if castRounded and self.frame then castRounded(self.frame) end
+    M.TimerBarPreview.LayoutEditorKick(self)
     PaintExtraCastbars(self, realW, realH, scale)
 end
 local function BuildPreviewCastRow(box, preview, barW)
@@ -516,6 +519,33 @@ local function InstallCastbarPreview(preview)
         preview._animationRefreshElapsed = 0
         preview:Animate()
     end
+end
+-- The interrupt-ready box placement of the castbar sample (TimerBarPlacement LayoutEditorKick).
+local function KickPlacementSpec(preview)
+    local kickSpec
+    kickSpec = {
+        title = "Interrupt Ready Indicator", xMax = 50, yMax = 50,
+        styled = function() return G().kickReadyStyle == "box" end,
+        enabled = function()
+            local p, frame = preview.kickPlacement, preview.frame
+            return p ~= nil and frame ~= nil and p.frame == frame.kickReadyBox and p.frame:IsVisible() and kickSpec.styled()
+                and not M.IsConfigCombatLocked() and not MSUF.Util.InCombat()
+        end,
+        read = function()
+            local general = G()
+            return tonumber(general.kickReadyOffsetX) or 4, tonumber(general.kickReadyOffsetY) or 0
+        end,
+        -- The rows' own write (Specs_CastbarGlobal Decl): SetG with the row's reason, then the castbar preview refresh.
+        save = function(x, y)
+            if not kickSpec.enabled() then return false end
+            local oldX, oldY = kickSpec.read()
+            if x ~= oldX then GP.SetG("kickReadyOffsetX", x, "MSUF2_KICK_READY_X", { castbar = true, preview = true }) end
+            if y ~= oldY then GP.SetG("kickReadyOffsetY", y, "MSUF2_KICK_READY_Y", { castbar = true, preview = true }) end
+            GP.RefreshCastPreview()
+            return true
+        end,
+    }
+    return kickSpec
 end
 GP.CastbarControlMeta = Meta
 GP.CASTBAR_PAGE_WORK_DELAY = CASTBAR_PAGE_WORK_DELAY
@@ -628,6 +658,7 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
             return MSUF.Castbars.GCD.SetDetachedPosition({ x = x, y = y })
         end,
     }
+    preview.kickPlacementSpec = KickPlacementSpec(preview)
     host:SetScript("OnHide", function()
         box:SetScript("OnUpdate", nil)
         if preview.root then preview.root:Deactivate() end

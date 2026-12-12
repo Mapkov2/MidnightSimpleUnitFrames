@@ -495,6 +495,8 @@ function BoxBuild.Handles(box, s)
     end
     box.handlePortrait = MakeHandle(box, "portrait", { x = "portraitOffsetX", y = "portraitOffsetY", defaultX = 0, defaultY = 0, portrait = true,
         section = "portrait" }, "Portrait", { 0.90, 0.42, 1.0 })
+    box.handlePortraitDragon = MakeHandle(box, "portraitDragon", { x = "portraitDragonX", y = "portraitDragonY", defaultX = 0, defaultY = 0,
+        portrait = true, limit = 200, section = "portrait" }, "Dragon", { 0.90, 0.42, 1.0 })
     box.handleDetachedPower = MakeHandle(box, "detachedPower", { x = "detachedPowerBarOffsetX", y = "detachedPowerBarOffsetY", defaultX = 0, defaultY = -4,
         detachedPower = true, section = "power", playerSection = "classPower" }, "Detached power bar", COLOR_POWER)
     box.texLayerHandles = {}

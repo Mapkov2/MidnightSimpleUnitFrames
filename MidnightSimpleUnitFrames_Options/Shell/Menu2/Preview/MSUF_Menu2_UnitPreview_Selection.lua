@@ -338,6 +338,8 @@ local function WriteHandleOffsets(handle, x, y, reason)
     local store = HandleStore(box, fields)
     local beforeX, beforeY = ReadHandleOffsets(handle)
     local nextX, nextY = RoundOffset(x), RoundOffset(y)
+    local limit = fields.limit
+    if limit then nextX, nextY = math.max(-limit, math.min(limit, nextX)), math.max(-limit, math.min(limit, nextY)) end
     store[xKey], store[yKey] = nextX, nextY
     local directPrefixes = fields.text and Preview.ActiveDirectTextMovePrefixes(handle, store)
     if directPrefixes then
