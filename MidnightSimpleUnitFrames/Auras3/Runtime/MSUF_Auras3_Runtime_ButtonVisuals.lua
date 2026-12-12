@@ -504,8 +504,21 @@ function PrepareStage.PrepareIcon(button, lane, index, visualOwner)
         -- screen-space mask on appended icons would clip them to the portrait.
         if lane.portraitOverlay == true and index == 1 then
             local holder = button._msufA3ParentFrame
-            local mask = holder and holder.mask
-            if mask and icon.AddMaskTexture then icon:AddMaskTexture(mask) end
+            if holder then
+                local overlays = holder._msufMaskOverlayIcons
+                if not overlays then
+                    overlays = setmetatable({}, { __mode = "k" })
+                    holder._msufMaskOverlayIcons = overlays
+                end
+                overlays[icon] = true
+            end
+            local mask = holder and holder._msufMaskActive == true and holder.mask or nil
+            local prev = icon._msufA3PortraitMask
+            if prev ~= mask then
+                if prev and icon.RemoveMaskTexture then icon:RemoveMaskTexture(prev) end
+                if mask and icon.AddMaskTexture then icon:AddMaskTexture(mask) end
+                icon._msufA3PortraitMask = mask
+            end
         end
     end
     return barOnly, spellIndicatorBar, icon
