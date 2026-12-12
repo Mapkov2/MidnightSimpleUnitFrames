@@ -1,5 +1,25 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-alpha7 - 2026-12-12
+
+Performance and editor improvements since 8.0.0 Alpha 4, including the intervening Alpha 5 and 6 changes.
+
+### Highlights
+
+- **Fewer repeated updates.** Health and power text reuse unchanged values. Castbar glows use native animation when available, and portraits and bar effects create visual layers as needed.
+<!-- msuf-menu-link: none -->
+- **More control in previews.** Adjust more X and Y offsets directly on unit and group previews. Drag or nudge a detached player GCD bar in the preview and keep its position in sync with Edit Mode.
+<!-- msuf-menu-link: none -->
+- **Easier settings navigation.** Collapse sections in the full settings list, find dependent controls under their switches and reset a single frame or group.
+<!-- msuf-menu-link: none -->
+
+### Frame settings and compatibility
+
+- Frame Defaults groups bar, power, text, aura and castbar options around interactive previews. Frame size has its own setting.
+- Adjust Suite colors alongside frame and castbar colors when the Suite is loaded.
+- Reduced repeated range, class resource and aura updates. Health text handles restricted absorb values separately from ordinary health numbers.
+- Fixed competing attempts to hide the same Blizzard frames when another unit frame addon is active. Deferred frame moves while Blizzard Edit Mode is open.
+
 ## 8.0.0-alpha6 - 2026-12-10
 
 Changes since 8.0.0 Alpha 4 (including internal Alpha 5 work).

@@ -8,41 +8,40 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "CF64DEB12500256B504448C4C2DBD06B2CCE8F5602A0CDFE95009399CBFF7C7E",
-    currentVersion = "8.0.0-alpha6",
+    sourceSha256 = "F526872CA91922B816B34A8E40632ABE33A3E0A3BCC73A6916F556F977299A1A",
+    currentVersion = "8.0.0-alpha7",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-alpha6",
+    rangeLabel = "7.0.51 -> 8.0.0-alpha7",
     entries = {
         {
-            version = "8.0.0-alpha6",
-            date = "2026-12-10",
+            version = "8.0.0-alpha7",
+            date = "2026-12-12",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Redesigned Frame Defaults. Frame Defaults now organizes all shared Unitframe and Party/Raid defaults into four clear collapsible groups (Bars, Power, Absorbs & FX, Text, Auras & Icons, and Castbar & Anchoring) with direct preview clicking, a zoomed 3-bar Castbar preview, global Aura icon style & Icon Skins integration, and a live Party/Raid bar sample.",
+                            text = "Fewer repeated updates. Health and power text reuse unchanged values. Castbar glows use native animation when available, and portraits and bar effects create visual layers as needed.",
                             linkless = true,
                         },
                         {
-                            text = "Detached Player GCD bar & Castbar preview. When placed separately, the Player GCD bar now renders at its exact runtime position relative to the Player frame in the Unitframe preview, can be clicked, dragged 1:1, and nudged directly in the preview, and stays synchronized with Edit Mode. Fixed detached Castbar scaling and canvas panning.",
+                            text = "More control in previews. Adjust more X and Y offsets directly on unit and group previews. Drag or nudge a detached player GCD bar in the preview and keep its position in sync with Edit Mode.",
                             linkless = true,
                         },
                         {
-                            text = "Modern pill On/Off switches. Replaced the boxy sidebar toggles across the 8.0 editors with rounded pill switches matching Gameplay and Quality of Life, with improved dark-skin contrast in the Off state.",
+                            text = "Easier settings navigation. Collapse sections in the full settings list, find dependent controls under their switches and reset a single frame or group.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Editors, Previews & UX",
+                    title = "Frame settings and compatibility",
                     bullets = {
-                        "Gradients & Animation. Bar shading gradients lead in Basics; Health color gradient (HP%) is directly clickable and switches Bar mode to Gradient automatically. Animation now combines Aura animations with Bar & Power FX.",
-                        "Frame shapes in Frame Defaults. Fixed Rounded frame texture and Slanted bars applying cleanly to the Frame Defaults preview.",
-                        "Edit Mode & Blizzard frame toggle. Moving a frame via \"Move on screen\" now parks the menu cleanly without jumping; renamed Whole frame / Whole group to clearer On/Off labels and restored Force Blizzard frame on prominently in Basics.",
-                        "Colors & Suite integration. Colors page supports inline, synchronized Suite color controls alongside MSUF's frame and castbar color settings.",
-                        "Locales & Search. Updated all 12 locale catalogs and regenerated the Menu2 static search indexes.",
+                        "Frame Defaults groups bar, power, text, aura and castbar options around interactive previews. Frame size has its own setting.",
+                        "Adjust Suite colors alongside frame and castbar colors when the Suite is loaded.",
+                        "Reduced repeated range, class resource and aura updates. Health text handles restricted absorb values separately from ordinary health numbers.",
+                        "Fixed competing attempts to hide the same Blizzard frames when another unit frame addon is active. Deferred frame moves while Blizzard Edit Mode is open.",
                     },
                 },
             },
