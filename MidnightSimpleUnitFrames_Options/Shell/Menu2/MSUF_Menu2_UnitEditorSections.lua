@@ -464,6 +464,69 @@ local function MarkBlocks(part, entries)
     end
     return entries
 end
+-- Rows that only matter while a switch of their own section is on (the switch their "needs" line names): in the full list the
+-- switch leads them and they sit one step in under it, moved together inside their section, never out of it. None is a row of
+-- Basics, which keeps its order. Keyed by editor page and part, as Frame Defaults has parts of the unit editor's names; names as
+-- in `blocks`.
+local governed = {
+    ["frame_defaults/Castbar"] = { { head = "castbarSpellNameShortening", rows = "castbarSpellNameMaxLen castbarSpellNameReservedSpace" } },
+    ["frame_defaults/Channel ticks"] = { { head = "castbarShowChannelTicks", rows = "castbarAccentLastTick" } },
+    ["frame_defaults/Health"] = {
+        { head = "tempMaxHealthEnabled", rows = "tempMaxHealthBackgroundOpacity tempMaxHealthOpacity tempMaxHealthTexture" },
+        { head = "healthGlossEnabled", rows = "healthGlossStrength" },
+        { head = "powerGlossEnabled", rows = "powerGlossStrength" },
+    },
+    ["frame_defaults/Interrupt and latency"] = { { head = "enableFocusKickIcon", rows = "focusKickIconHeight focusKickIconWidth"
+        .. " focusKickIconOffsetX focusKickIconOffsetY focusKickShowCastbar focusKickTextSize" } },
+    -- The class rows share one saved key.
+    ["gf_editor/Sorting"] = { { head = "sortClassPriority", rows = "classOrder" } },
+    ["gf_editor/Whole group"] = { { head = "preserveRaidGroups", rows = "collapseEmptyGroups" } },
+    -- One section on Vanilla only; elsewhere the switch has a section of its own, so nothing moves there.
+    ["uf_editor/Castbar"] = { { head = "focusCastbarOverrideEnabled", rows = "focusCastbarOverrideColor" } },
+    ["uf_editor/HP Text"] = { { head = "hpTextMouseover", rows = "hpTextMouseoverFadeIn hpTextMouseoverFadeOut" } },
+    ["uf_editor/Power Text"] = { { head = "powerTextMouseover", rows = "powerTextMouseoverFadeIn powerTextMouseoverFadeOut" } },
+}
+-- In each run of rows between two headings, a switch with rows of its own in the same run takes the place of the first of them
+-- and its rows follow it in their order; every other row keeps its place.
+local function Govern(ui, part, entries)
+    local spec = governed[ui.ctx.key .. "/" .. part.key]
+    if not spec then return entries end
+    local of = part.governOf
+    if not of then
+        local fields = BlockFields(spec)
+        of = {}
+        for _, s in ipairs(part.settings) do of[s] = Rank(fields, s) or false end
+        part.governOf = of
+    end
+    local first, count = 1, #entries
+    while first <= count do
+        local last, heads, rows = first - 1, {}, {}
+        while entries[last + 1] and entries[last + 1].setting do
+            last = last + 1
+            local entry = entries[last]
+            local info = of[entry.setting]
+            if info and info.head then heads[info.block] = entry
+            elseif info then
+                rows[info.block] = rows[info.block] or {}
+                rows[info.block][#rows[info.block] + 1] = entry
+            end
+        end
+        local run, placed = {}, {}
+        for index = first, last do
+            local entry = entries[index]
+            local info = of[entry.setting]
+            local block = info and heads[info.block] and rows[info.block] and info.block
+            if not block then run[#run + 1] = entry
+            elseif not placed[block] then
+                placed[block], heads[block].block, run[#run + 1] = true, "head", heads[block]
+                for _, row in ipairs(rows[block]) do row.block, run[#run + 1] = "row", row end
+            end
+        end
+        for index = first, last do entries[index] = run[index - first + 1] end
+        first = last + 2
+    end
+    return entries
+end
 local timerGroups = {
     hideBlizzard = "Visibility", showUnderNumbers = "Visibility", ownSize = "Size", width = "Size", height = "Size",
     lowWarning = "Low timer warning", warningPercent = "Low timer warning", labelPosition = "Label", labelSize = "Label",
@@ -916,5 +979,6 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
 end
 function Sections.Entries(ui, part, mode, eligible, previewFields)
     local entries = SectionEntries(ui, part, mode, eligible, previewFields)
-    return part.keepHeadings and MarkBlocks(part, entries) or entries
+    if part.keepHeadings then return MarkBlocks(part, entries) end
+    return ui.inspectorMode == "all" and Govern(ui, part, entries) or entries
 end

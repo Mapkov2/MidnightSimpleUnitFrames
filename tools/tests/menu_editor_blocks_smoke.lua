@@ -62,7 +62,8 @@ end
 -- has no heading in Basics and lists each row once. Every heading of a full list is a section, which folds when it holds more
 -- than one row (owner 2026-12-11; menu_editor_fold_motion_smoke.lua pins the rest); a heading of Basics is a plain label.
 local blockParts = { Health = true, Power = true, ["Absorb and heal prediction"] = true, ["Texture layer"] = true,
-    ["Texture 2"] = true, ["Texture 3"] = true, ["Name and texts"] = true, Opacity = true, ["Class resource"] = true }
+    ["Texture 2"] = true, ["Texture 3"] = true, ["Name and texts"] = true, Opacity = true, ["Class resource"] = true,
+    ["HP Text"] = true, ["Power Text"] = true, Castbar = true }
 local function CheckStructure(scope)
     for _, part in ipairs(ui.parts) do
         for _, mode in ipairs(part.utility and {} or { "basics", "all" }) do -- a utility part (Aura lists) has no entries
@@ -238,4 +239,112 @@ for _, name in ipairs({ "Health", "Power", "Absorb and heal prediction", "Textur
     end
 end
 
-print("PASS feature blocks: order, Basics, muted off blocks and search landing: " .. client)
+-- Rows that only matter while a switch of their own section is on (UnitEditorSections `governed`), by editor and part: in the
+-- full list the switch leads them in this order, each one step in under it and without a "needs" line; Basics lists none of them
+-- (a row keeps the indent it was built with in every list) and marks nothing; no other row of these parts, nor of any Frame
+-- Defaults part, is marked.
+local GOVERNED = {
+    defaults = {
+        Castbar = { castbarSpellNameShortening = "castbarSpellNameMaxLen castbarSpellNameReservedSpace" },
+        ["Channel ticks"] = { castbarShowChannelTicks = "castbarAccentLastTick" },
+        Health = { tempMaxHealthEnabled = "tempMaxHealthBackgroundOpacity tempMaxHealthOpacity tempMaxHealthTexture",
+            healthGlossEnabled = "healthGlossStrength", powerGlossEnabled = "powerGlossStrength" },
+        ["Interrupt and latency"] = { enableFocusKickIcon = "focusKickIconHeight focusKickIconOffsetX focusKickShowCastbar"
+            .. " focusKickTextSize focusKickIconWidth focusKickIconOffsetX focusKickIconOffsetY" },
+    },
+    unit = {
+        -- The focus override switch shares the color's section on Vanilla only; elsewhere nothing of the Castbar is marked.
+        Castbar = client == "Vanilla" and { focusCastbarOverrideEnabled = "focusCastbarOverrideColor" } or {},
+        ["HP Text"] = { hpTextMouseover = "hpTextMouseoverFadeIn hpTextMouseoverFadeOut" },
+        ["Power Text"] = { powerTextMouseover = "powerTextMouseoverFadeIn powerTextMouseoverFadeOut" },
+    },
+    group = {
+        -- The class rows share one saved key, so they are named by control, in their own order (Vanilla has no Evoker).
+        Sorting = { sortClassPriority = "row.deathknight row.demonhunter row.druid" .. (client == "Vanilla" and "" or " row.evoker")
+            .. " row.hunter row.mage row.monk row.paladin row.priest row.rogue row.shaman row.warlock row.warrior" },
+        ["Whole group"] = { preserveRaidGroups = "collapseEmptyGroups" },
+    },
+}
+-- Parts whose own block table marks other rows too.
+local OWN_BLOCKS = { ["group/Whole group"] = true }
+local under = 0
+local function CheckGoverned(editor, name, part)
+    local where, heads, rows, led = name .. " " .. editor.scope .. " > " .. part.key, GOVERNED[name][part.key], {}, {}
+    local own = OWN_BLOCKS[name .. "/" .. part.key]
+    assert(editor:SelectPart(part.key, true, nil, "all"))
+    World.OpenSections(editor)
+    for offset = 0, editor.inspectorChild:GetHeight(), 300 do
+        editor.inspectorPanel:_msuf2RefreshScrollBar()
+        editor.inspectorPanel:SetVerticalScroll(offset)
+        M.EditorShellPanels.Inspector.PaintRows(editor)
+    end
+    local entries, widgets = editor.entries, editor.currentRows.widgets
+    for index, entry in ipairs(entries) do
+        local s = entry.setting
+        local expected = s and heads and heads[Name(s)]
+        assert(entry.block == nil or expected or rows[s] or own, where .. ": an undeclared row is marked: " .. tostring(s and Name(s)))
+        if expected then
+            assert(entry.block == "head", where .. ": " .. Name(s) .. " does not lead its rows")
+            local listed, controls, x = {}, {}, widgets[s.key]._msuf2AtX
+            for j = index + 1, #entries do
+                local row = entries[j]
+                if row.block ~= "row" then break end
+                local widget = widgets[row.setting.key]
+                rows[row.setting], listed[#listed + 1], controls[#controls + 1] = true, Name(row.setting), row.setting.control:match("[^.]+%.[^.]+$")
+                assert(widget._msuf2AtX == x + 8, where .. ": " .. Name(row.setting) .. " is not one step in under it")
+                assert(not (widget.needsLine and widget.needsLine:IsShown()), where .. ": " .. Name(row.setting) .. " still says what it needs")
+            end
+            local got = table.concat(listed, " ")
+            Same(got == expected and got or table.concat(controls, " "), expected, where .. " rows under " .. Name(s))
+            led[Name(s)], under = true, under + #listed
+        end
+    end
+    -- Every switch of the table this client and scope offer leads its rows (Vanilla has no focus kick).
+    local IsAvailable = editor.mod.adapter.IsAvailable
+    for _, s in ipairs(part.settings) do
+        local head = heads and heads[Name(s)] and (not IsAvailable or IsAvailable(s, editor.scope)) and Name(s)
+        assert(not head or led[head], where .. ": " .. tostring(head) .. " leads nothing")
+    end
+    if editor.basicButton:IsShown() then
+        assert(editor:SelectPart(part.key, true, nil, "basics"))
+        for _, entry in ipairs(editor.entries) do
+            assert((own or entry.block == nil) and not rows[entry.setting], where .. ": Basics lists or marks a governed row")
+        end
+    end
+    -- A search hit on a governed row lands on it in its new place.
+    for s in pairs(rows) do
+        assert(editor:Reveal(editor.scope, part.key, s) and editor.inspectedSetting == s, where .. ": a search hit missed " .. Name(s))
+        local found
+        for _, entry in ipairs(editor.entries) do found = found or entry.setting == s and entry.block == "row" end
+        assert(found, where .. ": a revealed row is not listed under its switch: " .. Name(s))
+    end
+end
+local function Sized(editor)
+    editor.body:SetSize(1250, 540)
+    editor.inspectorPanel:SetSize(380, 470)
+    editor.listScroll:SetHeight(460)
+    editor:Layout()
+    return editor
+end
+local swept, FrameOn = {}, M.EditorSpecs.FrameOn
+for _, name in ipairs({ "defaults", "unit", "group" }) do
+    -- The test world leaves the group frames off, and an off frame covers its rows: the group sweep reads every frame as on.
+    if name == "group" then M.EditorSpecs.FrameOn = function() return true end end
+    local editor = Sized(assert(name == "group" and M.GroupEditor.Open("party")
+        or M.EditorPilot.Open(name == "defaults" and "all frames" or "player")))
+    for _, scope in ipairs(editor.mod.spec.scopes) do
+        if editor:SetScope(scope) or editor.scope == scope then
+            for _, part in ipairs(editor.parts) do
+                if not part.utility and (name == "defaults" or GOVERNED[name][part.key]) then
+                    CheckGoverned(editor, name, part)
+                    swept[name .. "/" .. part.key] = true
+                end
+            end
+        end
+    end
+end
+M.EditorSpecs.FrameOn = FrameOn
+assert(swept["defaults/Health"] and swept["unit/HP Text"] and swept["group/Sorting"] and swept["group/Whole group"] and under > 20,
+    "the governed rows were not swept: " .. under)
+
+print("PASS feature blocks: order, Basics, muted off blocks, search landing and " .. under .. " governed rows: " .. client)
