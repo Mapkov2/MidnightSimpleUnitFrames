@@ -40,7 +40,7 @@ local function Candidates(part, scope)
     if part.resetCandidates then return part.resetCandidates end
     local candidates, seen, prefix = {}, {}, scope .. "."
     for _, s in ipairs(part.settings) do
-        if s.scalarReset and not s.geometry and not s.overrideSwitch and s ~= part.presence then
+        if s.scalarReset and not s.geometry and s ~= part.presence then
             local key = s.savedKey
             if InScope(scope, prefix, key) and not seen[key] then
                 candidates[#candidates + 1] = s

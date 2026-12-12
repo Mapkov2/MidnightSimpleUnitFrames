@@ -46,7 +46,7 @@ return function(flavor)
         return row
     end
     local function Record(ui, part, s)
-        if s.ownLookCopy or not s.page or not s.control then return end
+        if not s.page or not s.control then return end
         local key = type(s.savedKey) == "string" and s.savedKey ~= "" and s.savedKey:sub(1, 1) ~= "^" and s.savedKey or nil
         local prepare, value = s.prepareKind, s.prepareValue
         if not prepare and key and key:match("^gf_") and s.page:match("^gf_") then

@@ -6,7 +6,7 @@ M.UnitEditorSections = Sections
 local sectionParts = { transparency = "Opacity", load_conditions = "Visibility", anchoring = "Anchor",
     unit_dispel_symbol = "Dispel Symbol", unit_dispel_overlay = "Dispel" }
 local textParts = { hp = "HP Text", power = "Power Text", name = "Name and texts" }
-local labels = { ["Name and texts"] = "Name", Power = "Power bar", Dispel = "Dispel highlight", ["Dispel Symbol"] = "Dispel icon",
+local labels = { ["Name and texts"] = "Name", ["HP Text"] = "Health text", Power = "Power bar", Dispel = "Dispel highlight", ["Dispel Symbol"] = "Dispel icon",
     ["Texture layer"] = "Texture 1", ["Player power bar"] = "Detached power bar", ["Status icons"] = "Status options" }
 local groups = { Anchor = "Frame", Visibility = "Frame", Opacity = "Frame", Health = "Bars", ["Stack spacing"] = "Frame",
     ["Borders and highlights"] = "Bars", ["Absorb and heal prediction"] = "Bars", ["Name and texts"] = "Text",
@@ -706,7 +706,7 @@ function Sections.Arrange(parts, scope)
                     part.switches[#part.switches + 1] = s
                 end
             end
-            -- A flag's switch is placed now: Overrides.Switch, which runs before any part is read, overwrites what Place decides.
+            -- A flag's switch is placed now: Overrides.Decorate, which runs before any part is read, overwrites what Place decides.
             if masters[s.control] then Place(part, s) else part.unplaced[#part.unplaced + 1] = s end
             part.settings[#part.settings+1] = s
         end
@@ -725,26 +725,7 @@ function Sections.Arrange(parts, scope)
 end
 
 -- Headings only help once a part shows more than six rows, and only over two or more of them. Single rows
--- stay loose above the headed groups; a flag's switch keeps the rows it governs directly under it.
-local function GovernedUnderSwitch(list)
-    local masters
-    for _, s in ipairs(list) do
-        if s.overrideSwitch then masters = masters or {} masters[s.overrideSwitch] = true end
-    end
-    if not masters then return list end
-    local out, moved = {}, {}
-    for _, s in ipairs(list) do
-        if s.overrideSwitch then
-            out[#out + 1] = s
-            for _, row in ipairs(list) do
-                if row.ownerFlag == s.overrideSwitch then out[#out + 1], moved[row] = row, true end
-            end
-        elseif not moved[s] then
-            out[#out + 1] = s
-        end
-    end
-    return out
-end
+-- stay loose above the headed groups.
 -- fold: the headings are sections that open and close (the full list of a part with more than FOLD_ROWS rows); led: rows are
 -- listed above these entries.
 local FOLD_ROWS = 20
@@ -905,18 +886,17 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
         for index = loose + 1, #detail do entries[#entries + 1] = detail[index] end
         return entries
     end
-    if not tabs then return DetailEntries(ui, GovernedUnderSwitch(rows), LongList(ui, part), folds) end
-    if mode == "basics" then return DetailEntries(ui, GovernedUnderSwitch(basics), false, #basics) end
+    if not tabs then return DetailEntries(ui, rows, LongList(ui, part), folds) end
+    if mode == "basics" then return DetailEntries(ui, basics, false, #basics) end
     local long = LongList(ui, part)
     if part.keepHeadings then
         -- Headings name the bar a row belongs to, so Basics and the rest stay one list.
-        local all = GovernedUnderSwitch(basics)
-        for _, s in ipairs(details) do all[#all + 1] = s end
-        return DetailEntries(ui, all, long, folds)
+        for _, s in ipairs(details) do basics[#basics + 1] = s end
+        return DetailEntries(ui, basics, long, folds)
     end
     -- The full list: the Basics rows first and flat, then the remaining rows in their groups.
     local entries = {}
-    for _, s in ipairs(GovernedUnderSwitch(basics)) do entries[#entries + 1] = { setting = s } end
+    for _, s in ipairs(basics) do entries[#entries + 1] = { setting = s } end
     for _, entry in ipairs(DetailEntries(ui, details, long, folds, #entries > 0)) do entries[#entries + 1] = entry end
     return entries
 end

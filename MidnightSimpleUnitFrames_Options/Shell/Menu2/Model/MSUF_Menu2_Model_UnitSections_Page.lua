@@ -1,5 +1,5 @@
--- The unit frame gates and the frame size summary the unit editor reads: whether a frame is on, the hover reason of
--- the controls a turned-off frame locks, and its width x height line.
+-- The unit frame gates the unit editor reads: whether a frame is on and the hover reason of the controls a
+-- turned-off frame locks.
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local UP = M.UnitPage
@@ -17,10 +17,4 @@ function UP.FrameDisabledReason(unit)
     end
     return M.Format("%s frame is disabled and will not appear.", UnitTopLabel(unit))
         .. "\n" .. M.Format("Turn on \"%s\" to change this.", M.Tr("Enable"))
-end
-local function SectionNumber(value, fallback)
-    return tostring(math.floor((tonumber(value) or fallback or 0) + 0.5))
-end
-function UP.FrameSizeSummary(c)
-    return SectionNumber(c.width, 220) .. " x " .. SectionNumber(c.height, 40) .. " px"
 end

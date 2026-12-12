@@ -524,7 +524,7 @@ end
 
 local function BuildToolsCluster()
     local linksCluster, linksItems = AddCluster(DockUI.row1, DockUI.primaryContainer, "Tools", CLUSTER_H, true)
-    DockUI.positionBtn = AddRowButton(linksItems, linksCluster, "Dock toolbar", 76, CLUSTER_BTN_H, "caption", function()
+    DockUI.positionBtn = AddRowButton(linksItems, linksCluster, "Dock", 76, CLUSTER_BTN_H, "caption", function()
         local popup = EnsurePositionPopup()
         if popup:IsShown() then popup:Hide() else popup:Show() end
     end, "Dock the Edit Mode toolbar at any screen edge.")

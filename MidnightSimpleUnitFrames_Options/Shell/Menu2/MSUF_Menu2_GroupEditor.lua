@@ -5,13 +5,15 @@ M.GroupEditor = Editor
 local PAGE = "gf_editor"
 local Sections, Overrides = M.GroupEditorSections, M.UnitEditorOverrides
 local scopes, tabs, byScope = {}, {}, {}
+-- Scope tabs are sentence case ("Mythic raid"); the shared scope values keep their spelling for the other pages.
 for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
-    scopes[#scopes + 1], tabs[#tabs + 1] = tab.value, tab
-    byScope[tab.value] = tab.text
+    local text = M.UnitEditorSections.Sentence(tab.text)
+    scopes[#scopes + 1], tabs[#tabs + 1] = tab.value, { value = tab.value, text = text }
+    byScope[tab.value] = text
 end
 scopes[#scopes + 1] = "priority"
-tabs[#tabs + 1] = { value = "priority", text = "Priority Frames" }
-byScope.priority = "Priority Frames"
+tabs[#tabs + 1] = { value = "priority", text = "Priority frames" }
+byScope.priority = "Priority frames"
 for _, id in ipairs({ "pets", "friendlyBoss" }) do
     if id == "pets" or MSUF.Client.SupportsUnit("boss1") then
         scopes[#scopes + 1], byScope[id] = id, Sections.Titles[id]
@@ -48,7 +50,7 @@ for _, sub in ipairs(subparts) do
 end
 local absorbParts = { positive = "Absorb (positive)", negative = "Absorb (negative)", heal = "Heal Prediction" }
 local markerControls = {
-    { "enabled", "selected.enabled", "toggle", "Enabled" }, { "size", "selected.size", "slider", "Size" },
+    { "enabled", "selected.enabled", "toggle", "Shown" }, { "size", "selected.size", "slider", "Size" },
     { "anchor", "selected.anchor", "dropdown", "Anchor" }, { "layer", "selected.layer.extended", "slider", "Layer" },
     { "iconStyle", "selected.iconstyle", "dropdown", "Indicator style" },
     { "customIcon", "selected.customicon", "dropdown", "Custom icon" }, { "anchor", "selected.reset", "button", "Reset selected" },
@@ -247,7 +249,7 @@ local function ResetRows(ui, part)
     local rows, seen, prefix = {}, {}, scope .. "."
     for _, s in ipairs(part.settings) do
         local key = s.savedKey
-        if PLAIN[s.kind] and not (geometry[s] or s.layer or s.previewSize or s.overrideSwitch or s == part.presence) and not seen[key]
+        if PLAIN[s.kind] and not (geometry[s] or s.layer or s.previewSize or s == part.presence) and not seen[key]
             and key:sub(1, #prefix) == prefix then
             rows[#rows + 1], seen[key] = s, true
         end
@@ -301,12 +303,6 @@ function adapter.ResetCanEdit(scope, s)
     return not (write and write.convert)
 end
 function adapter.ScopeTabs() return tabs end
--- The line under an override switch opens the All frames part that holds the same settings.
-local SHARED = { ["Frame Outline"] = "Outline and borders", Power = "Bar gradients", Name = "Name and texts",
-    ["Text settings"] = "Name and texts" }
-function adapter.OpenShared(_, part)
-    M.EditorPilot.Open("all frames", part.absorb and "Absorb and heal prediction" or SHARED[part.key] or "Health")
-end
 function adapter.AppliesTo(part) return part.companion and part.label or nil end
 local lastOwner = "party"
 local function IsGroupOwner(scope)
@@ -316,8 +312,8 @@ function adapter.DefaultPart(scope) return Sections.Titles[scope] and lastOwner 
 function adapter.GroupOrder(scope) return Sections.Titles[scope] and {} or Sections.Order end
 function adapter.PartGroup(part) return part.category or part.key end
 adapter.PartRank = Sections.PartRank
--- One glossary with the unit editor: Health bar, Power bar, Dispel highlight, Dispel icon.
-local partNames = { ["Whole group"] = "Group (On / Off)", Health = "Health bar", Power = "Power bar",
+-- One glossary with the unit editor: Health bar, Power bar, Dispel highlight, Dispel icon; one noun with the tab: Friendly boss frames.
+local partNames = { Health = "Health bar", Power = "Power bar", ["Allied boss frames"] = "Friendly boss frames",
     ["Dispel Overlay"] = "Dispel highlight", ["Dispel Symbol"] = "Dispel icon", ["Show power bar border"] = "Power bar border" }
 function adapter.PartLabel(part)
     return part.companion and part.label or M.UnitEditorSections.Sentence(partNames[part.key] or part.label)
@@ -549,8 +545,7 @@ function adapter.HeaderSecondaryAction(scope)
     local reset = resetGroupActions[scope]
     if not reset then
         reset = {
-            label = M.Format("Reset %s", M.Tr(byScope[scope] or scope)),
-            localizedLabel = true,
+            label = "Reset this group",
             role = "reset",
             minWidth = 96,
             tip = { "Reset this group", "Resets only this group scope to defaults. Other group tabs stay unchanged." },

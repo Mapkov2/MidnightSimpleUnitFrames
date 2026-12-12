@@ -637,7 +637,10 @@ local function BuildWindowToolbar(state)
     toolbarReset:SetPoint("RIGHT", toolbarFeatures, "LEFT", -12, 0)
     T.CenterButtonLabel(toolbarReset)
     T.FitButtonWidth(toolbarReset, 88)
-    M.AddTooltip(toolbarReset, "Reset page", function()
+    -- The group editor's header resets one group, so its toolbar reset names all of them.
+    local function ToolbarResetLabel() return M.activeKey == "gf_editor" and "Reset all groups" or "Reset page" end
+    local shownResetLabel = "Reset page"
+    M.AddTooltip(toolbarReset, ToolbarResetLabel, function()
         local key = M.activeKey
         local scoped = key and M.BuildScopedPageResetWarning and M.BuildScopedPageResetWarning(key)
         if scoped then return scoped end
@@ -669,6 +672,12 @@ local function BuildWindowToolbar(state)
         local shown = key and M.PageHasReset and M.PageHasReset(key)
         toolbarReset:SetShown(shown and true or false)
         if toolbarReset.SetEnabled then toolbarReset:SetEnabled(shown and true or false) end
+        local label = ToolbarResetLabel()
+        if shown and label ~= shownResetLabel then
+            shownResetLabel = label
+            T.SetTranslatedText(toolbarReset._msuf2Label, M.Tr(label))
+            T.FitButtonWidth(toolbarReset, 88)
+        end
     end
     M.RefreshToolbarPageReset = RefreshToolbarPageReset
     RefreshToolbarPageReset()

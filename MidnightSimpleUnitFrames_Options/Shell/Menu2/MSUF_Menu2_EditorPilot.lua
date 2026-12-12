@@ -256,7 +256,7 @@ function Pilot.RevealResult(page, exact)
             if not identity and requestedId then
                 for _, alias in ipairs(row.aliases or {}) do if alias == requestedId then identity = true break end end
             end
-            if not row.ownLookCopy and (identity or not exact.controlId and exact.settingKey) and row.page == page
+            if (identity or not exact.controlId and exact.settingKey) and row.page == page
                 and (not requestedKey or requestedKey == row.savedKey or requestedKey == row.companionKey)
                 and (not mod.adapter.IsAvailable or mod.adapter.IsAvailable(row, tab)) then
                 local viewMatch = kind and row.prepareKind == kind and row.prepareValue == viewValue

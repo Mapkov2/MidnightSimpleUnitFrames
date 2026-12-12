@@ -221,6 +221,8 @@ local function BuildUnit(parent, ui)
     box:SetAllPoints(parent)
     box:SetClipsChildren(true)
     M.PreviewSelectionBar.ShowFrameOnly(box, box.canvas)
+    -- W/H stand on the bar from the first paint and go live when the Whole frame part is picked (PickPart).
+    M.PreviewSelectionBar.SetFrameSize(box, false)
     panel.unitPreviewBox = box
     function ui.previewSelected(tab, part, handle, source)
         if ui.scope ~= tab then return false end
@@ -335,7 +337,7 @@ local sharedLabels = {
     ["Whole frame"] = "Anchoring", Health = "Bar look & textures", Power = "Power bar", Castbar = "Castbar",
     ["Name and texts"] = "Fonts and shadow", ["GCD bar"] = "Player GCD bar",
 }
-local targetLabels = { ["Whole frame"] = "Frame (On / Off)", Health = "Health bar", Power = "Power bar" }
+local targetLabels = { Health = "Health bar", Power = "Power bar" }
 function adapter.PartLabel(part, scope)
     return M.UnitEditorSections.Sentence(scope == "all frames" and (sharedLabels[part.key] or part.label)
         or targetLabels[part.key] or part.label)
@@ -370,8 +372,8 @@ local ranks = { Health = 1, Power = 2, ["Absorb and heal prediction"] = 3, Castb
 function adapter.AppliesTo(part, scope)
     if scope ~= "all frames" then return labels[scope] end
     if part.timer or part.key == "GCD bar" then return "Player" end
-    if part.key == "Castbar" or part.sidebarParent == "Castbar" then return "All frames" end
-    return "Unitframes & Party/Raid"
+    if part.key == "Castbar" or part.sidebarParent == "Castbar" then return "Unitframes" end
+    return "Unitframes and Party/Raid"
 end
 function adapter.PartRank(part, scope)
     if scope == "all frames" and sharedRanks[part.key] then return sharedRanks[part.key] end
@@ -535,7 +537,7 @@ local function PickPart(ui, part)
         SyncAuraSamples(ui, part)
         M.EditorPreview.SyncSampleLayers(box, part.key)
         box._msuf2SelectionBar.inspectedStatus = nil
-        M.PreviewSelectionBar.SetFrameSize(box, part.key == "Whole frame" and M.UnitFrameSize or nil)
+        M.PreviewSelectionBar.SetFrameSize(box, part.key == "Whole frame" and M.UnitFrameSize or false)
         local status = part.status or setting and setting.status
         local handle = status and box.statusHandles[MSUF.UFPreview.Model.NormalizeStatusPreviewId(status)]
         if handle and M.PreviewSelectionBar.InspectStatus(box, handle) then
@@ -659,7 +661,6 @@ function adapter.Actions(part, scope, ui)
     if scope == "all frames" and part.key == "Whole frame" then actions = { WholeFramePalette(ui, scope, part) } end
     if scope ~= "all frames" and part.key == "Whole frame" then
         actions = {
-            note = M.UnitPage.FrameSizeSummary(M.UnitPage.GetConf(scope)),
             WholeFramePalette(ui, scope, part),
             { label = "Move on screen", click = function()
                 if M.SetMSUFEditModeActive(true, scope) and M.ParkMenuForEditMode then M.ParkMenuForEditMode() end
@@ -708,9 +709,9 @@ end
 local function ResetAllFrameOverrides(ui)
     if M.BlockCombatAction() or not HasAnyFrameOverrides() then return end
     M.ShowPrompt("MSUF2_RESET_ALL_FRAME_OVERRIDES", {
-        text = M.Tr("Reset all custom bar and text overrides on Unitframes and Party/Raid frames back to Frame Defaults?"),
+        text = M.Tr("Reset the own bar and text values of all Unitframes and Party/Raid frames back to Frame Defaults?"),
         onAccept = function()
-            M.RunWithHistory(M.Tr("Reset all overrides"), "framedefaults:reset-all-overrides", function()
+            M.RunWithHistory(M.Tr("Reset all own values"), "framedefaults:reset-all-overrides", function()
                 M.GlobalBarsParts.ResetScopeOverrides(ui.ctx)
                 M.GlobalFontsParts.ResetFontOverrides(ui.ctx, M.GlobalPage.SCOPE_VALUES)
                 M.GroupPage.QueueGF(nil, "visual")
@@ -719,7 +720,7 @@ local function ResetAllFrameOverrides(ui)
             end)
             ui:RefreshSelection()
             if ui.sharedSample then ui.sharedSample:RequestRefresh() end
-            if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Tr("Reset all overrides"), "ok", 1.5, true) end
+            if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Tr("Reset all own values"), "ok", 1.5, true) end
             return true
         end,
     })
@@ -742,13 +743,13 @@ defaultsAdapter.HeaderSecondaryAction = nil
 defaultsAdapter.KeepGroupOrder = true
 defaultsAdapter.NoPinGlobal = true
 function defaultsAdapter.ScopeTabs() return defaultsTabs end
-function defaultsAdapter.HeaderSubtitle() return "Shared defaults for Unitframes & Party/Raid" end
+function defaultsAdapter.HeaderSubtitle() return "Defaults for Unitframes and Party/Raid" end
 function defaultsAdapter.HeaderAction(_, ui)
     return {
-        label = "Reset all overrides",
+        label = "Reset all own values",
         role = "reset",
         enabled = HasAnyFrameOverrides,
-        tip = { "Reset all overrides", "Reset custom bar and text overrides on all Unitframes and Party/Raid frames back to Frame Defaults." },
+        tip = { "Reset all own values", "Resets the own bar and text values of all Unitframes and Party/Raid frames back to Frame Defaults." },
         click = function() ResetAllFrameOverrides(ui) end,
     }
 end

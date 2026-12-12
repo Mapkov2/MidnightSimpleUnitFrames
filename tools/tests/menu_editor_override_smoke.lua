@@ -47,7 +47,7 @@ World.FireScript(ui.headerAction, "OnClick", "LeftButton")
 assert(ui.copyPopup, "header button did not open the native copy popup")
 local copyPopup = assert(ui.copyPopup.GetPopup())
 assert(copyPopup:IsVisible())
--- Frame Defaults is now a dedicated top-level page under FRAMES with its own subtitle & Reset all overrides action.
+-- Frame Defaults is now a dedicated top-level page under FRAMES with its own subtitle and Reset all own values action.
 assert(not ui:SetScope("all frames"), "Unitframes editor should not accept Frame Defaults as an inline tab")
 local defaultsUI = assert(M.EditorPilot.Open("all frames"))
 defaultsUI.body:SetSize(1250, 540)
@@ -57,8 +57,8 @@ mw:RunTimers()
 World.FireScript(ui.body, "OnHide")
 assert(not copyPopup:IsShown(), "Target copy popup remained interactive after switching to Frame Defaults")
 assert(M.activeKey == "frame_defaults" and defaultsUI.scope == "all frames")
-assert(defaultsUI.headerSubtitle and defaultsUI.headerSubtitle:GetText() == M.Tr("Shared defaults for Unitframes & Party/Raid"))
-assert(defaultsUI.headerAction and defaultsUI.headerAction:IsShown() and defaultsUI.headerAction._msuf2Label:GetText() == M.Tr("Reset all overrides"))
+assert(defaultsUI.headerSubtitle and defaultsUI.headerSubtitle:GetText() == M.Tr("Defaults for Unitframes and Party/Raid"))
+assert(defaultsUI.headerAction and defaultsUI.headerAction:IsShown() and defaultsUI.headerAction._msuf2Label:GetText() == M.Tr("Reset all own values"))
 assert(defaultsUI.inspectedKey == "Health" and defaultsUI.partTitle:GetText() == "Frame Defaults  ›  Bar look & textures")
 assert(M.EditorPilot.Open("target") == ui and ui.inspectedKey == "Health")
 
@@ -81,8 +81,8 @@ local function RevealOn(editor, id)
 end
 local function Reveal(id) return RevealOn(ui, id) end
 
--- Per-field text overrides on Unitframes: no greyed-out Custom text style gate; editing one field sets fontStyle[field]
--- and surfaces Use frame default / Copy to… / Apply to all right below the row.
+-- Per-field text overrides on Unitframes: no greyed-out master switch gate; editing one field sets fontStyle[field]
+-- and surfaces Use Frame Defaults / Copy to… / Set as Frame Default right below the row.
 db.target.fontOverride, db.target.fontStyle, db.target.fontTextAlpha, db.general.fontTextAlpha = false, nil, 0.70, 0.85
 local opacityWidget, opacityRec = Reveal("menu2.opt.fonts.global.text.style.opacity")
 assert(not opacityRec.ownerFlag and opacityRec.fontField == "fontTextAlpha" and opacityWidget:IsEnabled(),
@@ -90,6 +90,9 @@ assert(not opacityRec.ownerFlag and opacityRec.fontField == "fontTextAlpha" and 
 assert(math.abs(opacityWidget._msuf2CommandAction.get() - 0.85) < 1e-6, "inherited text opacity must read Frame Defaults")
 local legacyFont, legacyFontRec = Find("menu2.opt.fonts.global.scope.override.enabled")
 assert(not legacyFontRec.basics and not legacyFontRec.overrideSwitch and legacyFontRec.label == "Use saved text style")
+-- A row locked behind the master switch names it as its Full list row reads.
+assert(M.UnitEditorOverrides.Locked({ page = "opt_fonts" }) == M.Format("Set in Frame Defaults. Turn on \"%s\" to change it here.",
+    M.Tr("Use saved text style")), "the locked text row names a switch the player does not see")
 opacityWidget, opacityRec = Reveal("menu2.opt.fonts.global.text.style.opacity")
 opacityWidget._msuf2CommandAction.set(0.70)
 mw:RunTimers()
@@ -97,19 +100,21 @@ assert(db.target.fontStyle and db.target.fontStyle.fontTextAlpha == true and mat
     and db.target.fontOverride == false, "per-field text write must own fontStyle without flipping fontOverride")
 local textRow = assert(ui.currentRows.widgets[opacityRec.key])
 assert(textRow.styleDefault:IsVisible() and textRow.styleCopy:IsVisible() and textRow.styleApplyAll:IsVisible(),
-    "customized text row must expose Use frame default, Copy to… and Apply to all")
--- Apply to all promotes Target's 0.70 text opacity to Frame Defaults and clears Target's local override in 1 Undo step.
+    "customized text row must expose Use Frame Defaults, Copy to… and Set as Frame Default")
+assert(textRow.styleDefault._msuf2Label:GetText() == "Use Frame Defaults" and textRow.styleApplyAll._msuf2Label:GetText() == "Set as Frame Default",
+    "the override bar does not read Use Frame Defaults / Set as Frame Default")
+-- Set as Frame Default promotes Target's 0.70 text opacity to Frame Defaults and clears Target's local override in 1 Undo step.
 M.ClearHistory()
 World.FireScript(textRow.styleApplyAll, "OnClick", "LeftButton")
 mw:RunTimers()
 assert(math.abs(db.general.fontTextAlpha - 0.70) < 1e-6 and not (db.target.fontStyle and db.target.fontStyle.fontTextAlpha),
-    "Apply to all did not promote fontTextAlpha to Frame Defaults")
-assert(not textRow.styleDefault:IsShown(), "Apply to all left local style actions visible")
+    "Set as Frame Default did not promote fontTextAlpha to Frame Defaults")
+assert(not textRow.styleDefault:IsShown(), "Set as Frame Default left local style actions visible")
 assert(M.Undo())
 mw:RunTimers()
 assert(math.abs(db.general.fontTextAlpha - 0.85) < 1e-6 and db.target.fontStyle and db.target.fontStyle.fontTextAlpha == true,
     "Undo did not restore prior Frame Default and Target override")
--- Use frame default restores Target to follow Frame Defaults.
+-- Use Frame Defaults restores Target to follow Frame Defaults.
 World.FireScript(ui.currentRows.widgets[opacityRec.key].styleDefault, "OnClick", "LeftButton")
 mw:RunTimers()
 assert(math.abs(opacityWidget._msuf2CommandAction.get() - 0.85) < 1e-6 and not ui.currentRows.widgets[opacityRec.key].styleDefault:IsShown())
@@ -362,7 +367,7 @@ for _, scope in ipairs({ "target", "all frames" }) do
 end
 
 -- Unified per-field bar & text overrides on Party / Raid / Mythic Raid: no greyed-out Custom bar/text style switches;
--- editing any bar or text row writes barStyle/fontStyle directly, exposes Use frame default / Copy to… / Apply to all,
+-- editing any bar or text row writes barStyle/fontStyle directly, exposes Use Frame Defaults / Copy to… / Set as Frame Default,
 -- and Font (SharedMedia) keeps its clear Frame Defaults hover.
 for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
     local c = db["gf_" .. tab.value]
@@ -394,7 +399,7 @@ for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
         tab.value .. " font hover: " .. tostring(M.Widgets.DisabledReasonText(fontWidget)))
 end
 
--- Party bar & text per-field edit + cross-scope Copy to… + Frame Defaults Reset all overrides + Raid Sync.
+-- Party bar & text per-field edit + cross-scope Copy to… + Frame Defaults Reset all own values + Raid Sync.
 local party = assert(M.GroupEditor.Open("party"))
 mw:RunTimers()
 local pGloss, pGlossRec = RevealOn(party, "menu2.opt.bars.global.gloss.health.enabled")
@@ -408,13 +413,13 @@ assert(db.gf_party.healthGlossEnabled == true and db.gf_party.barStyle and db.gf
 local pRow = assert(party.currentRows.widgets[pGlossRec.key])
 assert(pRow.styleDefault:IsVisible() and pRow.styleCopy:IsVisible() and pRow.styleApplyAll:IsVisible())
 
--- Frame Defaults header "Reset all overrides" clears barStyle & fontStyle across Unitframes + Party/Raid in 1 Undo step.
+-- Frame Defaults header "Reset all own values" clears barStyle & fontStyle across Unitframes + Party/Raid in 1 Undo step.
 db.target.fontStyle = { fontTextAlpha = true }
 db.target.fontTextAlpha = 0.55
 assert(M.EditorPilot.Open("all frames") == defaultsUI)
 mw:RunTimers()
 defaultsUI:RefreshSelection()
-assert(defaultsUI.headerAction:IsEnabled(), "Reset all overrides should be enabled when overrides exist")
+assert(defaultsUI.headerAction:IsEnabled(), "Reset all own values should be enabled when own values exist")
 local origPrompt = M.ShowPrompt
 M.ShowPrompt = function(_, opts) if opts and opts.onAccept then opts.onAccept() end end
 M.ClearHistory()
@@ -422,12 +427,12 @@ World.FireScript(defaultsUI.headerAction, "OnClick", "LeftButton")
 M.ShowPrompt = origPrompt
 mw:RunTimers()
 assert(db.gf_party.barStyle == nil and db.target.fontStyle == nil and db.target.fontOverride ~= true,
-    "Reset all overrides did not clear unit and group overrides")
-assert(not defaultsUI.headerAction:IsEnabled(), "Reset all overrides should disable after clearing all overrides")
+    "Reset all own values did not clear unit and group own values")
+assert(not defaultsUI.headerAction:IsEnabled(), "Reset all own values should disable after clearing all own values")
 assert(M.Undo())
 mw:RunTimers()
 assert(db.gf_party.barStyle and db.gf_party.barStyle.healthGlossEnabled == true and db.target.fontStyle.fontTextAlpha == true,
-    "Undo did not restore Reset all overrides")
+    "Undo did not restore Reset all own values")
 
 -- Sync look to all groups: copies visual/style/text/aura/highlight/font categories across Party/Raid/Mythic Raid
 -- in 1 Undo step while preserving each group's Width, Height, Growth, Spacing, Columns and Position.

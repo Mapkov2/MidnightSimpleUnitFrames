@@ -5,9 +5,9 @@ M.GroupEditorSections = Sections
 
 local companionKeys = { ["Pet frames"] = "pets", ["Allied boss frames"] = "friendlyBoss" }
 Sections.CompanionKeys = companionKeys
-Sections.Titles = { pets = "Pet Frames", friendlyBoss = "Friendly Boss Frames" }
+Sections.Titles = { pets = "Pet frames", friendlyBoss = "Friendly boss frames" }
 local owners = {}
-for _, entry in ipairs(M.GroupSpecs.SCOPE_VALUES) do owners[entry.value] = entry.text end
+for _, entry in ipairs(M.GroupSpecs.SCOPE_VALUES) do owners[entry.value] = M.UnitEditorSections.Sentence(entry.text) end
 local companions = { pets = {}, friendlyBoss = {} }
 
 function Sections.TakeCompanion(part, owner)

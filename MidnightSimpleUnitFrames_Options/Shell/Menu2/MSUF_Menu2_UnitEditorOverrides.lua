@@ -1,50 +1,24 @@
 -- Per-field bar and text overrides shared by Unitframes and Party/Raid Frames.
 -- Every customizable bar or text setting is edited directly on the frame; only changed
--- fields detach from Frame Defaults and expose Use frame default, Copy to…, and Apply to all.
+-- fields detach from Frame Defaults and expose Use Frame Defaults, Copy to…, and Set as Frame Default.
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local Overrides = {}
 M.UnitEditorOverrides = Overrides
 local TIP = { hook = true, labelHit = true }
 local families = {
-    { control = "menu2.opt.fonts.global.scope.override.enabled", flag = "fontOverride", label = "Custom text style",
-        legacyLabel = "Use saved text style",
-        legacyTip = "Use this frame's older text settings for values you have not edited individually.",
-        own = "This frame keeps its own text style", ownMany = "These frames keep their own text style",
-        tip = { "Custom text style", "Set a text style for this frame. The font comes from Frame Defaults.", TIP } },
-    { control = "menu2.opt.bars.global.scope.override.enabled", flag = "hlOverride", label = "Custom bar style",
-        legacyLabel = "Use saved bar style",
-        legacyTip = "Use this frame's older bar settings for values you have not edited individually.",
-        own = "This frame keeps its own bar style", ownMany = "These frames keep their own bar style",
-        tip = { "Custom bar style", "Use a separate bar style for these group frames. Turn this off to follow Frame Defaults.", TIP } },
+    { control = "menu2.opt.fonts.global.scope.override.enabled", legacyLabel = "Use saved text style",
+        legacyTip = "Use this frame's older text settings for values you have not edited individually." },
+    { control = "menu2.opt.bars.global.scope.override.enabled", legacyLabel = "Use saved bar style",
+        legacyTip = "Use this frame's older bar settings for values you have not edited individually." },
 }
 local byFlag = { fontOverride = families[1], hlOverride = families[2] }
 Overrides.MASTER_CONTROLS = { [families[1].control] = true, [families[2].control] = true }
-Overrides.SOURCE = "Greyed settings are set in Frame Defaults ›"
 
-function Overrides.Line(flag, scope, own)
-    if not own then return Overrides.SOURCE end
-    local family = byFlag[flag]
-    return (scope == "boss" or scope == "arena" or scope:sub(1, 3) == "gf_") and family.ownMany or family.own
-end
-
-function Overrides.Switch(setting, flag)
-    local family = byFlag[flag]
-    setting.overrideSwitch, setting.label, setting.tip = flag, family.label, family.tip
-    setting.basics, setting.basicRank, setting.detailGroup = true, 0, nil
-    return setting
-end
-
-function Overrides.Copy(master, part)
-    local clone = {}
-    for k, v in pairs(master) do clone[k] = v end
-    clone.key, clone.ownLookCopy = master.key .. "/" .. part.key, true
-    table.insert(part.settings, 1, clone)
-end
-
+-- Names the master switch as its Full list row reads (MarkLegacyMaster).
 function Overrides.Locked(setting)
     local family = byFlag[setting.ownerFlag or setting.page == "opt_fonts" and "fontOverride" or "hlOverride"]
-    return M.Format("Set in Frame Defaults. Turn on \"%s\" to change it here.", M.Tr(family.label))
+    return M.Format("Set in Frame Defaults. Turn on \"%s\" to change it here.", M.Tr(family.legacyLabel))
 end
 
 local NON_STYLE_CONTROLS = {
@@ -60,7 +34,6 @@ local NON_STYLE_CONTROLS = {
 
 local function MarkLegacyMaster(setting, family)
     setting.ownerFlag = nil
-    setting.overrideSwitch = nil
     setting.label = family.legacyLabel
     setting.basics, setting.basicRank = false, nil
     setting.detailGroup = "Frame Defaults"
@@ -139,18 +112,6 @@ function Overrides.RevealShared(ui, control)
     if not dest then return false end
     local owner = M.EditorPilot.Open("all frames")
     return owner and owner:Reveal("all frames", dest.part, dest.setting) or false
-end
-
-function Overrides.OpenShared(ui)
-    local part = ui.partByKey[ui.inspectedKey]
-    if ui.mod.adapter.OpenShared then return ui.mod.adapter.OpenShared(ui, part) end
-    local owner = M.EditorPilot.Open("all frames")
-    if not owner then return false end
-    local index = SharedIndex(ui)
-    local selected = ui.inspectedSetting
-    local dest = selected and index[selected.control]
-    if dest then return owner:Reveal("all frames", dest.part, dest.setting) end
-    return owner:Reveal("all frames", part and part.key or "Health")
 end
 
 function Overrides.Actions(_, _, _, actions) return actions end
@@ -594,7 +555,8 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
         local w = holder:GetWidth() or 300
         local rw = MeasureButton(holder.styleDefault, w * 0.56)
         local cw = MeasureButton(holder.styleCopy, w * 0.38)
-        local aw = MeasureButton(holder.styleApplyAll, w * 0.44)
+        -- Set as Frame Default takes a row of its own where it does not fit beside the others, so it keeps its full label.
+        local aw = MeasureButton(holder.styleApplyAll, w)
         holder.styleDefault:SetWidth(rw)
         holder.styleCopy:SetWidth(cw)
         holder.styleApplyAll:SetWidth(aw)
@@ -612,10 +574,10 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
     end
     local function Build()
         local T = M.Theme
-        local reset = T.Button(holder, "Use frame default", 120, 20, { history = false, noSearch = true })
+        local reset = T.Button(holder, "Use Frame Defaults", 120, 20, { history = false, noSearch = true })
         local copy = T.Button(holder, "Copy to…", 80, 20, { history = false, noSearch = true })
-        local applyAll = T.Button(holder, "Apply to all", 88, 20, { history = false, noSearch = true })
-        M.AddTooltip(applyAll, "Apply to all",
+        local applyAll = T.Button(holder, "Set as Frame Default", 120, 20, { history = false, noSearch = true })
+        M.AddTooltip(applyAll, "Set as Frame Default",
             "Promotes this value to Frame Defaults for all frames that follow defaults. Press Undo to revert.", { hook = true })
         local mark = holder.CreateTexture and holder:CreateTexture(nil, "OVERLAY")
         if mark then
@@ -629,7 +591,7 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
         M.MarkRuntimeControlComponent(applyAll, widget)
         reset:SetScript("OnClick", function()
             if M.BlockCombatAction() or not Available() then return end
-            M.RunWithHistory(M.Tr("Use frame default"), "style-default:" .. scope .. ":" .. field, function()
+            M.RunWithHistory(M.Tr("Use Frame Defaults"), "style-default:" .. scope .. ":" .. field, function()
                 Transfer(scope, nil, nil, kind, field)
             end, scope)
             ui:RefreshSelection()
@@ -639,7 +601,7 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
         end)
         applyAll:SetScript("OnClick", function()
             if M.BlockCombatAction() or not Available() then return end
-            M.RunWithHistory(M.Format("Apply %s to all", M.Tr(setting.label)), "style-apply-all:" .. scope .. ":" .. field, function()
+            M.RunWithHistory(M.Format("Set %s as Frame Default", M.Tr(setting.label)), "style-apply-all:" .. scope .. ":" .. field, function()
                 PromoteToDefault(scope, kind, field)
             end)
             if M.ShowStatusFeedback then

@@ -1299,7 +1299,7 @@ local function RowsForPart(ui, part, width)
     end
     return byPart[width]
 end
-local GROUP_TITLES = { look = "Appearance", shown = "Visibility", colors = "Colors", size = "Size", text = "Text", layer = "Layer" }
+local GROUP_TITLES = { look = "Look", shown = "When shown", colors = "Colors", size = "Size and position", text = "Text", layer = "Layer" }
 -- Headings only help a part of more than six rows, and only over two or more of them; single rows stay loose on top.
 local function TrimHeadings(entries)
     -- Nothing to trim (the common repaint) returns the list untouched, without allocating.

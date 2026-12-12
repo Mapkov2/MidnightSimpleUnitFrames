@@ -2,7 +2,7 @@
 --- Cold-path selection chrome shared by the Unit and Group frame previews.
 ---
 --- Owns the surface that answers "what is selected and where is it": the
---- selection bar (element name, exact X/Y inputs, reset) and Tab cycling, which
+--- selection bar (element name, exact X/Y inputs, the frame's W/H, reset) and Tab cycling, which
 --- reaches an overlapped handle that a click cannot.
 ---
 --- Each preview owns its handles, offsets and section routing, so the surface
@@ -268,10 +268,10 @@ local function MatchesAxisTarget(box, edit)
             or not edit.isSize and MatchesSelectedTarget(box, edit.handle, edit.scope, edit.spec, edit.spell))
 end
 
---- The frame-size provider (SB.SetFrameSize) answers only while no element is selected.
+--- The frame-size provider (SB.SetFrameSize) answers while the frame is the selection: no element selected or inspected.
 local function FrameProvider(box)
     local bar = box._msuf2SelectionBar
-    if bar and not SelectedHandle(box) then return bar.frameSize end
+    if bar and bar.frameSize and not (SelectedHandle(box) or bar.inspectedStatus) then return bar.frameSize end
 end
 
 local function ShowValue(controls, value, enabled, editing)
@@ -283,18 +283,18 @@ local function ShowValue(controls, value, enabled, editing)
     controls:SetAlpha(enabled and 1 or 0.45)
 end
 
--- While a frame provider answers, X/Y carry the frame's W/H: no element is selected, so they are idle.
-local function SetFrameMode(bar, on)
-    bar.frameMode = on
-    bar.axisX.title:SetText(on and "W" or "X")
-    bar.axisY.title:SetText(on and "H" or "Y")
-    local limit = on and 3 or 6
-    local ex, ey = bar.editX, bar.editY
-    ex.isSize, ey.isSize = on, on
-    ex:SetNumeric(on)
-    ey:SetNumeric(on)
-    ex:SetMaxLetters(limit)
-    ey:SetMaxLetters(limit)
+-- W/H keep their place and size and go blank and off while the frame is not the selection, so the bar never jumps. The bar
+-- refreshes on every click, so a field that would show the same paints nothing.
+local function ShowFrameAxis(controls, frame, value, enabled, editing)
+    local text = frame and tostring(value) or ""
+    local on = frame ~= nil and enabled == true and not ConfigLocked()
+    if controls.shownOn == on and (editing == controls.edit or controls.edit:GetText() == text) then return end
+    controls.shownOn = on
+    ShowValue(controls, text, on, editing)
+end
+
+local function Focused(edit)
+    return edit and edit._msuf2Focused and edit
 end
 
 function SB.Refresh(box)
@@ -311,15 +311,13 @@ function SB.Refresh(box)
         size, sizeEnabled = value, enabled
     end
     if size and not named then named = sizeHandle end
-    local frame = not handle and bar.frameSize or nil
+    local frame = FrameProvider(box)
     local width, height, frameEnabled
     if frame then
         width, height, frameEnabled = frame.Read(box)
         if not (width and height) then frame = nil end
     end
-    if (bar.frameMode == true) ~= (frame ~= nil) then SetFrameMode(bar, frame ~= nil) end
-    local editing = bar.editX._msuf2Focused and bar.editX or bar.editY._msuf2Focused and bar.editY
-        or bar.editSize and bar.editSize._msuf2Focused and bar.editSize
+    local editing = Focused(bar.editX) or Focused(bar.editY) or Focused(bar.editSize) or Focused(bar.editW) or Focused(bar.editH)
     if editing and not MatchesAxisTarget(box, editing) then
         editing._msuf2Focused, editing.profile, editing.handle = nil, nil, nil
         editing:ClearFocus()
@@ -334,7 +332,7 @@ function SB.Refresh(box)
         bar.swatch:SetColorTexture(0.30, 0.36, 0.46, 0.55)
         bar.label:SetTextColor(0.55, 0.62, 0.74, 0.90)
     end
-    if not frame and (not editing or editing.isSize) then
+    if not editing or editing.isSize then
         local x, y
         if movable then x, y = ReadOffsets(box, handle) end
         bar.editX:SetText(movable and tostring(Round(box, x)) or "")
@@ -342,9 +340,9 @@ function SB.Refresh(box)
     end
     bar:MSUF2SetEnabled(handle ~= nil and not ConfigLocked(), frame ~= nil)
     if handle and not movable then bar:MSUF2SetAxesEnabled(false) end
-    if frame then
-        ShowValue(bar.axisX, width, frameEnabled, editing)
-        ShowValue(bar.axisY, height, frameEnabled, editing)
+    if bar.axisW then
+        ShowFrameAxis(bar.axisW, frame, width, frameEnabled, editing)
+        ShowFrameAxis(bar.axisH, frame, height, frameEnabled, editing)
     end
     if bar.editSize then
         local shown = size ~= nil
@@ -384,10 +382,7 @@ local function WriteAxis(box, axis, value)
     FrameProvider(box).Write(box, axis, value)
 end
 
-local FRAME_AXIS = { x = "w", y = "h" }
-
 local function CommitAxis(box, axis, raw)
-    if FrameProvider(box) then axis = FRAME_AXIS[axis] or axis end
     local handle = SelectedHandle(box)
     local value = tonumber(raw)
     if axis ~= "x" and axis ~= "y" then
@@ -412,7 +407,6 @@ local function CommitAxis(box, axis, raw)
 end
 
 local function StepAxis(box, axis, delta)
-    if FrameProvider(box) then axis = FRAME_AXIS[axis] or axis end
     if axis ~= "x" and axis ~= "y" then
         local size = ReadAxis(box, axis)
         if size then CommitAxis(box, axis, size + delta) end
@@ -440,18 +434,58 @@ local function AddAlphaStep(group, order, fromAlpha, toAlpha, duration, smoothin
     if step.SetSmoothing then step:SetSmoothing(smoothing) end
 end
 
+-- X/Y pulse when a new element is selected (MSUF2PulseAxes); the other fields never do and build none of it.
+local function AddPulse(controls, T)
+    local titleHolder = controls.titleHolder
+    local attention = PixelLayoutRegion(controls:CreateTexture(nil, "BACKGROUND"))
+    attention:SetAllPoints(controls)
+    attention:SetColorTexture(0.18, 0.70, 1.00, 0.32)
+    attention:SetAlpha(0)
+    attention:Hide()
+    controls.attention = attention
+    if attention.CreateAnimationGroup then
+        local group = TrackedAnimationGroup(attention, T)
+        AddAlphaStep(group, 1, 0, 1, 0.16, "OUT")
+        AddAlphaStep(group, 2, 1, 0, 0.44, "IN_OUT")
+        group:SetScript("OnFinished", function()
+            attention:SetAlpha(0)
+            attention:Hide()
+            titleHolder:SetAlpha(1)
+        end)
+        controls._msuf2AttentionAnim = group
+    end
+    if titleHolder.CreateAnimationGroup then
+        local group = TrackedAnimationGroup(titleHolder, T)
+        AddAlphaStep(group, 1, 1, 0.28, 0.16, "IN")
+        AddAlphaStep(group, 2, 0.28, 1, 0.44, "OUT")
+        group:SetScript("OnFinished", function() titleHolder:SetAlpha(1) end)
+        controls._msuf2TitleAttentionAnim = group
+    end
+
+    function controls:MSUF2Pulse()
+        local group = self._msuf2AttentionAnim
+        if group and group.Stop then group:Stop() end
+        local titleGroup = self._msuf2TitleAttentionAnim
+        if titleGroup and titleGroup.Stop then titleGroup:Stop() end
+        self.titleHolder:SetAlpha(1)
+        if group and group.Play then
+            self.attention:SetAlpha(0)
+            self.attention:Show()
+            group:Play()
+        else
+            self.attention:SetAlpha(0)
+            self.attention:Hide()
+        end
+        if titleGroup and titleGroup.Play then titleGroup:Play() end
+    end
+end
+
 local function BuildAxis(box, bar, axis, caption, anchor, gap)
     local T = Theme(box)
     local colors = (T and T.colors) or {}
     local controls = PixelLayoutRegion(CreateFrame("Frame", nil, bar))
     controls:SetSize(98, 18)
     controls:SetPoint("LEFT", anchor, "RIGHT", gap, 0)
-
-    local attention = PixelLayoutRegion(controls:CreateTexture(nil, "BACKGROUND"))
-    attention:SetAllPoints(controls)
-    attention:SetColorTexture(0.18, 0.70, 1.00, 0.32)
-    attention:SetAlpha(0)
-    attention:Hide()
 
     local function StepButton(delta, glyph)
         local btn = PixelLayoutRegion(CreateFrame("Button", nil, controls, "BackdropTemplate"))
@@ -514,7 +548,7 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
     local plus = StepButton(1, "+")
     plus:SetPoint("LEFT", edit, "RIGHT", 3, 0)
     controls.minusButton, controls.plusButton = minus, plus
-    controls.titleHolder, controls.title, controls.edit, controls.attention = titleHolder, title, edit, attention
+    controls.titleHolder, controls.title, controls.edit = titleHolder, title, edit
 
     function controls:MSUF2SetSelected(selected)
         selected = selected == true
@@ -531,41 +565,7 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
         end
     end
 
-    if attention.CreateAnimationGroup then
-        local group = TrackedAnimationGroup(attention, T)
-        AddAlphaStep(group, 1, 0, 1, 0.16, "OUT")
-        AddAlphaStep(group, 2, 1, 0, 0.44, "IN_OUT")
-        group:SetScript("OnFinished", function()
-            attention:SetAlpha(0)
-            attention:Hide()
-            titleHolder:SetAlpha(1)
-        end)
-        controls._msuf2AttentionAnim = group
-    end
-    if titleHolder.CreateAnimationGroup then
-        local group = TrackedAnimationGroup(titleHolder, T)
-        AddAlphaStep(group, 1, 1, 0.28, 0.16, "IN")
-        AddAlphaStep(group, 2, 0.28, 1, 0.44, "OUT")
-        group:SetScript("OnFinished", function() titleHolder:SetAlpha(1) end)
-        controls._msuf2TitleAttentionAnim = group
-    end
-
-    function controls:MSUF2Pulse()
-        local group = self._msuf2AttentionAnim
-        if group and group.Stop then group:Stop() end
-        local titleGroup = self._msuf2TitleAttentionAnim
-        if titleGroup and titleGroup.Stop then titleGroup:Stop() end
-        self.titleHolder:SetAlpha(1)
-        if group and group.Play then
-            self.attention:SetAlpha(0)
-            self.attention:Show()
-            group:Play()
-        else
-            self.attention:SetAlpha(0)
-            self.attention:Hide()
-        end
-        if titleGroup and titleGroup.Play then titleGroup:Play() end
-    end
+    if axis == "x" or axis == "y" then AddPulse(controls, T) end
     return edit, controls
 end
 
@@ -720,19 +720,29 @@ local function OpenButton(box, bar, btn)
     return btn
 end
 
+-- Two fields at their selected size, each behind a 12 gap: X/Y's slot, and the room W/H take.
+local AXIS_PAIR_WIDTH = 244
+
+local function FollowWidth(bar)
+    if bar._msuf2FollowsWidth then return end
+    bar._msuf2FollowsWidth = true
+    bar:HookScript("OnSizeChanged", function(self, width)
+        if self.fieldWidth ~= width then self.fieldWidth = width self:LayoutFields() end
+    end)
+end
+
 local function AttachBarTooltips(box, bar, resetBtn, editX, editY)
     if not M.AddTooltip then return end
-    M.AddTooltip(resetBtn, "Reset offset", "Puts the selected element back to its default X/Y offset.", { hook = true })
-    local function Tip(offset, frame) return function() return bar.frameMode and frame or offset end end
-    M.AddTooltip(editX, Tip("Exact X offset", "Frame width"), Tip(
+    M.AddTooltip(resetBtn, "Reset position", "Puts the selected element back to its default X/Y offset.", { hook = true })
+    M.AddTooltip(editX, "Exact X offset",
         "Edits the selected child element's local X offset. Positive values move right. Arrow keys and dragging update the same offset.",
-        "Sets the width of this unit frame, the same value as Edit Mode's size field."), { hook = true })
-    M.AddTooltip(editY, Tip("Exact Y offset", "Frame height"), Tip(
+        { hook = true })
+    M.AddTooltip(editY, "Exact Y offset",
         "Edits the selected child element's local Y offset. Positive values move up. Arrow keys and dragging update the same offset.",
-        "Sets the height of this unit frame, the same value as Edit Mode's size field."), { hook = true })
+        { hook = true })
     M.AddTooltip(bar, "Preview bar",
         "Click an element to position it, press Tab to cycle overlapping items, or Ctrl+wheel to zoom.",
-        { hook = true, enabled = function() return not bar.frameMode and not SelectedHandle(box) end })
+        { hook = true, enabled = function() return not (SelectedHandle(box) or FrameProvider(box)) end })
 end
 
 function SB.Create(box, deps)
@@ -760,7 +770,6 @@ function SB.Create(box, deps)
     local editY, stepY = BuildAxis(box, bar, "y", "Y", stepX, 12)
     bar.editX, bar.editY = editX, editY
     bar.axisX, bar.axisY = stepX, stepY
-    bar.frameMode = false
     if DepFn(box, "ReadStatusSize") then
         local caption = Tr(box, "Size")
         bar.editSize, bar.axisSize = BuildAxis(box, bar, "size", caption, stepY, 8)
@@ -777,29 +786,35 @@ function SB.Create(box, deps)
         local sampleShown = sizeShown and self.sampleButton and self.sampleButton:IsShown()
         local sizeWidth = sizeShown and self.axisSize:GetWidth() + 8 or 0
         if sampleShown then sizeWidth = sizeWidth + self.sampleButton:GetWidth() + 8 end
-        local wrap = self.editorNarrow or width < 580 + sizeWidth
-        local wrapSize = sizeShown and wrap and width < 250 + sizeWidth
-        local rows = (wrap and 1 or 0) + (wrapSize and 1 or 0)
+        local frameShown = self.axisW and self.axisW:IsShown()
+        local wrap = self.editorNarrow or width < 580 + (frameShown and AXIS_PAIR_WIDTH or 0) + sizeWidth
+        -- A wrapped row takes X/Y (250 with its insets), then W/H where they fit; fields never shrink, W/H take the next row.
+        local wrapFrame = frameShown and wrap and width < 250 + AXIS_PAIR_WIDTH
+        local lastRow = (frameShown and not wrapFrame) and 250 + AXIS_PAIR_WIDTH or 250
+        local wrapSize = sizeShown and wrap and width < lastRow + sizeWidth
+        local rows = (wrap and 1 or 0) + (wrapFrame and 1 or 0) + (wrapSize and 1 or 0)
         self:SetHeight((withQuick and 48 or 24) + 26 * rows)
         self.label:SetWidth(wrap and math.max(35, math.min(132, width - 210)) or 132)
         self.axisX:ClearAllPoints()
         if wrap then self.axisX:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -26)
         else self.axisX:SetPoint("LEFT", self.label, "RIGHT", 6, 0) end
+        if frameShown then
+            self.axisW:ClearAllPoints()
+            if wrapFrame then self.axisW:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -52)
+            -- Past X/Y's slot, not Y's edge: X/Y grow with a selected element and W/H stay put.
+            else self.axisW:SetPoint("LEFT", self.axisX, "LEFT", AXIS_PAIR_WIDTH, 0) end
+        end
         if sizeShown then
             self.axisSize:ClearAllPoints()
-            if wrapSize then self.axisSize:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -52)
-            else self.axisSize:SetPoint("LEFT", self.axisY, "RIGHT", 8, 0) end
+            if wrapSize then self.axisSize:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -26 * rows)
+            else self.axisSize:SetPoint("LEFT", frameShown and self.axisH or self.axisY, "RIGHT", 8, 0) end
         end
         if sampleShown then
             self.sampleButton:ClearAllPoints()
             self.sampleButton:SetPoint("LEFT", self.axisSize, "RIGHT", 8, 0)
         end
     end
-    if bar.editSize then
-        bar:HookScript("OnSizeChanged", function(self, width)
-            if self.fieldWidth ~= width then self.fieldWidth = width self:LayoutFields() end
-        end)
-    end
+    if bar.editSize then FollowWidth(bar) end
 
     local function BarButton(text, width, opts)
         local btn = (T and T.Button and T.Button(bar, text, width, 18, opts))
@@ -842,15 +857,15 @@ function SB.Create(box, deps)
         ShadeAxis(stepY, enabled)
     end
 
-    -- keepAxes: the caller sets X/Y itself (the frame provider's W/H).
-    function bar:MSUF2SetEnabled(enabled, keepAxes)
+    -- frameSelected: the frame provider answers, so no element offset is there to reset.
+    function bar:MSUF2SetEnabled(enabled, frameSelected)
         enabled = enabled == true
         if self.openButton then Shade(self.openButton, enabled) end
         if self.resetButton then
             Shade(self.resetButton, enabled)
-            self.resetButton:SetShown(not keepAxes or enabled)
+            self.resetButton:SetShown(not frameSelected)
         end
-        if not keepAxes then self:MSUF2SetAxesEnabled(enabled) end
+        self:MSUF2SetAxesEnabled(enabled)
     end
 
     --- Off by default, so the unit and group previews keep "No element
@@ -879,12 +894,28 @@ function SB.Create(box, deps)
     return bar
 end
 
---- Gives the bar frame W/H in place of X/Y while no element is selected. The provider is
+--- Gives the bar the frame's own W/H fields beside X/Y. The provider is
 --- { label, Read(box) -> width, height, enabled; Limits(axis) -> min, max; Write(box, axis, value) } for axis "w" or "h";
---- nil takes the axes back. The caller refreshes the bar.
+--- it answers while the frame is the selection. false keeps W/H in place but off, nil removes them. The caller refreshes the bar.
 function SB.SetFrameSize(box, provider)
     local bar = box and box._msuf2SelectionBar
-    if bar then bar.frameSize = provider end
+    if not bar then return end
+    bar.frameSize = provider or nil
+    local shown = provider ~= nil
+    if shown and not bar.axisW then
+        bar.editW, bar.axisW = BuildAxis(box, bar, "w", "W", bar.axisY, 12)
+        bar.editH, bar.axisH = BuildAxis(box, bar, "h", "H", bar.axisW, 12)
+        if M.AddTooltip then
+            M.AddTooltip(bar.editW, "Frame width", "Sets the width of this unit frame, the same value as Edit Mode's size field.", { hook = true })
+            M.AddTooltip(bar.editH, "Frame height", "Sets the height of this unit frame, the same value as Edit Mode's size field.", { hook = true })
+        end
+        FollowWidth(bar)
+    elseif not bar.axisW or bar.axisW:IsShown() == shown then
+        return
+    end
+    bar.axisW:SetShown(shown)
+    bar.axisH:SetShown(shown)
+    bar:LayoutFields()
 end
 
 --------------------------------------------------------------------------

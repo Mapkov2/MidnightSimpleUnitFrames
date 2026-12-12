@@ -136,37 +136,6 @@ function Rows.PartSwitchReason(ui, scope, setting)
     end
     return reason()
 end
--- An override switch says under its own label what its state means: off, where the greyed settings are set (a link that opens
--- the shared row); on, that the scope keeps its own style (plain text in the color of the lines that lead nowhere).
--- Returns the line's refresh.
-function Rows.OwnLookLink(holder, ui, Active, setting, scope)
-    local rowHeight, T = holder:GetHeight(), M.Theme
-    local link = CreateFrame("Button", nil, holder)
-    local text = T.Font(link, "GameFontHighlightSmall", "", T.colors.accent, "control")
-    text:SetPoint("LEFT", link, "LEFT", 0, 0)
-    link:SetHeight(18)
-    local own
-    link:SetScript("OnEnter", function() text:SetTextColor(1, 1, 1, 1) end)
-    link:SetScript("OnLeave", function() local c = T.colors.accent text:SetTextColor(c[1], c[2], c[3], c[4] or 1) end)
-    link:SetScript("OnClick", function()
-        if Active() and not own and not M.BlockCombatAction() then M.UnitEditorOverrides.OpenShared(ui) end
-    end)
-    -- Under the switch's label (the 36 unit track and its 8 unit gap) and close to it: the line reads as that switch's, not as
-    -- a heading of the rows below.
-    link:SetPoint("TOPLEFT", holder, "TOPLEFT", 44, 10 - rowHeight)
-    holder:SetHeight(rowHeight + 10)
-    holder.inheritedSource = link
-    return function()
-        local now = M.GlobalPage.ScopeHasOverride(scope, setting.overrideSwitch) and true or false
-        if now == own then return end
-        own = now
-        local color = own and T.colors.muted or T.colors.accent
-        T.SetTranslatedText(text, M.Tr(M.UnitEditorOverrides.Line(setting.overrideSwitch, scope, own)))
-        text:SetTextColor(color[1], color[2], color[3], color[4] or 1)
-        link:SetWidth(math.max(24, (text:GetStringWidth() or 0) + 6))
-        link:EnableMouse(not own)
-    end
-end
 -- A greyed row names the switch it waits for at the right end of its own label line ("needs Health gradient ›"). The name is
 -- a link that reveals that switch; the page's own reason (W.TurnOnReason / TurnOffReason) hands it back as data: the label
 -- as the page wrote it and true when the switch must be off ("value" when a dropdown value gates the row), whatever language
@@ -181,7 +150,7 @@ end
 local SHORTENED = { "Show ", "Enable " }
 local function Names(setting, label)
     local name = setting.label
-    if setting.kind ~= "toggle" or setting.ownLookCopy or type(name) ~= "string" then return end
+    if setting.kind ~= "toggle" or type(name) ~= "string" then return end
     if M.Tr(name) == label then return true end
     if not setting.plainLabel then return end
     local lower = name:sub(1, 1):lower() .. name:sub(2)
@@ -360,13 +329,11 @@ function Rows.FrameCover(host, over, ui, locked, dim, scope)
         host:SetAlpha(dim and 0.45 or 1)
     end
 end
--- The refresh every unit-editor row shares: the row's refreshers, then the override switch's line or the reason link. Runs once now
+-- The refresh every unit-editor row shares: the row's refreshers, then the reason link. Runs once now
 -- and on every show. old/invoke give the disabled reason for the reason link; frameScope is the scope whose frame gate speaks for
 -- the row: while that frame is off its reason is the only one and names no switch, so there is no link to build, and the row's own
 -- scope puts a cover over the row that leads to the frame's switch, and so does a row that names its frame (ownFrame, decl.frame).
 function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, invoke, frameScope, ownFrame)
-    local line
-    if setting.overrideSwitch and scope ~= "all frames" then line = Rows.OwnLookLink(holder, ui, Active, setting, scope) end
     local needs
     local function Refresh()
         if not Active() then return end
@@ -377,8 +344,7 @@ function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, 
             Rows.FrameCover(holder, holder, ui, locked, widget._msuf2AppliedEnabled == nil, frameScope)
         end
         local greyed = widget._msuf2AppliedEnabled == false and not locked
-        if line then line()
-        elseif old and (greyed or needs) then
+        if old and (greyed or needs) then
             local text, goal
             if greyed then text, goal = Rows.NeedsText(ui, setting, old, invoke) end
             needs = Rows.NeedsLine(holder, needs, text, goal, ui, widget)
