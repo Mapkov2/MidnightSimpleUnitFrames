@@ -3,6 +3,7 @@ local M = MSUF.MSUF2
 local H = M.PreviewHelpers
 local FILE = "Shell/Menu2/MSUF_Menu2_Preview_Chrome.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", FILE, MSUF.Util)
 local Fallbacks, min = M.Fallbacks, math.min
 local WHITE8X8 = "Interface\\Buttons\\WHITE8X8"
 local shared = H._Shared
@@ -173,7 +174,7 @@ local SETTINGS_ICON_RECTS = {
 }
 -- One flat white rectangle of a glyph drawn from rects, placed at (x, y) from the point.
 local function AddFlatRect(button, width, height, point, x, y)
-    local tex = PixelLayoutRegion(button:CreateTexture(nil, "ARTWORK", nil, 6))
+    local tex = PixelLayoutLeaf(button:CreateTexture(nil, "ARTWORK", nil, 6))
     tex:SetTexture(WHITE8X8)
     tex:SetSize(width, height)
     tex:SetPoint(point, button, point, x, y)
@@ -200,6 +201,63 @@ local function PaintPreviewSettingsIcon(button, hover)
     end
 end
 
+local GEAR_BG = { 0.010, 0.022, 0.040, 0.96 }
+local GEAR_BR = { 0.160, 0.560, 0.720, 0.92 }
+local function PaintPreviewGear(self, hover)
+    local T = self._msuf2GearTheme or M.Theme
+    local mul = hover and 1.10 or 1
+    if self._fill then
+        if T and T.SetFillGradient then
+            T.SetFillGradient(self._fill, GEAR_BG, 0.12, -0.18)
+        else
+            self._fill:SetVertexColor(GEAR_BG[1], GEAR_BG[2], GEAR_BG[3], GEAR_BG[4])
+        end
+    elseif self.SetBackdropColor then
+        self:SetBackdropColor(GEAR_BG[1], GEAR_BG[2], GEAR_BG[3], GEAR_BG[4])
+    end
+    if self._edge then
+        self._edge:SetVertexColor(min(GEAR_BR[1] * mul, 1), min(GEAR_BR[2] * mul, 1), min(GEAR_BR[3] * mul, 1), GEAR_BR[4])
+    elseif self.SetBackdropBorderColor then
+        self:SetBackdropBorderColor(GEAR_BR[1], GEAR_BR[2], GEAR_BR[3], GEAR_BR[4])
+    end
+    PaintPreviewSettingsIcon(self, hover)
+end
+local function EnsurePreviewGearVisuals(gear)
+    if gear._msuf2GearVisualsReady then return end
+    gear._msuf2GearVisualsReady = true
+    local T = gear._msuf2GearTheme or M.Theme
+    if T and T.CreateSuperellipseLayers then
+        local fill, edge = T.CreateSuperellipseLayers(gear, "_msuf2PreviewGear", 2, "BACKGROUND", "BORDER")
+        gear._fill, gear._edge = fill, edge
+    elseif gear.SetBackdrop then
+        FlatBackdrop(gear)
+    end
+    CreatePreviewSettingsIcon(gear)
+    PaintPreviewGear(gear, false)
+end
+local function PreviewGearOnEnter(self)
+    EnsurePreviewGearVisuals(self)
+    PaintPreviewGear(self, true)
+    if GameTooltip then
+        local tr = self._msuf2GearTr or M.Tr or Fallbacks.Identity
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(tr("Open settings"), 1, 1, 1)
+        GameTooltip:Show()
+    end
+end
+local function PreviewGearOnLeave(self)
+    if self._msuf2GearVisualsReady then PaintPreviewGear(self, false) end
+    if GameTooltip then GameTooltip:Hide() end
+end
+local function PreviewGearOnClick(self)
+    local h = self._handle
+    local fn = self._openSettings
+    if type(fn) == "function" then fn(h, "gear") end
+end
+local function PreviewGearOnShow(self)
+    EnsurePreviewGearVisuals(self)
+end
+
 function H.EnsurePreviewHandleGear(handle, opts)
     opts = opts or {}
     if not handle then return nil end
@@ -212,51 +270,18 @@ function H.EnsurePreviewHandleGear(handle, opts)
         gear:SetSize(18, 18)
         gear:SetPoint("BOTTOMLEFT", handle, "TOPRIGHT", -8, -8)
         if gear.SetHitRectInsets then gear:SetHitRectInsets(-2, -2, -2, -2) end
-        if T and T.CreateSuperellipseLayers then
-            local fill, edge = T.CreateSuperellipseLayers(gear, "_msuf2PreviewGear", 2, "BACKGROUND", "BORDER")
-            gear._fill, gear._edge = fill, edge
-        elseif gear.SetBackdrop then
-            FlatBackdrop(gear)
-        end
-        CreatePreviewSettingsIcon(gear)
-        local bg, br = { 0.010, 0.022, 0.040, 0.96 }, { 0.160, 0.560, 0.720, 0.92 }
-        local function Paint(self, hover)
-            local mul = hover and 1.10 or 1
-            if self._fill then
-                if T and T.SetFillGradient then T.SetFillGradient(self._fill, bg, 0.12, -0.18) else self._fill:SetVertexColor(bg[1], bg[2], bg[3], bg[4]) end
-            elseif self.SetBackdropColor then
-                self:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
-            end
-            if self._edge then
-                self._edge:SetVertexColor(min(br[1] * mul, 1), min(br[2] * mul, 1), min(br[3] * mul, 1), br[4])
-            elseif self.SetBackdropBorderColor then
-                self:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
-            end
-            PaintPreviewSettingsIcon(self, hover)
-        end
-        gear:SetScript("OnEnter", function(self)
-            Paint(self, true)
-            if GameTooltip then
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(tr("Open settings"), 1, 1, 1)
-                GameTooltip:Show()
-            end
-        end)
-        gear:SetScript("OnLeave", function(self)
-            Paint(self, false)
-            if GameTooltip then GameTooltip:Hide() end
-        end)
-        gear:SetScript("OnClick", function(self)
-            local h = self._handle
-            local fn = self._openSettings
-            if type(fn) == "function" then fn(h, "gear") end
-        end)
-        Paint(gear, false)
+        gear._msuf2GearTheme = T
+        gear._msuf2GearTr = tr
+        gear:SetScript("OnEnter", PreviewGearOnEnter)
+        gear:SetScript("OnLeave", PreviewGearOnLeave)
+        gear:SetScript("OnClick", PreviewGearOnClick)
+        gear:SetScript("OnShow", PreviewGearOnShow)
         gear:Hide()
         handle._msuf2SettingsGear = gear
     end
     gear._handle = handle
     gear._openSettings = opts.openSettings
+    if opts.shown == true then EnsurePreviewGearVisuals(gear) end
     gear:SetShown(opts.shown == true)
     return gear
 end

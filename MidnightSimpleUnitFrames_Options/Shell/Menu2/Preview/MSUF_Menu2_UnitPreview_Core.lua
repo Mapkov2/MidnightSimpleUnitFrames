@@ -46,7 +46,7 @@ function Core.ClampLayer(v, fallback)
     return v
 end
 function Core.PlaceHandle(handle, target, pad)
-    if not handle or not target or not target.GetCenter then return end
+    if not handle or handle._msuf2ReadOnlyHandle or not target or not target.GetCenter then return end
     handle:ClearAllPoints()
     handle:SetPoint("CENTER", target, "CENTER", pad or 0, 0)
     handle:SetShown(target:IsShown())

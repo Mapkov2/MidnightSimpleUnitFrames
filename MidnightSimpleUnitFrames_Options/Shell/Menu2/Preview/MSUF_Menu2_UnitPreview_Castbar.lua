@@ -312,12 +312,14 @@ local function PlaceCastTextHandle(st, handle, region, shown, minWidth)
         CastHandleOptions(st.box, st.box._castHandleScale)) then st.PlaceHandle(handle, region) end
 end
 local function PlaceCastTimeHandle(st)
+    if st.box._msuf2ReadOnlyPreview then return end
     local frame = st.box._castScene and st.box._castScene:Frame()
     if frame then PlaceCastTextHandle(st, st.box.handleCastbarTime, frame.timeText, CastbarShowTime(st.key, st.g), 28) end
 end
 --- Icon, spell, target and time handles follow the scene's own regions; the castbar handle follows the slot.
 local function PlaceCastbarHandles(st, frame)
     local box, g, key = st.box, st.g, st.key
+    if box._msuf2ReadOnlyPreview then return end
     local scale = st.scale * (box._mockCastFrameScale or 1)
     box._castHandleScale = scale
     local icon = frame.icon

@@ -40,7 +40,11 @@ local function InCombatLocked()
     return (InCombatLockdown and InCombatLockdown()) and true or false
 end
 local function Propagate(frame, propagate)
-    if frame and frame.SetPropagateKeyboardInput then frame:SetPropagateKeyboardInput(propagate == true) end
+    if not (frame and frame.SetPropagateKeyboardInput) then return end
+    local want = propagate == true
+    if want and frame._msuf2PropagateKeyboard == true then return end
+    frame._msuf2PropagateKeyboard = want
+    frame:SetPropagateKeyboardInput(want)
 end
 -- Every preview key path (arrows, Tab, Esc) sets the propagation through here: addon code may not call it in combat.
 local function SetKeyboardPropagate(frame, propagate)

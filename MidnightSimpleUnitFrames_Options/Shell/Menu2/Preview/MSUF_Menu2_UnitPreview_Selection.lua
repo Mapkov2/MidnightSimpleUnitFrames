@@ -195,13 +195,39 @@ local function EnsureHandleGear(handle, shown)
     }
     return gear
 end
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", "Menu2/UnitPreview_Selection", MSUF.Util)
+local function EnsureHandleSelBorder(h)
+    local border = h._selBorder
+    if border then return border end
+    border = PixelLayoutLeaf(CreateFrame("Frame", nil, h))
+    border:SetPoint("TOPLEFT", h, "TOPLEFT", -1, 1)
+    border:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", 1, -1)
+    border:SetFrameLevel((h.GetFrameLevel and h:GetFrameLevel() or 0) + 1)
+    for side, spec in pairs(ViewHandles.HANDLE_BORDER_SPECS) do
+        local line = PixelLayoutLeaf(border:CreateTexture(nil, "OVERLAY"))
+        line:SetColorTexture(0.30, 0.58, 0.95, 0.70)
+        line:SetPoint(spec[1])
+        line:SetPoint(spec[2])
+        line[spec[3]](line, 1)
+        border[side] = line
+    end
+    h._selBorder = border
+    return border
+end
 local function PaintHandle(h, isSel, guidesOn)
     local isHover = h._hovering == true
-    if h._selBorder then
-        if guidesOn and isSel then h._selBorder:Show() else h._selBorder:Hide() end
+    local isDrag = h._dragging == true
+    local gear = h._msuf2SettingsGear
+    local state = (guidesOn and 1 or 0) + (isSel and 2 or 0) + (isHover and 4 or 0) + (isDrag and 8 or 0)
+        + (gear and 16 or 0)
+    if h._msuf2PaintedState == state then return end
+    h._msuf2PaintedState = state
+    if guidesOn and isSel then
+        EnsureHandleSelBorder(h):Show()
+    elseif h._selBorder then
+        h._selBorder:Hide()
     end
     local c = h._color or { 0.7, 0.8, 1.0 }
-    local isDrag = h._dragging == true
     local visualOnly = h._fields and h._fields.visualOnly == true
     if h.tex then
         local a = guidesOn and (isDrag and 0.18 or (isHover and 0.14 or (visualOnly and isSel and 0.06 or 0))) or 0
@@ -212,12 +238,12 @@ local function PaintHandle(h, isSel, guidesOn)
         h.edge:SetColorTexture(c[1], c[2], c[3], a)
     end
     if h.SetAlpha then h:SetAlpha(1) end
-    if h._msuf2SettingsGear then h._msuf2SettingsGear:SetShown(guidesOn and isSel) end
+    if gear then gear:SetShown(guidesOn and isSel) end
 end
 local function RefreshHandleSelectionVisuals(box)
     if not box then return end
     if not box._selectedHandle and Preview.RestoreQueuedHandle(box) then return end
-    local guidesOn = PreviewGuidesVisible(box)
+    local guidesOn = PreviewGuidesVisible(box) and not box._msuf2HideSelectionHighlight
     local selected = box._selectedHandle
     if selected and selected.IsShown and not selected:IsShown() then
         selected = nil
@@ -252,7 +278,7 @@ end
 local function RefreshHandleDeselected(box, previous)
     if Preview.RestoreQueuedHandle(box) then return end
     if PreviewHelpers.RefreshSelectedLayerButtons then PreviewHelpers.RefreshSelectedLayerButtons(box, nil, "layerButtons") end
-    if previous then PaintHandle(previous, false, PreviewGuidesVisible(box)) end
+    if previous then PaintHandle(previous, false, PreviewGuidesVisible(box) and not box._msuf2HideSelectionHighlight) end
     UpdateHandleHint(box, nil)
 end
 local function CommitHandleMove(handle, reason)

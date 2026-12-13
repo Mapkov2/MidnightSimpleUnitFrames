@@ -223,61 +223,72 @@ local function ResumeSelection(box)
     box._selectedHandle = handle
     return handle
 end
--- only: the handle a deselect left, the one handle whose look changes (the pass over every handle is about 49 handles of nothing).
-local function RefreshHandleSelection(box, only)
+local function PaintHandleSelectionVisual(handle, selected, guidesOn)
+    local color = handle._color or HANDLE_FALLBACK_COLOR
+    local isSelected = handle == selected
+    local isHover = handle._hovering == true
+    local isDrag = handle._dragging == true
+    local visualState = (guidesOn and 1 or 0) + (isSelected and 2 or 0) + (isHover and 4 or 0)
+        + (isDrag and 8 or 0) + (handle._locked and 16 or 0) + (handle._cfgText and 32 or 0)
+    local r, g, b = color[1], color[2], color[3]
+    if handle._msufGFSelectionVisualState == visualState
+        and handle._msufGFSelectionVisualR == r
+        and handle._msufGFSelectionVisualG == g
+        and handle._msufGFSelectionVisualB == b then
+        return
+    end
+    handle._msufGFSelectionVisualState = visualState
+    handle._msufGFSelectionVisualR = r
+    handle._msufGFSelectionVisualG = g
+    handle._msufGFSelectionVisualB = b
+    if handle._selectFill then handle._selectFill:SetColorTexture(r, g, b, guidesOn and (isDrag and 0.18 or (isHover and 0.14 or 0)) or 0) end
+    local selectBorder = handle._selectBorder
+    if selectBorder then
+        local borderShown = guidesOn and (isSelected or isHover)
+        if borderShown then
+            PixelLayoutRegion(selectBorder, "SetBackdrop", GUIDE_BACKDROP)
+            selectBorder:SetBackdropColor(0, 0, 0, 0)
+        end
+        selectBorder:SetShown(borderShown)
+        selectBorder:SetBackdropBorderColor(r, g, b, isSelected and 0.70 or 0.72)
+    end
+    -- A text handle never shows its own box, only its select border.
+    if not handle._cfgText then
+        if guidesOn then PixelLayoutRegion(handle, "SetBackdrop", GUIDE_BACKDROP) end
+        local borderAlpha = guidesOn and (isSelected and 0.70 or (isHover and 0.85 or (handle._locked and 0.55 or 0.95))) or 0
+        handle:SetBackdropBorderColor(r, g, b, borderAlpha)
+        handle:SetBackdropColor(r * 0.12, g * 0.12, b * 0.12, guidesOn and 0.42 or 0)
+    end
+    -- The gear's help tooltip comes with its record, which may still wait for a reader: register it first.
+    if guidesOn and isSelected then M.RuntimeControlCatalog.RunDeferredFor(handle) end
+    if handle._msuf2SettingsGear then handle._msuf2SettingsGear:SetShown(guidesOn and isSelected) end
+end
+-- only / other: the one or two handles whose selection or hover state changed
+-- (avoids scanning all ~49 handles when guides visibility stayed unchanged).
+local function RefreshHandleSelection(box, only, other)
     if not box then return end
     local selected = box._selectedHandle
-    local guidesOn = M.gfPreviewLayerVisible and M.gfPreviewLayerVisible.guides == true
+    local guidesOn = M.gfPreviewLayerVisible and M.gfPreviewLayerVisible.guides == true and not box._msuf2HideSelectionHighlight
+    local clearedHidden = false
     if selected and selected.IsShown and not selected:IsShown() then
         selected = nil
         box._selectedHandle = nil
+        clearedHidden = true
     end
     local resumed = ResumeSelection(box)
     if resumed then selected = resumed end
     if PreviewHelpers.RefreshSelectedLayerButtons then
         PreviewHelpers.RefreshSelectedLayerButtons(box, selected, "_layerButtons")
     end
-    local handles = box._handleList or {}
-    for i = 1, only and 1 or #handles do
-        local handle = only or handles[i]
-        if handle then
-            local color = handle._color or HANDLE_FALLBACK_COLOR
-            local isSelected = handle == selected
-            local isHover = handle._hovering == true
-            local isDrag = handle._dragging == true
-            local visualState = (guidesOn and 1 or 0) + (isSelected and 2 or 0) + (isHover and 4 or 0)
-                + (isDrag and 8 or 0) + (handle._locked and 16 or 0) + (handle._cfgText and 32 or 0)
-            local r, g, b = color[1], color[2], color[3]
-            if handle._msufGFSelectionVisualState ~= visualState
-                or handle._msufGFSelectionVisualR ~= r
-                or handle._msufGFSelectionVisualG ~= g
-                or handle._msufGFSelectionVisualB ~= b then
-                handle._msufGFSelectionVisualState = visualState
-                handle._msufGFSelectionVisualR = r
-                handle._msufGFSelectionVisualG = g
-                handle._msufGFSelectionVisualB = b
-                if handle._selectFill then handle._selectFill:SetColorTexture(r, g, b, guidesOn and (isDrag and 0.18 or (isHover and 0.14 or 0)) or 0) end
-                local selectBorder = handle._selectBorder
-                if selectBorder then
-                    local borderShown = guidesOn and (isSelected or isHover)
-                    if borderShown then
-                        PixelLayoutRegion(selectBorder, "SetBackdrop", GUIDE_BACKDROP)
-                        selectBorder:SetBackdropColor(0, 0, 0, 0)
-                    end
-                    selectBorder:SetShown(borderShown)
-                    selectBorder:SetBackdropBorderColor(r, g, b, isSelected and 0.70 or 0.72)
-                end
-                -- A text handle never shows its own box, only its select border.
-                if not handle._cfgText then
-                    if guidesOn then PixelLayoutRegion(handle, "SetBackdrop", GUIDE_BACKDROP) end
-                    local borderAlpha = guidesOn and (isSelected and 0.70 or (isHover and 0.85 or (handle._locked and 0.55 or 0.95))) or 0
-                    handle:SetBackdropBorderColor(r, g, b, borderAlpha)
-                    handle:SetBackdropColor(r * 0.12, g * 0.12, b * 0.12, guidesOn and 0.42 or 0)
-                end
-                -- The gear's help tooltip comes with its record, which may still wait for a reader: register it first.
-                if guidesOn and isSelected then M.RuntimeControlCatalog.RunDeferredFor(handle) end
-                if handle._msuf2SettingsGear then handle._msuf2SettingsGear:SetShown(guidesOn and isSelected) end
-            end
+    if (only or other) and box._msufGFSelectionGuidesOn == guidesOn and not clearedHidden and not resumed then
+        if only then PaintHandleSelectionVisual(only, selected, guidesOn) end
+        if other and other ~= only then PaintHandleSelectionVisual(other, selected, guidesOn) end
+    else
+        box._msufGFSelectionGuidesOn = guidesOn
+        local handles = box._handleList or {}
+        for i = 1, #handles do
+            local handle = handles[i]
+            if handle then PaintHandleSelectionVisual(handle, selected, guidesOn) end
         end
     end
     UpdateHint(box)

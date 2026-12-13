@@ -223,7 +223,10 @@ function H.RestoreGroupSceneHandles(box, force, keepSpellSamples)
             and not (keepSpellSamples and visual._msufMenuSpellSample) then
             visual:SetParent(geometry.parent)
             if geometry.scale then visual:SetScale(geometry.scale) end
-            if geometry.level then visual:SetFrameLevel(geometry.level) end
+            if geometry.level then
+                visual._msuf2PreviewFrameLevel = nil
+                visual:SetFrameLevel(geometry.level)
+            end
             visual:ClearAllPoints()
             for i = 1, geometry.count do
                 local point = geometry.points[i]

@@ -187,10 +187,12 @@ local function FinalizeRangeFade(scene)
         local bar = mock[PREDICTION_BAR_FIELDS[i]]
         if bar and bar.SetAlpha then bar:SetAlpha((tonumber(bar._msufA) or 1) * healthMul) end
     end
-    for i = 1, #(box._handleList or {}) do
-        local handle = box._handleList[i]
-        if handle and handle.SetAlpha and handle.GetParent and handle:GetParent() ~= mock then
-            handle:SetAlpha((handle.GetAlpha and handle:GetAlpha() or 1) * wholeFrameMul)
+    if wholeFrameMul ~= 1 then
+        for i = 1, #(box._handleList or {}) do
+            local handle = box._handleList[i]
+            if handle and handle.SetAlpha and handle.GetParent and handle:GetParent() ~= mock then
+                handle:SetAlpha((handle.GetAlpha and handle:GetAlpha() or 1) * wholeFrameMul)
+            end
         end
     end
 end

@@ -247,21 +247,25 @@ local function ApplyPreviewStatus(frame, kind, index, role, scene, sample)
     runtime.PaintSampleIdentityTexts(frame, status, sample)
     runtime.PaintSampleIndicators(frame, status, sample)
     runtime.PaintSceneStatus(frame, status, sample.statusSelection, sample)
+    local statusLayerOn = PreviewLayerOn("status", scene)
+    local fgAlpha = frame._msufAlphaLastFG or 1
     for i = 1, #regions do
       local row = regions[i]
       local region = frame[row.field]
       if region then
         if row.field == "layerStatusText" then
-          runtime.PaintLayerStatus(frame, status, row.shown == true and PreviewLayerOn("status", scene), false)
+          runtime.PaintLayerStatus(frame, status, row.shown == true and statusLayerOn, false)
         else
-          if row.text ~= nil then region:SetText(row.text)
+          if row.text ~= nil then
+            region:SetText(row.text)
           elseif row.texture then
             region:SetTexture(row.texture)
             region:SetTexCoord(row.l or 0, row.r or 1, row.t or 0, row.b or 1)
           end
-          region:SetShown(row.shown == true and PreviewLayerOn("status", scene))
+          local wantShown = row.shown == true and statusLayerOn
+          if region:IsShown() ~= wantShown then region:SetShown(wantShown) end
         end
-        region:SetAlpha((region._msufStatusAlpha or 1) * (frame._msufAlphaLastFG or 1))
+        region:SetAlpha((region._msufStatusAlpha or 1) * fgAlpha)
       end
     end
     return

@@ -84,6 +84,7 @@ end
 --- the handles after the values changed width.
 function Stage.PlaceValueTextHandles(st)
     local box, mock = st.box, st.mock
+    if box._msuf2ReadOnlyPreview then return end
     -- Under reverse order the configured left slot renders on the physical
     -- right FontString (and vice versa); pair each slot handle with the
     -- FontString that actually shows its content so drags edit visible text.
@@ -96,6 +97,7 @@ function Stage.PlaceValueTextHandles(st)
 end
 function Stage.PlaceClassPowerTextHandle(st)
     local box, max = st.box, st.max
+    if box._msuf2ReadOnlyPreview then return end
     local scene = box._cpScene
     local text = scene and scene.CP and scene.CP.text
     if not (text and text:IsShown()) then
@@ -209,6 +211,7 @@ local function MakeResourceHandle(box, spec)
 end
 local function PlaceResourceHandles(st)
     local box, body = st.box, st.mock._body
+    if box._msuf2ReadOnlyPreview then return end
     for i = 1, #RESOURCE_HANDLES do
         local spec = RESOURCE_HANDLES[i]
         local a, b, c = body[spec[7]], spec[8] and body[spec[8]], spec[9] and body[spec[9]]
@@ -282,7 +285,10 @@ function Stage.RenderSceneHandles(st, Preview)
         and (overlay:IsShown() or (specOn and overlayCfg ~= nil and overlayCfg.enabled == true))
     box._previewDispelSymbolAvailable = symbol ~= nil
         and (symbol:IsShown() or (specOn and symbolCfg ~= nil and symbolCfg.enabled == true))
-    for i, handle in pairs(box.texLayerHandles) do PlaceOver(st, handle, mock.texLayers and mock.texLayers[i]) end
+    for i, handle in pairs(box.texLayerHandles) do
+        local holder = mock.texLayers and mock.texLayers[i]
+        if holder and holder.motion and holder.motion.style then handle:Hide() else PlaceOver(st, handle, holder) end
+    end
     for _, statusSpec in pairs(st.D.STATUS_PREVIEW) do
         local id = statusSpec.id
         local region, handle = mock.icons[id], box.statusHandles[id]
@@ -365,21 +371,25 @@ function Stage.FinalizeLayersAndHandles(st)
     available.trinket = st.trinketAvailable == true
     available.texLayer = conf.texLayerEnabled == true or conf.texLayer2Enabled == true or conf.texLayer3Enabled == true
     available.bounds = true
-    if box.sidebar:IsShown() then box:PaintLayerRail() else box._msuf2LayerRailStale = true end
-    PreviewHelpers.RefreshSampleEffectHint(box)
-    local nameHandleW = mock.nameText:GetStringWidth() + 10
-    if mock.totInlineSep and mock.totInlineSep:IsShown() then
-        nameHandleW = nameHandleW + mock.totInlineSep:GetStringWidth() + mock.totInlineText:GetStringWidth() + st.S(8)
+    if box.sidebar then
+        if box.sidebar:IsShown() then box:PaintLayerRail() else box._msuf2LayerRailStale = true end
     end
-    box.handleName:SetSize(st.max(46, nameHandleW), st.max(18, mock.nameText:GetStringHeight() + 6))
-    if not st.UnitPreviewText.PlaceHandleAroundRegions(box.handleName, canvas,
-        HandleRegionList(box, "name", mock.nameText, mock.totInlineSep, mock.totInlineText), 3,
-        TextHandleOptions(box, st.scale)) then st.PlaceHandle(box.handleName, mock.nameText) end
-    PlaceTextSlotHandle(st, box.handleRaidGroupName, mock.raidGroupNameText, "raidGroupName")
-    st.hpHandlesReversed = st.R.TextScopeGet(key, "hpTextReverse", false) == true
-    st.hpTextMovesTogether = st.UnitPreviewTextMovesTogether(key, "hp")
-    st.powerTextMovesTogether = st.UnitPreviewTextMovesTogether(key, "power")
-    Stage.PlaceValueTextHandles(st)
+    PreviewHelpers.RefreshSampleEffectHint(box)
+    if not box._msuf2ReadOnlyPreview then
+        local nameHandleW = mock.nameText:GetStringWidth() + 10
+        if mock.totInlineSep and mock.totInlineSep:IsShown() then
+            nameHandleW = nameHandleW + mock.totInlineSep:GetStringWidth() + mock.totInlineText:GetStringWidth() + st.S(8)
+        end
+        box.handleName:SetSize(st.max(46, nameHandleW), st.max(18, mock.nameText:GetStringHeight() + 6))
+        if not st.UnitPreviewText.PlaceHandleAroundRegions(box.handleName, canvas,
+            HandleRegionList(box, "name", mock.nameText, mock.totInlineSep, mock.totInlineText), 3,
+            TextHandleOptions(box, st.scale)) then st.PlaceHandle(box.handleName, mock.nameText) end
+        PlaceTextSlotHandle(st, box.handleRaidGroupName, mock.raidGroupNameText, "raidGroupName")
+        st.hpHandlesReversed = st.R.TextScopeGet(key, "hpTextReverse", false) == true
+        st.hpTextMovesTogether = st.UnitPreviewTextMovesTogether(key, "hp")
+        st.powerTextMovesTogether = st.UnitPreviewTextMovesTogether(key, "power")
+        Stage.PlaceValueTextHandles(st)
+    end
     st.R.ApplyPreviewTextFocus(box, canvas, mock)
     st.ApplyPreviewLayerVisibility(box)
     st.RefreshHandleSelectionVisuals(box)

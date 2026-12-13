@@ -166,6 +166,11 @@ function BoxBuild.Chrome(box, s)
         PreviewHelpers.EnsurePreviewControlsHint(box, canvas, { M = M2, T = T, Tr = TR })
     end
     ViewChrome.CreatePreviewAnimationButton(box)
+    if box._msuf2ReadOnlyPreview == true then
+        box.layerVisibility = {}
+        box.layerButtons = {}
+        return
+    end
     -- Layer chips flow along the bottom instead of holding a fixed column: the
     -- canvas keeps the full box width, and the rail only claims the rows it
     -- actually fills. `box.sidebar` stays the field name because the compact
@@ -186,6 +191,27 @@ function BoxBuild.Chrome(box, s)
     box.layerVisibility = {}
     box.layerButtons = {}
     s.sidebar = sidebar
+end
+local function InitLayerVisibility(box)
+    for i = 1, #PREVIEW_LAYERS do
+        local def = PREVIEW_LAYERS[i]
+        -- Bounds are an optional measurement overlay, not part of the frame's
+        -- configured visual. Keep the real frame outline visible and start the
+        -- separate cyan measurement guide hidden.
+        if def.key == "guides" then
+            box.layerVisibility[def.key] = ViewChrome.PreviewGuidesEnabled()
+        elseif def.key == "bounds" or PreviewHelpers.IsSampleEffectLayer(def.key) then
+            -- Sample-effect layers (dispel overlay/symbol) stay off until a chip click or their open settings
+            -- section asks for them; Bounds is the cyan measurement guide.
+            box.layerVisibility[def.key] = false
+        else
+            box.layerVisibility[def.key] = true
+        end
+    end
+end
+local function ReturnZero() return 0 end
+local function ApplyUnitDockedPreviewLayout(self, bottomInset)
+    return PreviewHelpers.ApplyDockedPreviewLayout(self, self.sidebar, self.canvas, bottomInset, false)
 end
 function BoxBuild.LayerRail(box, s)
     local colors, chrome, sidebar, sideW = s.colors, s.chrome, s.sidebar, s.sideW
@@ -262,20 +288,9 @@ function BoxBuild.LayerRail(box, s)
         end,
         OnLeave = function(_, owner) UpdateHandleHint(owner, owner._selectedHandle) end,
     })
+    InitLayerVisibility(box)
     for i = 1, #PREVIEW_LAYERS do
         local def = PREVIEW_LAYERS[i]
-        -- Bounds are an optional measurement overlay, not part of the frame's
-        -- configured visual. Keep the real frame outline visible and start the
-        -- separate cyan measurement guide hidden.
-        if def.key == "guides" then
-            box.layerVisibility[def.key] = ViewChrome.PreviewGuidesEnabled()
-        elseif def.key == "bounds" or PreviewHelpers.IsSampleEffectLayer(def.key) then
-            -- Sample-effect layers (dispel overlay/symbol) stay off until a chip click or their open settings
-            -- section asks for them; Bounds is the cyan measurement guide.
-            box.layerVisibility[def.key] = false
-        else
-            box.layerVisibility[def.key] = true
-        end
         local btn = PreviewHelpers.CreateLayerButton(sidebar, box, def, i, sideW, unitLayerButtonOpts)
         if M2.AddTooltip then
             M2.AddTooltip(btn, "Layer disabled", "Click to open the setting that enables this layer.", {
@@ -361,12 +376,7 @@ function BoxBuild.Selection(box, s)
             UpdateHint = UpdateHandleHint,
         })
     end
-    -- One layout path for the docked (inline expanded) and floating states: the
-    -- rail sits on the bottom edge, the selection bar rides above it, and the
-    -- canvas takes whatever is left instead of a fixed-width column.
-    box.ApplyDockedPreviewLayout = function(self, bottomInset)
-        return PreviewHelpers.ApplyDockedPreviewLayout(self, self.sidebar, self.canvas, bottomInset, false)
-    end
+    box.ApplyDockedPreviewLayout = ApplyUnitDockedPreviewLayout
 end
 function BoxBuild.Stage(box, s)
     local T, canvas = s.T, s.canvas
@@ -476,14 +486,16 @@ end
 function BoxBuild.Handles(box, s)
     local canvas = s.canvas
     box.handles = {}
-    box.dragFrame = PixelLayoutRegion(CreateFrame("Frame", nil, canvas), true)
-    box.dragFrame:EnableMouse(true)
-    if PreviewHelpers.BindPreviewWheel then PreviewHelpers.BindPreviewWheel(box.dragFrame, box) end
-    if box.dragFrame.SetFrameLevel then
-        box.dragFrame:SetFrameLevel((PreviewCore.InteractionFrameLevel and PreviewCore.InteractionFrameLevel(canvas, 2))
-            or ((canvas:GetFrameLevel() or 0) + 32))
+    if box._msuf2ReadOnlyPreview ~= true then
+        box.dragFrame = PixelLayoutRegion(CreateFrame("Frame", nil, canvas), true)
+        box.dragFrame:EnableMouse(true)
+        if PreviewHelpers.BindPreviewWheel then PreviewHelpers.BindPreviewWheel(box.dragFrame, box) end
+        if box.dragFrame.SetFrameLevel then
+            box.dragFrame:SetFrameLevel((PreviewCore.InteractionFrameLevel and PreviewCore.InteractionFrameLevel(canvas, 2))
+                or ((canvas:GetFrameLevel() or 0) + 32))
+        end
+        box.dragFrame:Hide()
     end
-    box.dragFrame:Hide()
     box._onDragUpdate = HandleDragUpdate
     box.handleName = MakeHandle(box, "name", TextHandleFields("name", 4, -4, ViewHandles.NameHandleOffsetDelta),
         "Name text", { 0.30, 0.66, 1.0 })
@@ -538,9 +550,11 @@ function BoxBuild.Handles(box, s)
     end
 end
 function BoxBuild.Scripts(box)
-    box:EnableKeyboard(true)
-    if box.SetPropagateKeyboardInput then box:SetPropagateKeyboardInput(true) end
-    box:SetScript("OnKeyDown", PreviewArrowKeyDown)
+    if box._msuf2ReadOnlyPreview ~= true then
+        box:EnableKeyboard(true)
+        if box.SetPropagateKeyboardInput then box:SetPropagateKeyboardInput(true) end
+        box:SetScript("OnKeyDown", PreviewArrowKeyDown)
+    end
     function box:ReleasePreviewInteraction()
         self._selectedHandle = nil
         Preview.SetArrowBindings(self, false)
@@ -610,14 +624,24 @@ function BoxBuild.Scripts(box)
     box.OnPreviewCanvasMoved = function(_, button)
         if PreviewHelpers.NotePreviewCanvasMoved then PreviewHelpers.NotePreviewCanvasMoved(button) end
     end
+    box._msuf2RefreshSelectionVisuals = function() RefreshHandleSelectionVisuals(box) end
     box:ApplyDockedPreviewLayout(12)
     Preview.RegisterRuntimeControlsForPage(box, M2.activeKey)
 end
-local function BuildPreview(parent, panel, width, height)
+local function BuildPreview(parent, panel, width, height, opts)
     local box, s = BoxBuild.Frame(parent, panel, width, height)
+    if opts and opts.readOnly == true then box._msuf2ReadOnlyPreview = true end
     BoxBuild.Chrome(box, s)
-    BoxBuild.LayerRail(box, s)
-    BoxBuild.Selection(box, s)
+    if box._msuf2ReadOnlyPreview ~= true then
+        BoxBuild.LayerRail(box, s)
+        BoxBuild.Selection(box, s)
+    else
+        InitLayerVisibility(box)
+        box.layerAvailable = {}
+        box.LayoutLayerRail = ReturnZero
+        box.PaintLayerRail = Fallbacks.Noop
+        box.ApplyDockedPreviewLayout = ApplyUnitDockedPreviewLayout
+    end
     BoxBuild.Stage(box, s)
     BoxBuild.MockClassPower(box, s)
     BoxBuild.MockCast(box, s)

@@ -410,8 +410,10 @@ local function ApplyUnitCompactPresentation(box, compact, sideW)
             end
             sidebar:Hide()
         end
-        EnsureUnitLayersButton(box):Show()
-        LayoutUnitHeaderControls(box, true)
+        if box._msuf2ReadOnlyPreview ~= true then
+            EnsureUnitLayersButton(box):Show()
+            LayoutUnitHeaderControls(box, true)
+        end
     else
         box._msuf2LayerPopoverWidth = nil
         if box.title then box.title:Show() end

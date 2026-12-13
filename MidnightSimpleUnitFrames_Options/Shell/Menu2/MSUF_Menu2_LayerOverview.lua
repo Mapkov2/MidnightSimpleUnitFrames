@@ -927,7 +927,7 @@ end
 local SCOPE_LABEL = {
     player = "Player", target = "Target", targettarget = "Target of Target",
     focustarget = "Focus Target", focus = "Focus", pet = "Pet", pettarget = "Pet Target", boss = "Boss", arena = "Arena",
-    party = "Party", raid = "Raid", mythicraid = "Mythic Raid",
+    party = "Party", raid = "Raid", mythicraid = "Mythic Raid", priority = "Priority",
 }
 local AREA_ORDER = {
     unit = { "Unit Frames", "Unit Status", "Unit Auras", "Class Resources", "Global Bars" },
@@ -953,15 +953,31 @@ local SUITE_AREA_BY_PAGE = {
 
 local function CurrentLayerContext()
     local key = tostring(M.activeKey or "")
+    if key == "uf_editor" then
+        local ui = M.cache and M.cache.uf_editor and M.cache.uf_editor.editorUI
+        local scope = ui and ui.scope
+        if scope and SCOPE_LABEL[scope] then
+            return { key = key, label = SCOPE_LABEL[scope], scopes = { [SCOPE_LABEL[scope]] = true }, order = AREA_ORDER.unit }
+        end
+    end
+    if key == "frame_defaults" then
+        return { key = key, label = "Frame Defaults",
+            areas = { ["Global Bars"] = true, ["Class Resources"] = true, ["Group Bars"] = true, ["Unit Auras"] = true, ["Group Auras"] = true },
+            order = AREA_ORDER.bars }
+    end
     local unit = key:match("^uf_(.+)$")
     if unit and SCOPE_LABEL[unit] then
         return { key = key, label = SCOPE_LABEL[unit], scopes = { [SCOPE_LABEL[unit]] = true }, order = AREA_ORDER.unit }
     end
     if key:match("^gf_") then
-        local scope = M.GroupPage.CurrentScope()
+        local ui = key == "gf_editor" and M.cache and M.cache.gf_editor and M.cache.gf_editor.editorUI
+        local scope = (ui and ui.scope) or M.GroupPage.CurrentScope()
         local order = key == "gf_indicators" and AREA_ORDER.group_indicators
             or key == "gf_auras" and AREA_ORDER.group_auras
             or key == "gf_bars" and AREA_ORDER.group_bars or AREA_ORDER.group
+        if scope == "pet" or scope == "boss" then
+            return { key = key, label = "Group Frames", areas = { ["Group Frames"] = true, ["Group Bars"] = true, ["Group Status"] = true }, order = order }
+        end
         return { key = key, label = SCOPE_LABEL[scope] or "Group Frames", scopes = { [SCOPE_LABEL[scope] or "Party"] = true }, order = order }
     end
     if key:match("^auras3_") then
@@ -1112,18 +1128,36 @@ local function AcquireVisualRow(popup, index)
     -- Compact row: the field keeps the 18 height of its strata picker; the
     -- number uses the control role like the row's other values.
     if T.ApplyMenuFont then T.ApplyMenuFont(edit, 0, "control") end
-    edit:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    edit:SetScript("OnEditFocusGained", function(self)
+        self._msuf2LayerEscaped = nil
+        self:HighlightText()
+    end)
     edit:SetScript("OnEnterPressed", function(self)
         local owner = self._ownerRow
         local data = owner and owner._data
+        self._msuf2LayerCommitted = true
         if data then Overview.SetLayerValue(data, self:GetText()) end
         self:ClearFocus()
         if RebuildPopupRows then RebuildPopupRows(popup, true) end
     end)
     edit:SetScript("OnEscapePressed", function(self)
+        self._msuf2LayerEscaped = true
         local data = self._ownerRow and self._ownerRow._data
         self:SetText(data and (data.automatic and "Auto" or tostring(data.layer)) or "")
         self:ClearFocus()
+    end)
+    edit:SetScript("OnEditFocusLost", function(self)
+        local escaped, committed = self._msuf2LayerEscaped, self._msuf2LayerCommitted
+        self._msuf2LayerEscaped, self._msuf2LayerCommitted = nil, nil
+        if escaped or committed then return end
+        local data = self._ownerRow and self._ownerRow._data
+        if not data then return end
+        local current = data.automatic and "Auto" or tostring(data.layer)
+        local text = tostring(self:GetText() or "")
+        if text ~= "" and text ~= current then
+            Overview.SetLayerValue(data, text)
+            if RebuildPopupRows then RebuildPopupRows(popup, true) end
+        end
     end)
     row._valueEdit = edit
     row._editTag = LeftFont(row, "GameFontDisableSmall", Tr("EDIT"), Color("success"), "caption")

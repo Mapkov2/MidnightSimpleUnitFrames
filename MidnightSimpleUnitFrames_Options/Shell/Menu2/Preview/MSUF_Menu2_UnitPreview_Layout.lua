@@ -243,7 +243,8 @@ function Stage.ResolvePowerGeometry(st)
     -- The live class resource container, projected onto the frame (nil x: no place yet). A resource on the Cooldown Manager is
     -- drawn there, and a class-anchored detached bar hangs from it even while the resource itself is hidden; the fit takes both in.
     local onCooldowns = classPowerOn and bars.classPowerAnchorToCooldown == true
-    local cooldownWide = classPowerOn and bars.classPowerWidthMode == "cooldown"
+    local cooldownWide = classPowerOn and (bars.classPowerWidthMode == "cooldown" or bars.classPowerWidthMode == "utility"
+        or bars.classPowerWidthMode == "tracked_buffs")
     local live = isPlayer and (onCooldowns or cooldownWide or detachedPower and anchorClass) and st.R.LiveOffsetForPreviewKey
         and MSUF.Optional("MSUF_ClassPowerContainer")
     local liveX, liveY, liveRatio
@@ -563,8 +564,9 @@ function Stage.ResolveScaleAndLevels(st)
     local body = mock._body
     -- ResolveInputs drew the scene at the body's last scale, border zoom, levels and canvas place. The scale compares the
     -- number set last, because GetScale() returns the client's float32 copy of it.
-    local geometryChanged = relevel or body._msufSceneScale ~= scale or body._msufBorderPreviewZoom ~= previewScale
-        or box._sceneCanvasX ~= mockOffsetX + panX or box._sceneCanvasY ~= mockOffsetY + panY
+    local scaleChanged = body._msufSceneScale ~= scale or body._msufBorderPreviewZoom ~= previewScale
+    local posChanged = box._sceneCanvasX ~= mockOffsetX + panX or box._sceneCanvasY ~= mockOffsetY + panY
+    local geometryChanged = relevel or scaleChanged or posChanged
     body._msufBorderPreviewZoom, body._msufSceneScale = previewScale, scale
     body:SetScale(scale)
     body:SetFrameLevel(baseLevel + 4)
@@ -576,7 +578,11 @@ function Stage.ResolveScaleAndLevels(st)
     if geometryChanged then
         box._sceneCanvasX, box._sceneCanvasY = mockOffsetX + panX, mockOffsetY + panY
         -- Boss/arena snapping and shaped masks consume the owner's final effective scale and position.
-        box._unitScene:Refresh()
+        if relevel or not box._unitScene.RefreshGeometry then
+            box._unitScene:Refresh()
+        else
+            box._unitScene:RefreshGeometry(scaleChanged)
+        end
     elseif MSUF.Client.IsRetail then
         local bounds = body.MSUFNormalOutlineBounds
         local revision = bounds and bounds.revision

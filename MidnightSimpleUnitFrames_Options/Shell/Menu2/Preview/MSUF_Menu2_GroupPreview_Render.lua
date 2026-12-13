@@ -128,6 +128,8 @@ end
 SetPreviewFrameLevel = function(frame, value)
     if not (frame and frame.SetFrameLevel) then return 0 end
     value = SafePreviewFrameLevel(value)
+    if frame._msuf2PreviewFrameLevel == value then return value end
+    frame._msuf2PreviewFrameLevel = value
     frame:SetFrameLevel(value)
     return value
 end
@@ -296,6 +298,12 @@ BuildScene = M.GroupRenderFactories.Plan(
 )
 Render.Components = { Plan = BuildScene, Auras = RenderAuras, Finalize = FinalizeScene }
 local KEY_NUDGE = { LEFT = { -1, 0 }, RIGHT = { 1, 0 }, UP = { 0, 1 }, DOWN = { 0, -1 } }
+local function SetPropagateKeyboard(frame, value)
+    if frame.SetPropagateKeyboardInput then
+        frame._msuf2PropagateKeyboard = value
+        frame:SetPropagateKeyboardInput(value)
+    end
+end
 
 --- Installs the group preview renderer into the preview host. Native.lua owns
 --- frame creation and input handles; this function owns repeated composition
@@ -388,14 +396,14 @@ function Render.Install(box, ctx, deps)
     end
     local RefreshHandleSelection, NudgeHandlePosition = env.RefreshHandleSelection, env.NudgeHandlePosition
     box:EnableKeyboard(true)
-    if box.SetPropagateKeyboardInput then box:SetPropagateKeyboardInput(true) end
+    SetPropagateKeyboard(box, true)
     -- Key repeat runs this handler: arrow keys nudge the selected handle and Tab steps through the
     -- placed handles; every other key (and any key typed into an edit box) passes through to the game.
     -- Kept inline, with no helper call per key.
     box:SetScript("OnKeyDown", function(self, key)
         if InCombatLockdown and InCombatLockdown() then
             self._selectedHandle = nil
-            if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(true) end
+            SetPropagateKeyboard(self, true)
             RefreshHandleSelection(self)
             return
         end
@@ -407,27 +415,27 @@ function Render.Install(box, ctx, deps)
         if key == "ESCAPE" and not focusFrame then
             if self._selectedHandle and M.PreviewSelectionBar then
                 M.PreviewSelectionBar.SelectHandle(self, nil)
-                if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
+                SetPropagateKeyboard(self, false)
                 return
             elseif (self._manualZoom ~= nil or (self._zoomPanX or 0) ~= 0 or (self._zoomPanY or 0) ~= 0) and self._zoomFitButton then
                 local click = self._zoomFitButton.GetScript and self._zoomFitButton:GetScript("OnClick")
                 if click then click(self._zoomFitButton) end
-                if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
+                SetPropagateKeyboard(self, false)
                 return
             end
         end
         if key == "TAB" and not focusFrame and M.PreviewSelectionBar then
             if M.PreviewSelectionBar.CycleHandle(self, IsShiftKeyDown and IsShiftKeyDown()) then
-                if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
+                SetPropagateKeyboard(self, false)
                 return
             end
         end
         local handle, nudge = self._selectedHandle, KEY_NUDGE[key]
         if not handle or handle._locked or focusFrame or not nudge then
-            if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(true) end
+            SetPropagateKeyboard(self, true)
             return
         end
-        if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
+        SetPropagateKeyboard(self, false)
         NudgeHandlePosition(handle, nudge[1], nudge[2])
         RefreshHandleSelection(self)
     end)

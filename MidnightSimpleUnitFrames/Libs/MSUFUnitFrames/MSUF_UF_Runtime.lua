@@ -107,7 +107,7 @@ function UF.RefreshElements(unit, names, reason, keepSpecs)
       local spec = frame.MSUFSpec
       if refreshedAll and config and type(config.GetSpec) == "function" then
         spec = config.GetSpec(frame.MSUFUnitKey)
-      elseif config and type(config.RefreshUnit) == "function" then
+      elseif not keepSpecs and config and type(config.RefreshUnit) == "function" then
         spec = config.RefreshUnit(frame.MSUFUnitKey)
       elseif config and type(config.GetSpec) == "function" then
         spec = config.GetSpec(frame.MSUFUnitKey)

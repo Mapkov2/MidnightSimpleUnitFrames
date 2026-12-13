@@ -191,10 +191,10 @@ InstallPreviewHooks = function()
     if subscribed then ExportPublic("MSUF_UFPreview_RequestRefresh", Preview.RequestRefresh) end
 end
 
-function MSUF.MSUF_Menu2_CreateUnitPreviewBox(parent, panel, width, height)
+function MSUF.MSUF_Menu2_CreateUnitPreviewBox(parent, panel, width, height, opts)
     local build = Preview._BuildPreview
     if type(build) ~= "function" then return nil end
-    return build(parent, panel, width, height)
+    return build(parent, panel, width, height, opts)
 end
 ExportPublic("MSUF_Menu2_CreateUnitPreviewBox", MSUF.MSUF_Menu2_CreateUnitPreviewBox)
 

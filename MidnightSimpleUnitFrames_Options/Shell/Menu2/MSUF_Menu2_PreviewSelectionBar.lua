@@ -10,7 +10,9 @@
 --- into either preview.
 local addonName, MSUF = ...
 MSUF = MSUF or {}
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/Menu2/MSUF_Menu2_PreviewSelectionBar.lua")
+local FILE = "Shell/Menu2/MSUF_Menu2_PreviewSelectionBar.lua"
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", FILE, MSUF.Util)
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local SB = M.PreviewSelectionBar or {}
@@ -498,7 +500,7 @@ end
 local function BuildAxis(box, bar, axis, caption, anchor, gap)
     local T = Theme(box)
     local colors = (T and T.colors) or {}
-    local controls = PixelLayoutRegion(CreateFrame("Frame", nil, bar))
+    local controls = PixelLayoutLeaf(CreateFrame("Frame", nil, bar))
     controls:SetSize(98, 18)
     controls:SetPoint("LEFT", anchor, "RIGHT", gap, 0)
 
@@ -508,7 +510,7 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
         PixelLayoutRegion(btn, "SetBackdrop", { bgFile = TEX_W8, edgeFile = TEX_W8, edgeSize = 1 })
         btn:SetBackdropColor(0.030, 0.070, 0.115, 0.94)
         btn:SetBackdropBorderColor(0.086, 0.149, 0.227, 0.85)
-        btn.fs = PixelLayoutRegion(btn:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
+        btn.fs = PixelLayoutLeaf(btn:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
         btn.fs:SetPoint("CENTER", btn, "CENTER", 0, 0)
         btn.fs:SetText(glyph)
         -- Same control role as the axis value and checkbox labels.
@@ -519,10 +521,10 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
 
     local minus = StepButton(-1, "-")
     minus:SetPoint("LEFT", controls, "LEFT", 0, 0)
-    local titleHolder = PixelLayoutRegion(CreateFrame("Frame", nil, controls))
+    local titleHolder = PixelLayoutLeaf(CreateFrame("Frame", nil, controls))
     titleHolder:SetPoint("LEFT", minus, "RIGHT", 4, 0)
     titleHolder:SetSize(8, 18)
-    local title = PixelLayoutRegion(titleHolder:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
+    local title = PixelLayoutLeaf(titleHolder:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
     -- Centred without a width: "W" is wider than the 8 unit slot and was cut.
     title:SetPoint("CENTER", titleHolder, "CENTER", 0, 0)
     title:SetJustifyH("CENTER")
@@ -927,8 +929,8 @@ function SB.SetFrameSize(box, provider)
         bar.editW, bar.axisW = BuildAxis(box, bar, "w", "W", bar.axisY, 12)
         bar.editH, bar.axisH = BuildAxis(box, bar, "h", "H", bar.axisW, 12)
         if M.AddTooltip then
-            M.AddTooltip(bar.editW, "Frame width", "Sets the width of this unit frame, the same value as Edit Mode's size field.", { hook = true })
-            M.AddTooltip(bar.editH, "Frame height", "Sets the height of this unit frame, the same value as Edit Mode's size field.", { hook = true })
+            M.AddTooltip(bar.editW, "Frame width", "Sets the width of this frame, the same value as Edit Mode's size field.", { hook = true })
+            M.AddTooltip(bar.editH, "Frame height", "Sets the height of this frame, the same value as Edit Mode's size field.", { hook = true })
         end
         FollowWidth(bar)
     elseif not bar.axisW or bar.axisW:IsShown() == shown then

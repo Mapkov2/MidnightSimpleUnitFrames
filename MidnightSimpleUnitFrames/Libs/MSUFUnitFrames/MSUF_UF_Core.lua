@@ -935,7 +935,7 @@ local NIL_ROUTE_KEY = {}
 local RouteCache = {
   elementFunctions = {},
   nonElementFunctions = setmetatable({}, { __mode = "k" }),
-  noDispatchFunctions = {},
+  noDispatchFunctions = setmetatable({}, { __mode = "k" }),
   single = {},
   sharedRoutes = {},
 }
@@ -977,7 +977,8 @@ local function IsRegisteredElementFunction(fn)
 end
 
 local function IsNoDispatchElementFunction(fn)
-  if RouteCache.noDispatchFunctions[fn] == true then return true end
+  local cached = RouteCache.noDispatchFunctions[fn]
+  if cached ~= nil then return cached end
   for i = 1, #elementOrder do
     local element = UF.elements[elementOrder[i]]
     local updates = type(element) == "table" and element.NoDispatchUpdates or nil
@@ -986,6 +987,7 @@ local function IsNoDispatchElementFunction(fn)
       return true
     end
   end
+  RouteCache.noDispatchFunctions[fn] = false
   return false
 end
 

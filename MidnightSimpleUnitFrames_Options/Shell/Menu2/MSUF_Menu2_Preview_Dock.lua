@@ -25,16 +25,26 @@ local function LayerButtonOnFor(owner, key, opts)
     return LayerButtonOn(owner, key)
 end
 local LAYER_CHIP_SELECTED_TEXT = { 0.96, 0.98, 1.00 }
+local LAYER_CHIP_TEXT_ON = { 0.82, 0.88, 1.00, 0.98 }
+local LAYER_CHIP_TEXT_OFF = { 0.54, 0.61, 0.72, 0.78 }
 local layerChipOnFill = { 0, 0, 0 }
 -- The tinted fill of an "on" chip: its layer color at 12 percent, in a scratch triple.
 local function LayerChipOnFill(c)
     layerChipOnFill[1], layerChipOnFill[2], layerChipOnFill[3] = c[1] * 0.12, c[2] * 0.12, c[3] * 0.12
     return layerChipOnFill
 end
+local function SetFontColorCached(fs, r, g, b, a)
+    if not fs then return end
+    if fs._msuf2TextColorR == r and fs._msuf2TextColorG == g and fs._msuf2TextColorB == b and fs._msuf2TextColorA == a then
+        return
+    end
+    fs._msuf2TextColorR, fs._msuf2TextColorG, fs._msuf2TextColorB, fs._msuf2TextColorA = r, g, b, a
+    fs:SetTextColor(r, g, b, a)
+end
 local function PaintLayerChip(widgets, btn, c, fill, fillAlpha, barAlpha, text, textAlpha)
     widgets.SetLayerColor(btn, btn.bg, fill[1], fill[2], fill[3], fillAlpha)
     widgets.SetLayerColor(btn, btn.bar, c[1], c[2], c[3], barAlpha)
-    btn.fs:SetTextColor(text[1], text[2], text[3], textAlpha)
+    SetFontColorCached(btn.fs, text[1], text[2], text[3], textAlpha)
 end
 
 local function Gray(color)
@@ -47,8 +57,8 @@ local function PaintInactiveLayerChip(widgets, btn, background, label, available
     local alpha = available and (emphasized and 1 or 0.85) or 0.92
     widgets.SetLayerColor(btn, btn.bg, fill, fill, fill, fillAlpha)
     widgets.SetLayerColor(btn, btn.bar, text, text, text, available and 0.70 or 0.45)
-    btn.fs:SetTextColor(text, text, text, alpha)
-    if btn.off then btn.off:SetTextColor(text, text, text, alpha) end
+    SetFontColorCached(btn.fs, text, text, text, alpha)
+    if btn.off then SetFontColorCached(btn.off, text, text, text, alpha) end
 end
 function H.RefreshLayerButton(btn, owner, opts)
     if not btn then return end
@@ -62,11 +72,19 @@ function H.RefreshLayerButton(btn, owner, opts)
     local state = (on and 1 or 0) + (selected and 2 or 0) + (available and 4 or 0) + (hover and 8 or 0)
     local motion = widgets.BeginLayerMotion(btn, state, available)
     local c = btn.color or LAYER_BUTTON_FALLBACK_COLOR
-    local textOn = opts.textOn or { 0.82, 0.88, 1.00, 0.98 }
-    local textOff = opts.textOff or { 0.54, 0.61, 0.72, 0.78 }
+    local textOn = opts.textOn or LAYER_CHIP_TEXT_ON
+    local textOff = opts.textOff or LAYER_CHIP_TEXT_OFF
     if btn.off then
-        btn.off:SetText(opts.offText or "OFF")
-        btn.off:SetShown((opts.showOffText == true) and ((not available) or not on))
+        local offText = opts.offText or "OFF"
+        if btn._msuf2LastOffText ~= offText then
+            btn._msuf2LastOffText = offText
+            btn.off:SetText(offText)
+        end
+        local offShown = (opts.showOffText == true) and ((not available) or not on)
+        if btn._msuf2LastOffShown ~= offShown then
+            btn._msuf2LastOffShown = offShown
+            btn.off:SetShown(offShown)
+        end
     end
     local quietBase = opts.quietBase or PREVIEW_CHROME_FALLBACK.rowBase
     local colors = (opts.T or M.Theme).colors

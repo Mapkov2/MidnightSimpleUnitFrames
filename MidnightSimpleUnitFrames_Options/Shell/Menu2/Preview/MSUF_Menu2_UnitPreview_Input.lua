@@ -9,7 +9,7 @@ local Selection = RequireFields("UnitInput.Selection", MSUF.UFPreviewSelection,
 local SelectPreviewHandle, RefreshHandleSelectionVisuals = Selection.SelectHandle, Selection.RefreshVisuals
 local ReadHandleOffsets, WriteHandleOffsets = Selection.ReadOffsets, Selection.WriteOffsets
 local NudgeSelectedHandle, STATUS_REFRESH, EnsureHandleGear = Selection.NudgeSelected, Selection.StatusRefresh, Selection.EnsureGear
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", FILE, MSUF.Util)
 local Preview, PreviewCore = MSUF.UFPreview, MSUF.UFPreviewCore
 local PreviewHelpers, ViewHandles = M2.PreviewHelpers, MSUF.UFPreviewViewHandles
 local ViewChrome, PreviewZoomPan = MSUF.UFPreviewViewChrome, MSUF.UFPreviewZoomPan
@@ -54,6 +54,10 @@ local StartPreviewPan, StopPreviewPan = PreviewZoomPan.Start, PreviewZoomPan.Sto
 -- shares one function per script instead of building a closure set per handle.
 local function HandleOnEnter(self)
     local preview = self._preview
+    if preview and preview._msuf2HideSelectionHighlight then
+        preview._msuf2HideSelectionHighlight = nil
+        if preview._msuf2OnPreviewEnter then preview._msuf2OnPreviewEnter() end
+    end
     self._hovering = true
     EnsureHandleGear(self)
     RefreshHandleSelectionVisuals(preview)
@@ -71,9 +75,13 @@ local function HandleOnEnter(self)
     end
 end
 local function HandleOnLeave(self)
+    local preview = self._preview
     self._hovering = nil
-    RefreshHandleSelectionVisuals(self._preview)
+    RefreshHandleSelectionVisuals(preview)
     if GameTooltip then GameTooltip:Hide() end
+    if preview and preview._msuf2OnPreviewLeave and not (preview.dragFrame and preview.dragFrame._handle) then
+        preview._msuf2OnPreviewLeave()
+    end
 end
 local function HandleOnClick(self, button)
     if self._suppressNextClick then
@@ -126,10 +134,6 @@ local function StartHandleDrag(self, button)
     self._lastDragX = nil
     self._lastDragY = nil
     self._dragging = true
-    preview._dragFrozenScale = tonumber(preview._mockScale) or tonumber(preview._mockAutoScale) or 1
-    preview._dragFrozenBaseOffsetX = tonumber(preview._mockBaseOffsetX) or 0
-    preview._dragFrozenBaseOffsetY = tonumber(preview._mockBaseOffsetY) or 0
-    self._msuf2PreviewHistoryTx = BeginMenuHistory(self, "Move")
     local cx, cy = GetCursorPosition()
     self._cursorX, self._cursorY = cx, cy
     self._dragPoint, self._dragRelTo, self._dragRelPoint, self._dragOffsetX, self._dragOffsetY = self:GetPoint(1)
@@ -167,7 +171,7 @@ local function StopHandleDrag(self, button, allowOpenSettings)
         preview.dragFrame:Hide()
     end
     local fields = self._fields or {}
-    if fields.commitOffsets then fields.commitOffsets(self, "UNIT_PREVIEW_DRAG_END") end
+    if didMove and fields.commitOffsets then fields.commitOffsets(self, "UNIT_PREVIEW_DRAG_END") end
     if self._msuf2PreviewHistoryTx then
         self._msuf2PreviewHistoryTx = nil
         CommitMenuHistory()
@@ -192,7 +196,7 @@ local HANDLE_SCRIPTS = {
 }
 --- The handle frame: hit area, hover/selection textures and the selection border.
 local function CreateHandleFrame(preview, key, fields, label, color)
-    local h = PixelLayoutRegion(CreateFrame("Button", nil, preview.canvas), true)
+    local h = PixelLayoutLeaf(CreateFrame("Button", nil, preview.canvas), true)
     local statusRefresh = fields and fields.statusRefresh
     if statusRefresh and STATUS_REFRESH[statusRefresh] == nil then
         STATUS_REFRESH[statusRefresh] = MSUF.Optional(statusRefresh) or false
@@ -210,11 +214,14 @@ local function CreateHandleFrame(preview, key, fields, label, color)
     h:EnableMouse(true)
     if PreviewHelpers.BindPreviewWheel then PreviewHelpers.BindPreviewWheel(h, preview) end
     h:EnableKeyboard(true)
-    if h.SetPropagateKeyboardInput then h:SetPropagateKeyboardInput(true) end
-    h.tex = PixelLayoutRegion(h:CreateTexture(nil, "OVERLAY"))
+    if h.SetPropagateKeyboardInput then
+        h._msuf2PropagateKeyboard = true
+        h:SetPropagateKeyboardInput(true)
+    end
+    h.tex = PixelLayoutLeaf(h:CreateTexture(nil, "OVERLAY"))
     h.tex:SetAllPoints()
     h.tex:SetColorTexture(color[1], color[2], color[3], 0)
-    h.edge = PixelLayoutRegion(h:CreateTexture(nil, "BORDER"))
+    h.edge = PixelLayoutLeaf(h:CreateTexture(nil, "BORDER"))
     h.edge:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 0)
     h.edge:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", 0, 0)
     h.edge:SetColorTexture(color[1], color[2], color[3], 0)
@@ -224,21 +231,35 @@ local function CreateHandleFrame(preview, key, fields, label, color)
     h._previewLayerKey = ViewHandles.UnitPreviewLayerForHandle(key, fields)
     h._preview = preview
     h._color = color
-    h._selBorder = PixelLayoutRegion(CreateFrame("Frame", nil, h))
-    h._selBorder:SetPoint("TOPLEFT", h, "TOPLEFT", -1, 1)
-    h._selBorder:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", 1, -1)
-    for side, spec in pairs(ViewHandles.HANDLE_BORDER_SPECS) do
-        local line = PixelLayoutRegion(h._selBorder:CreateTexture(nil, "OVERLAY"))
-        line:SetColorTexture(0.30, 0.58, 0.95, 0.70)
-        line:SetPoint(spec[1])
-        line:SetPoint(spec[2])
-        line[spec[3]](line, 1)
-        h._selBorder[side] = line
-    end
-    h._selBorder:Hide()
     return h
 end
+local NOOP = function() end
+local NOOP_FALSE = function() return false end
+local NOOP_ZERO = function() return 0 end
+-- Shared zero-allocation immutable stub returned for read-only color previews so they
+-- skip creating 30+ draggable handle Button frames per preview box.
+local NOOP_HANDLE_METHODS = {
+    Hide = NOOP, Show = NOOP, SetShown = NOOP, SetSize = NOOP, SetWidth = NOOP, SetHeight = NOOP,
+    SetPoint = NOOP, ClearAllPoints = NOOP, SetAllPoints = NOOP, SetFrameLevel = NOOP,
+    EnableMouse = NOOP, EnableKeyboard = NOOP, SetAlpha = NOOP, SetScript = NOOP, HookScript = NOOP,
+    SetPropagateKeyboardInput = NOOP, IsShown = NOOP_FALSE, IsVisible = NOOP_FALSE,
+    GetWidth = NOOP_ZERO, GetHeight = NOOP_ZERO, GetFrameLevel = NOOP_ZERO,
+    _msufPlaced = false, _msuf2ReadOnlyHandle = true,
+}
+local NOOP_HANDLE = setmetatable({}, { __index = NOOP_HANDLE_METHODS, __newindex = NOOP })
+local READONLY_ANCHOR_KEYS = { auraBuffs = true, auraDebuffs = true }
 local function MakeHandle(preview, key, fields, label, color)
+    if preview and preview._msuf2ReadOnlyPreview == true then
+        -- Colors_Painter anchors its click targets onto handleAuraBuffs/handleAuraDebuffs,
+        -- so those two keep a plain hidden anchor Frame (no Button, textures, gears or scripts).
+        if READONLY_ANCHOR_KEYS[key] then
+            local anchor = PixelLayoutLeaf(CreateFrame("Frame", nil, preview.canvas), true)
+            anchor:SetSize(20, 20)
+            anchor:Hide()
+            return anchor
+        end
+        return NOOP_HANDLE
+    end
     local h = CreateHandleFrame(preview, key, fields, label, color)
     for script, handler in pairs(HANDLE_SCRIPTS) do h:SetScript(script, handler) end
     h._msuf2CommandAction = {
@@ -288,7 +309,15 @@ HandleDragUpdate = function(df, _, final)
     dx, dy = Preview.ActiveHandleDelta(h, dx / uiScale / scale, dy / uiScale / scale)
     local nextX = RoundOffset((h._startX or 0) + dx)
     local nextY = RoundOffset((h._startY or 0) + dy)
-    if nextX ~= h._startX or nextY ~= h._startY then h._didDragMove = true end
+    if nextX ~= h._startX or nextY ~= h._startY then
+        if not h._didDragMove then
+            h._didDragMove = true
+            box._dragFrozenScale = tonumber(box._mockScale) or tonumber(box._mockAutoScale) or 1
+            box._dragFrozenBaseOffsetX = tonumber(box._mockBaseOffsetX) or 0
+            box._dragFrozenBaseOffsetY = tonumber(box._mockBaseOffsetY) or 0
+            h._msuf2PreviewHistoryTx = BeginMenuHistory(h, "Move")
+        end
+    end
     if h._lastDragX == nextX and h._lastDragY == nextY then return end
     h._lastDragX = nextX
     h._lastDragY = nextY

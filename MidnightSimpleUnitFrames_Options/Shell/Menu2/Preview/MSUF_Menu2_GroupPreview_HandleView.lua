@@ -148,7 +148,13 @@ function Stage.BindHandleFactory(st)
     -- Every handle of this install shares these scripts; each one only uses the frame it is called on.
     local function OnEnter(self)
         self._hovering = true
-        RefreshHandleSelection(box)
+        if box._msuf2HideSelectionHighlight then
+            box._msuf2HideSelectionHighlight = nil
+            if box._msuf2OnPreviewEnter then box._msuf2OnPreviewEnter() end
+            RefreshHandleSelection(box)
+        else
+            RefreshHandleSelection(box, self)
+        end
         local showTooltip = GameTooltip and (not PreviewHelpers.ShouldShowPreviewHandleTooltip
             or PreviewHelpers.ShouldShowPreviewHandleTooltip(box))
         if not showTooltip then return end
@@ -164,8 +170,11 @@ function Stage.BindHandleFactory(st)
     end
     local function OnLeave(self)
         self._hovering = nil
-        RefreshHandleSelection(box)
+        RefreshHandleSelection(box, self)
         if GameTooltip then GameTooltip:Hide() end
+        if box._msuf2OnPreviewLeave and not (box._dragFrame and box._dragFrame._handle) then
+            box._msuf2OnPreviewLeave()
+        end
     end
     local function OnClick(self, button)
         if self._suppressNextClick then

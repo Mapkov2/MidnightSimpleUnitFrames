@@ -92,8 +92,12 @@ function Stage.BindSelection(st)
                 end
             end
         end
-        -- A deselect repaints the handle it left; a held selection (SuspendSelection) comes back in the full pass.
-        st.RefreshHandleSelection(box, not handle and box._msufGFSuspendedSelectionKey == nil and previous or nil)
+        -- Repaint only the previous and newly selected handles when no held selection is resuming.
+        if box._msufGFSuspendedSelectionKey == nil and (previous or handle) then
+            st.RefreshHandleSelection(box, previous, handle)
+        else
+            st.RefreshHandleSelection(box)
+        end
     end
     local function SpellConfigForHandle(handle, create)
         local item = handle and handle._cfgSpellItem
@@ -229,6 +233,7 @@ function Stage.BindRefresh(st)
         RefreshHandleSelection(box)
         return true
     end
+    box._msuf2RefreshSelectionVisuals = function() RefreshHandleSelection(box) end
     st.CheckpointHandleHistory, st.ConfigCombatLocked, st.HandleHistoryLabel = CheckpointHandleHistory, ConfigCombatLocked, HandleHistoryLabel
     st.RefreshGroupIndicatorDragPreview, st.RefreshGroupPreviewAfterMove = RefreshGroupIndicatorDragPreview, RefreshGroupPreviewAfterMove
 end

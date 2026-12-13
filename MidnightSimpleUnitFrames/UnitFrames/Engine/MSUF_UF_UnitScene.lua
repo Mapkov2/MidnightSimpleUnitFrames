@@ -318,6 +318,11 @@ end
 function Scene:FilterLayers()
   local frame, visible = self.frame, self.layerVisible
   if not (frame and visible) then return end
+  local anyHidden = false
+  for _, v in pairs(visible) do
+    if v == false then anyHidden = true break end
+  end
+  if not anyHidden then return end
   local hidden = self.hidden or {}
   self.hidden = hidden
   local function Hide(region)
@@ -452,6 +457,19 @@ local function FinishSceneRefresh(_, self)
   if self.frame then CloseWindow(self.frame) end
 end
 
+local function ApplyRoundedFrame(frame, unit, sample)
+  local rounded = UF.Decorators.RoundedFrames
+  local forced = frame._msufRUFForcedStyle
+  local wantShape = rounded and (rounded.active or forced == "ROUNDED" or forced == "SLANTED") or false
+  if rounded and (wantShape or frame._msufRUF_Applied
+      or frame._msufRUF_MaskedTextures or frame._msufRUFModernBorderSuppressed) then
+    OpenWindow(frame, unit, sample)
+    rounded.Apply(frame)
+    frame._msufRUF_Applied = wantShape or nil
+    CloseWindow(frame)
+  end
+end
+
 local function RefreshScene(self)
   if InCombat() or self.shown ~= true then return false end
   local unit = self.unit
@@ -486,16 +504,7 @@ local function RefreshScene(self)
     return false
   end
   self:RefreshData(true)
-  local rounded = UF.Decorators.RoundedFrames
-  local forced = frame._msufRUFForcedStyle
-  local wantShape = rounded and (rounded.active or forced == "ROUNDED" or forced == "SLANTED") or false
-  if rounded and (wantShape or frame._msufRUF_Applied
-      or frame._msufRUF_MaskedTextures or frame._msufRUFModernBorderSuppressed) then
-    OpenWindow(frame, unit, sample)
-    rounded.Apply(frame)
-    frame._msufRUF_Applied = wantShape or nil
-    CloseWindow(frame)
-  end
+  ApplyRoundedFrame(frame, unit, sample)
   frame:Show()
   return true
 end
@@ -504,6 +513,36 @@ function Scene:Refresh()
   local applied = RefreshScene(self)
   FinishSceneRefresh(nil, self)
   return applied
+end
+
+local GEOMETRY_BORDER_MASK = { Borders = true }
+--- Re-apply only the scale/position-sensitive layers (pixel borders, aura border
+--- zoom, rounded frame masks) after the preview canvas moves or scales a frame
+--- that was already compiled and painted in the same refresh pass.
+function Scene:RefreshGeometry(scaleChanged)
+  if InCombat() or self.shown ~= true then return false end
+  local frame = self.frame
+  local spec = frame and frame.MSUFSpec
+  if not spec then return self:Refresh() end
+  local unit, sample = self.unit, self.sample
+  local bounds = frame.MSUFNormalOutlineBounds
+  local beforeRev = bounds and bounds.revision
+  CloseWindow(frame)
+  frame._msufPreviewLevelBase = UF.Layers.ELEMENT_LEVEL_BASE + (self.level or 0)
+  UF.ApplySceneSpec(frame, spec, GEOMETRY_BORDER_MASK, "single", unit, FinishSceneRefresh, self)
+  if MSUF.Client.IsRetail and UF.elements.Borders and UF.elements.Borders.RefreshPixelGeometry then
+    UF.elements.Borders.RefreshPixelGeometry(frame)
+  end
+  bounds = frame.MSUFNormalOutlineBounds
+  local boundsChanged = bounds and bounds.revision ~= beforeRev
+  local paintUnitAuras = not self.barOnly and not (sample and sample.omitUnitAuras)
+  if paintUnitAuras and (scaleChanged or boundsChanged) and spec.auras and spec.auras.enabled == true then
+    local gf = MSUF.GF
+    if gf and gf.PreviewUnitFrameAuras then gf.PreviewUnitFrameAuras(frame, unit, spec, 1) end
+  end
+  ApplyRoundedFrame(frame, unit, sample)
+  FinishSceneRefresh(nil, self)
+  return true
 end
 
 --- Move only the sample health to fraction, animated with the frame's health change style
@@ -592,7 +631,9 @@ function Scene:RefreshData(layout)
   local gf = MSUF.GF
   if paintUnitAuras and gf and gf.AnimateUnitFrameAuras then gf.AnimateUnitFrameAuras(frame, self.root.animating and self.root.elapsed or nil) end
   CloseWindow(frame)
-  if not self.barOnly and MSUF.TextureLayer and MSUF.TextureLayer.PaintSample then
+  if self.barOnly and MSUF.TextureLayer and MSUF.TextureLayer.RefreshTenths then
+    MSUF.TextureLayer.RefreshTenths(frame)
+  elseif not self.barOnly and MSUF.TextureLayer and MSUF.TextureLayer.PaintSample then
     MSUF.TextureLayer.PaintSample(frame, unit, sample.hpCur or (sample.hp or 1) * (sample.hpMax or UnitScene.HEALTH_MAX),
       sample.hpMax or UnitScene.HEALTH_MAX, sample.class)
   end

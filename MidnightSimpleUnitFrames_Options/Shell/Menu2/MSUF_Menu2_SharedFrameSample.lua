@@ -67,6 +67,11 @@ local function Click(button)
 end
 local function EnterLink(button)
     local sample = button.sample
+    if sample and sample._msuf2HideSelectionHighlight then
+        sample._msuf2HideSelectionHighlight = nil
+        if sample._msuf2OnPreviewEnter then sample._msuf2OnPreviewEnter() end
+        if sample._msuf2RefreshSelectionVisuals then sample._msuf2RefreshSelectionVisuals() end
+    end
     local ui = sample and sample.ui
     local part = ui and ui.partByKey and ui.partByKey[button.part]
     if not part or not GameTooltip then return end
@@ -77,8 +82,10 @@ local function EnterLink(button)
     GameTooltip:AddLine(M.Tr("Style preview only. Move frames in Unit Frames or Group Frames."), 0.72, 0.76, 0.82, true)
     GameTooltip:Show()
 end
-local function LeaveLink()
+local function LeaveLink(button)
     if GameTooltip then GameTooltip:Hide() end
+    local sample = button and button.sample
+    if sample and sample._msuf2OnPreviewLeave then sample._msuf2OnPreviewLeave() end
 end
 local function Link(sample, key, part, visual, level)
     local button = sample.links[key]
@@ -114,9 +121,14 @@ local function PaintAuraLinks(sample)
     end
 end
 local function Highlight(sample)
+    if sample.hasDetail or sample._msuf2HideSelectionHighlight then
+        sample.outline:Hide()
+        return
+    end
     local selected = sample.picked
     if not selected or selected.part ~= sample.part or not selected:IsVisible() then selected = sample.firstLink[sample.part] end
     local anchor = selected or sample.part == "Auras" and sample.auraStrip or sample.unit:Frame()
+    sample.outline:Show()
     -- Only this function anchors the outline, so it keeps the anchor it has on the same frame.
     if sample.outlined == anchor then return end
     sample.outlined = anchor
@@ -339,7 +351,7 @@ function Sample:ShowPart(part)
     if self.ui.castPreview and not detail then self.ui.castPreview.editorHost:Hide() end
     if wasDetail ~= detail or wasTimerDetail ~= timerDetail then
         self.detail:SetShown(detail)
-        self.outline:SetShown(not detail)
+        self.outline:SetShown(not detail and not self._msuf2HideSelectionHighlight)
         if self.modeHint then self.modeHint:SetShown(not detail) end
         if self.groupStrip then self.groupStrip:SetShown(not detail) end
         self.fitDirty = true
@@ -405,6 +417,7 @@ function Sample.Attach(parent, ui)
     local c = M.Theme.colors.accent
     outline:SetBackdropBorderColor(c[1], c[2], c[3], 0.9)
     sample.outline = outline
+    sample._msuf2RefreshSelectionVisuals = function() Highlight(sample) end
     local hint = CreateFrame("Frame", nil, host, "BackdropTemplate")
     hint:SetPoint("TOPLEFT", host, "TOPLEFT", 12, -8)
     hint:SetPoint("TOPRIGHT", host, "TOPRIGHT", -12, -8)

@@ -144,11 +144,11 @@ end
 local function PreviewControlsLines(tr)
     tr = tr or Fallbacks.Identity
     return {
-        tr("Drag handles to move."),
-        tr("Right-click: quick actions."),
+        tr("Drag handles to move. Hold Alt to skip snap."),
+        tr("Tab / Shift+Tab cycles handles. Right-click: quick actions."),
         tr("Arrows nudge. Shift=5, Ctrl=10."),
-        tr("Drag background: pan. Ctrl+wheel: zoom."),
-        tr("Fit recenters."),
+        tr("Drag background or Ctrl+drag handle: pan. Ctrl+wheel: zoom."),
+        tr("Fit recenters. Esc exits part zoom."),
     }
 end
 function H.ShowPreviewControlsHelp(anchor, opts)
@@ -159,7 +159,7 @@ function H.ShowPreviewControlsHelp(anchor, opts)
     local tr = opts.Tr or opts.TR or (M2.Tr) or Fallbacks.Identity
     local popup = H._previewControlsHelpPopup
     if not popup then
-        popup = CreatePreviewPopup(M2, "MSUF2PreviewControlsHelp", 328, 188)
+        popup = CreatePreviewPopup(M2, "MSUF2PreviewControlsHelp", 380, 188)
         popup._title = ThemedFont(popup, T, "GameFontNormalSmall", "accent", { 0.78, 0.92, 1, 1 })
         popup._title:SetPoint("TOPLEFT", popup, "TOPLEFT", 12, -12)
         popup._title:SetPoint("RIGHT", popup, "RIGHT", -12, 0)

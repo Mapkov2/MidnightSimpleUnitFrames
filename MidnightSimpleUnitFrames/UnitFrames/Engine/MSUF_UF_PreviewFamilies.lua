@@ -17,7 +17,7 @@ local FILE = "UnitFrames/Engine/MSUF_UF_PreviewFamilies.lua"
 -- The health element loads before this file; Edit Mode's controller loads before every element.
 local RefreshHealthBarColor = MSUF.Require("MSUF_UFCore_RefreshHealthBarColor", FILE)
 local EditModeController = MSUF.Optional("MSUF_EM2")
-local REFRESH_ELEMENTS = { "Health", "Power", "Prediction", "Text", "NameText", "HealthText", "PowerText", "Portrait", "Borders" }
+local REFRESH_ELEMENTS = { "LoadConditions", "Health", "Power", "Prediction", "Text", "NameText", "HealthText", "PowerText", "Portrait", "Borders" }
 local ALPHA_ELEMENTS = { "Alpha" }
 local BOSS_PREVIEW_ABSORB = 125000
 local LoadConditions = assert(UF.elements.LoadConditions, "MSUF: missing required dependency 'LoadConditions' required by PreviewFamilies")
@@ -384,10 +384,10 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
     if cleared then RequestBossRangeRefresh() end
     if trinkets then MSUF.Require("SyncPreview", FILE, MSUF.ArenaTrinkets)() end
   end
-  local function ReapplyAlpha(reason)
+  local function ReapplyAlpha(reason, keepSpecs)
     local frames = UF.frames
     for i = 1, count do RefreshHealthAlpha(frames and frames[units[i]]) end
-    return UF.RefreshElements(kind, ALPHA_ELEMENTS, reason)
+    return UF.RefreshElements(kind, ALPHA_ELEMENTS, reason, keepSpecs)
   end
   local function FramesReady(active)
     local frames = UF.frames
@@ -409,7 +409,7 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
   -- collaborator and alpha refresh, without entering empty frame loops.
   if count == 0 then
     ApplyFrames = function() MSUF.Require("SyncPreview", FILE, MSUF.ArenaTrinkets)() end
-    ReapplyAlpha = function(reason) return UF.RefreshElements(kind, ALPHA_ELEMENTS, reason) end
+    ReapplyAlpha = function(reason, keepSpecs) return UF.RefreshElements(kind, ALPHA_ELEMENTS, reason, keepSpecs) end
     FramesReady = function() return false end
   end
   return ApplyFrames, ReapplyAlpha, FramesReady, units, count
@@ -422,6 +422,9 @@ local function BuildLifecycle(kind, prefix, castbar, paint, clear, forcedKey)
   local baseReason = "MSUF_" .. prefix .. "_PREVIEW"
   local syncReason, offReason = baseReason .. "_SYNC", baseReason .. "_OFF"
   local lightReasons = { [baseReason] = true, [syncReason] = true, [offReason] = true,
+    ["MSUF2_" .. prefix .. "_PAGE_CORE"] = true, ["MSUF2_" .. prefix .. "_PAGE_FALLBACK"] = true }
+  local previewOnlyReasons = { [baseReason] = true, [syncReason] = true, [offReason] = true,
+    ["MSUF2_" .. prefix .. "_PAGE"] = true, ["MSUF2_" .. prefix .. "_PAGE_OFF"] = true,
     ["MSUF2_" .. prefix .. "_PAGE_CORE"] = true, ["MSUF2_" .. prefix .. "_PAGE_FALLBACK"] = true }
   local pageKey = kind .. "Page"
   local clearPage, enablePage = Preview.Bind(pageKey, nil), Preview.Bind(pageKey, true)
@@ -445,29 +448,48 @@ local function BuildLifecycle(kind, prefix, castbar, paint, clear, forcedKey)
       return false
     end
   end
-  local function ApplyUnlocked(active, reason)
+  local function ApplyUnlocked(active, reason, opts)
     local UF = UF
     local refreshReason = reason or baseReason
-    if cleanupPending ~= true and appliedActive == active and not (UF.Config and UF.Config.dirty == true)
+    local specsClean = not (UF.Config and UF.Config.dirty == true)
+    local keepSpecs = previewOnlyReasons[refreshReason] == true and specsClean
+    if cleanupPending ~= true and appliedActive == active and specsClean
       and lightReasons[refreshReason] == true and framesReady(active) then
       applyFrames(active)
-      if active and reapplyAlpha(refreshReason) == false then
+      if active and reapplyAlpha(refreshReason, true) == false then
         cleanupPending = true
         return false
       end
       return true
     end
     -- Seed missing opponents before structural refresh, then repaint after it.
+    -- LoadConditions and the visual elements coalesce into one element pass
+    -- so preview toggles avoid recompiling and re-routing each frame twice.
     applyFrames(active)
-    UF.RefreshVisibilityDrivers(kind)
-    local applied = UF.RefreshElements(kind, REFRESH_ELEMENTS, refreshReason)
+    local applied = UF.RefreshElements(kind, REFRESH_ELEMENTS, refreshReason, keepSpecs)
     UF.UpdateRuntime(kind, refreshReason)
     if active then applyFrames(true) end
-    if reapplyAlpha(refreshReason) == false then applied = false end
-    MSUF.MSUF_Auras3.RequestScope(kind, baseReason)
+    if reapplyAlpha(refreshReason, keepSpecs) == false then applied = false end
+    if not (active and type(opts) == "table" and opts.deferAuras == true) then
+      MSUF.MSUF_Auras3.RequestScope(kind, baseReason)
+    end
     MSUF.Require(castbar, FILE)()
     local em2 = EditModeController
-    if em2 and em2.Movers and type(em2.Movers.SyncAll) == "function" then em2.Movers.SyncAll() end
+    local movers = em2 and em2.Movers
+    if movers and (not movers.IsShown or movers.IsShown()) then
+      local mover = movers.Get and movers.Get(kind)
+      local castKey = "castbar_" .. kind
+      local castMover = movers.Get and movers.Get(castKey)
+      local wantShown = active == true
+      if mover and (mover:IsShown() == true) == wantShown
+        and castMover and (castMover:IsShown() == true) == wantShown
+        and movers.SyncKey then
+        movers.SyncKey(kind)
+        movers.SyncKey(castKey)
+      elseif movers.SyncAll then
+        movers.SyncAll()
+      end
+    end
     if applied == false then
       cleanupPending = true
       return false
@@ -493,14 +515,14 @@ local function BuildLifecycle(kind, prefix, castbar, paint, clear, forcedKey)
     if active then enablePage() else clearPage() end
     return ApplyUnlocked(active, reason or baseReason)
   end
-  local function Sync()
+  local function Sync(opts)
     if BossPreviewCombatLocked() then
       ClearCombat()
       return false
     end
     local active = state[pageKey] == true
       or (state.editMode == true and (state[kind] == true or state.all == true))
-    return ApplyUnlocked(active, active and syncReason or offReason)
+    return ApplyUnlocked(active, active and syncReason or offReason, opts)
   end
   return Apply, ClearCombat, ApplyPage, Sync
 end
