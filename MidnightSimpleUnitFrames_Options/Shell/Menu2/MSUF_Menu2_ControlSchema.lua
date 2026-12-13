@@ -465,11 +465,46 @@ local function Declare(spec)
     spec.writes = WriteContract(spec, not spec.setting and spec.ephemeralReason ~= nil)
     return spec
 end
+local function HistoryScopeForSpec(spec)
+    if spec.companionWrites then return nil end
+    local setting = spec.setting
+    if type(setting) == "string" then
+        local root = setting:match("^([^.]+)")
+        if root and not root:find("{", 1, true) then return root end
+        return nil
+    end
+    if type(setting) ~= "table" then return nil end
+    local paths = setting.keys or setting.recordPaths
+    if type(paths) == "table" and #paths > 0 then
+        local commonRoot
+        local allGroup = true
+        for i = 1, #paths do
+            local root = type(paths[i]) == "string" and paths[i]:match("^([^.]+)") or nil
+            if not root then return nil end
+            if root ~= "gf_{scope}" and root:sub(1, 3) ~= "gf_" then allGroup = false end
+            if root:find("{", 1, true) then
+                commonRoot = false
+            elseif commonRoot == nil then
+                commonRoot = root
+            elseif commonRoot ~= root then
+                commonRoot = false
+            end
+        end
+        if type(commonRoot) == "string" then return commonRoot end
+        if allGroup and spec.scope == "group" then return "@group" end
+        return nil
+    end
+    return nil
+end
 local function Metadata(spec)
     local meta = {}
     for key, value in pairs(spec.meta or {}) do meta[key] = value end
     meta.controlId = spec.id
     if spec.settingPath then meta.settingKey = spec.settingPath end
+    if meta.historyScope == nil and not meta.settingKey then
+        local scope = HistoryScopeForSpec(spec)
+        if scope then meta.historyScope = scope end
+    end
     if spec.help then meta.help = spec.help end
     if spec.keywords then meta.keywords = spec.keywords end
     if spec.roundStep then meta.step, meta.roundStep = spec.range[3], true end

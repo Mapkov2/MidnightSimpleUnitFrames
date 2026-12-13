@@ -42,7 +42,7 @@ local NAME = { showKey = "showName", showLabel = "Show Name", showReason = "MSUF
 
 local function Meta(ctx, unit, path, key) return M.UnitPage.SettingMeta(ctx, path, unit, key) end
 local function Slots(kind) return M.UnitPage.VALUE_TEXT_SLOTS[kind] end
--- A cloned slot row reads "Value · Left"; the page's row carries the shared label, which stays the undo step's name.
+-- A cloned slot row reads "Value - Left"; the page's row carries the shared label, which stays the undo step's name.
 local function Relabel(setting, pageLabel)
     return function(control)
         M.Theme.SetTranslatedText(control._msuf2Label or control._msuf2Title, setting.localizedLabel and setting.label or M.Tr(setting.label))
@@ -216,9 +216,9 @@ for kind, cfg in pairs(KINDS) do
     Specs.AddRow(prefix .. "hide_percent", function(env)
         local unit, slot, Mode, On = Env(env)
         local UP = M.UnitPage
-        -- The slot's value row is "HP value · Left" where this one is "Hide % sign · Left".
+        -- The slot's value row is "HP value - Left" where this one is "Hide % sign - Left".
         return PageProjected({ kind = "toggle", reason = TextReason(unit, cfg), beforeBind = Relabel(env.setting, "Hide % sign"),
-            value = { (env.setting.label or ""):gsub("^.- · ", cfg.valueLabel .. " · "), "Percent" },
+            value = { (env.setting.label or ""):gsub("^.- %- ", cfg.valueLabel .. " - "), "Percent" },
             enabled = function() return On() and tostring(Mode() or ""):find("PERCENT", 1, true) ~= nil end,
             row = { "toggle", "hidePercent", nil, { "Hide % sign", 16, -216, 304 },
                 get = function()
@@ -864,18 +864,47 @@ local PORTRAIT_ROWS = {
     { "portraitDragonFlip", "toggle", false, "Flip dragon left to right", nil, "MSUF2_DRAGON_FLIP", "dragon" },
     { "portraitDragonInInstances", "toggle", true, "Keep enemy dragons in instances", nil, "MSUF2_DRAGON_INSTANCES", "dragonInstances" },
 }
--- The controls the page's gate group locks while the portrait is off name the Portrait switch on hover and in the Needs line.
-local PORTRAIT_NEEDS = { portraitRender = true, portraitClickable = true, portraitShape = true, portraitSizeOverride = true,
-    portraitWidth = true, portraitHeight = true, portraitEdgeSoftness = true, portraitBgEnabled = true, portraitCastSpellIcon = true,
-    portraitPlacement = true, portraitLevelOffset = true, portraitAlpha = true }
-local function PortraitReason(unit, key)
-    if PORTRAIT_NEEDS[key] then return M.Widgets.TurnOnReason("Portrait", function() return PActive(unit) end) end
-    if key == "portraitModelRotation" then
-        return function()
-            if GATE.model(unit) then return nil end
-            return (M.TranslateText or M.Tr)("Choose the 3D portrait render to change this.")
-        end
-    end
+-- Each portrait gate maps to the switch and choice chain its rows wait for (hover tooltip and clickable inline link).
+local function PortraitReason(unit, gate)
+    local W = M.Widgets
+    local portrait = W.TurnOnReason("Portrait", function() return PActive(unit) end)
+    if gate == "active" then return portrait end
+    local c = function() return PConf(unit) end
+    local blizzard = W.SetValueReason("Shape", "Blizzard ring", function() return not PActive(unit) or PBlizzard(c()) end)
+    local ownBorder = W.SetValueReason("Shape", "Not Blizzard ring", function() return not PActive(unit) or not PBlizzard(c()) end)
+    local square = W.SetValueReason("Shape", "Square", function() return not PActive(unit) or (c().portraitShape or "SQUARE") == "SQUARE" end)
+    local bordered = W.SetValueReason("Border", "Not No border", function() return not PActive(unit) or PBordered(c()) end)
+    local notFull = W.SetValueReason("Overlay alignment", "Not Fill bar", function() return not PActive(unit) or not PFillsBar(c()) end)
+    local map = {
+        attached = { portrait, W.SetValueReason("Placement", "Attached to bar", function() return GATE.attached(unit) end) },
+        detached = { portrait, W.SetValueReason("Placement", "Detached", function() return GATE.detached(unit) end) },
+        overlay = { portrait, W.SetValueReason("Placement", "Overlay on bar", function() return GATE.overlay(unit) end) },
+        sizeMode = { portrait, notFull },
+        uniform = { portrait, notFull, W.SetValueReason("Size mode", "Uniform",
+            function() return not PActive(unit) or PFillsBar(c()) or not PSeparate(c()) end) },
+        separate = { portrait, notFull, W.SetValueReason("Size mode", "Width & height",
+            function() return not PActive(unit) or PFillsBar(c()) or PSeparate(c()) end) },
+        image = { portrait, W.SetValueReason("Render", "2D or 3D portrait", function() return GATE.image(unit) end) },
+        model = { portrait, W.SetValueReason("Render", "3D portrait", function() return GATE.model(unit) end) },
+        classRender = { portrait, W.SetValueReason("Render", "Class portrait", function() return GATE.classRender(unit) end) },
+        background = { portrait, W.TurnOnReason("Portrait background", function() return GATE.background(unit) end) },
+        square = { portrait, square },
+        dragon = { portrait, W.TurnOnReason("Always show dragon artwork", function() return GATE.dragon(unit) end) },
+        dragonInstances = { portrait, blizzard,
+            W.TurnOnReason("Elite and rare dragon", function() return not GATE.blizzard(unit) or c().portraitBlizzardElite == true end),
+            W.TurnOffReason("Always show dragon artwork", function() return c().portraitDragonArtwork ~= true end) },
+        blizzard = { portrait, blizzard },
+        ownBorder = { portrait, ownBorder },
+        softEdge = { portrait, ownBorder, W.SetValueReason("Border", "No border",
+            function() return not GATE.ownBorder(unit) or not PBordered(c()) end) },
+        border = { portrait, ownBorder, bordered },
+        relief = { portrait, ownBorder, bordered, W.SetValueReason("Border art", "Relief",
+            function() return not GATE.border(unit) or (c().portraitBorderArt or "FLAT") == "RELIEF" end) },
+        fill = { portrait, square, bordered, W.SetValueReason("Border art", "Flat",
+            function() return not PActive(unit) or not PBordered(c()) or (c().portraitShape or "SQUARE") ~= "SQUARE"
+                or (c().portraitBorderArt or "FLAT") ~= "RELIEF" end) },
+    }
+    return W.ReasonChain(unpack(map[gate]))
 end
 for _, def in ipairs(PORTRAIT_ROWS) do
     local key, kind, default, label, list, reason, gate = def[1], def[2], def[3], def[4], def[5], def[6], def[7]
@@ -909,7 +938,7 @@ for _, def in ipairs(PORTRAIT_ROWS) do
                 row.write = { call = UP.SetPortraitValue, args = { reason }, fallback = default } --[[schema setter: UnitFrameVisuals.PortraitRows]]
             end
         end
-        local decl = { kind = kind, dependents = def.dependents, row = row, reason = PortraitReason(unit, key), value = def.value,
+        local decl = { kind = kind, dependents = def.dependents, row = row, reason = PortraitReason(unit, gate), value = def.value,
             enabled = function() return GATE[gate](unit) end }
         if def.threeD then
             decl.onOptionSelected = function(value)
@@ -989,7 +1018,7 @@ Specs.AddRow("unit.portrait.enabled", function(env)
 end)
 Specs.AddRow("unit.portrait.position", function(env)
     local unit, UP = env.unit, M.UnitPage
-    return { kind = "segment", enabled = function() return GATE.attached(unit) end,
+    return { kind = "segment", enabled = function() return GATE.attached(unit) end, reason = PortraitReason(unit, "attached"),
         row = { "segment", "portrait", "LEFT", { "Position", PortraitLists().sides, 220 },
             get = function() return UP.NormalizePortrait(unit) == "RIGHT" and "RIGHT" or "LEFT" end,
             write = { call = UP.SetPortraitValue, fallback = "LEFT", args = { "MSUF2_PORTRAIT_MODE" },
@@ -998,7 +1027,7 @@ Specs.AddRow("unit.portrait.position", function(env)
 end)
 Specs.AddRow("unit.portrait.portraitsizemode", function(env)
     local unit, UP = env.unit, M.UnitPage
-    return { kind = "segment", dependents = true, reason = PortraitReason(unit, "portraitSizeOverride"), enabled = function() return GATE.sizeMode(unit) end,
+    return { kind = "segment", dependents = true, reason = PortraitReason(unit, "sizeMode"), enabled = function() return GATE.sizeMode(unit) end,
         row = { "segment", "sizeMode", "UNIFORM", { "Size mode", PortraitLists().sizeModes, 360 },
             get = function()
                 local conf = UP.GetConf(unit)
@@ -1016,7 +1045,11 @@ end)
 Specs.AddRow("unit.portrait.portraitblizzarddirection", function(env)
     local unit, UP = env.unit, M.UnitPage
     local directions = PortraitLists().directions
-    return { kind = "segment", values = directions, enabled = function() return not MSUF.Client.IsVanilla and GATE.blizzard(unit) end,
+    local reason = M.Widgets.ReasonChain(
+        function() if MSUF.Client.IsVanilla then return M.Tr("Unavailable on Vanilla.") end end,
+        PortraitReason(unit, "blizzard"))
+    return { kind = "segment", values = directions, reason = reason,
+        enabled = function() return not MSUF.Client.IsVanilla and GATE.blizzard(unit) end,
         row = { "segment", "portraitBlizzardDirection", nil, { "Blizzard frame direction", directions, 340 } },
         spec = function(ctx)
             local meta = Meta(ctx, unit, "portrait.portraitBlizzardDirection", "portraitBlizzardDirection")
@@ -1068,8 +1101,10 @@ FontRow("scope.override.enabled", function(P, Meta, _, _, env)
     return { kind = "toggle", switch = true, dependents = true, row = row, spec = function() return spec end, tip = env.setting.tip }
 end)
 FontRow("font.family", function(P, Meta)
-    return FontDecl(P, P.Rows.family, Meta, function()
+    local link = Specs.SetInFrameDefaults("Font")
+    return FontDecl(P, P.Rows.family, Meta, function(_, linkOnly)
         if P.Rows.family.enabled() then return nil end
+        if linkOnly then return link() end
         return M.Tr("Set in Frame Defaults. Every frame uses the same font.")
     end)
 end)

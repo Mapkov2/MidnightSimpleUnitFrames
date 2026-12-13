@@ -460,7 +460,7 @@ function Lists.Open(unit, part, tool)
 end
 
 local function Flash(widget)
-    if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(widget, "info") end
+    if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(widget, "info", { beacon = true }) end
     return true
 end
 -- The Spell Icons list is the Spell indicators part: a hit on one of its controls reveals that control's row; the 7.0 card's add

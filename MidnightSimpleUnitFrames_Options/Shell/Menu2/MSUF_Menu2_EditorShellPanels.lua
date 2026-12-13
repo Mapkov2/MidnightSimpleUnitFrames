@@ -327,6 +327,8 @@ local function SetPart(ui, part, switch, on, mode)
         ui:SelectPart(part.key, true, nil, mode)
     else
         -- The switch row is the one that changed: the list is not current any more.
+        ui.controlRevision = (ui.controlRevision or 0) + 1
+        ui.refreshEditorControls = true
         ui.listRevision = nil
         ui:Paint()
     end
@@ -1209,12 +1211,10 @@ function List.Build(body, ui)
     ui.listScroll:HookScript("OnVerticalScroll", function() RenderList(ui, SCROLL_PAINT) end)
 end
 
--- The inspector's head, down from the panel's top: the part title, the scope badge (as tall as the tools beside it) and the row of
--- the mode buttons stand spacing.sm apart, and the rows start as far under the last of them. TITLE_LINE is the title's line.
+-- The inspector's head, down from the panel's top: the part title (and any Row 1 tools at TOPRIGHT), then optional
+-- scope badge and mode buttons spacing.sm apart; rows start as far under the last visible row. TITLE_LINE is the title's line.
 local TITLE_LINE = 13
-local BADGE_TOP = 2 * Space.sm + TITLE_LINE
-local TOOLS_TOP = BADGE_TOP + Heights.tab + Space.sm
-local ROWS_TOP = TOOLS_TOP + Heights.tab + Space.sm
+local TITLE_TOOL_OFFSET = math.floor((Heights.tab - TITLE_LINE) / 2)
 -- The rows start level with the head: their inset from the scroll area and the scroll area's own make spacing.sm. The buttons
 -- over the rows (Actions) stand spacing.xs apart; a line of them is a tab's height and that gap.
 local PANEL_LEFT, ACTION_GAP, ACTION_LINE = Space.sm - Row.inset, Space.xs, Heights.tab + Space.xs
@@ -1227,8 +1227,49 @@ end
 local function ModeButton(ui, mode, label, prev, width)
     local button = Panels.Button(ui.inspector, label, function() Mode(ui, mode) end, width)
     if prev then button:SetPoint("LEFT", prev, "RIGHT", Space.xs, 0)
-    else button:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", Space.sm, -TOOLS_TOP) end
+    else button:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", Space.sm, -Space.sm) end
     return button
+end
+local function PackHeaderTool(panel, tool, prev)
+    if not (tool and tool:IsShown()) then return prev end
+    tool:ClearAllPoints()
+    if prev then tool:SetPoint("RIGHT", prev, "LEFT", -Space.xs, 0)
+    else tool:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -Space.sm, -Space.sm) end
+    return tool
+end
+local function AnchorInspectorPanel(ui)
+    local panel = ui.inspector
+    if not (panel and ui.inspectorPanel) then return end
+    ui.inspectorPanel:ClearAllPoints()
+    ui.inspectorPanel:SetPoint("TOPLEFT", panel, "TOPLEFT", PANEL_LEFT, -(ui.inspectorPanelTop or Space.sm))
+    ui.inspectorPanel:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -6, ui.previewHintShown and 22 or 6)
+end
+local function LayoutInspectorHeader(ui)
+    local panel = ui.inspector
+    if not (panel and ui.partTitle and ui.inspectorPanel) then return end
+    local prev = PackHeaderTool(panel, ui.resetPart, nil)
+    prev = PackHeaderTool(panel, ui.headerPalette, prev)
+    prev = PackHeaderTool(panel, ui.layerButton, prev)
+    local titleY = prev and (Space.sm + TITLE_TOOL_OFFSET) or Space.sm
+    ui.partTitle:ClearAllPoints()
+    ui.partTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", Space.sm, -titleY)
+    if prev then ui.partTitle:SetPoint("TOPRIGHT", prev, "TOPLEFT", -Space.xs, -TITLE_TOOL_OFFSET)
+    else ui.partTitle:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -Space.sm, -titleY) end
+    local y = Space.sm + (prev and Heights.tab or TITLE_LINE) + Space.sm
+    if ui.scopeBadge and ui.scopeBadge:IsShown() then
+        ui.scopeBadge:ClearAllPoints()
+        ui.scopeBadge:SetPoint("TOPLEFT", panel, "TOPLEFT", Space.sm, -y)
+        y = y + Heights.tab + Space.sm
+    end
+    if ui.basicButton:IsShown() then
+        ui.basicButton:ClearAllPoints()
+        ui.basicButton:SetPoint("TOPLEFT", panel, "TOPLEFT", Space.sm, -y)
+        y = y + Heights.tab + Space.sm
+    end
+    if ui.inspectorPanelTop ~= y then
+        ui.inspectorPanelTop = y
+        AnchorInspectorPanel(ui)
+    end
 end
 -- A wheel step ends on the top of an entry, so the first visible row always shows its label: down to the next top at or
 -- past the target, up to the last top at or before it.
@@ -1268,7 +1309,7 @@ function Inspector.Build(ui)
     ui.partTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", T.spacing.sm, -T.spacing.sm)
     ui.partTitle:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -T.spacing.sm, -T.spacing.sm)
     local badge = Pixel(CreateFrame("Frame", nil, panel))
-    badge:SetPoint("TOPLEFT", panel, "TOPLEFT", Space.sm, -BADGE_TOP)
+    badge:SetPoint("TOPLEFT", panel, "TOPLEFT", Space.sm, -Space.sm)
     badge:SetHeight(Heights.tab)
     local fill = badge:CreateTexture(nil, "BACKGROUND")
     fill:SetAllPoints(badge)
@@ -1281,9 +1322,9 @@ function Inspector.Build(ui)
     badge.label:SetWordWrap(false)
     ui.scopeBadge = badge
     ui.basicButton = ModeButton(ui, "basics", "Basics", nil, 68)
-    ui.allButton = ModeButton(ui, "all", "Full list", ui.basicButton, 108)
+    ui.allButton = ModeButton(ui, "all", "Full list", ui.basicButton, 80)
     -- The inspector's scroll area ends 6 before the panel's edge (Layout below), not 12: six further left keeps the bar inside.
-    ui.inspectorPanel, ui.inspectorChild = ScrollPanel(panel, ROWS_TOP, T.SCROLLBAR_IN_LANE - 6)
+    ui.inspectorPanel, ui.inspectorChild = ScrollPanel(panel, Space.sm, T.SCROLLBAR_IN_LANE - 6)
     local hint = T.Font(panel, "GameFontDisableSmall", "", T.colors.muted, "control")
     hint:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", T.spacing.sm, 6)
     hint:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -T.spacing.sm, 6)
@@ -1299,7 +1340,7 @@ end
 local function LayerButton(ui)
     ui.layerButton = ModeButton(ui, "layer", "", nil, 28)
     ui.layerButton:ClearAllPoints()
-    ui.layerButton:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -Space.sm, -BADGE_TOP)
+    ui.layerButton:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -Space.sm, -Space.sm)
     MSUF.UI.AddLayerSymbol(ui.layerButton)
     ui.layerButton:HookScript("OnClick", function(self)
         local setting = ui.inspectedSetting
@@ -1366,14 +1407,14 @@ local function TrimHeadings(entries)
     end
     return out
 end
--- "Full list (N)" counts every row the part lists, Basics included ("All settings" read like the All frames scope);
+-- "Full list" keeps the total row count on _msuf2AllTotal ("All settings" read like the All frames scope);
 -- the width is the one the button was fitted to.
 function Panels.AllCount(ui, total)
     local button = ui.allButton
     if button._msuf2AllTotal == total and button._msuf2AllWidth == ui.inspectWidth then return end
     button._msuf2AllTotal, button._msuf2AllWidth = total, ui.inspectWidth
-    T.SetTranslatedText(button._msuf2Label, M.Format("Full list (%d)", total))
-    T.FitButtonWidth(button, 96, ui.inspectWidth - 80)
+    T.SetTranslatedText(button._msuf2Label, M.Tr("Full list"))
+    T.FitButtonWidth(button, 72, ui.inspectWidth - 80)
 end
 local function BuildEntries(ui, part, mode)
     if part.unitSection then return M.UnitEditorSections.Entries(ui, part, mode) end
@@ -1513,8 +1554,8 @@ local function SectionCount(frame, count)
         frame.count:SetShown(count ~= nil)
     end
 end
--- A heading of the full list is a section (entry.section) and has the parts list's heading anatomy; one of more than one row
--- folds (entry.disclosure). A heading of Basics is a label.
+-- A heading of the full list is a section (entry.section) and has the parts list's heading anatomy; every section with at least
+-- one row folds (entry.disclosure). A heading of Basics is a label.
 local function InspectorHeading(ui, cache, entry)
     -- Sections keep their own frames, the table the editor tests read: a label of Basics may have the same name.
     local section, store = entry.section, cache.headers
@@ -1551,6 +1592,11 @@ local function InspectorHeading(ui, cache, entry)
     local shortcut = ui.headingActions and ui.headingActions[entry.heading]
     frame:SetWidth(ui.inspectWidth - (shortcut and shortcut:GetWidth() + Space.xs or 0))
     return frame
+end
+local function SyncRowDim(frame, dim)
+    if frame._msuf2PartOffDimmed == dim then return end
+    frame._msuf2PartOffDimmed = dim
+    frame:SetAlpha((dim or frame.dimmed) and 0.45 or 1)
 end
 local function PaintEntry(ui, entry, top, cache)
     local child, frame = ui.inspectorChild
@@ -1589,14 +1635,18 @@ local function PaintEntry(ui, entry, top, cache)
     end
     frame:Show()
     if frame.RefreshEditorRow and frame.editorControlRevision ~= ui.controlRevision then
+        frame._msuf2PartOffDimmed = nil
         frame:RefreshEditorRow()
         frame.editorControlRevision = ui.controlRevision
     end
+    local dim = ui.partOffNow == true
+    SyncRowDim(frame, dim)
     local shortcut = entry.heading and ui.headingActions and ui.headingActions[entry.heading]
     if shortcut then
         -- Level with the middle of its heading, at the rows' right edge.
         shortcut:ClearAllPoints()
         shortcut:SetPoint("TOPRIGHT", child, "TOPLEFT", ROW_INSET + ui.inspectWidth, -y - (frame:GetHeight() - shortcut:GetHeight()) / 2)
+        SyncRowDim(shortcut, dim)
         shortcut:Show()
         cache.visible[shortcut] = true
     end
@@ -1619,6 +1669,114 @@ local function Hang(ui, cache, entry, under)
         shortcut:ClearAllPoints()
         shortcut:SetPoint("TOPRIGHT", tail, "BOTTOMLEFT", ROW_INSET + ui.inspectWidth, under - y - (frame:GetHeight() - shortcut:GetHeight()) / 2)
     end
+end
+local OffLock = {}
+function OffLock.State(ui, part)
+    if FrameOff(ui) then
+        return true, ui.frameWhole or ui.partByKey[ui.mod.spec.global] or part
+    end
+    local cur = part
+    while cur do
+        if cur.presence and M.UnitEditorRows.PartOff(ui, cur) then return true, cur end
+        cur = cur.sidebarParent and ui.partByKey[cur.sidebarParent] or nil
+    end
+    return false, part
+end
+function OffLock.Enter(self)
+    local ui, target = self.ui, self.targetPart
+    if not (ui and target) then return end
+    local label = Tr(PartLabel(ui, target))
+    GameTooltip:SetOwner(self, self == ui.offPartCover and "ANCHOR_CURSOR" or "ANCHOR_RIGHT")
+    GameTooltip:SetText(label, 1, 1, 1)
+    GameTooltip:AddLine(M.Format("Turn on \"%s\" to change this.", label), 1, 0.82, 0.35, true)
+    GameTooltip:Show()
+end
+function OffLock.Click(self)
+    local ui, target = self.ui, self.targetPart
+    if not (ui and target) or M.IsConfigCombatLocked() then return end
+    if ui.turnOnButton and ui.turnOnButton:IsShown() and T.PlayNeonFlash then
+        T.PlayNeonFlash(ui.turnOnButton, "warning", { beacon = true })
+    end
+    local row = List.ShowPart(ui, target)
+    if row and T.PlayNeonFlash then
+        T.PlayNeonFlash(row, "warning", { beacon = true })
+        if row.presence and row.presence:IsShown() then
+            T.PlayNeonFlash(row.presence, "warning", { beacon = true })
+        end
+    end
+end
+function OffLock.Wheel(self, delta)
+    local scroll = self.ui and self.ui.inspectorPanel
+    local scrollBy = scroll and scroll._msuf2ScrollByWheel
+    if scrollBy then scrollBy(delta) end
+end
+function OffLock.Cover(host, ui, locked, targetPart, dim)
+    if not host then return end
+    local cover = host._msuf2OffCover
+    locked = locked and true or false
+    if not cover then
+        if not locked then return end
+        cover = CreateFrame("Button", nil, host)
+        cover:SetAllPoints(host)
+        cover:SetFrameLevel(host:GetFrameLevel() + 30)
+        cover:SetScript("OnEnter", OffLock.Enter)
+        cover:SetScript("OnLeave", W.HideDisabledReason)
+        cover:SetScript("OnHide", W.HideDisabledReason)
+        cover:SetScript("OnClick", OffLock.Click)
+        host._msuf2OffCover = cover
+    end
+    cover.ui, cover.targetPart = ui, targetPart
+    cover:SetShown(locked)
+    dim = locked and dim or nil
+    if host._msuf2OffDimmed ~= dim then
+        host._msuf2OffDimmed = dim
+        host:SetAlpha(dim and 0.45 or 1)
+    end
+end
+function OffLock.PaintBody(ui)
+    local cover = ui.offPartCover
+    local active = ui.partOffNow == true and ui.entries and #ui.entries > 0 or false
+    if not active then
+        if cover then cover:Hide() end
+        return
+    end
+    local child = ui.inspectorChild
+    if not cover then
+        cover = CreateFrame("Button", nil, child)
+        cover:EnableMouseWheel(true)
+        cover:SetScript("OnMouseWheel", OffLock.Wheel)
+        cover:SetScript("OnEnter", OffLock.Enter)
+        cover:SetScript("OnLeave", W.HideDisabledReason)
+        cover:SetScript("OnHide", W.HideDisabledReason)
+        cover:SetScript("OnClick", OffLock.Click)
+        ui.offPartCover = cover
+    end
+    cover:SetFrameLevel((child:GetFrameLevel() or 0) + 50)
+    local top = ui.actionsHeight or 0
+    if cover._msuf2Top ~= top then
+        cover:ClearAllPoints()
+        cover:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -top)
+        cover:SetPoint("BOTTOMRIGHT", child, "BOTTOMRIGHT", 0, 0)
+        cover._msuf2Top = top
+    end
+    cover.ui, cover.targetPart = ui, ui.partOffTarget
+    cover:Show()
+end
+function OffLock.SyncAction(b, ui, isHeader, locked)
+    if isHeader and not locked then
+        if b.coverOn then M.UnitEditorRows.FrameCover(b, b, ui, false) end
+        OffLock.Cover(b, ui, ui.partOffNow, ui.partOffTarget, true)
+    else
+        if b._msuf2OffCover or b._msuf2OffDimmed then OffLock.Cover(b, ui, false) end
+        if locked ~= (b.coverOn or false) then M.UnitEditorRows.FrameCover(b, b, ui, locked) end
+    end
+end
+function OffLock.SyncLayer(ui)
+    local layer = ui.layerButton
+    if not layer then return end
+    local locked = layer:IsShown() and ui.partOffNow or false
+    if layer._msuf2Enabled ~= not locked then layer:SetEnabled(not locked) end
+    OffLock.Cover(layer, ui, locked, ui.partOffTarget, true)
 end
 function Inspector.PaintRows(ui, settling)
     local cache = ui.currentRows
@@ -1706,6 +1864,7 @@ function Inspector.PaintRows(ui, settling)
             return
         end
     end
+    OffLock.PaintBody(ui)
     ui.paintingRows = nil
 end
 local function ActionClick(button) if button.action then button.action.click(button) end end
@@ -1835,15 +1994,13 @@ local function Actions(ui, part, actions)
         if action.colors or b._msuf2OutlineGear then M.PaletteOutlineGear(b, action.colors and ui.inPalette) end
         local width = action.palette and 36 or T.MeasureButtonWidth(b, 44, room)
         b:SetWidth(width)
-        local enabled = not locked and action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()) and true or false
+        local headerLocked = action.header and ui.partOffNow or locked
+        local enabled = not headerLocked and action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()) and true or false
         if b._msuf2Enabled ~= enabled then b:SetEnabled(enabled) end
-        if locked ~= (b.coverOn or false) then M.UnitEditorRows.FrameCover(b, b, ui, locked) end
+        OffLock.SyncAction(b, ui, action.header, locked)
         if action.advancedOnly and ui.inspectorMode == "basics" and ui.basicButton:IsShown() then
             b:Hide()
         elseif action.header then
-            b:ClearAllPoints()
-            if ui.layerButton and ui.layerButton:IsShown() then b:SetPoint("RIGHT", ui.layerButton, "LEFT", -gap, 0)
-            else b:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -Space.sm, -BADGE_TOP) end
             b:Show()
             ui.headerPalette = b
         elseif action.heading then
@@ -1888,28 +2045,122 @@ local function Actions(ui, part, actions)
     -- Where the rows start (PaintRows): spacing.sm under the buttons or the note, less the pads above the first row's content.
     ui.actionsHeight = toolbar and y + line or noteText and y - gap or 0
 end
+local MAX_RESET_TOOLTIP_ITEMS = 10
+local function ResetItems(ui)
+    local api, part = ui and ui.mod.adapter.ResetPart, ui and ui.partByKey[ui.inspectedKey]
+    if not (api and part and api.List) or FrameOff(ui) then return nil end
+    return api.List(ui, part)
+end
+local function ResetTooltipTitle() return "Reset to default" end
+local function ResetTooltipBody(button)
+    local items = ResetItems(button.ui)
+    if not (items and #items > 0) then return nil end
+    local lines = {}
+    local shown = math.min(#items, MAX_RESET_TOOLTIP_ITEMS)
+    for i = 1, shown do lines[i] = "- " .. items[i].label end
+    if #items > shown then lines[shown + 1] = M.Format("and %d more", #items - shown) end
+    return table.concat(lines, "\n")
+end
+local function ClearResetHover(ui)
+    local tracked = ui and ui._msufResetHoverFrames
+    if not tracked then return end
+    for frame in pairs(tracked) do
+        if frame._msufResetHoverFill then frame._msufResetHoverFill:Hide() end
+        tracked[frame] = nil
+    end
+end
+local function MarkResetHover(ui, frame, isHeader)
+    local tracked = ui._msufResetHoverFrames
+    if not tracked then
+        tracked = {}
+        ui._msufResetHoverFrames = tracked
+    end
+    if tracked[frame] then return end
+    tracked[frame] = true
+    local fill = frame._msufResetHoverFill
+    if not fill then
+        fill = Pixel(frame:CreateTexture(nil, "BACKGROUND"))
+        if isHeader then
+            fill:SetAllPoints(frame)
+        else
+            fill:SetPoint("TOPLEFT", frame, "TOPLEFT", -4, 0)
+            fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 4, 0)
+        end
+        frame._msufResetHoverFill = fill
+    end
+    local c = T.colors.warning or T.colors.accent
+    fill:SetColorTexture(c[1], c[2], c[3], isHeader and 0.14 or 0.16)
+    fill:Show()
+end
+local function SettingSectionHeading(ui, part, item)
+    local s = item.setting
+    local block = s and part and part.blockOf and part.blockOf[s]
+    if block and block.title then return block.title end
+    if ui.basicButton:IsShown() and not part.keepHeadings and s and s.basicRank then return nil end
+    if s and s.color then return "Colors" end
+    return item.group or "Other settings"
+end
+local function ShowResetHover(button)
+    local ui = button.ui
+    ClearResetHover(ui)
+    local cache, part = ui and ui.currentRows, ui and ui.partByKey[ui.inspectedKey]
+    local items = ResetItems(ui)
+    if not (cache and part and items and #items > 0) then return end
+    local widgets, visible, disclosures = cache.widgets, cache.visible, cache.disclosures
+    for i = 1, #items do
+        local item = items[i]
+        local row = widgets and widgets[item.key]
+        if row and visible and visible[row] and row:IsShown() then
+            MarkResetHover(ui, row, false)
+        elseif disclosures and visible then
+            local heading = SettingSectionHeading(ui, part, item)
+            local header = heading and disclosures[heading]
+            if header and visible[header] and header:IsShown() and header.entry and header.entry.disclosure and not header.entry.expanded then
+                MarkResetHover(ui, header, true)
+            end
+        end
+    end
+end
+local function ResetLeave(button) ClearResetHover(button.ui) end
+local function ResetClick(button)
+    local ui = button.ui
+    ClearResetHover(ui)
+    local api, part = ui.mod.adapter.ResetPart, ui.partByKey[ui.inspectedKey]
+    if api and part then api.Prompt(ui, part) end
+end
 function Inspector.RefreshReset(ui)
     local api, part = ui.mod.adapter.ResetPart, ui.partByKey[ui.inspectedKey]
     -- A turned-off frame resets nothing (its rows refuse every write), so the button is not offered. A count the adapter reads on a
     -- later frame (Pending) is painted by the adapter then.
     local changed = api and part and not FrameOff(ui) and not (api.Pending and api.Pending(ui)) and api.Count(ui, part) or 0
     if changed == 0 then
+        ClearResetHover(ui)
         if ui.resetPart then ui.resetPart:Hide() end
+        LayoutInspectorHeader(ui)
         return
     end
     if not ui.resetPart then
-        local button = Panels.Button(ui.inspector, "", function() api.Prompt(ui, ui.partByKey[ui.inspectedKey]) end)
-        button:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -Space.sm, -TOOLS_TOP)
-        M.AddTooltip(button, "Reset the changed settings of this part to default")
+        local button = Panels.Button(ui.inspector, "", ResetClick)
+        button.ui = ui
+        button:SetPoint("TOPRIGHT", ui.inspector, "TOPRIGHT", -Space.sm, -Space.sm)
+        button._msuf2Label:SetWordWrap(false)
+        T.SetTranslatedText(button._msuf2Label, M.Tr("Reset"))
+        T.FitButtonWidth(button, 60, 120)
+        M.AddTooltip(button, ResetTooltipTitle, ResetTooltipBody, { hook = true })
+        button:HookScript("OnEnter", ShowResetHover)
+        button:HookScript("OnLeave", ResetLeave)
+        button:HookScript("OnHide", ResetLeave)
         ui.resetPart = button
     end
     local button = ui.resetPart
-    if button.count ~= changed then
-        T.SetTranslatedText(button._msuf2Label, M.Format("Reset %d", changed))
+    local fontKey = button._msuf2Label._msuf2AppliedFontKey
+    if button._msufResetFitFont ~= fontKey then
         T.FitButtonWidth(button, 60, 120)
-        button.count = changed
+        button._msufResetFitFont = fontKey
     end
+    button.count = changed
     button:Show()
+    LayoutInspectorHeader(ui)
 end
 -- Rows whose place is a handle of the preview are listed by what that preview shows, which no refresh announces.
 local function FollowsPreview(ui, part)
@@ -1925,21 +2176,16 @@ local function FollowsPreview(ui, part)
     end
     return has
 end
--- The part reset and the rows under it: they start below the Basics and All buttons or the reset, whichever shows.
+-- The part reset and the rows under it: rows start directly under the last visible header row.
 function Inspector.PaintReset(ui)
     Inspector.RefreshReset(ui)
-    local top = (ui.basicButton:IsShown() or ui.resetPart and ui.resetPart:IsShown()) and ROWS_TOP or TOOLS_TOP
-    if ui.inspectorPanelTop ~= top then
-        ui.inspectorPanelTop = top
-        ui.inspectorPanel:SetPoint("TOPLEFT", ui.inspector, "TOPLEFT", PANEL_LEFT, -top)
-    end
     if ui.previewFootHint then
         local part = ui.partByKey and ui.partByKey[ui.inspectedKey]
         local showHint = part ~= nil and FollowsPreview(ui, part)
         if ui.previewHintShown ~= showHint then
             ui.previewHintShown = showHint
             ui.previewFootHint:SetShown(showHint)
-            ui.inspectorPanel:SetPoint("BOTTOMRIGHT", ui.inspector, "BOTTOMRIGHT", -6, showHint and 22 or 6)
+            AnchorInspectorPanel(ui)
         end
     end
 end
@@ -1981,7 +2227,12 @@ function Inspector.Refresh(ui)
     local column = ui.columns.inspector
     local width = column >= 432 and 402 or column >= 400 and 370 or column >= 360 and 330 or 290
     ui.inspector:SetShown(part ~= nil)
-    if not part then HideVisible(ui.currentRows) return end
+    if not part then
+        if ui.offPartCover then ui.offPartCover:Hide() end
+        HideVisible(ui.currentRows)
+        return
+    end
+    ui.partOffNow, ui.partOffTarget = OffLock.State(ui, part)
     local scopeLabels = ui.mod.spec.scopeLabels
     local scope = type(scopeLabels) == "function" and scopeLabels(ui.scope) or scopeLabels and scopeLabels[ui.scope] or ui.scope
     local path = Tr(PartLabel(ui, part))
@@ -1989,12 +2240,15 @@ function Inspector.Refresh(ui)
     local setting = ui.inspectedSetting
     if setting and setting.textSlot and setting.detailGroup then path = path .. "  ›  " .. Tr(setting.detailGroup) end
     T.SetTranslatedText(ui.partTitle, Tr(scope) .. "  ›  " .. path)
-    local applies = ui.mod.adapter.AppliesTo and ui.mod.adapter.AppliesTo(part, ui.scope, ui.inspectedSetting) or scope
+    local applies = ui.mod.adapter.AppliesTo and ui.mod.adapter.AppliesTo(part, ui.scope, ui.inspectedSetting)
+    local showBadge = applies ~= nil and applies ~= "" and applies ~= scope and Tr(applies) ~= Tr(scope)
     local badge = ui.scopeBadge
-    if badge.applies ~= applies or badge.column ~= column then
+    local badgeChanged = (badge:IsShown() == true) ~= showBadge
+    badge:SetShown(showBadge)
+    if showBadge and (badge.applies ~= applies or badge.column ~= column) then
         local badgeText = Tr("Applies to: %s"):format(Tr(applies))
         T.SetTranslatedText(badge.label, badgeText)
-        badge:SetWidth(math.min(column - 85, T.MeasureTabWidth(badgeText, 72, badge.label)))
+        badge:SetWidth(math.min(column - 2 * Space.sm, T.MeasureTabWidth(badgeText, 72, badge.label)))
         badge.applies, badge.column = applies, column
     end
     local refresh = ui.refreshEditorControls
@@ -2020,7 +2274,10 @@ function Inspector.Refresh(ui)
         ui.shownMode = ui.inspectorMode
         Actions(ui, part, actions)
         Inspector.PaintReset(ui)
+    elseif badgeChanged then
+        LayoutInspectorHeader(ui)
     end
+    OffLock.SyncLayer(ui)
     Lit(ui.basicButton, ui.inspectorMode == "basics")
     Lit(ui.allButton, ui.inspectorMode == "all")
     if ui.layerButton then Lit(ui.layerButton, ui.inspectorMode == "layer") end

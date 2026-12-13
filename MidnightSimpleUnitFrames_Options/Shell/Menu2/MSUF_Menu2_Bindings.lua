@@ -242,7 +242,12 @@ end
 -- declares historyScope = false and records whole-profile steps.
 local function WidgetHistoryScope(widget)
     local command = widget and widget._msuf2CommandAction
-    local key = command and command.historyScope ~= false and command.settingKey
+    if not command or command.historyScope == false then return nil end
+    local scope = command.historyScope
+    if scope == "@group" then
+        return "gf_" .. tostring(M.GroupPage and M.GroupPage.CurrentScope and M.GroupPage.CurrentScope() or M.gfScope or "party")
+    end
+    local key = scope or command.settingKey
     return type(key) == "string" and key ~= "" and key or nil
 end
 local function CaptureWidgetChange(ctx, widget, label, fn)

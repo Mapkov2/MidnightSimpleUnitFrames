@@ -453,6 +453,10 @@ local function ResetFrameDefaultsPage(db, defaults)
     end)
     ResetRootFiltered(db, defaults, "bars", function(key) return BARS_TABLE_KEYS[key] == true end)
     ResetKeySet(db, defaults, FONT_ROOT_KEYS)
+    for _, kind in ipairs({ "buff", "debuff", "playerDefensives", "targetDots", "externals" }) do
+        ResetAuraAppearancePage(db, defaults, { appearanceKind = kind })
+    end
+    if MSUF.Client.IsRetail then db.auras3.shared.roundUpDurationText = nil end
     RetireLegacyUnitAliases(db)
 end
 local PAGE_RESET_HANDLERS = {
@@ -627,7 +631,7 @@ local function ApplyAfterPageReset(pageKey, info)
     if kind == "gameplay" then M.ApplyGameplay() end
     -- Page reset fanout is intentionally keyed by page kind so a unit reset does not rebuild
     -- secure group headers or Auras3 lanes unnecessarily.
-    if kind == "auras" or kind == "colors" then
+    if kind == "auras" or kind == "colors" or kind == "frameDefaults" then
         ApplyAurasPageResetRuntime(reason, kind == "colors")
     end
     if kind == "group" then

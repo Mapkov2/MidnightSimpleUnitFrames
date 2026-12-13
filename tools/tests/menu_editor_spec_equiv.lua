@@ -1085,17 +1085,21 @@ local function HiddenByShape(setting)
     end
     return false
 end
--- The group editor's needs line (Rows.NeedsText, shared with the unit editor): a greyed group spec row that shows one names the switch its
--- own reason gives, "needs <switch>[ off][ (<where>)]", and a switch it can reveal ends in " ›" (a shared switch of All frames is one).
+-- The group editor's needs line (Rows.NeedsText, shared with the unit editor): a greyed group spec row that shows one names the switch or
+-- selector its own reason gives, "Needs <switch>[ off][ (<where>)]" or "Needs <control>: <choice>", and a target it can reveal ends in " ›".
 -- menu_editor_reason_link_smoke checks the names and where a link leads.
 local function CheckNeeds(out)
     if not GROUPS[SCOPE] or out.needs == nil then return end
     local reason = out.reason
     local on = reason and reason:match('^Turn on "(.+)" to change this%.$')
     local off = reason and not on and reason:match('^Turn off "(.+)" to change this%.$')
-    local name = out.needs:match("^needs (.-)$")
-    assert((on or off) and name and (not off) == (name:find(" off", 1, true) == nil),
-        "a greyed group spec row must show its reason as its needs line: " .. Canon(out))
+    local val = reason and not on and not off and reason:match('^Needs (.+): (.+)$')
+    local home = reason and not on and not off and not val and reason:match('^Set in (.+)')
+    local name = out.needs:match("^Needs (.-)$")
+    local ok = home and out.needs:match("^Set in ")
+        or val and name ~= nil
+        or (on or off) and name and (not off) == (name:find(" off", 1, true) == nil)
+    assert(ok, "a greyed group spec row must show its reason as its needs line: " .. Canon(out))
     taken.groupNeeds = taken.groupNeeds + 1
 end
 -- The inline colour list: the dropdown hands the list as a function it asks whenever it opens (the NPC choice greys with the NPC colour

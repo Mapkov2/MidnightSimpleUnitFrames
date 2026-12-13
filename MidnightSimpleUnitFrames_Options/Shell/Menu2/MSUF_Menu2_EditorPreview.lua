@@ -408,6 +408,7 @@ local function ShowMark(box, frame, part, region, target, off)
     if not mark:IsShown() then mark:Show() end
 end
 local function MarkPart(box, part)
+    if box._msuf2HideSelectionHighlight then return HideMark(box) end
     local names = REGION_PARTS[part]
     local frame = MarkFrame(box)
     local region, target, off = nil, nil, nil

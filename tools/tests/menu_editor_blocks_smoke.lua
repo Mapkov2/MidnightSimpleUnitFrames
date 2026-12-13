@@ -59,8 +59,8 @@ end
 
 -- Every part of every scope: a governed row has a head or a governed row above it (only the heading of its section may sit
 -- between: the detached power bar), parts without blocks carry no flag, and a part whose rows are all blocked (Health, Absorb)
--- has no heading in Basics and lists each row once. Every heading of a full list is a section, which folds when it holds more
--- than one row (owner 2026-12-11; menu_editor_fold_motion_smoke.lua pins the rest); a heading of Basics is a plain label.
+-- has no heading in Basics and lists each row once. Every heading of a full list is a section, which folds whenever it holds
+-- at least one row (menu_editor_fold_motion_smoke.lua pins the rest); a heading of Basics is a plain label.
 local blockParts = { Health = true, Power = true, ["Absorb and heal prediction"] = true, ["Texture layer"] = true,
     ["Texture 2"] = true, ["Texture 3"] = true, ["Name and texts"] = true, Opacity = true, ["Class resource"] = true,
     ["HP Text"] = true, ["Power Text"] = true, Castbar = true }
@@ -89,13 +89,13 @@ local function CheckStructure(scope)
             end
             local full = ui.inspectorMode == "all"
             for _, heading in ipairs(headings) do
-                assert((heading.section or false) == full and (heading.disclosure or false) == (full and (heading.count or 0) > 1),
+                assert((heading.section or false) == full and (heading.disclosure or false) == (full and (heading.count or 0) >= 1),
                     ("%s: the heading %s %s"):format(where, heading.heading, heading.disclosure and "folds" or heading.section
                     and "is a section" or "is a label"))
             end
             if mode == "all" and whole and ui.allButton:IsShown() then
-                local total = tonumber(ui.allButton._msuf2Label:GetText():match("%((%d+)%)$"))
-                assert(count == total, ("%s lists %d rows, the tab says %d"):format(where, count, total))
+                local total = ui.allButton._msuf2AllTotal
+                assert(count == total, ("%s lists %d rows, the tab says %s"):format(where, count, tostring(total)))
             end
         end
     end
@@ -142,9 +142,9 @@ Expect(Tokens("Health", "all"),
 local power = Tokens("Power", "all")
 Same(AfterHead(power, "enablePowerGradient"), "powerGradientStrength powerGradientDir", "power gradient block")
 Same(AfterHead(power, "powerGlossEnabled"), "powerGlossStrength", "power gloss block")
--- The shape has two rows (one saved key), so its section opens with it twice.
+-- The duplicate Class Resources power shape row hides behind the native Detached shape row, so the section opens with it once.
 local detached = Flat(power)
-assert(detached:find("powerBarDetached:head == Detached bar size detachedPowerBarShape:row detachedPowerBarShape:row"
+assert(detached:find("powerBarDetached:head == Detached bar size detachedPowerBarShape:row"
     .. " detachedPowerBarSyncClassPower:row ", 1, true), "detach switch and its first section: " .. detached)
 assert(detached:find(" == Detached bar visibility %S+:row ") and detached:find(" == Detached bar text %S+:row "),
     "the detached sections: " .. detached)

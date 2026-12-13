@@ -194,6 +194,7 @@ function host.InitEditor(ui, spec, setScope)
         if not setting then self.revealSetting = nil end
         if self.inspectedSetting ~= setting then self.refreshEditorControls = true end
         self.inspectedKey, self.inspectedSetting, self.partForScope[self.scope] = key, setting, key
+        if self._msuf2OnPartSelected then self._msuf2OnPartSelected() end
         if show ~= false and self.mod.adapter.Select then self.mod.adapter.Select(self, part, true) end
         if changed and self.inspectorPanel then M.Theme.ScrollToTop(self.inspectorPanel) end
         if self.inspector then self:Paint() end

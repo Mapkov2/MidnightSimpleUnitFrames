@@ -70,7 +70,9 @@ end
 local hot = {
     -- Source bodies stay byte-for-byte identical; moving them adds no calls,
     -- closures or tables to their event/animation callbacks.
-    { "MSUF_Menu2_Window.lua", "AnimateWindowLayout", 31766041 },
+    -- 2026-12-12: AnimateWindowLayout reuses one animLayout scratch table (0 per-frame alloc),
+    -- skips the duplicate final-frame ApplyRawFrameLayout, and stops immediately on combat lock.
+    { "MSUF_Menu2_Window.lua", "AnimateWindowLayout", 2598537324 },
     { "MSUF_Menu2_Window.lua", "InstallWindowDragInteractions", 1014960673 },
     { "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells.lua", "SpellTilePendingDragOnUpdate", 3826771942 },
     { "Tools/MSUF_Menu2_Tools_AuraLists_Blacklists.lua", "EnsureAuraCombatScanner", 1504377539 },
@@ -102,9 +104,10 @@ end
 -- 7.0.52 Beta 3 adds the group target highlight thickness and layer controls.
 -- The editor exposes three further native texture directions on each of the nine unit pages.
 -- 8.0 D2: the pins had lagged that growth (5012 / 4342); re-pinned to the current index, the search rebuild pins it again.
+-- 8.0 search rebuild: re-pinned after static index refresh (5104 Mainline / 4429 Classic, 0 rows lost).
 local indexes = {
-    { "", 5040, 3459434916 },
-    { "_Classic", 4368, 1586203155 },
+    { "", 5104, 3849393622 },
+    { "_Classic", 4429, 1790039853 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },

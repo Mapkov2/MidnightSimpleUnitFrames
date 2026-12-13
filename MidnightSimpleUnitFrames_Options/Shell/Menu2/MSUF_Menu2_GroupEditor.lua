@@ -100,6 +100,24 @@ local function AddBlizzardHiddenRow(part, prefix, add)
         if row == anchor then table.insert(settings, index + 1, setting) return end
     end
 end
+local function AddGroupStatusMarkerParts(scope, prefix, Part, Add)
+    if scope == "priority" then return end
+    local controlPrefix = "menu2.gf_indicators.group.status."
+    for _, spec in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
+        local part = Part(spec.text, "Status icons")
+        for _, item in ipairs(markerControls) do
+            local field, suffix, kind, label = unpack(item)
+            if spec[field] and (field ~= "iconStyle" or M.GroupPage.StatusIconStyleAvailable(spec, scope)) then
+                Add(part, { key = prefix .. spec[field], control = controlPrefix .. suffix, page = "gf_indicators",
+                    section = "sicons", prepareKind = "groupStatus", prepareValue = scope .. "_" .. spec.value,
+                    kind = kind, label = label, basics = field == "enabled", group = field,
+                    aliases = field == "enabled" and { controlPrefix .. "indicator." .. scope .. "." .. spec.value:lower() }
+                        or kind == "button" and { controlPrefix .. "advanced.reset" } or nil }, spec)
+            end
+        end
+    end
+end
+
 local function Parts(scope)
     if cachedParts[scope] then return cachedParts[scope] end
     if Sections.Titles[scope] then
@@ -117,6 +135,8 @@ local function Parts(scope)
         return part
     end
     local prefix = "gf_" .. scope .. "."
+    local prefixSub = #prefix + 1
+    local groupNumberSizeKey = prefix .. "groupNumberSize"
     local statusFields = {}
     if scope ~= "priority" then
         for _, status in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
@@ -125,59 +145,87 @@ local function Parts(scope)
             end
         end
     end
+    local SwitchLabel, AddTextSlots = M.UnitEditorRows.SwitchLabel, M.UnitEditorRows.AddTextSlots
+    local BorderTestSetting = M.EditorSpecs.BorderTestSetting
+    local Destination = Sections.Destination
     local function Add(part, row, status)
-        local id = row.control .. "\031" .. row.key .. "\031" .. (row.prepareValue or "")
+        local control, savedKey, prepVal = row.control, row.key, row.prepareValue
+        local id = control .. "\031" .. savedKey .. "\031" .. (prepVal or "")
         if seen[id] then return end
         seen[id] = true
-        local setting = { key = id, control = row.control, savedKey = row.key, page = row.page, section = row.section,
-            prepareKind = row.prepareKind, prepareValue = row.prepareValue, label = M.UnitEditorRows.SwitchLabel(row), kind = row.kind,
-            basics = row.basics, group = row.group, status = status, color = row.kind == "color",
-            previewSize = status and status.size and row.key == prefix .. status.size or row.key == prefix .. "groupNumberSize",
-            layer = row.geometry == "layer" or row.group == "layer", aliases = row.aliases }
-        setting.plainLabel = setting.label ~= row.label or nil
-        if row.geometry then
-            geometry[setting] = true
-            local handleKey = previewOffsets[row.control]
-            -- Not in the constructor: one more field there would double every row (see geometry).
-            if handleKey then setting.geometry, setting.previewHandle = row.geometry, handleKey end
+        -- The catalog decodes fresh rows on every call, so convert row into its setting in place.
+        local label = SwitchLabel(row)
+        local origGeo = row.geometry
+        row.plainLabel = label ~= row.label or nil
+        row.key, row.savedKey, row.label = id, savedKey, label
+        row.status, row.color = status, row.kind == "color"
+        row.previewSize = status and status.size and savedKey == prefix .. status.size or savedKey == groupNumberSizeKey
+        row.layer = origGeo == "layer" or row.group == "layer"
+        row.scope, row.auraType, row.ownerFlag, row.scalarReset, row.factoryValue = nil, nil, nil, nil, nil
+        if origGeo then
+            geometry[row] = true
+            local handleKey = previewOffsets[control]
+            if handleKey then
+                row.geometry, row.previewHandle = origGeo, handleKey
+            else
+                row.geometry = nil
+            end
         end
-        part.settings[#part.settings + 1] = setting
-        M.UnitEditorRows.AddTextSlots(part, setting)
-        if row.kind == "toggle" and (row.key == prefix .. (masters[part.key] or "") or status and row.key == prefix .. status.enabled
-            or part.lane and row.key == prefix .. "auras." .. part.lane .. ".enabled") then part.presence = setting end
-        return setting
+        part.settings[#part.settings + 1] = row
+        AddTextSlots(part, row)
+        if row.kind == "toggle" and (savedKey == prefix .. (masters[part.key] or "") or status and savedKey == prefix .. status.enabled
+            or part.lane and savedKey == prefix .. "auras." .. part.lane .. ".enabled") then part.presence = row end
+        return row
     end
     local hidden = M.EditorSpecs.HiddenOn(scope)
+    local scopePrefix = scope .. "_"
     for _, source in ipairs(M.EditorCatalog.Scope("Party/Raid", scope)) do
+        local sourceId = source.id
+        local isAuras = sourceId == "Auras"
+        local isStatus = sourceId == "Status icons"
         for _, group in ipairs(source.groups) do
+            local groupId = group.id
             for _, row in ipairs(group.rows) do
-                local lane = source.id == "Auras" and row.key:match("^gf_[^.]+%.auras%.([^.]+)%.")
-                if source.id == "Auras" and not lanes[lane] then lane = row.control:match("%.lane%.([a-z]+)%.") end
-                local toggleLane = row.control:match("%.group%-workspace%.lane%.([a-z]+)%.enabled$")
-                if lanes[toggleLane] then lane, row.key = toggleLane, prefix .. "auras." .. toggleLane .. ".enabled" end
-                if row.prepareKind == "groupAuraWorkspace" or row.prepareKind == "groupStatus" then
-                    row.prepareValue = row.prepareValue:gsub("^[^_]+_", scope .. "_")
+                local control = row.control
+                local lane
+                if isAuras then
+                    lane = row.key:match("^gf_[^.]+%.auras%.([^.]+)%.")
+                    if not lanes[lane] and control:find(".lane.", 1, true) then
+                        lane = control:match("%.lane%.([a-z]+)%.")
+                    end
                 end
-                local status = source.id == "Status icons" and statusFields[row.key]
-                local key = status and status.text or lanes[lane] or source.id
-                local field = row.key:sub(#prefix + 1)
-                for _, sub in ipairs(subsByLetter[field:sub(1, 1)] or noSubs) do
-                    if field == sub[3] or field:sub(1, #sub[1]) == sub[1] then key = sub[2] break end
+                if control:find(".group-workspace.lane.", 1, true) then
+                    local toggleLane = control:match("%.group%-workspace%.lane%.([a-z]+)%.enabled$")
+                    if lanes[toggleLane] then lane, row.key = toggleLane, prefix .. "auras." .. toggleLane .. ".enabled" end
                 end
-                local absorb = row.prepareKind == "barsAbsorbTab" and absorbParts[row.prepareValue]
+                local prepKind = row.prepareKind
+                if prepKind == "groupAuraWorkspace" or prepKind == "groupStatus" then
+                    row.prepareValue = row.prepareValue:gsub("^[^_]+_", scopePrefix)
+                end
+                local status = isStatus and statusFields[row.key]
+                local key = status and status.text or lanes[lane] or sourceId
+                local field = row.key:sub(prefixSub)
+                local subs = subsByLetter[field:sub(1, 1)]
+                if subs then
+                    for i = 1, #subs do
+                        local sub = subs[i]
+                        if field == sub[3] or field:sub(1, #sub[1]) == sub[1] then key = sub[2] break end
+                    end
+                end
+                local absorb = prepKind == "barsAbsorbTab" and absorbParts[row.prepareValue]
                 if absorb then key = absorb end
-                key = Sections.Destination(scope, key, field, row)
-                local part = Part(key, key ~= source.id and source.id or nil)
+                key = Destination(scope, key, field, row)
+                local part = Part(key, key ~= sourceId and sourceId or nil)
                 if absorb then part.absorb = true end
 
                 if lanes[lane] then part.lane = lane end
-                row.group = group.id
-                if not IsMarkerControl(row.control) and not (field == "classOrder" and IsAbsentClass(row.control))
-                    and not hidden[row.control] then
+                row.group = groupId
+                if not IsMarkerControl(control) and not (field == "classOrder" and IsAbsentClass(control))
+                    and not hidden[control] then
                     local setting = Add(part, row, status)
-                    local test = setting and M.EditorSpecs.BorderTestSetting(row.control, scope)
+                    local test = setting and BorderTestSetting(control, scope)
                     if test then part.settings[#part.settings + 1] = test end
-                    if setting and absorb and row.control:match("%.enabled$") then
+                    if setting and absorb and control:sub(-8) == ".enabled" then
                         -- The positive absorb switch is found by search under either of its two saved keys.
                         if row.prepareValue == "positive" then
                             setting.companionKey, setting.savedKey = setting.savedKey, prefix .. "enableAbsorbBar"
@@ -188,22 +236,7 @@ local function Parts(scope)
             end
         end
     end
-    if scope ~= "priority" then
-        for _, spec in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
-            local part = Part(spec.text, "Status icons")
-            local controlPrefix = "menu2.gf_indicators.group.status."
-            for _, item in ipairs(markerControls) do
-                local field, suffix, kind, label = unpack(item)
-                if spec[field] and (field ~= "iconStyle" or M.GroupPage.StatusIconStyleAvailable(spec, scope)) then
-                    Add(part, { key = prefix .. spec[field], control = controlPrefix .. suffix, page = "gf_indicators",
-                        section = "sicons", prepareKind = "groupStatus", prepareValue = scope .. "_" .. spec.value,
-                        kind = kind, label = label, basics = field == "enabled", group = field,
-                        aliases = field == "enabled" and { controlPrefix .. "indicator." .. scope .. "." .. spec.value:lower() }
-                            or kind == "button" and { controlPrefix .. "advanced.reset" } or nil }, spec)
-                end
-            end
-        end
-    end
+    AddGroupStatusMarkerParts(scope, prefix, Part, Add)
     M.GroupFrameAppearance.Add(scope, function(name, row) Add(Part(name), row) end)
     AddBlizzardHiddenRow(lookup.Debuffs, prefix, Add)
     local opacity = lookup.Opacity
@@ -291,16 +324,24 @@ local function ResetPending()
     if not (factoryTask and factoryTask.active) then factoryTask = M.MenuTimer.After(0, ReadFactory) end
     return factoryTask ~= nil
 end
+local function PrepareReset(ui, part)
+    local factory = M.UnitSectionsShared.FactoryProfile()
+    if not factory then
+        ui.mod.adapter.ResetPart = nil
+        return nil
+    end
+    if not part.resetCandidates then ResetRows(ui, part) end
+    return factory
+end
 adapter.ResetPart = {
     Pending = ResetPending,
     Count = function(ui, part)
-        local factory = M.UnitSectionsShared.FactoryProfile()
-        if not factory then
-            ui.mod.adapter.ResetPart = nil
-            return 0
-        end
-        if not part.resetCandidates then ResetRows(ui, part) end
-        return Reset.Count(ui, part, nil, factory)
+        local factory = PrepareReset(ui, part)
+        return factory and Reset.Count(ui, part, nil, factory) or 0
+    end,
+    List = function(ui, part)
+        local factory = PrepareReset(ui, part)
+        return factory and Reset.List(ui, part, factory) or {}
     end,
     Prompt = function(ui, part)
         if not part.resetCandidates then ResetRows(ui, part) end
@@ -628,6 +669,9 @@ local function CreateBox(ui)
         end
     end
     M.GroupPreview.RegisterNative(ui.groupBox, ui.ctx)
+    if ui._msuf2BindPreviewBox then
+        ui._msuf2BindPreviewBox(box, box._stage, box._mock, box._layers, box._msuf2SelectionBar)
+    end
     ui.groupBox._msufGFPreviewHostShown = function()
         return not Sections.Titles[ui.scope] and ui.scope ~= "priority" and M.EditorPreview.Shown(ui.groupHost)
     end

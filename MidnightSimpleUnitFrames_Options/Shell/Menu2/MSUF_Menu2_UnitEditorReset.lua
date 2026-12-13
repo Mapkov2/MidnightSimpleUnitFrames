@@ -226,28 +226,46 @@ local function Apply(changes, ui, part, scope, db, label)
     ui:RefreshSelection()
     return result
 end
+local function CollectChanges(ui, part, factory)
+    local scope = part.resetScope or ui.scope
+    local candidates, changes, uses = {}, {}, {}
+    Changes(ui, part, candidates, factory)
+    for _, change in ipairs(candidates) do
+        if Binding(change, scope) then
+            changes[#changes + 1] = change
+            local s = change.setting
+            local rawLabel = s.label or s.key or ""
+            uses[rawLabel] = (uses[rawLabel] or 0) + 1
+        end
+    end
+    return changes, uses
+end
+local function SettingDisplayName(s, uses)
+    local rawLabel = s.label or s.key or ""
+    local name = s.localizedLabel and rawLabel or M.Tr(rawLabel)
+    if uses[rawLabel] > 1 and s.detailGroup then return M.Format("%s (%s)", name, M.Tr(s.detailGroup)) end
+    return name
+end
+function Reset.List(ui, part, factory)
+    local out = {}
+    if not (ui and part) then return out end
+    local changes, uses = CollectChanges(ui, part, factory)
+    for i = 1, #changes do
+        local s = changes[i].setting
+        out[i] = { setting = s, key = s.key, savedKey = s.savedKey, label = SettingDisplayName(s, uses), group = s.detailGroup }
+    end
+    return out
+end
 function Reset.Prompt(ui, part)
     local scope, db = ui.scope, M.EnsureDB()
     if not Active(ui, part, scope, db) then return false end
     local factory = M.UnitSectionsShared.FactoryProfile()
     if not factory then return false end
-    local candidates, changes, names, uses = {}, {}, {}, {}
-    Changes(ui, part, candidates, factory)
-    for _, change in ipairs(candidates) do
-        if Binding(change, part.resetScope or scope) then
-            changes[#changes + 1] = change
-            local s = change.setting
-            uses[s.label] = (uses[s.label] or 0) + 1
-        end
-    end
-    -- A label two blocks share ("Foreground" of the health and the power bar) names its block too.
-    for i = 1, math.min(#changes, 7) do
-        local s = changes[i].setting
-        local name = s.localizedLabel and s.label or M.Tr(s.label)
-        if uses[s.label] > 1 and s.detailGroup then name = M.Format("%s (%s)", name, M.Tr(s.detailGroup)) end
-        names[i] = name
-    end
+    local changes, uses = CollectChanges(ui, part, factory)
     if #changes == 0 then return false end
+    local names = {}
+    -- A label two blocks share ("Foreground" of the health and the power bar) names its block too.
+    for i = 1, math.min(#changes, 7) do names[i] = SettingDisplayName(changes[i].setting, uses) end
     if #changes > #names then names[#names + 1] = M.Format("and %d more", #changes - #names) end
     local label = M.Tr(ui.mod.adapter.PartLabel(part, scope))
     M.ShowPrompt("MSUF2_EDITOR_PART_RESET", {

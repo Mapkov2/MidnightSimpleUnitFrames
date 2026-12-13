@@ -74,8 +74,42 @@ local function MigrateMenuState(state, oldVersion)
     -- The editor's parts list keeps one open group per scope now (editorOpenGroup).
     if oldVersion < 7 then state.editorClosedGroups = nil end
 end
+local MENU_STATE_SCALAR_KEYS = {}
+for field in pairs(MENU_STATE_SCALAR_DEFAULTS) do
+    MENU_STATE_SCALAR_KEYS[#MENU_STATE_SCALAR_KEYS + 1] = field
+end
+local cachedLiveDB, cachedCharKey, cachedCharDB, cachedState
 local function EnsurePersistentMenuState()
     local liveDB = MSUF_GlobalDB
+    if M._persistentMenuStateLoaded == true
+        and liveDB ~= nil and liveDB == cachedLiveDB
+        and type(liveDB.char) == "table" and liveDB.char[cachedCharKey] == cachedCharDB
+        and cachedCharDB.menu2State == cachedState and M._persistentMenuState == cachedState
+    then
+        local tablesAligned = true
+        for i = 1, #MENU_STATE_TABLE_FIELDS do
+            local field = MENU_STATE_TABLE_FIELDS[i]
+            local saved = cachedState[field]
+            if type(saved) ~= "table" or M[field] ~= saved then
+                tablesAligned = false
+                break
+            end
+        end
+        if tablesAligned then
+            for i = 1, #MENU_STATE_SCALAR_KEYS do
+                local field = MENU_STATE_SCALAR_KEYS[i]
+                local value = M[field]
+                if value ~= nil then
+                    cachedState[field] = value
+                else
+                    local defaultValue = MENU_STATE_SCALAR_DEFAULTS[field]
+                    M[field] = defaultValue
+                    cachedState[field] = defaultValue
+                end
+            end
+            return cachedState
+        end
+    end
     local gdb = ExportPublic("MSUF_GlobalDB", type(liveDB) == "table" and liveDB or {})
     gdb.char = type(gdb.char) == "table" and gdb.char or {}
     local charKey = MenuCharKey()
@@ -98,7 +132,9 @@ local function EnsurePersistentMenuState()
         M[field] = saved
     end
     if firstLoad then MigrateMenuState(state, oldVersion) end
-    for field, defaultValue in pairs(MENU_STATE_SCALAR_DEFAULTS) do
+    for i = 1, #MENU_STATE_SCALAR_KEYS do
+        local field = MENU_STATE_SCALAR_KEYS[i]
+        local defaultValue = MENU_STATE_SCALAR_DEFAULTS[field]
         if coldPreload and M[field] ~= nil then
             state[field] = M[field]
         elseif firstLoad and state[field] ~= nil then
@@ -112,6 +148,7 @@ local function EnsurePersistentMenuState()
     end
     M._persistentMenuState = state
     M._persistentMenuStateLoaded = true
+    cachedLiveDB, cachedCharKey, cachedCharDB, cachedState = gdb, charKey, charDB, state
     return state
 end
 local function SavePersistentMenuState()

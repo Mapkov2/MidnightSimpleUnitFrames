@@ -305,7 +305,7 @@ assert(not ui.actionsNote or not ui.actionsNote:IsShown(), "the old inheritance 
 local _, ownLook = Find("menu2.opt.bars.global.scope.override.enabled")
 assert(not ownLook.basics and not ownLook.overrideSwitch and ownLook.label == "Use saved bar style")
 -- ownlook: the tab that lists every row no longer reads like the Frame Defaults scope.
-assert(ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText():find("^Full list %(%d+%)$"), "tab label")
+assert(ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText() == M.Tr("Full list"), "tab label")
 db.general.barMode, db.target.healthColorMode = "class", "DARK"
 local openPalette
 for _, button in ipairs(ui.actionButtons) do

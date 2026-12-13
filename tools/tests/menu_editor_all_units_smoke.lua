@@ -714,8 +714,8 @@ local function CheckAccordion(unit)
     assert(ui:SelectPart("Portrait", true, nil, "all"))
     local collapsed
     for _, e in ipairs(ui.entries) do if e.disclosure and not e.expanded then collapsed = true end end
-    assert(collapsed and ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText():find("^" .. M.Tr("Full list") .. " %(%d+%)$"),
-        "R3 U6: the tab reads Full list (N)")
+    assert(collapsed and ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText() == M.Tr("Full list"),
+        "R3 U6: the tab reads Full list")
     local function Basics(name)
         assert(ui:SelectPart(name, false, nil, "basics"))
         local fields, n = {}, 0
@@ -808,7 +808,7 @@ assert(not M.navButtons.auras3_styling, "duplicate Auras rail item")
 assert(M.navButtons.frame_defaults, "missing Frame Defaults rail item")
 SwitchScope("all frames")
 assert(ui:SelectPart("Health", true, nil, "basics"))
-assert(ui.allButton._msuf2Label:GetText():find("^" .. M.Tr("Full list") .. " %(%d+%)$"))
+assert(ui.allButton._msuf2Label:GetText() == M.Tr("Full list"))
 local basicHealth = {}
 for _, entry in ipairs(ui.entries) do if entry.setting then basicHealth[#basicHealth + 1] = entry.setting.key end end
 assert(ui:SelectPart("Health", true, nil, "all"))

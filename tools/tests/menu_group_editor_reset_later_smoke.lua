@@ -67,7 +67,7 @@ Check(s.decodes == 0 and not Button(ui), "the open frame decoded the factory pro
 s.mw:RunTimers()
 Check(s.decodes == 1 and Button(ui) == 4, "the next frame shows " .. tostring(Button(ui)) .. ", not the part's 4 changes")
 local _, _, _, _, top = ui.inspectorPanel:GetPointByName("TOPLEFT")
-Check(top == -92, "the rows stay at " .. tostring(top) .. " under the part reset")
+Check(top == -72, "the rows stay at " .. tostring(top) .. " under the compact header")
 Check(ui.mod.adapter.ResetPart.Count(ui, ui.partByKey["Whole group"]) == 4, "the count asked directly is not the part's 4 changes")
 s.M.SelectPage("home")
 s.mw:RunTimers()

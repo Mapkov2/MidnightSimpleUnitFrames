@@ -88,15 +88,32 @@ local function RevealUnitResult(state)
 end
 local function RevealPriorityControl(state)
     local control = state.control
-    if control:match("%.binding%.capture$") then
-        return Flash(M.GroupEditor.PriorityTarget(M.GroupEditor.Open("priority"), control))
+    local isPinAction = control:match("%.pins%.clear_all$") or control:match("%.pins%.row%.")
+    if control:match("%.binding%.capture$") or isPinAction then
+        local ui = M.GroupEditor.Open("priority")
+        if ui and ui.partByKey and ui.inspectedKey ~= "Whole group" then ui:SelectPart("Whole group", true) end
+        return Flash(M.GroupEditor.PriorityTarget(ui, control))
+    end
+    local pageButton = control:match("%.pins%.page%.(next)$") or control:match("%.pins%.page%.(previous)$")
+    if pageButton then
+        local ui = M.GroupEditor.Open("priority")
+        if ui and ui.partByKey and ui.inspectedKey ~= "Whole group" then ui:SelectPart("Whole group", true) end
+        local pins = ui and ui.priorityTools and ui.priorityTools.pins
+        return Flash(pins and (pageButton == "next" and pins.nextPage or pins.prevPage))
+            or (pins ~= nil and ui.inspectedKey == "Whole group")
     end
 end
 -- The 7.0 spell card's add button is the "+" tile of the Spell indicators part's spell grid.
 local function RevealSpellAdd(state)
-    if state.control ~= "menu2.gf_auras.group.spell.custom.add" then return end
-    local ui = M.GroupEditor.Open(state.scope)
-    return ui and M.AuraLists.OpenSetting(ui, { page = state.page, control = state.control }) or false
+    if state.control == "menu2.gf_auras.group.spell.custom.add" then
+        local ui = M.GroupEditor.Open(state.scope)
+        return ui and M.AuraLists.OpenSetting(ui, { page = state.page, control = state.control }) or false
+    end
+    if state.key == "auras3.shared.animateNewIcons" or state.control:match("%.animate%-new%-icons$") then
+        state.page, state.scope = "auras3_styling", ALL_FRAMES
+        state.id = "menu2.auras3_styling.auras.style.appearance.buff.animate-new-icons"
+        state.kind, state.view, state.key = "auraStyleContainer", "buff", "auras3.shared.animateNewIcons"
+    end
 end
 local function RevealCastbarAction(part, control, selector)
     local ui = Pilot.Open(ALL_FRAMES, part)
@@ -130,6 +147,10 @@ local function RevealAuraAppearance(state)
 end
 local function RevealBarsResult(state)
     local scope, control = state.scope, state.control
+    if control == "menu2.opt.bars.global.scope.overrides.reset" then
+        local ui = Pilot.Open(ALL_FRAMES, "Health")
+        return Flash(ui and ui.headerAction) or (ui ~= nil and ui.headerAction ~= nil)
+    end
     -- Older search results indexed global shape presets by the unit they could restyle.
     if scope ~= ALL_FRAMES and (control:find(".global.rounded.", 1, true) or control:find(".global.slanted.", 1, true))
         and control ~= "menu2.opt.bars.global.slanted.direction" then
@@ -161,7 +182,46 @@ local function RevealClassPowerResult(state)
     state.kind, state.view = "menuTab", "power"
 end
 -- The page's own rule for a search result of its controls (nil when the page has none).
+local function RevealCoreSpellRoute(state)
+    local exact = state.exact
+    if type(exact) ~= "table" then return nil end
+    if exact._msufSpellAura then
+        local ui = M.GroupEditor.Open(state.scope, "Spell indicators")
+        if not ui then return false end
+        if ui.currentRows and ui.currentRows.openDetails then ui.currentRows.openDetails["Edit Spell"] = true end
+        local part = ui.partByKey and ui.partByKey["Spell indicators"]
+        local gridKey
+        for _, setting in ipairs(part and part.settings or {}) do
+            if setting.control == "menu2.gf_auras.group.spell.tile.slot.1" then gridKey = setting.key break end
+        end
+        if gridKey then
+            ui:Reveal(ui.scope, "Spell indicators", gridKey)
+            if M.RunEntryRefreshers and M.cache and M.cache.gf_editor then
+                M.RunEntryRefreshers(M.cache.gf_editor, { force = true })
+            end
+            local grid = ui.unitEditorWidgets and ui.unitEditorWidgets[gridKey]
+            for _, tile in ipairs(grid and grid._tiles or {}) do
+                if not tile._isAddTile and tile._auraName == exact._msufSpellAura and tile:IsVisible() then
+                    return Flash(tile)
+                end
+            end
+            if grid and grid:IsVisible() then return Flash(grid) end
+        end
+        return ui.inspectedKey == "Spell indicators"
+    end
+    if exact._msufCoreAuraList then
+        return M.AuraLists.Open(state.scope, "Aura lists", exact._msufCoreAuraList) and true or false
+    end
+    if exact._msufCoreAuraPart then
+        local editor = GROUPS[state.scope] and M.GroupEditor or Pilot
+        local ui = editor.Open(state.scope, exact._msufCoreAuraPart)
+        return ui and ui.inspectedKey == exact._msufCoreAuraPart or false
+    end
+    return nil
+end
 function Routes.Reveal(state)
+    local spellRoute = RevealCoreSpellRoute(state)
+    if spellRoute ~= nil then return spellRoute end
     if not state.exact.settingKey and (state.control == "menu2." .. state.page .. ".unit.status.section"
         or state.control == "menu2.gf_indicators.group.status.section." .. state.scope) then
         local editor = GROUPS[state.scope] and M.GroupEditor or Pilot

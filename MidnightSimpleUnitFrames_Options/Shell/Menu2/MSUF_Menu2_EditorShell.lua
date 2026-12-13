@@ -254,6 +254,102 @@ end
 
 
 
+local function OverPreview(ui)
+    local column = ui.previewColumn
+    return column ~= nil and column:IsVisible() and column.IsMouseOver ~= nil and column:IsMouseOver() == true
+end
+
+local function OverInspector(ui)
+    local inspector = ui.inspector
+    return inspector ~= nil and inspector:IsVisible() and inspector.IsMouseOver ~= nil and inspector:IsMouseOver() == true
+end
+
+local function FocusInInspector(ui)
+    local inspector = ui.inspector
+    local focus = inspector and GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    for _ = 1, 20 do
+        if not focus then return false end
+        if focus == inspector then return true end
+        local parent = focus.GetParent and focus:GetParent() or nil
+        if not parent or parent == focus then return false end
+        focus = parent
+    end
+    return false
+end
+
+local function ApplyBoxHighlightHidden(P, box, hidden)
+    if not box or (box._msuf2HideSelectionHighlight == true) == hidden then return end
+    box._msuf2HideSelectionHighlight = hidden
+    local region = box.host or box
+    if not region.IsVisible or region:IsVisible() then
+        if box._msuf2RefreshSelectionVisuals then box._msuf2RefreshSelectionVisuals() end
+        if P.M.EditorPreview and P.M.EditorPreview.RefreshMark then P.M.EditorPreview.RefreshMark(box) end
+    end
+end
+
+local function SetHighlightHidden(P, ui, hidden)
+    hidden = hidden == true
+    ui._msuf2HidePreviewHighlight = hidden
+    ApplyBoxHighlightHidden(P, ui.unitBox, hidden)
+    ApplyBoxHighlightHidden(P, ui.groupBox, hidden)
+    ApplyBoxHighlightHidden(P, ui.sharedSample, hidden)
+    if ui.preview and ui.preview._msuf2RefreshSelectionVisuals then
+        ApplyBoxHighlightHidden(P, ui.preview, hidden)
+    end
+end
+
+local function BindPreviewHighlightAutoHide(P, ui)
+    local column, inspector = ui.previewColumn, ui.inspector
+    if not (column and inspector) then return end
+    local function OnInspectorEnter() SetHighlightHidden(P, ui, true) end
+    local function OnInspectorLeave()
+        if OverPreview(ui) then SetHighlightHidden(P, ui, false) end
+    end
+    local function OnPreviewEnter() SetHighlightHidden(P, ui, false) end
+    local function OnPreviewLeave()
+        if not OverPreview(ui) and OverInspector(ui) then SetHighlightHidden(P, ui, true) end
+    end
+    if inspector.EnableMouse then inspector:EnableMouse(true) end
+    inspector:HookScript("OnEnter", OnInspectorEnter)
+    inspector:HookScript("OnLeave", OnInspectorLeave)
+    if ui.inspectorPanel and ui.inspectorPanel.HookScript then
+        ui.inspectorPanel:HookScript("OnEnter", OnInspectorEnter)
+    end
+    if ui.inspectorChild and ui.inspectorChild.HookScript then
+        ui.inspectorChild:HookScript("OnEnter", OnInspectorEnter)
+    end
+    if column.EnableMouse then column:EnableMouse(true) end
+    column:HookScript("OnEnter", OnPreviewEnter)
+    column:HookScript("OnLeave", OnPreviewLeave)
+    column:HookScript("OnHide", OnPreviewEnter)
+    function ui._msuf2SyncHighlight()
+        if column:IsVisible() and not OverPreview(ui) and (OverInspector(ui) or FocusInInspector(ui)) then
+            SetHighlightHidden(P, ui, true)
+        end
+    end
+    function ui._msuf2OnPartSelected()
+        if not OverInspector(ui) and not FocusInInspector(ui) then SetHighlightHidden(P, ui, false) end
+    end
+    function ui._msuf2BindPreviewBox(box, ...)
+        if not box or box._msuf2PreviewHighlightBound then return end
+        box._msuf2PreviewHighlightBound = true
+        box._msuf2OnPreviewEnter = OnPreviewEnter
+        box._msuf2OnPreviewLeave = OnPreviewLeave
+        if ui._msuf2HidePreviewHighlight then box._msuf2HideSelectionHighlight = true end
+        for i = 1, select("#", ...) do
+            local frame = select(i, ...)
+            if frame and frame.HookScript then
+                frame:HookScript("OnEnter", OnPreviewEnter)
+                frame:HookScript("OnLeave", OnPreviewLeave)
+            end
+        end
+        if box.HookScript then
+            box:HookScript("OnEnter", OnPreviewEnter)
+            box:HookScript("OnLeave", OnPreviewLeave)
+        end
+    end
+end
+
 -- Attach to a Menu2 page wrapper: the fixed head, then the editor body in a section that fills the page.
 local function Attach(P, ctx, spec)
     local mod = Ensure(P, P.EditorRegistry.Module(spec.module))
@@ -285,9 +381,11 @@ local function Attach(P, ctx, spec)
         ui.preview = spec.preview(ui, column)
         column:SetShown(ui.preview ~= nil)
     end
+    BindPreviewHighlightAutoHide(P, ui)
     P.Activate(ui)
     P.M.TrackRefresh(ctx, function()
         if ui.elementPanel:IsVisible() then ui:RefreshSelection() end
+        if ui._msuf2SyncHighlight then ui._msuf2SyncHighlight() end
     end)
     body:SetScript("OnSizeChanged", function()
         if Shared.PageAttached(ui) then Layout(ui) end

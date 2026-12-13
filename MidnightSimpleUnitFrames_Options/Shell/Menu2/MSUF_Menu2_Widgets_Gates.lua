@@ -261,7 +261,7 @@ end
 -- linkOnly: the caller wants the switch a reason names, not its words (the reason link), so a value gate has nothing to say.
 function W.DisabledReasonText(control, linkOnly)
     if not control or control._msuf2AppliedEnabled ~= false then return nil end
-    local reason, label, off
+    local reason, label, off, choice
     if HasDisableGate(control) then
         local reasons = W._msuf2GateReasons
         if not reasons then return nil end
@@ -274,9 +274,9 @@ function W.DisabledReasonText(control, linkOnly)
     else
         reason = control._msuf2DisabledReason
     end
-    if type(reason) == "function" then reason, label, off = reason(control, linkOnly) end
+    if type(reason) == "function" then reason, label, off, choice = reason(control, linkOnly) end
     if type(reason) ~= "string" or reason == "" then return nil end
-    return reason, label, off
+    return reason, label, off, choice
 end
 function W.ShowDisabledReason(self)
     -- A page tooltip on this frame appends the reason itself (M.AddTooltip).
@@ -315,23 +315,23 @@ function W.TurnOffReason(label, isOff)
         return M.Format("Turn off \"%s\" to change this.", Tr(label or "")), label, true
     end
 end
--- A row a dropdown value gates: "Needs Width behavior: Clip" (owner: as short as it gets). The label of the dropdown rides along
--- like a switch's, and "value" in the place of on/off keeps the editor from printing a link: the words stay on the hover.
+-- A row a dropdown or segment choice gates: "Needs Width behavior: Clip". The control's label and the wanted choice ride along
+-- so the editor can offer a clickable "Needs <Control>: <Choice> ›" link that reveals and flashes the control.
 function W.SetValueReason(label, value, isMet)
     return function()
         if isMet and isMet() then return nil end
-        return M.Format("Needs %s: %s", Tr(label or ""), Tr(value or "")), label, "value"
+        return M.Format("Needs %s: %s", Tr(label or ""), Tr(value or "")), label, "value", value
     end
 end
--- The first of several reason functions that has something to say (its switch included); a nil entry is skipped.
+-- The first of several reason functions that has something to say (its switch or value choice included); a nil entry is skipped.
 function W.ReasonChain(...)
     local reasons, count = { ... }, select("#", ...)
-    return function(control)
+    return function(control, linkOnly)
         for i = 1, count do
             local reason = reasons[i]
             if reason then
-                local text, label, off = reason(control)
-                if text then return text, label, off end
+                local text, label, off, choice = reason(control, linkOnly)
+                if text then return text, label, off, choice end
             end
         end
     end

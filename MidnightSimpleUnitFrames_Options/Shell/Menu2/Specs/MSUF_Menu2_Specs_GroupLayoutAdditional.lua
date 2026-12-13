@@ -124,6 +124,10 @@ local function TargetColorModes() return TARGET_COLOR_MODES end
 local function TargetTextures() return M.GlobalPage.TextureValues("Same as bar texture") end
 -- Frames per row lays out the block only; the custom color waits for its mode.
 local function TargetsInBlock(scope) return TARGETS_ON(scope) and not Flag(scope:sub(4), "targetsAttach") end
+local function TargetsDetachReason(scope)
+    return M.Widgets.TurnOffReason("Attach to member frames",
+        function() return not TARGETS_ON(scope) or not Flag(scope:sub(4), "targetsAttach") end)
+end
 local function TargetsCustom(scope) return TARGETS_ON(scope) and MSUF.GF.GetConf(scope:sub(4)).targetsColorMode == "CUSTOM" end
 
 -- Member targets, pets, allied bosses and healer mana: a frame of its own, sized and placed from the middle of the screen.
@@ -152,7 +156,10 @@ for _, section in ipairs(SECTIONS) do
     Add({ "slider", prefix .. "Height", 24, "Height", 10, 200, 1 })
     Add({ "slider", prefix .. "X", 0, "Horizontal position", -2000, 2000, 1 })
     Add({ "slider", prefix .. "Y", -220, "Vertical position", -2000, 2000, 1 })
-    if section.columns then Add({ "slider", prefix .. "Columns", 1, "Frames per row", 1, 8, 1, enabled = section.inBlock }) end
+    if section.columns then
+        Add({ "slider", prefix .. "Columns", 1, "Frames per row", 1, 8, 1, enabled = section.inBlock,
+            reason = section.inBlock and TargetsDetachReason or nil })
+    end
     Add({ "slider", prefix .. "TextSize", 11, "Text size", 7, 32, 1 })
 end
 -- The name strip: its height here, its opacity and color as the page's own rows.
@@ -300,7 +307,8 @@ Specs.Late(function()
         return { kind = "color", enabled = NAME_BAR_ON, row = ColorRow(env, "nameBar", "Strip color", .05, .05, .05) }
     end)
     Specs.AddRow(ID .. "color.targetscolor", function(env)
-        return { kind = "color", enabled = TargetsCustom, row = ColorRow(env, "targetsColor", "Custom color", .18, .65, .38) }
+        return { kind = "color", enabled = TargetsCustom, value = { "Bar color", "Custom color" },
+            row = ColorRow(env, "targetsColor", "Custom color", .18, .65, .38) }
     end)
     -- The power switch writes through the page's own function: it keeps its two saved keys together.
     Specs.AddRow(ID .. "text.power.show", function(env)

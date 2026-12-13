@@ -1,5 +1,5 @@
 """Build the small on-demand UI catalog from native controls in the audited keymap."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 import csv
 import json
 import os
@@ -468,7 +468,7 @@ def scope_blocks(scopes, slot_types):
             fields = (part, group, *fields)
             # Scope reads exactly this shape; the part, group, key, control, page and kind are never empty.
             assert len(fields) == 15 and all(fields[i] for i in (0, 1, 2, 3, 4, 8)), fields
-            assert all("\t" not in s and "\n" not in s and "\r" not in s and "]=]" not in s for s in fields), fields
+            assert all("\t" not in s and "\n" not in s and "\r" not in s and "]=]" not in s and "]==]" not in s for s in fields), fields
             masks["\t".join(fields)][editor, tab] = mask
     # table.sort is not stable: the order Scope reads a tab's rows in decides where rows with the same label and
     # control land, so every tab keeps the order it has always read them in: by segment, then row. A block is a run
@@ -492,6 +492,159 @@ def scope_blocks(scopes, slot_types):
     for (editor, tab), entries in reads.items():
         visits[editor][tab] = [number for *_, index, mask in sorted(entries) for number in (index, mask)]
     return [lines for _, lines in blocks], visits
+
+
+DICT_ALPHABET = "".join(
+    chr(c) for c in range(33, 127) if chr(c) not in ("\\", '"', "'", "`", "@", "[", "]", "%", "~")
+)
+
+
+def compress_blocks(raw_blocks, priority_indices=None):
+    """Losslessly dictionary-compress tab-separated catalog blocks for lower Lua heap RAM."""
+    for rows in raw_blocks:
+        for line in rows:
+            assert "`" not in line and "@" not in line, f"reserved token char in catalog row: {line}"
+
+    n_alpha = len(DICT_ALPHABET)
+    parsed = []
+    for rows in raw_blocks:
+        block_rows = []
+        for line in rows:
+            cols = line.split("\t")
+            assert len(cols) == 15 and cols[0] != "" and cols[1] != ""
+            block_rows.append(cols)
+        parsed.append(block_rows)
+
+    # Collapse repeated partId/groupId runs within each block before counting tokens.
+    collapsed = []
+    for rows in parsed:
+        block_rows = []
+        prev_p = prev_g = None
+        for cols in rows:
+            row = list(cols)
+            if row[0] == prev_p:
+                row[0] = ""
+                if row[1] == prev_g:
+                    row[1] = ""
+                else:
+                    prev_g = row[1]
+            else:
+                prev_p, prev_g = row[0], row[1]
+            block_rows.append(row)
+        collapsed.append(block_rows)
+
+    field_counts = Counter()
+    for rows in collapsed:
+        for cols in rows:
+            for value in cols:
+                if len(value) >= 3:
+                    field_counts[value] += 1
+
+    ranked = sorted(field_counts.items(), key=lambda kv: -((len(kv[0]) - 2) * kv[1] - (len(kv[0]) + 1)))
+    short_seed = [s for s, n in ranked[:n_alpha] if (len(s) - 2) * n > len(s) + 2]
+    short_seed_set = set(short_seed)
+    long_seed = [
+        s for s, n in field_counts.most_common()
+        if s not in short_seed_set and (len(s) - 3) * n > len(s) + 3
+    ]
+    matched_fields = short_seed_set | set(long_seed)
+
+    pref_counts = Counter()
+    for rows in collapsed:
+        for cols in rows:
+            for value in cols:
+                if value not in matched_fields and "." in value:
+                    pos = value.find(".")
+                    while pos != -1:
+                        pref = value[: pos + 1]
+                        if len(pref) >= 5:
+                            pref_counts[pref] += 1
+                        pos = value.find(".", pos + 1)
+
+    pref_candidates = {
+        s for s, n in pref_counts.items()
+        if s not in matched_fields and (len(s) - 3) * n > len(s) + 3
+    }
+    actual_pref = Counter()
+    for rows in collapsed:
+        for cols in rows:
+            for value in cols:
+                if value not in matched_fields and "." in value:
+                    dot = value.rfind(".")
+                    while dot > 0:
+                        pref = value[: dot + 1]
+                        if pref in pref_candidates:
+                            actual_pref[pref] += 1
+                            break
+                        dot = value.rfind(".", 0, dot)
+    pref_pool = [s for s, n in actual_pref.most_common() if (len(s) - 3) * n > len(s) + 3]
+
+    all_counts = Counter()
+    for s in short_seed + long_seed:
+        all_counts[s] = field_counts[s]
+    for s in pref_pool:
+        all_counts[s] += actual_pref[s]
+
+    all_ranked = sorted(all_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    short_list = [s for s, _ in all_ranked[:n_alpha]]
+    long_list = [s for s, _ in all_ranked[n_alpha : n_alpha + n_alpha * n_alpha]]
+
+    if priority_indices:
+        long_set = set(long_list)
+        cold_tokens = set()
+        for b_idx in priority_indices:
+            if 1 <= b_idx <= len(collapsed):
+                for cols in collapsed[b_idx - 1]:
+                    for value in cols:
+                        if value in long_set:
+                            cold_tokens.add(value)
+                        elif "." in value:
+                            dot = value.rfind(".")
+                            while dot > 0:
+                                pref = value[: dot + 1]
+                                if pref in long_set:
+                                    cold_tokens.add(pref)
+                                    break
+                                dot = value.rfind(".", 0, dot)
+        long_list = [s for s in long_list if s in cold_tokens] + [s for s in long_list if s not in cold_tokens]
+
+    tok_map = {}
+    for i, s in enumerate(short_list):
+        tok_map[s] = "@" + DICT_ALPHABET[i]
+    long_buckets = []
+    for i, s in enumerate(long_list):
+        b_idx = i // n_alpha
+        if b_idx >= len(long_buckets):
+            long_buckets.append((DICT_ALPHABET[b_idx], []))
+        long_buckets[b_idx][1].append(s)
+        tok_map[s] = "`" + DICT_ALPHABET[b_idx] + DICT_ALPHABET[i % n_alpha]
+
+    encoded_blocks = []
+    for rows in collapsed:
+        out_lines = []
+        for cols in rows:
+            out_cols = []
+            for value in cols:
+                if not value:
+                    out_cols.append("")
+                elif value in tok_map:
+                    out_cols.append(tok_map[value])
+                elif "." in value:
+                    replaced = value
+                    dot = value.rfind(".")
+                    while dot > 0:
+                        pref = value[: dot + 1]
+                        if pref in tok_map:
+                            replaced = tok_map[pref] + value[dot + 1 :]
+                            break
+                        dot = value.rfind(".", 0, dot)
+                    out_cols.append(replaced)
+                else:
+                    out_cols.append(value)
+            out_lines.append("\t".join(out_cols))
+        encoded_blocks.append(out_lines)
+
+    return short_list, long_buckets, encoded_blocks
 
 
 READER = r"""
@@ -543,8 +696,6 @@ local function ScalarDefault(encoded)
     if tag == "n" then return tonumber(encoded:sub(2)) end
     if tag == "s" then return encoded:sub(2) end
 end
--- A row of a block: 15 tab-separated fields, then a line end.
-local fields = ("([^\t\n]*)\t"):rep(14) .. "([^\n]*)\n"
 local clientBits = { Mainline = 1, Forever = 2, Vanilla = 4, TBC = 8, Mists = 16 }
 local pilotBasics = {
     target = {
@@ -560,6 +711,29 @@ local pilotBasics = {
             ["general.castbarFillDirection"] = true, ["general.castbarOutlineThickness"] = true },
     },
 }
+local strfind, strgsub, strsub, mathfloor = string.find, string.gsub, string.sub, math.floor
+local fields = ("([^\t\n]*)\t"):rep(14) .. "([^\t\n]*)"
+local shortDict = {}
+do
+    local idx = 0
+    for token in dictShortBlob:gmatch("([^\n]+)") do
+        idx = idx + 1
+        shortDict[strsub(dictAlphabet, idx, idx)] = token
+    end
+end
+local longDict = setmetatable({}, {
+    __index = function(self, code)
+        local hi = strsub(code, 1, 1)
+        local blob = dictLongBlobs[hi]
+        if not blob then return nil end
+        local idx = 0
+        for token in blob:gmatch("([^\n]+)") do
+            idx = idx + 1
+            rawset(self, hi .. strsub(dictAlphabet, idx, idx), token)
+        end
+        return rawget(self, code)
+    end,
+})
 function Catalog.Scope(editor, tab, client)
     local visits = scopeBlocks[editor] and scopeBlocks[editor][tab]
     local bit = clientBits[client or (MSUF.Client.IsForever and "Forever" or MSUF.Client.Flavor)]
@@ -569,9 +743,16 @@ function Catalog.Scope(editor, tab, client)
     local lastPart, lastGroup, lastPartId, lastGroupId
     -- A tab lists block, client mask, block, client mask, ...: every row of a block holds the same clients there.
     for visit = 1, #visits, 2 do
-        if math.floor(visits[visit + 1] / bit) % 2 == 1 then
+        if mathfloor(visits[visit + 1] / bit) % 2 == 1 then
+            local block = blocks[visits[visit]]
+            if strfind(block, "@", 1, true) then block = strgsub(block, "@(.)", shortDict) end
+            if strfind(block, "`", 1, true) then block = strgsub(block, "`(..)", longDict) end
+            local hasTilde = strfind(block, "~", 1, true) ~= nil
+            local prevPartId, prevGroupId
             for partId, groupId, key, control, page, section, prepare, value, kind, nativeScope, label, geometry, aliases, flag, reset
-                in blocks[visits[visit]]:gmatch(fields) do
+                in block:gmatch(fields) do
+                if partId == "" then partId = prevPartId else prevPartId = partId end
+                if groupId == "" then groupId = prevGroupId else prevGroupId = groupId end
                 if partId ~= lastPartId or not lastPart then
                     lastPart, lastPartId, lastGroupId = Named(parts, partLookup, partId, "groups"), partId, nil
                     groupLookup[partId] = groupLookup[partId] or {}
@@ -580,12 +761,19 @@ function Catalog.Scope(editor, tab, client)
                     lastGroup, lastGroupId = Named(lastPart.groups, groupLookup[partId], groupId, "rows"), groupId
                 end
                 local view, auraType
-                if value ~= "" then view, auraType = value:match("^(custom%d+_[%w]+)|(%u+)$") end
+                if value ~= "" and strfind(value, "|", 1, true) then view, auraType = value:match("^(custom%d+_[%w]+)|(%u+)$") end
                 local factoryValue
                 if reset ~= "" then factoryValue = ScalarDefault(reset) end
-                lastGroup.rows[#lastGroup.rows + 1] = {
-                    key = key:gsub("~", tab), control = control:gsub("~", tab), page = page:gsub("~", tab),
-                    section = section ~= "" and section or nil, kind = kind, scope = nativeScope:gsub("~", tab), label = label,
+                if hasTilde then
+                    if strfind(key, "~", 1, true) then key = strgsub(key, "~", tab) end
+                    if strfind(control, "~", 1, true) then control = strgsub(control, "~", tab) end
+                    if strfind(page, "~", 1, true) then page = strgsub(page, "~", tab) end
+                    if strfind(nativeScope, "~", 1, true) then nativeScope = strgsub(nativeScope, "~", tab) end
+                end
+                local rows = lastGroup.rows
+                rows[#rows + 1] = {
+                    key = key, control = control, page = page,
+                    section = section ~= "" and section or nil, kind = kind, scope = nativeScope, label = label,
                     prepareKind = prepare ~= "" and prepare or nil, prepareValue = view or value ~= "" and value or nil, auraType = auraType,
                     geometry = geometry ~= "" and geometry or nil, aliases = aliases ~= "" and Aliases(aliases) or nil,
                     ownerFlag = flag ~= "" and flag or nil, scalarReset = reset ~= "" or nil, factoryValue = factoryValue,
@@ -638,10 +826,23 @@ def render_catalog(keymap, indexes, flags, order_tabs, lua, reference=None):
     add_factory_defaults(visible)
     add_page_rows(visible)
     blocks, by_editor = scope_blocks(visible, slot_types)
+    cold_visits = by_editor.get("Unit frames", {}).get("all frames", ())
+    priority_indices = [cold_visits[i] for i in range(0, len(cold_visits), 2)]
+    short_list, long_buckets, encoded_blocks = compress_blocks(blocks, priority_indices)
     yield "-- Generated by tools/generate_editor_registry.py from the audited native menu."
     yield "local _, MSUF = ..."
+    yield f"local dictAlphabet = {lua(DICT_ALPHABET)}"
+    yield "local dictShortBlob = [==["
+    yield from short_list
+    yield "]==]"
+    yield "local dictLongBlobs = {"
+    for key_char, bucket in long_buckets:
+        yield f"    [{lua(key_char)}] = [==["
+        yield from bucket
+        yield "]==],"
+    yield "}"
     yield "local blocks = {"
-    for rows in blocks:
+    for rows in encoded_blocks:
         yield "    [=["
         yield from rows
         yield "]=],"

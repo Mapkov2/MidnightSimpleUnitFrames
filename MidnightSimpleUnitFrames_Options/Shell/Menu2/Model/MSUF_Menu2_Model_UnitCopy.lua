@@ -32,7 +32,7 @@ local CASTBAR_TARGET_NAME_COPY_SUFFIXES = WL [[
     TargetNameColorG TargetNameColorB]]
 local COPY_POWER_BAR_FIELDS = WL [[
     showPowerBar powerBarHeight embedPowerBarIntoHealth powerHideMissingResource powerBarBorderEnabled powerBarBorderThickness
-    powerBarBorderColorR powerBarBorderColorG powerBarBorderColorB powerSmoothFill powerChunkedFill
+    powerBarBorderColorR powerBarBorderColorG powerBarBorderColorB powerSmoothFill powerChunkedFill powerTenths
     powerBarDetached detachedPowerBarShape detachedPowerOrbSize detachedPowerBarWidth detachedPowerBarHeight
     detachedPowerBarOffsetX detachedPowerBarOffsetY detachedPowerBarAnchorMode detachedPowerBarFrameLevelOffset
     detachedPowerBarTextOnBar detachedPowerBarSyncClassPower detachedPowerBarAnchorToClassPower powerBarTexture
@@ -109,7 +109,7 @@ local COPY_STATUSICON_FIELDS = M.CopyFieldsFromSpecs(STATUS_CONTROLS,
 local COPY_FRAME_BASIC_FIELDS = WL [[
     enabled showName showHP showPower reverseFillBars verticalFillBars smoothFill chunkedFill healthColorMode healthBarTexture barStyle frameBarShape
     slantedBarDirection
-    healthLossStyle healthGainStyle healthEdgeStyle emberFill healFlash hlOverride barTexture barBackgroundTexture barBgTexture
+    healthLossStyle healthGainStyle healthEdgeStyle healthTenths emberFill healFlash hlOverride barTexture barBackgroundTexture barBgTexture
     barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor barOutlineInside
     barOutlineColorR barOutlineColorG barOutlineColorB barOutlineColorA
     highlightBorderThickness hlAggroSize aggroOutlineMode dispelOutlineMode purgeOutlineMode dispelBorderTrigger dispelBorderShowOn
@@ -144,6 +144,7 @@ AppendCombinedFields(COPY_TEXLAYER_FIELDS, "", { "texLayer", "texLayer2", "texLa
         Anchor OffsetX OffsetY ResponsiveSize SizeMode EdgeAttach Width Height ColorMode ColorTreatment
         ColorR ColorG ColorB GradientEnabled Gradient2R Gradient2G Gradient2B GradientDirRight
         GradientDirLeft GradientDirUp GradientDirDown BlendMode MirrorH MirrorV CropMode EdgeSoftness
+        Motion MotionSpeed MotionStrength MotionReverse MotionClip
         Visibility RoundedClip TargetOnly HealthCondition HealthThreshold HealthLowAlphaEnabled
         HealthLowAlpha HealthAboveMode]])
 local COPY_LOAD_CONDITION_FIELDS = WL [[

@@ -167,12 +167,11 @@ ui.listScroll:SetHeight(460)
 Panels.List.Layout(ui.elementPanel)
 
 -- The inspector (owner 2026-12-11): every heading of a full list is a section with the parts list's heading anatomy and numbers
--- (caret, title, rule, the air above and below it). One of more than one row folds: it starts open (in a long list only the one
--- that leads it), names its row count while folded, lists and builds none of its rows then, and stays as the player set it for
--- every scope of the part and on a page built again (the menu state). A one-row section has no caret and does not fold; a heading
--- of Basics stays a plain label. A reveal opens the section that holds its row. Shift-click folds every section when one is open,
--- else opens every one, at once and with the clicked heading in place. OPENED is a section of Power, SHARED the name of a section
--- of Power and of Portrait.
+-- (caret, title, rule, the air above and below it). Every section of one or more rows folds: it starts open (in a long list only
+-- the one that leads it), names its row count while folded, lists and builds none of its rows then, and stays as the player set
+-- it for every scope of the part and on a page built again (the menu state); a heading of Basics stays a plain label. A reveal
+-- opens the section that holds its row. Shift-click folds every section when one is open, else opens every one, at once and with
+-- the clicked heading in place. OPENED is a section of Power, SHARED the name of a section of Power and of Portrait.
 local OPENED, SHARED = "Gradient and gloss", "Look"
 local function Setting(part, name)
     for _, s in ipairs(ui.partByKey[part].settings) do
@@ -400,18 +399,26 @@ gain = Setting("Power", "enablePowerGradient")
 assert(not Entry(gain) and ui.currentRows.widgets[gain.key] == nil, "a rebuilt page lists or builds a row of a folded section")
 Into(OPENED)
 assert(Count(OPENED) == held[OPENED] and ui.currentRows.widgets[gain.key] == nil, "a rebuilt page opened the folded section")
--- A section of one row is its heading and rule without a caret, and does not fold. A governed row sits one step in under its
--- switch.
+-- A section of one row folds just like a multi-row section (caret, tooltip, click to fold/open). A governed row sits one step in
+-- under its switch.
 assert(ui:SelectPart("Health", true, nil, "all"))
 local single
 for _, entry in ipairs(ui.entries) do
-    if entry.section and not entry.disclosure then single = entry end
+    if entry.section and entry.count == 1 then single = entry end
 end
 single = assert(single, "Player > Health has no one-row section")
 local lone = Into(single.heading)
-assert(lone.section and not lone.folds and not (lone.arrow and lone.arrow:IsShown()) and not Count(single.heading)
+assert(lone.section and single.disclosure and lone.folds and lone.arrow and lone.arrow:IsShown() and lone:IsMouseEnabled()
+    and not Count(single.heading) and PointX(lone.arrow, "LEFT") == PointX(group.arrow, "LEFT")
     and PointX(lone.title, "LEFT") == PointX(group.title, "LEFT") and Near(lone:GetHeight(), group:GetHeight()),
-    "a one-row section has a caret, or not the anatomy of a section")
+    "a one-row section does not have folding section anatomy")
+World.FireScript(lone, "OnClick")
+M.Theme.StopAllMenuAnimations()
+assert(not ui.entries[At(single.heading)].expanded and Count(single.heading) == 1, "a one-row section did not fold on click")
+World.FireScript(Into(single.heading), "OnClick")
+M.Theme.StopAllMenuAnimations()
+assert(ui.entries[At(single.heading)].expanded and not Count(single.heading), "a one-row section did not reopen on click")
+state[ui.ctx.key .. "/Health"] = nil
 local head, row = Setting("Health", "enableGradient"), Setting("Health", "gradientStrength")
 Into(Holder(head))
 local headFrame, rowFrame = ui.currentRows.widgets[head.key], ui.currentRows.widgets[row.key]
@@ -448,7 +455,7 @@ World.OpenSections(ui)
 local all = 0
 for _, entry in ipairs(ui.entries) do if entry.setting then all = all + 1 end end
 assert(all > 25, "the opened Scaling list lost rows: " .. all)
--- Every full list of every scope, as it first opens: each heading is a section, which folds when it holds more than one row and
+-- Every full list of every scope, as it first opens: each heading is a section, which folds whenever it holds at least one row and
 -- names that count, and starts as the default says while nothing of it is set; no row is listed under a folded section (a row
 -- without a section of its own is listed above the sections); and a setting of the detached power bar is listed under the switch
 -- that detaches it.
@@ -463,9 +470,9 @@ local function Sections(where, part)
     local counts, detach = Held(), nil
     for _, entry in ipairs(ui.entries) do
         if entry.heading then
-            assert(entry.section and entry.disclosure == (entry.count > 1) and entry.count == counts[entry.heading],
+            assert(entry.section and entry.disclosure == (entry.count >= 1) and entry.count == counts[entry.heading],
                 ("%s: the section %s holds %d rows and names %s"):format(where, entry.heading, counts[entry.heading], tostring(entry.count)))
-            if entry.disclosure then folding = folding + 1 else singles = singles + 1 end
+            if entry.count > 1 then folding = folding + 1 else singles = singles + 1 end
         end
         local key = entry.setting and entry.setting.savedKey
         local name = key and key:match("([^.]+)$")
@@ -475,7 +482,7 @@ local function Sections(where, part)
         end
     end
 end
--- A section that folds takes the mouse and says what a click and a Shift-click do; one of one row takes no mouse, so no tooltip.
+-- Every folding section takes the mouse and says what a click and a Shift-click do.
 local tips = {}
 local function Tips(where, name)
     for _, frame in pairs(ui.currentRows.disclosures or {}) do
@@ -517,5 +524,5 @@ for _, entry in ipairs(ui.entries) do
 end
 assert(layer == "Detached bar text", "the detached bar's text layer is listed under " .. tostring(layer))
 print(("menu_editor_fold_motion_smoke %s: groups and sections fold along the accordion curve at no layout per frame; %d full lists "
-    .. "show their headings as sections (%d fold, %d of one row do not) and no row under a folded one; %d long lists start on their "
-    .. "lead, %d short ones open"):format(client, swept, folding, singles, longs, shorts))
+    .. "show their headings as folding sections (%d multi-row, %d one-row) and no row under a folded one; %d long lists start on "
+    .. "their lead, %d short ones open"):format(client, swept, folding, singles, longs, shorts))

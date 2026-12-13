@@ -25,6 +25,12 @@ function Guard.Watch()
         frame:SetScript("OnUpdate", Heal)
         -- A logout in the frame of a raise comes before that OnUpdate: heal there too, before the profile is saved.
         MSUF.Lifecycle.AddLogoutHeal(function() if Guard.on then Heal(frame) end end)
+        -- Combat/menu quiesce heals synchronously so this parentless OnUpdate never runs in combat.
+        if M.MenuRuntime and M.MenuRuntime.SetQuiesceSettler then
+            M.MenuRuntime:SetQuiesceSettler("unit-editor-guard", function()
+                if Guard.on then Heal(frame) end
+            end)
+        end
         Guard.frame = frame
     end
     Guard.on = true
@@ -64,7 +70,7 @@ function Rows.AddTextSlots(part, setting)
             part.settings[#part.settings + 1] = row
         end
         row.textSlot = name:lower()
-        row.label = label .. " · " .. M.Tr(name)
+        row.label = label .. " - " .. M.Tr(name)
         row.localizedLabel = true
     end
 end
@@ -143,15 +149,21 @@ end
 -- the reason text is in.
 local function NeedsGate(old, invoke)
     -- The page's own reason closures read their scope through the editor's invoke, like every other native gate.
-    local _, label, off
-    if invoke then _, label, off = invoke(W.DisabledReasonText, old, true) else _, label, off = W.DisabledReasonText(old, true) end
-    return label, off
+    local _, label, off, choice
+    if invoke then _, label, off, choice = invoke(W.DisabledReasonText, old, true) else _, label, off, choice = W.DisabledReasonText(old, true) end
+    return label, off, choice
 end
 -- The page names a switch by its full label ("Enable slanted bars"), the editor lists it shortened ("Slanted bars").
+-- Also matches dropdowns and segments that act as mode/on-off gates (e.g. Dispel border, Text shadow, Width mode).
 local SHORTENED = { "Show ", "Enable " }
-local function Names(setting, label)
-    local name = setting.label
-    if setting.kind ~= "toggle" or type(name) ~= "string" then return end
+local function Names(setting, label, anyKind)
+    local name, kind = setting.label, setting.kind
+    if type(name) ~= "string" then return end
+    if anyKind then
+        if kind ~= "dropdown" and kind ~= "segment" then return end
+        return M.Tr(name) == label
+    end
+    if kind ~= "toggle" then return end
     if M.Tr(name) == label then return true end
     if not setting.plainLabel then return end
     local lower = name:sub(1, 1):lower() .. name:sub(2)
@@ -159,15 +171,15 @@ local function Names(setting, label)
         if M.Tr(verb .. name) == label or M.Tr(verb .. lower) == label then return true end
     end
 end
-local function Find(parts, label)
+local function Find(parts, label, anyKind)
     for _, part in ipairs(parts) do
         for _, setting in ipairs(part.settings) do
-            if Names(setting, label) then return part, setting end
+            if Names(setting, label, anyKind) then return part, setting end
         end
     end
 end
--- Where the switch a reason names lives: the inspected part, the scope's other parts, then All frames (a unit's Cut direction
--- waits for a switch that exists only there). Kept on the part (the scope's parts are cached); false when no switch has that name.
+-- Where the switch or selector a reason names lives: the inspected part, the scope's other parts, then All frames (a unit's
+-- Cut direction waits for a switch that exists only there). Kept on the part (the scope's parts are cached); false when none matches.
 local function SwitchNamed(ui, label, framesOnly)
     local home = ui.partByKey[ui.inspectedKey]
     local goals = home.reasonGoals
@@ -177,12 +189,15 @@ local function SwitchNamed(ui, label, framesOnly)
     if goal == nil then
         local scope = ui.scope
         local part, setting
-        if not framesOnly then part, setting = Find({ home }, label) end
-        if not part and not framesOnly then part, setting = Find(ui.parts, label) end
-        if not part and scope ~= "all frames" then
-            -- The unit and group editors share Frame Defaults; its switches live in the framedefaults module.
-            scope = "all frames"
-            part, setting = Find(M.EditorShell.Module("framedefaults").adapter.Parts(scope), label)
+        for _, anyKind in ipairs({ false, true }) do
+            if not part and not framesOnly then part, setting = Find({ home }, label, anyKind) end
+            if not part and not framesOnly then part, setting = Find(ui.parts, label, anyKind) end
+            if not part and scope ~= "all frames" then
+                local defaultsParts = M.EditorShell.Module("framedefaults").adapter.Parts("all frames")
+                part, setting = Find(defaultsParts, label, anyKind)
+                if part then scope = "all frames" end
+            end
+            if part then break end
         end
         -- A hidden twin (same saved key, no row in the list) is named and revealed as the row that stands for it.
         local shown = part and type(setting.editorTwin) == "table" and setting.editorTwin or setting
@@ -207,11 +222,11 @@ local function UnderHead(ui, setting, key)
         if entry.setting == setting then return entry.block == "row" and head and head.key == key end
     end
 end
--- The line of a greyed row, and the switch it names. Nothing where the muted look says enough: the part's override switch
--- (its row says it once), the part's own list switch (the actions note says it once: Actions in EditorShellPanels) and the
+-- The line of a greyed row, and the switch or selector it names. Nothing where the muted look says enough: the part's override
+-- switch (its row says it once), the part's own list switch (the actions note says it once: Actions in EditorShellPanels) and the
 -- head of the block the row sits in. A label that names no switch stays plain text.
 function Rows.NeedsText(ui, setting, old, invoke)
-    local label, off = NeedsGate(old, invoke)
+    local label, off, choice = NeedsGate(old, invoke)
     -- A row set in Frame Defaults (Specs.SetInFrameDefaults) links to its switch there.
     if label and off == "home" then
         local goal = ui.scope ~= "all frames" and SwitchNamed(ui, M.Tr(label), true)
@@ -219,10 +234,20 @@ function Rows.NeedsText(ui, setting, old, invoke)
         return
     end
     -- The page words the unit/group scope lock as "Use custom settings for this scope": the editor's override switch.
-    -- A value gate (W.SetValueReason) names a dropdown value, not a switch: its words stay on the hover.
-    if not label or off == "value" or label == "Use custom settings for this scope" then return end
+    if not label or label == "Use custom settings for this scope" then return end
     label = M.Tr(label)
     local goal = SwitchNamed(ui, label)
+    if off == "value" then
+        if not goal then return end
+        if goal.part == ui.inspectedKey and goal.scope == ui.scope and UnderHead(ui, setting, goal.key) then return end
+        local name = goal.name or label
+        local where = Where(ui, goal)
+        if where then name = M.Format("%s (%s)", name, where) end
+        if type(choice) == "string" and choice ~= "" then
+            return M.Format("Needs %s: %s", name, M.Tr(choice)) .. " ›", goal
+        end
+        return M.Format("Needs %s", name) .. " ›", goal
+    end
     if goal and goal.part == ui.inspectedKey and goal.scope == ui.scope then
         local switch = ui.partByKey[ui.inspectedKey].presence
         if switch and goal.key == switch.key and not off or UnderHead(ui, setting, goal.key) then return end
@@ -231,7 +256,7 @@ function Rows.NeedsText(ui, setting, old, invoke)
     if off then name = M.Format("%s off", name) end
     local where = goal and Where(ui, goal)
     if where then name = M.Format("%s (%s)", name, where) end
-    return M.Format("needs %s", name) .. (goal and " ›" or ""), goal
+    return M.Format("Needs %s", name) .. (goal and " ›" or ""), goal
 end
 -- The line ends where the row's own control at the right edge begins (the outline gear, a color swatch, a layer button), else at
 -- the row's edge.
@@ -281,7 +306,7 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
             local owner = target.scope == ui.scope and ui or M.EditorPilot.Open(target.scope)
             if owner and owner:Reveal(target.scope, target.part, target.key) then
                 local widget = owner.unitEditorWidgets and owner.unitEditorWidgets[target.key]
-                if widget then M.EditorPilot.Flash(widget) end
+                if widget then M.EditorPilot.Flash(widget, "warning") end
             end
         end)
     end
@@ -342,7 +367,7 @@ function Rows.PointToFrameSwitch(ui, scope)
     if target == "focustarget" and not M.UnitPage.FrameEnabled("focus") then target = "focus" end
     if not ui:SetScope(target) then return end
     local whole = ui.partByKey[ui.mod.spec.global]
-    if whole and ui:Reveal(target, whole.key, whole.presence) then M.EditorPilot.Flash(ui.unitEditorWidgets[whole.presence.key]) end
+    if whole and ui:Reveal(target, whole.key, whole.presence) then M.EditorPilot.Flash(ui.unitEditorWidgets[whole.presence.key], "warning") end
 end
 -- The frame a cover speaks for is the one its row names, else the editor's own (ui.frameOffScope, read when the editor last painted):
 -- a companion tab (Pet Frames) has rows of the group's scope but no whole-group part to read it from.
@@ -410,6 +435,9 @@ end
 
 -- A switch row reads as the thing it turns on: "Show heal prediction" becomes "Heal prediction".
 function Rows.SwitchLabel(row)
+    if row.key == "general.castbarPlayerAnchorToUtility" then
+        return M.Format("%s - %s", M.Tr("Below"), M.Tr("Utility cooldown viewer"))
+    end
     local label = row.label
     if row.kind ~= "toggle" or type(label) ~= "string" then return label end
     local rest = label:match("^Show (.+)$") or label:match("^Enable (.+)$")

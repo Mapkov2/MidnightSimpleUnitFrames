@@ -112,7 +112,9 @@ for _, def in ipairs(ROWS) do
                 numberDefault = kind == "slider" and default or nil } --[[schema setter: UnitDispel.Rows]]
             if kind == "dropdown" then row.write.fallback = default end
         end
-        return { kind = kind, row = row, beforeBind = def.percent and M.UsePercentInput or nil, enabled = function(u)
+        return { kind = kind, row = row, beforeBind = def.percent and M.UsePercentInput or nil,
+            value = def.allMode and { "Show", "One per dispel type" } or nil,
+            enabled = function(u)
             if ReadValue(u, def.master, false) ~= true then return false end
             return not def.allMode or ReadValue(u, "unitDispelSymbolMode", "ALL") == "ALL"
         end }

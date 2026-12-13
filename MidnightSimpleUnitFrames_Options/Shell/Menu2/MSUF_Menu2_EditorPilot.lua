@@ -51,9 +51,9 @@ function Pilot.PartOpened(part)
     if part.key == "Class resource" then M.ClassPowerPageParts.MaybeOfferQuickSetup() end
 end
 
-local function Flash(widget)
+local function Flash(widget, kind)
     if not widget or not widget.IsVisible or not widget:IsVisible() then return false end
-    if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(widget, "info") end
+    if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(widget, kind or "info", { beacon = true }) end
     return true
 end
 
@@ -82,7 +82,7 @@ end
 
 function Pilot.ToolRow(parent, setting, width, ui)
     local holder = CreateFrame("Frame", nil, parent)
-    holder._msuf2EditorRow = true
+    if M.EditorRows and M.EditorRows.MarkRow then M.EditorRows.MarkRow(holder, parent) else holder._msuf2EditorRow = true end
     holder:SetSize(width, M.Theme.editorRow.single)
     local button = M.Theme.Button(holder, M.Tr(setting.label), width, M.Theme.controlHeights.input)
     button:SetPoint("LEFT")
@@ -158,6 +158,10 @@ local function ResultScope(page, exact)
     if not unit and not groupPage and not results and not (page == "opt_colors" and exact.editorScope) then return end
     local fixed = unit or results and results.fixed
     if unit and exact.settingKey == "general.anchorToCooldown" and ListsKey("all frames", page, exact.settingKey) then fixed = "all frames" end
+    if unit and exact.settingKey == "general.statusIconsUseMidnightStyle"
+        and ListsKey("all frames", "uf_arena", exact.settingKey) then
+        fixed = "all frames"
+    end
     local stored = ScopeName((exact.settingKey or ""):match("^([%a_]+)%."))
     if stored and unit and stored ~= unit and ListsKey(unit, page, exact.settingKey) then stored = nil end
     local prepared
@@ -233,13 +237,17 @@ function Pilot.RevealResult(page, exact)
     end
     local state = { page = page, scope = scope, control = control, kind = kind, exact = exact, id = exact.controlId,
         view = exact.prepareValue, key = exact.settingKey }
+    if scope == "all frames" and exact.settingKey == "general.statusIconsUseMidnightStyle" then
+        state.page, state.id = "uf_arena", "menu2.uf_arena.unit.status.midnight_style"
+    end
     local landed, reason = M.EditorRoutes.Reveal(state)
     if landed ~= nil then return landed, reason end
     page, scope, kind = state.page, state.scope, state.kind
     local requestedId, viewValue, requestedKey = state.id, state.view, state.key
     local mod = M.EditorShell.Module(groups[scope] and "groupframes" or scope == "all frames" and "framedefaults" or "unitframes")
     if not mod then return false end
-    local companion = groups[scope] and M.GroupEditor.ResolveCompanion and M.GroupEditor.ResolveCompanion(scope, page, exact)
+    local companion = groups[scope] and exact.controlId ~= "menu2.aura_lists.card"
+        and M.GroupEditor.ResolveCompanion and M.GroupEditor.ResolveCompanion(scope, page, exact)
     local tab = companion or scope
     local parts = mod.adapter.Parts(tab)
     if companion then
@@ -252,13 +260,19 @@ function Pilot.RevealResult(page, exact)
     -- Only the part the reveal lands in is placed (ui:Reveal reads its settings).
     for _, part in ipairs(parts) do
         for _, row in ipairs(part.pending or part.settings) do
-            local identity = row.control == requestedId
+            local rawControl = row.control and row.control:gsub("^schema:[^:]+:", "")
+            local identity = row.control == requestedId or rawControl == requestedId
             if not identity and requestedId then
                 for _, alias in ipairs(row.aliases or {}) do if alias == requestedId then identity = true break end end
             end
-            if (identity or not exact.controlId and exact.settingKey) and row.page == page
-                and (not requestedKey or requestedKey == row.savedKey or requestedKey == row.companionKey)
-                and (not mod.adapter.IsAvailable or mod.adapter.IsAvailable(row, tab)) then
+            local backendKey = type(requestedKey) == "string" and requestedKey:gsub("CastbarBackendBeforeHide$", "CastbarBackend")
+            local keyMatch = not requestedKey or requestedKey == row.savedKey or requestedKey == row.companionKey
+                or (backendKey and backendKey == row.savedKey)
+                or (type(row.companionKey) == "string" and row.companionKey:sub(1, 1) == "^"
+                    and requestedKey:match(row.companionKey) ~= nil)
+            local pageMatch = row.page == page or (page == "classpower" and row.page == "uf_player" and requestedKey ~= nil)
+            if (identity or (page == "classpower" and row.page == "uf_player") or not exact.controlId and exact.settingKey)
+                and pageMatch and keyMatch and (not mod.adapter.IsAvailable or mod.adapter.IsAvailable(row, tab)) then
                 local viewMatch = kind and row.prepareKind == kind and row.prepareValue == viewValue
                 -- A size tier and its group are independent preparations of the same
                 -- control. The editor catalog stores one, while a search result can name the other.
@@ -271,11 +285,24 @@ function Pilot.RevealResult(page, exact)
                     or exact.prepareKind == "unitStatusIndicator" and exact.prepareValue == row.status)
                 if (not kind or viewMatch or legacyMarker or scopeSelectors[kind] or row.opens and auraWorkspaceKinds[kind])
                     and (exact.settingKey or not row.textSlot or row.textSlot == "center") then
-                    local score = viewMatch and 1 or 0
+                    local score = (viewMatch and 2 or 0) + (row.editorTwin and 0 or 1)
                     -- A link row repeats on every part that offers it (Set in Frame Defaults ›: the copies open different parts of All
                     -- frames, each one a button of its own part): a search result lands on the first copy, Buffs.
-                    if not rank or rank < score then rank, owner, found = score, part, row
-                    elseif rank == score and not (row.opens and found and found.opens) then found = nil end
+                    if not rank or rank < score then
+                        rank, owner, found = score, part, row
+                    elseif rank == score then
+                        local keepList = row.control == "menu2.aura_lists.card" and found and found.control == row.control
+                        if keepList then
+                            local wantDebuff = exact.label == "Debuff Blacklist"
+                            if (wantDebuff and row.listPart == "Debuffs" and part.key == "Debuffs")
+                                or (not wantDebuff and row.listPart == "Buffs" and part.key == "Buffs") then
+                                owner, found = part, row
+                            end
+                        elseif not (row.opens and found and found.opens)
+                            and not (requestedId and not requestedKey and not kind) then
+                            found = nil
+                        end
+                    end
                 end
             end
         end
@@ -291,6 +318,7 @@ function Pilot.RevealResult(page, exact)
         end
     end
     if not found then return false end
+    if type(found.editorTwin) == "table" then found = found.editorTwin end
     -- An attached GCD follows the Player bar. Its legacy position links land on the detachment control.
     if found.previewPlacement and owner.key == "GCD bar" and not (MSUF_DB.general and MSUF_DB.general.gcdBarDetached == true) then
         for _, row in ipairs(owner.settings) do if row.savedKey == "general.gcdBarDetached" then found = row break end end

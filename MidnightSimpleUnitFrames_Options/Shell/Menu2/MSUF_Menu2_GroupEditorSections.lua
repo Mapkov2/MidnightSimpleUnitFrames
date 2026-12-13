@@ -145,36 +145,51 @@ function Sections.Prepare(part, scope)
     part.sharedSection, part.groupBlocks = true, true
     if not part.companion then part.category = categories[part.key] or part.category or part.key end
     local ranks = common[part.companion or part.lane and "Lane" or scope == "priority" and part.key == "Whole group" and "Priority" or part.key]
-    for _, s in ipairs(part.settings) do
-        if scope == "priority" and s.control:match("%.group%.pins%.") or M.UnitEditorSections.PadStub(s.control) then s.editorTwin = true end
-        local field = s.savedKey:match("([^.]+)$")
-        local suffix = s.control:match("([^.]+%.[^.]+)$")
-        local key = s.control:match("([^.]+)$")
+    local split = regroup[part.key]
+    local isSpellIndicators = part.key == "Spell indicators"
+    local isPriority = scope == "priority"
+    local isLane = part.lane ~= nil
+    local unitSections = M.UnitEditorSections
+    local PadStub, StyleFeature, GroupTitle = unitSections.PadStub, unitSections.StyleFeature, unitSections.GroupTitle
+    local settings = part.settings
+    for i = 1, #settings do
+        local s = settings[i]
+        local control = s.control
+        if (isPriority and control:find(".group.pins.", 1, true)) or PadStub(control) then s.editorTwin = true end
+        local field
+        if split or (ranks and not s.layer and not s.status) then
+            field = s.savedKey:match("([^.]+)$")
+        end
+        local key
         if s.status then
+            key = control:match("([^.]+)$")
             s.basicRank = key == "anchor" and 1 or key == "iconstyle" and 2 or nil
         elseif ranks and not s.layer then
-            s.basicRank = ranks[field] or ranks[suffix] or ranks[key]
-            if field == "renderer" and not s.control:match("%.renderer$") then s.basicRank = nil end
+            local rank = ranks[field]
+            if not rank then
+                local suffix = control:match("([^.]+%.[^.]+)$")
+                rank = suffix and ranks[suffix]
+                if not rank then
+                    key = control:match("([^.]+)$")
+                    rank = key and ranks[key]
+                end
+            end
+            if field == "renderer" and control:sub(-9) ~= ".renderer" then rank = nil end
+            s.basicRank = rank
         end
-        local tool = part.lane and (s.prepareValue or ""):match("_([^_]+)$")
+        local tool = isLane and (s.prepareValue or ""):match("_([^_]+)$")
         if s.textSlot then s.detailGroup = s.textSlot == "left" and "Left" or s.textSlot == "right" and "Right" or "Center"
         elseif s.status and s.layer then s.detailGroup = "Layer"
         else
             -- The style rows of an aura lane go by the feature they shape, as in the unit editor.
-            s.detailGroup = laneTitles[tool] or tool == "style" and not s.layer and M.UnitEditorSections.StyleFeature(s.section or "")
-                or M.UnitEditorSections.GroupTitle(s.group)
+            s.detailGroup = laneTitles[tool] or tool == "style" and not s.layer and StyleFeature(s.section or "")
+                or GroupTitle(s.group)
         end
-    end
-    local split = regroup[part.key]
-    if split then
-        for _, s in ipairs(part.settings) do s.detailGroup = split[s.savedKey:match("([^.]+)$")] or s.detailGroup end
-    end
-    -- The Container row and the three lane "Edit" rows only select the part of their lane (Auras, Buffs, Debuffs, Externals), which
-    -- the parts list already holds. They stay searchable (a hit still lands on the lane), so the inspector leaves them out instead
-    -- of listing four bars that look like disabled fields.
-    if part.key == "Spell indicators" then
-        for _, s in ipairs(part.settings) do
-            local key = s.control:match("([^.]+)$")
+        if split then
+            s.detailGroup = split[field] or s.detailGroup
+        end
+        if isSpellIndicators then
+            key = key or control:match("([^.]+)$")
             if key == "container-selector" or key == "tool-selector" then s.editorTwin = true end
         end
     end

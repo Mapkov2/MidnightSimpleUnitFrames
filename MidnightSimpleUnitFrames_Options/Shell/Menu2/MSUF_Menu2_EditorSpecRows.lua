@@ -83,7 +83,7 @@ end
 local function ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sample)
     local Specs, painter = M.EditorSpecs, decl.painter
     local holder = CreateFrame("Frame", nil, parent)
-    holder._msuf2EditorRow = true
+    if M.EditorRows and M.EditorRows.MarkRow then M.EditorRows.MarkRow(holder, parent) else holder._msuf2EditorRow = true end
     holder:SetSize(width, SINGLE)
     -- The button hangs from the row's top, so a reason link under it leaves it in place.
     local button = M.Theme.Button(holder, M.Tr(setting.label), width, FIELD, { history = decl.history })
@@ -188,20 +188,20 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
         reason = function(control, linkOnly)
             if frameSpeaks and not Specs.FrameOn(unit, ui) then return Specs.FrameReason(unit) end
             if own then
-                -- The switch the reason names rides along (W.TurnOnReason).
-                local text, label, off = Specs.Run(decl, own, control)
+                -- The switch or value choice the reason names rides along (W.TurnOnReason / SetValueReason).
+                local text, label, off, choice = Specs.Run(decl, own, control, linkOnly)
                 -- The page words its scope lock "Use custom settings for this scope"; the hover names the editor's switch for it
                 -- (the reason link asks for the switch only, so its words stay the page's).
                 if text and label == SCOPE_LOCK and not linkOnly then text = M.UnitEditorOverrides.Locked(setting) end
-                if text then return text, label, off end
+                if text then return text, label, off, choice end
             end
             -- A row only its override switch greys says the same on its hover; the part switch has nothing to add.
             if setting.ownerFlag and not M.UnitEditorOverrides.CanEdit(scope, setting) then
                 return not linkOnly and M.UnitEditorOverrides.Locked(setting) or nil
             end
-            local text, label, off = Rows.PartSwitchReason(ui, scope, setting)
-            -- decl.value = { dropdown label, value }: the row waits for that choice, said on the hover only (W.SetValueReason).
-            if text or linkOnly or not decl.value then return text, label, off end
+            local text, label, off, choice = Rows.PartSwitchReason(ui, scope, setting)
+            -- decl.value = { control label, value }: the row waits for that choice (hover and clickable inline link).
+            if text or not decl.value then return text, label, off, choice end
             return W.SetValueReason(decl.value[1], decl.value[2], function() return Specs.Gate(decl, unit, ui) end)()
         end
     end

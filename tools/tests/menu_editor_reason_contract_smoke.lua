@@ -88,15 +88,15 @@ do
     db.player.hlOverride = true
     Show(ui, "player", "Health")
     local strength, setting = Row(ui, "Health strength")
-    assert(strength.needsLine and strength.needsLine.needs == "needs Health gradient ›", "no English reason line to start from")
+    assert(strength.needsLine and strength.needsLine.needs == "Needs Health gradient ›", "no English reason line to start from")
     local Translate = core.Translate
-    local TRANSLATED = { ['Turn on "%s" to change this.'] = 'Schalte "%s" ein, um dies zu aendern.', ["needs %s"] = "braucht %s",
+    local TRANSLATED = { ['Turn on "%s" to change this.'] = 'Schalte "%s" ein, um dies zu aendern.', ["Needs %s"] = "Braucht %s",
         ["Health gradient"] = "Gesundheitsverlauf" }
     core.Translate = function(value) return TRANSLATED[value] or Translate(value) end
     Show(ui, "player", "Health")
     strength = Row(ui, "Health strength")
     local line = strength.needsLine
-    assert(line and line:IsShown() and line.needs == "braucht Gesundheitsverlauf ›" and line.goal,
+    assert(line and line:IsShown() and line.needs == "Braucht Gesundheitsverlauf ›" and line.goal,
         "the row line lost its switch under a translated template: " .. tostring(line and line.needs))
     local reason = W.DisabledReasonText(ui.unitEditorWidgets[setting.key])
     assert(reason == 'Schalte "Health gradient" ein, um dies zu aendern.', "the hover reason lost its template: " .. tostring(reason))
@@ -106,7 +106,7 @@ do
     assert(ui.inspectedSetting == gradient and flashed[#flashed] == ui.unitEditorWidgets[gradient.key], "the translated link missed its switch")
     core.Translate = Translate
     Show(ui, "player", "Health")
-    assert(Row(ui, "Health strength").needsLine.needs == "needs Health gradient ›", "the English line did not come back")
+    assert(Row(ui, "Health strength").needsLine.needs == "Needs Health gradient ›", "the English line did not come back")
     M.UnitEditorSections.Entries = Entries
     db.player.hlOverride = false
 end
@@ -249,7 +249,6 @@ local function Allowed(ui, part, label, state)
         end
     end
 end
-local CLASS_RESOURCES = "Class Resources own the player power bar; the section notice says so"
 local NO_SINGLE = "no single switch or choice to name"
 local NOT_FOR = "the frame type does not have it"
 -- No single switch or choice to name.
@@ -258,12 +257,11 @@ Allow("any one of the Show on castbar switches unlocks them, so there is " .. NO
     .. "|Shade cast time after interrupts recover|X offset|Y offset", "all frames")
 Allow("the Offline Members switch or Fade offline members unlocks it, so there is " .. NO_SINGLE, "Opacity", "Offline", "mythicraid|party|raid")
 Allow("the growth direction and the bar layout both gate it, so there is " .. NO_SINGLE, "Buffs|Debuffs", "Per row")
-Allow("the Dragon artwork switch or the Blizzard shape's elite dragon unlocks it, so there is " .. NO_SINGLE, "Portrait", "Dragon draw order")
 Allow("the castbar the colors page's Editing selector names gates it, a selector outside this part", "Castbar", "Target text color")
 Allow("the group bar mode gates it with three of its modes, so there is " .. NO_SINGLE, "Health", "Health bar color", "mythicraid|party|raid")
 Allow("any slot showing a number unlocks it, so there is " .. NO_SINGLE, "Health text", "Short numbers", "mythicraid|party|raid")
 Allow("the slot's format must show a percent; its slot row is a text slot of the preview", "Health text",
-    "Hide % sign · Center|Hide % sign · Left|Hide % sign · Right", "mythicraid|party|raid")
+    "Hide % sign - Center|Hide % sign - Left|Hide % sign - Right", "mythicraid|party|raid")
 Allow("the selected indicator's own switch lives in the indicator list, not in this part", "Status icons",
     "Preview status icons (advanced)|Raid group style|Color by level difficulty|Color by threat|Background|DPS|Healer|Tank")
 -- (UX12 C8-05: the Corner indicators Custom spell rows name the selected slot and its Custom choice, so they need no rule here.)
@@ -280,10 +278,6 @@ Allow("the Party layout options are for Party", "Whole group", "Center party fra
     "mythicraid|raid")
 Allow("groups 5-8 hide in Mythic raids only", "Visibility", "Hide groups 5–8 in Mythic raids", "party|raid")
 Allow("the group already shows MSUF frames, so there is nothing to hand over", "Whole group", "Use MSUF", "mythicraid|party|raid")
--- The section notice says why.
-Allow(CLASS_RESOURCES, "Power", "Anchor to Class Resource|Detach from frame|Detached height|Detached layer|Detached shape|Detached width|Embed into health"
-    .. "|Hide when resource is missing|Orb size|Power bar height|Sync width to Class Resource", "player", "on")
-Allow(CLASS_RESOURCES, "Borders and highlights", "Border thickness|Power bar border", "player", "on")
 
 -- The override switches on, every other switch of every part at `value` (a write the frame switch would answer by greying the scope is undone).
 local function Flip(ui, value)

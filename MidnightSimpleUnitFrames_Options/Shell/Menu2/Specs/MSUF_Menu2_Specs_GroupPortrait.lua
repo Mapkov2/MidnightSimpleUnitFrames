@@ -133,62 +133,100 @@ local function SeparateSize(conf)
     if mode == "UNIFORM" then return false end
     return (tonumber(conf.portraitWidth) or 0) > 0 or (tonumber(conf.portraitHeight) or 0) > 0
 end
--- Keep 3D in instanced combat waits for the 3D render; Classic lists no such row (EditorSpecs ONLY_ON: 3D stays in every fight there).
-local function ChooseThreeD() return Tr("Choose the 3D portrait render to change this.") end
-
 local function PartyConf() return Conf("party") end
-local turnOnPortrait
-local function WaitsForPortrait()
-    turnOnPortrait = turnOnPortrait or M.Widgets.TurnOnReason("Portrait", function() return PortraitOn(PartyConf()) end)
-    return turnOnPortrait
-end
 local function Render(conf) return conf.portraitRender or "2D" end
 local function Bordered(conf) return PortraitOn(conf) and (conf.portraitBorderStyle or "NONE") ~= "NONE" end
 local function BorderArt(conf) return conf.portraitBorderArt or "FLAT" end
 local function Sized(conf) return PortraitOn(conf) and not FillsBar(conf) end
 local function Background(conf) return PortraitOn(conf) and conf.portraitBgEnabled == true end
--- { key, kind, default, label, [min, max, step], list = value list of the page, on = rule of its record, turn = names the Portrait switch
--- as what it waits for, reason = the reason function of the row }; placement and class styles are read when asked.
+local reasonCache = {}
+local function GateReason(gate)
+    if not gate then return nil end
+    local fn = reasonCache[gate]
+    if fn then return fn end
+    local W = M.Widgets
+    local portrait = W.TurnOnReason("Portrait", function() return PortraitOn(PartyConf()) end)
+    local c = PartyConf
+    local notFull = W.SetValueReason("Overlay alignment", "Not Fill bar", function() return not PortraitOn(c()) or not FillsBar(c()) end)
+    local bordered = W.SetValueReason("Border", "Not No border", function() return not PortraitOn(c()) or Bordered(c()) end)
+    local map = {
+        portrait = { portrait },
+        attached = { portrait, W.SetValueReason("Placement", "Attached to bar", function() return Placed(c(), "ATTACHED") end) },
+        detached = { portrait, W.SetValueReason("Placement", "Detached", function() return Placed(c(), "DETACHED") end) },
+        overlay = { portrait, W.SetValueReason("Placement", "Overlay on bar", function() return Placed(c(), "OVERLAY") end) },
+        sizeMode = { portrait, notFull },
+        uniform = { portrait, notFull, W.SetValueReason("Size mode", "Uniform",
+            function() return not Sized(c()) or not SeparateSize(c()) end) },
+        separate = { portrait, notFull, W.SetValueReason("Size mode", "Width & height",
+            function() return not Sized(c()) or SeparateSize(c()) end) },
+        image = { portrait, W.SetValueReason("Render", "2D or 3D portrait", function() return not PortraitOn(c()) or Render(c()) ~= "CLASS" end) },
+        threeD = { portrait, W.SetValueReason("Render", "3D portrait", function() return not PortraitOn(c()) or Render(c()) == "3D" end) },
+        classRender = { portrait, W.SetValueReason("Render", "Class portrait", function() return not PortraitOn(c()) or Render(c()) == "CLASS" end) },
+        softEdge = { portrait, W.SetValueReason("Border", "No border",
+            function() return not PortraitOn(c()) or (c().portraitBorderStyle or "NONE") == "NONE" end) },
+        border = { portrait, bordered },
+        relief = { portrait, bordered, W.SetValueReason("Border art", "Relief",
+            function() return not Bordered(c()) or BorderArt(c()) == "RELIEF" end) },
+        fill = { portrait, W.SetValueReason("Shape", "Square", function() return not PortraitOn(c()) or (c().portraitShape or "SQUARE") == "SQUARE" end),
+            bordered, W.SetValueReason("Border art", "Flat", function() return not Bordered(c()) or BorderArt(c()) ~= "RELIEF" end) },
+        bg = { portrait, W.TurnOnReason("Portrait background", function() return Background(c()) end) },
+        bgCustom = { portrait, W.TurnOnReason("Portrait background", function() return Background(c()) end),
+            W.SetValueReason("Background color", "Custom color",
+                function() return not Background(c()) or MSUF.UF.Shared.NormalizePortraitBgColorMode(c().portraitBgColorMode) == "CUSTOM" end) },
+    }
+    fn = W.ReasonChain(unpack(map[gate]))
+    reasonCache[gate] = fn
+    return fn
+end
+-- { key, kind, default, label, [min, max, step], list = value list of the page, on = rule of its record, gate = GateReason key };
+-- placement and class styles are read when asked.
 local PORTRAIT = {
-    { "portraitRender", "dropdown", "2D", "Render", list = "render", on = PortraitOn, turn = true },
-    { "portraitClickable", "toggle", false, "Clickable portrait", on = PortraitOn, turn = true },
-    { "portraitModelInstanceCombat", "toggle", false, "Keep 3D in instanced combat", reason = ChooseThreeD,
+    { "portraitRender", "dropdown", "2D", "Render", list = "render", on = PortraitOn, gate = "portrait" },
+    { "portraitClickable", "toggle", false, "Clickable portrait", on = PortraitOn, gate = "portrait" },
+    { "portraitModelInstanceCombat", "toggle", false, "Keep 3D in instanced combat", gate = "threeD",
         on = function(conf) return PortraitOn(conf) and Render(conf) == "3D" and MSUF.Client.IsRetail == true end },
-    { "portraitSizeOverride", "slider", 0, "Size override", 0, 128, 1, turn = true,
+    { "portraitSizeOverride", "slider", 0, "Size override", 0, 128, 1, gate = "uniform",
         on = function(conf) return Sized(conf) and not SeparateSize(conf) end },
-    { "portraitWidth", "slider", 0, "Width override", 0, 256, 1, turn = true, on = function(conf) return Sized(conf) and SeparateSize(conf) end },
-    { "portraitHeight", "slider", 0, "Height override", 0, 256, 1, turn = true, on = function(conf) return Sized(conf) and SeparateSize(conf) end },
-    { "portraitZoom", "slider", 100, "Portrait zoom", 100, 300, 1, on = function(conf) return PortraitOn(conf) and Render(conf) ~= "CLASS" end },
-    { "portraitPanX", "slider", 0, "Zoom center X", -100, 100, 1, on = function(conf) return PortraitOn(conf) and Render(conf) ~= "CLASS" end },
-    { "portraitPanY", "slider", 0, "Zoom center Y", -100, 100, 1, on = function(conf) return PortraitOn(conf) and Render(conf) ~= "CLASS" end },
-    { "portraitModelRotation", "slider", 0, "3D rotation", -180, 180, 1, reason = ChooseThreeD,
+    { "portraitWidth", "slider", 0, "Width override", 0, 256, 1, gate = "separate", on = function(conf) return Sized(conf) and SeparateSize(conf) end },
+    { "portraitHeight", "slider", 0, "Height override", 0, 256, 1, gate = "separate", on = function(conf) return Sized(conf) and SeparateSize(conf) end },
+    { "portraitZoom", "slider", 100, "Portrait zoom", 100, 300, 1, gate = "image",
+        on = function(conf) return PortraitOn(conf) and Render(conf) ~= "CLASS" end },
+    { "portraitPanX", "slider", 0, "Zoom center X", -100, 100, 1, gate = "image",
+        on = function(conf) return PortraitOn(conf) and Render(conf) ~= "CLASS" end },
+    { "portraitPanY", "slider", 0, "Zoom center Y", -100, 100, 1, gate = "image",
+        on = function(conf) return PortraitOn(conf) and Render(conf) ~= "CLASS" end },
+    { "portraitModelRotation", "slider", 0, "3D rotation", -180, 180, 1, gate = "threeD",
         on = function(conf) return PortraitOn(conf) and Render(conf) == "3D" end },
-    { "portraitPlacement", "dropdown", "ATTACHED", "Placement", list = "placement", on = PortraitOn, turn = true },
-    { "portraitDetachedPoint", "dropdown", "RIGHT", "Portrait anchor point", list = "points", on = function(conf) return Placed(conf, "DETACHED") end },
-    { "portraitDetachedTo", "dropdown", "LEFT", "Attach to frame point", list = "points", on = function(conf) return Placed(conf, "DETACHED") end },
-    { "portraitOverlayAlign", "dropdown", "LEFT", "Overlay alignment", list = "overlay", on = function(conf) return Placed(conf, "OVERLAY") end },
-    { "portraitLevelOffset", "slider", 7, "Layer (0-30)", 0, 30, 1, on = PortraitOn, turn = true },
-    { "portraitAlpha", "slider", 100, "Portrait opacity", 0, 100, 1, on = PortraitOn, turn = true },
-    { "portraitShape", "dropdown", "SQUARE", "Shape", list = "shape", on = PortraitOn, turn = true },
-    { "portraitBorderStyle", "dropdown", "NONE", "Border", list = "border", on = PortraitOn, turn = true },
-    { "portraitEdgeSoftness", "slider", 0, "Portrait edge softness", 0, 30, 2, turn = true,
+    { "portraitPlacement", "dropdown", "ATTACHED", "Placement", list = "placement", on = PortraitOn, gate = "portrait" },
+    { "portraitDetachedPoint", "dropdown", "RIGHT", "Portrait anchor point", list = "points", gate = "detached",
+        on = function(conf) return Placed(conf, "DETACHED") end },
+    { "portraitDetachedTo", "dropdown", "LEFT", "Attach to frame point", list = "points", gate = "detached",
+        on = function(conf) return Placed(conf, "DETACHED") end },
+    { "portraitOverlayAlign", "dropdown", "LEFT", "Overlay alignment", list = "overlay", gate = "overlay",
+        on = function(conf) return Placed(conf, "OVERLAY") end },
+    { "portraitLevelOffset", "slider", 7, "Layer (0-30)", 0, 30, 1, on = PortraitOn, gate = "portrait" },
+    { "portraitAlpha", "slider", 100, "Portrait opacity", 0, 100, 1, on = PortraitOn, gate = "portrait" },
+    { "portraitShape", "dropdown", "SQUARE", "Shape", list = "shape", on = PortraitOn, gate = "portrait" },
+    { "portraitBorderStyle", "dropdown", "NONE", "Border", list = "border", on = PortraitOn, gate = "portrait" },
+    { "portraitEdgeSoftness", "slider", 0, "Portrait edge softness", 0, 30, 2, gate = "softEdge",
         on = function(conf) return PortraitOn(conf) and (conf.portraitShape or "SQUARE") ~= "BLIZZARD" and (conf.portraitBorderStyle or "NONE") == "NONE" end },
-    { "portraitBorderArt", "dropdown", "FLAT", "Border art", list = "borderArt", on = Bordered },
-    { "portraitBorderDirection", "dropdown", "UP", "Border direction", list = "borderDirection",
+    { "portraitBorderArt", "dropdown", "FLAT", "Border art", list = "borderArt", on = Bordered, gate = "border" },
+    { "portraitBorderDirection", "dropdown", "UP", "Border direction", list = "borderDirection", gate = "relief",
         on = function(conf) return Bordered(conf) and BorderArt(conf) == "RELIEF" end },
-    { "portraitBorderThickness", "slider", 2, "Border thickness", 1, 12, 1, on = Bordered },
-    { "portraitFillBorder", "toggle", false, "Fill border into frame gap",
+    { "portraitBorderThickness", "slider", 2, "Border thickness", 1, 12, 1, on = Bordered, gate = "border" },
+    { "portraitFillBorder", "toggle", false, "Fill border into frame gap", gate = "fill",
         on = function(conf) return Bordered(conf) and (conf.portraitShape or "SQUARE") == "SQUARE" and BorderArt(conf) ~= "RELIEF" end },
-    { "portraitClassStyle", "dropdown", "BLIZZARD", "Class portrait style", list = "classStyle",
+    { "portraitClassStyle", "dropdown", "BLIZZARD", "Class portrait style", list = "classStyle", gate = "classRender",
         normalize = function(value) return M.NormalizePortraitClassStyle(value) end,
         on = function(conf) return PortraitOn(conf) and Render(conf) == "CLASS" end },
-    { "portraitBgEnabled", "toggle", false, "Portrait background", on = PortraitOn, turn = true },
-    { "portraitBgColorMode", "dropdown", "CUSTOM", "Background color", list = "bgColorMode", on = Background,
+    { "portraitBgEnabled", "toggle", false, "Portrait background", on = PortraitOn, gate = "portrait" },
+    { "portraitBgColorMode", "dropdown", "CUSTOM", "Background color", list = "bgColorMode", on = Background, gate = "bg",
         normalize = function(value) return MSUF.UF.Shared.NormalizePortraitBgColorMode(value) end },
-    { "portraitBgColor", "color", { 0.05, 0.05, 0.05 }, "Portrait background color",
+    { "portraitBgColor", "color", { 0.05, 0.05, 0.05 }, "Portrait background color", gate = "bgCustom",
         on = function(conf) return Background(conf) and MSUF.UF.Shared.NormalizePortraitBgColorMode(conf.portraitBgColorMode) == "CUSTOM" end },
-    { "portraitBgColorA", "slider", 0.85, "Background opacity", 0, 1, 0.05, on = Background, beforeBind = function(control) M.UsePercentInput(control) end },
-    { "portraitCastSpellIcon", "toggle", false, "Show cast spell icon in portrait", on = PortraitOn, turn = true },
+    { "portraitBgColorA", "slider", 0.85, "Background opacity", 0, 1, 0.05, on = Background, gate = "bg",
+        beforeBind = function(control) M.UsePercentInput(control) end },
+    { "portraitCastSpellIcon", "toggle", false, "Show cast spell icon in portrait", on = PortraitOn, gate = "portrait" },
 }
 -- The two rows that read and write by themselves: the side of an attached portrait and the size mode.
 local function PortraitOwn(env, key)
@@ -219,7 +257,7 @@ local function Portrait(env, e)
     local args, values = { e[4] }, e.list and PortraitList(e.list)
     if kind == "slider" then args = { e[4], e[5], e[6], e[7], env.width }
     elseif values then args = { e[4], values, env.width } end
-    return { kind = kind, values = values, beforeBind = e.beforeBind, reason = e.turn and WaitsForPortrait() or e.reason,
+    return { kind = kind, values = values, beforeBind = e.beforeBind, reason = GateReason(e.gate),
         enabled = function() return e.on(PartyConf()) end,
         onOptionSelected = key == "portraitRender" and function(value)
             if value == "3D" then M.UnitSectionsShared.Show3DPortraitWarning(Val("party", "portraitModelInstanceCombat", false) ~= true) end
@@ -234,9 +272,10 @@ end)
 for _, e in ipairs(PORTRAIT) do Specs.AddRow(ID .. "portrait." .. e[1]:lower(), function(env) return Portrait(env, e) end) end
 for _, key in ipairs({ "position", "portraitSizeMode" }) do
     local on = key == "position" and function(conf) return Placed(conf, "ATTACHED") end or function(conf) return Sized(conf) end
+    local gate = key == "position" and "attached" or "sizeMode"
     Specs.AddRow(ID .. "portrait." .. key:lower(), function(env)
         return { kind = "segment", row = PortraitRow(env.ctx, PortraitOwn(env, key), "segment"), enabled = function() return on(PartyConf()) end,
-            reason = key ~= "position" and WaitsForPortrait() or nil }
+            reason = GateReason(gate) }
     end)
 end
 for _, axis in ipairs({ "x", "y" }) do

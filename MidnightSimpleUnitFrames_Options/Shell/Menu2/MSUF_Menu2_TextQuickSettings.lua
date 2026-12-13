@@ -607,7 +607,7 @@ end
 local function RefreshPopup(self)
     local GP, scope = GlobalPage(), CurrentScope()
     local label = SCOPE_LABELS[scope] or tostring(scope)
-    self.title:SetText(Tr("Text colors") .. " · " .. Tr(label))
+    self.title:SetText(Tr("Text colors") .. " - " .. Tr(label))
     self.subtitle:SetText(Tr(Resolve(activeSettings and activeSettings.colorSubtitle,
         "The same colors as the text settings named in the title.")))
 
@@ -776,6 +776,8 @@ function W.OpenTextQuickSettings(anchor, options)
     local scope = CurrentScope()
     if general and general._fontScopeKey ~= scope then
         general._fontScopeKey = scope
+        local entry = M.cache and M.cache.opt_fonts
+        if entry then entry._msuf2RefreshRevision = nil end
         if M.activeKey == "opt_fonts" then M.SelectPage("opt_fonts") end
     end
 

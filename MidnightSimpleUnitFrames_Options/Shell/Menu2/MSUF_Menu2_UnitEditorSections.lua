@@ -31,6 +31,7 @@ local ranks = { Anchor = 1, Visibility = 2, Opacity = 3, Health = 1, Power = 2, 
     ["Dots on target"] = 7, Dispel = 8, ["Dispel Symbol"] = 9 }
 Sections.Order = { "Frame", "Bars", "Text", "Auras", "Portrait", "Status icons", "Class resources", "Castbar", "Texture layer" }
 local function Destination(source, s)
+    if s.divisionPart then return s.divisionPart end
     local id = s.control
     -- The first four rules name ".unit." and a segment that starts with r, i or p, the next two ".basics.f": most rows skip them.
     if id:find("%.unit%.[rip]") then
@@ -167,6 +168,7 @@ local function DetailGroup(part, s)
     end
     if part.textureSlot then
         local field = id:match("%.texture_layer%.(.+)$") or ""
+        if field:match("^motion") then return "Motion" end
         if field:find("gradient",1,true) then return "Gradient" end
         if field:find("health",1,true) or field == "combat_state" or field == "current_target_only" then return "Visibility" end
         if field:find("alpha",1,true) then return "Opacity" end
@@ -247,7 +249,7 @@ local shared = {
     Power = "powerColorMode powerBarBgMatchBarColor colorPowerTextByType",
     ["GCD bar"] = "showGCDBar gcdBarDetached gcdBarHeight gcdBarWidth gcdBarTexture",
     Auras = "styleSkin auras3-icon-shape styleBorderEnabled styleShadowEnabled",
-    Appearance = "styleSkin auras3-icon-shape styleBorderEnabled styleShadowEnabled",
+    Appearance = "styleSkin auras3-icon-shape styleBorderEnabled styleShadowEnabled roundUpDurationText",
     ["Texture layer"] = "texLayerColorR texLayer2ColorR texLayer3ColorR",
 }
 local function Priorities(spec)
@@ -431,13 +433,13 @@ local function SplitBlocks(part, basics, details)
     for _, s in ipairs(rest) do others[#others + 1] = s end
     return lead, blocked, rest, view, others
 end
--- A heading of the full list: a section of `count` rows. One of more than one row folds. The menu state keeps only what was set
+-- A heading of the full list: a section of `count` rows. Every section with at least one row folds. The menu state keeps only what was set
 -- (EditorShellPanels RowsForPart: the part's in every scope); unset, it is open, but one a long list shuts (LongList) starts
 -- folded. A reveal opens the section that holds its row (revealed). listed: its rows are listed, also while the fold that shuts
 -- it still moves.
 local function SectionHeading(ui, name, count, revealed, shut)
     local open, moving = ui.currentRows.openDetails, ui.sectionFold
-    local folds = count > 1
+    local folds = count >= 1
     if folds and revealed then open[name] = true end
     local expanded = not folds or open[name] or open[name] == nil and not shut
     return { heading = name, section = true, disclosure = folds, expanded = expanded, count = count,
@@ -751,7 +753,7 @@ local function PowerTwins(part)
         if row.control:find(".unit.power.", 1, true) then native[row.savedKey] = row end
     end
     for _, row in ipairs(part.settings) do
-        if row.control:find("classpower.advanced.detached.power.",1,true) and native[row.savedKey] then row.editorTwin = native[row.savedKey] end
+        if row.control:find("classpower.advanced.", 1, true) and native[row.savedKey] then row.editorTwin = native[row.savedKey] end
     end
 end
 -- A part's rows get their place when something first reads part.settings (the inspector, a reset, a reveal that lands there),

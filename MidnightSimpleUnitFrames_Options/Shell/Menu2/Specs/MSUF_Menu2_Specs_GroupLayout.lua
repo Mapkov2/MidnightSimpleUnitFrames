@@ -53,6 +53,12 @@ local function PowerAttached(scope) return PowerOn(scope) and not PowerDetachedO
 local function PowerDetached(scope) return PowerOn(scope) and PowerDetachedOn(scope) end
 local PowerBorderOn = Flag("powerBarBorderEnabled", false)
 local function PowerBordered(scope) return PowerOn(scope) and PowerBorderOn(scope) end
+local function PowerAttachedReason(scope)
+    return M.Widgets.TurnOffReason("Detach from frame", function() return not PowerOn(scope) or not PowerDetachedOn(scope) end)
+end
+local function PowerDetachedReason(scope)
+    return M.Widgets.TurnOnReason("Detach from frame", function() return not PowerOn(scope) or PowerDetachedOn(scope) end)
+end
 
 -- The value lists the rows below show, built on first use.
 local FADE_LAYERS, SCALE_MODES
@@ -100,23 +106,27 @@ local PLAIN = {
         FADE_LAYERS = FADE_LAYERS or M.ValueTextList("frame", "Frame", "health", "HP")
         return FADE_LAYERS
     end },
-    { "toggle", "offlineFadeEnabled", false, "Fade offline members", enabled = OfflineShown },
+    { "toggle", "offlineFadeEnabled", false, "Fade offline members", enabled = OfflineShown, needsOff = "Offline Members" },
     { "switch", "showName", true, "Show Name", domain = "font" },
     { "toggle", "hideNameOnDeadOffline", false, "Hide name on dead/offline", enabled = NameOn },
     { "dropdown", "nameAnchor", "LEFT", "Anchor", domain = "font", enabled = NameOn, values = function() return GP().ANCHORS end },
     { "slider", "nameFontSize", 12, "Size", 6, 48, 1, domain = "font", enabled = NameOn },
     { "slider", "nameTextLayer", 5, "Layer (0-30)", 0, 30, 1, domain = "font", enabled = NameOn },
-    { "toggle", "embedPowerBarIntoHealth", true, "Embed into health", domain = "geometry", enabled = PowerAttached },
+    { "toggle", "embedPowerBarIntoHealth", true, "Embed into health", domain = "geometry", enabled = PowerAttached,
+        reason = PowerAttachedReason },
     { "toggle", "powerBarBorderEnabled", false, "Power bar border", domain = "color", enabled = PowerOn },
     { "slider", "powerBarBorderThickness", 1, "Border thickness", 0, 6, 1, domain = "color", enabled = PowerBordered },
     { "toggle", "powerShowTank", true, "Tank", enabled = PowerOn },
     { "toggle", "powerShowHealer", true, "Healer", enabled = PowerOn },
     { "toggle", "powerShowDamager", false, "DPS", enabled = PowerOn },
-    { "toggle", "detachedPowerBarTextOnBar", false, "Text on detached bar", domain = "geometry", enabled = PowerDetached },
-    { "slider", "detachedPowerBarWidth", 80, "Detached bar width", 20, 800, 1, domain = "geometry", enabled = PowerDetached },
-    { "slider", "detachedPowerBarHeight", 6, "Detached bar height", 2, 80, 1, domain = "geometry", enabled = PowerDetached },
+    { "toggle", "detachedPowerBarTextOnBar", false, "Text on detached bar", domain = "geometry", enabled = PowerDetached,
+        reason = PowerDetachedReason },
+    { "slider", "detachedPowerBarWidth", 80, "Detached bar width", 20, 800, 1, domain = "geometry", enabled = PowerDetached,
+        reason = PowerDetachedReason },
+    { "slider", "detachedPowerBarHeight", 6, "Detached bar height", 2, 80, 1, domain = "geometry", enabled = PowerDetached,
+        reason = PowerDetachedReason },
     { "slider", "detachedPowerBarFrameLevelOffset", 6, "Detached bar layer (0-30)", 0, 30, 1, domain = "geometry", enabled = PowerDetached,
-        needs = "Detach from frame", applies = PowerOn },
+        reason = PowerDetachedReason },
 }
 
 -- The page binds these through GroupPage.BindScope*; TAB is the label of the Size & Scaling tab the row sits on.
@@ -138,26 +148,38 @@ local SIZING = {
     { "toggle", "autoScaleIndicatorsOnResize", false, "Scale indicators with frame dimensions", domain = "rebuild" },
     { "toggle", "autoScaleAurasOnResize", false, "Scale auras with frame dimensions", domain = "rebuild" },
     { "toggle", "autoScaleTrackedOnResize", false, "Scale tracked buffs with frame dimensions", domain = "rebuild" },
-    { "slider", "scaleAt10", 100, "Group size scale (%)", 50, 100, 5, domain = "rebuild", tab = "tier10", enabled = ScaleMode("auto") },
-    { "slider", "scaleAt20", 85, "Group size scale (%)", 50, 100, 5, domain = "rebuild", tab = "tier20", enabled = ScaleMode("auto") },
-    { "slider", "scaleAt25", 80, "Group size scale (%)", 50, 100, 5, domain = "rebuild", tab = "tier25", enabled = ScaleMode("auto") },
-    { "slider", "scaleOver25", 70, "Group size scale (%)", 50, 100, 5, domain = "rebuild", tab = "tier40", enabled = ScaleMode("auto") },
+    { "slider", "scaleAt10", 100, "Group size scale (%)", 50, 100, 5, domain = "rebuild", tab = "tier10", enabled = ScaleMode("auto"),
+        value = { "Scale mode", "By group size" } },
+    { "slider", "scaleAt20", 85, "Group size scale (%)", 50, 100, 5, domain = "rebuild", tab = "tier20", enabled = ScaleMode("auto"),
+        value = { "Scale mode", "By group size" } },
+    { "slider", "scaleAt25", 80, "Group size scale (%)", 50, 100, 5, domain = "rebuild", tab = "tier25", enabled = ScaleMode("auto"),
+        value = { "Scale mode", "By group size" } },
+    { "slider", "scaleOver25", 70, "Group size scale (%)", 50, 100, 5, domain = "rebuild", tab = "tier40", enabled = ScaleMode("auto"),
+        value = { "Scale mode", "By group size" } },
 }
 -- The four raid size overrides: frame size, growth and an own position, each editable once the overrides are on.
 local TIER_GROWTH = { { value = "INHERIT", text = "Same as the base layout" }, { value = "DOWN", text = "Down" }, { value = "UP", text = "Up" },
     { value = "LEFT", text = "Left" }, { value = "RIGHT", text = "Right" } }
+local NOT_PARTY = Not("gf_party")
 for _, tier in ipairs({ "tier10", "tier20", "tier25", "tier40" }) do
     local function Placed(scope) return Tiers(scope) and GP().Bool(scope:sub(4), tier .. "Position", false) end
-    local function Entry(kind, field, default, label, lo, hi, enabled)
-        SIZING[#SIZING + 1] = { kind, tier .. field, default, label, lo, hi, 1, domain = "rebuild", tab = tier, labeled = true, enabled = enabled or Tiers }
+    local function PlacedReason(scope)
+        return M.Widgets.ReasonChain(
+            M.Widgets.TurnOnReason("Use raid size overrides", function() return Tiers(scope) end),
+            M.Widgets.TurnOnReason("Own position for this raid size", function() return Placed(scope) end))
+    end
+    local function Entry(kind, field, default, label, lo, hi, enabled, reason)
+        SIZING[#SIZING + 1] = { kind, tier .. field, default, label, lo, hi, 1, domain = "rebuild", tab = tier, labeled = true,
+            enabled = enabled or Tiers, applies = NOT_PARTY,
+            needs = not reason and "Use raid size overrides" or nil, reason = reason }
     end
     Entry("slider", "Width", 0, "Frame width for this raid size (0 = base)", 0, 500)
     Entry("slider", "Height", 0, "Frame height for this raid size (0 = base)", 0, 200)
     SIZING[#SIZING + 1] = { "dropdown", tier .. "Growth", "INHERIT", "Growth direction", domain = "rebuild", tab = tier, labeled = true,
-        enabled = Tiers, values = function() return TIER_GROWTH end }
+        enabled = Tiers, applies = NOT_PARTY, needs = "Use raid size overrides", values = function() return TIER_GROWTH end }
     Entry("toggle", "Position", false, "Own position for this raid size")
-    Entry("slider", "X", 0, "Horizontal position", -2000, 2000, Placed)
-    Entry("slider", "Y", 0, "Vertical position", -2000, 2000, Placed)
+    Entry("slider", "X", 0, "Horizontal position", -2000, 2000, Placed, PlacedReason)
+    Entry("slider", "Y", 0, "Vertical position", -2000, 2000, Placed, PlacedReason)
 end
 
 local sizingTabs = {}
@@ -186,7 +208,11 @@ local function Row(env, e)
     local decl = { kind = KIND[kind] or kind, switch = kind == "switch" or e.switch, group = true, enabled = e.enabled, row = row }
     if not e.applies or e.applies(env.unit) then
         decl.value = e.value
-        if e.needs then
+        if e.reason then
+            decl.reason = e.reason(env.unit)
+        elseif e.needsOff then
+            decl.reason = M.Widgets.TurnOffReason(e.needsOff, function() return e.enabled(env.unit) end)
+        elseif e.needs then
             decl.reason = M.Widgets.TurnOnReason(e.needs, function() return e.enabled(env.unit) end)
         end
     end
@@ -205,7 +231,7 @@ end
 local ALPHA = {
     { "hpBarAlpha", 1, "Foreground" },
     { "hpBgAlpha", 0.85, "Background" },
-    { "oocFadeAlpha", 0.5, "Out of combat opacity", enabled = OocOn },
+    { "oocFadeAlpha", 0.5, "Out of combat opacity", enabled = OocOn, needs = "Fade frame out of combat" },
     { "rangeFadeAlpha", 0.4, "Out of range", enabled = RangeOn, fade = true },
     { "offlineAlpha", 0.5, "Offline", enabled = OfflineAlphaOn, fade = true },
 }
@@ -224,6 +250,7 @@ local function Alpha(env, e)
         end
     end
     local decl = { kind = "slider", beforeBind = before, enabled = e.enabled,
+        reason = e.needs and M.Widgets.TurnOnReason(e.needs, function() return e.enabled(env.unit) end) or nil,
         row = { "slider", key, default, { e.fade and "" or e[3], 0, 1, 0.05, env.width }, scope = "group", domain = "visual", meta = meta,
             get = Read, write = write } }
     return decl
@@ -349,7 +376,7 @@ Specs.AddRow(ID .. "field.powerheight", function(env)
     local gp, group = GP(), env.unit:sub(4)
     local meta = gp.ControlMeta(env.ctx, "field.powerHeight")
     meta.step, meta.roundStep = 1, true
-    return { kind = "slider", enabled = PowerAttached,
+    return { kind = "slider", enabled = PowerAttached, reason = PowerAttachedReason(env.unit),
         row = { "slider", "powerHeight", DefaultPowerHeight(group), { "Power height", 1, 30, 1, env.width }, scope = "group", domain = "geometry",
             roundStep = true, get = function() return PowerHeight(group) end,
             write = { call = gp.Set, group = true, defaultSource = function() return PowerHeight(gp.CurrentScope()) end, clamp = true, round = true,

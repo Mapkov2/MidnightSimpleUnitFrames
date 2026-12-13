@@ -61,7 +61,7 @@ function Editor.StatusQueryTarget(query, normalize)
                                 local control = presence and M.UnitPage.StatusIndicatorPath(spec.value) or "status." .. suffix
                                 return { pageKey = "uf_" .. scope, controlSuffix = ".unit." .. control,
                                     indicator = item.value, statusKey = field ~= "color" and scope .. "." .. spec[field] or nil,
-                                    displayLabel = presence and M.Tr(item.text) or M.Tr(item.text) .. " · " .. M.Tr(title) }
+                                    displayLabel = presence and M.Tr(item.text) or M.Tr(item.text) .. " - " .. M.Tr(title) }
                             end
                         end
                     end
@@ -85,7 +85,7 @@ local function AddMarkerRows(part, scope, row, seen)
         local spec = M.UnitPage.FindStatusSpec(scope, item.value)
         if spec[field] then
             local label = M.Tr(spec.text)
-            if field ~= "show" then label = label .. " · " .. M.Tr(shown or title) end
+            if field ~= "show" then label = label .. " - " .. M.Tr(shown or title) end
             local setting = { key = row.control .. "\031" .. spec.value, control = row.control,
                 page = row.page, section = row.section, group = group, status = spec.value,
                 savedKey = scope .. "." .. spec[field], prepareKind = "unitStatus", prepareValue = spec.value,
@@ -191,7 +191,9 @@ local function Parts(scope)
                         part.switches[#part.switches + 1] = setting
                     end
                     part.settings[#part.settings + 1] = setting
+                    if suffix == "unit.texture_layer.enabled" then M.EditorSpecs.AddTextureMotionRows(part, setting, scope) end
                     if suffix == "unit.basics.health_color_mode" and scope ~= "all frames" then
+                        M.EditorSpecs.AddBarDivisions(part, scope)
                         local id = "menu2.uf_" .. scope .. ".unit.basics.health_texture"
                         part.settings[#part.settings + 1] = { key = id, control = id, page = "uf_" .. scope,
                             savedKey = scope .. ".healthBarTexture", group = "look", section = setting.section,
@@ -235,6 +237,7 @@ local function BuildUnit(parent, ui)
     -- W/H stand on the bar from the first paint and go live when the Whole frame part is picked (PickPart).
     M.PreviewSelectionBar.SetFrameSize(box, false)
     panel.unitPreviewBox = box
+    if ui._msuf2BindPreviewBox then ui._msuf2BindPreviewBox(box, box.canvas, box.sidebar, box._msuf2SelectionBar) end
     function ui.previewSelected(tab, part, handle, source)
         if ui.scope ~= tab then return false end
         local selected = M.EditorPreview.InspectPart(ui, part, handle, source)
@@ -287,7 +290,10 @@ local function ShowPreview(ui, quiet)
         if M.UnitSectionsShared and M.UnitSectionsShared.StopHealthChangeDemo then M.UnitSectionsShared.StopHealthChangeDemo() end
         M.EditorPreview.Attach(nil)
         if ui.unitBox then ui.unitBox:Hide() end
-        ui.sharedSample = ui.sharedSample or M.SharedFrameSample.Attach(container, ui)
+        if not ui.sharedSample then
+            ui.sharedSample = M.SharedFrameSample.Attach(container, ui)
+            if ui._msuf2BindPreviewBox then ui._msuf2BindPreviewBox(ui.sharedSample, ui.sharedSample.host) end
+        end
         ui.sharedSample:ShowPart(ui.inspectedKey)
         return
     end

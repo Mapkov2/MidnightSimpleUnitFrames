@@ -214,12 +214,37 @@ function Rows.PartPalette(ui, part, settings, own)
     end }
 end
 local hasRows
+local nonEditorParents = setmetatable({}, { __mode = "k" })
+function Rows.MarkRow(row, parent)
+    if not row then return end
+    row._msuf2EditorRow, hasRows = true, true
+    nonEditorParents[row] = nil
+    local cur = parent or (row.GetParent and row:GetParent())
+    if not cur or cur._msuf2ContainsEditorRow or Rows.Owns(cur) then return end
+    while cur and not cur._msuf2ContainsEditorRow do
+        cur._msuf2ContainsEditorRow = true
+        nonEditorParents[cur] = nil
+        if cur._msuf2PageWrapper then break end
+        cur = cur.GetParent and cur:GetParent()
+    end
+end
 function Rows.Owns(widget)
     if not hasRows then return false end
+    local uiParent, menuFrame = UIParent, M.frame
     local parent = widget
     while parent do
         if parent._msuf2EditorRow then return true end
-        parent = parent.GetParent and parent:GetParent()
+        if nonEditorParents[parent] or parent._msuf2ContainsEditorRow or parent._msuf2PageWrapper
+            or parent == menuFrame or parent == uiParent then
+            break
+        end
+        local gp = parent.GetParent
+        parent = gp and gp(parent)
+    end
+    local owner = widget and widget.GetParent and widget:GetParent()
+    if owner and not owner._msuf2ContainsEditorRow and not owner._msuf2PageWrapper
+        and owner ~= menuFrame and owner ~= uiParent then
+        nonEditorParents[owner] = true
     end
     return false
 end
@@ -243,7 +268,7 @@ function Rows.BuildRow(parent, setting)
     local ctx = assert(setting.context, "editor row requires its native context")
     local width = setting.width or 280
     local row = CreateFrame("Frame", nil, parent)
-    row._msuf2EditorRow, hasRows = true, true
+    Rows.MarkRow(row, parent)
     row._msuf2Width, row._msuf2ContentX, row._msuf2CursorY, row._msuf2FieldTop = width + 14, 0, CONTENT_TOP, FIELD_TOP
     row:SetSize(width, setting.height or TITLED)
     local widget = assert(setting.build, "editor row requires its builder")(ctx, row)

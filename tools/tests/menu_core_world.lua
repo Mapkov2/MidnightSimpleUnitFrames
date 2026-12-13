@@ -367,7 +367,7 @@ function MenuWorld.Open(root, flavor, options)
         SetDisabledCheckedTexture = Store("disabledCheckedTexture"), GetDisabledCheckedTexture = Fetch("disabledCheckedTexture"),
         SetThumbTexture = Store("thumbTexture"), GetThumbTexture = Fetch("thumbTexture"),
         SetValueStep = Store("valueStep"), SetObeyStepOnDrag = Store("obeyStepOnDrag"), SetStepsPerPage = Store("stepsPerPage"),
-        SetAutoFocus = Store("autoFocus"), SetNumeric = Store("numeric"), SetMaxLetters = Store("maxLetters"),
+        SetAutoFocus = Store("autoFocus"), SetAltArrowKeyMode = Store("altArrowKeyMode"), SetNumeric = Store("numeric"), SetMaxLetters = Store("maxLetters"),
         SetPropagateMouseWheel = Store("propagateMouseWheel"),
         SetGradientAlpha = function(self, ...) self.gradientAlpha = { ... } end,
         HasFocus = function() return false end, ClearFocus = function() end, SetFocus = function() end,

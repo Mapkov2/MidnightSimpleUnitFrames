@@ -53,7 +53,9 @@ for _, def in ipairs(ROWS) do
         local decl = { kind = def.kind, row = Row(env.ctx, env.unit, def, env.width), dependents = def.dependents }
         if def.kind == "slider" then decl.beforeBind = M.UsePercentInput end
         if needs then
-            decl.enabled = function(unit) return M.UnitPage.ReadBool(unit, needs, Schema.Default(unit, needs)) end
+            local enabled = function(unit) return M.UnitPage.ReadBool(unit, needs, Schema.Default(unit, needs)) end
+            decl.enabled = enabled
+            decl.reason = M.Widgets.TurnOnReason("Fade frame out of combat", function() return enabled(env.unit) end)
         end
         return decl
     end)

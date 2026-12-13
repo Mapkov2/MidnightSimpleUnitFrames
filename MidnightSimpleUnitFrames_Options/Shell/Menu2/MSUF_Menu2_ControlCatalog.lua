@@ -437,11 +437,17 @@ end
 -- a control search lists (a setting, an action, an indexed control) takes the
 -- tab as its view contract: the contract alone would list ephemeral and
 -- preview controls (test toggles, preview handle gears) as results.
-local function InheritTabPreparation(widget, record)
-    if not widget.GetParent then return end
-    if widget._msuf2InheritedTabPrepare
-        and widget._msuf2InheritedTabPrepare == widget._msuf2PrepareExactSearchTarget then return end
-    local node, views = widget:GetParent(), nil
+local hasExactTabViews = false
+local exactTabViewsByParent = setmetatable({}, { __mode = "k" })
+function Catalog.NoteExactTabView()
+    hasExactTabViews = true
+    wipe(exactTabViewsByParent)
+end
+local function ResolveExactTabViews(parent)
+    if not parent then return false end
+    local cached = exactTabViewsByParent[parent]
+    if cached ~= nil then return cached end
+    local node, views = parent, nil
     local rootFrame = M.frame
     while node do
         local view = node._msuf2ExactTabView
@@ -449,9 +455,18 @@ local function InheritTabPreparation(widget, record)
             views = views or {}
             views[#views + 1] = view
         end
-        if node._msuf2PageRoot or node == rootFrame then break end
+        if node._msuf2PageRoot or node._msuf2PageWrapper or node == rootFrame then break end
         node = node.GetParent and node:GetParent() or nil
     end
+    local result = views or false
+    exactTabViewsByParent[parent] = result
+    return result
+end
+local function InheritTabPreparation(widget, record)
+    if not hasExactTabViews or not widget.GetParent then return end
+    if widget._msuf2InheritedTabPrepare
+        and widget._msuf2InheritedTabPrepare == widget._msuf2PrepareExactSearchTarget then return end
+    local views = ResolveExactTabViews(widget:GetParent())
     if not views then return end
     local previous = widget._msuf2PrepareExactSearchTarget
     local view = views[1]
@@ -512,7 +527,9 @@ end
 function Catalog.Register(widget, meta, registrationSource)
     if not widget or type(meta) ~= "table" then return nil, "widget and metadata are required" end
     if widget._msuf2ControlPartOf ~= nil then return nil, "component controls are owned by their logical parent" end
-    if M.EditorRows and M.EditorRows.Owns(widget) then return nil, "editor controls use the editor registry" end
+    if registrationSource ~= "search" and M.EditorRows and M.EditorRows.Owns(widget) then
+        return nil, "editor controls use the editor registry"
+    end
 
     local command = type(meta.command) == "table" and meta.command or nil
     local pageKey = CleanText(meta.pageKey or (command and command.ctxKey) or M.PageKeyForWidget(widget) or M.activeKey)
