@@ -53,10 +53,15 @@ end
 local COLOR_DEFAULT_EPS = 0.003
 local function FindCollapsibleEntryFor(frame)
     local parent = frame
+    local rootFrame = M.frame
     for _ = 1, 12 do
         if not parent then return nil end
         local entry = parent._msuf2CollapsibleEntry
-        if entry then return entry end
+        if entry then
+            if frame and frame ~= parent then frame._msuf2CollapsibleEntry = entry end
+            return entry
+        end
+        if parent._msuf2PageRoot or parent._msuf2PageWrapper or parent == rootFrame then return nil end
         parent = parent.GetParent and parent:GetParent()
     end
 end
@@ -68,14 +73,10 @@ local function ColorMatchesDefault(control)
         and math.abs((tonumber(g) or 1) - defaults[2]) < COLOR_DEFAULT_EPS
         and math.abs((tonumber(b) or 1) - defaults[3]) < COLOR_DEFAULT_EPS
 end
-local function RefreshSectionModifiedBadge(entry)
+local function ApplySectionModifiedBadge(entry)
     if not (entry and entry.body) or type(W.SetCollapsibleBadges) ~= "function" then return end
-    local list = entry._msuf2DefaultColorControls
-    if not list or #list == 0 then return end
-    local count = 0
-    for i = 1, #list do
-        if not ColorMatchesDefault(list[i]) then count = count + 1 end
-    end
+    entry._msuf2ModifiedBadgeDirty = nil
+    local count = entry._msuf2ModifiedColorCount or 0
     if entry._msuf2ModifiedBadgeCount == count then return end
     entry._msuf2ModifiedBadgeCount = count
     W.SetCollapsibleBadges(entry.body, count > 0 and {{
@@ -83,6 +84,14 @@ local function RefreshSectionModifiedBadge(entry)
         kind = "accent",
         showWhenClosed = true,
     }} or {})
+end
+function CP.FlushSectionModifiedBadges(builder)
+    local list = builder and builder.collapsibles
+    if not list then return end
+    for i = 1, #list do
+        local entry = list[i]
+        if entry and entry._msuf2ModifiedBadgeDirty then ApplySectionModifiedBadge(entry) end
+    end
 end
 local function AttachDefaultColorBehavior(ctx, control, defaultRGB)
     if not (control and control.GetRGB and control.SetRGB and type(defaultRGB) == "table") then return end
@@ -102,6 +111,9 @@ local function AttachDefaultColorBehavior(ctx, control, defaultRGB)
     local edge = control._msuf2Edge
     local function RefreshDot()
         local modified = not ColorMatchesDefault(control)
+        local prev = control._msuf2ColorModified
+        if prev == modified then return end
+        control._msuf2ColorModified = modified
         if edge and edge.SetVertexColor then
             if modified then
                 edge:SetVertexColor(0.98, 0.74, 0.26, 1)
@@ -110,7 +122,15 @@ local function AttachDefaultColorBehavior(ctx, control, defaultRGB)
                 edge:SetVertexColor(base[1], base[2], base[3], 0.75)
             end
         end
-        if entry then RefreshSectionModifiedBadge(entry) end
+        if entry then
+            local delta = (modified and 1 or 0) - (prev == true and 1 or 0)
+            entry._msuf2ModifiedColorCount = (entry._msuf2ModifiedColorCount or 0) + delta
+            if ctx and ctx._msuf2Building then
+                entry._msuf2ModifiedBadgeDirty = true
+            else
+                ApplySectionModifiedBadge(entry)
+            end
+        end
     end
     control._msuf2RefreshDefaultDot = RefreshDot
     local baseSetRGB = control.SetRGB

@@ -4,6 +4,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local FILE = "Shell/Menu2/Public/MSUF_Menu2_Colors_Painter.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", FILE, MSUF.Util)
 local C_Timer = M.MenuTimer or C_Timer
 
 -- The Color Painter deliberately owns no renderer. It embeds the same unit and
@@ -54,15 +55,20 @@ local function HidePreviewEditorChrome(box, surface, sidebar, zoomBar, animation
             M.PreviewSelectionBar.SetShown(box, false)
         end
     end
-    if sidebar then sidebar:Hide() end
-    if box and box._msuf2LayersButton then box._msuf2LayersButton:Hide() end
+    if sidebar and (not sidebar.IsShown or sidebar:IsShown()) then sidebar:Hide() end
+    if box and box._msuf2LayersButton and (not box._msuf2LayersButton.IsShown or box._msuf2LayersButton:IsShown()) then
+        box._msuf2LayersButton:Hide()
+    end
     -- Color previews use the normal UF/GF renderer, so keep its existing zoom
     -- controls available here as well. Only editing chrome (layers, handles,
     -- animation and help hints) is suppressed on this color-only surface.
-    if zoomBar then zoomBar:Show() end
-    if animationButton then animationButton:Hide() end
-    if box and box._msuf2PreviewControlsHint then box._msuf2PreviewControlsHint:Hide() end
-    if surface then
+    if zoomBar and (not zoomBar.IsShown or not zoomBar:IsShown()) then zoomBar:Show() end
+    if animationButton and (not animationButton.IsShown or animationButton:IsShown()) then animationButton:Hide() end
+    if box and box._msuf2PreviewControlsHint and (not box._msuf2PreviewControlsHint.IsShown or box._msuf2PreviewControlsHint:IsShown()) then
+        box._msuf2PreviewControlsHint:Hide()
+    end
+    if surface and (not box or box._msuf2ColorChromeAnchored ~= surface) then
+        if box then box._msuf2ColorChromeAnchored = surface end
         surface:ClearAllPoints()
         surface:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -30)
         surface:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -12, 12)
@@ -89,7 +95,7 @@ local function ForwardMenuScrollWheel(frame)
 end
 
 local function InstallColorOnlyShield(parent)
-    local shield = PixelLayoutRegion(CreateFrame("Button", nil, parent))
+    local shield = PixelLayoutLeaf(CreateFrame("Button", nil, parent))
     -- Leave the top strip of every preview panel uncovered: that is where the
     -- zoom clusters live, and the shield must never eat their clicks. All
     -- other interactive preview surfaces up there are explicitly disabled.
@@ -124,24 +130,34 @@ end
 
 local function DisableUnitPreviewEditing(box)
     if not box then return end
+    local handles = box.handles
+    local handleCount = handles and #handles or 0
+    if box._msuf2ColorEditingBaseDone and box._selectedHandle == nil
+        and box._msuf2ColorEditingDisabledHandles == handleCount then
+        return
+    end
     box._selectedHandle = nil
-    if box.EnableKeyboard then box:EnableKeyboard(false) end
-    if box.canvas then
-        if box.canvas.EnableMouse then box.canvas:EnableMouse(false) end
-        if box.canvas.EnableMouseWheel then box.canvas:EnableMouseWheel(false) end
+    if not box._msuf2ColorEditingBaseDone then
+        box._msuf2ColorEditingBaseDone = true
+        if box.EnableKeyboard then box:EnableKeyboard(false) end
+        if box.canvas then
+            if box.canvas.EnableMouse then box.canvas:EnableMouse(false) end
+            if box.canvas.EnableMouseWheel then box.canvas:EnableMouseWheel(false) end
+        end
+        if box.dragFrame then
+            box.dragFrame:Hide()
+            if box.dragFrame.EnableMouse then box.dragFrame:EnableMouse(false) end
+        end
+        if box.mock and box.mock.cast and box.mock.cast.EnableMouse then box.mock.cast:EnableMouse(false) end
     end
-    if box.dragFrame then
-        box.dragFrame:Hide()
-        if box.dragFrame.EnableMouse then box.dragFrame:EnableMouse(false) end
-    end
-    if box.mock and box.mock.cast and box.mock.cast.EnableMouse then box.mock.cast:EnableMouse(false) end
-    for i = 1, #(box.handles or {}) do
-        local handle = box.handles[i]
+    for i = (box._msuf2ColorEditingDisabledHandles or 0) + 1, handleCount do
+        local handle = handles[i]
         if handle then
             if handle.EnableMouse then handle:EnableMouse(false) end
             if handle.EnableKeyboard then handle:EnableKeyboard(false) end
         end
     end
+    box._msuf2ColorEditingDisabledHandles = handleCount
 end
 
 -- Both preview kinds are compact, bound to the Colors page host and drop the guides/bounds layers.
@@ -170,7 +186,7 @@ local function MakeUnitPreview(parent, ctx, width, unitKey, displayName)
     local create = UnitPreviewBoxCreator()
     unitKey = unitKey or "player"
     displayName = displayName or unitKey
-    local panel = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
+    local panel = PixelLayoutLeaf(CreateFrame("Frame", nil, parent))
     panel._msufLastApplyKey = unitKey
     panel._msufGetCurrentKey = function() return unitKey end
     panel._msufIsFramesTab = function() return true end
@@ -293,9 +309,11 @@ local function FocusUnitPreview(box, category)
     end
     box.layerVisibility.guides = false
     box.layerVisibility.bounds = false
-    for i = 1, #(box.layerButtons or {}) do
-        local button = box.layerButtons[i]
-        if button and type(button.refresh) == "function" then button:refresh() end
+    if box.sidebar and box.sidebar.IsShown and box.sidebar:IsShown() then
+        for i = 1, #(box.layerButtons or {}) do
+            local button = box.layerButtons[i]
+            if button and type(button.refresh) == "function" then button:refresh() end
+        end
     end
     RequestPreview(box, "MSUF2_COLOR_PAINTER_FOCUS")
 end
@@ -804,13 +822,19 @@ function PainterBuild.Palette(state)
     local HINT_BASE = "Click an element in the preview to edit its colors. Right-click a color swatch to reset it to default."
     local hintLine = Label(paletteSection, HINT_BASE, 16, -36, innerW, T.colors.muted)
     local hintResetSerial = 0
+    local function DefaultHintText()
+        if M.colorsBrushHex then
+            return M.Format("Brush active (%s): click preview to paint. Click the swatch again to disarm.", tostring(M.colorsBrushHex))
+        end
+        return Tr(HINT_BASE)
+    end
     local function SetHintStatus(text, holdSeconds)
         hintResetSerial = hintResetSerial + 1
         local serial = hintResetSerial
-        T.SetTranslatedText(hintLine, text or Tr(HINT_BASE))
+        T.SetTranslatedText(hintLine, text or DefaultHintText())
         if text and holdSeconds and C_Timer and C_Timer.After then
             C_Timer.After(holdSeconds, function()
-                if serial == hintResetSerial then hintLine:SetText(HINT_BASE) end
+                if serial == hintResetSerial then T.SetTranslatedText(hintLine, DefaultHintText()) end
             end)
         end
     end
@@ -1069,7 +1093,7 @@ function PainterBuild.ResourcesStrip(state)
             hover:SetColorTexture(0.18, 0.66, 1, 0.12)
             if M.AddTooltip then
                 M.AddTooltip(button, label,
-                    Tr("Click to edit these colors. Right-click opens the matching section below."),
+                    Tr("Click to open the matching section below. With a brush active, left-click paints it."),
                     { owner = "ANCHOR_CURSOR" })
             end
             ForwardMenuScrollWheel(button)
@@ -1269,6 +1293,7 @@ function PainterBuild.Lifecycle(state)
         end
     end
     local initialRefreshSerial = 0
+    local lastSyncTime, lastSyncCategory, lastSyncBoxCount
     local function RefreshVisiblePreview(reason, skipRender, layout, settle)
         if ctx and ctx.key and M.activeKey and M.activeKey ~= ctx.key then return end
         if ctx and ctx.wrapper and ctx.wrapper.IsVisible and not ctx.wrapper:IsVisible() then return end
@@ -1294,7 +1319,6 @@ function PainterBuild.Lifecycle(state)
         end
         ShowCategory(category, skipRender)
         if not skipRender then
-            RefreshPreviews(reason or "MSUF2_COLOR_PAINTER_VISIBLE")
             layout.width, layout.height, layout.scale, layout.level = not locked and width or nil, height, scale, level
             layout.category, layout.parent, layout.attachment, layout.fixedHeight = category, parent, attachment, fixedHeight
             layout.boxCount, layout.resources = state.BoxCount(), state.resourcesStrip
@@ -1302,10 +1326,21 @@ function PainterBuild.Lifecycle(state)
         return true
     end
     local function QueueVisiblePreviewRefresh(reason)
+        local now = GetTime and GetTime() or 0
+        local cat = Current()
+        local boxes = state.BoxCount()
+        if reason ~= "MSUF2_COLOR_PAINTER_REFRESH" and now > 0 and lastSyncTime == now
+            and lastSyncCategory == cat and lastSyncBoxCount == boxes
+            and (state.compactSuitePreview or (host.IsShown and host:IsShown())) then
+            return
+        end
         initialRefreshSerial = initialRefreshSerial + 1
         local serial = initialRefreshSerial
         local layout = {}
         local rendered = RefreshVisiblePreview(reason, false, layout)
+        if rendered then
+            lastSyncTime, lastSyncCategory, lastSyncBoxCount = now, Current(), state.BoxCount()
+        end
         local timer = C_Timer
         if timer and timer.After then
             timer.After(0, function()
@@ -1321,6 +1356,7 @@ function PainterBuild.Lifecycle(state)
         section:HookScript("OnShow", function() QueueVisiblePreviewRefresh("MSUF2_COLOR_PAINTER_SHOW") end)
         section:HookScript("OnHide", function()
             initialRefreshSerial = initialRefreshSerial + 1
+            lastSyncTime = nil
             local groupBox, castBox = state.groupBox, state.castBox
             for i = 1, #unitBoxes do unitBoxes[i]:Hide() end
             if groupBox then groupBox:Hide() end
@@ -1332,19 +1368,25 @@ function PainterBuild.Lifecycle(state)
             QueueVisiblePreviewRefresh("MSUF2_COLOR_PAINTER_PAGE_SHOW")
         end)
     end
-    ShowCategory(Current())
-    if not section:IsShown() then
-        local groupBox, castBox = state.groupBox, state.castBox
-        for i = 1, #unitBoxes do unitBoxes[i]:Hide() end
-        if groupBox then groupBox:Hide() end
-        if castBox then castBox:Hide() end
-    end
     M.TrackRefresh(ctx, function()
         if not section:IsShown() then return end
         QueueVisiblePreviewRefresh("MSUF2_COLOR_PAINTER_REFRESH")
     end)
     EnsurePreviewAttachment()
-    QueueVisiblePreviewRefresh("MSUF2_COLOR_PAINTER_INITIAL")
+    if section:IsShown()
+        and (not ctx or not ctx.key or not M.activeKey or M.activeKey == ctx.key)
+        and (not ctx or not ctx.wrapper or not ctx.wrapper.IsVisible or ctx.wrapper:IsVisible()) then
+        QueueVisiblePreviewRefresh("MSUF2_COLOR_PAINTER_INITIAL")
+    else
+        ShowCategory(Current())
+        if not section:IsShown() then
+            local groupBox, castBox = state.groupBox, state.castBox
+            for i = 1, #unitBoxes do unitBoxes[i]:Hide() end
+            if groupBox then groupBox:Hide() end
+            if castBox then castBox:Hide() end
+        end
+        QueueVisiblePreviewRefresh("MSUF2_COLOR_PAINTER_INITIAL")
+    end
     -- Fixed below the color category selector. Internal shield/click-target
     -- levels remain page-native while all settings scroll below the shell.
     if fixedPreview then

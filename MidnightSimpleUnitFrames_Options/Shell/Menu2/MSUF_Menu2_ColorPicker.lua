@@ -4,7 +4,7 @@
 -- helpers it publishes.
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/Menu2/MSUF_Menu2_ColorPicker.lua")
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", "Shell/Menu2/MSUF_Menu2_ColorPicker.lua", MSUF.Util)
 local W = M.Widgets
 local T = M.Theme
 local NextRow = W.NextRow
@@ -70,7 +70,7 @@ function W.Color(section, label)
     SetSearchText(title, label)
     title:SetPoint("TOPLEFT", x, y)
     title:SetWidth(230)
-    local btn = PixelLayoutRegion(CreateFrame("Button", nil, section))
+    local btn = PixelLayoutLeaf(CreateFrame("Button", nil, section))
     btn._msuf2Title = title
     btn._msuf2ColorLabel = label
     btn._msuf2ControlKind = "color"

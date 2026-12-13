@@ -352,20 +352,31 @@ local function PositionedContextColorCard(parent, x, y)
     return best
 end
 
-local function AttachBoundColorToContextCard(colorControl)
+local function ResolveContextColorAncestors(colorControl)
     local card = colorControl and colorControl._msuf2ContextColorCardOverride
-    local parent = colorControl and colorControl.GetParent and colorControl:GetParent()
+    local entry = colorControl and colorControl._msuf2CollapsibleEntry
     local nearestHost
-    if not card then
+    if not (card and entry) then
+        local parent = colorControl and colorControl.GetParent and colorControl:GetParent()
+        local rootFrame = M.frame
         for _ = 1, 12 do
             if not parent then break end
-            if parent._msuf2ControlCard then
-                card = parent
-                break
-            end
-            if not nearestHost and parent._msuf2ContextColorHost then nearestHost = parent end
+            if not card and parent._msuf2ControlCard then card = parent end
+            if not card and not nearestHost and parent._msuf2ContextColorHost then nearestHost = parent end
+            if not entry and parent._msuf2CollapsibleEntry then entry = parent._msuf2CollapsibleEntry end
+            if card and entry then break end
+            if parent._msuf2PageRoot or parent._msuf2PageWrapper or parent == rootFrame then break end
             parent = parent.GetParent and parent:GetParent()
         end
+    end
+    if entry and colorControl then colorControl._msuf2CollapsibleEntry = entry end
+    return card, nearestHost, entry
+end
+
+local function AttachBoundColorToContextCard(colorControl, resolvedCard, resolvedHost)
+    local card, nearestHost = resolvedCard, resolvedHost
+    if card == nil and nearestHost == nil then
+        card, nearestHost = ResolveContextColorAncestors(colorControl)
     end
     if not card then
         local layoutParent = colorControl and colorControl._msuf2ContextLayoutParent
@@ -457,19 +468,10 @@ function W.AttachBoundColorToCollapsible(ctx, colorControl)
     -- from a row would bind a recycled swatch to the entire editor page.
     if M.EditorRows and M.EditorRows.Owns(colorControl) then return false end
     colorControl._msuf2ContextColorBound = true
-    local contextAttached = AttachBoundColorToContextCard(colorControl)
+    local card, nearestHost, entry = ResolveContextColorAncestors(colorControl)
+    local contextAttached = AttachBoundColorToContextCard(colorControl, card or false, nearestHost or false)
     if colorControl._msuf2CollapsibleColorContextAttached then return contextAttached end
-    local parent = colorControl.GetParent and colorControl:GetParent()
-    local section, entry
-    for _ = 1, 12 do
-        if not parent then break end
-        entry = parent._msuf2CollapsibleEntry
-        if entry then
-            section = entry.body or parent
-            break
-        end
-        parent = parent.GetParent and parent:GetParent()
-    end
+    local section = entry and (entry.body or true)
     if not (section and entry) then return contextAttached end
     colorControl._msuf2CollapsibleColorContextAttached = true
     local contextEntry = entry
@@ -477,7 +479,6 @@ function W.AttachBoundColorToCollapsible(ctx, colorControl)
     contextEntry._msuf2ColorContextOwners = contextEntry._msuf2ColorContextOwners or {}
     contextEntry._msuf2ColorContextOwners[#contextEntry._msuf2ColorContextOwners + 1] = colorControl
     colorControl._msuf2ColorContextOwners = contextEntry._msuf2ColorContextOwners
-    AttachBoundColorToContextCard(colorControl)
     return true
 end
 W.ResolveContextColorOption = ResolveContextColorOption

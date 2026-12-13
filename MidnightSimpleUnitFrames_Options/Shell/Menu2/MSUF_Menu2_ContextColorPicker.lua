@@ -3,6 +3,7 @@ MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/Menu2/MSUF_Menu2_ContextColorPicker.lua")
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", "Shell/Menu2/MSUF_Menu2_ContextColorPicker.lua", MSUF.Util)
 local W = M.Widgets or {}
 local T = M.Theme
 local abs, floor, max, min = math.abs, math.floor, math.max, math.min
@@ -120,11 +121,11 @@ local function RaisePickerInfo(panel)
     button:SetFrameLevel(level + 1)
 end
 local function AddFlatButtonIcon(button, kind)
-    local icon = PixelLayoutRegion(CreateFrame("Frame", nil, button))
+    local icon = PixelLayoutLeaf(CreateFrame("Frame", nil, button))
     icon:SetSize(12, 12)
     icon:SetPoint("LEFT", 5, 0)
     local function Line(x, y, width, height)
-        local line = PixelLayoutRegion(icon:CreateTexture(nil, "ARTWORK"))
+        local line = PixelLayoutLeaf(icon:CreateTexture(nil, "ARTWORK"))
         line:SetPoint("TOPLEFT", icon, "TOPLEFT", x, -y)
         line:SetSize(width, height)
         line:SetColorTexture(T.colors.muted[1], T.colors.muted[2], T.colors.muted[3], 0.94)
@@ -151,7 +152,7 @@ local function AddFlatButtonIcon(button, kind)
     button._msuf2FlatIcon = icon
 end
 local function BrightSurface(frame, r, g, b, a)
-    local wash = PixelLayoutRegion(frame:CreateTexture(nil, "BORDER", nil, -8))
+    local wash = PixelLayoutLeaf(frame:CreateTexture(nil, "BORDER", nil, -8))
     wash:SetPoint("TOPLEFT", frame, "TOPLEFT", 5, -5)
     wash:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -5, 5)
     wash:SetColorTexture(r, g, b, a or 0.94)
@@ -215,7 +216,7 @@ local function CreateTrueColorParts(frame, key, inset, layer, subLevel)
     local canMask = frame.CreateMaskTexture ~= nil
     for i = 1, #TRUE_COLOR_KEYS do
         local partKey = TRUE_COLOR_KEYS[i]
-        local texture = PixelLayoutRegion(frame:CreateTexture(nil, layer, nil, subLevel or 0))
+        local texture = PixelLayoutLeaf(frame:CreateTexture(nil, layer, nil, subLevel or 0))
         texture:SetColorTexture(1, 1, 1, 1)
         parts[partKey] = texture
         if canMask and partKey ~= "M" then
@@ -269,7 +270,7 @@ local function Input(parent, width, numeric)
     return edit
 end
 local function ColorChip(parent, width, height)
-    local chip = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
+    local chip = PixelLayoutLeaf(CreateFrame("Frame", nil, parent))
     chip:SetSize(width, height)
     local fill, edge = CreateTrueColorPill(chip, "_msuf2ColorChip", 1)
     fill:SetColorTexture(1, 1, 1, 1)
@@ -283,7 +284,7 @@ local function ColorChip(parent, width, height)
     return chip
 end
 local function ColorField(parent, width, height)
-    local field = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
+    local field = PixelLayoutLeaf(CreateFrame("Frame", nil, parent))
     field:SetSize(width, height)
     local fill, edge
     if T.CreateSuperellipseLayers then
@@ -330,10 +331,10 @@ local function RefreshSwatchVisual(button, hover)
     edge:SetColorTexture(color[1], color[2], color[3], selected and 1 or (hover and 0.94 or 0.76))
 end
 local function CreateCircularSwatchParts(button)
-    local edge = PixelLayoutRegion(button:CreateTexture(nil, "BACKGROUND"))
+    local edge = PixelLayoutLeaf(button:CreateTexture(nil, "BACKGROUND"))
     edge:SetAllPoints()
     edge:SetColorTexture(1, 1, 1, 1)
-    local fill = PixelLayoutRegion(button:CreateTexture(nil, "ARTWORK"))
+    local fill = PixelLayoutLeaf(button:CreateTexture(nil, "ARTWORK"))
     fill:SetPoint("TOPLEFT", 2, -2)
     fill:SetPoint("BOTTOMRIGHT", -2, 2)
     fill:SetColorTexture(1, 1, 1, 1)
@@ -350,7 +351,7 @@ local function CreateCircularSwatchParts(button)
     return fill, edge
 end
 local function Swatch(parent, size, onClick)
-    local button = PixelLayoutRegion(CreateFrame("Button", nil, parent))
+    local button = PixelLayoutLeaf(CreateFrame("Button", nil, parent))
     button:SetSize(size, size)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     local fill, edge = CreateCircularSwatchParts(button)
@@ -692,9 +693,16 @@ function Picker.BuildAdvancedCard(panel)
         ADVANCED_WIDTH - PICKER_PAD * 2 - LEFT_CARD_WIDTH - PICKER_GAP, 227)
     advancedCard:Hide()
     panel.advancedCard = advancedCard
+    panel.paletteLookups = { quick = {}, class = {}, recent = {}, saved = {} }
+    panel._advancedBuilt = false
+end
+
+function Picker.EnsureAdvancedCard(panel)
+    if panel._advancedBuilt then return end
+    panel._advancedBuilt = true
+    local advancedCard = panel.advancedCard
 
     panel.paletteTitle = FontAt(advancedCard, "GameFontNormalSmall", "Palette", T.colors.text, "TOPLEFT", 12, -10)
-    panel.paletteLookups = { quick = {}, class = {}, recent = {}, saved = {} }
     panel.paletteTabs = {}
     local tabSpecs = { { "quick", "Quick" }, { "class", "Class" }, { "recent", "Recent" }, { "saved", "Saved" } }
     local widths, total = {}, 0
@@ -764,6 +772,7 @@ function Picker.BuildAdvancedCard(panel)
     copy:SetScript("OnClick", function()
         hex:SetFocus()
         hex:HighlightText()
+        if M.ShowStatusFeedback then M.ShowStatusFeedback("Press Ctrl+C to copy the HEX color.", "info", 2) end
     end)
     local save = FlatButton("Save", "save", { history = true })
     panel.save = save
@@ -773,9 +782,21 @@ function Picker.BuildAdvancedCard(panel)
         if not store then return end
         local r, g, b = panel.owner:GetRGB()
         local value = ToHex(r, g, b)
-        for i = 1, #store.saved do if store.saved[i] == value then return end end
-        if #store.saved < 27 then store.saved[#store.saved + 1] = value end
-        panel:RefreshPalettes()
+        for i = 1, #store.saved do
+            if store.saved[i] == value then
+                if M.ShowStatusFeedback then M.ShowStatusFeedback("Color is already saved.", "info", 1.8) end
+                panel:SetPaletteTab("saved")
+                return
+            end
+        end
+        if #store.saved >= 27 then
+            if M.ShowStatusFeedback then M.ShowStatusFeedback("Saved colors full (27 max). Right-click a saved color to remove it.", "warning", 2.5) end
+            panel:SetPaletteTab("saved")
+            return
+        end
+        store.saved[#store.saved + 1] = value
+        panel:SetPaletteTab("saved")
+        if M.ShowStatusFeedback then M.ShowStatusFeedback("Color saved.", "ok", 1.5) end
     end)
 
     panel.recent = SwatchList(advancedCard, 9, function(self) ApplySwatchHex(panel, self.hex) end)
@@ -822,7 +843,7 @@ function Picker.BuildActionBar(panel)
     more._msuf2SkipHistoryCheckpoint = true
     more:SetScript("OnClick", function() panel:SetAdvanced(not panel.advanced) end)
     if M.AddTooltip then
-        M.AddTooltip(more, "Advanced color tools", "Quick colors, precise RGB and HEX values, recent colors, saved colors, and class colors.")
+        M.AddTooltip(more, "Advanced color tools", "Opacity, quick colors, precise RGB and HEX values, recent colors, saved colors, and class colors.")
     end
     panel.cancel = ActionButton("Cancel", 98)
     panel.cancel:SetScript("OnClick", function() panel:Finish(true) end)
@@ -927,16 +948,19 @@ function Picker.DefineLayout(panel)
     function panel:Layout()
         local advanced = self.advanced == true
         local hasClassMode = self.owner and type(self.owner._msuf2GetColorByClass) == "function" or false
+        local hasOpacity = self.owner and self.owner._msuf2ColorHasOpacity == true or false
         self.classColorMode:SetShown(hasClassMode)
-        if self._layoutAdvanced == advanced and self._layoutClassMode == hasClassMode then
+        if self._layoutAdvanced == advanced and self._layoutClassMode == hasClassMode and self._layoutOpacity == hasOpacity then
             self:ClampPosition()
             return
         end
         self._layoutAdvanced = advanced
         self._layoutClassMode = hasClassMode
+        self._layoutOpacity = hasOpacity
         local modeHeight = hasClassMode and 28 or 0
+        local compactOpacityH = (not advanced and hasOpacity) and 54 or 0
         local width = advanced and ADVANCED_WIDTH or SIMPLE_WIDTH
-        local height = advanced and ADVANCED_HEIGHT or SIMPLE_HEIGHT
+        local height = advanced and ADVANCED_HEIGHT or (SIMPLE_HEIGHT + compactOpacityH)
         local previewWidth = (width - PICKER_PAD * 2 - PICKER_GAP) * 0.5
         local selectorWidth = width - PICKER_PAD * 2
         self:SetSize(width, height + modeHeight)
@@ -946,7 +970,7 @@ function Picker.DefineLayout(panel)
 
         Anchor(self.wheelCard, "TOPLEFT", PICKER_PAD, -133 - modeHeight)
         Anchor(self.advancedCard, "TOPLEFT", PICKER_PAD + LEFT_CARD_WIDTH + PICKER_GAP, -133 - modeHeight)
-        self.wheelCard:SetSize(advanced and LEFT_CARD_WIDTH or selectorWidth, advanced and 227 or 138)
+        self.wheelCard:SetSize(advanced and LEFT_CARD_WIDTH or selectorWidth, advanced and 227 or (138 + compactOpacityH))
         local wheelSize = advanced and 126 or 102
         Anchor(self.colorSelect, "TOPLEFT", advanced and 28 or 80, advanced and -30 or -27)
         self.colorSelect:SetSize(advanced and 170 or 150, wheelSize + 10)
@@ -959,11 +983,12 @@ function Picker.DefineLayout(panel)
         Anchor(self.compactHexTitle, "BOTTOMLEFT", self.compactHex, "TOPLEFT", 0, 3)
         self.compactHexTitle:SetShown(not advanced)
         self.compactHex:SetShown(not advanced)
-        if not self._advancedChildLayout then
+        Anchor(self.opacityLabel, "TOPLEFT", self.wheelCard, "TOPLEFT", 12, advanced and -171 or -142)
+        Anchor(self.opacity, "TOPLEFT", self.wheelCard, "TOPLEFT", 12, advanced and -190 or -160)
+        Anchor(self.opacityValue, "LEFT", self.opacity, "RIGHT", 8, 0)
+        if advanced then Picker.EnsureAdvancedCard(self) end
+        if self._advancedBuilt and not self._advancedChildLayout then
             self._advancedChildLayout = true
-            self.opacityLabel:SetPoint("TOPLEFT", 12, -171)
-            self.opacity:SetPoint("TOPLEFT", 12, -190)
-            self.opacityValue:SetPoint("LEFT", self.opacity, "RIGHT", 8, 0)
             PlaceSwatches(self.spectrum, 10, 67, 33, 28)
             PlaceSwatches(self.classes, 8, 69, 40, 32)
             PlaceSwatches(self.recent, #self.recent, 69, 36, 0)
@@ -982,17 +1007,19 @@ function Picker.DefineLayout(panel)
             self.copy:SetPoint("LEFT", self.hex, "RIGHT", 6, 0)
             self.save:SetPoint("LEFT", self.copy, "RIGHT", 6, 0)
         end
-        SetOpacityShown(self, advanced and self.owner and self.owner._msuf2ColorHasOpacity == true)
-        for i = 1, 3 do
-            self.rgb[i]:SetShown(advanced)
-            self.rgbLabels[i]:SetShown(advanced)
+        SetOpacityShown(self, hasOpacity)
+        if self._advancedBuilt then
+            for i = 1, 3 do
+                self.rgb[i]:SetShown(advanced)
+                self.rgbLabels[i]:SetShown(advanced)
+            end
+            self.hexTitle:SetShown(advanced)
+            self.hex:SetShown(advanced)
+            self.copy:SetShown(advanced)
+            self.save:SetShown(advanced)
         end
-        self.hexTitle:SetShown(advanced)
-        self.hex:SetShown(advanced)
-        self.copy:SetShown(advanced)
-        self.save:SetShown(advanced)
         self.more:SetSize(advanced and ADVANCED_MORE_WIDTH or SIMPLE_MORE_WIDTH, 26)
-        self.more:SetText(Tr(advanced and "Back to controls" or "More options"), true)
+        self.more:SetText(Tr(advanced and "Less options" or "More options"), true)
         self.cancel:SetSize(advanced and ADVANCED_CANCEL_WIDTH or SIMPLE_CANCEL_WIDTH, 26)
         self.done:SetSize(advanced and ADVANCED_DONE_WIDTH or SIMPLE_DONE_WIDTH, 26)
         Anchor(self.more, "LEFT", ACTION_SIDE_PAD, 0)
@@ -1005,6 +1032,11 @@ function Picker.DefineLayout(panel)
         self.advanced = advanced == true
         self._msuf2WindowState = self.advanced and "maximized" or "windowed"
         self:SetContextListShown(false)
+        if self.advanced then
+            Picker.EnsureAdvancedCard(self)
+            self._readoutR = nil
+            self:RefreshColorReadout(false)
+        end
         if self.advanced and self._palettesDirty then self:RefreshPalettes() else self:RefreshSelectedSwatch() end
         self:Layout()
         if M.RefreshWindowControls then M.RefreshWindowControls(self) end
@@ -1017,6 +1049,7 @@ function Picker.DefineLayout(panel)
 end
 function Picker.DefinePaletteRefresh(panel)
     function panel:RefreshSelectedSwatch(r, g, b, hexValue)
+        if not self._advancedBuilt then return end
         if not r and self.owner then r, g, b = self.owner:GetRGB() end
         local lookup = self.paletteLookups and self.paletteLookups[self.paletteTab or "quick"]
         local nextSwatch = r and lookup and lookup[hexValue or ToHex(r, g, b)] or nil
@@ -1026,6 +1059,7 @@ function Picker.DefinePaletteRefresh(panel)
         if nextSwatch and nextSwatch.SetSelected then nextSwatch:SetSelected(true) end
     end
     function panel:RefreshPalettes()
+        if not self._advancedBuilt then Picker.EnsureAdvancedCard(self) end
         local store = Store() or {}
         local recent = type(store.recent) == "table" and store.recent or {}
         local saved = type(store.saved) == "table" and store.saved or {}
@@ -1080,11 +1114,13 @@ function Picker.DefineReadout(panel)
             local hexValue = string.format("#%02X%02X%02X", byteR, byteG, byteB)
             self._readoutHex = hexValue
             self.compactHex:SetText(hexValue)
-            if not self.hex:HasFocus() then self.hex:SetText(hexValue) end
-            if not self.rgb[1]:HasFocus() then self.rgb[1]:SetText(byteR) end
-            if not self.rgb[2]:HasFocus() then self.rgb[2]:SetText(byteG) end
-            if not self.rgb[3]:HasFocus() then self.rgb[3]:SetText(byteB) end
-            self:RefreshSelectedSwatch(r, g, b, hexValue)
+            if self._advancedBuilt then
+                if not self.hex:HasFocus() then self.hex:SetText(hexValue) end
+                if not self.rgb[1]:HasFocus() then self.rgb[1]:SetText(byteR) end
+                if not self.rgb[2]:HasFocus() then self.rgb[2]:SetText(byteG) end
+                if not self.rgb[3]:HasFocus() then self.rgb[3]:SetText(byteB) end
+                self:RefreshSelectedSwatch(r, g, b, hexValue)
+            end
         end
         if syncColorSelect and self.colorSelect then
             self._syncingColorSelect = true
@@ -1103,10 +1139,9 @@ function Picker.DefineReadout(panel)
             self.opacityValue:SetText(string.format("%d%%", floor(alpha * 100 + 0.5)))
         end
         -- SetOpacityShown inline: every opacity drag tick refreshes here.
-        local showOpacity = self.advanced and hasOpacity
-        self.opacityLabel:SetShown(showOpacity)
-        self.opacity:SetShown(showOpacity)
-        self.opacityValue:SetShown(showOpacity)
+        self.opacityLabel:SetShown(hasOpacity)
+        self.opacity:SetShown(hasOpacity)
+        self.opacityValue:SetShown(hasOpacity)
     end
     function panel:Refresh()
         if not self.owner then return end
@@ -1240,7 +1275,7 @@ function Picker.DefineSession(panel)
         self._msuf2OnFinish = type(onFinish) == "function" and onFinish or nil
         self._msuf2OnLiveChange = type(onLiveChange) == "function" and onLiveChange or nil
         local visibleScope = Tr(scopeTag or "")
-        T.SetTranslatedText(self.title, Tr("MSUF Color Picker") .. (visibleScope ~= "" and (" · " .. visibleScope) or ""))
+        T.SetTranslatedText(self.title, Tr("MSUF Color Picker") .. (visibleScope ~= "" and (" - " .. visibleScope) or ""))
         local context = Tr(contextTitle or "Colors")
         local detail = Tr(contextNote or "Choose a target, then paint it.")
         self.infoButton._msuf2PickerInfoTitle = context
@@ -1262,7 +1297,6 @@ function Picker.DefineSession(panel)
         self._msuf2WindowState = "windowed"
         self:RestorePosition()
         self:SetContextListShown(false)
-        self:Layout()
         self:Refresh()
         ApplyPickerPriority(self, self.blocker)
         if M.RefreshWindowControls then M.RefreshWindowControls(self) end

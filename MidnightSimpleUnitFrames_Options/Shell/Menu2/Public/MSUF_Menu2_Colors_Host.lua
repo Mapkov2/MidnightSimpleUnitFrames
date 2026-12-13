@@ -200,6 +200,7 @@ function Host.RunStage(H, build, stage)
     local nextStage = stage(ctx, build.inner)
     entry._msuf2BuildIncomplete = wasIncomplete
     if ctx then ctx._msuf2Building = wasBuilding end
+    if CP.FlushSectionModifiedBadges then CP.FlushSectionModifiedBadges(build.inner) end
 
     build.inner:RelayoutCollapsibles()
     if not wasBuilding and type(refreshers) == "table" then
@@ -242,6 +243,9 @@ function Host.Ensure(H, categoryKey, now)
             Host.Select(H, categoryKey)
         end,
     }
+    if M.RuntimeControlCatalog and M.RuntimeControlCatalog.NoteExactTabView then
+        M.RuntimeControlCatalog.NoteExactTabView()
+    end
     local ctx = H.ctx
     local refreshers = ctx and ctx.refreshers
     local inner = W.PageBuilder(ctx, {
