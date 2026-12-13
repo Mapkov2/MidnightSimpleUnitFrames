@@ -215,7 +215,7 @@ local function ShowQuickSetupOffer()
             .. "anchoring, width matching and detached\n"
             .. "Player Power in one click.\n\n"
             .. "You can always run this later via the\n"
-            .. "|cff00ff00Quick Setup: Class Bar|r button below."),
+            .. "|cff00ff00Quick Setup: Class Bar|r button above."),
         accept = QuickTr("Setup Now"), cancel = QuickTr("Not Now"), showAlert = true,
         onAccept = function()
             QuickOffered(true)

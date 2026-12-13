@@ -143,7 +143,7 @@ end)
 Specs.AddRow("unit.castbar.utility_anchor", function(env)
     local unit, UP = env.unit, M.UnitPage
     local key = "castbarPlayerAnchorToUtility"
-    local label = M.Format("%s · %s", M.Tr("Below"), M.Tr("Utility cooldown viewer"))
+    local label = M.Format("%s - %s", M.Tr("Below"), M.Tr("Utility cooldown viewer"))
     return { kind = "toggle", enabled = MsufOn, reason = BackendReason(unit), row = { "toggle", "utilityAnchor", false, { label },
         get = function() return UP.ReadGeneralBool(key, false) end,
         companionWrites = { "general.castbarPlayerOffsetX", "general.castbarPlayerOffsetY" },
@@ -169,7 +169,7 @@ local function SliderRow(path, id, label, low, high, reason, keyOf, defaultOf, e
 end
 SliderRow("manual_width", "manualWidth", "Manual width", 40, 900, "MSUF2_CASTBAR_WIDTH", WidthKey,
     function(unit) return DefaultSize(unit).width end,
-    function(unit) return MsufOn(unit) and ReadWidthSource(unit) == "manual" end)
+    function(unit) return MsufOn(unit) and ReadWidthSource(unit) == "manual" end, { "Width mode", "Manual width" })
 SliderRow("height", "height", "Height", 6, 80, "MSUF2_CASTBAR_HEIGHT", HeightKey,
     function(unit) return DefaultSize(unit).height end, MsufOn)
 SliderRow("frame_layer", "castbarLayer", "Layer (0-30)", 0, 30, "MSUF2_CASTBAR_LAYER",
@@ -321,7 +321,9 @@ local function EnabledSchema(ctx, unit)
 end
 local function NotForceOff(unit) return not State(unit).isForceOff() end
 Specs.AddRow("unit.castbar.enabled", function(env)
-    return { kind = "toggle", switch = true, dependents = true, enabled = NotForceOff, row = EnabledSchema(env.ctx, env.unit) }
+    return { kind = "toggle", switch = true, dependents = true, enabled = NotForceOff,
+        reason = M.Widgets.SetValueReason("Castbar provider", "MSUF castbar", function() return NotForceOff(env.unit) end),
+        row = EnabledSchema(env.ctx, env.unit) }
 end)
 
 -- Use MSUF: the button of the castbar notice while the unit's castbar is off or on Blizzard (EditorCastbarNotice). It hands the

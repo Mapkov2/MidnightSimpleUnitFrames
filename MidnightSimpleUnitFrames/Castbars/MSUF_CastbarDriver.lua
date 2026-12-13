@@ -1021,7 +1021,7 @@ local function ScheduleStopConfirmation(frame, castType)
 end
 
 HandleUnitDeathEvent = function(frame, event)
-    if not frame:IsShown() or frame.interrupted or frame.MSUF_castActive ~= true then return end
+    if frame.MSUF_castActive ~= true or frame.interrupted or not frame:IsShown() then return end
 
     local unit = frame.unit
     local exists, dead, connected

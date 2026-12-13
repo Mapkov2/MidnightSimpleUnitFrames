@@ -680,10 +680,14 @@ function Factory.SpawnAll(applyMask)
   return applied
 end
 
+-- Empty element mask for spawned late-anchor retries: runs ApplySize + ApplyPosition
+-- on every unit frame without invalidating/recompiling specs or re-applying all elements.
+local LATE_ANCHOR_APPLY_MASK = {}
+
 function Factory.Apply(unit, applyMask)
   if InCombat() then return DeferApply(unit) end
   if not UF.spawned and not unit then return Factory.SpawnAll(applyMask) end
-  local config = ResolveConfig(unit == nil)
+  local config = ResolveConfig(unit == nil and applyMask ~= LATE_ANCHOR_APPLY_MASK)
   if not config then return false end
 
   local units = unit and UF.UnitsForConfigKey and UF.UnitsForConfigKey(unit)
@@ -1244,11 +1248,13 @@ EnsureCooldownWidthObservers = function(force)
     return false
   end
   local found = false
+  local allObserved = true
   for i = 1, #COOLDOWN_WIDTH_SOURCE_NAMES do
     local sourceBit = COOLDOWN_WIDTH_SOURCE_BIT_ORDER[i]
     if MaskHas(configuredMask, sourceBit) then
       local frameName = COOLDOWN_WIDTH_SOURCE_NAMES[i]
-      found = ObserveCooldownWidthFrame(ResolveCooldownViewerAnchor(frameName), sourceBit) or found
+      local observed = ObserveCooldownWidthFrame(ResolveCooldownViewerAnchor(frameName), sourceBit)
+      if observed then found = true else allObserved = false end
     end
   end
   for i = 1, #COOLDOWN_WIDTH_CASTBAR_CONTAINERS do
@@ -1257,7 +1263,7 @@ EnsureCooldownWidthObservers = function(force)
       found = ObserveCooldownWidthFrame(_G[COOLDOWN_WIDTH_CASTBAR_CONTAINERS[i]], sourceBit, true) or found
     end
   end
-  if not cooldownWidthObserverAfterCombat then cooldownWidthScannedGeneration = cooldownWidthSourceGeneration end
+  if not cooldownWidthObserverAfterCombat and allObserved then cooldownWidthScannedGeneration = cooldownWidthSourceGeneration end
   return found
 end
 
@@ -1446,6 +1452,41 @@ local function DeferLateAnchorReanchorForCombat(forcePosition)
   return false
 end
 
+-- Targeted per-unit late-anchor apply. Defined above FlushLateAnchorReanchor
+-- so the isolated writer-recovery slice can stub Factory without needing these
+-- file-local anchor predicates.
+function Factory.ApplyLateAnchorUnits(db)
+  local general = type(db) == "table" and type(db.general) == "table" and db.general or nil
+  local globalAnchor = CanonicalAnchorFrameName(general and general.anchorName)
+  local hasGlobalLate = (IsGlobalCooldownAnchorEnabled(general) and IsCooldownViewerAnchorUsable("EssentialCooldownViewer"))
+    or (IsCooldownViewerAnchor(globalAnchor) and IsCooldownViewerAnchorUsable(globalAnchor))
+    or (type(globalAnchor) == "string" and globalAnchor ~= ""
+      and globalAnchor ~= "UIParent" and globalAnchor ~= "WorldFrame"
+      and not IsCooldownViewerAnchor(globalAnchor))
+  if not UF.spawned or hasGlobalLate then
+    return Factory.Apply(nil, UF.spawned and LATE_ANCHOR_APPLY_MASK or nil) ~= false
+  end
+  local success, appliedAny = true, false
+  for i = 1, #LATE_ANCHOR_KEYS do
+    local key = LATE_ANCHOR_KEYS[i]
+    local conf = type(db) == "table" and db[key] or nil
+    if type(conf) == "table" then
+      local frameName = CanonicalAnchorFrameName(conf.anchorFrameName)
+      local anchorTo = conf.anchorToUnitframe
+      local unitLate = (type(frameName) == "string" and frameName ~= "" and frameName ~= "UIParent" and frameName ~= "WorldFrame"
+          and (not IsCooldownViewerAnchor(frameName) or IsCooldownViewerAnchorUsable(frameName)))
+        or (type(anchorTo) == "string" and anchorTo ~= "" and anchorTo ~= "GLOBAL" and anchorTo ~= "global" and anchorTo ~= "FREE"
+          and (not IsCooldownViewerAnchor(anchorTo) or IsCooldownViewerAnchorUsable(anchorTo)))
+      if unitLate then
+        appliedAny = true
+        if Factory.Apply(key, LATE_ANCHOR_APPLY_MASK) == false then success = false end
+      end
+    end
+  end
+  if not appliedAny and Factory.Apply(nil, LATE_ANCHOR_APPLY_MASK) == false then success = false end
+  return success
+end
+
 local function FlushLateAnchorReanchor(_, _, forcePosition)
   if InCombat() then
     turnResult = DeferLateAnchorReanchorForCombat(forcePosition)
@@ -1453,6 +1494,7 @@ local function FlushLateAnchorReanchor(_, _, forcePosition)
     return
   end
   local success = true
+  local db = MSUF_DB
   if forcePosition then
     if Factory.ForceReanchor() == false then success = false end
     local applyElements = UF.ApplyElementsToFrame
@@ -1465,11 +1507,14 @@ local function FlushLateAnchorReanchor(_, _, forcePosition)
         end
       end)
     end
+  elseif Factory.ApplyLateAnchorUnits then
+    if Factory.ApplyLateAnchorUnits(db) == false then success = false end
   else
-    if Factory.Apply() == false then success = false end
+    if Factory.Apply(nil) == false then success = false end
   end
   if Dep("MSUF_ClassPower_Apply")({ anchor = true, cdm = true, syncNow = false }) == false then success = false end
-  local db = MSUF_DB
+  Dep("MSUF_EnsureCooldownWidthObservers")(true)
+  Dep("MSUF_ScheduleCooldownWidthRefresh")(nil, false, false, true)
   local GF = MSUF.GF
   if type(db) == "table" and HasGroupLateAnchorConfig(db)
     and GF then

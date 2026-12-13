@@ -117,7 +117,15 @@ local ellesmereCooldownResolveGeneration = 0
 local ellesmereCooldownResolvePending = false
 local ellesmereCooldownActiveSource
 local registeredSuiteCooldown
+local OnSuiteCooldownAnchorChanged
 local refreshSuiteCooldownAnchor
+local function EnsureSuiteAnchorChangedCallback()
+    if registeredSuiteCooldown or not EventRegistry then return registeredSuiteCooldown == true end
+    if type(EventRegistry.RegisterCallback) ~= "function" then return false end
+    EventRegistry:RegisterCallback(SUITE_ANCHOR_CHANGED_EVENT, OnSuiteCooldownAnchorChanged, "MidnightSimpleUnitFrames")
+    registeredSuiteCooldown = true
+    return true
+end
 local suiteCooldownSourceHookPending = false
 local suiteCooldownRefreshAfterCombat = false
 local suiteCooldownResolveState = { generation = 0 }
@@ -818,8 +826,21 @@ end
 --- viewerName is one of SUITE_COOLDOWN_VIEWERS; nil asks for Essential, the
 --- only bar callers named before Utility and Tracked Buffs followed the Suite.
 function MSUF.GetSuiteCooldownAnchor(viewerName)
-    local source = suiteCooldownActiveSources[viewerName or SUITE_ESSENTIAL_VIEWER]
+    local key = viewerName or SUITE_ESSENTIAL_VIEWER
+    local source = suiteCooldownActiveSources[key]
     if source and IsFrameUsable(source) then return source end
+    -- Live on-demand fallback when the Suite bar is already usable before an
+    -- acquisition event/ladder pass ran (or after a missed transition). Do not
+    -- mutate suiteCooldownActiveSources here so the next official transition
+    -- still notifies all anchor consumers once.
+    local candidate = GetSuiteCooldownAnchorCandidate(key)
+    if candidate and IsFrameUsable(candidate) then
+        if not InCombat() then
+            ObserveSuiteCooldownSource(candidate, key)
+            EnsureSuiteAnchorChangedCallback()
+        end
+        return candidate
+    end
 end
 
 function MSUF.GetCoolinatorCooldownAnchor()
@@ -878,7 +899,7 @@ end
 --- loaded without exposing an anchor, while Coolinator exposes its own anchor
 --- with Blizzard's cooldownViewerEnabled CVar disabled.
 function MSUF.GetActiveCooldownAnchorProvider()
-    local suiteSource = suiteCooldownActiveSources[SUITE_ESSENTIAL_VIEWER]
+    local suiteSource = MSUF.GetSuiteCooldownAnchor(SUITE_ESSENTIAL_VIEWER)
     if suiteSource then return SUITE_COOLDOWN_ADDON, suiteSource end
     if arcUIAnchor then return "ArcUI", arcUIAnchor end
 
@@ -1002,19 +1023,21 @@ local function NotifyCooldownAnchorTransition(changed, transition, sizeChanged)
         RefreshEssentialCooldownAnchorConsumers("changed")
     end
     if changed or sizeChanged == true then
-        RunOptional("MSUF_ScheduleCooldownWidthRefresh", "EssentialCooldownViewer", false, true)
+        RunOptional("MSUF_ScheduleCooldownWidthRefresh", "EssentialCooldownViewer", false, changed == true)
     end
 end
 
 -- Utility and Tracked Buffs follow only the Suite and have none of Essential's
 -- own consumers (missing-anchor prompt, class power anchor). A new, lost or
--- switched frame re-arms the width observers, then refreshes that name's
--- anchored frames and width modes once; a resize is the width observer's job.
-local function NotifySuiteViewerTransition(viewerName, changed)
-    if not changed then return end
-    RunOptional("MSUF_EnsureCooldownWidthObservers", true)
-    ScheduleCooldownAnchorConsumers(viewerName)
-    RunOptional("MSUF_ScheduleCooldownWidthRefresh", viewerName, false, true)
+-- switched frame re-arms the width observers and refreshes anchored frames;
+-- any source change or resize schedules the shared cooldown width refresh.
+local function NotifySuiteViewerTransition(viewerName, changed, sizeChanged)
+    if not changed and sizeChanged ~= true then return end
+    if changed then
+        RunOptional("MSUF_EnsureCooldownWidthObservers", true)
+        ScheduleCooldownAnchorConsumers(viewerName)
+    end
+    RunOptional("MSUF_ScheduleCooldownWidthRefresh", viewerName, false, changed == true)
 end
 
 refreshArcUIAnchor = function(sizeChanged)
@@ -1053,7 +1076,7 @@ refreshSuiteCooldownAnchor = function(viewerName, sizeChanged)
     if viewerName == SUITE_ESSENTIAL_VIEWER then
         NotifyCooldownAnchorTransition(changed, transition, sizeChanged)
     else
-        NotifySuiteViewerTransition(viewerName, changed)
+        NotifySuiteViewerTransition(viewerName, changed, sizeChanged)
     end
     return source ~= nil
 end
@@ -1211,7 +1234,7 @@ local function RegisterEllesmereCooldownAnchor()
     return true
 end
 
-local function OnSuiteCooldownAnchorChanged()
+OnSuiteCooldownAnchorChanged = function()
     refreshSuiteCooldownAnchors(true)
 end
 
@@ -1222,11 +1245,7 @@ local function RegisterSuiteCooldownAnchor()
     end
     -- The Suite's change notification is optional; the frame observers and the
     -- retry ladder below acquire the anchor without it.
-    if not registeredSuiteCooldown and EventRegistry
-        and type(EventRegistry.RegisterCallback) == "function" then
-        EventRegistry:RegisterCallback(SUITE_ANCHOR_CHANGED_EVENT, OnSuiteCooldownAnchorChanged, "MidnightSimpleUnitFrames")
-        registeredSuiteCooldown = true
-    end
+    EnsureSuiteAnchorChangedCallback()
     ScheduleSuiteCooldownAnchorResolve()
     return true
 end
@@ -1319,4 +1338,5 @@ end)
 
 if cooldownAnchorClientSupported and EventRegistry then
     EventRegistry:RegisterCallback("MSUFSuite.Installer.Finished", MaybeShowCooldownConsent, "MidnightSimpleUnitFrames")
+    EnsureSuiteAnchorChangedCallback()
 end

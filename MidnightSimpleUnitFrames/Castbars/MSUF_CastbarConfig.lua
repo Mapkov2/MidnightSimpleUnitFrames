@@ -21,6 +21,13 @@ Config.styleRevision, Config.timeRevision, Config.textureRevision = 1, 1, 1
 Config.revision = 1
 Config.playerFrameDisabled = false
 local compiledRevision = 0
+local dirtyAll = true
+local dirtyUnits = {}
+local KIND_CANONICAL = {
+    player = "player", target = "target", focus = "focus", boss = "boss", arena = "arena",
+    boss1 = "boss", boss2 = "boss", boss3 = "boss", boss4 = "boss", boss5 = "boss",
+    arena1 = "arena", arena2 = "arena", arena3 = "arena", arena4 = "arena", arena5 = "arena",
+}
 
 for index = 1, #KINDS do
     local kind = KINDS[index]
@@ -68,10 +75,26 @@ end
 
 -- Writes invalidate without running readers or holding state across callbacks.
 function Config.Invalidate(kind)
+    dirtyAll = true
     Config.revision = Config.revision + 1
     if kind then Config.Advance(kind) end
 end
 Config.Refresh = Config.Invalidate
+
+function Config.InvalidateUnit(unit, kind)
+    local canonical = KIND_CANONICAL[unit]
+    if not canonical then
+        if kind then Config.Advance(kind) end
+        return
+    end
+    if not Config.ready then
+        dirtyAll = true
+    else
+        dirtyUnits[canonical] = true
+    end
+    Config.revision = Config.revision + 1
+    if kind then Config.Advance(kind) end
+end
 
 -- Commit the frame preference from a settings apply. A dirty snapshot can be
 -- compiled by a cast event while the settings queue is waiting for combat to end.
@@ -84,11 +107,41 @@ function Config.SyncPlayerFrameSetting()
     Config.Invalidate()
 end
 
+local function CompileUnitRecord(source, unitKind)
+    local record = Config.records[unitKind]
+    Copy(source and source[unitKind], record.unit)
+    Config.DB[unitKind] = source and source[unitKind] and record.unit or nil
+    -- Drag/shake geometry must observe live edits between cold revisions.
+    record.geometry = source and source.general or general
+    record.backend = Backend.Resolve(unitKind, general, Config.playerFrameDisabled)
+    record.enabled = record.backend == "MSUF"
+    record.timeEnabled = general[TIME_KEYS[unitKind]] ~= false
+    local timeFormat = MSUF.Public and MSUF.Public.GetCastbarTimeFormat
+    record.timeFormat = timeFormat and timeFormat(unitKind, general) or "CURRENT"
+    record.showTargetName = TARGET_KEYS[unitKind] and general[TARGET_KEYS[unitKind]] == true or false
+    record.showGlow = general.castbarShowGlow ~= false
+    record.revision = Config.revision
+end
+
 -- Reuse every table; a shared snapshot compiles all unit records once per revision.
 -- Explicit Compile remains the cold compatibility entry for source-only callers.
 function Config.Compile(kind, current)
     if not current then Config.Invalidate(kind) end
     local source = Config.Source()
+    local partial = not dirtyAll and Config.ready and Config.sourceGeneral == (source and source.general)
+    if partial then
+        for unitKind in pairs(dirtyUnits) do
+            dirtyUnits[unitKind] = nil
+            CompileUnitRecord(source, unitKind)
+        end
+        for index = 1, #KINDS do
+            Config.records[KINDS[index]].revision = Config.revision
+        end
+        compiledRevision = Config.revision
+        return Config.DB
+    end
+    dirtyAll = false
+    for unitKind in pairs(dirtyUnits) do dirtyUnits[unitKind] = nil end
     Config.sourceGeneral = source and source.general
     Copy(source and source.general, general)
     Copy(source, Config.DB)
@@ -97,20 +150,7 @@ function Config.Compile(kind, current)
     Config.playerTargetName = general.castbarPlayerShowTargetName == true
     Config.fadeEnabled = general.castbarFadeEnabled == true and general.reducedMotion ~= true
     for index = 1, #KINDS do
-        local kind = KINDS[index]
-        local record = Config.records[kind]
-        Copy(source and source[kind], record.unit)
-        Config.DB[kind] = source and source[kind] and record.unit or nil
-        -- Drag/shake geometry must observe live edits between cold revisions.
-        record.geometry = source and source.general or general
-        record.backend = Backend.Resolve(kind, general, Config.playerFrameDisabled)
-        record.enabled = record.backend == "MSUF"
-        record.timeEnabled = general[TIME_KEYS[kind]] ~= false
-        local timeFormat = MSUF.Public and MSUF.Public.GetCastbarTimeFormat
-        record.timeFormat = timeFormat and timeFormat(kind, general) or "CURRENT"
-        record.showTargetName = TARGET_KEYS[kind] and general[TARGET_KEYS[kind]] == true or false
-        record.showGlow = general.castbarShowGlow ~= false
-        record.revision = Config.revision
+        CompileUnitRecord(source, KINDS[index])
     end
     Config.ready = true
     compiledRevision = Config.revision

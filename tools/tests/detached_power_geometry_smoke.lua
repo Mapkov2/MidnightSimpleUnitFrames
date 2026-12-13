@@ -40,19 +40,27 @@ local function Control(page, key, id, section, prepare)
     mw:RunTimers()
     local ui = M.cache.uf_editor.editorUI
     for _, row in ipairs(ui.partByKey.Power.settings) do
-        local widget = row.control == id and ui.unitEditorWidgets[row.key]
+        local shown = type(row.editorTwin) == "table" and row.editorTwin or row
+        local widget = row.control == id and ui.unitEditorWidgets[shown.key]
         if widget then return widget end
     end
     error("control missing: " .. id)
 end
 local function RunControls()
-    Configure(275, 6, false, false)
+    Configure(275, 6, false, false, true)
     -- A cold, unsized editor answers "layout": the exact route needs a laid-out body to reveal the row.
     local ui = assert(M.EditorPilot.Open("player", "Power"))
     ui.body:SetSize(1250, 540)
     ui.inspectorPanel:SetSize(380, 470)
     ui:Layout()
     mw:RunTimers()
+    local visibleShapeRows = 0
+    for _, row in ipairs(ui.partByKey.Power.settings) do
+        if row.savedKey == "player.detachedPowerBarShape" and not row.editorTwin then
+            visibleShapeRows = visibleShapeRows + 1
+        end
+    end
+    Check(visibleShapeRows == 1, "expected 1 visible detached power shape row, got " .. visibleShapeRows)
     for _, page in ipairs({ "uf_player", "classpower" }) do
         local prefix = page == "uf_player" and "menu2.uf_player.unit.power." or "menu2.classpower.advanced.detached.power.layout."
         local section = page == "uf_player" and "power_bar" or "classpower_detached_power"
@@ -61,6 +69,7 @@ local function RunControls()
             local suffix = page == "uf_player" and ("detachedpowerbar" .. field[1]:lower()) or field[1]:lower()
             local key = "player.detachedPowerBar" .. field[1]
             local widget = Control(page, key, prefix .. suffix, section, prepare)
+            Check(widget:IsEnabled() == true, page .. " " .. field[1] .. " disabled while anchored in Manual mode")
             local low, high = widget:GetMinMaxValues()
             Check(low == field[2] and high == field[3], page .. " " .. field[1] .. " limits " .. low .. ".." .. high)
             local value = field[1] == "Width" and 10 or 200
@@ -72,6 +81,16 @@ local function RunControls()
         end
     end
     Check(env.MSUF_DB.player.detachedPowerBarSyncClassPower == false, "manual width kept Class Resource sync")
+    -- Non-Manual Width mode disables Detached bar width with a clickable Width mode: Manual reason; Manual unlocks it.
+    local widthWidget = Control("uf_player", "player.detachedPowerBarWidth", "menu2.uf_player.unit.power.detachedpowerbarwidth", "power_bar")
+    env.MSUF_DB.bars.detachedPowerBarWidthMode = "cooldown"
+    ui:RefreshSelection()
+    Check(widthWidget:IsEnabled() == false, "Manual width stayed enabled in Main Cooldowns mode")
+    local reasonText = M.Widgets.DisabledReasonText(widthWidget)
+    Check(type(reasonText) == "string" and reasonText:find("Manual", 1, true) ~= nil, "missing Width mode: Manual reason")
+    env.MSUF_DB.bars.detachedPowerBarWidthMode = nil
+    ui:RefreshSelection()
+    Check(widthWidget:IsEnabled() == true, "Manual width stayed disabled after switching back to Manual")
 end
 local function RunRuntime()
     local frame = env.CreateFrame("Button", nil, env.UIParent)
@@ -154,6 +173,50 @@ local function RunWidthSources()
     player.detachedPowerBarSyncClassPower = true; Width(92, "Class Resource sync")
     bars.detachedPowerBarWidthMode = "cooldown"; Width(135, "Cooldown source wins")
     cooldown:Hide(); Width(92, "hidden Cooldown falls back to Class Resource")
+    -- MSUF Suite Cooldown Manager anchors are recognized on demand even when Blizzard's viewers are hidden
+    -- and no prior AnchorChanged notification has fired yet; live resizes propagate to the detached bar.
+    local suiteAnchors = {}
+    local prevSuite = rawget(env, "MSUFSuite")
+    local suiteEss = env.CreateFrame("Frame", nil, env.UIParent); suiteEss:SetSize(187, 36); suiteEss:Show()
+    local suiteUti = env.CreateFrame("Frame", nil, env.UIParent); suiteUti:SetSize(152, 32); suiteUti:Show()
+    local suiteBuf = env.CreateFrame("Frame", nil, env.UIParent); suiteBuf:SetSize(128, 32); suiteBuf:Show()
+    env.MSUFSuite = {
+        API = {
+            version = 1,
+            HasCooldownAnchor = function() return true end,
+            GetCooldownAnchorFrame = function(name) return suiteAnchors[name] end,
+        },
+    }
+    -- Observer retries after an initially missing Suite anchor appears.
+    player.detachedPowerBarSyncClassPower = false
+    bars.detachedPowerBarWidthMode = "cooldown"
+    core.UF.Config.Refresh()
+    Check(env.MSUF_EnsureCooldownWidthObservers() == false, "observer scan before Suite anchor exists")
+    suiteAnchors.EssentialCooldownViewer = suiteEss
+    suiteAnchors.UtilityCooldownViewer = suiteUti
+    suiteAnchors.BuffIconCooldownViewer = suiteBuf
+    Check(env.MSUF_GetSuiteCooldownAnchor("EssentialCooldownViewer") == suiteEss, "Suite Essential anchor recognized on demand")
+    Check(env.MSUF_GetActiveCooldownAnchorProvider() == "MSUF_Suite_CooldownManager", "active provider recognizes Suite CDM")
+    Width(187, "Suite Essential Cooldowns width")
+    bars.detachedPowerBarWidthMode = "utility"; Width(152, "Suite Utility Cooldowns width")
+    bars.detachedPowerBarWidthMode = "tracked_buffs"; Width(128, "Suite Tracked Buffs width")
+    -- Live resize of Suite Utility bar refreshes detached power bar width without needing a source identity change.
+    local prevPlayer = core.UF.frames.player
+    core.UF.frames.player = frame
+    bars.detachedPowerBarWidthMode = "utility"
+    core.UF.Config.Refresh()
+    local spec = core.UF.Config.GetSpec("player")
+    frame.MSUFSpec = spec
+    core.UF.Elements.Power.Apply(frame, spec)
+    Check(frame.targetPowerBar:GetWidth() == 152, "live bar applied Suite Utility width")
+    Check(env.MSUF_EnsureCooldownWidthObservers() == true, "observer scan retried once Suite anchor became usable")
+    suiteUti:SetSize(174, 32)
+    MenuWorld.FireScript(suiteUti, "OnSizeChanged", 174, 32)
+    mw:RunTimers()
+    Check(frame.targetPowerBar:GetWidth() == 174, "Suite Utility resize updated detached power bar width")
+    core.UF.frames.player = prevPlayer
+    for k in pairs(suiteAnchors) do suiteAnchors[k] = nil end
+    env.MSUFSuite = prevSuite
     bars.detachedPowerBarWidthMode, player.detachedPowerBarSyncClassPower = nil, false
     Width(10, "manual restored")
     player.detachedPowerBarWidth = nil

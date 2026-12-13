@@ -62,8 +62,13 @@ local function BuildGates()
         gcdDetached = { enabled = function() return master.enabled() and detached.enabled() end,
             reason = W.ReasonChain(master.reason, detached.reason) },
         kick = { enabled = KickOn },
-        kickNoFill = { enabled = function() return KickOn() and not KickFill() end },
-        kickSize = { enabled = function() return KickOn() and not KickFill() and not GP.ReadGBool("kickReadyAutoSize", true) end },
+        kickNoFill = { enabled = function() return KickOn() and not KickFill() end,
+            reason = W.SetValueReason("Indicator style", "Castbar border or box", function() return not KickOn() or not KickFill() end) },
+        kickSize = { enabled = function() return KickOn() and not KickFill() and not GP.ReadGBool("kickReadyAutoSize", true) end,
+            reason = W.ReasonChain(
+                W.SetValueReason("Indicator style", "Castbar border or box", function() return not KickOn() or not KickFill() end),
+                W.TurnOffReason("Auto-size to castbar height",
+                    function() return not KickOn() or KickFill() or not GP.ReadGBool("kickReadyAutoSize", true) end)) },
         nameplates = { enabled = NameplatesRunning, reason = NameplatesReason },
     }
 end
@@ -301,7 +306,7 @@ local function RegisterInterruptReady()
     end
     AddRows("interrupt_ready", toggles)
     AddRows("interrupt_ready", {
-        { "kickReadyShowNameplates", "flowToggle", false, "Show on enemy nameplates · Suite", "MSUF2_KICK_READY_ENABLE",
+        { "kickReadyShowNameplates", "flowToggle", false, "Show on enemy nameplates (MSUF Suite)", "MSUF2_KICK_READY_ENABLE",
             after = GP.ApplyKickReady, dependents = true, gate = GATES.nameplates },
         { "kickReadyStyle", "dropdown", "border", "Indicator style", "MSUF2_KICK_READY_STYLE",
             values = M.ValueTextList("border", "Castbar border", "box", "Color box next to cast", "fill", "Unavailable cast fill"),
@@ -404,6 +409,15 @@ local function TimerGate(Bars, id, field)
     if on then return function() return Bars.Get(id, on) end end
     if named then return function() return Bars.Get(id, named) ~= "" end end
 end
+local TIMER_ON_LABELS = { lowWarning = "Low timer warning", ownSize = "Use own timer bar size" }
+local TIMER_NAMED_LABELS = { labelPosition = "Timer label position", timePosition = "Timer time position" }
+local function TimerReason(field, enabled)
+    if not enabled then return nil end
+    local onLabel = field.on and TIMER_ON_LABELS[field.on]
+    if onLabel then return W.TurnOnReason(onLabel, enabled) end
+    local namedLabel = field.named and TIMER_NAMED_LABELS[field.named]
+    if namedLabel then return W.SetValueReason(namedLabel, "Not Use castbar position", enabled) end
+end
 
 local function RegisterTimers()
     local Bars, Preview = MSUF.TimerBars, M.TimerBarPreview
@@ -412,9 +426,11 @@ local function RegisterTimers()
         for _, field in ipairs(fields) do
             if not field.counts or Bars.States[id].numbersAt then
                 local key, kind = field[1], field[2]
+                local enabled = TimerGate(Bars, id, field)
+                local reason = TimerReason(field, enabled)
                 Specs.AddRow(CONTROL .. M.NormalizeControlPath("timers." .. id .. "." .. key), function()
                     return { kind = KIND[kind], row = TimerRow(Bars, id, key, kind, RowArgs(kind, field[3], field)),
-                        switch = kind == "switch" or nil, dependents = field.dependents, enabled = TimerGate(Bars, id, field) }
+                        switch = kind == "switch" or nil, dependents = field.dependents, enabled = enabled, reason = reason }
                 end)
             end
         end
