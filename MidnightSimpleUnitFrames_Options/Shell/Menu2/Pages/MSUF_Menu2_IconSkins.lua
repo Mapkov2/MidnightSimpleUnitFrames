@@ -76,8 +76,8 @@ local function BindSlider(ctx, parent, label, x, y, minVal, maxVal, step, width,
     return Row(ctx, parent, { "slider", nil, nil, { label, minVal, maxVal, step, width }, { x, y, width },
         get = get, set = set, meta = meta })
 end
-local function BindDropdown(ctx, parent, label, x, y, values, width, get, set, meta)
-    return Row(ctx, parent, { "dropdown", nil, nil, { label, values, width }, { x, y, width }, get = get, set = set, meta = meta })
+local function BindDropdown(ctx, parent, label, x, y, values, width, get, set, meta, opts)
+    return Row(ctx, parent, { "dropdown", nil, nil, { label, values, width, opts }, { x, y, width }, get = get, set = set, meta = meta })
 end
 
 -------------------------------------------------------------------------------
@@ -540,7 +540,8 @@ local function BuildGallery(P, section, width, top)
     local perRow, first, bottom = GalleryGrid(width, top, #list)
     -- The gallery's keyboard route; search also finds every skin by its name.
     P.skinDropdown = BindDropdown(ctx, section, "Skin", 24, top, function() return Skins().List() end, width - 48,
-        Page.DefaultSkin, Page.SelectDefault, Meta("default-skin.skin", nil, "auras3.shared.iconSkinDefault.styleSkin"))
+        Page.DefaultSkin, Page.SelectDefault, Meta("default-skin.skin", nil, "auras3.shared.iconSkinDefault.styleSkin"),
+        { searchable = true })
     -- A tile picks through the dropdown: one undo entry, the combat block and
     -- the shown value, exactly as a pick from the list.
     function P.Pick(id)
@@ -652,10 +653,131 @@ local function BuildAreaRow(P, section, row, y, width)
         end)
         M.TrackRefresh(P.ctx, function() W.SetControlEnabled(dropdown, (Page.AreaAvailable(key))) end)
     end
+    if M.SetSearchTargetPrepare then M.SetSearchTargetPrepare(dropdown, P.ClearAreaFilter) end
+    return dropdown
+end
+
+local function NormalizeAreaFilter(text)
+    local norm = M.Search and M.Search.Text and M.Search.Text.NormalizeSearchText
+    if norm then return norm(text) end
+    return tostring(text or ""):lower():gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+local function AreaRowMatches(row, words)
+    if #words == 0 then return true end
+    local dropdown = row.dropdown
+    local selected = dropdown and dropdown.GetText and dropdown:GetText() or ""
+    if selected == "" then selected = Page.SkinName(Page.EffectiveSkin(row.key)) end
+    local haystack = row.baseSearch
+    if selected ~= "" then haystack = haystack .. " " .. NormalizeAreaFilter(selected) end
+    for i = 1, #words do
+        if not haystack:find(words[i], 1, true) then return false end
+    end
+    return true
+end
+
+local function CreateAreaSearchBox(section, width, onFilter)
+    local search = PixelLayoutRegion(CreateFrame("EditBox", nil, section, "InputBoxScriptTemplate"))
+    search:SetPoint("TOPLEFT", section, "TOPLEFT", 24, -14)
+    search:SetSize(max(180, width - 48), 26)
+    search:SetFontObject(GameFontHighlightSmall)
+    search:SetAutoFocus(false)
+    search:SetAltArrowKeyMode(false)
+    search:SetMaxLetters(80)
+    search:SetTextInsets(26, 26, 0, 0)
+    search:EnableMouse(true)
+    T.SkinEditBox(search)
+    T.StyleFontString(search, T.colors.text, 0, "control")
+    if M.SkipHistoryCheckpoint then M.SkipHistoryCheckpoint(search) end
+
+    local icon = PixelLayoutRegion(search:CreateTexture(nil, "OVERLAY"))
+    icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+    icon:SetSize(12, 12)
+    icon:SetPoint("LEFT", search, "LEFT", 8, 0)
+    icon:SetVertexColor(T.colors.muted[1], T.colors.muted[2], T.colors.muted[3], 0.85)
+
+    local placeholder = T.Font(search, "GameFontDisableSmall", "",
+        T.colors.searchPlaceholder or T.colors.muted, "control")
+    T.SetTranslatedText(placeholder, M.Tr("Search") .. "...")
+    placeholder:SetPoint("LEFT", search, "LEFT", 26, 0)
+    placeholder:SetPoint("RIGHT", search, "RIGHT", -26, 0)
+    placeholder:SetJustifyH("LEFT")
+    placeholder:SetWordWrap(false)
+
+    local clear = T.Button(search, "", 20, 20, { history = false, noSearch = true })
+    if M.SkipHistoryCheckpoint then M.SkipHistoryCheckpoint(clear) end
+    clear:SetPoint("RIGHT", search, "RIGHT", -3, 0)
+    clear:SetText("×", true)
+    clear:Hide()
+    clear:SetScript("OnClick", function()
+        search:SetText("")
+        search:SetFocus()
+    end)
+
+    search:SetScript("OnMouseDown", function(self, button)
+        if button == "LeftButton" then self:SetFocus() end
+    end)
+    search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    search:SetScript("OnEscapePressed", function(self)
+        self:SetText("")
+        self:ClearFocus()
+    end)
+    search:SetScript("OnTextChanged", function(self)
+        local text = self:GetText() or ""
+        placeholder:SetShown(text == "")
+        clear:SetShown(text ~= "")
+        onFilter(text)
+    end)
+    return search
+end
+
+local function ApplyAreaFilter(P, b, section, groups, empty, footer, query)
+    local norm = NormalizeAreaFilter(query)
+    if P.areaFilterNorm == norm then return end
+    P.areaFilterNorm = norm
+    local words = {}
+    for word in norm:gmatch("%S+") do words[#words + 1] = word end
+    local y, anyShown = -76, false
+    for i = 1, #groups do
+        local group, groupShown = groups[i], false
+        local headerY = y
+        for j = 1, #group.rows do
+            local row = group.rows[j]
+            local shown = AreaRowMatches(row, words)
+            W.SetControlShown(row.dropdown, shown)
+            if shown then
+                if not groupShown then
+                    groupShown = true
+                    anyShown = true
+                    y = y - 28
+                end
+                W.MoveWidget(row.dropdown, section, 24, y)
+                y = y - 52
+            end
+        end
+        group.header:SetShown(groupShown)
+        if groupShown then
+            group.header:ClearAllPoints()
+            group.header:SetPoint("TOPLEFT", section, "TOPLEFT", 24, headerY)
+        end
+    end
+    empty:SetShown(not anyShown)
+    footer:SetShown(anyShown)
+    if not anyShown then
+        local trimmed = tostring(query or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        T.SetTranslatedText(empty, trimmed ~= ""
+            and M.Format("No results for \"%s\".", (trimmed:gsub("|", "||"))) or M.Tr("No results"))
+        section._msuf2CursorY = -96
+    else
+        footer:ClearAllPoints()
+        footer:SetPoint("TOPLEFT", section, "TOPLEFT", 24, y)
+        section._msuf2CursorY = y - 16
+    end
+    b:FinishSection(section, 14)
 end
 
 local function AreasHeight(groups)
-    local height = 72
+    local height = 106
     for i = 1, #groups do height = height + 28 + #groups[i].rows * 52 end
     return height
 end
@@ -663,18 +785,35 @@ end
 local function BuildAreas(P, b, section)
     local groups = P.groups
     local width = section._msuf2Width or b.width or 720
-    W.Text(section, "No skin keeps the icons' own border and shadow.",
-        24, -16, width - 48, T.colors.muted)
-    local y = -44
+    P.areaFilterNorm = nil
+    local empty, footer
+    function P.ClearAreaFilter()
+        if not P.areaSearch then return true end
+        if (P.areaSearch:GetText() or "") ~= "" then P.areaSearch:SetText("") end
+        if P.areaSearch.HasFocus and P.areaSearch:HasFocus() then P.areaSearch:ClearFocus() end
+        return true
+    end
+    P.areaSearch = CreateAreaSearchBox(section, width, function(text)
+        ApplyAreaFilter(P, b, section, groups, empty, footer, text)
+    end)
+    W.Text(section, "No skin keeps the icons' own border and shadow.", 24, -50, width - 48, T.colors.muted)
+    empty = W.Text(section, "", 24, -76, width - 48, T.colors.muted)
+    empty:Hide()
+    local y = -76
     for i = 1, #groups do
-        W.Text(section, groups[i].title, 24, y, width - 48, T.colors.accent or T.colors.text)
+        local group = groups[i]
+        local groupSearch = group.title .. " " .. M.Tr(group.title)
+        group.header = W.Text(section, group.title, 24, y, width - 48, T.colors.accent or T.colors.text)
         y = y - 28
-        for j = 1, #groups[i].rows do
-            BuildAreaRow(P, section, groups[i].rows[j], y, width)
+        for j = 1, #group.rows do
+            local row = group.rows[j]
+            row.baseSearch = NormalizeAreaFilter(groupSearch .. " " .. row.label .. " " .. M.Tr(row.label))
+            row.dropdown = BuildAreaRow(P, section, row, y, width)
             y = y - 52
         end
     end
-    W.Text(section, "Changes made in combat apply when combat ends.", 24, y, width - 48, T.colors.muted)
+    footer = W.Text(section, "Changes made in combat apply when combat ends.", 24, y, width - 48, T.colors.muted)
+    ApplyAreaFilter(P, b, section, groups, empty, footer, "")
 end
 
 local function NewPageState(ctx)
@@ -750,7 +889,9 @@ local function CastShapeReason(row)
     if backend ~= "MSUF" then
         return M.Format("%s castbar uses Blizzard. Select MSUF to adjust castbar layout and text behavior.", M.Tr(row.label))
     end
-    if not MSUF.Castbars.Visuals.ShowIconForUnit(general, row.unit, row.prefix) then return M.Tr("Show icon") end
+    if not MSUF.Castbars.Visuals.ShowIconForUnit(general, row.unit, row.prefix) then
+        return M.Format("%s castbar icon is off. Turn on Show icon to change its shape.", M.Tr(row.label))
+    end
 end
 
 local function CastShapeCount()
@@ -922,9 +1063,9 @@ local function BuildCustomLook(P, b, section)
     local function ShadowEnabled() return CustomBorderActive() and Model.ReadSharedAppearanceBool("buff", "styleShadowEnabled", false) end
     W.SetControlsDisabledReason({ borderOn, shadowOn }, SkinReason)
     W.SetControlsDisabledReason({ borderStyle, borderThick, borderAlpha },
-        W.ReasonChain(SkinReason, W.TurnOnReason("Icon border", function() return Model.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false) end)))
+        W.ReasonChain(SkinReason, W.TurnOnReason("Icon Border", function() return Model.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false) end)))
     W.SetControlsDisabledReason({ shadowSize, shadowAlpha },
-        W.ReasonChain(SkinReason, W.TurnOnReason("Icon shadow", function() return Model.ReadSharedAppearanceBool("buff", "styleShadowEnabled", false) end)))
+        W.ReasonChain(SkinReason, W.TurnOnReason("Icon Shadow", function() return Model.ReadSharedAppearanceBool("buff", "styleShadowEnabled", false) end)))
     M.TrackRefresh(ctx, M.BindGateGroup(ctx, nil, {
         { controls = { shapeDrop }, on = function() return true end },
         { controls = { borderOn, shadowOn }, on = CustomBorderActive },
@@ -1011,7 +1152,7 @@ if M.RegisterPageResetProvider then
         pages = { [PAGE] = true },
         canReset = function() return true end,
         warning = function()
-            return M.Tr("Resets the default icon skin and its look, and sets every row of Where it applies back to Same as default skin.")
+            return M.Tr("Resets the default icon skin, icon shapes, and sets every row of Where it applies back to Same as default skin.")
         end,
         reset = function()
             local skins = Skins()
@@ -1020,7 +1161,16 @@ if M.RegisterPageResetProvider then
             skins.WriteDefault("styleSkinColorOverride", false)
             skins.WriteDefault("styleSkinGloss", nil)
             skins.WriteDefault("styleSkinGlossColor", { 1, 1, 1, 0.12 })
-            for i = 1, #PRODUCTS do Model.WriteSharedAppearanceValue(PRODUCTS[i].kind, "styleSkin", DEFAULT) end
+            for i = 1, #PRODUCTS do
+                Model.WriteSharedAppearanceValue(PRODUCTS[i].kind, "styleSkin", DEFAULT)
+                Model.WriteSharedAppearanceIconShape(PRODUCTS[i].kind, PRODUCTS[i].kind == "playerDefensives" and FOLLOW_PORTRAIT or RECTANGLE)
+            end
+            for i = 1, #CAST_SHAPE_ROWS do
+                if MSUF.Client.SupportsUnit(CAST_SHAPE_ROWS[i].unit) then
+                    M.SetGeneralValue(CAST_SHAPE_ROWS[i].key, RECTANGLE, "MSUF2_ICON_SKIN_RESET", { castbar = true, preview = true })
+                end
+            end
+            M.SetGeneralValue("focusKickIconShape", RECTANGLE, "MSUF2_ICON_SKIN_RESET", { castbar = true, preview = true })
             for i = 1, #areas do areas[i].write(DEFAULT) end
             return true
         end,
