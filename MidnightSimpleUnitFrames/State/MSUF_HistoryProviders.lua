@@ -58,6 +58,11 @@ function Providers.Register(key, capture, restore, metadata)
 end
 function Providers.RestoreRegistration(key, previous) Assign(key, previous) end
 function Providers.Unregister(key) Assign(key, nil) end
+function Providers.ResolveKey(key)
+    if type(key) ~= "string" or key == "" then return nil end
+    if registry[key] then return key end
+    return aliases[key]
+end
 function Providers.CoveredRoots(key, value)
     local provider = registry[key]
     if not provider or not provider.roots or not provider.covers then return nil, true end

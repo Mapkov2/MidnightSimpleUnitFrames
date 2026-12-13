@@ -46,9 +46,13 @@ end
 M.ProfileSystemNeedsInit = ProfileSystemNeedsInit
 local lastEnsuredDB
 function M.EnsureDB()
-    local db = _G.MSUF_DB
-    if db ~= nil and db == lastEnsuredDB and type(db.general) == "table" and not ProfileSystemNeedsInit() then
-        return db
+    local db = MSUF_DB
+    if db ~= nil and db == lastEnsuredDB and type(db.general) == "table" then
+        local active, gdb = MSUF_ActiveProfile, MSUF_GlobalDB
+        local profiles = gdb and gdb.profiles
+        if active ~= nil and active ~= "" and profiles and profiles[active] == db then
+            return db
+        end
     end
     if ProfileSystemNeedsInit() then
         MSUF.PublicGlobals.MSUF_InitProfiles()
@@ -739,6 +743,37 @@ SettleHistoryCursor = function()
     entry.bytes = entry.bytes + TableBytes(drift, {})
     TrimHistoryToBudget(HISTORY_BYTE_BUDGET)
 end
+local function CommitScopedDiff(label, source, before, pathRoot, pathKey, oldVal, newVal, strict)
+    diffOut, diffSeen = {}, {}
+    diffStrictProfile = strict
+    diffPath[1], diffPath[2] = pathRoot, pathKey
+    local ok = DiffTable(oldVal, newVal, 2, strict, DIFF_LIMIT_COUNT, DIFF_LIMIT_BYTES)
+    local diff = ok and diffOut or nil
+    diffOut, diffSeen = nil, nil
+    for i = #diffPath, 1, -1 do diffPath[i] = nil end
+    if not diff or #diff == 0 then return nil end
+    ApplyChanges(before, diff, "after")
+    if not historyCursorPartial then historyFirstUnsyncedStep = historyStepSerial + 1 end
+    historyCursorPartial = true
+    return RecordHistoryStep(label, source, before, diff)
+end
+local function ScopedProviderKey(before, scope)
+    if type(scope) ~= "string" or type(before) ~= "table" or not historySessionActive
+        or before ~= historySessionSnapshot then return nil end
+    local name = scope:match("^provider:(.+)$")
+    if not name or not Providers or not Providers.ResolveKey then return nil end
+    local key = Providers.ResolveKey(name)
+    if not key or type(before.externalProviders) ~= "table" or type(before.externalProviders[key]) ~= "table" then
+        return nil
+    end
+    return key
+end
+local function PushScopedProviderHistory(label, source, before, providerKey)
+    local afterValue, valid = Providers.CaptureOne(providerKey, false)
+    if not valid or type(afterValue) ~= "table" then return nil end
+    return CommitScopedDiff(label, source, before, "externalProviders", providerKey,
+        before.externalProviders[providerKey], afterValue, false)
+end
 local function ScopedHistoryRoot(before, scope)
     if type(scope) ~= "string" or type(before) ~= "table" or not historySessionActive
         or before ~= historySessionSnapshot then return nil end
@@ -752,18 +787,9 @@ local function ScopedHistoryRoot(before, scope)
     return root
 end
 local function PushScopedHistory(label, source, before, root)
-    diffOut, diffSeen = {}, {}
-    diffStrictProfile = MSUF.ProfileVariants ~= nil and MSUF.ProfileFields ~= nil
-    diffPath[1], diffPath[2] = "profileDB", root
-    local ok = DiffTable(before.profileDB[root], M.EnsureDB()[root], 2, diffStrictProfile, DIFF_LIMIT_COUNT, DIFF_LIMIT_BYTES)
-    local diff = ok and diffOut or nil
-    diffOut, diffSeen = nil, nil
-    for i = #diffPath, 1, -1 do diffPath[i] = nil end
-    if not diff or #diff == 0 then return nil end
-    ApplyChanges(before, diff, "after")
-    if not historyCursorPartial then historyFirstUnsyncedStep = historyStepSerial + 1 end
-    historyCursorPartial = true
-    return RecordHistoryStep(label, source, before, diff)
+    local strict = MSUF.ProfileVariants ~= nil and MSUF.ProfileFields ~= nil
+    return CommitScopedDiff(label, source, before, "profileDB", root,
+        before.profileDB[root], M.EnsureDB()[root], strict)
 end
 local function PushHistory(label, source, before, after)
     if type(before)~="table" or type(after)~="table" then return false end
@@ -1258,7 +1284,8 @@ function M.CaptureHistory(label, source, fn, scope)
         return result
     end
     local root = scope and ScopedHistoryRoot(historySessionSnapshot, scope)
-    if not root then SettleHistoryCursor() end
+    local providerKey = not root and scope and ScopedProviderKey(historySessionSnapshot, scope)
+    if not root and not providerKey then SettleHistoryCursor() end
     local before = CurrentHistorySnapshot()
     local snapshotted = type(before) == "table"
     if not snapshotted then ReportHistorySnapshotFailure() end
@@ -1270,8 +1297,13 @@ function M.CaptureHistory(label, source, fn, scope)
     local pushed = false
     if snapshotted then
         root = root and ScopedHistoryRoot(before, scope)
-        if root then pushed = PushScopedHistory(label, source, before, root) end
-        if pushed == nil or not root then
+        providerKey = not root and providerKey and ScopedProviderKey(before, scope)
+        if root then
+            pushed = PushScopedHistory(label, source, before, root)
+        elseif providerKey then
+            pushed = PushScopedProviderHistory(label, source, before, providerKey)
+        end
+        if pushed == nil or (not root and not providerKey) then
             local after = SnapshotDB(true)
             if type(after) ~= "table" then ReportHistorySnapshotFailure() end
             pushed = PushHistory(label, source, before, after)
@@ -1357,6 +1389,8 @@ function M.StartHistorySession(surface)
     if fresh then
         historySessionActive = true
         historySessionBaseSnapshot = NewHistoryPoint()
+        historySessionBaseSnapshot.startUndo = CopyStack(undo)
+        historySessionBaseSnapshot.startRedo = CopyStack(redo)
         historySessionDirty = false
     end
     NotifyHistoryChanged()
@@ -1444,7 +1478,9 @@ function M.BeginHistoryTransaction(label, source, scope, announced)
     if M.BlockCombatAction() then return false end
     if historyTransaction and source and historyTransaction.source ~= source then M.CommitHistoryTransaction() end
     if HistoryBusy() or not historySessionActive then return false end
-    SettleHistoryCursor()
+    local root = scope and ScopedHistoryRoot(historySessionSnapshot, scope)
+    local providerKey = not root and scope and ScopedProviderKey(historySessionSnapshot, scope)
+    if not root and not providerKey then SettleHistoryCursor() end
     local before = CurrentHistorySnapshot()
     if type(before) ~= "table" then ReportHistorySnapshotFailure() end
     historyTransaction = {
@@ -1505,11 +1541,17 @@ function M.CommitHistoryTransaction()
         return false
     end
     local root = tx.scope and ScopedHistoryRoot(tx.before, tx.scope)
-    local pushed = root and PushScopedHistory(tx.label, tx.source, tx.before, root)
+    local providerKey = not root and tx.scope and ScopedProviderKey(tx.before, tx.scope)
+    local pushed
+    if root then
+        pushed = PushScopedHistory(tx.label, tx.source, tx.before, root)
+    elseif providerKey then
+        pushed = PushScopedProviderHistory(tx.label, tx.source, tx.before, providerKey)
+    end
     -- A bound control released without a change records nothing: a whole-profile comparison would record, under its name,
     -- only what other writers still owe the cursor.
     if pushed == nil and tx.announced and not tx.dirty then return false end
-    if pushed == nil or not root then
+    if pushed == nil or (not root and not providerKey) then
         pushed = PushHistory(tx.label, tx.source, tx.before, SnapshotDB(true))
     end
     if pushed and M.MarkMenuDataDirty then M.MarkMenuDataDirty("history") end
@@ -1524,11 +1566,29 @@ end
 function M.ResetHistorySession()
     if M.BlockCombatAction() then return false end
     if not historySessionActive or type(historySessionBaseSnapshot) ~= "table" then return false end
-    local cursor, changes, replaced = RewindCursorToPoint(historySessionBaseSnapshot)
+    local base = historySessionBaseSnapshot
+    local cursor, changes, replaced = RewindCursorToPoint(base)
     if not cursor then return false end
     local ok, why = ApplyHistorySnapshot(cursor, "MSUF2_HISTORY_RESET_SESSION")
     if not ok then RevertChanges(cursor, changes, replaced, "before") end
-    if ok then M.ClearHistory() end
+    if ok then
+        local priorUndo, priorRedo = base.startUndo, base.startRedo
+        if priorUndo and #priorUndo > 0 then
+            local undo, redo = EnsureHistoryStacks()
+            RestoreStack(undo, priorUndo)
+            RestoreStack(redo, priorRedo)
+            historySessionBaseSnapshot = NewHistoryPoint()
+            historySessionBaseSnapshot.startUndo = CopyStack(undo)
+            historySessionBaseSnapshot.startRedo = CopyStack(redo)
+            for surface in pairs(historySurfaces) do
+                historySurfaceMarkers[surface] = { undo = CopyStack(undo), redo = CopyStack(redo), point = NewHistoryPoint() }
+            end
+            historySessionDirty = false
+            NotifyHistoryChanged()
+        else
+            M.ClearHistory()
+        end
+    end
     if why == "profile_mismatch" then RebaseHistoryToActiveProfile() end
     if ok then UI("CommandFeedback", "reset") end
     return ok
@@ -1557,13 +1617,17 @@ function M.GetHistoryState()
     local undo = undoStack[#undoStack]
     local redo = redoStack[#redoStack]
     local nudge = historyTransaction and historyTransaction.preparedNudge == true and historyTransaction or nil
+    local base = type(historySessionBaseSnapshot) == "table" and historySessionBaseSnapshot or nil
+    local startUndoCount = base and base.startUndo and #base.startUndo or 0
+    local sessionUndoCount = math.max(0, #undoStack - startUndoCount)
     return {
         canUndo = undo ~= nil or nudge ~= nil,
         canRedo = redo ~= nil and not nudge,
-        canResetAll = historySessionActive and type(historySessionBaseSnapshot) == "table" and historySessionDirty,
+        canResetAll = historySessionActive and base ~= nil and historySessionDirty,
         undoLabel = undo and HistoryDisplayLabel(undo.label) or nil,
         redoLabel = redo and HistoryDisplayLabel(redo.label) or nil,
         undoCount = #undoStack,
+        sessionUndoCount = sessionUndoCount,
         redoCount = #redoStack,
         activeSurfaces = historySurfaceCount,
     }

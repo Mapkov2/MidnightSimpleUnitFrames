@@ -1062,9 +1062,21 @@ function Apply.Quiesce(combat)
     return true
 end
 function Apply.RequestUnitDomains(unit, reason, opts)
-    MSUF.Castbars.Config.Invalidate()
     unit = Apply.NormalizeUnit(unit)
     if not unit then return false end
+    local skipCastbar = opts and not opts.castbar and not opts.fonts and not opts.applyUnit
+        and not opts.power and not opts.detachedPowerBar
+        and (opts.auras or opts.alpha or opts.text)
+    if not skipCastbar then
+        local castConfig = MSUF.Castbars.Config
+        if opts and (opts.castbar or opts.fonts) then
+            castConfig.Invalidate()
+        elseif castConfig.InvalidateUnit then
+            castConfig.InvalidateUnit(unit)
+        else
+            castConfig.Invalidate()
+        end
+    end
     pendingUnits[unit] = true
     local o = pendingOpts[unit]
     if not o then
@@ -1100,7 +1112,10 @@ function Apply.RequestUnitDomains(unit, reason, opts)
     return Apply.QueueFlush()
 end
 function Apply.RequestGeneralDomains(reason, opts, legacy)
-    MSUF.Castbars.Config.Invalidate()
+    local needCastbar = not opts or opts.applyAll ~= false or opts.castbar or opts.castbarTextures
+        or opts.fonts or opts.colors or opts.bars or opts.barOutline or opts.roundedBars
+        or opts.alpha or opts.frames or opts.visual ~= nil
+    if needCastbar then MSUF.Castbars.Config.Invalidate() end
     if not pendingGeneral then pendingGeneral = {} end
     if legacy == true then
         pendingGeneral.legacyReason = reason or pendingGeneral.legacyReason or "MSUF2_GENERAL"

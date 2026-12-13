@@ -491,7 +491,7 @@ local NO_CARRIED = {}
 local PORTABLE_STYLE = {
     "iconSize", "spacing", "iconZoom", "iconHeightPercent", "iconShape", "buffGroupIconSize", "debuffGroupIconSize",
     "buffSpacing", "debuffSpacing", "styleBorderEnabled", "styleBorderStyle", "styleBorderThickness", "styleBorderColor",
-    "styleShadowEnabled", "styleShadowSize", "styleShadowColor", "animateNewIcons",
+    "styleShadowEnabled", "styleShadowSize", "styleShadowColor", "animateNewIcons", "roundUpDurationText",
 }
 
 local function IsAuraVariantField(field)

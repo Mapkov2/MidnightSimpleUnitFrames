@@ -209,6 +209,126 @@ local function DynamicCodes(Bits, Read)
     return literal, distance
 end
 
+local function ReadLongBits(code, buffer, have)
+    local count, rest = code.count, buffer
+    local value, firstCode, index = 0, 0, 0
+    for bits = 1, code.maxBits do
+        local bit = rest % 2
+        rest = (rest - bit) / 2
+        value = value + bit
+        local n = count[bits]
+        if value - n < firstCode then
+            if bits > have then return nil end
+            return code.sorted[index + value - firstCode], rest, have - bits
+        end
+        index = index + n
+        firstCode = (firstCode + n) * 2
+        value = value * 2
+    end
+end
+
+-- One compressed block up to its end-of-block code; true + updated stream
+-- state when valid. Inner bit-stream operations stay in local registers to
+-- avoid millions of closure calls when validating large saved profiles.
+local function InflateBlock(s, length, cap, literal, distance, buf, avail, pos, emitted)
+    local byte = string.byte
+    local litSize, distSize = literal.size, distance.size
+    local pow2 = POW2
+    local lenExtra, lenBase = LENGTH_EXTRA, LENGTH_BASE
+    local distExtra, distBase = DIST_EXTRA, DIST_BASE
+    while true do
+        if avail < 15 then
+            while avail <= 32 and pos <= length do
+                buf = buf + byte(s, pos) * pow2[avail]
+                pos = pos + 1
+                avail = avail + 8
+            end
+        end
+        local entry = literal[buf % litSize]
+        local symbol
+        if entry == nil then return false end
+        if entry == LONG_CODE then
+            symbol, buf, avail = ReadLongBits(literal, buf, avail)
+            if not symbol then return false end
+        else
+            local bits = entry % 16
+            if bits > avail then return false end
+            local p = pow2[bits]
+            buf = (buf - buf % p) / p
+            avail = avail - bits
+            symbol = (entry - bits) / 16
+        end
+        if symbol < END_OF_BLOCK then
+            emitted = emitted + 1
+        elseif symbol == END_OF_BLOCK then
+            return true, buf, avail, pos, emitted
+        else
+            local index = symbol - END_OF_BLOCK
+            if index > LENGTH_CODES then return false end
+            local extraBits = lenExtra[index]
+            local run = lenBase[index]
+            if extraBits > 0 then
+                if avail < extraBits then
+                    while avail <= 32 and pos <= length do
+                        buf = buf + byte(s, pos) * pow2[avail]
+                        pos = pos + 1
+                        avail = avail + 8
+                    end
+                    if avail < extraBits then return false end
+                end
+                local p = pow2[extraBits]
+                local extra = buf % p
+                buf = (buf - extra) / p
+                avail = avail - extraBits
+                run = run + extra
+            end
+            if avail < 15 then
+                while avail <= 32 and pos <= length do
+                    buf = buf + byte(s, pos) * pow2[avail]
+                    pos = pos + 1
+                    avail = avail + 8
+                end
+            end
+            local dEntry = distance[buf % distSize]
+            local code
+            if dEntry == nil then return false end
+            if dEntry == LONG_CODE then
+                code, buf, avail = ReadLongBits(distance, buf, avail)
+                if not code then return false end
+            else
+                local bits = dEntry % 16
+                if bits > avail then return false end
+                local p = pow2[bits]
+                buf = (buf - buf % p) / p
+                avail = avail - bits
+                code = (dEntry - bits) / 16
+            end
+            if code >= DISTANCE_CODES then return false end
+            local dIdx = code + 1
+            local dExtraBits = distExtra[dIdx]
+            local back = distBase[dIdx]
+            if dExtraBits > 0 then
+                if avail < dExtraBits then
+                    while avail <= 32 and pos <= length do
+                        buf = buf + byte(s, pos) * pow2[avail]
+                        pos = pos + 1
+                        avail = avail + 8
+                    end
+                    if avail < dExtraBits then return false end
+                end
+                local p = pow2[dExtraBits]
+                local extra = buf % p
+                buf = (buf - extra) / p
+                avail = avail - dExtraBits
+                back = back + extra
+            end
+            if back > emitted then return false end
+            emitted = emitted + run
+        end
+        if emitted > cap then return false end
+    end
+end
+
 -- A raw DEFLATE stream (RFC 1951) walked with zlib's acceptance rules, counting
 -- its output instead of building it: no memory grows with the stream. Returns
 -- the index of the stream's last byte, or nil for a stream zlib rejects or one
@@ -236,59 +356,21 @@ local function InflateCheck(s, cap)
         have = have - count
         return value
     end
-    local function ReadLong(code)
-        local count, rest = code.count, buffer
-        local value, firstCode, index = 0, 0, 0
-        for bits = 1, code.maxBits do
-            local bit = rest % 2
-            rest = (rest - bit) / 2
-            value = value + bit
-            local n = count[bits]
-            if value - n < firstCode then
-                if bits > have then return nil end
-                buffer, have = rest, have - bits
-                return code.sorted[index + value - firstCode]
-            end
-            index = index + n
-            firstCode = (firstCode + n) * 2
-            value = value * 2
-        end
-    end
     local function Read(code)
         if have < 15 then Fill() end
         local entry = code[buffer % code.size]
         if entry == nil then return nil end
-        if entry == LONG_CODE then return ReadLong(code) end
+        if entry == LONG_CODE then
+            local symbol, nextBuf, nextHave = ReadLongBits(code, buffer, have)
+            if not symbol then return nil end
+            buffer, have = nextBuf, nextHave
+            return symbol
+        end
         local bits = entry % 16
         if bits > have then return nil end
         buffer = (buffer - buffer % POW2[bits]) / POW2[bits]
         have = have - bits
         return (entry - bits) / 16
-    end
-
-    -- One compressed block up to its end-of-block code; true when it was valid.
-    local function Block(literal, distance)
-        while true do
-            local symbol = Read(literal)
-            if not symbol then return false end
-            if symbol < END_OF_BLOCK then
-                out = out + 1
-            elseif symbol == END_OF_BLOCK then
-                return true
-            else
-                local index = symbol - END_OF_BLOCK
-                if index > LENGTH_CODES then return false end
-                local extra = Bits(LENGTH_EXTRA[index])
-                if not extra then return false end
-                local run = LENGTH_BASE[index] + extra
-                local code = Read(distance)
-                if not code or code >= DISTANCE_CODES then return false end
-                local back = Bits(DIST_EXTRA[code + 1])
-                if not back or DIST_BASE[code + 1] + back > out then return false end
-                out = out + run
-            end
-            if out > cap then return false end
-        end
     end
 
     local final
@@ -316,7 +398,9 @@ local function InflateCheck(s, cap)
                 literal, distance = DynamicCodes(Bits, Read)
                 if not literal then return nil end
             end
-            if not Block(literal, distance) then return nil end
+            local ok
+            ok, buffer, have, position, out = InflateBlock(s, length, cap, literal, distance, buffer, have, position, out)
+            if not ok then return nil end
         else
             return nil
         end
@@ -337,6 +421,8 @@ local SIMPLE_VALUES = { [20] = true, [21] = true, [22] = true, [25] = true, [26]
 local function CborCheck(s, limits)
     local byte = string.byte
     local length, position, nodes, depth = #s, 1, 0, 0
+    local maxNodes, maxDepth = limits.nodes, limits.depth
+    local argBytes, simpleVals = ARGUMENT_BYTES, SIMPLE_VALUES
     local remaining, inMap = {}, {} -- per open container: items still to read; a map's alternate key and value
     while true do
         if position > length then return nil end
@@ -345,7 +431,7 @@ local function CborCheck(s, limits)
         local info = head % 32
         local major = (head - info) / 32
         nodes = nodes + 1
-        if nodes > limits.nodes or major == MAJOR_TEXT or major == MAJOR_TAG then return nil end
+        if nodes > maxNodes or major == MAJOR_TEXT or major == MAJOR_TAG then return nil end
         if depth > 0 then
             local left = remaining[depth]
             if inMap[depth] and left % 2 == 0 and major > MAJOR_BYTES then return nil end
@@ -353,14 +439,14 @@ local function CborCheck(s, limits)
         end
         local argument = info
         if info > 23 then
-            local width = ARGUMENT_BYTES[info]
+            local width = argBytes[info]
             if not width or position + width - 1 > length then return nil end
             argument = 0
             for at = position, position + width - 1 do argument = argument * 256 + byte(s, at) end
             position = position + width
         end
         if major == MAJOR_SIMPLE then
-            if not SIMPLE_VALUES[info] then return nil end
+            if not simpleVals[info] then return nil end
         elseif major == MAJOR_BYTES then
             if argument > length - position + 1 then return nil end
             position = position + argument
@@ -369,7 +455,7 @@ local function CborCheck(s, limits)
             if items > length - position + 1 then return nil end
             if items > 0 then
                 depth = depth + 1
-                if depth > limits.depth then return nil end
+                if depth > maxDepth then return nil end
                 remaining[depth], inMap[depth] = items, major == MAJOR_MAP
             end
         end
