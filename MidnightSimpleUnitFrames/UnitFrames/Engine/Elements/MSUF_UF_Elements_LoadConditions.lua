@@ -480,8 +480,9 @@ end
 LoadConditions.Routes = { basic = true, identity = true }
 UF.RegisterElement("LoadConditions", LoadConditions, { identity = true })
 
-function UF.RefreshVisibilityDrivers(unit)
-  return UF.RefreshElements(unit, { "LoadConditions" }, "MSUF_LOAD_CONDITIONS")
+local LOAD_CONDITIONS_ELEMENTS = { "LoadConditions" }
+function UF.RefreshVisibilityDrivers(unit, keepSpecs)
+  return UF.RefreshElements(unit, LOAD_CONDITIONS_ELEMENTS, "MSUF_LOAD_CONDITIONS", keepSpecs)
 end
 
 local function MSUF_RefreshAllUnitVisibilityDrivers()

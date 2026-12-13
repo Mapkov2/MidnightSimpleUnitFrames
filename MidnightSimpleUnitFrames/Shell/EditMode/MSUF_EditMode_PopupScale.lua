@@ -241,6 +241,19 @@ function EM2.AttachPopupScaleGrip(frame)
     PixelLayoutRegion(grip, "SetNormalTexture", "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     PixelLayoutRegion(grip, "SetHighlightTexture", "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     PixelLayoutRegion(grip, "SetPushedTexture", "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnEnter", function(self)
+        if not (GameTooltip and not GameTooltip:IsForbidden()) then return end
+        local own = EM2.HUDDock and EM2.HUDDock.OwnTooltip
+        if own then own(self, "ANCHOR_TOP", 0, 6) else GameTooltip:SetOwner(self, "ANCHOR_TOP", 0, 6) end
+        local L = MSUF.L
+        local function Tr(s) return (L and L[s]) or s end
+        GameTooltip:SetText(Tr("Resize popups"), 1, 1, 1)
+        GameTooltip:AddLine(Tr("Drag to resize Edit Mode popups. Right-click resets to 100%."), 0.72, 0.78, 0.90, true)
+        GameTooltip:Show()
+    end)
+    grip:SetScript("OnLeave", function()
+        if GameTooltip and not GameTooltip:IsForbidden() then GameTooltip:Hide() end
+    end)
 
     local finish
     local function update()

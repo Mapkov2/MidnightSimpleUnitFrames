@@ -3,6 +3,7 @@
 --- (MSUF_EditMode_Layout.lua). Elements and Compat load right after this file.
 local addonName, MSUF = ...
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/EditMode/MSUF_EditMode_Movers.lua")
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", "Shell/EditMode/MSUF_EditMode_Movers.lua", MSUF.Util)
 local ExportPublic = MSUF.ExportPublic
 local PublicGlobals = MSUF.PublicGlobals
 local LegacyTheme = MSUF.Optional("MSUF_THEME")
@@ -195,11 +196,26 @@ local function IsGroupMoverConfig(cfg)
         or popupType == "gf_priority"
 end
 
+local moverGeom = setmetatable({}, { __mode = "k" })
+local moverClamped = setmetatable({}, { __mode = "k" })
+local moverVisualState = setmetatable({}, { __mode = "k" })
+
 local function PositionMoverRegion(region, l, r, t, b)
     if not (region and l and r and t and b) then return false end
+    local w, h = max(2, round(r - l)), max(2, round(t - b))
+    local x, y = round(l), round(t - UIParent:GetHeight())
+    local cached = moverGeom[region]
+    if cached and cached.x == x and cached.y == y and cached.w == w and cached.h == h then
+        return true
+    end
+    if not cached then
+        cached = {}
+        moverGeom[region] = cached
+    end
+    cached.x, cached.y, cached.w, cached.h = x, y, w, h
     region:ClearAllPoints()
-    region:SetSize(max(2, round(r - l)), max(2, round(t - b)))
-    region:SetPoint("TOPLEFT", UIParent, "TOPLEFT", round(l), round(t - UIParent:GetHeight()))
+    region:SetSize(w, h)
+    region:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
     return true
 end
 
@@ -255,7 +271,13 @@ end
 
 local function SyncMoverToFrame(mover, frame, cfg)
     if not frame then return end
-    if mover.SetClampedToScreen then mover:SetClampedToScreen(not IsGroupMoverConfig(cfg)) end
+    if mover.SetClampedToScreen then
+        local clamp = not IsGroupMoverConfig(cfg)
+        if moverClamped[mover] ~= clamp then
+            moverClamped[mover] = clamp
+            mover:SetClampedToScreen(clamp)
+        end
+    end
     local l, r, t, b
     if cfg and type(cfg.getMoverBounds) == "function" then
         l, r, t, b = cfg.getMoverBounds()
@@ -320,7 +342,7 @@ local function SelectDraggedMover(key, cfg)
 end
 
 local function ConfigureMoverVisuals(mover, key, cfg, th)
-    local coordFS = PixelLayoutRegion(mover:CreateFontString(nil, "OVERLAY"))
+    local coordFS = PixelLayoutLeaf(mover:CreateFontString(nil, "OVERLAY"))
     coordFS:SetFont(FONT, FontSize("micro"), "OUTLINE")
     coordFS:SetPoint("TOP", mover, "BOTTOM", 0, -2)
     coordFS:SetTextColor(th.titleR, th.titleG, th.titleB, 0.90)
@@ -330,6 +352,7 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
     mover:SetScript("OnEnter", function(self)
         if self._dragging then return end
         local t = T()
+        moverVisualState[self] = nil
         self._bg:SetColorTexture(t.bgR+0.05, t.bgG+0.05, t.bgB+0.08, 0.75)
         self._brd:SetBackdropBorderColor(t.titleR, t.titleG, t.titleB, 0.80)
         if self._label:IsShown() then self._label:SetTextColor(1, 1, 1, 1) end
@@ -343,6 +366,7 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
         if self._label:IsShown() then self._label:SetTextColor(t.textR, t.textG, t.textB, 0.85) end
         --- Hover may temporarily expose the mover chrome. Restore the current
         --- preview/non-preview presentation instead of leaving that chrome behind.
+        moverVisualState[self] = nil
         self:UpdateLabelVisibility()
         if EM2.Focus and EM2.Focus.ClearHover then
             EM2.Focus.ClearHover("mover")
@@ -352,31 +376,37 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
     --- Unit movers keep the name-position label visible while preview frames are
     --- active so hidden/offset name text can still be inspected.
     function mover:UpdateLabelVisibility()
-        if self._label then self._label:SetText(MoverLabelText(key, cfg)) end
-        if PublicGlobals.MSUF_PreviewTestMode
-            and not (PublicGlobals.MSUF_InCombat or (InCombatLockdown and InCombatLockdown())) then
-            if cfg.externalPublicElement or cfg.popupType == "resource" then
-                --- Resources can be only a few pixels tall or use a hidden
-                --- layout anchor. Keep their drag surface visible in preview.
-                self._label:Show()
+        local labelText = MoverLabelText(key, cfg)
+        local previewMode = PublicGlobals.MSUF_PreviewTestMode
+            and not (PublicGlobals.MSUF_InCombat or (InCombatLockdown and InCombatLockdown()))
+        local visibleBox = not previewMode or cfg.externalPublicElement or cfg.popupType == "resource"
+        local showLabel = visibleBox or (cfg.popupType == "unit" and key ~= "boss" and key ~= "arena" and not self._dragging)
+        local cached = moverVisualState[self]
+        if cached and cached.text == labelText and cached.showLabel == showLabel and cached.visibleBox == visibleBox then
+            return
+        end
+        if not cached then
+            cached = {}
+            moverVisualState[self] = cached
+        end
+        if self._label then
+            if cached.text ~= labelText then self._label:SetText(labelText) end
+            if cached.showLabel ~= showLabel then
+                if showLabel then self._label:Show() else self._label:Hide() end
+            end
+        end
+        if cached.visibleBox ~= visibleBox then
+            if visibleBox then
                 self._bg:SetColorTexture(th.bgR, th.bgG, th.bgB, 0.55)
                 self._brd:SetBackdropBorderColor(th.edgeR, th.edgeG, th.edgeB, 0.60)
-                return
-            end
-            if cfg.popupType == "unit" and key ~= "boss" and key ~= "arena" and not self._dragging then
-                self._label:Show()
             else
-                self._label:Hide()
+                self._bg:SetColorTexture(0, 0, 0, 0)
+                --- The mover remains the full mouse hit surface; the live preview is
+                --- the only drag visual, so no detached rectangle can leak through.
+                self._brd:SetBackdropBorderColor(th.edgeR, th.edgeG, th.edgeB, 0)
             end
-            self._bg:SetColorTexture(0, 0, 0, 0)
-            --- The mover remains the full mouse hit surface; the live preview is
-            --- the only drag visual, so no detached rectangle can leak through.
-            self._brd:SetBackdropBorderColor(th.edgeR, th.edgeG, th.edgeB, 0)
-        else
-            self._label:Show()
-            self._bg:SetColorTexture(th.bgR, th.bgG, th.bgB, 0.55)
-            self._brd:SetBackdropBorderColor(th.edgeR, th.edgeG, th.edgeB, 0.60)
         end
+        cached.text, cached.showLabel, cached.visibleBox = labelText, showLabel, visibleBox
     end
 
 end
@@ -385,7 +415,7 @@ end
 local function CreateMoverChrome(key, cfg)
     local th = T()
 
-    local mover = PixelLayoutRegion(CreateFrame("Button", nil, moverParent), true)
+    local mover = PixelLayoutLeaf(CreateFrame("Button", nil, moverParent), true)
     mover:SetSize(100, 30)
     mover:SetFrameStrata("FULLSCREEN")
     mover:SetFrameLevel(cfg.popupType == "castbar" and 340 or cfg.popupType == "resource" and 330 or 300)
@@ -394,9 +424,10 @@ local function CreateMoverChrome(key, cfg)
     if mover.RegisterForClicks then mover:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     mover:EnableMouse(true)
     mover:SetClampedToScreen(true)
+    moverClamped[mover] = true
     mover._barKey = key
 
-    local bg = PixelLayoutRegion(mover:CreateTexture(nil, "BACKGROUND"))
+    local bg = PixelLayoutLeaf(mover:CreateTexture(nil, "BACKGROUND"))
     bg:SetAllPoints()
     bg:SetColorTexture(th.bgR, th.bgG, th.bgB, 0.55)
     mover._bg = bg
@@ -408,18 +439,20 @@ local function CreateMoverChrome(key, cfg)
     brd:SetBackdropBorderColor(th.edgeR, th.edgeG, th.edgeB, 0.60)
     mover._brd = brd
 
-    local label = PixelLayoutRegion(mover:CreateFontString(nil, "OVERLAY"))
+    local label = PixelLayoutLeaf(mover:CreateFontString(nil, "OVERLAY"))
     label:SetFont(FONT, FontSize("caption"), "OUTLINE")
     label:SetPoint("CENTER")
     label:SetTextColor(th.textR, th.textG, th.textB, 0.85)
-    label:SetText(MoverLabelText(key, cfg))
+    local initialLabel = MoverLabelText(key, cfg)
+    label:SetText(initialLabel)
     mover._label = label
+    moverVisualState[mover] = { text = initialLabel, showLabel = true, visibleBox = true }
 
     ConfigureMoverVisuals(mover, key, cfg, th)
     return mover
 end
 
-local function CreateMover(key, cfg)
+local function CreateMover(key, cfg, deferSync)
     local mover = CreateMoverChrome(key, cfg)
 
     --- Drag ? delegate to Ticker
@@ -443,6 +476,7 @@ local function CreateMover(key, cfg)
             return false
         end
         self._dragging = true
+        moverGeom[self] = nil
         if type(GetCursorPosition) == "function" then
             self._msufDragCursorX, self._msufDragCursorY = GetCursorPosition()
         else
@@ -468,6 +502,8 @@ local function CreateMover(key, cfg)
         StopPendingDrag(self)
         if not self._dragging then return false end
         self._dragging = false
+        moverGeom[self] = nil
+        moverVisualState[self] = nil
         self._coordFS:Hide()
 
         if EM2.Snap and EM2.Snap.HideGuides then EM2.Snap.HideGuides() end
@@ -484,6 +520,7 @@ local function CreateMover(key, cfg)
         self._bg:SetColorTexture(t.bgR, t.bgG, t.bgB, 0.55)
         self._brd:SetBackdropBorderColor(t.edgeR, t.edgeG, t.edgeB, 0.60)
         self._label:SetTextColor(t.textR, t.textG, t.textB, 0.85)
+        moverVisualState[self] = nil
         self:UpdateLabelVisibility()
         --- A steady click still jitters a pixel or two while the Ticker's
         --- commit threshold is 0.5px — without a click slop the follow-up
@@ -557,8 +594,10 @@ local function CreateMover(key, cfg)
     end)
 
     movers[key] = mover
-    local frame = cfg.getFrame and cfg.getFrame()
-    if frame then SyncMoverToFrame(mover, frame, cfg) end
+    if not deferSync then
+        local frame = cfg.getFrame and cfg.getFrame()
+        if frame then SyncMoverToFrame(mover, frame, cfg) end
+    end
     return mover
 end
 
@@ -568,14 +607,14 @@ local function SyncRegisteredMovers(reg)
     for k, c in pairs(reg) do
         local enabled = not c.isEnabled or c.isEnabled() ~= false
         local f = enabled and c.getFrame and c.getFrame()
-        if enabled and not movers[k] and (c.popupType ~= "resource" or f) then CreateMover(k, c) end
+        if enabled and not movers[k] and (c.popupType ~= "resource" or f) then CreateMover(k, c, true) end
         local m = movers[k]
         if m then
             if f then
                 SyncMoverToFrame(m, f, c)
-                m:Show()
+                if not m:IsShown() then m:Show() end
                 m:UpdateLabelVisibility()
-            else
+            elseif m:IsShown() then
                 m:Hide()
             end
         end
@@ -621,6 +660,9 @@ function Movers.Remove(key)
         region:Hide()
         if region.EnableMouse then region:EnableMouse(false) end
     end
+    moverGeom[mover] = nil
+    moverClamped[mover] = nil
+    moverVisualState[mover] = nil
     movers[key] = nil
     return true
 end

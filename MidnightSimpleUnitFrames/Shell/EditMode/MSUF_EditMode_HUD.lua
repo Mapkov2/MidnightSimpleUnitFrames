@@ -88,7 +88,7 @@ function HUD.SetStatus(text, kind, seconds)
     end)
 end
 
-local function ApplyDockLayout()
+local function ApplyDockLayout(skipControls)
     if not (hudFrame and UIParent) then return end
     local state = EnsureDockState()
     local dock = state.dock
@@ -114,8 +114,8 @@ local function ApplyDockLayout()
         DockUI.inspectorCompact = true
         local historyHeight = LayoutClusterColumn(DockUI.historyContainer, DockUI.row2 or {})
         local primaryHeight = LayoutClusterColumn(DockUI.primaryContainer, DockUI.row1 or {})
-        local totalHeight = min(screenH - 32, 38 + 34 + historyHeight + primaryHeight + 78)
-        hudFrame:SetSize(DOCK_VERTICAL_W, max(390, totalHeight))
+        local totalHeight = min(screenH - 32, 38 + 34 + 28 + historyHeight + primaryHeight + 78)
+        hudFrame:SetSize(DOCK_VERTICAL_W, max(418, totalHeight))
         DockUI.AnchorDock(dock, edge)
 
         DockUI.grip:SetSize(58, 16)
@@ -123,8 +123,10 @@ local function ApplyDockLayout()
         DockUI.logo:SetSize(30, 30)
         DockUI.logo:SetPoint("TOP", DockUI.grip, "BOTTOM", 0, -4)
         DockUI.title:Hide()
-        DockUI.contextBtn:Hide()
-        DockUI.historyContainer:SetPoint("TOP", DockUI.logo, "BOTTOM", 0, -7)
+        DockUI.contextBtn:Show()
+        DockUI.contextBtn:SetSize(58, 22)
+        DockUI.contextBtn:SetPoint("TOP", DockUI.logo, "BOTTOM", 0, -4)
+        DockUI.historyContainer:SetPoint("TOP", DockUI.contextBtn, "BOTTOM", 0, -6)
         DockUI.primaryContainer:SetPoint("TOP", DockUI.historyContainer, "BOTTOM", 0, -7)
         exitBtn:SetSize(58, 28)
         exitBtn:SetPoint("BOTTOM", hudFrame, "BOTTOM", 0, 8)
@@ -211,7 +213,7 @@ local function ApplyDockLayout()
     RefreshDockContext()
     PlacePositionPopup()
     if DockUI.positionPopup and DockUI.positionPopup:IsShown() then RefreshPositionPopup() end
-    if hudFrame:IsShown() and HUD.RefreshControls then
+    if not skipControls and hudFrame:IsShown() and HUD.RefreshControls then
         selectionLastText = nil
         HUD.RefreshControls(true)
     end
@@ -457,7 +459,7 @@ local function BuildPreviewCluster()
     FinishCluster(previewCluster, previewItems, CLUSTER_H, -7)
 end
 
-local function RefreshPreviewCluster()
+local function RefreshPreviewCluster(skipLayout)
     local db = MSUF_DB
     local advanced = db and db.general and db.general.hideAdvancedMenu == false or false
     if DockUI.advancedHUD == advanced then return end
@@ -475,7 +477,7 @@ local function RefreshPreviewCluster()
     auraBtn:Show()
     items[#items + 1] = auraBtn
     FinishCluster(DockUI.previewCluster, items, CLUSTER_H, -7)
-    ApplyDockLayout()
+    if not skipLayout then ApplyDockLayout(true) end
 end
 
 local function BuildLayoutCluster()
@@ -491,20 +493,38 @@ local function BuildLayoutCluster()
 
     gridWidget, stepFS = AddAdjustWidget(layoutItems, layoutCluster, 72, CLUSTER_BTN_H, true, function(_, d)
         if not EM2.Grid then return end
-        EM2.Grid.SetGridStep(max(4, min(80, EM2.Grid.GetGridStep() + d * 4)))
+        EM2.Grid.SetGridStep(max(8, min(64, EM2.Grid.GetGridStep() + d * 4)))
         HUD.RefreshControls()
     end, function(_, button)
-        if button ~= "LeftButton" or not EM2.Grid or not EM2.Grid.ToggleEnabled then return end
+        if not EM2.Grid then return end
+        if button == "RightButton" then
+            local cur = EM2.Grid.GetGridStep()
+            local nextStep = cur < 16 and 16 or cur < 32 and 32 or cur < 64 and 64 or 8
+            EM2.Grid.SetGridStep(nextStep)
+            HUD.RefreshControls()
+            return
+        end
+        if button ~= "LeftButton" or not EM2.Grid.ToggleEnabled then return end
         EM2.Grid.ToggleEnabled()
         HUD.SetStatus(HelpText((not EM2.Grid.GetEnabled or EM2.Grid.GetEnabled()) and "EM_GRID_ON" or "EM_GRID_OFF"), "info")
         HUD.RefreshControls()
-    end, "Left-click to toggle grid lines.\nScroll to adjust spacing.")
+    end, "Left-click: toggle grid lines.\nRight-click or scroll: adjust spacing.")
 
     bgWidget, alphaFS = AddAdjustWidget(layoutItems, layoutCluster, 68, CLUSTER_BTN_H, false, function(_, d)
         if not EM2.Grid then return end
-        EM2.Grid.SetBgAlpha(max(0, min(1, EM2.Grid.GetBgAlpha() + d * 0.05)))
+        EM2.Grid.SetBgAlpha(max(0, min(0.85, EM2.Grid.GetBgAlpha() + d * 0.05)))
         HUD.RefreshControls()
-    end, nil, "Background overlay opacity.\nScroll to adjust.")
+    end, function(_, button)
+        if not EM2.Grid then return end
+        local cur = EM2.Grid.GetBgAlpha()
+        if button == "RightButton" then
+            EM2.Grid.SetBgAlpha(cur > 0.01 and 0 or 0.50)
+        else
+            local nextAlpha = cur < 0.24 and 0.25 or cur < 0.49 and 0.50 or cur < 0.74 and 0.75 or 0
+            EM2.Grid.SetBgAlpha(nextAlpha)
+        end
+        HUD.RefreshControls()
+    end, "Background overlay opacity.\nLeft-click, right-click or scroll to adjust.")
 
     resetBtn = AddRowButton(layoutItems, layoutCluster, "Reset", 56, CLUSTER_BTN_H, "caption", function()
         HUD.ResetCurrentPosition()
@@ -700,6 +720,27 @@ local function AttachDockHovers()
     end
 end
 
+local function RestoreHUDKeyboardPropagation(frame)
+    if not (frame and frame.SetPropagateKeyboardInput) then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    frame._msufKbdPropagateSuppressed = nil
+    frame:SetPropagateKeyboardInput(true)
+end
+
+local function HasHigherOrModalOverlayOpen()
+    local popups = EM2.Popups
+    if popups and popups.IsAnyOpen and popups.IsAnyOpen() then return true end
+    local cf = MSUF.Optional("MSUF_EM2_CancelConfirm")
+    if cf and cf.IsShown and cf:IsShown() then return true end
+    local anchorPicker = MSUF.Optional("MSUF_AnchorPicker")
+    if anchorPicker and anchorPicker.IsShown and anchorPicker:IsShown() then return true end
+    local ui = MSUF.UI
+    if ui and ui.HasOpenPrompt and ui.HasOpenPrompt() then return true end
+    local menuFrame = MSUF.MSUF2 and MSUF.MSUF2.frame
+    if menuFrame and menuFrame.IsShown and menuFrame:IsShown() then return true end
+    return false
+end
+
 local function EnsureHUD()
     if hudFrame then return false end
     RefreshHUDTheme()
@@ -732,6 +773,50 @@ local function EnsureHUD()
         end
     end)
     DockUI.AttachToolbar(hudFrame, row2Frame, ApplyDockLayout)
+    if hudFrame.EnableKeyboard and hudFrame.SetScript then
+        hudFrame:EnableKeyboard(true)
+        if hudFrame.SetPropagateKeyboardInput then hudFrame:SetPropagateKeyboardInput(true) end
+        hudFrame:SetScript("OnKeyDown", function(self, key)
+            if InCombatLockdown and InCombatLockdown() then return end
+            if GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() then
+                RestoreHUDKeyboardPropagation(self)
+                return
+            end
+            local handled = false
+            local ctrl = IsControlKeyDown and IsControlKeyDown()
+            if key == "ESCAPE" then
+                if not HasHigherOrModalOverlayOpen() then
+                    local picker = DockUI.framePicker
+                    if picker and picker.IsShown and picker:IsShown() then
+                        HUD.CloseFramePicker()
+                    elseif EM2.State then
+                        EM2.State.Exit("hud_escape")
+                    end
+                    handled = true
+                end
+            elseif ctrl and key == "Z" then
+                if IsShiftKeyDown and IsShiftKeyDown() then
+                    if redoBtn then redoBtn:Click() end
+                elseif undoBtn then
+                    undoBtn:Click()
+                end
+                handled = true
+            elseif ctrl and key == "Y" then
+                if redoBtn then redoBtn:Click() end
+                handled = true
+            end
+            if self.SetPropagateKeyboardInput then
+                self._msufKbdPropagateSuppressed = handled or nil
+                self:SetPropagateKeyboardInput(not handled)
+            end
+            if handled and C_Timer and C_Timer.After then
+                C_Timer.After(0, function() RestoreHUDKeyboardPropagation(self) end)
+            end
+        end)
+        hudFrame:SetScript("OnKeyUp", function(self)
+            if self._msufKbdPropagateSuppressed then RestoreHUDKeyboardPropagation(self) end
+        end)
+    end
     return true
 end
 
@@ -871,12 +956,15 @@ function HUD.Show()
     --- calls it again while the toolbar is already on screen, which must not
     --- replay the slide.
     local entering = not hudFrame:IsShown()
+    RestoreHUDKeyboardPropagation(hudFrame)
     hudFrame:Show()
     if row2Frame then
         row2Frame:Show()
     end
-    ApplyDockLayout()
+    RefreshPreviewCluster(true)
+    ApplyDockLayout(true)
     DockUI.ScheduleLayoutSettle()
+    selectionLastText = nil
     HUD.RefreshControls(true)
     SetLayoutEventsEnabled(true)
     SetDockExpanded(true)
@@ -897,6 +985,7 @@ function HUD.Hide()
         row2Frame:Hide()
     end
     if hudFrame then
+        RestoreHUDKeyboardPropagation(hudFrame)
         hudFrame:Hide()
     end
     --- Stop after hiding so completion cannot schedule more dock work.

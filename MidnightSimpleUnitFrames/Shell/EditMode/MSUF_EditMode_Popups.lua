@@ -1021,7 +1021,7 @@ end
 local function BuildResourcePopup()
     if resourceFrame then return resourceFrame end
     resourceFrame = Quick.CreateShell("MSUF_EM2_ResourcePopup", {
-        width = 560, height = 285, title = "Class resource",
+        width = 560, height = 315, title = "Class resource",
         liveStatus = true, hoverSource = "resource-popup", blocker = BlockConfigCombatLocked,
     })
     Quick.ValuePairAt(resourceFrame, resourceFrame, 20, -64,
@@ -1033,6 +1033,19 @@ local function BuildResourcePopup()
         ApplyResource, toggleOpts)
     resourceFrame.anchorBtn = Quick.ToggleAt(resourceFrame, "Attach to class resource", 262, -165, 210, 30,
         ApplyResource, toggleOpts)
+    resourceFrame.settingsBtn = Quick.ButtonAt(resourceFrame, "Open settings", 20, -210, 190, 28, function()
+        local cfg = ResourceConfig()
+        if not cfg then return end
+        local page = cfg.resourceKind == "classpower" and "classpower" or UnitPageKey(cfg.resourceUnit or "player")
+        if U.SetMenuFocusRequest then
+            U.SetMenuFocusRequest({
+                key = cfg.resourceKind == "classpower" and "classpower" or (cfg.resourceUnit or "player"),
+                component = cfg.resourceKind == "power" and "power" or "frame",
+                pageKey = page, source = "unit-popup", explicit = true,
+            })
+        end
+        Quick.OpenPage(page, resourceFrame)
+    end, { hoverWash = true })
     if Quick.AddFooterControls then
         Quick.AddFooterControls(resourceFrame, {
             anchor = "BOTTOM", bottomGap = 12,

@@ -380,12 +380,14 @@ do
     ExportPublic("MSUF_SyncAllUnitPreviews", SyncAllUnitPreviewsWithPipelineWrappers)
 
     local asyncPreviewSerial = 0
-    local function SyncAllUnitPreviewsAsync()
+    local function SyncAllUnitPreviewsAsync(opts)
         asyncPreviewSerial = asyncPreviewSerial + 1
         local serial = asyncPreviewSerial
         local active = previewState.unitPage == true
         local editOn = EM2.State and EM2.State.IsActive()
         local want = active and editOn
+        local skipVisibility = type(opts) == "table" and opts.skipVisibility == true and want
+        local fromEnter = type(opts) == "table" and opts.fromEnter == true and want
 
         if IsConfigCombatLocked() then
             StopPreviewTestModes()
@@ -416,32 +418,37 @@ do
 
         -- Advancing from the scheduler's snapshot admits one phase per frame,
         -- even after a hitch has made all the former timer deadlines overdue.
+        local deferFamilyAuras = want and { deferAuras = true } or nil
         local phases = {
-            function() MSUF.Require("MSUF_SyncBossUnitframePreviewWithUnitEdit", CALLER)() end,
-            function() MSUF.Require("MSUF_SyncArenaUnitframePreviewWithUnitEdit", CALLER)() end,
-            function() MSUF.Require("MSUF_RefreshAllUnitVisibilityDrivers", CALLER)(want) end,
-            function() ForPreviewFrames(ReforcePreviewFrame, want) end,
-            SyncCastbarPreviewTests,
-            function()
-                local a3 = MSUF and MSUF.MSUF_Auras3
-                if a3 and type(a3.RefreshEditPreview) == "function" then
-                    a3.RefreshEditPreview()
-                elseif a3 and type(a3.RefreshAll) == "function" then
-                    a3.RefreshAll()
-                end
-            end,
-            function()
-                SchedulePreviewMoverSync(0.02)
-                if want then
+            function() MSUF.Require("MSUF_SyncBossUnitframePreviewWithUnitEdit", CALLER)(deferFamilyAuras) end,
+            function() MSUF.Require("MSUF_SyncArenaUnitframePreviewWithUnitEdit", CALLER)(deferFamilyAuras) end,
+        }
+        if not skipVisibility then
+            phases[#phases + 1] = function() MSUF.Require("MSUF_RefreshAllUnitVisibilityDrivers", CALLER)(want) end
+        end
+        phases[#phases + 1] = function() ForPreviewFrames(ReforcePreviewFrame, want) end
+        phases[#phases + 1] = SyncCastbarPreviewTests
+        phases[#phases + 1] = function()
+            local a3 = MSUF and MSUF.MSUF_Auras3
+            if a3 and type(a3.RefreshEditPreview) == "function" then
+                a3.RefreshEditPreview()
+            elseif a3 and type(a3.RefreshAll) == "function" then
+                a3.RefreshAll()
+            end
+        end
+        phases[#phases + 1] = function()
+            SchedulePreviewMoverSync(0.02)
+            if want then
+                if not fromEnter then
                     MSUF_EM2_SchedulePreviewReforce()
                     ScheduleReforce(0.05)
                     ScheduleReforce(0.20)
-                    InstallPipelineWrappers()
-                else
-                    UninstallPipelineWrappers()
                 end
-            end,
-        }
+                InstallPipelineWrappers()
+            else
+                UninstallPipelineWrappers()
+            end
+        end
         local phase = 0
         local function Step()
             if not Alive() then return end

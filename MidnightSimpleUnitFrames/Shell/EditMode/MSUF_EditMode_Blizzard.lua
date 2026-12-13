@@ -1267,7 +1267,7 @@ local function SessionChanged(enabled)
         --- move.
         InvalidateLayoutCache()
         if Enabled() and Blizzard() and not InCombat() and not EditModeRuleBlocked() then
-            if not ActiveLayout() then OpenLayoutDialog() else OfferReload(true) end
+            if ActiveLayout() then OfferReload(true) end
         end
     end
     local container = SystemFrame(systemEnum.HudTooltip)

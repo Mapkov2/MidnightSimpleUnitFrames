@@ -6,6 +6,7 @@
 --- (MSUF_EditMode_Layout.lua).
 local _, MSUF = ...
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/EditMode/MSUF_EditMode_Layout_Grid.lua")
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", "Shell/EditMode/MSUF_EditMode_Layout_Grid.lua", MSUF.Util)
 local ExportPublic = MSUF.ExportPublic
 
 local EM2 = MSUF.Optional("MSUF_EM2")
@@ -120,8 +121,19 @@ local function GetGridStyle()
     return r, g, b, lineAlpha, crossAlpha, pipAlpha, shadowAlpha
 end
 
+local lastCenterR, lastCenterG, lastCenterB, lastCrossAlpha, lastPipAlpha, lastCenterShadowAlpha
+local lastCenterShown
+local lastBgR, lastBgG, lastBgB, lastBgAlpha
+
 local function ApplyGridVisibility()
     local r, g, b, _, crossAlpha, pipAlpha, shadowAlpha = GetGridStyle()
+    if lastCenterR == r and lastCenterG == g and lastCenterB == b
+        and lastCrossAlpha == crossAlpha and lastPipAlpha == pipAlpha
+        and lastCenterShadowAlpha == shadowAlpha then
+        return
+    end
+    lastCenterR, lastCenterG, lastCenterB = r, g, b
+    lastCrossAlpha, lastPipAlpha, lastCenterShadowAlpha = crossAlpha, pipAlpha, shadowAlpha
     if crossVShadow then crossVShadow:SetColorTexture(0, 0, 0, shadowAlpha) end
     if crossHShadow then crossHShadow:SetColorTexture(0, 0, 0, shadowAlpha) end
     if pipVShadow then pipVShadow:SetColorTexture(0, 0, 0, shadowAlpha + 0.10) end
@@ -133,6 +145,9 @@ local function ApplyGridVisibility()
 end
 
 local function SetCenterGridShown(shown)
+    shown = shown == true
+    if lastCenterShown == shown then return end
+    lastCenterShown = shown
     local method = shown and "Show" or "Hide"
     if crossVShadow then crossVShadow[method](crossVShadow) end
     if crossHShadow then crossHShadow[method](crossHShadow) end
@@ -145,7 +160,7 @@ local function SetCenterGridShown(shown)
 end
 
 local function CreateCenterLine(vertical, thickness, subLevel)
-    local tex = PixelLayoutRegion(gridFrame:CreateTexture(nil, "BACKGROUND", nil, subLevel))
+    local tex = PixelLayoutLeaf(gridFrame:CreateTexture(nil, "BACKGROUND", nil, subLevel))
     if vertical then
         tex:SetWidth(thickness)
         tex:SetPoint("TOP", UIParent, "TOP", 0, 0)
@@ -159,7 +174,7 @@ local function CreateCenterLine(vertical, thickness, subLevel)
 end
 
 local function CreateCenterPip(vertical, thickness, length, subLevel)
-    local tex = PixelLayoutRegion(gridFrame:CreateTexture(nil, "BACKGROUND", nil, subLevel))
+    local tex = PixelLayoutLeaf(gridFrame:CreateTexture(nil, "BACKGROUND", nil, subLevel))
     if vertical then
         tex:SetWidth(thickness)
         tex:SetHeight(length)
@@ -184,10 +199,12 @@ local function EnsureGridFrame()
     end)
 
     --- Background overlay
-    bgTex = PixelLayoutRegion(gridFrame:CreateTexture(nil, "BACKGROUND", nil, -8))
+    bgTex = PixelLayoutLeaf(gridFrame:CreateTexture(nil, "BACKGROUND", nil, -8))
     bgTex:SetAllPoints()
     local th = T()
-    bgTex:SetColorTexture(th.bgR, th.bgG, th.bgB, GetBgAlpha())
+    local alpha = GetBgAlpha()
+    lastBgR, lastBgG, lastBgB, lastBgAlpha = th.bgR, th.bgG, th.bgB, alpha
+    bgTex:SetColorTexture(th.bgR, th.bgG, th.bgB, alpha)
 
     --- Center crosshair (accent colored, full screen length)
     crossVShadow = CreateCenterLine(true, 3, -6)
@@ -209,39 +226,56 @@ local function EnsureGridFrame()
 end
 
 --- Grid line rebuild (pooled textures, no GC)
+local lastGridW, lastGridH, lastGridStep
+local lastGridR, lastGridG, lastGridB, lastGridAlpha, lastGridShadowAlpha
+local gridColorGen, gridShadowGen = 0, 0
+local lineColorGen, lineShadowGen = {}, {}
+
+local function InvalidateGridCache()
+    lastGridW = nil
+end
+
 local function GetLine(idx)
     local tex = lines[idx]
     if not tex then
-        tex = PixelLayoutRegion(gridFrame:CreateTexture(nil, "BACKGROUND", nil, -5))
+        tex = PixelLayoutLeaf(gridFrame:CreateTexture(nil, "BACKGROUND", nil, -5))
         lines[idx] = tex
+        return tex, true
     end
-    return tex
+    return tex, false
 end
 
 local function GetLineShadow(idx)
     local tex = lineShadows[idx]
     if not tex then
-        tex = PixelLayoutRegion(gridFrame:CreateTexture(nil, "BACKGROUND", nil, -6))
+        tex = PixelLayoutLeaf(gridFrame:CreateTexture(nil, "BACKGROUND", nil, -6))
         lineShadows[idx] = tex
+        return tex, true
     end
-    return tex
+    return tex, false
 end
 
-local function HideGridLines()
-    for i = 1, lineCount do
+local function HideGridLines(fromIndex)
+    for i = fromIndex or 1, lineCount do
         if lines[i] then lines[i]:Hide() end
         if lineShadows[i] then lineShadows[i]:Hide() end
     end
 end
 
-local function DrawGridLine(idx, vertical, pos, lineR, lineG, lineB, lineAlpha, shadowAlpha)
-    local shadow = GetLineShadow(idx)
-    shadow:ClearAllPoints()
-    shadow:SetColorTexture(0, 0, 0, shadowAlpha)
+local function DrawGridLine(idx, vertical, pos, lineR, lineG, lineB, lineAlpha, shadowAlpha, prevCount)
+    local shadow, shadowNew = GetLineShadow(idx)
+    if not shadowNew then shadow:ClearAllPoints() end
+    if shadowNew or lineShadowGen[idx] ~= gridShadowGen then
+        shadow:SetColorTexture(0, 0, 0, shadowAlpha)
+        lineShadowGen[idx] = gridShadowGen
+    end
 
-    local tex = GetLine(idx)
-    tex:ClearAllPoints()
-    tex:SetColorTexture(lineR, lineG, lineB, lineAlpha)
+    local tex, texNew = GetLine(idx)
+    if not texNew then tex:ClearAllPoints() end
+    if texNew or lineColorGen[idx] ~= gridColorGen then
+        tex:SetColorTexture(lineR, lineG, lineB, lineAlpha)
+        lineColorGen[idx] = gridColorGen
+    end
 
     if vertical then
         shadow:SetWidth(3)
@@ -259,8 +293,8 @@ local function DrawGridLine(idx, vertical, pos, lineR, lineG, lineB, lineAlpha, 
         tex:SetPoint("TOPRIGHT", gridFrame, "TOPRIGHT", 0, -pos)
     end
 
-    shadow:Show()
-    tex:Show()
+    if shadowNew or idx > prevCount then shadow:Show() end
+    if texNew or idx > prevCount then tex:Show() end
 end
 
 function RebuildLines()
@@ -271,7 +305,8 @@ function RebuildLines()
     local lineR, lineG, lineB, lineAlpha, _, _, shadowAlpha = GetGridStyle()
 
     if not GetGridEnabled() then
-        HideGridLines()
+        InvalidateGridCache()
+        HideGridLines(1)
         SetCenterGridShown(false)
         lineCount = 0
         return
@@ -279,12 +314,26 @@ function RebuildLines()
 
     ApplyGridVisibility()
     SetCenterGridShown(true)
-    HideGridLines()
 
     if w <= 0 or h <= 0 then
+        InvalidateGridCache()
+        HideGridLines(1)
         lineCount = 0
         return
     end
+
+    if lastGridW == w and lastGridH == h and lastGridStep == step
+        and lastGridR == lineR and lastGridG == lineG and lastGridB == lineB
+        and lastGridAlpha == lineAlpha and lastGridShadowAlpha == shadowAlpha then
+        return
+    end
+    if lastGridR ~= lineR or lastGridG ~= lineG or lastGridB ~= lineB or lastGridAlpha ~= lineAlpha then
+        gridColorGen = gridColorGen + 1
+    end
+    if lastGridShadowAlpha ~= shadowAlpha then
+        gridShadowGen = gridShadowGen + 1
+    end
+    local prevCount = lineCount
 
     local idx = 0
     local cx = floor(w / 2)
@@ -292,7 +341,7 @@ function RebuildLines()
 
     local function AddLine(vertical, pos)
         idx = idx + 1
-        DrawGridLine(idx, vertical, pos, lineR, lineG, lineB, lineAlpha, shadowAlpha)
+        DrawGridLine(idx, vertical, pos, lineR, lineG, lineB, lineAlpha, shadowAlpha, prevCount)
     end
 
     --- Vertical lines from center outward
@@ -319,7 +368,10 @@ function RebuildLines()
         y = y + step
     end
 
+    if idx < prevCount then HideGridLines(idx + 1) end
     lineCount = idx
+    lastGridW, lastGridH, lastGridStep = w, h, step
+    lastGridR, lastGridG, lastGridB, lastGridAlpha, lastGridShadowAlpha = lineR, lineG, lineB, lineAlpha, shadowAlpha
 end
 
 --- Public API
@@ -327,7 +379,11 @@ function Grid.Show()
     EnsureGridFrame()
     local entering = not gridFrame:IsShown()
     local th = T()
-    bgTex:SetColorTexture(th.bgR, th.bgG, th.bgB, GetBgAlpha())
+    local alpha = GetBgAlpha()
+    if lastBgR ~= th.bgR or lastBgG ~= th.bgG or lastBgB ~= th.bgB or lastBgAlpha ~= alpha then
+        lastBgR, lastBgG, lastBgB, lastBgAlpha = th.bgR, th.bgG, th.bgB, alpha
+        bgTex:SetColorTexture(th.bgR, th.bgG, th.bgB, alpha)
+    end
     RebuildLines()
     gridFrame:Show()
     if entering then EM2.Util.PlayEntryFade(gridFrame) end
@@ -347,10 +403,11 @@ function Grid.IsShown()
 end
 
 function Grid.SetBgAlpha(v)
-    v = max(0.05, min(0.85, v))
+    v = max(0, min(0.85, v))
     SetBgAlpha(v)
     if bgTex then
         local th = T()
+        lastBgR, lastBgG, lastBgB, lastBgAlpha = th.bgR, th.bgG, th.bgB, v
         bgTex:SetColorTexture(th.bgR, th.bgG, th.bgB, v)
     end
     ApplyGridVisibility()

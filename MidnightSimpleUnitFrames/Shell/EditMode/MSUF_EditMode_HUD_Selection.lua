@@ -63,18 +63,23 @@ function HUD.GlobalAnchorName()
 end
 
 --- A picked anchor by the name the player sees: the Edit Mode label of the
---- element it is, its frame name otherwise. Runs only when the anchor changes.
+--- element it is, its frame name otherwise. Uses read-only peekFrame when an
+--- element supplies one so looking up a label never triggers frame creation or
+--- layout reconciliation (e.g. group containers or external provider specs).
 function HUD.AnchorLabel(name)
-    local label
-    if type(name) == "string" then
-        EM2.Registry.ForEach(function(key, cfg)
-            local frame = not label and type(cfg.getFrame) == "function" and cfg.getFrame()
-            if frame and frame.GetName and frame:GetName() == name then
-                label = U.ElementLabel(key, cfg)
+    if type(name) == "string" and name ~= "" then
+        local all = EM2.Registry and EM2.Registry.All and EM2.Registry.All()
+        if all then
+            for key, cfg in pairs(all) do
+                local getter = cfg.peekFrame or cfg.getFrame
+                local frame = getter and getter()
+                if frame and frame.GetName and frame:GetName() == name then
+                    return U.ElementLabel(key, cfg)
+                end
             end
-        end)
+        end
     end
-    return label or tostring(name or "")
+    return tostring(name or "")
 end
 
 local UNIT_KEYS = {

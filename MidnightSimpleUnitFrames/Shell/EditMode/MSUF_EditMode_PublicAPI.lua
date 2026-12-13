@@ -157,7 +157,7 @@ local function SyncHistory()
 end
 
 local CALLBACKS = {
-    "isEnabled", "getPosition", "setPosition", "captureState", "restoreState", "movePosition",
+    "isEnabled", "peekFrame", "getPosition", "setPosition", "captureState", "restoreState", "movePosition",
     "resetPosition", "getInspectorValues", "onSelect", "openSettings", "onSessionChanged", "isPositionLocked",
 }
 
@@ -279,6 +279,12 @@ local function CanMove(record)
     return locked == false
 end
 
+local function PeekFrame(record)
+    if type(record.peekFrame) ~= "function" then return nil end
+    local ok, frame = Invoke(record, "peekFrame")
+    return ok and frame or nil
+end
+
 local function Add(record)
     records[record.key] = record
     owners[record.owner] = owners[record.owner] or {}
@@ -291,6 +297,7 @@ local function Add(record)
         canReset = type(record.resetPosition) == "function",
         canOpenSettings = type(record.openSettings) == "function",
         getFrame = function() return Frame(record) end,
+        peekFrame = type(record.peekFrame) == "function" and function() return PeekFrame(record) end or nil,
         isEnabled = function() return Enabled(record) end,
         getInspectorValues = function()
             local ok, values = Invoke(record, "getInspectorValues")

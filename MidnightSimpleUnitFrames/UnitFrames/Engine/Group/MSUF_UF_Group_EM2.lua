@@ -930,7 +930,6 @@ local function ShowPreviewOnly()
   for _, kind in ipairs(MOVER_KINDS) do
     if _containers[kind] then WireDragFrame(_containers[kind], kind, "group-container") end
   end
-  SyncMoversSoon(0)
   SyncMoversSoon(0.05)
 end
 
@@ -1044,7 +1043,9 @@ end
 ExportPublic("MSUF_GF_EM2_SetPreviewNudgeTarget", GF_EM2_SetPreviewNudgeTarget)
 
 local function GF_EM2_SetActivePreviewKind(kind)
-  _activePreviewKind = NormalizeKind(kind)
+  local normalized = NormalizeKind(kind)
+  if normalized == _activePreviewKind then return end
+  _activePreviewKind = normalized
   if _em2Active and _previewShownByEM2 then
     ShowPreviewOnly()
   end
@@ -1059,7 +1060,6 @@ local function EnterEditMode()
   if SyncCombatHooks then SyncCombatHooks(true) end
   _previewShownByEM2 = true
   ShowPreviewOnly()
-  SyncMoversSoon(0.1)
 end
 
 local function ExitEditMode()
@@ -1168,6 +1168,7 @@ local function RegisterGF()
       canResize = false,
       canNudge  = true,
       getFrame  = function() return SyncContainer(regKind) end,
+      peekFrame = function() return _containers[regKind] end,
       inspectAt = function(x, y) return InspectGroupAt(regKind, x, y) end,
       getConf   = function() return GetConf(regKind) end,
       isEnabled = function() return KindEnabled(regKind) end,
@@ -1183,6 +1184,7 @@ local function RegisterGF()
     canResize = false,
     canNudge  = true,
     getFrame  = function() return SyncContainer("priority") end,
+    peekFrame = function() return _containers.priority end,
     getConf   = function() return GetConf("priority") end,
     isEnabled = function()
       return KindEnabled("priority") or GetSelectedPreviewKind() == "priority"
@@ -1274,7 +1276,8 @@ local function InstallHUDToggle()
       end)
       _gfButton:SetScript("OnEnter", function(self)
         if GameTooltip and not GameTooltip:IsForbidden() then
-          GameTooltip:SetOwner(self, "ANCHOR_BOTTOM", 0, -6)
+          local own = EM2.HUDDock and EM2.HUDDock.OwnTooltip
+          if own then own(self, "ANCHOR_BOTTOM", 0, -6) else GameTooltip:SetOwner(self, "ANCHOR_BOTTOM", 0, -6) end
           GameTooltip:SetText(Translate("Toggle Group Frames preview"), 1, 1, 1, 1, true)
           GameTooltip:Show()
         end

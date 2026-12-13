@@ -1063,10 +1063,11 @@ do
         end
         local objectType = region.GetObjectType and region:GetObjectType()
         region._msufPixelLayoutOwned = true
-        if inCombat == nil then
+        local isLeafRegion = objectType == "Texture" or objectType == "FontString" or objectType == "Line"
+        if inCombat == nil and (region.IsProtected ~= nil or (not isLeafRegion and (region.GetChildren ~= nil or region.GetRegions ~= nil))) then
             inCombat = InCombatLockdown and InCombatLockdown() == true or false
         end
-        local isProtected = inCombat and region.IsProtected and region:IsProtected() == true
+        local isProtected = inCombat == true and region.IsProtected and region:IsProtected() == true
         if preserveLogicalGeometry then
             region._msufPixelLayoutExcluded = true
             if region._msufPixelLayoutEnabled and not isProtected then
@@ -1090,18 +1091,17 @@ do
         if isProtected then return region, true end
         if not region._msufPixelLayoutTemplateVisited then
             region._msufPixelLayoutTemplateVisited = true
-            if objectType ~= "Texture" and objectType ~= "FontString"
-                and objectType ~= "MaskTexture" and objectType ~= "Line"
-            then
-                local fill = objectType == "StatusBar" and region.GetStatusBarTexture and region:GetStatusBarTexture()
-                local getRegions = region.GetRegions
-                local pendingRegions = getRegions and PixelLayoutChildren(inCombat, fill, getRegions(region))
-                local getChildren = region.GetChildren
-                local pendingChildren = getChildren and PixelLayoutChildren(inCombat, fill, getChildren(region))
-                if pendingRegions or pendingChildren then
-                    -- Hierarchy references can become readable on a later pass.
-                    region._msufPixelLayoutTemplateVisited = nil
-                    return region, true
+            if not isLeafRegion and objectType ~= "MaskTexture" then
+                local getRegions, getChildren = region.GetRegions, region.GetChildren
+                if getRegions or getChildren then
+                    local fill = objectType == "StatusBar" and region.GetStatusBarTexture and region:GetStatusBarTexture()
+                    local pendingRegions = getRegions and PixelLayoutChildren(inCombat, fill, getRegions(region))
+                    local pendingChildren = getChildren and PixelLayoutChildren(inCombat, fill, getChildren(region))
+                    if pendingRegions or pendingChildren then
+                        -- Hierarchy references can become readable on a later pass.
+                        region._msufPixelLayoutTemplateVisited = nil
+                        return region, true
+                    end
                 end
             end
         end
@@ -1159,8 +1159,8 @@ do
             if region._msufPixelLayoutEnabled ~= true then
                 local setRound = region.SetRoundLayoutToNearestPixel
                 if type(setRound) ~= "function" then return region end
-                if InCombatLockdown and InCombatLockdown()
-                    and type(region.IsProtected) == "function" and region:IsProtected() then
+                if type(region.IsProtected) == "function" and InCombatLockdown and InCombatLockdown()
+                    and region:IsProtected() then
                     return region
                 end
                 setRound(region, true)

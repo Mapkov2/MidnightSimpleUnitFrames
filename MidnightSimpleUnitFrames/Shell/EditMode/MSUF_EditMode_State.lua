@@ -12,6 +12,7 @@ assert(validateKind == "function",
 Preview.Validate("Shell/EditMode/MSUF_EditMode_State.lua")
 local SetEditModeOn = Preview.Bind("editMode", true)
 local SetEditModeOff = Preview.Bind("editMode", false)
+local SetAllOn = Preview.Bind("all", true)
 local SetAllOff = Preview.Bind("all", false)
 local SetBossOff = Preview.Bind("boss", false)
 local SetArenaOff = Preview.Bind("arena", false)
@@ -396,11 +397,15 @@ function State.Enter(key, opts)
         --- are normally hidden (e.g. target with no target) to appear, which is a
         --- visibility-driver refresh - far cheaper. The heavier per-frame preview
         --- pass runs deferred via MSUF_SyncAllUnitPreviews on the next frame.
+        --- Flip preview-all forcing before the visibility-driver refresh so
+        --- LoadConditions sees ForcedUnits == true on the first pass (letting
+        --- SyncAllUnitPreviewsAsync skip its duplicate visibility pass).
+        SetAllOn()
         MSUF.Require("MSUF_RefreshAllUnitVisibilityDrivers", CALLER)(true)
 
         local function SyncUnitPreviewsAfterEnter()
             if not EntryPreviewReady() then return end
-            MSUF.Require("MSUF_SyncAllUnitPreviewsAsync", CALLER)()
+            MSUF.Require("MSUF_SyncAllUnitPreviewsAsync", CALLER)({ skipVisibility = true, fromEnter = true })
         end
 
         local function ReforceUnitPreviewsAfterEnter()
@@ -457,7 +462,8 @@ function State.Exit(source)
     --- combat, without taking a DB snapshot here.
     if combatLocked and EM2.Undo and EM2.Undo.CancelChange then EM2.Undo.CancelChange(true) end
 
-    --- Hide movers + HUD + grid first (visual instant response)
+    --- Hide movers + HUD + grid + snap guides first (visual instant response, zero combat OnUpdate)
+    if EM2.Snap   and EM2.Snap.HideGuides then EM2.Snap.HideGuides(true) end
     if EM2.Movers and EM2.Movers.Hide then EM2.Movers.Hide() end
     if EM2.HUD    and EM2.HUD.Hide    then EM2.HUD.Hide()    end
     if EM2.Grid   and EM2.Grid.Hide   then EM2.Grid.Hide()   end
@@ -548,6 +554,7 @@ function State.CancelAll()
     end
 
     --- Teardown UI
+    if EM2.Snap   and EM2.Snap.HideGuides then EM2.Snap.HideGuides(true) end
     if EM2.Movers and EM2.Movers.Hide then EM2.Movers.Hide() end
     if EM2.HUD    and EM2.HUD.Hide    then EM2.HUD.Hide()    end
     if EM2.Grid   and EM2.Grid.Hide   then EM2.Grid.Hide()   end

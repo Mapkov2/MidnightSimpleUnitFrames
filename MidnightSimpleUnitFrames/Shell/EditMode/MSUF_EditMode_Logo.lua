@@ -279,7 +279,10 @@ function Intro.Stop()
 end
 
 function Intro.Play()
-    if InCombatLockdown and InCombatLockdown() then return false end
+    if (InCombatLockdown and InCombatLockdown())
+        or (MSUF.Public and MSUF.Public.IsConfigCombatLocked and MSUF.Public.IsConfigCombatLocked()) then
+        return false
+    end
     EnsureIntroFrame()
     ResetVisuals()
     playing = true

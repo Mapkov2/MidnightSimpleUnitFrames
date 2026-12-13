@@ -114,8 +114,13 @@ local function EnsureFramePicker()
     --- Close once the pointer has left both the button and the list, the same
     --- forgiving behaviour the quick popups use for their small menus. The
     --- Forever gamepad navigation (Game/Forever/PadNavigation.lua) holds it open.
-    picker:SetScript("OnUpdate", function(self)
-        if not self:IsShown() then return end
+    --- Detach OnUpdate on hide so a closed or combat-hidden picker uses 0.0 CPU.
+    local function PickerOnUpdate(self)
+        if not self:IsShown() or (InCombatLockdown and InCombatLockdown()) then
+            self:SetScript("OnUpdate", nil)
+            self:Hide()
+            return
+        end
         local owner = self._owner
         if self._msufPadHeld or (owner and owner:IsMouseOver()) or self:IsMouseOver() then
             self._closeAt = nil
@@ -124,6 +129,14 @@ local function EnsureFramePicker()
         elseif GetTime() >= self._closeAt then
             self:Hide()
         end
+    end
+    picker:SetScript("OnShow", function(self)
+        if InCombatLockdown and InCombatLockdown() then self:Hide() return end
+        self:SetScript("OnUpdate", PickerOnUpdate)
+    end)
+    picker:SetScript("OnHide", function(self)
+        self._closeAt = nil
+        self:SetScript("OnUpdate", nil)
     end)
     DockUI.framePicker = picker
     return picker
