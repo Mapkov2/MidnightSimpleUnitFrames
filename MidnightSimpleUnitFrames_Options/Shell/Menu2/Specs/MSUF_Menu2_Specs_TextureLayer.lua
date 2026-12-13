@@ -192,6 +192,44 @@ end
 local function BlendModeGet(unit, slot) return M.UnitPage.GetConf(unit)[SLOT_PREFIXES[slot] .. "BlendMode"] == "ADD" end
 local function BlendModeConvert(value) return value and "ADD" or "BLEND" end
 
+-- Extra rows belong to each existing texture slot. Use the same descriptors for
+-- the part list and the row factories so search, undo and preview agree.
+local motionRows = {
+    { "Motion", "dropdown", "NONE", "HP bar animation", { choices = "motion", dependents = true,
+        tip = { "HP bar animation", "Runs even at full health. Off restores this slot's static texture and placement.", { hook = true } } } },
+    { "MotionSpeed", "slider", 1, "Animation speed", { slider = { 0.25, 2, 0.05 } } },
+    { "MotionStrength", "slider", 0.35, "Effect strength", { slider = { 0, 1, 0.05 } } },
+    { "MotionReverse", "toggle", false, "Reverse", {} },
+    { "MotionClip", "toggle", true, "Only on filled HP", {} },
+}
+function M.EditorSpecs.AddTextureMotionRows(part, setting, scope)
+    local slot = tonumber(setting.prepareValue:match("^(%d)_"))
+    for _, item in ipairs(motionRows) do
+        local control = "menu2.uf_" .. scope .. ".unit.texture_layer." .. item[1]:lower()
+        local value = slot .. "_motion"
+        part.settings[#part.settings + 1] = {
+            key = control .. "\031unitTextureLayer\031" .. value, control = control, page = setting.page,
+            section = "texture_layer", savedKey = scope .. "." .. SLOT_PREFIXES[slot] .. item[1],
+            prepareKind = "unitTextureLayer", prepareValue = value, group = setting.group, kind = item[2], label = item[4],
+        }
+    end
+end
+for _, item in ipairs(motionRows) do
+    local field, extra = item[1], item[5]
+    if field ~= "Motion" then
+        extra.enabled = function(unit, slot)
+            local style = M.UnitPage.GetConf(unit)[SLOT_PREFIXES[slot] .. "Motion"] or "NONE"
+            return style ~= "NONE" and (field ~= "MotionReverse" or style ~= "PULSE")
+        end
+        extra.why = function(unit, slot)
+            return function()
+                if not extra.enabled(unit, slot) then return M.Tr("Choose a moving effect first."), "HP bar animation" end
+            end
+        end
+    end
+    for slot = 1, 3 do ValueRow(slot, "motion", field:lower(), field, item[2], item[3], item[4], extra) end
+end
+
 for slot = 1, 3 do
     -- Setup
     ValueRow(slot, "setup", "enabled", "Enabled", "toggle", false, "Enable Texture Layer", { master = true, dependents = true })

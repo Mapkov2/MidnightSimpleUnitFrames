@@ -150,6 +150,10 @@ local function FormatAuraTime(remaining, duration, decimalThreshold)
   elseif decimalThreshold > 0 and remaining < decimalThreshold then
     return format("%.1f", max(0.1, remaining))
   end
+  local a3 = MSUF.MSUF_Auras3
+  if a3 and a3.RoundUpDurationText then
+    return tostring(max(1, a3.RoundUpDurationText() and math.ceil(remaining) or floor(remaining)))
+  end
   return tostring(max(1, floor(remaining + 0.5)))
 end
 

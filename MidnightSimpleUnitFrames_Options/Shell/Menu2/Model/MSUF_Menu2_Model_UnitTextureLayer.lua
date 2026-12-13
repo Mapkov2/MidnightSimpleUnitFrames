@@ -19,14 +19,16 @@ local TEXLAYER_ABOVE_THRESHOLD_MODES = VTP "HEALTH=Continue HP gradient|CLASS=Cl
 local TEXLAYER_VISIBILITY = VTP "ALWAYS=Any combat state|COMBAT=In combat|OOC=Out of combat"
 local TEXLAYER_HEALTH_CONDITIONS = VTP "ANY=Any health|BELOW=Below threshold"
 local TEXLAYER_CROP_MODES = VTP "FULL=Full texture|TOP_HALF=Top half|BOTTOM_HALF=Bottom half"
+local TEXLAYER_MOTION = VTP "NONE=Off|SWEEP=Light sweep|FLOW=Flow|SHIMMER=Shimmer|PULSE=Pulse|WAVE=Wave|MOLTEN=Molten|EMBERS=Embers"
 local TEXLAYER_COLOR_TREATMENTS = VTP "ORIGINAL=Original|MONOCHROME=Monochrome"
 -- The editor rows (Specs/MSUF_Menu2_Specs_TextureLayer.lua) offer these same choice lists.
-M.TextureLayerChoices = { anchor = TEXLAYER_ANCHORS, anchorTarget = TEXLAYER_ANCHOR_TARGETS, colorMode = TEXLAYER_COLOR_MODES,
+M.TextureLayerChoices = { motion = TEXLAYER_MOTION, anchor = TEXLAYER_ANCHORS, anchorTarget = TEXLAYER_ANCHOR_TARGETS, colorMode = TEXLAYER_COLOR_MODES,
     aboveThreshold = TEXLAYER_ABOVE_THRESHOLD_MODES, visibility = TEXLAYER_VISIBILITY, healthCondition = TEXLAYER_HEALTH_CONDITIONS,
     cropMode = TEXLAYER_CROP_MODES, colorTreatment = TEXLAYER_COLOR_TREATMENTS }
 -- What every quick setup resets: the drawing, the placement and the visibility
 -- rules. The recipes below only state what makes each of them different.
 local TEXLAYER_DRAW_RESET = {
+    Motion = "NONE",
     FollowFrameAlpha = true,
     Strata = "AUTO",
     Level = 1,
@@ -85,7 +87,7 @@ local HIGHLIGHT_TEXTURE_PRESET = TextureLook(TEXLAYER_DRAW_RESET, TEXLAYER_PLACE
 })
 
 -- What a slot saved before source and sizing modes existed reads as.
-local TEXLAYER_LEGACY_VALUES = { SizeMode = "MANUAL", ResponsiveSize = false, EdgeAttach = "FREE" }
+local TEXLAYER_LEGACY_VALUES = { Motion = "NONE", SizeMode = "MANUAL", ResponsiveSize = false, EdgeAttach = "FREE" }
 
 -- Writes each suffix = value pair into the slot's keys and reports whether anything changed.
 local function WriteSlotValues(conf, prefix, values)
