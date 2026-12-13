@@ -16,6 +16,7 @@ local ExportPublic = MSUF.ExportPublic
 
 local type, tonumber = type, tonumber
 local UnitClass = UnitClass
+local UnitHealthPercent = UnitHealthPercent
 local issecretvalue = issecretvalue
 local hasanysecretvalues = hasanysecretvalues
 local UF = MSUF.UF or {}
@@ -446,7 +447,13 @@ local function CompileHealthBackgroundPlan(frame)
     end
     plan.texture, plan.alpha = frame.hpBarBG, MSUF_Clamp01(alpha)
     plan.readPercent, plan.readOpaque = readPercent, readOpaque
-    plan.linearPercent = frame._msufHealthGradientChannels and frame._msufHealthGradientChannels.linear == true
+    local ch = frame._msufHealthGradientChannels
+    plan.linearPercent = ch and ch.linear == true
+    if ch and ch.rCurve and ch.gCurve and not ch.bCurve and not ch.gFromR and not ch.bFromR and not ch.bFromG then
+        plan.rc, plan.gc, plan.constB = ch.rCurve, ch.gCurve, ch.b
+    else
+        plan.rc, plan.gc, plan.constB = nil, nil, nil
+    end
     plan.readGradient = common and common.GradientColor
     plan.foregroundGradient = health.mode == "gradient"
     frame._msufHealthBackgroundRefresh = RefreshHealthGradientBackgroundCompiled
@@ -561,13 +568,26 @@ RefreshHealthGradientBackgroundValue = function(frame, event, unit, hp, maxHP, c
     local plan = frame._msufHealthBackgroundPlan
     local r, gg, b
     if percentSecret then
-        r, gg, b = plan.readOpaque(unit, hp)
-        if MSUF_HasAnySecretColor(r, gg, b) == true then
-            plan.texture:SetVertexColor(r, gg, b, plan.alpha)
-            frame._msufHPBgR, frame._msufHPBgG, frame._msufHPBgB, frame._msufHPBgA = nil, nil, nil, nil
-            return true
+        local rc = plan.rc
+        if rc and UnitHealthPercent then
+            r = UnitHealthPercent(unit, true, rc)
+            gg = UnitHealthPercent(unit, true, plan.gc)
+            b = plan.constB
+            if issecretvalue(r) == true or issecretvalue(gg) == true then
+                plan.texture:SetVertexColor(r, gg, b, plan.alpha)
+                frame._msufHPBgR, frame._msufHPBgG, frame._msufHPBgB, frame._msufHPBgA = nil, nil, nil, nil
+                return true
+            end
+            if type(r) ~= "number" or type(gg) ~= "number" then return false end
+        else
+            r, gg, b = plan.readOpaque(unit, hp)
+            if MSUF_HasAnySecretColor(r, gg, b) == true then
+                plan.texture:SetVertexColor(r, gg, b, plan.alpha)
+                frame._msufHPBgR, frame._msufHPBgG, frame._msufHPBgB, frame._msufHPBgA = nil, nil, nil, nil
+                return true
+            end
+            if type(r) ~= "number" or type(gg) ~= "number" or type(b) ~= "number" then return false end
         end
-        if type(r) ~= "number" or type(gg) ~= "number" or type(b) ~= "number" then return false end
     else
         r, gg, b = plan.readPercent(unit, hp)
         if plan.linearPercent then

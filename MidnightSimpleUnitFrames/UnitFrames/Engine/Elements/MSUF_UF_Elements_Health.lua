@@ -731,7 +731,16 @@ if UnitHealthPercent and SCALE_100 then
       end
     end
     if frame._msufHealthBackgroundNeedsValue == true then
-      SetHealthBackgroundValue(frame, unit, pct, pctSecret, animate)
+      local bgBar = frame.healthBackgroundBar
+      if bgBar and pctSecret and REVERSE_TO_100 and bgBar._msufHealthMissingMinMax == 100 then
+        local bgInterp = animate and bar._msufSmoothInterp or nil
+        if bgInterp and bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
+        local missing = UnitHealthPercent(unit, true, REVERSE_TO_100)
+        if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
+        bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = nil, nil
+      else
+        SetHealthBackgroundValue(frame, unit, pct, pctSecret, animate)
+      end
     end
     if rt and (not healthTick or frame._msufHealthDeferPercent ~= true)
       and frame._msufHealthPublishPercent == true then
@@ -900,7 +909,33 @@ local function UpdateGroupPercentLean(frame, event, unit)
     end
   end
   if frame._msufHealthBackgroundNeedsValue == true then
-    SetHealthBackgroundValue(frame, unit, pct, secret, healthTick)
+    local bgBar = frame.healthBackgroundBar
+    if bgBar then
+      local missing, bgSecret
+      if not secret then
+        missing = 100 - pct
+        if missing < 0 then missing = 0 elseif missing > 100 then missing = 100 end
+      elseif REVERSE_TO_100 then
+        missing = UnitHealthPercent(unit, true, REVERSE_TO_100)
+        bgSecret = true
+      else
+        missing = 0
+      end
+      if bgBar._msufHealthMissingMinMax ~= 100 then
+        bgBar:SetMinMaxValues(0, 100)
+        bgBar._msufHealthMissingMinMax = 100
+      end
+      if bgSecret or bgBar._msufHealthMissingValue ~= missing or bgBar._msufHealthMissingUnit ~= unit then
+        local bgInterp = healthTick and bar._msufSmoothInterp or nil
+        if bgInterp and bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
+        if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
+        if bgSecret then
+          bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = nil, nil
+        else
+          bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = missing, unit
+        end
+      end
+    end
   end
 
   -- A background-only health gradient can stay on the folded group lane: its

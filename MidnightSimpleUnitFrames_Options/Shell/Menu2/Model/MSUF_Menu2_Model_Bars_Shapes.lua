@@ -95,23 +95,27 @@ local function ApplySlantedToAll()
     local units = ApplySlantedToScope(SLANTED_PRESET_UNITS)
     return ApplySlantedToScope(SLANTED_PRESET_GROUPS) or units
 end
-local ApplyRoundedUnitframes = MSUF.Require("MSUF_ApplyRoundedUnitframes", FILE)
 local function RefreshSlanted(ctx, reason)
-    ApplyRoundedUnitframes()
-    local defaults = M.cache and M.cache.frame_defaults
-    local sample = defaults and defaults.editorUI and defaults.editorUI.sharedSample
-    if sample then sample:RequestRefresh() end
+    if Parts.ApplyRoundedRuntime then Parts.ApplyRoundedRuntime() end
     if M.RequestRefresh then M.RequestRefresh(ctx, reason) end
 end
 -- Turning the switch on restyles every enabled unit and group family, and replaces the rounded style.
+-- If every slanted target was turned off earlier, restore the default unit and group targets so the
+-- master switch never turns on as a silent no-op.
 local function SetSlantedEnabled(ctx, value)
     value = value == true
     local bars = Bars()
     local switchStyle = value and bars.roundedFramesEnabled == true
+    local restoreTargets = value and bars.slantedUnitFrames == false and bars.slantedGroupFrames == false
+        and bars.slantedCastbars ~= true and bars.slantedClassResources ~= true
     local needsApply = value and not SlantedStylesSelected()
-    if bars.slantedBarsEnabled == value and not switchStyle and not needsApply then return end
+    if bars.slantedBarsEnabled == value and not switchStyle and not needsApply and not restoreTargets then return end
     bars.slantedBarsEnabled = value
     if switchStyle then bars.roundedFramesEnabled = false end
+    if restoreTargets then
+        bars.slantedUnitFrames = true
+        bars.slantedGroupFrames = true
+    end
     if value then
         if bars.slantedUnitFrames ~= false then ApplySlantedToScope(SLANTED_PRESET_UNITS) end
         if bars.slantedGroupFrames ~= false then ApplySlantedToScope(SLANTED_PRESET_GROUPS) end

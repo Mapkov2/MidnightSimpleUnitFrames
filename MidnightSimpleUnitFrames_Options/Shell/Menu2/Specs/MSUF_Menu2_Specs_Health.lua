@@ -231,6 +231,40 @@ for _, item in ipairs({ { "health_color_mode", HealthColorRow }, { "health_textu
     end)
 end
 
+local TENTHS = {
+    { "healthTenths", "health_tenths", "10 HP segments", "Health" },
+    { "powerTenths", "power_tenths", "10 power segments", "Power" },
+    { "resourceTenths", "resource_tenths", "10 resource segments", "Class resource" },
+}
+function Specs.AddBarDivisions(part, unit)
+    for _, option in ipairs(TENTHS) do
+        if option[1] ~= "resourceTenths" or unit == "player" then
+            local id = "menu2.uf_" .. unit .. ".unit.basics." .. option[2]
+            part.settings[#part.settings + 1] = { key = id, control = id, page = "uf_" .. unit, kind = "toggle",
+                savedKey = unit .. "." .. option[1], group = "look", section = "frame_basics",
+                label = option[3], divisionPart = option[4] }
+        end
+    end
+end
+for _, option in ipairs(TENTHS) do
+    local key, path, title = option[1], "basics." .. option[2], option[3]
+    Specs.AddRow("unit." .. path, function(env)
+        local unit, UP = env.unit, M.UnitPage
+        local row = { "toggle", key, false, { title, 0, 0, env.width },
+            get = function() return UP.ReadBool(unit, key, false) end,
+            write = { call = UP.SetBool, args = { "MSUF2_BAR_TENTHS", { preview = true } }, after = function()
+                if key == "resourceTenths" then
+                    MSUF.Require("MSUF_Menu2_ApplyService", FILE).RequestClassPowerDomains("MSUF2_BAR_TENTHS", { full = true })
+                else
+                    MSUF.TextureLayer.Refresh(unit)
+                end
+            end },
+            tip = Specs.Tip(title, "Marks every 10% without changing the fill. Combo points and runes keep their own count.", Specs.TipOpts.right),
+            meta = UP.SettingMeta(env.ctx, path, unit, key), scope = unit }
+        return { kind = "toggle", row = row, reason = true }
+    end)
+end
+
 -- Pet only: paint the Pet health bar with the player's class color (7.0 showed it beside Health Color Scheme). The Colors
 -- page keeps its own switch for the same saved key (Public/MSUF_Menu2_Colors_Frames.lua, AdvancedColors.7).
 Specs.AddRow("unit.basics.use_player_class_color", function(env)
@@ -284,18 +318,17 @@ end
 
 local POWER_OPTS = { power = true, preview = true }
 
--- The power rows wait for the Power switch, and while Class Resources owns the Player power bar.
+-- The power rows wait for the Power switch.
 local function PowerOn(unit) return M.UnitPage.ReadBool(unit, "showPowerBar", true) end
-local function ClassManaged(unit) return unit == "player" and M.UnitPage.IsPlayerPowerManagedByClassResources(unit) end
 local function PowerReason(unit)
-    return W.TurnOnReason("Show power bar", function() return PowerOn(unit) or ClassManaged(unit) end)
+    return W.TurnOnReason("Show power bar", function() return PowerOn(unit) end)
 end
 
 Specs.AddRow("unit.power.powerbarborderenabled", function(env)
     local UP, ctx, unit = M.UnitPage, env.ctx, env.unit
     local Border = UP.PowerBorder
     return { kind = "toggle", dependents = true, reason = PowerReason(unit),
-        enabled = function() return PowerOn(unit) and not ClassManaged(unit) end,
+        enabled = function() return PowerOn(unit) end,
         row = { "toggle", "powerBorder", false, { "Power bar border" },
             get = function() return Border.Enabled(unit) end,
             companionWrites = { "bars.detachedPowerBarOutline", unit .. ".powerBarBorderThickness" },
@@ -320,7 +353,7 @@ Specs.AddRow("unit.power.powerbarborderthickness", function(env)
     local Border = UP.PowerBorder
     local function BorderOn() return Border.Enabled(unit) end
     return { kind = "slider", reason = W.ReasonChain(PowerReason(unit), W.TurnOnReason("Power bar border", BorderOn)),
-        enabled = function() return PowerOn(unit) and not ClassManaged(unit) and BorderOn() end,
+        enabled = function() return PowerOn(unit) and BorderOn() end,
         row = { "slider", "borderSize", 1, { "Border thickness", 0, unit == "player" and 8 or 6, 1, env.width },
             get = function() return Border.Thickness(unit) end,
             companionWrites = { "bars.detachedPowerBarOutline", unit .. ".powerBarBorderEnabled" },

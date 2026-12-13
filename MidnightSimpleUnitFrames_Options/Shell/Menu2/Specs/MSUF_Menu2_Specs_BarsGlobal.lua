@@ -30,7 +30,7 @@ Specs.Late(function()
         local master = index == 1
         BarsRow(tail, function(GB)
             local row = { master and "switch" or "toggle", key, default, { label }, path = "rounded." .. key, defaultOn = true }
-            if master then row.reload, row.companionWrites = true, { "bars.slantedBarsEnabled" } end
+            if master then row.reload, row.companionWrites = true, { "bars.slantedBarsEnabled", "bars.roundedUnitFrames", "bars.roundedGroupFrames" } end
             return { kind = "toggle", switch = master, dependents = master, row = row,
                 options = { read = GB.ReadB, write = function(field, value, spec) GB.SetRoundedBool(field, value, spec.reload) end },
                 enabled = not master and function() return RoundedOn(GB) end or nil,
@@ -84,6 +84,8 @@ Specs.Late(function()
     BarsRow("slanted.enabled", function(GB, env)
         local writes = GB.Rows.Schema.ScopedFields({ "frameBarShape" }, nil).keys
         writes[#writes + 1] = "bars.roundedFramesEnabled"
+        writes[#writes + 1] = "bars.slantedUnitFrames"
+        writes[#writes + 1] = "bars.slantedGroupFrames"
         return { kind = "toggle", switch = true, dependents = true, options = GB.Rows.Commands,
             row = { "switch", "enabled", false, { "Enable slanted bars" }, path = "slanted.enabled", exact = { historyScope = false },
                 get = GB.SlantedSwitchOn, companionWrites = writes,

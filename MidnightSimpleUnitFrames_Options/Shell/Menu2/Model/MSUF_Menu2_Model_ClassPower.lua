@@ -206,7 +206,7 @@ local function ApplyClassPowerRuntime(reason, runtime, flags)
 end
 local function ApplyClassPower() ApplyClassPowerRuntime("MSUF2_CLASSPOWER", CLASSPOWER_FULL, APPLY_CLASSPOWER_GENERAL) end
 local function ApplyClassPowerSource()
-    Core.EnsureCooldownWidthObservers()
+    Core.EnsureCooldownWidthObservers(true)
     ApplyClassPower()
 end
 local function ApplyClassPowerVisuals() ApplyClassPowerRuntime("MSUF2_CLASSPOWER_VISUALS", CLASSPOWER_VISUALS, APPLY_CLASSPOWER_GENERAL) end
@@ -214,7 +214,7 @@ local function ApplyClassPowerSmoothing() ApplyClassPowerRuntime("MSUF2_CLASSPOW
 local function ApplyClassPowerText() ApplyClassPowerRuntime("MSUF2_CLASSPOWER_TEXT", CLASSPOWER_TEXT, APPLY_CLASSPOWER_GENERAL) end
 local function QuickRefreshAll(reason)
     reason = reason or "ClassPowerQuickSetup"
-    Core.EnsureCooldownWidthObservers()
+    Core.EnsureCooldownWidthObservers(true)
     RefreshClassPowerInlinePreview()
     return Core.ApplyService.RequestClassPowerDomains(reason, CLASSPOWER_QUICK_RUNTIME, CLASSPOWER_QUICK_FLAGS)
 end
@@ -420,11 +420,11 @@ local function ApplyClassPowerPage(reason, flags, runtime)
 end
 local function ApplyDetachedPowerBar() ApplyClassPowerPage("MSUF2_DETACHED_POWER_BAR", APPLY_DETACHED_POWER, CP_APPLY_DETACHED_POWER) end
 local function ApplyDetachedPowerSource()
-    Core.EnsureCooldownWidthObservers()
+    Core.EnsureCooldownWidthObservers(true)
     ApplyDetachedPowerBar()
 end
 local function ApplyDetachedPowerWidthMode()
-    Core.EnsureCooldownWidthObservers()
+    Core.EnsureCooldownWidthObservers(true)
     ApplyClassPowerPage("MSUF2_DETACHED_POWER_WIDTH_MODE", APPLY_DETACHED_POWER_WIDTH_MODE, CP_APPLY_DETACHED_POWER)
 end
 --- Forward declaration: the smoothing handler below runs before the accessor

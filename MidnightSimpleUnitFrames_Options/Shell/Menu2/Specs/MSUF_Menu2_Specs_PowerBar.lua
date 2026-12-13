@@ -18,7 +18,7 @@ local BARS_NOTE = "Writes scoped bar ownership markers, companion fields or prev
 local ensureWidthObservers, normalizeDetachedShape
 local function Ensure()
     ensureWidthObservers = ensureWidthObservers or MSUF.Require("MSUF_EnsureCooldownWidthObservers", FILE)
-    ensureWidthObservers()
+    ensureWidthObservers(true)
 end
 local function NormalizeShape(value)
     normalizeDetachedShape = normalizeDetachedShape or MSUF.Require("MSUF_UF_NormalizeDetachedPowerShape", FILE)
@@ -50,33 +50,38 @@ local function SeedUnitDetached(conf, unit)
     if conf.detachedPowerOrbSize == nil then conf.detachedPowerOrbSize = 54 end
 end
 
--- The gates the page's Gates stage applies: the Show switch, the detach switch, the shape, and the Class Resources lock
--- (Player power anchored to Class Resources turns the whole section off, except the text-on-bar switch).
+-- The gates the page's Gates stage applies: the Show switch, the detach switch, and the detached shape.
 local function PowerOn(unit) return M.UnitPage.ReadBool(unit, "showPowerBar", true) end
 local function DetachedOn(unit) return PowerOn(unit) and M.UnitPage.ReadBool(unit, "powerBarDetached", false) end
 local function Orb(unit) return unit == "player" and DetachedShape(unit) == "ORB" end
-local function Managed(unit) return unit == "player" and M.UnitPage.IsPlayerPowerManagedByClassResources(unit) == true end
 local GATES = {
-    power = function(unit) return not Managed(unit) and PowerOn(unit) end,
-    attached = function(unit) return not Managed(unit) and PowerOn(unit) and not DetachedOn(unit) end,
-    detached = function(unit) return not Managed(unit) and DetachedOn(unit) end,
-    detachedBar = function(unit) return not Managed(unit) and DetachedOn(unit) and not Orb(unit) end,
-    orb = function(unit) return not Managed(unit) and DetachedOn(unit) and Orb(unit) end,
-    textOnBar = function(unit) return DetachedOn(unit) end,
-    show = function(unit) return not Managed(unit) end,
+    power = PowerOn,
+    attached = function(unit) return PowerOn(unit) and not DetachedOn(unit) end,
+    detached = DetachedOn,
+    detachedBar = function(unit) return DetachedOn(unit) and not Orb(unit) end,
+    orb = function(unit) return DetachedOn(unit) and Orb(unit) end,
+    textOnBar = DetachedOn,
 }
 
--- The hover reasons of the page's gate groups: the Show switch, then the detach switch (on for the detached rows, off for the
--- attached ones). A lock by Class Resources silences all of them, because the section notice already explains it.
+-- The hover reasons of the page's gate groups: the Show switch, the detach switch (on for detached rows, off for attached),
+-- and the detached shape (Orb vs Bar/Round/Crystal).
 local reasonsByUnit = {}
 local function PowerReasons(unit)
     local reasons = reasonsByUnit[unit]
     if reasons then return reasons end
     local W = M.Widgets
-    local show = W.TurnOnReason("Show power bar", function() return PowerOn(unit) or Managed(unit) end)
-    local detach = W.TurnOnReason("Detach from frame", function() return DetachedOn(unit) or Managed(unit) end)
-    local attach = W.TurnOffReason("Detach from frame", function() return not DetachedOn(unit) or Managed(unit) end)
-    reasons = { power = show, detached = W.ReasonChain(show, detach), attached = W.ReasonChain(show, attach) }
+    local show = W.TurnOnReason("Show power bar", function() return PowerOn(unit) end)
+    local detach = W.TurnOnReason("Detach from frame", function() return DetachedOn(unit) end)
+    local attach = W.TurnOffReason("Detach from frame", function() return not DetachedOn(unit) end)
+    local notOrb = W.SetValueReason("Detached shape", "Bar / Round / Crystal", function() return not Orb(unit) end)
+    local isOrb = W.SetValueReason("Detached shape", "Orb", function() return Orb(unit) end)
+    reasons = {
+        power = show,
+        detached = W.ReasonChain(show, detach),
+        detachedBar = W.ReasonChain(show, detach, notOrb),
+        orb = W.ReasonChain(show, detach, isOrb),
+        attached = W.ReasonChain(show, attach),
+    }
     reasonsByUnit[unit] = reasons
     return reasons
 end
@@ -119,21 +124,21 @@ local ROWS = {
     { id = "detachedPowerBarTextOnBar", kind = "toggle", default = false, args = { "Text on detached bar" },
         reason = "MSUF2_POWER_DETACHED_TEXT", opts = TEXT_OPTS, gate = "textOnBar", needs = "detached" },
     { id = "sync", key = "detachedPowerBarSyncClassPower", kind = "toggle", default = true, args = { "Sync width to Class Resource" },
-        reason = "MSUF2_POWER_DETACHED_SYNC", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detached", dependents = true,
+        reason = "MSUF2_POWER_DETACHED_SYNC", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detachedBar", dependents = true,
         afterSet = Ensure, read = function(unit) return Specs.Flagged(M.UnitPage.GetConf(unit), "detachedPowerBarSyncClassPower", true) end },
     { id = "detachedPowerBarAnchorToClassPower", kind = "toggle", default = false, args = { "Anchor to Class Resource" },
         reason = "MSUF2_POWER_DETACHED_ANCHOR", opts = DETACHED_OPTS, gate = "detached", needs = "detached", dependents = true },
     { id = "width", key = "detachedPowerBarWidth", kind = "slider", args = { "Detached bar width", 10, 800, 1, 300 },
         default = function(unit) return M.UnitPage.ReadNumber(unit, "width", 250) end,
-        reason = "MSUF2_POWER_DETACHED_W", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detached", dependents = true,
+        reason = "MSUF2_POWER_DETACHED_W", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detachedBar", dependents = true,
         tip = Tip("Detached bar width", "Changing this value selects Manual width. For Player, it also turns off Sync width to Class "
             .. "Resource so the new width takes effect immediately.") },
     { id = "height", key = "detachedPowerBarHeight", kind = "slider", default = 6, args = { "Detached bar height", 2, 800, 1, 300 },
-        reason = "MSUF2_POWER_DETACHED_H", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detached" },
+        reason = "MSUF2_POWER_DETACHED_H", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detachedBar" },
     { id = "detachedPowerBarFrameLevelOffset", kind = "slider", default = 6, args = { "Detached bar layer (0-30)", 0, 30, 1, 300 },
         reason = "MSUF2_POWER_DETACHED_LAYER", opts = DETACHED_OPTS, gate = "detached", needs = "detached" },
     { id = "detachedPowerOrbSize", kind = "slider", default = 54, args = { "Orb size", 20, 160, 1, 300 },
-        reason = "MSUF2_POWER_DETACHED_ORB_SIZE", opts = DETACHED_OPTS, gate = "orb", needs = "detached" },
+        reason = "MSUF2_POWER_DETACHED_ORB_SIZE", opts = DETACHED_OPTS, gate = "orb", needs = "orb" },
 }
 
 local function SetDetached(unit, value)
@@ -189,8 +194,7 @@ for _, def in ipairs(ROWS) do
     end)
 end
 
--- The Show switch: the section's list switch (Specs.AddPresence) and the same switch as a row of the part. Class
--- Resources lock it while they own the Player power bar.
+-- The Show switch: the section's list switch (Specs.AddPresence) and the same switch as a row of the part.
 local function ShowRow(ctx, unit)
     local UP = M.UnitPage
     return { "sectionSwitch", "show", true, { "Show power bar" },
@@ -201,7 +205,7 @@ local function ShowRow(ctx, unit)
         tip = Specs.Tip("Show power bar") }
 end
 Specs.AddRow("unit.power.show", function(env)
-    return { kind = "toggle", row = ShowRow(env.ctx, env.unit), enabled = GATES.show, dependents = true }
+    return { kind = "toggle", row = ShowRow(env.ctx, env.unit), dependents = true }
 end)
 Specs.AddPresence("unit.power.show", {
     -- The list switch stays on while Class Resources own the Player power bar (the page switch is only locked in its section).
@@ -268,10 +272,6 @@ Specs.AddRow("unit.power.enable_now", function(env)
                 actionKey = meta.actionKey, meta = meta }
         end,
         action = function()
-            if Managed(unit) then
-                if type(M.SelectPage) == "function" then M.SelectPage("classpower") end
-                return
-            end
             UP.SetBool(unit, "showPowerBar", true, "MSUF2_POWER_SHOW", POWER_OPTS)
             Ensure()
         end }

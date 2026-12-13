@@ -26,6 +26,8 @@ local UnitHealthMax = UnitHealthMax
 local UnitHealthPercent = UnitHealthPercent
 local UnitGUID = UnitGUID
 local UnitIsConnected = UnitIsConnected
+local UnitIsDeadOrGhost = UnitIsDeadOrGhost
+local UnitIsDead = UnitIsDead
 local UnitIsUnit = UnitIsUnit
 local tonumber = tonumber
 local type = type
@@ -1149,12 +1151,21 @@ local function UpdateGoneStateFromHealth(frame, event, unit, seedHP)
   end
   local frameUnit = frame.MSUFUnitKey
   local cfg = frame._msufGFVisualRuntimeGroup
-  if not (cfg and frame._msufGFVisualRuntimeGone and frame.bg and IsUnitToken(frameUnit)) then return end
+  if not (cfg and frame._msufGFVisualRuntimeGone and frame.bg
+      and issecretvalue(frameUnit) ~= true and type(frameUnit) == "string" and frameUnit ~= "") then return end
   local gone
   -- Protected ticks pass no seed (UpdateGroupPercentLean); type() answers a
   -- secret's kind without inspecting it, so a missing seed skips the probe.
   if type(seedHP) == "number" and issecretvalue(seedHP) ~= true then
     gone = seedHP <= 0
+  elseif frame._msufDispatchActive ~= true and UnitIsDeadOrGhost then
+    local raw = UnitIsDeadOrGhost(frameUnit)
+    local rawSecret = issecretvalue(raw) == true
+    if (rawSecret or raw == nil) and UnitIsDead then
+      raw = UnitIsDead(frameUnit)
+      rawSecret = issecretvalue(raw) == true
+    end
+    gone = not rawSecret and (raw == true or raw == 1)
   else
     local dead, known = ReadDeadCached(frame, frameUnit)
     gone = known == true and dead == true

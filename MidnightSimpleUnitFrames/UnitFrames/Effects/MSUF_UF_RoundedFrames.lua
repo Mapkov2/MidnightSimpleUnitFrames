@@ -1189,6 +1189,10 @@ local function PrepareFrozenDispelOverlayMask(f, region, owner)
   return true
 end
 
+-- Health tints initialize with their native AuraButton, sometimes before
+-- the optional visual callbacks are installed. Never retain their masks.
+Kit.PrepareFrozenHealthMask = PrepareFrozenDispelOverlayMask
+
 -- MSUF-owned overlays and previews never enter Blizzard's forbidden native
 -- display-element path, so they continue using the normal mutable mask cache.
 -- The surface mask anchor for a texture another module asks to clip.
@@ -1299,6 +1303,7 @@ local function ApplyToUnitFrame(f)
   if not enabled then
     f._msufRUF_SuppressMouseover = nil
     ClearAllMasks(f)
+    if MSUF.TextureLayer and MSUF.TextureLayer.RefreshTenths then MSUF.TextureLayer.RefreshTenths(f) end
     ApplyUnitRoundedEdge(f, false)
     ApplyUnitRoundedHoverEdge(f, false)
     ApplyPowerRoundedEdge(f, false)
@@ -1376,6 +1381,7 @@ local function ApplyToUnitFrame(f)
       if enabled then MaskTexture(f, region, clipAnchor) else clipRequests[region] = nil end
     end
   end
+  if MSUF.TextureLayer and MSUF.TextureLayer.RefreshTenths then MSUF.TextureLayer.RefreshTenths(f) end
   EndMaskRefresh(f, "_msufRUF_Mask", "_msufRUF_MaskedTextures")
 end
 
@@ -1826,11 +1832,14 @@ end
 local function ApplyRoundedUnitframes()
   Kit.SetForceDisabled(false)
   UpdateSlantedBarState()
-  if IsEnabled() then
+  local enabled = IsEnabled()
+  if enabled then
     SetRoundedCallbacksActive(true)
   else
     SetRoundedCallbacksActive(false)
   end
+  local mod = MSUF.MSUF_ModulesByKey and MSUF.MSUF_ModulesByKey.roundedUnitframes
+  if mod then mod.__msufEnabled = enabled end
   ApplyAll()
   RefreshFrozenDispelOverlayMasks()
 end

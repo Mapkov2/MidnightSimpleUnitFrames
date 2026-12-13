@@ -112,4 +112,41 @@ world.h:RunTimers()
 assert(GF.FrameForUnit("party1"), "party unit was not created")
 CheckGroup(GF.FrameForUnit("party1"), "party", "party1")
 
+-- A settings refresh can reuse the same secure header and visual.
+do
+    local h = dofile(root .. "/tools/tests/group_header_world.lua").New(root, flavor)
+    local attached = {}
+    function h.widgets.Methods:AddMaskTexture(mask) attached[self] = mask end
+    function h.widgets.Methods:RemoveMaskTexture(mask)
+        if attached[self] == mask then attached[self] = nil end
+    end
+    local settings, group = h.env.MSUF_DB, h.GF
+    settings.bars.slantedBarsEnabled = true
+    settings.bars.slantedGroupFrames = true
+    settings.bars.roundedFramesEnabled = false
+    local party = settings.gf_party
+    party.enabled, party.frameBarShape, party.slantedBarDirection = true, "SLANTED", "RIGHT_UP"
+    h:RunTimers()
+    h:SetRoster({ "player", "party1" })
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunTimers()
+    local frame = assert(group.FrameForUnit("party1"))
+    local function CheckMask(suffix)
+        for _, tex in ipairs({ assert(frame.hpBar:GetStatusBarTexture()), assert(frame.healthBg) }) do
+            local mask = attached[tex]
+            assert(suffix and mask and mask.texture:find(suffix, 1, true) or not suffix and not mask,
+                "unexpected group mask " .. tostring(mask and mask.texture))
+        end
+    end
+    CheckMask("right_up")
+    party.frameBarShape = "SQUARE"
+    group.RefreshVisuals("party", group.DIRTY_ALL)
+    h:RunTimers()
+    CheckMask(nil)
+    party.frameBarShape, party.slantedBarDirection = "SLANTED", "BOTH_UP"
+    group.RefreshVisuals("party", group.DIRTY_VISUAL)
+    h:RunTimers()
+    CheckMask("both_up")
+end
+
 print(flavor .. " unit, party and raid Flat health backdrop bindings passed")

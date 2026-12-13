@@ -733,6 +733,7 @@ local function RefreshDetachedWidthOnly(frame, bar, power)
   if bar._msufDetachedWidth ~= width then
     bar:SetWidth(math_max(1, width))
     bar._msufDetachedWidth = width
+    NotifyRoundedPowerBorder(frame, bar._msufShown == true)
   end
   return true
 end

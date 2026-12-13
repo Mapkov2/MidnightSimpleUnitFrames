@@ -121,7 +121,11 @@ local function Reasons(A, gate)
     local ooc = W.TurnOnReason("Hide out of combat", Flag("classPowerHideOOC", false))
     local alt = W.TurnOnReason("Show mana bar (dual resource)", Flag("showAltMana", false))
     local text = W.TurnOnReason("Show power text", Flag("altManaTextEnabled", false))
-    return { cp = cp, alt = alt, hp = W.TurnOnReason("Extra Health Bar", Flag("playerHPBarEnabled", false)),
+    local hp = W.TurnOnReason("Extra Health Bar", Flag("playerHPBarEnabled", false))
+    local hpText = W.ReasonChain(hp, W.TurnOnReason("Show health text", Flag("playerHPBarTextEnabled", true)))
+    local hpCustom = W.ReasonChain(hpText, W.TurnOffReason("Use player health text",
+        function() return not Flag("playerHPBarUsePlayerText", true)() end))
+    return { cp = cp, alt = alt, hp = hp, hpText = hpText, hpCustom = hpCustom,
         altText = W.ReasonChain(alt, text), sync = W.ReasonChain(cp, ooc),
         dpb = W.TurnOnReason("Detached player power", gate.dpb), anyDetached = W.TurnOnReason("Detached player power", gate.anyDetached) }
 end
@@ -248,7 +252,7 @@ local function RegisterClassResource(K)
             meta = A.Meta("layout.shape_alignment"), get = function() return A.NormalizeClassPowerShapeAlign(A.Bars().classPowerShapeAlign) end,
             customSetReason = FILL, write = { source = A.Bars, convert = A.NormalizeClassPowerShapeAlign, after = A.ApplyClassPower }
                 --[[schema setter: H4.AdvancedClassPower.2]] }
-    end, { gate = "cpNotBar", needs = "cp" })
+    end, { gate = "cpNotBar", needs = "cp", value = { "Class Resource shape", "Circle / Diamond / Hex" } })
 
     K.Controls("behavior", "bars", A.ApplyClassPower, {
         { "flowToggle", "anchor", false, { "Anchor to Essential Cooldown" }, field = "classPowerAnchorToCooldown", gate = "cp" },
@@ -310,7 +314,7 @@ local function RegisterClassResource(K)
                 .. "duration text independently from the Class Resource bar and Player Power text.") },
         { "slider", "textX", 0, { "Text X", -200, 200, 1 }, field = "classPowerTextOffsetX", gate = "cp" },
         { "slider", "textY", 0, { "Text Y", -200, 200, 1 }, field = "classPowerTextOffsetY", gate = "cp" },
-    })
+    }, "cp")
     K.Controls("style.opacity", "bars", A.ApplyClassPower, {
         { "slider", "bg", .3, { "Background opacity (%)", 0, 100, 1 }, field = "classPowerBgAlpha", policy = "alpha", gate = "cp" },
         { "slider", "filled", 1, { "Filled opacity (%)", 0, 100, 5 }, field = "classPowerFilledAlpha", policy = "alpha", gate = "cp" },
@@ -422,7 +426,7 @@ local function RegisterDetachedPower(K)
             apply = A.ApplyDetachedPowerSource, gate = "dpb", tip = Tip("Sync Width", "Uses the Class Resource width for detached "
                 .. "Player power without making Class Resources own the Player power controls.") },
         { "slider", "width", 0, { "Detached bar width", 10, 800, 1 }, field = "detachedPowerBarWidth", policy = "detachedPowerWidth",
-            apply = A.ApplyDetachedPowerSource, gate = "dpbWidth", dependents = true,
+            apply = A.ApplyDetachedPowerSource, gate = "dpbWidth", value = { "Width mode", "Manual" }, dependents = true,
             tip = Tip("Detached bar width", "Manual width for the detached Player power bar. Available while Width mode is Manual; "
                 .. "dragging it releases Sync width to Class Resource, because that sync would otherwise win. Unset, the bar "
                 .. "inherits the Player frame width.") },
@@ -522,7 +526,8 @@ local function RegisterExtraHealth(K)
         { "dropdown", "shape", "BAR", { "Shape", A.PLAYER_HP_SHAPE_VALUES }, field = "playerHPBarShape", gate = "hp",
             dependents = true, tip = Tip("Shape", "Bar keeps the normal statusbar. Follow Player Power mirrors the independent "
                 .. "detached Player power shape. Orb uses a single vertical fill.") },
-        { "slider", "orbSize", 54, { "Orb size", 20, 160, 1 }, field = "playerHPBarOrbSize", gate = "hpOrb", needs = false,
+        { "slider", "orbSize", 54, { "Orb size", 20, 160, 1 }, field = "playerHPBarOrbSize", gate = "hpOrb", needs = "hp",
+            value = { "Shape", "Orb" },
             tip = Tip("Orb Size", "Used only when Shape is Orb. Follow Player Power inherits the Player "
                 .. "power orb size instead.") },
         { "slider", "height", 6, { "Height", 2, 80, 1 }, field = "playerHPBarHeight", gate = "hpNotOrb" },
@@ -555,24 +560,25 @@ local function RegisterExtraHealth(K)
         gate = "hp", needs = "hp", dependents = true, tip = Tip("Health text", "Controls only the extra health bar. The player "
             .. "frame's own health text stays separate.") })
     K.Switch("player_hp.text.use_player_text", "Use player health text", "playerHPBarUsePlayerText", { default = true,
-        apply = A.ApplyPlayerHPText, gate = "hpText", dependents = true, tip = Tip("Use player health text", "Uses the player "
+        apply = A.ApplyPlayerHPText, gate = "hpText", needs = "hpText", dependents = true, tip = Tip("Use player health text", "Uses the player "
             .. "frame's health text settings and copies its text when it is current. Text X and Text Y still belong to this bar.") })
     K.Controls("player_hp.text", "bars", A.ApplyPlayerHPText, {
         { "dropdown", "right", "CURPERCENT", { "Right slot", A.PLAYER_HP_TEXT_VALUES }, field = "playerHPBarTextRight",
-            gate = "hpCustom", dependents = true },
+            gate = "hpCustom", needs = "hpCustom", dependents = true },
         { "dropdown", "left", "NONE", { "Left slot", A.PLAYER_HP_TEXT_VALUES }, field = "playerHPBarTextLeft", gate = "hpCustom",
-            dependents = true },
+            needs = "hpCustom", dependents = true },
         { "dropdown", "center", "NONE", { "Center slot", A.PLAYER_HP_TEXT_VALUES }, field = "playerHPBarTextCenter",
-            gate = "hpCustom", dependents = true },
-        { "dropdown", "sep", "", { "Delimiter", A.DETACHED_POWER_SEPARATORS }, field = "playerHPBarTextSeparator", gate = "hpCustom" },
-        { "flowToggle", "reverse", false, { "Reverse order" }, field = "playerHPBarTextReverse", gate = "hpCustom" },
-        { "slider", "size", 14, { "Text size", 6, 48, 1 }, field = "playerHPBarTextSize", gate = "hpCustom" },
+            gate = "hpCustom", needs = "hpCustom", dependents = true },
+        { "dropdown", "sep", "", { "Delimiter", A.DETACHED_POWER_SEPARATORS }, field = "playerHPBarTextSeparator", gate = "hpCustom",
+            needs = "hpCustom" },
+        { "flowToggle", "reverse", false, { "Reverse order" }, field = "playerHPBarTextReverse", gate = "hpCustom", needs = "hpCustom" },
+        { "slider", "size", 14, { "Text size", 6, 48, 1 }, field = "playerHPBarTextSize", gate = "hpCustom", needs = "hpCustom" },
         { "slider", "x", 0, { "Text X", -300, 300, 1 }, field = "playerHPBarTextOffsetX", gate = "hpText" },
         { "slider", "y", 0, { "Text Y", -300, 300, 1 }, field = "playerHPBarTextOffsetY", gate = "hpText" },
-    })
+    }, "hpText")
     for _, slot in ipairs(SLOTS) do
         K.HideToggle("player_hp.text.playerHPBarText" .. slot .. "HidePercentSymbol", "Hide " .. slot:lower() .. " % sign",
-            "playerHPBarText" .. slot .. "HidePercentSymbol", { apply = A.ApplyPlayerHPText, gate = "hpHide" .. slot,
+            "playerHPBarText" .. slot .. "HidePercentSymbol", { apply = A.ApplyPlayerHPText, gate = "hpHide" .. slot, needs = "hpCustom",
                 value = { slot .. " slot", "Percent" } })
     end
 end

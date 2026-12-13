@@ -237,6 +237,7 @@ ResolveFrameStyle = function(f, conf)
 end
 
 local function RoundedFrameEnabled(f)
+  if f and f._msufRUFForcedStyle then return ResolveFrameStyle(f) ~= "SQUARE" end
   return forceDisabled ~= true and ResolveFrameStyle(f) ~= "SQUARE"
 end
 

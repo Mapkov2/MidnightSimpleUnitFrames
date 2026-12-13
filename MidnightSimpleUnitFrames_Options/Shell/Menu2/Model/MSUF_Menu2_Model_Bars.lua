@@ -516,9 +516,15 @@ local function SetRoundedBool(key, value, requireReload)
     value = value and true or false
     local bars = Bars()
     local switchStyle = key == "roundedFramesEnabled" and value and bars.slantedBarsEnabled ~= false
-    if bars[key] == value and not switchStyle then return end
+    local restoreTargets = key == "roundedFramesEnabled" and value and bars.roundedUnitFrames == false
+        and bars.roundedGroupFrames == false and bars.roundedCastbars ~= true and bars.roundedClassResources ~= true
+    if bars[key] == value and not switchStyle and not restoreTargets then return end
     bars[key] = value
     if switchStyle then bars.slantedBarsEnabled = false end
+    if restoreTargets then
+        bars.roundedUnitFrames = true
+        bars.roundedGroupFrames = true
+    end
     ApplyRoundedRuntime()
     if M.RequestRefresh then M.RequestRefresh(nil, switchStyle and "rounded-style-selected" or "rounded-style-changed") end
     if requireReload then Parts.ShowRoundedReloadRequiredPopup() end
