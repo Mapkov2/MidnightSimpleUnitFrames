@@ -22,11 +22,11 @@ if type(Data.RegisterFAQProvider) == "function" then
         return Data.FAQRows({
             {
                 l = "Where are absorb bars or heal prediction?",
-                a = "Absorb styling and heal prediction are in Frames > Bars > Absorb Display. Use the Party" ..
-                    " or Raid scope there for group incoming heals.",
+                a = "Shared absorb and heal prediction settings live in Frames > Frame Defaults > Absorb and heal" ..
+                    " prediction. For Party or Raid frames, open Frames > Group Frames.",
                 p = "opt_bars",
-                t = "Opens: Frames > Bars > Absorb Display",
-                x = "Absorb Display Heal Prediction incoming heals absorb health group frames",
+                t = "Opens: Frames > Frame Defaults > Health",
+                x = "Absorb and heal prediction absorbs heal prediction incoming heals group frames",
                 k = SearchKeywordList(
                     "absorb|absorbs|absorb bar|absorb texture|heal prediction|incoming heals|healing prediction",
                     "shields|shield bar|health absorb"
@@ -35,12 +35,11 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "Why is my player, target, focus, or pet frame gone?",
-                a = "Open the matching unit page and check Frame Basics > Enable, Load Conditions," ..
-                    " alpha/transparency, and range fade.",
+                a = "Open Frames > Unit Frames, select that unit, and check Whole frame (enabled), Visibility" ..
+                    " (load conditions and range fade), and Opacity.",
                 p = "uf_player",
-                t = "Opens: Player > Frame Basics",
-                x = "Frame Basics Enable Load Conditions Transparency Range Fade player target focus pet gone" ..
-                    " missing invisible",
+                t = "Opens: Frames > Unit Frames > Player",
+                x = "Whole frame Visibility Opacity Range Fade player target focus pet gone missing invisible",
                 k = SearchKeywordList(
                     "player frame gone|target frame gone|focus frame gone|pet frame gone|unitframe missing",
                     "unitframe invisible|frame not visible|frame disappeared|cannot see player frame",

@@ -26,11 +26,11 @@ if type(Data.RegisterFAQProvider) == "function" then
         return Data.FAQRows({
             {
                 l = "Why are boss frames not visible?",
-                a = "Boss frames normally appear only during boss encounters. Enable Boss Frames and use Edit Mode" ..
-                    " or Boss Preview to test them outside combat.",
+                a = "Boss frames normally appear only during boss encounters. Enable Boss in Frames > Unit Frames and use" ..
+                    " toolbar Edit Mode to test or position them outside combat.",
                 p = "uf_boss",
-                t = "Opens: Boss > Frame Basics / Boss Layout",
-                x = "Enable boss castbars Boss Layout Boss Preview Frame Basics",
+                t = "Opens: Frames > Unit Frames > Boss",
+                x = "Enable Boss Whole frame Visibility Edit Mode",
                 k = SearchKeywordList(
                     "boss frames not visible|boss frames hidden|why boss not show|warum sehe ich boss frames nicht",
                     "bossframes weg|boss preview|boss frames anzeigen|boss frames sichtbar|boss frames show"
@@ -39,11 +39,11 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I move frames?",
-                a = "Open MSUF Edit Mode, select the frame, then drag it. Use the unit page > Anchor only for" ..
-                    " exact anchor/X/Y fine-tuning.",
+                a = "Click Edit Mode in the menu toolbar, select a frame, and drag it. Use Frames > Unit Frames >" ..
+                    " Anchor only for exact anchor and X/Y fine-tuning.",
                 p = "home",
-                t = "Opens: Dashboard > MSUF Edit Mode",
-                x = "MSUF Edit Mode move frames drag position x offset y offset",
+                t = "Opens: Dashboard (use toolbar Edit Mode to move frames)",
+                x = "Edit Mode move frames drag position x offset y offset Anchor",
                 k = SearchKeywordList(
                     "where do i move my unitframe|how to move unitframe|how to move a unitframe",
                     "how do i move unitframe|move unitframe|move unit frame|move frames|drag frames|position",
@@ -56,11 +56,11 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I resize a unit frame?",
-                a = "Open that unit page and use Frame Basics for width, height, and scale. Text size is in" ..
-                    " Style > Fonts or the unit Text section.",
+                a = "Open Frames > Unit Frames, choose the unit, and use Whole frame for width, height, and scale." ..
+                    " Text sizes live under Name, Health text, or Power text.",
                 p = "uf_player",
-                t = "Opens: Player > Frame Basics",
-                x = "Frame Basics width height scale size player target focus boss pet",
+                t = "Opens: Frames > Unit Frames > Player",
+                x = "Whole frame width height scale size player target focus boss pet",
                 k = SearchKeywordList(
                     "resize unitframe|resize unit frame|make frame bigger|make player frame bigger",
                     "make target frame smaller|width height scale|unitframe size|frame size|frames too big",
@@ -70,11 +70,11 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I change castbars?",
-                a = "Use the unit page for per-unit castbar toggles and Frames > Cast Bars for shared textures," ..
-                    " direction, text, and interrupt options.",
+                a = "Use Frames > Unit Frames for per-unit castbars and Frames > Frame Defaults > Castbar for shared" ..
+                    " textures, fill direction, ticks, and interrupt options.",
                 p = "opt_castbar",
-                t = "Opens: Frames > Cast Bars",
-                x = "Castbar Textures & Outline Focus Kick Interrupt Ready Indicator",
+                t = "Opens: Frames > Frame Defaults > Castbar",
+                x = "Castbar Interrupt and latency Channel ticks Empowered Casts",
                 k = SearchKeywordList(
                     "castbar|cast bar|interrupt|focus kick|channel ticks|zauberleiste|castbar texture",
                     "castbar direction|spell name"
@@ -83,11 +83,11 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I resize party or raid frames?",
-                a = "Open Frames > Party/Raid Frames > Layout. Size & Scaling controls frame dimensions and scaling by group size. Group Layout " ..
-                    "controls growth, columns, and group visibility.",
+                a = "Open Frames > Group Frames and pick Party, Raid, or Mythic raid. Member frame and Scaling" ..
+                    " control dimensions and size overrides; Whole group controls columns and growth.",
                 p = "gf_layout",
-                t = "Opens: Frames > Party/Raid Frames > Layout",
-                x = "Size & Scaling Group Layout width height spacing columns growth scale",
+                t = "Opens: Frames > Group Frames > Party",
+                x = "Member frame Scaling Whole group width height spacing columns growth scale",
                 k = SearchKeywordList(
                     "resize raid frames|resize party frames|resize group frames|raid frame size|party frame size",
                     "group frame size|raid frames too big|party frames too small|group scale"

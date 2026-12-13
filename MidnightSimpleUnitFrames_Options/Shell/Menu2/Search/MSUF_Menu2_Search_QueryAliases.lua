@@ -19,6 +19,9 @@ local ZERO_INDEX_ALIASES = KeySetFromWords [[
     stealable purge spellsteal aggro threat highlight highlights border borders glow overlay stripe priority
 ]]
 
+-- Entries in Data.QUERY_ALIASES share immutable TermList tables across synonym
+-- keys; callers extending an existing key should assign a new array rather than
+-- mutating the returned table in place.
 local function TermList(text, zeroIndex)
     local list = {}
     if zeroIndex then list[0] = false end
@@ -28,10 +31,27 @@ local function TermList(text, zeroIndex)
     return list
 end
 
-local function AddAliasRow(aliases, line)
+local function AddAliasRow(aliases, line, sharedTerms, sharedLists)
     local keys, terms = line:match("^([^=]+)=(.*)$")
+    local plain, zero
     for key in tostring(keys or ""):gmatch("[^|]+") do
-        aliases[key] = TermList(terms, ZERO_INDEX_ALIASES[key])
+        if ZERO_INDEX_ALIASES[key] then
+            if not zero then
+                zero = TermList(terms, true)
+                sharedLists[zero] = true
+            end
+            aliases[key] = zero
+        else
+            if not plain then
+                plain = sharedTerms[terms]
+                if not plain then
+                    plain = TermList(terms, false)
+                    sharedTerms[terms] = plain
+                    sharedLists[plain] = true
+                end
+            end
+            aliases[key] = plain
+        end
     end
 end
 
@@ -60,7 +80,7 @@ quell=evoker|interrupt|kick|interrupt ready
 cast|casting=castbar|cast bar|spell name|channel
 castbar=cast bar|casts|casting|spell name|channel
 castbars=castbar|cast bar|casts|casting|spell name|channel
-zauberleiste=castbar|cast bar|casts|casting
+zauberleiste|zauberleisten=castbar|cast bar|casts|casting
 level=level indicator|level text|show level|unit level|player level|target level|status icons|status indicator|indicator|anchor level|]] ..
 [[level anchor|position level|level position|x offset|y offset
 levels=level|level indicator|level text|show level|status icons|status indicator
@@ -136,6 +156,7 @@ small=smaller|size|scale|width|height|font size|text size|icon size
 scale=size|frame scaling|menu scale|ui scale
 smooth|smoothfill=smooth fill|smooth health fill|smooth power bar|bar animation|soft fill|fluid fill|weiche fuellung
 softfill|fluidfill|fuellung|fuellen=smooth fill|smooth health fill|smooth power bar|bar animation|weiche fuellung
+roundup|rounddown|aufrunden=round up duration text|duration text
 rounded=rounded texture|rounded frame texture|rounded frames|round corners|unit frames|group frames|power bars|mouseover highlights|bars
 round=rounded|rounded texture|rounded frames|round corners|corners|bars
 corners=rounded|rounded texture|rounded frames|round corners|frame corners|bars
@@ -300,6 +321,20 @@ loadconditions=load conditions|visibility|show|hide
 breite=width|size|resize|frame basics
 hoehe=height|size|resize|frame basics
 groesse=size|resize|scale|width|height
+abstand|abstaende|abstände|luecke|lücke=spacing|gap|padding|offset|x offset|y offset|layout
+spacing|gap=abstand|padding|offset|layout|group frames|auras
+deckkraft|transparenz|durchsichtig|durchsichtigkeit=opacity|alpha|transparency|fade|in combat|out of combat
+gegner|feind|feindlich|enemy|enemies=target|boss|arena|hostile|debuffs|target frame|boss frames
+kampf|infight|imkampf=combat|in combat|out of combat|visibility|load conditions
+gesundheitstext|hptext=health text|hp text|health|text|fonts
+ressourcentext|manatext|energietext=power text|mana text|power|text|fonts
+symbol|symbole=icon|icons|status icons|minimap icon
+actionbars|aktionsleisten|aktionsleiste=action bar|action bars|keybind|bar
+datatexts|databars|datentext|datentexte=data bars|data texts|datatexts
+nameplates|namensplaketten|plaketten=nameplate|name plate|name plates
+autosell|selljunk|junk|schrott=auto-sell|vendor|gray|grey|junk|sell|repair
+mousering|cursorring|mausring=cursor ring|mouse ring|cursor|crosshair
+cooldowntracker|cdm=cooldown manager|cooldowns|tracked buffs|essential cooldowns
 skalierung=scale|size|frame scaling|ui scale
 layout=group frames|frame basics|growth|sorting|anchoring
 sorting=sort|role order|group frames|layout
@@ -446,11 +481,24 @@ stagger=stagger|class resources|brewmaster
 
 -- Later blocks add words to a key; they never replace its meaning. Assigning
 -- used to swap "color" (bar, unit and class colors) for castbar terms.
-local function MergeAliasTerms(aliases, key, terms)
+local function MergeAliasTerms(aliases, key, terms, sharedTerms, sharedLists)
     local list = aliases[key]
     if not list then
-        aliases[key] = TermList(terms)
+        local cached = sharedTerms[terms]
+        if not cached then
+            cached = TermList(terms)
+            sharedTerms[terms] = cached
+            sharedLists[cached] = true
+        end
+        aliases[key] = cached
         return
+    end
+    if sharedLists[list] then
+        local copy = {}
+        if list[0] ~= nil then copy[0] = list[0] end
+        for i = 1, #list do copy[i] = list[i] end
+        list = copy
+        aliases[key] = list
     end
     local seen = {}
     for i = 1, #list do seen[list[i]] = true end
@@ -470,7 +518,11 @@ local function AddAliasTerms(key, terms)
 end
 
 local MAIL_INDICATOR_TARGET = { settingKey = "msufsuite.minimap.showMail" }
+local ROUND_FRAMES = { settingKey = "bars.roundedFramesEnabled" }
 Data.CONTROL_QUERY_TARGETS = {
+    ["round frames"] = ROUND_FRAMES,
+    ["rounded frames"] = ROUND_FRAMES,
+    ["rahmen abrunden"] = ROUND_FRAMES,
     ["mail"] = MAIL_INDICATOR_TARGET,
     ["mail button"] = MAIL_INDICATOR_TARGET,
     ["mail indicator"] = MAIL_INDICATOR_TARGET,
@@ -579,7 +631,62 @@ Data.CONTROL_QUERY_TARGETS = {
     ["profile synchronization"] = { controlSuffix = ".sync.group.select" },
     ["profile synchronisation"] = { controlSuffix = ".sync.group.select" },
     ["variante aufnehmen"] = { controlSuffix = ".variant.values.edit" },
+    ["minimap button"] = { settingKey = "general.showMinimapIcon" },
+    ["minimapbutton"] = { settingKey = "general.showMinimapIcon" },
+    ["minimap icon"] = { settingKey = "general.showMinimapIcon" },
+    ["minimapicon"] = { settingKey = "general.showMinimapIcon" },
+    ["minimap symbol"] = { settingKey = "general.showMinimapIcon" },
+    ["hide minimap icon"] = { settingKey = "general.showMinimapIcon" },
+    ["hide minimap button"] = { settingKey = "general.showMinimapIcon" },
+    ["minimap symbol ausblenden"] = { settingKey = "general.showMinimapIcon" },
+    ["minimap icon ausblenden"] = { settingKey = "general.showMinimapIcon" },
+    ["minikarte symbol"] = { settingKey = "general.showMinimapIcon" },
+    ["hide blizzard frames"] = { settingKey = "player.useBlizzardFrame" },
+    ["hide blizzard frame"] = { settingKey = "player.useBlizzardFrame" },
+    ["where do i hide blizzard frames"] = { settingKey = "player.useBlizzardFrame" },
+    ["how do i hide blizzard frames"] = { settingKey = "player.useBlizzardFrame" },
+    ["blizzard frames ausblenden"] = { settingKey = "player.useBlizzardFrame" },
+    ["blizzard frames verstecken"] = { settingKey = "player.useBlizzardFrame" },
+    ["standardframes ausblenden"] = { settingKey = "player.useBlizzardFrame" },
+    ["hide blizzard buff frame"] = { settingKey = "auras3.shared.hideBlizzardBuffFrame" },
+    ["hide blizzard debuff frame"] = { settingKey = "auras3.shared.hideBlizzardDebuffFrame" },
+    ["frames im kampf ausblenden"] = { settingKey = "player.loadCondHideInCombat" },
+    ["im kampf ausblenden"] = { settingKey = "player.loadCondHideInCombat" },
+    ["hide frames in combat"] = { settingKey = "player.loadCondHideInCombat" },
+    ["hide in combat"] = { settingKey = "player.loadCondHideInCombat" },
+    ["frames ausserhalb des kampfes ausblenden"] = { settingKey = "player.loadCondHideOutOfCombat" },
+    ["ausserhalb des kampfes ausblenden"] = { settingKey = "player.loadCondHideOutOfCombat" },
+    ["hide frames out of combat"] = { settingKey = "player.loadCondHideOutOfCombat" },
+    ["wo kann ich die castbar verschieben"] = { settingKey = "general.castbarPlayerAnchorToUtility" },
+    ["castbar verschieben"] = { settingKey = "general.castbarPlayerAnchorToUtility" },
+    ["zauberleiste verschieben"] = { settingKey = "general.castbarPlayerAnchorToUtility" },
+    ["move castbar"] = { settingKey = "general.castbarPlayerAnchorToUtility" },
+    ["move my castbar"] = { settingKey = "general.castbarPlayerAnchorToUtility" },
 }
+
+
+for _, unitSpec in ipairs({
+    { "player", "player", "spieler" },
+    { "target", "target", "ziel" },
+    { "targettarget", "target of target", "ziel des ziels" },
+    { "focus", "focus", "fokus" },
+    { "focustarget", "focus target", "fokusziel" },
+    { "pet", "pet", "begleiter" },
+    { "pettarget", "pet target", "begleiterziel" },
+    { "boss", "boss", "boss" },
+    { "arena", "arena", "arena" },
+}) do
+    local target = { settingKey = unitSpec[1] .. ".enabled" }
+    local en, de = unitSpec[2], unitSpec[3]
+    for _, phrase in ipairs({
+        "turn off " .. en .. " frame", "disable " .. en .. " frame", "hide " .. en .. " frame",
+        "enable " .. en .. " frame", "show " .. en .. " frame",
+        de .. " frame ausblenden", de .. " frame ausschalten", de .. " frame deaktivieren",
+        de .. " frame aktivieren", de .. " frame anzeigen",
+    }) do
+        Data.CONTROL_QUERY_TARGETS[phrase] = target
+    end
+end
 
 
 for _, scope in ipairs({ "party", "raid" }) do
@@ -590,6 +697,13 @@ for _, scope in ipairs({ "party", "raid" }) do
         for _, suffix in ipairs({ " size", "s size", " icon size", "s bigger", "s größer", "s groesser", " größe" }) do
             Data.CONTROL_QUERY_TARGETS[subject .. suffix] = target
         end
+    end
+end
+-- A shape request without time or numbers belongs to the shared icon picker.
+local roundIcons = { settingKey = "auras3.shared.appearanceIconShapes.buff" }
+for _, shape in ipairs({ "round", "rounded", "runde", "abgerundete" }) do
+    for _, kind in ipairs({ "buffs", "debuffs", "auras" }) do
+        Data.CONTROL_QUERY_TARGETS[shape .. " " .. kind] = roundIcons
     end
 end
 local targetCastTime = { settingKey = "general.castbarTargetTimePosition" }
@@ -940,6 +1054,11 @@ local HUMAN_RESOURCE_WORDS = "power|mana|resource|resources|ressource|ressourcen
 -- esMX shares Spanish vocabulary; enGB shares English. Locale packs still own labels.
 local NATIVE_QUERY_WORDS = {
     { -- enUS
+        roundDirection = "round up|round down|roundup|rounddown|rounded up|rounded down|rounding up|rounding down|rounds up|rounds down",
+        roundVerb = "round|rounding|rounded|rounds|ceil|floor|ceiling",
+        roundTime = "time|times|seconds|second|timer|timers|duration|countdown|countdowns|digits",
+        roundOther = "corner|corners|cdm|cooldown manager|cast bar|health points|percent|percentage|radius",
+        roundShape = "shape|shapes|border|borders|edges|texture|textures|portrait|portraits|badges|bars",
         size = "larger|smaller|enlarge|shrink",
         name = "name|names",
         grammar = "do|does|can|could|please",
@@ -951,6 +1070,12 @@ local NATIVE_QUERY_WORDS = {
         suiteDetail = "button|buttons|drawer|artwork|shadow|shadows|tooltip|color|colour",
     },
     { -- deDE
+        roundDirection = "aufrunden|aufgerundet|aufrundet|aufrundung|aufzurunden",
+        roundDown = "abrunden|abgerundet|abrundet|abrundung|abzurunden",
+        roundVerb = "runden|runde|rundet|rundung|gerundet",
+        roundTime = "sekunden|sekunde|restzeit|restdauer|zeit|laufzeit|dauer|abklingzeit|zahlen|zahl|ziffern",
+        roundOther = "ecke|ecken|rahmenecken|eckradius|lebenspunkte|prozent",
+        roundShape = "rahmen|umrandung|rand|ränder|form|balken|fenster|symbol|symbole|textur|texturen",
         player = "spielerrahmen|spielerrahmens",
         target = "zielrahmen|zielrahmens|ziels",
         focus = "fokus",
@@ -972,6 +1097,10 @@ local NATIVE_QUERY_WORDS = {
         suiteDetail = "knopf|knoepfe|schaltflaeche|schaltflaechen|schublade|grafik|schatten|tooltip|farbe",
     },
     { -- esES
+        roundDirection = "redondear hacia arriba|redondear hacia abajo|redondeo hacia arriba|redondeo hacia abajo|redondear al alza|redondear a la baja",
+        roundVerb = "redondear|redondeo|redondea|redondean|redondeado|redondeados|redondeada|redondeadas",
+        roundTime = "tiempo|duración|segundos|temporizador|temporizadores|cuenta atrás|número|números|cifras",
+        roundOther = "esquinas|esquina",
         request = "quiero|cómo|dónde|por qué|ocultar|mostrar|muy",
         grammar = "quiero|puedo|hacer|sean|mi|mis|que|los|las|del|en",
         player = "jugador|jugadora",
@@ -1019,6 +1148,10 @@ local NATIVE_QUERY_WORDS = {
         suiteDetail = "botón|botones|cajón|arte|sombra|sombras|descripción|color",
     },
     { -- frFR
+        roundDirection = "arrondir au supérieur|arrondir à l’inférieur|arrondir vers le haut|arrondir vers le bas|arrondi supérieur|arrondi inférieur",
+        roundVerb = "arrondir|arrondi|arrondis|arrondit|arrondies|arrondie|arrondissent",
+        roundTime = "durée|temps|secondes|compte à rebours|chiffres|nombres|nombre",
+        roundOther = "coins|angles",
         request = "je|veux|comment|où|pourquoi|masquer|afficher|trop",
         grammar = "je|veux|puis|peux|rendre|mettre|ma|mes|mon|le|la|les|du|de|des",
         player = "joueur|joueuse",
@@ -1066,6 +1199,10 @@ local NATIVE_QUERY_WORDS = {
         suiteDetail = "bouton|boutons|tiroir|illustration|ombre|ombres|infobulle|couleur",
     },
     { -- itIT
+        roundDirection = "arrotondare per eccesso|arrotondare per difetto|arrotondamento per eccesso|arrotondamento per difetto",
+        roundVerb = "arrotonda|arrotondare|arrotondo|arrotondamento|arrotondato|arrotondati|arrotondata|arrotondate|arrotondano",
+        roundTime = "durata|tempo|secondi|cifre|numeri|numero",
+        roundOther = "angoli",
         request = "voglio|come|dove|perché|nascondere|mostrare|troppo",
         grammar = "voglio|posso|rendere|mettere|mio|mia|il|lo|gli|i|le|del|della|di|sul",
         player = "giocatore|giocatrice",
@@ -1113,6 +1250,10 @@ local NATIVE_QUERY_WORDS = {
         suiteDetail = "pulsante|pulsanti|cassetto|grafica|ombra|ombre|suggerimento|colore",
     },
     { -- ptBR
+        roundDirection = "arredondar para cima|arredondar para baixo|arredondamento para cima|arredondamento para baixo",
+        roundVerb = "arredondar|arredondamento|arredonda|arredondados|arredondado|arredondada|arredondadas|arredondam",
+        roundTime = "duração|tempo|segundos|contagem|temporizador|temporizadores|números|número|dígitos",
+        roundOther = "cantos|bordas",
         request = "quero|como|onde|por que|ocultar|mostrar|muito",
         grammar = "quero|posso|deixar|colocar|meu|minha|meus|minhas|o|a|os|as|do|da|de|no",
         player = "jogador|jogadora",
@@ -1160,6 +1301,10 @@ local NATIVE_QUERY_WORDS = {
         suiteDetail = "botão|botões|gaveta|arte|sombra|sombras|dica|cor",
     },
     { -- ruRU
+        roundDirection = "округлять вверх|округлять вниз|округление вверх|округление вниз|округлить вверх|округлить вниз",
+        roundVerb = "округлять|округлить|округление|округляются|округляет|округляется",
+        roundTime = "время|времени|длительность|длительности|секунды|секунд|числа|чисел|цифры|цифр|таймер|таймеры|таймеров",
+        roundOther = "углы|углов",
         request = "хочу|как|где|почему|скрыть|показать|слишком",
         grammar = "хочу|можно|сделать|я|мой|мои|моего|мне|на|не|это",
         player = "игрок|игрока",
@@ -1207,6 +1352,10 @@ local NATIVE_QUERY_WORDS = {
         suiteDetail = "кнопка|кнопки|кнопок|ящик|рисунок|тень|тени|подсказка|цвет",
     },
     { -- koKR
+        roundDirection = "올림|내림",
+        roundVerb = "반올림|버림",
+        roundTime = "초|시간|숫자|타이머",
+        roundOther = "모서리|내림차순|오름차순",
         request = "싶어요|싶습니다|어디|왜|어떻게|작아요|작습니다|너무",
         grammar = "하고|싶어요|싶습니다|어디서|싶어|설정은|있나요",
         player = "플레이어",
@@ -1253,6 +1402,10 @@ local NATIVE_QUERY_WORDS = {
         suiteDetail = "버튼|서랍|그림|그림자|툴팁|색상",
     },
     { -- zhCN
+        roundDirection = "向上取整|向下取整|往上取整|往下取整",
+        roundVerb = "取整|进位|舍去|四舍五入",
+        roundTime = "数字|秒|时间|倒计时",
+        roundOther = "圆角",
         request = "我|想|怎么|如何|为什么|隐藏|显示|太小|太大",
         grammar = "我|想|把|让|的|在|设置|哪里|怎么|如何",
         player = "玩家",
@@ -1299,6 +1452,10 @@ local NATIVE_QUERY_WORDS = {
         suiteDetail = "按钮|抽屉|装饰|阴影|提示|颜色",
     },
     { -- zhTW
+        roundDirection = "無條件進位|無條件捨去|向上取整|向下取整",
+        roundVerb = "取整|進位|捨去|四捨五入",
+        roundTime = "數字|秒|時間|倒數",
+        roundOther = "圓角",
         request = "我|想|怎麼|如何|為什麼|隱藏|顯示|太小|太大",
         grammar = "我|想|把|讓|的|在|設定|哪裡|怎麼|如何",
         player = "玩家",
@@ -1389,15 +1546,22 @@ local NATIVE_OTHER = { chat = true, minimap = true, bags = true, nameplates = tr
     actionbars = true, cooldowns = true, quests = true, classresources = true }
 local NATIVE_DETAIL = { suiteDetail = true, auraDetail = true, castbar = true, portrait = true, background = true, icon = true, buff = true, debuff = true }
 for _, language in ipairs(NATIVE_QUERY_WORDS) do
-    for kind, words in pairs(language) do
-        if kind == "grammar" then
-            for word in words:gmatch("[^|]+") do Data.QUERY_SOFT_STOP_WORDS[word] = true end
-        else
-            NATURAL_WORDS[kind] = (NATURAL_WORDS[kind] and (NATURAL_WORDS[kind] .. "|") or "") .. words
-            if NATIVE_OTHER[kind] then NATURAL_WORDS.other = NATURAL_WORDS.other .. "|" .. words end
-            if NATIVE_DETAIL[kind] then NATURAL_WORDS.detail = NATURAL_WORDS.detail .. "|" .. words end
-            if NATIVE_ALIAS_TERMS[kind] then
-                for word in words:gmatch("[^|]+") do AddAliasTerms(word, NATIVE_ALIAS_TERMS[kind]) end
+    local grammar = language.grammar
+    if grammar then
+        for word in grammar:gmatch("[^|]+") do Data.QUERY_SOFT_STOP_WORDS[word] = true end
+    end
+end
+local preNativeAdditions = #aliasAdditions
+local naturalWordsExpanded = false
+local function EnsureNaturalWords()
+    if naturalWordsExpanded then return end
+    naturalWordsExpanded = true
+    for _, language in ipairs(NATIVE_QUERY_WORDS) do
+        for kind, words in pairs(language) do
+            if kind ~= "grammar" then
+                NATURAL_WORDS[kind] = (NATURAL_WORDS[kind] and (NATURAL_WORDS[kind] .. "|") or "") .. words
+                if NATIVE_OTHER[kind] then NATURAL_WORDS.other = NATURAL_WORDS.other .. "|" .. words end
+                if NATIVE_DETAIL[kind] then NATURAL_WORDS.detail = NATURAL_WORDS.detail .. "|" .. words end
             end
         end
     end
@@ -1437,6 +1601,7 @@ end
 local function NaturalQueryLexicon(deadline)
     local locale = MSUF.LOCALE or "enUS"
     if naturalQueryLexicon and naturalQueryLocale == locale then return naturalQueryLexicon end
+    EnsureNaturalWords()
     local job = naturalQueryJob
     if not job or job.locale ~= locale then
         local native = locale == "esMX" and "esES" or (locale == "enGB" and "enUS" or locale)
@@ -1494,9 +1659,25 @@ local function NaturalUnit(q, lexicon)
     end
     return unit
 end
+-- Both directions open one switch. A bare "round" also describes the shape of frames.
+local AURA_ROUNDING = { settingKey = "auras3.shared.roundUpDurationText" }
+local function AuraRoundingQuery(Has, normalized)
+    local direction, down = Has("roundDirection"), Has("roundDown")
+    if not direction and not down and not Has("roundVerb") then return false end
+    if not Has("numbers") and not Has("roundTime") then
+        -- German "abrunden" also describes the corners of a frame, including compound frame names.
+        if Has("roundShape") or normalized:find("rahmen", 1, true) then return false end
+        if not direction then
+            if Has("icon") then return false end
+            if not Has("cooldowns") and not (down and (normalized == "abrunden" or Has("buff") or Has("debuff"))) then return false end
+        end
+    end
+    return not (Has("roundOther") or Has("health") or Has("resource") or Has("castbar") or Has("actionbars") or Has("classresources"))
+end
 function Data.NaturalQueryTarget(normalized)
     local q, lexicon = " " .. normalized .. " ", NaturalQueryLexicon()
     local function Has(kind) return NaturalWordMatch(q, lexicon[kind]) ~= nil end
+    if MSUF.Client.IsRetail and AuraRoundingQuery(Has, normalized) then return AURA_ROUNDING end
     if not Has("request") and not Has("size") then return nil end
     if Has("qualifier") then return nil end
     local unit, ambiguous = NaturalUnit(q, lexicon)
@@ -1567,19 +1748,45 @@ function Data.EnsureQueryAliases(deadline)
     if aliasesReady then return true end
     local job = aliasJob
     if not job then
-        job = { rows = Lines(aliasRows), values = {}, index = 1 }
+        job = {
+            rows = Lines(aliasRows),
+            values = {},
+            sharedTerms = {},
+            sharedLists = {},
+            index = 1,
+            nativeLang = 1,
+        }
         aliasJob = job
     end
     if job.rows then
         for line in job.rows do
-            AddAliasRow(job.values, line)
+            AddAliasRow(job.values, line, job.sharedTerms, job.sharedLists)
             if deadline and debugprofilestop() >= deadline then return false end
         end
         job.rows = nil
     end
+    while job.index <= preNativeAdditions do
+        local index = job.index
+        MergeAliasTerms(job.values, aliasAdditions[index], aliasAdditions[index + 1], job.sharedTerms, job.sharedLists)
+        job.index = index + 2
+        if deadline and debugprofilestop() >= deadline then return false end
+    end
+    while job.nativeLang <= #NATIVE_QUERY_WORDS do
+        local language = NATIVE_QUERY_WORDS[job.nativeLang]
+        for kind, words in pairs(language) do
+            local terms = NATIVE_ALIAS_TERMS[kind]
+            if terms then
+                for word in words:gmatch("[^|]+") do
+                    MergeAliasTerms(job.values, word, terms, job.sharedTerms, job.sharedLists)
+                end
+            end
+        end
+        job.nativeLang = job.nativeLang + 1
+        if deadline and debugprofilestop() >= deadline then return false end
+    end
     while job.index <= #aliasAdditions do
         local index = job.index
-        MergeAliasTerms(job.values, aliasAdditions[index], aliasAdditions[index + 1])
+        MergeAliasTerms(job.values, aliasAdditions[index], aliasAdditions[index + 1], job.sharedTerms, job.sharedLists)
         job.index = index + 2
         if deadline and debugprofilestop() >= deadline then return false end
     end

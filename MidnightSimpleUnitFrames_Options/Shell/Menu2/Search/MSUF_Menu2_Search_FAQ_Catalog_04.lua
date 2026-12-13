@@ -19,11 +19,11 @@ if type(Data.RegisterFAQProvider) == "function" then
         return Data.FAQRows({
             {
                 l = "Why are party or raid frames not showing?",
-                a = "Open Frames > Party/Raid Frames > Layout. Check enable/show behavior, player/solo visibility, layout mode," ..
-                    " frame scaling, and anchoring.",
+                a = "Open Frames > Group Frames and select Party, Raid, or Mythic raid. Check Whole group (enabled)," ..
+                    " Visibility (solo/player display), Scaling, and Anchor.",
                 p = "gf_layout",
-                t = "Opens: Frames > Party/Raid Frames > Layout > Frame Basics",
-                x = "General Layout show hide player solo party raid enable frame scaling anchoring",
+                t = "Opens: Frames > Group Frames > Party",
+                x = "Whole group Visibility show hide player solo party raid enable Scaling Anchor",
                 k = SearchKeywordList(
                     "party frames not showing|raid frames not showing|group frames missing|party frames gone",
                     "raid frames gone|hide player solo|show party frames|show raid frames|group frames invisible",
@@ -33,11 +33,11 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I change dead, offline, AFK, or ready-check indicators?",
-                a = "Open Frames > Party/Raid Frames > Status & Indicators for status icons, role/leader/assist, ready check, focus glow," ..
-                    " and other group-frame state indicators.",
+                a = "Open Frames > Group Frames and pick Party or Raid. Status icons (Dead, Offline, AFK, Ready Check," ..
+                    " Role, Leader) and Focus Highlight appear in the parts list.",
                 p = "gf_indicators",
-                t = "Opens: Frames > Party/Raid Frames > Status & Indicators > Status Icons",
-                x = "Status Icons ready check dead ghost offline afk dnd leader assist role icon",
+                t = "Opens: Frames > Group Frames > Party",
+                x = "Status icons ready check dead ghost offline afk dnd leader assist role icon Focus Highlight",
                 k = SearchKeywordList(
                     "dead icon|offline icon|afk icon|dnd icon|ghost icon|ready check icon|leader icon|assist icon",
                     "status icons|group status icon|raid status icon"

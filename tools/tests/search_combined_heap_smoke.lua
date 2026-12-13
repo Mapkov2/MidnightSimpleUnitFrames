@@ -145,8 +145,10 @@ for _, key in ipairs(pages) do
 end
 collectgarbage("collect")
 local editorScopes = 0
-for _, page in ipairs({ "uf_editor", "gf_editor" }) do
-    local ui = assert(page == "uf_editor" and M.EditorPilot.Open("all frames") or M.GroupEditor.Open("party"))
+for _, page in ipairs({ "frame_defaults", "uf_editor", "gf_editor" }) do
+    local ui = assert(page == "frame_defaults" and M.EditorPilot.Open("all frames")
+        or page == "uf_editor" and M.EditorPilot.Open("player")
+        or M.GroupEditor.Open("party"))
     for _, tab in ipairs(ui.mod.adapter.ScopeTabs()) do
         assert(ui:SetScope(tab.value) and ui.scope == tab.value)
         if page == "gf_editor" and (tab.value == "pets" or tab.value == "friendlyBoss") then
@@ -156,7 +158,7 @@ for _, page in ipairs({ "uf_editor", "gf_editor" }) do
                 Drain()
             end
         else
-            local part = page == "uf_editor" and "Health" or tab.value == "priority" and "Whole group" or "Absorb (positive)"
+            local part = page == "gf_editor" and (tab.value == "priority" and "Whole group" or "Absorb (positive)") or "Health"
             assert(ui:SelectPart(part), "missing editor component: " .. tab.value .. "/" .. part)
             Drain()
         end

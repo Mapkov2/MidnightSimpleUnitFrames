@@ -62,7 +62,7 @@ local T = Parts.T
 local TrimText = Parts.TrimText
 local UpdateSearchPlaceholder = Parts.UpdateSearchPlaceholder
 local W = Parts.W
-local SearchIndexBuild = { SLICE_MS = 1 }
+local SearchIndexBuild = { SLICE_MS = 2 }
 function SearchIndexBuild.Due(deadline)
     return deadline ~= nil and debugprofilestop() >= deadline
 end
@@ -177,7 +177,12 @@ SearchIndexBuild.PHASES = {
         for i = job.index, #SEARCH_FAQ do
             local faq = SEARCH_FAQ[i]
             local pageKey = faq.pageKey or "home"
-            local info = job.pageInfoByKey[pageKey] or { key = pageKey, label = "FAQ", title = "FAQ", group = "" }
+            local info = job.pageInfoByKey[pageKey]
+            if not info then
+                local navPath = M.NavPath and M.NavPath(pageKey)
+                local pageLabel = M.GetMenuPageLabel and M.GetMenuPageLabel(pageKey) or "FAQ"
+                info = { key = pageKey, label = pageLabel, title = navPath or pageLabel, group = "" }
+            end
             local extra = { faq.answer, faq.target, faq.anchorText }
             for k = 1, #(faq.keywords or {}) do extra[#extra + 1] = faq.keywords[k] end
             local rec = AddSearchRecord(records, seenRecords, info, faq.label, nil, "faq", extra)
@@ -271,24 +276,29 @@ local function GetSearchRecords()
     return SEARCH_STATE.records
 end
 
---- Fuzzy matching tokenizes a record on its first fuzzy probe; the first query
---- after a build probes nearly every record. The sliced path does that work
---- ahead, exactly as SearchFuzzyTokenMatch would, so that query runs at
---- keystroke cost.
-function SearchIndexBuild.WarmTokens(job, deadline)
-    local generation = SEARCH_STATE.lexiconGeneration
+--- Caches flat string references for the inner scan loop so Pass 1 reads
+--- haystacks and normalized labels without per-record metatable dispatch.
+--- Released on menu quiescence alongside the record list.
+function SearchIndexBuild.WarmFlatColumns(job, deadline)
     local records = job.records
+    local haystacks = job.haystacks
+    local labelNorms = job.labelNorms
+    if not haystacks then
+        haystacks, labelNorms = {}, {}
+        job.haystacks, job.labelNorms = haystacks, labelNorms
+    end
     for i = job.index, #records do
         local rec = records[i]
-        if not rec.tokens or rec.tokensLexicon ~= generation then
-            rec.tokens, rec.tokensLexicon = BuildSearchTokenList(rec.haystack or "", rec.tokenLimit), generation
-        end
+        haystacks[i] = rec.haystack or ""
+        labelNorms[i] = rec.labelNorm or ""
         if deadline and SearchIndexBuild.Due(deadline) then
             job.index = i + 1
             return false
         end
     end
-    job.warm = generation
+    SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms = haystacks, labelNorms
+    job.haystacks, job.labelNorms = nil, nil
+    job.flatReady = records
     return true
 end
 
@@ -339,7 +349,7 @@ function SearchIndexBuild.Advance(deadline)
         job.serial = SEARCH_STATE.dirtySerial
         return false
     end
-    if job.warm ~= SEARCH_STATE.lexiconGeneration and not SearchIndexBuild.WarmTokens(job, deadline) then
+    if job.flatReady ~= SEARCH_STATE.records and not SearchIndexBuild.WarmFlatColumns(job, deadline) then
         job.serial = SEARCH_STATE.dirtySerial
         return false
     end
@@ -446,12 +456,14 @@ end
 -- longer one ("text" in "textures") or reaches it through an alias ("font")
 -- leaves the FAQ ranked by its match.
 local function RecordPriority(rec, clauses)
-    local priority = rec.priority or 0
-    if priority == 0 or not rec.faq then return priority end
+    local priority = rawget(rec, "priority") or 0
+    if priority == 0 or not rawget(rec, "faq") then return priority end
+    local label, source = rec.labelNorm, rec.sourceLabelNorm
     for i = 1, #clauses do
         local word, literal = clauses[i].word, clauses[i].literal
-        for _, text in ipairs({ rec.labelNorm, rec.sourceLabelNorm }) do
-            if NamesWholeWord(text, word) or NamesWholeWord(text, literal) then return priority end
+        if NamesWholeWord(label, word) or NamesWholeWord(label, literal)
+            or (source and (NamesWholeWord(source, word) or NamesWholeWord(source, literal))) then
+            return priority
         end
     end
     return 0
@@ -479,7 +491,7 @@ end
 local function CurateSearchResults(results, support, normalized, job, deadline)
     local selection = job and job.selection
     local top = selection and selection.top or 0
-    if #results > SEARCH_MAX_RESULTS * 2 then
+    if #results > 48 then
         if not selection then
             selection = { index = 1, regular = {}, choices = {} }
             if job then job.selection = selection end
@@ -700,6 +712,16 @@ local function ScopedQueryResult(rec, target)
     else
         return rec
     end
+    local existing = rec.exactTarget
+    if existing
+        and existing.settingKey == setting
+        and ((existing.prepareKind == kind and existing.prepareValue == value)
+            or (not existing.prepareKind and tostring(existing.controlId or ""):find("%.unit%.status%.indicator%.")))
+        and (not target.editorScope or existing.editorScope == target.editorScope)
+        and (not target.displayLabel or rec.label == target.displayLabel)
+    then
+        return rec
+    end
     local result, exact = {}, {}
     for k, v in pairs(rec) do result[k] = v end
     setmetatable(result, getmetatable(rec))
@@ -741,6 +763,9 @@ local function QueryFrameScope(text)
                 end
             end
         end
+        if scopeIds.target then
+            scopeWords["gegner"], scopeWords["enemy"], scopeWords["feind"] = "target", "target", "target"
+        end
     end
     local source, bestAt, bestWord, owner = " " .. text .. " ", nil, "", nil
     for word, scope in pairs(scopeWords) do
@@ -762,14 +787,26 @@ local function StoredOwner(setting)
     end
 end
 
-local function FrameTarget(rec, scope, rawKey)
+local function FrameTarget(rec, scope, rawKey, cache)
     if not scope and not rawKey then return end
     local field = Search.StaticIndex.TargetField
+    local recKey = rec.key
     local key = field(rec, "settingKey")
-    if rawKey and key == rawKey and rec.key ~= "opt_colors" then return nil, true end
-    local fixed = rec.key:match("^uf_(%a+)$")
-    local own = StoredOwner(key) or fixed
+    if rawKey and key == rawKey and recKey ~= "opt_colors" then return nil, true end
     local contracts = field(rec, "prepareContracts")
+    local cacheKey
+    if cache and not rawKey and contracts then
+        cacheKey = recKey .. "\031" .. (key or "") .. "\031" .. contracts
+        local hit = cache[cacheKey]
+        if hit ~= nil then
+            if hit == false then return false end
+            if hit == true then return nil, true end
+            if hit == 0 then return nil, nil end
+            return hit, true
+        end
+    end
+    local fixed = recKey:match("^uf_(%a+)$")
+    local own = StoredOwner(key) or fixed
     if contracts and (not rawKey or contracts:find("=" .. rawKey, 1, true)) then
         for kind, value, setting in contracts:gmatch("([^|=]+)=([^|=]+)=([^|]+)") do
             local owner = StoredOwner(setting)
@@ -780,21 +817,33 @@ local function FrameTarget(rec, scope, rawKey)
             end
             if (rawKey and setting == rawKey or not rawKey and owner == scope)
                 and (not owner or not scopeIds[owner] or owner == "all frames" or M.SupportsFrameScope(owner))
-                and M.SupportsSearchTarget(rec.key, setting ~= "*" and setting or nil, kind, value) then
-                local editorScope = rec.key == "opt_colors" and owner and owner ~= "all frames" and owner or nil
+                and M.SupportsSearchTarget(recKey, setting ~= "*" and setting or nil, kind, value) then
+                local editorScope = recKey == "opt_colors" and owner and owner ~= "all frames" and owner or nil
                 if not editorScope and field(rec, "prepareKind") == kind and field(rec, "prepareValue") == value
-                    and (setting == "*" or key == setting) then return nil, true end
-                return { prepareKind = kind, prepareValue = value, scopeSetting = setting ~= "*" and setting or nil,
-                    editorScope = editorScope }, true
+                    and (setting == "*" or key == setting) then
+                    if cacheKey then cache[cacheKey] = true end
+                    return nil, true
+                end
+                local target = { prepareKind = kind, prepareValue = value, scopeSetting = setting ~= "*" and setting or nil,
+                    editorScope = editorScope }
+                if cacheKey then cache[cacheKey] = target end
+                return target, true
             end
             own = own or owner
         end
     end
     if rawKey and key == rawKey then return nil, true end
     if not rawKey and own then
-        if own == scope then return nil, true end
-        if rec.key:match("^gf_") and (scope == "party" or scope == "raid" or scope == "mythicraid") then return false end
+        if own == scope then
+            if cacheKey then cache[cacheKey] = true end
+            return nil, true
+        end
+        if recKey:sub(1, 3) == "gf_" and (scope == "party" or scope == "raid" or scope == "mythicraid") then
+            if cacheKey then cache[cacheKey] = false end
+            return false
+        end
     end
+    if cacheKey then cache[cacheKey] = 0 end
 end
 
 local function MatchesExactQueryTarget(rec, target)
@@ -863,9 +912,21 @@ function SearchIndexBuild.QueryContext(query, caption)
             if ScopeWord(scopePhrase, clause.literal) or ScopeWord(scopePhrase, clause.word) then scopeClauses[i] = true end
         end
     end
+    local hasFuzzyClause = false
+    local typoDistance = Parts.SearchTypoDistance
+    if typoDistance then
+        for i = 1, #clauses do
+            local word = clauses[i].word
+            if word and not word:find(" ", 1, true) and typoDistance(word) then
+                hasFuzzyClause = true
+                break
+            end
+        end
+    end
     return { normalized = normalized, clauses = clauses, exactQueryTarget = exactQueryTarget,
         frameScope = frameScope, scopeClauses = scopeClauses, rawSettingKey = rawSettingKey,
-        colorRequested = colorRequested,
+        frameTargetCache = frameScope and {} or nil,
+        colorRequested = colorRequested, hasFuzzyClause = hasFuzzyClause,
         equivalentQuery = SearchEquivalentPhrase(normalized),
         supportQuestion = supportQuestion, genericLocationClauses = genericLocationClauses,
         genericLocationQuestion = genericLocationQuestion, controlQuestion = controlQuestion,
@@ -984,8 +1045,9 @@ end
 
 -- The typed phrase anywhere in a row, or its abbreviated form ("hp text" for
 -- "health text") where the row's label shows it.
-local function QueryPhraseShown(rec, normalized, equivalent)
-    if rec.haystack and rec.haystack:find(normalized, 1, true) then return true end
+local function QueryPhraseShown(rec, normalized, equivalent, haystack)
+    local hay = haystack or rec.haystack
+    if hay and hay:find(normalized, 1, true) then return true end
     return equivalent ~= nil and (rec.labelNorm:find(equivalent, 1, true) ~= nil
         or (rec.sourceLabelNorm or ""):find(equivalent, 1, true) ~= nil)
 end
@@ -1014,11 +1076,12 @@ function SearchIndexBuild.CompoundRetry(context, curated, job, sourcePage)
     if retry.empty then return nil end
     job = job or { fuzzy = {}, sourcePage = sourcePage }
     job.context, job.index, job.results, job.selection = retry, 1, {}, nil
+    job.fuzzyPass, job.fuzzyIndex, job.pass1Matched = nil, nil, nil
     job.compound, job.fallback = split, curated
     return job
 end
 
-local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzzyDistanceCache)
+local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzzyDistanceCache, haystack)
     local normalized, clauses, exactQueryTarget = context.normalized, context.clauses, context.exactQueryTarget
     local supportQuestion, genericLocationClauses = context.supportQuestion, context.genericLocationClauses
     local genericLocationQuestion, controlQuestion = context.genericLocationQuestion, context.controlQuestion
@@ -1028,13 +1091,14 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
     local matched = true
     local matchedClauses = 0
     local missedClauses, virtualClauses = 0, 0
-    for c = 1, #clauses do
-        local ok, clauseScore = SearchClauseScore(rec, clauses[c], fuzzyDistanceCache)
+    local clauseCount = #clauses
+    for c = 1, clauseCount do
+        local ok, clauseScore = SearchClauseScore(rec, clauses[c], fuzzyDistanceCache, haystack)
         if not ok and context.scopeClauses and context.scopeClauses[c] then
             virtualClauses = virtualClauses + 1
         elseif not ok then
             missedClauses = missedClauses + 1
-            if requiredMatches == #clauses or (#clauses - missedClauses) < requiredMatches then
+            if requiredMatches == clauseCount or (clauseCount - missedClauses) < requiredMatches then
                 matched = false
                 break
             end
@@ -1043,11 +1107,15 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
             score = score + clauseScore
         end
     end
+    local labelNorm = rec.labelNorm
+    local sourceLabelNorm = rec.sourceLabelNorm
     local frameTarget, ownerHit
-    if context.rawSettingKey or (matched and context.frameScope and rec.labelNorm ~= normalized and rec.sourceLabelNorm ~= normalized) then
-        frameTarget, ownerHit = FrameTarget(rec, context.frameScope, context.rawSettingKey)
+    if context.rawSettingKey or (matched and context.frameScope and labelNorm ~= normalized and sourceLabelNorm ~= normalized) then
+        frameTarget, ownerHit = FrameTarget(rec, context.frameScope, context.rawSettingKey, context.frameTargetCache)
     end
+    local kind
     if ownerHit then
+        kind = rec.kind
         matchedClauses = matchedClauses + virtualClauses
         score = score + 260 + 160 * virtualClauses
         local key = frameTarget and frameTarget.scopeSetting or Search.StaticIndex.TargetField(rec, "settingKey")
@@ -1056,78 +1124,184 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
             local words = SearchText.ControlContext(leaf):lower():gsub(" [rgba]$", "")
             if words:find(" ", 1, true) and ScopeWord(normalized, words) then score = score + 440 end
         end
-        local last = clauses[#clauses].literal
-        if rec.kind == "color" and context.colorRequested then score = score + 1000 end
-        if NamesWholeWord(rec.labelNorm, last) or NamesWholeWord(rec.sourceLabelNorm, last) then score = score + 130 end
+        local last = clauses[clauseCount].literal
+        if kind == "color" and context.colorRequested then score = score + 1000 end
+        if NamesWholeWord(labelNorm, last) or NamesWholeWord(sourceLabelNorm, last) then score = score + 130 end
     else
         missedClauses = missedClauses + virtualClauses
     end
     local keyHit = context.rawSettingKey and ownerHit
-    local exactQueryHit = keyHit or MatchesExactQueryTarget(rec, exactQueryTarget)
+    local exactQueryHit = keyHit or (exactQueryTarget ~= nil and MatchesExactQueryTarget(rec, exactQueryTarget))
     local options = rawget(rec, "choiceSet")
     local optionMatch = options and #normalized >= 5 and options[normalized]
     if exactQueryHit then
-        matched, matchedClauses, missedClauses = true, #clauses, 0
+        matched, matchedClauses, missedClauses = true, clauseCount, 0
         score = score + 5000
-        if keyHit and rec.kind ~= "button" then score = score + 600 end
+        kind = kind or rec.kind
+        if keyHit and kind ~= "button" then score = score + 600 end
     elseif optionMatch then
-        matched, matchedClauses, missedClauses = true, #clauses, 0
-        score = score + 180 + 125 * #clauses
-    elseif not matched and rec.labelNorm == normalized then
+        matched, matchedClauses, missedClauses = true, clauseCount, 0
+        score = score + 180 + 125 * clauseCount
+    elseif not matched and labelNorm == normalized then
         -- Typing a record's exact shown name always finds it, whatever the
         -- clause parser made of its words ("interrupt is ready", "Where are ...?").
-        matched, matchedClauses, missedClauses = true, #clauses, 0
+        matched, matchedClauses, missedClauses = true, clauseCount, 0
     end
     if exactQueryHit and not keyHit then frameTarget = nil end
     if matched and frameTarget ~= false and matchedClauses >= requiredMatches then
-        if rec.labelNorm == normalized or rec.sourceLabelNorm == normalized then
+        kind = kind or rec.kind
+        local recKey = rec.key
+        local exactLabel = labelNorm == normalized or sourceLabelNorm == normalized
+        if exactLabel then
             -- SearchClauseScore pays an exact/prefix label bonus per clause, so a
             -- short label that nails one clause accumulates more than a record
             -- whose entire label is the query. "Status indicator size" lost every
             -- slot to sliders simply labelled "Size" on the same page. A whole
             -- label match has to scale with the clause count to stay ahead.
-            score = score + 260 + 220 * #clauses
+            score = score + 260 + 220 * clauseCount
         end
-        if rec.labelNorm:find(normalized, 1, true) == 1 then score = score + 130 end
-        local labelNamed = rec.labelNorm == normalized or rec.sourceLabelNorm == normalized or SearchNaming.Label(rec, normalized)
-        if labelNamed and rec.labelNorm ~= normalized then score = score + 260 + 120 * #clauses end
-        if QueryPhraseShown(rec, normalized, context.equivalentQuery) then score = score + 80 end
-        if rec.kind == "section" then score = score + 70 end
-        if rec.kind == "faq" then score = score + 55 end
+        if labelNorm:find(normalized, 1, true) == 1 then score = score + 130 end
+        local labelNamed = exactLabel or SearchNaming.Label(rec, normalized)
+        if labelNamed and labelNorm ~= normalized then score = score + 260 + 120 * clauseCount end
+        if QueryPhraseShown(rec, normalized, context.equivalentQuery, haystack) then score = score + 80 end
+        if kind == "section" then score = score + 70 end
+        if kind == "faq" then score = score + 55 end
         if supportQuestion and not genericLocationQuestion then score = score + SearchSupportQuestionBoost(rec, clauses) end
         if genericLocationQuestion then
             score = score + SearchGenericLocationBoost(rec, genericLocationClauses, matchedClauses, missedClauses, normalized)
         end
         score = score + SearchResultSpecificityBoost(rec, clauses)
         if missedClauses > 0 then score = score - (missedClauses * 60) end
-        if rec.kind ~= "page" then score = score + 45 end
-        if currentPageKey and rec.key == currentPageKey then score = score + 120 end
-        if namedPageKey and rec.key == namedPageKey then score = score + 150 end
-        if rec.kind == "slider" or rec.kind == "dropdown" or rec.kind == "toggle" then score = score + 25 end
+        if kind ~= "page" then score = score + 45 end
+        if currentPageKey and recKey == currentPageKey then score = score + 120 end
+        if namedPageKey and recKey == namedPageKey then score = score + 150 end
+        if kind == "slider" or kind == "dropdown" or kind == "toggle" then score = score + 25 end
         -- A record whose exact name was typed (a section, an FAQ question) keeps up with
         -- the controls this boost lifts, however few clauses its words left.
-        if controlQuestion and (rec.labelNorm == normalized
-            or ((rec.kind == "toggle" or rec.kind == "dropdown" or rec.kind == "slider" or rec.kind == "segment"
-                or rec.kind == "textinput" or rec.kind == "color" or (rec.kind == "button" and labelNamed))
-            and #clauses >= 2 and missedClauses == 0 and matchedClauses == #clauses)) then
+        if controlQuestion and (labelNorm == normalized
+            or ((kind == "toggle" or kind == "dropdown" or kind == "slider" or kind == "segment"
+                or kind == "textinput" or kind == "color" or (kind == "button" and labelNamed))
+            and clauseCount >= 2 and missedClauses == 0 and matchedClauses == clauseCount)) then
             score = score + 1300
         end
         local priority = RecordPriority(rec, clauses)
         score = score + priority
         if profileTransferQuestion then
-            if rec.key == "profiles" then score = score + 520 end
-            if rec.key == "home" and rec.labelNorm == "wago profile hub" then score = score - 520 end
+            if recKey == "profiles" then score = score + 520 end
+            if recKey == "home" and labelNorm == "wago profile hub" then score = score - 520 end
         elseif wagoBrowseQuestion then
-            if rec.key == "home" and rec.labelNorm == "wago profile hub" then score = score + 720 end
-            if rec.key == "profiles" and rec.kind == "page" then score = score - 180 end
+            if recKey == "home" and labelNorm == "wago profile hub" then score = score + 720 end
+            if recKey == "profiles" and kind == "page" then score = score - 180 end
         end
         rec.score, rec.matchScore = score, score - priority
         rec.exactQueryHit = exactQueryHit
         rec.matchedClauses = matchedClauses
         rec.missedClauses = missedClauses
-        rec.queryClauseCount = #clauses
+        rec.queryClauseCount = clauseCount
         return ScopedQueryResult(rec, exactQueryHit and exactQueryTarget or frameTarget)
     end
+end
+
+function SearchIndexBuild.NeedsFuzzyPass(context, results)
+    if not context.hasFuzzyClause then return false end
+    local count = #results
+    if count == 0 then return true end
+    if context.supportQuestion or context.genericLocationQuestion then return count < 12 end
+    local top = 0
+    for i = 1, count do
+        local s = results[i].score or 0
+        if s > top then top = s end
+    end
+    if count >= 12 and top >= 450 then return false end
+    if count >= 6 and #context.clauses == 1 and top >= 600 then return false end
+    return true
+end
+
+function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageKey, results, pass1Matched, job, deadline)
+    local haystacks, labelNorms = SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms
+    local normalized, clauses = context.normalized, context.clauses
+    local scopeClauses = context.scopeClauses
+    local canFastReject = not context.rawSettingKey and not context.exactQueryTarget
+        and context.requiredMatches == #clauses and #clauses >= 1
+    local c1Terms, c2Terms
+    if canFastReject then
+        for c = 1, #clauses do
+            if not (scopeClauses and scopeClauses[c]) then
+                local terms = clauses[c].terms
+                if not c1Terms or #terms < #c1Terms then
+                    c2Terms, c1Terms = c1Terms, terms
+                elseif not c2Terms or #terms < #c2Terms then
+                    c2Terms = terms
+                end
+            end
+        end
+        canFastReject = c1Terms ~= nil
+    end
+    local c1Count = c1Terms and #c1Terms or 0
+    local c1Single = c1Count == 1 and c1Terms[1] or nil
+    local c2Count = c2Terms and #c2Terms or 0
+    local c2Single = c2Count == 1 and c2Terms[1] or nil
+    local find = string.find
+    for i = job and job.index or 1, #records do
+        local rec = records[i]
+        local hay = haystacks and haystacks[i] or rec.haystack or ""
+        local skip = false
+        if canFastReject then
+            if c1Single then
+                if not find(hay, c1Single, 1, true) then skip = true end
+            else
+                skip = true
+                for t = 1, c1Count do
+                    if find(hay, c1Terms[t], 1, true) then skip = false break end
+                end
+            end
+            if not skip and c2Terms then
+                if c2Single then
+                    if not find(hay, c2Single, 1, true) then skip = true end
+                else
+                    skip = true
+                    for t = 1, c2Count do
+                        if find(hay, c2Terms[t], 1, true) then skip = false break end
+                    end
+                end
+            end
+            if skip then
+                local lbl = labelNorms and labelNorms[i] or rec.labelNorm
+                if lbl == normalized or rawget(rec, "choiceSet") then skip = false end
+            end
+        end
+        if not skip then
+            local result = RankSearchRecord(rec, context, currentPageKey, namedPageKey, nil, hay)
+            if result then
+                results[#results + 1] = result
+                if pass1Matched then pass1Matched[i] = true end
+            end
+        end
+        if deadline and SearchIndexBuild.Due(deadline) then
+            job.index = i + 1
+            return false
+        end
+    end
+    if job then job.index = #records + 1 end
+    return true
+end
+
+function SearchIndexBuild.ScanFuzzy(records, context, currentPageKey, namedPageKey, results, pass1Matched, fuzzyDistanceCache, job, deadline)
+    local haystacks = SEARCH_STATE.haystacks
+    for i = job and job.fuzzyIndex or 1, #records do
+        if not (pass1Matched and pass1Matched[i]) then
+            local rec = records[i]
+            local hay = haystacks and haystacks[i] or rec.haystack or ""
+            local result = RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzzyDistanceCache, hay)
+            if result then results[#results + 1] = result end
+        end
+        if deadline and SearchIndexBuild.Due(deadline) then
+            job.fuzzyIndex = i + 1
+            return false
+        end
+    end
+    if job then job.fuzzyIndex = #records + 1 end
+    return true
 end
 
 function SearchPages(query, job, deadline)
@@ -1174,16 +1348,39 @@ function SearchPages(query, job, deadline)
     local normalized = context.normalized
     local results = job and job.results or {}
     local namedPageKey = SearchNaming.Page(normalized)
-    local fuzzyDistanceCache = job and job.fuzzy or {}
-    for i = job and job.index or 1, #records do
-        local rec = records[i]
-        local result = RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzzyDistanceCache)
-        if result then results[#results + 1] = result end
-        if deadline and SearchIndexBuild.Due(deadline) then job.index = i + 1 return nil end
+    local pass1Matched = job and job.pass1Matched
+    if not pass1Matched and context.hasFuzzyClause then
+        pass1Matched = {}
+        if job then job.pass1Matched = pass1Matched end
     end
-    if job then
-        job.index = #records + 1
-        if deadline and SearchIndexBuild.Due(deadline) then return nil end
+    if not (job and job.fuzzyPass) then
+        if (job and job.index or 1) <= #records then
+            if not SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageKey, results, pass1Matched, job, deadline) then
+                return nil
+            end
+        end
+        if #results == 0 and not (job and job.compound) then
+            local earlyRetry = SearchIndexBuild.CompoundRetry(context, EMPTY_SEARCH_RECORDS, job, currentPageKey)
+            if earlyRetry then return SearchPages(input, earlyRetry, deadline) end
+        end
+        if SearchIndexBuild.NeedsFuzzyPass(context, results) then
+            if job then
+                job.fuzzyPass = true
+                job.fuzzyIndex = job.fuzzyIndex or 1
+                if deadline and SearchIndexBuild.Due(deadline) then return nil end
+            end
+            local fuzzyDistanceCache = job and job.fuzzy or {}
+            if not SearchIndexBuild.ScanFuzzy(records, context, currentPageKey, namedPageKey, results, pass1Matched, fuzzyDistanceCache, job, deadline) then
+                return nil
+            end
+        elseif job and deadline and SearchIndexBuild.Due(deadline) then
+            return nil
+        end
+    else
+        local fuzzyDistanceCache = job and job.fuzzy or {}
+        if not SearchIndexBuild.ScanFuzzy(records, context, currentPageKey, namedPageKey, results, pass1Matched, fuzzyDistanceCache, job, deadline) then
+            return nil
+        end
     end
     local curated = CurateSearchResults(results, context.supportQuestion and not context.genericLocationQuestion, normalized, job, deadline)
     if not curated then return nil end
@@ -1325,8 +1522,10 @@ Search._RenderContext = {
     QueryLength = SearchText.QueryLength,
     SearchPages = SearchPages,
     SEARCH_STATE = SEARCH_STATE,
+    SEARCH_MAX_RESULTS = SEARCH_MAX_RESULTS,
     SEARCH_VISIBLE_RESULTS = SEARCH_VISIBLE_RESULTS,
     CONTROL_KIND_LABEL = CONTROL_KIND_LABEL,
+    FormatBreadcrumb = Search.FormatBreadcrumb,
     ShortLabel = ShortLabel,
     OpenSearchTarget = OpenSearchTarget,
     OpenSearchResults = OpenSearchResults,
@@ -1350,6 +1549,12 @@ Search._CoreAPI = {
     SearchBoxHasText = SearchBoxHasText,
     SearchPages = SearchPages,
     GetSearchRecords = GetSearchRecords,
+    WarmSearchIndex = function()
+        if SearchCombatLocked() or SearchMenuClosed() then return false end
+        if SEARCH_STATE.recordsReady and not SEARCH_STATE.recordsDirty then return true end
+        SearchIndexBuild.Queue()
+        return true
+    end,
     WhenIndexReady = function(callback)
         if SearchCombatLocked() or SearchMenuClosed() then return false end
         if SEARCH_STATE.recordsReady and not SEARCH_STATE.recordsDirty then callback() return true end
@@ -1381,6 +1586,7 @@ M.MenuRuntime:SetQuiesceSettler("search-cache", function()
     CancelSearchBackgroundIndex()
     ClearSearchLocaleCaches()
     SEARCH_STATE.records, SEARCH_STATE.pageNames = nil, nil
+    SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms = nil, nil
     SEARCH_STATE.searchableText, SEARCH_STATE.searchableTextCount = {}, 0
     SEARCH_STATE.aliasTypoCache, SEARCH_STATE.aliasTypoCount = {}, 0
     SEARCH_STATE.aliasTypoKeys, SEARCH_STATE.aliasTypoKeyLengths = nil, nil

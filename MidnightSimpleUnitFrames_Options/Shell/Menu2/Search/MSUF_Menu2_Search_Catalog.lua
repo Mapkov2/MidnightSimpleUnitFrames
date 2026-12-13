@@ -200,26 +200,38 @@ local function AddStaticIndexSearchRecords(job, deadline)
     local bit = client and CLIENT_MASK_BITS[client.IsForever and "Forever" or client.Flavor]
     local masks = Search.StaticIndexClientMasks
     local records, covered = job.records, job.covered
+    local hasCovered = next(covered) ~= nil
+    local hasUnsupported = false
+    for k in pairs(unsupported) do
+        if k ~= "config" then hasUnsupported = true break end
+    end
+    local needIdentity = hasCovered or hasUnsupported
+    local supportsTarget = M.SupportsSearchTarget
+    local targetField = staticIndex.TargetField
     for i = job.index, #staticRecords do
-        local rec = staticRecords[i]
-        local identity, key = rec.searchIdentity, staticIndex.TargetField(rec, "settingKey")
-        local hidden = (key and config.clientOnly[key] and not config.built[key])
-            or (config.gcdHidden and rec.key == "opt_castbar" and staticIndex.TargetField(rec, "sectionId") == "castbar_gcd")
-            or (job.nameplatesHidden and key == "general.kickReadyShowNameplates")
-            or (job.nameplateFontsHidden and key and key:match("^nameplates%."))
-            or (config.supportsSetting and not config.supportsSetting(key))
         local mask = masks and masks:byte(i)
         local onClient = not bit or not mask or math.floor((mask - 96) / bit) % 2 == 1
-        local live = covered[identity]
-        if onClient and live and live.exactTarget then
-            -- A live widget describes its current tab. The same control can be
-            -- searched from another tab even after the player has visited it.
-            live.exactTarget.prepareContracts = staticIndex.TargetField(rec, "prepareContracts")
-        end
-        if onClient and not live and not unsupported[identity] and not hidden
-            and M.SupportsSearchTarget(rec.key, key, staticIndex.TargetField(rec, "prepareKind"), staticIndex.TargetField(rec, "prepareValue")) then
-            rec.order = #records + 1
-            records[#records + 1] = rec
+        if onClient then
+            local rec = staticRecords[i]
+            local identity = needIdentity and rec.searchIdentity or nil
+            local live = hasCovered and covered[identity] or nil
+            if live and live.exactTarget then
+                -- A live widget describes its current tab. The same control can be
+                -- searched from another tab even after the player has visited it.
+                live.exactTarget.prepareContracts = targetField(rec, "prepareContracts")
+            end
+            if not live and (not hasUnsupported or not unsupported[identity]) then
+                local key = targetField(rec, "settingKey")
+                local hidden = (key and config.clientOnly[key] and not config.built[key])
+                    or (config.gcdHidden and rec.key == "opt_castbar" and targetField(rec, "sectionId") == "castbar_gcd")
+                    or (job.nameplatesHidden and key == "general.kickReadyShowNameplates")
+                    or (job.nameplateFontsHidden and key and key:sub(1, 11) == "nameplates.")
+                    or (config.supportsSetting and not config.supportsSetting(key))
+                if not hidden and supportsTarget(rec.key, key, targetField(rec, "prepareKind"), targetField(rec, "prepareValue")) then
+                    rec.order = #records + 1
+                    records[#records + 1] = rec
+                end
+            end
         end
         if deadline and debugprofilestop() >= deadline then job.index = i + 1 return false end
     end
@@ -649,15 +661,34 @@ function SearchProviders.FilterAvailable(records, job, deadline)
     local write = job and job.filterWrite or 0
     local predicates = {}
     for _, isAvailable in pairs(SEARCH_STATE.availability) do predicates[#predicates + 1] = isAvailable end
+    local predicateCount = #predicates
+    local pageAvail = job and job.filterPages
+    if not pageAvail then
+        pageAvail = {}
+        if job then job.filterPages = pageAvail end
+    end
+    local targetField = Search.StaticIndex.TargetField
+    local pageDescriptor = M.PageDescriptor
     for read = job and job.index or 1, #records do
         local rec = records[read]
-        local available = rec.easterEgg or M.PageDescriptor(rec.key) ~= nil
-        if available and not rec.easterEgg then
-            local settingKey = Search.StaticIndex.TargetField(rec, "settingKey")
-            for p = 1, #predicates do
-                if predicates[p](rec.key, settingKey, rec) == false then
-                    available = false
-                    break
+        local isEgg = rawget(rec, "easterEgg")
+        local available
+        if isEgg then
+            available = true
+        else
+            local pageKey = rec.key
+            available = pageAvail[pageKey]
+            if available == nil then
+                available = pageDescriptor(pageKey) ~= nil
+                pageAvail[pageKey] = available
+            end
+            if available and predicateCount > 0 then
+                local settingKey = targetField(rec, "settingKey")
+                for p = 1, predicateCount do
+                    if predicates[p](pageKey, settingKey, rec) == false then
+                        available = false
+                        break
+                    end
                 end
             end
         end
@@ -672,6 +703,7 @@ function SearchProviders.FilterAvailable(records, job, deadline)
         end
     end
     for i = #records, write + 1, -1 do records[i] = nil end
+    if job then job.filterPages = nil end
     return true
 end
 

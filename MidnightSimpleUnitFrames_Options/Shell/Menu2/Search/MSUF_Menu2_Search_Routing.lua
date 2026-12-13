@@ -46,9 +46,27 @@ local function SearchAnchorOwnership(wrapper, anchor)
     return false, nil
 end
 
+local function ExtractExpandedSectionId(controlId)
+    if type(controlId) ~= "string" then return nil end
+    return controlId:match("^menu2%.[^.]+%.section%.([^.]+)%.expanded%.colors$")
+end
+
+local function StripFontEditorScopePrepare(pageKey, exactTarget)
+    if pageKey ~= "opt_fonts" or exactTarget.prepareKind ~= "editorScope" then return exactTarget end
+    local copy = {}
+    for k, v in pairs(exactTarget) do
+        if k ~= "prepareKind" and k ~= "prepareValue" then copy[k] = v end
+    end
+    return copy
+end
+
 local function ResolveExactSearchAnchor(pageKey, exactTarget)
     if type(exactTarget) ~= "table" then return nil, nil end
+    local controlId = tostring(exactTarget.controlId or "")
     local sectionId = tostring(exactTarget.sectionId or "")
+    if sectionId == "" and controlId ~= "" then
+        sectionId = ExtractExpandedSectionId(controlId) or ""
+    end
     local declaredSection
     if sectionId ~= "" then
         local entry = M.cache and M.cache[pageKey]
@@ -67,15 +85,20 @@ local function ResolveExactSearchAnchor(pageKey, exactTarget)
         -- A lazy accordion section builds its content before the catalog lookup.
         if declaredSection and M.Widgets and M.Widgets.EnsureSectionContent then M.Widgets.EnsureSectionContent(declaredSection) end
     end
-    local controlId = tostring(exactTarget.controlId or "")
     local catalog = M.RuntimeControlCatalog
     if controlId ~= "" then
         if not (catalog and type(catalog.ResolveExactTarget) == "function") then return nil, false, true end
-        local record, widget = catalog.ResolveExactTarget(pageKey, exactTarget)
+        local record, widget = catalog.ResolveExactTarget(pageKey, StripFontEditorScopePrepare(pageKey, exactTarget))
         if widget then
+            if widget._msuf2PrepareExactSearchTarget and not widget._msuf2ExactTargetKinds then
+                widget:_msuf2PrepareExactSearchTarget(exactTarget)
+            end
             local anchor = record.anchor
                 or (widget.IsShown and not widget:IsShown() and widget._msuf2ContextColorSearchAnchor) or widget
             return anchor, true, true
+        end
+        if declaredSection and ExtractExpandedSectionId(controlId) then
+            return declaredSection, true, true
         end
         return nil, false, true
     end
@@ -460,7 +483,7 @@ false=import current profile|import to current|current profile import
 
 local DASHBOARD_ROUTE_TERMS = {
     { DASHBOARD_ROUTE_RECOVERY,
-        "discord|factory reset|fullreset|print help|display recovery|recovery tools|recover menu|reset all|help reset|copy discord|support discord" },
+        "factory reset|fullreset|print help|display recovery|recovery tools|recover menu|reset all|help reset" },
     { DASHBOARD_ROUTE_SCALING, "scaling|ui scale|menu scale|msuf frame scale|msuf menu scale|make menu bigger|make menu smaller|options too big|" ..
         "options too small|resize window|groesser|kleiner|skalierung" },
 }
@@ -511,7 +534,7 @@ colors_portrait=portrait colors|portrait color
     gameplay = [[
 gameplay_timer=combat timer|timer
 gameplay_state=combat enter|combat leave|enter combat|leave combat
-gameplay_class_specific=class-specific|class specific|demon hunter|interrupt|devour
+gameplay_class_specific=class-specific|class specific|totem|totemframe|totems|statue|statues
 gameplay_crosshair=combat crosshair|crosshair|targeting|mouse
 ]],
 }
@@ -693,6 +716,9 @@ local function ApplySearchRoute(pageKey, route)
     end
     if rebuild and pageKey and type(M.InvalidatePage) == "function" then
         M.InvalidatePage(pageKey)
+    elseif changed and pageKey then
+        local entry = M.cache and M.cache[pageKey]
+        if entry then entry._msuf2RefreshRevision = nil end
     end
     return changed
 end
@@ -784,6 +810,13 @@ local function SearchRouteExactView(route, pageKey, exactTarget)
         route = type(route) == "table" and route or {}
         if pageKey == "opt_fonts" and value == "nameplates" then SearchRouteSetGeneral(route, "_fontScopeKey", value) end
         return route
+    elseif kind == "editorScope" and pageKey == "opt_fonts" then
+        route = type(route) == "table" and route or {}
+        local scope = value == "all frames" and "shared" or value
+        if scope == "shared" or scope == "target" or scope == "nameplates" then
+            SearchRouteSetGeneral(route, "_fontScopeKey", scope)
+        end
+        return route
     end
 end
 
@@ -843,13 +876,20 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
     route = route or SearchRouteForTarget(pageKey, query, routingFallback)
     route = SearchRouteApplyExactPrepare(route, pageKey, exactTarget)
     local editorScope = exactTarget and exactTarget.editorScope
-    if (editorScope == "shared" or editorScope == "target") and pageKey == "opt_fonts" then
-        route = route or {}
-        SearchRouteSetGeneral(route, "_fontScopeKey", editorScope)
+    if pageKey == "opt_fonts" and editorScope then
+        local scope = editorScope == "all frames" and "shared" or editorScope
+        if scope == "shared" or scope == "target" or scope == "nameplates" then
+            route = route or {}
+            SearchRouteSetGeneral(route, "_fontScopeKey", scope)
+        end
     end
-    if exactTarget and exactTarget.sectionId then
+    local sectionId = exactTarget and exactTarget.sectionId
+    if (not sectionId or sectionId == "") and exactTarget then
+        sectionId = ExtractExpandedSectionId(exactTarget.controlId)
+    end
+    if sectionId and sectionId ~= "" then
         route = type(route) == "table" and route or {}
-        SearchRouteOpenAccordion(route, pageKey, exactTarget.sectionId)
+        SearchRouteOpenAccordion(route, pageKey, sectionId)
     end
     local routeChanged = ApplySearchRoute(pageKey, route)
     if routeChanged then preferredAnchor = nil end

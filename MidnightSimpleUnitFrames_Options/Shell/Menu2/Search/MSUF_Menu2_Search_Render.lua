@@ -32,6 +32,7 @@ local SearchPages = C.SearchPages
 local SEARCH_STATE = C.SEARCH_STATE or {}
 local SEARCH_VISIBLE_RESULTS = C.SEARCH_VISIBLE_RESULTS or 12
 local CONTROL_KIND_LABEL = C.CONTROL_KIND_LABEL or {}
+local FormatBreadcrumb = C.FormatBreadcrumb or Search.FormatBreadcrumb
 local ShortLabel = C.ShortLabel
 local OpenSearchTarget = C.OpenSearchTarget
 local OpenSearchResults = C.OpenSearchResults
@@ -48,8 +49,23 @@ local EXAMPLE_COLUMNS = 3
 local EMPTY_SUBTITLE = "Search enabled features in your own words."
 -- One table for the whole session: example buttons are pooled per example entry.
 local DEFAULT_EXAMPLES = { { "Profiles", "profiles" }, { "Castbar", "castbar" }, { "Buffs", "buffs" } }
+local FILTER_SPECS = {
+    { key = "all", label = "All" },
+    { key = "settings", label = "Settings" },
+    { key = "pages", label = "Pages" },
+    { key = "help", label = "Help" },
+    { key = "suite", label = "Suite" },
+}
 -- Counts paints, so ShowSearchPage repaints only when selecting the page did not.
 local paintCount = 0
+
+local function ResultCategory(rec)
+    if not rec then return "settings" end
+    if Search.IsSuiteRecord and Search.IsSuiteRecord(rec) then return "suite" end
+    if rec.faq or rec.kind == "faq" or rec.kind == "easteregg" then return "help" end
+    if rec.kind == "page" then return "pages" end
+    return "settings"
+end
 
 local function SearchResultHasDetail(rec)
     if not rec then return false end
@@ -101,12 +117,28 @@ local function EnsureResultRow(view, index)
     view.rows[index] = row
     return row
 end
-local function ResultRowText(rec)
+local function ResultRowText(rec, query)
     local kind = CONTROL_KIND_LABEL[rec.kind or ""] or (rec.kind == "page" and "Page") or nil
     if kind then kind = M.Tr(kind) end
-    local prefix = rec.hint ~= "" and rec.hint or rec.group
-    local text = prefix ~= "" and (ShortLabel(prefix, 42) .. " > " .. ShortLabel(rec.label, 38)) or rec.label
-    if kind and rec.kind ~= "text" then text = text .. " [" .. kind .. "]" end
+    local isSuite = Search.IsSuiteRecord and Search.IsSuiteRecord(rec)
+    local highlight = Search.HighlightQuery
+    local label = M.Tr(rec.label or "")
+    local text
+    if rec.faq or rec.kind == "faq" or rec.kind == "easteregg" then
+        label = ShortLabel(label, 96)
+        text = highlight and highlight(label, query) or label
+    else
+        local prefix = FormatBreadcrumb and FormatBreadcrumb(rec) or (rec.hint ~= "" and rec.hint or rec.group)
+        local shortLbl = ShortLabel(label, 44)
+        if highlight then shortLbl = highlight(shortLbl, query) end
+        text = prefix ~= "" and (ShortLabel(prefix, 48) .. " > " .. shortLbl) or shortLbl
+    end
+    local badge = kind and rec.kind ~= "text" and kind or nil
+    if isSuite then
+        local suiteTag = M.Tr("Suite")
+        badge = badge and (suiteTag .. " - " .. badge) or suiteTag
+    end
+    if badge then text = text .. " [" .. badge .. "]" end
     return text
 end
 local function RegisterResultRow(row, index)
@@ -123,11 +155,10 @@ end
 local function PaintResultRow(view, index, rec, query, x, y, width)
     local row = EnsureResultRow(view, index)
     local button = row.button
-    local text = ResultRowText(rec)
-    -- The label's own setter translates it, exactly as a new button's label did.
+    local text = ResultRowText(rec, query)
     button._msuf2SearchText = text
     button._msuf2Label._msuf2SearchText = text
-    button._msuf2Label:SetText(text)
+    T.SetTranslatedText(button._msuf2Label, text)
     button:SetWidth(width)
     button:ClearAllPoints()
     button:SetPoint("TOPLEFT", view.results, "TOPLEFT", x, y)
@@ -139,20 +170,27 @@ local function PaintResultRow(view, index, rec, query, x, y, width)
     if not SearchResultHasDetail(rec) then
         HideField(row, "answer")
         HideField(row, "target")
-        return
+        return 30
     end
     local answer = PooledText(row, "answer", view.results, T.colors.dim)
+    if answer.SetWordWrap then answer:SetWordWrap(true) end
+    if answer.SetJustifyH then answer:SetJustifyH("LEFT") end
     PlaceText(answer, x + 8, y - 24, width - 16)
-    SetPooledText(answer, ShortLabel(M.Tr(rec.answer), 132), true)
+    SetPooledText(answer, M.Tr(rec.answer), true)
     answer:Show()
+    local answerH = math.max(16, math.ceil((answer.GetStringHeight and answer:GetStringHeight()) or 0))
     if rec.target and rec.target ~= "" then
         local target = PooledText(row, "target", view.results, T.colors.muted)
-        PlaceText(target, x + 8, y - 42, width - 16)
-        SetPooledText(target, ShortLabel(M.Tr(rec.target), 112), true)
+        if target.SetWordWrap then target:SetWordWrap(true) end
+        if target.SetJustifyH then target:SetJustifyH("LEFT") end
+        PlaceText(target, x + 8, y - 24 - answerH - 4, width - 16)
+        SetPooledText(target, M.Tr(rec.target), true)
         target:Show()
-    else
-        HideField(row, "target")
+        local targetH = math.max(14, math.ceil((target.GetStringHeight and target:GetStringHeight()) or 0))
+        return math.max(62, 24 + answerH + 4 + targetH + 8)
     end
+    HideField(row, "target")
+    return math.max(48, 24 + answerH + 8)
 end
 local function HideResultRows(view, first)
     for i = first, #view.rows do
@@ -352,10 +390,125 @@ local function BuildSkeleton(view)
     end
 end
 
+local PaintSearchPage
+
+local function HideFilterChips(view)
+    for _, chip in ipairs(view.filterChips or {}) do chip:Hide() end
+end
+
+local function EnsureFilterChip(view, index, spec)
+    view.filterChips = view.filterChips or {}
+    local chip = view.filterChips[index]
+    if chip then return chip end
+    chip = T.Button(view.results, "", 76, 22, { tab = true, history = false, noSearch = true })
+    chip:SetScript("OnClick", function()
+        if view.activeFilter == spec.key then return end
+        view.activeFilter = spec.key
+        view.resultLimit = SEARCH_VISIBLE_RESULTS
+        PaintSearchPage(view)
+    end)
+    view.filterChips[index] = chip
+    return chip
+end
+
+local function PaintFilterBar(view, results, showRows, topY, width)
+    if not showRows or #results == 0 then
+        HideFilterChips(view)
+        return results, 0
+    end
+    local counts = { all = #results, settings = 0, pages = 0, help = 0, suite = 0 }
+    for i = 1, #results do
+        local cat = ResultCategory(results[i])
+        counts[cat] = counts[cat] + 1
+    end
+    local categories = 0
+    for i = 2, #FILTER_SPECS do
+        if counts[FILTER_SPECS[i].key] > 0 then categories = categories + 1 end
+    end
+    if categories < 2 then
+        view.activeFilter = "all"
+        HideFilterChips(view)
+        return results, 0
+    end
+    local active = view.activeFilter or "all"
+    if active ~= "all" and (counts[active] or 0) == 0 then
+        active = "all"
+        view.activeFilter = active
+    end
+    local x, y, maxRight = 14, topY, math.max(200, width - 14)
+    local rowsUsed = 1
+    for i = 1, #FILTER_SPECS do
+        local spec = FILTER_SPECS[i]
+        local count = counts[spec.key] or 0
+        local chip = EnsureFilterChip(view, i, spec)
+        if count > 0 then
+            local caption = M.Tr(spec.label) .. " (" .. tostring(count) .. ")"
+            T.SetTranslatedText(chip._msuf2Label, caption)
+            local measured = chip._msuf2Label.GetStringWidth and chip._msuf2Label:GetStringWidth() or 0
+            local chipW = math.max(66, math.min(148, math.ceil((measured > 0 and measured or (#caption * 7)) + 22)))
+            if x > 14 and x + chipW > maxRight then
+                x = 14
+                y = y - 26
+                rowsUsed = rowsUsed + 1
+            end
+            chip:SetWidth(chipW)
+            chip:ClearAllPoints()
+            chip:SetPoint("TOPLEFT", view.results, "TOPLEFT", x, y)
+            if chip.SetActive then chip:SetActive(active == spec.key) end
+            chip:Show()
+            x = x + chipW + 6
+        else
+            chip:Hide()
+        end
+    end
+    local filtered = results
+    if active ~= "all" then
+        filtered = {}
+        for i = 1, #results do
+            if ResultCategory(results[i]) == active then
+                filtered[#filtered + 1] = results[i]
+            end
+        end
+    end
+    return filtered, rowsUsed * 26 + 4
+end
+
+local function PaintMoreControls(view, painted, results, visible, listBottomY, width)
+    if painted <= 0 or #results <= SEARCH_VISIBLE_RESULTS then
+        HideField(view, "more")
+        if view.showMoreButton then view.showMoreButton:Hide() end
+        return 0
+    end
+    local more = PooledText(view, "more", view.results, T.colors.dim)
+    local hasMore = #results > visible
+    if hasMore then
+        if not view.showMoreButton then
+            local btn = T.Button(view.results, "Show more results", 156, 22, { history = false, noSearch = true })
+            btn:SetScript("OnClick", function()
+                view.resultLimit = (view.resultLimit or SEARCH_VISIBLE_RESULTS) + SEARCH_VISIBLE_RESULTS
+                PaintSearchPage(view)
+            end)
+            view.showMoreButton = btn
+        end
+        view.showMoreButton:ClearAllPoints()
+        view.showMoreButton:SetPoint("TOPLEFT", view.results, "TOPLEFT", 14, listBottomY - 4)
+        view.showMoreButton:Show()
+        PlaceText(more, 180, listBottomY - 8, math.max(120, width - 194))
+        SetPooledText(more, M.Format("Showing %d of %d matches.", visible, #results), true)
+        more:Show()
+        return 30
+    end
+    if view.showMoreButton then view.showMoreButton:Hide() end
+    PlaceText(more, 14, listBottomY - 4, width - 28)
+    SetPooledText(more, M.Format("Showing %d of %d matches.", visible, #results), true)
+    more:Show()
+    return 20
+end
+
 --- Paints the page for the current query. Builds the frame tree on the first
 --- paint that may build (never in combat or while the menu is hidden); every
 --- later paint re-texts, re-places, shows and hides the pooled regions only.
-local function PaintSearchPage(view)
+PaintSearchPage = function(view)
     -- Render can lazily refresh stale results when the query changed, but it still calls the
     -- search query layer instead of reconstructing index data here.
     if SearchCombatLocked() or not MenuShown() then return false end
@@ -368,43 +521,52 @@ local function PaintSearchPage(view)
         M.searchResults = results
         M.searchResultsQuery = query
     end
+    if view.limitQuery ~= query then
+        view.limitQuery = query
+        view.resultLimit = SEARCH_VISIBLE_RESULTS
+        view.activeFilter = "all"
+    end
     if not view.header then BuildSkeleton(view) end
     paintCount = paintCount + 1
     PaintHeader(view, query)
-    local visible = math.min(#results, SEARCH_VISIBLE_RESULTS)
+    local baseTopY = SEARCH_STATE.indexing and -88 or -70
+    local showRows = not (query == "" or not queryReady or M.searchResultsPending or #results == 0)
+    local activeResults, filterH = PaintFilterBar(view, results, showRows, baseTopY, width)
+    local visible = math.min(#activeResults, math.max(SEARCH_VISIBLE_RESULTS, view.resultLimit or SEARCH_VISIBLE_RESULTS))
     local hasExpandedResult = false
     for i = 1, visible do
-        if SearchResultHasDetail(results[i]) then
+        if SearchResultHasDetail(activeResults[i]) then
             hasExpandedResult = true
             break
         end
     end
     local columns = (hasExpandedResult and 1) or (width >= 760 and 2 or 1)
     local colW = math.floor((width - 24 - RESULT_GAP * (columns - 1)) / columns)
-    local rowH = hasExpandedResult and 62 or 30
-    local resultTopY = SEARCH_STATE.indexing and -88 or -70
-    local rows = math.max(3, math.ceil(math.max(visible, 1) / columns))
-    local sectionH = math.max(160, 74 + rows * rowH + (SEARCH_STATE.indexing and 18 or 0))
-    view.results:SetHeight(sectionH)
+    local resultTopY = baseTopY - filterH
+    local listBottomY = resultTopY - 3 * 30
     local painted = 0
-    if PaintStatus(view, query, queryReady, results, visible, width) then
-        for i = 1, visible do
-            local x = 14 + ((i - 1) % columns) * (colW + RESULT_GAP)
-            local y = resultTopY - math.floor((i - 1) / columns) * rowH
-            PaintResultRow(view, i, results[i], query, x, y, colW)
+    if PaintStatus(view, query, queryReady, activeResults, visible, width) then
+        if columns == 1 then
+            local curY = resultTopY
+            for i = 1, visible do
+                curY = curY - PaintResultRow(view, i, activeResults[i], query, 14, curY, colW)
+            end
+            listBottomY = math.min(listBottomY, curY)
+        else
+            for i = 1, visible do
+                local x = 14 + ((i - 1) % columns) * (colW + RESULT_GAP)
+                local y = resultTopY - math.floor((i - 1) / columns) * 30
+                PaintResultRow(view, i, activeResults[i], query, x, y, colW)
+            end
+            local rows = math.max(3, math.ceil(math.max(visible, 1) / columns))
+            listBottomY = resultTopY - rows * 30
         end
         painted = visible
     end
     HideResultRows(view, painted + 1)
-    if painted > 0 and #results > SEARCH_VISIBLE_RESULTS then
-        local more = PooledText(view, "more", view.results, T.colors.dim)
-        PlaceText(more, 14, resultTopY - rows * rowH, width - 28)
-        SetPooledText(more, M.Format("Showing the best %d matches. Add one more word to narrow it further.",
-            SEARCH_VISIBLE_RESULTS), true)
-        more:Show()
-    else
-        HideField(view, "more")
-    end
+    local moreH = PaintMoreControls(view, painted, activeResults, visible, listBottomY, width)
+    local sectionH = math.max(160, math.abs(listBottomY) + moreH + 12)
+    view.results:SetHeight(sectionH)
     local examplesY = PaintRecent(view, query, width, view.resultsY - sectionH - SECTION_GAP)
     view.examples:ClearAllPoints()
     view.examples:SetPoint("TOPLEFT", view.builder.parent, "TOPLEFT", view.builder.x, examplesY)
@@ -463,6 +625,7 @@ local function ReleaseResults()
             row.rec, row.anchor, row.route = nil, nil, nil
             row.button:Hide()
         end
+        if view then HideFilterChips(view) end
     end
     Release(M.cache.search)
     for _, entry in pairs(variants) do Release(entry) end

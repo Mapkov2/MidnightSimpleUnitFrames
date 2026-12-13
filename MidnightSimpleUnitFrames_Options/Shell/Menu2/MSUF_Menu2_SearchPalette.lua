@@ -48,15 +48,38 @@ end
 
 local function ResultBreadcrumb(rec)
     if type(rec) ~= "table" then return "" end
-    local hint = TrimText(rec.hint)
-    local scope = M.EditorPilot and M.EditorPilot.ResultGroupLabel(rec.key, rec.exactTarget)
-    if scope and hint ~= "" and not (" > " .. hint .. " > "):find(" > " .. scope .. " > ", 1, true) then
-        return scope .. " > " .. hint
+    local format = M.Search and M.Search.FormatBreadcrumb
+    local base = format and format(rec) or ""
+    if base == "" then
+        local hint = TrimText(rec.hint)
+        local scope = M.EditorPilot and M.EditorPilot.ResultGroupLabel(rec.key, rec.exactTarget)
+        if scope and hint ~= "" and not (" > " .. hint .. " > "):find(" > " .. scope .. " > ", 1, true) then
+            base = scope .. " > " .. hint
+        elseif hint ~= "" then
+            base = hint
+        else
+            local group, title = TrimText(rec.group), TrimText(rec.title)
+            if group ~= "" and title ~= "" and group ~= title then base = group .. " > " .. title
+            else base = title ~= "" and title or group end
+        end
     end
-    if hint ~= "" then return hint end
-    local group, title = TrimText(rec.group), TrimText(rec.title)
-    if group ~= "" and title ~= "" and group ~= title then return group .. " > " .. title end
-    return title ~= "" and title or group
+    if rec.faq or rec.kind == "faq" or rec.kind == "easteregg" or (rec.answer and rec.answer ~= "") then
+        local snippet = TrimText(rec.answer and Tr(rec.answer) or "")
+        if snippet ~= "" then return base ~= "" and (base .. " - " .. snippet) or snippet end
+    end
+    return base
+end
+
+local function SameResult(a, b)
+    if a == b then return true end
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    if a.searchIdentity and a.searchIdentity == b.searchIdentity then return true end
+    if a.key ~= b.key or a.kind ~= b.kind or a.label ~= b.label then return false end
+    local ea, eb = a.exactTarget, b.exactTarget
+    if ea == eb then return true end
+    if not ea or not eb then return false end
+    return ea.controlId == eb.controlId and ea.settingKey == eb.settingKey
+        and ea.prepareKind == eb.prepareKind and ea.prepareValue == eb.prepareValue
 end
 
 local function MouseOver(frame)
@@ -86,10 +109,14 @@ end
 
 -- Row font strings translate what they are given; `typed` text (a reader's own
 -- search and the composed name it opened) is shown exactly as it is.
-local function PaintRow(row, rec, label, kind, breadcrumb, typed)
+local function PaintRow(row, rec, label, kind, breadcrumb, typed, query)
     row._msuf2PaletteResult = rec
     row._msuf2PaletteHovered = nil
     label, breadcrumb = ShortText(label, 50), ShortText(breadcrumb, 72)
+    if typed and query and query ~= "" then
+        local highlight = M.Search and M.Search.HighlightQuery
+        if highlight then label = highlight(label, query) end
+    end
     if typed then
         T.SetTranslatedText(row._msuf2PaletteLabel, label)
         T.SetTranslatedText(row._msuf2PaletteBreadcrumb, breadcrumb)
@@ -97,8 +124,72 @@ local function PaintRow(row, rec, label, kind, breadcrumb, typed)
         row._msuf2PaletteLabel:SetText(label)
         row._msuf2PaletteBreadcrumb:SetText(breadcrumb)
     end
-    row._msuf2PaletteKind:SetText(kind)
+    if kind ~= "" then T.SetTranslatedText(row._msuf2PaletteKind, kind)
+    else row._msuf2PaletteKind:SetText("") end
+    if row.SetAlpha then row:SetAlpha(1) end
     row:Show()
+end
+
+local function RowKindText(rec)
+    local kind = KIND_LABELS[rec.kind or ""] or rec.kind or ""
+    local kindText = kind ~= "" and Tr(kind) or ""
+    local isSuite = M.Search and M.Search.IsSuiteRecord and M.Search.IsSuiteRecord(rec)
+    if isSuite then
+        return kindText ~= "" and (Tr("Suite") .. " - " .. kindText) or Tr("Suite")
+    end
+    return kindText
+end
+
+local function SetMoreButtonCount(button, count)
+    local text = count and count > 0 and M.Format("Show all %d matches", count) or Tr("More")
+    if button._msuf2Label and T.SetTranslatedText then
+        T.SetTranslatedText(button._msuf2Label, text)
+    else
+        button:SetText(text)
+    end
+end
+
+local function HideRow(row)
+    row._msuf2PaletteResult, row._msuf2PaletteHovered = nil, nil
+    if row.SetAlpha then row:SetAlpha(1) end
+    row:Hide()
+end
+
+local function PaintPaletteRows(self, results, query, keepStale)
+    if keepStale then
+        for i = 1, #self.visibleResults do
+            local row = self.rows[i]
+            if row and row.SetAlpha then row:SetAlpha(0.48) end
+        end
+        for i = #self.visibleResults + 1, MAX_VISIBLE_RESULTS do
+            HideRow(self.rows[i])
+        end
+        return
+    end
+    self.visibleResults = {}
+    for i = 1, MAX_VISIBLE_RESULTS do
+        local row, rec = self.rows[i], results[i]
+        if rec then
+            self.visibleResults[i] = rec
+            PaintRow(row, rec, Tr(rec.label or rec.title or ""), RowKindText(rec), ResultBreadcrumb(rec), true, query)
+        else
+            HideRow(row)
+        end
+    end
+end
+
+local function AnchorBusyFeedback(self, inFooter, pending)
+    self.busyIndicator:ClearAllPoints()
+    self.status:ClearAllPoints()
+    if inFooter then
+        self.busyIndicator:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", 12, 9)
+        self.status:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", 38, 13)
+        self.status:SetPoint("BOTTOMRIGHT", self.frame, "BOTTOMRIGHT", -12, 13)
+    else
+        self.busyIndicator:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 12, -(HEADER_H + 7))
+        self.status:SetPoint("TOPLEFT", self.frame, "TOPLEFT", pending and 40 or 12, -(HEADER_H + 10))
+        self.status:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -12, -(HEADER_H + 10))
+    end
 end
 
 local function RefreshRowVisuals(self)
@@ -191,7 +282,7 @@ local function EnsurePalette(self, parent, searchBox)
         local label = T.Font(row, "GameFontHighlightSmall", "", T.colors.text)
         T.StyleFontString(label, T.colors.text, 2)
         label:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -6)
-        label:SetPoint("TOPRIGHT", row, "TOPRIGHT", -70, -6)
+        label:SetPoint("TOPRIGHT", row, "TOPRIGHT", -104, -6)
         label:SetJustifyH("LEFT")
         label:SetWordWrap(false)
 
@@ -257,11 +348,6 @@ local function EnsurePalette(self, parent, searchBox)
     return palette
 end
 
-local function HideRow(row)
-    row._msuf2PaletteResult, row._msuf2PaletteHovered = nil, nil
-    row:Hide()
-end
-
 local function PaletteBlocked()
     return (M.IsConfigCombatLocked and M.IsConfigCombatLocked())
         or (M.frame and M.frame.IsShown and not M.frame:IsShown())
@@ -286,7 +372,7 @@ local function ShowRecent(self)
         return false
     end
     local palette = EnsurePalette(self, self.parent, self.searchBox)
-    self.query, self.recentMode, self.selectedIndex = nil, true, 1
+    self.query, self.recentMode, self.staleMode, self.selectedIndex = nil, true, nil, 1
     self.heading:SetText("Recent searches")
     self.visibleResults = {}
     for i = 1, MAX_VISIBLE_RESULTS do
@@ -294,7 +380,7 @@ local function ShowRecent(self)
         if entry then
             local rec = { recentQuery = entry.query }
             self.visibleResults[i] = rec
-            PaintRow(row, rec, entry.query, "Recent", entry.opened or "", true)
+            PaintRow(row, rec, entry.query, Tr("Recent"), entry.opened or "", true)
         else
             HideRow(row)
         end
@@ -338,8 +424,11 @@ local function CreatePaletteController(parent, searchBox, standalone)
     function controller:Hide()
         if self.busyIndicator then self.busyIndicator:SetPending(false) end
         if self.frame then self.frame:Hide() end
-        self.query, self.visibleResults, self.recentMode = nil, {}, nil
-        for _, row in ipairs(self.rows or {}) do row._msuf2PaletteResult = nil end
+        self.query, self.visibleResults, self.recentMode, self.staleMode = nil, {}, nil, nil
+        for _, row in ipairs(self.rows or {}) do
+            row._msuf2PaletteResult = nil
+            if row.SetAlpha then row:SetAlpha(1) end
+        end
         self.selectedIndex = 1
         local bridge = SearchBridge()
         if type(bridge.CancelSearchBackgroundIndex) == "function" then
@@ -353,9 +442,12 @@ local function CreatePaletteController(parent, searchBox, standalone)
         M.SearchBridge.RememberSearchQuery(query, rec)
         self:Hide()
         if self.searchBox and self.searchBox.ClearFocus then self.searchBox:ClearFocus() end
-        if rec.noOpen then return true end
         local bridge = SearchBridge()
-        if type(bridge.OpenSearchTarget) ~= "function" then return false end
+        if rec.noOpen then
+            if bridge.RunSearchQuery then bridge.RunSearchQuery(query) end
+            return true
+        end
+        if not bridge.OpenSearchTarget then return false end
         local called, opened = bridge.OpenSearchTarget(rec.key, query, rec.anchorFallback or rec.label or rec.title,
             rec.anchor, rec.route, rec.exactTarget)
         return called and opened ~= false
@@ -364,13 +456,13 @@ local function CreatePaletteController(parent, searchBox, standalone)
     function controller:Submit(query)
         local bridge = SearchBridge()
         bridge.RememberSearchQuery(query)
-        local selected = self:IsShown() and self.query == query and self.visibleResults[self.selectedIndex]
+        local selected = self:IsShown() and not self.staleMode and self.query == query and self.visibleResults[self.selectedIndex]
         bridge.ScheduleSearchInputQuery(self.searchBox, query, false, function(latest)
             self:Refresh(latest, false)
             if selected then
                 -- A provider may have changed while the Enter press was pending.
                 for _, row in ipairs(self.visibleResults) do
-                    if row == selected then self:OpenResult(row, latest) break end
+                    if SameResult(row, selected) then self:OpenResult(row, latest) break end
                 end
             elseif not self:OpenResult(self.visibleResults[1], latest) then
                 self:Hide()
@@ -407,19 +499,14 @@ local function CreatePaletteController(parent, searchBox, standalone)
         if M.searchResultsQuery ~= query then results = {} end
         pending = pending == true or M.searchResultsPending == true
 
+        -- Stale-while-revalidate: while typing refines an active list, keep the
+        -- previous rows gently dimmed instead of collapsing and blanking the popup.
+        local keepStale = pending and #results == 0 and palette:IsShown()
+            and not self.recentMode and #self.visibleResults > 0
         self.recentMode = nil
+        self.staleMode = keepStale or nil
         self.heading:SetText("Best matches")
-        self.visibleResults = {}
-        for i = 1, MAX_VISIBLE_RESULTS do
-            local row, rec = self.rows[i], results[i]
-            if rec then
-                self.visibleResults[i] = rec
-                local kind = KIND_LABELS[rec.kind or ""] or rec.kind or ""
-                PaintRow(row, rec, rec.label or rec.title, kind ~= "" and Tr(kind) or "", ResultBreadcrumb(rec))
-            else
-                HideRow(row)
-            end
-        end
+        PaintPaletteRows(self, results, query, keepStale)
 
         local visible = #self.visibleResults
         if visible == 0 then self.selectedIndex = 1
@@ -427,14 +514,17 @@ local function CreatePaletteController(parent, searchBox, standalone)
 
         local contentRows = math.max(1, visible)
         palette:SetHeight(HEADER_H + contentRows * ROW_H + FOOTER_H + PANEL_PAD * 2)
-        self.status:SetShown(visible == 0)
-        self.busyIndicator:SetPending(pending and visible == 0)
-        self.status:SetPoint("TOPLEFT", palette, "TOPLEFT", pending and 40 or 12, -(HEADER_H + 10))
-        if visible == 0 then
+        local showStatus = visible == 0 or keepStale
+        AnchorBusyFeedback(self, keepStale, pending)
+        self.status:SetShown(showStatus)
+        self.busyIndicator:SetPending(pending and showStatus)
+        if showStatus then
             self.status:SetText(pending and Tr("Searching settings…") or Tr("No setting matches."))
         end
 
-        self.moreResults:SetShown(not pending)
+        local showMore = not pending and visible > 0
+        if showMore then SetMoreButtonCount(self.moreResults, #results) end
+        self.moreResults:SetShown(showMore)
         palette:Show()
         RefreshRowVisuals(self)
         return true
@@ -447,3 +537,36 @@ local function CreatePaletteController(parent, searchBox, standalone)
 end
 
 M.CreateNavSearchPalette = CreatePaletteController
+
+--- Inline clear ("x") button for Menu2 search boxes. Shown only while text is present.
+function M.AttachSearchClearButton(searchBox, onClear)
+    if not (searchBox and T) then return nil end
+    if searchBox._msuf2ClearButton then return searchBox._msuf2ClearButton end
+    local clear = PixelLayoutRegion(CreateFrame("Button", nil, searchBox))
+    clear:SetSize(18, 18)
+    clear:SetPoint("RIGHT", searchBox, "RIGHT", -4, 0)
+    clear:SetFrameLevel((searchBox.GetFrameLevel and searchBox:GetFrameLevel() or 1) + 4)
+    clear:EnableMouse(true)
+    clear:RegisterForClicks("LeftButtonUp")
+    local glyph = T.Font(clear, "GameFontDisableSmall", "x", T.colors.dim)
+    T.StyleFontString(glyph, T.colors.dim, 2)
+    glyph:SetPoint("CENTER", clear, "CENTER", 0, 0)
+    clear:SetScript("OnEnter", function() glyph:SetTextColor(1, 1, 1, 0.95) end)
+    clear:SetScript("OnLeave", function() T.StyleFontString(glyph, T.colors.dim, 2) end)
+    clear:SetScript("OnClick", function()
+        searchBox:SetText("")
+        if type(onClear) == "function" then onClear(searchBox) end
+        if searchBox.SetFocus then searchBox:SetFocus() end
+    end)
+    if M.AddTooltip then
+        M.AddTooltip(clear, "Clear search", "Clears the search field.")
+    end
+    local function Sync()
+        local hasText = TrimText(searchBox:GetText() or "") ~= ""
+        clear:SetShown(hasText)
+    end
+    searchBox._msuf2ClearButton = clear
+    searchBox._msuf2SyncClearButton = Sync
+    Sync()
+    return clear
+end

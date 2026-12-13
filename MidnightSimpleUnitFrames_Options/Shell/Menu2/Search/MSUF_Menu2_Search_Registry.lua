@@ -339,6 +339,13 @@ end
 --- stamps the widget), `meta.helpTooltip = false` opts out, and help that only
 --- restates the label stays silent (it needs 20+ characters and two words that
 --- are neither in the label nor filler). Build time only, once per widget.
+local function IsAutoHelpTooltipActive(owner, widget)
+    local target = widget or (owner and owner._msuf2TTWidget) or owner
+    return target and target._msuf2TooltipWired == "auto"
+end
+local AUTO_HELP_TOOLTIP_OPTS = {
+    hook = true, labelHit = true, autoHelp = true, enabled = IsAutoHelpTooltipActive,
+}
 function M.WireSearchHelpTooltip(widget, meta, classification, help, rawLabel)
     if meta.helpTooltip == false or meta.ephemeral or type(help) ~= "string" or #help < 20 then return false end
     if classification ~= "setting" and classification ~= "action" then
@@ -381,10 +388,7 @@ function M.WireSearchHelpTooltip(widget, meta, classification, help, rawLabel)
         end
     end
     if informative < 2 then return false end
-    M.AddTooltip(widget, title, help, {
-        hook = true, labelHit = true, autoHelp = true,
-        enabled = function() return widget._msuf2TooltipWired == "auto" end,
-    })
+    M.AddTooltip(widget, title, help, AUTO_HELP_TOOLTIP_OPTS)
     M.searchHelpTooltipCount = (M.searchHelpTooltipCount or 0) + 1
     return true
 end

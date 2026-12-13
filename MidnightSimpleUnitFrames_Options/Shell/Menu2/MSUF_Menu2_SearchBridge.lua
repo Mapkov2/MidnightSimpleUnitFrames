@@ -41,6 +41,9 @@ end
 function Bridge.OpenSearchResults(query)
     return SearchCall("OpenResults", query)
 end
+function Bridge.WarmSearchIndex()
+    SearchCall("WarmIndex")
+end
 function Bridge.RunSearchQuery(query)
     query = tostring(query or "")
     local searchBox = M.nav and M.nav.searchBox
@@ -122,8 +125,10 @@ end
 local function OpenedName(rec)
     if type(rec) ~= "table" then return nil end
     local TrimText = M.TrimText
-    local crumb, label = TrimText(rec.hint), TrimText(rec.label or rec.title)
+    local format = M.Search and M.Search.FormatBreadcrumb
+    local crumb = TrimText(format and format(rec) or rec.hint)
     if crumb == "" then crumb = TrimText(rec.group) end
+    local label = TrimText(rec.label or rec.title)
     if crumb ~= "" and label ~= "" then return crumb .. " > " .. label end
     return crumb ~= "" and crumb or label
 end

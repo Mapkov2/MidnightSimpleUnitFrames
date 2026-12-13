@@ -155,12 +155,13 @@ local function CheckSelection()
             return a.order < b.order
         end)
         local floor = math.max(40, top >= 600 and top * (support and .70 or .42) or top >= 300 and top * .30 or 0)
+        local maxResults = M.Search._RenderContext.SEARCH_MAX_RESULTS or 24
         local expected = {}
         for _, r in ipairs(ranked) do
             if r.exactQueryHit or r.score >= floor or (r.queryClauseCount > 1 and r.missedClauses == 0 and r.kind == "toggle")
                 or (#expected < 6 and r.choiceLabels) then
                 expected[#expected + 1] = r
-                if #expected == 24 then break end
+                if #expected == maxResults then break end
             end
         end
         local actual, job, turns = nil, {}, 0

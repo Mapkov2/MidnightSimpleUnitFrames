@@ -83,6 +83,7 @@ end
 local function ColumnField(row, key)
     local store = getmetatable(row)
     local id = row[1] - store.offset
+    if key == "haystack" then return store.columns[7][id] end
     if key == "labelNorm" then return store.columns[1][id][2] end
     if key == "hint" then return store.columns[3][id][1] end
     if key == "sourceLabelNorm" then return store.columns[1][id][3] end
@@ -252,7 +253,13 @@ function StaticIndex.ControlId(row)
     local store = getmetatable(row)
     local id = row[1] - store.offset
     if store.invalidControls[id] then return nil end
-    local encoded = RowIdentity(store, id):match("^id\031[^\031]+\031([^\031]+)$")
+    local encodedPage, encoded = RowIdentity(store, id):match("^id\031([^\031]+)\031([^\031]+)$")
+    local pageKey = store.columns[3][id][3].key
+    if not encoded or (encodedPage ~= pageKey and DecodeIdentityPart(encodedPage) ~= pageKey)
+        or not ValidEncodedControl(encoded) then
+        store.invalidControls[id] = true
+        return nil
+    end
     return DecodeIdentityPart(encoded)
 end
 
@@ -469,31 +476,42 @@ local function DecodeLine(decoder, line)
             metadataNorm = LocalizedMetadata(decoder, metadataNorm)
             haystack = metadataNorm ~= "" and (base .. " " .. metadataNorm) or base
         end
-        local encodedPage, encodedControl = searchIdentity:match("^id\031([^\031]+)\031([^\031]+)$")
-        local hasControlId = DecodeIdentityPart(encodedPage) == pageKey and ValidEncodedControl(encodedControl)
         local page = EnsurePage(pageKey)
-        local sourceLabelNorm, displayLabel = labelNorm, Translate(label)
-        -- The baked text is English. A localized label is added on top instead of
-        -- replacing it, so a player can find a setting by either wording.
-        if displayLabel ~= label then
-            local localizedNorm = Normalize(displayLabel)
-            if localizedNorm ~= "" and localizedNorm ~= labelNorm then
-                labelNorm = localizedNorm
-                haystack = IncludePhrase(haystack, localizedNorm)
+        local labelInfo = decoder.labels[label]
+        if labelInfo and (labelInfo[3] or labelInfo[2]) == labelNorm then
+            if labelInfo[3] then haystack = IncludePhrase(haystack, labelInfo[2]) end
+        else
+            local sourceLabelNorm, displayLabel = labelNorm, Translate(label)
+            -- The baked text is English. A localized label is added on top instead of
+            -- replacing it, so a player can find a setting by either wording.
+            if displayLabel ~= label then
+                local localizedNorm = Normalize(displayLabel)
+                if localizedNorm ~= "" and localizedNorm ~= labelNorm then
+                    labelNorm = localizedNorm
+                    haystack = IncludePhrase(haystack, localizedNorm)
+                end
             end
+            labelInfo = { displayLabel, labelNorm, sourceLabelNorm ~= labelNorm and sourceLabelNorm or nil }
+            decoder.labels[label] = labelInfo
         end
         local pageHints = decoder.hints[pageKey]
         if not pageHints then
             pageHints = {}
             decoder.hints[pageKey] = pageHints
         end
-        local localizedHint = hint ~= "" and TranslateHint(hint, hintCache) or hint
         local hintInfo = pageHints[hint]
         if not hintInfo then
+            local localizedHint = hint ~= "" and TranslateHint(hint, hintCache) or hint
             local displayHint = hint ~= "" and (page.title .. " > " .. localizedHint) or page.title
             local hintNorm = Normalize(displayHint)
-            if localizedHint ~= hint then hintNorm = hintNorm .. " " .. Normalize(hint) end
-            hintInfo = { displayHint, hintNorm, page }
+            if localizedHint ~= hint then
+                local localizedHintNorm = Normalize(localizedHint)
+                hintNorm = hintNorm .. " " .. localizedHintNorm
+                hintInfo = { displayHint, hintNorm, page }
+                decoder.hintLocalNorms[hintInfo] = localizedHintNorm
+            else
+                hintInfo = { displayHint, hintNorm, page }
+            end
             pageHints[hint] = hintInfo
         end
         -- The clause scorer gates on the haystack before it inspects the page
@@ -501,9 +519,23 @@ local function DecodeLine(decoder, line)
         -- The baked base already contains the English breadcrumb. Retain it
         -- once; append only page/group names and genuinely translated segments.
         haystack = IncludePhrase(IncludePhrase(haystack, page.titleNorm), page.groupNorm)
-        if localizedHint ~= hint then haystack = IncludePhrase(haystack, Normalize(localizedHint)) end
+        local localHintNorm = decoder.hintLocalNorms[hintInfo]
+        if localHintNorm then haystack = IncludePhrase(haystack, localHintNorm) end
 
-        local prepareKind, prepareValue, declaredSetting = SupportedPreparation(pageKey, exactTargetContracts, settingKey, kind)
+        local prepareKind, prepareValue, declaredSetting
+        if exactTargetContracts == "" then
+            declaredSetting = settingKey ~= "" and settingKey or nil
+        else
+            local prepKey = pageKey .. "\031" .. exactTargetContracts .. "\031" .. settingKey .. "\031" .. kind
+            local prep = decoder.prepCache[prepKey]
+            if not prep then
+                prepareKind, prepareValue, declaredSetting = SupportedPreparation(pageKey, exactTargetContracts, settingKey, kind)
+                prep = { prepareKind, prepareValue, declaredSetting }
+                decoder.prepCache[prepKey] = prep
+            else
+                prepareKind, prepareValue, declaredSetting = prep[1], prep[2], prep[3]
+            end
+        end
         settingKey = declaredSetting or ""
         local count = decoder.count + 1
         decoder.count = count
@@ -518,11 +550,6 @@ local function DecodeLine(decoder, line)
             decoder.rowMeta = rowMeta
         end
         local columns, id = rowMeta.columns, count - rowMeta.offset
-        local labelInfo = decoder.labels[label]
-        if not labelInfo then
-            labelInfo = { displayLabel, labelNorm, sourceLabelNorm ~= labelNorm and sourceLabelNorm or nil }
-            decoder.labels[label] = labelInfo
-        end
         columns[1][id] = labelInfo
         PutPackedValue(columns[2], id, kind ~= "" and kind or "control")
         columns[3][id] = hintInfo
@@ -549,7 +576,6 @@ local function DecodeLine(decoder, line)
             end
         end
         PutPackedValue(rowMeta.preparations, id, preparation)
-        if not hasControlId then rowMeta.invalidControls[id] = true end
         records[count] = setmetatable({ count }, rowMeta)
     end
 end
@@ -564,7 +590,7 @@ local function Decode(deadline)
         if type(blob) ~= "string" or blob == "" then return {} end
         local _, EnsurePage = BuildPageInfo()
         decoder = { lines = blob:gmatch("[^\n]+"), records = {}, count = 0, hintCache = {}, EnsurePage = EnsurePage,
-            labels = {}, hints = {}, preparationsByContract = {}, translations = {},
+            labels = {}, hints = {}, hintLocalNorms = {}, prepCache = {}, preparationsByContract = {}, translations = {},
             locale = Search.Text.SearchEffectiveLocale and Search.Text.SearchEffectiveLocale(), metadata = {},
             contextValues = Search.StaticIndexContextBlob and {},
             contextLines = (Search.StaticIndexContextBlob or ""):gmatch("[^\n]+"),

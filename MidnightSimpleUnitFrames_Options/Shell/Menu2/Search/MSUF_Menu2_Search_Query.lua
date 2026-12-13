@@ -30,9 +30,10 @@ local byte = Parts.byte
 -- Locale dictionaries use natural spellings. Fold their keys exactly like
 -- input so accents/case never turn grammar into an unmatched required clause.
 -- Built on the first visible, out-of-combat query, and again after a source
--- dictionary gains a key (a companion addon may add words after that query)
--- or M.InvalidateSearchLexicon() (for words added to an existing key). The
--- SearchData source tables stay intact.
+-- dictionary gains or replaces a key (a companion addon may add words after
+-- that query; QUERY_ALIASES lists are shared/immutable, so replace the key with
+-- a new table rather than mutating it in place) or M.InvalidateSearchLexicon().
+-- The SearchData source tables stay intact.
 local LEXICON_SOURCES = { stop = SEARCH_STOP_WORDS, soft = SEARCH_QUERY_SOFT_STOP_WORDS, aliases = SEARCH_QUERY_ALIASES }
 local searchLexiconReady = false
 local compactQueryKeys
@@ -367,9 +368,50 @@ end
 -- #SearchUTFCharacters(text) without building the table: one character per
 -- lead byte of that pattern. ASCII text is its byte length.
 local SearchCharCount = SearchText.CharCount
+local function IsAdjacentTransposition(a, b)
+    local n = #a
+    if n ~= #b or n < 3 then return false end
+    local first, count = nil, 0
+    for i = 1, n do
+        if byte(a, i) ~= byte(b, i) then
+            count = count + 1
+            first = first or i
+            if count > 2 then return false end
+        end
+    end
+    return count == 2 and first < n
+        and byte(a, first) == byte(b, first + 1)
+        and byte(a, first + 1) == byte(b, first)
+end
+local function IsVowelDropMatch(short, long)
+    local ls, ll = #short, #long
+    if ls < 4 or ll <= ls or ll - ls > 3 then return false end
+    if byte(short, 1) ~= byte(long, 1) then return false end
+    if short:find("[\128-\255]") or long:find("[\128-\255]") then return false end
+    local i, j = 2, 2
+    while i <= ls and j <= ll do
+        local cj = byte(long, j)
+        if byte(short, i) == cj then
+            i = i + 1
+            j = j + 1
+        elseif cj == 97 or cj == 101 or cj == 105 or cj == 111 or cj == 117 then
+            j = j + 1
+        else
+            return false
+        end
+    end
+    if i <= ls then return false end
+    while j <= ll do
+        local cj = byte(long, j)
+        if cj ~= 97 and cj ~= 101 and cj ~= 105 and cj ~= 111 and cj ~= 117 then return false end
+        j = j + 1
+    end
+    return true
+end
 local function SearchTypoDistance(text)
     local native = text:find("[\128-\255]") ~= nil
     local length = native and SearchCharCount(text) or #text
+    if not native and length == 4 then return 0.5 end
     if length < (native and 2 or 5) then return nil end
     return length >= 8 and 2 or 1
 end
@@ -477,12 +519,20 @@ local function SearchAliasKeysForTypo(word)
     local bestKeys, bestDistance, bestDelta, bestLength
     local keys, lengths = SearchAliasTypoKeys()
     local wordLength = SearchCharCount(word)
+    local transposeOnly = maxDistance < 1
     for i = 1, #keys do
         local key = keys[i]
         local lengthDelta = lengths[i] - wordLength
-        if lengthDelta <= maxDistance and lengthDelta >= -maxDistance and SearchEditDistanceWithin(word, key, maxDistance) then
+        local matched
+        if transposeOnly then
+            matched = lengthDelta == 0 and IsAdjacentTransposition(word, key)
+        else
+            matched = lengthDelta <= maxDistance and lengthDelta >= -maxDistance
+                and SearchEditDistanceWithin(word, key, maxDistance)
+        end
+        if matched then
             local delta = math.abs(#key - #word)
-            local distance = maxDistance == 1 and 1 or (SearchEditDistanceWithin(word, key, 1) and 1 or maxDistance)
+            local distance = maxDistance <= 1 and 1 or (SearchEditDistanceWithin(word, key, 1) and 1 or maxDistance)
             if not bestKeys or distance < bestDistance or (distance == bestDistance
                 and (delta < bestDelta or (delta == bestDelta and #key < bestLength))) then
                 bestKeys, bestDistance, bestDelta, bestLength = { key }, distance, delta, #key
@@ -610,14 +660,29 @@ local function BuildSearchQueryClauses(query)
             local equivalent = EquivalentPhrase(phrases and phrases[i] or word)
             if equivalent then AddSearchTermUnique(terms, seen, equivalent, allowSoftStop) end
             local aliases = SEARCH_QUERY_ALIASES[word]
+            local correctedTerms
             if not aliases then
                 local typoKeys = SearchAliasKeysForTypo(word)
                 if typoKeys then
+                    correctedTerms = {}
                     -- Keep a bounded set of equally close native spellings.
                     -- A new synonym must not displace the typed word's meaning.
-                    for _, key in ipairs(typoKeys) do AddSearchTermUnique(terms, seen, key, allowSoftStop) end
                     for _, key in ipairs(typoKeys) do
-                        for _, term in ipairs(SEARCH_QUERY_ALIASES[key]) do AddSearchTermUnique(terms, seen, term, allowSoftStop) end
+                        AddSearchTermUnique(terms, seen, key, allowSoftStop)
+                        local normKey = NormalizeSearchText(key)
+                        if normKey ~= "" then correctedTerms[normKey] = 90 end
+                    end
+                    for _, key in ipairs(typoKeys) do
+                        local list = SEARCH_QUERY_ALIASES[key]
+                        for idx, term in ipairs(list) do
+                            AddSearchTermUnique(terms, seen, term, allowSoftStop)
+                            if idx == 1 then
+                                local normFirst = NormalizeSearchText(term)
+                                if normFirst ~= "" and not correctedTerms[normFirst] then
+                                    correctedTerms[normFirst] = 60
+                                end
+                            end
+                        end
                     end
                 end
             end
@@ -630,6 +695,7 @@ local function BuildSearchQueryClauses(query)
                     if term ~= word and term:gsub(" ", "") == word then literal = term break end
                 end
                 clauses[#clauses + 1] = { word = word, literal = literal, terms = terms,
+                    correctedTerms = correctedTerms,
                     equivalent = equivalent and seen[equivalent] and equivalent or nil }
             end
         end
@@ -656,22 +722,40 @@ local function BuildSearchQueryClauses(query)
     return normalized, clauses
 end
 
--- A word typed without its space ("leveltarget", "Zielstufe") as the known
--- words it joins: the longest known first word, then a known rest, the rest
--- after a German linking s ("Lebens|text"), or the rest split once more.
+-- A word typed without its space ("leveltarget", "Zielstufe", "targetcastbarheight")
+-- as the known words it joins: longest known first word, then a known rest, the rest
+-- after a German linking s/n ("Lebens|text", "Zauberleiste|n|farbe"), or recursive splits.
+local COMPOUND_WORD_PARTS = M.KeySetFromWords [[
+    width height offset spacing gap padding zoom delay speed timer time duration format style shape mode count limit cap layer
+    bar bars text icon icons frame frames color colors alpha opacity scale size border outline shadow font aura auras buff buffs
+    debuff debuffs combat range target player focus pet boss arena party raid group health power mana castbar minimap portrait
+    name level status dispel absorb heal threat aggro click tooltip profile profiles enable disable hide show button toggle
+    breite hoehe groesse farbe farben schrift symbol leiste leisten balken rahmen rand abstand deckkraft transparenz kampf
+    reichweite spieler ziel gruppe gruppen schlachtzug zauberleiste zauberleisten gesundheit leben lebensbalken ressource portraet
+]]
 local function KnownCompoundPart(part)
-    return #part >= 2 and SEARCH_QUERY_ALIASES[part] ~= nil and not SearchIgnoreQueryWord(part)
+    return #part >= 2 and (SEARCH_QUERY_ALIASES[part] ~= nil or COMPOUND_WORD_PARTS[part] == true)
+        and not SearchIgnoreQueryWord(part)
 end
-local function SplitCompoundWord(word, nested)
+local function SplitCompoundWord(word, depth)
+    depth = depth or 0
     for cut = #word - 2, 2, -1 do
         local nextByte = byte(word, cut + 1)
         if nextByte < 128 or nextByte > 191 then
             local head, tail = word:sub(1, cut), word:sub(cut + 1)
             if KnownCompoundPart(head) then
                 if KnownCompoundPart(tail) then return head .. " " .. tail end
-                if byte(tail, 1) == 115 and KnownCompoundPart(tail:sub(2)) then return head .. " " .. tail:sub(2) end
-                local rest = not nested and SplitCompoundWord(tail, true)
-                if rest then return head .. " " .. rest end
+                local lead = byte(tail, 1)
+                local stripped = (lead == 115 or lead == 110) and #tail >= 3 and tail:sub(2) or nil
+                if stripped and KnownCompoundPart(stripped) then return head .. " " .. stripped end
+                if depth < 2 then
+                    local rest = SplitCompoundWord(tail, depth + 1)
+                    if rest then return head .. " " .. rest end
+                    if stripped then
+                        local strippedRest = SplitCompoundWord(stripped, depth + 1)
+                        if strippedRest then return head .. " " .. strippedRest end
+                    end
+                end
             end
         end
     end
@@ -729,7 +813,8 @@ end
 SearchEditDistanceWithin = function(a, b, maxDistance)
     if a == b then return true end
     maxDistance = tonumber(maxDistance) or 1
-    if maxDistance < 1 then return false end
+    if maxDistance <= 0 then return false end
+    if maxDistance < 1 then return IsAdjacentTransposition(a, b) end
     if a:find("[\128-\255]") or b:find("[\128-\255]") then
         return SearchSymbolDistanceWithin(a, b, maxDistance)
     end
@@ -790,13 +875,20 @@ local function SearchFuzzyTokenMatch(rec, term, distanceCache)
         rec.tokens, rec.tokensLexicon = tokens, SEARCH_STATE.lexiconGeneration
     end
     local termLength = termCache[2]
+    local transposeOnly = maxDistance < 1
     for i = 1, #tokens do
         local token = tokens[i]
         local matched = termCache[token]
         if matched == nil then
             local lengthDelta = SearchCharCount(token) - termLength
-            matched = lengthDelta <= maxDistance and lengthDelta >= -maxDistance
-                and SearchEditDistanceWithin(token, term, maxDistance)
+            if transposeOnly then
+                matched = (lengthDelta == 0 and IsAdjacentTransposition(token, term))
+                    or (lengthDelta >= 1 and lengthDelta <= 3 and IsVowelDropMatch(term, token))
+            else
+                matched = (lengthDelta <= maxDistance and lengthDelta >= -maxDistance
+                    and SearchEditDistanceWithin(token, term, maxDistance))
+                    or (lengthDelta >= 1 and lengthDelta <= 3 and IsVowelDropMatch(term, token))
+            end
             termCache[token] = matched
         end
         if matched then return token end
@@ -804,56 +896,63 @@ local function SearchFuzzyTokenMatch(rec, term, distanceCache)
     return false
 end
 
-local function SearchClauseScore(rec, clause, fuzzyDistanceCache)
-    local haystack = rec.haystack or ""
+local function SearchClauseScore(rec, clause, fuzzyDistanceCache, haystack)
+    haystack = haystack or rec.haystack or ""
     local best = 0
+    local clauseWord, clauseLiteral, clauseEquiv = clause.word, clause.literal, clause.equivalent
+    local correctedTerms = clause.correctedTerms
     for i = 1, #clause.terms do
         local term = clause.terms[i]
-        local score = 0
-        local at = haystack:find(term, 1, true)
-        if at then
-            local label, source, title = rec.labelNorm, rec.sourceLabelNorm, rec.titleNorm
-            local labelAt = label:find(term, 1, true)
-            local sourceAt = source and source:find(term, 1, true)
-            local titleAt = title:find(term, 1, true)
-            if label == term or source == term or title == term then score = score + 180 end
-            if labelAt == 1 or sourceAt == 1 or titleAt == 1 then score = score + 90 end
-            if labelAt or sourceAt then score = score + 70 end
-            if titleAt then score = score + 55 end
-            local hint = rec.hintNorm
-            if hint and hint:find(term, 1, true) then score = score + 45 end
-            if rec.groupNorm:find(term, 1, true) then score = score + 35 end
-            score = score + 10
-            -- An abbreviation counts like the typed word where a label shows it.
-            local literal = term == clause.word or term == clause.literal
-            if literal or (term == clause.equivalent and (labelAt or sourceAt or titleAt)) then
-                score = score + (literal and 120 or 100)
-                -- For short searches, a complete keyword such as "erz" is
-                -- stronger than an incidental substring such as "fuerzas".
-                if term == clause.shortWord then
-                    while at do
-                        if (at == 1 or haystack:byte(at - 1) == 32)
-                            and (at + #term > #haystack or haystack:byte(at + #term) == 32) then
-                            score = score + 230
-                            break
+        local literal = term == clauseWord or term == clauseLiteral
+        local correctedBoost = correctedTerms and correctedTerms[term]
+        if not (best >= 40 and not literal and not correctedBoost and term ~= clauseEquiv) then
+            local score = 0
+            local at = haystack:find(term, 1, true)
+            if at then
+                local label, source, title = rec.labelNorm, rec.sourceLabelNorm, rec.titleNorm
+                local labelAt = label:find(term, 1, true)
+                local sourceAt = source and source:find(term, 1, true)
+                local titleAt = title:find(term, 1, true)
+                if label == term or source == term or title == term then score = score + 180 end
+                if labelAt == 1 or sourceAt == 1 or titleAt == 1 then score = score + 90 end
+                if labelAt or sourceAt then score = score + 70 end
+                if titleAt then score = score + 55 end
+                local hint = rec.hintNorm
+                if hint and hint:find(term, 1, true) then score = score + 45 end
+                if rec.groupNorm:find(term, 1, true) then score = score + 35 end
+                score = score + 10
+                -- An abbreviation counts like the typed word where a label shows it.
+                if literal or (term == clauseEquiv and (labelAt or sourceAt or titleAt)) then
+                    score = score + (literal and 120 or 100)
+                    -- For short searches, a complete keyword such as "erz" is
+                    -- stronger than an incidental substring such as "fuerzas".
+                    if term == clause.shortWord then
+                        while at do
+                            if (at == 1 or haystack:byte(at - 1) == 32)
+                                and (at + #term > #haystack or haystack:byte(at + #term) == 32) then
+                                score = score + 230
+                                break
+                            end
+                            at = haystack:find(term, at + #term, true)
                         end
-                        at = haystack:find(term, at + #term, true)
                     end
+                    -- Aliases cap at 40. With one literal and no abbreviation, no later term can win.
+                    if clauseWord == clauseLiteral and not clauseEquiv and not correctedTerms then return true, score end
+                elseif correctedBoost then
+                    score = score + correctedBoost
+                else
+                    score = math.min(score, 40)
                 end
-                -- Aliases cap at 40. With one literal and no abbreviation, no later term can win.
-                if clause.word == clause.literal and not clause.equivalent then return true, score end
-            else
-                score = math.min(score, 40)
+            elseif fuzzyDistanceCache and term == clauseWord then
+                local token = SearchFuzzyTokenMatch(rec, term, fuzzyDistanceCache)
+                if token then
+                    -- A typo in the whole visible label is stronger than one in help text.
+                    -- A literal match always scores at least 130.
+                    score = clause.onlyClause and token == rec.labelNorm and 105 or 28
+                end
             end
-        elseif term == clause.word then
-            local token = SearchFuzzyTokenMatch(rec, term, fuzzyDistanceCache)
-            if token then
-                -- A typo in the whole visible label is stronger than one in help text.
-                -- A literal match always scores at least 130.
-                score = clause.onlyClause and token == rec.labelNorm and 105 or 28
-            end
+            if score > best then best = score end
         end
-        if score > best then best = score end
     end
     return best > 0, best
 end
@@ -874,8 +973,11 @@ local function SearchLooksLikeSupportQuestion(query, normalized)
     end
     if normalized:find("not showing", 1, true) or normalized:find("doesnt show", 1, true) or normalized:find("not working", 1, true) then return true end
     if normalized:find("too big", 1, true) or normalized:find("too small", 1, true) or normalized:find("too many", 1, true) then return true end
-    for word in ("move|drag|resize|hide|show|enable|disable|change|reset|import|export"):gmatch("[^|]+") do
-        if normalized == word or normalized:find("^" .. word .. " ", 1, false) or normalized:find(" " .. word .. " ", 1, false) then
+    local actionVerbs = "move|drag|resize|hide|show|enable|disable|change|reset|import|export|" ..
+        "verschieben|ausblenden|einblenden|anzeigen|verstecken|aktivieren|deaktivieren|zuruecksetzen|vergroessern|verkleinern"
+    for word in actionVerbs:gmatch("[^|]+") do
+        if normalized == word or normalized:find("^" .. word .. " ", 1, false)
+            or normalized:find(" " .. word .. " ", 1, false) or normalized:find(" " .. word .. "$", 1, false) then
             return true
         end
     end
@@ -1101,3 +1203,4 @@ Parts.SearchLooksLikeControlQuestion = SearchLooksLikeControlQuestion
 Parts.SearchLooksLikeSupportQuestion = SearchLooksLikeSupportQuestion
 Parts.SearchResultSpecificityBoost = SearchResultSpecificityBoost
 Parts.SearchSupportQuestionBoost = SearchSupportQuestionBoost
+Parts.SearchTypoDistance = SearchTypoDistance
