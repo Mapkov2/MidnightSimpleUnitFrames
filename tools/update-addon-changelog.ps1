@@ -410,7 +410,8 @@ function Write-ChangelogLua {
         [Parameter(Mandatory = $true)][object[]]$Entries,
         [Parameter(Mandatory = $true)][string]$DestinationPath,
         [Parameter(Mandatory = $true)][string]$PublicName,
-        [AllowNull()][string]$PreviousVersionOverride
+        [AllowNull()][string]$PreviousVersionOverride,
+        [switch]$CompactLazy
     )
 
     if ($Entries.Count -eq 0) { throw "Cannot generate an empty changelog payload." }
@@ -447,63 +448,172 @@ function Write-ChangelogLua {
     $out.Add("    historyFromVersion = $(Convert-ToLuaString $Entries[$Entries.Count - 1].version),")
     $out.Add("    previousVersion = $(Convert-ToLuaString $previousVersionValue),")
     $out.Add("    rangeLabel = $(Convert-ToLuaString $rangeLabel),")
-    $out.Add("    entries = {")
 
-    foreach ($entry in $Entries) {
-        $out.Add("        {")
-        $out.Add("            version = $(Convert-ToLuaString $entry.version),")
-        $out.Add("            date = $(Convert-ToLuaString $entry.date),")
-        $titleProperty = $entry.PSObject.Properties["title"]
-        if ($titleProperty -and -not [string]::IsNullOrWhiteSpace($titleProperty.Value)) {
-            $out.Add("            title = $(Convert-ToLuaString $titleProperty.Value),")
-        }
-        $out.Add("            sections = {")
-        foreach ($s in $entry.sections) {
-            if ($s.bullets.Count -eq 0) { continue }
-            $out.Add("                {")
-            $out.Add("                    title = $(Convert-ToLuaString $s.title),")
-            $out.Add("                    bullets = {")
-            foreach ($bullet in $s.bullets) {
-                if ($null -eq $bullet -or [string]::IsNullOrWhiteSpace($bullet.text)) { continue }
-                if ($null -eq $bullet.link) {
-                    if ($bullet.linkless) {
-                        $out.Add("                        {")
-                        $out.Add("                            text = $(Convert-ToLuaString $bullet.text),")
-                        $out.Add("                            linkless = true,")
-                        $out.Add("                        },")
+    if ($CompactLazy) {
+        $out.Add("    _hasEntries = true,")
+        $out.Add("}")
+        $out.Add("")
+        $rows = New-Object System.Collections.Generic.List[string]
+        foreach ($entry in $Entries) {
+            $titleProperty = $entry.PSObject.Properties["title"]
+            $titleVal = if ($titleProperty -and -not [string]::IsNullOrWhiteSpace($titleProperty.Value)) { Convert-ToAsciiText $titleProperty.Value } else { "" }
+            $rows.Add("E`t$(Convert-ToAsciiText $entry.version)`t$(Convert-ToAsciiText $entry.date)`t$titleVal")
+            foreach ($s in $entry.sections) {
+                if ($s.bullets.Count -eq 0) { continue }
+                $rows.Add("S`t$(Convert-ToAsciiText $s.title)")
+                foreach ($bullet in $s.bullets) {
+                    if ($null -eq $bullet -or [string]::IsNullOrWhiteSpace($bullet.text)) { continue }
+                    $bText = Convert-ToAsciiText $bullet.text
+                    if ($null -eq $bullet.link) {
+                        if ($bullet.linkless) {
+                            $rows.Add("L`t$bText")
+                        } else {
+                            $rows.Add("B`t$bText")
+                        }
                         continue
                     }
-                    $out.Add("                        $(Convert-ToLuaString $bullet.text),")
-                    continue
+                    $pk = if (-not [string]::IsNullOrWhiteSpace($bullet.link.prepareKind)) { Convert-ToAsciiText $bullet.link.prepareKind } else { "" }
+                    $pv = if (-not [string]::IsNullOrWhiteSpace($bullet.link.prepareKind)) { Convert-ToAsciiText $bullet.link.prepareValue } else { "" }
+                    $sid = if (-not [string]::IsNullOrWhiteSpace($bullet.link.semanticId)) { Convert-ToAsciiText $bullet.link.semanticId } else { "" }
+                    $rows.Add(("K`t{0}`t{1}`t{2}`t{3}`t{4}`t{5}`t{6}`t{7}`t{8}`t{9}" -f `
+                        $bText,
+                        (Convert-ToAsciiText $bullet.link.pageKey),
+                        (Convert-ToAsciiText $bullet.link.query),
+                        (Convert-ToAsciiText $bullet.link.label),
+                        (Convert-ToAsciiText $bullet.link.sectionId),
+                        (Convert-ToAsciiText $bullet.link.controlId),
+                        (Convert-ToAsciiText $bullet.link.settingKey),
+                        $pk,
+                        $pv,
+                        $sid))
                 }
-                $out.Add("                        {")
-                $out.Add("                            text = $(Convert-ToLuaString $bullet.text),")
-                $out.Add("                            link = {")
-                $out.Add("                                pageKey = $(Convert-ToLuaString $bullet.link.pageKey),")
-                $out.Add("                                query = $(Convert-ToLuaString $bullet.link.query),")
-                $out.Add("                                label = $(Convert-ToLuaString $bullet.link.label),")
-                $out.Add("                                sectionId = $(Convert-ToLuaString $bullet.link.sectionId),")
-                $out.Add("                                controlId = $(Convert-ToLuaString $bullet.link.controlId),")
-                $out.Add("                                settingKey = $(Convert-ToLuaString $bullet.link.settingKey),")
-                if (-not [string]::IsNullOrWhiteSpace($bullet.link.prepareKind)) {
-                    $out.Add("                                prepareKind = $(Convert-ToLuaString $bullet.link.prepareKind),")
-                    $out.Add("                                prepareValue = $(Convert-ToLuaString $bullet.link.prepareValue),")
-                }
-                if (-not [string]::IsNullOrWhiteSpace($bullet.link.semanticId)) {
-                    $out.Add("                                semanticId = $(Convert-ToLuaString $bullet.link.semanticId),")
-                }
-                $out.Add("                            },")
-                $out.Add("                        },")
             }
-            $out.Add("                    },")
-            $out.Add("                },")
         }
-        $out.Add("            },")
-        $out.Add("        },")
-    }
+        $payloadBody = $rows -join "`n"
+        $eq = "=="
+        while ($payloadBody.Contains("]$eq]")) { $eq += "=" }
+        $out.Add("local payload = [$eq[")
+        foreach ($row in $rows) { $out.Add($row) }
+        $out.Add("]$eq]")
+        $out.Add("")
+        $out.Add("local strfind, strsub = string.find, string.sub")
+        $out.Add("local function NextField(line, pos)")
+        $out.Add("    if not pos then return `"`", nil end")
+        $out.Add("    local tab = strfind(line, `"\t`", pos, true)")
+        $out.Add("    if not tab then return strsub(line, pos), nil end")
+        $out.Add("    return strsub(line, pos, tab - 1), tab + 1")
+        $out.Add("end")
+        $out.Add("local function DecodeEntries()")
+        $out.Add("    local entries, curEntry, curBullets = {}, nil, nil")
+        $out.Add("    for line in payload:gmatch(`"([^\n]+)`") do")
+        $out.Add("        local tag, pos = NextField(line, 1)")
+        $out.Add("        if tag == `"B`" then")
+        $out.Add("            curBullets[#curBullets + 1] = strsub(line, pos)")
+        $out.Add("        elseif tag == `"L`" then")
+        $out.Add("            curBullets[#curBullets + 1] = { text = strsub(line, pos), linkless = true }")
+        $out.Add("        elseif tag == `"K`" then")
+        $out.Add("            local text, pageKey, query, label, sectionId, controlId, settingKey, prepareKind, prepareValue, semanticId")
+        $out.Add("            text, pos = NextField(line, pos)")
+        $out.Add("            pageKey, pos = NextField(line, pos)")
+        $out.Add("            query, pos = NextField(line, pos)")
+        $out.Add("            label, pos = NextField(line, pos)")
+        $out.Add("            sectionId, pos = NextField(line, pos)")
+        $out.Add("            controlId, pos = NextField(line, pos)")
+        $out.Add("            settingKey, pos = NextField(line, pos)")
+        $out.Add("            prepareKind, pos = NextField(line, pos)")
+        $out.Add("            prepareValue, pos = NextField(line, pos)")
+        $out.Add("            semanticId = NextField(line, pos)")
+        $out.Add("            local link = {")
+        $out.Add("                pageKey = pageKey, query = query, label = label,")
+        $out.Add("                sectionId = sectionId, controlId = controlId, settingKey = settingKey,")
+        $out.Add("            }")
+        $out.Add("            if prepareKind ~= `"`" then link.prepareKind, link.prepareValue = prepareKind, prepareValue end")
+        $out.Add("            if semanticId ~= `"`" then link.semanticId = semanticId end")
+        $out.Add("            curBullets[#curBullets + 1] = { text = text, link = link }")
+        $out.Add("        elseif tag == `"S`" then")
+        $out.Add("            curBullets = {}")
+        $out.Add("            local sections = curEntry.sections")
+        $out.Add("            sections[#sections + 1] = { title = strsub(line, pos), bullets = curBullets }")
+        $out.Add("        elseif tag == `"E`" then")
+        $out.Add("            local ver, date, title")
+        $out.Add("            ver, pos = NextField(line, pos)")
+        $out.Add("            date, pos = NextField(line, pos)")
+        $out.Add("            title = NextField(line, pos)")
+        $out.Add("            curEntry = { version = ver, date = date, sections = {} }")
+        $out.Add("            if title ~= `"`" then curEntry.title = title end")
+        $out.Add("            entries[#entries + 1] = curEntry")
+        $out.Add("        end")
+        $out.Add("    end")
+        $out.Add("    return entries")
+        $out.Add("end")
+        $out.Add("setmetatable(data, {")
+        $out.Add("    __index = function(self, key)")
+        $out.Add("        if key == `"entries`" then")
+        $out.Add("            local entries = DecodeEntries()")
+        $out.Add("            rawset(self, `"entries`", entries)")
+        $out.Add("            return entries")
+        $out.Add("        end")
+        $out.Add("    end,")
+        $out.Add("})")
+    } else {
+        $out.Add("    entries = {")
 
-    $out.Add("    },")
-    $out.Add("}")
+        foreach ($entry in $Entries) {
+            $out.Add("        {")
+            $out.Add("            version = $(Convert-ToLuaString $entry.version),")
+            $out.Add("            date = $(Convert-ToLuaString $entry.date),")
+            $titleProperty = $entry.PSObject.Properties["title"]
+            if ($titleProperty -and -not [string]::IsNullOrWhiteSpace($titleProperty.Value)) {
+                $out.Add("            title = $(Convert-ToLuaString $titleProperty.Value),")
+            }
+            $out.Add("            sections = {")
+            foreach ($s in $entry.sections) {
+                if ($s.bullets.Count -eq 0) { continue }
+                $out.Add("                {")
+                $out.Add("                    title = $(Convert-ToLuaString $s.title),")
+                $out.Add("                    bullets = {")
+                foreach ($bullet in $s.bullets) {
+                    if ($null -eq $bullet -or [string]::IsNullOrWhiteSpace($bullet.text)) { continue }
+                    if ($null -eq $bullet.link) {
+                        if ($bullet.linkless) {
+                            $out.Add("                        {")
+                            $out.Add("                            text = $(Convert-ToLuaString $bullet.text),")
+                            $out.Add("                            linkless = true,")
+                            $out.Add("                        },")
+                            continue
+                        }
+                        $out.Add("                        $(Convert-ToLuaString $bullet.text),")
+                        continue
+                    }
+                    $out.Add("                        {")
+                    $out.Add("                            text = $(Convert-ToLuaString $bullet.text),")
+                    $out.Add("                            link = {")
+                    $out.Add("                                pageKey = $(Convert-ToLuaString $bullet.link.pageKey),")
+                    $out.Add("                                query = $(Convert-ToLuaString $bullet.link.query),")
+                    $out.Add("                                label = $(Convert-ToLuaString $bullet.link.label),")
+                    $out.Add("                                sectionId = $(Convert-ToLuaString $bullet.link.sectionId),")
+                    $out.Add("                                controlId = $(Convert-ToLuaString $bullet.link.controlId),")
+                    $out.Add("                                settingKey = $(Convert-ToLuaString $bullet.link.settingKey),")
+                    if (-not [string]::IsNullOrWhiteSpace($bullet.link.prepareKind)) {
+                        $out.Add("                                prepareKind = $(Convert-ToLuaString $bullet.link.prepareKind),")
+                        $out.Add("                                prepareValue = $(Convert-ToLuaString $bullet.link.prepareValue),")
+                    }
+                    if (-not [string]::IsNullOrWhiteSpace($bullet.link.semanticId)) {
+                        $out.Add("                                semanticId = $(Convert-ToLuaString $bullet.link.semanticId),")
+                    }
+                    $out.Add("                            },")
+                    $out.Add("                        },")
+                }
+                $out.Add("                    },")
+                $out.Add("                },")
+            }
+            $out.Add("            },")
+            $out.Add("        },")
+        }
+
+        $out.Add("    },")
+        $out.Add("}")
+    }
     $out.Add("")
     $out.Add("ns.$PublicName = data")
     $out.Add("ExportPublic(`"$PublicName`", data)")
@@ -561,7 +671,7 @@ if (-not [string]::IsNullOrWhiteSpace($effectiveFullOutputPath)) {
         }
     }
     Write-ChangelogLua -Entries $allSelected -DestinationPath $fullOutput -PublicName "MSUF_FullChangelog" `
-        -PreviousVersionOverride $PreviousVersion
+        -PreviousVersionOverride $PreviousVersion -CompactLazy
 }
 
 if ($Check) {

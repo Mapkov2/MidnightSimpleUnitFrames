@@ -17,9 +17,10 @@ local type = type
 
 local Tr = M.Tr
 
--- A release history is usable only when its first entry is a table.
+-- A release history is usable only when its first entry is a table (or a compact lazy payload has entries).
 local function UsableHistory(data)
-    if type(data) == "table" and type(data.entries) == "table" and type(data.entries[1]) == "table" then
+    if type(data) == "table" and (data._hasEntries == true
+        or (type(data.entries) == "table" and type(data.entries[1]) == "table")) then
         return data
     end
 end
