@@ -201,7 +201,18 @@ function SpellTileGrid:OnMouseUp(tile, button)
     end
     if button == "RightButton" then
         if tile._customBuff then
-            RemoveCustomBuff(self.refreshPage, kind, tile._specKey, tile._auraName)
+            local name = tile._info and (tile._info.display or tile._info.name) or tostring(tile._auraName or "")
+            local refreshPage, specKey, auraName = self.refreshPage, tile._specKey, tile._auraName
+            M.ShowPrompt("MSUF2_REMOVE_CUSTOM_SPELL_INDICATOR", {
+                text = M.Format("Remove custom buff \"%s\"?", name),
+                accept = DELETE or M.Tr("Delete"),
+                cancel = CANCEL or M.Tr("Cancel"),
+                onAccept = function()
+                    RemoveCustomBuff(refreshPage, kind, specKey, auraName)
+                    if M.Refresh then M.Refresh(self.ctx) else refreshPage() end
+                end,
+            })
+            return
         else
             local function Toggle()
                 local cfg = SpellConfigFor(kind, tile._specKey, tile._auraName, true)

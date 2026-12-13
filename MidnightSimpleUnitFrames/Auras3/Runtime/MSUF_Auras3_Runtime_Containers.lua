@@ -735,19 +735,20 @@ local function SyncGroupSlotsGeometry(container, groupSlots, parentFrame, forceG
     local spellRoot = groupSlots.spellIndicatorRoot
     local flowLane = groupSlots.flowGeometry or groupSlots.flowLane
     -- Fixed AuraSlot buttons receive their final geometry in initializeFrame.
-    -- Without a flow group, retain the existing full-root container geometry.
-    -- With a flow group, its fixed host must win after Spell Indicator sync
-    -- temporarily restores the slot-only full-root geometry.
-    if sensorRoot and not flowLane then
+    -- Without a flow group, retain the existing full-root container geometry;
+    -- when Spell Indicators share that slot-only owner, SyncGeometry owns its
+    -- full-root anchor and birth-only frame level so forced syncs cannot shift
+    -- sealed buttons by +1. With a flow group, SyncContainerGeometry owns the
+    -- container's host anchor, strata, and level while SyncGeometry skips them.
+    if sensorRoot and not flowLane and not spellRoot then
         ok = SyncDispelSensorRootGeometry(container, sensorRoot, parentFrame, forceGeometry) and ok
     end
     if spellRoot then
-        -- A flowing lane in the same container owns its level; see SyncGeometry.
+        -- A flowing lane in the same container owns its anchor, strata, and level; see SyncGeometry.
         ok = SpellIndicatorsRuntime.SyncGeometry(container, spellRoot, parentFrame, forceGeometry,
             flowLane ~= nil) and ok
     end
     if flowLane then
-        if spellRoot then container._msufA3GeomSig = nil end
         ok = SyncContainerGeometry(container, flowLane, parentFrame, forceGeometry, true) and ok
     elseif not sensorRoot and not spellRoot
         and (forceGeometry == true or container._msufA3LaneSlotParent ~= parentFrame) then

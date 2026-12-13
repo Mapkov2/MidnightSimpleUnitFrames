@@ -15,6 +15,7 @@ local ClampNumber = dependencies.Platform.ClampNumber
 local CompileDispelSensor = dependencies.DispelConfig.CompileDispelSensor
 local CompileGroupLane = dependencies.LaneConfig.CompileGroupLane
 local EnsureDB = dependencies.ConfigValues.EnsureDB
+local HasGroupHelpfulIdentityExemption = dependencies.ConfigValues.HasGroupHelpfulIdentityExemption
 local IsGroupFrame = dependencies.ConfigValues.IsGroupFrame
 local NormalizeDurationBarDirection = dependencies.ConfigValues.NormalizeDurationBarDirection
 local NormalizeDurationBarDisplay = dependencies.ConfigValues.NormalizeDurationBarDisplay
@@ -195,7 +196,8 @@ local function ResolveGroupFrameConfig(frame, unit)
     local spellIndicatorRoot
     if combinedSpellSource and type(unit) == "string" and unit ~= "" then
         local spellIndicatorStyle = CompileGroupSpellIndicatorStyle(spellSource, groupKind, portraitShape)
-        spellIndicatorRoot = SpellIndicatorsRuntime.CompileSlots(unit, combinedSpellSource, spellIndicatorStyle)
+        local groupHelpfulExempt = HasGroupHelpfulIdentityExemption()
+        spellIndicatorRoot = SpellIndicatorsRuntime.CompileSlots(unit, combinedSpellSource, spellIndicatorStyle, groupHelpfulExempt)
     end
     cfg.spellIndicators = spellIndicatorRoot
     cfg.enabled = spellIndicatorRoot and spellIndicatorRoot.enabled == true or false

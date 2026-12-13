@@ -193,6 +193,7 @@ local function SpellCommands()
             writeTargets = Schema.Record({ "gf_{scope}.spellIndicators" }),
         set = function(value)
             local kind = CurrentScope()
+            if M.gfSpellInspectSpec then M.gfSpellInspectSpec[kind] = nil end
             SpellIndicators(kind).spec = value or "auto"
             ChangedSpec(kind)
         end,
@@ -203,6 +204,7 @@ local function SpellCommands()
             writeTargets = Schema.Record({ "gf_{scope}.spellIndicators" }),
         set = function(value)
             local kind = CurrentScope()
+            if M.gfSpellInspectSpec then M.gfSpellInspectSpec[kind] = nil end
             M.gfSpellMultiSpecSelection = M.gfSpellMultiSpecSelection or {}
             M.gfSpellMultiSpecSelection[kind] = value or ""
             ChangedSpec(kind)

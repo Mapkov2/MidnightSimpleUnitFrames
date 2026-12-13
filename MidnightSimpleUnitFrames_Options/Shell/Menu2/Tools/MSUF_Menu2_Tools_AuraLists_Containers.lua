@@ -153,12 +153,12 @@ local function PriorityList(C, L)
                     local exempt = entry.keep == true
                     local stateNote = ""
                     if filtering and exempt then
-                        stateNote = " \194\183 " .. Tr("always shown")
+                        stateNote = " - " .. Tr("always shown")
                     elseif filtering and not entry.clickAction then
-                        stateNote = " \194\183 " .. Tr("hidden on this character")
+                        stateNote = " - " .. Tr("hidden on this character")
                     end
                     T.SetTranslatedText(row.id, M.Format("Spell ID %s", tostring(entry.spellID))
-                        .. " \194\183 " .. clickNote .. stateNote)
+                        .. " - " .. clickNote .. stateNote)
                     -- Only offered where it changes anything: with the filter off,
                     -- or on a row a bound item already protects, it is noise.
                     local offerKeep = filtering and entry.itemID == nil
@@ -271,10 +271,20 @@ local function BuildCustomDefensiveList(C, section, inner, search)
         local row = rows[i]
         if row then return row end
         row = M.AuraControls.CompactSpellRow(listChild, i, function(self)
-            if self._spellID and Model.RemoveCustomContainerSpell(unit, index, self._spellID) then
-                Apply("AURAS3_PLAYER_DEFENSIVE_CUSTOM_REMOVE", true)
-                Repaint(ctx)
-            end
+            local spellID = self._spellID
+            if not spellID then return end
+            local label = self.text and self.text:GetText() or tostring(spellID)
+            M.ShowPrompt("MSUF2_REMOVE_CUSTOM_DEFENSIVE", {
+                text = M.Format("Remove custom buff \"%s\"?", label),
+                accept = DELETE or M.Tr("Delete"),
+                cancel = CANCEL or M.Tr("Cancel"),
+                onAccept = function()
+                    if Model.RemoveCustomContainerSpell(unit, index, spellID) then
+                        Apply("AURAS3_PLAYER_DEFENSIVE_CUSTOM_REMOVE", true)
+                        Repaint(ctx)
+                    end
+                end,
+            })
         end)
         rows[i] = row
         return row
@@ -498,7 +508,20 @@ local function BuildCustomWhitelistEnchants(C)
         AddTooltip(enchantDuration, "Weapon enchant duration",
             "Sets the swipe's full duration because Blizzard exposes only the remaining time. Oils normally use 60 minutes. Change this for stones or poisons "
                 .. "with a different duration.")
-        local enchantStatus = W.Text(ench, "", 24, -226, eInner, T.colors.muted)
+        local enchantStatus = W.Text(ench, "", 24, -226, max(160, eInner - 178), T.colors.muted)
+        local switchFixed = ActionButton(ench, "Switch to Fixed slots", 168)
+        switchFixed:SetPoint("TOPRIGHT", ench, "TOPRIGHT", -24, -222)
+        switchFixed:SetScript("OnClick", function()
+            if M.BlockCombatAction and M.BlockCombatAction() then return end
+            if item.placed.reminderEnabled ~= true then
+                M.RunWithHistory("Fixed slots", "auras3:custom:reminder:" .. tostring(unit) .. ":" .. tostring(index), function()
+                    item.placed.reminderEnabled = true
+                    Apply("AURAS3_CUSTOM_REMINDER_MODE", true)
+                end)
+                Repaint(ctx)
+            end
+        end)
+        switchFixed:Hide()
         M.TrackRefresh(ctx, function()
             local reminder = REMINDERS_AVAILABLE and item.placed.reminderEnabled == true
             local tracked = (item.reminderEnchantMainHand == true and 1 or 0)
@@ -508,6 +531,7 @@ local function BuildCustomWhitelistEnchants(C)
                 W.SetControlsEnabled({ enchantMain, enchantOff }, reminder)
                 W.SetControlsEnabled({ enchantInput, enchantSet, enchantDuration }, reminder and tracked > 0)
             end
+            switchFixed:SetShown(REMINDERS_AVAILABLE and not reminder)
             if not REMINDERS_AVAILABLE then
                 enchantStatus:SetText("Custom enchant reminders are unavailable on Classic. The normal player buff lane still shows weapon enchants.")
             elseif not reminder then

@@ -747,7 +747,7 @@ local function ForgetButtonFrameEffect(button, parentFrame)
     return false
 end
 
-local function ApplyButtonFrameEffect(button, slot, parentFrame, nativePandemic)
+local function ApplyButtonFrameEffect(button, slot, parentFrame, nativePandemic, preview)
     if not (button and slot and parentFrame) then return false end
     local effect = slot.frameEffect
     if type(effect) ~= "table" then
@@ -789,6 +789,23 @@ local function ApplyButtonFrameEffect(button, slot, parentFrame, nativePandemic)
         local tint = EnsureTint(button, parentFrame)
         tint:ClearAllPoints()
         tint:SetAllPoints(target)
+        -- SetAllPoints tracks fill geometry, not the fill's alpha mask.
+        -- Only preview regions remain writable after initialization.
+        if preview then
+            local clip = MSUF.Public.RoundedUF_OnDispelOverlayChanged
+            if clip then clip(parentFrame, tint, true) end
+        else
+            local kit = MSUF.RoundedSurfaceKit
+            if kit and kit.PrepareFrozenHealthMask and kit.RoundedFrameEnabled(parentFrame)
+                and not kit.PrepareFrozenHealthMask(parentFrame, tint, root) then
+                tint:Hide()
+                if kit.IsCombatLocked() and not parentFrame._msufA3PendingTintMask then
+                    parentFrame._msufA3PendingTintMask = true
+                    A3._QueueDeferredAuraRuntime(parentFrame.MSUFUnitKey, "AURAS3_TINT_MASK")
+                end
+                return false
+            end
+        end
         if tint.SetBlendMode then tint:SetBlendMode("BLEND") end
         tint:SetVertexColor(r, g, b, Clamp01(effect.tintAlpha, a > 0 and a or 0.20))
         tint:Show()
@@ -851,7 +868,7 @@ function Runtime.ApplyPreviewFrameEffect(owner, effect, parentFrame)
     local applied = ApplyButtonFrameEffect(owner, {
         frameEffect = effect,
         strata = effect.strata,
-    }, parentFrame)
+    }, parentFrame, nil, true)
     if not applied and owner.Hide then owner:Hide() end
     return applied
 end

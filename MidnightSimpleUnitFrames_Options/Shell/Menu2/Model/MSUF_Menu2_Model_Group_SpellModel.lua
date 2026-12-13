@@ -166,6 +166,14 @@ local function EffectiveSpellSpec(kind)
     local selected = cfg.spec or "auto"
     local gf = GF()
     local si = gf and gf.SpellIndicators
+    local inspect = M.gfSpellInspectSpec and M.gfSpellInspectSpec[kind]
+    if inspect and si and si.SpecInfo and si.SpecInfo[inspect] then
+        if M.frame and M.frame.IsShown and not M.frame:IsShown() then
+            M.gfSpellInspectSpec[kind] = nil
+        else
+            return inspect
+        end
+    end
     if selected ~= "auto" and selected ~= "multi" and si and si.SpecInfo and si.SpecInfo[selected] then return selected end
     if selected == "multi" then
         local chosen = CurrentSpellMultiSpec(kind)

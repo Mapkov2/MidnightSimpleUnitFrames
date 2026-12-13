@@ -350,12 +350,18 @@ NativeApply.ApplyNormalLaneContainers = function(root, lanes, parentFrame, force
     return ok, any
 end
 
+local function LaneOwnerSignature(lane, frame)
+    local signature = lane._msufA3StructuralSignature or LaneStructuralSignature(lane)
+    if lane.pandemicFrameEffect then return NativeOwnerSignature(lane, frame, signature) end
+    return signature
+end
+
 -- hot path: kept whole (perf rule)
 ApplyLane = function(root, lane, parentFrame, forceRecreate)
     if not (root and lane and lane.enabled) then return nil end
     local key = lane.rootKey
     local trackingSignature = lane._msufA3TrackingSignature or LaneTrackingSignature(lane)
-    local structuralSignature = lane._msufA3StructuralSignature or LaneStructuralSignature(lane)
+    local structuralSignature = LaneOwnerSignature(lane, parentFrame)
     local layoutSignature = lane._msufA3LayoutSignature or LaneLayoutSignature(lane)
     local current = ReviveNativeLane(root, key, root[key], structuralSignature, RetireNativeLane, parentFrame, forceRecreate)
     if forceRecreate ~= true and current and current._msufA3StructuralSignature == structuralSignature then
@@ -638,7 +644,10 @@ local function ApplyConfig(frame, cfg, reason)
     local lanes = cfg.lanes or {}
     local group = cfg.group == true
     local groupSlots = GetNativeOwnerPlan(cfg)
-    local forceRecreate = false
+    -- A late native button can first request a mask during lockdown.
+    -- Leave its tint hidden until the queued, out-of-combat initialization.
+    local forceRecreate = frame._msufA3PendingTintMask == true and not MSUF.RoundedSurfaceKit.IsCombatLocked()
+    if forceRecreate then frame._msufA3PendingTintMask = nil end
     local ok = true
     local lanesOk = true
     lanesOk = NativeApply.ApplyNormalLaneContainers(root, lanes, frame, forceRecreate, groupSlots)
@@ -702,6 +711,8 @@ local function RootCanReuseContainersForConfig(root, cfg)
     if not (root and root._msufA3NativeRoot == true and root._msufA3Applied == true and cfg and cfg.enabled == true) then
         return false
     end
+    local parent = root._msufA3ParentFrame
+    if parent and parent._msufA3PendingTintMask then return false end
     local lanes = cfg.lanes or {}
     local group = cfg.group == true
     local groupSlots = GetNativeOwnerPlan(cfg)
@@ -710,7 +721,7 @@ local function RootCanReuseContainersForConfig(root, cfg)
         local lane = NativeApply.NormalLaneForRootKey(lanes, key)
         local current = root[key]
         if lane and lane.enabled == true and not GroupSlotsOwnsLane(groupSlots, lane) then
-            if not (current and current._msufA3StructuralSignature == (lane._msufA3StructuralSignature or LaneStructuralSignature(lane))) then
+            if not (current and current._msufA3StructuralSignature == LaneOwnerSignature(lane, parent)) then
                 return false
             end
         elseif current and current.IsShown and current:IsShown() == true then
@@ -734,7 +745,7 @@ local function RootCanReuseContainersForConfig(root, cfg)
         local key = active and spellIndicatorRoot.rootKey or EFFECT_ROOT_KEYS[i]
         local current = root[key]
         if active then
-            if not (current and current._msufA3StructuralSignature == spellIndicatorRoot._msufA3StructuralSignature) then return false end
+            if not (current and current._msufA3StructuralSignature == NativeOwnerSignature(spellIndicatorRoot, parent)) then return false end
         elseif current and current.IsShown and current:IsShown() == true then
             return false
         end
@@ -789,6 +800,7 @@ local exports = {
             HideContainer = NativeApply.HideLane,
             RetireContainer = RetireNativeLane,
             ReviveContainer = ReviveNativeLane,
+            NativeOwnerSignature = NativeOwnerSignature,
             RecreateGroupSlots = RecreateGroupSlots,
             SetAssistAlpha = SetAssistAlpha,
             ValidateAuraButton = ValidateNativeAuraButtonContract,

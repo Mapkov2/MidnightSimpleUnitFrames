@@ -157,6 +157,20 @@ local function BarRule(scope, lane, name)
         return rule(group.showDurationBar == true and group.durationBarDisplay == "OVERLAY", group.showAuraBars == true)
     end
 end
+local function BarReason(scope, lane, name)
+    if not (name and IconTimer(lane)) then return nil end
+    local W = M.Widgets
+    local function NotBars() return Read(scope, lane).showAuraBars ~= true end
+    local function TimerOn()
+        local group = Read(scope, lane)
+        return group.showDurationBar == true and group.durationBarDisplay == "OVERLAY"
+    end
+    if name == "timer" then return W.TurnOffReason("Show as Bars", NotBars) end
+    if name == "bar" then
+        return W.ReasonChain(W.TurnOffReason("Show as Bars", NotBars), W.TurnOnReason(DurationLabel(lane), TimerOn))
+    end
+    return W.TurnOnReason(DurationLabel(lane), function() return TimerOn() or not NotBars() end)
+end
 
 local function StyleGet(def, scope, lane)
     local field, default, kind = def[2], def[5], def[3]
@@ -199,6 +213,7 @@ local function StyleRow(lane, def)
                 nil, route),
             tip = def.help and def.help() or def.tip and Tip(def.tip[1], def.tip[2]),
             values = def.values and def.values(lane), enabled = BarRule(scope, lane, def.on),
+            reason = BarReason(scope, lane, def.on),
             get = StyleGet(def, scope, lane), set = StyleSet(def, scope, lane) }
     end)
 end

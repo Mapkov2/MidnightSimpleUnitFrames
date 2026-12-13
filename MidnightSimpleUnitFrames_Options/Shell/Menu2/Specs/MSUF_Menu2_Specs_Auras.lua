@@ -32,8 +32,8 @@ local function Declaration(env, r)
     -- W.SettingsRows resolves a values function when it builds the cell.
     if r.cell and type(r.values) == "function" then r.values = r.values() end
     local Invoker = M.UnitEditorAuraRows.Invoker
-    local decl = { kind = kind, values = r.values, colorLabel = r.colorLabel, enabled = r.enabled, alwaysOn = r.alwaysOn, dependents = r.dependents,
-        onOptionSelected = r.onOptionSelected, beforeBind = r.beforeBind,
+    local decl = { kind = kind, values = r.values, colorLabel = r.colorLabel, enabled = r.enabled, reason = r.disabledReason, value = r.value,
+        alwaysOn = r.alwaysOn, dependents = r.dependents, onOptionSelected = r.onOptionSelected, beforeBind = r.beforeBind,
         invoke = Invoker(setting, nil, "read"), invokeWrite = Invoker(setting, nil, "write") }
     local prepare = r.filterHistory and Invoker(setting, nil, "read") and M.UnitEditorAuraRows.PrepareFilterHistory(setting)
     if prepare then
@@ -445,7 +445,8 @@ local function FilterRows(lane)
                     if not modifier or spec[4] then M.AuraControls.QueueAurasPageRefresh(ctx, "auras-filter-conflict") end
                 end,
                 meta = Meta(ctx, Path(Token(key)), nil, route), tip = { spec[1], spec[3] },
-                enabled = function() return model.LaneFiltersEnabled(unit, lane) end }
+                enabled = function() return model.LaneFiltersEnabled(unit, lane) end,
+                disabledReason = M.Widgets.TurnOnReason("Enable filters", function() return model.LaneFiltersEnabled(unit, lane) end) }
         end
     end
     for _, key in ipairs(NATIVE_FILTERS[lane]) do Filter(Token(key), Native(key)) end
@@ -509,7 +510,7 @@ local STEALABLE_STYLE_VALUES = M.ValueTextPairs "BORDER=Border|BORDER_ICON=Borde
 -- lane, classic (not on Retail, where the Aura Bar Layout tool replaces it), on and tip as for the switches.
 local STYLE_DROPDOWNS = {
     { "AURAS3_STEALABLE_MARKER_STYLE", "Stealable marker style", lane = "buff", values = function() return STEALABLE_STYLE_VALUES end,
-        read = StealableRead, write = StealableWrite, on = function(_, S) return S.ReadScopeBool("showStealable", false) end },
+        read = StealableRead, write = StealableWrite, on = "stealable" },
     { "AURAS3_DEBUFF_TYPE_BORDER_MODE", "Dispel type border", lane = "debuff", values = BorderModeValues, scope = "DebuffBorderMode" },
     { "AURAS3_COOLDOWN_ANCHOR", "Cooldown anchor", values = AnchorValues, scope = "CooldownAnchor" },
     { "AURAS3_COOLDOWN_SWIPE_DIRECTION", "Swipe direction", scope = "SwipeDirection",
@@ -540,6 +541,7 @@ local function StyleHelpers(lane)
     end
     -- A row's enable rule: a BAR_RULES name (Retail only; the others always enable it) or a function of (unit, S).
     local function Rule(on)
+        if on == "stealable" then return function(_, S) return S.ReadScopeBool("showStealable", false) end end
         if type(on) ~= "string" then return on end
         local test = BAR_RULES[on]
         return function(unit, S)
@@ -547,16 +549,33 @@ local function StyleHelpers(lane)
             return test(S.ReadScopeBool("showDurationBar", false), Model().ReadLaneAuraBars(unit, lane))
         end
     end
-    return Style, Path, Rule
+    local function RuleReason(on, unit, S)
+        local W = M.Widgets
+        if on == "stealable" then
+            return W.TurnOnReason("Mark Stealable Buffs", function() return S.ReadScopeBool("showStealable", false) end)
+        elseif on == "timer" then
+            return W.TurnOffReason("Show as Bars", function() return not Retail() or not Model().ReadLaneAuraBars(unit, lane) end)
+        elseif on == "bar" then
+            return W.ReasonChain(
+                W.TurnOffReason("Show as Bars", function() return not Retail() or not Model().ReadLaneAuraBars(unit, lane) end),
+                W.TurnOnReason(DurationBarLabel(), function() return not Retail() or S.ReadScopeBool("showDurationBar", false) end))
+        elseif on == "fill" then
+            return W.TurnOnReason(DurationBarLabel(), function()
+                return not Retail() or S.ReadScopeBool("showDurationBar", false) or Model().ReadLaneAuraBars(unit, lane)
+            end)
+        end
+    end
+    return Style, Path, Rule, RuleReason
 end
 
 local function StyleRows(lane)
-    local Style, Path, Rule = StyleHelpers(lane)
+    local Style, Path, Rule, RuleReason = StyleHelpers(lane)
     for _, def in ipairs(STYLE_SWITCHES) do
         local key, label, default, reason = def[1], def[2], def[3], def[4]
         if not def.lane or def.lane == lane then
             Style(Token(key), function(unit, ctx, S, Repaint, P)
-                return { kind = "toggle", label = type(label) == "function" and label() or label, enabled = Rule(def.on), tip = def.tip,
+                return { kind = "toggle", label = type(label) == "function" and label() or label, enabled = Rule(def.on),
+                    disabledReason = RuleReason(def.on, unit, S), tip = def.tip,
                     get = function() return S.ReadScopeBool(key, default) end,
                     set = function(value)
                         S.WriteScopeBool(key, value)
@@ -571,7 +590,8 @@ local function StyleRows(lane)
     for _, def in ipairs(STYLE_SLIDERS) do
         local key, label, low, high, default, readLow, readHigh, reason = def[1], def[2], def[3], def[4], def[5], def[6], def[7], def[8]
         Style(Token(key), function(unit, ctx, S, Repaint)
-            return { kind = "slider", label = label, min = low, max = high, step = 1, enabled = Rule(def.on), tip = def.tip,
+            return { kind = "slider", label = label, min = low, max = high, step = 1, enabled = Rule(def.on),
+                disabledReason = RuleReason(def.on, unit, S), tip = def.tip,
                 get = function() return S.ReadScopeNumber(key, default, readLow, readHigh) end,
                 set = function(value)
                     S.WriteScopeNumber(key, value, readLow, readHigh)
@@ -586,7 +606,8 @@ local function StyleRows(lane)
         if (not def.lane or def.lane == lane) and not (def.classic and Retail()) then
             local readName, writeName = "ReadScope" .. (def.scope or ""), "WriteScope" .. (def.scope or "")
             Style(Token(reason), function(unit, ctx, S, Repaint, P)
-                return { kind = "dropdown", label = label, values = def.values(), enabled = Rule(def.on), tip = def.tip,
+                return { kind = "dropdown", label = label, values = def.values(), enabled = Rule(def.on),
+                    disabledReason = RuleReason(def.on, unit, S), tip = def.tip,
                     get = function()
                         if def.read then return def.read(unit, S, lane) end
                         return S[readName]()

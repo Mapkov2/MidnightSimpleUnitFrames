@@ -67,8 +67,10 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
         DefaultsInto(tbl, defaults)
         MarkDefaultsSeeded(tbl, defaults)
     end
+    local ensuredAurasCache = setmetatable({}, { __mode = "k" })
     function Model.InvalidateDefaultSeedCache()
         defaultsSeedCache = setmetatable({}, { __mode = "k" })
+        ensuredAurasCache = setmetatable({}, { __mode = "k" })
     end
 
     local function PerUnit(auras, unit, create)
@@ -188,6 +190,23 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
         end
 
         if type(auras) ~= "table" then return nil, nil end
+        local gen = A3._runtimeConfigGen or 0
+        local modelRev = auras.profileModelRevision
+        local cached = ensuredAurasCache[auras]
+        if cached and cached.shared == shared and cached.gen == gen
+            and cached.modelRev == modelRev and auras.shared == shared and type(shared) == "table"
+            and auras.enabled ~= nil and type(auras.perUnit) == "table"
+            and type(auras.customDisplays) == "table" and type(auras.customDisplays.shared) == "table"
+            and type(auras.customDisplays.shared.items) == "table"
+            and type(auras.customContainers) == "table" and type(auras.customContainers.perUnit) == "table"
+            and type(shared.filters) == "table"
+            and shared.styleScopeDisabled == nil and shared.iconShapeFollowSharedScopes == nil
+        then
+            local canonical = tonumber(modelRev) == 2 or (IS_CLASSIC and tonumber(modelRev) == 1)
+            if canonical or shared._msufA3_debuffTypeBorderModeMigrated_v1 == true then
+                return auras, shared
+            end
+        end
         if auras.enabled == nil then auras.enabled = true end
         if auras.showPlayer == nil then auras.showPlayer = false end
         if auras.showPet == nil then auras.showPet = true end
@@ -235,6 +254,12 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
         if not canonicalAuraModel then
             NormalizeSparseVisualOverrides(auras, shared)
         end
+        local entry = ensuredAurasCache[auras]
+        if not entry then
+            entry = {}
+            ensuredAurasCache[auras] = entry
+        end
+        entry.shared, entry.gen, entry.modelRev = shared, gen, auras.profileModelRevision
         return auras, shared
     end
 

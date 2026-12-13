@@ -192,6 +192,16 @@ local SHARED = {
             Request("AURAS3_NEW_ICON_ANIMATION")
             Parts().ApplyService.Flush()
         end },
+    { path = "appearance.round-up-duration-text", kind = "toggle", label = "Round Up Duration Text (Global)",
+        tip = Specs.Tip("Round Up Duration Text (Global)", "Turn on to round aura countdowns up or off to round them down. "
+            .. "With decimals set to 0, 1.1s shows as 2 when on and 1 when off. Applies to all unit and group frames. Decimal values stay unchanged.", TIP),
+        route = { settingKey = "auras3.shared.roundUpDurationText", setting = "auras3.shared.roundUpDurationText" },
+        get = function() return Model().ReadSharedBool("roundUpDurationText", true) end,
+        set = function(value)
+            Model().WriteSharedBool("roundUpDurationText", value == true)
+            Parts().ApplyService.RequestAuras("shared", "AURAS3_DURATION_ROUNDING", { visuals = true })
+            Parts().ApplyService.Flush()
+        end },
     { path = "appearance.icon-skin.default", kind = "dropdown", label = "Icon Skin", dependents = true,
         values = function()
             local skins = MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3.IconSkins

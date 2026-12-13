@@ -235,11 +235,11 @@ end
 --- buttons under the new level.
 ---
 --- `sharedLevelOwner` is set by the group-slot owner when a flowing AuraGroup
---- shares this container. That lane is the container's layering authority --
---- its buttons spawn at container + 1 and follow it -- so writing the
---- fixed-slot base here as well moved the container twice per sync, down to the
---- frame base and straight back up, dragging every already levelled AuraButton
---- and effect surface along.
+--- shares this container. That lane is the container's geometry and layering
+--- authority (anchor to its layoutHost, strata, and level) -- its buttons spawn
+--- at container + 1 and follow it -- so writing the slot-only full-root anchor
+--- or level here would detach the flow container from layoutHost or drag every
+--- already levelled AuraButton and effect surface along.
 function Runtime.SyncGeometry(container, slotRoot, parentFrame, forceGeometry, sharedLevelOwner)
     if not (container and Runtime.IsRoot(slotRoot)) then return false end
     parentFrame = parentFrame or container._msufA3ParentFrame or container:GetParent()
@@ -247,18 +247,20 @@ function Runtime.SyncGeometry(container, slotRoot, parentFrame, forceGeometry, s
     forceGeometry = forceGeometry == true or container._msufA3ForceSpellIndicatorGeometry == true
     container._msufA3NativeLaneConfig = slotRoot
     container._msufA3ParentFrame = parentFrame
-    local root = container:GetParent()
-    if root then
-        container:ClearAllPoints()
-        container:SetAllPoints(root)
-    end
-    SyncFrameStrata(container, ResolveFrameStrata(parentFrame, slotRoot.strata))
-    if container.SetFrameLevel and sharedLevelOwner ~= true then
-        local level = parentFrame:GetFrameLevel() or 0
-        local current = container.GetFrameLevel and container:GetFrameLevel()
-        if issecretvalue(current) == true then current = nil end
-        if current ~= level and not HasLiveNativeButton(container) then
-            container:SetFrameLevel(level)
+    if sharedLevelOwner ~= true then
+        local root = container:GetParent()
+        if root then
+            container:ClearAllPoints()
+            container:SetAllPoints(root)
+        end
+        SyncFrameStrata(container, ResolveFrameStrata(parentFrame, slotRoot.strata))
+        if container.SetFrameLevel then
+            local level = parentFrame:GetFrameLevel() or 0
+            local current = container.GetFrameLevel and container:GetFrameLevel()
+            if issecretvalue(current) == true then current = nil end
+            if current ~= level and not HasLiveNativeButton(container) then
+                container:SetFrameLevel(level)
+            end
         end
     end
     local slots = container._msufA3SpellIndicatorButtonSlots
@@ -439,7 +441,7 @@ function Runtime.Apply(root, slotRoot, parentFrame, forceRecreate)
     if not (root and Runtime.IsRoot(slotRoot)) then return nil end
     local deps = D()
     local key = slotRoot.rootKey or "SpellIndicators"
-    local structuralSignature = slotRoot._msufA3StructuralSignature
+    local structuralSignature = deps.NativeOwnerSignature(slotRoot, parentFrame)
     local layoutSignature = slotRoot._msufA3LayoutSignature
     local current = deps.ReviveContainer(root, key, root[key], structuralSignature, RetireSlotRoot, parentFrame, forceRecreate)
     if forceRecreate ~= true and current and current._msufA3StructuralSignature == structuralSignature then

@@ -4,6 +4,21 @@ local addonName, MSUF = ...
 local Require = MSUF.Require
 local FILE = "Auras3/MSUF_Auras3_SpellIndicators_Config.lua"
 local A3 = MSUF.MSUF_Auras3
+
+-- Blizzard's ManagedAuraContainer deduplicates full-update aura queries by exact
+-- filter string. Keep base polarity first and sort remaining tokens canonically
+-- (with "!TOKEN" directly after "TOKEN") so equivalent filters share one scan.
+local function CompareNativeFilterTokens(a, b)
+    if a == "HELPFUL" or a == "HARMFUL" then return b ~= "HELPFUL" and b ~= "HARMFUL" end
+    if b == "HELPFUL" or b == "HARMFUL" then return false end
+    local na, nb = a:byte(1) == 33, b:byte(1) == 33
+    local ka = na and a:sub(2) or a
+    local kb = nb and b:sub(2) or b
+    if ka ~= kb then return ka < kb end
+    return not na and nb
+end
+A3.CompareNativeFilterTokens = CompareNativeFilterTokens
+
 A3.SpellIndicatorModules = A3.SpellIndicatorModules or {}
 A3.SpellIndicatorModules.Config = function()
 local type, tostring, tonumber, pairs = type, tostring, tonumber, pairs
@@ -106,6 +121,7 @@ local function NormalizeNativeFilterString(filter, fallback)
     AddNativeFilterToken(out, seen, baseToken, baseToken)
     for token in fallback:gmatch("[^|]+") do AddNativeFilterToken(out, seen, token, baseToken) end
     for token in filter:gmatch("[^|]+") do AddNativeFilterToken(out, seen, token, baseToken) end
+    if #out > 2 then table_sort(out, CompareNativeFilterTokens) end
     return table_concat(out, "|")
 end
 
@@ -176,14 +192,24 @@ local function AddHidePermanentCandidateFilter(candidateFilters, candidateFilter
     return candidateFilters, candidateFilterSignature
 end
 
-local function IdentityCandidateMode(nativeFilter, candidateFilters)
+local function IdentityCandidateMode(nativeFilter, candidateFilters, groupHelpfulExempt)
     if type(candidateFilters) ~= "table"
         or (candidateFilters.includeSpellIDs == nil and candidateFilters.excludeSpellIDs == nil) then
         return nil
     end
     nativeFilter = tostring(nativeFilter or ""):upper()
     if nativeFilter:find("HARMFUL", 1, true) ~= nil then return "hostile" end
-    if nativeFilter:find("HELPFUL", 1, true) ~= nil then return "assist" end
+    if nativeFilter:find("HELPFUL", 1, true) ~= nil then
+        -- Retail 12.1.0.69465+: AuraContainerUtil.CanApplyIdentityCandidateFilters
+        -- unconditionally permits HELPFUL exact-ID filtering on player/party/raid
+        -- tokens via UnitIsPlayerControlledOrGroupMember. Folding group helpful
+        -- slots into GroupSlots avoids a second native AuraContainer + UNIT_FLAGS
+        -- shard per raid frame while older clients and non-group units stay gated.
+        if groupHelpfulExempt == true then
+            return nil
+        end
+        return "assist"
+    end
     return nil
 end
 
@@ -353,7 +379,7 @@ local function FillSlotAppearance(slot, appearance, placed, visual, growth, show
     slot.stackY = ClampNumber(appearance and appearance.stackY, 0, -2000, 2000)
 end
 
-local function CompileSlot(unit, item, index, fallbackLayer, fallbackStrata, fallbackIconZoom, spellIconStyle)
+local function CompileSlot(unit, item, index, fallbackLayer, fallbackStrata, fallbackIconZoom, spellIconStyle, groupHelpfulExempt)
     if not (type(unit) == "string" and unit ~= "" and type(item) == "table" and item.enabled == true) then return nil end
     local placed = type(item.placed) == "table" and item.placed or nil
     local frameEffect = NormalizeFrameEffect(item.frame)
@@ -398,7 +424,8 @@ local function CompileSlot(unit, item, index, fallbackLayer, fallbackStrata, fal
         nativeFilter = NormalizeNativeFilterString(nativeFilter, nativeFilter),
         candidateFilters = candidateFilters,
         candidateFilterSignature = candidateFilterSignature,
-        identityCandidateMode = IdentityCandidateMode(nativeFilter, candidateFilters),
+        groupHelpfulExempt = groupHelpfulExempt == true or nil,
+        identityCandidateMode = IdentityCandidateMode(nativeFilter, candidateFilters, groupHelpfulExempt),
         visual = visual,
         hiddenVisual = hiddenVisual == true,
         animateAppearance = A3.ShouldAnimateAuraIcons() and true or nil,
@@ -471,7 +498,7 @@ local function CompileSlot(unit, item, index, fallbackLayer, fallbackStrata, fal
     return FinalizeSlot(slot)
 end
 
-function Runtime.CompileSlots(unit, spellIndicators, spellIconStyle)
+function Runtime.CompileSlots(unit, spellIndicators, spellIconStyle, groupHelpfulExempt)
     if not (type(spellIndicators) == "table" and spellIndicators.enabled == true and type(spellIndicators.items) == "table") then
         return nil
     end
@@ -483,7 +510,8 @@ function Runtime.CompileSlots(unit, spellIndicators, spellIconStyle)
         layoutParts[#layoutParts + 1] = slot._msufA3LayoutSignature
     end
     for i = 1, #spellIndicators.items do
-        local slot = CompileSlot(unit, spellIndicators.items[i], i, spellIndicators.layer, spellIndicators.strata, spellIndicators.iconZoom, spellIconStyle)
+        local slot = CompileSlot(unit, spellIndicators.items[i], i,
+            spellIndicators.layer, spellIndicators.strata, spellIndicators.iconZoom, spellIconStyle, groupHelpfulExempt)
         if slot then AddSlot(slot) end
     end
     if #slots == 0 then return nil end
@@ -535,7 +563,7 @@ end
 function Runtime.IdentityCandidateMode(slot)
     if type(slot) ~= "table" then return nil end
     return slot.identityCandidateMode
-        or IdentityCandidateMode(slot.nativeFilter, slot.candidateFilters)
+        or IdentityCandidateMode(slot.nativeFilter, slot.candidateFilters, slot.groupHelpfulExempt)
 end
 
 -- Blizzard applies exact spell-ID filters to HELPFUL auras only while the

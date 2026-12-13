@@ -2,6 +2,7 @@
 --- Registered at load time; the original entrypoint owns initialization order.
 local addonName, MSUF = ...
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Auras3/MSUF_Auras3_EditMode_Preview.lua")
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", "Auras3/MSUF_Auras3_EditMode_Preview.lua", MSUF.Util)
 local A3 = MSUF.MSUF_Auras3
 local AuraPainter = assert(MSUF.Require("MSUF_Auras3", "Auras3/EditMode_Preview").MockAuraPainter, "MSUF: missing core mock aura painter")
 local GetGlobalFontSettings = MSUF.Require("MSUF_GetGlobalFontSettings", "Auras3/MSUF_Auras3_EditMode_Preview.lua")
@@ -54,28 +55,51 @@ local EndAuraGroupDrag = drag.EndAuraGroupDrag
 local SetRuntimeAuraHidden = drag.SetRuntimeAuraHidden
 local BeginAuraGroupDrag = drag.BeginAuraGroupDrag
 local W8 = "Interface\\Buttons\\WHITE8X8"
+local ICON_BACKDROP = { bgFile = W8, edgeFile = W8, edgeSize = 1 }
 local HEADER_H = 18
 local PREVIEW_ICONS = 4
-local function ApplyGlobalFont(fs, size)
+local fontStyleCache = setmetatable({}, { __mode = "k" })
+
+local function ApplyCachedFont(fs, size, fontPath, fontFlags, r, g, b, a, useShadow)
     if not fs then return end
-    local fontPath, fontFlags, r, g, b, _, useShadow = GetGlobalFontSettings()
-    fontPath = fontPath or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-    fontFlags = fontFlags or "OUTLINE"
-    if fs.SetFont then
-        size = tonumber(size) or 14
-        if size <= 0 then size = 14 end
-        if size < 6 then size = 6 elseif size > 40 then size = 40 end
+    size = tonumber(size) or 14
+    if size <= 0 then size = 14 end
+    if size < 6 then size = 6 elseif size > 40 then size = 40 end
+    local cached = fontStyleCache[fs]
+    if cached and cached.path == fontPath and cached.size == size and cached.flags == fontFlags
+        and cached.r == r and cached.g == g and cached.b == b and cached.a == a
+        and cached.shadow == useShadow then
+        return
+    end
+    if not cached then
+        cached = {}
+        fontStyleCache[fs] = cached
+    end
+    if fs.SetFont and (cached.path ~= fontPath or cached.size ~= size or cached.flags ~= fontFlags) then
         SetFontChecked(fs, fontPath, size, fontFlags)
     end
-    if fs.SetTextColor then fs:SetTextColor(r or 1, g or 1, b or 1, 1) end
-    if fs.SetShadowOffset then
+    if fs.SetTextColor and (cached.r ~= r or cached.g ~= g or cached.b ~= b or cached.a ~= a) then
+        fs:SetTextColor(r, g, b, a)
+    end
+    if fs.SetShadowOffset and cached.shadow ~= useShadow then
         if useShadow then fs:SetShadowOffset(1, -1) else fs:SetShadowOffset(0, 0) end
     end
+    cached.path, cached.size, cached.flags = fontPath, size, fontFlags
+    cached.r, cached.g, cached.b, cached.a, cached.shadow = r, g, b, a, useShadow
+end
+
+local function ReadGlobalFontStyle()
+    local fontPath, fontFlags, r, g, b, _, useShadow = GetGlobalFontSettings()
+    return fontPath or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",
+        fontFlags or "OUTLINE",
+        r or 1, g or 1, b or 1,
+        useShadow == true
 end
 
 local function StyleLabel(fs)
-    ApplyGlobalFont(fs, 11)
-    if fs and fs.SetTextColor then fs:SetTextColor(0.92, 0.96, 1, 0.95) end
+    if not fs then return end
+    local fontPath, fontFlags, _, _, _, useShadow = ReadGlobalFontStyle()
+    ApplyCachedFont(fs, 11, fontPath, fontFlags, 0.92, 0.96, 1, 0.95, useShadow)
 end
 
 local function EnsureIcon(group, index)
@@ -87,17 +111,17 @@ local function EnsureIcon(group, index)
     local icon = icons[index]
     if icon then return icon end
 
-    icon = PixelLayoutRegion(CreateFrame("Frame", nil, group.Body or group, "BackdropTemplate"))
-    PixelLayoutRegion(icon, "SetBackdrop", { bgFile = W8, edgeFile = W8, edgeSize = 1 })
+    icon = PixelLayoutLeaf(CreateFrame("Frame", nil, group.Body or group, "BackdropTemplate"))
+    PixelLayoutRegion(icon, "SetBackdrop", ICON_BACKDROP)
     icon:SetBackdropColor(0, 0, 0, 0)
     icon:SetBackdropBorderColor(0, 0, 0, 0)
 
-    local tex = PixelLayoutRegion(icon:CreateTexture(nil, "BORDER"))
+    local tex = PixelLayoutLeaf(icon:CreateTexture(nil, "BORDER"))
     tex:SetAllPoints(icon)
     tex:SetTexCoord(0, 1, 0, 1)
     icon.Icon = tex
 
-    local shade = PixelLayoutRegion(icon:CreateTexture(nil, "ARTWORK"))
+    local shade = PixelLayoutLeaf(icon:CreateTexture(nil, "ARTWORK"))
     shade:SetAllPoints(icon)
     shade:SetColorTexture(0, 0, 0, 0)
     icon.Shade = shade
@@ -107,25 +131,21 @@ local function EnsureIcon(group, index)
     icon.Swipe = AuraPainter.NewSwipe(icon)
     icon.DurationBar = AuraPainter.NewDurationBar(icon)
 
-    local dispelBorder = PixelLayoutRegion(icon:CreateTexture(nil, "OVERLAY", nil, 2))
+    local dispelBorder = PixelLayoutLeaf(icon:CreateTexture(nil, "OVERLAY", nil, 2))
     dispelBorder:Hide()
     icon.DispelBorder = dispelBorder
 
-    local cd = PixelLayoutRegion(icon:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+    local cd = PixelLayoutLeaf(icon:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
     if cd.SetDrawLayer then
         cd:SetDrawLayer("OVERLAY", FrameLayers.AURA_COOLDOWN_TEXT_DRAW_SUBLEVEL or 7)
     end
     cd:SetPoint("CENTER", icon, "CENTER", 0, 0)
-    ApplyGlobalFont(cd, 14)
-    cd:SetText("1m")
     icon.CooldownText = cd
 
-    local count = PixelLayoutRegion(icon:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+    local count = PixelLayoutLeaf(icon:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
     if count.SetDrawLayer then
         count:SetDrawLayer("OVERLAY", FrameLayers.AURA_STACK_DRAW_SUBLEVEL or 6)
     end
-    ApplyGlobalFont(count, 14)
-    count:SetText(index == 1 and "3" or "")
     icon.Count = count
 
     icons[index] = icon
@@ -145,33 +165,27 @@ end
 
 local ApplyIconZoom = AuraPainter.IconZoom
 
-local function ApplyPreviewIconText(icon, unit, cfg, index)
+local function ApplyPreviewIconText(icon, unit, cfg, index, fontPath, fontFlags, r, g, b, useShadow)
     cfg = cfg or ReadTextConfig(unit)
     local barOnly = cfg.showDurationBar == true and cfg.durationBarDisplay == "BAR_ONLY"
     if icon.Icon then icon.Icon:SetShown(not barOnly) end
     if icon.Shade then icon.Shade:SetShown(not barOnly) end
     if icon.Count then
-        ApplyGlobalFont(icon.Count, cfg.stackSize)
+        ApplyCachedFont(icon.Count, cfg.stackSize, fontPath, fontFlags, r, g, b, 1, useShadow)
         local anchor = cfg.stackAnchor
         if anchor ~= "TOPLEFT" and anchor ~= "BOTTOMLEFT" and anchor ~= "BOTTOMRIGHT" then anchor = "TOPRIGHT" end
         PlaceText(icon.Count, icon, anchor, cfg.stackX, cfg.stackY)
         icon.Count:SetShown(cfg.showStackCount ~= false)
     end
     if icon.CooldownText then
-        ApplyGlobalFont(icon.CooldownText, cfg.cooldownSize)
+        ApplyCachedFont(icon.CooldownText, cfg.cooldownSize, fontPath, fontFlags, r, g, b, 1, useShadow)
         PlaceText(icon.CooldownText, icon, cfg.cooldownAnchor, cfg.cooldownX or 0, cfg.cooldownY or 0)
         icon.CooldownText:SetShown(cfg.showCooldownText ~= false)
     end
-    LayoutPreviewSwipe(icon, cfg)
     DispelBorder(icon.DispelBorder, icon, math_max(1, (icon.GetWidth and icon:GetWidth()) or 24),
         not barOnly and cfg.debuffBorderMode or "OFF", cfg.iconShape, index)
-    if icon.DurationBar then
-        if cfg.showDurationBar == true then
-            LayoutDurationBar(icon.DurationBar, icon, cfg.durationBarPosition,
-                Clamp(cfg.durationBarHeight, 2, 1, 16), 1)
-        else
-            icon.DurationBar:Hide()
-        end
+    if icon.DurationBar and cfg.showDurationBar ~= true then
+        icon.DurationBar:Hide()
     end
 end
 
@@ -264,7 +278,7 @@ local function CreateGroup(unit, kind)
     header:SetBackdropColor(spec.color[1], spec.color[2], spec.color[3], spec.color[4])
     group.Header = header
 
-    local label = PixelLayoutRegion(header:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+    local label = PixelLayoutLeaf(header:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
     label:SetPoint("LEFT", header, "LEFT", 6, 0)
     label:SetPoint("RIGHT", header, "RIGHT", -6, 0)
     label:SetJustifyH("LEFT")
@@ -272,7 +286,7 @@ local function CreateGroup(unit, kind)
     label:SetText(GroupTitle(unit, kind, spec))
     group.Label = label
 
-    local body = PixelLayoutRegion(CreateFrame("Frame", nil, group))
+    local body = PixelLayoutLeaf(CreateFrame("Frame", nil, group))
     body:SetPoint("BOTTOMLEFT", group, "BOTTOMLEFT", 0, 0)
     body:SetSize(1, 1)
     group.Body = body
@@ -294,7 +308,7 @@ local function CreateGroup(unit, kind)
         EndAuraGroupDrag(self, "LeftButton", true)
     end)
 
-    local hitbox = PixelLayoutRegion(CreateFrame("Button", nil, group), true)
+    local hitbox = PixelLayoutLeaf(CreateFrame("Button", nil, group), true)
     hitbox:SetAllPoints(group)
     hitbox:EnableMouse(true)
     if hitbox.SetMouseClickEnabled then hitbox:SetMouseClickEnabled(true) end
@@ -595,6 +609,10 @@ local function LayoutPreviewIcons(group, unit, kind, spec, cfg, metrics, textCfg
     local growthX, growthY = lane.growthX, lane.growthY
     local iconStyle, iconShape, shownIcons = lane.iconStyle, lane.iconShape, lane.shownIcons
     local padX, padY = PaddingInset(initialAnchor, lane.padding)
+    local fontPath, fontFlags, fontR, fontG, fontB, fontShadow
+    if not lane.auraBar then
+        fontPath, fontFlags, fontR, fontG, fontB, fontShadow = ReadGlobalFontStyle()
+    end
     for i = 1, shownIcons do
         local icon = EnsureIcon(group, i)
         if icon._msufA3JoinedBarAlpha then
@@ -627,9 +645,7 @@ local function LayoutPreviewIcons(group, unit, kind, spec, cfg, metrics, textCfg
             if type(A3.ApplyAuraIconShape) == "function" then
                 A3.ApplyAuraIconShape(icon, iconShape, nil, icon.Icon, icon.Shade, icon.Swipe)
             end
-            if icon.Count then icon.Count:SetText(i == 1 and "3" or "") end
-            if icon.CooldownText then icon.CooldownText:SetText(i == 1 and "1m" or "32") end
-            ApplyPreviewIconText(icon, unit, textCfg, i)
+            ApplyPreviewIconText(icon, unit, textCfg, i, fontPath, fontFlags, fontR, fontG, fontB, fontShadow)
             local skinned = A3.ApplyIconStyleSkinned(icon, iconStyle, size, iconShape,
                 metrics and metrics.buttonHeight or size, metrics and metrics.buttonWidth or size)
             AuraPainter.SkinLayers(icon.Swipe, skinned)

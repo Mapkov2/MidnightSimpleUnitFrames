@@ -89,6 +89,17 @@ local PORTRAIT_SETUP = {
 local function CP() return M.CustomAuraWorkspaceParts end
 local CUSTOMS, PRESET, ALL = { 1, 2, 3 }, { 4 }, { 1, 2, 3, 4 }
 local function Reminding(item) return not MSUF.Client.IsClassic and item.placed.reminderEnabled == true end
+local W = M.Widgets
+local function ClassicReminderReason()
+    if not CP().REMINDERS_AVAILABLE then return M.Tr("Fixed slots are unavailable on Classic.") end
+end
+local function NeedReminder(item)
+    return W.ReasonChain(ClassicReminderReason,
+        W.SetValueReason("Display", "Fixed slots (reminder)", function() return Reminding(item) end))
+end
+local function NeedActive(item)
+    return W.SetValueReason("Display", "Only active auras", function() return not Reminding(item) end)
+end
 -- build(ctx, unit, item, C, Apply, index) returns the row; Apply is the container's apply (7.0: C.Apply).
 local function Custom(tool, suffix, indices, build)
     for _, index in ipairs(indices) do
@@ -154,6 +165,7 @@ Custom("setup", "reminder.enabled", CUSTOMS, function(ctx, _, item, C, Apply)
             CP().Repaint(ctx)
         end } --[[schema setter: J5.CustomSetup.Display]]
     return { kind = "dropdown", label = "Display", values = CUSTOM_DISPLAY_MODES, enabled = function() return CP().REMINDERS_AVAILABLE end,
+        disabledReason = ClassicReminderReason,
         get = function() return item.placed.reminderEnabled == true and "reminder" or "active" end,
         set = Contract(C, item, write),
         meta = CMeta(ctx, "reminder.enabled") }
@@ -163,7 +175,7 @@ Custom("setup", "reminder.opacity", CUSTOMS, function(ctx, _, item, C, Apply)
     local write = { convert = function(value) return math.max(0.1, math.min(1, (tonumber(value) or 45) / 100)) end,
         after = function() Apply("AURAS3_CUSTOM_REMINDER_ALPHA", true) end } --[[schema setter: J5.CustomSetup.4]]
     return { kind = "slider", label = "Missing aura opacity (%)", min = 10, max = 100, step = 5,
-        enabled = function() return Reminding(item) end,
+        enabled = function() return Reminding(item) end, disabledReason = NeedReminder(item),
         get = function() return math.floor(((tonumber(item.placed.reminderAlpha) or 0.45) * 100) + 0.5) end,
         set = Contract(C, item, write),
         meta = CMeta(ctx, "reminder.opacity"),
@@ -174,7 +186,7 @@ end)
 local function PlacedSwitch(suffix, label, key, defaultOn, reason, tip)
     Custom("setup", suffix, CUSTOMS, function(ctx, _, item, C, Apply)
         local write = { strictBoolean = true, after = function() Apply(reason, true) end } --[[schema setter: J5.CustomSetup.3]]
-        return { kind = "toggle", label = label, enabled = function() return Reminding(item) end, tip = tip,
+        return { kind = "toggle", label = label, enabled = function() return Reminding(item) end, disabledReason = NeedReminder(item), tip = tip,
             get = function() return Flagged(item.placed, key, defaultOn) end,
             set = Contract(C, item, write),
             meta = CMeta(ctx, suffix) }
@@ -278,6 +290,7 @@ for _, key in ipairs({ "onlyMine", "onlyImportant", "raid", "raidInCombat", "inc
             for _, candidate in ipairs(list) do if candidate[2] == key then spec = spec or candidate end end
         end
         return { kind = "toggle", label = spec[1], enabled = function() return item.filters.enabled ~= false end,
+            disabledReason = W.TurnOnReason("Enable filters", function() return item.filters.enabled ~= false end),
             get = function()
                 if key == "raid" and item.filters.exclusive == "raid" then return true end
                 return item.filters[key] == true
@@ -333,22 +346,24 @@ end
 
 -- Style > Appearance (the Style tool builds the appearance and the effect sections)
 local function Anchors() return Model().AuraAnchorValues() end
-local function Number(suffix, label, low, high, key, fallback, enabled, reason, tip)
+local function Number(suffix, label, low, high, key, fallback, enabled, reason, tip, disabledReason)
     Custom("style", "appearance." .. suffix, ALL, function(ctx, _, item, C, Apply)
         local write = { numberDefault = fallback, after = function() Apply(reason or "AURAS3_CUSTOM_APPEARANCE_" .. key:upper()) end }
         --[[schema setter: J5.CustomStyle.7, J5.CustomStyle.12, J5.CustomStyle.15]]
         return { kind = "slider", label = label, min = low, max = high, step = 1, tip = tip,
             enabled = enabled and function() return enabled(item) end or nil,
+            disabledReason = disabledReason and disabledReason(item) or nil,
             get = function() return tonumber(item.placed[key]) or fallback end,
             set = Contract(C, item, write),
             meta = CMeta(ctx, "appearance." .. suffix) }
     end)
 end
-local function Choice(suffix, label, Values, key, fallback, reason, refresh, enabled)
+local function Choice(suffix, label, Values, key, fallback, reason, refresh, enabled, disabledReason)
     Custom("style", "appearance." .. suffix, ALL, function(ctx, _, item, C, Apply)
         local write = { fallback = fallback, after = function() Apply(reason, refresh) end }
         --[[schema setter: J5.CustomStyle.8, J5.CustomStyle.16, J5.CustomStyle.18, J5.CustomStyle.21, J5.CustomStyle.DurationChoice]]
         return { kind = "dropdown", label = label, values = Values(), enabled = enabled and function() return enabled(item) end or nil,
+            disabledReason = disabledReason and disabledReason(item) or nil,
             get = function() return item.placed[key] or fallback end,
             set = Contract(C, item, write),
             meta = CMeta(ctx, "appearance." .. suffix) }
@@ -395,55 +410,63 @@ end)
 -- Stack count
 Flag("stack-count", "Stack count", "showStacks", true, "AURAS3_CUSTOM_STACKS", true)
 local function StacksOn(item) return item.placed.showStacks ~= false end
-Number("stacksize", "Stack text size", 6, 40, "stackSize", 14, StacksOn)
-Choice("stack-anchor", "Stack anchor", Anchors, "stackAnchor", "BOTTOMRIGHT", "AURAS3_CUSTOM_STACK_ANCHOR", nil, StacksOn)
-Number("stackx", "Stack X", -40, 40, "stackX", 0, StacksOn)
-Number("stacky", "Stack Y", -40, 40, "stackY", 0, StacksOn)
+local function StacksReason(item) return W.TurnOnReason("Stack count", function() return StacksOn(item) end) end
+Number("stacksize", "Stack text size", 6, 40, "stackSize", 14, StacksOn, nil, nil, StacksReason)
+Choice("stack-anchor", "Stack anchor", Anchors, "stackAnchor", "BOTTOMRIGHT", "AURAS3_CUSTOM_STACK_ANCHOR", nil, StacksOn, StacksReason)
+Number("stackx", "Stack X", -40, 40, "stackX", 0, StacksOn, nil, nil, StacksReason)
+Number("stacky", "Stack Y", -40, 40, "stackY", 0, StacksOn, nil, nil, StacksReason)
 -- Cooldown text
 local function CooldownOn(item) return item.placed.showCooldown ~= false end
+local function CooldownReason(item) return W.TurnOnReason("Cooldown text", function() return CooldownOn(item) end) end
 Flag("cooldown-text", "Cooldown text", "showCooldown", true, "AURAS3_CUSTOM_COOLDOWN", true)
 Flag("cooldown-swipe", "Cooldown swipe", "showCooldownSwipe", true, "AURAS3_CUSTOM_SWIPE", true)
-Number("cooldownsize", "Cooldown text size", 6, 40, "cooldownSize", 14, CooldownOn)
-Choice("cooldown-anchor", "Cooldown anchor", Anchors, "cooldownAnchor", "CENTER", "AURAS3_CUSTOM_COOLDOWN_ANCHOR", nil, CooldownOn)
-Number("cooldowndecimalseconds", "Show decimals below (seconds)", 0, 30, "cooldownDecimalSeconds", 3, CooldownOn, nil, COOLDOWN_FORMAT_TIP)
-Number("cooldownx", "Cooldown X", -40, 40, "cooldownX", 0, CooldownOn)
-Number("cooldowny", "Cooldown Y", -40, 40, "cooldownY", 0, CooldownOn)
+Number("cooldownsize", "Cooldown text size", 6, 40, "cooldownSize", 14, CooldownOn, nil, nil, CooldownReason)
+Choice("cooldown-anchor", "Cooldown anchor", Anchors, "cooldownAnchor", "CENTER", "AURAS3_CUSTOM_COOLDOWN_ANCHOR", nil, CooldownOn, CooldownReason)
+Number("cooldowndecimalseconds", "Show decimals below (seconds)", 0, 30, "cooldownDecimalSeconds", 3, CooldownOn, nil, COOLDOWN_FORMAT_TIP, CooldownReason)
+Number("cooldownx", "Cooldown X", -40, 40, "cooldownX", 0, CooldownOn, nil, nil, CooldownReason)
+Number("cooldowny", "Cooldown Y", -40, 40, "cooldownY", 0, CooldownOn, nil, nil, CooldownReason)
 Custom("style", "appearance.swipe-direction", ALL, function(ctx, _, item, C, Apply)
     local write = { convert = function(value) return value == "REVERSE" end, after = function() Apply("AURAS3_CUSTOM_SWIPE_DIRECTION") end }
     --[[schema setter: J5.CustomStyle.22]]
     return { kind = "dropdown", label = "Swipe direction", values = CP().COOLDOWN_SWIPE_DIRECTION_VALUES,
         enabled = function() return item.placed.showCooldownSwipe ~= false end,
+        disabledReason = W.TurnOnReason("Cooldown swipe", function() return item.placed.showCooldownSwipe ~= false end),
         get = function() return item.placed.cooldownSwipeReverse == true and "REVERSE" or "NORMAL" end,
         set = Contract(C, item, write),
         meta = CMeta(ctx, "appearance.swipe-direction") }
 end)
 -- Duration bar: the fixed reminder slots draw none.
 local function BarOn(item) return item.placed.showDurationBar == true and not Reminding(item) end
+local function BarReason(item)
+    return W.ReasonChain(NeedActive(item), W.TurnOnReason("Duration bar", function() return item.placed.showDurationBar == true end))
+end
 Custom("style", "appearance.duration-bar", ALL, function(ctx, _, item, C, Apply)
-    return { kind = "toggle", label = "Duration bar", enabled = function() return not Reminding(item) end,
+    return { kind = "toggle", label = "Duration bar", enabled = function() return not Reminding(item) end, disabledReason = NeedActive(item),
         get = function() return item.placed.showDurationBar == true end,
         set = Strict(C, item, Apply, "AURAS3_CUSTOM_DURATION_BAR"),
         meta = CMeta(ctx, "appearance.duration-bar") }
 end)
-Number("durationbarheight", "Bar height", 1, 16, "durationBarHeight", 2, BarOn)
+Number("durationbarheight", "Bar height", 1, 16, "durationBarHeight", 2, BarOn, nil, nil, BarReason)
 Choice("duration-display", "Bar display", function() return CP().DURATION_BAR_DISPLAY_VALUES end, "durationBarDisplay", "BAR_ONLY",
-    "AURAS3_CUSTOM_DURATION_DISPLAY", nil, BarOn)
+    "AURAS3_CUSTOM_DURATION_DISPLAY", nil, BarOn, BarReason)
 Choice("duration-position", "Bar position", function() return CP().DURATION_BAR_POSITION_VALUES end, "durationBarPosition", "BOTTOM",
-    "AURAS3_CUSTOM_DURATION_POSITION", nil, BarOn)
+    "AURAS3_CUSTOM_DURATION_POSITION", nil, BarOn, BarReason)
 Choice("duration-direction", "Bar fill", function() return CP().DURATION_BAR_DIRECTION_VALUES end, "durationBarDirection", "REMAINING",
-    "AURAS3_CUSTOM_DURATION_DIRECTION", nil, BarOn)
+    "AURAS3_CUSTOM_DURATION_DIRECTION", nil, BarOn, BarReason)
 -- Pandemic Warning & Style (Dots on target; the backend must publish a Pandemic applier).
 local function PandemicOn(item) return item.placed.pandemicEnabled == true end
+local function PandemicReason(item) return W.TurnOnReason("Show Pandemic State", function() return PandemicOn(item) end) end
 Flag("pandemic.enabled", "Show Pandemic State", "pandemicEnabled", false, "AURAS3_TARGET_DOT_PANDEMIC", true,
     { "12.1 Pandemic state", "Disabled by default. On 12.1.0 Blizzard's native implementation enables a per-frame OnUpdate for each visible aura button " ..
             "as soon as that aura has a calculated pandemic window; this can begin before the warning becomes visible. 12.1.5 and WoW Forever use a " ..
             "native timer instead." })
 Choice("pandemic.style", "Style", function() return PANDEMIC_STYLE_VALUES end, "pandemicStyle", "BORDER",
-    "AURAS3_TARGET_DOT_PANDEMIC_STYLE", true, PandemicOn)
+    "AURAS3_TARGET_DOT_PANDEMIC_STYLE", true, PandemicOn, PandemicReason)
 Custom("style", "appearance.pandemic.blend", ALL, function(ctx, _, item, C, Apply)
     local write = { convert = function(value) return value == "BLEND" and "BLEND" or "ADD" end,
         after = function() Apply("AURAS3_TARGET_DOT_PANDEMIC_BLEND", true) end } --[[schema setter: J5.CustomStyle.9]]
     return { kind = "dropdown", label = "Blend", values = PANDEMIC_BLEND_VALUES, enabled = function() return PandemicOn(item) end,
+        disabledReason = PandemicReason(item),
         get = function() return item.placed.pandemicBlend or "ADD" end,
         set = Contract(C, item, write),
         meta = CMeta(ctx, "appearance.pandemic.blend") }
@@ -460,8 +483,8 @@ Custom("style", "appearance.pandemic.color", ALL, function(ctx, _, item, _, Appl
         end,
         meta = CMeta(ctx, "appearance.pandemic.color") }
 end)
-Number("pandemicthickness", "Thickness", 1, 12, "pandemicThickness", 2, PandemicOn)
-Number("pandemicpadding", "Space around", -8, 16, "pandemicPadding", 1, PandemicOn)
+Number("pandemicthickness", "Thickness", 1, 12, "pandemicThickness", 2, PandemicOn, nil, nil, PandemicReason)
+Number("pandemicpadding", "Space around", -8, 16, "pandemicPadding", 1, PandemicOn, nil, nil, PandemicReason)
 for _, def in ipairs({ { "border-opacity", "Border opacity (%)", "pandemicBorderAlpha", 1, 100, "AURAS3_TARGET_DOT_PANDEMIC_BORDER_ALPHA" },
     { "tint-opacity", "Tint opacity (%)", "pandemicTintAlpha", 0.22, 22, "AURAS3_TARGET_DOT_PANDEMIC_TINT_ALPHA" } }) do
     local suffix, label, key, default, percent, reason = def[1], def[2], def[3], def[4], def[5], def[6]
@@ -469,6 +492,7 @@ for _, def in ipairs({ { "border-opacity", "Border opacity (%)", "pandemicBorder
         local write = { convert = function(value) return (tonumber(value) or percent) / 100 end, after = function() Apply(reason, true) end }
         --[[schema setter: J5.CustomStyle.10, J5.CustomStyle.11]]
         return { kind = "slider", label = label, min = 5, max = 100, step = 5, enabled = function() return PandemicOn(item) end,
+            disabledReason = PandemicReason(item),
             get = function() return math.floor(((tonumber(item.placed[key]) or default) * 100) + 0.5) end,
             set = Contract(C, item, write),
             meta = CMeta(ctx, "appearance.pandemic." .. suffix) }
@@ -547,7 +571,7 @@ for _, index in ipairs(ALL) do
             local P = CP()
             local priority = not (unit == "player" and index == 4)
             return { kind = "dropdown", label = "Sort by", values = P.AuraSortMethodValues(sortLane, priority),
-                enabled = function() return not Reminding(item) end,
+                enabled = function() return not Reminding(item) end, disabledReason = NeedActive(item),
                 get = function() return P.NormalizeAuraSortMethodForLane(sortLane, item.placed.sortMethod, priority) end,
                 set = function(value)
                     if priority and value == "CUSTOM_PRIORITY" and Model().EnableCustomContainerSpellPriority then
@@ -570,12 +594,13 @@ for _, index in ipairs(ALL) do
         local priority = not (unit == "player" and index == 4)
         local write = { convert = function(value) return value == "REVERSE" end, after = function() Apply("AURAS3_CUSTOM_SORT_DIRECTION") end }
         --[[schema setter: J5.CustomStyle.28]]
+        local function NotCustomPriority()
+            local sortLane = (unit ~= "player" and index == 4 or item.auraType == "DEBUFF") and "debuff" or "buff"
+            return not priority or P.NormalizeAuraSortMethodForLane(sortLane, item.placed.sortMethod, priority) ~= "CUSTOM_PRIORITY"
+        end
         return { kind = "dropdown", label = "Order", values = P.AURA_SORT_DIRECTION_VALUES,
-            enabled = function()
-                local sortLane = (unit ~= "player" and index == 4 or item.auraType == "DEBUFF") and "debuff" or "buff"
-                return not Reminding(item) and (not priority
-                    or P.NormalizeAuraSortMethodForLane(sortLane, item.placed.sortMethod, priority) ~= "CUSTOM_PRIORITY")
-            end,
+            enabled = function() return not Reminding(item) and NotCustomPriority() end,
+            disabledReason = W.ReasonChain(NeedActive(item), W.SetValueReason("Sort by", "Not Custom Priority", NotCustomPriority)),
             get = function() return item.placed.sortReverse == true and "REVERSE" or "NORMAL" end,
             set = Contract(C, item, write),
             meta = M.AuraControls.AuraControlMetaAtVisiblePath(ctx, ordering .. ".sort-direction", Visible(unit) .. ".sort-direction"),
@@ -592,7 +617,8 @@ for _, def in ipairs({ { "enchant-main-hand", "Track the Main Hand enchant", "re
         "Same slot for your off hand. Both hands share the consumable set below, which is what you normally want." } }) do
     local suffix, label, key, body = def[1], def[2], def[3], def[4]
     Custom("whitelist", "reminder." .. suffix, CUSTOMS, function(ctx, _, item, C, Apply)
-        return { kind = "toggle", label = label, enabled = function() return Reminding(item) end, tip = { label, body },
+        return { kind = "toggle", label = label, enabled = function() return Reminding(item) end,
+            disabledReason = NeedReminder(item), tip = { label, body },
             get = function() return item[key] == true end,
             set = Contract(C, item, { strictBoolean = true, after = function()
                 Apply("AURAS3_CUSTOM_REMINDER_ENCHANT", true)
@@ -604,6 +630,8 @@ end
 Custom("whitelist", "reminder.enchant-duration", CUSTOMS, function(ctx, _, item, C, Apply)
     return { kind = "slider", label = "Enchant duration (minutes)", min = 5, max = 240, step = 5,
         enabled = function() return Reminding(item) and Tracked(item) > 0 end,
+        disabledReason = W.ReasonChain(NeedReminder(item),
+            W.TurnOnReason("Track the Main Hand enchant", function() return Tracked(item) > 0 end)),
         tip = { "Weapon enchant duration", "Sets the swipe's full duration because Blizzard exposes only the remaining time. Oils normally use 60 " ..
                 "minutes. Change this for stones or poisons with a different duration." },
         get = function() return tonumber(item.reminderEnchantDurationMinutes) or 60 end,

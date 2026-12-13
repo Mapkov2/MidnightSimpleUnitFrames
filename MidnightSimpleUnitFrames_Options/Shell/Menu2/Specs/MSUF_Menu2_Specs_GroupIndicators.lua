@@ -286,7 +286,8 @@ local function Decl(env, def)
     if def.tool then return PreviewTool() end
     local decl = { kind = def[1], switch = def.switch, alwaysOn = def.alwaysOn, enabled = def.enabled,
         state = def.state and function() return def.state(Group(env.unit)) end,
-        colorLabel = def.colorLabel, reason = def.reason, contextKey = def.contextKey, group = true }
+        colorLabel = def.colorLabel, reason = def.reason, value = def.allMode and { "Show", "One per dispel type" } or def.value,
+        contextKey = def.contextKey, group = true }
     local before = def.beforeBind
     if before then decl.beforeBind = function(control) before(control, env, decl) end end
     if def.own then
@@ -521,6 +522,22 @@ local function SpellRows()
     local frame, selected = records(P.SpellRecordOwner("frame")), records(P.SpellRecordOwner("selected"))
     local on, has, placedOn, barOn, frameOn = When("on"), When("has"), When("placedOn"), When("barOn"), When("frameOn")
     local cooldownText, swipe, stacks, duration = When("cooldownTextOn"), When("swipeOn"), When("stacksOn"), When("durationOn")
+    local W = M.Widgets
+    local function State() return CurrentState(GP.CurrentScope()) end
+    local multiReason = W.SetValueReason("Spec", "Multi-Spec", function() return not State().on or State().multi end)
+    local trackedReason = W.ReasonChain(multiReason,
+        W.SetValueReason("Multi-Spec Entry", "Specific spec", function() return not State().multiOn or State().trackedOn end))
+    local customReason = W.SetValueReason("Choose spell", "Custom spell", function() return not State().has or State().custom end)
+    local placedReason = W.SetValueReason("Display as", "Not None", function() return not State().has or State().placedOn end)
+    local barReason = W.SetValueReason("Display as", "Bar", function() return not State().has or State().barOn end)
+    local iconReason = W.SetValueReason("Display as", "Icon", function() return not State().has or State().iconOn end)
+    local timerReason = W.ReasonChain(barReason,
+        W.TurnOnReason("Show Timer Text", function() return not State().barOn or State().timerOn end))
+    local frameReason = W.SetValueReason("Effect", "Not None", function() return not State().has or State().frameOn end)
+    local cooldownReason = W.TurnOnReason("Show Cooldown Text", function() return not State().on or State().cooldownTextOn end)
+    local swipeReason = W.TurnOnReason("Show Cooldown Swipe", function() return not State().on or State().swipeOn end)
+    local stacksReason = W.TurnOnReason("Show Stack Count", function() return not State().on or State().stacksOn end)
+    local durationReason = W.TurnOnReason("Show Duration Bar", function() return not State().on or State().durationOn end)
     local rows = {}
     local function Add(options, prefix, row)
         row.options, row.path = options, row.path or prefix .. row[2]
@@ -536,9 +553,9 @@ local function SpellRows()
             .. "a frame effect. Off previews only the selected spell.") }
     Add(commands, "", { "dropdown", "multiSpec", nil, { "Multi-Spec Entry", function() return P.SpellTrackedSpecValues() end },
         path = "spell.multi_spec.selector", classification = "ephemeral", setting = Schema.Record({ "gf_{scope}.spellIndicators" }),
-        enabled = When("multiOn") })
+        enabled = When("multiOn"), reason = multiReason })
     Add(commands, "", { "toggle", "tracked", nil, { "Track selected multi spec" }, path = "spell.multi_spec.tracked",
-        setting = Schema.Record({ "gf_{scope}.spellIndicators.multiSpecs.{selected}" }), enabled = When("trackedOn") })
+        setting = Schema.Record({ "gf_{scope}.spellIndicators.multiSpecs.{selected}" }), enabled = When("trackedOn"), reason = trackedReason })
     -- Edit Spell: the selected spell's own record. These tuples are built before any group exists, so their reads and writes name the
     -- scope ambiently: every one of them runs inside SpellInvoke, which pins the row's own group (Specs.GroupInvoker).
     Add(selected, "spell.selected.", { "dropdown", "aura", nil, { "Choose spell", function() return P.SpellAuraValues(P.CurrentScope()) end },
@@ -550,7 +567,7 @@ local function SpellRows()
         end })
     Add(selected, "spell.selected.", { "toggle", "enabled", true, { "Show this spell" }, switch = true, enabled = has })
     Add(selected, "spell.selected.", { "textinput", "spells", "", { "Aura Spell IDs" }, path = "spell.selected.spell_ids",
-        commitOnBlur = true, requireRecord = true, convert = P.SpellIDsText, enabled = When("custom") })
+        commitOnBlur = true, requireRecord = true, convert = P.SpellIDsText, enabled = When("custom"), reason = customReason })
     Add(selected, "spell.selected.", { "toggle", "onlyOwn", true, { "Only show my casts" }, path = "spell.selected.only_mine",
         get = P.OnlyMineGet, customSetReason = ONLY_MINE_SET, companionWrites = ONLY_MINE_COMPANIONS, set = P.OnlyMineSet, enabled = has })
     Add(selected, "spell.selected.", { "toggle", "autoBlacklist", false, { "Hide duplicate Buff icon" }, path = "spell.selected.auto_blacklist",
@@ -565,27 +582,29 @@ local function SpellRows()
         path = "spell.selected.frame.type", defaults = P.FrameDefaults, enabled = has })
     rows[#rows + 1] = { "slider", "layer", 9, { "Layer (0-30)", 0, 30, 1 }, path = "spell.selected.layer", own = SelectedLayer, enabled = on }
     -- Show on Frame: the shape of the placed indicator; the Size slider reads Height for a bar.
-    Add(placed, "spell.placed.", { "dropdown", "anchor", "TOPLEFT", { "Anchor", anchors }, enabled = placedOn })
-    Add(placed, "spell.placed.", { "slider", "size", 18, { "Size", 1, 48, 1 }, enabled = placedOn, beforeBind = RetitleSize })
-    Add(placed, "spell.placed.", { "slider", "barWidth", 42, { "Bar width", 8, 120, 1 }, enabled = barOn })
-    Add(placed, "spell.placed.", { "dropdown", "growth", "RIGHTDOWN", { "Growth", P.SPELL_GROWTH_VALUES }, enabled = placedOn,
+    Add(placed, "spell.placed.", { "dropdown", "anchor", "TOPLEFT", { "Anchor", anchors }, enabled = placedOn, reason = placedReason })
+    Add(placed, "spell.placed.", { "slider", "size", 18, { "Size", 1, 48, 1 }, enabled = placedOn, reason = placedReason, beforeBind = RetitleSize })
+    Add(placed, "spell.placed.", { "slider", "barWidth", 42, { "Bar width", 8, 120, 1 }, enabled = barOn, reason = barReason })
+    Add(placed, "spell.placed.", { "dropdown", "growth", "RIGHTDOWN", { "Growth", P.SPELL_GROWTH_VALUES }, enabled = placedOn, reason = placedReason,
         tip = Specs.Tip("Growth", "For Bar, the first direction controls the fill: Right fills left-to-right; "
             .. "Left fills right-to-left. Up or Down remains the secondary layout direction.", TIP_LINE) })
-    Add(placed, "spell.placed.", { "dropdown", "iconEffect", "none", { "Icon effect", P.ICON_EFFECT_TYPES }, enabled = When("iconOn") })
-    Add(placed, "spell.placed.", { "toggle", "barSmoothFill", false, { "Smooth fill" }, enabled = barOn,
+    Add(placed, "spell.placed.", { "dropdown", "iconEffect", "none", { "Icon effect", P.ICON_EFFECT_TYPES }, enabled = When("iconOn"),
+        reason = iconReason })
+    Add(placed, "spell.placed.", { "toggle", "barSmoothFill", false, { "Smooth fill" }, enabled = barOn, reason = barReason,
         tip = Specs.Tip("Smooth fill", "Uses Blizzard's native StatusBar interpolation when an active aura duration is refreshed. "
             .. "The countdown itself remains C-side.", TIP_LINE) })
-    Add(placed, "spell.placed.", { "toggle", "barShowTimer", false, { "Show Timer Text" }, enabled = barOn })
-    Add(placed, "spell.placed.", { "dropdown", "barTimerAnchor", "CENTER", { "Timer anchor", anchors }, enabled = When("timerOn") })
-    Add(placed, "spell.placed.", { "slider", "barTimerX", 0, { "Timer X", -100, 100, 1 }, enabled = When("timerOn") })
-    Add(placed, "spell.placed.", { "slider", "barTimerY", 0, { "Timer Y", -100, 100, 1 }, enabled = When("timerOn") })
+    Add(placed, "spell.placed.", { "toggle", "barShowTimer", false, { "Show Timer Text" }, enabled = barOn, reason = barReason })
+    Add(placed, "spell.placed.", { "dropdown", "barTimerAnchor", "CENTER", { "Timer anchor", anchors }, enabled = When("timerOn"),
+        reason = timerReason })
+    Add(placed, "spell.placed.", { "slider", "barTimerX", 0, { "Timer X", -100, 100, 1 }, enabled = When("timerOn"), reason = timerReason })
+    Add(placed, "spell.placed.", { "slider", "barTimerY", 0, { "Timer Y", -100, 100, 1 }, enabled = When("timerOn"), reason = timerReason })
     -- Highlight Health Bar.
-    Add(frame, "spell.frame.", { "slider", "priority", 5, { "Priority", 1, 10, 1 }, enabled = frameOn,
+    Add(frame, "spell.frame.", { "slider", "priority", 5, { "Priority", 1, 10, 1 }, enabled = frameOn, reason = frameReason,
         tip = Specs.Tip("Priority", "When several spells change the health bar at once, the higher number wins.", TIP_LINE) })
     Add(frame, "spell.frame.", { "slider", "alpha", 25, { "Tint opacity (%)", 5, 100, 5 }, get = P.FrameAlphaGet, convert = P.FrameAlphaConvert,
-        afterWrite = P.FrameAlphaAfterWrite, enabled = frameOn })
-    Add(frame, "spell.frame.", { "slider", "thickness", 2, { "Border / Glow Thickness", 1, 8, 1 }, enabled = frameOn })
-    Add(frame, "spell.frame.", { "slider", "layer", 0, { "Effect layer (0-30)", 0, 30, 1 }, enabled = frameOn })
+        afterWrite = P.FrameAlphaAfterWrite, enabled = frameOn, reason = frameReason })
+    Add(frame, "spell.frame.", { "slider", "thickness", 2, { "Border / Glow Thickness", 1, 8, 1 }, enabled = frameOn, reason = frameReason })
+    Add(frame, "spell.frame.", { "slider", "layer", 0, { "Effect layer (0-30)", 0, 30, 1 }, enabled = frameOn, reason = frameReason })
     -- Spell Icon Style: the style table of the group.
     Add(style, "spell.style.", { "slider", "iconZoom", 100, { "Icon zoom (%)", 100, 200, 1 }, path = "spell.icon_zoom", enabled = on,
         setting = Schema.GroupKeys("spellIndicators.iconZoom"), source = P.SpellIndicators })
@@ -596,27 +615,29 @@ local function SpellRows()
         tip = Specs.Tip("Spell Icon tooltip", "Controls native Aura tooltips for Spell Icons only.") })
     Add(style, "spell.style.", { "toggle", "showCooldownText", true, { "Show Cooldown Text" }, enabled = on })
     Add(style, "spell.style.", { "toggle", "showCooldownSwipe", true, { "Show Cooldown Swipe" }, enabled = on })
-    Add(style, "spell.style.", { "slider", "cooldownSize", 8, { "Cooldown text size", 6, 24, 1 }, enabled = cooldownText })
-    Add(style, "spell.style.", { "dropdown", "cooldownAnchor", "CENTER", { "Cooldown anchor", anchors }, enabled = cooldownText })
-    Add(style, "spell.style.", { "slider", "cooldownX", 0, { "Cooldown X", -40, 40, 1 }, enabled = cooldownText })
-    Add(style, "spell.style.", { "slider", "cooldownY", 0, { "Cooldown Y", -40, 40, 1 }, enabled = cooldownText })
+    Add(style, "spell.style.", { "slider", "cooldownSize", 8, { "Cooldown text size", 6, 24, 1 }, enabled = cooldownText, reason = cooldownReason })
+    Add(style, "spell.style.", { "dropdown", "cooldownAnchor", "CENTER", { "Cooldown anchor", anchors }, enabled = cooldownText,
+        reason = cooldownReason })
+    Add(style, "spell.style.", { "slider", "cooldownX", 0, { "Cooldown X", -40, 40, 1 }, enabled = cooldownText, reason = cooldownReason })
+    Add(style, "spell.style.", { "slider", "cooldownY", 0, { "Cooldown Y", -40, 40, 1 }, enabled = cooldownText, reason = cooldownReason })
     Add(style, "spell.style.", { "dropdown", "cooldownSwipeReverse", "NORMAL", { "Swipe direction", VT("NORMAL", "Normal", "REVERSE", "Reverse") },
-        get = P.SwipeDirectionGet, convert = P.SwipeDirectionConvert, enabled = swipe })
+        get = P.SwipeDirectionGet, convert = P.SwipeDirectionConvert, enabled = swipe, reason = swipeReason })
     Add(style, "spell.style.", { "slider", "cooldownDecimalSeconds", 3, { "Show decimals below (seconds)", 0, 30, 1 }, enabled = cooldownText,
-        tip = Specs.Tip("Cooldown text format", "Below this value, remaining whole seconds may show one decimal place. "
+        reason = cooldownReason, tip = Specs.Tip("Cooldown text format", "Below this value, remaining whole seconds may show one decimal place. "
             .. "Set 0 for whole seconds only.") })
     Add(style, "spell.style.", { "toggle", "showStacks", true, { "Show Stack Count" }, enabled = on })
-    Add(style, "spell.style.", { "slider", "stackSize", 10, { "Stack text size", 6, 24, 1 }, enabled = stacks })
-    Add(style, "spell.style.", { "dropdown", "stackAnchor", "BOTTOMRIGHT", { "Stack anchor", anchors }, enabled = stacks })
-    Add(style, "spell.style.", { "slider", "stackX", 0, { "Stack X", -40, 40, 1 }, enabled = stacks })
-    Add(style, "spell.style.", { "slider", "stackY", 0, { "Stack Y", -40, 40, 1 }, enabled = stacks })
+    Add(style, "spell.style.", { "slider", "stackSize", 10, { "Stack text size", 6, 24, 1 }, enabled = stacks, reason = stacksReason })
+    Add(style, "spell.style.", { "dropdown", "stackAnchor", "BOTTOMRIGHT", { "Stack anchor", anchors }, enabled = stacks, reason = stacksReason })
+    Add(style, "spell.style.", { "slider", "stackX", 0, { "Stack X", -40, 40, 1 }, enabled = stacks, reason = stacksReason })
+    Add(style, "spell.style.", { "slider", "stackY", 0, { "Stack Y", -40, 40, 1 }, enabled = stacks, reason = stacksReason })
     Add(style, "spell.style.", { "toggle", "showDurationBar", false, { "Show Duration Bar" }, enabled = on })
-    Add(style, "spell.style.", { "slider", "durationBarHeight", 2, { "Height", 1, 16, 1 }, enabled = duration })
+    Add(style, "spell.style.", { "slider", "durationBarHeight", 2, { "Height", 1, 16, 1 }, enabled = duration, reason = durationReason })
     Add(style, "spell.style.", { "dropdown", "durationBarDisplay", "BAR_ONLY", { "Display", VT("BAR_ONLY", "Bar Only", "OVERLAY", "Icon + Bar") },
-        enabled = duration })
-    Add(style, "spell.style.", { "dropdown", "durationBarPosition", "BOTTOM", { "Position", VT("BOTTOM", "Bottom", "TOP", "Top") }, enabled = duration })
+        enabled = duration, reason = durationReason })
+    Add(style, "spell.style.", { "dropdown", "durationBarPosition", "BOTTOM", { "Position", VT("BOTTOM", "Bottom", "TOP", "Top") },
+        enabled = duration, reason = durationReason })
     Add(style, "spell.style.", { "dropdown", "durationBarDirection", "REMAINING", { "Fill mode", VT("REMAINING", "Remaining", "ELAPSED", "Elapsed") },
-        enabled = duration })
+        enabled = duration, reason = durationReason })
     AddRows("gf_auras", rows)
 end
 

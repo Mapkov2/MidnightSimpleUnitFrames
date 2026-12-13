@@ -146,18 +146,31 @@ local function FrameDispelSignature(frame)
     return kit and kit.DispelFrameSignature and kit.DispelFrameSignature(frame) or "-"
 end
 
-local function NativeOwnerSignature(owner, frame)
-    local signature = owner._msufA3StructuralSignature
+-- A sealed tint must be replaced with its owner on a shape change.
+-- Inspect only compiled slots, never an initialized AuraButton.
+local function NeedsFrameMask(owner)
     local sensorRoot = owner.sensorRoot == true and owner or owner.sensorRoot
     local sensors = sensorRoot and sensorRoot.sensors
     for i = 1, sensors and #sensors or 0 do
         local visual = sensors[i].visual
-        if visual == "overlay" or visual == "border" or visual == "purge" then
-            local frameSignature = FrameDispelSignature(frame)
-            return frameSignature == "-" and signature or signature .. "\027" .. frameSignature
-        end
+        if visual == "overlay" or visual == "border" or visual == "purge" then return true end
     end
-    return signature
+    local effect = owner.pandemicFrameEffect
+    if effect and effect.type == "healthtint" then return true end
+    local root = owner.spellIndicatorRoot == true and owner or owner.spellIndicatorRoot
+    local slots = root and root.slots
+    for i = 1, slots and #slots or 0 do
+        effect = slots[i].frameEffect
+        if effect and effect.type == "healthtint" then return true end
+    end
+    return false
+end
+
+local function NativeOwnerSignature(owner, frame, fallback)
+    local signature = owner._msufA3StructuralSignature or fallback
+    if not NeedsFrameMask(owner) then return signature end
+    local shape = FrameDispelSignature(frame)
+    return shape == "-" and signature or signature .. "\027" .. shape
 end
 
 local function ReasonRequiresAuraApply(reason)
@@ -172,7 +185,7 @@ end
 
 local function RootAppliedConfigIsCurrent(root, frame, cfg, reason)
     if not (root and root._msufA3NativeRoot == true and root._msufA3Applied == true) then return false end
-    if root.needFullUpdate == true then return false end
+    if root.needFullUpdate == true or (frame and frame._msufA3PendingTintMask) then return false end
     if ReasonRequiresAuraApply(reason) and not (reason == nil and cfg and root._msufA3Config == cfg) then return false end
     if cfg and root._msufA3Config ~= cfg then return false end
     if root._msufA3ConfigGen ~= (cfg and ConfigGen(cfg) or (A3._runtimeConfigGen or 1)) then return false end

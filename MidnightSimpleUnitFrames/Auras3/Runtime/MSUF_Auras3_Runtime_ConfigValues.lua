@@ -2,12 +2,16 @@
 -- Shared configuration readers, native filter composition and lane finalization. Compile once per configuration generation, never per UNIT_AURA.
 -- The factory runs once at addon load; dependency bindings are local upvalues on live paths.
 local _, MSUF = ...
+local type = type
+local function HasGroupHelpfulIdentityExemption()
+    return type(UnitIsPlayerControlledOrGroupMember) == "function"
+end
 MSUF.Auras3RuntimeFactories = MSUF.Auras3RuntimeFactories or {}
 MSUF.Auras3RuntimeFactories.ConfigValues = function(addonName, MSUF, A3, UF, ExportPublic, dependencies)
 local ConfigValues = A3.Runtime.ConfigValues
 local math_floor, math_max = math.floor, math.max
 local math_min, next = math.min, next
-local pairs, table_concat = pairs, table.concat
+local pairs, table_concat, table_sort = pairs, table.concat, table.sort
 local tostring = tostring
 local type = type
 local AURA_BORDER_OPTIONS = dependencies.Appearance.AURA_BORDER_OPTIONS
@@ -423,6 +427,8 @@ local function NormalizeNativeFilterString(filter, fallback)
     AddNativeFilterToken(out, seen, baseToken, baseToken)
     for token in fallback:gmatch("[^|]+") do AddNativeFilterToken(out, seen, token, baseToken) end
     for token in filter:gmatch("[^|]+") do AddNativeFilterToken(out, seen, token, baseToken) end
+    local compareTokens = A3.CompareNativeFilterTokens
+    if #out > 2 and compareTokens then table_sort(out, compareTokens) end
     return table_concat(out, "|")
 end
 
@@ -559,7 +565,7 @@ end
 local function UnitCanAssistForAuraIdentity(unit)
     local unitCanAssist = UnitCanAssist
     if type(unitCanAssist) ~= "function" then return nil end
-    if type(UnitIsPlayerControlledOrGroupMember) == "function" then
+    if HasGroupHelpfulIdentityExemption() then
         -- Retail 12.1 added the same two identity flags AuraContainerUtil uses.
         return unitCanAssist("player", unit, true, true)
     end
@@ -697,8 +703,8 @@ local exports = {
     FinalizeLane = FinalizeLane,
     GetAuraBorderOptions = GetAuraBorderOptions,
     GridShape = GridShape,
-    GroupGrowthParts = GroupGrowthParts,
-    GrowthParts = GrowthParts,
+    GroupGrowthParts = GroupGrowthParts, GrowthParts = GrowthParts,
+    HasGroupHelpfulIdentityExemption = HasGroupHelpfulIdentityExemption,
     IsGroupFrame = IsGroupFrame,
     NativeFilter = NativeFilter,
     NormalizeDebuffTypeBorderMode = NormalizeDebuffTypeBorderMode,

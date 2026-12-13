@@ -26,6 +26,13 @@ local function GeneralSettings(lane)
     return db and db.general
 end
 
+function A3.RoundUpDurationText(lane)
+    local inputs = lane and lane._msufA3NativeVisualInputs
+    if inputs then return inputs.roundUpDurationText ~= false end
+    local auras = MSUF_DB and MSUF_DB.auras3
+    return not (auras and auras.shared and auras.shared.roundUpDurationText == false)
+end
+
 local function ResolveAuraFontSettings(A3)
     local readFont = GetGlobalFontSettings
     local gen = A3._nativeVisualInputRev or 0
@@ -67,7 +74,9 @@ local function NativeVisualSignature(A3, MSUF)
     ResolveAuraFontSettings(A3)
     local general = GeneralSettings()
     local key = general and general.fontKey
+    local roundUp = A3.RoundUpDurationText()
     local parts = {
+        tostring(roundUp),
         tostring(A3._auraFontPath), tostring(A3._auraFontFlags), tostring(A3._auraFontR), tostring(A3._auraFontG),
         tostring(A3._auraFontB), tostring(A3._auraFontShadow), tostring(key), tostring(MSUF.LOCALE),
     }
@@ -104,7 +113,7 @@ local function NativeVisualSignature(A3, MSUF)
         saved.aurasCooldownTextSafeColor = saved.aurasCooldownTextSafeColor or { cr or 1, cg or 1, cb or 1 }
         local suffixes = {}
         for i = 1, #SUFFIX_KEYS do suffixes[SUFFIX_KEYS[i]] = MSUF.Translate and MSUF.Translate(SUFFIX_KEYS[i]) end
-        local inputs = { token = token, general = saved, suffixes = suffixes,
+        local inputs = { token = token, general = saved, suffixes = suffixes, roundUpDurationText = roundUp,
             font = { A3._auraFontPath, A3._auraFontFlags, A3._auraFontR, A3._auraFontG, A3._auraFontB, A3._auraFontShadow },
             durationColor = { r, g, b } }
         A3._nativeVisualInputs = A3._nativeVisualInputs or {}
@@ -233,6 +242,7 @@ local function BuildAuraDurationStyle(lane)
 
     local general = GeneralSettings(lane)
     if not general then return nil end
+    local roundUp = A3.RoundUpDurationText(lane)
     local buckets = general.aurasCooldownTextUseBuckets == true
     local decimalSec = ClampNumber(lane and lane.cooldownDecimalSeconds, DEFAULT_SHARED.cooldownDecimalSeconds, 0, 30)
 
@@ -277,7 +287,7 @@ local function BuildAuraDurationStyle(lane)
     local daySuffix = LocalizedTimeSuffix("MSUF_AURA_TIMER_DAY_SUFFIX", "D", lane)
     local updateInterval = decimalSec > 0 and 0.1 or 0.25
     local sig = table_concat({
-        "unit-suffix-binding", buckets and 1 or 0, decimalSec, minuteSuffix, hourSuffix, daySuffix,
+        "unit-suffix-binding", roundUp and 1 or 0, buckets and 1 or 0, decimalSec, minuteSuffix, hourSuffix, daySuffix,
         sr, sg, sb, wr, wg, wb, ur, ug, ub, urgentSec, warningSec, safeSec,
     }, "\030")
     _durationFormatterCache = _durationFormatterCache or {}
@@ -288,6 +298,7 @@ local function BuildAuraDurationStyle(lane)
     end
 
     local roundingDown = NumericRuleFormatRounding("Down", 2)
+    local secondsRounding = roundUp and NumericRuleFormatRounding("Up", 1) or roundingDown
     local thresholds, seen = {}, {}
     local function AddThreshold(value)
         value = ClampNumber(value, 0, 0, 600)
@@ -343,7 +354,7 @@ local function BuildAuraDurationStyle(lane)
         return {
             threshold = threshold,
             step = decimalBreakpoint and 0.1 or 1,
-            rounding = roundingDown,
+            rounding = decimalBreakpoint and roundingDown or secondsRounding,
             -- Blizzard's native duration binding defaults missing minima to 1.
             -- Decimal aura timers must be allowed below one second.
             min = decimalBreakpoint and 0.1 or 1,

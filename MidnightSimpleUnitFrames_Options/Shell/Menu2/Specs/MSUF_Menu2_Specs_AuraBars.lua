@@ -49,6 +49,31 @@ local ROWS = {
     { "outline-color", "Outline Color", "color", "outlineColor", true, on = "outline" },
 }
 
+local function ReasonFor(def, adapter)
+    if not def.on then return end
+    local W, read = M.Widgets, MSUF.AuraConfig.ReadAuraBarStyle
+    local function Shown() return not adapter.shown() end
+    local bars = W.TurnOnReason("Show as Bars", function() return Shown() or adapter.get("showAuraBars") end)
+    if def.on == "bars" then return bars end
+    if def.on == "growth" then
+        return W.ReasonChain(bars, W.TurnOffReason("Combine Buff and Debuff Bars",
+            function() return Shown() or not adapter.get("showAuraBars") or not (adapter.followsBuff and adapter.followsBuff()) end))
+    end
+    if def.on == "fill" then
+        return W.ReasonChain(bars, W.SetValueReason("Fill Color Mode", "Custom",
+            function() return Shown() or not adapter.get("showAuraBars") or read(adapter.get("auraBarStyle"), "fillColorMode") == "CUSTOM" end))
+    end
+    if def.on == "icon" then
+        return W.ReasonChain(bars, W.SetValueReason("Bar icon position", "Not None",
+            function() return Shown() or not adapter.get("showAuraBars") or read(adapter.get("auraBarStyle"), "iconPlacement") ~= "NONE" end))
+    end
+    local style = W.SetValueReason("Outline style", "Not None",
+        function() return Shown() or not adapter.get("showAuraBars") or read(adapter.get("auraBarStyle"), "outline") ~= "" end)
+    if def.on == "outlined" then return W.ReasonChain(bars, style) end
+    return W.ReasonChain(bars, style, W.SetValueReason("Outline Color Mode", "Custom",
+        function() return Shown() or not adapter.get("showAuraBars") or read(adapter.get("auraBarStyle"), "outlineColorMode") == "CUSTOM" end))
+end
+
 -- One row of a lane: the unit editor's, keyed by its aura view, or (group) the group editor's, keyed by its whole control id.
 local function Row(lane, def, group)
     if def.lane and def.lane ~= lane then return end
@@ -91,6 +116,7 @@ local function Row(lane, def, group)
         meta.write = write
         local tip = def.helpLane == lane and Specs.Tip(label, COMBINED_HELP, Specs.TipOpts.aura) or nil
         local decl = { kind = kind, row = { kind, field, meta.default, { label, values }, tip = tip }, values = values,
+            reason = ReasonFor(def, adapter),
             spec = function()
                 return { id = meta.controlId, kind = kind, labelKey = label, scope = adapter.scope, applyDomain = "auras",
                     meta = meta, nativeMetadata = { meta }, setting = meta.setting, settingPath = meta.settingKey,

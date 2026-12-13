@@ -15,6 +15,22 @@ end
 local SKINS, UNIT_LINK = "auras.style.appearance.icon-skin.open", "auras.unit-workspace.open-aura-style"
 local GROUP_LINK = "menu2.gf_auras.auras.group-workspace.open-aura-style"
 local STYLING_SKINS = { "menu2.auras3_styling." .. SKINS, "auras3_styling", "Open Icon Skins", "icon_skins" }
+local ROUND_UP = "menu2.auras3_styling.auras.style.appearance.round-up-duration-text"
+local function AddRounding(part, index, decimals)
+    local row = { control = ROUND_UP, key = ROUND_UP, page = "auras3_styling", kind = "toggle",
+        savedKey = "auras3.shared.roundUpDurationText", label = "Round Up Duration Text (Global)",
+        group = "look", detailGroup = "Cooldown", section = "aura_countdown_rounding", factoryValue = true }
+    if decimals then
+        row.key = ROUND_UP .. "\031" .. part.key
+        row.detailGroup = decimals.detailGroup or "Cooldown"
+        row.basics = decimals.basics
+        if decimals.basicRank then row.basicRank = decimals.basicRank - 0.5 end
+    else
+        row.scalarReset = true
+    end
+    table.insert(part.settings, index, row)
+end
+
 local SHARED_LINKS = {
     Auras = {
         STYLING_SKINS,
@@ -52,6 +68,14 @@ function Aura.AddAppearanceLinks(parts, page)
     for _, part in ipairs(parts) do
         local target = WORKSPACE_APPEARANCE[part.key]
         if target then AddLink(part, control, page, "Set in Frame Defaults ›", "auras3_styling", target) end
+        if MSUF.Client.IsRetail and (target or part.key == "Spell indicators") then
+            for index, row in ipairs(part.settings) do
+                if row.control:match("%.cooldowndecimalseconds$") then
+                    AddRounding(part, index, row)
+                    break
+                end
+            end
+        end
     end
 end
 -- The click of a link row: the screen its 7.0 button led to. An aura workspace's button opens the All frames part of its container
@@ -136,6 +160,7 @@ function Aura.ArrangeAppearance(parts)
         style.companionKey, style.savedKey = row.savedKey, "auras3.shared.appearanceIconStyles.buff." .. field
         aurasPart.settings[#aurasPart.settings + 1] = style
     end
+    if MSUF.Client.IsRetail then AddRounding(aurasPart, #aurasPart.settings + 1) end
     -- 4. Keep Blizzard Buff/Debuff frame visibility toggles under the single Auras part.
     for _, row in ipairs(extraRows) do
         row.detailGroup = "Blizzard frames"
