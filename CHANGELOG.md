@@ -1,5 +1,36 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-alpha8 - 2026-12-13
+
+Changes since 8.0.0 Alpha 7. Restart WoW after updating so the client can load the new textures.
+
+### Highlights
+
+- **Find settings by spell name or ID.** Search includes aura presets, custom auras and spell indicators. Filter results by Settings, Pages, Help or Suite and use Show more results to go beyond the first page.
+<!-- msuf-menu-link: none -->
+- **Animate health bars.** Choose Light sweep, Flow, Shimmer, Pulse, Wave, Molten or Embers. Adjust speed and strength, or keep the effect inside the filled portion of the bar.
+<!-- msuf-menu-link: none -->
+- **Choose how aura timers round.** The global Round Up Duration Text switch applies to unit and group frames. With decimals set to zero, 1.1 seconds displays as 2 when enabled or 1 when disabled. Decimal timers keep their precision.
+<!-- msuf-menu-link: none -->
+
+### Frame styling and previews
+
+- Add markers every 10% to health, power and resource bars. Combo points and runes keep their own counts.
+- Disabled editor controls explain which setting to change. Unit and group previews make it easier to select handles and adjust individual parts.
+- Click a color swatch to paint a preview, then click it again to stop. The picker gives feedback when you save a color or reach the 27-color limit.
+- Review where icon skins apply and reset shape and skin overrides together.
+
+### Edit Mode and search
+
+- Resize Edit Mode popups by dragging and right-click to restore 100%. Use the mouse wheel to change grid spacing or background opacity.
+- Search recognizes more typos, joined words and phrases such as "turn off pet frame". Help results use the new 8.0 menu paths.
+- Updated the dashboard, welcome message and translations across twelve locales.
+
+### Fixes and performance
+
+- Detached bars and frames anchored to Suite cooldown bars respond to size and source changes. Adjusted the background edges of group health bars.
+- Reduced repeated work when validating large profiles and recording undo history. Localized aura aliases use a more compact format, and older changelog entries load on demand.
+
 ## 8.0.0-alpha7 - 2026-12-12
 
 Performance and editor improvements since 8.0.0 Alpha 6.

@@ -8,38 +8,55 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "11F479FED70B900578C93FE8CD9FDA8B10A627BA9EF5DFD02A271466DA46770A",
-    currentVersion = "8.0.0-alpha7",
+    sourceSha256 = "DE144076B9B31F3EE669E13E1C6319A02E231641BC7816DE308683C64A5F10FB",
+    currentVersion = "8.0.0-alpha8",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-alpha7",
+    rangeLabel = "7.0.51 -> 8.0.0-alpha8",
     entries = {
         {
-            version = "8.0.0-alpha7",
-            date = "2026-12-12",
+            version = "8.0.0-alpha8",
+            date = "2026-12-13",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Fewer repeated updates. Health and power text reuse unchanged values. Castbar glows use native animation when available, and portraits and bar effects create visual layers as needed.",
+                            text = "Find settings by spell name or ID. Search includes aura presets, custom auras and spell indicators. Filter results by Settings, Pages, Help or Suite and use Show more results to go beyond the first page.",
                             linkless = true,
                         },
                         {
-                            text = "More control in previews. Adjust more X and Y offsets directly on unit and group previews. Frame size now has its own setting.",
+                            text = "Animate health bars. Choose Light sweep, Flow, Shimmer, Pulse, Wave, Molten or Embers. Adjust speed and strength, or keep the effect inside the filled portion of the bar.",
                             linkless = true,
                         },
                         {
-                            text = "Easier settings navigation. Collapse sections in the full settings list, find dependent controls under their switches and reset a single frame or group.",
+                            text = "Choose how aura timers round. The global Round Up Duration Text switch applies to unit and group frames. With decimals set to zero, 1.1 seconds displays as 2 when enabled or 1 when disabled. Decimal timers keep their precision.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Frame settings and compatibility",
+                    title = "Frame styling and previews",
                     bullets = {
-                        "Reduced repeated range, class resource and aura updates. Health text handles restricted absorb values separately from ordinary health numbers.",
-                        "Fixed competing attempts to hide the same Blizzard frames when another unit frame addon is active. Deferred frame moves while Blizzard Edit Mode is open.",
+                        "Add markers every 10% to health, power and resource bars. Combo points and runes keep their own counts.",
+                        "Disabled editor controls explain which setting to change. Unit and group previews make it easier to select handles and adjust individual parts.",
+                        "Click a color swatch to paint a preview, then click it again to stop. The picker gives feedback when you save a color or reach the 27-color limit.",
+                        "Review where icon skins apply and reset shape and skin overrides together.",
+                    },
+                },
+                {
+                    title = "Edit Mode and search",
+                    bullets = {
+                        "Resize Edit Mode popups by dragging and right-click to restore 100%. Use the mouse wheel to change grid spacing or background opacity.",
+                        "Search recognizes more typos, joined words and phrases such as \"turn off pet frame\". Help results use the new 8.0 menu paths.",
+                        "Updated the dashboard, welcome message and translations across twelve locales.",
+                    },
+                },
+                {
+                    title = "Fixes and performance",
+                    bullets = {
+                        "Detached bars and frames anchored to Suite cooldown bars respond to size and source changes. Adjusted the background edges of group health bars.",
+                        "Reduced repeated work when validating large profiles and recording undo history. Localized aura aliases use a more compact format, and older changelog entries load on demand.",
                     },
                 },
             },

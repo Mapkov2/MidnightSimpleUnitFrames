@@ -9426,7 +9426,7 @@ tooltip always out of combat modifier key never606,607,608,609
 highlight soft gradient solid border610,611
 startup tell me when a newer msuf is out msuf users in your guild party and raid share their version with each other peer to peer so a newer one is noticed612,613
 behavior tint menu surfaces off default the accent colors buttons tabs and highlights while panels keep the selected look on panels borders and the navigation rail follow the accent too success warning and danger colors never change614,615
-unit addon blizzard controlled function 0000000010524400 msuf fixed position msuf cursor unit addon blizzard controlled function 0000000012cbb4d0 msuf fixed position msuf cursor unit addon blizzard controlled function 000000000e3efac0 msuf fixed position msuf cursor616,617,618
+unit addon blizzard controlled function 0b823040 msuf fixed position msuf cursor unit addon blizzard controlled function 0c988d70 msuf fixed position msuf cursor unit addon blizzard controlled function 0d692f88 msuf fixed position msuf cursor616,617,618
 unit gametooltip addon compatible msuf custom panel619,620
 nsrt nickname integration on default names supplied by northern sky raid tools replace character names on msuf unit and group frames turn this off to always show character names in msuf nsrt and its settings are not modified621,622
 management
