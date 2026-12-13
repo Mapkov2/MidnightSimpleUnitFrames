@@ -100,7 +100,7 @@ local function DrawSync(state)
     local rows=math.ceil(#names/2)
     local width=math.max(180,math.floor((state.contentW-50)/2))
     local section=VariantPage.Section(state,"profiles_sync","Profile synchronization",group
-        and (950+rows*32+math.max(0,math.ceil(#Sync.Modules/2)-4)*32) or 250,true)
+        and (950+rows*32+math.max(0,math.ceil(#Sync.Modules/2)-4)*32) or 250,false)
     M.ControlSchema.Section(section, "profiles")
     VariantPage.Row(nil, section, { "text", "profilesync.text.2", nil,
         { "Share selected modules between profiles. Changes sync when switching profiles or logging out."

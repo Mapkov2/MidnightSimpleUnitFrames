@@ -24,6 +24,7 @@ local addonName, MSUF = ...
 MSUF = MSUF or {}
 local FILE = "Shell/Menu2/MSUF_Menu2_Widgets.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", FILE, MSUF.Util)
 addonName = (type(MSUF.AddonName) == "string" and MSUF.AddonName ~= "" and MSUF.AddonName)
     or "MidnightSimpleUnitFrames"
 local M = MSUF.MSUF2 or {}
@@ -80,14 +81,14 @@ local function CreateAccordionRoundedRegions(header, layer, subLevel)
         SetAlpha = AccordionRegionsSetAlpha,
         SetColorTexture = AccordionRegionsSetColorTexture,
     }
-    local middle = PixelLayoutRegion(header:CreateTexture(nil, layer, nil, subLevel))
+    local middle = PixelLayoutLeaf(header:CreateTexture(nil, layer, nil, subLevel))
     middle:SetTexture(WHITE8)
     middle:SetPoint("TOPLEFT", header, "TOPLEFT", radius, 0)
     middle:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -radius, 0)
     regions.middle = middle
     regions[#regions + 1] = middle
     local function Side(pointA, pointB, sideKey)
-        local tex = PixelLayoutRegion(header:CreateTexture(nil, layer, nil, subLevel))
+        local tex = PixelLayoutLeaf(header:CreateTexture(nil, layer, nil, subLevel))
         tex:SetTexture(WHITE8)
         tex:SetPoint(pointA, header, pointA, 0, pointA:find("^TOP") and -radius or radius)
         tex:SetPoint(pointB, header, pointB, 0, pointB:find("^TOP") and -radius or radius)
@@ -98,7 +99,7 @@ local function CreateAccordionRoundedRegions(header, layer, subLevel)
     Side("TOPLEFT", "BOTTOMLEFT", "left")
     Side("TOPRIGHT", "BOTTOMRIGHT", "right")
     local function Corner(point, u1, u2, v1, v2, sideKey)
-        local tex = PixelLayoutRegion(header:CreateTexture(nil, layer, nil, subLevel))
+        local tex = PixelLayoutLeaf(header:CreateTexture(nil, layer, nil, subLevel))
         tex:SetTexture(ACCORDION_OPEN_CORNER, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         tex:SetTexCoord(u1, u2, v1, v2)
         tex:SetSize(radius, radius)
@@ -195,10 +196,12 @@ W.CreateAccordionRoundedRegions = CreateAccordionRoundedRegions
 W.CreateAccordionOpenHighlight = CreateAccordionOpenHighlight
 -- Every accordion uses the same border independently of page-specific content.
 -- The owner calls this only on open/hover/theme transitions, never on a ticker.
+local ACCORDION_BORDER_SIDES = { "TOP", "BOTTOM", "LEFT", "RIGHT" }
 function W.CreateAccordionBorder(header)
     local edges = {}
-    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-        local edge = PixelLayoutRegion(header:CreateTexture(nil, "BORDER"))
+    for i = 1, #ACCORDION_BORDER_SIDES do
+        local side = ACCORDION_BORDER_SIDES[i]
+        local edge = PixelLayoutLeaf(header:CreateTexture(nil, "BORDER"))
         if side == "TOP" or side == "BOTTOM" then
             edge:SetHeight(1)
             edge:SetPoint(side .. "LEFT", header, side .. "LEFT", 4, 0)

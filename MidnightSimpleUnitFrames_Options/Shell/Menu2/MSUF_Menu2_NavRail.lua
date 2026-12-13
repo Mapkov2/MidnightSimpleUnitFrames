@@ -404,9 +404,11 @@ end
 local function ConfirmResetHistorySession()
     local s = M.GetHistoryState and M.GetHistoryState() or {}
     if not (s.canResetAll and M.ResetHistorySession) then return end
+    local count = tonumber(s.sessionUndoCount)
+    if not count or count <= 0 then count = tonumber(s.undoCount) or 0 end
     M.ShowPrompt("MSUF2_RESET_HISTORY_SESSION_CONFIRM", {
         text = M.Format("Undo all changes made since the MSUF menu was opened?\n\nChanges undone: %d. Undo and redo are cleared afterwards.",
-            tonumber(s.undoCount) or 0),
+            count),
         accept = M.Tr("Undo all"),
         cancel = CANCEL or M.Tr("Cancel"),
         onAccept = function() M.ResetHistorySession() end,
@@ -792,6 +794,7 @@ local function InstallNavSearchScripts(search, searchPalette, HideSearchIntro, S
     search:HookScript("OnEditFocusGained", function(self)
         if self.HighlightText then self:HighlightText() end
         UpdateSearchPlaceholder(self)
+        if SearchBridge.WarmSearchIndex then SearchBridge.WarmSearchIndex() end
         local query = TrimText(self:GetText() or "")
         if query == "" then
             if not (searchPalette and searchPalette:ShowRecent()) then ShowSearchIntro() end
@@ -935,9 +938,17 @@ local function InstallNavReflow(parent, listScroll, list, created)
     end
 end
 local function CreateNavList(parent)
+    local historyDock = CreateHistoryControls(parent)
+    historyDock:ClearAllPoints()
+    historyDock:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", NAV_ITEM_X, 6)
+    local divider = PixelLayoutRegion(parent:CreateTexture(nil, "ARTWORK"))
+    divider:SetHeight(1)
+    divider:SetPoint("BOTTOMLEFT", historyDock, "TOPLEFT", 0, 5)
+    divider:SetPoint("BOTTOMRIGHT", historyDock, "TOPRIGHT", 0, 5)
+    divider:SetColorTexture(T.colors.borderSoft[1], T.colors.borderSoft[2], T.colors.borderSoft[3], 0.45)
     local listScroll = PixelLayoutRegion(CreateFrame("ScrollFrame", nil, parent))
     listScroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -76)
-    listScroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -NAV_SCROLL_GUTTER, 8)
+    listScroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -NAV_SCROLL_GUTTER, 76)
     local list = PixelLayoutRegion(CreateFrame("Frame", nil, listScroll))
     list:SetSize(NAV_W - NAV_SCROLL_GUTTER, 1)
     listScroll:SetScrollChild(list)
@@ -982,7 +993,6 @@ local function CreateNavList(parent)
             local btn = CreateNavButton(list, item.key, item.label, indent, item.availability)
             if item.group then M.navGroupForKey[item.key] = item.group end
             created[#created + 1] = { kind = "page", group = item.group, button = btn }
-            if item.key == "profiles" then created[#created + 1] = { kind = "history", frame = CreateHistoryControls(list) } end
         end
     end
     InstallNavReflow(parent, listScroll, list, created)

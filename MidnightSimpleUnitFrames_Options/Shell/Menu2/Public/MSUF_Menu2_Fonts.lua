@@ -247,6 +247,14 @@ local function NameShorteningSection(ctx, BuildNameShorteningControls, fontScope
         BuildUnitNameShortening(ctx, names, BuildNameShorteningControls, fontScopeReason, ActiveFontOverrideLabels)
     end
 end
+-- Structurally distinct Fonts page layouts: all 7 unit scopes share one page
+-- and rebind in place via M.Refresh; party and raid share the group layout.
+local function FontLayoutVariant()
+    local scope = CurrentFontScope()
+    if scope == "shared" or scope == "nameplates" then return scope end
+    if IsGFScope(scope) then return "group" end
+    return "unit"
+end
 local function BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
     local function RefreshFontsPage(reason)
         M.RequestRefresh(ctx, reason)
@@ -257,8 +265,13 @@ local function BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
         getValue = function() return CurrentFontScope() end,
         selectorWriteTargets = "general._fontScopeKey",
         setValue = function(v)
+            local beforeVariant = FontLayoutVariant()
             G()._fontScopeKey = NormalizeScopeKey(v)
-            if M.SelectPage then M.SelectPage(ctx.key) end
+            if FontLayoutVariant() ~= beforeVariant then
+                if M.SelectPage then M.SelectPage(ctx.key) end
+            else
+                RefreshFontsPage("fonts-scope-switch")
+            end
         end,
         hasOverride = function(value)
             return value ~= "shared" and ScopeHasOverride(value, "fontOverride")
@@ -300,6 +313,7 @@ local function BuildGlobalFont(ctx, font, sample)
     local RefreshFontPreview
     local family = Rows.family
     local familyRow = FontRow(family, Meta)
+    if familyRow[4] then familyRow[4][4] = { searchable = true } end
     familyRow.set = function(v)
         family.set(v)
         RefreshFontPreview()
@@ -510,6 +524,10 @@ local function BuildFontTextColors(ctx, colors, fontScopeReason)
         M.TrackRefresh(ctx, function()
             SetControlEnabled(gradientColors, FontTextColorModeGetFor(CurrentFontScope(), "hp") == "HEALTH")
         end)
+        if W.SetControlDisabledReason and W.SetValueReason then
+            W.SetControlDisabledReason(gradientColors, W.SetValueReason("Health text color", "Health Gradient",
+                function() return FontTextColorModeGetFor(CurrentFontScope(), "hp") == "HEALTH" end))
+        end
     end
     local colorControls = { nameColor, npcColor }
     if healthColor then colorControls[#colorControls + 1] = healthColor end
@@ -609,5 +627,5 @@ local function BuildFonts(ctx)
     Section("fonts_name_shortening", "Name Shortening", namesHeight, BuildNames)
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
-M.RegisterPage("opt_fonts", { title = "MSUF Fonts", build = BuildFonts, version = 6, variantKey = CurrentFontScope,
+M.RegisterPage("opt_fonts", { title = "MSUF Fonts", build = BuildFonts, version = 6, variantKey = FontLayoutVariant,
     viewStateKeys = { ["general._fontScopeKey"] = true } })

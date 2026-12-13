@@ -311,15 +311,17 @@ function UI.Button(parent, text, width, height, opts)
     local theme = UI.GetMenu2Theme()
     local btn
     if theme and theme.Button and not opts.forceFallback then
-        btn = theme.Button(parent, Tr(text or ""), width or 120, height or 24)
-        if opts.variant == "primary" and theme.SkinPrimaryButton then theme.SkinPrimaryButton(btn) end
-        if opts.variant == "danger" and theme.SkinDangerButton then theme.SkinDangerButton(btn) end
-        if opts.variant == "success" and theme.SkinSuccessButton then theme.SkinSuccessButton(btn) end
+        local btnOpts = {
+            role = opts.variant,
+            history = opts.skipHistory == true and false or nil,
+            active = opts.active == true or nil,
+        }
+        btn = theme.Button(parent, Tr(text or ""), width or 120, height or 24, btnOpts)
         if opts.solid then btn._msuf2SolidPill = true end
         if opts.skipHistory == true then btn._msuf2SkipHistoryCheckpoint = true end
         if opts.align == "CENTER" or opts.align == nil then CenterLabel(btn) end
         if opts.onClick then btn:SetScript("OnClick", opts.onClick) end
-        if opts.active ~= nil and btn.SetActive then btn:SetActive(opts.active) end
+        if opts.solid and btn.RefreshVisual then btn:RefreshVisual() end
         return btn
     end
 
@@ -647,4 +649,15 @@ function UI.IsPromptShown(key)
     local data, frame = promptData[key], promptFrames[key]
     if frame and frame:IsShown() then return true end
     return data ~= nil and data.which ~= nil and StaticPopup_FindVisible(data.which, data) ~= nil
+end
+function UI.HasOpenPrompt()
+    for _, frame in pairs(promptFrames) do
+        if frame and frame.IsShown and frame:IsShown() then return true end
+    end
+    for _, data in pairs(promptData) do
+        if data and data.which and StaticPopup_FindVisible and StaticPopup_FindVisible(data.which, data) ~= nil then
+            return true
+        end
+    end
+    return false
 end

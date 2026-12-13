@@ -334,7 +334,8 @@ local function BuildGameplayTimer(env, timer, stacked)
     -- controls[3] is the timer's "Lock position" toggle in both layouts above.
     AddLockTooltip(controls[3], "While unlocked, the Combat Timer stays visible out of combat as a movable 0:00 placeholder. Drag it with the mouse or nudge "
         .. "it with the arrow keys - with click-through enabled, hold ALT to drag. Lock it to freeze the position.")
-    BindSectionGates(env, { { enable = enable, controls = controls, on = function(g) return g.enableCombatTimer == true end } })
+    BindSectionGates(env, { { enable = enable, controls = controls, on = function(g) return g.enableCombatTimer == true end,
+        reason = W.TurnOnReason("Combat Timer", function() return Gameplay().enableCombatTimer == true end) } })
 end
 
 local STATE_ROWS = {
@@ -362,7 +363,8 @@ local function BuildGameplayState(env, state, stacked)
         .. "with the arrow keys. Lock it so the text only appears when entering or leaving combat.")
     AddGameplayTextInput(env, controls, enterInput, "combatStateEnterText")
     AddGameplayTextInput(env, controls, leaveInput, "combatStateLeaveText")
-    BindSectionGates(env, { { enable = enable, controls = controls, on = function(g) return g.enableCombatStateText == true end } })
+    BindSectionGates(env, { { enable = enable, controls = controls, on = function(g) return g.enableCombatStateText == true end,
+        reason = W.TurnOnReason("Combat Enter/Leave", function() return Gameplay().enableCombatStateText == true end) } })
 end
 
 local TOTEM_ROWS = {
@@ -419,11 +421,17 @@ local function BuildGameplayTotems(env, sec, stacked)
     AddRow(env, controls, sec, "playerTotemsAnchorTo", stacked and 30 or x1 + anchorW + anchorGap,
         stacked and -502 or fromY, anchorW)
     local SyncTotemPreviewButton = BindTotemActions(ctx, previewBtn, resetTotemBtn, env.apply)
+    local function NoTotemReason()
+        if not TotemFrameAvailable() then return M.Tr("Blizzard TotemFrame is not available on this client.") end
+    end
+    W.SetControlDisabledReason(enable, NoTotemReason)
     -- TotemFrame availability follows the same native frame as the runtime owner.
     BindSectionGates(env, {
         { enable = enable, controls = { previewBtn, resetTotemBtn }, enableOn = TotemFrameAvailable, on = TotemFrameAvailable,
             reason = "Blizzard TotemFrame is not available on this client." },
-        { controls = controls, on = function(g) return TotemFrameAvailable() and g.enablePlayerTotems == true end },
+        { controls = controls, on = function(g) return TotemFrameAvailable() and g.enablePlayerTotems == true end,
+            reason = W.ReasonChain(NoTotemReason,
+                W.TurnOnReason("Blizzard TotemFrame", function() return Gameplay().enablePlayerTotems == true end)) },
     }, SyncTotemPreviewButton)
 end
 
@@ -513,8 +521,11 @@ local function BuildGameplayCrosshair(env, cross, stacked)
     end
     -- The rows combine client availability and the user's master toggle.
     BindSectionGates(env, {
-        { enable = enable, controls = controls, on = function(g) return g.enableCombatCrosshair == true end },
-        { controls = meleeControls, on = MeleeRangeEnabled },
+        { enable = enable, controls = controls, on = function(g) return g.enableCombatCrosshair == true end,
+            reason = W.TurnOnReason("Combat Crosshair", function() return Gameplay().enableCombatCrosshair == true end) },
+        { controls = meleeControls, on = MeleeRangeEnabled,
+            reason = W.TurnOnReason("Crosshair: color by melee range to target (green=in range, red=out)",
+                function() return MeleeRangeEnabled(Gameplay()) end) },
         { controls = specSpellToggle, on = MeleeSpecEnabled,
             reason = "Specialization data is not available for this character yet." },
     }, previewRefresh)

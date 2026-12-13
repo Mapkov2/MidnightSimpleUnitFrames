@@ -341,10 +341,14 @@ function T.StyleCheckmark(checkButton)
         checkButton:_msuf2RefreshToggleFeedback(checkButton._msuf2ToggleHovered, checkButton._msuf2TogglePressed)
     end
 end
-function T.Panel(parent, name, bg, border)
+function T.Panel(parent, name, bg, border, surface)
     local f = PixelLayoutRegion(CreateFrame("Frame", name, parent, Template()))
-    T.ApplyBackdrop(f, bg or T.colors.panel, border or T.colors.borderSoft)
-    T.ApplyGradient(f, DynamicGradientFromColor(bg or T.colors.panel), { key = "_msuf2MaterialGradient" })
+    if surface then
+        T.ApplySurface(f, surface)
+    else
+        T.ApplyBackdrop(f, bg or T.colors.panel, border or T.colors.borderSoft)
+        T.ApplyGradient(f, DynamicGradientFromColor(bg or T.colors.panel), { key = "_msuf2MaterialGradient" })
+    end
     return f
 end
 -- Top, bottom, left and right edge lines: both anchor points, size setter and thickness.
@@ -352,26 +356,20 @@ local RECT_EDGE_SPECS = { { "TOPLEFT", "TOPRIGHT", "SetHeight", 1 }, { "BOTTOMLE
     { "TOPLEFT", "BOTTOMLEFT", "SetWidth", 1 }, { "TOPRIGHT", "BOTTOMRIGHT", "SetWidth", 1 } }
 local EDIT_BOX_NATIVE_SUFFIXES = WL "Left Right Middle Mid"
 local function HideNativeEditBoxArt(editBox)
+    if editBox._msuf2NativeEditHidden then return end
+    editBox._msuf2NativeEditHidden = true
     for _, suffix in ipairs(EDIT_BOX_NATIVE_SUFFIXES) do
         HideNativeArt(editBox[suffix] or NamedPart(editBox, suffix))
     end
 end
-function T.SkinEditBox(editBox)
-    if not editBox or editBox._msuf2EditSkinned then return editBox end
-    editBox._msuf2EditSkinned = true
-    HideNativeEditBoxArt(editBox)
-    local fontString = editBox.GetFontString and editBox:GetFontString() or nil
-    if editBox.GetRegions then
-        local regions = { editBox:GetRegions() }
-        for i = 1, #regions do
-            local region = regions[i]
-            if IsTextureRegion(region) and region ~= fontString then HideNativeArt(region) end
-        end
+local function EnsureEditBoxNativeParts(editBox)
+    if not editBox._msuf2EditBackdropApplied then
+        editBox._msuf2EditBackdropApplied = true
+        local shadow = T.colors.coreShadow or { 0.006, 0.016, 0.032 }
+        local rim = T.colors.borderSoft or T.colors.coreRim or { 0.070, 0.260, 0.390 }
+        T.ApplyBackdrop(editBox, { shadow[1], shadow[2], shadow[3], 0.760 }, { rim[1], rim[2], rim[3], 0.56 })
     end
-    local shadow = T.colors.coreShadow or { 0.006, 0.016, 0.032 }
-    local rim = T.colors.borderSoft or T.colors.coreRim or { 0.070, 0.260, 0.390 }
-    T.ApplyBackdrop(editBox, { shadow[1], shadow[2], shadow[3], 0.760 }, { rim[1], rim[2], rim[3], 0.56 })
-    if editBox.CreateTexture then
+    if not editBox._msuf2EditBg and editBox.CreateTexture then
         local bg = PixelLayoutLeaf(editBox:CreateTexture(nil, "BACKGROUND", nil, -6))
         bg:SetPoint("TOPLEFT", editBox, "TOPLEFT", 0, 0)
         bg:SetPoint("BOTTOMRIGHT", editBox, "BOTTOMRIGHT", 0, 0)
@@ -387,56 +385,73 @@ function T.SkinEditBox(editBox)
         end
         editBox._msuf2EditEdges = edges
     end
-    local function PaintEditBox(self, focused)
-        HideNativeEditBoxArt(self)
-        if MenuSkin.Surface(self, "input", PaintEditBox, focused, nil, 7) then return end
-        local enabled = not (self.IsEnabled and not self:IsEnabled())
-        local alpha = enabled and 1 or 0.60
-        local roundedFill = self._msuf2RoundedEditFill
-        local roundedEdge = self._msuf2RoundedEditEdge
-        local base = T.colors.coreShadow or { 0.006, 0.016, 0.032 }
-        local c = focused and T.colors.accent or T.colors.borderSoft
-        local a = (focused and 0.98 or 0.88) * alpha
+end
+local function PaintEditBox(self, focused)
+    HideNativeEditBoxArt(self)
+    if MenuSkin.Surface(self, "input", PaintEditBox, focused, nil, 7) then return end
+    local enabled = not (self.IsEnabled and not self:IsEnabled())
+    local alpha = enabled and 1 or 0.60
+    local roundedFill = self._msuf2RoundedEditFill
+    local roundedEdge = self._msuf2RoundedEditEdge
+    local base = T.colors.coreShadow or { 0.006, 0.016, 0.032 }
+    local c = focused and T.colors.accent or T.colors.borderSoft
+    local a = (focused and 0.98 or 0.88) * alpha
+    if roundedFill and roundedEdge then
+        local bg = self._msuf2RoundedEditColor or { base[1], base[2], base[3], 0.98 }
+        SetFillGradient(roundedFill, { bg[1] or 0.018, bg[2] or 0.024, bg[3] or 0.050, (bg[4] or 0.98) * alpha }, 0.10, -0.16)
+        roundedEdge:SetVertexColor(c[1], c[2], c[3], a)
+        if self.SetBackdropColor then self:SetBackdropColor(0, 0, 0, 0) end
+        if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0, 0, 0, 0) end
+        if self._msuf2EditBg and self._msuf2EditBg.Hide then self._msuf2EditBg:Hide() end
         local edges = self._msuf2EditEdges
-        if roundedFill and roundedEdge then
-            local bg = self._msuf2RoundedEditColor or { base[1], base[2], base[3], 0.98 }
-            SetFillGradient(roundedFill, { bg[1] or 0.018, bg[2] or 0.024, bg[3] or 0.050, (bg[4] or 0.98) * alpha }, 0.10, -0.16)
-            roundedEdge:SetVertexColor(c[1], c[2], c[3], a)
-            if self.SetBackdropColor then self:SetBackdropColor(0, 0, 0, 0) end
-            if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0, 0, 0, 0) end
-            if self._msuf2EditBg and self._msuf2EditBg.Hide then self._msuf2EditBg:Hide() end
-            if edges then
-                for i = 1, #edges do
-                    if edges[i].Hide then edges[i]:Hide() end
-                end
-            end
-            return
-        end
-        if self._msuf2EditBg then
-            local bg = { base[1], base[2], base[3], 0.98 * alpha }
-            ApplyTextureGradient(self._msuf2EditBg, "VERTICAL", ShadeColor(bg, 0.10, 1), ShadeColor(bg, -0.16, 1), false)
-        end
         if edges then
             for i = 1, #edges do
-                edges[i]:SetColorTexture(c[1], c[2], c[3], a)
+                if edges[i].Hide then edges[i]:Hide() end
             end
+        end
+        return
+    end
+    EnsureEditBoxNativeParts(self)
+    local edges = self._msuf2EditEdges
+    if self._msuf2EditBg then
+        local bg = { base[1], base[2], base[3], 0.98 * alpha }
+        ApplyTextureGradient(self._msuf2EditBg, "VERTICAL", ShadeColor(bg, 0.10, 1), ShadeColor(bg, -0.16, 1), false)
+    end
+    if edges then
+        for i = 1, #edges do
+            edges[i]:SetColorTexture(c[1], c[2], c[3], a)
+        end
+    end
+end
+local function OnEditBoxFocusChange(self, focused)
+    PaintEditBox(self, focused)
+    if self.SetBackdropBorderColor and not self._msuf2RoundedEditFill and not MenuSkin.Owns(self) then
+        local border = focused and T.colors.accent or T.colors.borderSoft
+        self:SetBackdropBorderColor(border[1], border[2], border[3], focused and 0.95 or border[4] or 1)
+    end
+end
+local EDIT_BOX_HOOKS = {
+    OnEditFocusGained = function(self) OnEditBoxFocusChange(self, true) end,
+    OnEditFocusLost = function(self) OnEditBoxFocusChange(self, false) end,
+    OnEnable = function(self) PaintEditBox(self, self.HasFocus and self:HasFocus()) end,
+    OnDisable = function(self) PaintEditBox(self, false) end,
+    OnShow = function(self) PaintEditBox(self, self.HasFocus and self:HasFocus()) end,
+}
+function T.SkinEditBox(editBox)
+    if not editBox or editBox._msuf2EditSkinned then return editBox end
+    editBox._msuf2EditSkinned = true
+    HideNativeEditBoxArt(editBox)
+    local fontString = editBox.GetFontString and editBox:GetFontString() or nil
+    if editBox.GetRegions then
+        local regions = { editBox:GetRegions() }
+        for i = 1, #regions do
+            local region = regions[i]
+            if IsTextureRegion(region) and region ~= fontString then HideNativeArt(region) end
         end
     end
     editBox._msuf2PaintEditBox = PaintEditBox
-    local fs = fontString
-    T.StyleFontString(fs, T.colors.text, 1)
-    local function OnFocusChange(self, focused)
-        PaintEditBox(self, focused)
-        if self.SetBackdropBorderColor and not self._msuf2RoundedEditFill and not MenuSkin.Owns(self) then
-            local border = focused and T.colors.accent or T.colors.borderSoft
-            self:SetBackdropBorderColor(border[1], border[2], border[3], focused and 0.95 or border[4] or 1)
-        end
-    end
-    editBox:HookScript("OnEditFocusGained", function(self) OnFocusChange(self, true) end)
-    editBox:HookScript("OnEditFocusLost", function(self) OnFocusChange(self, false) end)
-    editBox:HookScript("OnEnable", function(self) PaintEditBox(self, self.HasFocus and self:HasFocus()) end)
-    editBox:HookScript("OnDisable", function(self) PaintEditBox(self, false) end)
-    editBox:HookScript("OnShow", function(self) PaintEditBox(self, self.HasFocus and self:HasFocus()) end)
+    T.StyleFontString(fontString, T.colors.text, 1)
+    for script, handler in pairs(EDIT_BOX_HOOKS) do editBox:HookScript(script, handler) end
     PaintEditBox(editBox, false)
     return editBox
 end

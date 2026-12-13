@@ -178,7 +178,7 @@ end
 
 local function SetupChoices()
     local choices = {
-        { value = "current", label = Tr("Current profile") .. "  ·  " .. ActiveProfileName(), translate = false },
+        { value = "current", label = Tr("Current profile") .. "  -  " .. ActiveProfileName(), translate = false },
         { value = "default", label = "MSUF Default", name = "MSUF Default", translate = false },
     }
     local recommended
@@ -308,7 +308,11 @@ local function ContinueUnitFrameSetup(choices)
 end
 
 local function PreviewFullLayout(choices)
-    FinishUnitFrameSetup(choices, MSUF.SuiteLink.OpenInstaller)
+    -- A bare OpenInstaller() starts a new preset from the Dashboard. Here
+    -- Core has already applied the chosen frames, including MSUF Default.
+    FinishUnitFrameSetup(choices, function(presetKey)
+        return MSUF.SuiteLink.OpenInstaller(presetKey or "current")
+    end)
 end
 
 local function LeaveUnitFrameSetup()

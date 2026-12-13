@@ -55,13 +55,20 @@ end
 local activeLocaleIsEnglish
 local localeKeyCount = 0
 local MAX_TRACKED_LOCALE_KEYS = 8192 -- Diagnostics must not retain unlimited user/composed text.
+local localeKeys = M.localeKeys or {}
+M.localeKeys = localeKeys
 local function TrackLocaleKey(key, translated)
     -- Locale coverage is collected while UI text is resolved. This gives diagnostics a cheap
     -- way to list missing translations without a separate scan of every page file.
-    M.localeKeys = M.localeKeys or {}
-    if M.localeKeys[key] or localeKeyCount >= MAX_TRACKED_LOCALE_KEYS then return end
+    local keys = M.localeKeys
+    if not keys then
+        keys = {}
+        M.localeKeys = keys
+    end
+    localeKeys = keys
+    if keys[key] or localeKeyCount >= MAX_TRACKED_LOCALE_KEYS then return end
     localeKeyCount = localeKeyCount + 1
-    M.localeKeys[key] = true
+    keys[key] = true
     if activeLocaleIsEnglish == nil then
         activeLocaleIsEnglish = ENGLISH_LOCALES[ActiveLocale()] == true
     end
@@ -83,7 +90,9 @@ end
 local function Tr(text)
     if type(text) ~= "string" then return text end
     local translated = MSUF.Translate(text)
-    TrackLocaleKey(text, translated ~= text)
+    if not localeKeys[text] and localeKeyCount < MAX_TRACKED_LOCALE_KEYS then
+        TrackLocaleKey(text, translated ~= text)
+    end
     return translated
 end
 M.Tr = Tr

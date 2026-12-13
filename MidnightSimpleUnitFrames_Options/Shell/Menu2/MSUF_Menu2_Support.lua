@@ -168,7 +168,7 @@ local function ShowTooltipBody(self, widget, title, body, owner, titleColor, bod
     -- A disabled control explains why; the reason rides on this tooltip.
     local Widgets = M.Widgets
     local reason = Widgets and Widgets.DisabledReasonText and Widgets.DisabledReasonText(widget)
-    if enabledFn and not enabledFn(self) then
+    if enabledFn and not enabledFn(self, widget) then
         if not reason then return end
         GameTooltip:SetOwner(self, owner)
         local resolved = ResolveTooltipText(title, self)
@@ -213,6 +213,16 @@ end
 local function SharedHideTooltip()
     if GameTooltip then GameTooltip:Hide() end
 end
+local function SetTooltipFields(target, widget, title, body, owner, titleColor, bodyColor, enabled, titleAsLine)
+    target._msuf2TTList = nil
+    target._msuf2TTWidget = widget ~= target and widget or nil
+    target._msuf2TTTitle, target._msuf2TTBody = title, body
+    target._msuf2TTOwner = owner ~= "ANCHOR_RIGHT" and owner or nil
+    target._msuf2TTTitleColor = titleColor ~= DEFAULT_TOOLTIP_TITLE_COLOR and titleColor or nil
+    target._msuf2TTBodyColor = bodyColor ~= DEFAULT_TOOLTIP_BODY_COLOR and bodyColor or nil
+    target._msuf2TTEnabled = enabled
+    target._msuf2TTTitleAsLine = titleAsLine or nil
+end
 local function WireTooltipTarget(target, widget, title, body, opts)
     local owner = opts.owner or "ANCHOR_RIGHT"
     local titleColor = opts.titleColor or DEFAULT_TOOLTIP_TITLE_COLOR
@@ -224,10 +234,12 @@ local function WireTooltipTarget(target, widget, title, body, opts)
             local list = target._msuf2TTList
             if not list then
                 list = { {
-                    widget = target._msuf2TTWidget, title = target._msuf2TTTitle, body = target._msuf2TTBody,
-                    owner = target._msuf2TTOwner, titleColor = target._msuf2TTTitleColor,
-                    bodyColor = target._msuf2TTBodyColor, enabled = target._msuf2TTEnabled,
-                    titleAsLine = target._msuf2TTTitleAsLine,
+                    widget = target._msuf2TTWidget or target, title = target._msuf2TTTitle, body = target._msuf2TTBody,
+                    owner = target._msuf2TTOwner or "ANCHOR_RIGHT",
+                    titleColor = target._msuf2TTTitleColor or DEFAULT_TOOLTIP_TITLE_COLOR,
+                    bodyColor = target._msuf2TTBodyColor or DEFAULT_TOOLTIP_BODY_COLOR,
+                    enabled = target._msuf2TTEnabled,
+                    titleAsLine = target._msuf2TTTitleAsLine == true,
                 } }
                 target._msuf2TTList = list
             end
@@ -236,10 +248,7 @@ local function WireTooltipTarget(target, widget, title, body, opts)
                 titleColor = titleColor, bodyColor = bodyColor, enabled = enabled, titleAsLine = titleAsLine,
             }
         else
-            target._msuf2TTList = nil
-            target._msuf2TTWidget, target._msuf2TTTitle, target._msuf2TTBody = widget, title, body
-            target._msuf2TTOwner, target._msuf2TTTitleColor, target._msuf2TTBodyColor = owner, titleColor, bodyColor
-            target._msuf2TTEnabled, target._msuf2TTTitleAsLine = enabled, titleAsLine
+            SetTooltipFields(target, widget, title, body, owner, titleColor, bodyColor, enabled, titleAsLine)
         end
         target._msuf2TooltipTarget = true
         if not target._msuf2TooltipHooked then
@@ -249,10 +258,7 @@ local function WireTooltipTarget(target, widget, title, body, opts)
         end
     elseif target.SetScript then
         target._msuf2TooltipTarget = true
-        target._msuf2TTList = nil
-        target._msuf2TTWidget, target._msuf2TTTitle, target._msuf2TTBody = widget, title, body
-        target._msuf2TTOwner, target._msuf2TTTitleColor, target._msuf2TTBodyColor = owner, titleColor, bodyColor
-        target._msuf2TTEnabled, target._msuf2TTTitleAsLine = enabled, titleAsLine
+        SetTooltipFields(target, widget, title, body, owner, titleColor, bodyColor, enabled, titleAsLine)
         target:SetScript("OnEnter", SharedShowTooltip)
         target:SetScript("OnLeave", SharedHideTooltip)
     end
@@ -1265,19 +1271,20 @@ function M.TrackCollapsibleRefresh(ctx, section, refresh)
 end
 local tips = {}
 for tip in ([[
-Bigger steps: Hold SHIFT while adjusting sliders to change values faster.|Fine tuning: Hold CTRL while adjusting sliders for smaller steps.|]] ..
+Bigger steps: Hold SHIFT (5x) or CTRL (10x) while clicking slider buttons to change values faster.|]] ..
+[[Wheel sliders: Hold SHIFT + Mouse Wheel over a slider for single-step adjustments.|]] ..
 [[Quick reset: If something feels off, try /msuf reset for frame positions.|]] ..
-[[Factory reset: Use Dashboard > Display & recovery > MSUF Factory Reset or /msuf fullreset confirm + /reload.|]] ..
-[[Edit Mode: Use Toggle Edit Mode to move frames quickly, then fine-tune with the position popup.
-Profiles safety: Create a new profile before big experiments so you can switch back instantly.|]] ..
+[[Factory reset: Use Dashboard > Display and recovery > MSUF Factory Reset or /msuf fullreset confirm + /reload.|]] ..
+[[Edit Mode: Use Edit Mode to move frames quickly, then fine-tune with the position popup.|]] ..
+[[Profiles safety: Create a new profile before big experiments so you can switch back instantly.|]] ..
 [[Colors: The Colors tab lets you customize fonts, bars, castbars and highlights.|]] ..
 [[Gameplay: The Gameplay tab contains extra UI tools and warnings you can enable or disable.|]] ..
-[[Recommended: Sensei Resource Bar pairs well with MSUF for clean resource tracking.|]] ..
-[[UI scale tip: MSUF has its own UI scale, separate from Blizzard global UI scale.
-Troubleshoot: If visuals do not update, a quick /reload fixes most UI state issues.|]] ..
+[[UI scale tip: MSUF has its own UI scale, separate from Blizzard global UI scale.|]] ..
+[[Troubleshoot: If visuals do not update, a quick /reload fixes most UI state issues.|]] ..
 [[Readability: Slightly larger fonts often help more than bigger frames.|]] ..
 [[During development of MSUF Unhalted, R41z0r and other addon developers helped out.|]] ..
-[[Danders is a strong Party/Raidframe addon and works well with MSUF.|Community: If you like MSUF, share it with a friend.
+[[Danders is a strong Party/Raidframe addon and works well with MSUF.|]] ..
+[[Community: If you like MSUF, share it with a friend.
 ]]):gmatch("[^|]+") do
     tips[#tips + 1] = (tip:gsub("^%s+", ""):gsub("%s+$", ""))
 end
@@ -1444,7 +1451,8 @@ M.TrimText = TrimText
 local findPageEntryWalk = {}
 function M.FindPageEntry(widget)
     local count = 0
-    while widget do
+    local stopFrame, uiParent = M.frame, UIParent
+    while widget and widget ~= stopFrame and widget ~= uiParent do
         local entry = widget._msuf2PageEntry
         if entry then
             for i = 1, count do

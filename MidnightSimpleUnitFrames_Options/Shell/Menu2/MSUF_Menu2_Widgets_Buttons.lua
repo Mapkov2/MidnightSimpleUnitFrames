@@ -59,6 +59,7 @@ ApplyTopActionButtonVisual = function(btn, hover)
     local br = surfaceActive and btn._msuf2TopActiveBorder or (hover and btn._msuf2TopHoverBorder or btn._msuf2TopBorder)
     local tx = btn._msuf2TopActive and btn._msuf2TopActiveText or btn._msuf2TopText
     local mul = hover and 1.03 or 1
+    if not btn._msuf2Fill and T.EnsureButtonParts then T.EnsureButtonParts(btn) end
     if btn._msuf2Fill then
         local fill = { min(bg[1] * mul, 1), min(bg[2] * mul, 1), min(bg[3] * mul, 1), bg[4] or 1 }
         if T.SetFillGradient then T.SetFillGradient(btn._msuf2Fill, fill, 0.07, -0.26) else btn._msuf2Fill:SetVertexColor(fill[1],
@@ -68,12 +69,35 @@ ApplyTopActionButtonVisual = function(btn, hover)
     if btn._msuf2Label then btn._msuf2Label:SetTextColor(tx[1], tx[2], tx[3], tx[4] or 1) end
     if btn._msuf2TopStripe then btn._msuf2TopStripe:SetShown(btn._msuf2TopActive and not btn._msuf2SelectionMotion) end
 end
-local TOP_BUTTON_HOOKS = { OnEnter = function(self) ApplyTopActionButtonVisual(self, true) end, OnLeave = function(self) ApplyTopActionButtonVisual(self) end,
-    OnEnable = function(self) ApplyTopActionButtonVisual(self) end, OnDisable = function(self) ApplyTopActionButtonVisual(self) end }
-local function StyleTopButton(btn, style)
+local TOP_BUTTON_HOOKS = {
+    OnEnter = function(self)
+        if MSUF.MenuSkin and MSUF.MenuSkin.IsActive() then return end
+        ApplyTopActionButtonVisual(self, true)
+    end,
+    OnLeave = function(self)
+        if MSUF.MenuSkin and MSUF.MenuSkin.IsActive() then return end
+        ApplyTopActionButtonVisual(self)
+    end,
+    OnEnable = function(self)
+        self._msuf2Enabled = true
+        ApplyTopActionButtonVisual(self)
+    end,
+    OnDisable = function(self)
+        self._msuf2Enabled = false
+        ApplyTopActionButtonVisual(self)
+    end,
+}
+local function TopButtonSetActive(self, active)
+    self._msuf2TopActive = active and true or false
+    ApplyTopActionButtonVisual(self)
+end
+local function TopButtonSetEnabled(self, enabled)
+    if T.ApplyButtonEnabled(self, enabled) then ApplyTopActionButtonVisual(self) end
+end
+local function StyleTopButton(btn, style, initialActive)
     local defaults = RefreshTopActionButtonStyle()
     local s = style or defaults
-    btn._msuf2TopActive = false
+    btn._msuf2TopActive = initialActive == true
     btn._msuf2TopBg = s.bg or defaults.bg
     btn._msuf2TopBorder = s.border or defaults.border
     btn._msuf2TopText = s.textColor or defaults.textColor
@@ -97,18 +121,8 @@ local function StyleTopButton(btn, style)
         stripe:Hide()
         btn._msuf2TopStripe = stripe
     end
-    btn.SetActive = function(self, active)
-        self._msuf2TopActive = active and true or false
-        ApplyTopActionButtonVisual(self)
-    end
-    btn.SetEnabled = function(self, enabled)
-        if enabled then
-            if self.Enable then self:Enable() end
-        else
-            if self.Disable then self:Disable() end
-        end
-        ApplyTopActionButtonVisual(self)
-    end
+    btn.SetActive = TopButtonSetActive
+    btn.SetEnabled = TopButtonSetEnabled
     for script, handler in pairs(TOP_BUTTON_HOOKS) do btn:SetScript(script, handler) end
     ApplyTopActionButtonVisual(btn)
     return btn
@@ -117,14 +131,12 @@ M.Assign(W, {
     StyleTopActionButton = function(btn) return StyleTopButton(btn, TOP_ACTION_BUTTON_STYLE) end,
 })
 function W.RoleButton(parent, label, role, width, height)
-    local btn = (T.RoleButton and T.RoleButton(parent, label, role, width, height)) or T.Button(parent, label, width, height)
+    local btn = T.Button(parent, label, width, height, { role = role, deferVisual = true })
     role = tostring(role or "normal")
     return StyleTopButton(btn, TOP_ROLE_STYLES[role] or TOP_ACTION_BUTTON_STYLE)
 end
 function W.TopButton(parent, label, width, height, style, active)
-    local btn = StyleTopButton(T.Button(parent, label, width, height), style)
-    if active ~= nil and btn.SetActive then btn:SetActive(active) end
-    return btn
+    return StyleTopButton(T.Button(parent, label, width, height, { deferVisual = true }), style, active)
 end
 function W.GlobalStyleHeader(ctx, builder, title, subtitle, height)
     return nil, nil
@@ -332,14 +344,34 @@ do
             if region and region:GetParent() ~= host then region:SetParent(host) end
         end
     end
-    local function PaintSurface(driver, button, active)
+    local function PaintSurface(driver, button, active, force)
         local surface = driver.art
+        local skin = MSUF.MenuSkin
+        local skinActive = skin and skin.IsActive and skin.IsActive() == true or false
+        local skinGen = skin and skin.GetAppearanceGen and skin.GetAppearanceGen() or 0
+        local alpha = button:GetAlpha()
+        local changed = force == true
+            or surface._msuf2SurfaceSource ~= button
+            or surface._msuf2Active ~= active
+            or surface._msuf2TopActive ~= active
+            or surface._msuf2SurfaceSkinActive ~= skinActive
+            or surface._msuf2SurfaceSkinGen ~= skinGen
+            or surface._msuf2SurfaceAlpha ~= alpha
         for i = 1, #SURFACE_KEYS do
             local key = SURFACE_KEYS[i]
-            surface[key] = button[key]
+            local value = button[key]
+            if surface[key] ~= value then
+                surface[key] = value
+                changed = true
+            end
         end
+        if not changed then return end
+        surface._msuf2SurfaceSource = button
+        surface._msuf2SurfaceSkinActive = skinActive
+        surface._msuf2SurfaceSkinGen = skinGen
+        surface._msuf2SurfaceAlpha = alpha
         surface._msuf2Active, surface._msuf2TopActive = active, active
-        surface:SetAlpha(button:GetAlpha())
+        surface:SetAlpha(alpha)
         if button._msuf2TopBg then ApplyTopActionButtonVisual(surface)
         else surface:RefreshVisual() end
         surface._msuf2Label:Hide()
@@ -437,7 +469,7 @@ do
     local function NewMotion(parent, count, button)
         local driver = NewDriver(parent)
         driver:SetFrameLevel(button:GetFrameLevel() + 1)
-        driver.art = T.Button(driver, "", button:GetWidth(), button:GetHeight(), { history = false, noSearch = true })
+        driver.art = T.Button(driver, "", button:GetWidth(), button:GetHeight(), { history = false, noSearch = true, deferVisual = true })
         driver.art._msuf2MotionSurface = true
         driver.art._msuf2ControlPartOf = parent
         driver.art:EnableMouse(false)
@@ -629,12 +661,22 @@ do
         else
             local cached = button._msuf2LayerMotion
             if cached then cached.stale, cached.dirty = true, nil end
+            if region._msuf2MotionR == r and region._msuf2MotionG == g
+                and region._msuf2MotionB == b and region._msuf2MotionA == a then
+                return
+            end
             region._msuf2MotionR, region._msuf2MotionG, region._msuf2MotionB, region._msuf2MotionA = r, g, b, a
             region:SetColorTexture(r, g, b, a)
         end
     end
     local function ButtonFeedback(button, target)
-        if not button:IsVisible() or not button:IsEnabled() or T.ReducedMotionEnabled() then
+        -- When Suite Skin owns buttons, WoW renders native C++ HIGHLIGHT and
+        -- PUSHED textures directly; spawning a second skinned clone button on
+        -- hover would duplicate skin work for a 0.15-alpha overlay.
+        local skin = MSUF.MenuSkin
+        if (skin and skin.IsActive and skin.IsActive())
+            or not button:IsVisible() or not button:IsEnabled() or T.ReducedMotionEnabled()
+        then
             if button._msuf2ButtonMotion then button._msuf2ButtonMotion:Stop() end
             return
         end
@@ -671,8 +713,10 @@ do
         ButtonFeedback(button, button._msuf2MotionHover and 0.55 or 0)
     end
     local function ButtonReset(button)
+        local hadState = button._msuf2MotionHover or button._msuf2MotionPressed or button._msuf2Hover
         button._msuf2MotionHover, button._msuf2MotionPressed, button._msuf2Hover = nil, nil, nil
         if button._msuf2ButtonMotion then button._msuf2ButtonMotion:Stop() end
+        if not hadState then return end
         if button._msuf2TopBg then ApplyTopActionButtonVisual(button)
         elseif button.RefreshVisual then button:RefreshVisual() end
     end
@@ -715,7 +759,7 @@ do
         local restored = RestoreSelection(selection, button, driver)
         local changed = c[1].target ~= x or c[2].target ~= y or c[3].target ~= width or c[4].target ~= height
         c[1].target, c[2].target, c[3].target, c[4].target = x, y, width, height
-        PaintSurface(driver, button, true)
+        PaintSurface(driver, button, true, snap == true)
         driver.art:Show()
         if changed or snap or restored or not selection.seeded then
             StartMotion(driver, not restored and (snap or not selection.seeded))

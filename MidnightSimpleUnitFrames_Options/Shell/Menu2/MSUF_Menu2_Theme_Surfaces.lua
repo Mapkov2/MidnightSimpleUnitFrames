@@ -747,10 +747,113 @@ function T.ApplyNeonEdge(frame, kind, opts)
     ApplyPanelAssetDepth(frame, opts.variant or frame._msuf2GlassVariant or "card")
     return frame
 end
+local function StopNeonBeacon(frame)
+    local beacon = frame and frame._msuf2NeonBeacon
+    if not beacon then return end
+    if beacon._msuf2BeaconGroup and beacon._msuf2BeaconGroup.Stop then beacon._msuf2BeaconGroup:Stop() end
+    beacon:SetAlpha(0)
+    beacon:Hide()
+end
+local function BeaconAnchor(frame)
+    local parent = frame._msuf2ControlKind == "toggle" and frame.GetParent and frame:GetParent() or nil
+    if parent and parent._msuf2EditorRow and parent.IsVisible and parent:IsVisible() then return parent end
+    return frame
+end
+local function HookBeaconStop(frame, anchor)
+    if not frame._msuf2BeaconHooked and frame.HookScript then
+        frame._msuf2BeaconHooked = true
+        local function Stop() StopNeonBeacon(frame) end
+        frame:HookScript("OnHide", Stop)
+        if frame.HasScript and frame:HasScript("OnClick") then frame:HookScript("OnClick", Stop)
+        elseif frame.HasScript and frame:HasScript("OnMouseDown") then frame:HookScript("OnMouseDown", Stop) end
+    end
+    if anchor and anchor ~= frame and anchor.HookScript and not anchor._msuf2BeaconHideHooked then
+        anchor._msuf2BeaconHideHooked = true
+        anchor:HookScript("OnHide", function() StopNeonBeacon(frame) end)
+    end
+end
+local function EnsureNeonBeacon(frame, anchor)
+    local beacon = frame._msuf2NeonBeacon
+    if not beacon then
+        beacon = CreateFrame("Frame", nil, anchor)
+        beacon:EnableMouse(false)
+        local fill = PixelLayoutLeaf(beacon:CreateTexture(nil, "OVERLAY", nil, 6))
+        fill:SetTexture((T.media.superellipse) or WHITE8)
+        fill:SetAllPoints(beacon)
+        if fill.SetBlendMode then fill:SetBlendMode("ADD") end
+        beacon.fill = fill
+        local edges = {}
+        local specs = {
+            { "TOPLEFT", "TOPRIGHT", nil, 2 },
+            { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
+            { "TOPLEFT", "BOTTOMLEFT", 2, nil },
+            { "TOPRIGHT", "BOTTOMRIGHT", 2, nil },
+        }
+        for i = 1, 4 do
+            local edge = PixelLayoutLeaf(beacon:CreateTexture(nil, "OVERLAY", nil, 7))
+            edge:SetTexture(WHITE8)
+            edge:SetPoint(specs[i][1], beacon, specs[i][1], 0, 0)
+            edge:SetPoint(specs[i][2], beacon, specs[i][2], 0, 0)
+            if specs[i][3] then edge:SetWidth(specs[i][3]) else edge:SetHeight(specs[i][4]) end
+            edges[i] = edge
+        end
+        beacon.edges = edges
+        frame._msuf2NeonBeacon = beacon
+    elseif beacon:GetParent() ~= anchor then
+        beacon:SetParent(anchor)
+    end
+    beacon:ClearAllPoints()
+    beacon:SetPoint("TOPLEFT", anchor, "TOPLEFT", -3, 3)
+    beacon:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 3, -3)
+    beacon:SetFrameLevel((anchor:GetFrameLevel() or 0) + 12)
+    return beacon
+end
+local function PlayNeonBeacon(frame, color, opts)
+    local anchor = BeaconAnchor(frame)
+    local beacon = EnsureNeonBeacon(frame, anchor)
+    HookBeaconStop(frame, anchor)
+    local r, g, b = color[1] or 1, color[2] or 0.82, color[3] or 0.25
+    beacon.fill:SetVertexColor(r, g, b, opts.fillAlpha or 0.56)
+    for i = 1, 4 do beacon.edges[i]:SetVertexColor(r, g, b, 1) end
+    if beacon._msuf2BeaconGroup and beacon._msuf2BeaconGroup.Stop then beacon._msuf2BeaconGroup:Stop() end
+    if T.ReducedMotionEnabled() or not beacon.CreateAnimationGroup then
+        beacon:SetAlpha(0)
+        beacon:Hide()
+        return frame
+    end
+    local pulses = opts.pulses or 5
+    local group = beacon._msuf2BeaconGroup
+    if not group or beacon._msuf2BeaconPulses ~= pulses then
+        group = beacon:CreateAnimationGroup()
+        T.TrackMenuAnimationGroup(group)
+        local order = 1
+        for _ = 1, pulses do
+            ConfigureAlphaAnim(group:CreateAnimation("Alpha"), 0.14, 1, 0.15, "OUT", order)
+            order = order + 1
+            ConfigureAlphaAnim(group:CreateAnimation("Alpha"), 1, 0.14, 0.39, "IN_OUT", order)
+            order = order + 1
+        end
+        ConfigureAlphaAnim(group:CreateAnimation("Alpha"), 0.14, 0, 0.22, "OUT", order)
+        if group.SetScript then
+            group:SetScript("OnFinished", function()
+                beacon:SetAlpha(0)
+                beacon:Hide()
+            end)
+        end
+        beacon._msuf2BeaconGroup = group
+        beacon._msuf2BeaconPulses = pulses
+    end
+    beacon:SetAlpha(1)
+    beacon:Show()
+    group:Play()
+    return frame
+end
+T.StopNeonFlash = StopNeonBeacon
 function T.PlayNeonFlash(frame, kind, opts)
     if not (frame and frame.CreateTexture) then return frame end
     opts = opts or {}
     local color = NeonColor(kind, opts)
+    if opts.beacon or (opts.pulses and opts.pulses > 1) then return PlayNeonBeacon(frame, color, opts) end
     local flash = frame._msuf2NeonFlash
     if not flash then
         flash = PixelLayoutLeaf(frame:CreateTexture(nil, "OVERLAY", nil, 6))

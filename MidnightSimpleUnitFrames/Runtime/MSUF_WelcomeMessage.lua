@@ -1,11 +1,10 @@
---- One login line in the addon's own brand colors, printed without eagerly
---- loading the options addon: the title, the version and how to open MSUF.
+--- Login greeting in the addon's own brand colors, without loading Options.
 ---
 --- Gated by Global > Misc "Show welcome message" (general.showWelcomeMessage,
 --- default on). This is the only startup chat notice owned by MSUF.
 ---
 --- Cost profile: one PLAYER_LOGIN handler that drops both its event and its
---- script after the first dispatch, one 2s timer, one chat line. Nothing
+--- script after the first dispatch, one 2s timer, three chat lines. Nothing
 --- polls, nothing survives login, and no protected or layout write is involved.
 
 local addonName, MSUF = ...
@@ -21,7 +20,6 @@ local BRAND_SOFT = "|cffcce0ff"
 local MUTED = "|cffa8b4c7"
 local ACCENT = "|cffffd700"
 local STOP = "|r"
-local DOT = "\194\183"
 
 local Tr = MSUF.Translate
 
@@ -35,16 +33,27 @@ local function AddonVersion()
     return nil
 end
 
-local function WelcomeLine()
+local function WriteWelcome(write, chat)
     local line = BRAND .. "Midnight" .. STOP .. " " .. BRAND_SOFT .. "Simple Unit Frames" .. STOP
     local version = AddonVersion()
     if version then
         line = line .. " " .. MUTED .. "v" .. version .. STOP
     end
+    write(chat, line)
+    local patch = MSUF.Client.GameVersion
+    local thanks = BRAND .. Tr("Thank you for using MSUF.") .. STOP
+    if patch then
+        thanks = BRAND_SOFT .. format(Tr("Welcome to Patch %s"), patch) .. STOP .. " - " .. thanks
+    end
+    write(chat, thanks)
     --- `/msuf` closes its own color and reopens the muted one, so the rest of the
     --- hint keeps a single color regardless of how the client nests |r.
     local slash = ACCENT .. "/msuf" .. STOP .. MUTED
-    return line .. " " .. MUTED .. DOT .. " " .. format(Tr("Type %s to open MSUF."), slash) .. STOP
+    write(chat, MUTED .. format(Tr("Type %s to open the menu."), slash) .. STOP)
+end
+
+local function PrintLine(_, text)
+    print(text)
 end
 
 local function WelcomeEnabled()
@@ -59,9 +68,9 @@ local function ShowWelcomeMessage(force)
 
     local chat = DEFAULT_CHAT_FRAME
     if chat and type(chat.AddMessage) == "function" then
-        chat:AddMessage(WelcomeLine())
+        WriteWelcome(chat.AddMessage, chat)
     elseif type(print) == "function" then
-        print(WelcomeLine())
+        WriteWelcome(PrintLine)
     end
     return true
 end

@@ -279,6 +279,9 @@ local function CreateWindowControlButton(parent, kind, tooltipTitle, tooltipText
         PaintWindowControlButton(self, false, false)
     end)
     SetWindowControlIcon(btn, kind)
+    if (tooltipTitle or tooltipText) and M.AddTooltip then
+        M.AddTooltip(btn, tooltipTitle, tooltipText, { hook = true })
+    end
     return btn
 end
 

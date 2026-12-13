@@ -820,7 +820,7 @@ local function BuildNewCharacterDefaults(state)
     -- back to "Default" if the profile was deleted, so "None" is always safe.
     local newCharW = max(180, newCharCardW - 40)
     AP.Row(nil, newCharCard, { "dropdown", "advancedprofiles.newCharDrop.12", nil,
-        { "Default profile", function() return ProfileValues(true) end, newCharW },
+        { "Default profile", function() return ProfileValues(true) end, newCharW, { searchable = true } },
         bind = function(newCharDrop)
             newCharDrop._msuf2StableSearchLabel = "Default profile"
             MoveWidget(newCharDrop, newCharCard, 20, -78, newCharW)
@@ -842,7 +842,7 @@ local function BuildProfilePicker(state)
     local ctx = state.ctx
     local fieldW = max(180, state.currentCardW - 40)
     local profileDrop = AP.Row(nil, state.currentCard, { "dropdown", ProfilesMeta("active_profile.select").controlId, nil,
-        { "Active profile", {}, fieldW },
+        { "Active profile", {}, fieldW, { searchable = true } },
         bind = AP.NativeInput })
     -- The selected value is a profile name; search keeps the control name.
     profileDrop._msuf2StableSearchLabel = "Active profile"

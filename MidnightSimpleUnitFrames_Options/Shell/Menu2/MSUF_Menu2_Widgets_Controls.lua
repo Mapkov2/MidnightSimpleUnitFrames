@@ -6,7 +6,9 @@
 --- Split from MSUF_Menu2_Widgets.lua; loads after the context colors.
 
 local _, MSUF = ...
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/Menu2/MSUF_Menu2_Widgets_Controls.lua")
+local FILE = "Shell/Menu2/MSUF_Menu2_Widgets_Controls.lua"
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", FILE, MSUF.Util)
 local M = MSUF.MSUF2
 local T = M.Theme
 local W = M.Widgets
@@ -144,7 +146,7 @@ local function UseControlTexture(tex, texture)
     if not tex then return tex end
     tex:SetTexture(texture)
     tex:SetTexCoord(0, 1, 0, 1)
-    PixelLayoutRegion(tex, true)
+    if not tex._msufPixelLayoutExcluded or tex._msufPixelLayoutEnabled then PixelLayoutRegion(tex, true) end
     if tex.SetSnapToPixelGrid then tex:SetSnapToPixelGrid(false) end
     if tex.SetTexelSnappingBias then tex:SetTexelSnappingBias(0) end
     return tex
@@ -152,7 +154,7 @@ end
 local function ControlTexture(parent, key, layer, subLevel, texture)
     -- Excluded art from creation on: the plain wrapper would switch native
     -- rounding on only for UseControlTexture to switch it off again.
-    local tex = UseControlTexture(PixelLayoutRegion(parent:CreateTexture(nil, layer, nil, subLevel), true), texture)
+    local tex = UseControlTexture(PixelLayoutLeaf(parent:CreateTexture(nil, layer, nil, subLevel), true), texture)
     if key then parent[key] = tex end
     return tex
 end
@@ -440,7 +442,7 @@ local function CreateToggle(section, label, x, y, labelWidth)
     hoverFill:SetVertexColor(T.colors.accent[1], T.colors.accent[2], T.colors.accent[3], 1)
     hoverFill:SetAlpha(0)
     hoverFill:Hide()
-    local rowHover = PixelLayoutRegion(section:CreateTexture(nil, "BORDER", nil, 1))
+    local rowHover = PixelLayoutLeaf(section:CreateTexture(nil, "BORDER", nil, 1))
     rowHover:SetTexture((T.media and T.media.superellipse) or "Interface\\Buttons\\WHITE8X8")
     if rowHover.SetTexCoord then rowHover:SetTexCoord(0, 1, 0, 1) end
     rowHover:SetVertexColor(T.colors.accent[1], T.colors.accent[2], T.colors.accent[3], 1)
@@ -785,6 +787,24 @@ local function SetScopeBarCompact(bar, compact)
         T.SetTranslatedText(btn._msuf2Label, text)
     end
 end
+local function PlaceScopeButtons(section, bar, startX, centerY, maxRight, rowStep, gap, hasOverride, compact, measure)
+    local x, y, rows = startX, centerY, 1
+    for i = 1, #bar.buttons do
+        local btn = bar.buttons[i]
+        if measure then btn._msuf2BaseWidth = ScopeButtonWidth(bar.values[i], hasOverride, compact, btn) end
+        local buttonW = math.min(math.max(1, maxRight - startX), btn._msuf2BaseWidth)
+        btn:SetWidth(buttonW)
+        if x > startX and x + buttonW > maxRight then
+            x = startX
+            y = y - rowStep
+            rows = rows + 1
+        end
+        btn:ClearAllPoints()
+        btn:SetPoint("LEFT", section, "TOPLEFT", x, y)
+        x = x + buttonW + gap
+    end
+    return rows, y
+end
 -- A retained page only reflows on a resize, so a scope bar wraps its buttons
 -- again for its new width, and its section grows or shrinks by the rows it
 -- gained or lost.
@@ -802,21 +822,8 @@ local function ReflowScopeBar(ctx, section, bar, layout, measure)
             SetScopeBarCompact(bar, compact)
         end
     end
-    local x, y, rows = startX, layout.centerY, 1
-    for i = 1, #bar.buttons do
-        local btn = bar.buttons[i]
-        if measure then btn._msuf2BaseWidth = ScopeButtonWidth(bar.values[i], layout.hasOverride, layout.compact, btn) end
-        local buttonW = math.min(math.max(1, maxRight - startX), btn._msuf2BaseWidth)
-        btn:SetWidth(buttonW)
-        if x > startX and x + buttonW > maxRight then
-            x = startX
-            y = y - rowStep
-            rows = rows + 1
-        end
-        btn:ClearAllPoints()
-        btn:SetPoint("LEFT", section, "TOPLEFT", x, y)
-        x = x + buttonW + gap
-    end
+    local rows, y = PlaceScopeButtons(section, bar, startX, layout.centerY, maxRight, rowStep, gap,
+        layout.hasOverride, layout.compact, measure)
     local metrics, oldBottom, grow = layout.metrics, bar._msuf2BottomY, (rows - bar._msuf2Rows) * rowStep
     metrics.rows, metrics.lastRowCenterY = rows, y
     metrics.bottomY = y - math.floor(layout.buttonHeight * 0.5 + 0.5)
@@ -829,9 +836,44 @@ local function ReflowScopeBar(ctx, section, bar, layout, measure)
         GrowScopeSection(ctx, section, grow)
     end
 end
+local function RefreshScopeBarLabels(ctx, section, bar, metrics, gap, hasOverride, read)
+    if type(read) ~= "function" then return false end
+    local changed = false
+    for i = 1, #bar.buttons do
+        local item, btn = bar.values[i], bar.buttons[i]
+        if item and btn then
+            local nextText = Tr(read(item.value) or item.value or "")
+            local prevText = item.text ~= nil and item.text or item.label
+            if nextText ~= prevText or (item.label ~= nil and nextText ~= item.label) then
+                item.text = nextText
+                if item.label ~= nil then item.label = nextText end
+                if btn._msuf2ScopeText then btn._msuf2ScopeText = nextText end
+                local shown = btn._msuf2ScopeOverride and (nextText .. " *") or nextText
+                if btn._msuf2Label then T.SetTranslatedText(btn._msuf2Label, shown)
+                elseif btn.SetText then btn:SetText(shown) end
+                changed = true
+            end
+        end
+    end
+    if changed then
+        if bar._msuf2ScopeLayout then
+            ReflowScopeBar(ctx, section, bar, bar._msuf2ScopeLayout, true)
+        else
+            local rows, y = PlaceScopeButtons(section, bar, metrics.startX, metrics.centerY, metrics.maxRight,
+                metrics.rowStep, gap, hasOverride, bar._msuf2Compact, true)
+            local bottomY = y - math.floor(metrics.buttonHeight * 0.5 + 0.5)
+            metrics.rows, metrics.lastRowCenterY, metrics.bottomY = rows, y, bottomY
+            bar._msuf2Rows, bar._msuf2BottomY, bar._msuf2LastRowCenterY = rows, bottomY, y
+            bar:SetHeight(math.abs(bottomY) + 6)
+            W.RefreshSelectionMotion(bar, true)
+        end
+    end
+    return changed
+end
 function W.ScopeOverrideBar(ctx, section, opts)
     opts = opts or {}
     local values = opts.values or {}
+    local hasOverride = type(opts.hasOverride) == "function" and opts.hasOverride or nil
     local centerY = opts.centerY or -28
     local labelX = opts.labelX or T.spacing.lg
     local labelW = opts.labelWidth or 64
@@ -851,7 +893,7 @@ function W.ScopeOverrideBar(ctx, section, opts)
         width = sectionW,
         maxRight = maxRight,
         startX = startX,
-        hasOverride = opts.hasOverride,
+        hasOverride = hasOverride,
         compactWhenWrapped = opts.compactWhenWrapped,
     })
     local label = T.Font(section, opts.labelFont or "GameFontHighlightSmall", opts.label or "Editing:", opts.labelColor or T.colors.text, "control")
@@ -874,13 +916,14 @@ function W.ScopeOverrideBar(ctx, section, opts)
     local x, y = startX, centerY
     for i = 1, #values do
         local item = values[i]
-        local preferred = ScopeButtonWidth(item, opts.hasOverride, metrics.compact)
+        local preferred = ScopeButtonWidth(item, hasOverride, metrics.compact)
         local width = math.min(math.max(1, maxRight - startX), preferred)
         if x > startX and x + width > maxRight then
             x = startX
             y = y - rowStep
         end
-        local btn = T.StyleTabButton(T.Button(section, item.text or item.label or item.value or "", width, buttonH, { history = false }))
+        local btn = T.Button(section, item.text or item.label or item.value or "", width, buttonH,
+            { history = false, noSearch = true, tab = true, fontRole = "control" })
         -- The logical ScopeOverrideBar owns search/catalog identity and values.
         -- Child buttons are implementation details; registering both creates
         -- duplicate/unknown controls for one selection.
@@ -888,7 +931,6 @@ function W.ScopeOverrideBar(ctx, section, opts)
         btn:SetPoint("LEFT", section, "TOPLEFT", x, y)
         btn._msuf2Value = item.value
         btn._msuf2BaseWidth = preferred
-        if btn.RefreshVisual then btn:RefreshVisual() end
         -- A scope switch the page stores in the profile stays undoable; a
         -- click on the scope already shown records nothing.
         btn:SetScript("OnClick", function(self)
@@ -898,7 +940,7 @@ function W.ScopeOverrideBar(ctx, section, opts)
         end)
         -- Scope bars that know per-scope overrides mark a departing scope with
         -- a " *" text cue (not color alone) and say so on hover.
-        if type(opts.hasOverride) == "function" and item.value ~= "shared" then
+        if hasOverride and item.value ~= "shared" then
             btn._msuf2ScopeText = Tr(item.text or item.label or item.value or "")
             if M.AddTooltip then M.AddTooltip(btn, item.text or item.label or item.value, W.ScopeOverrideTooltipBody, { hook = true }) end
         elseif item.compactText and item.compactText ~= item.text and M.AddTooltip then
@@ -913,7 +955,7 @@ function W.ScopeOverrideBar(ctx, section, opts)
     if metrics.compact then SetScopeBarCompact(bar, true) end
     if ctx and ctx.AddResizeCallback then
         local layout = { width = sectionW, inset = sectionW - maxRight, startX = startX, gap = gap, rowStep = rowStep,
-            centerY = centerY, buttonHeight = buttonH, metrics = metrics, hasOverride = opts.hasOverride,
+            centerY = centerY, buttonHeight = buttonH, metrics = metrics, hasOverride = hasOverride,
             compactWhenWrapped = opts.compactWhenWrapped == true, compact = metrics.compact }
         bar._msuf2ScopeLayout = layout
         ctx:AddResizeCallback(function() ReflowScopeBar(ctx, section, bar, layout) end)
@@ -941,13 +983,17 @@ function W.ScopeOverrideBar(ctx, section, opts)
     function bar:GetLayoutMetrics()
         return metrics
     end
+    function bar:RefreshLabels(getText)
+        return RefreshScopeBarLabels(ctx, section, self, metrics, gap, hasOverride, getText or opts.getText)
+    end
     function bar:Refresh()
+        if opts.getText then self:RefreshLabels() end
         local value = self:GetValue()
         for i = 1, #self.buttons do
             local btn = self.buttons[i]
             local active = btn._msuf2Value == value
             local override = false
-            if type(opts.hasOverride) == "function" then override = opts.hasOverride(btn._msuf2Value) and true or false end
+            if hasOverride then override = hasOverride(btn._msuf2Value) and true or false end
             local nextOverride = (not active) and override or false
             if btn._msuf2Active ~= active or btn._msuf2Override ~= nextOverride then
                 btn._msuf2Override = nextOverride
@@ -1166,9 +1212,10 @@ local function WireSliderPointerInput(slider, minus, plus)
         if IsShiftKeyDown and IsShiftKeyDown() then return 5 end
         return 1
     end
-    local function StepBy(direction)
+    local function StepBy(direction, wheel)
         if slider.IsEnabled and not slider:IsEnabled() then return end
-        local amount = (tonumber(slider._msuf2Step) or 1) * StepMultiplier() * direction
+        local mult = wheel and ((IsControlKeyDown and IsControlKeyDown()) and 5 or 1) or StepMultiplier()
+        local amount = (tonumber(slider._msuf2Step) or 1) * mult * direction
         slider:SetValue(ClampToSlider((tonumber(slider:GetValue()) or 0) + amount))
     end
     local function SliderValueFromCursor()
@@ -1236,7 +1283,7 @@ local function WireSliderPointerInput(slider, minus, plus)
         if not delta or delta == 0 then return end
         if IsShiftKeyDown and IsShiftKeyDown() then
             if self.SetPropagateMouseWheel then self:SetPropagateMouseWheel(false) end
-            StepBy(delta > 0 and 1 or -1)
+            StepBy(delta > 0 and 1 or -1, true)
         elseif self.SetPropagateMouseWheel then
             self:SetPropagateMouseWheel(true)
         else
@@ -1445,7 +1492,8 @@ function W.Segment(section, label, values, width, opts)
     holder._msuf2WrapTabs = opts and opts.wrap
     for i, item in ipairs(holder.values) do
         local caption = item.text or tostring(item.value)
-        local btn = T.StyleTabButton(T.Button(holder, caption, item.width, 26, { history = false }))
+        local btn = T.Button(holder, caption, item.width, 26,
+            { history = false, noSearch = true, tab = true, fontRole = "control" })
         -- A Segment is one logical control. Its option buttons are visual
         -- parts and must not become duplicate catalog records.
         MarkControlPart(btn, holder)
@@ -1502,12 +1550,17 @@ function W.SegmentTabs(ctx, parent, opts)
         RefreshTabs()
         if opts.afterSet then opts.afterSet(tab) end
     end
+    local markedExactTab = false
     for key, frame in pairs(frames) do
         frame._msuf2ExactTabView = { kind = opts.stateKey or "menuTab", value = key, select = function(tab)
             if opts.set then opts.set(tab)
             elseif opts.stateKey then M.SetMenuStateValue(opts.stateKey, tab) end
             RefreshTabs(true)
         end }
+        markedExactTab = true
+    end
+    if markedExactTab and M.RuntimeControlCatalog and M.RuntimeControlCatalog.NoteExactTabView then
+        M.RuntimeControlCatalog.NoteExactTabView()
     end
     segment = W.Segment(parent, opts.label, opts.values, opts.width, opts)
     W.MoveWidget(segment, parent, opts.x or 0, opts.y or 0, opts.width, opts.titleJustify or "LEFT")

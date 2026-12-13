@@ -418,6 +418,10 @@ local function BuildDashboardChangelog(parent, opts, ctx)
     parent._msuf2DashboardOpen, parent._msuf2PaintDisclosure = open, PaintHeader
     header:SetScript("OnClick", function()
         ToggleDashboardDisclosure("dashboardChangelogOpen")
+        if M.dashboardChangelogOpen == true and M.MarkChangelogSeen then
+            M.MarkChangelogSeen()
+            if M.RefreshSeeNewFeaturesBadge then M.RefreshSeeNewFeaturesBadge() end
+        end
     end)
     header:SetScript("OnEnter", function()
         PaintHeader(parent._msuf2DashboardOpen, true)
@@ -711,11 +715,11 @@ local function ToggleEditMode()
         return
     end
     MSUF.Require("MSUF_SetMSUFEditModeDirect", FILE)(not active, not active and M.ActiveEditUnitKey() or nil)
+    if not active and M.ParkMenuForEditMode() then return end
     RefreshMenuFramePrioritySafe()
     C_Timer.After(0, RefreshMenuFramePrioritySafe)
     RefreshDashboardEditModeButtonSafe()
     RefreshDashboardFrameStatus()
-    if not active then M.ParkMenuForEditMode() end
 end
 local function SetSliderValueSafe(slider, value)
     if not (slider and slider.SetValue) then return end
@@ -873,8 +877,8 @@ function Dashboard.BuildSearchInput(hero, x, y, w, h)
     input:SetSize(w, h)
     input:EnableMouse(true)
     input:SetAutoFocus(false)
-    input:SetMaxLetters(60)
-    input:SetTextInsets(10, 10, 0, 0)
+    input:SetMaxLetters(120)
+    input:SetTextInsets(10, 24, 0, 0)
     T.SkinEditBox(input)
     T.StyleFontString(input, T.colors.text, 2)
     input._msuf2RoundedEditFill, input._msuf2RoundedEditEdge =
@@ -882,7 +886,7 @@ function Dashboard.BuildSearchInput(hero, x, y, w, h)
     input:_msuf2PaintEditBox(false)
     local hint = PixelLayoutRegion(input:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
     hint:SetPoint("LEFT", input, "LEFT", 11, 0)
-    hint:SetPoint("RIGHT", input, "RIGHT", -10, 0)
+    hint:SetPoint("RIGHT", input, "RIGHT", -24, 0)
     hint:SetJustifyH("LEFT")
     hint:SetWordWrap(false)
     T.StyleFontString(hint, T.colors.searchPlaceholder or T.colors.muted, 2)
@@ -894,9 +898,18 @@ function Dashboard.BuildSearchInput(hero, x, y, w, h)
         bridge.ScheduleSearchInputQuery(input, query, false, function(latest) palette:Refresh(latest, false) end)
         palette:Refresh(query, M.searchResultsPending == true)
     end
+    if M.AttachSearchClearButton then
+        M.AttachSearchClearButton(input, function(box)
+            bridge.UpdateSearchPlaceholder(box)
+            palette:Hide()
+            bridge.ScheduleSearchInputQuery(box, "", false)
+            if box:HasFocus() then palette:ShowRecent() end
+        end)
+    end
     local function Submit()
         local query = M.TrimText(input:GetText() or "")
         if query == "" then
+            if palette:SubmitRecent() then return end
             input:SetFocus()
             return
         end
@@ -904,26 +917,47 @@ function Dashboard.BuildSearchInput(hero, x, y, w, h)
     end
     input:SetScript("OnTextChanged", function(self, userInput)
         bridge.UpdateSearchPlaceholder(self)
-        if userInput then ShowMatches() end
+        if self._msuf2SyncClearButton then self._msuf2SyncClearButton() end
+        if self._msuf2SearchInternal then return end
+        local query = M.TrimText(self:GetText() or "")
+        if userInput or query ~= "" then ShowMatches() end
+        if query == "" and self:HasFocus() then palette:ShowRecent() end
     end)
     input:HookScript("OnEditFocusGained", function(self)
         bridge.UpdateSearchPlaceholder(self)
-        if M.TrimText(self:GetText() or "") ~= "" then ShowMatches() end
+        if bridge.WarmSearchIndex then bridge.WarmSearchIndex() end
+        if M.TrimText(self:GetText() or "") == "" then
+            palette:ShowRecent()
+        else
+            ShowMatches()
+        end
     end)
-    input:HookScript("OnEditFocusLost", bridge.UpdateSearchPlaceholder)
+    input:HookScript("OnEditFocusLost", function(self)
+        bridge.UpdateSearchPlaceholder(self)
+        local query = M.TrimText(self:GetText() or "")
+        if query ~= "" and M.searchResultsQuery == query and #(M.searchResults or {}) > 0 then
+            bridge.RememberSearchQuery(query)
+        end
+    end)
     input:SetScript("OnArrowPressed", function(_, key)
         if key == "UP" or key == "DOWN" then palette:MoveSelection(key == "UP" and -1 or 1) end
     end)
     input:SetScript("OnEnterPressed", Submit)
     input:SetScript("OnEscapePressed", function(self)
+        self._msuf2SearchInternal = true
         self:SetText("")
+        self._msuf2SearchInternal = nil
+        if self._msuf2SyncClearButton then self._msuf2SyncClearButton() end
         palette:Hide()
         self:ClearFocus()
     end)
     -- The start page opens empty again, like the Assistant input after a send.
     hero:HookScript("OnHide", function()
         if palette:IsShown() then palette:Hide() end
+        input._msuf2SearchInternal = true
         input:SetText("")
+        input._msuf2SearchInternal = nil
+        if input._msuf2SyncClearButton then input._msuf2SyncClearButton() end
     end)
     return input, Submit
 end

@@ -592,6 +592,23 @@ end
 assert(table.concat(imported, ",") == "Suite Test Preset=!test,Suite Test Preset=!test", "a Suite exit dropped the picked preset")
 assert(table.concat(handed, ",") == "installer:suite-test,continue:suite-test", "Suite Setup did not receive the picked preset key")
 assert(reloads == 3 and cues == 6, "a Suite exit reloaded or missed its cue")
+-- An explicit non-factory choice must remain distinguishable from a plain Dashboard launch.
+-- The menu fixture has no native factory decoder. As above, record creation and switching.
+mw.env.MSUF_CreateProfile = function(name) created[#created + 1] = name return true end
+mw.env.MSUF_SwitchProfile = function(name) switched[#switched + 1] = name return true end
+for _, choice in ipairs({ "current", "default" }) do
+    assert(M.Open("home"))
+    assert(M.OpenUnitFrameSetup())
+    Settle()
+    SelectStyle("Preset", choice)
+    local before = #handed
+    assert(Button("Preview a complete layout")):Click()
+    Settle()
+    assert(#handed == before + 1 and handed[#handed] == "installer:current",
+        choice .. " frame selection was mistaken for a Dashboard launch: " .. tostring(handed[#handed]))
+end
+assert(#created == 2 and created[2] == "MSUF Default" and switched[2] == created[2])
+mw.env.MSUF_CreateProfile, mw.env.MSUF_SwitchProfile = createProfile, switchProfile
 -- Leaving the card while Suite Setup is still owed says where it waits.
 local said, statusFeedback = {}, M.ShowStatusFeedback
 M.ShowStatusFeedback = function(text) said[#said + 1] = text end

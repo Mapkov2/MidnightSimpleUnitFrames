@@ -122,7 +122,7 @@ local function Timeline(ctx, section, width)
         local label = point.automatic and M.Tr(point.label) or point.label
         local stamp = point.time and date("%Y-%m-%d %H:%M", point.time) or tostring(point.id)
         names[point.id] = label
-        values[#values + 1] = { value = point.id, text = stamp .. " · " .. label, translate = false }
+        values[#values + 1] = { value = point.id, text = stamp .. " - " .. label, translate = false }
     end
     Drop(ctx, section, "Saved versions", "version.select", values, function() return state.point end,
         function(value) state.point = value end, 220, -92, math.max(160, width - 240))
@@ -156,7 +156,10 @@ local function ReviewRows(ctx, section, width)
         end
     end
     Input(section, "Find a changed setting", "review.find", 20, -146, width - 40, state.changeQuery,
-        function(value) state.changeQuery = value end)
+        function(value)
+            state.changeQuery = value
+            Refresh()
+        end)
     Button(section, "Filter changes", "review.filter", 20, -201, Refresh)
     Drop(ctx, section, "Changes to review", "review.change", values, function() return state.change end,
         function(value) state.change = value Refresh() end, 20, -249, width - 40)
@@ -224,12 +227,24 @@ local function Accessibility(ctx, builder, width)
     ReviewRows(ctx, section, width)
 end
 local function Display(ctx, section, width)
-    local values = {}
-    for _, entry in ipairs((M.EnsureDB().profileVariants or {}).entries or {}) do
+    local entries = (M.EnsureDB().profileVariants or {}).entries or {}
+    local values, byName = {}, {}
+    for _, entry in ipairs(entries) do
         values[#values + 1] = { value = entry.name, text = entry.name, translate = false }
+        byName[entry.name] = entry
     end
     Drop(ctx, section, "Profile variant", "display.variant", values, function() return state.variant end,
-        function(value) state.variant = value end, 20, -30, width - 40)
+        function(value)
+            state.variant = value
+            local entry = byName[value]
+            local cond = entry and entry.conditions
+            local disp = cond and cond.display
+            state.width = tostring(disp and disp.minWidth or 0)
+            state.aspect = tostring(disp and disp.minAspect or 0)
+            state.maxWidth = tostring(disp and disp.maxWidth or 32000)
+            state.maxAspect = tostring(disp and disp.maxAspect or 8)
+            Refresh()
+        end, 20, -30, width - 40)
     Input(section, "Minimum display width (px)", "display.width", 20, -100, (width - 60) / 2, state.width or "0",
         function(value) state.width = value end)
     Input(section, "Minimum aspect ratio (width / height)", "display.aspect", (width + 20) / 2, -100,

@@ -15,8 +15,12 @@ local Tr = M.Tr
 local NO_MENU_FONT = {}
 local menuFontCache = {}
 local styledFontCache, styledMenuFontKey = {}, nil
+local verifiedFontPaths, templateDefaults = {}, {}
+local fontPageEntryByParent = setmetatable({}, { __mode = "k" })
+local settledMenuFontKey = nil
 local function EffectiveMenuFontKey()
-    local general = M.GetGeneralDB()
+    local db = MSUF_DB
+    local general = (db and db.general) or M.GetGeneralDB()
     if type(general) ~= "table" then return nil end
     if general.menuFontKey == "GLOBAL" then return general.fontKey end
     return general.menuFontKey
@@ -43,7 +47,7 @@ local function ResolveMenuFontPath(key, size, flags, role)
     return path
 end
 function T.ClearMenuFontCache()
-    menuFontCache, styledFontCache = {}, {}
+    menuFontCache, styledFontCache, verifiedFontPaths, settledMenuFontKey = {}, {}, {}, nil
 end
 -- FontStrings share resolved styles, while each string still verifies native
 -- readback. A caller changing SetFont directly is repaired on the next apply.
@@ -84,20 +88,30 @@ end
 local function TryApplyStyledFont(fs, font, size, flags)
     if type(font) ~= "string" or font == "" then return false end
     if not SetFontChecked(fs, font, size, flags) then return false end
+    if verifiedFontPaths[font] and not fs._msuf2DropdownDefaultFont then
+        return true, font, size, flags
+    end
     local actualFont, actualSize, actualFlags = fs:GetFont()
-    if FontApplicationMatches(font, size, flags, actualFont, actualSize, actualFlags) then
+    if (actualFont == font and actualSize == size and (actualFlags or "") == flags)
+        or FontApplicationMatches(font, size, flags, actualFont, actualSize, actualFlags) then
+        verifiedFontPaths[font] = true
         return true, actualFont, actualSize, actualFlags
     end
     return false
 end
 local function ApplyStyledFont(fs, force)
     if not (fs and fs.GetFont and fs.SetFont) then return false end
-    local font, size, flags = fs:GetFont()
-    if font and size and not fs._msuf2OrigFont then
-        fs._msuf2OrigFont, fs._msuf2OrigSize, fs._msuf2OrigFlags = font, size, flags
-    end
     local origFont = fs._msuf2OrigFont
-    if not origFont then return false end
+    local font, size, flags
+    if not origFont then
+        font, size, flags = fs:GetFont()
+        if font and size then
+            fs._msuf2OrigFont, fs._msuf2OrigSize, fs._msuf2OrigFlags = font, size, flags
+            origFont = font
+        else
+            return false
+        end
+    end
     local role = fs._msuf2FontRole
     local bump = tonumber(fs._msuf2FontBump) or T.fontBump or 0
     local nextSize = role and T.FontSize(role)
@@ -107,6 +121,7 @@ local function ApplyStyledFont(fs, force)
     local style = StyledFont(origFont, nextSize, role)
     local nextFont, fontKey = style.font, style.key
     if not force and fs._msuf2AppliedFontKey == fontKey then
+        if font == nil then font, size, flags = fs:GetFont() end
         if font == nextFont and size == nextSize and (flags == nil or flags == "") then
             return true
         end
@@ -123,9 +138,14 @@ local function ApplyStyledFont(fs, force)
     fs._msuf2AppliedFontKey = applied and fontKey or nil
     return applied
 end
-local function RegisterPageFontString(fs)
+local function RegisterPageFontString(fs, parent)
     if fs._msuf2FontCollectionEntry then return end
-    local entry = M.FindPageEntry(fs)
+    parent = parent or (fs.GetParent and fs:GetParent())
+    local entry = parent and fontPageEntryByParent[parent]
+    if entry == nil then
+        entry = parent and M.FindPageEntry(parent) or (not parent and M.FindPageEntry(fs))
+        if parent and type(entry) == "table" then fontPageEntryByParent[parent] = entry end
+    end
     if type(entry) ~= "table" then return end
     local fontStrings = entry.fontStrings
     if type(fontStrings) ~= "table" then
@@ -148,13 +168,13 @@ function T.ApplyMenuFont(fs, bump, role)
     end
     return fs
 end
-function T.StyleFontString(fs, color, bump, role)
+function T.StyleFontString(fs, color, bump, role, parent)
     if T.fontRoleColors and (color == nil or color == T.colors.text) then
         color = T.fontRoleColors[role or (fs and fs._msuf2FontRole)] or color
     end
     MenuSkin.TrackText(fs, color or T.colors.text)
     if not fs then return fs end
-    RegisterPageFontString(fs)
+    RegisterPageFontString(fs, parent)
     if role ~= nil then fs._msuf2FontRole = role end
     local c = color or T.colors.text
     local cr, cg, cb, ca = c[1], c[2], c[3], c[4] or 1
@@ -167,13 +187,10 @@ function T.StyleFontString(fs, color, bump, role)
         fs._msuf2TextColorR, fs._msuf2TextColorG, fs._msuf2TextColorB, fs._msuf2TextColorA = cr, cg, cb, ca
         fs:SetTextColor(cr, cg, cb, ca)
     end
-    if fs.SetShadowColor and fs._msuf2ShadowColorKey ~= "0:0:0:0" then
-        fs._msuf2ShadowColorKey = "0:0:0:0"
-        fs:SetShadowColor(0, 0, 0, 0)
-    end
-    if fs.SetShadowOffset and fs._msuf2ShadowOffsetKey ~= "0:0" then
-        fs._msuf2ShadowOffsetKey = "0:0"
-        fs:SetShadowOffset(0, 0)
+    if not fs._msuf2ShadowCleared then
+        fs._msuf2ShadowCleared = true
+        if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 0) end
+        if fs.SetShadowOffset then fs:SetShadowOffset(0, 0) end
     end
     if fs.GetFont and fs.SetFont then
         fs._msuf2FontBump = tonumber(bump) or T.fontBump or 0
@@ -257,6 +274,27 @@ function T.RefreshMenuFontStrings(fontStrings, force, preserveCache)
     end
     return true
 end
+-- Warm custom menu font glyph metrics once per active font key on the first
+-- visible page settle; later pages only retry FontStrings whose cold readback
+-- stayed uncached during hidden construction.
+function T.SettlePageFonts(entry)
+    if type(entry) ~= "table" then return false end
+    local activeKey = EffectiveMenuFontKey() or false
+    local forceAll = settledMenuFontKey ~= activeKey
+    local fontStrings = entry.fontStrings
+    if type(fontStrings) == "table" then
+        for i = 1, #fontStrings do
+            local fs = fontStrings[i]
+            if fs and fs._msuf2OrigFont and (forceAll or fs._msuf2AppliedFontKey == nil) then
+                ApplyStyledFont(fs, true)
+            end
+        end
+    elseif entry.wrapper then
+        T.RefreshMenuFonts(entry.wrapper, forceAll, true)
+    end
+    settledMenuFontKey = activeKey
+    return true
+end
 local function FontSetText(self, value) return self._msuf2RawSetText(self, Tr(value or "")) end
 -- Text that is translated already (composed, formatted or a locale name) goes
 -- through the raw setter: a second lookup would log it as a missing key.
@@ -266,11 +304,23 @@ function T.SetTranslatedText(fs, text)
     return fs:SetText(text)
 end
 function T.Font(parent, template, text, color, role)
-    local fs = PixelLayoutLeaf(parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight"))
+    template = template or "GameFontHighlight"
+    local fs = PixelLayoutLeaf(parent:CreateFontString(nil, "OVERLAY", template))
+    local def = templateDefaults[template]
+    if def then
+        fs._msuf2OrigFont, fs._msuf2OrigSize, fs._msuf2OrigFlags = def[1], def[2], def[3]
+    elseif fs.GetFont then
+        local f, s, fl = fs:GetFont()
+        if f and s then
+            templateDefaults[template] = { f, s, fl }
+            fs._msuf2OrigFont, fs._msuf2OrigSize, fs._msuf2OrigFlags = f, s, fl
+        end
+    end
     fs._msuf2FontRole = role
     fs._msuf2RawSetText = fs.SetText
     fs.SetText = FontSetText
-    fs:SetText(text or "")
-    return T.StyleFontString(fs, color or T.colors.text, 1, role)
+    T.StyleFontString(fs, color or T.colors.text, 1, role, parent)
+    if text and text ~= "" then fs:SetText(text) end
+    return fs
 end
 

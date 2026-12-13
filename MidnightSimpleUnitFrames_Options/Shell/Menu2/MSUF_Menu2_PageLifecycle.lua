@@ -52,7 +52,9 @@ local function QueueVisiblePageLayoutSettle(key, entry)
             -- This is the one-shot visibility retry for freshly created font
             -- strings, not a font-setting change. Preserve the resolved-path
             -- cache populated while the page was built.
-            if type(entry.fontStrings) == "table" then
+            if T.SettlePageFonts then
+                T.SettlePageFonts(entry)
+            elseif type(entry.fontStrings) == "table" then
                 T.RefreshMenuFontStrings(entry.fontStrings, true, true)
             else
                 T.RefreshMenuFonts(entry.wrapper, true, true)
@@ -369,6 +371,7 @@ local function BuildPageEntry(key, hidden)
     end
     if not registryCleared then ClearSearchRegistryPage(key) end
     local wrapper = PixelLayoutRegion(CreateFrame("Frame", nil, M.scrollChild))
+    wrapper._msuf2PageWrapper = true
     wrapper:SetPoint("TOPLEFT", M.scrollChild, "TOPLEFT", 0, 0)
     wrapper:SetSize(CONTENT_W - 12, CONTENT_H)
     -- Building is always passive. SelectPage commits the entry, activates its

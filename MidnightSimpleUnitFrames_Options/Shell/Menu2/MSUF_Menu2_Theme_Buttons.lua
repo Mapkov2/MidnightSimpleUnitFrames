@@ -414,6 +414,7 @@ local function CreateButtonParts(btn, hidden)
     end
     return fill, edge
 end
+T.EnsureButtonParts = CreateButtonParts
 local function ShowButtonParts(btn, fill, edge)
     if not fill then
         fill, edge = CreateButtonParts(btn)
@@ -434,7 +435,18 @@ function T.SetDangerButtonSurface(btn, shown)
         SetSuperellipsePartsShown(edge, false)
     end
 end
+local BUTTON_ROLE_VARIANTS = { primary = "primary", destructive = "danger", danger = "danger", delete = "danger", reset = "danger",
+    success = "success", confirm = "success" }
+local function AssignButtonRoleFlags(btn, role)
+    role = tostring(role or "normal")
+    local variant = BUTTON_ROLE_VARIANTS[role]
+    btn._msuf2Primary = (variant == "primary") or nil
+    btn._msuf2Danger = (variant == "danger") or nil
+    btn._msuf2Success = (variant == "success") or nil
+    btn._msuf2Role = role
+end
 local function ButtonVisual(btn, active, hover)
+    btn._msuf2VisualRev = (btn._msuf2VisualRev or 0) + 1
     local skinned = MenuSkin.Button(btn, active, hover, ButtonVisual)
     local enabled = not (btn.IsEnabled and not btn:IsEnabled())
     local selected = enabled and active and not btn._msuf2SelectionMotion
@@ -453,7 +465,7 @@ local function ButtonVisual(btn, active, hover)
     local fill = btn._msuf2Fill
     local edge = btn._msuf2Edge
     if btn._msuf2SegmentChoice and not T.classicAtlas and not btn._msuf2TabRim then
-        if not fill then fill, edge = CreateButtonParts(btn, true) end
+        if not fill then fill, edge = CreateButtonParts(btn, btn._msuf2NavItem) end
         -- The outer silhouette is solid. Let the inset fill cover its center.
         edge.L:SetDrawLayer("BACKGROUND", -1)
         edge.M:SetDrawLayer("BACKGROUND", -1)
@@ -469,7 +481,7 @@ local function ButtonVisual(btn, active, hover)
     local textOnlyHover = hover and btn._msuf2HoverTextAccent
     local roleLit = (active and not btn._msuf2SelectionMotion) or (hover and not textOnlyHover)
     if not enabled then
-        if not fill then fill, edge = CreateButtonParts(btn, true) end
+        if not fill then fill, edge = CreateButtonParts(btn, btn._msuf2NavItem) end
         HideNavPillArt(btn)
         SetNavActiveFX(btn, false)
         SetFillGradient(fill, c.disabledSurface, 0.08, -0.14)
@@ -481,7 +493,7 @@ local function ButtonVisual(btn, active, hover)
     local rolePaint = btn._msuf2Danger and ROLE_PAINT.danger or btn._msuf2Primary and ROLE_PAINT.primary
         or btn._msuf2Success and ROLE_PAINT.success
     if rolePaint then
-        if not fill then fill, edge = CreateButtonParts(btn, true) end
+        if not fill then fill, edge = CreateButtonParts(btn) end
         HideNavPillArt(btn)
         SetNavActiveFX(btn, false)
         local label = btn._msuf2Label
@@ -530,6 +542,7 @@ local function ButtonVisual(btn, active, hover)
     end
     HideNavPillArt(btn)
     SetNavActiveFX(btn, false)
+    if not fill then fill, edge = CreateButtonParts(btn) end
     if active then
         PaintSelectedButton(btn, fill, edge, textOnlyHover, selected)
     elseif hover and not textOnlyHover then
@@ -587,17 +600,30 @@ end
 local function ButtonRefreshVisual(self)
     ButtonVisual(self, self._msuf2Active, self._msuf2Hover)
 end
-local function ButtonSetEnabled(self, enabled)
+function T.ApplyButtonEnabled(btn, enabled)
     enabled = enabled and true or false
-    if self._msuf2Enabled ~= enabled then
-        self._msuf2Enabled = enabled
-        if enabled then
-            if self.Enable then self:Enable() end
-        else
-            if self.Disable then self:Disable() end
+    if btn.IsEnabled then
+        if (btn:IsEnabled() == true) == enabled then
+            btn._msuf2Enabled = enabled
+            return false
         end
+    elseif btn._msuf2Enabled == enabled then
+        return false
     end
-    ButtonVisual(self, self._msuf2Active, self._msuf2Hover)
+    btn._msuf2Enabled = enabled
+    if enabled then
+        if btn.Enable then btn:Enable() end
+    else
+        if btn.Disable then btn:Disable() end
+    end
+    return true
+end
+local function ButtonSetEnabled(self, enabled)
+    local rev = self._msuf2VisualRev or 0
+    if not T.ApplyButtonEnabled(self, enabled) then return end
+    if (self._msuf2VisualRev or 0) == rev then
+        ButtonVisual(self, self._msuf2Active, self._msuf2Hover)
+    end
 end
 -- Finalize the old field before a button changes the active page, bar or scope.
 -- Search boxes and inputs that require an explicit Enter are left alone.
@@ -629,14 +655,22 @@ local BUTTON_STYLE_HOOKS = {
     OnMouseDown = T.CommitFocusedInput,
     OnEnter = function(self)
         self._msuf2Hover = true
+        if MenuSkin.IsActive() and not self._msuf2HoverTextAccent then return end
         ButtonVisual(self, self._msuf2Active, true)
     end,
     OnLeave = function(self)
         self._msuf2Hover = nil
+        if MenuSkin.IsActive() and not self._msuf2HoverTextAccent then return end
         ButtonVisual(self, self._msuf2Active, false)
     end,
-    OnEnable = ButtonRefreshVisual,
-    OnDisable = ButtonRefreshVisual,
+    OnEnable = function(self)
+        self._msuf2Enabled = true
+        ButtonRefreshVisual(self)
+    end,
+    OnDisable = function(self)
+        self._msuf2Enabled = false
+        ButtonRefreshVisual(self)
+    end,
 }
 -- The click checkpoint snapshots the whole profile, so it is opt-in
 -- (_msuf2HistoryCheckpoint, set from T.Button's opts.history).
@@ -663,26 +697,39 @@ local function IsPageContent(parent)
     end
     return false
 end
+local TAB_LABEL_INSET, TAB_MIN_WIDTH = 10, 56
 function T.Button(parent, text, width, height, opts)
     local btn = PixelLayoutLeaf(CreateFrame("Button", nil, parent))
     btn._msuf2LabelColor = opts and opts.labelColor
     local history = opts and opts.history
     if history == nil then history = IsPageContent(parent) end
     btn._msuf2HistoryCheckpoint = history == true
+    btn._msuf2Enabled = true
     btn:SetSize(width or 120, height or 24)
     if btn.SetHitRectInsets then btn:SetHitRectInsets(-2, -2, -2, -2) end
-    -- Navigation uses its own art. Create the standard pill only if its
-    -- painter later needs the procedural fallback or the disabled state.
-    local nav = opts and opts.nav
-    if nav == "item" then
+    -- Procedural superellipse parts are created lazily by ButtonVisual only
+    -- when the native Menu2 painter draws (skipping 6 textures when skinned).
+    if opts and opts.nav == "item" then
         btn._msuf2NavItem = true
-    else
-        CreateButtonParts(btn)
     end
-    local label = T.Font(btn, "GameFontHighlightSmall", text or "", T.colors.muted)
-    label:SetPoint("LEFT", 12, 0)
-    label:SetPoint("RIGHT", -12, 0)
-    label:SetJustifyH("LEFT")
+    if opts and opts.role then
+        AssignButtonRoleFlags(btn, opts.role)
+    end
+    local isTab = opts and opts.tab == true
+    local fontRole = (opts and opts.fontRole) or (isTab and "control" or nil)
+    local label = T.Font(btn, "GameFontHighlightSmall", text or "", T.colors.muted, fontRole)
+    if isTab then
+        btn._msuf2SegmentChoice = true
+        btn._msuf2TabLabelStyled = true
+        label:SetPoint("LEFT", btn, "LEFT", TAB_LABEL_INSET, 0)
+        label:SetPoint("RIGHT", btn, "RIGHT", -TAB_LABEL_INSET, 0)
+        label:SetJustifyH("CENTER")
+        label:SetWordWrap(false)
+    else
+        label:SetPoint("LEFT", 12, 0)
+        label:SetPoint("RIGHT", -12, 0)
+        label:SetJustifyH("LEFT")
+    end
     btn._msuf2Label = label
     btn._msuf2SearchText = text or ""
     label._msuf2SearchText = text or ""
@@ -698,12 +745,15 @@ function T.Button(parent, text, width, height, opts)
     btn.SetText, btn.GetText = ButtonSetText, ButtonGetText
     btn.SetActive, btn.RefreshVisual, btn.SetEnabled = ButtonSetActive, ButtonRefreshVisual, ButtonSetEnabled
     for script, handler in pairs(BUTTON_STYLE_HOOKS) do btn:SetScript(script, handler) end
-    btn:HookScript("OnClick", ButtonHistoryCheckpoint)
-    ButtonVisual(btn, false, false)
+    if btn._msuf2HistoryCheckpoint then btn:HookScript("OnClick", ButtonHistoryCheckpoint) end
+    local initialActive = opts and opts.active == true or false
+    btn._msuf2Active = initialActive
+    if not (opts and opts.deferVisual) then
+        ButtonVisual(btn, initialActive, false)
+    end
     return btn
 end
 -- Selection buttons use the menu control font and keep the label inside the rim.
-local TAB_LABEL_INSET, TAB_MIN_WIDTH = 10, 56
 local tabMeasure
 function T.StyleTabButton(button)
     button._msuf2SegmentChoice = true
@@ -764,21 +814,14 @@ end
 function T.SkinDangerButton(btn) return T.ApplyButtonRole(btn, "danger") end
 function T.SkinPrimaryButton(btn) return T.ApplyButtonRole(btn, "primary") end
 function T.SkinSuccessButton(btn) return T.ApplyButtonRole(btn, "success") end
-local BUTTON_ROLE_VARIANTS = { primary = "primary", destructive = "danger", danger = "danger", delete = "danger", reset = "danger",
-    success = "success", confirm = "success" }
 function T.ApplyButtonRole(btn, role)
     if not btn then return btn end
-    role = tostring(role or "normal")
-    local variant = BUTTON_ROLE_VARIANTS[role]
-    btn._msuf2Primary = (variant == "primary") or nil
-    btn._msuf2Danger = (variant == "danger") or nil
-    btn._msuf2Success = (variant == "success") or nil
-    btn._msuf2Role = role
+    AssignButtonRoleFlags(btn, role)
     if btn.RefreshVisual then btn:RefreshVisual() elseif btn.SetActive then btn:SetActive(btn._msuf2Active) end
     return btn
 end
 function T.RoleButton(parent, text, role, width, height)
-    return T.ApplyButtonRole(T.Button(parent, text, width, height), role)
+    return T.Button(parent, text, width, height, { role = role })
 end
 -- T.Button pins its label to LEFT +12 / RIGHT -12, so any label wider than width-24 is silently
 -- clipped. Hardcoded button widths therefore only ever fit the English string; every other locale

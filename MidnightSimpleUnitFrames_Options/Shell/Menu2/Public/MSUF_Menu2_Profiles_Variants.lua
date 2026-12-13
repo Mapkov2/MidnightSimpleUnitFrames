@@ -226,10 +226,11 @@ function P.Input(section,label,path,x,y,width)
     AP.RegisterControl(input,meta,label,"editbox")
     return input
 end
+local SEARCHABLE_PICKERS={["variant.select"]=true,["sync.group.select"]=true,["sync.exclude.field"]=true,["variant.field.select"]=true}
 function P.Drop(state,section,label,path,values,get,set,x,y,width)
     local meta=P.Meta(SectionKey(path),path)
     return P.Row(state.ctx, section, { "dropdown", meta.controlId, nil,
-        { label,values,width or 250 }, poolKey=path,
+        { label,values,width or 250,SEARCHABLE_PICKERS[path] and { searchable = true } or nil }, poolKey=path,
         bind=function(drop)
             if NAME_PICKERS[path] then drop._msuf2StableSearchLabel=label end
             W.MoveWidget(drop,section,x,y,width or 250)
@@ -398,7 +399,7 @@ function P.Build(state,specs)
 end
 local function TransportShell(section) M.ControlSchema.Section(section,"profiles") end
 function P.Transport(state)
-    state.b:LazyCollapsibleSection("profiles_variant_transport","Variant import and export",192,true,function(section)
+    state.b:LazyCollapsibleSection("profiles_variant_transport","Variant import and export",192,false,function(section)
         AP.Row(nil, section, { "text", "profilevariants.text.13", nil,
             { "Full-profile strings can include the base settings and their variants. Partial exports contain base settings only."
                 .. " Excluding variants on import keeps your existing variants.",

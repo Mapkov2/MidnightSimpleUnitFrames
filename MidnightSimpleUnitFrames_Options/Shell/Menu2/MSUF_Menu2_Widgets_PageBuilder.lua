@@ -7,7 +7,9 @@
 --- Split from MSUF_Menu2_Widgets.lua; loads right after it.
 
 local _, MSUF = ...
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/Menu2/MSUF_Menu2_Widgets_PageBuilder.lua")
+local FILE = "Shell/Menu2/MSUF_Menu2_Widgets_PageBuilder.lua"
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
+local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", FILE, MSUF.Util)
 local M = MSUF.MSUF2
 local T = M.Theme
 local W = M.Widgets
@@ -604,8 +606,7 @@ function PageBuilderStages.InstallLayoutMethods(b, ctx, UpdateContentHeight)
     --- (M.Format with a translated argument); it is shown as it is.
     function b:Section(title, height, opts)
         local translated = opts ~= nil and opts.translated == true
-        local section = T.Panel(self.parent, nil, T.colors.panel2, T.colors.cardBorder or T.colors.borderSoft)
-        T.ApplySurface(section, "card")
+        local section = T.Panel(self.parent, nil, T.colors.panel2, T.colors.cardBorder or T.colors.borderSoft, "card")
         SetSearchTitle(section, title)
         RegisterSearchObject(section, title, "section")
         section:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x, self.y)
@@ -632,8 +633,7 @@ end
 --- change rebuilds every cached page and the highlight is repainted from the
 --- live tokens on every tone refresh, so a late copy matches the eager one.
 function PageBuilderStages.CreateBodySurface(outer, headerH, shown)
-    local bodySurface = T.Panel(outer, nil, T.colors.panel2, T.colors.cardBorder or T.colors.borderSoft)
-    T.ApplySurface(bodySurface, "card")
+    local bodySurface = T.Panel(outer, nil, T.colors.panel2, T.colors.cardBorder or T.colors.borderSoft, "card")
     bodySurface:SetPoint("TOPLEFT", outer, "TOPLEFT", 0, -(headerH + ACCORDION_OPEN_CORNER_SIZE))
     -- Match the header's scrollbar clearance. Extending the open surface to
     -- the full wrapper width puts its right border underneath the viewport
@@ -668,14 +668,14 @@ function PageBuilderStages.CreateAccordionFrames(builder, title, height, open)
     local headerH = 32
     -- The wrapper must stay visually empty. A full card surface here sits
     -- underneath the header and fills its transparent rounded corners.
-    local outer = PixelLayoutRegion(CreateFrame("Frame", nil, builder.parent))
+    local outer = PixelLayoutLeaf(CreateFrame("Frame", nil, builder.parent))
     outer._msuf2NoPanelNeon = true
     SetSearchTitle(outer, title)
     RegisterSearchObject(outer, title, "section")
     outer:SetPoint("TOPLEFT", builder.parent, "TOPLEFT", builder.x, builder.y)
     outer:SetSize(builder.width, headerH + (open and (height or 120) or 0))
     local bodySurface = open and PageBuilderStages.CreateBodySurface(outer, headerH, true) or nil
-    local header = PixelLayoutRegion(CreateFrame("Button", nil, outer))
+    local header = PixelLayoutLeaf(CreateFrame("Button", nil, outer))
     SetSearchTitle(header, title)
     header:SetPoint("TOPLEFT", outer, "TOPLEFT", 0, 0)
     header:SetPoint("TOPRIGHT", outer, "TOPRIGHT", -ACCORDION_HEADER_RIGHT_INSET, 0)
@@ -689,7 +689,7 @@ function PageBuilderStages.CreateAccordionFrames(builder, title, height, open)
     local headerActiveTo = { headerActiveDeep[1], headerActiveDeep[2], headerActiveDeep[3], 0.56 }
     local headerOpenHighlight
     if open then headerOpenHighlight = CreateAccordionOpenHighlight(header, headerActiveFrom, headerActiveTo) end
-    local arrow = PixelLayoutRegion(header:CreateTexture(nil, "OVERLAY"))
+    local arrow = PixelLayoutLeaf(header:CreateTexture(nil, "OVERLAY"))
     arrow:SetSize(10, 10)
     arrow:SetPoint("LEFT", header, "LEFT", 12, 0)
     arrow:SetTexture(T.media.collapseArrow)
@@ -701,7 +701,7 @@ function PageBuilderStages.CreateAccordionFrames(builder, title, height, open)
     local hint = T.Font(header, "GameFontDisableSmall", "", T.colors.dim)
     hint:SetJustifyH("RIGHT")
     local contentW = math.min(builder.width, M.formContentMaxWidth or 980)
-    local body = PixelLayoutRegion(CreateFrame("Frame", nil, outer))
+    local body = PixelLayoutLeaf(CreateFrame("Frame", nil, outer))
     SetSearchTitle(body, title)
     body:SetPoint("TOPLEFT", outer, "TOPLEFT", 0, -headerH)
     body:SetSize(contentW, height or 120)

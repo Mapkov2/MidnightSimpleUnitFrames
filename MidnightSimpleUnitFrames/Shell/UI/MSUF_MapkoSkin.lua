@@ -6,6 +6,8 @@ local api, client, active
 local events
 local loginReached = false
 local appearance = {}
+local appearanceGen = 0
+local tokenColors = {}
 local records = setmetatable({}, { __mode = "k" })
 local windowGrips = setmetatable({}, { __mode = "k" })
 local texts = setmetatable({}, { __mode = "k" })
@@ -63,7 +65,8 @@ local function HidePart(part, hidden, depth)
     end
 end
 local function RestoreHidden(hidden)
-    for region, shown in pairs(hidden or {}) do
+    if not hidden then return end
+    for region, shown in pairs(hidden) do
         if shown and not region:IsShown() then region:Show() end
         hidden[region] = nil
     end
@@ -72,10 +75,16 @@ local function Suppress(target, record, keys)
     -- Late artwork cache: docs/MENU_SKIN_BRIDGE.md.
     if record.suppressed and record.roundedFill == target._msuf2RoundedEditFill
         and record.roundedEdge == target._msuf2RoundedEditEdge then return end
-    record.hidden = record.hidden or {}
+    local hidden = record.hidden
     for i = 1, #keys do
         local part = target[keys[i]]
-        if part then HidePart(part, record.hidden, 0) end
+        if part then
+            if not hidden then
+                hidden = {}
+                record.hidden = hidden
+            end
+            HidePart(part, hidden, 0)
+        end
     end
     if target.GetBackdropColor and target.SetBackdropColor then
         record.bg = record.bg or { target:GetBackdropColor() }
@@ -92,6 +101,7 @@ local function Restore(target, record)
     if record.edge and record.edge[1] and target.SetBackdropBorderColor then target:SetBackdropBorderColor(unpack(record.edge)) end
     record.bg, record.edge, record.suppressed, record.skinned = nil, nil, nil, nil
     record.focused, record.roundedFill, record.roundedEdge = nil, nil, nil
+    record.textToken, record.textGen, record.textLabel = nil, nil, nil
     -- Reset native painter caches.
     target._msuf2BackdropInfoApplied, target._msuf2BackdropR, target._msuf2BackdropBorderR = nil, nil, nil
     target._msuf2GlassApplied, target._msuf2SliderVisualReady = nil, nil
@@ -117,13 +127,33 @@ local function Role(role)
     return "panel"
 end
 
+local surfaceSpecs = {}
+local buttonSpecs = {}
+
+local function GetCachedColor(token)
+    local c = tokenColors[token]
+    if not c then
+        local r, g, b, a = api:GetColor(token)
+        c = { r, g, b, a }
+        tokenColors[token] = c
+    end
+    return c[1], c[2], c[3], c[4]
+end
+
 function Skin.Surface(target, role, paint, a, b, rank)
     local record = Record(target, "surface", paint, a, b, rank)
     if not record or not active then return false end
+    if record.skinned and (rank or 0) < (record.rank or 0) then return true end
     role = Role(role)
     if not record.skinned or record.role ~= role then
-        local ok, reason = client:SkinFrame(target, { role = role, activeRole = role == "input" and "navigationActive" or nil,
-            paletteMotion = true })
+        local spec = surfaceSpecs[role]
+        if not spec then
+            local wantMotion = role == "shell" or role == "popup" or role == "input"
+            spec = { role = role, activeRole = role == "input" and "navigationActive" or nil,
+                paletteMotion = true, ownedArt = true, motion = wantMotion or nil }
+            surfaceSpecs[role] = spec
+        end
+        local ok, reason = client:SkinFrame(target, spec)
         if not ok or reason ~= "applied" then return false end
         record.skinned, record.role = true, role
     end
@@ -152,10 +182,24 @@ function Skin.Button(button, selected, hover, paint)
         or nav and "navigation" or "button"
     if not record.skinned or record.role ~= role or record.nav ~= nav or record.tab ~= tab then
         -- Native button ownership: docs/MENU_SKIN_BRIDGE.md.
-        local ok, reason = client:SkinButton(button, { role = role,
-            activeRole = nav and "button" or role == "button" and "buttonPrimary" or role,
-            useControlShape = true, active = surfaceSelected, listItem = nav, paletteMotion = true,
-            selectionEdge = tab, ownedArt = button._msuf2RawSetScript ~= nil })
+        local ownedArt = button._msuf2RawSetScript ~= nil
+        local byRole = buttonSpecs[role]
+        if not byRole then
+            byRole = {}
+            buttonSpecs[role] = byRole
+        end
+        local mask = (nav and 1 or 0) + (tab and 2 or 0) + (surfaceSelected and 4 or 0) + (ownedArt and 8 or 0)
+        local spec = byRole[mask]
+        if not spec then
+            spec = {
+                role = role,
+                activeRole = nav and "button" or role == "button" and "buttonPrimary" or role,
+                useControlShape = true, active = surfaceSelected, listItem = nav, paletteMotion = true,
+                selectionEdge = tab, ownedArt = ownedArt,
+            }
+            byRole[mask] = spec
+        end
+        local ok, reason = client:SkinButton(button, spec)
         if not ok or reason ~= "applied" then return false end
         record.skinned, record.role, record.nav, record.tab, record.selected = true, role, nav, tab, surfaceSelected
     elseif record.selected ~= surfaceSelected then
@@ -167,7 +211,12 @@ function Skin.Button(button, selected, hover, paint)
     if label and label.SetTextColor then
         local token = not enabled and "disabled" or role == "buttonDanger" and "danger"
             or role == "buttonSuccess" and "success" or "text"
-        label:SetTextColor(api:GetColor(token))
+        if enabled and button._msuf2LabelColor then
+            record.textToken = nil
+        elseif record.textToken ~= token or record.textGen ~= appearanceGen or record.textLabel ~= label then
+            record.textToken, record.textGen, record.textLabel = token, appearanceGen, label
+            label:SetTextColor(GetCachedColor(token))
+        end
     end
     return true
 end
@@ -236,6 +285,7 @@ function Skin.BindColors(colors)
 end
 function Skin.IsAvailable() return api ~= nil and api:IsEnabled() end
 function Skin.IsActive() return active == true end
+function Skin.GetAppearanceGen() return appearanceGen end
 function Skin.MotionReduced()
     return active == true and (appearance.menuAnimations == false or appearance.reduceMotion == true)
 end
@@ -276,8 +326,11 @@ function Skin.Refresh(_, domain, key)
         if events then events:RegisterEvent("PLAYER_REGEN_ENABLED") end
         return
     end
+    local wasActive = active
     active = api:IsEnabled() and not (MSUF_DB and MSUF_DB.general and MSUF_DB.general.mapkoSkinMenus == false)
     appearance = api:GetAppearanceSnapshot()
+    appearanceGen = appearanceGen + 1
+    for k in pairs(tokenColors) do tokenColors[k] = nil end
     if Skin.MotionReduced() then
         local menu = MSUF.MSUF2
         if menu and menu.Theme then menu.Theme.StopAllMenuAnimations() end
@@ -297,7 +350,11 @@ function Skin.Refresh(_, domain, key)
     end
     for target, record in pairs(records) do
         target._msuf2SliderVisualReady = nil
-        if record.paint then RepaintWhenShown(target, record) end
+        -- Active skinned surfaces are already repainted by MSUF_Suite_Skin's
+        -- Registry.RefreshAll(); skipping them avoids queueing redundant OnShow hooks.
+        if record.paint and not (active and wasActive and record.kind == "surface" and record.skinned) then
+            RepaintWhenShown(target, record)
+        end
     end
     Skin.pending = nil
     if events then events:UnregisterEvent("PLAYER_REGEN_ENABLED") end

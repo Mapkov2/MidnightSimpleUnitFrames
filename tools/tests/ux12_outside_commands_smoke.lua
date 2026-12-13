@@ -1,7 +1,7 @@
 -- UX12 outside the menu: the slash commands that delete or overwrite data ask first and the ask expires,
 -- one combat sentence, /msuf profile says which of its two things it did, the menu-load line names the
 -- AddOns list only when the Options addon is off, one prefix for the other chat lines, key binding texts, help,
--- the one login line and the cooldown consent prompt.
+-- the login greeting and the cooldown consent prompt.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local C = assert(loadfile(root .. "/tools/profile_corpus_golden.lua"))()
 
@@ -137,11 +137,17 @@ env.MSUFSuite = {}
 assert(Has(Run("help"), "For the MSUF Suite commands, type /msuite help."), "help has no Suite pointer")
 env.MSUFSuite = nil
 
--- One login line.
+-- The title, greeting and menu hint each get their own line.
 local lines = {}
 env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) lines[#lines + 1] = text end }
 exports.MSUF_ShowWelcomeMessage()
-assert(#lines == 1 and Has(lines[1], "to open MSUF."), "welcome is not one line")
+assert(#lines == 3 and Has(lines[1], "Midnight") and Has(lines[2], "Thank you for using MSUF.")
+    and Has(lines[3], "to open the menu."), "incomplete welcome")
+env.MSUF_DB.general.showWelcomeMessage = false
+assert(not exports.MSUF_ShowWelcomeMessage(false) and #lines == 3, "welcome ignored its toggle")
+core.Client.GameVersion = nil
+exports.MSUF_ShowWelcomeMessage()
+assert(#lines == 6 and not Has(lines[5], "Patch") and Has(lines[5], "Thank you"), "missing version invented a patch")
 
 -- A cooldown layout addon asks once: the choice and the answer in one prompt, and Attach attaches.
 if core.Client.Family == "Mainline" then

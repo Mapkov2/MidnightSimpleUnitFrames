@@ -36,7 +36,11 @@ for _, name in ipairs((World.Flavors(root))) do known[name] = true end
 Check(known[flavor] == true, "unknown flavor " .. flavor
     .. "; the matrix plus Forever covers: " .. table.concat((World.Flavors(root)), ", "))
 
-local world = World.New(root, flavor):Boot()
+local world = World.New(root, flavor)
+-- The display patch can differ from the interface version, even on a shared TOC.
+local patch = ({ Mainline = "12.2.0", Forever = "1.60.1", Vanilla = "1.15.9", TBC = "2.5.6", Mists = "5.5.4" })[flavor]
+world.env.GetBuildInfo = function() return patch, "00000", "2026-01-01", world.client.interface end
+world:Boot()
 
 -- Load -------------------------------------------------------------------
 local failure = world:FirstFailure()
@@ -63,6 +67,18 @@ Check(client.Flavor == (world.client.isForever and "Mainline" or flavor),
 -- RuntimeContracts is the last core file; reaching it means the graph finished.
 Check(world.loaded[#world.corePaths]:find("MSUF_RuntimeContracts%.lua$") ~= nil,
     flavor .. ": the core TOC no longer ends in Kernel/MSUF_RuntimeContracts.lua")
+
+-- Exercise the exported greeting against the loaded client and its localized templates.
+do
+    local output = {}
+    world.env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, line) output[#output + 1] = line end }
+    world.core.PublicGlobals.MSUF_ShowWelcomeMessage()
+    local greeting = table.concat(output, "\n")
+    Check(greeting:find("Welcome to Patch " .. patch, 1, true), flavor .. ": wrong game patch in " .. greeting)
+    Check(greeting:find("Thank you for using MSUF.", 1, true), flavor .. ": missing thanks")
+    Check(greeting:find("/msuf", 1, true), flavor .. ": missing slash command")
+    Check(not greeting:find("·", 1, true) and not greeting:find("•", 1, true), flavor .. ": unreadable separator")
+end
 
 -- Unknown globals --------------------------------------------------------
 local baseline = World.GlobalsBaseline(root)

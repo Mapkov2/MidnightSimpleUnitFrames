@@ -269,6 +269,14 @@ function MiscSection.Language(s, language)
             RefreshAbbrevSample()
         end)
     end
+    if W.SetControlDisabledReason then
+        W.SetControlDisabledReason(abbrevSegment, function()
+            local NumberFormat = MSUF.NumberFormat
+            if NumberFormat and NumberFormat.IsCompactSupported and not NumberFormat.IsCompactSupported() then
+                return M.Tr("Compact number abbreviation is not supported on this client language.")
+            end
+        end)
+    end
 end
 function MiscSection.MenuBehavior(s, menuBehavior)
     local ctx, BindMiscToggle, BindMiscDropdown = s.ctx, s.BindMiscToggle, s.BindMiscDropdown
@@ -280,8 +288,11 @@ function MiscSection.MenuBehavior(s, menuBehavior)
     HelpText(ctx, menuBehavior, "menu2.opt_misc.menuBehavior.menuSnapHelp",
         "Drag the MSUF menu to a screen side for a half-screen layout, to a corner for a quarter layout, or to the top edge for a maximized layout.",
         30, -72, menuBehaviorW - 70)
-    BindMiscToggle(menuBehavior, "Hide Advanced menu section", "hideAdvancedMenu", true, "MSUF2_ADVANCED_MENU_VISIBILITY", 14, -118, 280, MENU_WRITE_OPTS,
+    local advToggle = BindMiscToggle(menuBehavior, "Hide Advanced menu section", "hideAdvancedMenu", true,
+        "MSUF2_ADVANCED_MENU_VISIBILITY", 14, -118, 280, MENU_WRITE_OPTS,
         function() M.RefreshAdvancedNavVisibility() end)
+    M.AddTooltip(advToggle, "Hide Advanced menu section",
+        "Hides extra advanced buttons such as the Motion preview toggle in Edit Mode.", { hook = true })
     -- Defaults_Shell turns navigation icons on; an unset key reads the same.
     BindMiscToggle(menuBehavior, "Show navigation icons", "showNavigationIcons", true, "MSUF2_NAV_ICONS", 14, -148, 280, MENU_WRITE_OPTS,
         function() M.RefreshNavIconVisibility() end)
@@ -425,6 +436,17 @@ function MiscSection.MenuAccent(s)
             or "Off (default): the accent colors buttons, tabs and highlights while panels keep the selected look. On: panels, borders and the " ..
                 "navigation rail follow the accent too. Success, warning and danger colors never change.",
         { hook = true })
+    if W.SetControlDisabledReason then
+        if accentSwatch and W.SetValueReason then
+            W.SetControlDisabledReason(accentSwatch, W.SetValueReason("Menu accent color", "Custom",
+                function() return ReadAccentMode() == "custom" end))
+        end
+        if accentTint then
+            W.SetControlDisabledReason(accentTint, function()
+                if ReadAccentMode() == "midnight" then return M.Tr("Select a non-Midnight Menu accent color to tint surfaces.") end
+            end)
+        end
+    end
     M.TrackRefresh(ctx, RefreshAccentSwatchEnabled)
     HelpText(ctx, menuBehavior, "menu2.opt_misc.menuBehavior.accentHelp", hasAppearancePresets
         and "Background opacity changes the MSUF Forever background only; text stays fully opaque."
@@ -466,6 +488,12 @@ function MiscSection.MenuAccent(s)
         }, ROW_OPTIONS)["setting.menuBackgroundOpacity"]
         W.MoveWidget(opacity, menuBehavior, 14, -406, 250, "LEFT")
         W.SetControlEnabled(opacity, T.classicAtlas == true)
+        if W.SetControlDisabledReason then
+            W.SetControlDisabledReason(opacity, function()
+                if T.classicAtlas == true then return nil end
+                return M.Tr("Applies only to the MSUF Forever menu appearance preset.")
+            end)
+        end
     end
 end
 function MiscSection.MapkoSkin(s, mapkoSkin)
@@ -596,6 +624,10 @@ function MiscSection.FrameHighlights(s, mouseover)
         W.SetControlEnabled(style, on)
         W.SetControlEnabled(size, on)
     end
+    if W.SetControlsDisabledReason and W.TurnOnReason then
+        W.SetControlsDisabledReason({ style, size },
+            W.TurnOnReason("Enable mouseover highlight", function() return ReadGBool("highlightEnabled", true) end))
+    end
     if enabled and enabled.HookScript then enabled:HookScript("OnClick", RefreshMouseoverControls) end
     M.TrackRefresh(ctx, RefreshMouseoverControls)
 
@@ -635,6 +667,10 @@ local function BindUnitTooltipControls(s, tooltips, tooltipW)
         function() return ReadTooltipModifier() end,
         function(v) WriteTooltipBehavior(ReadTooltipMode(), v) end,
         "tooltips.modifier")
+    if W.SetControlDisabledReason and W.SetValueReason then
+        W.SetControlDisabledReason(tooltipModifier, W.SetValueReason("Show unit frame tooltips", "Modifier Key",
+            function() return ReadTooltipMode() == "MODIFIER" end))
+    end
     M.TrackRefresh(ctx, RefreshTooltipControls)
     HelpText(ctx, tooltips, "menu2.opt_misc.tooltips.tooltipHelp",
         "Visibility modes apply only to unit and group frames. Aura tooltips use their own Show Tooltip switches; even Never does not override them. " ..

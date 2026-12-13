@@ -145,7 +145,7 @@ local function SetPagePreviewActive(family, active)
         events:UnregisterAllEvents()
     end
     local applied = SyncPagePreview(family)
-    if active then
+    if active and (applied ~= true or not family.framesVisible()) then
         C_Timer.After(0, family.sync)
         C_Timer.After(0.12, family.sync)
     end

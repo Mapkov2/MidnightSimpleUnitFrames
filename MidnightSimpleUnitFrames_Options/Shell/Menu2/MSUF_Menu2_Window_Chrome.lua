@@ -9,6 +9,7 @@ local ApplyScrollMetrics = Parts.ApplyScrollMetrics
 local ApplyWindowResizeBounds = Parts.ApplyWindowResizeBounds
 local BuildNav = Parts.BuildNav
 local C_Timer = Parts.C_Timer
+local RawCTimer = MSUF.Optional("C_Timer") or C_Timer
 local EffectiveMenuScale = Parts.EffectiveMenuScale
 local EnsureEditModeUIHook = Parts.EnsureEditModeUIHook
 local EnsurePersistentMenuState = Parts.EnsurePersistentMenuState
@@ -580,9 +581,9 @@ local function BuildWindowToolbar(state)
         end
         local active = IsEditModeActive and IsEditModeActive()
         MSUF.Require("MSUF_SetMSUFEditModeDirect", FILE)(not active, not active and M.ActiveEditUnitKey() or nil)
+        if not active and M.ParkMenuForEditMode() then return end
         RefreshDashboardEditModeButton()
         if f.RefreshStatus then f:RefreshStatus() end
-        if not active then M.ParkMenuForEditMode() end
     end
     local toolbarEdit = T.Button(status, "Edit Mode: Off", 152, 24)
     toolbarEdit:SetPoint("BOTTOMRIGHT", status, "BOTTOMRIGHT", -24, 12)
@@ -724,7 +725,7 @@ local function InstallWindowStatusRuntime(state)
             end
         end
         if suiteVersionText and suiteVersionText ~= "" then
-            versionText = versionText ~= "" and (versionText .. "  ·  " .. suiteVersionText) or suiteVersionText
+            versionText = versionText ~= "" and (versionText .. "  -  " .. suiteVersionText) or suiteVersionText
         end
         SetCachedText(status, "_msuf2VersionText", sbVersion, versionText)
         RefreshDashboardEditModeButton()
@@ -764,14 +765,67 @@ local function InstallWindowStatusRuntime(state)
     state.SetStatusEventsRegistered = SetStatusEventsRegistered
 end
 
+local function RestoreWindowKeyboardPropagation(f)
+    if not (f and f.SetPropagateKeyboardInput) then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    f._msuf2KbdPropagateSuppressed = nil
+    f:SetPropagateKeyboardInput(true)
+end
+
+local function InstallWindowShortcuts(f)
+    if not (f and f.EnableKeyboard and f.SetScript) then return end
+    f:EnableKeyboard(true)
+    if f.SetPropagateKeyboardInput then f:SetPropagateKeyboardInput(true) end
+    f:SetScript("OnKeyDown", function(self, key)
+        if M.IsConfigCombatLocked and M.IsConfigCombatLocked() then return end
+        if InCombatLockdown and InCombatLockdown() then return end
+        if GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() then
+            RestoreWindowKeyboardPropagation(self)
+            return
+        end
+        local ctrl = IsControlKeyDown and IsControlKeyDown()
+        local handled = false
+        if ctrl and key == "Z" then
+            if IsShiftKeyDown and IsShiftKeyDown() then
+                if M.Redo then M.Redo() end
+            elseif M.Undo then
+                M.Undo()
+            end
+            handled = true
+        elseif ctrl and key == "Y" then
+            if M.Redo then M.Redo() end
+            handled = true
+        elseif ctrl and key == "F" then
+            local box = M.nav and M.nav.searchBox
+            if box and box.IsVisible and box:IsVisible() then
+                box:SetFocus()
+                if box.HighlightText then box:HighlightText() end
+                handled = true
+            end
+        end
+        if self.SetPropagateKeyboardInput then
+            self._msuf2KbdPropagateSuppressed = handled or nil
+            self:SetPropagateKeyboardInput(not handled)
+        end
+        if handled and RawCTimer and RawCTimer.After then
+            RawCTimer.After(0, function() RestoreWindowKeyboardPropagation(self) end)
+        end
+    end)
+    f:SetScript("OnKeyUp", function(self)
+        if self._msuf2KbdPropagateSuppressed then RestoreWindowKeyboardPropagation(self) end
+    end)
+end
+
 local function InstallWindowLifecycle(state)
     local f = state.frame
+    InstallWindowShortcuts(f)
     local SetStatusEventsRegistered = state.SetStatusEventsRegistered
     f:SetScript("OnShow", function(self)
         if M.BlockCombatAction and M.BlockCombatAction() then
             self:Hide()
             return
         end
+        RestoreWindowKeyboardPropagation(self)
         W.PlayMenuSound("IG_CHARACTER_INFO_OPEN")
         -- A monotonic, runtime-only token lets expensive-setting warnings show
         -- once per real Menu2 visit without persisting acknowledgement state.
@@ -807,6 +861,7 @@ local function InstallWindowLifecycle(state)
         M.UpdateMenuCombatListener()
     end)
     f:SetScript("OnHide", function()
+        RestoreWindowKeyboardPropagation(f)
         M.ClearPendingFixedPreviewExpansion()
         M.SetActivePageHeader(nil)
         M.HideLayerOverview()
