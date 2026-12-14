@@ -1,12 +1,9 @@
 --- Threat percentage text on the target, focus and boss frames, and on the party
 --- and raid frames.
 ---
---- A unit frame shows how much of the aggro threshold the player holds on the
---- frame's unit: the scaled percentage of UnitDetailedThreatSituation("player",
---- unit), where 100% means the player has aggro or takes it with the next hit.
---- Blizzard's own target frame reads the same call for its threat number on every
---- client. A group frame shows its member's scaled threat on the player's current
---- target, the number a threat meter lists.
+--- Show progress toward pulling aggro, then the tank's threat relative to
+--- the next contender. Unit frames track the player against the displayed mob.
+--- Group frames track each member against the player's current target.
 ---
 --- Classic Era and TBC return plain numbers. WoW Forever runs the 12.1.5 secret
 --- rules: the call is SecretWhenUnitThreatValuesRestricted, which keeps a normal
@@ -32,6 +29,7 @@ local GetTime = GetTime
 local C_Timer = C_Timer
 local UnitDetailedThreatSituation = UnitDetailedThreatSituation
 local UnitThreatSituation = UnitThreatSituation
+local UnitThreatPercentageOfLead = UnitThreatPercentageOfLead
 local UnitExists = UnitExists
 local UnitCanAttack = UnitCanAttack
 local IsSecret = issecretvalue
@@ -68,21 +66,18 @@ local JUSTIFY_FOR_ANCHOR = {
 -- polls its threat number on the same half-second clock.
 local GROUP_PASS_SECONDS = 0.5
 -- A unit frame paints the first threat-list event at once and folds a burst into
--- one trailing paint, so a busy mob costs at most five reads a second per frame
+-- one trailing paint, so a busy mob costs at most five paints a second per frame
 -- (and a secret boss value at most five SetText calls).
 local UNIT_PASS_SECONDS = 0.2
--- Every number the text can show, built once: a changing value costs a table
--- read, never a string build.
+-- Cache the fixed pull range. Format unbounded leads natively only on change.
 local PERCENT_TEXT = {}
 for value = 0, 100 do PERCENT_TEXT[value] = value .. "%" end
 -- Group refreshes re-apply elements by name (MSUF_UF_Group_Metadata.lua masks).
 local GROUP_MASKS = { "MASK_FONT", "MASK_COLOR", "MASK_VISUAL", "MASK_RUNTIME" }
 -- The dark plate behind the number (cfg.background). A threat color on a red
 -- enemy bar has almost no contrast of its own; on the plate every curve color
--- reads. It is as wide as the widest value, "100%", in the text's own font: an
--- invisible sample string carries that size and the engine lays it out, so no
--- value is ever measured (a boss value on WoW Forever is secret) and the plate
--- keeps its width while the number grows.
+-- reads. An invisible sample reserves at least three digits in the text's own
+-- font. Reserve four for restricted tank leads without measuring a secret.
 local PLATE_SAMPLE = "100%"
 local PLATE_PAD_X, PLATE_PAD_Y = 2, 1
 local PLATE_ALPHA = 0.75
@@ -252,25 +247,40 @@ local function EnsurePlate(frame)
         plate:SetPoint("BOTTOMRIGHT", sample, "BOTTOMRIGHT", PLATE_PAD_X, -PLATE_PAD_Y)
         plate:Hide()
         plate._msufThreatSample = sample
+        plate._msufThreatWidthText = PLATE_SAMPLE
         frame.threatIndicatorPlate = plate
     end
     return plate, plate._msufThreatSample
 end
 
--- A shown plain number always fills the plate; only a change writes.
-local function FillPlate(fs)
+-- Changing the sample resizes the background without measuring or reanchoring.
+local function FitPlate(plate, widthText)
+    if plate._msufThreatWidthText ~= widthText then
+        plate._msufThreatSample:SetText(widthText)
+        plate._msufThreatWidthText = widthText
+    end
+end
+
+local function FillPlate(fs, value)
     local plate = fs._msufThreatPlate
-    if plate and plate._msufThreatPlateValue ~= 1 then
+    if not plate then return end
+    local widthText = PLATE_SAMPLE
+    if value >= 1000 then
+        widthText = value < 10000 and "1000%" or value < 100000 and "10000%" or "100000%"
+    end
+    FitPlate(plate, widthText)
+    if plate._msufThreatPlateValue ~= 1 then
         plate:SetValue(1)
         plate._msufThreatPlateValue = 1
     end
 end
 
 -- A secret percentage goes straight into the bar, uncompared and uncached.
-local function FillPlateSecret(fs, scaled)
+local function FillPlateSecret(fs, percent, isLead)
     local plate = fs._msufThreatPlate
     if plate then
-        plate:SetValue(scaled)
+        FitPlate(plate, isLead and "1000%" or PLATE_SAMPLE)
+        plate:SetValue(percent)
         plate._msufThreatPlateValue = nil
     end
 end
@@ -424,33 +434,36 @@ end
 -- A plain number is cached, so only a changed percentage writes the text.
 local function ShowValue(fs, value, curve)
     if fs._msufThreatValue ~= value then
-        fs:SetText(PERCENT_TEXT[value] or (value .. "%"))
+        local text = PERCENT_TEXT[value]
+        if text then fs:SetText(text) else fs:SetFormattedText("%.0f%%", value) end
         fs._msufThreatValue = value
     end
     if curve then PaintStep(fs, value < 100 and value or 100) end
-    FillPlate(fs)
+    FillPlate(fs, value)
     SetShown(fs, true)
 end
 
--- A secret number can neither be compared nor cached, so it is formatted on
--- every event; that only happens for a boss on WoW Forever. The curve cannot be
--- evaluated on a secret either (ColorCurve:Evaluate is AllowedWhenUntainted), so
--- the color follows the threat state, which stays readable for a boss: below
--- the tank = low, above the tank = medium, tanking = high.
-local function ShowSecretValue(fs, scaled, curve, unit, mob)
+-- Forever can restrict detailed values while the separate threat state is
+-- readable. Use a neutral state if that too is restricted.
+local function ThreatState(unit, mob)
+    local state = UnitThreatSituation and UnitThreatSituation(unit, mob)
+    if IsSecret and IsSecret(state) then return 0 end
+    return state or 0
+end
+
+-- Secret values go directly to the native formatters. Color by public state.
+local function ShowSecretValue(fs, percent, curve, unit, mob, state, isLead)
     fs._msufThreatValue = nil
     if not (TruncateWhenZero and WrapString) then
         SetShown(fs, false)
         return
     end
-    fs:SetText(WrapString(TruncateWhenZero(scaled), nil, "%"))
-    FillPlateSecret(fs, scaled)
+    fs:SetText(WrapString(TruncateWhenZero(percent), nil, "%"))
+    FillPlateSecret(fs, percent, isLead)
     if curve then
-        local state = UnitThreatSituation and UnitThreatSituation(unit, mob)
+        state = state or ThreatState(unit, mob)
         local step = 0
-        if not (IsSecret and IsSecret(state) == true) then
-            if state == 1 then step = 50 elseif state == 2 or state == 3 then step = 100 end
-        end
+        if state == 1 then step = 50 elseif state == 2 or state == 3 then step = 100 end
         PaintStep(fs, step)
     end
     SetShown(fs, true)
@@ -592,7 +605,7 @@ function Threat.GetUnitlessEvents(frame, spec)
     return THREAT_LIFECYCLE_EVENTS
 end
 
--- One threat read and cached writes: the whole cost of a shown text.
+-- Only a confirmed tank needs the extra native lead read. No roster scan.
 Paint = function(frame)
     local fs = frame and frame.threatIndicatorText
     if not fs then return end
@@ -625,19 +638,30 @@ Paint = function(frame)
         SetShown(fs, false)
         return
     end
-    -- The third return is the scaled percentage (100 = aggro). Nothing comes back
-    -- while the unit is not on the mob's threat list.
-    local _, _, scaled = UnitDetailedThreatSituation(unit, mob)
-    if IsSecret and IsSecret(scaled) == true then
-        ShowSecretValue(fs, scaled, curve, unit, mob)
+    local tanking, _, percent = UnitDetailedThreatSituation(unit, mob)
+    local state
+    if IsSecret and IsSecret(tanking) then
+        state = ThreatState(unit, mob)
+        tanking = state == 2 or state == 3
+    end
+    if tanking and UnitThreatPercentageOfLead then
+        local lead = UnitThreatPercentageOfLead(unit, mob)
+        if IsSecret and IsSecret(lead) then
+            ShowSecretValue(fs, lead, curve, unit, mob, state, true)
+            return
+        end
+        -- No runner-up (solo) can yield nil or zero. Keep the pull percentage.
+        if type(lead) == "number" and lead > 100 then percent = lead end
+    end
+    if IsSecret and IsSecret(percent) then
+        ShowSecretValue(fs, percent, curve, unit, mob, state)
         return
     end
-    if type(scaled) ~= "number" then
+    if type(percent) ~= "number" then
         SetShown(fs, false)
         return
     end
-    -- Rounded down, like the secret path, so 100% only ever means aggro.
-    local value = floor(scaled)
+    local value = floor(percent)
     if value <= 0 then
         SetShown(fs, false)
         return

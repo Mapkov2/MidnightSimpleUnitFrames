@@ -270,6 +270,10 @@ local function AnchorRegion(region, frame, cfg)
     else
       point, relPoint = "LEFT", "LEFT"
     end
+  elseif region == frame.combatStateIndicatorIcon and frame.MSUFStatusLayers then
+    -- The layer fills the button. Keep the combat toggle on that visual
+    -- layer, without a direct anchor from the texture to the secure button.
+    target = frame.MSUFStatusLayers[ClampLayer(cfg.layer, 7)] or frame
   end
   if region._msufStatusAnchor ~= anchor or region._msufStatusTarget ~= target
     or region._msufStatusPoint ~= point or region._msufStatusRelPoint ~= relPoint

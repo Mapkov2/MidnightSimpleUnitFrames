@@ -1049,6 +1049,13 @@ Runtime.CancelReadyCheckTimer = CancelReadyCheckTimer
 Runtime.UpdatePowerRoleVisibility = UpdatePowerRoleVisibility
 Runtime.UpdateLevel = Runtime.UpdateIdentityTexts
 Runtime.RaidGroupText = RaidGroupText
+-- Frame Defaults uses unit samples for its compact group tiles. Share the live layer and anchor rules.
+function Runtime.LayoutSampleIcon(frame, field, cfg)
+  local icon = EnsureTexture(frame, field, cfg.layer)
+  LayoutRegion(icon, frame, frame.MSUFSpec, cfg, false)
+  return icon
+end
+
 MSUF.UFStatusRuntime = Runtime
 
 local StatusStructure = {}

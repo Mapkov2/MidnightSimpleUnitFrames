@@ -97,6 +97,13 @@ local function QueueReadyCheckHide(frame)
   ArmReadyCheckTimer(due)
 end
 
+function Runtime.RoleVisible(cfg, role)
+  return cfg and cfg.enabled and role and not (
+    (role == "TANK" and cfg.showTank == false)
+    or (role == "HEALER" and cfg.showHealer == false)
+    or (role == "DAMAGER" and cfg.showDPS == false))
+end
+
 function Runtime.UpdateRole(frame, status)
   local cfg = status and status.role
   local tex = frame and frame.roleIcon
@@ -121,13 +128,7 @@ function Runtime.UpdateRole(frame, status)
   if status then status.roleValue = role end
   UpdatePowerRoleVisibility(frame, status)
 
-  if not (cfg and cfg.enabled and tex and exists and role) then
-    SetShown(tex, false)
-    return
-  end
-  if (role == "TANK" and cfg.showTank == false)
-    or (role == "HEALER" and cfg.showHealer == false)
-    or (role == "DAMAGER" and cfg.showDPS == false) then
+  if not (tex and exists and Runtime.RoleVisible(cfg, role)) then
     SetShown(tex, false)
     return
   end
