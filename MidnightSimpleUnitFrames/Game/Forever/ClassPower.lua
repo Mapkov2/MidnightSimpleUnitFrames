@@ -102,6 +102,11 @@ local function FormKind(b, editMode, vehicle)
     if not GetShapeshiftFormID then return nil end
     local form = GetShapeshiftFormID()
     if not NotSecret(form) then return nil end
+    -- A cancel-and-recast macro can leave the ID nil while Energy is back.
+    if form == nil then
+        local power = UnitPowerType("player")
+        if NotSecret(power) and power == PT.Energy then return "cat" end
+    end
     return FORM_KIND[form or 0]
 end
 

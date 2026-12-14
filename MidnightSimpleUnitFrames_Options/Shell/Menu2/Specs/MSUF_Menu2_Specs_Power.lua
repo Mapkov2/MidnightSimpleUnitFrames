@@ -312,6 +312,8 @@ local function RegisterClassResource(K)
         { "slider", "layer", 5, { "Text layer (0-30)", 0, 30, 1 }, field = "classPowerTextLayer", apply = A.ApplyClassPower,
             gate = "cp", tip = Tip("Text layer (0-30)", "Orders Class Resource numeric text, Rune times and the Ebon Might "
                 .. "duration text independently from the Class Resource bar and Player Power text.") },
+        { "dropdown", "textAnchor", "CENTER", { "Alignment", VT("LEFT", "Left", "CENTER", "Center", "RIGHT", "Right") },
+            field = "classPowerTextAlign", gate = "cp" },
         { "slider", "textX", 0, { "Text X", -200, 200, 1 }, field = "classPowerTextOffsetX", gate = "cp" },
         { "slider", "textY", 0, { "Text Y", -200, 200, 1 }, field = "classPowerTextOffsetY", gate = "cp" },
     }, "cp")

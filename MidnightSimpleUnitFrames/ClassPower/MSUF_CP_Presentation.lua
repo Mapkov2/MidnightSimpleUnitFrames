@@ -16,6 +16,24 @@ local ApplyResolvedFont = MSUF.Require("MSUF_ApplyResolvedFont", FILE)
 local ResolveFontShadowMetrics = MSUF.Require("MSUF_ResolveFontShadowMetrics", FILE)
 local PublicGlobals = MSUF.PublicGlobals
 
+-- The main count, rune timers and native aura count share a single placement rule.
+function shared.TextPlacement(bars)
+    if not bars then return "CENTER", 0, 0 end
+    local point = bars.classPowerTextAlign
+    if point ~= "LEFT" and point ~= "RIGHT" then point = "CENTER" end
+    return point, tonumber(bars.classPowerTextOffsetX) or 0, tonumber(bars.classPowerTextOffsetY) or 0
+end
+
+local function ApplyTextPlacement(region, anchor, point, ox, oy)
+    if not (region and anchor) then return end
+    if region._msufCPTextAnchor == anchor and region._msufCPTextPoint == point
+        and region._msufCPTextOffsetX == ox and region._msufCPTextOffsetY == oy then return end
+    region._msufCPTextAnchor, region._msufCPTextPoint = anchor, point
+    region._msufCPTextOffsetX, region._msufCPTextOffsetY = ox, oy
+    region:ClearAllPoints()
+    region:SetPoint(point, anchor, point, ox, oy)
+end
+
 builders.PRESENTATION = function(E)
     local ApplyRoundedSurface = E.ApplyRoundedSurface or CP_ApplyRoundedSurface
     --- Bound once by PRESENTATION at controller load. RunActiveUpdate is the
@@ -32,25 +50,11 @@ builders.PRESENTATION = function(E)
     end
 
     local function CP_ApplyTextOffset()
-        local fs = CP.text
-        local tf = CP.textFrame
-        local b = _cpDB.bars
-        local ox = (b and tonumber(b.classPowerTextOffsetX)) or 0
-        local oy = (b and tonumber(b.classPowerTextOffsetY)) or 0
-        local function ApplyOffset(region, anchor)
-            if not (region and anchor) then return end
-            if region._msufCPTextAnchor ~= anchor or region._msufCPTextOffsetX ~= ox
-                or region._msufCPTextOffsetY ~= oy then
-                region._msufCPTextAnchor = anchor
-                region._msufCPTextOffsetX, region._msufCPTextOffsetY = ox, oy
-                region:ClearAllPoints()
-                region:SetPoint("CENTER", anchor, "CENTER", ox, oy)
-            end
-        end
-        ApplyOffset(fs, tf)
+        local point, ox, oy = shared.TextPlacement(_cpDB.bars)
+        ApplyTextPlacement(CP.text, CP.textFrame, point, ox, oy)
         for i = 1, (CP.maxBars or 0) do
             local bar = CP.bars[i]
-            ApplyOffset(bar and bar._runeText, bar)
+            ApplyTextPlacement(bar and bar._runeText, bar, point, ox, oy)
         end
     end
 

@@ -27,7 +27,7 @@ local function HidePrediction()
     end
     state.cost=nil
     state.hasCost=false
-    state.castGUID, state.castBarID, state.channeling = nil, nil, nil
+    state.castGUID, state.castBarID, state.channeling, state.castSpell = nil, nil, nil, nil
 end
 local function HideFive()
     state.fiveUntil=nil
@@ -426,7 +426,7 @@ local function ObserveMana(event)
     state.last, state.maximum = current, maximum
 end
 local function Prediction()
-    if not state.preview or not state.host or not state.hasCost then return end
+    if state.suspended or not state.preview or not state.host or not state.hasCost then return end
     if not state.predictionReady then
         HidePrediction()
         return
@@ -477,18 +477,38 @@ local function ManaCost(spellID,allowRestricted)
 end
 local function CastCost(spellID, castGUID, castBarID, channeling)
     if not state.preview then return end
+    local plainSpell = E.NotSecret(spellID) and spellID or nil
+    -- A form change can repeat START without either ID. Prefer the live
+    -- cast, then retain the matching pending heal if its IDs are still absent.
+    if MSUF.Client.IsForever and not channeling and E.NotSecret(castGUID) and castGUID == nil and not Number(castBarID) then
+        local guid, _, spell, bar = select(7, UnitCastingInfo("player"))
+        if E.NotSecret(spell) and plainSpell and spell == plainSpell then
+            castGUID, castBarID = guid, bar
+        end
+        if state.hasCost and not state.channeling and plainSpell and state.castSpell == plainSpell
+            and E.NotSecret(castGUID) and castGUID == nil and not Number(castBarID) then
+            castGUID, castBarID = state.castGUID, state.castBarID
+        end
+    end
     HidePrediction()
+    state.castSpell = plainSpell
     state.cost,state.hasCost=ManaCost(spellID,ALLOW_RESTRICTED_COST)
     state.castGUID = E.NotSecret(castGUID) and castGUID or nil
-    state.castBarID = Number(castBarID) and castBarID or nil
+    if Number(castBarID) then state.castBarID = castBarID end
     state.channeling = channeling
     Prediction()
 end
 
 local function RefreshCastCost()
-    local current=select(9,UnitCastingInfo("player"))
-    if E.NotSecret(current) and not Number(current) then current=select(8,UnitChannelInfo("player")) end
-    if not E.NotSecret(current) or Number(current) then CastCost(current) else HidePrediction() end
+    local current, barID = select(9, UnitCastingInfo("player"))
+    if not E.NotSecret(current) or Number(current) then
+        return CastCost(current, nil, barID, false)
+    end
+    local channel, _, _, channelID = select(8, UnitChannelInfo("player"))
+    if not E.NotSecret(channel) or Number(channel) then
+        return CastCost(channel, nil, channelID, true)
+    end
+    HidePrediction()
 end
 
 local function FinishCastCost(event, castGUID, first, second)
@@ -508,12 +528,29 @@ local function FinishCastCost(event, castGUID, first, second)
     end
 end
 
+local function TrackCast(event, castGUID, spellID, first, second)
+    if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
+        CastCost(spellID, castGUID, first, event == "UNIT_SPELLCAST_CHANNEL_START")
+    elseif HAS_CAST_BAR_ID then
+        FinishCastCost(event, castGUID, first, second)
+    else
+        RefreshCastCost()
+    end
+end
+
 local function OnEvent(self,event,unit,powerToken,spellID,first,second)
     if event=="PLAYER_REGEN_ENABLED" then
         if not state.suspended and state.ticks then ObserveMana() end
         return
     end
-    if unit~="player" or state.suspended then return end
+    if unit~="player" then return end
+    if state.suspended then
+        if state.preview and HAS_CAST_BAR_ID and event ~= "UNIT_POWER_FREQUENT"
+            and event ~= "UNIT_POWER_UPDATE" and event ~= "UNIT_MAXPOWER" then
+            TrackCast(event, powerToken, spellID, first, second)
+        end
+        return
+    end
     if event=="UNIT_SPELLCAST_SUCCEEDED" and (state.rule or state.ticks) then
         local cost=ManaCost(spellID)
         if cost and cost > 0 then
@@ -535,10 +572,8 @@ local function OnEvent(self,event,unit,powerToken,spellID,first,second)
         state.last=nil
         ObserveMana()
         Prediction()
-    elseif event=="UNIT_SPELLCAST_START" or event=="UNIT_SPELLCAST_CHANNEL_START" then
-        CastCost(spellID, powerToken, first, event == "UNIT_SPELLCAST_CHANNEL_START")
     elseif state.preview then
-        if HAS_CAST_BAR_ID then FinishCastCost(event, powerToken, first, second) else RefreshCastCost() end
+        TrackCast(event, powerToken, spellID, first, second)
     end
 end
 local function Disable()
@@ -597,7 +632,15 @@ local function PowerChanged()
         HideTick()
         state.pendingTickAt = nil
     state.silentTicks = nil
-        HidePrediction()
+        -- While bound, keep matching START/STOP even when this bar shows Energy.
+        -- Never re-query a stopped channel on resume. The API can still report it.
+        if state.preview and HAS_CAST_BAR_ID then
+            if state.prediction then state.prediction:Hide() end
+        else
+            HidePrediction()
+        end
+    elseif state.preview and HAS_CAST_BAR_ID and not Editing() then
+        Prediction()
     end
 end
 Refresh = function()
@@ -606,6 +649,9 @@ Refresh = function()
         state.pending=true
         return
     end
+    -- A spell can start before the deferred shapeshift refresh restores Mana.
+    -- Only recover on reattachment. A normal refresh may see stale info after STOP.
+    local resumeCost = HAS_CAST_BAR_ID and not state.host
     state.pending=false
     state.suspended=nil
     local b=E.db.bars or {}
@@ -667,7 +713,7 @@ Refresh = function()
     if not Editing() then
         state.last=nil
         ObserveMana()
-        Prediction()
+        if resumeCost and state.preview then RefreshCastCost() else Prediction() end
     end
 end
 local function IsPending() return state.pending end

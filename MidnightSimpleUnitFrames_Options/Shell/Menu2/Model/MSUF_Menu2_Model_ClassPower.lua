@@ -158,6 +158,7 @@ local CLASSPOWER_SETTING_KEY_BY_PATH = {
     ["style.text.mode"] = "bars.classPowerTextMode",
     ["style.text.font"] = "bars.classPowerFontSize",
     ["style.text.layer"] = "bars.classPowerTextLayer",
+    ["style.text.textAnchor"] = "bars.classPowerTextAlign",
     ["style.text.textX"] = "bars.classPowerTextOffsetX",
     ["style.text.textY"] = "bars.classPowerTextOffsetY",
     ["visibility.out_of_combat"] = "bars.classPowerHideOOC",

@@ -221,6 +221,12 @@ local function CP_RefreshEventBindings()
     local useLite = CP_ShouldUseLiteBindings()
     CP._liteBindingsActive = useLite
 
+    --- Forever can report Cat Form before the primary power changes to Energy.
+    --- Keep only the power-type signal while waiting for a form-dependent bar.
+    local bars = _cpDB.bars
+    local watchForm = PLAYER_CLASS == "DRUID" and MSUF.Client.IsForever and bars
+        and (bars.showClassPower ~= false or bars.showAltMana == true)
+
     if not CP.visible and not AM.visible and not PHP.visible then
         local wantAugLifecycleRegen = CP.augLifecycleRetryPending == true
             or CP.augLifecycleDisablePending == true
@@ -230,7 +236,7 @@ local function CP_RefreshEventBindings()
         CP_SetEventBound(eventFrame, "UNIT_POWER_UPDATE", false, "player")
         CP_SetEventBound(eventFrame, "UNIT_POWER_FREQUENT", false, "player")
         CP_SetEventBound(eventFrame, "UNIT_MAXPOWER", false, "player")
-        CP_SetEventBound(eventFrame, "UNIT_DISPLAYPOWER", false, "player")
+        CP_SetEventBound(eventFrame, "UNIT_DISPLAYPOWER", watchForm, "player")
         CP_SetEventBound(eventFrame, "UNIT_POWER_POINT_CHARGE", false, "player")
         CP_SetEventBound(eventFrame, "UNIT_AURA", false, "player")
         CP_SetEventBound(eventFrame, "RUNE_POWER_UPDATE", false)
@@ -299,7 +305,7 @@ local function CP_RefreshEventBindings()
         and CP.visual.showCharged == true
     local wantWarlockPred = CP.visible and profile.warlockPred == true
     local wantSpellSucceeded = CP.visible and profile.spellSucceeded == true
-    local wantDisplayPower = CP.visible or AM.visible
+    local wantDisplayPower = CP.visible or AM.visible or watchForm
     local wantRegen = CP.nativeAuraPending == true
         or (CP.autoHideActive and CP.visible)
         or CP.ebonSensorRetryPending == true
