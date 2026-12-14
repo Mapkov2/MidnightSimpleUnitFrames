@@ -351,9 +351,18 @@ local function ResolveRangedSpell()
     end
 end
 
+-- A Hunter's main-hand swing restarts Auto Shot without a ranged event.
+-- Keep only a public duration for the current weapon while stats are restricted.
+local hunter, shotDuration
+local function RememberShot(speed)
+    if Public(speed) then shotDuration = type(speed) == "number" and speed > 0 and speed or nil end
+end
+
 local function RefreshVisibility()
     local main, off, ranged = UnitAttackSpeed("player")
     equippedOff, equippedRanged = Equipped(off), Equipped(ranged)
+    hunter = select(2, UnitClass("player")) == "HUNTER"
+    if hunter then RememberShot(ranged) end
     rangedSpellID = ResolveRangedSpell()
     local listen = false
     for i = 1, #HANDS do
@@ -791,8 +800,16 @@ end
 
 local function OnEvent(_, event, a, b, c)
     if event == "PLAYER_SWING" then
+        if not Public(b) or not Public(a) then return end
         local frame = byType[b]
         if frame and frame.handlesSwings then Start(frame, a) end
+        if hunter and frames.ranged.handlesSwings then
+            if frame == frames.ranged then
+                RememberShot(a)
+            elseif frame == frames.main and type(a) == "number" and a > 0 and shotDuration then
+                Start(frames.ranged, shotDuration)
+            end
+        end
     elseif event == "PLAYER_LOGOUT" then
         StopRangeTicker()
         -- Restore the account CVar before a reload as well as when disabling.
@@ -822,7 +839,11 @@ local function OnEvent(_, event, a, b, c)
             if wasFallback ~= frame.rangeFallback then SampleFallbackRanges() end
         end
     elseif event == "SPELLS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
-        if event == "PLAYER_EQUIPMENT_CHANGED" and a ~= INVSLOT_RANGED then return end
+        if event == "PLAYER_EQUIPMENT_CHANGED" then
+            if a ~= INVSLOT_RANGED then return end
+            shotDuration = nil
+            if hunter then RememberShot(select(3, UnitAttackSpeed("player"))) end
+        end
         rangedSpellID = ResolveRangedSpell()
         SyncRanges()
     elseif event == "UNIT_FACTION" or event == "UNIT_FLAGS" or event == "PLAYER_TARGET_CHANGED" then
@@ -833,6 +854,7 @@ local function OnEvent(_, event, a, b, c)
         -- Haste procs change the speeds many times a minute; only equipping or
         -- removing an off-hand or ranged weapon changes which bars run.
         local _, off, ranged = UnitAttackSpeed("player")
+        if hunter then RememberShot(ranged) end
         if Equipped(off) ~= equippedOff or Equipped(ranged) ~= equippedRanged then
             RefreshVisibility()
             SyncRanges()
