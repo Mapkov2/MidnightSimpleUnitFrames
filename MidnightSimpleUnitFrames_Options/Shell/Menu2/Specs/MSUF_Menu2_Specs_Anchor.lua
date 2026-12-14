@@ -176,7 +176,7 @@ Button("pick", "Pick", "start_unit_custom_anchor_picker", function(unit)
     overlay._onPick = function(frameName)
         M.RunWithHistory("Pick custom anchor", "unit:anchorPick:" .. tostring(unit), function() SetCustom(unit, frameName or "") end)
     end
-    overlay:Show()
+    M.ShowAnchorPicker(overlay)
 end)
 
 -- Anchor To, Anchor Point and the Cooldown Manager switch. The Cooldown Manager switch renames the Global anchor choice, so

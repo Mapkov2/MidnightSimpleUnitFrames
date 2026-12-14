@@ -85,7 +85,7 @@ end
 
 local function IsBlockedName(name)
     if type(name) ~= "string" or name == "" then return true end
-    if name == "WorldFrame" or name == "UIParent" then return true end
+    if name == "WorldFrame" or name == "UIParent" or name == "MSUF2_MinimizedWindow" then return true end
     if name == "MSUF_AnchorPickerOverlay" or name == "MSUF_AnchorPickerHighlight" then return true end
     return false
 end
@@ -177,7 +177,7 @@ local function CreateAnchorPicker()
 
     local topPanel = PixelLayoutRegion(CreateFrame("Frame", nil, ov, "BackdropTemplate"))
     topPanel:SetPoint("TOP", ov, "TOP", 0, -92)
-    topPanel:SetSize(760, 60)
+    topPanel:SetSize(760, 96)
     PixelLayoutRegion(topPanel, "SetBackdrop", {
         bgFile = "Interface\\Buttons\\WHITE8X8",
         edgeFile = "Interface\\Buttons\\WHITE8X8",
@@ -207,16 +207,20 @@ local function CreateAnchorPicker()
     sub:SetShadowOffset(1, -1)
     ov._sub = sub
 
-    local hover = PixelLayoutRegion(ov:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+    local hover = PixelLayoutRegion(topPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
     ApplyFontRole(hover, "body", font, "")
-    hover:SetPoint("BOTTOMLEFT", ov, "BOTTOMLEFT", 24, 24)
+    hover:SetPoint("BOTTOMLEFT", topPanel, "BOTTOMLEFT", 18, 10)
+    hover:SetJustifyH("LEFT")
+    hover:SetWordWrap(false)
     hover:SetTextColor(muted[1], muted[2], muted[3], muted[4] or 1)
     ov._hover = hover
 
-    local ctrl = PixelLayoutRegion(ov:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
+    local ctrl = PixelLayoutRegion(topPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
     ApplyFontRole(ctrl, "heading", font, "")
-    ctrl:SetPoint("BOTTOM", ov, "BOTTOM", 0, 56)
-    ctrl:SetJustifyH("CENTER")
+    ctrl:SetPoint("BOTTOMRIGHT", topPanel, "BOTTOMRIGHT", -18, 9)
+    ctrl:SetJustifyH("RIGHT")
+    -- Pad mode clears the key hint, so do not derive the hover line's height from its centre.
+    hover:SetPoint("BOTTOMRIGHT", ctrl, "BOTTOMLEFT", -12, 1)
     ov._ctrlHint = ctrl
 
     local hl = PixelLayoutRegion(CreateFrame("Frame", "MSUF_AnchorPickerHighlight", ov, "BackdropTemplate"))
@@ -238,6 +242,7 @@ local function EnsureAnchorPicker()
         local editMode = MSUF.Optional("MSUF_EM2")
         if editMode and editMode.State and editMode.State.IsActive() then return true end
         local menu = MSUF.MSUF2
+        if ov._returnMenu then return true end
         return menu and menu.frame and menu.frame:IsShown() or false
     end
 
@@ -287,6 +292,8 @@ local function EnsureAnchorPicker()
             self:Hide()
             return
         end
+        -- Reset here, not during Hide: Escape must not also close the restored window.
+        if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(true) end
         -- Cache localized strings per open to keep the 33 ms hover loop allocation-light.
         self._elapsed = 0
         self._pickedFrame = nil
@@ -319,12 +326,14 @@ local function EnsureAnchorPicker()
         self._highlight:Hide()
         self._onPick = nil
         self._isCandidateAllowed = nil
-        if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(true) end
+        local restore = self._returnMenu
+        self._returnMenu = nil
+        if restore then restore() end
     end)
 
     ov:SetScript("OnEvent", function(self, event, button)
         if event == "PLAYER_REGEN_DISABLED" then
-            MSUF.Require("MSUF_ShowConfigCombatLockMessage", "Shell/UI/MSUF_AnchorPicker.lua")()
+            MSUF.Require("MSUF_BlockConfigCombatLocked", "Shell/UI/MSUF_AnchorPicker.lua")(event)
             self:Hide()
             return
         end
