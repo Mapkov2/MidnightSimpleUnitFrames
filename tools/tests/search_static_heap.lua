@@ -70,6 +70,7 @@ assert(count == M.Search.StaticIndexRecordCount and first.label and first.haysta
 assert(first.controlId == nil and first.settingKey == nil, "target fields leaked onto public search rows")
 local function ValidateControlIds()
     for _, row in ipairs(index.GetRecords()) do
+        assert(not row.label:find("·", 1, true) and not row.label:find("•", 1, true), "unsafe search label: " .. row.label)
         local encoded = row.searchIdentity:match("^id\031[^\031]+\031([^\031]+)$")
         local expected = encoded and encoded:gsub("%%(%x%x)", function(pair) return string.char(tonumber(pair, 16)) end)
         assert(index.TargetField(row, "controlId") == expected, "lazy ID validation changed an indexed control")

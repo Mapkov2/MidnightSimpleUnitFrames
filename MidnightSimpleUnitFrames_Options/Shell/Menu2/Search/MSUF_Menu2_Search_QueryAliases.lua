@@ -103,12 +103,15 @@ background=bar background tint|background tint|background opacity|background alp
 backgrond|backgroud|backround|bakground|hintergrund|backdrop=background|bar background tint|background tint|bg
 bg=background|bar background tint|background tint|background opacity|background alpha
 alpha=opacity|transparency|fade|background alpha|in combat|out of combat
+manaleiste=power bar|mana bar|resource bar
 opacity=alpha|transparency|fade|background opacity|in combat|out of combat
 transparent=transparency|alpha|opacity|fade
 transparency=alpha|opacity|fade|background
 fade=alpha|opacity|transparency|range fade|out of range
 fades|faded=fade|alpha|opacity|range fade|out of range
 range=range fade|out of range|range alpha|range check|distance|distance check
+rangeindicator|distanceindicator|entfernungsanzeige|reichweitenanzeige=color by melee range|melee range to target|combat crosshair|range fade
+healthbarcolor|healthbarcolour|lebensbalkenfarbe|gesundheitsbalkenfarbe=health bar color|unified bar color|unit frame coloring
 rangecheck=range check|range fade|out of range|distance check|unit frame range check|out of range alpha|range fade affects
 rangechecker|distancecheck=range check|range fade|out of range|distance check|unit frame range check
 distance=range|range fade|out of range|range check|distance check|alpha
@@ -329,7 +332,7 @@ kampf|infight|imkampf=combat|in combat|out of combat|visibility|load conditions
 gesundheitstext|hptext=health text|hp text|health|text|fonts
 ressourcentext|manatext|energietext=power text|mana text|power|text|fonts
 symbol|symbole=icon|icons|status icons|minimap icon
-actionbars|aktionsleisten|aktionsleiste=action bar|action bars|keybind|bar
+actionbars|hotbar|hotbars|aktionsleisten|aktionsleiste=action bar|action bars|keybind|bar
 datatexts|databars|datentext|datentexte=data bars|data texts|datatexts
 nameplates|namensplaketten|plaketten=nameplate|name plate|name plates
 autosell|selljunk|junk|schrott=auto-sell|vendor|gray|grey|junk|sell|repair
@@ -665,6 +668,40 @@ Data.CONTROL_QUERY_TARGETS = {
 }
 
 
+local memberTargetGap = { settingKey = "gf_party.targetsSpacing" }
+for _, phrase in ipairs({
+    "target spacing", "target name spacing", "party target spacing", "member target spacing", "party member target spacing",
+    "target frame spacing", "party member targets spacing", "party targets spacing", "member targets spacing",
+    "party target gap", "zielabstand", "ziel abstand", "abstand der gruppenziele",
+    "abstand der mitgliederziele", "ziele der mitglieder abstand", "abstand zwischen den zielen",
+}) do
+    Data.CONTROL_QUERY_TARGETS[phrase] = memberTargetGap
+end
+local memberTargets = { settingKey = "gf_party.targetsEnabled" }
+for _, phrase in ipairs({ "party target frames", "party targets", "member targets", "party member targets", "ziele der mitglieder", "gruppenziele" }) do
+    Data.CONTROL_QUERY_TARGETS[phrase] = memberTargets
+end
+
+local function Destination(key, phrases)
+    local target = { settingKey = key }
+    for phrase in phrases:gmatch("[^|]+") do Data.CONTROL_QUERY_TARGETS[phrase] = target end
+end
+Destination("player.showHP", "health numbers|hp numbers|show health numbers|lebensanzeige|lebenspunkte anzeigen")
+Destination("player.textCenter",
+    "show percentage|health percentage|show health percentage|hp in percent|leben in prozent|lebenspunkte in prozent|prozent anzeigen")
+Destination("player.showPowerBar", "remove mana|hide mana|hide mana bar|hide power bar|manaleiste ausblenden|mana ausblenden")
+Destination("player.hpBarAlpha", "durchsichtig|transparent health bar|health bar opacity|lebensbalken durchsichtig")
+Destination("general.frameDefaults.cooldownDecimalSeconds",
+    "remove decimals|hide decimals|no decimals|cooldown decimals|nachkommastellen ausblenden|ohne nachkommastellen")
+Destination("msufsuite.actionbars.bar1Size", "bigger buttons|make buttons bigger|larger buttons|größere buttons|buttons größer|aktionsleisten größer")
+Destination("gameplay.enableCombatTimer", "hide combat timer|kampfuhr ausblenden|kampfzeit ausblenden")
+Destination("msufsuite.damageMeter.headerTimer", "hide damage timer|hide damage meter timer|damage meter timer ausblenden")
+for _, lane in ipairs({ "buff", "debuff" }) do
+    local plural = lane .. "s"
+    Destination("auras3.perUnit.player.layout." .. lane .. "GroupIconSize",
+        "make " .. plural .. " bigger|" .. plural .. " bigger|" .. plural .. " größer|" .. plural .. " groesser|" .. plural .. " größer machen")
+end
+
 for _, unitSpec in ipairs({
     { "player", "player", "spieler" },
     { "target", "target", "ziel" },
@@ -678,6 +715,19 @@ for _, unitSpec in ipairs({
 }) do
     local target = { settingKey = unitSpec[1] .. ".enabled" }
     local en, de = unitSpec[2], unitSpec[3]
+    local scope = unitSpec[1]
+    Destination(scope .. ".textCenter", "show " .. en .. " health percentage|" .. en .. " health percentage|" ..
+        en .. " percentage|" .. de .. " leben in prozent|" .. de .. " prozent anzeigen")
+    Destination(scope .. ".showHP", en .. " health numbers|" .. de .. " lebenspunkte anzeigen")
+    if not scope:match(".target$") then
+        local unit = (scope == "arena" or scope == "boss") and scope .. "1" or scope
+        for _, lane in ipairs({ "buff", "debuff" }) do
+            local big, larger = lane .. "s bigger", lane .. "s größer"
+            Destination("auras3.perUnit." .. unit .. ".layout." .. lane .. "GroupIconSize",
+                "make " .. en .. " " .. big .. "|" .. en .. " " .. big .. "|" .. de .. " " .. larger ..
+                "|" .. larger .. " " .. de .. "|" .. larger .. " machen " .. de)
+        end
+    end
     for _, phrase in ipairs({
         "turn off " .. en .. " frame", "disable " .. en .. " frame", "hide " .. en .. " frame",
         "enable " .. en .. " frame", "show " .. en .. " frame",
@@ -1678,6 +1728,12 @@ function Data.NaturalQueryTarget(normalized)
     local q, lexicon = " " .. normalized .. " ", NaturalQueryLexicon()
     local function Has(kind) return NaturalWordMatch(q, lexicon[kind]) ~= nil end
     if MSUF.Client.IsRetail and AuraRoundingQuery(Has, normalized) then return AURA_ROUNDING end
+    local bar = normalized:match("^bar (%d+) button size$") or normalized:match("^button size bar (%d+)$")
+        or normalized:match("^bigger buttons bar (%d+)$") or normalized:match("^leiste (%d+) tastengroesse$")
+    if bar and tonumber(bar) >= 1 and tonumber(bar) <= 12 then return { settingKey = "msufsuite.actionbars.bar" .. bar .. "Size" } end
+    local window = normalized:match("^hide combat timer window ([1-5])$") or normalized:match("^hide combat timer in window ([1-5])$")
+        or normalized:match("^hide clock window ([1-5])$") or normalized:match("^kampfuhr fenster ([1-5]) ausblenden$")
+    if window then return { settingKey = "msufsuite.damageMeter.w" .. window .. "HideHeaderTimer" } end
     if not Has("request") and not Has("size") then return nil end
     if Has("qualifier") then return nil end
     local unit, ambiguous = NaturalUnit(q, lexicon)

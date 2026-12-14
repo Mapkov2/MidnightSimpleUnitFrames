@@ -584,7 +584,7 @@ levelindicator|level|indicator;statusindicators|status|indicator indicators;stat
 onoff|turn|off;minimapicon|minimap|icon button;kofi|ko|fi;menuscale|menu|scale;uiscale|ui|scale;targetsound|target|sound sounds;
 unitauras|unit|aura auras;globalstyle|global|style;spellid|spell|id
 healthtext|health|text;powertext|power|text;nametext|name|text;classcolor|class|color;rangecheck|range|check checker checking;
-distancecheck|distance|check checker checking;outofrange|out|range;unitframe|unit|frame frames
+rangeindicator|range distance|indicator;distancecheck|distance|check checker checking;outofrange|out|range;unitframe|unit|frame frames
 playerframe|player|frame;targetframe|target|frame;focusframe|focus|frame;petframe|pet|frame;bossframes|boss|frame frames;
 arenaframes|arena|frame frames;partyframes|party|frame frames;raidframes|raid|frame frames
 ]])

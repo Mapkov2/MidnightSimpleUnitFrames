@@ -379,6 +379,12 @@ local function BuildSkeleton(view)
     local b = W.PageBuilder(view.ctx)
     view.builder = b
     view.header = b:Header("Smart search", EMPTY_SUBTITLE, HEADER_HEIGHT)
+    local search = T.Button(view.header, "Search", 124, 24, { history = false, noSearch = true })
+    search:SetPoint("TOPRIGHT", -12, -8)
+    search:SetScript("OnClick", function()
+        local box = M.nav and M.nav.searchBox
+        if box then box:SetFocus() box:HighlightText() end
+    end)
     view.resultsY = b.y
     view.results = b:Section("Best matches", 160)
     view.recent = b:Section("Recent searches", 76)

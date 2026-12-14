@@ -147,8 +147,8 @@ local function Translate(text)
     if type(M.Tr) ~= "function" then return text end
     local translated = M.Tr(text)
     if type(translated) == "string" and translated ~= "" and translated ~= text then return translated end
-    local left, right = text:match("^(.-) · (.+)$")
-    if left then return Translate(left) .. " · " .. Translate(right) end
+    local left, right = text:match("^(.-) %- (.+)$")
+    if left then return Translate(left) .. " - " .. Translate(right) end
     return text
 end
 

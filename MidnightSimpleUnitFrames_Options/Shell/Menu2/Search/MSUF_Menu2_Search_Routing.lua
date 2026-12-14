@@ -755,7 +755,9 @@ local function ScrollToSearchAnchor(pageKey, query, fallback, preferredAnchor, e
     local opened = OpenAnchorCollapsibles(region)
     if OpenHiddenFixedPreviewAnchor(region) then opened = true end
     local reservedInset = SEARCH_ANCHOR_TOP_INSET
+    local visit = M.pageVisit
     local function finish()
+        if M.pageVisit ~= visit then return end
         -- Zero-delay/0.05 callbacks can cross a combat transition or outlive
         -- the options window. Do no resolver, layout, scroll, or highlight
         -- work once either condition becomes true.
@@ -863,7 +865,7 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
         local revealed = matched == true or reason == "layout"
         return revealed, revealed, revealed
     end
-    if pageKey == "opt_colors" and exactTarget and exactTarget.editorScope then
+    if exactTarget and (pageKey == "frame_defaults" or pageKey == "opt_colors" and exactTarget.editorScope) then
         local matched, reason = M.EditorPilot.RevealResult(pageKey, exactTarget)
         if matched or reason == "layout" then return true, true, true end
     end
@@ -891,6 +893,8 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
         route = type(route) == "table" and route or {}
         SearchRouteOpenAccordion(route, pageKey, sectionId)
     end
+    -- Invalidate an earlier target's deferred scroll even on the same page.
+    if pageKey == M.activeKey then M.pageVisit = (M.pageVisit or 0) + 1 end
     local routeChanged = ApplySearchRoute(pageKey, route)
     if routeChanged then preferredAnchor = nil end
     local selected = M.SelectPage(pageKey)
@@ -902,12 +906,19 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
             region, exactMatched = FindCurrentSearchAnchor(pageKey, query, fallback, preferredAnchor, exactTarget)
         end
     end
-    RunSoon(function() ScrollToSearchAnchor(pageKey, query, fallback, preferredAnchor, exactTarget) end)
+    if region and exactTarget then
+        M.pageHistoryAnchor = exactTarget.controlId or exactTarget.settingKey or exactTarget.sectionId
+    end
+    local visit = M.pageVisit
+    RunSoon(function()
+        if M.pageVisit == visit then ScrollToSearchAnchor(pageKey, query, fallback, preferredAnchor, exactTarget) end
+    end)
     return selected ~= false and M.activeKey == pageKey, region ~= nil, exactMatched
 end
 
 Search._RoutingAPI = {
-    OpenSearchTarget = OpenSearchTarget,
+    -- A failed editor reveal can fall back to the Colors page in the same click.
+    OpenSearchTarget = function(...) return M.NavigateMenu(OpenSearchTarget, ...) end,
     ScrollToSearchAnchor = ScrollToSearchAnchor,
     SearchRouteForTarget = SearchRouteForTarget,
     ApplySearchRoute = ApplySearchRoute,

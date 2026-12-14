@@ -1408,7 +1408,7 @@ local function ShowSearchPageForQuery(query)
     if query ~= "" then
         Search._Render.ShowSearchPage()
     elseif M.activeKey == "search" then
-        M.SelectPage(M.searchReturnKey or "home")
+        if not M.CancelPageSearch() then M.SelectPage(M.searchReturnKey or "home") end
     end
 end
 

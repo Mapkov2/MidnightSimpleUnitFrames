@@ -140,7 +140,7 @@ local function PageBreadcrumb(pageKey)
         local path = M.NavPath(pageKey)
         if type(path) == "string" and path ~= "" and path ~= pageKey then return path end
     end
-    if pageKey == "gf_auras" or pageKey == "gf_indicators" then return Tr("Party/Raid Frames") end
+    if pageKey == "gf_auras" or pageKey == "gf_indicators" then return Tr("Group Frames") end
     local unit = pageKey and pageKey:match("^uf_(.+)$")
     if unit then
         local info = M.UnitPage and M.UnitPage.UNIT_PAGES and M.UnitPage.UNIT_PAGES[pageKey]

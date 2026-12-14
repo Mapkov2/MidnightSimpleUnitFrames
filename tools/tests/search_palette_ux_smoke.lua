@@ -106,6 +106,16 @@ DrainTimers()
 M.Search._Render.ShowSearchPage()
 local view = M.cache and M.cache.search and M.cache.search._msuf2SearchView
 assert(view and view.rows[1] and view.rows[1].answer, "missing rendered FAQ row")
+do
+    local focus, highlight, focused, selected = box.SetFocus, box.HighlightText
+    box.SetFocus = function() focused = true end
+    box.HighlightText = function() selected = true end
+    for _, child in ipairs({ view.header:GetChildren() }) do
+        if child.GetText and child:GetText() == M.Tr("Search") then child:Click() end
+    end
+    box.SetFocus, box.HighlightText = focus, highlight
+    assert(focused and selected, "Search header did not focus and select the navigation input")
+end
 assert(view.rows[1].answer:GetText() == fullAnswer, "FAQ answer was truncated on Search page")
 assert(palette:Refresh(longFaq.label, false) and palette.rows[1], "FAQ missing from SearchPalette")
 local palCrumb = palette.rows[1]._msuf2PaletteBreadcrumb:GetText() or ""

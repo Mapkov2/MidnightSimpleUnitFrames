@@ -61,6 +61,16 @@ if flavor == "Mainline" and locale == "enUS" then
         assert(not row.exactTarget or row.exactTarget.settingKey ~= "gf_party.targetsBarTexture", "Raid query opened Party")
     end
 end
+-- These queries describe the spacing of party members' targets, not the Target
+-- unit frame. They must switch a previously selected Raid scope back to Party.
+Ready()
+local gapQuery = locale == "deDE" and "Zielabstand" or "Target Spacing"
+local gapRow = assert(api.SearchPages(gapQuery)[1], gapQuery)
+assert(gapRow.exactTarget and gapRow.exactTarget.settingKey == "gf_party.targetsSpacing", "wrong spacing result: " .. gapQuery)
+local named = assert(api.SearchPages("Target Name Spacing")[1])
+assert(named.exactTarget and named.exactTarget.settingKey == "gf_party.targetsSpacing", "wrong target name spacing result")
+local member = assert(api.SearchPages(locale == "deDE" and "Ziele der Mitglieder" or "Party target frames")[1])
+assert(member.exactTarget and member.exactTarget.settingKey == "gf_party.targetsEnabled", "missing Party targets switch")
 local keys = { "general.classPowerPreviewGuidesEnabled", "general.classPowerPreviewAnimate" }
 for _, key in ipairs(keys) do local row=assert(Find(key), "cold setting missing: "..key); assert(Ranked(row), "cold query rank: "..key) end
 for _, suffix in ipairs({ "castbar.text.color.reset", "status.text.color.reset", "spell.custom.add" }) do
@@ -150,5 +160,12 @@ if locale == "enUS" then
             and editor.inspectedSetting.savedKey == sample[3], "wrong editor control: " .. sample[1])
     end
 end
+group:SetScope("raid")
+local opened, anchored, exact = api.OpenSearchTarget(gapRow.key, gapQuery, gapRow.label, nil, gapRow.route, gapRow.exactTarget)
+Ready()
+assert(opened and anchored and exact and group.scope == "party" and group.inspectedKey == "Member targets",
+    "spacing did not open Party member targets")
+local gap = assert(group.inspectedSetting)
+assert(gap.savedKey == "gf_party.targetsSpacing" and group.unitEditorWidgets[gap.key]:IsVisible(), "target gap stayed hidden")
 assert(general.classPowerPreviewGuidesEnabled == false and general.classPowerPreviewAnimate == false, "navigation changed preview preferences")
 print("search_open_gaps_smoke " .. flavor .. " " .. locale .. ": cold controls and navigation passed")

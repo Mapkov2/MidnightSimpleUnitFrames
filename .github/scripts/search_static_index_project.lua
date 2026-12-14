@@ -701,7 +701,8 @@ local function SearchMetadata(M, Catalog, record)
     local meta = record.searchMeta or widget and (widget._msuf2SearchMeta or (widget._msuf2ControlSchema and widget._msuf2ControlSchema.meta)) or {}
     local parts, seen, localized, localeSeen = {}, {}, {}, {}
     local function Add(text, limit, literal)
-        if text == nil then return end
+        -- Dynamic tooltips are callbacks. Stringifying one embeds its address in the index.
+        if text == nil or type(text) == "function" then return end
         if not literal and type(text) == "string" and not localeSeen[text] then
             localeSeen[text] = true
             localized[#localized + 1] = (limit and ("!" .. limit .. "!") or "") .. text:gsub("[%%|\031\t\r\n]", function(char)

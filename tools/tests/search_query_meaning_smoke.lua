@@ -43,6 +43,32 @@ local function Sliced(query)
     return M.searchResults or {}
 end
 
+for _, example in ipairs({
+    { "health numbers", "player.showHP" }, { "Lebensanzeige", "player.showHP" },
+    { "show percentage", "player.textCenter" }, { "Lebenspunkte in Prozent", "player.textCenter" },
+    { "make buffs bigger", "auras3.perUnit.player.layout.buffGroupIconSize" },
+    { "Debuffs größer", "auras3.perUnit.player.layout.debuffGroupIconSize" },
+    { "make target buffs bigger", "auras3.perUnit.target.layout.buffGroupIconSize" },
+    { "Buffs größer machen Ziel", "auras3.perUnit.target.layout.buffGroupIconSize" },
+    { "show target health percentage", "target.textCenter" }, { "Ziel Leben in Prozent", "target.textCenter" },
+    { "hide combat timer", "gameplay.enableCombatTimer" }, { "Kampfuhr ausblenden", "gameplay.enableCombatTimer" },
+    { "remove mana", "player.showPowerBar" }, { "Manaleiste ausblenden", "player.showPowerBar" },
+    { "durchsichtig", "player.hpBarAlpha" }, { "remove decimals", "general.frameDefaults.cooldownDecimalSeconds" },
+}) do
+    local results = Sliced(example[1])
+    Check(results[1] and M.Search.StaticIndex.TargetField(results[1], "settingKey") == example[2],
+        example[1] .. " missed " .. example[2] .. ": " .. Describe(results))
+end
+
+for _, query in ipairs({ "health bar color", "Lebensbalkenfarbe" }) do
+    local results = Sliced(query)
+    Check(results[1] and results[1].key == "opt_colors", query .. " missed Colors: " .. Describe(results))
+end
+for _, query in ipairs({ "range indicator", "distance indicator", "Entfernungsanzeige", "Reichweitenanzeige" }) do
+    local results = Sliced(query)
+    Check(results[1] and results[1].key == "gameplay", query .. " missed the combat crosshair: " .. Describe(results))
+end
+
 if locale == "enUS" then
     -- "text" starts "textures" and "health text" starts "health texture": the
     -- texture FAQ's priority must not lift it over the controls those words name.

@@ -5,6 +5,7 @@ local suffix = flavor == "Mainline" and "" or "_Classic"
 local base = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/"
 local sourceRows, inline, data = Rows.Load(root, base .. "MSUF_Menu2_Search_StaticIndex_Data" .. suffix .. ".lua")
 assert(data.StaticIndexContextBlob, "context dictionary missing")
+assert(not data.StaticIndexMetadataBlob:match("function %x%x%x%x%x%x%x%x"), "callback address leaked into static search text")
 local M = { Search = data, pages = {}, navItems = {}, Tr = function(s) return s end }
 function M.PageDescriptor(key) return M.pages[key] end
 local ns = { MSUF2 = M, Translate = function(s) return s end }

@@ -78,6 +78,6 @@ assert(IsRounding(row), "sliced search lost " .. question)
 local opened, anchor, exact = api.OpenSearchTarget(row.key, question, row.label, nil, row.route, row.exactTarget)
 Drain()
 local ui = M.activeKey == "frame_defaults" and M.cache.frame_defaults.editorUI
-assert(opened and anchor and exact and ui and ui.inspectedKey == "Auras" and ui.inspectedSetting.savedKey == key, question)
+assert(opened and anchor and exact and ui and ui.inspectedKey == "Cooldown text" and ui.inspectedSetting.savedKey == key, question)
 assert(w.core.MSUF_Auras3.RoundUpDurationText(), "search changed the toggle")
 print("PASS rounding search " .. client .. "/" .. locale)

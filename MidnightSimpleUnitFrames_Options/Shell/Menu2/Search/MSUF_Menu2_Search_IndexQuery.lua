@@ -159,7 +159,7 @@ local BREADCRUMB_DEFAULTS_SUBS = {
 }
 local BREADCRUMB_SKIP_TAILS = {
     Appearance = true, Bars = true, ["Unit frames"] = true, ["Unit Frames"] = true,
-    ["Player/Target Frames"] = true,
+    ["Player/Target Frames"] = true, ["Individual Frames"] = true,
     ["Party/Raid Frames"] = true, ["Group Frames"] = true, ["Status and Indicators"] = true,
     Fonts = true, Shared = true, ["All frames"] = true, ["Frame Defaults"] = true,
     Layout = true, Buffs = true, Debuffs = true, Auras = true, Boss = true, Player = true,
@@ -253,7 +253,7 @@ function Search.FormatBreadcrumb(rec)
     tail = TrimText(tail)
     if tail == "" or BREADCRUMB_SKIP_TAILS[tail] or tail == Tr("Appearance")
         or tail == Tr("Bars") or tail == Tr("Fonts") or tail == Tr("Unit frames")
-        or tail == Tr("Party/Raid Frames") then
+        or tail == Tr("Party/Raid Frames") or tail == Tr("Group Frames") then
         return base
     end
     local check = " > " .. base .. " > "
