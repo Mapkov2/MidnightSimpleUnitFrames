@@ -388,7 +388,8 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",
-          "source_sha256": "211636c1791b00ef8710557c62ef226e3b4326f6e5e5c99bd68a8c9b28f13b89"
+          "source_sha256": "124680485339ec20e621bbfc8cc9e59e850ad608c07996ccc5bb8196680bc595",
+          "review_note": "2026-12-14: The Classic unit lane supplies its own opacity to the existing host alpha sink."
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Auras.lua",
@@ -499,7 +500,7 @@
           607
         ]
       ],
-      "source_sha256": "1dab04d6dffdebb73a863c04f0c106fbf4bf1a6d86ae52ad41469d27ef53d4b4",
+      "source_sha256": "b8624513a071c2edf8282bc629365c19a60483060ca8db567b7e418e9fd1a7cd",
       "adapter_exclusions": [],
       "declaration_exclusions": [
         {
@@ -513,7 +514,7 @@
           "reason": "sample metadata / shared provider / editor chrome"
         }
       ],
-      "review_note": "2026-12-03: the shared dummy passes the existing shared icon configuration into MockAuraPainter.Workbench. Appearance-only reads leave per-unit spell lists untouched. 2026-12-06: re-reviewed after the old Auras page left: the Aura Style workbench (zoom bar, pinned preview, about 175 lines) is gone. What stays are the config readers, PaintSharedSample (feeds the runtime aura workbench), ProductIconStyle and BuildMiniAuraPreview, which nothing calls any more (dead code, listed for removal). No painter was added. 2026-12-06 legacy7del: deleted the dead BuildMiniAuraPreview and WorkbenchRefresh (nothing calls them) with the core mock painter alias and the aliases only they used. PaintSharedSample and ProductIconStyle are untouched. No painter was added. 2026-12-07 PORT7 M7: path-only move from Pages/ to Preview/; the source is byte-identical (same source_sha256), no pixel change."
+      "review_note": "2026-12-03: the shared dummy passes the existing shared icon configuration into MockAuraPainter.Workbench. Appearance-only reads leave per-unit spell lists untouched. 2026-12-06: re-reviewed after the old Auras page left: the Aura Style workbench (zoom bar, pinned preview, about 175 lines) is gone. What stays are the config readers, PaintSharedSample (feeds the runtime aura workbench), ProductIconStyle and BuildMiniAuraPreview, which nothing calls any more (dead code, listed for removal). No painter was added. 2026-12-06 legacy7del: deleted the dead BuildMiniAuraPreview and WorkbenchRefresh (nothing calls them) with the core mock painter alias and the aliases only they used. PaintSharedSample and ProductIconStyle are untouched. No painter was added. 2026-12-07 PORT7 M7: path-only move from Pages/ to Preview/; the source is byte-identical (same source_sha256), no pixel change. 2026-12-14: The existing aura workbench reads lane opacity with icon height and spacing. Shared sample configuration stays with the same renderer."
     },
     {
       "file": "Preview/MSUF_Menu2_UnitPreview_Render.lua",
@@ -593,8 +594,8 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_MockAuraPainter.lua",
-          "source_sha256": "c92c2fa062931010006bd83fab153771f06ed9dfe0f95fd3835de96d40912bda",
-          "review_note": "2026-12-02: The owned aura painter advances sample expiry and icon reflow in its existing preview animation."
+          "source_sha256": "24cb6ace51c3e83d3acd33d7e86d877791586fe198f138ee252ba36ecb22fae8",
+          "review_note": "2026-12-02: The owned aura painter advances sample expiry and icon reflow in its existing preview animation. 2026-12-14: The workbench applies configured opacity once on its canvas. Individual icons retain their animation alpha."
         },
         {
           "file": "MSUF_Menu2_PreviewContracts.lua",

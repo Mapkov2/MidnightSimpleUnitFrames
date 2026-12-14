@@ -2,6 +2,10 @@
   "version": 1,
   "runs": [
     {
+      "test": "tools/tests/threat_lead_smoke.lua",
+      "phase": "runtime"
+    },
+    {
       "test": "tools/tests/blizzard_boss_container_ownership_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -73,6 +77,17 @@
         "Vanilla",
         "TBC",
         "Mists"
+      ]
+    },
+    {
+      "test": "tools/tests/unit_visual_options_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
       ]
     },
     {

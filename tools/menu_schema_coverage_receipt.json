@@ -1,46 +1,46 @@
 {
   "clients": {
     "Forever": {
-      "declarations": 3234,
-      "initialDeclarations": 2894,
-      "profileControls": 2005,
-      "proven": 2005
+      "declarations": 3240,
+      "initialDeclarations": 2900,
+      "profileControls": 2011,
+      "proven": 2011
     },
     "Mainline": {
-      "declarations": 3209,
-      "initialDeclarations": 2875,
-      "profileControls": 2054,
-      "proven": 2054
+      "declarations": 3216,
+      "initialDeclarations": 2882,
+      "profileControls": 2061,
+      "proven": 2061
     },
     "Mists": {
-      "declarations": 3179,
-      "initialDeclarations": 2846,
-      "profileControls": 2024,
-      "proven": 2024
+      "declarations": 3186,
+      "initialDeclarations": 2853,
+      "profileControls": 2031,
+      "proven": 2031
     },
     "TBC": {
-      "declarations": 3027,
-      "initialDeclarations": 2686,
-      "profileControls": 1856,
-      "proven": 1856
+      "declarations": 3033,
+      "initialDeclarations": 2692,
+      "profileControls": 1862,
+      "proven": 1862
     },
     "Vanilla": {
-      "declarations": 2575,
-      "initialDeclarations": 2234,
-      "profileControls": 1413,
-      "proven": 1413
+      "declarations": 2579,
+      "initialDeclarations": 2238,
+      "profileControls": 1417,
+      "proven": 1417
     }
   },
   "generatorVersion": "menu-schema-coverage/4",
   "issueCount": 0,
-  "projectionSha256": "ec30b36321350d5e9e9ec6d13d438f58143aa00a88067614bfbf1f4776ad12d5",
+  "projectionSha256": "da76d13fb02c204df361c78dadfaeae8971563fab81d43758ddbb5387acb2251",
   "projectionVersion": 2,
-  "sourceSha256": "B5B1DEBB8A944DC2CEF8137BB72C8F42ED3A9AC85135C326CA49666C24DE23C7",
+  "sourceSha256": "1E6EEB1FDFCF247009F2A0BD253836E717C2005EA0D3154D5032AF23F7F82630",
   "totals": {
-    "declarations": 15224,
-    "initialDeclarations": 13535,
-    "profileControls": 9352,
-    "proven": 9352
+    "declarations": 15254,
+    "initialDeclarations": 13565,
+    "profileControls": 9382,
+    "proven": 9382
   },
   "version": 1
 }
