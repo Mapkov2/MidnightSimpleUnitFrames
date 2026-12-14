@@ -201,6 +201,14 @@ local function Scenario(flavor, style, restricted)
         Check(prediction.shown, "another spell's event cleared the active cast preview")
         Cast("UNIT_SPELLCAST_STOP", "new-cast", castSpell, 22)
         Check(not prediction.shown, "matching cast stop left its cost visible")
+        for _, terminal in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do
+            Cast("UNIT_SPELLCAST_START", "heal", 42, 23)
+            Cast("UNIT_SPELLCAST_START", nil, 42, nil)
+            Cast(terminal, "previous", 42, nil, 17)
+            Check(prediction.shown, "an older cast cleared the duplicated start")
+            Cast(terminal, "heal", 42, nil, 23)
+            Check(not prediction.shown, "a second anonymous START lost the heal identity on " .. terminal)
+        end
         -- A heal can start before the form change has restored the Mana host.
         -- Its START is missed when unbound or ignored while suspended in combat.
         primary, castSpell = 3, nil

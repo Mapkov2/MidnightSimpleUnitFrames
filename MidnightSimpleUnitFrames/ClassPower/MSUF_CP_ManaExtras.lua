@@ -25,7 +25,7 @@ local function HidePrediction()
     end
     state.cost=nil
     state.hasCost=false
-    state.castGUID, state.castBarID, state.channeling = nil, nil, nil
+    state.castGUID, state.castBarID, state.channeling, state.castSpell = nil, nil, nil, nil
 end
 local function HideFive()
     state.fiveUntil=nil
@@ -447,7 +447,21 @@ local function ManaCost(spellID,allowRestricted)
 end
 local function CastCost(spellID, castGUID, castBarID, channeling)
     if not state.preview then return end
+    local plainSpell = E.NotSecret(spellID) and spellID or nil
+    -- A form change can repeat START without either ID. Prefer the live
+    -- cast, then retain the matching pending heal if its IDs are still absent.
+    if MSUF.Client.IsForever and not channeling and E.NotSecret(castGUID) and castGUID == nil and not Number(castBarID) then
+        local guid, _, spell, bar = select(7, UnitCastingInfo("player"))
+        if E.NotSecret(spell) and plainSpell and spell == plainSpell then
+            castGUID, castBarID = guid, bar
+        end
+        if state.hasCost and not state.channeling and plainSpell and state.castSpell == plainSpell
+            and E.NotSecret(castGUID) and castGUID == nil and not Number(castBarID) then
+            castGUID, castBarID = state.castGUID, state.castBarID
+        end
+    end
     HidePrediction()
+    state.castSpell = plainSpell
     state.cost,state.hasCost=ManaCost(spellID,true)
     state.castGUID = E.NotSecret(castGUID) and castGUID or nil
     if Number(castBarID) then state.castBarID = castBarID end
