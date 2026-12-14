@@ -890,7 +890,7 @@ function W.AttachPinnedPreview(body, box, opts)
 
     local function Sync()
         if box._msuf2PinnedPreviewRecord ~= record then return end
-        if not PageOwnsFrame(pageKey, pageWrapper, body) then
+        if not PageOwnsFrame(pageKey, pageWrapper, body) or (opts.shouldShow and not opts.shouldShow()) then
             if pageKey and box.Hide then box:Hide() end
             return
         end

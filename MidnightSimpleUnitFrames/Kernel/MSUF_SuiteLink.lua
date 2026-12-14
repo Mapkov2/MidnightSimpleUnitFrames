@@ -196,9 +196,14 @@ function Link.HasColorsCategory()
     return LegacyFunction("Options", "BuildColorsCategory") ~= nil
 end
 
-function Link.BuildColorsCategory(ctx, builder)
+function Link.GetColorCategories()
     local current = API()
-    if current then return current.BuildColorsCategory(ctx, builder) end
+    if current and current.GetColorCategories then return current.GetColorCategories() end
+end
+
+function Link.BuildColorsCategory(ctx, builder, id)
+    local current = API()
+    if current then return current.BuildColorsCategory(ctx, builder, id) end
     local build = LegacyFunction("Options", "BuildColorsCategory")
     if build then return build(ctx, builder) end
     return nil

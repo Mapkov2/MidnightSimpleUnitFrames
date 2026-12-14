@@ -179,5 +179,71 @@ else
     Check(powerSurface.root:IsActive(), "returning to resources did not reactivate its scene")
     Check(powerSurface.scene.sample.powerToken == "RAGE", "cached resources lost selected power")
 end
+
+-- The optional Suite can attach after the first visit to Colors.
+if mode == "resize" and (flavor == "Mainline" or flavor == "Forever") then
+    local link = mw.world.core.SuiteLink
+    local modules = { { id = "actionbars", title = "Action bars" }, { id = "minimap", title = "Minimap" },
+        { id = "damageMeter", title = "Damage meter" }, { id = "bags", title = "Bags" }, { id = "skin", title = "Suite skin" } }
+    link.HasColorsCategory = function() return true end
+    link.GetColorCategories = function() return modules end
+    link.BuildColorsCategory = function(_, builder, id)
+        assert(id, "split host used the aggregate Suite builder")
+        builder:CollapsibleSection("colors_suite_" .. id, id, 42, true)
+    end
+    local function ReopenAt(w)
+        mw:Select("home")
+        width = w
+        mw:Select("opt_colors")
+        Settle()
+        for _, widget in ipairs(M.cache.opt_colors.searchWidgets) do
+            if widget.buttons and widget.values then
+                for i, value in ipairs(widget.values) do
+                    if value.value == "colors_suite_minimap" then return widget, widget.buttons[i] end
+                end
+            end
+        end
+        error("missing Minimap tab on the Colors page")
+    end
+    M.SetMenuStateValue("colorsPainterCategory", "suite")
+    local wide, minimap = ReopenAt(1450)
+    Check(M.colorsPainterCategory == "colors_suite_minimap", "old Suite selection was lost")
+    Check(wide:SetValue("colors_suite_damageMeter"), "Damage meter tab did not switch palettes")
+    SectionSelected("colors_suite_damageMeter", true)
+    SectionSelected("colors_suite_minimap", false)
+    Check(not M.cache.opt_colors.sections.colors_suite_bags, "unvisited module built eagerly")
+    MenuWorld.FireScript(minimap, "OnClick", "LeftButton")
+    SectionSelected("colors_suite_minimap", true)
+    M.cache.opt_colors._msuf2ResolveMissingSection("colors_suite_bags")
+    SectionSelected("colors_suite_bags", true)
+    local narrow = ReopenAt(500)
+    Check(M.colorsPainterCategory == "colors_suite_bags", "resize lost the selected Suite module")
+    local open, choices = M.Widgets.OpenDropdown
+    M.Widgets.OpenDropdown = function(_, values, selected, pick)
+        choices = values
+        Check(selected == "colors_suite_bags", "overflow picker lost selection")
+        for _, item in ipairs(values) do
+            if item.value == "colors_suite_skin" then pick(item.value) return end
+        end
+        error("missing Suite skin choice")
+    end
+    MenuWorld.FireScript(narrow.buttons[#narrow.buttons], "OnClick", "LeftButton")
+    M.Widgets.OpenDropdown = open
+    Check(choices and narrow:GetValue() == "colors_suite_skin" and M.colorsPainterCategory == narrow:GetValue(),
+        "overflow did not open the selected module")
+    SectionSelected("colors_suite_skin", true)
+    local function PreviewBox()
+        M.RefreshPinnedPreviews(M.scrollFrame)
+        Settle()
+        for _, record in ipairs(M._dockedPreviews) do
+            if record.stateKey == "colorPreview" and record.pageWrapper == M.cache.opt_colors.wrapper then return record.box end
+        end
+        error("missing color preview attachment")
+    end
+    Check(not PreviewBox():IsShown(), "pin refresh reopened the hidden Suite preview")
+    Category("unit")
+    Check(PreviewBox():IsShown(), "unit preview did not recover after a Suite tab")
+    SectionSelected("colors_suite_skin", false)
+end
 Check(#mw.world.reported == 0, "menu reported errors")
 print("menu_colors_preview_regressions_smoke " .. flavor .. " " .. mode .. ": " .. checks .. " checks pass")

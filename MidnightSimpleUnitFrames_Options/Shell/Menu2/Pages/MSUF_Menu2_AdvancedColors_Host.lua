@@ -118,10 +118,24 @@ end
 -- The category host is one frame under the painter tabs that holds a lazily built
 -- container per category; H carries the page build state the steps share.
 local Host = {}
--- The Suite category exists only while the Suite addon offers Colors sections.
+-- A split-capable Suite owns the list and each module's colors. Older Suites expose one combined builder.
+function Host.RegisterModule(suiteLink, module)
+    local id = module.id
+    local key = "colors_suite_" .. id
+    COLOR_PAINTER_CATEGORIES[#COLOR_PAINTER_CATEGORIES + 1] = { key = key, title = module.title, suiteModule = id }
+    COLOR_CATEGORY_ORDER[#COLOR_CATEGORY_ORDER + 1] = key
+    COLOR_SECTION_CATEGORY[key] = key
+    COLOR_CATEGORY_BUILDERS[key] = function(ctx, builder) suiteLink.BuildColorsCategory(ctx, builder, id) end
+end
 function Host.RegisterSuite()
     local suiteLink = MSUF.SuiteLink
-    if not suiteLink.HasColorsCategory() or COLOR_CATEGORY_BUILDERS.suite then return end
+    if Host.suiteRegistered or not suiteLink.HasColorsCategory() then return end
+    Host.suiteRegistered = true
+    local modules = suiteLink.GetColorCategories()
+    if modules then
+        for _, module in ipairs(modules) do Host.RegisterModule(suiteLink, module) end
+        return
+    end
     COLOR_PAINTER_CATEGORIES[#COLOR_PAINTER_CATEGORIES + 1] = {
         key = "suite", title = "UI Suite", shortTitle = "Suite",
         subtitle = "Minimap, action bars, damage meter and skin colors.",
@@ -337,7 +351,9 @@ local function BuildColors(ctx)
     b:RelayoutCollapsibles()
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
-M.RegisterPage("opt_colors", { title = "MSUF Colors", build = BuildColors, version = 23 })
+M.RegisterPage("opt_colors", { title = "MSUF Colors", build = BuildColors, version = 24, variantKey = function()
+    if MSUF.SuiteLink.HasColorsCategory() then return M.ColorPainter.SuiteLayout() end
+end })
 -- Helpers the sibling files (Group, Resources, Context) pick from M.ColorsPage
 -- when they load right after this page.
 CP.CurrentApplyService = CurrentApplyService

@@ -795,7 +795,8 @@
         },
         {
           "file": "Pages/MSUF_Menu2_AdvancedColors_Host.lua",
-          "source_sha256": "0da2900f46c1b09575cb1212e9927c92ba343cbd4620711bf1db24d613f39db6"
+          "source_sha256": "c7d67261478420478fbc91efe0de8c4b328388924cf5918e5b3d0dfe4bccaafb",
+          "review_note": "2026-12-14: Split Suite categories pass the module ID to its existing color builder and preserve the combined fallback."
         }
       ],
       "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-01: reviewed selector search metadata and shared host lifecycle; Background adapter lives in Frames, with runtime painting unchanged. 2026-11-05: reviewed explicit global color-mode setter and reapply metadata; Background adapter and runtime painting unchanged."
@@ -853,7 +854,7 @@
           1115
         ]
       ],
-      "source_sha256": "85d77d6e0a36bd59bfee8299343d92a4dc7721bb39ad0140da3232c2d7523d75",
+      "source_sha256": "3661864d304c12b095b86c837bbe3e39d61517fc8b06e70693a835308b41455e",
       "adapter_exclusions": [
         {
           "name": "PainterBuild.ResourcesStrip",
@@ -863,7 +864,7 @@
         }
       ],
       "declaration_exclusions": [],
-      "review_note": "2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained. 2026-12-02: Focus changes request the existing unit scene. Temporary apply suppression prevents a second refresh on the same focus."
+      "review_note": "2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained. 2026-12-02: Focus changes request the existing unit scene. Temporary apply suppression prevents a second refresh on the same focus. 2026-12-14: Responsive Suite selectors choose the palette and visibility of the pinned host. Unit, group and resource samples retain their runtime painters."
     },
     {
       "file": "MSUF_Menu2_Dropdowns.lua",

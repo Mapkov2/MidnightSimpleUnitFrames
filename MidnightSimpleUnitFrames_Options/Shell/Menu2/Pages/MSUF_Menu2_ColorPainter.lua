@@ -463,16 +463,36 @@ end
 -- resources strip, the click-target list) are read through the table so the
 -- closures of earlier stages see them at call time.
 local PainterBuild = {}
+-- A large window shows every module directly. On narrow pages the remaining palettes share a searchable menu.
+function P.SuiteLayout()
+    return M.GetContentMetrics() < 980 and "compact" or "wide"
+end
+local function SelectorChoices(state)
+    local all, tabs, more, valid, inMenu = {}, {}, {}, {}, {}
+    local compact = state.categories[#state.categories].suiteModule and P.SuiteLayout() == "compact"
+    for _, category in ipairs(state.categories) do
+        valid[category.key] = category
+        local item = { value = category.key, text = category.shortTitle or category.title }
+        all[#all + 1] = item
+        local id = category.suiteModule
+        if compact and id and id ~= "minimap" and id ~= "actionbars" and id ~= "damageMeter" then
+            more[#more + 1] = item
+            inMenu[category.key] = true
+        else
+            tabs[#tabs + 1] = item
+        end
+    end
+    if #more > 0 then tabs[#tabs + 1] = { value = "more", text = "More colors" } end
+    return all, tabs, more, valid, inMenu
+end
 function PainterBuild.Selector(state)
     local ctx, builder, categories = state.ctx, state.builder, state.categories
-    local valid = {}
-    local selectorValues = {}
-    for i = 1, #categories do
-        local category = categories[i]
-        valid[category.key] = true
-        selectorValues[i] = { value = category.key, text = category.shortTitle or category.title }
+    local allValues, selectorValues, more, valid, inMenu = SelectorChoices(state)
+    local function Current()
+        local key = M.colorsPainterCategory
+        if key == "suite" and valid.colors_suite_minimap then return "colors_suite_minimap" end
+        return valid[key] and key or categories[1].key
     end
-    local function Current() return valid[M.colorsPainterCategory] and M.colorsPainterCategory or categories[1].key end
 
     -- Category choice is page navigation, not preview chrome.  Keep it outside
     -- the collapsible preview so the active settings remain reachable even
@@ -504,13 +524,20 @@ function PainterBuild.Selector(state)
     local categoryBar = W.ScopeOverrideBar and W.ScopeOverrideBar(ctx, selector, selectorOpts)
     RegisterControl(categoryBar,
         ControlMeta("opt_colors", "advanced", "preview.scope.selector", "ephemeral"),
-        "Editing", "segment", selectorValues)
+        "Editing", "segment", allValues)
     if categoryBar and categoryBar._msuf2RuntimeControlRecord then M.ControlSchema.ScopeOwner(categoryBar, "colors") end
-    if categoryBar and categoryBar.buttons and M.AddTooltip then
-        for i = 1, #categories do
-            local category = categories[i]
-            M.AddTooltip(categoryBar.buttons[i], Tr(category.title or category.shortTitle or ""),
-                Tr(category.subtitle or ""), { hook = true })
+    if categoryBar and categoryBar.buttons then
+        for i, item in ipairs(selectorValues) do
+            local category, button = valid[item.value], categoryBar.buttons[i]
+            if not category then
+                state.overflowButton, state.overflowKeys = button, inMenu
+                button._msuf2DropdownSearchable = true
+                button:SetScript("OnClick", function()
+                    W.OpenDropdown(button, more, Current(), state.ShowCategory)
+                end)
+            elseif M.AddTooltip then
+                M.AddTooltip(button, Tr(category.title or category.shortTitle or ""), Tr(category.subtitle or ""), { hook = true })
+            end
         end
     end
     if W.AttachStickyPageHeader then
@@ -906,6 +933,7 @@ function PainterBuild.Palette(state)
     end
     RefreshPaletteSlots()
     M.TrackRefresh(ctx, RefreshPaletteSlots)
+    state.paletteHint = hintLine
     state.SetHintStatus, state.PaletteHexToRGB = SetHintStatus, PaletteHexToRGB
 end
 function PainterBuild.PaintTargets(state)
@@ -1152,8 +1180,20 @@ function PainterBuild.ResourcesStrip(state)
     end)
     state.EnsureResourcesStrip = EnsureResourcesStrip
 end
+-- Suite colors live in the selected section or its editor. Reclaim the empty preview canvas above that section.
+function PainterBuild.SuitePreview(state, category)
+    local compact = category.suiteModule ~= nil
+    if compact == (state.compactSuitePreview == true) then return end
+    state.compactSuitePreview = compact
+    local section = state.section
+    section._msuf2FixedPreviewActiveHeight = compact and 32 or nil
+    section:SetHeight(section._msuf2FixedPreviewActiveHeight or section._msuf2FixedPreviewHeight)
+    state.host:SetShown(not compact)
+    state.paletteHint:SetShown(not compact)
+    if section.title then section.title:SetText(Tr(compact and "Colors" or "Color Preview")) end
+end
 function PainterBuild.Category(state)
-    local valid, categories, unitBoxes, categoryBar = state.valid, state.categories, state.unitBoxes, state.categoryBar
+    local valid, unitBoxes, categoryBar = state.valid, state.unitBoxes, state.categoryBar
     local EnsureCastBox, EnsureGroupBox, EnsureResourcesStrip = state.EnsureCastBox, state.EnsureGroupBox, state.EnsureResourcesStrip
     local tabDescription, RebuildClickTargets, RaiseZoomBars = state.tabDescription, state.RebuildClickTargets, state.RaiseZoomBars
     local function BoxCount()
@@ -1164,16 +1204,13 @@ function PainterBuild.Category(state)
     -- already requested the renders. It requests none again, unless it had to
     -- create a box, which still needs its first render.
     local function ShowCategory(key, reassertOnly)
-        if not valid[key] then key = categories[1].key end
+        if key == "suite" and valid.colors_suite_minimap then key = "colors_suite_minimap" end
+        local category = valid[key] or state.categories[1]
+        key = category.key
         local boxes = BoxCount()
         if M.SetMenuStateValue then M.SetMenuStateValue("colorsPainterCategory", key) else M.colorsPainterCategory = key end
-        local category
-        for i = 1, #categories do
-            if categories[i].key == key then
-                category = categories[i]
-                break
-            end
-        end
+        local suiteColors = category.suiteModule or key == "suite"
+        PainterBuild.SuitePreview(state, category)
         if key == "suite" and not state.suiteColorNote then
             local note = PixelLayoutRegion(state.host:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
             note:SetPoint("CENTER", state.host, "CENTER", 0, 0)
@@ -1185,7 +1222,7 @@ function PainterBuild.Category(state)
         local strip = key == "resources" and EnsureResourcesStrip(category) or nil
         if key == "group" then EnsureGroupBox() end
         local castBox, resourcesStrip, groupBox = state.castBox, state.resourcesStrip, state.groupBox
-        local useUnitBoxes = key ~= "group" and key ~= "suite" and not castPanel and not strip
+        local useUnitBoxes = key ~= "group" and not suiteColors and not castPanel and not strip
         state.wantsUnitBoxes = useUnitBoxes
         if useUnitBoxes then state.EnsureUnitBoxes(true) end
         local noRender = reassertOnly and BoxCount() == boxes
@@ -1193,7 +1230,7 @@ function PainterBuild.Category(state)
         if castBox then castBox:SetShown(castPanel and true or false) end
         if resourcesStrip and resourcesStrip ~= false then resourcesStrip:SetShown(strip and true or false) end
         if groupBox then groupBox:SetShown(key == "group") end
-        if key ~= "group" and key ~= "suite" and not strip then
+        if key ~= "group" and not suiteColors and not strip then
             local boxes = castPanel and { castPanel } or unitBoxes
             for i = 1, #boxes do
                 local unitBox = boxes[i]
@@ -1207,10 +1244,11 @@ function PainterBuild.Category(state)
             if not noRender then RequestPreview(groupBox, "MSUF2_COLOR_PAINTER_GROUP") end
             HideGroupPreviewIcons(groupBox)
         end
+        if state.overflowButton then state.overflowButton._msuf2Value = state.overflowKeys[key] and key or "more" end
         if categoryBar and categoryBar.Refresh then categoryBar:Refresh() end
         if category then
-            tabDescription:SetText(category.subtitle or "")
-            if strip or key == "suite" then
+            tabDescription:SetText(category.suiteModule and Tr(category.title) or category.subtitle or "")
+            if strip or suiteColors then
                 ReleaseClickTargets(state.clickTargets)
                 state.clickTargets = {}
                 if strip then strip.Update() end
@@ -1237,6 +1275,7 @@ function PainterBuild.Lifecycle(state)
         if not record or record.pageKey ~= pageKey or record.pageWrapper ~= wrapper then
             W.AttachPinnedPreview(section, host, {
                 stateKey = "colorPreview",
+                shouldShow = function() return not state.compactSuitePreview end,
                 pageKey = pageKey,
                 wrapper = wrapper,
             })
@@ -1252,7 +1291,7 @@ function PainterBuild.Lifecycle(state)
         -- host's local shown state and its pin record before touching children.
         -- Showing only Player/Target here cannot make them visible below a
         -- released (hidden) host.
-        if host.Show then host:Show() end
+        if not state.compactSuitePreview and host.Show then host:Show() end
         EnsurePreviewAttachment()
         local category = Current()
         local width, height, scale = host:GetWidth(), host:GetHeight(), host:GetEffectiveScale()
