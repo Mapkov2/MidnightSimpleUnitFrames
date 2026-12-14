@@ -81,6 +81,8 @@ MSUF.Client = Client
 -- The interface number of the running build, read once above. Nothing else may
 -- call GetBuildInfo for it: the value cannot change while the client runs.
 Client.Interface = interfaceNumber
+-- Only the 12.2+ Mainline status bar requires tagged secret quantities.
+Client.TaggedSecrets = isRetail and not isForever and (interfaceNumber or 0) >= 120200
 -- The client reports its own patch string, including trailing zeros.
 Client.GameVersion = type(gameVersion) == "string" and gameVersion ~= "" and gameVersion or nil
 Client.Flavor = isVanilla and "Vanilla" or isMists and "Mists" or isTBC and "TBC"

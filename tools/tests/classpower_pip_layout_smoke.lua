@@ -1,5 +1,36 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = assert(arg[2])
+-- A 12.2 StatusBar accepts secret quantities, not restricted stack counts.
+if flavor == "Mainline" then
+    local function noop() end
+    for _, tagged in ipairs({ true, false }) do
+        local secret, fill, text = {}, nil, nil
+        local shared = {
+            type = type, modeBuilders = {}, CP_StampAlpha = noop, CP_StampMinMax = noop, CP_PaintPip = noop,
+            CP_SetPowerValue = function(_, value) fill = value end,
+            CP_PaintResourceText = function(_, _, _, value) text = value end,
+        }
+        local ns = { Require = noop, Client = { TaggedSecrets = tagged }, CPFactoryShared = { Modes = shared } }
+        assert(loadfile(root .. "/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_Aura.lua"))("MidnightSimpleUnitFrames", ns)
+        local amount = secret
+        local api = shared.modeBuilders.AURA({
+            CP = { bars = { {} }, text = {} }, _cpDB = {}, CP_CheckAutoHide = noop,
+            NotSecret = function(value) return value ~= secret end,
+            CPK = { SPELL = {}, THRESH = { MW_SPEND = 5 } },
+            C_Spell = { GetSpellCastCount = function() return amount end },
+            GetTrackedPlayerAura = function() return { applications = amount } end,
+        })
+        for _, kind in ipairs({ "SOUL_FRAGMENTS_VENG", "MAELSTROM_WEAPON" }) do
+            amount, fill, text = secret, nil, nil
+            api.UpdateSegmented(kind, 1)
+            assert(text == secret and fill == (tagged and 0 or secret), kind .. " secret pip or text mismatch")
+            amount = 1
+            api.UpdateSegmented(kind, 1)
+            assert(text == 1 and fill == 1, kind .. " plain amount was lost")
+        end
+    end
+end
+
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
 local h = Harness.New(root, flavor, { beforeBoot = function(harness)

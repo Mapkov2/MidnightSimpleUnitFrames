@@ -462,7 +462,7 @@ local function CastCost(spellID, castGUID, castBarID, channeling)
     end
     HidePrediction()
     state.castSpell = plainSpell
-    state.cost,state.hasCost=ManaCost(spellID,true)
+    state.cost,state.hasCost=ManaCost(spellID,not MSUF.Client.TaggedSecrets)
     state.castGUID = E.NotSecret(castGUID) and castGUID or nil
     if Number(castBarID) then state.castBarID = castBarID end
     state.channeling = channeling

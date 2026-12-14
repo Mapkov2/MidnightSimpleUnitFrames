@@ -76,6 +76,7 @@ local function Scenario(flavor, style, restricted)
     MSUF_UnitEditModeActive=false
     local ns={Client={IsRetail=flavor=="Forever" or flavor=="Mainline",IsForever=flavor=="Forever",
         IsVanilla=flavor=="Vanilla",IsTBC=flavor=="TBC"},Require=function() return function(x) return x end end}
+    ns.Client.TaggedSecrets = flavor == "Mainline"
     assert(loadfile(path))("MSUF",ns)
     local bars={manaRegenPause=true,manaGainPulse=true,manaRegenStyle=style,manaRegenSparkWidth=4,manaRegenSparkAlpha=.25}
     local host=CreateFrame("StatusBar");host:SetStatusBarTexture();host:SetSize(220,12)
@@ -88,6 +89,23 @@ local function Scenario(flavor, style, restricted)
     for _,f in ipairs(frames) do if f.events.UNIT_SPELLCAST_SUCCEEDED then events=f end end
     if flavor=="Mainline" or flavor=="Mists" then
         Check(not events,"unsupported client enabled regen")
+        if flavor == "Mainline" then
+            bars.manaUpcomingCost = true
+            helper.Refresh()
+            local prediction, driver
+            for _, f in ipairs(frames) do
+                if f.events.UNIT_SPELLCAST_START then driver = f end
+                if f.kind == "StatusBar" and f.parent == host and not f.markerReady then prediction = f end
+            end
+            assert(driver and prediction, "missing Mainline cost preview")
+            local cost = Secrets.New("number")
+            C_Spell.GetSpellPowerCost = function() return {{type=0,cost=cost}} end
+            driver.scripts.OnEvent(driver, "UNIT_SPELLCAST_START", "player", "a", 42, 21)
+            Check(not prediction.shown, "12.2 sent an untagged cost to the mana bar")
+            cost = 20
+            driver.scripts.OnEvent(driver, "UNIT_SPELLCAST_START", "player", "b", 42, 22)
+            Check(prediction.shown, "12.2 dropped an ordinary cost")
+        end
         return
     end
     Check(events and events.events.UNIT_POWER_UPDATE and events.events.UNIT_POWER_FREQUENT,"missing power route")
