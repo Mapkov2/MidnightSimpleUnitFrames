@@ -36,6 +36,7 @@ local UNIT_SCOPES = AppendUnitScopes({})
 local UNIT_AURA_SCOPES = {
     { key = "player", runtimeKey = "player", label = "Player", flag = "showPlayer", flagDefault = false },
     { key = "target", runtimeKey = "target", label = "Target", flag = "showTarget", flagDefault = true },
+    { key = "pet", runtimeKey = "pet", label = "Pet", flag = "showPet", flagDefault = true },
     { key = "focus", runtimeKey = "focus", label = "Focus", flag = "showFocus", flagDefault = false },
     { key = "boss", runtimeKey = "boss1", label = "Boss", flag = "showBoss", flagDefault = true },
     { key = "arena", runtimeKey = "arena1", label = "Arena", flag = "showArena", flagDefault = true },
@@ -221,6 +222,10 @@ local function AddRow(target, kind, descriptor)
     if kind == "layer" then
         row.layer = Layer(descriptor.value, descriptor.default)
         row.automatic = descriptor.automatic == true
+        -- Suite publishes the runtime base as the default rank for nameplates.
+        if row.edit and row.edit.kind == "external" and row.edit.module == "nameplates" then
+            row.layerBase = Layer(descriptor.default, 0)
+        end
     else
         row.strata = Strata(descriptor.value, descriptor.default)
     end
@@ -261,7 +266,7 @@ local function CollectRows(includeLegacyStrata)
             return a.label < b.label
         end)
     end
-    return layers, strataRows
+    return layers, strataRows, layerByID
 end
 
 function Overview.CollectLayerOverviewRows()
@@ -386,7 +391,7 @@ local function AuraCustomRows(sink, auras, scope, unitEnabled)
     local customPerUnit = customRoot and type(customRoot.perUnit) == "table" and customRoot.perUnit or nil
     local record = customPerUnit and customPerUnit[scope.key]
     local items = type(record) == "table" and type(record.items) == "table" and record.items or nil
-    for index = 1, 4 do
+    for index = 1, (scope.key == "pet" and 3 or 4) do
         local item = items and items[index]
         local present = type(item) == "table"
         local token = tostring(present and item.id or index)
@@ -477,6 +482,10 @@ local function GroupProfileRows(sink, g, statusSpecs)
         local shown = BoolValue(conf[spec.show], spec.defaultShow)
         if not shown and spec.alternateShow then shown = BoolValue(conf[spec.alternateShow], false) end
         GroupRow(sink, g, "Layer", "Group Frames", spec.key, spec.label, conf[spec.key], spec.default, on and shown)
+    end
+    if MSUF.Client.IsForever then
+        GroupRow(sink, g, "Layer", "Group Status", "buffCoverageLayer", "Buff coverage",
+            conf.buffCoverageLayer, 6, on and conf.buffCoverageEnabled == true)
     end
     if g.scope.key == "party" then
         local portraitMode = tostring(conf.portraitMode or "OFF"):upper()
@@ -1021,18 +1030,9 @@ local function SortForContext(rows, context)
         local av, bv = a.layer or (STRATA_RANK[a.strata] or 0), b.layer or (STRATA_RANK[b.strata] or 0)
         if av ~= bv then return av > bv end
         if a.scope ~= b.scope then return a.scope < b.scope end
-        return a.label < b.label
+        if a.label ~= b.label then return a.label < b.label end
+        return a.id < b.id
     end)
-end
-
-local function PartitionForContext(rows, context)
-    local relevant, more = {}, {}
-    for i = 1, #rows do
-        local target = ContextMatches(rows[i], context) and relevant or more
-        target[#target + 1] = rows[i]
-    end
-    SortForContext(relevant, context)
-    return relevant, more
 end
 
 --- A layer shortcut names its element (Overview.Show's focus): a row id, a
@@ -1058,15 +1058,25 @@ local function JoinDescriptor(layers, byID, descriptor)
     layers[#layers + 1] = byID[tostring(descriptor.id)]
 end
 
-local function ResolveFocus(focus, layers, context)
+local function ResolveFocus(focus, layers, context, byID)
     if type(focus) == "table" and focus.resolve then focus = focus.resolve() end
     if type(focus) == "string" then focus = { id = focus } end
     if type(focus) ~= "table" then return nil end
-    local byID = {}
-    for i = 1, #layers do byID[layers[i].id] = layers[i] end
     JoinDescriptor(layers, byID, focus)
     for i = 1, #(focus.related or {}) do JoinDescriptor(layers, byID, focus.related[i]) end
     if focus.id ~= nil then return byID[tostring(focus.id)] end
+    -- An icon slider declares the spell's own path AND the group's default.
+    -- Resolve the selected record first so these can never edit each other.
+    for _, key in ipairs(focus.settingKeys or {}) do
+        local scope, field = key:match("^gf_(%w+)%.spellIndicators%.specs%.{spec}%.{spell}%.(.+)$")
+        if scope and (field == "frame.layer" or field == "layer") then
+            local _, spec, spell = M.GroupPage.CurrentSpellConfig(scope, false)
+            local prefix = "group." .. scope .. ".spellIndicators."
+            if spec and spell then return byID[prefix .. spec .. "." .. spell .. "." .. field] end
+            if field == "layer" then return byID[prefix .. "layer"] end
+            return nil, Tr("Choose spell")
+        end
+    end
     local found
     for i = 1, #layers do
         if ClaimsPath(layers[i], focus.settingKeys) and ContextMatches(layers[i], context) then
@@ -1077,26 +1087,54 @@ local function ResolveFocus(focus, layers, context)
     return found
 end
 
---- The selected element leads its list; outside the page's context its own
---- area becomes the context, so its neighbours are what the popup shows.
+--- Use the focused element's area on pages without a relevant layer group.
 local function FocusContext(selected, context)
-    if not selected or ContextMatches(selected, context) then return context end
+    if not selected or (not context.all and ContextMatches(selected, context)) then return context end
     return { key = "layer-focus", label = selected.area, areas = { [selected.area] = true }, order = { selected.area } }
 end
-local function Lead(rows, selected)
-    for i = 1, #rows do
-        if rows[i] == selected then
-            table.remove(rows, i)
-            table.insert(rows, 1, selected)
-            return
+local function AreaLabel(area)
+    return area == "Suite Nameplates" and Tr("Nameplates") or Tr(area)
+end
+
+local function GroupLabel(row)
+    if row.area == "Suite Nameplates" then return M.Format("%s Nameplates", Tr(row.scope)) end
+    return M.Format("%s / %s", AreaLabel(row.area), Tr(row.scope))
+end
+
+-- Each row belongs to one step. Expanding appends rows, keeping the previous list in
+-- place even when another scope contains higher numbers. Empty steps cost no clicks.
+local function LayerSteps(layers, selected, focused, context, notice)
+    local group, page, rest = {}, {}, {}
+    local steps, total = {}, 0
+    local function Step(label, rows, kind)
+        total = total + #rows
+        steps[#steps + 1] = { label = label, rows = rows, count = total, kind = kind }
+    end
+    if selected then
+        Step(GroupLabel(selected), { selected }, "element")
+    elseif focused then
+        Step(notice or Tr("No layer selected"), {})
+    end
+    for _, row in ipairs(layers) do
+        if row ~= selected then
+            if selected and row.area == selected.area and row.scope == selected.scope then
+                group[#group + 1] = row
+            elseif not context.all and ContextMatches(row, context) then
+                page[#page + 1] = row
+            else
+                rest[#rest + 1] = row
+            end
         end
     end
+    if #group > 0 then Step(steps[1].label, group, "group") end
+    if #page > 0 then Step(AreaLabel(context.label), page, "page") end
+    if #rest > 0 or #steps == 0 then Step(Tr("All layers"), rest, "all") end
+    return steps
 end
 
 local function SearchMatches(row, query)
-    if query == "" then return true end
     local haystack = table.concat({ row.area or "", row.scope or "", row.label or "", row.settingKey or "", row.id or "",
-        tostring(row.layer or row.strata or "") }, " "):lower()
+        AreaLabel(row.area), Tr(row.scope), Tr(row.label), tostring(row.layer or row.strata or "") }, " "):lower()
     for token in query:gmatch("%S+") do
         if not haystack:find(token, 1, true) then return false end
     end
@@ -1104,13 +1142,76 @@ local function SearchMatches(row, query)
 end
 
 local RebuildPopupRows
+local ROW_HEIGHT, MIN_HEIGHT, MAX_HEIGHT = 28, 166, 390
+local LIST_TOP, FOOTER, SEARCH_FOOTER = 60, 74, 40
+
+-- Most layers are continuous. Suite also exposes two-state foreground
+-- switches through its number writer, so step between their actual ranks.
+local function StepRange(row)
+    local data = row._data
+    local edit = data.edit
+    local low, high, step = data.layerBase or 0, 30, 1
+    if edit.kind == "external" then
+        if edit.module == "nameplates" and type(edit.key) == "string" and edit.key:match("CastForeground$") then
+            high, step = 10, 10
+        elseif edit.module == "minimap" and edit.key == "stylePlacement" then
+            high = 1
+        end
+    end
+    local value = tonumber(row._valueEdit:GetText())
+    if not value or value < 0 or value > 30 or value ~= floor(value) then value = data.layer end
+    return math.max(low, math.min(high, value)), low, high, step
+end
+
+local function UpdateStepButtons(row)
+    if not (row and row._data and row._data.edit) or row._strataMode then return end
+    local value, low, high = StepRange(row)
+    row._minus:SetEnabled(value > low)
+    row._plus:SetEnabled(value < high)
+    row._minus:SetAlpha(value > low and 1 or 0.38)
+    row._plus:SetAlpha(value < high and 1 or 0.38)
+end
+
+local function StepLayer(button)
+    local row = button:GetParent()
+    local data, edit, popup = row._data, row._valueEdit, row._popup
+    if not (data and data.edit and button:IsEnabled() and popup:IsShown()) then return end
+    -- A valid number in progress is the starting point. Auto steps from its
+    -- effective rank. Clear focus without a second write on focus loss.
+    local base, low, high, step = StepRange(row)
+    local value = math.max(low, math.min(high, base + button._step * step))
+    edit._msuf2LayerEscaped = true
+    edit:ClearFocus()
+    Overview.SetLayerValue(data, value)
+    if popup:IsShown() then RebuildPopupRows(popup, true, data.id) end
+end
+
+-- Keep the symbols legible with small or narrow menu fonts.
+local function StepStroke(button, width, height)
+    local line = PixelLayoutRegion(button:CreateTexture(nil, "OVERLAY"))
+    local c = Color("text")
+    line:SetPoint("CENTER", button, "CENTER", 0, 0)
+    line:SetSize(width, height)
+    line:SetColorTexture(c[1], c[2], c[3], 1)
+end
+
+local function StepButton(row, step)
+    local button = T.Button(row, step < 0 and "-" or "+", 24, 22, { noSearch = true, history = false })
+    button._msuf2Label:Hide()
+    button._msuf2Label._msuf2AlwaysHidden = true
+    StepStroke(button, 10, 2)
+    if step > 0 then StepStroke(button, 2, 10) end
+    button._step = step
+    button:SetScript("OnClick", StepLayer)
+    return button
+end
 
 local function AcquireVisualRow(popup, index)
     popup._rows = popup._rows or {}
     local row = popup._rows[index]
     if row then return row end
     row = PixelLayoutRegion(CreateFrame("Frame", nil, popup._scrollChild))
-    row:SetHeight(22)
+    row:SetHeight(ROW_HEIGHT)
     local bg = PixelLayoutRegion(row:CreateTexture(nil, "BACKGROUND"))
     bg:SetAllPoints()
     bg:SetColorTexture(0.04, 0.09, 0.16, 0.24)
@@ -1118,16 +1219,17 @@ local function AcquireVisualRow(popup, index)
     row._value = Font(row, "GameFontHighlightSmall", "", Color("success"), "control")
     row._value:SetJustifyH("CENTER")
     local edit = PixelLayoutRegion(CreateFrame("EditBox", nil, row, "InputBoxTemplate"))
-    edit:SetSize(38, 18)
+    edit:SetSize(46, 22)
     edit:SetAutoFocus(false)
     edit:SetNumeric(true)
     edit:SetMaxLetters(2)
     edit:SetJustifyH("CENTER")
     if edit.SetTextInsets then edit:SetTextInsets(2, 2, 0, 0) end
     if T.SkinEditBox then T.SkinEditBox(edit) end
-    -- Compact row: the field keeps the 18 height of its strata picker; the
-    -- number uses the control role like the row's other values.
     if T.ApplyMenuFont then T.ApplyMenuFont(edit, 0, "control") end
+    edit:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then UpdateStepButtons(self._ownerRow) end
+    end)
     edit:SetScript("OnEditFocusGained", function(self)
         self._msuf2LayerEscaped = nil
         self:HighlightText()
@@ -1144,6 +1246,7 @@ local function AcquireVisualRow(popup, index)
         self._msuf2LayerEscaped = true
         local data = self._ownerRow and self._ownerRow._data
         self:SetText(data and (data.automatic and "Auto" or tostring(data.layer)) or "")
+        UpdateStepButtons(self._ownerRow)
         self:ClearFocus()
     end)
     edit:SetScript("OnEditFocusLost", function(self)
@@ -1154,13 +1257,20 @@ local function AcquireVisualRow(popup, index)
         if not data then return end
         local current = data.automatic and "Auto" or tostring(data.layer)
         local text = tostring(self:GetText() or "")
-        if text ~= "" and text ~= current then
+        if text == "" then
+            self:SetText(current)
+            UpdateStepButtons(self._ownerRow)
+        elseif text ~= current then
             Overview.SetLayerValue(data, text)
             if RebuildPopupRows then RebuildPopupRows(popup, true) end
         end
     end)
     row._valueEdit = edit
-    row._editTag = LeftFont(row, "GameFontDisableSmall", Tr("EDIT"), Color("success"), "caption")
+    row._popup = popup
+    row._minus = StepButton(row, -1)
+    row._plus = StepButton(row, 1)
+    row._minus:SetPoint("RIGHT", edit, "LEFT", -4, 0)
+    row._plus:SetPoint("LEFT", edit, "RIGHT", 4, 0)
 
     local strataEdit = PixelLayoutRegion(CreateFrame("Button", nil, row))
     strataEdit:SetHeight(18)
@@ -1202,6 +1312,8 @@ local function AcquireVisualRow(popup, index)
     end)
     row._strataEdit = strataEdit
     row._area = LeftFont(row, "GameFontDisableSmall", "", Color("muted"), "caption")
+    row._area:SetJustifyH("RIGHT")
+    row._area:SetWordWrap(false)
     row._label = LeftFont(row, "GameFontHighlightSmall", "", Color("text"), "control")
     if row._label.SetWordWrap then row._label:SetWordWrap(false) end
     popup._rows[index] = row
@@ -1216,39 +1328,10 @@ local function PlaceRow(row, y, width, height, rowType)
     row._rowType = rowType
 end
 
---- Turns a pooled row into a one-label strip (section heading or "more" toggle).
-local function SetLabelOnlyRow(row, text, inset, justify, color)
-    row._data = nil
-    row._value:Hide()
-    row._valueEdit:Hide()
-    row._editTag:Hide()
-    row._strataEdit:Hide()
-    row._area:Hide()
-    row._label:ClearAllPoints()
-    row._label:SetPoint("LEFT", row, "LEFT", inset, 0)
-    row._label:SetPoint("RIGHT", row, "RIGHT", -inset, 0)
-    row._label:SetJustifyH(justify)
-    row._label:SetText(text)
-    SetFontColor(row._label, color)
-    row._label:Show()
-end
-
-local function ConfigureSectionRow(row, text, y, width)
-    PlaceRow(row, y, width, 28, "section")
-    row:EnableMouse(false)
-    row:SetScript("OnMouseDown", nil)
-    row:SetScript("OnEnter", nil)
-    row:SetScript("OnLeave", nil)
-    row._bg:SetColorTexture(0.05, 0.20, 0.32, 0.28)
-    SetLabelOnlyRow(row, text, 8, "LEFT", Color("accent"))
-    row:Show()
-end
-
 local function LayoutDataRow(row, width, strataMode)
     row:SetWidth(width)
     row._value:ClearAllPoints()
     row._valueEdit:ClearAllPoints()
-    row._editTag:ClearAllPoints()
     row._strataEdit:ClearAllPoints()
     row._area:ClearAllPoints()
     row._label:ClearAllPoints()
@@ -1263,30 +1346,30 @@ local function LayoutDataRow(row, width, strataMode)
         row._area:SetWidth(areaW)
         row._label:SetPoint("LEFT", row, "LEFT", valueW + areaW + 20, 0)
     else
-        local areaW = math.max(132, math.min(196, floor(width * 0.36)))
-        row._value:SetPoint("LEFT", row, "LEFT", 4, 0)
-        row._value:SetWidth(42)
-        row._valueEdit:SetPoint("LEFT", row, "LEFT", 6, 0)
-        row._editTag:SetPoint("LEFT", row, "LEFT", 47, 0)
-        row._editTag:SetWidth(30)
-        row._area:SetPoint("LEFT", row, "LEFT", 82, 0)
-        row._area:SetWidth(areaW)
-        row._label:SetPoint("LEFT", row, "LEFT", areaW + 90, 0)
+        row._value:SetPoint("LEFT", row, "LEFT", 34, 0)
+        row._value:SetWidth(46)
+        row._valueEdit:SetPoint("LEFT", row, "LEFT", 34, 0)
+        row._label:SetPoint("LEFT", row, "LEFT", 120, 0)
+        if row._showArea or row._data.inherited then
+            row._area:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+            row._area:SetWidth(floor((width - 120) * 0.49))
+            row._label:SetPoint("RIGHT", row._area, "LEFT", -8, 0)
+            return
+        end
     end
     row._label:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 end
 
-local function ConfigureDataRow(row, data, y, width, alternate, strataMode, selected)
-    PlaceRow(row, y, width, 22, "data")
+local function ConfigureDataRow(row, data, y, width, alternate, strataMode, selected, showArea)
+    PlaceRow(row, y, width, ROW_HEIGHT, "data")
+    row._showArea = showArea
     row._strataMode = strataMode and true or false
     row._data = data
     row:EnableMouse(false)
-    row:SetScript("OnMouseDown", nil)
-    row:SetScript("OnEnter", nil)
-    row:SetScript("OnLeave", nil)
-    row._label:SetJustifyH("LEFT")
-    row._editTag:Hide()
     row._strataEdit:Hide()
+    local canStep = not strataMode and data.edit ~= nil
+    row._minus:SetShown(canStep)
+    row._plus:SetShown(canStep)
     row._selected = selected == true
     if selected then
         row._bg:SetColorTexture(0.10, 0.34, 0.56, 0.62)
@@ -1300,7 +1383,7 @@ local function ConfigureDataRow(row, data, y, width, alternate, strataMode, sele
             row._value:Hide()
             row._strataEdit._ownerRow = row
             row._strataEdit._label:SetText(data.strata)
-            row._strataEdit:SetAlpha(data.enabled and 1 or 0.62)
+            row._strataEdit:SetAlpha((data.enabled or selected) and 1 or 0.72)
             row._strataEdit:Show()
         else
             row._value:Show()
@@ -1314,110 +1397,141 @@ local function ConfigureDataRow(row, data, y, width, alternate, strataMode, sele
             row._valueEdit:SetNumeric(not data.automatic and data.edit.kind ~= "external")
             row._valueEdit:SetMaxLetters(data.edit.kind == "external" and 4 or 2)
             row._valueEdit:SetText(data.automatic and "Auto" or tostring(data.layer))
+            UpdateStepButtons(row)
             if row._valueEdit.SetTextColor then
                 local c = Color("success")
-                row._valueEdit:SetTextColor(c[1], c[2], c[3], data.enabled and 1 or 0.62)
+                row._valueEdit:SetTextColor(c[1], c[2], c[3], (data.enabled or selected) and 1 or 0.72)
             end
             row._valueEdit:Show()
-            row._editTag:SetAlpha(data.enabled and 1 or 0.62)
-            row._editTag:Show()
         else
             row._value:Show()
             row._valueEdit:Hide()
         end
     end
-    local areaText = M.Format("%s / %s", Tr(data.area), Tr(data.scope))
-    if data.inherited then areaText = M.Format("%s (shared)", areaText) end
-    row._area:SetText(areaText)
+    if showArea or data.inherited then
+        local areaText = M.Format("%s / %s", AreaLabel(data.area), Tr(data.scope))
+        if data.inherited then areaText = M.Format("%s (shared)", areaText) end
+        row._area:SetText(areaText)
+    end
     row._label:SetText(data.enabled and Tr(data.label) or M.Format("%s (off)", Tr(data.label)))
-    local alpha = data.enabled and 1 or 0.48
+    local alpha = data.enabled and 1 or (selected and 0.90 or 0.60)
     SetFontColor(row._value, Color(strataMode and "accent" or "success"), alpha)
     SetFontColor(row._area, Color("muted"), alpha)
     SetFontColor(row._label, Color("text"), alpha)
-    row._area:Show()
+    row._area:SetShown(showArea or data.inherited)
     row._label:Show()
     row:Show()
 end
 
-local function ConfigureMoreRow(row, text, y, width, popup)
-    PlaceRow(row, y, width, 30, "more")
-    row._bg:SetColorTexture(0.04, 0.24, 0.20, 0.34)
-    SetLabelOnlyRow(row, text, 10, "CENTER", Color("success"))
-    row:EnableMouse(true)
-    row:SetScript("OnMouseDown", function(_, button)
-        if button ~= "LeftButton" then return end
-        popup._showMore = not popup._showMore
-        RebuildPopupRows(popup)
-    end)
-    row:SetScript("OnEnter", function(self) self._bg:SetColorTexture(0.05, 0.34, 0.27, 0.48) end)
-    row:SetScript("OnLeave", function(self) self._bg:SetColorTexture(0.04, 0.24, 0.20, 0.34) end)
-    row:Show()
+local function ApplyPopupResizeBounds(popup, minimum)
+    local maxW = math.max(470, math.min(900, (UIParent:GetWidth() or 900) - 24))
+    local maxH = math.max(minimum, math.min(760, (UIParent:GetHeight() or 760) - 24))
+    if popup.SetResizeBounds then
+        popup:SetResizeBounds(470, minimum, maxW, maxH)
+    else
+        if popup.SetMinResize then popup:SetMinResize(470, minimum) end
+        if popup.SetMaxResize then popup:SetMaxResize(maxW, maxH) end
+    end
 end
 
-RebuildPopupRows = function(popup, preserveScroll)
-    local layers = CollectRows()
-    local rows = popup._rows or {}
-    for i = 1, #rows do rows[i]:Hide() end
-    local width = popup._contentWidth or math.max(414, (popup:GetWidth() or 548) - 56)
-    local context = CurrentLayerContext()
-    local selected = ResolveFocus(popup._focus, layers, context)
-    context = FocusContext(selected, context)
-    popup._selected = selected
-    local query = popup._search and tostring(popup._search:GetText() or ""):lower() or ""
-    query = query:match("^%s*(.-)%s*$") or ""
-    local relevantLayers, moreLayers = PartitionForContext(layers, context)
-    if #relevantLayers == 0 then
-        relevantLayers, moreLayers = layers, {}
-    end
-    Lead(relevantLayers, selected)
-    local rowIndex, y = 0, 0
-    local layerEditHint = Tr("Click a green number to edit")
-    local function Section(text)
-        rowIndex = rowIndex + 1
-        ConfigureSectionRow(AcquireVisualRow(popup, rowIndex), text, y, width)
-        y = y + 30
-    end
-    local function DataRows(dataRows)
-        for i = 1, #dataRows do
-            rowIndex = rowIndex + 1
-            ConfigureDataRow(AcquireVisualRow(popup, rowIndex), dataRows[i], y, width, i % 2 == 0, false,
-                dataRows[i] == selected)
-            y = y + 22
+-- Navigation belongs to the popup, outside the scroll child. Long lists never
+-- push the next action off-screen. A search temporarily replaces the current view.
+local function ShowNavigation(popup, current, more, searching)
+    local back = searching or popup._depth > 1
+    popup._back:SetShown(back)
+    popup._more:SetShown(more ~= nil)
+    if more then
+        local added = more.count - current.count
+        local text = more.kind == "all" and M.Format("All layers (+%d)", added) or M.Format("More %s (+%d)", more.label, added)
+        T.SetTranslatedText(popup._more._msuf2Label, text)
+        popup._more:ClearAllPoints()
+        if back then
+            popup._more:SetPoint("LEFT", popup._back, "RIGHT", 8, 0)
+        else
+            popup._more:SetPoint("BOTTOMLEFT", popup, "BOTTOMLEFT", 14, 12)
         end
+        popup._more:SetPoint("RIGHT", popup, "RIGHT", -28, 0)
     end
+    local footer = (back or more) and FOOTER or SEARCH_FOOTER
+    local limit = Overview.geometry and Overview.geometry.height or MAX_HEIGHT
+    local height = LIST_TOP + footer + ROW_HEIGHT * math.max(1, current.count) + 4
+    local target = searching and limit or math.max(MIN_HEIGHT, math.min(limit, height))
+    -- Leave room for a scroll thumb in long views. A width-only resize of the
+    -- single-row view must not cap all subsequent views at one row.
+    ApplyPopupResizeBounds(popup, math.min(250, target))
+    popup:SetHeight(target)
+    popup._scroll:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -34, footer)
+    popup._hint:SetPoint("BOTTOMLEFT", popup, "BOTTOMLEFT", 14, footer - 25)
+    local caption = current.count > 0 and M.Format("%s (%d)", current.label, current.count) or current.label
+    popup._count:SetText(caption)
+end
 
-    if query ~= "" then
-        local foundLayers = {}
-        for i = 1, #layers do if SearchMatches(layers[i], query) then foundLayers[#foundLayers + 1] = layers[i] end end
-        if #foundLayers > 0 then
-            Section(M.Format("Search results - Layers 0-30 (%d) | %s", #foundLayers, layerEditHint))
-            DataRows(foundLayers)
+-- Keep the same buttons under the pointer for repeated clicks, even as the
+-- edited number passes a neighbour. Re-read the provider's effective value
+-- (including clamping and inherited changes) without repainting the full list.
+local function RefreshSteppedRows(popup, byID, editedID)
+    for i = 1, popup._visibleCount do
+        local row = popup._rows[i]
+        local old = row._data
+        local data = byID[old.id]
+        if not data then return false end
+        if data.id == editedID or old.layer ~= data.layer or old.automatic ~= data.automatic or old.inherited ~= data.inherited then
+            ConfigureDataRow(row, data, (i - 1) * ROW_HEIGHT, popup._contentWidth, i % 2 == 0, false, row._selected, row._showArea)
+        else
+            row._data = data
         end
-        if #foundLayers == 0 then Section(Tr("No layers match this search.")) end
-    else
-        if #relevantLayers > 0 then
-            Section(M.Format("%s - Layers 0-30 (%d) | %s", Tr(context.label), #relevantLayers, layerEditHint))
-            DataRows(relevantLayers)
-        end
-        local moreCount = #moreLayers
-        if moreCount > 0 then
-            y = y + 7
-            rowIndex = rowIndex + 1
-            ConfigureMoreRow(AcquireVisualRow(popup, rowIndex),
-                M.Format(popup._showMore and "Less (%d)" or "More (%d)", moreCount),
-                y, width, popup)
-            y = y + 32
-            if popup._showMore then
-                if #moreLayers > 0 then
-                    Section(M.Format("All other MSUF Layers 0-30 (%d) | %s", #moreLayers, layerEditHint))
-                    DataRows(moreLayers)
-                end
+    end
+    return true
+end
+
+RebuildPopupRows = function(popup, preserveScroll, editedID)
+    local layers, _, byID = CollectRows()
+    local context = CurrentLayerContext()
+    local selected, notice = ResolveFocus(popup._focus, layers, context, byID)
+    context = FocusContext(selected, context)
+    local changed = (selected and selected.id) ~= (popup._selected and popup._selected.id)
+    if changed then popup._depth = 1 end
+    popup._selected, popup._context = selected, context
+    local query = tostring(popup._search:GetText() or ""):lower():match("^%s*(.-)%s*$")
+    local searching = query ~= ""
+    popup._searching = searching
+    local steps, depth
+    if searching then
+        local found = {}
+        for _, row in ipairs(layers) do
+            if SearchMatches(row, query) then
+                found[#found + 1] = row
+            else
+                byID[row.id] = nil
             end
         end
+        local label = #found == 0 and Tr("No layers match this search.") or Tr("Search results")
+        steps, depth = { { label = label, rows = found, count = #found } }, 1
+    else
+        steps = LayerSteps(layers, selected, popup._focus ~= nil, context, notice)
+        depth = math.min(popup._depth, #steps)
+        popup._depth = depth
     end
-    popup._scrollChild:SetSize(width, math.max(y + 4, popup._scroll:GetHeight()))
-    popup._count:SetText(M.Format("%d editable Layer numbers (0-30)", #layers))
-    popup._context = context
+
+    local current = steps[depth]
+    if editedID and not changed and current.count == popup._visibleCount
+        and RefreshSteppedRows(popup, byID, editedID) then return end
+    local rows = popup._rows or {}
+    for i = 1, popup._visibleCount or 0 do rows[i]:Hide() end
+    ShowNavigation(popup, current, steps[depth + 1], searching)
+    local showArea = current.kind ~= "element" and current.kind ~= "group"
+    local width, index = popup._contentWidth, 0
+    for level = 1, depth do
+        local entries = steps[level].rows
+        if not searching and #entries > 1 then SortForContext(entries, context) end
+        for _, data in ipairs(entries) do
+            local row = AcquireVisualRow(popup, index + 1)
+            ConfigureDataRow(row, data, index * ROW_HEIGHT, width, index % 2 == 1, false, data == selected, showArea)
+            index = index + 1
+        end
+    end
+    popup._visibleCount = index
+    popup._scrollChild:SetSize(width, math.max(index * ROW_HEIGHT, popup._scroll:GetHeight()))
     if not preserveScroll then popup._scroll:SetVerticalScroll(0) end
     if popup._scroll._msuf2RefreshScrollBar then popup._scroll:_msuf2RefreshScrollBar() end
 end
@@ -1425,36 +1539,43 @@ end
 local function CapturePopupGeometry(popup, positioned)
     local geometry = Overview.geometry or {}
     Overview.geometry = geometry
-    geometry.width, geometry.height = popup:GetWidth(), popup:GetHeight()
+    geometry.width = popup:GetWidth()
+    if not positioned and popup._resizeStart and math.abs(popup._resizeStart - popup:GetHeight()) > 1 then
+        geometry.height = math.max(250, popup:GetHeight())
+    end
     if positioned ~= nil then geometry.positioned = positioned and true or false end
     if geometry.positioned then
         geometry.left, geometry.top = popup:GetLeft(), popup:GetTop()
     end
 end
 
-local function ApplyPopupResizeBounds(popup)
-    local maxW = math.max(470, math.min(900, (UIParent:GetWidth() or 900) - 24))
-    local maxH = math.max(300, math.min(760, (UIParent:GetHeight() or 760) - 24))
-    if popup.SetResizeBounds then
-        popup:SetResizeBounds(470, 300, maxW, maxH)
-    else
-        if popup.SetMinResize then popup:SetMinResize(470, 300) end
-        if popup.SetMaxResize then popup:SetMaxResize(maxW, maxH) end
-    end
-end
-
 local function LayoutPopupWidth(popup)
     if not popup._scrollChild then return end
     local width = math.max(414, (popup:GetWidth() or 548) - 56)
+    if popup._contentWidth == width then return end
     popup._contentWidth = width
     popup._scrollChild:SetWidth(width)
     local rows = popup._rows or {}
-    for i = 1, #rows do
+    for i = 1, popup._visibleCount or 0 do
         local row = rows[i]
-        if row:IsShown() then
-            if row._rowType == "data" then LayoutDataRow(row, width, row._strataMode) else row:SetWidth(width) end
-        end
+        LayoutDataRow(row, width, row._strataMode)
     end
+end
+
+local function NavigationButton(popup, text, step, role)
+    local button = T.Button(popup, text, 98, 28, { role = role, fontRole = "control", noSearch = true, history = false })
+    button._msuf2Label:SetJustifyH("CENTER")
+    button._msuf2Label:SetWordWrap(false)
+    button:SetScript("OnClick", function()
+        if popup._searching then
+            popup._search:SetText("")
+            popup._search:ClearFocus()
+            return
+        end
+        popup._depth = math.max(1, popup._depth + step)
+        RebuildPopupRows(popup)
+    end)
+    return button
 end
 
 local function CreatePopup()
@@ -1470,13 +1591,17 @@ local function CreatePopup()
         end
     end
     local geometry = Overview.geometry or {}
-    popup:SetSize(tonumber(geometry.width) or 548, tonumber(geometry.height) or 390)
+    popup:SetSize(tonumber(geometry.width) or 548, tonumber(geometry.height) or MIN_HEIGHT)
+    -- The glass skin may be translucent. Keep the settings behind the list out of the text.
+    local surface = PixelLayoutRegion(popup:CreateTexture(nil, "BACKGROUND", nil, 1))
+    surface:SetPoint("TOPLEFT", popup, "TOPLEFT", 2, -2)
+    surface:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -2, 2)
+    surface:SetColorTexture(0.035, 0.050, 0.075, 0.98)
     popup:SetClampedToScreen(true)
     popup:EnableMouse(true)
     popup:SetMovable(true)
     if popup.SetResizable then popup:SetResizable(true) end
     popup:RegisterForDrag("LeftButton")
-    ApplyPopupResizeBounds(popup)
     popup:Hide()
 
     popup._title = LeftFont(popup, "GameFontNormal", Tr("Layer Overview"), Color("accent"), "title")
@@ -1484,7 +1609,7 @@ local function CreatePopup()
 
     local search = PixelLayoutRegion(CreateFrame("EditBox", nil, popup, "InputBoxTemplate"))
     search:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -46, -10)
-    search:SetSize(156, 20)
+    search:SetSize(184, 22)
     search:SetAutoFocus(false)
     search:SetMaxLetters(60)
     if search.SetTextInsets then search:SetTextInsets(6, 6, 0, 0) end
@@ -1498,24 +1623,22 @@ local function CreatePopup()
     placeholder:SetPoint("LEFT", search, "LEFT", 7, 0)
     placeholder:SetPoint("RIGHT", search, "RIGHT", -6, 0)
     placeholder:SetJustifyH("LEFT")
-    placeholder:SetText(Tr("Search layers..."))
+    placeholder:SetText(Tr("Search all layers..."))
     SetFontColor(placeholder, Color("muted"), 0.80)
     popup._search = search
     popup._searchPlaceholder = placeholder
     popup._title:SetPoint("RIGHT", search, "LEFT", -10, 0)
 
-    popup._count = LeftFont(popup, "GameFontDisableSmall", "", Color("muted"), "caption")
-    popup._count:SetPoint("TOPLEFT", popup, "TOPLEFT", 14, -35)
+    popup._count = LeftFont(popup, "GameFontNormal", "", Color("text"), "control")
+    popup._count:SetPoint("TOPLEFT", popup, "TOPLEFT", 14, -38)
     popup._count:SetPoint("RIGHT", popup, "RIGHT", -14, 0)
-    local hintBG = PixelLayoutRegion(popup:CreateTexture(nil, "BACKGROUND"))
-    hintBG:SetPoint("TOPLEFT", popup, "TOPLEFT", 10, -52)
-    hintBG:SetPoint("BOTTOMRIGHT", popup, "TOPRIGHT", -10, -86)
-    hintBG:SetColorTexture(0.025, 0.22, 0.16, 0.46)
-    popup._hintBG = hintBG
-    popup._hint = LeftFont(popup, "GameFontHighlightSmall", Tr("Click a green layer number, type 0-30 and press Enter. Higher numbers draw on top."),
-        Color("success"), "control")
-    popup._hint:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, -58)
-    popup._hint:SetPoint("RIGHT", popup, "RIGHT", -14, 0)
+    popup._count:SetWordWrap(false)
+    popup._hint = LeftFont(popup, "GameFontDisableSmall", Tr("Use +/- or type 0-30 and press Enter. Higher numbers draw on top."),
+        Color("muted"), "caption")
+    popup._hint:SetPoint("RIGHT", popup, "RIGHT", -24, 0)
+    popup._back = NavigationButton(popup, "Back", -1)
+    popup._back:SetPoint("BOTTOMLEFT", popup, "BOTTOMLEFT", 14, 12)
+    popup._more = NavigationButton(popup, "", 1, "primary")
 
     local close = T.CloseButton and T.CloseButton(popup) or PixelLayoutRegion(CreateFrame("Button", nil, popup, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -8, -8)
@@ -1524,8 +1647,8 @@ local function CreatePopup()
     popup._close = close
 
     local scroll = PixelLayoutRegion(CreateFrame("ScrollFrame", nil, popup))
-    scroll:SetPoint("TOPLEFT", popup, "TOPLEFT", 14, -92)
-    scroll:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -34, 14)
+    scroll:SetPoint("TOPLEFT", popup, "TOPLEFT", 14, -LIST_TOP)
+    scroll:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -34, FOOTER)
     local content = PixelLayoutRegion(CreateFrame("Frame", nil, scroll))
     popup._contentWidth = 492
     content:SetSize(popup._contentWidth, 1)
@@ -1554,7 +1677,7 @@ local function CreatePopup()
         LayoutPopupWidth(self)
     end)
     popup:SetScript("OnHide", function(self)
-        self._anchor = nil
+        self._anchor, self._focus = nil, nil
         if self._search then self._search:ClearFocus() end
         if W and type(W.CloseDropdown) == "function" then W.CloseDropdown({ immediate = true }) end
     end)
@@ -1567,11 +1690,15 @@ local function CreatePopup()
     PixelLayoutRegion(grip, "SetHighlightTexture", "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     PixelLayoutRegion(grip, "SetPushedTexture", "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
     grip:SetScript("OnMouseDown", function(_, button)
-        if button == "LeftButton" then popup:StartSizing("BOTTOMRIGHT") end
+        if button == "LeftButton" then
+            popup._resizeStart = popup:GetHeight()
+            popup:StartSizing("BOTTOMRIGHT")
+        end
     end)
     grip:SetScript("OnMouseUp", function()
         popup:StopMovingOrSizing()
-        CapturePopupGeometry(popup, Overview.geometry and Overview.geometry.positioned)
+        CapturePopupGeometry(popup)
+        popup._resizeStart = nil
         LayoutPopupWidth(popup)
     end)
     grip:SetScript("OnHide", function() popup:StopMovingOrSizing() end)
@@ -1585,14 +1712,15 @@ end
 function Overview.HideForAnchor(anchor)
     local popup = Overview.popup
     if not (popup and popup._anchor == anchor) then return end
-    popup._anchor, popup._focus = nil, nil
+    if popup._focus then return popup:Hide() end
+    popup._anchor = nil
     if not (M.frame and M.frame.IsShown and M.frame:IsShown()) then popup:Hide() end
 end
 
 function Overview.RefreshContext()
     local popup = Overview.popup
     if not (popup and popup:IsShown()) then return false end
-    popup._showMore = false
+    if not popup._focus then popup._depth = 1 end
     RebuildPopupRows(popup)
     return true
 end
@@ -1610,9 +1738,10 @@ function Overview.Show(anchor, focus)
         popup:Hide()
         return popup
     end
+    if popup:IsShown() then popup:Hide() end
+    popup._depth = 1
     popup._focus = focus
-    popup._showMore = false
-    if popup._search and popup._search:GetText() ~= "" then popup._search:SetText("") end
+    if popup._search:GetText() ~= "" then popup._search:SetText("") end
     RebuildPopupRows(popup)
     popup._anchor = anchor
     popup:ClearAllPoints()

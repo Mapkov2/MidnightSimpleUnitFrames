@@ -29,6 +29,13 @@ local function Click(widget)
     assert(widget and widget:GetScript("OnClick"), "clickable control missing")(widget, "LeftButton")
     Settle()
 end
+local function Visible(popup)
+    local ids = {}
+    for _, row in ipairs(popup._rows or {}) do
+        if row:IsShown() and row._rowType == "data" then ids[#ids + 1] = row._data.id end
+    end
+    return table.concat(ids, ",")
+end
 local function Symbol(button)
     local squares = button._msuf2LayerSquares
     return squares and #squares == 2 and button._msuf2ThreeDotTextures == nil
@@ -40,8 +47,20 @@ local function FirstDataRow(popup)
         if row:IsShown() and row._rowType == "data" then return row end
     end
 end
--- The row a slider's setting path belongs to, by the schema's own resolver.
+-- The spell sliders edit the current spell's record. Their declared paths also
+-- contain placeholders and the section fallback, which apply to different records.
 local function ExpectedRow(slider)
+    local schema = slider._msuf2ControlSchema
+    local id = schema and schema.id
+    if id == "menu2.gf_auras.group.spell.frame.layer" or id == "menu2.gf_auras.group.spell.selected.layer" then
+        local scope = M.GroupPage.CurrentScope()
+        local _, spec, spell = M.GroupPage.CurrentSpellConfig(scope, false)
+        local field = id:find(".frame.", 1, true) and "frame.layer" or "layer"
+        if spec and spell then
+            return ("group.%s.spellIndicators.%s.%s.%s"):format(scope, spec, spell, field)
+        end
+        if field == "layer" then return ("group.%s.spellIndicators.layer"):format(scope) end
+    end
     local ok, path = pcall(M.ControlSchema.ResolvePath, slider._msuf2ControlSchema)
     if not ok then return nil end
     for _, row in ipairs(M.CollectLayerOverviewRows()) do
@@ -56,8 +75,7 @@ for key in pairs(M.pages) do pages[#pages + 1] = key end
 table.sort(pages)
 local sliders, selectedCount = 0, 0
 local groupScopes = { party = true, raid = true, mythicraid = true, priority = true }
--- The overview rows that claim a path the shortcut looks for: none when the overview does not list the element (a spell's
--- own frame effect), several when the shortcut cannot tell which one is meant.
+-- The overview rows that claim a setting path of the shortcut without a dynamic record.
 local function ClaimedRows(shortcut)
     local focus, claimed = shortcut._msuf2LayerFocus.resolve(), {}
     for _, row in ipairs(M.CollectLayerOverviewRows()) do
@@ -89,10 +107,17 @@ local function CheckOverview(frame, shortcut, name, want)
         table.sort(ids)
         gaps[#gaps + 1] = ("%s: selected %s, its path is claimed by %s"):format(name, tostring(id), table.concat(ids, ", "))
     end
+    if not selected then
+        Check(Visible(popup) == "", name .. ": unidentified layer fell through to other settings")
+    end
+    if name:find("Buff coverage", 1, true) then
+        Check(id and id:find(".buffCoverageLayer", 1, true), name .. ": no coverage layer")
+    end
     if selected then
         selectedCount = selectedCount + 1
         local first = FirstDataRow(popup)
         Check(first and first._data == selected and first._selected, name .. ": the selected row does not lead")
+        Check(Visible(popup) == id, name .. ": shortcut showed unrelated layers")
     end
     Click(shortcut)
     Check(not popup:IsShown(), name .. ": a second click did not close the overview")
@@ -137,13 +162,29 @@ for _, scope in ipairs(scopes) do
                 Check(ui:Reveal(scope, part.key, row), name .. ": the row did not reveal")
                 Settle()
                 local widget = ui.unitEditorWidgets[row.key]
-                local shortcut = widget and widget:IsVisible() and widget._msuf2LayerShortcutButton
-                Check(shortcut, name .. ": the layer slider has no shortcut")
-                -- The frame outline layer is the editor scope's own bars row: All frames is the shared one.
-                local schema = widget._msuf2ControlSchema
-                local outline = schema and schema.id == "menu2.opt.bars.global.outline.layer"
-                local barsScope = scope == "all frames" and "shared" or groupScopes[scope] and "gf_" .. scope or scope
-                CheckSlider(widget, shortcut, name, outline and ("bars.%s.barOutlineLayer"):format(barsScope) or nil)
+                if part.auraLane or part.lane then
+                    local shortcut = ui.layerButton
+                    Check(shortcut and shortcut:IsVisible() and #shortcut._msuf2LayerSquares == 2, name .. ": no header shortcut")
+                    Check(not (widget and widget:IsVisible()), name .. ": duplicate layer control")
+                    Click(shortcut)
+                    local popup = Popup()
+                    local selected = popup and popup._selected
+                    local match = selected and selected.settingKey == row.savedKey
+                    for _, key in ipairs(selected and selected.paths or {}) do match = match or key == row.savedKey end
+                    Check(popup and popup:IsShown() and popup._anchor == shortcut and match, name .. ": missed " .. row.savedKey)
+                    Check(FirstDataRow(popup)._data == selected and selected.edit, name .. ": editable layer must lead")
+                    Check(Visible(popup) == selected.id, name .. ": shortcut included other lane settings")
+                    Click(shortcut)
+                    Check(not popup:IsShown(), name .. ": header did not close the overview")
+                else
+                    local shortcut = widget and widget:IsVisible() and widget._msuf2LayerShortcutButton
+                    Check(shortcut, name .. ": the layer slider has no shortcut")
+                    -- The frame outline layer is the editor scope's own bars row: All frames is the shared one.
+                    local schema = widget._msuf2ControlSchema
+                    local outline = schema and schema.id == "menu2.opt.bars.global.outline.layer"
+                    local barsScope = scope == "all frames" and "shared" or groupScopes[scope] and "gf_" .. scope or scope
+                    CheckSlider(widget, shortcut, name, outline and ("bars.%s.barOutlineLayer"):format(barsScope) or nil)
+                end
             end
         end
     end
@@ -168,12 +209,11 @@ Click(button)
 local popup = Popup()
 Check(popup:IsShown() and popup._selected and popup._selected.id == "test.plate" and popup._selected.layer == 4,
     "the descriptor's row is not selected")
-local listed = {}
-for _, row in ipairs(popup._rows) do
-    if row:IsShown() and row._rowType == "data" then listed[#listed + 1] = row._data.id end
-end
-Check(table.concat(listed, ",") == "test.plate,test.text,test.icon",
-    "the related rows are not the overview's context: " .. table.concat(listed, ","))
+Check(Visible(popup) == "test.plate", "a preview shortcut must open on the selected part alone")
+Check(not popup._back:IsShown() and popup._more:IsShown(), "unexpected initial navigation")
+Click(popup._more)
+Check(Visible(popup) == "test.plate,test.text,test.icon", "the preview's related parts are not one step away")
+Check(popup._more:GetText():find("All layers", 1, true), "redundant scope for an area with one group")
 Check(M.LayerOverview.SetLayerValue(popup._selected, 9) and writes[1][1] == "test.plate" and writes[1][2] == 9,
     "an edit did not reach the descriptor's setter")
 Click(button)
@@ -185,7 +225,133 @@ for _, row in ipairs(popup._rows) do
     if row:IsShown() and row._rowType == "data" and row._data.id == providerRow.id then copies = copies + 1 end
 end
 Check(popup._selected and popup._selected.id == providerRow.id and copies == 1, "a provider row id did not select its one row")
+MenuWorld.FireVisibilityScripts(byId)
 byId:Hide()
+Check(not popup:IsShown(), "a hidden shortcut left a stale layer editor open")
+
+-- Step buttons share the same write path as the keyboard. In particular a
+-- repeated click must keep editing the same part after its rank changes.
+do
+    local health = M.CreateLayerShortcut(parent, "unit.player.hpTextLayer")
+    Click(health)
+    local row = FirstDataRow(popup)
+    local start = popup._selected.layer
+    Check(row._minus and row._plus and row._minus:IsShown() and row._plus:IsShown(), "missing layer step buttons")
+    Click(row._plus)
+    Check(popup._selected.layer == start + 1 and row._valueEdit:GetText() == tostring(start + 1), "health text plus")
+    Click(row._minus)
+    Check(popup._selected.layer == start and Visible(popup) == "unit.player.hpTextLayer", "health text minus changed scope")
+    Click(health)
+
+    local current = Part("steps.chosen", "Selected", 0)
+    local other = Part("steps.second", "Second", 7)
+    local neighbor = Part("steps.third", "Third", 6)
+    local fixed = Part("steps.fixed", "Read only", 2)
+    fixed.edit = nil
+    local updates = 0
+    local function Bind(part)
+        part.edit.set = function(_, value)
+            updates = updates + 1
+            part.value, part.automatic = value, false
+            return true
+        end
+    end
+    Bind(current)
+    Bind(other)
+    Bind(neighbor)
+    current.related = { other, neighbor, fixed }
+    local icon = M.CreateLayerShortcut(parent, current)
+    Click(icon)
+    Check(not row._minus:IsEnabled() and row._plus:IsEnabled(), "zero did not disable minus")
+    local edit = row._valueEdit
+    edit:SetText("12")
+    edit:GetScript("OnTextChanged")(edit, true)
+    Check(row._minus:IsEnabled(), "pending input did not unlock minus")
+    edit:GetScript("OnEscapePressed")(edit)
+    Check(not row._minus:IsEnabled() and edit:GetText() == "0" and updates == 0, "escape left pending step limits")
+    Click(row._plus)
+    Check(updates == 1 and current.value == 1 and row._minus:IsEnabled(), "plus at zero")
+    row._valueEdit:SetText("29")
+    Click(row._plus)
+    Check(current.value == 30 and updates == 2 and not row._plus:IsEnabled(), "pending input failed or committed twice")
+    Click(row._minus)
+    Check(current.value == 29 and updates == 3 and row._plus:IsEnabled(), "minus at thirty")
+    current.value, current.automatic = 5, true
+    M.RefreshLayerOverviewContext()
+    Check(row._valueEdit:GetText() == "Auto", "automatic rank was lost")
+    Click(row._minus)
+    Check(not current.automatic and current.value == 4 and updates == 4, "step did not use the effective Auto rank")
+    Click(popup._more)
+    local third = popup._rows[3]
+    Check(not popup._rows[4]._plus:IsShown() and not popup._rows[4]._minus:IsShown(), "read-only entry offers steps")
+    Click(third._plus)
+    Click(third._plus)
+    Click(third._plus)
+    Check(neighbor.value == 9 and other.value == 7 and updates == 7 and third._data.id == neighbor.id,
+        "moving across another rank changed the step target")
+    popup._search:SetText("steps.third 9")
+    popup._search:GetScript("OnTextChanged")(popup._search)
+    Check(Visible(popup) == neighbor.id, "numeric layer search")
+    Click(row._plus)
+    Check(neighbor.value == 10 and Visible(popup) == "" and popup._visibleCount == 0, "step left stale numeric search hits")
+    Click(popup._back)
+    popup._search:GetScript("OnTextChanged")(popup._search)
+    Click(popup._back)
+    Check(Visible(popup) == current.id and row._valueEdit:GetText() == "4", "back lost the edited number")
+    current.edit.module, current.edit.key, current.default, current.value = "nameplates", "auraEnemyDebuffLayer", 1, 1
+    M.RefreshLayerOverviewContext()
+    Check(not row._minus:IsEnabled() and row._plus:IsEnabled(), "native nameplate aura cannot go below its base")
+    current.edit.key, current.default, current.value = "enemyCastForeground", 0, 10
+    M.RefreshLayerOverviewContext()
+    Check(not row._plus:IsEnabled(), "castbar is already in front")
+    Click(row._minus)
+    Check(current.value == 0 and not row._minus:IsEnabled(), "send castbar back")
+    Click(row._plus)
+    Check(current.value == 10, "bring castbar forward")
+    current.edit.module, current.edit.key, current.value = "minimap", "stylePlacement", 1
+    M.RefreshLayerOverviewContext()
+    Check(not row._plus:IsEnabled() and row._minus:IsEnabled(), "artwork has only two states")
+    Click(icon)
+end
+
+-- The spell slider also declares its fallback path. A selected record takes precedence.
+do
+    local config, old = M.GroupPage.CurrentSpellConfig, db.gf_party.spellIndicators
+    local entry = { layer = 4, frame = { type = "glow", layer = 3 } }
+    local settings = { enabled = true, layer = 9, specs = { test = { aura = entry } } }
+    db.gf_party.spellIndicators = settings
+    M.GroupPage.CurrentSpellConfig = function(scope, create)
+        if scope ~= "party" then return config(scope, create) end
+        Check(not create, "opening a layer should not create a spell record")
+        return entry, "test", "aura"
+    end
+    local prefix = "gf_party.spellIndicators.specs.{spec}.{spell}."
+    local icon = M.CreateLayerShortcut(parent, { settingKeys = { prefix .. "layer", "gf_party.spellIndicators.layer" } })
+    Click(icon)
+    Check(Visible(popup) == "group.party.spellIndicators.test.aura.layer", "spell icon edited the group default")
+    Check(M.LayerOverview.SetLayerValue(popup._selected, 11) and entry.layer == 11 and entry.frame.layer == 3 and settings.layer == 9,
+        "spell icon wrote to the wrong field")
+    Click(icon)
+    local effect = M.CreateLayerShortcut(parent, { settingKeys = { prefix .. "frame.layer" } })
+    Click(effect)
+    Check(Visible(popup) == "group.party.spellIndicators.test.aura.frame.layer", "missing selected spell effect")
+    Check(M.LayerOverview.SetLayerValue(popup._selected, 5) and entry.layer == 11 and entry.frame.layer == 5 and settings.layer == 9,
+        "spell effect wrote to the wrong field")
+    Click(effect)
+    M.GroupPage.CurrentSpellConfig = function() return nil, "test", "unconfigured" end
+    Click(icon)
+    Check(Visible(popup) == "" and not popup._selected and settings.layer == 9 and not settings.specs.test.unconfigured,
+        "an unconfigured spell opened the default layer or created a record")
+    Click(icon)
+    M.GroupPage.CurrentSpellConfig = function() end
+    Click(effect)
+    Check(Visible(popup) == "" and popup._count:GetText() == "Choose spell", "empty spell exposed other settings")
+    Click(effect)
+    Click(icon)
+    Check(Visible(popup) == "group.party.spellIndicators.layer", "no spell selected should use the default icon layer")
+    Click(icon)
+    M.GroupPage.CurrentSpellConfig, db.gf_party.spellIndicators = config, old
+end
 
 local areaPages = { suite_minimap = "Suite Minimap", suite_nameplates = "Suite Nameplates", suite_hud = "Suite HUD" }
 M.RegisterLayerOverviewProvider("suite-page-contract", function(sink)
@@ -205,6 +371,82 @@ for page, area in pairs(areaPages) do
         page .. ": overview opened outside its provider area")
 end
 popup:Hide()
+-- The Suite supplies a translated scope and one provider id per part. Other areas can share the same scope.
+do
+    local function PlatePart(id, scope, label, value, area)
+        local entry = Part(id, label, value)
+        entry.area, entry.scope = area or "Suite Nameplates", scope
+        return entry
+    end
+    local selected = PlatePart("plate.debuff", "Enemy", "Debuffs", 1)
+    local extra = PlatePart("plate.other", "Enemy", "Custom", 10)
+    local friend = PlatePart("plate.friend", "Friendly", "Friendly text", 20)
+    local unrelated = PlatePart("test.enemy", "Enemy", "Unrelated", 25, "Suite HUD")
+    extra.enabled = false
+    M.RegisterLayerOverviewProvider("plates-contract", function(sink)
+        sink:Layer(selected)
+        sink:Layer(extra)
+        sink:Layer(friend)
+        sink:Layer(unrelated)
+    end)
+    M.activeKey = "suite_nameplates"
+    local icon = M.CreateLayerShortcut(parent, { resolve = function()
+        local preview = PlatePart(selected.id, "Enemy", "Duplicate", 17)
+        preview.related = { extra, friend }
+        return preview
+    end })
+    Click(icon)
+    local compact = popup:GetHeight()
+    popup.StartSizing = popup.StartSizing or function() end
+    popup._resizeGrip:GetScript("OnMouseDown")(popup._resizeGrip, "LeftButton")
+    popup:SetWidth(500)
+    popup._resizeGrip:GetScript("OnMouseUp")(popup._resizeGrip, "LeftButton")
+    Check(Visible(popup) == selected.id and popup._selected.layer == 1, "preview overrode the provider or leaked neighbours")
+    Check(popup._more:GetText() == "More Enemy Nameplates (+1)", "wrong first expansion: " .. popup._more:GetText())
+    Click(popup._more)
+    local enemy = "plate.debuff,plate.other"
+    Check(Visible(popup) == enemy and popup._back:IsShown(), "scope leaked or the off row disappeared")
+    Check(popup._more:GetText() == "More Nameplates (+2)", "wrong second expansion")
+    M.RefreshLayerOverviewContext()
+    Check(Visible(popup) == enemy, "same selection collapsed on refresh")
+    local edit = FirstDataRow(popup)._valueEdit
+    edit:SetText("8")
+    edit:GetScript("OnEnterPressed")(edit)
+    Check(writes[#writes][1] == selected.id and writes[#writes][2] == 8 and Visible(popup) == enemy, "edit reset scope")
+    local function Search(query)
+        popup._search:SetText(query)
+        popup._search:GetScript("OnTextChanged")(popup._search)
+    end
+    Search("test.enemy")
+    Check(Visible(popup) == unrelated.id and not popup._more:IsShown() and popup._back:IsShown(), "search was scoped")
+    Click(FirstDataRow(popup)._plus)
+    Check(writes[#writes][1] == unrelated.id and writes[#writes][2] == 26 and popup._searching, "search step used a stale target")
+    Search("not-a-real-layer")
+    Check(Visible(popup) == "", "empty search leaked old rows")
+    Click(popup._back)
+    Check(popup._search:GetText() == "", "Back did not clear the search")
+    -- The widget stub does not fire OnTextChanged when SetText changes the buffer.
+    popup._search:GetScript("OnTextChanged")(popup._search)
+    Check(Visible(popup) == enemy and popup._more:IsShown(), "clearing search lost expansion")
+    Click(popup._more)
+    local area = enemy .. ",plate.friend,suite_nameplates"
+    Check(Visible(popup) == area and popup._more:GetText():find("All layers", 1, true), "area lost order or skipped to all")
+    Click(popup._more)
+    local everything = Visible(popup)
+    local _, separators = everything:gsub(",", "")
+    Check(separators + 1 == #M.CollectLayerOverviewRows() and everything:sub(1, #area) == area, "incomplete overview")
+    Check(not popup._more:IsShown() and popup._back:IsShown() and popup:GetHeight() >= 250, "bad final navigation or height")
+    Click(popup._back)
+    Check(Visible(popup) == area, "back skipped area")
+    Click(popup._back)
+    Check(Visible(popup) == enemy, "back skipped enemy")
+    Click(popup._back)
+    Check(Visible(popup) == selected.id and popup:GetHeight() == compact and not popup._back:IsShown(), "back lost focus")
+    Click(popup._more)
+    Click(M.CreateLayerShortcut(parent, friend.id))
+    Check(Visible(popup) == friend.id and popup._more:GetText() == "More Nameplates (+3)", "new shortcut inherited scope")
+    popup:Hide()
+end
 M.activeKey = oldPage
 
 ------------------------------------------------------------------ Edit Mode and sources
