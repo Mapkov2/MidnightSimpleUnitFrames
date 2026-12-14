@@ -513,11 +513,15 @@ local function BuildInterruptReadySection(PageState, secBuilder)
         { "text", "menu2.opt_castbar.kick.colorHint", nil, { "Colors: Colors menu > Castbar Colors", kickRightX, -196, 370, T.colors.muted } },
     })["menu2.opt_castbar.kick.colorHint"]
     Heading("placement", "Placement", kickLeftX, -172 - placementShift)
+    if M.SupportsSearchTarget("opt_castbar", "general.kickReadyTimeMarker") then
+        M.Assign(kickControls, BuildCastControlSpecs(kick, {
+            Flow("kickReadyTimeMarker", false, "Show interrupt availability markers", kickRightX, -216, 370,
+                "MSUF2_KICK_TIME_MARKER", ApplyKickReady),
+            Flow("kickReadyTimeSegment", false, "Shade cast time after interrupts recover", kickRightX, -244, 370,
+                "MSUF2_KICK_TIME_SEGMENT", ApplyKickReady),
+        }, "interrupt_ready.placement"))
+    end
     M.Assign(kickControls, BuildCastControlSpecs(kick, {
-        Flow("kickReadyTimeMarker", false, "Show interrupt availability markers", kickRightX, -216, 370,
-            "MSUF2_KICK_TIME_MARKER", ApplyKickReady),
-        Flow("kickReadyTimeSegment", false, "Shade cast time after interrupts recover", kickRightX, -244, 370,
-            "MSUF2_KICK_TIME_SEGMENT", ApplyKickReady),
         { "dropdown", "kickReadyAnchor", "RIGHT", { "Anchor", VT("RIGHT", "Right", "LEFT", "Left", "TOP", "Top", "BOTTOM",
             "Bottom"), 260 }, { kickLeftX, -190 - placementShift, 260 },
             reason = "MSUF2_KICK_READY_ANCHOR", afterWrite = ApplyCastbarsIfNeeded },

@@ -14,6 +14,8 @@ local Backend = Castbars.Backend
 local FocusKick = Castbars.FocusKick
 local Frames = Castbars.Frames
 local KickReady = Castbars.KickReady
+-- StatusBars on 12.2 require Quantity for secret values. Duration timestamps provide FrameTime.
+KickReady.timeProjectionSupported = not (MSUF.Client.IsRetail and (MSUF.Client.Interface or 0) >= 120200)
 local PublicAPI = Castbars.PublicAPI
 local Rounded = Castbars.Rounded
 local Style = Castbars.Style
@@ -1097,6 +1099,7 @@ end
 local function CreateProjectionPainter(SlotCooldown, slots, state)
 local slotCount = 0
 local function RefreshTimeProjection(frame, castState, general, active)
+    if not KickReady.timeProjectionSupported then return end
     if not active or frame.isNotInterruptible == true or frame.MSUF_kickInterruptibleConfirmed == false
         or (castState and castState.isNotInterruptible == true) or not ShouldShow(general, frame.unit)
         or not (general.kickReadyTimeMarker or general.kickReadyTimeSegment) then
@@ -1109,6 +1112,11 @@ local function RefreshTimeProjection(frame, castState, general, active)
         return
     end
     if not state.spellsResolved then ResolveInterruptSpellID() end
+    if slotCount == 0 then
+        HideTimeProjection(frame)
+        return
+    end
+    local startTime, endTime = duration:GetStartTime(), duration:GetEndTime()
     local list = frame._msufKickTimeProjections
     if not list then
         list = {}
@@ -1124,7 +1132,8 @@ local function RefreshTimeProjection(frame, castState, general, active)
     local r, g, b, a = RGBAForReady(true, general)
     for index = 1, slotCount do
         local cooldown = SlotCooldown(slots[index])
-        if cooldown and cooldown.GetEndTime then
+        local getEndTime = cooldown and cooldown.GetEndTime
+        if getEndTime then
             local projection = EnsureProjection(frame, list, index)
             local marker, segment = projection.marker, projection.segment
             if projection._msufReverse ~= reverse then
@@ -1154,8 +1163,8 @@ local function RefreshTimeProjection(frame, castState, general, active)
                 segment:SetColorTexture(r, g, b, .25 * a)
             end
             SyncProjectionMasks(frame, projection)
-            projection:SetMinMaxValues(duration:GetStartTime(), duration:GetEndTime())
-            projection:SetValue(cooldown:GetEndTime())
+            projection:SetMinMaxValues(startTime, endTime)
+            projection:SetValue(getEndTime(cooldown))
             if rawSecret then
                 -- Restricted interruptibility hides both natively.
                 marker:SetAlphaFromBoolean(raw, 0, 1)
@@ -1187,6 +1196,7 @@ RefreshTimeProjection, UpdateProjectionSlots = CreateProjectionPainter(SlotCoold
 -- A cooldown reset or reduction moves the recovery point without changing
 -- the displayed readiness; re-seat the projections of active casts only.
 local function RefreshActiveProjections()
+    if not KickReady.timeProjectionSupported then return end
     local general = GeneralDB()
     if not (general.kickReadyTimeMarker or general.kickReadyTimeSegment) then return end
     for frame in pairs(activeIndicatorFrames) do
@@ -1868,6 +1878,7 @@ end
 -- The adapter owns its public look and the v2 slot selectors; the engine
 -- keeps its private spell resolution, cooldown snapshots and wake lifecycle.
 local consumerAPI = KickReady.CreateConsumerAPI({
+    timeProjectionSupported = KickReady.timeProjectionSupported,
     Host = MSUF, General = GeneralDB, Style = IndicatorStyle, ReadyRGBA = RGBAForReady,
     EvaluateRGBA = EvaluateIndicatorRGBA, Status = InterruptStatus, IsSecret = plainIsSecret,
     SelectNative = EvaluateColorFromBoolean, Color = CreateColor, Slots = slots, SlotReady = ConsumerSlotReady,

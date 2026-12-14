@@ -7,6 +7,7 @@ local KickReady = MSUF.Require("MSUF", "Castbars/MSUF_InterruptReady_Consumers.l
 -- v1 consumers retain their nameplate-switch lifecycle and aggregate selector.
 -- v2 cooldown consumers explicitly opt in independently and select one slot.
 function KickReady.CreateConsumerAPI(engine)
+    local timeProjectionSupported = engine.timeProjectionSupported ~= false
     local look, fillColors = {}, { {}, {}, {} }
     local GeneralDB, IndicatorStyle, RGBAForReady = engine.General, engine.Style, engine.ReadyRGBA
     local MSUF, CreateColor = engine.Host, engine.Color
@@ -14,7 +15,8 @@ function KickReady.CreateConsumerAPI(engine)
         local general = GeneralDB()
         look.show = general.kickReadyShowNameplates == true
         look.style = IndicatorStyle(general)
-        look.marker, look.segment = general.kickReadyTimeMarker == true, general.kickReadyTimeSegment == true
+        look.marker = timeProjectionSupported and general.kickReadyTimeMarker == true
+        look.segment = timeProjectionSupported and general.kickReadyTimeSegment == true
         look.readyR, look.readyG, look.readyB, look.readyA = RGBAForReady(true, general)
         look.outline = math.max(0, math.min(math.floor((tonumber(general.castbarOutlineThickness) or 1) + 0.5), 12))
         look.boxSize = general.kickReadyAutoSize == false and tonumber(general.kickReadySize) or 0
@@ -64,6 +66,7 @@ function KickReady.CreateConsumerAPI(engine)
     end
     return {
         version = 2,
+        timeProjectionSupported = timeProjectionSupported,
         Register = engine.Register, Unregister = engine.Unregister,
         HasConsumers = engine.HasConsumers, SetActive = engine.SetActive,
         Look = Look, RGBA = RGBA, FillColors = FillColors, SelectColor = engine.SelectColor,
