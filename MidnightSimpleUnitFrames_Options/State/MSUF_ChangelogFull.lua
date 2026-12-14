@@ -8,32 +8,29 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "DE144076B9B31F3EE669E13E1C6319A02E231641BC7816DE308683C64A5F10FB",
-    currentVersion = "8.0.0-alpha8",
+    sourceSha256 = "49C634BC10014C8749E46EEB6843691304C462F0AE51467DBEF115455638E43D",
+    currentVersion = "8.0.0-alpha9",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-alpha8",
+    rangeLabel = "7.0.51 -> 8.0.0-alpha9",
     _hasEntries = true,
 }
 
 local payload = [==[
-E	8.0.0-alpha8	2026-12-13	
+E	8.0.0-alpha9	2026-12-15	
 S	Highlights
-L	Find settings by spell name or ID. Search includes aura presets, custom auras and spell indicators. Filter results by Settings, Pages, Help or Suite and use Show more results to go beyond the first page.
-L	Animate health bars. Choose Light sweep, Flow, Shimmer, Pulse, Wave, Molten or Embers. Adjust speed and strength, or keep the effect inside the filled portion of the bar.
-L	Choose how aura timers round. The global Round Up Duration Text switch applies to unit and group frames. With decimals set to zero, 1.1 seconds displays as 2 when enabled or 1 when disabled. Decimal timers keep their precision.
-S	Frame styling and previews
-B	Add markers every 10% to health, power and resource bars. Combo points and runes keep their own counts.
-B	Disabled editor controls explain which setting to change. Unit and group previews make it easier to select handles and adjust individual parts.
-B	Click a color swatch to paint a preview, then click it again to stop. The picker gives feedback when you save a color or reach the 27-color limit.
-B	Review where icon skins apply and reset shape and skin overrides together.
-S	Edit Mode and search
-B	Resize Edit Mode popups by dragging and right-click to restore 100%. Use the mouse wheel to change grid spacing or background opacity.
-B	Search recognizes more typos, joined words and phrases such as "turn off pet frame". Help results use the new 8.0 menu paths.
-B	Updated the dashboard, welcome message and translations across twelve locales.
-S	Fixes and performance
-B	Detached bars and frames anchored to Suite cooldown bars respond to size and source changes. Adjusted the background edges of group health bars.
-B	Reduced repeated work when validating large profiles and recording undo history. Localized aura aliases use a more compact format, and older changelog entries load on demand.
+L	Set shared Frame Defaults. Apply common settings to unit and group frames while keeping custom values. Choose Use Frame Defaults on a part to make it follow shared changes again.
+L	Return to the same part of the editor. Menu history restores the selected frame, section and scroll position when you go back.
+L	See your threat lead. When a tank has a lead over the next contender, threat text can show values above 100% on unit and group frames where the game provides the data.
+S	Editors and search
+B	Layer shortcuts follow the selected frame or spell indicator. The overview includes Suite nameplates when available.
+B	Refined selection and dragging in unit and group previews. Updated color previews, editor panels and the anchor picker.
+B	Searching for party target spacing opens the Gap setting under Party even if you were editing Raid.
+B	Refreshed search data and translations across twelve locales.
+S	Combat and profiles
+B	Improved close-range target fading for Warriors and Hunters on WoW Forever. Hunter swing timers account for Auto Shot restarting after a melee swing.
+B	Improved Druid mana tracking when changing forms during a cast. Updated channel transitions, castbar artwork and instant spell color handling.
+B	Profile imports combine repeated aura refreshes and preserve individual frame overrides.
 E	7.0.51	2026-11-28	
 S	Fixes
 B	Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.

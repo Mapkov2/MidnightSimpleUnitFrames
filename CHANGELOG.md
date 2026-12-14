@@ -1,5 +1,31 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-alpha9 - 2026-12-15
+
+Changes since 8.0.0 Alpha 8.
+
+### Highlights
+
+- **Set shared Frame Defaults.** Apply common settings to unit and group frames while keeping custom values. Choose Use Frame Defaults on a part to make it follow shared changes again.
+<!-- msuf-menu-link: none -->
+- **Return to the same part of the editor.** Menu history restores the selected frame, section and scroll position when you go back.
+<!-- msuf-menu-link: none -->
+- **See your threat lead.** When a tank has a lead over the next contender, threat text can show values above 100% on unit and group frames where the game provides the data.
+<!-- msuf-menu-link: none -->
+
+### Editors and search
+
+- Layer shortcuts follow the selected frame or spell indicator. The overview includes Suite nameplates when available.
+- Refined selection and dragging in unit and group previews. Updated color previews, editor panels and the anchor picker.
+- Searching for party target spacing opens the Gap setting under Party even if you were editing Raid.
+- Refreshed search data and translations across twelve locales.
+
+### Combat and profiles
+
+- Improved close-range target fading for Warriors and Hunters on WoW Forever. Hunter swing timers account for Auto Shot restarting after a melee swing.
+- Improved Druid mana tracking when changing forms during a cast. Updated channel transitions, castbar artwork and instant spell color handling.
+- Profile imports combine repeated aura refreshes and preserve individual frame overrides.
+
 ## 8.0.0-alpha8 - 2026-12-13
 
 Changes since 8.0.0 Alpha 7. Restart WoW after updating so the client can load the new textures.

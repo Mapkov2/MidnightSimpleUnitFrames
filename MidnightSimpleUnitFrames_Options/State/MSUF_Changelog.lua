@@ -8,55 +8,48 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "DE144076B9B31F3EE669E13E1C6319A02E231641BC7816DE308683C64A5F10FB",
-    currentVersion = "8.0.0-alpha8",
+    sourceSha256 = "49C634BC10014C8749E46EEB6843691304C462F0AE51467DBEF115455638E43D",
+    currentVersion = "8.0.0-alpha9",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-alpha8",
+    rangeLabel = "7.0.51 -> 8.0.0-alpha9",
     entries = {
         {
-            version = "8.0.0-alpha8",
-            date = "2026-12-13",
+            version = "8.0.0-alpha9",
+            date = "2026-12-15",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Find settings by spell name or ID. Search includes aura presets, custom auras and spell indicators. Filter results by Settings, Pages, Help or Suite and use Show more results to go beyond the first page.",
+                            text = "Set shared Frame Defaults. Apply common settings to unit and group frames while keeping custom values. Choose Use Frame Defaults on a part to make it follow shared changes again.",
                             linkless = true,
                         },
                         {
-                            text = "Animate health bars. Choose Light sweep, Flow, Shimmer, Pulse, Wave, Molten or Embers. Adjust speed and strength, or keep the effect inside the filled portion of the bar.",
+                            text = "Return to the same part of the editor. Menu history restores the selected frame, section and scroll position when you go back.",
                             linkless = true,
                         },
                         {
-                            text = "Choose how aura timers round. The global Round Up Duration Text switch applies to unit and group frames. With decimals set to zero, 1.1 seconds displays as 2 when enabled or 1 when disabled. Decimal timers keep their precision.",
+                            text = "See your threat lead. When a tank has a lead over the next contender, threat text can show values above 100% on unit and group frames where the game provides the data.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Frame styling and previews",
+                    title = "Editors and search",
                     bullets = {
-                        "Add markers every 10% to health, power and resource bars. Combo points and runes keep their own counts.",
-                        "Disabled editor controls explain which setting to change. Unit and group previews make it easier to select handles and adjust individual parts.",
-                        "Click a color swatch to paint a preview, then click it again to stop. The picker gives feedback when you save a color or reach the 27-color limit.",
-                        "Review where icon skins apply and reset shape and skin overrides together.",
+                        "Layer shortcuts follow the selected frame or spell indicator. The overview includes Suite nameplates when available.",
+                        "Refined selection and dragging in unit and group previews. Updated color previews, editor panels and the anchor picker.",
+                        "Searching for party target spacing opens the Gap setting under Party even if you were editing Raid.",
+                        "Refreshed search data and translations across twelve locales.",
                     },
                 },
                 {
-                    title = "Edit Mode and search",
+                    title = "Combat and profiles",
                     bullets = {
-                        "Resize Edit Mode popups by dragging and right-click to restore 100%. Use the mouse wheel to change grid spacing or background opacity.",
-                        "Search recognizes more typos, joined words and phrases such as \"turn off pet frame\". Help results use the new 8.0 menu paths.",
-                        "Updated the dashboard, welcome message and translations across twelve locales.",
-                    },
-                },
-                {
-                    title = "Fixes and performance",
-                    bullets = {
-                        "Detached bars and frames anchored to Suite cooldown bars respond to size and source changes. Adjusted the background edges of group health bars.",
-                        "Reduced repeated work when validating large profiles and recording undo history. Localized aura aliases use a more compact format, and older changelog entries load on demand.",
+                        "Improved close-range target fading for Warriors and Hunters on WoW Forever. Hunter swing timers account for Auto Shot restarting after a melee swing.",
+                        "Improved Druid mana tracking when changing forms during a cast. Updated channel transitions, castbar artwork and instant spell color handling.",
+                        "Profile imports combine repeated aura refreshes and preserve individual frame overrides.",
                     },
                 },
             },
