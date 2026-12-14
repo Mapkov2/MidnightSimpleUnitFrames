@@ -79,6 +79,8 @@ local function Boot(flavor, withRaiderIO)
         self.unit = unit
         self.data = { type = UNIT_TYPE, guid = state.guid }
         self:RunPostCalls()
+        self:Show()
+        return true
     end
     function gt:IsShown() return self.shown end
     function gt:Show() self.shown = true end
@@ -185,8 +187,33 @@ local function RunWithoutRaiderIO(flavor)
         "the moved options did not apply to unit hover behavior")
 end
 
+local function RunNativeProvider(flavor)
+    local world, _, tooltips, gt, frame = Boot(flavor, false)
+    local panel
+    world.core.HostAPI.SetUnitFrameTooltipPanelStyler(function(frame) panel = frame end)
+    local calls = 0
+    local native = gt.SetUnit
+    function gt:SetUnit()
+        calls = calls + 1
+        return false
+    end
+    Check(tooltips.ShowUnit(frame, "party1") == false and not panel, "Blizzard provider switched to an MSUF panel")
+    Check(not gt:IsShown() and gt._msufUnitTooltipOwner == nil, "failed native tooltip kept its owner or became visible")
+
+    gt.SetUnit = native
+    function gt:CanBeAccessedInContext() return false end
+    Check(tooltips.ShowUnit(frame, "party1") == false and not gt:IsShown() and not panel,
+        "an inaccessible native tooltip switched providers")
+    function gt:CanBeAccessedInContext() return true end
+    Check(tooltips.ShowUnit(frame, "party1") and gt:IsShown() and not panel and calls == 1,
+        "native tooltip did not recover when access returned")
+    tooltips.HideUnit(frame)
+    Check(not gt:IsShown(), "the native tooltip stayed visible after leaving the frame")
+end
+
 for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanilla" }) do
     RunWithRaiderIO(flavor)
     RunWithoutRaiderIO(flavor)
+    RunNativeProvider(flavor)
     print("unit_tooltip_raiderio_smoke: ok (" .. flavor .. ")")
 end

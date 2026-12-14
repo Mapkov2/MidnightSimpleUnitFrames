@@ -272,10 +272,22 @@ local function MSUF_ApplyTooltipFixedPoint(frame, g, defaultOffsetY)
     end
 end
 
-local function MSUF_AnchorGameTooltip(owner, g, anchor)
-    local gt = GameTooltip
-    if not gt or gt:IsForbidden() then return nil end
+local MSUF_IsSecretValueAPI = issecretvalue
+local function MSUF_UnitInfo_IsSecret(value)
+    return MSUF_IsSecretValueAPI and MSUF_IsSecretValueAPI(value) == true
+end
 
+local function MSUF_CanAccessGameTooltip(gt)
+    if not gt then return false end
+    if gt.CanBeAccessedInContext then
+        local accessible = gt:CanBeAccessedInContext()
+        return not MSUF_UnitInfo_IsSecret(accessible) and accessible == true
+    end
+    local forbidden = gt:IsForbidden()
+    return not MSUF_UnitInfo_IsSecret(forbidden) and forbidden == false
+end
+
+local function MSUF_AnchorGameTooltip(gt, owner, g, anchor)
     if anchor == TOOLTIP_ANCHOR_CURSOR then
         gt:SetOwner(UIParent, "ANCHOR_CURSOR", 0, -100)
     elseif anchor == TOOLTIP_ANCHOR_FIXED then
@@ -290,13 +302,11 @@ local function MSUF_AnchorGameTooltip(owner, g, anchor)
             gt:SetOwner(UIParent, "ANCHOR_NONE")
         end
     end
-
-    return gt
 end
 
 local function MSUF_ClearTrackedGameTooltip(owner, force)
     local gt = GameTooltip
-    if not gt or gt:IsForbidden() then return end
+    if not MSUF_CanAccessGameTooltip(gt) then return end
     if gt._msufUnitTooltipOwner == nil then return end
     if (not force) and gt._msufUnitTooltipOwner ~= owner then return end
     if (not force)
@@ -319,6 +329,7 @@ if GameTooltip then
     GameTooltip:HookScript("OnHide", function(tip)
         tip._msufUnitTooltipOwner = nil
         tip._msufUnitTooltipUnit = nil
+        tip._msufUnitTooltipAnchor = nil
     end)
 end
 
@@ -336,12 +347,6 @@ local function MSUF_PositionPlayerInfoFrame(frame)
         MSUF_ApplyTooltipFixedPoint(frame, g, 180)
     end
  end
---- Tooltip helpers (unified; keeps behavior, reduces copy/paste)
-local MSUF_IsSecretValueAPI = issecretvalue
-local function MSUF_UnitInfo_IsSecret(value)
-    return MSUF_IsSecretValueAPI and MSUF_IsSecretValueAPI(value) == true
-end
-
 local function MSUF_UnitInfo_PlainString(value)
     if MSUF_UnitInfo_IsSecret(value) then return nil end
     if type(value) == "string" and value ~= "" then return value end
@@ -628,6 +633,19 @@ do
     end
 end
 
+local function MSUF_ShowGameUnitTooltip(gt, owner, unit, g, anchor)
+    MSUF_AnchorGameTooltip(gt, owner, g, anchor)
+    gt._msufUnitTooltipOwner = owner
+    gt._msufUnitTooltipUnit = unit
+    gt._msufUnitTooltipAnchor = anchor
+    MSUF_PrepareRaiderIOTooltip(gt)
+    local result = gt:SetUnit(unit)
+    if MSUF_UnitInfo_IsSecret(result) or result == false then return false end
+    -- Older clients can build the tooltip without returning a success flag.
+    if result ~= true then gt:Show() end
+    return gt:IsShown()
+end
+
 Tooltips.ShowUnit = function(owner, unit, opts)
     if not unit then return false end
     local exists = UnitExists(unit)
@@ -672,7 +690,8 @@ Tooltips.ShowUnit = function(owner, unit, opts)
     local gt = GameTooltip
     local tooltipOwner = owner or UIParent
     if anchor == TOOLTIP_ANCHOR_CURSOR or anchor == TOOLTIP_ANCHOR_FIXED then tooltipOwner = UIParent end
-    if gt
+    local accessible = MSUF_CanAccessGameTooltip(gt)
+    if accessible
         and gt._msufUnitTooltipOwner == owner
         and gt._msufUnitTooltipUnit == unit
         and gt._msufUnitTooltipAnchor == anchor
@@ -680,16 +699,16 @@ Tooltips.ShowUnit = function(owner, unit, opts)
         and gt.IsOwned and gt:IsOwned(tooltipOwner) then
         return true
     end
+    if accessible and type(gt.SetUnit) == "function" then
+        local shown = securecallfunction(MSUF_ShowGameUnitTooltip, gt, owner, unit, g, anchor)
+        if not MSUF_UnitInfo_IsSecret(shown) and shown == true then
+            HidePlayerInfoTooltip()
+            return true
+        end
+        securecallfunction(MSUF_ClearTrackedGameTooltip, owner)
+    end
     HidePlayerInfoTooltip()
-    gt = MSUF_AnchorGameTooltip(owner, g, anchor)
-    if not gt or type(gt.SetUnit) ~= "function" then return false end
-    gt._msufUnitTooltipOwner = owner
-    gt._msufUnitTooltipUnit = unit
-    gt._msufUnitTooltipAnchor = anchor
-    MSUF_PrepareRaiderIOTooltip(gt)
-    gt:SetUnit(unit)
-    gt:Show()
-    return true
+    return false
 end
 Tooltips.HideUnit = function(owner)
     MSUF_ClearUnitTooltipHover(owner)
