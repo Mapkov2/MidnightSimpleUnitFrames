@@ -118,6 +118,10 @@
       ]
     },
     {
+      "test": "tools/tests/npc_elite_level_smoke.lua",
+      "phase": "runtime"
+    },
+    {
       "test": "tools/tests/unitframe_appearance_smoke.lua",
       "phase": "runtime",
       "clients": [
