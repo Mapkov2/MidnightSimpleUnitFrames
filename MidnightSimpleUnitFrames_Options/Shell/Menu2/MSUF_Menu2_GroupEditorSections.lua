@@ -69,10 +69,10 @@ function Sections.Destination(scope, key, field, row)
 end
 
 local common = {
-    ["Whole group"] = "showPlayer showSolo growth unitsPerColumn spacing blizzardFallbackMode",
+    ["Whole group"] = "growth unitsPerColumn spacing maxColumns",
     ["Member frame"] = "width height frameScaleMode frameScaleManual frameBarShape",
     Visibility = "showPlayer showSolo showPartyInRaid hideOfflineEnabled hideInHousing",
-    Opacity = "hpBarAlpha oocFadeEnabled oocFadeAlpha offlineFadeEnabled offlineAlpha",
+    Opacity = "hpBarAlpha oocFadeEnabled oocFadeAlpha alphaExcludeTextPortrait",
     Anchor = "anchorToFrame anchorPoint",
     Sorting = "sortMode sortByRole playerFirstInRole sortAlphabeticalWithinRole",
     Scaling = "frameScaleMode frameScaleManual layoutTiersEnabled",
@@ -80,9 +80,9 @@ local common = {
     Power = "powerBarDetached powerHeight powerShowHealer powerShowTank powerShowDamager",
     Name = "nameFontSize nameAnchor nameMaxChars nameColorMode hideNameOnDeadOffline",
     ["Name bar"] = "nameBarHeight nameBarAlpha",
-    ["Health text"] = "textLeft hpTextLeftFontSize textCenter hpTextCenterFontSize textRight hpTextRightFontSize",
-    ["Power text"] = "powerTextLeft powerTextLeftFontSize powerTextCenter powerTextCenterFontSize powerTextRight powerTextRightFontSize",
-    ["Text settings"] = "fontOutline fontMonochrome textBackdrop fontTextAlpha fontBaselineOffset",
+    ["Health text"] = "textLeft hpTextLeftFontSize textCenter hpTextCenterFontSize textRight hpTextRightFontSize healthTextDecimals hpFullValueShort",
+    ["Power text"] = "powerTextLeft powerTextLeftFontSize powerTextCenter powerTextCenterFontSize powerTextRight powerTextRightFontSize powerFullValueShort",
+    ["Text settings"] = "fontOutline fontTextAlpha textBackdrop fontMonochrome",
     Portrait = "portraitRender portraitPlacement portraitShape portraitSizeMode portraitSizeOverride",
     Highlights = "aggroOutlineMode",
     Textures = "barTexture barBackgroundTexture powerBarTexture powerBarBgTexture",
@@ -90,14 +90,13 @@ local common = {
     ["Dispel Symbol"] = "dispelSymbolTrigger dispelSymbolStyle dispelSymbolAnchor dispelSymbolMode",
     ["Dispel Overlay"] = "dispelOverlayTrigger dispelOverlayMode dispelOverlayAlpha",
     ["Healer mana bars"] = "healerManaWidth healerManaHeight healerManaShowValue healerManaTextSize",
-    ["Member targets"] = "targetsIncludePlayer targetsAttach targetsAttachPoint targetsWidth targetsHeight targetsSpacing targetsColumns "
-        .. "targetsBarTexture targetsColorMode targetsColorR",
+    ["Member targets"] = "targetsIncludePlayer targetsAttach targetsAttachPoint targetsWidth targetsHeight targetsSpacing targetsColumns targetsTextSize",
     ["Corner indicators"] = "ciSize ciSlotTL ciSlotTR ciSlotBL ciSlotBR",
     ["Absorb (positive)"] = "absorbBarTexture absorbAnchorMode absorbBarOpacity",
     ["Absorb (negative)"] = "healAbsorbBarTexture healAbsorbAnchorMode healAbsorbBarOpacity",
     ["Heal Prediction"] = "healPredAllHealers healPredAnchorMode healPredictionBarOpacity",
     Auras = "renderer dynamicScale",
-    Lane = "size max perRow anchor growth",
+    Lane = "size max spacing anchor showCooldown cooldownSize showStacks",
     pets = "petsWidth petsHeight petsMaxCount petsColumns petsHoTsEnabled",
     friendlyBoss = "friendlyBossHealerOnly friendlyBossWidth friendlyBossHeight friendlyBossColumns",
     Priority = "maxFrames autoTanks growth unitsPerColumn spacing",
@@ -108,7 +107,7 @@ for key, list in pairs(common) do
     common[key] = values
 end
 local categories = {
-    ["Whole group"]="Frame", ["Member frame"]="Frame", Anchor="Frame", Visibility="Frame", Opacity="Frame", ["Range fade"]="Frame",
+    ["Whole group"]="Frame", ["Member frame"]="Frame", Anchor="Frame", Visibility="Frame", Opacity="Opacity", ["Range fade"]="Frame",
     Sorting="Frame", Scaling="Frame",
     Health="Bars", Power="Bars", Textures="Bars", ["Frame Outline"]="Bars",
     Highlights="Bars", ["Target Highlight"]="Bars", ["Focus Highlight"]="Bars", ["Boss target border"]="Bars", ["Group Border"]="Bars",
@@ -120,7 +119,7 @@ local categories = {
     Portrait="Portrait", ["Group Number"]="Status icons", ["Member targets"]="Member targets",
 }
 local ranks = {
-    ["Member frame"] = 1, Anchor = 2, Visibility = 3, Opacity = 4, ["Range fade"] = 5, Sorting = 6, Scaling = 7,
+    ["Member frame"] = 1, Anchor = 2, Visibility = 3, ["Range fade"] = 5, Sorting = 6, Scaling = 7,
     Health = 1, Power = 2, Textures = 3, ["Frame Outline"] = 4, Highlights = 5, ["Target Highlight"] = 6, ["Focus Highlight"] = 7,
     ["Boss target border"] = 8, ["Group Border"] = 9, ["Show power bar border"] = 10,
     ["Absorb (positive)"] = 11, ["Absorb (negative)"] = 12, ["Heal Prediction"] = 13, ["Healer mana bars"] = 14,
@@ -130,7 +129,8 @@ local ranks = {
 }
 function Sections.PartRank(part) return ranks[part.key] or 99 end
 Sections.Order = { "Frame", "Bars", "Text", "Auras", "Portrait", "Status icons", "Member targets" }
-local laneTitles = { layout = "Layout", filters = "Filters", ordering = "Ordering" }
+local laneTitles = { layout = "Layout", filters = "Filters", ordering = "Sorting", behavior = "Sorting",
+    bars = "Bars", blacklist = "Blacklist", whitelist = "Whitelist" }
 -- Long sections of single parts, split by what their rows are for: the row's saved field names its section.
 local regroup = {
     Sorting = { classOrder = "Class order", sortClassPriority = "Class order", roleOrder = "Role order", sortRolesAcrossRaid = "Role order" },
@@ -155,6 +155,7 @@ function Sections.Prepare(part, scope)
     for i = 1, #settings do
         local s = settings[i]
         local control = s.control
+        if isLane and control:match("%.blacklist%.add%-preset%-set$") then s.label = "Blacklist set" end
         if (isPriority and control:find(".group.pins.", 1, true)) or PadStub(control) then s.editorTwin = true end
         local field
         if split or (ranks and not s.layer and not s.status) then
@@ -177,6 +178,7 @@ function Sections.Prepare(part, scope)
             if field == "renderer" and control:sub(-9) ~= ".renderer" then rank = nil end
             s.basicRank = rank
         end
+        if isLane and field == "showCooldown" then s.label = "Show remaining time" end
         local tool = isLane and (s.prepareValue or ""):match("_([^_]+)$")
         if s.textSlot then s.detailGroup = s.textSlot == "left" and "Left" or s.textSlot == "right" and "Right" or "Center"
         elseif s.status and s.layer then s.detailGroup = "Layer"
@@ -185,6 +187,7 @@ function Sections.Prepare(part, scope)
             s.detailGroup = laneTitles[tool] or tool == "style" and not s.layer and StyleFeature(s.section or "")
                 or GroupTitle(s.group)
         end
+        if isLane and control:match("%.animate%-new%-icons$") then s.detailGroup, s.keepHeading = "Aura animations", true end
         if split then
             s.detailGroup = split[field] or s.detailGroup
         end

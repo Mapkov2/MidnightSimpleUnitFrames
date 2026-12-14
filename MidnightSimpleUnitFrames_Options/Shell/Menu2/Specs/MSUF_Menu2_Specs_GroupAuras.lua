@@ -246,7 +246,8 @@ local function SpecialStyleRows()
     for _, lane in ipairs(LANES) do
         Group("group-style.lane." .. lane .. ".animate-new-icons", function()
             return { kind = "toggle", label = "Animate new icons", shared = true, note = NOTE, enabled = Specs.Never, reason = home,
-                route = { settingKey = setting, setting = setting }, tip = Tip("Animate new icons", "Global Aura Appearance"),
+                route = { settingKey = setting, setting = setting },
+                tip = Tip("Animate new icons", "New icons fade in. This setting applies to Unit Frames and Group Frames."),
                 get = function() return Model().ReadSharedBool("animateNewIcons", false) end,
                 set = function(value)
                     Model().WriteSharedBool("animateNewIcons", value == true)

@@ -232,15 +232,19 @@ local function FinalizeScene(scene)
     FinalizeLevels(scene, PreviewHostStrata(scene))
     FinalizeVisibility(scene)
     FinalizeRangeFade(scene)
+    -- Keep availability current for Search and the sample hint, but paint
+    -- the layer controls only while their popover is visible.
+    local drawLayers = box._layers and box._layers:IsShown()
+    box._msuf2LayerRailStale = not drawLayers
     local visibleLayerButtonCount = 0
     for i = 1, #box._layerButtons do
         local button = box._layerButtons[i]
         local visible = button._layerKey ~= "portrait" or scene.kind == "party"
-        if button.SetShown then button:SetShown(visible) end
+        if button._layerKey == "portrait" then button:SetShown(visible) end
         if visible then visibleLayerButtonCount = visibleLayerButtonCount + 1 end
         local available = scene.layerAvailable[button._layerKey] ~= false
         button._layerAvailable = available
-        if button.Refresh then button:Refresh() end
+        if drawLayers then button:Refresh() end
     end
     box._visibleLayerButtonCount = visibleLayerButtonCount
     M.PreviewHelpers.RefreshSampleEffectHint(box)
@@ -413,6 +417,10 @@ function Render.Install(box, ctx, deps)
         -- the only way to select what sits underneath. It also works with
         -- nothing selected yet, and never while an edit box has focus.
         if key == "ESCAPE" and not focusFrame then
+            if M.PreviewHelpers.ClosePreviewLayers(self) then
+                SetPropagateKeyboard(self, false)
+                return
+            end
             if self._selectedHandle and M.PreviewSelectionBar then
                 M.PreviewSelectionBar.SelectHandle(self, nil)
                 SetPropagateKeyboard(self, false)
@@ -473,6 +481,7 @@ function Stage.Refresh(env, self, reason)
     -- The animation tick advances this scene (Stage.Animate).
     st.complete, st.animated = true, self._animationEnabled == true
     self._msufGFScene = st
+    M.PreviewHelpers.SmartPreview.Repaint(self)
 end
 
 --- Animation tick: health, prediction and power fills, the value texts and
@@ -524,7 +533,7 @@ function Stage.PrepareScene(st, env)
     -- render input and must never leak into configured layer calculations.
     local previewRootLevel = SafePreviewFrameLevel(self.GetFrameLevel and self:GetFrameLevel() or 0)
     SetPreviewFrameLevel(self._stage, previewRootLevel + 2)
-    SetPreviewFrameLevel(self._layers, previewRootLevel + 3)
+    if self._layers then SetPreviewFrameLevel(self._layers, previewRootLevel + 3) end
     SetPreviewFrameLevel(mock, previewRootLevel + PREVIEW_LOCAL_BASE_OFFSET)
     -- One constant translation preserves the exact live ElementLevel order
     -- while keeping every preview visual above the raised mock body.

@@ -9,8 +9,9 @@ MSUF.MSUF2 = M
 local TextFocus = M.GroupPreviewTextFocus or {}
 M.GroupPreviewTextFocus = TextFocus
 local PreviewHelpers = M.PreviewHelpers or {}
-local NAME_FOCUS_PLACEMENT = { useScaledRect = true }
-local VALUE_FOCUS_PLACEMENT = { fitText = true, useScaledRect = true }
+-- Name font strings reserve the rest of the row for longer player names.
+-- Only the rendered name can collide with a neighbouring status or HP label.
+local TEXT_FOCUS_PLACEMENT = { fitText = true, useScaledRect = true }
 -- Handle label per value text kind and slot; unknown slots take the kind's default.
 local TEXT_LABELS = {
     hp = { left = "HP Left Text", center = "HP Center Text", right = "HP Right Text", default = "HP Text" },
@@ -67,9 +68,8 @@ local function GFPreviewSetTextMoveTogether(scope, kind, value)
     M.gfTextMoveTogether[scope] = M.gfTextMoveTogether[scope] or {}
     M.gfTextMoveTogether[scope][kind] = value ~= false
 end
-local function GFPreviewPlaceHandleAroundRegions(handle, parent, regions, pad, kind)
-    return PreviewHelpers.PlaceHandleAroundRegions(handle, parent, regions, pad,
-        kind == "name" and NAME_FOCUS_PLACEMENT or VALUE_FOCUS_PLACEMENT)
+local function GFPreviewPlaceHandleAroundRegions(handle, parent, regions, pad)
+    return PreviewHelpers.PlaceHandleAroundRegions(handle, parent, regions, pad, TEXT_FOCUS_PLACEMENT)
 end
 -- Focus region lists live on the mock and the focus options are one constant
 -- table, so a repaint or an animation tick refits the ring without allocating.

@@ -189,7 +189,7 @@ end
 local function ApplyRoleIcon(frame, kind, role)
   if not frame.roleIcon then return end
   local status = frame.MSUFSpec and frame.MSUFSpec.status
-  if not (GF.GetRoleTexture and status and status.role) then
+  if not (GF.GetRoleTexture and status and MSUF.UFStatusRuntime.RoleVisible(status.role, role)) then
     frame.roleIcon:Hide()
     return
   end
@@ -284,7 +284,8 @@ local function ApplyPreviewStatus(frame, kind, index, role, scene, sample)
   else
     SetShown(frame.raidIcon, false)
   end
-  if frame.readyCheckIcon and (index == 1 or index == 3) then
+  local ready = frame.MSUFSpec and frame.MSUFSpec.status and frame.MSUFSpec.status.readyCheck
+  if frame.readyCheckIcon and ready and ready.enabled and (index == 1 or index == 3) then
     frame.readyCheckIcon:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
     frame.readyCheckIcon:Show()
   else

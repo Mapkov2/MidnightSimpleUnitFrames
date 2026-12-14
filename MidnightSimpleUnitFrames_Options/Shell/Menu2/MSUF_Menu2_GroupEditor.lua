@@ -130,6 +130,9 @@ local function Parts(scope)
         local part = lookup[key]
         if not part then
             part = { key = key, label = key, category = section, settings = {} }
+            if scope == "priority" and key == "Member frame" then
+                part.label, part.searchAlias = "Width & height", key
+            end
             lookup[key], parts[#parts + 1] = part, part
         end
         return part
@@ -559,7 +562,7 @@ function adapter.Actions(part, scope, ui)
     end
     if part.companion and not adapter.CanToggle(part, scope) then
         return { note = "Enable the group to use these frames.",
-            { label = part.label, click = function() Editor.Open(part.owner, "Whole group") end } }
+            { label = M.Format("Open %s settings", M.Tr(part.label)), click = function() Editor.Open(part.owner, "Whole group") end } }
     end
     -- Painted again with every control write, scope change and page refresh, as the unit editor's castbar note is; 7.0 drew it as a warning.
     if part.key ~= "Target Highlight" then return end
@@ -604,14 +607,12 @@ local function FitPriority(ui)
     ui.priorityTools:SetScale(scale)
     M.EditorShell.PreviewHeight(ui, math.ceil(ui.priorityHeight * scale))
 end
--- The preview is the frame only (ShowFrameOnly): what follows the column width is the layer popover and the bar's wrap.
+-- Wrap the selection bar to the available preview column.
 local function FitGroupTools(box)
     local width = math.floor((box:GetWidth() or 0) + 0.5)
     if width < 100 or width == box._editorChromeWidth then return end
     box._editorChromeWidth = width
     local bar = box._msuf2SelectionBar
-    box._msuf2LayerPopoverWidth = math.min(268, width - 24)
-    box:LayoutLayerRail(box._msuf2LayerPopoverWidth)
     bar.editorNarrow = width < 650
     bar:LayoutFields()
     if bar.quick then bar.quick.label:SetWidth(bar.editorNarrow and math.max(36, math.min(132, width - 315)) or 132) end
@@ -651,26 +652,16 @@ local function ShowCompanion(ui, scope, owner)
     end
 end
 local function CreateBox(ui)
-    ui.groupBox = M.GroupPreview.CreateNative(ui.groupHost, ui.ctx)
+    ui.groupBox = M.GroupPreview.CreateNative(ui.groupHost, ui.ctx, { smartEditor = true })
     ui.groupBox:SetAllPoints(ui.groupHost)
     ui.groupBox:SetClipsChildren(true)
     M.PreviewSelectionBar.ShowFrameOnly(ui.groupBox, ui.groupBox._stage)
     M.PreviewSelectionBar.SetFrameSize(ui.groupBox, GroupFrameSize)
     ui.groupBox:HookScript("OnSizeChanged", FitGroupTools)
     local box = ui.groupBox
-    local function ReflowOpenLayers()
-        if box._msuf2LayerPopoverWidth and box._layers:IsVisible() then box:LayoutLayerRail(box._msuf2LayerPopoverWidth) end
-    end
-    box._layers:HookScript("OnShow", ReflowOpenLayers)
-    for _, chip in ipairs(box._layerButtons) do
-        if chip._layerKey == "portrait" then
-            chip:HookScript("OnShow", ReflowOpenLayers)
-            chip:HookScript("OnHide", ReflowOpenLayers)
-        end
-    end
     M.GroupPreview.RegisterNative(ui.groupBox, ui.ctx)
     if ui._msuf2BindPreviewBox then
-        ui._msuf2BindPreviewBox(box, box._stage, box._mock, box._layers, box._msuf2SelectionBar)
+        ui._msuf2BindPreviewBox(box, box._stage, box._mock, box._msuf2SelectionBar)
     end
     ui.groupBox._msufGFPreviewHostShown = function()
         return not Sections.Titles[ui.scope] and ui.scope ~= "priority" and M.EditorPreview.Shown(ui.groupHost)
@@ -829,7 +820,8 @@ local function Build(ctx)
             if Sections.Titles[ui.scope] then ShowCompanion(ui, ui.scope, Editor.CurrentScope())
             elseif ui.scope == "priority" then
                 if not ui.priorityTools or not ui.priorityTools:IsVisible() then adapter.OnShow(ui) end
-            elseif ui.groupBox and M.EditorPreview.Shown(ui.groupBox) then ui.groupBox:RequestRefresh("GROUP_EDITOR_SETTINGS")
+            elseif ui.groupBox and M.EditorPreview.Shown(ui.groupBox) and M.EditorPreview.Attached(ui.groupBox, ui.scope) then
+                ui.groupBox:RequestRefresh("GROUP_EDITOR_SETTINGS")
             else adapter.OnShow(ui) end
         end
     end)
@@ -857,7 +849,7 @@ function Editor.StatusQueryTarget(query, normalize)
     end
 end
 
-function Editor.Open(scope, part)
+local function Open(scope, part)
     local companion = Sections.CompanionKeys[part]
     if companion then
         local owner = scope or Editor.CurrentScope() or lastOwner
@@ -873,4 +865,8 @@ function Editor.Open(scope, part)
     if ui.scope ~= nextScope then ui:SetScope(nextScope) end
     if part then ui:SelectPart(part, true) end
     return ui
+end
+
+function Editor.Open(scope, part)
+    return M.NavigateMenu(Open, scope, part)
 end

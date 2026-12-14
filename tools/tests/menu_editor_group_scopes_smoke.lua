@@ -135,6 +135,20 @@ for _, tab in ipairs(companionTabs) do
             assert(ui:SelectPart(owner))
             local part = assert(ui.partByKey[owner])
             assert(ui.mod.adapter.AppliesTo(part, tab) == part.label)
+            local conf = db["gf_" .. owner]
+            local enabled = conf.enabled
+            conf.enabled = false
+            ui:RefreshSelection()
+            local label = M.Format("Open %s settings", M.Tr(part.label))
+            local link
+            for _, button in ipairs(ui.actionButtons) do
+                if button:IsVisible() and button.action.label == label then link = button end
+            end
+            assert(link and link:IsEnabled(), "missing companion settings link for " .. owner)
+            Click(link)
+            assert(ui.scope == owner and ui.inspectedKey == "Whole group" and not conf.enabled, "wrong companion settings link")
+            conf.enabled = enabled
+            assert(ui:SetScope(tab) and ui:SelectPart(owner))
             assert(ui.scope == tab and M.GroupEditor.CurrentScope() == owner and ui.inspectedKey == owner)
             assert(ui.companionHost:IsVisible() and not ui.groupBox:IsVisible() and (not ui.priorityTools or not ui.priorityTools:IsVisible()))
             assert(Sample(ui):GetWidth() == db["gf_" .. owner][tab .. "Width"], "preview used another owner's size")
@@ -174,6 +188,18 @@ if client ~= "Mainline" then assert(not ui:SetScope("mythicraid"), "unavailable 
 
 local function Width(scope)
     local part = assert(ui.partByKey["Member frame"])
+    if scope == "priority" then
+        assert(ui.mod.adapter.PartLabel(part, scope) == "Width & height", "priority frame dimensions need a visible label")
+        for _, name in ipairs({ "Width & height", "Member frame" }) do
+            ui.search:SetText(name)
+            World.FireScript(ui.search, "OnTextChanged", true)
+            local found
+            for _, hit in ipairs(ui.matches) do if hit.part == part and not hit.setting then found = true end end
+            assert(found, "priority frame dimensions missing from search for " .. name)
+        end
+        ui.search:SetText("")
+        World.FireScript(ui.search, "OnTextChanged", true)
+    end
     for _, row in ipairs(part.settings) do
         if row.savedKey == "gf_" .. scope .. ".width" then
             assert(ui:Reveal(scope, part.key, row))
@@ -398,6 +424,13 @@ for _, scope in ipairs(scopes) do
         end
         assert(count == 8, "missing a scoped health or power gradient arrow")
     end
+    assert(ui:SelectPart("Whole group"))
+    local sizeLink
+    for _, button in ipairs(ui.actionButtons) do
+        if button:IsShown() and button.action.label == "Width & height" then sizeLink = button end
+    end
+    Click(assert(sizeLink, "missing group size shortcut on " .. scope))
+    assert(ui.inspectedKey == "Member frame")
     local slider, field = Width(scope)
     local value = db["gf_" .. scope].width
     if previous then
@@ -688,15 +721,12 @@ Scope("party")
 local box = ui.groupBox
 box:SetSize(420, 540)
 World.FireScript(box, "OnSizeChanged", 420, 540)
-assert(box._msuf2LayersButton:IsVisible() and not box._hint:IsVisible() and not box._layers:IsVisible())
-Click(box._msuf2LayersButton)
-assert(box._layers:IsVisible() and box._msuf2SelectionBar:IsVisible())
+assert(not box._msuf2LayersButton and not box._layers and not box._hint:IsVisible())
+assert(box._zoomInButton:IsVisible() and box._msuf2SelectionBar:IsVisible())
 assert(not (box._zoomBar:IsVisible() or box._previewAnimationButton:IsVisible() or box._previewRoleButton:IsVisible()),
     "the group editor kept the preview tools")
 assert(box._msuf2SelectionBar.openButton == nil and box._msuf2ElementPicker == nil,
     "the group editor kept Open settings or the element picker")
-Click(box._msuf2LayersButton)
-assert(not box._layers:IsVisible())
 local offsets = box._msuf2SelectionBar
 assert(not offsets.editX._msuf2PrepareExactSearchTarget and not offsets.editY._msuf2PrepareExactSearchTarget,
     "editor offsets must follow the selected handle on every tab")
@@ -731,6 +761,25 @@ for _, kind in ipairs({ "hp", "power" }) do
         local first
         for _, entry in ipairs(ui.entries) do if entry.setting then first = entry.setting break end end
         assert(first == row and ui.partTitle:GetText():find(M.Tr(slot), 1, true), "group slot not first or missing from title")
+        local partner
+        for i, entry in ipairs(ui.entries) do
+            if entry.setting == row then partner = ui.entries[i + 1] and ui.entries[i + 1].setting break end
+        end
+        assert(partner and partner.textSlot == row.textSlot and partner.control:match("%.slot%.mode$"),
+            "the selected preview text lost its matching value dropdown")
+        local dropdown = assert(ui.unitEditorWidgets[partner.key])
+        assert(dropdown._msuf2Title:GetText() == partner.label and partner.label:find(M.Tr(slot), 1, true),
+            "slot title was lost when the dropdown painted its current value")
+        assert(partner.label:find(M.Tr("None"), 1, true), "missing choice to clear just this slot")
+        local hit = assert(M.EditorShellPanels.List.ShowPart(ui, ui.partByKey[ui.inspectedKey]))
+        assert(hit.presence and hit.presence.allText and hit.presence.allText:IsShown()
+            and hit.presence.allText:GetText() == M.Tr("All"), "text master must identify all positions")
+        local direct = 0
+        for _, item in ipairs(ui.listEntries) do
+            if item.heading then break end
+            if item.part == ui.partByKey.Opacity then direct = direct + 1 end
+        end
+        assert(direct == 1, "bar opacity needs one direct row outside the folds")
         assert(row.label:find(M.Tr("Font size"), 1, true), "ambiguous size label")
         if slot == "Right" then
             local left = box._textHandles[kind .. "Left"]

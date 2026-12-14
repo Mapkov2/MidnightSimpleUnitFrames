@@ -477,7 +477,7 @@ AnchorButton("pick", "Pick", "start_group_custom_anchor_picker", function(option
     overlay._onPick = function(frameName)
         M.RunWithHistory(options.pickTitle, options.pickKey(), function() options.setValue(frameName or "", "pick") end)
     end
-    overlay:Show()
+    M.ShowAnchorPicker(overlay)
 end)
 
 -- The class and role priority lists. The page drags a row onto a slot and the row that was there takes its old slot; a row here is the same move

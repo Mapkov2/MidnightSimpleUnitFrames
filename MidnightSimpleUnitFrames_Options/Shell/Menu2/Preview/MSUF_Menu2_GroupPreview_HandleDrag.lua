@@ -154,6 +154,24 @@ function Stage.BindTextDrag(st)
     st.ReleaseTextDragRegions, st.WriteTextHandleOffsets = ReleaseTextDragRegions, WriteTextHandleOffsets
 end
 
+local function BindPickerLabel(st)
+    -- The small on-frame abbreviations are ambiguous in a chooser. Use the
+    -- same names as the destination inspector and retain slot-specific labels.
+    function st.PickerLabel(handle)
+        if handle._statusSpec then return handle._statusSpec.text or st.HandleText(handle) end
+        if handle._key == "buff" then return "Buffs" end
+        if handle._key == "debuff" then return "Debuffs" end
+        if handle._key == "external" then return "External Defensives" end
+        if handle._cfgText then
+            if handle._cfgTextSlot then return handle._previewText end
+            if handle._cfgTextKind == "hp" then return "Health text" end
+            if handle._cfgTextKind == "power" then return "Power text" end
+            if handle._cfgTextKind == "name" then return "Name" end
+        end
+        return st.HandleText(handle)
+    end
+end
+
 --- Position writer: saving a dragged handle into the config.
 function Stage.BindDrag(st)
     local M, PreviewHelpers, box, Round = st.M, st.PreviewHelpers, st.box, st.Round
@@ -161,18 +179,26 @@ function Stage.BindDrag(st)
     local ApplyTextRegionDrag, ReleaseTextDragRegions = st.ApplyTextRegionDrag, st.ReleaseTextDragRegions
     local StopPan, UpdateHint, WriteTextHandleOffsets = st.StopPan, st.UpdateHint, st.WriteTextHandleOffsets
     local UpdateHandleDrag
+    BindPickerLabel(st)
     local function StopHandleDrag(handle, button, allowOpenSettings)
         if box._stage and box._stage._msufGFPreviewPanning then StopPan(box._stage) end
         if button and button ~= "LeftButton" then return end
-        handle = handle or (box._dragFrame and box._dragFrame._handle)
+        local driver = box._dragFrame
+        local source = driver._pressSource or handle or driver._handle
+        if not handle or handle == source then handle = driver._handle or handle end
+        if driver._handle and driver._handle ~= handle then return end
+        if not driver._handle and not (handle and handle._locked) then return end
         local wasDragging = handle and handle._dragging == true
         local textDrag = handle and handle._cfgText
         local snap = box._msufPreviewSnap
-        if wasDragging and button == "LeftButton" and snap and snap.active and not ConfigCombatLocked() then
+        if wasDragging and button == "LeftButton" and (handle._pendingPick or handle._didDragMove or snap and snap.active)
+            and not ConfigCombatLocked() then
             UpdateHandleDrag(box._dragFrame, nil, true)
         end
+        if wasDragging then PreviewHelpers.SmartPreview.End(box) end
         if wasDragging and PreviewHelpers.EndPreviewSnap then PreviewHelpers.EndPreviewSnap(box) end
         local didMove = handle and handle._didDragMove == true
+        if didMove or not button then box._msuf2PickedDrag = nil end
         if didMove and PreviewHelpers.NotePreviewElementMoved then PreviewHelpers.NotePreviewElementMoved() end
         local openSettingsOnRelease = handle and allowOpenSettings == true
             and button == "LeftButton"
@@ -180,7 +206,8 @@ function Stage.BindDrag(st)
             and not didMove
         if box._dragFrame then
             box._dragFrame:SetScript("OnUpdate", nil)
-            box._dragFrame._handle = nil
+            driver._handle, driver._pressSource = nil, nil
+            if source and source ~= handle then source._suppressNextClick = true end
             box._dragFrame:Hide()
         end
         local hadFrozenScale = box._dragFrozenScale ~= nil
@@ -216,6 +243,14 @@ function Stage.BindDrag(st)
             box._dragFrozenScale = nil
         end
         if openSettingsOnRelease then
+            if PreviewHelpers.PickPreviewOverlap(box, source or handle, box._handleList, st.PickerLabel, function(picked)
+                st.SelectHandle(picked)
+                st.OpenHandleSettings(picked, false, "click")
+            end) then
+                source._suppressNextClick = true
+                return
+            end
+            if handle._pendingPick then st.SelectHandle(handle) end
             local selection = st.M.PreviewSelectionBar
             local hasQuickControls = selection and selection.HasQuickControls and selection.HasQuickControls(box, handle)
             st.OpenHandleSettings(handle, hasQuickControls, handle._slotRegions and "click")
@@ -243,7 +278,12 @@ function Stage.BindDrag(st)
             if cursorDX * cursorDX + cursorDY * cursorDY < HANDLE_CLICK_DRAG_THRESHOLD * HANDLE_CLICK_DRAG_THRESHOLD then
                 return
             end
+            if handle._pendingPick then
+                st.SelectHandle(handle)
+                if PreviewHelpers.ShowPreviewMoveCue then PreviewHelpers.ShowPreviewMoveCue(box, handle) end
+            end
             handle._didDragMove = true
+            PreviewHelpers.SmartPreview.Begin(box, box._stage, handle, box._handleList, nil, nil, st.PickerLabel)
         end
         -- Text handles drag in config units (screen delta over UI and preview scale); every other handle drags in
         -- screen pixels over the scale of the frame it is anchored to.
@@ -259,6 +299,7 @@ function Stage.BindDrag(st)
             if scale <= 0 then scale = 1 end
         end
         if PreviewHelpers.ApplyPreviewSnap then cursorDX, cursorDY = PreviewHelpers.ApplyPreviewSnap(box, cursorDX, cursorDY) end
+        PreviewHelpers.SmartPreview.Update(box, cursorDX, cursorDY)
         local nextX = Round((startX or 0) + cursorDX / scale / previewScale)
         local nextY = Round((startY or 0) + cursorDY / scale / previewScale)
         if handle._lastDragX == nextX and handle._lastDragY == nextY then return end
@@ -285,16 +326,27 @@ function Stage.BindDragStart(st)
     local function StartHandleDrag(handle, button)
         if ConfigCombatLocked() then return end
         if button and button ~= "LeftButton" then return end
-        if not handle or handle._dragging then return end
-        handle._didDragMove = nil
+        if not handle or handle._dragging or box._dragFrame._handle then return end
+        handle._suppressNextClick = nil
         if button == "LeftButton" and IsControlKeyDown and IsControlKeyDown() and StartPan(box._stage, box, button) then
             handle._suppressNextClick = true
             handle._suppressSettingsOnRelease = true
             return
         end
-        SelectHandle(handle)
-        if PreviewHelpers.ShowPreviewMoveCue then PreviewHelpers.ShowPreviewMoveCue(box, handle) end
-        if handle._locked then return end
+        local source = handle
+        handle = PreviewHelpers.PreviewPressTarget(box, source)
+        handle._didDragMove = nil
+        handle._pendingPick = PreviewHelpers.PickPreviewOverlap(box, source, box._handleList, st.PickerLabel, nil, true)
+        if not handle._pendingPick then
+            SelectHandle(handle)
+            if PreviewHelpers.ShowPreviewMoveCue then PreviewHelpers.ShowPreviewMoveCue(box, handle) end
+        end
+        if handle._locked then
+            -- A fixed part may still open its inspector. Keep its release
+            -- paired with the physical button without starting any motion.
+            if source ~= handle then box._dragFrame._handle, box._dragFrame._pressSource = handle, source end
+            return
+        end
         local point, relativeTo, relativePoint, xOfs, yOfs = handle:GetPoint(1)
         local cx, cy = GetCursorPosition()
         if not (point and cx and cy) then return end
@@ -334,7 +386,7 @@ function Stage.BindDragStart(st)
         if PreviewHelpers.BeginPreviewSnap then
             PreviewHelpers.BeginPreviewSnap(box, handle, box._stage, box._mock, box._handleList)
         end
-        box._dragFrame._handle = handle
+        box._dragFrame._handle, box._dragFrame._pressSource = handle, source
         if box._dragFrame.SetAllPoints then box._dragFrame:SetAllPoints(box._stage or box) end
         box._dragFrame:SetScript("OnUpdate", UpdateHandleDrag)
         box._dragFrame:Show()

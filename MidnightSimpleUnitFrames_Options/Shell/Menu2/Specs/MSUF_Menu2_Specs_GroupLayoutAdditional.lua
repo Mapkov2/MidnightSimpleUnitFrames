@@ -325,6 +325,7 @@ Specs.Late(function()
                     local side = env.setting.textSlot or "center"
                     local row, enabled = build(env, info, info.slots[side], side)
                     return { kind = row[1], row = row, enabled = enabled, values = LISTS[row[1]] and row[4][2] or nil,
+                        value = field == "hide_percent" and { M.UnitEditorRows.SlotLabel(side, info.label), "Percent" } or nil,
                         beforeBind = Specs.Relabel(env.setting, row[4][1]) }
                 end)
             end

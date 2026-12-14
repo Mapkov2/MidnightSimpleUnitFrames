@@ -20,6 +20,8 @@ local fields = core.ProfileFields
 local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
 assert(M.Open("home") ~= false)
 w:RunTimers()
+local overlay = core.Require("MSUF_EnsureAnchorPicker", "group tab rows smoke")()
+World.FireVisibilityScripts(overlay)
 local groups = { "party", "raid" }
 if client == "Mainline" then groups[3] = "mythicraid" end
 local ui = Rows.Open(w, "raid")
@@ -94,11 +96,22 @@ for _, name in ipairs(groups) do
     assert(order == "HEALER,TANK,DAMAGER", "the role priority row wrote " .. order .. " on " .. group)
     local pick = Writes("anchorToFrame", "anchor.custom.pick", function()
         World.FireScript(Row("Anchor", "anchor.custom.pick"), "OnClick", "LeftButton")
-        local overlay = core.Require("MSUF_EnsureAnchorPicker", "group tab rows smoke")()
         assert(overlay:IsShown(), "Pick opened no frame picker on " .. group)
+        assert(not M.frame:IsShown() and M.frame._msuf2Minimized and M.minimizedBar:IsShown(), "Pick left the window over the target")
+        World.FireScript(overlay, "OnUpdate", 0.04)
+        assert(overlay:IsShown() and not M.frame:IsShown(), "hover cancelled the minimized picker")
         overlay._onPick("MSUF_TestAnchorFrame")
         overlay:Hide()
     end)
+    assert(M.frame:IsShown() and not M.minimizedBar:IsShown() and ui.scope == group and ui.inspectedKey == "Anchor")
+    for _, cancel in ipairs({ "ESCAPE", "RightButton" }) do
+        Click("Anchor", "anchor.custom.pick")()
+        assert(not M.frame:IsShown() and overlay:IsShown())
+        if cancel == "ESCAPE" then World.FireScript(overlay, "OnKeyDown", cancel)
+        else World.FireScript(overlay, "OnEvent", "GLOBAL_MOUSE_DOWN", cancel) end
+        assert(M.frame:IsShown() and not overlay:IsShown() and not overlay._onPick and not M.minimizedBar:IsShown())
+        assert(ui.scope == group and ui.inspectedKey == "Anchor" and not conf.anchorToFrame)
+    end
     assert(pick == "MSUF_TestAnchorFrame", "Pick wrote " .. tostring(pick) .. " on " .. group)
     Set("anchorToFrame", "MSUF_TestAnchorFrame")
     assert(Writes("anchorToFrame", "anchor.custom.clear", Click("Anchor", "anchor.custom.clear")) == nil, "Clear kept the anchor of " .. group)
@@ -107,4 +120,44 @@ for _, name in ipairs(groups) do
     Set("enabled", false)
     assert(Writes("enabled", "scope.use_msuf_now", Click("Whole group", "scope.use_msuf_now")) == true, "Use MSUF left " .. group .. " off")
 end
+-- A real unit pick resolves the current focus. Ignore the minibar, keep waiting on an invalid click and preserve undo.
+local button, _, unitUI = Rows.Show(w, "target", function(row) return row.control:match("%.anchoring%.custom%.pick$") end)
+local function StartPick()
+    World.FireScript(button, "OnClick", "LeftButton")
+    assert(overlay:IsShown() and not M.frame:IsShown() and M.minimizedBar:IsShown())
+end
+-- The group field-isolation checks above put settings back outside history. Start from that actual snapshot.
+M.ClearHistory()
+local before, history = db.target.anchorFrameName, M.GetHistoryState()
+local focus, ctrl = M.minimizedBar, true
+w.env.GetMouseFoci = function() return { focus } end
+w.env.GetMouseFocus = function() return focus end
+w.env.IsControlKeyDown = function() return ctrl end
+StartPick()
+World.FireScript(overlay, "OnEvent", "GLOBAL_MOUSE_DOWN", "LeftButton")
+assert(overlay:IsShown() and not M.frame:IsShown(), "picked the minibar")
+focus, ctrl = w.env.CreateFrame("Frame", "TestAnchorTarget", w.env.UIParent), false
+World.FireScript(overlay, "OnEvent", "GLOBAL_MOUSE_DOWN", "LeftButton")
+assert(overlay:IsShown() and not M.frame:IsShown(), "accepted a click without CTRL")
+ctrl = true
+World.FireScript(overlay, "OnEvent", "GLOBAL_MOUSE_DOWN", "LeftButton")
+ctrl = false
+w:RunTimers()
+assert(M.frame:IsShown() and not overlay:IsShown() and unitUI.scope == "target" and unitUI.inspectedKey == "Anchor")
+assert(db.target.anchorFrameName == "TestAnchorTarget", tostring(db.target.anchorFrameName))
+local after = M.GetHistoryState()
+assert(after.activeSurfaces == history.activeSurfaces and after.undoCount == history.undoCount + 1, "wrong undo scope")
+assert(M.Undo() and db.target.anchorFrameName == before)
+w:RunTimers()
+button = Rows.Show(w, "target", function(row) return row.control:match("%.anchoring%.custom%.pick$") end)
+StartPick()
+M.minimizedBar.closeButton:Click()
+assert(not overlay:IsShown() and not M.frame:IsShown() and not M.minimizedBar:IsShown(), "manual close reopened the menu")
+assert(M.Open("home"))
+button = Rows.Show(w, "target", function(row) return row.control:match("%.anchoring%.custom%.pick$") end)
+StartPick()
+World.FireScript(overlay, "OnEvent", "PLAYER_REGEN_DISABLED")
+assert(not M.frame:IsShown() and not overlay:IsShown(), "picker restored the window on the combat edge")
+w:Fire("PLAYER_REGEN_DISABLED")
+assert(not M.minimizedBar:IsShown() and M.GetHistoryState().activeSurfaces == 0)
 print("Group tab growth, priority, custom anchor and Use MSUF rows passed (" .. client .. ", " .. #groups .. " tabs, " .. #classes .. " classes)")

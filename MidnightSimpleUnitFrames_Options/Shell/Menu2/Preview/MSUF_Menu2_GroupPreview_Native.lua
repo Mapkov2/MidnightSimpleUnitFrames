@@ -148,7 +148,9 @@ function NativeBuild.Lifecycle(state)
             M.GroupPreviewRender.HideAdditionalPreview(self)
         end
         if self.SuspendSpellPreviewEffects then self:SuspendSpellPreviewEffects() end
-        StopHandleDrag(self and self._selectedHandle)
+        self._msuf2PickedDrag = nil
+        StopHandleDrag(nil)
+        PreviewHelpers.SmartPreview.End(self)
         -- The cell is not on screen while the preview is suspended: the scene root goes quiet with it.
         PreviewHelpers.RestoreGroupSceneHandles(self, true)
         if self._scene then self._scene:Deactivate() end
@@ -183,6 +185,7 @@ function NativeBuild.Lifecycle(state)
     end)
     box:SetScript("OnEvent", function(self, event)
         if event == "PLAYER_REGEN_DISABLED" then
+            PreviewHelpers.SmartPreview.End(self)
             PreviewHelpers.RestoreGroupSceneHandles(self, true)
             KillPreviewAnimationForCombat(self)
             if self.SuspendSpellPreviewEffects then self:SuspendSpellPreviewEffects() end
@@ -264,8 +267,9 @@ function NativeBuild.LiveState(state)
     box:HookScript("OnShow", box.ArmLiveStateDriver)
     box:HookScript("OnHide", box.ReleaseLiveStateDriver)
 end
-function NativeBuild.Create(parent, ctx)
+function NativeBuild.Create(parent, ctx, opts)
     local state = View.Frame(parent, ctx, CreateDependencies())
+    state.box._msuf2SmartEditor = type(opts) == "table" and opts.smartEditor == true
     View.Stage(state)
     Layers.Build(state)
     View.Mock(state)

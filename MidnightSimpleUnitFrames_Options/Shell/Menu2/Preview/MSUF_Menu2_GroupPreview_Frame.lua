@@ -424,6 +424,7 @@ function Stage.RenderCell(st, env)
         end
         scene.engineAlpha = frame and frame:GetAlpha() or 1
         AliasCell(mock, frame)
+        if self._msuf2PaintReady then self:_msuf2PaintReady() end
 end
 
 --- Dispel overlay, portrait and dispel symbol: widgets of the preview's own (the portrait and the symbol row are
@@ -548,6 +549,9 @@ function Stage.PrepareCellSamples(st, env, sample)
         row.field = ENGINE_STATUS_FIELDS[spec.value] or spec.value
         row.anchor = status and status.anchor
         row.shown = status and status.enabled == true and env.StatusSpecInMode(spec, scene.statusSpec) or false
+        if row.shown and spec.value == "roleIcon" then
+            row.shown = MSUF.UFStatusRuntime.RoleVisible(status, scene.previewRole)
+        end
         row.text, row.texture = nil, nil
         if env.StatusSpecIsText(spec) then
             row.text = env.StatusText(spec, status, st.conf)

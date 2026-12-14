@@ -167,13 +167,20 @@ local function QueueGFDirtyMask(kind, dirtyMask)
     if not dirtyMask then return QueueGF(kind, "visual") end
     return ApplyService.RequestGroupDirtyMask(kind, dirtyMask, "GF_PAGE_DIRTY")
 end
+-- Factory profiles can have all three roles off. A deliberate enable must show a role.
+local function SetRoleIcon(conf, value)
+    if value and conf.roleIconShowTank == false and conf.roleIconShowHealer == false and conf.roleIconShowDPS == false then
+        conf.roleIconShowTank, conf.roleIconShowHealer, conf.roleIconShowDPS = true, true, true
+    end
+    conf.roleIcon = value
+end
 local function Set(kind, key, value, mode)
     local function Write()
         local conf = Conf(kind)
         local textureKey = key == "barTexture" or key == "barBackgroundTexture" or key == "barBgTexture"
         local activatesTextureOverride = textureKey and type(value) == "string" and value ~= "" and (conf.barTextureOverride ~= true or conf.hlOverride ~= true)
         if conf[key] == value and not activatesTextureOverride then return false end
-        conf[key] = value
+        if key == "roleIcon" then SetRoleIcon(conf, value) else conf[key] = value end
         if activatesTextureOverride then
             conf.barTextureOverride = true
             conf.hlOverride = true
@@ -664,6 +671,7 @@ end
 local GroupPage = M.GroupPage or {}
 M.GroupPage = GroupPage
 M.Assign(GroupPage, {
+    SetRoleIcon = SetRoleIcon,
     Conf = Conf, Val = Val, Set = Set, Bool = Bool, Num = Num, CurrentScope = CurrentScope,
     GROUP_FRAME_PROVIDER_VALUES = GROUP_FRAME_PROVIDER_VALUES,
     GROUP_RAID_MANAGER_VALUES = GROUP_RAID_MANAGER_VALUES,

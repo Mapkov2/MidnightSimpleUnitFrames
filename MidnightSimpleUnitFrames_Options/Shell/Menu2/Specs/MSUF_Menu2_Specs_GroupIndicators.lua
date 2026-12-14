@@ -693,7 +693,14 @@ local function TileGrid()
                     -- "Click: edit": the click that selects a spell opens the card that edits it. The grid picks nothing while the
                     -- indicators are off.
                     if name == "OnMouseUp" and Selects(...) and Specs.Run(decl, indicatorsOn, env.unit) then
-                        ui.currentRows.openDetails["Edit Spell"] = true
+                        local open = ui.currentRows.openDetails
+                        if not open["Edit Spell"] then
+                            open["Edit Spell"] = true
+                            -- A tall spell grid can push the entire editor below the viewport.
+                            for _, field in ipairs(ui.partByKey[SPELL_PART].settings) do
+                                if field.control == "menu2.gf_auras.group.spell.selected.layer" then ui.revealSetting = field.key break end
+                            end
+                        end
                     end
                     local rows = Specs.Run(decl, method, self, ...)
                     if repaints then Settle() end
@@ -736,7 +743,7 @@ end
 local function SpellExtras()
     TileGrid()
     Note("shared", function() return "Shared entries apply to every spec." end, When("shared"))
-    Note("icon_skin", function() return M.Format("%s → %s", M.NavPath("auras3_buffs"), M.Tr("Icon Skin")) end)
+    Note("icon_skin", function() return M.Format("%s - %s", M.NavPath("auras3_buffs"), M.Tr("Icon Skin")) end)
     Painter("spell.selected.color", "Selected Spell Color", P.SpellColorOptions, "gf_{scope}.spellIndicators.specs.{spec}.{spell}.color",
         When("placedOn"))
     Painter("spell.frame.color", "Health bar highlight color", P.FrameColorOptions,
@@ -753,7 +760,7 @@ local function SpellExtras()
         Specs.AddRow("menu2.gf_auras.auras.spell.style.animate-new-icons", function(env)
             local model, setting = MSUF.MSUF_Auras3.MenuModel, "auras3.shared.animateNewIcons"
             return { kind = "toggle", enabled = Specs.Never, reason = home, row = M.AurasPage.PrepareRow({ "toggle", nil, nil, { "Animate new icons" },
-                tip = Specs.Tip("Animate new icons", "Global Aura Appearance", Specs.TipOpts.aura),
+                tip = Specs.Tip("Animate new icons", "New icons fade in. This setting applies to Unit Frames and Group Frames.", Specs.TipOpts.aura),
                 get = function() return model.ReadSharedBool("animateNewIcons", false) end,
                 set = function(value)
                     model.WriteSharedBool("animateNewIcons", value == true)

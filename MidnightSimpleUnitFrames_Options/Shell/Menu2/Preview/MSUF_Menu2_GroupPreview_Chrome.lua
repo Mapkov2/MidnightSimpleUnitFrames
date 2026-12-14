@@ -206,6 +206,7 @@ local function EnsureGroupLayersButton(box)
     if M.AddTooltip then M.AddTooltip(btn, "Preview Layers", "Toggle the preview layer list.", { hook = true }) end
     local registerControl = box._msuf2RegisterGroupPreviewControl or RegisterGroupPreviewControl
     registerControl(btn, "layers.popover", "Group Preview Layers", "button", "ephemeral")
+    PreviewHelpers.PreviewEye(box, btn, box._layers)
     box._msuf2LayersButton = btn
     return btn
 end
@@ -252,6 +253,7 @@ local function ApplyGroupCompactPresentation(box, compact)
             stage:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -8)
             stage:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -8, 8)
         end
+        if box._msuf2SmartEditor then return end
         local layersBtn = EnsureGroupLayersButton(box)
         if M.PreviewSelectionBar then M.PreviewSelectionBar.SetShown(box, false) end
         if layers and stage then
@@ -276,7 +278,6 @@ local function ApplyGroupCompactPresentation(box, compact)
     ShowExpandedHeader(box)
     if M.PreviewSelectionBar then M.PreviewSelectionBar.SetShown(box, true) end
     if box.ApplyDockedPreviewLayout then box:ApplyDockedPreviewLayout(12) end
-    if box._msuf2LayersButton then box._msuf2LayersButton:Hide() end
 end
 
 M.GroupPreviewChrome = {

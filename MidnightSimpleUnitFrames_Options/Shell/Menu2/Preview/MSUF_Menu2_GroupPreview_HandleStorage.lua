@@ -62,6 +62,7 @@ function Stage.BindSelection(st)
     local function SelectHandle(handle)
         if box._msuf2SelectionBar then box._msuf2SelectionBar.inspectedStatus = nil end
         local previous = box._selectedHandle
+        if box._msuf2PickedDrag ~= handle then box._msuf2PickedDrag = nil end
         box._selectedHandle = handle
         if box.SetFocus then box:SetFocus() end
         if handle then

@@ -69,7 +69,7 @@ local arrayExcessKB = (arrayCohort - 944) / 1024
 -- spec just to obtain sample IDs. Disabled tracked lanes still show samples.
 local trackedSamples = { Mainline = 8, Forever = 8, Vanilla = 2, TBC = 3, Mists = 3 }
 local mw = MenuWorld.Open(root, flavor, { page = "gf_auras", beforeOptions = function(world)
-    world.env.MSUF_EnsureDB(true)
+    world.core.Require("MSUF_EnsureDB", "group preview repaint test")(true)
     local party = world.core.GF.GetConf("party")
     party.trackedBuffMax = assert(trackedSamples[flavor])
     world.core.GF.InvalidateCompiledSpecs("party")

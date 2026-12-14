@@ -66,6 +66,7 @@ function GroupLayerChip.Click(self, owner)
     else
         M.gfPreviewSoloLayer = nil
         visible[self.key] = visible[self.key] == false
+        PreviewHelpers.SmartPreview.Pin(owner, self.key, visible[self.key])
         -- A chip click is the user's own choice: the settings section no longer owns this layer's state.
         if sampleState then sampleState.auto[self.key] = nil end
     end
@@ -113,6 +114,16 @@ local LAYER_DEFS = {
 }
 function Layers.Build(state)
     local box, chrome, layerW, RegisterPreviewControl = state.box, state.chrome, state.layerW, state.RegisterPreviewControl
+    -- The editor owns its sample visibility. Manual filters from a separate
+    -- preview must never hide an editor target or leave it in solo mode.
+    local visibility = box._msuf2SmartEditor and {} or M.gfPreviewLayerVisible or {}
+    for _, def in ipairs(LAYER_DEFS) do
+        if visibility[def[4]] == nil then visibility[def[4]] = def[5] end
+    end
+    box.layerVisibility = visibility
+    box._layerButtons = {}
+    if box._msuf2SmartEditor then return end
+    M.gfPreviewLayerVisible = visibility
     local layers = PixelLayoutRegion(CreateFrame("Frame", nil, box, T.Template()))
     PreviewHelpers.ApplyPreviewLayerRail(layers)
     -- Layer chips flow along the bottom edge instead of holding a fixed column,
@@ -124,14 +135,20 @@ function Layers.Build(state)
     local layersTitle = LayerFont(layers, "Preview Layers", chrome.layerHeader or (T.colors and T.colors.muted) or LAYER_HEADER_COLOR)
     layersTitle:SetPoint("LEFT", layers, "LEFT", 10, 0)
     box._msuf2LayerRailHeader = layersTitle
-    if type(M.gfPreviewLayerVisible) ~= "table" then M.gfPreviewLayerVisible = {} end
-    local layerVisibility = M.gfPreviewLayerVisible
-    for i = 1, #LAYER_DEFS do
-        local def = LAYER_DEFS[i]
-        if layerVisibility[def[4]] == nil then layerVisibility[def[4]] = def[5] end
+    function box:PaintLayerRail()
+        self._msuf2LayerRailStale = nil
+        for _, button in ipairs(self._layerButtons) do button:Refresh() end
     end
-    box._layerButtons = {}
-    box.layerVisibility = layerVisibility
+    layers:SetScript("OnShow", function()
+        if box._msuf2LayerRailStale then box:PaintLayerRail() end
+    end)
+    box.RestorePreviewLayers = function(self)
+        M.gfPreviewSoloLayer, M._smartPins = nil, nil
+        for _, def in ipairs(LAYER_DEFS) do
+            if def[5] then self.layerVisibility[def[4]] = true end
+        end
+        GroupLayerChip.Refresh(self)
+    end
     local groupLayerButtonOpts = PreviewHelpers.LayerChipButtonOpts(Tr, T.colors, chrome, {
         IsAvailable = GroupLayerChip.Available,
         IsOn = GroupLayerChip.On,
@@ -156,18 +173,19 @@ function Layers.Build(state)
             get = function()
                 if btn._layerAvailable == false then return false end
                 if M.gfPreviewSoloLayer ~= nil then return M.gfPreviewSoloLayer == btn._layerKey end
-                return layerVisibility[btn._layerKey] ~= false
+                return visibility[btn._layerKey] ~= false
             end,
             set = function(enabled)
                 if btn._layerAvailable == false then return false end
                 enabled = enabled == true
                 M.gfPreviewSoloLayer = nil
-                layerVisibility[btn._layerKey] = enabled
+                visibility[btn._layerKey] = enabled
+                PreviewHelpers.SmartPreview.Pin(box, btn._layerKey, enabled)
                 local sampleState = M._msuf2SampleLayers
                 if sampleState then sampleState.auto[btn._layerKey] = nil end
                 if box.RequestRefresh then box:RequestRefresh("GROUP_PREVIEW_SEARCH_LAYER")
                 elseif box.Refresh then box:Refresh() end
-                return (layerVisibility[btn._layerKey] ~= false) == enabled
+                return (visibility[btn._layerKey] ~= false) == enabled
             end,
         }
         RegisterPreviewControl(btn, "layer." .. tostring(def[4]), def[1] .. " preview layer", "button", "ephemeral")
@@ -182,6 +200,7 @@ function Layers.Build(state)
     end
     -- The stage is the surface; the rail sits over it with its header shown.
     box.ApplyDockedPreviewLayout = function(self, bottomInset)
+        if self._msuf2SelectionBar then M.GroupPreviewChrome.EnsureLayersButton(self) end
         return PreviewHelpers.ApplyDockedPreviewLayout(self, self._layers, self._stage, bottomInset, true)
     end
 end

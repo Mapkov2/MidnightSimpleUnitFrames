@@ -14,7 +14,7 @@ local ApplyGroupPreviewFlatBackdrop = Chrome.ApplyGroupPreviewFlatBackdrop
 local RegisterGroupPreviewControl = Chrome.RegisterGroupPreviewControl
 local UpdateHint = Chrome.UpdateHint
 local Model = RequireFields("GroupSelection.Model", M.GroupPreviewModel,
-    "Conf CurrentScope CurrentSpellPlaced CurrentStatusSpec MockPowerHeight PreviewScopeLabel Round StatusSpecs")
+    "Conf CurrentScope CurrentSpellPlaced CurrentStatusSpec MockPowerHeight PreviewRole PreviewScopeLabel Round StatusSpecs")
 local Conf = Model.Conf
 local CurrentScope = Model.CurrentScope
 local CurrentSpellPlaced = Model.CurrentSpellPlaced
@@ -228,6 +228,7 @@ local function PaintHandleSelectionVisual(handle, selected, guidesOn)
     local isSelected = handle == selected
     local isHover = handle._hovering == true
     local isDrag = handle._dragging == true
+    if guidesOn == "active" then guidesOn = isSelected or isHover or isDrag end
     local visualState = (guidesOn and 1 or 0) + (isSelected and 2 or 0) + (isHover and 4 or 0)
         + (isDrag and 8 or 0) + (handle._locked and 16 or 0) + (handle._cfgText and 32 or 0)
     local r, g, b = color[1], color[2], color[3]
@@ -268,7 +269,8 @@ end
 local function RefreshHandleSelection(box, only, other)
     if not box then return end
     local selected = box._selectedHandle
-    local guidesOn = M.gfPreviewLayerVisible and M.gfPreviewLayerVisible.guides == true and not box._msuf2HideSelectionHighlight
+    local guidesOn = not box._msuf2HideSelectionHighlight and
+        (box._msuf2SmartEditor and "active" or box.layerVisibility and box.layerVisibility.guides == true)
     local clearedHidden = false
     if selected and selected.IsShown and not selected:IsShown() then
         selected = nil
@@ -294,6 +296,7 @@ local function RefreshHandleSelection(box, only, other)
     UpdateHint(box)
 end
 local Helpers = {
+    PreviewRole = Model.PreviewRole,
     CurrentScope = CurrentScope, Conf = Conf, PreviewScopeLabel = PreviewScopeLabel,
     SetTextMoveTogether = GFTextFocus.SetTextMoveTogether or Fallbacks.Noop,
     CurrentTextKind = CurrentTextKind, TextOffsetKeys = TextOffsetKeys,

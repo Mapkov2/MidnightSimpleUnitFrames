@@ -163,7 +163,8 @@ function Stage.BindHandleFactory(st)
         if self._locked then
             GameTooltip:AddLine((M.Tr and M.Tr("This preview layer is locked.")) or "This preview layer is locked.", 0.82, 0.82, 0.82, true)
         else
-            GameTooltip:AddLine(Tr("Drag to move. Arrow keys nudge."), 0.82, 0.82, 0.82, true)
+            local stack = PreviewHelpers.PickPreviewOverlap(box, self, box._handleList, st.PickerLabel)
+            GameTooltip:AddLine(stack and PreviewHelpers.PreviewStackHint() or Tr("Drag to move. Arrow keys nudge."), 0.82, 0.82, 0.82, true)
         end
         GameTooltip:AddLine(Tr("Right-click opens quick actions."), 0.50, 0.78, 0.92, true)
         GameTooltip:Show()
@@ -176,7 +177,8 @@ function Stage.BindHandleFactory(st)
             box._msuf2OnPreviewLeave()
         end
     end
-    local function OnClick(self, button)
+    local function OnClick(self, button, down)
+        if down or (button == "LeftButton" and box._dragFrame._handle) then return end
         if self._suppressNextClick then
             self._suppressNextClick = nil
             return
