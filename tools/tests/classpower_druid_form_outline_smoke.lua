@@ -117,6 +117,13 @@ stack.Apply("all", false)
 assert(Own() and powerHidden == false and not fakeCP.formClassHidden, "an old profile changed its resource placement")
 bars.druidFormResourceLayout = true
 local manaWidth = manaBox:GetWidth()
+form, primary = nil, ENERGY
+stack.Apply("all", false)
+assert(At(classBox, "TOP", -12) and At(manaBox, "TOP", -18), "missing form ID lost the active Energy layout")
+primary = MANA
+stack.Apply(nil, false)
+assert(Own(), "caster without a form kept the Cat arrangement")
+form, primary = 1, ENERGY
 stack.Apply("all", false)
 assert(At(classBox, "TOP", -12) and At(manaBox, "TOP", -18) and powerHidden == false,
     "the default Cat Form order is Energy, combo points, Mana")
