@@ -151,27 +151,20 @@ local function ReadMiniAuraPreviewConfig(scope, lane, width, height)
     else
         local readScope = scope or "shared"
         local runtimePreview = (readScope ~= "shared" and type(Model.ReadPreviewConfig) == "function") and Model.ReadPreviewConfig(readScope) or nil
-        if lane == "buff" then
-            cfg.size = tonumber(runtimePreview and runtimePreview.buffSize) or Model.ReadNumber(readScope, LaneSizeKey(lane), 26, 10, 128)
-            cfg.perRow = tonumber(runtimePreview and runtimePreview.buffPerRow) or Model.ReadLanePerRow(readScope, lane)
-            cfg.maxIcons = tonumber(runtimePreview and runtimePreview.maxBuffs) or Model.ReadNumber(readScope, LaneMaxKey(lane), LaneDefaultMax(lane), 0, 80)
-        elseif lane == "debuff" then
-            cfg.size = tonumber(runtimePreview and runtimePreview.debuffSize) or Model.ReadNumber(readScope, LaneSizeKey(lane), 26, 10, 128)
-            cfg.perRow = tonumber(runtimePreview and runtimePreview.debuffPerRow) or Model.ReadLanePerRow(readScope, lane)
-            cfg.maxIcons = tonumber(runtimePreview and runtimePreview.maxDebuffs) or Model.ReadNumber(readScope, LaneMaxKey(lane), LaneDefaultMax(lane), 0, 80)
+        -- Width, wrapping, count and spacing all follow the same lane.
+        if lane == "buff" or lane == "debuff" then
+            local limit = lane == "buff" and "maxBuffs" or "maxDebuffs"
+            cfg.size = tonumber(runtimePreview and runtimePreview[lane .. "Size"]) or Model.ReadNumber(readScope, LaneSizeKey(lane), 26, 10, 128)
+            cfg.perRow = tonumber(runtimePreview and runtimePreview[lane .. "PerRow"]) or Model.ReadLanePerRow(readScope, lane)
+            cfg.maxIcons = tonumber(runtimePreview and runtimePreview[limit]) or Model.ReadNumber(readScope, LaneMaxKey(lane), LaneDefaultMax(lane), 0, 80)
+            cfg.spacing = tonumber(runtimePreview and runtimePreview[lane .. "Spacing"]) or Model.ReadLaneSpacing(readScope, lane)
         else
             cfg.size = Model.ReadNumber(readScope, "iconSize", 26, 10, 128)
             cfg.perRow = tonumber(runtimePreview and runtimePreview.perRow) or Model.ReadNumber(readScope, "perRow", 12, 1, 40)
             cfg.maxIcons = cfg.perRow * 2
-        end
-        -- Gap is per lane like Size and Per row; only the laneless preview
-        -- (shared style workbench) falls back to the unit-wide value.
-        if lane == "buff" or lane == "debuff" then
-            cfg.spacing = tonumber(runtimePreview and runtimePreview[lane .. "Spacing"])
-                or Model.ReadLaneSpacing(readScope, lane)
-        else
             cfg.spacing = tonumber(runtimePreview and runtimePreview.spacing) or Model.ReadNumber(readScope, "spacing", 2, 0, 12)
         end
+        cfg.opacityPercent = lane and Model.ReadLaneStyleNumber(readScope, lane, "iconOpacityPercent", 100, 0, 100)
         cfg.heightPercent = lane and Model.ReadLaneStyleNumber(readScope, lane, "iconHeightPercent", 100, 25, 200)
             or Model.ReadNumber(readScope, "iconHeightPercent", 100, 25, 200)
         cfg.iconZoom = lane and Model.ReadLaneStyleNumber(readScope, lane, "iconZoom", 100, 100, 200)
@@ -325,6 +318,7 @@ function AurasPage.PaintSharedSample(workbench, kind, size)
     local cfg
     if kind == lane then cfg = ReadMiniAuraPreviewConfig("shared", lane, size, size)
     else cfg = ReadSharedSpecialAuraPreviewConfig(kind, size, size, true) end
+    M.FrameDefaults.AuraSample(cfg)
     local width, height = workbench:Paint(cfg, 1, lane, PreviewIconStyle(cfg, cfg.showDurationBar and cfg.durationBarDisplay == "BAR_ONLY"),
         cfg.previewTextures or (harmful and debuffTex or buffTex))
     workbench:Fit(min(1, size / width, size / height))

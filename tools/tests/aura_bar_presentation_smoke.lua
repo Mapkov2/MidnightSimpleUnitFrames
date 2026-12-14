@@ -657,7 +657,7 @@ assert(not core.AuraConfig.CombinedAuraBarLanes(partyConfig.lanes), "joined Aura
 tail.groupAccessGate = nil
 
 -- A search route opens the unit or group editor; a fixture body has no layout until it is sized once.
-for _, ui in ipairs({ menu.EditorPilot.Open("target"), menu.GroupEditor.Open("party") }) do
+for _, ui in ipairs({ menu.EditorPilot.Open("all frames"), menu.EditorPilot.Open("target"), menu.GroupEditor.Open("party") }) do
     ui.body:SetSize(1250, 540)
     ui.inspectorPanel:SetSize(380, 470)
     ui:Layout()
@@ -671,7 +671,12 @@ local function AuraBarCommand(page, prefix, suffix, prepareKind, prepareValue, c
         prepareKind = prepareKind, prepareValue = prepareValue,
     })
     local ui = menu.cache[menu.activeKey].editorUI
+    -- Group animation is a link to the shared toggle. Custom containers keep their own override.
     local widget = ui and ui.unitEditorWidgets and ui.unitEditorWidgets[id]
+    if page == "gf_auras" and suffix == "animate-new-icons" then
+        assert(ui.scope == "all frames" and ui.inspectedSetting.savedKey == "auras3.shared.animateNewIcons")
+        widget = ui.unitEditorWidgets[ui.inspectedSetting.key]
+    end
     -- A color the part's palette sets has no row (EditorRows.InPalette): the palette writes through the same declaration and command.
     for row, access in pairs(not widget and ui and ui.inPalette or {}) do
         if type(row) == "table" and row.control == id and ui.headerPalette:IsVisible() then

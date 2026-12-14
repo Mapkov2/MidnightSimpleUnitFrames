@@ -315,10 +315,11 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
         }
     end
 
-    local function WriteUnitLayoutValue(auras, shared, unit, key, value)
+    local function WriteUnitLayoutValue(auras, unit, key, value, accept)
         EachRuntimeUnit(unit, function(runtimeUnit)
             local pu = PerUnit(auras, runtimeUnit, true)
             if not pu then return end
+            if accept and not accept(runtimeUnit, pu, SHARED_LAYOUT_KEYS[key] and "layoutShared" or "layout", key) then return end
 
             if SHARED_LAYOUT_KEYS[key] then
                 if type(pu.layoutShared) ~= "table" then pu.layoutShared = {} end
@@ -371,13 +372,13 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
         return ClampNumber(Model.ReadValue(unit, key, defaultValue), defaultValue, minValue, maxValue)
     end
 
-    function Model.WriteValue(unit, key, value)
+    function Model.WriteValue(unit, key, value, accept)
         local auras, shared = Model.EnsureDB()
         if type(shared) ~= "table" then return end
         if NormalizeScope(unit) == "shared" then
             shared[key] = value
         elseif LAYOUT_KEYS[key] or SHARED_LAYOUT_KEYS[key] then
-            WriteUnitLayoutValue(auras, shared, unit, key, value)
+            WriteUnitLayoutValue(auras, unit, key, value, accept)
         end
     end
 

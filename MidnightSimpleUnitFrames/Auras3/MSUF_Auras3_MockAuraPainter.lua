@@ -682,6 +682,7 @@ function Painter.NewWorkbench(parent)
     return setmetatable({ parent = parent, canvas = canvas, buttons = {}, samples = {}, mine = {} }, Workbench)
 end
 function Workbench:Paint(cfg, count, kind, style, textures)
+    self.canvas:SetAlpha((cfg.opacityPercent or 100) / 100)
     local lane = {}
     self.lane = lane
     for key, value in pairs(cfg) do lane[key] = value end

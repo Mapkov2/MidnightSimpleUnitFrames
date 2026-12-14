@@ -195,6 +195,9 @@ local function LayoutRows(lane)
     Number("icon-height", "Icon height (percent)", "heightPercent", "icon-height", 25, 200, 100,
         function(unit) return Model().ReadLaneStyleNumber(unit, lane, "iconHeightPercent", 100, 25, 200) end,
         function(unit, v) Model().WriteLaneStyleNumber(unit, lane, "iconHeightPercent", v, 25, 200) end, "AURAS3_UNIT_HEIGHT")
+    Number("icon-opacity", "Icon opacity (percent)", "opacityPercent", "icon-opacity", 0, 100, 100,
+        function(unit) return Model().ReadLaneStyleNumber(unit, lane, "iconOpacityPercent", 100, 0, 100) end,
+        function(unit, v) Model().WriteLaneStyleNumber(unit, lane, "iconOpacityPercent", v, 0, 100) end, "AURAS3_UNIT_OPACITY")
     Number("per-row", "Per row", "perRow", "per-row", 1, 40, nil,
         function(unit) return Model().ReadLanePerRow(unit, lane) end,
         function(unit, v) Model().WriteLanePerRow(unit, lane, v) end, "AURAS3_UNIT_PER_ROW",

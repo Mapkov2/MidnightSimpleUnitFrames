@@ -89,6 +89,17 @@ local tostring = tostring
 local type = type
 local ApplyAuraTooltipStyle = dependencies.Platform.ApplyAuraTooltipStyle
 local ApplyConfig = dependencies.NativeApply.ApplyConfig
+local importPending, importScopes
+
+-- UF.ApplySpec and a group header rebind can both bypass RefreshAll during
+-- the importer. Let the queued pass rebuild these owners from the final
+-- profile, including when a previously scoped import also changed a group.
+local function ApplyFrameConfig(frame, cfg, reason)
+    if importPending and cfg and cfg.enabled then
+        return A3.QueueProfileRefresh()
+    end
+    return ApplyConfig(frame, cfg, reason)
+end
 local AuraRuntimeCombatBlocked = dependencies.Platform.AuraRuntimeCombatBlocked
 local CreateClassPowerAuraSensor = dependencies.NativeApply.CreateClassPowerAuraSensor
 local CreateFrame = dependencies.Platform.CreateFrame
@@ -136,7 +147,7 @@ function A3.EnableFrame(frame)
     A3._runtimeFrames = A3._runtimeFrames or {}
     A3._runtimeFrames[frame.MSUFUnitKey] = frame
     A3.SetUnitFrameOwner(frame.MSUFUnitKey, frame, true)
-    return ApplyConfig(frame, cfg)
+    return ApplyFrameConfig(frame, cfg)
 end
 
 function A3.DisableFrame(frame)
@@ -178,7 +189,7 @@ function A3.RenderFrame(frame, reason)
         NativeApply.RefreshAppliedNativeAuras(frame, false)
         return true
     end
-    return ApplyConfig(frame, cfg, reason)
+    return ApplyFrameConfig(frame, cfg, reason)
 end
 
 A3.RenderUnitChangedFrame = function(frame, oldUnit, newUnit)
@@ -193,7 +204,7 @@ A3.RenderUnitChangedFrame = function(frame, oldUnit, newUnit)
     if AuraRuntimeCombatBlocked() and not RootCanReuseContainersForConfig(root, cfg) then
         return false
     end
-    return ApplyConfig(frame, cfg, "MSUF_UNIT_CHANGED_AURAS")
+    return ApplyFrameConfig(frame, cfg, "MSUF_UNIT_CHANGED_AURAS")
 end
 
 A3.OnFrameUnitChanged = A3.RenderUnitChangedFrame
@@ -396,9 +407,7 @@ Facade.FlushCoalescedRefreshAll = function()
     return true
 end
 
-function Facade.FlushDeferredAuraRuntime()
-    if InCombat() or A3._deferredAuraRuntime ~= true then return false end
-    local all, scopes, reason = TakeDeferredRuntime(A3)
+local function RefreshAuraScopes(all, scopes, reason)
     local previewScope = all and "shared" or nil
     if all or not scopes then
         A3.RefreshAll()
@@ -411,6 +420,46 @@ function Facade.FlushDeferredAuraRuntime()
         end
     end
     Facade.NotifyAuraColdpathPreview(reason, previewScope)
+    return true
+end
+
+function Facade.FlushDeferredAuraRuntime()
+    if InCombat() or A3._deferredAuraRuntime ~= true then return false end
+    return RefreshAuraScopes(TakeDeferredRuntime(A3))
+end
+
+-- The importer and the rounded-frame module can both rebuild native aura
+-- groups inside one protected profile transaction. Paint the final active
+-- profile once after dispatch, including when that transaction rolled back.
+local IMPORT_REASON = "MSUF_PROFILE_IMPORT_AURAS"
+local function FlushImportedAuras()
+    local scopes = importScopes
+    importPending, importScopes = nil, nil
+    if InCombat() or AuraRuntimeCombatBlocked() then
+        if not scopes then return A3._QueueDeferredAuraRuntime("shared", IMPORT_REASON) end
+        for scope in pairs(scopes) do A3._QueueDeferredAuraRuntime(scope, IMPORT_REASON) end
+        return false
+    end
+    return RefreshAuraScopes(not scopes, scopes, IMPORT_REASON)
+end
+
+-- Use the same keys for immediate and queued refreshes. A full request
+-- supersedes all per-unit work, regardless of the order it arrived in.
+local function NormalizeRefreshScope(scope)
+    scope = tostring(scope or "shared"):lower()
+    if scope == "" or scope == "shared" or scope == "global" or scope == "all" or scope == "*" then return nil end
+    return scope
+end
+
+function A3.QueueProfileRefresh(scope)
+    scope = NormalizeRefreshScope(scope)
+    if not importPending then
+        importPending = true
+        if scope then importScopes = {} end
+        RunNextFrame(FlushImportedAuras)
+    end
+    if not scope then importScopes = nil
+    elseif importScopes then importScopes[scope] = true end
     return true
 end
 
@@ -428,6 +477,7 @@ end
 
 function A3.RefreshAll()
     A3.InvalidateNativeVisualInputs()
+    if importPending then return A3.QueueProfileRefresh() end
     if A3._nativeColorInteraction then return true end
     if AuraRuntimeCombatBlocked() then return A3._QueueDeferredAuraRuntime("shared", "AURAS3_REFRESH_ALL") end
     if A3._refreshAllCoalescing == true then
@@ -452,11 +502,9 @@ end
 function A3.RequestScope(scope, reason)
     A3.InvalidateNativeVisualInputs()
     if A3._nativeColorInteraction then return true end
-    scope = tostring(scope or "shared"):lower()
+    scope = NormalizeRefreshScope(scope)
     if AuraRuntimeCombatBlocked() then return A3._QueueDeferredAuraRuntime(scope, reason or "AURAS3_SCOPE_APPLY") end
-    if scope == "" or scope == "shared" or scope == "global" or scope == "all" or scope == "*" then
-        return A3.RefreshAll()
-    end
+    if not scope then return A3.RefreshAll() end
     local result = A3.RefreshUnit(scope)
     Facade.NotifyAuraColdpathPreview(reason or "AURAS3_SCOPE_APPLY", scope)
     return result
@@ -478,6 +526,7 @@ end
 
 function A3.ApplyFontsFromGlobal(scope, reason)
     A3.InvalidateNativeVisualInputs()
+    if reason == IMPORT_REASON or importPending then return A3.QueueProfileRefresh(scope) end
     if A3._nativeColorInteraction then return true end
     if AuraRuntimeCombatBlocked() then
         return A3._QueueDeferredAuraRuntime(scope or "shared", reason or "AURAS3_FONT_VISUALS")
@@ -565,7 +614,7 @@ function AurasElement.Enable(frame)
             HideState(frame)
             return false
         end
-        return ApplyConfig(frame, cfg)
+        return ApplyFrameConfig(frame, cfg)
     end
     return A3.EnableFrame(frame)
 end

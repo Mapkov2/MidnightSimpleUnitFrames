@@ -483,7 +483,7 @@ local function BuildUnitBlacklistPresetsAndList(B)
         B.ctx, B.unit, B.lane, B.section, B.inner, B.isDebuff, B.enemyDebuff, B.showPresets, B.combinedManualAndPresets
     local refreshList
     local curatedOffset = combinedManualAndPresets and -174 or 0
-    local presetW = max(130, min(floor(inner * 0.62), inner - 138))
+    local presetW = max(130, min(floor(inner * 0.62), inner - 172))
     local spellW = max(160, min(floor(inner * 0.68), inner - 108))
     local function PresetValues()
         return type(Model.UnitBlacklistPresetValues) == "function"
@@ -517,7 +517,7 @@ local function BuildUnitBlacklistPresetsAndList(B)
                 QueueAurasPageRefresh(ctx, "aura-blacklist-preset")
             end,
             AuraControlMeta(ctx, "unit-workspace.lane." .. AuraCatalogToken(lane) .. ".blacklist.preset-selection", "ephemeral"))
-        addSet = ActionButton(section, "Add entire set", 126, "primary")
+        addSet = ActionButton(section, "Blacklist set", 160, "primary")
         addSet:SetPoint("TOPLEFT", section, "TOPLEFT", 36 + presetW, -60 + curatedOffset)
         addSet:SetScript("OnClick", function()
             local count = Model.AddBlacklistPresetGroup(unit, CurrentPreset(), lane)
@@ -529,11 +529,11 @@ local function BuildUnitBlacklistPresetsAndList(B)
             end
             return count > 0
         end)
-        RegisterAuraControl(ctx, addSet, "Add entire set", "button", "unit-workspace.lane." .. AuraCatalogToken(lane)
+        RegisterAuraControl(ctx, addSet, "Blacklist set", "button", "unit-workspace.lane." .. AuraCatalogToken(lane)
             .. ".blacklist.add-preset-set", "action", {
             actionKey = "aura_blacklist_add_preset", actionFixedArgs = { scope = unit, lane = lane }, actionInputArg = "preset",
         })
-        AddTooltip(addSet, "Add entire set", "Blocks every aura in the selected curated MSUF set.")
+        AddTooltip(addSet, "Blacklist set", "Blocks every aura in the selected curated MSUF set.")
         selectedSummary = W.Text(section, "", 24, -92 + curatedOffset, inner, T.colors.muted)
         BindDropdown(ctx, section, "Spell", 24, -120 + curatedOffset, SpellValues, spellW, CurrentSpell,
             function(value) M.auraBlacklistSpell = value end,
@@ -695,7 +695,7 @@ local function BuildCompactGroupAuraBlacklist(ctx, view, scope, lane)
         AddTooltip(add, "Add custom buff", "Adds one exact buff to this group's blacklist.")
     end
     local curatedOffset = isDebuff and 0 or -82
-    local presetW = max(130, min(floor(inner * 0.62), inner - 138))
+    local presetW = max(130, min(floor(inner * 0.62), inner - 172))
     local spellW = max(160, min(floor(inner * 0.68), inner - 108))
     local PresetValues, CurrentPreset, PresetSpellValues = CreatePresetReaders(lane)
 
@@ -707,7 +707,7 @@ local function BuildCompactGroupAuraBlacklist(ctx, view, scope, lane)
     end
     GroupPresetDropdown(ctx, section, 24, -36 + curatedOffset, presetW, PresetValues, CurrentPreset,
         "group-workspace.lane." .. AuraCatalogToken(lane) .. ".blacklist.preset-selection")
-    local addSet = ActionButton(section, "Add entire set", 126, "primary")
+    local addSet = ActionButton(section, "Blacklist set", 160, "primary")
     addSet:SetPoint("TOPLEFT", section, "TOPLEFT", 36 + presetW, -60 + curatedOffset)
     addSet:SetScript("OnClick", function()
         local count = Model.AddGroupBlacklistPresetGroup(scope, lane, CurrentPreset())
@@ -718,10 +718,10 @@ local function BuildCompactGroupAuraBlacklist(ctx, view, scope, lane)
         end
         return count > 0
     end)
-    OwnGroupAction(ctx, addSet, "Add entire set", groupActionPath .. ".add-preset-set", {
+    OwnGroupAction(ctx, addSet, "Blacklist set", groupActionPath .. ".add-preset-set", {
         actionKey = "aura_group_blacklist_add_preset", actionFixedArgs = { scope = scope, lane = lane }, actionInputArg = "preset",
     })
-    AddTooltip(addSet, "Add entire set", "Blocks every aura in the selected curated MSUF set.")
+    AddTooltip(addSet, "Blacklist set", "Blocks every aura in the selected curated MSUF set.")
     local selectedSummary = W.Text(section, "", 24, -92 + curatedOffset, inner, T.colors.muted)
     GroupSpellDropdown(ctx, section, 24, -120 + curatedOffset, spellW, PresetSpellValues, CurrentSpell,
         "group-workspace.lane." .. AuraCatalogToken(lane) .. ".blacklist.spell-selection")

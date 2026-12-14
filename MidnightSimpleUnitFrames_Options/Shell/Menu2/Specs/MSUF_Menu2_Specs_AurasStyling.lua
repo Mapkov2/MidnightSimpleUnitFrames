@@ -184,7 +184,7 @@ local SHARED = {
             Request("AURAS3_WEAPON_ENCHANTS")
         end },
     { path = "appearance.buff.animate-new-icons", kind = "toggle", label = "Animate new icons",
-        tip = Specs.Tip("Animate new icons", "Global Aura Appearance", TIP),
+        tip = Specs.Tip("Animate new icons", "New icons fade in. This setting applies to Unit Frames and Group Frames.", TIP),
         route = { settingKey = "auras3.shared.animateNewIcons", setting = "auras3.shared.animateNewIcons" },
         get = function() return Model().ReadSharedBool("animateNewIcons", false) end,
         set = function(value)
