@@ -180,7 +180,8 @@ local function CheckStopIdentity(secret)
     world:Fire(frame, "UNIT_SPELLCAST_CHANNEL_START", world:Payload("UNIT_SPELLCAST_CHANNEL_START", "player", 705))
     Stop("player", "old-guid", 705, secret)
     world:Advance(0.1)
-    Active("normal STOP killed the active channel")
+    world:Fire(frame, "UNIT_SPELLCAST_SUCCEEDED", "player", "current-guid", 133, 705)
+    Active("normal STOP or channel-start success killed the active channel")
     Check(frame.MSUF_isChanneled == true, "normal STOP changed the channel phase")
     world.channeling.player = nil
     world:Fire(frame, "UNIT_SPELLCAST_CHANNEL_STOP", world:Payload("UNIT_SPELLCAST_CHANNEL_STOP", "player", 705))
@@ -210,6 +211,32 @@ local function CheckStopIdentity(secret)
     Check(frame:IsShown() and frame.interruptFeedbackEndTime == deadline, "STOP erased interrupt feedback")
     world:Advance(0.8)
     Check(not frame:IsShown(), "interrupt feedback did not terminate")
+    -- A successful finish and a local movement interrupt can arrive in either order.
+    for index, sequence in ipairs({ "IS", "SI", "OIS", "OSI", "SOI", "IOS" }) do
+        local id = 720 + index
+        local guid = secret and S("string") or "current-guid"
+        Start(id)
+        world.casting.player = nil
+        for action in sequence:gmatch(".") do
+            if action == "O" then Stop("player", guid, id, secret)
+            elseif action == "S" then world:Fire(frame, "UNIT_SPELLCAST_SUCCEEDED", "player", guid, 133, id)
+            else world:Fire(frame, "UNIT_SPELLCAST_INTERRUPTED", "player", guid, 133, nil, id) end
+        end
+        Check(not frame.interruptFeedbackEndTime and not frame:IsShown(), "successful cast reported as interrupted: " .. sequence)
+        world:Advance(0.1)
+    end
+    Start(735)
+    world.casting.player = nil
+    world:Fire(frame, "UNIT_SPELLCAST_INTERRUPTED", "player", "current-guid", 133, nil, 735)
+    world:Fire(frame, "UNIT_SPELLCAST_SUCCEEDED", "vehicle", "current-guid", 133, 735)
+    world:Fire(frame, "UNIT_SPELLCAST_SUCCEEDED", "player", "foreign", 133, 736)
+    Check(frame.interruptFeedbackEndTime and frame:IsShown(), "an unrelated success cancelled a real interrupt")
+    Start(737)
+    world:Fire(frame, "UNIT_SPELLCAST_SUCCEEDED", "player", "current-guid", 133, 735)
+    Active("late success hid the next cast")
+    world.casting.player = nil
+    Stop("player", "current-guid", 737, secret)
+    world:Advance(0.8)
     -- Idle duplicate stops have nothing to confirm.
     Stop("player", "old-guid", nil, true)
     Check(not frame._msufSoftResyncPending, "idle STOP scheduled a resync")

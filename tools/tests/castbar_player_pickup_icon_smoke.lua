@@ -301,6 +301,7 @@ Check(frame.events.UNIT_SPELLCAST_SUCCEEDED, "target text lost its success event
 Cast("Opening", name, opening)
 Check(texture == appleIcon and frame.castTargetText.text == name, "target text and pickup icon did not work together")
 env.MSUF_DB.general.castbarPlayerShowTargetName = false
+env.MSUF_DB.player.showInterrupt = false
 core.Require("MSUF_Castbars_OnSettingsChanged", "castbar pickup test")()
 Check(sentPlayer == "player" and sentVehicle == nil, "pickup-only SENT must register just the player")
 Check(not frame.events.UNIT_SPELLCAST_SUCCEEDED, "pickup-only mode kept the success listener")

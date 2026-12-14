@@ -239,9 +239,15 @@ function player:RegisterUnitEvent(event, first, second, ...)
     return registerUnitEvent(self, event, first, second, ...)
 end
 g.castbarPlayerShowTargetName = false
+local previousInterrupt = env.MSUF_DB.player.showInterrupt
+env.MSUF_DB.player.showInterrupt = true
+applySettings()
+Check(player.events.UNIT_SPELLCAST_SUCCEEDED, "interrupt reconciliation needs success without target text")
+env.MSUF_DB.player.showInterrupt = false
 applySettings()
 Check(player.events.UNIT_SPELLCAST_SENT and sentPlayer == "player" and sentVehicle == nil
     and not player.events.UNIT_SPELLCAST_SUCCEEDED, "target text listeners remained active beyond the player pickup listener")
+env.MSUF_DB.player.showInterrupt = previousInterrupt
 g.castbarPlayerShowTargetName = true
 applySettings()
 Check(player.events.UNIT_SPELLCAST_SENT and sentPlayer == "player" and sentVehicle == "vehicle"
