@@ -3420,7 +3420,29 @@
       ]
     },
     {
+      "test": "tools/tests/texture_motion_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/health_change_menu_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_texture_motion_smoke.lua",
       "phase": "menu",
       "clients": [
         "Mainline",

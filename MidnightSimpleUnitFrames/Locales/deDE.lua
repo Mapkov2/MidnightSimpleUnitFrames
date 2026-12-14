@@ -7981,6 +7981,17 @@ L["Splash"] = "Schwappen"
 L["The fill edge stays plain."] = "Die Füllkante bleibt schlicht."
 L["The fill edge flares briefly on every health change."] = "Die Füllkante flammt bei jeder Lebensänderung kurz auf."
 L["A liquid wave runs along the fill edge on every health change."] = "Bei jeder Lebensänderung läuft eine Flüssigkeitswelle an der Füllkante entlang."
+L["HP bar animation"] = "Animation der HP-Leiste"
+L["Animation speed"] = "Animationstempo"
+L["Effect strength"] = "Effektstärke"
+L["Only on filled HP"] = "Nur gefüllter Bereich"
+L["Flow"] = "Farbfluss"
+L["Shimmer"] = "Schimmer"
+L["Wave"] = "Welle"
+L["Molten"] = "Lava"
+L["Embers"] = "Glut"
+L["Choose a moving effect first."] = "Wähle zuerst einen bewegten Effekt."
+L["Runs even at full health. Off restores this slot's static texture and placement."] = "Läuft auch bei vollen HP. Aus stellt die statische Textur und Position dieses Slots wieder her."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("deDE", LoadLocale)
 elseif MSUF.LOCALE == "deDE" then LoadLocale() end

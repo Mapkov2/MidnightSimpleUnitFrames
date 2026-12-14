@@ -41,10 +41,11 @@ local TEXLAYER_ABOVE_THRESHOLD_MODES = VTP "HEALTH=Continue HP gradient|CLASS=Cl
 local TEXLAYER_VISIBILITY = VTP "ALWAYS=Any combat state|COMBAT=In combat|OOC=Out of combat"
 local TEXLAYER_HEALTH_CONDITIONS = VTP "ANY=Any health|BELOW=Below threshold"
 local TEXLAYER_CROP_MODES = VTP "FULL=Full texture|TOP_HALF=Top half|BOTTOM_HALF=Bottom half"
+local TEXLAYER_MOTION = VTP "NONE=Off|SWEEP=Light sweep|FLOW=Flow|SHIMMER=Shimmer|PULSE=Pulse|WAVE=Wave|MOLTEN=Molten|EMBERS=Embers"
 local TEXLAYER_COLOR_TREATMENTS = VTP "ORIGINAL=Original|MONOCHROME=Monochrome"
 local PAD_DIRECTION_SUFFIXES = { UP = "GradientDirUp", LEFT = "GradientDirLeft", RIGHT = "GradientDirRight", DOWN = "GradientDirDown" }
-local TEXLAYER_TABS = M.WordList "setup rules advanced"
-local TEXLAYER_TAB_TEXTS = { setup = "Setup", rules = "HP & Visibility", advanced = "Advanced" }
+local TEXLAYER_TABS = M.WordList "setup motion rules advanced"
+local TEXLAYER_TAB_TEXTS = { setup = "Setup", motion = "Motion", rules = "HP & Visibility", advanced = "Advanced" }
 local TEXLAYER_TAB_ALIASES = {
     general = "setup",
     placement = "setup",
@@ -59,6 +60,7 @@ local TEXLAYER_CARD_H = 454
 -- What every quick setup resets: the drawing, the placement and the visibility
 -- rules. The recipes below only state what makes each of them different.
 local TEXLAYER_DRAW_RESET = {
+    Motion = "NONE",
     FollowFrameAlpha = true,
     Strata = "AUTO",
     Level = 1,
@@ -117,7 +119,7 @@ local HIGHLIGHT_TEXTURE_PRESET = TextureLook(TEXLAYER_DRAW_RESET, TEXLAYER_PLACE
 })
 
 -- What a slot saved before source and sizing modes existed reads as.
-local TEXLAYER_LEGACY_VALUES = { SizeMode = "MANUAL", ResponsiveSize = false, EdgeAttach = "FREE" }
+local TEXLAYER_LEGACY_VALUES = { Motion = "NONE", SizeMode = "MANUAL", ResponsiveSize = false, EdgeAttach = "FREE" }
 
 -- Writes each suffix = value pair into the slot's keys and reports whether anything changed.
 local function WriteSlotValues(conf, prefix, values)
@@ -417,7 +419,9 @@ local function TextureLayerShell(ctx, builder, s)
         TEXLAYER_CARD_H }, scope = unit, domain = "layout" }})["texture_layer.rules"]
     local advancedCard = Schema.Build(ctx, sec, {{ "card", "texture_layer.advanced", nil, { "Advanced texture options", nil, leftX,
         TEXLAYER_CARD_Y, innerW, TEXLAYER_CARD_H }, scope = unit, domain = "layout" }})["texture_layer.advanced"]
-    local cardsByTab = { setup = setupCard, rules = rulesCard, advanced = advancedCard }
+    s.motionCard = Schema.Build(ctx, sec, {{ "card", "texture_layer.motion_card", nil, { "HP bar animation", nil, leftX,
+        TEXLAYER_CARD_Y, innerW, TEXLAYER_CARD_H }, scope = unit, domain = "layout" }})["texture_layer.motion_card"]
+    local cardsByTab = { setup = setupCard, motion = s.motionCard, rules = rulesCard, advanced = advancedCard }
     for _, card in pairs(cardsByTab) do card._msuf2ResizeGrid = { count = 2, gap = 16 } end
 
     if W.AttachContextColorReferences then
@@ -464,7 +468,7 @@ local function TextureLayerBinders(ctx, s)
     -- the control's card (the route selects slot and card before the build).
     local function ExactSlot(control, parent, base)
         local tab = parent == s.setupCard and "setup" or parent == s.advancedCard and "advanced"
-            or parent == s.rulesCard and "rules" or nil
+            or parent == s.rulesCard and "rules" or parent == s.motionCard and "motion" or nil
         if not tab then return control end
         return M.DeclareExactViewContract(control, "unitTextureLayer",
             { [s.boundSlot .. "_" .. tab] = tostring(unit) .. "." .. SLOT_PREFIXES[s.boundSlot] .. base }, function()
@@ -802,6 +806,19 @@ local function TextureLayerRulesCard(ctx, s)
     s.healthThreshold, s.aboveThreshold, s.lowAlpha = controls.HealthThreshold, controls.HealthAboveMode, controls.HealthLowAlpha
     s.conditionSummary, s.healthBehaviorSummary = controls["texture_layer.condition_summary"], controls["texture_layer.health_behavior_summary"]
 end
+local function TextureLayerMotionCard(s)
+    local R, x = s.R, s.colX
+    s.motion = R.Build(s.motionCard, {
+        R.Drop("Motion", "NONE", "HP bar animation", TEXLAYER_MOTION, 16, -58, { afterSet = R.AfterConditional }),
+        R.Toggle("MotionClip", true, "Only on filled HP", x, -82),
+        R.Percent("MotionSpeed", 1, "Animation speed", 0.25, 2, 0.05, 16, -169),
+        R.Percent("MotionStrength", 0.35, "Effect strength", 0, 1, 0.05, x, -169),
+        R.Toggle("MotionReverse", false, "Reverse", 16, -230),
+    })
+    if M.AddTooltip then
+        M.AddTooltip(s.motion.Motion, "HP bar animation", "Runs even at full health. Off restores this slot's static texture and placement.", { hook = true })
+    end
+end
 local function TextureLayerRefreshConditional(s)
     local unit, Key = s.unit, s.Key
     local ReadBool, ReadNumber, SetControlEnabled, GetConf = s.ReadBool, s.ReadNumber, s.SetControlEnabled, s.GetConf
@@ -821,6 +838,12 @@ local function TextureLayerRefreshConditional(s)
         SetControlEnabled(aboveThreshold, layerOn)
         SetControlEnabled(healthThreshold, layerOn and thresholdUsed)
         SetControlEnabled(lowAlpha, layerOn and lowAlphaOn)
+        local motion = conf[Key("Motion")] or "NONE"
+        local active = layerOn and motion ~= "NONE"
+        SetControlEnabled(s.motion.MotionClip, active)
+        SetControlEnabled(s.motion.MotionSpeed, active)
+        SetControlEnabled(s.motion.MotionStrength, active)
+        SetControlEnabled(s.motion.MotionReverse, active and motion ~= "PULSE")
         if mode == "HEALTH" then
             healthBehaviorSummary:SetText("HP color: Gradient")
         elseif lowAlphaOn or condition == "BELOW" then
@@ -962,6 +985,7 @@ local function BuildTextureLayer(ctx, builder, unit)
     TextureLayerSetupCard(ctx, s)
     TextureLayerAdvancedCard(ctx, s)
     TextureLayerRulesCard(ctx, s)
+    TextureLayerMotionCard(s)
     TextureLayerRefreshConditional(s)
     TextureLayerSelectors(ctx, s)
     TextureLayerRefresh(ctx, s)

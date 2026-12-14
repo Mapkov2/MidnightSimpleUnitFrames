@@ -7935,6 +7935,17 @@ L["Splash"] = "波动"
 L["The fill edge stays plain."] = "填充边缘保持朴素。"
 L["The fill edge flares briefly on every health change."] = "每次生命值变化时填充边缘短暂闪耀。"
 L["A liquid wave runs along the fill edge on every health change."] = "每次生命值变化时，一道液体波浪沿填充边缘流过。"
+L["HP bar animation"] = "生命条动画"
+L["Animation speed"] = "动画速度"
+L["Effect strength"] = "效果强度"
+L["Only on filled HP"] = "仅已填充部分"
+L["Flow"] = "流动"
+L["Shimmer"] = "微光"
+L["Wave"] = "波浪"
+L["Molten"] = "熔岩"
+L["Embers"] = "余烬"
+L["Choose a moving effect first."] = "请先选择移动效果。"
+L["Runs even at full health. Off restores this slot's static texture and placement."] = "满血时也会播放。关闭后恢复此图层的静态材质和位置。"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhCN", LoadLocale)
 elseif MSUF.LOCALE == "zhCN" then LoadLocale() end

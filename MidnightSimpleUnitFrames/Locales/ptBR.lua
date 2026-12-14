@@ -7805,6 +7805,17 @@ L["Splash"] = "Respingo"
 L["The fill edge stays plain."] = "A borda do preenchimento fica simples."
 L["The fill edge flares briefly on every health change."] = "A borda do preenchimento lampeja rapidamente a cada mudança de vida."
 L["A liquid wave runs along the fill edge on every health change."] = "Uma onda líquida percorre a borda do preenchimento a cada mudança de vida."
+L["HP bar animation"] = "Animação da barra de vida"
+L["Animation speed"] = "Velocidade da animação"
+L["Effect strength"] = "Intensidade do efeito"
+L["Only on filled HP"] = "Só na parte preenchida"
+L["Flow"] = "Fluxo"
+L["Shimmer"] = "Cintilação"
+L["Wave"] = "Onda"
+L["Molten"] = "Lava"
+L["Embers"] = "Brasas"
+L["Choose a moving effect first."] = "Escolha primeiro um efeito de movimento."
+L["Runs even at full health. Off restores this slot's static texture and placement."] = "Funciona mesmo com a vida cheia. Desativar restaura a textura estática e a posição desta camada."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ptBR", LoadLocale)
 elseif MSUF.LOCALE == "ptBR" then LoadLocale() end

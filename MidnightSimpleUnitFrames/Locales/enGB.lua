@@ -5528,6 +5528,18 @@ L["Splash"] = "Splash"
 L["The fill edge stays plain."] = "The fill edge stays plain."
 L["The fill edge flares briefly on every health change."] = "The fill edge flares briefly on every health change."
 L["A liquid wave runs along the fill edge on every health change."] = "A liquid wave runs along the fill edge on every health change."
+L["HP bar animation"] = "HP bar animation"
+L["Animation speed"] = "Animation speed"
+L["Effect strength"] = "Effect strength"
+L["Only on filled HP"] = "Only on filled HP"
+L["Flow"] = "Flow"
+L["Shimmer"] = "Shimmer"
+L["Wave"] = "Wave"
+L["Molten"] = "Molten"
+L["Embers"] = "Embers"
+L["Choose a moving effect first."] = "Choose a moving effect first."
+L["Runs even at full health. Off restores this slot's static texture and placement."] = "Runs even at full health. Off restores this slot's static texture and placement."
+L["Pulse"] = "Pulse"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("enGB", LoadLocale)
 elseif MSUF.LOCALE == "enGB" then LoadLocale() end

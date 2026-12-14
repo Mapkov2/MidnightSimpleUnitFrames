@@ -7799,6 +7799,17 @@ L["Splash"] = "Всплеск"
 L["The fill edge stays plain."] = "Край заполнения остаётся простым."
 L["The fill edge flares briefly on every health change."] = "Край заполнения коротко вспыхивает при каждом изменении здоровья."
 L["A liquid wave runs along the fill edge on every health change."] = "При каждом изменении здоровья по краю заполнения пробегает волна жидкости."
+L["HP bar animation"] = "Анимация полосы здоровья"
+L["Animation speed"] = "Скорость анимации"
+L["Effect strength"] = "Сила эффекта"
+L["Only on filled HP"] = "Только заполненная часть"
+L["Flow"] = "Поток"
+L["Shimmer"] = "Перелив"
+L["Wave"] = "Волна"
+L["Molten"] = "Лава"
+L["Embers"] = "Угольки"
+L["Choose a moving effect first."] = "Сначала выберите эффект движения."
+L["Runs even at full health. Off restores this slot's static texture and placement."] = "Работает и при полном здоровье. Отключение вернёт статичную текстуру и положение этого слоя."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale)
 elseif MSUF.LOCALE == "ruRU" then LoadLocale() end

@@ -73,6 +73,11 @@ local function BuildSlotKeys(prefix)
   return {
     prefix = prefix,
     Enabled = prefix .. "Enabled",
+    Motion = prefix .. "Motion",
+    MotionSpeed = prefix .. "MotionSpeed",
+    MotionStrength = prefix .. "MotionStrength",
+    MotionReverse = prefix .. "MotionReverse",
+    MotionClip = prefix .. "MotionClip",
     Atlas = prefix .. "Atlas",
     CustomTexturePath = prefix .. "CustomTexturePath",
     SourceMode = prefix .. "SourceMode",
@@ -998,6 +1003,103 @@ local function ApplyGradientOverlay(frame, holder, direction, clipWanted, r2, g2
   return overlay
 end
 
+-- An animated slot uses its own source instead of covering the bar with
+-- the slot's static artwork. The holder stays on the full bar (preview,
+-- masks, mouse geometry). Only the texture follows the native fill.
+local MOTION_ROOT = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\TextureLayers\\msuf_motion_"
+local MOTION = {
+  SWEEP = { "sweep", 256, 4 }, FLOW = { "flow", 256, 6 },
+  SHIMMER = { "shimmer", 256, 5 }, PULSE = { "pulse", 128, 3 },
+  WAVE = { "wave", 128, 4 }, MOLTEN = { "molten", 128, 5 }, EMBERS = { "embers", 128, 4 },
+}
+for _, style in pairs(MOTION) do style[1] = MOTION_ROOT .. style[1] .. ".png" end
+
+local function PlayMotion(holder)
+  local m = holder.motion
+  if m.style and not m.muted and not m.group:IsPlaying() then m.group:Play(m.reverse) end
+end
+
+local function StopMotion(holder)
+  local m = holder.motion
+  if m.group:IsPlaying() then m.group:Stop() end
+end
+
+-- Only the existing animated health texture changes intensity. Leave holder
+-- alpha (including secret health curves), clipping and flipbook phase intact.
+local healthMotionFactor = 1
+local function UpdateMotionFactor(frame)
+  local layers = frame and frame._msufTexLayers
+  if not layers then return end
+  for slot = 1, #SLOT_PREFIXES do
+    local holder = layers[slot]
+    local m = holder and holder.motion
+    if m and m.style and m.strength then
+      holder.tex:SetAlpha(m.strength * healthMotionFactor)
+    end
+  end
+end
+
+function TextureLayer.SetHealthMotionFactor(factor)
+  factor = Clamp01(factor, 1)
+  if healthMotionFactor == factor then return end
+  healthMotionFactor = factor
+  local frames = UF.frames
+  if frames then
+    UpdateMotionFactor(frames.player)
+    UpdateMotionFactor(frames.target)
+  end
+end
+
+local function BindMotion(holder, tex, bar, style, def, conf, keys, unitKey)
+  local m = holder.motion
+  if not m then
+    local group = tex:CreateAnimationGroup()
+    group:SetLooping("REPEAT")
+    local flip = group:CreateAnimation("FlipBook")
+    flip:SetSmoothing("NONE")
+    flip:SetFlipBookColumns(1)
+    m = { group = group, flip = flip }
+    holder.motion = m
+    holder:SetScript("OnHide", StopMotion)
+    holder:SetScript("OnShow", PlayMotion)
+  end
+  local reverse = conf[keys.MotionReverse] == true and style ~= "PULSE"
+  local speed = tonumber(conf[keys.MotionSpeed]) or 1
+  if speed < 0.25 then speed = 0.25 elseif speed > 2 then speed = 2 end
+  local region = conf[keys.MotionClip] ~= false and bar:GetStatusBarTexture() or bar
+  if m.region ~= region then
+    tex:ClearAllPoints()
+    tex:SetAllPoints(region)
+    m.region = region
+  end
+  if m.style ~= style or m.speed ~= speed or m.reverse ~= reverse then
+    StopMotion(holder)
+    if m.style ~= style then
+      tex:SetTexture(def[1])
+      tex._msufTexLayerAtlas = nil
+      tex:SetTexCoord(0, 1, 0, 1)
+      m.flip:SetFlipBookRows(def[2])
+      m.flip:SetFlipBookFrames(def[2])
+    end
+    m.flip:SetDuration(def[3] / speed)
+    m.style, m.speed, m.reverse = style, speed, reverse
+  end
+  local strength = Clamp01(conf[keys.MotionStrength], 0.35)
+  m.muted = strength == 0 or (Clamp01(conf[keys.Alpha], 1) == 0 and not conf[keys.HealthLowAlphaEnabled])
+  if m.muted then StopMotion(holder) end
+  m.strength = strength
+  local scaled = unitKey == "player" or unitKey == "target"
+  tex:SetAlpha(scaled and strength * healthMotionFactor or strength)
+end
+
+local function RestoreStatic(holder, tex)
+  StopMotion(holder)
+  holder.motion.style, holder.motion.region = nil, nil
+  tex:ClearAllPoints()
+  tex:SetAllPoints(holder)
+  tex:SetAlpha(1)
+end
+
 local function ApplySlot(frame, conf, unitKey, slot, event)
   local keys = SLOT_KEYS[slot]
   local prefix = keys.prefix
@@ -1005,6 +1107,7 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
   local holder = holders and holders[slot]
   if conf[keys.Enabled] ~= true or not LayerVisible(conf, prefix, frame, unitKey, keys, event) then
     if holder then
+      if holder.motion then StopMotion(holder) end
       ClearSoftEdgeMask(holder)
       holder:Hide()
     end
@@ -1049,34 +1152,46 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
     holder:SetIgnoreParentAlpha(not frame._msufHealthVisualRoot and conf[keys.FollowFrameAlpha] == false)
   end
   -- Placement: anchor to the frame or one of its elements.
-  local anchorMode = conf[keys.AnchorTarget]
-  local target = ResolveAnchorTarget(frame, anchorMode)
-  local point = conf[keys.Anchor]
-  if not VALID_POINTS[point] then point = "TOP" end
-  local width, height = ResolveLayerSize(target, frame, conf, prefix, 100, 16, 1, keys)
-  local offsetX, offsetY = ResolveLayerOffsets(target, frame, conf, prefix, 100, 1, keys)
-  holder:SetSize(width, height)
-  holder:ClearAllPoints()
-  holder:SetPoint(point, target, point, offsetX, offsetY)
-
-  local clipWanted = WantsRoundedClip(conf, prefix, keys)
+  local style = conf[keys.Motion]
+  local bar = frame.hpBar or frame.Health
+  local def = bar and bar.GetStatusBarTexture and MOTION[style]
+  local clipWanted = (def and Surface.IsDecoratorActive("RoundedFrames")) or WantsRoundedClip(conf, prefix, keys)
   local tex = EnsureBaseTexture(holder, clipWanted)
-  local atlas = ResolveLayerAtlas(conf, prefix, keys)
-  if atlas and tex.SetAtlas then
-    tex:SetAtlas(atlas, false)
-    tex._msufTexLayerAtlas = atlas
-  else
-    tex:SetTexture(ResolveLayerTexture(conf, prefix, keys))
-    tex._msufTexLayerAtlas = nil
-  end
-  ApplyColorTreatment(tex, conf, prefix, keys)
-  if tex.SetBlendMode then
+  if def then
+    holder:ClearAllPoints()
+    holder:SetAllPoints(bar)
+    BindMotion(holder, tex, bar, style, def, conf, keys, unitKey)
+    ApplyColorTreatment(tex, conf, prefix, keys)
     tex:SetBlendMode(conf[keys.BlendMode] == "ADD" and "ADD" or "BLEND")
-  end
-  -- SetAtlas owns atlas-relative UVs. A subsequent full 0..1 SetTexCoord would
-  -- sample the complete backing texture instead of the selected atlas entry.
-  if not atlas and tex.SetTexCoord then
-    tex:SetTexCoord(ResolveTexCoords(conf, prefix, keys))
+  else
+    if holder.motion and holder.motion.style then RestoreStatic(holder, tex) end
+    local anchorMode = conf[keys.AnchorTarget]
+    local target = ResolveAnchorTarget(frame, anchorMode)
+    local point = conf[keys.Anchor]
+    if not VALID_POINTS[point] then point = "TOP" end
+    local width, height = ResolveLayerSize(target, frame, conf, prefix, 100, 16, 1, keys)
+    local offsetX, offsetY = ResolveLayerOffsets(target, frame, conf, prefix, 100, 1, keys)
+    holder:SetSize(width, height)
+    holder:ClearAllPoints()
+    holder:SetPoint(point, target, point, offsetX, offsetY)
+
+    local atlas = ResolveLayerAtlas(conf, prefix, keys)
+    if atlas and tex.SetAtlas then
+      tex:SetAtlas(atlas, false)
+      tex._msufTexLayerAtlas = atlas
+    else
+      tex:SetTexture(ResolveLayerTexture(conf, prefix, keys))
+      tex._msufTexLayerAtlas = nil
+    end
+    ApplyColorTreatment(tex, conf, prefix, keys)
+    if tex.SetBlendMode then
+      tex:SetBlendMode(conf[keys.BlendMode] == "ADD" and "ADD" or "BLEND")
+    end
+    -- SetAtlas owns atlas-relative UVs. A subsequent full 0..1 SetTexCoord would
+    -- sample the complete backing texture instead of the selected atlas entry.
+    if not atlas and tex.SetTexCoord then
+      tex:SetTexCoord(ResolveTexCoords(conf, prefix, keys))
+    end
   end
 
   local colorMode = conf[keys.ColorMode]
@@ -1111,7 +1226,7 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
 
   -- Bars-style multi-direction gradient: one WHITE8 overlay per active edge,
   -- fading from transparent to the gradient end color toward that edge.
-  local gradientOn = conf[keys.GradientEnabled] == true
+  local gradientOn = not def and conf[keys.GradientEnabled] == true
   local r2 = Clamp01(conf[keys.Gradient2R], 0)
   local g2 = Clamp01(conf[keys.Gradient2G], 0)
   local b2 = Clamp01(conf[keys.Gradient2B], 0)
@@ -1130,6 +1245,7 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
   ApplySoftEdgeMask(holder, featherTextures, conf[keys.EdgeSoftness])
   holder.clipApplied = clipWanted or nil
   holder:Show()
+  if def and holder.motion and holder:IsVisible() then PlayMotion(holder) end
   ApplyHealthVisibility(holder, conf, keys, unitKey, hp, maxHP)
 end
 

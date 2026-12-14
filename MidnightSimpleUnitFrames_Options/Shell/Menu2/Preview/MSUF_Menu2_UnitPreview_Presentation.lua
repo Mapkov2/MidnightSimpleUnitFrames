@@ -214,7 +214,7 @@ function Stage.RenderSceneHandles(st, Preview)
         and (symbol:IsShown() or (specOn and symbolCfg ~= nil and symbolCfg.enabled == true))
     for i, handle in pairs(box.texLayerHandles) do
         local holder = mock.texLayers and mock.texLayers[i]
-        if holder and holder:IsShown() then
+        if holder and not (holder.motion and holder.motion.style) and holder:IsShown() then
             handle:SetSize(st.max(18, holder:GetWidth() * st.scale + 6), st.max(18, holder:GetHeight() * st.scale + 6))
             st.PlaceHandle(handle, holder)
             handle:Show()

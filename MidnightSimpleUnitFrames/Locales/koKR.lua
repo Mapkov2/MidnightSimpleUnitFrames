@@ -7772,6 +7772,17 @@ L["Splash"] = "출렁임"
 L["The fill edge stays plain."] = "채움 가장자리를 그대로 둡니다."
 L["The fill edge flares briefly on every health change."] = "생명력이 변할 때마다 채움 가장자리가 잠깐 타오릅니다."
 L["A liquid wave runs along the fill edge on every health change."] = "생명력이 변할 때마다 채움 가장자리를 따라 액체 물결이 지나갑니다."
+L["HP bar animation"] = "생명력 바 애니메이션"
+L["Animation speed"] = "애니메이션 속도"
+L["Effect strength"] = "효과 강도"
+L["Only on filled HP"] = "채워진 부분에만 표시"
+L["Flow"] = "흐름"
+L["Shimmer"] = "일렁임"
+L["Wave"] = "파도"
+L["Molten"] = "용암"
+L["Embers"] = "불씨"
+L["Choose a moving effect first."] = "먼저 움직이는 효과를 선택하세요."
+L["Runs even at full health. Off restores this slot's static texture and placement."] = "생명력이 가득 차도 재생됩니다. 끄면 이 레이어의 원래 고정 텍스처와 위치가 복원됩니다."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale)
 elseif MSUF.LOCALE == "koKR" then LoadLocale() end

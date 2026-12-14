@@ -604,7 +604,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Presentation.lua",
-          "source_sha256": "630d337647183e4fa1632870f730497987cfd65e4f1b20874173f20cf45fae84"
+          "source_sha256": "1d58e55e1870a48ca96e72e8ad0e4af1517bbed15342b22325b045dd1f19973f",
+          "review_note": "2026-12-14: A running texture animation keeps ownership of its texture coordinates during preview presentation."
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Selection.lua",
