@@ -318,23 +318,49 @@ local function FocusUnitPreview(box, category)
     RequestPreview(box, "MSUF2_COLOR_PAINTER_FOCUS")
 end
 
+-- Use the scene's individual border pieces, never an invisible button
+-- spanning the middle of the frame. The overlap picker groups equal labels.
+local function AddOutline(add, frame, group, prefix)
+    if not frame or not frame._msufBorderShown then return end
+    local source = frame._msufBorderVisualSource
+    local label = group and "Group Border Color" or "Frame outline color"
+    local section = group and "colors_group_frames_highlights" or "colors_bar_colors"
+    if source == "aggro" then label, section = "Aggro Border Color", "colors_bar_colors"
+    elseif source == "purge" then label, section = "Purge Border Color", "colors_bar_colors"
+    elseif source == "highlight" and not group then label, section = "Mouseover highlight color", "colors_highlight"
+    elseif source ~= "normal" then return end
+    local function Piece(piece)
+        if piece and piece:IsVisible() then add(piece, section, prefix .. Tr(label), 70, label) end
+    end
+    local edges = frame.MSUFBorderEdges
+    if edges then
+        Piece(edges.top)
+        Piece(edges.right)
+        Piece(edges.bottom)
+        Piece(edges.left)
+    end
+    local pieces = frame.MSUFBorderTexturePieces
+    if pieces then for i = 1, #pieces do Piece(pieces[i]) end end
+end
+
 local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
     local function FillAnchor(bar)
         if bar and bar.GetStatusBarTexture then return bar:GetStatusBarTexture() or bar end
         return bar
     end
     local count, changed = 0, false
-    local function Add(anchor, sectionId, label, priority, ownerLabel)
+    local function Add(anchor, sectionId, label, priority, ownerLabel, frame, suffix)
         if not anchor then return end
         count = count + 1
         local spec = result[count]
         if not spec then spec = {} result[count] = spec end
         priority = priority or 0
         if spec.anchor ~= anchor or spec.sectionId ~= sectionId or spec.label ~= label
-            or spec.priority ~= priority or spec.ownerLabel ~= ownerLabel
+            or spec.priority ~= priority or spec.ownerLabel ~= ownerLabel or spec.frame ~= frame or spec.suffix ~= suffix
         then changed = true end
         spec.anchor, spec.sectionId, spec.label = anchor, sectionId, label
         spec.priority, spec.ownerLabel = priority, ownerLabel
+        spec.frame, spec.suffix = frame, suffix
     end
     local function Finish()
         if #result ~= count then changed = true end
@@ -349,7 +375,9 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
     end
     if categoryKey == "group" then
         local groupMock = groupBox and (groupBox._mock or groupBox.mock)
-        Add(groupMock, "colors_group_frames", "Group frame colors", 0, "Health bar color")
+        local cell = groupMock and groupMock._cell
+        Add(groupMock, "colors_group_frames", "Group frame colors", 0, "Health bar color", cell)
+        AddOutline(Add, cell, true, "")
         Add(groupMock and groupMock._power, "colors_power", "Power Bar Colors", 20, "Color")
         Add(groupMock and FillAnchor(groupMock._healPred), "colors_bar_colors", "Positive Heal Prediction", 40, "Positive Heal Prediction")
         Add(groupMock and FillAnchor(groupMock._absorb), "colors_bar_colors", "Absorb Overlay", 50, "Absorb Bar Color")
@@ -368,10 +396,19 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
                 return unitLabel and (unitLabel .. ": " .. label) or label
             end
             if categoryKey == "unit" then
-                Add(mock.hpBG or mock, "colors_appearance", LabelFor("Unit frame coloring"), 0, "Unified bar color")
+                Add(mock.hpBG or mock, "colors_appearance", LabelFor("Unit frame coloring"), 0, "Unified bar color", mock._body)
+                AddOutline(Add, mock._body, false, LabelFor(""))
+                for slot = 1, 3 do
+                    local layer = mock.texLayers and mock.texLayers[slot]
+                    if layer and layer:IsVisible() then
+                        local suffix = slot == 1 and "" or " " .. slot
+                        local color = Tr("Texture layer color") .. suffix
+                        Add(layer, "colors_texture_layer", LabelFor(color), 35, color, nil, suffix)
+                    end
+                end
                 Add(mock.powerBG or mock.power, "colors_power", LabelFor("Power Bar Colors"), 20, "Color")
                 Add(mock.detachedPower, "colors_power", LabelFor("Detached Power Bar Colors"), 25, "Color")
-                Add(mock.portrait, "colors_portrait", LabelFor("Portrait Colors"), 30, "Border custom color")
+                Add(mock.portrait, "colors_portrait", LabelFor("Portrait Colors"), 30, "Border custom color", mock._body)
                 Add(mock.healPred, "colors_bar_colors", LabelFor("Positive Heal Prediction"), 40, "Positive Heal Prediction")
                 Add(mock.absorb, "colors_bar_colors", LabelFor("Absorb Overlay"), 50, "Absorb Bar Color")
                 Add(mock.healAbsorb, "colors_bar_colors", LabelFor("Heal-Absorb (Negative)"), 60, "Heal-Absorb / Negative Heal")
@@ -380,6 +417,12 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
                 AddTexts(mock, LabelFor("Power text color"), 90, "powerTextLeft", "powerTextCenter", "powerText", "powerTextPct")
             elseif categoryKey == "cast" then
                 Add(mock.cast, "colors_castbar", LabelFor("Castbar Colors"), 30, "Interruptible cast color")
+                local cast = unitBox._castScene and unitBox._castScene:Frame()
+                if cast then
+                    Add(cast.castText, "colors_castbar", LabelFor("Castbar text color"), 80, "Castbar text color")
+                    Add(cast.timeText, "colors_castbar", LabelFor("Castbar text color"), 80, "Castbar text color")
+                    Add(cast.castTargetText, "colors_castbar", LabelFor("Cast Target Name Color"), 80, "Cast Target Name Color")
+                end
             elseif categoryKey == "auras" then
                 Add(unitBox.handleAuraBuffs, "colors_auras", LabelFor("Aura Colors"), 30, "Magic color")
                 Add(unitBox.handleAuraDebuffs, "colors_auras", LabelFor("Aura Colors"), 30, "Magic color")
@@ -401,9 +444,82 @@ local function ReleaseClickTargets(targets)
     for i = 1, #targets do
         local target = targets[i]
         target:Hide()
+        target._paintSpec = nil
+        target._paintPicker, target._paintOpen, target._paintAnchor = nil, nil, nil
         clickTargetPool[#clickTargetPool + 1] = target
     end
 end
+-- Buttons are pooled and anchored to the mock. An anchor can be hidden or
+-- contain a full-width text field even when its button still covers the bar.
+local function Contains(region, x, y)
+    local l, b, r, t = M.PreviewHelpers.PreviewRect(region, true)
+    return l and x >= l and x <= r and y >= b and y <= t
+end
+
+-- Resolve details at press time. The pointer will be over the dropdown by
+-- the time the choice comes back, and the sample may already have advanced.
+local function ColorDetail(spec, x, y, l, b, r, t)
+    local frame, section, color = spec.frame, spec.sectionId
+    if section == "colors_texture_layer" then
+        local edges = spec.anchor.grads
+        if edges then
+            local u, v = (x - l) / (r - l), (y - b) / (t - b)
+            local function End(key, distance)
+                return distance <= .3 and edges[key] and edges[key]:IsVisible()
+            end
+            if End("right", 1-u) or End("left", u) or End("up", 1-v) or End("down", v) then
+                color = Tr("Texture layer gradient end") .. spec.suffix
+            end
+        end
+    elseif section == "colors_portrait" then
+        color = M.EditorPreview.PortraitBorderAt(frame, x, y) and "Border custom color" or "Background color"
+    elseif frame and frame.hpBar and Contains(frame.hpBar, x, y) then
+        local fill = frame.hpBar:GetStatusBarTexture()
+        if fill and not Contains(fill, x, y) and Contains(frame.hpBarBG, x, y) then
+            if section == "colors_group_frames" then section, color = "colors_group_frames_background", "Background Color"
+            else section, color = "colors_background", "Bar background tint" end
+        end
+    end
+    if color then
+        local prefix = spec.label:match("^.-: ") or ""
+        return { label = prefix .. Tr(color), ownerLabel = color, sectionId = section }
+    end
+end
+
+local function PaintClick(button)
+    local picker = button._paintPicker
+    if not picker or M.IsConfigCombatLocked() then return end
+    local x, y = GetCursorPosition()
+    local secret = MSUF.Util and MSUF.Util.IsSecret
+    if (secret and (secret(x) or secret(y))) or not x or not y then return end
+    local hits, first, details = {}, nil, {}
+    local H = M.PreviewHelpers
+    for _, target in ipairs(picker.targets) do
+        local region = target._paintAnchor
+        local l, b, r, t = H.PreviewRect(region, true)
+        if l and target:IsVisible() and x >= l and x <= r and y >= b and y <= t
+            and (region:GetObjectType() ~= "FontString" or H.TextAt(region, x, y)) then
+            hits[#hits + 1] = target
+            details[target] = ColorDetail(target._paintSpec, x, y, l, b, r, t)
+            if target == button or not first or first ~= button and first:GetFrameLevel() < target:GetFrameLevel() then
+                first = target
+            end
+        end
+    end
+    if not first then return end
+    local brush, token = M.colorsBrushHex, picker.key
+    local scene = picker.castPanel and picker.castPanel._castScene
+    local castColor = scene and M.EditorPreview.CastColorAt(scene:Frame(), x, y)
+    local function Open(target)
+        if target._paintPicker ~= picker or picker.key ~= token or brush ~= M.colorsBrushHex
+            or not target._paintAnchor:IsVisible() or M.IsConfigCombatLocked() then return end
+        target._paintOpen(castColor, details[target])
+    end
+    local function Label(target) return details[target] and details[target].label or target._label end
+    if #hits > 1 and H.PickPreviewOverlap(picker, first, hits, Label, Open) then return end
+    Open(first)
+end
+
 local function AddClickTarget(host, anchor, onClick, onRightClick, label, priority, panDelegate, tooltipText, levelAnchor)
     if not (host and anchor and type(onClick) == "function") then return nil end
     local button = table.remove(clickTargetPool)
@@ -433,6 +549,9 @@ local function AddClickTarget(host, anchor, onClick, onRightClick, label, priori
     end
     if not button._msuf2ClickTargetWired then
         button._msuf2ClickTargetWired = true
+        button:SetScript("OnHide", function(self)
+            if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        end)
         local hover = PixelLayoutRegion(button:CreateTexture(nil, "HIGHLIGHT"))
         hover:SetAllPoints()
         hover:SetColorTexture(0.18, 0.66, 1, 0.18)
@@ -464,13 +583,14 @@ local function AddClickTarget(host, anchor, onClick, onRightClick, label, priori
             panDelegate("OnMouseUp", mouseButton)
         end)
     end
+    button._paintOpen, button._paintAnchor, button._label, button.part = onClick, anchor, label, label
     button:SetScript("OnClick", function(self, mouseButton)
         if mouseButton == "LeftButton" and IsControlKeyDown and IsControlKeyDown() then return end
         if mouseButton == "RightButton" and type(onRightClick) == "function" then
             onRightClick(self)
             return
         end
-        onClick(self)
+        PaintClick(self)
     end)
     return button
 end
@@ -678,6 +798,13 @@ function PainterBuild.PreviewBoxes(state)
             local castBox = MakeUnitPreview(host, ctx, previewW, "target", "Target") or false
             state.castBox = castBox
             if castBox then
+                -- The first refresh creates the spell and time FontStrings after
+                -- the page built its click targets. Attach once when they exist.
+                castBox._msuf2CastSceneReady = function()
+                    if state.Current() == "cast" and castBox:IsVisible() then
+                        state.RebuildClickTargets(state.valid.cast, castBox)
+                    end
+                end
                 castBox:ClearAllPoints()
                 castBox:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
                 WireZoomChrome(castBox.zoomBar, castBox.zoomHelpButton)
@@ -687,11 +814,18 @@ function PainterBuild.PreviewBoxes(state)
         return state.castBox or nil
     end
 
+    local function PaintReady(box)
+        local key = state.Current()
+        if box:IsVisible() and (key == "unit" and box ~= state.groupBox or key == "group" and box == state.groupBox) then
+            state.RebuildClickTargets(state.valid[key])
+        end
+    end
     local function EnsureGroupBox()
         if state.groupBox == nil then
             local groupBox = MakeGroupPreview(host, ctx, previewW) or false
             state.groupBox = groupBox
             if groupBox then
+                groupBox._msuf2PaintReady = PaintReady
                 WireZoomChrome(groupBox._zoomBar, groupBox._zoomHelpButton)
                 groupBox:Hide()
             end
@@ -699,7 +833,10 @@ function PainterBuild.PreviewBoxes(state)
         return state.groupBox or nil
     end
 
-    local function WireUnitBox(box) WireZoomChrome(box.zoomBar, box.zoomHelpButton) end
+    local function WireUnitBox(box)
+        box._msuf2PaintReady = PaintReady
+        WireZoomChrome(box.zoomBar, box.zoomHelpButton)
+    end
     -- Each preview box costs a comparable slice of the entry frame, so the
     -- Target box builds one short tick after Player instead of in the same
     -- frame. The late box re-runs the category pass to pick up its
@@ -979,8 +1116,10 @@ function PainterBuild.PaintTargets(state)
     end
     local function FindOwnerByLabel(owners, label)
         if not (owners and label) then return nil end
+        local translated = Tr(label)
         for i = 1, #owners do
-            if owners[i]._msuf2ColorLabel == label then return owners[i] end
+            local name = owners[i]._msuf2ColorLabel
+            if name == label or name == translated then return owners[i] end
         end
     end
     local function ApplyBrushToOwner(owner, ownerLabel)
@@ -991,11 +1130,14 @@ function PainterBuild.PaintTargets(state)
         SetHintStatus(Tr("Painted:") .. " " .. Tr(tostring(ownerLabel or owner._msuf2ColorLabel or "color")), 2.5)
         return true
     end
-    local function OpenPaintTarget(spec, category)
+    local function OpenPaintTarget(spec, category, ownerLabel)
         local sectionId = spec.sectionId or CATEGORY_SECTION[category.key]
         local owners = SectionPaintOwners(sectionId)
         if not owners then return false end
-        local initialOwner = FindOwnerByLabel(owners, spec.ownerLabel) or owners[1]
+        local requested = ownerLabel or spec.ownerLabel
+        local initialOwner = FindOwnerByLabel(owners, requested)
+        if requested and not initialOwner and M.colorsBrushHex then return false end
+        initialOwner = initialOwner or owners[1]
         if M.colorsBrushHex then
             if ApplyBrushToOwner(initialOwner, spec.label) then return true end
         end
@@ -1016,6 +1158,7 @@ function PainterBuild.PaintTargets(state)
     local tabDescription = Label(section, "", 144, -14, innerW - 144, T.colors.muted)
 
     state.clickTargets = {}
+    local picker = { host = host }
     local targetAnchors, castTargets = {}, {}
     local targetCategory, targetLevel
     local function FocusColorSection(sectionId)
@@ -1036,24 +1179,30 @@ function PainterBuild.PaintTargets(state)
         targetCategory, targetLevel = category, level
         ReleaseClickTargets(state.clickTargets)
         local clickTargets = state.clickTargets
+        picker.targets, picker.key, picker.castPanel = clickTargets, {}, castPanel
         for i = #clickTargets, 1, -1 do clickTargets[i] = nil end
         for i = 1, #anchors do
             local spec = anchors[i]
             local navigateTooltip = NAVIGATE_ONLY_SECTIONS[spec.sectionId or ""]
-            local target = AddClickTarget(host, spec.anchor, function()
+            local target = AddClickTarget(host, spec.anchor, function(castColor, detail)
                 if navigateTooltip and not M.colorsBrushHex then
                     FocusColorSection(spec.sectionId)
                     return
                 end
-                if not OpenPaintTarget(spec, category) then
-                    FocusColorSection(spec.sectionId or CATEGORY_SECTION[category.key])
+                local ownerLabel = castPanel and spec.anchor == castPanel.mock.cast and castColor
+                local paint = detail or spec
+                if not OpenPaintTarget(paint, category, ownerLabel) then
+                    FocusColorSection(paint.sectionId or CATEGORY_SECTION[category.key])
                 end
             end, function()
                 FocusColorSection(spec.sectionId or CATEGORY_SECTION[category.key])
             end, spec.label or category.title, spec.priority, DelegateSurfaceScript,
             navigateTooltip and Tr(navigateTooltip) or nil,
             shield)
-            if target then clickTargets[#clickTargets + 1] = target end
+            if target then
+                target._paintPicker, target._paintSpec = picker, spec
+                clickTargets[#clickTargets + 1] = target
+            end
         end
     end
     state.tabDescription, state.FocusColorSection = tabDescription, FocusColorSection

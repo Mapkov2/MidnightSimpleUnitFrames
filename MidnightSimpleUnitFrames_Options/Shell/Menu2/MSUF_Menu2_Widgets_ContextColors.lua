@@ -19,7 +19,7 @@ local max = math.max
 -- A deliberately quiet, card-local entry point for related colors. Target
 -- resolution and virtual picker owners are both click-only: constructing or
 -- idling Menu2 adds no refresh loop, event, timer, or gameplay work.
-local CONTEXT_COLOR_SHORTCUT_TEXT = "|cffff625f•|r|cff61d683•|r|cff5aa7ff•|r"
+local CONTEXT_COLOR_SHORTCUT_TEXT = "Colors"
 local THREE_DOT_SHORTCUT_TEXTURE = (T.media and T.media.switchKnob)
     or ("Interface\\AddOns\\" .. tostring(addonName or "MidnightSimpleUnitFrames") .. "\\Media\\msuf_switch_knob.tga")
 local COLOR_SHORTCUT_DOTS = {

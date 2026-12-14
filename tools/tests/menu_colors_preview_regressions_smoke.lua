@@ -257,5 +257,120 @@ if mode == "resize" and (flavor == "Mainline" or flavor == "Forever") then
     MenuWorld.FireScript(suiteBtn, "OnClick", "LeftButton")
     Check(M.colorsPainterCategory == "suite", "clicking the Suite tab did not switch to Suite")
 end
+-- The cast picture is created by a deferred refresh. On its first visit
+-- both the animated fill and the glyphs have to be selectable.
+if mode == "resize" then
+    local x, y = 265, 120
+    local w = MenuWorld.Open(root, flavor, {
+        beforeCore = function(fixture)
+            MenuWorld.InstallNativeUnitInputs(fixture)
+            fixture.env.GetCursorPosition = function() return x, y end
+            local function Released() return false end
+            fixture.env.IsControlKeyDown, fixture.env.IsShiftKeyDown, fixture.env.IsModifierKeyDown = Released, Released, Released
+        end,
+        clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+    })
+    local menu, state = w.M
+    local build = menu.ColorPainter.Build
+    menu.ColorPainter.Build = function(...)
+        local frame, data = build(...)
+        state = data
+        return frame, data
+    end
+    local sample = w.env.MSUF_DB.player
+    sample.portraitMode, sample.portraitBorderStyle, sample.portraitShape = "LEFT", "SOLID", "CIRCLE"
+    sample.texLayer2Enabled, sample.texLayer2GradientEnabled = true, true
+    assert(menu.Open("opt_colors") ~= false)
+    w:RunTimers(500)
+    state.ShowCategory("cast")
+    w:RunTimers(500)
+    local box = state.castBox
+    local cast = box._castScene:Frame()
+    local function Rect(region, l, b, width, height)
+        region.GetRect = function(self)
+            local s = self:GetEffectiveScale()
+            return l / s, b / s, width / s, height / s
+        end
+    end
+    local bar, text
+    for _, button in ipairs(state.clickTargets) do
+        local region = button._paintAnchor
+        if region == box.mock.cast then
+            bar = button
+            Rect(region, 100, 100, 200, 40)
+            Rect(button, 100, 100, 200, 40)
+        elseif region == cast.castText then
+            text = button
+            Rect(region, 110, 110, 20, 20)
+            Rect(button, 110, 110, 20, 20)
+        else
+            Rect(region, 350, 350, 20, 20)
+            Rect(button, 350, 350, 20, 20)
+        end
+    end
+    Check(bar and text, "missing first-paint targets")
+    Rect(cast.statusBar, 100, 100, 200, 40)
+    Rect(cast.statusBar:GetStatusBarTexture(), 100, 100, 120, 40)
+    local opened, rows, choose
+    menu.Widgets.OpenDropdown = function(_, items, _, callback)
+        rows, choose = items, callback
+        return true
+    end
+    menu.Widgets.OpenColorContextPicker = function(_, _, _, initial) opened = initial._msuf2ColorLabel end
+    MenuWorld.FireScript(bar, "OnClick", "LeftButton")
+    Check(opened == "Castbar background color", "background click opened the wrong color")
+    opened, x = nil, 110
+    MenuWorld.FireScript(text, "OnClick", "LeftButton")
+    Check(not opened and rows and #rows == 2, "text and fill were not offered separately")
+    choose(rows[1].value)
+    Check(opened == "Castbar text color", "selected glyph did not open the text color")
+    opened = nil
+    MenuWorld.FireScript(text, "OnClick", "LeftButton")
+    local stale, value = choose, rows[2].value
+    state.ShowCategory("unit")
+    w:RunTimers(500)
+    stale(value)
+    Check(not opened, "a recycled paint target accepted the old category's choice")
+    local function Target(region)
+        local found
+        for _, button in ipairs(state.clickTargets) do
+            local anchor = button._paintAnchor
+            local left = anchor == region and 100 or 350
+            if anchor == region then found = button end
+            Rect(anchor, left, 100, 100, 100)
+            Rect(button, left, 100, 100, 100)
+        end
+        return assert(found, "missing decorative target")
+    end
+    local function Expect(button, point, label)
+        opened, x, y = nil, point, 150
+        MenuWorld.FireScript(button, "OnClick", "LeftButton")
+        Check(opened == label, label .. " expected, got " .. tostring(opened))
+    end
+    local mock = state.unitBoxes[1].mock
+    local layer = mock.texLayers[2]
+    local texture = Target(layer)
+    Expect(texture, 120, "Texture layer color 2")
+    Expect(texture, 190, "Texture layer gradient end 2")
+    local portrait = Target(mock.portrait)
+    Expect(portrait, 150, "Background color")
+    Expect(portrait, 101, "Border custom color")
+    Expect(Target(mock._body.MSUFBorderEdges.left), 101, "Frame outline color")
+    local function Health(anchor, frame, background, fill)
+        local body = Target(anchor)
+        Rect(frame.hpBar, 100, 100, 100, 100)
+        Rect(frame.hpBarBG, 100, 100, 100, 100)
+        Rect(frame.hpBar:GetStatusBarTexture(), 100, 100, 60, 100)
+        Expect(body, 180, background)
+        Expect(body, 120, fill)
+    end
+    Health(mock.hpBG, mock._body, "Bar background tint", "Unified bar color")
+    state.ShowCategory("group")
+    w:RunTimers(500)
+    local group = state.groupBox._mock
+    local cell = group._cell
+    Expect(Target(cell.MSUFBorderEdges.top), 105, "Group Border Color")
+    Health(group, cell, "Background Color", "Health bar color")
+end
 Check(#mw.world.reported == 0, "menu reported errors")
 print("menu_colors_preview_regressions_smoke " .. flavor .. " " .. mode .. ": " .. checks .. " checks pass")

@@ -306,10 +306,21 @@ local castSection = assert(M.cache.opt_colors.sections.colors_castbar, client ..
 M.Widgets.EnsureSectionContent(castSection)
 castSection._msuf2CollapsibleEntry.SetOpenImmediate(true)
 mw:RunTimers()
-editorScope = "focus"
-ShowEditor()
 local FOCUS, FOCUS_KEY, FOCUS_COLOR = "castbar.focus_override.enabled", "general.focusCastbarOverrideEnabled",
     "castbar.focus_override.custom_color"
+if client == "Vanilla" then
+    -- A shared profile can have a Focus override from another client.
+    assert(not M.SupportsFrameScope("focus") and not M.EditorPilot.Open("focus"), "unexpected Vanilla Focus editor")
+    mw.env.MSUF_DB.general.focusCastbarOverrideEnabled = true
+    ShowPage()
+    assert(not PageEnabled(PageControl(FOCUS)), "unsupported Focus override accepted input")
+    assert(not PageEnabled(PageControl(FOCUS_COLOR)), "unsupported Focus color accepted input")
+    assert(mw.env.MSUF_DB.general.focusCastbarOverrideEnabled, "viewing Colors changed an imported Focus override")
+    print("menu_colors_editor_link_smoke Vanilla: shared controls, undo, gradients and unavailable Focus controls passed")
+    return
+end
+editorScope = "focus"
+ShowEditor()
 local focusPart, focusRow, focusAccess = EditorRow(FOCUS)
 local _, focusColorRow, focusColorAccess = EditorRow(FOCUS_COLOR)
 assert(focusRow.savedKey == FOCUS_KEY, client .. ": Focus override saves under " .. tostring(focusRow.savedKey))

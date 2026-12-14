@@ -218,6 +218,7 @@ local function ResetCastbarColors()
     g.castbarInterruptUnavailableColor = nil
     g.focusCastbarOverrideEnabled = false
     g.focusCastbarOverrideColor = nil
+    g.gcdBarColorEnabled, g.gcdBarColor = false, nil
     g.playerCastbarOverrideEnabled = false
     g.playerCastbarOverrideMode = "CLASS"
     ClearRGB(g, "playerCastbarOverride")
@@ -413,7 +414,7 @@ local function WritePlayerOverrideMode(record, key, value)
         ApplyCastbarColors()
     end
 end
-local function WriteFocusOverride(record, key, value)
+local function WriteCastOverride(record, key, value)
     record[key] = value and true or false
     ApplyCastbarColors()
 end
@@ -422,8 +423,17 @@ local PLAYER_OVERRIDE = { path = "castbar.player_override.enabled", label = "Pla
 local PLAYER_OVERRIDE_MODE = { path = "castbar.player_override.mode", label = "Mode", width = 190,
     values = Parts.ValueTextPairs "CLASS=Class color|CUSTOM=Custom color", get = PlayerOverrideMode, call = WritePlayerOverrideMode,
     enabled = function() return not not PlayerOverrideOn() end }
+local function FocusColorSupported() return M.SupportsFrameScope("focus") end
 local FOCUS_OVERRIDE = { path = "castbar.focus_override.enabled", label = "Focus override", get = FocusOverrideOn,
-    call = WriteFocusOverride }
+    call = WriteCastOverride, enabled = FocusColorSupported }
+local function GCDColorOn() return G().gcdBarColorEnabled == true end
+local function GCDColorSupported() return M.CastbarGCDBarSupported() end
+Parts.GCD_OVERRIDE = { path = "castbar.gcd_override.enabled", label = "Custom GCD color", get = GCDColorOn,
+    call = WriteCastOverride, enabled = GCDColorSupported }
+Parts.GCD_OVERRIDE_COLOR = TableColorRow("castbar.gcd_override.custom_color", "GCD color", "castbar",
+    "gcdBarColor", { .2, .75, 1 }, ApplyCastbarColors)
+Parts.GCD_OVERRIDE_COLOR.enabled = function() return GCDColorSupported() and GCDColorOn() end
+Parts.GCD_OVERRIDE_COLOR.turnOn = { "Custom GCD color", GCDColorOn }
 local PLAYER_OVERRIDE_COLOR = ColorRow("castbar.player_override.custom_color", "Custom color", "castbar", { 0, 0.6, 1 },
     function() return ApiRGB("GetPlayerCastbarOverrideColor", 0, 0.6, 1) end,
     function(r, g, b) if not ApiSetRGB("SetPlayerCastbarOverrideColor", r, g, b) then ApplyCastbarColors() end end)
@@ -432,7 +442,7 @@ PLAYER_OVERRIDE_COLOR.turnOn = { "Player override", PlayerOverrideOn }
 PLAYER_OVERRIDE_COLOR.value = { "Mode", "Custom color" }
 local FOCUS_OVERRIDE_COLOR = TableColorRow("castbar.focus_override.custom_color", "Focus interruptible cast color", "castbar",
     "focusCastbarOverrideColor", { 0.58, 0.52, 1 }, ApplyCastbarColors)
-FOCUS_OVERRIDE_COLOR.enabled = FocusOverrideOn
+FOCUS_OVERRIDE_COLOR.enabled = function() return FocusColorSupported() and FocusOverrideOn() end
 FOCUS_OVERRIDE_COLOR.turnOn = { "Focus override", FocusOverrideOn }
 -- Castbar Text Colors: one castbar's text at a time (CastDetailUnit); the target text exists beside the player's own.
 local function CastDetailColor(path, label, suffix)

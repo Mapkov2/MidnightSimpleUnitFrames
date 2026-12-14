@@ -434,12 +434,12 @@ function Build.BarColors(ctx, b)
         function(barColors) FillBarColors(ctx, barColors, stacked) end)
 end
 
-local function BuildFocusCastbarColor(ctx, castbar)
-    local switch, row = Parts.FOCUS_OVERRIDE, Parts.FOCUS_OVERRIDE_COLOR
-    local color = RowColorAt(ctx, castbar, row, 300, -440, 230)
+local function BuildCastOverride(ctx, castbar, switch, row, y)
+    local color = RowColorAt(ctx, castbar, row, 300, y, 230)
     local function Refresh() SetControlEnabled(color, row.enabled()) end
-    Owned(ValueSwitchAt(ctx, castbar, switch.label, 12, -440, 260, switch.get,
+    local toggle = Owned(ValueSwitchAt(ctx, castbar, switch.label, 12, y, 260, switch.get,
         { write = { source = G, call = switch.call, after = Refresh } }, Meta(switch.path)), "castbar")
+    if switch.enabled then SetControlEnabled(toggle, switch.enabled()) end
     M.TrackRefresh(ctx, Refresh)
 end
 
@@ -448,12 +448,13 @@ local CAST_AT = { { "SetInterruptibleCastColor", 12, -10 }, { "SetNonInterruptib
     { "SetInterruptFeedbackCastColor", 12, -82 }, { "SetCastbarTextColor", 360, -10 }, { "SetCastbarTargetNameColor", 360, -118 } }
 local CAST_GENERAL_AT = { { 12, -118 }, { 360, -46 }, { 360, -82 } }
 function Build.Castbar(ctx, b)
-    local castbar = ColorsSection(b, "colors_castbar", "Castbar Colors", 580, false)
+    local castbar = ColorsSection(b, "colors_castbar", "Castbar Colors", 618, false)
     local castW = castbar._msuf2Width or ctx.width or 720
     local castColors = Parts.CAST_COLORS
     for _, at in ipairs(CAST_AT) do RowColorAt(ctx, castbar, castColors[at[1]], at[2], at[3]) end
     for i, at in ipairs(CAST_GENERAL_AT) do RowColorAt(ctx, castbar, Parts.CAST_GENERAL_COLORS[i], at[1], at[2]) end
-    BuildFocusCastbarColor(ctx, castbar)
+    BuildCastOverride(ctx, castbar, Parts.FOCUS_OVERRIDE, Parts.FOCUS_OVERRIDE_COLOR, -440)
+    BuildCastOverride(ctx, castbar, Parts.GCD_OVERRIDE, Parts.GCD_OVERRIDE_COLOR, -478)
     LabelAt(castbar, "Player castbar override", 12, -170, 260, "GameFontNormal", T.colors.text)
     local overrideModeX, overrideModeW = 300, 190
     local overrideColorX = min(max(overrideModeX + overrideModeW + 36, floor(castW * 0.56)), castW - 236)
@@ -488,7 +489,7 @@ function Build.Castbar(ctx, b)
     RowColorAt(ctx, castbar, Parts.KICK_COLORS[1], 12, -310)
     RowColorAt(ctx, castbar, Parts.KICK_COLORS[2], 12, -346)
     RowColorAt(ctx, castbar, castColors.SetInterruptUnavailableCastColor, 12, -382)
-    ResetAt(castbar, Parts.CAST_RESET, 12, -506, 170)
+    ResetAt(castbar, Parts.CAST_RESET, 12, -544, 170)
     M.TrackRefresh(ctx, RefreshCastbarOverrideControls)
 
     local detail = ColorsSection(b, "colors_castbar_text", "Castbar text colors", 280, false)

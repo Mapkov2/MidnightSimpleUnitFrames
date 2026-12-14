@@ -866,6 +866,7 @@ local function RegisterCastContextFactories()
         { "castbarTargetNameR", "castbarTargetNameG", "castbarTargetNameB" })
     CastFactory("cast.player_override", "Player cast override", "GetPlayerCastbarOverrideColor", "SetPlayerCastbarOverrideColor", 0, 0.6, 1,
         { "playerCastbarOverrideR", "playerCastbarOverrideG", "playerCastbarOverrideB" })
+    TableFactory("cast.gcd_override", "GCD color", G, "gcdBarColor", .2, .75, 1, ApplyCastbarColors)
     TableFactory("cast.focus_override", "Focus interruptible cast color", G, "focusCastbarOverrideColor",
         0.58, 0.52, 1, ApplyCastbarColors)
     -- Castbar border/background: an API color that falls back to General, with an opacity.
@@ -1261,6 +1262,7 @@ for path, reference in pairs({
     ["general.castbarLatency"] = "cast.latency",
     ["castbar.player_override.custom_color"] = "cast.player_override",
     ["castbar.focus_override.custom_color"] = "cast.focus_override",
+    ["castbar.gcd_override.custom_color"] = "cast.gcd_override",
     ["table.kickReadyColor"] = "cast.kick_ready",
     ["table.kickNotReadyColor"] = "cast.kick_not_ready",
     ["api.SetInterruptUnavailableCastColor"] = "cast.interrupt_unavailable",

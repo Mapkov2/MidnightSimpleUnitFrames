@@ -78,7 +78,7 @@ Specs.Late(function()
     for _, rows in ipairs(C.DISPEL_ROWS) do Swatch(rows.color) end
     Swatches(C.PORTRAIT_COLORS)
     -- The castbar's own override colors and the text colors of the castbar its selector names.
-    Swatches({ C.PLAYER_OVERRIDE_COLOR, C.FOCUS_OVERRIDE_COLOR })
+    Swatches({ C.PLAYER_OVERRIDE_COLOR, C.FOCUS_OVERRIDE_COLOR, C.GCD_OVERRIDE_COLOR })
     Swatches(C.CAST_DETAIL_COLORS)
 end, { rows = { "menu2.opt.colors" } })
 
@@ -173,6 +173,7 @@ Specs.Late(function()
     Add("bar_gradient.scope.selector", Specs.ScopeSelectorTool)
     Override(C.PLAYER_OVERRIDE, "toggle")
     Override(C.FOCUS_OVERRIDE, "toggle", true)
+    Override(C.GCD_OVERRIDE, "toggle", true)
     Override(C.PLAYER_OVERRIDE_MODE, "dropdown")
 end, { rows = { "menu2.opt.colors" } })
 

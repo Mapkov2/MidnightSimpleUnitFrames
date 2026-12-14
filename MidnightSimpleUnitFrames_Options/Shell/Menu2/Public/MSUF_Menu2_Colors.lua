@@ -171,6 +171,7 @@ function CP.FinishColorRow(ctx, color, section, x, y, labelWidthOverride, swatch
         color._msuf2Title:SetPoint("TOPLEFT", section, "TOPLEFT", sx, sy)
         color._msuf2Title:SetWidth(labelWidth)
         color:SetSize(buttonWidth, 18)
+        color:SetHitRectInsets(-labelWidth - 12, 0, 0, 0)
         color:ClearAllPoints()
         color:SetPoint("TOPLEFT", section, "TOPLEFT", sx + labelWidth + 12, sy + 2)
         return color
