@@ -16,7 +16,7 @@
 
 local addonName, MSUF = ...
 
-local type, rawget, format, floor = type, rawget, string.format, math.floor
+local type, format = type, string.format
 
 local ExportPublic = MSUF.ExportPublic
 
@@ -27,7 +27,7 @@ local BRAND_SOFT = "|cffcce0ff"
 local MUTED = "|cffa8b4c7"
 local ACCENT = "|cffffd700"
 local STOP = "|r"
-local DOT = "\194\183"
+local DOT = "\194\183" -- Original separator in the legacy preview translation key only.
 local PREVIEW_BUILD_KEY = "|cffffd700MSUF 6.0 RC18|r \194\183 Built for WoW 12.1 PTR."
 local PREVIEW_AURAS_KEY = "|cffffd700Auras|r use Blizzard's native 12.1 system."
 local PREVIEW_THANKS_KEY = "|cff40ff40Thanks for testing!|r Report bugs on Discord or GitHub."
@@ -91,19 +91,6 @@ local function ClientInterface()
     return type(interface) == "number" and interface or nil
 end
 
---- The running client patch; Retail includes a nonzero patch component.
---- Other clients keep their existing major.minor greeting.
-local function ClientPatch()
-    local interface = ClientInterface()
-    if interface == nil then return "12.1" end
-    local patch = floor(interface / 10000) .. "." .. (floor(interface / 100) % 100)
-    local client = MSUF.Client
-    if client.IsRetail and not client.IsForever and interface % 100 > 0 then
-        return patch .. "." .. (interface % 100)
-    end
-    return patch
-end
-
 local function IsClientAtLeast(requiredMajor, requiredMinor)
     local interface = ClientInterface()
     if interface == nil then return false end
@@ -115,8 +102,8 @@ local function ReleaseSummaryLine(version)
     local interface = ClientInterface()
     if interface == nil or interface < RELEASE_SUMMARY.minInterface then return nil end
     return ACCENT .. "MSUF " .. version .. STOP .. " " .. MUTED
-        .. format(Tr("New features & changes: %d"), RELEASE_SUMMARY.features) .. " " .. DOT .. " "
-        .. format(Tr("Bug fixes: %d"), RELEASE_SUMMARY.fixes) .. " " .. DOT .. " "
+        .. format(Tr("New features & changes: %d"), RELEASE_SUMMARY.features) .. " - "
+        .. format(Tr("Bug fixes: %d"), RELEASE_SUMMARY.fixes) .. " - "
         .. format(Tr("Performance improvements: %d"), RELEASE_SUMMARY.performance) .. STOP
 end
 
@@ -137,15 +124,18 @@ local function WelcomeLines(warningOnly)
 
     local lines = { title }
     if IsMSUF60PreviewBuild(version) then
-        lines[#lines + 1] = MUTED .. PreviewBuildText() .. " " .. DOT .. " "
+        lines[#lines + 1] = MUTED .. PreviewBuildText() .. " - "
             .. PlainText(PREVIEW_AURAS_KEY) .. STOP
         if not warningOnly then
             lines[#lines + 1] = MUTED .. PlainText(PREVIEW_THANKS_KEY) .. STOP
         end
     else
-        lines[#lines + 1] = BRAND_SOFT .. format(Tr("Welcome to Patch %s"), ClientPatch()) .. STOP
-            .. " " .. MUTED .. DOT .. STOP
-            .. " " .. BRAND .. Tr("Thank you for using MSUF.") .. STOP
+        local patch = MSUF.Client.GameVersion
+        local thanks = BRAND .. Tr("Thank you for using MSUF.") .. STOP
+        if patch then
+            thanks = BRAND_SOFT .. format(Tr("Welcome to Patch %s"), patch) .. STOP .. " - " .. thanks
+        end
+        lines[#lines + 1] = thanks
         local summary = not warningOnly and ReleaseSummaryLine(version) or nil
         if summary then lines[#lines + 1] = summary end
     end

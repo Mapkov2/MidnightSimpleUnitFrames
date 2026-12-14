@@ -70,9 +70,10 @@ if isForever then
     isRetail, isVanilla, isMists, isTBC = true, false, false, false
 end
 
-local interfaceNumber
+local gameVersion, gameBuild, interfaceNumber
 if type(GetBuildInfo) == "function" then
-    interfaceNumber = tonumber((select(4, GetBuildInfo())))
+    local version, build, _, interface = GetBuildInfo()
+    gameVersion, gameBuild, interfaceNumber = version, build, tonumber(interface)
 end
 
 local Client = {}
@@ -80,6 +81,8 @@ MSUF.Client = Client
 -- The interface number of the running build, read once above. Nothing else may
 -- call GetBuildInfo for it: the value cannot change while the client runs.
 Client.Interface = interfaceNumber
+-- The client reports its own patch string, including trailing zeros.
+Client.GameVersion = type(gameVersion) == "string" and gameVersion ~= "" and gameVersion or nil
 Client.Flavor = isVanilla and "Vanilla" or isMists and "Mists" or isTBC and "TBC"
     or isRetail and "Mainline" or "Unknown"
 Client.IsRetail = isRetail
@@ -412,10 +415,7 @@ function Client.DescribeLines()
             break
         end
     end
-    local version, build
-    if type(GetBuildInfo) == "function" then
-        version, build = GetBuildInfo()
-    end
+    local version, build = gameVersion, gameBuild
     lines[#lines + 1] = "Project " .. tostring(projectID) .. " (" .. projectName .. "), build "
         .. tostring(version) .. " (" .. tostring(build) .. "), interface " .. tostring(interfaceNumber)
     lines[#lines + 1] = "TOC X-MSUF-Client " .. ((tocFlavor ~= nil and tocFlavor ~= "") and tocFlavor or "none")
