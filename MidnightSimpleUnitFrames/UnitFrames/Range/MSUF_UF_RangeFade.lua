@@ -85,10 +85,26 @@ local ENEMY_SPELLS = {
   WARRIOR = { 355, 100, 5246 },
 }
 
-local FOREVER_WARLOCK_TARGET_SPELLS = {
-  25307, 11661, 11660, 11659, 7641, 1106, 1088, 705, 695, 686, -- Shadow Bolt, highest rank first
-  11700, 11699, 7651, 709, 699, 689, -- Shorter-range Drain Life fallback
-}
+local Forever = {}
+if IS_FOREVER then
+  Forever.swingRange = C_SwingTimer and C_SwingTimer.IsTargetWithinSwingRange
+  Forever.mainHand = Enum and Enum.PlayerSwingType and Enum.PlayerSwingType.MainHand
+  Forever.warlock = {
+    25307, 11661, 11660, 11659, 7641, 1106, 1088, 705, 695, 686, -- Shadow Bolt, highest rank first
+    11700, 11699, 7651, 709, 699, 689, -- Shorter-range Drain Life fallback
+  }
+
+  -- Charge and Auto Shot both have a minimum range. Keep other units on
+  -- their normal class probes and pair only the current target's checks.
+  Forever.charge = { 11578, 6178, 100 }
+  Forever.warriorClose = { 5246, 355, 1715, 772, 78 } -- Shout reaches across Charge's minimum, then melee.
+  Forever.hunterClose = {
+    19503, -- Scatter Shot
+    14268, 14267, 2974, -- Wing Clip
+    14266, 14265, 14264, 14263, 14262, 14261, 14260, 2973, -- Raptor Strike
+  }
+  Forever.scareBeast = { 14327, 14326, 1513 }
+end
 
 local FRIENDLY_SPELLS = {
   DRUID = { 774, 8936 },
@@ -184,7 +200,7 @@ local function SpellOverrideID(spellID)
     return cached or nil
   end
   local overrideID = GetOverrideSpell(spellID)
-  if type(overrideID) == "number" and overrideID > 0 and overrideID ~= spellID then
+  if issecretvalue(overrideID) ~= true and type(overrideID) == "number" and overrideID > 0 and overrideID ~= spellID then
     spellOverrideCache[spellID] = overrideID
     return overrideID
   end
@@ -230,6 +246,30 @@ local function PickFirstKnown(list)
   return nil
 end
 
+function Forever.PickTargetSpell(class, defaultSpell)
+  Forever.close, Forever.gap, Forever.minimum = nil, nil, nil
+  if class == "WARLOCK" then
+    return PickFirstKnown(Forever.warlock) or defaultSpell
+  end
+  local ranged
+  if class == "WARRIOR" then
+    ranged = PickFirstKnown(Forever.charge)
+    if ranged then Forever.close = PickFirstKnown(Forever.warriorClose) end
+  elseif class == "HUNTER" and defaultSpell then
+    ranged = defaultSpell
+    Forever.close = PickFirstKnown(Forever.hunterClose)
+    -- Only a positive answer from this creature-specific spell is useful.
+    if Forever.close ~= 19503 then Forever.gap = PickFirstKnown(Forever.scareBeast) end
+  end
+  if not ranged then return defaultSpell end
+  -- One state per effective spell. Seeding the base and its replacement
+  -- separately would leave a stale hit when only the replacement updates.
+  Forever.minimum = true
+  Forever.close = SpellOverrideID(Forever.close) or Forever.close
+  Forever.gap = SpellOverrideID(Forever.gap) or Forever.gap
+  return SpellOverrideID(ranged) or ranged
+end
+
 local function PickKnownSet(list, dest)
   WipeTable(dest)
   local first
@@ -259,6 +299,7 @@ local RebuildSpells = (function()
   return function()
     local prevBuilt = spellsBuilt
     local prevEnemy, prevTargetEnemy = enemySpell, targetEnemySpell
+    local prevClose, prevGap = Forever.close, Forever.gap
     local prevFriendly, prevRes, prevTargetFriendly = friendlySpell, resSpell, targetFriendlySpell
     WipeTable(prevFriendlySet)
     for spellID in pairs(targetFriendlySpells) do prevFriendlySet[spellID] = true end
@@ -271,9 +312,7 @@ local RebuildSpells = (function()
       _, class = UnitClass("player")
     end
     enemySpell = PickFirstKnown(ENEMY_SPELLS[class])
-    -- Use the ranked Forever probe for the current target's spell events.
-    local foreverProbe = IS_FOREVER and class == "WARLOCK" and PickFirstKnown(FOREVER_WARLOCK_TARGET_SPELLS)
-    targetEnemySpell = foreverProbe or enemySpell
+    targetEnemySpell = IS_FOREVER and Forever.PickTargetSpell(class, enemySpell) or enemySpell
     friendlySpell = PickFirstKnown(FRIENDLY_SPELLS[class])
     resSpell = PickFirstKnown(RES_SPELLS[class])
     targetFriendlySpell = PickKnownSet(TARGET_FRIENDLY_SPELLS[class], targetFriendlySpells) or friendlySpell
@@ -281,13 +320,14 @@ local RebuildSpells = (function()
     local changed = prevBuilt ~= true
       or enemySpell ~= prevEnemy
       or targetEnemySpell ~= prevTargetEnemy
+      or Forever.close ~= prevClose or Forever.gap ~= prevGap
       or friendlySpell ~= prevFriendly
       or resSpell ~= prevRes
       or targetFriendlySpell ~= prevTargetFriendly
       or not SameSpellSet(prevFriendlySet, targetFriendlySpells)
     if GetOverrideSpell then
       if OverrideChanged(enemySpell) then changed = true end
-      if OverrideChanged(targetEnemySpell) then changed = true end
+      if OverrideChanged(targetEnemySpell) or OverrideChanged(Forever.close) or OverrideChanged(Forever.gap) then changed = true end
       if OverrideChanged(friendlySpell) then changed = true end
       if OverrideChanged(resSpell) then changed = true end
       if OverrideChanged(targetFriendlySpell) then changed = true end
@@ -430,14 +470,31 @@ local function TargetUnitRange()
   return nil, false
 end
 
+-- A failed minimum-range check is ambiguous. Only a positive short-range
+-- answer can correct it. Leave swing event ownership with the swing bars.
+local function TargetSpellResult()
+  if targetInRange > 0 or targetChecked == 0 then return true end
+  if not Forever.minimum or targetStates[targetEnemySpell] ~= false then return false end
+  if not UnitCanAttack or PlainBool(UnitCanAttack("player", "target")) ~= true then return false end
+  -- Duel distance covers the gap between melee and the minimum range.
+  if CheckInteractDistance and not MSUF.Util.InCombat() then
+    if PlainBool(CheckInteractDistance("target", 3)) == true then return true end
+  end
+  if Forever.swingRange and Forever.mainHand then
+    return PlainBool(Forever.swingRange(Forever.mainHand)) == true
+  end
+  return false
+end
+
 local function TargetRange(existsKnown)
   if existsKnown ~= true and not UnitExistsPlain("target") then return nil end
   local inRange, checked = TargetUnitRange()
   if issecretvalue(checked) == true then
-    return inRange, checked, targetChecked <= 0 or targetInRange > 0
+    return inRange, checked, TargetSpellResult()
   end
   if checked then return inRange, checked end
-  if targetChecked > 0 then return targetInRange > 0 end
+  if targetChecked > 0 then return TargetSpellResult() end
+  if Forever.minimum then return nil end
   if CLASSIC_TARGET_SAMPLING then return DirectRange("target") end
   local frame = FrameForUnit("target")
   return frame and frame._msufRangeInRange
@@ -523,8 +580,7 @@ local function CancelTargetRetry()
   Scheduler.CancelScheduled(TARGET_RETRY_KEY)
 end
 
-local function TargetSetState(spellID, inRange)
-  local newState = inRange == true
+local function TargetSetState(spellID, newState)
   local old = targetStates[spellID]
   if old == nil then
     targetStates[spellID] = newState
@@ -584,21 +640,35 @@ SyncTargetSpells = function()
   else
     AddTargetWantedSpell(targetFriendlySpell)
   end
-  AddTargetWantedSpell(targetEnemySpell)
+  if Forever.minimum then
+    targetWanted[targetEnemySpell] = true
+    if Forever.close then targetWanted[Forever.close] = "near" end
+    if Forever.gap then targetWanted[Forever.gap] = "near" end
+  else
+    AddTargetWantedSpell(targetEnemySpell)
+  end
   AddTargetWantedSpell(resSpell)
 
+  local changed = false
   for spellID in pairs(targetRegistered) do
     if not targetWanted[spellID] then
       EnableSpellRangeCheck(spellID, false)
       targetRegistered[spellID] = nil
       TargetRemoveState(spellID)
+      changed = true
     end
   end
-  for spellID in pairs(targetWanted) do
+  for spellID, kind in pairs(targetWanted) do
     if not targetRegistered[spellID] then
-      targetRegistered[spellID] = true
+      targetRegistered[spellID] = kind
       EnableSpellRangeCheck(spellID, true)
+      changed = true
     end
+  end
+  -- A surviving melee result must not prevent seeding a newly learned rank.
+  if changed and Forever.minimum then
+    TargetClearStates()
+    if targetRetryStep then CancelTargetRetry() end
   end
 end
 
@@ -608,6 +678,15 @@ local function RetryTargetRange()
   if not step or targetChecked > 0 then return end
   local frame = ActiveTargetFrame()
   if frame then TargetRefresh(false, frame, step + 1) end
+end
+
+function Forever.QueueRetry(step)
+  local delay = TARGET_RETRY_DELAYS[step]
+  if delay and targetRegistered[targetEnemySpell]
+    and UnitCanAttack and PlainBool(UnitCanAttack("player", "target")) == true then
+    targetRetryStep = step
+    Scheduler.ScheduleAfter(TARGET_RETRY_KEY, delay, RetryTargetRange)
+  end
 end
 
 TargetRefresh = function(force, activeFrame, retryStep)
@@ -633,7 +712,7 @@ TargetRefresh = function(force, activeFrame, retryStep)
   end
 
   if IsSpellInRange then
-    for spellID in pairs(targetRegistered) do
+    for spellID, kind in pairs(targetRegistered) do
       local result
       if IS_FOREVER then
         -- The native Forever Auto Shot check uses the implicit current target.
@@ -641,7 +720,8 @@ TargetRefresh = function(force, activeFrame, retryStep)
       else
         result = SpellRange(spellID, "target")
       end
-      if result ~= nil then
+      -- A miss from a short spell cannot resolve an unknown ranged check.
+      if result ~= nil and (result or kind ~= "near") then
         TargetSetState(spellID, result)
       end
     end
@@ -649,20 +729,14 @@ TargetRefresh = function(force, activeFrame, retryStep)
   -- An armed spell can return nil as the target becomes available. Retry
   -- an unresolved enemy briefly, then leave further updates to range events.
   if IS_FOREVER and targetChecked == 0 then
-    local step = retryStep or 1
-    local delay = TARGET_RETRY_DELAYS[step]
-    if delay and targetRegistered[targetEnemySpell]
-      and UnitCanAttack and PlainBool(UnitCanAttack("player", "target")) == true then
-      targetRetryStep = step
-      Scheduler.ScheduleAfter(TARGET_RETRY_KEY, delay, RetryTargetRange)
-    end
+    Forever.QueueRetry(retryStep or 1)
   end
   if checkedSecret then
-    ApplyMul(frame, inRange, force, checked, targetChecked <= 0 or targetInRange > 0)
+    ApplyMul(frame, inRange, force, checked, TargetSpellResult())
     return true
   end
   if targetChecked > 0 then
-    ApplyMul(frame, targetInRange > 0, force)
+    ApplyMul(frame, TargetSpellResult(), force)
     return true
   end
   if CLASSIC_TARGET_SAMPLING then
@@ -684,34 +758,37 @@ local function ApplyTargetRegisteredRange(force)
     ApplyMul(frame, nil, force)
     return false
   end
-  -- Native checkedRange selects the group range or the spell fallback. Update
-  -- only the fallback here; do not overwrite native data or re-query the unit.
+  -- Native checkedRange selects group range or the spell fallback. Only
+  -- update the fallback here, preserving the native group result.
   if frame._msufRangeBooleanActive == true and UF.UpdateRangeBooleanFallback then
-    return UF.UpdateRangeBooleanFallback(frame, targetChecked <= 0 or targetInRange > 0, force)
+    return UF.UpdateRangeBooleanFallback(frame, TargetSpellResult(), force)
   end
   if targetChecked > 0 then
-    ApplyMul(frame, targetInRange > 0, force)
+    ApplyMul(frame, TargetSpellResult(), force)
     return true
   end
   EvaluateUnit("target", force, true)
   return true
 end
 
-local function SpellIdentifierToID(spellIdentifier)
-  local id = tonumber(spellIdentifier)
-  if not id and GetSpellIDForSpellIdentifier then
-    id = GetSpellIDForSpellIdentifier(spellIdentifier)
-  end
-  return id
-end
-
 local function OnTargetSpellRange(spellIdentifier, isInRange, checksRange)
-  local spellID = SpellIdentifierToID(spellIdentifier)
-  if not (spellID and targetRegistered[spellID]) then return end
-  if checksRange then
+  if issecretvalue(spellIdentifier) or issecretvalue(checksRange) or issecretvalue(isInRange) then return end
+  local spellID = tonumber(spellIdentifier)
+  if not spellID and GetSpellIDForSpellIdentifier then
+    spellID = GetSpellIDForSpellIdentifier(spellIdentifier)
+    if issecretvalue(spellID) then return end
+  end
+  local kind = spellID and targetRegistered[spellID]
+  if not kind or not activeUnits.target then return end
+  -- Duplicate spell events cannot change the aggregate. Avoid repeating
+  -- both the native distance probes and the alpha application.
+  if checksRange and targetStates[spellID] == isInRange then return end
+  if checksRange and (isInRange or kind ~= "near") then
     TargetSetState(spellID, isInRange == true)
   else
+    local lostNear = kind == "near" and targetStates[spellID] == true
     TargetRemoveState(spellID)
+    if lostNear and targetChecked == 0 then Forever.QueueRetry(1) end
   end
   ApplyTargetRegisteredRange()
 end
@@ -1192,11 +1269,8 @@ local function DriverOnEvent(source, event, unit, a, b, c)
   end
 
   if event == "PLAYER_STARTED_MOVING" or event == "PLAYER_STOPPED_MOVING" then
-    -- Movement changes the sampling cadence, not poll membership. Honor a
-    -- membership change already dirtied by lifecycle/config work, but do not
-    -- rebuild every active unit just because the player crossed a movement
-    -- edge. Defer that rebuild's scheduler arm so this path creates at most one
-    -- timer after the immediate evaluations below.
+    -- Movement changes cadence. Rebuild dirty membership only, then arm
+    -- once after the immediate evaluations below.
     local pollSetRebuilt = false
     if pollSetDirty then
       RebuildPollSet(true)
@@ -1267,6 +1341,8 @@ local function DriverOnEvent(source, event, unit, a, b, c)
     or event == "PLAYER_REGEN_ENABLED" then
     if event == "PLAYER_ENTERING_WORLD" then
       RebuildSpells()
+    elseif Forever.minimum then
+      MSUF.Util.InCombat(event)
     end
     EvaluateAll(true, IS_FOREVER and event == "PLAYER_ENTERING_WORLD")
   elseif unit and activeUnits[unit] then
