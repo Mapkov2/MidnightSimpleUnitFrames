@@ -545,7 +545,14 @@ end
 
 local function ApplyRefreshFrame(frame, _, frameKind, kind, mask, applyMask)
   if kind and kind ~= frameKind then return nil end
-  return ApplyFrameDirty(frame, frameKind, mask, "MSUF_GF_REFRESH_VISUALS", applyMask)
+  local applied = ApplyFrameDirty(frame, frameKind, mask, "MSUF_GF_REFRESH_VISUALS", applyMask)
+  -- Reused headers skip the adapter's initial shape pass. Rebind after the
+  -- visual elements have set their textures, including a switch to square.
+  if applied and (applyMask == true or applyMask.Health or applyMask.Power) then
+    local rounded = MSUF.Public.RoundedUF_OnGroupFrameApplied
+    if rounded then rounded(frame, frameKind) end
+  end
+  return applied
 end
 
 local MaskHas = MSUF.Require("MSUF_UF_MaskHas", "UnitFrames/Engine/Group/MSUF_UF_Group_Runtime.lua")
