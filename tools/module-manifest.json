@@ -7002,6 +7002,14 @@
     },
     {
       "path": "MidnightSimpleUnitFrames/Game/Shared/UnitFrames/MSUF_UF_ThreatText.lua",
+      "reviews": {
+        "tools/client-boot-globals.tsv": [
+          "UnitThreatPercentageOfLead\tVanilla,TBC,Forever\tunit\tTank lead in Blizzard_UnitFrame Mainline/UnitFrame.lua:1033 (Forever 733304dd) and Classic/UnitFrame.lua:944 (Era 7ad9be45, TBC 2e340829)"
+        ],
+        "tools/lua-global-reads.tsv": [
+          "UnitThreatPercentageOfLead\tunit\tBlizzard tank lead percentage reviewed in client-boot-globals.tsv (Vanilla,TBC,Forever)"
+        ]
+      },
       "clients": [
         "Mainline",
         "Forever",
