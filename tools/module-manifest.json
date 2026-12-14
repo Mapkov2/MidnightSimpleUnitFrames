@@ -13517,6 +13517,11 @@
     },
     {
       "path": "MidnightSimpleUnitFrames/UnitFrames/Range/MSUF_UF_RangeFade.lua",
+      "reviews": {
+        "tools/client-boot-globals.tsv": [
+          "C_SwingTimer\tForever\tnamespace\tGethe forever 733304dd Blizzard_SwingTimer.toc loads Blizzard_SwingTimer.lua:421 for target swing range"
+        ]
+      },
       "clients": [
         "Mainline",
         "Forever",

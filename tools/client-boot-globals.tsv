@@ -190,3 +190,6 @@ GetInternalFontPathByKey	*	namespace	Optional existing legacy font alias, prefer
 canaccessvalue	*	secret	Optional access check cached by Theme; guarded by type before use, with issecretvalue fallback
 GetPVPTimer	Forever	api	Gethe forever bebcb6bf309cf41b41bd74f8ca651e6a105b2676; Blizzard_UnitFrame.toc loads Mainline/PlayerFrame.lua timer call and Camelot/PlayerFrame.lua presentation
 UnitThreatPercentageOfLead	Vanilla,TBC,Forever	unit	Tank lead in Blizzard_UnitFrame Mainline/UnitFrame.lua:1033 (Forever 733304dd) and Classic/UnitFrame.lua:944 (Era 7ad9be45, TBC 2e340829)
+C_SwingTimer	Forever	namespace	Gethe forever 733304dd Blizzard_SwingTimer.toc loads Blizzard_SwingTimer.lua:421 for target swing range
+GetMirrorTimerInfo	*	api	MirrorTimer source: verified loaded native call sites on live, forever, classic_era, classic_anniversary and classic (2026-11-10)
+GetMirrorTimerProgress	*	api	MirrorTimer source: verified loaded native call sites on all five client branches (2026-11-10)
