@@ -1185,6 +1185,10 @@ local function PrepareFrozenDispelOverlayMask(f, region, owner)
   return true
 end
 
+-- Health tints initialize with their native AuraButton, sometimes before
+-- the optional visual callbacks are installed. Never retain their masks.
+Kit.PrepareFrozenHealthMask = PrepareFrozenDispelOverlayMask
+
 -- MSUF-owned overlays and previews never enter Blizzard's forbidden native
 -- display-element path, so they continue using the normal mutable mask cache.
 -- The surface mask anchor for a texture another module asks to clip.

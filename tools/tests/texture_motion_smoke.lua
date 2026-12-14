@@ -99,6 +99,48 @@ conf.healthTenths, conf.powerTenths = true, false
 Apply()
 assert(hp._msufTenths == grid and grid:IsShown() and not mana:IsShown())
 
+-- An aura tint follows the rectangular HP fill. The native button must
+-- already have its own silhouette before Blizzard seals the descendants.
+if flavor == "Forever" or flavor == "Mainline" then
+    local spells = w.core.MSUF_Auras3.SpellIndicators
+    local attached, methods = {}, w.h.widgets.Methods
+    local add, remove = methods.AddMaskTexture, methods.RemoveMaskTexture
+    function methods:AddMaskTexture(mask) attached[self] = mask end
+    function methods:RemoveMaskTexture(mask) if attached[self] == mask then attached[self] = nil end end
+    local effect = { type = "healthtint", color = { .72, .30, .20, .24 } }
+    local function Tint()
+        local owner = w.env.CreateFrame("Frame", nil, frame)
+        function owner:AddPandemicRegion(region)
+            self.onHandoff = attached[self._msufA3SpellIndicatorHealthTint]
+        end
+        assert(spells.BindPandemicFrameEffect(owner, effect, frame))
+        return owner, assert(owner._msufA3SpellIndicatorHealthTint)
+    end
+    local square = Tint()
+    assert(not square.onHandoff)
+    for _, shape in ipairs({ "SLANTED", "ROUNDED" }) do
+        conf.frameBarShape, conf.slantedBarDirection = shape, "LEFT_DOWN"
+        local owner, tint = Tint()
+        local mask = assert(owner.onHandoff, "aura tint overflows " .. shape)
+        assert(mask.texture == kit.SurfaceMaskPath(frame))
+        assert(tint.allPoints == hp:GetStatusBarTexture())
+        assert(mask.allPoints == (kit.RoundedPowerBarsEnabled(frame) and kit.PowerIsEmbedded(frame) and frame or hp))
+        assert(not (frame._msufRUF_ClipRequests and frame._msufRUF_ClipRequests[tint]))
+        assert(spells.BindPandemicFrameEffect(owner, effect, frame) and attached[tint] == mask)
+    end
+    locked = true
+    local late = w.env.CreateFrame("Frame", nil, frame)
+    function late:AddPandemicRegion() error("unmasked combat tint") end
+    assert(not spells.BindPandemicFrameEffect(late, effect, frame))
+    assert(frame._msufA3PendingTintMask and not late._msufA3SpellIndicatorHealthTint:IsShown())
+    locked = false
+    local fresh = Tint()
+    assert(fresh.onHandoff)
+    frame._msufA3PendingTintMask = nil
+    methods.AddMaskTexture, methods.RemoveMaskTexture = add, remove
+    conf.frameBarShape = "SQUARE"
+end
+
 local container = w.env.CreateFrame("Frame", nil, frame)
 local bar = w.env.CreateFrame("StatusBar", nil, container)
 local cp = { container = container, bars = {bar}, modeDescriptor = {}, currentMax = 1 }

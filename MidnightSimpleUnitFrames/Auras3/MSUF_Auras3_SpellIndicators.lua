@@ -439,7 +439,7 @@ function Runtime.Apply(root, slotRoot, parentFrame, forceRecreate)
     if not (root and Runtime.IsRoot(slotRoot)) then return nil end
     local deps = D()
     local key = slotRoot.rootKey or "SpellIndicators"
-    local structuralSignature = slotRoot._msufA3StructuralSignature
+    local structuralSignature = deps.NativeOwnerSignature(slotRoot, parentFrame)
     local layoutSignature = slotRoot._msufA3LayoutSignature
     local current = deps.ReviveContainer(root, key, root[key], structuralSignature, RetireSlotRoot, parentFrame, forceRecreate)
     if forceRecreate ~= true and current and current._msufA3StructuralSignature == structuralSignature then
