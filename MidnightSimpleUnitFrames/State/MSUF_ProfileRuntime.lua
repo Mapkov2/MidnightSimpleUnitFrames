@@ -149,6 +149,10 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
     if MSUF_ProfileIO_DeferPostProfileRuntimeApply(reason, applyAll) then
         return
     end
+    -- Importing into a new profile first switches to its factory defaults.
+    -- Merge that intermediate aura pass with the final profile on the next frame.
+    local auras = MSUF.MSUF_Auras3
+    if reason == "PROFILE_SWITCH" and auras and auras.QueueProfileRefresh then auras.QueueProfileRefresh() end
     MSUF_ProfileIO_RebaseHistory()
     if MSUF.ProfileVariants then MSUF.ProfileVariants.ResolveCurrent() end
     if MSUF.ProfileSync then MSUF.ProfileSync.Activate()
@@ -204,7 +208,6 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
     if MSUF.ProfileFields and MSUF.ProfileFields.ApplyExternal then MSUF.ProfileFields.ApplyExternal(reason) end
     -- Icon skins painted outside the aura runtime (MSUF_HostAPI.GetIconSkins)
     -- follow the new profile's default skin.
-    local auras = MSUF.MSUF_Auras3
     if auras and auras.IconSkins then auras.IconSkins.NotifyChanged("profile") end
     MSUF_ProfileIO_CheckLocaleReload()
 end

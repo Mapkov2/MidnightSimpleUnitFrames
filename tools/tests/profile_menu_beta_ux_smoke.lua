@@ -41,7 +41,7 @@ local switch = assert(Find(entry.wrapper, "Switch profile"))
 local switchButton = switch:GetObjectType() == "Button" and switch or switch:GetParent()
 local hero = switchButton:GetParent()
 assert(not Find(hero, "Export backup"), "old one-click export shortcut is still present")
-local link = assert(Find(hero, "Import and export"), "import/export shortcut is missing")
+local link = assert(Find(hero, "Import & Export"), "import/export shortcut is missing")
 assert(Find(hero, "Active profile") and not Find(hero, "ACTIVE PROFILE") and not Find(hero, "P"),
     "the hero still shows the upper-case label or the placeholder mark")
 local linkButton = link:GetObjectType() == "Button" and link or link:GetParent()

@@ -719,7 +719,7 @@ function ProfilesPage.Hero(state)
     safetyPill:SetPoint("TOPLEFT", hero, "TOPLEFT", heroPillX, compactHero and -132 or -64)
 
     local heroTransfer = AP.Row(nil, hero, { "button", "advancedprofiles.heroExport.5", nil,
-        { "Import and export", 168, T.controlHeights.buttonHero, { noSearch = true } } })
+        { "Import & Export", 168, T.controlHeights.buttonHero, { noSearch = true } } })
     local heroSwitch = AP.Row(nil, hero, { "button", "advancedprofiles.heroSwitch.6", nil,
         { "Switch profile", 168, T.controlHeights.buttonHero, { noSearch = true } } })
     heroTransfer._msuf2HeightRole, heroSwitch._msuf2HeightRole = "buttonHero", "buttonHero"
@@ -745,6 +745,7 @@ function ProfilesPage.Hero(state)
         local current = state.current
         if current and W.FocusCollapsibleSection then W.FocusCollapsibleSection(current, { flash = true }) end
     end)
+    AddProfileTooltip(heroTransfer, "Import & Export", "Paste the full profile string here, or use Export to create a string to copy.")
     AddProfileTooltip(heroSwitch, "Switch profile", "Opens Profile Management. Profile switching is blocked during combat.")
     state.activeName, state.heroSwitch = activeName, heroSwitch
     state.profileCountPill, state.specStatePill, state.safetyPill = profileCountPill, specStatePill, safetyPill
@@ -1677,7 +1678,7 @@ function ProfilesPage.ImportSection(state)
         state.io = io
         TrackImportBadges(state, io)
     end
-    state.b:LazyCollapsibleSection("profiles_io", "Import and export", state.ioWide and 504 or 866, false, function(io)
+    state.b:LazyCollapsibleSection("profiles_io", "Import & Export", state.ioWide and 504 or 866, false, function(io)
         ProfilesPage.ImportExport(state, io)
         ProfilesPage.ImportActions(state)
     end, { shell = Shell, deferOpen = true })
