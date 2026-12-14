@@ -511,10 +511,26 @@ local function DisableBlizzardFrames()
         HandleFrame(_G.FocusFrame, nil, "focus")
     end
 
-    if ShouldHideBlizzardUnitFrame("boss") then
+    local hideBoss = ShouldHideBlizzardUnitFrame("boss")
+    if hideBoss then
         HandleFrame(_G.BossTargetFrameContainer, nil, "boss")
         for i = 1, MAX_BOSS_FRAMES do
             HandleFrame(_G["Boss" .. i .. "TargetFrame"], true, "boss")
+        end
+    end
+
+    -- 12.2 can use the compact boss system instead of BossTargetFrameContainer.
+    -- Blizzard still owns its shown state, pooled members and events.
+    local compactBoss = MSUF.Optional("BossFrameContainer")
+    if compactBoss then
+        if not hideBoss then
+            looseFrames[compactBoss] = nil
+        elseif InCombatLockdown and InCombatLockdown() then
+            looseFrames[compactBoss] = true
+            EnsureWatcher():RegisterEvent("PLAYER_REGEN_ENABLED")
+        else
+            local parent = HiddenParent()
+            if compactBoss:GetParent() ~= parent then compactBoss:SetParent(parent) end
         end
     end
 

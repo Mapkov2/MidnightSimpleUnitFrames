@@ -2450,6 +2450,11 @@
       ]
     },
     {
+      "test": "tools/tests/compact_boss_suppression_smoke.lua",
+      "phase": "runtime",
+      "clients": ["Mainline"]
+    },
+    {
       "test": "tools/tests/castbar_outer_providers.lua",
       "phase": "runtime"
     },
