@@ -237,6 +237,19 @@ local function CheckStopIdentity(secret)
     world.casting.player = nil
     Stop("player", "current-guid", 737, secret)
     world:Advance(0.8)
+    env.MSUF_DB.general.castbarPlayerShowTargetName = true
+    world.core.Require("MSUF_Castbars_OnSettingsChanged", "overlapping channel test")()
+    Start(745)
+    world:StartChannel("player", "Overlapping channel", 3, 746)
+    world:Fire(frame, "UNIT_SPELLCAST_CHANNEL_START", world:Payload("UNIT_SPELLCAST_CHANNEL_START", "player", 746))
+    world:Fire(frame, "UNIT_SPELLCAST_SUCCEEDED", "player", "current-guid", 133, 745)
+    world.casting.player = nil
+    world:Fire(frame, "UNIT_SPELLCAST_CHANNEL_UPDATE", world:Payload("UNIT_SPELLCAST_CHANNEL_UPDATE", "player", 746))
+    Check(frame.MSUF_isChanneled and frame._msufActiveCastBarID == 746, "missing overlapping channel")
+    world.channeling.player = nil
+    world:Fire(frame, "UNIT_SPELLCAST_INTERRUPTED", "player", nil, nil, nil, 746)
+    Check(frame.interruptFeedbackEndTime and frame:IsShown(), "outgoing success masked the next channel's interrupt")
+    world:Advance(0.8)
     -- Idle duplicate stops have nothing to confirm.
     Stop("player", "old-guid", nil, true)
     Check(not frame._msufSoftResyncPending, "idle STOP scheduled a resync")

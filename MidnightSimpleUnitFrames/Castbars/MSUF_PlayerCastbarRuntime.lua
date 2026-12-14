@@ -893,6 +893,10 @@ local function ApplyActiveCast(
     frame.interruptFeedbackEndTime = nil
     frame.interrupted = nil
     frame.MSUF_castActive = true
+    if frame._msufCastSucceeded and (isChannel or frame._msufActiveCastUnit ~= unit
+        or not ActiveStopIdentityMatches(frame, castGUID, castBarID)) then
+        frame._msufCastSucceeded = nil
+    end
     frame._msufActiveCastUnit = unit
     frame._msufChanNilSince = nil
     frame._msufCastNilSince = nil
