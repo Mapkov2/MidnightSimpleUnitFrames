@@ -77,6 +77,11 @@ local function Progress(scene)
   frame.statusBar:SetMinMaxValues(0, total)
   frame.statusBar:SetValue((down and (1 - fraction) or fraction) * total)
   C.Driver.UpdateCastTimeText_FromStatusBar(frame)
+  if sample.interrupted then
+    if frame.statusBar._msufGlowApplied then C.Utils.ResetCastbarGlowFade(frame) end
+  else
+    C.Utils.ApplyCastbarGlowFade(frame, (1 - fraction) * total, total)
+  end
   return fraction, total
 end
 
@@ -161,7 +166,7 @@ function Surface.Paint(scene)
   if not frame:IsShown() then C.Style.Fade.Show(frame) end
 end
 
---- Light clock/sample tick: progress and time text only; the layout of the last full paint stands.
+--- Light clock/sample tick: progress, glow and time text only; the layout of the last full paint stands.
 function Surface.Tick(scene)
   Progress(scene)
 end

@@ -57,7 +57,7 @@ Paint()
 assert(art.name:IsShown(), "restored spell name did not restore its panel")
 
 -- Drive real controls while animation is stopped: setters must repaint immediately.
-local ui = assert(M.cache.uf_editor.editorUI)
+local ui = assert(M.cache.frame_defaults.editorUI)
 local row
 for _, setting in ipairs(ui.partByKey.Castbar.settings) do
     if setting.savedKey == "general.castbarArtworkEnabled" then row = setting end

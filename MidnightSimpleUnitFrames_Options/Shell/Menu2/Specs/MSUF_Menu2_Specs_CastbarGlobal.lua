@@ -114,7 +114,7 @@ end
 
 local function Decl(prefix, def)
     local gate = def.gate
-    return { kind = KIND[def[2]], row = GlobalRow(prefix, def), switch = def[2] == "switch" or nil, dependents = def.dependents,
+    return { kind = KIND[def[2]], row = GlobalRow(prefix, def), switch = def[2] == "switch" or nil, dependents = def.dependents or def.presence,
         enabled = gate and gate.enabled, reason = gate and gate.reason }
 end
 

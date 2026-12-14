@@ -106,6 +106,34 @@ for _, entry in ipairs(cases) do
         local state = assert(box._msufPreviewScene)
         assert(state.complete and state.castPreviewVisible, "enabled castbar was not measured: " .. key)
         assert(box._castScene and box._castScene:Frame():IsShown(), "runtime castbar scene missing: " .. key)
+        do
+            local scene, saved = box._castScene, general.castbarShowGlow
+            local opts = menu.DeepCopy(scene.opts)
+            local bar = scene:Frame().statusBar
+            local function Glow(enabled)
+                general.castbarShowGlow = enabled
+                core.Castbars.Config.Invalidate()
+                scene:Refresh()
+            end
+            Glow(true)
+            scene:Tick({ progress = 0.8 })
+            local glow = bar._msufGlowOverlay
+            assert(glow and glow:IsVisible() and glow:GetAlpha() > 0.5, key .. ": cast preview is missing the glow")
+            scene:Tick({ kind = "CHANNEL", progress = 0.2 })
+            assert(glow:GetAlpha() < 0.1, "channel glow followed the fill direction")
+            scene:Tick({ interrupted = true })
+            assert(not glow:IsShown(), "an interrupted sample kept its glow")
+            scene:Tick({ interrupted = false, progress = 0.8 })
+            assert(glow:IsVisible() and bar._msufGlowOverlay == glow)
+            Glow(false)
+            assert(not glow:IsShown(), "disabling the glow left it painted")
+            general.castbarShowGlow = true
+            core.Castbars.Config.Invalidate()
+            scene:Tick({ progress = 0.9 })
+            assert(glow:IsVisible(), "glow stayed disabled until a full repaint")
+            Glow(saved)
+            scene:SetOptions(opts)
+        end
         if targetKey then
             local before = state.maxX - state.minX
             general[targetKey] = true

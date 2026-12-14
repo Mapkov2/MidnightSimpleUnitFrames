@@ -200,6 +200,8 @@ M.ColorsSetPainterCategory("cast")
 Settle()
 M.Widgets.EnsureSectionContent(assert(M.cache.opt_colors.sections.colors_castbar))
 Settle()
+local gcdToggle = assert(M.RuntimeControlCatalog.Get("menu2.opt.colors.advanced.castbar.gcd.override.enabled")).widget
+assert(gcdToggle:IsEnabled() == M.CastbarGCDBarSupported(), "GCD color switch does not match client support")
 local context = assert(M.ResolveContextColorReferences("cast.latency")[1], "latency ::: reference missing")
 assert(context.hasOpacity and context.getOpacity, "latency ::: has no opacity")
 local saved = context.captureState()

@@ -309,6 +309,7 @@ local function PaintScene(self, kind, unit, width, height, scale, now)
     local scene = root:Castbar(key, opts)
     if self.scene and self.scene ~= scene then self.scene:Hide() end
     self.scene, self.frame = scene, scene:Frame()
+    if M.EditorPreview then M.EditorPreview.BindCastDetails(self.frame) end
     self.paintedUnit, self.paintedKind, self.paintedInterrupt = unit, kind, sample.interrupted
 end
 local EXTRA_CAST_SPECS = {
@@ -375,6 +376,7 @@ local function PaintExtraCastbars(self, width, height, scale)
         entry.opts.width, entry.opts.height, entry.opts.scale = width, height, scale
         local scene = entry.root:Castbar(spec.key, entry.opts)
         entry.scene = scene
+        if M.EditorPreview then M.EditorPreview.BindCastDetails(scene:Frame()) end
         local castRounded = MSUF.Castbars and MSUF.Castbars.Rounded and MSUF.Castbars.Rounded.RoundedCastbar_RefreshFrame
         if castRounded and scene and scene:Frame() then castRounded(scene:Frame()) end
     end

@@ -153,7 +153,8 @@ end
 M.UnitPage.CastbarSpecKit = {
     NewBackendState = NewBackendState, EnabledMeta = EnabledMeta, prefix = CASTBAR_PREFIX, defaultSize = CASTBAR_DEFAULT_SIZE,
     matchWidthKey = CASTBAR_MATCH_WIDTH_KEY,
-    values = { backend = CASTBAR_BACKEND_VALUES, iconPosition = CASTBAR_ICON_POSITIONS, textPosition = CASTBAR_TEXT_POSITIONS,
+    values = { glowMode = VT("GLOBAL", "Global", "ON", "On", "OFF", "Off"),
+        backend = CASTBAR_BACKEND_VALUES, iconPosition = CASTBAR_ICON_POSITIONS, textPosition = CASTBAR_TEXT_POSITIONS,
         timeFormat = CASTBAR_TIME_FORMATS, iconBorderStyle = CASTBAR_ICON_BORDER_STYLES, widthSource = CASTBAR_WIDTH_SOURCE_VALUES,
         textAlign = CASTBAR_TEXT_ALIGN, truncate = CASTBAR_TRUNCATE_VALUES },
 }

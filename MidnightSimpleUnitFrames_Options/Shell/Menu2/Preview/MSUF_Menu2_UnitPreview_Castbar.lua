@@ -434,6 +434,7 @@ function Castbar.ComposeScene(st)
     if frame then
         frame:SetFrameLevel(mock.cast:GetFrameLevel() + 1)
         PlaceCastbarHandles(st, frame)
+        if previous ~= scene and box._msuf2CastSceneReady then box._msuf2CastSceneReady() end
         local bar = frame.statusBar
         ApplyGcdSample(st, bar:GetWidth() * st.scale, max(1, bar:GetHeight() * st.scale))
     else

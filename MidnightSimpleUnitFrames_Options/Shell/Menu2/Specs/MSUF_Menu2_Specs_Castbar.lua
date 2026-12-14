@@ -207,6 +207,8 @@ end
 -- step }, gate (the feature), before (a slider's hook ahead of the write), after (a dropdown's hook after it),
 -- companion (the key suffix the row also writes), dependents, tip (what 0 means on a size).
 local DETAILS = {
+    { reason = "MSUF2_CASTBAR_GLOW_MODE", suffix = "GlowMode", kind = "dropdown", default = "GLOBAL", label = "Castbar glow",
+        values = "glowMode" },
     { reason = "MSUF2_CASTBAR_ICON_POSITION", suffix = "IconPosition", kind = "dropdown", default = "LEFT", label = "Position",
         values = "iconPosition", gate = "icon" },
     { reason = "MSUF2_CASTBAR_ICON_SIZE", suffix = "IconSize", kind = "slider", default = 0, label = "Size", slider = { 0, 128, 1 }, gate = "icon",
@@ -249,7 +251,7 @@ local DETAILS = {
         tip = Specs.Tip("Time text size", "0 = same as the spell text size.") },
 }
 for _, def in ipairs(DETAILS) do
-    local gate = Gate(def.gate)
+    local gate = def.gate and Gate(def.gate) or MsufOn
     local slider = def.slider ~= nil
     Specs.AddRow(("unit.castbar.detail." .. def.reason):lower(), function(env)
         local unit, UP = env.unit, M.UnitPage

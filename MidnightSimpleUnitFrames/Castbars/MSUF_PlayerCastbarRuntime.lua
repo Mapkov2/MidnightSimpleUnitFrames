@@ -608,6 +608,7 @@ local function ClearActiveCastIdentity(frame)
     frame._msufActiveCastGUID = nil
     frame._msufActiveSpellID = nil
     frame._msufActiveCastBarID = nil
+    frame._msufCastSucceeded = nil
     frame._msufChannelRankSpellID, frame._msufChannelSequenceID = nil, nil
 end
 
@@ -891,6 +892,10 @@ local function ApplyActiveCast(
     frame.interruptFeedbackEndTime = nil
     frame.interrupted = nil
     frame.MSUF_castActive = true
+    if frame._msufCastSucceeded and (isChannel or frame._msufActiveCastUnit ~= unit
+        or not ActiveStopIdentityMatches(frame, castGUID, castBarID)) then
+        frame._msufCastSucceeded = nil
+    end
     frame._msufActiveCastUnit = unit
     frame._msufChanNilSince = nil
     frame._msufCastNilSince = nil
@@ -1086,7 +1091,7 @@ local function StopPlayerCastbar(frame, hardHide)
     local interruptUnit = frame._msufActiveCastUnit
     local interruptCastGUID = frame._msufActiveCastGUID
     local guidSecret = issecretvalue(interruptCastGUID)
-    if interruptUnit ~= nil and (guidSecret or interruptCastGUID ~= nil) then
+    if not frame._msufCastSucceeded and interruptUnit ~= nil and (guidSecret or interruptCastGUID ~= nil) then
         local castBarID = frame._msufActiveCastBarID
         if issecretvalue(castBarID) or type(castBarID) ~= "number" then castBarID = nil end
         local plainGUID = (not guidSecret) and interruptCastGUID or nil
@@ -1447,7 +1452,7 @@ local function MatchesPendingInterrupt(frame, eventUnit, castGUID, castBarID)
         return castBarID == pendingBarID
     end
     local pendingGUID = frame._msufPlayerInterruptCastGUID
-    if pendingGUID == nil or castGUID == nil or issecretvalue(castGUID) then return false end
+    if pendingGUID == nil or issecretvalue(castGUID) or castGUID == nil then return false end
     return castGUID == pendingGUID
 end
 
@@ -1473,13 +1478,49 @@ local function HandlePickupQuestEvent(frame, event, questID, classicQuestID)
     end
 end
 
+-- A late movement interrupt can race the server's successful finish. Only
+-- reconcile an identified normal cast. Channels succeed when they begin.
+local function ConfirmPlayerFinish(frame, unit, guid, castBarID)
+    if frame.isEmpower or frame.MSUF_isChanneled then return end
+    if frame._msufActiveCastUnit == unit and unit ~= nil then
+        if not ActiveStopIdentityMatches(frame, guid, castBarID) then return end
+        frame._msufCastSucceeded = true
+    elseif MatchesPendingInterrupt(frame, unit, guid, castBarID) then
+        ClearPendingPlayerInterrupt(frame)
+        if frame.interruptFeedbackEndTime then
+            InvalidatePlayerInterruptHide(frame)
+            frame.interruptFeedbackEndTime, frame.interrupted = nil, nil
+            StopPlayerCastbar(frame, true)
+        end
+    end
+end
+
+local function HandlePlayerInterrupt(frame, unit, castGUID, spellID, interruptedBy, castBarID)
+    if not ActiveUnitMatches(frame, unit) or IsDifferentActiveCast(frame, castGUID, spellID, castBarID) then return end
+    if frame._msufCastSucceeded then
+        StopPlayerCastbar(frame, true)
+        return
+    end
+    local normal = not frame.MSUF_isChanneled
+    local barID = castBarID or frame._msufActiveCastBarID or frame._msufPlayerInterruptCastBarID
+    local guid = not issecretvalue(castGUID) and castGUID or nil
+    ClearActiveCastIdentity(frame)
+    ShowPlayerInterruptFeedback(frame, interruptedBy)
+    if normal and frame.interruptFeedbackEndTime and (barID or guid) then
+        frame._msufPlayerInterruptCastUnit = unit
+        frame._msufPlayerInterruptCastGUID = guid
+        frame._msufPlayerInterruptCastBarID = barID
+        frame._msufPlayerInterruptCastDeadline = frame.interruptFeedbackEndTime
+    end
+end
+
 local function PlayerCastbarOnEventImpl(frame, event, ...)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if frame.MSUF_testMode then return end
+        local unit, guid, _, castBarID = ...
         local sentGUID = frame._msufSentGUID
-        if sentGUID and not frame.MSUF_testMode then
-            local unit, guid, _, castBarID = ...
-            ConfirmSentTarget(frame, sentGUID, unit, guid, castBarID)
-        end
+        if sentGUID then ConfirmSentTarget(frame, sentGUID, unit, guid, castBarID) end
+        ConfirmPlayerFinish(frame, unit, guid, castBarID)
         return
     end
     if not Bridge.IsCastbarEnabledForUnit("player") then
@@ -1515,12 +1556,14 @@ local function PlayerCastbarOnEventImpl(frame, event, ...)
             or event == "UNIT_SPELLCAST_CHANNEL_STOP")
         and not HasActivePlayerCast(frame)
         and not (event == "UNIT_SPELLCAST_INTERRUPTED"
+            and not frame.interruptFeedbackEndTime
             and MatchesPendingInterrupt(frame, eventUnit, (select(2, ...)), (select(5, ...)))) then
         return
     end
     if event == "UNIT_SPELLCAST_START"
         or event == "UNIT_SPELLCAST_CHANNEL_START"
         or event == "UNIT_SPELLCAST_EMPOWER_START" then
+        frame._msufCastSucceeded = nil
         if frame._msufFadeDriver then Fade.Begin(frame) end
         if event ~= "UNIT_SPELLCAST_CHANNEL_START" then
             if frame._msufChannelStartUnit == eventUnit then ClearPendingChannelStart(frame) end
@@ -1547,16 +1590,7 @@ local function PlayerCastbarOnEventImpl(frame, event, ...)
     if HandleActiveEmpowerEvent(frame, event, ...) then return end
 
     if event == "UNIT_SPELLCAST_INTERRUPTED" then
-        if not ActiveUnitMatches(frame, eventUnit) then return end
-
-        local castGUID = select(2, ...)
-        local spellID = select(3, ...)
-        local castBarID = select(5, ...)
-        if IsDifferentActiveCast(frame, castGUID, spellID, castBarID) then return end
-
-        ClearActiveCastIdentity(frame)
-        ShowPlayerInterruptFeedback(frame, select(4, ...))
-        return
+        return HandlePlayerInterrupt(frame, ...)
     end
 
     if not frame.isEmpower then
@@ -1659,7 +1693,7 @@ local function TracedPlayerCastbarOnEvent(frame, event, ...)
     local decision = feedback and "feedback" or (frame:IsShown() and "active" or "hidden")
     print("MSUF castdebug", "decision=" .. decision, "event=" .. event,
         "deadline=" .. CastDebugValue(frame.interruptFeedbackEndTime),
-        "showInterrupt=" .. CastDebugValue(Config.Read().player.showInterrupt))
+        "showInterrupt=" .. CastDebugValue(Config.Read("player").unit.showInterrupt))
 end
 
 -- The disabled path keeps the original single tail call: no trace flag check,
@@ -1676,7 +1710,7 @@ function Player.SyncSuccessEvent(frame, enabled)
         ClearConfirmedTarget(frame)
         ClearBoundTarget(frame)
     end
-    local wantSuccess = enabled and (hasTargetOption or castDebug) or false
+    local wantSuccess = enabled and (hasTargetOption or castDebug or Config.Read("player").unit.showInterrupt ~= false) or false
     if frame._msufPlayerSuccessRegistered == wantSuccess then return end
     frame._msufPlayerSuccessRegistered = wantSuccess
     if wantSuccess then frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "vehicle")
