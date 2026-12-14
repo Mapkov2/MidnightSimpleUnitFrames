@@ -376,12 +376,14 @@ local function BuildUnitFrameSetup(ctx)
         T.colors.muted, "TOPLEFT", 20, y, width - 40, "LEFT")
     y = y - max(22, hint:GetStringHeight() or 22) - 12
     local buttonWidth = min(225, floor((width - 50) / 2))
-    CreateFooterButton(scene, T, "Wago Profiles", "TOPLEFT", 20 - width / 2, y, buttonWidth,
+    local settings = CreateFooterButton(scene, T, "Open full settings", "TOPLEFT", 20 - width / 2, y,
+        buttonWidth * 2 + 10, LeaveUnitFrameSetup, "setup_leave")
+    settings:SetHeight(T.controlHeights.buttonHero)
+    settings._msuf2HeightRole = "buttonHero"
+    CreateFooterButton(scene, T, "Wago Profiles", "TOPLEFT", 20 - width / 2, y - 40, buttonWidth,
         BrowseSetupProfiles, "setup_wago")
-    CreateFooterButton(scene, T, "Import a profile", "TOPLEFT", 30 - width / 2 + buttonWidth, y, buttonWidth,
+    CreateFooterButton(scene, T, "Import a profile", "TOPLEFT", 30 - width / 2 + buttonWidth, y - 40, buttonWidth,
         OpenProfileImport, "setup_import")
-    CreateFooterButton(scene, T, "Open full settings", "TOPLEFT", 20 - width / 2, y - 36, buttonWidth,
-        LeaveUnitFrameSetup, "setup_leave")
     local actionWidth = min(270, width - 40)
     local top, primary = y - 78
     if withSuite then

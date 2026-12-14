@@ -131,14 +131,22 @@ if M.minimizedBar then MW.FireVisibilityScripts(M.minimizedBar) end
 local pages={'opt_colors','opt_bars','opt_misc','uf_player','gf_layout','gf_auras','classpower',
     'opt_fonts','opt_castbar','gf_bars','gf_indicators','auras3_styling'}
 -- Colors and Fonts are public pages again (owner D5 reversal), so they open themselves.
-local editorDestinations = { opt_bars = "uf_editor", opt_castbar = "uf_editor", auras3_styling = "uf_editor", uf_player = "uf_editor", classpower = "uf_editor",
-    gf_layout = "gf_editor", gf_auras = "gf_editor", gf_bars = "gf_editor", gf_indicators = "gf_editor" }
+local editorDestinations = {
+    opt_bars = "frame_defaults", opt_castbar = "frame_defaults", auras3_styling = "frame_defaults",
+    uf_player = "uf_editor", classpower = "uf_editor",
+    gf_layout = "gf_editor", gf_auras = "gf_editor", gf_bars = "gf_editor", gf_indicators = "gf_editor",
+}
+local defaultsPart = { opt_bars = "Health", opt_castbar = "Castbar", auras3_styling = "Auras" }
 local function Click(key)
     M.navLastPageForPrimary[key]=key
     local b=M.navButtons[key]
     if b then b:Click() else M.SelectPage(key) end
     local expected = M.editorSources and editorDestinations[key] or key
     assert(M.activeKey==expected, 'wrong page '..key..' got '..tostring(M.activeKey))
+    if defaultsPart[key] then
+        local editor = M.cache[expected].editorUI
+        assert(editor.scope == "all frames" and editor.inspectedKey == defaultsPart[key], "wrong Frame Defaults part for " .. key)
+    end
 end
 for _,key in ipairs(pages) do
     Record('first-'..key,Measure(key,function() Click(key); Settle() end))

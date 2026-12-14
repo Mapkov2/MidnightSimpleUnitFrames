@@ -50,21 +50,27 @@ M.ForwardMenuScrollWheel = ForwardMenuScrollWheel
 --- the whole page tree. Only this function anchors the two frames, so the same
 --- geometry whose anchors still point where it left them writes nothing.
 local function AnchorPageHeaderHost(pageHeaderHost, scroll, topOwner, layoutHost, stackHeight, clipped)
-    if pageHeaderHost._msuf2LaidOwner == topOwner and pageHeaderHost._msuf2LaidHost == layoutHost
+    local records = scroll._msuf2StickyPageHeaders
+    local below = stackHeight > 0 and records and #records == 1 and records[1].layoutButton
+        and M.EditorShell.DockBelow() or false
+    if pageHeaderHost._msuf2LaidBelow == below and pageHeaderHost._msuf2LaidOwner == topOwner and pageHeaderHost._msuf2LaidHost == layoutHost
         and pageHeaderHost._msuf2LaidHeight == stackHeight and pageHeaderHost._msuf2LaidClipped == clipped
     then
         local _, hostAnchor = pageHeaderHost:GetPoint(1)
         local _, scrollAnchor = scroll:GetPoint(1)
-        if hostAnchor == topOwner and scrollAnchor == (stackHeight > 0 and pageHeaderHost or topOwner) then return end
+        if hostAnchor == (below and layoutHost or topOwner)
+            and scrollAnchor == (stackHeight > 0 and not below and pageHeaderHost or topOwner) then return end
     end
+    pageHeaderHost._msuf2LaidBelow = below
     pageHeaderHost._msuf2LaidOwner, pageHeaderHost._msuf2LaidHost = topOwner, layoutHost
     pageHeaderHost._msuf2LaidHeight, pageHeaderHost._msuf2LaidClipped = stackHeight, clipped
     pageHeaderHost:ClearAllPoints()
-    pageHeaderHost:SetPoint("TOPLEFT", topOwner, "BOTTOMLEFT", 0, 0)
+    local edge, anchor = below and "BOTTOM" or "TOP", below and layoutHost or topOwner
+    pageHeaderHost:SetPoint(edge .. "LEFT", anchor, "BOTTOMLEFT", 0, 0)
     -- The fixed panel keeps the PageBuilder width (content - 32) with
     -- equal 12 px side insets.  The ScrollFrame shares its right edge, so
     -- a section's right border is not clipped; the scrollbar sits in the inset.
-    pageHeaderHost:SetPoint("TOPRIGHT", topOwner, "BOTTOMRIGHT", -T.spacing.sm, 0)
+    pageHeaderHost:SetPoint(edge .. "RIGHT", anchor, "BOTTOMRIGHT", -T.spacing.sm, 0)
     scroll:ClearAllPoints()
     if stackHeight > 0 then
         pageHeaderHost:SetHeight(stackHeight)
@@ -72,7 +78,7 @@ local function AnchorPageHeaderHost(pageHeaderHost, scroll, topOwner, layoutHost
         -- than painting over the settings body or outside the window.
         if pageHeaderHost.SetClipsChildren then pageHeaderHost:SetClipsChildren(clipped and true or false) end
         pageHeaderHost:Show()
-        scroll:SetPoint("TOPLEFT", pageHeaderHost, "BOTTOMLEFT", 0, 0)
+        scroll:SetPoint("TOPLEFT", below and topOwner or pageHeaderHost, "BOTTOMLEFT", 0, 0)
     else
         pageHeaderHost:SetHeight(0)
         pageHeaderHost:Hide()
@@ -81,7 +87,7 @@ local function AnchorPageHeaderHost(pageHeaderHost, scroll, topOwner, layoutHost
         -- until a later layout pass repaired their mixed anchors.
         scroll:SetPoint("TOPLEFT", topOwner, "BOTTOMLEFT", 0, 0)
     end
-    scroll:SetPoint("BOTTOMRIGHT", layoutHost, "BOTTOMRIGHT", -T.spacing.sm, 0)
+    scroll:SetPoint("BOTTOMRIGHT", layoutHost, "BOTTOMRIGHT", -T.spacing.sm, below and stackHeight or 0)
 end
 
 local function InstallStickyHeaderActivation(scroll, pageHeaderHost, LayoutPageHeaderHost, RefreshPinnedHeaderGeometry)

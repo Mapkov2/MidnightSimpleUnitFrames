@@ -190,13 +190,21 @@ if version ~= "7.0.4" then
     release:Click()
 end
 local castbarLink = assert(FindHighlight("Player castbar Force Off"), "7.0.4 has no clickable castbar highlight")
+M.scrollFrame:SetVerticalScroll(123)
+local offset = M.scrollFrame:GetVerticalScroll()
+assert(offset > 0, "the release fixture is not scrolled")
 castbarLink:Click()
 local editor = M.EditorPilot.Open("player")
 assert(M.activeKey == "uf_editor" and editor.scope == "player" and editor.inspectedKey == "Castbar"
     and editor.inspectedSetting and editor.inspectedSetting.savedKey == "general.castbarPlayerBackend",
     "rendered castbar highlight did not open the Player castbar setting in the editor")
-
-assert(M.SelectPage("changelog"))
+local release = M.changelogSelectedVersion
+assert(M.GoBackPage() and M.activeKey == "changelog")
+mw:RunTimers()
+assert(M.changelogSelectedVersion == release and M.scrollFrame:GetVerticalScroll() == offset, "Back lost the scrolled release")
+assert(M.GoForwardPage() and M.activeKey == "uf_editor" and editor.inspectedSetting.savedKey == "general.castbarPlayerBackend",
+    "Forward lost the linked castbar setting")
+assert(M.GoBackPage() and M.activeKey == "changelog")
 local auraBarsLink = FindHighlight("Aura Lanes and Bars")
 assert((auraBarsLink ~= nil) == (mw.core.Client.IsRetail == true), "aura highlight link visibility differs from the Bars tab")
 if auraBarsLink then
@@ -210,9 +218,14 @@ end
 assert(M.SelectPage("changelog"))
 local outlineLink = assert(FindHighlight("Outline Settings gear"), "outline highlight has no direct link")
 outlineLink:Click()
-local outline = editor.inspectedSetting
-local outlineWidget = outline and editor.unitEditorWidgets[outline.key]
-assert(M.activeKey == "uf_editor" and editor.scope == "all frames" and outline and outline.savedKey == "bars.barOutlineThickness"
+local defaults = assert(M.cache.frame_defaults and M.cache.frame_defaults.editorUI, "outline link missed Frame Defaults")
+defaults.body:SetSize(1250, 540)
+defaults.inspectorPanel:SetSize(380, 470)
+defaults:Layout()
+mw:RunTimers()
+local outline = defaults.inspectedSetting
+local outlineWidget = outline and defaults.unitEditorWidgets[outline.key]
+assert(M.activeKey == "frame_defaults" and defaults.scope == "all frames" and outline and outline.savedKey == "bars.barOutlineThickness"
     and outlineWidget and outlineWidget:IsVisible(), "outline highlight did not open the Frame Outline thickness slider")
 
 local arenaLink = { pageKey = "uf_arena", sectionId = "arena", controlId = "test.arena" }

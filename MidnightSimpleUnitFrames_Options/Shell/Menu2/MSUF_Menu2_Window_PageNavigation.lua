@@ -14,7 +14,6 @@ local AccessibleNumber = M.AccessibleNumber
 local SearchBridge = M.SearchBridge or {}
 local UpdateSearchPlaceholder = SearchBridge.UpdateSearchPlaceholder
 local CurrentMenuLocaleKey = SearchBridge.CurrentMenuLocaleKey
-local ALIASES = M.ALIASES or {}
 local function HideAllCachedPages()
     M.ReleasePinnedPreviews("HIDE_ALL_PAGES", nil)
     M.ReleaseGFNativePreviews("HIDE_ALL_PAGES", nil)
@@ -127,73 +126,213 @@ local function RunRefreshers(entry, opts)
     return true
 end
 local PAGE_HISTORY_LIMIT = 30
-local suppressPageHistory
-local function NormalizePageKey(key)
-    if key == nil then return nil end
-    key = ALIASES[key or ""] or key
-    key = tostring(key or "")
-    if key == "" then return nil end
-    return key
-end
-local function PushPageHistory(stack, key)
-    key = NormalizePageKey(key)
-    stack = type(stack) == "table" and stack or {}
-    -- Search is a transient surface: its result state is torn down on leave,
-    -- so landing on it through Back/Forward would show an empty page. It never
-    -- enters either stack; Back skips straight to the page before it.
-    if not key or key == "search" then return stack end
-    if stack[#stack] ~= key then stack[#stack + 1] = key end
-    while #stack > PAGE_HISTORY_LIMIT do table.remove(stack, 1) end
-    return stack
-end
+local pageScrollRestoreSerial = 0
+local searchOrigin
 local function EnsurePageHistoryStacks()
     M.pageBackStack = type(M.pageBackStack) == "table" and M.pageBackStack or {}
     M.pageForwardStack = type(M.pageForwardStack) == "table" and M.pageForwardStack or {}
     return M.pageBackStack, M.pageForwardStack
 end
-local function RecordPageNavigation(fromKey, toKey)
-    fromKey = NormalizePageKey(fromKey)
-    toKey = NormalizePageKey(toKey)
-    if not fromKey or not toKey or fromKey == toKey then return end
-    M.pageBackStack = PushPageHistory(M.pageBackStack, fromKey)
-    local _, forward = EnsurePageHistoryStacks()
-    for key in pairs(forward) do forward[key] = nil end
+local function Offset(scroll)
+    if scroll and scroll.GetVerticalScroll then return AccessibleNumber(scroll:GetVerticalScroll(), 0) end
+    return 0
 end
-local function OpenHistoryPage(page)
-    local open = type(M.Open) == "function" and M.Open or M.SelectPage
-    if type(open) ~= "function" then return false end
-    suppressPageHistory = true
-    local ok = open(page) ~= false
-    suppressPageHistory = false
+local function CurrentEditor(key)
+    local entry = M.cache[key]
+    return entry and entry.editorUI
+end
+-- Keep only values, never a cached page, row or widget. An editor can have been
+-- rebuilt at a different width by the time the reader comes back.
+local function Location()
+    local key = M.activeKey
+    if not key then return end
+    if key == "search" then return searchOrigin end
+    local loc = { page = key, scroll = Offset(M.scrollFrame), anchor = M.pageHistoryAnchor }
+    if key == "changelog" then
+        loc.source = M.changelogSource == "suite" and "suite" or "msuf"
+        loc.release = M[loc.source == "suite" and "suiteChangelogSelectedVersion" or "changelogSelectedVersion"]
+    elseif key == "opt_colors" then
+        loc.category = M.colorsPainterCategory
+    end
+    local ui = CurrentEditor(key)
+    if ui then
+        loc.scope, loc.part, loc.mode = ui.scope, ui.inspectedKey, ui.inspectorMode
+        loc.setting = ui.inspectedSetting and ui.inspectedSetting.key
+        loc.list, loc.inspector = Offset(ui.listScroll), Offset(ui.inspectorPanel)
+        loc.query, loc.onOnly = ui.search and ui.search:GetText(), ui.onOnly
+        loc.lane = ui.auraListLane
+        if loc.lane then loc.tool = Offset(ui.auraListTool.scroll) end
+    end
+    return loc
+end
+local function SameLocation(a, b)
+    return a and b and a.page == b.page and a.anchor == b.anchor and a.scope == b.scope and a.part == b.part
+        and a.mode == b.mode and a.setting == b.setting and a.lane == b.lane
+        and a.source == b.source and a.release == b.release and a.category == b.category
+end
+local function Push(stack, loc)
+    if not loc then return end
+    local last = #stack
+    if not SameLocation(stack[last], loc) then last = last + 1 end
+    stack[last] = loc
+    if last > PAGE_HISTORY_LIMIT then table.remove(stack, 1) end
+end
+local function Record(from)
+    local back, forward = EnsurePageHistoryStacks()
+    Push(back, from)
+    for i = #forward, 1, -1 do forward[i] = nil end
+    M.RefreshPageHistoryNav()
+end
+
+-- One link can open a page, change the scope and reveal a row. Only the
+-- outermost action records a visit. Repaints and data writes never enter here.
+-- The existing one-frame guard clears the latch even if a page builder raises.
+local Invoke = M.UnitEditorRows.ScopedInvoker("_msuf2Navigating", true)
+local function FinishNavigation(from, ...)
+    if M.activeKey == "search" then
+        -- A resize reselects the same search page with activeKey temporarily nil.
+        searchOrigin = from or searchOrigin
+        M.RefreshPageHistoryNav()
+    else
+        local leftSearch = searchOrigin ~= nil
+        searchOrigin = nil
+        if from and M.activeKey and (from.page ~= M.activeKey or not SameLocation(from, Location())) then
+            Record(from)
+        elseif leftSearch then
+            M.RefreshPageHistoryNav()
+        end
+    end
+    return ...
+end
+function M.NavigateMenu(action, ...)
+    if M._msuf2Navigating then return action(...) end
+    local from = Location()
+    return FinishNavigation(from, Invoke(action, ...))
+end
+
+local function SetOffset(scroll, value)
+    if not (scroll and scroll.SetVerticalScroll) then return end
+    if scroll._msuf2RefreshScrollBar then scroll:_msuf2RefreshScrollBar() end
+    scroll:SetVerticalScroll(value)
+end
+local function FindSetting(part, key)
+    if not key then return end
+    if part.presence and part.presence.key == key then return part.presence end
+    for _, row in ipairs(part.settings or {}) do
+        if row.key == key then return row end
+    end
+end
+local function RestoreEditor(ui, loc)
+    -- Availability can change between visits. Keep the nearest available view
+    -- instead of trapping the reader behind a removed part or an empty filter.
+    if ui.scope ~= loc.scope and not ui:SetScope(loc.scope) then return true end
+    local part = ui.partByKey[loc.part]
+    if not part then return true end
+    if ui.onOnly ~= loc.onOnly then ui.onOnly, ui.matchesDirty = loc.onOnly, true end
+    if loc.query and ui.search:GetText() ~= loc.query then ui.search:SetText(loc.query) end
+    local setting = FindSetting(part, loc.setting)
+    ui.revealSetting = nil
+    if not ui:SelectPart(loc.part, true, setting, loc.mode) then return false end
+    if loc.lane and M.AuraLists.Open(loc.scope, loc.part, loc.lane) and ui.auraListLane == loc.lane then
+        SetOffset(ui.auraListTool.scroll, loc.tool)
+    end
+    SetOffset(ui.listScroll, loc.list)
+    SetOffset(ui.inspectorPanel, loc.inspector)
+    return ui.scope == loc.scope and ui.inspectedKey == loc.part
+end
+local function RestoreLocation(loc)
+    local key = loc.page
+    if not M.pages[key] then return false end
+    if loc.source then
+        M.changelogSource = loc.source
+        M[loc.source == "suite" and "suiteChangelogSelectedVersion" or "changelogSelectedVersion"] = loc.release
+    end
+    -- Supersede any queued focus on the same page as well as a previous page.
+    M.pageVisit = (M.pageVisit or 0) + 1
+    if not M.SelectPage(key, true) or M.activeKey ~= key then return false end
+    if loc.category and M.ColorsSetPainterCategory then M.ColorsSetPainterCategory(loc.category) end
+    if loc.scope then
+        local ui = CurrentEditor(key)
+        if not ui or not RestoreEditor(ui, loc) then return false end
+    end
+    M.pageHistoryAnchor = loc.anchor
+    pageScrollRestoreSerial = pageScrollRestoreSerial + 1
+    SetOffset(M.scrollFrame, loc.scroll)
+    M.RefreshPinnedPreviews(M.scrollFrame)
+    return true
+end
+local function OpenHistoryPage(loc, current)
+    if M._msuf2Navigating or not M.pages[loc.page] then return false end
+    local searching = M.activeKey == "search"
+    local ok = Invoke(RestoreLocation, loc)
+    if ok then
+        searchOrigin = nil
+    elseif searching then
+        if M.activeKey ~= "search" then Invoke(M.SelectPage, "search", true) end
+    elseif current then
+        Invoke(RestoreLocation, current)
+    end
+    return ok
+end
+function M.CancelPageSearch()
+    if not searchOrigin or M.BlockCombatAction() then return false end
+    local ok = OpenHistoryPage(searchOrigin)
+    M.RefreshPageHistoryNav()
     return ok
 end
 function M.GetPageHistoryState()
     local back, forward = EnsurePageHistoryStacks()
+    local previous, following = searchOrigin or back[#back], forward[#forward]
     return {
-        canBack = #back > 0,
-        canForward = #forward > 0,
-        backCount = #back,
+        canBack = previous ~= nil,
+        canForward = following ~= nil,
+        backCount = #back + (searchOrigin and 1 or 0),
         forwardCount = #forward,
-        previousPage = back[#back],
-        nextPage = forward[#forward],
+        previousPage = previous and previous.page,
+        nextPage = following and following.page,
     }
 end
--- Pops the page to open from `source`; on success the page left behind goes
--- onto `other`, on failure the popped page returns to `source`.
 local function StepPageHistory(source, other, blocked, missing, opened, failed)
     if M.BlockCombatAction and M.BlockCombatAction() then return false, blocked end
     EnsurePageHistoryStacks()
-    local page = table.remove(M[source])
-    if type(page) ~= "string" or page == "" then return false, missing end
-    local current = M.activeKey
-    if OpenHistoryPage(page) then
-        M[other] = PushPageHistory(M[other], current)
+    local stack = M[source]
+    local cancelSearch = searchOrigin and source == "pageBackStack"
+    while not cancelSearch and #stack > 0 and not M.pages[stack[#stack].page] do stack[#stack] = nil end
+    local target = cancelSearch and searchOrigin or stack[#stack]
+    if not target then
         M.RefreshPageHistoryNav()
-        return true, opened
+        return false, missing
     end
-    M[source] = PushPageHistory(M[source], page)
+    local current = Location()
+    local ok = OpenHistoryPage(target, current)
+    if ok and not cancelSearch then
+        stack[#stack] = nil
+        Push(M[other], current)
+    end
     M.RefreshPageHistoryNav()
+    if ok then return true, opened end
     return false, failed
+end
+-- The list tool has its own Back button. Consume the matching visit so
+-- the window's Back will not just reopen the tool the reader closed.
+function M.ReturnFromAuraList(ui, key)
+    local stack = M.pageBackStack
+    local prev = stack and stack[#stack]
+    if M.BlockCombatAction() or not ui.auraListEntry then return false end
+    -- The tool overlays the same editor. Restore its part in place, even when page navigation is busy.
+    if M.Widgets.CloseDropdown then M.Widgets.CloseDropdown(true) end
+    if prev and prev.page == M.activeKey and prev.scope == ui.scope and prev.part == key and not prev.lane then
+        local current = Location()
+        if Invoke(RestoreEditor, ui, prev) and not ui.auraListEntry then
+            stack[#stack] = nil
+            Push(M.pageForwardStack, current)
+            M.pageHistoryAnchor = prev.anchor
+            M.RefreshPageHistoryNav()
+            return true
+        end
+    end
+    if not ui.partByKey[key] then key = ui.partByKey.Auras and "Auras" or "Buffs" end
+    return ui:SelectPart(key, true, key == ui.inspectedKey and ui.inspectedSetting or nil)
 end
 function M.GoBackPage()
     return StepPageHistory("pageBackStack", "pageForwardStack",
@@ -214,10 +353,9 @@ function M.RefreshPageHistoryNav()
     local back, forward = M.pageHistoryBackButton, M.pageHistoryForwardButton
     if not (back and forward) then return end
     local backStack, forwardStack = EnsurePageHistoryStacks()
-    if back.SetEnabled then back:SetEnabled(#backStack > 0) end
+    if back.SetEnabled then back:SetEnabled(searchOrigin ~= nil or #backStack > 0) end
     if forward.SetEnabled then forward:SetEnabled(#forwardStack > 0) end
 end
-local pageScrollRestoreSerial = 0
 local function RestorePageScroll(key, offset, serial)
     if M.activeKey ~= key or serial ~= pageScrollRestoreSerial then return end
     local scroll = M.scrollFrame
@@ -269,12 +407,6 @@ function M.RebuildPageKeepingScroll(key)
         end
     end
     return true
-end
---- SelectPage records the transition unless Back/Forward is driving it; the
---- suppression flag stays private to this module.
-function M.RecordPageNavigation(fromKey, toKey)
-    if suppressPageHistory then return end
-    return RecordPageNavigation(fromKey, toKey)
 end
 M.Assign(M, {
     HideAllCachedPages = HideAllCachedPages, SetTitle = SetTitle, UpdateNav = UpdateNav,

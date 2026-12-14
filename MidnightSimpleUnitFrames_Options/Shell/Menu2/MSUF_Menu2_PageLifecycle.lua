@@ -443,10 +443,11 @@ end
 -- and caches the requested page's real controls so RuntimeControlCatalog stays
 -- the single executable source of truth.
 M.BuildPageEntry = BuildPageEntry
-function M.SelectPage(key)
+local function SelectPage(key, restoring)
     local CONTENT_W, CONTENT_H = M.GetContentMetrics()
     if M.BlockCombatAction and M.BlockCombatAction() then return false end
     EnsurePersistentMenuState()
+    if M.EditorRoutes.Unaliased(key) then return M.EditorPilot.Navigate(key) end
     key = ALIASES[key or ""] or key or "home"
     -- Unknown slash/deep-link targets must never hide the current page and
     -- leave an empty content area. Removed legacy pages and typos safely land
@@ -459,11 +460,11 @@ function M.SelectPage(key)
     local restoreExpandedFixedPreview = M.ConsumeFixedPreviewExpansionForSelection(key)
     if M.activeKey and key ~= M.activeKey then M.ClearPendingFixedPreviewExpansion() end
     local req = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
-    local hasPendingFocus = type(req) == "table"
+    local hasPendingFocus = not restoring and type(req) == "table"
         and req.explicit == true
         and req.consumed ~= true
         and (not req.pageKey or tostring(req.pageKey) == tostring(key))
-    if not hasPendingFocus then M.CloseAutoFocusedSections(key) end
+    if not hasPendingFocus and not restoring then M.CloseAutoFocusedSections(key) end
     if key ~= "search" and M.activeKey == "search" then
         BumpSearchInputSerial()
         CancelSearchBackgroundIndex()
@@ -519,11 +520,13 @@ function M.SelectPage(key)
         return false
     end
     entry.hiddenBuild = false
+    if previousKey ~= key then
+        if not restoring then M.pageVisit = (M.pageVisit or 0) + 1 end
+        M.pageHistoryAnchor = nil
+    end
     M.activeKey = key
     M.SetActivePageHeader(entry)
     M.RefreshLayerOverviewContext()
-    M.RecordPageNavigation(previousKey, key)
-    M.RefreshPageHistoryNav()
     M.sessionLastPage = key
     if M.frame then M.frame._msufCurrentKey = key end
     if M.scrollChild then M.SetFrameHeightIfChanged(M.scrollChild, entry.height or CONTENT_H) end
@@ -563,6 +566,10 @@ function M.SelectPage(key)
         })
     end
     return true
+end
+function M.SelectPage(key, restoring)
+    if key == M.activeKey or restoring then return SelectPage(key, restoring) end
+    return M.NavigateMenu(SelectPage, key)
 end
 InvalidatePageEntries = function(key)
     if key then

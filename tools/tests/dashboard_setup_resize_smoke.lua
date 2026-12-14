@@ -4,6 +4,15 @@ local flavor = arg[2] or "Forever"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = MenuWorld.Open(root, flavor, { page = "home", clientScriptBindings = true, locale = arg[3] })
 local M, core = mw.M, mw.core
+do
+    local control, slider = mw.win.menuScaleControl, mw.win.menuScaleSlider
+    local wheel = assert(control:GetScript("OnMouseWheel"))
+    local before = slider:GetValue()
+    wheel(control, 1)
+    assert(slider:GetValue() > before, "wheel on the menu percentage missed its slider")
+    slider:GetScript("OnMouseWheel")(slider, -1)
+    assert(slider:GetValue() == before, "menu wheel handlers disagree")
+end
 local width, installed, needsSetup, installerCalls = 1480, true, true, 0
 M.GetContentMetrics = function() return width, 900 end
 M.Theme.ReducedMotionEnabled = function() return true end

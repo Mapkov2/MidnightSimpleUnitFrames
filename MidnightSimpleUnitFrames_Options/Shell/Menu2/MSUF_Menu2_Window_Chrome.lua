@@ -270,12 +270,15 @@ local function InstallMenuScaleControl(f)
         self:SetScript("OnUpdate", nil)
         Commit(self:GetValue())
     end)
-    slider:SetScript("OnMouseWheel", function(self, delta)
+    local function OnScaleWheel(_, delta)
         if not delta or delta == 0 then return end
         local step = MENU_SCALE_STEP_PERCENT
-        self:SetValue(Percent((tonumber(self:GetValue()) or 100) + (delta > 0 and step or -step)))
-        Commit(self:GetValue())
-    end)
+        slider:SetValue(Percent((tonumber(slider:GetValue()) or 100) + (delta > 0 and step or -step)))
+        Commit(slider:GetValue())
+    end
+    slider:SetScript("OnMouseWheel", OnScaleWheel)
+    control:EnableMouseWheel(true)
+    control:SetScript("OnMouseWheel", OnScaleWheel)
     slider:HookScript("OnHide", function(self)
         self._msuf2MenuScaleDragging = nil
         self:SetScript("OnUpdate", nil)

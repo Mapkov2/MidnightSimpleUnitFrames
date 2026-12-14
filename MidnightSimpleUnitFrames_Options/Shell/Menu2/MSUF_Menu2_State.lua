@@ -118,6 +118,9 @@ local function EnsurePersistentMenuState()
     local state = type(charDB.menu2State) == "table" and charDB.menu2State or {}
     charDB.menu2State = state
     local oldVersion = tonumber(state.version) or 0
+    if type(state.editorView) ~= "table" then state.editorView = {} end
+    -- Parts, Settings, Live preview for a new character or a menu saved before layouts existed.
+    if not state.editorView.order then state.editorView.order = "right" end
     state.version = MENU_STATE_VERSION
     local coldPreload = M._persistentMenuStateLoaded ~= true
     local firstLoad = M._persistentMenuState ~= state or coldPreload

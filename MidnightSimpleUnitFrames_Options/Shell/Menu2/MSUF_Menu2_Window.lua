@@ -556,11 +556,11 @@ local function MaximizeSlashMenuWindow(frame)
     })
     return true
 end
-local function RestoreMinimizedSlashMenu(frame)
+local function RestoreMinimizedSlashMenu(frame, immediate)
     if not frame then frame = M.frame end
     if not frame then return false end
     StopWindowLayoutAnimation(frame)
-    local start = M.minimizedBar and MinimizedBarTargetLayout(frame, M.minimizedBar) or nil
+    local start = not immediate and M.minimizedBar and MinimizedBarTargetLayout(frame, M.minimizedBar) or nil
     local target = frame._msuf2PreMinimizeLayout or CaptureFrameLayout(frame)
     if M.minimizedBar and M.minimizedBar.Hide then M.minimizedBar:Hide() end
     frame._msuf2Minimized = nil
@@ -625,7 +625,7 @@ local function HideSlashMenuAndMinibar(frame)
     if frame and frame.Hide then frame:Hide() end
     M.UpdateMenuCombatListener()
 end
-local function MinimizeSlashMenuWindow(frame)
+local function MinimizeSlashMenuWindow(frame, immediate)
     if not frame then return false end
     if not M.minimizedBar then return false end
     StopWindowLayoutAnimation(frame)
@@ -637,7 +637,7 @@ local function MinimizeSlashMenuWindow(frame)
     ApplyMenuFramePriority(M.minimizedBar)
     if M.minimizedBar.SetAlpha then M.minimizedBar:SetAlpha(0) end
     M.minimizedBar:Show()
-    local target = MinimizedBarTargetLayout(frame, M.minimizedBar)
+    local target = not immediate and MinimizedBarTargetLayout(frame, M.minimizedBar)
     if start and target then
         local minScaleFactor = max(0.20, min(0.85, (target.w or MINIMIZED_WINDOW_W) / max(1, start.w or WINDOW_W)))
         AnimateWindowLayout(frame, target, {
@@ -662,6 +662,30 @@ local function MinimizeSlashMenuWindow(frame)
     end
     M.UpdateMenuCombatListener()
     return true
+end
+-- Keep the history session alive while the picker borrows the window. Manual restore/close cancels the pick.
+function M.ShowAnchorPicker(picker)
+    picker:Show()
+    if not picker:IsShown() then return end
+    local frame, bar = M.frame, M.minimizedBar
+    if not (frame and bar and frame:IsShown()) or frame._msuf2Minimized or frame._msuf2Closing then return end
+    if not M.StartHistorySession("anchor-picker") then return end
+    MinimizeSlashMenuWindow(frame, true)
+    bar._anchorPicker = picker
+    picker._returnMenu = function()
+        bar._anchorPicker = nil
+        if frame._msuf2Minimized and bar:IsShown() and not frame._msuf2Closing and not M.IsConfigCombatLocked() then
+            RestoreMinimizedSlashMenu(frame, true)
+        end
+        M.EndHistorySession("anchor-picker")
+    end
+    -- The original writer checks that its editor row is visible. Restore before it validates and records the change.
+    local commit = picker._onPick
+    picker._onPick = function(name)
+        if bar._anchorPicker ~= picker then return end
+        picker:Hide()
+        if commit and frame:IsShown() and not M.IsConfigCombatLocked() then commit(name) end
+    end
 end
 local function GetSlashMenuSnapLayout(frame)
     if not (frame and IsSlashMenuSnapEnabled()) then return false end
@@ -880,6 +904,9 @@ local function CreateMinimizedBar(frame)
     bar:SetScript("OnDragStart", function(self) self:StartMoving() end)
     bar:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     bar:Hide()
+    bar:HookScript("OnHide", function(self)
+        if self._anchorPicker then self._anchorPicker:Hide() end
+    end)
     local title = T.Font(bar, "GameFontHighlightSmall", "MSUF Menu", T.colors.accent)
     title:SetPoint("LEFT", bar, "LEFT", 12, 0)
     title:SetPoint("RIGHT", bar, "RIGHT", -64, 0)
