@@ -46,6 +46,9 @@ local RANGE_INTERVAL = 0.2
 local DUEL_DISTANCE = 3
 local CheckInteractDistance = CheckInteractDistance
 local NewTicker = C_Timer and C_Timer.NewTicker
+-- Keep the existing interaction/spell fallback when the native range
+-- subscription and query are not available together.
+local nativeRange = C_SwingTimer and C_SwingTimer.EnableRangeCheck and C_SwingTimer.IsTargetWithinSwingRange and C_SwingTimer
 local meleeRangeUnavailable
 -- Same equipped-weapon shots as Blizzard's Forever hostile targeting bar.
 local AUTO_SHOT = 75
@@ -351,9 +354,24 @@ local function ResolveRangedSpell()
     end
 end
 
+-- A Hunter's main-hand swing restarts Auto Shot without a ranged event.
+-- Keep only a public duration for the current weapon while stats are restricted.
+local hunter, shotDuration
+local function RememberShot(speed)
+    -- A disabled ranged bar receives no weapon-change events.
+    if not frames.ranged.config.enabled then
+        shotDuration = nil
+        return
+    end
+    if Public(speed) then shotDuration = type(speed) == "number" and speed > 0 and speed or nil end
+end
+
 local function RefreshVisibility()
     local main, off, ranged = UnitAttackSpeed("player")
     equippedOff, equippedRanged = Equipped(off), Equipped(ranged)
+    local _, class = UnitClass("player")
+    hunter = class == "HUNTER"
+    if hunter then RememberShot(ranged) end
     rangedSpellID = ResolveRangedSpell()
     local listen = false
     for i = 1, #HANDS do
@@ -506,8 +524,8 @@ end
 PollRanges = function()
     for i = 1, #HANDS do
         local frame = frames[HANDS[i]]
-        if frame.rangeFallback then
-            UpdateNativeReach(frame, C_SwingTimer.IsTargetWithinSwingRange(Enum.PlayerSwingType[NAMES[frame.hand]]))
+        if nativeRange and frame.rangeFallback then
+            UpdateNativeReach(frame, nativeRange.IsTargetWithinSwingRange(Enum.PlayerSwingType[NAMES[frame.hand]]))
         end
     end
     SampleFallbackRanges()
@@ -524,9 +542,9 @@ local function SyncRanges(force)
         local swingType = Enum.PlayerSwingType[NAMES[frame.hand]]
         if force or enabled ~= frame.rangeEnabled then
             frame.rangeEnabled = enabled
-            C_SwingTimer.EnableRangeCheck(swingType, enabled)
+            if nativeRange then nativeRange.EnableRangeCheck(swingType, enabled) end
         end
-        local range = enabled and C_SwingTimer.IsTargetWithinSwingRange(swingType)
+        local range = enabled and nativeRange and nativeRange.IsTargetWithinSwingRange(swingType)
         UpdateNativeReach(frame, range)
     end
     SampleFallbackRanges()
@@ -535,9 +553,12 @@ local function SyncReachEvents()
     local ranged = frames.ranged.config
     if ranged.enabled and ranged.reachCheck then
         driver:RegisterEvent("SPELLS_CHANGED")
-        driver:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
     else
         driver:UnregisterEvent("SPELLS_CHANGED")
+    end
+    if ranged.enabled and (hunter or ranged.reachCheck) then
+        driver:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    else
         driver:UnregisterEvent("PLAYER_EQUIPMENT_CHANGED")
     end
     local want = false
@@ -791,8 +812,16 @@ end
 
 local function OnEvent(_, event, a, b, c)
     if event == "PLAYER_SWING" then
+        if not Public(b) or not Public(a) then return end
         local frame = byType[b]
         if frame and frame.handlesSwings then Start(frame, a) end
+        if hunter and frames.ranged.handlesSwings then
+            if frame == frames.ranged then
+                RememberShot(a)
+            elseif frame == frames.main and type(a) == "number" and a > 0 and shotDuration then
+                Start(frames.ranged, shotDuration)
+            end
+        end
     elseif event == "PLAYER_LOGOUT" then
         StopRangeTicker()
         -- Restore the account CVar before a reload as well as when disabling.
@@ -822,7 +851,14 @@ local function OnEvent(_, event, a, b, c)
             if wasFallback ~= frame.rangeFallback then SampleFallbackRanges() end
         end
     elseif event == "SPELLS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
-        if event == "PLAYER_EQUIPMENT_CHANGED" and a ~= INVSLOT_RANGED then return end
+        if event == "PLAYER_EQUIPMENT_CHANGED" then
+            if a ~= INVSLOT_RANGED then return end
+            shotDuration = nil
+            if hunter then
+                local _, _, speed = UnitAttackSpeed("player")
+                RememberShot(speed)
+            end
+        end
         rangedSpellID = ResolveRangedSpell()
         SyncRanges()
     elseif event == "UNIT_FACTION" or event == "UNIT_FLAGS" or event == "PLAYER_TARGET_CHANGED" then
@@ -833,6 +869,7 @@ local function OnEvent(_, event, a, b, c)
         -- Haste procs change the speeds many times a minute; only equipping or
         -- removing an off-hand or ranged weapon changes which bars run.
         local _, off, ranged = UnitAttackSpeed("player")
+        if hunter then RememberShot(ranged) end
         if Equipped(off) ~= equippedOff or Equipped(ranged) ~= equippedRanged then
             RefreshVisibility()
             SyncRanges()
@@ -870,8 +907,8 @@ function Swing.Apply()
     SuppressNative()
     ResolveCue()
     SyncCueEvents()
-    SyncReachEvents()
     RefreshVisibility()
+    SyncReachEvents()
     SyncRanges(true)
     UpdateCue()
 end
@@ -895,6 +932,7 @@ end
 local function Disable()
     if not active then return end
     active, preview, manualPreview = false, false, false
+    shotDuration = nil
     StopRangeTicker()
     driver:UnregisterAllEvents()
     driver.listening, cueEventsBound, reachEventsBound = nil, false, false
@@ -904,7 +942,7 @@ local function Disable()
         Stop(frame)
         frame:Hide()
         frame:EnableMouse(false)
-        if frame.rangeEnabled then C_SwingTimer.EnableRangeCheck(Enum.PlayerSwingType[NAMES[frame.hand]], false) end
+        if nativeRange and frame.rangeEnabled then nativeRange.EnableRangeCheck(Enum.PlayerSwingType[NAMES[frame.hand]], false) end
         frame.rangeEnabled, frame.rangeFallback, frame.outside, frame.reachShown = false, false, false, nil
         if frame.Lane then frame.Lane:Hide() end
     end

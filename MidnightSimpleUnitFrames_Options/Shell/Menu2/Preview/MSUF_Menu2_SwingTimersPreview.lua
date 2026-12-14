@@ -93,7 +93,7 @@ local function BuildLayers(ui, rail)
                 if button == "RightButton" then FocusSetting(ui, layer) else ToggleLayer(self, ui) end
             end)
             if M.AddTooltip then
-                M.AddTooltip(chip, layer.label, "Right-click an element to open its section below.", { hook = true })
+                M.AddTooltip(chip, layer.label, "Right-click a frame part to open its settings.", { hook = true })
             end
             BindHover(chip, ui, function() return HoverLayerTarget(ui, layer.key) end)
         end
@@ -108,8 +108,14 @@ local function HitTarget(parent, ui, layer, level)
     local button = PixelLayoutRegion(CreateFrame("Button", nil, parent))
     button:SetFrameLevel(level)
     button:EnableMouse(true)
-    button:SetScript("OnClick", function() FocusSetting(ui, layer) end)
-    button.layer = layer
+    button.layer, button.part, button._label = layer, layer.key, layer.label
+    local pick = ui.pick
+    pick.handles[#pick.handles + 1] = button
+    button:SetScript("OnClick", function()
+        if not H.PickPreviewOverlap(pick, button, pick.handles, nil, function(hit)
+            FocusSetting(ui, hit.layer)
+        end) then FocusSetting(ui, layer) end
+    end)
     if M.AddTooltip then M.AddTooltip(button, layer.label, "Open settings") end
     BindHover(button, ui, SelfTarget)
     return button
@@ -246,7 +252,7 @@ local function BuildRangeButton(ui, toolbar)
         if button == "RightButton" then FocusSetting(ui, RANGE)
         else ui.SetRangePreview(ui.selected, not ui.rangePreview[ui.selected]) end
     end)
-    if M.AddTooltip then M.AddTooltip(range, "Out of range", "Right-click an element to open its section below.", { hook = true }) end
+    if M.AddTooltip then M.AddTooltip(range, "Out of range", "Right-click a frame part to open its settings.", { hook = true }) end
     range:SetPoint("RIGHT", toolbar, "RIGHT", -12, 0)
     ui.rangeButton = range
 end
@@ -266,7 +272,7 @@ end
 
 function Preview.Build(ctx, builder)
     local ui
-    local section, toolbar = W.FixedPreviewSection(ctx, builder, {
+    local section, toolbar, record = W.FixedPreviewSection(ctx, builder, {
         title = "Preview", height = SECTION_HEIGHT,
         onActivate = function() if ui then ui.Paint() end end,
     })
@@ -288,6 +294,8 @@ function Preview.Build(ctx, builder)
         layerButtons = {}, layerVisibility = {}, available = { guides = true }, rangePreview = {},
         layoutHeight = SECTION_HEIGHT,
     }
+    ui.pick = { host = canvas, handles = {}, pickScope = function() return ui.selected end,
+        pickFocus = function(hit) SetHover(ui, canvas, hit) end }
     function ui.Paint() Paint(ui) end
     function ui.SetRangePreview(hand, value)
         ui.rangePreview[hand] = value == true
@@ -300,6 +308,7 @@ function Preview.Build(ctx, builder)
     end
     BuildLayers(ui, rail)
     BuildRangeButton(ui, toolbar)
+    if record then M.EditorShell.DockLayout(toolbar, record, ui.rangeButton) end
     Layout(ui)
     section:HookScript("OnShow", ui.Paint)
     section:HookScript("OnHide", function() SetHover(ui) end)

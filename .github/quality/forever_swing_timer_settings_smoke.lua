@@ -358,6 +358,38 @@ assert(ranged.alpha == 0.25, "a weapon change uses its own shot")
 playerClass = "HUNTER"
 event("WEAPON_SLOT_CHANGED")
 assert(ranged.alpha == 0.25, "Hunter uses Auto Shot for a gun")
+event("PLAYER_SWING", 2.8, 2)
+now = 101
+event("PLAYER_SWING", 1.7, 0)
+assert(ranged.endsAt == 103.8, "Hunter main hand did not restart Auto Shot at ranged speed")
+event("PLAYER_SWING", 2.5, 1)
+assert(ranged.endsAt == 103.8, "off-hand attack changed Auto Shot")
+assert(swing.Set("main", "enabled", false))
+event("PLAYER_SWING", 3.2, 2)
+rangedSpeed, now = secret, 102
+event("PLAYER_SWING", 1.7, 0)
+assert(ranged.endsAt == 105.2, "restricted speed or hidden main lost the last shot duration")
+event("PLAYER_SWING", 2, 2)
+assert(ranged.endsAt == 104, "real shot did not replace the melee reset")
+assert(swing.Set("ranged", "reachCheck", false))
+assert(driver.events.PLAYER_EQUIPMENT_CHANGED, "Hunter weapon changes depend on range checks")
+event("PLAYER_EQUIPMENT_CHANGED", INVSLOT_RANGED, true)
+now = 103
+event("PLAYER_SWING", 1.7, 0)
+assert(not ranged.endsAt or ranged.endsAt == 104, "restricted weapon swap reused the previous weapon speed")
+event("PLAYER_SWING", 3.2, 2)
+assert(swing.Set("ranged", "enabled", false))
+equippedRangedItem = 1001
+if driver.events.PLAYER_EQUIPMENT_CHANGED then event("PLAYER_EQUIPMENT_CHANGED", INVSLOT_RANGED, true) end
+assert(swing.Set("ranged", "enabled", true))
+local priorEnd = ranged.endsAt
+now = 104
+event("PLAYER_SWING", 1.7, 0)
+assert(ranged.endsAt == priorEnd, "resumed a restricted weapon with the disabled lane's cached speed")
+equippedRangedItem = 1000
+assert(swing.Set("ranged", "reachCheck", true))
+now, rangedSpeed = 100, 2.8
+assert(swing.Set("main", "enabled", true))
 rangedSpeed, equippedRangedItem = nil, nil
 event("WEAPON_SLOT_CHANGED")
 assert(not ranged:IsShown() and rangeTicker.cancelled and not nativeRangeChecks[2], "unequipping stops fallback")
@@ -529,6 +561,7 @@ assert(swing.Set("main","fontSize",16))
 assert(swing.Set("main","fill","remaining"))
 assert(swing.Set("main","direction","LEFT"))
 event("PLAYER_SWING",2,0)
+assert(ranged.endsAt == 104, "non-Hunter attack changed ranged timer")
 assert(main.Bar.texture==textures.Custom and main.Bar.color[2]==0.2)
 assert(main.Title.font[1]=="my-font" and main.Time.font[2]==16)
 assert(main.Bar.timer.direction==1 and main.Bar.reverse)
