@@ -101,7 +101,7 @@ local function Timeline(ctx, builder, width)
     for _, point in ipairs(W.Points(true)) do
         local label = point.automatic and M.Tr(point.label) or point.label
         local stamp = point.time and date("%Y-%m-%d %H:%M", point.time) or tostring(point.id)
-        values[#values + 1] = { value = point.id, text = stamp .. " · " .. label, translate = false }
+        values[#values + 1] = { value = point.id, text = stamp .. " - " .. label, translate = false }
     end
     Drop(ctx, section, "Saved versions", "version.select", values, function() return state.point end,
         function(value) state.point = value end, 220, -92, math.max(160, width - 240))

@@ -584,7 +584,7 @@ end
 local function RefreshPopup(self)
     local GP, scope = GlobalPage(), CurrentScope()
     local label = SCOPE_LABELS[scope] or tostring(scope)
-    self.title:SetText(Tr("Text Colors") .. " · " .. Tr(label))
+    self.title:SetText(Tr("Text Colors") .. " - " .. Tr(label))
     self.subtitle:SetText(Tr(Resolve(activeSettings and activeSettings.colorSubtitle,
         "Synchronized with Text Colors in the Fonts menu for this scope.")))
 

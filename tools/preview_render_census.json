@@ -375,7 +375,8 @@
         },
         {
           "file": "Pages/MSUF_Menu2_UnitSectionShared.lua",
-          "source_sha256": "5809b0071e34afe555f2d8fdeb0692d11c731e2ce2338b4ac997c49db981cf8f"
+          "source_sha256": "aba816ead8ca6b63a535b72632df6761135111428e59911f08a8ab0009f58a85",
+          "review_note": "2026-12-14: The popup caption changes its separator. Its placement and target bindings are unchanged."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",

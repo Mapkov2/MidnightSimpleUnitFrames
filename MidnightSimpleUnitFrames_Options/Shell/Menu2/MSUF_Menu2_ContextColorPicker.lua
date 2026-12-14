@@ -1246,7 +1246,7 @@ function Picker.DefineSession(panel)
         self._msuf2OnFinish = type(onFinish) == "function" and onFinish or nil
         self._msuf2OnLiveChange = type(onLiveChange) == "function" and onLiveChange or nil
         local visibleScope = Tr(scopeTag or "")
-        T.SetTranslatedText(self.title, Tr("MSUF Color Picker") .. (visibleScope ~= "" and (" · " .. visibleScope) or ""))
+        T.SetTranslatedText(self.title, Tr("MSUF Color Picker") .. (visibleScope ~= "" and (" - " .. visibleScope) or ""))
         local context = Tr(contextTitle or "Colors")
         local detail = Tr(contextNote or "Choose a target, then paint it.")
         self.infoButton._msuf2PickerInfoTitle = context

@@ -103,12 +103,12 @@ local function PriorityList(C, L)
                     local exempt = entry.keep == true
                     local stateNote = ""
                     if filtering and exempt then
-                        stateNote = " \194\183 " .. Tr("always shown")
+                        stateNote = " - " .. Tr("always shown")
                     elseif filtering and not entry.clickAction then
-                        stateNote = " \194\183 " .. Tr("hidden on this character")
+                        stateNote = " - " .. Tr("hidden on this character")
                     end
                     T.SetTranslatedText(row.id, M.Format("Spell ID %s", tostring(entry.spellID))
-                        .. " \194\183 " .. clickNote .. stateNote)
+                        .. " - " .. clickNote .. stateNote)
                     -- Only offered where it changes anything: with the filter off,
                     -- or on a row a bound item already protects, it is noise.
                     local offerKeep = filtering and entry.itemID == nil

@@ -534,7 +534,7 @@ end
 
 local function SetupChoices()
     local choices = {
-        { value = "current", label = Tr("Current profile") .. "  ·  " .. ActiveProfileName(), translate = false },
+        { value = "current", label = Tr("Current profile") .. "  -  " .. ActiveProfileName(), translate = false },
         { value = "default", label = "MSUF Default", name = "MSUF Default", translate = false },
     }
     for _, preset in ipairs(MSUF.SuiteLink.SetupFramePresets() or {}) do

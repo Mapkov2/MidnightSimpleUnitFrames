@@ -544,7 +544,7 @@ function CastbarSection.General(s)
     })
     if unit == "player" and MSUF.Client.Family == "Mainline" then
         local key = "castbarPlayerAnchorToUtility"
-        local label = M.Format("%s · %s", M.Tr("Below"), M.Tr("Utility cooldown viewer"))
+        local label = M.Format("%s - %s", M.Tr("Below"), M.Tr("Utility cooldown viewer"))
         local anchor = ControlRow(ctx, sizeCard, { "toggle", "utilityAnchor", false, { label, 16, -106, sizeControlWLeft },
             get = function() return ReadGeneralBool(key, false) end,
             companionWrites = { "general.castbarPlayerOffsetX", "general.castbarPlayerOffsetY" },

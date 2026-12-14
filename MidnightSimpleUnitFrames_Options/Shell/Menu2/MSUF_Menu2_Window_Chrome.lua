@@ -730,7 +730,7 @@ local function InstallWindowStatusRuntime(state)
             end
         end
         if suiteVersionText and suiteVersionText ~= "" then
-            versionText = versionText ~= "" and (versionText .. "  ·  " .. suiteVersionText) or suiteVersionText
+            versionText = versionText ~= "" and (versionText .. "  -  " .. suiteVersionText) or suiteVersionText
         end
         SetCachedText(status, "_msuf2VersionText", sbVersion, versionText)
         RefreshDashboardEditModeButton()
